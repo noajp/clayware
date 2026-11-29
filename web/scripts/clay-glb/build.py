@@ -720,6 +720,15 @@ def engine_point(x, y, z):
 
 cam.data.sensor_fit = 'VERTICAL'
 cam.data.angle = math.radians(26)
+# Pictures only, after the .glb is written: the default AgX view greys bright colours out
+# (the crown read pale), and the full clear coat read as plastic in a flat picture.
+scene.view_settings.view_transform = 'Standard'
+scene.view_settings.exposure = -1.6
+world.node_tree.nodes['Background'].inputs['Strength'].default_value = 0.55
+_porcelain = M_PORCELAIN.node_tree.nodes['Principled BSDF']
+_porcelain.inputs['Roughness'].default_value = 0.42
+_porcelain.inputs['Coat Weight'].default_value = 0.18
+_porcelain.inputs['Coat Roughness'].default_value = 0.3
 scene.render.resolution_x = scene.render.resolution_y = STILL_SIZE
 scene.render.film_transparent = True
 scene.render.image_settings.file_format = 'PNG'
@@ -729,6 +738,7 @@ for label, eye, look in (('still-bust', (0, 0.30, 2.5), (0, 0.27, 0)), ('still-f
     scene.render.filepath = os.path.join(os.path.dirname(OUT), label + '.png')
     bpy.ops.render.render(write_still=True)
 print('STILLS', os.path.dirname(OUT))
+
 
 # ---------------------------------------------------------------- preview renders
 if RENDER_DIR:
