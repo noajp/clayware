@@ -90,8 +90,8 @@ export const ALLOWED_TOOLS = [
  *
  * @param {Array<{ id: string, display_id: string|null, status: string|null, priority: string|null, labels: string[]|null,
  *   claimed_by: string|null, claim_expires_at: string|null, phase_id: string|null, created_at: string|null,
- *   runners: string[], waitsOn?: (string|null)[] }>} rows  Elements in the dev Space, each with the runners of its
- *   assignees and the statuses of the Elements it waits on
+ *   runners: string[], waitsOn?: (string|null|{ id: string, status: string|null })[] }>} rows  Elements in the dev
+ *   Space, each with the runners of its assignees and the Elements it waits on (their status, or id and status)
  * @param {{ running: Set<string>, slots: number, now: number }} ctx
  */
 export function pickDispatchable(rows, { running, slots, now }) {
@@ -103,10 +103,12 @@ export function pickDispatchable(rows, { running, slots, now }) {
   // A simulation waits for handed-over gaps still to be worked (todo or
   // in_progress; a blocked one waits on a person and does not hold the loop),
   // and for any other simulation being worked on (held or started here).
-  // A gap stuck behind work that has stopped (blocked, cancelled, not yet
-  // started) does not hold a new scenario back: it would hold the loop for
-  // good. One whose blocker is moving (todo, in progress) still holds it.
-  const gapsOpen = handed.some((r) => has(r, VESSEL_LABEL) && !(r.waitsOn ?? []).some(stopped))
+  // A gap stuck behind work that has stopped does not hold a new scenario
+  // back: it would hold the loop for good. One whose blocker is moving still
+  // holds it. Moving is followed down the chain (moving()).
+  const byId = new Map(handed.map((r) => [r.id, r]))
+  const memo = new Map()
+  const gapsOpen = handed.some((r) => has(r, VESSEL_LABEL) && (r.waitsOn ?? []).every((w) => moving(w, byId, memo)))
   const held = (r) => !!r.claimed_by && !!r.claim_expires_at && Date.parse(r.claim_expires_at) > now
   const inChain = (r) => CHAIN_LABELS.some((l) => has(r, l))
   let simulating = handed.some((r) => inChain(r) && (held(r) || running.has(r.id)))
@@ -114,7 +116,7 @@ export function pickDispatchable(rows, { running, slots, now }) {
   const ordered = handed
     .filter((r) => !held(r))
     .filter((r) => !running.has(r.id))
-    .filter((r) => (r.waitsOn ?? []).every(handedOver))
+    .filter((r) => (r.waitsOn ?? []).every((w) => handedOver(statusOf(w))))
     .sort((a, b) =>
       (a.phase_id ? 0 : 1) - (b.phase_id ? 0 : 1)
       || (rank[a.priority ?? 'medium'] ?? 2) - (rank[b.priority ?? 'medium'] ?? 2)
@@ -133,10 +135,34 @@ export function pickDispatchable(rows, { running, slots, now }) {
 /** The labels of one simulation's chain of roles. */
 export const CHAIN_LABELS = [SIMULATE_LABEL, SIM_REVIEW_LABEL, BUILD_LABEL]
 
-/** Whether an Element that is waited on has stopped where nothing moves it
- *  on its own: blocked, cancelled, not yet started, or missing. Pure. */
-export function stopped(status) {
-  return status === null || status === undefined || status === 'blocked' || status === 'cancelled' || status === 'backlog'
+/** The status of an Element waited on, written as a status or as { id, status }. Pure. */
+export function statusOf(w) {
+  return w && typeof w === 'object' ? w.status ?? null : w ?? null
+}
+
+/**
+ * Whether the work an Element waits on is moving towards handing over, so
+ * the waiting Element will start: it is handed over (review, done) or being
+ * worked on (in progress); or it is to do and handed to this dispatcher,
+ * and what it waits on is moving in turn, followed down the chain. Anything
+ * else — blocked, cancelled, backlog, unknown, or to do but handed to no one
+ * here — has stopped. A cycle counts as stopped. Pure.
+ * @param {string|null|{ id: string, status: string|null }} w
+ * @param {Map<string, { waitsOn?: unknown[] }>} handed  the Elements this dispatcher starts, by id
+ * @param {Map<string, boolean>} memo
+ */
+export function moving(w, handed, memo = new Map()) {
+  const status = statusOf(w)
+  if (handedOver(status) || status === 'in_progress') return true
+  if (status !== 'todo') return false
+  const id = w && typeof w === 'object' ? w.id : null
+  const next = id ? handed.get(id) : undefined
+  if (!next) return false
+  if (memo.has(id)) return memo.get(id)
+  memo.set(id, false) // a cycle reads as stopped
+  const ok = (next.waitsOn ?? []).every((x) => moving(x, handed, memo))
+  memo.set(id, ok)
+  return ok
 }
 
 /** Whether an Element that is waited on has handed its work over. Pure. */
@@ -229,7 +255,7 @@ async function candidates(db, space) {
   const rows = await db.get(
     'elements?select=id,display_id,title,status,priority,labels,claimed_by,claim_expires_at,phase_id,created_at,'
     + 'objects!inner(domain:domains!objects_domain_id_fkey!inner(activity_space_id)),element_assignees(role,workers(ai_config)),'
-    + 'waits:element_edges!element_edges_to_element_fkey(edge_type,blocker:elements!element_edges_from_element_fkey(status))'
+    + 'waits:element_edges!element_edges_to_element_fkey(edge_type,blocker:elements!element_edges_from_element_fkey(id,status))'
     + `&objects.domain.activity_space_id=eq.${space}&labels=cs.${encodeURIComponent(JSON.stringify([DISPATCH_LABEL]))}&status=in.(todo,in_progress)`,
   )
   return rows.map((r) => ({
@@ -238,7 +264,7 @@ async function candidates(db, space) {
       .filter((a) => a.role !== 'reviewer')
       .map((a) => a.workers?.ai_config?.runner)
       .filter(Boolean),
-    waitsOn: (r.waits ?? []).filter((w) => w.edge_type === 'depends_on').map((w) => w.blocker?.status ?? null),
+    waitsOn: (r.waits ?? []).filter((w) => w.edge_type === 'depends_on').map((w) => ({ id: w.blocker?.id ?? null, status: w.blocker?.status ?? null })),
   }))
 }
 
