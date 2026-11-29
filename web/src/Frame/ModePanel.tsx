@@ -5,6 +5,7 @@ import { PanelBody } from '@/Function/shared/PanelLayout';
 import { AiSidebar } from '@/AIP/ai/AiSidebar';
 import { SlidesSidebar } from '@/ActivitySpace/artifacts/slides/SlidesSidebar';
 import { InboxList } from '@/ActivitySpace/home/InboxList';
+import { useInbox } from '@/ActivitySpace/home/useInbox';
 import type { NavigationState } from '@/types/navigation';
 import { ButtonAppearanceProvider } from '@/ui/button';
 
@@ -12,14 +13,15 @@ import { ButtonAppearanceProvider } from '@/ui/button';
 // app's sidebar stays the Workspace on every screen; this column is the tool's.
 
 /** The open tool's list, or nothing for the Workspace and personal pages. */
-export function ModePanel({ activeView, onNavigate, onViewChange, drawer = false, drawerOpen = false, onCloseDrawer }: {
+export function ModePanel({ activeView, onNavigate, onViewChange, phone = false, drawerOpen = false, onCloseDrawer }: {
   activeView: string;
   navigation: NavigationState;
   onNavigate: (nav: Partial<NavigationState>) => void;
   onViewChange: (view: string) => void;
-  /** A phone's width: Clay's list leaves the chat its whole width and opens
-   *  over it as the drawer, beside the rail. */
-  drawer?: boolean;
+  /** A phone's width: there is room for one pane. Clay's list opens over the
+   *  chat as the drawer, beside the rail; the Inbox shows its list or the
+   *  notification being read, one at a time. */
+  phone?: boolean;
   drawerOpen?: boolean;
   onCloseDrawer?: () => void;
 }) {
@@ -45,7 +47,8 @@ export function ModePanel({ activeView, onNavigate, onViewChange, drawer = false
       body = null;
   }
   if (!body) return null;
-  if (drawer && mode === 'ai') {
+  if (phone && mode === 'inbox') return <PhoneInboxList>{body}</PhoneInboxList>;
+  if (phone && mode === 'ai') {
     // Like the Workspace sidebar's drawer: it slides in from the island's left
     // edge over the chat, and goes inert while it is out of sight.
     return (
@@ -65,6 +68,18 @@ export function ModePanel({ activeView, onNavigate, onViewChange, drawer = false
       {/* The Inbox list is read, not just picked from: its subjects need the
           room to show a line, so it is wider than the other panels. */}
       <aside className={`island-sidebar flex ${mode === 'inbox' ? 'w-[320px] max-w-[40%]' : 'w-[var(--sidebar-width)]'} shrink-0 flex-col overflow-hidden border-r border-[var(--gloss-rim)] bg-card`}>{body}</aside>
+    </ButtonAppearanceProvider>
+  );
+}
+
+/** The Inbox on a phone: the list at full width until a notification opens,
+ *  then nothing here, so the reader takes the width (its header leads back). */
+function PhoneInboxList({ children }: { children: React.ReactNode }) {
+  const { selected } = useInbox();
+  if (selected) return null;
+  return (
+    <ButtonAppearanceProvider appearance="navigation">
+      <aside className="island-sidebar flex w-full shrink-0 flex-col overflow-hidden bg-card">{children}</aside>
     </ButtonAppearanceProvider>
   );
 }

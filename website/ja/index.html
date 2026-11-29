@@ -31,8 +31,6 @@ try{var m=localStorage.getItem('cw-theme');if(m==='dark'||m==='light')document.d
           </div>
         </div>
       </div>
-      <a class="menu__link" href="change.html">チェンジマネジメント</a>
-      <a class="menu__link" href="education.html">教育</a>
       <a class="menu__link" href="pricing.html">料金</a>
       <a class="menu__link" href="#contact">お問い合わせ</a>
     </nav>
@@ -65,48 +63,25 @@ try{var m=localStorage.getItem('cw-theme');if(m==='dark'||m==='light')document.d
         </div>
       </div>
       <figure class="hero__clay">
-        <img src="../assets/clay-full.png" alt="Clayのキャラクター。王冠をかぶった白いおばけ" width="288" height="288">
+        <img src="../assets/clay-full.webp" alt="Clayのキャラクター。王冠をかぶった白いおばけ" width="720" height="720">
         <figcaption>アプリでは、いつも左上にClayがいます。</figcaption>
       </figure>
     </div>
     <div class="stage">
-      <figure class="run" role="img" aria-label="Clayへの依頼と、その進み具合の例">
-        <div class="run__ask"><span class="run__who">あなた</span><p>来週の展示会の出展社を調べて、うちと競合する会社を表にまとめて。気になる会社には挨拶メールを下書きしておいて。</p></div>
-        <div class="run__body"><span class="run__who run__who--ai"><img class="run__face" src="../assets/clay-bust.png" alt="" width="20" height="20">Clay</span><ol><li class="run__step run__step--done"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="7"/><path d="m5 8.2 2 2 4-4.2"/></svg><b>出展社の一覧を集めた</b><span>出典：展示会の公式サイト</span></li><li class="run__step run__step--done"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="7"/><path d="m5 8.2 2 2 4-4.2"/></svg><b>競合する会社を表にした</b><span>各行に出典と取得日時を付けた</span></li><li class="run__step run__step--done"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="7"/><path d="m5 8.2 2 2 4-4.2"/></svg><b>挨拶メールを下書きした</b><span>送信はしていない</span></li><li class="run__step run__step--wait"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="7"/><path d="M8 4.5V8l2.2 1.4"/></svg><b>送信するかどうかの判断待ち</b><span>メールの送信は、人の承認まで実行しない</span></li></ol></div>
-        <figcaption class="run__cap">依頼と進み具合の表示例です。</figcaption>
+      <figure class="shot shot--wide">
+        <div class="shot__frame"><img class="ol" src="../assets/ja-light-board.jpg" alt="ボード。Elementが状態ごとの列に並び、それぞれに担当と期限が付く" width="800" height="500" loading="lazy"><img class="od" src="../assets/ja-dark-board.jpg" alt="ボード。Elementが状態ごとの列に並び、それぞれに担当と期限が付く" width="800" height="500" loading="lazy"></div>
+        <figcaption><b>ボード。</b>人が頼んだ仕事も、Clayが進めている仕事も、同じ一枚に並びます。</figcaption>
       </figure>
     </div>
   </div>
 </section>
 
-<section class="section section--l" id="does" aria-labelledby="does-title">
-  <div class="container">
-    <div class="head">
-      <h2 id="does-title">答えるだけでなく、仕事を進めます。</h2>
-      <p class="lead">頼まれたことを作業に分け、調べ、記録し、文書を作ります。途中で決めることが出てきたら、そこで人に尋ねます。</p>
-    </div>
-    <dl class="facts">
-      <div><dt>Webで調べる</dt><dd>必要な情報をWebで集めます。主張には出典と取得日時を付け、確認できなかった点は別に書きます。</dd></div>
-      <div><dt>表に記録する</dt><dd>顧客、候補者、問い合わせなどを、表（Table）の行として記録します。</dd></div>
-      <div><dt>文書を下書きする</dt><dd>報告書やメールの返信を下書きします。送るかどうかは人が決めます。</dd></div>
-      <div><dt>ブラウザを操作する</dt><dd>登録したパソコンでブラウザを開き、フォームに入力します。APIのないサイトには、保存したログイン情報でサインインします。</dd></div>
-      <div><dt>コードを変更する</dt><dd>隔離した環境でコードを変更し、テストを通してからプルリクエストを出します。マージは人が決めます。</dd></div>
-      <div><dt>作業に分ける</dt><dd>頼まれたことを行動の単位（Element）に分け、担当と期限を付けます。</dd></div>
-    </dl>
-  </div>
-</section>
 
 <section class="section section--l" id="team" aria-labelledby="team-title">
   <div class="container">
     <div class="head">
       <h2 id="team-title">チームの全員が、<br>同じClayを使います。</h2>
       <p class="lead">個人のアシスタントではありません。ClayはSpace（組織ごとの共有データ）の上で動くので、誰が頼んだ仕事も、同じ記録と同じ判断待ちに集まります。</p>
-    </div>
-    <div class="shots">
-      <figure class="shot shot--wide">
-        <div class="shot__frame"><img class="ol" src="../assets/ja-light-board.jpg" alt="ボード。Elementが状態ごとの列に並び、それぞれに担当と期限が付く" width="800" height="500" loading="lazy"><img class="od" src="../assets/ja-dark-board.jpg" alt="ボード。Elementが状態ごとの列に並び、それぞれに担当と期限が付く" width="800" height="500" loading="lazy"></div>
-        <figcaption><b>ボード。</b>人が頼んだ仕事も、Clayが進めている仕事も、同じ一枚に並びます。</figcaption>
-      </figure>
     </div>
     <dl class="facts">
       <div><dt>同じ記録を読む</dt><dd>目的、決めたこと、結果が組織の記録に残ります。次の仕事は、Clayがその記録を読んでから始めます。</dd></div>
@@ -116,60 +91,8 @@ try{var m=localStorage.getItem('cw-theme');if(m==='dark'||m==='light')document.d
   </div>
 </section>
 
-<section class="section section--l" id="memory" aria-labelledby="memory-title">
-  <div class="container">
-    <div class="head">
-      <h2 id="memory-title">一度学んだことを、次の仕事で使います。</h2>
-      <p class="lead">仕事が終わると、Clayはそこで学んだことを記憶として残し、似た仕事が来たときに持ち出します。同じ説明を毎回くり返す必要はありません。</p>
-    </div>
-    <dl class="facts facts--4">
-      <div><dt>元の仕事までたどれる</dt><dd>どの記憶も、元になった仕事までたどれます。記憶を指示として扱うことはありません。</dd></div>
-      <div><dt>直す・消す・止める</dt><dd>記憶は読んで直し、ピン留めし、消せます。自動で残すのを止めることもできます。</dd></div>
-      <div><dt>個人の記憶は本人だけ</dt><dd>個人の記憶を読めるのは本人だけです。Spaceへの共有は、本人が記憶を開いて行います。</dd></div>
-      <div><dt>手順を決まりにする</dt><dd>よく使う手順は、仕事のやり方（ハーネス）に書き起こせます。動くのは試走と人の確認のあとです。</dd></div>
-    </dl>
-  </div>
-</section>
 
-<section class="section section--l" id="watch" aria-labelledby="watch-title">
-  <div class="container">
-    <div class="head">
-      <h2 id="watch-title">言われる前に、気づいて知らせます。</h2>
-      <p class="lead">Clayは決まった間隔で起きて、Spaceで止まったままの仕事を点検します。知らせることがあるときだけ通知し、点検のついでに何かを実行することはありません。</p>
-    </div>
-    <ol class="flow" aria-label="Clayの定期点検">
-      <li><b>決まった間隔で起きる</b><span>30分ごとから24時間ごとまで。間隔とタイムゾーンはSpaceのオーナーが決める</span></li>
-      <li><b>止まった仕事を点検する</b><span>決めた時間より長く待たされている判断や作業を探す</span></li>
-      <li><b>必要なときだけ知らせる</b><span>知らせることがなければ通知しない。点検の記録はチームが読める</span></li>
-      <li><b>静かな時間帯は知らせない</b><span>夜間など指定した時間帯は通知しない。点検の費用には月の上限がある</span></li>
-    </ol>
-    <div class="auto">
-      <h3>手順を決めた仕事は、自動で始まります。</h3>
-      <ol>
-        <li><b>手順を書く</b><span>手順、作業を止める条件、成果物の形を、ハーネスとして書く。</span></li>
-        <li><b>自動で始まる</b><span>決まった時刻か、外からの通知（Webhook）が届いたときに始まる。</span></li>
-        <li><b>途中から再開する</b><span>始めた人の権限で動き、止まっても最後の記録から続ける。</span></li>
-      </ol>
-    </div>
-  </div>
-</section>
 
-<section class="section section--l" id="safety" aria-labelledby="safety-title">
-  <div class="container">
-    <div class="head">
-      <h2 id="safety-title">任せても、勝手には進めません。</h2>
-      <p class="lead">メールの送信のように取り消せない操作は、人が承認するまで実行しません。Clayの実行と人の承認は、すべて記録に残ります。</p>
-    </div>
-    <dl class="facts">
-      <div><dt>承認した内容だけを実行する</dt><dd>承認は実行する入力そのものに結び付きます。Clayが自分で承認することはできません。</dd></div>
-      <div><dt>別のAIが確認する</dt><dd>成果物は、作ったAIとは別の文脈のAIが確認してから完了になります。確認できなかったものには「未検証」の印が付きます。</dd></div>
-      <div><dt>ログイン情報を見せない</dt><dd>連携サービスの認証情報は暗号化して保管し、Clayには見せません。登録した送信先にだけ使います。</dd></div>
-      <div><dt>送信先を限る</dt><dd>外への通信はhttpsだけで、登録したURLの外や社内ネットワークには送りません。</dd></div>
-      <div><dt>自動で止まる</dt><dd>同じ対象への連続した書き込み、エラーの増加、初めての送信先への送信で止まり、人に回します。</dd></div>
-      <div><dt>費用の上限</dt><dd>Spaceの月の予算と、実行ごとの上限を超えると止まります。</dd></div>
-    </dl>
-  </div>
-</section>
 
 <section class="section section--l" id="hub" aria-labelledby="hub-title">
   <div class="container">
@@ -192,42 +115,19 @@ try{var m=localStorage.getItem('cw-theme');if(m==='dark'||m==='light')document.d
       <svg class="hub__wires hub__wires--out" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="M0 50 C60 50 40 25.00 100 25.00"/><path d="M0 50 C60 50 40 75.00 100 75.00"/></svg>
       <dl class="hub__out"><div><dt>いつ</dt><dd>すべてのタスクに期限</dd></div><div><dt>何を</dt><dd>行動の最小単位まで分ける</dd></div><div><dt>なぜ</dt><dd>どの目標のためか</dd></div><div class="you"><dt>誰が</dt><dd>人か、AIか</dd></div></dl>
     </div>
-    <div class="auto">
-      <h3>手順を決めた仕事は、自動で実行します。</h3>
-      <ol>
-        <li><b>手順を書く</b><span>手順、作業を止める条件、成果物の形を、ハーネスとして書く。</span></li>
-        <li><b>自動で始まる</b><span>決まった時刻か、外からの通知（Webhook）が届いたときに始まる。</span></li>
-        <li><b>途中から再開する</b><span>始めた人の権限で動き、止まっても最後の記録から続ける。</span></li>
-      </ol>
-    </div>
   </div>
 </section>
 
 <section class="section section--l" id="parts" aria-labelledby="parts-title">
   <div class="container">
     <div class="head">
-      <h2 id="parts-title">Clayは、チームの目標と業務の上で働きます。</h2>
-      <p class="lead">Clayが進めた仕事は、何のための仕事かと結び付いて残ります。</p>
+      <h2 id="parts-title">Claywareでできること。</h2>
+      <p class="lead">Clayと、Clayが働く土台（目標、仕事、予定、会社ごとの業務アプリ）。それぞれに説明のページがあります。</p>
     </div>
-    <ol class="rows">
-      <li class="row"><h3>StrategyとExecution<small>仕事を管理する単位</small></h3><p>Strategyは何を達成するか（Vision、そこへ向かうPortfolio、成功条件）を、Executionは誰が何をするか（Domain・Object・Element）を持ちます。Clayは成功条件から計画を下書きし、人が確かめてから実行します。</p><a href="strategy.html" class="textlink">StrategyとExecutionについて</a></li>
-      <li class="row"><h3>Sustainment<small>会社ごとの業務アプリ</small></h3><p>経理やCRMなど、会社ごとに作る業務アプリです。中に請求・経費などの機能を持ちます。今はSustainmentを作ってアプリに並べるところまでで、中の機能は作っているところです。</p></li>
-    </ol>
+    <ol class="rows"><li class="row"><h3>Clay<small>チームで使うAIエージェント</small></h3><p>チームの誰からでも頼めます。調査・記録・下書きを行い、判断と承認は人が行います。</p><a href="clay.html" class="textlink">Clayについて</a></li><li class="row"><h3>マルチチャネル連携<small>依頼の受け取り</small></h3><p>Gmail、Google Drive、GitHub、Slackなどに接続し、届いた依頼を担当者と期限つきで記録します。</p><a href="channels.html" class="textlink">マルチチャネル連携について</a></li><li class="row"><h3>目標の策定からタスクの実行まで<small>StrategyとExecution</small></h3><p>目的と成功条件から、AIが作業の計画を作り、人が確認してから実行します。</p><a href="strategy.html" class="textlink">StrategyとExecutionについて</a></li><li class="row"><h3>タイムライン<small>日程と依存関係</small></h3><p>プロジェクトの日程と依存関係を並べ、日程が重なる所を赤で示します。</p><a href="timeline.html" class="textlink">タイムラインについて</a></li><li class="row"><h3>Sustainment<small>会社ごとの業務アプリ</small></h3><p>経理やCRMなど、会社ごとに作る業務アプリです。今はSustainmentを作って並べるところまでで、中の請求・経費などの機能は作っているところです。</p></li></ol>
   </div>
 </section>
 
-<section class="section section--l" id="service" aria-labelledby="service-title">
-  <div class="container">
-    <div class="head">
-      <h2 id="service-title">プロダクト、チェンジマネジメント、教育の3つを提供します。</h2>
-    </div>
-    <ol class="rows">
-      <li class="row"><h3>プロダクト<small>Clayware</small></h3><p>チームで使うAIエージェントClayと、その上で動く業務基盤。Clayが仕事を進め、人は判断と承認をします。</p><a href="product.html" class="textlink">製品を見る</a></li>
-      <li class="row"><h3>チェンジマネジメント<small>現場で、チームと一緒に</small></h3><p>エンジニアが現場に入り、業務の進め方をAIを使う前提で組み直す支援。</p><a href="change.html" class="textlink">進め方を見る</a></li>
-      <li class="row"><h3>教育<small>AIの活用・業務の変革・個人</small></h3><p>AIの活用、業務の変革、個人へのチェンジマネジメントを含む包括的な支援。</p><a href="education.html" class="textlink">内容を見る</a></li>
-    </ol>
-  </div>
-</section>
 
 </main>
 
@@ -241,7 +141,7 @@ try{var m=localStorage.getItem('cw-theme');if(m==='dark'||m==='light')document.d
   </div>
   <div class="container footer__grid">
     <a href="index.html" class="wordmark" aria-label="Clayware ホーム">Clayware</a>
-    <nav aria-label="サービス"><h2>サービス</h2><a href="channels.html">マルチチャネル連携</a><a href="strategy.html">目標から実行まで</a><a href="clay.html">Clay</a><a href="timeline.html">タイムライン</a><a href="change.html">チェンジマネジメント</a><a href="education.html">教育</a></nav>
+    <nav aria-label="サービス"><h2>サービス</h2><a href="channels.html">マルチチャネル連携</a><a href="strategy.html">目標から実行まで</a><a href="clay.html">Clay</a><a href="timeline.html">タイムライン</a></nav>
     <nav aria-label="会社"><h2>会社</h2><a href="pricing.html#case">事例</a><a href="pricing.html">料金</a></nav>
     <nav aria-label="お問い合わせ"><h2>お問い合わせ</h2><a href="mailto:hello@clayware.app">hello@clayware.app</a><a href="/login">ログイン</a></nav>
   </div>
