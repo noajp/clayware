@@ -1613,6 +1613,36 @@ export interface CredentialRequest {
   created_at: string
 }
 
+export type ConnectionAskNeedKind = 'missing' | 'reauth'
+export type ConnectionAskEntry = 'external' | 'panel' | 'conversation'
+export type ConnectionAskStatus = 'pending' | 'dismissed' | 'expired'
+
+/** A connection ask (P-04): the Space-owned record of a connection a
+ *  piece of work is waiting on, written by the server when a
+ *  connection proposal is judged and the work still waits. Display
+ *  data only — a name, a need, the waiting work in words. Whether an
+ *  ask still stands is derived from the Space's live connections
+ *  (connectorsAttention.ts), never stored: the stored status moves
+ *  only on a person's dismissal or the clock. */
+export interface ConnectionAsk {
+  id: string
+  activity_space_id: string
+  name: string
+  name_key: string
+  preset_key: string | null
+  integration_id: string | null
+  need_kind: ConnectionAskNeedKind
+  waiting_for: string
+  entry: ConnectionAskEntry
+  requested_by: string | null
+  status: ConnectionAskStatus
+  decided_by: string | null
+  decided_at: string | null
+  expires_at: string
+  created_at: string
+  updated_at: string
+}
+
 /** One definition's verifier calibration (B5): how the verifier's
  *  checked verdicts paired with the humans' eventual signals over the
  *  trailing window — agree_pass / agree_fail where they matched,

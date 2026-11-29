@@ -4,6 +4,12 @@ import { resolveConnectionProposal } from "./connectProposal.ts";
 import { CONNECTOR_PRESET_NAMES, connectorNeeds, foldConnectorName, type ConnectorNeed } from "./connectorNeeds.ts";
 import { buildConnectorPresetRow, connectorPresetForName } from "./connectorPresets.ts";
 import { ensureIntegrationCredentialRequest, type CaptureIntegrationRow } from "./credentialRequests.ts";
+import {
+  liveConnectionAsks,
+  recordConnectionAsk,
+  type ConnectionAskEntry,
+  type ConnectionAskRow,
+} from "./connectionAsks.ts";
 import { startIntegrationDraft } from "./draftStart.ts";
 
 // Connection tools — reading a Space's connections, and starting one.
@@ -42,17 +48,24 @@ import { startIntegrationDraft } from "./draftStart.ts";
 // deliberately not here: activate_integration_draft stays the
 // owner's RPC, the same boundary as a sign-in's /finish.
 //
+// P-04 adds the ask: a proposal whose work still waits leaves a
+// connection_asks record (connectionAsks.ts) — the Space-owned form
+// of the ask, readable in Settings and folded against live
+// connections there, where until now the ask lived only in this
+// tool's return value. The internal drivers' step records are not
+// touched; unifying the two is P-17's question.
+//
 // The handlers never touch Vault secrets. The one service-role use
-// is the credential-request creators, which take that client by
-// design (credential_requests is written by the server alone) and
-// move ids and display data, never a value — the callerNotify.ts
-// pattern of a narrow, single-purpose service client.
+// is the credential-request creators and the connection-ask writer,
+// which take that client by design (both tables are written by the
+// server alone) and move ids and display data, never a value — the
+// callerNotify.ts pattern of a narrow, single-purpose service client.
 
 export const CONNECTION_TOOLS: ToolDef[] = [
   {
     name: "listConnections",
     description:
-      "Space の接続（integrations）の一覧と状態を返す。状態は保存された最後の接続テストからの導出で、この道具自身は再テストしない — lastTest.at が「いつの時点の状態か」を示す。秘密そのものには触れず、入っているかどうか（hasCredential）だけを見る。kind='model' の行も含むが、それは AI ワーカーが使うモデルであり、エージェントの道具にはならない。",
+      "Space の接続（integrations）の一覧と状態を返す。状態は保存された最後の接続テストからの導出で、この道具自身は再テストしない — lastTest.at が「いつの時点の状態か」を示す。秘密そのものには触れず、入っているかどうか（hasCredential）だけを見る。kind='model' の行も含むが、それは AI ワーカーが使うモデルであり、エージェントの道具にはならない。付帯として、まだ接続を待っている頼み（pendingConnectionAsks: 誰が・何の仕事のために頼んだか）を、現在の接続状態でまだ必要なものだけ返す。",
     input_schema: {
       type: "object",
       properties: {
@@ -64,7 +77,7 @@ export const CONNECTION_TOOLS: ToolDef[] = [
   {
     name: "proposeConnection",
     description:
-      "仕事に必要な接続を開始する。判定は内部の propose_connection と同じ中核で行い、接続済みのサービスは行を増やさず「接続済み」で収束する。呼び出し者が Space owner の場合だけ行を作る: OAuth 型はサインイン開始 URL（signInUrl）を返し、完了はアプリ内で開始者本人が行う（トークンは道具を通らない）。bearer / header 型は資格情報リクエストを発行して credentialRequestId を返し、値の入力はキャプチャ画面だけが扱う。owner でなければ判定だけを返す。プリセットに無い名前は行を作らず needsDraft: true を返す。",
+      "仕事に必要な接続を開始する。判定は内部の propose_connection と同じ中核で行い、接続済みのサービスは行を増やさず「接続済み」で収束する。呼び出し者が Space owner の場合だけ行を作る: OAuth 型はサインイン開始 URL（signInUrl）を返し、完了はアプリ内で開始者本人が行う（トークンは道具を通らない）。bearer / header 型は資格情報リクエストを発行して credentialRequestId を返し、値の入力はキャプチャ画面だけが扱う。owner でなければ判定だけを返す。プリセットに無い名前は行を作らず needsDraft: true を返す。接続を待つ結果になった名前は、頼みとして Space に記録される（connection_asks）— Settings › Connectors の確認事項に「何の仕事が待っているか」つきで立ち、接続が着地すれば自動的に消える。接続済みで収束した名前には記録されない。",
     input_schema: {
       type: "object",
       properties: {
@@ -222,6 +235,37 @@ async function listConnections(
     .eq("activity_space_id", spaceId)
     .eq("status", "pending");
   if (!count.error) pendingCredentialRequests = count.count ?? 0;
+  // The connection asks still standing in this Space (P-04), folded
+  // against the rows just read: an ask whose connection has landed,
+  // or whose life has run out, is not pending whatever its stored
+  // status says — resolution is derived, never stored. A read the
+  // caller may not make reads as unknown, not as none.
+  let pendingConnectionAsks: {
+    name: string; needKind: string; waitingFor: string; entry: string;
+    requestedBy: string | null; integrationId: string | null; createdAt: string;
+  }[] | null = null;
+  const asksRead = await db
+    .from("connection_asks")
+    .select(
+      "id, activity_space_id, name, name_key, preset_key, integration_id, need_kind, waiting_for, entry, requested_by, status, expires_at, created_at, updated_at",
+    )
+    .eq("activity_space_id", spaceId)
+    .eq("status", "pending")
+    .order("created_at", { ascending: false });
+  if (!asksRead.error) {
+    pendingConnectionAsks = liveConnectionAsks(
+      (asksRead.data ?? []) as ConnectionAskRow[],
+      rows.filter((r) => r.kind === "mcp" || r.kind === "http"),
+    ).map(({ ask, kind }) => ({
+      name: ask.name,
+      needKind: kind,
+      waitingFor: ask.waiting_for,
+      entry: ask.entry,
+      requestedBy: ask.requested_by,
+      integrationId: ask.integration_id,
+      createdAt: ask.created_at,
+    }));
+  }
   return {
     ok: true,
     data: {
@@ -244,6 +288,7 @@ async function listConnections(
         updatedAt: r.updated_at,
       })),
       pendingCredentialRequests,
+      pendingConnectionAsks,
     },
     meta: { rows: rows.length },
   };
@@ -287,13 +332,14 @@ async function isSpaceOwner(db: SupabaseClient, spaceId: string, userId: string 
   return (data ?? [])[0]?.role === "owner";
 }
 
-/** The service-role client the credential-request creators take by
- *  design — built for that one call, the callerNotify.ts pattern. It
- *  moves ids and display data only; no secret passes through it, and
- *  the Vault is never touched here. Null when the server is not
- *  configured for it. The client library is imported lazily, the
- *  plan.ts pattern: a static value import would make this module
- *  unloadable in the node test graph that loads the catalog. */
+/** The service-role client the credential-request creators and the
+ *  connection-ask writer take by design — built for those calls, the
+ *  callerNotify.ts pattern. It moves ids and display data only; no
+ *  secret passes through it, and the Vault is never touched here.
+ *  Null when the server is not configured for it. The client library
+ *  is imported lazily, the plan.ts pattern: a static value import
+ *  would make this module unloadable in the node test graph that
+ *  loads the catalog. */
 async function credentialRequestClient(): Promise<SupabaseClient | null> {
   const url = Deno.env.get("SUPABASE_URL");
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
@@ -344,6 +390,8 @@ interface ProposeResultItem {
   needsDraft?: boolean;
   reason?: string;
   note?: string;
+  /** Whether the waiting ask was recorded in the Space (P-04). */
+  askRecorded?: boolean;
 }
 
 async function proposeConnection(
@@ -351,6 +399,7 @@ async function proposeConnection(
   input: Record<string, unknown>,
   actor: BoardActor,
   ambientSpaceId: string | null,
+  entry: string = "external",
 ): Promise<ToolResult> {
   const spaceId = (typeof input.spaceId === "string" && input.spaceId) || ambientSpaceId || "";
   if (!spaceId) return { ok: false, error: "spaceId is required" };
@@ -517,6 +566,37 @@ async function proposeConnection(
     });
   }
 
+  // The asks (P-04): every name the work still waits on leaves its
+  // record in the Space — including the results that built nothing
+  // (ownerRequired, needsDraft, needsSetup, a failed row creation),
+  // which are exactly the asks that used to leave no trace. A name
+  // that converged to connected never reaches this loop (the early
+  // return above), and a standing ask for it needs no touch: readers
+  // derive it closed. Recording rides the same narrow service client
+  // as the credential creators; a failure is reported on the result,
+  // never swallowed, and never changes the proposal's own answer.
+  const askEntry: ConnectionAskEntry = entry === "panel" || entry === "conversation" ? entry : "external";
+  const askAdmin = await credentialRequestClient();
+  for (const result of results) {
+    if (!askAdmin) {
+      result.askRecorded = false;
+      continue;
+    }
+    const integrationId = result.integrationId ??
+      rows.find((r) => rowAnswersName(r, foldConnectorName(result.name)))?.id ?? null;
+    const recorded = await recordConnectionAsk(askAdmin, {
+      spaceId,
+      name: result.name,
+      presetKey: result.preset ?? null,
+      integrationId,
+      needKind: result.need === "reauth" ? "reauth" : "missing",
+      waitingFor,
+      entry: askEntry,
+      requestedBy: userId,
+    });
+    result.askRecorded = recorded != null;
+  }
+
   return { ok: true, data: { spaceId, waitingFor, results }, meta: { rows: results.length } };
 }
 
@@ -653,7 +733,7 @@ export async function runConnectionTool(
     case "listConnections":
       return await listConnections(db, input, ambientSpaceId);
     case "proposeConnection":
-      return await proposeConnection(db, input, actor, ambientSpaceId);
+      return await proposeConnection(db, input, actor, ambientSpaceId, entry);
     case "listConnectionDrafts":
       return await listConnectionDrafts(db, input, ambientSpaceId);
     case "startConnectionDraft":
