@@ -50,6 +50,7 @@ jobs:
         with:
           version: latest
 
+      # Deno の版は ci.yml の functions と揃える。
       - uses: denoland/setup-deno@v2
         with:
           deno-version: v2.x
@@ -83,19 +84,11 @@ jobs:
           echo "names=$(echo $keep)" >> "$GITHUB_OUTPUT"
           echo "Deploying: ${keep:-(nothing)}"
 
+      # PR の CI（ci.yml の functions）と同じ検査。PR ではすべての関数を、ここでは
+      # 出す関数だけを見る。通らない関数が一つでもあれば、どれも出さない。
       - name: Type-check
         if: steps.pick.outputs.names != ''
-        run: |
-          set -euo pipefail
-          echo '{"nodeModulesDir":"auto"}' > "$RUNNER_TEMP/deno.json"
-          failed=""
-          for fn in ${{ steps.pick.outputs.names }}; do
-            if ! deno check --config "$RUNNER_TEMP/deno.json" "supabase/functions/$fn/index.ts"; then failed="$failed $fn"; fi
-          done
-          if [ -n "$failed" ]; then
-            echo "::error::型の検査に通らない関数:$failed（どれも出していません）"
-            exit 1
-          fi
+        run: .github/scripts/check-edge-functions.sh ${{ steps.pick.outputs.names }}
 
       - name: Deploy
         if: steps.pick.outputs.names != ''
