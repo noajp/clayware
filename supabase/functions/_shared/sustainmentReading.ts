@@ -3,7 +3,7 @@ import { errorMessage, type BoardActor, type ToolDef, type ToolResult } from "./
 import { costOf, type AgentModel, type ModelUsage } from "./aiPricing.ts";
 import { MAX_IMAGE_BYTES, toBase64 } from "./fileTools.ts";
 import type { FieldDef, IntakeDef, TypeDef } from "./sustainmentDefinition.ts";
-import { appendRecords, readCell, readPublished, type NewRecord } from "./sustainmentLedger.ts";
+import { appendRecords, brokenText, readCell, readPublished, rulesForClaim, type NewRecord } from "./sustainmentLedger.ts";
 
 // The Sustainment's own AI, reading a file that arrived (PRODUCT.md §9.2,
 // §9.4: the kernel's intake run). A PDF, a picture or a mail's text comes
@@ -424,12 +424,18 @@ export async function runReadingTool(
       missing: claim.missing,
       needs_check: claim.unsure.length > 0,
     };
+    const occurredOn = typeof occurred === "string" ? occurred.slice(0, 10) : null;
+    // The definition's rules fill and check what was read, as for any claim.
+    const ruled = await rulesForClaim(db, functionId, fn.definition, type, claim.fields, occurredOn);
+    if (ruled.refused.length) {
+      return { ok: false, error: `${file.name} は読めましたが、規範に反するため入れていません。\n${ruled.refused.map((o) => `- ${brokenText(o)}`).join("\n")}` };
+    }
     const record: NewRecord = {
-      action: "assert", source: "intake", type_key: type.key, fields: claim.fields,
+      action: "assert", source: "intake", type_key: type.key, fields: ruled.fields,
       intake_key: intake.key, row_key: rowKey,
-      occurred_on: typeof occurred === "string" ? occurred.slice(0, 10) : null,
+      occurred_on: occurredOn,
       note: note ?? file.name.slice(0, 2000),
-      evidence,
+      evidence: ruled.norms ? { ...evidence, norms: ruled.norms } : evidence,
     };
     const done = await appendRecords(db, functionId, [record], actor);
     if (!done.ok) return done;
@@ -437,7 +443,7 @@ export async function runReadingTool(
     return {
       ok: true,
       data: {
-        intake: intake.key, inserted, skipped, id: ids[0] ?? null, fields: claim.fields,
+        intake: intake.key, inserted, skipped, id: ids[0] ?? null, fields: ruled.fields, ...(ruled.norms ? { norms: ruled.norms } : {}),
         needsCheck: evidence.needs_check, unsure: evidence.unsure, missing: claim.missing, file: evidence.file, costUsd,
       },
       meta: { rows: inserted },

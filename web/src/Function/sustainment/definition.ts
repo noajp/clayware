@@ -93,8 +93,16 @@ export interface NormDef {
   label?: string;
   /** The type it is checked on; its fields are then names in `expr`. */
   on?: string;
-  /** A CEL expression (§9.4). */
+  /** A CEL expression (§9.4). On a type, without `derive`, it is a check:
+   *  true when a record keeps the rule. */
   expr?: string;
+  /** A field of the `on` type the expression's value goes into: the ledger
+   *  fills it on a claim that leaves it out, and reports a claim that gives
+   *  another value as not keeping the rule. */
+  derive?: string;
+  /** A claim that does not keep the rule is refused, not taken in and
+   *  reported. */
+  refuse?: boolean;
   /** A value the rule holds: a budget, a rate, a threshold. */
   value?: NormValue;
   /** The value holds per this period. */
@@ -300,8 +308,10 @@ function readValue(raw: unknown): NormValue | undefined {
 
 function readNorm(row: Record<string, unknown>, key: string): NormDef {
   return optional({
-    key, label: text(row.label), on: text(row.on), expr: text(row.expr), value: readValue(row.value),
-    per: text(row.per), valid_from: text(row.valid_from), valid_to: text(row.valid_to),
+    key, label: text(row.label), on: text(row.on), expr: text(row.expr), derive: text(row.derive),
+    // Only a plain true refuses; anything else takes the claim in and reports it.
+    refuse: row.refuse === true ? true : undefined,
+    value: readValue(row.value), per: text(row.per), valid_from: text(row.valid_from), valid_to: text(row.valid_to),
     // A version that is not a number reads as 0, which the check reports.
     version: row.version === undefined ? 1 : typeof row.version === 'number' ? row.version : 0,
   });
@@ -440,7 +450,7 @@ const span = (n: NormDef) => ({
  *  §9.4 adds. */
 const FUNCTIONS = new Set([
   'size', 'int', 'uint', 'double', 'string', 'bool', 'timestamp', 'duration', 'dyn', 'type', 'matches', 'has',
-  'sum', 'count', 'min', 'max', 'avg', 'abs', 'round',
+  'sum', 'count', 'min', 'max', 'avg', 'abs', 'round', 'floor', 'ceil',
 ]);
 /** Functions called on a value (`x.contains(y)`). */
 const METHODS = new Set([
@@ -520,6 +530,10 @@ export function definitionErrors(def: FunctionDefinition): DefinitionGap[] {
   const normKeys = new Set(def.norms.map((n) => n.key));
   const versions = new Map<string, NormDef[]>();
   const refersTo = new Map<string, Set<string>>();
+  /** `type.field` → the rule that fills it. */
+  const derivedBy = new Map<string, string>();
+  /** Rule → the fields of its type its expression names. */
+  const fieldsUsed = new Map<string, { type: string; names: Set<string> }>();
 
   for (const norm of def.norms) {
     const rule = norm.key;
@@ -549,6 +563,23 @@ export function definitionErrors(def: FunctionDefinition): DefinitionGap[] {
 
     const on = norm.on === undefined ? undefined : types.get(norm.on);
     if (norm.on !== undefined && !on) add('Rule “{rule}” is checked on “{on}”, which is not a type.', { rule, on: norm.on });
+    if (norm.refuse && norm.on === undefined) add('Rule “{rule}” refuses claims, so it needs the type it is checked on (on).', { rule });
+    if (norm.derive !== undefined) {
+      const field = on?.fields.find((f) => f.key === norm.derive);
+      if (norm.on === undefined || norm.expr === undefined) {
+        add('Rule “{rule}” fills “{field}”, so it needs the type it is checked on (on) and an expression.', { rule, field: norm.derive });
+      } else if (on && !field) {
+        add('Rule “{rule}” fills “{field}”, which is not a field of {type}.', { rule, field: norm.derive, type: on.key });
+      } else if (field?.type === 'ref') {
+        add('Rule “{rule}” fills “{field}”, a reference, which a rule cannot work out.', { rule, field: norm.derive });
+      }
+      if (on) {
+        const slot = `${on.key}.${norm.derive}`;
+        const other = derivedBy.get(slot);
+        if (other !== undefined && other !== rule) add('Rules “{a}” and “{b}” both fill “{field}”.', { a: other, b: rule, field: slot });
+        else derivedBy.set(slot, rule);
+      }
+    }
 
     if (norm.expr !== undefined) {
       const parsed = parseExpression(norm.expr);
@@ -572,6 +603,16 @@ export function definitionErrors(def: FunctionDefinition): DefinitionGap[] {
       const edges = refersTo.get(rule) ?? new Set<string>();
       for (const u of used) edges.add(u);
       refersTo.set(rule, edges);
+      if (on) fieldsUsed.set(rule, { type: on.key, names: identNames(parsed.expr) });
+    }
+  }
+
+  // A rule that reads a field another rule fills waits on that rule, so a
+  // circle through filled fields never finishes either.
+  for (const [rule, { type, names }] of fieldsUsed) {
+    for (const name of names) {
+      const filler = derivedBy.get(`${type}.${name}`);
+      if (filler !== undefined) refersTo.set(rule, (refersTo.get(rule) ?? new Set<string>()).add(filler));
     }
   }
 
@@ -826,9 +867,9 @@ function dayOf(value: string): number | null {
 // --- expressions ----------------------------------------------------------
 //
 // Reads a rule's expression (PRODUCT.md §9.4: expressions are CEL). This is
-// the parser only: it turns the text into a tree, or says where it stops
-// making sense, so a definition can be checked when it is saved. Evaluating
-// the tree belongs to the kernel.
+// the parser: it turns the text into a tree, or says where it stops making
+// sense, so a definition can be checked when it is saved. The tree is
+// evaluated against a record further down (`evaluateNorms`).
 //
 // The grammar is CEL's (cel-spec, langdef.md) without bytes, raw and
 // triple-quoted strings, which a rule does not need. An expression is kept
@@ -1087,4 +1128,723 @@ export function parseExpression(src: string): ParseResult {
     if (e instanceof Stop) return { ok: false, error: e.message, at: e.at };
     throw e;
   }
+}
+
+/** Every name an expression reads (fields, rules, types, macro items). */
+function identNames(expr: Expr, out = new Set<string>()): Set<string> {
+  switch (expr.k) {
+    case 'ident': out.add(expr.name); break;
+    case 'select': identNames(expr.operand, out); break;
+    case 'call': if (expr.target) identNames(expr.target, out); for (const a of expr.args) identNames(a, out); break;
+    case 'index': identNames(expr.operand, out); identNames(expr.index, out); break;
+    case 'list': for (const i of expr.items) identNames(i, out); break;
+    case 'map': for (const { key, value } of expr.entries) { identNames(key, out); identNames(value, out); } break;
+    case 'unary': identNames(expr.operand, out); break;
+    case 'binary': identNames(expr.left, out); identNames(expr.right, out); break;
+    case 'cond': identNames(expr.test, out); identNames(expr.then, out); identNames(expr.otherwise, out); break;
+    default: break;
+  }
+  return out;
+}
+
+// --- evaluation -----------------------------------------------------------
+//
+// Applies a definition's rules to one record (PRODUCT.md §9.4: rules and
+// calculations). A rule on the record's type either fills a field from its
+// expression (`derive`) or checks that the record keeps it; the version used
+// is the one in effect on the record's day. Amounts are decimals held
+// exactly (digits and a scale), so `net * 0.1021` is the exact product and
+// rounding happens only where the expression says (floor, ceil, round).
+// Amounts in different currencies or units are never added or compared.
+// What the evaluation cannot work out (a field the record leaves empty, a
+// record a reference points at that cannot be read) leaves the rule
+// unevaluated with the reason, never kept or broken.
+
+/** A decimal: n × 10^-s. */
+interface Dec { n: bigint; s: number }
+
+/** A value inside an evaluation. */
+type Val =
+  | null | boolean | string
+  | { t: 'num'; d: Dec }
+  | { t: 'money'; d: Dec; currency: string }
+  | { t: 'qty'; d: Dec; unit: string }
+  | { t: 'list'; items: Val[] }
+  | { t: 'map'; entries: Map<string, Val> }
+  | { t: 'record'; type: TypeDef; fields: Record<string, unknown>; id?: string }
+  | { t: 'collection'; type: TypeDef };
+
+/** Something the evaluation cannot work out, in English. */
+class Unevaluated extends Error {}
+
+const BIG = { zero: BigInt(0), one: BigInt(1), two: BigInt(2), ten: BigInt(10) };
+/** Places a division keeps. */
+const DIVISION_PLACES = 20;
+/** Digits a value may grow to before the evaluation gives up on it. */
+const MAX_DIGITS = 80;
+/** How deep rules may call rules and records may point at records. */
+const MAX_EVAL_DEPTH = 16;
+
+const pow10 = (k: number): bigint => BIG.ten ** BigInt(k);
+
+function decOf(text: string): Dec | null {
+  const m = /^(-?)(\d+)(?:\.(\d+))?(?:[eE]([+-]?\d+))?$/.exec(text.trim());
+  if (!m) return null;
+  const frac = m[3] ?? '';
+  const shift = frac.length - Number(m[4] ?? 0);
+  if (Math.abs(shift) > MAX_DIGITS) return null;
+  const n = BigInt(m[2] + frac);
+  const d = shift < 0 ? { n: n * pow10(-shift), s: 0 } : { n, s: shift };
+  try {
+    return tidy({ n: m[1] ? -d.n : d.n, s: d.s });
+  } catch {
+    return null;
+  }
+}
+
+/** Trailing zeros dropped, so equal values have one form. */
+function tidy(d: Dec): Dec {
+  let { n, s } = d;
+  while (s > 0 && n % BIG.ten === BIG.zero) { n /= BIG.ten; s--; }
+  if ((n < BIG.zero ? -n : n).toString().length > MAX_DIGITS) throw new Unevaluated(`A value grew past ${MAX_DIGITS} digits.`);
+  return { n, s };
+}
+
+function decText(d: Dec): string {
+  const neg = d.n < BIG.zero;
+  const digits = (neg ? -d.n : d.n).toString().padStart(d.s + 1, '0');
+  const whole = d.s ? `${digits.slice(0, -d.s)}.${digits.slice(-d.s)}` : digits;
+  return neg ? `-${whole}` : whole;
+}
+
+const scaled = (d: Dec, s: number): bigint => d.n * pow10(s - d.s);
+const decAdd = (a: Dec, b: Dec): Dec => { const s = Math.max(a.s, b.s); return tidy({ n: scaled(a, s) + scaled(b, s), s }); };
+const decNeg = (a: Dec): Dec => ({ n: -a.n, s: a.s });
+const decMul = (a: Dec, b: Dec): Dec => tidy({ n: a.n * b.n, s: a.s + b.s });
+function decDiv(a: Dec, b: Dec): Dec {
+  if (b.n === BIG.zero) throw new Unevaluated('The expression divides by zero.');
+  // a / b to DIVISION_PLACES, cut toward zero.
+  return tidy({ n: (a.n * pow10(DIVISION_PLACES + b.s)) / (b.n * pow10(a.s)), s: DIVISION_PLACES });
+}
+function decCmp(a: Dec, b: Dec): number {
+  const s = Math.max(a.s, b.s);
+  const x = scaled(a, s), y = scaled(b, s);
+  return x < y ? -1 : x > y ? 1 : 0;
+}
+/** To `places` decimal places (negative: tens, hundreds…). */
+function decRound(a: Dec, places: number, how: 'floor' | 'ceil' | 'round' | 'trunc'): Dec {
+  if (places >= a.s) return a;
+  const factor = pow10(a.s - places);
+  let q = a.n / factor;
+  const r = a.n - q * factor;
+  if (r !== BIG.zero) {
+    if (how === 'floor' && a.n < BIG.zero) q -= BIG.one;
+    if (how === 'ceil' && a.n > BIG.zero) q += BIG.one;
+    // Half away from zero.
+    if (how === 'round' && (r < BIG.zero ? -r : r) * BIG.two >= factor) q += a.n < BIG.zero ? -BIG.one : BIG.one;
+  }
+  return places >= 0 ? tidy({ n: q, s: places }) : tidy({ n: q * pow10(-places), s: 0 });
+}
+
+type Numeric = Extract<Val, { d: Dec }>;
+const isNumeric = (v: Val): v is Numeric => typeof v === 'object' && v !== null && 'd' in v;
+const num = (d: Dec): Val => ({ t: 'num', d });
+const whole = (n: number): Val => num({ n: BigInt(n), s: 0 });
+const isKind = <K extends string>(v: Val, t: K): v is Extract<Val, { t: K }> => typeof v === 'object' && v !== null && v.t === t;
+
+function describe(v: Val): string {
+  if (v === null) return 'null';
+  if (typeof v === 'boolean') return 'a true/false value';
+  if (typeof v === 'string') return 'text';
+  switch (v.t) {
+    case 'num': return 'a number';
+    case 'money': return `an amount in ${v.currency}`;
+    case 'qty': return `a quantity in ${v.unit}`;
+    case 'list': return 'a list';
+    case 'map': return 'a map';
+    case 'record': return `a record of ${v.type.key}`;
+    case 'collection': return `the records of ${v.type.key}`;
+  }
+}
+
+/** The same kind of number with another amount. */
+function like(v: Numeric, d: Dec): Numeric {
+  return v.t === 'money' ? { t: 'money', d, currency: v.currency } : v.t === 'qty' ? { t: 'qty', d, unit: v.unit } : { t: 'num', d };
+}
+
+/** Two numbers made comparable: a plain number takes the other's currency
+ *  or unit (`max(net - threshold, 0)`); two amounts must share theirs. */
+function pair(a: Val, b: Val, op: string): [Numeric, Numeric] {
+  if (!isNumeric(a) || !isNumeric(b)) throw new Unevaluated(`“${op}” cannot take ${describe(a)} and ${describe(b)}.`);
+  if (a.t === 'num' && b.t !== 'num') return [like(b, a.d), b];
+  if (b.t === 'num' && a.t !== 'num') return [a, like(a, b.d)];
+  if (a.t === 'money' && b.t === 'money' && a.currency !== b.currency) throw new Unevaluated(`“${op}” cannot take amounts in ${a.currency} and ${b.currency}.`);
+  if (a.t === 'qty' && b.t === 'qty' && a.unit !== b.unit) throw new Unevaluated(`“${op}” cannot take quantities in ${a.unit} and ${b.unit}.`);
+  if (a.t !== b.t) throw new Unevaluated(`“${op}” cannot take ${describe(a)} and ${describe(b)}.`);
+  return [a, b];
+}
+
+function arithmetic(op: string, a: Val, b: Val): Val {
+  if (op === '+' && typeof a === 'string' && typeof b === 'string') return a + b;
+  if (op === '+' && isKind(a, 'list') && isKind(b, 'list')) return { t: 'list', items: [...a.items, ...b.items] };
+  if (!isNumeric(a) || !isNumeric(b)) throw new Unevaluated(`“${op}” cannot take ${describe(a)} and ${describe(b)}.`);
+  switch (op) {
+    case '+':
+    case '-': {
+      // Adding a plain number to an amount would give it a currency it never had.
+      if ((a.t === 'num') !== (b.t === 'num')) throw new Unevaluated(`“${op}” cannot take ${describe(a)} and ${describe(b)}.`);
+      const [x, y] = pair(a, b, op);
+      return like(x, decAdd(x.d, op === '+' ? y.d : decNeg(y.d)));
+    }
+    case '*':
+      if (a.t !== 'num' && b.t !== 'num') throw new Unevaluated(`“*” cannot multiply ${describe(a)} by ${describe(b)}.`);
+      return like(a.t === 'num' ? b : a, decMul(a.d, b.d));
+    case '/': {
+      if (b.t === 'num') return like(a, decDiv(a.d, b.d));
+      if (a.t === 'num') throw new Unevaluated(`“/” cannot divide a number by ${describe(b)}.`);
+      const [x, y] = pair(a, b, op);
+      return num(decDiv(x.d, y.d));
+    }
+    case '%': {
+      if (a.t !== 'num' || b.t !== 'num') throw new Unevaluated(`“%” takes numbers, not ${describe(a)} and ${describe(b)}.`);
+      // CEL's: the remainder has the sign of the left side.
+      const q = decRound(decDiv(a.d, b.d), 0, 'trunc');
+      return num(decAdd(a.d, decNeg(decMul(q, b.d))));
+    }
+  }
+  throw new Unevaluated(`“${op}” is not an operator.`);
+}
+
+function equal(a: Val, b: Val): boolean {
+  if (isNumeric(a) && isNumeric(b)) { const [x, y] = pair(a, b, '=='); return decCmp(x.d, y.d) === 0; }
+  if (a === null || b === null || typeof a !== 'object' || typeof b !== 'object') return a === b;
+  if (a.t === 'list' && b.t === 'list') return a.items.length === b.items.length && a.items.every((x, i) => equal(x, b.items[i]));
+  if (a.t === 'map' && b.t === 'map') return a.entries.size === b.entries.size && [...a.entries].every(([k, x]) => b.entries.has(k) && equal(x, b.entries.get(k)!));
+  if (a.t === 'record' && b.t === 'record') return a.id !== undefined && a.id === b.id;
+  return false;
+}
+
+function compare(op: string, a: Val, b: Val): boolean {
+  let c: number;
+  if (typeof a === 'string' && typeof b === 'string') c = a < b ? -1 : a > b ? 1 : 0;
+  else { const [x, y] = pair(a, b, op); c = decCmp(x.d, y.d); }
+  return op === '<' ? c < 0 : op === '<=' ? c <= 0 : op === '>' ? c > 0 : c >= 0;
+}
+
+const truth = (v: Val, what: string): boolean => {
+  if (typeof v !== 'boolean') throw new Unevaluated(`${what} must be true or false, not ${describe(v)}.`);
+  return v;
+};
+
+/** A rule's value as the evaluation holds it. */
+function fromNormValue(v: NormValue): Val {
+  if (typeof v === 'string' || typeof v === 'boolean') return v;
+  const d = decOf(v.amount);
+  if (!d) throw new Unevaluated(`The amount “${v.amount}” is not a number.`);
+  if ('currency' in v) return { t: 'money', d, currency: v.currency };
+  if ('unit' in v) return { t: 'qty', d, unit: v.unit };
+  return num(d);
+}
+
+/** What the record a rule is applied to, and the ledger around it, offer. */
+export interface NormContext {
+  /** The day the record is about (`yyyy-MM-dd`): each rule's version is the one in effect on it. */
+  day: string;
+  /** The record a reference points at, by id; null when there is none. */
+  record?: (id: string) => { type: string; id: string; fields: Record<string, unknown> } | null;
+  /** The current records of a type, for rules that read a whole type. */
+  records?: (type: string) => { id: string; fields: Record<string, unknown> }[];
+}
+
+interface Scope {
+  /** The type whose fields are names here. */
+  type: TypeDef | null;
+  fields: Record<string, unknown>;
+  /** Names a macro gave to each item. */
+  names: Map<string, Val>;
+}
+
+class Evaluator {
+  private depth = 0;
+  constructor(private readonly def: FunctionDefinition, private readonly ctx: NormContext) {}
+
+  scope(type: TypeDef | null, fields: Record<string, unknown>): Scope {
+    return { type, fields, names: new Map() };
+  }
+
+  private enter<T>(what: string, run: () => T): T {
+    if (++this.depth > MAX_EVAL_DEPTH) throw new Unevaluated(`${what} too deeply.`);
+    try {
+      return run();
+    } finally {
+      this.depth--;
+    }
+  }
+
+  /** A field of a record as the evaluation holds it. */
+  private field(type: TypeDef, fields: Record<string, unknown>, key: string): Val {
+    const f = type.fields.find((x) => x.key === key);
+    if (!f) throw new Unevaluated(`“${key}” is not a field of ${type.key}.`);
+    const raw = fields[key];
+    if (raw === undefined || raw === null || raw === '') throw new Unevaluated(`The record of ${type.key} has no “${key}”.`);
+    const amount = (x: unknown): Dec => {
+      const d = typeof x === 'string' || typeof x === 'number' ? decOf(String(x)) : null;
+      if (!d) throw new Unevaluated(`“${key}” holds ${JSON.stringify(x)}, which is not a number.`);
+      return d;
+    };
+    const obj = typeof raw === 'object' ? raw as Record<string, unknown> : null;
+    switch (f.type) {
+      case 'money':
+        if (!obj || typeof obj.currency !== 'string') throw new Unevaluated(`“${key}” is not an amount with a currency.`);
+        return { t: 'money', d: amount(obj.amount), currency: obj.currency };
+      case 'quantity':
+        return { t: 'qty', d: amount(obj ? obj.amount : raw), unit: f.unit ?? '' };
+      case 'number':
+        return num(amount(raw));
+      case 'boolean':
+        if (typeof raw !== 'boolean') throw new Unevaluated(`“${key}” is not true or false.`);
+        return raw;
+      case 'ref': {
+        const id = String(raw);
+        const target = this.ctx.record?.(id) ?? null;
+        if (!target) throw new Unevaluated(`“${key}” points at ${id}, a record that cannot be read.`);
+        const want = this.def.types.find((t) => t.key === f.ref);
+        if (!want || target.type !== want.key) throw new Unevaluated(`“${key}” points at a record of ${target.type}, not of ${f.ref ?? 'its type'}.`);
+        return { t: 'record', type: want, fields: target.fields, id: target.id };
+      }
+      default:
+        return typeof raw === 'string' ? raw : JSON.stringify(raw);
+    }
+  }
+
+  /** The value of a rule named in an expression, on the record's day. */
+  private norm(key: string, scope: Scope): Val {
+    const n = normOn(this.def, key, this.ctx.day);
+    if (!n) throw new Unevaluated(`Rule “${key}” has no version in effect on ${this.ctx.day}.`);
+    if (n.value !== undefined) return fromNormValue(n.value);
+    if (n.expr === undefined) throw new Unevaluated(`Rule “${key}” has neither a value nor an expression.`);
+    const parsed = parseExpression(n.expr);
+    if (!parsed.ok) throw new Unevaluated(`The expression of rule “${key}” cannot be read.`);
+    // A rule on the record's own type reads its fields; any other, only rules and types.
+    const inner = n.on === undefined || n.on === scope.type?.key ? { ...scope, names: new Map<string, Val>() } : this.scope(null, {});
+    return this.enter('Rules use each other', () => this.eval(parsed.expr, inner));
+  }
+
+  private lookup(name: string, scope: Scope): Val {
+    const named = scope.names.get(name);
+    if (named !== undefined || scope.names.has(name)) return named as Val;
+    if (scope.type?.fields.some((f) => f.key === name)) return this.field(scope.type, scope.fields, name);
+    if (this.def.norms.some((n) => n.key === name)) return this.norm(name, scope);
+    const t = this.def.types.find((x) => x.key === name);
+    if (t) return { t: 'collection', type: t };
+    throw new Unevaluated(`“${name}” is not a field, a rule or a type.`);
+  }
+
+  private items(v: Val, what: string): Val[] {
+    if (isKind(v, 'list')) return v.items;
+    if (isKind(v, 'collection')) {
+      if (!this.ctx.records) throw new Unevaluated(`The records of ${v.type.key} cannot be read here.`);
+      const type = v.type;
+      return this.ctx.records(type.key).map((r): Val => ({ t: 'record', type, fields: r.fields, id: r.id }));
+    }
+    throw new Unevaluated(`${what} needs a list, not ${describe(v)}.`);
+  }
+
+  private places(args: Expr[], scope: Scope, fn: string): number {
+    if (args.length < 2) return 0;
+    const p = this.eval(args[1], scope);
+    if (!isKind(p, 'num') || p.d.s !== 0 || p.d.n < BigInt(-12) || p.d.n > BigInt(20)) {
+      throw new Unevaluated(`The places of “${fn}” must be a whole number from -12 to 20.`);
+    }
+    return Number(p.d.n);
+  }
+
+  private extreme(values: Val[], fn: 'min' | 'max'): Val {
+    if (!values.length) throw new Unevaluated(`“${fn}” of nothing has no value.`);
+    if (values.every((v) => typeof v === 'string')) {
+      return (values as string[]).reduce((a, b) => ((fn === 'min' ? b < a : b > a) ? b : a));
+    }
+    let best = values[0];
+    if (!isNumeric(best)) throw new Unevaluated(`“${fn}” takes numbers or amounts, not ${describe(best)}.`);
+    for (const v of values.slice(1)) {
+      const [a, b] = pair(best, v, fn);
+      const c = decCmp(b.d, a.d);
+      // Both sides now carry the amount's currency, so a plain number that
+      // wins does not lose it (`max(net - threshold, 0)` stays an amount).
+      best = (fn === 'min' ? c < 0 : c > 0) ? b : a;
+    }
+    return best;
+  }
+
+  private sum(list: Val[]): Val {
+    return list.reduce((acc: Val, v) => (acc === null ? v : arithmetic('+', acc, v)), null) ?? whole(0);
+  }
+
+  private size(v: Val): Val {
+    if (typeof v === 'string') return whole([...v].length);
+    if (isKind(v, 'map')) return whole(v.entries.size);
+    return whole(this.items(v, '“size”').length);
+  }
+
+  private call(expr: Extract<Expr, { k: 'call' }>, scope: Scope): Val {
+    const { fn, args } = expr;
+    if (expr.target && MACROS.has(fn)) {
+      const list = this.items(this.eval(expr.target, scope), `“${fn}”`);
+      const [item, ...rest] = args;
+      if (!item || item.k !== 'ident' || rest.length === 0) throw new Unevaluated(`“${fn}” needs a name for each item and a condition.`);
+      const at = (v: Val): Scope => ({ ...scope, names: new Map(scope.names).set(item.name, v) });
+      const test = (v: Val) => truth(this.eval(rest[0], at(v)), `The condition of “${fn}”`);
+      switch (fn) {
+        case 'all': return list.every(test);
+        case 'exists': return list.some(test);
+        case 'exists_one': return list.filter(test).length === 1;
+        case 'filter': return { t: 'list', items: list.filter(test) };
+        default:
+          return { t: 'list', items: (rest.length > 1 ? list.filter(test) : list).map((v) => this.eval(rest[rest.length - 1], at(v))) };
+      }
+    }
+    if (expr.target) {
+      const self = this.eval(expr.target, scope);
+      if (fn === 'size') return this.size(self);
+      if (typeof self === 'string' && (fn === 'contains' || fn === 'startsWith' || fn === 'endsWith') && args.length === 1) {
+        const a = this.eval(args[0], scope);
+        if (typeof a !== 'string') throw new Unevaluated(`“${fn}” takes text.`);
+        return fn === 'contains' ? self.includes(a) : fn === 'startsWith' ? self.startsWith(a) : self.endsWith(a);
+      }
+      throw new Unevaluated(`“${fn}” on ${describe(self)} is not worked out by the ledger yet.`);
+    }
+    if (fn === 'has') {
+      const [a] = args;
+      if (!a || a.k !== 'select') throw new Unevaluated('“has” takes a field, such as has(x.field).');
+      const owner = this.eval(a.operand, scope);
+      if (isKind(owner, 'record')) {
+        const v = owner.fields[a.field];
+        return v !== undefined && v !== null && v !== '';
+      }
+      if (isKind(owner, 'map')) return owner.entries.has(a.field);
+      throw new Unevaluated(`“has” cannot look into ${describe(owner)}.`);
+    }
+    if (args.length < 1) throw new Unevaluated(`“${fn}” needs a value.`);
+    const first = () => this.eval(args[0], scope);
+    switch (fn) {
+      case 'dyn':
+        return first();
+      case 'floor':
+      case 'ceil':
+      case 'round': {
+        const v = first();
+        if (!isNumeric(v)) throw new Unevaluated(`“${fn}” takes a number or an amount, not ${describe(v)}.`);
+        return like(v, decRound(v.d, this.places(args, scope, fn), fn));
+      }
+      case 'abs': {
+        const v = first();
+        if (!isNumeric(v)) throw new Unevaluated(`“abs” takes a number or an amount, not ${describe(v)}.`);
+        return like(v, v.d.n < BIG.zero ? decNeg(v.d) : v.d);
+      }
+      case 'min':
+      case 'max': {
+        const vs = args.map((a) => this.eval(a, scope));
+        return this.extreme(vs.length === 1 ? this.items(vs[0], `“${fn}”`) : vs, fn);
+      }
+      case 'sum':
+        return this.sum(this.items(first(), '“sum”'));
+      case 'count':
+        return whole(this.items(first(), '“count”').length);
+      case 'avg': {
+        const list = this.items(first(), '“avg”');
+        if (!list.length) throw new Unevaluated('“avg” of nothing has no value.');
+        return arithmetic('/', this.sum(list), whole(list.length));
+      }
+      case 'size':
+        return this.size(first());
+      case 'int':
+      case 'double': {
+        const v = first();
+        const d = typeof v === 'string' ? decOf(v) : isNumeric(v) ? v.d : null;
+        if (!d) throw new Unevaluated(`“${fn}” cannot read ${describe(v)}.`);
+        return num(fn === 'int' ? decRound(d, 0, 'trunc') : d);
+      }
+      case 'string': {
+        const v = first();
+        if (typeof v === 'string') return v;
+        if (typeof v === 'boolean') return String(v);
+        if (isNumeric(v)) return decText(v.d);
+        throw new Unevaluated(`“string” cannot write ${describe(v)}.`);
+      }
+      case 'bool': {
+        const v = first();
+        if (typeof v === 'boolean') return v;
+        if (v === 'true' || v === 'false') return v === 'true';
+        throw new Unevaluated(`“bool” cannot read ${describe(v)}.`);
+      }
+    }
+    throw new Unevaluated(`“${fn}” is not worked out by the ledger yet.`);
+  }
+
+  eval(expr: Expr, scope: Scope): Val {
+    switch (expr.k) {
+      case 'lit': {
+        if (typeof expr.value !== 'number') return expr.value;
+        const d = decOf(String(expr.value));
+        if (!d) throw new Unevaluated(`${expr.value} is not a number the ledger can hold.`);
+        return num(d);
+      }
+      case 'ident':
+        return this.lookup(expr.name, scope);
+      case 'select': {
+        const owner = this.eval(expr.operand, scope);
+        if (isKind(owner, 'record')) {
+          const type = owner.type;
+          return this.enter('References point at each other', () => this.field(type, owner.fields, expr.field));
+        }
+        if (isKind(owner, 'map')) {
+          if (!owner.entries.has(expr.field)) throw new Unevaluated(`The map has no “${expr.field}”.`);
+          return owner.entries.get(expr.field)!;
+        }
+        // An amount's parts, as the stored form names them.
+        if (isNumeric(owner) && expr.field === 'amount') return num(owner.d);
+        if (isKind(owner, 'money') && expr.field === 'currency') return owner.currency;
+        if (isKind(owner, 'qty') && expr.field === 'unit') return owner.unit;
+        throw new Unevaluated(`“.${expr.field}” cannot be read from ${describe(owner)}.`);
+      }
+      case 'call':
+        return this.call(expr, scope);
+      case 'index': {
+        const owner = this.eval(expr.operand, scope);
+        const index = this.eval(expr.index, scope);
+        if (isKind(owner, 'map')) {
+          if (typeof index !== 'string' || !owner.entries.has(index)) throw new Unevaluated(`The map has no “${String(index)}”.`);
+          return owner.entries.get(index)!;
+        }
+        const list = this.items(owner, 'An index');
+        if (!isKind(index, 'num') || index.d.s !== 0) throw new Unevaluated('An index must be a whole number.');
+        const i = Number(index.d.n);
+        if (i < 0 || i >= list.length) throw new Unevaluated(`Item ${i} is past the end of the list.`);
+        return list[i];
+      }
+      case 'list':
+        return { t: 'list', items: expr.items.map((i) => this.eval(i, scope)) };
+      case 'map': {
+        const entries = new Map<string, Val>();
+        for (const { key, value } of expr.entries) {
+          const k = this.eval(key, scope);
+          if (typeof k !== 'string') throw new Unevaluated('A map key must be text.');
+          entries.set(k, this.eval(value, scope));
+        }
+        return { t: 'map', entries };
+      }
+      case 'unary': {
+        const v = this.eval(expr.operand, scope);
+        if (expr.op === '!') return !truth(v, '“!”');
+        if (!isNumeric(v)) throw new Unevaluated(`“-” cannot take ${describe(v)}.`);
+        return like(v, decNeg(v.d));
+      }
+      case 'cond':
+        return truth(this.eval(expr.test, scope), 'The test of “? :”') ? this.eval(expr.then, scope) : this.eval(expr.otherwise, scope);
+      case 'binary': {
+        const { op } = expr;
+        if (op === '&&' || op === '||') {
+          // CEL's: a side that settles it wins even when the other cannot be worked out.
+          const settles = op === '||';
+          let left: boolean | Unevaluated;
+          try {
+            left = truth(this.eval(expr.left, scope), `The left of “${op}”`);
+          } catch (e) {
+            if (!(e instanceof Unevaluated)) throw e;
+            left = e;
+          }
+          if (left === settles) return settles;
+          const right = truth(this.eval(expr.right, scope), `The right of “${op}”`);
+          if (right === settles) return settles;
+          if (left instanceof Unevaluated) throw left;
+          return !settles;
+        }
+        const a = this.eval(expr.left, scope);
+        const b = this.eval(expr.right, scope);
+        switch (op) {
+          case '==': return equal(a, b);
+          case '!=': return !equal(a, b);
+          case '<': case '<=': case '>': case '>=': return compare(op, a, b);
+          case 'in':
+            if (isKind(b, 'map')) {
+              if (typeof a !== 'string') throw new Unevaluated('“in” a map takes text on its left.');
+              return b.entries.has(a);
+            }
+            return this.items(b, '“in”').some((x) => equal(a, x));
+          default: return arithmetic(op, a, b);
+        }
+      }
+    }
+  }
+}
+
+/** A value written as a field of `field`'s type, or why it cannot be. */
+function toField(field: FieldDef, v: Val): unknown {
+  const bad = () => new Unevaluated(`The value is ${describe(v)}, which “${field.key}” (${field.type}) cannot hold.`);
+  switch (field.type) {
+    case 'money': {
+      if (!isNumeric(v) || v.t === 'qty') throw bad();
+      const currency = v.t === 'money' ? v.currency : field.currency;
+      if (!currency) throw new Unevaluated(`The value is a plain number, and “${field.key}” has no currency of its own to give it.`);
+      if (field.currency && currency !== field.currency) throw new Unevaluated(`The value is in ${currency}, and “${field.key}” holds ${field.currency}.`);
+      return { amount: decText(v.d), currency };
+    }
+    case 'quantity':
+      if (!isNumeric(v) || v.t === 'money' || (v.t === 'qty' && v.unit !== field.unit)) throw bad();
+      return { amount: decText(v.d), unit: field.unit ?? '' };
+    case 'number':
+      if (!isKind(v, 'num')) throw bad();
+      return decText(v.d);
+    case 'boolean':
+      if (typeof v !== 'boolean') throw bad();
+      return v;
+    case 'date':
+      if (typeof v !== 'string' || dayOf(v) == null) throw bad();
+      return v;
+    case 'choice':
+      if (typeof v !== 'string' || !(field.options ?? []).includes(v)) throw bad();
+      return v;
+    default:
+      if (typeof v !== 'string') throw bad();
+      return v;
+  }
+}
+
+/** Two stored values of one field are the same value (`30000` and `30000.00` are). */
+function sameStored(field: FieldDef, a: unknown, b: unknown): boolean {
+  const part = (x: unknown, k: string) => (x && typeof x === 'object' ? (x as Record<string, unknown>)[k] : undefined);
+  if (field.type === 'money' || field.type === 'quantity' || field.type === 'number') {
+    const amountOf = (x: unknown) => (field.type === 'number' ? x : part(x, 'amount'));
+    const x = decOf(String(amountOf(a) ?? '')), y = decOf(String(amountOf(b) ?? ''));
+    return !!x && !!y && decCmp(x, y) === 0 && (field.type !== 'money' || part(a, 'currency') === part(b, 'currency'));
+  }
+  return JSON.stringify(a) === JSON.stringify(b);
+}
+
+/** What one rule made of one record. */
+export interface NormOutcome {
+  rule: string;
+  version: number;
+  label?: string;
+  /** The field a rule that fills one fills. */
+  field?: string;
+  /** derived: it filled the field. kept / broken: the record keeps the rule
+   *  or does not. unevaluated: it could not be worked out (`reason`). */
+  status: 'derived' | 'kept' | 'broken' | 'unevaluated';
+  /** What the rule gives the field, as stored. */
+  value?: unknown;
+  /** What the record gave the field instead, when the rule gives another. */
+  given?: unknown;
+  /** A broken rule that refuses the claim. */
+  refuse?: boolean;
+  reason?: string;
+}
+
+export interface NormEvaluation {
+  day: string;
+  /** The record's fields with what the rules filled. */
+  fields: Record<string, unknown>;
+  outcomes: NormOutcome[];
+}
+
+/** The rules on `typeKey` in effect on `day`, one version per key. */
+function rulesOn(def: FunctionDefinition, typeKey: string, day: string): NormDef[] {
+  const keys = [...new Set(def.norms.filter((n) => n.on === typeKey && n.expr !== undefined).map((n) => n.key))];
+  return keys.map((k) => normOn(def, k, day)).filter((n): n is NormDef => !!n && n.on === typeKey && n.expr !== undefined);
+}
+
+/** Pure. Whether applying the rules on `typeKey` may read other records (a
+ *  reference's fields, or a whole type), so the ledger knows to read them. */
+export function rulesReadRecords(def: FunctionDefinition, typeKey: string): boolean {
+  const type = def.types.find((t) => t.key === typeKey);
+  if (!type) return false;
+  const refs = new Set(type.fields.filter((f) => f.type === 'ref').map((f) => f.key));
+  const typeKeys = new Set(def.types.map((t) => t.key));
+  // Rules named from these rules count too, whatever type they are on.
+  const seen = new Set<string>();
+  const queue = def.norms.filter((n) => n.on === typeKey).map((n) => n.key);
+  while (queue.length) {
+    const key = queue.pop()!;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    for (const n of def.norms.filter((x) => x.key === key && x.expr !== undefined)) {
+      const parsed = parseExpression(n.expr!);
+      if (!parsed.ok) continue;
+      for (const name of identNames(parsed.expr)) {
+        if (typeKeys.has(name) || refs.has(name)) return true;
+        if (def.norms.some((x) => x.key === name)) queue.push(name);
+      }
+    }
+  }
+  return false;
+}
+
+/**
+ * Pure. Applies the rules on a record's type, each in the version in effect
+ * on `ctx.day`. Rules that fill a field run first, each after the rules
+ * whose fields it reads; a field the record already gives is kept and
+ * checked against the rule's value instead. Then the checks run on the
+ * filled record.
+ */
+export function evaluateNorms(def: FunctionDefinition, typeKey: string, given: Record<string, unknown>, ctx: NormContext): NormEvaluation {
+  const type = def.types.find((t) => t.key === typeKey);
+  const fields: Record<string, unknown> = { ...given };
+  const outcomes: NormOutcome[] = [];
+  if (!type || dayOf(ctx.day) == null) return { day: ctx.day, fields, outcomes };
+  const rules = rulesOn(def, typeKey, ctx.day);
+  const fillers = rules.filter((n) => n.derive !== undefined && type.fields.some((f) => f.key === n.derive && f.type !== 'ref'));
+  const checks = rules.filter((n) => n.derive === undefined);
+  const base = (n: NormDef): Pick<NormOutcome, 'rule' | 'version' | 'label'> => ({ rule: n.key, version: n.version, ...(n.label ? { label: n.label } : {}) });
+  const parsed = new Map(rules.map((n) => [n.key, parseExpression(n.expr!)]));
+
+  // Fillers in the order their fields are needed: each pass runs those that
+  // read no field a filler still to run fills.
+  const reads = new Map(fillers.map((n) => {
+    const p = parsed.get(n.key)!;
+    return [n.key, p.ok ? identNames(p.expr) : new Set<string>()];
+  }));
+  const order: NormDef[] = [];
+  for (let left = [...fillers]; left.length; ) {
+    const ready = left.filter((n) => !left.some((o) => o !== n && reads.get(n.key)!.has(o.derive!)));
+    // A circle cannot be published; should one come in anyway, run the rest as they are.
+    const take = ready.length ? ready : left;
+    order.push(...take);
+    left = left.filter((n) => !take.includes(n));
+  }
+
+  const run = (n: NormDef, outcome: (value: Val) => NormOutcome) => {
+    const p = parsed.get(n.key)!;
+    try {
+      if (!p.ok) throw new Unevaluated('The expression cannot be read.');
+      const ev = new Evaluator(def, ctx);
+      outcomes.push(outcome(ev.eval(p.expr, ev.scope(type, fields))));
+    } catch (e) {
+      if (!(e instanceof Unevaluated || e instanceof RangeError)) throw e;
+      outcomes.push({
+        ...base(n), ...(n.derive !== undefined ? { field: n.derive } : {}), status: 'unevaluated',
+        reason: e instanceof Unevaluated ? e.message : 'The expression is too deep to work out.',
+      });
+    }
+  };
+
+  for (const n of order) {
+    const field = type.fields.find((f) => f.key === n.derive)!;
+    run(n, (v) => {
+      const value = toField(field, v);
+      const had = fields[field.key];
+      if (had === undefined || had === null || had === '') {
+        fields[field.key] = value;
+        return { ...base(n), field: field.key, status: 'derived', value };
+      }
+      if (sameStored(field, had, value)) return { ...base(n), field: field.key, status: 'kept', value };
+      return { ...base(n), field: field.key, status: 'broken', value, given: had, ...(n.refuse ? { refuse: true } : {}) };
+    });
+  }
+  for (const n of checks) {
+    run(n, (v) => {
+      const kept = truth(v, 'A rule that fills no field');
+      return { ...base(n), status: kept ? 'kept' : 'broken', ...(!kept && n.refuse ? { refuse: true } : {}) };
+    });
+  }
+  return { day: ctx.day, fields, outcomes };
 }
