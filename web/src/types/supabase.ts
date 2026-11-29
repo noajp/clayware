@@ -6572,6 +6572,7 @@ export type Database = {
           action: string
           activity_space_id: string
           agent: string | null
+          evidence: Json | null
           fields: Json | null
           function_id: string
           function_published_at: string
@@ -6593,6 +6594,7 @@ export type Database = {
           action: string
           activity_space_id: string
           agent?: string | null
+          evidence?: Json | null
           fields?: Json | null
           function_id: string
           function_published_at: string
@@ -6614,6 +6616,7 @@ export type Database = {
           action?: string
           activity_space_id?: string
           agent?: string | null
+          evidence?: Json | null
           fields?: Json | null
           function_id?: string
           function_published_at?: string

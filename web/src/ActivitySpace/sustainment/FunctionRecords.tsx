@@ -22,6 +22,9 @@ export type RecordView = {
   id: string; type: string | null; fields: Record<string, unknown>; stage: Stage; current: boolean;
   source: LedgerRow['source']; intake: string | null; occurredOn: string | null; recordedAt: string;
   agent: string | null; note: string | null;
+  /** Where a claim read out of a file came from: the file, and the fields
+   *  the reading was unsure of and left for a person to check. */
+  evidence?: { file?: { name?: string }; unsure?: { field: string; why?: string }[]; needs_check?: boolean } | null;
   confirmed: { at: string; source: string; agent: string | null; note: string | null } | null;
   reversed: { at: string; source: string; agent: string | null; note: string | null } | null;
 };
@@ -226,7 +229,21 @@ export function RecordPanel({ view, rows, def, busy, onConfirm, onCancel, onClos
           </div>
         )}
       </dl>
-      {view.note && <p className="mt-2 whitespace-pre-wrap text-muted-foreground">{view.note}</p>}
+      {view.evidence?.file?.name && (
+        <p className="mt-2 text-muted-foreground">{t('Read from “{file}”', { file: view.evidence.file.name })}</p>
+      )}
+      {(view.evidence?.unsure ?? []).length > 0 && (
+        <div className="mt-2 rounded-[var(--radius-sm)] border border-[var(--border-default)] px-2.5 py-2">
+          <p className="font-medium text-foreground">{t('Check these against the file')}</p>
+          <ul className="mt-1 list-disc pl-4 text-muted-foreground">
+            {view.evidence!.unsure!.map((u) => {
+              const f = type.fields.find((x) => x.key === u.field);
+              return <li key={u.field}>{f?.label || u.field}{u.why ? ` — ${u.why}` : ''}</li>;
+            })}
+          </ul>
+        </div>
+      )}
+      {view.note && view.note !== view.evidence?.file?.name && <p className="mt-2 whitespace-pre-wrap text-muted-foreground">{view.note}</p>}
       {view.stage === 'claim' && !view.current && (
         <p className="mt-2 text-muted-foreground">{t('A newer claim replaced this one. Open it from the list.')}</p>
       )}

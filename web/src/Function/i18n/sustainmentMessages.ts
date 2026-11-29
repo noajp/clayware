@@ -60,6 +60,8 @@ const SUSTAINMENT_MESSAGES: Record<string, Row> = {
   'This function is a draft again, so its records cannot change now.': ['この機能は下書きに戻っているので、今は記録を変えられません。', '이 기능은 초안으로 돌아가 지금은 기록을 바꿀 수 없습니다.', 'Cette fonction est repassée en brouillon : ses enregistrements ne peuvent pas changer pour l’instant.', 'Esta función volvió a borrador, así que ahora no se pueden cambiar sus registros.'],
   'You cannot write to this Space’s ledger.': ['この Space の台帳に書く権限がありません。', '이 Space의 원장에 쓸 권한이 없습니다.', 'Vous ne pouvez pas écrire dans le registre de ce Space.', 'No puedes escribir en el libro de este Space.'],
   'A newer claim replaced this one. Open it from the list.': ['新しい主張に置き換わりました。一覧から開いてください。', '새 주장으로 바뀌었습니다. 목록에서 여세요.', 'Une revendication plus récente l’a remplacée. Ouvrez-la depuis la liste.', 'Una afirmación más reciente la reemplazó. Ábrela desde la lista.'],
+  'Read from “{file}”': ['「{file}」から読み取り', '“{file}”에서 읽음', 'Lu dans « {file} »', 'Leído de «{file}»'],
+  'Check these against the file': ['ファイルと見比べて確かめる項目', '파일과 대조해 확인할 항목', 'À vérifier avec le fichier', 'Compruébalos con el archivo'],
   'Published': ['公開中', '공개됨', 'Publiée', 'Publicada'],
   'Publish': ['公開', '공개', 'Publier', 'Publicar'],
   'Edit as draft': ['下書きに戻して編集', '초안으로 되돌려 편집', 'Modifier en brouillon', 'Editar como borrador'],
