@@ -138,8 +138,9 @@ export function mailView(message: { id?: string; payload?: GmailPart }): MailVie
     const mime = (p.mimeType ?? "").toLowerCase();
     const partHeader = (name: string) => p.headers?.find((h) => h.name?.toLowerCase() === name)?.value ?? "";
     // A picture shown inside the mail (a logo, a signature) is part of the
-    // mail's look, not a document that arrived.
-    const inline = /^\s*inline/i.test(partHeader("content-disposition")) || (!!partHeader("content-id") && mime.startsWith("image/"));
+    // mail's look, not a document that arrived. Only pictures: some mail
+    // programs send a PDF as "inline" too, and it is still the document.
+    const inline = mime.startsWith("image/") && (/^\s*inline/i.test(partHeader("content-disposition")) || !!partHeader("content-id"));
     if (p.filename) {
       const kind = fileKind(mime, p.filename);
       if (kind && !inline) files.push({ name: p.filename.slice(0, 200), mime, kind, size: Number(p.body?.size ?? 0), attachmentId: p.body?.attachmentId, data: p.body?.data });
@@ -448,10 +449,19 @@ export async function lookForMail(
     const where = `メール「${view.subject || "（件名なし）"}」`;
     const note = `${where}（${view.from}）`.slice(0, 2000);
     const parts: Handled[] = [];
+    let gaveUp = false;
     for (const f of picks.files) {
-      // Out of time mid-mail: the mail is left unmarked and read again on the
-      // next look, where the files already taken in cost nothing.
-      if (Date.now() > deadline) { cut = true; break; }
+      // Out of time mid-mail. With nothing failed so far, the mail is left
+      // unmarked and read again on the next look, where the files already
+      // taken in cost nothing. With a failure, it is marked failed now, so a
+      // failing file is never paid for again on every look.
+      if (Date.now() > deadline) {
+        if (parts.some((p) => p.outcome === "failed")) {
+          parts.push({ outcome: "failed", recordIds: [], detail: `時間内に読み切れず、残りの添付（${picks.files.length - parts.length} 件）は読んでいません` });
+          gaveUp = true;
+        } else cut = true;
+        break;
+      }
       budget.files -= 1;
       if (f.size > MAX_FILE_BYTES) { parts.push({ outcome: "failed", recordIds: [], detail: `${f.name} は大きすぎます（${MAX_FILE_BYTES / 1_000_000} MB まで）` }); continue; }
       let data = f.data;
@@ -466,7 +476,7 @@ export async function lookForMail(
       }, actorFor(row, "メール"), deps.reading)));
     }
     if (cut) break;
-    if (picks.text) {
+    if (picks.text && !gaveUp) {
       budget.files -= 1;
       parts.push(outcomeOf(await runReadingTool(db, "ingestSustainmentFile", {
         functionId: row.function_id, intake: row.intake_key, text: picks.text, name: view.subject || "メールの本文", note,
@@ -484,10 +494,11 @@ export async function lookForMail(
     // list: the cursor moves on, and the person is told to narrow the trigger.
     failure = `条件に合うメールが ${LIST_PAGE * MAX_LIST_PAGES} 通を超えたため、それより古いものは取り込んでいません。送り主か件名の条件を絞ってください`;
   }
-  const more = left > 0;
+  // A mail cut short waits for the trigger's own next look, not the next tick.
+  const more = left > 0 && !cut;
   // The cursor moves only once everything it covers is handled.
   if (failure) await noteFailure(deps.admin, row, label, failure);
-  await noteRun(deps.admin, row, more ? {} : { cursor_at: startedAt.toISOString(), ...(failure ? {} : { last_error: null, last_error_at: null }) });
+  await noteRun(deps.admin, row, left > 0 ? {} : { cursor_at: startedAt.toISOString(), ...(failure ? {} : { last_error: null, last_error_at: null }) });
   return { handled, more };
 }
 
@@ -647,7 +658,7 @@ export async function intakeWebhook(
     if (typeof intake === "string") { await noteFailure(deps.admin, row, label, intake); return { status: 409, body: { error: intake } }; }
     const given = webhookInput(intake, contentType, body, fileName);
     if (typeof given === "string") return { status: 400, body: { error: given } };
-    const input = { ...given.input, functionId: row.function_id, intake: row.intake_key };
+    const input: Record<string, unknown> = { ...given.input, functionId: row.function_id, intake: row.intake_key };
     if (input.note === undefined) input.note = `Webhook${fileName ? `（${fileName}）` : ""}`;
     const res = given.tool === "ingestSustainmentFile"
       ? await runReadingTool(db, given.tool, input, actorFor(row, "Webhook"), deps.reading)

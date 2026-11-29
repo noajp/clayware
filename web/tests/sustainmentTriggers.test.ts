@@ -384,6 +384,33 @@ describe('a mail trigger', () => {
     expect(triggers.mailView(html).text).toBe('振込依頼人 カクウ商店\n金額 1200.00');
   });
 
+  it('reads a PDF that the mail program sent as inline', () => {
+    const m = gmailMessage('m1');
+    (m.payload.parts as Row[])[1].headers = [{ name: 'Content-Disposition', value: 'inline; filename="住民票.pdf"' }, { name: 'Content-ID', value: '<pdf1>' }];
+    expect(triggers.mailView(m).files.map((f: { name: string }) => f.name)).toEqual(['住民票.pdf']);
+  });
+
+  it('gives up on a mail whose failing file ran out the time, instead of paying for it on every look', async () => {
+    const m = gmailMessage('m1');
+    (m.payload.parts as Row[]).push({ mimeType: 'application/pdf', filename: '二枚目.pdf', body: { attachmentId: 'a2', size: PDF.length } });
+    const w = world({ messages: [m], answer: { readable: false, reason: '読めない', fields: {} } });
+    let clock = 1_000;
+    const realNow = Date.now;
+    Date.now = () => clock;
+    try {
+      const reading = w.deps.reading.fetch as unknown as (url: string, init: { body: string }) => Promise<Response>;
+      w.deps.reading.fetch = (async (url: string, init: { body: string }) => { clock += 100_000; return reading(url, init); }) as never;
+      const row = triggerRow('resident_mail');
+      w.tables.sustainment_intake_triggers.push(row);
+      const r = await triggers.lookForMail(w.deps, w.tables.sustainment_intake_triggers[0], w.deps.admin, '取り込み口', { files: 4 }, 50_000);
+      expect(r).toEqual({ handled: 1, more: false });
+      expect(w.sent).toHaveLength(1);
+      expect(w.tables.sustainment_intake_seen[0]).toMatchObject({ ref: 'mail:m1', outcome: 'failed', detail: expect.stringContaining('時間内に読み切れず') });
+    } finally {
+      Date.now = realNow;
+    }
+  });
+
   it('stops a trigger whose person is gone', async () => {
     const w = world();
     w.tables.sustainment_intake_triggers.push(triggerRow('resident_mail', 'mail', { owner_id: null }));

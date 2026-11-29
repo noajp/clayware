@@ -51,6 +51,7 @@ begin
       token_hash text,
       calls_since timestamptz,
       calls integer not null default 0,
+      retired_token boolean not null default false,
       next_at timestamptz,
       cursor_at timestamptz not null default now(),
       last_run_at timestamptz,
@@ -137,7 +138,29 @@ begin
           -- A webhook's token acts as whoever issued it: once another person
           -- publishes, it stops until a token is issued again.
           token_hash = case when t.kind = excluded.kind and excluded.owner_id is not distinct from t.owner_id then t.token_hash end,
+          retired_token = t.token_hash is not null and t.kind = excluded.kind and excluded.kind = 'webhook'
+            and excluded.owner_id is distinct from t.owner_id,
           updated_at = now();
+      end loop;
+      -- A webhook whose token the publishing just retired says so on its row
+      -- and in the new owner's Inbox, so the sender's refusals are not silent.
+      for v_key in
+        update public.sustainment_intake_triggers
+          set last_error = 'トークンを発行した人と別の人が公開したため、Webhook のトークンを止めました。issueSustainmentIntakeToken で発行し直してください',
+              last_error_at = now(), retired_token = false
+          where function_id = new.id and kind = 'webhook' and retired_token
+          returning intake_key
+      loop
+        if v_owner is not null and to_regclass('public.notifications') is not null then
+          -- The notice never stops the publishing.
+          begin
+            insert into public.notifications (recipient_id, actor_name, kind, element_id, title, body)
+            values (v_owner, 'Clayware', 'status_change', null,
+              left('Webhook のトークンを発行し直してください: ' || v_key, 200),
+              '公開した人が変わったため、取り込み口「' || v_key || '」の Webhook のトークンを止めました。issueSustainmentIntakeToken で発行し直し、送り先のシステムに設定してください。');
+          exception when others then null;
+          end;
+        end if;
       end loop;
       delete from public.sustainment_intake_triggers where function_id = new.id and not (intake_key = any (v_keys));
       return null;
