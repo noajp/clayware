@@ -52,7 +52,7 @@ export const KINDS = ['gap', 'sim', 'decision', 'console']
 
 /**
  * The row an Element of this kind starts as, without its ids. Pure.
- * @param {'gap'|'sim'|'decision'} kind
+ * @param {'gap'|'sim'|'decision'|'console'} kind
  * @param {{ title: string, description: string, hold?: boolean }} input
  */
 export function elementFor(kind, { title, description, hold = false }) {
