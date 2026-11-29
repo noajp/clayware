@@ -19,7 +19,7 @@ alias clayware="node /path/to/sdk/cli/clayware.mjs"
 
 ### シミュレーション用の設定
 
-器を育てるループ（`vessel/README.md`）のシミュレーションは `--profile sim` で呼ぶ。`CLAYWARE_SIM_API`・`CLAYWARE_SIM_TOKEN`・`CLAYWARE_SIM_SPACE_ID` を環境変数から、なければリポジトリの `web/.env.local` から読む。Space を取るコマンドには `CLAYWARE_SIM_SPACE_ID` の Space を入れ、ほかの Space を渡すと（`--json` の中でも）終了コード 2 で断る。
+器を育てるループ（`vessel/README.md`）のシミュレーションは `--profile sim` で呼ぶ。`CLAYWARE_SIM_API`・`CLAYWARE_SIM_TOKEN`・`CLAYWARE_SIM_SPACE_ID` を環境変数から、なければリポジトリの `web/.env.local` から読む。area `sustainment` のコマンドだけを通し、Space を取るコマンドには `CLAYWARE_SIM_SPACE_ID` の Space を入れ、ほかの Space を渡すと（`--json` の中でも）終了コード 2 で断る。
 
 ```bash
 node sdk/cli/clayware.mjs list-sustainments --profile sim
