@@ -1,0 +1,270 @@
+'use client';
+
+import { useState, type ReactNode } from 'react';
+import { Button } from '@/ui/button';
+import { Box, Plus } from '@/ui/icons';
+import { useI18n } from '@/Function/i18n/I18nProvider';
+import { MainIsland } from '@/Function/shared/MainIsland';
+import { ItemIcon } from '@/Function/shared/itemIcon/ItemIcon';
+import { publishGaps, readDefinition, type FunctionDefinition } from '@/Function/sustainment/definition';
+import { useSustainmentFunctions } from '@/hooks/useSustainmentFunctions';
+import { useSustainments } from '@/hooks/useSustainments';
+import type { Sustainment, SustainmentFunction } from '@/types/database';
+import { FunctionStatusMark } from '../FunctionPage';
+import { whoLine } from '../FunctionRecords';
+import { NewFunctionFlow, NewSustainmentFlow } from './ConsoleFlows';
+
+// The Sustainment console (PRODUCT.md §9.8): the one place a Sustainment is
+// made and grown, opened from the rail's "+". On top, the Sustainment being
+// built and its functions; on the left, the vessel's parts, each with the
+// definitions it now holds across those functions. Parts the vessel does
+// not have yet are listed as coming, so the shape of the whole is in view.
+// Every write here is one the tools make too (useSustainments,
+// useSustainmentFunctions): the same RPC, the same draft-only update over
+// the row as it was read, the same checks before publishing.
+
+type Part = 'functions' | 'types' | 'norms' | 'intakes' | 'approvals';
+const COMING = ['Matches', 'Operations', 'Projections', 'Closing', 'History and provenance', 'Permissions'] as const;
+
+type Mode = { kind: 'view' } | { kind: 'new-sustainment' } | { kind: 'new-function' };
+
+interface FnDef { fn: SustainmentFunction; def: FunctionDefinition }
+
+export function SustainmentConsole({ sustainmentId, startAdding = false, onSelectSustainment, onOpenFunction }: {
+  /** The Sustainment being built; null opens on making a new one. */
+  sustainmentId: string | null;
+  /** Open on adding a function to it (its page's "Add function"). */
+  startAdding?: boolean;
+  onSelectSustainment: (id: string | null) => void;
+  /** Open a function on its own page (its records and its definition). */
+  onOpenFunction: (sustainmentId: string, functionId: string) => void;
+}) {
+  const { t } = useI18n();
+  const { data: sustainments, loading, createSustainment } = useSustainments();
+  const sustainment = sustainmentId ? sustainments.find((s) => s.id === sustainmentId) ?? null : null;
+  const functions = useSustainmentFunctions(sustainment?.id ?? null);
+  const [part, setPart] = useState<Part>('functions');
+  const [mode, setMode] = useState<Mode>(startAdding && sustainmentId ? { kind: 'new-function' } : { kind: 'view' });
+  // With no Sustainment picked (the rail's "+"), the console opens on making one.
+  const making = mode.kind === 'new-sustainment' || (!sustainment && !loading);
+  const defs: FnDef[] = functions.data.map((fn) => ({ fn, def: readDefinition(fn.definition) }));
+  const count = (p: Part) => p === 'functions' ? defs.length
+    : defs.reduce((n, d) => n + (p === 'types' ? d.def.types.length : p === 'norms' ? d.def.norms.length
+      : p === 'intakes' ? d.def.intakes.length : d.def.approvals.length), 0);
+  const parts: { id: Part; label: string }[] = [
+    { id: 'functions', label: t('Functions') },
+    { id: 'types', label: t('Types') },
+    { id: 'norms', label: t('Rules') },
+    { id: 'intakes', label: t('Intakes') },
+    { id: 'approvals', label: t('Approvals') },
+  ];
+
+  let body: ReactNode;
+  if (making) {
+    body = (
+      <NewSustainmentFlow onCreate={createSustainment}
+        onCreated={(row) => { setMode({ kind: 'view' }); setPart('functions'); onSelectSustainment(row.id); }}
+        onCancel={() => { setMode({ kind: 'view' }); if (!sustainment && sustainments[0]) onSelectSustainment(sustainments[0].id); }} />
+    );
+  } else if (!sustainment) {
+    body = null;
+  } else if (mode.kind === 'new-function') {
+    body = (
+      <NewFunctionFlow sustainment={sustainment} existing={functions.data} onCreate={functions.createFunction}
+        onCreated={() => { setMode({ kind: 'view' }); setPart('functions'); }}
+        onCancel={() => setMode({ kind: 'view' })} />
+    );
+  } else {
+    const open = (fn: SustainmentFunction) => onOpenFunction(sustainment.id, fn.id);
+    body = functions.error ? (
+      <p role="alert" className="text-[13px] text-[var(--status-danger)]">{t('Could not load the functions. Try again.')}</p>
+    ) : functions.loading ? null : part === 'functions' ? (
+      <FunctionsPart defs={defs} onOpen={open} onAdd={() => setMode({ kind: 'new-function' })} />
+    ) : (
+      <DefinitionsPart part={part} defs={defs} onOpen={open} />
+    );
+  }
+
+  return (
+    <MainIsland crumbs={[{ id: 'sustainment-console', label: t('Sustainment console') }]}>
+      <div className="flex min-h-0 flex-1 flex-col">
+        <SustainmentBar sustainments={sustainments} current={making ? null : sustainment} making={making}
+          defs={making ? [] : defs} onPick={(id) => { setMode({ kind: 'view' }); onSelectSustainment(id); }}
+          onNew={() => setMode({ kind: 'new-sustainment' })}
+          onOpenFunction={(fn) => sustainment && onOpenFunction(sustainment.id, fn.id)} />
+        <div className="flex min-h-0 flex-1 flex-col md:flex-row">
+          <nav aria-label={t('Parts of the vessel')}
+            className="flex shrink-0 gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden border-b border-[var(--border-subtle)] px-4 py-2 md:w-[208px] md:flex-col md:gap-0.5 md:overflow-visible md:border-b-0 md:border-r md:px-3 md:py-4">
+            {parts.map((p) => {
+              const on = !making && mode.kind === 'view' && part === p.id;
+              return (
+                <button key={p.id} type="button" disabled={making || !sustainment} aria-current={on ? 'page' : undefined}
+                  onClick={() => { setMode({ kind: 'view' }); setPart(p.id); }}
+                  className={`flex h-10 shrink-0 items-center justify-between gap-3 rounded-[var(--radius-sm)] md:h-8 px-2 text-left text-[13px] outline-none transition-colors focus-visible:bg-[var(--surface-strong)] disabled:cursor-default disabled:opacity-50 ${on
+                    ? 'bg-[var(--surface-strong)] font-medium text-foreground' : 'text-muted-foreground enabled:hover:bg-[var(--surface-strong)] enabled:hover:text-foreground'}`}>
+                  <span>{p.label}</span>
+                  {!making && sustainment && <span className="tabular-nums text-[12px] text-muted-foreground">{count(p.id)}</span>}
+                </button>
+              );
+            })}
+            <p className="hidden px-2 pb-1 pt-4 text-[12px] font-medium text-muted-foreground md:block">{t('Coming to the vessel')}</p>
+            {COMING.map((label) => (
+              <span key={label} className="hidden h-7 items-center px-2 text-[13px] text-muted-foreground md:flex">{t(label)}</span>
+            ))}
+          </nav>
+          <div className="min-h-0 flex-1 overflow-auto px-4 py-5 md:px-8 md:py-6">{body}</div>
+        </div>
+      </div>
+    </MainIsland>
+  );
+}
+
+/** On top: the Sustainments to pick from, and the open one's functions. */
+function SustainmentBar({ sustainments, current, making, defs, onPick, onNew, onOpenFunction }: {
+  sustainments: Sustainment[];
+  current: Sustainment | null;
+  making: boolean;
+  defs: FnDef[];
+  onPick: (id: string) => void;
+  onNew: () => void;
+  onOpenFunction: (fn: SustainmentFunction) => void;
+}) {
+  const { t } = useI18n();
+  const pill = (on: boolean) => `inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full md:h-7 border px-3 text-[13px] outline-none transition-colors focus-visible:bg-[var(--surface-strong)] ${on
+    ? 'border-[var(--border-strong)] bg-[var(--surface-strong)] font-medium text-foreground'
+    : 'border-[var(--border-subtle)] text-muted-foreground hover:bg-[var(--surface-strong)] hover:text-foreground'}`;
+  return (
+    <div className="shrink-0 border-b border-[var(--border-subtle)] px-4 py-3 md:px-8">
+      <div role="group" aria-label={t('Sustainments')} className="flex gap-1.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        {sustainments.map((s) => (
+          <button key={s.id} type="button" className={pill(current?.id === s.id)} aria-pressed={current?.id === s.id} onClick={() => onPick(s.id)}>
+            <ItemIcon icon={s.icon} size={13} fallback={<Box size={13} />} />{s.name}
+          </button>
+        ))}
+        <button type="button" className={pill(making)} aria-pressed={making} onClick={onNew}>
+          <Plus size={13} />{t('New Sustainment')}
+        </button>
+      </div>
+      {current && (
+        <div className="mt-2.5 flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1 text-[12px] text-muted-foreground">
+          <span className="min-w-0 truncate">{current.description || t('Nothing written')}</span>
+          {defs.length > 0 && (
+            <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
+              {defs.map(({ fn }) => (
+                <button key={fn.id} type="button" onClick={() => onOpenFunction(fn)}
+                  className="inline-flex h-9 items-center gap-1 rounded-sm text-foreground outline-none hover:underline md:h-7 focus-visible:bg-[var(--surface-strong)]">
+                  <FunctionStatusMark status={fn.status} />{fn.name}
+                </button>
+              ))}
+            </span>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function PartHead({ title, hint, action }: { title: string; hint: string; action?: ReactNode }) {
+  return (
+    <div className="mb-3 flex items-start justify-between gap-4">
+      <div className="min-w-0">
+        <h2 className="text-[15px] font-semibold text-foreground">{title}</h2>
+        <p className="text-[12px] text-muted-foreground">{hint}</p>
+      </div>
+      {action}
+    </div>
+  );
+}
+
+function FunctionsPart({ defs, onOpen, onAdd }: { defs: FnDef[]; onOpen: (fn: SustainmentFunction) => void; onAdd: () => void }) {
+  const { t } = useI18n();
+  return (
+    <section aria-label={t('Functions')} className="max-w-4xl">
+      <PartHead title={t('Functions')} hint={t('Each function is one job: invoicing, expenses. It is made as a draft and published once it is checked.')}
+        action={<Button type="button" variant="secondary" size="sm" onClick={onAdd}><Plus size={13} />{t('Add a function')}</Button>} />
+      {defs.length === 0 ? (
+        <p className="text-[13px] text-muted-foreground">{t('No functions yet. Start one from a business template or blank.')}</p>
+      ) : (
+        <ul className="divide-y divide-[var(--border-subtle)] border-y border-[var(--border-subtle)]">
+          {defs.map(({ fn, def }) => {
+            const gaps = fn.status === 'draft' ? publishGaps(def).length : 0;
+            return (
+              <li key={fn.id}>
+                <button type="button" onClick={() => onOpen(fn)}
+                  className="grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 px-2 py-2.5 text-left outline-none transition-colors hover:bg-[var(--surface-strong)] focus-visible:bg-[var(--surface-strong)]">
+                  <span className="min-w-0">
+                    <span className="flex items-center gap-1.5 text-[13px] font-medium text-foreground">
+                      <ItemIcon icon={fn.icon} size={14} fallback={<Box size={14} />} className="text-muted-foreground" />{fn.name}
+                    </span>
+                    <span className="block truncate text-[12px] text-muted-foreground">{def.intent || t('Nothing written')}</span>
+                  </span>
+                  <span className="flex items-center gap-3 text-[12px] text-muted-foreground">
+                    {gaps > 0 && <span>{t('{count} to settle before publishing', { count: String(gaps) })}</span>}
+                    <span className="inline-flex items-center gap-1.5"><FunctionStatusMark status={fn.status} />{fn.status === 'published' ? t('Published') : t('Draft')}</span>
+                  </span>
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+const PART_TEXT: Record<Exclude<Part, 'functions'>, { title: string; hint: string; empty: string }> = {
+  types: { title: 'Types', hint: 'The kinds of records the functions keep, and their fields', empty: 'No types defined yet.' },
+  norms: { title: 'Rules', hint: 'Calculations, checks and conditions the records must keep', empty: 'No rules defined yet.' },
+  intakes: { title: 'Intakes', hint: 'Where records come in from, and what starts each one', empty: 'No intakes defined yet.' },
+  approvals: { title: 'Approvals', hint: 'Who confirms each kind of record, step by step', empty: 'No approvals defined yet.' },
+};
+
+/** One part's definitions across the Sustainment's functions, one row each. */
+function DefinitionsPart({ part, defs, onOpen }: { part: Exclude<Part, 'functions'>; defs: FnDef[]; onOpen: (fn: SustainmentFunction) => void }) {
+  const { t } = useI18n();
+  const text = PART_TEXT[part];
+  const rows = defs.flatMap(({ fn, def }) => {
+    const typeLabel = (key: string) => def.types.find((x) => x.key === key)?.label || key;
+    if (part === 'types') return def.types.map((x) => ({ fn, key: x.key, name: x.label || x.key, detail: `${x.kind} · ${x.fields.map((f) => f.label || f.key).join(', ')}` }));
+    if (part === 'norms') return def.norms.map((x) => ({ fn, key: x.key, name: x.label || x.key, detail: [x.on ? typeLabel(x.on) : null, x.expr ?? null].filter(Boolean).join(' · ') }));
+    if (part === 'intakes') return def.intakes.map((x) => ({ fn, key: x.key, name: x.label || x.key,
+      detail: [typeLabel(x.type), x.reads === 'file' ? t('Reads a file') : t('Reads rows'), x.trigger ? t('Starts on {on}', { on: x.trigger.on }) : null].filter(Boolean).join(' · ') }));
+    return def.approvals.map((x) => ({ fn, key: x.key, name: x.label || typeLabel(x.type),
+      detail: x.steps.map((st, i) => `${i + 1}. ${whoLine({ role: st.role ?? null, workers: st.workers?.length ?? 0, ai: !!st.ai }, t)}`).join(' → ') }));
+  });
+  return (
+    <section aria-label={t(text.title)} className="max-w-5xl">
+      <PartHead title={t(text.title)} hint={t(text.hint)} />
+      {rows.length === 0 ? (
+        <p className="text-[13px] text-muted-foreground">{t(text.empty)}</p>
+      ) : (
+        <table className="w-full table-fixed border-y border-[var(--border-subtle)] text-[13px]">
+          <thead>
+            <tr className="text-left text-[12px] text-muted-foreground">
+              <th scope="col" className="w-[30%] py-2 pl-2 pr-3 font-medium">{t('Name')}</th>
+              <th scope="col" className="py-2 pr-3 font-medium">{t('Details')}</th>
+              <th scope="col" className="w-[22%] py-2 pr-2 font-medium">{t('Function')}</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-[var(--border-subtle)] border-t border-[var(--border-subtle)]">
+            {rows.map((r) => (
+              <tr key={`${r.fn.id}:${r.key}`}>
+                <td className="py-2 pl-2 pr-3 align-top">
+                  <span className="block truncate font-medium text-foreground" title={r.name}>{r.name}</span>
+                  <span className="block truncate font-mono text-[11px] text-muted-foreground">{r.key}</span>
+                </td>
+                <td className="py-2 pr-3 align-top text-muted-foreground"><span className="line-clamp-2 break-words">{r.detail}</span></td>
+                <td className="py-2 pr-2 align-top">
+                  <button type="button" onClick={() => onOpen(r.fn)}
+                    className="inline-flex max-w-full items-center gap-1 truncate rounded-sm text-left text-foreground outline-none hover:underline focus-visible:bg-[var(--surface-strong)]">
+                    <FunctionStatusMark status={r.fn.status} /><span className="truncate">{r.fn.name}</span>
+                  </button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+    </section>
+  );
+}

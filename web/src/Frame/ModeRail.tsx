@@ -4,7 +4,6 @@ import { Fragment, useState } from 'react';
 import { RAIL_SECTIONS, type RailSection } from '@/Frame/railSections';
 import { useI18n } from '@/Function/i18n/I18nProvider';
 import { RailAccount } from '@/Frame/RailAccount';
-import { CreateSustainmentDialog } from '@/Frame/CreateSustainmentDialog';
 import { ItemIcon } from '@/Function/shared/itemIcon/ItemIcon';
 import { useSustainments } from '@/hooks/useSustainments';
 import { useNotifications } from '@/hooks/useSupabase';
@@ -17,7 +16,7 @@ import type { Sustainment } from '@/types/database';
 // The thin column at the far left: Clay (its character, anchored at the
 // top like the user's avatar at the bottom), a hairline,
 // Strategy, Execution and Team; under a second hairline, the Space's
-// Sustainments, one button each, and "+" to add one. It is sunk into the
+// Sustainments, one button each, and "+" to open the Sustainment console. It is sunk into the
 // window's ground, with no frame of its own, beside the one island that
 // holds the sidebar and the screen; picking a place swaps what the sidebar
 // lists. Icons only; each is named for the screen reader and the tooltip.
@@ -28,7 +27,7 @@ const cellTone = (on: boolean) => (on
   ? 'bg-sidebar-accent text-foreground'
   : 'text-muted-foreground hover:bg-sidebar-accent/50 hover:text-foreground');
 
-export function ModeRail({ active, onSelect, activeView, sustainmentId, onOpenSustainment, onOpenView, onSettings, className = '' }: {
+export function ModeRail({ active, onSelect, activeView, sustainmentId, onOpenSustainment, onCreateSustainment, onOpenView, onSettings, className = '' }: {
   /** The place the open screen is in; null for one under none of them. */
   active: RailSection | null;
   onSelect: (section: RailSection) => void;
@@ -37,13 +36,15 @@ export function ModeRail({ active, onSelect, activeView, sustainmentId, onOpenSu
   /** The Sustainment the open screen shows, when it is one. */
   sustainmentId: string | null;
   onOpenSustainment: (id: string) => void;
+  /** Open the Sustainment console on making a new one. */
+  onCreateSustainment: () => void;
   /** Open a screen of the person's own (the Profile, Note, My Elements …). */
   onOpenView: (view: string) => void;
   onSettings: () => void;
   className?: string;
 }) {
   const { t } = useI18n();
-  const { data: sustainments, createSustainment } = useSustainments();
+  const { data: sustainments } = useSustainments();
   // Inbox's unread count, the same hook and count the notifications read.
   const { user } = useAuthContext();
   const { unreadCount } = useNotifications(user?.id ?? null);
@@ -51,7 +52,6 @@ export function ModeRail({ active, onSelect, activeView, sustainmentId, onOpenSu
   const baseClayMood = useClayMood();
   const [clayHover, setClayHover] = useState(false);
   const clayMood = clayHover && baseClayMood === 'idle' ? 'wave' : baseClayMood;
-  const [creating, setCreating] = useState(false);
   const openId = activeView === 'sustainment' ? sustainmentId : null;
   return (
     <nav aria-label={t('Places')}
@@ -102,9 +102,10 @@ export function ModeRail({ active, onSelect, activeView, sustainmentId, onOpenSu
       <div className="flex min-h-0 flex-col items-center gap-1 overflow-y-auto">
         {sustainments.map((s) => <SustainmentButton key={s.id} sustainment={s} on={openId === s.id}
           onOpen={() => onOpenSustainment(s.id)} />)}
-        <button type="button" onClick={() => setCreating(true)}
+        <button type="button" onClick={onCreateSustainment}
           aria-label={t('Create Sustainment')} title={t('Create Sustainment')}
-          className={`${CELL} ${cellTone(false)}`}>
+          aria-current={activeView === 'sustainment-console' ? 'page' : undefined}
+          className={`${CELL} ${cellTone(activeView === 'sustainment-console')}`}>
           <Plus size={16} />
         </button>
       </div>
@@ -124,8 +125,6 @@ export function ModeRail({ active, onSelect, activeView, sustainmentId, onOpenSu
           );
         })}
       </RailAccount>
-      {creating && <CreateSustainmentDialog onClose={() => setCreating(false)} onCreate={createSustainment}
-        onCreated={(row) => { setCreating(false); onOpenSustainment(row.id); }} />}
     </nav>
   );
 }

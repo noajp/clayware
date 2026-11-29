@@ -3,7 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useActiveSpaceId } from '@/Function/space/activeSpaceStore';
 import { nextOrder, statusPatch, type FunctionDefinition, type FunctionStatus } from '@/Function/sustainment/definition';
-import { assertChanged, isMissingTable, type NewFunctionInput } from '@/hooks/useSustainments';
+import { assertChanged, isMissingTable, NOT_ALLOWED, type NewFunctionInput } from '@/hooks/useSustainments';
 import { supabase } from '@/lib/supabase';
 import { useCurrentUserId } from '@/providers/authContext';
 import type { SustainmentFunction } from '@/types/database';
@@ -26,6 +26,9 @@ async function fetchFunctions(sustainmentId: string, signal?: AbortSignal): Prom
 }
 
 const EMPTY: SustainmentFunction[] = [];
+
+/** Someone (a person, Clay, the CLI) changed the function after it was read. */
+const CHANGED_MEANWHILE = 'This function changed after you opened it. It has been read again; make your change once more.';
 
 export type FunctionPatch = Partial<{
   name: string;
@@ -74,17 +77,34 @@ export function useSustainmentFunctions(sustainmentId: string | null) {
     onSettled: () => qc.invalidateQueries({ queryKey: ['sustainment-functions'] }),
   });
 
+  // The same write the tools make (sustainmentTools.ts writeIfUnchanged):
+  // only over the row as it was read, and content only on a draft, so a
+  // screen open since before Clay or the CLI changed the function does not
+  // write over that change, and a published function is never rewritten
+  // in place.
   const update = useMutation({
-    mutationFn: async ({ id, patch }: { id: string; patch: FunctionPatch }) => {
+    mutationFn: async ({ id, patch }: { id: string; patch: FunctionPatch }): Promise<SustainmentFunction | null> => {
       const { status, definition, ...rest } = patch;
       const row = {
         ...rest,
         ...(definition ? { definition: definition as unknown as Json } : {}),
         ...(status ? statusPatch(status) : {}),
       };
-      const { data: rows, error } = await supabase.from('sustainment_functions').update(row).eq('id', id).select('id');
+      const read = (qc.getQueryData<SustainmentFunction[]>(key) ?? []).find((r) => r.id === id);
+      const content = Object.keys(patch).some((k) => k !== 'status');
+      let q = supabase.from('sustainment_functions').update(row).eq('id', id);
+      if (read?.updated_at) q = q.eq('updated_at', read.updated_at);
+      if (content) q = q.eq('status', 'draft');
+      const { data: rows, error } = await q.select('*');
       if (error) throw error;
+      if (rows?.length) return rows[0] as SustainmentFunction;
+      const { data: now } = await supabase.from('sustainment_functions').select('updated_at, status').eq('id', id).maybeSingle();
+      if (read && now && (now.updated_at !== read.updated_at || now.status !== read.status)) throw new Error(CHANGED_MEANWHILE);
       assertChanged(rows);
+      throw new Error(NOT_ALLOWED);
+    },
+    onSuccess: (saved) => {
+      if (saved) qc.setQueryData<SustainmentFunction[]>(key, (rows) => rows?.map((r) => (r.id === saved.id ? saved : r)));
     },
     onMutate: ({ id, patch }) => {
       const { status, ...rest } = patch;

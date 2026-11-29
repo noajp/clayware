@@ -50,6 +50,9 @@ export interface NavigationState {
   /** The function of that Sustainment the screen shows (a
    *  `sustainment_functions` row id). null = the Sustainment's own page. */
   sustainmentFunctionId?: string | null;
+  /** The Sustainment console opens on adding a function to that
+   *  Sustainment (its page's "Add function"), rather than on its parts. */
+  sustainmentAddFunction?: boolean;
   /** The sidebar's "+" in Strategy mode asked for a new Strategy. The
    *  Strategy list opens its create dialog and clears this. Carried in
    *  navigation so the request lands in this tab's surface once it is
