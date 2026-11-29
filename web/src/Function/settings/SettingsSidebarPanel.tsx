@@ -11,6 +11,7 @@ import {
 } from './settingsNav';
 import { useI18n } from '@/Function/i18n/I18nProvider';
 import { SidebarRow, SidebarSectionLabel } from '@/Function/shared/SidebarRow';
+import { SpaceSwitcher } from '@/Function/space/SpaceSwitcher';
 
 
 // The Settings navigation rendered INSIDE the AppSidebar (it replaces the
@@ -39,6 +40,10 @@ export function SettingsSidebarPanel() {
 
   return (
     <div className="pt-1">
+      {/* The Space these settings belong to, and the switch to another. */}
+      <div className="pb-2">
+        <SpaceSwitcher />
+      </div>
       <div className="pb-2.5">
         <div className="relative">
           <Search size={13} className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground/75" />

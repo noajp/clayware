@@ -49,7 +49,6 @@ import { DomainIcon } from '@/Function/shared/conceptIcons';
 import { useDomains, reorderDomains } from '@/hooks/useSupabase';
 import { useSustainmentDomains } from '@/hooks/useSustainmentDomains';
 import { getActiveDomainId, setActiveDomainId, ACTIVE_DOMAIN_CHANGE_EVENT } from '@/Function/space/domainsStore';
-import { SpaceSwitcher } from '@/Function/space/SpaceSwitcher';
 
 import { railModeOf } from '@/Frame/railApps';
 import type { RailMode } from '@/Frame/railApps';
@@ -110,7 +109,6 @@ export function AppSidebar({
   activeView,
   onViewChange,
   onOpenItem,
-  onOpenSettings,
   onCloseSettings,
   collapsed,
   overlay,
@@ -378,6 +376,33 @@ export function AppSidebar({
 
   };
 
+  // The section heading's buttons: Discover, and the "+" that creates what
+  // the open screen is about.
+  const sectionActions = (
+    <>
+      {onSearch && (
+        <Button variant="ghost" size="icon-xs" type="button" onClick={onSearch}
+          title={t('Discover Domains and Objects')} aria-label={t('Discover')}
+          className="text-muted-foreground hover:text-foreground">
+          <Compass size={13} />
+        </Button>
+      )}
+      {createLabel && (
+        <Button variant="ghost" size="icon-xs" className="text-muted-foreground hover:text-foreground"
+          ref={createBtnRef}
+          type="button"
+          aria-haspopup={section === 'strategy' || railMode === 'tables' || railMode === 'notebook' || railMode === 'calendar' ? undefined : 'menu'}
+          aria-expanded={createMenuOpen || undefined}
+          onClick={openCreateMenu}
+          title={t(createLabel)}
+          aria-label={t(createLabel)}
+        >
+          <Plus size={14} />
+        </Button>
+      )}
+    </>
+  );
+
   return (
     <DndContext
       sensors={sensors}
@@ -398,50 +423,17 @@ export function AppSidebar({
             : 'relative'
         } ${resizing ? '' : 'transition-transform duration-200 ease-out'}`}
       >
-        {/* Header — fixed; only the navigation under it scrolls. The same
-            height as the main island's header (50px), so the Space name and
-            the island's title sit on one line. */}
+        {/* No Space name up here: the Space is switched in Settings, so the
+            navigation starts at the top. Settings keeps a row for its Back. */}
         <ButtonAppearanceProvider appearance="navigation">
-        <div className="flex h-12 shrink-0 items-center pl-1 pr-2">
-          {activeView === 'settings' ? (
+        {activeView === 'settings' && (
+          <div className="flex h-12 shrink-0 items-center pl-1 pr-2">
             <Button variant="ghost" size="sm" align="start" onClick={onCloseSettings} className="text-muted-foreground">
               <ArrowLeft size={14} />{t('Back')}
             </Button>
-          ) : (
-            <div className="flex w-full items-center gap-1">
-            <div className="min-w-0 flex-1">
-              <SpaceSwitcher onSettings={onOpenSettings} />
-            </div>
-            {onSearch && (
-              <Button
-                variant="ghost"
-                size="icon-xs"
-                type="button"
-                onClick={onSearch}
-                title={t('Discover Domains and Objects')}
-                aria-label={t('Discover')}
-                className="text-muted-foreground hover:text-foreground"
-              >
-                <Compass size={14} />
-              </Button>
-            )}
-            {createLabel && (
-              <Button variant="ghost" size="icon-xs" className="text-muted-foreground hover:text-foreground"
-                ref={createBtnRef}
-                type="button"
-                aria-haspopup={section === 'strategy' || railMode === 'tables' || railMode === 'notebook' || railMode === 'calendar' ? undefined : 'menu'}
-                aria-expanded={createMenuOpen || undefined}
-                onClick={openCreateMenu}
-                title={t(createLabel)}
-                aria-label={t(createLabel)}
-              >
-                <Plus size={15} />
-              </Button>
-            )}
           </div>
-          )}
-        </div>
-        <nav className="flex-1 overflow-y-auto px-2 pb-3 pt-0.5">
+        )}
+        <nav className={`flex-1 overflow-y-auto px-2 pb-3 ${activeView === 'settings' ? 'pt-0.5' : 'pt-2'}`}>
 
           {activeView === 'settings' ? (
             <SettingsSidebarPanel />
@@ -459,15 +451,13 @@ export function AppSidebar({
           )}
 
           {activeView !== 'sustainment' && section === 'strategy' && <>
-          <div className="mt-5" />
-          <VisionList activeView={treeView} visionId={openVisionId}
+          <VisionList activeView={treeView} visionId={openVisionId} actions={sectionActions}
             onOpenVision={(id) => { onNavigate({ visionId: id, strategyId: null }); onViewChange('vision'); }}
             onOpenPortfolios={(id) => { onNavigate({ visionId: id, strategyId: null }); onViewChange('strategy'); }}
             onCreate={() => openCreate('vision')} />
           </>}
 
           {activeView !== 'sustainment' && section === 'execution' && <>
-          <div className="mt-5" />
           {/* Execution: what this person starred, then the Domains. */}
           <FollowSection kinds={['vision', 'strategy', 'domain', 'object', 'element']}
             activeId={followPickOpen ? followPick!.id : null} onOpen={(f) => {
@@ -487,7 +477,7 @@ export function AppSidebar({
             if (onOpenItem) onOpenItem('objects', nav);
             else { onNavigate(nav); onViewChange('objects'); }
           }} />
-          <SidebarFold id="execution-domains" label={t('Your Execution')}>
+          <SidebarFold id="execution-domains" label={t('Your Execution')} actions={sectionActions}>
 
           {/* All domains — the name opens the overview; the chevron expands the tree.
               Opening one does NOT collapse the others (multiple expanded at a time).

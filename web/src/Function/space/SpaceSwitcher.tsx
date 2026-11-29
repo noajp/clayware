@@ -3,7 +3,7 @@
 import { appDialog } from '@/Function/shared/appDialogStore';
 
 import { useState } from 'react';
-import { Plus, Trash2, Settings, Users, ChevronRight, ChevronsUpDown, LogOut, ArrowLeft } from '@/ui/icons';
+import { Plus, Trash2, ChevronsUpDown, ArrowLeft } from '@/ui/icons';
 import { Popover, PopoverTrigger, PopoverContent } from '@/ui/popover';
 import {
   useActivitySpaces,
@@ -16,28 +16,28 @@ import { countSpaceDomains } from './data';
 import { MenuCheck } from '@/ui/dropdown-menu';
 import { useI18n } from '@/Function/i18n/I18nProvider';
 
-type Panel = 'main' | 'spaces' | 'create';
+type Panel = 'spaces' | 'create';
 
-interface SpaceSwitcherProps {
-  onSettings?: () => void;
-}
-
-export function SpaceSwitcher({ onSettings }: SpaceSwitcherProps) {
+/** The Space in use, and the switch to another, at the top of Settings:
+ *  what the Settings below it set up belongs to this Space. The list also
+ *  creates a Space and deletes the one in use. */
+export function SpaceSwitcher() {
   const { t } = useI18n();
-  const { user, signOut } = useAuthContext();
+  const { user } = useAuthContext();
   const { data: spaces } = useActivitySpaces();
   const [open, setOpen] = useState(false);
-  const [panel, setPanel] = useState<Panel>('main');
+  const [panel, setPanel] = useState<Panel>('spaces');
   const [draft, setDraft] = useState('');
   const activeId = useActiveSpaceId();
 
   const active = spaces.find((s) => s.id === activeId) ?? spaces[0];
 
-  const reset = () => { setPanel('main'); setDraft(''); };
+  const reset = () => { setPanel('spaces'); setDraft(''); };
 
   const switchTo = (id: string) => {
     setActiveSpaceId(id);
-    setPanel('main');
+    setOpen(false);
+    reset();
   };
 
   const submitCreate = async () => {
@@ -58,14 +58,14 @@ export function SpaceSwitcher({ onSettings }: SpaceSwitcherProps) {
     try {
       domainCount = await countSpaceDomains(active.id);
     } catch (e) {
-      await appDialog.alert(e instanceof Error && e.message ? e.message : 'Could not check the Space for Domains. Try again.');
+      await appDialog.alert(e instanceof Error && e.message ? e.message : t('Could not check the Space for Domains. Try again.'));
       return;
     }
     if (domainCount > 0) {
-      await appDialog.alert(`"${active.name}" still has Domains. Move or delete them before deleting the Space.`);
+      await appDialog.alert(t('"{name}" still has Domains. Move or delete them before deleting the Space.', { name: active.name }));
       return;
     }
-    if (!await appDialog.confirm(`Delete Space "${active.name}"? This can't be undone.`)) return;
+    if (!await appDialog.confirm(t('Delete Space "{name}"? This can\'t be undone.', { name: active.name }))) return;
     try {
       await deleteActivitySpace(active.id);
       window.location.reload();
@@ -75,7 +75,6 @@ export function SpaceSwitcher({ onSettings }: SpaceSwitcherProps) {
     }
   };
 
-
   const menuItem = 'w-full flex items-center gap-2.5 px-2 py-1.5 rounded-[5px] text-[13px] text-left transition-colors';
 
   return (
@@ -83,72 +82,20 @@ export function SpaceSwitcher({ onSettings }: SpaceSwitcherProps) {
       <PopoverTrigger asChild>
         <button
           type="button"
-          className="group/space flex h-7 max-w-full items-center gap-2 rounded-[6px] px-2 transition-colors hover:bg-sidebar-accent/70"
-          title={t('Switch Space')}
+          aria-label={t('Switch Space')}
+          className="group/space flex h-9 w-full items-center gap-2 rounded-[6px] border border-[var(--border-subtle)] bg-[var(--surface-well)] px-2 text-left transition-colors hover:border-[var(--border-default)]"
         >
-          {/* No Space logo here: the rail's Clay mark sits just left of it. */}
-          <span className="min-w-0 max-w-[136px] truncate text-left text-[13px] font-semibold tracking-[-0.01em] text-foreground">
-            {active?.name ?? 'Space'}
+          <SpaceMark space={active} size={20} />
+          <span className="min-w-0 flex-1 truncate text-[13px] font-medium text-foreground">
+            {active?.name ?? t('Space')}
           </span>
-          <ChevronsUpDown size={13} className="shrink-0 text-muted-foreground/60 transition-colors group-hover/space:text-foreground" />
+          <ChevronsUpDown size={13} className="shrink-0 text-muted-foreground/70 transition-colors group-hover/space:text-foreground" />
         </button>
       </PopoverTrigger>
-      <PopoverContent align="start" aria-label={t('Switch Space')} className="w-60 p-1">
+      <PopoverContent align="start" aria-label={t('Switch Space')} className="w-[var(--radix-popover-trigger-width)] min-w-56 p-1">
 
-        {/* ── Main panel ── */}
-        {panel === 'main' && (
-          <>
-            <button
-              type="button"
-              onClick={() => { setOpen(false); onSettings?.(); }}
-              className={`${menuItem} text-foreground hover:bg-[var(--surface-strong)]`}
-            >
-              <Settings size={14} className="text-muted-foreground" />
-              Settings
-            </button>
-            <button
-              type="button"
-              onClick={() => { setOpen(false); onSettings?.(); }}
-              className={`${menuItem} text-foreground hover:bg-[var(--surface-strong)]`}
-            >
-              <Users size={14} className="text-muted-foreground" />
-              Invite and manage members
-            </button>
-
-            <div className="my-1 border-t border-border/60" />
-
-            <button
-              type="button"
-              onClick={() => setPanel('spaces')}
-              className={`${menuItem} text-foreground hover:bg-[var(--surface-strong)]`}
-            >
-              <SpaceMark space={active} size={15} />
-              <span className="flex-1 truncate">Switch workspace</span>
-              <ChevronRight size={14} className="text-muted-foreground shrink-0" />
-            </button>
-            <button
-              type="button"
-              onClick={() => void signOut()}
-              className={`${menuItem} text-foreground hover:bg-[var(--surface-strong)]`}
-            >
-              <LogOut size={14} className="text-muted-foreground" />
-              Log out
-            </button>
-          </>
-        )}
-
-        {/* ── Spaces sub-panel ── */}
         {panel === 'spaces' && (
           <>
-            <button
-              type="button"
-              onClick={() => setPanel('main')}
-              className={`${menuItem} text-muted-foreground hover:bg-[var(--surface-strong)] mb-0.5`}
-            >
-              <ArrowLeft size={14} />
-              <span className="text-[12px] font-medium">Back</span>
-            </button>
-            <div className="my-0.5 border-t border-border/60" />
             {spaces.map((s) => (
               <button
                 key={s.id}
@@ -167,7 +114,7 @@ export function SpaceSwitcher({ onSettings }: SpaceSwitcherProps) {
               onClick={() => { setPanel('create'); setDraft(''); }}
               className={`${menuItem} text-muted-foreground hover:bg-[var(--surface-strong)]`}
             >
-              <Plus size={14} /> Create Space
+              <Plus size={14} /> {t('Create Space')}
             </button>
             {active && (
               <button
@@ -175,13 +122,12 @@ export function SpaceSwitcher({ onSettings }: SpaceSwitcherProps) {
                 onClick={() => void remove()}
                 className={`${menuItem} text-destructive hover:bg-destructive/10`}
               >
-                <Trash2 size={14} /> Delete Space
+                <Trash2 size={14} /> {t('Delete Space')}
               </button>
             )}
           </>
         )}
 
-        {/* ── Create input ── */}
         {panel === 'create' && (
           <>
             <button
@@ -190,7 +136,7 @@ export function SpaceSwitcher({ onSettings }: SpaceSwitcherProps) {
               className={`${menuItem} text-muted-foreground hover:bg-[var(--surface-strong)] mb-0.5`}
             >
               <ArrowLeft size={14} />
-              <span className="text-[12px] font-medium">Back</span>
+              <span className="text-[12px] font-medium">{t('Back')}</span>
             </button>
             <div className="my-0.5 border-t border-border/60" />
             <input
@@ -201,7 +147,8 @@ export function SpaceSwitcher({ onSettings }: SpaceSwitcherProps) {
                 if (e.key === 'Enter') { e.preventDefault(); void submitCreate(); }
                 else if (e.key === 'Escape') setPanel('spaces');
               }}
-              placeholder="Space name…"
+              placeholder={t('Space name…')}
+              aria-label={t('Space name')}
               className="w-full px-2 py-1.5 text-[13px] bg-muted/40 rounded-md text-foreground placeholder:text-muted-foreground/50 outline-none border-none"
             />
           </>
