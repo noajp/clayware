@@ -141,7 +141,7 @@ import {
 import { parseCodingAmend, type CodingAmendBrief } from "../_shared/codingIteration.ts";
 import { pullRequestCreatedOf } from "../_shared/createdEntities.ts";
 import {
-  runLoop, canonicalCalls, appendDecisionResults, jsonbSafe,
+  runLoop, canonicalCalls, appendDecisionResults, jsonbSafe, withConversationCache,
   type Block, type LoopState, type ToolCall, type ToolKind, type ToolResult, type FinishPayload, type Msg,
   type PendingApproval, type Verdict,
 } from "../_shared/agentLoop.ts";
@@ -7019,15 +7019,32 @@ async function chat(a: ExecArgs, said: string): Promise<void> {
     // words, never the draft's fragments. A call that said nothing, or
     // was refused, leaves no step behind.
     callModel: async (messages) => {
-      const stream = modelClient.messages.stream({
+      // The session is one run for its whole life, so the conversation
+      // only grows. Two things keep it Clay's working memory instead of
+      // a weight: the conversation so far is cached (each tool step and
+      // each next message reads it back instead of paying for it again,
+      // which is also what keeps the answer quick), and old tool results
+      // are cleared once it is long — the same rule an Element's run
+      // keeps — so a long-lived conversation never outgrows the context.
+      const stream = modelClient.beta.messages.stream({
         model: DEFAULT_AGENT_MODEL,
         max_tokens: 16000,
         system: turn.system,
         // deno-lint-ignore no-explicit-any
         tools: turn.toolParams as any,
         // deno-lint-ignore no-explicit-any
-        messages: messages as any,
-      }, { signal: AbortSignal.timeout(Math.max(deadline - Date.now(), 1)) });
+        messages: withConversationCache(messages) as any,
+        betas: ["context-management-2025-06-27"],
+        // Never a web result (cleared, Clay fetched the same pages again)
+        // nor a tool search (it loaded the tools the turn goes on using).
+        context_management: { edits: [{
+          type: "clear_tool_uses_20250919",
+          trigger: { type: "input_tokens", value: 150_000 },
+          keep: { type: "tool_uses", value: 6 },
+          exclude_tools: ["web_search", "web_fetch", TOOL_SEARCH.name],
+        }] },
+      // deno-lint-ignore no-explicit-any
+      } as any, { signal: AbortSignal.timeout(Math.max(deadline - Date.now(), 1)) });
       let draftIdx: number | null = null;
       lastReplyIdx = null;
       let shown = "";

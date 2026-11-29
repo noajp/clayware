@@ -44,7 +44,7 @@ export const RECALL_TOOL: ToolDef = {
 export const REMEMBER_TOOL: ToolDef = {
   name: "remember",
   description:
-    "人が「覚えておいて」と頼んだことを、durable な記憶としてそのまま保存する。後で別の仕事でも効く知見（連携の癖・約束事・人の好み・手順のコツ）にだけ使う。" +
+    "人が「覚えておいて」と頼んだこと、または会話で人が示した、後で別の仕事でも効く知見（連携の癖・約束事・人の好み・手順のコツ）を、durable な記憶としてそのまま保存する。やること（期限のある行動）は記憶にせず Element にする。" +
     "同じ topic の記憶があれば、新しい方が古いものを置き換える（履歴は残る）。認証情報や個人の機微な値は書かない — 書こうとすると保存自体が拒否される。",
   input_schema: {
     type: "object",

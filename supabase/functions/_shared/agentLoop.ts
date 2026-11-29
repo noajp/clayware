@@ -241,6 +241,27 @@ export function jsonbSafe<T>(value: T): T {
   return JSON.parse(JSON.stringify(value, (_k, v) => (typeof v === "string" && v.includes("\u0000") ? v.replace(/\u0000/g, "") : v)));
 }
 
+/**
+ * Pure. The messages as a request sends them, with one cache breakpoint
+ * on the last block of the last message: everything up to it is read
+ * back from the cache on the next call (the next tool step, the next
+ * message). A copy — the transcript itself never carries the marker, so
+ * breakpoints do not pile up past the API's limit of four.
+ */
+export function withConversationCache(messages: Msg[]): Msg[] {
+  if (!messages.length) return messages;
+  const last = messages[messages.length - 1];
+  // Only a person's side is marked: an assistant turn sent back as it is
+  // (a paused server-tool turn) may end in a block that takes no marker.
+  if (last.role !== "user") return messages;
+  const blocks: Block[] = typeof last.content === "string"
+    ? (last.content ? [{ type: "text", text: last.content }] : [])
+    : [...last.content];
+  if (!blocks.length) return messages;
+  blocks[blocks.length - 1] = { ...blocks[blocks.length - 1], cache_control: { type: "ephemeral" } };
+  return [...messages.slice(0, -1), { ...last, content: blocks }];
+}
+
 export function toolCalls(content: Block[]): ToolCall[] {
   return content
     .filter((b) => b.type === "tool_use" && typeof b.id === "string" && typeof b.name === "string")
