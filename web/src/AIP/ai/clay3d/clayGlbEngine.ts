@@ -30,6 +30,36 @@ interface MoodMotionState {
   dragPitch: number;
   dragVelYaw: number;
   lastReleaseAt: number;
+  // One full turn about Y (cheer, twirl gesture), applied without damping; -1 when not turning
+  spin: number;
+  spinT: number;
+  spinDur: number;
+  spinDir: 1 | -1;
+  /** The last idle gesture this portal has started reacting to. */
+  gestureSeen: number;
+}
+
+type ClayGesture = 'wave' | 'look' | 'tilt' | 'hop' | 'twirl';
+
+/** How often each idle gesture is picked (never the same one twice in a row). */
+const GESTURE_WEIGHT: Record<ClayGesture, number> = { wave: 3, look: 3, tilt: 3, hop: 2, twirl: 1.5 };
+/** Seconds each gesture lasts; the wave lasts as long as the model's clip. */
+const GESTURE_SECONDS: Record<ClayGesture, number> = { wave: 1.4, look: 2.6, tilt: 2.2, hop: 0.9, twirl: 1.3 };
+/** The gestures that leave Clay where she is: the only ones under reduced motion. */
+const IN_PLACE_GESTURES: ReadonlySet<ClayGesture> = new Set(['wave', 'look', 'tilt']);
+/** How much Clay moves on her own under reduced motion: gentler and in place, never still. */
+const REDUCED_MOTION_SCALE = 0.6;
+
+/** 0 → 1 in the first quarter, holds, 1 → 0 in the last quarter. */
+function holdEnvelope(p: number): number {
+  const rise = Math.min(1, p / 0.25);
+  const fall = Math.min(1, (1 - p) / 0.25);
+  const k = Math.max(0, Math.min(rise, fall));
+  return k * k * (3 - 2 * k);
+}
+
+function easeInOutCubic(p: number): number {
+  return p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2;
 }
 
 interface GlbSubscriber {
@@ -57,6 +87,11 @@ function makeMotionState(): MoodMotionState {
     dragPitch: 0,
     dragVelYaw: 0,
     lastReleaseAt: 0,
+    spin: 0,
+    spinT: -1,
+    spinDur: 1,
+    spinDir: 1,
+    gestureSeen: 0,
   };
 }
 
@@ -73,11 +108,11 @@ const CLIP_MATCHERS: Record<ClayMood, RegExp> = {
   working: /dash|work|run|fly|zoom|fast|action/i,
 };
 
-const RENDER_SIZE = 288;
+const RENDER_SIZE = 360;
 
 /**
  * Single-context shared WebGL engine for rendering `web/public/clay/clay.glb`
- * at 60fps across all live Clay portals (ModeRail + AI screen hero).
+ * at 60fps across all live Clay portals (ModeRail + the Agent screen stage).
  *
  * Supports BOTH:
  * - Static PBR .glb models (from Tripo3D / Meshy / Rodin): auto-centered,
@@ -95,6 +130,12 @@ class ClayGlbEngine {
   private mixer: THREE.AnimationMixer | null = null;
   private actions = new Map<ClayMood, THREE.AnimationAction>();
   private activeAction: THREE.AnimationAction | null = null;
+  private mixerMood: ClayMood = 'idle';
+  private gesture: { kind: ClayGesture; start: number; dur: number; side: 1 | -1; id: number } | null = null;
+  private gestureSeq = 0;
+  private lastGesture: ClayGesture | null = null;
+  private nextGestureAt = 0;
+  private greetNext = false;
   private subscribers = new Set<GlbSubscriber>();
   private rafId: number | null = null;
   private lastMs = 0;
@@ -275,8 +316,8 @@ class ClayGlbEngine {
     this.syncMixerAction(opts.mood);
     this.renderSubscriber(sub, performance.now() / 1000, 0.016);
 
-    // The loop always runs: dragging, hover and click must answer even with reduced motion.
-    // Reduced motion only calms the motion Clay makes on its own (see stepMotion).
+    // The loop always runs. Reduced motion makes the motion Clay makes on her own gentler
+    // and keeps her in place: no twirls or hops (see stepMotion and stepGesture).
     this.lastMs = performance.now();
     this.scheduleLoop();
 
@@ -298,7 +339,7 @@ class ClayGlbEngine {
     }
   }
 
-  /** Interactive 360° drag-to-spin controls (used on the AI screen hero). */
+  /** Interactive 360° drag-to-spin controls (used on the Agent screen stage). */
   beginDrag(canvas: HTMLCanvasElement) {
     for (const sub of this.subscribers) {
       if (sub.canvas !== canvas) continue;
@@ -331,11 +372,22 @@ class ClayGlbEngine {
 
   private syncMixerAction(mood: ClayMood) {
     if (!this.mixer) return;
-    const next = this.actions.get(mood) ?? this.actions.get('idle') ?? null;
-    if (!next || next === this.activeAction) return;
+    this.mixerMood = mood;
+    this.playAction(this.actions.get(mood) ?? this.actions.get('idle') ?? null);
+  }
+
+  /** Crossfades to a clip: looping for a mood, once for an idle gesture. */
+  private playAction(next: THREE.AnimationAction | null, once = false) {
+    if (!this.mixer || !next) return;
+    next.setLoop(once ? THREE.LoopOnce : THREE.LoopRepeat, once ? 1 : Infinity);
+    next.clampWhenFinished = once;
+    if (next === this.activeAction) {
+      if (next.paused || !next.enabled) next.reset().play();
+      return;
+    }
     next.reset().play();
     if (this.activeAction) {
-      this.activeAction.crossFadeTo(next, 0.25, true);
+      this.activeAction.crossFadeTo(next, 0.3, true);
     }
     this.activeAction = next;
   }
@@ -364,7 +416,8 @@ class ClayGlbEngine {
       this.lastMs = nowMs;
       const nowSec = nowMs / 1000;
 
-      this.mixer?.update(this.prefersReducedMotion() ? dt * 0.6 : dt);
+      this.mixer?.update(dt);
+      this.stepGesture(nowSec);
       for (const sub of this.subscribers) {
         this.renderSubscriber(sub, nowSec, dt);
       }
@@ -373,12 +426,78 @@ class ClayGlbEngine {
     this.rafId = requestAnimationFrame(tick);
   }
 
+  /**
+   * Idle gestures for the full figure: while every portal is idle and one of them shows
+   * Clay whole, she does something every several seconds (waves, looks around, tilts her
+   * head, hops, twirls). Gestures are one clock for the engine, so every portal shows
+   * the same character doing the same thing.
+   */
+  private stepGesture(nowSec: number) {
+    const subs = [...this.subscribers];
+    const hasFull = subs.some((s) => s.framing === 'full');
+    const allIdle = subs.every((s) => s.mood === 'idle');
+    if (!hasFull || !allIdle) {
+      if (this.gesture) this.endGesture(nowSec);
+      // Leaving the full figure re-arms the greeting; a busy Clay waits a moment once idle again
+      this.nextGestureAt = hasFull ? Math.max(this.nextGestureAt, nowSec + 4) : 0;
+      return;
+    }
+    if (this.nextGestureAt === 0) {
+      this.nextGestureAt = nowSec + 1.6;
+      this.greetNext = true;
+      return;
+    }
+    if (this.gesture) {
+      if (nowSec >= this.gesture.start + this.gesture.dur) this.endGesture(nowSec);
+      return;
+    }
+    if (nowSec < this.nextGestureAt) return;
+
+    const waveAction = this.actions.get('wave');
+    let kind: ClayGesture;
+    if (this.greetNext && waveAction) {
+      kind = 'wave';
+    } else {
+      const reduce = this.prefersReducedMotion();
+      const pool = (Object.entries(GESTURE_WEIGHT) as [ClayGesture, number][])
+        .filter(([k]) => k !== this.lastGesture && (k !== 'wave' || waveAction) && (!reduce || IN_PLACE_GESTURES.has(k)));
+      const total = pool.reduce((sum, [, w]) => sum + w, 0);
+      let r = Math.random() * total;
+      kind = pool[pool.length - 1][0];
+      for (const [k, w] of pool) {
+        r -= w;
+        if (r <= 0) { kind = k; break; }
+      }
+    }
+    this.greetNext = false;
+    this.lastGesture = kind;
+    let dur = GESTURE_SECONDS[kind];
+    if (kind === 'wave' && waveAction) {
+      dur = Math.max(0.8, waveAction.getClip().duration - 0.2);
+      this.playAction(waveAction, true);
+    }
+    this.gesture = { kind, start: nowSec, dur, side: Math.random() < 0.5 ? -1 : 1, id: ++this.gestureSeq };
+  }
+
+  private endGesture(nowSec: number) {
+    if (this.gesture?.kind === 'wave') {
+      this.playAction(this.actions.get(this.mixerMood) ?? this.actions.get('idle') ?? null);
+    }
+    this.gesture = null;
+    this.nextGestureAt = nowSec + 5 + Math.random() * 6;
+  }
+
   private stepMotion(sub: GlbSubscriber, nowSec: number, dt: number) {
     const s = sub.state;
     const mood = sub.mood;
+    const reduce = this.prefersReducedMotion();
+    // How much Clay moves on her own: gentler under reduced motion, less in the small bust
+    const amp = (reduce ? REDUCED_MOTION_SCALE : 1) * (sub.framing === 'full' ? 1 : 0.55);
     if (mood !== s.lastMood) {
       s.moodTime = 0;
       s.lastMood = mood;
+      // A finished answer is celebrated with one twirl
+      if (mood === 'cheer' && !reduce) this.startSpin(s, 0.95, 1);
     } else {
       s.moodTime += dt;
     }
@@ -401,52 +520,76 @@ class ClayGlbEngine {
 
     const t = nowSec;
     const mt = s.moodTime;
-    const hasEmbeddedClip = this.actions.has(mood);
 
-    // Gentle living float + breathing baseline (much smaller under reduced motion)
-    const calm = this.prefersReducedMotion() ? 0.3 : 1;
-    let posX = Math.sin(t * 1.1) * 0.014 * calm;
-    let posY = Math.sin(t * 2.1) * 0.042 * calm;
-    let rotX = lookY + Math.sin(t * 1.5) * 0.025 * calm;
-    let rotY = lookX + Math.sin(t * 0.9) * 0.075 * calm;
-    let rotZ = Math.sin(t * 1.3) * 0.024 * calm;
-    let scaleX = 1 + Math.sin(t * 2.1 - 0.5) * 0.012 * calm;
-    let scaleY = 1 - Math.sin(t * 2.1 - 0.5) * 0.012 * calm;
+    // Floating and breathing: always on, so a waiting Clay is never a still picture
+    const breath = Math.sin(t * 1.6 - 0.6);
+    let posX = Math.sin(t * 0.7) * 0.022 * amp;
+    let posY = Math.sin(t * 1.6) * 0.065 * amp;
+    let rotX = lookY + Math.sin(t * 1.2) * 0.03 * amp;
+    let rotY = lookX + Math.sin(t * 0.5) * 0.12 * amp;
+    let rotZ = Math.sin(t * 1.05) * 0.04 * amp;
+    let scaleX = 1 + breath * 0.014 * amp;
+    let scaleY = 1 - breath * 0.014 * amp;
 
-    // Layer expressive procedural choreography (dialed back when a skeletal clip drives that mood)
-    if (!hasEmbeddedClip) {
-      if (mood === 'wave') {
-        posY = 0.03 + Math.sin(mt * 5.2) * 0.04;
-        rotY = lookX * 0.6 + Math.sin(mt * 3.0) * 0.14;
-        rotZ = -0.06 + Math.sin(mt * 5.2) * 0.06;
-        scaleY = 1.02 + Math.sin(mt * 5.2) * 0.02;
-        scaleX = 0.99 - Math.sin(mt * 5.2) * 0.015;
-      } else if (mood === 'cheer') {
-        const bounce = Math.abs(Math.sin(mt * 6.4));
-        posY = -0.03 + bounce * 0.14;
-        rotY = Math.sin(mt * 3.2) * 0.26;
-        rotZ = Math.sin(mt * 6.4) * 0.07;
-        scaleY = 0.95 + bounce * 0.07;
-        scaleX = 1.04 - bounce * 0.05;
-      } else if (mood === 'surprise') {
-        const pop = Math.exp(-mt * 3.6) * Math.sin(mt * 16);
-        posY = 0.05 + pop * 0.08 + Math.sin(mt * 4.2) * 0.02;
-        rotX = -0.10;
-        rotY = Math.sin(mt * 2.8) * 0.12;
-        scaleY = 1.04 + Math.abs(pop) * 0.05;
-        scaleX = 0.97 - Math.abs(pop) * 0.03;
-      } else if (mood === 'thinking') {
-        posY = 0.02 + Math.sin(mt * 2.4) * 0.045;
-        rotX = -0.09 + Math.sin(mt * 1.6) * 0.04;
-        rotY = Math.sin(mt * 1.45) * 0.65;
-        rotZ = 0.08 + Math.sin(mt * 1.45) * 0.04;
-      } else if (mood === 'working') {
-        posY = 0.02 + Math.sin(mt * 7.6) * 0.05;
-        posX = Math.sin(mt * 3.8) * 0.04;
-        rotX = 0.18 + Math.sin(mt * 7.6) * 0.04;
-        rotY = -0.32 + Math.sin(mt * 2.6) * 0.15;
-        rotZ = 0.13 + Math.sin(mt * 3.8) * 0.04;
+    // Whole-body motion layered over the model's own clip for each mood
+    if (mood === 'idle') {
+      const g = this.gesture;
+      if (g && sub.framing === 'full') {
+        const p = Math.min(1, Math.max(0, (t - g.start) / g.dur));
+        const env = holdEnvelope(p) * (reduce ? REDUCED_MOTION_SCALE : 1);
+        if (g.kind === 'look') {
+          rotY += g.side * 0.62 * env;
+          rotX += 0.05 * env;
+          posX += g.side * 0.025 * env;
+        } else if (g.kind === 'tilt') {
+          rotZ += g.side * 0.24 * env;
+          rotY += g.side * 0.14 * env;
+          posY += 0.02 * env;
+        } else if (g.kind === 'hop') {
+          const air = Math.max(0, Math.sin(Math.PI * Math.min(1, Math.max(0, (p - 0.15) / 0.7))));
+          const crouch = p < 0.15 ? Math.sin((p / 0.15) * Math.PI) : 0;
+          posY += air * 0.13 - crouch * 0.02;
+          scaleY += air * 0.04 - crouch * 0.06;
+          scaleX += crouch * 0.045 - air * 0.02;
+        } else if (g.kind === 'twirl') {
+          if (s.gestureSeen !== g.id && !reduce) this.startSpin(s, g.dur, g.side);
+          posY += Math.sin(Math.PI * p) * 0.07;
+        } else if (g.kind === 'wave') {
+          posY += 0.025 * env;
+          rotZ -= 0.05 * env;
+        }
+        s.gestureSeen = g.id;
       }
+    } else if (mood === 'wave') {
+      posY += 0.025 * amp;
+      rotY = lookX * 0.7 + Math.sin(mt * 2.4) * 0.1 * amp;
+      rotZ += -0.05 * amp;
+    } else if (mood === 'thinking') {
+      // Pondering: drifts side to side, turning toward where she drifts, head tilted
+      const ph = mt * 0.85;
+      posX = Math.sin(ph) * 0.06 * amp;
+      posY = (0.03 + Math.sin(mt * 1.7) * 0.045) * amp;
+      rotX = (-0.06 + Math.sin(mt * 1.7) * 0.03) * amp;
+      rotY = Math.sin(ph) * 0.45 * amp;
+      rotZ = (0.07 + Math.sin(ph + 1.2) * 0.05) * amp;
+    } else if (mood === 'working') {
+      // Busy: shuttles left and right facing the way she goes, hopping in small steps
+      const ph = mt * 2.3;
+      posX = Math.sin(ph) * 0.08 * amp;
+      posY = (0.025 + Math.abs(Math.sin(mt * 6.9)) * 0.05) * amp;
+      rotX = 0.08 * amp;
+      rotY = Math.cos(ph) * 0.55 * amp;
+      rotZ = -Math.cos(ph) * 0.09 * amp;
+    } else if (mood === 'cheer') {
+      posY += 0.02 * amp;
+      rotY = lookX * 0.5 + Math.sin(mt * 3.2) * 0.12 * amp;
+    } else if (mood === 'surprise') {
+      const pop = Math.exp(-mt * 3.6) * Math.sin(mt * 16);
+      posY = (0.04 + pop * 0.06 + Math.sin(mt * 4.2) * 0.015) * amp;
+      rotX = -0.1 * amp;
+      rotY = lookX * 0.5 + Math.sin(mt * 2.8) * 0.1 * amp;
+      scaleY = 1 + Math.abs(pop) * 0.04 * amp;
+      scaleX = 1 - Math.abs(pop) * 0.025 * amp;
     }
 
     s.posX = damp(s.posX, posX, 10, dt);
@@ -456,6 +599,14 @@ class ClayGlbEngine {
     s.rotZ = damp(s.rotZ, rotZ, 9, dt);
     s.scaleX = damp(s.scaleX, scaleX, 11, dt);
     s.scaleY = damp(s.scaleY, scaleY, 11, dt);
+
+    // A twirl runs to the end even if the mood changes midway (one turn reads as the same pose)
+    if (s.spinT >= 0) {
+      s.spinT += dt;
+      const p = Math.min(1, s.spinT / s.spinDur);
+      s.spin = p >= 1 || reduce ? 0 : s.spinDir * Math.PI * 2 * easeInOutCubic(p);
+      if (p >= 1 || reduce) s.spinT = -1;
+    }
 
     // Drag-to-spin momentum coast -> gentle return to front-facing after ~1.1s
     if (!s.dragging) {
@@ -473,6 +624,13 @@ class ClayGlbEngine {
     }
   }
 
+  private startSpin(s: MoodMotionState, dur: number, dir: 1 | -1) {
+    if (s.spinT >= 0) return;
+    s.spinT = 0;
+    s.spinDur = dur;
+    s.spinDir = dir;
+  }
+
   private applyMotion(s: MoodMotionState, framing: 'bust' | 'full') {
     if (!this.pivot || !this.camera) return;
 
@@ -481,13 +639,13 @@ class ClayGlbEngine {
       this.camera.position.set(0, 0.30, 2.5);
       this.camera.lookAt(0, 0.27, 0);
     } else {
-      // Full floating figure with generous headroom for the AI screen hero
-      this.camera.position.set(0, 0.06, 4.15);
-      this.camera.lookAt(0, 0.04, 0);
+      // Full floating figure for the Agent screen, with headroom for hops, jumps and float
+      this.camera.position.set(0, 0.1, 4.6);
+      this.camera.lookAt(0, 0.08, 0);
     }
 
     this.pivot.position.set(s.posX, s.posY, 0);
-    this.pivot.rotation.set(s.rotX + s.dragPitch, s.rotY + s.dragYaw, s.rotZ);
+    this.pivot.rotation.set(s.rotX + s.dragPitch, s.rotY + s.dragYaw + s.spin, s.rotZ);
     this.pivot.scale.set(s.scaleX, s.scaleY, 1);
   }
 

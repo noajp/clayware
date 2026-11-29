@@ -40,7 +40,7 @@ import { openPlanSettings } from '@/Function/settings/settingsNav';
 
 const SlidesAssistant = dynamic(() => import('@/ActivitySpace/artifacts/slides/SlidesAssistant').then((m) => m.SlidesAssistant), { ssr: false });
 
-/** Single curated set of starters shown beneath the empty-state composer. */
+/** Single curated set of starters shown beneath the composer while the conversation is empty. */
 const QUICK_STARTERS = [
   {
     icon: ListChecks,
@@ -63,6 +63,23 @@ const QUICK_STARTERS = [
     prompt: 'Find Elements that have stalled',
   },
 ] as const;
+
+/**
+ * Clay's size on the Agent screen, by the stage's height (cqh): minimum, default and
+ * maximum in one clamp. Empty, Clay is the subject; in a conversation Clay steps back
+ * so the messages get the room, but stays in view the whole time.
+ */
+const CLAY_SIZE = {
+  page: { empty: 'clamp(112px, 26cqh, 176px)', chat: 'clamp(72px, 14cqh, 120px)' },
+  floating: { empty: 'clamp(64px, 20cqh, 112px)', chat: 'clamp(44px, 10cqh, 64px)' },
+} as const;
+
+/**
+ * The glide between the empty and the chatting layout: a move within the screen. Under
+ * reduced motion the app's global rule makes it instant; Clay still stays on screen.
+ */
+const GLIDE_EASE = 'duration-[380ms] ease-[cubic-bezier(0.645,0.045,0.355,1)]';
+const GLIDE = `transition-[flex-grow,width,height] ${GLIDE_EASE}`;
 
 const FLOAT_KEY = 'clayware.copilot.float';
 const FLOAT_MIN_W = 320;
@@ -133,17 +150,17 @@ export function ClaywareCopilotPanel({ open, onOpenChange, subject = null, varia
   const [dragging, setDragging] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [activeDomainId, setActiveDomainId] = useState<string | null>(null);
-  const [heroHover, setHeroHover] = useState(false);
-  const [heroCheer, setHeroCheer] = useState(false);
-  const heroCheerTimer = useRef<number | null>(null);
+  const [clayHover, setClayHover] = useState(false);
+  const [clayCheer, setClayCheer] = useState(false);
+  const clayCheerTimer = useRef<number | null>(null);
   const baseClayMood = useClayMood();
-  const heroMood = heroCheer ? 'cheer' : heroHover && baseClayMood === 'idle' ? 'wave' : baseClayMood;
-  const triggerHeroCheer = () => {
-    setHeroCheer(true);
-    if (heroCheerTimer.current) window.clearTimeout(heroCheerTimer.current);
-    heroCheerTimer.current = window.setTimeout(() => setHeroCheer(false), 1800);
+  const clayMood = clayCheer ? 'cheer' : clayHover && baseClayMood === 'idle' ? 'wave' : baseClayMood;
+  const triggerClayCheer = () => {
+    setClayCheer(true);
+    if (clayCheerTimer.current) window.clearTimeout(clayCheerTimer.current);
+    clayCheerTimer.current = window.setTimeout(() => setClayCheer(false), 1800);
   };
-  useEffect(() => () => { if (heroCheerTimer.current) window.clearTimeout(heroCheerTimer.current); }, []);
+  useEffect(() => () => { if (clayCheerTimer.current) window.clearTimeout(clayCheerTimer.current); }, []);
   const {
     messages,
     streaming,
@@ -338,10 +355,11 @@ export function ClaywareCopilotPanel({ open, onOpenChange, subject = null, varia
     : `absolute z-40 flex flex-col overflow-hidden rounded-xl border border-border bg-card shadow-2xl ${rect ? '' : 'bottom-4 right-4 h-[min(600px,calc(100%-2rem))] w-[400px] max-w-[calc(100%-2rem)]'}`;
   const boxStyle = page ? undefined : (rect ?? undefined);
   const isEmpty = messages.length === 0 && !error;
-  const centeredEmptyPage = page && isEmpty;
   // Readable measure for the conversation stream and composer.
   const column = page ? 'mx-auto w-full max-w-[720px]' : 'w-full';
   const canSend = !noClay && (input.trim().length > 0 || files.length > 0);
+  const claySize = CLAY_SIZE[page ? 'page' : 'floating'][isEmpty ? 'empty' : 'chat'];
+  const starters = page ? QUICK_STARTERS : QUICK_STARTERS.slice(0, 3);
 
   const composerForm = (
     <form
@@ -349,7 +367,7 @@ export function ClaywareCopilotPanel({ open, onOpenChange, subject = null, varia
       onDragOver={(e) => { if (e.dataTransfer.types.includes('Files')) { e.preventDefault(); setDragging(true); } }}
       onDragLeave={() => setDragging(false)}
       onDrop={(e) => { if (e.dataTransfer.files.length) { e.preventDefault(); setDragging(false); void addFiles(e.dataTransfer.files); } }}
-      className={`flex flex-col ${page ? 'rounded-[22px] bg-[var(--surface-muted)] p-1.5 dark:bg-[var(--surface-rail)]' : ''} ${centeredEmptyPage ? 'w-full' : column}`}
+      className={`flex flex-col ${page ? 'rounded-[22px] bg-[var(--surface-muted)] p-1.5 dark:bg-[var(--surface-rail)]' : ''} ${column}`}
     >
       {/* The page's composer says which folder the conversation is kept in. */}
       {page && (
@@ -387,12 +405,12 @@ export function ClaywareCopilotPanel({ open, onOpenChange, subject = null, varia
             submit();
           }
         }}
-        rows={centeredEmptyPage ? 2 : 1}
+        rows={1}
         disabled={noClay || streaming}
         placeholder={streaming ? '…' : t('Ask Clay anything')}
         aria-label={t('Message AI')}
-        className={`max-h-48 w-full resize-none overflow-hidden bg-transparent px-4 pt-3.5 text-[14px] leading-[1.55] text-foreground placeholder:text-muted-foreground/60 disabled:opacity-60 ${
-          centeredEmptyPage ? 'min-h-[60px] pb-2' : 'min-h-[44px] pb-1.5'
+        className={`max-h-48 w-full resize-none overflow-hidden bg-transparent px-4 pt-3.5 pb-1.5 text-[14px] leading-[1.55] text-foreground placeholder:text-muted-foreground/60 disabled:opacity-60 ${
+          page ? 'min-h-[52px]' : 'min-h-[44px]'
         }`}
         style={{ fontWeight: 400 }}
       />
@@ -447,24 +465,17 @@ export function ClaywareCopilotPanel({ open, onOpenChange, subject = null, varia
         <div key={edge} data-edge={edge} onPointerDown={startEdge} className={`absolute z-10 ${EDGE_CLASS[edge]}`} aria-hidden />
       ))}
 
-      {/* Header: airy and borderless on a fresh full-screen conversation; shows
-          folder breadcrumb + conversation title once a chat is underway. */}
+      {/* Header: the pop-up's is its title bar; the page's shows the folder and
+          conversation title once a chat is underway. */}
       <div
         onPointerDown={floating ? (e) => { if (!(e.target as HTMLElement).closest('button')) startFloat(e, 'move'); } : undefined}
         className={`flex h-12 flex-shrink-0 items-center gap-2 bg-card ${
-          floating
-            ? 'gloss-bar cursor-grab pl-3.5 pr-2 active:cursor-grabbing'
-            : centeredEmptyPage
-              ? 'px-4'
-              : 'gloss-bar px-4'
+          floating ? 'gloss-bar cursor-grab pl-3.5 pr-2 active:cursor-grabbing' : 'px-4'
         }`}
       >
         {page && <SidebarReveal />}
         {floating ? (
-          <span className="inline-flex items-center gap-2 text-[13px] font-semibold text-foreground">
-            <ClayAvatar size="xs" working={streaming} />
-            <span>{t('Clay')}</span>
-          </span>
+          <span className="text-[13px] font-semibold text-foreground">{t('Clay')}</span>
         ) : !isEmpty ? (
           <div className="flex min-w-0 items-center gap-1.5 text-[13px]">
             {activeFolder && (
@@ -523,125 +534,111 @@ export function ClaywareCopilotPanel({ open, onOpenChange, subject = null, varia
 
       {/* One AI panel across the app: on Slides it is the open deck's
           assistant (its conversation and composer), elsewhere Clayware's. */}
-      {subject?.kind === 'slides' ? <SlidesAssistant /> : centeredEmptyPage ? (
-        /* Centered companion hero + integrated composer — no dead vertical void,
-           and one curated row of quick actions directly below the input. */
-        <div className="flex flex-1 flex-col items-center justify-center overflow-y-auto px-6 pb-16 pt-4">
-          <div className="flex w-full max-w-[660px] flex-col items-center">
-            <div
-              onMouseEnter={() => setHeroHover(true)}
-              onMouseLeave={() => setHeroHover(false)}
-              className="relative flex flex-col items-center"
-            >
-              <ClayAvatar
-                size="hero"
-                mood={heroMood}
-                working={streaming}
-                orbitable
-                onTap={triggerHeroCheer}
-              />
-            </div>
-            <h2 className="mt-4 text-[21px] font-semibold tracking-[-0.02em] text-foreground">
-              {t('How can I help?')}
-            </h2>
-            <p className="mt-1 max-w-md text-center text-[13px] leading-relaxed text-muted-foreground">
-              {t('Ask about your Elements, Strategies, or schedule — or delegate work directly.')}
-            </p>
+      {subject?.kind === 'slides' ? <SlidesAssistant /> : (
+        /* One layout for the whole conversation. Clay stays on screen: empty, the
+           spacers centre Clay and the composer together; once a message is sent the
+           spacers fold and the conversation opens between them, so Clay glides up and
+           the composer down instead of the screen switching. Sizes follow the stage
+           height (container units). */
+        <div className="flex min-h-0 flex-1 flex-col overflow-y-auto [container-type:size]">
+          <div aria-hidden className={GLIDE} style={{ flexGrow: isEmpty ? 1 : 0 }} />
 
+          <div className={`flex flex-none flex-col items-center ${page ? 'px-6' : 'px-3.5'} pt-2`}>
+            <div
+              onMouseEnter={() => setClayHover(true)}
+              onMouseLeave={() => setClayHover(false)}
+              className={GLIDE}
+              style={{ width: claySize, height: claySize }}
+            >
+              <ClayAvatar size="stage" mood={clayMood} orbitable onTap={triggerClayCheer} />
+            </div>
+            <Reveal open={isEmpty} className="w-full">
+              <div className="flex flex-col items-center pt-3 text-center">
+                <h2 className={`font-semibold tracking-[-0.02em] text-foreground ${page ? 'text-[21px]' : 'text-[15px]'}`}>
+                  {t('How can I help?')}
+                </h2>
+                <p className={`mt-1 max-w-md leading-relaxed text-muted-foreground ${page ? 'text-[13px]' : 'text-[12px]'}`}>
+                  {t('Ask about your Elements, Strategies, or schedule — or delegate work directly.')}
+                </p>
+              </div>
+            </Reveal>
+          </div>
+
+          <div
+            ref={listRef}
+            className={`${GLIDE} min-h-0 overflow-y-auto text-[13.5px] leading-[1.65] ${page ? 'px-8' : 'px-3.5'}`}
+            style={{ flexGrow: isEmpty ? 0 : 1, flexBasis: 0 }}
+          >
+            {!isEmpty && (
+              <div role="log" aria-label={t('Conversation')} className={`space-y-6 pb-6 pt-4 ${column}`}>
+                {messages.map((m, i) => (
+                  <CopilotMessageView key={i} message={m} streaming={streaming && i === messages.length - 1 && !m.done}
+                    onRetry={!streaming && m.role === 'assistant' && i === messages.length - 1 ? () => retry({ context: contextNow() }) : undefined}
+                    onEdit={!streaming && i === lastUser ? editLast : undefined}
+                    canRememberApproval={canRememberApproval}
+                    spaceId={getActiveSpaceId()}
+                    onContinueConnection={!streaming && m.role === 'assistant' ? (c) => send(t('Please continue "{work}" (connected {names}).', { work: c.waitingFor, names: c.names.join(', ') }), { context: contextNow() }) : undefined}
+                    onContinueCredential={!streaming && m.role === 'assistant' ? (c) => send(t('Please continue "{work}" (entered credentials for {label}).', { work: c.waitingFor || t('the pending work'), label: c.label }), { context: contextNow() }) : undefined}
+                    onChartColors={m.role === 'assistant' ? (chartIndex, colors) => setChartColors(i, chartIndex, colors) : undefined}
+                    onDecideApproval={!streaming && m.role === 'assistant' ? (a, approve, opts) => void decideApproval(a, approve, opts) : undefined} />
+                ))}
+                {error && (
+                  <div role="alert" className="flex items-start gap-2 rounded-[10px] border border-[var(--status-danger)]/25 bg-[var(--status-danger-subtle)] px-3.5 py-2.5 text-[12.5px] text-[var(--status-danger)]">
+                    <AlertCircle size={14} className="mt-0.5 shrink-0" />
+                    <span className="min-w-0 flex-1">{error}</span>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+
+          <div className={`flex-none pt-3 ${page ? 'bg-gradient-to-t from-card via-card to-transparent px-8 pb-5' : 'px-3.5 pb-3.5'}`}>
+            <div className={column}>
+              <CredentialChatHint requestIds={credentialRequestIds} />
+            </div>
             {noClay && (
-              <div role="status" className="mt-5 flex w-full flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-well)] px-4 py-3">
+              <div role="status" className={`mb-2 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-foreground/[0.04] px-4 py-3 ${column}`}>
                 <p className="text-[13px] text-foreground">{t('Clay is available from the Team plan. This Space is on Free.')}</p>
                 <Button type="button" variant="secondary" size="sm" onClick={openPlanSettings}>{t('See plans')}</Button>
               </div>
             )}
-
-            <div className="mt-6 w-full">
-              {composerForm}
-            </div>
-
+            {composerForm}
             {!noClay && (
-              <div className="mt-3.5 flex flex-wrap items-center justify-center gap-1.5">
-                {QUICK_STARTERS.map(({ icon: StarterIcon, label, prompt }) => (
-                  <button
-                    key={label}
-                    type="button"
-                    onClick={() => send(t(prompt), { context: contextNow() })}
-                    title={t(prompt)}
-                    className="inline-flex h-8 items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--surface-well)] px-3 text-[12.5px] font-normal text-foreground/85 transition-colors hover:border-[var(--border-default)] hover:bg-[var(--surface-muted)] hover:text-foreground"
-                  >
-                    <StarterIcon size={13} className="shrink-0 text-muted-foreground" />
-                    <span>{t(label)}</span>
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
-        </div>
-      ) : <>
-        {/* Active conversation stream (or compact floating pop-up empty state) */}
-        <div ref={listRef} className={`flex-1 overflow-y-auto pb-6 pt-5 text-[13.5px] leading-[1.65] ${page ? 'px-8' : 'px-3.5'}`}>
-          {isEmpty ? (
-            <div className="flex h-full min-h-[240px] flex-col items-center justify-center px-2 text-center">
-              <ClayAvatar size="md" mood={heroMood} working={streaming} />
-              <h2 className="mt-3 text-[15px] font-semibold tracking-[-0.015em] text-foreground">
-                {t('How can I help?')}
-              </h2>
-              <p className="mt-1 max-w-xs text-[12px] leading-relaxed text-muted-foreground">
-                {t('Ask about your Elements, Strategies, or schedule — or delegate work directly.')}
-              </p>
-              {!noClay && (
-                <div className="mt-4 flex w-full flex-col gap-1.5">
-                  {QUICK_STARTERS.slice(0, 3).map(({ icon: StarterIcon, label, prompt }) => (
+              <Reveal open={isEmpty}>
+                <div className="flex flex-wrap items-center justify-center gap-1.5 pt-3">
+                  {starters.map(({ icon: StarterIcon, label, prompt }) => (
                     <button
                       key={label}
                       type="button"
                       onClick={() => send(t(prompt), { context: contextNow() })}
-                      className="flex items-center gap-2 rounded-[10px] border border-[var(--border-subtle)] bg-[var(--surface-well)] px-3 py-2 text-left text-[12.5px] text-foreground/85 transition-colors hover:border-[var(--border-default)] hover:bg-[var(--surface-muted)] hover:text-foreground"
+                      title={t(prompt)}
+                      className="inline-flex h-8 items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--surface-well)] px-3 text-[12.5px] font-normal text-foreground/85 transition-colors hover:border-[var(--border-default)] hover:bg-[var(--surface-muted)] hover:text-foreground"
                     >
                       <StarterIcon size={13} className="shrink-0 text-muted-foreground" />
-                      <span className="truncate">{t(label)}</span>
+                      <span>{t(label)}</span>
                     </button>
                   ))}
                 </div>
-              )}
-            </div>
-          ) : (
-            <div role="log" aria-label={t('Conversation')} className={`space-y-6 ${column}`}>
-              {messages.map((m, i) => (
-                <CopilotMessageView key={i} message={m} streaming={streaming && i === messages.length - 1 && !m.done}
-                  onRetry={!streaming && m.role === 'assistant' && i === messages.length - 1 ? () => retry({ context: contextNow() }) : undefined}
-                  onEdit={!streaming && i === lastUser ? editLast : undefined}
-                  canRememberApproval={canRememberApproval}
-                  spaceId={getActiveSpaceId()}
-                  onContinueConnection={!streaming && m.role === 'assistant' ? (c) => send(t('Please continue "{work}" (connected {names}).', { work: c.waitingFor, names: c.names.join(', ') }), { context: contextNow() }) : undefined}
-                  onContinueCredential={!streaming && m.role === 'assistant' ? (c) => send(t('Please continue "{work}" (entered credentials for {label}).', { work: c.waitingFor || t('the pending work'), label: c.label }), { context: contextNow() }) : undefined}
-                  onChartColors={m.role === 'assistant' ? (chartIndex, colors) => setChartColors(i, chartIndex, colors) : undefined}
-                  onDecideApproval={!streaming && m.role === 'assistant' ? (a, approve, opts) => void decideApproval(a, approve, opts) : undefined} />
-              ))}
-              {error && (
-                <div role="alert" className="flex items-start gap-2 rounded-[10px] border border-[var(--status-danger)]/25 bg-[var(--status-danger-subtle)] px-3.5 py-2.5 text-[12.5px] text-[var(--status-danger)]">
-                  <AlertCircle size={14} className="mt-0.5 shrink-0" />
-                  <span className="min-w-0 flex-1">{error}</span>
-                </div>
-              )}
-            </div>
-          )}
-        </div>
-
-        {/* Bottom-docked composer for active conversations and the floating pop-up */}
-        <div className={`pt-2 ${page ? 'bg-gradient-to-t from-card via-card to-transparent px-8 pb-5' : 'px-3.5 pb-3.5'}`}>
-          <div className={column}>
-            <CredentialChatHint requestIds={credentialRequestIds} />
+              </Reveal>
+            )}
           </div>
-          {noClay && (
-            <div role="status" className={`mb-2 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-foreground/[0.04] px-4 py-3 ${column}`}>
-              <p className="text-[13px] text-foreground">{t('Clay is available from the Team plan. This Space is on Free.')}</p>
-              <Button type="button" variant="secondary" size="sm" onClick={openPlanSettings}>{t('See plans')}</Button>
-            </div>
-          )}
-          {composerForm}
+
+          <div aria-hidden className={GLIDE} style={{ flexGrow: isEmpty ? 1 : 0 }} />
         </div>
-      </>}
+      )}
     </aside>
+  );
+}
+
+/** Folds its content away (height and opacity) instead of removing it at once. */
+function Reveal({ open, className = '', children }: { open: boolean; className?: string; children: React.ReactNode }) {
+  return (
+    <div
+      inert={!open}
+      aria-hidden={!open}
+      className={`grid transition-[grid-template-rows,opacity] ${GLIDE_EASE} ${open ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'} ${className}`}
+    >
+      <div className="min-h-0 overflow-hidden">{children}</div>
+    </div>
   );
 }
