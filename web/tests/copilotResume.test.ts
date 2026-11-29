@@ -28,6 +28,13 @@ describe("copilot turn assembly (Clay's chat driver)", () => {
     expect(turn.kindOf('anything')).toBe('board');
   });
 
+  it('tells Clay that this conversation is the panel entry', () => {
+    // A test case or spec naming the panel as its entry is this chat:
+    // Clay once called itself unable to act as the panel it was in.
+    expect(turnMod.COPILOT_SYSTEM_PROMPT).toContain('この会話そのものが、Clay の画面（Copilot パネル）です');
+    expect(turnMod.COPILOT_SYSTEM_PROMPT).toContain('「panel」');
+  });
+
   it('names the Copilot as its steps and notifications sign', () => {
     expect(anchorMod.COPILOT_AGENT_NAME).toBe('Clayware Copilot');
   });
