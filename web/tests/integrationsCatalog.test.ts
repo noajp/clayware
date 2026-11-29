@@ -253,8 +253,8 @@ describe('readLastTest', () => {
     for (const c of ['auth_failed', 'http_error', 'unreachable', 'blocked', 'oauth_required', 'oauth_expired', 'oauth_scope_missing', 'whatever']) expect(testOutcomeLabel(c)).not.toBe('Connected');
   });
 
-  it('a grant behind the widened scope set is worded as read-only access (P2)', () => {
-    expect(testOutcomeLabel('oauth_scope_missing')).toBe('No permission to send — read-only access');
+  it('a grant behind the widened scope set asks for a new sign-in', () => {
+    expect(testOutcomeLabel('oauth_scope_missing')).toBe('Missing permissions — sign in again to grant them');
   });
 });
 

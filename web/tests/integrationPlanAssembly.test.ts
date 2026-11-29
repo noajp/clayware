@@ -176,4 +176,43 @@ describe('lazy binding', () => {
     expect(admin.state.rpcCalls).toBe(0);
     expect(tool.binding).toBeUndefined();
   });
+
+  it('offers Google Drive in chat — reads and writes as tools, the writes judged by the approval policy', async () => {
+    const driveRow = {
+      id: '33333333-3333-3333-3333-333333333333', preset: 'google-drive', kind: 'http', name: 'Google Drive', description: null,
+      endpoint: 'https://www.googleapis.com/drive/v3', auth_type: 'oauth', auth_header: null,
+      delegation: 'approve_each', enabled: true, manifest: null, guide: null, updated_at: UPDATED, oauth_config: null,
+    };
+    const admin = adminWith([]);
+    const out = await it8n.buildSpaceIntegrationTools({ userDb: userDbWith([driveRow]) as Any, admin: admin.client as Any, spaceId: 's1', supabaseUrl: null });
+    expect(out.down).toEqual([]);
+    expect(out.usable).toEqual([expect.objectContaining({ name: 'Google Drive', kind: 'Google Drive', tools: 5 })]);
+    const names = out.defs.map((d) => d.name);
+    expect(names.map((n) => n.split('__')[1])).toEqual(['drive_search', 'drive_read', 'drive_create', 'drive_update', 'drive_create_folder']);
+    // Definition only: the token is not read until a call runs.
+    expect(admin.state.rpcCalls).toBe(0);
+    const create = out.tools.get(names[2])!;
+    const createFacts = it8n.integrationApprovalFacts(create, { id: 'c1', name: names[2], input: { name: 'memo', content: 'x' } }, true);
+    expect(createFacts.isRead).toBe(false);
+    const read = out.tools.get(names[1])!;
+    expect(it8n.integrationApprovalFacts(read, { id: 'c2', name: names[1], input: { file_id: 'abcdefghij' } }, true).isRead).toBe(true);
+  });
+
+  it('refuses a Drive call whose sign-in is gone with a refusal read as an auth failure', async () => {
+    const driveRow = {
+      id: '44444444-4444-4444-4444-444444444444', preset: 'google-drive', kind: 'http', name: 'Google Drive', description: null,
+      endpoint: 'https://www.googleapis.com/drive/v3', auth_type: 'oauth', auth_header: null,
+      delegation: 'approve_each', enabled: true, manifest: null, guide: null, updated_at: UPDATED, oauth_config: null,
+    };
+    const plansChain: Record<string, unknown> = {};
+    plansChain.select = () => plansChain;
+    plansChain.in = () => Promise.resolve({ data: [], error: null });
+    const admin = { from: () => plansChain, rpc: () => Promise.resolve({ data: null }) };
+    const out = await it8n.buildSpaceIntegrationTools({ userDb: userDbWith([driveRow]) as Any, admin: admin as Any, spaceId: 's1', supabaseUrl: null });
+    const tool = out.tools.get(out.defs[0].name)!;
+    await expect(it8n.bindingOf(tool)).rejects.toThrow(/認証に失敗/);
+    const client = await import(new URL('../../supabase/functions/_shared/integrationClient.ts', import.meta.url).pathname) as unknown as { isAuthFailure: (m: string) => boolean };
+    const err = await it8n.bindingOf(tool).catch((e: Error) => e.message);
+    expect(client.isAuthFailure(String(err))).toBe(true);
+  });
 });

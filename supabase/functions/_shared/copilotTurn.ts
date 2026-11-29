@@ -26,6 +26,8 @@ import { CONNECTION_PROPOSED_REPLY, PROPOSE_CONNECTION_TOOL, resolveConnectionPr
 import { createdOf, type CreatedEntity } from "./createdEntities.ts";
 import { createCredentialRequestsForNames, notifyCredentialRequestOwners } from "./credentialRequests.ts";
 import { recordWriteCompensation } from "./compensation.ts";
+import { isAuthFailure } from "./integrationClient.ts";
+import { recordIntegrationAuthFailure } from "./credentialUseAudit.ts";
 import type { VerifyCheck } from "./verifyReads.ts";
 import type { ToolImage } from "./toolResultImages.ts";
 import { CLAY_WORK_CONTRACT, claySpeakingStyle, DEFAULT_CLAY_TONE, type ClayTone } from "./clayVoice.ts";
@@ -294,8 +296,25 @@ export async function buildCopilotTurn(args: {
           events?.onToolResult?.({ name: call.name, ok: false, error: text.slice(0, 300) });
           return { content: JSON.stringify({ error: text }).slice(0, 100_000), is_error: true };
         }
+        // A credential refused at call time is the connection's state, not
+        // just this call's (the run's executor records it the same way):
+        // the row's last_test says so, so propose_connection answers
+        // "reauth" with a sign-in card instead of "already connected",
+        // and the model is told that is the next step.
+        const signInRefused = async (text: string): Promise<string> => {
+          if (!isAuthFailure(text)) return text;
+          if (admin) {
+            const code = it.integration.auth_type === "oauth" ? "oauth_expired" : "auth_failed";
+            await admin.from("integrations")
+              .update({ last_test: { ok: false, at: new Date().toISOString(), code, detail: text.slice(0, 300) } })
+              .eq("id", it.integration.id).then(() => {}, () => {});
+            if (ctx.spaceId) await recordIntegrationAuthFailure(admin, { spaceId: ctx.spaceId, integrationId: it.integration.id });
+          }
+          return `${text}\n\n連携「${it.integration.name}」の認証が切れています。同じ操作を繰り返さず、propose_connection で「${it.integration.name}」の接続し直しを提案してください。`;
+        };
         try {
           const r = await executeIntegrationTool(it, call);
+          if (r.isError && !r.replayed) r.text = await signInRefused(r.text);
           // The compensation record (B9): a landed write whose command
           // declares an undo leaves its payload here, at the same seam
           // a work run's executor records — the record attaches to the
@@ -328,8 +347,8 @@ export async function buildCopilotTurn(args: {
             ? { content: JSON.stringify({ error: r.text }).slice(0, 100_000), is_error: true, ...(r.verify ? { verify: r.verify } : {}) }
             : { content: r.text.slice(0, 100_000), ...(r.verify ? { verify: r.verify } : {}) };
         } catch (e) {
-          const msg = e instanceof Error ? e.message : String(e);
-          events?.onToolResult?.({ name: call.name, ok: false, error: msg });
+          const msg = await signInRefused(e instanceof Error ? e.message : String(e));
+          events?.onToolResult?.({ name: call.name, ok: false, error: msg.slice(0, 300) });
           return { content: JSON.stringify({ error: msg }), is_error: true };
         }
       }
