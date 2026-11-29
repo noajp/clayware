@@ -68,6 +68,7 @@ function fakeDb(tables: Tables, rls: {
       select: () => q,
       order: () => q,
       limit: () => q,
+      range: () => q,
       eq: (k: string, v: unknown) => { filters.push((r) => r[k] === v); return q; },
       in: (k: string, vs: unknown[]) => { filters.push((r) => vs.includes(r[k])); return q; },
       insert: (row: Row) => { op = { kind: 'insert', row }; return q; },
@@ -164,19 +165,34 @@ describe('writing a definition and reading it back, without a browser', () => {
     });
   });
 
-  it('creates initial functions with the Sustainment, their definitions read in the contract\'s shape', async () => {
+  it('creates initial functions with the Sustainment, their definitions checked as createSustainmentFunction checks one', async () => {
     const tables: Tables = { sustainments: [], sustainment_functions: [] };
     const db = fakeDb(tables);
     const sus = await run(db, 'createSustainment', { spaceId: SPACE, name: '家計', functions: [
-      { name: '予算', definition: { intent: '月の予算を守る', sections: { things: ['区分', 3], ledger: ['x'] } } },
+      { name: '予算', definition: { contract: 'sustainment/v0', intent: ' 月の予算を守る ', sections: { things: ['区分', ' '] } } },
       { template_key: 'expenses' },
     ] });
     expect(sus.ok).toBe(true);
     const [budget, expenses] = tables.sustainment_functions;
     expect(budget.definition).toMatchObject({ contract: 'sustainment/v0', intent: '月の予算を守る', sections: { things: ['区分'], facts: [] } });
-    expect((budget.definition as { sections: Row }).sections).not.toHaveProperty('ledger');
     expect(expenses).toMatchObject({ name: 'expenses', status: 'draft', definition: { contract: 'sustainment/v0', intent: '' } });
-    expect(await run(db, 'createSustainment', { spaceId: SPACE, name: 'x', functions: ['予算'] })).toMatchObject({ ok: false });
+
+    // What the contract does not know is refused, not dropped, and nothing is created.
+    const refused = [
+      [{ name: 'x', definition: { sections: { rules: ['赤字は翌月へ'] } } }, /使える節/],
+      [{ name: 'x', definition: { sections: { things: [3] } } }, /文字列の配列/],
+      [{ name: 'x', definition: { intent: 1 } }, /intent/],
+      [{ name: 'x', definition: { contract: 'sustainment/v1' } }, /contract/],
+      [{ name: 'x', definition: { purpose: 'y' } }, /purpose/],
+      [{ icon: 'glyph:Wallet' }, /name/],
+      ['予算', /オブジェクト/],
+    ] as const;
+    for (const [fn, why] of refused) {
+      const r = await run(db, 'createSustainment', { spaceId: SPACE, name: 'x', functions: [fn] });
+      expect(r.ok, String(why)).toBe(false);
+      expect(r.error).toMatch(why);
+    }
+    expect(tables.sustainments).toHaveLength(1);
   });
 
   it('edits a published function only after it is taken back to a draft', async () => {

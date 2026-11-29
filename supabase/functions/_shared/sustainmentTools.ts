@@ -212,9 +212,10 @@ export function applyDefinitionInput(base: FunctionDefinition, input: { intent?:
 
 /**
  * Pure. createSustainment's initial functions as the RPC stores them: each
- * definition read through the page's reader, so what lands is the same
- * shape the page and createSustainmentFunction write. Anything that is not
- * an object is refused.
+ * definition checked as createSustainmentFunction checks one, so an unknown
+ * section or a line that is not text is refused rather than dropped, and
+ * what lands is the shape the page writes. A function needs a name (or a
+ * template_key to take it from).
  */
 export function initialFunctions(raw: unknown): Record<string, unknown>[] {
   if (raw === undefined) return [];
@@ -222,9 +223,15 @@ export function initialFunctions(raw: unknown): Record<string, unknown>[] {
   return raw.map((f, i) => {
     if (!f || typeof f !== "object" || Array.isArray(f)) throw new Error(`functions[${i}] はオブジェクトで渡してください`);
     const fn = f as Record<string, unknown>;
-    const definition = readDefinition(fn.definition);
-    if (JSON.stringify(definition).length > MAX_DEFINITION) throw new Error(`定義書は ${MAX_DEFINITION} 文字までです`);
-    return { ...fn, definition };
+    const label = typeof fn.name === "string" && fn.name.trim() ? fn.name : fn.template_key;
+    if (typeof label !== "string" || !label.trim()) throw new Error(`functions[${i}] に name を渡してください`);
+    const given = fn.definition ?? {};
+    if (typeof given !== "object" || Array.isArray(given)) throw new Error(`functions[${i}].definition はオブジェクトで渡してください`);
+    const { contract, intent, sections, ...rest } = given as Record<string, unknown>;
+    if (contract !== undefined && contract !== DEFINITION_CONTRACT) throw new Error(`functions[${i}].definition の contract は ${DEFINITION_CONTRACT} です`);
+    const unknownKeys = Object.keys(rest);
+    if (unknownKeys.length) throw new Error(`functions[${i}].definition に ${unknownKeys.join(", ")} は書けません。intent と sections だけです`);
+    return { ...fn, definition: applyDefinitionInput(readDefinition({}), { intent, sections }) };
   });
 }
 
@@ -300,6 +307,19 @@ async function writeIfUnchanged(
   return { ok: false, error: NOT_ALLOWED };
 }
 
+/** Every row of a query, page by page, so PostgREST's max_rows never cuts a list short unseen. */
+const PAGE = 500;
+async function readAll<T>(page: (from: number, to: number) => PromiseLike<{ data: unknown[] | null; error: unknown }>): Promise<T[]> {
+  const all: T[] = [];
+  for (let from = 0; ; from += PAGE) {
+    const { data, error } = await page(from, from + PAGE - 1);
+    if (error) throw error;
+    const rows = (data ?? []) as T[];
+    all.push(...rows);
+    if (rows.length < PAGE) return all;
+  }
+}
+
 async function callerId(db: SupabaseClient, actor?: BoardActor): Promise<string> {
   const id = actor?.userId ?? (await db.auth.getUser()).data.user?.id ?? null;
   if (!id) throw new Error("誰として書くかが分かりません。ログインし直してください");
@@ -311,18 +331,17 @@ export async function runSustainmentTool(db: SupabaseClient, name: string, input
     switch (name) {
       case "listSustainments": {
         const spaceId = uuidArg(input.spaceId, "spaceId");
-        const { data, error } = await db.from("sustainments").select(SUSTAINMENT_COLUMNS)
+        const rows = await readAll<SustainmentRow>((from, to) => db.from("sustainments").select(SUSTAINMENT_COLUMNS)
           .eq("activity_space_id", spaceId)
-          .order("order_index", { ascending: true, nullsFirst: false }).order("created_at", { ascending: true });
-        if (error) throw error;
-        const rows = (data ?? []) as SustainmentRow[];
-        const { data: fns, error: fnError } = await db.from("sustainment_functions")
+          .order("order_index", { ascending: true, nullsFirst: false }).order("created_at", { ascending: true }).order("id")
+          .range(from, to));
+        const fns = await readAll<{ id: string; sustainment_id: string; name: string; status: FunctionStatus }>((from, to) => db.from("sustainment_functions")
           .select("id, sustainment_id, name, status, order_index, created_at")
           .eq("activity_space_id", spaceId)
-          .order("order_index", { ascending: true, nullsFirst: false }).order("created_at", { ascending: true });
-        if (fnError) throw fnError;
+          .order("order_index", { ascending: true, nullsFirst: false }).order("created_at", { ascending: true }).order("id")
+          .range(from, to));
         const functions = new Map<string, { id: string; name: string; status: FunctionStatus }[]>();
-        for (const f of (fns ?? []) as { id: string; sustainment_id: string; name: string; status: FunctionStatus }[]) {
+        for (const f of fns) {
           functions.set(f.sustainment_id, [...(functions.get(f.sustainment_id) ?? []), { id: f.id, name: f.name, status: f.status }]);
         }
         const list = rows.map((r) => {
