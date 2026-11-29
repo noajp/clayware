@@ -10,7 +10,7 @@ const cli = await import(new URL('../../sdk/cli/clayware.mjs', import.meta.url).
 
 const { ROUTES, toolDef, planRequest } = routesMod;
 const { CATALOG } = catalogMod;
-const { buildRequest, commandName, findRoute, loadManifest, run, exitCodeFor, EXIT, httpRequest, splitArgs } = cli;
+const { buildRequest, commandName, findRoute, loadManifest, run, exitCodeFor, EXIT, httpRequest, splitArgs, simProfile, parseEnvText } = cli;
 
 type Prop = { type?: string; enum?: unknown[]; items?: { type?: string }; description?: string };
 type RouteSrc = { method: string; path: string; tool: string; idArg?: string; summary: string };
@@ -270,5 +270,74 @@ describe('running a command line', () => {
     expect(await run(['commands', '--area', 'sustainment'], { env: {}, io, fetchImpl: fetch, stdout, stderr: sink() })).toBe(EXIT.ok);
     expect(stdout.text).toMatch(/list-sustainments/);
     expect(stdout.text).not.toMatch(/list-elements/);
+  });
+});
+
+describe('the sim profile', () => {
+  function sink() {
+    let text = '';
+    return { write: (s: string) => { text += s; return true; }, get text() { return text; } };
+  }
+  const SIM = '11111111-2222-4333-8444-555555555555';
+  const envFile = `# local\nCLAYWARE_SIM_API=https://sim.example\nCLAYWARE_SIM_TOKEN="clw_pat_sim"\nCLAYWARE_SIM_SPACE_ID=${SIM}\n`;
+  const io = { readFile: () => '', readStdin: () => '', readEnvFile: () => envFile };
+  const capture = () => {
+    const calls: { url: string; init: RequestInit }[] = [];
+    const fetchImpl = async (url: string, init: RequestInit) => {
+      calls.push({ url, init });
+      return new Response('{"data":[]}', { status: 200 });
+    };
+    return { calls, fetchImpl };
+  };
+
+  it('reads the env file, the environment first', () => {
+    expect(parseEnvText(envFile).CLAYWARE_SIM_TOKEN).toBe('clw_pat_sim');
+    expect(simProfile({ CLAYWARE_SIM_API: 'https://env' }, envFile)).toEqual({ api: 'https://env', token: 'clw_pat_sim', spaceId: SIM });
+    expect(simProfile({}, '')).toEqual({ api: null, token: null, spaceId: null });
+  });
+
+  it('uses the sim API, token and Space, ignoring CLAYWARE_API/TOKEN', async () => {
+    const { calls, fetchImpl } = capture();
+    const code = await run(['list-sustainments', '--profile', 'sim'], {
+      env: { CLAYWARE_API: 'https://prod', CLAYWARE_TOKEN: 'clw_pat_prod' }, io, fetchImpl, stdout: sink(), stderr: sink(),
+    });
+    expect(code).toBe(EXIT.ok);
+    expect(calls[0].url).toBe(`https://sim.example/sustainments?spaceId=${SIM}`);
+    expect((calls[0].init.headers as Record<string, string>).Authorization).toBe('Bearer clw_pat_sim');
+  });
+
+  it('fills in the Space on a write that requires it', async () => {
+    const { calls, fetchImpl } = capture();
+    const code = await run(['create-sustainment', '--name', 'x', '--profile', 'sim'], { env: {}, io, fetchImpl, stdout: sink(), stderr: sink() });
+    expect(code).toBe(EXIT.ok);
+    expect(JSON.parse(String(calls[0].init.body)).spaceId).toBe(SIM);
+  });
+
+  it('refuses any other Space, by flag or by --json', async () => {
+    const fetchImpl = async () => { throw new Error('no network expected'); };
+    for (const argv of [
+      ['list-sustainments', '--space-id', UUID, '--profile', 'sim'],
+      ['create-sustainment', '--profile', 'sim', '--json', JSON.stringify({ spaceId: UUID, name: 'x' })],
+    ]) {
+      const stderr = sink();
+      expect(await run(argv, { env: {}, io, fetchImpl, stdout: sink(), stderr })).toBe(EXIT.usage);
+      expect(stderr.text).toMatch(/only in its own Space/);
+    }
+    const { calls, fetchImpl: ok } = capture();
+    expect(await run(['list-sustainments', '--space-id', SIM, '--profile', 'sim'], { env: {}, io, fetchImpl: ok, stdout: sink(), stderr: sink() })).toBe(EXIT.ok);
+    expect(calls).toHaveLength(1);
+  });
+
+  it('stops without the settings, and knows only the sim profile', async () => {
+    const fetchImpl = async () => { throw new Error('no network expected'); };
+    const bare = { readFile: () => '', readStdin: () => '', readEnvFile: () => '' };
+    let stderr = sink();
+    expect(await run(['list-sustainments', '--profile', 'sim'], { env: {}, io: bare, fetchImpl, stdout: sink(), stderr })).toBe(EXIT.usage);
+    expect(stderr.text).toMatch(/CLAYWARE_SIM_SPACE_ID/);
+    stderr = sink();
+    const noToken = { ...bare, readEnvFile: () => `CLAYWARE_SIM_API=https://a\nCLAYWARE_SIM_SPACE_ID=${SIM}` };
+    expect(await run(['list-sustainments', '--profile', 'sim'], { env: {}, io: noToken, fetchImpl, stdout: sink(), stderr })).toBe(EXIT.auth);
+    expect(stderr.text).toMatch(/CLAYWARE_SIM_TOKEN/);
+    expect(await run(['list-sustainments', '--profile', 'prod'], { env: {}, io, fetchImpl, stdout: sink(), stderr: sink() })).toBe(EXIT.usage);
   });
 });
