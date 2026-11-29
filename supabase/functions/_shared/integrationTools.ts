@@ -13,7 +13,9 @@
 // untested MCP connection has no declared operations at all, and a bare
 // HTTP API's raw http_request is a run's tool (a run can pause for its
 // approval and resume), not a manifest command. Google Drive's typed tools
-// are likewise a run's surface today; a Drive row is reported as down.
+// are offered beside the manifest commands, bound lazily like them: their
+// reads run, their writes go through the same approval policy (a Drive
+// write is judged by its tool name's critical class and the Space mode).
 //
 // Assembly is definition only: the planned tools come from the plan cache
 // (_shared/integrationPlans.ts) whenever it can vouch for them, and the
@@ -46,7 +48,7 @@ import { applyBodyBuilder, applyResponseTransform } from "./manifestTransforms.t
 import { loadToolPlans, planCacheState, planFingerprint, saveToolPlan } from "./integrationPlans.ts";
 import { takeStashedCredentialForIntegration } from "./credentialRequests.ts";
 import { recordIntegrationUse } from "./credentialUseAudit.ts";
-import { driveOperationLabel, runDriveTool } from "./googleDrive.ts";
+import { DRIVE_TOOLS, driveOperationLabel, runDriveTool } from "./googleDrive.ts";
 import { catalogOperation, catalogTool, decideCall, isCatalogTool, summaryOf } from "./catalog.ts";
 
 // ── Names ───────────────────────────────────────────────────────────────────
@@ -179,6 +181,21 @@ export function lazyBinding(
       await recordIntegrationUse(admin, { spaceId: opts.auditUse.spaceId, integrationId: row.id, runId: opts.auditUse.runId });
     }
     return { secret, session: null };
+  };
+}
+
+/** The refusal a Drive call meets when its connection holds no usable
+ *  token: worded so isAuthFailure reads it as the credential's state. */
+export const DRIVE_SIGNED_OUT = "Google Drive: 認証に失敗しました（Google へのサインインが切れています。接続し直すと使えます）";
+
+/** A Drive binding: Drive sends the secret as a bearer token, so a
+ *  binding that resolved none is refused here instead of reaching
+ *  Google with an empty Authorization header. */
+export function driveBinding(inner: () => Promise<IntegrationBinding>): () => Promise<IntegrationBinding> {
+  return async () => {
+    const b = await inner();
+    if (!b.secret) throw new Error(DRIVE_SIGNED_OUT);
+    return b;
   };
 }
 
@@ -584,7 +601,7 @@ export function adoptPlannedTools(planned: PlannedIntegrationTool[], taken: Map<
 
 // ── A Space's toolset ───────────────────────────────────────────────────────
 
-export interface IntegrationUsable { name: string; kind: "MCP" | "API"; delegation: string; tools: number }
+export interface IntegrationUsable { name: string; kind: "MCP" | "API" | "Google Drive"; delegation: string; tools: number }
 export interface IntegrationDown { name: string; reason: string }
 
 export interface SpaceIntegrationTools {
@@ -656,10 +673,24 @@ export async function buildSpaceIntegrationTools(args: {
   const cachedPlans = await loadToolPlans(admin, list.map((r) => r.id));
   for (const row of list) {
     if (!isSafeEndpoint(row.endpoint)) continue;
-    // Drive's tools are typed, not manifest commands; they are a run's
-    // surface today (see the header), so the row is reported, not opened.
+    // Drive's tools are typed, not manifest commands: offered as they are,
+    // bound on the first call that runs (the token resolved — refreshed
+    // when due — only then). A Drive row whose token is gone answers that
+    // call with a sign-in refusal the caller records as the row's state.
     if (isGoogleDriveRow(row)) {
-      down.push({ name: row.name, reason: "Google Drive の道具はチャットではまだ使えません" });
+      const bind = driveBinding(lazyBinding(admin, row, { auditUse: { spaceId, runId: args.auditRunId ?? null } }));
+      let offered = 0;
+      for (const t of DRIVE_TOOLS) {
+        if (defs.length >= MAX_INTEGRATION_TOOLS) break;
+        const name = uniqueToolName(`${integrationPrefix(row.name, row.id)}${INTEGRATION_SEPARATOR}${t.name}`, tools);
+        tools.set(name, {
+          integration: row, drive: true, bind,
+          remote: { name: t.name, description: t.description, inputSchema: t.input_schema, readOnly: t.readOnly },
+        });
+        defs.push({ name, description: `[${row.name}] ${t.description}`.slice(0, 1024), input_schema: t.input_schema, defer: true });
+        offered++;
+      }
+      usable.push({ name: row.name, kind: "Google Drive", delegation: row.delegation, tools: offered });
       continue;
     }
     // A manifest declares what the integration may be asked to do. One that
@@ -688,7 +719,7 @@ export async function buildSpaceIntegrationTools(args: {
     // OAuth here is a sign-in this engine can complete (oauthRowOpens):
     // GitHub's, or a Google profile's — a Gmail row's manifest commands
     // run in chat like any other connection's. Drive rows never reach
-    // here (reported down above); any other OAuth row stays closed.
+    // here (offered above); any other OAuth row stays closed.
     if (!oauthRowOpens(row)) continue;
     // An API with no manifest has no declared commands to offer here.
     if (row.kind === "http" && !manifest) {
