@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { basisErrorText, bindBasis } from "./elementBasis.ts";
 import { linkOf, placedFilesOf } from "./recordLinks.ts";
+import { inSpace, spaceSelect, withoutSpaceJoin } from "./spaceScope.ts";
 
 // Board tools — Domain / Object / Element / Sub-element reads and writes that
 // run with the caller's JWT, so RLS decides what each call can see and touch.
@@ -747,14 +748,18 @@ export async function runBoardTool(
   name: string,
   input: Record<string, unknown>,
   actor: BoardActor,
+  /** The entry's Space: listings and searches keep to it (spaceScope.ts). */
+  spaceId: string | null = null,
 ): Promise<ToolResult> {
   try {
     switch (name) {
       case "listMyDomains": {
-        const { data, error } = await supabase
+        let q = supabase
           .from("domains")
           .select("id, name, identifier, description, activity_space_id, created_at")
           .order("name");
+        if (spaceId) q = q.eq("activity_space_id", spaceId);
+        const { data, error } = await q;
         if (error) throw error;
         return { ok: true, data, meta: { rows: data?.length ?? 0 } };
       }
@@ -762,13 +767,15 @@ export async function runBoardTool(
       case "listObjects": {
         let q = supabase
           .from("objects")
-          .select("id, name, prefix, description, domain_id, order_index, created_at")
+          .select(spaceSelect("object", "id, name, prefix, description, domain_id, order_index, created_at", spaceId))
           .is("archived_at", null)
           .order("order_index", { ascending: true, nullsFirst: false });
+        q = inSpace(q, "object", spaceId);
         if (input.domainId) q = q.eq("domain_id", input.domainId as string);
-        const { data, error } = await q;
+        const { data: rows, error } = await q;
         if (error) throw error;
-        return { ok: true, data, meta: { rows: data?.length ?? 0 } };
+        const data = withoutSpaceJoin(rows);
+        return { ok: true, data, meta: { rows: data.length } };
       }
 
       case "getObject": {
@@ -807,10 +814,11 @@ export async function runBoardTool(
         const offset = Number.isFinite(Number(input.offset)) && Number(input.offset) > 0 ? Math.floor(Number(input.offset)) : 0;
         let q = supabase
           .from("elements")
-          .select("id, display_id, seq_number, title, status, priority, type, labels, due_date, object_id, parent_id, order_index, updated_at", { count: "exact" })
+          .select(spaceSelect("element", "id, display_id, seq_number, title, status, priority, type, labels, due_date, object_id, parent_id, order_index, updated_at", spaceId), { count: "exact" })
           .order("order_index", { ascending: true, nullsFirst: false })
           .order("seq_number", { ascending: true })
           .range(offset, offset + limit - 1);
+        q = inSpace(q, "element", spaceId);
         if (input.assigneeWorkerId) {
           const workerIds = await assigneeWorkerIds(supabase, String(input.assigneeWorkerId), actor);
           if (!workerIds.length) return { ok: true, data: [], meta: { rows: 0, nextOffset: null, total: 0 } };
@@ -851,9 +859,10 @@ export async function runBoardTool(
           const today = new Date().toISOString().slice(0,10);
           q = q.lt("due_date", today).not("status", "in", "(done,cancelled)");
         }
-        const { data, error, count } = await q;
+        const { data: found, error, count } = await q;
         if (error) throw error;
-        const rows = data?.length ?? 0;
+        const data = withoutSpaceJoin(found);
+        const rows = data.length;
         const total = count ?? null;
         return { ok: true, data, meta: { rows, nextOffset: total !== null && offset + rows < total ? offset + rows : null, total } };
       }
@@ -904,10 +913,11 @@ export async function runBoardTool(
         const pattern = quoteFilterValue(`%${query.replace(/[\\%_]/g, m => "\\" + m)}%`);
         let q = supabase
           .from("elements")
-          .select("id, display_id, seq_number, title, status, priority, object_id, updated_at")
+          .select(spaceSelect("element", "id, display_id, seq_number, title, status, priority, object_id, updated_at", spaceId))
           .or(`title.ilike.${pattern},description.ilike.${pattern},display_id.ilike.${pattern}`)
           .order("updated_at", { ascending: false })
           .limit(limit);
+        q = inSpace(q, "element", spaceId);
         if (input.domainId) {
           const { data: objs } = await supabase
             .from("objects").select("id").eq("domain_id", input.domainId as string).is("archived_at", null);
@@ -915,9 +925,10 @@ export async function runBoardTool(
           if (ids.length === 0) return { ok: true, data: [], meta: { rows: 0 } };
           q = q.in("object_id", ids);
         }
-        const { data, error } = await q;
+        const { data: found, error } = await q;
         if (error) throw error;
-        return { ok: true, data, meta: { rows: data?.length ?? 0 } };
+        const data = withoutSpaceJoin(found);
+        return { ok: true, data, meta: { rows: data.length } };
       }
 
       case "getProgress": {
@@ -932,14 +943,15 @@ export async function runBoardTool(
             return { ok: true, data: { total: 0, byStatus: {}, completionRate: 0, overdue: 0 } };
           }
         }
-        let q = supabase.from("elements").select("status, due_date", { count: "exact" });
+        let q = supabase.from("elements").select(spaceSelect("element", "status, due_date", spaceId), { count: "exact" });
+        q = inSpace(q, "element", spaceId);
         if (objectIds) q = q.in("object_id", objectIds);
         const { data, error } = await q;
         if (error) throw error;
         const byStatus: Record<string, number> = {};
         const today = new Date().toISOString().slice(0,10);
         let overdue = 0;
-        for (const r of data ?? []) {
+        for (const r of (data ?? []) as unknown as { status: string | null; due_date: string | null }[]) {
           const s = r.status ?? "todo";
           byStatus[s] = (byStatus[s] ?? 0) + 1;
           if (r.due_date && r.due_date < today && s !== "done" && s !== "cancelled") overdue++;
@@ -954,9 +966,10 @@ export async function runBoardTool(
         const limit = Math.min(Math.max(Number(input.limit ?? 20), 1), 50);
         let q = supabase
           .from("elements")
-          .select("id, display_id, title, status, priority, updated_at, object_id")
+          .select(spaceSelect("element", "id, display_id, title, status, priority, updated_at, object_id", spaceId))
           .order("updated_at", { ascending: false })
           .limit(limit);
+        q = inSpace(q, "element", spaceId);
         if (input.domainId) {
           const { data: objs } = await supabase
             .from("objects").select("id").eq("domain_id", input.domainId as string).is("archived_at", null);
@@ -965,14 +978,16 @@ export async function runBoardTool(
           q = q.in("object_id", ids);
         }
         if (input.objectId) q = q.eq("object_id", input.objectId as string);
-        const { data, error } = await q;
+        const { data: found, error } = await q;
         if (error) throw error;
-        return { ok: true, data, meta: { rows: data?.length ?? 0 } };
+        const data = withoutSpaceJoin(found);
+        return { ok: true, data, meta: { rows: data.length } };
       }
 
       case "listWorkers": {
         // Who can be assigned follows the Space boundary; the database decides
-        // (list_assignable_workers). No arguments: every Space the caller is in.
+        // (list_assignable_workers). No arguments: the entry's Space, or every
+        // Space the caller is in when the entry has none.
         let elementId: string | null = null;
         if (input.elementId) {
           elementId = await resolveElementId(supabase, String(input.elementId));
@@ -992,7 +1007,7 @@ export async function runBoardTool(
           }
         }
         const { data, error } = await supabase
-          .rpc("list_assignable_workers", { p_space_id: null, p_domain_id: domainId, p_element_id: elementId })
+          .rpc("list_assignable_workers", { p_space_id: domainId || elementId ? null : spaceId, p_domain_id: domainId, p_element_id: elementId })
           .select("id, name, type, role, user_id");
         if (error) throw error;
         const rows = Array.isArray(data) ? data : data ? [data] : [];

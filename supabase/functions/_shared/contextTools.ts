@@ -2,12 +2,16 @@ import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { errorMessage, quoteFilterValue, resolveElementId, type BoardActor, type ToolDef, type ToolResult } from "./boardTools.ts";
 import { htmlToMarkdown } from "./readableText.ts";
 import { linkOf, placedFilesOf } from "./recordLinks.ts";
+import { inSpace, spaceSelect, withoutSpaceJoin } from "./spaceScope.ts";
 
 // Reads that let an AI find its way around the record the way a person does
 // in the app: who it is working as, every comment and the history of an
 // Element, one search across Elements, Objects, Strategies and Notes, and the
 // Notes themselves (Notebook → Section → Page). Everything runs with the
-// caller's JWT, so RLS decides what is seen.
+// caller's JWT, so RLS decides what is seen; inside a Space, the search and
+// the Note listings keep to it (spaceScope.ts). A Note linked to no Object
+// is its creator's own, so Clay working in a Space does not find it — it
+// reads it when the person hands it over by id.
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -72,7 +76,7 @@ export const CONTEXT_TOOLS: ToolDef[] = [
   },
   {
     name: "search",
-    description: "Element・Object・Strategy・Note を名前と本文で横断して探す。結果は種類・id・名前・アプリで開く url。種類を絞るときは kinds。ファイルの中身で探すときは searchFiles。",
+    description: "Element・Object・Strategy・Note を名前と本文で横断して探す。結果は種類・id・名前・アプリで開く url。種類を絞るときは kinds。ファイルの中身で探すときは searchFiles。Space の中では、その Space のものだけが出る。",
     input_schema: {
       type: "object",
       properties: {
@@ -86,7 +90,7 @@ export const CONTEXT_TOOLS: ToolDef[] = [
   },
   {
     name: "listNotes",
-    description: "Note の一覧。引数なしなら Notebook の一覧。parentId を渡すとその中（Notebook なら Section と Page、Section なら Page）、objectId を渡すとその Object に結び付いた Note、query で名前を探す。",
+    description: "Note の一覧。引数なしなら Notebook の一覧。parentId を渡すとその中（Notebook なら Section と Page、Section なら Page）、objectId を渡すとその Object に結び付いた Note、query で名前を探す。Space の中では、その Space の Object に結び付いた Note だけが出る。本人だけの Note は、本人から id を渡されたら readNote で読む。",
     input_schema: {
       type: "object",
       properties: {
@@ -124,6 +128,8 @@ export async function runContextTool(
   name: string,
   input: Record<string, unknown>,
   actor: BoardActor,
+  /** The entry's Space: the search and the Note listings keep to it. */
+  spaceId: string | null = null,
 ): Promise<ToolResult> {
   try {
     switch (name) {
@@ -186,27 +192,27 @@ export async function runContextTool(
         const limit = clampLimit(input.limit, 10, 50);
         const p = quoteFilterValue(likePattern(query));
         const or = (cols: string[]) => cols.map((c) => `${c}.ilike.${p}`).join(",");
+        let strategies = db.from("strategies").select("id, name, status, updated_at");
+        if (spaceId) strategies = strategies.eq("activity_space_id", spaceId);
         const [els, objs, strats, notes] = await Promise.all([
           kinds.has("element")
-            ? db.from("elements").select("id, display_id, title, status, object_id, updated_at").or(or(["title", "description", "display_id"])).order("updated_at", { ascending: false }).limit(limit)
+            ? inSpace(db.from("elements").select(spaceSelect("element", "id, display_id, title, status, object_id, updated_at", spaceId)), "element", spaceId).or(or(["title", "description", "display_id"])).order("updated_at", { ascending: false }).limit(limit)
             : null,
           kinds.has("object")
-            ? db.from("objects").select("id, name, prefix, domain_id, updated_at").is("archived_at", null).or(or(["name", "description"])).order("updated_at", { ascending: false }).limit(limit)
+            ? inSpace(db.from("objects").select(spaceSelect("object", "id, name, prefix, domain_id, updated_at", spaceId)), "object", spaceId).is("archived_at", null).or(or(["name", "description"])).order("updated_at", { ascending: false }).limit(limit)
             : null,
-          kinds.has("strategy")
-            ? db.from("strategies").select("id, name, status, updated_at").or(or(["name", "description"])).order("updated_at", { ascending: false }).limit(limit)
-            : null,
+          kinds.has("strategy") ? strategies.or(or(["name", "description"])).order("updated_at", { ascending: false }).limit(limit) : null,
           kinds.has("note")
-            ? db.from("notes").select("id, type, name, parent_id, updated_at").ilike("name", likePattern(query)).order("updated_at", { ascending: false }).limit(limit)
+            ? inSpace(db.from("notes").select(spaceSelect("note", "id, type, name, parent_id, updated_at", spaceId)), "note", spaceId).ilike("name", likePattern(query)).order("updated_at", { ascending: false }).limit(limit)
             : null,
         ]);
         for (const r of [els, objs, strats, notes]) if (r?.error) throw r.error;
         type Row = Record<string, unknown> & { id: string };
         const results = [
-          ...((els?.data ?? []) as Row[]).map((e) => ({ kind: "element", id: e.id, displayId: e.display_id, name: e.title, status: e.status, objectId: e.object_id, url: linkOf("element", e.id) })),
-          ...((objs?.data ?? []) as Row[]).map((o) => ({ kind: "object", id: o.id, name: o.name, prefix: o.prefix, domainId: o.domain_id, url: linkOf("object", o.id) })),
-          ...((strats?.data ?? []) as Row[]).map((s) => ({ kind: "strategy", id: s.id, name: s.name, status: s.status, url: linkOf("strategy", s.id) })),
-          ...((notes?.data ?? []) as Row[]).map((n) => ({ kind: "note", noteKind: noteKind(n.type as string | null), id: n.id, name: n.name, parentId: n.parent_id })),
+          ...((els?.data ?? []) as unknown as Row[]).map((e) => ({ kind: "element", id: e.id, displayId: e.display_id, name: e.title, status: e.status, objectId: e.object_id, url: linkOf("element", e.id) })),
+          ...((objs?.data ?? []) as unknown as Row[]).map((o) => ({ kind: "object", id: o.id, name: o.name, prefix: o.prefix, domainId: o.domain_id, url: linkOf("object", o.id) })),
+          ...((strats?.data ?? []) as unknown as Row[]).map((s) => ({ kind: "strategy", id: s.id, name: s.name, status: s.status, url: linkOf("strategy", s.id) })),
+          ...((notes?.data ?? []) as unknown as Row[]).map((n) => ({ kind: "note", noteKind: noteKind(n.type as string | null), id: n.id, name: n.name, parentId: n.parent_id })),
         ];
         return { ok: true, data: results, meta: { rows: results.length } };
       }
@@ -215,7 +221,10 @@ export async function runContextTool(
         const parentId = typeof input.parentId === "string" ? input.parentId.trim() : "";
         const objectId = typeof input.objectId === "string" ? input.objectId.trim() : "";
         const query = typeof input.query === "string" ? input.query.trim() : "";
-        let q = db.from("notes").select("id, type, name, parent_id, linked_object_id, updated_at").order("order_index", { ascending: true }).limit(200);
+        // Inside a Space, a listing that does not start from a given Notebook
+        // or Section keeps to the Notes linked to this Space's Objects.
+        let q = db.from("notes").select(spaceSelect("note", "id, type, name, parent_id, linked_object_id, updated_at", parentId ? null : spaceId)).order("order_index", { ascending: true }).limit(200);
+        if (!parentId) q = inSpace(q, "note", spaceId);
         if (parentId) {
           if (!UUID.test(parentId)) return { ok: false, error: "Note not found" };
           q = q.eq("parent_id", parentId);
@@ -229,7 +238,7 @@ export async function runContextTool(
         }
         const { data, error } = await q;
         if (error) throw error;
-        const rows = ((data ?? []) as { type: string | null }[]).map((n) => ({ ...n, kind: noteKind(n.type) }));
+        const rows = withoutSpaceJoin(data as unknown as { type: string | null }[] | null).map((n) => ({ ...n, kind: noteKind(n.type) }));
         return { ok: true, data: rows, meta: { rows: rows.length } };
       }
 

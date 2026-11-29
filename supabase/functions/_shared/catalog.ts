@@ -11,6 +11,7 @@ import { MEMORY_TOOLS, runMemoryTool } from "./memoryTools.ts";
 import { CONTEXT_TOOLS, CONTEXT_TOOL_NAMES, runContextTool } from "./contextTools.ts";
 import { SUSTAINMENT_READ_TOOLS, SUSTAINMENT_TOOLS, runSustainmentTool } from "./sustainmentTools.ts";
 import { CONNECTION_TOOLS, runConnectionTool } from "./connectionTools.ts";
+import { bindSpaceInput } from "./spaceScope.ts";
 import type { RunToolDef } from "./toolLoading.ts";
 
 // Every operation Clayware's AI can perform inside Clayware, in one list, with one
@@ -244,9 +245,9 @@ export function catalogDenyRefusal(name: string, input: Record<string, unknown>)
  * a call the entry may not run is refused, and one that needs approval runs
  * only when `approved` says the person approved this call. Never throws.
  * `spaceId` is the entry's ambient Space (the chat's context, a run's
- * Space), threaded to the tools whose scope is a Space — file search,
- * memory recall — the way `actor` threads who is acting; the model
- * never supplies it.
+ * Space), threaded to every tool the way `actor` threads who is acting:
+ * listings and searches keep to it, and a call naming another Space is
+ * refused. The model never supplies it.
  */
 export async function runCatalogTool(
   db: SupabaseClient, name: string, input: Record<string, unknown>, actor: BoardActor,
@@ -257,26 +258,34 @@ export async function runCatalogTool(
   const decision = decideCall(under.entry, tool, input);
   if (decision === "deny") return { ok: false, error: catalogDenyRefusal(name, input) };
   if (decision === "approve" && !under.approved) return { ok: false, error: `この操作（${catalogOperation(name, input)}）は承認を受けてから実行されます。` };
+  // Inside a Space, the call keeps to it (spaceScope.ts): a spaceId naming
+  // another Space is refused, and the listings and searches below are
+  // bounded to the entry's Space.
+  const spaceId = under.spaceId ?? null;
+  const props = (tool.input_schema as { properties?: Record<string, unknown> }).properties ?? {};
+  const bound = bindSpaceInput(input, { takesSpaceId: "spaceId" in props, read: tool.effect === "read", spaceId });
+  if (!bound.ok) return { ok: false, error: bound.error };
+  input = bound.input;
   try {
     if (name === "campaignMeasure") return await runMeasureTool(db, input);
     if (name === "createElements") return await runBatchTool(db, input, actor);
     if (DEPENDENCY_TOOL_NAMES.has(name)) return await runDependencyTool(db, name, input);
-    if (CONTEXT_TOOL_NAMES.has(name)) return await runContextTool(db, name, input, actor);
-    if (tool.area === "memory") return await runMemoryTool(db, name, input, actor, under.spaceId ?? null);
+    if (CONTEXT_TOOL_NAMES.has(name)) return await runContextTool(db, name, input, actor, spaceId);
+    if (tool.area === "memory") return await runMemoryTool(db, name, input, actor, spaceId);
     if (name === "tableData" || name === "widgetBoard") return await runWidgetTool(db, name, input);
     switch (tool.area) {
       case "strategy":
         return tool.effect === "read" ? await runStrategyTool(db, name, input) : await runStrategyWriteTool(db, name, input);
       case "files":
-        return await runFileTool(db, name, input, { spaceId: under.spaceId ?? null });
+        return await runFileTool(db, name, input, { spaceId });
       case "harness":
         return await runHarnessTool(db, name, input, actor);
       case "sustainment":
         return await runSustainmentTool(db, name, input, actor);
       case "connection":
-        return await runConnectionTool(db, name, input, actor, under.spaceId ?? null, under.entry);
+        return await runConnectionTool(db, name, input, actor, spaceId, under.entry);
       default:
-        return await runBoardTool(db, name, input, actor);
+        return await runBoardTool(db, name, input, actor, spaceId);
     }
   } catch (e) {
     return { ok: false, error: errorMessage(e) };
