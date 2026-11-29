@@ -11,7 +11,7 @@
 //     the entire feed was unreachable without a mouse.
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { useSyncExternalStore } from 'react';
+import { useSyncExternalStore, type ReactNode } from 'react';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import type { MembershipInvitation, Notification } from '@/types/database';
 
@@ -75,7 +75,8 @@ function setFeed(update: Notification[] | ((prev: Notification[]) => Notificatio
 vi.mock('@/ActivitySpace/execution/element/ElementDetailView', () => ({
   ElementDetailView: (props: Record<string, unknown>) => {
     detailProps(props);
-    return <div data-testid="element-detail">{(props.element as { title: string }).title}</div>;
+    // The Element's header carries the Inbox's read and archive buttons.
+    return <div data-testid="element-detail">{props.headerActions as ReactNode}{(props.element as { title: string }).title}</div>;
   },
 }));
 

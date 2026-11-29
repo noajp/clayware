@@ -13,7 +13,7 @@ import { Button } from '@/ui/button';
 import { ElementDependencies } from './ElementDependencies';
 import { CheckInDialog } from './checkIn/CheckInDialog';
 import { PRIORITY, FONT } from '@/shared/designTokens';
-import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
+import { useState, useEffect, useMemo, useRef, useCallback, type ReactNode } from 'react';
 import { Calendar, User, Link2, Plus, Tag, Timer, ChevronLeft, Check } from '@/ui/icons';
 import {
   DropdownMenu,
@@ -141,6 +141,9 @@ interface ElementDetailViewProps {
   focusCommentId?: string | null;
   coordinationSpaceId?: string | null;
   onOpenElement?: (elementId: string) => void;
+  /** The host's own controls, in this header before Delegate to AI — the
+   *  Inbox's read and archive, so the reader keeps one header row. */
+  headerActions?: ReactNode;
 }
 
 /** Dependencies can be followed from every detail host, including Inbox and Calendar. */
@@ -214,6 +217,7 @@ function ElementDetailBody({
   focusCommentId,
   coordinationSpaceId,
   onOpenElement,
+  headerActions,
 }: ElementDetailViewProps) {
   const [checkInOpen, setCheckInOpen] = useState(false);
   const weekStartsOn = usePreference(getCachedWeekStartsOn);
@@ -659,7 +663,8 @@ function ElementDetailBody({
           onDelegateToAi={() => setDelegateOpen(true)}
           extra={<SectionMenuItems page="element" sections={[{ id: 'element-artifacts', label: t('Artifacts') }]} />} />}
         follow={{ kind: 'element', id: element.id }}
-        actions={
+        actions={<>
+          {headerActions}
           <Button
             variant={agentBusy ? 'secondary' : 'primary'}
             size="sm"
@@ -671,7 +676,7 @@ function ElementDetailBody({
             <Bot size={14} className={agentBusy ? 'animate-pulse' : undefined} />
             <span className="hidden sm:inline">{agentBusy ? t('AI working…') : t('Delegate to AI')}</span>
           </Button>
-        } />
+        </>} />
       {/* Handing the Element to an AI is a modal dialog, opened
           directly from the menu item (or ⌘K): focus is trapped by
           the dialog, so the menu's focus hand-back cannot close it
