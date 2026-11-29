@@ -407,7 +407,7 @@ export function openApiDocument(serverUrl: string): Record<string, unknown> {
     paths,
     components: {
       securitySchemes: {
-        bearerAuth: { type: "http", scheme: "bearer", description: "A personal access token (alc_pat_…) from Settings › Customize" },
+        bearerAuth: { type: "http", scheme: "bearer", description: "A personal access token (clw_pat_…) from Settings › Customize" },
       },
       responses: {
         Data: {

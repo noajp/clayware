@@ -2029,7 +2029,7 @@ export interface PersonalAccessToken {
   id: string
   user_id: string
   name: string
-  /** The first 12 characters of the token ("alc_pat_" + 4), to tell tokens apart. */
+  /** The first 12 characters of the token ("clw_pat_" + 4; "alc_pat_" for tokens issued before), to tell tokens apart. */
   token_prefix: string
   access: PersonalAccessTokenAccess
   expires_at: string | null
