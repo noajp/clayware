@@ -22,7 +22,7 @@ Clayware の AI（Athena）がアプリの AI パネルでできることを、�
 
 道具は Clayware の AI と同じカタログ（`_shared/catalog.ts` の入口 `external`）から出し、同じコードで実行する（`_shared/externalTools.ts` の `agentToolDefs` / `runAgentTool`）。AI パネルと同じく承認待ちにはせず、削除と上書きは MCP の `destructiveHint` を付けて、クライアント側で本人に確かめさせる。出さないのは、仕事を Clayware のモデルに渡す `start_promotion` と、外部サービスへの連携（Space の Connectors）。連携の書き込みは Clayware の AI が承認を通して行う。
 
-Sustainment の機能は、定義書（契約 `sustainment/v0`：`intent` と、`things` `commitments` `facts` `matches` `norms` `time` `intake` `approvals` の節ごとの行）を持つ。`createSustainmentFunction` は下書きとして作り、`updateSustainmentFunction` は渡した節だけを置き換える。書き換えられるのは下書きだけで、公開済みのものは `setSustainmentFunctionStatus` で `draft` に戻してから書き換える。公開は `intent`・`things`・`commitments` か `facts` が揃っているときだけ通り、足りなければ何を書き足すかを返す。公開と下書きへの戻しは、作った人か Space の owner だけ。
+Sustainment の機能は、定義書（契約 `sustainment/v0`：`intent` と、`things` `commitments` `facts` `matches` `norms` `time` `intake` `approvals` の節ごとの行）を持つ。`createSustainmentFunction` は下書きとして作り、`updateSustainmentFunction` は渡した節だけを置き換える。書き換えられるのは下書きだけで、公開済みのものは `setSustainmentFunctionStatus` で `draft` に戻してから書き換える。公開は `intent`・`things`・`commitments` か `facts` が揃っているときだけ通り、足りなければ何を書き足すかを返す。公開と下書きへの戻しは、作った人か Space の owner だけ。読んだあとに機能が変わっていたら（別のセッションが節を書いた、誰かが公開したなど）書き込まずに、読み直すよう返す。
 
 REST API（[api.md](api.md)）は、このうち日常の読み書き（`_shared/externalTools.ts` の `EXTERNAL_READ_TOOLS` / `EXTERNAL_WRITE_TOOLS`）だけを、道具ごとの経路で出している。
 

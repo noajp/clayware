@@ -23,6 +23,8 @@ function fakeDb(tables: Tables, rls: {
   visible?: (table: string, row: Row) => boolean;
   canUpdate?: (table: string, row: Row) => boolean;
   checkUpdate?: (table: string, next: Row) => boolean;
+  /** Someone else's change, landing between the tool's read and its write. */
+  beforeUpdate?: (tables: Tables) => void;
 } = {}) {
   const visible = rls.visible ?? (() => true);
   let seq = 0;
@@ -35,7 +37,12 @@ function fakeDb(tables: Tables, rls: {
         const row = { id: `00000000-0000-4000-8000-${String(++seq).padStart(12, '0')}`, status: 'draft', published_at: null, updated_at: 'now', ...op.row };
         if (!visible(table, row)) return { data: null, error: { code: '42501', message: 'new row violates row-level security policy' } };
         rows.push(row);
-        return { data: [row], error: null };
+        return { data: [structuredClone(row)], error: null };
+      }
+      if (op?.kind === 'update' && rls.beforeUpdate) {
+        const meddle = rls.beforeUpdate;
+        rls.beforeUpdate = undefined;
+        meddle(tables);
       }
       const hit = rows.filter((r) => visible(table, r) && filters.every((f) => f(r)));
       if (op?.kind === 'update') {
@@ -45,10 +52,12 @@ function fakeDb(tables: Tables, rls: {
             return { data: null, error: { code: '42501', message: 'new row violates row-level security policy' } };
           }
         }
-        for (const r of matched) Object.assign(r, op.row);
-        return { data: matched, error: null };
+        // The touch trigger stamps every update.
+        for (const r of matched) Object.assign(r, op.row, { updated_at: `t${++seq}` });
+        return { data: matched.map((r) => structuredClone(r)), error: null };
       }
-      return { data: hit, error: null };
+      // Rows come back as copies, as they do over the wire.
+      return { data: hit.map((r) => structuredClone(r)), error: null };
     };
     const q = {
       select: () => q,
@@ -142,6 +151,38 @@ describe('writing a definition and reading it back, without a browser', () => {
   });
 });
 
+describe('a change that lands between the read and the write', () => {
+  const FN = 'f0000000-0000-4000-8000-000000000003';
+  const draft = (): Tables => ({
+    sustainments: [{ id: SUS, activity_space_id: SPACE, name: '家計' }],
+    sustainment_functions: [{ id: FN, activity_space_id: SPACE, sustainment_id: SUS, name: '予算', status: 'draft', updated_at: 't0',
+      definition: { intent: '予算を守る', sections: { things: ['区分'], commitments: ['予算'] } }, created_by: ME }],
+  });
+
+  it('does not overwrite another session\'s sections', async () => {
+    const tables = draft();
+    const db = fakeDb(tables, { beforeUpdate: (t) => {
+      Object.assign(t.sustainment_functions[0], { updated_at: 't-other', definition: { intent: '予算を守る', sections: { things: ['区分'], commitments: ['予算'], norms: ['赤字は翌月へ'] } } });
+    } });
+    expect(await run(db, 'updateSustainmentFunction', { id: FN, sections: { facts: ['支出'] } })).toEqual({ ok: false, error: tools.CHANGED_MEANWHILE });
+    expect((tables.sustainment_functions[0].definition as { sections: Row }).sections.norms).toEqual(['赤字は翌月へ']);
+  });
+
+  it('does not edit a function someone published meanwhile', async () => {
+    const tables = draft();
+    const db = fakeDb(tables, { beforeUpdate: (t) => { Object.assign(t.sustainment_functions[0], { status: 'published' }); } });
+    expect(await run(db, 'updateSustainmentFunction', { id: FN, intent: '別の目的' })).toEqual({ ok: false, error: tools.CHANGED_MEANWHILE });
+    expect((tables.sustainment_functions[0].definition as Row).intent).toBe('予算を守る');
+  });
+
+  it('does not publish a definition emptied after the check', async () => {
+    const tables = draft();
+    const db = fakeDb(tables, { beforeUpdate: (t) => { Object.assign(t.sustainment_functions[0], { updated_at: 't-other', definition: {} }); } });
+    expect(await run(db, 'setSustainmentFunctionStatus', { id: FN, status: 'published' })).toEqual({ ok: false, error: tools.CHANGED_MEANWHILE });
+    expect(tables.sustainment_functions[0].status).toBe('draft');
+  });
+});
+
 describe('the boundary stays RLS\'s', () => {
   const OTHER = '7d1e0f6a-5b2c-4d3e-8f9a-0b1c2d3e4f50';
   const FN = 'f0000000-0000-4000-8000-000000000002';
@@ -193,6 +234,9 @@ describe('the entries that offer it', () => {
     for (const n of NAMES) expect(all).toContain(n);
     const readOnly = mcpTools('read').map((t: { name: string }) => t.name);
     expect(NAMES.filter((n) => readOnly.includes(n))).toEqual(['listSustainments', 'getSustainmentFunction']);
+    // Replacing a definition's sections is an overwrite the client confirms.
+    const update = mcpTools().find((t: { name: string }) => t.name === 'updateSustainmentFunction');
+    expect(update.annotations).toMatchObject({ destructiveHint: true, idempotentHint: true });
   });
 
   it('gives each tool a REST route, reads with GET', () => {

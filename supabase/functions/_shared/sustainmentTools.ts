@@ -195,6 +195,34 @@ async function readFunction(db: SupabaseClient, id: string): Promise<FunctionRow
 
 const FUNCTION_NOT_FOUND = "機能が見つかりません（not found。ないか、見る権限がありません）";
 
+/** What a write that lost a race says: the row changed after it was read. */
+export const CHANGED_MEANWHILE = "読んだあとに、この機能が変わりました。getSustainmentFunction で読み直してから、もう一度書いてください。";
+
+/**
+ * Writes `patch` only onto the row as `current` read it: the same
+ * updated_at, and still a draft when `draftOnly`. Each write is decided on
+ * what was read (the sections kept, the publish check), so a change in
+ * between — another session's sections, someone publishing it — is not
+ * overwritten; the caller is told to read again. A row that is unchanged
+ * yet matched nothing, or failed RLS's check (42501), was refused.
+ */
+async function writeIfUnchanged(
+  db: SupabaseClient, current: FunctionRow, patch: Record<string, unknown>, opts: { draftOnly: boolean },
+): Promise<ToolResult> {
+  let q = db.from("sustainment_functions").update(patch).eq("id", current.id).eq("updated_at", current.updated_at);
+  if (opts.draftOnly) q = q.eq("status", "draft");
+  const { data, error } = await q.select(FUNCTION_COLUMNS);
+  if (error) {
+    if ((error as { code?: string }).code === "42501") return { ok: false, error: NOT_ALLOWED };
+    throw error;
+  }
+  if (data?.length) return { ok: true, data: functionView(data[0] as FunctionRow) };
+  const now = await readFunction(db, current.id);
+  if (!now) return { ok: false, error: FUNCTION_NOT_FOUND };
+  if (now.updated_at !== current.updated_at || now.status !== current.status) return { ok: false, error: CHANGED_MEANWHILE };
+  return { ok: false, error: NOT_ALLOWED };
+}
+
 async function callerId(db: SupabaseClient, actor?: BoardActor): Promise<string> {
   const id = actor?.userId ?? (await db.auth.getUser()).data.user?.id ?? null;
   if (!id) throw new Error("誰として書くかが分かりません。ログインし直してください");
@@ -293,10 +321,7 @@ export async function runSustainmentTool(db: SupabaseClient, name: string, input
           patch.definition = applyDefinitionInput(readDefinition(current.definition), input);
         }
         if (!Object.keys(patch).length) return { ok: false, error: "name・differences・intent・sections のどれかを渡してください" };
-        const { data, error } = await db.from("sustainment_functions").update(patch).eq("id", id).select(FUNCTION_COLUMNS);
-        if (error) throw error;
-        if (!data?.length) return { ok: false, error: NOT_ALLOWED };
-        return { ok: true, data: functionView(data[0] as FunctionRow) };
+        return await writeIfUnchanged(db, current, patch, { draftOnly: true });
       }
       case "setSustainmentFunctionStatus": {
         const id = uuidArg(input.id, "id");
@@ -311,13 +336,7 @@ export async function runSustainmentTool(db: SupabaseClient, name: string, input
         // RLS keeps publishing to whoever made it or the owner: a member's
         // update of a draft to published fails its check (42501), and a
         // published row they may not change matches nothing.
-        const { data, error } = await db.from("sustainment_functions").update(statusPatch(status)).eq("id", id).select(FUNCTION_COLUMNS);
-        if (error) {
-          if ((error as { code?: string }).code === "42501") return { ok: false, error: NOT_ALLOWED };
-          throw error;
-        }
-        if (!data?.length) return { ok: false, error: NOT_ALLOWED };
-        return { ok: true, data: functionView(data[0] as FunctionRow) };
+        return await writeIfUnchanged(db, current, statusPatch(status), { draftOnly: false });
       }
       default:
         return { ok: false, error: `Unknown tool: ${name}` };
