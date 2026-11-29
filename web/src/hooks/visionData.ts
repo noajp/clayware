@@ -55,9 +55,14 @@ function refresh() {
 export async function createVision(name: string, description: string | null = null, spaceId: string | null = getActiveSpaceId()): Promise<Vision> {
   const createdBy = await getCurrentUserId();
   if (!createdBy || !spaceId) throw new Error('Not signed in');
-  const { data, error } = await supabase.from('visions')
-    .insert({ name, description, activity_space_id: spaceId, created_by: createdBy, order_index: Date.now() })
-    .select().single();
+  // Insert without RETURNING, then read back by an id chosen here:
+  // RETURNING is checked against visions_select before the AFTER INSERT
+  // trigger enrols the creator, so it would refuse the new row (42501).
+  const id = crypto.randomUUID();
+  const { error: insertError } = await supabase.from('visions')
+    .insert({ id, name, description, activity_space_id: spaceId, created_by: createdBy, order_index: Date.now() });
+  if (insertError) throw insertError;
+  const { data, error } = await supabase.from('visions').select().eq('id', id).single();
   if (error) throw error;
   refresh();
   return data as Vision;
