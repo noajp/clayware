@@ -1,0 +1,1072 @@
+{
+  "$comment": "Generated from supabase/functions/clayware-api/routes.ts by web/tests/claywareCli.test.ts. Do not edit.",
+  "routes": [
+    {
+      "tool": "listMyDomains",
+      "method": "GET",
+      "path": "/domains",
+      "summary": "Domains you belong to",
+      "area": "execution",
+      "required": [],
+      "params": {}
+    },
+    {
+      "tool": "listObjects",
+      "method": "GET",
+      "path": "/objects",
+      "summary": "Objects (archived ones excluded)",
+      "area": "execution",
+      "required": [],
+      "params": {
+        "domainId": {
+          "type": "string",
+          "description": "Domain UUID (省略可)"
+        }
+      }
+    },
+    {
+      "tool": "getObject",
+      "method": "GET",
+      "path": "/objects/{id}",
+      "idArg": "id",
+      "summary": "One Object with its description, span, Lead, linked Strategies and Element counts by status",
+      "area": "execution",
+      "required": [
+        "id"
+      ],
+      "params": {
+        "id": {
+          "type": "string",
+          "description": "Object UUID または display_id"
+        }
+      }
+    },
+    {
+      "tool": "listElements",
+      "method": "GET",
+      "path": "/elements",
+      "summary": "Elements, filtered",
+      "area": "execution",
+      "required": [],
+      "params": {
+        "domainId": {
+          "type": "string",
+          "description": "Domain UUID で絞る"
+        },
+        "objectId": {
+          "type": "string",
+          "description": "Object UUID で絞る"
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "backlog",
+            "todo",
+            "in_progress",
+            "review",
+            "done",
+            "blocked",
+            "cancelled"
+          ]
+        },
+        "priority": {
+          "type": "string",
+          "enum": [
+            "urgent",
+            "high",
+            "medium",
+            "low"
+          ]
+        },
+        "dueWithinDays": {
+          "type": "number",
+          "description": "今日から N 日以内に due のものに絞る"
+        },
+        "overdueOnly": {
+          "type": "boolean",
+          "description": "true なら未完で due 過ぎたものだけ"
+        },
+        "assigneeWorkerId": {
+          "type": "string",
+          "description": "この Worker が担当の Element だけ。\"me\" で接続している本人"
+        },
+        "label": {
+          "type": "string",
+          "description": "このラベルが付いた Element だけ"
+        },
+        "parentId": {
+          "type": "string",
+          "description": "この Element の Sub-element だけ（UUID または display_id）。\"none\" で親を持たない Element だけ"
+        },
+        "updatedSince": {
+          "type": "string",
+          "description": "この日時（ISO 8601）以降に更新されたものだけ"
+        },
+        "limit": {
+          "type": "number",
+          "description": "最大件数（既定 50、最大 200）"
+        },
+        "offset": {
+          "type": "number",
+          "description": "前の答えの meta.nextOffset"
+        }
+      }
+    },
+    {
+      "tool": "createElement",
+      "method": "POST",
+      "path": "/elements",
+      "summary": "Create an Element",
+      "area": "execution",
+      "required": [
+        "objectId",
+        "title"
+      ],
+      "params": {
+        "objectId": {
+          "type": "string",
+          "description": "親 Object UUID（必須）"
+        },
+        "title": {
+          "type": "string",
+          "description": "Element タイトル（必須）"
+        },
+        "description": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "backlog",
+            "todo",
+            "in_progress",
+            "review",
+            "done",
+            "blocked",
+            "cancelled"
+          ]
+        },
+        "priority": {
+          "type": "string",
+          "enum": [
+            "urgent",
+            "high",
+            "medium",
+            "low"
+          ]
+        },
+        "type": {
+          "type": "string",
+          "description": "Element type 名（Domain に既存のもの推奨）"
+        },
+        "start_date": {
+          "type": "string",
+          "description": "ISO 8601 YYYY-MM-DD。Timeline の帯の始まり"
+        },
+        "due_date": {
+          "type": "string",
+          "description": "ISO 8601 YYYY-MM-DD"
+        },
+        "labels": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "action": {
+          "type": "string",
+          "enum": [
+            "judge",
+            "decide",
+            "approve",
+            "answer",
+            "plan",
+            "research",
+            "create",
+            "execute",
+            "verify",
+            "report",
+            "send",
+            "delegate",
+            "monitor"
+          ],
+          "description": "求める行動。judge（選択肢を量る）/ decide（決めて確定させる）/ approve（承認）/ answer（人にしか分からないことを答える）は人だけ。ほかは AI もできる"
+        },
+        "assigneeWorkerIds": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "初期アサインの worker id 群"
+        },
+        "basisIntentIds": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "この Element が何のためにあるか：根拠にする Strategy の成功条件・前提・意思決定の intent id（getInitiative で読んだもの）。Strategy が変わったとき、影響を受ける Element を見つけるのに使う"
+        }
+      }
+    },
+    {
+      "tool": "getElement",
+      "method": "GET",
+      "path": "/elements/{id}",
+      "idArg": "id",
+      "summary": "One Element with its Sub-elements, labels, assignees and recent comments",
+      "area": "execution",
+      "required": [
+        "id"
+      ],
+      "params": {
+        "id": {
+          "type": "string",
+          "description": "Element UUID または ELE-NNN 形式の display_id"
+        }
+      }
+    },
+    {
+      "tool": "updateElement",
+      "method": "PATCH",
+      "path": "/elements/{id}",
+      "idArg": "id",
+      "summary": "Update an Element's fields",
+      "area": "execution",
+      "required": [
+        "id"
+      ],
+      "params": {
+        "id": {
+          "type": "string",
+          "description": "Element id (UUID または ELE-NNN)"
+        },
+        "title": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "backlog",
+            "todo",
+            "in_progress",
+            "review",
+            "done",
+            "blocked",
+            "cancelled"
+          ]
+        },
+        "priority": {
+          "type": "string",
+          "enum": [
+            "urgent",
+            "high",
+            "medium",
+            "low"
+          ]
+        },
+        "type": {
+          "type": "string"
+        },
+        "start_date": {
+          "type": "string",
+          "description": "ISO 8601 YYYY-MM-DD。Timeline の帯の始まり。null で解除"
+        },
+        "due_date": {
+          "type": "string",
+          "description": "ISO 8601 YYYY-MM-DD。null で解除"
+        },
+        "estimated_hours": {
+          "type": "number"
+        },
+        "labels": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "action": {
+          "type": "string",
+          "enum": [
+            "judge",
+            "decide",
+            "approve",
+            "answer",
+            "plan",
+            "research",
+            "create",
+            "execute",
+            "verify",
+            "report",
+            "send",
+            "delegate",
+            "monitor"
+          ],
+          "description": "求める行動。judge（選択肢を量る）/ decide（決めて確定させる）/ approve（承認）/ answer（人にしか分からないことを答える）は人だけ。ほかは AI もできる"
+        }
+      }
+    },
+    {
+      "tool": "addElementComment",
+      "method": "POST",
+      "path": "/elements/{id}/comments",
+      "idArg": "elementId",
+      "summary": "Comment on an Element",
+      "area": "execution",
+      "required": [
+        "elementId",
+        "body"
+      ],
+      "params": {
+        "elementId": {
+          "type": "string",
+          "description": "Element id"
+        },
+        "body": {
+          "type": "string",
+          "description": "コメント本文 (Markdown 可)"
+        }
+      }
+    },
+    {
+      "tool": "addElementAssignee",
+      "method": "POST",
+      "path": "/elements/{id}/assignees",
+      "idArg": "elementId",
+      "summary": "Assign a Worker to an Element",
+      "area": "execution",
+      "required": [
+        "elementId",
+        "workerId"
+      ],
+      "params": {
+        "elementId": {
+          "type": "string",
+          "description": "Element id"
+        },
+        "workerId": {
+          "type": "string",
+          "description": "Worker UUID"
+        }
+      }
+    },
+    {
+      "tool": "setElementLabels",
+      "method": "PUT",
+      "path": "/elements/{id}/labels",
+      "idArg": "id",
+      "summary": "Replace an Element's labels",
+      "area": "execution",
+      "required": [
+        "id",
+        "labels"
+      ],
+      "params": {
+        "id": {
+          "type": "string",
+          "description": "Element id"
+        },
+        "labels": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    {
+      "tool": "createSubelement",
+      "method": "POST",
+      "path": "/elements/{id}/subelements",
+      "idArg": "elementId",
+      "summary": "Add a Sub-element (an Element under this one)",
+      "area": "execution",
+      "required": [
+        "elementId",
+        "title"
+      ],
+      "params": {
+        "elementId": {
+          "type": "string",
+          "description": "親 Element id"
+        },
+        "title": {
+          "type": "string"
+        }
+      }
+    },
+    {
+      "tool": "toggleSubelementComplete",
+      "method": "PATCH",
+      "path": "/subelements/{id}",
+      "idArg": "id",
+      "summary": "Complete or reopen a Sub-element",
+      "area": "execution",
+      "required": [
+        "id"
+      ],
+      "params": {
+        "id": {
+          "type": "string",
+          "description": "Sub-element の Element UUID"
+        },
+        "isCompleted": {
+          "type": "boolean",
+          "description": "省略時は現在値を反転"
+        }
+      }
+    },
+    {
+      "tool": "claimElement",
+      "method": "POST",
+      "path": "/elements/{id}/claim",
+      "idArg": "elementId",
+      "summary": "Take the lease on an Element (who is working on it, on which branch)",
+      "area": "other",
+      "required": [
+        "elementId"
+      ],
+      "params": {
+        "elementId": {
+          "type": "string",
+          "description": "Element id（UUID または display_id）"
+        },
+        "branch": {
+          "type": "string",
+          "description": "作業するブランチ名（任意）"
+        },
+        "session": {
+          "type": "string",
+          "description": "このセッションを他と区別する名前（任意。英数字と ._-）"
+        }
+      }
+    },
+    {
+      "tool": "releaseElement",
+      "method": "POST",
+      "path": "/elements/{id}/release",
+      "idArg": "elementId",
+      "summary": "Return the lease on an Element",
+      "area": "other",
+      "required": [
+        "elementId"
+      ],
+      "params": {
+        "elementId": {
+          "type": "string",
+          "description": "Element id"
+        },
+        "session": {
+          "type": "string",
+          "description": "claimElement で渡した session"
+        }
+      }
+    },
+    {
+      "tool": "logProgress",
+      "method": "POST",
+      "path": "/elements/{id}/progress",
+      "idArg": "elementId",
+      "summary": "Report a plan or progress on an Element",
+      "area": "other",
+      "required": [
+        "elementId",
+        "title"
+      ],
+      "params": {
+        "elementId": {
+          "type": "string",
+          "description": "Element id"
+        },
+        "title": {
+          "type": "string",
+          "description": "1 行の要約"
+        },
+        "detail": {
+          "type": "string",
+          "description": "詳細（Markdown 可）"
+        },
+        "steps": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "計画の手順（任意）"
+        },
+        "session": {
+          "type": "string",
+          "description": "claimElement で渡した session"
+        }
+      }
+    },
+    {
+      "tool": "reportOutcome",
+      "method": "POST",
+      "path": "/elements/{id}/outcome",
+      "idArg": "elementId",
+      "summary": "Close work on an Element: completed, partial or blocked on a person",
+      "area": "other",
+      "required": [
+        "elementId",
+        "outcome",
+        "summary",
+        "message"
+      ],
+      "params": {
+        "elementId": {
+          "type": "string",
+          "description": "Element id"
+        },
+        "outcome": {
+          "type": "string",
+          "enum": [
+            "completed",
+            "partial",
+            "blocked"
+          ]
+        },
+        "summary": {
+          "type": "string",
+          "description": "1 行の要約"
+        },
+        "message": {
+          "type": "string",
+          "description": "報告本文（Markdown）。blocked なら人に確認したいこと"
+        },
+        "session": {
+          "type": "string",
+          "description": "claimElement で渡した session"
+        }
+      }
+    },
+    {
+      "tool": "findByText",
+      "method": "GET",
+      "path": "/search",
+      "summary": "Find Elements by title or description",
+      "area": "execution",
+      "required": [
+        "query"
+      ],
+      "params": {
+        "query": {
+          "type": "string",
+          "description": "検索クエリ"
+        },
+        "domainId": {
+          "type": "string",
+          "description": "Domain で絞り込む場合のみ"
+        },
+        "limit": {
+          "type": "number",
+          "description": "最大件数（既定 20、最大 100）"
+        }
+      }
+    },
+    {
+      "tool": "getProgress",
+      "method": "GET",
+      "path": "/progress",
+      "summary": "Status breakdown for a Domain or an Object",
+      "area": "execution",
+      "required": [],
+      "params": {
+        "domainId": {
+          "type": "string"
+        },
+        "objectId": {
+          "type": "string"
+        }
+      }
+    },
+    {
+      "tool": "getRecentActivity",
+      "method": "GET",
+      "path": "/activity",
+      "summary": "Recent Element changes",
+      "area": "execution",
+      "required": [],
+      "params": {
+        "domainId": {
+          "type": "string"
+        },
+        "objectId": {
+          "type": "string"
+        },
+        "limit": {
+          "type": "number",
+          "description": "既定 20、最大 50"
+        }
+      }
+    },
+    {
+      "tool": "listWorkers",
+      "method": "GET",
+      "path": "/workers",
+      "summary": "Workers you can assign",
+      "area": "execution",
+      "required": [],
+      "params": {
+        "elementId": {
+          "type": "string",
+          "description": "この Element に割り当てられる Worker だけ（uuid または display_id）"
+        },
+        "objectId": {
+          "type": "string",
+          "description": "この Object の Domain を見られる人に絞る"
+        },
+        "domainId": {
+          "type": "string",
+          "description": "この Domain を見られる人に絞る"
+        }
+      }
+    },
+    {
+      "tool": "listInitiatives",
+      "method": "GET",
+      "path": "/initiatives",
+      "summary": "Initiatives you can see",
+      "area": "strategy",
+      "required": [],
+      "params": {
+        "parentId": {
+          "type": "string",
+          "description": "親 Initiative の UUID（省略可）"
+        },
+        "spaceId": {
+          "type": "string",
+          "description": "Space の UUID（省略可）"
+        },
+        "status": {
+          "type": "string",
+          "description": "active / archived など（省略可）"
+        }
+      }
+    },
+    {
+      "tool": "getInitiative",
+      "method": "GET",
+      "path": "/initiatives/{id}",
+      "idArg": "id",
+      "summary": "An Initiative's intent and the Objects that execute it",
+      "area": "strategy",
+      "required": [
+        "id"
+      ],
+      "params": {
+        "id": {
+          "type": "string",
+          "description": "Initiative UUID"
+        }
+      }
+    },
+    {
+      "tool": "listSustainments",
+      "method": "GET",
+      "path": "/sustainments",
+      "summary": "Sustainments (a company's business apps) with their functions",
+      "area": "sustainment",
+      "required": [
+        "spaceId"
+      ],
+      "params": {
+        "spaceId": {
+          "type": "string",
+          "description": "Space の UUID（listMyDomains の activity_space_id）"
+        }
+      }
+    },
+    {
+      "tool": "createSustainment",
+      "method": "POST",
+      "path": "/sustainments",
+      "summary": "Create a Sustainment",
+      "area": "sustainment",
+      "required": [
+        "spaceId",
+        "name"
+      ],
+      "params": {
+        "spaceId": {
+          "type": "string",
+          "description": "Space の UUID（listMyDomains の activity_space_id）"
+        },
+        "name": {
+          "type": "string",
+          "description": "名前（例：経理）"
+        },
+        "icon": {
+          "type": "string",
+          "description": "'glyph:<Name>' / 'lucide:<kebab-name>' / 絵文字（省略可）"
+        },
+        "description": {
+          "type": "string",
+          "description": "何のためのものか（1〜2 文、省略可）"
+        },
+        "functions": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          },
+          "description": "初期 functions（任意）。name が無ければ template_key が名前になる"
+        }
+      }
+    },
+    {
+      "tool": "createSustainmentFunction",
+      "method": "POST",
+      "path": "/sustainments/{id}/functions",
+      "idArg": "sustainmentId",
+      "summary": "Add a function to a Sustainment, as a draft with its definition document",
+      "area": "sustainment",
+      "required": [
+        "sustainmentId",
+        "name"
+      ],
+      "params": {
+        "sustainmentId": {
+          "type": "string",
+          "description": "Sustainment の UUID（listSustainments の id）"
+        },
+        "name": {
+          "type": "string",
+          "description": "機能の名前（例：請求）"
+        },
+        "differences": {
+          "type": "string",
+          "description": "この会社で違うところ（チームの言葉で、省略可）"
+        },
+        "intent": {
+          "type": "string",
+          "description": "誰が何のために使うか（省略可）"
+        },
+        "sections": {
+          "type": "object",
+          "description": "sections は節の名前 → 行の配列。節は things（Parties, resources, places and documents it keeps track of）・commitments（What is expected to happen: orders, contracts, budgets）・facts（What actually happened, with the day it happened）・matches（Which facts fulfil which commitments）・norms（Calculations, checks and conditions to keep）・time（Deadlines, closing days and cycles）・intake（Where records come in from: email, PDF, statements）・approvals（Who confirms what, and in which order）。行は人が読める短い文。会社の業務の中身（科目・税率・締め日など）はここに書く。"
+        },
+        "types": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          },
+          "description": "型（器が読む）。省略可"
+        },
+        "norms": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          },
+          "description": "規範（器が読む）。省略可"
+        },
+        "intakes": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          },
+          "description": "取り込み口（器が読む）。省略可"
+        }
+      }
+    },
+    {
+      "tool": "getSustainmentFunction",
+      "method": "GET",
+      "path": "/sustainment-functions/{id}",
+      "idArg": "id",
+      "summary": "One function with its definition document and what publishing still needs",
+      "area": "sustainment",
+      "required": [
+        "id"
+      ],
+      "params": {
+        "id": {
+          "type": "string",
+          "description": "機能の UUID（listSustainments の functions[].id）"
+        }
+      }
+    },
+    {
+      "tool": "updateSustainmentFunction",
+      "method": "PATCH",
+      "path": "/sustainment-functions/{id}",
+      "idArg": "id",
+      "summary": "Change a draft function's name, differences or definition document",
+      "area": "sustainment",
+      "required": [
+        "id"
+      ],
+      "params": {
+        "id": {
+          "type": "string",
+          "description": "機能の UUID"
+        },
+        "name": {
+          "type": "string"
+        },
+        "differences": {
+          "type": "string",
+          "description": "空文字で消す"
+        },
+        "intent": {
+          "type": "string"
+        },
+        "sections": {
+          "type": "object",
+          "description": "sections は節の名前 → 行の配列。節は things（Parties, resources, places and documents it keeps track of）・commitments（What is expected to happen: orders, contracts, budgets）・facts（What actually happened, with the day it happened）・matches（Which facts fulfil which commitments）・norms（Calculations, checks and conditions to keep）・time（Deadlines, closing days and cycles）・intake（Where records come in from: email, PDF, statements）・approvals（Who confirms what, and in which order）。行は人が読める短い文。会社の業務の中身（科目・税率・締め日など）はここに書く。"
+        },
+        "types": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          },
+          "description": "型の一覧を丸ごと置き換える"
+        },
+        "norms": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          },
+          "description": "規範の一覧を丸ごと置き換える"
+        },
+        "intakes": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          },
+          "description": "取り込み口の一覧を丸ごと置き換える"
+        }
+      }
+    },
+    {
+      "tool": "setSustainmentFunctionStatus",
+      "method": "PUT",
+      "path": "/sustainment-functions/{id}/status",
+      "idArg": "id",
+      "summary": "Publish a function, or take it back to a draft",
+      "area": "sustainment",
+      "required": [
+        "id",
+        "status"
+      ],
+      "params": {
+        "id": {
+          "type": "string",
+          "description": "機能の UUID"
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "published",
+            "draft"
+          ]
+        }
+      }
+    },
+    {
+      "tool": "listSustainmentRecords",
+      "method": "GET",
+      "path": "/sustainment-functions/{id}/records",
+      "idArg": "functionId",
+      "summary": "A published function's ledger: its claims, with who confirmed or reversed each and when",
+      "area": "sustainment",
+      "required": [
+        "functionId"
+      ],
+      "params": {
+        "functionId": {
+          "type": "string",
+          "description": "公開済みの機能の UUID（listSustainments の functions[].id）"
+        },
+        "stage": {
+          "type": "string",
+          "enum": [
+            "claim",
+            "confirmed",
+            "reversed"
+          ],
+          "description": "この段階だけ"
+        },
+        "typeKey": {
+          "type": "string",
+          "description": "この型だけ"
+        },
+        "current": {
+          "type": "boolean",
+          "description": "true なら今生きている記録だけ"
+        },
+        "limit": {
+          "type": "number",
+          "description": "返す件数（既定 200、最大 1000）"
+        },
+        "offset": {
+          "type": "number",
+          "description": "飛ばす件数"
+        }
+      }
+    },
+    {
+      "tool": "assertSustainmentRecord",
+      "method": "POST",
+      "path": "/sustainment-functions/{id}/records",
+      "idArg": "functionId",
+      "summary": "State a claim in a published function's ledger",
+      "area": "sustainment",
+      "required": [
+        "functionId",
+        "typeKey",
+        "fields"
+      ],
+      "params": {
+        "functionId": {
+          "type": "string",
+          "description": "公開済みの機能の UUID（listSustainments の functions[].id）"
+        },
+        "typeKey": {
+          "type": "string",
+          "description": "型の key（定義書の types[].key）"
+        },
+        "fields": {
+          "type": "object",
+          "description": "項目の key → 値。金額は { amount: \"1200\", currency: \"XXX\" }、日付は yyyy-MM-dd"
+        },
+        "occurredOn": {
+          "type": "string",
+          "description": "起きた日（yyyy-MM-dd）"
+        },
+        "restates": {
+          "type": "string",
+          "description": "言い直す主張の UUID（省略可）"
+        },
+        "note": {
+          "type": "string"
+        }
+      }
+    },
+    {
+      "tool": "ingestSustainmentRecords",
+      "method": "POST",
+      "path": "/sustainment-functions/{id}/intake",
+      "idArg": "functionId",
+      "summary": "Take rows (CSV or JSON) in through one of the definition's intakes, each as a claim; a row already taken in is skipped",
+      "area": "sustainment",
+      "required": [
+        "functionId",
+        "intake"
+      ],
+      "params": {
+        "functionId": {
+          "type": "string",
+          "description": "公開済みの機能の UUID（listSustainments の functions[].id）"
+        },
+        "intake": {
+          "type": "string",
+          "description": "取り込み口の key（定義書の intakes[].key）"
+        },
+        "csv": {
+          "type": "string",
+          "description": "1 行目が見出しの CSV の本文。rows とどちらか"
+        },
+        "rows": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          },
+          "description": "列の名前 → 値 の行の配列。csv とどちらか"
+        },
+        "note": {
+          "type": "string",
+          "description": "取り込み元の説明（例：ファイル名）。各記録に残る"
+        }
+      }
+    },
+    {
+      "tool": "getSustainmentRecordHistory",
+      "method": "GET",
+      "path": "/sustainment-records/{id}/history",
+      "idArg": "id",
+      "summary": "A record's history: the first claim, its restatements, confirmations and reversals",
+      "area": "sustainment",
+      "required": [
+        "id"
+      ],
+      "params": {
+        "id": {
+          "type": "string",
+          "description": "記録の UUID"
+        }
+      }
+    },
+    {
+      "tool": "confirmSustainmentRecord",
+      "method": "POST",
+      "path": "/sustainment-records/{id}/confirm",
+      "idArg": "id",
+      "summary": "Confirm a claim, as a new record of who and when",
+      "area": "sustainment",
+      "required": [
+        "id"
+      ],
+      "params": {
+        "id": {
+          "type": "string",
+          "description": "主張の UUID"
+        },
+        "note": {
+          "type": "string",
+          "description": "確定の根拠"
+        }
+      }
+    },
+    {
+      "tool": "reverseSustainmentRecord",
+      "method": "POST",
+      "path": "/sustainment-records/{id}/reverse",
+      "idArg": "id",
+      "summary": "Reverse a claim, as a new record; nothing is removed",
+      "area": "sustainment",
+      "required": [
+        "id"
+      ],
+      "params": {
+        "id": {
+          "type": "string",
+          "description": "主張の UUID"
+        },
+        "note": {
+          "type": "string",
+          "description": "打ち消す理由"
+        }
+      }
+    },
+    {
+      "tool": "correctSustainmentRecord",
+      "method": "POST",
+      "path": "/sustainment-records/{id}/correct",
+      "idArg": "id",
+      "summary": "Correct a claim: reverse it and record the corrected one in one step",
+      "area": "sustainment",
+      "required": [
+        "id"
+      ],
+      "params": {
+        "id": {
+          "type": "string",
+          "description": "訂正する主張の UUID"
+        },
+        "fields": {
+          "type": "object",
+          "description": "直す項目だけ。null で消す"
+        },
+        "occurredOn": {
+          "type": "string",
+          "description": "起きた日を直すとき（yyyy-MM-dd）"
+        },
+        "note": {
+          "type": "string",
+          "description": "訂正の理由"
+        }
+      }
+    }
+  ]
+}

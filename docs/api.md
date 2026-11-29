@@ -6,6 +6,7 @@
 - 認証: `Authorization: Bearer <個人用アクセストークン>`（`alc_pat_…`。Settings › API で発行）
 - 名乗り（任意）: `X-Clayware-Client: n8n` を送ると、書き込みの記録が「n8n (API · token: ops)」になる。送らなければ「API · token: ops」
 - 機械可読の仕様: `GET /openapi.json`（OpenAPI 3.1。トークンなしで読める）
+- 端末から: CLI（[cli.md](cli.md)）。経路と一対一のコマンドで、同じトークンを使う
 
 ## 経路
 
