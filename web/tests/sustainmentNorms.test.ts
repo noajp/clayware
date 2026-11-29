@@ -223,6 +223,24 @@ describe('evaluateNorms: arithmetic', () => {
     expect(ev.outcomes[0].status).toBe('unevaluated');
   });
 
+  it('adds the sum of no amounts to an amount', () => {
+    const def = rule([{ key: 'x', on: 'item', derive: 'amount', expr: 'sum(item.map(i, i.other)) + other', version: 1 }]);
+    const ev = evaluateNorms(def, 'item', { other: { amount: '7', currency: 'EUR' } }, { day: '2026-01-01', records: () => [] });
+    expect(ev.fields.amount).toEqual({ amount: '7', currency: 'EUR' });
+  });
+
+  it('orders a filling rule after the fields a rule it names reads', () => {
+    const def = rule([
+      { key: 'total', on: 'item', derive: 'n', expr: 'gross', version: 1 },
+      { key: 'gross', on: 'item', expr: 'amount.amount + 1', version: 1 },
+      { key: 'fill_amount', on: 'item', derive: 'amount', expr: '10', version: 1 },
+    ]);
+    expect(definitionErrors(def)).toEqual([]);
+    const ev = evaluateNorms(def, 'item', {}, { day: '2026-01-01' });
+    expect(ev.fields.n).toBe('11');
+    expect(ev.outcomes.map((o) => o.rule)).toEqual(['fill_amount', 'total', 'gross']);
+  });
+
   it('reads the records of a whole type when the ledger offers them', () => {
     const def = rule([{ key: 'x', on: 'item', derive: 'n', expr: "sum(item.map(i, i.n)) + count(item.filter(i, i.ok))", version: 1 }]);
     const records = () => [{ id: 'a', fields: { n: '2', ok: true } }, { id: 'b', fields: { n: '3', ok: false } }];
@@ -292,6 +310,34 @@ describe('the ledger applies the rules', () => {
     const target = { fields: { net: yen('300000'), tax: yen('30000'), number: 'I1' }, evidence: { norms: { derived: [{ field: 'tax' }] } } };
     expect(ledger.correctedFields(target, { net: yen('400000') })).toEqual({ net: yen('400000'), number: 'I1' });
     expect(ledger.correctedFields(target, { tax: yen('1') })).toEqual({ net: yen('300000'), tax: yen('1'), number: 'I1' });
+  });
+
+  // A budget the whole type is held to, refusing a claim that passes it.
+  const budget = rule([{ key: 'within', on: 'item', expr: 'sum(item.map(i, i.n)) + n <= 10', refuse: true, version: 1 }]);
+  const item = budget.types[0];
+
+  it('leaves the claim a correction restates out of what a whole-type rule counts', () => {
+    const rows = [row({ id: 'a', type_key: 'item', fields: { n: '6' } }), row({ id: 'b', seq: 2, type_key: 'item', fields: { n: '3' } })];
+    const lookup = ledger.ledgerLookup(rows);
+    // Correcting b from 3 to 4: 6 + 4 is within 10, not 6 + 3 + 4.
+    expect(ledger.applyRules(budget, item, { n: '4' }, '2026-01-01', ledger.lookupAround(lookup, { restates: 'b' })).refused).toEqual([]);
+    expect(ledger.applyRules(budget, item, { n: '4' }, '2026-01-01', lookup).refused).toHaveLength(1);
+  });
+
+  it('counts an intake’s other new rows, and leaves rows the ledger already has alone', () => {
+    const lookup = ledger.ledgerLookup([row({ id: 'a', type_key: 'item', fields: { n: '2' } })]);
+    const records = () => [
+      { action: 'assert', source: 'intake', type_key: 'item', fields: { n: '4' }, intake_key: 'csv', row_key: 'r1' },
+      { action: 'assert', source: 'intake', type_key: 'item', fields: { n: '5' }, intake_key: 'csv', row_key: 'r2' },
+    ];
+    // 2 in the ledger + 4 + 5 passes 10, though each row alone would not.
+    expect(ledger.ruleIntake(budget, records(), lookup, new Set()).refused).toHaveLength(2);
+    // r1 is already in: it is skipped, so only r2 is checked (2 + 5).
+    const again = records();
+    const out = ledger.ruleIntake(budget, again, lookup, new Set(['csv\u0000r1']));
+    expect(out.refused).toEqual([]);
+    expect(out.norms.kept).toBe(1);
+    expect(again[0]).not.toHaveProperty('evidence');
   });
 
   it('takes the day a claim happened, or today', () => {

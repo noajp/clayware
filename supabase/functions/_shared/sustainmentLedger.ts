@@ -448,6 +448,32 @@ export function ledgerLookup(rows: readonly LedgerRow[]): Lookup {
   };
 }
 
+/**
+ * Pure. The lookup as a claim about to be appended sees the ledger: a rule
+ * that reads a whole type counts the other records, so the claim a
+ * correction restates (`restates`, which the append is about to leave
+ * behind) is left out, and the other new records of the same append are
+ * counted as if already in.
+ */
+export function lookupAround(lookup: Lookup, opts: { restates?: string | null; alongside?: { type: string; id: string; fields: Record<string, unknown> }[] }): Lookup {
+  const { record, records } = lookup;
+  if (!records) return lookup;
+  const out = new Set<string>();
+  if (opts.restates) {
+    out.add(opts.restates);
+    const standing = record?.(opts.restates);
+    if (standing) out.add(standing.id);
+  }
+  const alongside = opts.alongside ?? [];
+  return {
+    record,
+    records: (type) => [
+      ...records(type).filter((r) => !out.has(r.id)),
+      ...alongside.filter((r) => r.type === type).map((r) => ({ id: r.id, fields: r.fields })),
+    ],
+  };
+}
+
 /** What the rules made of one claim, as its evidence keeps it. */
 export interface RulesEvidence {
   /** The day whose versions of the rules were used. */
@@ -517,9 +543,11 @@ async function lookupFor(db: SupabaseClient, functionId: string, def: FunctionDe
 /** The rules applied to one claim about to be appended, with the ledger read
  *  when they need it (the file intake uses this too). */
 export async function rulesForClaim(
-  db: SupabaseClient, functionId: string, def: FunctionDefinition, type: TypeDef, fields: Record<string, unknown>, occurred: string | null | undefined,
+  db: SupabaseClient, functionId: string, def: FunctionDefinition, type: TypeDef, fields: Record<string, unknown>,
+  occurred: string | null | undefined, restates?: string | null,
 ): Promise<RulesResult> {
-  return applyRules(def, type, fields, recordDay(occurred), await lookupFor(db, functionId, def, [type.key]));
+  const lookup = lookupAround(await lookupFor(db, functionId, def, [type.key]), { restates });
+  return applyRules(def, type, fields, recordDay(occurred), lookup);
 }
 
 const refusalOf = (refused: NormOutcome[]): string =>
@@ -534,22 +562,30 @@ function withRules(done: ToolResult, ruled: RulesResult): ToolResult {
 /** How many of an intake's broken and unevaluated rules an answer lists. */
 const MAX_RULE_NOTES = 50;
 
-/** The rules applied to each record an intake is about to append, in place:
- *  filled fields and evidence go on the records. What a refusing rule
- *  broke comes back as lines, and then nothing is taken in. */
-async function ingestRules(db: SupabaseClient, functionId: string, def: FunctionDefinition, records: NewRecord[]) {
-  const lookup = await lookupFor(db, functionId, def, records.map((r) => r.type_key ?? ""));
+/**
+ * Pure. The rules applied to each record an intake is about to append, in
+ * place: filled fields and evidence go on the records. A row the ledger
+ * already has (`present`: its intake and row key) is left alone, as the
+ * append skips it. A rule that reads a whole type counts the intake's other
+ * new rows too. What a refusing rule broke comes back as lines, and then
+ * nothing is taken in.
+ */
+export function ruleIntake(def: FunctionDefinition, records: NewRecord[], lookup: Lookup, present: ReadonlySet<string>, now = new Date()) {
   const refused: string[] = [];
   let derived = 0;
   let kept = 0;
   let any = false;
   const broken: (RulesEvidence["broken"][number] & { record: number })[] = [];
   const unevaluated: (RulesEvidence["unevaluated"][number] & { record: number })[] = [];
-  records.forEach((rec, i) => {
+  const fresh = records.map((rec, i) => ({ rec, i })).filter(({ rec }) => !present.has(`${rec.intake_key}\u0000${rec.row_key}`));
+  for (const { rec, i } of fresh) {
     const type = def.types.find((t) => t.key === rec.type_key);
-    if (!type) return;
-    const ruled = applyRules(def, type, rec.fields ?? {}, recordDay(rec.occurred_on), lookup);
-    if (!ruled.norms) return;
+    if (!type) continue;
+    // The other new rows as the rules already filled them, or as read.
+    const alongside = fresh.filter((o) => o.i !== i && o.rec.type_key)
+      .map((o) => ({ type: o.rec.type_key!, id: `row:${o.i + 1}`, fields: o.rec.fields ?? {} }));
+    const ruled = applyRules(def, type, rec.fields ?? {}, recordDay(rec.occurred_on, now), lookupAround(lookup, { alongside }));
+    if (!ruled.norms) continue;
     any = true;
     for (const o of ruled.refused) refused.push(`取り込んだ ${i + 1} 件目：${brokenText(o)}`);
     rec.fields = ruled.fields;
@@ -558,8 +594,29 @@ async function ingestRules(db: SupabaseClient, functionId: string, def: Function
     kept += ruled.norms.kept.length;
     for (const b of ruled.norms.broken) if (broken.length < MAX_RULE_NOTES) broken.push({ record: i + 1, ...b });
     for (const u of ruled.norms.unevaluated) if (unevaluated.length < MAX_RULE_NOTES) unevaluated.push({ record: i + 1, ...u });
-  });
+  }
   return { refused, norms: any ? { derived, kept, broken, unevaluated } : undefined };
+}
+
+/** ruleIntake with what it reads from the ledger: the records, when a rule
+ *  reads them, and the rows of these intakes already in. Nothing is read
+ *  when no rule is on the types coming in. */
+async function ingestRules(db: SupabaseClient, functionId: string, def: FunctionDefinition, records: NewRecord[]) {
+  const types = new Set(records.map((r) => r.type_key ?? ""));
+  if (!def.norms.some((n) => n.on !== undefined && types.has(n.on) && n.expr !== undefined)) return { refused: [], norms: undefined };
+  const present = new Set<string>();
+  for (const intake of new Set(records.map((r) => r.intake_key ?? ""))) {
+    for (let from = 0; ; ) {
+      const { data, error } = await db.from("sustainment_records").select("row_key")
+        .eq("function_id", functionId).eq("intake_key", intake).order("seq", { ascending: true }).range(from, from + 999);
+      if (error) throw error;
+      const rows = (data ?? []) as { row_key: string | null }[];
+      for (const r of rows) present.add(`${intake}\u0000${r.row_key}`);
+      if (rows.length < 1000) break;
+      from += rows.length;
+    }
+  }
+  return ruleIntake(def, records, await lookupFor(db, functionId, def, types), present);
 }
 
 /** Pure. The fields a correction starts from: the original's, without the
@@ -861,13 +918,14 @@ export async function runLedgerTool(db: SupabaseClient, name: string, input: Rec
         if (typeof input.typeKey !== "string") throw new Error("typeKey を渡してください");
         const type = typeOf(fn.definition, input.typeKey.trim());
         const occurred = dayArg(input.occurredOn, "occurredOn") ?? null;
-        const ruled = await rulesForClaim(db, functionId, fn.definition, type, recordFields(type, input.fields), occurred);
+        const restates = input.restates === undefined ? undefined : uuidArg(input.restates, "restates");
+        const ruled = await rulesForClaim(db, functionId, fn.definition, type, recordFields(type, input.fields), occurred, restates);
         if (ruled.refused.length) return { ok: false, error: refusalOf(ruled.refused) };
         const record: NewRecord = {
           action: "assert", source: AS_AI, type_key: type.key, fields: ruled.fields, occurred_on: occurred,
           ...(ruled.norms ? { evidence: { norms: ruled.norms } } : {}),
         };
-        if (input.restates !== undefined) record.target_id = uuidArg(input.restates, "restates");
+        if (restates !== undefined) record.target_id = restates;
         const note = noteArg(input.note);
         if (note) record.note = note;
         return withRules(await appendRecords(db, functionId, [record], actor), ruled);
@@ -896,7 +954,7 @@ export async function runLedgerTool(db: SupabaseClient, name: string, input: Rec
         const occurred = dayArg(input.occurredOn, "occurredOn");
         if (!Object.keys(given).length && occurred === undefined) return { ok: false, error: "直す fields か occurredOn を渡してください" };
         const day = occurred ?? target.occurred_on;
-        const ruled = await rulesForClaim(db, target.function_id, fn.definition, type, recordFields(type, correctedFields(target, given)), day);
+        const ruled = await rulesForClaim(db, target.function_id, fn.definition, type, recordFields(type, correctedFields(target, given)), day, target.id);
         if (ruled.refused.length) return { ok: false, error: refusalOf(ruled.refused) };
         const note = noteArg(input.note);
         return withRules(await appendRecords(db, target.function_id, [

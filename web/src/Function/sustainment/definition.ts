@@ -1291,8 +1291,10 @@ function arithmetic(op: string, a: Val, b: Val): Val {
   switch (op) {
     case '+':
     case '-': {
-      // Adding a plain number to an amount would give it a currency it never had.
-      if ((a.t === 'num') !== (b.t === 'num')) throw new Unevaluated(`“${op}” cannot take ${describe(a)} and ${describe(b)}.`);
+      // Adding a plain number to an amount would give it a currency it never
+      // had, except zero, which is what the sum of no amounts is.
+      const zero = (v: Numeric) => v.t === 'num' && v.d.n === BIG.zero;
+      if ((a.t === 'num') !== (b.t === 'num') && !zero(a) && !zero(b)) throw new Unevaluated(`“${op}” cannot take ${describe(a)} and ${describe(b)}.`);
       const [x, y] = pair(a, b, op);
       return like(x, decAdd(x.d, op === '+' ? y.d : decNeg(y.d)));
     }
@@ -1798,10 +1800,20 @@ export function evaluateNorms(def: FunctionDefinition, typeKey: string, given: R
   const parsed = new Map(rules.map((n) => [n.key, parseExpression(n.expr!)]));
 
   // Fillers in the order their fields are needed: each pass runs those that
-  // read no field a filler still to run fills.
+  // read no field a filler still to run fills, directly or through a rule
+  // they name (`total = gross`, `gross = net + tax`).
+  const namesOf = (expr: string | undefined) => {
+    const p = expr === undefined ? null : parseExpression(expr);
+    return p?.ok ? identNames(p.expr) : new Set<string>();
+  };
   const reads = new Map(fillers.map((n) => {
-    const p = parsed.get(n.key)!;
-    return [n.key, p.ok ? identNames(p.expr) : new Set<string>()];
+    const all = namesOf(n.expr);
+    for (const queue = [...all]; queue.length; ) {
+      const named = normOn(def, queue.pop()!, ctx.day);
+      if (!named || named.value !== undefined) continue;
+      for (const name of namesOf(named.expr)) if (!all.has(name)) { all.add(name); queue.push(name); }
+    }
+    return [n.key, all];
   }));
   const order: NormDef[] = [];
   for (let left = [...fillers]; left.length; ) {
