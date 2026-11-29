@@ -148,13 +148,15 @@ export interface IntakeDef {
  *  mailbox, a call to the intake's own webhook, or a time to fetch a file
  *  from an address. Which mailbox, sender, subject or address is the
  *  company's; the kernel only knows the kinds. */
-export const TRIGGER_KINDS = ['mail', 'webhook', 'schedule'] as const;
+const TRIGGER_KINDS = ['mail', 'webhook', 'schedule'] as const;
 /** What a mail trigger reads from a mail: one kind of attachment, any
  *  attachment it can read, or the mail's own text. Absent: its
  *  attachments, or its text when it has none. */
-export const MAIL_PARTS = ['pdf', 'image', 'text', 'any', 'body'] as const;
-/** How often a mail trigger looks, in minutes. */
-export const MAIL_EVERY = { min: 5, max: 1440, default: 15 } as const;
+const MAIL_PARTS = ['pdf', 'image', 'text', 'any', 'body'] as const;
+/** How often a mail trigger looks, in minutes; the scheduler
+ *  (supabase/functions/_shared/sustainmentTriggers.ts) looks every 15 when
+ *  the definition does not say. */
+const MAIL_EVERY = { min: 5, max: 1440 } as const;
 
 export interface IntakeTrigger {
   /** One of TRIGGER_KINDS; anything else is reported by the check. */

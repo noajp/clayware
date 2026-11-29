@@ -4,7 +4,7 @@ import { nextCronRun } from "./cron.ts";
 import { toBase64 } from "./fileTools.ts";
 import { GOOGLE_GMAIL_ENDPOINT } from "./googleOAuth.ts";
 import { isAuthFailure, isSafeEndpoint, resolveCredential, resolvesToPublic, type IntegrationRow } from "./integrationClient.ts";
-import { MAIL_EVERY, readDefinition, type IntakeDef, type IntakeTrigger } from "./sustainmentDefinition.ts";
+import { readDefinition, type IntakeDef, type IntakeTrigger } from "./sustainmentDefinition.ts";
 import { runLedgerTool } from "./sustainmentLedger.ts";
 import { MAX_FILE_BYTES, MAX_TEXT_CHARS, fileKind, fromBase64, runReadingTool, sha256Hex, type FileKind, type ReadingDeps } from "./sustainmentReading.ts";
 
@@ -29,6 +29,8 @@ import { MAX_FILE_BYTES, MAX_TEXT_CHARS, fileKind, fromBase64, runReadingTool, s
 // Sustainment's intake never makes an Element (§9.2). The automations tick
 // only drives it, as it drives the other every-minute work.
 
+/** Minutes between a mail trigger's looks when the definition does not say. */
+export const DEFAULT_MAIL_EVERY = 15;
 /** Mails read in one look; the rest wait for the next tick. */
 export const MAILS_PER_LOOK = 5;
 /** Triggers looked at in one tick. */
@@ -153,7 +155,8 @@ export function nextLook(row: Pick<TriggerRow, "kind" | "config">, now: Date): D
   const t = triggerOf(row.config);
   if (!t) return null;
   if (row.kind === "mail") {
-    const every = Number.isInteger(t.every) && t.every! >= MAIL_EVERY.min && t.every! <= MAIL_EVERY.max ? t.every! : MAIL_EVERY.default;
+    // The definition's check holds `every` to 5–1440 minutes.
+    const every = Number.isInteger(t.every) && t.every! >= 5 && t.every! <= 1440 ? t.every! : DEFAULT_MAIL_EVERY;
     return new Date(now.getTime() + every * 60_000);
   }
   if (row.kind === "schedule" && t.cron) {
