@@ -15,8 +15,10 @@
 # request, which the database runs as one transaction: a file that fails
 # leaves nothing behind, and the files after it are not applied.
 #
-# usage: apply-migrations.sh [--dry-run] --since <14-digit version>
+# usage: apply-migrations.sh [--dry-run] --since <14-digit version> [--added <files the change added>...]
 #        apply-migrations.sh [--dry-run] supabase/migrations/<file>.sql ...
+# With --added, a file the change added below --since stops the run: it
+# would never be applied (rename it to a version at or after --since).
 # needs: SUPABASE_ACCESS_TOKEN, PROJECT_REF (not for --dry-run), curl, jq, sha256sum
 set -euo pipefail
 
@@ -26,6 +28,16 @@ dir="supabase/migrations"
 if [ "${1:-}" = "--since" ]; then
   since="${2:?--since needs a version}"
   [[ "$since" =~ ^[0-9]{14}$ ]] || { echo "::error::--since takes a 14-digit version"; exit 1; }
+  shift 2
+  if [ "${1:-}" = "--added" ]; then
+    shift
+    for a in "$@"; do
+      v=$(basename "$a"); v=${v%%_*}
+      if [[ "$v" < "$since" ]]; then
+        echo "::error::$a was added with a version before $since, so it would never be applied: rename it to a version at or after $since"; exit 1
+      fi
+    done
+  fi
   files=$(find "$dir" -maxdepth 1 -name '*.sql' | sort | while read -r f; do
     v=$(basename "$f"); v=${v%%_*}; [[ ! "$v" < "$since" ]] && echo "$f"; done || true)
 else
@@ -53,12 +65,8 @@ for f in $files; do
   if ! [[ "$version" =~ ^[0-9]{14}$ && "$name" =~ ^[a-z0-9_]+$ ]]; then
     echo "::error::$f: a migration is named <14 digits>_<lowercase_name>.sql"; exit 1
   fi
-  # One request is one transaction: a file that ends it, or holds what cannot
-  # run inside one, would be half applied.
-  if grep -qiE '^[[:space:]]*(begin|commit|rollback|start transaction)[[:space:]]*;|index[[:space:]]+concurrently|view[[:space:]]+concurrently' "$f"; then
-    echo "::error::$f: holds a transaction statement or CONCURRENTLY; apply it by hand (MCP apply_migration, named $name)"; exit 1
-  fi
-  shared=$(find "$dir" -maxdepth 1 -name "*_${name}.sql" | wc -l | tr -d ' ')
+  # How many files of the repository are named exactly <version>_<name>.
+  shared=$(find "$dir" -maxdepth 1 -name '*.sql' -exec basename {} .sql \; | sed -E 's/^[0-9]{14}_//' | grep -cx "$name" || true)
   if [ "$shared" = "1" ]; then match="version = '$version' or name = '$name'"; else match="version = '$version'"; fi
   if $dry; then echo "would apply $base unless the history has: $match"; continue; fi
 
@@ -67,6 +75,14 @@ for f in $files; do
     echo "::error::could not read the migration history (unexpected answer); nothing more is applied"; exit 1
   fi
   if [ "$seen" != "0" ]; then echo "skip $base (in the migration history)"; continue; fi
+
+  # One request is one transaction: a file that ends it, or holds what
+  # cannot run inside one, would be half applied or always fail. Read
+  # without its -- comments. Asked only of a file not applied yet, so one
+  # applied by hand never stops a run.
+  if sed -E 's/--.*$//' "$f" | grep -qiE '^[[:space:]]*((begin|start|commit|rollback)([[:space:]]+(transaction|work))?|end[[:space:]]+(transaction|work))[[:space:]]*;|(index|reindex|partition)[^;]*[[:space:]]concurrently|^[[:space:]]*(vacuum|alter[[:space:]]+system)[[:space:]]'; then
+    echo "::error::$f holds a transaction statement, CONCURRENTLY, VACUUM or ALTER SYSTEM: apply it by hand (MCP apply_migration, named $name), and the next run skips it"; exit 1
+  fi
 
   sql=$(cat "$f")
   # A dollar-quote tag the file cannot contain: its own hash.

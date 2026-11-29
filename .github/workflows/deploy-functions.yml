@@ -73,7 +73,10 @@ jobs:
           if [ -n "${MANUAL_MIGRATIONS:-}" ]; then
             .github/scripts/apply-migrations.sh $MANUAL_MIGRATIONS
           else
-            .github/scripts/apply-migrations.sh --since "$MIGRATIONS_SINCE"
+            # What the change that reached main added: one dated before
+            # MIGRATIONS_SINCE stops the run instead of being left out.
+            added=$(git diff --name-only --diff-filter=A HEAD^1 HEAD -- 'supabase/migrations/*.sql')
+            .github/scripts/apply-migrations.sh --since "$MIGRATIONS_SINCE" --added $added
           fi
 
       - uses: supabase/setup-cli@v1
