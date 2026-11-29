@@ -33,12 +33,17 @@ import { MAX_FILE_BYTES, MAX_TEXT_CHARS, fileKind, fromBase64, runReadingTool, s
 export const DEFAULT_MAIL_EVERY = 15;
 /** Mails read in one look; the rest wait for the next tick. */
 export const MAILS_PER_LOOK = 5;
+/** Gmail's page of ids, and how many pages one look reads. */
+export const LIST_PAGE = 100;
+export const MAX_LIST_PAGES = 5;
 /** Triggers looked at in one tick. */
 export const TRIGGERS_PER_TICK = 10;
 /** Files (attachments, mail texts, fetched files) read in one tick: each is a model call. */
 export const FILES_PER_TICK = 4;
 /** Calls one webhook takes in a minute. */
 export const WEBHOOK_PER_MINUTE = 20;
+/** How long the same webhook body that failed is answered with its failure instead of read again. */
+export const RETRY_FAILED_MS = 60 * 60_000;
 /** How far back a look reaches before its cursor, so a mail Gmail files late is not missed. */
 export const LOOK_BACK_SECONDS = 3600;
 const FETCH_TIMEOUT_MS = 30_000;
@@ -100,7 +105,7 @@ export interface MailView {
   subject: string;
   from: string;
   files: MailFile[];
-  /** The plain text body, when the mail has one. */
+  /** The mail's text (its plain text, or the words of its HTML), when it has one. */
   text: string | null;
 }
 
@@ -123,20 +128,49 @@ export function mailView(message: { id?: string; payload?: GmailPart }): MailVie
   const header = (name: string) => message.payload?.headers?.find((h) => h.name?.toLowerCase() === name)?.value ?? "";
   const files: MailFile[] = [];
   let text: string | null = null;
+  let html: string | null = null;
+  const decode = (data: string) => {
+    const bytes = fromBase64(base64FromUrl(data));
+    return bytes ? new TextDecoder("utf-8").decode(bytes) : null;
+  };
   const walk = (p: GmailPart | undefined) => {
     if (!p) return;
     const mime = (p.mimeType ?? "").toLowerCase();
+    const partHeader = (name: string) => p.headers?.find((h) => h.name?.toLowerCase() === name)?.value ?? "";
+    // A picture shown inside the mail (a logo, a signature) is part of the
+    // mail's look, not a document that arrived.
+    const inline = /^\s*inline/i.test(partHeader("content-disposition")) || (!!partHeader("content-id") && mime.startsWith("image/"));
     if (p.filename) {
       const kind = fileKind(mime, p.filename);
-      if (kind) files.push({ name: p.filename.slice(0, 200), mime, kind, size: Number(p.body?.size ?? 0), attachmentId: p.body?.attachmentId, data: p.body?.data });
+      if (kind && !inline) files.push({ name: p.filename.slice(0, 200), mime, kind, size: Number(p.body?.size ?? 0), attachmentId: p.body?.attachmentId, data: p.body?.data });
     } else if (mime === "text/plain" && text === null && p.body?.data) {
-      const bytes = fromBase64(base64FromUrl(p.body.data));
-      if (bytes) text = new TextDecoder("utf-8").decode(bytes).slice(0, MAX_TEXT_CHARS);
+      text = decode(p.body.data);
+    } else if (mime === "text/html" && html === null && p.body?.data) {
+      html = decode(p.body.data);
     }
     for (const c of p.parts ?? []) walk(c);
   };
   walk(message.payload);
-  return { id: message.id ?? "", subject: header("subject").slice(0, 300), from: header("from").slice(0, 300), files, text };
+  // A mail sent only as HTML is read as its words.
+  const body = text ?? (html === null ? null : htmlText(html));
+  return { id: message.id ?? "", subject: header("subject").slice(0, 300), from: header("from").slice(0, 300), files, text: body === null ? null : body.slice(0, MAX_TEXT_CHARS) };
+}
+
+/** Pure. The words of an HTML mail: no tags, scripts or styles, one line per block. */
+export function htmlText(html: string): string {
+  const named: Record<string, string> = { nbsp: " ", amp: "&", lt: "<", gt: ">", quot: "\"", apos: "'" };
+  return html
+    .replace(/<(script|style|head)\b[^>]*>[\s\S]*?<\/\1\s*>/gi, " ")
+    .replace(/<br\s*\/?>|<\/(p|div|tr|li|h[1-6]|table)\s*>/gi, "\n")
+    .replace(/<[^>]+>/g, " ")
+    .replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (m, e: string) => {
+      if (e[0] === "#") {
+        const code = e[1].toLowerCase() === "x" ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10);
+        return Number.isFinite(code) && code > 0 && code < 0x110000 ? String.fromCodePoint(code) : " ";
+      }
+      return named[e.toLowerCase()] ?? m;
+    })
+    .split("\n").map((l) => l.replace(/[ \t\f\v]+/g, " ").trim()).filter(Boolean).join("\n");
 }
 
 /** Pure. What of a mail goes through the intake: the attachments the trigger
@@ -347,7 +381,9 @@ async function gmailGet(deps: TriggerDeps, token: string, path: string): Promise
 const GMAIL_COLUMNS = "id, preset, kind, name, description, endpoint, auth_type, auth_header, delegation, oauth_config";
 
 /** Looks for new mail for one trigger and takes it in. Returns how many mails it handled, and whether more wait. */
-export async function lookForMail(deps: TriggerDeps, row: TriggerRow, db: SupabaseClient, label: string, budget: { files: number }): Promise<{ handled: number; more: boolean }> {
+export async function lookForMail(
+  deps: TriggerDeps, row: TriggerRow, db: SupabaseClient, label: string, budget: { files: number }, deadline: number,
+): Promise<{ handled: number; more: boolean }> {
   const t = triggerOf(row.config);
   if (!t) return { handled: 0, more: false };
   const { data: rows, error } = await db.from("integrations").select(GMAIL_COLUMNS)
@@ -369,27 +405,42 @@ export async function lookForMail(deps: TriggerDeps, row: TriggerRow, db: Supaba
 
   const startedAt = (deps.now ?? (() => new Date()))();
   const after = Math.floor(new Date(row.cursor_at).getTime() / 1000) - LOOK_BACK_SECONDS;
-  const list = await gmailGet(deps, token, `/messages?maxResults=50&q=${encodeURIComponent(mailQuery(t, after))}`);
-  if (!list.ok) {
-    await noteFailure(deps.admin, row, label, list.auth ? `Gmail の接続「${gmail.name}」が断られました。サインインし直してください` : list.error);
-    return { handled: 0, more: false };
-  }
-  const found = ((list.body as { messages?: { id: string }[] }).messages ?? []).map((m) => m.id).filter(Boolean);
-  const truncated = !!(list.body as { nextPageToken?: string }).nextPageToken;
+  // Every page of the window, so the cursor can move once all of it is handled.
+  const found: string[] = [];
+  let pageToken: string | undefined;
+  let pages = 0;
+  do {
+    const list = await gmailGet(deps, token, `/messages?maxResults=${LIST_PAGE}&q=${encodeURIComponent(mailQuery(t, after))}${pageToken ? `&pageToken=${encodeURIComponent(pageToken)}` : ""}`);
+    if (!list.ok) {
+      await noteFailure(deps.admin, row, label, list.auth ? `Gmail の接続「${gmail.name}」が断られました。サインインし直してください` : list.error);
+      return { handled: 0, more: false };
+    }
+    const body = list.body as { messages?: { id: string }[]; nextPageToken?: string };
+    found.push(...(body.messages ?? []).map((m) => m.id).filter(Boolean));
+    pageToken = body.nextPageToken || undefined;
+    pages += 1;
+  } while (pageToken && pages < MAX_LIST_PAGES);
+  // Past the pages it reads, the window is more than one look can follow.
+  const overflow = !!pageToken;
   if (!found.length) {
     await noteRun(deps.admin, row, { cursor_at: startedAt.toISOString(), last_error: null, last_error_at: null });
     return { handled: 0, more: false };
   }
-  const refs = found.map((id) => `mail:${id}`);
-  const { data: seenRows } = await deps.admin.from("sustainment_intake_seen").select("ref").eq("trigger_id", row.id).in("ref", refs);
-  const seen = new Set(((seenRows ?? []) as { ref: string }[]).map((r) => r.ref));
+  const seen = new Set<string>();
+  for (let i = 0; i < found.length; i += 100) {
+    const { data: seenRows, error: seenError } = await deps.admin.from("sustainment_intake_seen").select("ref")
+      .eq("trigger_id", row.id).in("ref", found.slice(i, i + 100).map((id) => `mail:${id}`));
+    if (seenError) throw seenError;
+    for (const r of (seenRows ?? []) as { ref: string }[]) seen.add(r.ref);
+  }
   // Oldest first: Gmail lists the newest first.
   const fresh = found.filter((id) => !seen.has(`mail:${id}`)).reverse();
 
   let handled = 0;
+  let cut = false;
   let failure: string | null = null;
   for (const id of fresh.slice(0, MAILS_PER_LOOK)) {
-    if (budget.files <= 0) break;
+    if (budget.files <= 0 || Date.now() > deadline) break;
     const got = await gmailGet(deps, token, `/messages/${encodeURIComponent(id)}?format=full`);
     if (!got.ok) { failure = got.error; break; }
     const view = mailView(got.body as { id?: string; payload?: GmailPart });
@@ -398,6 +449,9 @@ export async function lookForMail(deps: TriggerDeps, row: TriggerRow, db: Supaba
     const note = `${where}（${view.from}）`.slice(0, 2000);
     const parts: Handled[] = [];
     for (const f of picks.files) {
+      // Out of time mid-mail: the mail is left unmarked and read again on the
+      // next look, where the files already taken in cost nothing.
+      if (Date.now() > deadline) { cut = true; break; }
       budget.files -= 1;
       if (f.size > MAX_FILE_BYTES) { parts.push({ outcome: "failed", recordIds: [], detail: `${f.name} は大きすぎます（${MAX_FILE_BYTES / 1_000_000} MB まで）` }); continue; }
       let data = f.data;
@@ -411,6 +465,7 @@ export async function lookForMail(deps: TriggerDeps, row: TriggerRow, db: Supaba
         functionId: row.function_id, intake: row.intake_key, base64: base64FromUrl(data), name: f.name, mimeType: f.mime, note,
       }, actorFor(row, "メール"), deps.reading)));
     }
+    if (cut) break;
     if (picks.text) {
       budget.files -= 1;
       parts.push(outcomeOf(await runReadingTool(db, "ingestSustainmentFile", {
@@ -423,7 +478,13 @@ export async function lookForMail(deps: TriggerDeps, row: TriggerRow, db: Supaba
     if (h.outcome === "failed") failure = failureLine(where, h.detail ?? "理由なし");
     handled += 1;
   }
-  const more = truncated || fresh.length > handled;
+  const left = fresh.length - handled;
+  if (left === 0 && overflow) {
+    // All it could list is handled and the window holds more than it can
+    // list: the cursor moves on, and the person is told to narrow the trigger.
+    failure = `条件に合うメールが ${LIST_PAGE * MAX_LIST_PAGES} 通を超えたため、それより古いものは取り込んでいません。送り主か件名の条件を絞ってください`;
+  }
+  const more = left > 0;
   // The cursor moves only once everything it covers is handled.
   if (failure) await noteFailure(deps.admin, row, label, failure);
   await noteRun(deps.admin, row, more ? {} : { cursor_at: startedAt.toISOString(), ...(failure ? {} : { last_error: null, last_error_at: null }) });
@@ -512,7 +573,11 @@ export async function runIntakeTriggers(deps: TriggerDeps, deadline: number): Pr
   const budget = { files: FILES_PER_TICK };
   for (const row of (due ?? []) as TriggerRow[]) {
     if (Date.now() > deadline || budget.files <= 0) break;
-    if (!row.owner_id) continue;
+    if (!row.owner_id) {
+      // Its person is gone: it stops, rather than holding a place in every tick.
+      await deps.admin.from("sustainment_intake_triggers").update({ enabled: false, last_error: "動かす人がいないため止めました。機能を公開し直すと、公開した人の権限で動きます", last_error_at: now.toISOString() }).eq("id", row.id);
+      continue;
+    }
     const next = nextLook(row, now);
     const { data: claimed } = await deps.admin.from("sustainment_intake_triggers")
       .update(next ? { next_at: next.toISOString() } : { next_at: null, enabled: false, last_error: "きっかけを読めないため止めました" })
@@ -526,7 +591,7 @@ export async function runIntakeTriggers(deps: TriggerDeps, deadline: number): Pr
       if (typeof intake === "string") { await noteFailure(deps.admin, row, label, intake); out.failed += 1; continue; }
       const named = `取り込み口「${intake.label ?? intake.key}」`;
       if (row.kind === "mail") {
-        const r = await lookForMail(deps, row, db, named, budget);
+        const r = await lookForMail(deps, row, db, named, budget, deadline);
         out.mails += r.handled;
         // More mail waits: look again on the next tick.
         if (r.more) await deps.admin.from("sustainment_intake_triggers").update({ next_at: now.toISOString() }).eq("id", row.id);
@@ -562,10 +627,19 @@ export async function intakeWebhook(
   const hash = await sha256Hex(new TextEncoder().encode(token));
   if (!row || row.kind !== "webhook" || !row.token_hash || row.token_hash !== hash) return { status: 401, body: { error: "トークンが違います" } };
   if (!row.enabled || !row.owner_id) return { status: 409, body: { error: "この取り込み口のきっかけは止まっています（機能が下書きか、発行した人がいません）" } };
-  const since = new Date(Date.now() - 60_000).toISOString();
-  const { count } = await deps.admin.from("sustainment_intake_seen").select("ref", { count: "exact", head: true })
-    .eq("trigger_id", row.id).gte("created_at", since);
-  if ((count ?? 0) >= WEBHOOK_PER_MINUTE) return { status: 429, body: { error: "送る数が多すぎます。1 分おいてから送ってください" } };
+  // Counted per call, in one statement, before anything else is done.
+  const { data: allowed, error: limitError } = await deps.admin.rpc("sustainment_intake_webhook_call", { p_trigger_id: row.id, p_limit: WEBHOOK_PER_MINUTE });
+  if (limitError) return { status: 500, body: { error: limitError.message } };
+  if (allowed !== true) return { status: 429, body: { error: "送る数が多すぎます。1 分おいてから送ってください" } };
+  // The same body that just failed is answered with that failure, not read
+  // (and paid for) again; after a while it may be tried once more.
+  const ref = `webhook:${await sha256Hex(body)}`;
+  const { data: before } = await deps.admin.from("sustainment_intake_seen").select("outcome, detail, created_at")
+    .eq("trigger_id", row.id).eq("ref", ref).maybeSingle();
+  const prior = before as { outcome: string; detail: string | null; created_at: string } | null;
+  if (prior?.outcome === "failed" && Date.now() - new Date(prior.created_at).getTime() < RETRY_FAILED_MS) {
+    return { status: 422, body: { error: prior.detail ?? "前に送られた同じ本文が取り込めませんでした", repeated: true } };
+  }
   const label = `取り込み口「${row.intake_key}」`;
   try {
     const db = await deps.sessionFor(row.owner_id);
@@ -579,7 +653,7 @@ export async function intakeWebhook(
       ? await runReadingTool(db, given.tool, input, actorFor(row, "Webhook"), deps.reading)
       : await runLedgerTool(db, given.tool, input, actorFor(row, "Webhook"));
     const h = outcomeOf(res);
-    await markSeen(deps.admin, row, `webhook:${await sha256Hex(body)}`, h);
+    await markSeen(deps.admin, row, ref, h);
     if (!res.ok) {
       await noteFailure(deps.admin, row, `取り込み口「${intake.label ?? intake.key}」`, failureLine("Webhook", res.error));
       return { status: 422, body: { error: res.error } };

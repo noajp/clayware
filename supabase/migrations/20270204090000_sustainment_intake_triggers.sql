@@ -20,7 +20,8 @@
 -- 3. issue_sustainment_intake_token(function, intake): a new token for a
 --    webhook intake, shown once, kept as its sha256. Only the function's
 --    maker or a Space owner (who may publish it) issues one, and the
---    webhook then acts as them.
+--    webhook then acts as them; publishing by someone else retires it.
+--    sustainment_intake_webhook_call counts a webhook's calls per minute.
 --
 -- Guarded: preview branches replay this on an empty database.
 
@@ -48,6 +49,8 @@ begin
       owner_id uuid references auth.users(id) on delete set null,
       enabled boolean not null default false,
       token_hash text,
+      calls_since timestamptz,
+      calls integer not null default 0,
       next_at timestamptz,
       cursor_at timestamptz not null default now(),
       last_run_at timestamptz,
@@ -131,7 +134,9 @@ begin
           cursor_at = case when t.config is distinct from excluded.config or not t.enabled then now() else t.cursor_at end,
           last_error = case when t.config is distinct from excluded.config or not t.enabled then null else t.last_error end,
           last_error_at = case when t.config is distinct from excluded.config or not t.enabled then null else t.last_error_at end,
-          token_hash = case when t.kind = excluded.kind then t.token_hash end,
+          -- A webhook's token acts as whoever issued it: once another person
+          -- publishes, it stops until a token is issued again.
+          token_hash = case when t.kind = excluded.kind and excluded.owner_id is not distinct from t.owner_id then t.token_hash end,
           updated_at = now();
       end loop;
       delete from public.sustainment_intake_triggers where function_id = new.id and not (intake_key = any (v_keys));
@@ -184,4 +189,20 @@ begin
   $sql$;
   execute 'revoke all on function public.issue_sustainment_intake_token(uuid, text) from public, anon';
   execute 'grant execute on function public.issue_sustainment_intake_token(uuid, text) to authenticated';
+
+  -- One more call to a webhook in its minute, counted in one statement so
+  -- calls arriving together are all counted. True while within the limit.
+  -- Only the automations function (the service role) calls it.
+  execute $sql$
+    create or replace function public.sustainment_intake_webhook_call(p_trigger_id uuid, p_limit integer)
+    returns boolean language sql security definer set search_path = public as $f$
+      update public.sustainment_intake_triggers
+        set calls = case when calls_since is null or calls_since < now() - interval '1 minute' then 1 else calls + 1 end,
+            calls_since = case when calls_since is null or calls_since < now() - interval '1 minute' then now() else calls_since end
+        where id = p_trigger_id
+        returning calls <= p_limit
+    $f$
+  $sql$;
+  execute 'revoke all on function public.sustainment_intake_webhook_call(uuid, integer) from public, anon, authenticated';
+  execute 'grant execute on function public.sustainment_intake_webhook_call(uuid, integer) to service_role';
 end $$;

@@ -228,8 +228,9 @@ function fakeSupabase(tables: Record<string, Row[]>, rpcs: Record<string, (args:
   return { from, rpc } as never;
 }
 
-function world(opts: { answer?: Row; gmail?: boolean; messages?: Row[] } = {}) {
+function world(opts: { answer?: Row; gmail?: boolean; messages?: Row[]; page?: number; limit?: number } = {}) {
   const records: Row[] = [];
+  let calls = 0;
   const tables: Record<string, Row[]> = {
     sustainment_functions: [{ id: FN, status: 'published', definition: RAW, activity_space_id: SPACE }],
     sustainment_records: records,
@@ -241,6 +242,7 @@ function world(opts: { answer?: Row; gmail?: boolean; messages?: Row[] } = {}) {
   };
   const db = fakeSupabase(tables, {
     sustainment_ai_budget: () => ({ budget_usd: 20, spent_usd: 0 }),
+    sustainment_intake_webhook_call: () => (calls += 1) <= (opts.limit ?? 20),
     record_sustainment_ai_usage: () => null,
     append_sustainment_records: (args) => {
       const ids: string[] = [];
@@ -259,7 +261,14 @@ function world(opts: { answer?: Row; gmail?: boolean; messages?: Row[] } = {}) {
   const gmailFetch = async (url: string) => {
     gmailCalls.push(url);
     const path = url.replace('https://gmail.googleapis.com/gmail/v1/users/me', '');
-    if (path.startsWith('/messages?')) return Response.json({ messages: all.map((m) => ({ id: m.id })) });
+    if (path.startsWith('/messages?')) {
+      // Newest first, `opts.page` to a page.
+      const newest = [...all].reverse();
+      const size = opts.page ?? 100;
+      const from = Number(new URL(`https://x${path}`).searchParams.get('pageToken') ?? 0);
+      const next = from + size < newest.length ? String(from + size) : undefined;
+      return Response.json({ messages: newest.slice(from, from + size).map((m) => ({ id: m.id })), ...(next ? { nextPageToken: next } : {}) });
+    }
     const att = /^\/messages\/([^/]+)\/attachments\/([^/?]+)/.exec(path);
     if (att) return Response.json({ data: b64url(PDF) });
     const one = /^\/messages\/([^/?]+)\?format=full/.exec(path);
@@ -348,6 +357,41 @@ describe('a mail trigger', () => {
     expect(u.tables.notifications).toHaveLength(1);
   });
 
+  it('follows a window with more mail than one look reads, oldest first, and then moves on', async () => {
+    const all = Array.from({ length: 12 }, (_, i) => gmailMessage(`m${String(i + 1).padStart(2, '0')}`));
+    const w = world({ messages: all, page: 5 });
+    w.tables.sustainment_intake_triggers.push(triggerRow('resident_mail'));
+    const first = await triggers.runIntakeTriggers(w.deps, Date.now() + 60_000);
+    expect(first.mails).toBe(triggers.FILES_PER_TICK);
+    expect(w.tables.sustainment_intake_seen.map((s) => s.ref)).toEqual(['mail:m01', 'mail:m02', 'mail:m03', 'mail:m04']);
+    // More waits: looked at again on the next tick, the cursor where it was.
+    expect(w.tables.sustainment_intake_triggers[0]).toMatchObject({ next_at: '2026-11-29T05:00:00.000Z', cursor_at: '2026-11-29T04:00:00Z' });
+    for (let i = 0; i < 5; i++) await triggers.runIntakeTriggers(w.deps, Date.now() + 60_000);
+    expect(w.tables.sustainment_intake_seen).toHaveLength(12);
+    expect(w.tables.sustainment_intake_triggers[0]).toMatchObject({ cursor_at: '2026-11-29T05:00:00.000Z', next_at: '2026-11-29T05:10:00.000Z' });
+    // The same PDF in every mail is read once.
+    expect(w.sent).toHaveLength(1);
+  });
+
+  it('leaves out pictures shown inside the mail, and reads a mail sent only as HTML', async () => {
+    const withLogo = gmailMessage('m1');
+    (withLogo.payload.parts as Row[]).push({ mimeType: 'image/png', filename: 'logo.png', headers: [{ name: 'Content-ID', value: '<logo>' }], body: { attachmentId: 'img', size: 10 } });
+    expect(triggers.mailView(withLogo).files.map((f: { name: string }) => f.name)).toEqual(['住民票.pdf']);
+
+    const html = paymentMessage('p1');
+    html.payload.mimeType = 'text/html';
+    html.payload.body.data = b64url(new TextEncoder().encode('<html><style>p{}</style><p>振込依頼人 カクウ商店</p><p>金額&nbsp;1200.00</p></html>'));
+    expect(triggers.mailView(html).text).toBe('振込依頼人 カクウ商店\n金額 1200.00');
+  });
+
+  it('stops a trigger whose person is gone', async () => {
+    const w = world();
+    w.tables.sustainment_intake_triggers.push(triggerRow('resident_mail', 'mail', { owner_id: null }));
+    await triggers.runIntakeTriggers(w.deps, Date.now() + 60_000);
+    expect(w.tables.sustainment_intake_triggers[0]).toMatchObject({ enabled: false });
+    expect(w.gmailCalls).toEqual([]);
+  });
+
   it('is not looked at before its time, nor by a second tick', async () => {
     const w = world();
     w.tables.sustainment_intake_triggers.push(triggerRow('resident_mail', 'mail', { next_at: '2026-11-29T06:00:00Z' }));
@@ -370,6 +414,19 @@ describe('a webhook', () => {
     expect(w.records[0]).toMatchObject({ intake_key: 'payment_csv', agent: '取り込みのきっかけ（Webhook）', fields: { payer: 'カクウ商店', amount: { amount: '1200.00', currency: 'EUR' } } });
     // The same rows again are kept once.
     expect(await triggers.intakeWebhook(w.deps, TRIGGER, 'clwi_right', 'text/csv', csv, null)).toMatchObject({ status: 200, body: { inserted: 0 } });
+  });
+
+  it('answers a body that just failed with its failure, and counts every call', async () => {
+    const w = world({ limit: 3 });
+    w.tables.sustainment_intake_triggers.push(triggerRow('payment_csv', 'webhook', { token_hash: await hash('t'), next_at: null }));
+    const bad = new TextEncoder().encode('Payer,Amount,Date\nカクウ商店,abc,2026-11-28\n');
+    const first = await triggers.intakeWebhook(w.deps, TRIGGER, 't', 'text/csv', bad, null);
+    expect(first.status).toBe(422);
+    const again = await triggers.intakeWebhook(w.deps, TRIGGER, 't', 'text/csv', bad, null);
+    expect(again).toMatchObject({ status: 422, body: { repeated: true, error: first.body.error } });
+    expect(w.tables.notifications).toHaveLength(1);
+    await triggers.intakeWebhook(w.deps, TRIGGER, 't', 'text/csv', bad, null);
+    expect(await triggers.intakeWebhook(w.deps, TRIGGER, 't', 'text/csv', bad, null)).toMatchObject({ status: 429 });
   });
 
   it('is stopped while the function is a draft', async () => {
