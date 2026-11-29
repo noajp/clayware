@@ -61,11 +61,18 @@ export async function runOrgTool(
     const privacy = input.private === true ? "private" : "workspace";
 
     if (name === "createVision") {
-      const { data, error } = await db.from("visions")
-        .insert({ activity_space_id: spaceId, name: label, description, created_by: userId, privacy: "workspace" })
-        .select("id, name, activity_space_id").single();
+      // Insert without RETURNING, then read back in a statement of its own:
+      // RETURNING is checked against visions_select, whose
+      // user_can_see_vision(id) looks the Vision up by id in the statement's
+      // snapshot, where the row being inserted is not yet there — so it
+      // would refuse the new row (42501) though the insert is allowed.
+      const id = crypto.randomUUID();
+      const { error } = await db.from("visions")
+        .insert({ id, activity_space_id: spaceId, name: label, description, created_by: userId, privacy: "workspace", order_index: Date.now() });
       if (error?.code === "42501") return { ok: false, error: "Vision は自分が入っている Space にだけ作れます" };
       if (error) throw error;
+      const { data, error: rErr } = await db.from("visions").select("id, name, activity_space_id").eq("id", id).single();
+      if (rErr) throw rErr;
       return { ok: true, data };
     }
 
