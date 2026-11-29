@@ -18,6 +18,9 @@ import { useOpenObject } from './useOpenObject';
 
 interface InboxSelection {
   selectedId: string | null;
+  /** A request to Clay open in the reader instead of a notification
+   *  (clayRequestModel.ts key). At most one of the two is set. */
+  requestKey: string | null;
   unreadOnly: boolean;
   /** Bumps on every pick so the reader restarts its navigation trail even
    *  when the same notification is chosen again. */
@@ -28,7 +31,7 @@ interface InboxSelection {
   refreshed: number;
 }
 
-let selection: InboxSelection = { selectedId: null, unreadOnly: false, revision: 0, refreshed: 0 };
+let selection: InboxSelection = { selectedId: null, requestKey: null, unreadOnly: false, revision: 0, refreshed: 0 };
 const listeners = new Set<() => void>();
 
 function emit(next: InboxSelection) {
@@ -44,7 +47,12 @@ function subscribe(listener: () => void) {
 const getSelection = () => selection;
 
 export function selectInboxNotification(id: string | null) {
-  emit({ ...selection, selectedId: id, revision: selection.revision + 1 });
+  emit({ ...selection, selectedId: id, requestKey: null, revision: selection.revision + 1 });
+}
+
+/** Open a request to Clay in the reader. */
+export function selectInboxRequest(key: string | null) {
+  emit({ ...selection, selectedId: null, requestKey: key, revision: selection.revision + 1 });
 }
 
 /** Ask both Inbox panes to re-read what waits, without touching which
@@ -68,7 +76,7 @@ interface InboxNavigation {
 export function useInbox({ onNavigate, onViewChange }: InboxNavigation = {}) {
   const { user } = useAuthContext();
   const { notifications, unreadCount, loading, reload, setNotifications } = useNotifications(user?.id ?? null);
-  const { selectedId, unreadOnly, revision, refreshed } = useInboxSelection();
+  const { selectedId, requestKey, unreadOnly, revision, refreshed } = useInboxSelection();
   const selected = notifications.find(n => n.id === selectedId) ?? null;
   const openObject = useOpenObject({ onNavigate, onViewChange });
 
@@ -118,7 +126,7 @@ export function useInbox({ onNavigate, onViewChange }: InboxNavigation = {}) {
 
   const setUnreadOnly = useCallback((value: boolean) => emit({ ...selection, unreadOnly: value }), []);
 
-  return { notifications, unreadCount, loading, selected, selectedId, revision, refreshed, unreadOnly, select, openObject, archive, toggleRead, markAllRead, setUnreadOnly };
+  return { notifications, unreadCount, loading, selected, selectedId, requestKey, revision, refreshed, unreadOnly, select, openObject, archive, toggleRead, markAllRead, setUnreadOnly };
 }
 
 /** The Element a notification points at, re-read when the reader asks. */

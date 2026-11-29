@@ -36,7 +36,7 @@ function proposalOf(step: CopilotStepRow): CopilotConnectionProposal | null {
  *  each entry must carry a known kind, an id and a title to become a
  *  card record; anything else in the list is dropped, and a detail
  *  with no valid entry yields none. */
-function createdOf(parsed: unknown): CreatedEntity[] | undefined {
+export function createdOf(parsed: unknown): CreatedEntity[] | undefined {
   if (!parsed || typeof parsed !== 'object') return undefined;
   const raw = (parsed as { created?: unknown }).created;
   if (!Array.isArray(raw)) return undefined;
