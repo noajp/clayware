@@ -10,6 +10,25 @@ export function mergeNoteNodes(own: NoteNode[], shared: NoteNode[]): NoteNode[] 
   return [...own, ...shared.filter((n) => !seen.has(n.id) && (seen.add(n.id), true))];
 }
 
+/** The Notes that belong in the open Space: a notebook placed in one of its
+ *  Artifacts folders, and one's own notebooks placed in none (they are the
+ *  person's, and go with them into every Space), each with what is in it.
+ *  A notebook placed in another Space's folder stays in that Space. */
+export function notesInSpace(nodes: NoteNode[], spaceFolderIds: ReadonlySet<string>): NoteNode[] {
+  const byId = new Map(nodes.map((n) => [n.id, n]));
+  const keep = new Map<string, boolean>();
+  const belongs = (n: NoteNode): boolean => {
+    const known = keep.get(n.id);
+    if (known !== undefined) return known;
+    let root: NoteNode | undefined = n;
+    for (let i = 0; root?.parentId && i < 8; i++) root = byId.get(root.parentId);
+    const ok = !!root && !root.parentId && (!root.folderId || spaceFolderIds.has(root.folderId));
+    keep.set(n.id, ok);
+    return ok;
+  };
+  return nodes.filter(belongs);
+}
+
 /** A row of a notebook list: how many sections and pages the notebook holds
  *  and when anything in it last changed. */
 export interface NotebookRow {

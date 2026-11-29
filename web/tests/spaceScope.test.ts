@@ -9,20 +9,24 @@ const actor = { agent: 'Clay（AI）', userId: 'user-1' };
 
 type Call = { table: string; method: string; args: unknown[] };
 
+type Rows = Record<string, unknown>[];
 /** A client that records every query-builder call and answers each query
- *  with `rows` (one row carrying the Space join the bound adds). */
-function recordingDb(calls: Call[], rows: Record<string, unknown>[] = []) {
-  const builder = (table: string) => {
-    const q: Record<string, unknown> = {};
-    const answer = { data: rows, error: null, count: rows.length };
-    return new Proxy(q, {
-      get(_t, prop: string) {
-        if (prop === 'then') return (resolve: (v: unknown) => unknown) => resolve(answer);
-        return (...args: unknown[]) => { calls.push({ table, method: prop, args }); return builder(table); };
-      },
-    });
-  };
-  return { from: (table: string) => builder(table), rpc: (fn: string, args: unknown) => { calls.push({ table: fn, method: 'rpc', args: [args] }); return builder(fn); } };
+ *  with `rows`, or with what `answer` gives for that query's own calls. */
+function recordingDb(calls: Call[], rows: Rows = [], answer?: (table: string, chain: Call[]) => Rows) {
+  const builder = (table: string, chain: Call[]): unknown => new Proxy({}, {
+    get(_t, prop: string) {
+      if (prop === 'then') {
+        const data = answer ? answer(table, chain) : rows;
+        return (resolve: (v: unknown) => unknown) => resolve({ data, error: null, count: data.length });
+      }
+      return (...args: unknown[]) => {
+        const call = { table, method: prop, args };
+        calls.push(call);
+        return builder(table, [...chain, call]);
+      };
+    },
+  });
+  return { from: (table: string) => builder(table, []), rpc: (fn: string, args: unknown) => { calls.push({ table: fn, method: 'rpc', args: [args] }); return builder(fn, []); } };
 }
 
 const spaceFilters = (calls: Call[]) => calls.filter((c) => c.method === 'eq' && String(c.args[0]).endsWith('activity_space_id'));
@@ -70,7 +74,7 @@ describe('runCatalogTool inside a Space', () => {
     const calls: Call[] = [];
     const r = await runCatalogTool(recordingDb(calls), 'search', { query: '請求' }, actor, { entry: 'element', spaceId: SPACE_A });
     expect(r.ok).toBe(true);
-    expect(spaceFilters(calls).map((c) => c.table).sort()).toEqual(['elements', 'notes', 'objects', 'strategies']);
+    expect([...new Set(spaceFilters(calls).map((c) => c.table))].sort()).toEqual(['elements', 'notes', 'objects', 'strategies']);
     expect(spaceFilters(calls).every((c) => c.args[1] === SPACE_A)).toBe(true);
   });
 
@@ -78,7 +82,22 @@ describe('runCatalogTool inside a Space', () => {
     const calls: Call[] = [];
     await runCatalogTool(recordingDb(calls), 'listMyDomains', {}, actor, { entry: 'conversation', spaceId: SPACE_A });
     await runCatalogTool(recordingDb(calls), 'listNotes', {}, actor, { entry: 'conversation', spaceId: SPACE_A });
-    expect(spaceFilters(calls).map((c) => c.table)).toEqual(['domains', 'notes']);
+    expect([...new Set(spaceFilters(calls).map((c) => c.table))]).toEqual(['domains', 'notes']);
+  });
+
+  it('keeps Note search results to the Space’s notebooks', async () => {
+    // The Space's notebook is found through its folder; the name search
+    // also matches a personal notebook placed nowhere.
+    const calls: Call[] = [];
+    const db = recordingDb(calls, [], (table, chain) => {
+      if (table !== 'notes') return [];
+      if (chain.some((c) => c.method === 'ilike')) return [{ id: 'personal-book', type: 'folder', name: '議事録 個人' }, { id: 'space-book', type: 'folder', name: '議事録' }];
+      if (chain.some((c) => c.method === 'eq' && c.args[0] === 'space_folder.activity_space_id')) return [{ id: 'space-book' }];
+      return [];
+    });
+    const r = await runCatalogTool(db, 'search', { query: '議事録', kinds: ['note'] }, actor, { entry: 'panel', spaceId: SPACE_A });
+    expect(r.ok).toBe(true);
+    expect((r.data as { id: string }[]).map((n) => n.id)).toEqual(['space-book']);
   });
 
   it('refuses a call naming another Space', async () => {
