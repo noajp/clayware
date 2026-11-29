@@ -1857,6 +1857,78 @@ export type Database = {
           },
         ]
       }
+      connection_asks: {
+        Row: {
+          activity_space_id: string
+          created_at: string
+          decided_at: string | null
+          decided_by: string | null
+          entry: string
+          expires_at: string
+          id: string
+          integration_id: string | null
+          name: string
+          name_key: string
+          need_kind: string
+          preset_key: string | null
+          requested_by: string | null
+          status: string
+          updated_at: string
+          waiting_for: string
+        }
+        Insert: {
+          activity_space_id: string
+          created_at?: string
+          decided_at?: string | null
+          decided_by?: string | null
+          entry: string
+          expires_at?: string
+          id?: string
+          integration_id?: string | null
+          name: string
+          name_key: string
+          need_kind: string
+          preset_key?: string | null
+          requested_by?: string | null
+          status?: string
+          updated_at?: string
+          waiting_for: string
+        }
+        Update: {
+          activity_space_id?: string
+          created_at?: string
+          decided_at?: string | null
+          decided_by?: string | null
+          entry?: string
+          expires_at?: string
+          id?: string
+          integration_id?: string | null
+          name?: string
+          name_key?: string
+          need_kind?: string
+          preset_key?: string | null
+          requested_by?: string | null
+          status?: string
+          updated_at?: string
+          waiting_for?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "connection_asks_activity_space_id_fkey"
+            columns: ["activity_space_id"]
+            isOneToOne: false
+            referencedRelation: "activity_spaces"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "connection_asks_integration_id_fkey"
+            columns: ["integration_id"]
+            isOneToOne: false
+            referencedRelation: "integrations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       constraint_drafts: {
         Row: {
           activated_constraint_id: string | null
@@ -7856,6 +7928,10 @@ export type Database = {
         Returns: string
       }
       describe_function: { Args: { fn_name: string }; Returns: string }
+      dismiss_connection_ask: {
+        Args: { p_ask_id: string }
+        Returns: undefined
+      }
       edit_approach_plan_item: {
         Args: {
           p_id: string

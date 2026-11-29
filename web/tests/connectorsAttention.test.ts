@@ -86,3 +86,80 @@ describe('attentionItems', () => {
     expect(attentionItems({ userId: 'me', drafts: [draft('a', 'active')], integrations: [conn({})], siteLogins: [login({})], isOwner: true })).toEqual([]);
   });
 });
+
+describe('attentionItems — connection asks (P-04)', () => {
+  const NOW = new Date('2026-11-29T00:00:00.000Z');
+  const ask = (over: Record<string, unknown>) => ({
+    id: 'a1', name: 'Slack', preset_key: 'slack', integration_id: null,
+    waiting_for: '週次レポートを送る', entry: 'external', requested_by: 'u-9',
+    status: 'pending', expires_at: '2999-01-01T00:00:00.000Z', ...over,
+  }) as never;
+  const namedDraft = (id: string, status: string, nameKey: string) => ({ id, name: `Draft ${id}`, name_key: nameKey, status, created_by: 'me' }) as never;
+
+  it('shows a pending ask for an unconnected service, with the work waiting and who asked', () => {
+    const items = attentionItems({ userId: 'me', now: NOW,
+      drafts: [], integrations: [], siteLogins: [], isOwner: true, asks: [ask({})],
+    });
+    expect(items).toHaveLength(1);
+    const item = items[0];
+    expect(item.kind).toBe('connection-ask');
+    expect(item.id).toBe('a1');
+    expect(item.name).toBe('Slack');
+    expect(item.waitingFor).toBe('週次レポートを送る');
+    expect(item.entry).toBe('external');
+    expect(item.requestedBy).toBe('u-9');
+    expect(item.presetKey).toBe('slack');
+  });
+
+  it('clears the ask when the connection has landed — no writer touches the ask', () => {
+    const items = attentionItems({ userId: 'me', now: NOW,
+      drafts: [], siteLogins: [], isOwner: true, asks: [ask({})],
+      integrations: [conn({ id: 'c1', name: 'Slack', preset: 'slack' })],
+    });
+    expect(items).toEqual([]);
+  });
+
+  it('keeps the ask standing when its connection exists but is off — the ask is the only surface naming the wait', () => {
+    const items = attentionItems({ userId: 'me', now: NOW,
+      drafts: [], siteLogins: [], isOwner: true, asks: [ask({})],
+      integrations: [conn({ id: 'c1', name: 'Slack', preset: 'slack', enabled: false })],
+    });
+    // The row is off, so no 'connection' item stands for it; the ask is
+    // the only surface naming the wait.
+    expect(items.map((i) => i.kind)).toEqual(['connection-ask']);
+  });
+
+  it('folds an ask into the strip’s own row when that connection already stands as broken', () => {
+    const items = attentionItems({ userId: 'me', now: NOW,
+      drafts: [], siteLogins: [], isOwner: true, asks: [ask({ integration_id: 'c1' })],
+      integrations: [conn({ id: 'c1', name: 'Slack', preset: 'slack', last_test: { ok: false, code: 'auth_failed' } })],
+    });
+    expect(items.map((i) => [i.kind, i.id])).toEqual([['connection', 'c1']]);
+  });
+
+  it('does not double-display an ask whose service an open draft is already working on', () => {
+    const items = attentionItems({ userId: 'me', now: NOW,
+      integrations: [], siteLogins: [], isOwner: true,
+      drafts: [namedDraft('d1', 'awaiting_input', 'slack')],
+      asks: [ask({})],
+    });
+    expect(items.map((i) => i.kind)).toEqual(['draft-question']);
+  });
+
+  it('shows the ask again once the draft is no longer open and nothing connected', () => {
+    const items = attentionItems({ userId: 'me', now: NOW,
+      integrations: [], siteLogins: [], isOwner: true,
+      drafts: [namedDraft('d1', 'expired', 'slack')],
+      asks: [ask({})],
+    });
+    expect(items.map((i) => i.kind)).toEqual(['connection-ask']);
+  });
+
+  it('a dismissed or lapsed ask does not stand', () => {
+    const items = attentionItems({ userId: 'me', now: NOW,
+      drafts: [], integrations: [], siteLogins: [], isOwner: true,
+      asks: [ask({ id: 'gone', status: 'dismissed' }), ask({ id: 'stale', expires_at: '2000-01-01T00:00:00.000Z' })],
+    });
+    expect(items).toEqual([]);
+  });
+});

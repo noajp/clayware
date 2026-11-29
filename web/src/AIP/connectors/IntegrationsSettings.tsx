@@ -29,6 +29,7 @@ import { SiteCredentialsSection } from './SiteCredentialsSection';
 import { SiteCredentialDialog } from './SiteCredentialDialog';
 import { useSiteCredentials, type SiteCredentialRow } from './siteCredentialData';
 import { attentionItems, type AttentionItem } from './connectorsAttention';
+import { dismissConnectionAsk, useConnectionAsks } from './connectionAskData';
 import { Textarea } from '@/ui/textarea';
 import type { IntegrationDraft } from '@/types/database';
 import { IntegrationIcon } from './IntegrationDetailDialog';
@@ -41,8 +42,9 @@ import type { DirectoryEntry } from '@/hooks/customizeData';
 // Settings › AI › Connectors: the outside services the Space's AI can use.
 // The first screen answers "what do we have, what needs me, what can we
 // add": a search box, what needs attention (connectorsAttention.ts: a
-// draft whose AI is asking or waiting for review, a connection or site
-// login that stopped working), the Space's connections and site logins,
+// draft whose AI is asking or waiting for review, a connection ask with
+// the work waiting on it, a connection or site login that stopped
+// working), the Space's connections and site logins,
 // and the catalog by purpose. Ways to add something new — custom
 // connections, a website login, the public directory, drafting by AI — sit
 // under "Other ways to connect", which a search with no built-in match
@@ -70,6 +72,9 @@ export function ConnectorsSettings() {
   const { data: integrations, loading, error, refetch: refetchIntegrations } = useIntegrations(spaceId);
   const draftsQuery = useIntegrationDrafts(spaceId);
   const drafts = draftsQuery.data;
+  const asksQuery = useConnectionAsks(spaceId);
+  const asks = asksQuery.data;
+  const [dismissError, setDismissError] = useState<string | null>(null);
   const [openedDraftId, setOpenedDraftId] = useState<string | null>(null);
   const openedDraft = openedDraftId ? drafts.find((d) => d.id === openedDraftId) ?? null : null;
   const ownerRole = useIsSpaceOwner(spaceId);
@@ -114,7 +119,7 @@ export function ConnectorsSettings() {
   const askAiFor = (name: string) => {
     setQuery('');
     setActiveSection('other');
-    setDraftPrefill({ name, at: Date.now() });
+    setDraftPrefill((prev) => ({ name, at: (prev?.at ?? 0) + 1 }));
   };
 
   const installed = useMemo(() => installedPresetIds(integrations), [integrations]);
@@ -129,8 +134,8 @@ export function ConnectorsSettings() {
   const customPresets = useMemo(() => INTEGRATION_PRESETS.filter((p) => p.custom && p.kind !== 'model'), []);
 
   const attention = useMemo(
-    () => attentionItems({ drafts, integrations, siteLogins, isOwner, userId }),
-    [drafts, integrations, siteLogins, isOwner, userId],
+    () => attentionItems({ drafts, integrations, siteLogins, asks, isOwner, userId }),
+    [drafts, integrations, siteLogins, asks, isOwner, userId],
   );
   const openAttention = (item: AttentionItem) => {
     if (item.kind === 'draft-question' || item.kind === 'draft-review') { setOpenedDraftId(item.id); return; }
@@ -139,8 +144,31 @@ export function ConnectorsSettings() {
       if (cred) setSiteLoginOpened(cred);
       return;
     }
+    if (item.kind === 'connection-ask') {
+      // The ask opens what it waits on, the connect card's branches:
+      // its connection row when one exists, its preset when the name
+      // resolved to one, and the drafting route when nothing knows
+      // the service yet.
+      const row = item.integrationId ? integrations.find((i) => i.id === item.integrationId) : undefined;
+      if (row) { openIntegration(row); return; }
+      const preset = item.presetKey ? presetById(item.presetKey) : undefined;
+      if (preset) { openPreset(preset); return; }
+      askAiFor(item.name);
+      return;
+    }
     const row = integrations.find((i) => i.id === item.id);
     if (row) openIntegration(row);
+  };
+  /** The owner's dismissal of a connection ask: the one stored
+   *  transition a person makes on it (the RPC re-checks ownership). */
+  const dismissAsk = async (item: AttentionItem) => {
+    setDismissError(null);
+    try {
+      await dismissConnectionAsk(item.id);
+      void asksQuery.refetch();
+    } catch (e) {
+      setDismissError(formatError(e));
+    }
   };
 
   const matchedConnections = useMemo(() => (q ? connectedRows.filter((i) => {
@@ -250,10 +278,15 @@ export function ConnectorsSettings() {
           {attention.length > 0 && (
             <section className="space-y-3">
               <h2 className={`${FONT.lg} text-foreground`}>{t('Needs your attention')}</h2>
+              {dismissError && (
+                <p role="alert" className="rounded-md bg-[var(--status-danger-subtle)] px-3 py-2 text-[12px] text-foreground">{dismissError}</p>
+              )}
               <div className={`${SETTINGS_ISLAND} px-5 py-1.5`}>
                 {attention.map((item) => (
                   <AttentionRow key={`${item.kind}:${item.id}`} name={item.name} icon={item.icon} reason={t(item.reason)} tone={item.tone}
-                    onOpen={() => openAttention(item)} />
+                    detail={item.kind === 'connection-ask' ? item.waitingFor ?? null : null}
+                    onOpen={() => openAttention(item)}
+                    onDismiss={item.kind === 'connection-ask' && isOwner ? () => void dismissAsk(item) : undefined} />
                 ))}
               </div>
             </section>
@@ -442,19 +475,41 @@ export function ConnectorsSettings() {
 }
 
 /** One thing that needs a person, as a row: what it is, why, and the way in. */
-function AttentionRow({ name, icon, reason, tone, onOpen }: {
-  name: string; icon: string | null; reason: string; tone: 'warning' | 'danger'; onOpen: () => void;
+function AttentionRow({ name, icon, reason, detail, tone, onOpen, onDismiss }: {
+  name: string; icon: string | null; reason: string; detail?: string | null; tone: 'warning' | 'danger';
+  onOpen: () => void;
+  /** A connection ask's dismissal (owners only): the row gains a
+   *  quiet way to say "no longer needed" beside the way in. */
+  onDismiss?: () => void;
 }) {
-  return (
-    <button type="button" onClick={onOpen}
-      className="-mx-2 flex w-[calc(100%+16px)] items-center gap-3 rounded-md px-2 py-2 text-left outline-none transition-colors hover:bg-[var(--surface-strong)] focus-visible:bg-[var(--surface-strong)]">
+  const { t } = useI18n();
+  const body = (
+    <>
       <IntegrationIcon name={name} icon={icon} size={24} />
       <div className="min-w-0 flex-1">
         <div className="truncate text-[13px] font-medium text-foreground">{name}</div>
         <div className={cn('truncate text-[12px]', tone === 'danger' ? 'text-[var(--status-danger)]' : 'text-[var(--status-warning)]')}>{reason}</div>
+        {detail && <div className="truncate text-[12px] text-muted-foreground">{detail}</div>}
       </div>
       <ChevronRight size={14} aria-hidden="true" className="shrink-0 text-muted-foreground" />
-    </button>
+    </>
+  );
+  if (!onDismiss) {
+    return (
+      <button type="button" onClick={onOpen}
+        className="-mx-2 flex w-[calc(100%+16px)] items-center gap-3 rounded-md px-2 py-2 text-left outline-none transition-colors hover:bg-[var(--surface-strong)] focus-visible:bg-[var(--surface-strong)]">
+        {body}
+      </button>
+    );
+  }
+  return (
+    <div className="-mx-2 flex w-[calc(100%+16px)] items-center gap-1 rounded-md px-2 py-0.5">
+      <button type="button" onClick={onOpen}
+        className="flex min-w-0 flex-1 items-center gap-3 rounded-md px-0 py-1.5 text-left outline-none transition-colors hover:bg-[var(--surface-strong)] focus-visible:bg-[var(--surface-strong)]">
+        {body}
+      </button>
+      <Button variant="ghost" size="xs" onClick={onDismiss}>{t('Dismiss')}</Button>
+    </div>
   );
 }
 
