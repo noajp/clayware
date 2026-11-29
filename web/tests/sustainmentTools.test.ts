@@ -1,0 +1,221 @@
+import { describe, expect, it } from 'vitest';
+// Deno dependencies belong to the Edge runtime, not the web compiler graph.
+const tools = await import(new URL('../../supabase/functions/_shared/sustainmentTools.ts', import.meta.url).pathname);
+const catalog = await import(new URL('../../supabase/functions/_shared/catalog.ts', import.meta.url).pathname);
+const external = await import(new URL('../../supabase/functions/_shared/externalTools.ts', import.meta.url).pathname);
+const routes = await import(new URL('../../supabase/functions/clayware-api/routes.ts', import.meta.url).pathname);
+const { mcpTools } = await import(new URL('../../supabase/functions/clayware-mcp/tools.ts', import.meta.url).pathname);
+
+const SPACE = '2c9f3b7b-7557-451b-92b0-9a4e7f396c27';
+const SUS = '184df4d7-b91f-4c7c-9b6d-cc5130ae7346';
+const ME = '9a1c2e44-0d4b-4f53-9f7e-3b1c6a2d8e10';
+const actor = { agent: 'Claude (MCP · OAuth)', userId: ME };
+
+type Row = Record<string, unknown>;
+type Tables = Record<string, Row[]>;
+
+/**
+ * A stand-in for PostgREST under RLS: `visible` decides which rows the
+ * caller sees, `canUpdate` which visible rows an update matches, and
+ * `checkUpdate` refuses a new row the way a WITH CHECK does (42501).
+ */
+function fakeDb(tables: Tables, rls: {
+  visible?: (table: string, row: Row) => boolean;
+  canUpdate?: (table: string, row: Row) => boolean;
+  checkUpdate?: (table: string, next: Row) => boolean;
+} = {}) {
+  const visible = rls.visible ?? (() => true);
+  let seq = 0;
+  const from = (table: string) => {
+    const filters: ((r: Row) => boolean)[] = [];
+    let op: { kind: 'insert' | 'update'; row: Row } | null = null;
+    const run = (): { data: Row[] | null; error: { code: string; message: string } | null } => {
+      const rows = tables[table] ??= [];
+      if (op?.kind === 'insert') {
+        const row = { id: `00000000-0000-4000-8000-${String(++seq).padStart(12, '0')}`, status: 'draft', published_at: null, updated_at: 'now', ...op.row };
+        if (!visible(table, row)) return { data: null, error: { code: '42501', message: 'new row violates row-level security policy' } };
+        rows.push(row);
+        return { data: [row], error: null };
+      }
+      const hit = rows.filter((r) => visible(table, r) && filters.every((f) => f(r)));
+      if (op?.kind === 'update') {
+        const matched = hit.filter((r) => (rls.canUpdate ?? (() => true))(table, r));
+        for (const r of matched) {
+          if (rls.checkUpdate && !rls.checkUpdate(table, { ...r, ...op.row })) {
+            return { data: null, error: { code: '42501', message: 'new row violates row-level security policy' } };
+          }
+        }
+        for (const r of matched) Object.assign(r, op.row);
+        return { data: matched, error: null };
+      }
+      return { data: hit, error: null };
+    };
+    const q = {
+      select: () => q,
+      order: () => q,
+      limit: () => q,
+      eq: (k: string, v: unknown) => { filters.push((r) => r[k] === v); return q; },
+      in: (k: string, vs: unknown[]) => { filters.push((r) => vs.includes(r[k])); return q; },
+      insert: (row: Row) => { op = { kind: 'insert', row }; return q; },
+      update: (row: Row) => { op = { kind: 'update', row }; return q; },
+      maybeSingle: async () => { const r = run(); return { data: r.data?.[0] ?? null, error: r.error }; },
+      single: async () => { const r = run(); return { data: r.data?.[0] ?? null, error: r.error }; },
+      then: (resolve: (v: unknown) => unknown) => resolve(run()),
+    };
+    return q;
+  };
+  return { from, auth: { getUser: async () => ({ data: { user: { id: ME } } }) } } as never;
+}
+
+const run = (db: unknown, name: string, input: Row) => tools.runSustainmentTool(db, name, input, actor);
+
+describe('the definition the entry checks', () => {
+  it('is the page\'s definition.ts, byte for byte', async () => {
+    const { readFileSync } = await import('node:fs');
+    const fn = readFileSync(new URL('../../supabase/functions/_shared/sustainmentDefinition.ts', import.meta.url), 'utf8');
+    const web = readFileSync(new URL('../src/Function/sustainment/definition.ts', import.meta.url), 'utf8');
+    expect(fn).toBe(web);
+  });
+
+  it('lays the given sections over the stored ones and refuses what the contract does not know', () => {
+    const base = tools.applyDefinitionInput({ contract: 'sustainment/v0', intent: '', sections: { things: [], commitments: [], facts: [], matches: [], norms: [], time: [], intake: [], approvals: [] } },
+      { intent: ' 家計を月ごとに締める ', sections: { things: ['区分', ' '], commitments: ['予算'] } });
+    expect(base.intent).toBe('家計を月ごとに締める');
+    expect(base.sections.things).toEqual(['区分']);
+    const next = tools.applyDefinitionInput(base, { sections: { facts: ['支出'] } });
+    expect(next.sections).toMatchObject({ things: ['区分'], commitments: ['予算'], facts: ['支出'] });
+    expect(() => tools.applyDefinitionInput(base, { sections: { ledger: ['x'] } })).toThrow(/使える節/);
+    expect(() => tools.applyDefinitionInput(base, { sections: { things: [3] } })).toThrow(/文字列の配列/);
+    expect(() => tools.applyDefinitionInput(base, { sections: ['things'] })).toThrow();
+  });
+});
+
+describe('writing a definition and reading it back, without a browser', () => {
+  it('creates a Sustainment and a function, writes the draft, publishes it, and reads the same back', async () => {
+    const tables: Tables = { sustainments: [], sustainment_functions: [] };
+    const db = fakeDb(tables);
+
+    const sus = await run(db, 'createSustainment', { spaceId: SPACE, name: ' 家計 ', description: '世帯のお金' });
+    expect(sus).toMatchObject({ ok: true, data: { name: '家計', spaceId: SPACE } });
+    expect(tables.sustainments[0]).toMatchObject({ created_by: ME, order_index: 1, activity_space_id: SPACE });
+
+    const created = await run(db, 'createSustainmentFunction', { sustainmentId: sus.data.id, name: '予算' });
+    expect(created.ok).toBe(true);
+    expect(created.data.status).toBe('draft');
+    expect(created.data.publishGaps.length).toBeGreaterThan(0);
+    expect(tables.sustainment_functions[0]).toMatchObject({ activity_space_id: SPACE, created_by: ME, template_key: null });
+
+    // Publishing before the definition is written is refused with what to add.
+    const early = await run(db, 'setSustainmentFunctionStatus', { id: created.data.id, status: 'published' });
+    expect(early).toMatchObject({ ok: false });
+    expect(early.error).toMatch(/公開していません/);
+
+    const sections = { things: ['区分：食費・住居・光熱'], commitments: ['区分ごとの月の予算'], facts: ['支出（日付・金額・区分）'] };
+    const written = await run(db, 'updateSustainmentFunction', { id: created.data.id, intent: '世帯が月の予算を守る', sections });
+    expect(written).toMatchObject({ ok: true, data: { publishGaps: [] } });
+
+    const published = await run(db, 'setSustainmentFunctionStatus', { id: created.data.id, status: 'published' });
+    expect(published).toMatchObject({ ok: true, data: { status: 'published' } });
+    expect(published.data.publishedAt).toEqual(expect.any(String));
+
+    const back = await run(db, 'getSustainmentFunction', { id: created.data.id });
+    expect(back.data.definition).toEqual({
+      contract: 'sustainment/v0', intent: '世帯が月の予算を守る',
+      sections: { ...{ things: [], commitments: [], facts: [], matches: [], norms: [], time: [], intake: [], approvals: [] }, ...sections },
+    });
+
+    const list = await run(db, 'listSustainments', { spaceId: SPACE });
+    expect(list.data).toEqual([{ id: sus.data.id, spaceId: SPACE, name: '家計', description: '世帯のお金', functions: [{ id: created.data.id, name: '予算', status: 'published' }] }]);
+  });
+
+  it('edits a published function only after it is taken back to a draft', async () => {
+    const tables: Tables = {
+      sustainments: [{ id: SUS, activity_space_id: SPACE, name: '家計' }],
+      sustainment_functions: [{ id: 'f0000000-0000-4000-8000-000000000001', activity_space_id: SPACE, sustainment_id: SUS, name: '予算', status: 'published', definition: { intent: 'x', sections: { things: ['a'], facts: ['b'] } }, created_by: ME }],
+    };
+    const db = fakeDb(tables);
+    const id = 'f0000000-0000-4000-8000-000000000001';
+    expect(await run(db, 'updateSustainmentFunction', { id, intent: 'y' })).toMatchObject({ ok: false });
+    expect((tables.sustainment_functions[0].definition as Row).intent).toBe('x');
+    expect(await run(db, 'setSustainmentFunctionStatus', { id, status: 'draft' })).toMatchObject({ ok: true, data: { status: 'draft', publishedAt: null } });
+    expect(await run(db, 'updateSustainmentFunction', { id, intent: 'y' })).toMatchObject({ ok: true, data: { definition: { intent: 'y' } } });
+  });
+});
+
+describe('the boundary stays RLS\'s', () => {
+  const OTHER = '7d1e0f6a-5b2c-4d3e-8f9a-0b1c2d3e4f50';
+  const FN = 'f0000000-0000-4000-8000-000000000002';
+  const theirs = (): Tables => ({
+    sustainments: [{ id: SUS, activity_space_id: OTHER, name: '経理', created_by: 'someone' }],
+    sustainment_functions: [{ id: FN, activity_space_id: OTHER, sustainment_id: SUS, name: '請求', status: 'draft', definition: {}, created_by: 'someone' }],
+  });
+  const memberOf = (space: string) => (_t: string, r: Row) => r.activity_space_id === space;
+
+  it('reads and writes nothing in a Space the caller is not a member of', async () => {
+    const tables = theirs();
+    const db = fakeDb(tables, { visible: memberOf(SPACE) });
+    expect((await run(db, 'listSustainments', {})).data).toEqual([]);
+    const read = await run(db, 'getSustainmentFunction', { id: FN });
+    expect(read.ok).toBe(false);
+    expect(routes.errorForToolFailure(read.error).status).toBe(404);
+    const write = await run(db, 'updateSustainmentFunction', { id: FN, intent: 'x' });
+    expect(routes.errorForToolFailure(write.error).status).toBe(404);
+    const add = await run(db, 'createSustainmentFunction', { sustainmentId: SUS, name: 'x' });
+    expect(routes.errorForToolFailure(add.error).status).toBe(404);
+    const create = await run(db, 'createSustainment', { spaceId: OTHER, name: 'x' });
+    expect(create.ok).toBe(false);
+    expect(routes.errorForToolFailure(create.error).status).toBe(403);
+    expect(tables.sustainments).toHaveLength(1);
+    expect(tables.sustainment_functions[0].definition).toEqual({});
+  });
+
+  it('lets a member write a draft but not publish someone else\'s function', async () => {
+    const tables = theirs();
+    const isOwnerOrMaker = (r: Row) => r.created_by === ME;
+    const db = fakeDb(tables, {
+      visible: memberOf(OTHER),
+      canUpdate: (_t, r) => r.status === 'draft' || isOwnerOrMaker(r),
+      checkUpdate: (_t, next) => next.status === 'draft' || isOwnerOrMaker(next),
+    });
+    expect(await run(db, 'updateSustainmentFunction', { id: FN, intent: '請求を出す', sections: { things: ['請求書'], commitments: ['支払期日'] } })).toMatchObject({ ok: true });
+    const publish = await run(db, 'setSustainmentFunctionStatus', { id: FN, status: 'published' });
+    expect(publish).toEqual({ ok: false, error: tools.NOT_ALLOWED });
+    expect(routes.errorForToolFailure(publish.error).status).toBe(403);
+    expect(tables.sustainment_functions[0].status).toBe('draft');
+  });
+});
+
+describe('the entries that offer it', () => {
+  const NAMES = ['listSustainments', 'getSustainmentFunction', 'createSustainment', 'createSustainmentFunction', 'updateSustainmentFunction', 'setSustainmentFunctionStatus'];
+
+  it('offers every tool over MCP, and the reads alone to a read-only connection', () => {
+    const all = mcpTools().map((t: { name: string }) => t.name);
+    for (const n of NAMES) expect(all).toContain(n);
+    const readOnly = mcpTools('read').map((t: { name: string }) => t.name);
+    expect(NAMES.filter((n) => readOnly.includes(n))).toEqual(['listSustainments', 'getSustainmentFunction']);
+  });
+
+  it('gives each tool a REST route, reads with GET', () => {
+    for (const n of NAMES) {
+      const route = routes.ROUTES.find((r: { tool: string }) => r.tool === n);
+      expect(route, n).toBeTruthy();
+      expect(route.method === 'GET', n).toBe(external.isReadTool(n));
+    }
+    const plan = routes.planRequest({
+      method: 'PATCH', path: '/sustainment-functions/f0000000-0000-4000-8000-000000000002', query: new URLSearchParams(),
+      body: JSON.stringify({ intent: 'x', sections: { things: ['a'] } }), access: 'read_write',
+    });
+    expect(plan).toMatchObject({ ok: true, call: { tool: 'updateSustainmentFunction', args: { id: 'f0000000-0000-4000-8000-000000000002', intent: 'x' } } });
+    expect(routes.planRequest({ method: 'PUT', path: `/sustainment-functions/${SUS}/status`, query: new URLSearchParams(), body: '{"status":"published"}', access: 'read' }))
+      .toMatchObject({ ok: false, error: { status: 403 } });
+  });
+
+  it('lets an Element run and a Strategy conversation read Sustainments, not write them', () => {
+    for (const entry of ['element', 'conversation']) {
+      const d = (n: string) => catalog.decideCall(entry, catalog.catalogTool(n), {});
+      expect(d('listSustainments')).toBe('allow');
+      expect(d('getSustainmentFunction')).toBe('allow');
+      for (const n of NAMES.slice(2)) expect(d(n), `${entry} ${n}`).toBe('deny');
+    }
+  });
+});

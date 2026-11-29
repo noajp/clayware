@@ -48,9 +48,18 @@ export const ROUTES: readonly Route[] = [
   { method: "GET", path: "/workers", tool: "listWorkers", summary: "Workers you can assign" },
   { method: "GET", path: "/initiatives", tool: "listInitiatives", summary: "Initiatives you can see" },
   { method: "GET", path: "/initiatives/{id}", tool: "getInitiative", idArg: "id", idIsUuid: true, summary: "An Initiative's intent and the Objects that execute it" },
+  { method: "GET", path: "/sustainments", tool: "listSustainments", summary: "Sustainments (a company's business apps) with their functions" },
+  { method: "POST", path: "/sustainments", tool: "createSustainment", creates: true, summary: "Create a Sustainment" },
+  { method: "POST", path: "/sustainments/{id}/functions", tool: "createSustainmentFunction", idArg: "sustainmentId", idIsUuid: true, creates: true, summary: "Add a function to a Sustainment, as a draft with its definition document" },
+  { method: "GET", path: "/sustainment-functions/{id}", tool: "getSustainmentFunction", idArg: "id", idIsUuid: true, summary: "One function with its definition document and what publishing still needs" },
+  { method: "PATCH", path: "/sustainment-functions/{id}", tool: "updateSustainmentFunction", idArg: "id", idIsUuid: true, summary: "Change a draft function's name, differences or definition document" },
+  { method: "PUT", path: "/sustainment-functions/{id}/status", tool: "setSustainmentFunctionStatus", idArg: "id", idIsUuid: true, summary: "Publish a function, or take it back to a draft" },
 ];
 
-const NOT_FOUND_NOUN: Record<string, string> = { getInitiative: "Initiative", getObject: "Object" };
+const NOT_FOUND_NOUN: Record<string, string> = {
+  getInitiative: "Initiative", getObject: "Object", createSustainmentFunction: "Sustainment",
+  getSustainmentFunction: "Function", updateSustainmentFunction: "Function", setSustainmentFunctionStatus: "Function",
+};
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -380,7 +389,7 @@ export function openApiDocument(serverUrl: string): Record<string, unknown> {
     info: {
       title: "Clayware API",
       version: "0.1.0",
-      description: "Read and write the Clayware board as the person who issued the token. Reads: " +
+      description: "Read and write the Clayware board, and Sustainments' function definitions, as the person who issued the token. Reads: " +
         `${EXTERNAL_READ_TOOLS.length} routes; writes: ${EXTERNAL_WRITE_TOOLS.length} routes. ` +
         "Deletes and bulk changes are not offered.",
     },

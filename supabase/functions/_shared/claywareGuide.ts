@@ -43,7 +43,7 @@ export const GUIDE_PRINCIPLES = `# Clayware の考え方
 | Sustainment | 会社の資源を正しく保つ | 会社ごとに作る業務アプリ（経理・CRM など）。中に請求・経費などの機能を持つ |
 
 - Strategy と Execution が仕事を管理する単位。Vision と Portfolio は目的・前提・意思決定・成功条件を持ち、担当や進捗は持たない。担当・期限・進捗・依存は Execution 側で扱う。
-- Sustainment は Strategy・Execution とは結び付けない別のアプリで、人との接点は Inbox だけ。今は Sustainment を作ってレールに並べるところまでで、中の機能はまだない。Table・ファイル・Team・Calendar は Sustainment ではなく、どの仕事でも使う道具。
+- Sustainment は Strategy・Execution とは結び付けない別のアプリで、人との接点は Inbox だけ。中の機能（請求・経費など）は、それぞれが定義書（sustainment/v0：誰が何のために使うか〈intent〉と、things・commitments・facts・matches・norms・time・intake・approvals の節ごとの行）を持つ。listSustainments で一覧し、createSustainment / createSustainmentFunction で作り、updateSustainmentFunction で下書きの定義書を書き、getSustainmentFunction で読み戻し、setSustainmentFunctionStatus で公開する。器（Clayware）には形だけを置き、会社の業務の中身（科目・税率・承認の段階・締め日など）は定義書の行に書く。定義書を動かす仕組みはまだなく、今は書いて確かめて公開するところまで。Table・ファイル・Team・Calendar は Sustainment ではなく、どの仕事でも使う道具。
 - Element を作るときは、何のためにあるか（Strategy の成功条件・前提・意思決定の intent id）を basisIntentIds に渡す。Strategy が変わったとき、影響を受ける Element を見つけるのに使う。
 - Object は入れ子にしない。一つの Element を複数の Object に属させるときは linkElementToObject を使う。
 - 顧客・候補・問い合わせのような外の世界のものは Object ではなく Table の行に置く。分類は Table、文章はファイル、仕事のやり方はハーネスに置く。

@@ -22,6 +22,8 @@
 | GET | `/workers` | 担当にできる Worker | `elementId` `objectId` `domainId` |
 | GET | `/initiatives` | 見える Portfolio | `parentId` `status` |
 | GET | `/initiatives/{id}` | Portfolio の意図と、実行する Object | — |
+| GET | `/sustainments` | Sustainment と、その機能の名前・状態 | `spaceId` |
+| GET | `/sustainment-functions/{id}` | 機能の定義書（`sustainment/v0`）と、公開の前に書き足すこと（`publishGaps`） | — |
 | POST | `/elements` | Element を作る（201） | `objectId` `title`（必須） `description` `status` `priority` `type` `due_date` `labels` `assigneeWorkerIds` `basisIntentIds` |
 | PATCH | `/elements/{id}` | Element を更新する | `title` `description` `status` `priority` `type` `due_date`（`null` で解除） `estimated_hours` `labels` |
 | POST | `/elements/{id}/comments` | コメントする（201） | `body`（必須） |
@@ -32,6 +34,10 @@
 | POST | `/elements/{id}/claim` | 着手を宣言する（lease を取る） | `branch` `session` |
 | POST | `/elements/{id}/release` | lease を返す | `session` |
 | POST | `/elements/{id}/progress` | 計画・進捗を報告する（201） | `title`（必須） `detail` `steps` `session` |
+| POST | `/sustainments` | Sustainment を作る（201） | `spaceId` `name`（必須） `description` |
+| POST | `/sustainments/{id}/functions` | 機能を下書きとして足す（201） | `name`（必須） `differences` `intent` `sections` |
+| PATCH | `/sustainment-functions/{id}` | 下書きの機能を書き換える。`sections` は渡した節だけを置き換える | `name` `differences` `intent` `sections` |
+| PUT | `/sustainment-functions/{id}/status` | 公開する（`published`）、下書きに戻す（`draft`）。公開は定義書が揃っているときだけ | `status`（必須） |
 | POST | `/elements/{id}/outcome` | 作業を締めくくる（201） | `outcome`（必須。`completed / partial / blocked`） `summary`（必須） `message`（必須） `session` |
 
 `{id}` は Element なら UUID か display_id（`ELE_PLT-006` など）、Object・Portfolio・Sub-element は UUID。GET の入力はクエリ文字列、それ以外は JSON の本文で渡す。`null` を渡せるのは `due_date`・`estimated_hours`・`description`（消す）だけ。ステータスは `backlog / todo / in_progress / review / done / blocked / cancelled`、優先度は `urgent / high / medium / low`、日付は `YYYY-MM-DD`。
