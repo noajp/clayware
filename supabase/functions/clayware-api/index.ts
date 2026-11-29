@@ -27,7 +27,8 @@ import { apiActorLabel, apiPath, openApiDocument, planRequest, ROUTES, toRespons
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, content-type, x-clayware-client",
+  // apikey and x-client-info: supabase-js's functions.invoke adds them.
+  "Access-Control-Allow-Headers": "authorization, content-type, x-clayware-client, apikey, x-client-info",
   "Access-Control-Allow-Methods": "GET, POST, PATCH, PUT, OPTIONS",
   "Access-Control-Expose-Headers": "www-authenticate",
 };

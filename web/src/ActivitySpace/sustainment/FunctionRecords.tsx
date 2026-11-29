@@ -27,7 +27,41 @@ export type RecordView = {
   evidence?: { file?: { name?: string }; unsure?: { field: string; why?: string }[]; needs_check?: boolean } | null;
   confirmed: { at: string; source: string; agent: string | null; note: string | null } | null;
   reversed: { at: string; source: string; agent: string | null; note: string | null } | null;
+  /** The steps of its type's approval confirmed so far. */
+  steps?: { step: number; at: string; source: string; agent: string | null; note: string | null }[];
 };
+
+/** One step of a record's approval, as the panel lists it. */
+export type StepLine = {
+  n: number; label: string | null; role: string | null; workers: number; ai: boolean;
+  done: { at: string; source: string; agent: string | null } | null;
+};
+
+/** Pure. A record's approval, step by step: who confirms each, which are
+ *  done, and the next one — or null when its type has no approval (one
+ *  confirmation makes it definite). */
+export function approvalProgress(def: FunctionDefinition, view: Pick<RecordView, 'type' | 'steps'> & { stage?: Stage }): { lines: StepLine[]; next: number | null } | null {
+  const approval = (def.approvals ?? []).find((a) => a.type === view.type);
+  if (!approval || approval.steps.length === 0) return null;
+  const done = new Map((view.steps ?? []).map((st) => [st.step, st]));
+  const lines: StepLine[] = approval.steps.map((st, i) => {
+    const d = done.get(i + 1);
+    return {
+      n: i + 1, label: st.label ?? null, role: st.role ?? null, workers: st.workers?.length ?? 0, ai: !!st.ai,
+      done: d ? { at: d.at, source: d.source, agent: d.agent } : null,
+    };
+  });
+  // A record already definite (confirmed before the approval had these
+  // steps, or under fewer) waits on no one, whatever is left undone.
+  const next = view.stage && view.stage !== 'claim' ? null : lines.find((l) => !l.done)?.n ?? null;
+  return { lines, next };
+}
+
+/** Pure. Whether a claim read out of a file has fields a person must
+ *  check against it. */
+export function needsCheck(view: Pick<RecordView, 'evidence'>): boolean {
+  return !!view.evidence?.needs_check || (view.evidence?.unsure ?? []).length > 0;
+}
 
 /** Pure. How a field's value reads in a cell: money and quantities with
  *  their currency or unit, yes / no, a list joined, nothing as an empty cell. */
@@ -100,6 +134,27 @@ export function typeForRecord(types: TypeDef[], key: string | null, sample: Reco
 }
 
 /** Pure. Who confirmed or cancelled a record, in one line. */
+/** Pure. Who confirms an approval step, in a few words. */
+export function whoLine(l: Pick<StepLine, 'role' | 'workers' | 'ai'>, t: (s: string, v?: Record<string, string>) => string): string {
+  // The ledger lets the role's members and the named people both confirm.
+  const parts = [
+    l.role === 'owner' ? t('Space owners') : l.role === 'member' ? t('Space members') : null,
+    l.workers > 0 ? t('{count} named people', { count: String(l.workers) }) : null,
+  ].filter(Boolean) as string[];
+  const who = parts.length ? parts.join(', ') : t('Anyone who may confirm');
+  return l.ai ? `${who} ${t('(Clay when sure)')}` : who;
+}
+
+/** A claim whose reading left fields for a person to check. */
+function CheckChip() {
+  const { t } = useI18n();
+  return (
+    <span className="ml-2 inline-flex h-[18px] items-center rounded-full border border-[var(--element-status-review)] px-1.5 align-middle text-[11px] text-[var(--element-status-review-text)]">
+      {t('Needs a check')}
+    </span>
+  );
+}
+
 function actorLine(source: LedgerRow['source'], agent: string | null, t: (s: string, v?: Record<string, string>) => string): string {
   if (source === 'person') return t('By a person');
   return agent ? t('By {agent}', { agent }) : t('By AI');
@@ -165,6 +220,7 @@ export function RecordTable({ type, views, intakes, selectedId, onSelect, empty,
                     onClick={(e) => { e.stopPropagation(); onSelect(v.id); }}
                     title={originLine(v, intakes, t)}>
                     {recordTitle(type, v, t)}
+                    {v.stage === 'claim' && needsCheck(v) && <CheckChip />}
                   </button>
                 </td>
                 {columns.map((c) => (
@@ -182,14 +238,17 @@ export function RecordTable({ type, views, intakes, selectedId, onSelect, empty,
 
 const ACTION_WORD: Record<LedgerRow['action'], string> = { assert: 'Recorded', confirm: 'Confirmed', reverse: 'Cancelled' };
 
-export function RecordPanel({ view, rows, def, busy, onConfirm, onCancel, onClose }: {
+export function RecordPanel({ view, rows, def, busy, onConfirm, onCancel, onClose, bare = false }: {
   view: RecordView;
   rows: LedgerRow[];
   def: FunctionDefinition;
   busy: boolean;
   onConfirm: () => Promise<void>;
   onCancel: (note: string) => Promise<void>;
-  onClose: () => void;
+  /** Absent where the panel is the page (the Inbox), not a side column. */
+  onClose?: () => void;
+  /** Drawn without its own frame, inside a page that has one. */
+  bare?: boolean;
 }) {
   const { t } = useI18n();
   const type = typeForRecord(def.types, view.type, view.fields);
@@ -203,17 +262,18 @@ export function RecordPanel({ view, rows, def, busy, onConfirm, onCancel, onClos
     }
   };
   const open = view.stage === 'claim' && view.current;
+  const approval = approvalProgress(def, view);
   const history = historyOf(rows, view.id);
 
   return (
-    <section aria-label={t('Record')} className="rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-raised)] p-4 text-[13px]">
+    <section aria-label={t('Record')} className={bare ? 'text-[13px]' : 'rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-raised)] p-4 text-[13px]'}>
       <div className="flex items-start gap-2">
         <span className="mt-0.5 shrink-0"><StageMark stage={view.stage} /></span>
         <div className="min-w-0 flex-1">
           <h2 className="truncate text-[14px] font-semibold text-foreground">{recordTitle(type, view, t)}</h2>
           <p className="break-words text-[12px] text-muted-foreground">{t(STAGE_WORD[view.stage])} · {originLine(view, def.intakes, t)}</p>
         </div>
-        <Button type="button" variant="ghost" size="icon-sm" className="shrink-0" aria-label={t('Close')} onClick={onClose}><X size={14} /></Button>
+        {onClose && <Button type="button" variant="ghost" size="icon-sm" className="shrink-0" aria-label={t('Close')} onClick={onClose}><X size={14} /></Button>}
       </div>
 
       <dl className="mt-3 grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-x-3 gap-y-1.5">
@@ -265,13 +325,39 @@ export function RecordPanel({ view, rows, def, busy, onConfirm, onCancel, onClos
           ) : (
             <div className="flex gap-2">
               <Button type="button" variant="primary" size="sm" disabled={busy}
-                onClick={() => void run(onConfirm)}>{t('Confirm this record')}</Button>
+                onClick={() => void run(onConfirm)}>
+                {approval && approval.lines.length > 1 && approval.next
+                  ? t('Confirm step {n} of {total}', { n: String(approval.next), total: String(approval.lines.length) })
+                  : t('Confirm this record')}
+              </Button>
               <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={() => setCancelling(true)}>{t('Cancel it…')}</Button>
             </div>
           )}
         </div>
       )}
       {failure && <p role="alert" className="mt-2 text-[var(--status-danger)]">{failure}</p>}
+
+      {approval && (
+        <>
+          <h3 className="mt-4 text-[12px] font-semibold text-foreground">{t('Approval')}</h3>
+          <ol className="mt-1 flex flex-col gap-1">
+            {approval.lines.map((l) => (
+              <li key={l.n} className="flex items-baseline gap-2 text-[12px]">
+                <span className="shrink-0"><StageMark stage={l.done ? 'confirmed' : 'claim'} size={12} /></span>
+                <span className="min-w-0 flex-1">
+                  <span className="text-foreground">{l.label || t('Step {n}', { n: String(l.n) })}</span>
+                  <span className="text-muted-foreground"> · {whoLine(l, t)}</span>
+                </span>
+                <span className="shrink-0 text-muted-foreground">
+                  {l.done ? `${actorLine(l.done.source as LedgerRow['source'], l.done.agent, t)} · ${formatElementDate(l.done.at) ?? ''}`
+                    : view.stage !== 'claim' ? '—'
+                    : l.n === approval.next ? t('Waiting') : t('Comes later')}
+                </span>
+              </li>
+            ))}
+          </ol>
+        </>
+      )}
 
       <h3 className="mt-4 text-[12px] font-semibold text-foreground">{t('History')}</h3>
       <ol className="mt-1 flex flex-col gap-1">
