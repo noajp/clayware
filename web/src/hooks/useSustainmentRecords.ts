@@ -19,8 +19,9 @@ const EMPTY: LedgerRow[] = [];
 
 async function fetchRecords(functionId: string, signal?: AbortSignal): Promise<LedgerRow[]> {
   const rows: LedgerRow[] = [];
-  // Pages of 1000 (the API's cap), in the order recorded.
-  for (let from = 0; ; from += 1000) {
+  // In the order recorded, page after page until one comes back empty: the
+  // server may cap a page below what is asked, so a short page is not the end.
+  for (let from = 0; ; ) {
     let query = supabase.from('sustainment_records').select(SELECT)
       .eq('function_id', functionId).order('seq', { ascending: true }).range(from, from + 999);
     if (signal) query = query.abortSignal(signal);
@@ -29,8 +30,9 @@ async function fetchRecords(functionId: string, signal?: AbortSignal): Promise<L
       if (isMissingTable(error)) return [];
       throw error;
     }
-    rows.push(...((data ?? []) as unknown as LedgerRow[]));
-    if (!data || data.length < 1000) return rows;
+    if (!data || data.length === 0) return rows;
+    rows.push(...(data as unknown as LedgerRow[]));
+    from += data.length;
   }
 }
 

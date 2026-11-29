@@ -72,6 +72,28 @@ function originLine(view: Pick<RecordView, 'source' | 'intake' | 'agent'>, intak
   return t('Entered by a person');
 }
 
+/** Pure. Why the ledger refused a person's confirm or cancel, as a message
+ *  key the page translates (the database answers in its own English; the
+ *  tools say the same in ledgerRefusal). */
+export function refusalKey(error: unknown): string {
+  const e = (error ?? {}) as { message?: string; code?: string };
+  const message = e.message ?? '';
+  if (e.code === '23505' || /already confirmed/.test(message)) return 'Someone already confirmed or cancelled this record.';
+  if (/has been reversed/.test(message)) return 'This record was already cancelled.';
+  if (/is a draft/.test(message)) return 'This function is a draft again, so its records cannot change now.';
+  if (e.code === '42501' || /row-level security/.test(message)) return 'You cannot write to this Space’s ledger.';
+  return "Couldn't save";
+}
+
+/** Pure. The type a record is read with: its definition's, or — for a type
+ *  taken out of the definition after records were kept — one made from the
+ *  record's own values, so no record goes unseen. */
+export function typeForRecord(types: TypeDef[], key: string | null, sample: Record<string, unknown> | undefined): TypeDef {
+  const found = types.find((x) => x.key === key);
+  if (found) return found;
+  return { key: key ?? '', label: key ?? '', kind: '', fields: Object.keys(sample ?? {}).map((k) => ({ key: k, type: 'text' })) };
+}
+
 /** Pure. Who confirmed or cancelled a record, in one line. */
 function actorLine(source: LedgerRow['source'], agent: string | null, t: (s: string, v?: Record<string, string>) => string): string {
   if (source === 'person') return t('By a person');
@@ -165,14 +187,14 @@ export function RecordPanel({ view, rows, def, busy, onConfirm, onCancel, onClos
   onClose: () => void;
 }) {
   const { t } = useI18n();
-  const type = def.types.find((x) => x.key === view.type);
+  const type = typeForRecord(def.types, view.type, view.fields);
   const [cancelling, setCancelling] = useState(false);
   const [note, setNote] = useState('');
   const [failure, setFailure] = useState<string | null>(null);
   const run = async (work: () => Promise<void>) => {
     setFailure(null);
     try { await work(); setCancelling(false); setNote(''); } catch (e) {
-      setFailure(t(e instanceof Error ? e.message : (e as { message?: string } | null)?.message ?? "Couldn't save"));
+      setFailure(t(refusalKey(e)));
     }
   };
   const open = view.stage === 'claim' && view.current;
@@ -205,6 +227,9 @@ export function RecordPanel({ view, rows, def, busy, onConfirm, onCancel, onClos
         )}
       </dl>
       {view.note && <p className="mt-2 whitespace-pre-wrap text-muted-foreground">{view.note}</p>}
+      {view.stage === 'claim' && !view.current && (
+        <p className="mt-2 text-muted-foreground">{t('A newer claim replaced this one. Open it from the list.')}</p>
+      )}
 
       {open && (
         <div className="mt-4 flex flex-col gap-2">

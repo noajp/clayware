@@ -18,7 +18,7 @@ import {
 } from '@/Function/sustainment/definition';
 import type { FunctionPatch } from '@/hooks/useSustainmentFunctions';
 import type { SustainmentFunction } from '@/types/database';
-import { RecordPanel, RecordTable, type RecordView } from './FunctionRecords';
+import { RecordPanel, RecordTable, typeForRecord, type RecordView } from './FunctionRecords';
 import { SectionLines } from './SectionLines';
 
 // One function's page: its name and what it is for, then three tabs. To
@@ -147,7 +147,12 @@ export function FunctionPage({ fn, onUpdate, onRemove }: {
         <div className="flex flex-col gap-6">
           {records.error && <p role="alert" className="text-[13px] text-[var(--status-danger)]">{t('Could not load the records. Try again.')}</p>}
           {def.types.length === 0 && <p className="text-[13px] text-muted-foreground">{t('This function keeps no types yet. Add them to its definition.')}</p>}
-          {def.types.map((type) => {
+          {[
+            ...def.types,
+            // Records of a type taken out of the definition stay in view.
+            ...[...new Set(views.map((v) => v.type).filter((k) => !def.types.some((x) => x.key === k)))]
+              .map((k) => typeForRecord(def.types, k, views.find((v) => v.type === k)?.fields)),
+          ].map((type) => {
             const rows = (shown === 'confirm' ? waiting : standing).filter((v) => v.type === type.key);
             const intake = def.intakes.find((i) => i.type === type.key);
             const empty = draft
@@ -157,7 +162,7 @@ export function FunctionPage({ fn, onUpdate, onRemove }: {
                 : intake ? t('No records yet. They come in through “{intake}”.', { intake: intake.label || intake.key }) : t('No records yet.');
             return (
               <section key={type.key} aria-label={type.label || type.key} className="min-w-0">
-                {def.types.length > 1 && <h2 className="mb-1 text-[13px] font-semibold text-foreground">{type.label || type.key}</h2>}
+                {(def.types.length > 1 || !def.types.includes(type)) && <h2 className="mb-1 text-[13px] font-semibold text-foreground">{type.label || type.key}</h2>}
                 <RecordTable type={type} views={rows} intakes={def.intakes} selectedId={selectedId}
                   onSelect={(id) => setSelectedId(id === selectedId ? null : id)} empty={records.loading ? t('Loading…') : empty}
                   narrow={!!selected} />
