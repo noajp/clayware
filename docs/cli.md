@@ -44,7 +44,7 @@ clayware confirm-sustainment-record <記録の UUID>
 - `--<項目> <値>`：項目は道具の入力の名前をハイフンにしたもの（`spaceId` → `--space-id`、`due_date` → `--due-date`）。型は道具の入力の定義に従って変換する
   - 数：`--limit 20`
   - 真偽：`--overdue-only`（真）、`--overdue-only=false` / `--no-overdue-only`（偽）
-  - 配列：`--labels a --labels b`、または `--labels '["a","b"]'`
+  - 配列：`--labels a --labels b`、または `--labels '["a","b"]'`。1 件ずつ続けて書いた分は足し合わさり、それより前の値（`--json` の配列を含む）は置き換わる
   - オブジェクト：JSON で `--sections '{"facts":["…"]}'`
   - `null`：`--due-date null`（API が null を受け付ける項目だけ）
 - `@path` はファイルの中身、`@-` は標準入力、`@@…` は `@` で始まる文字そのもの。CSV や定義書はファイルから渡す

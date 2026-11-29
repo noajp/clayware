@@ -152,6 +152,7 @@ export function buildRequest(route, argv, io = NO_IO) {
   const params = route.params;
   const byFlag = new Map(Object.keys(params).map((f) => [flagName(f), f]));
   const args = {};
+  const itemFlags = new Set();
   let id = null;
 
   for (const { name, value } of flags) {
@@ -160,6 +161,7 @@ export function buildRequest(route, argv, io = NO_IO) {
       const parsed = parseJson(value === '-' ? io.readStdin() : resolveText(value, io), '--json');
       if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new UsageError('--json must be a JSON object');
       Object.assign(args, parsed);
+      for (const k of Object.keys(parsed)) itemFlags.delete(k);
       continue;
     }
     if (GLOBAL_FLAGS.has(name)) continue;
@@ -179,7 +181,11 @@ export function buildRequest(route, argv, io = NO_IO) {
     }
     if (field === undefined) throw new UsageError(`Unknown option --${name} for ${commandName(route.tool)}`);
     const { value: v, append } = typedValue(field, params[field], raw, io);
-    args[field] = append && Array.isArray(args[field]) ? [...args[field], ...v] : v;
+    // Items given one at a time add up; anything else (including an array
+    // from --json before it) is replaced.
+    args[field] = append && itemFlags.has(field) ? [...args[field], ...v] : v;
+    if (append) itemFlags.add(field);
+    else itemFlags.delete(field);
   }
 
   if (route.idArg) {
@@ -363,7 +369,7 @@ export async function run(argv, { env, io, fetchImpl, stdout, stderr }) {
     return EXIT.ok;
   }
   if (!apiBase) return fail(EXIT.usage, 'Set CLAYWARE_API to the API base URL (docs/cli.md)');
-  if (!token) return fail(EXIT.auth, 'Set CLAYWARE_TOKEN to a personal access token (Settings › Customize)');
+  if (!token) return fail(EXIT.auth, 'Set CLAYWARE_TOKEN to a personal access token (Settings › API)');
 
   const http = httpRequest(apiBase, token, req);
   let res;

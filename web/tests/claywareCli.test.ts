@@ -151,6 +151,15 @@ describe('building a request', () => {
     expect(throughApi(req)).toMatchObject({ ok: true, call: { tool: 'updateSustainmentFunction' } });
   });
 
+  it('adds up items given one at a time, but replaces an array from --json', () => {
+    const create = route('create-element');
+    const base = ['--json', '{"objectId":"o","title":"t","labels":["a"]}'];
+    expect(JSON.parse(buildRequest(create, [...base, '--labels', 'b']).body).labels).toEqual(['b']);
+    expect(JSON.parse(buildRequest(create, [...base, '--labels', 'b', '--labels', 'c']).body).labels).toEqual(['b', 'c']);
+    expect(JSON.parse(buildRequest(create, ['--labels', 'b', ...base]).body).labels).toEqual(['a']);
+    expect(JSON.parse(buildRequest(create, [...base, '--labels', '["x"]', '--labels', 'y']).body).labels).toEqual(['y']);
+  });
+
   it('sends intake CSV from a file as text', () => {
     const intake = route('ingest-sustainment-records');
     expect(intake.params.csv?.type).toBe('string');
