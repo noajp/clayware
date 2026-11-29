@@ -37,10 +37,12 @@ export async function recordApprovalDecision(input: {
     state: input.state,
     note: input.note,
   });
-  // The decision is the end of the review: approved is Done, changes
-  // requested goes back to work, rejected is closed. The status change is
-  // what the board and the History line show (review → done comes back
-  // into the line; anything else is the request sent back or closed).
+  // The decision is the end of the review: approved is Done (the server
+  // does that with the approval, for an Element In Review or a decision
+  // Element), changes requested goes back to work, rejected is closed. The
+  // status change is what the board and the History line show (review →
+  // done comes back into the line; anything else is the request sent back
+  // or closed).
   const next = statusAfterDecision(input.status, input.state);
   if (next) await updateElement(input.elementId, { status: next });
   // The RPC tells the assignees, using the decision row written above.
