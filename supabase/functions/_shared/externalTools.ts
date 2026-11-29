@@ -84,6 +84,7 @@ export const EXTERNAL_WRITE_TOOLS = [
   "updateInitiative",
   "addIntent",
   "updateIntent",
+  "linkObjectToInitiative",
 ] as const;
 
 /** The tools above that run through the catalog (catalog.ts) as the external

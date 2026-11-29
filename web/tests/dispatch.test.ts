@@ -106,6 +106,12 @@ describe('the vessel loop', () => {
     expect(pick([row({ id: 'other', waitsOn: [null] })])).toEqual([]);
   });
 
+  it('lets a scenario run past a gap that waits on a blocked one', () => {
+    const waiting = gap({ id: 'gap2', waitsOn: ['blocked'] });
+    expect(pick([sim(), waiting])).toEqual(['sim']);
+    expect(pick([sim(), gap({ id: 'gap3', waitsOn: ['done'] })])).toEqual(['gap3']);
+  });
+
   it('runs one Element of the chain at a time, and holds only the scenario for open gaps', () => {
     const build = row({ id: 'build', labels: ['dispatch', 'build'] });
     const review = row({ id: 'rev', labels: ['dispatch', 'sim-review'] });

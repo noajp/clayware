@@ -101,7 +101,10 @@ export function pickDispatchable(rows, { running, slots, now }) {
   // A simulation waits for handed-over gaps still to be worked (todo or
   // in_progress; a blocked one waits on a person and does not hold the loop),
   // and for any other simulation being worked on (held or started here).
-  const gapsOpen = handed.some((r) => has(r, VESSEL_LABEL))
+  // A gap that waits on another not yet handed over cannot start, so it
+  // does not hold a new scenario back either: otherwise a gap waiting on a
+  // blocked one would hold the loop for good.
+  const gapsOpen = handed.some((r) => has(r, VESSEL_LABEL) && (r.waitsOn ?? []).every(handedOver))
   const held = (r) => !!r.claimed_by && !!r.claim_expires_at && Date.parse(r.claim_expires_at) > now
   const inChain = (r) => CHAIN_LABELS.some((l) => has(r, l))
   let simulating = handed.some((r) => inChain(r) && (held(r) || running.has(r.id)))

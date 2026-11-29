@@ -64,6 +64,7 @@ export const ROUTES: readonly Route[] = [
   { method: "GET", path: "/initiatives/{id}/execution", tool: "getInitiativeExecution", idArg: "id", idIsUuid: true, summary: "How an Initiative's work is going: its Objects and Elements by status" },
   { method: "POST", path: "/initiatives", tool: "createInitiative", creates: true, summary: "Create an Initiative (Portfolio) under a Vision, or under another Initiative" },
   { method: "PATCH", path: "/initiatives/{id}", tool: "updateInitiative", idArg: "id", idIsUuid: true, summary: "Change an Initiative's name, purpose or stage" },
+  { method: "POST", path: "/initiatives/{id}/objects", tool: "linkObjectToInitiative", idArg: "initiativeId", idIsUuid: true, summary: "Link an Object to an Initiative, so its Elements can rest on the Initiative's intents" },
   { method: "POST", path: "/initiatives/{id}/intents", tool: "addIntent", idArg: "initiativeId", idIsUuid: true, creates: true, summary: "Add a success condition, assumption or decision to an Initiative" },
   { method: "PATCH", path: "/intents/{id}", tool: "updateIntent", idArg: "id", idIsUuid: true, summary: "Update an Initiative's intent (initiativeId in the body), e.g. a success condition's actual value" },
   { method: "GET", path: "/sustainments", tool: "listSustainments", summary: "Sustainments (a company's business apps) with their functions" },
@@ -86,7 +87,7 @@ const NOT_FOUND_NOUN: Record<string, string> = {
   getSustainmentFunction: "Function", updateSustainmentFunction: "Function", setSustainmentFunctionStatus: "Function",
   listSustainmentRecords: "Function", assertSustainmentRecord: "Function", ingestSustainmentRecords: "Function",
   getSustainmentRecordHistory: "Record", confirmSustainmentRecord: "Record", reverseSustainmentRecord: "Record", correctSustainmentRecord: "Record",
-  readNote: "Note", writeNote: "Note", getInitiativeExecution: "Initiative", updateInitiative: "Initiative", addIntent: "Initiative", updateIntent: "Intent",
+  readNote: "Note", writeNote: "Note", getInitiativeExecution: "Initiative", updateInitiative: "Initiative", addIntent: "Initiative", updateIntent: "Intent", linkObjectToInitiative: "Initiative",
 };
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

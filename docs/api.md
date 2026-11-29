@@ -52,6 +52,7 @@
 | GET | `/initiatives/{id}/execution` | Portfolio の実行の様子（Object と Element のステータス） | — |
 | POST | `/initiatives` | Portfolio を作る（201）。最上位は `visionId` の Vision に属し、`parentId` なら子になる | `name`（必須） `visionId` `parentId` `spaceId` `description` `domainIds` |
 | PATCH | `/initiatives/{id}` | Portfolio の名前・目的・段階を変える | `name` `description` ほか |
+| POST | `/initiatives/{id}/objects` | Object を Portfolio に結び付ける（その Object の Element が Portfolio の意図を根拠にできる） | `objectId`（必須） |
 | POST | `/initiatives/{id}/intents` | 成功条件・前提・意思決定を足す（201） | `kind` `title`（必須） `note` `targetValue` `unit` `direction` `horizon` |
 | PATCH | `/intents/{id}` | 意図を更新する（成功条件の実績など） | `initiativeId`（必須） `actualValue` `status` `note` ほか |
 | GET | `/notes` | Note（Notebook の一覧、その中身、Object に結び付いた Note） | `parentId` `objectId` `query` |
