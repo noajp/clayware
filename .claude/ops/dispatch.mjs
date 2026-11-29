@@ -224,7 +224,9 @@ function prepareWorktree(name) {
     // A directory whose .git is gone would let git walk up to the primary
     // checkout; never move that one.
     if (realpathOr(git('rev-parse', '--show-toplevel')) !== realpathOr(dir)) {
-      console.log(`KEPT      ${name} — not a worktree of its own, started as it is`)
+      // A session there would run its git commands on the primary checkout.
+      console.log(`SKIPPED   ${name} — ${dir} is not a worktree of its own; remove it and the Element starts next pass`)
+      return null
     } else {
       const state = { dirty: git('status', '--porcelain') !== '', ahead: Number(git('rev-list', '--count', 'origin/main..HEAD')) }
       if (canRefreshWorktree(state)) {
@@ -234,7 +236,8 @@ function prepareWorktree(name) {
         // The earlier attempt's branch holds no commit of its own; drop it so
         // the retry can cut the same name from today's main (-d refuses if it
         // somehow does hold one).
-        if (branch) { try { git('branch', '-q', '-d', branch) } catch { /* kept */ } }
+        // Only a branch a dispatched session cut (claude/…), never main or a person's.
+        if (branch.startsWith('claude/')) { try { git('branch', '-q', '-d', branch) } catch { /* kept */ } }
       } else console.log(`KEPT      ${name} — it holds work of its own (${state.dirty ? 'uncommitted changes' : `${state.ahead} commits`}), started as it is`)
     }
   }
@@ -251,6 +254,7 @@ function start(el, db, logKey, dryRun) {
   console.log(`START     ${el.display_id ?? el.id} ${el.title} → ${name}${dryRun ? ' (dry run)' : ''}`)
   if (dryRun) return
   const dir = prepareWorktree(name)
+  if (!dir) return
   const prompt = implementPrompt(el, readFileSync(join(REPO, '.claude/ops/prompts', promptFileFor(el)), 'utf8'))
   const log = createWriteStream(join(tmpdir(), `dev-loop-${logKey}-${name}.log`), { flags: 'a' })
   const child = spawn('claude', [
