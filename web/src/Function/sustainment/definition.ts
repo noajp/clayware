@@ -194,8 +194,9 @@ export interface ApprovalStep {
   role?: string;
   /** Workers (people with an account) who may confirm it, by id. */
   workers?: string[];
-  /** Clay may confirm this step itself, when the claim keeps the rules and
-   *  it is sure; what it does not confirm waits on the people above. */
+  /** Clay, working for someone the step names, may confirm it, when the
+   *  claim keeps the rules and it is sure; what it does not confirm waits
+   *  on the people above. */
   ai?: boolean;
 }
 

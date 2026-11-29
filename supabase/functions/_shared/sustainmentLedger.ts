@@ -510,7 +510,7 @@ export const LEDGER_WRITE_TOOLS: ToolDef[] = [
   },
   {
     name: "confirmSustainmentRecord",
-    description: "主張を確定する。確定は新しい記録として足され、誰の権限で・いつ・どの道具で（AI として）したかを持つ。型に確認の流れ（定義書の approvals）があれば、次の段階を確定する。AI が確定できるのは ai: true の段階だけで、主張が規範どおりで確信があるときに使う。それ以外の段階は確定する人の Inbox に確認待ちが出ているので、その人が画面で確定する。打ち消された主張と、確定済みの主張は確定できない。",
+    description: "主張を確定する。確定は新しい記録として足され、誰の権限で・いつ・どの道具で（AI として）したかを持つ。型に確認の流れ（定義書の approvals）があれば、次の段階を確定する。AI が確定できるのは ai: true の段階で、接続した本人がその段階を確定できる人のときだけ。主張が規範どおりで確信があるときに使う。それ以外の段階は確定する人の Inbox に確認待ちが出ているので、その人が画面で確定する。打ち消された主張と、確定済みの主張は確定できない。",
     input_schema: {
       type: "object",
       properties: { id: { type: "string", description: "主張の UUID" }, note: { type: "string", description: "確定の根拠" } },
@@ -561,6 +561,7 @@ export function ledgerRefusal(message: string, code?: string): string {
     [/already confirmed/, "その主張はすでに確定しています。"],
     [/confirmed by a person, not an AI/, "この段階は、定義書の確認の流れで人が確定することになっています。AI は確定できません。確定する人の Inbox に確認待ちが出ています。"],
     [/not one of the people who confirm/, "定義書の確認の流れで、この段階を確定できる人ではありません。"],
+    [/confirmed an earlier step/, "前の段階を確定した人は、次の段階を確定できません。次の段階の人が確定します。"],
     [/not a claim of this function/, "対象が、この機能の主張（assert）ではありません。"],
     [/not in the published definition/, "型が、公開済みの定義書にありません。"],
     [/not a field of type/, "型にない項目があります。"],

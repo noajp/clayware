@@ -12,9 +12,10 @@
 --    the claim, so two people confirming at once cannot both take one
 --    step; the unique index on (claim, step) holds it besides. A type with
 --    no approval keeps one confirmation by any member, as before.
--- 2. Who may confirm a step is held for every writer: a person's
---    confirmation (source person) must come from someone the step names;
---    an AI's (source ai) only at a step the definition gives to Clay.
+-- 2. Who may confirm a step is held for every writer: a confirmation must
+--    come from someone the step names, or an AI working on that person's
+--    authority (source ai) at a step the definition gives to Clay. A
+--    person who confirmed one step does not confirm the next as well.
 --    The refusal says so in words the screen and the tools translate.
 -- 3. When a claim of an approved type comes in, or a step of it is
 --    confirmed, the next step's people get a 'sustainment_review'
@@ -52,7 +53,7 @@ begin
     returns setof uuid language sql stable security definer set search_path = public as $f$
       select m.user_id from public.activity_space_members m
        where m.activity_space_id = p_space
-         and (p_step->>'role' = 'member' or (p_step->>'role' = 'owner' and m.role = 'owner'))
+         and ((p_step->>'role' = 'member' and m.role <> 'viewer') or (p_step->>'role' = 'owner' and m.role = 'owner'))
       union
       select m.user_id from public.workers w
         join public.activity_space_members m on m.activity_space_id = p_space and m.user_id = w.user_id
@@ -158,7 +159,9 @@ begin
           end if;
           v_approval := alcon_internal.sustainment_approval_of(v_fn.definition, v_target_type);
           if v_approval is null then
-            new.step := 1;
+            -- No approval (or one taken out after a step was confirmed):
+            -- the next confirmation, by any member, is the last.
+            new.step := v_done + 1;
             new.final := true;
           else
             -- A claim part-way through when the approval was published
@@ -167,16 +170,24 @@ begin
             v_step := v_approval->'steps'->least(v_done, v_steps - 1);
             new.step := v_done + 1;
             new.final := (v_done + 1 >= v_steps);
-            if new.source = 'ai' then
-              if coalesce(v_step->'ai', 'false'::jsonb) <> 'true'::jsonb then
-                raise exception 'Step % of approval "%" is confirmed by a person, not an AI.', v_done + 1, v_approval->>'key'
-                  using errcode = '42501';
-              end if;
+            -- An AI confirms on the authority of the person it works for,
+            -- so it too must be working for someone the step names.
+            if new.source = 'ai' and coalesce(v_step->'ai', 'false'::jsonb) <> 'true'::jsonb then
+              raise exception 'Step % of approval "%" is confirmed by a person, not an AI.', v_done + 1, v_approval->>'key'
+                using errcode = '42501';
             elsif new.recorded_by is null or not exists (
               select 1 from alcon_internal.sustainment_step_people(v_fn.activity_space_id, v_step) as p(user_id)
                where p.user_id = new.recorded_by
             ) then
               raise exception 'You are not one of the people who confirm step % of approval "%".', v_done + 1, v_approval->>'key'
+                using errcode = '42501';
+            elsif new.source = 'person' and exists (
+              select 1 from public.sustainment_records r
+               where r.target_id = new.target_id and r.action = 'confirm'
+                 and r.source = 'person' and r.recorded_by = new.recorded_by
+            ) then
+              -- Steps are there so that more than one person looks.
+              raise exception 'You confirmed an earlier step of this claim; step % of approval "%" is someone else''s.', v_done + 1, v_approval->>'key'
                 using errcode = '42501';
             end if;
           end if;

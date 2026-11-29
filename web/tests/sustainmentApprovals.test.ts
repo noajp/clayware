@@ -131,6 +131,10 @@ describe('the ledger’s refusals', () => {
     expect(SUSTAINMENT_TRANSLATIONS.ja[key]).toBeDefined();
     expect(ledger.ledgerRefusal(notNamed.message, notNamed.code)).toMatch(/確定できる人ではありません/);
     expect(ledger.ledgerRefusal(notAi.message, notAi.code)).toMatch(/AI は確定できません/);
+    const twice = { code: '42501', message: 'You confirmed an earlier step of this claim; step 2 of approval "overtime_flow" is someone else\'s.' };
+    expect(refusalKey(twice)).toBe('You confirmed an earlier step of this record; the next step is someone else’s.');
+    expect(SUSTAINMENT_TRANSLATIONS.ja[refusalKey(twice)]).toBeDefined();
+    expect(ledger.ledgerRefusal(twice.message, twice.code)).toMatch(/次の段階を確定できません/);
   });
 });
 

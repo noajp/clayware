@@ -85,6 +85,7 @@ export function refusalKey(error: unknown): string {
   if (/has been reversed/.test(message)) return 'This record was already cancelled.';
   if (/is a draft/.test(message)) return 'This function is a draft again, so its records cannot change now.';
   if (/not one of the people who confirm/.test(message)) return 'The definition’s approval does not name you for this step, so you cannot confirm it.';
+  if (/confirmed an earlier step/.test(message)) return 'You confirmed an earlier step of this record; the next step is someone else’s.';
   if (e.code === '42501' || /row-level security/.test(message)) return 'You cannot write to this Space’s ledger.';
   return "Couldn't save";
 }
