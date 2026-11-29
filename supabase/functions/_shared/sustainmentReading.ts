@@ -389,7 +389,12 @@ export async function runReadingTool(
 
     if (!deps.apiKey) return { ok: false, error: "このサーバーでは AI の読み取りが設定されていません（ANTHROPIC_API_KEY）" };
     const { data: budget, error: budgetError } = await db.rpc("sustainment_ai_budget", { p_space_id: fn.spaceId });
-    if (budgetError) throw budgetError;
+    if (budgetError) {
+      if ((budgetError as { code?: string }).code === "42501") {
+        return { ok: false, error: "ファイルを AI で読めるのは、この Space のメンバー（viewer を除く）だけです。Domain だけのメンバーは読めません" };
+      }
+      throw budgetError;
+    }
     const b = budget as { budget_usd: number | string; spent_usd: number | string } | null;
     if (!b || Number(b.spent_usd) >= Number(b.budget_usd)) {
       return { ok: false, error: "この Space の今月の AI の予算を使い切っているため、読み取りません。Space の owner が設定で予算を上げられます" };

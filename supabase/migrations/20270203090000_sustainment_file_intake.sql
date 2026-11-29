@@ -11,12 +11,15 @@
 --    counts against the Space's monthly AI budget
 --    (activity_spaces.ai_monthly_budget_usd) with agent runs and the Note's
 --    AI. Written and read only through the two functions below.
--- 4. sustainment_ai_budget(space): the month's budget and spend, for a
---    member of the Space. record_sustainment_ai_usage(function, model,
---    cost): adds a row as the caller, for a function in a Space they belong
---    to. The tools run with the caller's JWT, so the caller states the cost;
---    one call is capped at what one reading can cost (1 USD), so a member
---    can only use up their own Space's budget sooner, never another's.
+-- 4. sustainment_ai_budget(space): the month's budget and spend.
+--    record_sustainment_ai_usage(function, model, cost): adds a row as the
+--    caller. Both only for the Space's own members (activity_space_members,
+--    not a viewer, not a guest through a Domain): the people who may spend
+--    its AI at all. The reading asks the budget before the model, so anyone
+--    else is refused before anything is spent. The tools run with the
+--    caller's JWT, so the caller states the cost; one call is capped at what
+--    one reading can cost (1 USD), and such a member can already spend the
+--    budget by reading files for real.
 --    run-agent, note-ai and strategy-gap count these rows too.
 --
 -- Guarded: preview branches replay this on an empty database.
@@ -24,6 +27,7 @@
 do $$
 begin
   if to_regclass('public.sustainment_records') is null
+     or to_regclass('public.activity_space_members') is null
      or to_regclass('public.agent_runs') is null
      or to_regclass('public.note_ai_usage') is null
      or to_regprocedure('public.is_activity_space_member(uuid)') is null then
@@ -100,8 +104,11 @@ begin
       v_spent numeric;
       v_extra numeric;
     begin
-      if (select auth.uid()) is null or not public.is_activity_space_member(p_space_id) then
-        raise exception 'Not a member of this Space.' using errcode = '42501';
+      if (select auth.uid()) is null or not exists (
+        select 1 from public.activity_space_members m
+        where m.activity_space_id = p_space_id and m.user_id = (select auth.uid()) and m.role <> 'viewer'
+      ) then
+        raise exception 'Only a member of this Space who may work in it spends its AI budget.' using errcode = '42501';
       end if;
       select coalesce(s.ai_monthly_budget_usd, 20) into v_budget from public.activity_spaces s where s.id = p_space_id;
       select coalesce((select sum(cost_usd) from public.agent_runs where activity_space_id = p_space_id and created_at >= v_since), 0)
@@ -128,7 +135,10 @@ begin
     begin
       if (select auth.uid()) is null then raise exception 'Not authenticated'; end if;
       select f.activity_space_id into v_space from public.sustainment_functions f where f.id = p_function_id;
-      if v_space is null or not public.is_activity_space_member(v_space) then
+      if v_space is null or not exists (
+        select 1 from public.activity_space_members m
+        where m.activity_space_id = v_space and m.user_id = (select auth.uid()) and m.role <> 'viewer'
+      ) then
         raise exception 'The function does not exist, or you cannot see it.' using errcode = '42501';
       end if;
       insert into public.sustainment_ai_usage (activity_space_id, function_id, user_id, model, cost_usd)
