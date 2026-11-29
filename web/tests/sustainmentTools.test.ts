@@ -205,6 +205,8 @@ describe('writing a definition and reading it back, without a browser', () => {
 
     expect(() => tools.applyDefinitionInput(back.data.definition, { norms: [{ expr: 'true' }] })).toThrow(/key/);
     expect(() => tools.applyDefinitionInput(back.data.definition, { types: {} })).toThrow(/配列/);
+    expect(() => tools.applyDefinitionInput(back.data.definition, { types: [{ key: 't', kind: 'party', fields: [{ type: 'text' }] }] }))
+      .toThrow(/fields\[0\] は key/);
   });
 
   it('creates initial functions with the Sustainment, their definitions checked as createSustainmentFunction checks one', async () => {

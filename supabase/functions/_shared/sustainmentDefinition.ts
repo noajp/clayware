@@ -178,8 +178,10 @@ function readValue(raw: unknown): NormValue | undefined {
   const amount = typeof obj.amount === 'number' ? exact(obj.amount)
     : typeof obj.amount === 'string' ? obj.amount.trim() : undefined;
   if (amount === undefined) return undefined;
-  if (typeof obj.currency === 'string') return { amount, currency: obj.currency.trim() };
-  if (typeof obj.unit === 'string') return { amount, unit: obj.unit.trim() };
+  // A currency or unit that is not text is kept as an empty one, so the
+  // check reports it instead of the amount quietly losing it.
+  if (obj.currency !== undefined) return { amount, currency: typeof obj.currency === 'string' ? obj.currency.trim() : '' };
+  if (obj.unit !== undefined) return { amount, unit: typeof obj.unit === 'string' ? obj.unit.trim() : '' };
   return { amount };
 }
 
@@ -344,7 +346,14 @@ export function definitionErrors(def: FunctionDefinition): DefinitionGap[] {
       for (const key of normKeys) if (!types.has(key)) scope.set(key, { k: 'norm', key });
       if (on) for (const f of on.fields) scope.set(f.key, fieldBinding(f, types));
       const used = new Set<string>();
-      checkExpr(parsed.expr, scope, types, used, (message, values) => add(message, { rule, ...values }));
+      try {
+        checkExpr(parsed.expr, scope, types, used, (message, values) => add(message, { rule, ...values }));
+      } catch (e) {
+        // A long chain such as `a + a + …` is deep without nesting; the
+        // check says so rather than failing the save that reads it.
+        if (!(e instanceof RangeError)) throw e;
+        add('The expression of rule “{rule}” is too long a chain to check; split it into rules.', { rule });
+      }
       const edges = refersTo.get(rule) ?? new Set<string>();
       for (const u of used) edges.add(u);
       refersTo.set(rule, edges);
@@ -420,10 +429,13 @@ function checkExpr(
       for (const a of expr.args) walk(a);
       return VALUE;
     }
-    case 'index':
-      walk(expr.operand);
+    case 'index': {
+      // One item of a type's records is a record of that type, so the
+      // fields read from it are checked too.
+      const list = walk(expr.operand);
       walk(expr.index);
-      return VALUE;
+      return list.k === 'collection' ? { k: 'record', type: list.type } : VALUE;
+    }
     case 'list':
       for (const item of expr.items) walk(item);
       return VALUE;
@@ -545,7 +557,7 @@ const RESERVED_WORDS = new Set([
 const IDENT = /^[A-Za-z_][A-Za-z0-9_]*$/;
 
 /** A name an expression can use: a CEL identifier that is not reserved. */
-export function isIdentifier(name: string): boolean {
+function isIdentifier(name: string): boolean {
   return IDENT.test(name) && !RESERVED_WORDS.has(name);
 }
 
@@ -677,8 +689,15 @@ class Parser {
   private unary = (): Expr => {
     const t = this.peek();
     if (t.t === 'op' && (t.value === '!' || t.value === '-')) {
+      // Each `!` or `-` is a level too, so a long run of them stays within
+      // the nesting limit the check can walk.
+      if (++this.depth > MAX_EXPRESSION_DEPTH) throw new Stop(`The expression nests more than ${MAX_EXPRESSION_DEPTH} levels.`, t.at);
       this.i++;
-      return { k: 'unary', op: t.value, operand: this.unary(), at: t.at };
+      try {
+        return { k: 'unary', op: t.value, operand: this.unary(), at: t.at };
+      } finally {
+        this.depth--;
+      }
     }
     return this.member();
   };

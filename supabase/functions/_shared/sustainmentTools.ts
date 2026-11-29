@@ -227,9 +227,16 @@ export function applyDefinitionInput(
     const raw = input[list];
     if (raw === undefined) continue;
     if (!Array.isArray(raw)) throw new Error(`${list} は配列で渡してください`);
+    const needKey = (row: unknown, at: string): Record<string, unknown> => {
+      const obj = row && typeof row === "object" && !Array.isArray(row) ? row as Record<string, unknown> : null;
+      if (!obj || typeof obj.key !== "string" || !obj.key.trim()) throw new Error(`${at} は key を持つオブジェクトで渡してください`);
+      return obj;
+    };
     raw.forEach((row, i) => {
-      const key = row && typeof row === "object" && !Array.isArray(row) ? (row as Record<string, unknown>).key : undefined;
-      if (typeof key !== "string" || !key.trim()) throw new Error(`${list}[${i}] は key を持つオブジェクトで渡してください`);
+      const obj = needKey(row, `${list}[${i}]`);
+      if (list !== "types" || obj.fields === undefined) return;
+      if (!Array.isArray(obj.fields)) throw new Error(`${list}[${i}].fields は配列で渡してください`);
+      obj.fields.forEach((f, j) => needKey(f, `${list}[${i}].fields[${j}]`));
     });
     def = { ...def, [list]: readDefinition({ [list]: raw })[list] };
   }

@@ -166,6 +166,22 @@ describe('typed definition', () => {
     expect(asText.norms[0].value).toEqual({ amount: '9007199254740993', currency: 'JPY' });
     expect(definitionErrors(asText)).toEqual([]);
   });
+
+  it('reports a currency that is not text instead of dropping it', () => {
+    const def = readDefinition({ ...HOUSEHOLD, norms: [{ key: 'cap', value: { amount: '1', currency: 840 }, version: 1 }] });
+    expect(definitionErrors(def).map(gapText)).toEqual(['Rule “cap” has a currency that is not a three-letter code.']);
+  });
+
+  it('checks a field read from one item of a type', () => {
+    const def = readDefinition({ ...HOUSEHOLD, norms: [{ key: 'first', expr: 'purchase[0].shop == 1', version: 1 }] });
+    expect(definitionErrors(def).map(gapText)).toEqual(['Rule “first” uses “purchase.shop”, which is not a field of purchase.']);
+  });
+
+  it('keeps long runs and chains within what the check can walk', () => {
+    expect(parseExpression(`${'!'.repeat(1990)}true`)).toMatchObject({ ok: false, error: expect.stringMatching(/nests more than/) });
+    const chain = readDefinition({ ...HOUSEHOLD, norms: [{ key: 'sum', expr: Array(999).fill('1').join('+'), version: 1 }] });
+    expect(() => definitionErrors(chain)).not.toThrow();
+  });
 });
 
 describe('parseExpression', () => {
