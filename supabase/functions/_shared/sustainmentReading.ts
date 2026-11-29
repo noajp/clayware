@@ -425,10 +425,12 @@ export async function runReadingTool(
       needs_check: claim.unsure.length > 0,
     };
     const occurredOn = typeof occurred === "string" ? occurred.slice(0, 10) : null;
-    // The definition's rules fill and check what was read, as for any claim.
-    const ruled = await rulesForClaim(db, functionId, fn.definition, type, claim.fields, occurredOn);
-    if (ruled.refused.length) {
-      return { ok: false, error: `${file.name} は読めましたが、規範に反するため入れていません。\n${ruled.refused.map((o) => `- ${brokenText(o)}`).join("\n")}` };
+    // The definition's rules fill and check what was read, as for any claim;
+    // a reference read as a name is tied to the record it names first.
+    const ruled = await rulesForClaim(db, functionId, fn.definition, type, claim.fields, occurredOn, null, { resolveNames: true });
+    if (ruled.refused.length || ruled.problems.length) {
+      const lines = [...ruled.refused.map((o) => brokenText(o)), ...ruled.problems];
+      return { ok: false, error: `${file.name} は読めましたが、規範・参照・対応に合わないため入れていません。\n${lines.map((l) => `- ${l}`).join("\n")}` };
     }
     const record: NewRecord = {
       action: "assert", source: "intake", type_key: type.key, fields: ruled.fields,
