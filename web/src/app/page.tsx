@@ -510,8 +510,8 @@ function WorkspaceContent({
   // When collapsed, the sidebar can still be peeked as a floating overlay
   // (via the strip's reveal button) instead of pinning it back into flow.
   const [sidebarOverlay, setSidebarOverlay] = useState(false);
-  // A phone's width: Clay's conversation list goes into the drawer with the
-  // rail instead of standing beside the chat.
+  // A phone's width: no tool list stands beside the screen it opens (Clay's
+  // goes into the drawer, the Inbox shows its list or its reader).
   const [phone, setPhone] = useState(
     () => typeof window !== 'undefined' && window.innerWidth < SIDEBAR_PHONE_WIDTH,
   );
@@ -963,7 +963,7 @@ function WorkspaceContent({
             {!createType && (
               <ModePanel activeView={activeTab.activeView} navigation={activeTab.navigation}
                 onNavigate={handleSidebarNavigate} onViewChange={handleSidebarViewChange}
-                drawer={phone} drawerOpen={sidebarOverlay} onCloseDrawer={() => setSidebarOverlay(false)} />
+                phone={phone} drawerOpen={sidebarOverlay} onCloseDrawer={() => setSidebarOverlay(false)} />
             )}
             <div className="flex-1 min-w-0 flex flex-col overflow-hidden">
             {createType ? (

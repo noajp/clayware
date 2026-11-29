@@ -1429,6 +1429,7 @@ const APP_MESSAGES: Record<string, Row> = {
   'Delete Space "{name}"? This can\'t be undone.': ['Space「{name}」を削除しますか？元に戻せません。', 'Space “{name}”을(를) 삭제할까요? 되돌릴 수 없습니다.', 'Supprimer le Space « {name} » ? Action irréversible.', '¿Eliminar el Space «{name}»? No se puede deshacer.'],
   'Folder: {name}': ['フォルダ：{name}', '폴더: {name}', 'Dossier : {name}', 'Carpeta: {name}'],
   'Search folders': ['フォルダを検索', '폴더 검색', 'Rechercher des dossiers', 'Buscar carpetas'],
+  'Back to Inbox': ['Inbox に戻る', 'Inbox로 돌아가기', 'Retour à la boîte de réception', 'Volver a la bandeja de entrada'],
   'People: {shown} of {all} shown': ['メンバー：{all} 人中 {shown} 人を表示', '사람: {all}명 중 {shown}명 표시', 'Personnes : {shown} sur {all} affichées', 'Personas: {shown} de {all} visibles'],
   'Choose a date': ['日付を選ぶ', '날짜 선택', 'Choisir une date', 'Elegir una fecha'],
   // Microsoft sign-in (integration-oauth's Microsoft provider) and an

@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useMemo, useState } from 'react';
-import { Archive, Check, Inbox } from '@/ui/icons';
+import { Archive, ArrowLeft, Check, Inbox } from '@/ui/icons';
 import { ElementDetailView } from '@/ActivitySpace/execution/element/ElementDetailView';
 import { useI18n } from '@/Function/i18n/I18nProvider';
 import { readableBody } from './inboxRow';
@@ -80,14 +80,25 @@ export function InboxView({ onNavigate, onViewChange }: InboxViewProps) {
 
   return (
     <div className="flex h-full min-h-0 flex-col bg-card">
-      <header className="gloss-bar flex h-12 flex-shrink-0 items-center gap-2 overflow-hidden bg-card px-4">
+      <header className="gloss-bar flex h-12 flex-shrink-0 items-center gap-2 overflow-hidden bg-card px-4 max-md:pl-2">
+        {/* On a phone the list is not beside the reader: this leads back to it. */}
+        <Button variant="ghost" size="icon-sm" className="md:hidden" onClick={() => selectInboxNotification(null)}
+          title={t('Back to Inbox')} aria-label={t('Back to Inbox')}>
+          <ArrowLeft size={15} />
+        </Button>
         <span className="min-w-0 flex-1 truncate text-[13px] text-muted-foreground">
           {selected.actor_name && <span className="font-medium text-foreground">{selected.actor_name}</span>}
           {selected.actor_name && ' · '}
           <time dateTime={selected.created_at}>{new Date(selected.created_at).toLocaleString(locale)}</time>
         </span>
-        <Button variant="secondary" onClick={() => void toggleRead(selected)}><Check size={14} />{t(selected.is_read ? 'Mark as unread' : 'Mark as read')}</Button>
-        <Button variant="secondary" onClick={() => void archive(selected)}><Archive size={14} />{t('Archive')}</Button>
+        {/* On a phone the two keep their icons only, so who and when stay readable. */}
+        <Button variant="secondary" className="max-md:size-8 max-md:px-0" onClick={() => void toggleRead(selected)}
+          aria-label={t(selected.is_read ? 'Mark as unread' : 'Mark as read')}>
+          <Check size={14} /><span className="max-md:hidden">{t(selected.is_read ? 'Mark as unread' : 'Mark as read')}</span>
+        </Button>
+        <Button variant="secondary" className="max-md:size-8 max-md:px-0" onClick={() => void archive(selected)} aria-label={t('Archive')}>
+          <Archive size={14} /><span className="max-md:hidden">{t('Archive')}</span>
+        </Button>
       </header>
       {elementId ? detail?.element ? (
         <ElementDetailView
@@ -108,7 +119,7 @@ export function InboxView({ onNavigate, onViewChange }: InboxViewProps) {
         // should not mean opening another notification to read it. On a
         // narrow pane the work follows the question instead.
         <div className="flex min-h-0 flex-1 flex-col overflow-auto xl:flex-row xl:overflow-hidden">
-          <article className="w-full shrink-0 px-8 py-10 xl:min-w-0 xl:flex-1 xl:shrink xl:overflow-auto">
+          <article className="w-full shrink-0 px-8 py-10 max-md:px-4 max-md:py-6 xl:min-w-0 xl:flex-1 xl:shrink xl:overflow-auto">
             <div className="mx-auto w-full max-w-3xl">
               <QuestionTicketInboxCard key={selected.question_ticket_id} ticketId={selected.question_ticket_id}
                 // The list and this pane re-read which questions still wait.
@@ -137,29 +148,29 @@ export function InboxView({ onNavigate, onViewChange }: InboxViewProps) {
           )}
         </div>
       ) : selected.agent_action_id ? (
-        <article className="mx-auto w-full max-w-3xl overflow-auto px-8 py-10">
+        <article className="mx-auto w-full max-w-3xl overflow-auto px-8 py-10 max-md:px-4 max-md:py-6">
           <CopilotApprovalInboxCard key={selected.agent_action_id} actionId={selected.agent_action_id} />
         </article>
       ) : selected.workflow_approval_id ? (
-        <article className="mx-auto w-full max-w-3xl overflow-auto px-8 py-10">
+        <article className="mx-auto w-full max-w-3xl overflow-auto px-8 py-10 max-md:px-4 max-md:py-6">
           <WorkflowApprovalCard key={selected.workflow_approval_id} approvalId={selected.workflow_approval_id} />
         </article>
       ) : selected.integration_draft_id ? (
-        <article className="mx-auto w-full max-w-3xl overflow-auto px-8 py-10">
+        <article className="mx-auto w-full max-w-3xl overflow-auto px-8 py-10 max-md:px-4 max-md:py-6">
           <DraftReviewInboxCard key={selected.integration_draft_id} draftId={selected.integration_draft_id} title={selected.title} body={selected.body} />
         </article>
       ) : selected.promotion_draft_id ? (
-        <article className="mx-auto w-full max-w-3xl overflow-auto px-8 py-10">
+        <article className="mx-auto w-full max-w-3xl overflow-auto px-8 py-10 max-md:px-4 max-md:py-6">
           <PromotionReviewInboxCard key={selected.promotion_draft_id} draftId={selected.promotion_draft_id} title={selected.title} body={selected.body} />
         </article>
       ) : selected.kind === 'heartbeat' ? (
-        <article className="mx-auto w-full max-w-3xl overflow-auto px-8 py-10">
+        <article className="mx-auto w-full max-w-3xl overflow-auto px-8 py-10 max-md:px-4 max-md:py-6">
           <HeartbeatInboxCard key={selected.id} runId={selected.agent_run_id ?? null} title={selected.title} body={selected.body} />
         </article>
       ) : selected.kind === 'invite' ? (
         <InvitationNotice key={selected.id} invitationId={selected.invitation_id ?? null} title={selected.title} />
       ) : (
-        <article className="mx-auto w-full max-w-3xl overflow-auto px-8 py-10">
+        <article className="mx-auto w-full max-w-3xl overflow-auto px-8 py-10 max-md:px-4 max-md:py-6">
           <h1 className="text-2xl font-semibold">{selected.title}</h1>
           <p className="mt-6 whitespace-pre-wrap text-[15px] leading-7 text-foreground/90">{readableBody(selected.body, t)}</p>
         </article>
@@ -174,7 +185,7 @@ function InvitationNotice({ invitationId, title }: { invitationId: string | null
   const { t } = useI18n();
   const { invitation, loading } = useInvitation(invitationId);
   return (
-    <article className="mx-auto w-full max-w-3xl overflow-auto px-8 py-10">
+    <article className="mx-auto w-full max-w-3xl overflow-auto px-8 py-10 max-md:px-4 max-md:py-6">
       {invitation ? (
         <InvitationCard invitation={invitation} />
       ) : (

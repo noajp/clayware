@@ -71,8 +71,11 @@ export function PageHeader({
                 </button>
               ) : (
                 <span
-                  className={`flex max-w-[260px] shrink-0 items-center gap-1.5 truncate px-1.5 py-1 [&_svg]:shrink-0 ${
-                    last ? 'text-[13px] font-semibold text-foreground' : 'text-[13px] font-medium text-muted-foreground'
+                  // The last crumb gives way when the row runs out of room (a
+                  // phone), so it ends in an ellipsis instead of running under
+                  // the actions on the right.
+                  className={`flex max-w-[260px] items-center gap-1.5 truncate px-1.5 py-1 [&_svg]:shrink-0 ${
+                    last ? 'min-w-0 text-[13px] font-semibold text-foreground' : 'shrink-0 text-[13px] font-medium text-muted-foreground'
                   }`}
                 >
                   {c.icon && <span className="text-muted-foreground">{c.icon}</span>}
