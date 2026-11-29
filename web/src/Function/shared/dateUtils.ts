@@ -152,6 +152,13 @@ export function formatDateOnly(
   return parseDateOnly(value)?.toLocaleDateString(locale, options) ?? null;
 }
 
+/** A calendar day (yyyy-MM-dd) in the viewer's language, with its year
+ *  ("Apr 12, 1985"): a record's birth date or issue date is read across
+ *  years. Null when missing or malformed. */
+export function formatCalendarDay(value: string | null | undefined): string | null {
+  return formatDateOnly(value, viewerDateLocale(), { year: 'numeric', month: 'short', day: 'numeric' });
+}
+
 /** A due date as the local calendar day it names (a date-only column, never
  *  `new Date('yyyy-MM-dd')`, which is UTC midnight and lands on the wrong day
  *  on one side of Greenwich). */

@@ -1,0 +1,99 @@
+// The Sustainment ledger read back for the app: which claims stand, which
+// were confirmed or cancelled, and each record's history. A copy of the
+// reading half of supabase/functions/_shared/sustainmentLedger.ts (types,
+// claimViews, historyOf), so the screen and the tools read one ledger the
+// same way; web/tests/sustainmentLedgerScreen.test.ts checks the two agree.
+
+export type RecordAction = 'assert' | 'confirm' | 'reverse';
+export type RecordSource = 'person' | 'ai' | 'intake';
+export type Stage = 'claim' | 'confirmed' | 'reversed';
+
+/** A row as the table stores it. */
+export interface LedgerRow {
+  id: string; seq: number; function_id: string; function_published_at: string;
+  action: RecordAction; type_key: string | null; kind: string | null; fields: Record<string, unknown> | null;
+  target_id: string | null; source: RecordSource; intake_key: string | null; row_key: string | null;
+  occurred_on: string | null; recorded_at: string; recorded_by: string | null; agent: string | null; note: string | null;
+}
+
+const actOf = (r: LedgerRow) => ({ id: r.id, at: r.recorded_at, by: r.recorded_by, source: r.source, agent: r.agent, note: r.note });
+
+/**
+ * Pure. Each claim with what the records that point at it say: confirmed
+ * or reversed (by whom, when, through what), and the claims restating it.
+ *
+ * A claim is `current` when it is what the ledger now says about its
+ * thing: not reversed; not restated by a claim whose line goes on (one not
+ * reversed, or reversed and then corrected); and not left behind by its
+ * own target's reversal — a claim restating a record before that record
+ * was reversed (an AI's draft over a row someone then corrected) is
+ * stale, while the correction's new record, recorded after the reversal,
+ * is not. So a row, an AI's draft over it and a correction of either leave
+ * exactly one current claim.
+ */
+export function claimViews(rows: readonly LedgerRow[]) {
+  const confirm = new Map<string, LedgerRow>();
+  const reverse = new Map<string, LedgerRow>();
+  const restated = new Map<string, LedgerRow[]>();
+  const byId = new Map(rows.map((r) => [r.id, r]));
+  for (const r of rows) {
+    if (!r.target_id) continue;
+    if (r.action === 'confirm') confirm.set(r.target_id, r);
+    else if (r.action === 'reverse') reverse.set(r.target_id, r);
+    else restated.set(r.target_id, [...(restated.get(r.target_id) ?? []), r]);
+  }
+  /** Not left behind by a reversal above it. */
+  const upMemo = new Map<string, boolean>();
+  const validUp = (r: LedgerRow, depth = 0): boolean => {
+    if (!r.target_id || depth > rows.length) return true;
+    const hit = upMemo.get(r.id);
+    if (hit !== undefined) return hit;
+    const t = byId.get(r.target_id);
+    const rev = t ? reverse.get(t.id) : undefined;
+    const ok = !t ? true : (!rev || r.seq > rev.seq) && validUp(t, depth + 1);
+    upMemo.set(r.id, ok);
+    return ok;
+  };
+  /** The line through this claim goes on: it stands, or a correction after its reversal carries on. */
+  const downMemo = new Map<string, boolean>();
+  const carriesOn = (r: LedgerRow, depth = 0): boolean => {
+    const hit = downMemo.get(r.id);
+    if (hit !== undefined) return hit;
+    const rev = reverse.get(r.id);
+    const ok = !rev || (depth <= rows.length && (restated.get(r.id) ?? []).some((y) => y.seq > rev.seq && carriesOn(y, depth + 1)));
+    downMemo.set(r.id, ok);
+    return ok;
+  };
+  return rows.filter((r) => r.action === 'assert').map((r) => {
+    const c = confirm.get(r.id);
+    const x = reverse.get(r.id);
+    const by = restated.get(r.id) ?? [];
+    const stage: Stage = x ? 'reversed' : c ? 'confirmed' : 'claim';
+    return {
+      id: r.id, seq: r.seq, type: r.type_key, kind: r.kind, fields: r.fields ?? {}, stage,
+      current: !x && validUp(r) && !by.some((b) => carriesOn(b)),
+      source: r.source, intake: r.intake_key, rowKey: r.row_key, occurredOn: r.occurred_on,
+      recordedAt: r.recorded_at, recordedBy: r.recorded_by, agent: r.agent, note: r.note,
+      definitionPublishedAt: r.function_published_at,
+      restates: r.target_id, restatedBy: by.map((b) => b.id),
+      confirmed: c ? actOf(c) : null, reversed: x ? actOf(x) : null,
+    };
+  });
+}
+
+/** Pure. Every record about the same thing as `id`, in the order recorded:
+ *  the first claim it restates back to, the claims restating it, and each
+ *  one's confirmation and reversal. */
+export function historyOf(rows: readonly LedgerRow[], id: string): LedgerRow[] {
+  const byId = new Map(rows.map((r) => [r.id, r]));
+  let root = byId.get(id);
+  if (!root) return [];
+  if (root.action !== 'assert' && root.target_id) root = byId.get(root.target_id) ?? root;
+  for (let guard = 0; root.target_id && guard < rows.length; guard++) root = byId.get(root.target_id) ?? root;
+  const keep = new Set([root.id]);
+  for (let grew = true; grew; ) {
+    grew = false;
+    for (const r of rows) if (!keep.has(r.id) && r.target_id && keep.has(r.target_id)) { keep.add(r.id); grew = true; }
+  }
+  return rows.filter((r) => keep.has(r.id)).sort((a, b) => a.seq - b.seq);
+}

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Button } from '@/ui/button';
 import { Textarea } from '@/ui/textarea';
 import { Box } from '@/ui/icons';
@@ -10,17 +10,32 @@ import { ElementProgressMark } from '@/Function/shared/ElementProgressMark';
 import { DetailPage, PageHead } from '@/Function/shared/PageHead';
 import { formatElementDate } from '@/Function/shared/dateUtils';
 import { ItemIcon } from '@/Function/shared/itemIcon/ItemIcon';
+import { ViewTabs } from '@/Function/shared/ViewTabs';
+import { claimViews } from '@/Function/sustainment/ledger';
+import { useSustainmentRecords } from '@/hooks/useSustainmentRecords';
 import {
-  DEFINITION_SECTIONS, SECTION_META, publishGaps, readDefinition, withSection, type DefinitionGap, type FunctionStatus,
+  DEFINITION_SECTIONS, SECTION_META, publishGaps, readDefinition, withSection, type DefinitionGap, type DefinitionSection, type FunctionStatus,
 } from '@/Function/sustainment/definition';
 import type { FunctionPatch } from '@/hooks/useSustainmentFunctions';
 import type { SustainmentFunction } from '@/types/database';
+import { RecordPanel, RecordTable, type RecordView } from './FunctionRecords';
 import { SectionLines } from './SectionLines';
 
-// One function's page: its name and what it is for, then its definition,
-// section by section. A draft is edited in place. Publishing checks that
-// the definition says enough, and a published function is read-only until
-// it is taken back to a draft.
+// One function's page: its name and what it is for, then three tabs. To
+// confirm and Ledger are the function at work — the claims waiting for a
+// person, and what stands — drawn from the definition's types, so the page
+// is a working screen the moment the function is published (a draft shows
+// the same tables, empty, with what publishing starts). Definition is how
+// it works, section by section in the order work flows through it: where
+// records come in, what they are, the rules, the dates, who confirms. A
+// draft is edited in place. Publishing checks that the definition says
+// enough, and a published function is read-only until it is taken back to
+// a draft.
+
+type Tab = 'confirm' | 'ledger' | 'definition';
+
+/** The definition's sections in the order work flows through them. */
+const WORK_ORDER: DefinitionSection[] = ['intake', 'things', 'facts', 'commitments', 'matches', 'norms', 'time', 'approvals'];
 
 /** Draft or Published, as the mark every status uses and its word. */
 export function FunctionStatusMark({ status, size = 14 }: { status: FunctionStatus; size?: number }) {
@@ -41,6 +56,17 @@ export function FunctionPage({ fn, onUpdate, onRemove }: {
   const [failure, setFailure] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [differences, setDifferences] = useState(fn.differences ?? '');
+  const records = useSustainmentRecords(fn.id, !draft);
+  const views: RecordView[] = useMemo(() => claimViews(records.rows) as RecordView[], [records.rows]);
+  const waiting = views.filter((v) => v.stage === 'claim' && v.current);
+  const standing = views.filter((v) => v.current && v.stage !== 'reversed');
+  const [tab, setTab] = useState<Tab | null>(null);
+  // Until a tab is chosen: a draft opens on its definition, a published
+  // function on what waits for a person — always, so the page does not
+  // jump to another tab when its records arrive.
+  const shown: Tab = tab ?? (draft ? 'definition' : 'confirm');
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const selected = selectedId ? views.find((v) => v.id === selectedId) ?? null : null;
   const [seenDifferences, setSeenDifferences] = useState(fn.differences ?? '');
   if ((fn.differences ?? '') !== seenDifferences) {
     setSeenDifferences(fn.differences ?? '');
@@ -64,6 +90,11 @@ export function FunctionPage({ fn, onUpdate, onRemove }: {
 
   return (
     <DetailPage
+      rail={selected && shown !== 'definition' ? (
+        <RecordPanel key={selected.id} view={selected} rows={records.rows} def={def} busy={records.busy}
+          onConfirm={() => records.confirm(selected.id)} onCancel={(note) => records.cancel(selected.id, note)}
+          onClose={() => setSelectedId(null)} />
+      ) : undefined}
       head={
         <PageHead
           icon={<ItemIcon icon={fn.icon} size={20} fallback={<Box size={20} />} />}
@@ -103,6 +134,40 @@ export function FunctionPage({ fn, onUpdate, onRemove }: {
         </div>
       )}
 
+      <div className="-ml-[19px]">
+        <ViewTabs<Tab> label={t('Views of this function')} active={shown} onSelect={(id) => { setTab(id); setSelectedId(null); }}
+          tabs={[
+            { id: 'confirm', label: waiting.length ? t('To confirm · {count}', { count: waiting.length }) : t('To confirm') },
+            { id: 'ledger', label: t('Ledger') },
+            { id: 'definition', label: t('Definition') },
+          ]} />
+      </div>
+
+      {shown !== 'definition' && (
+        <div className="flex flex-col gap-6">
+          {records.error && <p role="alert" className="text-[13px] text-[var(--status-danger)]">{t('Could not load the records. Try again.')}</p>}
+          {def.types.length === 0 && <p className="text-[13px] text-muted-foreground">{t('This function keeps no types yet. Add them to its definition.')}</p>}
+          {def.types.map((type) => {
+            const rows = (shown === 'confirm' ? waiting : standing).filter((v) => v.type === type.key);
+            const intake = def.intakes.find((i) => i.type === type.key);
+            const empty = draft
+              ? t('Publish this function to start keeping records.')
+              : shown === 'confirm'
+                ? t('Nothing waits for you to confirm.')
+                : intake ? t('No records yet. They come in through “{intake}”.', { intake: intake.label || intake.key }) : t('No records yet.');
+            return (
+              <section key={type.key} aria-label={type.label || type.key} className="min-w-0">
+                {def.types.length > 1 && <h2 className="mb-1 text-[13px] font-semibold text-foreground">{type.label || type.key}</h2>}
+                <RecordTable type={type} views={rows} intakes={def.intakes} selectedId={selectedId}
+                  onSelect={(id) => setSelectedId(id === selectedId ? null : id)} empty={records.loading ? t('Loading…') : empty}
+                  narrow={!!selected} />
+              </section>
+            );
+          })}
+        </div>
+      )}
+
+      {shown === 'definition' && <>
       {/* Only a function that started from a template has something to differ from. */}
       {((draft && fn.template_key) || differences.trim()) && (
         <section aria-label={t('What differs for your company')}>
@@ -120,13 +185,16 @@ export function FunctionPage({ fn, onUpdate, onRemove }: {
         </section>
       )}
 
-      <div className="grid gap-x-10 gap-y-6 md:grid-cols-2">
-        {DEFINITION_SECTIONS.map((section) => {
+      {/* One column, top to bottom in the order work flows: the heading on
+          the left, its lines on the right (stacked on a narrow screen). */}
+      <div className="flex flex-col divide-y divide-[var(--border-subtle)]">
+        {WORK_ORDER.filter((section) => DEFINITION_SECTIONS.includes(section)).map((section) => {
           const meta = SECTION_META[section];
           // A published function shows only what it defines.
           if (!draft && def.sections[section].length === 0) return null;
           return (
-            <section key={section} aria-label={t(meta.label)} className="min-w-0">
+            <section key={section} aria-label={t(meta.label)}
+              className="grid min-w-0 gap-x-8 gap-y-1 py-3 first:pt-0 md:grid-cols-[200px_minmax(0,1fr)]">
               <SectionHeading label={t(meta.label)} hint={t(meta.hint)} />
               <SectionLines label={t(meta.label)} lines={def.sections[section]} readOnly={!draft}
                 onChange={(next) => void run(() => onUpdate({ definition: withSection(def, section, next) }))} />
@@ -134,6 +202,7 @@ export function FunctionPage({ fn, onUpdate, onRemove }: {
           );
         })}
       </div>
+      </>}
 
       <ConfirmDialog open={confirmDelete} title={t('Delete “{name}”?', { name: fn.name })}
         description={t('Its definition is removed for everyone in this Space. This cannot be undone.')}

@@ -6567,6 +6567,101 @@ export type Database = {
           },
         ]
       }
+      sustainment_records: {
+        Row: {
+          action: string
+          activity_space_id: string
+          agent: string | null
+          fields: Json | null
+          function_id: string
+          function_published_at: string
+          id: string
+          intake_key: string | null
+          kind: string | null
+          note: string | null
+          occurred_on: string | null
+          recorded_at: string
+          recorded_by: string | null
+          row_key: string | null
+          seq: number
+          source: string
+          sustainment_id: string
+          target_id: string | null
+          type_key: string | null
+        }
+        Insert: {
+          action: string
+          activity_space_id: string
+          agent?: string | null
+          fields?: Json | null
+          function_id: string
+          function_published_at: string
+          id?: string
+          intake_key?: string | null
+          kind?: string | null
+          note?: string | null
+          occurred_on?: string | null
+          recorded_at?: string
+          recorded_by?: string | null
+          row_key?: string | null
+          seq?: number
+          source: string
+          sustainment_id: string
+          target_id?: string | null
+          type_key?: string | null
+        }
+        Update: {
+          action?: string
+          activity_space_id?: string
+          agent?: string | null
+          fields?: Json | null
+          function_id?: string
+          function_published_at?: string
+          id?: string
+          intake_key?: string | null
+          kind?: string | null
+          note?: string | null
+          occurred_on?: string | null
+          recorded_at?: string
+          recorded_by?: string | null
+          row_key?: string | null
+          seq?: number
+          source?: string
+          sustainment_id?: string
+          target_id?: string | null
+          type_key?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "sustainment_records_activity_space_id_fkey"
+            columns: ["activity_space_id"]
+            isOneToOne: false
+            referencedRelation: "activity_spaces"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "sustainment_records_function_id_fkey"
+            columns: ["function_id"]
+            isOneToOne: false
+            referencedRelation: "sustainment_functions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "sustainment_records_sustainment_id_fkey"
+            columns: ["sustainment_id"]
+            isOneToOne: false
+            referencedRelation: "sustainments"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "sustainment_records_target_id_fkey"
+            columns: ["target_id"]
+            isOneToOne: false
+            referencedRelation: "sustainment_records"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       sustainments: {
         Row: {
           activity_space_id: string
@@ -7804,6 +7899,10 @@ export type Database = {
     }
     Functions: {
       accept_asset: { Args: { p_asset_id: string }; Returns: undefined }
+      append_sustainment_records: {
+        Args: { p_agent?: string; p_function_id: string; p_records: Json }
+        Returns: Json
+      }
       activate_integration_draft: { Args: { p_draft_id: string }; Returns: string }
       activate_promotion_draft: { Args: { p_draft_id: string }; Returns: string }
       accept_unverifiable_promotion: { Args: { p_draft_id: string }; Returns: boolean }
