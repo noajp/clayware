@@ -3,7 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { isMissingTable } from '@/hooks/useSustainments';
 import type { LedgerRow } from '@/Function/sustainment/ledger';
-import { supabase } from '@/lib/supabase';
+import { supabase, supabaseProjectUrl } from '@/lib/supabase';
 import { useCurrentUserId } from '@/providers/authContext';
 import type { Json } from '@/types/supabase';
 
@@ -65,6 +65,34 @@ export function useSustainmentRecords(functionId: string | null, enabled = true)
     onSettled: () => qc.invalidateQueries({ queryKey: key }),
   });
 
+  // A file that arrived, read by the Sustainment's own AI into one claim:
+  // the same route the tools and the CLI take (clayware-api
+  // ingestSustainmentFile), so the reading, its budget and its checks are
+  // the server's, never the page's.
+  const read = useMutation({
+    meta: { silent: true },
+    mutationFn: async ({ intake, file }: { intake: string; file: File }) => {
+      if (!functionId) throw new Error('No function is open.');
+      if (file.size > MAX_FILE_BYTES) throw new Error('The file is too large to read here (3 MB at most).');
+      const base64 = await fileBase64(file);
+      // Only the session and the body: the API answers the headers it lists
+      // for its outside callers (clayware-api's CORS), not every header
+      // functions.invoke adds.
+      const { data: auth } = await supabase.auth.getSession();
+      const token = auth.session?.access_token;
+      if (!token) throw new Error('Sign in again to read a file.');
+      const res = await fetch(`${supabaseProjectUrl}/functions/v1/clayware-api/sustainment-functions/${functionId}/intake-file`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ intake, base64, name: file.name, ...(file.type ? { mimeType: file.type } : {}) }),
+      });
+      const body = (await res.json().catch(() => null)) as { data?: { id?: string | null }; error?: { message?: string } } | null;
+      if (!res.ok) throw new Error(body?.error?.message ?? `HTTP ${res.status}`);
+      return body?.data ?? null;
+    },
+    onSettled: () => qc.invalidateQueries({ queryKey: key }),
+  });
+
   return {
     rows: on ? query.data ?? EMPTY : EMPTY,
     loading: on && query.isLoading,
@@ -72,5 +100,37 @@ export function useSustainmentRecords(functionId: string | null, enabled = true)
     confirm: (id: string) => act.mutateAsync({ action: 'confirm', id }),
     cancel: (id: string, note?: string) => act.mutateAsync({ action: 'reverse', id, note }),
     busy: act.isPending,
+    readFile: (intake: string, file: File) => read.mutateAsync({ intake, file }),
+    reading: read.isPending,
   };
+}
+
+/** A request body of base64 grows by a third; the function gateway takes
+ *  about 4.5 MB, so a file stays under 3 MB. */
+const MAX_FILE_BYTES = 3 * 1024 * 1024;
+
+async function fileBase64(file: File): Promise<string> {
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  let text = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) text += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(text);
+}
+
+/** Which function and Sustainment a record belongs to: the Inbox knows a
+ *  claim only by its id. Null while unknown or when the record is not one
+ *  the person can see. */
+export function useSustainmentRecordHome(recordId: string | null) {
+  const userId = useCurrentUserId();
+  const query = useQuery({
+    queryKey: ['sustainment-record-home', userId, recordId],
+    enabled: Boolean(userId && recordId),
+    staleTime: 60_000,
+    queryFn: async ({ signal }) => {
+      const { data, error } = await supabase.from('sustainment_records').select('function_id, sustainment_id')
+        .eq('id', recordId!).abortSignal(signal).maybeSingle();
+      if (error) throw error;
+      return (data as { function_id: string; sustainment_id: string } | null) ?? null;
+    },
+  });
+  return { home: query.data ?? null, loading: query.isLoading, error: query.error };
 }

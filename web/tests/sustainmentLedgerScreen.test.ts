@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { claimViews, historyOf, type LedgerRow } from '@/Function/sustainment/ledger';
-import { refusalKey, typeForRecord } from '@/ActivitySpace/sustainment/FunctionRecords';
+import { approvalProgress, needsCheck, refusalKey, typeForRecord } from '@/ActivitySpace/sustainment/FunctionRecords';
+import type { FunctionDefinition } from '@/Function/sustainment/definition';
 
 // The screen reads the ledger with a copy of the tools' reading half
 // (supabase/functions/_shared/sustainmentLedger.ts). The two must agree, or
@@ -84,5 +85,29 @@ describe('what the screen says', () => {
     const type = typeForRecord([], 'old', { name: 'x', city: 'y' });
     expect(type.fields.map((f) => f.key)).toEqual(['name', 'city']);
     expect(typeForRecord([{ key: 'c', kind: 'party', fields: [] }], 'c', {}).kind).toBe('party');
+  });
+});
+
+describe('a record\'s approval and its check, on the screen', () => {
+  const def = {
+    types: [{ key: 'overtime', kind: 'fact', fields: [] }],
+    approvals: [{ key: 'ot', type: 'overtime', steps: [{ label: '上長', role: 'member' }, { label: '人事', workers: ['w1', 'w2'], ai: true }] }],
+  } as unknown as FunctionDefinition;
+
+  it('lists the steps, what is done and the next one', () => {
+    const none = approvalProgress(def, { type: 'overtime', steps: [] })!;
+    expect(none.next).toBe(1);
+    expect(none.lines.map((l) => [l.label, l.role, l.workers, l.ai])).toEqual([['上長', 'member', 0, false], ['人事', null, 2, true]]);
+    const first = approvalProgress(def, { type: 'overtime', steps: [{ step: 1, at: '2026-11-29T00:00:00Z', source: 'person', agent: null, note: null }] })!;
+    expect(first.next).toBe(2);
+    expect(first.lines[0].done?.source).toBe('person');
+    expect(approvalProgress(def, { type: 'other', steps: [] })).toBeNull();
+  });
+
+  it('marks a reading that left fields to check', () => {
+    expect(needsCheck({ evidence: { needs_check: true } })).toBe(true);
+    expect(needsCheck({ evidence: { unsure: [{ field: 'name' }] } })).toBe(true);
+    expect(needsCheck({ evidence: { needs_check: false, unsure: [] } })).toBe(false);
+    expect(needsCheck({ evidence: null })).toBe(false);
   });
 });

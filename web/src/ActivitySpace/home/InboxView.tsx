@@ -12,6 +12,7 @@ import { QuestionTicketInboxCard } from './QuestionTicketInboxCard';
 import { DraftReviewInboxCard } from '@/AIP/connectors/DraftReviewInboxCard';
 import { PromotionReviewInboxCard } from '@/AIP/harness/PromotionReviewInboxCard';
 import { HeartbeatInboxCard } from './HeartbeatInboxCard';
+import { SustainmentReviewInboxCard } from './SustainmentReviewInboxCard';
 import { useInvitation } from '@/Function/membership/invitations';
 import { Button } from '@/ui/button';
 import type { NavigationState } from '@/types/navigation';
@@ -164,6 +165,14 @@ export function InboxView({ onNavigate, onViewChange }: InboxViewProps) {
             </aside>
           )}
         </div>
+      ) : selected.kind === 'sustainment_review' && selected.sustainment_record_id ? (
+        <article className="mx-auto w-full max-w-3xl overflow-auto px-8 py-10 max-md:px-4 max-md:py-6">
+          <SustainmentReviewInboxCard key={selected.sustainment_record_id} recordId={selected.sustainment_record_id} title={selected.title}
+            onOpenFunction={(sustainmentId, functionId) => {
+              onNavigate?.({ sustainmentId, sustainmentFunctionId: functionId });
+              onViewChange?.('sustainment');
+            }} />
+        </article>
       ) : selected.agent_action_id ? (
         <article className="mx-auto w-full max-w-3xl overflow-auto px-8 py-10 max-md:px-4 max-md:py-6">
           <CopilotApprovalInboxCard key={selected.agent_action_id} actionId={selected.agent_action_id} />

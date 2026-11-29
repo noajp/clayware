@@ -18,6 +18,7 @@ import {
 } from '@/Function/sustainment/definition';
 import type { FunctionPatch } from '@/hooks/useSustainmentFunctions';
 import type { SustainmentFunction } from '@/types/database';
+import { ReadFileControl } from './ReadFileControl';
 import { RecordPanel, RecordTable, typeForRecord, type RecordView } from './FunctionRecords';
 import { SectionLines } from './SectionLines';
 
@@ -140,7 +141,15 @@ export function FunctionPage({ fn, onUpdate, onRemove }: {
             { id: 'confirm', label: waiting.length ? t('To confirm · {count}', { count: waiting.length }) : t('To confirm') },
             { id: 'ledger', label: t('Ledger') },
             { id: 'definition', label: t('Definition') },
-          ]} />
+          ]}
+          actions={!draft && shown !== 'definition' && def.intakes.some((i) => i.reads === 'file') ? (
+            <ReadFileControl intakes={def.intakes.filter((i) => i.reads === 'file')} reading={records.reading}
+              onRead={async (intake, file) => {
+                const done = await records.readFile(intake, file);
+                setTab('confirm');
+                if (done?.id) setSelectedId(done.id);
+              }} />
+          ) : undefined} />
       </div>
 
       {shown !== 'definition' && (
@@ -206,6 +215,32 @@ export function FunctionPage({ fn, onUpdate, onRemove }: {
             </section>
           );
         })}
+        {(def.approvals ?? []).length > 0 && (
+          <section aria-label={t('Approval')} className="grid min-w-0 gap-x-8 gap-y-1 py-3 md:grid-cols-[200px_minmax(0,1fr)]">
+            <SectionHeading label={t('Approval')} hint={t('Who confirms each kind of record, step by step')} />
+            <ul className="flex flex-col gap-2 text-[13px]">
+              {def.approvals.map((a) => {
+                const type = def.types.find((x) => x.key === a.type);
+                return (
+                  <li key={a.key}>
+                    <span className="font-medium text-foreground">{a.label || type?.label || a.type}</span>
+                    <ol className="mt-0.5 list-decimal pl-5 text-muted-foreground">
+                      {a.steps.map((st, i) => (
+                        <li key={i}>
+                          {st.label || t('Step {n}', { n: String(i + 1) })}
+                          {' · '}
+                          {st.role === 'owner' ? t('Space owners') : st.role === 'member' ? t('Space members')
+                            : st.workers?.length ? t('{count} named people', { count: String(st.workers.length) }) : t('Anyone who may confirm')}
+                          {st.ai ? ` ${t('(Clay when sure)')}` : ''}
+                        </li>
+                      ))}
+                    </ol>
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        )}
       </div>
       </>}
 
