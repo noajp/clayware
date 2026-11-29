@@ -35,9 +35,9 @@
 | POST | `/elements/{id}/release` | lease を返す | `session` |
 | POST | `/elements/{id}/progress` | 計画・進捗を報告する（201） | `title`（必須） `detail` `steps` `session` |
 | POST | `/sustainments` | Sustainment を作る（201）。初期の機能を下書きとして一緒に作れる | `spaceId` `name`（必須） `icon` `description` `functions` |
-| POST | `/sustainments/{id}/functions` | 機能を下書きとして足す（201） | `name`（必須） `differences` `intent` `sections` |
-| PATCH | `/sustainment-functions/{id}` | 下書きの機能を書き換える。`sections` は渡した節だけを置き換える | `name` `differences` `intent` `sections` |
-| PUT | `/sustainment-functions/{id}/status` | 公開する（`published`）、下書きに戻す（`draft`）。公開は定義書が揃っているときだけ | `status`（必須） |
+| POST | `/sustainments/{id}/functions` | 機能を下書きとして足す（201） | `name`（必須） `differences` `intent` `sections` `types` `norms` |
+| PATCH | `/sustainment-functions/{id}` | 下書きの機能を書き換える。`sections` は渡した節だけを、`types`（型）・`norms`（規範）は渡せば一覧を丸ごと置き換える | `name` `differences` `intent` `sections` `types` `norms` |
+| PUT | `/sustainment-functions/{id}/status` | 公開する（`published`）、下書きに戻す（`draft`）。公開は定義書が揃い、型と規範の検査（名前・項目の型・参照・式の構文）を通るときだけ | `status`（必須） |
 | POST | `/elements/{id}/outcome` | 作業を締めくくる（201） | `outcome`（必須。`completed / partial / blocked`） `summary`（必須） `message`（必須） `session` |
 
 `{id}` は Element なら UUID か display_id（`ELE_PLT-006` など）、Object・Portfolio・Sub-element は UUID。GET の入力はクエリ文字列、それ以外は JSON の本文で渡す。`null` を渡せるのは `due_date`・`estimated_hours`・`description`（消す）だけ。ステータスは `backlog / todo / in_progress / review / done / blocked / cancelled`、優先度は `urgent / high / medium / low`、日付は `YYYY-MM-DD`。

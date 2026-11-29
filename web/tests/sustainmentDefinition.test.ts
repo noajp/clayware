@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
 import {
-  DEFINITION_SECTIONS, definitionErrors, emptyDefinition, nextOrder, normOn, publishGaps, readDefinition, statusPatch, withSection,
+  DEFINITION_SECTIONS, definitionErrors, emptyDefinition, gapText, nextOrder, normOn, parseExpression, publishGaps, readDefinition,
+  statusPatch, withSection,
 } from '@/Function/sustainment/definition';
-import { parseExpression } from '@/Function/sustainment/expression';
 import { BUSINESS_TEMPLATES, definitionFromTemplate, say } from '@/Function/sustainment/businessTemplates';
 import { parseItemIcon } from '@/Function/shared/itemIcon/itemIconValue';
 
@@ -157,6 +157,14 @@ describe('typed definition', () => {
     expect(def.sections.things).toEqual(['Card']);
     expect(def.types.map((t) => t.key)).toEqual(['card', 'purchase']);
     expect(def.norms).toEqual([]);
+  });
+
+  it('asks for an amount past 2^53 as text, since it may have been rounded on its way in', () => {
+    const def = readDefinition({ ...HOUSEHOLD, norms: [{ key: 'cap', value: { amount: 9007199254740993, currency: 'JPY' }, version: 1 }] });
+    expect(definitionErrors(def).map(gapText)).toEqual(['Rule “cap” has an amount that is not a number.']);
+    const asText = readDefinition({ ...HOUSEHOLD, norms: [{ key: 'cap', value: { amount: '9007199254740993', currency: 'JPY' }, version: 1 }] });
+    expect(asText.norms[0].value).toEqual({ amount: '9007199254740993', currency: 'JPY' });
+    expect(definitionErrors(asText)).toEqual([]);
   });
 });
 

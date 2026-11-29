@@ -160,6 +160,7 @@ describe('writing a definition and reading it back, without a browser', () => {
     expect(back.data.definition).toEqual({
       contract: 'sustainment/v0', intent: '世帯が月の予算を守る',
       sections: { ...{ things: [], commitments: [], facts: [], matches: [], norms: [], time: [], intake: [], approvals: [] }, ...sections },
+      types: [], norms: [],
     });
 
     const list = await run(db, 'listSustainments', { spaceId: SPACE });
@@ -168,6 +169,42 @@ describe('writing a definition and reading it back, without a browser', () => {
       id: sus.data.id, activity_space_id: SPACE, name: '家計', description: '世帯のお金', function_count: 1, published_count: 1,
       functions: [{ id: created.data.id, name: '予算', status: 'published' }],
     });
+  });
+
+  it('writes types and rules as values and reads them back, and refuses to publish a rule over a missing field (S001 C1)', async () => {
+    const tables: Tables = { sustainments: [], sustainment_functions: [] };
+    const db = fakeDb(tables);
+    const sus = await run(db, 'createSustainment', { spaceId: SPACE, name: '家計' });
+    const types = [
+      { key: 'member', label: '世帯の人', kind: 'party', fields: [{ key: 'name', type: 'text' }] },
+      { key: 'purchase', label: '支出', kind: 'fact', fields: [
+        { key: 'day', type: 'date' },
+        { key: 'amount', type: 'money', currency: 'JPY' },
+        { key: 'category', label: '区分', type: 'choice', options: ['食費', '住居', '光熱'] },
+      ] },
+    ];
+    const norms = [
+      { key: 'food_budget', label: '食費の予算', value: { amount: '60000', currency: 'JPY' }, per: 'month', valid_from: '2026-01-01', version: 1 },
+      { key: 'food_within', expr: "sum(purchase.filter(p, p.category == '食費').map(p, p.amount.amount)) <= double(food_budget.amount)", version: 1 },
+    ];
+    const created = await run(db, 'createSustainmentFunction', { sustainmentId: sus.data.id, name: '予算', intent: '世帯が月の予算を守る', types, norms });
+    expect(created).toMatchObject({ ok: true, data: { publishGaps: [] } });
+
+    const back = await run(db, 'getSustainmentFunction', { id: created.data.id });
+    expect(back.data.definition.types[1].fields[2].options).toEqual(['食費', '住居', '光熱']);
+    expect(back.data.definition.norms[0]).toEqual({ ...norms[0] });
+
+    const broken = await run(db, 'updateSustainmentFunction', { id: created.data.id, norms: [{ key: 'x', expr: 'purchase.exists(p, p.shop == "a")', version: 1 }] });
+    expect(broken.ok).toBe(true);
+    expect(broken.data.publishGaps).toEqual(['Rule “x” uses “purchase.shop”, which is not a field of purchase.']);
+    const refused = await run(db, 'setSustainmentFunctionStatus', { id: created.data.id, status: 'published' });
+    expect(refused).toMatchObject({ ok: false });
+    expect(refused.error).toMatch(/purchase\.shop/);
+    // Types are kept as they were when only norms are given.
+    expect(broken.data.definition.types).toHaveLength(2);
+
+    expect(() => tools.applyDefinitionInput(back.data.definition, { norms: [{ expr: 'true' }] })).toThrow(/key/);
+    expect(() => tools.applyDefinitionInput(back.data.definition, { types: {} })).toThrow(/配列/);
   });
 
   it('creates initial functions with the Sustainment, their definitions checked as createSustainmentFunction checks one', async () => {
