@@ -1,4 +1,4 @@
--- Heartbeat: Athena wakes on a cadence in a Space, inspects what has
+-- Heartbeat: Clay wakes on a cadence in a Space, inspects what has
 -- been left waiting, and speaks only when there is something worth
 -- saying. The wake is a run (mode 'heartbeat') whose subject is the
 -- Space itself; this migration lays down everything the wake stands on:

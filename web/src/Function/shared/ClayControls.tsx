@@ -3,14 +3,14 @@ import { ChevronDown } from '@/ui/icons';
 import { DropdownMenu, DropdownMenuItem, DropdownMenuTrigger, MenuCheck } from '@/ui/dropdown-menu';
 import { MENU_SEPARATOR, MenuSectionLabel, MenuShell } from '@/Function/shared/menu';
 import { useI18n } from '@/Function/i18n/I18nProvider';
-import { ATHENA_EFFORTS, ATHENA_MODELS, setAthenaSettings, useAthenaSettings } from './athenaSettings';
+import { CLAY_EFFORTS, CLAY_MODELS, setClaySettings, useClaySettings } from './claySettings';
 
-/** Under a request box: who answers (Athena) and how hard it thinks. Which
+/** Under a request box: who answers (Clay) and how hard it thinks. Which
  *  model runs is chosen in the menu, and is not written beside the name. */
-export function AthenaControls({ disabled }: { disabled?: boolean }) {
+export function ClayControls({ disabled }: { disabled?: boolean }) {
   const { t } = useI18n();
-  const settings = useAthenaSettings();
-  const effort = ATHENA_EFFORTS.find((e) => e.id === settings.effort) ?? ATHENA_EFFORTS[1];
+  const settings = useClaySettings();
+  const effort = CLAY_EFFORTS.find((e) => e.id === settings.effort) ?? CLAY_EFFORTS[1];
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -23,15 +23,15 @@ export function AthenaControls({ disabled }: { disabled?: boolean }) {
       </DropdownMenuTrigger>
       <MenuShell as="dropdown" align="start">
         <MenuSectionLabel>{t('Model')}</MenuSectionLabel>
-        {ATHENA_MODELS.map((m) => (
-          <DropdownMenuItem key={m.id} onSelect={() => setAthenaSettings({ model: m.id })}>
+        {CLAY_MODELS.map((m) => (
+          <DropdownMenuItem key={m.id} onSelect={() => setClaySettings({ model: m.id })}>
             <span className="flex-1">{t(m.label)}</span>{m.id === settings.model && <MenuCheck />}
           </DropdownMenuItem>
         ))}
         <div className={MENU_SEPARATOR} />
         <MenuSectionLabel>{t('Effort')}</MenuSectionLabel>
-        {ATHENA_EFFORTS.map((e) => (
-          <DropdownMenuItem key={e.id} onSelect={() => setAthenaSettings({ effort: e.id })}>
+        {CLAY_EFFORTS.map((e) => (
+          <DropdownMenuItem key={e.id} onSelect={() => setClaySettings({ effort: e.id })}>
             <span className="flex-1">{t(e.label)}</span>{e.id === settings.effort && <MenuCheck />}
           </DropdownMenuItem>
         ))}

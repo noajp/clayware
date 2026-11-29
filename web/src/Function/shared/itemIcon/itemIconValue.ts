@@ -6,7 +6,7 @@ import { storedSvgIcon, SVG_PREFIX } from './svgIcon';
 //
 //   icon   'glyph:<Name>'   one of Clayware's own drawings (@/ui/icons/glyphs)
 //          'lucide:<name>'  one of the standard set, by its kebab-case name
-//          'svg:<svg …>'    a drawing someone uploaded or asked Athena for,
+//          'svg:<svg …>'    a drawing someone uploaded or asked Clay for,
 //                           kept to shapes only (./svgIcon)
 //          anything else    an emoji, shown as text
 //          null             the concept's default icon

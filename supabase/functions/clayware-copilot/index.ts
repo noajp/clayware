@@ -1,7 +1,7 @@
 // clayware-copilot — the tool-free JSON surface.
 //
 // What remains of the panel's old backend after the engine unification:
-// chat runs on run-agent (Athena's chat driver, on the session's run),
+// chat runs on run-agent (Clay's chat driver, on the session's run),
 // and this function keeps only the stateless surface that never
 // belonged on a run — mode "json", for callers that send untrusted
 // text (a pasted customer email) and want a structured answer only.
@@ -33,7 +33,7 @@ import Anthropic from "npm:@anthropic-ai/sdk@0.110.0";
 import type { Msg } from "../_shared/agentLoop.ts";
 import { requestContent, type Attachment } from "../_shared/attachments.ts";
 import { DEFAULT_AGENT_MODEL } from "../_shared/aiPricing.ts";
-import { athenaAllowed, callerClient, PLAN_REFUSAL } from "../_shared/plan.ts";
+import { clayAllowed, callerClient, PLAN_REFUSAL } from "../_shared/plan.ts";
 
 const MODEL = DEFAULT_AGENT_MODEL;
 // Room for one answer that files a batch of Elements with descriptions.
@@ -85,7 +85,7 @@ Deno.serve(async (req: Request) => {
   }
 
   const caller = await callerClient(req);
-  if (!caller || !(await athenaAllowed(caller, body.spaceId))) return jsonResponse(PLAN_REFUSAL, 403);
+  if (!caller || !(await clayAllowed(caller, body.spaceId))) return jsonResponse(PLAN_REFUSAL, 403);
 
   const client = new Anthropic({ apiKey: anthropicKey });
   const stream = new ReadableStream({

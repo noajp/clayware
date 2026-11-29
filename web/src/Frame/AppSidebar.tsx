@@ -91,7 +91,7 @@ interface AppSidebarProps {
 const SIDEBAR_CLOSE_PULL = 72;
 
 
-// The sidebar lists what the ModeRail's place holds: Athena's (Inbox, the
+// The sidebar lists what the ModeRail's place holds: Clay's (Inbox, the
 // Agent, your Elements and Calendar, what you follow), Strategy (the
 // Strategies), Execution (the Domain tree, whose rows carry the D/O/E
 // surfaces) or Team (the units and who is in them). A screen under none
@@ -154,7 +154,7 @@ export function AppSidebar({
   const railMode = railModeOf(activeView);
   // The rail's place: the open screen's, else the last one shown.
   const viewSection = railSectionOf(activeView);
-  // Athena and Inbox are whole screens with no sidebar, so only the places
+  // Clay and Inbox are whole screens with no sidebar, so only the places
   // that list something are remembered.
   const listingSection = viewSection === 'strategy' || viewSection === 'execution' || viewSection === 'team' ? viewSection : null;
   const [lastSection, setLastSection] = useState<RailSection>(listingSection ?? 'execution');

@@ -22,7 +22,7 @@ import { StrategyRangeMap, type RangeElement, type RangeObject } from './Strateg
 //   - the links (gapModel) — always shown, no AI: work standing on a reversed
 //     decision or a rejected hypothesis, conditions nobody is working on, and
 //     work with no reason written;
-//   - Athena's reading (strategy-gap) — only when a person asks; a record
+//   - Clay's reading (strategy-gap) — only when a person asks; a record
 //     with its time, marked stale once the Strategy has changed since.
 // "Found nothing" and "could not check" never look the same.
 
@@ -132,7 +132,7 @@ export function StrategyGapPanel({ strategyId, strategyName, strategyUpdatedAt, 
           unserved={report.unserved.length} onOpenElement={openElement} onOpenObject={openObject} />
       </div>
 
-      {/* Athena's reading — a record of one moment, shown as such. */}
+      {/* Clay's reading — a record of one moment, shown as such. */}
       <div className="rounded-lg border border-border/60">
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1 border-b border-border/50 px-3 py-2 text-[12px]">
           <span className="font-medium text-foreground">Clay</span>

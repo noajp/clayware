@@ -1,4 +1,4 @@
-// run-agent — Athena, Clayware's one agent engine (ADR 0027).
+// run-agent — Clay, Clayware's one agent engine (ADR 0027).
 //
 // Executes an Element's task on behalf of the person who started it: plans,
 // works through the board and the Space's integrations, stops for that
@@ -24,16 +24,16 @@
 //                                               subject is the session): the
 //                                               panel's send — the person's
 //                                               words, where they are, and
-//                                               any files; Athena's chat
+//                                               any files; Clay's chat
 //                                               driver answers on the run
 //   { runId } / { runId, message }              a connection draft (G4; its
 //                                               run's subject is the draft):
-//                                               Athena drafts the manifest
+//                                               Clay drafts the manifest
 //                                               from the official spec; a
 //                                               message answers its question
 //                                               or asks it to fix a test
 //   { runId } / { runId, message }              a promotion draft (its run's
-//                                               subject is the draft): Athena
+//                                               subject is the draft): Clay
 //                                               drafts a standing harness
 //                                               (a definition and its binding)
 //                                               from one-off work's record; a
@@ -55,7 +55,7 @@
 // pauses until the person opens it again.
 
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
-import { athenaAllowed, PLAN_REFUSAL, PLAN_REFUSAL_JA } from "../_shared/plan.ts";
+import { clayAllowed, PLAN_REFUSAL, PLAN_REFUSAL_JA } from "../_shared/plan.ts";
 import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
 import Anthropic from "npm:@anthropic-ai/sdk@0.110.0";
 import { resolveElementIdTraced, runBoardTool, updateElementById, errorMessage, type BoardActor, type ToolDef } from "../_shared/boardTools.ts";
@@ -599,10 +599,10 @@ Deno.serve(async (req: Request) => {
   const { data: claimed } = await claim.select("id").maybeSingle();
   if (!claimed) return json({ error: `この実行は今その操作を受け付けません（${run.status}）。` }, 409);
 
-  // Athena works only in a Space whose plan has it — every kind of run
+  // Clay works only in a Space whose plan has it — every kind of run
   // stops here, before any model is called. A run outside any Space goes by
   // the Spaces its starter belongs to.
-  if (!(await athenaAllowed(run.activity_space_id ? admin : userDb, run.activity_space_id))) {
+  if (!(await clayAllowed(run.activity_space_id ? admin : userDb, run.activity_space_id))) {
     await failRun(admin, run, PLAN_REFUSAL_JA);
     return json(PLAN_REFUSAL, 403);
   }
@@ -3121,7 +3121,7 @@ async function execute(a: ExecArgs): Promise<void> {
   }
 
   // A standing approval, written when a decision asks to remember it
-  // (decision.ts; Athena's chat driver shares the same writer).
+  // (decision.ts; Clay's chat driver shares the same writer).
   const rememberApproval = makeRememberApproval({
     userDb, tools: integrationTools,
     addStep: (type, title, detail) => addStep(admin, run.id, type, title, detail),
@@ -4996,7 +4996,7 @@ async function converse(a: ExecArgs, said: string): Promise<void> {
   }
 }
 
-// ── Athena's draft driver: a connection drafted from its official spec ──
+// ── Clay's draft driver: a connection drafted from its official spec ──
 // The run's subject is an integration_drafts row (G4). Before any model
 // call, the reconcile (§4.7) runs on the server: a service that already
 // has a route — connected, a preset, a Registry server, an existing row
@@ -5954,7 +5954,7 @@ async function promote(a: ExecArgs, said: string): Promise<void> {
   }
 }
 
-// ── Athena's heartbeat driver: a Space's wake ─────────────────────────
+// ── Clay's heartbeat driver: a Space's wake ─────────────────────────
 // serve() claimed the run (status running) for a schedule's start, or
 // for the tick's revival of a wake the platform cut off. The wake's
 // three layers stay apart, here as everywhere in the design: the tick
@@ -6545,7 +6545,7 @@ async function heartbeat(a: ExecArgs): Promise<void> {
   }
 }
 
-// ── Athena's chat driver: a Copilot conversation on its session's run ────
+// ── Clay's chat driver: a Copilot conversation on its session's run ────
 // serve() claimed the run (status running) for one of three entries:
 //
 //   message    the person's next words — new with the unification. Their

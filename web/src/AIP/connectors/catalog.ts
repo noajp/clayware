@@ -191,7 +191,7 @@ export function oauthProviderOf(preset: IntegrationPreset): OAuthProvider | null
 // How a connection is made, derived from what a preset already declares —
 // never stored. A custom preset is set up by the person (name, endpoint
 // and auth are typed); a sign-in preset connects by OAuth consent, which
-// Athena initiates; anything else takes a credential the person issues
+// Clay initiates; anything else takes a credential the person issues
 // at the service and pastes. Whether a sign-in can actually complete is
 // a state, not a method: it depends on the provider's OAuth client being
 // registered on the server (integration-oauth/status), checked per card

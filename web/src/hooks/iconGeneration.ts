@@ -1,17 +1,17 @@
 'use client';
 
-// Asks Athena to draw icons from words (the generate-icon function), with the
+// Asks Clay to draw icons from words (the generate-icon function), with the
 // person's own choice of model and effort. Returns the drafts as SVG source;
 // the caller keeps only what svgIcon.readSvgIcon accepts.
 
 import { supabase } from '@/lib/supabase';
-import { getAthenaSettings } from '@/Function/shared/athenaSettings';
+import { getClaySettings } from '@/Function/shared/claySettings';
 import { getActiveSpaceId } from '@/Function/space/activeSpaceStore';
 
 export interface IconDraft { name: string; svg: string }
 
 export async function generateIconDrafts(prompt: string): Promise<IconDraft[]> {
-  const { data, error } = await supabase.functions.invoke('generate-icon', { body: { prompt, spaceId: getActiveSpaceId(), ...getAthenaSettings() } });
+  const { data, error } = await supabase.functions.invoke('generate-icon', { body: { prompt, spaceId: getActiveSpaceId(), ...getClaySettings() } });
   if (error) {
     // The function's own message, when it sent one, says what went wrong.
     const context = (error as { context?: Response }).context;

@@ -3,7 +3,7 @@
 import type React from 'react';
 import { NavAiIcon, NavInboxIcon, NavDomainIcon, NavStrategyIcon, NavTeamsIcon } from '@/Frame/sidebar/NavIcons';
 
-// The ModeRail's places, left of the sidebar. Athena (its own mark) opens
+// The ModeRail's places, left of the sidebar. Clay (its own mark) opens
 // the Agent's chat and Inbox opens the Inbox; both are whole screens with
 // no sidebar. Strategy (the Visions, each with its Portfolios, as Execution
 // has Domains with their Objects), Execution (what you starred, and the

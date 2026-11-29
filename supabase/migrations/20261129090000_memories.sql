@@ -23,7 +23,7 @@
 --                   topic_key, guaranteed by a partial unique index,
 --                   so "one fact = one memory" is structural, not a
 --                   promise. Provenance is mandatory in shape if not
---                   in columns: origin says who made it (athena =
+--                   in columns: origin says who made it (clay =
 --                   distilled by the engine, person = a person's own
 --                   act), and source_run_id / source_session_id link
 --                   back to the record it was distilled from.
@@ -48,7 +48,7 @@
 --                   approval modes do not govern it. Default on.
 --
 -- Writes from the app go through RLS: a person writes memories as
--- themselves (origin 'person'); Athena's distilled writes are the
+-- themselves (origin 'person'); Clay's distilled writes are the
 -- service role's, which is also how a use is recorded and an episode
 -- promoted — machine bookkeeping no policy grants to people.
 --
@@ -89,7 +89,7 @@ begin
     domain_id uuid,
     strategy_id uuid,
     integration_name text,
-    origin text not null default 'athena' check (origin in ('athena', 'person')),
+    origin text not null default 'clay' check (origin in ('clay', 'person')),
     created_by uuid references auth.users(id) on delete set null,
     edited_by uuid references auth.users(id) on delete set null,
     source_run_id uuid,
@@ -172,7 +172,7 @@ begin
     )
   $p$;
   -- A Space's memories are corrected by its owner, and by the person
-  -- who wrote a memory of their own; what Athena distilled (no human
+  -- who wrote a memory of their own; what Clay distilled (no human
   -- creator) is the owner's to correct. Personal memories are their
   -- person's alone, whoever distilled them.
   drop policy if exists memories_update on public.memories;

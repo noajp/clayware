@@ -1,7 +1,7 @@
 // The Strategy's Gap: where the work under it no longer matches what it says.
 //
 // Two readings stand side by side on the Evaluation tab. This file is the one
-// that needs no AI — it reads the links people and Athena already wrote
+// that needs no AI — it reads the links people and Clay already wrote
 // (intent_bindings) and answers three questions from them alone:
 //
 //   broken     open work that stands on a decision that was reversed or a
@@ -13,7 +13,7 @@
 //   unanchored open work in the Strategy's own Objects bound to none of its
 //              intents — work whose reason is not written down.
 //
-// The other reading is Athena's (strategy-gap): it reads the text and judges
+// The other reading is Clay's (strategy-gap): it reads the text and judges
 // what links cannot say. `isCheckStale` tells the tab when that reading was
 // made before the Strategy last changed.
 //
@@ -111,8 +111,8 @@ export function buildGapReport(input: {
 }
 
 /** Where an open Element stands against the Strategy, for the range map:
- *  outside (a broken basis, or Athena judged it off course or obsolete), on
- *  the edge (Athena could not tell what it is for), aligned (bound to an
+ *  outside (a broken basis, or Clay judged it off course or obsolete), on
+ *  the edge (Clay could not tell what it is for), aligned (bound to an
  *  intent that stands), or unknown (no reason written, nothing found). */
 export type Standing = 'out' | 'edge' | 'aligned' | 'unknown';
 
@@ -127,7 +127,7 @@ export function standingOf(
   return report.anchoredIds.has(elementId) ? 'aligned' : 'unknown';
 }
 
-/** Whether Athena's reading was made before the Strategy last changed — its
+/** Whether Clay's reading was made before the Strategy last changed — its
  *  text or any of its intents — and so may no longer hold. */
 export function isCheckStale(checkedAt: string, strategyUpdatedAt: string | null, intents: readonly Pick<Intent, 'updated_at'>[]): boolean {
   const at = Date.parse(checkedAt);

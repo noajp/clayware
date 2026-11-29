@@ -2,13 +2,13 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { cn } from '@/lib/utils';
-import type { AthenaMood } from './athena3d/athenaGlbEngine';
+import type { ClayMood } from './clay3d/clayGlbEngine';
 
-export type { AthenaMood };
+export type { ClayMood };
 
-type AthenaAvatarSize = 'xs' | 'sm' | 'rail' | 'md' | 'hero';
+type ClayAvatarSize = 'xs' | 'sm' | 'rail' | 'md' | 'hero';
 
-const SIZE_CLASS: Record<AthenaAvatarSize, string> = {
+const SIZE_CLASS: Record<ClayAvatarSize, string> = {
   xs: 'size-5',
   sm: 'size-6',
   rail: 'size-7',
@@ -16,7 +16,7 @@ const SIZE_CLASS: Record<AthenaAvatarSize, string> = {
   hero: 'size-[116px]',
 };
 
-const CANVAS_PX: Record<AthenaAvatarSize, number> = {
+const CANVAS_PX: Record<ClayAvatarSize, number> = {
   xs: 48,
   sm: 64,
   rail: 108,
@@ -25,13 +25,13 @@ const CANVAS_PX: Record<AthenaAvatarSize, number> = {
 };
 
 /**
- * Athena's character, drawn live from `/athena/athena.glb` by the shared 3D engine: cursor
+ * Clay's character, drawn live from `/clay/clay.glb` by the shared 3D engine: cursor
  * look-at, floating, the model's own clips per mood, and drag-to-spin on the AI screen hero.
  * She stands frameless; the hero shows her whole figure, every other size her upper body.
  * Until the model is ready, and where it cannot be drawn at all (no WebGL), the still
  * picture of the same view is shown instead.
  */
-export function AthenaAvatar({
+export function ClayAvatar({
   size = 'rail',
   mood = 'idle',
   working = false,
@@ -40,10 +40,10 @@ export function AthenaAvatar({
   onTap,
   className,
 }: {
-  size?: AthenaAvatarSize;
+  size?: ClayAvatarSize;
   /** Expressive live pose driven by AI state and hover/click interaction. */
-  mood?: AthenaMood;
-  /** Shows a subtle live presence dot while Athena is streaming. */
+  mood?: ClayMood;
+  /** Shows a subtle live presence dot while Clay is streaming. */
   working?: boolean;
   /** Enables gentle cursor look-at / parallax for live portals. */
   interactive?: boolean;
@@ -59,7 +59,7 @@ export function AthenaAvatar({
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [live, setLive] = useState(false);
   const [snapshot, setSnapshot] = useState<string | null>(null);
-  const glbEngineRef = useRef<typeof import('./athena3d/athenaGlbEngine')['athenaGlbEngine'] | null>(null);
+  const glbEngineRef = useRef<typeof import('./clay3d/clayGlbEngine')['clayGlbEngine'] | null>(null);
   const dragRef = useRef<{ active: boolean; lastX: number; lastY: number; dist: number }>({
     active: false,
     lastX: 0,
@@ -72,15 +72,15 @@ export function AthenaAvatar({
     let cancelled = false;
     let unsub: (() => void) | null = null;
 
-    void import('./athena3d/athenaGlbEngine')
-      .then(async ({ athenaGlbEngine }) => {
-        if (cancelled || !(await athenaGlbEngine.ensureLoaded()) || cancelled) return;
-        glbEngineRef.current = athenaGlbEngine;
+    void import('./clay3d/clayGlbEngine')
+      .then(async ({ clayGlbEngine }) => {
+        if (cancelled || !(await clayGlbEngine.ensureLoaded()) || cancelled) return;
+        glbEngineRef.current = clayGlbEngine;
         if (isLive && canvasRef.current) {
-          unsub = athenaGlbEngine.subscribe(canvasRef.current, { mood, framing, interactive });
+          unsub = clayGlbEngine.subscribe(canvasRef.current, { mood, framing, interactive });
           if (unsub) setLive(true);
         } else {
-          setSnapshot(athenaGlbEngine.getSnapshot());
+          setSnapshot(clayGlbEngine.getSnapshot());
         }
       })
       .catch(() => { /* the still picture stays */ });
@@ -161,7 +161,7 @@ export function AthenaAvatar({
         {!live && (
           // eslint-disable-next-line @next/next/no-img-element -- local still / engine snapshot
           <img
-            src={snapshot ?? `/athena/still-${framing}.png`}
+            src={snapshot ?? `/clay/still-${framing}.png`}
             alt=""
             width={px}
             height={px}

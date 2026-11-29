@@ -1,4 +1,4 @@
-// An icon someone uploaded as SVG, or asked Athena to draw.
+// An icon someone uploaded as SVG, or asked Clay to draw.
 //
 // What is kept is only a drawing: the shapes (path, circle, ellipse, rect,
 // line, polyline, polygon, in groups) and how they are stroked and filled.

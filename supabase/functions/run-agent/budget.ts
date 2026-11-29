@@ -1,4 +1,4 @@
-// The monthly budget every Athena driver judges a run against, in one
+// The monthly budget every Clay driver judges a run against, in one
 // place: the Space's own budget when the run belongs to a Space, else
 // its starter's personal one; and what the month has already spent,
 // counted on every other run in the same scope. execute, converse and

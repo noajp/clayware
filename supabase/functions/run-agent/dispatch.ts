@@ -1,4 +1,4 @@
-// Athena's dispatch table: which driver a run belongs to, what shape of
+// Clay's dispatch table: which driver a run belongs to, what shape of
 // request may drive it, and from which statuses that request may claim
 // it. serve() used to hold these as scattered conditionals; the chat
 // driver joins the table here, so the rules for every entry are stated

@@ -7,7 +7,7 @@ import { cn } from '@/lib/utils';
 import { Button } from '@/ui/button';
 import { HoverGroup, ListItem } from '@/ui/list-item';
 
-// Athena at work, as one line that opens into its trace. While it works the
+// Clay at work, as one line that opens into its trace. While it works the
 // line reads "Thinking…" with light sweeping across it and the steps appear
 // under it as they start: the running one spins, finished ones keep a quiet
 // check. Once the work settles the line says how long it took (or how many

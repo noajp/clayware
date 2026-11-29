@@ -11,7 +11,7 @@ import type { AgentAction } from '@/types/database';
 import { CRITICAL_CLASS_LABELS } from '@/AIP/connectors/catalog';
 import { approvalHeadline, approvalRows, compensationMarkerOf, rememberChoices, type ApprovalAskReason, type ApprovalRow } from './approvalCardModel';
 
-// The one decision card for Athena's writes, on every surface that
+// The one decision card for Clay's writes, on every surface that
 // decides: the chat, the Element run panel, the Inbox, an Automation's
 // waiting row. One anatomy — the action as a sentence, the labeled
 // fields and content the decision turns on, why it is being asked, the

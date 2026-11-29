@@ -9,7 +9,7 @@ import { SegmentedRow, SettingsIsland } from '@/Function/settings/SettingsContro
 import { setSpaceApprovalMode, useSpaceApprovalMode } from './approvalModeData';
 import { APPROVAL_MODE_DESCRIPTIONS, APPROVAL_MODE_LABELS, APPROVAL_MODE_ORDER, approvalModeOf, type ApprovalMode } from './approvalModeModel';
 
-/** The Space's approval mode: how Athena's writes are held. A policy
+/** The Space's approval mode: how Clay's writes are held. A policy
  *  layer above every connection's own permissions and delegation — it
  *  changes how an ask is handled, never what is allowed (a "Not allowed"
  *  command stays refused in every mode, and a connection's test, its

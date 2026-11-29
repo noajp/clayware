@@ -29,7 +29,7 @@ describe('memory migration', () => {
     expect(migration).toContain('supersedes_id uuid references public.memories(id) on delete set null');
     expect(migration).toContain('source_run_id uuid');
     expect(migration).toContain('source_session_id uuid');
-    expect(migration).toContain("check (origin in ('athena', 'person'))");
+    expect(migration).toContain("check (origin in ('clay', 'person'))");
     // A target may vanish while its memory stays.
     expect(migration).toContain('references public.elements(id) on delete set null');
   });
@@ -59,7 +59,7 @@ describe('memory migration', () => {
     expect(migration).toContain('create policy memories_select');
     expect(migration).toContain("(scope = 'personal' and user_id = (select auth.uid()))");
     expect(migration).toContain('public.is_activity_space_member(activity_space_id)');
-    // App writes are a person's own acts; Athena's are the service role's.
+    // App writes are a person's own acts; Clay's are the service role's.
     expect(migration).toContain('create policy memories_insert');
     expect(migration).toContain("origin = 'person' and created_by = (select auth.uid())");
     // Correction belongs to the owner, the memory's own writer, or the person.
