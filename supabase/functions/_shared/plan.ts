@@ -16,11 +16,11 @@ export const ATHENA_PLANS = ["team", "enterprise"] as const;
 
 /** The refusal every function returns, in the same shape. */
 export const PLAN_REFUSAL = {
-  error: "Athena is available from the Team plan. Ask the Space's owner to move it to Team.",
+  error: "Clay is available from the Team plan. Ask the Space's owner to move it to Team.",
   code: "plan_requires_team",
 } as const;
 /** The same refusal, where it is written on a run's record. */
-export const PLAN_REFUSAL_JA = "Athena は Team プランから使えます。Space のオーナーが Team に変えると使えるようになります（設定 › プラン）。";
+export const PLAN_REFUSAL_JA = "Clay は Team プランから使えます。Space のオーナーが Team に変えると使えるようになります（設定 › プラン）。";
 
 // Any Supabase client: only from() is used, so callers on other client versions fit.
 // deno-lint-ignore no-explicit-any

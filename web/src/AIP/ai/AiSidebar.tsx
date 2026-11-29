@@ -262,9 +262,9 @@ export function AiSidebar({ onOpen }: { onOpen: () => void }) {
   const foldersSectionOpen = q ? true : !closed.has(FOLDERS);
 
   return (
-    <Panel label={t('Athenya')}>
+    <Panel label={t('Clay')}>
       <PanelHeader
-        title={t('Athenya')}
+        title={t('Clay')}
         actions={
           <>
             <Button

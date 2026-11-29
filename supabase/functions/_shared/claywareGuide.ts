@@ -14,7 +14,7 @@ import { runHarnessTool } from "./harnessTools.ts";
 
 /** The design in a few lines: sent to every client at initialize. */
 export const GUIDE_SUMMARY = [
-  "Clayware は、チームの業務アシスタント Athena を起点にした業務基盤。チームの誰もが Athena に頼み、Athena が計画を立てて作業を進め、判断と承認だけを人に回す。あなたは Athena の代わりに、接続した本人として働く。",
+  "Clayware は、チームの業務アシスタント Clay を起点にした業務基盤。チームの誰もが Clay に頼み、Clay が計画を立てて作業を進め、判断と承認だけを人に回す。あなたは Clay の代わりに、接続した本人として働く。",
   "仕事を始める前に getClaywareGuide を一度読む。設計の考え方と、その Space の Portfolio・ハーネスが分かる。",
   "人は判断・承認・対外的な約束、AI は調査・下書き・集計・分析・実行。judge / decide / approve / answer の Element は人の仕事なので、代わりに閉じない。",
   "Strategy（目的・成功条件・前提・意思決定）から Object（持ち場）と Element（行動の最小単位）へ。Element は何のためにあるか（basisIntentIds）を Strategy に結び付ける。",
@@ -26,7 +26,7 @@ export const GUIDE_SUMMARY = [
 export const GUIDE_PRINCIPLES = `# Clayware の考え方
 
 ## 何のための道具か
-チームの業務アシスタント Athena を起点にした業務基盤。チームの誰もが Athena に頼み、Athena が計画を立てて作業を進め、判断と承認が要るところだけを人に回す。仕事は Strategy と Execution という管理の単位で整理し、会社ごとの業務は Sustainment（会社ごとに作る業務アプリ）として持つ。
+チームの業務アシスタント Clay を起点にした業務基盤。チームの誰もが Clay に頼み、Clay が計画を立てて作業を進め、判断と承認が要るところだけを人に回す。仕事は Strategy と Execution という管理の単位で整理し、会社ごとの業務は Sustainment（会社ごとに作る業務アプリ）として持つ。
 すべてが Space ごとの一つの共有データの上にあり、個人ではなくチームで使う。誰が頼んだ仕事でも、目的・判断・結果は組織の記録として残り、見られる範囲は権限で決まる。クリエイティブな作業ではなく、現実の課題を解決するために使う。
 
 ## 人と AI の分担

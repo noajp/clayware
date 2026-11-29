@@ -17,7 +17,7 @@ Urgent（赤）/ High（橙）/ Medium / Low（灰の濃淡）/ 未設定。`PRI
 
 - Object と Portfolio も Element と同じ 7 段階・同じマーク・同じピッカー（StatusMenu）（設定 › Objects › Statuses）。Element は設定 › Elements › Statuses。どちらも Space が段階ごとに Status を足せる（足した Status は別々）
 - Element の Status は段階（`status`）と、その中の Status（`status_id`）の組。書くときは必ず段階と一緒に書く（`elementStatusWrite`）。アイコンを選んでいない Element の Status は、その段階の印（`ElementProgressMark`）で描く。表示は `ElementStatusMark` と `useElementStatusName` を通す
-- 一つの Status は「段階・名前・アイコン・色」。アイコンは共通の `itemIcon/IconPicker` で選ぶ：製品のアイコン、絵文字、Custom（SVG のアップロードと、Athena に言葉で頼んで描かせた下書き）。色はラベルの 9 色。アイコンを選ぶ場所を部品ごとに作らない
+- 一つの Status は「段階・名前・アイコン・色」。アイコンは共通の `itemIcon/IconPicker` で選ぶ：製品のアイコン、絵文字、Custom（SVG のアップロードと、Clay に言葉で頼んで描かせた下書き）。色はラベルの 9 色。アイコンを選ぶ場所を部品ごとに作らない
 - アップロードや生成の SVG は `itemIcon/svgIcon.ts` が図形だけに絞り、色をすべて `currentColor` にしてから保存する。描くときも同じ規則で読み直し、React の要素で描く（innerHTML にしない）
 - Object と Portfolio は同じ部品を使う。片方だけの Status を作らない
 
@@ -56,9 +56,9 @@ Urgent（赤）/ High（橙）/ Medium / Low（灰の濃淡）/ 未設定。`PRI
 - 1 行 26px。何が起きたかを 1 行で、時刻は右端。誰が・何を通して・全文はツールチップ
 - 起票が起点。誰がしたかより、何が起きたかを線に出す
 
-## Athena と動詞
+## Clay と動詞
 
-- Athena は印を持たず名前の文字だけ。例外はレールの一番上の入口で、Athena のキャラクターのロゴ（`ModeRail` の `AthenaMark`）を使う。モデル名を出さない。性能は Most capable / Advanced / Standard / Fast（`athenaSettings.ts`・`AthenaControls.tsx`）
+- Clay は印を持たず名前の文字だけ。例外はレールの一番上の入口で、Clay のキャラクターのロゴ（`ModeRail` の `AthenaMark`）を使う。モデル名を出さない。性能は Most capable / Advanced / Standard / Fast（`athenaSettings.ts`・`AthenaControls.tsx`）
 - 人だけの動詞 Judge / Decide / Approve / Answer は警告の橙。ほかの 9 動詞は AI もできる
 
 ## 面と島
