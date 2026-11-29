@@ -142,7 +142,7 @@ export interface FileToolContext {
 }
 
 /** One row of the search_attachments RPC — the one matching engine, shared
- *  with the Files view and ⌘K. Athena's search calls it; no second matching
+ *  with the Files view and ⌘K. Clay's search calls it; no second matching
  *  implementation exists beside it. */
 export interface AttachmentSearchRow {
   id: string;
@@ -231,7 +231,7 @@ const SEARCH_LIMIT_MAX = 50;
 
 /**
  * searchFiles: the same search_attachments RPC the Files view and ⌘K run,
- * with the caller's JWT — Athena sees exactly what the asking person sees.
+ * with the caller's JWT — Clay sees exactly what the asking person sees.
  * The ambient Space comes from the entry's context, never from the model;
  * without one, the caller's own Spaces (the activity_spaces RLS lets them
  * see) are each searched and the hits merged newest-first.

@@ -21,7 +21,7 @@ const board = await import(new URL('../../supabase/functions/_shared/boardTools.
 const EL = '93fb2fb0-a7a1-434e-9211-af4db709a247';
 const OTHER = '11111111-2222-4333-8444-555555555555';
 const USER = '1a2b3c4d-0000-0000-0000-000000000000';
-const actor = { agent: 'Athena', userId: USER };
+const actor = { agent: 'Clay', userId: USER };
 
 type Row = Record<string, unknown>;
 

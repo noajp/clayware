@@ -20,7 +20,7 @@ import { useDefinitions } from '@/hooks/definitionData';
 
 // Memory, where a person controls it (Memory PR4): the auto-capture
 // toggle, the kept memories themselves — read, corrected, pinned,
-// promoted, shared, deleted — and the procedures Athena reaches for
+// promoted, shared, deleted — and the procedures Clay reaches for
 // most, which is where the promotion path to a standing harness
 // starts (condition 5: "Make it standing" opens the drafting here;
 // the draft itself lives in the Harnesses screen). One view serves

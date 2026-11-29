@@ -26,6 +26,15 @@ describe('elementFor', () => {
   });
 });
 
+describe('console screens', () => {
+  it('are filed for a session with a person, never dispatched', () => {
+    expect(elementFor('console', { title: 'コンソール: 型の画面', description: '' })).toMatchObject({ labels: ['console'], status: 'todo' });
+    expect(() => moveFor('go', ['console'])).toThrow();
+    expect(() => moveFor('reopen', ['console'])).toThrow();
+    expect(moveFor('done', ['console'])).toMatchObject({ status: 'done', labels: ['console'] });
+  });
+});
+
 describe('moveFor', () => {
   it('closes an Element so the dispatcher never starts it again', () => {
     expect(moveFor('done', ['simulate', 'dispatch'])).toEqual({ status: 'done', progress: 100, labels: ['simulate'] });

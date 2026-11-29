@@ -1,4 +1,4 @@
--- Gap checks: what Athena found when it read a Strategy against the work
+-- Gap checks: what Clay found when it read a Strategy against the work
 -- under it — the Elements, Objects and Strategies below that have drifted
 -- from what the Strategy says, and what the Strategy asks for that no work
 -- is doing.

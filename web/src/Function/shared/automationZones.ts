@@ -5,7 +5,7 @@ import { graphFromWorkflow, parseWorkflowGraph, type WorkflowGraph } from '@/Fun
 // The Automation builder's three zones (Automation builder design §4),
 // as pure projections. An automation in the 837 shape carries its work
 // in three homes: the row itself (when it starts, and the Object its
-// firings land in), its own workflow (the steps Athena follows — the
+// firings land in), its own workflow (the steps Clay follows — the
 // drawing in workflowGraph, whose text form the zones read here), and,
 // for an automation that still follows one, its harness body (the
 // definition: connectors, checks, the output's shape). The zones hold

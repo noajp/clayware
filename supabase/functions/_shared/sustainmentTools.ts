@@ -9,7 +9,7 @@ import { LEDGER_READ_TOOLS, LEDGER_TOOL_NAMES, LEDGER_WRITE_TOOLS, runLedgerTool
 // Sustainments — the containers a Space builds for itself (the apps on its
 // ModeRail) — and their functions' definition documents (contract
 // `sustainment/v0`, PRODUCT.md §9.4), for every entry, including one
-// without a browser: an FDE or Athena building a company's business apps
+// without a browser: an FDE or Clay building a company's business apps
 // over MCP or the REST API.
 //
 // A Sustainment is created through the create_sustainment RPC: it numbers

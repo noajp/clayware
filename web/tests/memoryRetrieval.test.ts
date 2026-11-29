@@ -38,7 +38,7 @@ describe('the Element run’s task message', () => {
   });
 
   it('the cached system prompt never carries a memory', () => {
-    expect(contextMod.systemPrompt({ name: 'Athena', instructions: null })).not.toContain('請求書は必ず税込');
+    expect(contextMod.systemPrompt({ name: 'Clay', instructions: null })).not.toContain('請求書は必ず税込');
   });
 });
 

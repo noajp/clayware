@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { Check, CheckCheck, Code, Copy, FileText, Globe, Pencil, Plus, RotateCcw, Search, Trash2, Wrench, X } from '@/ui/icons';
-import { AthenaAvatar } from './AthenaAvatar';
+import { ClayAvatar } from './ClayAvatar';
 import { formatAge } from '@/Function/shared/dateUtils';
 import { useI18n } from '@/Function/i18n/I18nProvider';
 import { MarkdownLite } from '@/Function/shared/MarkdownLite';
@@ -75,7 +75,7 @@ export function CopilotMessageView({ message, streaming, onRetry, onEdit, onDeci
   return (
     <div className="group space-y-2.5">
       <div className="flex items-center gap-2 text-[12px] font-medium text-foreground/85">
-        <AthenaAvatar size="xs" working={streaming} />
+        <ClayAvatar size="xs" working={streaming} />
         <span>{t('Clay')}</span>
       </div>
       <ToolSteps events={events} live={streaming} answered={!!message.content} />

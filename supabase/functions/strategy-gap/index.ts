@@ -1,4 +1,4 @@
-// strategy-gap — Athena reads a Strategy against the work under it and
+// strategy-gap — Clay reads a Strategy against the work under it and
 // records where the two have drifted apart.
 //
 // Request (POST JSON, Authorization: Bearer <the person's Supabase JWT>):
@@ -17,7 +17,7 @@
 
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { athenaAllowed, PLAN_REFUSAL } from "../_shared/plan.ts";
+import { clayAllowed, PLAN_REFUSAL } from "../_shared/plan.ts";
 import { DEFAULT_AGENT_MODEL, costOf } from "../_shared/aiPricing.ts";
 import {
   ANSWER_SCHEMA, briefOf, MAX_ELEMENTS, readAnswer, SYSTEM,
@@ -155,7 +155,7 @@ Deno.serve(async (req: Request) => {
   if (!strategy) return json({ error: "Strategy not found" }, 404);
   const row = strategy as { id: string; name: string; description: string | null; activity_space_id: string | null };
 
-  if (!(await athenaAllowed(userDb, row.activity_space_id))) return json(PLAN_REFUSAL, 403);
+  if (!(await clayAllowed(userDb, row.activity_space_id))) return json(PLAN_REFUSAL, 403);
   if (!(await budgetLeft(admin, row.activity_space_id))) {
     return json({ error: "This month's AI budget for the Space is used up. Raise it in Settings to check again.", code: "budget_exceeded" }, 402);
   }

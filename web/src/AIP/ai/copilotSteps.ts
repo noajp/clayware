@@ -1,7 +1,7 @@
 import type { CopilotConnectionProposal, CopilotCredentialAsk, CreatedEntity, ToolEvent } from './useClaywareCopilot';
 
 // A Copilot turn in progress, read from its run's steps — the live
-// display while Athena works, before the kept conversation carries the
+// display while Clay works, before the kept conversation carries the
 // settled turn. The chat driver writes the steps (run-agent): the
 // person's 'message', a step per tool result (its title the tool, its
 // detail a JSON of the call's input, the result's rows or error, and

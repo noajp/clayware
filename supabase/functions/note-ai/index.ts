@@ -12,7 +12,7 @@
 
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { athenaAllowed, callerClient, PLAN_REFUSAL } from "../_shared/plan.ts";
+import { clayAllowed, callerClient, PLAN_REFUSAL } from "../_shared/plan.ts";
 import { costOf, type AgentModel, type ModelUsage } from "../_shared/aiPricing.ts";
 
 const corsHeaders = {
@@ -634,7 +634,7 @@ Deno.serve(async (req: Request) => {
 
     const caller = await callerClient(req);
     if (!caller) return jsonResponse({ error: "Sign in to use AI." }, 401);
-    if (!(await athenaAllowed(caller, body.spaceId))) return jsonResponse(PLAN_REFUSAL, 403);
+    if (!(await clayAllowed(caller, body.spaceId))) return jsonResponse(PLAN_REFUSAL, 403);
 
     const supabaseUrl = Deno.env.get("SUPABASE_URL");
     const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
@@ -647,7 +647,7 @@ Deno.serve(async (req: Request) => {
     const { data: who } = await admin.auth.getUser(token);
     const userId = who?.user?.id;
     if (!userId) return jsonResponse({ error: "Sign in to use AI." }, 401);
-    // athenaAllowed read the Space as the caller, so a Space id here is one they belong to.
+    // clayAllowed read the Space as the caller, so a Space id here is one they belong to.
     const spaceId = isUuid(body.spaceId) ? body.spaceId : null;
     if (!(await budgetLeft(admin, spaceId, userId))) return jsonResponse(BUDGET_REFUSAL, 402);
 

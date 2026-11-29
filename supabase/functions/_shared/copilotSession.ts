@@ -1,5 +1,5 @@
 // What the Copilot's kept conversation (ai_sessions.messages) and its
-// approvals share: the shapes Athena's chat driver writes as it drives a
+// approvals share: the shapes Clay's chat driver writes as it drives a
 // turn — appending the person's message, persisting the approval it
 // stops for, answering the paused turn once the person decides — and
 // the automations tick reads when an approval lapses. Pure — no I/O,

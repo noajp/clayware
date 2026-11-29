@@ -12,7 +12,7 @@ export type MemoryKind = "event" | "procedure" | "fact";
 export type MemoryLayer = "episode" | "durable";
 export type MemoryStatus = "active" | "superseded" | "archived" | "expired";
 export type MemoryScope = "space" | "personal";
-export type MemoryOrigin = "athena" | "person";
+export type MemoryOrigin = "clay" | "person";
 
 /** One memory row, as the engines and the screen both read it. */
 export interface MemoryRow {

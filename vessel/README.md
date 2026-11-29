@@ -24,11 +24,11 @@ Sustainment を、会社ごとの業務アプリを組み立てる器に育て�
 
 ## 土台にするもの
 
-Athena は別の作業の流れ（Muse）が作っている。Sustainment の作成・読み書きの道具（`supabase/functions/_shared/catalog.ts` と `sustainmentTools.ts`、`create_sustainment` などの RPC）もそこから入る。
+Clay は別の作業の流れ（Muse）が作っている。Sustainment の作成・読み書きの道具（`supabase/functions/_shared/catalog.ts` と `sustainmentTools.ts`、`create_sustainment` などの RPC）もそこから入る。
 
 - それを土台にする。同じものを器の側で別に作らない。欠けを直す前に `origin/main` を取り込み、すでに入っているものを確かめる
 - 重なったら、`main` に入っている方を正とし、その上に載せる。置き換えない
-- 器の入口（FDE が使う操作のすべて：Sustainment と定義書の読み書き、操作の実行、取り込み、射影や締めの読み出し）は、Athena の道具と同じ一覧 `supabase/functions/_shared/catalog.ts` の `CATALOG` に、area `sustainment` の道具として載せる。シミュレーションの一覧 `vessel/catalog.md` とは別物
+- 器の入口（FDE が使う操作のすべて：Sustainment と定義書の読み書き、操作の実行、取り込み、射影や締めの読み出し）は、Clay の道具と同じ一覧 `supabase/functions/_shared/catalog.ts` の `CATALOG` に、area `sustainment` の道具として載せる。シミュレーションの一覧 `vessel/catalog.md` とは別物
 - Sustainment の中で動く AI（届いたものを読んで主張を出す、意図から定義書を書く）は入口とは別で、[PRODUCT.md §9.2](../PRODUCT.md) の Sustainment 専用の仕組みに従う。入口の道具と AI の仕組みのどちらに置くか決めきれなければ、判断として起票する
 - シミュレーションの FDE が使えるのは、`CATALOG` のうち area `sustainment` の道具だけ。Table や Element など器でない道具で代わりに組んで、条件を満たしたことにしない
 - 土台を書き換えないとは、既存の道具の挙動・引数・効果と、それが使える入口の範囲を変えないこと。新しく足す道具のための追記（`CATALOG`・`READS`・`DELETES`・`ToolArea`、その道具の許可）はしてよい。既存の道具が届く範囲を広げる変更（`ENTRY_POLICIES` の `writeAreas` に既存の area を足すなど）は、権限を広げることなので判断として起票する
@@ -47,6 +47,16 @@ Athena は別の作業の流れ（Muse）が作っている。Sustainment の作
 - シミュレーションのセッションはブラウザを持たない。器の入口がブラウザなしで使えないこと自体が、最初の欠け（FDE の入口）になる
 - 条件は、器ができていれば機械で確かめられる形にする。器が再生を持ったら、各シミュレーションは CI の回帰試験になる
 - 会社の業務の中身（科目・税率・承認の段階・締め日）は会社の側に置く。器に入れるのは形だけ
+
+## コンソール
+
+Sustainment を組み立てる画面は、コンソール一つ（[PRODUCT.md §9.8](../PRODUCT.md)）。FDE が主に使い、社内 SE も使い、Clay は同じ操作を道具で呼ぶ。
+
+- 画面は人のいるセッションで作る。無人のセッションは [clayware-design スキル](../.claude/skills/clayware-design/SKILL.md) の手順（原則を引く、描画して見る、点検する）に要る道具とブラウザを持たないため
+- 器に部品を足す欠けは、無人のセッションで操作と検査と道具までを作る。その部品のコンソールの画面は、同じ欠けの中では作らず、`vessel.mjs file --kind console` で別に起票する（ラベル `console`、dispatch なし。人のいるセッションが拾う）
+- コンソールの画面は、骨組み（部品の一覧の枠とレールの＋からの入口）が先。骨組みの Element が閉じるまで、部品の画面は作らない
+- 画面と道具は同じ操作と同じ検査を通る。操作と検査は、画面と道具が共有できる所に置く：`web/src/Function/sustainment/definition.ts` と `supabase/functions/_shared/sustainmentDefinition.ts` の対（同じ中身であることをテストが確かめる）か、SQL（RPC・制約・RLS）。道具の中だけにある検査は作らない（画面が後から同じものを呼べなくなる）。道具を先に出し、画面を後から足すのはこの規則に反しない
+- シミュレーションの FDE は道具（MCP）で組み立てる。コンソールは同じ操作の上に作るので、その部品の画面ができれば、道具で組み立てられるものは画面でも組み立てられる
 
 ## 欠け
 

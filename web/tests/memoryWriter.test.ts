@@ -128,7 +128,7 @@ describe('writeDurableMemory', () => {
 // own — never another Space's. A person in two Spaces must not have
 // one Space's standing fact answer the other's work.
 describe('recall_memory is bounded by the entry’s Space', () => {
-  const actor = { agent: 'Athena', userId: 'user-1' };
+  const actor = { agent: 'Clay', userId: 'user-1' };
 
   function recallDb(row: Record<string, unknown> | null) {
     const rpcCalls: { fn: string; args: Record<string, unknown> }[] = [];

@@ -1,6 +1,6 @@
-// Whether Athena may work for a Space, by the Space's plan.
+// Whether Clay may work for a Space, by the Space's plan.
 //
-// A free Space has no Athena; team and enterprise do. Every function that
+// A free Space has no Clay; team and enterprise do. Every function that
 // calls a model asks here first, with the Space the work belongs to.
 //
 // The client passed in decides whose view the answer is from:
@@ -9,10 +9,10 @@
 //   - the service client: the Space's plan alone, for work the server starts
 //     (automations, the heartbeat).
 // Where the work names no Space (a draft before it is filed anywhere), the
-// person's own client is asked whether any Space they belong to has Athena.
+// person's own client is asked whether any Space they belong to has Clay.
 // The plan column itself is in supabase/migrations/20270116092000_space_plans.sql.
 
-export const ATHENA_PLANS = ["team", "enterprise"] as const;
+export const CLAY_PLANS = ["team", "enterprise"] as const;
 
 /** The refusal every function returns, in the same shape. */
 export const PLAN_REFUSAL = {
@@ -28,13 +28,13 @@ type Db = { from: (table: string) => any };
 
 const isUuid = (v: unknown): v is string => typeof v === "string" && /^[0-9a-f-]{36}$/i.test(v);
 
-/** Whether Athena may work in this Space (or, with no Space, for this person at all). */
-export async function athenaAllowed(db: Db, spaceId: unknown): Promise<boolean> {
+/** Whether Clay may work in this Space (or, with no Space, for this person at all). */
+export async function clayAllowed(db: Db, spaceId: unknown): Promise<boolean> {
   if (isUuid(spaceId)) {
     const { data } = await db.from("activity_spaces").select("plan").eq("id", spaceId).maybeSingle();
-    return !!data && (ATHENA_PLANS as readonly string[]).includes((data as { plan?: string }).plan ?? "");
+    return !!data && (CLAY_PLANS as readonly string[]).includes((data as { plan?: string }).plan ?? "");
   }
-  const { data } = await db.from("activity_spaces").select("id").in("plan", ATHENA_PLANS as unknown as string[]).limit(1);
+  const { data } = await db.from("activity_spaces").select("id").in("plan", CLAY_PLANS as unknown as string[]).limit(1);
   return (data ?? []).length > 0;
 }
 

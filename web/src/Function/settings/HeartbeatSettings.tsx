@@ -12,7 +12,7 @@ import {
   HEARTBEAT_CADENCES, HEARTBEAT_TIMEZONES, tickState, type HeartbeatSettings as Settings,
 } from './heartbeatModel';
 
-// The Space's heartbeat: Athena wakes on a cadence, inspects what has
+// The Space's heartbeat: Clay wakes on a cadence, inspects what has
 // been left waiting, and speaks only when there is something worth
 // saying. Changing it is an owner's act (the RPC names the caller as
 // the wake's actor); members read the settings and the wake history —

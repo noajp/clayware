@@ -1,16 +1,16 @@
 -- A Space's plan.
 --
--- free        Up to two Domains, no Athena. Everything that runs without AI works.
--- team        ¥500 per member a month for the work itself; Athena's model use is paid on top.
--- enterprise  One fixed price however many members; Athena available, its model use settled in the contract.
+-- free        Up to two Domains, no Clay. Everything that runs without AI works.
+-- team        ¥500 per member a month for the work itself; Clay's model use is paid on top.
+-- enterprise  One fixed price however many members; Clay available, its model use settled in the contract.
 --
 -- Spaces that existed before plans keep working as they do: they start on
 -- team. A Space made from now on starts on free. Nobody changes a plan from
 -- the app — it moves only through the service (billing, or by hand), so a
 -- person's own write can neither set nor change it.
 --
--- The Domain limit is kept here, so no writer — the app, the API, Athena —
--- can go past it. Athena's own gate is in the Edge Functions
+-- The Domain limit is kept here, so no writer — the app, the API, Clay —
+-- can go past it. Clay's own gate is in the Edge Functions
 -- (_shared/plan.ts), which read the same column.
 --
 -- Guarded: the tables this touches live outside this migration.

@@ -94,7 +94,7 @@ describe('note_pending_capability — the recording tool', () => {
     return { db: { from } as never, inserted, updated };
   }
 
-  const actor = { agent: 'Athena', userId: 'user-1' };
+  const actor = { agent: 'Clay', userId: 'user-1' };
 
   it('records a durable procedure under the pending-capability key, Space-scoped when a Space is named', async () => {
     const f = fakeDb([]);

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { flattenCreated, liveTurnFromSteps, type CopilotStepRow } from '@/AIP/ai/copilotSteps';
 import { toKeptMessages, type CopilotMessage, type ToolEvent } from '@/AIP/ai/useClaywareCopilot';
 
-// The panel's live turn, mapped from a chat run's steps while Athena
+// The panel's live turn, mapped from a chat run's steps while Clay
 // works (copilotSteps.ts), and the kept shape a cut-back writes
 // (useClaywareCopilot.ts) — the client half of the unification's display
 // contract.

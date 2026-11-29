@@ -1,7 +1,7 @@
 /** @vitest-environment jsdom */
 //
 // The sidebar lists no personal rows: Inbox is a place on the rail, the
-// Agent is Athena's rail button, and My Elements and Calendar open from
+// Agent is Clay's rail button, and My Elements and Calendar open from
 // the profile.
 
 import { afterEach, describe, expect, it, vi } from 'vitest';

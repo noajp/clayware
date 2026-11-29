@@ -1,4 +1,4 @@
-// The memory tools every Athena driver shares, defined once here
+// The memory tools every Clay driver shares, defined once here
 // and offered through the one catalog (area "memory"): recall_memory
 // reads, remember writes, and start_promotion opens the promotion
 // path's drafting (condition 5 — a draft only; nothing is born

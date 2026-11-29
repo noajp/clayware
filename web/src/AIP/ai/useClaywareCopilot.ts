@@ -320,7 +320,7 @@ const FOLLOW_MAX_POLLS = 600;
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /**
- * Drives a Copilot conversation on its session's run (Athena): a send
+ * Drives a Copilot conversation on its session's run (Clay): a send
  * ensures the session and its open run, posts the message to the
  * engine, and follows the run — its steps for the live turn, the kept
  * conversation (ai_sessions.messages) for the settled one. The

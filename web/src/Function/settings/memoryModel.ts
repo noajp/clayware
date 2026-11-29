@@ -67,7 +67,7 @@ export function memoryOf(row: MemoryRowLike | null | undefined): Memory | null {
     domain_id: nullableText(row.domain_id),
     strategy_id: nullableText(row.strategy_id),
     integration_name: nullableText(row.integration_name),
-    origin: oneOf(row.origin, ['athena', 'person'] as const, 'athena'),
+    origin: oneOf(row.origin, ['clay', 'person'] as const, 'clay'),
     created_by: nullableText(row.created_by),
     edited_by: nullableText(row.edited_by),
     source_run_id: nullableText(row.source_run_id),
@@ -86,7 +86,7 @@ export function memoryOf(row: MemoryRowLike | null | undefined): Memory | null {
  * Pure. Whose hand may edit or delete this memory — the RLS rule
  * (migration 20261129090000) in the screen's terms: a Space memory is
  * its owner's, plus the person who wrote one of their own; a personal
- * memory is its person's alone. Athena's distilled Space memories
+ * memory is its person's alone. Clay's distilled Space memories
  * (no human creator) are the owner's to correct.
  */
 export function canEditMemory(m: Memory, userId: string | null, isSpaceOwner: boolean): boolean {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-// Athena's dispatch table (run-agent/dispatch.ts), the seeding of a chat
+// Clay's dispatch table (run-agent/dispatch.ts), the seeding of a chat
 // transcript from the kept conversation (copilotSession.ts), the context
 // fold (copilotTurn.ts) and the attachment blocks (_shared/attachments.ts)
 // — the pure pieces of the chat driver, pinned before the driver itself

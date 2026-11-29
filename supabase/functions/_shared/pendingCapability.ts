@@ -1,5 +1,5 @@
 // Pending-capability rules: a standing instruction a person gave that
-// Athena cannot honour yet, because the connector's definition has no
+// Clay cannot honour yet, because the connector's definition has no
 // command for it ("after every merge, delete the branch" — when GitHub's
 // manifest had no delete_branch). The rule is recorded, not refused: a
 // durable procedure memory whose topic key names the missing capability,

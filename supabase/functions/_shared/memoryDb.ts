@@ -3,7 +3,7 @@
 // the Element's episodes), the use recording that promotes, and the
 // writes (distilled episodes, a durable with its supersede). The
 // decisions are memoryStore.ts's; this file only moves rows. Capture
-// and use-recording run on the service role (Athena's bookkeeping —
+// and use-recording run on the service role (Clay's bookkeeping —
 // RLS grants people their own acts, not the engine's), while the
 // context load runs on the caller's client where a userDb exists, so
 // what a run is reminded of is exactly what its person may read —
@@ -23,7 +23,7 @@ const ROW_COLS = "id, layer, kind, status, scope, activity_space_id, user_id, ti
  * Whether automatic capture stands for a scope: the Space's toggle
  * for Space work, the person's own toggle for personal work. A row
  * that cannot be read reads as ON only when it does not exist —
- * capture is the default Athena carries, and a missing profile row
+ * capture is the default Clay carries, and a missing profile row
  * must not silently switch a person's memory off.
  */
 export async function captureEnabled(
@@ -211,7 +211,7 @@ export async function writeDistilledEpisodes(
       fingerprint: fingerprintOf(candidate, args.scope, args.spaceId, args.userId),
       element_id: candidate.elementId ?? null, domain_id: candidate.domainId ?? null,
       strategy_id: candidate.strategyId ?? null, integration_name: candidate.integrationName ?? null,
-      origin: "athena", created_by: null,
+      origin: "clay", created_by: null,
       source_run_id: args.sourceRunId, source_session_id: args.sourceSessionId,
       expires_at: episodeExpiry(now).toISOString(),
     });
