@@ -1,7 +1,7 @@
 'use client';
 
 import type { ReactNode } from 'react';
-import { gearPath, glyph, hole } from './glyph';
+import { gearPath, glyph, hole, type IconProps } from './glyph';
 
 // The drawings. Each is exported under the Lucide name it replaces, so
 // `@/ui/icons` serves it wherever that name was used. Things are solid with
@@ -202,11 +202,20 @@ export const Flag = glyph('Flag', {
   line: <path d="M3.75 2.25v11.5" />,
 });
 
-export const Bot = glyph('Bot', {
-  solid: <><rect x="3" y="5" width="10" height="8" rx="2.4" /><circle cx="8" cy="2.4" r="1.05" /></>,
-  cut: <><circle cx="6.1" cy="8.9" r="1" style={hole} /><circle cx="9.9" cy="8.9" r="1" style={hole} /></>,
-  line: <path d="M8 3.4V5" />,
-});
+// The AI's mark is Clay itself, drawn as pixel art in its own colours
+// (public/clay/pixel-*.svg): the 16-cell drawing up to 18px, where each cell
+// stays near one screen pixel, and the 24-cell one above. It takes the icon
+// props so every place that showed a robot shows Clay; colour props do not
+// apply — Clay keeps its own.
+export function Bot({ size = 24, className, style, 'aria-label': label, 'aria-hidden': hidden }: IconProps) {
+  const px = typeof size === 'number' ? size : Number.parseFloat(String(size)) || 16;
+  return (
+    // eslint-disable-next-line @next/next/no-img-element -- a fixed local SVG at icon size; next/image adds nothing here
+    <img src={px <= 18 ? '/clay/pixel-16.svg' : '/clay/pixel-24.svg'} width={px} height={px} alt={label ?? ''}
+      aria-hidden={label ? undefined : hidden ?? true} draggable={false}
+      className={className} style={{ imageRendering: 'pixelated', flexShrink: 0, ...style }} />
+  );
+}
 
 // A folder is two things: a back with its tab, and a front that closes over
 // it. Drawn as one blob it is a rectangle with a bump; drawn as two, with a
