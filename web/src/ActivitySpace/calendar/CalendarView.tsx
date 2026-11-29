@@ -338,7 +338,7 @@ export function CalendarView({ elements: sourceElements, objects, onObjectClick,
           <Button size="xs" variant="ghost" onClick={() => setDragError(null)}>{t('Dismiss')}</Button>
         </p>
       )}
-      <div className="flex flex-wrap items-center gap-2 border-b border-[var(--border-subtle)] bg-card px-4 py-2">
+      <div className="flex flex-wrap items-center gap-2 border-b border-[var(--border-subtle)] bg-card px-4 py-2 max-md:px-3">
         {/* Compact grouped date navigation (< | Today | >) */}
         <div className="inline-flex items-center rounded-[6px] border border-[var(--border-subtle)] bg-[var(--surface-muted)] p-0.5">
           <ButtonAppearanceProvider appearance="navigation">
@@ -353,7 +353,8 @@ export function CalendarView({ elements: sourceElements, objects, onObjectClick,
             </Button>
           </ButtonAppearanceProvider>
         </div>
-        <h2 className="min-w-0 flex-1">
+        {/* On a phone the period gets a line of its own above the controls. */}
+        <h2 className="min-w-0 flex-1 max-md:order-first max-md:basis-full">
           <CalendarMonthPicker title={headerTitle} value={currentDate} onPick={setCurrentDate} />
         </h2>
         {/* 1-click segmented view switcher (Week | Month) */}
@@ -379,8 +380,9 @@ export function CalendarView({ elements: sourceElements, objects, onObjectClick,
           })}
         </div>
         {onCreateEvent && (
-          <Button size="sm" variant="primary" onClick={() => onCreateEvent({ date: fmtDateOnly(currentDate), startMinutes: null })}>
-            <Plus size={13} />{t('New event')}
+          <Button size="sm" variant="primary" onClick={() => onCreateEvent({ date: fmtDateOnly(currentDate), startMinutes: null })}
+            aria-label={t('New event')} className="max-md:ml-auto max-md:w-7 max-md:px-0">
+            <Plus size={13} /><span className="max-md:hidden">{t('New event')}</span>
           </Button>
         )}
 

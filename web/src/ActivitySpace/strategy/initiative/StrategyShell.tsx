@@ -1333,7 +1333,8 @@ function StrategyDetailView({
                           : <span className="text-[13px] font-medium text-foreground truncate flex-1 min-w-0">{obj.name}</span>}
                         {/* The cells already draw read-only when handed no handler;
                             membership decides whether they get one. */}
-                        {shows('type') && <div className="w-20 shrink-0" title={why} onClick={(e) => e.stopPropagation()}>
+                        {/* On a phone the row keeps the name and its progress. */}
+                        {shows('type') && <div className="w-20 shrink-0 max-md:hidden" title={why} onClick={(e) => e.stopPropagation()}>
                           <TypeCell
                             value={obj.type ?? null}
                             types={domain?.object_types ?? []}
@@ -1341,10 +1342,10 @@ function StrategyDetailView({
                             onAddType={canTypes && obj.domain_id ? (name) => handleAddType(obj.domain_id as string, name) : undefined}
                           />
                         </div>}
-                        {shows('due') && <div className="w-24 shrink-0" title={why} onClick={(e) => e.stopPropagation()}>
+                        {shows('due') && <div className="w-24 shrink-0 max-md:hidden" title={why} onClick={(e) => e.stopPropagation()}>
                           <DueDateCell obj={obj} onObjectUpdate={editable ? handleObjectUpdate : undefined} />
                         </div>}
-                        {shows('lead') && <div className="w-28 shrink-0" title={why} onClick={(e) => e.stopPropagation()}>
+                        {shows('lead') && <div className="w-28 shrink-0 max-md:hidden" title={why} onClick={(e) => e.stopPropagation()}>
                           <LeadCell obj={obj} workers={workers} onObjectUpdate={editable ? handleObjectUpdate : undefined} />
                         </div>}
                         {shows('progress') && <div className="w-24 shrink-0 flex items-center gap-1.5">

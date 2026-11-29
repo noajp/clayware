@@ -39,7 +39,9 @@ export function DomainMembers({ domainId, onViewChange }: { domainId: string | n
 
   return (
     <div className="flex-1 overflow-auto">
-      <table className="w-full table-fixed border-separate border-spacing-0 text-[13px]">
+      {/* Its fixed columns leave the name no room on a phone: there the
+          table keeps a width of its own and scrolls sideways. */}
+      <table className="w-full table-fixed border-separate border-spacing-0 text-[13px] max-md:min-w-[40rem]">
         <colgroup><col /><col style={{ width: 280 }} /><col style={{ width: 180 }} /></colgroup>
         <thead>
           <tr className="text-left text-[12px] text-muted-foreground">

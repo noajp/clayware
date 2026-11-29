@@ -58,7 +58,7 @@ export function FilesPane({
   );
 
   return (
-    <aside className="w-full sm:w-60 shrink-0 flex flex-col border-r border-border/40 bg-card/30">
+    <aside className="min-w-0 flex-1 md:w-60 md:flex-none shrink-0 flex flex-col border-r border-border/40 bg-card/30">
       {/* No heading: the Section is named (and highlighted) in the panel
           beside this list. */}
       <div className="flex-1 overflow-y-auto pb-2 pt-2">
