@@ -36,12 +36,15 @@ export interface LedgerRow {
   action: RecordAction; type_key: string | null; kind: string | null; fields: Record<string, unknown> | null;
   target_id: string | null; source: RecordSource; intake_key: string | null; row_key: string | null;
   occurred_on: string | null; recorded_at: string; recorded_by: string | null; agent: string | null; note: string | null;
+  /** Where a claim read out of a file came from (sustainmentReading.ts). */
+  evidence?: Record<string, unknown> | null;
 }
 
 /** A record to append, as the RPC takes it. */
 export interface NewRecord {
   action: RecordAction; source: RecordSource; type_key?: string; fields?: Record<string, unknown>;
   target_id?: string; intake_key?: string; row_key?: string; occurred_on?: string | null; note?: string;
+  evidence?: Record<string, unknown>;
 }
 
 // ── Reading a source ────────────────────────────────────────────────────────
@@ -223,6 +226,7 @@ export function intakeRecords(
     const known = def.intakes.map((i) => i.key);
     throw new Error(`取り込み口「${intakeKey}」は定義書にありません。${known.length ? `ある取り込み口: ${known.join(", ")}` : "定義書の intakes に取り込み口を書いてください"}`);
   }
+  if (intake.reads === "file") throw new Error(`取り込み口「${intakeKey}」はファイルを読む取り込み口です。届いたファイルは ingestSustainmentFile で渡してください`);
   const type = def.types.find((t) => t.key === intake.type);
   if (!type) throw new Error(`取り込み口「${intakeKey}」の型「${intake.type}」が定義書にありません`);
   const mapped = Object.entries(intake.columns);
@@ -392,6 +396,7 @@ export function claimViews(rows: readonly LedgerRow[]) {
       current: !x && validUp(r) && !by.some((b) => carriesOn(b)),
       source: r.source, intake: r.intake_key, rowKey: r.row_key, occurredOn: r.occurred_on,
       recordedAt: r.recorded_at, recordedBy: r.recorded_by, agent: r.agent, note: r.note,
+      evidence: r.evidence ?? null,
       definitionPublishedAt: r.function_published_at,
       restates: r.target_id, restatedBy: by.map((b) => b.id),
       confirmed: c ? actOf(c) : null, reversed: x ? actOf(x) : null,
@@ -531,7 +536,7 @@ export const LEDGER_WRITE_TOOLS: ToolDef[] = [
 export const LEDGER_TOOLS: ToolDef[] = [...LEDGER_READ_TOOLS, ...LEDGER_WRITE_TOOLS];
 export const LEDGER_TOOL_NAMES = new Set(LEDGER_TOOLS.map((t) => t.name));
 
-const ROW_COLUMNS = "id, seq, function_id, function_published_at, action, type_key, kind, fields, target_id, source, intake_key, row_key, occurred_on, recorded_at, recorded_by, agent, note";
+const ROW_COLUMNS = "id, seq, function_id, function_published_at, action, type_key, kind, fields, target_id, source, intake_key, row_key, occurred_on, recorded_at, recorded_by, agent, note, evidence";
 const NOT_FOUND = "記録が見つかりません（not found。ないか、見る権限がありません）";
 const FUNCTION_NOT_FOUND = "機能が見つかりません（not found。ないか、見る権限がありません）";
 
@@ -588,16 +593,16 @@ async function readRow(db: SupabaseClient, id: string): Promise<LedgerRow | null
   return (data as LedgerRow | null) ?? null;
 }
 
-async function readPublished(db: SupabaseClient, functionId: string): Promise<{ definition: FunctionDefinition } | string> {
-  const { data, error } = await db.from("sustainment_functions").select("id, status, definition").eq("id", functionId).maybeSingle();
+export async function readPublished(db: SupabaseClient, functionId: string): Promise<{ definition: FunctionDefinition; spaceId: string } | string> {
+  const { data, error } = await db.from("sustainment_functions").select("id, status, definition, activity_space_id").eq("id", functionId).maybeSingle();
   if (error) throw error;
   if (!data) return FUNCTION_NOT_FOUND;
-  const row = data as { status: string; definition: unknown };
+  const row = data as { status: string; definition: unknown; activity_space_id: string };
   if (row.status !== "published") return ledgerRefusal("is a draft");
-  return { definition: readDefinition(row.definition) };
+  return { definition: readDefinition(row.definition), spaceId: row.activity_space_id };
 }
 
-async function append(db: SupabaseClient, functionId: string, records: NewRecord[], actor?: BoardActor): Promise<ToolResult> {
+export async function appendRecords(db: SupabaseClient, functionId: string, records: NewRecord[], actor?: BoardActor): Promise<ToolResult> {
   const { data, error } = await db.rpc("append_sustainment_records", {
     p_function_id: functionId, p_records: records, p_agent: actor?.agent ?? null,
   });
@@ -661,7 +666,7 @@ export async function runLedgerTool(db: SupabaseClient, name: string, input: Rec
           return { ok: false, error: `読めない行があるため、何も取り込んでいません。\n${shown.map((e) => `- ${e}`).join("\n")}${more > 0 ? `\nほか ${more} 件` : ""}` };
         }
         if (!result.records.length) return { ok: true, data: { rows: 0, inserted: 0, skipped: 0 } };
-        const done = await append(db, functionId, result.records, actor);
+        const done = await appendRecords(db, functionId, result.records, actor);
         if (!done.ok) return done;
         const { inserted, skipped } = done.data as { inserted: number; skipped: number };
         return { ok: true, data: { intake: input.intake.trim(), rows: result.rows, inserted, skipped }, meta: { rows: inserted } };
@@ -679,14 +684,14 @@ export async function runLedgerTool(db: SupabaseClient, name: string, input: Rec
         if (input.restates !== undefined) record.target_id = uuidArg(input.restates, "restates");
         const note = noteArg(input.note);
         if (note) record.note = note;
-        return await append(db, functionId, [record], actor);
+        return await appendRecords(db, functionId, [record], actor);
       }
       case "confirmSustainmentRecord":
       case "reverseSustainmentRecord": {
         const target = await readRow(db, uuidArg(input.id, "id"));
         if (!target) return { ok: false, error: NOT_FOUND };
         const note = noteArg(input.note);
-        return await append(db, target.function_id, [{
+        return await appendRecords(db, target.function_id, [{
           action: name === "confirmSustainmentRecord" ? "confirm" : "reverse", source: AS_AI, target_id: target.id,
           ...(note ? { note } : {}),
         }], actor);
@@ -706,7 +711,7 @@ export async function runLedgerTool(db: SupabaseClient, name: string, input: Rec
         if (!Object.keys(given).length && occurred === undefined) return { ok: false, error: "直す fields か occurredOn を渡してください" };
         const fields = recordFields(type, { ...(target.fields ?? {}), ...given });
         const note = noteArg(input.note);
-        return await append(db, target.function_id, [
+        return await appendRecords(db, target.function_id, [
           { action: "reverse", source: AS_AI, target_id: target.id, ...(note ? { note } : {}) },
           {
             action: "assert", source: AS_AI, type_key: target.type_key, fields, target_id: target.id,
