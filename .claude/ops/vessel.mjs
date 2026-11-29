@@ -12,6 +12,8 @@
 //   sim       labels simulate + dispatch, low, assigned to the Claude Code runner
 //   decision  label decision, an approval for the Space's owner (reviewer,
 //             notified); never dispatched, and not counted as loop work
+//   console   label console, a console screen for a session with a person and
+//             a browser to build; never dispatched (vessel/README.md「コンソール」)
 //
 // A dispatched session ends its Element here too: lease.mjs release only
 // drops the lease, and an Element left in_progress with 'dispatch' would be
@@ -22,7 +24,7 @@
 //   node .claude/ops/vessel.mjs open
 //   node .claude/ops/vessel.mjs show <display_id>
 //   node .claude/ops/vessel.mjs recheck
-//   node .claude/ops/vessel.mjs file --kind gap|sim|decision --title "…" --file body.md [--hold]
+//   node .claude/ops/vessel.mjs file --kind gap|sim|decision|console --title "…" --file body.md [--hold]
 //   node .claude/ops/vessel.mjs go|done|block|reopen|checked <display_id>
 //
 // `show` prints an Element's title, state, description and comments: the
@@ -44,7 +46,7 @@ import { parseArgs, readBody } from './lease.mjs'
 const REPO = join(dirname(fileURLToPath(import.meta.url)), '..', '..')
 
 export const VESSEL_OBJECT = 'Sustainment — 器'
-export const KINDS = ['gap', 'sim', 'decision']
+export const KINDS = ['gap', 'sim', 'decision', 'console']
 
 // ── Pure ─────────────────────────────────────────────────────────────────────
 
@@ -63,6 +65,7 @@ export function elementFor(kind, { title, description, hold = false }) {
       labels: ['decision'], is_approval: true, approval_state: 'pending',
     }
   }
+  if (kind === 'console') return { title: t, description, status: 'todo', priority: 'medium', labels: ['console'] }
   const label = kind === 'gap' ? 'vessel' : 'simulate'
   return {
     title: t, description, status: 'todo', priority: kind === 'gap' ? 'high' : 'low',
@@ -90,6 +93,7 @@ export function moveFor(move, labels) {
   const current = labels ?? []
   // A decision is a person's to make: the loop never dispatches or closes one.
   if (current.includes('decision')) throw new Error('a decision is decided by a person, not moved by the loop')
+  if (current.includes('console') && (move === 'go' || move === 'reopen')) throw new Error('a console screen is built in a session with a person, not dispatched')
   const base = current.filter((l) => l !== 'dispatch' && l !== RECHECK_LABEL)
   const keepRecheck = current.includes(RECHECK_LABEL) ? [RECHECK_LABEL] : []
   if (move === 'go') return { labels: [...base, ...keepRecheck, 'dispatch'] }
@@ -272,7 +276,7 @@ if (isMain) {
     : MOVES.includes(cmd) && args._[1] ? (db) => cmdMove(db, cmd, args._[1])
     : null
   if (!run) {
-    console.error('usage: vessel.mjs open | show <display_id> | recheck | file --kind gap|sim|decision --title "…" --file body.md [--hold] | go|done|block|reopen|checked <display_id>')
+    console.error('usage: vessel.mjs open | show <display_id> | recheck | file --kind gap|sim|decision|console --title "…" --file body.md [--hold] | go|done|block|reopen|checked <display_id>')
     process.exit(2)
   }
   run(board()).catch((err) => {

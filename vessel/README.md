@@ -52,8 +52,10 @@ Clay は別の作業の流れ（Muse）が作っている。Sustainment の作�
 
 Sustainment を組み立てる画面は、コンソール一つ（[PRODUCT.md §9.8](../PRODUCT.md)）。FDE が主に使い、社内 SE も使い、Clay は同じ操作を道具で呼ぶ。
 
-- 器に部品を足す欠けは、その部品のコンソールの画面も同じ PR で足す。画面は、`CATALOG` の道具と同じ操作（RPC）と同じ検査の関数を使い、画面だけの操作を作らない
-- 画面を足すときは [clayware-design スキル](../.claude/skills/clayware-design/SKILL.md) の手順（原則を引く、描画して見る、点検する）に従う
+- 画面は人のいるセッションで作る。無人のセッションは [clayware-design スキル](../.claude/skills/clayware-design/SKILL.md) の手順（原則を引く、描画して見る、点検する）に要る道具とブラウザを持たないため
+- 器に部品を足す欠けは、無人のセッションで操作と検査と道具までを作る。その部品のコンソールの画面は、同じ欠けの中では作らず、`vessel.mjs file --kind console` で別に起票する（ラベル `console`、dispatch なし。人のいるセッションが拾う）
+- コンソールの画面は、骨組み（部品の一覧の枠とレールの＋からの入口）が先。骨組みの Element が閉じるまで、部品の画面は作らない
+- 画面と道具は同じ操作と同じ検査を通る。検査は、画面と道具が共有できる所に置く：`web/src/Function/sustainment/definition.ts` と `supabase/functions/_shared/sustainmentDefinition.ts` の対（同じ中身であることをテストが確かめる）か、SQL（RPC・制約・RLS）。画面か道具の一方にしかない操作や検査を作らない
 - シミュレーションの FDE は道具（MCP）で組み立てる。コンソールは同じ操作の上にあるので、道具で組み立てられるものは画面でも組み立てられる
 
 ## 欠け
