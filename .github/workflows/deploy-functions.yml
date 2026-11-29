@@ -1,4 +1,10 @@
-# Edge Functions を、main の CI が通った後に本番に出す。
+# main の CI が通った後に、その変更で足された migration を本番の DB に当て、
+# Edge Functions を本番に出す。
+#
+# migration は関数より先に当てる（新しい列を読む関数が、列より先に出ないように）。
+# 当てるのは、その変更で新しく足された supabase/migrations のファイルだけで、
+# 名前か版が migration の履歴にあるもの（手で当てたもの）は飛ばす。一つでも
+# 失敗したら、後の migration も関数も出さない（.github/scripts/apply-migrations.sh）。
 #
 # 出すのは、その変更で変わった関数だけ。_shared が変わったら、それを読む関数を
 # すべて出す。出す前に関数ごとに型を検査し、通らない関数は出さない。
@@ -21,6 +27,10 @@ on:
         description: "出す関数（空白区切り。all ですべて）"
         required: true
         default: "all"
+      migrations:
+        description: "当てる migration のファイル（空白区切り。空なら当てない）"
+        required: false
+        default: ""
 
 concurrency:
   group: deploy-functions
@@ -45,6 +55,24 @@ jobs:
         with:
           ref: ${{ github.event.workflow_run.head_sha || github.sha }}
           fetch-depth: 0
+
+      - name: Apply migrations
+        env:
+          MANUAL_MIGRATIONS: ${{ github.event.inputs.migrations }}
+        run: |
+          set -euo pipefail
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            files="${MANUAL_MIGRATIONS:-}"
+          else
+            # The migration files the change that reached main added.
+            files=$(git diff --name-only --diff-filter=A HEAD^1 HEAD -- 'supabase/migrations/*.sql' | sort)
+          fi
+          if [ -z "$files" ]; then echo "No migration to apply."; exit 0; fi
+          if [ -z "${SUPABASE_ACCESS_TOKEN:-}" ]; then
+            echo "::error::SUPABASE_ACCESS_TOKEN が Secrets にありません"
+            exit 1
+          fi
+          .github/scripts/apply-migrations.sh $files
 
       - uses: supabase/setup-cli@v1
         with:
