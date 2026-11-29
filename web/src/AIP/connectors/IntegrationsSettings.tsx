@@ -119,7 +119,7 @@ export function ConnectorsSettings() {
   const askAiFor = (name: string) => {
     setQuery('');
     setActiveSection('other');
-    setDraftPrefill({ name, at: Date.now() });
+    setDraftPrefill((prev) => ({ name, at: (prev?.at ?? 0) + 1 }));
   };
 
   const installed = useMemo(() => installedPresetIds(integrations), [integrations]);
