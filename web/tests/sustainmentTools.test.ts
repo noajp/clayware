@@ -12,6 +12,8 @@ const ME = '9a1c2e44-0d4b-4f53-9f7e-3b1c6a2d8e10';
 const actor = { agent: 'Claude (MCP · OAuth)', userId: ME };
 
 type Row = Record<string, unknown>;
+/** The fake's max_rows: below readAll's page, so a short page is not the end. */
+const MAX_ROWS = 7;
 type Tables = Record<string, Row[]>;
 
 /**
@@ -31,6 +33,7 @@ function fakeDb(tables: Tables, rls: {
   const from = (table: string) => {
     const filters: ((r: Row) => boolean)[] = [];
     let op: { kind: 'insert' | 'update' | 'delete'; row: Row } | null = null;
+    let slice: [number, number] | null = null;
     const run = (): { data: Row[] | null; error: { code: string; message: string } | null } => {
       const rows = tables[table] ??= [];
       if (op?.kind === 'delete') {
@@ -61,14 +64,16 @@ function fakeDb(tables: Tables, rls: {
         for (const r of matched) Object.assign(r, op.row, { updated_at: `t${++seq}` });
         return { data: matched.map((r) => structuredClone(r)), error: null };
       }
-      // Rows come back as copies, as they do over the wire.
-      return { data: hit.map((r) => structuredClone(r)), error: null };
+      // Rows come back as copies, as they do over the wire, at most
+      // MAX_ROWS of them (PostgREST's max_rows), within the asked range.
+      const page = slice ? hit.slice(slice[0], slice[1] + 1) : hit;
+      return { data: page.slice(0, MAX_ROWS).map((r) => structuredClone(r)), error: null };
     };
     const q = {
       select: () => q,
       order: () => q,
       limit: () => q,
-      range: () => q,
+      range: (from: number, to: number) => { slice = [from, to]; return q; },
       eq: (k: string, v: unknown) => { filters.push((r) => r[k] === v); return q; },
       in: (k: string, vs: unknown[]) => { filters.push((r) => vs.includes(r[k])); return q; },
       insert: (row: Row) => { op = { kind: 'insert', row }; return q; },
@@ -193,6 +198,17 @@ describe('writing a definition and reading it back, without a browser', () => {
       expect(r.error).toMatch(why);
     }
     expect(tables.sustainments).toHaveLength(1);
+
+    // A blank name falls back to the template_key, as the RPC stores it.
+    expect(tools.initialFunctions([{ name: '  ', template_key: 'expenses' }])[0].name).toBe('expenses');
+  });
+
+  it('lists every function of a Space, past max_rows', async () => {
+    const fns = Array.from({ length: 20 }, (_, i) => ({ id: `f${i}`, activity_space_id: SPACE, sustainment_id: SUS, name: `機能${i}`, status: i % 2 ? 'published' : 'draft' }));
+    const db = fakeDb({ sustainments: [{ id: SUS, activity_space_id: SPACE, name: '家計' }], sustainment_functions: fns });
+    const list = await run(db, 'listSustainments', { spaceId: SPACE });
+    expect(list.data[0]).toMatchObject({ function_count: 20, published_count: 10 });
+    expect(list.data[0].functions.map((f: Row) => f.id)).toEqual(fns.map((f) => f.id));
   });
 
   it('edits a published function only after it is taken back to a draft', async () => {

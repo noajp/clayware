@@ -231,7 +231,7 @@ export function initialFunctions(raw: unknown): Record<string, unknown>[] {
     if (contract !== undefined && contract !== DEFINITION_CONTRACT) throw new Error(`functions[${i}].definition の contract は ${DEFINITION_CONTRACT} です`);
     const unknownKeys = Object.keys(rest);
     if (unknownKeys.length) throw new Error(`functions[${i}].definition に ${unknownKeys.join(", ")} は書けません。intent と sections だけです`);
-    return { ...fn, definition: applyDefinitionInput(readDefinition({}), { intent, sections }) };
+    return { ...fn, name: label.trim(), definition: applyDefinitionInput(readDefinition({}), { intent, sections }) };
   });
 }
 
@@ -307,16 +307,20 @@ async function writeIfUnchanged(
   return { ok: false, error: NOT_ALLOWED };
 }
 
-/** Every row of a query, page by page, so PostgREST's max_rows never cuts a list short unseen. */
-const PAGE = 500;
-async function readAll<T>(page: (from: number, to: number) => PromiseLike<{ data: unknown[] | null; error: unknown }>): Promise<T[]> {
+/**
+ * Every row of a query, page by page, so PostgREST's max_rows never cuts a
+ * list short unseen. A page ends the list only when it comes back empty: a
+ * short page may be max_rows (below `size`) rather than the end.
+ */
+export async function readAll<T>(page: (from: number, to: number) => PromiseLike<{ data: unknown[] | null; error: unknown }>, size = 500): Promise<T[]> {
   const all: T[] = [];
-  for (let from = 0; ; from += PAGE) {
-    const { data, error } = await page(from, from + PAGE - 1);
+  for (let from = 0; ; ) {
+    const { data, error } = await page(from, from + size - 1);
     if (error) throw error;
     const rows = (data ?? []) as T[];
+    if (!rows.length) return all;
     all.push(...rows);
-    if (rows.length < PAGE) return all;
+    from += rows.length;
   }
 }
 
