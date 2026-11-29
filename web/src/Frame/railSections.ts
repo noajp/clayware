@@ -22,7 +22,7 @@ export interface RailSectionMeta {
 }
 
 export const RAIL_SECTIONS: readonly RailSectionMeta[] = [
-  { id: 'assistant', label: 'Athenya', icon: NavAiIcon },
+  { id: 'assistant', label: 'Clay', icon: NavAiIcon },
   { id: 'strategy', label: 'Strategy', icon: NavStrategyIcon },
   { id: 'execution', label: 'Execution', icon: NavDomainIcon },
   { id: 'team', label: 'Team', icon: NavTeamsIcon },
