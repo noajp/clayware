@@ -2,16 +2,18 @@ import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { errorMessage, quoteFilterValue, resolveElementId, type BoardActor, type ToolDef, type ToolResult } from "./boardTools.ts";
 import { htmlToMarkdown } from "./readableText.ts";
 import { linkOf, placedFilesOf } from "./recordLinks.ts";
-import { inSpace, spaceSelect, withoutSpaceJoin } from "./spaceScope.ts";
+import { inSpace, spaceSelect } from "./spaceScope.ts";
 
 // Reads that let an AI find its way around the record the way a person does
 // in the app: who it is working as, every comment and the history of an
 // Element, one search across Elements, Objects, Strategies and Notes, and the
 // Notes themselves (Notebook → Section → Page). Everything runs with the
 // caller's JWT, so RLS decides what is seen; inside a Space, the search and
-// the Note listings keep to it (spaceScope.ts). A Note linked to no Object
-// is its creator's own, so Clay working in a Space does not find it — it
-// reads it when the person hands it over by id.
+// the Note listings keep to it (spaceScope.ts). A Space's Notes are the
+// notebooks placed in its Artifacts folders, with their sections and pages,
+// and the Notes linked to its Objects. A notebook placed nowhere is its
+// creator's own, so Clay working in a Space does not find it — it reads it
+// when the person hands it over by id.
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -90,7 +92,7 @@ export const CONTEXT_TOOLS: ToolDef[] = [
   },
   {
     name: "listNotes",
-    description: "Note の一覧。引数なしなら Notebook の一覧。parentId を渡すとその中（Notebook なら Section と Page、Section なら Page）、objectId を渡すとその Object に結び付いた Note、query で名前を探す。Space の中では、その Space の Object に結び付いた Note だけが出る。本人だけの Note は、本人から id を渡されたら readNote で読む。",
+    description: "Note の一覧。引数なしなら Notebook の一覧。parentId を渡すとその中（Notebook なら Section と Page、Section なら Page）、objectId を渡すとその Object に結び付いた Note、query で名前を探す。Space の中では、その Space の Artifacts に置かれた Notebook とその中身、その Space の Object に結び付いた Note だけが出る。どこにも置かれていない本人だけの Notebook は、本人から id を渡されたら parentId や readNote で読む。",
     input_schema: {
       type: "object",
       properties: {
@@ -114,6 +116,36 @@ export const CONTEXT_TOOLS: ToolDef[] = [
 ];
 
 export const CONTEXT_TOOL_NAMES = new Set(CONTEXT_TOOLS.map((t) => t.name));
+
+/** The ids of the Notes that belong to the Space (see the head of this file). */
+async function spaceNoteIds(db: SupabaseClient, spaceId: string): Promise<Set<string>> {
+  const [books, linked] = await Promise.all([
+    db.from("notes").select("id, space_folder:folders!notes_folder_id_fkey!inner(activity_space_id)")
+      .eq("space_folder.activity_space_id", spaceId).is("parent_id", null),
+    inSpace(db.from("notes").select(spaceSelect("note", "id", spaceId)), "note", spaceId),
+  ]);
+  if (books.error) throw books.error;
+  if (linked.error) throw linked.error;
+  const ids = new Set<string>();
+  for (const r of [...(books.data ?? []), ...(linked.data ?? [])] as unknown as { id: string }[]) ids.add(r.id);
+  // A notebook is two levels deep: its sections, then their pages.
+  let frontier = ((books.data ?? []) as unknown as { id: string }[]).map((r) => r.id);
+  for (let depth = 0; depth < 2 && frontier.length; depth++) {
+    const next: string[] = [];
+    for (let i = 0; i < frontier.length; i += 200) {
+      const { data, error } = await db.from("notes").select("id").in("parent_id", frontier.slice(i, i + 200));
+      if (error) throw error;
+      for (const r of (data ?? []) as { id: string }[]) if (!ids.has(r.id)) { ids.add(r.id); next.push(r.id); }
+    }
+    frontier = next;
+  }
+  return ids;
+}
+
+/** Pure. Rows kept to `allowed` (all, when not bounded), at most `limit`. */
+export function keepNotes<T extends { id: string }>(rows: T[], allowed: Set<string> | null, limit: number): T[] {
+  return (allowed ? rows.filter((r) => allowed.has(r.id)) : rows).slice(0, limit);
+}
 
 async function noteChildren(db: SupabaseClient, parentId: string) {
   const { data, error } = await db.from("notes")
@@ -194,6 +226,9 @@ export async function runContextTool(
         const or = (cols: string[]) => cols.map((c) => `${c}.ilike.${p}`).join(",");
         let strategies = db.from("strategies").select("id, name, status, updated_at");
         if (spaceId) strategies = strategies.eq("activity_space_id", spaceId);
+        // Notes are kept to the Space after the read: what is the Space's is
+        // decided by where a notebook is placed, not by a column on the Note.
+        const allowedNotes = kinds.has("note") && spaceId ? await spaceNoteIds(db, spaceId) : null;
         const [els, objs, strats, notes] = await Promise.all([
           kinds.has("element")
             ? inSpace(db.from("elements").select(spaceSelect("element", "id, display_id, title, status, object_id, updated_at", spaceId)), "element", spaceId).or(or(["title", "description", "display_id"])).order("updated_at", { ascending: false }).limit(limit)
@@ -202,8 +237,8 @@ export async function runContextTool(
             ? inSpace(db.from("objects").select(spaceSelect("object", "id, name, prefix, domain_id, updated_at", spaceId)), "object", spaceId).is("archived_at", null).or(or(["name", "description"])).order("updated_at", { ascending: false }).limit(limit)
             : null,
           kinds.has("strategy") ? strategies.or(or(["name", "description"])).order("updated_at", { ascending: false }).limit(limit) : null,
-          kinds.has("note")
-            ? inSpace(db.from("notes").select(spaceSelect("note", "id, type, name, parent_id, updated_at", spaceId)), "note", spaceId).ilike("name", likePattern(query)).order("updated_at", { ascending: false }).limit(limit)
+          kinds.has("note") && (!allowedNotes || allowedNotes.size)
+            ? db.from("notes").select("id, type, name, parent_id, updated_at").ilike("name", likePattern(query)).order("updated_at", { ascending: false }).limit(allowedNotes ? 500 : limit)
             : null,
         ]);
         for (const r of [els, objs, strats, notes]) if (r?.error) throw r.error;
@@ -212,7 +247,7 @@ export async function runContextTool(
           ...((els?.data ?? []) as unknown as Row[]).map((e) => ({ kind: "element", id: e.id, displayId: e.display_id, name: e.title, status: e.status, objectId: e.object_id, url: linkOf("element", e.id) })),
           ...((objs?.data ?? []) as unknown as Row[]).map((o) => ({ kind: "object", id: o.id, name: o.name, prefix: o.prefix, domainId: o.domain_id, url: linkOf("object", o.id) })),
           ...((strats?.data ?? []) as unknown as Row[]).map((s) => ({ kind: "strategy", id: s.id, name: s.name, status: s.status, url: linkOf("strategy", s.id) })),
-          ...((notes?.data ?? []) as unknown as Row[]).map((n) => ({ kind: "note", noteKind: noteKind(n.type as string | null), id: n.id, name: n.name, parentId: n.parent_id })),
+          ...keepNotes((notes?.data ?? []) as unknown as Row[], allowedNotes, limit).map((n) => ({ kind: "note", noteKind: noteKind(n.type as string | null), id: n.id, name: n.name, parentId: n.parent_id })),
         ];
         return { ok: true, data: results, meta: { rows: results.length } };
       }
@@ -221,10 +256,11 @@ export async function runContextTool(
         const parentId = typeof input.parentId === "string" ? input.parentId.trim() : "";
         const objectId = typeof input.objectId === "string" ? input.objectId.trim() : "";
         const query = typeof input.query === "string" ? input.query.trim() : "";
-        // Inside a Space, a listing that does not start from a given Notebook
-        // or Section keeps to the Notes linked to this Space's Objects.
-        let q = db.from("notes").select(spaceSelect("note", "id, type, name, parent_id, linked_object_id, updated_at", parentId ? null : spaceId)).order("order_index", { ascending: true }).limit(200);
-        if (!parentId) q = inSpace(q, "note", spaceId);
+        // Inside a Space, a listing that does not start from a Notebook or
+        // Section the person handed over keeps to the Space's Notes.
+        const allowed = spaceId && !parentId ? await spaceNoteIds(db, spaceId) : null;
+        if (allowed && !allowed.size) return { ok: true, data: [], meta: { rows: 0 } };
+        let q = db.from("notes").select("id, type, name, parent_id, linked_object_id, updated_at").order("order_index", { ascending: true }).limit(allowed ? 1000 : 200);
         if (parentId) {
           if (!UUID.test(parentId)) return { ok: false, error: "Note not found" };
           q = q.eq("parent_id", parentId);
@@ -238,7 +274,7 @@ export async function runContextTool(
         }
         const { data, error } = await q;
         if (error) throw error;
-        const rows = withoutSpaceJoin(data as unknown as { type: string | null }[] | null).map((n) => ({ ...n, kind: noteKind(n.type) }));
+        const rows = keepNotes((data ?? []) as unknown as { id: string; type: string | null }[], allowed, 200).map((n) => ({ ...n, kind: noteKind(n.type) }));
         return { ok: true, data: rows, meta: { rows: rows.length } };
       }
 

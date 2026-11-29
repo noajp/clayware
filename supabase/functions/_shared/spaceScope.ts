@@ -8,9 +8,10 @@
 // allows. The outside agent (MCP, API) has no ambient Space and is not bound.
 //
 // Elements and Objects carry no Space column: an Object belongs to its
-// Domain's Space, an Element to its Object's, a Note to the Object it is
-// linked to (a Note linked to nothing is its creator's own, not a Space's).
-// These embeds join to the Space with !inner, so the filter drops the rest.
+// Domain's Space, an Element to its Object's. These embeds join to the Space
+// with !inner, so the filter drops the rest. A Note linked to an Object
+// belongs to that Object's Space here; a notebook placed in a Space's
+// Artifacts folder is found through its folder (contextTools.ts).
 
 export type ScopedKind = "object" | "element" | "note";
 

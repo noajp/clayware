@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { getQueryClient } from '@/lib/queryClient';
 import { getCurrentUserId, supabase } from '@/lib/supabase';
@@ -11,7 +11,8 @@ import type {
   NoteNode,
   NoteNodeType,
 } from '@/types/notes';
-import { mergeNoteNodes } from '@/Function/notebook/noteNodes';
+import { mergeNoteNodes, notesInSpace } from '@/Function/notebook/noteNodes';
+import { useFolders } from './folderData';
 
 // ============================================
 // Types (DB rows)
@@ -435,8 +436,17 @@ export function useNotes() {
     if (error) { void reload(); throw error; }
   }, [reload]);
 
+  // The list every Note screen shows is the open Space's: a notebook placed
+  // in another Space's Artifacts stays there (notesInSpace). The shared list
+  // above stays whole, so a switch back shows it again at once.
+  const { data: spaceFolders } = useFolders('files');
+  const shown = useMemo(
+    () => notesInSpace(nodes, new Set(spaceFolders.map((f) => f.id))),
+    [nodes, spaceFolders],
+  );
+
   return {
-    nodes,
+    nodes: shown,
     loading,
     error,
     reload,

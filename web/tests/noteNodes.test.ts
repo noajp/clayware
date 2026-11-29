@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { mergeNoteNodes, notebookRows } from '@/Function/notebook/noteNodes';
+import { mergeNoteNodes, notebookRows, notesInSpace } from '@/Function/notebook/noteNodes';
 import type { NoteNode } from '@/types/notes';
 
 const node = (id: string, type: NoteNode['type'], parentId: string | null, extra: Partial<NoteNode> = {}): NoteNode =>
@@ -37,5 +37,31 @@ describe('notebookRows', () => {
 
   it('lists everything loaded before the user is known', () => {
     expect(notebookRows(nodes, { mine: null }).map((r) => r.book.id)).toEqual(['dom', 'mine', 'other']);
+  });
+});
+
+// The Note screens show the open Space's notebooks: one placed in its
+// Artifacts, and one's own placed nowhere; never one placed in another Space.
+describe('notesInSpace', () => {
+  const nodes: NoteNode[] = [
+    node('personal', 'folder', null),
+    node('ps', 'section', 'personal'),
+    node('pp', 'file', 'ps'),
+    node('here', 'folder', null, { folderId: 'folder-a' }),
+    node('hs', 'section', 'here'),
+    node('hp', 'file', 'hs'),
+    node('there', 'folder', null, { folderId: 'folder-b' }),
+    node('ts', 'section', 'there'),
+    node('tp', 'file', 'ts'),
+  ];
+  it('keeps the personal notebook and this Space’s, with what is in them', () => {
+    expect(notesInSpace(nodes, new Set(['folder-a'])).map((n) => n.id)).toEqual(['personal', 'ps', 'pp', 'here', 'hs', 'hp']);
+  });
+  it('leaves out a notebook placed in another Space, and its pages', () => {
+    expect(notesInSpace(nodes, new Set(['folder-b'])).map((n) => n.id)).not.toContain('hp');
+    expect(notesInSpace(nodes, new Set()).map((n) => n.id)).toEqual(['personal', 'ps', 'pp']);
+  });
+  it('drops a page whose notebook is not loaded', () => {
+    expect(notesInSpace([node('lost', 'file', 'missing')], new Set())).toEqual([]);
   });
 });
