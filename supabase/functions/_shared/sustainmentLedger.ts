@@ -1,6 +1,9 @@
 import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { errorMessage, type BoardActor, type ToolDef, type ToolResult } from "./boardTools.ts";
-import { readDefinition, type FieldDef, type FunctionDefinition, type IntakeDef, type TypeDef } from "./sustainmentDefinition.ts";
+import {
+  evaluateNorms, readDefinition, rulesReadRecords,
+  type FieldDef, type FunctionDefinition, type IntakeDef, type NormContext, type NormOutcome, type TypeDef,
+} from "./sustainmentDefinition.ts";
 
 // The Sustainment ledger's entry (PRODUCT.md §9.3, §9.4): reading a
 // published function's records, taking a source in through one of its
@@ -416,6 +419,225 @@ export function claimViews(rows: readonly LedgerRow[]) {
   });
 }
 
+// ── Rules ───────────────────────────────────────────────────────────────────
+
+type Lookup = Pick<NormContext, "record" | "records">;
+
+/**
+ * Pure. What a rule may read from the ledger: the record a reference points
+ * at — the claim now standing in its line, so a reference to a row that was
+ * corrected reads the correction — and the current records of a type.
+ */
+export function ledgerLookup(rows: readonly LedgerRow[]): Lookup {
+  const views = claimViews(rows);
+  const byId = new Map(views.map((v) => [v.id, v]));
+  return {
+    record: (id) => {
+      const queue = [byId.get(id)];
+      const seen = new Set<string>();
+      while (queue.length) {
+        const v = queue.shift();
+        if (!v || seen.has(v.id)) continue;
+        seen.add(v.id);
+        if (v.current && v.type) return { type: v.type, id: v.id, fields: v.fields };
+        for (const next of v.restatedBy) queue.push(byId.get(next));
+      }
+      return null;
+    },
+    records: (type) => views.filter((v) => v.current && v.type === type).map((v) => ({ id: v.id, fields: v.fields })),
+  };
+}
+
+/**
+ * Pure. The lookup as a claim about to be appended sees the ledger: a rule
+ * that reads a whole type counts the other records, so the claim a
+ * correction restates (`restates`, which the append is about to leave
+ * behind) is left out, and the other new records of the same append are
+ * counted as if already in.
+ */
+export function lookupAround(
+  lookup: Lookup,
+  opts: { restates?: string | null; alongside?: { type: string; id: string; fields: Record<string, unknown> }[]; self?: string },
+): Lookup {
+  const { record, records } = lookup;
+  if (!records) return lookup;
+  const out = new Set<string>();
+  if (opts.restates) {
+    out.add(opts.restates);
+    const standing = record?.(opts.restates);
+    if (standing) out.add(standing.id);
+  }
+  const alongside = opts.alongside ?? [];
+  return {
+    record,
+    records: (type) => [
+      ...records(type).filter((r) => !out.has(r.id)),
+      ...alongside.filter((r) => r.type === type && r.id !== opts.self).map((r) => ({ id: r.id, fields: r.fields })),
+    ],
+  };
+}
+
+/** What the rules made of one claim, as its evidence keeps it. */
+export interface RulesEvidence {
+  /** The day whose versions of the rules were used. */
+  day: string;
+  derived: { rule: string; version: number; field: string }[];
+  kept: { rule: string; version: number }[];
+  broken: { rule: string; version: number; label?: string; field?: string; value?: unknown; given?: unknown; refuse?: boolean }[];
+  unevaluated: { rule: string; version: number; field?: string; reason: string }[];
+}
+
+export interface RulesResult {
+  fields: Record<string, unknown>;
+  /** Absent when no rule is on the type on that day. */
+  norms?: RulesEvidence;
+  /** Broken rules that refuse the claim. */
+  refused: NormOutcome[];
+}
+
+/** Pure. The rules on a claim's type applied on `day`. */
+export function applyRules(def: FunctionDefinition, type: TypeDef, fields: Record<string, unknown>, day: string, lookup: Lookup = {}): RulesResult {
+  const ev = evaluateNorms(def, type.key, fields, { day, ...lookup });
+  if (!ev.outcomes.length) return { fields: ev.fields, refused: [] };
+  const at = (o: NormOutcome) => ({ rule: o.rule, version: o.version });
+  const pick = (s: NormOutcome["status"]) => ev.outcomes.filter((o) => o.status === s);
+  return {
+    fields: ev.fields,
+    norms: {
+      day: ev.day,
+      derived: pick("derived").map((o) => ({ ...at(o), field: o.field! })),
+      kept: pick("kept").map(at),
+      broken: pick("broken").map((o) => ({
+        ...at(o), ...(o.label ? { label: o.label } : {}), ...(o.field ? { field: o.field, value: o.value, given: o.given } : {}),
+        ...(o.refuse ? { refuse: true } : {}),
+      })),
+      unevaluated: pick("unevaluated").map((o) => ({ ...at(o), ...(o.field ? { field: o.field } : {}), reason: (o.reason ?? "").slice(0, 300) })),
+    },
+    refused: ev.outcomes.filter((o) => o.status === "broken" && o.refuse),
+  };
+}
+
+const shown = (v: unknown): string => {
+  if (v && typeof v === "object") {
+    const o = v as Record<string, unknown>;
+    if (typeof o.amount === "string") return `${o.amount}${typeof o.currency === "string" ? ` ${o.currency}` : typeof o.unit === "string" ? ` ${o.unit}` : ""}`;
+  }
+  return JSON.stringify(v);
+};
+
+/** Pure. A broken rule in the tools' words. */
+export function brokenText(o: { rule: string; version: number; label?: string; field?: string; value?: unknown; given?: unknown }): string {
+  const name = `「${o.label ?? o.rule}」（${o.rule} 版 ${o.version}）`;
+  return o.field ? `${name}：${o.field} は規範では ${shown(o.value)}、渡された値は ${shown(o.given)}` : `${name}を満たしません`;
+}
+
+/** The day a claim is about, which picks each rule's version: the day it
+ *  happened, or today (UTC) when it does not say. */
+export const recordDay = (occurred: string | null | undefined, now = new Date()): string => occurred ?? now.toISOString().slice(0, 10);
+
+/** The ledger's records, read once, when the rules on these types read them. */
+async function lookupFor(db: SupabaseClient, functionId: string, def: FunctionDefinition, typeKeys: Iterable<string>): Promise<Lookup> {
+  for (const key of new Set(typeKeys)) {
+    if (rulesReadRecords(def, key)) return ledgerLookup(await readAllRows(db, functionId));
+  }
+  return {};
+}
+
+/** The rules applied to one claim about to be appended, with the ledger read
+ *  when they need it (the file intake uses this too). */
+export async function rulesForClaim(
+  db: SupabaseClient, functionId: string, def: FunctionDefinition, type: TypeDef, fields: Record<string, unknown>,
+  occurred: string | null | undefined, restates?: string | null,
+): Promise<RulesResult> {
+  const lookup = lookupAround(await lookupFor(db, functionId, def, [type.key]), { restates });
+  return applyRules(def, type, fields, recordDay(occurred), lookup);
+}
+
+const refusalOf = (refused: NormOutcome[]): string =>
+  `規範に反するため、入れていません。\n${refused.map((o) => `- ${brokenText(o)}`).join("\n")}`;
+
+/** An append's answer with the fields as stored and what the rules made of them. */
+function withRules(done: ToolResult, ruled: RulesResult): ToolResult {
+  if (!done.ok) return done;
+  return { ...done, data: { ...(done.data as Record<string, unknown>), fields: ruled.fields, ...(ruled.norms ? { norms: ruled.norms } : {}) } };
+}
+
+/** How many of an intake's broken and unevaluated rules an answer lists. */
+const MAX_RULE_NOTES = 50;
+
+/**
+ * Pure. The rules applied to each record an intake is about to append, in
+ * place: filled fields and evidence go on the records. A row the ledger
+ * already has (`present`: its intake and row key) is left alone, as the
+ * append skips it. A rule that reads a whole type counts the intake's other
+ * new rows too. What a refusing rule broke comes back as lines, and then
+ * nothing is taken in.
+ */
+export function ruleIntake(def: FunctionDefinition, records: NewRecord[], lookup: Lookup, present: ReadonlySet<string>, now = new Date()) {
+  const refused: string[] = [];
+  let derived = 0;
+  let kept = 0;
+  let any = false;
+  const broken: (RulesEvidence["broken"][number] & { record: number })[] = [];
+  const unevaluated: (RulesEvidence["unevaluated"][number] & { record: number })[] = [];
+  const fresh = records.map((rec, i) => ({ rec, i })).filter(({ rec }) => !present.has(`${rec.intake_key}\u0000${rec.row_key}`));
+  // The new rows, built once; each row's rules see the others (as read, or
+  // as the rules already filled the rows before it). Built only when a rule
+  // reads a whole type, which is when the lookup offers records.
+  const alongside = lookup.records
+    ? fresh.filter((o) => o.rec.type_key).map((o) => ({ type: o.rec.type_key!, id: `row:${o.i + 1}`, get fields() { return o.rec.fields ?? {}; } }))
+    : [];
+  const around = (self: string): Lookup => (lookup.records ? lookupAround(lookup, { alongside, self }) : lookup);
+  for (const { rec, i } of fresh) {
+    const type = def.types.find((t) => t.key === rec.type_key);
+    if (!type) continue;
+    const ruled = applyRules(def, type, rec.fields ?? {}, recordDay(rec.occurred_on, now), around(`row:${i + 1}`));
+    if (!ruled.norms) continue;
+    any = true;
+    for (const o of ruled.refused) refused.push(`取り込んだ ${i + 1} 件目：${brokenText(o)}`);
+    rec.fields = ruled.fields;
+    rec.evidence = { ...(rec.evidence ?? {}), norms: ruled.norms };
+    derived += ruled.norms.derived.length;
+    kept += ruled.norms.kept.length;
+    for (const b of ruled.norms.broken) if (broken.length < MAX_RULE_NOTES) broken.push({ record: i + 1, ...b });
+    for (const u of ruled.norms.unevaluated) if (unevaluated.length < MAX_RULE_NOTES) unevaluated.push({ record: i + 1, ...u });
+  }
+  return { refused, norms: any ? { derived, kept, broken, unevaluated } : undefined };
+}
+
+/** ruleIntake with what it reads from the ledger: the records, when a rule
+ *  reads them, and the rows of these intakes already in. Nothing is read
+ *  when no rule is on the types coming in. */
+async function ingestRules(db: SupabaseClient, functionId: string, def: FunctionDefinition, records: NewRecord[]) {
+  const types = new Set(records.map((r) => r.type_key ?? ""));
+  if (!def.norms.some((n) => n.on !== undefined && types.has(n.on) && n.expr !== undefined)) return { refused: [], norms: undefined };
+  const present = new Set<string>();
+  for (const intake of new Set(records.map((r) => r.intake_key ?? ""))) {
+    for (let from = 0; ; ) {
+      const { data, error } = await db.from("sustainment_records").select("row_key")
+        .eq("function_id", functionId).eq("intake_key", intake).order("seq", { ascending: true }).range(from, from + 999);
+      if (error) throw error;
+      const rows = (data ?? []) as { row_key: string | null }[];
+      for (const r of rows) present.add(`${intake}\u0000${r.row_key}`);
+      if (rows.length < 1000) break;
+      from += rows.length;
+    }
+  }
+  return ruleIntake(def, records, await lookupFor(db, functionId, def, types), present);
+}
+
+/** Pure. The fields a correction starts from: the original's, without the
+ *  ones a rule filled (they are worked out again from the corrected
+ *  values), with the given ones on top. */
+export function correctedFields(target: Pick<LedgerRow, "fields" | "evidence">, given: Record<string, unknown>): Record<string, unknown> {
+  const base = { ...(target.fields ?? {}) };
+  const derived: unknown = (target.evidence as { norms?: { derived?: unknown } } | null | undefined)?.norms?.derived;
+  for (const d of Array.isArray(derived) ? derived as { field?: unknown }[] : []) {
+    if (d && typeof d.field === "string" && !(d.field in given)) delete base[d.field];
+  }
+  return { ...base, ...given };
+}
+
 /** Pure. Every record about the same thing as `id`, in the order recorded:
  *  the first claim it restates back to, the claims restating it, and each
  *  one's confirmation and reversal. */
@@ -447,7 +669,7 @@ const FUNCTION_ID = { type: "string", description: "公開済みの機能の UUI
 export const LEDGER_READ_TOOLS: ToolDef[] = [
   {
     name: "listSustainmentRecords",
-    description: "公開済みの機能の台帳から、主張（assert）を記録した順に返す。各記録は stage（claim＝主張のまま / confirmed＝確定 / reversed＝打ち消し）、確定・打ち消しを誰がいつ何でしたか、言い直した記録（restates / restatedBy）、current（打ち消されておらず、生きている言い直しもない）を持つ。counts は段階ごとの件数。",
+    description: "公開済みの機能の台帳から、主張（assert）を記録した順に返す。各記録は stage（claim＝主張のまま / confirmed＝確定 / reversed＝打ち消し）、確定・打ち消しを誰がいつ何でしたか、言い直した記録（restates / restatedBy）、current（打ち消されておらず、生きている言い直しもない）を持つ。規範を当てた記録は evidence.norms に、使った版の日（day）、規範で埋めた項目（derived）、守った規範（kept）、反した規範（broken：規範の値と渡された値）、計算できなかった規範（unevaluated：理由）を持つ。counts は段階ごとの件数。",
     input_schema: {
       type: "object",
       properties: {
@@ -477,7 +699,7 @@ export const LEDGER_READ_TOOLS: ToolDef[] = [
 export const LEDGER_WRITE_TOOLS: ToolDef[] = [
   {
     name: "ingestSustainmentRecords",
-    description: "明細などを、機能の定義書の取り込み口（intakes）で読み替えて、行ごとに主張として台帳に入れる。列の読み替え・金額の通貨・小数点・日付の書式・行を見分ける項目（row_key）は取り込み口の宣言に従う。同じ行（取り込み口・row_key の値・同じ値の何番目か）がすでにあれば入れないので、同じ CSV を二度入れても増えない。読めない行が一つでもあれば何も入れず、行と理由を返す。機能は公開済みであること。",
+    description: "明細などを、機能の定義書の取り込み口（intakes）で読み替えて、行ごとに主張として台帳に入れる。列の読み替え・金額の通貨・小数点・日付の書式・行を見分ける項目（row_key）は取り込み口の宣言に従う。同じ行（取り込み口・row_key の値・同じ値の何番目か）がすでにあれば入れないので、同じ CSV を二度入れても増えない。読めない行が一つでもあれば何も入れず、行と理由を返す。各行には型の規範を、その行の起きた日（なければ今日）に有効な版で当てる（assertSustainmentRecord と同じ）。refuse の規範に反する行が一つでもあれば何も入れない。答えの norms は、埋めた項目と守った規範の数、反した規範と計算できなかった規範（何件目か）。機能は公開済みであること。",
     input_schema: {
       type: "object",
       properties: {
@@ -493,7 +715,7 @@ export const LEDGER_WRITE_TOOLS: ToolDef[] = [
   },
   {
     name: "assertSustainmentRecord",
-    description: "公開済みの機能の台帳に、型の一つの記録を主張として入れる。記録は AI の主張（source: ai）として、接続した本人と道具の名前つきで残る。前の主張を言い直すとき（取り込んだ行に区分を足す下書きなど）は restates にその id を渡す（同じ型だけ）。確定は confirmSustainmentRecord で別の記録として足す。",
+    description: "公開済みの機能の台帳に、型の一つの記録を主張として入れる。記録は AI の主張（source: ai）として、接続した本人と道具の名前つきで残る。前の主張を言い直すとき（取り込んだ行に区分を足す下書きなど）は restates にその id を渡す（同じ型だけ）。確定は confirmSustainmentRecord で別の記録として足す。定義書の規範のうち、その型のもの（on）を、occurredOn（なければ今日）に有効な版で当てる：derive の規範は、渡されていない項目を式の値で埋め、渡された値が式の値と違えば反したとする。derive のない規範は式が true かを確かめる。反した規範は記録を入れたうえで答えの norms.broken と記録の evidence.norms に残る。refuse: true の規範に反した主張は入れずに断る。答えの fields は埋めた後の項目。",
     input_schema: {
       type: "object",
       properties: {
@@ -530,7 +752,7 @@ export const LEDGER_WRITE_TOOLS: ToolDef[] = [
   },
   {
     name: "correctSustainmentRecord",
-    description: "記録を訂正する：元の主張を打ち消し、直した値の新しい主張を、元を言い直す記録として一度に足す。fields は元の項目に重ねる（null で消す）。元の記録・打ち消し・新しい記録が履歴に残る。新しい記録は主張なので、必要なら確定する。",
+    description: "記録を訂正する：元の主張を打ち消し、直した値の新しい主張を、元を言い直す記録として一度に足す。fields は元の項目に重ねる（null で消す）。元の記録・打ち消し・新しい記録が履歴に残る。新しい記録は主張なので、必要なら確定する。規範で埋めていた項目は、直した値から計算し直す（fields で渡した項目はそのまま）。",
     input_schema: {
       type: "object",
       properties: {
@@ -681,10 +903,20 @@ export async function runLedgerTool(db: SupabaseClient, name: string, input: Rec
           return { ok: false, error: `読めない行があるため、何も取り込んでいません。\n${shown.map((e) => `- ${e}`).join("\n")}${more > 0 ? `\nほか ${more} 件` : ""}` };
         }
         if (!result.records.length) return { ok: true, data: { rows: 0, inserted: 0, skipped: 0 } };
+        const ruled = await ingestRules(db, functionId, fn.definition, result.records);
+        if (ruled.refused.length) {
+          const shownRefusals = ruled.refused.slice(0, MAX_ERRORS);
+          const more = ruled.refused.length - shownRefusals.length;
+          return { ok: false, error: `規範に反する行があるため、何も取り込んでいません。\n${shownRefusals.map((e) => `- ${e}`).join("\n")}${more > 0 ? `\nほか ${more} 件` : ""}` };
+        }
         const done = await appendRecords(db, functionId, result.records, actor);
         if (!done.ok) return done;
         const { inserted, skipped } = done.data as { inserted: number; skipped: number };
-        return { ok: true, data: { intake: input.intake.trim(), rows: result.rows, inserted, skipped }, meta: { rows: inserted } };
+        return {
+          ok: true,
+          data: { intake: input.intake.trim(), rows: result.rows, inserted, skipped, ...(ruled.norms ? { norms: ruled.norms } : {}) },
+          meta: { rows: inserted },
+        };
       }
       case "assertSustainmentRecord": {
         const functionId = uuidArg(input.functionId, "functionId");
@@ -692,14 +924,18 @@ export async function runLedgerTool(db: SupabaseClient, name: string, input: Rec
         if (typeof fn === "string") return { ok: false, error: fn };
         if (typeof input.typeKey !== "string") throw new Error("typeKey を渡してください");
         const type = typeOf(fn.definition, input.typeKey.trim());
+        const occurred = dayArg(input.occurredOn, "occurredOn") ?? null;
+        const restates = input.restates === undefined ? undefined : uuidArg(input.restates, "restates");
+        const ruled = await rulesForClaim(db, functionId, fn.definition, type, recordFields(type, input.fields), occurred, restates);
+        if (ruled.refused.length) return { ok: false, error: refusalOf(ruled.refused) };
         const record: NewRecord = {
-          action: "assert", source: AS_AI, type_key: type.key, fields: recordFields(type, input.fields),
-          occurred_on: dayArg(input.occurredOn, "occurredOn") ?? null,
+          action: "assert", source: AS_AI, type_key: type.key, fields: ruled.fields, occurred_on: occurred,
+          ...(ruled.norms ? { evidence: { norms: ruled.norms } } : {}),
         };
-        if (input.restates !== undefined) record.target_id = uuidArg(input.restates, "restates");
+        if (restates !== undefined) record.target_id = restates;
         const note = noteArg(input.note);
         if (note) record.note = note;
-        return await appendRecords(db, functionId, [record], actor);
+        return withRules(await appendRecords(db, functionId, [record], actor), ruled);
       }
       case "confirmSustainmentRecord":
       case "reverseSustainmentRecord": {
@@ -724,15 +960,17 @@ export async function runLedgerTool(db: SupabaseClient, name: string, input: Rec
         const given = (input.fields ?? {}) as Record<string, unknown>;
         const occurred = dayArg(input.occurredOn, "occurredOn");
         if (!Object.keys(given).length && occurred === undefined) return { ok: false, error: "直す fields か occurredOn を渡してください" };
-        const fields = recordFields(type, { ...(target.fields ?? {}), ...given });
+        const day = occurred ?? target.occurred_on;
+        const ruled = await rulesForClaim(db, target.function_id, fn.definition, type, recordFields(type, correctedFields(target, given)), day, target.id);
+        if (ruled.refused.length) return { ok: false, error: refusalOf(ruled.refused) };
         const note = noteArg(input.note);
-        return await appendRecords(db, target.function_id, [
+        return withRules(await appendRecords(db, target.function_id, [
           { action: "reverse", source: AS_AI, target_id: target.id, ...(note ? { note } : {}) },
           {
-            action: "assert", source: AS_AI, type_key: target.type_key, fields, target_id: target.id,
-            occurred_on: occurred ?? target.occurred_on, ...(note ? { note } : {}),
+            action: "assert", source: AS_AI, type_key: target.type_key, fields: ruled.fields, target_id: target.id,
+            occurred_on: day, ...(note ? { note } : {}), ...(ruled.norms ? { evidence: { norms: ruled.norms } } : {}),
           },
-        ], actor);
+        ], actor), ruled);
       }
       default:
         return { ok: false, error: `Unknown tool: ${name}` };
