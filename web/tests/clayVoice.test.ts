@@ -1,0 +1,104 @@
+import { describe, expect, it } from 'vitest';
+
+const voice = await import(new URL('../../supabase/functions/_shared/clayVoice.ts', import.meta.url).pathname);
+const loop = await import(new URL('../../supabase/functions/_shared/agentLoop.ts', import.meta.url).pathname);
+
+const { replyShapeGaps, replyRevisionMessage, parseClayTone, claySpeakingStyle } = voice;
+const { runLoop } = loop;
+
+// The reply that started this: a menu handed back with no recommendation.
+const MENU_REPLY = `まだ着手していません。まず確認させてください。
+
+どう進めるか、次のどれかを選んでください。
+
+- **A. P-22 の完了を待つ。** 完了したら、上から順に実行して結果を Element に記録します。
+- **B. 私にできる範囲だけ先に進める。** 対象は、Clayware の中の状態を読めば判定できるケースです。
+- **C. 実行は別の環境で行い、私は記録だけ担当する。** 結果をもらって、Status とコメントを更新します。`;
+
+describe('reply shape check', () => {
+  it('sends back options laid out with no recommendation', () => {
+    expect(replyShapeGaps(MENU_REPLY)).toHaveLength(1);
+  });
+
+  it('sends back an explicit pick-one ask even without labels', () => {
+    expect(replyShapeGaps('進め方が三つあります。どれかを選んでください。')).toHaveLength(1);
+  });
+
+  it('lets a menu with a recommendation stand', () => {
+    expect(replyShapeGaps(`${MENU_REPLY}\n\nおすすめは B です。判定できるものから今日中に進めます。`)).toEqual([]);
+    expect(replyShapeGaps('A. 今週出す\nB. 来週に回す\n推奨は A（締切が近いため）。')).toEqual([]);
+  });
+
+  it('lets ordinary results and confirmations stand', () => {
+    expect(replyShapeGaps('TC-023 と TC-057 を実行しました。2 件とも合格です。\n1. TC-023 内部検索: 合格\n2. TC-057 担当と依存: 合格')).toEqual([]);
+    expect(replyShapeGaps('次の 3 件を削除します。元に戻せません。進めてよいですか？')).toEqual([]);
+    expect(replyShapeGaps('A 社の見積もりを Note にまとめました。')).toEqual([]);
+  });
+
+  it('reads full-width labels as the same options', () => {
+    expect(replyShapeGaps('Ａ．待つ\nＢ．進める')).toHaveLength(1);
+  });
+
+  it('says what to fix without speaking as the person', () => {
+    const msg = replyRevisionMessage(['推奨がない']);
+    expect(msg).toContain('推奨がない');
+    expect(msg).toContain('Clayware の検査');
+  });
+});
+
+describe('tone', () => {
+  it('reads anything but casual or polite as polite', () => {
+    expect(parseClayTone('casual')).toBe('casual');
+    expect(parseClayTone('polite')).toBe('polite');
+    expect(parseClayTone(null)).toBe('polite');
+    expect(parseClayTone('rude')).toBe('polite');
+  });
+
+  it('keeps records in the usual written style whatever the tone', () => {
+    expect(claySpeakingStyle('casual')).toContain('ためぐち');
+    expect(claySpeakingStyle('polite')).toContain('敬語');
+    for (const tone of ['casual', 'polite']) expect(claySpeakingStyle(tone)).toContain('記録に残す文章');
+  });
+});
+
+describe('loop reply check', () => {
+  const text = (t: string) => ({ type: 'text', text: t });
+  function scripted(replies: string[]) {
+    let i = 0;
+    return async () => ({ content: [text(replies[i++] ?? 'done')], stop_reason: 'end_turn', usage: { input_tokens: 1, output_tokens: 1 } });
+  }
+  const base = {
+    kindOf: () => 'board', needsApproval: () => false, execute: async () => ({ content: '' }),
+    onUsage: async () => {}, budgetExceeded: () => false, cancelled: async () => false,
+  };
+  const limits = { maxTurnsThisCall: 10, maxTotalTurns: 50, deadline: Date.now() + 60_000 };
+  const fresh = () => ({ messages: [{ role: 'user', content: 'テストを上から順にこなして' }] as { role: string; content: unknown }[], turns: 0, nudges: 0 });
+
+  it('sends a menu back once and ends on the revised answer', async () => {
+    const checked: string[] = [];
+    const state = fresh();
+    const out = await runLoop(state, {
+      ...base,
+      callModel: scripted([MENU_REPLY, '判定できる 3 件を実行しました。残りは P-22 待ちとして記録しました。']),
+      replyCheck: (t: string) => {
+        checked.push(t);
+        const gaps = replyShapeGaps(t);
+        return gaps.length ? replyRevisionMessage(gaps) : null;
+      },
+    }, limits);
+    expect(out.kind).toBe('finished');
+    expect(out.finish.message).toContain('判定できる 3 件');
+    expect(checked).toHaveLength(1);
+    expect(state.messages[2]).toMatchObject({ role: 'user' });
+  });
+
+  it('checks only once, so a second bad answer still ends the turn', async () => {
+    const out = await runLoop(fresh(), {
+      ...base,
+      callModel: scripted([MENU_REPLY, MENU_REPLY]),
+      replyCheck: (t: string) => (replyShapeGaps(t).length ? 'fix' : null),
+    }, limits);
+    expect(out.kind).toBe('finished');
+    expect(out.finish.message).toBe(MENU_REPLY);
+  });
+});

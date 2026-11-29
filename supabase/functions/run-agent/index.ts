@@ -171,6 +171,7 @@ import { applyDecision, makeRememberApproval, restorePendingApproval, type Saved
 import { stripPendingImages, stripToolResultImages, toolResultText, type ToolImage } from "../_shared/toolResultImages.ts";
 import { buildCopilotTurn, foldCopilotContext, type CopilotContextLike, type CopilotTurn } from "../_shared/copilotTurn.ts";
 import { COPILOT_AGENT_NAME, persistCopilotApproval, updateCopilotSessionMessages } from "../_shared/copilotAnchor.ts";
+import { parseClayTone, replyRevisionMessage, replyShapeGaps } from "../_shared/clayVoice.ts";
 import {
   copilotApprovalExpiresAt, resumedAssistantMessage, seedMessagesFromPanel, stoppedAssistantMessage, toolStepDetail, withApprovalDecision,
   type PanelMessage, type PanelToolEvent,
@@ -6635,8 +6636,13 @@ async function chat(a: ExecArgs, said: string): Promise<void> {
     spaceId: context.spaceId ?? run.activity_space_id, elementId: context.elementId ?? null,
   }, admin).catch(() => null);
   if (mem) await noteMemoryUse(admin, run.id, mem.usedIds, (type, title) => bound(type, title));
+  // How Clay talks to this person: their own Preferences row, read as
+  // them (an unread row is the default tone).
+  const { data: prefs } = await userDb.from("user_preferences").select("clay_tone").eq("user_id", user.id).maybeSingle()
+    .then((r) => r, () => ({ data: null }));
   const turn: CopilotTurn = await buildCopilotTurn({
     userDb, admin, context, supabaseUrl: a.supabaseUrl, approvalMode: turnMode, runId: run.id,
+    tone: parseClayTone((prefs as { clay_tone?: unknown } | null)?.clay_tone),
     ...(mem ? { memories: mem.text } : {}),
     actor: { agent: COPILOT_AGENT_NAME, userId: user.id },
     events: {
@@ -6945,6 +6951,9 @@ async function chat(a: ExecArgs, said: string): Promise<void> {
     return r;
   };
 
+  // The reply step the latest model call left, so a reply the shape
+  // check sends back leaves no trace on the live display.
+  let lastReplyIdx: number | null = null;
   const outcome = await runLoop(state, {
     // One model call, streamed: the answer grows in a draft step (S2) —
     // throttled writes the panel's live display reads — and folds into
@@ -6962,6 +6971,7 @@ async function chat(a: ExecArgs, said: string): Promise<void> {
         messages: messages as any,
       }, { signal: AbortSignal.timeout(Math.max(deadline - Date.now(), 1)) });
       let draftIdx: number | null = null;
+      lastReplyIdx = null;
       let shown = "";
       let flushedAt = 0;
       let flushedLength = 0;
@@ -6983,9 +6993,10 @@ async function chat(a: ExecArgs, said: string): Promise<void> {
       if (draftIdx !== null) {
         if (words && final.stop_reason !== "refusal") {
           await updateStep(admin, run.id, draftIdx, words.split("\n")[0].slice(0, 200), words, "reply");
+          lastReplyIdx = draftIdx;
         } else await deleteStep(admin, run.id, draftIdx);
       } else if (words && final.stop_reason !== "refusal") {
-        await addStep(admin, run.id, "reply", words.split("\n")[0].slice(0, 200), words);
+        lastReplyIdx = await addStep(admin, run.id, "reply", words.split("\n")[0].slice(0, 200), words);
       }
       // deno-lint-ignore no-explicit-any
       return { content: final.content as any, stop_reason: final.stop_reason, usage: final.usage };
@@ -6997,6 +7008,17 @@ async function chat(a: ExecArgs, said: string): Promise<void> {
     afterTurn: async () => { await flushLifted(); await saveTranscript(); },
     // The panel calls Anthropic, which takes pictures.
     acceptsImages: true,
+    // The reply contract's mechanical check (clayVoice.ts): a reply that
+    // lays out options with no recommendation goes back once, and its
+    // step is withdrawn so the person sees only the answer that stands.
+    replyCheck: async (text) => {
+      const gaps = replyShapeGaps(text);
+      if (gaps.length === 0) return null;
+      if (lastReplyIdx !== null) await deleteStep(admin, run.id, lastReplyIdx);
+      lastReplyIdx = null;
+      await bound("status", "返答の形を直しています", gaps.join("\n"));
+      return replyRevisionMessage(gaps);
+    },
     budgetExceeded: () => spentBefore + usage.cost >= budget || usage.cost >= MAX_RUN_COST_USD,
     cancelled: async () => {
       const { data } = await admin.from("agent_runs").select("status").eq("id", run.id).maybeSingle();

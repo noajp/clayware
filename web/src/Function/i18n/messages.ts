@@ -74,6 +74,8 @@ const ja: TranslationMap = {
   'Approving runs all {n} operations': '承認すると {n} 件すべてを実行します',
   'The agent works with your permissions. External writes wait for your approval.': 'エージェントはあなたの権限で作業します。外部への書き込みはあなたの承認を待ちます。',
   'AI conversation · {n} messages': 'AI とのやり取り · {n} 件', 'Latest: {s}': '最後: {s}',
+  "Clay's tone": 'Clay の話し方', 'Polite': '敬語', 'Casual': 'ためぐち',
+  'How Clay talks to you. What Clay writes into Elements and comments keeps the usual written style.': 'Clay があなたに返すときの話し方です。Element やコメントに書く文章は、普段の書き言葉のままです。',
 };
 
 const ko: TranslationMap = {
@@ -151,6 +153,8 @@ const ko: TranslationMap = {
   "The agent works with your permissions. External writes wait for your approval.": "에이전트는 당신의 권한으로 작업합니다. 외부 쓰기는 당신의 승인을 기다립니다.",
   "AI conversation · {n} messages": "AI와의 대화 · {n}건",
   "Latest: {s}": "최근: {s}",
+  "Clay's tone": 'Clay의 말투', 'Polite': '존댓말', 'Casual': '반말',
+  'How Clay talks to you. What Clay writes into Elements and comments keeps the usual written style.': 'Clay가 당신에게 답할 때의 말투입니다. Element와 댓글에 쓰는 글은 평소의 문어체를 유지합니다.',
 };
 
 const fr: TranslationMap = {
@@ -229,6 +233,8 @@ const fr: TranslationMap = {
   "The agent works with your permissions. External writes wait for your approval.": "L'agent travaille avec vos permissions. Les écritures externes attendent votre approbation.",
   "AI conversation · {n} messages": "Échanges avec l’IA · {n} messages",
   "Latest: {s}": "Dernier : {s}",
+  "Clay's tone": 'Ton de Clay', 'Polite': 'Vouvoiement', 'Casual': 'Tutoiement',
+  'How Clay talks to you. What Clay writes into Elements and comments keeps the usual written style.': 'La façon dont Clay vous répond. Ce que Clay écrit dans les Elements et les commentaires garde le style écrit habituel.',
 };
 
 const es: TranslationMap = {
@@ -306,6 +312,8 @@ const es: TranslationMap = {
   "The agent works with your permissions. External writes wait for your approval.": "El agente trabaja con tus permisos. Las escrituras externas esperan tu aprobación.",
   "AI conversation · {n} messages": "Conversación con la IA · {n} mensajes",
   "Latest: {s}": "Último: {s}",
+  "Clay's tone": 'Tono de Clay', 'Polite': 'Formal', 'Casual': 'Informal',
+  'How Clay talks to you. What Clay writes into Elements and comments keeps the usual written style.': 'Cómo te responde Clay. Lo que Clay escribe en Elements y comentarios mantiene el estilo escrito habitual.',
 };
 
 Object.assign(ja, {
