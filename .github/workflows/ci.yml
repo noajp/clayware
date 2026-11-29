@@ -66,6 +66,18 @@ jobs:
       - name: Unwired exports
         run: npm run unwired-lint
 
+      # A migration added with a version before .github/migrations-since is
+      # one the deploy never applies (it applies what the history lacks from
+      # that version on): stop it here, before it reaches main.
+      - name: New migrations are dated for the deploy
+        if: github.event_name == 'pull_request'
+        working-directory: .
+        run: |
+          set -euo pipefail
+          since=$(tr -d '[:space:]' < .github/migrations-since)
+          added=$(git diff --name-only --diff-filter=A origin/main...HEAD -- 'supabase/migrations/*.sql')
+          .github/scripts/apply-migrations.sh --dry-run --since "$since" --added $added > /dev/null
+
   # Edge Functions are type-checked by Deno, not by the web/ tsc above, and
   # until this job the only Deno check ran in deploy-functions.yml — after the
   # merge. A version mismatch in _shared then surfaced on main and stopped
