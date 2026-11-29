@@ -281,6 +281,10 @@
         "estimated_hours": {
           "type": "number"
         },
+        "progress": {
+          "type": "number",
+          "description": "進み具合（0〜100）。Timeline の帯に塗られる。done にすると 100、todo / backlog に戻すと消える"
+        },
         "labels": {
           "type": "array",
           "items": {
@@ -542,6 +546,121 @@
       }
     },
     {
+      "tool": "listElementComments",
+      "method": "GET",
+      "path": "/elements/{id}/comments",
+      "idArg": "elementId",
+      "summary": "All comments on an Element, oldest first",
+      "area": "execution",
+      "required": [
+        "elementId"
+      ],
+      "params": {
+        "elementId": {
+          "type": "string",
+          "description": "Element UUID または display_id"
+        },
+        "limit": {
+          "type": "number",
+          "description": "最大件数（既定 50、最大 200）"
+        },
+        "offset": {
+          "type": "number",
+          "description": "前の答えの nextOffset"
+        }
+      }
+    },
+    {
+      "tool": "getElementHistory",
+      "method": "GET",
+      "path": "/elements/{id}/history",
+      "idArg": "elementId",
+      "summary": "How an Element came to be as it is: its changes, in order",
+      "area": "execution",
+      "required": [
+        "elementId"
+      ],
+      "params": {
+        "elementId": {
+          "type": "string",
+          "description": "Element UUID または display_id"
+        },
+        "limit": {
+          "type": "number",
+          "description": "最大件数（既定 50、最大 200）"
+        },
+        "offset": {
+          "type": "number",
+          "description": "前の答えの nextOffset"
+        }
+      }
+    },
+    {
+      "tool": "listDependencies",
+      "method": "GET",
+      "path": "/dependencies",
+      "summary": "What an Element or Object waits for, and what waits for it",
+      "area": "execution",
+      "required": [
+        "target",
+        "id"
+      ],
+      "params": {
+        "target": {
+          "type": "string",
+          "enum": [
+            "element",
+            "object"
+          ],
+          "description": "Element どうしの依存か、Object どうしの依存か"
+        },
+        "id": {
+          "type": "string",
+          "description": "Element id（UUID または ELE-NNN）か Object UUID"
+        }
+      }
+    },
+    {
+      "tool": "addDependency",
+      "method": "POST",
+      "path": "/dependencies",
+      "summary": "Make one Element (or Object) wait for another",
+      "area": "execution",
+      "required": [
+        "target",
+        "blockerId",
+        "waitingId"
+      ],
+      "params": {
+        "target": {
+          "type": "string",
+          "enum": [
+            "element",
+            "object"
+          ],
+          "description": "Element どうしの依存か、Object どうしの依存か"
+        },
+        "blockerId": {
+          "type": "string",
+          "description": "先に進むほう（待たれるほう）"
+        },
+        "waitingId": {
+          "type": "string",
+          "description": "待つほう"
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "fs",
+            "ss",
+            "ff",
+            "sf"
+          ],
+          "description": "つなぐ端。fs（終わったら始める、既定）/ ss（一緒に始める）/ ff（一緒に終える）/ sf（始まったら終える）"
+        }
+      }
+    },
+    {
       "tool": "findByText",
       "method": "GET",
       "path": "/search",
@@ -624,6 +743,251 @@
       }
     },
     {
+      "tool": "getMe",
+      "method": "GET",
+      "path": "/me",
+      "summary": "Who you are here: your user, Spaces and Worker",
+      "area": "execution",
+      "required": [],
+      "params": {}
+    },
+    {
+      "tool": "search",
+      "method": "GET",
+      "path": "/search/all",
+      "summary": "Search Elements, Objects, Strategies and Notes at once",
+      "area": "execution",
+      "required": [
+        "query"
+      ],
+      "params": {
+        "query": {
+          "type": "string",
+          "description": "探す言葉"
+        },
+        "kinds": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "探す種類（省略ですべて）"
+        },
+        "limit": {
+          "type": "number",
+          "description": "種類ごとの最大件数（既定 10、最大 50）"
+        }
+      }
+    },
+    {
+      "tool": "createObject",
+      "method": "POST",
+      "path": "/objects",
+      "summary": "Create an Object in a Domain",
+      "area": "execution",
+      "required": [
+        "domainId",
+        "name"
+      ],
+      "params": {
+        "domainId": {
+          "type": "string",
+          "description": "Domain UUID"
+        },
+        "name": {
+          "type": "string"
+        },
+        "prefix": {
+          "type": "string",
+          "description": "Element 採番用プレフィックス（任意）"
+        },
+        "description": {
+          "type": "string"
+        },
+        "start_date": {
+          "type": "string",
+          "description": "ISO 8601 YYYY-MM-DD。Timeline の帯の始まり。null で解除"
+        },
+        "due_date": {
+          "type": "string",
+          "description": "ISO 8601 YYYY-MM-DD。Timeline の帯の終わり。null で解除"
+        },
+        "icon": {
+          "type": "string",
+          "description": "'glyph:<Name>'（Clayware のアイコン）/ 'lucide:<kebab-name>' / 絵文字。null で既定の Object アイコン"
+        },
+        "color": {
+          "type": "string",
+          "description": "アイコンの色。grey / darkgrey / purple / teal / green / yellow / orange / pink / red か '#rrggbb'。null で既定"
+        },
+        "type": {
+          "type": "string",
+          "description": "Object type 名（Domain に既存のもの推奨）"
+        },
+        "leadWorkerId": {
+          "type": "string",
+          "description": "Lead（担当者）の Worker UUID。null で外す"
+        }
+      }
+    },
+    {
+      "tool": "createDomain",
+      "method": "POST",
+      "path": "/domains",
+      "summary": "Create a Domain in a Space (you become its owner)",
+      "area": "execution",
+      "required": [
+        "spaceId",
+        "name"
+      ],
+      "params": {
+        "spaceId": {
+          "type": "string",
+          "description": "Space の UUID"
+        },
+        "name": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "private": {
+          "type": "boolean",
+          "description": "true ならメンバーだけが見る（既定は Space の全員）"
+        }
+      }
+    },
+    {
+      "tool": "createVision",
+      "method": "POST",
+      "path": "/visions",
+      "summary": "Create a Vision in a Space",
+      "area": "strategy",
+      "required": [
+        "spaceId",
+        "name"
+      ],
+      "params": {
+        "spaceId": {
+          "type": "string",
+          "description": "Space の UUID"
+        },
+        "name": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string",
+          "description": "目指す姿"
+        }
+      }
+    },
+    {
+      "tool": "listNotes",
+      "method": "GET",
+      "path": "/notes",
+      "summary": "Notes: notebooks, or what is in one, or the Notes of an Object",
+      "area": "execution",
+      "required": [],
+      "params": {
+        "parentId": {
+          "type": "string",
+          "description": "Notebook か Section の UUID"
+        },
+        "objectId": {
+          "type": "string",
+          "description": "Object UUID"
+        },
+        "query": {
+          "type": "string",
+          "description": "名前の一部"
+        }
+      }
+    },
+    {
+      "tool": "readNote",
+      "method": "GET",
+      "path": "/notes/{id}",
+      "idArg": "id",
+      "summary": "One Note: a page's text as Markdown, or what a notebook or section holds",
+      "area": "execution",
+      "required": [
+        "id"
+      ],
+      "params": {
+        "id": {
+          "type": "string",
+          "description": "Note の UUID"
+        }
+      }
+    },
+    {
+      "tool": "createNote",
+      "method": "POST",
+      "path": "/notes",
+      "summary": "Create a notebook, section or page (a page can be an Object's or an Element's Note)",
+      "area": "files",
+      "required": [
+        "kind",
+        "name"
+      ],
+      "params": {
+        "kind": {
+          "type": "string",
+          "enum": [
+            "notebook",
+            "section",
+            "page"
+          ]
+        },
+        "name": {
+          "type": "string"
+        },
+        "parentId": {
+          "type": "string",
+          "description": "Notebook（section を作るとき）か Section（page を作るとき）の UUID"
+        },
+        "objectId": {
+          "type": "string",
+          "description": "page を結び付ける Object の UUID"
+        },
+        "elementId": {
+          "type": "string",
+          "description": "この page を Note にする Element（UUID か ELE-NNN）"
+        },
+        "markdown": {
+          "type": "string",
+          "description": "page の本文（Markdown）"
+        }
+      }
+    },
+    {
+      "tool": "writeNote",
+      "method": "PATCH",
+      "path": "/notes/{id}",
+      "idArg": "id",
+      "summary": "Write a page you made: replace its text or add to it",
+      "area": "files",
+      "required": [
+        "id",
+        "markdown"
+      ],
+      "params": {
+        "id": {
+          "type": "string",
+          "description": "page の UUID"
+        },
+        "markdown": {
+          "type": "string"
+        },
+        "mode": {
+          "type": "string",
+          "enum": [
+            "replace",
+            "append"
+          ]
+        }
+      }
+    },
+    {
       "tool": "listInitiatives",
       "method": "GET",
       "path": "/initiatives",
@@ -659,6 +1023,190 @@
         "id": {
           "type": "string",
           "description": "Initiative UUID"
+        }
+      }
+    },
+    {
+      "tool": "getInitiativeExecution",
+      "method": "GET",
+      "path": "/initiatives/{id}/execution",
+      "idArg": "id",
+      "summary": "How an Initiative's work is going: its Objects and Elements by status",
+      "area": "strategy",
+      "required": [
+        "id"
+      ],
+      "params": {
+        "id": {
+          "type": "string",
+          "description": "Initiative UUID"
+        }
+      }
+    },
+    {
+      "tool": "createInitiative",
+      "method": "POST",
+      "path": "/initiatives",
+      "summary": "Create an Initiative (Portfolio) under a Vision, or under another Initiative",
+      "area": "strategy",
+      "required": [
+        "name"
+      ],
+      "params": {
+        "parentId": {
+          "type": "string",
+          "description": "親 Initiative の UUID（Sub Strategy を作るとき）"
+        },
+        "spaceId": {
+          "type": "string",
+          "description": "Space の UUID（最上位に作るとき）"
+        },
+        "visionId": {
+          "type": "string",
+          "description": "属する Vision の UUID（最上位に作るとき。子は親の Vision に属する）"
+        },
+        "domainIds": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "この筋道で動く Domain の UUID"
+        },
+        "name": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string",
+          "description": "目的"
+        }
+      }
+    },
+    {
+      "tool": "updateInitiative",
+      "method": "PATCH",
+      "path": "/initiatives/{id}",
+      "idArg": "id",
+      "summary": "Change an Initiative's name, purpose or stage",
+      "area": "strategy",
+      "required": [
+        "id"
+      ],
+      "params": {
+        "id": {
+          "type": "string",
+          "description": "Initiative UUID"
+        },
+        "name": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string",
+          "description": "目的"
+        }
+      }
+    },
+    {
+      "tool": "addIntent",
+      "method": "POST",
+      "path": "/initiatives/{id}/intents",
+      "idArg": "initiativeId",
+      "summary": "Add a success condition, assumption or decision to an Initiative",
+      "area": "strategy",
+      "required": [
+        "initiativeId",
+        "kind",
+        "title"
+      ],
+      "params": {
+        "initiativeId": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "measure",
+            "assumption",
+            "decision"
+          ]
+        },
+        "title": {
+          "type": "string"
+        },
+        "note": {
+          "type": "string"
+        },
+        "targetValue": {
+          "type": "number"
+        },
+        "unit": {
+          "type": "string"
+        },
+        "direction": {
+          "type": "string",
+          "enum": [
+            "at_least",
+            "at_most"
+          ]
+        },
+        "horizon": {
+          "type": "string",
+          "description": "YYYY-MM-DD"
+        }
+      }
+    },
+    {
+      "tool": "updateIntent",
+      "method": "PATCH",
+      "path": "/intents/{id}",
+      "idArg": "id",
+      "summary": "Update an Initiative's intent (initiativeId in the body), e.g. a success condition's actual value",
+      "area": "strategy",
+      "required": [
+        "initiativeId",
+        "id"
+      ],
+      "params": {
+        "initiativeId": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string",
+          "description": "意図の UUID（getInitiative の intents にある）"
+        },
+        "title": {
+          "type": "string"
+        },
+        "note": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "on_track",
+            "at_risk",
+            "off_track",
+            "done"
+          ]
+        },
+        "targetValue": {
+          "type": "number"
+        },
+        "actualValue": {
+          "type": "number"
+        },
+        "unit": {
+          "type": "string"
+        },
+        "direction": {
+          "type": "string",
+          "enum": [
+            "at_least",
+            "at_most"
+          ]
+        },
+        "horizon": {
+          "type": "string",
+          "description": "YYYY-MM-DD"
         }
       }
     },

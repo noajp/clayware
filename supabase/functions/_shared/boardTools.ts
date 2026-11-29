@@ -287,6 +287,7 @@ export const BOARD_TOOLS: ToolDef[] = [
         start_date: { type: "string", description: "ISO 8601 YYYY-MM-DD。Timeline の帯の始まり。null で解除" },
         due_date: { type: "string", description: "ISO 8601 YYYY-MM-DD。null で解除" },
         estimated_hours: { type: "number" },
+        progress: { type: "number", description: "進み具合（0〜100）。Timeline の帯に塗られる。done にすると 100、todo / backlog に戻すと消える" },
         labels: { type: "array", items: { type: "string" } },
         action: ACTION_SCHEMA,
       },
@@ -624,6 +625,15 @@ export async function resolveElementIdTraced(supabase: SupabaseClient, idArg: st
   return { id: null, stage: "display" };
 }
 
+/** Pure. A progress value (a whole percent 0–100), null to clear, or an error. */
+export function progressOf(v: unknown): { ok: true; value: number | null } | { ok: false; error: string } {
+  if (v === null) return { ok: true, value: null };
+  const n = typeof v === "string" && v.trim() !== "" ? Number(v) : v;
+  return typeof n === "number" && Number.isFinite(n) && n >= 0 && n <= 100
+    ? { ok: true, value: Math.round(n) }
+    : { ok: false, error: "progress must be a number from 0 to 100" };
+}
+
 /**
  * The visible parent of a Sub-element (an Element with a parent_id), or
  * null when the id is not a Sub-element the caller can see. The Sub-element
@@ -687,6 +697,11 @@ export async function updateElementById(
   const crossed = await storedSpanCrossed(supabase, [id], patch);
   if (crossed) return { ok: false, error: crossed };
   if (Array.isArray(input.labels)) patch.labels = input.labels;
+  if (input.progress !== undefined) {
+    const p = progressOf(input.progress);
+    if (!p.ok) return { ok: false, error: p.error };
+    patch.progress = p.value;
+  }
   if (input.action !== undefined) {
     const a = actionOf(input.action);
     if (!a.ok) return { ok: false, error: a.error };

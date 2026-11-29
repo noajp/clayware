@@ -37,9 +37,10 @@ describe('the allowlist', () => {
     expect(routed).toEqual([...EXTERNAL_READ_TOOLS, ...EXTERNAL_WRITE_TOOLS].sort());
   });
 
+  // Making a new Object is open (MCP offers it too); changing or removing one stays in the app.
   it('reaches no delete, bulk change, move or Object edit', () => {
     const forbidden = ['deleteElement', 'bulkUpdateElements', 'bulkDeleteElements', 'moveElement', 'linkElementToObject',
-      'unlinkElementFromObject', 'createObject', 'updateObject', 'deleteObject', 'deleteSubelement', 'removeElementAssignee'];
+      'unlinkElementFromObject', 'updateObject', 'deleteObject', 'deleteSubelement', 'removeElementAssignee', 'deleteInitiative', 'removeIntent'];
     for (const tool of forbidden) expect(ROUTES.some((r: { tool: string }) => r.tool === tool)).toBe(false);
     expect(ROUTES.some((r: { method: string }) => r.method === ('DELETE' as string))).toBe(false);
   });

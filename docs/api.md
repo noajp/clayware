@@ -26,7 +26,7 @@
 | GET | `/sustainments` | Space の Sustainment と、その機能の id・名前・状態 | `spaceId`（必須） |
 | GET | `/sustainment-functions/{id}` | 機能の定義書（`sustainment/v0`）と、公開の前に書き足すこと（`publishGaps`） | — |
 | POST | `/elements` | Element を作る（201） | `objectId` `title`（必須） `description` `status` `priority` `type` `due_date` `labels` `assigneeWorkerIds` `basisIntentIds` |
-| PATCH | `/elements/{id}` | Element を更新する | `title` `description` `status` `priority` `type` `due_date`（`null` で解除） `estimated_hours` `labels` |
+| PATCH | `/elements/{id}` | Element を更新する | `title` `description` `status` `priority` `type` `due_date`（`null` で解除） `estimated_hours` `progress`（0〜100） `labels` |
 | POST | `/elements/{id}/comments` | コメントする（201） | `body`（必須） |
 | POST | `/elements/{id}/assignees` | Worker を担当にする | `workerId`（必須） |
 | PUT | `/elements/{id}/labels` | ラベルを置き換える | `labels`（必須） |
@@ -40,12 +40,30 @@
 | PATCH | `/sustainment-functions/{id}` | 下書きの機能を書き換える。`sections` は渡した節だけを、`types`（型）・`norms`（規範）は渡せば一覧を丸ごと置き換える | `name` `differences` `intent` `sections` `types` `norms` |
 | PUT | `/sustainment-functions/{id}/status` | 公開する（`published`）、下書きに戻す（`draft`）。公開は定義書が揃い、型と規範の検査（名前・項目の型・参照・式の構文）を通るときだけ | `status`（必須） |
 | POST | `/elements/{id}/outcome` | 作業を締めくくる（201） | `outcome`（必須。`completed / partial / blocked`） `summary`（必須） `message`（必須） `session` |
+| GET | `/me` | 接続している本人（ユーザー・Space ごとの Worker・参加している Space） | — |
+| GET | `/search/all` | Element・Object・Portfolio・Note をまとめて探す | `query`（必須） `kinds` `limit` |
+| GET | `/elements/{id}/comments` | コメントを古い順にすべて | `limit` `offset` |
+| GET | `/elements/{id}/history` | 変更の経緯 | `limit` `offset` |
+| GET | `/dependencies` | Element か Object が待っている相手と、待たれている相手 | `target`（`element / object`）`id`（必須） |
+| POST | `/dependencies` | 一方がもう一方を待つ依存を足す（201） | `target`（`element / object`）`waitingId` `blockerId`（必須） `kind` |
+| POST | `/objects` | Domain に Object を作る（201） | `domainId` `name`（必須） `description` `start_date` `due_date` ほか |
+| POST | `/domains` | Space に Domain を作る（201）。作った人が owner になる | `spaceId` `name`（必須） `description` `private` |
+| POST | `/visions` | Space に Vision を作る（201） | `spaceId` `name`（必須） `description` |
+| GET | `/initiatives/{id}/execution` | Portfolio の実行の様子（Object と Element のステータス） | — |
+| POST | `/initiatives` | Portfolio を作る（201）。最上位は `visionId` の Vision に属し、`parentId` なら子になる | `name`（必須） `visionId` `parentId` `spaceId` `description` `domainIds` |
+| PATCH | `/initiatives/{id}` | Portfolio の名前・目的・段階を変える | `name` `description` ほか |
+| POST | `/initiatives/{id}/intents` | 成功条件・前提・意思決定を足す（201） | `kind` `title`（必須） `note` `targetValue` `unit` `direction` `horizon` |
+| PATCH | `/intents/{id}` | 意図を更新する（成功条件の実績など） | `initiativeId`（必須） `actualValue` `status` `note` ほか |
+| GET | `/notes` | Note（Notebook の一覧、その中身、Object に結び付いた Note） | `parentId` `objectId` `query` |
+| GET | `/notes/{id}` | Note を読む（page は Markdown で） | — |
+| POST | `/notes` | Notebook・Section・page を作る（201）。page は Object や Element の Note にできる | `kind` `name`（必須） `parentId` `objectId` `elementId` `markdown` |
+| PATCH | `/notes/{id}` | 自分が作った page を書く | `markdown`（必須） `mode`（`replace / append`） |
 
-`{id}` は Element なら UUID か display_id（`ELE_PLT-006` など）、Object・Portfolio・Sub-element は UUID。GET の入力はクエリ文字列、それ以外は JSON の本文で渡す。`null` を渡せるのは `due_date`・`estimated_hours`・`description`（消す）だけ。ステータスは `backlog / todo / in_progress / review / done / blocked / cancelled`、優先度は `urgent / high / medium / low`、日付は `YYYY-MM-DD`。
+`{id}` は Element なら UUID か display_id（`ELE_PLT-006` など）、Object・Portfolio・Sub-element は UUID。GET の入力はクエリ文字列、それ以外は JSON の本文で渡す。`null` を渡せるのは `due_date`・`estimated_hours`・`description`・`progress`（消す）だけ。ステータスは `backlog / todo / in_progress / review / done / blocked / cancelled`、優先度は `urgent / high / medium / low`、日付は `YYYY-MM-DD`。
 
 Sub-element は、親の Element（`parent_id`）を持つ普通の Element で、親と同じ Object に入る。`/elements/{id}` の `subElements` に並び、それ自体も Element として読み書きできる。
 
-削除、一括変更、Object 間の移動、Object の編集はできない（MCP からはできる）。見える範囲と書ける範囲は、アプリでの本人の権限（RLS）と同じ。担当にできるのは Element と同じ Space の Worker だけ。読み取りのみのトークンは GET だけが通る。着手・報告の4経路の振る舞いは [mcp.md](mcp.md) の「Element を進めるとき」と同じ。
+削除、一括変更、Object 間の移動、Object の編集はできない（MCP からはできる）。Object・Domain・Vision・Portfolio を新しく作ることはできる。見える範囲と書ける範囲は、アプリでの本人の権限（RLS）と同じ。担当にできるのは Element と同じ Space の Worker だけ。読み取りのみのトークンは GET だけが通る。着手・報告の4経路の振る舞いは [mcp.md](mcp.md) の「Element を進めるとき」と同じ。
 
 ## 応答
 

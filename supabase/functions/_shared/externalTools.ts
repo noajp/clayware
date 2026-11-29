@@ -17,8 +17,14 @@ import { SUSTAINMENT_TOOLS, SUSTAINMENT_TOOL_NAMES, runSustainmentTool } from ".
 // create them, and write, read back and publish their functions' definition
 // documents (sustainmentTools.ts), and keep a published function's ledger:
 // take rows in, state, confirm, reverse and correct records, and read them
-// back with their history (sustainmentLedger.ts). Deletes, bulk writes, moving between Objects and
-// Object edits stay in the app, where the person sees what they touch.
+// back with their history (sustainmentLedger.ts) — and what keeps a body of
+// work organised and recorded from outside: read the comments, history and
+// dependencies of an Element; read and write Notes; make an Object, link
+// Elements that wait on each other; set up a Vision, a Domain and the
+// Portfolios under it with their intent (EXTERNAL_CATALOG_TOOLS, run as
+// catalog tools of the external entry). Deletes, bulk writes, moving between
+// Objects and Object edits stay in the app, where the person sees what they
+// touch.
 // A read-only personal access token reaches the reads alone.
 
 export const EXTERNAL_READ_TOOLS = [
@@ -37,6 +43,14 @@ export const EXTERNAL_READ_TOOLS = [
   "getSustainmentFunction",
   "listSustainmentRecords",
   "getSustainmentRecordHistory",
+  "getMe",
+  "search",
+  "listElementComments",
+  "getElementHistory",
+  "listDependencies",
+  "listNotes",
+  "readNote",
+  "getInitiativeExecution",
 ] as const;
 
 export const EXTERNAL_WRITE_TOOLS = [
@@ -60,7 +74,24 @@ export const EXTERNAL_WRITE_TOOLS = [
   "confirmSustainmentRecord",
   "reverseSustainmentRecord",
   "correctSustainmentRecord",
+  "createObject",
+  "addDependency",
+  "createNote",
+  "writeNote",
+  "createVision",
+  "createDomain",
+  "createInitiative",
+  "updateInitiative",
+  "addIntent",
+  "updateIntent",
 ] as const;
+
+/** The tools above that run through the catalog (catalog.ts) as the external
+ *  entry, rather than through a runner of their own below. */
+export const EXTERNAL_CATALOG_TOOLS = new Set<string>([
+  "getMe", "search", "listElementComments", "getElementHistory", "listDependencies", "listNotes", "readNote",
+  "createObject", "addDependency", "createNote", "writeNote", "createVision", "createDomain",
+]);
 
 export type ExternalTool = (typeof EXTERNAL_READ_TOOLS)[number] | (typeof EXTERNAL_WRITE_TOOLS)[number];
 
@@ -73,7 +104,7 @@ export function isReadTool(name: string): boolean {
 
 /** The tool definitions a caller with `access` is offered, reads first. */
 export function externalToolDefs(access: CallerAccess = "read_write"): ToolDef[] {
-  const byName = new Map([...BOARD_TOOLS, ...STRATEGY_TOOLS, ...AGENT_REPORT_TOOLS, ...SUSTAINMENT_TOOLS].map((t) => [t.name, t]));
+  const byName = new Map<string, ToolDef>([...CATALOG, ...BOARD_TOOLS, ...STRATEGY_TOOLS, ...AGENT_REPORT_TOOLS, ...SUSTAINMENT_TOOLS].map((t) => [t.name, t]));
   const names: readonly string[] = access === "read_write"
     ? [...EXTERNAL_READ_TOOLS, ...EXTERNAL_WRITE_TOOLS]
     : EXTERNAL_READ_TOOLS;
@@ -105,6 +136,9 @@ export async function runExternalTool(
   if (!offered) return { ok: false, error: `Tool ${name} is not available to this connection` };
   const steer = await steerRefusal(supabase, name, args).catch(() => null);
   if (steer) return { ok: false, error: steer };
+  if (EXTERNAL_CATALOG_TOOLS.has(name) || (catalogTool(name)?.area === "strategy" && catalogTool(name)?.effect !== "read")) {
+    return await runCatalogTool(supabase, name, args, actor, { entry: "external" });
+  }
   if (STRATEGY_NAMES.has(name)) return await runStrategyTool(supabase, name, args);
   if (isAgentReportTool(name)) return await runAgentReportTool(supabase, name, args, actor, notify, binding);
   if (SUSTAINMENT_TOOL_NAMES.has(name)) return await runSustainmentTool(supabase, name, args, actor);
