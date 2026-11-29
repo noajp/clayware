@@ -10,6 +10,7 @@ import { HARNESS_TOOLS, HARNESS_WRITE_TOOLS, runHarnessTool } from "./harnessToo
 import { MEMORY_TOOLS, runMemoryTool } from "./memoryTools.ts";
 import { CONTEXT_TOOLS, CONTEXT_TOOL_NAMES, runContextTool } from "./contextTools.ts";
 import { SUSTAINMENT_TOOLS, runSustainmentTool } from "./sustainmentTools.ts";
+import { CONNECTION_TOOLS, runConnectionTool } from "./connectionTools.ts";
 import type { RunToolDef } from "./toolLoading.ts";
 
 // Every operation Clayware's AI can perform inside Clayware, in one list, with one
@@ -22,7 +23,7 @@ import type { RunToolDef } from "./toolLoading.ts";
 // Every call runs with the caller's JWT, so RLS decides what each call may
 // see and change, exactly as for that person in the app.
 
-export type ToolArea = "strategy" | "execution" | "table" | "board" | "files" | "harness" | "memory" | "sustainment";
+export type ToolArea = "strategy" | "execution" | "table" | "board" | "files" | "harness" | "memory" | "sustainment" | "connection";
 /** read: changes nothing. write: creates or changes. delete: removes. */
 export type ToolEffect = "read" | "write" | "delete";
 
@@ -36,6 +37,7 @@ const READS = new Set([
   "listMyDomains", "listObjects", "getObject", "listElements", "getElement", "findByText", "getProgress", "getRecentActivity", "listWorkers", "listDependencies",
   "listInitiatives", "getInitiative", "getInitiativeExecution", "listFiles", "searchFiles", "readFile", "listHarnesses", "readHarness",
   "listSustainments",
+  "listConnections",
   "recall_memory",
   ...CONTEXT_TOOLS.map((t) => t.name),
 ]);
@@ -65,6 +67,12 @@ export const CATALOG: CatalogTool[] = [
   // agent's reach, like the board's — a run does not restructure the
   // Space's app shelf while it works.
   ...entries(SUSTAINMENT_TOOLS, "sustainment"),
+  // Connections: a Space's links to outside services. Reading them is
+  // open to every entry; starting one is a write the panel, a
+  // conversation and an outside agent may make — never an Element's
+  // run, which meets a missing connection through its driver's
+  // propose_connection instead of widening its own reach mid-run.
+  ...entries(CONNECTION_TOOLS, "connection"),
   ...entries((WIDGET_TOOLS as ToolDef[]).filter((t) => t.name === "widgetBoard"), "board"),
 ];
 
@@ -128,7 +136,7 @@ export const ENTRY_POLICIES: Record<Entry, EntryPolicy> = {
   // Elements is the Planner's (hand_to_planner).
   conversation: {
     effects: ["read"],
-    writeAreas: ["strategy", "files", "memory"],
+    writeAreas: ["strategy", "files", "memory", "connection"],
     also: ["removeIntent"],
     core: [...READ_CORE, "getInitiativeExecution", "updateInitiative", "createInitiative", "addIntent", "updateIntent", "removeIntent", "writeInitiativeDefinition", "readHarness"],
   },
@@ -210,7 +218,7 @@ export function summaryOf(description: string): string {
 export function catalogIndex(tools: (RunToolDef & { area?: ToolArea })[]): string {
   const deferred = tools.filter((t) => t.defer);
   if (!deferred.length) return "";
-  const label: Record<ToolArea, string> = { strategy: "Strategy", execution: "Execution", table: "Table", board: "ボード", files: "ファイル", harness: "ハーネス", memory: "記憶", sustainment: "Sustainment" };
+  const label: Record<ToolArea, string> = { strategy: "Strategy", execution: "Execution", table: "Table", board: "ボード", files: "ファイル", harness: "ハーネス", memory: "記憶", sustainment: "Sustainment", connection: "接続" };
   const groups = new Map<string, string[]>();
   for (const t of deferred) {
     const g = t.area ? label[t.area] : "その他";
@@ -262,6 +270,8 @@ export async function runCatalogTool(
         return await runHarnessTool(db, name, input, actor);
       case "sustainment":
         return await runSustainmentTool(db, name, input);
+      case "connection":
+        return await runConnectionTool(db, name, input, actor, under.spaceId ?? null);
       default:
         return await runBoardTool(db, name, input, actor);
     }
