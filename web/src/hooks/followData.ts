@@ -1,14 +1,19 @@
 'use client';
 
+import { useMemo } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/lib/supabase';
 import { useCurrentUserId } from '@/providers/authContext';
+import { useActiveSpaceId } from '@/Function/space/activeSpaceStore';
 
 // Follow: the Visions, Strategies, Domains, Objects and Elements a person
 // keeps at hand —
 // listed under "Following" in Execution's sidebar, toggled by the check
 // beside a page's "…". Kept per person in home_pins (each sees only their
 // own, RLS); one that was deleted or that they can no longer see drops out.
+// Each lives in one Space (an Object in its Domain's, an Element in its
+// Object's), and the list shows the open Space's only: following in one
+// company's Space never surfaces in another's, and comes back on return.
 
 export type FollowKind = 'vision' | 'strategy' | 'domain' | 'object' | 'element';
 export interface Followed {
@@ -20,12 +25,28 @@ export interface Followed {
   objectId: string | null;
   domainId: string | null;
   status: string | null;
+  /** The Space it lives in. */
+  spaceId: string | null;
+}
+
+/** Pure. What is followed in the open Space. Before a Space is known,
+ *  nothing: never another Space's records for a moment. */
+export function followsInSpace(follows: readonly Followed[], spaceId: string | null): Followed[] {
+  return spaceId ? follows.filter((f) => f.spaceId === spaceId) : [];
 }
 
 const KEY = (userId: string | null) => ['follows', userId] as const;
 
-/** What this person follows, oldest first. */
+/** What this person follows in the open Space, oldest first. */
 export function useFollows() {
+  const spaceId = useActiveSpaceId();
+  const { all, loading } = useAllFollows();
+  const follows = useMemo(() => followsInSpace(all, spaceId), [all, spaceId]);
+  return { follows, loading };
+}
+
+/** Everything this person follows, in every Space. */
+function useAllFollows() {
   const userId = useCurrentUserId();
   const query = useQuery({
     queryKey: KEY(userId),
@@ -51,19 +72,19 @@ export function useFollows() {
         { data: visions, error: visionsError },
       ] = await Promise.all([
         elementIds.length
-          ? supabase.from('elements').select('id, title, status, object_id, object:objects!elements_object_id_fkey(domain_id)').in('id', elementIds)
+          ? supabase.from('elements').select('id, title, status, object_id, object:objects!elements_object_id_fkey(domain_id, domain:domains!objects_domain_id_fkey(activity_space_id))').in('id', elementIds)
           : Promise.resolve({ data: [], error: null }),
         objectIds.length
-          ? supabase.from('objects').select('id, name, domain_id').in('id', objectIds)
+          ? supabase.from('objects').select('id, name, domain_id, domain:domains!objects_domain_id_fkey(activity_space_id)').in('id', objectIds)
           : Promise.resolve({ data: [], error: null }),
         strategyIds.length
-          ? supabase.from('strategies').select('id, name').in('id', strategyIds)
+          ? supabase.from('strategies').select('id, name, activity_space_id').in('id', strategyIds)
           : Promise.resolve({ data: [], error: null }),
         domainIds.length
-          ? supabase.from('domains').select('id, name').in('id', domainIds)
+          ? supabase.from('domains').select('id, name, activity_space_id').in('id', domainIds)
           : Promise.resolve({ data: [], error: null }),
         visionIds.length
-          ? supabase.from('visions').select('id, name').in('id', visionIds)
+          ? supabase.from('visions').select('id, name, activity_space_id').in('id', visionIds)
           : Promise.resolve({ data: [], error: null }),
       ]);
       if (elementsError) throw elementsError;
@@ -73,37 +94,38 @@ export function useFollows() {
       if (visionsError) throw visionsError;
       const domainById = new Map((domains ?? []).map((d) => [d.id as string, d]));
       const visionById = new Map((visions ?? []).map((v) => [v.id as string, v]));
-      const elements = (elementRows ?? []) as Array<{ id: string; title: string; status: string | null; object_id: string | null; object: { domain_id: string | null } | { domain_id: string | null }[] | null }>;
-      const domainOfElement = (e: (typeof elements)[number]) => {
-        const o = Array.isArray(e.object) ? e.object[0] : e.object;
-        return o?.domain_id ?? null;
-      };
+      type DomainSpace = { activity_space_id: string | null };
+      type ObjectHome = { domain_id: string | null; domain: DomainSpace | DomainSpace[] | null };
+      const one = <T,>(v: T | T[] | null | undefined): T | null => (Array.isArray(v) ? v[0] ?? null : v ?? null);
+      const elements = (elementRows ?? []) as unknown as Array<{ id: string; title: string; status: string | null; object_id: string | null; object: ObjectHome | ObjectHome[] | null }>;
+      const domainOfElement = (e: (typeof elements)[number]) => one(e.object)?.domain_id ?? null;
+      const spaceOfElement = (e: (typeof elements)[number]) => one(one(e.object)?.domain)?.activity_space_id ?? null;
       const strategyById = new Map((strategies ?? []).map((st) => [st.id as string, st]));
-      const objectById = new Map((objects ?? []).map((o) => [o.id as string, o]));
+      const objectById = new Map(((objects ?? []) as unknown as Array<{ id: string; name: string; domain_id: string | null; domain: DomainSpace | DomainSpace[] | null }>).map((o) => [o.id, o]));
       const elementById = new Map(elements.map((e) => [e.id, e]));
       const out: Followed[] = [];
       for (const p of pins ?? []) {
         if (p.entity_type === 'vision') {
           const v = visionById.get(p.entity_id as string);
-          if (v) out.push({ kind: 'vision', id: v.id as string, label: v.name as string, objectId: null, domainId: null, status: null });
+          if (v) out.push({ kind: 'vision', id: v.id as string, label: v.name as string, objectId: null, domainId: null, status: null, spaceId: (v.activity_space_id as string | null) ?? null });
         } else if (p.entity_type === 'domain') {
           const d = domainById.get(p.entity_id as string);
-          if (d) out.push({ kind: 'domain', id: d.id as string, label: d.name as string, objectId: null, domainId: d.id as string, status: null });
+          if (d) out.push({ kind: 'domain', id: d.id as string, label: d.name as string, objectId: null, domainId: d.id as string, status: null, spaceId: (d.activity_space_id as string | null) ?? null });
         } else if (p.entity_type === 'strategy') {
           const st = strategyById.get(p.entity_id as string);
-          if (st) out.push({ kind: 'strategy', id: st.id as string, label: st.name as string, objectId: null, domainId: null, status: null });
+          if (st) out.push({ kind: 'strategy', id: st.id as string, label: st.name as string, objectId: null, domainId: null, status: null, spaceId: (st.activity_space_id as string | null) ?? null });
         } else if (p.entity_type === 'object') {
           const o = objectById.get(p.entity_id as string);
-          if (o) out.push({ kind: 'object', id: o.id as string, label: o.name as string, objectId: o.id as string, domainId: (o.domain_id as string | null) ?? null, status: null });
+          if (o) out.push({ kind: 'object', id: o.id, label: o.name, objectId: o.id, domainId: o.domain_id ?? null, status: null, spaceId: one(o.domain)?.activity_space_id ?? null });
         } else {
           const e = elementById.get(p.entity_id as string);
-          if (e) out.push({ kind: 'element', id: e.id, label: e.title, objectId: e.object_id ?? null, domainId: domainOfElement(e), status: e.status ?? null });
+          if (e) out.push({ kind: 'element', id: e.id, label: e.title, objectId: e.object_id ?? null, domainId: domainOfElement(e), status: e.status ?? null, spaceId: spaceOfElement(e) });
         }
       }
       return out;
     },
   });
-  return { follows: query.data ?? EMPTY, loading: !!userId && query.isPending };
+  return { all: query.data ?? EMPTY, loading: !!userId && query.isPending };
 }
 const EMPTY: Followed[] = [];
 
@@ -111,8 +133,10 @@ const EMPTY: Followed[] = [];
 export function useFollow(kind: FollowKind, id: string | null) {
   const userId = useCurrentUserId();
   const qc = useQueryClient();
-  const { follows } = useFollows();
-  const following = !!id && follows.some((f) => f.kind === kind && f.id === id);
+  // Against every Space: a page opened from another Space still shows
+  // that it is followed, and the switch never inserts it twice.
+  const { all } = useAllFollows();
+  const following = !!id && all.some((f) => f.kind === kind && f.id === id);
   const toggle = useMutation({
     mutationFn: async () => {
       if (!userId || !id) return;
