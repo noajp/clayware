@@ -84,8 +84,8 @@ jobs:
           echo "names=$(echo $keep)" >> "$GITHUB_OUTPUT"
           echo "Deploying: ${keep:-(nothing)}"
 
-      # PR の CI（ci.yml の functions）と同じ検査。通らない関数が一つでもあれば、
-      # どれも出さない。
+      # PR の CI（ci.yml の functions）と同じ検査。PR ではすべての関数を、ここでは
+      # 出す関数だけを見る。通らない関数が一つでもあれば、どれも出さない。
       - name: Type-check
         if: steps.pick.outputs.names != ''
         run: .github/scripts/check-edge-functions.sh ${{ steps.pick.outputs.names }}

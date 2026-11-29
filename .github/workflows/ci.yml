@@ -72,6 +72,11 @@ jobs:
   # every function that imports it from deploying. This runs the same check
   # (the same script, the same Deno) on the PR, over every function, whenever
   # the change touches supabase/functions/ or the check itself.
+  #
+  # PRs only. On main, deploy-functions.yml already checks the functions it is
+  # about to deploy; running the whole-tree check there too would let one
+  # untouched function (say, broken by a new supabase-js 2.x on esm.sh) hold
+  # back every deploy.
   functions:
     name: edge functions (deno check)
     runs-on: ubuntu-latest
@@ -80,10 +85,10 @@ jobs:
         with:
           fetch-depth: 2
 
-      # A PR is checked out as its merge commit and a push to main lands as
-      # one, so the first parent is the base either way.
+      # A PR is checked out as its merge commit, whose first parent is the base.
       - name: Did the change touch Edge Functions?
         id: touched
+        if: github.event_name == 'pull_request'
         run: |
           set -euo pipefail
           changed=$(git diff --name-only HEAD^1 HEAD -- supabase/functions .github/scripts/check-edge-functions.sh .github/workflows/ci.yml)
