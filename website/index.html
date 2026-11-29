@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Clayware | Ask Athenya. People only decide and approve.</title>
-<meta name="description" content="Clayware is a work platform that starts from Athenya, your team’s work assistant. Athenya plans and does the work; people get only the decisions and approvals.">
-<meta property="og:title" content="Clayware | Ask Athenya. People only decide and approve.">
-<meta property="og:description" content="Clayware is a work platform that starts from Athenya, your team’s work assistant. Athenya plans and does the work; people get only the decisions and approvals.">
+<title>Clayware | Your team’s work, handed to Clay.</title>
+<meta name="description" content="Clay is an AI agent your whole team shares. It plans the work and carries it through, and brings people only the decisions and approvals.">
+<meta property="og:title" content="Clayware | Your team’s work, handed to Clay.">
+<meta property="og:description" content="Clay is an AI agent your whole team shares. It plans the work and carries it through, and brings people only the decisions and approvals.">
 <script>
 document.documentElement.classList.add('js');
 try{var m=localStorage.getItem('cw-theme');if(m==='dark'||m==='light')document.documentElement.setAttribute('data-mode',m)}catch(e){}
@@ -27,7 +27,7 @@ try{var m=localStorage.getItem('cw-theme');if(m==='dark'||m==='light')document.d
         <a class="menu__link dd__link" href="product.html" aria-haspopup="true">Product</a>
         <div class="mega">
           <div class="mega__panel">
-            <div class="mega__grid"><a class="mega__item" href="channels.html"><b>Multichannel integration</b><span>Mail, chat, apps and your own systems, joined by API in one place</span></a><a class="mega__item" href="strategy.html"><b>From goals to execution</b><span>Set the goal in Strategy, then follow each Element through to done</span></a><a class="mega__item" href="athena.html"><b>Athenya</b><span>The team’s work assistant. Plans and does the work, and asks people to decide</span></a><a class="mega__item" href="timeline.html"><b>Timeline</b><span>Deadlines and dependencies on one schedule, with collisions in red</span></a></div>
+            <div class="mega__grid"><a class="mega__item" href="channels.html"><b>Multichannel integration</b><span>Mail, chat, apps and your own systems, joined by API in one place</span></a><a class="mega__item" href="strategy.html"><b>From goals to execution</b><span>Set the goal in Strategy, then follow each Element through to done</span></a><a class="mega__item" href="clay.html"><b>Clay</b><span>The AI agent your team shares. Does the work, and asks people only to decide</span></a><a class="mega__item" href="timeline.html"><b>Timeline</b><span>Deadlines and dependencies on one schedule, with collisions in red</span></a></div>
           </div>
         </div>
       </div>
@@ -53,58 +53,129 @@ try{var m=localStorage.getItem('cw-theme');if(m==='dark'||m==='light')document.d
 
 <main id="main">
 
-<section class="hero" aria-labelledby="hero-title">
+<section class="hero hero--stage" aria-labelledby="hero-title">
   <div class="container">
     <div class="hero__top">
-      <h1 id="hero-title">Ask Athenya.<br> People only decide and approve.</h1>
+      <h1 id="hero-title">Your team’s work,<br>handed to Clay.</h1>
       <div class="hero__row">
-        <p class="lead">Clayware is a work platform that starts from Athenya, your team’s work assistant. Athenya plans and does the work; people get only the decisions and approvals.</p>
+        <p class="lead">Clay is an AI agent your whole team shares. It doesn’t stop at answers: it plans the work, carries it through, and brings people only the decisions.</p>
+        <div class="actions">
+          <a href="mailto:hello@clayware.app?subject=Talking%20about%20Clayware" class="btn">Talk to us</a>
+          <a href="clay.html" class="textlink">What Clay can do</a>
+        </div>
       </div>
+      <figure class="hero__clay">
+        <img src="assets/clay-full.png" alt="Clay’s character: a white ghost wearing a crown" width="288" height="288">
+        <figcaption>In the app, Clay is always at the top left.</figcaption>
+      </figure>
     </div>
-    <figure class="hero__shot">
-      <img class="ol" src="assets/en-light-list.jpg" alt="The Elements list: each Object’s Elements with a status mark, coloured labels, a deadline and an owner" width="800" height="500"><img class="od" src="assets/en-dark-list.jpg" alt="The Elements list: each Object’s Elements with a status mark, coloured labels, a deadline and an owner" width="800" height="500">
-    </figure>
+    <div class="stage">
+      <figure class="run" role="img" aria-label="An example request to Clay and how it went">
+        <div class="run__ask"><span class="run__who">You</span><p>Look up next week’s trade show exhibitors, put the ones that compete with us in a table, and draft a hello to the ones worth meeting.</p></div>
+        <div class="run__body"><span class="run__who run__who--ai"><img class="run__face" src="assets/clay-bust.png" alt="" width="20" height="20">Clay</span><ol><li class="run__step run__step--done"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="7"/><path d="m5 8.2 2 2 4-4.2"/></svg><b>Gathered the exhibitor list</b><span>Source: the trade show’s official site</span></li><li class="run__step run__step--done"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="7"/><path d="m5 8.2 2 2 4-4.2"/></svg><b>Put the competitors in a table</b><span>Each row has its source and when it was read</span></li><li class="run__step run__step--done"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="7"/><path d="m5 8.2 2 2 4-4.2"/></svg><b>Drafted hello emails</b><span>Nothing has been sent</span></li><li class="run__step run__step--wait"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="7"/><path d="M8 4.5V8l2.2 1.4"/></svg><b>Waiting on whether to send</b><span>Sending mail waits for a person’s approval</span></li></ol></div>
+        <figcaption class="run__cap">An example of a request and how it is shown as it goes.</figcaption>
+      </figure>
+    </div>
   </div>
 </section>
 
-<section class="section section--l" id="ask" aria-labelledby="ask-title">
+<section class="section section--l" id="does" aria-labelledby="does-title">
   <div class="container">
     <div class="head">
-      <h2 id="ask-title">Ask the way you’d ask a teammate.</h2>
-      <p class="lead">Athenya researches, records and drafts. Anything that can’t be undone, such as sending mail, waits for your approval.</p>
+      <h2 id="does-title">Not just answers. The work gets done.</h2>
+      <p class="lead">Clay splits a request into steps, researches, records and writes. When something needs deciding along the way, it asks a person there.</p>
     </div>
-    <figure class="run" role="img" aria-label="An example request to Athenya and how it went">
-      <div class="run__ask"><span class="run__who">You</span><p>Look up next week’s trade show exhibitors, put the ones that compete with us in a table, and draft a hello to the ones worth meeting.</p></div>
-      <div class="run__body"><span class="run__who run__who--ai"><span class="core__dot"></span>Athenya</span><ol><li class="run__step run__step--done"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="7"/><path d="m5 8.2 2 2 4-4.2"/></svg><b>Gathered the exhibitor list</b><span>Source: the trade show’s official site</span></li><li class="run__step run__step--done"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="7"/><path d="m5 8.2 2 2 4-4.2"/></svg><b>Put the competitors in a table</b><span>Each row has its source and when it was read</span></li><li class="run__step run__step--done"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="7"/><path d="m5 8.2 2 2 4-4.2"/></svg><b>Drafted hello emails</b><span>Nothing has been sent</span></li><li class="run__step run__step--wait"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="7"/><path d="M8 4.5V8l2.2 1.4"/></svg><b>Waiting on whether to send</b><span>Sending mail waits for a person’s approval</span></li></ol></div>
-      <figcaption class="run__cap">An example of a request and how it is shown as it goes.</figcaption>
-    </figure>
     <dl class="facts">
-      <div><dt>Approval</dt><dd>Tied to the exact input that runs. Athenya cannot approve its own work.</dd></div>
-      <div><dt>Hidden credentials</dt><dd>Logins stay in a vault, out of Athenya’s sight.</dd></div>
-      <div><dt>Full record</dt><dd>Every run and every approval is logged.</dd></div>
+      <div><dt>Researches the web</dt><dd>Gathers what it needs from the web. Every claim carries its source and when it was read; what it couldn’t confirm is listed apart.</dd></div>
+      <div><dt>Records in tables</dt><dd>Keeps customers, candidates and inquiries as rows in a Table.</dd></div>
+      <div><dt>Drafts documents</dt><dd>Drafts reports and email replies. Whether to send is a person’s call.</dd></div>
+      <div><dt>Works a browser</dt><dd>Opens a browser on a registered computer and fills in forms. On sites with no API, it signs in with a login you saved.</dd></div>
+      <div><dt>Changes code</dt><dd>Changes code in an isolated environment and opens a pull request once the tests pass. Merging is a person’s call.</dd></div>
+      <div><dt>Splits the work</dt><dd>Turns a request into units of action (Elements), each with an owner and a deadline.</dd></div>
     </dl>
   </div>
 </section>
 
-<section class="section section--l" id="parts" aria-labelledby="parts-title">
+<section class="section section--l" id="team" aria-labelledby="team-title">
   <div class="container">
     <div class="head">
-      <h2 id="parts-title">Three parts, on one shared Space.</h2>
-      <p class="lead">Everything sits in one Space, your organization’s shared data, so the whole team works from the same records and the same Athenya. Permissions decide who sees what.</p>
+      <h2 id="team-title">Everyone on the team uses the same Clay.</h2>
+      <p class="lead">Clay isn’t a personal assistant. It runs on a Space, your organisation’s shared data, so work anyone asks for lands in the same records and the same queue of decisions.</p>
     </div>
-    <ol class="rows">
-      <li class="row"><h3>Athenya<small>The team’s work assistant</small></h3><p>Anyone on the team can ask. Athenya plans the work and carries it out within the permissions it is given. When a decision or an approval is needed, it asks a person.</p><a href="athena.html" class="textlink">About Athenya</a></li>
-      <li class="row"><h3>Strategy and Execution<small>Where work is managed</small></h3><p>Strategy holds what to achieve: the Vision, the Portfolios that lead to it, and their success criteria. Execution holds who does what: Domains, Objects and Elements.</p><a href="strategy.html" class="textlink">About Strategy and Execution</a></li>
-      <li class="row"><h3>Sustainment<small>Each company’s own business apps</small></h3><p>Apps such as accounting or a CRM, built for each company, with functions such as billing and expenses inside. Today you can create Sustainments and list them in the app. The functions inside are being built.</p></li>
+    <div class="shots">
+      <figure class="shot shot--wide">
+        <div class="shot__frame"><img class="ol" src="assets/en-light-board.jpg" alt="The Board: Elements in a column for each status, each with an owner and a deadline" width="800" height="500" loading="lazy"><img class="od" src="assets/en-dark-board.jpg" alt="The Board: Elements in a column for each status, each with an owner and a deadline" width="800" height="500" loading="lazy"></div>
+        <figcaption><b>The Board.</b> Work people asked for and work Clay is doing sit on the same board.</figcaption>
+      </figure>
+    </div>
+    <dl class="facts">
+      <div><dt>Reads the same records</dt><dd>Purposes, decisions and results stay in the organisation’s records. Clay reads them before it starts the next piece of work.</dd></div>
+      <div><dt>Decisions in one place</dt><dd>Approvals and questions gather in the Inbox, so the team can see who needs to decide what.</dd></div>
+      <div><dt>Permissions set the reach</dt><dd>Clay reads and writes only what the person who started the work can see.</dd></div>
+    </dl>
+  </div>
+</section>
+
+<section class="section section--l" id="memory" aria-labelledby="memory-title">
+  <div class="container">
+    <div class="head">
+      <h2 id="memory-title">What it learns once, it uses next time.</h2>
+      <p class="lead">When work finishes, Clay keeps what it learned as a memory and brings it back when similar work comes. Nobody has to explain the same thing twice.</p>
+    </div>
+    <dl class="facts facts--4">
+      <div><dt>Traceable to the work</dt><dd>Every memory traces back to the work it came from. A memory is never treated as an instruction.</dd></div>
+      <div><dt>Correct, delete, turn off</dt><dd>Read a memory, correct it, pin it or delete it. You can also stop Clay keeping new ones.</dd></div>
+      <div><dt>Personal memories stay yours</dt><dd>Only you can read your personal memories. Sharing one into a Space is something you do yourself, from the memory.</dd></div>
+      <div><dt>From habit to harness</dt><dd>Steps Clay uses most can be written up as a harness, a way of working. It runs only after a rehearsal and a person’s review.</dd></div>
+    </dl>
+  </div>
+</section>
+
+<section class="section section--l" id="watch" aria-labelledby="watch-title">
+  <div class="container">
+    <div class="head">
+      <h2 id="watch-title">It notices before anyone asks.</h2>
+      <p class="lead">Clay wakes on a schedule and checks the Space for work that has stalled. It notifies only when there is something to say, and a check never carries anything out.</p>
+    </div>
+    <ol class="flow" aria-label="Clay’s regular check">
+      <li><b>Wakes on a schedule</b><span>From every 30 minutes to every 24 hours. The Space owner sets the interval and time zone</span></li>
+      <li><b>Looks for stalled work</b><span>Finds decisions and Elements that have waited longer than the set time</span></li>
+      <li><b>Speaks only when needed</b><span>Nothing to say, no notification. The team can read each check’s record</span></li>
+      <li><b>Keeps quiet hours</b><span>No notifications in the hours you set, such as at night. Checks have a monthly cost cap</span></li>
     </ol>
+    <div class="auto">
+      <h3>Work with set steps starts on its own.</h3>
+      <ol>
+        <li><b>Write the steps</b><span>Write the steps, when to stop and the shape of the result as a harness.</span></li>
+        <li><b>It starts itself</b><span>At a set time, or when a notification (a webhook) arrives from outside.</span></li>
+        <li><b>It picks up where it stopped</b><span>Runs with the permissions of whoever started it, and resumes from its last record.</span></li>
+      </ol>
+    </div>
+  </div>
+</section>
+
+<section class="section section--l" id="safety" aria-labelledby="safety-title">
+  <div class="container">
+    <div class="head">
+      <h2 id="safety-title">Trusted with the work, never on its own say-so.</h2>
+      <p class="lead">Anything that can’t be undone, such as sending mail, waits until a person approves it. Every run by Clay and every approval is recorded.</p>
+    </div>
+    <dl class="facts">
+      <div><dt>Runs only what was approved</dt><dd>An approval is bound to the exact input that will run. Clay can never approve its own work.</dd></div>
+      <div><dt>A second AI checks</dt><dd>Results are checked by an AI with a separate context before they count as done. What couldn’t be checked is marked “unverified”.</dd></div>
+      <div><dt>Logins stay hidden</dt><dd>Credentials for connected services are stored encrypted and never shown to Clay. They are used only for the destinations you registered.</dd></div>
+      <div><dt>Limited destinations</dt><dd>Outgoing traffic is https only, and never leaves the URLs you registered or reaches internal networks.</dd></div>
+      <div><dt>Stops on its own</dt><dd>Repeated writes to one target, rising errors, or a first send to a new address stop the run and hand it to a person.</dd></div>
+      <div><dt>A cost ceiling</dt><dd>Runs stop at the Space’s monthly budget and at each run’s own limit.</dd></div>
+    </dl>
   </div>
 </section>
 
 <section class="section section--l" id="hub" aria-labelledby="hub-title">
   <div class="container">
     <div class="head">
-      <h2 id="hub-title">Requests that reach your services are collected in Clayware.</h2>
-      <p class="lead">Clayware connects to the services your organization uses, and sets four things for every request: deadline, task, purpose and owner.</p>
+      <h2 id="hub-title">Clay works inside the services you already use.</h2>
+      <p class="lead">Clayware connects to the services your organization uses. Each request becomes work with a deadline, task, purpose and owner, taken by Clay or by a person.</p>
     </div>
     <div class="hub">
       <h3 class="hub__h hub__h--in">Where requests come from</h3>
@@ -132,22 +203,16 @@ try{var m=localStorage.getItem('cw-theme');if(m==='dark'||m==='light')document.d
   </div>
 </section>
 
-<section class="section section--l" id="solves" aria-labelledby="solves-title">
+<section class="section section--l" id="parts" aria-labelledby="parts-title">
   <div class="container">
     <div class="head">
-      <h2 id="solves-title">What Clayware solves.</h2>
-      <p class="lead">Problems we are often asked about, and how Clayware handles them.</p>
+      <h2 id="parts-title">Clay works on your team’s goals and business.</h2>
+      <p class="lead">Work Clay carries out stays tied to what it was for.</p>
     </div>
-    <table class="index index--solves">
-      <thead><tr><th scope="col">The problem</th><th scope="col">What changes</th><th scope="col"><span class="visually-hidden">Learn more</span></th></tr></thead>
-      <tbody>
-        <tr><td>Requests fall between mail, chat, apps and systems</td><td>Every channel lands in one place, sorted and owned.</td><td class="go"><a href="channels.html" class="textlink">Learn more</a></td></tr>
-        <tr><td>Deadlines collide without anyone noticing</td><td>Dependencies are drawn as lines; collisions turn red.</td><td class="go"><a href="timeline.html" class="textlink">Learn more</a></td></tr>
-        <tr><td>Nobody knows where a task stands</td><td>One board shows every task and who has it.</td><td class="go"><a href="product.html#board" class="textlink">Learn more</a></td></tr>
-        <tr><td>AI was bought, but only writes drafts</td><td>AI does the work and stops for your sign-off.</td><td class="go"><a href="athena.html" class="textlink">Learn more</a></td></tr>
-        <tr><td>Tools change, the way of working doesn’t</td><td>Engineers on site rebuild the workflow around AI.</td><td class="go"><a href="change.html" class="textlink">Learn more</a></td></tr>
-      </tbody>
-    </table>
+    <ol class="rows">
+      <li class="row"><h3>Strategy and Execution<small>The units that manage work</small></h3><p>Strategy holds what to achieve (the Vision, the Portfolios that lead to it, and success criteria); Execution holds who does what (Domain, Object, Element). Clay drafts the plan from the success criteria, and it runs after a person checks it.</p><a href="strategy.html" class="textlink">About Strategy and Execution</a></li>
+      <li class="row"><h3>Sustainment<small>Each company’s business apps</small></h3><p>Apps such as accounting or a CRM, built for each company, with functions such as billing and expenses inside. Today you can create Sustainments and list them; the functions inside are being built.</p></li>
+    </ol>
   </div>
 </section>
 
@@ -157,7 +222,7 @@ try{var m=localStorage.getItem('cw-theme');if(m==='dark'||m==='light')document.d
       <h2 id="service-title">We provide three things: the product, change management and education.</h2>
     </div>
     <ol class="rows">
-      <li class="row"><h3>Product<small>Clayware</small></h3><p>A work platform that starts from Athenya. Athenya does the work; people decide and approve.</p><a href="product.html" class="textlink">See the product</a></li>
+      <li class="row"><h3>Product<small>Clayware</small></h3><p>Clay, the AI agent your team shares, and the work platform it runs on. Clay does the work; people decide and approve.</p><a href="product.html" class="textlink">See the product</a></li>
       <li class="row"><h3>Change management<small>On site, with your team</small></h3><p>Engineers work on site to rework how the job is done, assuming AI is part of it.</p><a href="change.html" class="textlink">How we work</a></li>
       <li class="row"><h3>Education<small>AI, transforming work, each person</small></h3><p>Comprehensive support covering AI use, transforming the work, and change management for each person.</p><a href="education.html" class="textlink">What we teach</a></li>
     </ol>
