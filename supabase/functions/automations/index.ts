@@ -47,8 +47,14 @@
 //                                      that amends the PR. The same
 //                                      tick sends the notifications
 //                                      people chose to get by email.
+//                                      The same tick, last, looks at the
+//                                      Sustainment intakes whose mail or
+//                                      schedule trigger is due
+//                                      (sustainmentTriggers.ts).
 //   POST ?hook=<id> (x-clayware-token)    an outside event for a webhook
 //                                      automation; the body is its input
+//   POST ?intake=<id> (x-clayware-token)  a file or rows for a Sustainment
+//                                      intake whose trigger is a webhook
 //   POST { fire: id } (signed in)      "Run now" from the Automation screen,
 //                                      by the automation's owner
 //   POST { heartbeat: spaceId }        "Wake now" from the Space settings,
@@ -65,6 +71,7 @@ import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supa
 import { nextCronRun } from "../_shared/cron.ts";
 import { inQuietHours, nextHeartbeatAt, quietAdjusted, quietHoursOf } from "../_shared/heartbeatSchedule.ts";
 import { sessionFor } from "../_shared/actAs.ts";
+import { intakeWebhook, runIntakeTriggers, type TriggerDeps } from "../_shared/sustainmentTriggers.ts";
 import { checkHarness, parseDefinition } from "../_shared/definition.ts";
 import { receivedTitle, renderReceived } from "../_shared/receivedContent.ts";
 import { usableDefinition } from "../_shared/definitionResolution.ts";
@@ -98,6 +105,9 @@ const MAX_BODY = 100_000;
 const WEBHOOK_PER_MINUTE = 30;
 const SCHEDULES_PER_TICK = 20;
 const HEARTBEATS_PER_TICK = 5;
+// No Sustainment intake starts a new mail or file once this much of the
+// tick has passed; what is left waits for the next tick.
+const INTAKE_TICK_MS = 60_000;
 const QUEUED_STUCK_MS = 2 * 60_000;
 // run-agent's STALE_MS, mirrored: a run that has written no step for this
 // long is stuck, and its starter may resume it.
@@ -496,6 +506,7 @@ async function fireHeartbeat(env: Env, s: HeartbeatSpace): Promise<"fired" | "di
 }
 
 async function tick(env: Env): Promise<Record<string, number>> {
+  const started = Date.now();
   const now = new Date();
   let fired = 0, scheduled = 0, resumed = 0, expired = 0;
 
@@ -838,7 +849,27 @@ async function tick(env: Env): Promise<Record<string, number>> {
       console.error("automations: heartbeat failed", s.id, e instanceof Error ? e.message : e);
     }
   }
-  return { emailsSent, emailsFailed, emailsSkipped, fired, scheduled, resumed, expired, draftsExpired, episodesExpired, promotionsSettled, promotionsExpired, definitionTestsSettled, outcomesInserted, outcomesSignalled, outcomeRollups, calibrationRows, calibrationOpened, calibrationRefreshed, constraintsDrafted, constraintEffectsEvaluated, autonomyRecords, autonomyPromoted, autonomyDemoted, credentialRequestsExpired, credentialStashesExpired, questionTicketsExpired, questionRunsBlocked, workspacesExpired, workspacesRunEnded, devEventsScanned, devEventsSynced, devCiRecorded, amendRunsStarted, devEventsNoted, amendExhausted, heartbeats, heartbeatsDeferred, heartbeatsDisabled };
+
+  // Sustainment intakes whose mail or schedule trigger is due
+  // (sustainmentTriggers.ts), last: reading a file takes the model a while,
+  // so they get what time is left of this tick and wait for the next one.
+  let intakeLooks = 0, intakeMails = 0, intakeFetched = 0, intakeFailed = 0;
+  try {
+    const r = await runIntakeTriggers(intakeDeps(env), started + INTAKE_TICK_MS);
+    intakeLooks = r.looked; intakeMails = r.mails; intakeFetched = r.fetched; intakeFailed = r.failed;
+  } catch (e) {
+    console.error("automations: intake triggers failed", e instanceof Error ? e.message : e);
+  }
+  return { emailsSent, emailsFailed, emailsSkipped, fired, scheduled, resumed, expired, draftsExpired, episodesExpired, promotionsSettled, promotionsExpired, definitionTestsSettled, outcomesInserted, outcomesSignalled, outcomeRollups, calibrationRows, calibrationOpened, calibrationRefreshed, constraintsDrafted, constraintEffectsEvaluated, autonomyRecords, autonomyPromoted, autonomyDemoted, credentialRequestsExpired, credentialStashesExpired, questionTicketsExpired, questionRunsBlocked, workspacesExpired, workspacesRunEnded, devEventsScanned, devEventsSynced, devCiRecorded, amendRunsStarted, devEventsNoted, amendExhausted, heartbeats, heartbeatsDeferred, heartbeatsDisabled, intakeLooks, intakeMails, intakeFetched, intakeFailed };
+}
+
+/** What the intake triggers run with: this function's clients, acting as each trigger's owner. */
+function intakeDeps(env: Env): TriggerDeps {
+  return {
+    admin: env.admin,
+    sessionFor: async (userId) => (await sessionFor(env.admin, env.url, env.anonKey, userId)).db,
+    fetch: globalThis.fetch.bind(globalThis),
+  };
 }
 
 async function webhook(env: Env, req: Request, id: string): Promise<Response> {
@@ -871,6 +902,15 @@ Deno.serve(async (req) => {
 
   const hook = new URL(req.url).searchParams.get("hook");
   if (hook) return webhook(env, req, hook);
+
+  // A call to a Sustainment intake's webhook, with the token issued for it.
+  const intake = new URL(req.url).searchParams.get("intake");
+  if (intake) {
+    const body = new Uint8Array(await req.arrayBuffer());
+    const r = await intakeWebhook(intakeDeps(env), intake, req.headers.get("x-clayware-token"),
+      req.headers.get("content-type") ?? "", body, req.headers.get("x-file-name"));
+    return json(r.body, r.status);
+  }
 
   const tickToken = req.headers.get("x-automation-tick");
   if (tickToken) {
