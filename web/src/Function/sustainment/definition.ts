@@ -41,18 +41,15 @@ export const SECTION_META: Record<DefinitionSection, { label: string; hint: stri
 };
 
 /** What a type is in §9.3: one of the things, a commitment, or a fact. */
-export const REA_KINDS = ['party', 'resource', 'place', 'document', 'commitment', 'fact'] as const;
-export type ReaKind = typeof REA_KINDS[number];
+const REA_KINDS = ['party', 'resource', 'place', 'document', 'commitment', 'fact'] as const;
 
 /** The kinds of value a company's field can hold. `money` is an amount
  *  with its currency, `quantity` an amount with its unit, `choice` one of
  *  the company's own options, `ref` a record of another type. */
-export const FIELD_TYPES = ['text', 'number', 'money', 'quantity', 'date', 'datetime', 'boolean', 'choice', 'ref'] as const;
-export type FieldType = typeof FIELD_TYPES[number];
+const FIELD_TYPES = ['text', 'number', 'money', 'quantity', 'date', 'datetime', 'boolean', 'choice', 'ref'] as const;
 
 /** The cycles a rule's value can repeat over (a budget per month). */
-export const NORM_PERIODS = ['day', 'week', 'month', 'quarter', 'year'] as const;
-export type NormPeriod = typeof NORM_PERIODS[number];
+const NORM_PERIODS = ['day', 'week', 'month', 'quarter', 'year'] as const;
 
 export interface FieldDef {
   /** The name expressions use: letters, digits and `_`. */

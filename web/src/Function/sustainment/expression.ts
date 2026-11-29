@@ -23,11 +23,11 @@ export type Expr =
 
 export type ParseResult = { ok: true; expr: Expr } | { ok: false; error: string; at: number };
 
-export const MAX_EXPRESSION_LENGTH = 2000;
-export const MAX_EXPRESSION_DEPTH = 32;
+const MAX_EXPRESSION_LENGTH = 2000;
+const MAX_EXPRESSION_DEPTH = 32;
 
 /** Words CEL keeps for itself: never a name. */
-export const RESERVED_WORDS = new Set([
+const RESERVED_WORDS = new Set([
   'true', 'false', 'null', 'in', 'as', 'break', 'const', 'continue', 'else', 'for', 'function', 'if',
   'import', 'let', 'loop', 'package', 'namespace', 'return', 'var', 'void', 'while',
 ]);
