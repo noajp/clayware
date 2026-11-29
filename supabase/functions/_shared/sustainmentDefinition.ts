@@ -1981,7 +1981,9 @@ export type ClaimProblem =
   | { k: 'match_amount'; match: string; field: string }
   | { k: 'match_side_amount'; match: string; side: SideName; id: string; field: string }
   | { k: 'match_unit'; match: string; side: SideName; id: string; field: string }
-  | { k: 'match_over'; match: string; side: SideName; id: string; whole: AmountValue; matched: AmountValue; given: AmountValue };
+  | { k: 'match_over'; match: string; side: SideName; id: string; whole: AmountValue; matched: AmountValue; given: AmountValue }
+  | { k: 'side_amount'; match: string; side: SideName; id: string; field: string; matched: AmountValue }
+  | { k: 'side_under'; match: string; side: SideName; id: string; field: string; whole: AmountValue | null; matched: AmountValue; given: AmountValue };
 
 interface Amt { d: Dec; kind: 'money' | 'quantity' | 'number'; unit: string }
 
@@ -2092,6 +2094,57 @@ export function matchProblems(def: FunctionDefinition, typeKey: string, fields: 
         k: 'match_over', match: match.key, side: sideName, id,
         whole: amountValue(whole), matched: amountValue({ ...whole, d: matched }), given: amountValue(amount),
       });
+    }
+  }
+  return out;
+}
+
+/** Pure. Whether records of `typeKey` are a side some match settles. */
+export function isMatchSide(def: FunctionDefinition, typeKey: string): boolean {
+  return def.matches.some((m) => sideType(def, m, 'commitment')?.key === typeKey || sideType(def, m, 'fact')?.key === typeKey);
+}
+
+/**
+ * Pure. Why a claim restating a record that is a side of a match (a
+ * correction, a draft restated) cannot be taken in: the current matches
+ * settle the record it restates (`restates`, followed to the record the
+ * ledger stands by), and the claim's amount for that side is missing, of
+ * another currency or unit, or below what they settle. The lookup is the
+ * ledger as the claim is about to see it; the matches still point at the
+ * record being restated, and will point at the claim once it is in.
+ */
+export function sideProblems(def: FunctionDefinition, typeKey: string, fields: Record<string, unknown>, lookup: RecordLookup, restates: string): ClaimProblem[] {
+  const standing = lookup.record(restates);
+  if (!standing) return [];
+  const out: ClaimProblem[] = [];
+  for (const match of def.matches) {
+    const amountField = def.types.find((t) => t.key === match.type)?.fields.find((f) => f.key === match.amount);
+    for (const sideName of ['commitment', 'fact'] as const) {
+      if (sideType(def, match, sideName)?.key !== typeKey) continue;
+      const side = match[sideName];
+      const wholeField = def.types.find((t) => t.key === typeKey)?.fields.find((f) => f.key === side.amount);
+      const settled: Amt[] = [];
+      for (const o of lookup.records(match.type)) {
+        if (sideOf(lookup, o.fields, side) !== standing.id) continue;
+        const a = amountIn(amountField, o.fields[match.amount]);
+        if (a) settled.push(a);
+      }
+      if (!settled.length) continue;
+      const amount = amountIn(wholeField, fields[side.amount]);
+      const before = amountIn(wholeField, standing.fields[side.amount]);
+      // What the matches settle in the claim's unit (or, without an amount,
+      // in the first match's), and whether any settles in another.
+      const unit = amount ?? settled[0];
+      const matched = settled.filter((a) => sameUnit(a, unit)).reduce((s, a) => decAdd(s, a.d), ZERO);
+      const matchedValue = amountValue({ ...unit, d: matched });
+      if (!amount) { out.push({ k: 'side_amount', match: match.key, side: sideName, id: standing.id, field: side.amount, matched: matchedValue }); continue; }
+      if (settled.some((a) => !sameUnit(a, amount))) { out.push({ k: 'match_unit', match: match.key, side: sideName, id: standing.id, field: side.amount }); continue; }
+      if (decCmp(matched, amount.d) > 0) {
+        out.push({
+          k: 'side_under', match: match.key, side: sideName, id: standing.id, field: side.amount,
+          whole: before && sameUnit(before, amount) ? amountValue(before) : null, matched: matchedValue, given: amountValue(amount),
+        });
+      }
     }
   }
   return out;

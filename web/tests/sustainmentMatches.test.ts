@@ -40,7 +40,14 @@ function fakeKernel() {
   const records: Row[] = [];
   let seq = 0;
   const fail = (message: string) => ({ data: null, error: { message, code: 'P0001' } });
-  const rpc = async (_name: string, args: { p_function_id: string; p_records: Row[]; p_agent: string | null }) => {
+  const moved = { count: 0 };
+  const rpc = async (_name: string, args: { p_function_id: string; p_records: Row[]; p_agent: string | null; p_after_seq?: number }) => {
+    // As the kernel under the function's lock: a record after the ones the
+    // claims were checked against refuses the append.
+    if (args.p_after_seq !== undefined && records.some((r) => r.function_id === args.p_function_id && (r.seq as number) > args.p_after_seq!)) {
+      moved.count++;
+      return { data: null, error: { message: 'The ledger moved after the claims were checked.', code: '40001' } };
+    }
     const added: Row[] = [];
     for (const r of args.p_records) {
       if (r.target_id) {
@@ -75,7 +82,7 @@ function fakeKernel() {
     };
     return q;
   };
-  return { db: { from, rpc } as never, records };
+  return { db: { from, rpc } as never, records, moved };
 }
 
 const run = (db: unknown, name: string, input: Row) => tools.runSustainmentTool(db, name, input, actor);
@@ -174,6 +181,60 @@ describe('matches and what is left (S002)', () => {
 
     const empty = await run(db, 'assertSustainmentRecord', { functionId: FN, typeKey: 'allocation', fields: { amount: yen(1) } });
     expect(empty.ok).toBe(false);
+  });
+
+  it('refuses correcting a side below what its matches settle, showing what is left and settled', async () => {
+    const { db } = fakeKernel();
+    const { I, D } = await s002(db);
+    await assert(db, 'allocation', { deposit: D.D3, invoice: I.I1, amount: yen(200000) });
+    const under = await run(db, 'correctSustainmentRecord', { id: I.I1, fields: { billed: yen(150000) } });
+    expect(under.ok).toBe(false);
+    expect(under.error).toContain('今の額は 299370 JPY、対応で当てた額は 200000 JPY（残り 99370 JPY）');
+    expect(under.error).toContain('150000 JPY に直すと当てた額を下回ります');
+
+    const gone = await run(db, 'correctSustainmentRecord', { id: I.I1, fields: { billed: null } });
+    expect(gone.ok).toBe(false);
+    expect(gone.error).toContain('額は消せません');
+
+    // Down to what is settled, and a later correction of the correction, still go by it.
+    const down = await run(db, 'correctSustainmentRecord', { id: I.I1, fields: { billed: yen(200000) } });
+    expect(down.ok).toBe(true);
+    const again = await run(db, 'correctSustainmentRecord', { id: down.data.ids[1], fields: { billed: yen(199999) } });
+    expect(again.ok).toBe(false);
+    const p = (await run(db, 'getSustainmentProjection', { functionId: FN })).data.matches[0];
+    expect(leftOf(p, down.data.ids[1])).toBe('0');
+
+    // The fact side too: D3 (523,238) with 200,000 settled.
+    const dep = await run(db, 'correctSustainmentRecord', { id: D.D3, fields: { amount: yen(100000) } });
+    expect(dep.ok).toBe(false);
+    expect(dep.error).toContain('事実の側');
+    expect((await run(db, 'correctSustainmentRecord', { id: D.D3, fields: { amount: yen(300000) } })).ok).toBe(true);
+  });
+
+  it('of two matches on one side sent at once, refuses the one that would settle more than the side', async () => {
+    const k = fakeKernel();
+    const { I, D } = await s002(k.db);
+    const send = (deposit: string) => run(k.db, 'assertSustainmentRecord', { functionId: FN, typeKey: 'allocation', fields: { deposit, invoice: I.I1, amount: yen(200000) } });
+    const both = await Promise.all([send(D.D1), send(D.D3)]);
+    expect(k.moved.count).toBeGreaterThan(0);
+    expect(both.filter((r) => r.ok)).toHaveLength(1);
+    const refused = both.find((r) => !r.ok);
+    expect(refused.error).toContain('超えます');
+    const p = (await run(k.db, 'getSustainmentProjection', { functionId: FN })).data.matches[0];
+    expect(leftOf(p, I.I1)).toBe('99370');
+  });
+
+  it('a match and a correction of its side sent at once leave nothing below zero', async () => {
+    const k = fakeKernel();
+    const { I, D } = await s002(k.db);
+    const both = await Promise.all([
+      run(k.db, 'assertSustainmentRecord', { functionId: FN, typeKey: 'allocation', fields: { deposit: D.D3, invoice: I.I1, amount: yen(299370) } }),
+      run(k.db, 'correctSustainmentRecord', { id: I.I1, fields: { billed: yen(200000) } }),
+    ]);
+    expect(k.moved.count).toBeGreaterThan(0);
+    expect(both.filter((r) => r.ok)).toHaveLength(1);
+    const p = (await run(k.db, 'getSustainmentProjection', { functionId: FN })).data.matches[0];
+    for (const s of p.commitments) expect(s.left.amount.startsWith('-')).toBe(false);
   });
 
   it('a reversed side leaves its matches unresolved, and asOf reads the ledger as it stood', async () => {

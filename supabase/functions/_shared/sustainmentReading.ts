@@ -3,7 +3,7 @@ import { errorMessage, type BoardActor, type ToolDef, type ToolResult } from "./
 import { costOf, type AgentModel, type ModelUsage } from "./aiPricing.ts";
 import { MAX_IMAGE_BYTES, toBase64 } from "./fileTools.ts";
 import type { FieldDef, IntakeDef, TypeDef } from "./sustainmentDefinition.ts";
-import { appendRecords, brokenText, readCell, readPublished, rulesForClaim, type NewRecord } from "./sustainmentLedger.ts";
+import { appendRecords, brokenText, MOVED, readCell, readPublished, rulesForClaim, type NewRecord } from "./sustainmentLedger.ts";
 
 // The Sustainment's own AI, reading a file that arrived (PRODUCT.md §9.2,
 // §9.4: the kernel's intake run). A PDF, a picture or a mail's text comes
@@ -427,19 +427,26 @@ export async function runReadingTool(
     const occurredOn = typeof occurred === "string" ? occurred.slice(0, 10) : null;
     // The definition's rules fill and check what was read, as for any claim;
     // a reference read as a name is tied to the record it names first.
-    const ruled = await rulesForClaim(db, functionId, fn.definition, type, claim.fields, occurredOn, null, { resolveNames: true });
-    if (ruled.refused.length || ruled.problems.length) {
-      const lines = [...ruled.refused.map((o) => brokenText(o)), ...ruled.problems];
-      return { ok: false, error: `${file.name} は読めましたが、規範・参照・対応に合わないため入れていません。\n${lines.map((l) => `- ${l}`).join("\n")}` };
+    // When the ledger moves between the check and the append (MOVED), what
+    // was read is checked again against it; the file is not read again.
+    let ruled: Awaited<ReturnType<typeof rulesForClaim>>;
+    let done: Awaited<ReturnType<typeof appendRecords>>;
+    for (let attempt = 1; ; attempt++) {
+      ruled = await rulesForClaim(db, functionId, fn.definition, type, claim.fields, occurredOn, null, { resolveNames: true });
+      if (ruled.refused.length || ruled.problems.length) {
+        const lines = [...ruled.refused.map((o) => brokenText(o)), ...ruled.problems];
+        return { ok: false, error: `${file.name} は読めましたが、規範・参照・対応に合わないため入れていません。\n${lines.map((l) => `- ${l}`).join("\n")}` };
+      }
+      const record: NewRecord = {
+        action: "assert", source: "intake", type_key: type.key, fields: ruled.fields,
+        intake_key: intake.key, row_key: rowKey,
+        occurred_on: occurredOn,
+        note: note ?? file.name.slice(0, 2000),
+        evidence: ruled.norms ? { ...evidence, norms: ruled.norms } : evidence,
+      };
+      done = await appendRecords(db, functionId, [record], actor, ruled.after);
+      if (done.ok || done.error !== MOVED || attempt >= 3) break;
     }
-    const record: NewRecord = {
-      action: "assert", source: "intake", type_key: type.key, fields: ruled.fields,
-      intake_key: intake.key, row_key: rowKey,
-      occurred_on: occurredOn,
-      note: note ?? file.name.slice(0, 2000),
-      evidence: ruled.norms ? { ...evidence, norms: ruled.norms } : evidence,
-    };
-    const done = await appendRecords(db, functionId, [record], actor);
     if (!done.ok) return done;
     const { ids, inserted, skipped } = done.data as { ids: string[]; inserted: number; skipped: number };
     return {
