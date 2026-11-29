@@ -23,7 +23,12 @@ export interface UserPreferences {
   timeline_months_ahead: number;
   timeline_today_marker: boolean;
   timeline_progress_fill: boolean;
+  // How Clay talks to this person: polite (敬語) or casual (ためぐち).
+  // Read by the chat driver server-side; nothing here caches it.
+  clay_tone: ClayTone;
 }
+
+export type ClayTone = 'polite' | 'casual';
 
 const DEFAULTS: UserPreferences = {
   home_view: 'Inbox',
@@ -36,6 +41,7 @@ const DEFAULTS: UserPreferences = {
   timeline_months_ahead: 10,
   timeline_today_marker: true,
   timeline_progress_fill: true,
+  clay_tone: 'polite',
 };
 
 // One cache setter per column, so a save/rollback can mirror only the field
@@ -52,6 +58,7 @@ const CACHE_SETTERS: { [K in keyof UserPreferences]: (v: UserPreferences[K]) => 
   timeline_months_ahead: setCachedTimelineMonthsAhead,
   timeline_today_marker: setCachedTimelineTodayMarker,
   timeline_progress_fill: setCachedTimelineProgressFill,
+  clay_tone: () => {},
 };
 
 function mirrorFieldToCache<K extends keyof UserPreferences>(key: K, value: UserPreferences[K]) {
@@ -77,14 +84,21 @@ export function useUserPreferences() {
       setLoading(true);
       const { data, error: fetchError } = await supabase
         .from('user_preferences')
-        .select('home_view, display_names, first_day_of_week, convert_emoticons, send_comment_shortcut, timeline_scale, timeline_months_back, timeline_months_ahead, timeline_today_marker, timeline_progress_fill')
+        // The whole row, then only the fields known here: a column the
+        // database has not been given yet reads as its default instead
+        // of failing the read.
+        .select('*')
         .eq('user_id', user.id)
         .maybeSingle();
       if (cancelled) return;
       if (fetchError) {
         setError(fetchError.message);
       } else if (data) {
-        const next = { ...DEFAULTS, ...data } as UserPreferences;
+        const row = data as Partial<Record<keyof UserPreferences, unknown>>;
+        const next = { ...DEFAULTS } as UserPreferences;
+        for (const k of Object.keys(DEFAULTS) as (keyof UserPreferences)[]) {
+          if (row[k] !== undefined && row[k] !== null) (next as unknown as Record<string, unknown>)[k] = row[k];
+        }
         // The retired 'Now' landing reads as the Inbox.
         if (!['My Elements', 'Inbox', 'Calendar'].includes(next.home_view)) next.home_view = 'Inbox';
         setPreferences(next);

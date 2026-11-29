@@ -6896,6 +6896,7 @@ export type Database = {
       }
       user_preferences: {
         Row: {
+          clay_tone: string
           convert_emoticons: boolean
           created_at: string
           display_names: string
@@ -6912,6 +6913,7 @@ export type Database = {
           user_id: string
         }
         Insert: {
+          clay_tone?: string
           convert_emoticons?: boolean
           created_at?: string
           display_names?: string
@@ -6928,6 +6930,7 @@ export type Database = {
           user_id?: string
         }
         Update: {
+          clay_tone?: string
           convert_emoticons?: boolean
           created_at?: string
           display_names?: string

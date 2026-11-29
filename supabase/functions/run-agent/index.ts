@@ -172,6 +172,9 @@ import { stripPendingImages, stripToolResultImages, toolResultText, type ToolIma
 import { buildCopilotTurn, foldCopilotContext, type CopilotContextLike, type CopilotTurn } from "../_shared/copilotTurn.ts";
 import { COPILOT_AGENT_NAME, persistCopilotApproval, updateCopilotSessionMessages } from "../_shared/copilotAnchor.ts";
 import {
+  parseClayTone, REVISION_MARK, replyRevisionMessage, replyShapeGaps, revisedSinceLastMessage, spokenText,
+} from "../_shared/clayVoice.ts";
+import {
   copilotApprovalExpiresAt, resumedAssistantMessage, seedMessagesFromPanel, stoppedAssistantMessage, toolStepDetail, withApprovalDecision,
   type PanelMessage, type PanelToolEvent,
 } from "../_shared/copilotSession.ts";
@@ -6635,8 +6638,13 @@ async function chat(a: ExecArgs, said: string): Promise<void> {
     spaceId: context.spaceId ?? run.activity_space_id, elementId: context.elementId ?? null,
   }, admin).catch(() => null);
   if (mem) await noteMemoryUse(admin, run.id, mem.usedIds, (type, title) => bound(type, title));
+  // How Clay talks to this person: their own Preferences row, read as
+  // them (an unread row is the default tone).
+  const { data: prefs } = await userDb.from("user_preferences").select("clay_tone").eq("user_id", user.id).maybeSingle()
+    .then((r) => r, () => ({ data: null }));
   const turn: CopilotTurn = await buildCopilotTurn({
     userDb, admin, context, supabaseUrl: a.supabaseUrl, approvalMode: turnMode, runId: run.id,
+    tone: parseClayTone((prefs as { clay_tone?: unknown } | null)?.clay_tone),
     ...(mem ? { memories: mem.text } : {}),
     actor: { agent: COPILOT_AGENT_NAME, userId: user.id },
     events: {
@@ -6880,9 +6888,17 @@ async function chat(a: ExecArgs, said: string): Promise<void> {
     await admin.from("agent_runs").update({ input_tokens: usage.input, output_tokens: usage.output, cost_usd: usage.cost }).eq("id", run.id);
   };
 
+  // What this turn has said so far: the newest assistant words since the
+  // person's latest message, skipping a reply the shape check sent back
+  // (the assistant message right before a correction).
   const lastWords = (): string => {
     for (let i = state.messages.length - 1; i >= 0; i--) {
       const m = state.messages[i];
+      if (spokenText(m) !== null) {
+        if (!spokenText(m)!.startsWith(REVISION_MARK)) return "";
+        i--;
+        continue;
+      }
       if (m.role !== "assistant" || !Array.isArray(m.content)) continue;
       const text = (m.content as { type: string; text?: string }[])
         .filter((b) => b.type === "text" && b.text?.trim()).map((b) => b.text!.trim()).join("\n\n");
@@ -6945,6 +6961,9 @@ async function chat(a: ExecArgs, said: string): Promise<void> {
     return r;
   };
 
+  // The reply step the latest model call left, so a reply the shape
+  // check sends back leaves no trace on the live display.
+  let lastReplyIdx: number | null = null;
   const outcome = await runLoop(state, {
     // One model call, streamed: the answer grows in a draft step (S2) —
     // throttled writes the panel's live display reads — and folds into
@@ -6962,6 +6981,7 @@ async function chat(a: ExecArgs, said: string): Promise<void> {
         messages: messages as any,
       }, { signal: AbortSignal.timeout(Math.max(deadline - Date.now(), 1)) });
       let draftIdx: number | null = null;
+      lastReplyIdx = null;
       let shown = "";
       let flushedAt = 0;
       let flushedLength = 0;
@@ -6983,9 +7003,10 @@ async function chat(a: ExecArgs, said: string): Promise<void> {
       if (draftIdx !== null) {
         if (words && final.stop_reason !== "refusal") {
           await updateStep(admin, run.id, draftIdx, words.split("\n")[0].slice(0, 200), words, "reply");
+          lastReplyIdx = draftIdx;
         } else await deleteStep(admin, run.id, draftIdx);
       } else if (words && final.stop_reason !== "refusal") {
-        await addStep(admin, run.id, "reply", words.split("\n")[0].slice(0, 200), words);
+        lastReplyIdx = await addStep(admin, run.id, "reply", words.split("\n")[0].slice(0, 200), words);
       }
       // deno-lint-ignore no-explicit-any
       return { content: final.content as any, stop_reason: final.stop_reason, usage: final.usage };
@@ -6997,6 +7018,18 @@ async function chat(a: ExecArgs, said: string): Promise<void> {
     afterTurn: async () => { await flushLifted(); await saveTranscript(); },
     // The panel calls Anthropic, which takes pictures.
     acceptsImages: true,
+    // The reply contract's mechanical check (clayVoice.ts): a reply that
+    // lays out options with no recommendation goes back once, and its
+    // step is withdrawn so the person sees only the answer that stands.
+    replyCheck: async (text) => {
+      if (revisedSinceLastMessage(state.messages)) return null;
+      const gaps = replyShapeGaps(text);
+      if (gaps.length === 0) return null;
+      if (lastReplyIdx !== null) await deleteStep(admin, run.id, lastReplyIdx);
+      lastReplyIdx = null;
+      await bound("status", "返答の形を直しています", gaps.join("\n"));
+      return replyRevisionMessage(gaps);
+    },
     budgetExceeded: () => spentBefore + usage.cost >= budget || usage.cost >= MAX_RUN_COST_USD,
     cancelled: async () => {
       const { data } = await admin.from("agent_runs").select("status").eq("id", run.id).maybeSingle();

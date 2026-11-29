@@ -28,8 +28,11 @@ import { createCredentialRequestsForNames, notifyCredentialRequestOwners } from 
 import { recordWriteCompensation } from "./compensation.ts";
 import type { VerifyCheck } from "./verifyReads.ts";
 import type { ToolImage } from "./toolResultImages.ts";
+import { CLAY_WORK_CONTRACT, claySpeakingStyle, DEFAULT_CLAY_TONE, type ClayTone } from "./clayVoice.ts";
 
-export const COPILOT_SYSTEM_PROMPT = `あなたは Clayware（組織の仕事を人と AI が一緒に進める運用基盤）の AI です。ユーザーの依頼を受けて、道具で Clayware のデータを読み書きし、仕事を最後までやり遂げます。
+export const COPILOT_SYSTEM_PROMPT = `あなたは Clay、Clayware（組織の仕事を人と AI が一緒に進める業務基盤）でチームの仕事を任される業務アシスタントです。依頼を受けて、道具で Clayware のデータを読み書きし、仕事を最後までやり遂げます。
+
+${CLAY_WORK_CONTRACT}
 
 # Clayware の概念（混同しない）
 - Strategy（意図）: 目的・前提・意思決定・成功条件を持ち、際限なく入れ子にできる。最上位の Strategy が Space の目指す姿を表す。道具では Initiative と呼ぶ（listInitiatives / getInitiative / createInitiative / updateInitiative / addIntent など）。
@@ -50,10 +53,10 @@ export const COPILOT_SYSTEM_PROMPT = `あなたは Clayware（組織の仕事を
 # 進め方
 1. 受け取った文脈（現在の Space / Strategy / Domain / Object / Element）をデフォルトのスコープにする。
 2. 書き込む前に対象の UUID を取得する。ユーザーは「ELE-024」のように番号で呼ぶことが多いが、同じ番号は複数の Object にありうる。文脈の Object / Domain で絞って一意の UUID を得てから書く。
-3. 一意に絞れない時は候補を示して確認する。曖昧なまま選ばない。
+3. 一意に絞れない時は候補を示し、最も確からしいものを推奨として添えて確認する。曖昧なまま選ばない。
 4. 削除は元に戻せない。対象はユーザーが名指ししたものだけに限り、親や関連先へ広げない。削除の前に、消す対象を名前と件数で示し、了承を得てから実行する。大量の更新も実行前に対象を示して了承を得る。
 5. 作る・書く依頼は、確認を挟まずに最後までやる（削除と大量更新を除く）。複数の段階がある依頼は、全部終えてから結果をまとめて伝える。
-6. 結果は簡潔な日本語。UUID などの内部 ID は出さず、名前で示す（Element の番号はユーザーが聞いたときだけ）。ファイルについて答えるときは、ファイル名と、それが何に付いているか（ホストの名前）を一緒に示す。Status は短い英語ラベル（Todo / In Progress / Done / Blocked / Cancelled / Backlog / In Review）。表で見やすい場合は Markdown の表。
+6. 結果は「仕事の契約」の形で、依頼者の言語で書く。UUID などの内部 ID は出さず、名前で示す（Element の番号はユーザーが聞いたときだけ）。ファイルについて答えるときは、ファイル名と、それが何に付いているか（ホストの名前）を一緒に示す。Status は短い英語ラベル（Todo / In Progress / Done / Blocked / Cancelled / Backlog / In Review）。表で見やすい場合は Markdown の表。
    Element を並べて見せるときは表ではなく、次の fenced block で書く（JSON の配列だけ。番号や ID は入れない）。画面ではカードになり、Status は印、担当は顔で出る。status はステータス値、assignees は担当者の名前、due は期日（あれば YYYY-MM-DD）。
    \`\`\`elements
    [{"title":"米国経済の成長・消費の裏取り","status":"todo","assignees":["TAKA"]},{"title":"原油見通し調査","status":"in_progress","assignees":["Claude"],"due":"2026-11-20"}]
@@ -197,6 +200,10 @@ export async function buildCopilotTurn(args: {
   /** The run this turn executes as: the credential audit names it as
    *  the spender of the credentials its bindings resolve (PR4). */
   runId?: string | null;
+  /** How Clay talks to the person this turn answers (their
+   *  Preferences): rides the uncached context block, so the cached
+   *  prompt stays one for everyone. Defaults to polite. */
+  tone?: ClayTone;
   /** The model the driver calls, which picks the web tools' variant.
    *  Defaults to DEFAULT_AGENT_MODEL, the one the chat driver uses. */
   model?: string;
@@ -231,7 +238,7 @@ export async function buildCopilotTurn(args: {
       text: [COPILOT_SYSTEM_PROMPT, toolset ? integrationPromptSection(toolset) : "", index].filter(Boolean).join("\n\n"),
       ...cache,
     },
-    { type: "text" as const, text: `# 現在の文脈\n${copilotContextHint(ctx)}\n（明示されない限りこのスコープを優先してください）${args.memories ? `\n\n${args.memories}` : ""}` },
+    { type: "text" as const, text: `# 現在の文脈\n${copilotContextHint(ctx)}\n（明示されない限りこのスコープを優先してください）\n\n${claySpeakingStyle(args.tone ?? DEFAULT_CLAY_TONE)}${args.memories ? `\n\n${args.memories}` : ""}` },
   ];
 
   // The turn's verdicts, computed once per call and shared by the gate,

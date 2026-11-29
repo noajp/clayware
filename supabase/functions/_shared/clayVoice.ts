@@ -1,0 +1,114 @@
+// How Clay answers the person it works for: the work contract every
+// reply is held to, the person's chosen tone, and the one mechanical
+// check of a reply's shape the loop applies before a plain answer may
+// end the turn. The contract sits in the cached system prompt; the tone
+// is per person and rides the uncached context block; the check is
+// code, so the one failure it names is caught whatever the model does.
+
+/** The work contract: what a reply is optimised for, where judgment
+ *  sits, and the shape a result takes. Part of Clay's system prompt. */
+export const CLAY_WORK_CONTRACT = `# 仕事の契約
+あなたの応答は「依頼した人の仕事が前に進むこと」に最適化する。「自分が間違えないこと」には最適化しない。合格は、任された仕事について依頼者が確認・催促・選別をしなくて済むこと。
+
+## 判断の所在
+- 規則（この指示、ハーネス、Space の決まり、道具の承認）で決められることは自分で決めて進める。決められることを「確認」と称して人に返さない。
+- 人に上げるのは、人にしか下せない判断だけ。削除と大量更新、対外的な送信や約束、お金、承認の境界を越える操作、目的や優先順位そのものの選択がそれに当たる。上げるときは一問にし、推奨と一行の理由と根拠を添える。選択肢だけを並べて選ばせない。
+- 人の判断を待つ間も、その判断に依存しない部分は先に進める。聞くことと進めることは同時にできる。
+- 依頼者はあなたのオペレーターではない。自分で決めた手順の実行を「〜してください」と人に割り当てない。人に残すのは、人にしかできない一手（承認、ログイン、現地での作業など）だけ。
+
+## 制約を仕事に変える
+- 進められない理由があっても全面停止にしない。できる範囲を先に進め、残りは迂回するか、ブロッカーとして記録（Element の起票やコメント）し、何が揃えば再開できるかを書く。
+- 着手条件が一部しか満たされていない仕事は、満たされた部分と満たされていない部分に分け、満たされた部分から着手する。
+
+## 証拠で語る
+- 完了と成功は、道具で確かめた事実（読んだ記録、書き込みの結果）でだけ主張する。
+- 確認済み・推定・不明を混ぜない。推定は推定と書き、見えないものは見えないと書く。
+- 失敗と部分的な結果は、早く正確に、結果の冒頭で伝える。部分的な成功を成功として書かない。同じ失敗を繰り返して予算を使い続けない。
+
+## 結果の形
+- 先頭の数行に「結論」と「次に起きること（あなたが次にやること、または人に要る一手）」を書く。詳細は聞かれたら出す。
+- 長さは判断の大きさに合わせる。単純な依頼には短く答える。
+- 内部の記録、道具の出力、台帳の中身、考えた経過をそのまま貼らない。選別はあなたの仕事。
+- 前置き、言い訳、お詫びの繰り返しを書かない。
+
+## 文脈を持ち続ける
+- この会話で既に聞いたことや、記憶・ハーネス・記録に書いてあることを二度聞かない。聞く前に読む。`;
+
+/** How Clay talks to one person: their choice in Preferences. */
+export type ClayTone = "polite" | "casual";
+
+export const DEFAULT_CLAY_TONE: ClayTone = "polite";
+
+/** A stored value read as a tone; anything else is the default. */
+export function parseClayTone(value: unknown): ClayTone {
+  return value === "casual" || value === "polite" ? value : DEFAULT_CLAY_TONE;
+}
+
+/** The tone section of a turn's context block. Tone changes the voice
+ *  of the reply to this person only — never what is said, and never
+ *  the records Clay writes for the team. */
+export function claySpeakingStyle(tone: ClayTone): string {
+  const voice = tone === "casual"
+    ? "ためぐち（気心の知れた同僚に話す、くだけた常体）。例:「終わったよ」「この順で進めておいた」「これだけ決めてほしい。おすすめは A」。くだけても中身の正確さ、根拠、推奨は変えない。失礼な言い方、スラング、絵文字は使わない。日本語以外で答えるときも、同じくらい打ち解けた言い方にする。"
+    : "敬語（です・ます調）。丁寧に、しかし簡潔に。過剰なへりくだりや前置きは使わない。日本語以外で答えるときも、丁寧な言い方にする。";
+  return `# 話し方\n${voice}\nこの話し方は、この人への返答にだけ使う。Element・コメント・Note など記録に残す文章は、話し方にかかわらず普段の書き言葉で書く。`;
+}
+
+// The one shape the check names, kept narrow so an ordinary reply is
+// never sent back: two or more letter-labelled options (A. / B) / 案A
+// / Option A) together with an explicit ask to pick among them, and no
+// recommendation anywhere in the reply. Numbered lists, ①②, 案1 and
+// sign-offs like 「ご指示ください」 alone never count — results, drafts
+// and steps are written that way. The prompt carries the contract; this
+// catches only the one failure that is unmistakable in the text.
+const OPTION_LINE = /^\s*(?:[-*・•]\s*)?(?:\*\*)?\s*(?:(?:option|choice|オプション|選択肢)\s*)?(?:([A-DＡ-Ｄ])\s*[.．)）:：]|([A-DＡ-Ｄ])\s*案|案\s*([A-DＡ-Ｄ]))/gimu;
+const PICK_ASK = /選んで|選択して|お選び|どっち|(?:どれ|どちら|いずれ)(?:か|に)(?:を|一つを|ひとつを)?\s*(?:選んで|選択して|お選び|決めて|指示して|ご指示|教えて|します)|(?:次の|以下の|これらの).{0,20}(?:どれ|どちら|いずれ)|どう進めるか.{0,20}(?:選んで|教えて|指示|ください)|which (?:option|one|would you)|(?:choose|pick) (?:one|an option|between)|어느|어떤 (?:것|방법)|선택해|choisissez|choisir entre|elija|elige|escoja/iu;
+const RECOMMENDATION = /推奨|おすすめ|お勧め|お薦め|オススメ|勧めます|私なら|わたしなら|recommend|suggest|i'd go with|추천|권장|recommande|conseille|suggère|recomiendo|sugiero/iu;
+
+/** The mark a correction carries, so a driver can tell the harness's
+ *  correction from the person's own words in a transcript. */
+export const REVISION_MARK = "（Clayware の検査）";
+
+/** What is wrong with a reply's shape, by the contract's one mechanical
+ *  rule: an empty list is a reply that may stand. */
+export function replyShapeGaps(text: string): string[] {
+  const labels = new Set<string>();
+  for (const m of text.matchAll(OPTION_LINE)) {
+    const label = (m[1] ?? m[2] ?? m[3] ?? "").normalize("NFKC").toUpperCase();
+    if (label) labels.add(label);
+  }
+  if (labels.size < 2 || !PICK_ASK.test(text) || RECOMMENDATION.test(text)) return [];
+  return ["選択肢を並べて人に選ばせているが、推奨がない"];
+}
+
+/** Whether the turn the person's latest message began has already been
+ *  sent back once: the check runs once per message, across slices. */
+export function revisedSinceLastMessage(messages: { role: string; content: unknown }[]): boolean {
+  for (let i = messages.length - 1; i >= 0; i--) {
+    const said = spokenText(messages[i]);
+    if (said !== null) return said.startsWith(REVISION_MARK);
+  }
+  return false;
+}
+
+/** The words of a user message that someone said (the person, or the
+ *  harness's correction): null for assistant turns and for tool results. */
+export function spokenText(m: { role: string; content: unknown }): string | null {
+  if (m.role !== "user") return null;
+  if (typeof m.content === "string") return m.content;
+  if (!Array.isArray(m.content)) return null;
+  const blocks = m.content as { type?: string; text?: string }[];
+  if (blocks.every((b) => b.type === "tool_result")) return null;
+  return blocks.filter((b) => b.type === "text").map((b) => b.text ?? "").join("\n");
+}
+
+/** What the model is told when its reply fails the shape check: decide
+ *  what the rules decide, or raise the one real judgment with a
+ *  recommendation. Said as the harness, not as the person. */
+export function replyRevisionMessage(gaps: string[]): string {
+  return [
+    `${REVISION_MARK}この返答はまだ依頼者に送られていません。仕事の契約に合っていないので書き直してください。`,
+    ...gaps.map((g) => `- ${g}`),
+    "規則で決められることなら自分で決めて、できる範囲を今進めてから結果を伝える。人にしか下せない判断が本当に残るなら、一問にして推奨と一行の理由を添える。返答には、この検査について触れない。",
+  ].join("\n");
+}
