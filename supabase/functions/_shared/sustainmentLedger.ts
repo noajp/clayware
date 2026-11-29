@@ -455,7 +455,10 @@ export function ledgerLookup(rows: readonly LedgerRow[]): Lookup {
  * behind) is left out, and the other new records of the same append are
  * counted as if already in.
  */
-export function lookupAround(lookup: Lookup, opts: { restates?: string | null; alongside?: { type: string; id: string; fields: Record<string, unknown> }[] }): Lookup {
+export function lookupAround(
+  lookup: Lookup,
+  opts: { restates?: string | null; alongside?: { type: string; id: string; fields: Record<string, unknown> }[]; self?: string },
+): Lookup {
   const { record, records } = lookup;
   if (!records) return lookup;
   const out = new Set<string>();
@@ -469,7 +472,7 @@ export function lookupAround(lookup: Lookup, opts: { restates?: string | null; a
     record,
     records: (type) => [
       ...records(type).filter((r) => !out.has(r.id)),
-      ...alongside.filter((r) => r.type === type).map((r) => ({ id: r.id, fields: r.fields })),
+      ...alongside.filter((r) => r.type === type && r.id !== opts.self).map((r) => ({ id: r.id, fields: r.fields })),
     ],
   };
 }
@@ -578,13 +581,17 @@ export function ruleIntake(def: FunctionDefinition, records: NewRecord[], lookup
   const broken: (RulesEvidence["broken"][number] & { record: number })[] = [];
   const unevaluated: (RulesEvidence["unevaluated"][number] & { record: number })[] = [];
   const fresh = records.map((rec, i) => ({ rec, i })).filter(({ rec }) => !present.has(`${rec.intake_key}\u0000${rec.row_key}`));
+  // The new rows, built once; each row's rules see the others (as read, or
+  // as the rules already filled the rows before it). Built only when a rule
+  // reads a whole type, which is when the lookup offers records.
+  const alongside = lookup.records
+    ? fresh.filter((o) => o.rec.type_key).map((o) => ({ type: o.rec.type_key!, id: `row:${o.i + 1}`, get fields() { return o.rec.fields ?? {}; } }))
+    : [];
+  const around = (self: string): Lookup => (lookup.records ? lookupAround(lookup, { alongside, self }) : lookup);
   for (const { rec, i } of fresh) {
     const type = def.types.find((t) => t.key === rec.type_key);
     if (!type) continue;
-    // The other new rows as the rules already filled them, or as read.
-    const alongside = fresh.filter((o) => o.i !== i && o.rec.type_key)
-      .map((o) => ({ type: o.rec.type_key!, id: `row:${o.i + 1}`, fields: o.rec.fields ?? {} }));
-    const ruled = applyRules(def, type, rec.fields ?? {}, recordDay(rec.occurred_on, now), lookupAround(lookup, { alongside }));
+    const ruled = applyRules(def, type, rec.fields ?? {}, recordDay(rec.occurred_on, now), around(`row:${i + 1}`));
     if (!ruled.norms) continue;
     any = true;
     for (const o of ruled.refused) refused.push(`取り込んだ ${i + 1} 件目：${brokenText(o)}`);
