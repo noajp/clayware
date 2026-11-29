@@ -9,6 +9,7 @@
 // Usage: docs/cli.md.
 
 import { readFileSync, realpathSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 export const CLIENT_NAME = 'clayware-cli';
@@ -44,7 +45,30 @@ export function findRoute(manifest, name) {
   return manifest.routes.find((r) => commandName(r.tool) === name || r.tool === name) ?? null;
 }
 
-const GLOBAL_FLAGS = new Set(['api', 'token', 'dry-run', 'json', 'help']);
+const GLOBAL_FLAGS = new Set(['api', 'token', 'dry-run', 'json', 'help', 'profile']);
+
+/** Pure. KEY=value lines of an env file (quotes around the value dropped). */
+export function parseEnvText(text) {
+  const out = {};
+  for (const line of String(text ?? '').split('\n')) {
+    const m = line.match(/^\s*([A-Z_][A-Z0-9_]*)\s*=\s*"?([^"\n]*)"?\s*$/);
+    if (m) out[m[1]] = m[2];
+  }
+  return out;
+}
+
+/**
+ * Pure. The settings of the `sim` profile (vessel/README.md): the API, the
+ * token and the one Space the vessel loop's simulations build in. Taken from
+ * CLAYWARE_SIM_API / CLAYWARE_SIM_TOKEN / CLAYWARE_SIM_SPACE_ID in the
+ * environment, else from the repository's web/.env.local, so a session that
+ * may only run `node …` needs no shell to set them.
+ */
+export function simProfile(env, envFileText) {
+  const file = parseEnvText(envFileText);
+  const pick = (k) => env[k] || file[k] || null;
+  return { api: pick('CLAYWARE_SIM_API'), token: pick('CLAYWARE_SIM_TOKEN'), spaceId: pick('CLAYWARE_SIM_SPACE_ID') };
+}
 
 /**
  * Pure. argv (after the command name) → positional values and flags in the
@@ -219,6 +243,13 @@ export function buildRequest(route, argv, io = NO_IO) {
   return { method: route.method, path, query: '', body: JSON.stringify(args) };
 }
 
+/** Pure. The spaceId a built request carries (query or body), or null. */
+export function requestSpaceId(req) {
+  if (req.method === 'GET') return new URLSearchParams(req.query).get('spaceId');
+  const body = req.body ? JSON.parse(req.body) : {};
+  return body.spaceId === undefined || body.spaceId === null ? null : String(body.spaceId);
+}
+
 const NO_IO = {
   readFile: () => { throw new UsageError('Reading files is not available here'); },
   readStdin: () => { throw new UsageError('Reading stdin is not available here'); },
@@ -299,6 +330,8 @@ const USAGE = `clayware <command> [<id>] [--field value …] [--json <object|@fi
   clayware --version
 
 Environment: CLAYWARE_API (the API's base URL), CLAYWARE_TOKEN (a personal access token, clw_pat_…; alc_pat_… issued before still works).
+--profile sim: the vessel loop's simulations. Reads CLAYWARE_SIM_API, CLAYWARE_SIM_TOKEN and CLAYWARE_SIM_SPACE_ID from the
+environment or web/.env.local, fills in --space-id with that Space and refuses any other Space.
 A value given as @path is that file's text, @- is stdin (also --json -). Output is the API's JSON answer.
 Exit codes: 0 ok, 1 failure, 2 wrong input, 3 token missing or refused, 4 refused by Clayware, 5 not found.`;
 
@@ -348,18 +381,40 @@ export async function run(argv, { env, io, fetchImpl, stdout, stderr }) {
     out(commandHelp(route));
     return EXIT.ok;
   }
+  const flagValue = (n) => flags.find((f) => f.name === n)?.value ?? undefined;
+
+  // The sim profile: the simulations' API, token and Space. A command that
+  // takes a Space acts only in that Space: it is filled in when not given,
+  // and another Space (by any flag or --json) is refused, so a simulation
+  // cannot write elsewhere.
+  const profile = flagValue('profile');
+  let sim = null;
+  if (profile !== undefined) {
+    if (profile !== 'sim') return fail(EXIT.usage, `No profile "${profile}". The one profile is: sim`);
+    sim = simProfile(env, io.readEnvFile ? io.readEnvFile() : '');
+  }
 
   let req;
   try {
-    req = buildRequest(route, rest, io);
+    if (sim && Object.hasOwn(route.params, 'spaceId')) {
+      if (!sim.spaceId) return fail(EXIT.usage, 'Set CLAYWARE_SIM_SPACE_ID (web/.env.local) to the Space the simulations build in');
+      // The sim Space goes first, so a Space given later on the line (or in
+      // --json) wins and shows up as a different one.
+      req = buildRequest(route, ['--space-id', sim.spaceId, ...rest], io);
+      const used = requestSpaceId(req);
+      if (used !== sim.spaceId) {
+        return fail(EXIT.usage, `The sim profile acts only in its own Space (${sim.spaceId}), not in ${used}`);
+      }
+    } else {
+      req = buildRequest(route, rest, io);
+    }
   } catch (e) {
     if (e instanceof UsageError) return fail(EXIT.usage, `${e.message}\n\n${commandHelp(route)}`);
     return fail(EXIT.usage, e instanceof Error ? e.message : String(e));
   }
 
-  const flagValue = (n) => flags.find((f) => f.name === n)?.value ?? undefined;
-  const apiBase = flagValue('api') ?? env.CLAYWARE_API;
-  const token = flagValue('token') ?? env.CLAYWARE_TOKEN;
+  const apiBase = flagValue('api') ?? (sim ? sim.api : env.CLAYWARE_API);
+  const token = flagValue('token') ?? (sim ? sim.token : env.CLAYWARE_TOKEN);
   const dryRun = flags.some((f) => f.name === 'dry-run' && f.value !== 'false');
 
   if (dryRun) {
@@ -368,8 +423,8 @@ export async function run(argv, { env, io, fetchImpl, stdout, stderr }) {
     out(JSON.stringify({ ...http, body: http.body === null ? null : JSON.parse(http.body) }, null, 2));
     return EXIT.ok;
   }
-  if (!apiBase) return fail(EXIT.usage, 'Set CLAYWARE_API to the API base URL (docs/cli.md)');
-  if (!token) return fail(EXIT.auth, 'Set CLAYWARE_TOKEN to a personal access token (Settings › API)');
+  if (!apiBase) return fail(EXIT.usage, sim ? 'Set CLAYWARE_SIM_API (web/.env.local)' : 'Set CLAYWARE_API to the API base URL (docs/cli.md)');
+  if (!token) return fail(EXIT.auth, sim ? 'Set CLAYWARE_SIM_TOKEN (web/.env.local)' : 'Set CLAYWARE_TOKEN to a personal access token (Settings › API)');
 
   const http = httpRequest(apiBase, token, req);
   let res;
@@ -413,6 +468,14 @@ if (isMain()) {
       }
     },
     readStdin: () => readFileSync(0, 'utf8'),
+    // The repository's web/.env.local, two levels up from sdk/cli/.
+    readEnvFile: () => {
+      try {
+        return readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'web', '.env.local'), 'utf8');
+      } catch {
+        return '';
+      }
+    },
   };
   run(process.argv.slice(2), { env: process.env, io, fetchImpl: fetch, stdout: process.stdout, stderr: process.stderr })
     .then((code) => { process.exitCode = code; })
