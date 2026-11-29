@@ -292,6 +292,8 @@ describe('the sim profile', () => {
 
   it('reads the env file, the environment first', () => {
     expect(parseEnvText(envFile).CLAYWARE_SIM_TOKEN).toBe('clw_pat_sim');
+    expect(parseEnvText(`export A='x'\r\nB=y\r\n`)).toEqual({ A: 'x', B: 'y' });
+    expect(parseEnvText(`A="x" # sim\nB=y # note`)).toEqual({ A: 'x', B: 'y' });
     expect(simProfile({ CLAYWARE_SIM_API: 'https://env' }, envFile)).toEqual({ api: 'https://env', token: 'clw_pat_sim', spaceId: SIM });
     expect(simProfile({}, '')).toEqual({ api: null, token: null, spaceId: null });
   });
@@ -339,5 +341,28 @@ describe('the sim profile', () => {
     expect(await run(['list-sustainments', '--profile', 'sim'], { env: {}, io: noToken, fetchImpl, stdout: sink(), stderr })).toBe(EXIT.auth);
     expect(stderr.text).toMatch(/CLAYWARE_SIM_TOKEN/);
     expect(await run(['list-sustainments', '--profile', 'prod'], { env: {}, io, fetchImpl, stdout: sink(), stderr: sink() })).toBe(EXIT.usage);
+  });
+
+  it('a bare --profile is refused, never read as no profile', async () => {
+    const fetchImpl = async () => { throw new Error('no network expected'); };
+    const env = { CLAYWARE_API: 'https://prod', CLAYWARE_TOKEN: 'clw_pat_prod' };
+    for (const argv of [
+      ['create-sustainment', '--name', 'x', '--space-id', UUID, '--profile'],
+      ['create-sustainment', '--profile', '--name', 'x', '--space-id', UUID],
+    ]) {
+      expect(await run(argv, { env, io, fetchImpl, stdout: sink(), stderr: sink() })).toBe(EXIT.usage);
+    }
+  });
+
+  it('runs only the sustainment commands', async () => {
+    const fetchImpl = async () => { throw new Error('no network expected'); };
+    for (const argv of [
+      ['create-element', '--profile', 'sim', '--object-id', UUID, '--title', 'x'],
+      ['list-my-domains', '--profile', 'sim'],
+    ]) {
+      const stderr = sink();
+      expect(await run(argv, { env: {}, io, fetchImpl, stdout: sink(), stderr })).toBe(EXIT.usage);
+      expect(stderr.text).toMatch(/only the sustainment commands/);
+    }
   });
 });

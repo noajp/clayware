@@ -44,7 +44,7 @@ Clay は別の作業の流れ（Muse）が作っている。Sustainment の作�
 | その他 | 器が受け付ける形の定義や入力（器が出している入口だけで作ったもの） |
 
 - シミュレーションの中では FDE の立場に立つ。使えるのは `CATALOG` のうち area `sustainment` の道具だけ（上の「土台にするもの」）で、CLI（`node sdk/cli/clayware.mjs --profile sim …`）から呼ぶ。器のコードを書き換えない、DB に直接書かない。器を直すのは欠けの Element の仕事
-- 架空の会社は、シミュレーション用の Space（`CLAYWARE_SIM_SPACE_ID`）にだけ作り、名前の頭に【架空】を付ける。`--profile sim` は `web/.env.local` の `CLAYWARE_SIM_API`・`CLAYWARE_SIM_TOKEN`・`CLAYWARE_SIM_SPACE_ID` を読み、Space を取るコマンドにはその Space を入れ、ほかの Space を断る。トークンは Space の持ち主のものなので、id で呼ぶコマンドには、その Space で作ったもの・読んだものの id だけを渡す。設定がない（終了コード 2・3）ときは回り道をせず、止まる理由として扱う
+- 架空の会社は、シミュレーション用の Space（`CLAYWARE_SIM_SPACE_ID`）にだけ作り、名前の頭に【架空】を付ける。`--profile sim` は `web/.env.local` の `CLAYWARE_SIM_API`・`CLAYWARE_SIM_TOKEN`・`CLAYWARE_SIM_SPACE_ID` を読み、area `sustainment` のコマンドだけを通し、Space を取るコマンドにはその Space を入れ、ほかの Space を断る。トークンは Space の持ち主のものなので、id で呼ぶコマンドには、その Space で作ったもの・読んだものの id だけを渡す。設定がない（終了コード 2・3）ときは回り道をせず、止まる理由として扱う
 - シミュレーションのセッションはブラウザを持たない。器の入口がブラウザなしで使えないこと自体が、欠け（FDE の入口）になる
 - 条件は、器ができていれば機械で確かめられる形にする。器が再生を持ったら、各シミュレーションは CI の回帰試験になる
 - 会社の業務の中身（科目・税率・承認の段階・締め日）は会社の側に置く。器に入れるのは形だけ

@@ -47,12 +47,15 @@ export function findRoute(manifest, name) {
 
 const GLOBAL_FLAGS = new Set(['api', 'token', 'dry-run', 'json', 'help', 'profile']);
 
-/** Pure. KEY=value lines of an env file (quotes around the value dropped). */
+/** Pure. KEY=value lines of an env file (an `export ` before the key and quotes around the value dropped). */
 export function parseEnvText(text) {
   const out = {};
-  for (const line of String(text ?? '').split('\n')) {
-    const m = line.match(/^\s*([A-Z_][A-Z0-9_]*)\s*=\s*"?([^"\n]*)"?\s*$/);
-    if (m) out[m[1]] = m[2];
+  for (const line of String(text ?? '').split(/\r?\n/)) {
+    const m = line.match(/^\s*(?:export\s+)?([A-Z_][A-Z0-9_]*)\s*=\s*(.*?)\s*$/);
+    if (!m) continue;
+    // A quoted value ends at its closing quote; an unquoted one at " #".
+    const q = m[2].match(/^(["'])(.*?)\1(?:\s+#.*)?$/);
+    out[m[1]] = q ? q[2] : m[2].replace(/\s+#.*$/, '');
   }
   return out;
 }
@@ -331,7 +334,7 @@ const USAGE = `clayware <command> [<id>] [--field value …] [--json <object|@fi
 
 Environment: CLAYWARE_API (the API's base URL), CLAYWARE_TOKEN (a personal access token, clw_pat_…; alc_pat_… issued before still works).
 --profile sim: the vessel loop's simulations. Reads CLAYWARE_SIM_API, CLAYWARE_SIM_TOKEN and CLAYWARE_SIM_SPACE_ID from the
-environment or web/.env.local, fills in --space-id with that Space and refuses any other Space.
+environment or web/.env.local, runs only the sustainment commands, fills in --space-id with that Space and refuses any other Space.
 A value given as @path is that file's text, @- is stdin (also --json -). Output is the API's JSON answer.
 Exit codes: 0 ok, 1 failure, 2 wrong input, 3 token missing or refused, 4 refused by Clayware, 5 not found.`;
 
@@ -387,10 +390,15 @@ export async function run(argv, { env, io, fetchImpl, stdout, stderr }) {
   // takes a Space acts only in that Space: it is filled in when not given,
   // and another Space (by any flag or --json) is refused, so a simulation
   // cannot write elsewhere.
-  const profile = flagValue('profile');
+  // Only the vessel's own tools (area sustainment) run under it: the
+  // simulations build as an FDE with those alone (vessel/README.md).
+  const profileFlag = flags.find((f) => f.name === 'profile');
   let sim = null;
-  if (profile !== undefined) {
-    if (profile !== 'sim') return fail(EXIT.usage, `No profile "${profile}". The one profile is: sim`);
+  if (profileFlag) {
+    if (profileFlag.value !== 'sim') return fail(EXIT.usage, `No profile "${profileFlag.value ?? ''}". The one profile is: sim`);
+    if (route.area !== 'sustainment') {
+      return fail(EXIT.usage, `The sim profile runs only the sustainment commands, not ${commandName(route.tool)}`);
+    }
     sim = simProfile(env, io.readEnvFile ? io.readEnvFile() : '');
   }
 
