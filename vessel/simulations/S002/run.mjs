@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // S002 の組み立てを、器の入口（CLI --profile sim）だけで流すスクリプト。
-// 条件 C8（ブラウザなしで組み立てて確かめる）の記録を兼ねる。
+// 機能の作成と公開、11 月の CSV の取り込み（2 回）、支払調書の取り込み、検査の確認、I1 の訂正は
+// CLI を手で打った（コマンドは build.md）。ここにあるのはそれ以外の手順。
 // 使い方: node vessel/simulations/S002/run.mjs <step>   （step: clients | invoices | deposits | ...）
 // 作ったものの id は ids.json に足していく（器が返した値だけ）。
 import { execFileSync } from 'node:child_process'
@@ -85,7 +86,8 @@ const steps = {
   // C4 の対応を、器に対応の部品がないので「消し込み」の型の事実として主張する。
   // 残高は器が出さないので、ここでは記録できるかだけを見る。
   allocations() {
-    const D = Object.fromEntries(Object.entries(ids.deposits).map(([label, id]) => [label.split(' ')[2], id]))
+    // 依頼人名に空白があるので、金額はラベルの末尾から取る。
+    const D = Object.fromEntries(Object.entries(ids.deposits).map(([label, id]) => [label.split(' ').at(-1), id]))
     const plan = [
       ['500000', 'I4', 500000], ['676620', 'I4', 676620],
       ['523238', 'I1', 299370], ['523238', 'I2', 144696], ['523238', 'I3', 79172],
@@ -137,7 +139,8 @@ const steps = {
     const h = sim('get-sustainment-record-history', ids.allocations['22000->I8'])
     for (const x of h.body.data) console.log(x.seq, x.action, x.fields?.invoice === ids.invoices.I8 ? 'I8' : x.fields?.invoice === ids.invoices.I7 ? 'I7' : '', x.recorded_by, x.recorded_at, x.note ?? '')
   },
-  // 確定は、このトークンの人（Space の owner）として。代表も経理も同じ一人になる（build.md）。
+  // 確定を試す。このトークンの確定は AI の記録になるので、確認の流れに人の段階がない型
+  // （取引先）だけが確定でき、請求・入金は断られる（build.md の C2・C3）。
   confirm() {
     const group = process.argv[3]
     for (const [k, id] of Object.entries(ids[group] ?? {})) {
