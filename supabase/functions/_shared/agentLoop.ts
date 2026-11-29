@@ -230,6 +230,17 @@ export type LoopOutcome =
   | { kind: "giveup"; failureClass: string; detail: string }
   | { kind: "refusal"; detail: string };
 
+/**
+ * Pure. A copy of `value` jsonb will store: Postgres refuses the NUL
+ * character, which tool output can carry. Only real NULs inside strings
+ * are dropped — the six characters `\u0000` written as text (code that
+ * sanitises NULs, a path) stay as they are, so a stored call still hashes
+ * to the approval it was shown under.
+ */
+export function jsonbSafe<T>(value: T): T {
+  return JSON.parse(JSON.stringify(value, (_k, v) => (typeof v === "string" && v.includes("\u0000") ? v.replace(/\u0000/g, "") : v)));
+}
+
 export function toolCalls(content: Block[]): ToolCall[] {
   return content
     .filter((b) => b.type === "tool_use" && typeof b.id === "string" && typeof b.name === "string")

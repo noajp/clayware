@@ -58,7 +58,7 @@ import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { clayAllowed, PLAN_REFUSAL, PLAN_REFUSAL_JA } from "../_shared/plan.ts";
 import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
 import Anthropic from "npm:@anthropic-ai/sdk@0.110.0";
-import { resolveElementIdTraced, runBoardTool, updateElementById, errorMessage, type BoardActor, type ToolDef } from "../_shared/boardTools.ts";
+import { HUMAN_ELEMENT_ACTIONS, resolveElementIdTraced, runBoardTool, updateElementById, errorMessage, type BoardActor, type ToolDef } from "../_shared/boardTools.ts";
 import { runStrategyTool } from "../_shared/strategyTools.ts";
 import { AGENT_MODELS, DEFAULT_AGENT_MODEL, costAt, costOf, type ModelUsage } from "../_shared/aiPricing.ts";
 import {
@@ -141,7 +141,7 @@ import {
 import { parseCodingAmend, type CodingAmendBrief } from "../_shared/codingIteration.ts";
 import { pullRequestCreatedOf } from "../_shared/createdEntities.ts";
 import {
-  runLoop, canonicalCalls, appendDecisionResults,
+  runLoop, canonicalCalls, appendDecisionResults, jsonbSafe,
   type Block, type LoopState, type ToolCall, type ToolKind, type ToolResult, type FinishPayload, type Msg,
   type PendingApproval, type Verdict,
 } from "../_shared/agentLoop.ts";
@@ -212,7 +212,7 @@ import {
 import { credentialAnomalySignals, type CredentialUseFact } from "../_shared/credentialAnomalies.ts";
 import { calibrationCandidateSignals, type CalibrationCandidateFact } from "../_shared/verifierCalibration.ts";
 import {
-  CHAIN_POLICY, chainClaimMatches, chainDepthFor, chainDenyRefusal, chainFactFor, chainScopeMalformed, deriveChildScope, deriveScopeFromDefinition,
+  CHAIN_POLICY, chainClaimMatches, chainDepthFor, chainDenyRefusal, chainFactFor, chainScopeColumnMissing, chainScopeMalformed, deriveChildScope, deriveScopeFromDefinition,
   loadDerivationIntegrations, parseChainScope, rootChainScope, strategyIdForObject, type ChainScope, type DerivationIntegration,
 } from "../_shared/chainScope.ts";
 import { chainClaimOf, mintChainJwt } from "../_shared/delegatedAuth.ts";
@@ -277,6 +277,17 @@ type Transcript = {
   question?: SavedQuestion;
   /** A chat run's kept view context: where its person was, last told. */
   context?: CopilotContextLike;
+  /** A chat turn's start (the person's latest message or decision): the
+   *  run's turns and cost then, so a turn's limits count from it across
+   *  its continuation slices instead of restarting at every slice. */
+  turnStart?: { turns: number; cost: number };
+  /** A chat turn's panel record so far, carried across its continuation
+   *  slices so the message the turn lands in shows all of its work. */
+  turnEvents?: {
+    toolEvents: PanelToolEvent[];
+    connections: { names: string[]; waitingFor: string }[];
+    credentials: { requestId: string; label: string; waitingFor: string }[];
+  };
   /** A heartbeat run's digest memory: what its wake told, so the next
    *  wake does not tell it again (dedup reads the last completed
    *  wake's, in _shared/heartbeatSnapshot.ts). */
@@ -660,8 +671,16 @@ async function pauseOnError(admin: SupabaseClient, run: Run, message: string) {
   const why = explainRunError(message);
   const known = why.cause !== "unknown";
   await addStep(admin, run.id, "error", why.title, known ? `${why.body}\n\n${message}` : message);
-  await admin.from("agent_runs").update({ status: "paused", error: runErrorLine(message), continuation_token: null })
-    .eq("id", run.id).eq("status", "running");
+  const { data: paused } = await admin.from("agent_runs").update({ status: "paused", error: runErrorLine(message), continuation_token: null })
+    .eq("id", run.id).eq("status", "running").select("id").maybeSingle();
+  // A chat turn that broke says so in the conversation itself: the
+  // person's message is already kept, and without an answer under it the
+  // panel would end on their own words with nothing to retry from.
+  if (paused && run.ai_session_id) {
+    await updateCopilotSessionMessages(admin, run.ai_session_id, (messages) => [...messages,
+      resumedAssistantMessage({ text: `${runErrorLine(message)}\nもう一度送ると続けられます。` })])
+      .catch((e) => console.error("run-agent: chat error note failed", errorMessage(e)));
+  }
   if (run.triggered_by) {
     // A cause that stops every run (an empty balance, a dead key) is told
     // once while its notice still sits in the Inbox unread, not once per
@@ -2994,7 +3013,7 @@ async function execute(a: ExecArgs): Promise<void> {
       ...(codingAmendBrief ? { codingAmend: codingAmendBrief } : {}),
     };
     // jsonb refuses NUL; tool output can carry it.
-    const clean = JSON.parse(JSON.stringify(transcript).replace(/\\u0000/g, ""));
+    const clean = jsonbSafe(transcript);
     const { error } = await admin.from("agent_runs").update({ transcript: clean }).eq("id", run.id);
     if (error) throw new Error(`経過を保存できませんでした: ${error.message}`);
   };
@@ -3138,7 +3157,21 @@ async function execute(a: ExecArgs): Promise<void> {
   const decisionOutcome = await applyDecision(state, pending, a.body.decision, {
     admin, runId: run.id, userId: user.id,
     addStep: (type, title, detail) => addStep(admin, run.id, type, title, detail),
-    saveTranscript, executeApproved: (call) => executeCall(call, true),
+    // An approval never widens a binding: a call the policy denies (the
+    // chain's fence above all) is refused even when a breaker hold put it
+    // on the card beside the writes the person approved.
+    saveTranscript, executeApproved: async (call) => {
+      if (integrationTools.has(call.name) && verdictForCall(call).base === "deny") {
+        const it = integrationTools.get(call.name)!;
+        return {
+          content: chainDeniedCalls.has(call.id)
+            ? chainDenyRefusal(it.integration.name, operationOf(it, call.input))
+            : it.command ? manifestDenyRefusal(it.command.name) : "この呼び出しはポリシーで拒否されました",
+          is_error: true,
+        };
+      }
+      return await executeCall(call, true);
+    },
     // Graduated autonomy (B7): a rejection revokes the rejected
     // commands' earned grants in the same flow that records it, so
     // the next call to the command asks again.
@@ -4775,7 +4808,7 @@ async function converse(a: ExecArgs, said: string): Promise<void> {
 
   const saveTranscript = async () => {
     const transcript: Transcript = { messages: stripToolResultImages(state.messages), turns: state.turns, nudges: 0, revisions: 0, turnBudget, tools };
-    const clean = JSON.parse(JSON.stringify(transcript).replace(/\\u0000/g, ""));
+    const clean = jsonbSafe(transcript);
     const { error } = await admin.from("agent_runs").update({ transcript: clean }).eq("id", run.id);
     if (error) throw new Error(`経過を保存できませんでした: ${error.message}`);
   };
@@ -5212,7 +5245,7 @@ async function draft(a: ExecArgs, said: string): Promise<void> {
 
   const saveTranscript = async () => {
     const transcript: Transcript = { messages: state.messages, turns: state.turns, nudges: 0, revisions: 0, turnBudget, tools };
-    const clean = JSON.parse(JSON.stringify(transcript).replace(/\\u0000/g, ""));
+    const clean = jsonbSafe(transcript);
     const { error } = await admin.from("agent_runs").update({ transcript: clean }).eq("id", run.id);
     if (error) throw new Error(`経過を保存できませんでした: ${error.message}`);
   };
@@ -5731,7 +5764,7 @@ async function promote(a: ExecArgs, said: string): Promise<void> {
 
   const saveTranscript = async () => {
     const transcript: Transcript = { messages: state.messages, turns: state.turns, nudges: 0, revisions: 0, turnBudget, tools };
-    const clean = JSON.parse(JSON.stringify(transcript).replace(/\\u0000/g, ""));
+    const clean = jsonbSafe(transcript);
     const { error } = await admin.from("agent_runs").update({ transcript: clean }).eq("id", run.id);
     if (error) throw new Error(`経過を保存できませんでした: ${error.message}`);
   };
@@ -6399,7 +6432,7 @@ async function heartbeat(a: ExecArgs): Promise<void> {
       messages: state?.messages ?? [], turns: state?.turns ?? 0, nudges: 0, revisions: 0,
       digest: { at: now.toISOString(), fingerprints: carryDigestFingerprints(prevFingerprints, pendingFps, notified) },
     };
-    const clean = JSON.parse(JSON.stringify(transcript).replace(/\u0000/g, ""));
+    const clean = jsonbSafe(transcript);
     await admin.from("agent_runs").update({ transcript: clean }).eq("id", run.id);
   };
 
@@ -6585,13 +6618,25 @@ async function chat(a: ExecArgs, said: string): Promise<void> {
   const bound = (type: string, title: string, detail?: string | null) => addStep(admin, run.id, type, title, detail);
   const deadline = Date.now() + SLICE_MS;
   const isMessage = a.body.message !== undefined;
+  // A person's message or decision opens a turn; every other entry (a
+  // continuation slice, a resume) goes on with the turn in flight.
+  const opensTurn = isMessage || !!a.body.decision;
 
   const state: LoopState = {
     messages: run.transcript?.messages ?? [],
     turns: run.transcript?.turns ?? 0,
-    nudges: run.transcript?.nudges ?? 0,
+    // Empty replies are counted per turn: an old turn's never makes a
+    // later turn give up on its first empty reply.
+    nudges: isMessage ? 0 : run.transcript?.nudges ?? 0,
     revisions: 0,
   };
+  // Where this turn's limits count from. The session keeps one run for
+  // its whole life, so the run's totals are the conversation's, not the
+  // turn's: the turn cap and the runaway cost guard are measured from
+  // the turn's start, carried across its slices.
+  const turnStart = (!opensTurn && run.transcript?.turnStart)
+    || { turns: state.turns, cost: Number(run.cost_usd || 0) };
+  const carried = opensTurn ? undefined : run.transcript?.turnEvents;
   let pending = run.transcript?.pending as SavedPending | undefined;
   const hadWork = !!pending;
 
@@ -6616,15 +6661,15 @@ async function chat(a: ExecArgs, said: string): Promise<void> {
   // for the panel's live display — and collects as a tool event for
   // the kept message the turn ends in. Calls pair with their results
   // by name, earliest first, as the panel has always paired them.
-  const toolEvents: PanelToolEvent[] = [];
+  const toolEvents: PanelToolEvent[] = [...(carried?.toolEvents ?? [])];
   // Connection proposals this turn makes (propose_connection): recorded
   // as connection_request steps for the live panel, and kept with the
   // turn's message so the card renders after the panel re-opens.
-  const connectProposals: { names: string[]; waitingFor: string }[] = [];
+  const connectProposals: { names: string[]; waitingFor: string }[] = [...(carried?.connections ?? [])];
   // Credential capture requests this turn's proposals created: recorded
   // as credential_request steps and kept with the turn's message, the
   // same two-medium discipline as the proposals themselves.
-  const credentialAsks: { requestId: string; label: string; waitingFor: string }[] = [];
+  const credentialAsks: { requestId: string; label: string; waitingFor: string }[] = [...(carried?.credentials ?? [])];
   const callInputs: { name: string; input: Record<string, unknown> }[] = [];
   let stepChain: Promise<unknown> = Promise.resolve();
   const stepLater = (type: string, title: string, detail?: string | null) => {
@@ -6718,10 +6763,13 @@ async function chat(a: ExecArgs, said: string): Promise<void> {
   const saveTranscript = async (p: SavedPending | undefined = pending) => {
     const transcript: Transcript = {
       messages: stripToolResultImages(state.messages), turns: state.turns, nudges: state.nudges, revisions: 0,
-      context,
+      context, turnStart,
+      ...(toolEvents.length || connectProposals.length || credentialAsks.length
+        ? { turnEvents: { toolEvents, connections: connectProposals, credentials: credentialAsks } }
+        : {}),
       ...(p ? { pending: stripPendingImages(p) } : {}),
     };
-    const clean = JSON.parse(JSON.stringify(transcript).replace(/\\u0000/g, ""));
+    const clean = jsonbSafe(transcript);
     const { error } = await admin.from("agent_runs").update({ transcript: clean }).eq("id", run.id);
     if (error) throw new Error(`経過を保存できませんでした: ${error.message}`);
   };
@@ -7030,12 +7078,12 @@ async function chat(a: ExecArgs, said: string): Promise<void> {
       await bound("status", "返答の形を直しています", gaps.join("\n"));
       return replyRevisionMessage(gaps);
     },
-    budgetExceeded: () => spentBefore + usage.cost >= budget || usage.cost >= MAX_RUN_COST_USD,
+    budgetExceeded: () => spentBefore + usage.cost >= budget || usage.cost - turnStart.cost >= MAX_RUN_COST_USD,
     cancelled: async () => {
       const { data } = await admin.from("agent_runs").select("status").eq("id", run.id).maybeSingle();
       return data?.status === "cancelled";
     },
-  }, { maxTurnsThisCall: MAX_TURNS_PER_SLICE, maxTotalTurns: state.turns + CHAT_TURNS_PER_MESSAGE, deadline });
+  }, { maxTurnsThisCall: MAX_TURNS_PER_SLICE, maxTotalTurns: turnStart.turns + CHAT_TURNS_PER_MESSAGE, deadline });
 
   // The turn's tool steps all land before the run rests.
   await stepChain;
@@ -7064,7 +7112,7 @@ async function chat(a: ExecArgs, said: string): Promise<void> {
             subjectTitle: null, subjectDescription: null, personSaid: said || null,
           },
           call: { client: modelClient, model: DEFAULT_AGENT_MODEL, recordUsage },
-          budgetOk: spentBefore + usage.cost < budget && usage.cost < MAX_RUN_COST_USD,
+          budgetOk: spentBefore + usage.cost < budget && usage.cost - turnStart.cost < MAX_RUN_COST_USD,
           sourceRunId: run.id, sourceSessionId: sessionId,
           links: { elementId: context.elementId ?? null, strategyId: context.strategyId ?? null },
           noteKept: async (titles) => { await bound("memory", `記憶に残しました: ${titles.join("、")}`); },
@@ -7079,6 +7127,7 @@ async function chat(a: ExecArgs, said: string): Promise<void> {
       const p = outcome.pending;
       const persisted = await persistCopilotApproval({
         admin, run, pending: p, messages: state.messages, turns: state.turns, nudges: state.nudges,
+        keep: { context, turnStart },
         displays: displaysFor(p.calls),
         integrationId: turn.toolset?.tools.get(p.calls[0].name)?.integration.id ?? null,
       });
@@ -7114,12 +7163,18 @@ async function chat(a: ExecArgs, said: string): Promise<void> {
       // 'paused' on a budget stop, as a conversation rests.
       await flushLifted();
       await saveTranscript();
-      const note = outcome.kind === "budget" ? "予算の上限に達したため、続きは止まりました。"
+      // The month's budget and the turn's own cost guard are different
+      // stops: only the month's needs someone to raise the budget.
+      const monthly = spentBefore + usage.cost >= budget;
+      const note = outcome.kind === "budget"
+        ? monthly
+          ? "今月の AI の予算の上限に達したため、続きは止まりました。"
+          : `この依頼の費用の上限（$${MAX_RUN_COST_USD}）に達したため、続きは止まりました。チャットで話しかけると続けられます。`
         : outcome.kind === "refusal" ? "モデルがこの依頼を断ったため、続きは止まりました。"
         : "作業の上限に達したため、続きは止まりました。チャットで話しかけると続けられます。";
       await updateCopilotSessionMessages(admin, sessionId, (messages) => [...messages,
         resumedAssistantMessage({ text: note, toolEvents, connections: connectProposals, credentials: credentialAsks })]);
-      if (outcome.kind === "budget") {
+      if (outcome.kind === "budget" && monthly) {
         await bound("error", "予算の上限に達しました", note);
         await pause(note);
       } else {
@@ -7223,14 +7278,22 @@ async function finishRun(a: ExecArgs, run: Run, agentName: string, finish: Finis
 
   // Under a Strategy that lets its AI work go on ('auto'), work that passed
   // the verifier is done and unblocks the next; otherwise it waits for review.
+  // A finish the verifier failed, could not check, or never saw (an
+  // external model) is not "passed": it waits for a person's review and
+  // unblocks nothing, the same as under manual review.
+  // A verb only a person carries (judge / decide / approve / answer)
+  // is never moved by the AI either: its report waits for that person,
+  // and the Element stays where they left it.
+  const humanOnly = run.mode !== "reply" && await elementIsHumanOnly(userDb, run.element_id);
   const auto = run.mode !== "reply" && status !== "paused" && finish.outcome === "completed"
+    && verdict?.result === "pass" && !humanOnly
     && (await elementDelegation(userDb, run.element_id)) === "auto";
 
   // In execute mode the Element moves on first — done work waits for a
   // person's review (or is done, under 'auto'), blocked work says so — so
   // that when the run reads as finished, the Element already shows where it
   // went. A reply leaves the status alone.
-  if (run.mode !== "reply" && status !== "paused") {
+  if (run.mode !== "reply" && status !== "paused" && !humanOnly) {
     const { data: el } = await userDb.from("elements").select("status").eq("id", run.element_id).maybeSingle();
     // Part done is a person's call — accept it, or send it back — so it lands
     // in review rather than staying "to do" where nobody would see it.
@@ -7506,6 +7569,14 @@ async function loadBoundMeasures(userDb: SupabaseClient, elementId: string): Pro
 }
 
 /** The delegation of the Strategies an Element's Object serves. */
+/** Whether the Element asks for a verb only a person carries. An unread
+ *  row counts as human-only: the safe side keeps the work in review. */
+async function elementIsHumanOnly(userDb: SupabaseClient, elementId: string): Promise<boolean> {
+  const { data, error } = await userDb.from("elements").select("action").eq("id", elementId).maybeSingle();
+  if (error || !data) return true;
+  return (HUMAN_ELEMENT_ACTIONS as readonly string[]).includes((data as { action: string | null }).action ?? "");
+}
+
 async function elementDelegation(userDb: SupabaseClient, elementId: string): Promise<"manual" | "auto"> {
   const { data: el } = await userDb.from("elements").select("object_id").eq("id", elementId).maybeSingle();
   if (!el?.object_id) return "manual";
@@ -7516,7 +7587,9 @@ async function elementDelegation(userDb: SupabaseClient, elementId: string): Pro
   return delegationOf((strategies ?? []) as { delegation: string | null }[]);
 }
 
-const OPEN_RUN = ["queued", "running", "awaiting_approval", "paused"];
+// awaiting_input is open too: a run resting on its question tickets still
+// holds its Element, and a second start would work it twice.
+const OPEN_RUN = ["queued", "running", "awaiting_approval", "paused", "awaiting_input"];
 
 /**
  * B8: a person's decision on a sealed plan. serve() has already verified
@@ -7582,7 +7655,7 @@ async function decidePlan(a: ExecArgs): Promise<void> {
     prompt: run.prompt,
     ...(applyScope ? { id: crypto.randomUUID(), chain_scope: applyScope } : {}),
   }).select("id").single();
-  if ((inserted.error || !inserted.data) && applyScope) {
+  if (inserted.error && applyScope && chainScopeColumnMissing(inserted.error)) {
     // A database whose chain_scope column has not landed yet (the
     // production catch-up is still behind): the apply run starts
     // unscoped — pre-B10 behaviour — rather than not starting at all.
@@ -7670,7 +7743,7 @@ async function advanceFrom(
   if (downIds.length === 0) return { started: [], skipped: [], startedLines: [], capped: [] };
   const [{ data: inEdges }, { data: els }, { data: assignees }, { data: open }] = await Promise.all([
     userDb.from("element_edges").select("from_element, to_element").in("to_element", downIds).eq("edge_type", "depends_on"),
-    userDb.from("elements").select("id, status, title, description, object_id, objects(domain_id)").in("id", downIds),
+    userDb.from("elements").select("id, status, title, description, action, object_id, objects(domain_id)").in("id", downIds),
     userDb.from("element_assignees").select("element_id, role, workers(type, ai_config)").in("element_id", downIds),
     admin.from("agent_runs").select("element_id").in("element_id", downIds).in("status", OPEN_RUN),
   ]);
@@ -7683,7 +7756,7 @@ async function advanceFrom(
     && r.workers?.type === "ai_agent"
     && !(r.workers.ai_config && typeof r.workers.ai_config === "object" && (r.workers.ai_config as Record<string, unknown>).runner === "claude-code"));
   const busy = new Set(((open ?? []) as { element_id: string }[]).map((r) => r.element_id));
-  type ElementRow = { id: string; status: string | null; title: string; description: string | null; object_id: string | null; objects: { domain_id: string | null } | null };
+  type ElementRow = { id: string; status: string | null; title: string; description: string | null; action: string | null; object_id: string | null; objects: { domain_id: string | null } | null };
   const rows = (els ?? []) as unknown as ElementRow[];
 
   // The standing record behind the unit-return rule: the Element's
@@ -7716,6 +7789,7 @@ async function advanceFrom(
 
   const candidates: AdvanceCandidate[] = rows.map((e) => ({
     id: e.id, status: e.status, ai: isAi(e.id), openRun: busy.has(e.id), standingPass: standing.get(e.id) ?? false,
+    humanOnly: (HUMAN_ELEMENT_ACTIONS as readonly string[]).includes(e.action ?? ""),
   }));
   const allEdges = [...((out ?? []) as { from_element: string; to_element: string }[]), ...edges];
   const ready = readyDownstream({ doneId, edges: allEdges, candidates, statusOf });
@@ -7801,7 +7875,7 @@ async function advanceFrom(
       ...(scope ? { id: scopedInsertId!, chain_scope: scope } : {}),
     };
     let inserted = await (scope ? admin : userDb).from("agent_runs").insert(insertRow).select("id").single();
-    if ((inserted.error || !inserted.data) && scope) {
+    if (inserted.error && scope && chainScopeColumnMissing(inserted.error)) {
       // A database whose chain_scope column has not landed yet (the
       // production catch-up is still behind): the child starts
       // unscoped — pre-B10 behaviour — rather than not starting.

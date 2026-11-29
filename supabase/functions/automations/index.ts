@@ -75,7 +75,7 @@ import { intakeWebhook, runIntakeTriggers, type TriggerDeps } from "../_shared/s
 import { checkHarness, parseDefinition } from "../_shared/definition.ts";
 import { receivedTitle, renderReceived } from "../_shared/receivedContent.ts";
 import { usableDefinition } from "../_shared/definitionResolution.ts";
-import { appendDecisionResults, type LoopState, type Msg, type PendingApproval } from "../_shared/agentLoop.ts";
+import { appendDecisionResults, jsonbSafe, type LoopState, type Msg, type PendingApproval } from "../_shared/agentLoop.ts";
 import { expiredApprovalResults, withApprovalDecision } from "../_shared/copilotSession.ts";
 import { COPILOT_AGENT_NAME, updateCopilotSessionMessages } from "../_shared/copilotAnchor.ts";
 import { deleteStagedRow, loadDraft, transitionDraft } from "../_shared/integrationDrafts.ts";
@@ -91,7 +91,7 @@ import { claimExpiredQuestionTickets, settleRunBlockedByQuestions, type Question
 import { reapWorkspaces } from "../_shared/workspaceLifecycle.ts";
 import { routeCodingEvents } from "../_shared/codingIteration.ts";
 import { deliverNotificationEmails } from "../_shared/notificationEmail.ts";
-import { deriveScopeFromDefinition, loadDerivationIntegrations, rootChainScope, strategyIdForObject } from "../_shared/chainScope.ts";
+import { chainScopeColumnMissing, deriveScopeFromDefinition, loadDerivationIntegrations, rootChainScope, strategyIdForObject } from "../_shared/chainScope.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -336,7 +336,7 @@ async function fire(env: Env, a: Automation, source: "schedule" | "webhook" | "m
     let runRes = await env.admin.from("agent_runs")
       .insert({ id: firedRunId, element_id: el.id, domain_id: obj.domain_id, worker_id: workerId, triggered_from: "automation", triggered_by: a.owner_id, status: "queued", mode: "execute", chain_scope: firedScope })
       .select("id").single();
-    if (runRes.error || !runRes.data) {
+    if (runRes.error && chainScopeColumnMissing(runRes.error)) {
       // A database whose chain_scope column has not landed yet (the
       // production catch-up is still behind): the run starts
       // unscoped — pre-B10 behaviour — rather than not starting.
@@ -381,7 +381,7 @@ async function expireCopilotApproval(env: Env, actionId: string, runId: string):
       nudges: transcript.nudges ?? 0, revisions: 0,
     };
     appendDecisionResults(state, transcript.pending, expiredApprovalResults(transcript.pending.calls));
-    const clean = JSON.parse(JSON.stringify({ messages: state.messages, turns: state.turns, nudges: state.nudges }).replace(/\\u0000/g, ""));
+    const clean = jsonbSafe({ messages: state.messages, turns: state.turns, nudges: state.nudges });
     await env.admin.from("agent_runs").update({ transcript: clean }).eq("id", runId);
   }
   await env.admin.from("agent_runs").update({ status: "paused", summary: "承認の期限が切れました" })

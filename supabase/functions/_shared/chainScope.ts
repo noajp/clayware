@@ -406,3 +406,15 @@ export async function strategyIdForObject(db: SupabaseClient, objectId: string |
   const { data } = await db.from("strategy_objects").select("strategy_id").eq("object_id", objectId).limit(1).maybeSingle();
   return (data as { strategy_id?: string } | null)?.strategy_id ?? null;
 }
+
+/**
+ * Pure. Whether a failed insert failed because the database has no
+ * chain_scope column yet — the one failure a scoped insert may fall back
+ * from by starting unscoped. Any other failure (a timeout, a conflict,
+ * a refused row) must not widen the child to its person's whole reach.
+ */
+export function chainScopeColumnMissing(err: { code?: string | null; message?: string | null } | null | undefined): boolean {
+  if (!err) return false;
+  const mentions = /chain_scope/.test(err.message ?? "");
+  return (err.code === "42703" || err.code === "PGRST204") && (mentions || !err.message);
+}

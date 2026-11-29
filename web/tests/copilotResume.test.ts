@@ -36,7 +36,7 @@ describe("copilot turn assembly (Clay's chat driver)", () => {
   });
 
   it('names the Copilot as its steps and notifications sign', () => {
-    expect(anchorMod.COPILOT_AGENT_NAME).toBe('Clayware Copilot');
+    expect(anchorMod.COPILOT_AGENT_NAME).toBe('Clay');
   });
 
   it('carries the approval mode it was built under, defaulting to auto', async () => {

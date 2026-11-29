@@ -26,7 +26,7 @@ import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { MAX_REVISIONS } from "./agentLoop.ts";
 import type { ActingSession } from "./actAs.ts";
 import { parseDefinition, type ParsedDefinition } from "./definition.ts";
-import { deriveScopeFromDefinition, loadDerivationIntegrations, rootChainScope, strategyIdForObject } from "./chainScope.ts";
+import { chainScopeColumnMissing, deriveScopeFromDefinition, loadDerivationIntegrations, rootChainScope, strategyIdForObject } from "./chainScope.ts";
 import { fetchPull, githubTokens, upsertCodeChange, withGithubToken, type PullRef } from "./github.ts";
 
 // ── The round bound (B3's discipline, restated for iteration) ──────
@@ -490,7 +490,7 @@ async function routeOne(
         prompt: amendPrompt(brief, event), transcript,
       };
       let inserted = await admin.from("agent_runs").insert({ ...baseRow, chain_scope: scope }).select("id").single();
-      if (inserted.error) {
+      if (inserted.error && chainScopeColumnMissing(inserted.error)) {
         // A database whose chain_scope column has not landed yet:
         // the run starts unscoped — pre-B10 behaviour — rather than
         // not starting (the automation fire's own fallback).

@@ -27,7 +27,7 @@ export type ToolResult =
   | { ok: false; error: string };
 
 /**
- * Who is writing. `agent` is the AI's label ("Clayware Copilot",
+ * Who is writing. `agent` is the AI's label ("Clay",
  * "Claude Code (MCP)"): the comment author, and named in each Activity line.
  * `userId` is the person whose JWT the call runs under, so a comment stays
  * traceable to who delegated it.

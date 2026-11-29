@@ -14,6 +14,7 @@ import { CONNECTION_TOOLS, runConnectionTool } from "./connectionTools.ts";
 import { NOTE_WRITE_TOOLS, NOTE_WRITE_TOOL_NAMES, runNoteTool } from "./noteTools.ts";
 import { DOMAIN_TOOLS, ORG_TOOL_NAMES, VISION_TOOLS, runOrgTool } from "./orgTools.ts";
 import { bindSpaceInput } from "./spaceScope.ts";
+import { steerRefusal } from "./claywareGuide.ts";
 import type { RunToolDef } from "./toolLoading.ts";
 
 // Every operation Clayware's AI can perform inside Clayware, in one list, with one
@@ -268,6 +269,13 @@ export async function runCatalogTool(
   const decision = decideCall(under.entry, tool, input);
   if (decision === "deny") return { ok: false, error: catalogDenyRefusal(name, input) };
   if (decision === "approve" && !under.approved) return { ok: false, error: `この操作（${catalogOperation(name, input)}）は承認を受けてから実行されます。` };
+  // A verb only a person carries (judge / decide / approve / answer) is
+  // never closed, sent to review, or stripped by an AI — whichever entry
+  // the AI came through (Clay's panel, an Element's run, an outside AI).
+  if (tool.effect !== "read") {
+    const steer = await steerRefusal(db, name, input).catch(() => null);
+    if (steer) return { ok: false, error: steer };
+  }
   // Inside a Space, the call keeps to it (spaceScope.ts): a spaceId naming
   // another Space is refused, and the listings and searches below are
   // bounded to the entry's Space.

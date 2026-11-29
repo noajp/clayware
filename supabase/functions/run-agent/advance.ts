@@ -18,6 +18,9 @@ export interface AdvanceCandidate {
   ai: boolean;
   /** Has a queued / running / waiting run already. */
   openRun: boolean;
+  /** Asks for a verb only a person carries (judge / decide / approve /
+   *  answer): never started as AI work, whoever else is assigned. */
+  humanOnly?: boolean;
   /**
    * A standing pass covers this Element (the unit-return rule, B3):
    * its latest judged work passed — or a person accepted it, readings
@@ -30,7 +33,8 @@ export interface AdvanceCandidate {
 
 /**
  * Pure. The Elements to start now that `doneId` is done: those it unblocks
- * (depends_on edges from it) that are open, an AI's, not already running,
+ * (depends_on edges from it) that are open, an AI's (and not a verb only
+ * a person carries), not already running,
  * not covered by a standing pass, and whose every prerequisite is now
  * done or cancelled.
  */
@@ -51,7 +55,7 @@ export function readyDownstream(input: {
   for (const e of input.edges) {
     if (e.from_element !== input.doneId) continue;
     const c = byId.get(e.to_element);
-    if (!c || !c.ai || c.openRun || c.standingPass) continue;
+    if (!c || !c.ai || c.humanOnly || c.openRun || c.standingPass) continue;
     if (!["todo", "backlog", null].includes(c.status)) continue;
     const prereqs = input.edges.filter((x) => x.to_element === c.id).map((x) => x.from_element);
     if (prereqs.every(settled)) next.add(c.id);

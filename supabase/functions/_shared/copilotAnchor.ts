@@ -7,13 +7,14 @@
 // run; nothing reaches data the person could not reach themselves.
 
 import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { canonicalCalls, type Msg, type PendingApproval } from "./agentLoop.ts";
+import { canonicalCalls, jsonbSafe, type Msg, type PendingApproval } from "./agentLoop.ts";
 import { approvalSummary, type ApprovalDisplay } from "./integrationTools.ts";
 import { sha256Hex } from "./googleOAuth.ts";
 import { copilotApprovalExpiresAt, type PanelMessage } from "./copilotSession.ts";
+import type { CopilotContextLike } from "./copilotTurn.ts";
 
 /** How the Copilot signs its steps, comments and notifications. */
-export const COPILOT_AGENT_NAME = "Clayware Copilot";
+export const COPILOT_AGENT_NAME = "Clay";
 
 export interface PersistedApproval { actionId: string; inputHash: string; summary: string }
 
@@ -32,6 +33,11 @@ export async function persistCopilotApproval(args: {
   messages: Msg[];
   turns: number;
   nudges: number;
+  /** The rest of the chat transcript the wait must keep (the turn's view
+   *  context and its limits' start): the decision that resumes the turn
+   *  carries none of it, and its approved calls must run against the
+   *  same Space's tools they were proposed from. */
+  keep?: Record<string, unknown>;
   displays: ApprovalDisplay[];
   integrationId: string | null;
   now?: Date;
@@ -41,9 +47,7 @@ export async function persistCopilotApproval(args: {
   const summary = approvalSummary(args.displays);
   const inputHash = await sha256Hex(canonicalCalls(pending.calls));
   // jsonb refuses NUL; tool output can carry it.
-  const transcript = JSON.parse(
-    JSON.stringify({ messages: args.messages, turns: args.turns, nudges: args.nudges, pending }).replace(/\\u0000/g, ""),
-  );
+  const transcript = jsonbSafe({ ...args.keep, messages: args.messages, turns: args.turns, nudges: args.nudges, pending });
   const { error: tErr } = await admin.from("agent_runs").update({ transcript }).eq("id", run.id);
   if (tErr) throw new Error(`経過を保存できませんでした: ${tErr.message}`);
   const { data: waiting } = await admin.from("agent_runs").update({ status: "awaiting_approval", summary })

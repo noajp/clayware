@@ -253,6 +253,16 @@ describe('auto-advance', () => {
     // e is already running, f is not open.
     expect(next).toEqual(['b']);
   });
+
+  it('never starts an Element whose verb only a person carries, even with an AI assigned', () => {
+    const next = advance.readyDownstream({
+      doneId: 'a',
+      edges: [edge('a', 'b'), edge('a', 'c')],
+      candidates: [cand('b', { humanOnly: true }), cand('c')],
+      statusOf: new Map(),
+    });
+    expect(next).toEqual(['c']);
+  });
 });
 
 describe('PC runner', () => {
