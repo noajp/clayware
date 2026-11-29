@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { claimViews, historyOf, type LedgerRow } from '@/Function/sustainment/ledger';
-import { approvalProgress, needsCheck, refusalKey, typeForRecord } from '@/ActivitySpace/sustainment/FunctionRecords';
+import { approvalProgress, needsCheck, refusalKey, typeForRecord, whoLine } from '@/ActivitySpace/sustainment/FunctionRecords';
 import type { FunctionDefinition } from '@/Function/sustainment/definition';
 
 // The screen reads the ledger with a copy of the tools' reading half
@@ -102,6 +102,14 @@ describe('a record\'s approval and its check, on the screen', () => {
     expect(first.next).toBe(2);
     expect(first.lines[0].done?.source).toBe('person');
     expect(approvalProgress(def, { type: 'other', steps: [] })).toBeNull();
+    // A record already definite waits on no step, even with steps undone.
+    expect(approvalProgress(def, { type: 'overtime', stage: 'confirmed', steps: [{ step: 1, at: 'x', source: 'person', agent: null, note: null }] })!.next).toBeNull();
+  });
+
+  it('names everyone a step lets confirm: the role and the named people', () => {
+    const t = (s: string, v?: Record<string, string>) => s.replace('{count}', v?.count ?? '');
+    expect(whoLine({ role: 'member', workers: 2, ai: false }, t)).toBe('Space members, 2 named people');
+    expect(whoLine({ role: null, workers: 0, ai: true }, t)).toBe('Anyone who may confirm (Clay when sure)');
   });
 
   it('marks a reading that left fields to check', () => {

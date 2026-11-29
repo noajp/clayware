@@ -40,7 +40,7 @@ export type StepLine = {
 /** Pure. A record's approval, step by step: who confirms each, which are
  *  done, and the next one — or null when its type has no approval (one
  *  confirmation makes it definite). */
-export function approvalProgress(def: FunctionDefinition, view: Pick<RecordView, 'type' | 'steps'>): { lines: StepLine[]; next: number | null } | null {
+export function approvalProgress(def: FunctionDefinition, view: Pick<RecordView, 'type' | 'steps'> & { stage?: Stage }): { lines: StepLine[]; next: number | null } | null {
   const approval = (def.approvals ?? []).find((a) => a.type === view.type);
   if (!approval || approval.steps.length === 0) return null;
   const done = new Map((view.steps ?? []).map((st) => [st.step, st]));
@@ -51,7 +51,9 @@ export function approvalProgress(def: FunctionDefinition, view: Pick<RecordView,
       done: d ? { at: d.at, source: d.source, agent: d.agent } : null,
     };
   });
-  const next = lines.find((l) => !l.done)?.n ?? null;
+  // A record already definite (confirmed before the approval had these
+  // steps, or under fewer) waits on no one, whatever is left undone.
+  const next = view.stage && view.stage !== 'claim' ? null : lines.find((l) => !l.done)?.n ?? null;
   return { lines, next };
 }
 
@@ -133,9 +135,13 @@ export function typeForRecord(types: TypeDef[], key: string | null, sample: Reco
 
 /** Pure. Who confirmed or cancelled a record, in one line. */
 /** Pure. Who confirms an approval step, in a few words. */
-function whoLine(l: StepLine, t: (s: string, v?: Record<string, string>) => string): string {
-  const who = l.role === 'owner' ? t('Space owners') : l.role === 'member' ? t('Space members')
-    : l.workers > 0 ? t('{count} named people', { count: String(l.workers) }) : t('Anyone who may confirm');
+export function whoLine(l: Pick<StepLine, 'role' | 'workers' | 'ai'>, t: (s: string, v?: Record<string, string>) => string): string {
+  // The ledger lets the role's members and the named people both confirm.
+  const parts = [
+    l.role === 'owner' ? t('Space owners') : l.role === 'member' ? t('Space members') : null,
+    l.workers > 0 ? t('{count} named people', { count: String(l.workers) }) : null,
+  ].filter(Boolean) as string[];
+  const who = parts.length ? parts.join(', ') : t('Anyone who may confirm');
   return l.ai ? `${who} ${t('(Clay when sure)')}` : who;
 }
 
@@ -144,7 +150,7 @@ function CheckChip() {
   const { t } = useI18n();
   return (
     <span className="ml-2 inline-flex h-[18px] items-center rounded-full border border-[var(--element-status-review)] px-1.5 align-middle text-[11px] text-[var(--element-status-review-text)]">
-      {t('Check')}
+      {t('Needs a check')}
     </span>
   );
 }
@@ -344,8 +350,8 @@ export function RecordPanel({ view, rows, def, busy, onConfirm, onCancel, onClos
                 </span>
                 <span className="shrink-0 text-muted-foreground">
                   {l.done ? `${actorLine(l.done.source as LedgerRow['source'], l.done.agent, t)} · ${formatElementDate(l.done.at) ?? ''}`
-                    : view.stage === 'reversed' ? '—'
-                    : l.n === approval.next ? t('Waiting') : t('Later')}
+                    : view.stage !== 'claim' ? '—'
+                    : l.n === approval.next ? t('Waiting') : t('Comes later')}
                 </span>
               </li>
             ))}

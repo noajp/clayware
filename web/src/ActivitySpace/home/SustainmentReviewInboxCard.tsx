@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo } from 'react';
+import { useEffect, useMemo } from 'react';
 import { Button } from '@/ui/button';
 import { useI18n } from '@/Function/i18n/I18nProvider';
 import { readDefinition } from '@/Function/sustainment/definition';
@@ -8,6 +8,8 @@ import { claimViews } from '@/Function/sustainment/ledger';
 import { useSustainmentFunctions } from '@/hooks/useSustainmentFunctions';
 import { useSustainmentRecordHome, useSustainmentRecords } from '@/hooks/useSustainmentRecords';
 import { RecordPanel, type RecordView } from '@/ActivitySpace/sustainment/FunctionRecords';
+import { getActiveSpaceId, setActiveSpaceId } from '@/Function/space/activeSpaceStore';
+import { markNotificationRead } from '@/hooks/notificationData';
 import { refreshInbox } from './useInbox';
 
 // A Sustainment record waiting on the person's step of its approval, opened
@@ -17,7 +19,9 @@ import { refreshInbox } from './useInbox';
 // it. The notification is only the knock: the ledger marks it read once the
 // step is confirmed or the claim cancelled.
 
-export function SustainmentReviewInboxCard({ recordId, title, onOpenFunction }: {
+export function SustainmentReviewInboxCard({ notificationId, isRead, recordId, title, onOpenFunction }: {
+  notificationId: string;
+  isRead: boolean;
   recordId: string;
   title: string;
   onOpenFunction: (sustainmentId: string, functionId: string) => void;
@@ -32,6 +36,14 @@ export function SustainmentReviewInboxCard({ recordId, title, onOpenFunction }: 
     [records.rows, recordId],
   );
   const def = fn ? readDefinition(fn.definition) : null;
+  // Nothing is left to do on a claim already confirmed, cancelled or
+  // restated (one the ledger's own marking misses, such as a draft over a
+  // row someone then corrected): it stops waiting on the person.
+  const settled = !!view && (view.stage !== 'claim' || !view.current);
+  useEffect(() => {
+    if (!settled || isRead) return;
+    void markNotificationRead(notificationId, true).then(refreshInbox).catch((e) => console.error(e));
+  }, [settled, isRead, notificationId]);
   const after = (work: Promise<void>) => work.then(() => { refreshInbox(); });
 
   return (
@@ -45,7 +57,12 @@ export function SustainmentReviewInboxCard({ recordId, title, onOpenFunction }: 
           <RecordPanel bare view={view} rows={records.rows} def={def} busy={records.busy}
             onConfirm={() => after(records.confirm(view.id))} onCancel={(note) => after(records.cancel(view.id, note))} />
           <div>
-            <Button type="button" variant="secondary" size="sm" onClick={() => onOpenFunction(fn.sustainment_id, fn.id)}>
+            <Button type="button" variant="secondary" size="sm" onClick={() => {
+              // The function lives in its own Space: open that Space first,
+              // as the Inbox holds notices from every Space.
+              if (home && home.activity_space_id !== getActiveSpaceId()) setActiveSpaceId(home.activity_space_id);
+              onOpenFunction(fn.sustainment_id, fn.id);
+            }}>
               {t('Open {name}', { name: fn.name })}
             </Button>
           </div>

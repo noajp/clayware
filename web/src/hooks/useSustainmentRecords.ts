@@ -83,7 +83,9 @@ export function useSustainmentRecords(functionId: string | null, enabled = true)
       if (!token) throw new Error('Sign in again to read a file.');
       const res = await fetch(`${supabaseProjectUrl}/functions/v1/clayware-api/sustainment-functions/${functionId}/intake-file`, {
         method: 'POST',
-        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+        // Named, so the record and the next step's notice say the app read
+        // it ("Clayware (API)"), as its confirm and cancel do.
+        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json', 'X-Clayware-Client': 'Clayware' },
         body: JSON.stringify({ intake, base64, name: file.name, ...(file.type ? { mimeType: file.type } : {}) }),
       });
       const body = (await res.json().catch(() => null)) as { data?: { id?: string | null }; error?: { message?: string } } | null;
@@ -126,10 +128,10 @@ export function useSustainmentRecordHome(recordId: string | null) {
     enabled: Boolean(userId && recordId),
     staleTime: 60_000,
     queryFn: async ({ signal }) => {
-      const { data, error } = await supabase.from('sustainment_records').select('function_id, sustainment_id')
+      const { data, error } = await supabase.from('sustainment_records').select('function_id, sustainment_id, activity_space_id')
         .eq('id', recordId!).abortSignal(signal).maybeSingle();
       if (error) throw error;
-      return (data as { function_id: string; sustainment_id: string } | null) ?? null;
+      return (data as { function_id: string; sustainment_id: string; activity_space_id: string } | null) ?? null;
     },
   });
   return { home: query.data ?? null, loading: query.isLoading, error: query.error };

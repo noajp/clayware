@@ -19,7 +19,7 @@ import {
 import type { FunctionPatch } from '@/hooks/useSustainmentFunctions';
 import type { SustainmentFunction } from '@/types/database';
 import { ReadFileControl } from './ReadFileControl';
-import { RecordPanel, RecordTable, typeForRecord, type RecordView } from './FunctionRecords';
+import { RecordPanel, RecordTable, typeForRecord, whoLine, type RecordView } from './FunctionRecords';
 import { SectionLines } from './SectionLines';
 
 // One function's page: its name and what it is for, then three tabs. To
@@ -229,9 +229,7 @@ export function FunctionPage({ fn, onUpdate, onRemove }: {
                         <li key={i}>
                           {st.label || t('Step {n}', { n: String(i + 1) })}
                           {' · '}
-                          {st.role === 'owner' ? t('Space owners') : st.role === 'member' ? t('Space members')
-                            : st.workers?.length ? t('{count} named people', { count: String(st.workers.length) }) : t('Anyone who may confirm')}
-                          {st.ai ? ` ${t('(Clay when sure)')}` : ''}
+                          {whoLine({ role: st.role ?? null, workers: st.workers?.length ?? 0, ai: !!st.ai }, t)}
                         </li>
                       ))}
                     </ol>
