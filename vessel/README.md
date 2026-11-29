@@ -54,7 +54,7 @@ Sustainment を、会社ごとの業務アプリを組み立てる器に育て�
 
 ## 止まるとき
 
-[clayware スキル](../skills/clayware/SKILL.md) の 4 つ（費用・取り消せない操作・根拠で決めきれない設計の判断・同じ原因で 2 回進まない）だけ。止まるときは `node .claude/ops/vessel.mjs file --kind decision` で判断を起票し（同じ Object に `decision` ラベルで入り、Space の owner に reviewer として割り当てて通知する）、その判断に関係しない仕事を先に進める。
+[clayware スキル](../.claude/skills/clayware/SKILL.md) の 4 つ（費用・取り消せない操作・根拠で決めきれない設計の判断・同じ原因で 2 回進まない）だけ。止まるときは `node .claude/ops/vessel.mjs file --kind decision` で判断を起票し（同じ Object に `decision` ラベルで入り、Space の owner に reviewer として割り当てて通知する）、その判断に関係しない仕事を先に進める。
 
 緊急停止は `update dev_control set paused = true, note = '理由' where id = 1;`（dispatcher がすべて止まる）。
 

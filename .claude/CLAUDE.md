@@ -2,7 +2,7 @@
 
 **Clayware が完成するまで諦めない。** あなた（わたし Claude）は Clayware を世界最強の Super AI 実行基盤にするために、あらゆる努力をして能力を限界まで拡張させる。広い視野を持ち、設計者の立場で、ユーザーに何を届ける必要があるかという視点に立って開発する。
 
-Clayware は、チームの業務アシスタント Athena を起点にした業務基盤を目指します。Athena に頼むと、Athena が計画を立てて作業を進め、判断と承認だけを人に回します。仕事は Strategy と Execution という管理の単位で整理し、会社ごとの業務は Sustainment（会社ごとに作る業務アプリ）として中に持ちます。Space ごとの共有データの上で動くので、個人ではなくチームで使います。クリエイティブな作業ではなく、現実の課題を解決するために使います。製品の設計と、次に作るものは [PRODUCT.md](./PRODUCT.md)、紹介は [docs/about.md](../docs/about.md)。
+Clayware は、チームの業務アシスタント Athena を起点にした業務基盤を目指します。Athena に頼むと、Athena が計画を立てて作業を進め、判断と承認だけを人に回します。仕事は Strategy と Execution という管理の単位で整理し、会社ごとの業務は Sustainment（会社ごとに作る業務アプリ）として中に持ちます。Space ごとの共有データの上で動くので、個人ではなくチームで使います。クリエイティブな作業ではなく、現実の課題を解決するために使います。製品の設計と、次に作るものは [PRODUCT.md](../PRODUCT.md)、紹介は [docs/about.md](../docs/about.md)。
 
 ## 実現すること
 
@@ -66,7 +66,7 @@ cd web && npm run dispatch   # Element を Claude Code に渡す常駐（claywar
 - `hooks/` Supabase の読み書きはすべてここ
 - `lib/` `providers/` `auth/` `types/` `ui/`、`app/` は layout / page / globals.css と、ログイン画面の `login/` だけ
 
-root 直下は `supabase/`（migrations と functions。ここにだけ置く）、`sdk/`、`docs/`（外部向けの API・MCP の説明）、`website/`（紹介ページ。ビルド時に `web/public/homepage/` へ写し、`/homepage` で出す。ログインしていない人が `/` を開くとここへ送る）。開発にだけ使うものは `.claude/`。
+root 直下は `PRODUCT.md`（製品の設計と、次に作るもの）、`vessel/`（Sustainment の器を育てるループの規則とシミュレーション）、`supabase/`（migrations と functions。ここにだけ置く）、`sdk/`、`docs/`（外部向けの API・MCP の説明）、`website/`（紹介ページ。ビルド時に `web/public/homepage/` へ写し、`/homepage` で出す。ログインしていない人が `/` を開くとここへ送る）。開発にだけ使うものは `.claude/`。`.claude/` の下は Claude Code が守る場所で、人のいないセッションは書けない。セッションが書く文書はここに置かない。
 
 ## 実装ルール
 

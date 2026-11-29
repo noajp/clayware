@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 //
-// The vessel loop's own writes to the board (.claude/vessel/README.md).
+// The vessel loop's own writes to the board (vessel/README.md).
 //
 // A simulation session files what it found, and the next simulation, as
 // Elements in the Object 'Sustainment — 器' of the dev Domain. A headless
