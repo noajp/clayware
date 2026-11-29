@@ -11,7 +11,7 @@ import { DetailPage, PageHead } from '@/Function/shared/PageHead';
 import { formatElementDate } from '@/Function/shared/dateUtils';
 import { ItemIcon } from '@/Function/shared/itemIcon/ItemIcon';
 import {
-  DEFINITION_SECTIONS, SECTION_META, publishGaps, readDefinition, withSection, type FunctionStatus,
+  DEFINITION_SECTIONS, SECTION_META, publishGaps, readDefinition, withSection, type DefinitionGap, type FunctionStatus,
 } from '@/Function/sustainment/definition';
 import type { FunctionPatch } from '@/hooks/useSustainmentFunctions';
 import type { SustainmentFunction } from '@/types/database';
@@ -36,7 +36,7 @@ export function FunctionPage({ fn, onUpdate, onRemove }: {
   const { t } = useI18n();
   const def = readDefinition(fn.definition);
   const draft = fn.status === 'draft';
-  const [gaps, setGaps] = useState<string[]>([]);
+  const [gaps, setGaps] = useState<DefinitionGap[]>([]);
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -97,7 +97,7 @@ export function FunctionPage({ fn, onUpdate, onRemove }: {
           {failure ?? (
             <>
               <p className="font-medium">{t('Not published yet. It still needs:')}</p>
-              <ul className="mt-1 list-disc pl-5">{gaps.map((g) => <li key={g}>{t(g)}</li>)}</ul>
+              <ul className="mt-1 list-disc pl-5">{gaps.map((g, i) => <li key={i}>{t(g.message, g.values)}</li>)}</ul>
             </>
           )}
         </div>
