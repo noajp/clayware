@@ -18,7 +18,7 @@ import { Button } from '@/ui/button';
 import { useI18n } from '@/Function/i18n/I18nProvider';
 import { appDialog } from '@/Function/shared/appDialogStore';
 import { SidebarRow } from '@/Function/shared/SidebarRow';
-import { Panel, PanelBody, PanelGroup, PanelHeader, PanelSearch, usePinned } from '@/Function/shared/PanelLayout';
+import { Panel, PanelBody, PanelGroup, PanelSearch, usePinned } from '@/Function/shared/PanelLayout';
 import { useCopilotConversation } from '@/AIP/ai/CopilotProvider';
 import type { AiSessionSummary } from '@/hooks/useAiConversations';
 import { RenameInput } from '@/Function/shared/RenameInput';
@@ -255,53 +255,14 @@ export function AiSidebar({ onOpen }: { onOpen: () => void }) {
 
   return (
     <Panel label={t('Clay')}>
-      <PanelHeader
-        title={t('Clay')}
-        actions={
-          <>
-            <Button
-              variant={searching ? 'secondary' : 'ghost'}
-              size="icon-xs"
-              aria-pressed={searching}
-              onClick={() => { setSearching((v) => !v); setQuery(''); }}
-              title={t('Search')}
-              aria-label={t('Search')}
-            >
-              <Search size={13} />
-            </Button>
-            <Button
-              variant="ghost"
-              size="icon-xs"
-              onClick={() => void addFolder()}
-              title={t('New folder')}
-              aria-label={t('New folder')}
-            >
-              <FolderPlus size={13} />
-            </Button>
-          </>
-        }
-      />
       <PanelBody>
-        <div className="mb-2 px-0.5">
-          <button
-            type="button"
-            onClick={() => startChat()}
-            className={`flex h-8 w-full items-center gap-2 rounded-[7px] border px-2.5 text-[13px] font-medium transition-colors ${
-              onFreshRootChat
-                ? 'border-[var(--border-default)] bg-sidebar-accent text-foreground'
-                : 'border-[var(--border-subtle)] bg-[var(--surface-well)] text-foreground/85 hover:border-[var(--border-default)] hover:bg-sidebar-accent/70 hover:text-foreground'
-            }`}
-          >
-            <SquarePen size={14} className="shrink-0 text-muted-foreground" />
-            <span className="truncate">{t('New conversation')}</span>
-          </button>
-        </div>
-
-        {searching && (
-          <div className="mb-2 px-0.5">
-            <PanelSearch value={query} onChange={setQuery} placeholder={t('Search conversations')} />
-          </div>
-        )}
+        {/* No title row: the list starts with the way to a new conversation. */}
+        <SidebarRow
+          active={onFreshRootChat}
+          icon={<Plus size={15} />}
+          label={t('New conversation')}
+          onClick={() => startChat()}
+        />
 
         {/* Pinned exists once something is pinned: an empty group is a heading about nothing. */}
         {pinnedSessions.length > 0 && (
@@ -318,32 +279,19 @@ export function AiSidebar({ onOpen }: { onOpen: () => void }) {
           </PanelGroup>
         )}
 
-        {/* Layer 1 + Layer 2: Folders with nested conversation trees */}
-        {folders.length > 0 && (
-          <div className="mt-3">
-            <div className="group/fsec flex h-7 items-center gap-1 pl-2 pr-1">
-              <button
-                type="button"
-                onClick={() => toggle(FOLDERS)}
-                aria-expanded={foldersSectionOpen}
-                className="flex min-w-0 items-center gap-1 rounded-md text-[12px] font-medium text-muted-foreground transition-colors hover:text-foreground"
-              >
-                <span className="truncate">{t('Folders')}</span>
-                <ChevronRight size={11} className={`shrink-0 transition-transform ${foldersSectionOpen ? 'rotate-90' : ''}`} />
-              </button>
-              <div className="flex-1" />
-              <button
-                type="button"
-                onClick={() => void addFolder()}
-                title={t('New folder')}
-                aria-label={t('New folder')}
-                className="flex size-5 items-center justify-center rounded-[5px] text-muted-foreground opacity-0 transition-opacity hover:bg-[var(--surface-strong)] hover:text-foreground group-hover/fsec:opacity-100 focus-visible:opacity-100"
-              >
-                <Plus size={12} />
-              </button>
-            </div>
-
-            {foldersSectionOpen && (
+        {/* Layer 1 + Layer 2: Folders with nested conversation trees. The
+            heading stays even with no folder: it holds the way to make one. */}
+        <PanelGroup
+          title={t('Folders')}
+          open={foldersSectionOpen}
+          onToggle={() => toggle(FOLDERS)}
+          actions={
+            <Button variant="ghost" size="icon-xs" onClick={() => void addFolder()} title={t('New folder')} aria-label={t('New folder')}
+              className="text-muted-foreground hover:text-foreground">
+              <FolderPlus size={14} />
+            </Button>
+          }
+        >
               <div className="flex flex-col gap-0.5">
                 {folders.map((folder) => {
                   const inside = shown.filter((s) => s.folder_id === folder.id && !pins.isPinned(s.id));
@@ -469,40 +417,53 @@ export function AiSidebar({ onOpen }: { onOpen: () => void }) {
                   );
                 })}
               </div>
-            )}
-          </div>
-        )}
+        </PanelGroup>
 
-        {/* Loose / Recent conversations — also a drop target to unfile from a folder */}
-        {(recent.length > 0 || draggedSessionId !== null) && (
-          <div
-            onDragOver={(e) => handleDragOverTarget(e, RECENT)}
-            onDragLeave={() => { if (dropTarget === RECENT) setDropTarget(null); }}
-            onDrop={(e) => handleDropOnTarget(e, null)}
-            className={`rounded-[7px] transition-colors ${dropTarget === RECENT ? 'bg-[var(--accent-subtle)]' : ''}`}
+        {/* The conversations in no folder, newest first — also a drop target
+            to take one out of a folder. Its heading holds search and a new
+            conversation. */}
+        <div
+          onDragOver={(e) => handleDragOverTarget(e, RECENT)}
+          onDragLeave={() => { if (dropTarget === RECENT) setDropTarget(null); }}
+          onDrop={(e) => handleDropOnTarget(e, null)}
+          className={`rounded-[7px] transition-colors ${dropTarget === RECENT ? 'bg-[var(--accent-subtle)]' : ''}`}
+        >
+          <PanelGroup
+            title={t('Conversations')}
+            open={q ? true : !closed.has(RECENT)}
+            onToggle={() => toggle(RECENT)}
+            actions={<>
+              <Button
+                variant={searching ? 'secondary' : 'ghost'}
+                size="icon-xs"
+                aria-pressed={searching}
+                onClick={() => { setSearching((v) => !v); setQuery(''); }}
+                title={t('Search conversations')}
+                aria-label={t('Search conversations')}
+                className="text-muted-foreground hover:text-foreground"
+              >
+                <Search size={13} />
+              </Button>
+              <Button variant="ghost" size="icon-xs" onClick={() => startChat()} title={t('New conversation')} aria-label={t('New conversation')}
+                className="text-muted-foreground hover:text-foreground">
+                <Plus size={14} />
+              </Button>
+            </>}
           >
-            <PanelGroup title={t('Recent')} open={q ? true : !closed.has(RECENT)} onToggle={() => toggle(RECENT)}>
-              {recent.map((s) => sessionRow(s, false))}
-              {recent.length === 0 && draggedSessionId !== null && (
-                <div className="px-2.5 py-2 text-[12px] text-muted-foreground/75">{t('Move to Recent')}</div>
-              )}
-            </PanelGroup>
-          </div>
-        )}
-
-        {!q && folders.length === 0 && sessions.length === 0 && (
-          <div className="mt-6 flex flex-col items-center gap-1.5 px-3 text-center">
-            <p className="text-[12px] text-muted-foreground/75">{t('No conversations yet')}</p>
-            <button
-              type="button"
-              onClick={() => void addFolder()}
-              className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-[12px] text-muted-foreground transition-colors hover:bg-sidebar-accent/60 hover:text-foreground"
-            >
-              <FolderPlus size={12} />
-              <span>{t('New folder')}</span>
-            </button>
-          </div>
-        )}
+            {searching && (
+              <div className="px-0.5 pb-1">
+                <PanelSearch value={query} onChange={setQuery} placeholder={t('Search conversations')} />
+              </div>
+            )}
+            {recent.map((s) => sessionRow(s, false))}
+            {recent.length === 0 && draggedSessionId !== null && (
+              <div className="px-2.5 py-2 text-[12px] text-muted-foreground/75">{t('Move to Recent')}</div>
+            )}
+            {!q && sessions.length === 0 && (
+              <p className="px-2.5 py-2 text-[12px] text-muted-foreground/75">{t('No conversations yet')}</p>
+            )}
+          </PanelGroup>
+        </div>
 
         {q && shown.length === 0 && (
           <p className="px-2.5 py-6 text-center text-[12px] text-muted-foreground">{t('No results.')}</p>

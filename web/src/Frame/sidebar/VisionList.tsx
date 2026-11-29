@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { MoreHorizontal, Plus } from '@/ui/icons';
 import { NavStrategyIcon, NavStrategyModeIcon } from '@/Frame/sidebar/NavIcons';
 import { useI18n } from '@/Function/i18n/I18nProvider';
@@ -20,13 +20,15 @@ import { deleteVision, updateVision, useMyVisionRoles, useVisions } from '@/hook
  * opens the Portfolios it holds. Its owners and admins rename it from
  * "…"; its owners delete it (refused while it holds Portfolios).
  */
-export function VisionList({ activeView, visionId, onOpenVision, onOpenPortfolios, onCreate }: {
+export function VisionList({ activeView, visionId, onOpenVision, onOpenPortfolios, onCreate, actions }: {
   activeView: string;
   /** The Vision the open screen is in; null for the Space's first. */
   visionId: string | null;
   onOpenVision: (id: string) => void;
   onOpenPortfolios: (id: string) => void;
   onCreate: () => void;
+  /** The heading's own buttons. */
+  actions?: ReactNode;
 }) {
   const { t } = useI18n();
   const { data: visions, loading } = useVisions();
@@ -40,7 +42,7 @@ export function VisionList({ activeView, visionId, onOpenVision, onOpenPortfolio
   });
 
   return (
-    <SidebarFold id="strategy-visions" label={t('Your Strategy')}>
+    <SidebarFold id="strategy-visions" label={t('Your Strategy')} actions={actions}>
       {visions.map((v) => {
         const open = !folded.has(v.id);
         const role = roles.get(v.id);

@@ -26,6 +26,7 @@ import { useStrategies } from '@/hooks/strategyData';
 import { CopilotMessageView, AttachmentChips } from './CopilotMessages';
 import { ATTACH_ACCEPT, AttachError, MAX_FILES, MAX_PDF_BYTES, readAttachment } from './copilotFiles';
 import { ClaywareFilePicker } from './ClaywareFilePicker';
+import { CopilotFolderPicker } from './CopilotFolderPicker';
 import { useClayMood, useCopilotConversation } from './CopilotProvider';
 import { CredentialChatHint } from '@/AIP/connectors/CredentialChatHint';
 import { getActiveSpaceId, useActiveSpaceId } from '@/Function/space/activeSpaceStore';
@@ -157,7 +158,6 @@ export function ClaywareCopilotPanel({ open, onOpenChange, subject = null, varia
     library,
     sessionId,
     draftFolderId,
-    setDraftFolderId,
   } = useCopilotConversation();
   const activeSession = sessionId ? library.sessions.find((s) => s.id === sessionId) ?? null : null;
   const activeSessionTitle = activeSession?.title || null;
@@ -349,12 +349,21 @@ export function ClaywareCopilotPanel({ open, onOpenChange, subject = null, varia
       onDragOver={(e) => { if (e.dataTransfer.types.includes('Files')) { e.preventDefault(); setDragging(true); } }}
       onDragLeave={() => setDragging(false)}
       onDrop={(e) => { if (e.dataTransfer.files.length) { e.preventDefault(); setDragging(false); void addFiles(e.dataTransfer.files); } }}
-      className={`flex flex-col rounded-[16px] border transition-colors focus-within:border-[var(--accent-default)]/55 ${
+      className={`flex flex-col ${page ? 'rounded-[22px] bg-[var(--surface-muted)] p-1.5 dark:bg-[var(--surface-rail)]' : ''} ${centeredEmptyPage ? 'w-full' : column}`}
+    >
+      {/* The page's composer says which folder the conversation is kept in. */}
+      {page && (
+        <div className="flex min-w-0 items-center px-0.5 pb-1.5">
+          <CopilotFolderPicker />
+        </div>
+      )}
+      <div className={`flex flex-col border transition-colors focus-within:border-[var(--accent-default)]/55 ${page ? 'rounded-[17px]' : 'rounded-[16px]'} ${
         dragging
           ? 'border-[var(--accent-default)] bg-[var(--accent-subtle)]'
-          : 'border-[var(--border-default)] bg-[var(--surface-muted)]/65 focus-within:bg-[var(--surface-raised)] dark:bg-[var(--surface-rail)] dark:focus-within:bg-[var(--surface-rail)]'
-      } ${centeredEmptyPage ? 'w-full' : column}`}
-    >
+          : page
+            ? 'border-[var(--border-subtle)] bg-card'
+            : 'border-[var(--border-default)] bg-[var(--surface-muted)]/65 focus-within:bg-[var(--surface-raised)] dark:bg-[var(--surface-rail)] dark:focus-within:bg-[var(--surface-rail)]'
+      }`}>
       {files.length > 0 && (
         <div className="flex px-3.5 pt-3">
           <AttachmentChips files={files} align="start" onRemove={(i) => setFiles((prev) => prev.filter((_, k) => k !== i))} />
@@ -416,18 +425,19 @@ export function ClaywareCopilotPanel({ open, onOpenChange, subject = null, varia
               disabled={!canSend}
               title={t('Send (Enter)')}
               aria-label={t('Send')}
-              className={`flex size-7 items-center justify-center rounded-full transition-colors ${
+              className={`flex ${page ? 'size-8' : 'size-7'} items-center justify-center rounded-full transition-colors ${
                 canSend
                   ? 'bg-[var(--accent-default)] text-primary-foreground hover:bg-[var(--accent-hover)]'
                   : 'bg-[var(--surface-strong)] text-muted-foreground/60 cursor-not-allowed'
               }`}
             >
-              <ArrowUp size={15} />
+              <ArrowUp size={page ? 16 : 15} />
             </button>
           )}
         </div>
       </div>
       {fileError && <span role="alert" className="truncate px-4 pb-2.5 text-[11.5px] text-[var(--status-danger)]" title={fileError}>{fileError}</span>}
+      </div>
     </form>
   );
 
@@ -468,20 +478,6 @@ export function ClaywareCopilotPanel({ open, onOpenChange, subject = null, varia
             )}
             <span className="truncate font-medium text-foreground">{activeSessionTitle || t('New conversation')}</span>
           </div>
-        ) : activeFolder ? (
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--surface-well)] py-0.5 pl-2.5 pr-1.5 text-[12px] text-muted-foreground">
-            <FolderIcon size={12} className="shrink-0 text-[var(--accent-text)]" />
-            <span className="max-w-44 truncate text-foreground/85">{activeFolder.name}</span>
-            <button
-              type="button"
-              onClick={() => setDraftFolderId(null)}
-              aria-label={t('No folder')}
-              title={t('No folder')}
-              className="flex size-4 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-[var(--surface-strong)] hover:text-foreground"
-            >
-              <X size={11} />
-            </button>
-          </span>
         ) : null}
         {subject?.kind === 'slides' && (
           <span className="inline-flex h-5 items-center rounded-[5px] bg-[var(--surface-muted)] px-1.5 text-[11px] font-medium text-muted-foreground">

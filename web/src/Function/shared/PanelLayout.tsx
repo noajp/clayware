@@ -39,24 +39,28 @@ export function PanelBody({ children }: { children: ReactNode }) {
   return <div className="min-h-0 flex-1 overflow-y-auto px-1.5 pb-3 pt-1.5">{children}</div>;
 }
 
-/** A group in the body: its name (a fold toggle) and, on hover, its "…". */
-export function PanelGroup({ title, open, onToggle, menu, children }: {
+/** A group in the body: its name (a fold toggle), its own buttons at the
+ *  right ("+" to add to it), and, on hover, its "…". */
+export function PanelGroup({ title, open, onToggle, menu, actions, children }: {
   title: string;
   open: boolean;
   onToggle: () => void;
   /** The group's "…" items. */
   menu?: { label: string; onSelect: () => void }[];
+  /** Buttons that stay in the heading's right end. */
+  actions?: ReactNode;
   children: ReactNode;
 }) {
   return (
     <div className="mt-3">
       <div className="group/panel-group flex h-7 items-center gap-1 pl-2 pr-1">
         <button type="button" onClick={onToggle} aria-expanded={open}
-          className="flex min-w-0 items-center gap-1 rounded-md text-[12px] font-medium text-muted-foreground transition-colors hover:text-foreground">
+          className="flex h-7 min-w-0 items-center gap-1 rounded-md text-[12px] font-medium text-muted-foreground transition-colors hover:text-foreground">
           <span className="truncate">{title}</span>
           <ChevronRight size={11} className={`shrink-0 transition-transform ${open ? 'rotate-90' : ''}`} />
         </button>
         <div className="flex-1" />
+        {actions && <div className="flex shrink-0 items-center gap-0.5">{actions}</div>}
         {menu && menu.length > 0 && (
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
