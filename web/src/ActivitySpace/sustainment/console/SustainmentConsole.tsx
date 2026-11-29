@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Button } from '@/ui/button';
 import { Box, Plus } from '@/ui/icons';
 import { useI18n } from '@/Function/i18n/I18nProvider';
@@ -30,23 +30,27 @@ type Mode = { kind: 'view' } | { kind: 'new-sustainment' } | { kind: 'new-functi
 
 interface FnDef { fn: SustainmentFunction; def: FunctionDefinition }
 
-export function SustainmentConsole({ sustainmentId, startAdding = false, onSelectSustainment, onOpenFunction }: {
+export function SustainmentConsole({ sustainmentId, startAdding = false, onStarted, onSelectSustainment, onOpenFunction }: {
   /** The Sustainment being built; null opens on making a new one. */
   sustainmentId: string | null;
   /** Open on adding a function to it (its page's "Add function"). */
   startAdding?: boolean;
+  /** The one-time "start adding" request was taken: clear it, so a reload
+   *  or going back does not open the form again. */
+  onStarted?: () => void;
   onSelectSustainment: (id: string | null) => void;
   /** Open a function on its own page (its records and its definition). */
   onOpenFunction: (sustainmentId: string, functionId: string) => void;
 }) {
   const { t } = useI18n();
-  const { data: sustainments, loading, createSustainment } = useSustainments();
+  const { data: sustainments, loading, error, createSustainment } = useSustainments();
   const sustainment = sustainmentId ? sustainments.find((s) => s.id === sustainmentId) ?? null : null;
   const functions = useSustainmentFunctions(sustainment?.id ?? null);
   const [part, setPart] = useState<Part>('functions');
   const [mode, setMode] = useState<Mode>(startAdding && sustainmentId ? { kind: 'new-function' } : { kind: 'view' });
+  useEffect(() => { if (startAdding) onStarted?.(); }, [startAdding, onStarted]);
   // With no Sustainment picked (the rail's "+"), the console opens on making one.
-  const making = mode.kind === 'new-sustainment' || (!sustainment && !loading);
+  const making = !error && (mode.kind === 'new-sustainment' || (!sustainment && !loading));
   const defs: FnDef[] = functions.data.map((fn) => ({ fn, def: readDefinition(fn.definition) }));
   const count = (p: Part) => p === 'functions' ? defs.length
     : defs.reduce((n, d) => n + (p === 'types' ? d.def.types.length : p === 'norms' ? d.def.norms.length
@@ -60,18 +64,21 @@ export function SustainmentConsole({ sustainmentId, startAdding = false, onSelec
   ];
 
   let body: ReactNode;
-  if (making) {
+  if (error && !sustainment) {
+    body = <p role="alert" className="text-[13px] text-[var(--status-danger)]">{t('Could not load the Sustainments. Try again.')}</p>;
+  } else if (making) {
     body = (
       <NewSustainmentFlow onCreate={createSustainment}
         onCreated={(row) => { setMode({ kind: 'view' }); setPart('functions'); onSelectSustainment(row.id); }}
-        onCancel={() => { setMode({ kind: 'view' }); if (!sustainment && sustainments[0]) onSelectSustainment(sustainments[0].id); }} />
+        onCancel={sustainment || sustainments[0] ? () => { setMode({ kind: 'view' }); if (!sustainment && sustainments[0]) onSelectSustainment(sustainments[0].id); } : undefined} />
     );
   } else if (!sustainment) {
     body = null;
   } else if (mode.kind === 'new-function') {
     body = (
       <NewFunctionFlow sustainment={sustainment} existing={functions.data} onCreate={functions.createFunction}
-        onCreated={() => { setMode({ kind: 'view' }); setPart('functions'); }}
+        // A new function opens on its own page, where its definition is written.
+        onCreated={(row) => onOpenFunction(sustainment.id, row.id)}
         onCancel={() => setMode({ kind: 'view' })} />
     );
   } else {

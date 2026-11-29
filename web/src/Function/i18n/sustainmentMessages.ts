@@ -117,6 +117,7 @@ const SUSTAINMENT_MESSAGES: Record<string, Row> = {
   'This function changed after you opened it. It has been read again; make your change once more.': ['開いたあとに、この機能が変わりました。読み直したので、もう一度変更してください。', '연 뒤에 이 기능이 바뀌었습니다. 다시 읽어 왔으니 한 번 더 변경하세요.', 'Cette fonction a changé depuis son ouverture. Elle a été relue ; refaites votre modification.', 'Esta función cambió después de abrirla. Se ha vuelto a leer; haz tu cambio otra vez.'],
   'Pick a business template, or Blank.': ['業務の型か「空の状態から」を選んでください。', '업무 템플릿이나 “빈 상태로”를 고르세요.', 'Choisissez un modèle métier, ou Vierge.', 'Elige una plantilla de negocio o En blanco.'],
   'A name is required.': ['名前を入れてください。', '이름을 입력하세요.', 'Un nom est requis.', 'Se necesita un nombre.'],
+  'Could not load the Sustainments. Try again.': ['Sustainment を読み込めませんでした。もう一度お試しください。', 'Sustainment를 불러오지 못했습니다. 다시 시도하세요.', 'Impossible de charger les Sustainments. Réessayez.', 'No se pudieron cargar los Sustainments. Inténtalo de nuevo.'],
   'Published': ['公開中', '공개됨', 'Publiée', 'Publicada'],
   'Publish': ['公開', '공개', 'Publier', 'Publicar'],
   'Edit as draft': ['下書きに戻して編集', '초안으로 되돌려 편집', 'Modifier en brouillon', 'Editar como borrador'],

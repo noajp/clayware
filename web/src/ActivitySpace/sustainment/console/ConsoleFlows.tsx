@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Button } from '@/ui/button';
 import { Input } from '@/ui/input';
 import { Textarea } from '@/ui/textarea';
-import { Check, Plus } from '@/ui/icons';
+import { Box, Check, Plus } from '@/ui/icons';
 import { useI18n } from '@/Function/i18n/I18nProvider';
 import { IconPicker } from '@/Function/shared/itemIcon/IconPicker';
 import { ItemIcon } from '@/Function/shared/itemIcon/ItemIcon';
@@ -82,7 +82,8 @@ function inputProblem(template: unknown, name: string): string | null {
 export function NewSustainmentFlow({ onCreate, onCreated, onCancel }: {
   onCreate: (input: NewSustainmentInput) => Promise<Sustainment>;
   onCreated: (row: Sustainment) => void;
-  onCancel: () => void;
+  /** Back to the Sustainment being built; absent when there is none yet. */
+  onCancel?: () => void;
 }) {
   const { t, locale } = useI18n();
   const [step, setStep] = useState<Step>('input');
@@ -226,7 +227,7 @@ export function NewSustainmentFlow({ onCreate, onCreated, onCancel }: {
       {error && <p role="alert" className="mt-3 text-[13px] text-[var(--status-danger)]">{error}</p>}
       <div className="mt-4 flex gap-2">
         <Button type="submit" variant="primary" size="sm">{t('Check')}</Button>
-        <Button type="button" variant="ghost" size="sm" onClick={onCancel}>{t('Cancel')}</Button>
+        {onCancel && <Button type="button" variant="ghost" size="sm" onClick={onCancel}>{t('Cancel')}</Button>}
       </div>
     </form>
   );
@@ -244,6 +245,7 @@ export function NewFunctionFlow({ sustainment, existing, onCreate, onCreated, on
   const [template, setTemplate] = useState<FunctionTemplate | null | undefined>(undefined);
   const [name, setName] = useState('');
   const [intent, setIntent] = useState('');
+  const [icon, setIcon] = useState<string | null>(null);
   const [differences, setDifferences] = useState('');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -254,6 +256,9 @@ export function NewFunctionFlow({ sustainment, existing, onCreate, onCreated, on
   const choose = (tpl: FunctionTemplate | null) => {
     setError(null);
     setTemplate(tpl);
+    setIcon(tpl?.icon ?? null);
+    // What differs is said against a template; blank has none to differ from.
+    if (!tpl) setDifferences('');
     setName(tpl ? say(tpl.name, locale) : '');
     setIntent(tpl ? say(tpl.intent, locale) : '');
   };
@@ -262,7 +267,7 @@ export function NewFunctionFlow({ sustainment, existing, onCreate, onCreated, on
     setSaving(true);
     setError(null);
     try {
-      const row = await onCreate({ name: name.trim(), icon: template?.icon ?? null, templateKey: template?.key ?? null, differences, definition: def });
+      const row = await onCreate({ name: name.trim(), icon, templateKey: template?.key ?? null, differences: template ? differences : '', definition: def });
       onCreated(row);
     } catch (e) {
       const detail = e instanceof Error ? e.message : (e as { message?: string } | null)?.message;
@@ -313,11 +318,22 @@ export function NewFunctionFlow({ sustainment, existing, onCreate, onCreated, on
       </ul>
       {template !== undefined && (
         <div className="mt-4 grid gap-3">
-          <label className="block">
-            <span className="mb-1.5 block text-[12px] font-medium text-muted-foreground">{t('Function name')}</span>
-            <Input value={name} onChange={(e) => setName(e.target.value)} placeholder={t('e.g. Invoicing, Expenses')}
-              className="h-8 text-[13px] md:text-[13px]" />
-          </label>
+          <div className="flex items-end gap-2">
+            <div>
+              <div className="mb-1.5 text-[12px] font-medium text-muted-foreground">{t('Icon')}</div>
+              <IconPicker value={{ icon, color: null }} onChange={(next) => setIcon(next.icon)} defaultIcon={<Box size={16} />}>
+                <button type="button" aria-label={t('Change icon')} title={t('Change icon')}
+                  className="flex size-8 items-center justify-center rounded-md border border-[var(--border-subtle)] text-muted-foreground transition-colors hover:bg-[var(--surface-strong)] hover:text-foreground">
+                  <ItemIcon icon={icon} size={16} fallback={<Box size={16} />} />
+                </button>
+              </IconPicker>
+            </div>
+            <label className="min-w-0 flex-1">
+              <span className="mb-1.5 block text-[12px] font-medium text-muted-foreground">{t('Function name')}</span>
+              <Input value={name} onChange={(e) => setName(e.target.value)} placeholder={t('e.g. Invoicing, Expenses')}
+                className="h-8 text-[13px] md:text-[13px]" />
+            </label>
+          </div>
           <label className="block">
             <span className="mb-1.5 block text-[12px] font-medium text-muted-foreground">{t('What it is for')}</span>
             <Textarea value={intent} rows={2} onChange={(e) => setIntent(e.target.value)} placeholder={t('Who uses it, and what must always be right')} />

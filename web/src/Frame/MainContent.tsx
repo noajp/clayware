@@ -118,6 +118,7 @@ export function MainContent({ activeActivity, navigation, onNavigate, onViewChan
           {activeActivity === 'sustainment-console' && (
             <SustainmentConsole key={navigation.sustainmentId ?? 'new'} sustainmentId={navigation.sustainmentId ?? null}
               startAdding={!!navigation.sustainmentAddFunction}
+              onStarted={() => onNavigate({ sustainmentAddFunction: false })}
               onSelectSustainment={(id) => onNavigate({ sustainmentId: id, sustainmentFunctionId: null, sustainmentAddFunction: false })}
               onOpenFunction={(sid, fid) => { onNavigate({ sustainmentId: sid, sustainmentFunctionId: fid, sustainmentAddFunction: false }); onViewChange?.('sustainment'); }} />
           )}

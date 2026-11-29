@@ -83,6 +83,10 @@ export function useSustainmentFunctions(sustainmentId: string | null) {
   // write over that change, and a published function is never rewritten
   // in place.
   const update = useMutation({
+    // One at a time: each write is checked against the row the one before
+    // it left (its onSuccess puts the saved row, with its new updated_at,
+    // in the cache), so two quick edits do not refuse each other.
+    scope: { id: `sustainment-function-update:${sustainmentId ?? ''}` },
     mutationFn: async ({ id, patch }: { id: string; patch: FunctionPatch }): Promise<SustainmentFunction | null> => {
       const { status, definition, ...rest } = patch;
       const row = {
@@ -96,10 +100,13 @@ export function useSustainmentFunctions(sustainmentId: string | null) {
       if (read?.updated_at) q = q.eq('updated_at', read.updated_at);
       if (content) q = q.eq('status', 'draft');
       const { data: rows, error } = await q.select('*');
-      if (error) throw error;
+      // A write the row's policy refuses (a member publishing), as the tools say it.
+      if (error) throw (error as { code?: string }).code === '42501' ? new Error(NOT_ALLOWED) : error;
       if (rows?.length) return rows[0] as SustainmentFunction;
-      const { data: now } = await supabase.from('sustainment_functions').select('updated_at, status').eq('id', id).maybeSingle();
-      if (read && now && (now.updated_at !== read.updated_at || now.status !== read.status)) throw new Error(CHANGED_MEANWHILE);
+      // Only updated_at tells: the cached row already carries this write's
+      // optimistic status, and every change, status included, moves it.
+      const { data: now } = await supabase.from('sustainment_functions').select('updated_at').eq('id', id).maybeSingle();
+      if (read && now && now.updated_at !== read.updated_at) throw new Error(CHANGED_MEANWHILE);
       assertChanged(rows);
       throw new Error(NOT_ALLOWED);
     },
