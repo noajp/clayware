@@ -185,7 +185,7 @@ export function lazyBinding(
 }
 
 /** The refusal a Drive call meets when its connection holds no usable
- *  token: worded so isAuthFailure reads it as the credential's state. */
+ *  token: worded so isCredentialRefusal reads it as the credential's state. */
 export const DRIVE_SIGNED_OUT = "Google Drive: 認証に失敗しました（Google へのサインインが切れています。接続し直すと使えます）";
 
 /** A Drive binding: Drive sends the secret as a bearer token, so a

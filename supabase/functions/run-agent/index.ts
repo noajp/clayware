@@ -62,7 +62,7 @@ import { resolveElementIdTraced, runBoardTool, updateElementById, errorMessage, 
 import { runStrategyTool } from "../_shared/strategyTools.ts";
 import { AGENT_MODELS, DEFAULT_AGENT_MODEL, costAt, costOf, type ModelUsage } from "../_shared/aiPricing.ts";
 import {
-  McpSession, HTTP_REQUEST_SCHEMA, isAuthFailure, isSafeEndpoint, pointsAtClayware, resolveCredential, type IntegrationRow,
+  McpSession, HTTP_REQUEST_SCHEMA, isAuthFailure, isCredentialRefusal, isSafeEndpoint, pointsAtClayware, resolveCredential, type IntegrationRow,
 } from "../_shared/integrationClient.ts";
 import { isGoogleDriveRow } from "../_shared/googleOAuth.ts";
 import { fetchPull, githubTokens, pullUrlsIn, upsertCodeChange, withGithubToken, type GithubPull, type PullRef } from "../_shared/github.ts";
@@ -1787,8 +1787,10 @@ async function execute(a: ExecArgs): Promise<void> {
         }
       }
     }
-    if (!r.replayed && r.isError && isAuthFailure(r.text)) {
-      // A credential refused at call time is the connection's state,
+    if (!r.replayed && r.isError && isCredentialRefusal(r.text)) {
+      // A credential refused at call time (isCredentialRefusal: never a
+      // bare 403 — scope, share, quota or rate limit — that a new
+      // sign-in or credential cannot fix) is the connection's state,
       // not just this call's: record it on the row (assembly does the
       // same for its own refusals) and raise the capture need from
       // that fact — later calls to this connection fail the same way
