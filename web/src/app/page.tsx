@@ -540,7 +540,8 @@ function WorkspaceContent({
   // drawer open, so the place's list can be chosen from next.
   // Clay (the Agent's chat) and Inbox are whole screens: their own list
   // stands where the sidebar would.
-  const sidebarless = activeTab.activeView === 'ai' || activeTab.activeView === 'inbox';
+  // The Sustainment console lists the vessel's parts on its own left.
+  const sidebarless = activeTab.activeView === 'ai' || activeTab.activeView === 'inbox' || activeTab.activeView === 'sustainment-console';
   const handleRailSelect = (section: RailSection) => {
     // Clay opens the Agent's chat in one press, even from its own place
     // (Inbox, My Elements, Calendar).
@@ -556,6 +557,11 @@ function WorkspaceContent({
   const handleOpenSustainment = (id: string) => {
     setActiveNavigation({ sustainmentId: id, sustainmentFunctionId: null });
     setActiveView('sustainment');
+  };
+  // The rail's "+" opens the console on making a new Sustainment.
+  const handleCreateSustainment = () => {
+    setActiveNavigation({ sustainmentId: null, sustainmentFunctionId: null, sustainmentAddFunction: false });
+    setActiveView('sustainment-console');
   };
 
   // Item opens get a tab of their own (tabState.ts): a followed Object,
@@ -913,7 +919,7 @@ function WorkspaceContent({
             On a phone it shows with the drawer, above the scrim. */}
         <ModeRail active={railSectionOf(activeTab.activeView)} onSelect={handleRailSelect}
           activeView={activeTab.activeView} sustainmentId={activeTab.navigation.sustainmentId ?? null}
-          onOpenSustainment={handleOpenSustainment}
+          onOpenSustainment={handleOpenSustainment} onCreateSustainment={handleCreateSustainment}
           onOpenView={handleSidebarViewChange} onSettings={handleOpenSettings}
           className={sidebarCollapsed && sidebarOverlay ? 'relative z-50' : 'max-md:hidden'} />
 

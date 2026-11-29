@@ -49,6 +49,7 @@ export type ViewId =
   | 'profile'
   | 'account'
   | 'sustainment'
+  | 'sustainment-console'
   | 'ai';
 
 export interface ViewMeta {
@@ -81,6 +82,7 @@ export const VIEW_REGISTRY: Record<ViewId, ViewMeta> = {
   profile:       { label: 'Profile', icon: NavTeamsIcon },
   account:       { label: 'Account' },
   sustainment:   { label: 'Sustainment', icon: NavDomainIcon },
+  'sustainment-console': { label: 'Sustainment console', icon: NavDomainIcon },
   ai:            { label: 'Agent',       icon: NavAiIcon },
 };
 

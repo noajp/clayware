@@ -1,6 +1,5 @@
 'use client';
 
-import { useState } from 'react';
 import { Button } from '@/ui/button';
 import { HoverGroup, ListItem } from '@/ui/list-item';
 import { Box, Plus } from '@/ui/icons';
@@ -12,30 +11,31 @@ import { readDefinition } from '@/Function/sustainment/definition';
 import { useSustainmentFunctions } from '@/hooks/useSustainmentFunctions';
 import { useSustainments } from '@/hooks/useSustainments';
 import type { Sustainment } from '@/types/database';
-import { AddFunctionDialog } from './AddFunctionDialog';
 import { FunctionPage, FunctionStatusMark } from './FunctionPage';
 
 // A Sustainment's screen, opened from its button on the ModeRail. Its own
 // page says what it is for and lists its functions (billing, expenses …),
 // each a draft or published; a function opens on its own page, where its
-// definition is read and edited.
+// definition is read and edited. Functions are added in the Sustainment
+// console, opened on that Sustainment.
 
 /** No icon: the name's first letter, sized to the icon's box. */
 function Initial({ sustainment, size }: { sustainment: Sustainment; size: number }) {
   return <span className="font-semibold leading-none" style={{ fontSize: Math.round(size * 0.8) }}>{Array.from(sustainment.name.trim())[0] ?? ''}</span>;
 }
 
-export function SustainmentView({ sustainmentId, functionId, onOpenFunction }: {
+export function SustainmentView({ sustainmentId, functionId, onOpenFunction, onAddFunction }: {
   sustainmentId: string | null;
   /** The function shown, or null for the Sustainment's own page. */
   functionId: string | null;
   onOpenFunction: (id: string | null) => void;
+  /** Open the console on adding a function to this Sustainment. */
+  onAddFunction: () => void;
 }) {
   const { t } = useI18n();
   const { data: sustainments, loading, error, updateSustainment } = useSustainments();
   const sustainment = sustainmentId ? sustainments.find((s) => s.id === sustainmentId) ?? null : null;
   const functions = useSustainmentFunctions(sustainment?.id ?? null);
-  const [adding, setAdding] = useState(false);
 
   if (!sustainment) {
     if (loading) return null;
@@ -62,7 +62,7 @@ export function SustainmentView({ sustainmentId, functionId, onOpenFunction }: {
       ]}>
         <div className="flex-1 overflow-auto">
           <FunctionPage key={fn.id} fn={fn}
-            onUpdate={(patch) => functions.updateFunction({ id: fn.id, patch })}
+            onUpdate={async (patch) => { await functions.updateFunction({ id: fn.id, patch }); }}
             onRemove={async () => { await functions.removeFunction(fn.id); onOpenFunction(null); }} />
         </div>
       </MainIsland>
@@ -74,7 +74,7 @@ export function SustainmentView({ sustainmentId, functionId, onOpenFunction }: {
     .catch((e) => { throw new Error(t(e instanceof Error ? e.message : "Couldn't save")); });
 
   const addButton = (
-    <Button type="button" variant="ghost" size="sm" onClick={() => setAdding(true)}>
+    <Button type="button" variant="ghost" size="sm" onClick={onAddFunction}>
       <Plus size={14} />{t('Add function')}
     </Button>
   );
@@ -98,7 +98,7 @@ export function SustainmentView({ sustainmentId, functionId, onOpenFunction }: {
                 <p className="max-w-[52ch] text-[13px] leading-[20px] text-muted-foreground">
                   {t('A function is one job this Sustainment does, such as invoicing or expenses. Start from a template and change what differs for your company.')}
                 </p>
-                <Button type="button" variant="primary" size="sm" onClick={() => setAdding(true)}>
+                <Button type="button" variant="primary" size="sm" onClick={onAddFunction}>
                   <Plus size={14} />{t('Add function')}
                 </Button>
               </div>
@@ -119,10 +119,6 @@ export function SustainmentView({ sustainmentId, functionId, onOpenFunction }: {
           </PageSection>
         </DetailPage>
       </div>
-      {adding && <AddFunctionDialog
-        existingKeys={new Set(functions.data.map((f) => f.template_key).filter((k): k is string => !!k))}
-        onClose={() => setAdding(false)} onCreate={functions.createFunction}
-        onCreated={(row) => { setAdding(false); onOpenFunction(row.id); }} />}
     </MainIsland>
   );
 }
