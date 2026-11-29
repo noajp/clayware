@@ -12,11 +12,16 @@ import { ButtonAppearanceProvider } from '@/ui/button';
 // app's sidebar stays the Workspace on every screen; this column is the tool's.
 
 /** The open tool's list, or nothing for the Workspace and personal pages. */
-export function ModePanel({ activeView, onNavigate, onViewChange }: {
+export function ModePanel({ activeView, onNavigate, onViewChange, drawer = false, drawerOpen = false, onCloseDrawer }: {
   activeView: string;
   navigation: NavigationState;
   onNavigate: (nav: Partial<NavigationState>) => void;
   onViewChange: (view: string) => void;
+  /** A phone's width: Clay's list leaves the chat its whole width and opens
+   *  over it as the drawer, beside the rail. */
+  drawer?: boolean;
+  drawerOpen?: boolean;
+  onCloseDrawer?: () => void;
 }) {
   const mode = railModeOf(activeView);
 
@@ -31,7 +36,7 @@ export function ModePanel({ activeView, onNavigate, onViewChange }: {
     // the day it is on are chosen in its own bars (CalendarPickers).
     // Artifacts, People and Table need no list beside them: the page itself is the list.
     case 'ai':
-      body = <AiSidebar onOpen={() => { if (activeView !== 'ai') onViewChange('ai'); }} />;
+      body = <AiSidebar onOpen={() => { onCloseDrawer?.(); if (activeView !== 'ai') onViewChange('ai'); }} />;
       break;
     case 'slides':
       body = <PanelBody><SlidesSidebar onOpen={() => { if (activeView !== 'slides') onViewChange('slides'); }} /></PanelBody>;
@@ -40,6 +45,21 @@ export function ModePanel({ activeView, onNavigate, onViewChange }: {
       body = null;
   }
   if (!body) return null;
+  if (drawer && mode === 'ai') {
+    // Like the Workspace sidebar's drawer: it slides in from the island's left
+    // edge over the chat, and goes inert while it is out of sight.
+    return (
+      <ButtonAppearanceProvider appearance="navigation">
+        <div className={`relative flex shrink-0 ${drawerOpen ? 'z-50' : ''}`}>
+          <aside inert={!drawerOpen}
+            style={{ transform: drawerOpen ? 'translateX(0)' : 'translateX(-100%)' }}
+            className={`island-sidebar absolute inset-y-0 left-0 flex w-[min(300px,85vw)] flex-col overflow-hidden bg-card transition-transform duration-200 ease-out ${drawerOpen ? 'shadow-xl' : ''}`}>
+            {body}
+          </aside>
+        </div>
+      </ButtonAppearanceProvider>
+    );
+  }
   return (
     <ButtonAppearanceProvider appearance="navigation">
       {/* The Inbox list is read, not just picked from: its subjects need the

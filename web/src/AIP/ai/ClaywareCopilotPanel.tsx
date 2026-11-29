@@ -489,11 +489,15 @@ export function ClaywareCopilotPanel({ open, onOpenChange, subject = null, varia
             {strategyName ?? t('Strategy')}
           </span>
         )}
-        <div className="flex-1" />
+        {/* The controls hold the right edge; the title keeps one gap to them
+            even when it runs long (a spacer would add a second). */}
+        <div className="ml-auto flex shrink-0 items-center gap-2">
         {subject?.kind !== 'slides' && messages.length > 0 && (
-          <Button size="xs" type="button" variant="ghost" onClick={() => newConversation()} title={t('Start a new conversation')}>
+          <Button size="xs" type="button" variant="ghost" onClick={() => newConversation()} title={t('Start a new conversation')}
+            aria-label={t('New conversation')} className="max-md:size-7 max-md:px-0">
             <Plus size={13} />
-            {t('New conversation')}
+            {/* On a phone the title needs the room: the button keeps its + only. */}
+            <span className="max-md:hidden">{t('New conversation')}</span>
           </Button>
         )}
         {floating && onExpand && (
@@ -514,6 +518,7 @@ export function ClaywareCopilotPanel({ open, onOpenChange, subject = null, varia
             <X size={14} />
           </Button>
         )}
+        </div>
       </div>
 
       {/* One AI panel across the app: on Slides it is the open deck's
