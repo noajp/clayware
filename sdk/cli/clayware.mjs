@@ -93,6 +93,19 @@ export function profileAllows(name, area) {
   return true;
 }
 
+/** Pure. `--profile <name>` (or `--profile=<name>`) written before the
+ *  command moves after it, so `clayware --profile dev claim-element X` and
+ *  `clayware claim-element X --profile dev` are the same line. */
+export function leadingProfileLast(argv) {
+  const a = [...argv];
+  const moved = [];
+  while (a.length && (a[0] === '--profile' || a[0].startsWith('--profile='))) {
+    const takesNext = a[0] === '--profile' && a.length > 1 && !a[1].startsWith('--');
+    moved.push(...a.splice(0, takesNext ? 2 : 1));
+  }
+  return moved.length && a.length ? [a[0], ...a.slice(1), ...moved] : argv;
+}
+
 /** Pure. The sim profile's settings (kept for callers of the first version). */
 export function simProfile(env, envFileText) {
   const { api, token, spaceId } = profileSettings('sim', env, envFileText);
@@ -379,7 +392,7 @@ export async function run(argv, { env, io, fetchImpl, stdout, stderr }) {
     stderr.write(s.endsWith('\n') ? s : `${s}\n`);
     return code;
   };
-  const [name, ...rest] = argv;
+  const [name, ...rest] = leadingProfileLast(argv);
 
   if (!name || name === '--help' || name === '-h' || name === 'help' && rest.length === 0) {
     out(USAGE);

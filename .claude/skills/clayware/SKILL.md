@@ -44,7 +44,7 @@ order by (e.phase_id is not null) desc,
 
 ## 器を育てるループ
 
-Sustainment を会社ごとの業務アプリの器に育てる仕事は、人を待たずに回る。架空の会社の業務を器だけで組み立て（`simulate`）、組み立てられなかった所を欠け（`vessel`）として起票して直し、また次を回す。どちらも開発 Domain の Object「Sustainment — 器」に `dispatch` 付きで入り、dispatcher が拾う。規則は [vessel/README.md](../../../vessel/README.md)、起票は `node .claude/ops/vessel.mjs`。
+Sustainment を会社ごとの業務アプリの器に育てる仕事は、人を待たずに回る。シナリオ係が架空の会社の業務を書き（`simulate`）、レビュー係が確かめ（`sim-review`）、組み立て係が器だけで組み立てて（`build`）、組み立てられなかった所を欠け（`vessel`）として起票して直す。係はそれぞれ Worker で、Element は Domain「シミュレーション」「組み立て」「器の改修」の Object に `dispatch` 付きで入り、依存で受け渡され、dispatcher が拾う。規則は [vessel/README.md](../../../vessel/README.md)、id は `vessel/loop.json`、板の読み書きは `node sdk/cli/clayware.mjs --profile dev`。
 
 ## Clayware から渡された仕事（dispatcher）
 

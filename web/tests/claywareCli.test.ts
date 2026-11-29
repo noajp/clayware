@@ -10,7 +10,7 @@ const cli = await import(new URL('../../sdk/cli/clayware.mjs', import.meta.url).
 
 const { ROUTES, toolDef, planRequest } = routesMod;
 const { CATALOG } = catalogMod;
-const { buildRequest, commandName, findRoute, loadManifest, run, exitCodeFor, EXIT, httpRequest, splitArgs, simProfile, parseEnvText } = cli;
+const { buildRequest, commandName, findRoute, loadManifest, run, exitCodeFor, EXIT, httpRequest, splitArgs, simProfile, parseEnvText, leadingProfileLast } = cli;
 
 type Prop = { type?: string; enum?: unknown[]; items?: { type?: string }; description?: string };
 type RouteSrc = { method: string; path: string; tool: string; idArg?: string; summary: string };
@@ -389,5 +389,14 @@ describe('the dev profile', () => {
     const stderr = sink();
     expect(await run(['list-sustainments', '--profile', 'dev'], { env: {}, io, fetchImpl, stdout: sink(), stderr })).toBe(EXIT.usage);
     expect(stderr.text).toMatch(/does not run sustainment/);
+  });
+});
+
+describe('a profile written before the command', () => {
+  it('moves after it', () => {
+    expect(leadingProfileLast(['--profile', 'dev', 'claim-element', 'X'])).toEqual(['claim-element', 'X', '--profile', 'dev']);
+    expect(leadingProfileLast(['--profile=sim', 'list-sustainments'])).toEqual(['list-sustainments', '--profile=sim']);
+    expect(leadingProfileLast(['claim-element', 'X'])).toEqual(['claim-element', 'X']);
+    expect(leadingProfileLast(['--profile', '--json', '{}'])).toEqual(['--json', '{}', '--profile']);
   });
 });

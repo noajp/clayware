@@ -46,7 +46,7 @@ Sustainment を、会社ごとの業務アプリを組み立てる器に育て�
 | 器で組み立てる（`portfolios.build`） | 組み立て | 最初の一回の組み立て率、%（`intents.firstPassRate`） | 組み立て係 |
 | 器を直す（`portfolios.fix`） | 器の改修 | 開いている欠けの数（`intents.openGaps`） | 組み立て係 |
 
-- 板の読み書きはすべて CLI の `--profile dev`（開発の Space に縛られ、Sustainment のコマンドは通さない）、組み立ては `--profile sim`（下の「シミュレーション」）。DB を直接書かない。例外は dispatcher と `.claude/ops/vessel.mjs`（判断の起票と通知、欠けの状態の付け外し、確かめ直しの一覧）
+- 板の読み書きはすべて CLI の `--profile dev`（Space を取るコマンドは開発の Space に縛られ、Sustainment のコマンドは通さない。トークンは持ち主のものなので、id で呼ぶコマンドには、`loop.json` の Object とそこで作った・読んだものの id だけを渡す）、組み立ては `--profile sim`（下の「シミュレーション」）。DB を直接書かない。例外は dispatcher と `.claude/ops/vessel.mjs`（判断の起票と通知、欠けの状態の付け外し、確かめ直しの一覧）
 - 係の仕事に要る入口が Clayware にないときは、回り道をせず、その入口を足す欠けとして起票する（器の欠けと同じ 2 つの条件は問わない。開発 Domain に起票する）
 
 ## レビューの観点

@@ -2,14 +2,15 @@
 //
 // The vessel loop's own writes to the board (vessel/README.md).
 //
-// A simulation session files what it found, and the next simulation, as
-// Elements in the Object 'Sustainment — 器' of the dev Domain. A headless
-// session has no SQL connector, so this is the one place the loop creates
-// Elements; it writes them the way the clayware skill says an Element is
-// written (the row, element_objects, element_assignees).
+// Everything here acts on the gap Object, objects.gaps of vessel/loop.json
+// (「器の欠け」in the Domain 器の改修). The loop's roles file their scenarios,
+// reviews, builds and gaps through the CLI (--profile dev); this files what
+// needs the service role: a decision that notifies the Space's owner, and a
+// console screen no runner should pick up. It writes them the way the
+// clayware skill says an Element is written (the row, element_objects,
+// element_assignees).
 //
-//   gap       labels vessel + dispatch, high, assigned to the Claude Code runner
-//   sim       labels simulate + dispatch, low, assigned to the Claude Code runner
+//   gap       labels vessel + dispatch, high, assigned to the loop's builder
 //   decision  label decision, an approval for the Space's owner (reviewer,
 //             notified); never dispatched, and not counted as loop work
 //   console   label console, a console screen for a session with a person and
@@ -24,7 +25,7 @@
 //   node .claude/ops/vessel.mjs open
 //   node .claude/ops/vessel.mjs show <display_id>
 //   node .claude/ops/vessel.mjs recheck
-//   node .claude/ops/vessel.mjs file --kind gap|sim|decision|console --title "…" --file body.md [--hold]
+//   node .claude/ops/vessel.mjs file --kind gap|decision|console --title "…" --file body.md [--hold]
 //   node .claude/ops/vessel.mjs go|done|block|reopen|checked <display_id>
 //
 // `show` prints an Element's title, state, description and comments: the
@@ -57,13 +58,13 @@ export function gapObjectId(loopJsonText) {
     return null
   }
 }
-export const KINDS = ['gap', 'sim', 'decision', 'console']
+export const KINDS = ['gap', 'decision', 'console']
 
 // ── Pure ─────────────────────────────────────────────────────────────────────
 
 /**
  * The row an Element of this kind starts as, without its ids. Pure.
- * @param {'gap'|'sim'|'decision'|'console'} kind
+ * @param {'gap'|'decision'|'console'} kind
  * @param {{ title: string, description: string, hold?: boolean }} input
  */
 export function elementFor(kind, { title, description, hold = false }) {
@@ -77,10 +78,9 @@ export function elementFor(kind, { title, description, hold = false }) {
     }
   }
   if (kind === 'console') return { title: t, description, status: 'todo', priority: 'medium', labels: ['console'] }
-  const label = kind === 'gap' ? 'vessel' : 'simulate'
   return {
-    title: t, description, status: 'todo', priority: kind === 'gap' ? 'high' : 'low',
-    labels: hold ? [label] : [label, 'dispatch'],
+    title: t, description, status: 'todo', priority: 'high',
+    labels: hold ? ['vessel'] : ['vessel', 'dispatch'],
   }
 }
 
@@ -295,7 +295,7 @@ if (isMain) {
     : MOVES.includes(cmd) && args._[1] ? (db) => cmdMove(db, cmd, args._[1])
     : null
   if (!run) {
-    console.error('usage: vessel.mjs open | show <display_id> | recheck | file --kind gap|sim|decision|console --title "…" --file body.md [--hold] | go|done|block|reopen|checked <display_id>')
+    console.error('usage: vessel.mjs open | show <display_id> | recheck | file --kind gap|decision|console --title "…" --file body.md [--hold] | go|done|block|reopen|checked <display_id>')
     process.exit(2)
   }
   run(board()).catch((err) => {
