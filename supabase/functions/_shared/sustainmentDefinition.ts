@@ -221,6 +221,36 @@ export interface ApprovalDef {
   steps: ApprovalStep[];
 }
 
+/** One side of a match: the match type's reference to a record of the side,
+ *  and the field of that record holding its whole amount. */
+export interface MatchSide {
+  /** A ref field of the match type. */
+  field: string;
+  /** A money or quantity field of the type that field refers to. */
+  amount: string;
+}
+
+/** How records of one type tie what was expected (an invoice, an order, a
+ *  schedule's instalment) to what happened (a payment, a delivery, a
+ *  timesheet), each for part of an amount, many to many (PRODUCT.md §9.4
+ *  matches). The matches are claims of `type` like any other, so they are
+ *  confirmed, reversed and corrected as any claim is; the ledger refuses
+ *  one that would settle more than a side's amount (matchProblems) and
+ *  reads what is left of each side from them (projectMatches). */
+export interface MatchDef {
+  key: string;
+  label?: string;
+  /** The type whose records are the matches. One match per type. */
+  type: string;
+  /** The match type's money or quantity field: how much a match settles. */
+  amount: string;
+  /** The expected side. */
+  commitment: MatchSide;
+  /** The side that happened. A match may leave one side out (a shortfall
+   *  written off against the expected side alone), never both. */
+  fact: MatchSide;
+}
+
 export interface FunctionDefinition {
   contract: typeof DEFINITION_CONTRACT;
   /** Who uses it and why. */
@@ -230,6 +260,7 @@ export interface FunctionDefinition {
   norms: NormDef[];
   intakes: IntakeDef[];
   approvals: ApprovalDef[];
+  matches: MatchDef[];
 }
 
 export type FunctionStatus = 'draft' | 'published';
@@ -243,7 +274,7 @@ export function emptySections(): Record<DefinitionSection, string[]> {
 }
 
 export function emptyDefinition(intent = ''): FunctionDefinition {
-  return { contract: DEFINITION_CONTRACT, intent, sections: emptySections(), types: [], norms: [], intakes: [], approvals: [] };
+  return { contract: DEFINITION_CONTRACT, intent, sections: emptySections(), types: [], norms: [], intakes: [], approvals: [], matches: [] };
 }
 
 const lines = (value: unknown): string[] => (Array.isArray(value)
@@ -362,6 +393,20 @@ function readApproval(row: Record<string, unknown>, key: string): ApprovalDef {
   return optional({ key, label: text(row.label), type: text(row.type) ?? '', steps });
 }
 
+function readMatchSide(raw: unknown): MatchSide {
+  // A side that is not an object is kept as an empty one, so the check
+  // reports it.
+  const row = record(raw) ?? {};
+  return { field: text(row.field) ?? '', amount: text(row.amount) ?? '' };
+}
+
+function readMatch(row: Record<string, unknown>, key: string): MatchDef {
+  return optional({
+    key, label: text(row.label), type: text(row.type) ?? '', amount: text(row.amount) ?? '',
+    commitment: readMatchSide(row.commitment), fact: readMatchSide(row.fact),
+  });
+}
+
 /** Pure. Five cron fields, each `*`, numbers, ranges, lists and steps. Which
  *  times they name is the scheduler's to work out. */
 const CRON_FIELD = /^(\*|\d{1,2}(-\d{1,2})?)(\/\d{1,2})?(,(\*|\d{1,2}(-\d{1,2})?)(\/\d{1,2})?)*$/;
@@ -423,6 +468,7 @@ export function readDefinition(raw: unknown): FunctionDefinition {
     norms: keyed(obj.norms, readNorm),
     intakes: keyed(obj.intakes, readIntake),
     approvals: keyed(obj.approvals, readApproval),
+    matches: keyed(obj.matches, readMatch),
   };
 }
 
@@ -714,6 +760,52 @@ export function definitionErrors(def: FunctionDefinition): DefinitionGap[] {
         if (!WORKER_ID.test(worker)) add('Step {step} of approval “{approval}” names “{worker}”, which is not a Worker id.', { ...values, worker });
       }
     });
+  }
+
+  const matchKeys = new Set<string>();
+  const matchedTypes = new Set<string>();
+  for (const match of def.matches) {
+    const at = { match: match.key };
+    if (!isIdentifier(match.key)) add(`The name of match “{match}” must use ${IDENT_RULE}.`, at);
+    if (matchKeys.has(match.key)) add('Two matches are named “{match}”.', at);
+    matchKeys.add(match.key);
+    const type = types.get(match.type);
+    if (!type) {
+      add('Match “{match}” keeps its matches in “{type}”, which is not a type.', { ...at, type: match.type });
+      continue;
+    }
+    if (matchedTypes.has(type.key)) add('Two matches keep their matches in type “{type}”; give each match its own type.', { type: type.key });
+    matchedTypes.add(type.key);
+    const amount = type.fields.find((f) => f.key === match.amount);
+    const amountOk = !!amount && (amount.type === 'money' || amount.type === 'quantity');
+    if (!amountOk) {
+      add('Match “{match}” takes the matched amount from “{field}”, which is not a money or quantity field of {type}.', { ...at, field: match.amount, type: type.key });
+    }
+    if (match.commitment.field && match.commitment.field === match.fact.field) {
+      add('Match “{match}” uses “{field}” for both sides.', { ...at, field: match.fact.field });
+    }
+    for (const side of ['commitment', 'fact'] as const) {
+      const s = match[side];
+      const values = { ...at, side, field: s.field, type: type.key };
+      const ref = type.fields.find((f) => f.key === s.field);
+      if (!ref || ref.type !== 'ref') {
+        add('Match “{match}” finds its {side} through “{field}”, which is not a reference field of {type}.', values);
+        continue;
+      }
+      const target = ref.ref ? types.get(ref.ref) : undefined;
+      if (!target) continue;
+      if (target.key === type.key) add('Match “{match}” has its {side} in its own type {type}.', values);
+      const whole = target.fields.find((f) => f.key === s.amount);
+      if (!whole || (whole.type !== 'money' && whole.type !== 'quantity')) {
+        add('Match “{match}” reads the {side}’s amount from “{amount}”, which is not a money or quantity field of {target}.', { ...values, amount: s.amount, target: target.key });
+        continue;
+      }
+      if (amount && amountOk && (whole.type !== amount.type
+        || (whole.type === 'money' && whole.currency !== undefined && amount.currency !== undefined && whole.currency !== amount.currency)
+        || (whole.type === 'quantity' && whole.unit !== amount.unit))) {
+        add('Match “{match}” matches {type}.{field} against {target}.{amount}, which are not the same kind of amount.', { ...values, field: amount.key, amount: whole.key, target: target.key });
+      }
+    }
   }
 
   return gaps;
@@ -1859,4 +1951,323 @@ export function evaluateNorms(def: FunctionDefinition, typeKey: string, given: R
     });
   }
   return { day: ctx.day, fields, outcomes };
+}
+
+// --- references, matches and what is left ------------------------------
+//
+// What the ledger checks a claim against before it is taken in, and what it
+// reads back from its current records: a reference must point at a record
+// of its type that the ledger now stands by; a match must point at one side
+// at least and may not settle more than a side's amount; and each side's
+// amount less what its matches settle is what is left of it. Pure, over the
+// lookup the rules read the ledger through (NormContext), so the page can
+// show the same values the tools return.
+
+/** What the ledger offers these functions: the standing record a reference
+ *  points at, and the current records of a type. */
+export type RecordLookup = Required<Pick<NormContext, 'record' | 'records'>>;
+
+/** An amount as records hold it: money with its currency, a quantity with
+ *  its unit, or a plain number. */
+export type AmountValue = { amount: string; currency: string } | { amount: string; unit: string } | { amount: string };
+
+type SideName = 'commitment' | 'fact';
+
+/** Why a claim cannot be taken in, for the ledger to say in its words. */
+export type ClaimProblem =
+  | { k: 'ref_missing'; field: string; id: string; want: string }
+  | { k: 'ref_type'; field: string; id: string; want: string; got: string }
+  | { k: 'match_empty'; match: string; fields: [string, string] }
+  | { k: 'match_amount'; match: string; field: string }
+  | { k: 'match_side_amount'; match: string; side: SideName; id: string; field: string }
+  | { k: 'match_unit'; match: string; side: SideName; id: string; field: string }
+  | { k: 'match_over'; match: string; side: SideName; id: string; whole: AmountValue; matched: AmountValue; given: AmountValue };
+
+interface Amt { d: Dec; kind: 'money' | 'quantity' | 'number'; unit: string }
+
+/** A field's value as an amount, or null when it holds none. */
+function amountIn(f: FieldDef | undefined, raw: unknown): Amt | null {
+  if (!f || raw === undefined || raw === null) return null;
+  const obj = typeof raw === 'object' ? raw as Record<string, unknown> : null;
+  const read = (x: unknown) => (typeof x === 'string' || typeof x === 'number' ? decOf(String(x)) : null);
+  if (f.type === 'money') {
+    const d = obj ? read(obj.amount) : null;
+    return d && obj && typeof obj.currency === 'string' ? { d, kind: 'money', unit: obj.currency } : null;
+  }
+  if (f.type === 'quantity') {
+    const d = read(obj ? obj.amount : raw);
+    return d ? { d, kind: 'quantity', unit: f.unit ?? '' } : null;
+  }
+  if (f.type === 'number') {
+    const d = read(raw);
+    return d ? { d, kind: 'number', unit: '' } : null;
+  }
+  return null;
+}
+
+function amountValue(a: Amt): AmountValue {
+  const amount = decText(a.d);
+  return a.kind === 'money' ? { amount, currency: a.unit } : a.kind === 'quantity' ? { amount, unit: a.unit } : { amount };
+}
+
+const sameUnit = (a: Amt, b: Amt) => a.kind === b.kind && a.unit === b.unit;
+const ZERO: Dec = { n: BIG.zero, s: 0 };
+const given = (fields: Record<string, unknown>, key: string) => fields[key] !== undefined && fields[key] !== null && fields[key] !== '';
+
+/** The type a match's side refers to. */
+function sideType(def: FunctionDefinition, match: MatchDef, side: SideName): TypeDef | undefined {
+  const ref = def.types.find((t) => t.key === match.type)?.fields.find((f) => f.key === match[side].field)?.ref;
+  return ref ? def.types.find((t) => t.key === ref) : undefined;
+}
+
+/** Pure. Whether checking a claim of `typeKey` reads other records: its
+ *  references, a match's sides and other matches, or a rule that reads
+ *  them — so the ledger knows to read its rows. */
+export function claimReadsRecords(def: FunctionDefinition, typeKey: string): boolean {
+  const type = def.types.find((t) => t.key === typeKey);
+  if (!type) return false;
+  return type.fields.some((f) => f.type === 'ref') || def.matches.some((m) => m.type === typeKey) || rulesReadRecords(def, typeKey);
+}
+
+/** Pure. Each reference a claim gives that does not point at a record of
+ *  its type the ledger now stands by: one reversed and not corrected, or
+ *  never there, does not count. */
+export function referenceProblems(def: FunctionDefinition, typeKey: string, fields: Record<string, unknown>, lookup: Pick<RecordLookup, 'record'>): ClaimProblem[] {
+  const type = def.types.find((t) => t.key === typeKey);
+  if (!type) return [];
+  const out: ClaimProblem[] = [];
+  for (const f of type.fields) {
+    if (f.type !== 'ref' || !given(fields, f.key)) continue;
+    const id = String(fields[f.key]);
+    const want = f.ref ?? '';
+    const target = lookup.record(id);
+    if (!target) out.push({ k: 'ref_missing', field: f.key, id, want });
+    else if (target.type !== want) out.push({ k: 'ref_type', field: f.key, id, want, got: target.type });
+  }
+  return out;
+}
+
+/** The standing id a match's side points at, or null. */
+function sideOf(lookup: Pick<RecordLookup, 'record'>, fields: Record<string, unknown>, side: MatchSide): string | null {
+  return given(fields, side.field) ? lookup.record(String(fields[side.field]))?.id ?? null : null;
+}
+
+/**
+ * Pure. Why a claim of a match type cannot be taken in: it points at
+ * neither side, its amount is not above zero, a side it points at has no
+ * amount or one of another currency or unit, or what the side's other
+ * current matches settle and this one would come to more than the side's
+ * amount. The lookup is the ledger as the claim is about to see it, so a
+ * correction's own original is not counted (the ledger's lookupAround).
+ * References that point nowhere are referenceProblems'.
+ */
+export function matchProblems(def: FunctionDefinition, typeKey: string, fields: Record<string, unknown>, lookup: RecordLookup): ClaimProblem[] {
+  const match = def.matches.find((m) => m.type === typeKey);
+  const type = def.types.find((t) => t.key === typeKey);
+  if (!match || !type) return [];
+  if (!given(fields, match.commitment.field) && !given(fields, match.fact.field)) {
+    return [{ k: 'match_empty', match: match.key, fields: [match.commitment.field, match.fact.field] }];
+  }
+  const amountField = type.fields.find((f) => f.key === match.amount);
+  const amount = amountIn(amountField, fields[match.amount]);
+  if (!amount || decCmp(amount.d, ZERO) <= 0) return [{ k: 'match_amount', match: match.key, field: match.amount }];
+  const out: ClaimProblem[] = [];
+  const others = lookup.records(typeKey);
+  for (const sideName of ['commitment', 'fact'] as const) {
+    const side = match[sideName];
+    const id = sideOf(lookup, fields, side);
+    if (!id) continue;
+    const target = lookup.record(id)!;
+    const whole = amountIn(def.types.find((t) => t.key === target.type)?.fields.find((f) => f.key === side.amount), target.fields[side.amount]);
+    if (!whole) { out.push({ k: 'match_side_amount', match: match.key, side: sideName, id, field: side.amount }); continue; }
+    if (!sameUnit(whole, amount)) { out.push({ k: 'match_unit', match: match.key, side: sideName, id, field: side.amount }); continue; }
+    let matched = ZERO;
+    for (const o of others) {
+      if (sideOf(lookup, o.fields, side) !== id) continue;
+      const a = amountIn(amountField, o.fields[match.amount]);
+      if (a && sameUnit(a, whole)) matched = decAdd(matched, a.d);
+    }
+    if (decCmp(decAdd(matched, amount.d), whole.d) > 0) {
+      out.push({
+        k: 'match_over', match: match.key, side: sideName, id,
+        whole: amountValue(whole), matched: amountValue({ ...whole, d: matched }), given: amountValue(amount),
+      });
+    }
+  }
+  return out;
+}
+
+/** One record of a side with its whole amount, what its matches settle and
+ *  what is left of it. */
+export interface SideStanding {
+  id: string;
+  fields: Record<string, unknown>;
+  /** Null when the record holds no amount in its field. */
+  whole: AmountValue | null;
+  matched: AmountValue | null;
+  left: AmountValue | null;
+  /** The current matches that settle it. */
+  matches: string[];
+}
+
+export interface MatchProjection {
+  match: string;
+  label?: string;
+  type: string;
+  /** The current records of the expected side, in ledger order. */
+  commitments: SideStanding[];
+  facts: SideStanding[];
+  /** What is left over all records of each side, one amount per currency or unit. */
+  left: { commitments: AmountValue[]; facts: AmountValue[] };
+  /** Current matches that settle nothing: a side they point at no longer
+   *  stands (reversed without a correction), or they hold no amount. */
+  unresolved: string[];
+}
+
+function sumsOf(items: Amt[]): AmountValue[] {
+  const by = new Map<string, Amt>();
+  for (const a of items) {
+    const k = `${a.kind}\u0000${a.unit}`;
+    const had = by.get(k);
+    by.set(k, had ? { ...had, d: decAdd(had.d, a.d) } : a);
+  }
+  return [...by.values()].map(amountValue);
+}
+
+/** projectMatches with what is left of each record kept as an amount. */
+function standings(def: FunctionDefinition, lookup: RecordLookup, match: MatchDef) {
+  const type = def.types.find((t) => t.key === match.type);
+  const amountField = type?.fields.find((f) => f.key === match.amount);
+  const per = { commitment: new Map<string, { sum: Dec; unit: Amt; ids: string[] }>(), fact: new Map<string, { sum: Dec; unit: Amt; ids: string[] }>() };
+  const unresolved: string[] = [];
+  for (const m of type ? lookup.records(type.key) : []) {
+    const a = amountIn(amountField, m.fields[match.amount]);
+    const ids = { commitment: sideOf(lookup, m.fields, match.commitment), fact: sideOf(lookup, m.fields, match.fact) };
+    const gone = (['commitment', 'fact'] as const).some((s) => given(m.fields, match[s].field) && !ids[s]);
+    if (gone || !a) { unresolved.push(m.id); continue; }
+    for (const s of ['commitment', 'fact'] as const) {
+      const id = ids[s];
+      if (!id) continue;
+      const cur = per[s].get(id);
+      if (cur && !sameUnit(cur.unit, a)) continue;
+      per[s].set(id, { sum: decAdd(cur?.sum ?? ZERO, a.d), unit: a, ids: [...(cur?.ids ?? []), m.id] });
+    }
+  }
+  const side = (s: SideName) => {
+    const t = sideType(def, match, s);
+    const wholeField = t?.fields.find((f) => f.key === match[s].amount);
+    return (t ? lookup.records(t.key) : []).map((r) => {
+      const whole = amountIn(wholeField, r.fields[match[s].amount]);
+      const got = per[s].get(r.id);
+      const matched = whole ? { ...whole, d: got && sameUnit(got.unit, whole) ? got.sum : ZERO } : got ? { ...got.unit, d: got.sum } : null;
+      const left = whole && matched ? { ...whole, d: decAdd(whole.d, decNeg(matched.d)) } : null;
+      return { id: r.id, fields: r.fields, whole, matched, left, matches: got?.ids ?? [] };
+    });
+  };
+  return { commitments: side('commitment'), facts: side('fact'), unresolved };
+}
+
+/**
+ * Pure. For each match the definition declares (or only the one named),
+ * every current record of each side with what is left of it: its amount
+ * less what the current matches pointing at it settle. A match counts only
+ * while every side it points at stands; one whose side was reversed is
+ * listed as unresolved.
+ */
+export function projectMatches(def: FunctionDefinition, lookup: RecordLookup, only?: string): MatchProjection[] {
+  const shown = (a: Amt | null) => (a ? amountValue(a) : null);
+  return def.matches.filter((m) => only === undefined || m.key === only).map((match) => {
+    const s = standings(def, lookup, match);
+    const out = (rows: typeof s.commitments): SideStanding[] => rows.map((r) => ({
+      id: r.id, fields: r.fields, whole: shown(r.whole), matched: shown(r.matched), left: shown(r.left), matches: r.matches,
+    }));
+    const lefts = (rows: typeof s.commitments) => sumsOf(rows.map((r) => r.left).filter((a): a is Amt => !!a));
+    return optional({
+      match: match.key, label: match.label, type: match.type, commitments: out(s.commitments), facts: out(s.facts),
+      left: { commitments: lefts(s.commitments), facts: lefts(s.facts) }, unresolved: s.unresolved,
+    });
+  });
+}
+
+/** One group of a total: the values it is grouped by, how many records,
+ *  and the sum, one amount per currency or unit. */
+export interface TotalGroup { by: Record<string, unknown>; count: number; sum: AmountValue[] }
+
+/**
+ * Pure. The current records of `type`, grouped by `by` and summed over
+ * `sum`. `sum` is a money, quantity or number field of the type, or
+ * `$left`: what is left of each record as a side of a match. Each of `by`
+ * is a field; a reference may go on to a field of the record it points at
+ * (`client.name`), and a date or datetime may end in `.year` or `.month`
+ * (`issued_on.year` → `2026`, `.month` → `2026-11`). A reference groups by
+ * the standing record's id, or by what it holds when it points at none.
+ * Throws, in English, on a name that is not
+ * there.
+ */
+export function totalsOf(def: FunctionDefinition, lookup: RecordLookup, opts: { type: string; sum: string; by?: string[] }): TotalGroup[] {
+  const type = def.types.find((t) => t.key === opts.type);
+  if (!type) throw new Error(`“${opts.type}” is not a type.`);
+  let leftOf: Map<string, Amt | null> | null = null;
+  let sumField: FieldDef | undefined;
+  if (opts.sum === '$left') {
+    leftOf = new Map();
+    for (const match of def.matches) {
+      const s = standings(def, lookup, match);
+      if (sideType(def, match, 'commitment')?.key === type.key) for (const r of s.commitments) leftOf.set(r.id, r.left);
+      if (sideType(def, match, 'fact')?.key === type.key) for (const r of s.facts) leftOf.set(r.id, r.left);
+    }
+    if (!def.matches.some((m) => sideType(def, m, 'commitment')?.key === type.key || sideType(def, m, 'fact')?.key === type.key)) {
+      throw new Error(`${type.key} is no side of a match, so nothing is left of it.`);
+    }
+  } else {
+    sumField = type.fields.find((f) => f.key === opts.sum);
+    if (!sumField || !['money', 'quantity', 'number'].includes(sumField.type)) throw new Error(`“${opts.sum}” is not a money, quantity or number field of ${type.key}.`);
+  }
+  const paths = (opts.by ?? []).map((path) => {
+    const parts = path.split('.');
+    let t: TypeDef | undefined = type;
+    const steps: { field: FieldDef; part?: 'year' | 'month' }[] = [];
+    for (let i = 0; i < parts.length; i++) {
+      const f: FieldDef | undefined = t?.fields.find((x) => x.key === parts[i]);
+      if (!f) throw new Error(`“${path}” is not a field of ${opts.type}.`);
+      const next = parts[i + 1];
+      if ((f.type === 'date' || f.type === 'datetime') && (next === 'year' || next === 'month') && i + 2 === parts.length) {
+        steps.push({ field: f, part: next });
+        break;
+      }
+      if (next !== undefined && f.type !== 'ref') throw new Error(`“${path}” goes on past ${f.key}, which is not a reference.`);
+      steps.push({ field: f });
+      t = f.type === 'ref' ? def.types.find((x) => x.key === f.ref) : undefined;
+    }
+    return { path, steps };
+  });
+  const groups = new Map<string, { by: Record<string, unknown>; count: number; amounts: Amt[] }>();
+  for (const r of lookup.records(type.key)) {
+    const by: Record<string, unknown> = {};
+    for (const { path, steps } of paths) {
+      let fields: Record<string, unknown> | null = r.fields;
+      let value: unknown = null;
+      for (const { field, part } of steps) {
+        const raw: unknown = fields?.[field.key];
+        if (raw === undefined || raw === null || raw === '') { value = null; break; }
+        if (part) { value = String(raw).slice(0, part === 'year' ? 4 : 7); break; }
+        if (field.type !== 'ref') { value = raw; continue; }
+        const target = lookup.record(String(raw));
+        // A reference the ledger cannot follow (a name kept from before
+        // references were checked) groups by what it says, not with every
+        // other such record under null.
+        value = target ? target.id : raw;
+        fields = target?.fields ?? null;
+        if (!target) break;
+      }
+      by[path] = value;
+    }
+    const key = JSON.stringify(paths.map((p) => by[p.path]));
+    const g = groups.get(key) ?? { by, count: 0, amounts: [] };
+    g.count++;
+    const a = leftOf ? leftOf.get(r.id) ?? null : amountIn(sumField, r.fields[opts.sum]);
+    if (a) g.amounts.push(a);
+    groups.set(key, g);
+  }
+  return [...groups.values()].map((g) => ({ by: g.by, count: g.count, sum: sumsOf(g.amounts) }));
 }
