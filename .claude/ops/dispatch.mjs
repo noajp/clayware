@@ -22,14 +22,19 @@
 // and never more than dev_control.max_concurrent at once, nothing at all
 // while dev_control.paused.
 //
-// The vessel loop (vessel/README.md) adds two labels. An Element
-// labelled 'simulate' runs one simulation and starts with prompts/simulate.md
-// instead of implement.md. It waits while a 'vessel' Element (a gap a
-// simulation found) is handed over and todo or in_progress, so the next
-// simulation meets the vessel with the last round's gaps worked through.
-// A gap that went blocked (waiting on a person) or was filed held does not
-// hold the loop: the next simulation runs and meets it again. Only one
-// simulation runs at a time.
+// An Element that waits on another (an Element dependency, element_edges
+// depends_on) starts only once every Element it waits on is in review or
+// done: the work it needs has been handed over.
+//
+// The vessel loop (vessel/README.md) splits one simulation into three roles,
+// each its own Element and its own prompt, chained by dependencies:
+// 'simulate' (prompts/simulate.md: write the scenario), 'sim-review'
+// (sim-review.md: check it) and 'build' (build.md: build it in the vessel and
+// file the gaps). A 'vessel' Element is a gap (implement.md). A new
+// simulation waits while a 'vessel' gap is handed over and todo or
+// in_progress, so it meets the vessel with the last round's gaps worked
+// through; a gap that went blocked (waiting on a person) or was filed held
+// does not hold the loop. Only one Element of the chain runs at a time.
 //
 // It polls once a minute: an assignment or a label change has no realtime
 // event board-listen hears, and a minute is nothing next to a session that
@@ -58,6 +63,10 @@ export const DISPATCH_LABEL = 'dispatch'
 export const RUNNER = 'claude-code'
 /** One simulation of a company's work, run against the vessel. */
 export const SIMULATE_LABEL = 'simulate'
+/** Checking a simulation's scenario before it is built. */
+export const SIM_REVIEW_LABEL = 'sim-review'
+/** Building a reviewed simulation in the vessel. */
+export const BUILD_LABEL = 'build'
 /** A gap in the vessel that a simulation found. */
 export const VESSEL_LABEL = 'vessel'
 
@@ -79,7 +88,8 @@ export const ALLOWED_TOOLS = [
  *
  * @param {Array<{ id: string, display_id: string|null, status: string|null, priority: string|null, labels: string[]|null,
  *   claimed_by: string|null, claim_expires_at: string|null, phase_id: string|null, created_at: string|null,
- *   runners: string[] }>} rows  Elements in the dev Domain, each with the runners of its assignees
+ *   runners: string[], waitsOn?: (string|null)[] }>} rows  Elements in the dev Space, each with the runners of its
+ *   assignees and the statuses of the Elements it waits on
  * @param {{ running: Set<string>, slots: number, now: number }} ctx
  */
 export function pickDispatchable(rows, { running, slots, now }) {
@@ -93,19 +103,21 @@ export function pickDispatchable(rows, { running, slots, now }) {
   // and for any other simulation being worked on (held or started here).
   const gapsOpen = handed.some((r) => has(r, VESSEL_LABEL))
   const held = (r) => !!r.claimed_by && !!r.claim_expires_at && Date.parse(r.claim_expires_at) > now
-  let simulating = handed.some((r) => has(r, SIMULATE_LABEL) && (held(r) || running.has(r.id)))
+  const inChain = (r) => CHAIN_LABELS.some((l) => has(r, l))
+  let simulating = handed.some((r) => inChain(r) && (held(r) || running.has(r.id)))
   const picked = []
   const ordered = handed
     .filter((r) => !held(r))
     .filter((r) => !running.has(r.id))
+    .filter((r) => (r.waitsOn ?? []).every(handedOver))
     .sort((a, b) =>
       (a.phase_id ? 0 : 1) - (b.phase_id ? 0 : 1)
       || (rank[a.priority ?? 'medium'] ?? 2) - (rank[b.priority ?? 'medium'] ?? 2)
       || String(a.created_at ?? '').localeCompare(String(b.created_at ?? '')))
   for (const r of ordered) {
     if (picked.length >= slots) break
-    if (has(r, SIMULATE_LABEL)) {
-      if (gapsOpen || simulating) continue
+    if (inChain(r)) {
+      if (simulating || (has(r, SIMULATE_LABEL) && gapsOpen)) continue
       simulating = true
     }
     picked.push(r)
@@ -113,9 +125,21 @@ export function pickDispatchable(rows, { running, slots, now }) {
   return picked
 }
 
+/** The labels of one simulation's chain of roles. */
+export const CHAIN_LABELS = [SIMULATE_LABEL, SIM_REVIEW_LABEL, BUILD_LABEL]
+
+/** Whether an Element that is waited on has handed its work over. Pure. */
+export function handedOver(status) {
+  return status === 'review' || status === 'done'
+}
+
 /** The prompt file an Element's session starts with. Pure. */
 export function promptFileFor(el) {
-  return (el.labels ?? []).includes(SIMULATE_LABEL) ? 'simulate.md' : 'implement.md'
+  const labels = el.labels ?? []
+  if (labels.includes(SIMULATE_LABEL)) return 'simulate.md'
+  if (labels.includes(SIM_REVIEW_LABEL)) return 'sim-review.md'
+  if (labels.includes(BUILD_LABEL)) return 'build.md'
+  return 'implement.md'
 }
 
 /**
@@ -193,7 +217,8 @@ async function control(db) {
 async function candidates(db, space) {
   const rows = await db.get(
     'elements?select=id,display_id,title,status,priority,labels,claimed_by,claim_expires_at,phase_id,created_at,'
-    + 'objects!inner(domain:domains!objects_domain_id_fkey!inner(activity_space_id)),element_assignees(role,workers(ai_config))'
+    + 'objects!inner(domain:domains!objects_domain_id_fkey!inner(activity_space_id)),element_assignees(role,workers(ai_config)),'
+    + 'waits:element_edges!element_edges_to_element_fkey(edge_type,blocker:elements!element_edges_from_element_fkey(status))'
     + `&objects.domain.activity_space_id=eq.${space}&labels=cs.${encodeURIComponent(JSON.stringify([DISPATCH_LABEL]))}&status=in.(todo,in_progress)`,
   )
   return rows.map((r) => ({
@@ -202,6 +227,7 @@ async function candidates(db, space) {
       .filter((a) => a.role !== 'reviewer')
       .map((a) => a.workers?.ai_config?.runner)
       .filter(Boolean),
+    waitsOn: (r.waits ?? []).filter((w) => w.edge_type === 'depends_on').map((w) => w.blocker?.status ?? null),
   }))
 }
 

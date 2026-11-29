@@ -2,14 +2,15 @@
 //
 // The vessel loop's own writes to the board (vessel/README.md).
 //
-// A simulation session files what it found, and the next simulation, as
-// Elements in the Object 'Sustainment — 器' of the dev Domain. A headless
-// session has no SQL connector, so this is the one place the loop creates
-// Elements; it writes them the way the clayware skill says an Element is
-// written (the row, element_objects, element_assignees).
+// Everything here acts on the gap Object, objects.gaps of vessel/loop.json
+// (「器の欠け」in the Domain 器の改修). The loop's roles file their scenarios,
+// reviews, builds and gaps through the CLI (--profile dev); this files what
+// needs the service role: a decision that notifies the Space's owner, and a
+// console screen no runner should pick up. It writes them the way the
+// clayware skill says an Element is written (the row, element_objects,
+// element_assignees).
 //
-//   gap       labels vessel + dispatch, high, assigned to the Claude Code runner
-//   sim       labels simulate + dispatch, low, assigned to the Claude Code runner
+//   gap       labels vessel + dispatch, high, assigned to the loop's builder
 //   decision  label decision, an approval for the Space's owner (reviewer,
 //             notified); never dispatched, and not counted as loop work
 //   console   label console, a console screen for a session with a person and
@@ -24,7 +25,7 @@
 //   node .claude/ops/vessel.mjs open
 //   node .claude/ops/vessel.mjs show <display_id>
 //   node .claude/ops/vessel.mjs recheck
-//   node .claude/ops/vessel.mjs file --kind gap|sim|decision|console --title "…" --file body.md [--hold]
+//   node .claude/ops/vessel.mjs file --kind gap|decision|console --title "…" --file body.md [--hold]
 //   node .claude/ops/vessel.mjs go|done|block|reopen|checked <display_id>
 //
 // `show` prints an Element's title, state, description and comments: the
@@ -45,14 +46,25 @@ import { parseArgs, readBody } from './lease.mjs'
 
 const REPO = join(dirname(fileURLToPath(import.meta.url)), '..', '..')
 
-export const VESSEL_OBJECT = 'Sustainment — 器'
-export const KINDS = ['gap', 'sim', 'decision', 'console']
+/** The Object the gaps and decisions live in: objects.gaps of vessel/loop.json. */
+export const VESSEL_OBJECT = '器の欠け'
+
+/** Pure. The gap Object's id from vessel/loop.json's text, or null. */
+export function gapObjectId(loopJsonText) {
+  try {
+    const id = JSON.parse(loopJsonText)?.objects?.gaps
+    return typeof id === 'string' && /^[0-9a-f-]{36}$/i.test(id) ? id : null
+  } catch {
+    return null
+  }
+}
+export const KINDS = ['gap', 'decision', 'console']
 
 // ── Pure ─────────────────────────────────────────────────────────────────────
 
 /**
  * The row an Element of this kind starts as, without its ids. Pure.
- * @param {'gap'|'sim'|'decision'|'console'} kind
+ * @param {'gap'|'decision'|'console'} kind
  * @param {{ title: string, description: string, hold?: boolean }} input
  */
 export function elementFor(kind, { title, description, hold = false }) {
@@ -66,10 +78,9 @@ export function elementFor(kind, { title, description, hold = false }) {
     }
   }
   if (kind === 'console') return { title: t, description, status: 'todo', priority: 'medium', labels: ['console'] }
-  const label = kind === 'gap' ? 'vessel' : 'simulate'
   return {
-    title: t, description, status: 'todo', priority: kind === 'gap' ? 'high' : 'low',
-    labels: hold ? [label] : [label, 'dispatch'],
+    title: t, description, status: 'todo', priority: 'high',
+    labels: hold ? ['vessel'] : ['vessel', 'dispatch'],
   }
 }
 
@@ -178,10 +189,16 @@ async function context(db) {
   const [control] = await db.get('dev_control?id=eq.1&select=domain_id,domain:domains(activity_space_id)')
   if (!control?.domain_id) throw new Error('dev_control.domain_id is not set')
   const space = control.domain.activity_space_id
-  const [object] = await db.get(`objects?domain_id=eq.${control.domain_id}&name=eq.${encodeURIComponent(VESSEL_OBJECT)}&select=id`)
-  if (!object) throw new Error(`the Object '${VESSEL_OBJECT}' is not in the dev Domain`)
+  let loopText = ''
+  try { loopText = readFileSync(join(REPO, 'vessel/loop.json'), 'utf8') } catch { /* checked below */ }
+  const gapsId = gapObjectId(loopText)
+  if (!gapsId) throw new Error('vessel/loop.json has no objects.gaps (the gap Object\'s id)')
+  const [object] = await db.get(`objects?id=eq.${gapsId}&select=id,domain:domains!objects_domain_id_fkey(activity_space_id)`)
+  if (!object || object.domain?.activity_space_id !== space) throw new Error(`the gap Object ${gapsId} is not in the dev Space`)
   const workers = await db.get(`workers?activity_space_id=eq.${space}&type=eq.ai_agent&select=id,ai_config`)
-  const runner = workers.find((w) => w.ai_config?.runner === 'claude-code')
+  // The loop's builder fixes the gaps (vessel/README.md); any Claude Code runner otherwise.
+  const runner = workers.find((w) => w.ai_config?.runner === 'claude-code' && w.ai_config?.role === 'builder')
+    ?? workers.find((w) => w.ai_config?.runner === 'claude-code')
   if (!runner) throw new Error('no Worker with ai_config.runner = claude-code in the dev Space')
   const [owner] = await db.get(`activity_space_members?activity_space_id=eq.${space}&role=eq.owner&select=user_id`)
   const [human] = owner ? await db.get(`workers?user_id=eq.${owner.user_id}&type=eq.human&select=id`) : []
@@ -278,7 +295,7 @@ if (isMain) {
     : MOVES.includes(cmd) && args._[1] ? (db) => cmdMove(db, cmd, args._[1])
     : null
   if (!run) {
-    console.error('usage: vessel.mjs open | show <display_id> | recheck | file --kind gap|sim|decision|console --title "…" --file body.md [--hold] | go|done|block|reopen|checked <display_id>')
+    console.error('usage: vessel.mjs open | show <display_id> | recheck | file --kind gap|decision|console --title "…" --file body.md [--hold] | go|done|block|reopen|checked <display_id>')
     process.exit(2)
   }
   run(board()).catch((err) => {

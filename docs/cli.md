@@ -17,13 +17,19 @@ alias clayware="node /path/to/sdk/cli/clayware.mjs"
 
 `--api` と `--token` でも渡せるが、トークンはプロセスの一覧に見えるので環境変数で渡す。
 
-### シミュレーション用の設定
+### ループ用の設定
 
-器を育てるループ（`vessel/README.md`）のシミュレーションは `--profile sim` で呼ぶ。`CLAYWARE_SIM_API`・`CLAYWARE_SIM_TOKEN`・`CLAYWARE_SIM_SPACE_ID` を環境変数から、なければリポジトリの `web/.env.local` から読む。area `sustainment` のコマンドだけを通し、Space を取るコマンドには `CLAYWARE_SIM_SPACE_ID` の Space を入れ、ほかの Space を渡すと（`--json` の中でも）終了コード 2 で断る。
+器を育てるループ（`vessel/README.md`）は、二つの profile で呼ぶ。どちらも環境変数から、なければリポジトリの `web/.env.local` から読み、Space を取るコマンドにはその Space を入れ、ほかの Space を渡すと（`--json` の中でも）終了コード 2 で断る。
+
+| profile | Space | 通すコマンド | API とトークン |
+|---|---|---|---|
+| `sim` | `CLAYWARE_SIM_SPACE_ID`（架空の会社を作る Space） | area `sustainment` だけ | `CLAYWARE_SIM_API`・`CLAYWARE_SIM_TOKEN` |
+| `dev` | `CLAYWARE_DEV_SPACE_ID`（ループの板がある Space） | area `sustainment` 以外 | `CLAYWARE_DEV_API`・`CLAYWARE_DEV_TOKEN`、なければ sim のもの |
 
 ```bash
 node sdk/cli/clayware.mjs list-sustainments --profile sim
 node sdk/cli/clayware.mjs create-sustainment --profile sim --name 【架空】経理
+node sdk/cli/clayware.mjs update-element ELE_SCN-001 --progress 60 --profile dev
 ```
 
 ## 使い方

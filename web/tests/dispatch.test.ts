@@ -91,6 +91,28 @@ describe('the vessel loop', () => {
     expect(promptFileFor({ labels: ['dispatch', 'vessel'] })).toBe('implement.md');
     expect(promptFileFor({ labels: null })).toBe('implement.md');
   });
+
+  it('gives each role its own prompt', () => {
+    expect(promptFileFor({ labels: ['dispatch', 'sim-review'] })).toBe('sim-review.md');
+    expect(promptFileFor({ labels: ['dispatch', 'build'] })).toBe('build.md');
+  });
+
+  it('starts an Element only once what it waits on is handed over (review or done)', () => {
+    const review = (waitsOn: (string | null)[]) => row({ id: 'rev', labels: ['dispatch', 'sim-review'], waitsOn });
+    expect(pick([review(['in_progress'])])).toEqual([]);
+    expect(pick([review(['todo', 'done'])])).toEqual([]);
+    expect(pick([review(['review'])])).toEqual(['rev']);
+    expect(pick([review(['done', 'review'])])).toEqual(['rev']);
+    expect(pick([row({ id: 'other', waitsOn: [null] })])).toEqual([]);
+  });
+
+  it('runs one Element of the chain at a time, and holds only the scenario for open gaps', () => {
+    const build = row({ id: 'build', labels: ['dispatch', 'build'] });
+    const review = row({ id: 'rev', labels: ['dispatch', 'sim-review'] });
+    expect(pick([build, gap()])).toEqual(['gap', 'build']);
+    expect(pick([build, review])).toEqual(['build']);
+    expect(pick([sim(), build], new Set(['build']))).toEqual([]);
+  });
 });
 
 describe('canRefreshWorktree', () => {

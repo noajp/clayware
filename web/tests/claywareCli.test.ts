@@ -10,7 +10,7 @@ const cli = await import(new URL('../../sdk/cli/clayware.mjs', import.meta.url).
 
 const { ROUTES, toolDef, planRequest } = routesMod;
 const { CATALOG } = catalogMod;
-const { buildRequest, commandName, findRoute, loadManifest, run, exitCodeFor, EXIT, httpRequest, splitArgs, simProfile, parseEnvText } = cli;
+const { buildRequest, commandName, findRoute, loadManifest, run, exitCodeFor, EXIT, httpRequest, splitArgs, simProfile, parseEnvText, leadingProfileLast } = cli;
 
 type Prop = { type?: string; enum?: unknown[]; items?: { type?: string }; description?: string };
 type RouteSrc = { method: string; path: string; tool: string; idArg?: string; summary: string };
@@ -364,5 +364,39 @@ describe('the sim profile', () => {
       expect(await run(argv, { env: {}, io, fetchImpl, stdout: sink(), stderr })).toBe(EXIT.usage);
       expect(stderr.text).toMatch(/only the sustainment commands/);
     }
+  });
+});
+
+describe('the dev profile', () => {
+  function sink() {
+    let text = '';
+    return { write: (s: string) => { text += s; return true; }, get text() { return text; } };
+  }
+  const DEV = '66666666-7777-4888-8999-000000000000';
+  const envFile = `CLAYWARE_SIM_API=https://sim.example\nCLAYWARE_SIM_TOKEN=clw_pat_sim\nCLAYWARE_DEV_SPACE_ID=${DEV}\n`;
+  const io = { readFile: () => '', readStdin: () => '', readEnvFile: () => envFile };
+
+  it('works on the board with the sim API and token when no dev ones are set', async () => {
+    const calls: { url: string; init: RequestInit }[] = [];
+    const fetchImpl = async (url: string, init: RequestInit) => { calls.push({ url, init }); return new Response('{"data":[]}', { status: 200 }); };
+    expect(await run(['list-elements', '--profile', 'dev'], { env: {}, io, fetchImpl, stdout: sink(), stderr: sink() })).toBe(EXIT.ok);
+    expect(calls[0].url).toMatch(/^https:\/\/sim\.example\/elements/);
+    expect((calls[0].init.headers as Record<string, string>).Authorization).toBe('Bearer clw_pat_sim');
+  });
+
+  it('never runs the sustainment commands', async () => {
+    const fetchImpl = async () => { throw new Error('no network expected'); };
+    const stderr = sink();
+    expect(await run(['list-sustainments', '--profile', 'dev'], { env: {}, io, fetchImpl, stdout: sink(), stderr })).toBe(EXIT.usage);
+    expect(stderr.text).toMatch(/does not run sustainment/);
+  });
+});
+
+describe('a profile written before the command', () => {
+  it('moves after it', () => {
+    expect(leadingProfileLast(['--profile', 'dev', 'claim-element', 'X'])).toEqual(['claim-element', 'X', '--profile', 'dev']);
+    expect(leadingProfileLast(['--profile=sim', 'list-sustainments'])).toEqual(['list-sustainments', '--profile=sim']);
+    expect(leadingProfileLast(['claim-element', 'X'])).toEqual(['claim-element', 'X']);
+    expect(leadingProfileLast(['--profile', '--json', '{}'])).toEqual(['--json', '{}', '--profile']);
   });
 });
