@@ -160,7 +160,7 @@ describe('writing a definition and reading it back, without a browser', () => {
     expect(back.data.definition).toEqual({
       contract: 'sustainment/v0', intent: '世帯が月の予算を守る',
       sections: { ...{ things: [], commitments: [], facts: [], matches: [], norms: [], time: [], intake: [], approvals: [] }, ...sections },
-      types: [], norms: [],
+      types: [], norms: [], intakes: [],
     });
 
     const list = await run(db, 'listSustainments', { spaceId: SPACE });

@@ -15,7 +15,9 @@ import { SUSTAINMENT_TOOLS, SUSTAINMENT_TOOL_NAMES, runSustainmentTool } from ".
 // take and return the lease, log progress, close with an outcome
 // (agentReportTools.ts) — and an FDE's entry to Sustainments: list and
 // create them, and write, read back and publish their functions' definition
-// documents (sustainmentTools.ts). Deletes, bulk writes, moving between Objects and
+// documents (sustainmentTools.ts), and keep a published function's ledger:
+// take rows in, state, confirm, reverse and correct records, and read them
+// back with their history (sustainmentLedger.ts). Deletes, bulk writes, moving between Objects and
 // Object edits stay in the app, where the person sees what they touch.
 // A read-only personal access token reaches the reads alone.
 
@@ -33,6 +35,8 @@ export const EXTERNAL_READ_TOOLS = [
   "getInitiative",
   "listSustainments",
   "getSustainmentFunction",
+  "listSustainmentRecords",
+  "getSustainmentRecordHistory",
 ] as const;
 
 export const EXTERNAL_WRITE_TOOLS = [
@@ -51,6 +55,11 @@ export const EXTERNAL_WRITE_TOOLS = [
   "createSustainmentFunction",
   "updateSustainmentFunction",
   "setSustainmentFunctionStatus",
+  "ingestSustainmentRecords",
+  "assertSustainmentRecord",
+  "confirmSustainmentRecord",
+  "reverseSustainmentRecord",
+  "correctSustainmentRecord",
 ] as const;
 
 export type ExternalTool = (typeof EXTERNAL_READ_TOOLS)[number] | (typeof EXTERNAL_WRITE_TOOLS)[number];

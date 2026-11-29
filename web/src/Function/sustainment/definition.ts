@@ -4,15 +4,18 @@
 // resources–events–agents vocabulary of §9.3.
 //
 // Two layers. Each section is a list of short lines a person can read and
-// edit (notes). Beside them, `types` and `norms` hold what the kernel reads
-// as values: the kinds of record the function keeps with the company's own
-// fields, and the rules over them (an expression or a value, with the days
-// it is in effect and its version). Amounts carry their currency and
+// edit (notes). Beside them, `types`, `norms` and `intakes` hold what the
+// kernel reads as values: the kinds of record the function keeps with the
+// company's own fields, the rules over them (an expression or a value, with
+// the days it is in effect and its version), and where records come in
+// from (a source's columns read into a type's fields, and which of them
+// tell one row from another). Amounts carry their currency and
 // quantities their unit (principle 7); the names, categories, rates and
 // thresholds are the company's values, never the vessel's words.
 //
 // `definitionErrors` is the check a definition passes before it can be
-// published: names, field types, references and the expressions' syntax.
+// published: names, field types, references, the expressions' syntax and
+// what each intake reads.
 //
 // Pure: the hooks store this in `sustainment_functions.definition`, the
 // page reads it back through `readDefinition`. The API and MCP entry
@@ -102,6 +105,31 @@ export interface NormDef {
   version: number;
 }
 
+/** Where records come in from (a statement, an export), read as values:
+ *  each row of the source becomes a claim of one type. What the columns
+ *  are called, how amounts and days are written, and the currency are the
+ *  company's; the kernel only reads them. */
+export interface IntakeDef {
+  key: string;
+  label?: string;
+  /** The type each row becomes. */
+  type: string;
+  /** Field key → the source's column that holds it. */
+  columns: Record<string, string>;
+  /** The fields that tell one row of the source from another, so the same
+   *  row coming in twice is kept once. Every field it reads when missing. */
+  row_key?: string[];
+  /** The field holding the day it happened (a date or datetime field). */
+  occurred?: string;
+  /** The currency of money fields that do not fix one (ISO 4217). */
+  currency?: string;
+  /** The decimal mark amounts are written with: `.` (the default) or `,`. */
+  decimal?: string;
+  /** How days are written, from yyyy, MM / M, dd / d and separators, e.g.
+   *  `dd.MM.yyyy`. Year, month, day in that order when missing. */
+  date_format?: string;
+}
+
 export interface FunctionDefinition {
   contract: typeof DEFINITION_CONTRACT;
   /** Who uses it and why. */
@@ -109,6 +137,7 @@ export interface FunctionDefinition {
   sections: Record<DefinitionSection, string[]>;
   types: TypeDef[];
   norms: NormDef[];
+  intakes: IntakeDef[];
 }
 
 export type FunctionStatus = 'draft' | 'published';
@@ -122,7 +151,7 @@ export function emptySections(): Record<DefinitionSection, string[]> {
 }
 
 export function emptyDefinition(intent = ''): FunctionDefinition {
-  return { contract: DEFINITION_CONTRACT, intent, sections: emptySections(), types: [], norms: [] };
+  return { contract: DEFINITION_CONTRACT, intent, sections: emptySections(), types: [], norms: [], intakes: [] };
 }
 
 const lines = (value: unknown): string[] => (Array.isArray(value)
@@ -194,6 +223,20 @@ function readNorm(row: Record<string, unknown>, key: string): NormDef {
   });
 }
 
+function readIntake(row: Record<string, unknown>, key: string): IntakeDef {
+  const columns: Record<string, string> = {};
+  // A column that is not text is kept as an empty one, so the check
+  // reports it instead of the field quietly losing its column.
+  for (const [field, column] of Object.entries(record(row.columns) ?? {})) {
+    if (field.trim()) columns[field.trim()] = typeof column === 'string' ? column.trim() : '';
+  }
+  return optional({
+    key, label: text(row.label), type: text(row.type) ?? '', columns,
+    row_key: Array.isArray(row.row_key) ? lines(row.row_key) : undefined,
+    occurred: text(row.occurred), currency: text(row.currency), decimal: text(row.decimal), date_format: text(row.date_format),
+  });
+}
+
 /** Reads a stored definition. Anything missing or malformed reads as empty,
  *  so a row written by an older or broken client still opens. A typed row
  *  without a key is dropped; a row with a key is kept as written, so the
@@ -209,6 +252,7 @@ export function readDefinition(raw: unknown): FunctionDefinition {
     sections,
     types: keyed(obj.types, readType),
     norms: keyed(obj.norms, readNorm),
+    intakes: keyed(obj.intakes, readIntake),
   };
 }
 
@@ -259,6 +303,16 @@ const DECIMAL = /^-?\d+(\.\d+)?$/;
 const CURRENCY = /^[A-Z]{3}$/;
 
 const IDENT_RULE = 'letters, digits and _, starting with a letter';
+
+/** A day's written form split into its tokens — yyyy, MM, M, dd, d, and
+ *  anything that is not a letter between them — or null unless it uses
+ *  each of year, month and day once. */
+export function dateFormatTokens(format: string): string[] | null {
+  const tokens = format.match(/yyyy|MM?|dd?|[^A-Za-z]/g) ?? [];
+  if (tokens.join('') !== format) return null;
+  const count = (re: RegExp) => tokens.filter((t) => re.test(t)).length;
+  return count(/^yyyy$/) === 1 && count(/^MM?$/) === 1 && count(/^dd?$/) === 1 ? tokens : null;
+}
 
 /** Everything that keeps the typed part of a definition from being read by
  *  the kernel. Empty when it can be published. */
@@ -371,6 +425,50 @@ export function definitionErrors(def: FunctionDefinition): DefinitionGap[] {
 
   const circle = findCircle(refersTo);
   if (circle) add('Rules {rules} refer to each other in a circle, so they never finish.', { rules: circle.join(' → ') });
+
+  const intakeKeys = new Set<string>();
+  for (const intake of def.intakes) {
+    const at = { intake: intake.key };
+    if (!isIdentifier(intake.key)) add(`The name of intake “{intake}” must use ${IDENT_RULE}.`, at);
+    if (intakeKeys.has(intake.key)) add('Two intakes are named “{intake}”.', at);
+    intakeKeys.add(intake.key);
+    if (intake.currency !== undefined && !CURRENCY.test(intake.currency)) add('Intake “{intake}” has a currency that is not a three-letter code.', at);
+    if (intake.decimal !== undefined && intake.decimal !== '.' && intake.decimal !== ',') {
+      add('Intake “{intake}” must write amounts with “.” or “,” as the decimal mark.', at);
+    }
+    if (intake.date_format !== undefined && !dateFormatTokens(intake.date_format)) {
+      add('Intake “{intake}” has a date format that does not use each of yyyy, MM and dd once.', at);
+    }
+    const type = types.get(intake.type);
+    if (!type) {
+      add('Intake “{intake}” reads into “{type}”, which is not a type.', { ...at, type: intake.type });
+      continue;
+    }
+    const read = Object.keys(intake.columns);
+    if (read.length === 0) add('Intake “{intake}” needs at least one column to read.', at);
+    for (const key of read) {
+      const field = type.fields.find((f) => f.key === key);
+      const values = { ...at, type: type.key, field: key };
+      if (!field) {
+        add('Intake “{intake}” reads into “{field}”, which is not a field of {type}.', values);
+        continue;
+      }
+      if (!intake.columns[key]) add('Intake “{intake}” reads “{field}” from no column.', values);
+      if (field.type === 'money' && field.currency === undefined && intake.currency === undefined) {
+        add('Intake “{intake}” reads an amount into “{field}” and needs a currency for it.', values);
+      }
+    }
+    if (intake.row_key !== undefined && intake.row_key.length === 0) add('Intake “{intake}” needs at least one field to tell rows apart.', at);
+    for (const key of intake.row_key ?? []) {
+      if (!read.includes(key)) add('Intake “{intake}” tells rows apart by “{field}”, which it does not read.', { ...at, field: key });
+    }
+    if (intake.occurred !== undefined) {
+      const field = type.fields.find((f) => f.key === intake.occurred);
+      if (!field || !read.includes(field.key) || (field.type !== 'date' && field.type !== 'datetime')) {
+        add('Intake “{intake}” takes the day it happened from “{field}”, which is not a date it reads.', { ...at, field: intake.occurred });
+      }
+    }
+  }
 
   return gaps;
 }
