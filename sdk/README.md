@@ -1,3 +1,8 @@
+# Clayware SDK
+
+- `cli/`：端末から REST API を読み書きする CLI（`node sdk/cli/clayware.mjs`）。使い方は [docs/cli.md](../docs/cli.md)
+- `node/` `python/`：下の asset relay と実行役
+
 # Clayware asset relay — 一行で Space に参加する
 
 ローカルで動くアプリや AI のバックエンドに一行足すと、そのアプリは Clayware の Space に名乗り出て、Space のオーナーが承諾した時点で「資産」として認識される。以後、アプリが何をしたか（起動・停止、どの外部サービスと AI プロバイダに通信したか、アプリ自身が言う出来事）が Clayware に残る。受け口の仕様は [docs/asset-relay.md](../docs/asset-relay.md)。
