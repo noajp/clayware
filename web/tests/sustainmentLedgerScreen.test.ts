@@ -1,0 +1,88 @@
+import { describe, expect, it } from 'vitest';
+import { claimViews, historyOf, type LedgerRow } from '@/Function/sustainment/ledger';
+import { refusalKey, typeForRecord } from '@/ActivitySpace/sustainment/FunctionRecords';
+
+// The screen reads the ledger with a copy of the tools' reading half
+// (supabase/functions/_shared/sustainmentLedger.ts). The two must agree, or
+// the screen and Clay would see different claims standing.
+const fn = await import(new URL('../../supabase/functions/_shared/sustainmentLedger.ts', import.meta.url).pathname);
+
+let seq = 0;
+const row = (over: Partial<LedgerRow>): LedgerRow => ({
+  id: `r${++seq}`, seq, function_id: 'f', function_published_at: '2026-11-29T00:00:00Z', action: 'assert',
+  type_key: 'customer', kind: null, fields: { name: '架空 太郎' }, target_id: null, source: 'intake',
+  intake_key: 'pdf', row_key: `k${seq}`, occurred_on: null, recorded_at: `2026-11-29T00:00:${String(seq).padStart(2, '0')}Z`,
+  recorded_by: 'u', agent: null, note: null, ...over,
+});
+
+describe('the ledger, read on the screen', () => {
+  seq = 0;
+  const a = row({});
+  const b = row({});
+  const aiDraft = row({ target_id: b.id, source: 'ai', intake_key: null, row_key: null, fields: { name: '架空 次郎' } });
+  const c = row({});
+  const rows: LedgerRow[] = [
+    a, b, aiDraft, c,
+    row({ action: 'confirm', target_id: a.id, type_key: null, fields: null, source: 'person', intake_key: null, row_key: null }),
+    row({ action: 'reverse', target_id: c.id, type_key: null, fields: null, source: 'person', intake_key: null, row_key: null, note: '別人' }),
+  ];
+
+  it('agrees with the tools', () => {
+    expect(claimViews(rows)).toEqual(fn.claimViews(rows));
+    for (const r of rows) expect(historyOf(rows, r.id)).toEqual(fn.historyOf(rows, r.id));
+  });
+
+  it('tells which claims stand and at which stage', () => {
+    const byId = new Map(claimViews(rows).map((v) => [v.id, v]));
+    expect(byId.get(a.id)).toMatchObject({ stage: 'confirmed', current: true });
+    expect(byId.get(b.id)).toMatchObject({ stage: 'claim', current: false });
+    expect(byId.get(aiDraft.id)).toMatchObject({ stage: 'claim', current: true });
+    expect(byId.get(c.id)).toMatchObject({ stage: 'reversed', current: false });
+    expect(historyOf(rows, aiDraft.id).map((r) => r.id)).toEqual([b.id, aiDraft.id]);
+  });
+});
+
+describe('a correction, read on the screen and by the tools', () => {
+  seq = 100;
+  const raw = row({});
+  const draft = row({ target_id: raw.id, source: 'ai', intake_key: null, row_key: null });
+  const rev = row({ action: 'reverse', target_id: raw.id, type_key: null, fields: null, source: 'person', intake_key: null, row_key: null });
+  const fixed = row({ target_id: raw.id, source: 'person', intake_key: null, row_key: null, fields: { name: '架空 三郎' } });
+  const fixedRev = row({ action: 'reverse', target_id: fixed.id, type_key: null, fields: null, source: 'person', intake_key: null, row_key: null });
+  const fixedAgain = row({ target_id: fixed.id, source: 'person', intake_key: null, row_key: null, fields: { name: '架空 四郎' } });
+  const ok = row({ action: 'confirm', target_id: fixedAgain.id, type_key: null, fields: null, source: 'person', intake_key: null, row_key: null });
+  const okThenRev = row({ action: 'reverse', target_id: fixedAgain.id, type_key: null, fields: null, source: 'person', intake_key: null, row_key: null });
+  const rows: LedgerRow[] = [raw, draft, rev, fixed, fixedRev, fixedAgain, ok, okThenRev];
+
+  it('agrees with the tools at every step of it', () => {
+    for (let n = 1; n <= rows.length; n++) {
+      const part = rows.slice(0, n);
+      expect(claimViews(part)).toEqual(fn.claimViews(part));
+      for (const r of part) expect(historyOf(part, r.id)).toEqual(fn.historyOf(part, r.id));
+    }
+  });
+
+  it('leaves the draft behind the reversal, and carries the correction on', () => {
+    const at = (n: number) => new Map(claimViews(rows.slice(0, n)).map((v) => [v.id, v]));
+    expect(at(4).get(draft.id)?.current).toBe(false);
+    expect(at(4).get(fixed.id)?.current).toBe(true);
+    expect(at(6).get(fixedAgain.id)?.current).toBe(true);
+    expect(at(8).get(fixedAgain.id)).toMatchObject({ stage: 'reversed', current: false });
+  });
+});
+
+describe('what the screen says', () => {
+  it('turns the ledger\'s refusals into the page\'s words', () => {
+    expect(refusalKey({ code: '23505', message: 'duplicate key value violates unique constraint "sustainment_records_confirm_once"' }))
+      .toBe('Someone already confirmed or cancelled this record.');
+    expect(refusalKey({ message: 'The claim has been reversed.' })).toBe('This record was already cancelled.');
+    expect(refusalKey({ message: 'The function is a draft; publish it first.' })).toBe('This function is a draft again, so its records cannot change now.');
+    expect(refusalKey(new Error('fetch failed'))).toBe("Couldn't save");
+  });
+
+  it('reads a record of a type no longer defined by its own values', () => {
+    const type = typeForRecord([], 'old', { name: 'x', city: 'y' });
+    expect(type.fields.map((f) => f.key)).toEqual(['name', 'city']);
+    expect(typeForRecord([{ key: 'c', kind: 'party', fields: [] }], 'c', {}).kind).toBe('party');
+  });
+});
