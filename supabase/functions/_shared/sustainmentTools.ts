@@ -5,16 +5,22 @@ import {
   type DefinitionSection, type FunctionDefinition, type FunctionStatus,
 } from "./sustainmentDefinition.ts";
 
-// Sustainments and their functions' definition documents (contract
-// `sustainment/v0`, PRODUCT.md §9.4), for an entry without a browser: an FDE
-// or Athena building a company's business apps over MCP or the REST API.
-// The shape is checked by the page's own pure functions
-// (sustainmentDefinition.ts is web/src/Function/sustainment/definition.ts),
-// and every call runs with the caller's JWT, so RLS draws the same line the
+// Sustainments — the containers a Space builds for itself (the apps on its
+// ModeRail) — and their functions' definition documents (contract
+// `sustainment/v0`, PRODUCT.md §9.4), for every entry, including one
+// without a browser: an FDE or Athena building a company's business apps
+// over MCP or the REST API.
+//
+// A Sustainment is created through the create_sustainment RPC: it numbers
+// order_index on the server, in the same statement that inserts, and lands
+// the Sustainment and its initial functions in one transaction. A
+// definition's shape is checked by the page's own pure functions
+// (sustainmentDefinition.ts is web/src/Function/sustainment/definition.ts).
+// Every call runs with the caller's JWT, so RLS draws the same line the
 // page does: members read and add, drafts are any member's to edit, and
 // publishing or taking a function back to a draft is for whoever made it or
-// the Space's owner. As on the page, only a draft is edited. RLS refuses a change by matching no row; that is reported as a
-// refusal, never as a save.
+// the Space's owner. As on the page, only a draft is edited. RLS refuses a
+// change by matching no row; that is reported as a refusal, never as a save.
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const MAX_DEFINITION = 100_000;
@@ -33,10 +39,11 @@ const sectionsSchema = {
 export const SUSTAINMENT_READ_TOOLS: ToolDef[] = [
   {
     name: "listSustainments",
-    description: "Sustainment（会社ごとに作る業務アプリ。経理・CRM など）の一覧と、それぞれの機能（請求・経費など）の名前と状態（draft / published）。spaceId を省くと見られる全 Space のもの。",
+    description: "Space の Sustainment（会社ごとに作る業務アプリ。経理・CRM など）を order_index 順に返す。各 Sustainment に、機能（請求・経費など）の id・名前・状態（draft / published）の一覧 functions と、総数 function_count・公開済みの数 published_count を付ける。",
     input_schema: {
       type: "object",
-      properties: { spaceId: { type: "string", description: "Space の UUID（listMyDomains の activity_space_id。省略可）" } },
+      properties: { spaceId: { type: "string", description: "Space の UUID（listMyDomains の activity_space_id）" } },
+      required: ["spaceId"],
       additionalProperties: false,
     },
   },
@@ -55,15 +62,47 @@ export const SUSTAINMENT_READ_TOOLS: ToolDef[] = [
 export const SUSTAINMENT_WRITE_TOOLS: ToolDef[] = [
   {
     name: "createSustainment",
-    description: "Space に Sustainment（会社ごとの業務アプリ）を作る。中の機能は createSustainmentFunction で足す。作る前に、何を作るかを本人に確かめる。",
+    description: "Space に Sustainment（会社ごとの業務アプリ）を作る。order_index はサーバ側で末尾に採番され、初期 functions は本体と原子的に下書き（draft）で作られる。機能は後から createSustainmentFunction でも足せる。作る前に、何を作るかを本人に確かめる。",
     input_schema: {
       type: "object",
       properties: {
         spaceId: { type: "string", description: "Space の UUID（listMyDomains の activity_space_id）" },
         name: { type: "string", description: "名前（例：経理）" },
+        icon: { type: "string", description: "'glyph:<Name>' / 'lucide:<kebab-name>' / 絵文字（省略可）" },
         description: { type: "string", description: "何のためのものか（1〜2 文、省略可）" },
+        functions: {
+          type: "array",
+          description: "初期 functions（任意）。name が無ければ template_key が名前になる",
+          items: {
+            type: "object",
+            properties: {
+              name: { type: "string" },
+              icon: { type: "string" },
+              template_key: { type: "string", description: "業務テンプレートのキー" },
+              differences: { type: "string", description: "テンプレートとの差分" },
+              definition: { type: "object", description: `定義書（契約 ${DEFINITION_CONTRACT}：intent と sections）。省略時は空` },
+            },
+            additionalProperties: false,
+          },
+        },
       },
       required: ["spaceId", "name"],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "updateSustainment",
+    description: "Sustainment を更新（name / icon / description / orderIndex）。指定したフィールドだけ patch。orderIndex は並べ替えのときだけ指定する。",
+    input_schema: {
+      type: "object",
+      properties: {
+        id: { type: "string", description: "Sustainment UUID" },
+        name: { type: "string" },
+        icon: { type: "string" },
+        description: { type: "string" },
+        orderIndex: { type: "number", description: "並び順。指定しなければ変えない" },
+      },
+      required: ["id"],
       additionalProperties: false,
     },
   },
@@ -114,7 +153,20 @@ export const SUSTAINMENT_WRITE_TOOLS: ToolDef[] = [
   },
 ];
 
-export const SUSTAINMENT_TOOLS: ToolDef[] = [...SUSTAINMENT_READ_TOOLS, ...SUSTAINMENT_WRITE_TOOLS];
+export const SUSTAINMENT_DELETE_TOOLS: ToolDef[] = [
+  {
+    name: "deleteSustainment",
+    description: "Sustainment を削除。配下の functions もまとめて消えるので必ず予告。",
+    input_schema: {
+      type: "object",
+      properties: { id: { type: "string", description: "Sustainment UUID" } },
+      required: ["id"],
+      additionalProperties: false,
+    },
+  },
+];
+
+export const SUSTAINMENT_TOOLS: ToolDef[] = [...SUSTAINMENT_READ_TOOLS, ...SUSTAINMENT_WRITE_TOOLS, ...SUSTAINMENT_DELETE_TOOLS];
 export const SUSTAINMENT_TOOL_NAMES = new Set(SUSTAINMENT_TOOLS.map((t) => t.name));
 
 /** What a change RLS refused says (the page's NOT_ALLOWED, in the tools' words). */
@@ -158,6 +210,24 @@ export function applyDefinitionInput(base: FunctionDefinition, input: { intent?:
   return def;
 }
 
+/**
+ * Pure. createSustainment's initial functions as the RPC stores them: each
+ * definition read through the page's reader, so what lands is the same
+ * shape the page and createSustainmentFunction write. Anything that is not
+ * an object is refused.
+ */
+export function initialFunctions(raw: unknown): Record<string, unknown>[] {
+  if (raw === undefined) return [];
+  if (!Array.isArray(raw)) throw new Error("functions は配列で渡してください");
+  return raw.map((f, i) => {
+    if (!f || typeof f !== "object" || Array.isArray(f)) throw new Error(`functions[${i}] はオブジェクトで渡してください`);
+    const fn = f as Record<string, unknown>;
+    const definition = readDefinition(fn.definition);
+    if (JSON.stringify(definition).length > MAX_DEFINITION) throw new Error(`定義書は ${MAX_DEFINITION} 文字までです`);
+    return { ...fn, definition };
+  });
+}
+
 /** Pure. A refused publish, in words the caller can act on. */
 export function publishRefusal(gaps: readonly string[]): string {
   return `公開の前に書き足すことがあるため、公開していません。\n${gaps.map((g) => `- ${g}`).join("\n")}`;
@@ -194,6 +264,13 @@ async function readFunction(db: SupabaseClient, id: string): Promise<FunctionRow
 }
 
 const FUNCTION_NOT_FOUND = "機能が見つかりません（not found。ないか、見る権限がありません）";
+const SUSTAINMENT_NOT_FOUND = "Sustainment が見つかりません（not found。ないか、権限がありません）";
+
+type SustainmentRow = {
+  id: string; activity_space_id: string; name: string; icon: string | null; description: string | null;
+  order_index: number | null; created_by: string | null; created_at: string; updated_at: string;
+};
+const SUSTAINMENT_COLUMNS = "id, activity_space_id, name, icon, description, order_index, created_by, created_at, updated_at";
 
 /** What a write that lost a race says: the row changed after it was read. */
 export const CHANGED_MEANWHILE = "読んだあとに、この機能が変わりました。getSustainmentFunction で読み直してから、もう一度書いてください。";
@@ -233,26 +310,25 @@ export async function runSustainmentTool(db: SupabaseClient, name: string, input
   try {
     switch (name) {
       case "listSustainments": {
-        let q = db.from("sustainments").select("id, activity_space_id, name, description, order_index, created_at")
-          .order("order_index", { ascending: true, nullsFirst: false }).order("created_at", { ascending: true }).limit(200);
-        if (input.spaceId !== undefined) q = q.eq("activity_space_id", uuidArg(input.spaceId, "spaceId"));
-        const { data, error } = await q;
+        const spaceId = uuidArg(input.spaceId, "spaceId");
+        const { data, error } = await db.from("sustainments").select(SUSTAINMENT_COLUMNS)
+          .eq("activity_space_id", spaceId)
+          .order("order_index", { ascending: true, nullsFirst: false }).order("created_at", { ascending: true });
         if (error) throw error;
-        const rows = (data ?? []) as { id: string; activity_space_id: string; name: string; description: string | null }[];
+        const rows = (data ?? []) as SustainmentRow[];
+        const { data: fns, error: fnError } = await db.from("sustainment_functions")
+          .select("id, sustainment_id, name, status, order_index, created_at")
+          .eq("activity_space_id", spaceId)
+          .order("order_index", { ascending: true, nullsFirst: false }).order("created_at", { ascending: true });
+        if (fnError) throw fnError;
         const functions = new Map<string, { id: string; name: string; status: FunctionStatus }[]>();
-        if (rows.length) {
-          const { data: fns, error: fnError } = await db.from("sustainment_functions")
-            .select("id, sustainment_id, name, status, order_index, created_at")
-            .in("sustainment_id", rows.map((r) => r.id))
-            .order("order_index", { ascending: true, nullsFirst: false }).order("created_at", { ascending: true });
-          if (fnError) throw fnError;
-          for (const f of (fns ?? []) as { id: string; sustainment_id: string; name: string; status: FunctionStatus }[]) {
-            functions.set(f.sustainment_id, [...(functions.get(f.sustainment_id) ?? []), { id: f.id, name: f.name, status: f.status }]);
-          }
+        for (const f of (fns ?? []) as { id: string; sustainment_id: string; name: string; status: FunctionStatus }[]) {
+          functions.set(f.sustainment_id, [...(functions.get(f.sustainment_id) ?? []), { id: f.id, name: f.name, status: f.status }]);
         }
-        const list = rows.map((r) => ({
-          id: r.id, spaceId: r.activity_space_id, name: r.name, description: r.description, functions: functions.get(r.id) ?? [],
-        }));
+        const list = rows.map((r) => {
+          const own = functions.get(r.id) ?? [];
+          return { ...r, function_count: own.length, published_count: own.filter((f) => f.status === "published").length, functions: own };
+        });
         return { ok: true, data: list, meta: { rows: list.length } };
       }
       case "getSustainmentFunction": {
@@ -263,20 +339,43 @@ export async function runSustainmentTool(db: SupabaseClient, name: string, input
       case "createSustainment": {
         const spaceId = uuidArg(input.spaceId, "spaceId");
         const sustainmentName = textArg(input.name, "name", 200);
-        const description = typeof input.description === "string" && input.description.trim() ? input.description.trim() : null;
-        const createdBy = await callerId(db, actor);
-        const { data: existing, error: readError } = await db.from("sustainments").select("order_index").eq("activity_space_id", spaceId);
-        if (readError) throw readError;
-        const { data, error } = await db.from("sustainments").insert({
-          activity_space_id: spaceId,
-          name: sustainmentName,
-          description,
-          order_index: nextOrder((existing ?? []) as { order_index: number | null }[]),
-          created_by: createdBy,
-        }).select("id, activity_space_id, name, description").single();
+        const { data, error } = await db.rpc("create_sustainment", {
+          p_space_id: spaceId,
+          p_name: sustainmentName,
+          p_icon: typeof input.icon === "string" ? input.icon : null,
+          p_description: typeof input.description === "string" ? input.description : null,
+          p_functions: initialFunctions(input.functions),
+        });
         if (error) throw error;
-        const row = data as { id: string; activity_space_id: string; name: string; description: string | null };
-        return { ok: true, data: { id: row.id, spaceId: row.activity_space_id, name: row.name, description: row.description, functions: [] } };
+        return { ok: true, data, meta: { rows: 1 } };
+      }
+      case "updateSustainment": {
+        const id = uuidArg(input.id, "id");
+        const patch: Record<string, unknown> = {};
+        if (input.name !== undefined) patch.name = textArg(input.name, "name", 200);
+        if (input.icon !== undefined) patch.icon = input.icon === null ? null : String(input.icon);
+        if (input.description !== undefined) {
+          const description = input.description === null ? "" : String(input.description).trim();
+          patch.description = description || null;
+        }
+        if (input.orderIndex !== undefined) {
+          if (typeof input.orderIndex !== "number" || !Number.isFinite(input.orderIndex)) throw new Error("orderIndex は数で渡してください");
+          patch.order_index = input.orderIndex;
+        }
+        if (!Object.keys(patch).length) return { ok: false, error: "name・icon・description・orderIndex のどれかを渡してください" };
+        const { data, error } = await db.from("sustainments")
+          .update({ ...patch, updated_at: new Date().toISOString() })
+          .eq("id", id).select(SUSTAINMENT_COLUMNS);
+        if (error) throw error;
+        if (!data?.length) return { ok: false, error: SUSTAINMENT_NOT_FOUND };
+        return { ok: true, data: data[0], meta: { rows: 1 } };
+      }
+      case "deleteSustainment": {
+        const id = uuidArg(input.id, "id");
+        const { data, error } = await db.from("sustainments").delete().eq("id", id).select("id");
+        if (error) throw error;
+        if (!data?.length) return { ok: false, error: SUSTAINMENT_NOT_FOUND };
+        return { ok: true, data: { id, deleted: true }, meta: { rows: 1 } };
       }
       case "createSustainmentFunction": {
         const sustainmentId = uuidArg(input.sustainmentId, "sustainmentId");
@@ -285,7 +384,7 @@ export async function runSustainmentTool(db: SupabaseClient, name: string, input
         const createdBy = await callerId(db, actor);
         const { data: parent, error: parentError } = await db.from("sustainments").select("id, activity_space_id").eq("id", sustainmentId).maybeSingle();
         if (parentError) throw parentError;
-        if (!parent) return { ok: false, error: "Sustainment が見つかりません（not found。ないか、見る権限がありません）" };
+        if (!parent) return { ok: false, error: SUSTAINMENT_NOT_FOUND };
         const { data: siblings, error: siblingError } = await db.from("sustainment_functions").select("order_index").eq("sustainment_id", sustainmentId);
         if (siblingError) throw siblingError;
         const differences = typeof input.differences === "string" && input.differences.trim() ? input.differences.trim() : null;

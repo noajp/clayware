@@ -7822,6 +7822,26 @@ export type Database = {
         Args: { p_access?: string; p_expires_days?: number; p_name: string }
         Returns: Json
       }
+      create_sustainment: {
+        Args: {
+          p_description: string | null
+          p_functions?: Json
+          p_icon: string | null
+          p_name: string
+          p_space_id: string
+        }
+        Returns: {
+          activity_space_id: string
+          created_at: string
+          created_by: string | null
+          description: string | null
+          icon: string | null
+          id: string
+          name: string
+          order_index: number | null
+          updated_at: string
+        }
+      }
       custom_access_token_hook: { Args: { event: Json }; Returns: Json }
       deactivate_planning_constraint: {
         Args: { p_constraint_id: string; p_reason?: string }

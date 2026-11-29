@@ -9,7 +9,7 @@ import { FILE_TOOLS, runFileTool } from "./fileTools.ts";
 import { HARNESS_TOOLS, HARNESS_WRITE_TOOLS, runHarnessTool } from "./harnessTools.ts";
 import { MEMORY_TOOLS, runMemoryTool } from "./memoryTools.ts";
 import { CONTEXT_TOOLS, CONTEXT_TOOL_NAMES, runContextTool } from "./contextTools.ts";
-import { SUSTAINMENT_READ_TOOLS, SUSTAINMENT_WRITE_TOOLS, runSustainmentTool } from "./sustainmentTools.ts";
+import { SUSTAINMENT_READ_TOOLS, SUSTAINMENT_TOOLS, runSustainmentTool } from "./sustainmentTools.ts";
 import type { RunToolDef } from "./toolLoading.ts";
 
 // Every operation Clayware's AI can perform inside Clayware, in one list, with one
@@ -31,7 +31,7 @@ export interface CatalogTool extends ToolDef {
   effect: ToolEffect;
 }
 
-const DELETES = new Set(["deleteElement", "deleteSubelement", "deleteObject", "bulkDeleteElements", "removeIntent", "deleteInitiative", "removeDependency"]);
+const DELETES = new Set(["deleteElement", "deleteSubelement", "deleteObject", "bulkDeleteElements", "removeIntent", "deleteInitiative", "removeDependency", "deleteSustainment"]);
 const READS = new Set([
   "listMyDomains", "listObjects", "getObject", "listElements", "getElement", "findByText", "getProgress", "getRecentActivity", "listWorkers", "listDependencies",
   "listInitiatives", "getInitiative", "getInitiativeExecution", "listFiles", "searchFiles", "readFile", "listHarnesses", "readHarness",
@@ -60,12 +60,12 @@ export const CATALOG: CatalogTool[] = [
   // that word (the panel, a Strategy conversation) — never to an
   // Element's run, whose learning enters as episodes at its finish.
   ...entries(MEMORY_TOOLS, "memory"),
+  // Sustainments (a Space's own apps) and their functions' definition
+  // documents. Reading them is open to every entry; making and changing
+  // them is the panel's and an outside agent's reach — a run or a Strategy
+  // conversation does not restructure the Space's apps while it works.
+  ...entries(SUSTAINMENT_TOOLS, "sustainment"),
   ...entries((WIDGET_TOOLS as ToolDef[]).filter((t) => t.name === "widgetBoard"), "board"),
-  // Sustainments and their functions' definition documents. Not tied to a
-  // Strategy or an Element, so an Element's run and a Strategy conversation
-  // read them and leave the writing to the panel and an outside AI.
-  ...entries(SUSTAINMENT_READ_TOOLS, "sustainment"),
-  ...entries(SUSTAINMENT_WRITE_TOOLS, "sustainment"),
 ];
 
 const BY_NAME = new Map(CATALOG.map((t) => [t.name, t]));

@@ -30,9 +30,14 @@ function fakeDb(tables: Tables, rls: {
   let seq = 0;
   const from = (table: string) => {
     const filters: ((r: Row) => boolean)[] = [];
-    let op: { kind: 'insert' | 'update'; row: Row } | null = null;
+    let op: { kind: 'insert' | 'update' | 'delete'; row: Row } | null = null;
     const run = (): { data: Row[] | null; error: { code: string; message: string } | null } => {
       const rows = tables[table] ??= [];
+      if (op?.kind === 'delete') {
+        const gone = rows.filter((r) => visible(table, r) && (rls.canUpdate ?? (() => true))(table, r) && filters.every((f) => f(r)));
+        tables[table] = rows.filter((r) => !gone.includes(r));
+        return { data: gone.map((r) => structuredClone(r)), error: null };
+      }
       if (op?.kind === 'insert') {
         const row = { id: `00000000-0000-4000-8000-${String(++seq).padStart(12, '0')}`, status: 'draft', published_at: null, updated_at: 'now', ...op.row };
         if (!visible(table, row)) return { data: null, error: { code: '42501', message: 'new row violates row-level security policy' } };
@@ -67,13 +72,31 @@ function fakeDb(tables: Tables, rls: {
       in: (k: string, vs: unknown[]) => { filters.push((r) => vs.includes(r[k])); return q; },
       insert: (row: Row) => { op = { kind: 'insert', row }; return q; },
       update: (row: Row) => { op = { kind: 'update', row }; return q; },
+      delete: () => { op = { kind: 'delete', row: {} }; return q; },
       maybeSingle: async () => { const r = run(); return { data: r.data?.[0] ?? null, error: r.error }; },
       single: async () => { const r = run(); return { data: r.data?.[0] ?? null, error: r.error }; },
       then: (resolve: (v: unknown) => unknown) => resolve(run()),
     };
     return q;
   };
-  return { from, auth: { getUser: async () => ({ data: { user: { id: ME } } }) } } as never;
+  // create_sustainment (security invoker): the Sustainment and its initial
+  // functions in one transaction, numbered on the server, under the same RLS.
+  const rpc = async (fn: string, a: Row) => {
+    if (fn !== 'create_sustainment') return { data: null, error: { code: '42883', message: `no function ${fn}` } };
+    const sus = tables.sustainments ??= [];
+    const order = Math.max(0, ...sus.filter((r) => r.activity_space_id === a.p_space_id).map((r) => Number(r.order_index ?? 0))) + 1;
+    const row: Row = { id: `00000000-0000-4000-8000-${String(++seq).padStart(12, '0')}`, activity_space_id: a.p_space_id, name: String(a.p_name).trim(),
+      icon: a.p_icon, description: (a.p_description as string | null)?.trim() || null, order_index: order, created_by: ME, updated_at: 'now' };
+    if (!visible('sustainments', row)) return { data: null, error: { code: '42501', message: 'new row violates row-level security policy' } };
+    sus.push(row);
+    (a.p_functions as Row[]).forEach((f, i) => (tables.sustainment_functions ??= []).push({
+      id: `00000000-0000-4000-8000-${String(++seq).padStart(12, '0')}`, activity_space_id: a.p_space_id, sustainment_id: row.id,
+      name: f.name ?? f.template_key, template_key: f.template_key ?? null, differences: f.differences ?? null, definition: f.definition ?? {},
+      status: 'draft', published_at: null, order_index: i + 1, created_by: ME, updated_at: 'now',
+    }));
+    return { data: structuredClone(row), error: null };
+  };
+  return { from, rpc, auth: { getUser: async () => ({ data: { user: { id: ME } } }) } } as never;
 }
 
 const run = (db: unknown, name: string, input: Row) => tools.runSustainmentTool(db, name, input, actor);
@@ -105,7 +128,7 @@ describe('writing a definition and reading it back, without a browser', () => {
     const db = fakeDb(tables);
 
     const sus = await run(db, 'createSustainment', { spaceId: SPACE, name: ' 家計 ', description: '世帯のお金' });
-    expect(sus).toMatchObject({ ok: true, data: { name: '家計', spaceId: SPACE } });
+    expect(sus).toMatchObject({ ok: true, data: { name: '家計', activity_space_id: SPACE } });
     expect(tables.sustainments[0]).toMatchObject({ created_by: ME, order_index: 1, activity_space_id: SPACE });
 
     const created = await run(db, 'createSustainmentFunction', { sustainmentId: sus.data.id, name: '予算' });
@@ -134,7 +157,26 @@ describe('writing a definition and reading it back, without a browser', () => {
     });
 
     const list = await run(db, 'listSustainments', { spaceId: SPACE });
-    expect(list.data).toEqual([{ id: sus.data.id, spaceId: SPACE, name: '家計', description: '世帯のお金', functions: [{ id: created.data.id, name: '予算', status: 'published' }] }]);
+    expect(list.data).toHaveLength(1);
+    expect(list.data[0]).toMatchObject({
+      id: sus.data.id, activity_space_id: SPACE, name: '家計', description: '世帯のお金', function_count: 1, published_count: 1,
+      functions: [{ id: created.data.id, name: '予算', status: 'published' }],
+    });
+  });
+
+  it('creates initial functions with the Sustainment, their definitions read in the contract\'s shape', async () => {
+    const tables: Tables = { sustainments: [], sustainment_functions: [] };
+    const db = fakeDb(tables);
+    const sus = await run(db, 'createSustainment', { spaceId: SPACE, name: '家計', functions: [
+      { name: '予算', definition: { intent: '月の予算を守る', sections: { things: ['区分', 3], ledger: ['x'] } } },
+      { template_key: 'expenses' },
+    ] });
+    expect(sus.ok).toBe(true);
+    const [budget, expenses] = tables.sustainment_functions;
+    expect(budget.definition).toMatchObject({ contract: 'sustainment/v0', intent: '月の予算を守る', sections: { things: ['区分'], facts: [] } });
+    expect((budget.definition as { sections: Row }).sections).not.toHaveProperty('ledger');
+    expect(expenses).toMatchObject({ name: 'expenses', status: 'draft', definition: { contract: 'sustainment/v0', intent: '' } });
+    expect(await run(db, 'createSustainment', { spaceId: SPACE, name: 'x', functions: ['予算'] })).toMatchObject({ ok: false });
   });
 
   it('edits a published function only after it is taken back to a draft', async () => {
@@ -195,7 +237,9 @@ describe('the boundary stays RLS\'s', () => {
   it('reads and writes nothing in a Space the caller is not a member of', async () => {
     const tables = theirs();
     const db = fakeDb(tables, { visible: memberOf(SPACE) });
-    expect((await run(db, 'listSustainments', {})).data).toEqual([]);
+    expect((await run(db, 'listSustainments', { spaceId: OTHER })).data).toEqual([]);
+    expect(await run(db, 'updateSustainment', { id: SUS, name: 'x' })).toMatchObject({ ok: false });
+    expect(await run(db, 'deleteSustainment', { id: SUS })).toMatchObject({ ok: false });
     const read = await run(db, 'getSustainmentFunction', { id: FN });
     expect(read.ok).toBe(false);
     expect(routes.errorForToolFailure(read.error).status).toBe(404);
@@ -259,7 +303,7 @@ describe('the entries that offer it', () => {
       const d = (n: string) => catalog.decideCall(entry, catalog.catalogTool(n), {});
       expect(d('listSustainments')).toBe('allow');
       expect(d('getSustainmentFunction')).toBe('allow');
-      for (const n of NAMES.slice(2)) expect(d(n), `${entry} ${n}`).toBe('deny');
+      for (const n of [...NAMES.slice(2), 'updateSustainment', 'deleteSustainment']) expect(d(n), `${entry} ${n}`).toBe('deny');
     }
   });
 });

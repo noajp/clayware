@@ -22,7 +22,7 @@
 | GET | `/workers` | 担当にできる Worker | `elementId` `objectId` `domainId` |
 | GET | `/initiatives` | 見える Portfolio | `parentId` `status` |
 | GET | `/initiatives/{id}` | Portfolio の意図と、実行する Object | — |
-| GET | `/sustainments` | Sustainment と、その機能の名前・状態 | `spaceId` |
+| GET | `/sustainments` | Space の Sustainment と、その機能の id・名前・状態 | `spaceId`（必須） |
 | GET | `/sustainment-functions/{id}` | 機能の定義書（`sustainment/v0`）と、公開の前に書き足すこと（`publishGaps`） | — |
 | POST | `/elements` | Element を作る（201） | `objectId` `title`（必須） `description` `status` `priority` `type` `due_date` `labels` `assigneeWorkerIds` `basisIntentIds` |
 | PATCH | `/elements/{id}` | Element を更新する | `title` `description` `status` `priority` `type` `due_date`（`null` で解除） `estimated_hours` `labels` |
@@ -34,7 +34,7 @@
 | POST | `/elements/{id}/claim` | 着手を宣言する（lease を取る） | `branch` `session` |
 | POST | `/elements/{id}/release` | lease を返す | `session` |
 | POST | `/elements/{id}/progress` | 計画・進捗を報告する（201） | `title`（必須） `detail` `steps` `session` |
-| POST | `/sustainments` | Sustainment を作る（201） | `spaceId` `name`（必須） `description` |
+| POST | `/sustainments` | Sustainment を作る（201）。初期の機能を下書きとして一緒に作れる | `spaceId` `name`（必須） `icon` `description` `functions` |
 | POST | `/sustainments/{id}/functions` | 機能を下書きとして足す（201） | `name`（必須） `differences` `intent` `sections` |
 | PATCH | `/sustainment-functions/{id}` | 下書きの機能を書き換える。`sections` は渡した節だけを置き換える | `name` `differences` `intent` `sections` |
 | PUT | `/sustainment-functions/{id}/status` | 公開する（`published`）、下書きに戻す（`draft`）。公開は定義書が揃っているときだけ | `status`（必須） |
