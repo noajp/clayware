@@ -3,7 +3,7 @@
 端末から Clayware を読み書きする入口。REST API（[api.md](api.md)）の上の薄いクライアントで、コマンドは API の経路と一対一。経路の一覧（`supabase/functions/clayware-api/routes.ts`）から作った `sdk/cli/routes.json` を読むので、API と MCP が出しているもの以外には届かない。Sustainment の器を組み立てる FDE や、無人のセッションが使う。
 
 - 本体: `sdk/cli/clayware.mjs` と `sdk/cli/routes.json`（2 つを同じフォルダに置く）。依存なし、Node 18 以上
-- 認証: 個人用アクセストークン（`alc_pat_…`。Settings › API で発行）。トークンを発行した本人の権限で動く
+- 認証: 個人用アクセストークン（`clw_pat_…`。Settings › API で発行。以前に発行した `alc_pat_…` もそのまま使える）。トークンを発行した本人の権限で動く
 - 記録: 書き込みは「clayware-cli (API · token: <トークン名>)」として残る
 - 入力を求めない。端末でない所（CI・無人のセッション）でも止まらない。標準入力を読むのは、値に `@-`（`--json` は `-` も）を渡したときだけ
 
@@ -11,7 +11,7 @@
 
 ```bash
 export CLAYWARE_API=https://rkugtcqztkkacvoylupw.supabase.co/functions/v1/clayware-api
-export CLAYWARE_TOKEN=alc_pat_…
+export CLAYWARE_TOKEN=clw_pat_…
 alias clayware="node /path/to/sdk/cli/clayware.mjs"
 ```
 
