@@ -20,6 +20,10 @@ describe('reply shape check', () => {
     expect(replyShapeGaps(MENU_REPLY)).toHaveLength(1);
   });
 
+  it('sends back a casual menu', () => {
+    expect(replyShapeGaps('どっちか選んで。\nA. 待つ\nB. 進める')).toHaveLength(1);
+  });
+
   it('sends back an English menu with a pick-one ask', () => {
     expect(replyShapeGaps('Option A: wait for P-22\nOption B: run what I can now\nWhich option would you like?')).toHaveLength(1);
   });
@@ -33,6 +37,8 @@ describe('reply shape check', () => {
       '設定 › Preferences で敬語かためぐちを選んでください。',
       '案1: 丁寧な返信\n案2: 短い返信\n案3: 断りの返信\nどれでも送れる形にしてあります。',
       'A. 締切は 12/5 です。\nB. 担当は TAKA です。',
+      'A. Le dossier dans lequel nous travaillons\nB. Le budget',
+      'A. ventas\nB. costos\n¿Cuál es el siguiente paso?',
     ];
     for (const text of ordinary) expect(replyShapeGaps(text), text).toEqual([]);
   });

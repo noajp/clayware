@@ -62,7 +62,7 @@ export function claySpeakingStyle(tone: ClayTone): string {
 // and steps are written that way. The prompt carries the contract; this
 // catches only the one failure that is unmistakable in the text.
 const OPTION_LINE = /^\s*(?:[-*・•]\s*)?(?:\*\*)?\s*(?:(?:option|choice|オプション|選択肢)\s*)?(?:([A-DＡ-Ｄ])\s*[.．)）:：]|([A-DＡ-Ｄ])\s*案|案\s*([A-DＡ-Ｄ]))/gimu;
-const PICK_ASK = /(?:どれ|どちら|いずれ)(?:か|に)(?:を|一つを|ひとつを)?\s*(?:選んで|選択して|お選び|決めて|指示して|ご指示|教えて|します)|(?:次の|以下の|これらの).{0,20}(?:どれ|どちら|いずれ)|どう進めるか.{0,20}(?:選んで|教えて|指示|ください)|which (?:option|one|would you)|(?:choose|pick) (?:one|an option|between)|어느|어떤 (?:것|방법)|선택해|laquelle|lequel|choisissez|cuál|elija|elige/iu;
+const PICK_ASK = /選んで|選択して|お選び|どっち|(?:どれ|どちら|いずれ)(?:か|に)(?:を|一つを|ひとつを)?\s*(?:選んで|選択して|お選び|決めて|指示して|ご指示|教えて|します)|(?:次の|以下の|これらの).{0,20}(?:どれ|どちら|いずれ)|どう進めるか.{0,20}(?:選んで|教えて|指示|ください)|which (?:option|one|would you)|(?:choose|pick) (?:one|an option|between)|어느|어떤 (?:것|방법)|선택해|choisissez|choisir entre|elija|elige|escoja/iu;
 const RECOMMENDATION = /推奨|おすすめ|お勧め|お薦め|オススメ|勧めます|私なら|わたしなら|recommend|suggest|i'd go with|추천|권장|recommande|conseille|suggère|recomiendo|sugiero/iu;
 
 /** The mark a correction carries, so a driver can tell the harness's
