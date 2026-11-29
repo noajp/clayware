@@ -14,6 +14,8 @@ export interface LedgerRow {
   action: RecordAction; type_key: string | null; kind: string | null; fields: Record<string, unknown> | null;
   target_id: string | null; source: RecordSource; intake_key: string | null; row_key: string | null;
   occurred_on: string | null; recorded_at: string; recorded_by: string | null; agent: string | null; note: string | null;
+  /** Where a claim read out of a file came from (sustainmentReading.ts). */
+  evidence?: Record<string, unknown> | null;
 }
 
 const actOf = (r: LedgerRow) => ({ id: r.id, at: r.recorded_at, by: r.recorded_by, source: r.source, agent: r.agent, note: r.note });
@@ -74,6 +76,7 @@ export function claimViews(rows: readonly LedgerRow[]) {
       current: !x && validUp(r) && !by.some((b) => carriesOn(b)),
       source: r.source, intake: r.intake_key, rowKey: r.row_key, occurredOn: r.occurred_on,
       recordedAt: r.recorded_at, recordedBy: r.recorded_by, agent: r.agent, note: r.note,
+      evidence: r.evidence ?? null,
       definitionPublishedAt: r.function_published_at,
       restates: r.target_id, restatedBy: by.map((b) => b.id),
       confirmed: c ? actOf(c) : null, reversed: x ? actOf(x) : null,

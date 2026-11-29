@@ -14,7 +14,7 @@ import type { Json } from '@/types/supabase';
 // database's checks (a claim is confirmed once, never after it was
 // cancelled) hold here as for the tools; the record says a person did it.
 
-const SELECT = 'id, seq, function_id, function_published_at, action, type_key, kind, fields, target_id, source, intake_key, row_key, occurred_on, recorded_at, recorded_by, agent, note';
+const SELECT = 'id, seq, function_id, function_published_at, action, type_key, kind, fields, target_id, source, intake_key, row_key, occurred_on, recorded_at, recorded_by, agent, note, evidence';
 const EMPTY: LedgerRow[] = [];
 
 async function fetchRecords(functionId: string, signal?: AbortSignal): Promise<LedgerRow[]> {

@@ -310,6 +310,19 @@ export const STRATEGY_WRITE_TOOLS: ToolDef[] = [
     },
   },
   {
+    name: "linkObjectToInitiative",
+    description: "Object を Initiative（Portfolio）に結び付ける。その Object の Element は、この Initiative の成功条件・前提・意思決定を根拠（basisIntentIds）にできるようになる。Object は Initiative と同じ Space のものだけ。すでに結び付いていれば何もしない。",
+    input_schema: {
+      type: "object",
+      properties: {
+        initiativeId: { type: "string", description: "Initiative UUID" },
+        objectId: { type: "string", description: "Object UUID" },
+      },
+      required: ["initiativeId", "objectId"],
+      additionalProperties: false,
+    },
+  },
+  {
     name: "deleteInitiative",
     description: "Initiative を削除する（作った人だけができる）。中に入れ子の Initiative は残り、最上位に移る。Object と Element には触れない。人が名指しして消すと言ったものだけ。",
     input_schema: {
@@ -545,6 +558,26 @@ export async function runStrategyWriteTool(db: SupabaseClient, name: string, inp
           }
         }
         return { ok: true, data: parent ? { ...created, domainIds } : { ...created, parentIds: [], domainIds } };
+      }
+      case "linkObjectToInitiative": {
+        const initiative = await ownInitiative(db, uuidOf(input.initiativeId, "initiativeId"));
+        const objectId = uuidOf(input.objectId, "objectId");
+        const { data: obj, error: oErr } = await db.from("objects")
+          .select("id, domain:domains!objects_domain_id_fkey(activity_space_id)").eq("id", objectId).maybeSingle();
+        if (oErr) throw oErr;
+        if (!obj) return { ok: false, error: "Object が見つかりません" };
+        const space = (obj as { domain?: { activity_space_id?: string | null } | null }).domain?.activity_space_id ?? null;
+        if (space !== initiative.activity_space_id) {
+          return { ok: false, error: "Object は Initiative と同じ Space のものだけを結び付けられます" };
+        }
+        // As the app links one (strategyData.linkObjectToStrategy): a link
+        // already there, even one made a moment ago, is left as it is.
+        const { data: made, error } = await db.from("strategy_objects")
+          .upsert({ strategy_id: initiative.id, object_id: objectId }, { onConflict: "strategy_id,object_id", ignoreDuplicates: true })
+          .select("id");
+        if (error?.code === "42501") return { ok: false, error: NOT_OWNER };
+        if (error) throw error;
+        return { ok: true, data: { initiativeId: initiative.id, objectId, linked: (made?.length ?? 0) > 0 } };
       }
       case "deleteInitiative": {
         const id = uuidOf(input.id, "id");

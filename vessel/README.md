@@ -28,7 +28,7 @@ Sustainment を、会社ごとの業務アプリを組み立てる器に育て�
 
 - 受け渡しは Element の依存（`add-dependency`）。dispatcher は、待っている相手がすべてレビュー待ちか完了になるまで、その Element を始めない
 - シナリオ係は締めくくり（`report-outcome completed`）で Element をレビュー待ちにする。完了にするのはレビュー係で、差し戻すときは todo に戻す。レビュー係と組み立て係は自分の Element を自分で完了にする
-- 連鎖（`simulate`・`sim-review`・`build`）の Element は同時に 1 件だけ動く。`dispatch` の付いた欠け（`vessel`）が todo か in_progress の間は、新しいシナリオを始めない。人の判断待ちで blocked になった欠けはループを止めない
+- 連鎖（`simulate`・`sim-review`・`build`）の Element は同時に 1 件だけ動く。`dispatch` の付いた欠け（`vessel`）が todo か in_progress の間は、新しいシナリオを始めない。人の判断待ちで blocked になった欠けと、止まっている仕事（blocked・cancelled・backlog）を待つ欠けはループを止めない
 - 欠けを閉じると `recheck` が付き、次の組み立て係が確かめ直して外す（△ なら開け直す）。判断（`decision`）はループが動かさない
 - 組み立て係は終わりに次のシナリオを起票する。鎖が切れていたら、毎日の見回りが起票し直す
 - Element は担当（Worker）・期日・動詞・進み具合と、何のためにあるか（`--basis-intent-ids` に Portfolio の成功条件）を持たせ、節目ごとに進み具合（`update-element --progress`）と経過（`log-progress`）を更新する。期日は、シナリオとレビューは翌日、組み立ては 2 日後、欠けは 3 日後

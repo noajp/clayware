@@ -1106,6 +1106,28 @@
       }
     },
     {
+      "tool": "linkObjectToInitiative",
+      "method": "POST",
+      "path": "/initiatives/{id}/objects",
+      "idArg": "initiativeId",
+      "summary": "Link an Object to an Initiative, so its Elements can rest on the Initiative's intents",
+      "area": "strategy",
+      "required": [
+        "initiativeId",
+        "objectId"
+      ],
+      "params": {
+        "initiativeId": {
+          "type": "string",
+          "description": "Initiative UUID"
+        },
+        "objectId": {
+          "type": "string",
+          "description": "Object UUID"
+        }
+      }
+    },
+    {
       "tool": "addIntent",
       "method": "POST",
       "path": "/initiatives/{id}/intents",
