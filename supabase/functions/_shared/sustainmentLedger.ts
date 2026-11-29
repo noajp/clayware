@@ -1,0 +1,723 @@
+import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { errorMessage, type BoardActor, type ToolDef, type ToolResult } from "./boardTools.ts";
+import { readDefinition, type FieldDef, type FunctionDefinition, type IntakeDef, type TypeDef } from "./sustainmentDefinition.ts";
+
+// The Sustainment ledger's entry (PRODUCT.md §9.3, §9.4): reading a
+// published function's records, taking a source in through one of its
+// definition's intakes, and the three things a record can be — a claim
+// (assert), its confirmation (confirm), its reversal (reverse) — with a
+// correction as a reversal and a new claim restating the original.
+//
+// The table (sustainment_records) is append-only and checks every insert
+// itself; every write goes through the append_sustainment_records RPC with
+// the caller's JWT, so RLS decides as it does for that person. What this
+// file adds is what a call needs before the kernel sees it: a CSV read
+// into rows, each row's cells read into the type's fields as the intake
+// declares (amounts with their currency, days as yyyy-MM-dd), the key
+// that keeps the same row from coming in twice, and the state of each
+// claim read back from the records that point at it. Pure apart from
+// runLedgerTool.
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const DECIMAL = /^-?\d+(\.\d+)?$/;
+const CURRENCY = /^[A-Z]{3}$/;
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
+const MAX_CSV = 2_000_000;
+const MAX_ROWS = 5_000;
+const MAX_ERRORS = 20;
+
+export type RecordAction = "assert" | "confirm" | "reverse";
+export type RecordSource = "person" | "ai" | "intake";
+export type Stage = "claim" | "confirmed" | "reversed";
+
+/** A row as the table stores it. */
+export interface LedgerRow {
+  id: string; seq: number; function_id: string; function_published_at: string;
+  action: RecordAction; type_key: string | null; kind: string | null; fields: Record<string, unknown> | null;
+  target_id: string | null; source: RecordSource; intake_key: string | null; row_key: string | null;
+  occurred_on: string | null; recorded_at: string; recorded_by: string | null; agent: string | null; note: string | null;
+}
+
+/** A record to append, as the RPC takes it. */
+export interface NewRecord {
+  action: RecordAction; source: RecordSource; type_key?: string; fields?: Record<string, unknown>;
+  target_id?: string; intake_key?: string; row_key?: string; occurred_on?: string | null; note?: string;
+}
+
+// ── Reading a source ────────────────────────────────────────────────────────
+
+/** Pure. A CSV's rows of cells (RFC 4180: quoted cells may hold commas,
+ *  line breaks and doubled quotes). A byte order mark is dropped, and a
+ *  line with no cells at all is skipped. */
+export function parseCsv(text: string): string[][] {
+  const src = text.charCodeAt(0) === 0xfeff ? text.slice(1) : text;
+  const rows: string[][] = [];
+  let row: string[] = [];
+  let cell = "";
+  let quoted = false;
+  let i = 0;
+  const endRow = () => {
+    row.push(cell);
+    if (row.length > 1 || row[0] !== "") rows.push(row);
+    row = [];
+    cell = "";
+  };
+  while (i < src.length) {
+    const c = src[i];
+    if (quoted) {
+      if (c === '"' && src[i + 1] === '"') { cell += '"'; i += 2; continue; }
+      if (c === '"') { quoted = false; i++; continue; }
+      cell += c;
+      i++;
+      continue;
+    }
+    if (c === '"' && cell === "") { quoted = true; i++; continue; }
+    if (c === ",") { row.push(cell); cell = ""; i++; continue; }
+    if (c === "\r" || c === "\n") {
+      endRow();
+      i += c === "\r" && src[i + 1] === "\n" ? 2 : 1;
+      continue;
+    }
+    cell += c;
+    i++;
+  }
+  if (quoted) throw new Error("CSV の引用符（\"）が閉じていません");
+  if (cell !== "" || row.length) endRow();
+  return rows;
+}
+
+/** Pure. A CSV with a header line, as one object per row: column → cell. */
+export function csvObjects(text: string): Record<string, string>[] {
+  const [header, ...body] = parseCsv(text);
+  if (!header) return [];
+  const names = header.map((h) => h.trim());
+  return body.map((cells) => Object.fromEntries(names.map((n, i) => [n, cells[i] ?? ""])));
+}
+
+/** Pure. A written amount as a decimal string, or null. Spaces, currency
+ *  signs and the grouping mark are dropped; `(1,000)` and a trailing minus
+ *  read as negative. */
+export function readAmount(raw: string, decimal: "." | "," = "."): string | null {
+  let s = raw.trim().replace(/[\s \p{Sc}]/gu, "");
+  let negative = false;
+  if (/^\(.*\)$/.test(s)) { negative = true; s = s.slice(1, -1); }
+  if (s.endsWith("-")) { negative = true; s = s.slice(0, -1); }
+  if (s.startsWith("-")) { negative = !negative; s = s.slice(1); }
+  if (s.startsWith("+")) s = s.slice(1);
+  s = decimal === "," ? s.replace(/\./g, "").replace(",", ".") : s.replace(/,/g, "");
+  if (!/^\d+(\.\d+)?$/.test(s) && !/^\.\d+$/.test(s)) return null;
+  if (s.startsWith(".")) s = `0${s}`;
+  s = s.replace(/^0+(?=\d)/, "");
+  if (/^0(\.0+)?$/.test(s)) negative = false;
+  return negative ? `-${s}` : s;
+}
+
+const isDay = (y: number, m: number, d: number): boolean => {
+  const t = new Date(Date.UTC(y, m - 1, d));
+  return t.getUTCFullYear() === y && t.getUTCMonth() === m - 1 && t.getUTCDate() === d;
+};
+const pad = (n: number, w: number) => String(n).padStart(w, "0");
+
+/** Pure. A day's written form split into its tokens, as the definition's
+ *  check reads it (sustainmentDefinition.ts): yyyy, MM, M, dd, d, and
+ *  anything that is not a letter, with each of year, month and day once. */
+export function dateFormatTokens(format: string): string[] | null {
+  const tokens = format.match(/yyyy|MM?|dd?|[^A-Za-z]/g) ?? [];
+  if (tokens.join("") !== format) return null;
+  const count = (re: RegExp) => tokens.filter((t) => re.test(t)).length;
+  return count(/^yyyy$/) === 1 && count(/^MM?$/) === 1 && count(/^dd?$/) === 1 ? tokens : null;
+}
+
+/** Pure. A written day as yyyy-MM-dd, or null. With a format (tokens
+ *  yyyy, MM, M, dd, d), read as written there; without one, year, month,
+ *  day separated by - / . or written as eight digits. */
+export function readDay(raw: string, format?: string): string | null {
+  const s = raw.trim();
+  let y: number, m: number, d: number;
+  const tokens = format ? dateFormatTokens(format) : null;
+  if (format && !tokens) return null;
+  if (tokens) {
+    const order: string[] = [];
+    const re = tokens.map((t) => {
+      if (t === "yyyy") { order.push("y"); return "(\\d{4})"; }
+      if (/^MM?$/.test(t)) { order.push("m"); return t === "MM" ? "(\\d{2})" : "(\\d{1,2})"; }
+      if (/^dd?$/.test(t)) { order.push("d"); return t === "dd" ? "(\\d{2})" : "(\\d{1,2})"; }
+      return t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    }).join("");
+    const hit = new RegExp(`^${re}$`).exec(s);
+    if (!hit) return null;
+    const at = (k: string) => Number(hit[order.indexOf(k) + 1]);
+    [y, m, d] = [at("y"), at("m"), at("d")];
+  } else {
+    const hit = /^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})$/.exec(s) ?? /^(\d{4})(\d{2})(\d{2})$/.exec(s);
+    if (!hit) return null;
+    [y, m, d] = [Number(hit[1]), Number(hit[2]), Number(hit[3])];
+  }
+  return isDay(y, m, d) ? `${pad(y, 4)}-${pad(m, 2)}-${pad(d, 2)}` : null;
+}
+
+const ISO_DATETIME = /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:?\d{2})?$/;
+
+/** Pure. One cell read into a field as the intake declares, or why not.
+ *  An empty cell is no value. */
+export function readCell(field: FieldDef, raw: string, intake: Pick<IntakeDef, "currency" | "decimal" | "date_format">):
+  { ok: true; value: unknown } | { ok: false; error: string } {
+  const s = raw.trim();
+  if (s === "") return { ok: true, value: undefined };
+  const decimal = intake.decimal === "," ? "," : ".";
+  switch (field.type) {
+    case "money": {
+      const amount = readAmount(s, decimal);
+      if (amount == null) return { ok: false, error: `金額として読めません（${s}）` };
+      return { ok: true, value: { amount, currency: field.currency ?? intake.currency ?? "" } };
+    }
+    case "quantity": {
+      const amount = readAmount(s, decimal);
+      if (amount == null) return { ok: false, error: `数量として読めません（${s}）` };
+      return { ok: true, value: { amount, unit: field.unit ?? "" } };
+    }
+    case "number": {
+      const amount = readAmount(s, decimal);
+      return amount == null ? { ok: false, error: `数として読めません（${s}）` } : { ok: true, value: amount };
+    }
+    case "date": {
+      const day = readDay(s, intake.date_format);
+      return day ? { ok: true, value: day } : { ok: false, error: `日付として読めません（${s}）` };
+    }
+    case "datetime":
+      return ISO_DATETIME.test(s) && Number.isFinite(Date.parse(s.replace(" ", "T")))
+        ? { ok: true, value: s } : { ok: false, error: `日時（ISO 8601）として読めません（${s}）` };
+    case "boolean": {
+      const v = s.toLowerCase();
+      if (v === "true" || v === "1") return { ok: true, value: true };
+      if (v === "false" || v === "0") return { ok: true, value: false };
+      return { ok: false, error: `真偽（true / false / 1 / 0）として読めません（${s}）` };
+    }
+    case "choice":
+      return (field.options ?? []).includes(s) ? { ok: true, value: s } : { ok: false, error: `選択肢にありません（${s}）` };
+    default:
+      return { ok: true, value: s };
+  }
+}
+
+export interface IntakeResult {
+  records: NewRecord[];
+  /** Rows of the source, blank ones left out. */
+  rows: number;
+  errors: string[];
+}
+
+/**
+ * Pure. A source's rows as claims through one intake. Each row's key is
+ * the intake's row_key fields as read (so `1,000` and `1000` are one
+ * value) and how many rows before it in this source had the same values:
+ * the same source read again gives the same keys, and two identical
+ * purchases on one day stay two rows. A row that cannot be read is an
+ * error, with its line; then nothing is taken in.
+ */
+export function intakeRecords(
+  def: FunctionDefinition, intakeKey: string, rows: Record<string, unknown>[], opts: { note?: string } = {},
+): IntakeResult {
+  const intake = def.intakes.find((i) => i.key === intakeKey);
+  if (!intake) {
+    const known = def.intakes.map((i) => i.key);
+    throw new Error(`取り込み口「${intakeKey}」は定義書にありません。${known.length ? `ある取り込み口: ${known.join(", ")}` : "定義書の intakes に取り込み口を書いてください"}`);
+  }
+  const type = def.types.find((t) => t.key === intake.type);
+  if (!type) throw new Error(`取り込み口「${intakeKey}」の型「${intake.type}」が定義書にありません`);
+  const mapped = Object.entries(intake.columns);
+  const keyFields = intake.row_key?.length ? intake.row_key : mapped.map(([f]) => f);
+  if (rows.length) {
+    const present = new Set(rows.flatMap((r) => Object.keys(r).map((k) => k.trim())));
+    const missing = mapped.filter(([, col]) => !present.has(col)).map(([, col]) => col);
+    if (missing.length) throw new Error(`列 ${missing.map((c) => `「${c}」`).join("")} が取り込むデータにありません`);
+  }
+  const records: NewRecord[] = [];
+  const errors: string[] = [];
+  const seen = new Map<string, number>();
+  let count = 0;
+  rows.forEach((row, i) => {
+    const cells = Object.fromEntries(Object.entries(row).map(([k, v]) => [k.trim(), v == null ? "" : String(v)]));
+    if (mapped.every(([, col]) => !(cells[col] ?? "").trim())) return;
+    count++;
+    const fields: Record<string, unknown> = {};
+    for (const [key, col] of mapped) {
+      const field = type.fields.find((f) => f.key === key);
+      if (!field) continue;
+      const read = readCell(field, cells[col] ?? "", intake);
+      if (!read.ok) { errors.push(`データの ${i + 1} 行目（見出しと空行を除いて数える）の「${col}」: ${read.error}`); continue; }
+      if (read.value !== undefined) fields[key] = read.value;
+    }
+    const keyValues = JSON.stringify(keyFields.map((f) => fields[f] ?? null));
+    const n = seen.get(keyValues) ?? 0;
+    seen.set(keyValues, n + 1);
+    const occurred = intake.occurred ? fields[intake.occurred] : undefined;
+    records.push({
+      action: "assert", source: "intake", type_key: type.key, fields,
+      intake_key: intake.key, row_key: `${keyValues}#${n}`,
+      occurred_on: typeof occurred === "string" ? occurred.slice(0, 10) : null,
+      ...(opts.note ? { note: opts.note } : {}),
+    });
+  });
+  return { records, rows: count, errors };
+}
+
+// ── A claim stated in a call ────────────────────────────────────────────────
+
+const exact = (n: number): string | null => (Number.isFinite(n) && Math.abs(n) <= Number.MAX_SAFE_INTEGER ? String(n) : null);
+const amountOf = (v: unknown): string | null => {
+  if (typeof v === "number") return exact(v);
+  return typeof v === "string" && DECIMAL.test(v.trim()) ? v.trim() : null;
+};
+
+/**
+ * Pure. The fields of a claim of `type`, each checked against its field:
+ * an amount is a decimal (string or exact number) with its currency, which
+ * must be the field's own when it fixes one; a day is yyyy-MM-dd; a choice
+ * is one of its options. null leaves a field out. Anything else is refused
+ * with what the field takes.
+ */
+export function recordFields(type: TypeDef, raw: unknown): Record<string, unknown> {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) throw new Error("fields は項目の key → 値のオブジェクトで渡してください");
+  const out: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(raw as Record<string, unknown>)) {
+    const field = type.fields.find((f) => f.key === key);
+    if (!field) throw new Error(`「${key}」は型「${type.key}」の項目ではありません。項目: ${type.fields.map((f) => f.key).join(", ")}`);
+    if (value === null || value === undefined) continue;
+    const bad = (what: string) => new Error(`項目「${key}」は ${what} で渡してください`);
+    switch (field.type) {
+      case "money": {
+        const obj = value && typeof value === "object" ? value as Record<string, unknown> : null;
+        const amount = obj ? amountOf(obj.amount) : null;
+        const currency = obj && typeof obj.currency === "string" ? obj.currency.trim() : field.currency;
+        if (!amount || !currency || !CURRENCY.test(currency)) throw bad("{ amount: \"1200\", currency: \"XXX\" }（通貨は ISO 4217）");
+        if (field.currency && currency !== field.currency) throw bad(`通貨 ${field.currency} の金額`);
+        out[key] = { amount, currency };
+        break;
+      }
+      case "quantity": {
+        const obj = value && typeof value === "object" ? value as Record<string, unknown> : null;
+        const amount = obj ? amountOf(obj.amount) : amountOf(value);
+        if (!amount) throw bad(`{ amount, unit: "${field.unit ?? ""}" }`);
+        out[key] = { amount, unit: field.unit ?? "" };
+        break;
+      }
+      case "number": {
+        const amount = amountOf(value);
+        if (!amount) throw bad("数（10 進数の文字列か数）");
+        out[key] = amount;
+        break;
+      }
+      case "date":
+        if (typeof value !== "string" || !readDay(value, "yyyy-MM-dd")) throw bad("yyyy-MM-dd");
+        out[key] = value;
+        break;
+      case "datetime":
+        if (typeof value !== "string" || !ISO_DATETIME.test(value)) throw bad("ISO 8601 の日時");
+        out[key] = value;
+        break;
+      case "boolean":
+        if (typeof value !== "boolean") throw bad("true か false");
+        out[key] = value;
+        break;
+      case "choice":
+        if (typeof value !== "string" || !(field.options ?? []).includes(value)) throw bad(`選択肢（${(field.options ?? []).join(" / ")}）のどれか`);
+        out[key] = value;
+        break;
+      default:
+        if (typeof value !== "string") throw bad("文字列");
+        out[key] = value;
+    }
+  }
+  return out;
+}
+
+// ── Reading the records back ────────────────────────────────────────────────
+
+const actOf = (r: LedgerRow) => ({ id: r.id, at: r.recorded_at, by: r.recorded_by, source: r.source, agent: r.agent, note: r.note });
+
+/**
+ * Pure. Each claim with what the records that point at it say: confirmed
+ * or reversed (by whom, when, through what), and the claims restating it.
+ *
+ * A claim is `current` when it is what the ledger now says about its
+ * thing: not reversed; not restated by a claim whose line goes on (one not
+ * reversed, or reversed and then corrected); and not left behind by its
+ * own target's reversal — a claim restating a record before that record
+ * was reversed (an AI's draft over a row someone then corrected) is
+ * stale, while the correction's new record, recorded after the reversal,
+ * is not. So a row, an AI's draft over it and a correction of either leave
+ * exactly one current claim.
+ */
+export function claimViews(rows: readonly LedgerRow[]) {
+  const confirm = new Map<string, LedgerRow>();
+  const reverse = new Map<string, LedgerRow>();
+  const restated = new Map<string, LedgerRow[]>();
+  const byId = new Map(rows.map((r) => [r.id, r]));
+  for (const r of rows) {
+    if (!r.target_id) continue;
+    if (r.action === "confirm") confirm.set(r.target_id, r);
+    else if (r.action === "reverse") reverse.set(r.target_id, r);
+    else restated.set(r.target_id, [...(restated.get(r.target_id) ?? []), r]);
+  }
+  /** Not left behind by a reversal above it. */
+  const upMemo = new Map<string, boolean>();
+  const validUp = (r: LedgerRow, depth = 0): boolean => {
+    if (!r.target_id || depth > rows.length) return true;
+    const hit = upMemo.get(r.id);
+    if (hit !== undefined) return hit;
+    const t = byId.get(r.target_id);
+    const rev = t ? reverse.get(t.id) : undefined;
+    const ok = !t ? true : (!rev || r.seq > rev.seq) && validUp(t, depth + 1);
+    upMemo.set(r.id, ok);
+    return ok;
+  };
+  /** The line through this claim goes on: it stands, or a correction after its reversal carries on. */
+  const downMemo = new Map<string, boolean>();
+  const carriesOn = (r: LedgerRow, depth = 0): boolean => {
+    const hit = downMemo.get(r.id);
+    if (hit !== undefined) return hit;
+    const rev = reverse.get(r.id);
+    const ok = !rev || (depth <= rows.length && (restated.get(r.id) ?? []).some((y) => y.seq > rev.seq && carriesOn(y, depth + 1)));
+    downMemo.set(r.id, ok);
+    return ok;
+  };
+  return rows.filter((r) => r.action === "assert").map((r) => {
+    const c = confirm.get(r.id);
+    const x = reverse.get(r.id);
+    const by = restated.get(r.id) ?? [];
+    const stage: Stage = x ? "reversed" : c ? "confirmed" : "claim";
+    return {
+      id: r.id, seq: r.seq, type: r.type_key, kind: r.kind, fields: r.fields ?? {}, stage,
+      current: !x && validUp(r) && !by.some((b) => carriesOn(b)),
+      source: r.source, intake: r.intake_key, rowKey: r.row_key, occurredOn: r.occurred_on,
+      recordedAt: r.recorded_at, recordedBy: r.recorded_by, agent: r.agent, note: r.note,
+      definitionPublishedAt: r.function_published_at,
+      restates: r.target_id, restatedBy: by.map((b) => b.id),
+      confirmed: c ? actOf(c) : null, reversed: x ? actOf(x) : null,
+    };
+  });
+}
+
+/** Pure. Every record about the same thing as `id`, in the order recorded:
+ *  the first claim it restates back to, the claims restating it, and each
+ *  one's confirmation and reversal. */
+export function historyOf(rows: readonly LedgerRow[], id: string): LedgerRow[] {
+  const byId = new Map(rows.map((r) => [r.id, r]));
+  let root = byId.get(id);
+  if (!root) return [];
+  if (root.action !== "assert" && root.target_id) root = byId.get(root.target_id) ?? root;
+  for (let guard = 0; root.target_id && guard < rows.length; guard++) root = byId.get(root.target_id) ?? root;
+  const keep = new Set([root.id]);
+  for (let grew = true; grew; ) {
+    grew = false;
+    for (const r of rows) if (!keep.has(r.id) && r.target_id && keep.has(r.target_id)) { keep.add(r.id); grew = true; }
+  }
+  return rows.filter((r) => keep.has(r.id)).sort((a, b) => a.seq - b.seq);
+}
+
+// ── Tools ───────────────────────────────────────────────────────────────────
+
+// Every write through these tools is an AI's — Clayware's from the panel,
+// an outside one over MCP or a client over the API — on the authority of
+// the person who connected it. So each record says so: source `ai`, the
+// client's name as agent, and that person as recorded_by. The model does
+// not choose what it is recorded as; a person's own confirmation is made
+// by that person (source `person`), outside these tools.
+const AS_AI = "ai" as const;
+const FUNCTION_ID = { type: "string", description: "公開済みの機能の UUID（listSustainments の functions[].id）" };
+
+export const LEDGER_READ_TOOLS: ToolDef[] = [
+  {
+    name: "listSustainmentRecords",
+    description: "公開済みの機能の台帳から、主張（assert）を記録した順に返す。各記録は stage（claim＝主張のまま / confirmed＝確定 / reversed＝打ち消し）、確定・打ち消しを誰がいつ何でしたか、言い直した記録（restates / restatedBy）、current（打ち消されておらず、生きている言い直しもない）を持つ。counts は段階ごとの件数。",
+    input_schema: {
+      type: "object",
+      properties: {
+        functionId: FUNCTION_ID,
+        stage: { type: "string", enum: ["claim", "confirmed", "reversed"], description: "この段階だけ" },
+        typeKey: { type: "string", description: "この型だけ" },
+        current: { type: "boolean", description: "true なら今生きている記録だけ" },
+        limit: { type: "number", description: "返す件数（既定 200、最大 1000）" },
+        offset: { type: "number", description: "飛ばす件数" },
+      },
+      required: ["functionId"],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "getSustainmentRecordHistory",
+    description: "一つの記録の履歴を記録した順に返す：最初の主張、それを言い直した記録（AI の下書き・訂正の新しい記録）、それぞれの確定と打ち消し。誰が・いつ・何で（person / ai / intake と道具の名前）を持つ。",
+    input_schema: {
+      type: "object",
+      properties: { id: { type: "string", description: "記録の UUID" } },
+      required: ["id"],
+      additionalProperties: false,
+    },
+  },
+];
+
+export const LEDGER_WRITE_TOOLS: ToolDef[] = [
+  {
+    name: "ingestSustainmentRecords",
+    description: "明細などを、機能の定義書の取り込み口（intakes）で読み替えて、行ごとに主張として台帳に入れる。列の読み替え・金額の通貨・小数点・日付の書式・行を見分ける項目（row_key）は取り込み口の宣言に従う。同じ行（取り込み口・row_key の値・同じ値の何番目か）がすでにあれば入れないので、同じ CSV を二度入れても増えない。読めない行が一つでもあれば何も入れず、行と理由を返す。機能は公開済みであること。",
+    input_schema: {
+      type: "object",
+      properties: {
+        functionId: FUNCTION_ID,
+        intake: { type: "string", description: "取り込み口の key（定義書の intakes[].key）" },
+        csv: { type: "string", description: "1 行目が見出しの CSV の本文。rows とどちらか" },
+        rows: { type: "array", items: { type: "object" }, description: "列の名前 → 値 の行の配列。csv とどちらか" },
+        note: { type: "string", description: "取り込み元の説明（例：ファイル名）。各記録に残る" },
+      },
+      required: ["functionId", "intake"],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "assertSustainmentRecord",
+    description: "公開済みの機能の台帳に、型の一つの記録を主張として入れる。記録は AI の主張（source: ai）として、接続した本人と道具の名前つきで残る。前の主張を言い直すとき（取り込んだ行に区分を足す下書きなど）は restates にその id を渡す（同じ型だけ）。確定は confirmSustainmentRecord で別の記録として足す。",
+    input_schema: {
+      type: "object",
+      properties: {
+        functionId: FUNCTION_ID,
+        typeKey: { type: "string", description: "型の key（定義書の types[].key）" },
+        fields: { type: "object", description: "項目の key → 値。金額は { amount: \"1200\", currency: \"XXX\" }、日付は yyyy-MM-dd" },
+        occurredOn: { type: "string", description: "起きた日（yyyy-MM-dd）" },
+        restates: { type: "string", description: "言い直す主張の UUID（省略可）" },
+        note: { type: "string" },
+      },
+      required: ["functionId", "typeKey", "fields"],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "confirmSustainmentRecord",
+    description: "主張を確定する。確定は新しい記録として足され、誰の権限で・いつ・どの道具で（AI として）したかを持つ。人の判断が要るものは、本人が確定すると言ったときだけ使う。打ち消された主張と、確定済みの主張は確定できない。",
+    input_schema: {
+      type: "object",
+      properties: { id: { type: "string", description: "主張の UUID" }, note: { type: "string", description: "確定の根拠" } },
+      required: ["id"],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "reverseSustainmentRecord",
+    description: "主張を打ち消す（確定済みでもよい）。元の記録は消えず、打ち消しが新しい記録として足される。直した値を入れ直すなら correctSustainmentRecord を使う。",
+    input_schema: {
+      type: "object",
+      properties: { id: { type: "string", description: "主張の UUID" }, note: { type: "string", description: "打ち消す理由" } },
+      required: ["id"],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "correctSustainmentRecord",
+    description: "記録を訂正する：元の主張を打ち消し、直した値の新しい主張を、元を言い直す記録として一度に足す。fields は元の項目に重ねる（null で消す）。元の記録・打ち消し・新しい記録が履歴に残る。新しい記録は主張なので、必要なら確定する。",
+    input_schema: {
+      type: "object",
+      properties: {
+        id: { type: "string", description: "訂正する主張の UUID" },
+        fields: { type: "object", description: "直す項目だけ。null で消す" },
+        occurredOn: { type: "string", description: "起きた日を直すとき（yyyy-MM-dd）" },
+        note: { type: "string", description: "訂正の理由" },
+      },
+      required: ["id"],
+      additionalProperties: false,
+    },
+  },
+];
+
+export const LEDGER_TOOLS: ToolDef[] = [...LEDGER_READ_TOOLS, ...LEDGER_WRITE_TOOLS];
+export const LEDGER_TOOL_NAMES = new Set(LEDGER_TOOLS.map((t) => t.name));
+
+const ROW_COLUMNS = "id, seq, function_id, function_published_at, action, type_key, kind, fields, target_id, source, intake_key, row_key, occurred_on, recorded_at, recorded_by, agent, note";
+const NOT_FOUND = "記録が見つかりません（not found。ないか、見る権限がありません）";
+const FUNCTION_NOT_FOUND = "機能が見つかりません（not found。ないか、見る権限がありません）";
+
+/** Pure. What the kernel's refusal says, in the tools' words. */
+export function ledgerRefusal(message: string, code?: string): string {
+  if (code === "23505") return "その主張はすでに確定か打ち消しがされています（同じ操作は一度だけ）。";
+  const known: [RegExp, string][] = [
+    [/is a draft/, "機能が下書きです。台帳に入れられるのは公開済みの機能だけです。"],
+    [/has been reversed/, "その主張は打ち消されています。"],
+    [/already confirmed/, "その主張はすでに確定しています。"],
+    [/not a claim of this function/, "対象が、この機能の主張（assert）ではありません。"],
+    [/not in the published definition/, "型が、公開済みの定義書にありません。"],
+    [/not a field of type/, "型にない項目があります。"],
+    [/same type/, "言い直せるのは同じ型の主張だけです。"],
+    [/append-only/, "台帳は追記だけです。変えるには打ち消しか訂正を足してください。"],
+    [/row-level security|42501/, "この Space の台帳に書く権限がありません。"],
+  ];
+  return known.find(([re]) => re.test(message))?.[1] ?? message;
+}
+
+function uuidArg(v: unknown, label: string): string {
+  const s = typeof v === "string" ? v.trim() : "";
+  if (!UUID.test(s)) throw new Error(`${label} は UUID で渡してください`);
+  return s;
+}
+function noteArg(v: unknown): string | undefined {
+  if (v === undefined || v === null) return undefined;
+  if (typeof v !== "string") throw new Error("note は文字列で渡してください");
+  if (v.length > 2000) throw new Error("note は 2000 文字までです");
+  return v.trim() || undefined;
+}
+function dayArg(v: unknown, label: string): string | undefined {
+  if (v === undefined || v === null || v === "") return undefined;
+  if (typeof v !== "string" || !DAY.test(v) || !readDay(v, "yyyy-MM-dd")) throw new Error(`${label} は yyyy-MM-dd で渡してください`);
+  return v;
+}
+
+async function readAllRows(db: SupabaseClient, functionId: string): Promise<LedgerRow[]> {
+  const all: LedgerRow[] = [];
+  for (let from = 0; ; ) {
+    const { data, error } = await db.from("sustainment_records").select(ROW_COLUMNS)
+      .eq("function_id", functionId).order("seq", { ascending: true }).range(from, from + 999);
+    if (error) throw error;
+    const rows = (data ?? []) as LedgerRow[];
+    if (!rows.length) return all;
+    all.push(...rows);
+    from += rows.length;
+  }
+}
+
+async function readRow(db: SupabaseClient, id: string): Promise<LedgerRow | null> {
+  const { data, error } = await db.from("sustainment_records").select(ROW_COLUMNS).eq("id", id).maybeSingle();
+  if (error) throw error;
+  return (data as LedgerRow | null) ?? null;
+}
+
+async function readPublished(db: SupabaseClient, functionId: string): Promise<{ definition: FunctionDefinition } | string> {
+  const { data, error } = await db.from("sustainment_functions").select("id, status, definition").eq("id", functionId).maybeSingle();
+  if (error) throw error;
+  if (!data) return FUNCTION_NOT_FOUND;
+  const row = data as { status: string; definition: unknown };
+  if (row.status !== "published") return ledgerRefusal("is a draft");
+  return { definition: readDefinition(row.definition) };
+}
+
+async function append(db: SupabaseClient, functionId: string, records: NewRecord[], actor?: BoardActor): Promise<ToolResult> {
+  const { data, error } = await db.rpc("append_sustainment_records", {
+    p_function_id: functionId, p_records: records, p_agent: actor?.agent ?? null,
+  });
+  if (error) {
+    const e = error as { message?: string; code?: string };
+    return { ok: false, error: ledgerRefusal(e.message ?? errorMessage(error), e.code) };
+  }
+  return { ok: true, data };
+}
+
+function typeOf(def: FunctionDefinition, key: string): TypeDef {
+  const type = def.types.find((t) => t.key === key);
+  if (!type) throw new Error(`型「${key}」は公開済みの定義書にありません。型: ${def.types.map((t) => t.key).join(", ") || "なし"}`);
+  return type;
+}
+
+export async function runLedgerTool(db: SupabaseClient, name: string, input: Record<string, unknown>, actor?: BoardActor): Promise<ToolResult> {
+  try {
+    switch (name) {
+      case "listSustainmentRecords": {
+        const functionId = uuidArg(input.functionId, "functionId");
+        const all = claimViews(await readAllRows(db, functionId));
+        const counts = { claim: 0, confirmed: 0, reversed: 0, total: all.length };
+        for (const c of all) counts[c.stage]++;
+        const picked = all.filter((c) => (input.stage === undefined || c.stage === input.stage)
+          && (input.typeKey === undefined || c.type === input.typeKey)
+          && (input.current !== true || c.current));
+        const limit = Math.min(Math.max(Math.trunc(Number(input.limit ?? 200)) || 200, 1), 1000);
+        const offset = Math.max(Math.trunc(Number(input.offset ?? 0)) || 0, 0);
+        const page = picked.slice(offset, offset + limit);
+        return {
+          ok: true, data: { records: page, counts, matched: picked.length },
+          meta: { rows: page.length, ...(offset + limit < picked.length ? { nextOffset: offset + limit } : {}) },
+        };
+      }
+      case "getSustainmentRecordHistory": {
+        const row = await readRow(db, uuidArg(input.id, "id"));
+        if (!row) return { ok: false, error: NOT_FOUND };
+        const history = historyOf(await readAllRows(db, row.function_id), row.id);
+        return { ok: true, data: history, meta: { rows: history.length } };
+      }
+      case "ingestSustainmentRecords": {
+        const functionId = uuidArg(input.functionId, "functionId");
+        if (typeof input.intake !== "string" || !input.intake.trim()) throw new Error("intake（取り込み口の key）を渡してください");
+        let rows: Record<string, unknown>[];
+        if (typeof input.csv === "string") {
+          if (input.rows !== undefined) throw new Error("csv と rows はどちらか一方を渡してください");
+          if (input.csv.length > MAX_CSV) throw new Error(`csv は ${MAX_CSV} 文字までです。分けて取り込んでください`);
+          rows = csvObjects(input.csv);
+        } else if (Array.isArray(input.rows)) {
+          if (input.rows.some((r) => !r || typeof r !== "object" || Array.isArray(r))) throw new Error("rows は列の名前 → 値のオブジェクトの配列で渡してください");
+          rows = input.rows as Record<string, unknown>[];
+        } else throw new Error("csv か rows を渡してください");
+        if (rows.length > MAX_ROWS) throw new Error(`一度に取り込めるのは ${MAX_ROWS} 行までです。分けて取り込んでください`);
+        const fn = await readPublished(db, functionId);
+        if (typeof fn === "string") return { ok: false, error: fn };
+        const result = intakeRecords(fn.definition, input.intake.trim(), rows, { note: noteArg(input.note) });
+        if (result.errors.length) {
+          const shown = result.errors.slice(0, MAX_ERRORS);
+          const more = result.errors.length - shown.length;
+          return { ok: false, error: `読めない行があるため、何も取り込んでいません。\n${shown.map((e) => `- ${e}`).join("\n")}${more > 0 ? `\nほか ${more} 件` : ""}` };
+        }
+        if (!result.records.length) return { ok: true, data: { rows: 0, inserted: 0, skipped: 0 } };
+        const done = await append(db, functionId, result.records, actor);
+        if (!done.ok) return done;
+        const { inserted, skipped } = done.data as { inserted: number; skipped: number };
+        return { ok: true, data: { intake: input.intake.trim(), rows: result.rows, inserted, skipped }, meta: { rows: inserted } };
+      }
+      case "assertSustainmentRecord": {
+        const functionId = uuidArg(input.functionId, "functionId");
+        const fn = await readPublished(db, functionId);
+        if (typeof fn === "string") return { ok: false, error: fn };
+        if (typeof input.typeKey !== "string") throw new Error("typeKey を渡してください");
+        const type = typeOf(fn.definition, input.typeKey.trim());
+        const record: NewRecord = {
+          action: "assert", source: AS_AI, type_key: type.key, fields: recordFields(type, input.fields),
+          occurred_on: dayArg(input.occurredOn, "occurredOn") ?? null,
+        };
+        if (input.restates !== undefined) record.target_id = uuidArg(input.restates, "restates");
+        const note = noteArg(input.note);
+        if (note) record.note = note;
+        return await append(db, functionId, [record], actor);
+      }
+      case "confirmSustainmentRecord":
+      case "reverseSustainmentRecord": {
+        const target = await readRow(db, uuidArg(input.id, "id"));
+        if (!target) return { ok: false, error: NOT_FOUND };
+        const note = noteArg(input.note);
+        return await append(db, target.function_id, [{
+          action: name === "confirmSustainmentRecord" ? "confirm" : "reverse", source: AS_AI, target_id: target.id,
+          ...(note ? { note } : {}),
+        }], actor);
+      }
+      case "correctSustainmentRecord": {
+        const target = await readRow(db, uuidArg(input.id, "id"));
+        if (!target) return { ok: false, error: NOT_FOUND };
+        if (target.action !== "assert" || !target.type_key) return { ok: false, error: ledgerRefusal("not a claim of this function") };
+        const fn = await readPublished(db, target.function_id);
+        if (typeof fn === "string") return { ok: false, error: fn };
+        const type = typeOf(fn.definition, target.type_key);
+        if (input.fields !== undefined && (!input.fields || typeof input.fields !== "object" || Array.isArray(input.fields))) {
+          throw new Error("fields は項目の key → 値のオブジェクトで渡してください");
+        }
+        const given = (input.fields ?? {}) as Record<string, unknown>;
+        const occurred = dayArg(input.occurredOn, "occurredOn");
+        if (!Object.keys(given).length && occurred === undefined) return { ok: false, error: "直す fields か occurredOn を渡してください" };
+        const fields = recordFields(type, { ...(target.fields ?? {}), ...given });
+        const note = noteArg(input.note);
+        return await append(db, target.function_id, [
+          { action: "reverse", source: AS_AI, target_id: target.id, ...(note ? { note } : {}) },
+          {
+            action: "assert", source: AS_AI, type_key: target.type_key, fields, target_id: target.id,
+            occurred_on: occurred ?? target.occurred_on, ...(note ? { note } : {}),
+          },
+        ], actor);
+      }
+      default:
+        return { ok: false, error: `Unknown tool: ${name}` };
+    }
+  } catch (e) {
+    return { ok: false, error: errorMessage(e) };
+  }
+}
