@@ -603,17 +603,20 @@ async function budgetLeft(admin: SupabaseClient, spaceId: string | null, userId:
   let budget = USER_MONTHLY_BUDGET_USD;
   let runs = admin.from("agent_runs").select("cost_usd").gte("created_at", since);
   let notes = admin.from("note_ai_usage").select("cost_usd").gte("created_at", since);
+  // What the Sustainment's AI spent reading files: always a Space's.
+  let readings: PromiseLike<{ data: { cost_usd: number | string | null }[] | null }> = Promise.resolve({ data: [] });
   if (spaceId) {
     const { data: space } = await admin.from("activity_spaces").select("ai_monthly_budget_usd").eq("id", spaceId).maybeSingle();
     budget = Number((space as { ai_monthly_budget_usd?: number | string | null } | null)?.ai_monthly_budget_usd ?? USER_MONTHLY_BUDGET_USD);
     runs = runs.eq("activity_space_id", spaceId);
     notes = notes.eq("activity_space_id", spaceId);
+    readings = admin.from("sustainment_ai_usage").select("cost_usd").eq("activity_space_id", spaceId).gte("created_at", since);
   } else {
     runs = runs.is("activity_space_id", null).eq("triggered_by", userId);
     notes = notes.is("activity_space_id", null).eq("user_id", userId);
   }
-  const [{ data: runRows }, { data: noteRows }] = await Promise.all([runs, notes]);
-  const spent = [...(runRows ?? []), ...(noteRows ?? [])]
+  const [{ data: runRows }, { data: noteRows }, { data: readingRows }] = await Promise.all([runs, notes, readings]);
+  const spent = [...(runRows ?? []), ...(noteRows ?? []), ...(readingRows ?? [])]
     .reduce((sum: number, r: { cost_usd: number | string | null }) => sum + Number(r.cost_usd || 0), 0);
   return spent < budget;
 }

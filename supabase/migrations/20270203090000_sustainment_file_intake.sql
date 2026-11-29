@@ -14,7 +14,10 @@
 -- 4. sustainment_ai_budget(space): the month's budget and spend, for a
 --    member of the Space. record_sustainment_ai_usage(function, model,
 --    cost): adds a row as the caller, for a function in a Space they belong
---    to.
+--    to. The tools run with the caller's JWT, so the caller states the cost;
+--    one call is capped at what one reading can cost (1 USD), so a member
+--    can only use up their own Space's budget sooner, never another's.
+--    run-agent, note-ai and strategy-gap count these rows too.
 --
 -- Guarded: preview branches replay this on an empty database.
 
@@ -95,6 +98,7 @@ begin
       v_since timestamptz := date_trunc('month', now() at time zone 'utc') at time zone 'utc';
       v_budget numeric;
       v_spent numeric;
+      v_extra numeric;
     begin
       if (select auth.uid()) is null or not public.is_activity_space_member(p_space_id) then
         raise exception 'Not a member of this Space.' using errcode = '42501';
@@ -104,6 +108,11 @@ begin
            + coalesce((select sum(cost_usd) from public.note_ai_usage where activity_space_id = p_space_id and created_at >= v_since), 0)
            + coalesce((select sum(cost_usd) from public.sustainment_ai_usage where activity_space_id = p_space_id and created_at >= v_since), 0)
         into v_spent;
+      if to_regclass('public.strategy_gap_checks') is not null then
+        execute 'select coalesce(sum(cost_usd), 0) from public.strategy_gap_checks where activity_space_id = $1 and created_at >= $2'
+          into v_extra using p_space_id, v_since;
+        v_spent := v_spent + v_extra;
+      end if;
       return jsonb_build_object('budget_usd', coalesce(v_budget, 20), 'spent_usd', v_spent);
     end
     $f$
@@ -123,7 +132,7 @@ begin
         raise exception 'The function does not exist, or you cannot see it.' using errcode = '42501';
       end if;
       insert into public.sustainment_ai_usage (activity_space_id, function_id, user_id, model, cost_usd)
-      values (v_space, p_function_id, (select auth.uid()), left(p_model, 100), least(greatest(coalesce(p_cost_usd, 0), 0), 100));
+      values (v_space, p_function_id, (select auth.uid()), left(p_model, 100), least(greatest(coalesce(p_cost_usd, 0), 0), 1));
     end
     $f$
   $sql$;
