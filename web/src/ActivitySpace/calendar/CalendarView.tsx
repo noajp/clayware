@@ -2,7 +2,7 @@
 
 import { CalendarMonthPicker } from './CalendarPickers';
 import { toDateOnlyString as fmtDateOnly, dayNumberOf, shiftDateOnly, isSameDay, isOverdue as isDueDayPast } from '@/Function/shared/dateUtils';
-import { useState, useMemo, useEffect, useRef } from 'react';
+import { useState, useMemo, useEffect, useRef, useSyncExternalStore } from 'react';
 import { CalendarPlus, ChevronLeft, ChevronRight, ChevronDown, ChevronUp, Plus, X } from '@/ui/icons';
 import { Button, ButtonAppearanceProvider } from '@/ui/button';
 import { ObjectIcon } from '@/Function/shared/conceptIcons';
@@ -70,6 +70,21 @@ function pastelFromHex(hex: string): { backgroundColor: string; color: string; d
 
 // Month grid: bands are stacked in lanes under the date row; a day showing
 // more than this many collapses the rest into "+N more".
+// A phone's width (the shell's own cut, app/page.tsx): there the Calendar is
+// the month and the day picked in it, without the week's hours.
+const PHONE_QUERY = '(max-width: 767.98px)';
+function usePhoneWidth(): boolean {
+  return useSyncExternalStore(
+    (onChange) => {
+      const query = window.matchMedia(PHONE_QUERY);
+      query.addEventListener('change', onChange);
+      return () => query.removeEventListener('change', onChange);
+    },
+    () => window.matchMedia(PHONE_QUERY).matches,
+    () => false,
+  );
+}
+
 const MONTH_MAX_LANES = 3;
 const MONTH_LANE_HEIGHT = 22;   // px per lane
 const MONTH_LANE_TOP = 34;      // px from the row's top to the first lane (date row + gap)
@@ -135,6 +150,13 @@ export function CalendarView({ elements: sourceElements, objects, onObjectClick,
   const [selectedElement, setSelectedElement] = useState<CalendarEntry | null>(null);
   const [showColorPicker, setShowColorPicker] = useState(false);
   const [mode, setMode] = useState<CalendarMode>(defaultMode);
+  // On a phone the month is the only view: a tap picks a day, and the day's
+  // entries are listed under the grid. The chosen mode returns on a wider window.
+  const phone = usePhoneWidth();
+  const view: CalendarMode = phone ? 'month' : mode;
+  // The month's bands sit closer on a phone (its cells have less padding).
+  const laneHeight = phone ? 18 : MONTH_LANE_HEIGHT;
+  const laneTop = phone ? 31 : MONTH_LANE_TOP;
   // Day-cell scheduler — click an empty spot on a day to drop an unscheduled
   // Element there (sets its due_date). Anchored at the click position.
   const [dayPicker, setDayPicker] = useState<{ date: Date; x: number; y: number } | null>(null);
@@ -212,7 +234,7 @@ export function CalendarView({ elements: sourceElements, objects, onObjectClick,
 
   const goToPrevious = () => {
     setCurrentDate(prev => {
-      if (mode === 'month') {
+      if (view === 'month') {
         return new Date(prev.getFullYear(), prev.getMonth() - 1, 1);
       }
       const d = new Date(prev);
@@ -223,7 +245,7 @@ export function CalendarView({ elements: sourceElements, objects, onObjectClick,
 
   const goToNext = () => {
     setCurrentDate(prev => {
-      if (mode === 'month') {
+      if (view === 'month') {
         return new Date(prev.getFullYear(), prev.getMonth() + 1, 1);
       }
       const d = new Date(prev);
@@ -319,14 +341,14 @@ export function CalendarView({ elements: sourceElements, objects, onObjectClick,
   const weekDays = useMemo(() => getWeekDays(currentDate, weekStartsOn), [currentDate, weekStartsOn]);
 
   const headerTitle = useMemo(() => {
-    if (mode === 'month') {
+    if (view === 'month') {
       return currentDate.toLocaleDateString(locale, { month: 'long', year: 'numeric' });
     }
     // week — formatRange collapses the shared parts the way each language
     // does it ("Sep 13 – 19, 2026" / "2026年9月13日～19日").
     return new Intl.DateTimeFormat(locale, { year: 'numeric', month: 'short', day: 'numeric' })
       .formatRange(weekDays[0], weekDays[6]);
-  }, [mode, currentDate, weekDays, locale]);
+  }, [view, currentDate, weekDays, locale]);
 
   return (
     <div className="flex flex-col h-full bg-card">
@@ -358,7 +380,7 @@ export function CalendarView({ elements: sourceElements, objects, onObjectClick,
           <CalendarMonthPicker title={headerTitle} value={currentDate} onPick={setCurrentDate} />
         </h2>
         {/* 1-click segmented view switcher (Week | Month) */}
-        <div role="tablist" aria-label={t('Calendar view')} className="inline-flex items-center rounded-[6px] border border-[var(--border-subtle)] bg-[var(--surface-muted)] p-0.5">
+        <div role="tablist" aria-label={t('Calendar view')} className="max-md:hidden inline-flex items-center rounded-[6px] border border-[var(--border-subtle)] bg-[var(--surface-muted)] p-0.5">
           {(['week', 'month'] as const).map((m) => {
             const active = mode === m;
             return (
@@ -380,16 +402,16 @@ export function CalendarView({ elements: sourceElements, objects, onObjectClick,
           })}
         </div>
         {onCreateEvent && (
-          <Button size="sm" variant="primary" onClick={() => onCreateEvent({ date: fmtDateOnly(currentDate), startMinutes: null })}
-            aria-label={t('New event')} className="max-md:ml-auto max-md:w-7 max-md:px-0">
-            <Plus size={13} /><span className="max-md:hidden">{t('New event')}</span>
+          // On a phone New event sits under the picked day instead.
+          <Button size="sm" variant="primary" className="max-md:hidden" onClick={() => onCreateEvent({ date: fmtDateOnly(currentDate), startMinutes: null })}>
+            <Plus size={13} />{t('New event')}
           </Button>
         )}
 
       </div>
 
       {/* Calendar Grid */}
-      {mode === 'month' ? (
+      {view === 'month' ? (
       <div className="flex-1 overflow-auto relative">
         {/* Weekday headers */}
         <div className="grid grid-cols-7 border-b border-border/60 bg-card/95 backdrop-blur sticky top-0 z-10">
@@ -440,13 +462,17 @@ export function CalendarView({ elements: sourceElements, objects, onObjectClick,
                   <div
                     key={col}
                     onContextMenu={openPicker}
+                    onClick={phone ? () => setCurrentDate(day.date) : undefined}
                     onDragOver={(e) => { if (dragging) e.preventDefault(); }}
                     onDrop={(e) => dropOn(e, days[col])}
+                    aria-current={phone && isSameDay(day.date, currentDate) ? 'date' : undefined}
                     className={`
-                      group min-h-28 border-b border-r border-[var(--border-subtle)] p-2
+                      group min-h-28 border-b border-r border-[var(--border-subtle)] p-2 max-md:min-h-0 max-md:p-1
                       transition-colors duration-150 flex flex-col
                       ${
-                        !day.isCurrentMonth
+                        phone && isSameDay(day.date, currentDate)
+                          ? 'bg-[var(--surface-strong)]'
+                          : !day.isCurrentMonth
                           ? 'bg-muted/20'
                           : isWeekend
                           ? 'bg-muted/10 hover:bg-muted/30'
@@ -455,7 +481,7 @@ export function CalendarView({ elements: sourceElements, objects, onObjectClick,
                     `}
                   >
                     {/* Date number + the scheduler "+" (hover / right-click) */}
-                    <div className="mb-1 flex h-6 items-center justify-between">
+                    <div className="mb-1 flex h-6 items-center justify-between max-md:justify-center">
                       {day.isToday ? (
                         <span className="bg-[var(--accent-default)] text-primary-foreground w-6 h-6 pt-0.5 rounded-full flex items-center justify-center text-[12px] font-semibold leading-none tabular-nums">
                           {day.date.getDate()}
@@ -474,14 +500,19 @@ export function CalendarView({ elements: sourceElements, objects, onObjectClick,
                         onClick={openPicker}
                         title={t('Schedule an Element on this day')}
                         aria-label={t('Schedule an Element on {date}', { date: day.date.toLocaleDateString(locale, { month: 'short', day: 'numeric' }) })}
-                        className="flex h-5 w-5 items-center justify-center rounded text-muted-foreground opacity-0 transition-opacity hover:bg-muted/40 hover:text-foreground group-hover:opacity-100 focus-visible:opacity-100"
+                        className="flex h-5 w-5 items-center justify-center rounded text-muted-foreground opacity-0 transition-opacity hover:bg-muted/40 hover:text-foreground group-hover:opacity-100 focus-visible:opacity-100 max-md:hidden"
                       >
                         <CalendarPlus size={13} />
                       </button>
                     </div>
                     {/* Room for the bands drawn over this row */}
-                    <div style={{ height: MONTH_MAX_LANES * MONTH_LANE_HEIGHT }} aria-hidden="true" />
-                    {hidden > 0 && (
+                    <div style={{ height: MONTH_MAX_LANES * laneHeight }} aria-hidden="true" />
+                    {hidden > 0 && phone && (
+                      // On a phone the day's list under the grid shows them
+                      // all: the count is only a hint, and a tap picks the day.
+                      <span className="self-start px-1 text-[10px] font-medium text-muted-foreground">+{hidden}</span>
+                    )}
+                    {hidden > 0 && !phone && (
                       <Popover>
                         <PopoverTrigger asChild>
                           <button
@@ -584,6 +615,13 @@ export function CalendarView({ elements: sourceElements, objects, onObjectClick,
                     onDrop={(e) => dropOn(e, dayAt(e.currentTarget.parentElement as HTMLElement, e.clientX))}
                     onClick={(e) => {
                       e.stopPropagation();
+                      // On a phone a band is too small to aim at: the tap picks
+                      // its day, and the list under the grid opens it.
+                      if (phone) {
+                        const [y, m, d] = dayAt(e.currentTarget.parentElement as HTMLElement, e.clientX).split('-').map(Number);
+                        setCurrentDate(new Date(y, m - 1, d));
+                        return;
+                      }
                       setSelectedElement(element);
                       onElementClick?.(element);
                     }}
@@ -594,7 +632,7 @@ export function CalendarView({ elements: sourceElements, objects, onObjectClick,
                       setShowColorPicker(Boolean(element.element));
                     }}
                     className={`
-                      group/chip absolute text-left px-2 transition-colors hover:brightness-95
+                      group/chip absolute text-left px-2 transition-colors hover:brightness-95 max-md:px-1
                       rounded-l-none ${span.continuesAfter ? 'rounded-r-none' : 'rounded-r-md'}
                       ${cardStyle.className}
                       ${overdue ? 'ring-1 ring-[var(--status-danger)]/60' : ''}
@@ -609,8 +647,8 @@ export function CalendarView({ elements: sourceElements, objects, onObjectClick,
                     style={{
                       ...cardStyle.style,
                       ...(span.continuesBefore ? { borderLeft: 'none' } : {}),
-                      top: MONTH_LANE_TOP + span.lane * MONTH_LANE_HEIGHT,
-                      height: MONTH_LANE_HEIGHT - 2,
+                      top: laneTop + span.lane * laneHeight,
+                      height: laneHeight - 2,
                       left: `calc(${(span.startCol / 7) * 100}% + ${span.continuesBefore ? 0 : 6}px)`,
                       width: `calc(${(width / 7) * 100}% - ${(span.continuesBefore ? 0 : 6) + (span.continuesAfter ? 0 : 6)}px)`,
                     }}
@@ -619,7 +657,7 @@ export function CalendarView({ elements: sourceElements, objects, onObjectClick,
                     <div className="flex h-full items-center gap-1.5 min-w-0">
                       {element.object && <ObjectIcon size={12} />}
                       <span
-                        className="text-[11px] font-medium leading-tight truncate flex-1"
+                        className="text-[11px] font-medium leading-tight truncate flex-1 max-md:text-[10px]"
                       >
                         {element.title}
                       </span>
@@ -636,6 +674,15 @@ export function CalendarView({ elements: sourceElements, objects, onObjectClick,
             </div>
           );
         })}
+        {phone && (
+          <PhoneDayList
+            date={currentDate}
+            entries={elementsByDate[currentDate.toDateString()] ?? []}
+            onOpen={(entry) => { setSelectedElement(entry); onElementClick(entry); }}
+            onCreateEvent={onCreateEvent ? () => onCreateEvent({ date: fmtDateOnly(currentDate), startMinutes: null }) : undefined}
+            onSchedule={(x, y) => setDayPicker({ date: currentDate, x, y })}
+          />
+        )}
       </div>
       ) : (
         <div className="flex-1 min-h-0 overflow-x-auto flex">
@@ -1137,5 +1184,58 @@ function TimeGridView({
         </div>
       </div>
     </div>
+  );
+}
+
+/** The picked day on a phone, under the month: its entries one to a row, the
+ *  time first (or All day), then New event and the scheduler for work. */
+function PhoneDayList({ date, entries, onOpen, onCreateEvent, onSchedule }: {
+  date: Date;
+  entries: CalendarEntry[];
+  onOpen: (entry: CalendarEntry) => void;
+  onCreateEvent?: () => void;
+  onSchedule: (x: number, y: number) => void;
+}) {
+  const { t, locale } = useI18n();
+  const label = date.toLocaleDateString(locale, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' });
+  return (
+    <section aria-label={label} className="px-3 pb-6 pt-4">
+      <h3 className="mb-2 text-[15px] font-semibold text-foreground">{label}</h3>
+      {entries.length === 0 ? (
+        <p className="py-2 text-[13px] text-muted-foreground">{t('Nothing on this day.')}</p>
+      ) : (
+        <ul className="space-y-1">
+          {entries.map((entry) => (
+            <li key={entry.id}>
+              <button type="button" onClick={() => onOpen(entry)}
+                className="flex min-h-11 w-full items-center gap-3 rounded-md bg-[var(--surface-muted)] px-3 py-2 text-left transition-colors hover:bg-[var(--surface-strong)]">
+                <span className="w-12 shrink-0 text-[11px] tabular-nums text-muted-foreground">
+                  {entry.start_time ? entry.start_time.slice(0, 5) : t('All day')}
+                </span>
+                {/* Work wears the Status mark it has everywhere; an event, its fill. */}
+                {entry.event
+                  ? <span className="size-2 shrink-0 rounded-full bg-[var(--accent-default)]" />
+                  : entry.object
+                    ? <ObjectIcon size={13} className="shrink-0 text-muted-foreground" />
+                    : <ElementProgressMark status={(entry.status || 'todo') as ElementStatus} size={13} />}
+                <span className={`min-w-0 flex-1 truncate text-[13px] font-medium text-foreground ${entry.status === 'done' ? 'opacity-60' : ''}`}>{entry.title}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <div className="mt-3 flex gap-2">
+        {onCreateEvent && (
+          <Button variant="secondary" className="h-11 flex-1" onClick={onCreateEvent}>
+            <Plus size={14} />{t('New event')}
+          </Button>
+        )}
+        <Button variant="secondary" className="size-11 px-0"
+          aria-label={t('Schedule an Element on {date}', { date: date.toLocaleDateString(locale, { month: 'short', day: 'numeric' }) })}
+          onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); onSchedule(r.left, r.top); }}>
+          <CalendarPlus size={16} />
+        </Button>
+      </div>
+    </section>
   );
 }

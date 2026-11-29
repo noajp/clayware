@@ -15,7 +15,10 @@ import { Button, ButtonAppearanceProvider } from '@/ui/button';
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem } from '@/ui/dropdown-menu';
 import { ContextMenu, ContextMenuTrigger, ContextMenuContent, ContextMenuItem } from '@/ui/context-menu';
 import type { NavigationState } from '@/types/navigation';
-import { useInbox } from './useInbox';
+import { selectInboxRequest, useInbox } from './useInbox';
+import { useAuthContext } from '@/providers/AuthProvider';
+import { useClayRequests } from '@/hooks/clayRequestData';
+import type { ClayRequest } from '@/AIP/ai/clayRequestModel';
 
 interface InboxListProps {
   onNavigate?: (nav: Partial<NavigationState>) => void;
@@ -28,6 +31,12 @@ interface InboxListProps {
 
 // Bound mounted rows, while counts and filtering still use the whole Inbox.
 const RENDER_PAGE_SIZE = 100;
+/** Requests to Clay shown before "Show more": the list stays mostly notifications. */
+const REQUESTS_SHOWN = 5;
+
+const REQUEST_STATE: Record<ClayRequest['state'], string> = {
+  working: 'Working on it…', waiting: 'Waiting on you', done: 'Done', failed: 'Didn’t finish',
+};
 
 function relativeTime(iso: string, locale: string, t: (message: string, values?: Record<string, string | number>) => string) {
   const elapsed = Math.max(0, Date.now() - new Date(iso).getTime());
@@ -59,6 +68,10 @@ export function InboxList({ onNavigate, onViewChange, onOpen }: InboxListProps) 
     ? rest.filter(n => !n.is_read || n.id === inbox.selectedId)
     : rest;
   const rows = visible.slice(0, renderLimit);
+  // What the person asked Clay, beside what reached them (clayRequestModel.ts).
+  const { user } = useAuthContext();
+  const { requests } = useClayRequests(user?.id ?? null);
+  const [requestsShown, setRequestsShown] = useState(REQUESTS_SHOWN);
   const rowActions = {
     onSelect: (n: Notification) => { if (inbox.select(n)) onOpen?.(); },
     onToggleRead: inbox.toggleRead, onArchive: inbox.archive,
@@ -73,8 +86,22 @@ export function InboxList({ onNavigate, onViewChange, onOpen }: InboxListProps) 
       </>} />
       <PanelBody>
       {inbox.loading ? <p role="status" className="py-8 text-center text-[12px] text-muted-foreground">{t('Loading…')}</p>
-        : waiting.length === 0 && rows.length === 0 ? <p className="px-2 py-8 text-center text-[12px] text-muted-foreground">{t(inbox.unreadOnly ? "You're all caught up!" : 'No notifications yet.')}</p>
+        : waiting.length === 0 && rows.length === 0 && requests.length === 0 ? <p className="px-2 py-8 text-center text-[12px] text-muted-foreground">{t(inbox.unreadOnly ? "You're all caught up!" : 'No notifications yet.')}</p>
         : <>
+          {requests.length > 0 && (
+            <>
+              <h3 className="mt-2 flex items-center gap-1.5 px-2 text-[11px] font-medium text-muted-foreground">
+                {t('Requests to Clay')}<span className="tabular-nums">{requests.length}</span>
+              </h3>
+              <ul className="mt-1 space-y-0.5">
+                {requests.slice(0, requestsShown).map(r => (
+                  <RequestRow key={r.key} request={r} selected={inbox.requestKey === r.key} locale={locale}
+                    onSelect={() => { selectInboxRequest(r.key); onOpen?.(); }} />
+                ))}
+              </ul>
+              {requests.length > requestsShown && <div className="flex justify-center py-1"><Button variant="ghost" size="xs" onClick={() => setRequestsShown(n => n + REQUESTS_SHOWN)}>{t('Show more')}</Button></div>}
+            </>
+          )}
           {waiting.length > 0 && (
             <>
               <h3 className="mt-2 flex items-center gap-1.5 px-2 text-[11px] font-medium text-[var(--status-info)]">
@@ -86,6 +113,7 @@ export function InboxList({ onNavigate, onViewChange, onOpen }: InboxListProps) 
               {rows.length > 0 && <h3 className="mt-3 px-2 text-[11px] font-medium text-muted-foreground">{t('Everything else')}</h3>}
             </>
           )}
+          {waiting.length === 0 && requests.length > 0 && rows.length > 0 && <h3 className="mt-3 px-2 text-[11px] font-medium text-muted-foreground">{t('Notifications')}</h3>}
           <ul className="mt-1 space-y-0.5">
             {rows.map(n => <InboxRow key={n.id} notification={n} selected={inbox.selectedId === n.id} locale={locale} {...rowActions} />)}
           </ul>
@@ -158,5 +186,35 @@ function InboxRow({ notification: n, selected, locale, actionRequired, onSelect,
       <ContextMenuItem onSelect={() => void onArchive(n)}><Archive />{t('Archive')}</ContextMenuItem>
     </ContextMenuContent>
     </ContextMenu>
+  );
+}
+
+/** A request to Clay in the list: what was asked, and how far it got. */
+function RequestRow({ request: r, selected, locale, onSelect }: {
+  request: ClayRequest; selected: boolean; locale: string; onSelect: () => void;
+}) {
+  const { t } = useI18n();
+  const waiting = r.state === 'waiting';
+  return (
+    <li className={cn(
+      'rounded-[7px] transition-colors',
+      selected ? 'bg-sidebar-accent shadow-[inset_0_0_0_1px_var(--border-subtle)]' : 'hover:bg-sidebar-accent/55 focus-within:bg-sidebar-accent/55',
+      waiting && !selected && 'bg-[var(--accent-subtle)]/35',
+    )}>
+      <button type="button" onClick={onSelect} aria-current={selected ? 'true' : undefined}
+        className="flex w-full min-w-0 items-start gap-2.5 rounded-[7px] py-2 pl-2 pr-2 text-left focus-visible:bg-sidebar-accent">
+        <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-muted text-[11px] font-medium text-muted-foreground" aria-hidden="true">Cl</span>
+        <span className="min-w-0 flex-1">
+          <span className="flex items-start gap-2">
+            <span className="min-w-0 flex-1 line-clamp-2 break-words text-[13px] leading-[18px] text-foreground">{r.asked}</span>
+            <time dateTime={r.updatedAt} title={new Date(r.updatedAt).toLocaleString(locale)} className="mt-px shrink-0 text-[10px] tabular-nums text-muted-foreground">{relativeTime(r.updatedAt, locale, t)}</time>
+          </span>
+          <span className={cn('mt-0.5 block truncate text-[11px]',
+            waiting ? 'font-medium text-[var(--element-status-review-text)]' : r.state === 'failed' ? 'text-[var(--status-danger)]' : 'text-muted-foreground')}>
+            {t(REQUEST_STATE[r.state])}
+          </span>
+        </span>
+      </button>
+    </li>
   );
 }
