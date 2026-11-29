@@ -1,7 +1,7 @@
 // Markdown as the Note editor's HTML, for Notes an agent writes (noteTools.ts).
 // A copy of web/src/Function/shared/markdownParse.ts and the markdownToHtml
 // half of web/src/Function/shared/markdownHtml.ts: a Note written here opens
-// in the editor exactly as one typed there. web/tests/noteMarkdown.test.ts
+// in the editor exactly as one typed there. web/tests/outsideReach.test.ts
 // checks the two give the same HTML.
 
 export type Inline =

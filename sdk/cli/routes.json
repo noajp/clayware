@@ -281,6 +281,10 @@
         "estimated_hours": {
           "type": "number"
         },
+        "progress": {
+          "type": "number",
+          "description": "進み具合（0〜100）。Timeline の帯に塗られる。done にすると 100、todo / backlog に戻すと消える"
+        },
         "labels": {
           "type": "array",
           "items": {

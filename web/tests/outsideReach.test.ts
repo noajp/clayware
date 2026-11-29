@@ -25,3 +25,15 @@ describe('the Note Markdown copy', () => {
     expect(noteTools.nextNoteHtml('', 'new', 'append')).toBe('<p>new</p>');
   });
 });
+
+describe('Element progress from outside', async () => {
+  const board = await import(new URL('../../supabase/functions/_shared/boardTools.ts', import.meta.url).pathname);
+  it('takes a whole percent 0–100, or null to clear', () => {
+    expect(board.progressOf(42.4)).toEqual({ ok: true, value: 42 });
+    expect(board.progressOf('70')).toEqual({ ok: true, value: 70 });
+    expect(board.progressOf(null)).toEqual({ ok: true, value: null });
+    expect(board.progressOf(101).ok).toBe(false);
+    expect(board.progressOf('x').ok).toBe(false);
+    expect(board.normalizeStatusPatch({ status: 'done', progress: 40 }).progress).toBe(100);
+  });
+});
