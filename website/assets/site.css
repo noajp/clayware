@@ -105,8 +105,18 @@ h1, h2, h3, .lead { word-break: auto-phrase; }
 .hero__row { grid-column: 1 / span 8; display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-lg); }
 .hero__row .lead { color: var(--color-muted); max-width: 40ch; }
 .actions { display: flex; flex-wrap: wrap; gap: var(--space-sm); align-items: center; }
+.actions .textlink { display: inline-flex; align-items: center; min-height: 44px; }
 .hero__shot { margin: var(--space-2xl) 0 0; border: 1px solid var(--color-rule-strong); border-bottom: 0; border-radius: var(--radius-card) var(--radius-card) 0 0; overflow: hidden; background: var(--color-capture); color: var(--color-on-capture); aspect-ratio: 16 / 5.8; }
 .hero__shot img { width: 100%; height: 100%; object-fit: cover; object-position: left top; }
+/* Hero stage: Clay beside the headline, then one request and how it went */
+.hero--stage { padding-bottom: var(--section-gap-s); }
+.hero--stage h1 { grid-column: 1 / span 8; }
+.hero__clay { grid-column: 9 / span 4; grid-row: 1 / span 2; align-self: center; justify-self: center; margin: 0; display: flex; flex-direction: column; align-items: center; gap: var(--space-xs); }
+.hero__clay img { width: 240px; max-width: 100%; height: auto; }
+.hero__clay figcaption { font-size: var(--text-xs); color: var(--color-muted); text-align: center; }
+.stage { margin-top: var(--space-2xl); }
+.stage .run { margin: 0; max-width: none; }
+.run__face { width: 20px; height: 20px; }
 
 /* ---------- page hero (detail pages) ---------- */
 .phero { padding-block: var(--space-2xl); }
@@ -154,6 +164,7 @@ h1, h2, h3, .lead { word-break: auto-phrase; }
 .shot__frame img { width: 100%; height: 100%; object-fit: cover; object-position: left top; }
 .shot figcaption { font-size: var(--text-sm); color: var(--color-muted); max-width: 70ch; }
 .shot figcaption b { color: var(--color-ink); font-weight: 500; }
+.shots + .facts { margin-top: var(--space-2xl); }
 
 /* Hub: channels in, Clayware, four answers out. The wires stretch to the
    rows they join; the core is a small piece of the product itself. */
@@ -191,7 +202,7 @@ h1, h2, h3, .lead { word-break: auto-phrase; }
 .hub__out .you { border-color: var(--color-seal-ink); }
 .hub__out .you dt { color: var(--color-seal-ink); }
 
-/* Athena: one request and how it went */
+/* Clay: one request and how it went */
 .run { margin: 0 0 var(--space-3xl); max-width: 760px; border: 1px solid var(--color-rule-strong); border-radius: var(--radius-card); background: var(--color-paper-2); overflow: hidden; }
 .run__ask { display: flex; flex-direction: column; gap: var(--space-xs); padding: var(--space-lg); border-bottom: 1px solid var(--color-rule); }
 .run__ask p { color: var(--color-ink); line-height: 1.6; }
@@ -366,6 +377,10 @@ h1, h2, h3, .lead { word-break: auto-phrase; }
   .hero h1, .hero__row, .footer__grid .wordmark, .head h2, .head .lead, .row h3, .row p, .row .textlink, .shot--7, .shot--5, .switch__label, .seg, .panels, .statement h2, .statement dl, .statement .actions, .lists > div { grid-column: 1 / -1; }
   .footer__grid nav { grid-column: span 6; }
     .hero__shot { aspect-ratio: 4 / 3; }
+  .hero--stage h1 { grid-column: 1 / -1; }
+  .hero__clay { grid-column: 1 / -1; grid-row: auto; justify-self: start; flex-direction: row; gap: var(--space-sm); }
+  .hero__clay img { width: 72px; }
+  .hero__clay figcaption { text-align: left; }
   .row .textlink, .statement .actions { justify-self: start; }
   .flow, .steps { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: var(--space-xl); }
   .hub { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; row-gap: var(--space-md); padding: var(--space-lg); }
