@@ -34,7 +34,9 @@
 // simulation waits while a 'vessel' gap is handed over and todo or
 // in_progress, so it meets the vessel with the last round's gaps worked
 // through; a gap that went blocked (waiting on a person) or was filed held
-// does not hold the loop. Only one Element of the chain runs at a time.
+// does not hold the loop, and neither does one waiting on an Element that
+// has stopped (blocked, cancelled, backlog). Only one Element of the chain
+// runs at a time.
 //
 // It polls once a minute: an assignment or a label change has no realtime
 // event board-listen hears, and a minute is nothing next to a session that
@@ -101,10 +103,10 @@ export function pickDispatchable(rows, { running, slots, now }) {
   // A simulation waits for handed-over gaps still to be worked (todo or
   // in_progress; a blocked one waits on a person and does not hold the loop),
   // and for any other simulation being worked on (held or started here).
-  // A gap that waits on another not yet handed over cannot start, so it
-  // does not hold a new scenario back either: otherwise a gap waiting on a
-  // blocked one would hold the loop for good.
-  const gapsOpen = handed.some((r) => has(r, VESSEL_LABEL) && (r.waitsOn ?? []).every(handedOver))
+  // A gap stuck behind work that has stopped (blocked, cancelled, not yet
+  // started) does not hold a new scenario back: it would hold the loop for
+  // good. One whose blocker is moving (todo, in progress) still holds it.
+  const gapsOpen = handed.some((r) => has(r, VESSEL_LABEL) && !(r.waitsOn ?? []).some(stopped))
   const held = (r) => !!r.claimed_by && !!r.claim_expires_at && Date.parse(r.claim_expires_at) > now
   const inChain = (r) => CHAIN_LABELS.some((l) => has(r, l))
   let simulating = handed.some((r) => inChain(r) && (held(r) || running.has(r.id)))
@@ -130,6 +132,12 @@ export function pickDispatchable(rows, { running, slots, now }) {
 
 /** The labels of one simulation's chain of roles. */
 export const CHAIN_LABELS = [SIMULATE_LABEL, SIM_REVIEW_LABEL, BUILD_LABEL]
+
+/** Whether an Element that is waited on has stopped where nothing moves it
+ *  on its own: blocked, cancelled, not yet started, or missing. Pure. */
+export function stopped(status) {
+  return status === null || status === undefined || status === 'blocked' || status === 'cancelled' || status === 'backlog'
+}
 
 /** Whether an Element that is waited on has handed its work over. Pure. */
 export function handedOver(status) {

@@ -567,17 +567,17 @@ export async function runStrategyWriteTool(db: SupabaseClient, name: string, inp
         if (oErr) throw oErr;
         if (!obj) return { ok: false, error: "Object が見つかりません" };
         const space = (obj as { domain?: { activity_space_id?: string | null } | null }).domain?.activity_space_id ?? null;
-        if (initiative.activity_space_id && space !== initiative.activity_space_id) {
+        if (space !== initiative.activity_space_id) {
           return { ok: false, error: "Object は Initiative と同じ Space のものだけを結び付けられます" };
         }
-        const { data: had, error: hErr } = await db.from("strategy_objects").select("id")
-          .eq("strategy_id", initiative.id).eq("object_id", objectId).limit(1);
-        if (hErr) throw hErr;
-        if (had?.length) return { ok: true, data: { initiativeId: initiative.id, objectId, linked: false } };
-        const { error } = await db.from("strategy_objects").insert({ strategy_id: initiative.id, object_id: objectId });
+        // As the app links one (strategyData.linkObjectToStrategy): a link
+        // already there, even one made a moment ago, is left as it is.
+        const { data: made, error } = await db.from("strategy_objects")
+          .upsert({ strategy_id: initiative.id, object_id: objectId }, { onConflict: "strategy_id,object_id", ignoreDuplicates: true })
+          .select("id");
         if (error?.code === "42501") return { ok: false, error: NOT_OWNER };
         if (error) throw error;
-        return { ok: true, data: { initiativeId: initiative.id, objectId, linked: true } };
+        return { ok: true, data: { initiativeId: initiative.id, objectId, linked: (made?.length ?? 0) > 0 } };
       }
       case "deleteInitiative": {
         const id = uuidOf(input.id, "id");

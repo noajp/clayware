@@ -106,10 +106,13 @@ describe('the vessel loop', () => {
     expect(pick([row({ id: 'other', waitsOn: [null] })])).toEqual([]);
   });
 
-  it('lets a scenario run past a gap that waits on a blocked one', () => {
-    const waiting = gap({ id: 'gap2', waitsOn: ['blocked'] });
-    expect(pick([sim(), waiting])).toEqual(['sim']);
-    expect(pick([sim(), gap({ id: 'gap3', waitsOn: ['done'] })])).toEqual(['gap3']);
+  it('lets a scenario run past a gap stuck behind stopped work, not past one behind moving work', () => {
+    expect(pick([sim(), gap({ id: 'g', waitsOn: ['blocked'] })])).toEqual(['sim']);
+    expect(pick([sim(), gap({ id: 'g', waitsOn: ['cancelled'] })])).toEqual(['sim']);
+    expect(pick([sim(), gap({ id: 'g', waitsOn: ['done'] })])).toEqual(['g']);
+    // Its blocker is being worked on: the gap starts soon, so the scenario waits.
+    expect(pick([sim(), gap({ id: 'g', waitsOn: ['in_progress'] })])).toEqual([]);
+    expect(pick([sim(), row({ id: 'impl' }), gap({ id: 'g', waitsOn: ['todo'] })])).toEqual(['impl']);
   });
 
   it('runs one Element of the chain at a time, and holds only the scenario for open gaps', () => {
