@@ -90,7 +90,7 @@ Portfolio のコメントで `@Claude` を含むものだけが依頼。それ�
 - 同じ文の CTE やトリガで入れた行は外から見えない。確認の SELECT は別に打つ
 - Domain を SQL で作ったら `domain_members`（owner）も書く。ないとどこにも表示されない
 - RLS の判定関数を新しく作るときは、API に露出しない `alcon_internal` スキーマに置き、`authenticated` に EXECUTE を grant する。public の既存の判定関数は移さず、EXECUTE も revoke しない（RLS が動かなくなる）
-- 既存のテーブルに触る migration は `to_regclass` で囲む。PR のプレビュー用ブランチは、基になるスキーマのない空の DB に migrations を流すため。本番への適用は、main にマージした後に CI（`deploy-functions.yml` の Apply migrations）が、その変更で足されたファイルを関数より先に当てる。無人のセッションは migration を当てる道具を探さず、PR のレビューと CI を通してマージまで進める。ファイル名は `<14 桁の版>_<小文字の名前>.sql`。手で当てるとき（MCP の `apply_migration`）は名前をファイルの `<名前>` と同じにすると、CI はそれを飛ばす
+- 既存のテーブルに触る migration は `to_regclass` で囲む。PR のプレビュー用ブランチは、基になるスキーマのない空の DB に migrations を流すため。本番への適用は、main にマージした後に CI（`deploy-functions.yml` の Apply migrations）が、本番の履歴にまだない migration（`MIGRATIONS_SINCE` 以降）を関数より先に当てる。失敗したらファイルを直して main に入れれば、次の回で当たる。`begin` / `commit` や `concurrently` を含む migration は CI では当てない（手で当てる）。無人のセッションは migration を当てる道具を探さず、PR のレビューと CI を通してマージまで進める。ファイル名は `<14 桁の版>_<小文字の名前>.sql`。手で当てるとき（MCP の `apply_migration`）は名前をファイルの `<名前>` と同じにすると、CI はそれを飛ばす
 
   ```sql
   do $$
