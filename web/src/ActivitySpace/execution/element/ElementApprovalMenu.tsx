@@ -38,8 +38,9 @@ export async function recordApprovalDecision(input: {
     note: input.note,
   });
   // The decision is the end of the review: approved is Done (the server
-  // does that with the approval, for an Element In Review or a decision
-  // Element), changes requested goes back to work, rejected is closed. The
+  // does that with the approval for an Element In Review or a decision
+  // Element; writing it here too covers an Element approved before and back
+  // In Review), changes requested goes back to work, rejected is closed. The
   // status change is what the board and the History line show (review →
   // done comes back into the line; anything else is the request sent back
   // or closed).
