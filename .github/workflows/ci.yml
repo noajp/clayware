@@ -66,6 +66,40 @@ jobs:
       - name: Unwired exports
         run: npm run unwired-lint
 
+  # Edge Functions are type-checked by Deno, not by the web/ tsc above, and
+  # until this job the only Deno check ran in deploy-functions.yml — after the
+  # merge. A version mismatch in _shared then surfaced on main and stopped
+  # every function that imports it from deploying. This runs the same check
+  # (the same script, the same Deno) on the PR, over every function, whenever
+  # the change touches supabase/functions/ or the check itself.
+  functions:
+    name: edge functions (deno check)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+
+      # A PR is checked out as its merge commit and a push to main lands as
+      # one, so the first parent is the base either way.
+      - name: Did the change touch Edge Functions?
+        id: touched
+        run: |
+          set -euo pipefail
+          changed=$(git diff --name-only HEAD^1 HEAD -- supabase/functions .github/scripts/check-edge-functions.sh .github/workflows/ci.yml)
+          if [ -n "$changed" ]; then echo "run=true" >> "$GITHUB_OUTPUT"; fi
+          echo "${changed:-(nothing under supabase/functions)}"
+
+      # Same version as deploy-functions.yml.
+      - uses: denoland/setup-deno@v2
+        if: steps.touched.outputs.run == 'true'
+        with:
+          deno-version: v2.x
+
+      - name: Type-check every function
+        if: steps.touched.outputs.run == 'true'
+        run: .github/scripts/check-edge-functions.sh
+
   # Tell the board what happened.
   #
   # The self-build loop listens to the realtime stream, so anything that
@@ -77,16 +111,18 @@ jobs:
   # moving. A green PR check is the expected case and stays silent.
   report:
     name: report to the board
-    needs: gates
+    needs: [gates, functions]
     if: always()
     runs-on: ubuntu-latest
+    env:
+      # failure if any gate failed, else cancelled if any was, else success.
+      RESULT: ${{ contains(needs.*.result, 'failure') && 'failure' || (contains(needs.*.result, 'cancelled') && 'cancelled' || 'success') }}
     steps:
       - name: File the outcome as a dev_event
-        if: ${{ needs.gates.result != 'success' || github.event_name == 'push' }}
+        if: ${{ env.RESULT != 'success' || github.event_name == 'push' }}
         env:
           DEV_EVENT_TOKEN: ${{ secrets.DEV_EVENT_TOKEN }}
           ENDPOINT: https://rkugtcqztkkacvoylupw.supabase.co/functions/v1/dev-event
-          RESULT: ${{ needs.gates.result }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
           PR_TITLE: ${{ github.event.pull_request.title }}
