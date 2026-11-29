@@ -510,18 +510,24 @@ function WorkspaceContent({
   // When collapsed, the sidebar can still be peeked as a floating overlay
   // (via the strip's reveal button) instead of pinning it back into flow.
   const [sidebarOverlay, setSidebarOverlay] = useState(false);
+  // A phone's width: Clay's conversation list goes into the drawer with the
+  // rail instead of standing beside the chat.
+  const [phone, setPhone] = useState(
+    () => typeof window !== 'undefined' && window.innerWidth < SIDEBAR_PHONE_WIDTH,
+  );
 
   // A window narrowed to a phone's width closes the sidebar (a fit, not the
   // person's choice, so nothing is stored); widened past it again, the
   // stored choice — or the width band — decides once more.
   useEffect(() => {
-    const phone = window.matchMedia(`(max-width: ${SIDEBAR_PHONE_WIDTH - 0.02}px)`);
+    const phoneQuery = window.matchMedia(`(max-width: ${SIDEBAR_PHONE_WIDTH - 0.02}px)`);
     const apply = () => {
-      if (phone.matches) { setSidebarCollapsed(true); setSidebarOverlay(false); return; }
+      setPhone(phoneQuery.matches);
+      if (phoneQuery.matches) { setSidebarCollapsed(true); setSidebarOverlay(false); return; }
       setSidebarCollapsed(readSidebarCollapsedChoice() ?? window.innerWidth < SIDEBAR_AUTO_COLLAPSE_WIDTH);
     };
-    phone.addEventListener('change', apply);
-    return () => phone.removeEventListener('change', apply);
+    phoneQuery.addEventListener('change', apply);
+    return () => phoneQuery.removeEventListener('change', apply);
   }, []);
 
   // Active-tab convenience writers (for sidebar + command palette which target
@@ -889,7 +895,7 @@ function WorkspaceContent({
   return (
     <ExplorerDataProvider value={explorerData}>
     <WorkspaceActionsProvider onOpenCreateObject={openObjectPopup} onOpenCreateNotebook={openNotebookPopup} onOpenCreateVision={openVisionPopup}>
-    <SidebarRevealContext.Provider value={{ hidden: !sidebarless && sidebarCollapsed && !sidebarOverlay, show: handleSidebarToggle }}>
+    <SidebarRevealContext.Provider value={{ hidden: (sidebarless ? phone : sidebarCollapsed) && !sidebarOverlay, show: handleSidebarToggle }}>
     <CopilotProvider>
     <CopilotArrivalWatcher visible={aiScreen || copilotOpen} carryRef={aiCarryRef} />
     <div
@@ -956,7 +962,8 @@ function WorkspaceContent({
                 of what it opens; the Workspace has none. */}
             {!createType && (
               <ModePanel activeView={activeTab.activeView} navigation={activeTab.navigation}
-                onNavigate={handleSidebarNavigate} onViewChange={handleSidebarViewChange} />
+                onNavigate={handleSidebarNavigate} onViewChange={handleSidebarViewChange}
+                drawer={phone} drawerOpen={sidebarOverlay} onCloseDrawer={() => setSidebarOverlay(false)} />
             )}
             <div className="flex-1 min-w-0 flex flex-col overflow-hidden">
             {createType ? (
