@@ -105,19 +105,30 @@ export interface NormDef {
   version: number;
 }
 
-/** Where records come in from (a statement, an export), read as values:
- *  each row of the source becomes a claim of one type. What the columns
- *  are called, how amounts and days are written, and the currency are the
+/** What an intake reads: rows with named columns (a CSV, an export), or
+ *  one file that arrived (a PDF, a picture, a mail's text), which the
+ *  Sustainment's own AI reads into one claim. */
+const INTAKE_READS = ['rows', 'file'] as const;
+
+/** Where records come in from (a statement, an export, a document that
+ *  arrived), read as values: each row of the source, or each file, becomes
+ *  a claim of one type. What the columns or the document's items are
+ *  called, how amounts and days are written, and the currency are the
  *  company's; the kernel only reads them. */
 export interface IntakeDef {
   key: string;
   label?: string;
-  /** The type each row becomes. */
+  /** One of INTAKE_READS; `rows` when missing. Anything else is reported
+   *  by the check. */
+  reads?: string;
+  /** The type each row or file becomes. */
   type: string;
-  /** Field key → the source's column that holds it. */
+  /** Field key → the source's column that holds it; for a file, what the
+   *  document calls the item (the words printed beside it). */
   columns: Record<string, string>;
   /** The fields that tell one row of the source from another, so the same
-   *  row coming in twice is kept once. Every field it reads when missing. */
+   *  row coming in twice is kept once. Every field it reads when missing.
+   *  A file is told apart by its own content, so a file intake has none. */
   row_key?: string[];
   /** The field holding the day it happened (a date or datetime field). */
   occurred?: string;
@@ -231,7 +242,7 @@ function readIntake(row: Record<string, unknown>, key: string): IntakeDef {
     if (field.trim()) columns[field.trim()] = typeof column === 'string' ? column.trim() : '';
   }
   return optional({
-    key, label: text(row.label), type: text(row.type) ?? '', columns,
+    key, label: text(row.label), reads: text(row.reads), type: text(row.type) ?? '', columns,
     row_key: Array.isArray(row.row_key) ? lines(row.row_key) : undefined,
     occurred: text(row.occurred), currency: text(row.currency), decimal: text(row.decimal), date_format: text(row.date_format),
   });
@@ -433,6 +444,13 @@ export function definitionErrors(def: FunctionDefinition): DefinitionGap[] {
     if (!isIdentifier(intake.key)) add(`The name of intake “{intake}” must use ${IDENT_RULE}.`, at);
     if (intakeKeys.has(intake.key)) add('Two intakes are named “{intake}”.', at);
     intakeKeys.add(intake.key);
+    if (intake.reads !== undefined && !(INTAKE_READS as readonly string[]).includes(intake.reads)) {
+      add('Intake “{intake}” reads “{reads}”, which is not one of rows or file.', { ...at, reads: intake.reads });
+    }
+    const readsFile = intake.reads === 'file';
+    if (readsFile && intake.row_key !== undefined) {
+      add('Intake “{intake}” reads a file, which is told apart by its own content; leave out row_key.', at);
+    }
     if (intake.currency !== undefined && !CURRENCY.test(intake.currency)) add('Intake “{intake}” has a currency that is not a three-letter code.', at);
     if (intake.decimal !== undefined && intake.decimal !== '.' && intake.decimal !== ',') {
       add('Intake “{intake}” must write amounts with “.” or “,” as the decimal mark.', at);
@@ -459,8 +477,8 @@ export function definitionErrors(def: FunctionDefinition): DefinitionGap[] {
         add('Intake “{intake}” reads an amount into “{field}” and needs a currency for it.', values);
       }
     }
-    if (intake.row_key !== undefined && intake.row_key.length === 0) add('Intake “{intake}” needs at least one field to tell rows apart.', at);
-    for (const key of intake.row_key ?? []) {
+    if (!readsFile && intake.row_key !== undefined && intake.row_key.length === 0) add('Intake “{intake}” needs at least one field to tell rows apart.', at);
+    for (const key of readsFile ? [] : intake.row_key ?? []) {
       if (!read.includes(key)) add('Intake “{intake}” tells rows apart by “{field}”, which it does not read.', { ...at, field: key });
     }
     if (intake.occurred !== undefined) {

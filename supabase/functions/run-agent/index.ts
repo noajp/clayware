@@ -964,15 +964,19 @@ async function execute(a: ExecArgs): Promise<void> {
   const monthStart = new Date(); monthStart.setUTCDate(1); monthStart.setUTCHours(0, 0, 0, 0);
   let budget = USER_MONTHLY_BUDGET_USD;
   let spentQuery = admin.from("agent_runs").select("cost_usd").gte("created_at", monthStart.toISOString()).neq("id", run.id);
+  // What the Sustainment's AI spent reading files: always a Space's.
+  let readings: PromiseLike<{ data: { cost_usd: number | string }[] | null }> = Promise.resolve({ data: [] });
   if (run.activity_space_id) {
     const { data: space } = await admin.from("activity_spaces").select("ai_monthly_budget_usd").eq("id", run.activity_space_id).maybeSingle();
     budget = Number(space?.ai_monthly_budget_usd ?? 20);
     spentQuery = spentQuery.eq("activity_space_id", run.activity_space_id);
+    readings = admin.from("sustainment_ai_usage").select("cost_usd").eq("activity_space_id", run.activity_space_id).gte("created_at", monthStart.toISOString());
   } else {
     spentQuery = spentQuery.is("activity_space_id", null).eq("triggered_by", user.id);
   }
-  const { data: spent } = await spentQuery;
-  const spentBefore = (spent ?? []).reduce((s: number, r: { cost_usd: number | string }) => s + Number(r.cost_usd || 0), 0);
+  const [{ data: spentRuns }, { data: read }] = await Promise.all([spentQuery, readings]);
+  const spent = [...(spentRuns ?? []), ...(read ?? [])];
+  const spentBefore = spent.reduce((s: number, r: { cost_usd: number | string }) => s + Number(r.cost_usd || 0), 0);
   let usage = { input: run.input_tokens, output: run.output_tokens, cost: Number(run.cost_usd || 0) };
 
   // ── Integrations (the person must be a member of the Space to list them) ─
