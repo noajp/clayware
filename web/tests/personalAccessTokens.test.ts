@@ -7,26 +7,35 @@ const { mcpTools, mcpHost } = await import(new URL('../../supabase/functions/cla
 const client = await import(new URL('../../supabase/functions/_shared/integrationClient.ts', import.meta.url).pathname);
 
 const {
-  PAT_PREFIX, DELEGATED_JWT_TTL_SECONDS, isPersonalAccessToken, isWellFormedPersonalAccessToken, bearerToken,
+  PAT_PREFIX, LEGACY_PAT_PREFIX, DELEGATED_JWT_TTL_SECONDS, isPersonalAccessToken, isWellFormedPersonalAccessToken, bearerToken,
   sha256Hex, buildUserClaims, parseSigningKey,
 } = auth;
 const { clientLabel, clientName, handleBody, RPC } = protocol;
 
 const USER = '60b10d95-f1d7-40dc-9d59-0836f4ae333c';
 const PAT_ID = '93fb2fb0-a7a1-434e-9211-af4db709a247';
-// 'alc_pat_' + 43 base64url characters, the shape create_personal_access_token issues.
-const SAMPLE_PAT = `alc_pat_${'A'.repeat(20)}-_${'z'.repeat(21)}`;
+// 'clw_pat_' + 43 base64url characters, the shape create_personal_access_token issues.
+const SAMPLE_PAT = `clw_pat_${'A'.repeat(20)}-_${'z'.repeat(21)}`;
+// A token issued before the prefix changed: still a token, still well formed.
+const LEGACY_PAT = `alc_pat_${'A'.repeat(20)}-_${'z'.repeat(21)}`;
 
 describe('personal access token detection', () => {
   it('tells a token from a JWT by its prefix', () => {
-    expect(PAT_PREFIX).toBe('alc_pat_');
+    expect(PAT_PREFIX).toBe('clw_pat_');
+    expect(LEGACY_PAT_PREFIX).toBe('alc_pat_');
     expect(isPersonalAccessToken(SAMPLE_PAT)).toBe(true);
+    expect(isPersonalAccessToken(LEGACY_PAT)).toBe(true);
+    expect(isPersonalAccessToken('CLW_PAT_x')).toBe(false);
+    expect(isPersonalAccessToken('xyz_pat_x')).toBe(false);
     expect(isPersonalAccessToken('eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJ4In0.sig')).toBe(false);
     expect(isPersonalAccessToken('ALC_PAT_x')).toBe(false);
   });
 
   it('accepts only the issued shape', () => {
     expect(isWellFormedPersonalAccessToken(SAMPLE_PAT)).toBe(true);
+    expect(isWellFormedPersonalAccessToken(LEGACY_PAT)).toBe(true);
+    expect(isWellFormedPersonalAccessToken(`xyz_pat_${'A'.repeat(43)}`)).toBe(false);
+    expect(isWellFormedPersonalAccessToken('clw_pat_short')).toBe(false);
     expect(isWellFormedPersonalAccessToken('alc_pat_short')).toBe(false);
     expect(isWellFormedPersonalAccessToken(`${SAMPLE_PAT}x`)).toBe(false);
     expect(isWellFormedPersonalAccessToken(`alc_pat_${'A'.repeat(42)}=`)).toBe(false);

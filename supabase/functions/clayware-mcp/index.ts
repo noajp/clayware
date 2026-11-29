@@ -14,7 +14,7 @@
 // protected resource metadata (oauth.ts).
 //
 // Auth (ADR 0032, 0034): Authorization: Bearer <personal access token>
-// (alc_pat_…), <OAuth access token> (claude.ai, ChatGPT) or <Supabase session
+// (clw_pat_…, or alc_pat_… issued before), <OAuth access token> (claude.ai, ChatGPT) or <Supabase session
 // JWT>. A token or OAuth grant is exchanged for a five-minute JWT for its
 // owner (_shared/callerAuth.ts), so RLS applies either way; read-only access
 // is offered the read tools alone. verify_jwt=false on this function so a

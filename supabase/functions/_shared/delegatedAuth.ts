@@ -12,9 +12,11 @@
 // mintUserJwt so the pure part imports without Deno.
 
 /** A personal access token starts with this, so the caller can tell it from a JWT without a lookup. */
-export const PAT_PREFIX = "alc_pat_";
-/** 32 random bytes in base64url without padding. */
-const PAT_PATTERN = /^alc_pat_[A-Za-z0-9_-]{43}$/;
+export const PAT_PREFIX = "clw_pat_";
+/** The prefix tokens were issued with before (the product's former name). Still accepted. */
+export const LEGACY_PAT_PREFIX = "alc_pat_";
+/** Either prefix, then 32 random bytes in base64url without padding. */
+const PAT_PATTERN = /^(?:clw|alc)_pat_[A-Za-z0-9_-]{43}$/;
 /** How long a minted user JWT is valid. Never longer: it is not revocable once minted. */
 export const DELEGATED_JWT_TTL_SECONDS = 300;
 
@@ -72,7 +74,7 @@ export interface UserClaims {
 
 /** Pure. True for a bearer value that claims to be an Clayware personal access token. */
 export function isPersonalAccessToken(token: string): boolean {
-  return token.startsWith(PAT_PREFIX);
+  return token.startsWith(PAT_PREFIX) || token.startsWith(LEGACY_PAT_PREFIX);
 }
 
 /** Pure. True when a PAT has the shape create_personal_access_token issues. */

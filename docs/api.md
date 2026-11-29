@@ -3,7 +3,7 @@
 スクリプト、ノーコードツール、他の SaaS から、トークンを発行した本人の権限で Clayware のデータを読み書きする入口。MCP（[mcp.md](mcp.md)）のツールのうち、日常の読み書きを HTTP の形で出している。
 
 - ベース URL: `https://rkugtcqztkkacvoylupw.supabase.co/functions/v1/clayware-api`
-- 認証: `Authorization: Bearer <個人用アクセストークン>`（`alc_pat_…`。Settings › API で発行）
+- 認証: `Authorization: Bearer <個人用アクセストークン>`（`clw_pat_…`。Settings › API で発行。以前に発行した `alc_pat_…` もそのまま使える）
 - 名乗り（任意）: `X-Clayware-Client: n8n` を送ると、書き込みの記録が「n8n (API · token: ops)」になる。送らなければ「API · token: ops」
 - 機械可読の仕様: `GET /openapi.json`（OpenAPI 3.1。トークンなしで読める）
 - 端末から: CLI（[cli.md](cli.md)）。経路と一対一のコマンドで、同じトークンを使う
@@ -66,7 +66,7 @@ Sub-element は、親の Element（`parent_id`）を持つ普通の Element で�
 ## 例
 
 ```bash
-export CLAYWARE_TOKEN=alc_pat_…
+export CLAYWARE_TOKEN=clw_pat_…
 export CLAYWARE_API=https://rkugtcqztkkacvoylupw.supabase.co/functions/v1/clayware-api
 ```
 

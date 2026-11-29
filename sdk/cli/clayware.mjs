@@ -298,7 +298,7 @@ const USAGE = `clayware <command> [<id>] [--field value …] [--json <object|@fi
   clayware help <command>             a command's options
   clayware --version
 
-Environment: CLAYWARE_API (the API's base URL), CLAYWARE_TOKEN (a personal access token, alc_pat_…).
+Environment: CLAYWARE_API (the API's base URL), CLAYWARE_TOKEN (a personal access token, clw_pat_…; alc_pat_… issued before still works).
 A value given as @path is that file's text, @- is stdin (also --json -). Output is the API's JSON answer.
 Exit codes: 0 ok, 1 failure, 2 wrong input, 3 token missing or refused, 4 refused by Clayware, 5 not found.`;
 

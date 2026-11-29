@@ -1,6 +1,6 @@
 // Who is calling, and with what client (ADR 0032).
 //
-//   alc_pat_…   a personal access token. Hashed and resolved with the service
+//   clw_pat_…   a personal access token (alc_pat_… for ones issued before). Hashed and resolved with the service
 //               role (resolve_personal_access_token — that lookup and nothing
 //               else), then exchanged for a five-minute JWT for its owner.
 //               The returned client carries that JWT, so RLS applies exactly
