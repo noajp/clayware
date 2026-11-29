@@ -221,9 +221,22 @@ function prepareWorktree(name) {
   if (!existsSync(dir)) execFileSync('git', ['worktree', 'add', '-q', '--detach', dir, 'origin/main'], { cwd: REPO })
   else {
     const git = (...args) => execFileSync('git', ['-C', dir, ...args], { encoding: 'utf8' }).trim()
-    const state = { dirty: git('status', '--porcelain') !== '', ahead: Number(git('rev-list', '--count', 'origin/main..HEAD')) }
-    if (canRefreshWorktree(state)) git('checkout', '-q', '--detach', 'origin/main')
-    else console.log(`KEPT      ${name} — it holds work of its own (${state.dirty ? 'uncommitted changes' : `${state.ahead} commits`}), started as it is`)
+    // A directory whose .git is gone would let git walk up to the primary
+    // checkout; never move that one.
+    if (realpathOr(git('rev-parse', '--show-toplevel')) !== realpathOr(dir)) {
+      console.log(`KEPT      ${name} — not a worktree of its own, started as it is`)
+    } else {
+      const state = { dirty: git('status', '--porcelain') !== '', ahead: Number(git('rev-list', '--count', 'origin/main..HEAD')) }
+      if (canRefreshWorktree(state)) {
+        let branch = ''
+        try { branch = git('symbolic-ref', '-q', '--short', 'HEAD') } catch { /* detached */ }
+        git('checkout', '-q', '--detach', 'origin/main')
+        // The earlier attempt's branch holds no commit of its own; drop it so
+        // the retry can cut the same name from today's main (-d refuses if it
+        // somehow does hold one).
+        if (branch) { try { git('branch', '-q', '-d', branch) } catch { /* kept */ } }
+      } else console.log(`KEPT      ${name} — it holds work of its own (${state.dirty ? 'uncommitted changes' : `${state.ahead} commits`}), started as it is`)
+    }
   }
   // Copies, not symlinks: turbopack refuses a symlinked node_modules.
   if (!existsSync(join(dir, 'web/node_modules')) && existsSync(join(REPO, 'web/node_modules'))) {
