@@ -38,9 +38,31 @@ export interface McpTool {
   annotations?: { readOnlyHint?: boolean; destructiveHint?: boolean; idempotentHint?: boolean; openWorldHint?: boolean };
 }
 
+/** A measurement run's capability, presented with a call (P-22):
+ *  the call is filed on that run's mechanical log. Absent = the call
+ *  is ordinary work — unmeasured, unrecorded, exactly as always. */
+export interface MeasurementMeta { run_id: string; token: string }
+
 export interface ToolHost {
   tools: readonly McpTool[];
-  call(name: string, args: Record<string, unknown>): Promise<ToolResult>;
+  call(name: string, args: Record<string, unknown>, measurement?: MeasurementMeta): Promise<ToolResult>;
+}
+
+/** Pure. A call's measurement meta, wherever the client put it: the
+ *  JSON-RPC `_meta.measurement` (the protocol's own channel), or an
+ *  `_measurement` argument for clients that can only shape arguments
+ *  — stripped from the arguments either way, so no tool ever sees it. */
+export function measurementOf(params: Record<string, unknown>): { measurement?: MeasurementMeta; args: Record<string, unknown> } {
+  const args = { ...((params.arguments as Record<string, unknown> | undefined) ?? {}) };
+  let raw: unknown;
+  const meta = params._meta;
+  if (isObject(meta) && isObject(meta.measurement)) raw = meta.measurement;
+  if (raw === undefined && isObject(args._measurement)) raw = args._measurement;
+  delete args._measurement;
+  if (isObject(raw) && typeof raw.run_id === "string" && typeof raw.token === "string") {
+    return { measurement: { run_id: raw.run_id, token: raw.token }, args };
+  }
+  return { args };
 }
 
 type Id = string | number | null;
@@ -126,7 +148,8 @@ export async function handleMessage(msg: unknown, host: ToolHost): Promise<JsonR
       if (params.arguments !== undefined && !isObject(params.arguments)) {
         return fail(id, RPC.INVALID_PARAMS, "arguments must be an object");
       }
-      const result = await host.call(name, (params.arguments as Record<string, unknown> | undefined) ?? {});
+      const { measurement, args } = measurementOf(params);
+      const result = await host.call(name, args, measurement);
       return { jsonrpc: "2.0", id, result: toCallResult(result) };
     }
 

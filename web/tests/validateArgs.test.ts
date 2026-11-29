@@ -1,0 +1,68 @@
+import { describe, expect, it } from 'vitest';
+
+// HG-3 (inside P-22): the generic dispatch-time schema validation
+// (supabase/functions/_shared/validateArgs.ts). A call that breaks
+// its tool's declared schema is refused before the executor runs;
+// these tests pin the mechanical subset the validator judges — and
+// that it never invents rules the schema did not declare.
+
+const mod = await import(new URL('../../supabase/functions/_shared/validateArgs.ts', import.meta.url).pathname) as unknown as {
+  validateArgs: (schema: unknown, args: Record<string, unknown>) => string[];
+  schemaViolationMessage: (toolName: string, problems: string[]) => string;
+};
+const events = await import(new URL('../../supabase/functions/_shared/runEvents.ts', import.meta.url).pathname) as unknown as {
+  SCHEMA_VIOLATION_PREFIX: string;
+};
+
+const schema = {
+  type: 'object',
+  properties: {
+    title: { type: 'string' },
+    count: { type: 'number', minimum: 1, maximum: 10 },
+    kind: { type: 'string', enum: ['a', 'b'] },
+    code: { type: 'string', pattern: '^TC-\\d+$' },
+    nested: { type: 'object', properties: { flag: { type: 'boolean' } }, required: ['flag'] },
+    items: { type: 'array', items: { type: 'string' } },
+  },
+  required: ['title'],
+};
+
+describe('validateArgs', () => {
+  it('passes a conforming call', () => {
+    expect(mod.validateArgs(schema, { title: 'x', count: 3, kind: 'a', code: 'TC-001', nested: { flag: true }, items: ['a'] })).toEqual([]);
+  });
+
+  it('names a missing required argument', () => {
+    const p = mod.validateArgs(schema, {});
+    expect(p.some((x) => x.includes('title'))).toBe(true);
+  });
+
+  it('judges type, enum, pattern and range mechanically', () => {
+    const p = mod.validateArgs(schema, { title: 5, count: 99, kind: 'z', code: 'XX-1' });
+    expect(p.length).toBeGreaterThanOrEqual(4);
+    expect(mod.validateArgs(schema, { title: 'x', count: 0 }).some((x) => x.includes('count'))).toBe(true);
+  });
+
+  it('descends into nested objects and array items', () => {
+    expect(mod.validateArgs(schema, { title: 'x', nested: {} }).some((x) => x.includes('nested.flag'))).toBe(true);
+    expect(mod.validateArgs(schema, { title: 'x', items: ['ok', 4] }).some((x) => x.includes('items[1]'))).toBe(true);
+  });
+
+  it('integer accepts whole numbers only; number accepts both', () => {
+    const s = { type: 'object', properties: { n: { type: 'integer' }, m: { type: 'number' } } };
+    expect(mod.validateArgs(s, { n: 2, m: 2.5 })).toEqual([]);
+    expect(mod.validateArgs(s, { n: 2.5 })).toHaveLength(1);
+  });
+
+  it('an absent or shapeless schema judges nothing', () => {
+    expect(mod.validateArgs(undefined, { a: 1 })).toEqual([]);
+    expect(mod.validateArgs({}, { a: 1 })).toEqual([]);
+    expect(mod.validateArgs(null, {})).toEqual([]);
+  });
+
+  it('the refusal carries the prefix the log files schema violations by', () => {
+    const msg = mod.schemaViolationMessage('updateElement', ['title: 必須です']);
+    expect(msg.startsWith(events.SCHEMA_VIOLATION_PREFIX)).toBe(true);
+    expect(msg).toContain('title');
+  });
+});

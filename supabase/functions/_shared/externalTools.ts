@@ -7,6 +7,7 @@ import { CATALOG, catalogTool, effectOfCall, offeredIn, runCatalogTool, type Too
 import { WIDGET_TOOLS, runWidgetTool } from "./widgetTools.ts";
 import { GUIDE_TOOL, runGuideTool, steeredDescription, steerRefusal } from "./claywareGuide.ts";
 import { SUSTAINMENT_TOOLS, SUSTAINMENT_TOOL_NAMES, runSustainmentTool } from "./sustainmentTools.ts";
+import { MEASUREMENT_TOOLS, MEASUREMENT_TOOL_NAMES } from "./runMeasurement.ts";
 
 // What a caller outside the app may do — through MCP (clayware-mcp) or REST
 // (clayware-api); both read this one list. Reads, plus the writes a person
@@ -186,6 +187,11 @@ export function agentToolDefs(access: CallerAccess = "read_write"): AgentToolDef
     ...CATALOG.filter((t) => offeredIn("external", t)).map((t) => ({ name: t.name, description: t.description, input_schema: t.input_schema, effect: effectOf(t) })),
     { ...TABLE_TOOL, effect: "delete" },
     ...AGENT_REPORT_TOOLS.map((t) => ({ ...t, effect: "write" as const })),
+    // Measurement runs (P-22): opening one is a write. The calls run
+    // through the MCP host, which holds the service-role client the
+    // measurement bookkeeping needs — runAgentTool below refuses
+    // them, so no other path can reach them half-equipped.
+    ...MEASUREMENT_TOOLS.map((t) => ({ ...t, effect: "write" as const })),
   ];
   // A read-only connection is offered the reads, and the action tools for their reads.
   const offered = access === "read_write" ? all : all.filter((t) => t.effect === "read" || ACTION_TOOLS.has(t.name));
@@ -212,6 +218,9 @@ export async function runAgentTool(
     return { ok: false, error: "This connection is read-only" };
   }
   if (name === GUIDE_TOOL.name) return await runGuideTool(supabase, args);
+  if (MEASUREMENT_TOOL_NAMES.has(name)) {
+    return { ok: false, error: "測定 run の操作は MCP ホスト経由でのみ実行できます" };
+  }
   // A call that cuts across how Clayware works is answered with why.
   const steer = await steerRefusal(supabase, name, args).catch(() => null);
   if (steer) return { ok: false, error: steer };

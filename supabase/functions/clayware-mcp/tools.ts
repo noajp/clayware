@@ -1,8 +1,13 @@
-import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
 import type { BoardActor } from "../_shared/boardTools.ts";
 import { agentToolDefs, runAgentTool, type AgentToolDef } from "../_shared/externalTools.ts";
 import type { CallerAccess } from "../_shared/callerAuth.ts";
 import type { CallerNotifier } from "../_shared/agentReportTools.ts";
+import { catalogTool } from "../_shared/catalog.ts";
+import {
+  MEASUREMENT_TOOL_NAMES, recordMeasuredCall, recordMeasurementBadToken,
+  runMeasurementTool, verifyMeasurementToken,
+} from "../_shared/runMeasurement.ts";
 import type { McpTool, ToolHost } from "./protocol.ts";
 
 // The tools an external AI is offered over MCP: what Clayware's own AI
@@ -22,7 +27,7 @@ const IDEMPOTENT = new Set([
 const OVERWRITES = new Set([
   "updateElement", "updateSubelement", "updateObject", "updateInitiative", "updateIntent",
   "setElementLabels", "bulkUpdateElements", "moveElement", "writeFile", "writeInitiativeDefinition", "updateHarness",
-  "updateSustainment", "updateSustainmentFunction",
+  "updateSustainmentFunction",
 ]);
 
 // Display titles for the tool list. Client directories (Claude, ChatGPT)
@@ -34,6 +39,8 @@ const TITLES: Record<string, string> = {
   widgetBoard: "Widget board",
   campaignMeasure: "Campaign measure",
   note_pending_capability: "Note a pending capability",
+  beginMeasuredRun: "Begin a measured run",
+  endMeasuredRun: "End a measured run",
 };
 
 function toolTitle(name: string): string {
@@ -63,16 +70,65 @@ export function mcpTools(access: CallerAccess = "read_write"): McpTool[] {
   return agentToolDefs(access).map(toMcp);
 }
 
+/** The service-role client the measurement bookkeeping writes with —
+ *  the caller's own client cannot (run_events has no insert path but
+ *  the code's). Built the callerNotify way; absent when the function
+ *  is not configured with the key, in which case measurement calls
+ *  answer honestly instead of half-working. */
+function measurementAdmin(): SupabaseClient | null {
+  const url = Deno.env.get("SUPABASE_URL");
+  const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  if (!url || !serviceKey) return null;
+  return createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
+}
+
 export function mcpHost(
   supabase: SupabaseClient,
   actor: BoardActor,
   access: CallerAccess = "read_write",
   notify?: CallerNotifier,
 ): ToolHost {
+  const admin = measurementAdmin();
   return {
     tools: mcpTools(access),
     // protocol.ts already refuses tools that are not listed; runAgentTool
     // keeps a read-only host read-only even if called directly.
-    call: (name, args) => runAgentTool(supabase, name, args, actor, access, notify),
+    call: async (name, args, measurement) => {
+      // Measurement runs (P-22): opening and closing one is the host's
+      // own work — it needs the service role the bookkeeping writes
+      // with, which runAgentTool never holds.
+      if (MEASUREMENT_TOOL_NAMES.has(name)) {
+        if (access !== "read_write") return { ok: false, error: "This connection is read-only" };
+        if (!admin) return { ok: false, error: "測定 run はこの環境では使えません" };
+        return await runMeasurementTool(supabase, admin, name, args, actor);
+      }
+      const run = () => runAgentTool(supabase, name, args, actor, access, notify);
+      // No measurement meta: exactly the behaviour every caller has
+      // always had — unmeasured, unrecorded, no run created.
+      if (!measurement || !admin) return await run();
+      const ok = await verifyMeasurementToken(admin, measurement.run_id, measurement.token).catch(() => false);
+      if (!ok) {
+        // A bad token never blocks the work: the call runs unmeasured
+        // and the measurement run carries the failure as evidence.
+        await recordMeasurementBadToken(admin, measurement.run_id).catch(() => {});
+        return await run();
+      }
+      const { data: mRun } = await admin.from("agent_runs")
+        .select("id, activity_space_id, status, mode").eq("id", measurement.run_id).maybeSingle();
+      const mRow = mRun as { id: string; activity_space_id: string | null; status: string; mode: string } | null;
+      if (!mRow || mRow.mode !== "measure" || mRow.status !== "running") {
+        await recordMeasurementBadToken(admin, measurement.run_id).catch(() => {});
+        return await run();
+      }
+      const started = Date.now();
+      const result = await run();
+      await recordMeasuredCall(
+        admin, { id: mRow.id, activity_space_id: mRow.activity_space_id },
+        { name, args, schema: catalogTool(name)?.input_schema },
+        { ok: result.ok, ...(result.ok ? {} : { error: result.error }) },
+        Date.now() - started,
+      ).catch(() => {});
+      return result;
+    },
   };
 }

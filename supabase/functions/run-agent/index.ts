@@ -76,6 +76,10 @@ import {
 } from "../_shared/integrationTools.ts";
 import { loadToolPlans, planCacheState, planFingerprint, saveToolPlan } from "../_shared/integrationPlans.ts";
 import { catalogDenyRefusal, catalogIndex, catalogOperation, catalogTool, decideCall, effectOfCall, isCatalogTool, mayNeedApproval, runCatalogTool } from "../_shared/catalog.ts";
+import {
+  caseIdOfRun, errorClassOf, loadRunLogSettings, makeRunEventSink, recordRunEvent, recordRunStarted,
+  renderArgsSummary, renderRunSummary, runEventTallies, scrubbedExcerpt, summarizeArgs, type ErrorClass,
+} from "../_shared/runEvents.ts";
 import { systemPrompt, taskMessage, type TaskContext } from "./context.ts";
 import { conversationKindOf, conversationOpening, conversationSystemPrompt, conversationTools, PLANNER_TOOL, START_TOOL, ANSWER_TOOL, CONNECT_TOOL, type ConversationContext } from "./conversation.ts";
 import { CONNECTOR_PRESET_NAMES, foldConnectorName, missingConnectorNames } from "../_shared/connectorNeeds.ts";
@@ -602,6 +606,10 @@ Deno.serve(async (req: Request) => {
   const { data: claimed } = await claim.select("id").maybeSingle();
   if (!claimed) return json({ error: `この実行は今その操作を受け付けません（${run.status}）。` }, 409);
 
+  // The mechanical log opens here (P-22): once per run, however many
+  // slices go on to drive it — the helper checks the record itself.
+  await recordRunStarted(admin, run, entry);
+
   // Clay works only in a Space whose plan has it — every kind of run
   // stops here, before any model is called. A run outside any Space goes by
   // the Spaces its starter belongs to.
@@ -640,16 +648,52 @@ Deno.serve(async (req: Request) => {
 async function failRun(admin: SupabaseClient, run: Run, message: string) {
   await addStep(admin, run.id, "error", "実行に失敗しました", message);
   await admin.from("agent_runs").update({ status: "failed", error: message, finished_at: new Date().toISOString() }).eq("id", run.id).eq("status", "running");
+  // The mechanical log closes the run (P-22): the failure is filed
+  // under its class — the raw message stays on the step above, where
+  // display material belongs, and never enters the log.
+  const failureClass = errorClassOf(message);
+  await recordRunEvent(admin, {
+    runId: run.id, spaceId: run.activity_space_id, kind: "failure",
+    errorClass: failureClass, payload: { phase: "terminal" },
+  });
+  const { data: closedRun } = await admin.from("agent_runs").select("cost_usd, started_at").eq("id", run.id).maybeSingle();
+  const closedRow = closedRun as { cost_usd?: number | null; started_at?: string | null } | null;
+  const durationMs = closedRow?.started_at ? Date.now() - new Date(closedRow.started_at).getTime() : null;
+  const tallies = await runEventTallies(admin, run.id);
+  const failCaseId = await caseIdOfRun(admin, run.element_id);
+  await recordRunEvent(admin, {
+    runId: run.id, spaceId: run.activity_space_id, kind: "run_finished",
+    payload: {
+      status: "failed",
+      duration_ms: durationMs,
+      step_count: tallies.steps, tool_call_count: tallies.toolCalls, failure_count: tallies.failures,
+      cost_usd: closedRow?.cost_usd ?? null,
+      ...(failCaseId ? { case_id: failCaseId } : {}),
+    },
+  });
   // Run end destroys the run's workspace (coding PR1): per-run
   // disposal is the classification's premise, so it is not left to
   // the tick's reaper alone. Best effort — a failed destroy leaves
   // the record live and the reaper retries; it never fails the run.
   await closeRunWorkspace(admin, (k) => Deno.env.get(k), run.id, "run_failed", new Date()).catch(() => false);
   if (run.triggered_by) {
-    await admin.from("notifications").insert({
-      recipient_id: run.triggered_by, actor_name: "Clayware Agent", kind: "status_change", element_id: run.element_id,
-      title: "エージェントの実行が失敗しました", body: message.slice(0, 200),
-    }).then(() => {}, () => {});
+    // The notice a person reads is the log's account (P-22 §5): the
+    // class and the counts, generated from the record — the raw
+    // provider text stays in the drill-down, not on the surface.
+    // A Space that turned the run-end summary off gets none.
+    const settings = await loadRunLogSettings(admin, run.activity_space_id);
+    if (settings.summaryNotify) {
+      await admin.from("notifications").insert({
+        recipient_id: run.triggered_by, actor_name: "Clayware Agent", kind: "status_change", element_id: run.element_id,
+        title: "エージェントの実行が失敗しました",
+        body: renderRunSummary({
+          status: "failed",
+          durationMs,
+          tallies, costUsd: closedRow?.cost_usd ?? null,
+          failureClass,
+        }),
+      }).then(() => {}, () => {});
+    }
   }
 }
 
@@ -662,6 +706,15 @@ async function pauseOnError(admin: SupabaseClient, run: Run, message: string) {
   await addStep(admin, run.id, "error", why.title, known ? `${why.body}\n\n${message}` : message);
   await admin.from("agent_runs").update({ status: "paused", error: runErrorLine(message), continuation_token: null })
     .eq("id", run.id).eq("status", "running");
+  // A pause is a failure the run may yet recover from (P-22): filed
+  // under its class, with no run_finished — the run has not finished.
+  const pauseClass: ErrorClass = (["balance", "key", "rate_limit", "overloaded", "provider", "timeout"] as string[]).includes(why.cause)
+    ? (why.cause as ErrorClass)
+    : errorClassOf(message);
+  await recordRunEvent(admin, {
+    runId: run.id, spaceId: run.activity_space_id, kind: "failure",
+    errorClass: pauseClass, payload: { phase: "pause" },
+  });
   if (run.triggered_by) {
     // A cause that stops every run (an empty balance, a dead key) is told
     // once while its notice still sits in the Inbox unread, not once per
@@ -708,8 +761,16 @@ async function nextStepIdx(admin: SupabaseClient, runId: string): Promise<number
 
 async function addStep(admin: SupabaseClient, runId: string, type: string, title: string, detail?: string | null): Promise<number> {
   const idx = await nextStepIdx(admin, runId);
-  await admin.from("agent_run_steps").insert({ run_id: runId, idx, type, title: title.slice(0, 300), detail: detail ? String(detail).slice(0, 8000) : null });
+  // Every step detail passes the one scrub (HG-7): a detail carrying a
+  // secret's shape is dropped whole, whichever entry wrote the step —
+  // the log-side unification the memory distillation already lives by.
+  const cleanDetail = detail ? scrubbedExcerpt(String(detail)) : null;
+  await admin.from("agent_run_steps").insert({ run_id: runId, idx, type, title: title.slice(0, 300), detail: cleanDetail });
   await admin.from("agent_runs").update({ step_count: idx + 1 }).eq("id", runId);
+  // The transition stands on the mechanical log (P-22) — the step's
+  // idx and type only; its title and detail are the model's words and
+  // stay display material, never evidence.
+  await recordRunEvent(admin, { runId, kind: "step_transition", payload: { step_idx: idx, step_type: type } });
   return idx;
 }
 
@@ -2618,6 +2679,10 @@ async function execute(a: ExecArgs): Promise<void> {
       input_hash: inputHash, summary,
       integration_id: integrationTools.get(outcome.calls[0].name)?.integration.id ?? null,
     }).select("id").single();
+    await recordRunEvent(admin, {
+      runId: run.id, spaceId: run.activity_space_id, kind: "approval_stop",
+      payload: { calls: outcome.calls.map((c) => c.name), input_hash: inputHash },
+    });
     await addStep(admin, run.id, "compensation", summary, compensationReportText(outcome.report));
     if (run.element_id) {
       await admin.from("element_comments").insert({
@@ -3139,6 +3204,7 @@ async function execute(a: ExecArgs): Promise<void> {
     admin, runId: run.id, userId: user.id,
     addStep: (type, title, detail) => addStep(admin, run.id, type, title, detail),
     saveTranscript, executeApproved: (call) => executeCall(call, true),
+    events: makeRunEventSink(admin, run, (name) => catalogTool(name)?.input_schema),
     // Graduated autonomy (B7): a rejection revokes the rejected
     // commands' earned grants in the same flow that records it, so
     // the next call to the command asks again.
@@ -3328,6 +3394,10 @@ async function execute(a: ExecArgs): Promise<void> {
       cost: Math.round((usage.cost + costAt(config.price, u)) * 1_000_000) / 1_000_000,
     };
     await admin.from("agent_runs").update({ input_tokens: usage.input, output_tokens: usage.output, cost_usd: usage.cost }).eq("id", run.id);
+    // The usage lands on the mechanical log as it lands on the
+    // run (P-22): the delta this response carried, priced the
+    // same way the run's own total just was.
+    void recordRunEvent(admin, { runId: run.id, spaceId: run.activity_space_id, kind: "usage", payload: { usage_delta: { input: (u.input_tokens ?? 0) + (u.cache_creation_input_tokens ?? 0) + (u.cache_read_input_tokens ?? 0), output: u.output_tokens ?? 0, cost_usd: costAt(config.price, u) } } });
   };
 
   // The verdict record's raw material (runVerdict.ts): the last check the
@@ -3546,18 +3616,35 @@ async function execute(a: ExecArgs): Promise<void> {
     if (!machine) return { ok: false, exitCode: null, stdout: "", stderr: "ワークスペースがつながっていません" };
     const queued = await queueAssetCall(machine, "shell", { command });
     if (!queued.ok) return { ok: false, exitCode: null, stdout: "", stderr: queued.content };
+    // A server-issued call never passes the loop's dispatch seam, so
+    // the asset seam files its own pair on the mechanical log (P-22):
+    // the asset_calls row and these events name each other.
+    const shellStarted = Date.now();
+    await recordRunEvent(admin, {
+      runId: run.id, spaceId: run.activity_space_id, kind: "tool_call", toolName: "shell",
+      argsSummary: await summarizeArgs({ command }).catch(() => null),
+      payload: { asset_call_id: queued.id, via: "asset" },
+    });
+    const settleShell = async (outcome: string, errorClass: ErrorClass | null, r: { ok: boolean; exitCode: number | null; stdout: string; stderr: string }) => {
+      await recordRunEvent(admin, {
+        runId: run.id, spaceId: run.activity_space_id, kind: "tool_result", toolName: "shell",
+        outcome, errorClass, durationMs: Date.now() - shellStarted,
+        payload: { asset_call_id: queued.id, via: "asset" },
+      });
+      return r;
+    };
     const until = Date.now() + 55_000;
     while (Date.now() < until) {
       await new Promise((r) => setTimeout(r, 700));
       const { data: c } = await admin.from("asset_calls").select("status, result, error").eq("id", queued.id).maybeSingle();
       if (c?.status === "done") {
         const r = (c.result ?? {}) as { exit_code?: unknown; stdout?: unknown; stderr?: unknown };
-        return { ok: true, exitCode: typeof r.exit_code === "number" ? r.exit_code : null, stdout: String(r.stdout ?? ""), stderr: String(r.stderr ?? "") };
+        return await settleShell("ok", null, { ok: true, exitCode: typeof r.exit_code === "number" ? r.exit_code : null, stdout: String(r.stdout ?? ""), stderr: String(r.stderr ?? "") });
       }
-      if (c?.status === "failed") return { ok: false, exitCode: null, stdout: "", stderr: String(c.error ?? "実行役で失敗しました") };
+      if (c?.status === "failed") return await settleShell("error", "tool_error", { ok: false, exitCode: null, stdout: "", stderr: String(c.error ?? "実行役で失敗しました") });
     }
     await admin.from("asset_calls").update({ status: "expired", finished_at: new Date().toISOString() }).eq("id", queued.id).in("status", ["pending", "claimed"]);
-    return { ok: false, exitCode: null, stdout: "", stderr: "時間内に答えがありませんでした" };
+    return await settleShell("error", "timeout", { ok: false, exitCode: null, stdout: "", stderr: "時間内に答えがありませんでした" });
   };
 
   /** The finish gate's test evidence: this run's settled shell calls,
@@ -3678,6 +3765,10 @@ async function execute(a: ExecArgs): Promise<void> {
       input_hash: inputHash, summary,
       integration_id: integrationTools.get(calls[0].name)?.integration.id ?? null,
     }).select("id").single();
+    await recordRunEvent(admin, {
+      runId: run.id, spaceId: run.activity_space_id, kind: "approval_stop",
+      payload: { calls: calls.map((c) => c.name), input_hash: inputHash },
+    });
     if (trip) {
       // The trip's audit row, as the loop's own hold writes it: the
       // decision that answers this rest acknowledges it (the generic
@@ -4139,6 +4230,7 @@ async function execute(a: ExecArgs): Promise<void> {
   }
 
   const outcome = await runLoop(state, {
+    events: makeRunEventSink(admin, run, (name) => catalogTool(name)?.input_schema),
     callModel: async (messages) => {
       if (external) {
         // deno-lint-ignore no-explicit-any
@@ -4412,6 +4504,10 @@ async function execute(a: ExecArgs): Promise<void> {
           integration_id: planDraft.map((p) => integrationTools.get(p.call.name)?.integration.id).find((x) => x) ?? null,
         }).select("id").single();
         if (planErr || !planAction) throw new Error(`計画を保存できませんでした: ${planErr?.message ?? "unknown"}`);
+        await recordRunEvent(admin, {
+          runId: run.id, spaceId: run.activity_space_id, kind: "approval_stop",
+          payload: { calls: planDraft.map((p) => p.call.name), input_hash: hash },
+        });
         sealedPlan = { v: 1, planRunId: run.id, actionId: (planAction as { id: string }).id, hash, calls: planDraft };
         await saveTranscript();
         const { data: waiting } = await admin.from("agent_runs").update({ status: "awaiting_approval", summary: "計画の承認待ち" }).eq("id", run.id).eq("status", "running").select("id").maybeSingle();
@@ -4549,6 +4645,10 @@ async function execute(a: ExecArgs): Promise<void> {
       if (breakerTrip) {
         const { data: inserted } = await admin.from("agent_actions").insert(actionRow).select("id").single();
         actionId = (inserted as { id: string } | null)?.id ?? null;
+        await recordRunEvent(admin, {
+          runId: run.id, spaceId: run.activity_space_id, kind: "approval_stop",
+          payload: { calls: calls.map((c) => c.name), input_hash: inputHash },
+        });
         // The trip's audit row. Best effort like the notification
         // below: the wait itself already stands, and a missing row
         // loses the drill-down, never the pause.
@@ -4573,6 +4673,10 @@ async function execute(a: ExecArgs): Promise<void> {
         return;
       }
       await admin.from("agent_actions").insert(actionRow);
+      await recordRunEvent(admin, {
+        runId: run.id, spaceId: run.activity_space_id, kind: "approval_stop",
+        payload: { calls: calls.map((c) => c.name), input_hash: inputHash },
+      });
       await addStep(admin, run.id, "approval", `承認待ち: ${summary}`);
       // One line on the thread; the details live in the approval card.
       await admin.from("element_comments").insert({
@@ -4887,6 +4991,10 @@ async function converse(a: ExecArgs, said: string): Promise<void> {
       cost: Math.round((usage.cost + costAt(config.price, u)) * 1_000_000) / 1_000_000,
     };
     await admin.from("agent_runs").update({ input_tokens: usage.input, output_tokens: usage.output, cost_usd: usage.cost }).eq("id", run.id);
+    // The usage lands on the mechanical log as it lands on the
+    // run (P-22): the delta this response carried, priced the
+    // same way the run's own total just was.
+    void recordRunEvent(admin, { runId: run.id, spaceId: run.activity_space_id, kind: "usage", payload: { usage_delta: { input: (u.input_tokens ?? 0) + (u.cache_creation_input_tokens ?? 0) + (u.cache_read_input_tokens ?? 0), output: u.output_tokens ?? 0, cost_usd: costAt(config.price, u) } } });
   };
 
   const cache = { cache_control: { type: "ephemeral" as const } };
@@ -4900,6 +5008,7 @@ async function converse(a: ExecArgs, said: string): Promise<void> {
   const sliceSignal = () => AbortSignal.timeout(Math.max(deadline - Date.now(), 1));
 
   const outcome = await runLoop(state, {
+    events: makeRunEventSink(admin, run, (name) => catalogTool(name)?.input_schema),
     callModel: async (messages) => {
       // deno-lint-ignore no-explicit-any
       const res: any = await modelClient.beta.messages.create({
@@ -5329,6 +5438,10 @@ async function draft(a: ExecArgs, said: string): Promise<void> {
       cost: Math.round((usage.cost + costAt(config.price, u)) * 1_000_000) / 1_000_000,
     };
     await admin.from("agent_runs").update({ input_tokens: usage.input, output_tokens: usage.output, cost_usd: usage.cost }).eq("id", run.id);
+    // The usage lands on the mechanical log as it lands on the
+    // run (P-22): the delta this response carried, priced the
+    // same way the run's own total just was.
+    void recordRunEvent(admin, { runId: run.id, spaceId: run.activity_space_id, kind: "usage", payload: { usage_delta: { input: (u.input_tokens ?? 0) + (u.cache_creation_input_tokens ?? 0) + (u.cache_read_input_tokens ?? 0), output: u.output_tokens ?? 0, cost_usd: costAt(config.price, u) } } });
   };
 
   const cache = { cache_control: { type: "ephemeral" as const } };
@@ -5339,6 +5452,7 @@ async function draft(a: ExecArgs, said: string): Promise<void> {
   const sliceSignal = () => AbortSignal.timeout(Math.max(deadline - Date.now(), 1));
 
   const outcome = await runLoop(state, {
+    events: makeRunEventSink(admin, run, (name) => catalogTool(name)?.input_schema),
     callModel: async (messages) => {
       // deno-lint-ignore no-explicit-any
       const res: any = await modelClient.beta.messages.create({
@@ -5870,6 +5984,10 @@ async function promote(a: ExecArgs, said: string): Promise<void> {
       cost: Math.round((usage.cost + costAt(config.price, u)) * 1_000_000) / 1_000_000,
     };
     await admin.from("agent_runs").update({ input_tokens: usage.input, output_tokens: usage.output, cost_usd: usage.cost }).eq("id", run.id);
+    // The usage lands on the mechanical log as it lands on the
+    // run (P-22): the delta this response carried, priced the
+    // same way the run's own total just was.
+    void recordRunEvent(admin, { runId: run.id, spaceId: run.activity_space_id, kind: "usage", payload: { usage_delta: { input: (u.input_tokens ?? 0) + (u.cache_creation_input_tokens ?? 0) + (u.cache_read_input_tokens ?? 0), output: u.output_tokens ?? 0, cost_usd: costAt(config.price, u) } } });
   };
 
   const cache = { cache_control: { type: "ephemeral" as const } };
@@ -5879,6 +5997,7 @@ async function promote(a: ExecArgs, said: string): Promise<void> {
   const sliceSignal = () => AbortSignal.timeout(Math.max(deadline - Date.now(), 1));
 
   const outcome = await runLoop(state, {
+    events: makeRunEventSink(admin, run, (name) => catalogTool(name)?.input_schema),
     callModel: async (messages) => {
       // deno-lint-ignore no-explicit-any
       const res: any = await modelClient.beta.messages.create({
@@ -6126,6 +6245,32 @@ async function readHeartbeatSignals(userDb: SupabaseClient, spaceId: string): Pr
     }
   }
   signals.push(...correctionExhaustedSignals(exhaustedFacts));
+
+  // ── The mechanical log's health (P-22): runs finished in this
+  //    Space in the last day, but the log holds nothing for the same
+  //    window — the writer is failing silently (a missing table, a
+  //    broken grant), which is exactly the failure the log exists to
+  //    make impossible to miss. One signal per Space per day: its
+  //    version is the day, so a continuing failure re-raises daily
+  //    and a fixed one goes quiet on its own.
+  {
+    const dayAgo = new Date(Date.now() - 24 * 3600_000).toISOString();
+    const finishedRuns = runs.filter((r) => r.finished_at && r.finished_at >= dayAgo);
+    if (finishedRuns.length) {
+      const anyEvent = await guard(
+        userDb.from("run_events").select("id").eq("activity_space_id", spaceId).gte("at", dayAgo).limit(1),
+        [] as { id: string }[],
+      );
+      if (!anyEvent.length) {
+        signals.push({
+          kind: "log_write_degraded", id: spaceId, since: finishedRuns[0].finished_at ?? dayAgo,
+          version: dayAgo.slice(0, 10),
+          label: "動作ログが記録されていません（実行は終わっているのに、機械的ログが空です）",
+          place: "設定 › AI の動作ログで確認できます",
+        });
+      }
+    }
+  }
 
   // ── Work itself waiting for a person's review ──
   const reviewing = await guard(
@@ -6439,6 +6584,10 @@ async function heartbeat(a: ExecArgs): Promise<void> {
       cost: Math.round((usage.cost + costAt(config.price, u)) * 1_000_000) / 1_000_000,
     };
     await admin.from("agent_runs").update({ input_tokens: usage.input, output_tokens: usage.output, cost_usd: usage.cost }).eq("id", run.id);
+    // The usage lands on the mechanical log as it lands on the
+    // run (P-22): the delta this response carried, priced the
+    // same way the run's own total just was.
+    void recordRunEvent(admin, { runId: run.id, spaceId: run.activity_space_id, kind: "usage", payload: { usage_delta: { input: (u.input_tokens ?? 0) + (u.cache_creation_input_tokens ?? 0) + (u.cache_read_input_tokens ?? 0), output: u.output_tokens ?? 0, cost_usd: costAt(config.price, u) } } });
   };
 
   const bySignalId = new Map(snap.candidates.map((c) => [c.signalId, c]));
@@ -6489,6 +6638,7 @@ async function heartbeat(a: ExecArgs): Promise<void> {
   const sliceSignal = () => AbortSignal.timeout(Math.max(deadline - Date.now(), 1));
 
   const outcome = await runLoop(state, {
+    events: makeRunEventSink(admin, run, (name) => catalogTool(name)?.input_schema),
     callModel: async (messages) => {
       // deno-lint-ignore no-explicit-any
       const res: any = await modelClient.beta.messages.create({
@@ -6773,6 +6923,7 @@ async function chat(a: ExecArgs, said: string): Promise<void> {
   const decisionOutcome = await applyDecision(state, pending, a.body.decision, {
     admin, runId: run.id, userId: user.id, addStep: bound,
     saveTranscript, executeApproved: execute,
+    events: makeRunEventSink(admin, run, (name) => catalogTool(name)?.input_schema),
     // Graduated autonomy (B7): a rejection revokes the rejected
     // commands' earned grants in the same flow that records it, so
     // the next call to the command asks again.
@@ -6886,6 +7037,10 @@ async function chat(a: ExecArgs, said: string): Promise<void> {
       cost: Math.round((usage.cost + costOf(DEFAULT_AGENT_MODEL, u)) * 1_000_000) / 1_000_000,
     };
     await admin.from("agent_runs").update({ input_tokens: usage.input, output_tokens: usage.output, cost_usd: usage.cost }).eq("id", run.id);
+    // The usage lands on the mechanical log as it lands on the
+    // run (P-22): the delta this response carried, priced the
+    // same way the run's own total just was.
+    void recordRunEvent(admin, { runId: run.id, spaceId: run.activity_space_id, kind: "usage", payload: { usage_delta: { input: (u.input_tokens ?? 0) + (u.cache_creation_input_tokens ?? 0) + (u.cache_read_input_tokens ?? 0), output: u.output_tokens ?? 0, cost_usd: costOf(DEFAULT_AGENT_MODEL, u) } } });
   };
 
   // What this turn has said so far: the newest assistant words since the
@@ -6965,6 +7120,7 @@ async function chat(a: ExecArgs, said: string): Promise<void> {
   // check sends back leaves no trace on the live display.
   let lastReplyIdx: number | null = null;
   const outcome = await runLoop(state, {
+    events: makeRunEventSink(admin, run, (name) => catalogTool(name)?.input_schema),
     // One model call, streamed: the answer grows in a draft step (S2) —
     // throttled writes the panel's live display reads — and folds into
     // the call's reply step when the call lands, so the trace keeps the
@@ -7131,13 +7287,12 @@ async function chat(a: ExecArgs, said: string): Promise<void> {
   }
 }
 
-/** Pure. What a conversation's tool call was about, for its step. */
+/** Pure. What a conversation's tool call was about, for its step:
+ *  the mechanical argument summary (P-22 / HG-7) — the same shape the
+ *  log records, never the raw values, so a secret pasted into a call
+ *  cannot stand on a step here either. */
 function conversationStepDetail(input: Record<string, unknown>): string | null {
-  for (const k of ["title", "name", "description", "query", "body"]) {
-    const v = input[k];
-    if (typeof v === "string" && v.trim()) return v.trim().replace(/\s+/g, " ").slice(0, 300);
-  }
-  return null;
+  return renderArgsSummary(input);
 }
 
 /** What a conversation starts from: the Strategy as recorded, and the Space's connections. */
@@ -7283,6 +7438,36 @@ async function finishRun(a: ExecArgs, run: Run, agentName: string, finish: Finis
     await closeRunWorkspace(admin, (k) => Deno.env.get(k), run.id, "run_finished", new Date()).catch(() => false);
   }
 
+  // The mechanical log seals the verdict and closes the run (P-22),
+  // at a terminal finish only — a pause seals nothing and finishes
+  // nothing. The tallies are kept for the run-end summary below.
+  let finishTallies: Awaited<ReturnType<typeof runEventTallies>> | null = null;
+  let finishDurationMs: number | null = null;
+  let finishCostUsd: number | null = null;
+  let finishCaseId: string | null = null;
+  if (status === undefined) {
+    if (verdict) {
+      await recordRunEvent(admin, {
+        runId: run.id, spaceId: run.activity_space_id, kind: "verdict_sealed",
+        payload: { result: verdict.result, source: verdict.source },
+      });
+    }
+    const { data: finRow } = await admin.from("agent_runs").select("started_at, cost_usd").eq("id", run.id).maybeSingle();
+    const fin = finRow as { started_at?: string | null; cost_usd?: number | null } | null;
+    finishDurationMs = fin?.started_at ? Date.now() - new Date(fin.started_at).getTime() : null;
+    finishCostUsd = fin?.cost_usd ?? null;
+    finishTallies = await runEventTallies(admin, run.id);
+    finishCaseId = await caseIdOfRun(admin, run.element_id);
+    await recordRunEvent(admin, {
+      runId: run.id, spaceId: run.activity_space_id, kind: "run_finished",
+      payload: {
+        status: runStatus, duration_ms: finishDurationMs,
+        step_count: finishTallies.steps, tool_call_count: finishTallies.toolCalls, failure_count: finishTallies.failures,
+        cost_usd: finishCostUsd, ...(finishCaseId ? { case_id: finishCaseId } : {}),
+      },
+    });
+  }
+
   const label = finish.outcome === "blocked" ? "対応が必要です"
     : run.mode === "reply" ? "返信"
     : finish.outcome === "completed" ? "完了報告" : "途中報告";
@@ -7301,10 +7486,24 @@ async function finishRun(a: ExecArgs, run: Run, agentName: string, finish: Finis
   await addStep(admin, run.id, "result", finish.summary, readingsLine ? `${finish.message}\n\n${readingsLine}` : finish.message);
 
   if (run.triggered_by) {
-    await admin.from("notifications").insert({
-      recipient_id: run.triggered_by, actor_name: agentName, kind: "status_change", element_id: run.element_id,
-      title: `${agentName}: ${label}`, body: finish.summary,
-    }).then(() => {}, () => {});
+    // At a terminal finish the Inbox notice is the log's account
+    // (P-22 §5): generated from the record's tallies, never from the
+    // model's summary — that report stands on the Element's comment
+    // above, where it belongs. A Space that turned the run-end
+    // summary off gets none; a pause keeps the summary it always had.
+    const settings = status === undefined ? await loadRunLogSettings(admin, run.activity_space_id) : null;
+    if (!settings || settings.summaryNotify) {
+      await admin.from("notifications").insert({
+        recipient_id: run.triggered_by, actor_name: agentName, kind: "status_change", element_id: run.element_id,
+        title: `${agentName}: ${label}`,
+        body: settings && finishTallies
+          ? renderRunSummary({
+            status: runStatus, durationMs: finishDurationMs, tallies: finishTallies,
+            costUsd: finishCostUsd, verdictResult: verdict?.result ?? null, caseId: finishCaseId,
+          })
+          : finish.summary,
+      }).then(() => {}, () => {});
+    }
   }
 
   if (auto) {
