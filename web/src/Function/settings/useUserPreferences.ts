@@ -84,14 +84,21 @@ export function useUserPreferences() {
       setLoading(true);
       const { data, error: fetchError } = await supabase
         .from('user_preferences')
-        .select('home_view, display_names, first_day_of_week, convert_emoticons, send_comment_shortcut, timeline_scale, timeline_months_back, timeline_months_ahead, timeline_today_marker, timeline_progress_fill, clay_tone')
+        // The whole row, then only the fields known here: a column the
+        // database has not been given yet reads as its default instead
+        // of failing the read.
+        .select('*')
         .eq('user_id', user.id)
         .maybeSingle();
       if (cancelled) return;
       if (fetchError) {
         setError(fetchError.message);
       } else if (data) {
-        const next = { ...DEFAULTS, ...data } as UserPreferences;
+        const row = data as Partial<Record<keyof UserPreferences, unknown>>;
+        const next = { ...DEFAULTS } as UserPreferences;
+        for (const k of Object.keys(DEFAULTS) as (keyof UserPreferences)[]) {
+          if (row[k] !== undefined && row[k] !== null) (next as unknown as Record<string, unknown>)[k] = row[k];
+        }
         // The retired 'Now' landing reads as the Inbox.
         if (!['My Elements', 'Inbox', 'Calendar'].includes(next.home_view)) next.home_view = 'Inbox';
         setPreferences(next);

@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 const voice = await import(new URL('../../supabase/functions/_shared/clayVoice.ts', import.meta.url).pathname);
 const loop = await import(new URL('../../supabase/functions/_shared/agentLoop.ts', import.meta.url).pathname);
 
-const { replyShapeGaps, replyRevisionMessage, parseClayTone, claySpeakingStyle } = voice;
+const { replyShapeGaps, replyRevisionMessage, parseClayTone, claySpeakingStyle, revisedSinceLastMessage, REVISION_MARK } = voice;
 const { runLoop } = loop;
 
 // The reply that started this: a menu handed back with no recommendation.
@@ -20,8 +20,26 @@ describe('reply shape check', () => {
     expect(replyShapeGaps(MENU_REPLY)).toHaveLength(1);
   });
 
-  it('sends back an explicit pick-one ask even without labels', () => {
-    expect(replyShapeGaps('進め方が三つあります。どれかを選んでください。')).toHaveLength(1);
+  it('sends back an English menu with a pick-one ask', () => {
+    expect(replyShapeGaps('Option A: wait for P-22\nOption B: run what I can now\nWhich option would you like?')).toHaveLength(1);
+  });
+
+  it('never sends back ordinary replies that only look like menus', () => {
+    const ordinary = [
+      '進め方が三つあります。どれかを選んでください。',
+      'TC-023 を実行して記録しました。修正が必要な点があればご指示ください。',
+      'ほかに必要なことがあれば指示をください。',
+      '① 読みました\n② 記録しました\n③ 起票しました',
+      '設定 › Preferences で敬語かためぐちを選んでください。',
+      '案1: 丁寧な返信\n案2: 短い返信\n案3: 断りの返信\nどれでも送れる形にしてあります。',
+      'A. 締切は 12/5 です。\nB. 担当は TAKA です。',
+    ];
+    for (const text of ordinary) expect(replyShapeGaps(text), text).toEqual([]);
+  });
+
+  it('reads a recommendation in the other languages Clay answers in', () => {
+    expect(replyShapeGaps('A. 기다린다\nB. 지금 진행한다\n어느 쪽으로 할까요? 추천: B')).toEqual([]);
+    expect(replyShapeGaps("Option A: wait\nOption B: go now\nWhich one would you like? I'd suggest B.")).toEqual([]);
   });
 
   it('lets a menu with a recommendation stand', () => {
@@ -36,7 +54,18 @@ describe('reply shape check', () => {
   });
 
   it('reads full-width labels as the same options', () => {
-    expect(replyShapeGaps('Ａ．待つ\nＢ．進める')).toHaveLength(1);
+    expect(replyShapeGaps('Ａ．待つ\nＢ．進める\nどちらかを選んでください。')).toHaveLength(1);
+  });
+
+  it('checks once per message of the person, across slices', () => {
+    const said = { role: 'user', content: 'テストを上から順にこなして' };
+    const menu = { role: 'assistant', content: [{ type: 'text', text: MENU_REPLY }] };
+    const fix = { role: 'user', content: replyRevisionMessage(['推奨がない']) };
+    const tool = { role: 'user', content: [{ type: 'tool_result', tool_use_id: 't', content: 'ok' }] };
+    expect(revisedSinceLastMessage([said, menu])).toBe(false);
+    expect(revisedSinceLastMessage([said, menu, fix, { role: 'assistant', content: [] }, tool])).toBe(true);
+    expect(revisedSinceLastMessage([said, menu, fix, { role: 'assistant', content: [] }, { role: 'user', content: '次はこれ' }])).toBe(false);
+    expect(fix.content.startsWith(REVISION_MARK)).toBe(true);
   });
 
   it('says what to fix without speaking as the person', () => {
@@ -90,6 +119,16 @@ describe('loop reply check', () => {
     expect(out.finish.message).toContain('判定できる 3 件');
     expect(checked).toHaveLength(1);
     expect(state.messages[2]).toMatchObject({ role: 'user' });
+  });
+
+  it('lets the answer stand when no further turn could run', async () => {
+    const out = await runLoop(fresh(), {
+      ...base,
+      callModel: scripted([MENU_REPLY]),
+      replyCheck: () => 'fix',
+    }, { ...limits, maxTotalTurns: 1 });
+    expect(out.kind).toBe('finished');
+    expect(out.finish.message).toBe(MENU_REPLY);
   });
 
   it('checks only once, so a second bad answer still ends the turn', async () => {

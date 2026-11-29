@@ -292,7 +292,12 @@ export async function runLoop(state: LoopState, deps: LoopDeps, limits: LoopLimi
       // A plain answer with no tool call is the end of the run: there is no
       // way to force a tool on current models, and the text is the reply.
       const text = textOf(turn.content);
-      if (text && deps.replyCheck && !replyChecked) {
+      // The check never costs the answer: when no further turn could
+      // run in this call (budget, turn limits, the slice's deadline),
+      // the reply stands as it is.
+      const roomForRevision = !deps.budgetExceeded() && state.turns < limits.maxTotalTurns
+        && turnsThisCall < limits.maxTurnsThisCall && Date.now() < limits.deadline;
+      if (text && deps.replyCheck && !replyChecked && roomForRevision) {
         replyChecked = true;
         const correction = await deps.replyCheck(text);
         if (correction) {

@@ -171,7 +171,9 @@ import { applyDecision, makeRememberApproval, restorePendingApproval, type Saved
 import { stripPendingImages, stripToolResultImages, toolResultText, type ToolImage } from "../_shared/toolResultImages.ts";
 import { buildCopilotTurn, foldCopilotContext, type CopilotContextLike, type CopilotTurn } from "../_shared/copilotTurn.ts";
 import { COPILOT_AGENT_NAME, persistCopilotApproval, updateCopilotSessionMessages } from "../_shared/copilotAnchor.ts";
-import { parseClayTone, replyRevisionMessage, replyShapeGaps } from "../_shared/clayVoice.ts";
+import {
+  parseClayTone, REVISION_MARK, replyRevisionMessage, replyShapeGaps, revisedSinceLastMessage, spokenText,
+} from "../_shared/clayVoice.ts";
 import {
   copilotApprovalExpiresAt, resumedAssistantMessage, seedMessagesFromPanel, stoppedAssistantMessage, toolStepDetail, withApprovalDecision,
   type PanelMessage, type PanelToolEvent,
@@ -6886,9 +6888,17 @@ async function chat(a: ExecArgs, said: string): Promise<void> {
     await admin.from("agent_runs").update({ input_tokens: usage.input, output_tokens: usage.output, cost_usd: usage.cost }).eq("id", run.id);
   };
 
+  // What this turn has said so far: the newest assistant words since the
+  // person's latest message, skipping a reply the shape check sent back
+  // (the assistant message right before a correction).
   const lastWords = (): string => {
     for (let i = state.messages.length - 1; i >= 0; i--) {
       const m = state.messages[i];
+      if (spokenText(m) !== null) {
+        if (!spokenText(m)!.startsWith(REVISION_MARK)) return "";
+        i--;
+        continue;
+      }
       if (m.role !== "assistant" || !Array.isArray(m.content)) continue;
       const text = (m.content as { type: string; text?: string }[])
         .filter((b) => b.type === "text" && b.text?.trim()).map((b) => b.text!.trim()).join("\n\n");
@@ -7012,6 +7022,7 @@ async function chat(a: ExecArgs, said: string): Promise<void> {
     // lays out options with no recommendation goes back once, and its
     // step is withdrawn so the person sees only the answer that stands.
     replyCheck: async (text) => {
+      if (revisedSinceLastMessage(state.messages)) return null;
       const gaps = replyShapeGaps(text);
       if (gaps.length === 0) return null;
       if (lastReplyIdx !== null) await deleteStep(admin, run.id, lastReplyIdx);

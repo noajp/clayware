@@ -54,26 +54,52 @@ export function claySpeakingStyle(tone: ClayTone): string {
   return `# 話し方\n${voice}\nこの話し方は、この人への返答にだけ使う。Element・コメント・Note など記録に残す文章は、話し方にかかわらず普段の書き言葉で書く。`;
 }
 
-// The one shape the check names: options laid out for the person to
-// pick from, with no recommendation among them. An option is a labelled
-// line (A. / B) / 案1 / ① …); a menu is two or more distinct labels, or
-// an explicit "pick one" ask. A recommendation anywhere in the reply
-// lets it through — the contract allows a real judgment raised with one.
-const OPTION_LINE = /^\s*(?:[-*・•]\s*)?(?:\*\*)?\s*(?:([A-DＡ-Ｄ])\s*[.．)）:：]|([A-DＡ-Ｄ])\s*案|案\s*([A-D1-4１-４])|([①②③④]))/gmu;
-const PICK_ASK = /(?:どれ|どちら|いずれ)か(?:を|一つを|ひとつを)?\s*(?:選んで|選択して|お選び|指示して|ご指示|教えて)|選んでください|ご指示ください|指示をください|どう進めるか.{0,12}(?:選んで|教えて|指示)/u;
-const RECOMMENDATION = /推奨|おすすめ|お勧め|お薦め|オススメ|勧めます|私なら|わたしなら|recommend/iu;
+// The one shape the check names, kept narrow so an ordinary reply is
+// never sent back: two or more letter-labelled options (A. / B) / 案A
+// / Option A) together with an explicit ask to pick among them, and no
+// recommendation anywhere in the reply. Numbered lists, ①②, 案1 and
+// sign-offs like 「ご指示ください」 alone never count — results, drafts
+// and steps are written that way. The prompt carries the contract; this
+// catches only the one failure that is unmistakable in the text.
+const OPTION_LINE = /^\s*(?:[-*・•]\s*)?(?:\*\*)?\s*(?:(?:option|choice|オプション|選択肢)\s*)?(?:([A-DＡ-Ｄ])\s*[.．)）:：]|([A-DＡ-Ｄ])\s*案|案\s*([A-DＡ-Ｄ]))/gimu;
+const PICK_ASK = /(?:どれ|どちら|いずれ)(?:か|に)(?:を|一つを|ひとつを)?\s*(?:選んで|選択して|お選び|決めて|指示して|ご指示|教えて|します)|(?:次の|以下の|これらの).{0,20}(?:どれ|どちら|いずれ)|どう進めるか.{0,20}(?:選んで|教えて|指示|ください)|which (?:option|one|would you)|(?:choose|pick) (?:one|an option|between)|어느|어떤 (?:것|방법)|선택해|laquelle|lequel|choisissez|cuál|elija|elige/iu;
+const RECOMMENDATION = /推奨|おすすめ|お勧め|お薦め|オススメ|勧めます|私なら|わたしなら|recommend|suggest|i'd go with|추천|권장|recommande|conseille|suggère|recomiendo|sugiero/iu;
+
+/** The mark a correction carries, so a driver can tell the harness's
+ *  correction from the person's own words in a transcript. */
+export const REVISION_MARK = "（Clayware の検査）";
 
 /** What is wrong with a reply's shape, by the contract's one mechanical
  *  rule: an empty list is a reply that may stand. */
 export function replyShapeGaps(text: string): string[] {
   const labels = new Set<string>();
   for (const m of text.matchAll(OPTION_LINE)) {
-    const label = (m[1] ?? m[2] ?? m[3] ?? m[4] ?? "").normalize("NFKC");
+    const label = (m[1] ?? m[2] ?? m[3] ?? "").normalize("NFKC").toUpperCase();
     if (label) labels.add(label);
   }
-  const menu = labels.size >= 2 || PICK_ASK.test(text);
-  if (!menu || RECOMMENDATION.test(text)) return [];
+  if (labels.size < 2 || !PICK_ASK.test(text) || RECOMMENDATION.test(text)) return [];
   return ["選択肢を並べて人に選ばせているが、推奨がない"];
+}
+
+/** Whether the turn the person's latest message began has already been
+ *  sent back once: the check runs once per message, across slices. */
+export function revisedSinceLastMessage(messages: { role: string; content: unknown }[]): boolean {
+  for (let i = messages.length - 1; i >= 0; i--) {
+    const said = spokenText(messages[i]);
+    if (said !== null) return said.startsWith(REVISION_MARK);
+  }
+  return false;
+}
+
+/** The words of a user message that someone said (the person, or the
+ *  harness's correction): null for assistant turns and for tool results. */
+export function spokenText(m: { role: string; content: unknown }): string | null {
+  if (m.role !== "user") return null;
+  if (typeof m.content === "string") return m.content;
+  if (!Array.isArray(m.content)) return null;
+  const blocks = m.content as { type?: string; text?: string }[];
+  if (blocks.every((b) => b.type === "tool_result")) return null;
+  return blocks.filter((b) => b.type === "text").map((b) => b.text ?? "").join("\n");
 }
 
 /** What the model is told when its reply fails the shape check: decide
@@ -81,7 +107,7 @@ export function replyShapeGaps(text: string): string[] {
  *  recommendation. Said as the harness, not as the person. */
 export function replyRevisionMessage(gaps: string[]): string {
   return [
-    "（Clayware の検査）この返答はまだ依頼者に送られていません。仕事の契約に合っていないので書き直してください。",
+    `${REVISION_MARK}この返答はまだ依頼者に送られていません。仕事の契約に合っていないので書き直してください。`,
     ...gaps.map((g) => `- ${g}`),
     "規則で決められることなら自分で決めて、できる範囲を今進めてから結果を伝える。人にしか下せない判断が本当に残るなら、一問にして推奨と一行の理由を添える。返答には、この検査について触れない。",
   ].join("\n");
