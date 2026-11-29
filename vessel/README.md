@@ -28,8 +28,10 @@ Athena は別の作業の流れ（Muse）が作っている。Sustainment の作
 
 - それを土台にする。同じものを器の側で別に作らない。欠けを直す前に `origin/main` を取り込み、すでに入っているものを確かめる
 - 重なったら、`main` に入っている方を正とし、その上に載せる。置き換えない
-- 器の入口は、Athena の道具と同じ一覧（catalog）に載せる。FDE も Athena も同じ道具で組み立てる
-- 土台の側に足りないものは、土台を書き換えずに、欠けの PR の中で足す形にする。足し方が決めきれなければ判断として起票する
+- 器の入口（Sustainment と定義書を作る・読む・書く操作）は、Athena の道具と同じ一覧 `supabase/functions/_shared/catalog.ts` の `CATALOG` に、area `sustainment` の道具として載せる。シミュレーションの一覧 `vessel/catalog.md` とは別物
+- Sustainment の中で動く AI（届いたものを読んで主張を出す、意図から定義書を書く）は入口とは別で、[PRODUCT.md §9.2](../PRODUCT.md) の Sustainment 専用の仕組みに従う。入口の道具と AI の仕組みのどちらに置くか決めきれなければ、判断として起票する
+- シミュレーションの FDE が使えるのは、`CATALOG` のうち area `sustainment` の道具だけ。Table や Element など器でない道具で代わりに組んで、条件を満たしたことにしない
+- 土台を書き換えないとは、既存の道具の挙動・引数・効果を変えないこと。`CATALOG` や `READS`・`DELETES`・`ToolArea`・入口ごとの許可への追記はしてよい。それ以上が要るときは判断として起票する
 
 ## シミュレーション
 
