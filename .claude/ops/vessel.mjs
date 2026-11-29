@@ -230,15 +230,17 @@ async function cmdFile(db, args) {
   // Everything that can fail before the row exists is checked first, and a
   // failure after it takes the row back: a half-filed gap with no assignee
   // would sit in `open` and never be picked up.
-  const assignee = kind === 'decision'
-    ? { worker_id: ctx.ownerWorkerId, role: 'reviewer' }
+  // A console screen gets no assignee: without the Claude Code runner the
+  // dispatcher never picks it, even if someone adds a dispatch label by hand.
+  const assignee = kind === 'decision' ? { worker_id: ctx.ownerWorkerId, role: 'reviewer' }
+    : kind === 'console' ? null
     : { worker_id: ctx.runnerId, role: 'assignee' }
-  if (!assignee.worker_id) throw new Error('the Space owner has no human Worker to decide this')
+  if (assignee && !assignee.worker_id) throw new Error('the Space owner has no human Worker to decide this')
   const [el] = await db.insert('elements', { ...row, object_id: ctx.objectId })
   try {
     await db.insert('element_objects', { element_id: el.id, object_id: ctx.objectId, is_primary: true })
       .catch((err) => { if (!/duplicate|23505/.test(err.message)) throw err })
-    await db.insert('element_assignees', { element_id: el.id, ...assignee })
+    if (assignee) await db.insert('element_assignees', { element_id: el.id, ...assignee })
   } catch (err) {
     await db.remove('elements', `id=eq.${el.id}`).catch(() => {})
     throw err
