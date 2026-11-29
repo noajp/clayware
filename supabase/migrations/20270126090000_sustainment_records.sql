@@ -85,7 +85,10 @@ begin
     declare
       v_fn record;
       v_type jsonb;
-      v_target record;
+      v_target_id uuid;
+      v_target_function uuid;
+      v_target_action text;
+      v_target_type text;
     begin
       select f.id, f.activity_space_id, f.sustainment_id, f.status, f.published_at, f.definition
         into v_fn from public.sustainment_functions f where f.id = new.function_id;
@@ -102,9 +105,9 @@ begin
       new.recorded_by := coalesce((select auth.uid()), new.recorded_by);
 
       if new.target_id is not null then
-        select r.id, r.function_id, r.action, r.type_key into v_target
+        select r.id, r.function_id, r.action, r.type_key into v_target_id, v_target_function, v_target_action, v_target_type
           from public.sustainment_records r where r.id = new.target_id for update;
-        if v_target.id is null or v_target.function_id <> new.function_id or v_target.action <> 'assert' then
+        if v_target_id is null or v_target_function <> new.function_id or v_target_action <> 'assert' then
           raise exception 'The target is not a claim of this function.' using errcode = '23514';
         end if;
       end if;
@@ -124,7 +127,7 @@ begin
           raise exception 'A field is not a field of type "%".', new.type_key using errcode = '23514';
         end if;
         new.kind := v_type->>'kind';
-        if new.target_id is not null and v_target.type_key <> new.type_key then
+        if new.target_id is not null and v_target_type is distinct from new.type_key then
           raise exception 'A claim restates only a claim of the same type.' using errcode = '23514';
         end if;
         if new.source = 'intake' and not exists (

@@ -245,7 +245,7 @@ export function intakeRecords(
       const field = type.fields.find((f) => f.key === key);
       if (!field) continue;
       const read = readCell(field, cells[col] ?? "", intake);
-      if (!read.ok) { errors.push(`${i + 1} 行目の「${col}」: ${read.error}`); continue; }
+      if (!read.ok) { errors.push(`データの ${i + 1} 行目（見出しと空行を除いて数える）の「${col}」: ${read.error}`); continue; }
       if (read.value !== undefined) fields[key] = read.value;
     }
     const keyValues = JSON.stringify(keyFields.map((f) => fields[f] ?? null));
@@ -336,20 +336,52 @@ export function recordFields(type: TypeDef, raw: unknown): Record<string, unknow
 
 const actOf = (r: LedgerRow) => ({ id: r.id, at: r.recorded_at, by: r.recorded_by, source: r.source, agent: r.agent, note: r.note });
 
-/** Pure. Each claim with what the records that point at it say: confirmed
- *  or reversed (by whom, when, through what), and the claims restating it.
- *  A claim is `current` while it is not reversed and no claim that still
- *  stands restates it. */
+/**
+ * Pure. Each claim with what the records that point at it say: confirmed
+ * or reversed (by whom, when, through what), and the claims restating it.
+ *
+ * A claim is `current` when it is what the ledger now says about its
+ * thing: not reversed; not restated by a claim whose line goes on (one not
+ * reversed, or reversed and then corrected); and not left behind by its
+ * own target's reversal — a claim restating a record before that record
+ * was reversed (an AI's draft over a row someone then corrected) is
+ * stale, while the correction's new record, recorded after the reversal,
+ * is not. So a row, an AI's draft over it and a correction of either leave
+ * exactly one current claim.
+ */
 export function claimViews(rows: readonly LedgerRow[]) {
   const confirm = new Map<string, LedgerRow>();
   const reverse = new Map<string, LedgerRow>();
   const restated = new Map<string, LedgerRow[]>();
+  const byId = new Map(rows.map((r) => [r.id, r]));
   for (const r of rows) {
     if (!r.target_id) continue;
     if (r.action === "confirm") confirm.set(r.target_id, r);
     else if (r.action === "reverse") reverse.set(r.target_id, r);
     else restated.set(r.target_id, [...(restated.get(r.target_id) ?? []), r]);
   }
+  /** Not left behind by a reversal above it. */
+  const upMemo = new Map<string, boolean>();
+  const validUp = (r: LedgerRow, depth = 0): boolean => {
+    if (!r.target_id || depth > rows.length) return true;
+    const hit = upMemo.get(r.id);
+    if (hit !== undefined) return hit;
+    const t = byId.get(r.target_id);
+    const rev = t ? reverse.get(t.id) : undefined;
+    const ok = !t ? true : (!rev || r.seq > rev.seq) && validUp(t, depth + 1);
+    upMemo.set(r.id, ok);
+    return ok;
+  };
+  /** The line through this claim goes on: it stands, or a correction after its reversal carries on. */
+  const downMemo = new Map<string, boolean>();
+  const carriesOn = (r: LedgerRow, depth = 0): boolean => {
+    const hit = downMemo.get(r.id);
+    if (hit !== undefined) return hit;
+    const rev = reverse.get(r.id);
+    const ok = !rev || (depth <= rows.length && (restated.get(r.id) ?? []).some((y) => y.seq > rev.seq && carriesOn(y, depth + 1)));
+    downMemo.set(r.id, ok);
+    return ok;
+  };
   return rows.filter((r) => r.action === "assert").map((r) => {
     const c = confirm.get(r.id);
     const x = reverse.get(r.id);
@@ -357,7 +389,7 @@ export function claimViews(rows: readonly LedgerRow[]) {
     const stage: Stage = x ? "reversed" : c ? "confirmed" : "claim";
     return {
       id: r.id, seq: r.seq, type: r.type_key, kind: r.kind, fields: r.fields ?? {}, stage,
-      current: !x && !by.some((b) => !reverse.has(b.id)),
+      current: !x && validUp(r) && !by.some((b) => carriesOn(b)),
       source: r.source, intake: r.intake_key, rowKey: r.row_key, occurredOn: r.occurred_on,
       recordedAt: r.recorded_at, recordedBy: r.recorded_by, agent: r.agent, note: r.note,
       definitionPublishedAt: r.function_published_at,
@@ -386,10 +418,13 @@ export function historyOf(rows: readonly LedgerRow[], id: string): LedgerRow[] {
 
 // ── Tools ───────────────────────────────────────────────────────────────────
 
-const BY = {
-  type: "string", enum: ["person", "ai"],
-  description: "誰が言った・決めたか：person（人）/ ai（AI の読み取りや判断）。記録は接続した本人の名前と、使った道具の名前も持つ",
-};
+// Every write through these tools is an AI's — Clayware's from the panel,
+// an outside one over MCP or a client over the API — on the authority of
+// the person who connected it. So each record says so: source `ai`, the
+// client's name as agent, and that person as recorded_by. The model does
+// not choose what it is recorded as; a person's own confirmation is made
+// by that person (source `person`), outside these tools.
+const AS_AI = "ai" as const;
 const FUNCTION_ID = { type: "string", description: "公開済みの機能の UUID（listSustainments の functions[].id）" };
 
 export const LEDGER_READ_TOOLS: ToolDef[] = [
@@ -441,29 +476,28 @@ export const LEDGER_WRITE_TOOLS: ToolDef[] = [
   },
   {
     name: "assertSustainmentRecord",
-    description: "公開済みの機能の台帳に、型の一つの記録を主張として入れる。AI の読み取りや下書きは by: ai。前の主張を言い直すとき（取り込んだ行に区分を足す下書きなど）は restates にその id を渡す（同じ型だけ）。確定は confirmSustainmentRecord で別の記録として足す。",
+    description: "公開済みの機能の台帳に、型の一つの記録を主張として入れる。記録は AI の主張（source: ai）として、接続した本人と道具の名前つきで残る。前の主張を言い直すとき（取り込んだ行に区分を足す下書きなど）は restates にその id を渡す（同じ型だけ）。確定は confirmSustainmentRecord で別の記録として足す。",
     input_schema: {
       type: "object",
       properties: {
         functionId: FUNCTION_ID,
         typeKey: { type: "string", description: "型の key（定義書の types[].key）" },
         fields: { type: "object", description: "項目の key → 値。金額は { amount: \"1200\", currency: \"XXX\" }、日付は yyyy-MM-dd" },
-        by: BY,
         occurredOn: { type: "string", description: "起きた日（yyyy-MM-dd）" },
         restates: { type: "string", description: "言い直す主張の UUID（省略可）" },
         note: { type: "string" },
       },
-      required: ["functionId", "typeKey", "fields", "by"],
+      required: ["functionId", "typeKey", "fields"],
       additionalProperties: false,
     },
   },
   {
     name: "confirmSustainmentRecord",
-    description: "主張を確定する。確定は新しい記録として足され、誰が・いつ・何でしたかを持つ。打ち消された主張と、確定済みの主張は確定できない。",
+    description: "主張を確定する。確定は新しい記録として足され、誰の権限で・いつ・どの道具で（AI として）したかを持つ。人の判断が要るものは、本人が確定すると言ったときだけ使う。打ち消された主張と、確定済みの主張は確定できない。",
     input_schema: {
       type: "object",
-      properties: { id: { type: "string", description: "主張の UUID" }, by: BY, note: { type: "string" } },
-      required: ["id", "by"],
+      properties: { id: { type: "string", description: "主張の UUID" }, note: { type: "string", description: "確定の根拠" } },
+      required: ["id"],
       additionalProperties: false,
     },
   },
@@ -472,8 +506,8 @@ export const LEDGER_WRITE_TOOLS: ToolDef[] = [
     description: "主張を打ち消す（確定済みでもよい）。元の記録は消えず、打ち消しが新しい記録として足される。直した値を入れ直すなら correctSustainmentRecord を使う。",
     input_schema: {
       type: "object",
-      properties: { id: { type: "string", description: "主張の UUID" }, by: BY, note: { type: "string", description: "打ち消す理由" } },
-      required: ["id", "by"],
+      properties: { id: { type: "string", description: "主張の UUID" }, note: { type: "string", description: "打ち消す理由" } },
+      required: ["id"],
       additionalProperties: false,
     },
   },
@@ -486,10 +520,9 @@ export const LEDGER_WRITE_TOOLS: ToolDef[] = [
         id: { type: "string", description: "訂正する主張の UUID" },
         fields: { type: "object", description: "直す項目だけ。null で消す" },
         occurredOn: { type: "string", description: "起きた日を直すとき（yyyy-MM-dd）" },
-        by: BY,
         note: { type: "string", description: "訂正の理由" },
       },
-      required: ["id", "by"],
+      required: ["id"],
       additionalProperties: false,
     },
   },
@@ -523,10 +556,6 @@ function uuidArg(v: unknown, label: string): string {
   const s = typeof v === "string" ? v.trim() : "";
   if (!UUID.test(s)) throw new Error(`${label} は UUID で渡してください`);
   return s;
-}
-function byArg(v: unknown): "person" | "ai" {
-  if (v !== "person" && v !== "ai") throw new Error("by は person か ai で渡してください");
-  return v;
 }
 function noteArg(v: unknown): string | undefined {
   if (v === undefined || v === null) return undefined;
@@ -639,13 +668,12 @@ export async function runLedgerTool(db: SupabaseClient, name: string, input: Rec
       }
       case "assertSustainmentRecord": {
         const functionId = uuidArg(input.functionId, "functionId");
-        const by = byArg(input.by);
         const fn = await readPublished(db, functionId);
         if (typeof fn === "string") return { ok: false, error: fn };
         if (typeof input.typeKey !== "string") throw new Error("typeKey を渡してください");
         const type = typeOf(fn.definition, input.typeKey.trim());
         const record: NewRecord = {
-          action: "assert", source: by, type_key: type.key, fields: recordFields(type, input.fields),
+          action: "assert", source: AS_AI, type_key: type.key, fields: recordFields(type, input.fields),
           occurred_on: dayArg(input.occurredOn, "occurredOn") ?? null,
         };
         if (input.restates !== undefined) record.target_id = uuidArg(input.restates, "restates");
@@ -659,12 +687,11 @@ export async function runLedgerTool(db: SupabaseClient, name: string, input: Rec
         if (!target) return { ok: false, error: NOT_FOUND };
         const note = noteArg(input.note);
         return await append(db, target.function_id, [{
-          action: name === "confirmSustainmentRecord" ? "confirm" : "reverse", source: byArg(input.by), target_id: target.id,
+          action: name === "confirmSustainmentRecord" ? "confirm" : "reverse", source: AS_AI, target_id: target.id,
           ...(note ? { note } : {}),
         }], actor);
       }
       case "correctSustainmentRecord": {
-        const by = byArg(input.by);
         const target = await readRow(db, uuidArg(input.id, "id"));
         if (!target) return { ok: false, error: NOT_FOUND };
         if (target.action !== "assert" || !target.type_key) return { ok: false, error: ledgerRefusal("not a claim of this function") };
@@ -680,9 +707,9 @@ export async function runLedgerTool(db: SupabaseClient, name: string, input: Rec
         const fields = recordFields(type, { ...(target.fields ?? {}), ...given });
         const note = noteArg(input.note);
         return await append(db, target.function_id, [
-          { action: "reverse", source: by, target_id: target.id, ...(note ? { note } : {}) },
+          { action: "reverse", source: AS_AI, target_id: target.id, ...(note ? { note } : {}) },
           {
-            action: "assert", source: by, type_key: target.type_key, fields, target_id: target.id,
+            action: "assert", source: AS_AI, type_key: target.type_key, fields, target_id: target.id,
             occurred_on: occurred ?? target.occurred_on, ...(note ? { note } : {}),
           },
         ], actor);

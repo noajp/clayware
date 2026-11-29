@@ -169,7 +169,7 @@ describe('reading a source', () => {
 
   it('refuses a row it cannot read, and a missing column, with where', () => {
     const bad = ledger.intakeRecords(definition, 'card_csv', [{ 利用日: '10/01', 利用店名: 'x', 利用金額: '1' }]);
-    expect(bad.errors[0]).toMatch(/1 行目の「利用日」/);
+    expect(bad.errors[0]).toMatch(/データの 1 行目.*の「利用日」/);
     expect(() => ledger.intakeRecords(definition, 'card_csv', [{ 利用日: '2026/10/01' }])).toThrow(/利用店名/);
     expect(() => ledger.intakeRecords(definition, 'nope', [])).toThrow(/card_csv/);
   });
@@ -202,7 +202,7 @@ describe('the ledger’s tools (S001)', () => {
     await run(db, 'ingestSustainmentRecords', { functionId: FN, intake: 'card_csv', csv: CSV });
     const line = (await run(db, 'listSustainmentRecords', { functionId: FN })).data.records[0];
     const draft = await run(db, 'assertSustainmentRecord', {
-      functionId: FN, typeKey: 'card_line', by: 'ai', restates: line.id,
+      functionId: FN, typeKey: 'card_line', restates: line.id,
       fields: { ...line.fields, category: 'food' }, occurredOn: line.occurredOn,
     });
     expect(draft.ok).toBe(true);
@@ -211,21 +211,49 @@ describe('the ledger’s tools (S001)', () => {
     expect(views.find((v: Row) => v.id === draftId)).toMatchObject({ stage: 'claim', source: 'ai', restates: line.id, confirmed: null });
     expect(views.find((v: Row) => v.id === line.id)).toMatchObject({ current: false, restatedBy: [draftId] });
 
-    expect(await run(db, 'confirmSustainmentRecord', { id: draftId, by: 'person' })).toMatchObject({ ok: true });
+    expect(await run(db, 'confirmSustainmentRecord', { id: draftId, note: '本人が確定と言った' })).toMatchObject({ ok: true });
     views = (await run(db, 'listSustainmentRecords', { functionId: FN, stage: 'confirmed' })).data.records;
     expect(views).toHaveLength(1);
-    expect(views[0].confirmed).toMatchObject({ by: ME, source: 'person', agent: actor.agent, at: expect.any(String) });
-    expect(await run(db, 'confirmSustainmentRecord', { id: draftId, by: 'person' }))
+    // Who (whose authority), when, and through which client — recorded as an AI's act.
+    expect(views[0].confirmed).toMatchObject({ by: ME, source: 'ai', agent: actor.agent, at: expect.any(String) });
+    expect(await run(db, 'confirmSustainmentRecord', { id: draftId }))
       .toMatchObject({ ok: false, error: expect.stringMatching(/一度だけ/) });
+  });
+
+  it('leaves one current claim when a row, an AI’s draft over it and a correction meet', async () => {
+    const setup = async () => {
+      const k = fakeKernel();
+      await run(k.db, 'ingestSustainmentRecords', { functionId: FN, intake: 'card_csv', csv: CSV });
+      const row = (await run(k.db, 'listSustainmentRecords', { functionId: FN })).data.records[0];
+      const draft = await run(k.db, 'assertSustainmentRecord', { functionId: FN, typeKey: 'card_line', restates: row.id, fields: { ...row.fields, category: 'food' } });
+      return { ...k, row, draftId: draft.data.ids[0] as string };
+    };
+    const currentOf = async (db: unknown, row: Row) => (await run(db, 'listSustainmentRecords', { functionId: FN, current: true })).data.records
+      .filter((r: Row) => (r.fields as Row).shop === (row.fields as Row).shop).map((r: Row) => r.id);
+
+    // The draft is corrected: only the correction stands, not the row again.
+    const a = await setup();
+    const fixA = await run(a.db, 'correctSustainmentRecord', { id: a.draftId, fields: { category: 'daily' } });
+    expect(await currentOf(a.db, a.row)).toEqual([fixA.data.ids[1]]);
+
+    // The row is corrected after the draft: the draft is left behind.
+    const b = await setup();
+    const fixB = await run(b.db, 'correctSustainmentRecord', { id: b.row.id, fields: { shop: 'Shop A, Ltd.', amount: { amount: '1300', currency: 'JPY' } } });
+    expect(await currentOf(b.db, b.row)).toEqual([fixB.data.ids[1]]);
+
+    // The draft is only reversed: the row stands again.
+    const c = await setup();
+    await run(c.db, 'reverseSustainmentRecord', { id: c.draftId, note: '区分が違う' });
+    expect(await currentOf(c.db, c.row)).toEqual([c.row.id]);
   });
 
   it('C7: a correction leaves the original, its reversal and the new record in the history', async () => {
     const { db } = fakeKernel();
     await run(db, 'ingestSustainmentRecords', { functionId: FN, intake: 'card_csv', csv: CSV });
     const line = (await run(db, 'listSustainmentRecords', { functionId: FN })).data.records[1];
-    await run(db, 'confirmSustainmentRecord', { id: line.id, by: 'person' });
+    await run(db, 'confirmSustainmentRecord', { id: line.id });
     const fixed = await run(db, 'correctSustainmentRecord', {
-      id: line.id, by: 'person', fields: { amount: { amount: '650', currency: 'JPY' } }, note: '金額の誤り',
+      id: line.id, fields: { amount: { amount: '650', currency: 'JPY' } }, note: '金額の誤り',
     });
     expect(fixed.ok).toBe(true);
     const history = (await run(db, 'getSustainmentRecordHistory', { id: line.id })).data;
@@ -237,18 +265,18 @@ describe('the ledger’s tools (S001)', () => {
     const current = (await run(db, 'listSustainmentRecords', { functionId: FN, current: true })).data.records;
     expect(current.map((r: Row) => r.id)).toContain(fresh.id);
     expect(current.map((r: Row) => r.id)).not.toContain(line.id);
-    expect(await run(db, 'correctSustainmentRecord', { id: line.id, by: 'person', fields: { shop: 'x' } }))
+    expect(await run(db, 'correctSustainmentRecord', { id: line.id, fields: { shop: 'x' } }))
       .toMatchObject({ ok: false, error: expect.stringMatching(/打ち消されています/) });
   });
 
   it('refuses fields the type does not have or cannot hold', async () => {
     const { db } = fakeKernel();
-    expect(await run(db, 'assertSustainmentRecord', { functionId: FN, typeKey: 'card_line', by: 'ai', fields: { tip: '1' } }))
+    expect(await run(db, 'assertSustainmentRecord', { functionId: FN, typeKey: 'card_line', fields: { tip: '1' } }))
       .toMatchObject({ ok: false, error: expect.stringMatching(/項目ではありません/) });
-    expect(await run(db, 'assertSustainmentRecord', { functionId: FN, typeKey: 'card_line', by: 'ai', fields: { category: 'travel' } }))
+    expect(await run(db, 'assertSustainmentRecord', { functionId: FN, typeKey: 'card_line', fields: { category: 'travel' } }))
       .toMatchObject({ ok: false, error: expect.stringMatching(/選択肢/) });
-    expect(await run(db, 'assertSustainmentRecord', { functionId: FN, typeKey: 'card_line', by: 'robot', fields: {} }))
-      .toMatchObject({ ok: false, error: expect.stringMatching(/person か ai/) });
+    expect(await run(db, 'assertSustainmentRecord', { functionId: FN, typeKey: 'card_line', fields: { amount: { amount: '1', currency: 'yen' } } }))
+      .toMatchObject({ ok: false, error: expect.stringMatching(/ISO 4217/) });
   });
 });
 
