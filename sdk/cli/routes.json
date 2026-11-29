@@ -1336,6 +1336,13 @@
             "type": "object"
           },
           "description": "取り込み口（器が読む）。省略可"
+        },
+        "approvals": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          },
+          "description": "確認の流れ（器が読む）。省略可"
         }
       }
     },
@@ -1405,6 +1412,13 @@
             "type": "object"
           },
           "description": "取り込み口の一覧を丸ごと置き換える"
+        },
+        "approvals": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          },
+          "description": "確認の流れの一覧を丸ごと置き換える"
         }
       }
     },

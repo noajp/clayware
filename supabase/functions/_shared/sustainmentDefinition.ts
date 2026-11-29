@@ -4,12 +4,14 @@
 // resources–events–agents vocabulary of §9.3.
 //
 // Two layers. Each section is a list of short lines a person can read and
-// edit (notes). Beside them, `types`, `norms` and `intakes` hold what the
-// kernel reads as values: the kinds of record the function keeps with the
-// company's own fields, the rules over them (an expression or a value, with
-// the days it is in effect and its version), and where records come in
-// from (a source's columns read into a type's fields, and which of them
-// tell one row from another). Amounts carry their currency and
+// edit (notes). Beside them, `types`, `norms`, `intakes` and `approvals`
+// hold what the kernel reads as values: the kinds of record the function
+// keeps with the company's own fields, the rules over them (an expression or
+// a value, with the days it is in effect and its version), where records
+// come in from (a source's columns read into a type's fields, and which of
+// them tell one row from another), and who confirms a type's claims, in
+// which steps (the ledger lets only them confirm, and asks them in the
+// Inbox). Amounts carry their currency and
 // quantities their unit (principle 7); the names, categories, rates and
 // thresholds are the company's values, never the vessel's words.
 //
@@ -177,6 +179,40 @@ export interface IntakeTrigger {
   url?: string;
 }
 
+/** Who may confirm a step, besides named Workers: the Space's owners, or
+ *  any member of it. */
+const APPROVAL_ROLES = ['owner', 'member'] as const;
+/** A claim goes through at most this many steps. */
+const MAX_APPROVAL_STEPS = 8;
+const WORKER_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** One step of an approval: who may confirm the claim at this point. */
+export interface ApprovalStep {
+  /** What the step is called (the team's word for it). */
+  label?: string;
+  /** One of APPROVAL_ROLES: the Space's members with that role. */
+  role?: string;
+  /** Workers (people with an account) who may confirm it, by id. */
+  workers?: string[];
+  /** Clay, working for someone the step names, may confirm it, when the
+   *  claim keeps the rules and it is sure; what it does not confirm waits
+   *  on the people above. */
+  ai?: boolean;
+}
+
+/** Who confirms the claims of one type, in which order (PRODUCT.md §9.2,
+ *  §9.4 approvals). A claim of the type is confirmed once its last step
+ *  is; the ledger refuses a confirmation from anyone the step does not
+ *  name, and each step's people see the claim waiting in their Inbox. A
+ *  type with no approval is confirmed once, by any member. */
+export interface ApprovalDef {
+  key: string;
+  label?: string;
+  /** The type whose claims it confirms. */
+  type: string;
+  steps: ApprovalStep[];
+}
+
 export interface FunctionDefinition {
   contract: typeof DEFINITION_CONTRACT;
   /** Who uses it and why. */
@@ -185,6 +221,7 @@ export interface FunctionDefinition {
   types: TypeDef[];
   norms: NormDef[];
   intakes: IntakeDef[];
+  approvals: ApprovalDef[];
 }
 
 export type FunctionStatus = 'draft' | 'published';
@@ -198,7 +235,7 @@ export function emptySections(): Record<DefinitionSection, string[]> {
 }
 
 export function emptyDefinition(intent = ''): FunctionDefinition {
-  return { contract: DEFINITION_CONTRACT, intent, sections: emptySections(), types: [], norms: [], intakes: [] };
+  return { contract: DEFINITION_CONTRACT, intent, sections: emptySections(), types: [], norms: [], intakes: [], approvals: [] };
 }
 
 const lines = (value: unknown): string[] => (Array.isArray(value)
@@ -298,6 +335,23 @@ function readTrigger(raw: unknown): IntakeTrigger | undefined {
   });
 }
 
+function readApproval(row: Record<string, unknown>, key: string): ApprovalDef {
+  const steps: ApprovalStep[] = [];
+  // A step that is not an object is kept as an empty one, so the check
+  // reports it instead of the approval quietly losing a step.
+  for (const raw of Array.isArray(row.steps) ? row.steps : []) {
+    const step = record(raw) ?? {};
+    steps.push(optional({
+      label: text(step.label), role: text(step.role),
+      // Ids in lower case, as the database writes a uuid as text.
+      workers: Array.isArray(step.workers) ? lines(step.workers).map((w) => w.toLowerCase()) : undefined,
+      // Only a plain true lets Clay confirm; anything else leaves it to people.
+      ai: step.ai === true ? true : undefined,
+    }));
+  }
+  return optional({ key, label: text(row.label), type: text(row.type) ?? '', steps });
+}
+
 /** Pure. Five cron fields, each `*`, numbers, ranges, lists and steps. Which
  *  times they name is the scheduler's to work out. */
 const CRON_FIELD = /^(\*|\d{1,2}(-\d{1,2})?)(\/\d{1,2})?(,(\*|\d{1,2}(-\d{1,2})?)(\/\d{1,2})?)*$/;
@@ -358,6 +412,7 @@ export function readDefinition(raw: unknown): FunctionDefinition {
     types: keyed(obj.types, readType),
     norms: keyed(obj.norms, readNorm),
     intakes: keyed(obj.intakes, readIntake),
+    approvals: keyed(obj.approvals, readApproval),
   };
 }
 
@@ -582,6 +637,42 @@ export function definitionErrors(def: FunctionDefinition): DefinitionGap[] {
         add('Intake “{intake}” takes the day it happened from “{field}”, which is not a date it reads.', { ...at, field: intake.occurred });
       }
     }
+  }
+
+  const approvalKeys = new Set<string>();
+  const approvedTypes = new Set<string>();
+  for (const approval of def.approvals) {
+    const at = { approval: approval.key };
+    if (!isIdentifier(approval.key)) add(`The name of approval “{approval}” must use ${IDENT_RULE}.`, at);
+    if (approvalKeys.has(approval.key)) add('Two approvals are named “{approval}”.', at);
+    approvalKeys.add(approval.key);
+    if (!types.has(approval.type)) add('Approval “{approval}” confirms “{type}”, which is not a type.', { ...at, type: approval.type });
+    else if (approvedTypes.has(approval.type)) add('Two approvals confirm type “{type}”; give it one, with its steps in order.', { type: approval.type });
+    approvedTypes.add(approval.type);
+    if (approval.steps.length === 0) add('Approval “{approval}” needs at least one step.', at);
+    if (approval.steps.length > MAX_APPROVAL_STEPS) add('Approval “{approval}” has more than {max} steps.', { ...at, max: MAX_APPROVAL_STEPS });
+    // One person confirms one step of a claim, so two steps left to the
+    // same one person could never both be confirmed.
+    const soleOf = new Map<string, number>();
+    approval.steps.forEach((step, i) => {
+      const sole = step.role === undefined && step.workers?.length === 1 ? step.workers[0] : undefined;
+      if (sole === undefined) return;
+      const first = soleOf.get(sole);
+      if (first !== undefined) add('Steps {a} and {b} of approval “{approval}” leave it to the same one person, who confirms only one step.', { ...at, a: first, b: i + 1 });
+      else soleOf.set(sole, i + 1);
+    });
+    approval.steps.forEach((step, i) => {
+      const values = { ...at, step: i + 1 };
+      if (step.role !== undefined && !(APPROVAL_ROLES as readonly string[]).includes(step.role)) {
+        add('Step {step} of approval “{approval}” is for “{role}”, which is not owner or member.', { ...values, role: step.role });
+      }
+      if (step.role === undefined && !step.workers?.length) {
+        add('Step {step} of approval “{approval}” names nobody to confirm it: give it a role or Workers.', values);
+      }
+      for (const worker of step.workers ?? []) {
+        if (!WORKER_ID.test(worker)) add('Step {step} of approval “{approval}” names “{worker}”, which is not a Worker id.', { ...values, worker });
+      }
+    });
   }
 
   return gaps;

@@ -4865,6 +4865,7 @@ export type Database = {
           recipient_id: string
           strategy_comment_id: string | null
           strategy_id: string | null
+          sustainment_record_id: string | null
           title: string
           workflow_approval_id: string | null
         }
@@ -4891,6 +4892,7 @@ export type Database = {
           recipient_id: string
           strategy_comment_id?: string | null
           strategy_id?: string | null
+          sustainment_record_id?: string | null
           title: string
           workflow_approval_id?: string | null
         }
@@ -4917,6 +4919,7 @@ export type Database = {
           recipient_id?: string
           strategy_comment_id?: string | null
           strategy_id?: string | null
+          sustainment_record_id?: string | null
           title?: string
           workflow_approval_id?: string | null
         }
@@ -6574,6 +6577,7 @@ export type Database = {
           agent: string | null
           evidence: Json | null
           fields: Json | null
+          final: boolean | null
           function_id: string
           function_published_at: string
           id: string
@@ -6586,6 +6590,7 @@ export type Database = {
           row_key: string | null
           seq: number
           source: string
+          step: number | null
           sustainment_id: string
           target_id: string | null
           type_key: string | null
@@ -6596,6 +6601,7 @@ export type Database = {
           agent?: string | null
           evidence?: Json | null
           fields?: Json | null
+          final?: boolean | null
           function_id: string
           function_published_at: string
           id?: string
@@ -6608,6 +6614,7 @@ export type Database = {
           row_key?: string | null
           seq?: number
           source: string
+          step?: number | null
           sustainment_id: string
           target_id?: string | null
           type_key?: string | null
@@ -6618,6 +6625,7 @@ export type Database = {
           agent?: string | null
           evidence?: Json | null
           fields?: Json | null
+          final?: boolean | null
           function_id?: string
           function_published_at?: string
           id?: string
@@ -6630,6 +6638,7 @@ export type Database = {
           row_key?: string | null
           seq?: number
           source?: string
+          step?: number | null
           sustainment_id?: string
           target_id?: string | null
           type_key?: string | null

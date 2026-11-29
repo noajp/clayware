@@ -38,6 +38,12 @@ export interface LedgerRow {
   occurred_on: string | null; recorded_at: string; recorded_by: string | null; agent: string | null; note: string | null;
   /** Where a claim read out of a file came from (sustainmentReading.ts). */
   evidence?: Record<string, unknown> | null;
+  /** A confirmation's step in its type's approval (1 when the type has
+   *  none), and whether it was the last step, which makes the claim
+   *  confirmed. Rows from before approvals have neither: one confirmation,
+   *  the last. */
+  step?: number | null;
+  final?: boolean | null;
 }
 
 /** A record to append, as the RPC takes it. */
@@ -343,6 +349,8 @@ const actOf = (r: LedgerRow) => ({ id: r.id, at: r.recorded_at, by: r.recorded_b
 /**
  * Pure. Each claim with what the records that point at it say: confirmed
  * or reversed (by whom, when, through what), and the claims restating it.
+ * A claim whose type has an approval of several steps is confirmed when
+ * its last step is; `steps` lists the steps confirmed so far.
  *
  * A claim is `current` when it is what the ledger now says about its
  * thing: not reversed; not restated by a claim whose line goes on (one not
@@ -355,13 +363,16 @@ const actOf = (r: LedgerRow) => ({ id: r.id, at: r.recorded_at, by: r.recorded_b
  */
 export function claimViews(rows: readonly LedgerRow[]) {
   const confirm = new Map<string, LedgerRow>();
+  const steps = new Map<string, LedgerRow[]>();
   const reverse = new Map<string, LedgerRow>();
   const restated = new Map<string, LedgerRow[]>();
   const byId = new Map(rows.map((r) => [r.id, r]));
   for (const r of rows) {
     if (!r.target_id) continue;
-    if (r.action === "confirm") confirm.set(r.target_id, r);
-    else if (r.action === "reverse") reverse.set(r.target_id, r);
+    if (r.action === "confirm") {
+      steps.set(r.target_id, [...(steps.get(r.target_id) ?? []), r]);
+      if (r.final !== false) confirm.set(r.target_id, r);
+    } else if (r.action === "reverse") reverse.set(r.target_id, r);
     else restated.set(r.target_id, [...(restated.get(r.target_id) ?? []), r]);
   }
   /** Not left behind by a reversal above it. */
@@ -400,6 +411,7 @@ export function claimViews(rows: readonly LedgerRow[]) {
       definitionPublishedAt: r.function_published_at,
       restates: r.target_id, restatedBy: by.map((b) => b.id),
       confirmed: c ? actOf(c) : null, reversed: x ? actOf(x) : null,
+      steps: (steps.get(r.id) ?? []).map((s) => ({ step: s.step ?? 1, ...actOf(s) })),
     };
   });
 }
@@ -498,7 +510,7 @@ export const LEDGER_WRITE_TOOLS: ToolDef[] = [
   },
   {
     name: "confirmSustainmentRecord",
-    description: "主張を確定する。確定は新しい記録として足され、誰の権限で・いつ・どの道具で（AI として）したかを持つ。人の判断が要るものは、本人が確定すると言ったときだけ使う。打ち消された主張と、確定済みの主張は確定できない。",
+    description: "主張を確定する。確定は新しい記録として足され、誰の権限で・いつ・どの道具で（AI として）したかを持つ。型に確認の流れ（定義書の approvals）があれば、次の段階を確定する。AI が確定できるのは ai: true の段階で、接続した本人がその段階を確定できる人のときだけ。主張が規範どおりで確信があるときに使う。それ以外の段階は確定する人の Inbox に確認待ちが出ているので、その人が画面で確定する。打ち消された主張と、確定済みの主張は確定できない。",
     input_schema: {
       type: "object",
       properties: { id: { type: "string", description: "主張の UUID" }, note: { type: "string", description: "確定の根拠" } },
@@ -536,7 +548,7 @@ export const LEDGER_WRITE_TOOLS: ToolDef[] = [
 export const LEDGER_TOOLS: ToolDef[] = [...LEDGER_READ_TOOLS, ...LEDGER_WRITE_TOOLS];
 export const LEDGER_TOOL_NAMES = new Set(LEDGER_TOOLS.map((t) => t.name));
 
-const ROW_COLUMNS = "id, seq, function_id, function_published_at, action, type_key, kind, fields, target_id, source, intake_key, row_key, occurred_on, recorded_at, recorded_by, agent, note, evidence";
+const ROW_COLUMNS = "id, seq, function_id, function_published_at, action, type_key, kind, fields, target_id, source, intake_key, row_key, occurred_on, recorded_at, recorded_by, agent, note, evidence, step, final";
 const NOT_FOUND = "記録が見つかりません（not found。ないか、見る権限がありません）";
 const FUNCTION_NOT_FOUND = "機能が見つかりません（not found。ないか、見る権限がありません）";
 
@@ -547,6 +559,9 @@ export function ledgerRefusal(message: string, code?: string): string {
     [/is a draft/, "機能が下書きです。台帳に入れられるのは公開済みの機能だけです。"],
     [/has been reversed/, "その主張は打ち消されています。"],
     [/already confirmed/, "その主張はすでに確定しています。"],
+    [/confirmed by a person, not an AI/, "この段階は、定義書の確認の流れで人が確定することになっています。AI は確定できません。確定する人の Inbox に確認待ちが出ています。"],
+    [/not one of the people who confirm/, "定義書の確認の流れで、この段階を確定できる人ではありません。"],
+    [/confirmed an earlier step/, "前の段階を確定した人は、次の段階を確定できません。次の段階の人が確定します。"],
     [/not a claim of this function/, "対象が、この機能の主張（assert）ではありません。"],
     [/not in the published definition/, "型が、公開済みの定義書にありません。"],
     [/not a field of type/, "型にない項目があります。"],

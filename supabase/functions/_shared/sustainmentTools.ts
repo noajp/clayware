@@ -32,11 +32,12 @@ const SECTIONS_HINT = `sections は節の名前 → 行の配列。節は ${
   DEFINITION_SECTIONS.map((s) => `${s}（${SECTION_META[s].hint}）`).join("・")
 }。行は人が読める短い文。会社の業務の中身（科目・税率・締め日など）はここに書く。`;
 
-const TYPED_HINT = "types・norms・intakes は器が値として読む部分。"
+const TYPED_HINT = "types・norms・intakes・approvals は器が値として読む部分。"
   + "types は型の配列：{ key, label?, kind（party / resource / place / document / commitment / fact）, fields: [{ key, label?, type（text / number / money / quantity / date / datetime / boolean / choice / ref）, currency?, unit?, options?, ref? }] }。"
   + "norms は規範の配列：{ key, label?, on?（型の key）, expr?（CEL の式。型・項目・規範の key を名前に使える）, value?（{ amount: \"60000\", currency: \"JPY\" } / { amount, unit } / { amount } / 文字列 / 真偽）, per?（day / week / month / quarter / year）, valid_from?, valid_to?（yyyy-MM-dd、両端を含む）, version（1 から。同じ key の版は期間が重ならない） }。"
   + "intakes は取り込み口の配列：{ key, label?, reads?（\"rows\"＝列のある行〈既定〉 / \"file\"＝届いたファイル 1 通を 1 件として AI が読む）, type（行かファイルごとに入る型の key）, columns（項目の key → 取り込むデータの列の名前。reads が file なら書類上の呼び名）, row_key?（行を見分ける項目の key の配列。省略時は読むすべての項目。file では書かない）, occurred?（起きた日を持つ date / datetime の項目）, currency?（通貨を固定しない金額の項目の通貨）, decimal?（\".\" か \",\"）, date_format?（例：yyyy/MM/dd、dd.MM.yyyy）, trigger?（人が渡さなくても取り込みを始めるきっかけ。{ on: \"mail\", from?（送り主のアドレスか @ の後ろ）, subject?（件名に含む語）, attachment?（pdf / image / text / any / body。省略時は添付、なければ本文）, every?（見る間隔の分。5〜1440、既定 15） }＝Space の Gmail の接続に届いたメール。reads が file の取り込み口だけで、from か subject が要る / { on: \"webhook\" }＝外のシステムが送る。アドレスとトークンは issueSustainmentIntakeToken / { on: \"schedule\", cron（分 時 日 月 曜日）, timezone?, url（https） }＝その時刻にファイルを取りに行く。動くのは公開した人の権限で、失敗はその人の Inbox に出る） }。取り込みは rows なら ingestSustainmentRecords、file なら ingestSustainmentFile。"
-  + "金額は文字列の 10 進数で、通貨（ISO 4217）か単位を付ける。区分名・率・閾値・列の名前は会社の値としてここに書く。渡した types・norms・intakes はそれぞれ丸ごと置き換わり、渡さなければ残る。";
+  + "approvals は確認の流れの配列：{ key, label?, type（確定する主張の型の key。型ごとに一つ）, steps: [{ label?, role?（\"owner\"＝Space の owner / \"member\"＝Space のメンバー）, workers?（確定してよい Worker の UUID の配列）, ai?（true なら、その段階を確定できる人の権限で動く Clay も確定してよい） }]（上から順に。role か workers が要る） }。approvals のある型の主張は、各段階で名指しされた人（ai の段階ではその人の Clay も）だけが確定でき、前の段階を確定した人（その人の Clay の確定を含む）は次の段階を確定できず、最後の段階で確定になる。主張が入ると、次の段階の人の Inbox に確認待ちが出る。approvals のない型は、メンバーの誰かが一度確定すれば確定。"
+  + "金額は文字列の 10 進数で、通貨（ISO 4217）か単位を付ける。区分名・率・閾値・列の名前は会社の値としてここに書く。渡した types・norms・intakes・approvals はそれぞれ丸ごと置き換わり、渡さなければ残る。";
 
 const typedSchema = (what: string) => ({ type: "array", description: what, items: { type: "object" } });
 
@@ -60,7 +61,7 @@ export const SUSTAINMENT_READ_TOOLS: ToolDef[] = [
   },
   {
     name: "getSustainmentFunction",
-    description: `Sustainment の機能を 1 つ、定義書（契約 ${DEFINITION_CONTRACT}）ごと返す。definition は intent（誰が何のために使うか）・sections・types・norms・intakes。publishGaps は公開の前に直すこと（型・規範・取り込み口の検査を含む）で、空なら公開できる。`,
+    description: `Sustainment の機能を 1 つ、定義書（契約 ${DEFINITION_CONTRACT}）ごと返す。definition は intent（誰が何のために使うか）・sections・types・norms・intakes・approvals。publishGaps は公開の前に直すこと（型・規範・取り込み口・確認の流れの検査を含む）で、空なら公開できる。`,
     input_schema: {
       type: "object",
       properties: { id: { type: "string", description: "機能の UUID（listSustainments の functions[].id）" } },
@@ -92,7 +93,7 @@ export const SUSTAINMENT_WRITE_TOOLS: ToolDef[] = [
               icon: { type: "string" },
               template_key: { type: "string", description: "業務テンプレートのキー" },
               differences: { type: "string", description: "テンプレートとの差分" },
-              definition: { type: "object", description: `定義書（契約 ${DEFINITION_CONTRACT}：intent・sections・types・norms・intakes）。省略時は空` },
+              definition: { type: "object", description: `定義書（契約 ${DEFINITION_CONTRACT}：intent・sections・types・norms・intakes・approvals）。省略時は空` },
             },
             additionalProperties: false,
           },
@@ -120,7 +121,7 @@ export const SUSTAINMENT_WRITE_TOOLS: ToolDef[] = [
   },
   {
     name: "createSustainmentFunction",
-    description: `Sustainment に機能（請求・経費など）を下書きとして足す。定義書の intent・sections・types・norms・intakes を一緒に渡せる。${SECTIONS_HINT}${TYPED_HINT}`,
+    description: `Sustainment に機能（請求・経費など）を下書きとして足す。定義書の intent・sections・types・norms・intakes・approvals を一緒に渡せる。${SECTIONS_HINT}${TYPED_HINT}`,
     input_schema: {
       type: "object",
       properties: {
@@ -132,6 +133,7 @@ export const SUSTAINMENT_WRITE_TOOLS: ToolDef[] = [
         types: typedSchema("型（器が読む）。省略可"),
         norms: typedSchema("規範（器が読む）。省略可"),
         intakes: typedSchema("取り込み口（器が読む）。省略可"),
+        approvals: typedSchema("確認の流れ（器が読む）。省略可"),
       },
       required: ["sustainmentId", "name"],
       additionalProperties: false,
@@ -151,6 +153,7 @@ export const SUSTAINMENT_WRITE_TOOLS: ToolDef[] = [
         types: typedSchema("型の一覧を丸ごと置き換える"),
         norms: typedSchema("規範の一覧を丸ごと置き換える"),
         intakes: typedSchema("取り込み口の一覧を丸ごと置き換える"),
+        approvals: typedSchema("確認の流れの一覧を丸ごと置き換える"),
       },
       required: ["id"],
       additionalProperties: false,
@@ -207,8 +210,9 @@ function textArg(v: unknown, label: string, max: number): string {
 
 /**
  * Pure. The definition with the caller's intent, sections, types, norms and
- * intakes laid over it: a section given replaces that section's lines (blank
- * lines dropped), types, norms or intakes given replace the whole list, and what is not
+ * intakes and approvals laid over it: a section given replaces that section's
+ * lines (blank lines dropped), types, norms, intakes or approvals given replace
+ * the whole list, and what is not
  * given stays. An unknown section, lines that are not text, or a typed row
  * that is not an object with a key, are refused with what is accepted, so
  * the caller can correct the call. What the rows say is checked by
@@ -216,7 +220,7 @@ function textArg(v: unknown, label: string, max: number): string {
  */
 export function applyDefinitionInput(
   base: FunctionDefinition,
-  input: { intent?: unknown; sections?: unknown; types?: unknown; norms?: unknown; intakes?: unknown },
+  input: { intent?: unknown; sections?: unknown; types?: unknown; norms?: unknown; intakes?: unknown; approvals?: unknown },
 ): FunctionDefinition {
   let def = base;
   if (input.intent !== undefined) {
@@ -233,7 +237,7 @@ export function applyDefinitionInput(
       def = withSection(def, key as DefinitionSection, value as string[]);
     }
   }
-  for (const list of ["types", "norms", "intakes"] as const) {
+  for (const list of ["types", "norms", "intakes", "approvals"] as const) {
     const raw = input[list];
     if (raw === undefined) continue;
     if (!Array.isArray(raw)) throw new Error(`${list} は配列で渡してください`);
@@ -252,6 +256,20 @@ export function applyDefinitionInput(
         if (obj.row_key !== undefined && (!Array.isArray(obj.row_key) || obj.row_key.some((k) => typeof k !== "string"))) {
           throw new Error(`${list}[${i}].row_key は項目の key の配列で渡してください`);
         }
+        return;
+      }
+      if (list === "approvals") {
+        const steps = obj.steps;
+        if (!Array.isArray(steps) || steps.some((s) => !s || typeof s !== "object" || Array.isArray(s))) {
+          throw new Error(`${list}[${i}].steps は段階（{ role?, workers?, ai?, label? }）の配列で渡してください`);
+        }
+        steps.forEach((s, j) => {
+          const step = s as Record<string, unknown>;
+          if (step.workers !== undefined && (!Array.isArray(step.workers) || step.workers.some((w) => typeof w !== "string"))) {
+            throw new Error(`${list}[${i}].steps[${j}].workers は Worker の UUID の配列で渡してください`);
+          }
+          if (step.ai !== undefined && typeof step.ai !== "boolean") throw new Error(`${list}[${i}].steps[${j}].ai は true か false で渡してください`);
+        });
         return;
       }
       if (list !== "types" || obj.fields === undefined) return;
@@ -281,11 +299,11 @@ export function initialFunctions(raw: unknown): Record<string, unknown>[] {
     if (typeof label !== "string" || !label.trim()) throw new Error(`functions[${i}] に name を渡してください`);
     const given = fn.definition ?? {};
     if (typeof given !== "object" || Array.isArray(given)) throw new Error(`functions[${i}].definition はオブジェクトで渡してください`);
-    const { contract, intent, sections, types, norms, intakes, ...rest } = given as Record<string, unknown>;
+    const { contract, intent, sections, types, norms, intakes, approvals, ...rest } = given as Record<string, unknown>;
     if (contract !== undefined && contract !== DEFINITION_CONTRACT) throw new Error(`functions[${i}].definition の contract は ${DEFINITION_CONTRACT} です`);
     const unknownKeys = Object.keys(rest);
-    if (unknownKeys.length) throw new Error(`functions[${i}].definition に ${unknownKeys.join(", ")} は書けません。intent・sections・types・norms・intakes だけです`);
-    return { ...fn, name: label.trim(), definition: applyDefinitionInput(readDefinition({}), { intent, sections, types, norms, intakes }) };
+    if (unknownKeys.length) throw new Error(`functions[${i}].definition に ${unknownKeys.join(", ")} は書けません。intent・sections・types・norms・intakes・approvals だけです`);
+    return { ...fn, name: label.trim(), definition: applyDefinitionInput(readDefinition({}), { intent, sections, types, norms, intakes, approvals }) };
   });
 }
 
@@ -504,10 +522,10 @@ export async function runSustainmentTool(db: SupabaseClient, name: string, input
           if (typeof input.differences !== "string") throw new Error("differences は文字列で渡してください");
           patch.differences = input.differences.trim() || null;
         }
-        if (input.intent !== undefined || input.sections !== undefined || input.types !== undefined || input.norms !== undefined || input.intakes !== undefined) {
+        if (input.intent !== undefined || input.sections !== undefined || input.types !== undefined || input.norms !== undefined || input.intakes !== undefined || input.approvals !== undefined) {
           patch.definition = applyDefinitionInput(readDefinition(current.definition), input);
         }
-        if (!Object.keys(patch).length) return { ok: false, error: "name・differences・intent・sections・types・norms・intakes のどれかを渡してください" };
+        if (!Object.keys(patch).length) return { ok: false, error: "name・differences・intent・sections・types・norms・intakes・approvals のどれかを渡してください" };
         return await writeIfUnchanged(db, current, patch, { draftOnly: true });
       }
       case "setSustainmentFunctionStatus": {

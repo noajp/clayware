@@ -1185,6 +1185,7 @@ export type NotificationKind =
   | 'promotion'
   | 'question'
   | 'definition_test'
+  | 'sustainment_review'
 
 export interface Notification {
   id: string
@@ -1218,6 +1219,10 @@ export interface Notification {
   question_ticket_id?: string | null
   /** The definition test a 'definition_test' notification is about (B14). */
   definition_test_id?: string | null
+  /** The Sustainment claim a 'sustainment_review' notification asks the
+   *  person to confirm (a step of its type's approval). Only the reference:
+   *  the claim's content stays in the Sustainment. */
+  sustainment_record_id?: string | null
   title: string
   body: string | null
   is_read: boolean

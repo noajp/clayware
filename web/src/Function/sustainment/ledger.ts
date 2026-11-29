@@ -16,6 +16,12 @@ export interface LedgerRow {
   occurred_on: string | null; recorded_at: string; recorded_by: string | null; agent: string | null; note: string | null;
   /** Where a claim read out of a file came from (sustainmentReading.ts). */
   evidence?: Record<string, unknown> | null;
+  /** A confirmation's step in its type's approval (1 when the type has
+   *  none), and whether it was the last step, which makes the claim
+   *  confirmed. Rows from before approvals have neither: one confirmation,
+   *  the last. */
+  step?: number | null;
+  final?: boolean | null;
 }
 
 const actOf = (r: LedgerRow) => ({ id: r.id, at: r.recorded_at, by: r.recorded_by, source: r.source, agent: r.agent, note: r.note });
@@ -23,6 +29,8 @@ const actOf = (r: LedgerRow) => ({ id: r.id, at: r.recorded_at, by: r.recorded_b
 /**
  * Pure. Each claim with what the records that point at it say: confirmed
  * or reversed (by whom, when, through what), and the claims restating it.
+ * A claim whose type has an approval of several steps is confirmed when
+ * its last step is; `steps` lists the steps confirmed so far.
  *
  * A claim is `current` when it is what the ledger now says about its
  * thing: not reversed; not restated by a claim whose line goes on (one not
@@ -35,13 +43,16 @@ const actOf = (r: LedgerRow) => ({ id: r.id, at: r.recorded_at, by: r.recorded_b
  */
 export function claimViews(rows: readonly LedgerRow[]) {
   const confirm = new Map<string, LedgerRow>();
+  const steps = new Map<string, LedgerRow[]>();
   const reverse = new Map<string, LedgerRow>();
   const restated = new Map<string, LedgerRow[]>();
   const byId = new Map(rows.map((r) => [r.id, r]));
   for (const r of rows) {
     if (!r.target_id) continue;
-    if (r.action === 'confirm') confirm.set(r.target_id, r);
-    else if (r.action === 'reverse') reverse.set(r.target_id, r);
+    if (r.action === 'confirm') {
+      steps.set(r.target_id, [...(steps.get(r.target_id) ?? []), r]);
+      if (r.final !== false) confirm.set(r.target_id, r);
+    } else if (r.action === 'reverse') reverse.set(r.target_id, r);
     else restated.set(r.target_id, [...(restated.get(r.target_id) ?? []), r]);
   }
   /** Not left behind by a reversal above it. */
@@ -80,6 +91,7 @@ export function claimViews(rows: readonly LedgerRow[]) {
       definitionPublishedAt: r.function_published_at,
       restates: r.target_id, restatedBy: by.map((b) => b.id),
       confirmed: c ? actOf(c) : null, reversed: x ? actOf(x) : null,
+      steps: (steps.get(r.id) ?? []).map((s) => ({ step: s.step ?? 1, ...actOf(s) })),
     };
   });
 }
