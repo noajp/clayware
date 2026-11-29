@@ -9,6 +9,7 @@ import { FILE_TOOLS, runFileTool } from "./fileTools.ts";
 import { HARNESS_TOOLS, HARNESS_WRITE_TOOLS, runHarnessTool } from "./harnessTools.ts";
 import { MEMORY_TOOLS, runMemoryTool } from "./memoryTools.ts";
 import { CONTEXT_TOOLS, CONTEXT_TOOL_NAMES, runContextTool } from "./contextTools.ts";
+import { SUSTAINMENT_TOOLS, runSustainmentTool } from "./sustainmentTools.ts";
 import type { RunToolDef } from "./toolLoading.ts";
 
 // Every operation Clayware's AI can perform inside Clayware, in one list, with one
@@ -21,7 +22,7 @@ import type { RunToolDef } from "./toolLoading.ts";
 // Every call runs with the caller's JWT, so RLS decides what each call may
 // see and change, exactly as for that person in the app.
 
-export type ToolArea = "strategy" | "execution" | "table" | "board" | "files" | "harness" | "memory";
+export type ToolArea = "strategy" | "execution" | "table" | "board" | "files" | "harness" | "memory" | "sustainment";
 /** read: changes nothing. write: creates or changes. delete: removes. */
 export type ToolEffect = "read" | "write" | "delete";
 
@@ -30,10 +31,11 @@ export interface CatalogTool extends ToolDef {
   effect: ToolEffect;
 }
 
-const DELETES = new Set(["deleteElement", "deleteSubelement", "deleteObject", "bulkDeleteElements", "removeIntent", "deleteInitiative", "removeDependency"]);
+const DELETES = new Set(["deleteElement", "deleteSubelement", "deleteObject", "bulkDeleteElements", "removeIntent", "deleteInitiative", "removeDependency", "deleteSustainment"]);
 const READS = new Set([
   "listMyDomains", "listObjects", "getObject", "listElements", "getElement", "findByText", "getProgress", "getRecentActivity", "listWorkers", "listDependencies",
   "listInitiatives", "getInitiative", "getInitiativeExecution", "listFiles", "searchFiles", "readFile", "listHarnesses", "readHarness",
+  "listSustainments",
   "recall_memory",
   ...CONTEXT_TOOLS.map((t) => t.name),
 ]);
@@ -58,6 +60,11 @@ export const CATALOG: CatalogTool[] = [
   // that word (the panel, a Strategy conversation) — never to an
   // Element's run, whose learning enters as episodes at its finish.
   ...entries(MEMORY_TOOLS, "memory"),
+  // Sustainments: a Space's own apps. Reading them is open to every
+  // entry; making and changing them is the panel's and an outside
+  // agent's reach, like the board's — a run does not restructure the
+  // Space's app shelf while it works.
+  ...entries(SUSTAINMENT_TOOLS, "sustainment"),
   ...entries((WIDGET_TOOLS as ToolDef[]).filter((t) => t.name === "widgetBoard"), "board"),
 ];
 
@@ -203,7 +210,7 @@ export function summaryOf(description: string): string {
 export function catalogIndex(tools: (RunToolDef & { area?: ToolArea })[]): string {
   const deferred = tools.filter((t) => t.defer);
   if (!deferred.length) return "";
-  const label: Record<ToolArea, string> = { strategy: "Strategy", execution: "Execution", table: "Table", board: "ボード", files: "ファイル", harness: "ハーネス", memory: "記憶" };
+  const label: Record<ToolArea, string> = { strategy: "Strategy", execution: "Execution", table: "Table", board: "ボード", files: "ファイル", harness: "ハーネス", memory: "記憶", sustainment: "Sustainment" };
   const groups = new Map<string, string[]>();
   for (const t of deferred) {
     const g = t.area ? label[t.area] : "その他";
@@ -253,6 +260,8 @@ export async function runCatalogTool(
         return await runFileTool(db, name, input, { spaceId: under.spaceId ?? null });
       case "harness":
         return await runHarnessTool(db, name, input, actor);
+      case "sustainment":
+        return await runSustainmentTool(db, name, input);
       default:
         return await runBoardTool(db, name, input, actor);
     }
