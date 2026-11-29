@@ -78,28 +78,37 @@ export function InboxView({ onNavigate, onViewChange }: InboxViewProps) {
     );
   }
 
+  const readLabel = t(selected.is_read ? 'Mark as unread' : 'Mark as read');
+  // An Element notification opens the Element, whose own header (path,
+  // star, Delegate to AI) is the pane's one header: read and archive sit in
+  // it rather than in a second row above. The list row already gives who
+  // and when.
+  const elementOpen = Boolean(elementId && detail?.element);
+
   return (
     <div className="flex h-full min-h-0 flex-col bg-card">
-      <header className="gloss-bar flex h-12 flex-shrink-0 items-center gap-2 overflow-hidden bg-card px-4 max-md:pl-2">
-        {/* On a phone the list is not beside the reader: this leads back to it. */}
-        <Button variant="ghost" size="icon-sm" className="md:hidden" onClick={() => selectInboxNotification(null)}
-          title={t('Back to Inbox')} aria-label={t('Back to Inbox')}>
-          <ArrowLeft size={15} />
-        </Button>
-        <span className="min-w-0 flex-1 truncate text-[13px] text-muted-foreground">
-          {selected.actor_name && <span className="font-medium text-foreground">{selected.actor_name}</span>}
-          {selected.actor_name && ' · '}
-          <time dateTime={selected.created_at}>{new Date(selected.created_at).toLocaleString(locale)}</time>
-        </span>
-        {/* On a phone the two keep their icons only, so who and when stay readable. */}
-        <Button variant="secondary" className="max-md:size-8 max-md:px-0" onClick={() => void toggleRead(selected)}
-          aria-label={t(selected.is_read ? 'Mark as unread' : 'Mark as read')}>
-          <Check size={14} /><span className="max-md:hidden">{t(selected.is_read ? 'Mark as unread' : 'Mark as read')}</span>
-        </Button>
-        <Button variant="secondary" className="max-md:size-8 max-md:px-0" onClick={() => void archive(selected)} aria-label={t('Archive')}>
-          <Archive size={14} /><span className="max-md:hidden">{t('Archive')}</span>
-        </Button>
-      </header>
+      {!elementOpen && (
+        <header className="gloss-bar flex h-12 flex-shrink-0 items-center gap-2 overflow-hidden bg-card px-4 max-md:pl-2">
+          {/* On a phone the list is not beside the reader: this leads back to it. */}
+          <Button variant="ghost" size="icon-sm" className="md:hidden" onClick={() => selectInboxNotification(null)}
+            title={t('Back to Inbox')} aria-label={t('Back to Inbox')}>
+            <ArrowLeft size={15} />
+          </Button>
+          <span className="min-w-0 flex-1 truncate text-[13px] text-muted-foreground">
+            {selected.actor_name && <span className="font-medium text-foreground">{selected.actor_name}</span>}
+            {selected.actor_name && ' · '}
+            <time dateTime={selected.created_at}>{new Date(selected.created_at).toLocaleString(locale)}</time>
+          </span>
+          {/* On a phone the two keep their icons only, so who and when stay readable. */}
+          <Button variant="secondary" className="max-md:size-8 max-md:px-0" onClick={() => void toggleRead(selected)}
+            aria-label={readLabel}>
+            <Check size={14} /><span className="max-md:hidden">{readLabel}</span>
+          </Button>
+          <Button variant="secondary" className="max-md:size-8 max-md:px-0" onClick={() => void archive(selected)} aria-label={t('Archive')}>
+            <Archive size={14} /><span className="max-md:hidden">{t('Archive')}</span>
+          </Button>
+        </header>
+      )}
       {elementId ? detail?.element ? (
         <ElementDetailView
           key={`${elementId}:${revision}`} element={detail.element} layout="reader"
@@ -107,6 +116,14 @@ export function InboxView({ onNavigate, onViewChange }: InboxViewProps) {
           onBack={() => selectInboxNotification(null)} onNavigateRoot={() => selectInboxNotification(null)}
           onRefresh={refresh}
           onNavigateObject={openObjectFromReader}
+          headerActions={<>
+            <Button variant="ghost" size="sm" onClick={() => void toggleRead(selected)} title={readLabel} aria-label={readLabel}>
+              <Check size={14} /><span className="hidden lg:inline">{readLabel}</span>
+            </Button>
+            <Button variant="ghost" size="sm" onClick={() => void archive(selected)} title={t('Archive')} aria-label={t('Archive')}>
+              <Archive size={14} /><span className="hidden lg:inline">{t('Archive')}</span>
+            </Button>
+          </>}
         />
       ) : (
         <div className="flex flex-1 flex-col items-center justify-center gap-3 text-[13px] text-muted-foreground" role="status">
