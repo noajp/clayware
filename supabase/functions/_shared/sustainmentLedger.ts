@@ -1138,7 +1138,7 @@ export async function runLedgerTool(db: SupabaseClient, name: string, input: Rec
         const occurred = dayArg(input.occurredOn, "occurredOn");
         if (!Object.keys(given).length && occurred === undefined) return { ok: false, error: "直す fields か occurredOn を渡してください" };
         const day = occurred ?? target.occurred_on;
-        const ruled = await rulesForClaim(db, target.function_id, fn.definition, type, recordFields(type, correctedFields(target, given)), day, target.id);
+        const ruled = await rulesForClaim(db, target.function_id, fn.definition, type, recordFields(type, correctedFields(target, given)), day, target.id, { resolveNames: true });
         if (refuses(ruled)) return { ok: false, error: refusalOf(ruled) };
         const note = noteArg(input.note);
         return withRules(await appendRecords(db, target.function_id, [

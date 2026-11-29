@@ -2200,7 +2200,8 @@ export interface TotalGroup { by: Record<string, unknown>; count: number; sum: A
  * is a field; a reference may go on to a field of the record it points at
  * (`client.name`), and a date or datetime may end in `.year` or `.month`
  * (`issued_on.year` → `2026`, `.month` → `2026-11`). A reference groups by
- * the standing record's id. Throws, in English, on a name that is not
+ * the standing record's id, or by what it holds when it points at none.
+ * Throws, in English, on a name that is not
  * there.
  */
 export function totalsOf(def: FunctionDefinition, lookup: RecordLookup, opts: { type: string; sum: string; by?: string[] }): TotalGroup[] {
@@ -2252,7 +2253,10 @@ export function totalsOf(def: FunctionDefinition, lookup: RecordLookup, opts: { 
         if (part) { value = String(raw).slice(0, part === 'year' ? 4 : 7); break; }
         if (field.type !== 'ref') { value = raw; continue; }
         const target = lookup.record(String(raw));
-        value = target?.id ?? null;
+        // A reference the ledger cannot follow (a name kept from before
+        // references were checked) groups by what it says, not with every
+        // other such record under null.
+        value = target ? target.id : raw;
         fields = target?.fields ?? null;
         if (!target) break;
       }

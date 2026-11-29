@@ -204,6 +204,24 @@ describe('matches and what is left (S002)', () => {
     expect(bad.ok).toBe(false);
   });
 
+  it('a record kept with a name in a reference is corrected by tying the name, and totalled by what it says', async () => {
+    const k = fakeKernel();
+    const { c } = await s002(k.db);
+    // As taken in before references were checked: the client's name, not its id.
+    await (k.db as { rpc: (name: string, args: unknown) => Promise<unknown> }).rpc('append_sustainment_records', { p_function_id: FN, p_agent: null, p_records: [
+      { action: 'assert', source: 'ai', type_key: 'invoice', fields: { client: 'ソラマメ食堂', billed: yen(1000), withholding: yen(10), issued_on: '2026-12-01' } },
+      { action: 'assert', source: 'ai', type_key: 'invoice', fields: { client: '昔の取引先', billed: yen(500), withholding: yen(5), issued_on: '2026-12-01' } },
+    ] });
+    const old = k.records.at(-2)!.id as string;
+    const t = (await run(k.db, 'getSustainmentProjection', { functionId: FN, totalType: 'invoice', totalSum: 'withholding', totalBy: 'client' })).data.totals.groups;
+    expect(t).toContainEqual({ by: { client: '昔の取引先' }, count: 1, sum: [yen(5)] });
+    expect(t).toContainEqual({ by: { client: 'ソラマメ食堂' }, count: 1, sum: [yen(10)] });
+
+    const fixed = await run(k.db, 'correctSustainmentRecord', { id: old, fields: { withholding: yen(20) } });
+    expect(fixed.ok).toBe(true);
+    expect(k.records.at(-1)!.fields).toMatchObject({ client: c.soramame });
+  });
+
   it('ties a reference given as a name to the one record it names', () => {
     const rows = [{ id: 'c1', seq: 1, action: 'assert', type_key: 'client', fields: { name: 'ソラマメ食堂' }, target_id: null, recorded_at: '2026-11-01T00:00:00Z' }];
     const lookup = ledger.ledgerLookup(rows);
