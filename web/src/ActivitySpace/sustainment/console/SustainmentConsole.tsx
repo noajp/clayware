@@ -50,7 +50,10 @@ export function SustainmentConsole({ sustainmentId, startAdding = false, onStart
   const [mode, setMode] = useState<Mode>(startAdding && sustainmentId ? { kind: 'new-function' } : { kind: 'view' });
   useEffect(() => { if (startAdding) onStarted?.(); }, [startAdding, onStarted]);
   // With no Sustainment picked (the rail's "+"), the console opens on making one.
-  const making = !error && (mode.kind === 'new-sustainment' || (!sustainment && !loading));
+  // A failed load with nothing in hand shows the failure; a failed refetch
+  // over a list already read keeps the console working on that list.
+  const failed = !!error && sustainments.length === 0;
+  const making = !failed && (mode.kind === 'new-sustainment' || (!sustainment && !loading));
   const defs: FnDef[] = functions.data.map((fn) => ({ fn, def: readDefinition(fn.definition) }));
   const count = (p: Part) => p === 'functions' ? defs.length
     : defs.reduce((n, d) => n + (p === 'types' ? d.def.types.length : p === 'norms' ? d.def.norms.length
@@ -64,7 +67,7 @@ export function SustainmentConsole({ sustainmentId, startAdding = false, onStart
   ];
 
   let body: ReactNode;
-  if (error && !sustainment) {
+  if (failed) {
     body = <p role="alert" className="text-[13px] text-[var(--status-danger)]">{t('Could not load the Sustainments. Try again.')}</p>;
   } else if (making) {
     body = (
