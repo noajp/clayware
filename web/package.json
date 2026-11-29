@@ -13,6 +13,7 @@
     "lint:all": "node scripts/eslint-ratchet.mjs --all",
     "test": "vitest run",
     "test:watch": "vitest",
+    "cli-routes": "CLI_ROUTES_WRITE=1 vitest run tests/claywareCli.test.ts",
     "design-lint": "node scripts/design-lint.mjs",
     "design-lint:all": "node scripts/design-lint.mjs --all",
     "unwired-lint": "node scripts/unwired-lint.mjs",

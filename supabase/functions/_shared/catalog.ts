@@ -40,7 +40,7 @@ const READS = new Set([
   "recall_memory",
   ...CONTEXT_TOOLS.map((t) => t.name),
   ...SUSTAINMENT_READ_TOOLS.map((t) => t.name),
-  "listConnections",
+  "listConnections", "listConnectionDrafts",
 ]);
 
 function entries(defs: ToolDef[], area: ToolArea): CatalogTool[] {
@@ -73,6 +73,9 @@ export const CATALOG: CatalogTool[] = [
   // conversation and an outside agent may make — never an Element's
   // run, which meets a missing connection through its driver's
   // propose_connection instead of widening its own reach mid-run.
+  // Starting a draft of an unknown service (startConnectionDraft)
+  // follows the same rule, for the same reason; activating a draft
+  // is no tool's reach at all — it stays the owner's RPC.
   ...entries(CONNECTION_TOOLS, "connection"),
   ...entries((WIDGET_TOOLS as ToolDef[]).filter((t) => t.name === "widgetBoard"), "board"),
 ];
@@ -280,7 +283,7 @@ export async function runCatalogTool(
       case "sustainment":
         return await runSustainmentTool(db, name, input, actor);
       case "connection":
-        return await runConnectionTool(db, name, input, actor, spaceId);
+        return await runConnectionTool(db, name, input, actor, spaceId, under.entry);
       default:
         return await runBoardTool(db, name, input, actor, spaceId);
     }
