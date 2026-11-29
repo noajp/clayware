@@ -6,7 +6,6 @@ import {
   Folder as FolderIcon,
   FolderInput,
   FolderPlus,
-  MessageSquare,
   MoreHorizontal,
   Pencil,
   Pin,
@@ -205,10 +204,7 @@ export function AiSidebar({ onOpen }: { onOpen: () => void }) {
             }
           >
             {isRenaming ? (
-              <>
-                <MessageSquare size={13} className="shrink-0 text-muted-foreground/70" />
-                {renameInput(title, (v) => void library.renameSession(session.id, v))}
-              </>
+              renameInput(title, (v) => void library.renameSession(session.id, v))
             ) : (
               <button
                 type="button"
@@ -216,12 +212,8 @@ export function AiSidebar({ onOpen }: { onOpen: () => void }) {
                 onDoubleClick={() => startRename(session.id)}
                 title={title}
                 aria-current={isActive ? 'page' : undefined}
-                className="flex h-full min-w-0 flex-1 items-center gap-2 text-left outline-none"
+                className="flex h-full min-w-0 flex-1 items-center text-left outline-none"
               >
-                <MessageSquare
-                  size={13}
-                  className={`shrink-0 transition-colors ${isActive ? 'text-[var(--accent-text)]' : 'text-muted-foreground/70 group-hover/srow:text-foreground/80'}`}
-                />
                 <span className="min-w-0 flex-1 truncate">{title}</span>
               </button>
             )}
@@ -411,10 +403,6 @@ export function AiSidebar({ onOpen }: { onOpen: () => void }) {
                           >
                             {renaming === folder.id ? (
                               <>
-                                <ChevronRight
-                                  size={11}
-                                  className={`shrink-0 text-muted-foreground/75 transition-transform duration-150 ${isOpen ? 'rotate-90' : ''}`}
-                                />
                                 <FolderIcon size={14} className="shrink-0 text-foreground/75" />
                                 {renameInput(folder.name, (v) => void library.renameFolder(folder.id, v))}
                               </>
@@ -427,10 +415,6 @@ export function AiSidebar({ onOpen }: { onOpen: () => void }) {
                                 title={folder.name}
                                 className="flex h-full min-w-0 flex-1 items-center gap-1.5 text-left outline-none"
                               >
-                                <ChevronRight
-                                  size={11}
-                                  className={`shrink-0 text-muted-foreground/75 transition-transform duration-150 ${isOpen ? 'rotate-90' : ''}`}
-                                />
                                 <FolderIcon
                                   size={14}
                                   className={`shrink-0 transition-colors ${
@@ -441,7 +425,12 @@ export function AiSidebar({ onOpen }: { onOpen: () => void }) {
                                         : 'text-muted-foreground/80'
                                   }`}
                                 />
-                                <span className="min-w-0 flex-1 truncate">{folder.name}</span>
+                                <span className="min-w-0 truncate">{folder.name}</span>
+                                <ChevronRight
+                                  size={11}
+                                  aria-hidden
+                                  className={`shrink-0 text-muted-foreground/75 transition-transform duration-150 ${isOpen ? 'rotate-90' : ''}`}
+                                />
                               </button>
                             )}
                           </SidebarRow>
@@ -455,12 +444,11 @@ export function AiSidebar({ onOpen }: { onOpen: () => void }) {
                       </ContextMenu>
 
                       {isOpen && (
-                        <div className="ml-[13px] mt-0.5 flex flex-col gap-0.5 border-l border-[var(--border-subtle)] pl-2">
+                        <div className="ml-[15px] mt-0.5 flex flex-col gap-0.5 border-l border-[var(--border-subtle)] pl-1">
                           {hasDraft && (
                             <SidebarRow
                               active
                               size="sm"
-                              icon={<MessageSquare size={13} className="text-[var(--accent-text)]" />}
                               label={t('New conversation')}
                             />
                           )}
