@@ -2,7 +2,7 @@
 images shown while the model cannot be drawn (still-bust.png, still-full.png).
 
 Run:  /Applications/Blender.app/Contents/MacOS/Blender --background --factory-startup \
-        --python web/scripts/clay-glb/build.py -- [--out PATH] [--render DIR]
+        --python web/scripts/clay-glb/build.py -- [--out PATH] [--render DIR] [--still-size PX]
 
 Blender is Z-up and the character faces -Y; the glTF exporter turns that into
 Y-up facing +Z, which is what clayGlbEngine's camera looks at.
@@ -26,6 +26,7 @@ def arg(name, default=None):
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = arg('--out', os.path.normpath(os.path.join(HERE, '../../public/clay/clay.glb')))
 RENDER_DIR = arg('--render')
+STILL_SIZE = int(arg('--still-size', '288'))  # the homepage uses 864 (288 CSS px at 3x)
 
 # ---------------------------------------------------------------- scene reset
 bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -719,7 +720,7 @@ def engine_point(x, y, z):
 
 cam.data.sensor_fit = 'VERTICAL'
 cam.data.angle = math.radians(26)
-scene.render.resolution_x = scene.render.resolution_y = 288
+scene.render.resolution_x = scene.render.resolution_y = STILL_SIZE
 scene.render.film_transparent = True
 scene.render.image_settings.file_format = 'PNG'
 scene.render.image_settings.color_mode = 'RGBA'
