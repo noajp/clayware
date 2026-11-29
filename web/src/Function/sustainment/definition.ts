@@ -343,7 +343,8 @@ function readApproval(row: Record<string, unknown>, key: string): ApprovalDef {
     const step = record(raw) ?? {};
     steps.push(optional({
       label: text(step.label), role: text(step.role),
-      workers: Array.isArray(step.workers) ? lines(step.workers) : undefined,
+      // Ids in lower case, as the database writes a uuid as text.
+      workers: Array.isArray(step.workers) ? lines(step.workers).map((w) => w.toLowerCase()) : undefined,
       // Only a plain true lets Clay confirm; anything else leaves it to people.
       ai: step.ai === true ? true : undefined,
     }));

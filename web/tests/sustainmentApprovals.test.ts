@@ -38,6 +38,8 @@ describe('approvals in the definition', () => {
     expect(def.approvals[1].steps).toEqual([{ role: 'owner', ai: true }]);
     expect(def.approvals[2].steps).toEqual([{ role: 'member' }, {}]);
     expect(readDefinition({}).approvals).toEqual([]);
+    const upper = readDefinition({ approvals: [{ key: 'u', type: 't', steps: [{ workers: [HR.toUpperCase()] }] }] });
+    expect(upper.approvals[0].steps[0].workers).toEqual([HR]);
   });
 
   it('passes a two-step approval and a one-step one Clay may confirm', () => {
