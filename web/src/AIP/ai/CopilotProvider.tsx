@@ -22,6 +22,8 @@ type Conversation = ReturnType<typeof useClaywareCopilot> & {
   draftFolderId: string | null;
   setDraftFolderId: (folderId: string | null) => void;
   openSession: (id: string) => Promise<void>;
+  /** Open this kept conversation on the next arrival at an AI surface. */
+  openOnArrival: (id: string) => void;
   /** A fresh conversation, kept in this folder once answered (none: loose). */
   newConversation: (folderId?: string | null) => void;
   /**
@@ -111,16 +113,6 @@ export function CopilotProvider({ children }: { children: ReactNode }) {
     adoptSession(null);
   }, [reset, setDraftFolderId, adoptSession]);
 
-  // Coming to the AI chat lands on a fresh conversation (the previous
-  // one is never resumed automatically; it waits in the sidebar list).
-  // The reset is display-only: the kept session, its run and any
-  // pending approvals persist server-side, untouched.
-  const arriveAtAi = useCallback((transition: CopilotArrivalTransition) => {
-    const fresh = sessionId === null && messages.length === 0;
-    if (!shouldResetOnArrival({ ...transition, streaming, fresh })) return;
-    newConversation();
-  }, [sessionId, messages.length, streaming, newConversation]);
-
   const openSession = useCallback(async (id: string) => {
     const kept = await loadMessages(id);
     if (!kept) return;
@@ -129,6 +121,28 @@ export function CopilotProvider({ children }: { children: ReactNode }) {
     setDraftFolderId(null);
     adoptSession(id);
   }, [loadMessages, load, setDraftFolderId, adoptSession]);
+
+  // A conversation another screen asked to open (the Inbox's "Open in
+  // Agent"): the next arrival opens it instead of starting afresh.
+  const pendingOpen = useRef<string | null>(null);
+  const openOnArrival = useCallback((id: string) => { pendingOpen.current = id; }, []);
+
+  // Coming to the AI chat lands on a fresh conversation (the previous
+  // one is never resumed automatically; it waits in the sidebar list).
+  // The reset is display-only: the kept session, its run and any
+  // pending approvals persist server-side, untouched.
+  const arriveAtAi = useCallback((transition: CopilotArrivalTransition) => {
+    const asked = pendingOpen.current;
+    if (asked && transition.visible && !transition.wasVisible) {
+      pendingOpen.current = null;
+      void openSession(asked);
+      return;
+    }
+    const fresh = sessionId === null && messages.length === 0;
+    if (!shouldResetOnArrival({ ...transition, streaming, fresh })) return;
+    newConversation();
+  }, [sessionId, messages.length, streaming, newConversation, openSession]);
+
 
   // Another Space has its own conversations.
   // eslint-disable-next-line react-hooks/set-state-in-effect -- the Space is an outside store; its change starts afresh
@@ -148,10 +162,16 @@ export function CopilotProvider({ children }: { children: ReactNode }) {
   }, [streaming, messages, sessionId, fileSession, setDraftFolderId]);
 
   return (
-    <CopilotContext.Provider value={{ ...conversation, library, sessionId, draftFolderId, setDraftFolderId, openSession, newConversation, arriveAtAi }}>
+    <CopilotContext.Provider value={{ ...conversation, library, sessionId, draftFolderId, setDraftFolderId, openSession, openOnArrival, newConversation, arriveAtAi }}>
       {children}
     </CopilotContext.Provider>
   );
+}
+
+/** Have the next arrival at the Agent screen open this kept conversation;
+ *  null outside a CopilotProvider (the Inbox offers no link then). */
+export function useOpenCopilotSession(): ((id: string) => void) | null {
+  return useContext(CopilotContext)?.openOnArrival ?? null;
 }
 
 export function useCopilotConversation(): Conversation {

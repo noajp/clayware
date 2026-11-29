@@ -19,6 +19,9 @@ import type { NavigationState } from '@/types/navigation';
 import { refreshInbox, selectInboxNotification, useInbox, useNotificationElement } from './useInbox';
 import { questionTicketIdsOf, splitInbox } from '@/Function/shared/inboxModel';
 import { useOpenQuestionTickets } from '@/AIP/ai/agentData';
+import { useAuthContext } from '@/providers/AuthProvider';
+import { useClayRequests } from '@/hooks/clayRequestData';
+import { ClayRequestView } from './ClayRequestView';
 import { refreshAwaitingAnswers } from '@/hooks/awaitingAnswerData';
 
 interface InboxViewProps {
@@ -30,7 +33,10 @@ interface InboxViewProps {
  *  that picks it lives in the AppSidebar (`InboxList`). */
 export function InboxView({ onNavigate, onViewChange }: InboxViewProps) {
   const { t, locale } = useI18n();
-  const { selected, revision, refreshed, notifications, select, toggleRead, archive, openObject } = useInbox({ onNavigate, onViewChange });
+  const { selected, requestKey, revision, refreshed, notifications, select, toggleRead, archive, openObject } = useInbox({ onNavigate, onViewChange });
+  const { user } = useAuthContext();
+  const clay = useClayRequests(user?.id ?? null);
+  const request = requestKey ? clay.requests.find(r => r.key === requestKey) ?? null : null;
   // What still waits on the person besides the open notification, so an
   // answered question can lead straight to the next (inboxModel.ts).
   const ticketIds = useMemo(() => questionTicketIdsOf(notifications), [notifications]);
@@ -61,6 +67,10 @@ export function InboxView({ onNavigate, onViewChange }: InboxViewProps) {
       onNavigate?.({ objectId });
     });
   };
+
+  if (request) {
+    return <ClayRequestView key={request.key} request={request} onChanged={() => { clay.refresh(); refreshInbox(); }} onViewChange={onViewChange} />;
+  }
 
   // Every island opens with the same 48px header, so the title line sits
   // level with the sidebar's Space row whichever view is showing.

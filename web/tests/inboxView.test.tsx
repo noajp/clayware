@@ -72,6 +72,11 @@ function setFeed(update: Notification[] | ((prev: Notification[]) => Notificatio
 
 // The detail view itself is not what is being tested — which Element it is
 // opened on, and at which comment, is.
+// Requests to Clay are their own read (clayRequestModel.test.ts); none here.
+vi.mock('@/hooks/clayRequestData', () => ({
+  useClayRequests: () => ({ requests: [], loading: false, refresh: () => {} }),
+}));
+
 vi.mock('@/ActivitySpace/execution/element/ElementDetailView', () => ({
   ElementDetailView: (props: Record<string, unknown>) => {
     detailProps(props);
