@@ -26,7 +26,7 @@ import { CONNECTION_PROPOSED_REPLY, PROPOSE_CONNECTION_TOOL, resolveConnectionPr
 import { createdOf, type CreatedEntity } from "./createdEntities.ts";
 import { createCredentialRequestsForNames, notifyCredentialRequestOwners } from "./credentialRequests.ts";
 import { recordWriteCompensation } from "./compensation.ts";
-import { isAuthFailure } from "./integrationClient.ts";
+import { isCredentialRefusal } from "./integrationClient.ts";
 import { recordIntegrationAuthFailure } from "./credentialUseAudit.ts";
 import type { VerifyCheck } from "./verifyReads.ts";
 import type { ToolImage } from "./toolResultImages.ts";
@@ -298,15 +298,16 @@ export async function buildCopilotTurn(args: {
         }
         // A credential refused at call time is the connection's state, not
         // just this call's (the run's executor records it the same way):
-        // the row's last_test says so, so propose_connection answers
+        // the row's last_test says so (only for a refused credential —
+        // isCredentialRefusal — never a 403 a new sign-in cannot fix),
+        // so propose_connection answers
         // "reauth" with a sign-in card instead of "already connected",
         // and the model is told that is the next step.
         const signInRefused = async (text: string): Promise<string> => {
-          if (!isAuthFailure(text)) return text;
+          if (!isCredentialRefusal(text)) return text;
           if (admin) {
-            const code = it.integration.auth_type === "oauth" ? "oauth_expired" : "auth_failed";
             await admin.from("integrations")
-              .update({ last_test: { ok: false, at: new Date().toISOString(), code, detail: text.slice(0, 300) } })
+              .update({ last_test: { ok: false, at: new Date().toISOString(), code: "auth_failed", detail: text.slice(0, 300) } })
               .eq("id", it.integration.id).then(() => {}, () => {});
             if (ctx.spaceId) await recordIntegrationAuthFailure(admin, { spaceId: ctx.spaceId, integrationId: it.integration.id });
           }

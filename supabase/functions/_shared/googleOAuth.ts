@@ -19,8 +19,6 @@ export const GOOGLE_ABOUT_URL = "https://www.googleapis.com/drive/v3/about?field
 export const DRIVE_FILE_SCOPE = "https://www.googleapis.com/auth/drive.file";
 export const GMAIL_READONLY_SCOPE = "https://www.googleapis.com/auth/gmail.readonly";
 export const GMAIL_SEND_SCOPE = "https://www.googleapis.com/auth/gmail.send";
-/** Label changes on a message (users.messages.modify) — gmail_modify_labels. */
-export const GMAIL_MODIFY_SCOPE = "https://www.googleapis.com/auth/gmail.modify";
 /** The endpoint a google-drive integration row carries (catalog.ts). */
 export const GOOGLE_DRIVE_ENDPOINT = "https://www.googleapis.com/drive/v3";
 /** The endpoint a gmail integration row carries (catalog.ts). */
@@ -90,15 +88,14 @@ export const GOOGLE_GMAIL_PROFILE: GoogleProviderProfile = {
   kind: "http",
   endpoint: GOOGLE_GMAIL_ENDPOINT,
   // The staged consent (design D1): stage one asked for read-only;
-  // stage two (P2) adds gmail.send beside it, and gmail.modify for
-  // gmail_modify_labels (messages.modify answers 403 without it).
-  // includeGrantedScopes keeps the earlier grant when a person
-  // consents again, and a stored grant from an earlier stage no
-  // longer covers this set —
+  // stage two (P2) adds gmail.send beside it. includeGrantedScopes
+  // keeps the earlier grant when a person consents again, and a
+  // stored grant from stage one no longer covers this set —
   // grantsRequiredScopes says so, and the connection test turns that
   // into the connection's reauth state (oauth_scope_missing), never
-  // a silent widening: a scope exists only where a person granted it.
-  scopes: [GMAIL_READONLY_SCOPE, GMAIL_SEND_SCOPE, GMAIL_MODIFY_SCOPE],
+  // a silent widening: the send scope exists only where a person
+  // granted it.
+  scopes: [GMAIL_READONLY_SCOPE, GMAIL_SEND_SCOPE],
   includeGrantedScopes: true,
   accountCheck: {
     url: `${GOOGLE_GMAIL_ENDPOINT}/profile`,

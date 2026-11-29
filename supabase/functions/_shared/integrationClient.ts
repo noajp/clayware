@@ -522,6 +522,16 @@ export async function clientFor(admin: Pick<CredentialStore, "rpc">, row: Integr
   return typeof data === "string" && data.length > 0 ? { clientId: config.client_id, clientSecret: data } : null;
 }
 
+/** Pure. Narrower than isAuthFailure: true only when the credential
+ *  itself was refused — a 401, a missing token (認証に失敗), or the
+ *  service naming the grant as invalid, expired or revoked. A bare 403
+ *  is not one: Drive and GitHub answer 403 for a file outside the
+ *  granted scope, a read-only share, a full quota or a rate limit,
+ *  none of which a new sign-in fixes. */
+export function isCredentialRefusal(message: string): boolean {
+  return /認証に失敗|\b401\b|unauthori[sz]ed|bad credentials|credential expired|invalid_grant|invalid[_ ]credentials|token (?:has been |is )?(?:expired|revoked)/i.test(message);
+}
+
 /** Pure. True when a connection failed because its credential was refused
  *  (McpSession's 認証に失敗, an HTTP 401 / 403, or the service saying so). */
 export function isAuthFailure(message: string): boolean {

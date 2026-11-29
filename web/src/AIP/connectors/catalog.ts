@@ -720,7 +720,7 @@ export function testOutcomeLabel(code: string): string {
     case 'blocked': return 'Only https addresses on public hosts can be used.';
     case 'oauth_required': return 'Not connected — sign in with Google';
     case 'oauth_expired': return 'Google sign-in expired — reconnect';
-    case 'oauth_scope_missing': return 'Missing permissions — sign in again to grant them';
+    case 'oauth_scope_missing': return 'No permission to send — read-only access';
     default: return 'Failed';
   }
 }
