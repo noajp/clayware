@@ -9,12 +9,12 @@ import { ItemIcon } from '@/Function/shared/itemIcon/ItemIcon';
 import { useSustainments } from '@/hooks/useSustainments';
 import { useNotifications } from '@/hooks/useSupabase';
 import { useAuthContext } from '@/providers/AuthProvider';
-import { AthenaAvatar } from '@/AIP/ai/AthenaAvatar';
-import { useAthenaMood, useCopilotStreaming } from '@/AIP/ai/CopilotProvider';
+import { ClayAvatar } from '@/AIP/ai/ClayAvatar';
+import { useClayMood, useCopilotStreaming } from '@/AIP/ai/CopilotProvider';
 import { Plus } from '@/ui/icons';
 import type { Sustainment } from '@/types/database';
 
-// The thin column at the far left: Athena (her character, anchored at the
+// The thin column at the far left: Clay (its character, anchored at the
 // top like the user's avatar at the bottom), a hairline,
 // Strategy, Execution and Team; under a second hairline, the Space's
 // Sustainments, one button each, and "+" to add one. It is sunk into the
@@ -47,10 +47,10 @@ export function ModeRail({ active, onSelect, activeView, sustainmentId, onOpenSu
   // Inbox's unread count, the same hook and count the notifications read.
   const { user } = useAuthContext();
   const { unreadCount } = useNotifications(user?.id ?? null);
-  const athenaWorking = useCopilotStreaming();
-  const baseAthenaMood = useAthenaMood();
-  const [athenaHover, setAthenaHover] = useState(false);
-  const athenaMood = athenaHover && baseAthenaMood === 'idle' ? 'wave' : baseAthenaMood;
+  const clayWorking = useCopilotStreaming();
+  const baseClayMood = useClayMood();
+  const [clayHover, setClayHover] = useState(false);
+  const clayMood = clayHover && baseClayMood === 'idle' ? 'wave' : baseClayMood;
   const [creating, setCreating] = useState(false);
   const openId = activeView === 'sustainment' ? sustainmentId : null;
   return (
@@ -65,23 +65,23 @@ export function ModeRail({ active, onSelect, activeView, sustainmentId, onOpenSu
               <button
                 type="button"
                 onClick={() => onSelect(id)}
-                onMouseEnter={() => setAthenaHover(true)}
-                onMouseLeave={() => setAthenaHover(false)}
-                onFocus={() => setAthenaHover(true)}
-                onBlur={() => setAthenaHover(false)}
+                onMouseEnter={() => setClayHover(true)}
+                onMouseLeave={() => setClayHover(false)}
+                onFocus={() => setClayHover(true)}
+                onBlur={() => setClayHover(false)}
                 aria-label={name}
                 aria-current={on ? 'page' : undefined}
-                className="group/athena relative flex h-8 w-10 shrink-0 items-center justify-center rounded-md outline-none"
+                className="group/clay relative flex h-8 w-10 shrink-0 items-center justify-center rounded-md outline-none"
               >
-                <AthenaAvatar
+                <ClayAvatar
                   size="rail"
-                  mood={athenaMood}
-                  working={athenaWorking}
+                  mood={clayMood}
+                  working={clayWorking}
                 />
                 {/* Muse-style compact floating pill label on hover */}
                 <span
                   aria-hidden
-                  className="pointer-events-none absolute left-full top-1/2 z-50 ml-2.5 -translate-y-1/2 whitespace-nowrap rounded-full border border-[var(--border-default)] bg-[var(--surface-overlay)] px-2.5 py-1 text-[12px] font-medium text-foreground opacity-0 shadow-[var(--shadow-overlay)] transition-all duration-150 group-hover/athena:translate-x-0 group-hover/athena:opacity-100 -translate-x-1"
+                  className="pointer-events-none absolute left-full top-1/2 z-50 ml-2.5 -translate-y-1/2 whitespace-nowrap rounded-full border border-[var(--border-default)] bg-[var(--surface-overlay)] px-2.5 py-1 text-[12px] font-medium text-foreground opacity-0 shadow-[var(--shadow-overlay)] transition-all duration-150 group-hover/clay:translate-x-0 group-hover/clay:opacity-100 -translate-x-1"
                 >
                   {name}
                 </span>

@@ -46,7 +46,7 @@ import { decideAgentActionById, usePendingAgentAction } from '@/AIP/ai/agentData
 import { useIsSpaceOwner } from '@/AIP/connectors/data';
 
 // The Automation builder shell (Automation builder design §4.2, PR1):
-// one automation open as Input → Athena → Output. The side zones are
+// one automation open as Input → Clay → Output. The side zones are
 // projections of the row and the steps (automationZones); the middle
 // zone IS the automation's own canvas from the 837 piece
 // (WorkflowCanvas over workflowGraph, whose edits write the workflow
@@ -81,7 +81,7 @@ import { useIsSpaceOwner } from '@/AIP/connectors/data';
 export interface BuilderWorkflowSource { id: string; label: string; graph: WorkflowGraph }
 
 const PICK = '__pick';
-type AthenaTab = 'flow' | 'text';
+type ClayTab = 'flow' | 'text';
 
 const INPUT_LABEL: Record<InputBlock['kind'], string> = {
   trigger: 'Trigger', mail: 'Mail', files: 'Files', source: 'Source',
@@ -118,7 +118,7 @@ export function AutomationBuilder({ a, spaceId, harnesses, objects, sources, tok
   // picked workflow replaces it (the 837 Flow tab's own discipline).
   const [graph, setGraph] = useState(() => workflowGraphOf(a));
   const [drawing, setDrawing] = useState(0);
-  const [tab, setTab] = useState<AthenaTab>('flow');
+  const [tab, setTab] = useState<ClayTab>('flow');
   const harness = harnesses.find((d) => d.id === a.definition_id) ?? null;
   const objectName = objects.find((o) => o.id === a.object_id)?.name ?? null;
 
@@ -139,7 +139,7 @@ export function AutomationBuilder({ a, spaceId, harnesses, objects, sources, tok
   const dirty = !!draft && workingBody !== null && workingBody !== (draft.body ?? null);
   const [publishId, setPublishId] = useState<string | null>(null);
 
-  // The steps Athena follows, in the order the run reads them: the
+  // The steps Clay follows, in the order the run reads them: the
   // drawing's own order, or the harness's procedure when the drawing
   // is still empty.
   const steps = useMemo(() => {
@@ -305,7 +305,7 @@ export function AutomationBuilder({ a, spaceId, harnesses, objects, sources, tok
           )}
         </section>
 
-        {/* ── Athena: the work itself — the automation's own canvas,
+        {/* ── Clay: the work itself — the automation's own canvas,
             and the harness's flow when it still follows one. ── */}
         <section aria-label={t('Clay')} className={`${SETTINGS_ISLAND} min-w-0 p-3`}>
           <div className="mb-2 flex items-center justify-between gap-2">

@@ -13,7 +13,7 @@
 // (a request builder, params, outputs), so what crosses over is the
 // shape of the two calls, re-expressed in the manifest grammar —
 // Sim's code stays behind. What the manifest adds that Sim has no
-// equivalent for is Athena's side of the bargain: the commands are
+// equivalent for is Clay's side of the bargain: the commands are
 // declared reads under the manifest's own defaults, and gmail_read
 // names the gmail_message response transform (manifestTransforms.ts)
 // that reads a message resource as its headers and plain-text body.

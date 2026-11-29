@@ -4,9 +4,9 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { createStudioEnvironment } from './studioEnv';
 
-export type AthenaMood = 'idle' | 'wave' | 'thinking' | 'working' | 'cheer' | 'surprise';
+export type ClayMood = 'idle' | 'wave' | 'thinking' | 'working' | 'cheer' | 'surprise';
 
-const ATHENA_GLB_URL = '/athena/athena.glb';
+const CLAY_GLB_URL = '/clay/clay.glb';
 
 /**
  * Orientation calibration in radians if the exported .glb does not face +Z
@@ -23,7 +23,7 @@ interface MoodMotionState {
   scaleX: number;
   scaleY: number;
   moodTime: number;
-  lastMood: AthenaMood;
+  lastMood: ClayMood;
   // Interactive 360° drag-to-spin orbit state with momentum + gentle spring return
   dragging: boolean;
   dragYaw: number;
@@ -35,7 +35,7 @@ interface MoodMotionState {
 interface GlbSubscriber {
   canvas: HTMLCanvasElement;
   ctx: CanvasRenderingContext2D;
-  mood: AthenaMood;
+  mood: ClayMood;
   framing: 'bust' | 'full';
   interactive: boolean;
   state: MoodMotionState;
@@ -64,7 +64,7 @@ function damp(cur: number, target: number, lambda: number, dt: number): number {
   return cur + (target - cur) * (1 - Math.exp(-lambda * dt));
 }
 
-const CLIP_MATCHERS: Record<AthenaMood, RegExp> = {
+const CLIP_MATCHERS: Record<ClayMood, RegExp> = {
   idle: /idle|breath|float|rest|stand/i,
   wave: /wave|greet|hello|hi/i,
   cheer: /cheer|happy|jump|celebrat|joy|win/i,
@@ -76,8 +76,8 @@ const CLIP_MATCHERS: Record<AthenaMood, RegExp> = {
 const RENDER_SIZE = 288;
 
 /**
- * Single-context shared WebGL engine for rendering `web/public/athena/athena.glb`
- * at 60fps across all live Athena portals (ModeRail + AI screen hero).
+ * Single-context shared WebGL engine for rendering `web/public/clay/clay.glb`
+ * at 60fps across all live Clay portals (ModeRail + AI screen hero).
  *
  * Supports BOTH:
  * - Static PBR .glb models (from Tripo3D / Meshy / Rodin): auto-centered,
@@ -86,14 +86,14 @@ const RENDER_SIZE = 288;
  * - Rigged/animated .glb models: automatically drives embedded glTF clips via
  *   THREE.AnimationMixer with smooth 250ms crossfade, layered with cursor LookAt.
  */
-class AthenaGlbEngine {
+class ClayGlbEngine {
   private renderer: THREE.WebGLRenderer | null = null;
   private scene: THREE.Scene | null = null;
   private camera: THREE.PerspectiveCamera | null = null;
   private envMap: THREE.Texture | null = null;
   private pivot: THREE.Group | null = null;
   private mixer: THREE.AnimationMixer | null = null;
-  private actions = new Map<AthenaMood, THREE.AnimationAction>();
+  private actions = new Map<ClayMood, THREE.AnimationAction>();
   private activeAction: THREE.AnimationAction | null = null;
   private subscribers = new Set<GlbSubscriber>();
   private rafId: number | null = null;
@@ -118,7 +118,7 @@ class AthenaGlbEngine {
 
     // Quick HEAD check so a missing .glb falls back cleanly without noisy loader errors
     try {
-      const head = await fetch(ATHENA_GLB_URL, { method: 'HEAD' });
+      const head = await fetch(CLAY_GLB_URL, { method: 'HEAD' });
       if (!head.ok) return false;
     } catch {
       return false;
@@ -162,7 +162,7 @@ class AthenaGlbEngine {
       camera.lookAt(0, 0.12, 0);
 
       const loader = new GLTFLoader();
-      const gltf = await loader.loadAsync(ATHENA_GLB_URL);
+      const gltf = await loader.loadAsync(CLAY_GLB_URL);
       const model = gltf.scene;
 
       // Auto-normalize the imported model to a predictable portrait height (1.65 units)
@@ -198,7 +198,7 @@ class AthenaGlbEngine {
       if (gltf.animations && gltf.animations.length > 0) {
         const mixer = new THREE.AnimationMixer(model);
         this.mixer = mixer;
-        for (const [mood, regex] of Object.entries(CLIP_MATCHERS) as [AthenaMood, RegExp][]) {
+        for (const [mood, regex] of Object.entries(CLIP_MATCHERS) as [ClayMood, RegExp][]) {
           const clip = gltf.animations.find((c) => regex.test(c.name));
           if (clip) this.actions.set(mood, mixer.clipAction(clip));
         }
@@ -256,7 +256,7 @@ class AthenaGlbEngine {
 
   subscribe(
     canvas: HTMLCanvasElement,
-    opts: { mood: AthenaMood; framing: 'bust' | 'full'; interactive: boolean },
+    opts: { mood: ClayMood; framing: 'bust' | 'full'; interactive: boolean },
   ): (() => void) | null {
     if (!this.ready) return null;
     const ctx = canvas.getContext('2d');
@@ -276,7 +276,7 @@ class AthenaGlbEngine {
     this.renderSubscriber(sub, performance.now() / 1000, 0.016);
 
     // The loop always runs: dragging, hover and click must answer even with reduced motion.
-    // Reduced motion only calms the motion Athena makes on her own (see stepMotion).
+    // Reduced motion only calms the motion Clay makes on its own (see stepMotion).
     this.lastMs = performance.now();
     this.scheduleLoop();
 
@@ -289,7 +289,7 @@ class AthenaGlbEngine {
     };
   }
 
-  updateMood(canvas: HTMLCanvasElement, mood: AthenaMood) {
+  updateMood(canvas: HTMLCanvasElement, mood: ClayMood) {
     for (const sub of this.subscribers) {
       if (sub.canvas !== canvas) continue;
       sub.mood = mood;
@@ -329,7 +329,7 @@ class AthenaGlbEngine {
     }
   }
 
-  private syncMixerAction(mood: AthenaMood) {
+  private syncMixerAction(mood: ClayMood) {
     if (!this.mixer) return;
     const next = this.actions.get(mood) ?? this.actions.get('idle') ?? null;
     if (!next || next === this.activeAction) return;
@@ -464,7 +464,7 @@ class AthenaGlbEngine {
         s.dragVelYaw *= Math.exp(-5.5 * dt);
       }
       if (performance.now() - s.lastReleaseAt > 1100) {
-        // Wrap to nearest full 2π so Athena glides gently forward instead of unwinding
+        // Wrap to nearest full 2π so Clay glides gently forward instead of unwinding
         const twoPi = Math.PI * 2;
         const wrapped = ((s.dragYaw % twoPi) + twoPi * 1.5) % twoPi - Math.PI;
         s.dragYaw = damp(wrapped, 0, 3.8, dt);
@@ -503,4 +503,4 @@ class AthenaGlbEngine {
   }
 }
 
-export const athenaGlbEngine = new AthenaGlbEngine();
+export const clayGlbEngine = new ClayGlbEngine();

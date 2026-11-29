@@ -46,7 +46,7 @@ const RAINBOW = `conic-gradient(${[...ITEM_COLORS.slice(2), ITEM_COLORS[2]].map(
 /**
  * Picks an icon and a colour for a Strategy, Object, Element or status:
  * Clayware's own drawings and the standard set (tinted by the colour above
- * them), an emoji, or a drawing of one's own — an SVG file, or one Athena
+ * them), an emoji, or a drawing of one's own — an SVG file, or one Clay
  * draws from words. Nothing is saved here — `onChange` gets the new look.
  */
 export function IconPicker({ value, onChange, children, defaultIcon, align = 'start' }: {
@@ -218,7 +218,7 @@ function svgProblem(reason: 'empty' | 'invalid' | 'too-large', t: (k: string) =>
   return t('Nothing in this file can be kept as an icon: only shapes are kept.');
 }
 
-/** A drawing of one's own: an SVG file, or drafts Athena draws from words. */
+/** A drawing of one's own: an SVG file, or drafts Clay draws from words. */
 function CustomIcon({ value, onPick }: { value: ItemLook; onPick: (icon: string) => void }) {
   const { t } = useI18n();
   const tone = itemColor(value.color);

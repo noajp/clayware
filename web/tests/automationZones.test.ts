@@ -10,7 +10,7 @@ import {
 import { nextRunOf } from '@/hooks/automationData';
 
 // The Automation builder's zones (design §4.4) are pure projections of
-// the automation row plus the steps Athena follows — in the #837 shape
+// the automation row plus the steps Clay follows — in the #837 shape
 // the automation's own workflow, and the harness body when it still
 // follows one. The claim flow is the archetype: poll mail → classify →
 // ticket into an Object → mark processed.

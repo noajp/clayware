@@ -1,5 +1,5 @@
 // A Space's plan, as the app reads it. The plan itself is kept on the Space
-// row and moves only through the service; the Domain limit and Athena's gate
+// row and moves only through the service; the Domain limit and Clay's gate
 // are enforced there too (supabase/migrations/20270116092000_space_plans.sql,
 // supabase/functions/_shared/plan.ts). What is here only says the same rules
 // on screen, so a person learns the limit before they meet the refusal.
@@ -14,13 +14,13 @@ export interface PlanTerms {
   yenPerMember: number | null;
   /** Domains a Space may hold; null for no limit. */
   domainLimit: number | null;
-  athena: boolean;
+  clay: boolean;
 }
 
 export const PLAN_TERMS: Record<SpacePlan, PlanTerms> = {
-  free: { id: 'free', yenPerMember: 0, domainLimit: 2, athena: false },
-  team: { id: 'team', yenPerMember: 500, domainLimit: null, athena: true },
-  enterprise: { id: 'enterprise', yenPerMember: null, domainLimit: null, athena: true },
+  free: { id: 'free', yenPerMember: 0, domainLimit: 2, clay: false },
+  team: { id: 'team', yenPerMember: 500, domainLimit: null, clay: true },
+  enterprise: { id: 'enterprise', yenPerMember: null, domainLimit: null, clay: true },
 };
 
 /** Pure. A stored value as a plan; anything unknown is read as free, the plan that allows least. */
@@ -34,9 +34,9 @@ export function canAddDomain(plan: SpacePlan, domainCount: number): boolean {
   return limit === null || domainCount < limit;
 }
 
-/** Pure. Whether Athena works in a Space on this plan. */
-export function planHasAthena(plan: SpacePlan): boolean {
-  return PLAN_TERMS[plan].athena;
+/** Pure. Whether Clay works in a Space on this plan. */
+export function planHasClay(plan: SpacePlan): boolean {
+  return PLAN_TERMS[plan].clay;
 }
 
 /** Pure. Whether an error is the server's Domain-limit refusal. */

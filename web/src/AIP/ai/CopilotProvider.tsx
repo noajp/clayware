@@ -5,13 +5,13 @@ import { copilotTitleOf, toKeptMessages, useClaywareCopilot, type CopilotMessage
 import { shouldResetOnArrival, type CopilotArrivalTransition } from './copilotArrival';
 import { useAiConversations } from '@/hooks/useAiConversations';
 import { useActiveSpaceId } from '@/Function/space/activeSpaceStore';
-import type { AthenaMood } from './athena3d/athenaGlbEngine';
+import type { ClayMood } from './clay3d/clayGlbEngine';
 
 // One conversation with the AI across the app: the pop-up and the AI screen
 // are two windows onto it, so expanding the pop-up carries the talk along.
 // Each conversation is kept as a session in the person's folders for the
 // Space (the AI screen's sidebar lists them): a first send makes its row,
-// the engine (Athena) writes its messages as its turns run, and this
+// the engine (Clay) writes its messages as its turns run, and this
 // provider only files it — a title once it has one, and the folder it was
 // started in.
 type Conversation = ReturnType<typeof useClaywareCopilot> & {
@@ -160,13 +160,13 @@ export function useCopilotConversation(): Conversation {
   return conversation;
 }
 
-/** Reads whether Athena is currently streaming a reply; safe outside CopilotProvider. */
+/** Reads whether Clay is currently streaming a reply; safe outside CopilotProvider. */
 export function useCopilotStreaming(): boolean {
   return useContext(CopilotContext)?.streaming ?? false;
 }
 
 /**
- * Derives Athena's live 3D emotional state from the current conversation:
+ * Derives Clay's live 3D emotional state from the current conversation:
  * - working: actively executing tool calls
  * - thinking: streaming / composing a reply
  * - cheer: briefly celebrates for 2.6s right after finishing a reply
@@ -174,7 +174,7 @@ export function useCopilotStreaming(): boolean {
  * - idle: calm living presence
  * Safe outside CopilotProvider (returns 'idle').
  */
-export function useAthenaMood(): AthenaMood {
+export function useClayMood(): ClayMood {
   const ctx = useContext(CopilotContext);
   const streaming = ctx?.streaming ?? false;
   const error = ctx?.error ?? null;

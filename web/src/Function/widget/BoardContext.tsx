@@ -32,7 +32,7 @@ const START_MENU: Record<CanvasStartKind, { label: string; icon: React.ReactNode
 };
 
 /** A canvas started from a choice rather than a blank request: the built-in
- *  apps or charts, each in place at once with no AI, and last, asking Athena
+ *  apps or charts, each in place at once with no AI, and last, asking Clay
  *  for something else. */
 function CanvasStartMenu({ kind, disabled, onPick }: { kind: CanvasStartKind; disabled: boolean; onPick: (start: string | null) => void }) {
   const { t } = useI18n();

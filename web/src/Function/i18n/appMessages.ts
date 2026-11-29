@@ -1079,7 +1079,7 @@ const APP_MESSAGES: Record<string, Row> = {
   'Flow diagram': ['フロー図', '흐름도', 'Schéma du flux', 'Diagrama de flujo'],
   'Definition text': ['定義の本文', '정의 본문', 'Texte de la définition', 'Texto de la definición'],
   'Trigger': ['トリガ', '트리거', 'Déclencheur', 'Activador'],
-  // The Automation builder's three zones (Input → Athena → Output) and
+  // The Automation builder's three zones (Input → Clay → Output) and
   // the blocks the zones project: the trigger and its declared sources
   // on the left, the effects a run's steps carry on the right.
   'Clay': ['Clay', 'Clay', 'Clay', 'Clay'],
@@ -1092,7 +1092,7 @@ const APP_MESSAGES: Record<string, Row> = {
   'Element target': ['起票先', '생성 위치', 'Destination de l’Element', 'Destino del Element'],
   // Structured editing on drafts (Automation builder PR4): the
   // builder's Edit entry, its draft save/publish acts, the section
-  // editors, and the Build-with-Athena door.
+  // editors, and the Build-with-Clay door.
   'Build with Clay': ['Clay と組み立てる', 'Clay와 함께 만들기', 'Construire avec Clay', 'Construir con Clay'],
   'From the Automation builder': ['自動化ビルダーから', '자동화 빌더에서', 'Depuis le constructeur d’automatisations', 'Desde el constructor de automatizaciones'],
   'Start the draft': ['起草を始める', '초안 시작하기', 'Commencer le brouillon', 'Iniciar el borrador'],

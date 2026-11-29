@@ -404,7 +404,7 @@ export async function revisePromotionDraftBody(draft: PromotionDraft, body: stri
 
 /** The drafting-stage sibling (Automation builder design §5.2): the
  *  same guarded revision write, from `drafting` — the builder
- *  revises what Athena is drafting (a builder draft's seed, or an
+ *  revises what Clay is drafting (a builder draft's seed, or an
  *  update draft's body while it is still being drafted). Same shape,
  *  same clearing semantics, same 'revised' event, in a single
  *  statement guarded on the status read: body, the (unchanged)

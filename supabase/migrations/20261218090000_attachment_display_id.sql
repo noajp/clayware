@@ -1,7 +1,7 @@
 -- A found file names its Element quotably: space_attachments and
 -- search_attachments both gain the host Element's display_id
 -- (ELE_OBJ-017), so a search result — ⌘K's line, the Files pane's
--- "where it is attached", Athena's searchFiles — cites the id a person
+-- "where it is attached", Clay's searchFiles — cites the id a person
 -- would quote, not only the Element's title. One column wider on the
 -- one search path; the matching itself is untouched, and the column
 -- rides at the end of each projection so existing readers keep their

@@ -1078,7 +1078,7 @@ function StrategyDetailView({
           // Strategy's element set (StrategyEvaluationPanel).
           <div className={PAGE_FRAME}>
             {/* Gap first: whether the work still matches the Strategy, read
-                from its links and, when asked, by Athena (StrategyGapPanel).
+                from its links and, when asked, by Clay (StrategyGapPanel).
                 The run records' numbers follow. */}
             <div className="space-y-8">
               <StrategyGapPanel strategyId={strategy.id} strategyName={strategy.name} strategyUpdatedAt={strategy.updated_at ?? null}

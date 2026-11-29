@@ -532,11 +532,11 @@ function WorkspaceContent({
   // The ModeRail: a place opens on its first screen; the place already open
   // keeps whatever is open in it. Unlike a sidebar row it leaves the phone's
   // drawer open, so the place's list can be chosen from next.
-  // Athena (the Agent's chat) and Inbox are whole screens: their own list
+  // Clay (the Agent's chat) and Inbox are whole screens: their own list
   // stands where the sidebar would.
   const sidebarless = activeTab.activeView === 'ai' || activeTab.activeView === 'inbox';
   const handleRailSelect = (section: RailSection) => {
-    // Athena opens the Agent's chat in one press, even from its own place
+    // Clay opens the Agent's chat in one press, even from its own place
     // (Inbox, My Elements, Calendar).
     if (section === 'assistant') { if (activeTab.activeView !== 'ai') setActiveView('ai'); return; }
     if (section === 'inbox') { if (activeTab.activeView !== 'inbox') setActiveView('inbox'); return; }

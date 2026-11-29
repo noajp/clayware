@@ -1,11 +1,11 @@
-"""Builds web/public/athena/athena.glb (the crowned ghost) in Blender, and the two still
+"""Builds web/public/clay/clay.glb (the crowned ghost) in Blender, and the two still
 images shown while the model cannot be drawn (still-bust.png, still-full.png).
 
 Run:  /Applications/Blender.app/Contents/MacOS/Blender --background --factory-startup \
-        --python web/scripts/athena-glb/build.py -- [--out PATH] [--render DIR]
+        --python web/scripts/clay-glb/build.py -- [--out PATH] [--render DIR]
 
 Blender is Z-up and the character faces -Y; the glTF exporter turns that into
-Y-up facing +Z, which is what athenaGlbEngine's camera looks at.
+Y-up facing +Z, which is what clayGlbEngine's camera looks at.
 """
 import math
 import os
@@ -24,7 +24,7 @@ def arg(name, default=None):
 
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-OUT = arg('--out', os.path.normpath(os.path.join(HERE, '../../public/athena/athena.glb')))
+OUT = arg('--out', os.path.normpath(os.path.join(HERE, '../../public/clay/clay.glb')))
 RENDER_DIR = arg('--render')
 
 # ---------------------------------------------------------------- scene reset
@@ -509,8 +509,8 @@ for o in [o for o in bpy.data.objects if o.type == 'MESH']:
 
 # ---------------------------------------------------------------- rig
 bpy.ops.object.select_all(action='DESELECT')
-arm_data = bpy.data.armatures.new('AthenaRig')
-rig = link(bpy.data.objects.new('Athena', arm_data))
+arm_data = bpy.data.armatures.new('ClayRig')
+rig = link(bpy.data.objects.new('Clay', arm_data))
 bpy.context.view_layer.objects.active = rig
 bpy.ops.object.mode_set(mode='EDIT')
 
@@ -702,7 +702,7 @@ def aim(location, target):
 
 
 # ---------------------------------------------------------------- stills
-# The picture the app shows when the .glb cannot be drawn, framed exactly as athenaGlbEngine
+# The picture the app shows when the .glb cannot be drawn, framed exactly as clayGlbEngine
 # frames it: the model scaled to 1.65 units and centred, a 26 degree camera, the same two views.
 bpy.context.view_layer.update()
 _corners = [o.matrix_world @ Vector(c) for o in bpy.data.objects if o.type == 'MESH' for c in o.bound_box]

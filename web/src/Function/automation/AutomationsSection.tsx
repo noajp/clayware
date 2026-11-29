@@ -59,12 +59,12 @@ function cronProblem(cron: string): string | null {
 }
 
 /** The Automations, one row each; a row opens the automation in the
- *  builder, with its Input / Athena / Output zones. */
+ *  builder, with its Input / Clay / Output zones. */
 export function AutomationsSection({ spaceId, creating, onCreatingChange, builderCreating, onBuilderCreatingChange, openId, onOpen, onOpenElement }: {
   spaceId: string | null;
   creating: boolean;
   onCreatingChange: (creating: boolean) => void;
-  /** The "Build with Athena" door is open: a builder draft form
+  /** The "Build with Clay" door is open: a builder draft form
    *  (PR4), beside the direct-bind form the `creating` door opens. */
   builderCreating: boolean;
   onBuilderCreatingChange: (creating: boolean) => void;
@@ -249,7 +249,7 @@ function NewAutomation({ spaceId, objects, sources, onCancel, onCreated }: {
 }
 
 /**
- * The "Build with Athena" door (Automation builder design §5.4,
+ * The "Build with Clay" door (Automation builder design §5.4,
  * PR4): the second way a new automation begins. The picks here —
  * a name, the Object its Elements land in, a schedule — seed a
  * promotion draft (source_kind 'builder', body skeleton + binding

@@ -1,4 +1,4 @@
--- Approval modes: a Space chooses how Athena's writes are held —
+-- Approval modes: a Space chooses how Clay's writes are held —
 --
 --   activity_spaces.approval_mode  the Space's policy layer ('auto' —
 --                   only a critical call asks, today's meaning exactly;

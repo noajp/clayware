@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-// The heartbeat's place in Athena's dispatch table (run-agent/dispatch.ts):
+// The heartbeat's place in Clay's dispatch table (run-agent/dispatch.ts):
 // the run with no subject column, whose subject is its Space. These pins
 // hold what the design fixes — a subject always outranks the mode, a
 // heartbeat takes no words and no decisions, and the only claim a fresh

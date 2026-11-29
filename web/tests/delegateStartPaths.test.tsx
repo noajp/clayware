@@ -46,7 +46,7 @@ vi.mock('@/hooks/elementData', () => ({
 afterEach(cleanup);
 
 const element = { id: 'el-1', object_id: null, title: 'Smoke', status: 'todo', labels: [], assignees: [] } as unknown as ElementWithDetails;
-const aiWorker = { id: 'w-ai', name: 'Athena', type: 'ai_agent', user_id: null } as unknown as Worker;
+const aiWorker = { id: 'w-ai', name: 'Clay', type: 'ai_agent', user_id: null } as unknown as Worker;
 
 function renderMenu(onDelegateToAi: () => void) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });

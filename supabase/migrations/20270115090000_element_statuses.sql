@@ -4,7 +4,7 @@
 -- rule goes by. A Space can add statuses of its own under a stage
 -- (work_statuses, scope 'element'); `status_id` names the one an Element
 -- stands in, or is null for the stage's own. The two are kept in step here,
--- so no writer — the app, Athena, the API — can leave them disagreeing:
+-- so no writer — the app, Clay, the API — can leave them disagreeing:
 -- a status brings its stage with it, and a stage changed on its own lets go
 -- of a status of another stage.
 --
