@@ -98,6 +98,8 @@ export interface MailFile {
   attachmentId?: string;
   /** base64url data carried in the message itself (a small attachment). */
   data?: string;
+  /** A picture shown inside the mail rather than attached to it. */
+  inline?: boolean;
 }
 
 export interface MailView {
@@ -143,7 +145,7 @@ export function mailView(message: { id?: string; payload?: GmailPart }): MailVie
     const inline = mime.startsWith("image/") && (/^\s*inline/i.test(partHeader("content-disposition")) || !!partHeader("content-id"));
     if (p.filename) {
       const kind = fileKind(mime, p.filename);
-      if (kind && !inline) files.push({ name: p.filename.slice(0, 200), mime, kind, size: Number(p.body?.size ?? 0), attachmentId: p.body?.attachmentId, data: p.body?.data });
+      if (kind) files.push({ name: p.filename.slice(0, 200), mime, kind, size: Number(p.body?.size ?? 0), attachmentId: p.body?.attachmentId, data: p.body?.data, ...(inline ? { inline } : {}) });
     } else if (mime === "text/plain" && text === null && p.body?.data) {
       text = decode(p.body.data);
     } else if (mime === "text/html" && html === null && p.body?.data) {
@@ -179,7 +181,10 @@ export function htmlText(html: string): string {
 export function mailPicks(view: MailView, t: IntakeTrigger): { files: MailFile[]; text: string | null } {
   const want = t.attachment;
   if (want === "body") return { files: [], text: view.text?.trim() ? view.text : null };
-  const files = want === undefined || want === "any" ? view.files : view.files.filter((f) => f.kind === want);
+  // A picture shown inside the mail is read only by an intake that reads
+  // pictures (a photo of a receipt pasted into the mail); otherwise it is a
+  // logo or a signature.
+  const files = want === undefined || want === "any" ? view.files.filter((f) => !f.inline) : view.files.filter((f) => f.kind === want);
   if (files.length) return { files, text: null };
   // With no part named, a mail with nothing attached is read as its text.
   return { files: [], text: want === undefined && view.text?.trim() ? view.text : null };

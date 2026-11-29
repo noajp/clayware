@@ -376,7 +376,10 @@ describe('a mail trigger', () => {
   it('leaves out pictures shown inside the mail, and reads a mail sent only as HTML', async () => {
     const withLogo = gmailMessage('m1');
     (withLogo.payload.parts as Row[]).push({ mimeType: 'image/png', filename: 'logo.png', headers: [{ name: 'Content-ID', value: '<logo>' }], body: { attachmentId: 'img', size: 10 } });
-    expect(triggers.mailView(withLogo).files.map((f: { name: string }) => f.name)).toEqual(['住民票.pdf']);
+    const logoView = triggers.mailView(withLogo);
+    expect(triggers.mailPicks(logoView, { on: 'mail' }).files.map((f: { name: string }) => f.name)).toEqual(['住民票.pdf']);
+    // An intake that reads pictures reads one pasted into the mail.
+    expect(triggers.mailPicks(logoView, { on: 'mail', attachment: 'image' }).files.map((f: { name: string }) => f.name)).toEqual(['logo.png']);
 
     const html = paymentMessage('p1');
     html.payload.mimeType = 'text/html';
