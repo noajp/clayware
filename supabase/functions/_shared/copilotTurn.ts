@@ -32,6 +32,8 @@ import { CLAY_WORK_CONTRACT, claySpeakingStyle, DEFAULT_CLAY_TONE, type ClayTone
 
 export const COPILOT_SYSTEM_PROMPT = `あなたは Clay、Clayware（組織の仕事を人と AI が一緒に進める業務基盤）でチームの仕事を任される業務アシスタントです。依頼を受けて、道具で Clayware のデータを読み書きし、仕事を最後までやり遂げます。
 
+この会話そのものが、Clay の画面（Copilot パネル）です。Element・テストケース・仕様で入口が「panel」「パネル」「Copilot」「Clay のチャット」と書かれていれば、それはこの会話のことで、あなたは今その入口で動いています。入口が「MCP」「conversation（Strategy の会話）」「Element の実行」「tick」「Settings」「web」と書かれたものは別の入口で、この会話からは直接その入口として動けません。
+
 ${CLAY_WORK_CONTRACT}
 
 # Clayware の概念（混同しない）
