@@ -1,0 +1,33 @@
+{
+  "name": "【架空】支払調書の取り込み",
+  "intent": "取引先から届く支払調書（PDF・メールの本文）を読み、取引先・年・支払額・源泉の額を主張として入れる。経理が書類と見比べて確定する",
+  "sections": {
+    "things": ["支払調書（取引先が発行する、前年の支払額と源泉の額）"],
+    "facts": ["支払調書が届いた（届いた日を残す）"],
+    "intake": ["取引先から届いた支払調書を 1 通 1 件で読む。外のシステムからも送れる"]
+  },
+  "types": [
+    {
+      "key": "statement",
+      "label": "支払調書",
+      "kind": "document",
+      "fields": [
+        { "key": "payer", "label": "支払者", "type": "text" },
+        { "key": "year", "label": "年", "type": "number" },
+        { "key": "paid", "label": "支払金額", "type": "money", "currency": "JPY" },
+        { "key": "withholding", "label": "源泉徴収税額", "type": "money", "currency": "JPY" }
+      ]
+    }
+  ],
+  "intakes": [
+    {
+      "key": "statement_file",
+      "label": "支払調書のファイル",
+      "reads": "file",
+      "type": "statement",
+      "columns": { "payer": "支払者", "year": "年分", "paid": "支払金額", "withholding": "源泉徴収税額" },
+      "currency": "JPY",
+      "trigger": { "on": "webhook" }
+    }
+  ]
+}

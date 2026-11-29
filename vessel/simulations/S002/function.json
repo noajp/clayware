@@ -1,0 +1,137 @@
+{
+  "name": "【架空】請求と入金消込",
+  "differences": "法人の取引先は源泉所得税を差し引いて払う。振込手数料の負担は取引先ごとの取り決め。依頼人名が取引先名と違う入金がある",
+  "intent": "代表が承認した請求を発行し、ネットバンキングの入金明細と突き合わせて、経理が売掛を消し込む。差額と源泉の年の合計を確かめる",
+  "sections": {
+    "things": [
+      "取引先（源泉の対象か、振込手数料の負担、振込依頼人名の別名を持つ）",
+      "支払調書（取引先から 1 月に届く、前年の支払額と源泉の額）"
+    ],
+    "commitments": [
+      "請求（税抜の額・消費税・源泉・差引の請求額、発行日と期日）"
+    ],
+    "facts": [
+      "入金（ネットバンキングの明細の 1 行。日付・振込依頼人名・金額・残高）",
+      "消し込み（どの入金をどの請求にいくら当てたか。手数料として消した額、代表が容認した差額）"
+    ],
+    "matches": [
+      "1 件の入金を複数の請求に、1 件の請求を複数の入金に、一部の額で当てる",
+      "手数料を当方が持つ取引先で、不足が許容幅の中なら手数料として消し込む。それ以外の差はずれとして代表が判断する"
+    ],
+    "norms": [
+      "消費税は税抜の額の 10%、1 円未満は切り捨て",
+      "源泉は税抜の額のうち 100 万円までが 10.21%、超えた部分が 20.42%、1 円未満は切り捨て。源泉の対象でない取引先は 0",
+      "差引の請求額は 税抜 + 消費税 − 源泉",
+      "差額の許容幅は、手数料を当方が持つ取引先で 880 円、先方が持つ取引先で 0 円"
+    ],
+    "time": [
+      "請求は月末締め、期日は翌月末",
+      "支払調書は 1 月に前年分が届き、源泉の年の合計と比べる"
+    ],
+    "intake": [
+      "ネットバンキングの入出金明細の CSV（日付・振込依頼人名・金額・残高）。同じ行は一度だけ入れる",
+      "支払調書の額（取引先と年と源泉の額）"
+    ],
+    "approvals": [
+      "請求の発行は代表が承認する",
+      "入金の取引先の確定は、依頼人名が別名にあれば経理、なければ代表",
+      "消し込みの確定は経理。許容幅を超える差額の容認は代表"
+    ]
+  },
+  "types": [
+    {
+      "key": "client",
+      "label": "取引先",
+      "kind": "party",
+      "fields": [
+        { "key": "name", "label": "取引先名", "type": "text" },
+        { "key": "withholding_target", "label": "源泉の対象", "type": "boolean" },
+        { "key": "fee_bearer", "label": "振込手数料の負担", "type": "choice", "options": ["当方", "先方"] },
+        { "key": "payer_alias", "label": "振込依頼人名の別名", "type": "text" }
+      ]
+    },
+    {
+      "key": "invoice",
+      "label": "請求",
+      "kind": "commitment",
+      "fields": [
+        { "key": "number", "label": "請求番号", "type": "text" },
+        { "key": "client", "label": "取引先", "type": "ref", "ref": "client" },
+        { "key": "net", "label": "税抜の額", "type": "money", "currency": "JPY" },
+        { "key": "tax", "label": "消費税", "type": "money", "currency": "JPY" },
+        { "key": "withholding", "label": "源泉", "type": "money", "currency": "JPY" },
+        { "key": "billed", "label": "差引の請求額", "type": "money", "currency": "JPY" },
+        { "key": "issued_on", "label": "発行日", "type": "date" },
+        { "key": "due_on", "label": "期日", "type": "date" }
+      ]
+    },
+    {
+      "key": "deposit",
+      "label": "入金",
+      "kind": "fact",
+      "fields": [
+        { "key": "date", "label": "日付", "type": "date" },
+        { "key": "payer_name", "label": "振込依頼人名", "type": "text" },
+        { "key": "amount", "label": "金額", "type": "money", "currency": "JPY" },
+        { "key": "balance", "label": "残高", "type": "money", "currency": "JPY" },
+        { "key": "client", "label": "取引先", "type": "ref", "ref": "client" }
+      ]
+    },
+    {
+      "key": "allocation",
+      "label": "消し込み",
+      "kind": "fact",
+      "fields": [
+        { "key": "deposit", "label": "入金", "type": "ref", "ref": "deposit" },
+        { "key": "invoice", "label": "請求", "type": "ref", "ref": "invoice" },
+        { "key": "amount", "label": "当てた額", "type": "money", "currency": "JPY" },
+        { "key": "kind", "label": "区分", "type": "choice", "options": ["入金", "手数料", "容認"] }
+      ]
+    },
+    {
+      "key": "withholding_statement",
+      "label": "支払調書",
+      "kind": "document",
+      "fields": [
+        { "key": "client", "label": "取引先", "type": "ref", "ref": "client" },
+        { "key": "year", "label": "年", "type": "number" },
+        { "key": "withholding", "label": "源泉の額", "type": "money", "currency": "JPY" }
+      ]
+    }
+  ],
+  "norms": [
+    { "key": "consumption_tax_rate", "label": "消費税率", "value": { "amount": "0.10" }, "valid_from": "2019-10-01", "version": 1 },
+    { "key": "withholding_rate_low", "label": "源泉の率（100 万円まで）", "value": { "amount": "0.1021" }, "valid_from": "2013-01-01", "valid_to": "2037-12-31", "version": 1 },
+    { "key": "withholding_rate_high", "label": "源泉の率（100 万円を超えた部分）", "value": { "amount": "0.2042" }, "valid_from": "2013-01-01", "valid_to": "2037-12-31", "version": 1 },
+    { "key": "withholding_threshold", "label": "源泉の率が変わる額", "value": { "amount": "1000000", "currency": "JPY" }, "valid_from": "2013-01-01", "version": 1 },
+    { "key": "fee_tolerance_ours", "label": "差額の許容幅（手数料を当方が持つ）", "value": { "amount": "880", "currency": "JPY" }, "valid_from": "2026-01-01", "version": 1 },
+    { "key": "fee_tolerance_theirs", "label": "差額の許容幅（手数料を先方が持つ）", "value": { "amount": "0", "currency": "JPY" }, "valid_from": "2026-01-01", "version": 1 },
+    { "key": "tax_amount", "label": "消費税の計算", "on": "invoice", "expr": "tax == net * consumption_tax_rate", "valid_from": "2019-10-01", "version": 1 },
+    { "key": "billed_amount", "label": "差引の請求額の計算", "on": "invoice", "expr": "billed == net + tax - withholding", "valid_from": "2013-01-01", "version": 1 }
+  ],
+  "intakes": [
+    {
+      "key": "bank_csv",
+      "label": "ネットバンキングの入出金明細",
+      "type": "deposit",
+      "columns": { "date": "日付", "payer_name": "振込依頼人名", "amount": "金額", "balance": "残高" },
+      "row_key": ["date", "payer_name", "amount", "balance"],
+      "occurred": "date",
+      "currency": "JPY",
+      "date_format": "yyyy-MM-dd"
+    },
+    {
+      "key": "withholding_statements",
+      "label": "支払調書の額",
+      "type": "withholding_statement",
+      "columns": { "client": "取引先", "year": "年", "withholding": "源泉の額" },
+      "row_key": ["client", "year"],
+      "currency": "JPY"
+    }
+  ],
+  "approvals": [
+    { "key": "invoice_issue", "label": "請求の発行", "type": "invoice", "steps": [ { "label": "代表", "role": "owner" } ] },
+    { "key": "deposit_client", "label": "入金の取引先の確定", "type": "deposit", "steps": [ { "label": "経理", "role": "member" } ] },
+    { "key": "allocation_confirm", "label": "消し込みの確定", "type": "allocation", "steps": [ { "label": "経理", "role": "member" } ] }
+  ]
+}
