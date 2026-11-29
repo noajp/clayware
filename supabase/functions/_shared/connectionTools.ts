@@ -4,6 +4,7 @@ import { resolveConnectionProposal } from "./connectProposal.ts";
 import { CONNECTOR_PRESET_NAMES, connectorNeeds, foldConnectorName, type ConnectorNeed } from "./connectorNeeds.ts";
 import { buildConnectorPresetRow, connectorPresetForName } from "./connectorPresets.ts";
 import { ensureIntegrationCredentialRequest, type CaptureIntegrationRow } from "./credentialRequests.ts";
+import { startIntegrationDraft } from "./draftStart.ts";
 
 // Connection tools — reading a Space's connections, and starting one.
 //
@@ -28,7 +29,18 @@ import { ensureIntegrationCredentialRequest, type CaptureIntegrationRow } from "
 // A caller who is not the Space's owner gets the judgement and
 // nothing else — rows are the owner's to write (RLS says so too).
 // A name no preset knows builds nothing and answers needsDraft: the
-// drafting route (P-03) is where unknown services are made.
+// drafting route is where unknown services are made.
+//
+// The draft tools (P-03) are that route's door. The drafting
+// machinery — the record, its state machine, the command tests, the
+// tested content a draft is frozen by — already exists; what was
+// missing was a start outside the web. startConnectionDraft runs
+// the shared starter (draftStart.ts, the server twin of the web's
+// createDraft) and answers with the draft's id and state; listing
+// reads the same records back as summaries — never the test rounds'
+// raw evidence, which belongs to the review surface. Activation is
+// deliberately not here: activate_integration_draft stays the
+// owner's RPC, the same boundary as a sign-in's /finish.
 //
 // The handlers never touch Vault secrets. The one service-role use
 // is the credential-request creators, which take that client by
@@ -65,6 +77,36 @@ export const CONNECTION_TOOLS: ToolDef[] = [
         spaceId: { type: "string", description: "Space（activity_space）UUID。省略時は入口の文脈の Space" },
       },
       required: ["names", "waitingFor"],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "listConnectionDrafts",
+    description:
+      "Space の接続の下書き（AI が起草中の接続定義）の一覧を要約で返す。draftId を渡すとその下書き1件の要約を返す。テスト結果の生証拠は返さない（レビュー画面で見るもの）。下書きは秘密を持たない。",
+    input_schema: {
+      type: "object",
+      properties: {
+        spaceId: { type: "string", description: "Space（activity_space）UUID。省略時は入口の文脈の Space" },
+        draftId: { type: "string", description: "下書きの UUID。渡すとその1件だけを返す" },
+      },
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "startConnectionDraft",
+    description:
+      "プリセットにもディレクトリにも無いサービスについて、AI に接続定義の起草を開始させる。公式ドキュメントを読み、定義を作り、テストするところまでが起草ランの仕事で、有効化（実際に接続すること）は owner がレビューして行う — この道具は有効化しない。同じ Space＋名前で open な下書きが既にある場合は作らず、その下書きを返す（収束）。open 数の上限に達していたら理由を返して作らない。",
+    input_schema: {
+      type: "object",
+      properties: {
+        name: { type: "string", description: "繋ぎたいサービスの名前" },
+        purpose: { type: "string", description: "何のために繋ぐか（その接続を待っている仕事）" },
+        docsUrl: { type: "string", description: "仕様・公式ドキュメントの URL（任意）" },
+        spaceId: { type: "string", description: "Space（activity_space）UUID。省略時は入口の文脈の Space" },
+        targetIntegrationId: { type: "string", description: "既存接続の更新下書きにする場合、その接続の UUID（任意）" },
+      },
+      required: ["name", "purpose"],
       additionalProperties: false,
     },
   },
@@ -256,7 +298,7 @@ async function credentialRequestClient(): Promise<SupabaseClient | null> {
   const url = Deno.env.get("SUPABASE_URL");
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
   if (!url || !serviceKey) return null;
-  const { createClient } = await import("https://esm.sh/@supabase/supabase-js@2");
+  const { createClient } = await import("https://esm.sh/@supabase/supabase-js@2.86.2");
   return createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
 }
 
@@ -478,18 +520,144 @@ async function proposeConnection(
   return { ok: true, data: { spaceId, waitingFor, results }, meta: { rows: results.length } };
 }
 
+// ── connection drafts ─────────────────────────────────────────────────────
+
+const DRAFT_LIST_COLUMNS =
+  "id, name, kind, status, awaiting_question, failure_class, required_commands, dropped_commands, " +
+  "materialized_integration_id, activated_integration_id, expires_at, created_at, updated_at";
+
+interface DraftListRow {
+  id: string;
+  name: string;
+  kind: string;
+  status: string;
+  awaiting_question: string | null;
+  failure_class: string | null;
+  required_commands: unknown;
+  dropped_commands: unknown;
+  materialized_integration_id: string | null;
+  activated_integration_id: string | null;
+  expires_at: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+/** A draft as the tools show it: the state and what it waits on,
+ *  never the test rounds' raw evidence (the review surface's). */
+function draftSummary(row: DraftListRow) {
+  return {
+    id: row.id,
+    name: row.name,
+    kind: row.kind,
+    status: row.status,
+    awaitingQuestion: row.awaiting_question,
+    failureClass: row.failure_class,
+    requiredCommands: Array.isArray(row.required_commands) ? row.required_commands : [],
+    droppedCommands: Array.isArray(row.dropped_commands) ? row.dropped_commands : [],
+    materialized: row.materialized_integration_id != null,
+    activated: row.activated_integration_id != null,
+    expiresAt: row.expires_at,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  };
+}
+
+async function listConnectionDrafts(
+  db: SupabaseClient,
+  input: Record<string, unknown>,
+  ambientSpaceId: string | null,
+): Promise<ToolResult> {
+  const draftId = typeof input.draftId === "string" && input.draftId ? input.draftId : null;
+  if (draftId) {
+    const { data, error } = await db
+      .from("integration_drafts")
+      .select(DRAFT_LIST_COLUMNS)
+      .eq("id", draftId)
+      .maybeSingle();
+    if (error) return { ok: false, error: error.message };
+    if (!data) return { ok: false, error: "その下書きは見つかりません。" };
+    return { ok: true, data: { draft: draftSummary(data as unknown as DraftListRow) }, meta: { rows: 1 } };
+  }
+  const spaceId = (typeof input.spaceId === "string" && input.spaceId) || ambientSpaceId || "";
+  if (!spaceId) return { ok: false, error: "spaceId is required" };
+  const { data, error } = await db
+    .from("integration_drafts")
+    .select(DRAFT_LIST_COLUMNS)
+    .eq("activity_space_id", spaceId)
+    .order("created_at", { ascending: false });
+  if (error) return { ok: false, error: error.message };
+  const rows = (data ?? []) as unknown as DraftListRow[];
+  return { ok: true, data: { spaceId, drafts: rows.map(draftSummary) }, meta: { rows: rows.length } };
+}
+
+async function startConnectionDraft(
+  db: SupabaseClient,
+  input: Record<string, unknown>,
+  actor: BoardActor,
+  ambientSpaceId: string | null,
+  entry: string,
+): Promise<ToolResult> {
+  const spaceId = (typeof input.spaceId === "string" && input.spaceId) || ambientSpaceId || "";
+  if (!spaceId) return { ok: false, error: "spaceId is required" };
+  const name = typeof input.name === "string" ? input.name.trim().slice(0, 120) : "";
+  if (!name) return { ok: false, error: "name is required" };
+  const purpose = typeof input.purpose === "string" ? input.purpose.trim().slice(0, 1000) : "";
+  if (!purpose) return { ok: false, error: "purpose is required" };
+  const docsUrl = typeof input.docsUrl === "string" && input.docsUrl.trim() ? input.docsUrl.trim().slice(0, 1000) : null;
+  const targetIntegrationId = typeof input.targetIntegrationId === "string" && input.targetIntegrationId
+    ? input.targetIntegrationId
+    : null;
+
+  const userId = await callerUserId(db, actor);
+  // The purpose is the work waiting on this connection: it fills
+  // both slots of the request context, as the tool's one ask is
+  // both what the connection is for and what waits on it.
+  const result = await startIntegrationDraft(db, spaceId, userId, {
+    name, purpose, docsUrl, entry, waitingFor: purpose, targetIntegrationId,
+  });
+  if (result.kind === "refused") {
+    return { ok: true, data: { spaceId, status: "refused", name, reason: result.reason }, meta: { rows: 0 } };
+  }
+  if (result.kind === "existing") {
+    return {
+      ok: true,
+      data: {
+        spaceId, status: "alreadyOpen", name,
+        draftId: result.draft.id, draftStatus: result.draft.status,
+        note: "同じ名前の下書きが既に open です。新しい下書きは作りませんでした。",
+      },
+      meta: { rows: 1 },
+    };
+  }
+  return {
+    ok: true,
+    data: {
+      spaceId, status: "created", name,
+      draftId: result.draft.id, draftStatus: result.draft.status,
+      runId: result.runId, runStarted: result.runStarted,
+      ...(result.note ? { note: result.note } : {}),
+    },
+    meta: { rows: 1 },
+  };
+}
+
 export async function runConnectionTool(
   db: SupabaseClient,
   name: string,
   input: Record<string, unknown>,
   actor: BoardActor,
   ambientSpaceId: string | null,
+  entry: string = "external",
 ): Promise<ToolResult> {
   switch (name) {
     case "listConnections":
       return await listConnections(db, input, ambientSpaceId);
     case "proposeConnection":
       return await proposeConnection(db, input, actor, ambientSpaceId);
+    case "listConnectionDrafts":
+      return await listConnectionDrafts(db, input, ambientSpaceId);
+    case "startConnectionDraft":
+      return await startConnectionDraft(db, input, actor, ambientSpaceId, entry);
     default:
       return { ok: false, error: `Unknown tool: ${name}` };
   }
