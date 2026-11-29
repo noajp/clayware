@@ -127,7 +127,7 @@ function StrategyRunSettings() {
                       ]} />
                   );
                 })()}
-                <div role="radiogroup" aria-label={t('When an AI finishes')} className="flex shrink-0 items-center gap-0.5 rounded-md bg-muted/40 p-0.5">
+                <div role="radiogroup" aria-label={t('When an AI finishes')} className="flex shrink-0 items-center gap-0.5 rounded-md bg-muted/40 p-0.5 max-md:max-w-full max-md:shrink max-md:flex-wrap">
                   {CHOICES.map((c) => {
                     const on = (s.delegation ?? 'manual') === c.value;
                     return (

@@ -28,6 +28,7 @@ import {
   useActiveSettingsSection, useSettingsRevealNonce,
   type SettingsNavItem,
 } from './settingsNav';
+import { SidebarReveal } from '@/Function/shared/SidebarReveal';
 import { useUserPreferences, type UserPreferences } from './useUserPreferences';
 import { LanguageSelect } from '@/Function/i18n/LanguageSelect';
 import { SettingsIsland, SettingRow, SelectRow, SegmentedRow, SegmentedControl, ToggleRow } from './SettingsControls';
@@ -97,7 +98,7 @@ export function SettingsView() {
   const item = SETTINGS_ITEMS[section] ?? SETTINGS_NAV[0].items[0];
   return (
     <div ref={scrollRef} className="h-full overflow-y-auto bg-card">
-      <div className={`mx-auto px-10 py-10 ${item.id === 'automation' ? 'max-w-6xl' : 'max-w-3xl'}`}>
+      <div className={`mx-auto px-10 py-10 max-md:px-4 max-md:py-4 ${item.id === 'automation' ? 'max-w-6xl' : 'max-w-3xl'}`}>
         <AreaShell key={item.id} item={item} description={AREA_DESCRIPTIONS[item.id]}>
           {renderArea(item)}
         </AreaShell>
@@ -122,6 +123,9 @@ function AreaShell({
   return (
     <section data-settings-area={item.id} aria-label={title}>
       <div className="mb-6">
+        {/* Settings has no title bar: on a phone, or with the sidebar closed,
+            the way back to the sidebar sits above the page's name. */}
+        <div className="mb-3 empty:hidden"><SidebarReveal /></div>
         <div className="flex items-center gap-2.5">
           <span className="flex size-8 shrink-0 items-center justify-center rounded-[8px] border border-[var(--border-subtle)] bg-[var(--surface-muted)]/80 text-foreground/85">
             <Icon size={16} />

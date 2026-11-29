@@ -237,13 +237,17 @@ export function NotebookSurface({ visible, navigation, onNavigate, onViewChange,
             <div className="flex-1 flex overflow-hidden bg-card">
               {/* Left to right: the notebook's Sections, the active Section's
                   pages, the editor. */}
-              <SectionsPane
-                activeFolderId={resolvedFolderId}
-                activeSectionId={navigation.noteSectionId ?? null}
-                activeFileId={selectedFileId}
-                onNavigate={onNavigate}
-                onViewChange={(view) => onViewChange?.(view)}
-              />
+              {/* On a phone the Sections go with the page list: both close
+                  when a page opens, and come back with the list. */}
+              <div className={`flex shrink-0 ${filesPaneOpen ? '' : 'max-md:hidden'}`}>
+                <SectionsPane
+                  activeFolderId={resolvedFolderId}
+                  activeSectionId={navigation.noteSectionId ?? null}
+                  activeFileId={selectedFileId}
+                  onNavigate={onNavigate}
+                  onViewChange={(view) => onViewChange?.(view)}
+                />
+              </div>
               {filesPaneOpen && (
                 <FilesPane
                   title={activeSectionName ?? folderDisplayName(nodes, resolvedFolderId)}
@@ -254,7 +258,7 @@ export function NotebookSurface({ visible, navigation, onNavigate, onViewChange,
                     // Phones can't fit the list + editor side by side, so the
                     // two panes are mutually exclusive there: opening a file
                     // collapses the list to hand the editor the full width.
-                    if (typeof window !== 'undefined' && window.innerWidth < 640) {
+                    if (typeof window !== 'undefined' && window.innerWidth < 768) {
                       setFilesPaneOpen(false);
                     }
                   }}
@@ -264,9 +268,9 @@ export function NotebookSurface({ visible, navigation, onNavigate, onViewChange,
                 />
               )}
               {/* When the list is open on a phone it owns the whole row; hide
-                  the editor pane (it reappears once a file is chosen). On ≥sm
+                  the editor pane (it reappears once a file is chosen). On ≥md
                   both always show side by side. */}
-              <div className={`relative flex-1 min-w-0 flex flex-col overflow-hidden ${filesPaneOpen ? 'hidden sm:flex' : 'flex'}`}>
+              <div className={`relative flex-1 min-w-0 flex flex-col overflow-hidden ${filesPaneOpen ? 'max-md:hidden' : ''}`}>
               {selectedFile && (
                 <NoteContentStatus quiet loading={contentLoading} saving={contentSaving} error={contentError} errorKind={errorKind} onRetry={retryContent} />
               )}

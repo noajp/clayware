@@ -51,8 +51,10 @@ export function SettingRow({
   label: string; desc?: string; caption?: string; icon?: React.ReactNode; children: React.ReactNode; flush?: boolean;
 }) {
   return (
-    <div className={`flex items-center justify-between gap-6 py-3 ${flush ? '' : 'px-5'}`}>
-      <div className="flex min-w-0 max-w-xl items-start gap-2.5">
+    // The control wraps under the title when both do not fit on one line
+    // (a phone): the title keeps a readable width instead of a word a line.
+    <div className={`flex flex-wrap items-center justify-between gap-x-6 gap-y-2 py-3 ${flush ? '' : 'px-5 max-md:px-4'}`}>
+      <div className="flex min-w-0 max-w-xl flex-1 basis-48 items-start gap-2.5">
         {icon && (
           <span className="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-[5px] border border-[var(--border-subtle)] bg-[var(--surface-muted)] text-muted-foreground">
             {icon}
@@ -64,7 +66,7 @@ export function SettingRow({
           {caption && <div className="mt-1 text-[11px] text-muted-foreground/80">{caption}</div>}
         </div>
       </div>
-      <div className="shrink-0">{children}</div>
+      <div className="max-w-full shrink-0">{children}</div>
     </div>
   );
 }
