@@ -1,6 +1,6 @@
 'use client';
 
-import { CheckCircle2, Clock, Loader2, MessageSquare, XCircle } from '@/ui/icons';
+import { Bot, CheckCircle2, Clock, Loader2, MessageSquare, XCircle } from '@/ui/icons';
 import { Button } from '@/ui/button';
 import { useI18n } from '@/Function/i18n/I18nProvider';
 import { lineTitle, plainReply, type ClayLine, type ClayRequest, type ClayText } from '@/AIP/ai/clayRequestModel';
@@ -52,7 +52,7 @@ export function ClayRequestView({ request, onChanged, onViewChange }: {
               <p className="mt-2 whitespace-pre-wrap break-words text-[15px] leading-7 text-foreground">{request.asked}</p>
             </div>
             <div className="border-t border-[var(--border-subtle)] px-6 py-5">
-              <p className="text-[12px] font-medium text-foreground">Clay</p>
+              <p className="flex items-center gap-3 text-[12px] font-medium text-foreground"><Bot size={18} />Clay</p>
               <ol className="mt-4 space-y-4">
                 {request.lines.map((line, i) => <Line key={i} line={line} say={say} />)}
                 {request.state === 'working' && (
@@ -66,11 +66,13 @@ export function ClayRequestView({ request, onChanged, onViewChange }: {
                 )}
               </ol>
               {request.waiting.length > 0 && (
-                <div className="mt-5 rounded-[10px] border border-[var(--element-status-review)] px-4 py-4">
-                  <p className="flex items-center gap-2 text-[14px] font-medium text-[var(--element-status-review-text)]">
-                    <Clock size={16} aria-hidden="true" />{t('Waiting on you')}
+                // The box hangs out by its padding and border, so its clock
+                // sits in the same column as the icons above it.
+                <div className="-mx-[13px] mt-5 rounded-[10px] border border-[var(--element-status-review)] px-3 py-3">
+                  <p className="flex items-center gap-3 text-[14px] font-medium text-[var(--element-status-review-text)]">
+                    <Clock size={18} className="shrink-0" aria-hidden="true" />{t('Waiting on you')}
                   </p>
-                  <div className="mt-3 space-y-4">
+                  <div className="mt-3 space-y-4 pl-[30px]">
                     {request.waiting.map((ask) => ask.kind === 'approval'
                       ? <CopilotApprovalInboxCard key={ask.id} actionId={ask.id} />
                       : <QuestionTicketInboxCard key={ask.id} ticketId={ask.id} onAnswered={onChanged} />)}
