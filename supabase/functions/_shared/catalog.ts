@@ -11,6 +11,8 @@ import { MEMORY_TOOLS, runMemoryTool } from "./memoryTools.ts";
 import { CONTEXT_TOOLS, CONTEXT_TOOL_NAMES, runContextTool } from "./contextTools.ts";
 import { SUSTAINMENT_READ_TOOLS, SUSTAINMENT_TOOLS, runSustainmentTool } from "./sustainmentTools.ts";
 import { CONNECTION_TOOLS, runConnectionTool } from "./connectionTools.ts";
+import { NOTE_WRITE_TOOLS, NOTE_WRITE_TOOL_NAMES, runNoteTool } from "./noteTools.ts";
+import { DOMAIN_TOOLS, ORG_TOOL_NAMES, VISION_TOOLS, runOrgTool } from "./orgTools.ts";
 import { bindSpaceInput } from "./spaceScope.ts";
 import type { RunToolDef } from "./toolLoading.ts";
 
@@ -50,12 +52,17 @@ function entries(defs: ToolDef[], area: ToolArea): CatalogTool[] {
 export const CATALOG: CatalogTool[] = [
   ...entries(STRATEGY_TOOLS, "strategy"),
   ...entries(STRATEGY_WRITE_TOOLS, "strategy"),
+  // Setting up the Space's organisation: a Vision, a Domain (orgTools.ts).
+  ...entries(VISION_TOOLS, "strategy"),
+  ...entries(DOMAIN_TOOLS, "execution"),
   ...entries(MEASURE_TOOLS as ToolDef[], "strategy"),
   ...entries(BOARD_TOOLS, "execution"),
   ...entries(CONTEXT_TOOLS, "execution"),
   ...entries(BATCH_TOOLS, "execution"),
   ...entries(DEPENDENCY_TOOLS, "execution"),
   ...entries(FILE_TOOLS, "files"),
+  // Writing Notes (noteTools.ts); reading them is a context tool.
+  ...entries(NOTE_WRITE_TOOLS, "files"),
   ...entries(HARNESS_TOOLS, "harness"),
   ...entries(HARNESS_WRITE_TOOLS, "harness"),
   // Memory: recall reads in every entry; remember writes durable at a
@@ -271,6 +278,8 @@ export async function runCatalogTool(
     if (name === "createElements") return await runBatchTool(db, input, actor);
     if (DEPENDENCY_TOOL_NAMES.has(name)) return await runDependencyTool(db, name, input);
     if (CONTEXT_TOOL_NAMES.has(name)) return await runContextTool(db, name, input, actor, spaceId);
+    if (NOTE_WRITE_TOOL_NAMES.has(name)) return await runNoteTool(db, name, input, actor.userId);
+    if (ORG_TOOL_NAMES.has(name)) return await runOrgTool(db, name, input, actor.userId);
     if (tool.area === "memory") return await runMemoryTool(db, name, input, actor, spaceId);
     if (name === "tableData" || name === "widgetBoard") return await runWidgetTool(db, name, input);
     switch (tool.area) {

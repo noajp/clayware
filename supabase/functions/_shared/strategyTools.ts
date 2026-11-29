@@ -300,6 +300,8 @@ export const STRATEGY_WRITE_TOOLS: ToolDef[] = [
       properties: {
         parentId: { type: "string", description: "親 Initiative の UUID（Sub Strategy を作るとき）" },
         spaceId: { type: "string", description: "Space の UUID（最上位に作るとき）" },
+        visionId: { type: "string", description: "属する Vision の UUID（最上位に作るとき。子は親の Vision に属する）" },
+        domainIds: { type: "array", items: { type: "string" }, description: "この筋道で動く Domain の UUID" },
         name: { type: "string" },
         description: { type: "string", description: "目的" },
       },
@@ -489,23 +491,44 @@ export async function runStrategyWriteTool(db: SupabaseClient, name: string, inp
       }
       case "createInitiative": {
         const parent = input.parentId ? await ownInitiative(db, uuidOf(input.parentId, "parentId")) : null;
-        const spaceId = parent ? parent.activity_space_id : input.spaceId ? uuidOf(input.spaceId, "spaceId") : null;
-        if (!parent && !spaceId) return { ok: false, error: "parentId（Sub Strategy）か spaceId（最上位）を渡してください" };
+        let spaceId = parent ? parent.activity_space_id : input.spaceId ? uuidOf(input.spaceId, "spaceId") : null;
+        // A Portfolio belongs to one Vision: a child to its parent's, a
+        // top-level one to the Vision named (whose Space it is made in).
+        let visionId: string | null = null;
+        if (parent) {
+          const { data: p } = await db.from("strategies").select("vision_id").eq("id", parent.id).maybeSingle();
+          visionId = (p as { vision_id?: string | null } | null)?.vision_id ?? null;
+        } else if (input.visionId) {
+          const { data: v, error: vErr } = await db.from("visions").select("id, activity_space_id").eq("id", uuidOf(input.visionId, "visionId")).maybeSingle();
+          if (vErr) throw vErr;
+          if (!v) return { ok: false, error: "Vision が見つかりません" };
+          const vs = (v as { activity_space_id: string }).activity_space_id;
+          if (spaceId && spaceId !== vs) return { ok: false, error: "Vision は別の Space のものです" };
+          spaceId = vs;
+          visionId = (v as { id: string }).id;
+        }
+        if (!parent && !spaceId) return { ok: false, error: "parentId（Sub Strategy）か visionId / spaceId（最上位）を渡してください" };
+        const domainIds = Array.isArray(input.domainIds) ? input.domainIds.map((d, i) => uuidOf(d, `domainIds[${i}]`)) : [];
         const { data: auth } = await db.auth.getUser();
         if (!auth.user) throw new Error("サインインが切れています");
         const { data: created, error } = await db.from("strategies").insert({
           name: textOf(input.name, "name", 200),
           description: typeof input.description === "string" ? input.description.trim().slice(0, 4000) || null : null,
-          created_by: auth.user.id, activity_space_id: spaceId,
-        }).select("id, name").single();
+          created_by: auth.user.id, activity_space_id: spaceId, ...(visionId ? { vision_id: visionId } : {}),
+        }).select("id, name, vision_id").single();
         if (error) throw error;
-        if (!parent) return { ok: true, data: { ...created, parentIds: [] } };
-        const link = await db.from("strategy_children").insert({ parent_strategy_id: parent.id, child_strategy_id: created.id });
-        if (link.error) {
-          await db.from("strategies").delete().eq("id", created.id);
-          throw link.error;
+        if (parent) {
+          const link = await db.from("strategy_children").insert({ parent_strategy_id: parent.id, child_strategy_id: created.id });
+          if (link.error) {
+            await db.from("strategies").delete().eq("id", created.id);
+            throw link.error;
+          }
         }
-        return { ok: true, data: created };
+        if (domainIds.length) {
+          const { error: dErr } = await db.from("strategy_domains").insert(domainIds.map((d) => ({ strategy_id: created.id, domain_id: d })));
+          if (dErr) return { ok: false, error: `Initiative は作りましたが、Domain を結び付けられませんでした: ${dErr.message}` };
+        }
+        return { ok: true, data: parent ? { ...created, domainIds } : { ...created, parentIds: [], domainIds } };
       }
       case "deleteInitiative": {
         const id = uuidOf(input.id, "id");
