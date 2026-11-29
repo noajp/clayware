@@ -298,7 +298,7 @@ async function credentialRequestClient(): Promise<SupabaseClient | null> {
   const url = Deno.env.get("SUPABASE_URL");
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
   if (!url || !serviceKey) return null;
-  const { createClient } = await import("https://esm.sh/@supabase/supabase-js@2.86.2");
+  const { createClient } = await import("https://esm.sh/@supabase/supabase-js@2");
   return createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
 }
 
