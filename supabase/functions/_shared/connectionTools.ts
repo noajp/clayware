@@ -1,4 +1,4 @@
-import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
+import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
 import type { BoardActor, ToolDef, ToolResult } from "./boardTools.ts";
 import { resolveConnectionProposal } from "./connectProposal.ts";
 import { CONNECTOR_PRESET_NAMES, connectorNeeds, foldConnectorName, type ConnectorNeed } from "./connectorNeeds.ts";
@@ -249,11 +249,14 @@ async function isSpaceOwner(db: SupabaseClient, spaceId: string, userId: string 
  *  design — built for that one call, the callerNotify.ts pattern. It
  *  moves ids and display data only; no secret passes through it, and
  *  the Vault is never touched here. Null when the server is not
- *  configured for it. */
-function credentialRequestClient(): SupabaseClient | null {
+ *  configured for it. The client library is imported lazily, the
+ *  plan.ts pattern: a static value import would make this module
+ *  unloadable in the node test graph that loads the catalog. */
+async function credentialRequestClient(): Promise<SupabaseClient | null> {
   const url = Deno.env.get("SUPABASE_URL");
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
   if (!url || !serviceKey) return null;
+  const { createClient } = await import("https://esm.sh/@supabase/supabase-js@2.86.2");
   return createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
 }
 
@@ -445,7 +448,7 @@ async function proposeConnection(
       // for through the capture route. The creator judges the row
       // itself (an empty slot, or a refused one) and reuses a live
       // ask — a filled, healthy slot is not a need and makes none.
-      const admin = credentialRequestClient();
+      const admin = await credentialRequestClient();
       let credentialRequestId: string | null = null;
       let note: string | undefined;
       if (admin) {
