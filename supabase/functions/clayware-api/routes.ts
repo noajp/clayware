@@ -86,6 +86,7 @@ const NOT_FOUND_NOUN: Record<string, string> = {
   getSustainmentFunction: "Function", updateSustainmentFunction: "Function", setSustainmentFunctionStatus: "Function",
   listSustainmentRecords: "Function", assertSustainmentRecord: "Function", ingestSustainmentRecords: "Function",
   getSustainmentRecordHistory: "Record", confirmSustainmentRecord: "Record", reverseSustainmentRecord: "Record", correctSustainmentRecord: "Record",
+  readNote: "Note", writeNote: "Note", getInitiativeExecution: "Initiative", updateInitiative: "Initiative", addIntent: "Initiative", updateIntent: "Intent",
 };
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -203,7 +204,7 @@ function typeOk(value: unknown, type: string | undefined, items?: { type?: strin
 }
 
 /** Fields a write may clear with null. Any other null is refused. */
-export const NULLABLE_FIELDS: ReadonlySet<string> = new Set(["due_date", "estimated_hours", "description"]);
+export const NULLABLE_FIELDS: ReadonlySet<string> = new Set(["due_date", "estimated_hours", "description", "progress"]);
 
 /**
  * Pure. The arguments checked against the tool's input schema: no unknown

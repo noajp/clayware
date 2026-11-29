@@ -491,7 +491,11 @@ export async function runStrategyWriteTool(db: SupabaseClient, name: string, inp
       }
       case "createInitiative": {
         const parent = input.parentId ? await ownInitiative(db, uuidOf(input.parentId, "parentId")) : null;
-        let spaceId = parent ? parent.activity_space_id : input.spaceId ? uuidOf(input.spaceId, "spaceId") : null;
+        // spaceId, when given (or set by a Space-bound entry, catalog.ts), is
+        // the one Space everything named here must be in.
+        const askedSpace = input.spaceId ? uuidOf(input.spaceId, "spaceId") : null;
+        if (parent && askedSpace && parent.activity_space_id !== askedSpace) return { ok: false, error: "親の Initiative は別の Space のものです" };
+        let spaceId = parent ? parent.activity_space_id : askedSpace;
         // A Portfolio belongs to one Vision: a child to its parent's, a
         // top-level one to the Vision named (whose Space it is made in).
         let visionId: string | null = null;
@@ -508,7 +512,16 @@ export async function runStrategyWriteTool(db: SupabaseClient, name: string, inp
           visionId = (v as { id: string }).id;
         }
         if (!parent && !spaceId) return { ok: false, error: "parentId（Sub Strategy）か visionId / spaceId（最上位）を渡してください" };
-        const domainIds = Array.isArray(input.domainIds) ? input.domainIds.map((d, i) => uuidOf(d, `domainIds[${i}]`)) : [];
+        const domainIds = [...new Set(Array.isArray(input.domainIds) ? input.domainIds.map((d, i) => uuidOf(d, `domainIds[${i}]`)) : [])];
+        // Every Domain must be one the caller sees, in the same Space — checked
+        // before anything is made, so a refusal leaves nothing behind.
+        if (domainIds.length) {
+          const { data: doms, error: dErr } = await db.from("domains").select("id, activity_space_id").in("id", domainIds);
+          if (dErr) throw dErr;
+          const found = (doms ?? []) as { id: string; activity_space_id: string | null }[];
+          if (found.length !== domainIds.length) return { ok: false, error: "見つからない Domain があります" };
+          if (found.some((d) => d.activity_space_id !== spaceId)) return { ok: false, error: "Domain は Initiative と同じ Space のものだけを結び付けられます" };
+        }
         const { data: auth } = await db.auth.getUser();
         if (!auth.user) throw new Error("サインインが切れています");
         const { data: created, error } = await db.from("strategies").insert({
@@ -526,7 +539,10 @@ export async function runStrategyWriteTool(db: SupabaseClient, name: string, inp
         }
         if (domainIds.length) {
           const { error: dErr } = await db.from("strategy_domains").insert(domainIds.map((d) => ({ strategy_id: created.id, domain_id: d })));
-          if (dErr) return { ok: false, error: `Initiative は作りましたが、Domain を結び付けられませんでした: ${dErr.message}` };
+          if (dErr) {
+            await db.from("strategies").delete().eq("id", created.id);
+            throw dErr;
+          }
         }
         return { ok: true, data: parent ? { ...created, domainIds } : { ...created, parentIds: [], domainIds } };
       }

@@ -126,6 +126,13 @@ export async function runNoteTool(
         if (kind !== "page") return { ok: false, error: "Only a page is an Element's Note" };
         elementId = await resolveElementId(db, str("elementId"));
         if (!elementId) return { ok: false, error: "Element not found" };
+        // A Note already on the Element stays: replacing it is the app's
+        // (where the person sees what they take off), never a create's.
+        const { data: el, error: eErr } = await db.from("elements").select("note_id").eq("id", elementId).maybeSingle();
+        if (eErr) throw eErr;
+        if ((el as { note_id?: string | null } | null)?.note_id) {
+          return { ok: false, error: "This Element already has a Note; write that one (writeNote) instead" };
+        }
       }
 
       const { data: row, error } = await db.from("notes")
@@ -133,14 +140,19 @@ export async function runNoteTool(
         .select("id, type, name, parent_id, linked_object_id").single();
       if (error) throw error;
       const id = (row as { id: string }).id;
+      // Anything that fails after the row exists takes it back.
+      const undo = async (message: string) => {
+        await db.from("notes").delete().eq("id", id);
+        return { ok: false as const, error: message };
+      };
       if (kind === "page") {
         const { error: cErr } = await db.from("note_contents").insert({ note_id: id, html: markdownToHtml(str("markdown") ? String(input.markdown) : "") });
-        if (cErr) throw cErr;
+        if (cErr) return await undo(errorMessage(cErr));
       }
       if (elementId) {
-        const { data: linked, error: lErr } = await db.from("elements").update({ note_id: id }).eq("id", elementId).select("id");
-        if (lErr) throw lErr;
-        if (!linked?.length) return { ok: false, error: "The Note was made, but this Element cannot be changed by you" };
+        const { data: linked, error: lErr } = await db.from("elements").update({ note_id: id }).eq("id", elementId).is("note_id", null).select("id");
+        if (lErr) return await undo(errorMessage(lErr));
+        if (!linked?.length) return await undo("This Element cannot be given this Note (it has one, or you cannot change it)");
       }
       return { ok: true, data: { ...row, kind, elementId } };
     }

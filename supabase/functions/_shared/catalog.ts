@@ -162,6 +162,9 @@ export const ENTRY_POLICIES: Record<Entry, EntryPolicy> = {
     effects: ["read"],
     writeAreas: ["execution", "files"],
     approveAreas: ["strategy", "harness"],
+    // Making a Domain restructures the Space: never from a run, which may
+    // have started on input from outside.
+    except: ["createDomain"],
     core: [...READ_CORE.filter((n) => n !== "listHarnesses"), "createElement", "updateElement", "addElementComment", "createSubelement", "toggleSubelementComplete"],
   },
   // An AI outside Clayware (clayware-mcp) working as the person who
@@ -273,6 +276,9 @@ export async function runCatalogTool(
   const bound = bindSpaceInput(input, { takesSpaceId: "spaceId" in props, read: tool.effect === "read", spaceId });
   if (!bound.ok) return { ok: false, error: bound.error };
   input = bound.input;
+  // A Portfolio made from a Space-bound entry stays in that Space: its
+  // Vision, parent and Domains are checked against it (strategyTools.ts).
+  if (name === "createInitiative" && spaceId && !input.spaceId) input = { ...input, spaceId };
   try {
     if (name === "campaignMeasure") return await runMeasureTool(db, input);
     if (name === "createElements") return await runBatchTool(db, input, actor);

@@ -625,6 +625,15 @@ export async function resolveElementIdTraced(supabase: SupabaseClient, idArg: st
   return { id: null, stage: "display" };
 }
 
+/** Pure. A progress value (a whole percent 0–100), null to clear, or an error. */
+export function progressOf(v: unknown): { ok: true; value: number | null } | { ok: false; error: string } {
+  if (v === null) return { ok: true, value: null };
+  const n = typeof v === "string" && v.trim() !== "" ? Number(v) : v;
+  return typeof n === "number" && Number.isFinite(n) && n >= 0 && n <= 100
+    ? { ok: true, value: Math.round(n) }
+    : { ok: false, error: "progress must be a number from 0 to 100" };
+}
+
 /**
  * The visible parent of a Sub-element (an Element with a parent_id), or
  * null when the id is not a Sub-element the caller can see. The Sub-element
@@ -639,15 +648,6 @@ async function visibleSubelementParent(supabase: SupabaseClient, subelementId: s
 
 // "done" → progress 100; "todo" / "backlog" → null. Mirrors the client's
 // updateElement normalization so the mark stays in sync.
-/** Pure. A progress value (a whole percent 0–100), null to clear, or an error. */
-export function progressOf(v: unknown): { ok: true; value: number | null } | { ok: false; error: string } {
-  if (v === null) return { ok: true, value: null };
-  const n = typeof v === "string" && v.trim() !== "" ? Number(v) : v;
-  return typeof n === "number" && Number.isFinite(n) && n >= 0 && n <= 100
-    ? { ok: true, value: Math.round(n) }
-    : { ok: false, error: "progress must be a number from 0 to 100" };
-}
-
 export function normalizeStatusPatch(patch: Record<string, unknown>): Record<string, unknown> {
   if (patch.status === "done") return { ...patch, progress: 100 };
   if (patch.status === "todo" || patch.status === "backlog") return { ...patch, progress: null };
