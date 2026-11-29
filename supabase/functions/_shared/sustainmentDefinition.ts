@@ -306,8 +306,9 @@ const IDENT_RULE = 'letters, digits and _, starting with a letter';
 
 /** A day's written form split into its tokens — yyyy, MM, M, dd, d, and
  *  anything that is not a letter between them — or null unless it uses
- *  each of year, month and day once. */
-export function dateFormatTokens(format: string): string[] | null {
+ *  each of year, month and day once. The ledger's intake reads days with
+ *  the same tokens (supabase/functions/_shared/sustainmentLedger.ts). */
+function dateFormatTokens(format: string): string[] | null {
   const tokens = format.match(/yyyy|MM?|dd?|[^A-Za-z]/g) ?? [];
   if (tokens.join('') !== format) return null;
   const count = (re: RegExp) => tokens.filter((t) => re.test(t)).length;

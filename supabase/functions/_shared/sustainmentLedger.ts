@@ -1,6 +1,6 @@
 import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { errorMessage, type BoardActor, type ToolDef, type ToolResult } from "./boardTools.ts";
-import { dateFormatTokens, readDefinition, type FieldDef, type FunctionDefinition, type IntakeDef, type TypeDef } from "./sustainmentDefinition.ts";
+import { readDefinition, type FieldDef, type FunctionDefinition, type IntakeDef, type TypeDef } from "./sustainmentDefinition.ts";
 
 // The Sustainment ledger's entry (PRODUCT.md §9.3, §9.4): reading a
 // published function's records, taking a source in through one of its
@@ -117,6 +117,16 @@ const isDay = (y: number, m: number, d: number): boolean => {
   return t.getUTCFullYear() === y && t.getUTCMonth() === m - 1 && t.getUTCDate() === d;
 };
 const pad = (n: number, w: number) => String(n).padStart(w, "0");
+
+/** Pure. A day's written form split into its tokens, as the definition's
+ *  check reads it (sustainmentDefinition.ts): yyyy, MM, M, dd, d, and
+ *  anything that is not a letter, with each of year, month and day once. */
+export function dateFormatTokens(format: string): string[] | null {
+  const tokens = format.match(/yyyy|MM?|dd?|[^A-Za-z]/g) ?? [];
+  if (tokens.join("") !== format) return null;
+  const count = (re: RegExp) => tokens.filter((t) => re.test(t)).length;
+  return count(/^yyyy$/) === 1 && count(/^MM?$/) === 1 && count(/^dd?$/) === 1 ? tokens : null;
+}
 
 /** Pure. A written day as yyyy-MM-dd, or null. With a format (tokens
  *  yyyy, MM, M, dd, d), read as written there; without one, year, month,
