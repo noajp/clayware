@@ -51,6 +51,8 @@ clayware get-sustainment-function <機能の UUID>
 clayware update-sustainment-function <機能の UUID> --sections @sections.json --intent "…"
 clayware set-sustainment-function-status <機能の UUID> --status published
 clayware ingest-sustainment-records <機能の UUID> --intake <取り込み口の key> --note statement-2026-11.csv --csv @statement-2026-11.csv
+base64 -i invoice.pdf -o invoice.pdf.b64                         # 届いた PDF を AI が読んで主張にする（reads: "file" の取り込み口）
+clayware ingest-sustainment-file <機能の UUID> --intake <取り込み口の key> --name invoice.pdf --base64 @invoice.pdf.b64
 clayware confirm-sustainment-record <記録の UUID>
 ```
 

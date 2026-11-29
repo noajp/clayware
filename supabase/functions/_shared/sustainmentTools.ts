@@ -5,6 +5,7 @@ import {
   type DefinitionGap, type DefinitionSection, type FunctionDefinition, type FunctionStatus,
 } from "./sustainmentDefinition.ts";
 import { LEDGER_READ_TOOLS, LEDGER_TOOL_NAMES, LEDGER_WRITE_TOOLS, runLedgerTool } from "./sustainmentLedger.ts";
+import { READING_TOOLS, READING_TOOL_NAMES, runReadingTool } from "./sustainmentReading.ts";
 
 // Sustainments — the containers a Space builds for itself (the apps on its
 // ModeRail) — and their functions' definition documents (contract
@@ -33,7 +34,7 @@ const SECTIONS_HINT = `sections は節の名前 → 行の配列。節は ${
 const TYPED_HINT = "types・norms・intakes は器が値として読む部分。"
   + "types は型の配列：{ key, label?, kind（party / resource / place / document / commitment / fact）, fields: [{ key, label?, type（text / number / money / quantity / date / datetime / boolean / choice / ref）, currency?, unit?, options?, ref? }] }。"
   + "norms は規範の配列：{ key, label?, on?（型の key）, expr?（CEL の式。型・項目・規範の key を名前に使える）, value?（{ amount: \"60000\", currency: \"JPY\" } / { amount, unit } / { amount } / 文字列 / 真偽）, per?（day / week / month / quarter / year）, valid_from?, valid_to?（yyyy-MM-dd、両端を含む）, version（1 から。同じ key の版は期間が重ならない） }。"
-  + "intakes は取り込み口の配列：{ key, label?, type（行ごとに入る型の key）, columns（項目の key → 取り込むデータの列の名前）, row_key?（行を見分ける項目の key の配列。省略時は読むすべての項目）, occurred?（起きた日を持つ date / datetime の項目）, currency?（通貨を固定しない金額の項目の通貨）, decimal?（\".\" か \",\"）, date_format?（例：yyyy/MM/dd、dd.MM.yyyy） }。取り込みは ingestSustainmentRecords。"
+  + "intakes は取り込み口の配列：{ key, label?, reads?（\"rows\"＝列のある行〈既定〉 / \"file\"＝届いたファイル 1 通を 1 件として AI が読む）, type（行かファイルごとに入る型の key）, columns（項目の key → 取り込むデータの列の名前。reads が file なら書類上の呼び名）, row_key?（行を見分ける項目の key の配列。省略時は読むすべての項目。file では書かない）, occurred?（起きた日を持つ date / datetime の項目）, currency?（通貨を固定しない金額の項目の通貨）, decimal?（\".\" か \",\"）, date_format?（例：yyyy/MM/dd、dd.MM.yyyy） }。取り込みは rows なら ingestSustainmentRecords、file なら ingestSustainmentFile。"
   + "金額は文字列の 10 進数で、通貨（ISO 4217）か単位を付ける。区分名・率・閾値・列の名前は会社の値としてここに書く。渡した types・norms・intakes はそれぞれ丸ごと置き換わり、渡さなければ残る。";
 
 const typedSchema = (what: string) => ({ type: "array", description: what, items: { type: "object" } });
@@ -168,6 +169,7 @@ export const SUSTAINMENT_WRITE_TOOLS: ToolDef[] = [
     },
   },
   ...LEDGER_WRITE_TOOLS,
+  ...READING_TOOLS,
 ];
 
 export const SUSTAINMENT_DELETE_TOOLS: ToolDef[] = [
@@ -384,6 +386,9 @@ export async function runSustainmentTool(db: SupabaseClient, name: string, input
   // The ledger of a published function: its records, taken in, stated,
   // confirmed, reversed and corrected (sustainmentLedger.ts).
   if (LEDGER_TOOL_NAMES.has(name)) return await runLedgerTool(db, name, input, actor);
+  // A file that arrived, read by the Sustainment's own AI into one claim
+  // (sustainmentReading.ts).
+  if (READING_TOOL_NAMES.has(name)) return await runReadingTool(db, name, input, actor);
   try {
     switch (name) {
       case "listSustainments": {

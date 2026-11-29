@@ -76,6 +76,7 @@ export const ROUTES: readonly Route[] = [
   { method: "GET", path: "/sustainment-functions/{id}/records", tool: "listSustainmentRecords", idArg: "functionId", idIsUuid: true, summary: "A published function's ledger: its claims, with who confirmed or reversed each and when" },
   { method: "POST", path: "/sustainment-functions/{id}/records", tool: "assertSustainmentRecord", idArg: "functionId", idIsUuid: true, creates: true, summary: "State a claim in a published function's ledger" },
   { method: "POST", path: "/sustainment-functions/{id}/intake", tool: "ingestSustainmentRecords", idArg: "functionId", idIsUuid: true, summary: "Take rows (CSV or JSON) in through one of the definition's intakes, each as a claim; a row already taken in is skipped" },
+  { method: "POST", path: "/sustainment-functions/{id}/intake-file", tool: "ingestSustainmentFile", idArg: "functionId", idIsUuid: true, summary: "Read a file that arrived (PDF, picture, mail text) through one of the definition's file intakes into one claim, with the file as its evidence; the same file is read once" },
   { method: "GET", path: "/sustainment-records/{id}/history", tool: "getSustainmentRecordHistory", idArg: "id", idIsUuid: true, summary: "A record's history: the first claim, its restatements, confirmations and reversals" },
   { method: "POST", path: "/sustainment-records/{id}/confirm", tool: "confirmSustainmentRecord", idArg: "id", idIsUuid: true, creates: true, summary: "Confirm a claim, as a new record of who and when" },
   { method: "POST", path: "/sustainment-records/{id}/reverse", tool: "reverseSustainmentRecord", idArg: "id", idIsUuid: true, creates: true, summary: "Reverse a claim, as a new record; nothing is removed" },
@@ -85,7 +86,7 @@ export const ROUTES: readonly Route[] = [
 const NOT_FOUND_NOUN: Record<string, string> = {
   getInitiative: "Initiative", getObject: "Object", createSustainmentFunction: "Sustainment",
   getSustainmentFunction: "Function", updateSustainmentFunction: "Function", setSustainmentFunctionStatus: "Function",
-  listSustainmentRecords: "Function", assertSustainmentRecord: "Function", ingestSustainmentRecords: "Function",
+  listSustainmentRecords: "Function", assertSustainmentRecord: "Function", ingestSustainmentRecords: "Function", ingestSustainmentFile: "Function",
   getSustainmentRecordHistory: "Record", confirmSustainmentRecord: "Record", reverseSustainmentRecord: "Record", correctSustainmentRecord: "Record",
   readNote: "Note", writeNote: "Note", getInitiativeExecution: "Initiative", updateInitiative: "Initiative", addIntent: "Initiative", updateIntent: "Intent", linkObjectToInitiative: "Initiative",
 };

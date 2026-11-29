@@ -115,13 +115,15 @@ async function budgetLeft(admin: SupabaseClient, spaceId: string | null): Promis
   if (!spaceId) return true;
   const monthStart = new Date(); monthStart.setUTCDate(1); monthStart.setUTCHours(0, 0, 0, 0);
   const since = monthStart.toISOString();
-  const [{ data: space }, { data: runs }, { data: checks }] = await Promise.all([
+  const [{ data: space }, { data: runs }, { data: checks }, { data: readings }] = await Promise.all([
     admin.from("activity_spaces").select("ai_monthly_budget_usd").eq("id", spaceId).maybeSingle(),
     admin.from("agent_runs").select("cost_usd").eq("activity_space_id", spaceId).gte("created_at", since),
     admin.from("strategy_gap_checks").select("cost_usd").eq("activity_space_id", spaceId).gte("created_at", since),
+    // What the Sustainment's AI spent reading files (sustainmentReading.ts).
+    admin.from("sustainment_ai_usage").select("cost_usd").eq("activity_space_id", spaceId).gte("created_at", since),
   ]);
   const budget = Number((space as { ai_monthly_budget_usd?: number | string | null } | null)?.ai_monthly_budget_usd ?? 20);
-  const spent = [...(runs ?? []), ...(checks ?? [])].reduce((s: number, r: { cost_usd: number | string | null }) => s + Number(r.cost_usd || 0), 0);
+  const spent = [...(runs ?? []), ...(checks ?? []), ...(readings ?? [])].reduce((s: number, r: { cost_usd: number | string | null }) => s + Number(r.cost_usd || 0), 0);
   return spent < budget;
 }
 
