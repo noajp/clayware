@@ -82,7 +82,7 @@ describe('openLine', () => {
 });
 
 describe('the catalog', () => {
-  const catalog = readFileSync(new URL('../../.claude/vessel/catalog.md', import.meta.url), 'utf8');
+  const catalog = readFileSync(new URL('../../vessel/catalog.md', import.meta.url), 'utf8');
   const rows = catalog.split('\n').filter((l) => /^\| S\d{3} \|/.test(l)).map((l) => l.split('|').map((c) => c.trim()));
 
   it('gives every simulation a unique id and a known status', () => {

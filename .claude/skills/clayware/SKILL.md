@@ -44,7 +44,7 @@ order by (e.phase_id is not null) desc,
 
 ## 器を育てるループ
 
-Sustainment を会社ごとの業務アプリの器に育てる仕事は、人を待たずに回る。架空の会社の業務を器だけで組み立て（`simulate`）、組み立てられなかった所を欠け（`vessel`）として起票して直し、また次を回す。どちらも開発 Domain の Object「Sustainment — 器」に `dispatch` 付きで入り、dispatcher が拾う。規則は [.claude/vessel/README.md](../../vessel/README.md)、起票は `node .claude/ops/vessel.mjs`。
+Sustainment を会社ごとの業務アプリの器に育てる仕事は、人を待たずに回る。架空の会社の業務を器だけで組み立て（`simulate`）、組み立てられなかった所を欠け（`vessel`）として起票して直し、また次を回す。どちらも開発 Domain の Object「Sustainment — 器」に `dispatch` 付きで入り、dispatcher が拾う。規則は [vessel/README.md](../../../vessel/README.md)、起票は `node .claude/ops/vessel.mjs`。
 
 ## Clayware から渡された仕事（dispatcher）
 
@@ -114,12 +114,12 @@ Portfolio のコメントで `@Claude` を含むものだけが依頼。それ�
 
 ## 架空の案件で使ってみる
 
-着手できる Element がないときに行う（`clayware-scout` エージェントに任せてよい）。仕事を探すのではなく、架空の組織と案件を Clayware で実際に回し、使いにくかった所を次に作るものにする。案件は [PRODUCT.md](../../PRODUCT.md) の「仕事が回る形」に沿って選ぶ。問い合わせ対応・営業・採用・改善活動のように、ビジネスで毎日起きる仕事を上からと下からの両方で回し、「次に作るもの」の欠けが実際にどう効くかを確かめる。
+着手できる Element がないときに行う（`clayware-scout` エージェントに任せてよい）。仕事を探すのではなく、架空の組織と案件を Clayware で実際に回し、使いにくかった所を次に作るものにする。案件は [PRODUCT.md](../../../PRODUCT.md) の「仕事が回る形」に沿って選ぶ。問い合わせ対応・営業・採用・改善活動のように、ビジネスで毎日起きる仕事を上からと下からの両方で回し、「次に作るもの」の欠けが実際にどう効くかを確かめる。
 
 - Clayware に実データで作る。Domain 1、Phase 数個、Object 4〜6、Element 8〜16、架空の Worker。description に `【架空】` と書く。このデータは消さない
 - Portfolio の description に「崩れたら困る前提」を書き、途中でそれを崩す。順調な計画からは何も見つからない
 - 1回の流れ：前回直した所をもう一度試す → 1日か1週分進める → 画面を実際に見て数える → 「なぜ〜なのか」の形で問う → 既存のコードを読んでから直し方を考える → Element を作る
-- 問いの基準は製品自身の説明（[CLAUDE.md](../../CLAUDE.md) の概念モデルと [PRODUCT.md](../../PRODUCT.md)）。説明と実装が食い違う所を探す
+- 問いの基準は製品自身の説明（[CLAUDE.md](../../CLAUDE.md) の概念モデルと [PRODUCT.md](../../../PRODUCT.md)）。説明と実装が食い違う所を探す
 - 作る Element の description は `## 観察`（数字を入れる）/ `## 疑問` / `## 既にあるもの` / `## 仮説`（最小の案を含める）/ `## 受け入れ条件`
 - 直った所を試すときは PR の説明を読まず、元の観察だけで確かめる。結果は `◎ 解消` / `○ 部分的` / `△ 未解消` / `＋ 別の問題` を一行の根拠つきでコメントする
 - 毎回 Portfolio に状況を、終わりにふりかえりを1本書き、次はそのふりかえりが挙げた問題の種類を狙う

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { implementPrompt, pickDispatchable, promptFileFor, sessionName } from '../../.claude/ops/dispatch.mjs';
+import { canRefreshWorktree, implementPrompt, pickDispatchable, promptFileFor, sessionName } from '../../.claude/ops/dispatch.mjs';
 
 const now = Date.parse('2026-11-07T10:00:00Z');
 const row = (over: Record<string, unknown> = {}) => ({
@@ -90,5 +90,13 @@ describe('the vessel loop', () => {
     expect(promptFileFor({ labels: ['dispatch', 'simulate'] })).toBe('simulate.md');
     expect(promptFileFor({ labels: ['dispatch', 'vessel'] })).toBe('implement.md');
     expect(promptFileFor({ labels: null })).toBe('implement.md');
+  });
+});
+
+describe('canRefreshWorktree', () => {
+  it('moves a leftover worktree to today\'s main only when it holds no work of its own', () => {
+    expect(canRefreshWorktree({ dirty: false, ahead: 0 })).toBe(true);
+    expect(canRefreshWorktree({ dirty: true, ahead: 0 })).toBe(false);
+    expect(canRefreshWorktree({ dirty: false, ahead: 2 })).toBe(false);
   });
 });

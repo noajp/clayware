@@ -22,7 +22,7 @@
 // and never more than dev_control.max_concurrent at once, nothing at all
 // while dev_control.paused.
 //
-// The vessel loop (.claude/vessel/README.md) adds two labels. An Element
+// The vessel loop (vessel/README.md) adds two labels. An Element
 // labelled 'simulate' runs one simulation and starts with prompts/simulate.md
 // instead of implement.md. It waits while a 'vessel' Element (a gap a
 // simulation found) is handed over and todo or in_progress, so the next
@@ -118,6 +118,18 @@ export function promptFileFor(el) {
   return (el.labels ?? []).includes(SIMULATE_LABEL) ? 'simulate.md' : 'implement.md'
 }
 
+/**
+ * Whether a worktree an earlier session left for this Element can be moved
+ * to today's origin/main: nothing in it is that session's own work (no
+ * uncommitted change, no commit origin/main lacks). A reopened Element then
+ * runs on the code that reopened it, not on the code of its first attempt.
+ * Pure.
+ * @param {{ dirty: boolean, ahead: number }} state
+ */
+export function canRefreshWorktree({ dirty, ahead }) {
+  return !dirty && ahead === 0
+}
+
 /** The worktree directory and lease holder for an Element. `agent-` is the
  *  prefix `npm run sync` cleans up. Pure. */
 export function sessionName(el) {
@@ -207,6 +219,12 @@ function prepareWorktree(name) {
   const dir = join(REPO, '.claude/worktrees', name)
   execFileSync('git', ['fetch', '-q', 'origin', 'main'], { cwd: REPO })
   if (!existsSync(dir)) execFileSync('git', ['worktree', 'add', '-q', '--detach', dir, 'origin/main'], { cwd: REPO })
+  else {
+    const git = (...args) => execFileSync('git', ['-C', dir, ...args], { encoding: 'utf8' }).trim()
+    const state = { dirty: git('status', '--porcelain') !== '', ahead: Number(git('rev-list', '--count', 'origin/main..HEAD')) }
+    if (canRefreshWorktree(state)) git('checkout', '-q', '--detach', 'origin/main')
+    else console.log(`KEPT      ${name} — it holds work of its own (${state.dirty ? 'uncommitted changes' : `${state.ahead} commits`}), started as it is`)
+  }
   // Copies, not symlinks: turbopack refuses a symlinked node_modules.
   if (!existsSync(join(dir, 'web/node_modules')) && existsSync(join(REPO, 'web/node_modules'))) {
     execFileSync('cp', ['-c', '-R', join(REPO, 'web/node_modules'), join(dir, 'web/node_modules')])
