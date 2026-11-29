@@ -108,7 +108,7 @@ export interface NormDef {
 /** What an intake reads: rows with named columns (a CSV, an export), or
  *  one file that arrived (a PDF, a picture, a mail's text), which the
  *  Sustainment's own AI reads into one claim. */
-export const INTAKE_READS = ['rows', 'file'] as const;
+const INTAKE_READS = ['rows', 'file'] as const;
 
 /** Where records come in from (a statement, an export, a document that
  *  arrived), read as values: each row of the source, or each file, becomes
