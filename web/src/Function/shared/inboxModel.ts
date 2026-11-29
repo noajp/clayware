@@ -14,11 +14,14 @@
 interface InboxEntry { kind: string; question_ticket_id?: string | null; is_read?: boolean }
 
 /** Notification kinds that explicitly ask the user for a decision or review
- *  while unread (approvals, invitations, scheduled reviews). */
+ *  while unread (approvals, invitations, scheduled reviews, a Sustainment
+ *  claim waiting on the person's step of its approval — the ledger marks
+ *  that one read once the step is confirmed or the claim cancelled). */
 const ACTION_REQUIRED_KINDS: ReadonlySet<string> = new Set([
   'approval_requested',
   'invite',
   'review_due',
+  'sustainment_review',
 ]);
 
 /** The tickets the Inbox's question notifications point at, once each. */

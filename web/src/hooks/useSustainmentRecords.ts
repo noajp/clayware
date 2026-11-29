@@ -11,10 +11,13 @@ import type { Json } from '@/types/supabase';
 // every record, in the order recorded, and the two things a person does to
 // a claim from the screen — confirm it, or cancel it. Both go through
 // append_sustainment_records, the one way records are written, so the
-// database's checks (a claim is confirmed once, never after it was
+// database's checks (a claim is confirmed once per step of its type's
+// approval, only by the people that step names, never after it was
 // cancelled) hold here as for the tools; the record says a person did it.
 
-const SELECT = 'id, seq, function_id, function_published_at, action, type_key, kind, fields, target_id, source, intake_key, row_key, occurred_on, recorded_at, recorded_by, agent, note, evidence';
+// Every column, so a column the ledger gains (a confirmation's step) is read
+// once the database has it, and the screen keeps working while it does not.
+const SELECT = '*';
 const EMPTY: LedgerRow[] = [];
 
 async function fetchRecords(functionId: string, signal?: AbortSignal): Promise<LedgerRow[]> {
