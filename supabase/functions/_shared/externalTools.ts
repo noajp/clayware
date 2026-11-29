@@ -6,13 +6,16 @@ import type { CallerAccess } from "./callerAuth.ts";
 import { CATALOG, catalogTool, effectOfCall, offeredIn, runCatalogTool, type ToolEffect } from "./catalog.ts";
 import { WIDGET_TOOLS, runWidgetTool } from "./widgetTools.ts";
 import { GUIDE_TOOL, runGuideTool, steeredDescription, steerRefusal } from "./claywareGuide.ts";
+import { SUSTAINMENT_TOOLS, SUSTAINMENT_TOOL_NAMES, runSustainmentTool } from "./sustainmentTools.ts";
 
 // What a caller outside the app may do — through MCP (clayware-mcp) or REST
 // (clayware-api); both read this one list. Reads, plus the writes a person
 // delegates day to day: create and update Elements, comment, assign, label,
 // and add or complete Sub-elements — and how an agent reports on the Element it works:
 // take and return the lease, log progress, close with an outcome
-// (agentReportTools.ts). Deletes, bulk writes, moving between Objects and
+// (agentReportTools.ts) — and an FDE's entry to Sustainments: list and
+// create them, and write, read back and publish their functions' definition
+// documents (sustainmentTools.ts). Deletes, bulk writes, moving between Objects and
 // Object edits stay in the app, where the person sees what they touch.
 // A read-only personal access token reaches the reads alone.
 
@@ -28,6 +31,8 @@ export const EXTERNAL_READ_TOOLS = [
   "listWorkers",
   "listInitiatives",
   "getInitiative",
+  "listSustainments",
+  "getSustainmentFunction",
 ] as const;
 
 export const EXTERNAL_WRITE_TOOLS = [
@@ -42,6 +47,10 @@ export const EXTERNAL_WRITE_TOOLS = [
   "releaseElement",
   "logProgress",
   "reportOutcome",
+  "createSustainment",
+  "createSustainmentFunction",
+  "updateSustainmentFunction",
+  "setSustainmentFunctionStatus",
 ] as const;
 
 export type ExternalTool = (typeof EXTERNAL_READ_TOOLS)[number] | (typeof EXTERNAL_WRITE_TOOLS)[number];
@@ -55,7 +64,7 @@ export function isReadTool(name: string): boolean {
 
 /** The tool definitions a caller with `access` is offered, reads first. */
 export function externalToolDefs(access: CallerAccess = "read_write"): ToolDef[] {
-  const byName = new Map([...BOARD_TOOLS, ...STRATEGY_TOOLS, ...AGENT_REPORT_TOOLS].map((t) => [t.name, t]));
+  const byName = new Map([...BOARD_TOOLS, ...STRATEGY_TOOLS, ...AGENT_REPORT_TOOLS, ...SUSTAINMENT_TOOLS].map((t) => [t.name, t]));
   const names: readonly string[] = access === "read_write"
     ? [...EXTERNAL_READ_TOOLS, ...EXTERNAL_WRITE_TOOLS]
     : EXTERNAL_READ_TOOLS;
@@ -89,6 +98,7 @@ export async function runExternalTool(
   if (steer) return { ok: false, error: steer };
   if (STRATEGY_NAMES.has(name)) return await runStrategyTool(supabase, name, args);
   if (isAgentReportTool(name)) return await runAgentReportTool(supabase, name, args, actor, notify, binding);
+  if (SUSTAINMENT_TOOL_NAMES.has(name)) return await runSustainmentTool(supabase, name, args, actor);
   return await runBoardTool(supabase, name, args, actor);
 }
 

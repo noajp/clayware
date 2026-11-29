@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Clayware | Athenyaに頼めば、人は判断と承認だけ。</title>
-<meta name="description" content="Claywareは、チームの業務アシスタントAthenyaを起点にした業務基盤です。Athenyaが計画を立てて作業を進め、判断と承認が要るところだけを人に回します。">
-<meta property="og:title" content="Clayware | Athenyaに頼めば、人は判断と承認だけ。">
-<meta property="og:description" content="Claywareは、チームの業務アシスタントAthenyaを起点にした業務基盤です。Athenyaが計画を立てて作業を進め、判断と承認が要るところだけを人に回します。">
+<title>Clayware | チームの仕事は、Clayに頼む。</title>
+<meta name="description" content="Clayは、チームで使うAIエージェントです。計画を立てて仕事を最後まで進め、人には判断と承認だけを回します。">
+<meta property="og:title" content="Clayware | チームの仕事は、Clayに頼む。">
+<meta property="og:description" content="Clayは、チームで使うAIエージェントです。計画を立てて仕事を最後まで進め、人には判断と承認だけを回します。">
 <script>
 document.documentElement.classList.add('js');
 try{var m=localStorage.getItem('cw-theme');if(m==='dark'||m==='light')document.documentElement.setAttribute('data-mode',m)}catch(e){}
@@ -27,7 +27,7 @@ try{var m=localStorage.getItem('cw-theme');if(m==='dark'||m==='light')document.d
         <a class="menu__link dd__link" href="product.html" aria-haspopup="true">プロダクト</a>
         <div class="mega">
           <div class="mega__panel">
-            <div class="mega__grid"><a class="mega__item" href="channels.html"><b>マルチチャネル連携</b><span>メールから業務アプリ・社内システムまで、APIでつないで一か所に</span></a><a class="mega__item" href="strategy.html"><b>目標の策定からタスクの実行まで</b><span>Strategyで目標を決め、Elementに分けて最後まで追う</span></a><a class="mega__item" href="athena.html"><b>Athenya</b><span>チームの業務アシスタント。計画して作業を進め、判断を人に回す</span></a><a class="mega__item" href="timeline.html"><b>タイムライン</b><span>期限と依存関係を1本の日程に並べ、ぶつかりを赤で示す</span></a></div>
+            <div class="mega__grid"><a class="mega__item" href="channels.html"><b>マルチチャネル連携</b><span>メールから業務アプリ・社内システムまで、APIでつないで一か所に</span></a><a class="mega__item" href="strategy.html"><b>目標の策定からタスクの実行まで</b><span>Strategyで目標を決め、Elementに分けて最後まで追う</span></a><a class="mega__item" href="clay.html"><b>Clay</b><span>チームで使うAIエージェント。仕事を進め、判断だけを人に回す</span></a><a class="mega__item" href="timeline.html"><b>タイムライン</b><span>期限と依存関係を1本の日程に並べ、ぶつかりを赤で示す</span></a></div>
           </div>
         </div>
       </div>
@@ -53,58 +53,129 @@ try{var m=localStorage.getItem('cw-theme');if(m==='dark'||m==='light')document.d
 
 <main id="main">
 
-<section class="hero" aria-labelledby="hero-title">
+<section class="hero hero--stage" aria-labelledby="hero-title">
   <div class="container">
     <div class="hero__top">
-      <h1 id="hero-title">Athenyaに頼めば、<br>人は判断と承認だけ。</h1>
+      <h1 id="hero-title">チームの仕事は、<br>Clayに頼む。</h1>
       <div class="hero__row">
-        <p class="lead">Claywareは、チームの業務アシスタントAthenyaを起点にした業務基盤です。Athenyaが計画を立てて作業を進め、判断と承認が要るところだけを人に回します。</p>
+        <p class="lead">Clayは、チームで使うAIエージェントです。答えるだけでなく、計画を立てて仕事を最後まで進め、人には判断と承認だけを回します。</p>
+        <div class="actions">
+          <a href="mailto:hello@clayware.app?subject=%E5%B0%8E%E5%85%A5%E3%81%AE%E3%81%94%E7%9B%B8%E8%AB%87" class="btn">相談する</a>
+          <a href="clay.html" class="textlink">Clayにできること</a>
+        </div>
       </div>
+      <figure class="hero__clay">
+        <img src="../assets/clay-full.png" alt="Clayのキャラクター。王冠をかぶった白いおばけ" width="288" height="288">
+        <figcaption>アプリでは、いつも左上にClayがいます。</figcaption>
+      </figure>
     </div>
-    <figure class="hero__shot">
-      <img class="ol" src="../assets/ja-light-list.jpg" alt="Elementsの一覧。プロジェクトごとに状態の印、色つきのラベル、期限、担当が並ぶ" width="800" height="500"><img class="od" src="../assets/ja-dark-list.jpg" alt="Elementsの一覧。プロジェクトごとに状態の印、色つきのラベル、期限、担当が並ぶ" width="800" height="500">
-    </figure>
+    <div class="stage">
+      <figure class="run" role="img" aria-label="Clayへの依頼と、その進み具合の例">
+        <div class="run__ask"><span class="run__who">あなた</span><p>来週の展示会の出展社を調べて、うちと競合する会社を表にまとめて。気になる会社には挨拶メールを下書きしておいて。</p></div>
+        <div class="run__body"><span class="run__who run__who--ai"><img class="run__face" src="../assets/clay-bust.png" alt="" width="20" height="20">Clay</span><ol><li class="run__step run__step--done"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="7"/><path d="m5 8.2 2 2 4-4.2"/></svg><b>出展社の一覧を集めた</b><span>出典：展示会の公式サイト</span></li><li class="run__step run__step--done"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="7"/><path d="m5 8.2 2 2 4-4.2"/></svg><b>競合する会社を表にした</b><span>各行に出典と取得日時を付けた</span></li><li class="run__step run__step--done"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="7"/><path d="m5 8.2 2 2 4-4.2"/></svg><b>挨拶メールを下書きした</b><span>送信はしていない</span></li><li class="run__step run__step--wait"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="7"/><path d="M8 4.5V8l2.2 1.4"/></svg><b>送信するかどうかの判断待ち</b><span>メールの送信は、人の承認まで実行しない</span></li></ol></div>
+        <figcaption class="run__cap">依頼と進み具合の表示例です。</figcaption>
+      </figure>
+    </div>
   </div>
 </section>
 
-<section class="section section--l" id="ask" aria-labelledby="ask-title">
+<section class="section section--l" id="does" aria-labelledby="does-title">
   <div class="container">
     <div class="head">
-      <h2 id="ask-title">チームの誰かに頼むように、Athenyaに頼む。</h2>
-      <p class="lead">Athenyaが調べ、記録し、下書きします。メールの送信のように取り消せない操作は、あなたの承認まで実行しません。</p>
+      <h2 id="does-title">答えるだけでなく、仕事を進めます。</h2>
+      <p class="lead">頼まれたことを作業に分け、調べ、記録し、文書を作ります。途中で決めることが出てきたら、そこで人に尋ねます。</p>
     </div>
-    <figure class="run" role="img" aria-label="Athenyaへの依頼と、その進み具合の例">
-      <div class="run__ask"><span class="run__who">あなた</span><p>来週の展示会の出展社を調べて、うちと競合する会社を表にまとめて。気になる会社には挨拶メールを下書きしておいて。</p></div>
-      <div class="run__body"><span class="run__who run__who--ai"><span class="core__dot"></span>Athenya</span><ol><li class="run__step run__step--done"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="7"/><path d="m5 8.2 2 2 4-4.2"/></svg><b>出展社の一覧を集めた</b><span>出典：展示会の公式サイト</span></li><li class="run__step run__step--done"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="7"/><path d="m5 8.2 2 2 4-4.2"/></svg><b>競合する会社を表にした</b><span>各行に出典と取得日時を付けた</span></li><li class="run__step run__step--done"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="7"/><path d="m5 8.2 2 2 4-4.2"/></svg><b>挨拶メールを下書きした</b><span>送信はしていない</span></li><li class="run__step run__step--wait"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="7"/><path d="M8 4.5V8l2.2 1.4"/></svg><b>送信するかどうかの判断待ち</b><span>メールの送信は、人の承認まで実行しない</span></li></ol></div>
-      <figcaption class="run__cap">依頼と進み具合の表示例です。</figcaption>
-    </figure>
     <dl class="facts">
-      <div><dt>承認</dt><dd>実行する入力そのものに結び付く。Athenyaは自分で承認できない。</dd></div>
-      <div><dt>資格情報を見せない</dt><dd>ログイン情報は保管庫に置き、Athenyaには見せない。</dd></div>
-      <div><dt>すべて記録に残る</dt><dd>実行と承認はすべて記録される。</dd></div>
+      <div><dt>Webで調べる</dt><dd>必要な情報をWebで集めます。主張には出典と取得日時を付け、確認できなかった点は別に書きます。</dd></div>
+      <div><dt>表に記録する</dt><dd>顧客、候補者、問い合わせなどを、表（Table）の行として記録します。</dd></div>
+      <div><dt>文書を下書きする</dt><dd>報告書やメールの返信を下書きします。送るかどうかは人が決めます。</dd></div>
+      <div><dt>ブラウザを操作する</dt><dd>登録したパソコンでブラウザを開き、フォームに入力します。APIのないサイトには、保存したログイン情報でサインインします。</dd></div>
+      <div><dt>コードを変更する</dt><dd>隔離した環境でコードを変更し、テストを通してからプルリクエストを出します。マージは人が決めます。</dd></div>
+      <div><dt>作業に分ける</dt><dd>頼まれたことを行動の単位（Element）に分け、担当と期限を付けます。</dd></div>
     </dl>
   </div>
 </section>
 
-<section class="section section--l" id="parts" aria-labelledby="parts-title">
+<section class="section section--l" id="team" aria-labelledby="team-title">
   <div class="container">
     <div class="head">
-      <h2 id="parts-title">三つの部分が、一つの共有データの上で動きます。</h2>
-      <p class="lead">すべてがSpace（組織ごとの共有データ）の上にあり、チームの全員が同じ記録と同じAthenyaを使います。見られる範囲は権限で決まります。</p>
+      <h2 id="team-title">チームの全員が、<br>同じClayを使います。</h2>
+      <p class="lead">個人のアシスタントではありません。ClayはSpace（組織ごとの共有データ）の上で動くので、誰が頼んだ仕事も、同じ記録と同じ判断待ちに集まります。</p>
     </div>
-    <ol class="rows">
-      <li class="row"><h3>Athenya<small>チームの業務アシスタント</small></h3><p>チームの誰からでも頼めます。Athenyaは任された権限の範囲で計画を立てて作業を進め、判断や承認が要るところで人に尋ねます。</p><a href="athena.html" class="textlink">Athenyaについて</a></li>
-      <li class="row"><h3>StrategyとExecution<small>仕事を管理する単位</small></h3><p>Strategyは何を達成するか（Vision、そこへ向かうPortfolio、成功条件）を、Executionは誰が何をするか（Domain・Object・Element）を持ちます。</p><a href="strategy.html" class="textlink">StrategyとExecutionについて</a></li>
-      <li class="row"><h3>Sustainment<small>会社ごとの業務アプリ</small></h3><p>経理やCRMなど、会社ごとに作る業務アプリです。中に請求・経費などの機能を持ちます。今はSustainmentを作ってアプリに並べるところまでで、中の機能は作っているところです。</p></li>
+    <div class="shots">
+      <figure class="shot shot--wide">
+        <div class="shot__frame"><img class="ol" src="../assets/ja-light-board.jpg" alt="ボード。Elementが状態ごとの列に並び、それぞれに担当と期限が付く" width="800" height="500" loading="lazy"><img class="od" src="../assets/ja-dark-board.jpg" alt="ボード。Elementが状態ごとの列に並び、それぞれに担当と期限が付く" width="800" height="500" loading="lazy"></div>
+        <figcaption><b>ボード。</b>人が頼んだ仕事も、Clayが進めている仕事も、同じ一枚に並びます。</figcaption>
+      </figure>
+    </div>
+    <dl class="facts">
+      <div><dt>同じ記録を読む</dt><dd>目的、決めたこと、結果が組織の記録に残ります。次の仕事は、Clayがその記録を読んでから始めます。</dd></div>
+      <div><dt>判断待ちは一か所に</dt><dd>承認と質問はInboxに集まります。誰が何を決めればよいかが、チームから見えます。</dd></div>
+      <div><dt>見られる範囲は権限で</dt><dd>Clayは、仕事を始めた人が見られる範囲だけを読み書きします。</dd></div>
+    </dl>
+  </div>
+</section>
+
+<section class="section section--l" id="memory" aria-labelledby="memory-title">
+  <div class="container">
+    <div class="head">
+      <h2 id="memory-title">一度学んだことを、次の仕事で使います。</h2>
+      <p class="lead">仕事が終わると、Clayはそこで学んだことを記憶として残し、似た仕事が来たときに持ち出します。同じ説明を毎回くり返す必要はありません。</p>
+    </div>
+    <dl class="facts facts--4">
+      <div><dt>元の仕事までたどれる</dt><dd>どの記憶も、元になった仕事までたどれます。記憶を指示として扱うことはありません。</dd></div>
+      <div><dt>直す・消す・止める</dt><dd>記憶は読んで直し、ピン留めし、消せます。自動で残すのを止めることもできます。</dd></div>
+      <div><dt>個人の記憶は本人だけ</dt><dd>個人の記憶を読めるのは本人だけです。Spaceへの共有は、本人が記憶を開いて行います。</dd></div>
+      <div><dt>手順を決まりにする</dt><dd>よく使う手順は、仕事のやり方（ハーネス）に書き起こせます。動くのは試走と人の確認のあとです。</dd></div>
+    </dl>
+  </div>
+</section>
+
+<section class="section section--l" id="watch" aria-labelledby="watch-title">
+  <div class="container">
+    <div class="head">
+      <h2 id="watch-title">言われる前に、気づいて知らせます。</h2>
+      <p class="lead">Clayは決まった間隔で起きて、Spaceで止まったままの仕事を点検します。知らせることがあるときだけ通知し、点検のついでに何かを実行することはありません。</p>
+    </div>
+    <ol class="flow" aria-label="Clayの定期点検">
+      <li><b>決まった間隔で起きる</b><span>30分ごとから24時間ごとまで。間隔とタイムゾーンはSpaceのオーナーが決める</span></li>
+      <li><b>止まった仕事を点検する</b><span>決めた時間より長く待たされている判断や作業を探す</span></li>
+      <li><b>必要なときだけ知らせる</b><span>知らせることがなければ通知しない。点検の記録はチームが読める</span></li>
+      <li><b>静かな時間帯は知らせない</b><span>夜間など指定した時間帯は通知しない。点検の費用には月の上限がある</span></li>
     </ol>
+    <div class="auto">
+      <h3>手順を決めた仕事は、自動で始まります。</h3>
+      <ol>
+        <li><b>手順を書く</b><span>手順、作業を止める条件、成果物の形を、ハーネスとして書く。</span></li>
+        <li><b>自動で始まる</b><span>決まった時刻か、外からの通知（Webhook）が届いたときに始まる。</span></li>
+        <li><b>途中から再開する</b><span>始めた人の権限で動き、止まっても最後の記録から続ける。</span></li>
+      </ol>
+    </div>
+  </div>
+</section>
+
+<section class="section section--l" id="safety" aria-labelledby="safety-title">
+  <div class="container">
+    <div class="head">
+      <h2 id="safety-title">任せても、勝手には進めません。</h2>
+      <p class="lead">メールの送信のように取り消せない操作は、人が承認するまで実行しません。Clayの実行と人の承認は、すべて記録に残ります。</p>
+    </div>
+    <dl class="facts">
+      <div><dt>承認した内容だけを実行する</dt><dd>承認は実行する入力そのものに結び付きます。Clayが自分で承認することはできません。</dd></div>
+      <div><dt>別のAIが確認する</dt><dd>成果物は、作ったAIとは別の文脈のAIが確認してから完了になります。確認できなかったものには「未検証」の印が付きます。</dd></div>
+      <div><dt>ログイン情報を見せない</dt><dd>連携サービスの認証情報は暗号化して保管し、Clayには見せません。登録した送信先にだけ使います。</dd></div>
+      <div><dt>送信先を限る</dt><dd>外への通信はhttpsだけで、登録したURLの外や社内ネットワークには送りません。</dd></div>
+      <div><dt>自動で止まる</dt><dd>同じ対象への連続した書き込み、エラーの増加、初めての送信先への送信で止まり、人に回します。</dd></div>
+      <div><dt>費用の上限</dt><dd>Spaceの月の予算と、実行ごとの上限を超えると止まります。</dd></div>
+    </dl>
   </div>
 </section>
 
 <section class="section section--l" id="hub" aria-labelledby="hub-title">
   <div class="container">
     <div class="head">
-      <h2 id="hub-title">使っているサービスに届く依頼を、Claywareに集めます。</h2>
-      <p class="lead">Claywareは組織が使っているサービスに接続し、届いた依頼ごとに、期限・作業の内容・目的・担当者の4つを決めます。</p>
+      <h2 id="hub-title">使っているサービスの中で、Clayが働きます。</h2>
+      <p class="lead">Claywareは組織が使っているサービスに接続します。届いた依頼は、期限・作業の内容・目的・担当者が決まった仕事になり、Clayか人が受け持ちます。</p>
     </div>
     <div class="hub">
       <h3 class="hub__h hub__h--in">つながる窓口</h3>
@@ -132,22 +203,16 @@ try{var m=localStorage.getItem('cw-theme');if(m==='dark'||m==='light')document.d
   </div>
 </section>
 
-<section class="section section--l" id="solves" aria-labelledby="solves-title">
+<section class="section section--l" id="parts" aria-labelledby="parts-title">
   <div class="container">
     <div class="head">
-      <h2 id="solves-title">Claywareが解決すること。</h2>
-      <p class="lead">よくご相談いただく課題と、Claywareでの対応です。</p>
+      <h2 id="parts-title">Clayは、チームの目標と業務の上で働きます。</h2>
+      <p class="lead">Clayが進めた仕事は、何のための仕事かと結び付いて残ります。</p>
     </div>
-    <table class="index index--solves">
-      <thead><tr><th scope="col">いまの課題</th><th scope="col">どう変わるか</th><th scope="col"><span class="visually-hidden">詳しく見る</span></th></tr></thead>
-      <tbody>
-        <tr><td>メール・チャット・業務アプリのすき間で依頼が落ちる</td><td>すべての窓口が一か所に集まり、仕分けられて担当が付く。</td><td class="go"><a href="channels.html" class="textlink">詳しく見る</a></td></tr>
-        <tr><td>期限のぶつかりに、誰も気づかない</td><td>依存関係を線で描き、ぶつかる所は赤になる。</td><td class="go"><a href="timeline.html" class="textlink">詳しく見る</a></td></tr>
-        <tr><td>タスクがいまどこにあるか分からない</td><td>1枚のボードで、全タスクと担当が見える。</td><td class="go"><a href="product.html#board" class="textlink">詳しく見る</a></td></tr>
-        <tr><td>AIを入れたのに、下書きにしか使われない</td><td>AIが仕事を進め、最後の判断だけ人に回す。</td><td class="go"><a href="athena.html" class="textlink">詳しく見る</a></td></tr>
-        <tr><td>道具は変えても、仕事のやり方が変わらない</td><td>エンジニアが現場に入り、業務の進め方をAIを使う前提で組み直す支援。</td><td class="go"><a href="change.html" class="textlink">詳しく見る</a></td></tr>
-      </tbody>
-    </table>
+    <ol class="rows">
+      <li class="row"><h3>StrategyとExecution<small>仕事を管理する単位</small></h3><p>Strategyは何を達成するか（Vision、そこへ向かうPortfolio、成功条件）を、Executionは誰が何をするか（Domain・Object・Element）を持ちます。Clayは成功条件から計画を下書きし、人が確かめてから実行します。</p><a href="strategy.html" class="textlink">StrategyとExecutionについて</a></li>
+      <li class="row"><h3>Sustainment<small>会社ごとの業務アプリ</small></h3><p>経理やCRMなど、会社ごとに作る業務アプリです。中に請求・経費などの機能を持ちます。今はSustainmentを作ってアプリに並べるところまでで、中の機能は作っているところです。</p></li>
+    </ol>
   </div>
 </section>
 
@@ -157,7 +222,7 @@ try{var m=localStorage.getItem('cw-theme');if(m==='dark'||m==='light')document.d
       <h2 id="service-title">プロダクト、チェンジマネジメント、教育の3つを提供します。</h2>
     </div>
     <ol class="rows">
-      <li class="row"><h3>プロダクト<small>Clayware</small></h3><p>Athenyaを起点にした業務基盤。Athenyaが作業を進め、人は判断と承認をします。</p><a href="product.html" class="textlink">製品を見る</a></li>
+      <li class="row"><h3>プロダクト<small>Clayware</small></h3><p>チームで使うAIエージェントClayと、その上で動く業務基盤。Clayが仕事を進め、人は判断と承認をします。</p><a href="product.html" class="textlink">製品を見る</a></li>
       <li class="row"><h3>チェンジマネジメント<small>現場で、チームと一緒に</small></h3><p>エンジニアが現場に入り、業務の進め方をAIを使う前提で組み直す支援。</p><a href="change.html" class="textlink">進め方を見る</a></li>
       <li class="row"><h3>教育<small>AIの活用・業務の変革・個人</small></h3><p>AIの活用、業務の変革、個人へのチェンジマネジメントを含む包括的な支援。</p><a href="education.html" class="textlink">内容を見る</a></li>
     </ol>
@@ -176,7 +241,7 @@ try{var m=localStorage.getItem('cw-theme');if(m==='dark'||m==='light')document.d
   </div>
   <div class="container footer__grid">
     <a href="index.html" class="wordmark" aria-label="Clayware ホーム">Clayware</a>
-    <nav aria-label="サービス"><h2>サービス</h2><a href="channels.html">マルチチャネル連携</a><a href="strategy.html">目標から実行まで</a><a href="athena.html">Athenya</a><a href="timeline.html">タイムライン</a><a href="change.html">チェンジマネジメント</a><a href="education.html">教育</a></nav>
+    <nav aria-label="サービス"><h2>サービス</h2><a href="channels.html">マルチチャネル連携</a><a href="strategy.html">目標から実行まで</a><a href="clay.html">Clay</a><a href="timeline.html">タイムライン</a><a href="change.html">チェンジマネジメント</a><a href="education.html">教育</a></nav>
     <nav aria-label="会社"><h2>会社</h2><a href="pricing.html#case">事例</a><a href="pricing.html">料金</a></nav>
     <nav aria-label="お問い合わせ"><h2>お問い合わせ</h2><a href="mailto:hello@clayware.app">hello@clayware.app</a><a href="/login">ログイン</a></nav>
   </div>

@@ -15,13 +15,14 @@ const IDEMPOTENT = new Set([
   "updateElement", "updateSubelement", "updateObject", "updateInitiative", "updateIntent",
   "addElementAssignee", "removeElementAssignee", "setElementLabels", "linkElementToObject", "unlinkElementFromObject",
   "moveElement", "writeFile", "writeInitiativeDefinition", "updateHarness", "claimElement", "releaseElement",
-  "addDependency", "removeDependency", "setLabelColor",
+  "addDependency", "removeDependency", "setLabelColor", "updateSustainment", "updateSustainmentFunction", "setSustainmentFunctionStatus",
 ]);
 // Writes that overwrite what was there — a client should confirm these the
 // way it confirms a delete.
 const OVERWRITES = new Set([
   "updateElement", "updateSubelement", "updateObject", "updateInitiative", "updateIntent",
   "setElementLabels", "bulkUpdateElements", "moveElement", "writeFile", "writeInitiativeDefinition", "updateHarness",
+  "updateSustainment", "updateSustainmentFunction",
 ]);
 
 // Display titles for the tool list. Client directories (Claude, ChatGPT)
