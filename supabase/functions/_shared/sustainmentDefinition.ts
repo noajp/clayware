@@ -650,6 +650,16 @@ export function definitionErrors(def: FunctionDefinition): DefinitionGap[] {
     approvedTypes.add(approval.type);
     if (approval.steps.length === 0) add('Approval “{approval}” needs at least one step.', at);
     if (approval.steps.length > MAX_APPROVAL_STEPS) add('Approval “{approval}” has more than {max} steps.', { ...at, max: MAX_APPROVAL_STEPS });
+    // One person confirms one step of a claim, so two steps left to the
+    // same one person could never both be confirmed.
+    const soleOf = new Map<string, number>();
+    approval.steps.forEach((step, i) => {
+      const sole = step.role === undefined && step.workers?.length === 1 ? step.workers[0] : undefined;
+      if (sole === undefined) return;
+      const first = soleOf.get(sole);
+      if (first !== undefined) add('Steps {a} and {b} of approval “{approval}” leave it to the same one person, who confirms only one step.', { ...at, a: first, b: i + 1 });
+      else soleOf.set(sole, i + 1);
+    });
     approval.steps.forEach((step, i) => {
       const values = { ...at, step: i + 1 };
       if (step.role !== undefined && !(APPROVAL_ROLES as readonly string[]).includes(step.role)) {

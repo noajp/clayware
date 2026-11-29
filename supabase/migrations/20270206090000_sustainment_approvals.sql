@@ -15,7 +15,8 @@
 -- 2. Who may confirm a step is held for every writer: a confirmation must
 --    come from someone the step names, or an AI working on that person's
 --    authority (source ai) at a step the definition gives to Clay. A
---    person who confirmed one step does not confirm the next as well.
+--    person who confirmed one step, themselves or through their AI, does
+--    not confirm another.
 --    The refusal says so in words the screen and the tools translate.
 -- 3. When a claim of an approved type comes in, or a step of it is
 --    confirmed, the next step's people get a 'sustainment_review'
@@ -181,12 +182,13 @@ begin
             ) then
               raise exception 'You are not one of the people who confirm step % of approval "%".', v_done + 1, v_approval->>'key'
                 using errcode = '42501';
-            elsif new.source = 'person' and exists (
+            elsif exists (
               select 1 from public.sustainment_records r
                where r.target_id = new.target_id and r.action = 'confirm'
-                 and r.source = 'person' and r.recorded_by = new.recorded_by
+                 and r.recorded_by = new.recorded_by
             ) then
-              -- Steps are there so that more than one person looks.
+              -- Steps are there so that more than one person looks; an AI
+              -- confirms on someone's authority, so it counts as them.
               raise exception 'You confirmed an earlier step of this claim; step % of approval "%" is someone else''s.', v_done + 1, v_approval->>'key'
                 using errcode = '42501';
             end if;
@@ -266,7 +268,10 @@ begin
       select p.user_id, coalesce(left(new.agent, 200), 'Clayware'), 'sustainment_review', v_claim, v_title, v_body
         from (select distinct user_id from alcon_internal.sustainment_step_people(new.activity_space_id, v_step) as q(user_id)) as p
        where p.user_id is not null
-         and not (new.action = 'assert' and new.source = 'person' and p.user_id is not distinct from new.recorded_by);
+         and not (new.action = 'assert' and new.source = 'person' and p.user_id is not distinct from new.recorded_by)
+         -- Whoever confirmed an earlier step cannot confirm this one.
+         and not exists (select 1 from public.sustainment_records r
+                          where r.target_id = v_claim and r.action = 'confirm' and r.recorded_by = p.user_id);
       return null;
     end
     $f$

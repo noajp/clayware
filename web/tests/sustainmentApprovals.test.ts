@@ -52,8 +52,10 @@ describe('approvals in the definition', () => {
         { key: 'overtime_flow', type: 'overtime', steps: [{ role: 'boss' }, {}, { workers: ['bob'] }] },
         { key: '1bad', type: 'nothing', steps: [] },
         { key: 'long', type: 'resident', steps: Array.from({ length: 9 }, () => ({ role: 'member' })) },
+        { key: 'alone', type: 'resident', steps: [{ workers: [HR] }, { workers: [HR] }] },
       ],
     });
+    expect(all).toContain('Steps {a} and {b} of approval “{approval}” leave it to the same one person, who confirms only one step.');
     expect(all).toEqual(expect.arrayContaining([
       'Two approvals are named “{approval}”.',
       'Two approvals confirm type “{type}”; give it one, with its steps in order.',
