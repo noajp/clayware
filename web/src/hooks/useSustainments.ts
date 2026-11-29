@@ -92,34 +92,25 @@ export function useSustainments() {
       const trimmed = name.trim();
       if (!trimmed) throw new Error('A name is required.');
       if (!userId || !spaceId) throw new Error('No Space is open.');
-      const { data: row, error } = await supabase.from('sustainments').insert({
-        activity_space_id: spaceId,
-        name: trimmed,
-        icon,
-        description: description?.trim() || null,
-        order_index: nextSustainmentOrder(data),
-        created_by: userId,
-      }).select('*').single();
-      if (error) throw error;
-      if (functions.length > 0) {
-        const { error: fnError } = await supabase.from('sustainment_functions').insert(functions.map((f, i) => ({
-          activity_space_id: spaceId,
-          sustainment_id: row.id,
+      // One call, one transaction: the RPC numbers order_index on the
+      // server and lands the initial functions with the Sustainment, so
+      // a stale cache can no longer misorder the shelf, and a failed
+      // function insert no longer needs a compensating delete here.
+      const { data: row, error } = await supabase.rpc('create_sustainment', {
+        p_space_id: spaceId,
+        p_name: trimmed,
+        p_icon: icon,
+        p_description: description?.trim() || null,
+        p_functions: functions.map((f) => ({
           name: f.name.trim(),
           icon: f.icon,
           template_key: f.templateKey,
           differences: f.differences?.trim() || null,
           definition: f.definition as unknown as Json,
-          order_index: i + 1,
-          created_by: userId,
-        })));
-        if (fnError) {
-          // Half a Sustainment is worse than none: take it back, then say why.
-          await supabase.from('sustainments').delete().eq('id', row.id);
-          throw fnError;
-        }
-      }
-      return row as Sustainment;
+        })),
+      });
+      if (error) throw error;
+      return row as unknown as Sustainment;
     },
     onSuccess: (row) => {
       qc.setQueryData<Sustainment[]>(key, (rows) => [...(rows ?? []), row]);
