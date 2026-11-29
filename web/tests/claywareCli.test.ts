@@ -293,6 +293,7 @@ describe('the sim profile', () => {
   it('reads the env file, the environment first', () => {
     expect(parseEnvText(envFile).CLAYWARE_SIM_TOKEN).toBe('clw_pat_sim');
     expect(parseEnvText(`export A='x'\r\nB=y\r\n`)).toEqual({ A: 'x', B: 'y' });
+    expect(parseEnvText(`A="x" # sim\nB=y # note`)).toEqual({ A: 'x', B: 'y' });
     expect(simProfile({ CLAYWARE_SIM_API: 'https://env' }, envFile)).toEqual({ api: 'https://env', token: 'clw_pat_sim', spaceId: SIM });
     expect(simProfile({}, '')).toEqual({ api: null, token: null, spaceId: null });
   });

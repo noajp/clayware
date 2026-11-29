@@ -53,8 +53,9 @@ export function parseEnvText(text) {
   for (const line of String(text ?? '').split(/\r?\n/)) {
     const m = line.match(/^\s*(?:export\s+)?([A-Z_][A-Z0-9_]*)\s*=\s*(.*?)\s*$/);
     if (!m) continue;
-    const v = m[2];
-    out[m[1]] = /^(["']).*\1$/.test(v) ? v.slice(1, -1) : v;
+    // A quoted value ends at its closing quote; an unquoted one at " #".
+    const q = m[2].match(/^(["'])(.*?)\1(?:\s+#.*)?$/);
+    out[m[1]] = q ? q[2] : m[2].replace(/\s+#.*$/, '');
   }
   return out;
 }
