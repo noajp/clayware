@@ -61,16 +61,42 @@ export function parseEnvText(text) {
 }
 
 /**
- * Pure. The settings of the `sim` profile (vessel/README.md): the API, the
- * token and the one Space the vessel loop's simulations build in. Taken from
- * CLAYWARE_SIM_API / CLAYWARE_SIM_TOKEN / CLAYWARE_SIM_SPACE_ID in the
- * environment, else from the repository's web/.env.local, so a session that
- * may only run `node …` needs no shell to set them.
+ * The profiles of the vessel loop (vessel/README.md), each bound to one Space.
+ * `sim`: the simulations build a company's apps as an FDE, with the vessel's
+ * own commands (area sustainment) alone, in the simulation Space. `dev`: the
+ * loop's roles keep their work on the board (Elements, Notes, Portfolios) in
+ * the dev Space, and never touch a company's apps from there.
  */
-export function simProfile(env, envFileText) {
+export const PROFILES = {
+  sim: { api: ['CLAYWARE_SIM_API'], token: ['CLAYWARE_SIM_TOKEN'], space: 'CLAYWARE_SIM_SPACE_ID', areas: ['sustainment'] },
+  dev: { api: ['CLAYWARE_DEV_API', 'CLAYWARE_SIM_API'], token: ['CLAYWARE_DEV_TOKEN', 'CLAYWARE_SIM_TOKEN'], space: 'CLAYWARE_DEV_SPACE_ID', exceptAreas: ['sustainment'] },
+};
+
+/**
+ * Pure. A profile's API, token and Space, from the environment, else from
+ * the repository's web/.env.local, so a session that may only run `node …`
+ * needs no shell to set them. The first name that has a value wins.
+ */
+export function profileSettings(name, env, envFileText) {
+  const p = PROFILES[name];
   const file = parseEnvText(envFileText);
   const pick = (k) => env[k] || file[k] || null;
-  return { api: pick('CLAYWARE_SIM_API'), token: pick('CLAYWARE_SIM_TOKEN'), spaceId: pick('CLAYWARE_SIM_SPACE_ID') };
+  const first = (ks) => ks.map(pick).find(Boolean) ?? null;
+  return { api: first(p.api), token: first(p.token), spaceId: pick(p.space), names: { api: p.api[0], token: p.token[0], space: p.space } };
+}
+
+/** Pure. Whether a profile runs a command of this area. */
+export function profileAllows(name, area) {
+  const p = PROFILES[name];
+  if (p.areas && !p.areas.includes(area)) return false;
+  if (p.exceptAreas && p.exceptAreas.includes(area)) return false;
+  return true;
+}
+
+/** Pure. The sim profile's settings (kept for callers of the first version). */
+export function simProfile(env, envFileText) {
+  const { api, token, spaceId } = profileSettings('sim', env, envFileText);
+  return { api, token, spaceId };
 }
 
 /**
@@ -335,6 +361,8 @@ const USAGE = `clayware <command> [<id>] [--field value …] [--json <object|@fi
 Environment: CLAYWARE_API (the API's base URL), CLAYWARE_TOKEN (a personal access token, clw_pat_…; alc_pat_… issued before still works).
 --profile sim: the vessel loop's simulations. Reads CLAYWARE_SIM_API, CLAYWARE_SIM_TOKEN and CLAYWARE_SIM_SPACE_ID from the
 environment or web/.env.local, runs only the sustainment commands, fills in --space-id with that Space and refuses any other Space.
+--profile dev: the loop's board work in the dev Space (CLAYWARE_DEV_SPACE_ID; API and token from CLAYWARE_DEV_API / CLAYWARE_DEV_TOKEN,
+else the sim ones). Runs every command but the sustainment ones, bound to that Space the same way.
 A value given as @path is that file's text, @- is stdin (also --json -). Output is the API's JSON answer.
 Exit codes: 0 ok, 1 failure, 2 wrong input, 3 token missing or refused, 4 refused by Clayware, 5 not found.`;
 
@@ -386,32 +414,33 @@ export async function run(argv, { env, io, fetchImpl, stdout, stderr }) {
   }
   const flagValue = (n) => flags.find((f) => f.name === n)?.value ?? undefined;
 
-  // The sim profile: the simulations' API, token and Space. A command that
-  // takes a Space acts only in that Space: it is filled in when not given,
-  // and another Space (by any flag or --json) is refused, so a simulation
-  // cannot write elsewhere.
-  // Only the vessel's own tools (area sustainment) run under it: the
-  // simulations build as an FDE with those alone (vessel/README.md).
+  // A profile (PROFILES): its API, token and Space. A command that takes a
+  // Space acts only in the profile's Space: it is filled in when not given,
+  // and another Space (by any flag or --json) is refused. A command outside
+  // the profile's areas is refused.
   const profileFlag = flags.find((f) => f.name === 'profile');
   let sim = null;
   if (profileFlag) {
-    if (profileFlag.value !== 'sim') return fail(EXIT.usage, `No profile "${profileFlag.value ?? ''}". The one profile is: sim`);
-    if (route.area !== 'sustainment') {
-      return fail(EXIT.usage, `The sim profile runs only the sustainment commands, not ${commandName(route.tool)}`);
+    const pname = profileFlag.value ?? '';
+    if (!Object.hasOwn(PROFILES, pname)) return fail(EXIT.usage, `No profile "${pname}". The profiles are: ${Object.keys(PROFILES).join(', ')}`);
+    if (!profileAllows(pname, route.area)) {
+      return fail(EXIT.usage, pname === 'sim'
+        ? `The sim profile runs only the sustainment commands, not ${commandName(route.tool)}`
+        : `The ${pname} profile does not run ${route.area} commands (${commandName(route.tool)})`);
     }
-    sim = simProfile(env, io.readEnvFile ? io.readEnvFile() : '');
+    sim = { ...profileSettings(pname, env, io.readEnvFile ? io.readEnvFile() : ''), profile: pname };
   }
 
   let req;
   try {
     if (sim && Object.hasOwn(route.params, 'spaceId')) {
-      if (!sim.spaceId) return fail(EXIT.usage, 'Set CLAYWARE_SIM_SPACE_ID (web/.env.local) to the Space the simulations build in');
+      if (!sim.spaceId) return fail(EXIT.usage, `Set ${sim.names.space} (web/.env.local) to the Space the ${sim.profile} profile works in`);
       // The sim Space goes first, so a Space given later on the line (or in
       // --json) wins and shows up as a different one.
       req = buildRequest(route, ['--space-id', sim.spaceId, ...rest], io);
       const used = requestSpaceId(req);
       if (used !== sim.spaceId) {
-        return fail(EXIT.usage, `The sim profile acts only in its own Space (${sim.spaceId}), not in ${used}`);
+        return fail(EXIT.usage, `The ${sim.profile} profile acts only in its own Space (${sim.spaceId}), not in ${used}`);
       }
     } else {
       req = buildRequest(route, rest, io);
@@ -431,8 +460,8 @@ export async function run(argv, { env, io, fetchImpl, stdout, stderr }) {
     out(JSON.stringify({ ...http, body: http.body === null ? null : JSON.parse(http.body) }, null, 2));
     return EXIT.ok;
   }
-  if (!apiBase) return fail(EXIT.usage, sim ? 'Set CLAYWARE_SIM_API (web/.env.local)' : 'Set CLAYWARE_API to the API base URL (docs/cli.md)');
-  if (!token) return fail(EXIT.auth, sim ? 'Set CLAYWARE_SIM_TOKEN (web/.env.local)' : 'Set CLAYWARE_TOKEN to a personal access token (Settings › API)');
+  if (!apiBase) return fail(EXIT.usage, sim ? `Set ${sim.names.api} (web/.env.local)` : 'Set CLAYWARE_API to the API base URL (docs/cli.md)');
+  if (!token) return fail(EXIT.auth, sim ? `Set ${sim.names.token} (web/.env.local)` : 'Set CLAYWARE_TOKEN to a personal access token (Settings › API)');
 
   const http = httpRequest(apiBase, token, req);
   let res;

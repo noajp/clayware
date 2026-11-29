@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { elementFor, moveFor, openLine, showText } from '../../.claude/ops/vessel.mjs';
+import { elementFor, moveFor, openLine, showText, gapObjectId } from '../../.claude/ops/vessel.mjs';
 
 describe('elementFor', () => {
   it('hands a gap to the runner ahead of the next simulation', () => {
@@ -102,5 +102,15 @@ describe('the catalog', () => {
 
   it('keeps enough simulations ahead for the loop to run', () => {
     expect(rows.filter((r) => r[6] === '未着手').length).toBeGreaterThanOrEqual(3);
+  });
+});
+
+describe('the gap Object', () => {
+  it('comes from vessel/loop.json', () => {
+    const id = '5d9e6f86-663b-41f2-8285-a95b8e351949';
+    expect(gapObjectId(JSON.stringify({ objects: { gaps: id } }))).toBe(id);
+    expect(gapObjectId(JSON.stringify({ objects: {} }))).toBeNull();
+    expect(gapObjectId('not json')).toBeNull();
+    expect(gapObjectId(JSON.stringify({ objects: { gaps: 'x' } }))).toBeNull();
   });
 });

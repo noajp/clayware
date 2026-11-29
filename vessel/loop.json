@@ -1,0 +1,38 @@
+{
+  "$comment": "The vessel loop in Clayware (vessel/README.md). Ids, not secrets. Made with the CLI (--profile dev).",
+  "spaceId": "e37412be-3dc5-4f5f-96dc-ea0113babbc0",
+  "simSpaceId": "e5dc4428-0104-4140-a98d-802dad522b55",
+  "visionId": "cd8cc3b4-8596-4a91-bfe7-5e618339d0a2",
+  "portfolios": {
+    "collect": "563e4ac0-5a9a-4815-a565-78800b9354e1",
+    "build": "1336185f-0734-45db-a95b-e4271648e5a4",
+    "fix": "2e9686b7-67c1-4be2-91f1-2c06dadb7387"
+  },
+  "intents": {
+    "reviewed": "a68ba677-4e5d-423f-966f-60f39ddf1078",
+    "firstPassRate": "9cbd8faa-0809-42d2-a6fc-8ca0531d3e21",
+    "openGaps": "71d90f0f-480b-40e4-b66c-9ebd84b41080"
+  },
+  "domains": {
+    "simulation": "0c55268b-5e5d-403f-af89-1a7ea348459d",
+    "build": "a1f036d2-614d-4db1-b18d-ce685e13f810",
+    "fix": "7bebfa7e-dd88-406d-b432-f58fdc3d2545"
+  },
+  "objects": {
+    "scenario": "a00cd15c-dc51-4227-b87b-2b1186a6d4c7",
+    "review": "873d9025-4646-4a9d-99e4-571be1e9b00c",
+    "build": "12ae27e2-ce97-43b5-b1fa-d1144ee40eb5",
+    "gaps": "874f026e-e7ba-43a2-bdce-69cdda5fffdc"
+  },
+  "workers": {
+    "author": "2c6d4774-d44c-4826-af8f-60d056d17c6a",
+    "reviewer": "ff7e7c7d-b011-4bf5-b789-bc95e95b0ad3",
+    "builder": "e500a55d-87c2-4b0c-8f0a-22181a95999f"
+  },
+  "notes": {
+    "notebook": "e81d4ebe-72f5-4acc-85ea-2c7beb0b3230",
+    "scenario": "9f60f4b4-f415-42d1-8cb9-9b43cceeabf3",
+    "review": "cc5f2558-0bd1-4599-b289-2bc756931208",
+    "build": "99f6b57d-c85b-4aae-b60d-a86a60abf89d"
+  }
+}

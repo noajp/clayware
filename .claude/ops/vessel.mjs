@@ -45,7 +45,18 @@ import { parseArgs, readBody } from './lease.mjs'
 
 const REPO = join(dirname(fileURLToPath(import.meta.url)), '..', '..')
 
-export const VESSEL_OBJECT = 'Sustainment — 器'
+/** The Object the gaps and decisions live in: objects.gaps of vessel/loop.json. */
+export const VESSEL_OBJECT = '器の欠け'
+
+/** Pure. The gap Object's id from vessel/loop.json's text, or null. */
+export function gapObjectId(loopJsonText) {
+  try {
+    const id = JSON.parse(loopJsonText)?.objects?.gaps
+    return typeof id === 'string' && /^[0-9a-f-]{36}$/i.test(id) ? id : null
+  } catch {
+    return null
+  }
+}
 export const KINDS = ['gap', 'sim', 'decision', 'console']
 
 // ── Pure ─────────────────────────────────────────────────────────────────────
@@ -178,10 +189,16 @@ async function context(db) {
   const [control] = await db.get('dev_control?id=eq.1&select=domain_id,domain:domains(activity_space_id)')
   if (!control?.domain_id) throw new Error('dev_control.domain_id is not set')
   const space = control.domain.activity_space_id
-  const [object] = await db.get(`objects?domain_id=eq.${control.domain_id}&name=eq.${encodeURIComponent(VESSEL_OBJECT)}&select=id`)
-  if (!object) throw new Error(`the Object '${VESSEL_OBJECT}' is not in the dev Domain`)
+  let loopText = ''
+  try { loopText = readFileSync(join(REPO, 'vessel/loop.json'), 'utf8') } catch { /* checked below */ }
+  const gapsId = gapObjectId(loopText)
+  if (!gapsId) throw new Error('vessel/loop.json has no objects.gaps (the gap Object\'s id)')
+  const [object] = await db.get(`objects?id=eq.${gapsId}&select=id,domain:domains!objects_domain_id_fkey(activity_space_id)`)
+  if (!object || object.domain?.activity_space_id !== space) throw new Error(`the gap Object ${gapsId} is not in the dev Space`)
   const workers = await db.get(`workers?activity_space_id=eq.${space}&type=eq.ai_agent&select=id,ai_config`)
-  const runner = workers.find((w) => w.ai_config?.runner === 'claude-code')
+  // The loop's builder fixes the gaps (vessel/README.md); any Claude Code runner otherwise.
+  const runner = workers.find((w) => w.ai_config?.runner === 'claude-code' && w.ai_config?.role === 'builder')
+    ?? workers.find((w) => w.ai_config?.runner === 'claude-code')
   if (!runner) throw new Error('no Worker with ai_config.runner = claude-code in the dev Space')
   const [owner] = await db.get(`activity_space_members?activity_space_id=eq.${space}&role=eq.owner&select=user_id`)
   const [human] = owner ? await db.get(`workers?user_id=eq.${owner.user_id}&type=eq.human&select=id`) : []

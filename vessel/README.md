@@ -4,23 +4,61 @@ Sustainment を、会社ごとの業務アプリを組み立てる器に育て�
 
 **器は Clayware、中に入るものは会社の業務。** 器のコードに、特定の業種・国・会社の語（請求・給与・消費税・円など）を書かない。それらは会社の側の定義に置く。
 
-## 一周
+## 一周と役割
+
+一つのシミュレーションを、三人の係が Domain をまたいで受け渡す。係はそれぞれ Clayware の Worker（AI）で、仕事は Element として板に載り、dispatcher が拾う。書くのも読むのも Claude。
 
 ```
-シミュレーション（simulate）
-  架空の会社の業務を、器だけで組み立てる → 組み立てられなかった所を「欠け」として起票
-        ↓
-欠けを直す（vessel）── 1 件 = 1 PR、マージまで
-        ↓（手の付けられる欠けがなくなったら）
-次のシミュレーション ── 閉じた欠けが本当に直ったかも確かめる
+シミュレーション Domain                組み立て Domain                 器の改修 Domain
+シナリオ係：シナリオを立てる（simulate）
+   ↓ 依存（終わるとレビュー待ちへ）
+レビュー係：シナリオを確かめる（sim-review）
+   ├ 差し戻し → シナリオ係の Element を todo に戻す
+   ↓ 通過（シナリオを done、組み立てを起票）
+                                   組み立て係：器だけで組む（build）
+                                      ↓ 組めなかった所を欠けとして起票 ─────→  組み立て係：欠けを直す（vessel）
+                                      ↓ 次のシナリオを起票                       1 件 = 1 PR、マージまで
 ```
 
-- 板（開発 Domain の Object「Sustainment — 器」）に Element として起票し、dispatcher が拾う。書くのも読むのも Claude
-- `simulate` の Element は `.claude/ops/prompts/simulate.md`、`vessel` の Element は `implement.md` で動く
-- dispatcher は、`dispatch` の付いた `vessel` の Element が todo か in_progress の間は `simulate` を始めない。人の判断待ちで blocked になった欠けはループを止めない（次のシミュレーションがまた出会い、コメントを足す）。シミュレーションは同時に 1 件だけ
-- Element を閉じるのは `vessel.mjs done` / `block`。`lease.mjs release` は lease を外すだけで、状態は変えない
-- 欠けを閉じると `recheck` が付き、次のシミュレーションが確かめ直して外す（△ なら開け直す）。判断（`decision`）はループが動かさない
-- シミュレーションは終わりに次のシミュレーションを起票する。鎖が切れていたら、毎日の見回りが起票し直す
+| 係 | Worker | 仕事 | Element | 始めの指示 |
+|---|---|---|---|---|
+| シナリオ係 | `workers.author` | シナリオを書き、リポジトリと Note に置き、レビューを起票する | Object `objects.scenario`、ラベル `simulate`、動詞 `create` | `.claude/ops/prompts/simulate.md` |
+| レビュー係 | `workers.reviewer` | 「レビューの観点」で確かめ、通せば組み立てを起票する。コードは書かない | `objects.review`、`sim-review`、`verify` | `sim-review.md` |
+| 組み立て係 | `workers.builder` | 器だけで組み、記録し、欠けを起票し、その欠けを直す | `objects.build`、`build`、`execute`／欠けは `objects.gaps`、`vessel` | `build.md`／欠けは `implement.md` |
+
+- 受け渡しは Element の依存（`add-dependency`）。dispatcher は、待っている相手がすべてレビュー待ちか完了になるまで、その Element を始めない
+- シナリオ係は締めくくり（`report-outcome completed`）で Element をレビュー待ちにする。完了にするのはレビュー係で、差し戻すときは todo に戻す。レビュー係と組み立て係は自分の Element を自分で完了にする
+- 連鎖（`simulate`・`sim-review`・`build`）の Element は同時に 1 件だけ動く。`dispatch` の付いた欠け（`vessel`）が todo か in_progress の間は、新しいシナリオを始めない。人の判断待ちで blocked になった欠けはループを止めない
+- 欠けを閉じると `recheck` が付き、次の組み立て係が確かめ直して外す（△ なら開け直す）。判断（`decision`）はループが動かさない
+- 組み立て係は終わりに次のシナリオを起票する。鎖が切れていたら、毎日の見回りが起票し直す
+- Element は担当（Worker）・期日・動詞・進み具合と、何のためにあるか（`--basis-intent-ids` に Portfolio の成功条件）を持たせ、節目ごとに進み具合（`update-element --progress`）と経過（`log-progress`）を更新する。期日は、シナリオとレビューは翌日、組み立ては 2 日後、欠けは 3 日後
+- シナリオ・レビュー・組み立ての記録は、リポジトリ（`simulations/<id>/`）と同じ中身を Clayware の Note にも置き、その Element の Note にする。Notebook「器のループ」の Section（`notes.*`）に入れ、各係の Object に結び付ける
+
+## Clayware の上の配置
+
+ループは Clayware の機能だけで回す（結合試験を兼ねる）。id は [loop.json](loop.json) にあり、各係はそこから引く。
+
+- Vision「器を完成させる」（`visionId`）の下に Portfolio を三つ置き、それぞれが Domain を一つ持つ
+
+| Portfolio | Domain | 成功条件（Portfolio の measure） | 更新する係 |
+|---|---|---|---|
+| 業務を集める（`portfolios.collect`） | シミュレーション | レビューを通ったシミュレーションの数（`intents.reviewed`） | レビュー係 |
+| 器で組み立てる（`portfolios.build`） | 組み立て | 最初の一回の組み立て率、%（`intents.firstPassRate`） | 組み立て係 |
+| 器を直す（`portfolios.fix`） | 器の改修 | 開いている欠けの数（`intents.openGaps`） | 組み立て係 |
+
+- 板の読み書きはすべて CLI の `--profile dev`（開発の Space に縛られ、Sustainment のコマンドは通さない）、組み立ては `--profile sim`（下の「シミュレーション」）。DB を直接書かない。例外は dispatcher と `.claude/ops/vessel.mjs`（判断の起票と通知、欠けの状態の付け外し、確かめ直しの一覧）
+- 係の仕事に要る入口が Clayware にないときは、回り道をせず、その入口を足す欠けとして起票する（器の欠けと同じ 2 つの条件は問わない。開発 Domain に起票する）
+
+## レビューの観点
+
+レビュー係は、次のすべてが ◎ のときだけ通す。
+
+1. 条件 C1〜Cn が観察できる形で、器ができていれば機械で確かめられる
+2. 会社の業務の中身（科目・税率・承認の段階・締め日）が会社の側にあり、器に入れる形と分かれている
+3. catalog のほかの行と、地域・規模・業務の形のどれかが違う（同じものを二度試さない）
+4. 会社と人は架空（実在の会社名・人名を使わない）で、Clayware に作るものは【架空】で始まる
+5. 規模と条件の数が一回の組み立てで扱える（条件は 3〜8）
+6. 今のやり方（どこを Excel やメールでつないでいるか）が具体的で、条件がそこから出ている
 
 ## 土台にするもの
 
@@ -83,11 +121,12 @@ Sustainment を組み立てる画面は、コンソール一つ（[PRODUCT.md §
 ## 道具
 
 ```bash
-node .claude/ops/vessel.mjs open                                          # 開いている Element
+node sdk/cli/clayware.mjs --profile dev <command>                         # 板（Element・依存・Note・Portfolio）
+node sdk/cli/clayware.mjs --profile sim <command>                         # 組み立て（器のコマンドだけ、シミュレーションの Space だけ）
+node .claude/ops/vessel.mjs open                                          # 欠けの Object の開いている Element
 node .claude/ops/vessel.mjs show <display_id>                             # 本文とコメントを読む
 node .claude/ops/vessel.mjs recheck                                       # 閉じたが、まだ確かめ直していない欠け
-node .claude/ops/vessel.mjs done|block|reopen|checked <display_id>        # 状態を変える（dispatch・recheck も付け外し）
-node .claude/ops/vessel.mjs file --kind gap --title "…" --file body.md    # 欠け
-node .claude/ops/vessel.mjs file --kind sim --title "…" --file body.md    # 次のシミュレーション
-node .claude/ops/vessel.mjs file --kind decision --title "…" --file body.md
+node .claude/ops/vessel.mjs done|block|reopen|checked <display_id>        # 欠けの状態を変える（dispatch・recheck も付け外し）
+node .claude/ops/vessel.mjs file --kind decision --title "…" --file body.md   # 判断（Space の owner に回す）
+node .claude/ops/vessel.mjs file --kind console --title "…" --file body.md    # コンソールの画面（人のいるセッションが拾う）
 ```
