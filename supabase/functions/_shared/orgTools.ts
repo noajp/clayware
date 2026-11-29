@@ -61,10 +61,11 @@ export async function runOrgTool(
     const privacy = input.private === true ? "private" : "workspace";
 
     if (name === "createVision") {
-      // Insert without RETURNING, then read back, as for a Domain below:
-      // RETURNING is checked against visions_select before the AFTER INSERT
-      // trigger enrols the creator, so the new row would be refused as
-      // invisible (42501) though the insert itself is allowed.
+      // Insert without RETURNING, then read back in a statement of its own:
+      // RETURNING is checked against visions_select, whose
+      // user_can_see_vision(id) looks the Vision up by id in the statement's
+      // snapshot, where the row being inserted is not yet there — so it
+      // would refuse the new row (42501) though the insert is allowed.
       const id = crypto.randomUUID();
       const { error } = await db.from("visions")
         .insert({ id, activity_space_id: spaceId, name: label, description, created_by: userId, privacy: "workspace", order_index: Date.now() });

@@ -56,8 +56,9 @@ export async function createVision(name: string, description: string | null = nu
   const createdBy = await getCurrentUserId();
   if (!createdBy || !spaceId) throw new Error('Not signed in');
   // Insert without RETURNING, then read back by an id chosen here:
-  // RETURNING is checked against visions_select before the AFTER INSERT
-  // trigger enrols the creator, so it would refuse the new row (42501).
+  // RETURNING is checked against visions_select, whose user_can_see_vision(id)
+  // looks the Vision up in the inserting statement's snapshot, where the new
+  // row is not yet there — so it would refuse the row (42501).
   const id = crypto.randomUUID();
   const { error: insertError } = await supabase.from('visions')
     .insert({ id, name, description, activity_space_id: spaceId, created_by: createdBy, order_index: Date.now() });
