@@ -9,7 +9,7 @@ import { FILE_TOOLS, runFileTool } from "./fileTools.ts";
 import { HARNESS_TOOLS, HARNESS_WRITE_TOOLS, runHarnessTool } from "./harnessTools.ts";
 import { MEMORY_TOOLS, runMemoryTool } from "./memoryTools.ts";
 import { CONTEXT_TOOLS, CONTEXT_TOOL_NAMES, runContextTool } from "./contextTools.ts";
-import { SUSTAINMENT_TOOLS, runSustainmentTool } from "./sustainmentTools.ts";
+import { SUSTAINMENT_READ_TOOLS, SUSTAINMENT_TOOLS, runSustainmentTool } from "./sustainmentTools.ts";
 import type { RunToolDef } from "./toolLoading.ts";
 
 // Every operation Clayware's AI can perform inside Clayware, in one list, with one
@@ -35,9 +35,9 @@ const DELETES = new Set(["deleteElement", "deleteSubelement", "deleteObject", "b
 const READS = new Set([
   "listMyDomains", "listObjects", "getObject", "listElements", "getElement", "findByText", "getProgress", "getRecentActivity", "listWorkers", "listDependencies",
   "listInitiatives", "getInitiative", "getInitiativeExecution", "listFiles", "searchFiles", "readFile", "listHarnesses", "readHarness",
-  "listSustainments",
   "recall_memory",
   ...CONTEXT_TOOLS.map((t) => t.name),
+  ...SUSTAINMENT_READ_TOOLS.map((t) => t.name),
 ]);
 
 function entries(defs: ToolDef[], area: ToolArea): CatalogTool[] {
@@ -60,10 +60,10 @@ export const CATALOG: CatalogTool[] = [
   // that word (the panel, a Strategy conversation) — never to an
   // Element's run, whose learning enters as episodes at its finish.
   ...entries(MEMORY_TOOLS, "memory"),
-  // Sustainments: a Space's own apps. Reading them is open to every
-  // entry; making and changing them is the panel's and an outside
-  // agent's reach, like the board's — a run does not restructure the
-  // Space's app shelf while it works.
+  // Sustainments (a Space's own apps) and their functions' definition
+  // documents. Reading them is open to every entry; making and changing
+  // them is the panel's and an outside agent's reach — a run or a Strategy
+  // conversation does not restructure the Space's apps while it works.
   ...entries(SUSTAINMENT_TOOLS, "sustainment"),
   ...entries((WIDGET_TOOLS as ToolDef[]).filter((t) => t.name === "widgetBoard"), "board"),
 ];
@@ -261,7 +261,7 @@ export async function runCatalogTool(
       case "harness":
         return await runHarnessTool(db, name, input, actor);
       case "sustainment":
-        return await runSustainmentTool(db, name, input);
+        return await runSustainmentTool(db, name, input, actor);
       default:
         return await runBoardTool(db, name, input, actor);
     }

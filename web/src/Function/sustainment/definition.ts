@@ -6,7 +6,11 @@
 // reads the same document later.
 //
 // Pure: the hooks store this in `sustainment_functions.definition`, the
-// page reads it back through `readDefinition`.
+// page reads it back through `readDefinition`. The API and MCP entry
+// (supabase/functions/_shared/sustainmentTools.ts) checks the same shape
+// through supabase/functions/_shared/sustainmentDefinition.ts, which is
+// this file byte for byte (a test keeps them equal): change this one and
+// copy it over.
 // =============================================================
 
 export const DEFINITION_CONTRACT = 'sustainment/v0' as const;

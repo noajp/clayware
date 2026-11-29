@@ -1,38 +1,75 @@
 import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
-import type { ToolDef, ToolResult } from "./boardTools.ts";
+import { errorMessage, type BoardActor, type ToolDef, type ToolResult } from "./boardTools.ts";
+import {
+  DEFINITION_CONTRACT, DEFINITION_SECTIONS, SECTION_META, nextOrder, publishGaps, readDefinition, statusPatch, withSection,
+  type DefinitionSection, type FunctionDefinition, type FunctionStatus,
+} from "./sustainmentDefinition.ts";
 
-// Sustainment tools — the containers a Space builds for itself (the apps
-// on its ModeRail), and the functions they start with. Creation goes
-// through the create_sustainment RPC: it numbers order_index on the
-// server, in the same statement that inserts, and lands the Sustainment
-// and its initial functions in one transaction — the web's two inserts
-// and its client-side numbering were neither atomic nor race-free. Every
-// call runs with the caller's JWT, so the RLS on sustainments and
-// sustainment_functions judges it exactly as it judges the app.
+// Sustainments — the containers a Space builds for itself (the apps on its
+// ModeRail) — and their functions' definition documents (contract
+// `sustainment/v0`, PRODUCT.md §9.4), for every entry, including one
+// without a browser: an FDE or Athena building a company's business apps
+// over MCP or the REST API.
+//
+// A Sustainment is created through the create_sustainment RPC: it numbers
+// order_index on the server, in the same statement that inserts, and lands
+// the Sustainment and its initial functions in one transaction. A
+// definition's shape is checked by the page's own pure functions
+// (sustainmentDefinition.ts is web/src/Function/sustainment/definition.ts).
+// Every call runs with the caller's JWT, so RLS draws the same line the
+// page does: members read and add, drafts are any member's to edit, and
+// publishing or taking a function back to a draft is for whoever made it or
+// the Space's owner. As on the page, only a draft is edited. RLS refuses a
+// change by matching no row; that is reported as a refusal, never as a save.
 
-export const SUSTAINMENT_TOOLS: ToolDef[] = [
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const MAX_DEFINITION = 100_000;
+
+const SECTIONS_HINT = `sections は節の名前 → 行の配列。節は ${
+  DEFINITION_SECTIONS.map((s) => `${s}（${SECTION_META[s].hint}）`).join("・")
+}。行は人が読める短い文。会社の業務の中身（科目・税率・締め日など）はここに書く。`;
+
+const sectionsSchema = {
+  type: "object",
+  description: SECTIONS_HINT,
+  properties: Object.fromEntries(DEFINITION_SECTIONS.map((s) => [s, { type: "array", items: { type: "string" } }])),
+  additionalProperties: false,
+};
+
+export const SUSTAINMENT_READ_TOOLS: ToolDef[] = [
   {
     name: "listSustainments",
-    description: "Space の Sustainment 一覧を order_index 順に返す。各 Sustainment に functions の総数（function_count）と公開済みの数（published_count）を付ける。",
+    description: "Space の Sustainment（会社ごとに作る業務アプリ。経理・CRM など）を order_index 順に返す。各 Sustainment に、機能（請求・経費など）の id・名前・状態（draft / published）の一覧 functions と、総数 function_count・公開済みの数 published_count を付ける。",
     input_schema: {
       type: "object",
-      properties: {
-        spaceId: { type: "string", description: "Space（activity_space）UUID" },
-      },
+      properties: { spaceId: { type: "string", description: "Space の UUID（listMyDomains の activity_space_id）" } },
       required: ["spaceId"],
       additionalProperties: false,
     },
   },
   {
+    name: "getSustainmentFunction",
+    description: `Sustainment の機能を 1 つ、定義書（契約 ${DEFINITION_CONTRACT}）ごと返す。definition は intent（誰が何のために使うか）と sections。publishGaps は公開の前に書き足すことで、空なら公開できる。`,
+    input_schema: {
+      type: "object",
+      properties: { id: { type: "string", description: "機能の UUID（listSustainments の functions[].id）" } },
+      required: ["id"],
+      additionalProperties: false,
+    },
+  },
+];
+
+export const SUSTAINMENT_WRITE_TOOLS: ToolDef[] = [
+  {
     name: "createSustainment",
-    description: "Space に新しい Sustainment を作成する。order_index はサーバ側で末尾に採番され、初期 functions は本体と原子的に作られる。functions は下書き（draft）で入り、公開はアプリ側の公開フローで行う。",
+    description: "Space に Sustainment（会社ごとの業務アプリ）を作る。order_index はサーバ側で末尾に採番され、初期 functions は本体と原子的に下書き（draft）で作られる。機能は後から createSustainmentFunction でも足せる。作る前に、何を作るかを本人に確かめる。",
     input_schema: {
       type: "object",
       properties: {
-        spaceId: { type: "string", description: "Space（activity_space）UUID" },
-        name: { type: "string" },
-        icon: { type: "string", description: "'glyph:<Name>' / 'lucide:<kebab-name>' / 絵文字" },
-        description: { type: "string" },
+        spaceId: { type: "string", description: "Space の UUID（listMyDomains の activity_space_id）" },
+        name: { type: "string", description: "名前（例：経理）" },
+        icon: { type: "string", description: "'glyph:<Name>' / 'lucide:<kebab-name>' / 絵文字（省略可）" },
+        description: { type: "string", description: "何のためのものか（1〜2 文、省略可）" },
         functions: {
           type: "array",
           description: "初期 functions（任意）。name が無ければ template_key が名前になる",
@@ -43,7 +80,7 @@ export const SUSTAINMENT_TOOLS: ToolDef[] = [
               icon: { type: "string" },
               template_key: { type: "string", description: "業務テンプレートのキー" },
               differences: { type: "string", description: "テンプレートとの差分" },
-              definition: { type: "object", description: "定義文書（契約 sustainment/v0）。省略時は空" },
+              definition: { type: "object", description: `定義書（契約 ${DEFINITION_CONTRACT}：intent と sections）。省略時は空` },
             },
             additionalProperties: false,
           },
@@ -70,6 +107,54 @@ export const SUSTAINMENT_TOOLS: ToolDef[] = [
     },
   },
   {
+    name: "createSustainmentFunction",
+    description: `Sustainment に機能（請求・経費など）を下書きとして足す。定義書の intent と sections を一緒に渡せる。${SECTIONS_HINT}`,
+    input_schema: {
+      type: "object",
+      properties: {
+        sustainmentId: { type: "string", description: "Sustainment の UUID（listSustainments の id）" },
+        name: { type: "string", description: "機能の名前（例：請求）" },
+        differences: { type: "string", description: "この会社で違うところ（チームの言葉で、省略可）" },
+        intent: { type: "string", description: "誰が何のために使うか（省略可）" },
+        sections: sectionsSchema,
+      },
+      required: ["sustainmentId", "name"],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "updateSustainmentFunction",
+    description: `機能の名前・違い・定義書を書き換える。sections は渡した節だけを丸ごと置き換え、渡さない節はそのまま残す。書き換えられるのは下書きだけ。公開済みのものは setSustainmentFunctionStatus で下書きに戻してから。${SECTIONS_HINT}`,
+    input_schema: {
+      type: "object",
+      properties: {
+        id: { type: "string", description: "機能の UUID" },
+        name: { type: "string" },
+        differences: { type: "string", description: "空文字で消す" },
+        intent: { type: "string" },
+        sections: sectionsSchema,
+      },
+      required: ["id"],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "setSustainmentFunctionStatus",
+    description: "機能を公開する（published）か、下書きに戻す（draft）。公開は画面と同じ検査（intent・things・commitments か facts）を通り、足りなければ何を書き足すかを返して公開しない。公開と下書きへの戻しは作った人か Space の owner だけ。",
+    input_schema: {
+      type: "object",
+      properties: {
+        id: { type: "string", description: "機能の UUID" },
+        status: { type: "string", enum: ["published", "draft"] },
+      },
+      required: ["id", "status"],
+      additionalProperties: false,
+    },
+  },
+];
+
+export const SUSTAINMENT_DELETE_TOOLS: ToolDef[] = [
+  {
     name: "deleteSustainment",
     description: "Sustainment を削除。配下の functions もまとめて消えるので必ず予告。",
     input_schema: {
@@ -81,127 +166,304 @@ export const SUSTAINMENT_TOOLS: ToolDef[] = [
   },
 ];
 
+export const SUSTAINMENT_TOOLS: ToolDef[] = [...SUSTAINMENT_READ_TOOLS, ...SUSTAINMENT_WRITE_TOOLS, ...SUSTAINMENT_DELETE_TOOLS];
 export const SUSTAINMENT_TOOL_NAMES = new Set(SUSTAINMENT_TOOLS.map((t) => t.name));
 
-type SustainmentRow = {
-  id: string;
-  activity_space_id: string;
-  name: string;
-  icon: string | null;
-  description: string | null;
-  order_index: number | null;
-  created_by: string | null;
-  created_at: string;
-  updated_at: string;
+/** What a change RLS refused says (the page's NOT_ALLOWED, in the tools' words). */
+export const NOT_ALLOWED = "この変更は許可されていません（not allowed）。作った人か Space の owner だけが変えられます。";
+
+function uuidArg(v: unknown, label: string): string {
+  const s = typeof v === "string" ? v.trim() : "";
+  if (!UUID.test(s)) throw new Error(`${label} は UUID で渡してください`);
+  return s;
+}
+
+function textArg(v: unknown, label: string, max: number): string {
+  if (typeof v !== "string" || !v.trim()) throw new Error(`${label} を渡してください`);
+  if (v.length > max) throw new Error(`${label} は ${max} 文字までです`);
+  return v.trim();
+}
+
+/**
+ * Pure. The definition with the caller's intent and sections laid over it:
+ * a section given replaces that section's lines (blank lines dropped), one
+ * not given stays. An unknown section, or lines that are not text, are
+ * refused with what is accepted, so the caller can correct the call.
+ */
+export function applyDefinitionInput(base: FunctionDefinition, input: { intent?: unknown; sections?: unknown }): FunctionDefinition {
+  let def = base;
+  if (input.intent !== undefined) {
+    if (typeof input.intent !== "string") throw new Error("intent は文字列で渡してください");
+    def = { ...def, intent: input.intent.trim() };
+  }
+  if (input.sections !== undefined) {
+    const raw = input.sections;
+    if (!raw || typeof raw !== "object" || Array.isArray(raw)) throw new Error("sections は節の名前 → 行の配列のオブジェクトで渡してください");
+    const known = new Set<string>(DEFINITION_SECTIONS);
+    for (const [key, value] of Object.entries(raw as Record<string, unknown>)) {
+      if (!known.has(key)) throw new Error(`節「${key}」はありません。使える節: ${DEFINITION_SECTIONS.join(", ")}`);
+      if (!Array.isArray(value) || value.some((v) => typeof v !== "string")) throw new Error(`節「${key}」は文字列の配列で渡してください`);
+      def = withSection(def, key as DefinitionSection, value as string[]);
+    }
+  }
+  if (JSON.stringify(def).length > MAX_DEFINITION) throw new Error(`定義書は ${MAX_DEFINITION} 文字までです`);
+  return def;
+}
+
+/**
+ * Pure. createSustainment's initial functions as the RPC stores them: each
+ * definition checked as createSustainmentFunction checks one, so an unknown
+ * section or a line that is not text is refused rather than dropped, and
+ * what lands is the shape the page writes. A function needs a name (or a
+ * template_key to take it from).
+ */
+export function initialFunctions(raw: unknown): Record<string, unknown>[] {
+  if (raw === undefined) return [];
+  if (!Array.isArray(raw)) throw new Error("functions は配列で渡してください");
+  return raw.map((f, i) => {
+    if (!f || typeof f !== "object" || Array.isArray(f)) throw new Error(`functions[${i}] はオブジェクトで渡してください`);
+    const fn = f as Record<string, unknown>;
+    const label = typeof fn.name === "string" && fn.name.trim() ? fn.name : fn.template_key;
+    if (typeof label !== "string" || !label.trim()) throw new Error(`functions[${i}] に name を渡してください`);
+    const given = fn.definition ?? {};
+    if (typeof given !== "object" || Array.isArray(given)) throw new Error(`functions[${i}].definition はオブジェクトで渡してください`);
+    const { contract, intent, sections, ...rest } = given as Record<string, unknown>;
+    if (contract !== undefined && contract !== DEFINITION_CONTRACT) throw new Error(`functions[${i}].definition の contract は ${DEFINITION_CONTRACT} です`);
+    const unknownKeys = Object.keys(rest);
+    if (unknownKeys.length) throw new Error(`functions[${i}].definition に ${unknownKeys.join(", ")} は書けません。intent と sections だけです`);
+    return { ...fn, name: label.trim(), definition: applyDefinitionInput(readDefinition({}), { intent, sections }) };
+  });
+}
+
+/** Pure. A refused publish, in words the caller can act on. */
+export function publishRefusal(gaps: readonly string[]): string {
+  return `公開の前に書き足すことがあるため、公開していません。\n${gaps.map((g) => `- ${g}`).join("\n")}`;
+}
+
+type FunctionRow = {
+  id: string; activity_space_id: string; sustainment_id: string; name: string; differences: string | null;
+  definition: unknown; status: FunctionStatus; published_at: string | null; created_by: string | null; updated_at: string;
 };
 
-const ROW_COLUMNS = "id, activity_space_id, name, icon, description, order_index, created_by, created_at, updated_at";
-
-async function listSustainments(db: SupabaseClient, input: Record<string, unknown>): Promise<ToolResult> {
-  const spaceId = String(input.spaceId ?? "");
-  if (!spaceId) return { ok: false, error: "spaceId is required" };
-  const { data, error } = await db
-    .from("sustainments")
-    .select(ROW_COLUMNS)
-    .eq("activity_space_id", spaceId)
-    .order("order_index", { ascending: true, nullsFirst: false })
-    .order("created_at", { ascending: true });
-  if (error) return { ok: false, error: error.message };
-  const rows = (data ?? []) as SustainmentRow[];
-  const { data: fns, error: fnError } = await db
-    .from("sustainment_functions")
-    .select("sustainment_id, status")
-    .eq("activity_space_id", spaceId);
-  if (fnError) return { ok: false, error: fnError.message };
-  const counts = new Map<string, { total: number; published: number }>();
-  for (const f of (fns ?? []) as { sustainment_id: string; status: string }[]) {
-    const c = counts.get(f.sustainment_id) ?? { total: 0, published: 0 };
-    c.total += 1;
-    if (f.status === "published") c.published += 1;
-    counts.set(f.sustainment_id, c);
-  }
+/** Pure. A function as the tools return it: its definition read through the page's reader. */
+export function functionView(row: FunctionRow) {
+  const definition = readDefinition(row.definition);
   return {
-    ok: true,
-    data: rows.map((r) => ({
-      ...r,
-      function_count: counts.get(r.id)?.total ?? 0,
-      published_count: counts.get(r.id)?.published ?? 0,
-    })),
-    meta: { rows: rows.length },
+    id: row.id,
+    sustainmentId: row.sustainment_id,
+    spaceId: row.activity_space_id,
+    name: row.name,
+    differences: row.differences,
+    status: row.status,
+    publishedAt: row.published_at,
+    updatedAt: row.updated_at,
+    definition,
+    publishGaps: publishGaps(definition),
   };
 }
 
-async function createSustainment(db: SupabaseClient, input: Record<string, unknown>): Promise<ToolResult> {
-  const spaceId = String(input.spaceId ?? "");
-  const name = String(input.name ?? "").trim();
-  if (!spaceId) return { ok: false, error: "spaceId is required" };
-  if (!name) return { ok: false, error: "name is required" };
-  const functions = Array.isArray(input.functions) ? input.functions : [];
-  const { data, error } = await db.rpc("create_sustainment", {
-    p_space_id: spaceId,
-    p_name: name,
-    p_icon: typeof input.icon === "string" ? input.icon : null,
-    p_description: typeof input.description === "string" ? input.description : null,
-    p_functions: functions,
-  });
-  if (error) return { ok: false, error: error.message };
-  return { ok: true, data, meta: { rows: 1 } };
+const FUNCTION_COLUMNS = "id, activity_space_id, sustainment_id, name, differences, definition, status, published_at, created_by, updated_at, order_index";
+
+async function readFunction(db: SupabaseClient, id: string): Promise<FunctionRow | null> {
+  const { data, error } = await db.from("sustainment_functions").select(FUNCTION_COLUMNS).eq("id", id).maybeSingle();
+  if (error) throw error;
+  return (data as FunctionRow | null) ?? null;
 }
 
-async function updateSustainment(db: SupabaseClient, input: Record<string, unknown>): Promise<ToolResult> {
-  const id = String(input.id ?? "");
-  if (!id) return { ok: false, error: "id is required" };
-  const patch: Record<string, unknown> = {};
-  if (input.name !== undefined) {
-    const name = String(input.name ?? "").trim();
-    if (!name) return { ok: false, error: "name must not be empty" };
-    patch.name = name;
-  }
-  if (input.icon !== undefined) patch.icon = input.icon === null ? null : String(input.icon);
-  if (input.description !== undefined) {
-    const description = input.description === null ? "" : String(input.description).trim();
-    patch.description = description || null;
-  }
-  if (input.orderIndex !== undefined) {
-    if (typeof input.orderIndex !== "number" || !Number.isFinite(input.orderIndex)) {
-      return { ok: false, error: "orderIndex must be a number" };
-    }
-    patch.order_index = input.orderIndex;
-  }
-  if (Object.keys(patch).length === 0) return { ok: false, error: "no fields to update" };
-  const { data, error } = await db
-    .from("sustainments")
-    .update({ ...patch, updated_at: new Date().toISOString() })
-    .eq("id", id)
-    .select(ROW_COLUMNS)
-    .single();
-  if (error) return { ok: false, error: error.message };
-  return { ok: true, data, meta: { rows: 1 } };
-}
+const FUNCTION_NOT_FOUND = "機能が見つかりません（not found。ないか、見る権限がありません）";
+const SUSTAINMENT_NOT_FOUND = "Sustainment が見つかりません（not found。ないか、権限がありません）";
 
-async function deleteSustainment(db: SupabaseClient, input: Record<string, unknown>): Promise<ToolResult> {
-  const id = String(input.id ?? "");
-  if (!id) return { ok: false, error: "id is required" };
-  const { error } = await db.from("sustainments").delete().eq("id", id);
-  if (error) return { ok: false, error: error.message };
-  return { ok: true, data: { id, deleted: true }, meta: { rows: 1 } };
-}
+type SustainmentRow = {
+  id: string; activity_space_id: string; name: string; icon: string | null; description: string | null;
+  order_index: number | null; created_by: string | null; created_at: string; updated_at: string;
+};
+const SUSTAINMENT_COLUMNS = "id, activity_space_id, name, icon, description, order_index, created_by, created_at, updated_at";
 
-export async function runSustainmentTool(
-  db: SupabaseClient,
-  name: string,
-  input: Record<string, unknown>,
+/** What a write that lost a race says: the row changed after it was read. */
+export const CHANGED_MEANWHILE = "読んだあとに、この機能が変わりました。getSustainmentFunction で読み直してから、もう一度書いてください。";
+
+/**
+ * Writes `patch` only onto the row as `current` read it: the same
+ * updated_at, and still a draft when `draftOnly`. Each write is decided on
+ * what was read (the sections kept, the publish check), so a change in
+ * between — another session's sections, someone publishing it — is not
+ * overwritten; the caller is told to read again. A row that is unchanged
+ * yet matched nothing, or failed RLS's check (42501), was refused.
+ */
+async function writeIfUnchanged(
+  db: SupabaseClient, current: FunctionRow, patch: Record<string, unknown>, opts: { draftOnly: boolean },
 ): Promise<ToolResult> {
-  switch (name) {
-    case "listSustainments":
-      return await listSustainments(db, input);
-    case "createSustainment":
-      return await createSustainment(db, input);
-    case "updateSustainment":
-      return await updateSustainment(db, input);
-    case "deleteSustainment":
-      return await deleteSustainment(db, input);
-    default:
-      return { ok: false, error: `Unknown tool: ${name}` };
+  let q = db.from("sustainment_functions").update(patch).eq("id", current.id).eq("updated_at", current.updated_at);
+  if (opts.draftOnly) q = q.eq("status", "draft");
+  const { data, error } = await q.select(FUNCTION_COLUMNS);
+  if (error) {
+    if ((error as { code?: string }).code === "42501") return { ok: false, error: NOT_ALLOWED };
+    throw error;
+  }
+  if (data?.length) return { ok: true, data: functionView(data[0] as FunctionRow) };
+  const now = await readFunction(db, current.id);
+  if (!now) return { ok: false, error: FUNCTION_NOT_FOUND };
+  if (now.updated_at !== current.updated_at || now.status !== current.status) return { ok: false, error: CHANGED_MEANWHILE };
+  return { ok: false, error: NOT_ALLOWED };
+}
+
+/**
+ * Every row of a query, page by page, so PostgREST's max_rows never cuts a
+ * list short unseen. A page ends the list only when it comes back empty: a
+ * short page may be max_rows (below `size`) rather than the end.
+ */
+export async function readAll<T>(page: (from: number, to: number) => PromiseLike<{ data: unknown[] | null; error: unknown }>, size = 500): Promise<T[]> {
+  const all: T[] = [];
+  for (let from = 0; ; ) {
+    const { data, error } = await page(from, from + size - 1);
+    if (error) throw error;
+    const rows = (data ?? []) as T[];
+    if (!rows.length) return all;
+    all.push(...rows);
+    from += rows.length;
+  }
+}
+
+async function callerId(db: SupabaseClient, actor?: BoardActor): Promise<string> {
+  const id = actor?.userId ?? (await db.auth.getUser()).data.user?.id ?? null;
+  if (!id) throw new Error("誰として書くかが分かりません。ログインし直してください");
+  return id;
+}
+
+export async function runSustainmentTool(db: SupabaseClient, name: string, input: Record<string, unknown>, actor?: BoardActor): Promise<ToolResult> {
+  try {
+    switch (name) {
+      case "listSustainments": {
+        const spaceId = uuidArg(input.spaceId, "spaceId");
+        const rows = await readAll<SustainmentRow>((from, to) => db.from("sustainments").select(SUSTAINMENT_COLUMNS)
+          .eq("activity_space_id", spaceId)
+          .order("order_index", { ascending: true, nullsFirst: false }).order("created_at", { ascending: true }).order("id")
+          .range(from, to));
+        const fns = await readAll<{ id: string; sustainment_id: string; name: string; status: FunctionStatus }>((from, to) => db.from("sustainment_functions")
+          .select("id, sustainment_id, name, status, order_index, created_at")
+          .eq("activity_space_id", spaceId)
+          .order("order_index", { ascending: true, nullsFirst: false }).order("created_at", { ascending: true }).order("id")
+          .range(from, to));
+        const functions = new Map<string, { id: string; name: string; status: FunctionStatus }[]>();
+        for (const f of fns) {
+          functions.set(f.sustainment_id, [...(functions.get(f.sustainment_id) ?? []), { id: f.id, name: f.name, status: f.status }]);
+        }
+        const list = rows.map((r) => {
+          const own = functions.get(r.id) ?? [];
+          return { ...r, function_count: own.length, published_count: own.filter((f) => f.status === "published").length, functions: own };
+        });
+        return { ok: true, data: list, meta: { rows: list.length } };
+      }
+      case "getSustainmentFunction": {
+        const row = await readFunction(db, uuidArg(input.id, "id"));
+        if (!row) return { ok: false, error: FUNCTION_NOT_FOUND };
+        return { ok: true, data: functionView(row) };
+      }
+      case "createSustainment": {
+        const spaceId = uuidArg(input.spaceId, "spaceId");
+        const sustainmentName = textArg(input.name, "name", 200);
+        const { data, error } = await db.rpc("create_sustainment", {
+          p_space_id: spaceId,
+          p_name: sustainmentName,
+          p_icon: typeof input.icon === "string" ? input.icon : null,
+          p_description: typeof input.description === "string" ? input.description : null,
+          p_functions: initialFunctions(input.functions),
+        });
+        if (error) throw error;
+        return { ok: true, data, meta: { rows: 1 } };
+      }
+      case "updateSustainment": {
+        const id = uuidArg(input.id, "id");
+        const patch: Record<string, unknown> = {};
+        if (input.name !== undefined) patch.name = textArg(input.name, "name", 200);
+        if (input.icon !== undefined) patch.icon = input.icon === null ? null : String(input.icon);
+        if (input.description !== undefined) {
+          const description = input.description === null ? "" : String(input.description).trim();
+          patch.description = description || null;
+        }
+        if (input.orderIndex !== undefined) {
+          if (typeof input.orderIndex !== "number" || !Number.isFinite(input.orderIndex)) throw new Error("orderIndex は数で渡してください");
+          patch.order_index = input.orderIndex;
+        }
+        if (!Object.keys(patch).length) return { ok: false, error: "name・icon・description・orderIndex のどれかを渡してください" };
+        const { data, error } = await db.from("sustainments")
+          .update({ ...patch, updated_at: new Date().toISOString() })
+          .eq("id", id).select(SUSTAINMENT_COLUMNS);
+        if (error) throw error;
+        if (!data?.length) return { ok: false, error: SUSTAINMENT_NOT_FOUND };
+        return { ok: true, data: data[0], meta: { rows: 1 } };
+      }
+      case "deleteSustainment": {
+        const id = uuidArg(input.id, "id");
+        const { data, error } = await db.from("sustainments").delete().eq("id", id).select("id");
+        if (error) throw error;
+        if (!data?.length) return { ok: false, error: SUSTAINMENT_NOT_FOUND };
+        return { ok: true, data: { id, deleted: true }, meta: { rows: 1 } };
+      }
+      case "createSustainmentFunction": {
+        const sustainmentId = uuidArg(input.sustainmentId, "sustainmentId");
+        const fnName = textArg(input.name, "name", 200);
+        const definition = applyDefinitionInput(readDefinition({}), input);
+        const createdBy = await callerId(db, actor);
+        const { data: parent, error: parentError } = await db.from("sustainments").select("id, activity_space_id").eq("id", sustainmentId).maybeSingle();
+        if (parentError) throw parentError;
+        if (!parent) return { ok: false, error: SUSTAINMENT_NOT_FOUND };
+        const { data: siblings, error: siblingError } = await db.from("sustainment_functions").select("order_index").eq("sustainment_id", sustainmentId);
+        if (siblingError) throw siblingError;
+        const differences = typeof input.differences === "string" && input.differences.trim() ? input.differences.trim() : null;
+        const { data, error } = await db.from("sustainment_functions").insert({
+          activity_space_id: (parent as { activity_space_id: string }).activity_space_id,
+          sustainment_id: sustainmentId,
+          name: fnName,
+          template_key: null,
+          differences,
+          definition,
+          order_index: nextOrder((siblings ?? []) as { order_index: number | null }[]),
+          created_by: createdBy,
+        }).select(FUNCTION_COLUMNS).single();
+        if (error) throw error;
+        return { ok: true, data: functionView(data as FunctionRow) };
+      }
+      case "updateSustainmentFunction": {
+        const id = uuidArg(input.id, "id");
+        const current = await readFunction(db, id);
+        if (!current) return { ok: false, error: FUNCTION_NOT_FOUND };
+        // As on the page, a published function is changed as a draft:
+        // what runs stays what the team checked until it is published again.
+        if (current.status === "published") {
+          return { ok: false, error: "公開済みの機能は書き換えられません。setSustainmentFunctionStatus で下書き（draft）に戻してから書き換え、もう一度公開してください" };
+        }
+        const patch: Record<string, unknown> = {};
+        if (input.name !== undefined) patch.name = textArg(input.name, "name", 200);
+        if (input.differences !== undefined) {
+          if (typeof input.differences !== "string") throw new Error("differences は文字列で渡してください");
+          patch.differences = input.differences.trim() || null;
+        }
+        if (input.intent !== undefined || input.sections !== undefined) {
+          patch.definition = applyDefinitionInput(readDefinition(current.definition), input);
+        }
+        if (!Object.keys(patch).length) return { ok: false, error: "name・differences・intent・sections のどれかを渡してください" };
+        return await writeIfUnchanged(db, current, patch, { draftOnly: true });
+      }
+      case "setSustainmentFunctionStatus": {
+        const id = uuidArg(input.id, "id");
+        const status = input.status;
+        if (status !== "published" && status !== "draft") throw new Error("status は published か draft で渡してください");
+        const current = await readFunction(db, id);
+        if (!current) return { ok: false, error: FUNCTION_NOT_FOUND };
+        if (status === "published") {
+          const gaps = publishGaps(readDefinition(current.definition));
+          if (gaps.length) return { ok: false, error: publishRefusal(gaps) };
+        }
+        // RLS keeps publishing to whoever made it or the owner: a member's
+        // update of a draft to published fails its check (42501), and a
+        // published row they may not change matches nothing.
+        return await writeIfUnchanged(db, current, statusPatch(status), { draftOnly: false });
+      }
+      default:
+        return { ok: false, error: `Unknown tool: ${name}` };
+    }
+  } catch (e) {
+    return { ok: false, error: errorMessage(e) };
   }
 }
