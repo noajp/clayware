@@ -7,9 +7,11 @@
 -- against the same ledger could both go in, each not counting the other.
 --
 -- 1. Every insert into sustainment_records takes the function's
---    transaction lock (trigger sustainment_records_lock), so writes to one
---    function go in one after another and seq follows the order they
---    commit in.
+--    transaction lock (trigger sustainment_records_0_lock, named to fire
+--    before sustainment_records_check locks the claim a record points at,
+--    so the two locks are always taken in the same order). The RPC takes
+--    it before it inserts, so writes through it go in one after another
+--    and their seq follows the order they commit in.
 -- 2. append_sustainment_records takes p_after_seq: the seq of the last
 --    record the tool read to check the claims (0 for an empty ledger).
 --    Under the lock, a record of the function with a later seq means the
@@ -35,8 +37,8 @@ begin
     end
     $f$
   $sql$;
-  execute 'drop trigger if exists sustainment_records_lock on public.sustainment_records';
-  execute 'create trigger sustainment_records_lock before insert on public.sustainment_records for each row execute function alcon_internal.sustainment_record_lock()';
+  execute 'drop trigger if exists sustainment_records_0_lock on public.sustainment_records';
+  execute 'create trigger sustainment_records_0_lock before insert on public.sustainment_records for each row execute function alcon_internal.sustainment_record_lock()';
 
   -- The old signature would make a call with three named arguments
   -- ambiguous next to the new one, so it goes first.
