@@ -139,6 +139,42 @@ export interface IntakeDef {
   /** How days are written, from yyyy, MM / M, dd / d and separators, e.g.
    *  `dd.MM.yyyy`. Year, month, day in that order when missing. */
   date_format?: string;
+  /** What starts the intake without anyone sending it in. Absent: records
+   *  come in only when someone (a person, Clay) hands them over. */
+  trigger?: IntakeTrigger;
+}
+
+/** The kinds of trigger: a mail that arrives in the Space's connected
+ *  mailbox, a call to the intake's own webhook, or a time to fetch a file
+ *  from an address. Which mailbox, sender, subject or address is the
+ *  company's; the kernel only knows the kinds. */
+const TRIGGER_KINDS = ['mail', 'webhook', 'schedule'] as const;
+/** What a mail trigger reads from a mail: one kind of attachment, any
+ *  attachment it can read, or the mail's own text. Absent: its
+ *  attachments, or its text when it has none. */
+const MAIL_PARTS = ['pdf', 'image', 'text', 'any', 'body'] as const;
+/** How often a mail trigger looks, in minutes; the scheduler
+ *  (supabase/functions/_shared/sustainmentTriggers.ts) looks every 15 when
+ *  the definition does not say. */
+const MAIL_EVERY = { min: 5, max: 1440 } as const;
+
+export interface IntakeTrigger {
+  /** One of TRIGGER_KINDS; anything else is reported by the check. */
+  on: string;
+  /** mail: the sender's address, or the part after `@`. */
+  from?: string;
+  /** mail: words the subject contains. */
+  subject?: string;
+  /** mail: one of MAIL_PARTS. */
+  attachment?: string;
+  /** mail: minutes between looks (MAIL_EVERY). */
+  every?: number;
+  /** schedule: when to fetch, as five cron fields (minute hour day month weekday). */
+  cron?: string;
+  /** schedule: the IANA time zone the cron is read in; UTC when missing. */
+  timezone?: string;
+  /** schedule: the https address the file is fetched from. */
+  url?: string;
 }
 
 export interface FunctionDefinition {
@@ -245,7 +281,65 @@ function readIntake(row: Record<string, unknown>, key: string): IntakeDef {
     key, label: text(row.label), reads: text(row.reads), type: text(row.type) ?? '', columns,
     row_key: Array.isArray(row.row_key) ? lines(row.row_key) : undefined,
     occurred: text(row.occurred), currency: text(row.currency), decimal: text(row.decimal), date_format: text(row.date_format),
+    trigger: readTrigger(row.trigger),
   });
+}
+
+function readTrigger(raw: unknown): IntakeTrigger | undefined {
+  const row = record(raw);
+  if (!row) return undefined;
+  return optional({
+    // A trigger with no kind is kept as an empty one, so the check reports it.
+    on: text(row.on) ?? '',
+    from: text(row.from), subject: text(row.subject), attachment: text(row.attachment),
+    // Minutes that are not a number read as 0, which the check reports.
+    every: row.every === undefined ? undefined : typeof row.every === 'number' ? row.every : 0,
+    cron: text(row.cron), timezone: text(row.timezone), url: text(row.url),
+  });
+}
+
+/** Pure. Five cron fields, each `*`, numbers, ranges, lists and steps. Which
+ *  times they name is the scheduler's to work out. */
+const CRON_FIELD = /^(\*|\d{1,2}(-\d{1,2})?)(\/\d{1,2})?(,(\*|\d{1,2}(-\d{1,2})?)(\/\d{1,2})?)*$/;
+function cronReadable(cron: string): boolean {
+  const fields = cron.trim().split(/\s+/);
+  return fields.length === 5 && fields.every((f) => CRON_FIELD.test(f));
+}
+
+const MAIL_ADDRESS = /^([^\s@]+@)?[^\s@]+\.[^\s@]+$/;
+
+/** The check of an intake's trigger, as messages with `{intake}`. */
+function triggerGaps(intake: IntakeDef, add: (message: string, values: Record<string, string | number>) => void): void {
+  const t = intake.trigger;
+  if (!t) return;
+  const at = { intake: intake.key };
+  if (!(TRIGGER_KINDS as readonly string[]).includes(t.on)) {
+    add('Intake “{intake}” is started by “{on}”, which is not one of mail, webhook or schedule.', { ...at, on: t.on });
+    return;
+  }
+  const others: Record<string, (keyof IntakeTrigger)[]> = {
+    mail: ['cron', 'timezone', 'url'], webhook: ['from', 'subject', 'attachment', 'every', 'cron', 'timezone', 'url'], schedule: ['from', 'subject', 'attachment', 'every'],
+  };
+  for (const key of others[t.on]) {
+    if (t[key] !== undefined) add('Intake “{intake}” is started by {on}, which takes no “{key}”.', { ...at, on: t.on, key });
+  }
+  if (t.on === 'mail') {
+    if (intake.reads !== 'file') add('Intake “{intake}” is started by mail, so it must read a file (reads: file).', at);
+    if (t.from === undefined && t.subject === undefined) add('Intake “{intake}” is started by mail and needs a sender or subject words, so it does not take in every mail.', at);
+    if (t.from !== undefined && !MAIL_ADDRESS.test(t.from)) add('Intake “{intake}” is started by mail from “{from}”, which is not an address or a domain.', { ...at, from: t.from });
+    if (t.subject !== undefined && /["()]/.test(t.subject)) add('Intake “{intake}” is started by mail whose subject words have quotes or brackets; leave them out.', at);
+    if (t.attachment !== undefined && !(MAIL_PARTS as readonly string[]).includes(t.attachment)) {
+      add('Intake “{intake}” reads “{part}” of a mail, which is not one of pdf, image, text, any or body.', { ...at, part: t.attachment });
+    }
+    if (t.every !== undefined && !(Number.isInteger(t.every) && t.every >= MAIL_EVERY.min && t.every <= MAIL_EVERY.max)) {
+      add('Intake “{intake}” looks for mail every {every} minutes; use a whole number from 5 to 1440.', { ...at, every: t.every });
+    }
+  }
+  if (t.on === 'schedule') {
+    if (t.cron === undefined || !cronReadable(t.cron)) add('Intake “{intake}” is started on a schedule and needs five cron fields (minute hour day month weekday).', at);
+    if (t.url === undefined || !/^https:\/\/[^\s/]+\.[^\s/]+/.test(t.url)) add('Intake “{intake}” is started on a schedule and needs the https address to fetch from.', at);
+    if (t.timezone !== undefined && !/^[A-Za-z_]+(\/[A-Za-z0-9_+-]+)*$/.test(t.timezone)) add('Intake “{intake}” has a time zone “{zone}” that is not an IANA name.', { ...at, zone: t.timezone });
+  }
 }
 
 /** Reads a stored definition. Anything missing or malformed reads as empty,
@@ -458,6 +552,7 @@ export function definitionErrors(def: FunctionDefinition): DefinitionGap[] {
     if (intake.date_format !== undefined && !dateFormatTokens(intake.date_format)) {
       add('Intake “{intake}” has a date format that does not use each of yyyy, MM and dd once.', at);
     }
+    triggerGaps(intake, add);
     const type = types.get(intake.type);
     if (!type) {
       add('Intake “{intake}” reads into “{type}”, which is not a type.', { ...at, type: intake.type });

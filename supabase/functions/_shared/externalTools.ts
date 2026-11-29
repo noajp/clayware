@@ -71,6 +71,7 @@ export const EXTERNAL_WRITE_TOOLS = [
   "setSustainmentFunctionStatus",
   "ingestSustainmentRecords",
   "ingestSustainmentFile",
+  "issueSustainmentIntakeToken",
   "assertSustainmentRecord",
   "confirmSustainmentRecord",
   "reverseSustainmentRecord",

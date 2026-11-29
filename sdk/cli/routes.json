@@ -1597,6 +1597,28 @@
       }
     },
     {
+      "tool": "issueSustainmentIntakeToken",
+      "method": "POST",
+      "path": "/sustainment-functions/{id}/intake-token",
+      "idArg": "functionId",
+      "summary": "Issue the address and token an outside system posts files or rows to, for an intake whose trigger is a webhook; the token is shown once",
+      "area": "sustainment",
+      "required": [
+        "functionId",
+        "intake"
+      ],
+      "params": {
+        "functionId": {
+          "type": "string",
+          "description": "公開済みの機能の UUID"
+        },
+        "intake": {
+          "type": "string",
+          "description": "trigger が webhook の取り込み口の key"
+        }
+      }
+    },
+    {
       "tool": "getSustainmentRecordHistory",
       "method": "GET",
       "path": "/sustainment-records/{id}/history",
