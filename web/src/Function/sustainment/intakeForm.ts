@@ -110,10 +110,14 @@ export function formToIntake(form: IntakeForm, fields: readonly Pick<FieldDef, '
   }
   let rowKey: string[] | undefined;
   if (form.reads !== 'file') {
-    // A field whose column was just emptied no longer tells rows apart.
-    const kept = form.rowKey.filter((k) => !shown.has(k) || k in columns);
-    const cleared = kept.length < form.rowKey.length;
-    rowKey = kept.length ? kept : !cleared && same('rowKey') && sameType ? base!.row_key : undefined;
+    // A field whose column was just emptied no longer tells rows apart;
+    // otherwise untouched ticks keep row_key exactly as it was.
+    const cleared = form.rowKey.filter((k) => shown.has(k) && sameType && k in base!.columns && !(k in columns));
+    if (!cleared.length && same('rowKey') && sameType) rowKey = base!.row_key;
+    else {
+      const kept = form.rowKey.filter((k) => !cleared.includes(k) && (!shown.has(k) || k in columns));
+      rowKey = kept.length ? kept : undefined;
+    }
   } else if (same('reads') && same('rowKey')) {
     rowKey = base!.row_key;
   }

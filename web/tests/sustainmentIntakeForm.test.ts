@@ -32,6 +32,8 @@ describe('intake form', () => {
         { key: 'odd_reads', reads: 'File', type: 'resident', columns: { name: 'Name' } },
         { key: 'odd_trigger', reads: 'file', type: 'resident', columns: { name: '氏名' }, trigger: { on: 'Mail', from: 'a.example.jp' } },
         { key: 'empty_key', type: 'resident', columns: { name: 'Name' }, row_key: [] },
+        { key: 'unread_key', type: 'resident', columns: { name: 'Name' }, row_key: ['born'] },
+        { key: 'mixed_key', type: 'resident', columns: { name: 'Name' }, row_key: ['name', 'born'] },
       ],
     });
     for (const intake of odd.intakes) {
@@ -40,7 +42,7 @@ describe('intake form', () => {
       expect(saved).toEqual({ ...intake, label: 'Renamed' });
     }
     const before = definitionErrors(odd).length;
-    expect(before).toBeGreaterThanOrEqual(5);
+    expect(before).toBeGreaterThanOrEqual(7);
   });
 
   it('drops a field from row_key once its column is emptied', () => {
