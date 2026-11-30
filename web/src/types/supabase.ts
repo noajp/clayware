@@ -4868,6 +4868,7 @@ export type Database = {
           recipient_id: string
           strategy_comment_id: string | null
           strategy_id: string | null
+          sustainment_norm_proposal_id: string | null
           sustainment_record_id: string | null
           title: string
           workflow_approval_id: string | null
@@ -4895,6 +4896,7 @@ export type Database = {
           recipient_id: string
           strategy_comment_id?: string | null
           strategy_id?: string | null
+          sustainment_norm_proposal_id?: string | null
           sustainment_record_id?: string | null
           title: string
           workflow_approval_id?: string | null
@@ -4922,6 +4924,7 @@ export type Database = {
           recipient_id?: string
           strategy_comment_id?: string | null
           strategy_id?: string | null
+          sustainment_norm_proposal_id?: string | null
           sustainment_record_id?: string | null
           title?: string
           workflow_approval_id?: string | null

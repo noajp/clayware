@@ -22,6 +22,7 @@ const ACTION_REQUIRED_KINDS: ReadonlySet<string> = new Set([
   'invite',
   'review_due',
   'sustainment_review',
+  'sustainment_norm_review',
 ]);
 
 /** The tickets the Inbox's question notifications point at, once each. */
