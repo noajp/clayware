@@ -825,12 +825,16 @@ export function withNormVersion(def: FunctionDefinition, norm: NormDef): Functio
 // --- the check ----------------------------------------------------------
 
 /** Functions an expression can call on its own, CEL's and the aggregates
- *  §9.4 adds. */
-const FUNCTIONS = new Set([
-  'size', 'int', 'uint', 'double', 'string', 'bool', 'timestamp', 'duration', 'dyn', 'type', 'matches', 'has',
+ *  §9.4 adds. Only those the ledger works out (`Evaluator.call`): a
+ *  definition that calls any other is not published, so it never stands
+ *  with values the ledger cannot give (a test calls each one). */
+export const EXPRESSION_FUNCTIONS: ReadonlySet<string> = new Set([
+  'size', 'int', 'double', 'string', 'bool', 'dyn', 'has',
   'sum', 'count', 'min', 'max', 'avg', 'abs', 'round', 'floor', 'ceil',
-  // Calendar days (yyyy-MM-dd): a day some days on, and the days from one day to another.
-  'addDays', 'daysBetween',
+  // Calendar days (yyyy-MM-dd): a day some days, months or years on (a day
+  // the month does not have becomes its last day), and the days from one
+  // day to another.
+  'addDays', 'addMonths', 'addYears', 'daysBetween',
   // Times (yyyy-MM-dd HH:mm, ISO 8601) and lengths of time: the minutes from
   // one time to another, a time some minutes or hours on, and a quantity cut
   // down to a whole number of steps.
@@ -840,12 +844,19 @@ const FUNCTIONS = new Set([
   'confirmed',
 ]);
 /** How many values a function takes, for those that take a set number. */
-const ARITY = new Map([['minutesBetween', 2], ['addMinutes', 2], ['floorTo', 2], ['confirmed', 1]]);
-/** Functions called on a value (`x.contains(y)`). */
-const METHODS = new Set([
-  'size', 'contains', 'startsWith', 'endsWith', 'matches',
-  'getFullYear', 'getMonth', 'getDayOfMonth', 'getDate', 'getDayOfWeek', 'getDayOfYear',
-  'getHours', 'getMinutes', 'getSeconds', 'getMilliseconds',
+const ARITY = new Map([
+  ['addDays', 2], ['addMonths', 2], ['addYears', 2], ['daysBetween', 2],
+  ['minutesBetween', 2], ['addMinutes', 2], ['floorTo', 2], ['confirmed', 1],
+]);
+/** Functions called on a value (`x.contains(y)`), with how many values each
+ *  takes. Like EXPRESSION_FUNCTIONS, only those the ledger works out. The
+ *  calendar ones read the day a value is written on (a day, or a time's
+ *  day as written): the year, the month from 1 (January) to 12, the day of
+ *  the month from 1, and the day of the week from 0 (Sunday) to 6
+ *  (Saturday). */
+export const EXPRESSION_METHODS: ReadonlyMap<string, number> = new Map([
+  ['size', 0], ['contains', 1], ['startsWith', 1], ['endsWith', 1],
+  ['getFullYear', 0], ['getMonth', 0], ['getDayOfMonth', 0], ['getDayOfWeek', 0],
 ]);
 /** CEL's macros: the first argument names each item of the list. */
 const MACROS = new Set(['all', 'exists', 'exists_one', 'filter', 'map']);
@@ -1519,10 +1530,10 @@ function checkExpr(
         }
         return VALUE;
       }
-      if (!(expr.target ? METHODS : FUNCTIONS).has(expr.fn)) {
+      if (!(expr.target ? EXPRESSION_METHODS : EXPRESSION_FUNCTIONS).has(expr.fn)) {
         report('Rule “{rule}” calls “{fn}”, which is not a function rules can use.', { fn: expr.fn });
       }
-      const takes = expr.target ? undefined : ARITY.get(expr.fn);
+      const takes = expr.target ? EXPRESSION_METHODS.get(expr.fn) : ARITY.get(expr.fn);
       if (takes !== undefined && expr.args.length !== takes) {
         report('Rule “{rule}” calls “{fn}” with {count} values; it takes {takes}.', { fn: expr.fn, count: expr.args.length, takes });
       }
@@ -2137,6 +2148,33 @@ function calendarDay(v: Val, fn: string): number {
 /** A whole number of days written yyyy-MM-dd (UTC). */
 const dayText = (day: number): string => new Date(day * 86_400_000).toISOString().slice(0, 10);
 
+/** How far `addMonths` may move a day: a hundred years either way, as `addDays`. */
+const MAX_MONTHS = 1_200;
+
+/** The day a value is written on, as a whole number of days: a calendar day
+ *  (`yyyy-MM-dd`), or the day of a time as written (its clock, not UTC's). */
+function writtenDay(v: Val, fn: string): number {
+  const day = typeof v === 'string' ? dayOf(v) : null;
+  if (day != null) return day;
+  if (typeof v === 'string' && TIME.test(v)) return Math.floor(momentOf(v, fn).clock / 86_400_000);
+  throw new Unevaluated(`“${fn}” reads a day written yyyy-MM-dd or a time written yyyy-MM-dd HH:mm, not ${typeof v === 'string' ? JSON.stringify(v) : describe(v)}.`);
+}
+
+/** A day some months on. A day the month it lands in does not have becomes
+ *  that month's last day (01-31 one month on is 02-28, or 02-29). */
+function monthsOn(day: number, months: number, fn: string): string {
+  const d = new Date(day * 86_400_000);
+  const at = d.getUTCFullYear() * 12 + d.getUTCMonth() + months;
+  const year = Math.floor(at / 12), month = at - year * 12;
+  // setUTCFullYear, not Date.UTC, which reads the years 0–99 as 1900–1999.
+  const out = new Date(0);
+  out.setUTCFullYear(year, month + 1, 0);
+  out.setUTCDate(Math.min(d.getUTCDate(), out.getUTCDate()));
+  const text = out.toISOString().slice(0, 10);
+  if (dayOf(text) == null) throw new Unevaluated(`“${fn}” goes past the days yyyy-MM-dd can write.`);
+  return text;
+}
+
 /** A time as written: `yyyy-MM-dd HH:mm` or ISO 8601, seconds and an offset
  *  from UTC optional. */
 const TIME = /^(\d{4}-\d{2}-\d{2})([T ])(\d{2}):(\d{2})(?::(\d{2})(?:\.(\d{1,3})\d*)?)?(Z|[+-]\d{2}:?\d{2})?$/;
@@ -2391,6 +2429,10 @@ class Evaluator {
         if (typeof a !== 'string') throw new Unevaluated(`“${fn}” takes text.`);
         return fn === 'contains' ? self.includes(a) : fn === 'startsWith' ? self.startsWith(a) : self.endsWith(a);
       }
+      if ((fn === 'getFullYear' || fn === 'getMonth' || fn === 'getDayOfMonth' || fn === 'getDayOfWeek') && args.length === 0) {
+        const d = new Date(writtenDay(self, fn) * 86_400_000);
+        return whole(fn === 'getFullYear' ? d.getUTCFullYear() : fn === 'getMonth' ? d.getUTCMonth() + 1 : fn === 'getDayOfMonth' ? d.getUTCDate() : d.getUTCDay());
+      }
       throw new Unevaluated(`“${fn}” on ${describe(self)} is not worked out by the ledger yet.`);
     }
     if (fn === 'has') {
@@ -2485,6 +2527,18 @@ class Evaluator {
         const out = dayText(day + Number(n.d.n));
         if (dayOf(out) == null) throw new Unevaluated('“addDays” goes past the days yyyy-MM-dd can write.');
         return out;
+      }
+      case 'addMonths':
+      case 'addYears': {
+        const what = fn === 'addMonths' ? 'months' : 'years';
+        if (args.length !== 2) throw new Unevaluated(`“${fn}” takes a day and a number of ${what}.`);
+        const day = calendarDay(first(), fn);
+        const n = this.eval(args[1], scope);
+        const most = fn === 'addMonths' ? MAX_MONTHS : MAX_MONTHS / 12;
+        if (!isKind(n, 'num') || n.d.s !== 0 || n.d.n < BigInt(-most) || n.d.n > BigInt(most)) {
+          throw new Unevaluated(`The ${what} of “${fn}” must be a whole number from -${most} to ${most}.`);
+        }
+        return monthsOn(day, Number(n.d.n) * (fn === 'addMonths' ? 1 : 12), fn);
       }
       case 'daysBetween': {
         if (args.length !== 2) throw new Unevaluated('“daysBetween” takes two days.');
