@@ -2,7 +2,7 @@ import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { errorMessage, type BoardActor, type ToolDef, type ToolResult } from "./boardTools.ts";
 import {
   allocate, allocationAddsUp, allocationsOf, approvalOf, approvalRoute, claimReadsRecords, evaluateNorms, isMatchSide, keptToView, matchProblems, projectMatches, quantityUnit, readDefinition, referenceProblems, rulesReadRecords,
-  sameStored, sideProblems, totalsOf, unitColumnOf, viewRows,
+  sameStored, sideProblems, totalsOf, unitColumnOf, viewCsv, viewRows,
   type Allocated, type ApprovalRoute, type ClaimProblem, type FieldDef, type FunctionDefinition, type IntakeDef, type NormContext, type NormOutcome, type TypeDef, type ViewOptions, type ViewRecord, type ViewResult,
 } from "./sustainmentDefinition.ts";
 
@@ -1479,6 +1479,58 @@ export function projectionOf(
   };
 }
 
+/**
+ * Pure. View `view` for `day` as its export writes it (viewCsv), over the
+ * ledger as it stood at the end of `asOf` when given. A day a closing kept
+ * the view for (the last day of a closed period, closed by `asOf`) is
+ * written from the rows the closing kept, so what went out for a closed
+ * period goes out the same however the ledger changes later; any other day
+ * is worked out from the ledger as projectionOf's view is. Throws, in
+ * Japanese, on rows whose columns or condition could not be worked out:
+ * what goes outside is never written with a gap in it.
+ */
+export function projectionCsv(
+  def: FunctionDefinition, rows: readonly LedgerRow[],
+  opts: { view: string; day?: string; asOf?: string; closings?: readonly ClosingRow[] },
+  now = new Date(),
+): { view: string; day: string; format: "csv"; rows: number; csv: string; keptBy?: KeptPeriod } {
+  const view = def.views.find((v) => v.key === opts.view);
+  if (!view) throw new Error(`射影「${opts.view}」は定義書にありません`);
+  if (!view.export) throw new Error(`射影「${opts.view}」には書き出しの形（views[].export）がありません。定義書の射影に export を書いてください`);
+  const day = opts.day ?? opts.asOf ?? now.toISOString().slice(0, 10);
+  const asOf = opts.asOf;
+  const closings = asOf ? (opts.closings ?? []).filter((c) => Date.parse(c.closed_at) < Date.parse(`${asOf}T00:00:00Z`) + 86_400_000) : opts.closings ?? [];
+  const write = (kept: readonly Record<string, unknown>[]) => {
+    try {
+      return viewCsv(def, opts.view, kept);
+    } catch (e) {
+      throw new Error(`射影「${opts.view}」を CSV にできません：${errorMessage(e)}`);
+    }
+  };
+  for (const row of closings) {
+    const kept = keptOf(row, opts.view);
+    if (!kept || kept.day !== day) continue;
+    return {
+      view: opts.view, day, format: "csv", rows: kept.rows.length, csv: write(kept.rows.map((r) => r.kept)),
+      keptBy: { closing: row.closing_key, from: row.period_from, to: row.period_to, day: kept.day },
+    };
+  }
+  const again = reevaluate(def, asOf ? rowsAsOf(rows, asOf) : rows);
+  const records = again.records.filter((r) => r.type === view.type);
+  const closed = closedReader(def, opts.view, records, again.lookup, closings, day);
+  const result = viewRows(def, opts.view, records, { day, ...again.lookup }, { kept: true, closed: closed?.read });
+  const gaps = [
+    ...result.undecided.map((u) => `記録 ${u.id} の条件（where）：${u.reason}`),
+    ...result.rows.flatMap((r) => Object.entries(r.unevaluated ?? {})
+      .filter(([column]) => view.export!.columns.some((c) => c.column === column))
+      .map(([column, reason]) => `記録 ${r.id} の列 ${column}：${reason}`)),
+  ];
+  if (gaps.length) {
+    throw new Error(`射影「${opts.view}」の ${day} には計算できない所があるため、CSV にしません：${gaps.slice(0, 10).join("／")}${gaps.length > 10 ? ` ほか ${gaps.length - 10} 件` : ""}`);
+  }
+  return { view: opts.view, day, format: "csv", rows: result.rows.length, csv: write(result.rows.map((r) => r.kept ?? {})) };
+}
+
 // ── Closings ────────────────────────────────────────────────────────────────
 
 /** A closed period, as sustainment_closings stores it. */
@@ -1705,6 +1757,7 @@ export const LEDGER_READ_TOOLS: ToolDef[] = [
         view: { type: "string", description: "この射影（定義書の views[].key）の行を返す" },
         day: { type: "string", description: "射影の基準の日（yyyy-MM-dd。式の as_of）。省略時は asOf、なければ今日" },
         exceptions: { type: "boolean", description: "true なら、今の台帳で規範を当て直した例外の一覧を返す" },
+        format: { type: "string", enum: ["json", "csv"], description: "csv なら、view の行を定義書の views[].export の形（外の列名・並び・桁・合計の行）の CSV にして csv に返す（view と day・asOf だけと一緒に）。閉じた期間の最後の日は、締めが残した行から書く。計算できない列や行があれば断る" },
       },
       required: ["functionId"],
       additionalProperties: false,
@@ -2038,6 +2091,20 @@ async function runLedgerToolOnce(db: SupabaseClient, name: string, input: Record
         if (input.exceptions !== undefined && typeof input.exceptions !== "boolean") throw new Error("exceptions は true か false で渡してください");
         // Only a view a closing keeps reads the closed periods.
         const keeps = view !== undefined && fn.definition.closings.some((c) => c.views?.includes(view));
+        const format = text(input.format, "format");
+        if (format !== undefined && format !== "json" && format !== "csv") throw new Error("format は json か csv で渡してください");
+        if (format === "csv") {
+          if (view === undefined) throw new Error("format=csv は view と一緒に渡してください");
+          if (match !== undefined || input.open !== undefined || totalType !== undefined || input.exceptions !== undefined) {
+            throw new Error("format=csv は射影（view）だけを書き出します。match・open・totalType・exceptions は外してください");
+          }
+          return {
+            ok: true,
+            data: projectionCsv(fn.definition, await readAllRows(db, functionId), {
+              view, day, asOf, closings: keeps ? await readClosings(db, functionId) : [],
+            }),
+          };
+        }
         const projection = projectionOf(fn.definition, await readAllRows(db, functionId), {
           match, open: input.open === true, asOf, view, day, exceptions: input.exceptions === true,
           closings: keeps ? await readClosings(db, functionId) : [],

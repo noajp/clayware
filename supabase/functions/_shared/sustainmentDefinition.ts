@@ -335,6 +335,24 @@ export interface ViewDef {
   columns: Record<string, string>;
   /** A CEL expression: only the records it is true of are listed. */
   where?: string;
+  /** How it goes out to someone outside the company (viewCsv). */
+  export?: ViewExport;
+}
+
+/** A view as someone outside the company reads it (a funder, an accounting
+ *  tool, a payroll bureau): its columns under the names their format uses,
+ *  in their order. The names and the format are the company's. */
+export interface ViewExport {
+  /** The columns that go out, in order (a list, since a stored object
+   *  keeps no order): the view's column and the name it goes out under
+   *  (any text; the column's own name when not given). */
+  columns: { column: string; name?: string }[];
+  /** The decimal places numbers and amounts are written with (2 for
+   *  pence), rounded half away from zero; as worked out when not given. */
+  places?: number;
+  /** A last row: `label` in `column`, and in each other column the sum of
+   *  its amounts over the rows. */
+  total?: { label: string; column: string };
 }
 
 /** What a closing asks of a period before it is closed. */
@@ -569,7 +587,27 @@ function readView(row: Record<string, unknown>, key: string): ViewDef {
   for (const [name, expr] of Object.entries(record(row.columns) ?? {})) {
     if (name.trim()) columns[name.trim()] = typeof expr === 'string' ? expr.trim() : '';
   }
-  return optional({ key, label: text(row.label), type: text(row.type) ?? '', columns, where: text(row.where) });
+  return optional({ key, label: text(row.label), type: text(row.type) ?? '', columns, where: text(row.where), export: readViewExport(row.export) });
+}
+
+function readViewExport(raw: unknown): ViewExport | undefined {
+  if (raw === undefined || raw === null) return undefined;
+  // Something that is not an export reads as one with no columns, and an
+  // entry that is not a column as an empty one, so the check reports them
+  // instead of the export quietly going.
+  const row = record(raw) ?? {};
+  const columns = (Array.isArray(row.columns) ? row.columns : []).map((c) => {
+    if (typeof c === 'string') return { column: c.trim() };
+    const o = record(c) ?? {};
+    return optional({ column: text(o.column) ?? '', name: text(o.name) });
+  });
+  const total = row.total === undefined ? undefined : record(row.total) ?? {};
+  return optional({
+    columns,
+    // Places that are not a number read as -1, which the check reports.
+    places: row.places === undefined ? undefined : typeof row.places === 'number' ? row.places : -1,
+    total: total ? { label: text(total.label) ?? '', column: text(total.column) ?? '' } : undefined,
+  });
 }
 
 function readClosing(row: Record<string, unknown>, key: string): ClosingDef {
@@ -1166,6 +1204,25 @@ export function definitionErrors(def: FunctionDefinition): DefinitionGap[] {
       else check(expr, 'Column “{column}” of view “{view}”', { column });
     }
     if (view.where !== undefined) check(view.where, 'The condition of view “{view}”', {});
+    const out = view.export;
+    if (out) {
+      if (out.columns.length === 0) add('The export of view “{view}” needs at least one column.', at);
+      const names = new Set<string>();
+      for (const c of out.columns) {
+        if (!Object.hasOwn(view.columns, c.column)) add('The export of view “{view}” writes “{column}”, which is not a column of the view.', { ...at, column: c.column });
+        const name = c.name ?? c.column;
+        if (names.has(name)) add('The export of view “{view}” writes two columns named “{name}”.', { ...at, name });
+        names.add(name);
+      }
+      if (out.places !== undefined && !(Number.isInteger(out.places) && out.places >= 0 && out.places <= 12)) {
+        add('The export of view “{view}” writes {places} places; use a whole number from 0 to 12.', { ...at, places: out.places });
+      }
+      const total = out.total;
+      if (total) {
+        if (!total.label) add('The total of the export of view “{view}” needs a label.', at);
+        if (!out.columns.some((c) => c.column === total.column)) add('The total of the export of view “{view}” puts its label in “{column}”, which the export does not write.', { ...at, column: total.column });
+      }
+    }
   }
 
   const closingKeys = new Set<string>();
@@ -3322,4 +3379,71 @@ export function viewRows(def: FunctionDefinition, key: string, records: readonly
   }
   const sums = Object.fromEntries([...amounts].map(([name, list]) => [name, sumsOf(list)]));
   return optional({ view: view.key, label: view.label, type: type.key, day: ctx.day, rows, sums, undecided });
+}
+
+// --- export -----------------------------------------------------------------
+
+/** A kept value (keptValue) as an amount: money, a quantity or a plain number. */
+function keptAmount(raw: unknown): Amt | null {
+  const o = record(raw);
+  if (!o || typeof o.amount !== 'string') return null;
+  const keys = Object.keys(o);
+  if (keys.length > 2 || (keys.length === 2 && typeof o.currency !== 'string' && typeof o.unit !== 'string')) return null;
+  const d = decOf(o.amount);
+  if (!d) return null;
+  return typeof o.currency === 'string' ? { d, kind: 'money', unit: o.currency }
+    : typeof o.unit === 'string' ? { d, kind: 'quantity', unit: o.unit } : { d, kind: 'number', unit: '' };
+}
+
+/** A number with exactly `places` decimals, rounded half away from zero; as it is without places. */
+function placed(d: Dec, places: number | undefined): string {
+  if (places === undefined) return decText(d);
+  const r = decRound(d, places, 'round');
+  return decText({ n: r.n * pow10(places - r.s), s: places });
+}
+
+const csvField = (value: string): string => (/[",\r\n]/.test(value) ? `"${value.replaceAll('"', '""')}"` : value);
+
+/**
+ * Pure. View `key` as its export (ViewDef.export) writes it: a CSV (RFC
+ * 4180, CRLF) with the export's names as the header, one line per row in
+ * the order given, and the total last when the export asks for one. `rows`
+ * are the view's columns in kept form (viewRows with `kept`, or the rows a
+ * closing kept). Amounts are written as numbers without their currency or
+ * unit, to the export's places; days as yyyy-MM-dd; nothing as an empty
+ * field. Throws, in English, on a view without an export, a row missing a
+ * column it writes, and a total over more than one currency or unit.
+ */
+export function viewCsv(def: FunctionDefinition, key: string, rows: readonly Record<string, unknown>[]): string {
+  const view = def.views.find((v) => v.key === key);
+  if (!view) throw new Error(`“${key}” is not a view.`);
+  const out = view.export;
+  if (!out) throw new Error(`View “${key}” has no export.`);
+  const cell = (raw: unknown): string => {
+    if (raw === null || raw === undefined) return '';
+    if (typeof raw === 'string') return raw;
+    if (typeof raw === 'boolean') return String(raw);
+    const a = keptAmount(raw);
+    if (a) return placed(a.d, out.places);
+    return JSON.stringify(keptToView({ v: raw }).v);
+  };
+  const lines = [out.columns.map((c) => c.name ?? c.column)];
+  rows.forEach((row, i) => {
+    lines.push(out.columns.map((c) => {
+      if (!Object.hasOwn(row, c.column)) throw new Error(`Row ${i + 1} of view “${key}” has no value for “${c.column}”.`);
+      return cell(row[c.column]);
+    }));
+  });
+  const total = out.total;
+  if (total) {
+    lines.push(out.columns.map((c) => {
+      if (c.column === total.column) return total.label;
+      const amounts = rows.map((r) => r[c.column]).filter((v) => v !== null && v !== undefined).map(keptAmount);
+      if (amounts.length === 0 || amounts.some((a) => !a)) return '';
+      const first = amounts[0]!;
+      if (amounts.some((a) => !sameUnit(a!, first))) throw new Error(`Column “${c.column}” of view “${key}” holds more than one currency or unit, so its total cannot be written.`);
+      return placed(amounts.reduce((sum, a) => decAdd(sum, a!.d), { n: BIG.zero, s: 0 } as Dec), out.places);
+    }));
+  }
+  return lines.map((l) => l.map(csvField).join(',')).join('\r\n') + '\r\n';
 }
