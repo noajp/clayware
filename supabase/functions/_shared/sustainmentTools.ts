@@ -5,6 +5,7 @@ import {
   type DefinitionGap, type DefinitionSection, type FunctionDefinition, type FunctionStatus,
 } from "./sustainmentDefinition.ts";
 import { LEDGER_READ_TOOLS, LEDGER_TOOL_NAMES, LEDGER_WRITE_TOOLS, runLedgerTool } from "./sustainmentLedger.ts";
+import { SCHEMA_VIOLATION_PREFIX } from "./runEvents.ts";
 import { READING_TOOLS, READING_TOOL_NAMES, runReadingTool } from "./sustainmentReading.ts";
 import { TRIGGER_TOOLS, TRIGGER_TOOL_NAMES, runTriggerTool } from "./sustainmentTriggers.ts";
 
@@ -79,7 +80,7 @@ export const SUSTAINMENT_READ_TOOLS: ToolDef[] = [
 export const SUSTAINMENT_WRITE_TOOLS: ToolDef[] = [
   {
     name: "createSustainment",
-    description: "Space に Sustainment（会社ごとの業務アプリ）を作る。order_index はサーバ側で末尾に採番され、初期 functions は本体と原子的に下書き（draft）で作られる。機能は後から createSustainmentFunction でも足せる。作る前に、何を作るかを本人に確かめる。",
+    description: "Space に Sustainment（会社ごとの業務アプリ）を作る。order_index はサーバ側で末尾に採番され、初期 functions は本体と原子的に下書き（draft）で作られる。機能は後から createSustainmentFunction でも足せる。spaceId と name は必須 — 空で呼ぶと schema_violation で返るので、両方を揃えてから一度で呼ぶ。",
     input_schema: {
       type: "object",
       properties: {
@@ -125,7 +126,7 @@ export const SUSTAINMENT_WRITE_TOOLS: ToolDef[] = [
   },
   {
     name: "createSustainmentFunction",
-    description: `Sustainment に機能（請求・経費など）を下書きとして足す。定義書の intent・sections・types・norms・intakes・approvals・matches・views・closings を一緒に渡せる。${SECTIONS_HINT}${TYPED_HINT}`,
+    description: `Sustainment に機能（請求・経費など）を下書きとして足す。定義書の intent・sections・types・norms・intakes・approvals・matches・views・closings を一緒に渡せる。定義書はトップレベルに平らに渡すのが正形（getSustainmentFunction の返り値は definition に入れ子だが、書き込みはその中身を展開する）。definition に入れ子で渡しても中身を展開して受け取る。${SECTIONS_HINT}${TYPED_HINT}`,
     input_schema: {
       type: "object",
       properties: {
@@ -141,6 +142,7 @@ export const SUSTAINMENT_WRITE_TOOLS: ToolDef[] = [
         matches: typedSchema("対応（器が読む）。省略可"),
         views: typedSchema("射影（器が読む）。省略可"),
         closings: typedSchema("締め（器が読む）。省略可"),
+        definition: { type: "object", description: "定義書を入れ子で渡す別形（getSustainmentFunction の返り値の形）。中身を展開して受け取る。トップレベルと両方ある場合はトップレベルが優先" },
       },
       required: ["sustainmentId", "name"],
       additionalProperties: false,
@@ -148,7 +150,7 @@ export const SUSTAINMENT_WRITE_TOOLS: ToolDef[] = [
   },
   {
     name: "updateSustainmentFunction",
-    description: `機能の名前・違い・定義書を書き換える。sections は渡した節だけを丸ごと置き換え、渡さない節はそのまま残す。書き換えられるのは下書きだけ。公開済みのものは setSustainmentFunctionStatus で下書きに戻してから。${SECTIONS_HINT}${TYPED_HINT}`,
+    description: `機能の名前・違い・定義書を書き換える。定義書は intent・sections・types…をトップレベルに平らに渡すのが正形（getSustainmentFunction の返り値は definition に入れ子だが、書き込みはその中身を展開する）。definition に入れ子で渡しても中身を展開して受け取る。sections は渡した節だけを丸ごと置き換え、渡さない節はそのまま残す。書き換えられるのは下書きだけ。公開済みのものは setSustainmentFunctionStatus で下書きに戻してから。${SECTIONS_HINT}${TYPED_HINT}`,
     input_schema: {
       type: "object",
       properties: {
@@ -164,6 +166,7 @@ export const SUSTAINMENT_WRITE_TOOLS: ToolDef[] = [
         matches: typedSchema("対応の一覧を丸ごと置き換える"),
         views: typedSchema("射影の一覧を丸ごと置き換える"),
         closings: typedSchema("締めの一覧を丸ごと置き換える"),
+        definition: { type: "object", description: "定義書を入れ子で渡す別形（getSustainmentFunction の返り値の形）。中身を展開して受け取る。トップレベルと両方ある場合はトップレベルが優先" },
       },
       required: ["id"],
       additionalProperties: false,
@@ -307,6 +310,39 @@ export function applyDefinitionInput(
   }
   if (JSON.stringify(def).length > MAX_DEFINITION) throw new Error(`定義書は ${MAX_DEFINITION} 文字までです`);
   return def;
+}
+
+export const DEFINITION_INPUT_KEYS = ["intent", "sections", "types", "norms", "intakes", "approvals", "matches", "views", "closings"] as const;
+
+/**
+ * Pure. The read-back shape is nested (`definition: {...}` — what
+ * getSustainmentFunction returns) while the write shape is flat, and
+ * that asymmetry made callers hand the nested shape straight back:
+ * the executor used to drop the unknown `definition` key without a
+ * word, so a create "succeeded" with its definition missing and an
+ * update failed as an unclassed empty patch (DEF-P1-001, runs
+ * 4703cf4c seq14/18). Accept the nested form explicitly: its known
+ * keys are laid over the flat input (a flat key already present wins),
+ * and an unknown key inside it is refused by name, the way
+ * initialFunctions refuses one — never dropped silently.
+ */
+export function flattenDefinitionArg(input: Record<string, unknown>): Record<string, unknown> {
+  const nested = input.definition;
+  if (nested === undefined) return input;
+  if (!nested || typeof nested !== "object" || Array.isArray(nested)) {
+    throw new Error("definition は定義書のオブジェクトで渡してください");
+  }
+  const inner = nested as Record<string, unknown>;
+  const unknownKeys = Object.keys(inner).filter((k) => !(DEFINITION_INPUT_KEYS as readonly string[]).includes(k));
+  if (unknownKeys.length) {
+    throw new Error(`definition に ${unknownKeys.join(", ")} は書けません。${DEFINITION_INPUT_KEYS.join("・")} だけです`);
+  }
+  const out: Record<string, unknown> = { ...input };
+  delete out.definition;
+  for (const key of DEFINITION_INPUT_KEYS) {
+    if (out[key] === undefined && inner[key] !== undefined) out[key] = inner[key];
+  }
+  return out;
 }
 
 /**
@@ -513,14 +549,15 @@ export async function runSustainmentTool(db: SupabaseClient, name: string, input
       case "createSustainmentFunction": {
         const sustainmentId = uuidArg(input.sustainmentId, "sustainmentId");
         const fnName = textArg(input.name, "name", 200);
-        const definition = applyDefinitionInput(readDefinition({}), input);
+        const flat = flattenDefinitionArg(input);
+        const definition = applyDefinitionInput(readDefinition({}), flat);
         const createdBy = await callerId(db, actor);
         const { data: parent, error: parentError } = await db.from("sustainments").select("id, activity_space_id").eq("id", sustainmentId).maybeSingle();
         if (parentError) throw parentError;
         if (!parent) return { ok: false, error: SUSTAINMENT_NOT_FOUND };
         const { data: siblings, error: siblingError } = await db.from("sustainment_functions").select("order_index").eq("sustainment_id", sustainmentId);
         if (siblingError) throw siblingError;
-        const differences = typeof input.differences === "string" && input.differences.trim() ? input.differences.trim() : null;
+        const differences = typeof flat.differences === "string" && flat.differences.trim() ? flat.differences.trim() : null;
         const { data, error } = await db.from("sustainment_functions").insert({
           activity_space_id: (parent as { activity_space_id: string }).activity_space_id,
           sustainment_id: sustainmentId,
@@ -543,16 +580,17 @@ export async function runSustainmentTool(db: SupabaseClient, name: string, input
         if (current.status === "published") {
           return { ok: false, error: "公開済みの機能は書き換えられません。setSustainmentFunctionStatus で下書き（draft）に戻してから書き換え、もう一度公開してください" };
         }
+        const flat = flattenDefinitionArg(input);
         const patch: Record<string, unknown> = {};
-        if (input.name !== undefined) patch.name = textArg(input.name, "name", 200);
-        if (input.differences !== undefined) {
-          if (typeof input.differences !== "string") throw new Error("differences は文字列で渡してください");
-          patch.differences = input.differences.trim() || null;
+        if (flat.name !== undefined) patch.name = textArg(flat.name, "name", 200);
+        if (flat.differences !== undefined) {
+          if (typeof flat.differences !== "string") throw new Error("differences は文字列で渡してください");
+          patch.differences = flat.differences.trim() || null;
         }
-        if (input.intent !== undefined || input.sections !== undefined || input.types !== undefined || input.norms !== undefined || input.intakes !== undefined || input.approvals !== undefined || input.matches !== undefined || input.views !== undefined || input.closings !== undefined) {
-          patch.definition = applyDefinitionInput(readDefinition(current.definition), input);
+        if (flat.intent !== undefined || flat.sections !== undefined || flat.types !== undefined || flat.norms !== undefined || flat.intakes !== undefined || flat.approvals !== undefined || flat.matches !== undefined || flat.views !== undefined || flat.closings !== undefined) {
+          patch.definition = applyDefinitionInput(readDefinition(current.definition), flat);
         }
-        if (!Object.keys(patch).length) return { ok: false, error: "name・differences・intent・sections・types・norms・intakes・approvals・matches・views・closings のどれかを渡してください" };
+        if (!Object.keys(patch).length) return { ok: false, error: `${SCHEMA_VIOLATION_PREFIX}（updateSustainmentFunction）: name・differences・intent・sections・types・norms・intakes・approvals・matches・views・closings のどれかを渡してください（definition:{} のような空の入れ子では何も変わりません）` };
         return await writeIfUnchanged(db, current, patch, { draftOnly: true });
       }
       case "setSustainmentFunctionStatus": {
