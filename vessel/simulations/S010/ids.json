@@ -1,0 +1,13 @@
+{
+  "sustainmentId": "88bb7e10-3e06-4efb-9840-dc76dccee9f0",
+  "functionId": "96e1a451-3875-4c0f-947d-d425e270fc39",
+  "setup": true,
+  "claims": {
+    "P301-PC01": "bdf7cb8f-059e-4db6-8551-df41c02b2cdc",
+    "P301-PC02": "b12c6b0a-ebe1-4ca0-9c12-64b564c75735",
+    "P301-PC03": "c06276cf-62cc-4e95-a7a9-1b2f0d670a80",
+    "P301-PC04": "c56c3b13-951c-4283-9172-8c1111b2bdcc",
+    "P287-RR01": "73636ceb-0819-4979-b36b-6b8b4f4c84d4"
+  },
+  "candidate": "ef25c241-c67d-47bd-9c6e-020958c9b9cb"
+}
