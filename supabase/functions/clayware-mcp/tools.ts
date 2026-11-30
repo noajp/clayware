@@ -1,4 +1,4 @@
-import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
+import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
 import type { BoardActor } from "../_shared/boardTools.ts";
 import { agentToolDefs, runAgentTool, type AgentToolDef } from "../_shared/externalTools.ts";
 import type { CallerAccess } from "../_shared/callerAuth.ts";
@@ -70,25 +70,18 @@ export function mcpTools(access: CallerAccess = "read_write"): McpTool[] {
   return agentToolDefs(access).map(toMcp);
 }
 
-/** The service-role client the measurement bookkeeping writes with —
- *  the caller's own client cannot (run_events has no insert path but
- *  the code's). Built the callerNotify way; absent when the function
- *  is not configured with the key, in which case measurement calls
- *  answer honestly instead of half-working. */
-function measurementAdmin(): SupabaseClient | null {
-  const url = Deno.env.get("SUPABASE_URL");
-  const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
-  if (!url || !serviceKey) return null;
-  return createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
-}
-
 export function mcpHost(
   supabase: SupabaseClient,
   actor: BoardActor,
   access: CallerAccess = "read_write",
   notify?: CallerNotifier,
+  // The service-role client the measurement bookkeeping writes with,
+  // built by the entry point (_shared/measurementClient.ts, the
+  // callerNotify pattern) and injected the way notify is. Null when
+  // the function is not configured with the key, in which case
+  // measurement calls answer honestly instead of half-working.
+  admin: SupabaseClient | null = null,
 ): ToolHost {
-  const admin = measurementAdmin();
   return {
     tools: mcpTools(access),
     // protocol.ts already refuses tools that are not listed; runAgentTool

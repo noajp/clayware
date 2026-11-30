@@ -114,9 +114,12 @@ describe('toolStepDetail', () => {
     kind: 'element' as const, id: `e${i}`, title: `要素 ${i}`, displayId: `ELE_OBJ-${String(i + 1).padStart(3, '0')}`, status: 'todo',
   }));
 
-  it('carries input and outcome as before when nothing was created', () => {
+  it('carries the input as an argument summary, and the outcome as before, when nothing was created', () => {
+    // P-22 (HG-7): a step detail is a log surface, so the input stands
+    // as the runEvents summary — key names, types, lengths — and the
+    // raw value itself appears nowhere in it.
     expect(JSON.parse(toolStepDetail({ input: { status: 'todo' }, rows: 12 })))
-      .toEqual({ input: { status: 'todo' }, rows: 12 });
+      .toEqual({ input: { args: { status: { t: 'string', len: 4 } } }, rows: 12 });
     expect(JSON.parse(toolStepDetail({ error: 'Element not found' })))
       .toEqual({ error: 'Element not found' });
   });
@@ -135,12 +138,15 @@ describe('toolStepDetail', () => {
     expect(detail.createdTotal).toBe(created.length);
   });
 
-  it('an oversized input is what gives: the JSON stays whole and the created records survive', () => {
+  it('an oversized input is summarised, not dropped: the JSON stays whole and the created records survive', () => {
+    // The summary is bounded however long the value was, so nothing
+    // has to give: the input's account survives beside the records,
+    // and the 9,000 characters themselves appear nowhere in the detail.
     const created = batch(50);
     const raw = toolStepDetail({ input: { note: 'x'.repeat(9000) }, rows: 50, created });
     expect(raw.length).toBeLessThanOrEqual(TOOL_STEP_DETAIL_LIMIT);
     const detail = JSON.parse(raw);
-    expect(detail.input).toBeUndefined();
+    expect(detail.input).toEqual({ args: { note: { t: 'string', len: 9000 } } });
     expect(detail.created).toEqual(created.slice(0, TOOL_STEP_CREATED_CAP));
     expect(detail.createdTotal).toBe(50);
     expect(detail.rows).toBe(50);
