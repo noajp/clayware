@@ -351,7 +351,7 @@ export interface ViewExport {
    *  pence), rounded half away from zero; as worked out when not given. */
   places?: number;
   /** A last row: `label` in `column`, and in each other column the sum of
-   *  its amounts over the rows. */
+   *  its amounts over the rows, as written (to `places`). */
   total?: { label: string; column: string };
 }
 
@@ -3442,7 +3442,9 @@ export function viewCsv(def: FunctionDefinition, key: string, rows: readonly Rec
       if (amounts.length === 0 || amounts.some((a) => !a)) return '';
       const first = amounts[0]!;
       if (amounts.some((a) => !sameUnit(a!, first))) throw new Error(`Column “${c.column}” of view “${key}” holds more than one currency or unit, so its total cannot be written.`);
-      return placed(amounts.reduce((sum, a) => decAdd(sum, a!.d), { n: BIG.zero, s: 0 } as Dec), out.places);
+      // The sum of the values as written, so the lines add up to the total.
+      const written = (d: Dec) => (out.places === undefined ? d : decRound(d, out.places, 'round'));
+      return placed(amounts.reduce((sum, a) => decAdd(sum, written(a!.d)), { n: BIG.zero, s: 0 } as Dec), out.places);
     }));
   }
   return lines.map((l) => l.map(csvField).join(',')).join('\r\n') + '\r\n';

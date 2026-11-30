@@ -148,6 +148,16 @@ describe('viewCsv', () => {
     expect(defs.viewCsv(placed, 'v', [{ a: GBP('1.005') }, { a: GBP('-1.005') }, { a: GBP('7') }, { a: GBP('0.004') }])).toBe('a\r\n1.01\r\n-1.01\r\n7.00\r\n0.00\r\n');
   });
 
+  it('totals the values as written, so the lines add up to the total', () => {
+    const thirds = defs.readDefinition({
+      ...raw,
+      views: [{ key: 'v', type: 'budget', columns: { k: 'line_name', a: 'budget' }, export: { columns: ['k', 'a'], places: 2, total: { label: 'Total', column: 'k' } } }],
+      closings: [],
+    });
+    const csv = defs.viewCsv(thirds, 'v', [{ k: 'x', a: GBP('3.333') }, { k: 'y', a: GBP('3.333') }, { k: 'z', a: GBP('3.334') }, { k: 'w', a: GBP('0.005') }]);
+    expect(csv.split('\r\n').slice(1, 6)).toEqual(['x,3.33', 'y,3.33', 'z,3.33', 'w,0.01', 'Total,10.00']);
+  });
+
   it('refuses a view without an export, a row missing a column, and a total over two currencies', () => {
     expect(() => defs.viewCsv(def, 'fund_balance', [])).toThrow('View “fund_balance” has no export.');
     expect(() => defs.viewCsv(def, 'fc_report', [{ Budget_line: 'Staff' }])).toThrow('Row 1 of view “fc_report” has no value for “Budget”.');
