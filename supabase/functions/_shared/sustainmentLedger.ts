@@ -643,7 +643,7 @@ export function stepPeopleText(def: FunctionDefinition, rows: readonly LedgerRow
       const from = String(r.fields[d.valid_from] ?? "");
       const to = String(r.fields[d.valid_to] ?? "");
       const holds = DAY.test(from) && DAY.test(to) && from <= today && today <= to;
-      lines.push(`- 委任「${d.label ?? d.key}」（記録 ${r.id}）：Worker ${String(r.fields[d.to] ?? "")} が Worker ${String(r.fields[d.from])} の代わりに ${from}〜${to} に確定できる。今日（${today}${d.timezone ? `、${d.timezone}` : "、UTC"}）は${holds ? "期間の中" : "期間の外"}`);
+      lines.push(`- 委任「${d.label ?? d.key}」（記録 ${r.id}）：Worker ${String(r.fields[d.to] ?? "")} が Worker ${String(r.fields[d.from])} の代わりに ${from}〜${to} に確定できる。今日（${today}${d.timezone ? `、${d.timezone}` : "、UTC"}）は${holds ? "期間の中" : "期間の外"}（任される人がこの主張を書いた本人なら使えない）`);
     }
   }
   return lines.join("\n");
