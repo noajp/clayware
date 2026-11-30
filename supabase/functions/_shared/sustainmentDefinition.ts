@@ -103,6 +103,12 @@ export interface NormDef {
   /** A claim that does not keep the rule is refused, not taken in and
    *  reported. */
   refuse?: boolean;
+  /** A claim that does not keep the rule is taken in, but nobody — a
+   *  person or an AI, at any step — confirms it while it does not: at each
+   *  confirmation the rule is worked out again against the ledger as it
+   *  stands, so a record that came in since (a credit note, a receipt) can
+   *  let it through. */
+  blocks_confirm?: boolean;
   /** A value the rule holds: a budget, a rate, a threshold. */
   value?: NormValue;
   /** The value holds per this period. */
@@ -373,6 +379,7 @@ function readNorm(row: Record<string, unknown>, key: string): NormDef {
     key, label: text(row.label), on: text(row.on), expr: text(row.expr), derive: text(row.derive),
     // Only a plain true refuses; anything else takes the claim in and reports it.
     refuse: row.refuse === true ? true : undefined,
+    blocks_confirm: row.blocks_confirm === true ? true : undefined,
     value: readValue(row.value), per: text(row.per), valid_from: text(row.valid_from), valid_to: text(row.valid_to),
     // A version that is not a number reads as 0, which the check reports.
     version: row.version === undefined ? 1 : typeof row.version === 'number' ? row.version : 0,
@@ -655,6 +662,10 @@ export function definitionErrors(def: FunctionDefinition): DefinitionGap[] {
     const on = norm.on === undefined ? undefined : types.get(norm.on);
     if (norm.on !== undefined && !on) add('Rule “{rule}” is checked on “{on}”, which is not a type.', { rule, on: norm.on });
     if (norm.refuse && norm.on === undefined) add('Rule “{rule}” refuses claims, so it needs the type it is checked on (on).', { rule });
+    if (norm.blocks_confirm && (norm.on === undefined || norm.expr === undefined)) {
+      add('Rule “{rule}” holds confirmations, so it needs the type it is checked on (on) and an expression.', { rule });
+    }
+    if (norm.blocks_confirm && norm.refuse) add('Rule “{rule}” both refuses claims and holds their confirmation; a refused claim is never there to confirm, so keep one.', { rule });
     if (norm.derive !== undefined) {
       const field = on?.fields.find((f) => f.key === norm.derive);
       if (norm.on === undefined || norm.expr === undefined) {
@@ -2124,6 +2135,13 @@ export function evaluateNorms(def: FunctionDefinition, typeKey: string, given: R
 /** The approval of a type, as the ledger reads it: the first with steps. */
 export function approvalOf(def: FunctionDefinition, typeKey: string): ApprovalDef | null {
   return def.approvals.find((a) => a.type === typeKey && a.steps.length > 0) ?? null;
+}
+
+/** Pure. The keys of the rules that hold a confirmation of a claim of
+ *  this type (blocks_confirm), each once; the kernel reads the same from
+ *  the published definition (…_sustainment_confirm_holds.sql). */
+export function holdingRules(def: FunctionDefinition, typeKey: string): string[] {
+  return [...new Set(def.norms.filter((n) => n.blocks_confirm && n.on === typeKey && n.expr !== undefined).map((n) => n.key))];
 }
 
 /** How one step's condition came out for a claim. */

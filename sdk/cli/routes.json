@@ -1731,6 +1731,23 @@
       }
     },
     {
+      "tool": "checkSustainmentConfirmation",
+      "method": "GET",
+      "path": "/sustainment-records/{id}/confirmation",
+      "idArg": "id",
+      "summary": "Check a claim against the rules that hold its confirmation, worked out again as the ledger stands: whether it can be confirmed, the rules it breaks, and the evidence a confirmation carries",
+      "area": "sustainment",
+      "required": [
+        "id"
+      ],
+      "params": {
+        "id": {
+          "type": "string",
+          "description": "主張の UUID"
+        }
+      }
+    },
+    {
       "tool": "confirmSustainmentRecord",
       "method": "POST",
       "path": "/sustainment-records/{id}/confirm",
