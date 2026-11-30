@@ -2212,7 +2212,7 @@ function toField(field: FieldDef, v: Val): unknown {
 }
 
 /** Two stored values of one field are the same value (`30000` and `30000.00` are). */
-function sameStored(field: FieldDef, a: unknown, b: unknown): boolean {
+export function sameStored(field: FieldDef, a: unknown, b: unknown): boolean {
   const part = (x: unknown, k: string) => (x && typeof x === 'object' ? (x as Record<string, unknown>)[k] : undefined);
   if (field.type === 'money' || field.type === 'quantity' || field.type === 'number') {
     const amountOf = (x: unknown) => (field.type === 'number' ? x : part(x, 'amount'));

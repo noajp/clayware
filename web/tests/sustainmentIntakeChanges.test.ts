@@ -158,6 +158,24 @@ describe('a row sent again corrected (S005 C6)', () => {
     expect(now[0].fields).toMatchObject({ plan: 'pro', calls: { amount: '60000', unit: 'calls' } });
   });
 
+  it('does not undo a person’s correction when the same file comes in again, nor count a number written another way', async () => {
+    const { db, records } = fakeKernel(definitionWith('restate'));
+    await ingest(db, FIRST);
+    const row = (await current(db)).find((r) => (r.fields as Row).date === '2026-10-13')!;
+    await run(db, 'correctSustainmentRecord', { id: row.id, fields: { calls: { amount: '70000', unit: 'calls' } }, note: '人が直した' });
+    const before = records.length;
+    const again = await ingest(db, FIRST.replace('2026-10-14,100000', '2026-10-14,100000.00'));
+    expect(again).toMatchObject({ ok: true, data: { inserted: 0, restated: 0, skipped: 5 } });
+    expect(again.data.changed).toBeUndefined();
+    expect(records.length).toBe(before);
+    expect(callsOn(await current(db), '2026-10-13')).toEqual(['70000']);
+    // The source's own correction is still taken, over the person's.
+    const fixed = await ingest(db, FIX);
+    expect(fixed.data).toMatchObject({ restated: 3 });
+    expect(fixed.data.changed[0].differences[0]).toMatchObject({ was: { amount: '100000' }, now: { amount: '50000' } });
+    expect(callsOn(await current(db), '2026-10-13')).toEqual(['50000']);
+  });
+
   it('skip (the default) takes nothing in and names the three rows that differ', async () => {
     const { db, records } = fakeKernel(definitionWith());
     await ingest(db, FIRST);
