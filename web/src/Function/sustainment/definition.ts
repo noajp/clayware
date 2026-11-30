@@ -263,9 +263,13 @@ export interface MatchDef {
 }
 
 /** The names a view's expressions have besides the type's fields, the
- *  rules and the types: the day the view is read for (`yyyy-MM-dd`), and
- *  the record's stage (`claim` or `confirmed`). */
-export const VIEW_NAMES = ['as_of', 'stage'] as const;
+ *  rules and the types: the day the view is read for (`yyyy-MM-dd`), the
+ *  record's stage (`claim` or `confirmed`), and, for a view a closing
+ *  keeps, the record's row as the last closed period before that day kept
+ *  it (`closed`, column → value) and the same period counted again from the
+ *  ledger as it stands (`closed_now`). Both are empty maps when no closed
+ *  period kept the record, so `has(closed.x)` tells. */
+export const VIEW_NAMES = ['as_of', 'stage', 'closed', 'closed_now'] as const;
 
 /** What the ledger works out of a type's current records for a day
  *  (PRODUCT.md §9.3, §9.4 projections): worked out again each time it is
@@ -284,6 +288,35 @@ export interface ViewDef {
   where?: string;
 }
 
+/** What a closing asks of a period before it is closed. */
+export const CLOSING_REQUIRES = ['confirmed', 'no_exceptions'] as const;
+
+/** Closing a period (PRODUCT.md §9.4 closings): a record that the days
+ *  from–to of a function are done. Once closed, the ledger refuses every
+ *  claim, confirmation, reversal and restatement of the closing's types
+ *  whose day (the record's occurred day, else the day it was recorded)
+ *  falls in it, and the views it keeps stay as they were when it closed. A
+ *  fact learned later goes in as a record of an open period, and a view
+ *  reads the difference through `closed` and `closed_now`. The periods and
+ *  who closes are the company's; the vessel keeps the shape. */
+export interface ClosingDef {
+  key: string;
+  label?: string;
+  /** The types whose records a closed period freezes. */
+  types: string[];
+  /** Who closes, as a step of an approval names them. */
+  role?: string;
+  workers?: string[];
+  /** Clay, working for someone named above, may close it. Without it an
+   *  AI is refused. */
+  ai?: boolean;
+  /** CLOSING_REQUIRES: every current record of the types in the period
+   *  confirmed, and none breaking a rule as the ledger now stands. */
+  requires?: string[];
+  /** The views whose rows the closing keeps, read for the period's last day. */
+  views?: string[];
+}
+
 export interface FunctionDefinition {
   contract: typeof DEFINITION_CONTRACT;
   /** Who uses it and why. */
@@ -295,6 +328,7 @@ export interface FunctionDefinition {
   approvals: ApprovalDef[];
   matches: MatchDef[];
   views: ViewDef[];
+  closings: ClosingDef[];
 }
 
 export type FunctionStatus = 'draft' | 'published';
@@ -308,7 +342,7 @@ export function emptySections(): Record<DefinitionSection, string[]> {
 }
 
 export function emptyDefinition(intent = ''): FunctionDefinition {
-  return { contract: DEFINITION_CONTRACT, intent, sections: emptySections(), types: [], norms: [], intakes: [], approvals: [], matches: [], views: [] };
+  return { contract: DEFINITION_CONTRACT, intent, sections: emptySections(), types: [], norms: [], intakes: [], approvals: [], matches: [], views: [], closings: [] };
 }
 
 const lines = (value: unknown): string[] => (Array.isArray(value)
@@ -476,6 +510,16 @@ function readView(row: Record<string, unknown>, key: string): ViewDef {
   return optional({ key, label: text(row.label), type: text(row.type) ?? '', columns, where: text(row.where) });
 }
 
+function readClosing(row: Record<string, unknown>, key: string): ClosingDef {
+  return optional({
+    key, label: text(row.label), types: lines(row.types), role: text(row.role),
+    workers: Array.isArray(row.workers) ? lines(row.workers).map((w) => w.toLowerCase()) : undefined,
+    ai: row.ai === true ? true : undefined,
+    requires: Array.isArray(row.requires) ? lines(row.requires) : undefined,
+    views: Array.isArray(row.views) ? lines(row.views) : undefined,
+  });
+}
+
 /** Pure. Five cron fields, each `*`, numbers, ranges, lists and steps. Which
  *  times they name is the scheduler's to work out. */
 const CRON_FIELD = /^(\*|\d{1,2}(-\d{1,2})?)(\/\d{1,2})?(,(\*|\d{1,2}(-\d{1,2})?)(\/\d{1,2})?)*$/;
@@ -539,6 +583,7 @@ export function readDefinition(raw: unknown): FunctionDefinition {
     approvals: keyed(obj.approvals, readApproval),
     matches: keyed(obj.matches, readMatch),
     views: keyed(obj.views, readView),
+    closings: keyed(obj.closings, readClosing),
   };
 }
 
@@ -973,6 +1018,31 @@ export function definitionErrors(def: FunctionDefinition): DefinitionGap[] {
       else check(expr, 'Column “{column}” of view “{view}”', { column });
     }
     if (view.where !== undefined) check(view.where, 'The condition of view “{view}”', {});
+  }
+
+  const closingKeys = new Set<string>();
+  for (const closing of def.closings) {
+    const at = { closing: closing.key };
+    if (!isIdentifier(closing.key)) add(`The name of closing “{closing}” must use ${IDENT_RULE}.`, at);
+    if (closingKeys.has(closing.key)) add('Two closings are named “{closing}”.', at);
+    closingKeys.add(closing.key);
+    if (!closing.types.length) add('Closing “{closing}” needs the types whose records it freezes.', at);
+    for (const type of closing.types) {
+      if (!types.has(type)) add('Closing “{closing}” freezes “{type}”, which is not a type.', { ...at, type });
+    }
+    if (closing.role !== undefined && !(APPROVAL_ROLES as readonly string[]).includes(closing.role)) {
+      add('Closing “{closing}” is for “{role}”, which is not owner or member.', { ...at, role: closing.role });
+    }
+    if (closing.role === undefined && !closing.workers?.length) add('Closing “{closing}” names nobody to close it: give it a role or Workers.', at);
+    for (const worker of closing.workers ?? []) {
+      if (!WORKER_ID.test(worker)) add('Closing “{closing}” names “{worker}”, which is not a Worker id.', { ...at, worker });
+    }
+    for (const need of closing.requires ?? []) {
+      if (!(CLOSING_REQUIRES as readonly string[]).includes(need)) add('Closing “{closing}” requires “{need}”, which is not confirmed or no_exceptions.', { ...at, need });
+    }
+    for (const view of closing.views ?? []) {
+      if (!viewKeys.has(view)) add('Closing “{closing}” keeps “{view}”, which is not a view.', { ...at, view });
+    }
   }
 
   return gaps;
@@ -2767,6 +2837,9 @@ export interface ViewRow {
    *  a number as a decimal string, a day as yyyy-MM-dd); null when it could
    *  not be worked out. */
   columns: Record<string, unknown>;
+  /** The columns as a closing keeps them (ViewOptions.kept); a column that
+   *  could not be worked out is left out. */
+  kept?: Record<string, unknown>;
   /** Column → why it could not be worked out. */
   unevaluated?: Record<string, string>;
 }
@@ -2810,7 +2883,60 @@ function viewValue(v: Val): unknown {
  * condition cannot be is listed under `undecided`. Throws, in English, on a
  * view or type that is not there.
  */
-export function viewRows(def: FunctionDefinition, key: string, records: readonly ViewRecord[], ctx: NormContext): ViewResult {
+/** A value as a closing keeps it: as a view's column holds it, except that
+ *  a plain number is `{ amount }` (as a rule's value is), so it reads back
+ *  as a number and not as text. */
+function keptValue(v: Val): unknown {
+  if (v !== null && typeof v === 'object') {
+    if (v.t === 'num') return { amount: decText(v.d) };
+    if (v.t === 'list') return v.items.map(keptValue);
+    if (v.t === 'map') return Object.fromEntries([...v.entries].map(([k, x]) => [k, keptValue(x)]));
+  }
+  return viewValue(v);
+}
+
+/** A kept value (keptValue) as the evaluation holds it. */
+function fromKept(raw: unknown): Val {
+  if (raw === null || raw === undefined) return null;
+  if (typeof raw === 'string' || typeof raw === 'boolean') return raw;
+  if (Array.isArray(raw)) return { t: 'list', items: raw.map(fromKept) };
+  if (typeof raw === 'object') {
+    const o = raw as Record<string, unknown>;
+    const keys = Object.keys(o);
+    if (typeof o.amount === 'string' && keys.length <= 2 && (keys.length === 1 || typeof o.currency === 'string' || typeof o.unit === 'string')) {
+      return decOf(o.amount) ? fromNormValue(o as unknown as NormValue) : null;
+    }
+    return { t: 'map', entries: new Map(keys.map((k) => [k, fromKept(o[k])])) };
+  }
+  if (typeof raw === 'number' && Number.isFinite(raw)) {
+    const d = decOf(String(raw));
+    if (d) return num(d);
+  }
+  return null;
+}
+
+/** Pure. A kept row (column → kept value) back as a view's row holds it. */
+export function keptToView(row: Record<string, unknown>): Record<string, unknown> {
+  return Object.fromEntries(Object.entries(row).map(([k, v]) => {
+    try {
+      return [k, viewValue(fromKept(v))];
+    } catch {
+      return [k, null];
+    }
+  }));
+}
+
+/** What viewRows may be given besides the records. */
+export interface ViewOptions {
+  /** Columns in the form a closing keeps (keptValue), in `kept` of each row. */
+  kept?: boolean;
+  /** For a record: its row as the last closed period kept it and as that
+   *  period counts now, each column → kept value; `closed` and
+   *  `closed_now` in the expressions. */
+  closed?: (id: string) => { closed: Record<string, unknown>; now: Record<string, unknown> } | null;
+}
+
+export function viewRows(def: FunctionDefinition, key: string, records: readonly ViewRecord[], ctx: NormContext, opts: ViewOptions = {}): ViewResult {
   const view = def.views.find((v) => v.key === key);
   if (!view) throw new Error(`“${key}” is not a view.`);
   const type = def.types.find((t) => t.key === view.type);
@@ -2834,6 +2960,10 @@ export function viewRows(def: FunctionDefinition, key: string, records: readonly
     const scope = ev.scope(type, r.fields);
     scope.names.set('as_of', ctx.day);
     scope.names.set('stage', r.stage);
+    const kept = opts.closed?.(r.id);
+    const asMap = (row: Record<string, unknown> | undefined): Val => ({ t: 'map', entries: new Map(Object.entries(row ?? {}).map(([k, v]) => [k, fromKept(v)])) });
+    scope.names.set('closed', asMap(kept?.closed));
+    scope.names.set('closed_now', asMap(kept?.now));
     if (view.where !== undefined) {
       try {
         if (!truth(ev.eval(read(view.where), scope), 'The condition of a view')) continue;
@@ -2843,11 +2973,13 @@ export function viewRows(def: FunctionDefinition, key: string, records: readonly
       }
     }
     const columns: Record<string, unknown> = {};
+    const keptColumns: Record<string, unknown> = {};
     const unevaluated: Record<string, string> = {};
     for (const [name, src] of Object.entries(view.columns)) {
       try {
         const v = ev.eval(read(src), scope);
         columns[name] = viewValue(v);
+        if (opts.kept) keptColumns[name] = keptValue(v);
         if (isNumeric(v)) {
           const kind = v.t === 'money' ? 'money' : v.t === 'qty' ? 'quantity' : 'number';
           const unit = v.t === 'money' ? v.currency : v.t === 'qty' ? v.unit : '';
@@ -2858,7 +2990,10 @@ export function viewRows(def: FunctionDefinition, key: string, records: readonly
         unevaluated[name] = reason(e);
       }
     }
-    rows.push({ id: r.id, stage: r.stage, columns, ...(Object.keys(unevaluated).length ? { unevaluated } : {}) });
+    rows.push({
+      id: r.id, stage: r.stage, columns, ...(opts.kept ? { kept: keptColumns } : {}),
+      ...(Object.keys(unevaluated).length ? { unevaluated } : {}),
+    });
   }
   const sums = Object.fromEntries([...amounts].map(([name, list]) => [name, sumsOf(list)]));
   return optional({ view: view.key, label: view.label, type: type.key, day: ctx.day, rows, sums, undecided });
