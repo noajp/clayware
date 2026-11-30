@@ -1213,7 +1213,8 @@ async function runLedgerToolOnce(db: SupabaseClient, name: string, input: Record
           ...(note ? { note } : {}),
         }], actor);
         // A step refused: say which steps this claim goes through, and why.
-        const route = !done.ok && name === "confirmSustainmentRecord" && STEP_REFUSALS.includes(done.error) ? routeText(target.evidence) : "";
+        if (done.ok || name !== "confirmSustainmentRecord" || !STEP_REFUSALS.includes(done.error)) return done;
+        const route = routeText(target.evidence);
         return route ? { ok: false, error: `${done.error}\n${route}` } : done;
       }
       case "correctSustainmentRecord": {
