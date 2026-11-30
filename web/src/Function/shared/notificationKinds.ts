@@ -33,6 +33,7 @@ export const NOTIFICATION_KIND_META: Record<NotificationKind, NotificationKindMe
   question:           { icon: HelpCircle,    color: 'text-sky-400',     label: 'Question' },
   definition_test:    { icon: FlaskConical,  color: 'text-teal-400',    label: 'Definition test' },
   sustainment_review: { icon: ShieldCheck,   color: 'text-purple-400',  label: 'Record to confirm' },
+  sustainment_norm_review: { icon: ShieldCheck, color: 'text-purple-400', label: 'Rule version to approve' },
 };
 
 export const NOTIFICATION_KINDS = Object.keys(NOTIFICATION_KIND_META) as NotificationKind[];

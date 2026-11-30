@@ -116,6 +116,10 @@ export interface NormDef {
   valid_to?: string;
   /** Versions of one rule share its key and do not overlap in time. */
   version: number;
+  /** The proposal this version came in by, through the rule's approval
+   *  (NormApprovalDef): who proposed it and who approved it, step by step,
+   *  are kept with the proposal, not here. Only the ledger writes it. */
+  proposal?: string;
 }
 
 /** What an intake reads: rows with named columns (a CSV, an export), or
@@ -257,6 +261,23 @@ export interface ApprovalDef {
   label?: string;
   /** The type whose claims it confirms. */
   type: string;
+  steps: ApprovalStep[];
+}
+
+/** Who approves a new version of a rule, in which order (PRODUCT.md §9.4
+ *  norms, permissions, history). A version proposed for the rule waits
+ *  outside the definition, which keeps the versions before it in effect,
+ *  until its last step is approved; the ledger then puts it among the
+ *  rule's versions (withNormVersion) and keeps who proposed and who
+ *  approved it. The steps have an approval's shape without a condition:
+ *  every version goes through every step, and `not_by: ["claimant"]`
+ *  keeps whoever proposed the version out. A rule with no approval of its
+ *  own changes only with the definition. */
+export interface NormApprovalDef {
+  key: string;
+  label?: string;
+  /** The rule (a norm's key) whose new versions it approves. */
+  norm: string;
   steps: ApprovalStep[];
 }
 
@@ -421,6 +442,7 @@ export interface FunctionDefinition {
   norms: NormDef[];
   intakes: IntakeDef[];
   approvals: ApprovalDef[];
+  norm_approvals: NormApprovalDef[];
   matches: MatchDef[];
   allocations: AllocationDef[];
   views: ViewDef[];
@@ -438,7 +460,7 @@ export function emptySections(): Record<DefinitionSection, string[]> {
 }
 
 export function emptyDefinition(intent = ''): FunctionDefinition {
-  return { contract: DEFINITION_CONTRACT, intent, sections: emptySections(), types: [], norms: [], intakes: [], approvals: [], matches: [], allocations: [], views: [], closings: [] };
+  return { contract: DEFINITION_CONTRACT, intent, sections: emptySections(), types: [], norms: [], intakes: [], approvals: [], norm_approvals: [], matches: [], allocations: [], views: [], closings: [] };
 }
 
 const lines = (value: unknown): string[] => (Array.isArray(value)
@@ -533,6 +555,7 @@ function readNorm(row: Record<string, unknown>, key: string): NormDef {
     value: readValue(row.value), per: text(row.per), valid_from: text(row.valid_from), valid_to: text(row.valid_to),
     // A version that is not a number reads as 0, which the check reports.
     version: row.version === undefined ? 1 : typeof row.version === 'number' ? row.version : 0,
+    proposal: typeof row.proposal === 'string' && WORKER_ID.test(row.proposal.trim()) ? row.proposal.trim().toLowerCase() : undefined,
   });
 }
 
@@ -566,11 +589,19 @@ function readTrigger(raw: unknown): IntakeTrigger | undefined {
 }
 
 function readApproval(row: Record<string, unknown>, key: string): ApprovalDef {
+  return optional({ key, label: text(row.label), type: text(row.type) ?? '', steps: readSteps(row.steps) });
+}
+
+function readNormApproval(row: Record<string, unknown>, key: string): NormApprovalDef {
+  return optional({ key, label: text(row.label), norm: text(row.norm) ?? '', steps: readSteps(row.steps) });
+}
+
+function readSteps(raw: unknown): ApprovalStep[] {
   const steps: ApprovalStep[] = [];
   // A step that is not an object is kept as an empty one, so the check
   // reports it instead of the approval quietly losing a step.
-  for (const raw of Array.isArray(row.steps) ? row.steps : []) {
-    const step = record(raw) ?? {};
+  for (const one of Array.isArray(raw) ? raw : []) {
+    const step = record(one) ?? {};
     steps.push(optional({
       label: text(step.label), role: text(step.role),
       // Ids in lower case, as the database writes a uuid as text.
@@ -586,7 +617,7 @@ function readApproval(row: Record<string, unknown>, key: string): ApprovalDef {
         : [JSON.stringify(step.not_by)],
     }));
   }
-  return optional({ key, label: text(row.label), type: text(row.type) ?? '', steps });
+  return steps;
 }
 
 function readMatchSide(raw: unknown): MatchSide {
@@ -732,6 +763,7 @@ export function readDefinition(raw: unknown): FunctionDefinition {
     norms: keyed(obj.norms, readNorm),
     intakes: keyed(obj.intakes, readIntake),
     approvals: keyed(obj.approvals, readApproval),
+    norm_approvals: keyed(obj.norm_approvals, readNormApproval),
     matches: keyed(obj.matches, readMatch),
     allocations: keyed(obj.allocations, readAllocation),
     views: keyed(obj.views, readView),
@@ -756,6 +788,39 @@ const span = (n: NormDef) => ({
   from: n.valid_from ? dayOf(n.valid_from) ?? -Infinity : -Infinity,
   to: n.valid_to ? dayOf(n.valid_to) ?? Infinity : Infinity,
 });
+
+/** The approval new versions of a rule go through, or null when the rule
+ *  changes only with the definition. */
+export function normApprovalOf(def: FunctionDefinition, key: string): NormApprovalDef | null {
+  return def.norm_approvals.find((a) => a.norm === key && a.steps.length > 0) ?? null;
+}
+
+/** The day before a calendar day (`yyyy-MM-dd`). */
+function dayBefore(day: string): string {
+  const d = new Date(`${day}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() - 1);
+  return d.toISOString().slice(0, 10);
+}
+
+/**
+ * The definition with an approved version of a rule among the rule's
+ * versions: numbered after the last, and the version in effect with no end
+ * when it starts (one that began before it) ended the day before, so the
+ * two follow each other. What overlaps after that is the check's to
+ * report (definitionErrors). The ledger does the same when the last step
+ * of the version's approval is approved
+ * (supabase/migrations/…_sustainment_norm_proposals.sql).
+ */
+export function withNormVersion(def: FunctionDefinition, norm: NormDef): FunctionDefinition {
+  const versions = def.norms.filter((n) => n.key === norm.key);
+  const version = versions.reduce((m, n) => Math.max(m, Number.isInteger(n.version) ? n.version : 0), 0) + 1;
+  const from = norm.valid_from === undefined ? null : dayOf(norm.valid_from);
+  const norms = def.norms.map((n) => {
+    if (n.key !== norm.key || n.valid_to !== undefined || from == null || norm.valid_from === undefined) return n;
+    return span(n).from < from ? { ...n, valid_to: dayBefore(norm.valid_from) } : n;
+  });
+  return { ...def, norms: [...norms, { ...norm, version }] };
+}
 
 // --- the check ----------------------------------------------------------
 
@@ -1104,6 +1169,52 @@ export function definitionErrors(def: FunctionDefinition): DefinitionGap[] {
           if (!(e instanceof RangeError)) throw e;
           said('The expression of rule “{rule}” is too long a chain to check; split it into rules.', {});
         }
+      }
+    });
+  }
+
+  // Who approves a rule's new versions: an approval's steps, for a rule.
+  const normApprovalKeys = new Set<string>();
+  const approvedNorms = new Set<string>();
+  for (const approval of def.norm_approvals) {
+    const at = { approval: approval.key };
+    if (!isIdentifier(approval.key)) add(`The name of rule approval “{approval}” must use ${IDENT_RULE}.`, at);
+    if (normApprovalKeys.has(approval.key)) add('Two rule approvals are named “{approval}”.', at);
+    normApprovalKeys.add(approval.key);
+    if (!normKeys.has(approval.norm)) add('Rule approval “{approval}” approves versions of “{rule}”, which is not a rule.', { ...at, rule: approval.norm });
+    else if (approvedNorms.has(approval.norm)) add('Two rule approvals approve versions of rule “{rule}”; give it one, with its steps in order.', { rule: approval.norm });
+    approvedNorms.add(approval.norm);
+    if (approval.steps.length === 0) add('Rule approval “{approval}” needs at least one step.', at);
+    if (approval.steps.length > MAX_APPROVAL_STEPS) add('Rule approval “{approval}” has more than {max} steps.', { ...at, max: MAX_APPROVAL_STEPS });
+    // One person approves one step of a version.
+    const soleOf = new Map<string, number>();
+    approval.steps.forEach((step, i) => {
+      const people = new Set(step.workers);
+      const sole = step.role === undefined && people.size === 1 ? [...people][0] : undefined;
+      if (sole === undefined) return;
+      const first = soleOf.get(sole);
+      if (first !== undefined) add('Steps {a} and {b} of rule approval “{approval}” leave it to the same one person, who approves only one step.', { ...at, a: first, b: i + 1 });
+      else soleOf.set(sole, i + 1);
+    });
+    approval.steps.forEach((step, i) => {
+      const values = { ...at, step: i + 1 };
+      if (step.role !== undefined && !(APPROVAL_ROLES as readonly string[]).includes(step.role)) {
+        add('Step {step} of rule approval “{approval}” is for “{role}”, which is not owner or member.', { ...values, role: step.role });
+      }
+      if (step.role === undefined && !step.workers?.length) {
+        add('Step {step} of rule approval “{approval}” names nobody to approve it: give it a role or Workers.', values);
+      }
+      for (const worker of step.workers ?? []) {
+        if (!WORKER_ID.test(worker)) add('Step {step} of rule approval “{approval}” names “{worker}”, which is not a Worker id.', { ...values, worker });
+      }
+      for (const who of step.not_by ?? []) {
+        if (!(STEP_NOT_BY as readonly string[]).includes(who)) add('Step {step} of rule approval “{approval}” keeps “{who}” from approving it, which is not claimant.', { ...values, who });
+      }
+      if (step.not_by?.includes('claimant') && step.role === undefined && new Set(step.workers).size === 1) {
+        add('Step {step} of rule approval “{approval}” keeps whoever proposed the version out but names only one person, so a version they propose could never be approved; name more people or a role.', values);
+      }
+      if (step.when !== undefined) {
+        add('Step {step} of rule approval “{approval}” has a condition; every version of a rule goes through every step, so leave it out.', values);
       }
     });
   }

@@ -1186,6 +1186,7 @@ export type NotificationKind =
   | 'question'
   | 'definition_test'
   | 'sustainment_review'
+  | 'sustainment_norm_review'
 
 export interface Notification {
   id: string
@@ -1223,6 +1224,9 @@ export interface Notification {
    *  person to confirm (a step of its type's approval). Only the reference:
    *  the claim's content stays in the Sustainment. */
   sustainment_record_id?: string | null
+  /** The rule's proposed version a 'sustainment_norm_review' notification
+   *  asks the person to approve (a step of the rule's norm_approvals). */
+  sustainment_norm_proposal_id?: string | null
   title: string
   body: string | null
   is_read: boolean

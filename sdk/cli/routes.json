@@ -1344,6 +1344,13 @@
           },
           "description": "確認の流れ（器が読む）。省略可"
         },
+        "norm_approvals": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          },
+          "description": "規範の承認（規範の新しい版を誰が順に認めるか）。省略可"
+        },
         "matches": {
           "type": "array",
           "items": {
@@ -1451,6 +1458,13 @@
             "type": "object"
           },
           "description": "確認の流れの一覧を丸ごと置き換える"
+        },
+        "norm_approvals": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          },
+          "description": "規範の承認の一覧を丸ごと置き換える"
         },
         "matches": {
           "type": "array",
@@ -1814,6 +1828,75 @@
         },
         "note": {
           "type": "string"
+        }
+      }
+    },
+    {
+      "tool": "proposeSustainmentNormVersion",
+      "method": "POST",
+      "path": "/sustainment-functions/{id}/norm-versions",
+      "idArg": "functionId",
+      "summary": "Propose a new version of a rule of a published function; it waits for the rule's approval (norm_approvals) and takes effect once its last step is approved",
+      "area": "sustainment",
+      "required": [
+        "functionId",
+        "norm"
+      ],
+      "params": {
+        "functionId": {
+          "type": "string",
+          "description": "公開済みの機能の UUID"
+        },
+        "norm": {
+          "type": "object",
+          "description": "新しい版：{ key（規範の key）, valid_from（yyyy-MM-dd。必須）, valid_to?, value?, expr?, label?, per? }"
+        },
+        "note": {
+          "type": "string",
+          "description": "なぜ改めるか"
+        }
+      }
+    },
+    {
+      "tool": "confirmSustainmentNormVersion",
+      "method": "POST",
+      "path": "/sustainment-norm-versions/{id}/confirm",
+      "idArg": "id",
+      "summary": "Approve the next step of a rule's proposed version; the last step puts it into the definition, with who proposed and approved it",
+      "area": "sustainment",
+      "required": [
+        "id"
+      ],
+      "params": {
+        "id": {
+          "type": "string",
+          "description": "規範の版の提案の UUID（getSustainmentFunction の normProposals[].id）"
+        },
+        "note": {
+          "type": "string",
+          "description": "認める根拠"
+        }
+      }
+    },
+    {
+      "tool": "rejectSustainmentNormVersion",
+      "method": "POST",
+      "path": "/sustainment-norm-versions/{id}/reject",
+      "idArg": "id",
+      "summary": "Reject a rule's proposed version (the waiting step's people) or withdraw it (whoever proposed it), with a reason",
+      "area": "sustainment",
+      "required": [
+        "id",
+        "note"
+      ],
+      "params": {
+        "id": {
+          "type": "string",
+          "description": "規範の版の提案の UUID"
+        },
+        "note": {
+          "type": "string",
+          "description": "却下・取り下げの理由"
         }
       }
     },
