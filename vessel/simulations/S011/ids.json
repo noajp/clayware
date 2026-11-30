@@ -1,0 +1,32 @@
+{
+  "sustainmentId": "84b30ef3-93ee-4ec9-b8d6-679a13bc2156",
+  "retired": [
+    {
+      "id": "47b4386a-6379-4f7e-ba13-76c37825c810",
+      "reason": "バッジのない派遣スタッフの記録で Placement を引く式が止まり、Koelvers の 11 行が Placement なしで入った"
+    },
+    {
+      "id": "12a5be46-e5b8-46da-a44d-70250f7f6778",
+      "reason": "定義書の書き出しを忘れ、Placement を引く式の直しが入っていなかった"
+    },
+    {
+      "id": "aa3a20c3-604f-4fdc-a543-b3eb452dba19",
+      "reason": "射影が番号・前の行との差・入金の当たりを後の記録まで読んで計算し直し、請求の一覧が組めなかった"
+    }
+  ],
+  "functionId": "e3c4ecc8-5319-4449-9805-9554f7018cef",
+  "setup": true,
+  "sheet_W49": "131f099b-77ba-408d-8323-0e3d49c92ef3",
+  "inv": {
+    "F26-0101": "1f4d9b47-6ef1-4000-9b2e-122ecc6c82d8",
+    "F26-0102": "ba2efafe-b4b4-44ce-8d06-ed121e0653d8",
+    "F26-0103": "6f710ce1-3d36-498f-8342-f71c642b5279",
+    "F26-0104": "b194bdf7-0f7e-4818-86d0-eb0e767870f7",
+    "C26-0001": "a0f6d4c9-9aac-4939-bdca-abb717d8d20e",
+    "F26-0105": "4a460afb-61d9-4499-b733-a0fbdfb36123",
+    "F26-0106": "6753530b-ec95-4fe3-a2c1-8edec04e79e3"
+  },
+  "sheet_W50": "06dd07d2-b3e0-45f0-bd59-943129c784d8",
+  "sheet_W51": "2f964a60-05ac-40e2-8ab8-f2590591667c",
+  "candidate": "f545d8d9-afad-4e2d-a9a8-76d6e5cad93e"
+}
