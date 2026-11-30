@@ -177,7 +177,9 @@ export function ClaywareCopilotPanel({ open, onOpenChange, subject = null, varia
     draftFolderId,
   } = useCopilotConversation();
   const activeSession = sessionId ? library.sessions.find((s) => s.id === sessionId) ?? null : null;
-  const activeSessionTitle = activeSession?.title || null;
+  // The Main chat is called that whatever its first question was.
+  const isMainChat = Boolean(activeSession?.is_main);
+  const activeSessionTitle = isMainChat ? t('Main chat') : activeSession?.title || null;
   const activeFolderId = activeSession ? activeSession.folder_id : draftFolderId;
   const activeFolder = activeFolderId ? library.folders.find((f) => f.id === activeFolderId) ?? null : null;
   // A standing approval on an approval card is the Space owner's to give.
@@ -369,8 +371,9 @@ export function ClaywareCopilotPanel({ open, onOpenChange, subject = null, varia
       onDrop={(e) => { if (e.dataTransfer.files.length) { e.preventDefault(); setDragging(false); void addFiles(e.dataTransfer.files); } }}
       className={`flex flex-col ${page ? 'rounded-[22px] bg-[var(--surface-muted)] p-1.5 dark:bg-[var(--surface-rail)]' : ''} ${column}`}
     >
-      {/* The page's composer says which folder the conversation is kept in. */}
-      {page && (
+      {/* The page's composer says which folder the conversation is kept in;
+          the Main chat is in none. */}
+      {page && !isMainChat && (
         <div className="flex min-w-0 items-center px-0.5 pb-1.5">
           <CopilotFolderPicker />
         </div>
@@ -476,7 +479,7 @@ export function ClaywareCopilotPanel({ open, onOpenChange, subject = null, varia
         {page && <SidebarReveal />}
         {floating ? (
           <span className="text-[13px] font-semibold text-foreground">{t('Clay')}</span>
-        ) : !isEmpty ? (
+        ) : !isEmpty || isMainChat ? (
           <div className="flex min-w-0 items-center gap-1.5 text-[13px]">
             {activeFolder && (
               <>

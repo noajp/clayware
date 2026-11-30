@@ -7,7 +7,19 @@ import { supabase } from '@/lib/supabase';
 // when a conversation is opened; the list carries titles.
 
 export interface AiFolder { id: string; name: string; created_at: string }
-export interface AiSessionSummary { id: string; folder_id: string | null; title: string; updated_at: string }
+/** `is_main`: the person's Main chat in this Space, fixed at the top of the
+ *  list and never filed, renamed or deleted. */
+export interface AiSessionSummary { id: string; folder_id: string | null; title: string; updated_at: string; is_main?: boolean }
+
+const SESSION_COLUMNS = 'id,folder_id,title,updated_at,is_main';
+// Before the is_main column reaches the database (20270214090000) the list
+// still loads, with no Main chat yet.
+const SESSION_COLUMNS_BEFORE_MAIN = 'id,folder_id,title,updated_at';
+const missingColumn = (e: { code?: string } | null) => e?.code === '42703' || e?.code === 'PGRST204';
+// A write reads its row back without is_main (it also works before the
+// column exists): the Main chat stays marked from the row already listed.
+const keepMain = (prev: AiSessionSummary[], row: AiSessionSummary): AiSessionSummary =>
+  ({ ...row, is_main: prev.find((s) => s.id === row.id)?.is_main ?? false });
 
 export function useAiConversations(spaceId: string | null) {
   const [folders, setFolders] = useState<AiFolder[]>([]);
@@ -16,14 +28,17 @@ export function useAiConversations(spaceId: string | null) {
 
   const refetch = useCallback(async () => {
     if (!spaceId) { setFolders([]); setSessions([]); return; }
-    const [f, s] = await Promise.all([
+    const listSessions = (columns: string) => supabase.from('ai_sessions').select(columns)
+      .eq('activity_space_id', spaceId).order('updated_at', { ascending: false });
+    const [f, first] = await Promise.all([
       supabase.from('ai_folders').select('id,name,created_at').eq('activity_space_id', spaceId).order('created_at'),
-      supabase.from('ai_sessions').select('id,folder_id,title,updated_at').eq('activity_space_id', spaceId).order('updated_at', { ascending: false }),
+      listSessions(SESSION_COLUMNS),
     ]);
+    const s = missingColumn(first.error) ? await listSessions(SESSION_COLUMNS_BEFORE_MAIN) : first;
     if (f.error || s.error) { setError((f.error ?? s.error)!.message); return; }
     setError(null);
     setFolders(f.data ?? []);
-    setSessions(s.data ?? []);
+    setSessions((s.data ?? []) as unknown as AiSessionSummary[]);
   }, [spaceId]);
 
   // eslint-disable-next-line react-hooks/set-state-in-effect -- reads the server when the Space changes
@@ -74,21 +89,21 @@ export function useAiConversations(spaceId: string | null) {
         messages: patch.messages, updated_at,
         ...(fillTitle ? { title: fillTitle } : {}),
         ...(patch.folder_id != null ? { folder_id: patch.folder_id } : {}),
-      }).eq('id', id).select('id,folder_id,title,updated_at').maybeSingle();
+      }).eq('id', id).select(SESSION_COLUMNS_BEFORE_MAIN).maybeSingle();
       if (e) { setError(e.message); return id; }
       // The row may be new to this list (the function created it for the
       // turn's anchor), so it goes in whether or not it was listed.
       if (row) {
-        setSessions((prev) => [row as AiSessionSummary, ...prev.filter((s) => s.id !== id)]
+        setSessions((prev) => [keepMain(prev, row as AiSessionSummary), ...prev.filter((s) => s.id !== id)]
           .sort((x, y) => y.updated_at.localeCompare(x.updated_at)));
       }
       return id;
     }
     const { data, error: e } = await supabase.from('ai_sessions')
       .insert({ activity_space_id: spaceId, title: patch.title ?? '', folder_id: patch.folder_id ?? null, messages: patch.messages })
-      .select('id,folder_id,title,updated_at').single();
+      .select(SESSION_COLUMNS_BEFORE_MAIN).single();
     if (e || !data) { setError(e?.message ?? 'Could not keep the conversation.'); return null; }
-    setSessions((prev) => [data, ...prev]);
+    setSessions((prev) => [data as unknown as AiSessionSummary, ...prev]);
     return data.id;
   }, [spaceId]);
 
@@ -108,12 +123,12 @@ export function useAiConversations(spaceId: string | null) {
       updated_at,
       ...(fillTitle ? { title: fillTitle } : {}),
       ...(patch.folder_id != null ? { folder_id: patch.folder_id } : {}),
-    }).eq('id', id).select('id,folder_id,title,updated_at').maybeSingle();
+    }).eq('id', id).select(SESSION_COLUMNS_BEFORE_MAIN).maybeSingle();
     if (e) { setError(e.message); return; }
     // The row may be new to this list (the hook created it for a first
     // send), so it goes in whether or not it was listed.
     if (row) {
-      setSessions((prev) => [row as AiSessionSummary, ...prev.filter((s) => s.id !== id)]
+      setSessions((prev) => [keepMain(prev, row as AiSessionSummary), ...prev.filter((s) => s.id !== id)]
         .sort((x, y) => y.updated_at.localeCompare(x.updated_at)));
     }
   }, []);
@@ -130,6 +145,34 @@ export function useAiConversations(spaceId: string | null) {
     if (e) { setError(e.message); void refetch(); }
   }, [refetch]);
 
+  /** The Main chat's id: the kept one, or a new one made now (the first
+   *  open of it). Two windows making it at once meet the unique index, and
+   *  the one already made is read back. */
+  const ensureMain = useCallback(async (): Promise<string | null> => {
+    if (!spaceId) return null;
+    const kept = sessions.find((s) => s.is_main);
+    if (kept) return kept.id;
+    const { data, error: e } = await supabase.from('ai_sessions')
+      .insert({ activity_space_id: spaceId, title: '', messages: [], is_main: true })
+      .select(SESSION_COLUMNS).single();
+    if (data) {
+      const row = data as unknown as AiSessionSummary;
+      setSessions((prev) => [row, ...prev]);
+      return row.id;
+    }
+    if (e?.code === '23505') {
+      const { data: other } = await supabase.from('ai_sessions').select(SESSION_COLUMNS)
+        .eq('activity_space_id', spaceId).eq('is_main', true).maybeSingle();
+      if (other) {
+        const row = other as unknown as AiSessionSummary;
+        setSessions((prev) => [row, ...prev.filter((x) => x.id !== row.id)]);
+        return row.id;
+      }
+    }
+    setError(missingColumn(e) ? 'The Main chat is not set up yet. Try again in a few minutes.' : e?.message ?? 'Could not open the Main chat.');
+    return null;
+  }, [spaceId, sessions]);
+
   const deleteSession = useCallback(async (id: string) => {
     setSessions((prev) => prev.filter((s) => s.id !== id));
     const { error: e } = await supabase.from('ai_sessions').delete().eq('id', id);
@@ -139,6 +182,6 @@ export function useAiConversations(spaceId: string | null) {
   return {
     folders, sessions, error,
     createFolder, renameFolder, deleteFolder,
-    loadMessages, saveSession, fileSession, renameSession, moveSession, deleteSession,
+    loadMessages, saveSession, fileSession, renameSession, moveSession, deleteSession, ensureMain,
   };
 }

@@ -22,6 +22,10 @@ type Conversation = ReturnType<typeof useClaywareCopilot> & {
   draftFolderId: string | null;
   setDraftFolderId: (folderId: string | null) => void;
   openSession: (id: string) => Promise<void>;
+  /** The person's Main chat in this Space, when one has been made. */
+  mainId: string | null;
+  /** Opens the Main chat, making it on its first open. */
+  openMain: () => Promise<void>;
   /** Open this kept conversation on the next arrival at an AI surface. */
   openOnArrival: (id: string) => void;
   /** A fresh conversation, kept in this folder once answered (none: loose). */
@@ -122,6 +126,14 @@ export function CopilotProvider({ children }: { children: ReactNode }) {
     adoptSession(id);
   }, [loadMessages, load, setDraftFolderId, adoptSession]);
 
+  // The Main chat: one per person and Space, fixed at the top of the list.
+  const mainId = library.sessions.find((s) => s.is_main)?.id ?? null;
+  const { ensureMain } = library;
+  const openMain = useCallback(async () => {
+    const id = await ensureMain();
+    if (id) await openSession(id);
+  }, [ensureMain, openSession]);
+
   // A conversation another screen asked to open (the Inbox's "Open in
   // Agent"): the next arrival opens it instead of starting afresh.
   const pendingOpen = useRef<string | null>(null);
@@ -162,7 +174,7 @@ export function CopilotProvider({ children }: { children: ReactNode }) {
   }, [streaming, messages, sessionId, fileSession, setDraftFolderId]);
 
   return (
-    <CopilotContext.Provider value={{ ...conversation, library, sessionId, draftFolderId, setDraftFolderId, openSession, openOnArrival, newConversation, arriveAtAi }}>
+    <CopilotContext.Provider value={{ ...conversation, library, sessionId, draftFolderId, setDraftFolderId, openSession, mainId, openMain, openOnArrival, newConversation, arriveAtAi }}>
       {children}
     </CopilotContext.Provider>
   );

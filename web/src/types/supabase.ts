@@ -504,6 +504,7 @@ export type Database = {
           created_at: string
           folder_id: string | null
           id: string
+          is_main: boolean
           messages: Json
           title: string
           updated_at: string
@@ -514,6 +515,7 @@ export type Database = {
           created_at?: string
           folder_id?: string | null
           id?: string
+          is_main?: boolean
           messages?: Json
           title?: string
           updated_at?: string
@@ -524,6 +526,7 @@ export type Database = {
           created_at?: string
           folder_id?: string | null
           id?: string
+          is_main?: boolean
           messages?: Json
           title?: string
           updated_at?: string
