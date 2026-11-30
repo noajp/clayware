@@ -569,7 +569,13 @@ const FUNCTIONS = new Set([
   'sum', 'count', 'min', 'max', 'avg', 'abs', 'round', 'floor', 'ceil',
   // Calendar days (yyyy-MM-dd): a day some days on, and the days from one day to another.
   'addDays', 'daysBetween',
+  // Times (yyyy-MM-dd HH:mm, ISO 8601) and lengths of time: the minutes from
+  // one time to another, a time some minutes or hours on, and a quantity cut
+  // down to a whole number of steps.
+  'minutesBetween', 'addMinutes', 'floorTo',
 ]);
+/** How many values a function takes, for those that take a set number. */
+const ARITY = new Map([['minutesBetween', 2], ['addMinutes', 2], ['floorTo', 2]]);
 /** Functions called on a value (`x.contains(y)`). */
 const METHODS = new Set([
   'size', 'contains', 'startsWith', 'endsWith', 'matches',
@@ -1028,6 +1034,16 @@ function checkExpr(
       }
       if (!(expr.target ? METHODS : FUNCTIONS).has(expr.fn)) {
         report('Rule “{rule}” calls “{fn}”, which is not a function rules can use.', { fn: expr.fn });
+      }
+      const takes = expr.target ? undefined : ARITY.get(expr.fn);
+      if (takes !== undefined && expr.args.length !== takes) {
+        report('Rule “{rule}” calls “{fn}” with {count} values; it takes {takes}.', { fn: expr.fn, count: expr.args.length, takes });
+      }
+      // A plain number has no unit, so whether it is minutes or hours is a guess.
+      let length = expr.fn === 'addMinutes' && !expr.target ? expr.args[1] : undefined;
+      if (length?.k === 'unary' && length.op === '-') length = length.operand;
+      if (length?.k === 'lit' && typeof length.value === 'number') {
+        report('Rule “{rule}” gives “{fn}” a plain number where it takes a length of time in min or h.', { fn: expr.fn });
       }
       if (expr.target) walk(expr.target);
       for (const a of expr.args) walk(a);
@@ -1532,12 +1548,28 @@ function like(v: Numeric, d: Dec): Numeric {
   return v.t === 'money' ? { t: 'money', d, currency: v.currency } : v.t === 'qty' ? { t: 'qty', d, unit: v.unit } : { t: 'num', d };
 }
 
+/** The units that are lengths of time, as minutes each. Only these convert:
+ *  a company's own units (a working day, a shift) are not a set length. */
+const TIME_UNITS = new Map([['min', 1], ['h', 60]]);
+
+/** A quantity of time in minutes; null for anything else. */
+function inMinutes(v: Val): Dec | null {
+  if (!isKind(v, 'qty')) return null;
+  const per = TIME_UNITS.get(v.unit);
+  return per === undefined ? null : decMul(v.d, { n: BigInt(per), s: 0 });
+}
+
 /** Two numbers made comparable: a plain number takes the other's currency
- *  or unit (`max(net - threshold, 0)`); two amounts must share theirs. */
+ *  or unit (`max(net - threshold, 0)`); two amounts must share theirs, except
+ *  lengths of time in min and h, which both become minutes. */
 function pair(a: Val, b: Val, op: string): [Numeric, Numeric] {
   if (!isNumeric(a) || !isNumeric(b)) throw new Unevaluated(`“${op}” cannot take ${describe(a)} and ${describe(b)}.`);
   if (a.t === 'num' && b.t !== 'num') return [like(b, a.d), b];
   if (b.t === 'num' && a.t !== 'num') return [a, like(a, b.d)];
+  if (a.t === 'qty' && b.t === 'qty' && a.unit !== b.unit) {
+    const x = inMinutes(a), y = inMinutes(b);
+    if (x && y) return [{ t: 'qty', d: x, unit: 'min' }, { t: 'qty', d: y, unit: 'min' }];
+  }
   if (a.t === 'money' && b.t === 'money' && a.currency !== b.currency) throw new Unevaluated(`“${op}” cannot take amounts in ${a.currency} and ${b.currency}.`);
   if (a.t === 'qty' && b.t === 'qty' && a.unit !== b.unit) throw new Unevaluated(`“${op}” cannot take quantities in ${a.unit} and ${b.unit}.`);
   if (a.t !== b.t) throw new Unevaluated(`“${op}” cannot take ${describe(a)} and ${describe(b)}.`);
@@ -1611,6 +1643,50 @@ function calendarDay(v: Val, fn: string): number {
 
 /** A whole number of days written yyyy-MM-dd (UTC). */
 const dayText = (day: number): string => new Date(day * 86_400_000).toISOString().slice(0, 10);
+
+/** A time as written: `yyyy-MM-dd HH:mm` or ISO 8601, seconds and an offset
+ *  from UTC optional. */
+const TIME = /^(\d{4}-\d{2}-\d{2})([T ])(\d{2}):(\d{2})(?::(\d{2})(?:\.(\d{1,3})\d*)?)?(Z|[+-]\d{2}:?\d{2})?$/;
+
+/** A time read: the clock as written (milliseconds, as if it were UTC), the
+ *  offset written with it (minutes, null when none), and how it was written,
+ *  so a time worked out from it is written the same way. */
+interface Moment { clock: number; offset: number | null; zone: string; sep: string; seconds: boolean; millis: boolean }
+
+function momentOf(v: Val, fn: string): Moment {
+  const m = typeof v === 'string' ? TIME.exec(v) : null;
+  const clock = m ? Date.UTC(+m[1].slice(0, 4), +m[1].slice(5, 7) - 1, +m[1].slice(8, 10), +m[3], +m[4], +(m[5] ?? 0), +(m[6] ?? '0').padEnd(3, '0')) : NaN;
+  // Date.UTC rolls 25:00 or 02-30 over to the next hour or month; a time that
+  // does not write back the same was never one.
+  const valid = m && Number.isFinite(clock) && new Date(clock).toISOString().slice(0, 16) === `${m[1]}T${m[3]}:${m[4]}` && +(m[5] ?? 0) < 60;
+  if (!m || !valid) {
+    throw new Unevaluated(`“${fn}” takes times written yyyy-MM-dd HH:mm or in ISO 8601, not ${typeof v === 'string' ? JSON.stringify(v) : describe(v)}.`);
+  }
+  const zone = m[7] ?? '';
+  const offset = zone === '' ? null : zone === 'Z' ? 0 : (zone[0] === '-' ? -1 : 1) * (+zone.slice(1, 3) * 60 + +zone.slice(-2));
+  return { clock, offset, zone, sep: m[2], seconds: m[5] !== undefined, millis: m[6] !== undefined };
+}
+
+/** A time written the way `like` was. */
+function momentText(clock: number, like: Moment, fn: string): string {
+  const iso = new Date(clock).toISOString();
+  if (!/^\d{4}-/.test(iso)) throw new Unevaluated(`“${fn}” goes past the years yyyy can write.`);
+  const ms = clock % 1000 !== 0 || like.millis;
+  const s = ms || clock % 60_000 !== 0 || like.seconds;
+  return `${iso.slice(0, 10)}${like.sep}${iso.slice(11, s ? (ms ? 23 : 19) : 16)}${like.zone}`;
+}
+
+/** A length of time in min or h as milliseconds, or why it is not one. */
+function lengthMillis(v: Val, fn: string): number {
+  const minutes = inMinutes(v);
+  if (!minutes) throw new Unevaluated(`“${fn}” takes a length of time in min or h, not ${describe(v)}.`);
+  const ms = decMul(minutes, { n: BigInt(60_000), s: 0 });
+  if (ms.s !== 0) throw new Unevaluated(`“${fn}” takes a length of time in whole milliseconds.`);
+  if ((ms.n < BIG.zero ? -ms.n : ms.n) > BigInt(MAX_DAYS) * BigInt(86_400_000)) {
+    throw new Unevaluated(`“${fn}” moves a time at most ${MAX_DAYS} days either way.`);
+  }
+  return Number(ms.n);
+}
 
 /** A rule's value as the evaluation holds it. */
 function fromNormValue(v: NormValue): Val {
@@ -1872,6 +1948,34 @@ class Evaluator {
         const from = calendarDay(first(), fn);
         return whole(calendarDay(this.eval(args[1], scope), fn) - from);
       }
+      case 'minutesBetween': {
+        if (args.length !== 2) throw new Unevaluated('“minutesBetween” takes two times.');
+        const a = momentOf(first(), fn);
+        const b = momentOf(this.eval(args[1], scope), fn);
+        // A time with no offset is on a clock nobody named; set against one
+        // with an offset, the minutes between them are a guess.
+        if ((a.offset === null) !== (b.offset === null)) {
+          throw new Unevaluated('“minutesBetween” cannot take a time with an offset from UTC and one without.');
+        }
+        const ms = (b.clock - (b.offset ?? 0) * 60_000) - (a.clock - (a.offset ?? 0) * 60_000);
+        const d = ms % 60_000 === 0 ? { n: BigInt(ms / 60_000), s: 0 } : decDiv({ n: BigInt(ms), s: 0 }, { n: BigInt(60_000), s: 0 });
+        return { t: 'qty', d: tidy(d), unit: 'min' };
+      }
+      case 'addMinutes': {
+        if (args.length !== 2) throw new Unevaluated('“addMinutes” takes a time and a length of time.');
+        const t = momentOf(first(), fn);
+        return momentText(t.clock + lengthMillis(this.eval(args[1], scope), fn), t, fn);
+      }
+      case 'floorTo': {
+        if (args.length !== 2) throw new Unevaluated('“floorTo” takes a value and the step to cut it down to.');
+        const [x, y] = pair(first(), this.eval(args[1], scope), fn);
+        if (y.d.n <= BIG.zero) throw new Unevaluated('The step of “floorTo” must be more than zero.');
+        const s = Math.max(x.d.s, y.d.s);
+        const X = scaled(x.d, s), Y = scaled(y.d, s);
+        let q = X / Y;
+        if (X % Y !== BIG.zero && X < BIG.zero) q -= BIG.one;
+        return like(x, tidy({ n: q * Y, s }));
+      }
     }
     throw new Unevaluated(`“${fn}” is not worked out by the ledger yet.`);
   }
@@ -1987,6 +2091,16 @@ function toField(field: FieldDef, v: Val): unknown {
     case 'quantity': {
       if (!isNumeric(v) || v.t === 'money') throw bad();
       const unit = quantityUnit(field, v.t === 'qty' ? v.unit : undefined);
+      // A length of time goes into a field that holds another time unit when
+      // it converts exactly (90 min into h is 1.5 h; 7 min is not written).
+      const minutes = unit == null ? inMinutes(v) : null;
+      if (minutes) {
+        for (const [u, per] of TIME_UNITS) {
+          if (quantityUnit(field, u) == null) continue;
+          const d = decDiv(minutes, { n: BigInt(per), s: 0 });
+          if (decCmp(decMul(d, { n: BigInt(per), s: 0 }), minutes) === 0) return { amount: decText(d), unit: u };
+        }
+      }
       if (unit == null) {
         if (v.t === 'qty') throw bad();
         throw new Unevaluated(`The value is a plain number, and “${field.key}” has no unit of its own to give it.`);
@@ -2017,6 +2131,12 @@ function sameStored(field: FieldDef, a: unknown, b: unknown): boolean {
   if (field.type === 'money' || field.type === 'quantity' || field.type === 'number') {
     const amountOf = (x: unknown) => (field.type === 'number' ? x : part(x, 'amount'));
     const x = decOf(String(amountOf(a) ?? '')), y = decOf(String(amountOf(b) ?? ''));
+    if (field.type === 'quantity' && x && y) {
+      // 90 min and 1.5 h are the same length of time.
+      const ua = storedUnit(field, a), ub = storedUnit(field, b);
+      const mx = ua ? inMinutes({ t: 'qty', d: x, unit: ua }) : null, my = ub ? inMinutes({ t: 'qty', d: y, unit: ub }) : null;
+      if (mx && my) return decCmp(mx, my) === 0;
+    }
     return !!x && !!y && decCmp(x, y) === 0 && (field.type !== 'money' || part(a, 'currency') === part(b, 'currency'))
       && (field.type !== 'quantity' || storedUnit(field, a) === storedUnit(field, b));
   }
