@@ -44,3 +44,13 @@ export function webSteps(content: { type: string; name?: string; input?: unknown
  *  Files a command leaves in $OUTPUT_DIR come back as file ids. */
 export const CODE_EXECUTION_TOOL = { type: "code_execution_20260521", name: "code_execution" };
 
+/** Pure. The file ids this conversation's code execution produced, oldest
+ *  first: the ids its results carry (the only files Clay may keep — the
+ *  key is shared across Spaces, the files are not). */
+export function conversationFileIds(messages: unknown): string[] {
+  const ids: string[] = [];
+  for (const m of JSON.stringify(messages ?? []).matchAll(/"file_id":"(file_[A-Za-z0-9]+)"/g)) {
+    if (!ids.includes(m[1])) ids.push(m[1]);
+  }
+  return ids;
+}

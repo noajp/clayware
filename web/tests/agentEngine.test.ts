@@ -591,6 +591,16 @@ describe('agent tools', () => {
   });
 
 
+  it('finds the file ids this conversation’s code execution produced, once each, oldest first', async () => {
+    const web = await import(new URL('../../supabase/functions/_shared/webTools.ts', import.meta.url).pathname) as unknown as { conversationFileIds: (m: unknown) => string[] };
+    const messages = [
+      { role: 'assistant', content: [{ type: 'code_execution_tool_result', content: { type: 'code_execution_result', content: [{ type: 'code_execution_output', file_id: 'file_01A' }] } }] },
+      { role: 'assistant', content: [{ type: 'bash_code_execution_tool_result', content: { type: 'bash_code_execution_result', content: [{ type: 'bash_code_execution_output', file_id: 'file_01B' }, { type: 'bash_code_execution_output', file_id: 'file_01A' }] } }] },
+    ];
+    expect(web.conversationFileIds(messages)).toEqual(['file_01A', 'file_01B']);
+    expect(web.conversationFileIds([])).toEqual([]);
+  });
+
   it('offers the catalog\'s reads and writes, the Strategy and files included, never a delete', () => {
     const names = tools.baseAgentTools().map((t: { name: string }) => t.name);
     expect(names).toEqual(expect.arrayContaining(['finish', 'save_artifact', 'getElement', 'createElement', 'getInitiative', 'createInitiative', 'readFile', 'writeFile', 'readHarness']));

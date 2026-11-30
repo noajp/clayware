@@ -57,7 +57,7 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { clayAllowed, PLAN_REFUSAL, PLAN_REFUSAL_JA } from "../_shared/plan.ts";
 import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
-import Anthropic from "npm:@anthropic-ai/sdk@0.110.0";
+import Anthropic, { toFile } from "npm:@anthropic-ai/sdk@0.110.0";
 import { resolveElementIdTraced, runBoardTool, updateElementById, errorMessage, type BoardActor, type ToolDef } from "../_shared/boardTools.ts";
 import { runStrategyTool } from "../_shared/strategyTools.ts";
 import { AGENT_MODELS, DEFAULT_AGENT_MODEL, costAt, costOf, type ModelUsage } from "../_shared/aiPricing.ts";
@@ -69,6 +69,7 @@ import { fetchPull, githubTokens, pullUrlsIn, upsertCodeChange, withGithubToken,
 import { DRIVE_TOOLS } from "../_shared/googleDrive.ts";
 import { readRecords, saveRecords, strategyOfElement, type RecordScope } from "./recordStore.ts";
 import { TOOL_SEARCH, needsToolSearch, toolParamsFor, withDeferral, type RunToolDef } from "../_shared/toolLoading.ts";
+import { conversationFileIds } from "../_shared/webTools.ts";
 import { ROUND_TOOL, approvalSummary, baseAgentTools, baseKindOf, integrationPrefix, INTEGRATION_SEPARATOR, uniqueToolName, webSteps, webTools } from "./agentTools.ts";
 import {
   adoptPlannedTools, approvalDisplayForCall, bindingOf, connectorMatches, criticalOfTool, executeIntegrationTool, integrationApprovalFacts, integrationCallIsRead, lazyBinding, manifestDenyRefusal, oauthRowOpens, operationOf, planManifestTools, replayActionFor,
@@ -6735,21 +6736,57 @@ const CHAT_TURNS_PER_MESSAGE = 24;
 /** The largest sandbox file Clay keeps (the bucket takes 50 MB). */
 const MAX_GENERATED_BYTES = 25 * 1024 * 1024;
 
+/** The attachments a sandbox can read as data, uploaded to the Files API:
+ *  CSV / TSV / JSON as they are, the text taken out of an Office file as
+ *  "<name>.txt" (it is the words, not the workbook). */
+async function sandboxUploads(client: Anthropic, attachments: Attachment[]): Promise<{ name: string; fileId: string }[]> {
+  const out: { name: string; fileId: string }[] = [];
+  for (const f of attachments) {
+    if (typeof f.name !== "string" || typeof f.data !== "string" || typeof f.mediaType !== "string") continue;
+    if (!["text/csv", "text/tab-separated-values", "application/json", "text/plain"].includes(f.mediaType)) continue;
+    const base = f.name.split(/[\\/]/).pop() || "data.txt";
+    const name = /\.(docx|xlsx|pptx)$/i.test(base) ? `${base}.txt` : base;
+    try {
+      const meta = await client.beta.files.upload({ file: await toFile(new TextEncoder().encode(f.data), name, { type: f.mediaType }) });
+      out.push({ name, fileId: meta.id });
+    } catch (e) {
+      console.error("run-agent: sandbox upload failed", errorMessage(e));
+    }
+  }
+  return out;
+}
+
 /** Files the code execution sandbox left in $OUTPUT_DIR, fetched from the
- *  Files API by the id its result carries. */
-function generatedFileSource(client: Anthropic, madeHere: (fileId: string) => boolean): GeneratedFileSource {
+ *  Files API. Named by the file name they were written under (newest first)
+ *  or by id — but only among this conversation's own outputs. */
+function generatedFileSource(client: Anthropic, madeHere: () => string[]): GeneratedFileSource {
+  const names = new Map<string, { filename: string; mime_type: string; size_bytes: number }>();
+  const meta = async (id: string) => {
+    if (!names.has(id)) names.set(id, await client.beta.files.retrieveMetadata(id));
+    return names.get(id)!;
+  };
   return {
-    async download(fileId) {
-      if (!madeHere(fileId)) throw new Error("この会話の code_execution が作ったファイルではありません（その結果の file_id を渡してください）");
-      const meta = await client.beta.files.retrieveMetadata(fileId);
-      if (typeof meta.size_bytes === "number" && meta.size_bytes > MAX_GENERATED_BYTES) {
-        throw new Error(`${meta.filename} は大きすぎます（${Math.round(MAX_GENERATED_BYTES / 1024 / 1024)} MB まで）`);
+    async download(file) {
+      const ids = madeHere();
+      const wanted = file.split(/[\\/]/).pop() ?? file;
+      let id = ids.includes(file) ? file : null;
+      if (!id) {
+        for (const candidate of [...ids].reverse()) {
+          if ((await meta(candidate)).filename.split(/[\\/]/).pop() === wanted) { id = candidate; break; }
+        }
       }
-      const res = await client.beta.files.download(fileId);
+      if (!id) {
+        const made = await Promise.all(ids.slice(-10).map(async (i) => (await meta(i)).filename));
+        throw new Error(`${wanted} はこの会話の code_execution が $OUTPUT_DIR に書いたファイルの中にありません${made.length ? `（あるもの: ${made.join(", ")}）` : "（$OUTPUT_DIR にはまだ何も書かれていません）"}`);
+      }
+      const info = await meta(id);
+      if (info.size_bytes > MAX_GENERATED_BYTES) {
+        throw new Error(`${info.filename} は大きすぎます（${Math.round(MAX_GENERATED_BYTES / 1024 / 1024)} MB まで）`);
+      }
+      const res = await client.beta.files.download(id);
       const bytes = new Uint8Array(await res.arrayBuffer());
-      if (bytes.byteLength > MAX_GENERATED_BYTES) throw new Error(`${meta.filename} は大きすぎます`);
-      const filename = (meta.filename ?? "").split(/[\\/]/).pop() ?? "";
-      return { bytes, filename, mimeType: meta.mime_type || "application/octet-stream" };
+      if (bytes.byteLength > MAX_GENERATED_BYTES) throw new Error(`${info.filename} は大きすぎます`);
+      return { bytes, filename: info.filename.split(/[\\/]/).pop() ?? "", mimeType: info.mime_type || "application/octet-stream" };
     },
   };
 }
@@ -6826,7 +6863,7 @@ async function chat(a: ExecArgs, said: string): Promise<void> {
     // engine's key — Clay keeps them as Clayware files (saveGeneratedFile).
     // Only a file this conversation's own sandbox made: its id is in the
     // turn's code execution results — the key is shared, the files are not.
-    ...(a.anthropicKey ? { generatedFiles: generatedFileSource(new Anthropic({ apiKey: a.anthropicKey }), (id) => JSON.stringify(state.messages).includes(`"${id}"`)) } : {}),
+    ...(a.anthropicKey ? { generatedFiles: generatedFileSource(new Anthropic({ apiKey: a.anthropicKey }), () => conversationFileIds(state.messages)) } : {}),
     tone: parseClayTone((prefs as { clay_tone?: unknown } | null)?.clay_tone),
     ...(mem ? { memories: mem.text } : {}),
     actor: { agent: COPILOT_AGENT_NAME, userId: user.id },
@@ -7023,6 +7060,19 @@ async function chat(a: ExecArgs, said: string): Promise<void> {
         resumedAssistantMessage({ text: `添付ファイルを使えませんでした: ${reason}` })]);
       await rest("awaiting_input", "添付ファイルを使えませんでした");
       return;
+    }
+    // Data the person attached (CSV, TSV, JSON, the text of an Office
+    // file) also lands in the code execution sandbox as a file, so Clay
+    // reads it with code instead of copying it into a script by hand. An
+    // upload that fails leaves the turn as it was: the text is still there.
+    if (a.anthropicKey && Array.isArray(userContent)) {
+      const uploaded = await sandboxUploads(new Anthropic({ apiKey: a.anthropicKey }), a.body.attachments ?? []);
+      if (uploaded.length) {
+        const text = userContent.pop()!;
+        userContent.push(...uploaded.map((u) => ({ type: "container_upload", file_id: u.fileId })),
+          { type: "text", text: `添付のデータは code_execution の作業環境にもファイルとして置いた: ${uploaded.map((u) => u.name).join(", ")}（場所は ls で確かめる）。` },
+          text);
+      }
     }
     state.messages.push({ role: "user", content: userContent });
     await updateCopilotSessionMessages(admin, sessionId, (messages) => [...messages,
