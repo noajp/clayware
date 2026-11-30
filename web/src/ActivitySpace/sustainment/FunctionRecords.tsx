@@ -138,6 +138,9 @@ export function refusalKey(error: unknown): string {
   if (/is a draft/.test(message)) return 'This function is a draft again, so its records cannot change now.';
   if (/not one of the people who confirm/.test(message)) return 'The definition’s approval does not name you for this step, so you cannot confirm it.';
   if (/confirmed an earlier step/.test(message)) return 'You confirmed an earlier step of this record; the next step is someone else’s.';
+  // Cancelling a record that waits for confirmation is that step's judgment.
+  if (/not one of the people who decide step/.test(message)) return 'Only the people of the step this record waits at can cancel it before it is confirmed.';
+  if (/needs a reason \(note\)/.test(message)) return 'Cancelling a record that waits for confirmation needs a reason.';
   if (e.code === '42501' || /row-level security/.test(message)) return 'You cannot write to this Space’s ledger.';
   return "Couldn't save";
 }

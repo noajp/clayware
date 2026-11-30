@@ -27,7 +27,14 @@ export interface LedgerRow {
   route?: number[] | null;
 }
 
-const actOf = (r: LedgerRow) => ({ id: r.id, at: r.recorded_at, by: r.recorded_by, source: r.source, agent: r.agent, note: r.note });
+/** A step's judgment against a claim waiting in its approval, as the kernel
+ *  keeps it on the reversal (20270211090000). */
+export interface Rejection { approval: string; step: number; at: number; of: number; label?: string }
+
+const actOf = (r: LedgerRow) => {
+  const rejection = (r.evidence as { rejection?: Rejection } | null | undefined)?.rejection;
+  return { id: r.id, at: r.recorded_at, by: r.recorded_by, source: r.source, agent: r.agent, note: r.note, ...(rejection ? { rejection } : {}) };
+};
 
 /**
  * Pure. Each claim with what the records that point at it say: confirmed
