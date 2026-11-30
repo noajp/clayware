@@ -1,0 +1,4 @@
+契約番号,顧客の識別子,顧客名,プラン,開始日,終わりの日,年額,請求日
+K1,acct_1001,【架空】Brazos Kettle Logistics LLC,Growth,2026-03-01,2027-02-28,12000.00,2026-03-01
+K2,acct_1002,【架空】Caliche Bend Health Inc.,Scale,2026-09-15,2027-09-14,30000.00,2026-09-15
+K3,acct_1003,【架空】Sotol Ridge Outdoor Co.,Growth,2026-10-01,2027-09-30,12000.00,2026-10-01
