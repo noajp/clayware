@@ -252,7 +252,9 @@ export function columnName(i: number): string {
 function sheetNames(names: string[]): string[] {
   const used = new Set<string>();
   return names.map((raw, i) => {
-    const base = raw.replace(/[[\]:*?/\\]/g, " ").trim().slice(0, 31) || `Sheet${i + 1}`;
+    // Excel also refuses a name starting or ending with an apostrophe, and "History".
+    let base = raw.replace(/[[\]:*?/\\]/g, " ").trim().replace(/^'+|'+$/g, "").trim().slice(0, 31) || `Sheet${i + 1}`;
+    if (base.toLowerCase() === "history") base = `${base} 1`;
     let name = base;
     for (let n = 2; used.has(name.toLowerCase()); n++) name = `${base.slice(0, 31 - String(n).length - 1)} ${n}`;
     used.add(name.toLowerCase());
@@ -292,19 +294,26 @@ function xCell(ref: string, v: CellValue): string {
   if (v.startsWith("=") && v.length > 1) return `<c r="${ref}"><f>${esc(v.slice(1))}</f></c>`;
   const day = excelDay(v);
   if (day !== null) return `<c r="${ref}" s="2"><v>${day}</v></c>`;
-  return `<c r="${ref}" t="inlineStr"><is><t xml:space="preserve">${esc(v)}</t></is></c>`;
+  return `<c r="${ref}" t="inlineStr"><is><t xml:space="preserve">${esc(v.slice(0, MAX_CELL_CHARS))}</t></is></c>`;
 }
 
+/** Excel's own limits: 16,384 columns (XFD), 32,767 characters in a cell. */
+export const MAX_COLUMNS = 16_384;
+const MAX_CELL_CHARS = 32_767;
+
 function sheetXml(s: SheetInput): string {
-  const n = Math.max(s.columns.length, ...s.rows.map((r) => r.length), 0);
+  // A loop, not Math.max(...rows): a spread of 100k+ rows overflows the stack.
+  let n = s.columns.length;
+  for (const r of s.rows) if (r.length > n) n = r.length;
+  n = Math.min(n, MAX_COLUMNS);
   // East Asian characters are about twice as wide as Latin ones.
   const textWidth = (v: unknown) => [...String(v ?? "")].reduce((w, ch) => w + (/[　-鿿＀-￯]/.test(ch) ? 2 : 1), 0);
   const width = (i: number) => Math.min(60, Math.max(8, Math.max(textWidth(s.columns[i]), ...s.rows.slice(0, 200).map((r) => textWidth(typeof r[i] === "string" && (r[i] as string).startsWith("=") ? "0000000000" : r[i]))) * 1.1 + 2));
   const cols = n ? `<cols>${Array.from({ length: n }, (_, i) => `<col min="${i + 1}" max="${i + 1}" width="${width(i).toFixed(1)}" customWidth="1"/>`).join("")}</cols>` : "";
   const hasHeader = s.columns.length > 0;
-  const header = hasHeader ? `<row r="1">${s.columns.map((c, i) => `<c r="${columnName(i)}1" t="inlineStr" s="1"><is><t xml:space="preserve">${esc(c)}</t></is></c>`).join("")}</row>` : "";
+  const header = hasHeader ? `<row r="1">${s.columns.slice(0, MAX_COLUMNS).map((c, i) => `<c r="${columnName(i)}1" t="inlineStr" s="1"><is><t xml:space="preserve">${esc(c)}</t></is></c>`).join("")}</row>` : "";
   const first = hasHeader ? 2 : 1;
-  const body = s.rows.map((row, r) => `<row r="${r + first}">${row.map((v, i) => xCell(`${columnName(i)}${r + first}`, v)).join("")}</row>`).join("");
+  const body = s.rows.map((row, r) => `<row r="${r + first}">${row.slice(0, MAX_COLUMNS).map((v, i) => xCell(`${columnName(i)}${r + first}`, v)).join("")}</row>`).join("");
   const last = `${columnName(Math.max(0, n - 1))}${s.rows.length + first - 1}`;
   return `${XML}<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">`
     + (hasHeader ? '<sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>' : "")
