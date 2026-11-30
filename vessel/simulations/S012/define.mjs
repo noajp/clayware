@@ -163,6 +163,8 @@ const def = {
     { key: 'corte_expected', on: 'corte', derive: 'expected', version: 1, expr: 'fondo + efectivo - devol - retiros' },
     { key: 'corte_open', label: '締めた店の日の Corte Z の行は受け付けない', on: 'corte', refuse: true, version: 1,
       expr: '!close.exists(k, k.store == store && k.date == date)' },
+    { key: 'corte_reason', label: '確認待ち：許容幅を超えた過不足に理由がない（店の日を締める前に、そのレジの担当が申告する）', on: 'corte', version: 1,
+      expr: `!${HAS_CNT('')} || abs(${DIFF('')}.amount) <= tolerance.amount || reason.exists(r, ${SAME('r', '')})` },
     { key: 'corte_store', label: 'Corte Z の行は店のレジのもの', on: 'corte', refuse: true, version: 1,
       expr: 'tienda.exists(s, s.code == store && s.registers.contains(register))' },
 
@@ -183,14 +185,14 @@ const def = {
     { key: 'reason_needed', label: '理由は許容幅を超えた過不足に申告する', on: 'reason', refuse: true, version: 1,
       expr: 'abs(diff.amount) > tolerance.amount' },
     { key: 'reason_open', label: '締めた店の日の理由は申告も変更もできない', on: 'reason', refuse: true, version: 1,
-      expr: '!close.exists(k, k.store == store && k.date == date && minutesBetween(k.closed_at, declared_at) > 0)' },
+      expr: '!close.exists(k, k.store == store && k.date == date)' },
 
     // 入金票：参照、入金する額、差
     { key: 'slip_ref', on: 'slip', derive: 'ref', version: 1, expr: REF('store', 'date') },
     { key: 'slip_due', on: 'slip', derive: 'due', version: 1, expr: DUE('store', 'date') },
     { key: 'slip_gap', on: 'slip', derive: 'gap', version: 1, expr: 'amount - due' },
     { key: 'slip_open', label: '締めた店の日の入金票は変えられない', on: 'slip', refuse: true, version: 1,
-      expr: '!close.exists(k, k.store == store && k.date == date && minutesBetween(k.closed_at, recorded_at) > 0)' },
+      expr: '!close.exists(k, k.store == store && k.date == date)' },
 
     // 店の日の締め：すべての数えた額・許容幅を超えた過不足の理由・入金票の額が揃ってから
     { key: 'close_slip_gap', on: 'close', derive: 'slip_gap', version: 1,

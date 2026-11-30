@@ -674,6 +674,13 @@
       "expr": "!close.exists(k, k.store == store && k.date == date)"
     },
     {
+      "key": "corte_reason",
+      "label": "確認待ち：許容幅を超えた過不足に理由がない（店の日を締める前に、そのレジの担当が申告する）",
+      "on": "corte",
+      "version": 1,
+      "expr": "!arqueo.exists(a, a.store == store && a.register == register && a.turno == turno && a.date == date && a.denom_sum == a.total) || abs((sum(arqueo.filter(a, a.store == store && a.register == register && a.turno == turno && a.date == date && a.denom_sum == a.total).map(a, a.total)) - expected).amount) <= tolerance.amount || reason.exists(r, r.store == store && r.register == register && r.turno == turno && r.date == date)"
+    },
+    {
       "key": "corte_store",
       "label": "Corte Z の行は店のレジのもの",
       "on": "corte",
@@ -760,7 +767,7 @@
       "on": "reason",
       "refuse": true,
       "version": 1,
-      "expr": "!close.exists(k, k.store == store && k.date == date && minutesBetween(k.closed_at, declared_at) > 0)"
+      "expr": "!close.exists(k, k.store == store && k.date == date)"
     },
     {
       "key": "slip_ref",
@@ -789,7 +796,7 @@
       "on": "slip",
       "refuse": true,
       "version": 1,
-      "expr": "!close.exists(k, k.store == store && k.date == date && minutesBetween(k.closed_at, recorded_at) > 0)"
+      "expr": "!close.exists(k, k.store == store && k.date == date)"
     },
     {
       "key": "close_slip_gap",
