@@ -49,7 +49,9 @@ export const CODE_EXECUTION_TOOL = { type: "code_execution_20260521", name: "cod
  *  key is shared across Spaces, the files are not). */
 export function conversationFileIds(messages: unknown): string[] {
   const ids: string[] = [];
-  for (const m of JSON.stringify(messages ?? []).matchAll(/"file_id":"(file_[A-Za-z0-9]+)"/g)) {
+  // Only a code execution output's id: an output block is
+  // {"type":"…code_execution_output","file_id":"file_…"}.
+  for (const m of JSON.stringify(messages ?? []).matchAll(/"type":"(?:bash_)?code_execution_output","file_id":"(file_[A-Za-z0-9]+)"/g)) {
     if (!ids.includes(m[1])) ids.push(m[1]);
   }
   return ids;

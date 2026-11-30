@@ -598,6 +598,8 @@ describe('agent tools', () => {
       { role: 'assistant', content: [{ type: 'bash_code_execution_tool_result', content: { type: 'bash_code_execution_result', content: [{ type: 'bash_code_execution_output', file_id: 'file_01B' }, { type: 'bash_code_execution_output', file_id: 'file_01A' }] } }] },
     ];
     expect(web.conversationFileIds(messages)).toEqual(['file_01A', 'file_01B']);
+    // A file a person uploaded is not an output Clay may keep.
+    expect(web.conversationFileIds([{ role: 'user', content: [{ type: 'container_upload', file_id: 'file_01U' }] }])).toEqual([]);
     expect(web.conversationFileIds([])).toEqual([]);
   });
 
