@@ -1041,6 +1041,11 @@ export function definitionErrors(def: FunctionDefinition): DefinitionGap[] {
       for (const who of step.not_by ?? []) {
         if (!(STEP_NOT_BY as readonly string[]).includes(who)) add('Step {step} of approval “{approval}” keeps “{who}” from confirming it, which is not claimant.', { ...values, who });
       }
+      // A claim that one person stated would wait at the step with nobody
+      // left to confirm it, and nobody asked.
+      if (step.not_by?.includes('claimant') && step.role === undefined && step.workers?.length === 1) {
+        add('Step {step} of approval “{approval}” keeps the claimant out but names only one person, so a claim they state could never be confirmed; name more people or a role.', values);
+      }
       if (step.when !== undefined) {
         // Checked as a rule on the type is: its syntax, and that each name
         // is a field of the type, a rule or a type. The messages are the

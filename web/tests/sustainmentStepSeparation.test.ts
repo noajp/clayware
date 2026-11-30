@@ -11,6 +11,7 @@ const ledger = await import(new URL('../../supabase/functions/_shared/sustainmen
 const tools = await import(new URL('../../supabase/functions/_shared/sustainmentTools.ts', import.meta.url).pathname);
 
 const DIRECTOR = '2c3d4e5f-6a7b-4c8d-9e0f-1a2b3c4d5e6f';
+const DIRECTOR_2 = '3d4e5f6a-7b8c-4d9e-8f0a-2b3c4d5e6f7a';
 
 // S007: the accountant puts a payment forward; the finance manager (any
 // member, the accountant among them) confirms step 1, a director step 2
@@ -21,7 +22,7 @@ const RAW = {
   approvals: [{
     key: 'payment_approval', type: 'payment', steps: [
       { label: '財務部長', role: 'member', not_by: ['claimant'] },
-      { label: '取締役', workers: [DIRECTOR], when: 'amount_sgd > 50000', not_by: ['claimant'] },
+      { label: '取締役', workers: [DIRECTOR, DIRECTOR_2], when: 'amount_sgd > 50000', not_by: ['claimant'] },
     ],
   }],
 };
@@ -45,6 +46,14 @@ describe('a step that keeps the claimant out', () => {
     expect(bad([' claimant'])).toEqual([m]);
     expect(bad(true)).toEqual([m]);
     expect(SUSTAINMENT_TRANSLATIONS.ja[m]).toBeDefined();
+  });
+
+  it('reports a step that keeps the claimant out of a step only one person confirms', () => {
+    const sole = messages({ ...RAW, approvals: [{ key: 'a', type: 'payment', steps: [{ workers: [DIRECTOR], not_by: ['claimant'] }] }] });
+    const m = 'Step {step} of approval “{approval}” keeps the claimant out but names only one person, so a claim they state could never be confirmed; name more people or a role.';
+    expect(sole).toEqual([m]);
+    expect(SUSTAINMENT_TRANSLATIONS.ja[m]).toBeDefined();
+    expect(messages({ ...RAW, approvals: [{ key: 'a', type: 'payment', steps: [{ workers: [DIRECTOR] }] }] })).toEqual([]);
   });
 
   it('takes not_by through the definition tools, refusing anything but a list of words', () => {
