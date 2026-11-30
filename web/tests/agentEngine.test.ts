@@ -56,6 +56,8 @@ function deps(model: ReturnType<typeof scripted>, over: Partial<Record<string, u
 const limits = (over = {}) => ({ maxTurnsThisCall: 10, maxTotalTurns: 50, deadline: Date.now() + 60_000, ...over });
 const fresh = () => ({ messages: [{ role: "user", content: "task" }] as { role: string; content: unknown }[], turns: 0, nudges: 0, revisions: 0 as number | undefined });
 
+const CODE_TOOL = (await import(new URL('../../supabase/functions/_shared/webTools.ts', import.meta.url).pathname) as unknown as { CODE_EXECUTION_TOOL: { type: string } }).CODE_EXECUTION_TOOL;
+
 describe('agent loop', () => {
   const finishTurn = (id: string) => ({ content: [toolUse(id, 'finish', { outcome: 'completed', summary: 's', message: 'm' })] });
 
@@ -579,7 +581,14 @@ describe('agent tools', () => {
       { type: 'server_tool_use', name: 'web_search', input: { query: '古民家 東京' } },
       { type: 'server_tool_use', name: 'web_fetch', input: { url: 'https://example.com' } },
     ])).toEqual(['Web 検索: 古民家 東京', 'Web ページ: https://example.com']);
+    // Clay's own code execution: the sandbox's sub-tools read as what they did.
+    expect(CODE_TOOL.type).toBe('code_execution_20260521');
+    expect(tools.webSteps([
+      { type: 'server_tool_use', name: 'bash_code_execution', input: { command: 'python3 chart.py\nls' } },
+      { type: 'server_tool_use', name: 'text_editor_code_execution', input: { path: '/tmp/chart.py' } },
+    ])).toEqual(['コードを実行: python3 chart.py', '作業ファイル: /tmp/chart.py']);
   });
+
 
   it('offers the catalog\'s reads and writes, the Strategy and files included, never a delete', () => {
     const names = tools.baseAgentTools().map((t: { name: string }) => t.name);

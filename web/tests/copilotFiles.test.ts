@@ -8,8 +8,13 @@ describe('AI attachments', () => {
     expect(attachKind('notes.md', '')).toBe('text');
     expect(attachKind('notes.markdown', 'text/markdown')).toBe('text');
     expect(attachKind('log.txt', 'text/plain')).toBe('text');
-    expect(attachKind('deck.pptx', 'application/vnd.ms-powerpoint')).toBeNull();
-    expect(attachKind('photo.png', 'image/png')).toBeNull();
+    expect(attachKind('deck.pptx', 'application/vnd.ms-powerpoint')).toBe('office');
+    expect(attachKind('photo.png', 'image/png')).toBe('image');
+    expect(attachKind('scan.JPG', '')).toBe('image');
+    expect(attachKind('sales.csv', 'text/csv')).toBe('text');
+    expect(attachKind('book.xlsx', '')).toBe('office');
+    expect(attachKind('movie.mp4', 'video/mp4')).toBeNull();
+    expect(attachKind('old.doc', 'application/msword')).toBeNull();
   });
 });
 

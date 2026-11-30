@@ -717,6 +717,8 @@ const APP_MESSAGES: Record<string, Row> = {
   'Show less': ['折りたたむ', '접기', 'Afficher moins', 'Mostrar menos'],
   'Read a web page': ['Web ページを読んだ', '웹 페이지를 읽음', 'Page web lue', 'Leyó una página web'],
   'Filtered the search results': ['検索結果を絞り込んだ', '검색 결과를 걸러냄', 'Résultats de recherche filtrés', 'Filtró los resultados de búsqueda'],
+  'Ran code': ['コードを実行した', '코드를 실행함', 'Code exécuté', 'Ejecutó código'],
+  'Worked on a file': ['作業ファイルを扱った', '작업 파일을 다룸', 'A travaillé sur un fichier', 'Trabajó en un archivo'],
   'Looked for a tool': ['道具を探した', '도구를 찾음', 'Recherche d’un outil', 'Buscó una herramienta'],
   'Retry': ['再試行', '다시 시도', 'Réessayer', 'Reintentar'],
   'Connectors for {harness} — {done} of {total} connected': ['{harness} のコネクタ — {total} 件中 {done} 件接続済み', '{harness}의 커넥터 — {total}개 중 {done}개 연결됨', 'Connecteurs pour {harness} — {done} sur {total} connectés', 'Conectores para {harness} — {done} de {total} conectados'],

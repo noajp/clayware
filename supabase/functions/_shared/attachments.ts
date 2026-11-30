@@ -14,6 +14,13 @@ export interface Attachment { name?: unknown; mediaType?: unknown; data?: unknow
 export const MAX_FILES = 5;
 export const MAX_PDF_BASE64 = 14_000_000;   // ≈ 10 MB of PDF
 export const MAX_TEXT_CHARS = 400_000;
+export const MAX_IMAGE_BASE64 = 6_700_000; // ≈ 5 MB of picture, the model's own cap
+/** Pictures the model can see as themselves. */
+export const IMAGE_TYPES = new Set(["image/png", "image/jpeg", "image/gif", "image/webp"]);
+/** Text the model reads as a document: plain text, and what the browser
+ *  sends as text — Markdown, CSV / TSV, JSON, and the words it took out of
+ *  a Word, Excel or PowerPoint file. */
+const TEXT_TYPES = new Set(["text/plain", "text/markdown", "text/csv", "text/tab-separated-values", "application/json"]);
 
 /** A turn's content: its text, or — when files came with it — a document
  *  block per file, then the text. Attachments ride only on a person's
@@ -29,9 +36,13 @@ export function requestContent(m: { role: string; content: string; attachments?:
       if (f.data.length > MAX_PDF_BASE64) throw new Error(`${title}: PDF too large`);
       return { type: "document", title, source: { type: "base64", media_type: "application/pdf", data: f.data } };
     }
-    if (f.mediaType === "text/plain") {
+    if (typeof f.mediaType === "string" && TEXT_TYPES.has(f.mediaType)) {
       if (f.data.length > MAX_TEXT_CHARS) throw new Error(`${title}: text too long`);
       return { type: "document", title, source: { type: "text", media_type: "text/plain", data: f.data } };
+    }
+    if (typeof f.mediaType === "string" && IMAGE_TYPES.has(f.mediaType)) {
+      if (f.data.length > MAX_IMAGE_BASE64) throw new Error(`${title}: image too large`);
+      return { type: "image", source: { type: "base64", media_type: f.mediaType, data: f.data } };
     }
     throw new Error(`${title}: unsupported file type`);
   });

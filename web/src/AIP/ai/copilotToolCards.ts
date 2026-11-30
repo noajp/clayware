@@ -25,6 +25,8 @@ const SERVER_STEPS: { prefix: string; name: string; kind: ToolCardKind; verb: st
   { prefix: 'Web 検索', name: 'web_search', kind: 'web', verb: 'Searched the web' },
   { prefix: 'Web ページ', name: 'web_fetch', kind: 'fetch', verb: 'Read a web page' },
   { prefix: '検索結果を絞り込み', name: 'code_execution', kind: 'code', verb: 'Filtered the search results' },
+  { prefix: 'コードを実行', name: 'code_execution', kind: 'code', verb: 'Ran code' },
+  { prefix: '作業ファイル', name: 'code_execution', kind: 'code', verb: 'Worked on a file' },
   { prefix: '道具を探す', name: 'tool_search', kind: 'search', verb: 'Looked for a tool' },
 ];
 
@@ -51,7 +53,7 @@ export function toolCardOf(event: ToolEvent): ToolCardModel {
     const rest = event.name.slice(server.prefix.length).replace(/^[:：]\s*/, '').trim();
     return {
       name: server.name, verb: server.verb, subject: rest || null, kind: server.kind, status, result, error,
-      ...(rest ? { args: server.kind === 'fetch' ? { url: rest } : { query: rest } } : {}),
+      ...(rest ? { args: server.kind === 'fetch' ? { url: rest } : server.kind === 'code' ? { command: rest } : { query: rest } } : {}),
     };
   }
 

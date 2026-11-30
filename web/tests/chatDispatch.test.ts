@@ -141,6 +141,16 @@ describe('requestContent (a message’s files as document blocks)', () => {
     expect(only[only.length - 1]).toEqual({ type: 'text', text: '添付したファイルを読んでください。' });
   });
 
+  it('shows a picture as itself, and reads CSV / JSON (and Office text) as text', () => {
+    const png = { name: 'グラフ.png', mediaType: 'image/png', data: 'iVBO' };
+    const csv = { name: '売上.csv', mediaType: 'text/csv', data: 'a,b\n1,2' };
+    expect(attachments.requestContent({ role: 'user', content: '見て', attachments: [png, csv] })).toEqual([
+      { type: 'image', source: { type: 'base64', media_type: 'image/png', data: 'iVBO' } },
+      { type: 'document', title: '売上.csv', source: { type: 'text', media_type: 'text/plain', data: 'a,b\n1,2' } },
+      { type: 'text', text: '見て' },
+    ]);
+  });
+
   it('refuses what cannot go to the model, with the reason', () => {
     expect(() => attachments.requestContent({ role: 'user', content: 'x', attachments: [pdf, pdf, pdf, pdf, pdf, pdf] }))
       .toThrow('at most 5 files per message');
@@ -148,8 +158,10 @@ describe('requestContent (a message’s files as document blocks)', () => {
       .toThrow('請求書.pdf: PDF too large');
     expect(() => attachments.requestContent({ role: 'user', content: 'x', attachments: [{ ...txt, data: 'あ'.repeat(400_001) }] }))
       .toThrow('メモ.txt: text too long');
-    expect(() => attachments.requestContent({ role: 'user', content: 'x', attachments: [{ name: 'a.png', mediaType: 'image/png', data: 'AA' }] }))
-      .toThrow('a.png: unsupported file type');
+    expect(() => attachments.requestContent({ role: 'user', content: 'x', attachments: [{ name: 'a.mp4', mediaType: 'video/mp4', data: 'AA' }] }))
+      .toThrow('a.mp4: unsupported file type');
+    expect(() => attachments.requestContent({ role: 'user', content: 'x', attachments: [{ name: 'a.png', mediaType: 'image/png', data: 'A'.repeat(6_700_001) }] }))
+      .toThrow('a.png: image too large');
     expect(() => attachments.requestContent({ role: 'user', content: 'x', attachments: [{ name: '空.pdf', mediaType: 'application/pdf', data: '' }] }))
       .toThrow('空.pdf: no contents');
   });

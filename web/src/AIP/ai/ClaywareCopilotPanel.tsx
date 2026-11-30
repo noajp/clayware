@@ -24,7 +24,7 @@ import { SidebarReveal } from '@/Function/shared/SidebarReveal';
 import { buildCopilotContext, type CopilotAttachment, type CopilotContext, type CopilotSubject } from './useClaywareCopilot';
 import { useStrategies } from '@/hooks/strategyData';
 import { CopilotMessageView, AttachmentChips } from './CopilotMessages';
-import { ATTACH_ACCEPT, AttachError, MAX_FILES, MAX_PDF_BYTES, readAttachment } from './copilotFiles';
+import { ATTACH_ACCEPT, AttachError, MAX_FILES, MAX_IMAGE_BYTES, MAX_PDF_BYTES, readAttachment } from './copilotFiles';
 import { ClaywareFilePicker } from './ClaywareFilePicker';
 import { CopilotFolderPicker } from './CopilotFolderPicker';
 import { useClayMood, useCopilotConversation } from './CopilotProvider';
@@ -311,8 +311,8 @@ export function ClaywareCopilotPanel({ open, onOpenChange, subject = null, varia
       catch (e) {
         if (e instanceof AttachError) {
           setFileError(e.reason === 'type'
-            ? t('{name}: only PDF, Markdown and text files can be read.', { name: e.fileName })
-            : t('{name} is too large (PDF up to {mb} MB).', { name: e.fileName, mb: MAX_PDF_BYTES / 1024 / 1024 }));
+            ? t('{name}: this kind of file cannot be read. PDF, images, Word, Excel, PowerPoint, CSV and text can.', { name: e.fileName })
+            : t('{name} is too large (PDF up to {mb} MB, images up to {img} MB).', { name: e.fileName, mb: MAX_PDF_BYTES / 1024 / 1024, img: MAX_IMAGE_BYTES / 1024 / 1024 }));
         } else setFileError(formatError(e));
       }
     }
@@ -419,7 +419,7 @@ export function ClaywareCopilotPanel({ open, onOpenChange, subject = null, varia
           <input ref={fileInputRef} type="file" accept={ATTACH_ACCEPT} multiple hidden
             onChange={(e) => { if (e.target.files) void addFiles(e.target.files); e.target.value = ''; }} />
           <Button size="icon-xs" type="button" variant="ghost" onClick={() => fileInputRef.current?.click()} disabled={streaming}
-            title={t('Attach a file (PDF, Markdown, text)')} aria-label={t('Attach a file (PDF, Markdown, text)')}
+            title={t('Attach a file (PDF, image, Office, CSV, text)')} aria-label={t('Attach a file (PDF, image, Office, CSV, text)')}
             className="rounded-full text-muted-foreground hover:text-foreground">
             <Paperclip size={14} />
           </Button>
