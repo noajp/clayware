@@ -2,7 +2,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { copilotTitleOf, toKeptMessages, useClaywareCopilot, type CopilotMessage } from './useClaywareCopilot';
-import { shouldResetOnArrival, type CopilotArrivalTransition } from './copilotArrival';
+import { shouldOpenMainOnArrival, type CopilotArrivalTransition } from './copilotArrival';
 import { useAiConversations } from '@/hooks/useAiConversations';
 import { useActiveSpaceId } from '@/Function/space/activeSpaceStore';
 import type { ClayMood } from './clay3d/clayGlbEngine';
@@ -32,9 +32,9 @@ type Conversation = ReturnType<typeof useClaywareCopilot> & {
   newConversation: (folderId?: string | null) => void;
   /**
    * An arrival at an AI surface (page.tsx reports the visibility
-   * transition): starts a fresh conversation, unless the arrival
-   * decision exempts it — a carry between the two windows, a live
-   * turn streaming, or an already-fresh conversation.
+   * transition): opens the Main chat, unless the arrival decision
+   * exempts it — a carry between the two windows, a live turn
+   * streaming, or the Main chat already shown.
    */
   arriveAtAi: (transition: CopilotArrivalTransition) => void;
 };
@@ -133,32 +133,42 @@ export function CopilotProvider({ children }: { children: ReactNode }) {
     const id = await ensureMain();
     if (id) await openSession(id);
   }, [ensureMain, openSession]);
+  // Whether an AI surface is showing (from the arrivals), and the latest
+  // openMain for the Space change below.
+  const aiVisibleRef = useRef(false);
+  const openMainRef = useRef(openMain);
+  useEffect(() => { openMainRef.current = openMain; }, [openMain]);
 
   // A conversation another screen asked to open (the Inbox's "Open in
   // Agent"): the next arrival opens it instead of starting afresh.
   const pendingOpen = useRef<string | null>(null);
   const openOnArrival = useCallback((id: string) => { pendingOpen.current = id; }, []);
 
-  // Coming to the AI chat lands on a fresh conversation (the previous
-  // one is never resumed automatically; it waits in the sidebar list).
-  // The reset is display-only: the kept session, its run and any
-  // pending approvals persist server-side, untouched.
+  // Coming to the AI chat lands on the Main chat (copilotArrival.ts);
+  // the other conversations wait in the sidebar list. Leaving one is
+  // display-only: its row, its run and any pending approvals persist
+  // server-side, untouched.
   const arriveAtAi = useCallback((transition: CopilotArrivalTransition) => {
+    aiVisibleRef.current = transition.visible;
     const asked = pendingOpen.current;
     if (asked && transition.visible && !transition.wasVisible) {
       pendingOpen.current = null;
       void openSession(asked);
       return;
     }
-    const fresh = sessionId === null && messages.length === 0;
-    if (!shouldResetOnArrival({ ...transition, streaming, fresh })) return;
+    const onMain = mainId !== null && sessionId === mainId;
+    if (!shouldOpenMainOnArrival({ ...transition, streaming, onMain })) return;
+    void openMain();
+  }, [sessionId, mainId, streaming, openMain, openSession]);
+
+
+  // Another Space has its own conversations: with an AI surface showing,
+  // its Main chat (also when the Space resolves just after opening the app).
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- the Space is an outside store; its change starts afresh
     newConversation();
-  }, [sessionId, messages.length, streaming, newConversation, openSession]);
-
-
-  // Another Space has its own conversations.
-  // eslint-disable-next-line react-hooks/set-state-in-effect -- the Space is an outside store; its change starts afresh
-  useEffect(() => { newConversation(); }, [spaceId, newConversation]);
+    if (spaceId && aiVisibleRef.current) void openMainRef.current();
+  }, [spaceId, newConversation]);
 
   // File the conversation each time an answer finishes: its title
   // (only while it is still untitled) and the folder it was started
