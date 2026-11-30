@@ -311,7 +311,6 @@
         "amount": "2.00",
         "currency": "USD"
       },
-      "valid_from": "2025-01-01",
       "valid_to": "2026-09-30",
       "version": 1
     },
@@ -331,7 +330,6 @@
       "value": {
         "amount": "1"
       },
-      "valid_from": "2025-01-01",
       "valid_to": "2026-09-30",
       "version": 1
     },
@@ -986,8 +984,7 @@
       "key": "month",
       "label": "月の締め（経理）",
       "types": [
-        "usage",
-        "credit"
+        "usage"
       ],
       "role": "owner",
       "requires": [

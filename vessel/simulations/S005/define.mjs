@@ -132,10 +132,10 @@ const def = {
     { key: 'quota_scale', label: 'Scale の月の枠', value: calls('1000000'), valid_from: '2025-01-01', version: 1 },
     { key: 'quota_step', label: '月の枠の日割りの切り捨ての単位', value: calls('1000'), valid_from: '2025-01-01', version: 1 },
     { key: 'overage_block', label: '超過の単価の単位（切り上げ）', value: calls('1000'), valid_from: '2025-01-01', version: 1 },
-    { key: 'overage_rate', label: '超過の単価（1,000 回あたり）', value: usd('2.00'), valid_from: '2025-01-01', valid_to: '2026-09-30', version: 1 },
+    { key: 'overage_rate', label: '超過の単価（1,000 回あたり）', value: usd('2.00'), valid_to: '2026-09-30', version: 1 },
     { key: 'overage_rate', label: '超過の単価（1,000 回あたり）', value: usd('2.40'), valid_from: '2026-10-01', version: 2 },
     // 式から規範の版の番号を読めないので、同じ期間の版を数として並べて書いた
-    { key: 'overage_rate_version', label: '超過の単価の版の番号', value: { amount: '1' }, valid_from: '2025-01-01', valid_to: '2026-09-30', version: 1 },
+    { key: 'overage_rate_version', label: '超過の単価の版の番号', value: { amount: '1' }, valid_to: '2026-09-30', version: 1 },
     { key: 'overage_rate_version', label: '超過の単価の版の番号', value: { amount: '2' }, valid_from: '2026-10-01', version: 2 },
     { key: 'credit_ceo_threshold', label: 'CEO も認めるクレジットの額（超えたら）', value: usd('250.00'), valid_from: '2025-01-01', version: 1 },
     ...monthNorms,
@@ -214,7 +214,7 @@ const def = {
     },
   ],
   closings: [
-    { key: 'month', label: '月の締め（経理）', types: ['usage', 'credit'], role: 'owner', requires: ['confirmed'], views: ['export'] },
+    { key: 'month', label: '月の締め（経理）', types: ['usage'], role: 'owner', requires: ['confirmed'], views: ['export'] },
   ],
 }
 
