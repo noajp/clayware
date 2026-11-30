@@ -10,8 +10,8 @@
 // a value, with the days it is in effect and its version), where records
 // come in from (a source's columns read into a type's fields, and which of
 // them tell one row from another), and who confirms a type's claims, in
-// which steps (the ledger lets only them confirm, and asks them in the
-// Inbox). Amounts carry their currency and
+// which steps, each step for the claims its condition holds for (the
+// ledger lets only them confirm, and asks them in the Inbox). Amounts carry their currency and
 // quantities their unit (principle 7); the names, categories, rates and
 // thresholds are the company's values, never the vessel's words.
 //
@@ -206,13 +206,21 @@ export interface ApprovalStep {
    *  claim keeps the rules and it is sure; what it does not confirm waits
    *  on the people above. */
   ai?: boolean;
+  /** A CEL expression over the type's fields, the rules and the types
+   *  (as a rule on the type reads them): the step is gone through only by
+   *  a claim it is true of. A step without one is gone through by every
+   *  claim. The thresholds and who decides are the company's values; the
+   *  vessel keeps only the shape (approvalRoute). */
+  when?: string;
 }
 
 /** Who confirms the claims of one type, in which order (PRODUCT.md §9.2,
- *  §9.4 approvals). A claim of the type is confirmed once its last step
- *  is; the ledger refuses a confirmation from anyone the step does not
- *  name, and each step's people see the claim waiting in their Inbox. A
- *  type with no approval is confirmed once, by any member. */
+ *  §9.4 approvals). A claim of the type is confirmed once the last step it
+ *  goes through is; steps with a condition (`when`) are gone through only
+ *  by the claims it holds for. The ledger refuses a confirmation from
+ *  anyone the step does not name, and each step's people see the claim
+ *  waiting in their Inbox. A type with no approval is confirmed once, by
+ *  any member. */
 export interface ApprovalDef {
   key: string;
   label?: string;
@@ -388,6 +396,7 @@ function readApproval(row: Record<string, unknown>, key: string): ApprovalDef {
       workers: Array.isArray(step.workers) ? lines(step.workers).map((w) => w.toLowerCase()) : undefined,
       // Only a plain true lets Clay confirm; anything else leaves it to people.
       ai: step.ai === true ? true : undefined,
+      when: text(step.when),
     }));
   }
   return optional({ key, label: text(row.label), type: text(row.type) ?? '', steps });
@@ -758,6 +767,30 @@ export function definitionErrors(def: FunctionDefinition): DefinitionGap[] {
       }
       for (const worker of step.workers ?? []) {
         if (!WORKER_ID.test(worker)) add('Step {step} of approval “{approval}” names “{worker}”, which is not a Worker id.', { ...values, worker });
+      }
+      if (step.when !== undefined) {
+        // Checked as a rule on the type is: its syntax, and that each name
+        // is a field of the type, a rule or a type. The messages are the
+        // rule's, said of the step.
+        const said = (message: string, v: Record<string, string | number>) =>
+          add(message.replace('The expression of rule “{rule}”', 'The condition of step {step} of approval “{approval}”')
+            .replace('Rule “{rule}”', 'The condition of step {step} of approval “{approval}”'), { ...values, ...v });
+        const parsed = parseExpression(step.when);
+        if (!parsed.ok) {
+          said('The expression of rule “{rule}” cannot be read at character {at}: {error}', { at: parsed.at + 1, error: parsed.error });
+          return;
+        }
+        const scope = new Map<string, Binding>();
+        for (const t of types.values()) scope.set(t.key, { k: 'collection', type: t });
+        for (const key of normKeys) if (!types.has(key)) scope.set(key, { k: 'norm', key });
+        const on = types.get(approval.type);
+        if (on) for (const f of on.fields) scope.set(f.key, fieldBinding(f, types));
+        try {
+          checkExpr(parsed.expr, scope, types, new Set<string>(), said);
+        } catch (e) {
+          if (!(e instanceof RangeError)) throw e;
+          said('The expression of rule “{rule}” is too long a chain to check; split it into rules.', {});
+        }
       }
     });
   }
@@ -1852,11 +1885,35 @@ function rulesOn(def: FunctionDefinition, typeKey: string, day: string): NormDef
 export function rulesReadRecords(def: FunctionDefinition, typeKey: string): boolean {
   const type = def.types.find((t) => t.key === typeKey);
   if (!type) return false;
+  return namesReadRecords(def, type, [], def.norms.filter((n) => n.on === typeKey).map((n) => n.key));
+}
+
+/** Pure. Whether working out which steps of its approval a claim of
+ *  `typeKey` goes through may read other records (approvalRoute). */
+function conditionsReadRecords(def: FunctionDefinition, typeKey: string): boolean {
+  const type = def.types.find((t) => t.key === typeKey);
+  const approval = approvalOf(def, typeKey);
+  if (!type || !approval) return false;
+  const names: string[] = [];
+  for (const step of approval.steps) {
+    const parsed = step.when === undefined ? null : parseExpression(step.when);
+    if (parsed?.ok) names.push(...identNames(parsed.expr));
+  }
+  return namesReadRecords(def, type, names, []);
+}
+
+/** Whether these names, or the rules they and `rules` name, read a
+ *  reference of `type` or a whole type. */
+function namesReadRecords(def: FunctionDefinition, type: TypeDef, names: readonly string[], rules: readonly string[]): boolean {
   const refs = new Set(type.fields.filter((f) => f.type === 'ref').map((f) => f.key));
   const typeKeys = new Set(def.types.map((t) => t.key));
+  const queue = [...rules];
+  for (const name of names) {
+    if (typeKeys.has(name) || refs.has(name)) return true;
+    if (def.norms.some((x) => x.key === name)) queue.push(name);
+  }
   // Rules named from these rules count too, whatever type they are on.
   const seen = new Set<string>();
-  const queue = def.norms.filter((n) => n.on === typeKey).map((n) => n.key);
   while (queue.length) {
     const key = queue.pop()!;
     if (seen.has(key)) continue;
@@ -1953,6 +2010,76 @@ export function evaluateNorms(def: FunctionDefinition, typeKey: string, given: R
   return { day: ctx.day, fields, outcomes };
 }
 
+/** The approval of a type, as the ledger reads it: the first with steps. */
+export function approvalOf(def: FunctionDefinition, typeKey: string): ApprovalDef | null {
+  return def.approvals.find((a) => a.type === typeKey && a.steps.length > 0) ?? null;
+}
+
+/** How one step's condition came out for a claim. */
+export interface RouteStep {
+  /** The step's number in the approval, from 1. */
+  step: number;
+  label?: string;
+  when: string;
+  /** true: the condition holds; false: it does not; null: it could not be
+   *  worked out (`reason`), and the step is gone through. */
+  holds: boolean | null;
+  reason?: string;
+}
+
+/** Which steps of its type's approval a claim goes through. */
+export interface ApprovalRoute {
+  approval: string;
+  /** The steps' numbers, from 1, in order. */
+  steps: number[];
+  /** Each conditional step and how its condition came out. */
+  conditions: RouteStep[];
+  /** No step's condition held, so the claim goes through every step. */
+  every?: true;
+}
+
+/**
+ * Pure. Which steps of its type's approval a claim with these fields (as
+ * the rules filled them) goes through, the conditions read as a rule on
+ * the type reads its expression, on `ctx.day`. A step without a condition
+ * is always gone through. A condition that cannot be worked out keeps its
+ * step: more people look, never fewer. A claim no step is left for goes
+ * through every step. Null when the type has no approval or no step has a
+ * condition: then every claim goes through every step, which is what the
+ * ledger does with a claim that carries no route.
+ */
+export function approvalRoute(def: FunctionDefinition, typeKey: string, fields: Record<string, unknown>, ctx: NormContext): ApprovalRoute | null {
+  const approval = approvalOf(def, typeKey);
+  const type = def.types.find((t) => t.key === typeKey);
+  if (!approval || !type || !approval.steps.some((s) => s.when !== undefined)) return null;
+  const steps: number[] = [];
+  const conditions: RouteStep[] = [];
+  approval.steps.forEach((s, i) => {
+    if (s.when === undefined) {
+      steps.push(i + 1);
+      return;
+    }
+    const at = { step: i + 1, ...(s.label ? { label: s.label } : {}), when: s.when };
+    try {
+      const parsed = parseExpression(s.when);
+      if (!parsed.ok) throw new Unevaluated('The condition cannot be read.');
+      if (dayOf(ctx.day) == null) throw new Unevaluated(`${ctx.day} is not a calendar day.`);
+      const ev = new Evaluator(def, ctx);
+      const holds = truth(ev.eval(parsed.expr, ev.scope(type, fields)), 'The condition of a step');
+      conditions.push({ ...at, holds });
+      if (holds) steps.push(i + 1);
+    } catch (e) {
+      if (!(e instanceof Unevaluated || e instanceof RangeError)) throw e;
+      conditions.push({ ...at, holds: null, reason: e instanceof Unevaluated ? e.message : 'The condition is too deep to work out.' });
+      steps.push(i + 1);
+    }
+  });
+  if (steps.length === 0) {
+    return { approval: approval.key, steps: approval.steps.map((_, i) => i + 1), conditions, every: true };
+  }
+  return { approval: approval.key, steps, conditions };
+}
+
 // --- references, matches and what is left ------------------------------
 //
 // What the ledger checks a claim against before it is taken in, and what it
@@ -2028,7 +2155,8 @@ function sideType(def: FunctionDefinition, match: MatchDef, side: SideName): Typ
 export function claimReadsRecords(def: FunctionDefinition, typeKey: string): boolean {
   const type = def.types.find((t) => t.key === typeKey);
   if (!type) return false;
-  return type.fields.some((f) => f.type === 'ref') || def.matches.some((m) => m.type === typeKey) || rulesReadRecords(def, typeKey);
+  return type.fields.some((f) => f.type === 'ref') || def.matches.some((m) => m.type === typeKey) || rulesReadRecords(def, typeKey)
+    || conditionsReadRecords(def, typeKey);
 }
 
 /** Pure. Each reference a claim gives that does not point at a record of
