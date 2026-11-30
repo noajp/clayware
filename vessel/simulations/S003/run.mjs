@@ -2,7 +2,7 @@
 // S003 の組み立てを、器の入口（CLI --profile sim）だけで流すスクリプト。
 // Sustainment と機能の作成・公開は CLI を手で打った（コマンドは build.md）。
 // 使い方: node vessel/simulations/S003/run.mjs <step>
-//   suppliers | orders | receipts | invoices | headers | confirm-receipts | approve | credit | check
+//   suppliers | orders | receipts | invoices | headers | credit | confirm <型の key>（receipt・supplier_invoice）
 // 作ったものの id は ids.json に足していく（器が返した値だけ）。
 import { execFileSync } from 'node:child_process'
 import { readFileSync, writeFileSync, existsSync } from 'node:fs'
