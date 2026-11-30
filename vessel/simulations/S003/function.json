@@ -1,0 +1,224 @@
+{
+  "name": "【架空】購買の三点照合",
+  "differences": "真鍮の仕入先は基本の単価に月ごとの金属の割増を足す。EU のほかの国の仕入先はリバースチャージで請求書に税がない。早く払うと値引き（Skonto）がある",
+  "intent": "購買が出した発注の明細と、倉庫が記録した入荷と、仕入先の請求書の明細を照合する。例外のない請求書は Clay が確定し、許容差を超える単価の差は購買の責任者（大きいものは社長も）が認め、数量の超過は貸方票か追加の入荷を待つ。経理は照合済みの請求書から木曜の支払いの候補を作る",
+  "sections": {
+    "things": [
+      "仕入先（国、税の扱い、支払いの条件＝値引きの率と日数・正味の日数、金属の割増を足すか）",
+      "仕入先の請求書と貸方票の見出し（仕入先・番号・日付。正味の合計・税・総額は明細と規範から出す）"
+    ],
+    "commitments": [
+      "発注の明細（発注・明細の番号、品目、数量と単位、単価）"
+    ],
+    "facts": [
+      "入荷（納品書の番号と明細、発注・明細、数量と単位）。発注番号のない納品もある",
+      "請求書の明細（仕入先・請求書番号・明細の番号、発注・明細、種類＝基本か金属の割増、数量、単価、正味）。貸方票の明細は直す請求書と明細の番号を持つ"
+    ],
+    "matches": [
+      "発注の明細ごとに、入荷の数量の累計と、基本の明細の請求の数量の累計を比べる"
+    ],
+    "norms": [
+      "売上税は国内の仕入先で明細の正味の合計 × 19%、セント未満は四捨五入。リバースチャージの仕入先は 0",
+      "金属の割増は納品の日に有効な月の率 × 請求の数量",
+      "単価の許容差は明細ごとに、期待の額の 2% と 50 EUR の小さい方",
+      "基本の明細の請求の数量の累計が入荷の数量の累計を超えたら、額が小さくても例外"
+    ],
+    "time": [
+      "値引きと正味の期限は請求書の日から数え、期限の日を含む",
+      "支払いは毎週木曜に SEPA の振込でまとめて出す"
+    ],
+    "intake": [
+      "倉庫の入荷一覧の CSV（行の鍵は納品書の番号と発注・明細）",
+      "請求書の受け取りの道具が書き出す明細の CSV（行の鍵は仕入先・請求書番号・明細の番号）と、同じ形の貸方票",
+      "請求書の見出しの CSV（仕入先・番号・日付）"
+    ],
+    "approvals": [
+      "入荷：発注の明細を指し、数量が未入荷の残り以下なら規範で Clay が確定。そうでなければ倉庫",
+      "照合：例外のない請求書は Clay が確定。許容差を超える単価の差は、差の合計が 500 EUR 以下なら購買の責任者、超えれば購買の責任者のあと社長",
+      "数量の超過は誰も認めない。貸方票か追加の入荷を待つ"
+    ]
+  },
+  "types": [
+    {
+      "key": "supplier",
+      "label": "仕入先",
+      "kind": "party",
+      "fields": [
+        { "key": "name", "label": "仕入先名", "type": "text" },
+        { "key": "country", "label": "国", "type": "text" },
+        { "key": "tax_treatment", "label": "税の扱い", "type": "choice", "options": ["国内", "リバースチャージ"] },
+        { "key": "skonto_rate", "label": "値引きの率", "type": "number" },
+        { "key": "skonto_days", "label": "値引きの日数", "type": "number" },
+        { "key": "net_days", "label": "正味の日数", "type": "number" },
+        { "key": "metal_surcharge", "label": "金属の割増を足す", "type": "boolean" }
+      ]
+    },
+    {
+      "key": "po_line",
+      "label": "発注の明細",
+      "kind": "commitment",
+      "fields": [
+        { "key": "line_ref", "label": "発注・明細", "type": "text" },
+        { "key": "po", "label": "発注番号", "type": "text" },
+        { "key": "ordered_on", "label": "発注日", "type": "date" },
+        { "key": "supplier", "label": "仕入先", "type": "ref", "ref": "supplier" },
+        { "key": "item", "label": "品目", "type": "text" },
+        { "key": "qty", "label": "数量", "type": "number" },
+        { "key": "unit", "label": "単位", "type": "choice", "options": ["kg", "Stk"] },
+        { "key": "price", "label": "単価", "type": "money", "currency": "EUR" },
+        { "key": "amount", "label": "額", "type": "money", "currency": "EUR" }
+      ]
+    },
+    {
+      "key": "receipt",
+      "label": "入荷",
+      "kind": "fact",
+      "fields": [
+        { "key": "date", "label": "入荷日", "type": "date" },
+        { "key": "supplier", "label": "仕入先", "type": "ref", "ref": "supplier" },
+        { "key": "delivery_note", "label": "納品書", "type": "text" },
+        { "key": "po_line", "label": "発注の明細", "type": "ref", "ref": "po_line" },
+        { "key": "po_ref", "label": "発注・明細（書かれたまま）", "type": "text" },
+        { "key": "qty", "label": "数量", "type": "number" },
+        { "key": "unit", "label": "単位", "type": "choice", "options": ["kg", "Stk"] },
+        { "key": "open_before", "label": "この入荷のほかの未入荷の残り", "type": "number" }
+      ]
+    },
+    {
+      "key": "invoice_line",
+      "label": "請求書の明細",
+      "kind": "fact",
+      "fields": [
+        { "key": "supplier", "label": "仕入先", "type": "ref", "ref": "supplier" },
+        { "key": "supplier_name", "label": "仕入先（書かれたまま）", "type": "text" },
+        { "key": "number", "label": "請求書番号", "type": "text" },
+        { "key": "date", "label": "請求書の日付", "type": "date" },
+        { "key": "line_no", "label": "明細の番号", "type": "number" },
+        { "key": "corrects", "label": "直す請求書の番号", "type": "text" },
+        { "key": "corrects_line", "label": "直す明細の番号", "type": "number" },
+        { "key": "po_line", "label": "発注の明細", "type": "ref", "ref": "po_line" },
+        { "key": "po_ref", "label": "発注・明細（書かれたまま）", "type": "text" },
+        { "key": "kind", "label": "種類", "type": "choice", "options": ["基本", "金属の割増"] },
+        { "key": "qty", "label": "数量", "type": "number" },
+        { "key": "unit", "label": "単位", "type": "choice", "options": ["kg", "Stk"] },
+        { "key": "price", "label": "単価", "type": "money", "currency": "EUR" },
+        { "key": "net", "label": "正味", "type": "money", "currency": "EUR" },
+        { "key": "expected", "label": "期待の額", "type": "money", "currency": "EUR" },
+        { "key": "diff", "label": "差", "type": "money", "currency": "EUR" },
+        { "key": "tolerance", "label": "許容差", "type": "money", "currency": "EUR" },
+        { "key": "price_ok", "label": "単価の差が許容差の中", "type": "boolean" },
+        { "key": "qty_ok", "label": "請求の数量が入荷の累計以下", "type": "boolean" }
+      ]
+    },
+    {
+      "key": "supplier_invoice",
+      "label": "仕入先の請求書",
+      "kind": "document",
+      "fields": [
+        { "key": "supplier", "label": "仕入先", "type": "ref", "ref": "supplier" },
+        { "key": "supplier_name", "label": "仕入先（書かれたまま）", "type": "text" },
+        { "key": "number", "label": "番号", "type": "text" },
+        { "key": "doc", "label": "書類", "type": "choice", "options": ["請求書", "貸方票"] },
+        { "key": "date", "label": "日付", "type": "date" },
+        { "key": "net_total", "label": "正味の合計", "type": "money", "currency": "EUR" },
+        { "key": "tax", "label": "税", "type": "money", "currency": "EUR" },
+        { "key": "gross", "label": "総額", "type": "money", "currency": "EUR" },
+        { "key": "exception_total", "label": "許容差を超える差の合計", "type": "money", "currency": "EUR" },
+        { "key": "qty_overrun", "label": "数量の超過がある", "type": "boolean" },
+        { "key": "clean", "label": "例外がない", "type": "boolean" }
+      ]
+    }
+  ],
+  "norms": [
+    { "key": "vat_rate", "label": "売上税の率（国内の仕入先）", "value": { "amount": "0.19" }, "valid_from": "2007-01-01", "version": 1 },
+    { "key": "brass_surcharge_rate", "label": "金属の割増の率（kg あたり）", "value": { "amount": "3.20", "currency": "EUR" }, "valid_from": "2026-10-01", "valid_to": "2026-10-31", "version": 1 },
+    { "key": "brass_surcharge_rate", "label": "金属の割増の率（kg あたり）", "value": { "amount": "3.05", "currency": "EUR" }, "valid_from": "2026-11-01", "valid_to": "2026-11-30", "version": 2 },
+    { "key": "price_tolerance_rate", "label": "単価の許容差（期待の額に対する率）", "value": { "amount": "0.02" }, "valid_from": "2026-01-01", "version": 1 },
+    { "key": "price_tolerance_cap", "label": "単価の許容差の上限", "value": { "amount": "50", "currency": "EUR" }, "valid_from": "2026-01-01", "version": 1 },
+    { "key": "approval_threshold", "label": "社長も認める差の合計", "value": { "amount": "500", "currency": "EUR" }, "valid_from": "2026-01-01", "version": 1 },
+
+    { "key": "po_amount", "label": "発注の明細の額", "on": "po_line", "derive": "amount", "expr": "price * qty", "valid_from": "2026-01-01", "version": 1 },
+
+    { "key": "receipt_open", "label": "この入荷のほかの未入荷の残り", "on": "receipt", "derive": "open_before", "expr": "po_line.qty - sum(receipt.filter(r, has(r.po_ref) && r.po_ref == po_ref).map(r, r.qty))", "valid_from": "2026-01-01", "version": 1 },
+    { "key": "receipt_within_open", "label": "入荷の数量が未入荷の残り以下", "on": "receipt", "expr": "qty <= open_before", "valid_from": "2026-01-01", "version": 1 },
+
+    { "key": "line_net", "label": "明細の正味", "on": "invoice_line", "derive": "net", "expr": "round(price * qty, 2)", "valid_from": "2026-01-01", "version": 1 },
+    { "key": "line_expected", "label": "期待の額", "on": "invoice_line", "derive": "expected", "expr": "kind == \"金属の割増\" ? round(brass_surcharge_rate * qty, 2) : round(po_line.price * qty, 2)", "valid_from": "2026-01-01", "version": 1 },
+    { "key": "line_diff", "label": "差", "on": "invoice_line", "derive": "diff", "expr": "net - expected", "valid_from": "2026-01-01", "version": 1 },
+    { "key": "line_tolerance", "label": "許容差", "on": "invoice_line", "derive": "tolerance", "expr": "round(min(abs(expected) * price_tolerance_rate, price_tolerance_cap), 2)", "valid_from": "2026-01-01", "version": 1 },
+    { "key": "line_price_ok", "label": "単価の差が許容差の中", "on": "invoice_line", "derive": "price_ok", "expr": "abs(diff) <= tolerance", "valid_from": "2026-01-01", "version": 1 },
+    { "key": "line_qty_ok", "label": "請求の数量の累計が入荷の累計以下", "on": "invoice_line", "derive": "qty_ok", "expr": "kind != \"基本\" || qty + sum(invoice_line.filter(l, l.po_ref == po_ref && l.kind == \"基本\").map(l, l.qty)) <= sum(receipt.filter(r, has(r.po_ref) && r.po_ref == po_ref).map(r, r.qty))", "valid_from": "2026-01-01", "version": 1 },
+    { "key": "price_within_tolerance", "label": "単価の差（許容差を超える）", "on": "invoice_line", "expr": "price_ok", "valid_from": "2026-01-01", "version": 1 },
+    { "key": "qty_within_receipts", "label": "数量の超過", "on": "invoice_line", "expr": "qty_ok", "valid_from": "2026-01-01", "version": 1 },
+
+    { "key": "invoice_net_total", "label": "正味の合計", "on": "supplier_invoice", "derive": "net_total", "expr": "sum(invoice_line.filter(l, l.supplier_name == supplier_name && l.number == number).map(l, l.net))", "valid_from": "2026-01-01", "version": 1 },
+    { "key": "invoice_tax", "label": "売上税", "on": "supplier_invoice", "derive": "tax", "expr": "round(net_total * (supplier.tax_treatment == \"国内\" ? vat_rate : 0), 2)", "valid_from": "2026-01-01", "version": 1 },
+    { "key": "invoice_gross", "label": "総額", "on": "supplier_invoice", "derive": "gross", "expr": "net_total + tax", "valid_from": "2026-01-01", "version": 1 },
+    { "key": "invoice_exception_total", "label": "許容差を超える差の合計", "on": "supplier_invoice", "derive": "exception_total", "expr": "sum(invoice_line.filter(l, l.supplier_name == supplier_name && l.number == number && !l.price_ok).map(l, abs(l.diff)))", "valid_from": "2026-01-01", "version": 1 },
+    { "key": "invoice_qty_overrun", "label": "数量の超過がある", "on": "supplier_invoice", "derive": "qty_overrun", "expr": "invoice_line.exists(l, l.supplier_name == supplier_name && l.number == number && !l.qty_ok)", "valid_from": "2026-01-01", "version": 1 },
+    { "key": "invoice_clean", "label": "例外がない", "on": "supplier_invoice", "derive": "clean", "expr": "invoice_line.all(l, !(l.supplier_name == supplier_name && l.number == number) || (l.price_ok && l.qty_ok))", "valid_from": "2026-01-01", "version": 1 }
+  ],
+  "intakes": [
+    {
+      "key": "receipts_csv",
+      "label": "倉庫の入荷一覧",
+      "type": "receipt",
+      "columns": { "date": "日付", "supplier": "仕入先", "delivery_note": "納品書", "po_line": "発注・明細", "po_ref": "発注・明細", "qty": "数量", "unit": "単位" },
+      "row_key": ["delivery_note", "po_ref"],
+      "occurred": "date",
+      "date_format": "yyyy-MM-dd"
+    },
+    {
+      "key": "invoice_lines_csv",
+      "label": "請求書の明細（請求書の受け取りの道具）",
+      "type": "invoice_line",
+      "columns": { "supplier": "仕入先", "supplier_name": "仕入先", "number": "請求書番号", "date": "日付", "line_no": "明細の番号", "po_line": "発注・明細", "po_ref": "発注・明細", "kind": "種類", "qty": "数量", "unit": "単位", "price": "単価", "net": "正味" },
+      "row_key": ["supplier_name", "number", "line_no"],
+      "occurred": "date",
+      "currency": "EUR",
+      "date_format": "yyyy-MM-dd"
+    },
+    {
+      "key": "credit_lines_csv",
+      "label": "貸方票の明細（請求書の受け取りの道具）",
+      "type": "invoice_line",
+      "columns": { "supplier": "仕入先", "supplier_name": "仕入先", "number": "番号", "date": "日付", "line_no": "明細の番号", "corrects": "直す請求書", "corrects_line": "直す明細の番号", "po_line": "発注・明細", "po_ref": "発注・明細", "kind": "種類", "qty": "数量", "unit": "単位", "price": "単価", "net": "正味" },
+      "row_key": ["supplier_name", "number", "line_no"],
+      "occurred": "date",
+      "currency": "EUR",
+      "date_format": "yyyy-MM-dd"
+    },
+    {
+      "key": "invoice_headers_csv",
+      "label": "請求書と貸方票の見出し",
+      "type": "supplier_invoice",
+      "columns": { "supplier": "仕入先", "supplier_name": "仕入先", "number": "番号", "doc": "書類", "date": "日付" },
+      "row_key": ["supplier_name", "number"],
+      "occurred": "date",
+      "currency": "EUR",
+      "date_format": "yyyy-MM-dd"
+    }
+  ],
+  "approvals": [
+    {
+      "key": "receipt_confirm",
+      "label": "入荷の確定",
+      "type": "receipt",
+      "steps": [
+        { "label": "倉庫", "role": "member", "when": "!(qty <= open_before)" },
+        { "label": "規範（Clay）", "role": "owner", "ai": true, "when": "qty <= open_before" }
+      ]
+    },
+    {
+      "key": "invoice_match",
+      "label": "照合と差異の承認",
+      "type": "supplier_invoice",
+      "steps": [
+        { "label": "照合（Clay）", "role": "owner", "ai": true, "when": "clean" },
+        { "label": "購買の責任者", "role": "member", "when": "!clean && !qty_overrun" },
+        { "label": "社長", "role": "owner", "when": "!qty_overrun && exception_total > approval_threshold" },
+        { "label": "数量の超過（貸方票か追加の入荷を待つ）", "role": "owner", "when": "qty_overrun" }
+      ]
+    }
+  ]
+}
