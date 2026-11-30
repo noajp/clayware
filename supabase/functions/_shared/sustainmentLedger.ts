@@ -1823,7 +1823,7 @@ export const LEDGER_READ_TOOLS: ToolDef[] = [
   },
   {
     name: "getSustainmentProjection",
-    description: "台帳から出す値（射影）を返す。matches は定義書の対応（matches）ごとに、約束の側と事実の側の今生きている記録それぞれの額（whole）・対応で当てた額（matched）・残り（left）と、側ごとの残りの合計（left.commitments ＝例えば売掛の合計、left.facts ＝まだ何にも当てていない額）。打ち消された記録を指す対応は unresolved に並び、何も当てない。totalType と totalSum を渡すと、その型の今生きている記録を totalBy の項目で束ねて合計する（例：totalType=invoice・totalSum=withholding・totalBy=client,issued_on.year）。totalSum は金額・数量・数の項目か \"$left\"（対応の側としての残り）。totalBy の項目は、参照なら指す記録の id で束ね、client.name のように指す記録の項目へ進める。日付は .year / .month で年・月に束ねる。asOf（yyyy-MM-dd）を渡すと、その日の終わり（UTC）までに記録したものだけで計算する（その時点で台帳が言っていたこと）。view（定義書の views[].key）を渡すと、その型の今生きている記録のうち where が真のものを、列の式で計算して rows に返す（sums は金額・数量・数の列の合計、where を計算できない記録は undecided に理由つき）。式の as_of は day（yyyy-MM-dd。省略時は asOf、なければ今日）、stage は claim / confirmed。exceptions: true を渡すと、今生きている記録の規範を今の台帳で当て直し、反した規範を記録ごとに規範と版つきで exceptions に返す（計算できなかった規範は unevaluated）。view と exceptions では、主張の時点で規範が埋めた項目を外して当て直す（その記録の日の版で、同じ型のほかの今生きている記録を、後から入ったものも含めて数える）ので、後から入った記録（貸方票・入荷など）で値と判定が変わる。累計の規範（自分 + ほかの合計 ≤ 上限）は今の合計で判定するので、合計が上限を超えていればその合計に入る記録がすべて反する。主張の時点の判定は記録の evidence に残る。当て直せるのは今生きている記録が 1,500 件までの台帳。",
+    description: "台帳から出す値（射影）を返す。matches は定義書の対応（matches）ごとに、約束の側と事実の側の今生きている記録それぞれの額（whole）・対応で当てた額（matched）・残り（left）と、側ごとの残りの合計（left.commitments ＝例えば売掛の合計、left.facts ＝まだ何にも当てていない額）。打ち消された記録を指す対応は unresolved に並び、何も当てない。totalType と totalSum を渡すと、その型の今生きている記録を totalBy の項目で束ねて合計する（例：totalType=invoice・totalSum=withholding・totalBy=client,issued_on.year）。totalSum は金額・数量・数の項目か \"$left\"（対応の側としての残り）。totalBy の項目は、参照なら指す記録の id で束ね、client.name のように指す記録の項目へ進める。日付は .year / .month で年・月に束ねる。asOf（yyyy-MM-dd）を渡すと、その日の終わり（UTC）までに記録したものだけで計算する（その時点で台帳が言っていたこと）。view（定義書の views[].key）を渡すと、その型の今生きている記録のうち where が真のものを、列の式で計算して rows に返す（行は定義書の views[].order の順、なければ台帳の順。sums は金額・数量・数の列の合計、where を計算できない記録は undecided に理由つき）。式の as_of は day（yyyy-MM-dd。省略時は asOf、なければ今日）、stage は claim / confirmed。exceptions: true を渡すと、今生きている記録の規範を今の台帳で当て直し、反した規範を記録ごとに規範と版つきで exceptions に返す（計算できなかった規範は unevaluated）。view と exceptions では、主張の時点で規範が埋めた項目を外して当て直す（その記録の日の版で、同じ型のほかの今生きている記録を、後から入ったものも含めて数える）ので、後から入った記録（貸方票・入荷など）で値と判定が変わる。累計の規範（自分 + ほかの合計 ≤ 上限）は今の合計で判定するので、合計が上限を超えていればその合計に入る記録がすべて反する。主張の時点の判定は記録の evidence に残る。当て直せるのは今生きている記録が 1,500 件までの台帳。",
     input_schema: {
       type: "object",
       properties: {
@@ -1837,7 +1837,7 @@ export const LEDGER_READ_TOOLS: ToolDef[] = [
         view: { type: "string", description: "この射影（定義書の views[].key）の行を返す" },
         day: { type: "string", description: "射影の基準の日（yyyy-MM-dd。式の as_of）。省略時は asOf、なければ今日" },
         exceptions: { type: "boolean", description: "true なら、今の台帳で規範を当て直した例外の一覧を返す" },
-        format: { type: "string", enum: ["json", "csv"], description: "csv なら、view の行を定義書の views[].export の形（外の列名・並び・桁・合計の行）の CSV にして csv に返す（view と day・asOf だけと一緒に）。閉じた期間の最後の日は、締めが残した行から書く。計算できない列や行があれば断る" },
+        format: { type: "string", enum: ["json", "csv"], description: "csv なら、view の行を定義書の views[].export の形（外の列名・列の並び・桁・合計の行）の CSV（行は views[].order の順） にして csv に返す（view と day・asOf だけと一緒に）。閉じた期間の最後の日は、締めが残した行から書く。計算できない列や行があれば断る" },
       },
       required: ["functionId"],
       additionalProperties: false,

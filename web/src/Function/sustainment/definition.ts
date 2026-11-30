@@ -354,9 +354,18 @@ export interface ViewDef {
   columns: Record<string, string>;
   /** A CEL expression: only the records it is true of are listed. */
   where?: string;
+  /** The order its rows are listed, read and kept in (viewRows), first key
+   *  first: a column of the view, highest first with `desc`. Rows equal on
+   *  every key stay in the ledger's order; without it, the ledger's order. */
+  order?: ViewOrder[];
   /** How it goes out to someone outside the company (viewCsv). */
   export?: ViewExport;
 }
+
+/** One key of a view's order. Days, numbers, amounts and text each order as
+ *  themselves (amounts of one currency or unit by size, then by currency or
+ *  unit); a row with no value comes last either way. */
+export interface ViewOrder { column: string; desc?: boolean }
 
 /** A view as someone outside the company reads it (a funder, an accounting
  *  tool, a payroll bureau): its columns under the names their format uses,
@@ -612,7 +621,24 @@ function readView(row: Record<string, unknown>, key: string): ViewDef {
   for (const [name, expr] of Object.entries(record(row.columns) ?? {})) {
     if (name.trim()) columns[name.trim()] = typeof expr === 'string' ? expr.trim() : '';
   }
-  return optional({ key, label: text(row.label), type: text(row.type) ?? '', columns, where: text(row.where), export: readViewExport(row.export) });
+  return optional({
+    key, label: text(row.label), type: text(row.type) ?? '', columns, where: text(row.where),
+    order: readViewOrder(row.order), export: readViewExport(row.export),
+  });
+}
+
+function readViewOrder(raw: unknown): ViewOrder[] | undefined {
+  if (raw === undefined || raw === null) return undefined;
+  // Something that is not a list reads as an empty order, an entry that is
+  // not a key as an empty column, and a `desc` that is not true or false is
+  // kept as it is, so the check reports them instead of the order quietly
+  // going or turning round.
+  if (!Array.isArray(raw)) return [];
+  return raw.map((c) => {
+    if (typeof c === 'string') return { column: c.trim() };
+    const o = record(c) ?? {};
+    return optional({ column: text(o.column) ?? '', desc: o.desc === false ? undefined : o.desc as boolean | undefined });
+  });
 }
 
 function readViewExport(raw: unknown): ViewExport | undefined {
@@ -1247,6 +1273,16 @@ export function definitionErrors(def: FunctionDefinition): DefinitionGap[] {
       else check(expr, 'Column “{column}” of view “{view}”', { column });
     }
     if (view.where !== undefined) check(view.where, 'The condition of view “{view}”', {});
+    if (view.order) {
+      if (view.order.length === 0) add('The order of view “{view}” needs at least one column.', at);
+      const keys = new Set<string>();
+      for (const o of view.order) {
+        if (!Object.hasOwn(view.columns, o.column)) add('View “{view}” is ordered by “{column}”, which is not a column of the view.', { ...at, column: o.column });
+        else if (keys.has(o.column)) add('View “{view}” is ordered by “{column}” twice.', { ...at, column: o.column });
+        keys.add(o.column);
+        if (o.desc !== undefined && typeof o.desc !== 'boolean') add('The order of view “{view}” by “{column}” has a desc that is not true or false.', { ...at, column: o.column });
+      }
+    }
     const out = view.export;
     if (out) {
       if (out.columns.length === 0) add('The export of view “{view}” needs at least one column.', at);
@@ -3360,7 +3396,9 @@ function viewValue(v: Val): unknown {
 
 /**
  * Pure. The rows of view `key` for `ctx.day`: each of `records` (the current
- * records of the view's type) its condition holds for, in the order given,
+ * records of the view's type) its condition holds for, in the view's order
+ * (ViewDef.order; rows it cannot tell apart, and every row without one, in
+ * the order given),
  * with each column worked out as a rule on the type is — references and
  * whole types read through `ctx` — plus `as_of` (ctx.day) and `stage`. A
  * column that cannot be worked out is null with the reason; a record whose
@@ -3439,6 +3477,8 @@ export function viewRows(def: FunctionDefinition, key: string, records: readonly
   const rows: ViewRow[] = [];
   const undecided: { id: string; reason: string }[] = [];
   const amounts = new Map<string, Amt[]>();
+  // Each row's values of the order's columns, as worked out.
+  const orderKeys: Val[][] = [];
   for (const r of records) {
     const ev = new Evaluator(def, ctx);
     const scope = ev.scope(type, r.fields);
@@ -3459,10 +3499,12 @@ export function viewRows(def: FunctionDefinition, key: string, records: readonly
     const columns: Record<string, unknown> = {};
     const keptColumns: Record<string, unknown> = {};
     const unevaluated: Record<string, string> = {};
+    const values = new Map<string, Val>();
     for (const [name, src] of Object.entries(view.columns)) {
       try {
         const v = ev.eval(read(src), scope);
         columns[name] = viewValue(v);
+        values.set(name, v);
         if (opts.kept) keptColumns[name] = keptValue(v);
         if (isNumeric(v)) {
           const kind = v.t === 'money' ? 'money' : v.t === 'qty' ? 'quantity' : 'number';
@@ -3478,9 +3520,60 @@ export function viewRows(def: FunctionDefinition, key: string, records: readonly
       id: r.id, stage: r.stage, columns, ...(opts.kept ? { kept: keptColumns } : {}),
       ...(Object.keys(unevaluated).length ? { unevaluated } : {}),
     });
+    orderKeys.push((view.order ?? []).map((o) => values.get(o.column) ?? null));
   }
+  const order = view.order ?? [];
+  const ordered = order.length
+    ? rows.map((row, i) => ({ row, i })).sort((a, b) => {
+      for (let k = 0; k < order.length; k++) {
+        const c = orderCompare(orderKeys[a.i]![k]!, orderKeys[b.i]![k]!, order[k]!.desc === true);
+        if (c) return c;
+      }
+      return a.i - b.i;
+    }).map(({ row }) => row)
+    : rows;
   const sums = Object.fromEntries([...amounts].map(([name, list]) => [name, sumsOf(list)]));
-  return optional({ view: view.key, label: view.label, type: type.key, day: ctx.day, rows, sums, undecided });
+  return optional({ view: view.key, label: view.label, type: type.key, day: ctx.day, rows: ordered, sums, undecided });
+}
+
+/** Where a value falls in a view's order (ViewOrder): true and false, then
+ *  numbers and amounts, then text (days as yyyy-MM-dd order as days), then
+ *  anything else; nothing comes last whichever way the order runs. */
+function orderRank(v: Val): number {
+  if (v === null) return 9;
+  if (typeof v === 'boolean') return 0;
+  if (typeof v === 'string' || v.t === 'record') return 2;
+  if (v.t === 'num' || v.t === 'money' || v.t === 'qty') return 1;
+  return 3;
+}
+
+/** Pure. Two values of a view's order column: -1, 0 or 1, as listed. */
+function orderCompare(a: Val, b: Val, desc: boolean): number {
+  const ra = orderRank(a), rb = orderRank(b);
+  if (ra === 9 || rb === 9) return ra === rb ? 0 : ra === 9 ? 1 : -1;
+  const turn = (c: number) => (desc ? -c : c);
+  if (ra !== rb) return turn(ra < rb ? -1 : 1);
+  const textOf = (v: Val): string => (typeof v === 'string' ? v : v !== null && typeof v === 'object' && v.t === 'record' ? v.id ?? '' : JSON.stringify(viewValueOrNull(v)));
+  if (ra === 0) return turn(a === b ? 0 : a ? 1 : -1);
+  if (ra === 1) {
+    const x = a as Extract<Val, { d: Dec }>, y = b as Extract<Val, { d: Dec }>;
+    const unit = (v: typeof x) => (v.t === 'money' ? v.currency : v.t === 'qty' ? v.unit : '');
+    // Amounts of different currencies or units are not one scale: each
+    // currency or unit together, in the order of its code.
+    if (unit(x) !== unit(y)) return turn(unit(x) < unit(y) ? -1 : 1);
+    return turn(decCmp(x.d, y.d));
+  }
+  const s = textOf(a), t = textOf(b);
+  return turn(s < t ? -1 : s > t ? 1 : 0);
+}
+
+/** A value as a view's column holds it, or null where it cannot hold one. */
+function viewValueOrNull(v: Val): unknown {
+  try {
+    return viewValue(v);
+  } catch {
+    return null;
+  }
 }
 
 // --- export -----------------------------------------------------------------

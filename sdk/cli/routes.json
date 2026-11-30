@@ -1757,7 +1757,7 @@
             "json",
             "csv"
           ],
-          "description": "csv なら、view の行を定義書の views[].export の形（外の列名・並び・桁・合計の行）の CSV にして csv に返す（view と day・asOf だけと一緒に）。閉じた期間の最後の日は、締めが残した行から書く。計算できない列や行があれば断る"
+          "description": "csv なら、view の行を定義書の views[].export の形（外の列名・列の並び・桁・合計の行）の CSV（行は views[].order の順） にして csv に返す（view と day・asOf だけと一緒に）。閉じた期間の最後の日は、締めが残した行から書く。計算できない列や行があれば断る"
         }
       }
     },
