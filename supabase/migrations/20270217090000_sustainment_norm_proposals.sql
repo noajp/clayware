@@ -183,6 +183,7 @@ begin
       v_fn record;
       v_key text;
       v_kept jsonb;
+      v_prev jsonb;
     begin
       perform pg_advisory_xact_lock(hashtextextended('sustainment_norms:' || new.function_id::text, 0));
       select f.id, f.activity_space_id, f.sustainment_id, f.status, f.published_at, f.definition
@@ -204,11 +205,21 @@ begin
                     and alcon_internal.sustainment_norm_proposal_open(p.id)) then
         raise exception 'A version of rule "%" is already waiting for approval.', v_key using errcode = '23514';
       end if;
-      -- What a version may say; its number and proposal are the ledger's.
+      -- What a version may say; its number and proposal are the ledger's,
+      -- and what the rule is checked on and does with a claim (on, derive,
+      -- refuse) stays the latest version's, whatever the caller sends.
       select coalesce(jsonb_object_agg(e.key, e.value), '{}'::jsonb) into v_kept
         from jsonb_each(new.norm) as e(key, value)
-       where e.key in ('label', 'on', 'expr', 'derive', 'refuse', 'value', 'per', 'valid_from', 'valid_to');
-      new.norm := v_kept || jsonb_build_object('key', v_key);
+       where e.key in ('label', 'expr', 'value', 'per', 'valid_from', 'valid_to');
+      select coalesce(jsonb_object_agg(e.key, e.value), '{}'::jsonb) into v_prev
+        from jsonb_each(coalesce((
+          select n.value from jsonb_array_elements(
+              case when jsonb_typeof(v_fn.definition->'norms') = 'array' then v_fn.definition->'norms' else '[]'::jsonb end) as n(value)
+           where jsonb_typeof(n.value) = 'object' and n.value->>'key' = v_key
+           order by case when jsonb_typeof(n.value->'version') = 'number' then (n.value->>'version')::numeric else 1 end desc
+           limit 1), '{}'::jsonb)) as e(key, value)
+       where e.key in ('on', 'derive', 'refuse');
+      new.norm := v_kept || v_prev || jsonb_build_object('key', v_key);
       new.norm_key := v_key;
       -- Refused now rather than at its last step: a version that would overlap.
       perform alcon_internal.sustainment_with_norm_version(v_fn.definition, new.norm);
@@ -325,7 +336,8 @@ begin
         return old;
       end if;
       if tg_op = 'DELETE' and tg_table_name = 'sustainment_norm_proposals'
-         and not exists (select 1 from public.sustainment_functions f where f.id = old.function_id) then
+         and (not exists (select 1 from public.sustainment_functions f where f.id = old.function_id)
+              or not exists (select 1 from public.sustainments s where s.id = old.sustainment_id)) then
         return old;
       end if;
       if tg_op = 'DELETE' and tg_table_name = 'sustainment_norm_decisions'

@@ -287,6 +287,12 @@ describe('the migration', () => {
     expect(sql).toContain('create trigger sustainment_functions_intake_triggers_insert');
   });
 
+  it('keeps what the rule is checked on and does with a claim from the latest version, whatever a caller sends', () => {
+    expect(sql).toContain("where e.key in ('label', 'expr', 'value', 'per', 'valid_from', 'valid_to');");
+    expect(sql).toContain("where e.key in ('on', 'derive', 'refuse');");
+    expect(sql).toContain('new.norm := v_kept || v_prev || jsonb_build_object(\'key\', v_key);');
+  });
+
   it('puts the version in at the last step, with its proposal, and stamps the definition', () => {
     expect(sql).toMatch(/if new\.final then\s+update public\.sustainment_functions\s+set definition = alcon_internal\.sustainment_with_norm_version\(definition, v_p\.norm \|\| jsonb_build_object\('proposal', v_p\.id\)\),\s+published_at = clock_timestamp\(\)/);
   });

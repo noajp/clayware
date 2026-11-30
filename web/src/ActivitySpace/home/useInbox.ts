@@ -98,9 +98,9 @@ export function useInbox({ onNavigate, onViewChange }: InboxNavigation = {}) {
         onNavigate?.({ objectId });
       });
     }
-    // A record or a rule's version to approve waits until it is decided (the
+    // A record to confirm waits until it is confirmed or cancelled (the
     // ledger marks it read then), not until it is opened.
-    if (!n.is_read && n.kind !== 'sustainment_review' && n.kind !== 'sustainment_norm_review') {
+    if (!n.is_read && n.kind !== 'sustainment_review') {
       setNotifications(prev => prev.map(x => x.id === n.id ? { ...x, is_read: true } : x));
       void markNotificationRead(n.id, true).catch(error => { console.error(error); reload(); });
     }
