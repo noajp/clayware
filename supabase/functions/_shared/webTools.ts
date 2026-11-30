@@ -26,8 +26,12 @@ export function webSteps(content: { type: string; name?: string; input?: unknown
     // command run in the sandbox, a file written or read there.
     if (b.name === "bash_code_execution") return `コードを実行: ${String(input.command ?? "").split("\n")[0].slice(0, 160)}`;
     if (b.name === "text_editor_code_execution") return `作業ファイル: ${String(input.path ?? "")}`;
-    // The search tools filter their results with code under the hood.
-    if (b.name === "code_execution") return "検索結果を絞り込み";
+    // Code run in the sandbox: Clay's own, or the search tools filtering
+    // their results with code under the hood — the code says which.
+    if (b.name === "code_execution") {
+      const code = String(input.code ?? "").split("\n").find((l) => l.trim()) ?? "";
+      return code ? `コードを実行: ${code.trim().slice(0, 160)}` : "コードを実行";
+    }
     if (b.name === "tool_search_tool_bm25") return `道具を探す: ${String(input.query ?? "")}`;
     return `${b.name ?? "server tool"}`;
   });

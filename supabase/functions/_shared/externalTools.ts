@@ -185,7 +185,6 @@ export function agentToolDefs(access: CallerAccess = "read_write"): AgentToolDef
   const all: AgentToolDef[] = [
     { ...GUIDE_TOOL, effect: "read" },
     ...CATALOG.filter((t) => offeredIn("external", t)).map((t) => ({ name: t.name, description: t.description, input_schema: t.input_schema, effect: effectOf(t) })),
-    { ...TABLE_TOOL, effect: "delete" },
     ...AGENT_REPORT_TOOLS.map((t) => ({ ...t, effect: "write" as const })),
   ];
   // A read-only connection is offered the reads, and the action tools for their reads.

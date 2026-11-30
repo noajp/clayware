@@ -142,10 +142,13 @@ describe('requestContent (a message’s files as document blocks)', () => {
   });
 
   it('shows a picture as itself, and reads CSV / JSON (and Office text) as text', () => {
-    const png = { name: 'グラフ.png', mediaType: 'image/png', data: 'iVBO' };
+    const png = { name: 'グラフ.png', mediaType: 'image/png', data: 'iVBORw0KGgoAAAA' };
+    // A JPEG named .png goes as what its bytes are.
+    const jpg = { name: '写真.png', mediaType: 'image/png', data: '/9j/4AAQSkZJRg' };
     const csv = { name: '売上.csv', mediaType: 'text/csv', data: 'a,b\n1,2' };
-    expect(attachments.requestContent({ role: 'user', content: '見て', attachments: [png, csv] })).toEqual([
-      { type: 'image', source: { type: 'base64', media_type: 'image/png', data: 'iVBO' } },
+    expect(attachments.requestContent({ role: 'user', content: '見て', attachments: [png, jpg, csv] })).toEqual([
+      { type: 'image', source: { type: 'base64', media_type: 'image/png', data: 'iVBORw0KGgoAAAA' } },
+      { type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: '/9j/4AAQSkZJRg' } },
       { type: 'document', title: '売上.csv', source: { type: 'text', media_type: 'text/plain', data: 'a,b\n1,2' } },
       { type: 'text', text: '見て' },
     ]);
@@ -160,8 +163,10 @@ describe('requestContent (a message’s files as document blocks)', () => {
       .toThrow('メモ.txt: text too long');
     expect(() => attachments.requestContent({ role: 'user', content: 'x', attachments: [{ name: 'a.mp4', mediaType: 'video/mp4', data: 'AA' }] }))
       .toThrow('a.mp4: unsupported file type');
-    expect(() => attachments.requestContent({ role: 'user', content: 'x', attachments: [{ name: 'a.png', mediaType: 'image/png', data: 'A'.repeat(6_700_001) }] }))
+    expect(() => attachments.requestContent({ role: 'user', content: 'x', attachments: [{ name: 'a.png', mediaType: 'image/png', data: 'iVBORw0KGgo' + 'A'.repeat(5_000_000) }] }))
       .toThrow('a.png: image too large');
+    expect(() => attachments.requestContent({ role: 'user', content: 'x', attachments: [{ name: 'b.png', mediaType: 'image/png', data: 'AAAA' }] }))
+      .toThrow('b.png: not a PNG, JPEG, GIF or WebP picture');
     expect(() => attachments.requestContent({ role: 'user', content: 'x', attachments: [{ name: '空.pdf', mediaType: 'application/pdf', data: '' }] }))
       .toThrow('空.pdf: no contents');
   });

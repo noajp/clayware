@@ -120,4 +120,18 @@ describe('runLoop passes pictures by acceptsImages', () => {
       expect(c).toContain(IMAGES_NOT_PASSED(1));
     }
   });
+
+  it('drops a picture a person attached from the kept transcript, keeping a note in its place', () => {
+    const msgs = [
+      { role: 'user', content: [{ type: 'image', source: { type: 'base64', media_type: 'image/png', data: 'iVBOR' } }, { type: 'text', text: '見て' }] },
+      { role: 'assistant', content: 'はい' },
+    ];
+    const kept = imgs.stripToolResultImages(msgs);
+    expect(JSON.stringify(kept)).not.toContain('iVBOR');
+    expect((kept[0].content as { type: string; text?: string }[])[0]).toEqual({ type: 'text', text: imgs.ATTACHED_IMAGE_PLACEHOLDER('image/png') });
+    expect(kept[1]).toBe(msgs[1]);
+    // The turn in flight still holds its picture.
+    expect(JSON.stringify(msgs)).toContain('iVBOR');
+  });
 });
+

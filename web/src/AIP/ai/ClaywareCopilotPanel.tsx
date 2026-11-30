@@ -312,7 +312,7 @@ export function ClaywareCopilotPanel({ open, onOpenChange, subject = null, varia
         if (e instanceof AttachError) {
           setFileError(e.reason === 'type'
             ? t('{name}: this kind of file cannot be read. PDF, images, Word, Excel, PowerPoint, CSV and text can.', { name: e.fileName })
-            : t('{name} is too large (PDF up to {mb} MB, images up to {img} MB).', { name: e.fileName, mb: MAX_PDF_BYTES / 1024 / 1024, img: MAX_IMAGE_BYTES / 1024 / 1024 }));
+            : t('{name} is too large (PDF up to {mb} MB, images up to {img} MB).', { name: e.fileName, mb: MAX_PDF_BYTES / 1024 / 1024, img: Math.round(MAX_IMAGE_BYTES / 1024 / 1024 * 10) / 10 }));
         } else setFileError(formatError(e));
       }
     }

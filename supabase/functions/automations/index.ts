@@ -374,14 +374,17 @@ async function expireCopilotApproval(env: Env, actionId: string, runId: string):
   const { data: claimed } = await env.admin.from("agent_actions").update({ status: "expired" })
     .eq("id", actionId).eq("status", "pending").select("id").maybeSingle();
   if (!claimed) return false;
-  const transcript = run.transcript as { messages?: Msg[]; turns?: number; nudges?: number; pending?: PendingApproval } | null;
+  const transcript = run.transcript as { messages?: Msg[]; turns?: number; nudges?: number; pending?: PendingApproval; context?: unknown; container?: unknown } | null;
   if (transcript?.pending) {
     const state: LoopState = {
       messages: transcript.messages ?? [], turns: transcript.turns ?? 0,
       nudges: transcript.nudges ?? 0, revisions: 0,
     };
     appendDecisionResults(state, transcript.pending, expiredApprovalResults(transcript.pending.calls));
-    const clean = JSON.parse(JSON.stringify({ messages: state.messages, turns: state.turns, nudges: state.nudges }).replace(/\\u0000/g, ""));
+    // The chat's kept context and code execution container ride on, so the
+    // next message resumes in the same place.
+    const kept = { ...(transcript.context ? { context: transcript.context } : {}), ...(transcript.container ? { container: transcript.container } : {}) };
+    const clean = JSON.parse(JSON.stringify({ ...kept, messages: state.messages, turns: state.turns, nudges: state.nudges }).replace(/\\u0000/g, ""));
     await env.admin.from("agent_runs").update({ transcript: clean }).eq("id", runId);
   }
   await env.admin.from("agent_runs").update({ status: "paused", summary: "承認の期限が切れました" })

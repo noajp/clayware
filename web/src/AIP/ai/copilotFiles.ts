@@ -13,7 +13,8 @@ export const ATTACH_ACCEPT = [
 ].join(',');
 export const MAX_FILES = 5;
 export const MAX_PDF_BYTES = 10 * 1024 * 1024;
-export const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
+/** The model takes about 5 MB of picture after base64: 3.75 MB as the file is (the engine's MAX_IMAGE_BASE64). */
+export const MAX_IMAGE_BYTES = 3_750_000;
 const MAX_OFFICE_BYTES = 20 * 1024 * 1024;
 const MAX_TEXT_CHARS = 400_000;
 

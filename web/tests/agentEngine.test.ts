@@ -574,7 +574,8 @@ describe('verifier', () => {
 describe('agent tools', () => {
   it('gives the web tools by model and logs each server-tool call', () => {
     expect(tools.webTools('claude-sonnet-5-5').map((t: { type: string }) => t.type)).toEqual(['web_search_20260209', 'web_fetch_20260209']);
-    expect(tools.webSteps([{ type: 'server_tool_use', name: 'code_execution', input: {} }])).toEqual(['検索結果を絞り込み']);
+    expect(tools.webSteps([{ type: 'server_tool_use', name: 'code_execution', input: {} }])).toEqual(['コードを実行']);
+    expect(tools.webSteps([{ type: 'server_tool_use', name: 'code_execution', input: { code: '\nimport pandas as pd\ndf = 1' } }])).toEqual(['コードを実行: import pandas as pd']);
     expect(tools.webTools('claude-haiku-5-5').map((t: { type: string }) => t.type)).toEqual(['web_search_20250305']);
     expect(tools.webSteps([
       { type: 'text', text: 'x' },

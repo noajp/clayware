@@ -6587,9 +6587,10 @@ const MAX_GENERATED_BYTES = 25 * 1024 * 1024;
 
 /** Files the code execution sandbox left in $OUTPUT_DIR, fetched from the
  *  Files API by the id its result carries. */
-function generatedFileSource(client: Anthropic): GeneratedFileSource {
+function generatedFileSource(client: Anthropic, madeHere: (fileId: string) => boolean): GeneratedFileSource {
   return {
     async download(fileId) {
+      if (!madeHere(fileId)) throw new Error("この会話の code_execution が作ったファイルではありません（その結果の file_id を渡してください）");
       const meta = await client.beta.files.retrieveMetadata(fileId);
       if (typeof meta.size_bytes === "number" && meta.size_bytes > MAX_GENERATED_BYTES) {
         throw new Error(`${meta.filename} は大きすぎます（${Math.round(MAX_GENERATED_BYTES / 1024 / 1024)} MB まで）`);
@@ -6673,7 +6674,9 @@ async function chat(a: ExecArgs, said: string): Promise<void> {
     userDb, admin, context, supabaseUrl: a.supabaseUrl, approvalMode: turnMode, runId: run.id,
     // Files the code execution sandbox made, fetched by id with the
     // engine's key — Clay keeps them as Clayware files (saveGeneratedFile).
-    ...(a.anthropicKey ? { generatedFiles: generatedFileSource(new Anthropic({ apiKey: a.anthropicKey })) } : {}),
+    // Only a file this conversation's own sandbox made: its id is in the
+    // turn's code execution results — the key is shared, the files are not.
+    ...(a.anthropicKey ? { generatedFiles: generatedFileSource(new Anthropic({ apiKey: a.anthropicKey }), (id) => JSON.stringify(state.messages).includes(`"${id}"`)) } : {}),
     tone: parseClayTone((prefs as { clay_tone?: unknown } | null)?.clay_tone),
     ...(mem ? { memories: mem.text } : {}),
     actor: { agent: COPILOT_AGENT_NAME, userId: user.id },
@@ -7036,6 +7039,20 @@ async function chat(a: ExecArgs, said: string): Promise<void> {
           yield n.value;
         }
       };
+      // A server-side step lands once: live when its block closes, and —
+      // when the stream had already been read past it (its snapshot gone
+      // by the time the loop caught up) — from the final message.
+      const recorded = new Set<string>();
+      // deno-lint-ignore no-explicit-any
+      const recordServerStep = async (block: any) => {
+        const id = typeof block?.id === "string" ? block.id : null;
+        if (id && recorded.has(id)) return;
+        if (id) recorded.add(id);
+        for (const line of webSteps([block])) {
+          await addStep(admin, run.id, "action", line, JSON.stringify({ input: block.input ?? {} }).slice(0, 2000));
+          toolEvents.push({ name: line, result: { ok: true } });
+        }
+      };
       let draftIdx: number | null = null;
       lastReplyIdx = null;
       let shown = "";
@@ -7053,12 +7070,7 @@ async function chat(a: ExecArgs, said: string): Promise<void> {
         if (e.type === "content_block_stop") {
           // deno-lint-ignore no-explicit-any
           const block = (stream.currentMessage?.content as any[] | undefined)?.[e.index];
-          if (block?.type === "server_tool_use") {
-            for (const line of webSteps([block])) {
-              await addStep(admin, run.id, "action", line, JSON.stringify({ input: block.input ?? {} }).slice(0, 2000));
-              toolEvents.push({ name: line, result: { ok: true } });
-            }
-          }
+          if (block?.type === "server_tool_use") await recordServerStep(block);
           continue;
         }
         if (e.type !== "content_block_delta" || e.delta?.type !== "text_delta" || !e.delta.text) continue;
@@ -7071,6 +7083,8 @@ async function chat(a: ExecArgs, said: string): Promise<void> {
         flushedLength = shown.length;
       }
       const final = await stream.finalMessage();
+      // deno-lint-ignore no-explicit-any
+      for (const block of (final.content ?? []) as any[]) if (block?.type === "server_tool_use") await recordServerStep(block);
       // deno-lint-ignore no-explicit-any
       const usedContainer = (final as any).container?.id;
       if (typeof usedContainer === "string") containerId = usedContainer;
@@ -7157,6 +7171,7 @@ async function chat(a: ExecArgs, said: string): Promise<void> {
         admin, run, pending: p, messages: state.messages, turns: state.turns, nudges: state.nudges,
         displays: displaysFor(p.calls),
         integrationId: turn.toolset?.tools.get(p.calls[0].name)?.integration.id ?? null,
+        keep: { context, ...(containerId ? { container: containerId } : {}) },
       });
       await updateCopilotSessionMessages(admin, sessionId, (messages) => [...messages,
         resumedAssistantMessage({

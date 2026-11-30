@@ -85,6 +85,12 @@ export const CATALOG: CatalogTool[] = [
   // is no tool's reach at all — it stays the owner's RPC.
   ...entries(CONNECTION_TOOLS, "connection"),
   ...entries((WIDGET_TOOLS as ToolDef[]).filter((t) => t.name === "widgetBoard"), "board"),
+  // Tables: the Space's records of the outside world (customers,
+  // candidates, inquiries). Reading them is open to every entry;
+  // changing them is the panel's and an outside agent's reach — a run
+  // writes its records through its own save_records, a conversation
+  // settles intent, not data.
+  ...entries((WIDGET_TOOLS as ToolDef[]).filter((t) => t.name === "tableData"), "table"),
 ];
 
 const BY_NAME = new Map(CATALOG.map((t) => [t.name, t]));
