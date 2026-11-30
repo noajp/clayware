@@ -321,7 +321,7 @@ function AppContent() {
   );
 }
 
-// Arrival at an AI surface starts a fresh conversation (the provider's
+// Arrival at an AI surface opens the Main chat (the provider's
 // arriveAtAi decides; copilotArrival.ts holds the rule). This watcher
 // lives inside CopilotProvider and reports each change of "any AI
 // surface visible" (the AI screen, or the pop-up while the screen is
@@ -332,7 +332,9 @@ function CopilotArrivalWatcher({ visible, carryRef }: { visible: boolean; carryR
   const { arriveAtAi } = useCopilotConversation();
   const arriveRef = useRef(arriveAtAi);
   useEffect(() => { arriveRef.current = arriveAtAi; }, [arriveAtAi]);
-  const wasVisibleRef = useRef(visible);
+  // Hidden before the first render: opening the app on an AI surface is an
+  // arrival, and lands on the Main chat like any other.
+  const wasVisibleRef = useRef(false);
   useEffect(() => {
     const wasVisible = wasVisibleRef.current;
     wasVisibleRef.current = visible;

@@ -150,8 +150,15 @@ export function useAiConversations(spaceId: string | null) {
    *  the one already made is read back. */
   const ensureMain = useCallback(async (): Promise<string | null> => {
     if (!spaceId) return null;
-    const kept = sessions.find((s) => s.is_main);
-    if (kept) return kept.id;
+    // Read from the database, not the list: the list may not have loaded
+    // yet (opening the app on Clay), or still hold the previous Space's.
+    const { data: made } = await supabase.from('ai_sessions').select(SESSION_COLUMNS)
+      .eq('activity_space_id', spaceId).eq('is_main', true).maybeSingle();
+    if (made) {
+      const row = made as unknown as AiSessionSummary;
+      setSessions((prev) => (prev.some((x) => x.id === row.id) ? prev : [row, ...prev]));
+      return row.id;
+    }
     const { data, error: e } = await supabase.from('ai_sessions')
       .insert({ activity_space_id: spaceId, title: '', messages: [], is_main: true })
       .select(SESSION_COLUMNS).single();
@@ -171,7 +178,7 @@ export function useAiConversations(spaceId: string | null) {
     }
     setError(missingColumn(e) ? 'The Main chat is not set up yet. Try again in a few minutes.' : e?.message ?? 'Could not open the Main chat.');
     return null;
-  }, [spaceId, sessions]);
+  }, [spaceId]);
 
   const deleteSession = useCallback(async (id: string) => {
     setSessions((prev) => prev.filter((s) => s.id !== id));
