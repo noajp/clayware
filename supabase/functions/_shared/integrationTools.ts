@@ -40,7 +40,7 @@ import {
 } from "./integrationClient.ts";
 import type { ReplayTransport } from "./definitionTests.ts";
 import { isGoogleDriveRow } from "./googleOAuth.ts";
-import { CONNECTOR_PRESET_NAMES, foldConnectorName } from "./connectorNeeds.ts";
+import { connectorMatches } from "./connectorNeeds.ts";
 import { isGithubOAuthRow } from "./githubOAuth.ts";
 import { signInOf } from "./oauthProviders.ts";
 import { runVerifyRead, verifyDiffText, type VerifyCheck } from "./verifyReads.ts";
@@ -50,6 +50,9 @@ import { takeStashedCredentialForIntegration } from "./credentialRequests.ts";
 import { recordIntegrationUse } from "./credentialUseAudit.ts";
 import { DRIVE_TOOLS, driveOperationLabel, runDriveTool } from "./googleDrive.ts";
 import { catalogOperation, catalogTool, decideCall, isCatalogTool, summaryOf } from "./catalog.ts";
+// The one matching rule lives with the names it folds; re-exported for the
+// callers that import it from here.
+export { connectorMatches };
 
 // ── Names ───────────────────────────────────────────────────────────────────
 
@@ -60,21 +63,6 @@ export const INTEGRATION_SEPARATOR = "__";
 export function integrationPrefix(name: string, id: string): string {
   const base = name.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 16);
   return `${base || "x"}_${id.replace(/-/g, "").slice(0, 4)}`;
-}
-
-/**
- * Pure. Whether a connection answers to one of the names a
- * definition's connectors section names — by the name the Space
- * gave the row, its preset's id, or its preset's display name,
- * folded the one way connector names fold (connectorNeeds). THE
- * matching rule, shared on purpose (#7): run-agent's assembly
- * offers by it and B10's scope derivation (chainScope.ts) derives
- * by it, so what is offered and what a chain may touch are computed
- * from the same names and cannot drift apart.
- */
-export function connectorMatches(row: { name: string; preset?: string | null }, wantedNames: readonly string[]): boolean {
-  const aliases = [row.name, row.preset ?? "", CONNECTOR_PRESET_NAMES[row.preset ?? ""] ?? ""].filter(Boolean);
-  return wantedNames.some((wanted) => aliases.some((alias) => foldConnectorName(alias) === foldConnectorName(wanted)));
 }
 
 /** Pure. A valid tool name (≤64 chars, [a-zA-Z0-9_-]) not already taken. */
@@ -595,7 +583,13 @@ export function adoptPlannedTools(planned: PlannedIntegrationTool[], taken: Map<
 
 // ── A Space's toolset ───────────────────────────────────────────────────────
 
-export interface IntegrationUsable { name: string; kind: "MCP" | "API" | "Google Drive"; delegation: string; tools: number }
+export interface IntegrationUsable {
+  name: string; kind: "MCP" | "API" | "Google Drive"; delegation: string; tools: number;
+  /** The code of the connection's last check, when it failed: the tools are
+   *  offered (a call resolves its credential fresh), but the person is told
+   *  the sign-in may need redoing before work is built on it. */
+  lastCheckFailed?: string;
+}
 export interface IntegrationDown { name: string; reason: string }
 
 export interface SpaceIntegrationTools {
@@ -661,9 +655,9 @@ export async function buildSpaceIntegrationTools(args: {
   const usable: IntegrationUsable[] = [];
   const down: IntegrationDown[] = [];
   const { data: rows } = await userDb.from("integrations")
-    .select("id, preset, kind, name, description, endpoint, auth_type, auth_header, delegation, enabled, manifest, guide, updated_at, oauth_config")
+    .select("id, preset, kind, name, description, endpoint, auth_type, auth_header, delegation, enabled, manifest, guide, updated_at, oauth_config, last_test")
     .eq("activity_space_id", spaceId).eq("enabled", true).in("kind", ["mcp", "http"]).order("created_at");
-  const list = (rows ?? []) as (IntegrationRow & { enabled: boolean; manifest: unknown; guide: string | null; updated_at?: string | null })[];
+  const list = (rows ?? []) as (IntegrationRow & { enabled: boolean; manifest: unknown; guide: string | null; updated_at?: string | null; last_test?: { ok?: boolean; code?: string } | null })[];
   const cachedPlans = await loadToolPlans(admin, list.map((r) => r.id));
   for (const row of list) {
     if (!isSafeEndpoint(row.endpoint)) continue;
@@ -793,6 +787,10 @@ export async function buildSpaceIntegrationTools(args: {
       });
     }
   }
+  for (const u of usable) {
+    const check = list.find((r) => r.name === u.name)?.last_test;
+    if (check && check.ok === false) u.lastCheckFailed = check.code || "failed";
+  }
   return { defs, tools, usable, down };
 }
 
@@ -807,7 +805,7 @@ export function integrationPromptSection(toolset: Pick<SpaceIntegrationTools, "u
   if (toolset.usable.length) {
     lines.push("次の連携が接続済みで、道具として使える（道具は末尾の一覧にあり、検索で読み込まれる）。読み取りはそのまま実行される。書き込みは連携の権限と委任に従い、承認が必要なものはこのチャットに承認カードが出て、人が承認するまで実行されない。承認待ちになった操作を実行済みとして扱わない。");
     for (const u of toolset.usable) {
-      lines.push(`- ${u.name}（${u.kind}、道具 ${u.tools} 件、書き込みの委任: ${u.delegation === "full_delegation" ? "全面的に委任（重要な操作は常に承認）" : "都度承認"}）`);
+      lines.push(`- ${u.name}（${u.kind}、道具 ${u.tools} 件、書き込みの委任: ${u.delegation === "full_delegation" ? "全面的に委任（重要な操作は常に承認）" : "都度承認"}）${u.lastCheckFailed ? `。ただし前回の確認で失敗している（${u.lastCheckFailed}）。サインインが切れている見込みが高いので、「接続済み」とは言わず、この連携に頼る作業や予定の前に、接続し直してもらう必要があると伝える` : ""}`);
     }
   } else {
     lines.push("この Space でチャットから使える連携は今はない。連携は Settings › Customize で接続し、接続テストで操作が宣言されると、ここでも使えるようになる。「外部サービスには対応していない」とは答えず、接続すれば使えることを伝える。");

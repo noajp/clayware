@@ -14,7 +14,7 @@ const it8n = await import(new URL('../../supabase/functions/_shared/integrationT
   integrationApprovalFacts: (it: IntegrationToolLike | undefined, call: ToolCall, isWrite: boolean) => Record<string, unknown>;
   approvalDisplayForCall: (tools: Map<string, IntegrationToolLike>, call: ToolCall) => { id: string; integration: string; operation: string; destination: string; detail: string | null; effect: string; critical: string | null; rememberable: boolean; title: string; fields: { label: string; value: string }[]; preview: string | null; askReason: string | null };
   humanizedTitle: (operation: string) => string;
-  integrationPromptSection: (t: { usable: { name: string; kind: string; delegation: string; tools: number }[]; down: { name: string; reason: string }[] }) => string;
+  integrationPromptSection: (t: { usable: { name: string; kind: string; delegation: string; tools: number; lastCheckFailed?: string }[]; down: { name: string; reason: string }[] }) => string;
   integrationPrefix: (name: string, id: string) => string;
   uniqueToolName: (raw: string, taken: Map<string, unknown>) => string;
 };
@@ -261,6 +261,14 @@ describe('integrationPromptSection', () => {
     expect(s).toContain('GitHub');
     expect(s).toContain('承認カード');
     expect(s).toContain('Old API: 接続テストが済んでいない');
+  });
+
+  it('does not call a connection whose last check failed simply connected', () => {
+    const s = it8n.integrationPromptSection({ usable: [{ name: 'Gmail', kind: 'API', delegation: 'ask_each_time', tools: 4, lastCheckFailed: 'auth_failed' }], down: [] });
+    expect(s).toMatch(/- Gmail（[^\n]*前回の確認で失敗している（auth_failed）/);
+    expect(s).toContain('接続し直してもらう必要がある');
+    const ok = it8n.integrationPromptSection({ usable: [{ name: 'Gmail', kind: 'API', delegation: 'ask_each_time', tools: 4 }], down: [] });
+    expect(ok).not.toContain('前回の確認で失敗');
   });
 
   it('with none connected, points at Settings instead of claiming external services are unsupported', () => {

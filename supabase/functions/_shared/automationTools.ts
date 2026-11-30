@@ -1,6 +1,8 @@
 import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { errorMessage, type ToolDef, type ToolResult } from "./boardTools.ts";
 import { describeCron, nextCronRun, parseCron } from "./cron.ts";
+import { parseDefinition } from "./definition.ts";
+import { connectorMatches } from "./connectorNeeds.ts";
 
 // Scheduling work: the Space's schedule automations, made and changed the
 // way the Automation screen makes them, under the same RLS — a member makes
@@ -32,7 +34,7 @@ export const AUTOMATION_READ_TOOLS: ToolDef[] = [
 export const AUTOMATION_WRITE_TOOLS: ToolDef[] = [
   {
     name: "scheduleWork",
-    description: "決まった時刻に繰り返し行う仕事を予定する（毎朝・毎週月曜・毎月1日など）。その時刻になると、Object に Element を作って AI が実行する。実行は予定した人の権限で動く。何をするかは、ハーネス（definitionId。仕事のやり方。連携を使う仕事ならハーネスの「使うコネクタ」に書く）か、手順（steps。箇条書きの文章）で渡す。手順だけのときに connectors に連携の名前を並べると、実行はその連携だけに絞られる（並べなければ Space の連携すべてが対象で、送信などは承認で止まる）。cron は 5 項目（分 時 日 月 曜日）。",
+    description: "決まった時刻に繰り返し行う仕事を予定する（毎朝・毎週月曜・毎月1日など）。その時刻になると、Object に Element を作って AI が実行する。実行は予定した人の権限で動く。何をするかは、ハーネス（definitionId。仕事のやり方。連携を使う仕事ならハーネスの「使うコネクタ」に書く）か、手順（steps。箇条書きの文章）で渡す。手順だけのときに connectors に連携の名前を並べると、実行はその連携だけに絞られる（並べなければ Space の連携すべてが対象で、送信などは承認で止まる）。cron は 5 項目（分 時 日 月 曜日）。答えに connectorWarnings があれば、予定はできているが、その連携は直すまで使えない。必ずそのまま人に伝え、直し方を示す。",
     input_schema: {
       type: "object",
       properties: {
@@ -88,6 +90,37 @@ export function workflowOf(steps: string, connectors: string[]): string {
   const names = connectors.map((c) => c.trim()).filter(Boolean);
   if (names.length) parts.push(`## 使うコネクタ\n${names.map((n) => `- ${n}`).join("\n")}`);
   return parts.join("\n\n");
+}
+
+/** The connection codes a person fixes by connecting again. */
+const RECONNECT_CODES = new Set(["auth_failed", "oauth_expired", "oauth_required", "oauth_scope_missing"]);
+
+export interface ConnectorRow { name: string; preset?: string | null; enabled?: boolean | null; last_test?: { ok?: boolean; code?: string } | null }
+
+/**
+ * Pure. What stands between a schedule and the connectors its work names,
+ * as the Space's connections stand now: a name no connection answers to
+ * (connectorMatches — the run would get no such connector), a connection
+ * turned off, or one whose last check failed (a sign-in that expired
+ * fails every firing until someone connects again). The schedule is still
+ * made — the person can fix the connection before it fires — but they
+ * are told now, not by a failed run next week.
+ */
+export function connectorWarnings(names: readonly string[], rows: readonly ConnectorRow[]): string[] {
+  const out: string[] = [];
+  for (const name of [...new Set(names.map((n) => n.trim()).filter(Boolean))]) {
+    const matched = rows.filter((r) => connectorMatches(r, [name]));
+    if (!matched.length) { out.push(`「${name}」はこの Space に接続されていません。接続するまで、実行はこの連携を使えません。`); continue; }
+    if (matched.every((r) => r.enabled === false)) { out.push(`「${name}」の接続は無効になっています。有効にするまで、実行はこの連携を使えません。`); continue; }
+    const live = matched.filter((r) => r.enabled !== false);
+    if (live.every((r) => r.last_test && r.last_test.ok === false)) {
+      const code = live[0].last_test?.code ?? "";
+      out.push(RECONNECT_CODES.has(code)
+        ? `「${name}」のサインインが切れています（${code}）。最初の実行までに、設定の連携から接続し直してもらう必要があります。`
+        : `「${name}」の接続の確認が失敗しています（${code || "理由不明"}）。最初の実行までに、設定の連携で接続を確かめてもらう必要があります。`);
+    }
+  }
+  return out;
 }
 
 /** Pure. A schedule's cron, checked; with when it next runs and how it reads. */
@@ -156,13 +189,17 @@ export async function runAutomationTool(db: SupabaseClient, name: string, input:
       const steps = typeof input.steps === "string" ? input.steps.trim() : "";
       const connectors = Array.isArray(input.connectors) ? input.connectors.map((c) => String(c ?? "")) : [];
       if (!definitionId && !steps) return { ok: false, error: "definitionId（従うハーネス）か steps（手順）のどちらかを渡してください" };
+      // The connectors a firing will use: the harness's, as the tick reads
+      // them (automations/index.ts), or those named with the steps.
+      let harnessConnectors: string[] = [];
       if (definitionId) {
         if (!UUID.test(definitionId)) return { ok: false, error: "definitionId は UUID で渡してください" };
         // A harness of this Space: another company's Space's harness is not
         // carried into this one (spaceScope.ts).
-        const { data: def } = await db.from("definitions").select("id, name, enabled").eq("id", definitionId).eq("activity_space_id", spaceId).maybeSingle();
+        const { data: def } = await db.from("definitions").select("id, name, enabled, body").eq("id", definitionId).eq("activity_space_id", spaceId).maybeSingle();
         if (!def) return { ok: false, error: "そのハーネスがこの Space に見つからないか、見る権限がありません" };
         if ((def as { enabled?: boolean }).enabled === false) return { ok: false, error: `ハーネス「${(def as { name: string }).name}」は無効化されています` };
+        harnessConnectors = parseDefinition((def as { body?: string | null }).body ?? "").connectors;
       }
 
       const { data, error } = await db.from("automations").insert({
@@ -172,9 +209,18 @@ export async function runAutomationTool(db: SupabaseClient, name: string, input:
         next_run_at: schedule.next.toISOString(),
       }).select(COLUMNS).single();
       if (error) throw error;
+      const named = definitionId ? harnessConnectors : connectors;
+      let warnings: string[] = [];
+      if (named.length) {
+        const { data: rows } = await db.from("integrations").select("name, preset, enabled, last_test").eq("activity_space_id", spaceId);
+        warnings = connectorWarnings(named, (rows ?? []) as ConnectorRow[]);
+      }
       return {
         ok: true,
-        data: { ...data, reads: schedule.reads, nextRunLocal: localTime(schedule.next, timezone), runsAs: "予定した人の権限" },
+        data: {
+          ...data, reads: schedule.reads, nextRunLocal: localTime(schedule.next, timezone), runsAs: "予定した人の権限",
+          ...(warnings.length ? { connectorWarnings: warnings } : {}),
+        },
       };
     }
 

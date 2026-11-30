@@ -10,6 +10,7 @@ const auto = await import(/* @vite-ignore */ SHARED + 'automationTools.ts') as u
   checkedSchedule: (cron: unknown, tz: string, now: Date) => { cron: string; next: Date; reads: string } | { error: string };
   validTimeZone: (raw: unknown) => string | null;
   workflowOf: (steps: string, connectors: string[]) => string;
+  connectorWarnings: (names: string[], rows: { name: string; preset?: string | null; enabled?: boolean | null; last_test?: { ok?: boolean; code?: string } | null }[]) => string[];
 };
 const def = await import(/* @vite-ignore */ SHARED + 'definition.ts') as unknown as {
   parseDefinition: (body: string) => { sections: { procedure: string }; connectors: string[] };
@@ -81,5 +82,22 @@ describe('editing the steps on the screen keeps the connectors', () => {
     expect(def.parseDefinition(kept).connectors).toEqual(['Gmail']);
     expect(def.parseDefinition(kept).sections.procedure).toContain('受信を読む');
     expect(wg.workflowKeepingSections(g, '')).toBe(wg.workflowFromGraph(g));
+  });
+});
+
+describe('a schedule is told when its connectors cannot work', () => {
+  const gmail = { name: 'Gmail', preset: 'gmail', enabled: true, last_test: { ok: false, code: 'auth_failed' } };
+  it('flags an expired sign-in, a missing connection, and a turned-off one', () => {
+    const out = auto.connectorWarnings(['Gmail', 'Slack', 'Drive'], [gmail, { name: 'Drive', enabled: false, last_test: { ok: true } }]);
+    expect(out).toHaveLength(3);
+    expect(out[0]).toContain('サインインが切れています（auth_failed）');
+    expect(out[1]).toContain('「Slack」はこの Space に接続されていません');
+    expect(out[2]).toContain('無効');
+  });
+  it('says nothing for a working connection, matched by name the way a run matches it', () => {
+    expect(auto.connectorWarnings(['gmail'], [{ ...gmail, last_test: { ok: true, code: 'connected' } }])).toEqual([]);
+    expect(auto.connectorWarnings([], [gmail])).toEqual([]);
+    // One working row of two with the name is enough for the run.
+    expect(auto.connectorWarnings(['Gmail'], [gmail, { name: 'Gmail', last_test: { ok: true } }])).toEqual([]);
   });
 });
