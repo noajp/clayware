@@ -60,6 +60,19 @@ describe('validateArgs', () => {
     expect(mod.validateArgs(null, {})).toEqual([]);
   });
 
+  it('a closed schema (additionalProperties: false) names an undeclared key instead of letting it be dropped', () => {
+    const closed = { ...schema, additionalProperties: false };
+    const p = mod.validateArgs(closed, { title: 'x', definition: {} });
+    expect(p.some((x) => x.includes('definition') && x.includes('この引数はありません'))).toBe(true);
+    expect(mod.validateArgs(closed, { title: 'x', count: 2 })).toEqual([]);
+  });
+
+  it('an open schema leaves undeclared keys alone, and a closed nested object judges its own keys', () => {
+    expect(mod.validateArgs(schema, { title: 'x', anything: 1 })).toEqual([]);
+    const closed = { ...schema, properties: { ...schema.properties, nested: { type: 'object', properties: { flag: { type: 'boolean' } }, additionalProperties: false } } };
+    expect(mod.validateArgs(closed, { title: 'x', nested: { flag: true, extra: 1 } }).some((x) => x.includes('nested.extra'))).toBe(true);
+  });
+
   it('the refusal carries the prefix the log files schema violations by', () => {
     const msg = mod.schemaViolationMessage('updateElement', ['title: 必須です']);
     expect(msg.startsWith(events.SCHEMA_VIOLATION_PREFIX)).toBe(true);

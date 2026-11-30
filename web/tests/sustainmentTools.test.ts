@@ -128,6 +128,33 @@ describe('the definition the entry checks', () => {
   });
 });
 
+describe('the nested definition form (DEF-P1-001)', () => {
+  it('flattens the read-back shape, flat keys win, unknown inner keys are refused by name', () => {
+    expect(tools.flattenDefinitionArg({ id: 'x' })).toEqual({ id: 'x' });
+    expect(tools.flattenDefinitionArg({ id: 'x', definition: { intent: 'a', types: [{ key: 't' }] } }))
+      .toEqual({ id: 'x', intent: 'a', types: [{ key: 't' }] });
+    expect(tools.flattenDefinitionArg({ id: 'x', intent: 'flat', definition: { intent: 'nested' } }).intent).toBe('flat');
+    expect(() => tools.flattenDefinitionArg({ definition: { bogus: 1 } })).toThrow(/bogus/);
+    expect(() => tools.flattenDefinitionArg({ definition: 'x' })).toThrow(/オブジェクト/);
+  });
+
+  it('create and update accept the nested form and land its content; an empty nested form is a schema violation, not an unclassed error', async () => {
+    const tables: Tables = { sustainments: [], sustainment_functions: [] };
+    const db = fakeDb(tables);
+    const sus = await run(db, 'createSustainment', { spaceId: SPACE, name: '経費' });
+    const created = await run(db, 'createSustainmentFunction', { sustainmentId: sus.data.id, name: '経費メモ', definition: { intent: '経費を記録する' } });
+    expect(created.ok).toBe(true);
+    expect(created.data.definition.intent).toBe('経費を記録する');
+    const updated = await run(db, 'updateSustainmentFunction', { id: created.data.id, definition: { intent: '経費を締める', types: [{ key: 'expense', kind: 'fact', fields: [{ key: 'amount', type: 'money' }] }] } });
+    expect(updated.ok).toBe(true);
+    expect(updated.data.definition.intent).toBe('経費を締める');
+    expect(updated.data.definition.types).toHaveLength(1);
+    const empty = await run(db, 'updateSustainmentFunction', { id: created.data.id, definition: {} });
+    expect(empty.ok).toBe(false);
+    expect(empty.error).toMatch(/^引数の形式が正しくありません/);
+  });
+});
+
 describe('writing a definition and reading it back, without a browser', () => {
   it('creates a Sustainment and a function, writes the draft, publishes it, and reads the same back', async () => {
     const tables: Tables = { sustainments: [], sustainment_functions: [] };

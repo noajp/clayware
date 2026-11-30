@@ -1364,6 +1364,10 @@
             "type": "object"
           },
           "description": "締め（器が読む）。省略可"
+        },
+        "definition": {
+          "type": "object",
+          "description": "定義書を入れ子で渡す別形（getSustainmentFunction の返り値の形）。中身を展開して受け取る。トップレベルと両方ある場合はトップレベルが優先"
         }
       }
     },
@@ -1461,6 +1465,10 @@
             "type": "object"
           },
           "description": "締めの一覧を丸ごと置き換える"
+        },
+        "definition": {
+          "type": "object",
+          "description": "定義書を入れ子で渡す別形（getSustainmentFunction の返り値の形）。中身を展開して受け取る。トップレベルと両方ある場合はトップレベルが優先"
         }
       }
     },
@@ -1838,7 +1846,7 @@
         },
         "note": {
           "type": "string",
-          "description": "打ち消す理由。確認の流れで待っている主張の却下では必須"
+          "description": "打ち消す理由"
         }
       }
     },
