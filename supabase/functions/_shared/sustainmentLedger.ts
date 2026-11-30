@@ -502,6 +502,18 @@ export function ledgerLookup(rows: readonly LedgerRow[]): Lookup {
   };
 }
 
+/** Pure. The lookup a step's assignee is read through: the record standing
+ *  in a reference's line, only when it is confirmed (as the kernel reads
+ *  it: alcon_internal.sustainment_assignee_user). */
+export function confirmedLookup(rows: readonly LedgerRow[]): Pick<NormContext, "record"> {
+  const { record } = ledgerLookup(rows);
+  const confirmed = new Set(claimViews(rows).filter((v) => v.stage === "confirmed").map((v) => v.id));
+  return { record: (id) => {
+    const r = record?.(id) ?? null;
+    return r && confirmed.has(r.id) ? r : null;
+  } };
+}
+
 /**
  * Pure. The lookup as a claim about to be appended sees the ledger: a rule
  * that reads a whole type counts the other records, so the claim a
@@ -614,11 +626,11 @@ export function stepPeopleText(def: FunctionDefinition, rows: readonly LedgerRow
   if (step.role === "member") who.push("Space のメンバー（viewer を除く）");
   if (step.workers?.length) who.push(`Worker ${step.workers.join(", ")}`);
   if (step.assignee) {
-    const worker = approvalAssignee(def, approval.type, step.assignee, claim.fields, lookup);
+    const worker = approvalAssignee(def, approval.type, step.assignee, claim.fields, confirmedLookup(rows));
     if (worker) {
       named.push(worker);
-      who.push(`この主張の ${step.assignee} が指す Worker ${worker}`);
-    } else who.push(`この主張の ${step.assignee} が指す Worker（いまは誰も指していません）`);
+      who.push(`この主張の ${step.assignee} が指す Worker ${worker}（主張を書いた本人なら除く）`);
+    } else who.push(`この主張の ${step.assignee} が指す Worker（確定済みの記録からは誰も指していません）`);
   }
   const lines = [`段階 ${next}${step.label ? `（${step.label}）` : ""}を確定できるのは：${who.join("・") || "なし"}`];
   for (const d of def.delegations) {
@@ -1416,7 +1428,7 @@ export const LEDGER_WRITE_TOOLS: ToolDef[] = [
   },
   {
     name: "confirmSustainmentRecord",
-    description: "主張を確定する。確定は新しい記録として足され、誰の権限で・いつ・どの道具で（AI として）したかを持つ。型に確認の流れ（定義書の approvals）があれば、その主張が通る段階（条件 when のある段階は、主張の時点の項目で決まり evidence.route に残る）のうち次の段階を確定する。段階の人は role・workers と、assignee（主張の項目から参照をたどった worker の項目。例 emp.tl＝その人の TL）。段階の人でなくても、定義書の委任（delegations）の型の、確定済みで今生きている記録が段階の人からその人に任せていて、確定する日（記録する日。委任の timezone で読む）がその期間の中なら、その人の代わりに確定でき、確定の記録が onBehalfOf（代わりにした人）と delegation（委任の記録の id）を持つ。段階で断られたときは、通る段階と条件の結果、次の段階を確定できる人と、その人たちからの委任とその期間も返す。AI が確定できるのは ai: true の段階で、接続した本人がその段階を確定できる人のときだけ。主張が規範どおりで確信があるときに使う。それ以外の段階は確定する人の Inbox に確認待ちが出ているので、その人が画面で確定する。打ち消された主張と、確定済みの主張は確定できない。",
+    description: "主張を確定する。確定は新しい記録として足され、誰の権限で・いつ・どの道具で（AI として）したかを持つ。型に確認の流れ（定義書の approvals）があれば、その主張が通る段階（条件 when のある段階は、主張の時点の項目で決まり evidence.route に残る）のうち次の段階を確定する。段階の人は role・workers と、assignee（主張の項目から、確定済みで今生きている記録への参照をたどった worker の項目。例 emp.tl＝その人の TL。主張を書いた本人は除く）。段階の人でなくても、定義書の委任（delegations）の型の、確定済みで今生きている記録が段階の人からその人に任せていて、確定する日（記録する日。委任の timezone で読む）がその期間の中なら、その人の代わりに確定でき、確定の記録が onBehalfOf（代わりにした人）と delegation（委任の記録の id）を持つ。段階で断られたときは、通る段階と条件の結果、次の段階を確定できる人と、その人たちからの委任とその期間も返す。AI が確定できるのは ai: true の段階で、接続した本人がその段階を確定できる人のときだけ。主張が規範どおりで確信があるときに使う。それ以外の段階は確定する人の Inbox に確認待ちが出ているので、その人が画面で確定する。打ち消された主張と、確定済みの主張は確定できない。",
     input_schema: {
       type: "object",
       properties: { id: { type: "string", description: "主張の UUID" }, note: { type: "string", description: "確定の根拠" } },

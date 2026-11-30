@@ -5,9 +5,11 @@
 --    claim (`assignee`: a path through the claim's references to a worker
 --    field, `employee.team_lead`). When the step is confirmed, the kernel
 --    follows each reference to the record now standing in its line (as the
---    ledger's lookup does: ledgerLookup in sustainmentLedger.ts), reads the
---    Worker id at the end and takes that Worker's person in the Space. The
---    step's people are its role and Workers (20270206090000) and that one.
+--    ledger's lookup does: ledgerLookup in sustainmentLedger.ts), which must
+--    be confirmed, reads the Worker id at the end and takes that Worker's
+--    person in the Space. The step's people are its role and Workers
+--    (20270206090000) and that one, unless it is whoever stated the claim:
+--    the claim's fields are their word, so they never name its checker.
 -- 2. A definition may declare delegations: records of a type saying who
 --    hands over (`from`), to whom (`to`) and for which days (`valid_from`
 --    to `valid_to`). A confirmation from someone the step does not name
@@ -183,8 +185,13 @@ begin
           if coalesce(v_fields->>v_parts[i], '') !~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' then return null; end if;
           v_id := alcon_internal.sustainment_standing((v_fields->>v_parts[i])::uuid);
           v_next := null;
+          -- Only a confirmed record names anyone: an unconfirmed one (or an
+          -- unconfirmed restatement standing over a confirmed one) is only
+          -- someone's claim about who decides.
           select r.fields into v_next from public.sustainment_records r
-           where r.id = v_id and r.function_id = p_function and r.type_key = v_field->>'ref';
+           where r.id = v_id and r.function_id = p_function and r.type_key = v_field->>'ref'
+             and exists (select 1 from public.sustainment_records c
+                          where c.target_id = r.id and c.action = 'confirm' and c.final is not false);
           v_fields := v_next;
           v_type := v_field->>'ref';
         end if;
@@ -199,10 +206,12 @@ begin
   execute 'revoke all on function alcon_internal.sustainment_assignee_user(uuid, uuid, jsonb, text, jsonb, text) from public';
 
   -- The people who confirm a step of one claim: its role and Workers, and
-  -- the person its assignee names for that claim.
+  -- the person its assignee names for that claim, unless that is whoever
+  -- stated the claim (p_claimant): the claim's own fields are the
+  -- claimant's word, so they never name the claimant as its checker.
   execute $sql$
     create or replace function alcon_internal.sustainment_claim_step_people(
-      p_function uuid, p_space uuid, p_definition jsonb, p_type text, p_fields jsonb, p_step jsonb)
+      p_function uuid, p_space uuid, p_definition jsonb, p_type text, p_fields jsonb, p_step jsonb, p_claimant uuid)
     returns setof uuid language sql stable security definer set search_path = public as $f$
       select p.user_id from alcon_internal.sustainment_step_people(p_space, p_step) as p(user_id)
       union
@@ -210,9 +219,10 @@ begin
         select alcon_internal.sustainment_assignee_user(p_function, p_space, p_definition, p_type, p_fields, p_step->>'assignee') as user_id
       ) as a
        where jsonb_typeof(p_step->'assignee') = 'string' and a.user_id is not null
+         and a.user_id is distinct from p_claimant
     $f$
   $sql$;
-  execute 'revoke all on function alcon_internal.sustainment_claim_step_people(uuid, uuid, jsonb, text, jsonb, jsonb) from public';
+  execute 'revoke all on function alcon_internal.sustainment_claim_step_people(uuid, uuid, jsonb, text, jsonb, jsonb, uuid) from public';
 
   -- 2. The hand-overs of the definition's delegations that let someone
   -- confirm in the place of one of p_people at p_at: confirmed, standing
@@ -271,12 +281,14 @@ begin
       v_target_type text;
       v_target_route smallint[];
       v_target_fields jsonb;
+      v_target_by uuid;
       v_approval jsonb;
       v_route smallint[];
       v_last integer;
       v_next integer;
       v_step jsonb;
       v_people uuid[];
+      v_done uuid[];
       v_hand_over uuid;
       v_for uuid;
     begin
@@ -298,8 +310,8 @@ begin
       new.delegation_id := null;
 
       if new.target_id is not null then
-        select r.id, r.function_id, r.action, r.type_key, r.route, r.fields
-          into v_target_id, v_target_function, v_target_action, v_target_type, v_target_route, v_target_fields
+        select r.id, r.function_id, r.action, r.type_key, r.route, r.fields, r.recorded_by
+          into v_target_id, v_target_function, v_target_action, v_target_type, v_target_route, v_target_fields, v_target_by
           from public.sustainment_records r where r.id = new.target_id for update;
         if v_target_id is null or v_target_function <> new.function_id or v_target_action <> 'assert' then
           raise exception 'The target is not a claim of this function.' using errcode = '23514';
@@ -386,12 +398,18 @@ begin
                 using errcode = '42501';
             end if;
             v_people := array(select p.user_id from alcon_internal.sustainment_claim_step_people(
-              v_fn.id, v_fn.activity_space_id, v_fn.definition, v_target_type, v_target_fields, v_step) as p(user_id)
+              v_fn.id, v_fn.activity_space_id, v_fn.definition, v_target_type, v_target_fields, v_step, v_target_by) as p(user_id)
               where p.user_id is not null);
+            -- Whoever confirmed an earlier step, or had one confirmed in
+            -- their place, takes no later one; nor does anyone in their place.
+            v_done := array(select u.user_id from public.sustainment_records r,
+                                   lateral (values (r.recorded_by), (r.on_behalf_of)) as u(user_id)
+                             where r.target_id = new.target_id and r.action = 'confirm' and u.user_id is not null);
             -- coalesce: a comparison that comes out null is no match, never a pass.
             if not coalesce(new.recorded_by = any(v_people), false) then
               select h.delegation_id, h.on_behalf_of into v_hand_over, v_for
-                from alcon_internal.sustainment_hand_overs(v_fn.id, v_fn.activity_space_id, v_fn.definition, v_people, new.recorded_by, new.recorded_at) as h
+                from alcon_internal.sustainment_hand_overs(v_fn.id, v_fn.activity_space_id, v_fn.definition,
+                       array(select x from unnest(v_people) as x where not (x = any(v_done))), new.recorded_by, new.recorded_at) as h
                limit 1;
               if v_hand_over is null then
                 raise exception 'You are not one of the people who confirm step % of approval "%".', v_next, v_approval->>'key'
@@ -403,12 +421,7 @@ begin
             -- Steps are there so that more than one person looks; an AI
             -- confirms on someone's authority and a hand-over in someone's
             -- place, so each counts as both people.
-            if exists (
-              select 1 from public.sustainment_records r
-               where r.target_id = new.target_id and r.action = 'confirm'
-                 and (r.recorded_by in (new.recorded_by, new.on_behalf_of)
-                      or r.on_behalf_of in (new.recorded_by, new.on_behalf_of))
-            ) then
+            if coalesce(new.recorded_by = any(v_done), false) or coalesce(new.on_behalf_of = any(v_done), false) then
               raise exception 'You confirmed an earlier step of this claim; step % of approval "%" is someone else''s.', v_next, v_approval->>'key'
                 using errcode = '42501';
             end if;
@@ -432,6 +445,8 @@ begin
       v_type_key text;
       v_claim_route smallint[];
       v_claim_fields jsonb;
+      v_claim_by uuid;
+      v_done uuid[];
       v_approval jsonb;
       v_route smallint[];
       v_after integer;
@@ -454,10 +469,11 @@ begin
         v_type_key := new.type_key;
         v_claim_route := new.route;
         v_claim_fields := new.fields;
+        v_claim_by := new.recorded_by;
         v_after := 0;
       elsif new.action = 'confirm' and new.final is false then
         v_claim := new.target_id;
-        select r.type_key, r.route, r.fields into v_type_key, v_claim_route, v_claim_fields
+        select r.type_key, r.route, r.fields, r.recorded_by into v_type_key, v_claim_route, v_claim_fields, v_claim_by
           from public.sustainment_records r where r.id = new.target_id;
         v_after := new.step;
       else
@@ -483,9 +499,14 @@ begin
         v_fn.sustainment_name, v_fn.name, v_at, array_length(v_route, 1),
         case when nullif(v_step->>'label', '') is not null then '：' || (v_step->>'label') else '' end), 1000);
 
+      -- Whoever confirmed an earlier step, or had one confirmed in their
+      -- place, is not asked, and neither is anyone in their place.
+      v_done := array(select u.user_id from public.sustainment_records r,
+                             lateral (values (r.recorded_by), (r.on_behalf_of)) as u(user_id)
+                       where r.target_id = v_claim and r.action = 'confirm' and u.user_id is not null);
       v_people := array(select p.user_id from alcon_internal.sustainment_claim_step_people(
-        new.function_id, new.activity_space_id, v_fn.definition, v_type_key, v_claim_fields, v_step) as p(user_id)
-        where p.user_id is not null);
+        new.function_id, new.activity_space_id, v_fn.definition, v_type_key, v_claim_fields, v_step, v_claim_by) as p(user_id)
+        where p.user_id is not null and not (p.user_id = any(v_done)));
 
       -- A person is not asked about a claim they just stated themselves;
       -- what an AI or an intake brought in is asked of everyone the step names.
@@ -499,10 +520,7 @@ begin
         ) as p
        where p.user_id is not null
          and not (new.action = 'assert' and new.source = 'person' and p.user_id is not distinct from new.recorded_by)
-         -- Whoever confirmed an earlier step, or had one confirmed for them, cannot confirm this one.
-         and not exists (select 1 from public.sustainment_records r
-                          where r.target_id = v_claim and r.action = 'confirm'
-                            and (r.recorded_by = p.user_id or r.on_behalf_of = p.user_id));
+         and not (p.user_id = any(v_done));
       return null;
     end
     $f$

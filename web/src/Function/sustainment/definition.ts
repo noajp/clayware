@@ -604,11 +604,13 @@ export function assigneePath(def: FunctionDefinition, typeKey: string, path: str
 
 /**
  * Pure. The Worker a step's assignee names for a claim with these fields:
- * each reference followed to the record now standing in its line (as
- * `lookup.record` reads the ledger), then the worker field's id. null when
- * a reference or the field is empty, or a record cannot be read. The
- * kernel works it out the same way when the step is confirmed
- * (alcon_internal.sustainment_assignee_user).
+ * each reference followed to the record `lookup.record` gives for it, then
+ * the worker field's id. null when a reference or the field is empty, or a
+ * record cannot be read. The kernel works it out when the step is
+ * confirmed (alcon_internal.sustainment_assignee_user) from the record now
+ * standing in each reference's line, only when that record is confirmed,
+ * and never names whoever stated the claim; a lookup that gives only
+ * confirmed standing records reads it the same way (confirmedLookup).
  */
 export function approvalAssignee(def: FunctionDefinition, typeKey: string, path: string, fields: Record<string, unknown>, lookup: Pick<NormContext, 'record'>): string | null {
   const read = assigneePath(def, typeKey, path);

@@ -102,10 +102,24 @@ describe('a step’s assignee and the definition’s delegations', () => {
     expect(approvalAssignee(def, 'delegation', 'from_tl', { from_tl: 'T01' }, lookup)).toBeNull();
   });
 
+  it('names nobody through a record that is not confirmed, as the kernel reads it', () => {
+    seq = 0;
+    const rows = [
+      row({ id: 'e104', type_key: 'employee', fields: { code: 'E104', tl: T01, manager: M01 } }),
+      row({ id: 'c0', action: 'confirm', target_id: 'e104', step: 1, final: true }),
+    ];
+    expect(approvalAssignee(def, 'ot_request', 'emp.tl', { emp: 'e104' }, ledger.confirmedLookup(rows))).toBe(T01);
+    // Someone restates E104 with themselves as TL, and does not get it confirmed.
+    rows.push(row({ id: 'e104b', type_key: 'employee', target_id: 'e104', fields: { code: 'E104', tl: T02, manager: M01 } }));
+    expect(approvalAssignee(def, 'ot_request', 'emp.tl', { emp: 'e104' }, ledger.ledgerLookup(rows))).toBe(T02);
+    expect(approvalAssignee(def, 'ot_request', 'emp.tl', { emp: 'e104' }, ledger.confirmedLookup(rows))).toBeNull();
+  });
+
   it('says who may confirm the next step, and the hand-overs from them with their days', () => {
     seq = 0;
     const rows = [
       row({ id: 'e104', type_key: 'employee', fields: { code: 'E104', tl: T01, manager: M01 } }),
+      row({ id: 'c0', action: 'confirm', target_id: 'e104', step: 1, final: true }),
       row({ id: 'q3', type_key: 'ot_request', fields: { emp: 'e104', hours: '2.5' }, route: [1, 2] }),
       row({ id: 'd1', type_key: 'delegation', fields: { from_tl: T01, to_tl: T02, valid_from: '2026-11-19', valid_to: '2026-11-20' } }),
       row({ id: 'c1', action: 'confirm', target_id: 'd1', step: 1, final: true }),
@@ -114,7 +128,7 @@ describe('a step’s assignee and the definition’s delegations', () => {
     ];
     // 2026-11-20 20:00 UTC is already 11-21 in India.
     const late = ledger.stepPeopleText(def, rows, 'q3', new Date('2026-11-20T20:00:00Z'));
-    expect(late).toContain(`段階 1（TL）を確定できるのは：この主張の emp.tl が指す Worker ${T01}`);
+    expect(late).toContain(`段階 1（TL）を確定できるのは：この主張の emp.tl が指す Worker ${T01}（主張を書いた本人なら除く）`);
     expect(late).toContain(`委任「TL の不在」（記録 d1）：Worker ${T02} が Worker ${T01} の代わりに 2026-11-19〜2026-11-20 に確定できる。今日（2026-11-21、Asia/Kolkata）は期間の外`);
     expect(late).not.toContain('d2');
     expect(ledger.stepPeopleText(def, rows, 'q3', new Date('2026-11-19T12:00:00Z'))).toContain('今日（2026-11-19、Asia/Kolkata）は期間の中');
@@ -138,6 +152,10 @@ describe('a step’s assignee and the definition’s delegations', () => {
   it('the kernel sets whom a confirmation was made for, and reads the assignee and hand-overs itself', () => {
     const sql = readFileSync(new URL('../../supabase/migrations/20270211090000_sustainment_step_assignees.sql', import.meta.url), 'utf8');
     expect(sql).toContain('new.on_behalf_of := null;');
+    // The claimant never checks their own claim through its assignee, and
+    // only confirmed records name anyone.
+    expect(sql).toContain('a.user_id is distinct from p_claimant');
+    expect(sql).toMatch(/r\.type_key = v_field->>'ref'\s+and exists \(select 1 from public\.sustainment_records c/);
     expect(sql).toContain('alcon_internal.sustainment_claim_step_people(');
     expect(sql).toContain('alcon_internal.sustainment_hand_overs(');
     expect(sql).toMatch(/to_regclass\('public\.sustainment_records'\) is null/);
