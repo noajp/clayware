@@ -1008,7 +1008,8 @@ export function confirmationCheck(def: FunctionDefinition, rows: readonly Ledger
 /** A check as the kernel keeps it (alcon_internal.sustainment_rechecks). */
 export interface RecheckRow {
   claim: string; seq: number; publishedAt: string | null; rules: string[];
-  broken: { rule: string; version: number; label?: string }[];
+  /** The holding rules broken, and those that could not be worked out (unevaluated). */
+  broken: { rule: string; version: number; label?: string; unevaluated?: true }[];
   /** The steps the claim's fields now send it through; null for every step. */
   route: number[] | null;
   checkedBy: string | null;
@@ -1018,7 +1019,12 @@ export interface RecheckRow {
 export function recheckRow(c: ConfirmationCheck, publishedAt: string | null, checkedBy: string | null): RecheckRow {
   return {
     claim: c.id, seq: c.seq, publishedAt, rules: c.rules,
-    broken: c.broken.map((b) => ({ rule: b.rule, version: b.version, ...(b.label ? { label: b.label } : {}) })),
+    // A rule that could not be worked out holds the confirmation too: the
+    // kernel reads only `broken`, so it goes there, marked.
+    broken: [
+      ...c.broken.map((b) => ({ rule: b.rule, version: b.version, ...(b.label ? { label: b.label } : {}) })),
+      ...c.unevaluated.map((u) => ({ rule: u.rule, version: u.version, unevaluated: true })),
+    ],
     route: c.route ? c.route.steps : null, checkedBy,
   };
 }

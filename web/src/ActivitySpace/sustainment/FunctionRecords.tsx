@@ -135,6 +135,7 @@ export function refusalKey(error: unknown): string {
   const message = e.message ?? '';
   if (e.code === '23505' || /already confirmed/.test(message)) return 'Someone already confirmed or cancelled this record.';
   if (/has been reversed/.test(message)) return 'This record was already cancelled.';
+  if (/could not be checked against the rules that hold/.test(message)) return 'This record could not be checked against the rules that hold its confirmation: {reason}';
   if (/breaks a rule that holds its confirmation/.test(message)) {
     return refusalVars(error).rules
       ? 'This record breaks “{rules}”, a rule that holds its confirmation, so nobody can confirm it until the rule is kept.'
@@ -149,10 +150,14 @@ export function refusalKey(error: unknown): string {
 }
 
 /** Pure. What a refusal's sentence names: the rules that hold a
- *  confirmation, as the server's check named them. */
+ *  confirmation, as the server's check named them, or why it could not
+ *  check the record (in the server's words). */
 export function refusalVars(error: unknown): Record<string, string> {
-  const rules = (error as { rules?: unknown } | null)?.rules;
-  return typeof rules === 'string' && rules ? { rules } : {};
+  const { rules, reason } = (error ?? {}) as { rules?: unknown; reason?: unknown };
+  return {
+    ...(typeof rules === 'string' && rules ? { rules } : {}),
+    ...(typeof reason === 'string' && reason ? { reason } : {}),
+  };
 }
 
 /** Pure. The type a record is read with: its definition's, or — for a type

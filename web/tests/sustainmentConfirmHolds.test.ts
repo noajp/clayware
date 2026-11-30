@@ -327,6 +327,14 @@ describe('S003: a quantity overrun waits for a credit note', () => {
 });
 
 describe('the check, pure', () => {
+  it('records a holding rule it could not work out as holding, so the kernel refuses it too', () => {
+    const c = { id: 'c', type: 't', rules: ['a', 'b'], seq: 7, confirmable: false, broken: [], unevaluated: [{ id: 'c', type: 't', rule: 'b', version: 2, reason: 'no field' }] };
+    expect(ledger.recheckRow(c, PUBLISHED, ME).broken).toEqual([{ rule: 'b', version: 2, unevaluated: true }]);
+    const reason = Object.assign(new Error('The claim could not be checked against the rules that hold its confirmation.'), { reason: '言い直されています' });
+    expect(SUSTAINMENT_TRANSLATIONS.ja[refusalKey(reason)]).toContain('{reason}');
+    expect(refusalVars(reason)).toEqual({ reason: '言い直されています' });
+  });
+
   it('is null for a type nothing holds, and for what is not a claim', async () => {
     const k = await s003();
     const d = def.readDefinition(raw);

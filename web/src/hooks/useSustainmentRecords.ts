@@ -66,8 +66,9 @@ export function useSustainmentRecords(functionId: string | null, enabled = true)
       // records the check (clayware-api checkSustainmentConfirmation),
       // which the database reads; nothing the page sends counts. A record
       // that came in between makes it check once more.
-      for (let attempt = 0; error && action === 'confirm' && NOT_RECHECKED.test(error.message ?? '') && attempt < 3; attempt++) {
+      for (let attempt = 0; error && action === 'confirm' && HELD.test(error.message ?? '') && attempt < 3; attempt++) {
         const check = await confirmationCheck(id);
+        if (check.reason) throw Object.assign(new Error('The claim could not be checked against the rules that hold its confirmation.'), { reason: check.reason });
         if (!check.confirmable) throw Object.assign(new Error('The claim breaks a rule that holds its confirmation.'), { rules: check.rules });
         ({ error } = await append());
       }
@@ -118,13 +119,16 @@ export function useSustainmentRecords(functionId: string | null, enabled = true)
   };
 }
 
-/** The database's refusal of a confirmation not worked out again against
- *  the ledger it goes into (…_sustainment_confirm_holds.sql). */
-const NOT_RECHECKED = /not checked against the rules that hold/;
+/** The database's refusals of a confirmation held by a rule
+ *  (…_sustainment_confirm_holds.sql): not worked out again against the
+ *  ledger it goes into, or a check that says a rule is broken. Either way
+ *  the server checks it again, which also names the rule. */
+const HELD = /not checked against the rules that hold|breaks a rule that holds/;
 
 /** The server's check of a claim against the rules that hold its
- *  confirmation; `rules` names the ones it breaks or could not work out. */
-async function confirmationCheck(id: string): Promise<{ confirmable: boolean; rules: string }> {
+ *  confirmation; `rules` names the ones it breaks or could not work out,
+ *  `reason` says why the claim could not be worked out again at all. */
+async function confirmationCheck(id: string): Promise<{ confirmable: boolean; rules: string; reason?: string }> {
   const { data: auth } = await supabase.auth.getSession();
   const token = auth.session?.access_token;
   if (!token) throw new Error('Sign in again to confirm.');
@@ -132,10 +136,10 @@ async function confirmationCheck(id: string): Promise<{ confirmable: boolean; ru
     headers: { Authorization: `Bearer ${token}`, 'X-Clayware-Client': 'Clayware' },
   });
   type Named = { rule?: string; label?: string };
-  const body = (await res.json().catch(() => null)) as { data?: { confirmable?: boolean; broken?: Named[]; unevaluated?: Named[] }; error?: { message?: string } } | null;
+  const body = (await res.json().catch(() => null)) as { data?: { confirmable?: boolean; reason?: string; broken?: Named[]; unevaluated?: Named[] }; error?: { message?: string } } | null;
   if (!res.ok || !body?.data) throw new Error(body?.error?.message ?? `HTTP ${res.status}`);
   const named = [...(body.data.broken ?? []), ...(body.data.unevaluated ?? [])].map((r) => r.label || r.rule).filter(Boolean);
-  return { confirmable: body.data.confirmable === true, rules: [...new Set(named)].join(', ') };
+  return { confirmable: body.data.confirmable === true, rules: [...new Set(named)].join(', '), ...(body.data.reason ? { reason: body.data.reason } : {}) };
 }
 
 /** A request body of base64 grows by a third; the function gateway takes
