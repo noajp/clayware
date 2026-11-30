@@ -6,6 +6,7 @@ import {
   Folder as FolderIcon,
   FolderInput,
   FolderPlus,
+  MessageCircle,
   MoreHorizontal,
   Pencil,
   Pin,
@@ -46,8 +47,11 @@ const DRAG_SESSION_TYPE = 'application/x-clayware-ai-session';
  */
 export function AiSidebar({ onOpen }: { onOpen: () => void }) {
   const { t } = useI18n();
-  const { library, sessionId, draftFolderId, openSession, newConversation } = useCopilotConversation();
-  const { folders, sessions } = library;
+  const { library, sessionId, draftFolderId, openSession, newConversation, mainId, openMain } = useCopilotConversation();
+  const { folders } = library;
+  // The Main chat has its own fixed row: never in a folder, pinned or the
+  // list of conversations.
+  const sessions = library.sessions.filter((s) => !s.is_main);
   const [renaming, setRenaming] = useState<string | null>(null);
   const [closed, setClosed] = useState<ReadonlySet<string>>(new Set());
   const pins = usePinned('ai');
@@ -73,6 +77,7 @@ export function AiSidebar({ onOpen }: { onOpen: () => void }) {
     onOpen();
   };
   const open = (id: string) => { void openSession(id); onOpen(); };
+  const openMainChat = () => { void openMain(); onOpen(); };
   const addFolder = async () => {
     setClosed((prev) => {
       if (!prev.has(FOLDERS)) return prev;
@@ -256,7 +261,14 @@ export function AiSidebar({ onOpen }: { onOpen: () => void }) {
   return (
     <Panel label={t('Clay')}>
       <PanelBody>
-        {/* No title row: the list starts with the way to a new conversation. */}
+        {/* No title row: the list starts with the Main chat, the one
+            conversation that always stays, then the way to a new one. */}
+        <SidebarRow
+          active={mainId !== null && sessionId === mainId}
+          icon={<MessageCircle size={15} />}
+          label={t('Main chat')}
+          onClick={openMainChat}
+        />
         <SidebarRow
           active={onFreshRootChat}
           icon={<Plus size={15} />}

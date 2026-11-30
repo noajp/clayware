@@ -21,6 +21,9 @@ async function fetchClayRequests(userId: string, spaceId: string | null): Promis
   let runQuery = supabase.from('agent_runs').select(RUN_COLUMNS)
     .eq('triggered_by', userId)
     .neq('mode', 'heartbeat')
+    // A chat run whose conversation was deleted (its link set to null when
+    // the conversation went) is gone with it: the Inbox does not bring it back.
+    .or('mode.neq.copilot,ai_session_id.not.is.null')
     .gte('created_at', since)
     .order('created_at', { ascending: false })
     .limit(MAX_RUNS);

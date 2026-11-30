@@ -1431,6 +1431,7 @@ const APP_MESSAGES: Record<string, Row> = {
   'Could not check the Space for Domains. Try again.': ['Space の Domain を確かめられませんでした。もう一度お試しください。', 'Space의 Domain을 확인하지 못했습니다. 다시 시도하세요.', 'Impossible de vérifier les Domains du Space. Réessayez.', 'No se pudieron comprobar los Domains del Space. Inténtalo de nuevo.'],
   'Delete Space "{name}"? This can\'t be undone.': ['Space「{name}」を削除しますか？元に戻せません。', 'Space “{name}”을(를) 삭제할까요? 되돌릴 수 없습니다.', 'Supprimer le Space « {name} » ? Action irréversible.', '¿Eliminar el Space «{name}»? No se puede deshacer.'],
   'Folder: {name}': ['フォルダ：{name}', '폴더: {name}', 'Dossier : {name}', 'Carpeta: {name}'],
+  'Main chat': ['メインチャット', '메인 채팅', 'Discussion principale', 'Chat principal'],
   'Search folders': ['フォルダを検索', '폴더 검색', 'Rechercher des dossiers', 'Buscar carpetas'],
   'Nothing on this day.': ['この日の予定はありません。', '이 날에는 일정이 없습니다.', 'Rien ce jour-là.', 'Nada este día.'],
   'Back to Inbox': ['Inbox に戻る', 'Inbox로 돌아가기', 'Retour à la boîte de réception', 'Volver a la bandeja de entrada'],
