@@ -229,5 +229,5 @@ export function say(text: Text, locale: string): string {
 export function definitionFromTemplate(tpl: FunctionTemplate, locale: string): FunctionDefinition {
   const sections = emptySections();
   for (const s of DEFINITION_SECTIONS) sections[s] = (tpl.sections[s] ?? []).map((line) => say(line, locale));
-  return { contract: DEFINITION_CONTRACT, intent: say(tpl.intent, locale), sections, types: [], norms: [], intakes: [], approvals: [], matches: [], views: [], closings: [] };
+  return { contract: DEFINITION_CONTRACT, intent: say(tpl.intent, locale), sections, types: [], norms: [], intakes: [], approvals: [], matches: [], allocations: [], views: [], closings: [] };
 }

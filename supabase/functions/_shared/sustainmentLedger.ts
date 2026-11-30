@@ -1,9 +1,9 @@
 import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { errorMessage, type BoardActor, type ToolDef, type ToolResult } from "./boardTools.ts";
 import {
-  approvalOf, approvalRoute, claimReadsRecords, evaluateNorms, isMatchSide, keptToView, matchProblems, projectMatches, quantityUnit, readDefinition, referenceProblems, rulesReadRecords,
+  allocate, allocationAddsUp, allocationsOf, approvalOf, approvalRoute, claimReadsRecords, evaluateNorms, isMatchSide, keptToView, matchProblems, projectMatches, quantityUnit, readDefinition, referenceProblems, rulesReadRecords,
   sameStored, sideProblems, totalsOf, unitColumnOf, viewRows,
-  type ApprovalRoute, type ClaimProblem, type FieldDef, type FunctionDefinition, type IntakeDef, type NormContext, type NormOutcome, type TypeDef, type ViewOptions, type ViewRecord, type ViewResult,
+  type Allocated, type ApprovalRoute, type ClaimProblem, type FieldDef, type FunctionDefinition, type IntakeDef, type NormContext, type NormOutcome, type TypeDef, type ViewOptions, type ViewRecord, type ViewResult,
 } from "./sustainmentDefinition.ts";
 
 // The Sustainment ledger's entry (PRODUCT.md §9.3, §9.4): reading a
@@ -616,10 +616,12 @@ type Lookup = Pick<NormContext, "record" | "records">;
  * corrected reads the correction — and the current records of a type.
  * Each carries its stage as `rows` have it, so `confirmed(…)` counts only
  * the records confirmed in them (with rows up to a day, those confirmed by
- * the end of it).
+ * the end of it). With the definition, the lines the claims' allocations
+ * keep are records of their type too (allocatedViews).
  */
-export function ledgerLookup(rows: readonly LedgerRow[]): Lookup {
-  const views = claimViews(rows);
+export function ledgerLookup(rows: readonly LedgerRow[], def?: FunctionDefinition): Lookup {
+  const claims = claimViews(rows);
+  const views = def ? [...claims, ...allocatedViews(def, claims)] : claims;
   const byId = new Map(views.map((v) => [v.id, v]));
   return {
     record: (id) => {
@@ -661,7 +663,8 @@ export function lookupAround(
   return {
     record,
     records: (type) => [
-      ...records(type).filter((r) => !out.has(r.id)),
+      // The lines of a record left behind go with it.
+      ...records(type).filter((r) => !out.has(r.id) && !out.has(splitOf(r.id)?.id ?? "")),
       ...alongside.filter((r) => r.type === type && r.id !== opts.self).map((r) => ({ id: r.id, fields: r.fields, stage: "claim" })),
     ],
   };
@@ -688,6 +691,8 @@ export interface RulesResult {
   /** The steps of its type's approval the claim goes through, absent when
    *  no step has a condition (approvalRoute). */
   route?: ApprovalRoute;
+  /** The claim split into lines by its type's allocations (allocateClaim). */
+  allocations?: StoredAllocation[];
   /** The seq of the last record read to check the claim (0 for an empty
    *  ledger), absent when checking it read none. The append passes it on,
    *  so a record that came in since makes the kernel refuse (MOVED). */
@@ -698,8 +703,11 @@ export interface RulesResult {
  *  evidence (what the rules made of it, which steps it goes through and
  *  why) on top of `evidence`, and the route's steps, which the kernel holds
  *  each confirmation to. */
-export function claimExtras(ruled: Pick<RulesResult, "norms" | "route">, evidence?: Record<string, unknown>): Pick<NewRecord, "evidence" | "route"> {
-  const ev = { ...(evidence ?? {}), ...(ruled.norms ? { norms: ruled.norms } : {}), ...(ruled.route ? { route: ruled.route } : {}) };
+export function claimExtras(ruled: Pick<RulesResult, "norms" | "route" | "allocations">, evidence?: Record<string, unknown>): Pick<NewRecord, "evidence" | "route"> {
+  const ev = {
+    ...(evidence ?? {}), ...(ruled.norms ? { norms: ruled.norms } : {}), ...(ruled.route ? { route: ruled.route } : {}),
+    ...(ruled.allocations?.length ? { allocations: ruled.allocations } : {}),
+  };
   return { ...(Object.keys(ev).length ? { evidence: ev } : {}), ...(ruled.route ? { route: ruled.route.steps } : {}) };
 }
 
@@ -795,6 +803,154 @@ export function applyRules(def: FunctionDefinition, type: TypeDef, fields: Recor
   };
 }
 
+// ── Allocations ─────────────────────────────────────────────────────────────
+
+/** One allocation as a claim's evidence keeps it: the lines, each with what
+ *  the rules of the lines' type made of it. */
+export interface StoredAllocation extends Omit<Allocated, "lines"> {
+  lines: { fields: Record<string, unknown>; norms?: RulesEvidence }[];
+}
+
+/** What a line's reference to the record it splits stands for while the
+ *  record is not in the ledger yet. */
+const SPLITTING = "allocation:record";
+
+/** Lines given by hand, allocation key → each line's fields (recordFields of
+ *  the lines' type, without the reference to the record). */
+export type GivenLines = Record<string, Record<string, unknown>[]>;
+
+/**
+ * Pure. A claim of `type` (its fields as the rules filled them) split by
+ * each allocation of the type (allocate), with the rules of the lines' type
+ * applied to each line on the claim's day: a line reads the record it
+ * splits through the allocation's reference, and the other lines of the
+ * same split as records of the lines' type. A split the kernel cannot make
+ * (the parts do not add up, the expression cannot be worked out), a line
+ * breaking a refusing rule and a line's reference that does not fit come
+ * back as problems, and then nothing is taken in.
+ */
+export function allocateClaim(
+  def: FunctionDefinition, type: TypeDef, fields: Record<string, unknown>, day: string, lookup: Lookup = {}, given: GivenLines = {},
+): { allocations: StoredAllocation[]; problems: string[] } {
+  const allocations: StoredAllocation[] = [];
+  const problems: string[] = [];
+  const own = allocationsOf(def, type.key);
+  for (const key of Object.keys(given)) {
+    if (!own.some((a) => a.key === key)) problems.push(`配分「${key}」は型「${type.key}」の配分ではありません。配分: ${own.map((a) => a.key).join(", ") || "なし"}`);
+  }
+  for (const a of own) {
+    const name = `配分「${a.label ?? a.key}」`;
+    const out = allocate(def, a, fields, { day, ...lookup }, given[a.key]);
+    if (!out.ok) {
+      problems.push(`${name}で分けられません：${out.reason}`);
+      continue;
+    }
+    const to = def.types.find((t) => t.key === a.to)!;
+    const lines = out.allocated.lines;
+    const ids = lines.map((_, i) => `${SPLITTING}:${a.key}:${i + 1}`);
+    const stored: StoredAllocation["lines"] = [];
+    lines.forEach((line, i) => {
+      const lineLookup: Lookup = {
+        record: (id) => (id === SPLITTING ? { type: type.key, id, fields } : lookup.record?.(id) ?? null),
+        ...(lookup.records ? {
+          records: (t: string) => [
+            ...lookup.records!(t),
+            ...(t === a.to ? lines.flatMap((l, j) => (j === i ? [] : [{ id: ids[j], fields: l, stage: "claim" }])) : []),
+          ],
+        } : {}),
+      };
+      const withRef = a.ref ? { ...line, [a.ref]: SPLITTING } : line;
+      const ruled = applyRules(def, to, withRef, day, lineLookup);
+      for (const o of ruled.refused) problems.push(`${name}の ${i + 1} 行目：${brokenText(o)}`);
+      for (const p of claimProblems(def, to.key, ruled.fields, lineLookup)) problems.push(`${name}の ${i + 1} 行目：${p}`);
+      const kept = { ...ruled.fields };
+      if (a.ref) delete kept[a.ref];
+      lines[i] = kept;
+      stored.push({ fields: kept, ...(ruled.norms ? { norms: ruled.norms } : {}) });
+    });
+    // The rules of the lines' type may fill the part itself; what they leave must still add up.
+    if (!allocationAddsUp(def, a, fields, stored.map((l) => l.fields))) {
+      problems.push(`${name}で分けた行の額が、元の記録の「${a.amount}」と合いません（行の規範が額を変えています）`);
+      continue;
+    }
+    allocations.push({ ...out.allocated, lines: stored });
+  }
+  return { allocations, problems };
+}
+
+/** Pure. Lines given by hand in a call (`allocations`: allocation key → the
+ *  lines' fields), each read as a claim's fields are (recordFields). */
+export function givenLines(def: FunctionDefinition, type: TypeDef, raw: unknown): GivenLines {
+  if (raw === undefined || raw === null) return {};
+  if (typeof raw !== "object" || Array.isArray(raw)) throw new Error("allocations は配分の key → 行の配列（各行は区分の行の型の項目 → 値）で渡してください");
+  const out: GivenLines = {};
+  for (const [key, lines] of Object.entries(raw as Record<string, unknown>)) {
+    const a = allocationsOf(def, type.key).find((x) => x.key === key);
+    if (!a) throw new Error(`配分「${key}」は型「${type.key}」の配分ではありません。配分: ${allocationsOf(def, type.key).map((x) => x.key).join(", ") || "なし"}`);
+    if (!Array.isArray(lines) || !lines.length) throw new Error(`配分「${key}」の行を 1 行以上の配列で渡してください`);
+    const to = def.types.find((t) => t.key === a.to);
+    if (!to) throw new Error(`配分「${key}」の区分の行の型「${a.to}」が定義書にありません`);
+    out[key] = lines.map((line, i) => {
+      if (line && typeof line === "object" && a.ref && a.ref in (line as Record<string, unknown>)) {
+        throw new Error(`配分「${key}」の ${i + 1} 行目：「${a.ref}」は元の記録を指す項目で、台帳が埋めます`);
+      }
+      try {
+        return recordFields(to, line);
+      } catch (e) {
+        throw new Error(`配分「${key}」の ${i + 1} 行目：${errorMessage(e)}`);
+      }
+    });
+  }
+  return out;
+}
+
+/** Where a line read back from a claim's allocations comes from. */
+export interface AllocatedFrom { id: string; allocation: string; line: number }
+
+/** A line's id: the record it splits, the allocation and its place, from 1. */
+export const lineId = (record: string, allocation: string, line: number) => `${record}:${allocation}:${line}`;
+const LINE_ID = /^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}):([A-Za-z][A-Za-z0-9_]*):(\d+)$/i;
+
+/** Pure. The record a line's id splits, or null when the id is not a line's. */
+export function splitOf(id: string): AllocatedFrom | null {
+  const m = LINE_ID.exec(id.trim());
+  return m ? { id: m[1], allocation: m[2], line: Number(m[3]) } : null;
+}
+
+type ClaimView = ReturnType<typeof claimViews>[number];
+export type LineView = ClaimView & { allocatedFrom: AllocatedFrom };
+
+/**
+ * Pure. The lines the claims' allocations keep, each as a claim of the
+ * lines' type that stands and is confirmed exactly as the record it splits
+ * (its stage, current, days and who recorded it), with the allocation's
+ * reference pointing at that record. Only the lines of an allocation the
+ * definition still has, from the record's type, that add up to the
+ * record's amount are read, so lines written past the ledger's tools are not.
+ */
+export function allocatedViews(def: FunctionDefinition, views: readonly ClaimView[]): LineView[] {
+  const out: LineView[] = [];
+  for (const v of views) {
+    const kept = (v.evidence as { allocations?: unknown } | null)?.allocations;
+    if (!Array.isArray(kept) || !v.type) continue;
+    for (const raw of kept as StoredAllocation[]) {
+      const a = def.allocations.find((x) => x.key === raw?.key && x.from === v.type && x.to === raw?.to);
+      if (!a || !Array.isArray(raw.lines)) continue;
+      const lines = raw.lines.map((l) => (l && typeof l.fields === "object" && l.fields ? l.fields : {}));
+      if (!allocationAddsUp(def, a, v.fields, lines)) continue;
+      raw.lines.forEach((l, i) => {
+        const id = lineId(v.id, a.key, i + 1);
+        out.push({
+          ...v, id, type: a.to, kind: null, fields: { ...lines[i], ...(a.ref ? { [a.ref]: v.id } : {}) },
+          evidence: l?.norms ? { norms: l.norms } : null, restates: null, restatedBy: [],
+          allocatedFrom: { id: v.id, allocation: a.key, line: i + 1 },
+        });
+      });
+    }
+  }
+  return out;
+}
+
 const shown = (v: unknown): string => {
   if (v && typeof v === "object") {
     const o = v as Record<string, unknown>;
@@ -822,7 +978,7 @@ async function lookupFor(
   for (const key of new Set(typeKeys)) {
     if (claimReadsRecords(def, key) || (restating && isMatchSide(def, key))) {
       const rows = await readAllRows(db, functionId);
-      return { lookup: ledgerLookup(rows), after: rows.length ? rows[rows.length - 1].seq : 0 };
+      return { lookup: ledgerLookup(rows, def), after: rows.length ? rows[rows.length - 1].seq : 0 };
     }
   }
   return { lookup: {} };
@@ -834,7 +990,7 @@ async function lookupFor(
  *  is first tied to the record it names (resolveReferences). */
 export async function rulesForClaim(
   db: SupabaseClient, functionId: string, def: FunctionDefinition, type: TypeDef, fields: Record<string, unknown>,
-  occurred: string | null | undefined, restates?: string | null, opts: { resolveNames?: boolean } = {},
+  occurred: string | null | undefined, restates?: string | null, opts: { resolveNames?: boolean; allocations?: GivenLines } = {},
 ): Promise<RulesResult> {
   const read = await lookupFor(db, functionId, def, [type.key], !!restates);
   const lookup = lookupAround(read.lookup, { restates });
@@ -846,7 +1002,11 @@ export async function rulesForClaim(
     given = resolved.fields;
   }
   const ruled = applyRules(def, type, given, recordDay(occurred), lookup);
-  return { ...ruled, problems: claimProblems(def, type.key, ruled.fields, lookup, restates), ...after };
+  const split = allocateClaim(def, type, ruled.fields, recordDay(occurred), lookup, opts.allocations);
+  return {
+    ...ruled, ...(split.allocations.length ? { allocations: split.allocations } : {}),
+    problems: [...claimProblems(def, type.key, ruled.fields, lookup, restates), ...split.problems], ...after,
+  };
 }
 
 /**
@@ -878,7 +1038,7 @@ export function resolveReferences(def: FunctionDefinition, type: TypeDef, fields
 
 const refusalOf = (ruled: Pick<RulesResult, "refused" | "problems">): string => [
   ...(ruled.refused.length ? [`規範に反するため、入れていません。\n${ruled.refused.map((o) => `- ${brokenText(o)}`).join("\n")}`] : []),
-  ...(ruled.problems.length ? [`参照か対応が台帳と合わないため、入れていません。\n${ruled.problems.map((p) => `- ${p}`).join("\n")}`] : []),
+  ...(ruled.problems.length ? [`参照・対応・配分が台帳と合わないため、入れていません。\n${ruled.problems.map((p) => `- ${p}`).join("\n")}`] : []),
 ].join("\n");
 const refuses = (ruled: Pick<RulesResult, "refused" | "problems">) => ruled.refused.length > 0 || ruled.problems.length > 0;
 
@@ -921,7 +1081,7 @@ export function ruleIntake(def: FunctionDefinition, records: NewRecord[], lookup
   // behind, for every row's rules: the new claims stand in their place.
   const leaving = new Set(fresh.flatMap(({ rec }) => (rec.action === "assert" && rec.target_id ? [rec.target_id] : [])));
   const without: Lookup = leaving.size && lookup.records
-    ? { record: lookup.record, records: (t) => lookup.records!(t).filter((r) => !leaving.has(r.id)) }
+    ? { record: lookup.record, records: (t) => lookup.records!(t).filter((r) => !leaving.has(r.id) && !leaving.has(splitOf(r.id)?.id ?? "")) }
     : lookup;
   const around = (self: string, restates?: string): Lookup => (without.records ? lookupAround(without, { alongside, self, restates }) : without);
   for (const { rec, i } of fresh) {
@@ -940,6 +1100,13 @@ export function ruleIntake(def: FunctionDefinition, records: NewRecord[], lookup
     if (ruled.route) {
       rec.route = ruled.route.steps;
       rec.evidence = { ...(rec.evidence ?? {}), route: ruled.route };
+    }
+    // The row split into its lines, from the fields as the rules filled them.
+    const split = allocateClaim(def, type, ruled.fields, recordDay(rec.occurred_on, now), around(`row:${i + 1}`, rec.target_id));
+    for (const p of split.problems) refused.push(`取り込んだ ${i + 1} 件目：${p}`);
+    if (split.allocations.length) {
+      rec.fields = ruled.fields;
+      rec.evidence = { ...(rec.evidence ?? {}), allocations: split.allocations };
     }
     if (!ruled.norms) continue;
     any = true;
@@ -962,7 +1129,7 @@ async function ingestRules(
 ): Promise<ReturnType<typeof ruleIntake> & { after?: number }> {
   const types = new Set(records.map((r) => r.type_key ?? ""));
   const ruled = def.norms.some((n) => n.on !== undefined && types.has(n.on) && n.expr !== undefined)
-    || [...types].some((t) => approvalOf(def, t)?.steps.some((s) => s.when !== undefined));
+    || [...types].some((t) => approvalOf(def, t)?.steps.some((s) => s.when !== undefined) || allocationsOf(def, t).length > 0);
   const restating = records.some((r) => r.action === "assert" && r.target_id);
   if (!ruled && ![...types].some((t) => claimReadsRecords(def, t) || (restating && isMatchSide(def, t)))) return { refused: [], norms: undefined };
   const present = new Set<string>();
@@ -1107,9 +1274,17 @@ const sameFields = (a: Record<string, unknown> | undefined, b: Record<string, un
 export function lineRoots(views: readonly { id: string; restates: string | null }[]): (id: string) => string {
   const byId = new Map(views.map((v) => [v.id, v]));
   const memo = new Map<string, string>();
-  return (id) => {
+  const rootOf = (id: string): string => {
     const hit = memo.get(id);
     if (hit !== undefined) return hit;
+    // An allocation's line follows the record it splits: the same place in
+    // the same allocation of a corrected record is the same line.
+    const split = splitOf(id);
+    if (split && byId.has(split.id)) {
+      const root = lineId(rootOf(split.id), split.allocation, split.line);
+      memo.set(id, root);
+      return root;
+    }
     let at = id;
     for (let guard = 0; guard <= views.length; guard++) {
       const up = byId.get(at)?.restates;
@@ -1119,11 +1294,15 @@ export function lineRoots(views: readonly { id: string; restates: string | null 
     memo.set(id, at);
     return at;
   };
+  return rootOf;
 }
 
 export function reevaluate(def: FunctionDefinition, rows: readonly LedgerRow[]): Reevaluation {
-  const base = ledgerLookup(rows) as Required<Lookup>;
-  const views = claimViews(rows);
+  const base = ledgerLookup(rows, def) as Required<Lookup>;
+  const claims = claimViews(rows);
+  // An allocation's lines are worked out again as records of their type,
+  // their parts as the claim split them.
+  const views = [...claims, ...allocatedViews(def, claims)];
   const current = views.filter((v) => v.current && v.type && def.types.some((t) => t.key === v.type));
   const lineOf = lineRoots(views);
   // A rule over a whole type reads every record for each record, so the
@@ -1238,7 +1417,7 @@ export function projectionOf(
     }
     if (opts.exceptions) exceptions = { settled: again.settled, exceptions: again.exceptions, unevaluated: again.unevaluated };
   }
-  const lookup = ledgerLookup(standing) as Required<Lookup>;
+  const lookup = ledgerLookup(standing, def) as Required<Lookup>;
   const isOpen = (s: { left: { amount: string } | null }) => !s.left || !/^-?0(\.0+)?$/.test(s.left.amount);
   const matches = projectMatches(def, lookup, opts.match).map((p) => (opts.open
     ? { ...p, commitments: p.commitments.filter(isOpen), facts: p.facts.filter(isOpen) }
@@ -1382,6 +1561,13 @@ export function closingCheck(
     const again = reevaluate(def, rows);
     if (needs.has("no_exceptions")) {
       const days = new Map(inPeriod.map(({ v, day }) => [v.id, day]));
+      // An allocation's line is in the period of the record it splits; it is
+      // confirmed with that record, so only its rules are asked of it here.
+      for (const r of again.records) {
+        const split = splitOf(r.id);
+        const day = split ? days.get(split.id) : undefined;
+        if (day !== undefined) days.set(r.id, day);
+      }
       for (const e of again.exceptions) {
         const day = days.get(e.id);
         if (day !== undefined) outstanding.push({ id: e.id, type: e.type, day, why: `規範に反している：${brokenText(e)}`, fields: e.fields });
@@ -1425,6 +1611,12 @@ const outstandingText = (o: Outstanding) => `- ${o.type} ${o.id}（${o.day}）�
 // by that person (source `person`), outside these tools.
 const AS_AI = "ai" as const;
 const FUNCTION_ID = { type: "string", description: "公開済みの機能の UUID（listSustainments の functions[].id）" };
+
+const ALLOCATION_HINT = "型に配分（定義書の allocations）があれば、台帳が主張を区分の行に分け、元の記録の evidence.allocations（配分・使った規範の版・行ごとの項目と行の型の規範の結果）に残す。行の額の合計は元の額と 1 単位も違わない（合わなければ断る）。行は元の記録の一部で、元の記録と一緒に確認の流れを通り、確定し、打ち消される。射影・規範・合計からは、行は行の型の記録（id は <記録の id>:<配分>:<何行目>）として読める。";
+const ALLOCATIONS_INPUT = {
+  type: "object",
+  description: "分け方を手で渡すとき：配分の key → 行の配列。各行は区分の行の型の項目 → 値（行の額か割合の項目。元の記録を指す項目は台帳が埋める）。行の額の合計は元の額と同じにする。省略すると定義書の式で分ける",
+};
 
 export const LEDGER_READ_TOOLS: ToolDef[] = [
   {
@@ -1509,7 +1701,7 @@ export const LEDGER_WRITE_TOOLS: ToolDef[] = [
   },
   {
     name: "assertSustainmentRecord",
-    description: "公開済みの機能の台帳に、型の一つの記録を主張として入れる。記録は AI の主張（source: ai）として、接続した本人と道具の名前つきで残る。前の主張を言い直すとき（取り込んだ行に区分を足す下書きなど）は restates にその id を渡す（同じ型だけ）。確定は confirmSustainmentRecord で別の記録として足す。定義書の規範のうち、その型のもの（on）を、occurredOn（なければ今日）に有効な版で当てる：derive の規範は、渡されていない項目を式の値で埋め、渡された値が式の値と違えば反したとする。derive のない規範は式が true かを確かめる。反した規範は記録を入れたうえで答えの norms.broken と記録の evidence.norms に残る。refuse: true の規範に反した主張は入れずに断る。答えの fields は埋めた後の項目。型の確認の流れに条件（when）のある段階があれば、埋めた後の項目で通る段階を決め、記録の evidence.route（段階・条件ごとの真偽・計算できなかった理由）に残す。言い直し・訂正の新しい記録は、その項目で決め直す。",
+    description: "公開済みの機能の台帳に、型の一つの記録を主張として入れる。記録は AI の主張（source: ai）として、接続した本人と道具の名前つきで残る。前の主張を言い直すとき（取り込んだ行に区分を足す下書きなど）は restates にその id を渡す（同じ型だけ）。確定は confirmSustainmentRecord で別の記録として足す。定義書の規範のうち、その型のもの（on）を、occurredOn（なければ今日）に有効な版で当てる：derive の規範は、渡されていない項目を式の値で埋め、渡された値が式の値と違えば反したとする。derive のない規範は式が true かを確かめる。反した規範は記録を入れたうえで答えの norms.broken と記録の evidence.norms に残る。refuse: true の規範に反した主張は入れずに断る。答えの fields は埋めた後の項目。型の確認の流れに条件（when）のある段階があれば、埋めた後の項目で通る段階を決め、記録の evidence.route（段階・条件ごとの真偽・計算できなかった理由）に残す。言い直し・訂正の新しい記録は、その項目で決め直す。" + ALLOCATION_HINT,
     input_schema: {
       type: "object",
       properties: {
@@ -1519,6 +1711,7 @@ export const LEDGER_WRITE_TOOLS: ToolDef[] = [
         occurredOn: { type: "string", description: "起きた日（yyyy-MM-dd）" },
         restates: { type: "string", description: "言い直す主張の UUID（省略可）" },
         note: { type: "string" },
+        allocations: ALLOCATIONS_INPUT,
       },
       required: ["functionId", "typeKey", "fields"],
       additionalProperties: false,
@@ -1546,7 +1739,7 @@ export const LEDGER_WRITE_TOOLS: ToolDef[] = [
   },
   {
     name: "correctSustainmentRecord",
-    description: "記録を訂正する：元の主張を打ち消し、直した値の新しい主張を、元を言い直す記録として一度に足す。fields は元の項目に重ねる（null で消す）。元の記録・打ち消し・新しい記録が履歴に残る。新しい記録は主張なので、必要なら確定する。規範で埋めていた項目は、直した値から計算し直す（fields で渡した項目はそのまま）。",
+    description: "記録を訂正する：元の主張を打ち消し、直した値の新しい主張を、元を言い直す記録として一度に足す。fields は元の項目に重ねる（null で消す）。元の記録・打ち消し・新しい記録が履歴に残る。新しい記録は主張なので、必要なら確定する。規範で埋めていた項目は、直した値から計算し直す（fields で渡した項目はそのまま）。型に配分（allocations）があれば、行も直した値から分け直す。分け方そのものを変える（上限を超えた分を別の資金に回す、付け替える）ときは allocations に行を渡す：その行が元の記録の一部として訂正に入り、元の記録と同じ確認の流れを通り、履歴に並ぶ。人が渡した分け方は、次の訂正で allocations を渡し直すまでそのまま残る。行の id（<記録の id>:<配分>:<何行目>）を渡すと、元の記録を訂正するよう断る。",
     input_schema: {
       type: "object",
       properties: {
@@ -1554,6 +1747,7 @@ export const LEDGER_WRITE_TOOLS: ToolDef[] = [
         fields: { type: "object", description: "直す項目だけ。null で消す" },
         occurredOn: { type: "string", description: "起きた日を直すとき（yyyy-MM-dd）" },
         note: { type: "string", description: "訂正の理由" },
+        allocations: ALLOCATIONS_INPUT,
       },
       required: ["id"],
       additionalProperties: false,
@@ -1650,6 +1844,14 @@ function closingRefusal(message: string, code?: string): string {
     [/row-level security|42501/, "この Space の台帳に書く権限がありません。"],
   ];
   return known.find(([re]) => re.test(message))?.[1] ?? message;
+}
+
+/** A line is part of the record it splits: it is confirmed, reversed and
+ *  corrected only with that record. */
+function lineRefusal(split: AllocatedFrom): string {
+  return `この記録は配分「${split.allocation}」で記録 ${split.id} を分けた ${split.line} 行目で、元の記録の一部です。`
+    + `確定・打ち消し・訂正は元の記録 ${split.id} にしてください（行は元の記録と一緒に確定し、打ち消され、訂正で言い直されます）。`
+    + "分け方を変えるときは、correctSustainmentRecord の allocations に行を渡します。";
 }
 
 function uuidArg(v: unknown, label: string): string {
@@ -1845,7 +2047,9 @@ async function runLedgerToolOnce(db: SupabaseClient, name: string, input: Record
         return { ok: true, data: { id: data, closing: key, from, to, views: Object.fromEntries(Object.entries(check.snapshot).map(([k, v]) => [k, { day: v.day, rows: v.rows.map((r) => ({ id: r.id, columns: keptToView(r.kept) })) }])) } };
       }
       case "getSustainmentRecordHistory": {
-        const row = await readRow(db, uuidArg(input.id, "id"));
+        // A line's history is the history of the record it splits.
+        const split = typeof input.id === "string" ? splitOf(input.id) : null;
+        const row = await readRow(db, split ? split.id : uuidArg(input.id, "id"));
         if (!row) return { ok: false, error: NOT_FOUND };
         const history = historyOf(await readAllRows(db, row.function_id), row.id);
         return { ok: true, data: history, meta: { rows: history.length } };
@@ -1910,7 +2114,9 @@ async function runLedgerToolOnce(db: SupabaseClient, name: string, input: Record
         const type = typeOf(fn.definition, input.typeKey.trim());
         const occurred = dayArg(input.occurredOn, "occurredOn") ?? null;
         const restates = input.restates === undefined ? undefined : uuidArg(input.restates, "restates");
-        const ruled = await rulesForClaim(db, functionId, fn.definition, type, recordFields(type, input.fields), occurred, restates);
+        const ruled = await rulesForClaim(db, functionId, fn.definition, type, recordFields(type, input.fields), occurred, restates, {
+          allocations: givenLines(fn.definition, type, input.allocations),
+        });
         if (refuses(ruled)) return { ok: false, error: refusalOf(ruled) };
         const record: NewRecord = {
           action: "assert", source: AS_AI, type_key: type.key, fields: ruled.fields, occurred_on: occurred,
@@ -1923,6 +2129,8 @@ async function runLedgerToolOnce(db: SupabaseClient, name: string, input: Record
       }
       case "confirmSustainmentRecord":
       case "reverseSustainmentRecord": {
+        const split = typeof input.id === "string" ? splitOf(input.id) : null;
+        if (split) return { ok: false, error: lineRefusal(split) };
         const target = await readRow(db, uuidArg(input.id, "id"));
         if (!target) return { ok: false, error: NOT_FOUND };
         const note = noteArg(input.note);
@@ -1940,6 +2148,8 @@ async function runLedgerToolOnce(db: SupabaseClient, name: string, input: Record
         return route ? { ok: false, error: `${done.error}\n${route}` } : done;
       }
       case "correctSustainmentRecord": {
+        const split = typeof input.id === "string" ? splitOf(input.id) : null;
+        if (split) return { ok: false, error: lineRefusal(split) };
         const target = await readRow(db, uuidArg(input.id, "id"));
         if (!target) return { ok: false, error: NOT_FOUND };
         if (target.action !== "assert" || !target.type_key) return { ok: false, error: ledgerRefusal("not a claim of this function") };
@@ -1950,10 +2160,25 @@ async function runLedgerToolOnce(db: SupabaseClient, name: string, input: Record
           throw new Error("fields は項目の key → 値のオブジェクトで渡してください");
         }
         const given = (input.fields ?? {}) as Record<string, unknown>;
+        const lines = givenLines(fn.definition, type, input.allocations);
+        // A split someone gave by hand stays as they gave it until a correction gives it again.
+        const kept = (target.evidence as { allocations?: StoredAllocation[] } | null)?.allocations;
+        for (const a of Array.isArray(kept) ? kept : []) {
+          if (a?.given && Array.isArray(a.lines) && !(a.key in lines) && allocationsOf(fn.definition, type.key).some((x) => x.key === a.key)) {
+            const ref = fn.definition.allocations.find((x) => x.key === a.key)?.ref;
+            const derived = (l: StoredAllocation["lines"][number]) => new Set((l.norms?.derived ?? []).map((d) => d.field));
+            // What the lines' rules filled is worked out again, as a correction's own fields are.
+            lines[a.key] = a.lines.map((l) => Object.fromEntries(Object.entries(l.fields ?? {}).filter(([k]) => k !== ref && !derived(l).has(k))));
+          }
+        }
         const occurred = dayArg(input.occurredOn, "occurredOn");
-        if (!Object.keys(given).length && occurred === undefined) return { ok: false, error: "直す fields か occurredOn を渡してください" };
+        if (!Object.keys(given).length && occurred === undefined && input.allocations === undefined) {
+          return { ok: false, error: "直す fields・occurredOn・allocations のどれかを渡してください" };
+        }
         const day = occurred ?? target.occurred_on;
-        const ruled = await rulesForClaim(db, target.function_id, fn.definition, type, recordFields(type, correctedFields(target, given)), day, target.id, { resolveNames: true });
+        const ruled = await rulesForClaim(db, target.function_id, fn.definition, type, recordFields(type, correctedFields(target, given)), day, target.id, {
+          resolveNames: true, allocations: lines,
+        });
         if (refuses(ruled)) return { ok: false, error: refusalOf(ruled) };
         const note = noteArg(input.note);
         return withRules(await appendRecords(db, target.function_id, [
