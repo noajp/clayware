@@ -271,6 +271,46 @@ export interface MatchDef {
   fact: MatchSide;
 }
 
+/** How one record of `from` is split into lines of `to` (PRODUCT.md §9.4):
+ *  a payroll row into the funds and budget lines it is charged to, an hour
+ *  worked into what the client is billed and what the worker is paid, a
+ *  progress claim into what is paid now and what is retained. The ledger
+ *  works the lines out when the record is claimed, from `lines` over the
+ *  record (as a rule on `from` reads it), and keeps them as part of the
+ *  record: they go through its approval, are confirmed and reversed with
+ *  it, and a correction of the record says them again (worked out afresh,
+ *  or as the correction gives them). Read back, each line is a record of
+ *  `to`, so rules, views and totals over `to` count it. The lines always
+ *  add up to the record's amount: the kernel refuses a split that does not.
+ *  Who is split how, and in what parts, is the company's. */
+export interface AllocationDef {
+  key: string;
+  label?: string;
+  /** The type whose records are split. */
+  from: string;
+  /** The money or quantity field of `from` holding the whole to split. */
+  amount: string;
+  /** The type each line is a record of. */
+  to: string;
+  /** The money or quantity field of `to` holding each line's part. */
+  into: string;
+  /** A number field of `to` holding each line's part of the whole (0.6):
+   *  a line that leaves `into` out gets the whole times it, rounded to
+   *  `places`, the last such line taking what is left. */
+  share?: string;
+  /** The decimal places a part worked out from a share is rounded to (2 for
+   *  pence): the company's, as the currency's smallest unit is. The places
+   *  the whole is written with when missing. */
+  places?: number;
+  /** A reference field of `to` to `from`: the ledger points each line at
+   *  the record it splits. */
+  ref?: string;
+  /** A CEL expression over the record of `from`: a list of maps, one per
+   *  line, from field keys of `to` to their values (`[{"fund": "FC",
+   *  "share": share_fc}, {"fund": "AL", "share": share_al}]`). */
+  lines: string;
+}
+
 /** The names a view's expressions have besides the type's fields, the
  *  rules and the types: the day the view is read for (`yyyy-MM-dd`), the
  *  record's stage (`claim` or `confirmed`), and, for a view a closing
@@ -336,6 +376,7 @@ export interface FunctionDefinition {
   intakes: IntakeDef[];
   approvals: ApprovalDef[];
   matches: MatchDef[];
+  allocations: AllocationDef[];
   views: ViewDef[];
   closings: ClosingDef[];
 }
@@ -351,7 +392,7 @@ export function emptySections(): Record<DefinitionSection, string[]> {
 }
 
 export function emptyDefinition(intent = ''): FunctionDefinition {
-  return { contract: DEFINITION_CONTRACT, intent, sections: emptySections(), types: [], norms: [], intakes: [], approvals: [], matches: [], views: [], closings: [] };
+  return { contract: DEFINITION_CONTRACT, intent, sections: emptySections(), types: [], norms: [], intakes: [], approvals: [], matches: [], allocations: [], views: [], closings: [] };
 }
 
 const lines = (value: unknown): string[] => (Array.isArray(value)
@@ -510,6 +551,17 @@ function readMatch(row: Record<string, unknown>, key: string): MatchDef {
   });
 }
 
+function readAllocation(row: Record<string, unknown>, key: string): AllocationDef {
+  // A part that is missing is kept as an empty one, so the check reports it.
+  return optional({
+    key, label: text(row.label), from: text(row.from) ?? '', amount: text(row.amount) ?? '', to: text(row.to) ?? '',
+    into: text(row.into) ?? '', share: text(row.share),
+    // Places that are not a number read as -1, which the check reports.
+    places: row.places === undefined ? undefined : typeof row.places === 'number' ? row.places : -1,
+    ref: text(row.ref), lines: text(row.lines) ?? '',
+  });
+}
+
 function readView(row: Record<string, unknown>, key: string): ViewDef {
   const columns: Record<string, string> = {};
   // An expression that is not text is kept as an empty one, so the check
@@ -592,6 +644,7 @@ export function readDefinition(raw: unknown): FunctionDefinition {
     intakes: keyed(obj.intakes, readIntake),
     approvals: keyed(obj.approvals, readApproval),
     matches: keyed(obj.matches, readMatch),
+    allocations: keyed(obj.allocations, readAllocation),
     views: keyed(obj.views, readView),
     closings: keyed(obj.closings, readClosing),
   };
@@ -994,6 +1047,82 @@ export function definitionErrors(def: FunctionDefinition): DefinitionGap[] {
     }
   }
 
+  const allocationKeys = new Set<string>();
+  const lineTypes = new Map(def.allocations.map((a) => [a.to, a.key]));
+  for (const a of def.allocations) {
+    const at = { allocation: a.key };
+    if (!isIdentifier(a.key)) add(`The name of allocation “{allocation}” must use ${IDENT_RULE}.`, at);
+    if (allocationKeys.has(a.key)) add('Two allocations are named “{allocation}”.', at);
+    allocationKeys.add(a.key);
+    const from = types.get(a.from);
+    const to = types.get(a.to);
+    if (!from) add('Allocation “{allocation}” splits “{type}”, which is not a type.', { ...at, type: a.from });
+    if (!to) add('Allocation “{allocation}” splits into “{type}”, which is not a type.', { ...at, type: a.to });
+    if (from && to && from.key === to.key) add('Allocation “{allocation}” splits {type} into its own type.', { ...at, type: from.key });
+    // A line is part of the record it splits, not a record of its own, so it is not split again.
+    const nested = lineTypes.get(a.from);
+    if (from && nested !== undefined) add('Allocation “{allocation}” splits {type}, whose records are lines of allocation “{other}”.', { ...at, type: a.from, other: nested });
+    const whole = from?.fields.find((f) => f.key === a.amount);
+    if (from && (!whole || (whole.type !== 'money' && whole.type !== 'quantity'))) {
+      add('Allocation “{allocation}” splits “{field}”, which is not a money or quantity field of {type}.', { ...at, field: a.amount, type: from.key });
+    }
+    const part = to?.fields.find((f) => f.key === a.into);
+    if (to && (!part || (part.type !== 'money' && part.type !== 'quantity'))) {
+      add('Allocation “{allocation}” puts each part into “{field}”, which is not a money or quantity field of {type}.', { ...at, field: a.into, type: to.key });
+    } else if (whole && part && (whole.type === 'money' || whole.type === 'quantity') && (whole.type !== part.type
+      || (whole.type === 'money' && whole.currency !== undefined && part.currency !== undefined && whole.currency !== part.currency)
+      || (whole.type === 'quantity' && !sharesUnit(whole, part)))) {
+      add('Allocation “{allocation}” splits {from}.{amount} into {to}.{into}, which are not the same kind of amount.', { ...at, from: a.from, amount: whole.key, to: a.to, into: part.key });
+    }
+    if (a.places !== undefined && !(Number.isInteger(a.places) && a.places >= 0 && a.places <= 12)) {
+      add('Allocation “{allocation}” rounds to {places} places; use a whole number from 0 to 12.', { ...at, places: a.places });
+    }
+    if (to && a.share !== undefined && to.fields.find((f) => f.key === a.share)?.type !== 'number') {
+      add('Allocation “{allocation}” reads each line’s part of the whole from “{field}”, which is not a number field of {type}.', { ...at, field: a.share, type: to.key });
+    }
+    if (to && a.ref !== undefined) {
+      const ref = to.fields.find((f) => f.key === a.ref);
+      if (!ref || ref.type !== 'ref' || ref.ref !== a.from) add('Allocation “{allocation}” points each line at the record through “{field}”, which is not a reference of {type} to {from}.', { ...at, field: a.ref, type: to.key, from: a.from });
+    }
+    if (!a.lines) {
+      add('Allocation “{allocation}” needs the expression that gives its lines.', at);
+      continue;
+    }
+    // Checked as a rule on `from` is; the messages are the rule's, said of the allocation.
+    const said = (message: string, v: Record<string, string | number>) =>
+      add(message.replace('The expression of rule “{rule}”', 'The lines of allocation “{allocation}”').replace('Rule “{rule}”', 'The lines of allocation “{allocation}”'), { ...at, ...v });
+    const parsed = parseExpression(a.lines);
+    if (!parsed.ok) {
+      said('The expression of rule “{rule}” cannot be read at character {at}: {error}', { at: parsed.at + 1, error: parsed.error });
+      continue;
+    }
+    const scope = new Map<string, Binding>();
+    for (const t of types.values()) scope.set(t.key, { k: 'collection', type: t });
+    for (const key of normKeys) if (!types.has(key)) scope.set(key, { k: 'norm', key });
+    if (from) for (const f of from.fields) scope.set(f.key, fieldBinding(f, types));
+    try {
+      checkExpr(parsed.expr, scope, types, new Set<string>(), said);
+    } catch (e) {
+      if (!(e instanceof RangeError)) throw e;
+      said('The expression of rule “{rule}” is too long a chain to check; split it into rules.', {});
+    }
+    // The keys a map literal gives are fields of the line's type (the reference is the ledger's to fill).
+    if (to) {
+      const keys: string[] = [];
+      const walk = (e: Expr): void => {
+        if (e.k === 'map') for (const { key, value } of e.entries) { if (key.k === 'lit' && typeof key.value === 'string') keys.push(key.value); walk(value); }
+        else if (e.k === 'list') e.items.forEach(walk);
+        else if (e.k === 'cond') { walk(e.then); walk(e.otherwise); }
+        else if (e.k === 'call' && e.fn === 'map' && e.args.length > 1) walk(e.args[e.args.length - 1]);
+      };
+      walk(parsed.expr);
+      for (const key of new Set(keys)) {
+        if (!to.fields.some((f) => f.key === key)) add('The lines of allocation “{allocation}” give “{field}”, which is not a field of {type}.', { ...at, field: key, type: to.key });
+        else if (key === a.ref) add('The lines of allocation “{allocation}” give “{field}”, the reference the ledger fills.', { ...at, field: key });
+      }
+    }
+  }
+
   const viewKeys = new Set<string>();
   for (const view of def.views) {
     const at = { view: view.key };
@@ -1048,6 +1177,13 @@ export function definitionErrors(def: FunctionDefinition): DefinitionGap[] {
     if (!closing.types.length) add('Closing “{closing}” needs the types whose records it freezes.', at);
     for (const type of closing.types) {
       if (!types.has(type)) add('Closing “{closing}” freezes “{type}”, which is not a type.', { ...at, type });
+    }
+    // An allocation's lines are part of the record they split, and change
+    // only with it: a closing freezes them by freezing that record.
+    for (const a of def.allocations) {
+      if (closing.types.includes(a.to) && !closing.types.includes(a.from)) {
+        add('Closing “{closing}” freezes {type}, the lines of allocation “{allocation}”; freeze {from} too, which they are part of.', { ...at, type: a.to, allocation: a.key, from: a.from });
+      }
     }
     if (closing.role !== undefined && !(APPROVAL_ROLES as readonly string[]).includes(closing.role)) {
       add('Closing “{closing}” is for “{role}”, which is not owner or member.', { ...at, role: closing.role });
@@ -2562,7 +2698,156 @@ export function claimReadsRecords(def: FunctionDefinition, typeKey: string): boo
   const type = def.types.find((t) => t.key === typeKey);
   if (!type) return false;
   return type.fields.some((f) => f.type === 'ref') || def.matches.some((m) => m.type === typeKey) || rulesReadRecords(def, typeKey)
-    || conditionsReadRecords(def, typeKey);
+    || conditionsReadRecords(def, typeKey) || allocationsReadRecords(def, type);
+}
+
+/** Whether splitting a claim of `type` (allocate) reads other records: its
+ *  lines' expression, or the rules and references of the lines' type. */
+function allocationsReadRecords(def: FunctionDefinition, type: TypeDef): boolean {
+  return def.allocations.some((a) => {
+    if (a.from !== type.key) return false;
+    const to = def.types.find((t) => t.key === a.to);
+    const parsed = parseExpression(a.lines);
+    return (parsed.ok && namesReadRecords(def, type, [...identNames(parsed.expr)], []))
+      || (!!to && (to.fields.some((f) => f.type === 'ref' && f.key !== a.ref) || rulesReadRecords(def, to.key)));
+  });
+}
+
+/** The allocations that split records of `typeKey`. */
+export function allocationsOf(def: FunctionDefinition, typeKey: string): AllocationDef[] {
+  return def.allocations.filter((a) => a.from === typeKey);
+}
+
+/** One allocation of one record: its lines as fields of the lines' type
+ *  (without the reference to the record, which the ledger fills), each
+ *  holding its part, and the rules its expression read on the record's day. */
+export interface Allocated {
+  key: string;
+  to: string;
+  ref?: string;
+  rules: { rule: string; version: number }[];
+  lines: Record<string, unknown>[];
+  /** The lines were given (a correction that splits it by hand), not worked out. */
+  given?: true;
+  /** The parts were worked out from the lines' shares. */
+  shared?: true;
+}
+
+export type AllocationOutcome = { ok: true; allocated: Allocated } | { ok: false; key: string; reason: string };
+
+/**
+ * Pure. Splits a record of `a.from` (its fields as the rules filled them)
+ * into the lines of `a.to`: the lines the allocation's expression gives on
+ * `ctx.day`, or the lines `byHand` gives (stored fields of `a.to`). A line that
+ * gives its part (`into`) keeps it; a line that gives only its share gets
+ * the whole times the share, rounded half away from zero to the whole's own
+ * decimal places, and the last such line what is left. Shares are given on
+ * every line or none, and add up to exactly 1. The parts always add up to
+ * the whole, in its currency or unit: anything else is refused with why.
+ */
+export function allocate(def: FunctionDefinition, a: AllocationDef, fields: Record<string, unknown>, ctx: NormContext, byHand?: readonly Record<string, unknown>[]): AllocationOutcome {
+  const fail = (reason: string): AllocationOutcome => ({ ok: false, key: a.key, reason });
+  const from = def.types.find((t) => t.key === a.from);
+  const to = def.types.find((t) => t.key === a.to);
+  const into = to?.fields.find((f) => f.key === a.into);
+  const amountField = from?.fields.find((f) => f.key === a.amount);
+  if (!from || !to || !into || !amountField) return fail('The allocation does not fit the definition.');
+  const raw = fields[a.amount];
+  const whole = amountIn(amountField, raw);
+  if (!whole) return fail(`The record has no “${a.amount}” to split.`);
+  // Rounded to the places the whole is written with (2412.37 → 2), not its tidied form.
+  const written = raw && typeof raw === 'object' ? String((raw as Record<string, unknown>).amount ?? '') : String(raw ?? '');
+  const places = a.places ?? Math.max((written.split('.')[1] ?? '').length, whole.d.s);
+  const rules: Allocated['rules'] = [];
+  let lines: Record<string, unknown>[];
+  try {
+    if (byHand) {
+      lines = byHand.map((l) => ({ ...l }));
+    } else {
+      const parsed = parseExpression(a.lines);
+      if (!parsed.ok) return fail('The expression of its lines cannot be read.');
+      const names = identNames(parsed.expr);
+      for (const queue = [...names]; queue.length; ) {
+        const n = normOn(def, queue.pop()!, ctx.day);
+        if (!n || rules.some((r) => r.rule === n.key)) continue;
+        rules.push({ rule: n.key, version: n.version });
+        if (n.value === undefined && n.expr !== undefined) {
+          const inner = parseExpression(n.expr);
+          if (inner.ok) queue.push(...identNames(inner.expr));
+        }
+      }
+      const ev = new Evaluator(def, ctx);
+      const v = ev.eval(parsed.expr, ev.scope(from, fields));
+      if (!isKind(v, 'list')) return fail(`Its lines are ${describe(v)}, not a list.`);
+      lines = v.items.map((item, i) => {
+        if (!isKind(item, 'map')) throw new Unevaluated(`Line ${i + 1} is ${describe(item)}, not a map.`);
+        const out: Record<string, unknown> = {};
+        for (const [k, value] of item.entries) {
+          const f = to.fields.find((x) => x.key === k);
+          if (!f || k === a.ref) throw new Unevaluated(`Line ${i + 1} gives “${k}”, which is not a field of ${to.key} it can give.`);
+          out[k] = toField(f, value);
+        }
+        return out;
+      });
+    }
+  } catch (e) {
+    if (!(e instanceof Unevaluated || e instanceof RangeError)) throw e;
+    return fail(e instanceof Unevaluated ? e.message : 'The expression is too deep to work out.');
+  }
+  if (!lines.length) return fail('It gives no lines.');
+  if (a.ref) for (const l of lines) delete l[a.ref];
+  const hasPart = (l: Record<string, unknown>) => given(l, a.into);
+  const shareField = a.share ? to.fields.find((f) => f.key === a.share) : undefined;
+  const shareOf = (l: Record<string, unknown>) => (shareField && given(l, shareField.key) ? decOf(String(l[shareField.key])) : null);
+  const byShare = lines.filter((l) => !hasPart(l));
+  if (byShare.length) {
+    if (byShare.length !== lines.length) return fail(`Give every line its “${a.into}”, or none (each then gets its share of the whole).`);
+    if (!shareField) return fail(`A line gives no “${a.into}”, and the allocation names no share field to work it out from.`);
+    const shares = lines.map(shareOf);
+    const missing = shares.findIndex((s) => !s);
+    if (missing >= 0) return fail(`Line ${missing + 1} gives neither “${a.into}” nor “${shareField.key}”.`);
+    const total = (shares as Dec[]).reduce(decAdd, ZERO);
+    if (decCmp(total, { n: BIG.one, s: 0 }) !== 0) return fail(`The shares add up to ${decText(total)}, not 1.`);
+    let left = whole.d;
+    // Written with the places it was rounded to (915.00, not 915).
+    const atPlaces = (d: Dec): string => {
+      if (d.s > places || places < 0) return decText(d);
+      const n = scaled(d, places);
+      const digits = (n < BIG.zero ? -n : n).toString().padStart(places + 1, '0');
+      return `${n < BIG.zero ? '-' : ''}${places ? `${digits.slice(0, -places)}.${digits.slice(-places)}` : digits}`;
+    };
+    lines.forEach((l, i) => {
+      const d = i === lines.length - 1 ? left : decRound(decMul(whole.d, shares[i]!), places, 'round');
+      left = decAdd(left, decNeg(d));
+      l[a.into] = { ...amountValue({ ...whole, d }), amount: atPlaces(d) };
+    });
+  }
+  let sum = ZERO;
+  for (const [i, l] of lines.entries()) {
+    const part = amountIn(into, l[a.into]);
+    if (!part) return fail(`Line ${i + 1} has no amount in “${a.into}”.`);
+    if (!sameUnit(part, whole)) return fail(`Line ${i + 1} is in ${part.unit || 'no unit'}, and the whole in ${whole.unit}.`);
+    sum = decAdd(sum, part.d);
+  }
+  if (decCmp(sum, whole.d) !== 0) return fail(`The lines add up to ${decText(sum)}, not the whole ${decText(whole.d)}.`);
+  return { ok: true, allocated: { key: a.key, to: a.to, ...(a.ref ? { ref: a.ref } : {}), rules, lines, ...(byHand ? { given: true as const } : {}), ...(byShare.length ? { shared: true as const } : {}) } };
+}
+
+/** Pure. Whether the lines an allocation kept add up to the record's whole
+ *  amount, in its currency or unit: what reading them back checks, so lines
+ *  written past the ledger's tools are not read as the record's. */
+export function allocationAddsUp(def: FunctionDefinition, a: AllocationDef, fields: Record<string, unknown>, lines: readonly Record<string, unknown>[]): boolean {
+  const amountField = def.types.find((t) => t.key === a.from)?.fields.find((f) => f.key === a.amount);
+  const into = def.types.find((t) => t.key === a.to)?.fields.find((f) => f.key === a.into);
+  const whole = amountIn(amountField, fields[a.amount]);
+  if (!whole || !into || !lines.length) return false;
+  let sum = ZERO;
+  for (const l of lines) {
+    const part = amountIn(into, l?.[a.into]);
+    if (!part || !sameUnit(part, whole)) return false;
+    sum = decAdd(sum, part.d);
+  }
+  return decCmp(sum, whole.d) === 0;
 }
 
 /** Pure. Each reference a claim gives that does not point at a record of
