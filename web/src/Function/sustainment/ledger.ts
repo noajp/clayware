@@ -25,9 +25,17 @@ export interface LedgerRow {
   /** A claim's steps of its type's approval, when some step has a
    *  condition (approvalRoute); null: every step. */
   route?: number[] | null;
+  /** A confirmation made in someone's place: the person the step names it
+   *  was made for, and the record of the definition's delegation that let
+   *  it. The kernel sets both; nobody passes them. */
+  on_behalf_of?: string | null;
+  delegation_id?: string | null;
 }
 
-const actOf = (r: LedgerRow) => ({ id: r.id, at: r.recorded_at, by: r.recorded_by, source: r.source, agent: r.agent, note: r.note });
+const actOf = (r: LedgerRow) => ({
+  id: r.id, at: r.recorded_at, by: r.recorded_by, source: r.source, agent: r.agent, note: r.note,
+  ...(r.on_behalf_of ? { onBehalfOf: r.on_behalf_of, delegation: r.delegation_id ?? null } : {}),
+});
 
 /**
  * Pure. Each claim with what the records that point at it say: confirmed

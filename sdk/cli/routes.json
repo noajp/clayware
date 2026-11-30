@@ -1364,6 +1364,13 @@
             "type": "object"
           },
           "description": "締め（器が読む）。省略可"
+        },
+        "delegations": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          },
+          "description": "委任（器が読む）。省略可"
         }
       }
     },
@@ -1461,6 +1468,13 @@
             "type": "object"
           },
           "description": "締めの一覧を丸ごと置き換える"
+        },
+        "delegations": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          },
+          "description": "委任の一覧を丸ごと置き換える"
         }
       }
     },

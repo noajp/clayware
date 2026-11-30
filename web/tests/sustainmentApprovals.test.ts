@@ -62,7 +62,7 @@ describe('approvals in the definition', () => {
       'Two approvals are named “{approval}”.',
       'Two approvals confirm type “{type}”; give it one, with its steps in order.',
       'Step {step} of approval “{approval}” is for “{role}”, which is not owner or member.',
-      'Step {step} of approval “{approval}” names nobody to confirm it: give it a role or Workers.',
+      'Step {step} of approval “{approval}” names nobody to confirm it: give it a role, Workers or an assignee.',
       'Step {step} of approval “{approval}” names “{worker}”, which is not a Worker id.',
       'The name of approval “{approval}” must use letters, digits and _, starting with a letter.',
       'Approval “{approval}” confirms “{type}”, which is not a type.',

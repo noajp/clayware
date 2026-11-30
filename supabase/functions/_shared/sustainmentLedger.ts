@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { errorMessage, type BoardActor, type ToolDef, type ToolResult } from "./boardTools.ts";
 import {
-  approvalOf, approvalRoute, claimReadsRecords, evaluateNorms, isMatchSide, keptToView, matchProblems, projectMatches, quantityUnit, readDefinition, referenceProblems, rulesReadRecords,
+  approvalAssignee, approvalOf, approvalRoute, claimReadsRecords, evaluateNorms, isMatchSide, keptToView, matchProblems, projectMatches, quantityUnit, readDefinition, referenceProblems, rulesReadRecords,
   sideProblems, totalsOf, unitColumnOf, viewRows,
   type ApprovalRoute, type ClaimProblem, type FieldDef, type FunctionDefinition, type IntakeDef, type NormContext, type NormOutcome, type TypeDef, type ViewOptions, type ViewRecord, type ViewResult,
 } from "./sustainmentDefinition.ts";
@@ -51,6 +51,11 @@ export interface LedgerRow {
   /** A claim's steps of its type's approval, when some step has a
    *  condition (approvalRoute); null: every step. */
   route?: number[] | null;
+  /** A confirmation made in someone's place: the person the step names it
+   *  was made for, and the record of the definition's delegation that let
+   *  it. The kernel sets both; nobody passes them. */
+  on_behalf_of?: string | null;
+  delegation_id?: string | null;
 }
 
 /** A record to append, as the RPC takes it. */
@@ -232,6 +237,8 @@ export function readCell(field: FieldDef, raw: string, intake: Pick<IntakeDef, "
     }
     case "choice":
       return (field.options ?? []).includes(s) ? { ok: true, value: s } : { ok: false, error: `選択肢にありません（${s}）` };
+    case "worker":
+      return UUID.test(s) ? { ok: true, value: s.toLowerCase() } : { ok: false, error: `Worker の id（UUID）として読めません（${s}）` };
     default:
       return { ok: true, value: s };
   }
@@ -377,6 +384,10 @@ export function recordFields(type: TypeDef, raw: unknown): Record<string, unknow
         if (typeof value !== "string" || !(field.options ?? []).includes(value)) throw bad(`選択肢（${(field.options ?? []).join(" / ")}）のどれか`);
         out[key] = value;
         break;
+      case "worker":
+        if (typeof value !== "string" || !UUID.test(value.trim())) throw bad("Worker の id（UUID。listWorkers で引ける）");
+        out[key] = value.trim().toLowerCase();
+        break;
       default:
         if (typeof value !== "string") throw bad("文字列");
         out[key] = value;
@@ -387,7 +398,10 @@ export function recordFields(type: TypeDef, raw: unknown): Record<string, unknow
 
 // ── Reading the records back ────────────────────────────────────────────────
 
-const actOf = (r: LedgerRow) => ({ id: r.id, at: r.recorded_at, by: r.recorded_by, source: r.source, agent: r.agent, note: r.note });
+const actOf = (r: LedgerRow) => ({
+  id: r.id, at: r.recorded_at, by: r.recorded_by, source: r.source, agent: r.agent, note: r.note,
+  ...(r.on_behalf_of ? { onBehalfOf: r.on_behalf_of, delegation: r.delegation_id ?? null } : {}),
+});
 
 /**
  * Pure. Each claim with what the records that point at it say: confirmed
@@ -488,6 +502,18 @@ export function ledgerLookup(rows: readonly LedgerRow[]): Lookup {
   };
 }
 
+/** Pure. The lookup a step's assignee is read through: the record standing
+ *  in a reference's line, only when it is confirmed (as the kernel reads
+ *  it: alcon_internal.sustainment_assignee_user). */
+export function confirmedLookup(rows: readonly LedgerRow[]): Pick<NormContext, "record"> {
+  const { record } = ledgerLookup(rows);
+  const confirmed = new Set(claimViews(rows).filter((v) => v.stage === "confirmed").map((v) => v.id));
+  return { record: (id) => {
+    const r = record?.(id) ?? null;
+    return r && confirmed.has(r.id) ? r : null;
+  } };
+}
+
 /**
  * Pure. The lookup as a claim about to be appended sees the ledger: a rule
  * that reads a whole type counts the other records, so the claim a
@@ -562,6 +588,65 @@ export function routeText(evidence: Record<string, unknown> | null | undefined):
   const lines = route.conditions.map((c) => `- ${name(c)}：条件 ${c.when} が${c.holds === true ? "真なので通る" : c.holds === false ? "偽なので通らない" : `計算できないので通す（${c.reason ?? ""}）`}`);
   if (route.every) lines.push("- どの条件も真でないため、すべての段階を通す");
   return `この主張が通る段階は ${route.steps.join("・")}（確認の流れ「${route.approval}」）。\n${lines.join("\n")}`;
+}
+
+/** Pure. The day `now` is in an IANA time zone (UTC when missing or unknown), as yyyy-MM-dd. */
+export function dayIn(timezone: string | undefined, now = new Date()): string {
+  try {
+    return new Intl.DateTimeFormat("en-CA", { timeZone: timezone ?? "UTC", year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
+  } catch {
+    return now.toISOString().slice(0, 10);
+  }
+}
+
+/**
+ * Pure. Who may confirm the next step of claim `claimId`, in the tools'
+ * words: the step's role and Workers, the Worker its assignee names for
+ * this claim (each reference followed as the kernel follows it), and the
+ * hand-overs of the definition's delegations from those Workers, each with
+ * its days and whether they hold the day of a confirmation made `now`.
+ * Empty when the claim has no approval or no step is left.
+ */
+export function stepPeopleText(def: FunctionDefinition, rows: readonly LedgerRow[], claimId: string, now = new Date()): string {
+  const views = claimViews(rows);
+  const claim = views.find((v) => v.id === claimId);
+  const row = rows.find((r) => r.id === claimId);
+  const approval = claim?.type ? approvalOf(def, claim.type) : null;
+  if (!claim || !row || !approval) return "";
+  const all = approval.steps.map((_, i) => i + 1);
+  const route = row.route?.length ? all.filter((n) => row.route!.includes(n) || approval.steps[n - 1].when === undefined) : all;
+  const last = Math.max(0, ...claim.steps.map((s) => s.step));
+  const next = route.find((n) => n > last);
+  if (next === undefined) return "";
+  const step = approval.steps[next - 1];
+  const lookup = ledgerLookup(rows);
+  const named = [...(step.workers ?? [])];
+  const who: string[] = [];
+  if (step.role === "owner") who.push("Space の owner");
+  if (step.role === "member") who.push("Space のメンバー（viewer を除く）");
+  if (step.workers?.length) who.push(`Worker ${step.workers.join(", ")}`);
+  if (step.assignee) {
+    const worker = approvalAssignee(def, approval.type, step.assignee, claim.fields, confirmedLookup(rows));
+    if (worker) {
+      named.push(worker);
+      who.push(`この主張の ${step.assignee} が指す Worker ${worker}（主張を書いた本人なら除く）`);
+    } else who.push(`この主張の ${step.assignee} が指す Worker（確定済みの記録からは誰も指していません）`);
+  }
+  const lines = [`段階 ${next}${step.label ? `（${step.label}）` : ""}を確定できるのは：${who.join("・") || "なし"}`];
+  for (const d of def.delegations) {
+    const current = (lookup.records?.(d.type) ?? []).filter((r) => {
+      const v = views.find((x) => x.id === r.id);
+      return v?.stage === "confirmed" && typeof r.fields[d.from] === "string" && named.includes(r.fields[d.from] as string);
+    });
+    const today = dayIn(d.timezone, now);
+    for (const r of current) {
+      const from = String(r.fields[d.valid_from] ?? "");
+      const to = String(r.fields[d.valid_to] ?? "");
+      const holds = DAY.test(from) && DAY.test(to) && from <= today && today <= to;
+      lines.push(`- 委任「${d.label ?? d.key}」（記録 ${r.id}）：Worker ${String(r.fields[d.to] ?? "")} が Worker ${String(r.fields[d.from])} の代わりに ${from}〜${to} に確定できる。今日（${today}${d.timezone ? `、${d.timezone}` : "、UTC"}）は${holds ? "期間の中" : "期間の外"}（任される人がこの主張を書いた本人なら使えない）`);
+    }
+  }
+  return lines.join("\n");
 }
 
 const amountText = (v: { amount: string; currency?: string; unit?: string }) => `${v.amount}${v.currency ? ` ${v.currency}` : v.unit ? ` ${v.unit}` : ""}`;
@@ -1343,7 +1428,7 @@ export const LEDGER_WRITE_TOOLS: ToolDef[] = [
   },
   {
     name: "confirmSustainmentRecord",
-    description: "主張を確定する。確定は新しい記録として足され、誰の権限で・いつ・どの道具で（AI として）したかを持つ。型に確認の流れ（定義書の approvals）があれば、その主張が通る段階（条件 when のある段階は、主張の時点の項目で決まり evidence.route に残る）のうち次の段階を確定する。段階で断られたときは、通る段階と条件の結果も返す。AI が確定できるのは ai: true の段階で、接続した本人がその段階を確定できる人のときだけ。主張が規範どおりで確信があるときに使う。それ以外の段階は確定する人の Inbox に確認待ちが出ているので、その人が画面で確定する。打ち消された主張と、確定済みの主張は確定できない。",
+    description: "主張を確定する。確定は新しい記録として足され、誰の権限で・いつ・どの道具で（AI として）したかを持つ。型に確認の流れ（定義書の approvals）があれば、その主張が通る段階（条件 when のある段階は、主張の時点の項目で決まり evidence.route に残る）のうち次の段階を確定する。段階の人は role・workers と、assignee（主張の項目から、確定済みで今生きている記録への参照をたどった worker の項目。例 emp.tl＝その人の TL。主張を書いた本人は除く）。段階の人でなくても、定義書の委任（delegations）の型の、確定済みで今生きている記録が段階の人からその人に任せていて、確定する日（記録する日。委任の timezone で読む）がその期間の中なら、その人の代わりに確定でき、確定の記録が onBehalfOf（代わりにした人）と delegation（委任の記録の id）を持つ。段階で断られたときは、通る段階と条件の結果、次の段階を確定できる人と、その人たちからの委任とその期間も返す。AI が確定できるのは ai: true の段階で、接続した本人がその段階を確定できる人のときだけ。主張が規範どおりで確信があるときに使う。それ以外の段階は確定する人の Inbox に確認待ちが出ているので、その人が画面で確定する。打ち消された主張と、確定済みの主張は確定できない。",
     input_schema: {
       type: "object",
       properties: { id: { type: "string", description: "主張の UUID" }, note: { type: "string", description: "確定の根拠" } },
@@ -1397,7 +1482,7 @@ export const LEDGER_WRITE_TOOLS: ToolDef[] = [
 export const LEDGER_TOOLS: ToolDef[] = [...LEDGER_READ_TOOLS, ...LEDGER_WRITE_TOOLS];
 export const LEDGER_TOOL_NAMES = new Set(LEDGER_TOOLS.map((t) => t.name));
 
-const ROW_COLUMNS = "id, seq, function_id, function_published_at, action, type_key, kind, fields, target_id, source, intake_key, row_key, occurred_on, recorded_at, recorded_by, agent, note, evidence, step, final";
+const ROW_COLUMNS = "id, seq, function_id, function_published_at, action, type_key, kind, fields, target_id, source, intake_key, row_key, occurred_on, recorded_at, recorded_by, agent, note, evidence, step, final, on_behalf_of, delegation_id";
 const NOT_FOUND = "記録が見つかりません（not found。ないか、見る権限がありません）";
 const FUNCTION_NOT_FOUND = "機能が見つかりません（not found。ないか、見る権限がありません）";
 
@@ -1711,10 +1796,14 @@ async function runLedgerToolOnce(db: SupabaseClient, name: string, input: Record
           action: name === "confirmSustainmentRecord" ? "confirm" : "reverse", source: AS_AI, target_id: target.id,
           ...(note ? { note } : {}),
         }], actor);
-        // A step refused: say which steps this claim goes through, and why.
+        // A step refused: say which steps this claim goes through and why,
+        // and who may confirm the next one, in their own right or in
+        // someone's place.
         if (done.ok || name !== "confirmSustainmentRecord" || !STEP_REFUSALS.includes(done.error)) return done;
-        const route = routeText(target.evidence);
-        return route ? { ok: false, error: `${done.error}\n${route}` } : done;
+        const fn = await readPublished(db, target.function_id);
+        const people = typeof fn === "string" ? "" : stepPeopleText(fn.definition, await readAllRows(db, target.function_id), target.id);
+        const said = [done.error, routeText(target.evidence), people].filter(Boolean);
+        return { ok: false, error: said.join("\n") };
       }
       case "correctSustainmentRecord": {
         const target = await readRow(db, uuidArg(input.id, "id"));

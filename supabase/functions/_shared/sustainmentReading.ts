@@ -143,6 +143,7 @@ function valueRule(field: FieldDef, intake: IntakeDef): string {
     case "datetime": return "日時。ISO 8601（例 2026-11-29T10:30:00+09:00）";
     case "boolean": return "true か false";
     case "choice": return `次のどれか一つをそのまま：${(field.options ?? []).join(" / ")}`;
+    case "worker": return "Worker の id（UUID）。書かれていなければ空";
     default: return "書かれている文字のまま";
   }
 }
