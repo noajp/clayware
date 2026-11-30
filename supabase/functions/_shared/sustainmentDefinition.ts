@@ -734,12 +734,13 @@ const METHODS = new Set([
 /** CEL's macros: the first argument names each item of the list. */
 const MACROS = new Set(['all', 'exists', 'exists_one', 'filter', 'map']);
 
-/** What a name in an expression stands for. */
+/** What a name in an expression stands for. `field` marks a field of the
+ *  record the expression is worked out on, which `has` can take by name. */
 type Binding =
   | { k: 'collection'; type: TypeDef }
-  | { k: 'record'; type: TypeDef }
+  | { k: 'record'; type: TypeDef; field?: true }
   | { k: 'norm'; key: string }
-  | { k: 'value' };
+  | { k: 'value'; field?: true };
 
 const VALUE: Binding = { k: 'value' };
 const DECIMAL = /^-?\d+(\.\d+)?$/;
@@ -1269,7 +1270,7 @@ function sharesUnit(a: FieldDef, b: FieldDef): boolean {
 
 function fieldBinding(f: FieldDef, types: Map<string, TypeDef>): Binding {
   const target = f.type === 'ref' && f.ref ? types.get(f.ref) : undefined;
-  return target ? { k: 'record', type: target } : VALUE;
+  return target ? { k: 'record', type: target, field: true } : { k: 'value', field: true };
 }
 
 /** Walks an expression, reporting names it cannot resolve. Collects the
@@ -1313,6 +1314,21 @@ function checkExpr(
         inner.set(item.name, list.k === 'collection' ? { k: 'record', type: list.type } : VALUE);
         for (const a of rest) walk(a, inner);
         return expr.fn === 'filter' && list.k === 'collection' ? list : VALUE;
+      }
+      if (expr.fn === 'has' && !expr.target) {
+        // A field of another record (`has(x.field)`), or of the record itself by name (`has(field)`).
+        const a = expr.args.length === 1 ? expr.args[0] : undefined;
+        const named = a?.k === 'ident' ? scope.get(a.name) : undefined;
+        if (a?.k === 'select') {
+          walk(a);
+        } else if (named && 'field' in named && named.field) {
+          // The name is the record's own field; whether it holds a value is the ledger's to see.
+        } else if (a?.k === 'ident') {
+          report('Rule “{rule}” asks “has” of “{name}”, which is not a field of the record; write has(field) or has(x.field).', { name: a.name });
+        } else {
+          report('Rule “{rule}” calls “has” with something other than one field; write has(field) or has(x.field).', {});
+        }
+        return VALUE;
       }
       if (!(expr.target ? METHODS : FUNCTIONS).has(expr.fn)) {
         report('Rule “{rule}” calls “{fn}”, which is not a function rules can use.', { fn: expr.fn });
@@ -2160,7 +2176,12 @@ class Evaluator {
     }
     if (fn === 'has') {
       const [a] = args;
-      if (!a || a.k !== 'select') throw new Unevaluated('“has” takes a field, such as has(x.field).');
+      // The record's own field by name: whether it holds a value, as of a record below.
+      if (a?.k === 'ident' && !scope.names.has(a.name) && scope.type?.fields.some((f) => f.key === a.name)) {
+        const v = scope.fields[a.name];
+        return v !== undefined && v !== null && v !== '';
+      }
+      if (!a || a.k !== 'select') throw new Unevaluated('“has” takes a field, such as has(field) or has(x.field).');
       const owner = this.eval(a.operand, scope);
       if (isKind(owner, 'record')) {
         const v = owner.fields[a.field];
