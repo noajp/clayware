@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Distribuição DF-e: documento recebido pelo coletor do Atacadista (descompactado do docZip) -->
+<distDFe cnpjConsulta="28415903000152" recebido="2026-12-08T12:00:00-03:00" NSU="000000000004183" schema="resNFe_v1.01">
+<resNFe xmlns="http://www.portalfiscal.inf.br/nfe" versao="1.01"><chNFe>41261219874302000117550020000502111610938473</chNFe><CNPJ>19874302000117</CNPJ><xNome>【架空】Química Lar Paranaense Ltda</xNome><tpNF>1</tpNF><vNF>42000.00</vNF><dhEmi>2026-12-08T10:15:00-03:00</dhEmi><cSitNFe>1</cSitNFe></resNFe>
+</distDFe>

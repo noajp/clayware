@@ -1,0 +1,31 @@
+[
+  {
+    "protNFe/infProt/chNFe": "41261219874302000117550020000504301926483014",
+    "det@nItem": "1",
+    "ide/nNF": "50430",
+    "ide/serie": "2",
+    "ide/dhEmi": "2026-12-17 09:20",
+    "emit/CNPJ": "19874302000117",
+    "emit/xNome": "【架空】Química Lar Paranaense Ltda",
+    "emit/enderEmit/UF": "PR",
+    "dest/CNPJ": "28415903000152",
+    "total/ICMSTot/vNF": "9000.00",
+    "prod/xProd": "Detergente líquido 500 ml cx 24",
+    "prod/NCM": "34025000",
+    "prod/qCom": "500",
+    "prod/vUnCom": "18.00",
+    "prod/vProd": "9000.00",
+    "prod/vFrete": "0.00",
+    "prod/vSeg": "0.00",
+    "prod/vOutro": "0.00",
+    "prod/vDesc": "0.00",
+    "ICMS/orig": "0",
+    "ICMS/CST": "00",
+    "ICMS/vBC": "9000.00",
+    "ICMS/pICMS": "12.00",
+    "ICMS/vICMS": "1080.00",
+    "ICMS/pMVAST": "",
+    "ICMS/vBCST": "",
+    "ICMS/vICMSST": ""
+  }
+]

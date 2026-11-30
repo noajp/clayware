@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Distribuição DF-e: documento recebido pelo coletor do Atacadista (descompactado do docZip) -->
+<distDFe cnpjConsulta="28415903000152" recebido="2026-12-18T08:00:00-03:00" NSU="000000000004189" schema="resNFe_v1.01">
+<resNFe xmlns="http://www.portalfiscal.inf.br/nfe" versao="1.01"><chNFe>15261252907415000147550010000004121348571206</chNFe><CNPJ>52907415000147</CNPJ><xNome>【架空】Comercial Rio Tapajós Ltda</xNome><tpNF>1</tpNF><vNF>10000.00</vNF><dhEmi>2026-12-17T22:10:00-03:00</dhEmi><cSitNFe>1</cSitNFe></resNFe>
+</distDFe>

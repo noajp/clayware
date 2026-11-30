@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Distribuição DF-e: documento recebido pelo coletor do Atacadista (descompactado do docZip) -->
+<distDFe cnpjConsulta="28415903000152" recebido="2026-12-01T08:00:00-03:00" NSU="000000000004181" schema="resNFe_v1.01">
+<resNFe xmlns="http://www.portalfiscal.inf.br/nfe" versao="1.01"><chNFe>52261133102957000106550010000187341407182534</chNFe><CNPJ>33102957000106</CNPJ><xNome>【架空】Cerealista Planalto Goiano Ltda</xNome><tpNF>1</tpNF><vNF>25000.00</vNF><dhEmi>2026-11-27T16:20:00-03:00</dhEmi><cSitNFe>1</cSitNFe></resNFe>
+</distDFe>
