@@ -10,8 +10,9 @@
 import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
 import {
   appendDecisionResults, canonicalCalls,
-  type FinishPayload, type LoopState, type PendingApproval, type ToolCall, type ToolResult,
+  type FinishPayload, type LoopEventSink, type LoopState, type PendingApproval, type ToolCall, type ToolResult,
 } from "../_shared/agentLoop.ts";
+import { recordRunEvent } from "../_shared/runEvents.ts";
 import { approvalSummary, criticalOfTool, type ApprovalDisplay, type IntegrationTool } from "../_shared/integrationTools.ts";
 import { ruleFromCalls, withRule } from "../_shared/connectorManifest.ts";
 import { errorMessage } from "../_shared/boardTools.ts";
@@ -102,6 +103,9 @@ export interface DecisionDeps {
   saveTranscript(pending?: SavedPending): Promise<void>;
   /** Runs one approved call. */
   executeApproved(call: ToolCall): Promise<{ content: string; is_error?: boolean; verify?: VerifyCheck }>;
+  /** The mechanical log's sink (P-22): an approved batch's calls are
+   *  dispatches like any other, and are filed the same way. */
+  events?: LoopEventSink;
   /** Writes a standing approval for these calls, when the driver has one. */
   rememberApproval?(calls: ToolCall[], fields: string[]): Promise<void>;
   /**
@@ -191,7 +195,9 @@ export async function applyDecision(
         return { pending: carried, continued: true, decided: { approved: true, results } };
       }
       let r: { content: string; is_error?: boolean; verify?: VerifyCheck };
+      await deps.events?.toolCall(call);
       try { r = await deps.executeApproved(call); } catch (e) { r = { content: `Error: ${errorMessage(e)}`, is_error: true }; }
+      await deps.events?.toolResult(call, { isError: !!r.is_error, content: r.content });
       results.push({ type: "tool_result", tool_use_id: call.id, content: r.content, ...(r.is_error ? { is_error: true } : {}) });
       perCall.push({ id: call.id, ok: !r.is_error, ...(r.verify ? { verify: r.verify } : {}) });
       await deps.saveTranscript({ ...current, results });
@@ -268,11 +274,18 @@ export async function restorePendingApproval(args: {
   const { admin, runId, pending } = args;
   const { data: open } = await admin.from("agent_actions").select("id").eq("run_id", runId).eq("status", "pending").maybeSingle();
   if (!open) {
+    const inputHash = await args.sha256(canonicalCalls(pending.calls));
     await admin.from("agent_actions").insert({
       run_id: runId, element_id: args.elementId, tool_use_id: pending.calls[0].id, tool: pending.calls.length === 1 ? pending.calls[0].name : "batch",
-      input: { calls: pending.calls, display: args.displays }, input_hash: await args.sha256(canonicalCalls(pending.calls)), summary: approvalSummary(args.displays),
+      input: { calls: pending.calls, display: args.displays }, input_hash: inputHash, summary: approvalSummary(args.displays),
       ...(args.integrationId ? { integration_id: args.integrationId } : {}),
       ...(args.expiresAt ? { expires_at: args.expiresAt } : {}),
+    });
+    // The restored wait is an approval stop like the one that first
+    // rested the run (P-22): the hash is copied, the arguments are not.
+    await recordRunEvent(admin, {
+      runId, kind: "approval_stop",
+      payload: { calls: pending.calls.map((c) => c.name), input_hash: inputHash, restored: true },
     });
   }
   await admin.from("agent_runs").update({ status: "awaiting_approval" }).eq("id", runId).eq("status", "running");

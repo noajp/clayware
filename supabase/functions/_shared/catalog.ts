@@ -13,6 +13,8 @@ import { SUSTAINMENT_READ_TOOLS, SUSTAINMENT_TOOLS, runSustainmentTool } from ".
 import { CONNECTION_TOOLS, runConnectionTool } from "./connectionTools.ts";
 import { NOTE_WRITE_TOOLS, NOTE_WRITE_TOOL_NAMES, runNoteTool } from "./noteTools.ts";
 import { DOMAIN_TOOLS, ORG_TOOL_NAMES, VISION_TOOLS, runOrgTool } from "./orgTools.ts";
+import { RUN_EVIDENCE_TOOLS, RUN_EVIDENCE_TOOL_NAMES, runRunEvidenceTool } from "./runEvidence.ts";
+import { schemaViolationMessage, validateArgs } from "./validateArgs.ts";
 import { bindSpaceInput } from "./spaceScope.ts";
 import type { RunToolDef } from "./toolLoading.ts";
 
@@ -42,6 +44,7 @@ const READS = new Set([
   "recall_memory",
   ...CONTEXT_TOOLS.map((t) => t.name),
   ...SUSTAINMENT_READ_TOOLS.map((t) => t.name),
+  ...RUN_EVIDENCE_TOOLS.map((t) => t.name),
   "listConnections", "listConnectionDrafts",
 ]);
 
@@ -84,6 +87,10 @@ export const CATALOG: CatalogTool[] = [
   // follows the same rule, for the same reason; activating a draft
   // is no tool's reach at all — it stays the owner's RPC.
   ...entries(CONNECTION_TOOLS, "connection"),
+  // The mechanical log's read surface (P-22): runs and their evidence,
+  // the same shape from every entry — reads, so every entry that may
+  // read may ask what a run did and what a case's runs show.
+  ...entries(RUN_EVIDENCE_TOOLS as ToolDef[], "execution"),
   ...entries((WIDGET_TOOLS as ToolDef[]).filter((t) => t.name === "widgetBoard"), "board"),
 ];
 
@@ -276,11 +283,20 @@ export async function runCatalogTool(
   const bound = bindSpaceInput(input, { takesSpaceId: "spaceId" in props, read: tool.effect === "read", spaceId });
   if (!bound.ok) return { ok: false, error: bound.error };
   input = bound.input;
+  // The declared schema is checked here, at the one executor every
+  // entry shares, after the policy decision and the Space binding —
+  // a call whose arguments break the tool's own schema never reaches
+  // its executor (HG-3). The refusal is a fixable problem in the same
+  // shape as the executor's own, and the dispatch seam files it on
+  // the mechanical log as a schema violation.
+  const problems = validateArgs(tool.input_schema, input);
+  if (problems.length) return { ok: false, error: schemaViolationMessage(name, problems) };
   // A Portfolio made from a Space-bound entry stays in that Space: its
   // Vision, parent and Domains are checked against it (strategyTools.ts).
   if (name === "createInitiative" && spaceId && !input.spaceId) input = { ...input, spaceId };
   try {
     if (name === "campaignMeasure") return await runMeasureTool(db, input);
+    if (RUN_EVIDENCE_TOOL_NAMES.has(name)) return await runRunEvidenceTool(db, name, input, actor);
     if (name === "createElements") return await runBatchTool(db, input, actor);
     if (DEPENDENCY_TOOL_NAMES.has(name)) return await runDependencyTool(db, name, input);
     if (CONTEXT_TOOL_NAMES.has(name)) return await runContextTool(db, name, input, actor, spaceId);

@@ -81,8 +81,23 @@ export interface ExecResult {
   question?: { ticketId: string };
 }
 
+/**
+ * The mechanical log's ear at the dispatch seam (P-22): the loop
+ * reports every call it hands to the driver's executor — before it
+ * runs, and when it lands with its duration — and the sink files it.
+ * A sink never throws and never answers: recording must not be able
+ * to change what the loop does. Drivers that run no log (a test, a
+ * rehearsal harness) simply do not provide one.
+ */
+export interface LoopEventSink {
+  toolCall(call: ToolCall): Promise<void>;
+  toolResult(call: ToolCall, outcome: { isError: boolean; content?: string }): Promise<void>;
+}
+
 export interface LoopDeps {
   callModel(messages: Msg[]): Promise<ModelTurn>;
+  /** The mechanical log's sink; absent = this loop's calls go unrecorded. */
+  events?: LoopEventSink;
   kindOf(name: string): ToolKind;
   /**
    * Whether one write-kind call waits for a person. May answer
@@ -338,11 +353,15 @@ export async function runLoop(state: LoopState, deps: LoopDeps, limits: LoopLimi
     // The turn's other tools run at the same time; the model asked for them
     // together, so none waits on another's result.
     const results: ToolResult[] = await Promise.all(immediate.map(async (c): Promise<ToolResult> => {
+      await deps.events?.toolCall(c);
       try {
         const r = await deps.execute(c);
+        await deps.events?.toolResult(c, { isError: !!r.is_error, content: r.content });
         return { type: "tool_result", tool_use_id: c.id, content: toolResultContent(r.content, r.images, deps.acceptsImages ?? false), ...(r.is_error ? { is_error: true } : {}) };
       } catch (e) {
-        return { type: "tool_result", tool_use_id: c.id, content: `Error: ${e instanceof Error ? e.message : String(e)}`, is_error: true };
+        const content = `Error: ${e instanceof Error ? e.message : String(e)}`;
+        await deps.events?.toolResult(c, { isError: true, content });
+        return { type: "tool_result", tool_use_id: c.id, content, is_error: true };
       }
     }));
 
@@ -370,9 +389,11 @@ export async function runLoop(state: LoopState, deps: LoopDeps, limits: LoopLimi
     const filed: { call: ToolCall; ticketId: string }[] = [];
     for (const c of questionCalls) {
       let r: ExecResult;
+      await deps.events?.toolCall(c);
       try { r = await deps.execute(c); } catch (e) {
         r = { content: `Error: ${e instanceof Error ? e.message : String(e)}`, is_error: true };
       }
+      await deps.events?.toolResult(c, { isError: !!r.is_error, content: r.content });
       if (r.question && !r.is_error) filed.push({ call: c, ticketId: r.question.ticketId });
       else results.push({ type: "tool_result", tool_use_id: c.id, content: r.content, ...(r.is_error ? { is_error: true } : {}) });
     }
@@ -390,7 +411,9 @@ export async function runLoop(state: LoopState, deps: LoopDeps, limits: LoopLimi
     }
 
     if (finishCall) {
+      await deps.events?.toolCall(finishCall);
       const r = await deps.execute(finishCall);
+      await deps.events?.toolResult(finishCall, { isError: !!r.is_error, content: r.content });
       // A "completed" is gated before it may stand. The mechanical check
       // goes first: what code can evaluate (the claims' sources and
       // freshness) is never asked of the model, and a finish it fails is

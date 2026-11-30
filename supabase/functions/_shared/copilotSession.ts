@@ -11,6 +11,7 @@
 
 import type { Msg, ToolResult } from "./agentLoop.ts";
 import type { CreatedEntity } from "./createdEntities.ts";
+import { renderArgsSummary } from "./runEvents.ts";
 
 /** How long a Copilot approval waits for its person before it lapses.
  *  An Element's approval waits as long as it takes — it blocks one task.
@@ -65,9 +66,15 @@ export const TOOL_STEP_CREATED_CAP = 12;
  * parses (copilotSteps). Composed so the created records survive the
  * 8000-character slice addStep applies: created (capped, with the
  * full count kept as createdTotal) and the outcome are small and go
- * in whole; the call's input is the bulky part, so when the whole
- * would overflow, the input is what is left out — a truncated JSON
+ * in whole; the call's input summary is the bulky part, so when the
+ * whole would overflow, it is what is left out — a truncated JSON
  * would parse as nothing and take the created records down with it.
+ *
+ * The input stands as its mechanical summary (P-22 / HG-7), never
+ * the raw arguments: this detail is a display surface other entries
+ * also write, and a secret in a call's arguments must not be able to
+ * stand on it. The summary keeps the {args: …} shape the log itself
+ * records (runEvents.ts), so the panel reads the same account.
  */
 export function toolStepDetail(args: {
   input?: Record<string, unknown>;
@@ -85,7 +92,7 @@ export function toolStepDetail(args: {
     ...(args.error ? { error: args.error } : {}),
   };
   if (!args.input) return JSON.stringify(base);
-  const whole = JSON.stringify({ input: args.input, ...base });
+  const whole = JSON.stringify({ input: JSON.parse(renderArgsSummary(args.input)), ...base });
   if (whole.length <= TOOL_STEP_DETAIL_LIMIT) return whole;
   const withoutInput = JSON.stringify(base);
   return withoutInput.length <= TOOL_STEP_DETAIL_LIMIT
