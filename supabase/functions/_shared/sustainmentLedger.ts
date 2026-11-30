@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { errorMessage, type BoardActor, type ToolDef, type ToolResult } from "./boardTools.ts";
 import {
-  claimReadsRecords, evaluateNorms, matchProblems, projectMatches, readDefinition, referenceProblems, totalsOf,
+  claimReadsRecords, evaluateNorms, isMatchSide, matchProblems, projectMatches, readDefinition, referenceProblems, sideProblems, totalsOf,
   type ClaimProblem, type FieldDef, type FunctionDefinition, type IntakeDef, type NormContext, type NormOutcome, type TypeDef,
 } from "./sustainmentDefinition.ts";
 
@@ -495,6 +495,10 @@ export interface RulesResult {
   refused: NormOutcome[];
   /** References and matches that refuse the claim (claimProblems), in the tools' words. */
   problems: string[];
+  /** The seq of the last record read to check the claim (0 for an empty
+   *  ledger), absent when checking it read none. The append passes it on,
+   *  so a record that came in since makes the kernel refuse (MOVED). */
+  after?: number;
 }
 
 const amountText = (v: { amount: string; currency?: string; unit?: string }) => `${v.amount}${v.currency ? ` ${v.currency}` : v.unit ? ` ${v.unit}` : ""}`;
@@ -512,6 +516,13 @@ export function problemText(p: ClaimProblem): string {
     case "match_over": {
       const left = { ...p.whole, amount: subtract(p.whole.amount, p.matched.amount) };
       return `対応「${p.match}」：${side(p.side)}の記録（${p.id}）の額は ${amountText(p.whole)}、ほかの対応で当てた額は ${amountText(p.matched)}（残り ${amountText(left)}）。${amountText(p.given)} を当てると超えます`;
+    }
+    case "side_amount":
+      return `対応「${p.match}」がこの記録（${p.id}、${side(p.side)}）に ${amountText(p.matched)} を当てています。「${p.field}」の額は消せません。先に対応を打ち消すか訂正してください`;
+    case "side_under": {
+      const now = p.whole ? `今の額は ${amountText(p.whole)}、` : "";
+      const left = p.whole ? `（残り ${amountText({ ...p.whole, amount: subtract(p.whole.amount, p.matched.amount) })}）` : "";
+      return `対応「${p.match}」：この記録（${p.id}、${side(p.side)}）の「${p.field}」は、${now}対応で当てた額は ${amountText(p.matched)}${left}。${amountText(p.given)} に直すと当てた額を下回ります。先に対応を打ち消すか訂正してください`;
     }
   }
 }
@@ -532,11 +543,16 @@ function subtract(a: string, b: string): string {
 }
 
 /** Pure. The references and matches that keep a claim out, as the ledger
- *  (`lookup`, read when claimReadsRecords says so) sees it. */
-export function claimProblems(def: FunctionDefinition, typeKey: string, fields: Record<string, unknown>, lookup: Lookup): string[] {
+ *  (`lookup`, read when claimReadsRecords says so) sees it. A claim
+ *  restating a side of a match (`restates`) is checked against what the
+ *  matches settle of it too (sideProblems). */
+export function claimProblems(def: FunctionDefinition, typeKey: string, fields: Record<string, unknown>, lookup: Lookup, restates?: string | null): string[] {
   if (!lookup.record || !lookup.records) return [];
   const full = { record: lookup.record, records: lookup.records };
-  return [...referenceProblems(def, typeKey, fields, full), ...matchProblems(def, typeKey, fields, full)].map(problemText);
+  return [
+    ...referenceProblems(def, typeKey, fields, full), ...matchProblems(def, typeKey, fields, full),
+    ...(restates ? sideProblems(def, typeKey, fields, full, restates) : []),
+  ].map(problemText);
 }
 
 /** Pure. The rules on a claim's type applied on `day`. */
@@ -581,12 +597,18 @@ export function brokenText(o: { rule: string; version: number; label?: string; f
 export const recordDay = (occurred: string | null | undefined, now = new Date()): string => occurred ?? now.toISOString().slice(0, 10);
 
 /** The ledger's records, read once, when checking claims of these types
- *  reads them (claimReadsRecords: references, matches, rules over records). */
-async function lookupFor(db: SupabaseClient, functionId: string, def: FunctionDefinition, typeKeys: Iterable<string>): Promise<Lookup> {
+ *  reads them (claimReadsRecords: references, matches, rules over records;
+ *  with `restating`, a side of a match), and the seq of the last one read. */
+async function lookupFor(
+  db: SupabaseClient, functionId: string, def: FunctionDefinition, typeKeys: Iterable<string>, restating = false,
+): Promise<{ lookup: Lookup; after?: number }> {
   for (const key of new Set(typeKeys)) {
-    if (claimReadsRecords(def, key)) return ledgerLookup(await readAllRows(db, functionId));
+    if (claimReadsRecords(def, key) || (restating && isMatchSide(def, key))) {
+      const rows = await readAllRows(db, functionId);
+      return { lookup: ledgerLookup(rows), after: rows.length ? rows[rows.length - 1].seq : 0 };
+    }
   }
-  return {};
+  return { lookup: {} };
 }
 
 /** The rules applied to one claim about to be appended, and its references
@@ -597,15 +619,17 @@ export async function rulesForClaim(
   db: SupabaseClient, functionId: string, def: FunctionDefinition, type: TypeDef, fields: Record<string, unknown>,
   occurred: string | null | undefined, restates?: string | null, opts: { resolveNames?: boolean } = {},
 ): Promise<RulesResult> {
-  const lookup = lookupAround(await lookupFor(db, functionId, def, [type.key]), { restates });
+  const read = await lookupFor(db, functionId, def, [type.key], !!restates);
+  const lookup = lookupAround(read.lookup, { restates });
+  const after = read.after === undefined ? {} : { after: read.after };
   let given = fields;
   if (opts.resolveNames) {
     const resolved = resolveReferences(def, type, fields, lookup);
-    if (resolved.errors.length) return { fields, refused: [], problems: resolved.errors };
+    if (resolved.errors.length) return { fields, refused: [], problems: resolved.errors, ...after };
     given = resolved.fields;
   }
   const ruled = applyRules(def, type, given, recordDay(occurred), lookup);
-  return { ...ruled, problems: claimProblems(def, type.key, ruled.fields, lookup) };
+  return { ...ruled, problems: claimProblems(def, type.key, ruled.fields, lookup, restates), ...after };
 }
 
 /**
@@ -706,7 +730,9 @@ export function ruleIntake(def: FunctionDefinition, records: NewRecord[], lookup
 /** ruleIntake with what it reads from the ledger: the records, when a rule,
  *  a reference or a match reads them, and the rows of these intakes already
  *  in. Nothing is read when the types coming in have none of these. */
-async function ingestRules(db: SupabaseClient, functionId: string, def: FunctionDefinition, records: NewRecord[]) {
+async function ingestRules(
+  db: SupabaseClient, functionId: string, def: FunctionDefinition, records: NewRecord[],
+): Promise<ReturnType<typeof ruleIntake> & { after?: number }> {
   const types = new Set(records.map((r) => r.type_key ?? ""));
   const ruled = def.norms.some((n) => n.on !== undefined && types.has(n.on) && n.expr !== undefined);
   if (!ruled && ![...types].some((t) => claimReadsRecords(def, t))) return { refused: [], norms: undefined };
@@ -722,7 +748,8 @@ async function ingestRules(db: SupabaseClient, functionId: string, def: Function
       from += rows.length;
     }
   }
-  return ruleIntake(def, records, await lookupFor(db, functionId, def, types), present);
+  const read = await lookupFor(db, functionId, def, types);
+  return { ...ruleIntake(def, records, read.lookup, present), ...(read.after === undefined ? {} : { after: read.after }) };
 }
 
 /** Pure. The fields a correction starts from: the original's, without the
@@ -927,6 +954,7 @@ const FUNCTION_NOT_FOUND = "機能が見つかりません（not found。ない�
 /** Pure. What the kernel's refusal says, in the tools' words. */
 export function ledgerRefusal(message: string, code?: string): string {
   if (code === "23505") return "その主張はすでに確定か打ち消しがされています（同じ操作は一度だけ）。";
+  if (code === "40001") return MOVED;
   const known: [RegExp, string][] = [
     [/is a draft/, "機能が下書きです。台帳に入れられるのは公開済みの機能だけです。"],
     [/has been reversed/, "その主張は打ち消されています。"],
@@ -989,9 +1017,19 @@ export async function readPublished(db: SupabaseClient, functionId: string): Pro
   return { definition: readDefinition(row.definition), spaceId: row.activity_space_id };
 }
 
-export async function appendRecords(db: SupabaseClient, functionId: string, records: NewRecord[], actor?: BoardActor): Promise<ToolResult> {
+/** What the kernel's refusal says when a record came in after the ones the
+ *  claim was checked against (`after`): the check is run again. */
+export const MOVED = "台帳がこの確認の間に書き換わったため、入れていません。もう一度送ってください。";
+const MAX_ATTEMPTS = 3;
+
+/** Appends through the kernel. With `after` (the seq of the last record the
+ *  claims were checked against), the kernel takes the function's lock and
+ *  refuses (MOVED) when a record came in since, so two writes checked
+ *  against the same ledger cannot both go in. */
+export async function appendRecords(db: SupabaseClient, functionId: string, records: NewRecord[], actor?: BoardActor, after?: number): Promise<ToolResult> {
   const { data, error } = await db.rpc("append_sustainment_records", {
     p_function_id: functionId, p_records: records, p_agent: actor?.agent ?? null,
+    ...(after === undefined ? {} : { p_after_seq: after }),
   });
   if (error) {
     const e = error as { message?: string; code?: string };
@@ -1006,7 +1044,16 @@ function typeOf(def: FunctionDefinition, key: string): TypeDef {
   return type;
 }
 
+/** A write checked against the ledger is checked again, against what came
+ *  in, when the kernel says the ledger moved in between (MOVED). */
 export async function runLedgerTool(db: SupabaseClient, name: string, input: Record<string, unknown>, actor?: BoardActor): Promise<ToolResult> {
+  for (let attempt = 1; ; attempt++) {
+    const done = await runLedgerToolOnce(db, name, input, actor);
+    if (done.ok || done.error !== MOVED || attempt >= MAX_ATTEMPTS) return done;
+  }
+}
+
+async function runLedgerToolOnce(db: SupabaseClient, name: string, input: Record<string, unknown>, actor?: BoardActor): Promise<ToolResult> {
   try {
     switch (name) {
       case "listSustainmentRecords": {
@@ -1086,7 +1133,7 @@ export async function runLedgerTool(db: SupabaseClient, name: string, input: Rec
           const more = ruled.refused.length - shownRefusals.length;
           return { ok: false, error: `規範・参照・対応に合わない行があるため、何も取り込んでいません。\n${shownRefusals.map((e) => `- ${e}`).join("\n")}${more > 0 ? `\nほか ${more} 件` : ""}` };
         }
-        const done = await appendRecords(db, functionId, result.records, actor);
+        const done = await appendRecords(db, functionId, result.records, actor, ruled.after);
         if (!done.ok) return done;
         const { inserted, skipped } = done.data as { inserted: number; skipped: number };
         return {
@@ -1112,7 +1159,7 @@ export async function runLedgerTool(db: SupabaseClient, name: string, input: Rec
         if (restates !== undefined) record.target_id = restates;
         const note = noteArg(input.note);
         if (note) record.note = note;
-        return withRules(await appendRecords(db, functionId, [record], actor), ruled);
+        return withRules(await appendRecords(db, functionId, [record], actor, ruled.after), ruled);
       }
       case "confirmSustainmentRecord":
       case "reverseSustainmentRecord": {
@@ -1147,7 +1194,7 @@ export async function runLedgerTool(db: SupabaseClient, name: string, input: Rec
             action: "assert", source: AS_AI, type_key: target.type_key, fields: ruled.fields, target_id: target.id,
             occurred_on: day, ...(note ? { note } : {}), ...(ruled.norms ? { evidence: { norms: ruled.norms } } : {}),
           },
-        ], actor), ruled);
+        ], actor, ruled.after), ruled);
       }
       default:
         return { ok: false, error: `Unknown tool: ${name}` };

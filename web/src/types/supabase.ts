@@ -7915,7 +7915,7 @@ export type Database = {
     Functions: {
       accept_asset: { Args: { p_asset_id: string }; Returns: undefined }
       append_sustainment_records: {
-        Args: { p_agent?: string; p_function_id: string; p_records: Json }
+        Args: { p_after_seq?: number; p_agent?: string; p_function_id: string; p_records: Json }
         Returns: Json
       }
       activate_integration_draft: { Args: { p_draft_id: string }; Returns: string }
