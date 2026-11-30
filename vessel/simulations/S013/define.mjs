@@ -159,6 +159,8 @@ const def = {
     // 会社の事業所宛てなら同じ値、そうでなければ別の値を埋め、答えに「規範では…、渡された値は 36229471000113」と出る
     { key: 'entrega_dest', label: 'dest/CNPJ は会社の事業所の CNPJ でなければならない（他社宛ての XML は受け取らない）', on: 'entrega', derive: 'dest_lido', refuse: true, version: 1,
       expr: 'unidade.exists(u, u.cnpj == dest_cnpj) ? dest_cnpj : "CNPJ de um estabelecimento da empresa"' },
+    // 読んだ宛先が空でも断るように、検査だけの規範も残す
+    { key: 'entrega_dest_empresa', label: 'dest/CNPJ が会社の事業所のどれでもない XML は受け取らない', on: 'entrega', refuse: true, version: 1, expr: 'unidade.exists(u, u.cnpj == dest_cnpj)' },
 
     // 品目：承認された全文からだけ。見込みの計算は取り込んだ日の版
     { key: 'item_autorizado', label: '品目は、承認された全文（nfeProc・cStat 100）が届いた NF-e からだけ', on: 'item', refuse: true, version: 1,

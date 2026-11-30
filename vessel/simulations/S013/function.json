@@ -1019,6 +1019,14 @@
       "expr": "unidade.exists(u, u.cnpj == dest_cnpj) ? dest_cnpj : \"CNPJ de um estabelecimento da empresa\""
     },
     {
+      "key": "entrega_dest_empresa",
+      "label": "dest/CNPJ が会社の事業所のどれでもない XML は受け取らない",
+      "on": "entrega",
+      "refuse": true,
+      "version": 1,
+      "expr": "unidade.exists(u, u.cnpj == dest_cnpj)"
+    },
+    {
       "key": "item_autorizado",
       "label": "品目は、承認された全文（nfeProc・cStat 100）が届いた NF-e からだけ",
       "on": "item",
