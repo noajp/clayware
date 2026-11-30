@@ -66,8 +66,11 @@ export interface FieldDef {
   type: string;
   /** A money field held in one currency only (ISO 4217, e.g. `EUR`). */
   currency?: string;
-  /** A quantity field's unit. */
+  /** A quantity field held in one unit only. */
   unit?: string;
+  /** A quantity field without one unit: the units its values may be in,
+   *  each value carrying its own (a line in kg, the next in pieces). */
+  units?: string[];
   /** A choice field's options. */
   options?: string[];
   /** A ref field's type key. */
@@ -341,8 +344,32 @@ function readField(row: Record<string, unknown>, key: string): FieldDef {
     key, label: text(row.label), type: text(row.type) ?? '',
     currency: text(row.currency), unit: text(row.unit), ref: text(row.ref),
     options: Array.isArray(row.options) ? lines(row.options) : undefined,
+    units: Array.isArray(row.units) ? lines(row.units) : undefined,
   });
 }
+
+/**
+ * The unit a quantity of field `f` is in: the field's own when it fixes
+ * one (`unit`); otherwise the unit the value gives, when it is one of the
+ * field's `units`. null when the value gives another unit, or none where
+ * the field fixes none. `given` is what the value or the source says, if
+ * anything.
+ */
+export function quantityUnit(f: FieldDef, given: unknown): string | null {
+  const unit = typeof given === 'string' ? given.trim() : '';
+  if (f.unit) return unit === '' || unit === f.unit ? f.unit : null;
+  return unit !== '' && (f.units ?? []).includes(unit) ? unit : null;
+}
+
+/** An intake's column key `qty.unit` names the column holding the unit of
+ *  field `qty`; this is `qty` for such a key, null for a field's own. */
+export function unitColumnOf(key: string): string | null {
+  return key.endsWith('.unit') && key.length > 5 ? key.slice(0, -5) : null;
+}
+
+/** The unit a stored value of quantity field `f` holds, or null. */
+const storedUnit = (f: FieldDef, raw: unknown): string | null =>
+  quantityUnit(f, raw && typeof raw === 'object' ? (raw as Record<string, unknown>).unit : undefined);
 
 function readType(row: Record<string, unknown>, key: string): TypeDef {
   return optional({ key, label: text(row.label), kind: text(row.kind) ?? '', fields: keyed(row.fields, readField) });
@@ -605,7 +632,13 @@ export function definitionErrors(def: FunctionDefinition): DefinitionGap[] {
       if (f.type === 'money' && f.currency !== undefined && !CURRENCY.test(f.currency)) {
         add('Field “{type}.{field}” has a currency that is not a three-letter code.', values);
       }
-      if (f.type === 'quantity' && !f.unit) add('Field “{type}.{field}” is a quantity and needs a unit.', values);
+      if (f.type === 'quantity') {
+        const units = f.units ?? [];
+        if (f.unit && f.units !== undefined) add('Field “{type}.{field}” has one unit (unit) and a list of units (units); give it one of them.', values);
+        else if (!f.unit && units.length === 0) add('Field “{type}.{field}” is a quantity and needs a unit, or the units its values may be in.', values);
+        const dupe = units.find((u, i) => units.indexOf(u) !== i);
+        if (dupe) add('Field “{type}.{field}” lists unit “{unit}” twice.', { ...values, unit: dupe });
+      }
       if (f.type === 'choice') {
         const options = f.options ?? [];
         if (options.length === 0) add('Field “{type}.{field}” needs at least one choice.', values);
@@ -748,6 +781,18 @@ export function definitionErrors(def: FunctionDefinition): DefinitionGap[] {
     const read = Object.keys(intake.columns);
     if (read.length === 0) add('Intake “{intake}” needs at least one column to read.', at);
     for (const key of read) {
+      const unitOf = unitColumnOf(key);
+      if (unitOf !== null) {
+        // `qty.unit`: the column holding the unit of `qty`'s amount, for a
+        // quantity whose values carry their own unit.
+        const field = type.fields.find((f) => f.key === unitOf);
+        const values = { ...at, type: type.key, field: unitOf };
+        if (readsFile) add('Intake “{intake}” reads a file, which gives a quantity’s unit with its amount; leave out “{field}.unit”.', values);
+        else if (!field || field.type !== 'quantity' || field.unit) add('Intake “{intake}” reads a unit for “{field}”, which is not a quantity field of {type} with a list of units.', values);
+        else if (!read.includes(unitOf)) add('Intake “{intake}” reads the unit of “{field}” but not its amount.', values);
+        if (!intake.columns[key]) add('Intake “{intake}” reads “{field}” from no column.', { ...values, field: key });
+        continue;
+      }
       const field = type.fields.find((f) => f.key === key);
       const values = { ...at, type: type.key, field: key };
       if (!field) {
@@ -761,7 +806,9 @@ export function definitionErrors(def: FunctionDefinition): DefinitionGap[] {
     }
     if (!readsFile && intake.row_key !== undefined && intake.row_key.length === 0) add('Intake “{intake}” needs at least one field to tell rows apart.', at);
     for (const key of readsFile ? [] : intake.row_key ?? []) {
-      if (!read.includes(key)) add('Intake “{intake}” tells rows apart by “{field}”, which it does not read.', { ...at, field: key });
+      // A unit column is part of its quantity's value, not a field of its own.
+      if (unitColumnOf(key) !== null) add('Intake “{intake}” tells rows apart by “{field}”, a unit column; use the quantity “{quantity}”, whose value holds its unit.', { ...at, field: key, quantity: unitColumnOf(key) ?? '' });
+      else if (!read.includes(key)) add('Intake “{intake}” tells rows apart by “{field}”, which it does not read.', { ...at, field: key });
     }
     if (intake.occurred !== undefined) {
       const field = type.fields.find((f) => f.key === intake.occurred);
@@ -871,7 +918,7 @@ export function definitionErrors(def: FunctionDefinition): DefinitionGap[] {
       }
       if (amount && amountOk && (whole.type !== amount.type
         || (whole.type === 'money' && whole.currency !== undefined && amount.currency !== undefined && whole.currency !== amount.currency)
-        || (whole.type === 'quantity' && whole.unit !== amount.unit))) {
+        || (whole.type === 'quantity' && !sharesUnit(whole, amount)))) {
         add('Match “{match}” matches {type}.{field} against {target}.{amount}, which are not the same kind of amount.', { ...values, field: amount.key, amount: whole.key, target: target.key });
       }
     }
@@ -923,6 +970,13 @@ export function definitionErrors(def: FunctionDefinition): DefinitionGap[] {
   }
 
   return gaps;
+}
+
+/** Two quantity fields can hold amounts in the same unit; whether two
+ *  values do is the ledger's to see, record by record (sameUnit). */
+function sharesUnit(a: FieldDef, b: FieldDef): boolean {
+  const unitsOf = (f: FieldDef) => (f.unit ? [f.unit] : f.units ?? []);
+  return unitsOf(a).some((u) => unitsOf(b).includes(u));
 }
 
 function fieldBinding(f: FieldDef, types: Map<string, TypeDef>): Binding {
@@ -1619,8 +1673,11 @@ class Evaluator {
       case 'money':
         if (!obj || typeof obj.currency !== 'string') throw new Unevaluated(`“${key}” is not an amount with a currency.`);
         return { t: 'money', d: amount(obj.amount), currency: obj.currency };
-      case 'quantity':
-        return { t: 'qty', d: amount(obj ? obj.amount : raw), unit: f.unit ?? '' };
+      case 'quantity': {
+        const unit = storedUnit(f, raw);
+        if (unit == null) throw new Unevaluated(`“${key}” is not a quantity in a unit it takes.`);
+        return { t: 'qty', d: amount(obj ? obj.amount : raw), unit };
+      }
       case 'number':
         return num(amount(raw));
       case 'boolean':
@@ -1927,9 +1984,15 @@ function toField(field: FieldDef, v: Val): unknown {
       if (field.currency && currency !== field.currency) throw new Unevaluated(`The value is in ${currency}, and “${field.key}” holds ${field.currency}.`);
       return { amount: decText(v.d), currency };
     }
-    case 'quantity':
-      if (!isNumeric(v) || v.t === 'money' || (v.t === 'qty' && v.unit !== field.unit)) throw bad();
-      return { amount: decText(v.d), unit: field.unit ?? '' };
+    case 'quantity': {
+      if (!isNumeric(v) || v.t === 'money') throw bad();
+      const unit = quantityUnit(field, v.t === 'qty' ? v.unit : undefined);
+      if (unit == null) {
+        if (v.t === 'qty') throw bad();
+        throw new Unevaluated(`The value is a plain number, and “${field.key}” has no unit of its own to give it.`);
+      }
+      return { amount: decText(v.d), unit };
+    }
     case 'number':
       if (!isKind(v, 'num')) throw bad();
       return decText(v.d);
@@ -1954,7 +2017,8 @@ function sameStored(field: FieldDef, a: unknown, b: unknown): boolean {
   if (field.type === 'money' || field.type === 'quantity' || field.type === 'number') {
     const amountOf = (x: unknown) => (field.type === 'number' ? x : part(x, 'amount'));
     const x = decOf(String(amountOf(a) ?? '')), y = decOf(String(amountOf(b) ?? ''));
-    return !!x && !!y && decCmp(x, y) === 0 && (field.type !== 'money' || part(a, 'currency') === part(b, 'currency'));
+    return !!x && !!y && decCmp(x, y) === 0 && (field.type !== 'money' || part(a, 'currency') === part(b, 'currency'))
+      && (field.type !== 'quantity' || storedUnit(field, a) === storedUnit(field, b));
   }
   return JSON.stringify(a) === JSON.stringify(b);
 }
@@ -2236,7 +2300,8 @@ function amountIn(f: FieldDef | undefined, raw: unknown): Amt | null {
   }
   if (f.type === 'quantity') {
     const d = read(obj ? obj.amount : raw);
-    return d ? { d, kind: 'quantity', unit: f.unit ?? '' } : null;
+    const unit = storedUnit(f, raw);
+    return d && unit != null ? { d, kind: 'quantity', unit } : null;
   }
   if (f.type === 'number') {
     const d = read(raw);
