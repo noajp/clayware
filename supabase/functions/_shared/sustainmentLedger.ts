@@ -1,8 +1,8 @@
 import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { errorMessage, type BoardActor, type ToolDef, type ToolResult } from "./boardTools.ts";
 import {
-  approvalOf, approvalRoute, claimReadsRecords, evaluateNorms, isMatchSide, matchProblems, projectMatches, readDefinition, referenceProblems, sideProblems, totalsOf,
-  type ApprovalRoute, type ClaimProblem, type FieldDef, type FunctionDefinition, type IntakeDef, type NormContext, type NormOutcome, type TypeDef,
+  approvalOf, approvalRoute, claimReadsRecords, evaluateNorms, isMatchSide, matchProblems, projectMatches, readDefinition, referenceProblems, sideProblems, totalsOf, viewRows,
+  type ApprovalRoute, type ClaimProblem, type FieldDef, type FunctionDefinition, type IntakeDef, type NormContext, type NormOutcome, type TypeDef, type ViewResult,
 } from "./sustainmentDefinition.ts";
 
 // The Sustainment ledger's entry (PRODUCT.md §9.3, §9.4): reading a
@@ -823,18 +823,137 @@ export function rowsAsOf(rows: readonly LedgerRow[], day: string): LedgerRow[] {
   return rows.filter((r) => Date.parse(r.recorded_at) < end);
 }
 
+/** One broken rule of a current record, as the ledger now stands. */
+export interface LedgerException {
+  id: string; type: string; stage: Stage;
+  rule: string; version: number; label?: string;
+  /** For a rule that fills a field: the field, the rule's value and the value the record gave. */
+  field?: string; value?: unknown; given?: unknown;
+  /** The day whose versions of the rules were used: the record's own. */
+  day: string;
+  fields: Record<string, unknown>;
+}
+
+/** The current records with their rules worked out again (reevaluate). */
+export interface Reevaluation {
+  /** The lookup reading each current record with its fields worked out again. */
+  lookup: Required<Lookup>;
+  /** The current records, in ledger order, with those fields. */
+  records: { id: string; type: string; stage: Stage; day: string; fields: Record<string, unknown> }[];
+  exceptions: LedgerException[];
+  unevaluated: { id: string; type: string; rule: string; version: number; field?: string; reason: string }[];
+  /** False when working the records out again did not settle within its
+   *  rounds (rules that read each other's filled fields back and forth). */
+  settled: boolean;
+}
+
+/** Fields compared whatever order their keys are in. */
+const sameFields = (a: Record<string, unknown> | undefined, b: Record<string, unknown>): boolean => {
+  const stable = (o: Record<string, unknown>) => JSON.stringify(Object.keys(o).sort().map((k) => [k, o[k]]));
+  return !!a && stable(a) === stable(b);
+};
+
+/**
+ * Pure. Each current record's rules worked out again against the ledger as
+ * it stands now, as if the record were claimed again (PRODUCT.md principle
+ * 9: the projection is made afresh, the claim's evidence stays its
+ * history). What the rules filled when it was claimed (its
+ * evidence.norms.derived) is left out and filled again; what the claim gave
+ * is kept and checked. Each rule is in the version of the record's own day,
+ * and a rule over its own type counts the other records, as a claim does.
+ * A record's rules may read fields the rules of other records fill, so the
+ * records are worked out again in rounds, each reading the last, until no
+ * field changes. Every broken rule is an exception.
+ */
+export function reevaluate(def: FunctionDefinition, rows: readonly LedgerRow[]): Reevaluation {
+  const base = ledgerLookup(rows) as Required<Lookup>;
+  const current = claimViews(rows).filter((v) => v.current && v.type && def.types.some((t) => t.key === v.type));
+  const ruled = new Set(def.norms.filter((n) => n.on !== undefined && n.expr !== undefined).map((n) => n.on!));
+  const given = new Map<string, Record<string, unknown>>();
+  const dayFor = new Map<string, string>();
+  for (const v of current) {
+    const norms = (v.evidence as { norms?: RulesEvidence } | null)?.norms;
+    const filled = new Set((norms?.derived ?? []).map((d) => d.field));
+    given.set(v.id, Object.fromEntries(Object.entries(v.fields).filter(([k]) => !filled.has(k))));
+    dayFor.set(v.id, norms?.day ?? v.occurredOn ?? v.recordedAt.slice(0, 10));
+  }
+  const lookupOf = (now: Map<string, Record<string, unknown>>): Required<Lookup> => ({
+    record: (id) => {
+      const r = base.record(id);
+      return r ? { ...r, fields: now.get(r.id) ?? r.fields } : null;
+    },
+    records: (type) => base.records(type).map((r) => ({ id: r.id, fields: now.get(r.id) ?? r.fields })),
+  });
+  let now = new Map(current.map((v) => [v.id, v.fields]));
+  let outcomes = new Map<string, NormOutcome[]>();
+  let settled = false;
+  const rounds = Math.min(Math.max(def.types.length + 1, 2), 10);
+  for (let round = 0; round < rounds && !settled; round++) {
+    const lookup = lookupOf(now);
+    const next = new Map(now);
+    const seen = new Map<string, NormOutcome[]>();
+    settled = true;
+    for (const v of current) {
+      if (!ruled.has(v.type!)) continue;
+      const ev = evaluateNorms(def, v.type!, given.get(v.id)!, { day: dayFor.get(v.id)!, ...lookupAround(lookup, { restates: v.id }) });
+      seen.set(v.id, ev.outcomes);
+      if (!sameFields(now.get(v.id), ev.fields)) settled = false;
+      next.set(v.id, ev.fields);
+    }
+    now = next;
+    outcomes = seen;
+  }
+  const records = current.map((v) => ({ id: v.id, type: v.type!, stage: v.stage, day: dayFor.get(v.id)!, fields: now.get(v.id)! }));
+  const exceptions: LedgerException[] = [];
+  const unevaluated: Reevaluation["unevaluated"] = [];
+  for (const r of records) {
+    for (const o of outcomes.get(r.id) ?? []) {
+      const at = { id: r.id, type: r.type, rule: o.rule, version: o.version };
+      if (o.status === "broken") {
+        exceptions.push({
+          ...at, stage: r.stage, ...(o.label ? { label: o.label } : {}),
+          ...(o.field ? { field: o.field, value: o.value, given: o.given } : {}), day: r.day, fields: r.fields,
+        });
+      } else if (o.status === "unevaluated") {
+        unevaluated.push({ ...at, ...(o.field ? { field: o.field } : {}), reason: (o.reason ?? "").slice(0, 300) });
+      }
+    }
+  }
+  return { lookup: lookupOf(now), records, exceptions, unevaluated, settled };
+}
+
 /**
  * Pure. What getSustainmentProjection returns: each match's sides with what
  * is left of each record (projectMatches), and a total grouped as asked
  * (totalsOf), over the current records — as the ledger stood at the end
  * of `asOf` when given. With `open`, the sides list only records with
- * something left; the sums still count them all.
+ * something left; the sums still count them all. With `view` or
+ * `exceptions`, the current records' rules are worked out again against
+ * that ledger (reevaluate): `view` lists the definition's view for `day`
+ * (`asOf` when not given, else today, UTC) over those records, and
+ * `exceptions` lists every rule they now break.
  */
 export function projectionOf(
   def: FunctionDefinition, rows: readonly LedgerRow[],
-  opts: { match?: string; open?: boolean; asOf?: string; totals?: { type: string; sum: string; by?: string[] } } = {},
+  opts: {
+    match?: string; open?: boolean; asOf?: string; totals?: { type: string; sum: string; by?: string[] };
+    view?: string; day?: string; exceptions?: boolean;
+  } = {},
+  now = new Date(),
 ) {
-  const lookup = ledgerLookup(opts.asOf ? rowsAsOf(rows, opts.asOf) : rows) as Required<Lookup>;
+  const standing = opts.asOf ? rowsAsOf(rows, opts.asOf) : rows;
+  let viewed: ViewResult | undefined;
+  let exceptions: Pick<Reevaluation, "settled" | "exceptions" | "unevaluated"> | undefined;
+  if (opts.view !== undefined || opts.exceptions) {
+    const again = reevaluate(def, standing);
+    if (opts.view !== undefined) {
+      const typeKey = def.views.find((v) => v.key === opts.view)?.type;
+      const day = opts.day ?? opts.asOf ?? now.toISOString().slice(0, 10);
+      viewed = viewRows(def, opts.view, again.records.filter((r) => r.type === typeKey), { day, ...again.lookup });
+    }
+    if (opts.exceptions) exceptions = { settled: again.settled, exceptions: again.exceptions, unevaluated: again.unevaluated };
+  }
+  const lookup = ledgerLookup(standing) as Required<Lookup>;
   const isOpen = (s: { left: { amount: string } | null }) => !s.left || !/^-?0(\.0+)?$/.test(s.left.amount);
   const matches = projectMatches(def, lookup, opts.match).map((p) => (opts.open
     ? { ...p, commitments: p.commitments.filter(isOpen), facts: p.facts.filter(isOpen) }
@@ -847,7 +966,10 @@ export function projectionOf(
       throw new Error(`totals を計算できません：${errorMessage(e)}`);
     }
   }
-  return { ...(opts.asOf ? { asOf: opts.asOf } : {}), matches, ...(totals ? { totals } : {}) };
+  return {
+    ...(opts.asOf ? { asOf: opts.asOf } : {}), matches, ...(totals ? { totals } : {}),
+    ...(viewed ? { view: viewed } : {}), ...(exceptions ? { exceptions } : {}),
+  };
 }
 
 // ── Tools ───────────────────────────────────────────────────────────────────
@@ -891,7 +1013,7 @@ export const LEDGER_READ_TOOLS: ToolDef[] = [
   },
   {
     name: "getSustainmentProjection",
-    description: "台帳から出す値（射影）を返す。matches は定義書の対応（matches）ごとに、約束の側と事実の側の今生きている記録それぞれの額（whole）・対応で当てた額（matched）・残り（left）と、側ごとの残りの合計（left.commitments ＝例えば売掛の合計、left.facts ＝まだ何にも当てていない額）。打ち消された記録を指す対応は unresolved に並び、何も当てない。totalType と totalSum を渡すと、その型の今生きている記録を totalBy の項目で束ねて合計する（例：totalType=invoice・totalSum=withholding・totalBy=client,issued_on.year）。totalSum は金額・数量・数の項目か \"$left\"（対応の側としての残り）。totalBy の項目は、参照なら指す記録の id で束ね、client.name のように指す記録の項目へ進める。日付は .year / .month で年・月に束ねる。asOf（yyyy-MM-dd）を渡すと、その日の終わり（UTC）までに記録したものだけで計算する（その時点で台帳が言っていたこと）。",
+    description: "台帳から出す値（射影）を返す。matches は定義書の対応（matches）ごとに、約束の側と事実の側の今生きている記録それぞれの額（whole）・対応で当てた額（matched）・残り（left）と、側ごとの残りの合計（left.commitments ＝例えば売掛の合計、left.facts ＝まだ何にも当てていない額）。打ち消された記録を指す対応は unresolved に並び、何も当てない。totalType と totalSum を渡すと、その型の今生きている記録を totalBy の項目で束ねて合計する（例：totalType=invoice・totalSum=withholding・totalBy=client,issued_on.year）。totalSum は金額・数量・数の項目か \"$left\"（対応の側としての残り）。totalBy の項目は、参照なら指す記録の id で束ね、client.name のように指す記録の項目へ進める。日付は .year / .month で年・月に束ねる。asOf（yyyy-MM-dd）を渡すと、その日の終わり（UTC）までに記録したものだけで計算する（その時点で台帳が言っていたこと）。view（定義書の views[].key）を渡すと、その型の今生きている記録のうち where が真のものを、列の式で計算して rows に返す（sums は金額・数量・数の列の合計、where を計算できない記録は undecided に理由つき）。式の as_of は day（yyyy-MM-dd。省略時は asOf、なければ今日）、stage は claim / confirmed。exceptions: true を渡すと、今生きている記録の規範を今の台帳で当て直し、反した規範を記録ごとに規範と版つきで exceptions に返す（計算できなかった規範は unevaluated）。view と exceptions では、主張の時点で規範が埋めた項目を外して当て直す（その記録の日の版で、同じ型のほかの記録を数える）ので、後から入った記録（貸方票・入荷など）で値と判定が変わる。主張の時点の判定は記録の evidence に残る。",
     input_schema: {
       type: "object",
       properties: {
@@ -902,6 +1024,9 @@ export const LEDGER_READ_TOOLS: ToolDef[] = [
         totalSum: { type: "string", description: "合計する項目の key か \"$left\"（対応の側としての残り）" },
         totalBy: { type: "string", description: "束ねる項目をカンマで区切って（例：client,issued_on.year）。省略時は全体で一つ" },
         asOf: { type: "string", description: "この日の終わり（UTC）の時点で（yyyy-MM-dd）" },
+        view: { type: "string", description: "この射影（定義書の views[].key）の行を返す" },
+        day: { type: "string", description: "射影の基準の日（yyyy-MM-dd。式の as_of）。省略時は asOf、なければ今日" },
+        exceptions: { type: "boolean", description: "true なら、今の台帳で規範を当て直した例外の一覧を返す" },
       },
       required: ["functionId"],
       additionalProperties: false,
@@ -1135,8 +1260,16 @@ async function runLedgerToolOnce(db: SupabaseClient, name: string, input: Record
         if ((totalType === undefined) !== (totalSum === undefined) || (totalBy !== undefined && totalType === undefined)) {
           throw new Error("束ねた合計は totalType と totalSum を一緒に渡してください（totalBy は省略可）");
         }
+        const view = text(input.view, "view");
+        if (view !== undefined && !fn.definition.views.some((v) => v.key === view)) {
+          const known = fn.definition.views.map((v) => v.key);
+          return { ok: false, error: `射影「${view}」は定義書にありません。${known.length ? `ある射影: ${known.join(", ")}` : "定義書の views に射影を書いてください"}` };
+        }
+        const day = dayArg(input.day, "day");
+        if (day !== undefined && view === undefined) throw new Error("day は view と一緒に渡してください");
+        if (input.exceptions !== undefined && typeof input.exceptions !== "boolean") throw new Error("exceptions は true か false で渡してください");
         const projection = projectionOf(fn.definition, await readAllRows(db, functionId), {
-          match, open: input.open === true, asOf,
+          match, open: input.open === true, asOf, view, day, exceptions: input.exceptions === true,
           totals: totalType && totalSum ? { type: totalType, sum: totalSum, by: totalBy?.split(",").map((b) => b.trim()).filter(Boolean) } : undefined,
         });
         return { ok: true, data: projection };

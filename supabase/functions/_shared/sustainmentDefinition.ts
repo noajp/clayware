@@ -259,6 +259,28 @@ export interface MatchDef {
   fact: MatchSide;
 }
 
+/** The names a view's expressions have besides the type's fields, the
+ *  rules and the types: the day the view is read for (`yyyy-MM-dd`), and
+ *  the record's stage (`claim` or `confirmed`). */
+export const VIEW_NAMES = ['as_of', 'stage'] as const;
+
+/** What the ledger works out of a type's current records for a day
+ *  (PRODUCT.md §9.3, §9.4 projections): worked out again each time it is
+ *  read, from the ledger as it stands, never stored (viewRows). What is
+ *  left of an order, when a discount ends, what to pay: the expressions and
+ *  their names are the company's; the kernel only evaluates them. */
+export interface ViewDef {
+  key: string;
+  label?: string;
+  /** The type whose current records it reads. */
+  type: string;
+  /** Column name → a CEL expression over the record, read as a rule on the
+   *  type reads it, with VIEW_NAMES besides. */
+  columns: Record<string, string>;
+  /** A CEL expression: only the records it is true of are listed. */
+  where?: string;
+}
+
 export interface FunctionDefinition {
   contract: typeof DEFINITION_CONTRACT;
   /** Who uses it and why. */
@@ -269,6 +291,7 @@ export interface FunctionDefinition {
   intakes: IntakeDef[];
   approvals: ApprovalDef[];
   matches: MatchDef[];
+  views: ViewDef[];
 }
 
 export type FunctionStatus = 'draft' | 'published';
@@ -282,7 +305,7 @@ export function emptySections(): Record<DefinitionSection, string[]> {
 }
 
 export function emptyDefinition(intent = ''): FunctionDefinition {
-  return { contract: DEFINITION_CONTRACT, intent, sections: emptySections(), types: [], norms: [], intakes: [], approvals: [], matches: [] };
+  return { contract: DEFINITION_CONTRACT, intent, sections: emptySections(), types: [], norms: [], intakes: [], approvals: [], matches: [], views: [] };
 }
 
 const lines = (value: unknown): string[] => (Array.isArray(value)
@@ -416,6 +439,16 @@ function readMatch(row: Record<string, unknown>, key: string): MatchDef {
   });
 }
 
+function readView(row: Record<string, unknown>, key: string): ViewDef {
+  const columns: Record<string, string> = {};
+  // An expression that is not text is kept as an empty one, so the check
+  // reports it instead of the column quietly going.
+  for (const [name, expr] of Object.entries(record(row.columns) ?? {})) {
+    if (name.trim()) columns[name.trim()] = typeof expr === 'string' ? expr.trim() : '';
+  }
+  return optional({ key, label: text(row.label), type: text(row.type) ?? '', columns, where: text(row.where) });
+}
+
 /** Pure. Five cron fields, each `*`, numbers, ranges, lists and steps. Which
  *  times they name is the scheduler's to work out. */
 const CRON_FIELD = /^(\*|\d{1,2}(-\d{1,2})?)(\/\d{1,2})?(,(\*|\d{1,2}(-\d{1,2})?)(\/\d{1,2})?)*$/;
@@ -478,6 +511,7 @@ export function readDefinition(raw: unknown): FunctionDefinition {
     intakes: keyed(obj.intakes, readIntake),
     approvals: keyed(obj.approvals, readApproval),
     matches: keyed(obj.matches, readMatch),
+    views: keyed(obj.views, readView),
   };
 }
 
@@ -506,6 +540,8 @@ const span = (n: NormDef) => ({
 const FUNCTIONS = new Set([
   'size', 'int', 'uint', 'double', 'string', 'bool', 'timestamp', 'duration', 'dyn', 'type', 'matches', 'has',
   'sum', 'count', 'min', 'max', 'avg', 'abs', 'round', 'floor', 'ceil',
+  // Calendar days (yyyy-MM-dd): a day some days on, and the days from one day to another.
+  'addDays', 'daysBetween',
 ]);
 /** Functions called on a value (`x.contains(y)`). */
 const METHODS = new Set([
@@ -839,6 +875,51 @@ export function definitionErrors(def: FunctionDefinition): DefinitionGap[] {
         add('Match “{match}” matches {type}.{field} against {target}.{amount}, which are not the same kind of amount.', { ...values, field: amount.key, amount: whole.key, target: target.key });
       }
     }
+  }
+
+  const viewKeys = new Set<string>();
+  for (const view of def.views) {
+    const at = { view: view.key };
+    if (!isIdentifier(view.key)) add(`The name of view “{view}” must use ${IDENT_RULE}.`, at);
+    if (viewKeys.has(view.key)) add('Two views are named “{view}”.', at);
+    viewKeys.add(view.key);
+    const type = types.get(view.type);
+    if (!type) {
+      add('View “{view}” reads “{type}”, which is not a type.', { ...at, type: view.type });
+      continue;
+    }
+    for (const name of VIEW_NAMES) {
+      if (type.fields.some((f) => f.key === name)) add('View “{view}” uses “{name}” for its own value, and {type} has a field of that name; rename the field.', { ...at, name, type: type.key });
+    }
+    const scope = new Map<string, Binding>();
+    for (const t of types.values()) scope.set(t.key, { k: 'collection', type: t });
+    for (const key of normKeys) if (!types.has(key)) scope.set(key, { k: 'norm', key });
+    for (const f of type.fields) scope.set(f.key, fieldBinding(f, types));
+    for (const name of VIEW_NAMES) scope.set(name, VALUE);
+    // Checked as a rule on the type is; the messages are the rule's, said of the part.
+    const check = (src: string, part: string, values: Record<string, string | number>) => {
+      const said = (message: string, v: Record<string, string | number>) =>
+        add(message.replace('The expression of rule “{rule}”', part).replace('Rule “{rule}”', part), { ...at, ...values, ...v });
+      const parsed = parseExpression(src);
+      if (!parsed.ok) {
+        said('The expression of rule “{rule}” cannot be read at character {at}: {error}', { at: parsed.at + 1, error: parsed.error });
+        return;
+      }
+      try {
+        checkExpr(parsed.expr, scope, types, new Set<string>(), said);
+      } catch (e) {
+        if (!(e instanceof RangeError)) throw e;
+        said('The expression of rule “{rule}” is too long a chain to check; split it into rules.', {});
+      }
+    };
+    const columns = Object.entries(view.columns);
+    if (columns.length === 0) add('View “{view}” needs at least one column.', at);
+    for (const [column, expr] of columns) {
+      if (!isIdentifier(column)) add(`The name of column “{column}” of view “{view}” must use ${IDENT_RULE}.`, { ...at, column });
+      if (!expr) add('Column “{column}” of view “{view}” has no expression.', { ...at, column });
+      else check(expr, 'Column “{column}” of view “{view}”', { column });
+    }
+    if (view.where !== undefined) check(view.where, 'The condition of view “{view}”', {});
   }
 
   return gaps;
@@ -1463,6 +1544,20 @@ const truth = (v: Val, what: string): boolean => {
   return v;
 };
 
+/** How far `addDays` may move a day: a hundred years either way, so the
+ *  day it gives is still written yyyy-MM-dd. */
+const MAX_DAYS = 36_600;
+
+/** A calendar day (`yyyy-MM-dd`) as a whole number of days, or why it is not one. */
+function calendarDay(v: Val, fn: string): number {
+  const day = typeof v === 'string' ? dayOf(v) : null;
+  if (day == null) throw new Unevaluated(`“${fn}” takes days written yyyy-MM-dd, not ${typeof v === 'string' ? JSON.stringify(v) : describe(v)}.`);
+  return day;
+}
+
+/** A whole number of days written yyyy-MM-dd (UTC). */
+const dayText = (day: number): string => new Date(day * 86_400_000).toISOString().slice(0, 10);
+
 /** A rule's value as the evaluation holds it. */
 function fromNormValue(v: NormValue): Val {
   if (typeof v === 'string' || typeof v === 'boolean') return v;
@@ -1703,6 +1798,22 @@ class Evaluator {
         if (typeof v === 'boolean') return v;
         if (v === 'true' || v === 'false') return v === 'true';
         throw new Unevaluated(`“bool” cannot read ${describe(v)}.`);
+      }
+      case 'addDays': {
+        if (args.length !== 2) throw new Unevaluated('“addDays” takes a day and a number of days.');
+        const day = calendarDay(first(), fn);
+        const n = this.eval(args[1], scope);
+        if (!isKind(n, 'num') || n.d.s !== 0 || n.d.n < BigInt(-MAX_DAYS) || n.d.n > BigInt(MAX_DAYS)) {
+          throw new Unevaluated(`The days of “addDays” must be a whole number from -${MAX_DAYS} to ${MAX_DAYS}.`);
+        }
+        const out = dayText(day + Number(n.d.n));
+        if (dayOf(out) == null) throw new Unevaluated('“addDays” goes past the days yyyy-MM-dd can write.');
+        return out;
+      }
+      case 'daysBetween': {
+        if (args.length !== 2) throw new Unevaluated('“daysBetween” takes two days.');
+        const from = calendarDay(first(), fn);
+        return whole(calendarDay(this.eval(args[1], scope), fn) - from);
       }
     }
     throw new Unevaluated(`“${fn}” is not worked out by the ledger yet.`);
@@ -2451,4 +2562,119 @@ export function totalsOf(def: FunctionDefinition, lookup: RecordLookup, opts: { 
     groups.set(key, g);
   }
   return [...groups.values()].map((g) => ({ by: g.by, count: g.count, sum: sumsOf(g.amounts) }));
+}
+
+// --- views ------------------------------------------------------------------
+//
+// What a view (ViewDef) lists for a day: each current record of its type the
+// condition holds for, with each column worked out, read from the records as
+// the ledger hands them over (the ledger works out each record's rules again
+// against itself as it stands before it does: sustainmentLedger.ts).
+
+/** A record a view reads: its fields and its stage. */
+export interface ViewRecord { id: string; fields: Record<string, unknown>; stage: string }
+
+/** One record a view lists. */
+export interface ViewRow {
+  id: string;
+  stage: string;
+  /** Column → its value as records hold values (money with its currency,
+   *  a number as a decimal string, a day as yyyy-MM-dd); null when it could
+   *  not be worked out. */
+  columns: Record<string, unknown>;
+  /** Column → why it could not be worked out. */
+  unevaluated?: Record<string, string>;
+}
+
+export interface ViewResult {
+  view: string;
+  label?: string;
+  type: string;
+  /** The day the view is read for: `as_of` in its expressions, and the day
+   *  whose versions of the rules it names are used. */
+  day: string;
+  rows: ViewRow[];
+  /** Column → the sum of its amounts over the rows, one per currency or
+   *  unit; only columns that hold amounts or numbers. */
+  sums: Record<string, AmountValue[]>;
+  /** Records whose condition could not be worked out, and why: neither
+   *  listed nor dropped without a word. */
+  undecided: { id: string; reason: string }[];
+}
+
+/** A value as records hold it, or why a column cannot hold it. */
+function viewValue(v: Val): unknown {
+  if (v === null || typeof v !== 'object') return v;
+  switch (v.t) {
+    case 'num': return decText(v.d);
+    case 'money': return { amount: decText(v.d), currency: v.currency };
+    case 'qty': return { amount: decText(v.d), unit: v.unit };
+    case 'list': return v.items.map(viewValue);
+    case 'map': return Object.fromEntries([...v.entries].map(([k, x]) => [k, viewValue(x)]));
+    case 'record': return v.id ?? null;
+    case 'collection': throw new Unevaluated(`A column cannot hold all the records of ${v.type.key}; sum, count or filter them.`);
+  }
+}
+
+/**
+ * Pure. The rows of view `key` for `ctx.day`: each of `records` (the current
+ * records of the view's type) its condition holds for, in the order given,
+ * with each column worked out as a rule on the type is — references and
+ * whole types read through `ctx` — plus `as_of` (ctx.day) and `stage`. A
+ * column that cannot be worked out is null with the reason; a record whose
+ * condition cannot be is listed under `undecided`. Throws, in English, on a
+ * view or type that is not there.
+ */
+export function viewRows(def: FunctionDefinition, key: string, records: readonly ViewRecord[], ctx: NormContext): ViewResult {
+  const view = def.views.find((v) => v.key === key);
+  if (!view) throw new Error(`“${key}” is not a view.`);
+  const type = def.types.find((t) => t.key === view.type);
+  if (!type) throw new Error(`View “${key}” reads “${view.type}”, which is not a type.`);
+  if (dayOf(ctx.day) == null) throw new Error(`${ctx.day} is not a calendar day (yyyy-MM-dd).`);
+  const read = (src: string) => {
+    const p = parseExpression(src);
+    if (!p.ok) throw new Unevaluated('The expression cannot be read.');
+    return p.expr;
+  };
+  const reason = (e: unknown): string => {
+    if (e instanceof Unevaluated) return e.message;
+    if (e instanceof RangeError) return 'The expression is too deep to work out.';
+    throw e;
+  };
+  const rows: ViewRow[] = [];
+  const undecided: { id: string; reason: string }[] = [];
+  const amounts = new Map<string, Amt[]>();
+  for (const r of records) {
+    const ev = new Evaluator(def, ctx);
+    const scope = ev.scope(type, r.fields);
+    scope.names.set('as_of', ctx.day);
+    scope.names.set('stage', r.stage);
+    if (view.where !== undefined) {
+      try {
+        if (!truth(ev.eval(read(view.where), scope), 'The condition of a view')) continue;
+      } catch (e) {
+        undecided.push({ id: r.id, reason: reason(e) });
+        continue;
+      }
+    }
+    const columns: Record<string, unknown> = {};
+    const unevaluated: Record<string, string> = {};
+    for (const [name, src] of Object.entries(view.columns)) {
+      try {
+        const v = ev.eval(read(src), scope);
+        columns[name] = viewValue(v);
+        if (isNumeric(v)) {
+          const kind = v.t === 'money' ? 'money' : v.t === 'qty' ? 'quantity' : 'number';
+          const unit = v.t === 'money' ? v.currency : v.t === 'qty' ? v.unit : '';
+          amounts.set(name, [...(amounts.get(name) ?? []), { d: v.d, kind, unit }]);
+        }
+      } catch (e) {
+        columns[name] = null;
+        unevaluated[name] = reason(e);
+      }
+    }
+    rows.push({ id: r.id, stage: r.stage, columns, ...(Object.keys(unevaluated).length ? { unevaluated } : {}) });
+  }
+  const sums = Object.fromEntries([...amounts].map(([name, list]) => [name, sumsOf(list)]));
+  return optional({ view: view.key, label: view.label, type: type.key, day: ctx.day, rows, sums, undecided });
 }

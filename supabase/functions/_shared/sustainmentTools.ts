@@ -32,14 +32,15 @@ const SECTIONS_HINT = `sections は節の名前 → 行の配列。節は ${
   DEFINITION_SECTIONS.map((s) => `${s}（${SECTION_META[s].hint}）`).join("・")
 }。行は人が読める短い文。会社の業務の中身（科目・税率・締め日など）はここに書く。`;
 
-const TYPED_HINT = "types・norms・intakes・approvals・matches は器が値として読む部分。"
+const TYPED_HINT = "types・norms・intakes・approvals・matches・views は器が値として読む部分。"
   + "types は型の配列：{ key, label?, kind（party / resource / place / document / commitment / fact）, fields: [{ key, label?, type（text / number / money / quantity / date / datetime / boolean / choice / ref）, currency?, unit?, options?, ref? }] }。"
   + "norms は規範の配列：{ key, label?, on?（型の key）, expr?（CEL の式。型・項目・規範の key を名前に使える）, value?（{ amount: \"60000\", currency: \"JPY\" } / { amount, unit } / { amount } / 文字列 / 真偽）, per?（day / week / month / quarter / year）, valid_from?, valid_to?（yyyy-MM-dd、両端を含む）, version（1 から。同じ key の版は期間が重ならない）, derive?（on の型の項目の key。式の値でその項目を埋める）, refuse?（true なら反した主張を断る） }。"
-  + "on のある規範は、台帳に主張が入るとき、その記録の起きた日に有効な版で当たる。derive のない規範は検査（式が true なら守った）。金額は小数のまま正確に計算し、通貨の違う額どうしの演算は計算できない。式で使える関数：floor / ceil / round（x, 桁）、min / max、abs、sum / count / avg、size。参照の項目は、指す記録の項目を読める（例：client.withholding_target）。"
+  + "on のある規範は、台帳に主張が入るとき、その記録の起きた日に有効な版で当たる。derive のない規範は検査（式が true なら守った）。金額は小数のまま正確に計算し、通貨の違う額どうしの演算は計算できない。式で使える関数：floor / ceil / round（x, 桁）、min / max、abs、sum / count / avg、size、addDays（日付, 日数）＝その日数後の日付、daysBetween（日付 a, 日付 b）＝a から b までの日数。日付（yyyy-MM-dd）どうしは < や == で比べられる。参照の項目は、指す記録の項目を読める（例：client.withholding_target）。"
   + "intakes は取り込み口の配列：{ key, label?, reads?（\"rows\"＝列のある行〈既定〉 / \"file\"＝届いたファイル 1 通を 1 件として AI が読む）, type（行かファイルごとに入る型の key）, columns（項目の key → 取り込むデータの列の名前。reads が file なら書類上の呼び名）, row_key?（行を見分ける項目の key の配列。省略時は読むすべての項目。file では書かない）, occurred?（起きた日を持つ date / datetime の項目）, currency?（通貨を固定しない金額の項目の通貨）, decimal?（\".\" か \",\"）, date_format?（例：yyyy/MM/dd、dd.MM.yyyy）, trigger?（人が渡さなくても取り込みを始めるきっかけ。{ on: \"mail\", from?（送り主のアドレスか @ の後ろ）, subject?（件名に含む語）, attachment?（pdf / image / text / any / body。省略時は添付、なければ本文）, every?（見る間隔の分。5〜1440、既定 15） }＝Space の Gmail の接続に届いたメール。reads が file の取り込み口だけで、from か subject が要る / { on: \"webhook\" }＝外のシステムが送る。アドレスとトークンは issueSustainmentIntakeToken / { on: \"schedule\", cron（分 時 日 月 曜日）, timezone?, url（https） }＝その時刻にファイルを取りに行く。動くのは公開した人の権限で、失敗はその人の Inbox に出る） }。取り込みは rows なら ingestSustainmentRecords、file なら ingestSustainmentFile。"
   + "approvals は確認の流れの配列：{ key, label?, type（確定する主張の型の key。型ごとに一つ）, steps: [{ label?, role?（\"owner\"＝Space の owner / \"member\"＝Space のメンバー）, workers?（確定してよい Worker の UUID の配列）, ai?（true なら、その段階を確定できる人の権限で動く Clay も確定してよい）, when?（その型の項目・規範・型を使う CEL の式。真になる主張だけがその段階を通る。例 \"!client.exists(c, c.payer_alias == payer_name)\"。ない段階はどの主張も通る） }]（上から順に。role か workers が要る） }。approvals のある型の主張は、主張の時点の項目で通る段階が決まり（式を評価できない段階は通す。どの段階も通らなければ全段階を通す。記録の evidence.route に理由が残る）、各段階で名指しされた人（ai の段階ではその人の Clay も）だけが確定でき、前の段階を確定した人（その人の Clay の確定を含む）は次の段階を確定できず、通る最後の段階で確定になる。主張が入ると、次の段階の人の Inbox に確認待ちが出る。approvals のない型は、メンバーの誰かが一度確定すれば確定。"
   + "matches は対応の配列：{ key, label?, type（対応の記録を持つ型の key。型ごとに一つ）, amount（その型の金額か数量の項目：一件の対応で当てる額）, commitment: { field（対応の型の ref の項目で、約束の側〈請求・発注・予定〉を指す）, amount（指す型の、全体の額の項目） }, fact: { field（事実の側〈入金・入荷・打刻〉を指す ref の項目）, amount } }。対応の記録はその型の普通の主張（assertSustainmentRecord）で、確定・打ち消し・訂正も同じ。少なくとも一方の側を指し、額は 0 より大きく、ある側に当てた額の合計がその側の額を超える対応は断る。残りと合計は getSustainmentProjection で読む。ref の項目は、参照先の型の今生きている記録の id でなければ断る（取り込みでは、参照先の型の文字の項目が一致する記録が一つだけなら、その id に結ぶ）。"
-  + "金額は文字列の 10 進数で、通貨（ISO 4217）か単位を付ける。区分名・率・閾値・列の名前は会社の値としてここに書く。渡した types・norms・intakes・approvals・matches はそれぞれ丸ごと置き換わり、渡さなければ残る。";
+  + "views は射影の配列：{ key, label?, type（読む型の key）, columns（列の名前 → CEL の式。その型の規範と同じく型の項目・参照の先・規範・型の記録の一覧を読み、ほかに as_of＝基準の日〈yyyy-MM-dd〉と stage＝claim / confirmed を使える。例 { \"left\": \"qty - sum(delivery.filter(d, d.order_ref == ref).map(d, d.qty))\", \"overdue\": \"as_of > addDays(date, party.days)\" }）, where?（真になる記録だけを並べる CEL の式） }。射影は保存せず、getSustainmentProjection の view で読むたびに今の台帳から計算する（規範も今の台帳で当て直す）。"
+  + "金額は文字列の 10 進数で、通貨（ISO 4217）か単位を付ける。区分名・率・閾値・列の名前は会社の値としてここに書く。渡した types・norms・intakes・approvals・matches・views はそれぞれ丸ごと置き換わり、渡さなければ残る。";
 
 const typedSchema = (what: string) => ({ type: "array", description: what, items: { type: "object" } });
 
@@ -63,7 +64,7 @@ export const SUSTAINMENT_READ_TOOLS: ToolDef[] = [
   },
   {
     name: "getSustainmentFunction",
-    description: `Sustainment の機能を 1 つ、定義書（契約 ${DEFINITION_CONTRACT}）ごと返す。definition は intent（誰が何のために使うか）・sections・types・norms・intakes・approvals・matches。publishGaps は公開の前に直すこと（型・規範・取り込み口・確認の流れの検査を含む）で、空なら公開できる。`,
+    description: `Sustainment の機能を 1 つ、定義書（契約 ${DEFINITION_CONTRACT}）ごと返す。definition は intent（誰が何のために使うか）・sections・types・norms・intakes・approvals・matches・views。publishGaps は公開の前に直すこと（型・規範・取り込み口・確認の流れの検査を含む）で、空なら公開できる。`,
     input_schema: {
       type: "object",
       properties: { id: { type: "string", description: "機能の UUID（listSustainments の functions[].id）" } },
@@ -95,7 +96,7 @@ export const SUSTAINMENT_WRITE_TOOLS: ToolDef[] = [
               icon: { type: "string" },
               template_key: { type: "string", description: "業務テンプレートのキー" },
               differences: { type: "string", description: "テンプレートとの差分" },
-              definition: { type: "object", description: `定義書（契約 ${DEFINITION_CONTRACT}：intent・sections・types・norms・intakes・approvals・matches）。省略時は空` },
+              definition: { type: "object", description: `定義書（契約 ${DEFINITION_CONTRACT}：intent・sections・types・norms・intakes・approvals・matches・views）。省略時は空` },
             },
             additionalProperties: false,
           },
@@ -123,7 +124,7 @@ export const SUSTAINMENT_WRITE_TOOLS: ToolDef[] = [
   },
   {
     name: "createSustainmentFunction",
-    description: `Sustainment に機能（請求・経費など）を下書きとして足す。定義書の intent・sections・types・norms・intakes・approvals・matches を一緒に渡せる。${SECTIONS_HINT}${TYPED_HINT}`,
+    description: `Sustainment に機能（請求・経費など）を下書きとして足す。定義書の intent・sections・types・norms・intakes・approvals・matches・views を一緒に渡せる。${SECTIONS_HINT}${TYPED_HINT}`,
     input_schema: {
       type: "object",
       properties: {
@@ -137,6 +138,7 @@ export const SUSTAINMENT_WRITE_TOOLS: ToolDef[] = [
         intakes: typedSchema("取り込み口（器が読む）。省略可"),
         approvals: typedSchema("確認の流れ（器が読む）。省略可"),
         matches: typedSchema("対応（器が読む）。省略可"),
+        views: typedSchema("射影（器が読む）。省略可"),
       },
       required: ["sustainmentId", "name"],
       additionalProperties: false,
@@ -158,6 +160,7 @@ export const SUSTAINMENT_WRITE_TOOLS: ToolDef[] = [
         intakes: typedSchema("取り込み口の一覧を丸ごと置き換える"),
         approvals: typedSchema("確認の流れの一覧を丸ごと置き換える"),
         matches: typedSchema("対応の一覧を丸ごと置き換える"),
+        views: typedSchema("射影の一覧を丸ごと置き換える"),
       },
       required: ["id"],
       additionalProperties: false,
@@ -213,9 +216,9 @@ function textArg(v: unknown, label: string, max: number): string {
 }
 
 /**
- * Pure. The definition with the caller's intent, sections, types, norms and
- * intakes, approvals and matches laid over it: a section given replaces that section's
- * lines (blank lines dropped), types, norms, intakes, approvals or matches given replace
+ * Pure. The definition with the caller's intent, sections, types, norms,
+ * intakes, approvals, matches and views laid over it: a section given replaces that section's
+ * lines (blank lines dropped), types, norms, intakes, approvals, matches or views given replace
  * the whole list, and what is not
  * given stays. An unknown section, lines that are not text, or a typed row
  * that is not an object with a key, are refused with what is accepted, so
@@ -224,7 +227,7 @@ function textArg(v: unknown, label: string, max: number): string {
  */
 export function applyDefinitionInput(
   base: FunctionDefinition,
-  input: { intent?: unknown; sections?: unknown; types?: unknown; norms?: unknown; intakes?: unknown; approvals?: unknown; matches?: unknown },
+  input: { intent?: unknown; sections?: unknown; types?: unknown; norms?: unknown; intakes?: unknown; approvals?: unknown; matches?: unknown; views?: unknown },
 ): FunctionDefinition {
   let def = base;
   if (input.intent !== undefined) {
@@ -241,7 +244,7 @@ export function applyDefinitionInput(
       def = withSection(def, key as DefinitionSection, value as string[]);
     }
   }
-  for (const list of ["types", "norms", "intakes", "approvals", "matches"] as const) {
+  for (const list of ["types", "norms", "intakes", "approvals", "matches", "views"] as const) {
     const raw = input[list];
     if (raw === undefined) continue;
     if (!Array.isArray(raw)) throw new Error(`${list} は配列で渡してください`);
@@ -260,6 +263,14 @@ export function applyDefinitionInput(
         if (obj.row_key !== undefined && (!Array.isArray(obj.row_key) || obj.row_key.some((k) => typeof k !== "string"))) {
           throw new Error(`${list}[${i}].row_key は項目の key の配列で渡してください`);
         }
+        return;
+      }
+      if (list === "views") {
+        const cols = obj.columns;
+        if (!cols || typeof cols !== "object" || Array.isArray(cols) || Object.values(cols).some((c) => typeof c !== "string")) {
+          throw new Error(`${list}[${i}].columns は列の名前 → CEL の式（文字列）のオブジェクトで渡してください`);
+        }
+        if (obj.where !== undefined && typeof obj.where !== "string") throw new Error(`${list}[${i}].where は CEL の式の文字列で渡してください`);
         return;
       }
       if (list === "approvals") {
@@ -304,11 +315,11 @@ export function initialFunctions(raw: unknown): Record<string, unknown>[] {
     if (typeof label !== "string" || !label.trim()) throw new Error(`functions[${i}] に name を渡してください`);
     const given = fn.definition ?? {};
     if (typeof given !== "object" || Array.isArray(given)) throw new Error(`functions[${i}].definition はオブジェクトで渡してください`);
-    const { contract, intent, sections, types, norms, intakes, approvals, matches, ...rest } = given as Record<string, unknown>;
+    const { contract, intent, sections, types, norms, intakes, approvals, matches, views, ...rest } = given as Record<string, unknown>;
     if (contract !== undefined && contract !== DEFINITION_CONTRACT) throw new Error(`functions[${i}].definition の contract は ${DEFINITION_CONTRACT} です`);
     const unknownKeys = Object.keys(rest);
-    if (unknownKeys.length) throw new Error(`functions[${i}].definition に ${unknownKeys.join(", ")} は書けません。intent・sections・types・norms・intakes・approvals・matches だけです`);
-    return { ...fn, name: label.trim(), definition: applyDefinitionInput(readDefinition({}), { intent, sections, types, norms, intakes, approvals, matches }) };
+    if (unknownKeys.length) throw new Error(`functions[${i}].definition に ${unknownKeys.join(", ")} は書けません。intent・sections・types・norms・intakes・approvals・matches・views だけです`);
+    return { ...fn, name: label.trim(), definition: applyDefinitionInput(readDefinition({}), { intent, sections, types, norms, intakes, approvals, matches, views }) };
   });
 }
 
@@ -527,10 +538,10 @@ export async function runSustainmentTool(db: SupabaseClient, name: string, input
           if (typeof input.differences !== "string") throw new Error("differences は文字列で渡してください");
           patch.differences = input.differences.trim() || null;
         }
-        if (input.intent !== undefined || input.sections !== undefined || input.types !== undefined || input.norms !== undefined || input.intakes !== undefined || input.approvals !== undefined || input.matches !== undefined) {
+        if (input.intent !== undefined || input.sections !== undefined || input.types !== undefined || input.norms !== undefined || input.intakes !== undefined || input.approvals !== undefined || input.matches !== undefined || input.views !== undefined) {
           patch.definition = applyDefinitionInput(readDefinition(current.definition), input);
         }
-        if (!Object.keys(patch).length) return { ok: false, error: "name・differences・intent・sections・types・norms・intakes・approvals・matches のどれかを渡してください" };
+        if (!Object.keys(patch).length) return { ok: false, error: "name・differences・intent・sections・types・norms・intakes・approvals・matches・views のどれかを渡してください" };
         return await writeIfUnchanged(db, current, patch, { draftOnly: true });
       }
       case "setSustainmentFunctionStatus": {
