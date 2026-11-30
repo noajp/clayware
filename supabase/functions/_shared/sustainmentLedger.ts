@@ -1439,6 +1439,7 @@ export function reevaluate(def: FunctionDefinition, rows: readonly LedgerRow[]):
     // Each type's records read once per round, not once per rule that reads them.
     const byType = new Map<string, { id: string; fields: Record<string, unknown> }[]>();
     return {
+      proposals: base.proposals,
       record: (id) => {
         const r = base.record(id);
         return r ? { ...r, fields: now.get(r.id) ?? r.fields } : null;

@@ -316,6 +316,10 @@ describe('what the ledger checks while a proposal waits', () => {
     // 60,000 (as proposed) + 50,000 is over the invoice's 100,000.
     expect(ledger.claimProblems(mdef, 'allocation', { invoice: I, amount: yen('50000') }, lookup)).toHaveLength(1);
     expect(ledger.claimProblems(mdef, 'allocation', { invoice: I, amount: yen('40000') }, lookup)).toEqual([]);
+    // The side's own correction counts the match as proposed too: 60,000 does not fit in 50,000.
+    const around = ledger.lookupAround(lookup, { restates: I });
+    expect(ledger.claimProblems(mdef, 'invoice', { billed: yen('50000') }, around, I)).toHaveLength(1);
+    expect(ledger.claimProblems(mdef, 'invoice', { billed: yen('60000') }, around, I)).toEqual([]);
   });
 
   it('a closing that asks for confirmed records waits for a proposal of a record in its period', () => {

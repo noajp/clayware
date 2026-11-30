@@ -3069,11 +3069,20 @@ export function sideProblems(def: FunctionDefinition, typeKey: string, fields: R
       if (sideType(def, match, sideName)?.key !== typeKey) continue;
       const side = match[sideName];
       const wholeField = def.types.find((t) => t.key === typeKey)?.fields.find((f) => f.key === side.amount);
+      // Each match at the most it settles here, as it stands or as a
+      // proposed correction of it waiting in its approval would leave it.
       const settled: Amt[] = [];
       for (const o of lookup.records(match.type)) {
-        if (sideOf(lookup, o.fields, side) !== standing.id) continue;
-        const a = amountIn(amountField, o.fields[match.amount]);
-        if (a) settled.push(a);
+        const most: Amt[] = [];
+        for (const x of [o, ...(lookup.proposals?.(o.id) ?? [])]) {
+          if (sideOf(lookup, x.fields, side) !== standing.id) continue;
+          const a = amountIn(amountField, x.fields[match.amount]);
+          if (!a) continue;
+          const i = most.findIndex((m) => sameUnit(m, a));
+          if (i < 0) most.push(a);
+          else if (decCmp(a.d, most[i].d) > 0) most[i] = a;
+        }
+        settled.push(...most);
       }
       if (!settled.length) continue;
       const amount = amountIn(wholeField, fields[side.amount]);
