@@ -1023,7 +1023,7 @@ export function recheckRow(c: ConfirmationCheck, publishedAt: string | null, che
     // kernel reads only `broken`, so it goes there, marked.
     broken: [
       ...c.broken.map((b) => ({ rule: b.rule, version: b.version, ...(b.label ? { label: b.label } : {}) })),
-      ...c.unevaluated.map((u) => ({ rule: u.rule, version: u.version, unevaluated: true })),
+      ...c.unevaluated.map((u) => ({ rule: u.rule, version: u.version, unevaluated: true as const })),
     ],
     route: c.route ? c.route.steps : null, checkedBy,
   };
