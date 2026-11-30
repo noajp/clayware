@@ -141,6 +141,6 @@ begin
   execute 'drop trigger if exists sustainment_records_correction_check on public.sustainment_records';
   execute $sql$create constraint trigger sustainment_records_correction_check after insert on public.sustainment_records
     deferrable initially deferred for each row
-    when (new.action = 'reverse' and new.evidence ? 'corrects')
+    when (new.action = 'reverse' and new.evidence->'corrects' = 'true'::jsonb)
     execute function alcon_internal.sustainment_record_correction_check()$sql$;
 end $$;
