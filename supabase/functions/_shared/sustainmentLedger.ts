@@ -1,8 +1,9 @@
 import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { errorMessage, type BoardActor, type ToolDef, type ToolResult } from "./boardTools.ts";
 import {
-  evaluateNorms, readDefinition, rulesReadRecords,
-  type FieldDef, type FunctionDefinition, type IntakeDef, type NormContext, type NormOutcome, type TypeDef,
+  approvalOf, approvalRoute, claimReadsRecords, evaluateNorms, isMatchSide, matchProblems, projectMatches, quantityUnit, readDefinition, referenceProblems, rulesReadRecords,
+  sideProblems, totalsOf, unitColumnOf, viewRows,
+  type ApprovalRoute, type ClaimProblem, type FieldDef, type FunctionDefinition, type IntakeDef, type NormContext, type NormOutcome, type TypeDef, type ViewResult,
 } from "./sustainmentDefinition.ts";
 
 // The Sustainment ledger's entry (PRODUCT.md §9.3, §9.4): reading a
@@ -47,6 +48,9 @@ export interface LedgerRow {
    *  the last. */
   step?: number | null;
   final?: boolean | null;
+  /** A claim's steps of its type's approval, when some step has a
+   *  condition (approvalRoute); null: every step. */
+  route?: number[] | null;
 }
 
 /** A record to append, as the RPC takes it. */
@@ -54,6 +58,7 @@ export interface NewRecord {
   action: RecordAction; source: RecordSource; type_key?: string; fields?: Record<string, unknown>;
   target_id?: string; intake_key?: string; row_key?: string; occurred_on?: string | null; note?: string;
   evidence?: Record<string, unknown>;
+  route?: number[];
 }
 
 // ── Reading a source ────────────────────────────────────────────────────────
@@ -170,9 +175,18 @@ export function readDay(raw: string, format?: string): string | null {
 
 const ISO_DATETIME = /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:?\d{2})?$/;
 
+/** Pure. A quantity's cell split into its amount and the unit written
+ *  after it (`800 kg`, `4950Stk`); the unit is null when none is written. */
+function splitUnit(s: string): { amount: string; unit: string | null } {
+  const hit = /^(.*?[\d)])\s*([^\d\s()+\-.,\p{Sc}]\S*)$/u.exec(s);
+  return hit ? { amount: hit[1], unit: hit[2] } : { amount: s, unit: null };
+}
+
 /** Pure. One cell read into a field as the intake declares, or why not.
- *  An empty cell is no value. */
-export function readCell(field: FieldDef, raw: string, intake: Pick<IntakeDef, "currency" | "decimal" | "date_format">):
+ *  An empty cell is no value. A quantity takes its unit from the field when
+ *  it fixes one; otherwise from `unitCell` (the intake's unit column) or
+ *  from after the amount, and it must be one of the field's units. */
+export function readCell(field: FieldDef, raw: string, intake: Pick<IntakeDef, "currency" | "decimal" | "date_format">, unitCell?: string):
   { ok: true; value: unknown } | { ok: false; error: string } {
   const s = raw.trim();
   if (s === "") return { ok: true, value: undefined };
@@ -184,9 +198,20 @@ export function readCell(field: FieldDef, raw: string, intake: Pick<IntakeDef, "
       return { ok: true, value: { amount, currency: field.currency ?? intake.currency ?? "" } };
     }
     case "quantity": {
-      const amount = readAmount(s, decimal);
+      const written = splitUnit(s);
+      const amount = readAmount(written.amount, decimal);
       if (amount == null) return { ok: false, error: `数量として読めません（${s}）` };
-      return { ok: true, value: { amount, unit: field.unit ?? "" } };
+      const fromColumn = unitCell?.trim() || null;
+      if (fromColumn && written.unit && fromColumn !== written.unit) {
+        return { ok: false, error: `数量に書かれた単位（${written.unit}）が単位の列（${fromColumn}）と違います` };
+      }
+      const given = fromColumn ?? written.unit;
+      const unit = quantityUnit(field, given ?? undefined);
+      if (unit == null) {
+        const takes = (field.unit ? [field.unit] : field.units ?? []).join(" / ");
+        return { ok: false, error: given ? `単位「${given}」はこの項目の単位（${takes}）にありません` : `数量の単位がありません（${takes} のどれか）` };
+      }
+      return { ok: true, value: { amount, unit } };
     }
     case "number": {
       const amount = readAmount(s, decimal);
@@ -238,11 +263,17 @@ export function intakeRecords(
   if (intake.reads === "file") throw new Error(`取り込み口「${intakeKey}」はファイルを読む取り込み口です。届いたファイルは ingestSustainmentFile で渡してください`);
   const type = def.types.find((t) => t.key === intake.type);
   if (!type) throw new Error(`取り込み口「${intakeKey}」の型「${intake.type}」が定義書にありません`);
-  const mapped = Object.entries(intake.columns);
+  // A `qty.unit` column holds the unit of `qty`; it is read with it, not as a field.
+  const unitColumns = new Map<string, string>();
+  for (const [k, col] of Object.entries(intake.columns)) {
+    const of = unitColumnOf(k);
+    if (of !== null) unitColumns.set(of, col);
+  }
+  const mapped = Object.entries(intake.columns).filter(([k]) => unitColumnOf(k) === null);
   const keyFields = intake.row_key?.length ? intake.row_key : mapped.map(([f]) => f);
   if (rows.length) {
     const present = new Set(rows.flatMap((r) => Object.keys(r).map((k) => k.trim())));
-    const missing = mapped.filter(([, col]) => !present.has(col)).map(([, col]) => col);
+    const missing = [...mapped.map(([, col]) => col), ...unitColumns.values()].filter((col) => !present.has(col));
     if (missing.length) throw new Error(`列 ${missing.map((c) => `「${c}」`).join("")} が取り込むデータにありません`);
   }
   const records: NewRecord[] = [];
@@ -257,7 +288,8 @@ export function intakeRecords(
     for (const [key, col] of mapped) {
       const field = type.fields.find((f) => f.key === key);
       if (!field) continue;
-      const read = readCell(field, cells[col] ?? "", intake);
+      const unitCol = unitColumns.get(key);
+      const read = readCell(field, cells[col] ?? "", intake, unitCol === undefined ? undefined : cells[unitCol] ?? "");
       if (!read.ok) { errors.push(`データの ${i + 1} 行目（見出しと空行を除いて数える）の「${col}」: ${read.error}`); continue; }
       if (read.value !== undefined) fields[key] = read.value;
     }
@@ -311,8 +343,16 @@ export function recordFields(type: TypeDef, raw: unknown): Record<string, unknow
       case "quantity": {
         const obj = value && typeof value === "object" ? value as Record<string, unknown> : null;
         const amount = obj ? amountOf(obj.amount) : amountOf(value);
-        if (!amount) throw bad(`{ amount, unit: "${field.unit ?? ""}" }`);
-        out[key] = { amount, unit: field.unit ?? "" };
+        const unit = quantityUnit(field, obj?.unit);
+        if (!amount || unit == null) {
+          const takes = field.unit ? [field.unit] : field.units ?? [];
+          // A unit the field no longer takes (its definition changed after the record came in) is said as such.
+          if (amount && typeof obj?.unit === "string" && obj.unit.trim()) {
+            throw new Error(`項目「${key}」の単位「${obj.unit.trim()}」は、今の定義書のこの項目の単位（${takes.join(" / ")}）にありません`);
+          }
+          throw bad(`{ amount, unit: "${takes.join(" / ")}" }${takes.length > 1 ? "（単位はどれか一つ）" : ""}`);
+        }
+        out[key] = { amount, unit };
         break;
       }
       case "number": {
@@ -493,15 +533,102 @@ export interface RulesResult {
   norms?: RulesEvidence;
   /** Broken rules that refuse the claim. */
   refused: NormOutcome[];
+  /** References and matches that refuse the claim (claimProblems), in the tools' words. */
+  problems: string[];
+  /** The steps of its type's approval the claim goes through, absent when
+   *  no step has a condition (approvalRoute). */
+  route?: ApprovalRoute;
+  /** The seq of the last record read to check the claim (0 for an empty
+   *  ledger), absent when checking it read none. The append passes it on,
+   *  so a record that came in since makes the kernel refuse (MOVED). */
+  after?: number;
+}
+
+/** Pure. What a claim's record carries from its rules and its route: the
+ *  evidence (what the rules made of it, which steps it goes through and
+ *  why) on top of `evidence`, and the route's steps, which the kernel holds
+ *  each confirmation to. */
+export function claimExtras(ruled: Pick<RulesResult, "norms" | "route">, evidence?: Record<string, unknown>): Pick<NewRecord, "evidence" | "route"> {
+  const ev = { ...(evidence ?? {}), ...(ruled.norms ? { norms: ruled.norms } : {}), ...(ruled.route ? { route: ruled.route } : {}) };
+  return { ...(Object.keys(ev).length ? { evidence: ev } : {}), ...(ruled.route ? { route: ruled.route.steps } : {}) };
+}
+
+/** Pure. A claim's route in the tools' words: which steps it goes through
+ *  and why, from what its evidence keeps. Empty when it keeps none. */
+export function routeText(evidence: Record<string, unknown> | null | undefined): string {
+  const route = (evidence as { route?: ApprovalRoute } | null | undefined)?.route;
+  if (!route || !Array.isArray(route.steps) || !Array.isArray(route.conditions)) return "";
+  const name = (c: { step: number; label?: string }) => `段階 ${c.step}${c.label ? `（${c.label}）` : ""}`;
+  const lines = route.conditions.map((c) => `- ${name(c)}：条件 ${c.when} が${c.holds === true ? "真なので通る" : c.holds === false ? "偽なので通らない" : `計算できないので通す（${c.reason ?? ""}）`}`);
+  if (route.every) lines.push("- どの条件も真でないため、すべての段階を通す");
+  return `この主張が通る段階は ${route.steps.join("・")}（確認の流れ「${route.approval}」）。\n${lines.join("\n")}`;
+}
+
+const amountText = (v: { amount: string; currency?: string; unit?: string }) => `${v.amount}${v.currency ? ` ${v.currency}` : v.unit ? ` ${v.unit}` : ""}`;
+
+/** Pure. What keeps a claim out, in the tools' words. */
+export function problemText(p: ClaimProblem): string {
+  const side = (s: "commitment" | "fact") => (s === "commitment" ? "約束の側" : "事実の側");
+  switch (p.k) {
+    case "ref_missing": return `項目「${p.field}」の「${p.id}」は、型「${p.want}」の今生きている記録ではありません（ないか、打ち消されています）`;
+    case "ref_type": return `項目「${p.field}」が指す記録は型「${p.got}」で、「${p.want}」ではありません`;
+    case "match_empty": return `対応「${p.match}」の記録は、「${p.fields[0]}」か「${p.fields[1]}」の少なくとも一方を指してください`;
+    case "match_amount": return `対応「${p.match}」の「${p.field}」は 0 より大きい額で渡してください`;
+    case "match_side_amount": return `対応「${p.match}」が指す${side(p.side)}の記録（${p.id}）に「${p.field}」の額がありません`;
+    case "match_unit": return `対応「${p.match}」の額の通貨か単位が、${side(p.side)}の記録（${p.id}）の「${p.field}」と違います`;
+    case "match_over": {
+      const left = { ...p.whole, amount: subtract(p.whole.amount, p.matched.amount) };
+      return `対応「${p.match}」：${side(p.side)}の記録（${p.id}）の額は ${amountText(p.whole)}、ほかの対応で当てた額は ${amountText(p.matched)}（残り ${amountText(left)}）。${amountText(p.given)} を当てると超えます`;
+    }
+    case "side_amount":
+      return `対応「${p.match}」がこの記録（${p.id}、${side(p.side)}）に ${amountText(p.matched)} を当てています。「${p.field}」の額は消せません。先に対応を打ち消すか訂正してください`;
+    case "side_under": {
+      const now = p.whole ? `今の額は ${amountText(p.whole)}、` : "";
+      const left = p.whole ? `（残り ${amountText({ ...p.whole, amount: subtract(p.whole.amount, p.matched.amount) })}）` : "";
+      return `対応「${p.match}」：この記録（${p.id}、${side(p.side)}）の「${p.field}」は、${now}対応で当てた額は ${amountText(p.matched)}${left}。${amountText(p.given)} に直すと当てた額を下回ります。先に対応を打ち消すか訂正してください`;
+    }
+  }
+}
+
+/** a − b for two decimal strings, exact. */
+function subtract(a: string, b: string): string {
+  const places = Math.max((a.split(".")[1] ?? "").length, (b.split(".")[1] ?? "").length);
+  const big = (x: string) => {
+    const [w, f = ""] = x.replace("-", "").split(".");
+    const n = BigInt(w + f.padEnd(places, "0"));
+    return x.startsWith("-") ? -n : n;
+  };
+  const n = big(a) - big(b);
+  const neg = n < BigInt(0);
+  const digits = (neg ? -n : n).toString().padStart(places + 1, "0");
+  const text = places ? `${digits.slice(0, -places)}.${digits.slice(-places)}`.replace(/\.?0+$/, "") : digits;
+  return neg ? `-${text}` : text;
+}
+
+/** Pure. The references and matches that keep a claim out, as the ledger
+ *  (`lookup`, read when claimReadsRecords says so) sees it. A claim
+ *  restating a side of a match (`restates`) is checked against what the
+ *  matches settle of it too (sideProblems). */
+export function claimProblems(def: FunctionDefinition, typeKey: string, fields: Record<string, unknown>, lookup: Lookup, restates?: string | null): string[] {
+  if (!lookup.record || !lookup.records) return [];
+  const full = { record: lookup.record, records: lookup.records };
+  return [
+    ...referenceProblems(def, typeKey, fields, full), ...matchProblems(def, typeKey, fields, full),
+    ...(restates ? sideProblems(def, typeKey, fields, full, restates) : []),
+  ].map(problemText);
 }
 
 /** Pure. The rules on a claim's type applied on `day`. */
 export function applyRules(def: FunctionDefinition, type: TypeDef, fields: Record<string, unknown>, day: string, lookup: Lookup = {}): RulesResult {
   const ev = evaluateNorms(def, type.key, fields, { day, ...lookup });
-  if (!ev.outcomes.length) return { fields: ev.fields, refused: [] };
+  // The steps it goes through follow the fields as the rules filled them.
+  const routed = approvalRoute(def, type.key, ev.fields, { day, ...lookup });
+  const route = routed ? { route: routed } : {};
+  if (!ev.outcomes.length) return { fields: ev.fields, refused: [], problems: [], ...route };
   const at = (o: NormOutcome) => ({ rule: o.rule, version: o.version });
   const pick = (s: NormOutcome["status"]) => ev.outcomes.filter((o) => o.status === s);
   return {
+    ...route,
     fields: ev.fields,
     norms: {
       day: ev.day,
@@ -514,6 +641,7 @@ export function applyRules(def: FunctionDefinition, type: TypeDef, fields: Recor
       unevaluated: pick("unevaluated").map((o) => ({ ...at(o), ...(o.field ? { field: o.field } : {}), reason: (o.reason ?? "").slice(0, 300) })),
     },
     refused: ev.outcomes.filter((o) => o.status === "broken" && o.refuse),
+    problems: [],
   };
 }
 
@@ -535,26 +663,74 @@ export function brokenText(o: { rule: string; version: number; label?: string; f
  *  happened, or today (UTC) when it does not say. */
 export const recordDay = (occurred: string | null | undefined, now = new Date()): string => occurred ?? now.toISOString().slice(0, 10);
 
-/** The ledger's records, read once, when the rules on these types read them. */
-async function lookupFor(db: SupabaseClient, functionId: string, def: FunctionDefinition, typeKeys: Iterable<string>): Promise<Lookup> {
+/** The ledger's records, read once, when checking claims of these types
+ *  reads them (claimReadsRecords: references, matches, rules over records;
+ *  with `restating`, a side of a match), and the seq of the last one read. */
+async function lookupFor(
+  db: SupabaseClient, functionId: string, def: FunctionDefinition, typeKeys: Iterable<string>, restating = false,
+): Promise<{ lookup: Lookup; after?: number }> {
   for (const key of new Set(typeKeys)) {
-    if (rulesReadRecords(def, key)) return ledgerLookup(await readAllRows(db, functionId));
+    if (claimReadsRecords(def, key) || (restating && isMatchSide(def, key))) {
+      const rows = await readAllRows(db, functionId);
+      return { lookup: ledgerLookup(rows), after: rows.length ? rows[rows.length - 1].seq : 0 };
+    }
   }
-  return {};
+  return { lookup: {} };
 }
 
-/** The rules applied to one claim about to be appended, with the ledger read
- *  when they need it (the file intake uses this too). */
+/** The rules applied to one claim about to be appended, and its references
+ *  and matches checked, with the ledger read when they need it (the file
+ *  intake uses this too). With `resolveNames`, a reference given as a name
+ *  is first tied to the record it names (resolveReferences). */
 export async function rulesForClaim(
   db: SupabaseClient, functionId: string, def: FunctionDefinition, type: TypeDef, fields: Record<string, unknown>,
-  occurred: string | null | undefined, restates?: string | null,
+  occurred: string | null | undefined, restates?: string | null, opts: { resolveNames?: boolean } = {},
 ): Promise<RulesResult> {
-  const lookup = lookupAround(await lookupFor(db, functionId, def, [type.key]), { restates });
-  return applyRules(def, type, fields, recordDay(occurred), lookup);
+  const read = await lookupFor(db, functionId, def, [type.key], !!restates);
+  const lookup = lookupAround(read.lookup, { restates });
+  const after = read.after === undefined ? {} : { after: read.after };
+  let given = fields;
+  if (opts.resolveNames) {
+    const resolved = resolveReferences(def, type, fields, lookup);
+    if (resolved.errors.length) return { fields, refused: [], problems: resolved.errors, ...after };
+    given = resolved.fields;
+  }
+  const ruled = applyRules(def, type, given, recordDay(occurred), lookup);
+  return { ...ruled, problems: claimProblems(def, type.key, ruled.fields, lookup, restates), ...after };
 }
 
-const refusalOf = (refused: NormOutcome[]): string =>
-  `規範に反するため、入れていません。\n${refused.map((o) => `- ${brokenText(o)}`).join("\n")}`;
+/**
+ * Pure. A claim's references as the ledger can follow them: a value that
+ * is the id of a standing record of the field's type stays; any other text
+ * is read as that record's name — the one current record of the type with
+ * a text field holding exactly it — and replaced by its id. A name that
+ * matches no record, or more than one, is an error with the field. Used
+ * where values come from outside (a statement's columns, a document read),
+ * which name the party rather than give its id.
+ */
+export function resolveReferences(def: FunctionDefinition, type: TypeDef, fields: Record<string, unknown>, lookup: Lookup): { fields: Record<string, unknown>; errors: string[] } {
+  const out = { ...fields };
+  const errors: string[] = [];
+  for (const f of type.fields) {
+    const raw = fields[f.key];
+    if (f.type !== "ref" || typeof raw !== "string" || !raw.trim() || !lookup.record || !lookup.records) continue;
+    const standing = lookup.record(raw.trim());
+    if (standing && standing.type === f.ref) { out[f.key] = raw.trim(); continue; }
+    const target = def.types.find((t) => t.key === f.ref);
+    const names = (target?.fields ?? []).filter((x) => x.type === "text").map((x) => x.key);
+    const hits = lookup.records(f.ref ?? "").filter((r) => names.some((n) => typeof r.fields[n] === "string" && (r.fields[n] as string).trim() === raw.trim()));
+    if (hits.length === 1) out[f.key] = hits[0].id;
+    else if (!hits.length) errors.push(`項目「${f.key}」の「${raw}」に当たる型「${f.ref}」の記録がありません。先にその記録を入れるか、id で渡してください`);
+    else errors.push(`項目「${f.key}」の「${raw}」に当たる型「${f.ref}」の記録が ${hits.length} 件あり、一つに決められません。id で渡してください`);
+  }
+  return { fields: out, errors };
+}
+
+const refusalOf = (ruled: Pick<RulesResult, "refused" | "problems">): string => [
+  ...(ruled.refused.length ? [`規範に反するため、入れていません。\n${ruled.refused.map((o) => `- ${brokenText(o)}`).join("\n")}`] : []),
+  ...(ruled.problems.length ? [`参照か対応が台帳と合わないため、入れていません。\n${ruled.problems.map((p) => `- ${p}`).join("\n")}`] : []),
+].join("\n");
+const refuses = (ruled: Pick<RulesResult, "refused" | "problems">) => ruled.refused.length > 0 || ruled.problems.length > 0;
 
 /** An append's answer with the fields as stored and what the rules made of them. */
 function withRules(done: ToolResult, ruled: RulesResult): ToolResult {
@@ -570,7 +746,11 @@ const MAX_RULE_NOTES = 50;
  * place: filled fields and evidence go on the records. A row the ledger
  * already has (`present`: its intake and row key) is left alone, as the
  * append skips it. A rule that reads a whole type counts the intake's other
- * new rows too. What a refusing rule broke comes back as lines, and then
+ * new rows too. A reference read as a name is tied to the record it names
+ * first (resolveReferences), and references and matches are checked as an
+ * assert checks them (claimProblems), the intake's other new matches
+ * counted. What a refusing rule broke, a name tied to no record and a
+ * reference or match that does not fit come back as lines, and then
  * nothing is taken in.
  */
 export function ruleIntake(def: FunctionDefinition, records: NewRecord[], lookup: Lookup, present: ReadonlySet<string>, now = new Date()) {
@@ -591,7 +771,20 @@ export function ruleIntake(def: FunctionDefinition, records: NewRecord[], lookup
   for (const { rec, i } of fresh) {
     const type = def.types.find((t) => t.key === rec.type_key);
     if (!type) continue;
-    const ruled = applyRules(def, type, rec.fields ?? {}, recordDay(rec.occurred_on, now), around(`row:${i + 1}`));
+    // A reference read from a column names its record; it is tied to it
+    // before the rules read it.
+    const resolved = resolveReferences(def, type, rec.fields ?? {}, lookup);
+    if (resolved.errors.length) {
+      for (const e of resolved.errors) refused.push(`取り込んだ ${i + 1} 件目：${e}`);
+      continue;
+    }
+    rec.fields = resolved.fields;
+    const ruled = applyRules(def, type, rec.fields, recordDay(rec.occurred_on, now), around(`row:${i + 1}`));
+    for (const p of claimProblems(def, type.key, ruled.fields, around(`row:${i + 1}`))) refused.push(`取り込んだ ${i + 1} 件目：${p}`);
+    if (ruled.route) {
+      rec.route = ruled.route.steps;
+      rec.evidence = { ...(rec.evidence ?? {}), route: ruled.route };
+    }
     if (!ruled.norms) continue;
     any = true;
     for (const o of ruled.refused) refused.push(`取り込んだ ${i + 1} 件目：${brokenText(o)}`);
@@ -605,12 +798,16 @@ export function ruleIntake(def: FunctionDefinition, records: NewRecord[], lookup
   return { refused, norms: any ? { derived, kept, broken, unevaluated } : undefined };
 }
 
-/** ruleIntake with what it reads from the ledger: the records, when a rule
- *  reads them, and the rows of these intakes already in. Nothing is read
- *  when no rule is on the types coming in. */
-async function ingestRules(db: SupabaseClient, functionId: string, def: FunctionDefinition, records: NewRecord[]) {
+/** ruleIntake with what it reads from the ledger: the records, when a rule,
+ *  a reference or a match reads them, and the rows of these intakes already
+ *  in. Nothing is read when the types coming in have none of these. */
+async function ingestRules(
+  db: SupabaseClient, functionId: string, def: FunctionDefinition, records: NewRecord[],
+): Promise<ReturnType<typeof ruleIntake> & { after?: number }> {
   const types = new Set(records.map((r) => r.type_key ?? ""));
-  if (!def.norms.some((n) => n.on !== undefined && types.has(n.on) && n.expr !== undefined)) return { refused: [], norms: undefined };
+  const ruled = def.norms.some((n) => n.on !== undefined && types.has(n.on) && n.expr !== undefined)
+    || [...types].some((t) => approvalOf(def, t)?.steps.some((s) => s.when !== undefined));
+  if (!ruled && ![...types].some((t) => claimReadsRecords(def, t))) return { refused: [], norms: undefined };
   const present = new Set<string>();
   for (const intake of new Set(records.map((r) => r.intake_key ?? ""))) {
     for (let from = 0; ; ) {
@@ -623,7 +820,8 @@ async function ingestRules(db: SupabaseClient, functionId: string, def: Function
       from += rows.length;
     }
   }
-  return ruleIntake(def, records, await lookupFor(db, functionId, def, types), present);
+  const read = await lookupFor(db, functionId, def, types);
+  return { ...ruleIntake(def, records, read.lookup, present), ...(read.after === undefined ? {} : { after: read.after }) };
 }
 
 /** Pure. The fields a correction starts from: the original's, without the
@@ -653,6 +851,193 @@ export function historyOf(rows: readonly LedgerRow[], id: string): LedgerRow[] {
     for (const r of rows) if (!keep.has(r.id) && r.target_id && keep.has(r.target_id)) { keep.add(r.id); grew = true; }
   }
   return rows.filter((r) => keep.has(r.id)).sort((a, b) => a.seq - b.seq);
+}
+
+/** Pure. The rows recorded by the end of `day` (UTC): the ledger as it stood then. */
+export function rowsAsOf(rows: readonly LedgerRow[], day: string): LedgerRow[] {
+  const end = Date.parse(`${day}T00:00:00Z`) + 86_400_000;
+  return rows.filter((r) => Date.parse(r.recorded_at) < end);
+}
+
+/** One broken rule of a current record, as the ledger now stands. */
+export interface LedgerException {
+  id: string; type: string; stage: Stage;
+  rule: string; version: number; label?: string;
+  /** For a rule that fills a field: the field, the rule's value and the value the record gave. */
+  field?: string; value?: unknown; given?: unknown;
+  /** The day whose versions of the rules were used: the record's own. */
+  day: string;
+  fields: Record<string, unknown>;
+}
+
+/** The current records with their rules worked out again (reevaluate). */
+export interface Reevaluation {
+  /** The lookup reading each current record with its fields worked out again. */
+  lookup: Required<Lookup>;
+  /** The current records, in ledger order, with those fields. */
+  records: { id: string; type: string; stage: Stage; day: string; fields: Record<string, unknown> }[];
+  exceptions: LedgerException[];
+  unevaluated: { id: string; type: string; rule: string; version: number; field?: string; reason: string }[];
+  /** False when working the records out again did not settle within its
+   *  rounds (rules that read each other's filled fields back and forth). */
+  settled: boolean;
+}
+
+/** The current records reevaluate works out again at most. */
+export const MAX_REEVALUATED = 1_500;
+
+/** Fields compared whatever order their keys are in. */
+const sameFields = (a: Record<string, unknown> | undefined, b: Record<string, unknown>): boolean => {
+  const stable = (o: Record<string, unknown>) => JSON.stringify(Object.keys(o).sort().map((k) => [k, o[k]]));
+  return !!a && stable(a) === stable(b);
+};
+
+/**
+ * Pure. Each current record's rules worked out again against the ledger as
+ * it stands now, as if the record were claimed again (PRODUCT.md principle
+ * 9: the projection is made afresh, the claim's evidence stays its
+ * history). What the rules filled when it was claimed (its
+ * evidence.norms.derived) is left out and filled again; what the claim gave
+ * is kept and checked. Each rule is in the version of the record's own day,
+ * and a rule over its own type counts the other records, as a claim does.
+ * A record's rules may read fields the rules of other records fill, so the
+ * records are worked out again in rounds, each reading the last, until no
+ * field changes. Every broken rule is an exception.
+ *
+ * "The other records" are all the current ones, those recorded after it
+ * too: a rule over a running total (`qty + sum(others) <= limit`) reads the
+ * whole total now, so a credit note recorded later clears an overrun, and
+ * when the total is over, every record in it breaks the rule.
+ *
+ * A field a rule filled when it was claimed, whose rule the definition no
+ * longer has, keeps the value it was claimed with.
+ */
+export function reevaluate(def: FunctionDefinition, rows: readonly LedgerRow[]): Reevaluation {
+  const base = ledgerLookup(rows) as Required<Lookup>;
+  const current = claimViews(rows).filter((v) => v.current && v.type && def.types.some((t) => t.key === v.type));
+  // A rule over a whole type reads every record for each record, so the
+  // work grows with the square of the ledger; past this it is refused in
+  // words rather than cut off by the runtime's time limit.
+  if (current.length > MAX_REEVALUATED) {
+    throw new Error(`今生きている記録が ${current.length} 件あり、規範を当て直せるのは ${MAX_REEVALUATED} 件までです。asOf で前の時点に絞ってください`);
+  }
+  const ruled = new Set(def.norms.filter((n) => n.on !== undefined && n.expr !== undefined).map((n) => n.on!));
+  const fillable = new Set(def.norms.filter((n) => n.on !== undefined && n.expr !== undefined && n.derive !== undefined).map((n) => `${n.on}.${n.derive}`));
+  // A type whose rules read only the record's own fields comes out the
+  // same every round, so it is worked out once.
+  const readsOthers = new Map([...ruled].map((t) => [t, rulesReadRecords(def, t)]));
+  const given = new Map<string, Record<string, unknown>>();
+  const dayFor = new Map<string, string>();
+  for (const v of current) {
+    const norms = (v.evidence as { norms?: RulesEvidence } | null)?.norms;
+    const filled = new Set((norms?.derived ?? []).map((d) => d.field).filter((f) => fillable.has(`${v.type}.${f}`)));
+    given.set(v.id, Object.fromEntries(Object.entries(v.fields).filter(([k]) => !filled.has(k))));
+    dayFor.set(v.id, norms?.day ?? v.occurredOn ?? v.recordedAt.slice(0, 10));
+  }
+  const lookupOf = (now: Map<string, Record<string, unknown>>): Required<Lookup> => {
+    // Each type's records read once per round, not once per rule that reads them.
+    const byType = new Map<string, { id: string; fields: Record<string, unknown> }[]>();
+    return {
+      record: (id) => {
+        const r = base.record(id);
+        return r ? { ...r, fields: now.get(r.id) ?? r.fields } : null;
+      },
+      records: (type) => {
+        let list = byType.get(type);
+        if (!list) {
+          list = base.records(type).map((r) => ({ id: r.id, fields: now.get(r.id) ?? r.fields }));
+          byType.set(type, list);
+        }
+        return list;
+      },
+    };
+  };
+  let now = new Map(current.map((v) => [v.id, v.fields]));
+  let outcomes = new Map<string, NormOutcome[]>();
+  let settled = false;
+  const rounds = Math.min(Math.max(def.types.length + 1, 2), 10);
+  for (let round = 0; round < rounds && !settled; round++) {
+    const lookup = lookupOf(now);
+    const next = new Map(now);
+    const seen = new Map(outcomes);
+    settled = true;
+    for (const v of current) {
+      if (!ruled.has(v.type!) || (round > 0 && !readsOthers.get(v.type!))) continue;
+      const ev = evaluateNorms(def, v.type!, given.get(v.id)!, { day: dayFor.get(v.id)!, ...lookupAround(lookup, { restates: v.id }) });
+      seen.set(v.id, ev.outcomes);
+      if (!sameFields(now.get(v.id), ev.fields)) settled = false;
+      next.set(v.id, ev.fields);
+    }
+    now = next;
+    outcomes = seen;
+  }
+  const records = current.map((v) => ({ id: v.id, type: v.type!, stage: v.stage, day: dayFor.get(v.id)!, fields: now.get(v.id)! }));
+  const exceptions: LedgerException[] = [];
+  const unevaluated: Reevaluation["unevaluated"] = [];
+  for (const r of records) {
+    for (const o of outcomes.get(r.id) ?? []) {
+      const at = { id: r.id, type: r.type, rule: o.rule, version: o.version };
+      if (o.status === "broken") {
+        exceptions.push({
+          ...at, stage: r.stage, ...(o.label ? { label: o.label } : {}),
+          ...(o.field ? { field: o.field, value: o.value, given: o.given } : {}), day: r.day, fields: r.fields,
+        });
+      } else if (o.status === "unevaluated") {
+        unevaluated.push({ ...at, ...(o.field ? { field: o.field } : {}), reason: (o.reason ?? "").slice(0, 300) });
+      }
+    }
+  }
+  return { lookup: lookupOf(now), records, exceptions, unevaluated, settled };
+}
+
+/**
+ * Pure. What getSustainmentProjection returns: each match's sides with what
+ * is left of each record (projectMatches), and a total grouped as asked
+ * (totalsOf), over the current records — as the ledger stood at the end
+ * of `asOf` when given. With `open`, the sides list only records with
+ * something left; the sums still count them all. With `view` or
+ * `exceptions`, the current records' rules are worked out again against
+ * that ledger (reevaluate): `view` lists the definition's view for `day`
+ * (`asOf` when not given, else today, UTC) over those records, and
+ * `exceptions` lists every rule they now break.
+ */
+export function projectionOf(
+  def: FunctionDefinition, rows: readonly LedgerRow[],
+  opts: {
+    match?: string; open?: boolean; asOf?: string; totals?: { type: string; sum: string; by?: string[] };
+    view?: string; day?: string; exceptions?: boolean;
+  } = {},
+  now = new Date(),
+) {
+  const standing = opts.asOf ? rowsAsOf(rows, opts.asOf) : rows;
+  let viewed: ViewResult | undefined;
+  let exceptions: Pick<Reevaluation, "settled" | "exceptions" | "unevaluated"> | undefined;
+  if (opts.view !== undefined || opts.exceptions) {
+    const again = reevaluate(def, standing);
+    if (opts.view !== undefined) {
+      const typeKey = def.views.find((v) => v.key === opts.view)?.type;
+      const day = opts.day ?? opts.asOf ?? now.toISOString().slice(0, 10);
+      viewed = viewRows(def, opts.view, again.records.filter((r) => r.type === typeKey), { day, ...again.lookup });
+    }
+    if (opts.exceptions) exceptions = { settled: again.settled, exceptions: again.exceptions, unevaluated: again.unevaluated };
+  }
+  const lookup = ledgerLookup(standing) as Required<Lookup>;
+  const isOpen = (s: { left: { amount: string } | null }) => !s.left || !/^-?0(\.0+)?$/.test(s.left.amount);
+  const matches = projectMatches(def, lookup, opts.match).map((p) => (opts.open
+    ? { ...p, commitments: p.commitments.filter(isOpen), facts: p.facts.filter(isOpen) }
+    : p));
+  let totals;
+  if (opts.totals) {
+    try {
+      totals = { ...opts.totals, groups: totalsOf(def, lookup, opts.totals) };
+    } catch (e) {
+      throw new Error(`totals を計算できません：${errorMessage(e)}`);
+    }
+  }
+  return {
+    ...(opts.asOf ? { asOf: opts.asOf } : {}), matches, ...(totals ? { totals } : {}),
+    ...(viewed ? { view: viewed } : {}), ...(exceptions ? { exceptions } : {}),
+  };
 }
 
 // ── Tools ───────────────────────────────────────────────────────────────────
@@ -694,6 +1079,27 @@ export const LEDGER_READ_TOOLS: ToolDef[] = [
       additionalProperties: false,
     },
   },
+  {
+    name: "getSustainmentProjection",
+    description: "台帳から出す値（射影）を返す。matches は定義書の対応（matches）ごとに、約束の側と事実の側の今生きている記録それぞれの額（whole）・対応で当てた額（matched）・残り（left）と、側ごとの残りの合計（left.commitments ＝例えば売掛の合計、left.facts ＝まだ何にも当てていない額）。打ち消された記録を指す対応は unresolved に並び、何も当てない。totalType と totalSum を渡すと、その型の今生きている記録を totalBy の項目で束ねて合計する（例：totalType=invoice・totalSum=withholding・totalBy=client,issued_on.year）。totalSum は金額・数量・数の項目か \"$left\"（対応の側としての残り）。totalBy の項目は、参照なら指す記録の id で束ね、client.name のように指す記録の項目へ進める。日付は .year / .month で年・月に束ねる。asOf（yyyy-MM-dd）を渡すと、その日の終わり（UTC）までに記録したものだけで計算する（その時点で台帳が言っていたこと）。view（定義書の views[].key）を渡すと、その型の今生きている記録のうち where が真のものを、列の式で計算して rows に返す（sums は金額・数量・数の列の合計、where を計算できない記録は undecided に理由つき）。式の as_of は day（yyyy-MM-dd。省略時は asOf、なければ今日）、stage は claim / confirmed。exceptions: true を渡すと、今生きている記録の規範を今の台帳で当て直し、反した規範を記録ごとに規範と版つきで exceptions に返す（計算できなかった規範は unevaluated）。view と exceptions では、主張の時点で規範が埋めた項目を外して当て直す（その記録の日の版で、同じ型のほかの今生きている記録を、後から入ったものも含めて数える）ので、後から入った記録（貸方票・入荷など）で値と判定が変わる。累計の規範（自分 + ほかの合計 ≤ 上限）は今の合計で判定するので、合計が上限を超えていればその合計に入る記録がすべて反する。主張の時点の判定は記録の evidence に残る。当て直せるのは今生きている記録が 1,500 件までの台帳。",
+    input_schema: {
+      type: "object",
+      properties: {
+        functionId: FUNCTION_ID,
+        match: { type: "string", description: "この対応（matches[].key）だけ。省略時はすべて" },
+        open: { type: "boolean", description: "true なら、残りが 0 でない記録だけを並べる（合計はすべての記録で計算する）" },
+        totalType: { type: "string", description: "束ねた合計を出す型の key（totalSum と一緒に）" },
+        totalSum: { type: "string", description: "合計する項目の key か \"$left\"（対応の側としての残り）" },
+        totalBy: { type: "string", description: "束ねる項目をカンマで区切って（例：client,issued_on.year）。省略時は全体で一つ" },
+        asOf: { type: "string", description: "この日の終わり（UTC）の時点で（yyyy-MM-dd）" },
+        view: { type: "string", description: "この射影（定義書の views[].key）の行を返す" },
+        day: { type: "string", description: "射影の基準の日（yyyy-MM-dd。式の as_of）。省略時は asOf、なければ今日" },
+        exceptions: { type: "boolean", description: "true なら、今の台帳で規範を当て直した例外の一覧を返す" },
+      },
+      required: ["functionId"],
+      additionalProperties: false,
+    },
+  },
 ];
 
 export const LEDGER_WRITE_TOOLS: ToolDef[] = [
@@ -715,7 +1121,7 @@ export const LEDGER_WRITE_TOOLS: ToolDef[] = [
   },
   {
     name: "assertSustainmentRecord",
-    description: "公開済みの機能の台帳に、型の一つの記録を主張として入れる。記録は AI の主張（source: ai）として、接続した本人と道具の名前つきで残る。前の主張を言い直すとき（取り込んだ行に区分を足す下書きなど）は restates にその id を渡す（同じ型だけ）。確定は confirmSustainmentRecord で別の記録として足す。定義書の規範のうち、その型のもの（on）を、occurredOn（なければ今日）に有効な版で当てる：derive の規範は、渡されていない項目を式の値で埋め、渡された値が式の値と違えば反したとする。derive のない規範は式が true かを確かめる。反した規範は記録を入れたうえで答えの norms.broken と記録の evidence.norms に残る。refuse: true の規範に反した主張は入れずに断る。答えの fields は埋めた後の項目。",
+    description: "公開済みの機能の台帳に、型の一つの記録を主張として入れる。記録は AI の主張（source: ai）として、接続した本人と道具の名前つきで残る。前の主張を言い直すとき（取り込んだ行に区分を足す下書きなど）は restates にその id を渡す（同じ型だけ）。確定は confirmSustainmentRecord で別の記録として足す。定義書の規範のうち、その型のもの（on）を、occurredOn（なければ今日）に有効な版で当てる：derive の規範は、渡されていない項目を式の値で埋め、渡された値が式の値と違えば反したとする。derive のない規範は式が true かを確かめる。反した規範は記録を入れたうえで答えの norms.broken と記録の evidence.norms に残る。refuse: true の規範に反した主張は入れずに断る。答えの fields は埋めた後の項目。型の確認の流れに条件（when）のある段階があれば、埋めた後の項目で通る段階を決め、記録の evidence.route（段階・条件ごとの真偽・計算できなかった理由）に残す。言い直し・訂正の新しい記録は、その項目で決め直す。",
     input_schema: {
       type: "object",
       properties: {
@@ -732,7 +1138,7 @@ export const LEDGER_WRITE_TOOLS: ToolDef[] = [
   },
   {
     name: "confirmSustainmentRecord",
-    description: "主張を確定する。確定は新しい記録として足され、誰の権限で・いつ・どの道具で（AI として）したかを持つ。型に確認の流れ（定義書の approvals）があれば、次の段階を確定する。AI が確定できるのは ai: true の段階で、接続した本人がその段階を確定できる人のときだけ。主張が規範どおりで確信があるときに使う。それ以外の段階は確定する人の Inbox に確認待ちが出ているので、その人が画面で確定する。打ち消された主張と、確定済みの主張は確定できない。",
+    description: "主張を確定する。確定は新しい記録として足され、誰の権限で・いつ・どの道具で（AI として）したかを持つ。型に確認の流れ（定義書の approvals）があれば、その主張が通る段階（条件 when のある段階は、主張の時点の項目で決まり evidence.route に残る）のうち次の段階を確定する。段階で断られたときは、通る段階と条件の結果も返す。AI が確定できるのは ai: true の段階で、接続した本人がその段階を確定できる人のときだけ。主張が規範どおりで確信があるときに使う。それ以外の段階は確定する人の Inbox に確認待ちが出ているので、その人が画面で確定する。打ち消された主張と、確定済みの主張は確定できない。",
     input_schema: {
       type: "object",
       properties: { id: { type: "string", description: "主張の UUID" }, note: { type: "string", description: "確定の根拠" } },
@@ -774,16 +1180,23 @@ const ROW_COLUMNS = "id, seq, function_id, function_published_at, action, type_k
 const NOT_FOUND = "記録が見つかりません（not found。ないか、見る権限がありません）";
 const FUNCTION_NOT_FOUND = "機能が見つかりません（not found。ないか、見る権限がありません）";
 
+/** The kernel's refusals of a confirmation at a step, in the tools' words. */
+const STEP_REFUSAL_TEXT: [RegExp, string][] = [
+  [/confirmed by a person, not an AI/, "この段階は、定義書の確認の流れで人が確定することになっています。AI は確定できません。確定する人の Inbox に確認待ちが出ています。"],
+  [/not one of the people who confirm/, "定義書の確認の流れで、この段階を確定できる人ではありません。"],
+  [/confirmed an earlier step/, "前の段階を確定した人は、次の段階を確定できません。次の段階の人が確定します。"],
+];
+const STEP_REFUSALS = STEP_REFUSAL_TEXT.map(([, text]) => text);
+
 /** Pure. What the kernel's refusal says, in the tools' words. */
 export function ledgerRefusal(message: string, code?: string): string {
   if (code === "23505") return "その主張はすでに確定か打ち消しがされています（同じ操作は一度だけ）。";
+  if (code === "40001") return MOVED;
   const known: [RegExp, string][] = [
     [/is a draft/, "機能が下書きです。台帳に入れられるのは公開済みの機能だけです。"],
     [/has been reversed/, "その主張は打ち消されています。"],
     [/already confirmed/, "その主張はすでに確定しています。"],
-    [/confirmed by a person, not an AI/, "この段階は、定義書の確認の流れで人が確定することになっています。AI は確定できません。確定する人の Inbox に確認待ちが出ています。"],
-    [/not one of the people who confirm/, "定義書の確認の流れで、この段階を確定できる人ではありません。"],
-    [/confirmed an earlier step/, "前の段階を確定した人は、次の段階を確定できません。次の段階の人が確定します。"],
+    ...STEP_REFUSAL_TEXT,
     [/not a claim of this function/, "対象が、この機能の主張（assert）ではありません。"],
     [/not in the published definition/, "型が、公開済みの定義書にありません。"],
     [/not a field of type/, "型にない項目があります。"],
@@ -839,9 +1252,19 @@ export async function readPublished(db: SupabaseClient, functionId: string): Pro
   return { definition: readDefinition(row.definition), spaceId: row.activity_space_id };
 }
 
-export async function appendRecords(db: SupabaseClient, functionId: string, records: NewRecord[], actor?: BoardActor): Promise<ToolResult> {
+/** What the kernel's refusal says when a record came in after the ones the
+ *  claim was checked against (`after`): the check is run again. */
+export const MOVED = "台帳がこの確認の間に書き換わったため、入れていません。もう一度送ってください。";
+const MAX_ATTEMPTS = 3;
+
+/** Appends through the kernel. With `after` (the seq of the last record the
+ *  claims were checked against), the kernel takes the function's lock and
+ *  refuses (MOVED) when a record came in since, so two writes checked
+ *  against the same ledger cannot both go in. */
+export async function appendRecords(db: SupabaseClient, functionId: string, records: NewRecord[], actor?: BoardActor, after?: number): Promise<ToolResult> {
   const { data, error } = await db.rpc("append_sustainment_records", {
     p_function_id: functionId, p_records: records, p_agent: actor?.agent ?? null,
+    ...(after === undefined ? {} : { p_after_seq: after }),
   });
   if (error) {
     const e = error as { message?: string; code?: string };
@@ -856,7 +1279,16 @@ function typeOf(def: FunctionDefinition, key: string): TypeDef {
   return type;
 }
 
+/** A write checked against the ledger is checked again, against what came
+ *  in, when the kernel says the ledger moved in between (MOVED). */
 export async function runLedgerTool(db: SupabaseClient, name: string, input: Record<string, unknown>, actor?: BoardActor): Promise<ToolResult> {
+  for (let attempt = 1; ; attempt++) {
+    const done = await runLedgerToolOnce(db, name, input, actor);
+    if (done.ok || done.error !== MOVED || attempt >= MAX_ATTEMPTS) return done;
+  }
+}
+
+async function runLedgerToolOnce(db: SupabaseClient, name: string, input: Record<string, unknown>, actor?: BoardActor): Promise<ToolResult> {
   try {
     switch (name) {
       case "listSustainmentRecords": {
@@ -874,6 +1306,41 @@ export async function runLedgerTool(db: SupabaseClient, name: string, input: Rec
           ok: true, data: { records: page, counts, matched: picked.length },
           meta: { rows: page.length, ...(offset + limit < picked.length ? { nextOffset: offset + limit } : {}) },
         };
+      }
+      case "getSustainmentProjection": {
+        const functionId = uuidArg(input.functionId, "functionId");
+        const fn = await readPublished(db, functionId);
+        if (typeof fn === "string") return { ok: false, error: fn };
+        const asOf = dayArg(input.asOf, "asOf");
+        const match = input.match === undefined ? undefined : String(input.match).trim();
+        if (match !== undefined && !fn.definition.matches.some((m) => m.key === match)) {
+          const known = fn.definition.matches.map((m) => m.key);
+          return { ok: false, error: `対応「${match}」は定義書にありません。${known.length ? `ある対応: ${known.join(", ")}` : "定義書の matches に対応を書いてください"}` };
+        }
+        const text = (v: unknown, label: string) => {
+          if (v === undefined) return undefined;
+          if (typeof v !== "string" || !v.trim()) throw new Error(`${label} は文字列で渡してください`);
+          return v.trim();
+        };
+        const totalType = text(input.totalType, "totalType");
+        const totalSum = text(input.totalSum, "totalSum");
+        const totalBy = text(input.totalBy, "totalBy");
+        if ((totalType === undefined) !== (totalSum === undefined) || (totalBy !== undefined && totalType === undefined)) {
+          throw new Error("束ねた合計は totalType と totalSum を一緒に渡してください（totalBy は省略可）");
+        }
+        const view = text(input.view, "view");
+        if (view !== undefined && !fn.definition.views.some((v) => v.key === view)) {
+          const known = fn.definition.views.map((v) => v.key);
+          return { ok: false, error: `射影「${view}」は定義書にありません。${known.length ? `ある射影: ${known.join(", ")}` : "定義書の views に射影を書いてください"}` };
+        }
+        const day = dayArg(input.day, "day");
+        if (day !== undefined && view === undefined) throw new Error("day は view と一緒に渡してください");
+        if (input.exceptions !== undefined && typeof input.exceptions !== "boolean") throw new Error("exceptions は true か false で渡してください");
+        const projection = projectionOf(fn.definition, await readAllRows(db, functionId), {
+          match, open: input.open === true, asOf, view, day, exceptions: input.exceptions === true,
+          totals: totalType && totalSum ? { type: totalType, sum: totalSum, by: totalBy?.split(",").map((b) => b.trim()).filter(Boolean) } : undefined,
+        });
+        return { ok: true, data: projection };
       }
       case "getSustainmentRecordHistory": {
         const row = await readRow(db, uuidArg(input.id, "id"));
@@ -907,9 +1374,9 @@ export async function runLedgerTool(db: SupabaseClient, name: string, input: Rec
         if (ruled.refused.length) {
           const shownRefusals = ruled.refused.slice(0, MAX_ERRORS);
           const more = ruled.refused.length - shownRefusals.length;
-          return { ok: false, error: `規範に反する行があるため、何も取り込んでいません。\n${shownRefusals.map((e) => `- ${e}`).join("\n")}${more > 0 ? `\nほか ${more} 件` : ""}` };
+          return { ok: false, error: `規範・参照・対応に合わない行があるため、何も取り込んでいません。\n${shownRefusals.map((e) => `- ${e}`).join("\n")}${more > 0 ? `\nほか ${more} 件` : ""}` };
         }
-        const done = await appendRecords(db, functionId, result.records, actor);
+        const done = await appendRecords(db, functionId, result.records, actor, ruled.after);
         if (!done.ok) return done;
         const { inserted, skipped } = done.data as { inserted: number; skipped: number };
         return {
@@ -927,25 +1394,29 @@ export async function runLedgerTool(db: SupabaseClient, name: string, input: Rec
         const occurred = dayArg(input.occurredOn, "occurredOn") ?? null;
         const restates = input.restates === undefined ? undefined : uuidArg(input.restates, "restates");
         const ruled = await rulesForClaim(db, functionId, fn.definition, type, recordFields(type, input.fields), occurred, restates);
-        if (ruled.refused.length) return { ok: false, error: refusalOf(ruled.refused) };
+        if (refuses(ruled)) return { ok: false, error: refusalOf(ruled) };
         const record: NewRecord = {
           action: "assert", source: AS_AI, type_key: type.key, fields: ruled.fields, occurred_on: occurred,
-          ...(ruled.norms ? { evidence: { norms: ruled.norms } } : {}),
+          ...claimExtras(ruled),
         };
         if (restates !== undefined) record.target_id = restates;
         const note = noteArg(input.note);
         if (note) record.note = note;
-        return withRules(await appendRecords(db, functionId, [record], actor), ruled);
+        return withRules(await appendRecords(db, functionId, [record], actor, ruled.after), ruled);
       }
       case "confirmSustainmentRecord":
       case "reverseSustainmentRecord": {
         const target = await readRow(db, uuidArg(input.id, "id"));
         if (!target) return { ok: false, error: NOT_FOUND };
         const note = noteArg(input.note);
-        return await appendRecords(db, target.function_id, [{
+        const done = await appendRecords(db, target.function_id, [{
           action: name === "confirmSustainmentRecord" ? "confirm" : "reverse", source: AS_AI, target_id: target.id,
           ...(note ? { note } : {}),
         }], actor);
+        // A step refused: say which steps this claim goes through, and why.
+        if (done.ok || name !== "confirmSustainmentRecord" || !STEP_REFUSALS.includes(done.error)) return done;
+        const route = routeText(target.evidence);
+        return route ? { ok: false, error: `${done.error}\n${route}` } : done;
       }
       case "correctSustainmentRecord": {
         const target = await readRow(db, uuidArg(input.id, "id"));
@@ -961,16 +1432,16 @@ export async function runLedgerTool(db: SupabaseClient, name: string, input: Rec
         const occurred = dayArg(input.occurredOn, "occurredOn");
         if (!Object.keys(given).length && occurred === undefined) return { ok: false, error: "直す fields か occurredOn を渡してください" };
         const day = occurred ?? target.occurred_on;
-        const ruled = await rulesForClaim(db, target.function_id, fn.definition, type, recordFields(type, correctedFields(target, given)), day, target.id);
-        if (ruled.refused.length) return { ok: false, error: refusalOf(ruled.refused) };
+        const ruled = await rulesForClaim(db, target.function_id, fn.definition, type, recordFields(type, correctedFields(target, given)), day, target.id, { resolveNames: true });
+        if (refuses(ruled)) return { ok: false, error: refusalOf(ruled) };
         const note = noteArg(input.note);
         return withRules(await appendRecords(db, target.function_id, [
           { action: "reverse", source: AS_AI, target_id: target.id, ...(note ? { note } : {}) },
           {
             action: "assert", source: AS_AI, type_key: target.type_key, fields: ruled.fields, target_id: target.id,
-            occurred_on: day, ...(note ? { note } : {}), ...(ruled.norms ? { evidence: { norms: ruled.norms } } : {}),
+            occurred_on: day, ...(note ? { note } : {}), ...claimExtras(ruled),
           },
-        ], actor), ruled);
+        ], actor, ruled.after), ruled);
       }
       default:
         return { ok: false, error: `Unknown tool: ${name}` };

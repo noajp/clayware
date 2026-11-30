@@ -1343,6 +1343,20 @@
             "type": "object"
           },
           "description": "確認の流れ（器が読む）。省略可"
+        },
+        "matches": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          },
+          "description": "対応（器が読む）。省略可"
+        },
+        "views": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          },
+          "description": "射影（器が読む）。省略可"
         }
       }
     },
@@ -1419,6 +1433,20 @@
             "type": "object"
           },
           "description": "確認の流れの一覧を丸ごと置き換える"
+        },
+        "matches": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          },
+          "description": "対応の一覧を丸ごと置き換える"
+        },
+        "views": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          },
+          "description": "射影の一覧を丸ごと置き換える"
         }
       }
     },
@@ -1629,6 +1657,59 @@
         "intake": {
           "type": "string",
           "description": "trigger が webhook の取り込み口の key"
+        }
+      }
+    },
+    {
+      "tool": "getSustainmentProjection",
+      "method": "GET",
+      "path": "/sustainment-functions/{id}/projection",
+      "idArg": "functionId",
+      "summary": "What the ledger works out: what is left of each side of a match, totals grouped by fields, a view's rows for a day, and the rules current records now break, optionally as of a day",
+      "area": "sustainment",
+      "required": [
+        "functionId"
+      ],
+      "params": {
+        "functionId": {
+          "type": "string",
+          "description": "公開済みの機能の UUID（listSustainments の functions[].id）"
+        },
+        "match": {
+          "type": "string",
+          "description": "この対応（matches[].key）だけ。省略時はすべて"
+        },
+        "open": {
+          "type": "boolean",
+          "description": "true なら、残りが 0 でない記録だけを並べる（合計はすべての記録で計算する）"
+        },
+        "totalType": {
+          "type": "string",
+          "description": "束ねた合計を出す型の key（totalSum と一緒に）"
+        },
+        "totalSum": {
+          "type": "string",
+          "description": "合計する項目の key か \"$left\"（対応の側としての残り）"
+        },
+        "totalBy": {
+          "type": "string",
+          "description": "束ねる項目をカンマで区切って（例：client,issued_on.year）。省略時は全体で一つ"
+        },
+        "asOf": {
+          "type": "string",
+          "description": "この日の終わり（UTC）の時点で（yyyy-MM-dd）"
+        },
+        "view": {
+          "type": "string",
+          "description": "この射影（定義書の views[].key）の行を返す"
+        },
+        "day": {
+          "type": "string",
+          "description": "射影の基準の日（yyyy-MM-dd。式の as_of）。省略時は asOf、なければ今日"
+        },
+        "exceptions": {
+          "type": "boolean",
+          "description": "true なら、今の台帳で規範を当て直した例外の一覧を返す"
         }
       }
     },

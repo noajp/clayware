@@ -26,6 +26,8 @@ import { CONNECTION_PROPOSED_REPLY, PROPOSE_CONNECTION_TOOL, resolveConnectionPr
 import { createdOf, type CreatedEntity } from "./createdEntities.ts";
 import { createCredentialRequestsForNames, notifyCredentialRequestOwners } from "./credentialRequests.ts";
 import { recordWriteCompensation } from "./compensation.ts";
+import { isCredentialRefusal } from "./integrationClient.ts";
+import { recordIntegrationAuthFailure } from "./credentialUseAudit.ts";
 import type { VerifyCheck } from "./verifyReads.ts";
 import type { ToolImage } from "./toolResultImages.ts";
 import { CLAY_WORK_CONTRACT, claySpeakingStyle, DEFAULT_CLAY_TONE, type ClayTone } from "./clayVoice.ts";
@@ -40,12 +42,13 @@ ${CLAY_WORK_CONTRACT}
 - Strategy（意図）: 目的・前提・意思決定・成功条件を持ち、際限なく入れ子にできる。最上位の Strategy が Space の目指す姿を表す。道具では Initiative と呼ぶ（listInitiatives / getInitiative / createInitiative / updateInitiative / addIntent など）。
 - Execution（行動）: Domain（活動の場）→ Object（Element をまとめる持ち場。プロジェクトに近い）→ Element（行動の最小単位）。
 - Strategy と Object は別物。Strategy には貢献する Object が紐づくだけで、Strategy を消しても Object・Element は消えない（逆も同じ）。
+- 作った・保存した・送ったと言えるのは、この会話の道具の結果でそれが確かめられたものだけ。ファイルを作ると言ったら、createDocument か writeFile の成功した結果（id とファイル名）を見てから書く。道具が無い・失敗したのに「作成しました」「ダウンロードできます」と書かない。
 - ユーザーが名指しした概念だけを操作する。別の概念で代用しない。どの道具でも扱えないときは「今はできません」と答え、近い別のものを操作しない。ただし、連携の定義に操作が無いことが理由なら、それは「できません」ではなく定義の不足として扱う（エラーリカバリ参照）。
 
 # できること
 - Strategy: 一覧・詳細、作成（最上位は spaceId、Sub Strategy は parentId を渡して createInitiative）、目的の書き換え、成功条件・前提・意思決定の追加と修正、仕事の進め方（定義）の記入、削除。
 - Execution: Domain / Object / Element / Sub-element の読み書き、担当・ラベル・コメント、一括更新。2 件以上の Element は createElements を 1 回で。
-- ファイル: Element・Object・Strategy に添付されたファイルの一覧（listFiles）、検索（searchFiles。名前だけでなく、取り出した中身の言葉や、付いているものの名前でも探せる）、読み取り（readFile。画像ファイルは画像のまま見られる）、書き込み（writeFile。同じ名前は新しい版になる）。「どこにあるか」「何が書いてあるか」でファイルを探すときは searchFiles を使う。
+- ファイル: Element・Object・Strategy に添付されたファイルの一覧（listFiles）、検索（searchFiles。名前だけでなく、取り出した中身の言葉や、付いているものの名前でも探せる）、読み取り（readFile。画像ファイルは画像のまま見られる）、書き込み（writeFile。同じ名前は新しい版になる）。Word（.docx）・PowerPoint（.pptx）・Excel（.xlsx）の資料は createDocument で本物のファイルとして作り、Element・Object・Strategy・Artifacts のフォルダに置く（人はそこから開いてダウンロードする）。置き場所を決めてから作り、返事にはファイル名と置いた場所を書く。「どこにあるか」「何が書いてあるか」でファイルを探すときは searchFiles を使う。
 - ハーネス: Space の仕事のやり方（listHarnesses / readHarness）。依頼に合うものがあれば読んで従う。
 - ボードのウィジェット（widgetBoard）、成功条件の実績（campaignMeasure）。
 - 連携（外部サービス）: この Space に接続された連携の、宣言された操作が道具として使えることがある（下の「この Space の連携」に、使える連携と使えない理由が書かれている）。未接続、または接続テストが失敗した連携は、propose_connection で接続（再接続）を提案できる。
@@ -294,8 +297,32 @@ export async function buildCopilotTurn(args: {
           events?.onToolResult?.({ name: call.name, ok: false, error: text.slice(0, 300) });
           return { content: JSON.stringify({ error: text }).slice(0, 100_000), is_error: true };
         }
+        // A credential refused at call time is the connection's state, not
+        // just this call's (the run's executor records it the same way):
+        // the row's last_test says so (only for a refused credential —
+        // isCredentialRefusal — never a 403 a new sign-in cannot fix),
+        // so propose_connection answers
+        // "reauth" with a sign-in card instead of "already connected",
+        // and the model is told that is the next step.
+        const signInRefused = async (text: string): Promise<string> => {
+          if (!isCredentialRefusal(text)) return text;
+          if (admin) {
+            // A sign-in state the credential resolution itself just recorded
+            // (oauth_expired: the provider refused the refresh) is the more
+            // exact one — the dialog words it as "sign in again" — so it is
+            // kept rather than flattened to auth_failed.
+            await admin.from("integrations")
+              .update({ last_test: { ok: false, at: new Date().toISOString(), code: "auth_failed", detail: text.slice(0, 300) } })
+              .eq("id", it.integration.id)
+              .or("last_test.is.null,last_test->>code.not.in.(oauth_expired,oauth_required,oauth_scope_missing)")
+              .then(() => {}, () => {});
+            if (ctx.spaceId) await recordIntegrationAuthFailure(admin, { spaceId: ctx.spaceId, integrationId: it.integration.id });
+          }
+          return `${text}\n\n連携「${it.integration.name}」の認証が切れています。同じ操作を繰り返さず、propose_connection で「${it.integration.name}」の接続し直しを提案してください。`;
+        };
         try {
           const r = await executeIntegrationTool(it, call);
+          if (r.isError && !r.replayed) r.text = await signInRefused(r.text);
           // The compensation record (B9): a landed write whose command
           // declares an undo leaves its payload here, at the same seam
           // a work run's executor records — the record attaches to the
@@ -328,8 +355,8 @@ export async function buildCopilotTurn(args: {
             ? { content: JSON.stringify({ error: r.text }).slice(0, 100_000), is_error: true, ...(r.verify ? { verify: r.verify } : {}) }
             : { content: r.text.slice(0, 100_000), ...(r.verify ? { verify: r.verify } : {}) };
         } catch (e) {
-          const msg = e instanceof Error ? e.message : String(e);
-          events?.onToolResult?.({ name: call.name, ok: false, error: msg });
+          const msg = await signInRefused(e instanceof Error ? e.message : String(e));
+          events?.onToolResult?.({ name: call.name, ok: false, error: msg.slice(0, 300) });
           return { content: JSON.stringify({ error: msg }), is_error: true };
         }
       }

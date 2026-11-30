@@ -1,6 +1,7 @@
 import type { ConnectionAsk, Integration, IntegrationDraft, SiteCredential } from '@/types/database';
 import { missingConnectors } from '@/AIP/harness/installFlow';
-import { INTEGRATION_STATUS_LABELS, integrationStatus, presetById, readLastTest, signInUnfinished, testOutcomeLabel } from './catalog';
+import { INTEGRATION_STATUS_LABELS, integrationStatus, presetById, readLastTest, signInUnfinished, testOutcomeLabel, TOOLS_UNDECLARED_LABEL, toolsUndeclared,
+} from './catalog';
 import { openDraftForName } from './draftModel';
 import { siteCredentialStatus } from './siteCredentialModel';
 
@@ -95,7 +96,7 @@ export function attentionItems({ drafts, integrations, siteLogins, asks = [], is
     if (i.kind === 'model' || integrationStatus(i) !== 'action-needed') continue;
     const last = readLastTest(i.last_test);
     items.push({ kind: 'connection', id: i.id, name: i.name, icon: i.icon ?? presetById(i.preset)?.icon ?? null, tone: 'danger',
-      reason: signInUnfinished(i) ? 'Sign-in hasn’t finished' : last ? testOutcomeLabel(last.code) : INTEGRATION_STATUS_LABELS['action-needed'] });
+      reason: signInUnfinished(i) ? 'Sign-in hasn’t finished' : toolsUndeclared(i) ? TOOLS_UNDECLARED_LABEL : last ? testOutcomeLabel(last.code) : INTEGRATION_STATUS_LABELS['action-needed'] });
   }
   for (const c of siteLogins) {
     if (siteCredentialStatus(c) !== 'action-needed') continue;

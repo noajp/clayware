@@ -147,7 +147,7 @@ export const ENTRY_POLICIES: Record<Entry, EntryPolicy> = {
   // The AI panel: the person at the keyboard asked, and confirms deletes in the chat.
   panel: {
     effects: ["read", "write", "delete"],
-    core: [...READ_CORE, "createInitiative", "createElements", "updateElement", "writeFile"],
+    core: [...READ_CORE, "createInitiative", "createElements", "updateElement", "writeFile", "createDocument"],
   },
   // A conversation settles a Strategy's intent: it reads anything and writes
   // the Strategy's record and files. Breaking it down into Objects and

@@ -682,15 +682,25 @@ export type IntegrationStatus = 'off' | 'not-tested' | 'connected' | 'reachable'
  *  a sign-in that never finished → never tested → a sign-in problem needs
  *  the person → verified connected → reachable without a credential check
  *  → anything else that failed. */
-export function integrationStatus(i: { enabled: boolean; last_test: unknown; auth_type?: string | null; secret_id?: string | null }): IntegrationStatus {
+export function integrationStatus(i: { enabled: boolean; last_test: unknown; auth_type?: string | null; secret_id?: string | null; kind?: string | null; manifest?: unknown }): IntegrationStatus {
   if (!i.enabled) return 'off';
   if (signInUnfinished(i)) return 'action-needed';
   const last = readLastTest(i.last_test);
   if (!last) return 'not-tested';
+  if (toolsUndeclared(i)) return 'action-needed';
   if (!last.ok && (last.code === 'auth_failed' || last.code === 'oauth_expired' || last.code === 'oauth_required' || last.code === 'oauth_scope_missing')) return 'action-needed';
   if (last.code === 'connected') return 'connected';
   if (last.ok) return 'reachable';
   return 'action-needed';
+}
+
+/** Pure. An MCP connection whose test passed but which holds no manifest
+ *  (tested before tests wrote one): it reads as connected, yet no AI can
+ *  use it — Clay offers an MCP connection only through the commands its
+ *  manifest declares. Testing it again writes the manifest. Only a row
+ *  read with the column counts. */
+export function toolsUndeclared(i: { kind?: string | null; manifest?: unknown; last_test: unknown }): boolean {
+  return i.kind === 'mcp' && 'manifest' in i && i.manifest == null && readLastTest(i.last_test)?.ok === true;
 }
 
 /** Pure. A sign-in connection holding no token: its sign-in was abandoned,
@@ -708,6 +718,9 @@ export const INTEGRATION_STATUS_LABELS: Record<IntegrationStatus, string> = {
   reachable: 'Reachable',
   'action-needed': 'Action needed',
 };
+
+/** The words for a connection whose tools are not declared yet (a t() key). */
+export const TOOLS_UNDECLARED_LABEL = 'Test the connection again to make its tools usable';
 
 /** Pure. The words for a connection test's outcome (a t() key). */
 export function testOutcomeLabel(code: string): string {

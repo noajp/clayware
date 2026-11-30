@@ -3,7 +3,7 @@ import { errorMessage, type BoardActor, type ToolDef, type ToolResult } from "./
 import { costOf, type AgentModel, type ModelUsage } from "./aiPricing.ts";
 import { MAX_IMAGE_BYTES, toBase64 } from "./fileTools.ts";
 import type { FieldDef, IntakeDef, TypeDef } from "./sustainmentDefinition.ts";
-import { appendRecords, brokenText, readCell, readPublished, rulesForClaim, type NewRecord } from "./sustainmentLedger.ts";
+import { appendRecords, brokenText, claimExtras, MOVED, readCell, readPublished, rulesForClaim, type NewRecord } from "./sustainmentLedger.ts";
 
 // The Sustainment's own AI, reading a file that arrived (PRODUCT.md §9.2,
 // §9.4: the kernel's intake run). A PDF, a picture or a mail's text comes
@@ -135,7 +135,9 @@ export function readingSchema(intake: IntakeDef): Record<string, unknown> {
 function valueRule(field: FieldDef, intake: IntakeDef): string {
   switch (field.type) {
     case "money": return `金額。数字と小数点だけ（桁区切り・通貨記号なし。負は先頭に -）。通貨は ${field.currency ?? intake.currency ?? "定義書の通貨"}`;
-    case "quantity": return `数量。数字と小数点だけ${field.unit ? `（単位 ${field.unit}）` : ""}`;
+    case "quantity": return field.unit
+      ? `数量。数字と小数点だけ（単位 ${field.unit}）`
+      : `数量と単位を空白で区切って（例「12.5 ${field.units?.[0] ?? ""}」）。単位は次のどれか一つをそのまま：${(field.units ?? []).join(" / ")}`;
     case "number": return "数。数字と小数点だけ";
     case "date": return "日付。yyyy-MM-dd（元号や他の暦で書かれていれば西暦に直す）";
     case "datetime": return "日時。ISO 8601（例 2026-11-29T10:30:00+09:00）";
@@ -425,19 +427,28 @@ export async function runReadingTool(
       needs_check: claim.unsure.length > 0,
     };
     const occurredOn = typeof occurred === "string" ? occurred.slice(0, 10) : null;
-    // The definition's rules fill and check what was read, as for any claim.
-    const ruled = await rulesForClaim(db, functionId, fn.definition, type, claim.fields, occurredOn);
-    if (ruled.refused.length) {
-      return { ok: false, error: `${file.name} は読めましたが、規範に反するため入れていません。\n${ruled.refused.map((o) => `- ${brokenText(o)}`).join("\n")}` };
+    // The definition's rules fill and check what was read, as for any claim;
+    // a reference read as a name is tied to the record it names first.
+    // When the ledger moves between the check and the append (MOVED), what
+    // was read is checked again against it; the file is not read again.
+    let ruled: Awaited<ReturnType<typeof rulesForClaim>>;
+    let done: Awaited<ReturnType<typeof appendRecords>>;
+    for (let attempt = 1; ; attempt++) {
+      ruled = await rulesForClaim(db, functionId, fn.definition, type, claim.fields, occurredOn, null, { resolveNames: true });
+      if (ruled.refused.length || ruled.problems.length) {
+        const lines = [...ruled.refused.map((o) => brokenText(o)), ...ruled.problems];
+        return { ok: false, error: `${file.name} は読めましたが、規範・参照・対応に合わないため入れていません。\n${lines.map((l) => `- ${l}`).join("\n")}` };
+      }
+      const record: NewRecord = {
+        action: "assert", source: "intake", type_key: type.key, fields: ruled.fields,
+        intake_key: intake.key, row_key: rowKey,
+        occurred_on: occurredOn,
+        note: note ?? file.name.slice(0, 2000),
+        ...claimExtras(ruled, evidence),
+      };
+      done = await appendRecords(db, functionId, [record], actor, ruled.after);
+      if (done.ok || done.error !== MOVED || attempt >= 3) break;
     }
-    const record: NewRecord = {
-      action: "assert", source: "intake", type_key: type.key, fields: ruled.fields,
-      intake_key: intake.key, row_key: rowKey,
-      occurred_on: occurredOn,
-      note: note ?? file.name.slice(0, 2000),
-      evidence: ruled.norms ? { ...evidence, norms: ruled.norms } : evidence,
-    };
-    const done = await appendRecords(db, functionId, [record], actor);
     if (!done.ok) return done;
     const { ids, inserted, skipped } = done.data as { ids: string[]; inserted: number; skipped: number };
     return {

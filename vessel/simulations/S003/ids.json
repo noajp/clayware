@@ -1,0 +1,17 @@
+{
+  "sustainmentId": "2acc3ef1-fc98-42cc-a899-b03e43552902",
+  "functionId": "9fffa230-736c-4218-9cdb-d8fa5fb1b746",
+  "suppliers": {
+    "wiesgrund": "16650ff1-bfff-4a5c-bc19-59286af63637",
+    "ebersfeld": "4737dbf0-38b1-4732-b5e1-95ca5fe0b54f",
+    "rautenfeld": "8c5a923f-321e-4b9f-afbb-27db6813058c",
+    "pfannberg": "4fcc9ee8-734a-471e-9cab-292a7744fdf1"
+  },
+  "orders": {
+    "B1-1": "ac877d04-146c-4c8c-af3f-99c74b09a45b",
+    "B1-2": "480124ed-1f8a-45a8-a335-dd56acfc4275",
+    "B2-1": "ec5ee70a-d689-4a36-a95e-159b724372de",
+    "B3-1": "cbd609bd-5868-4dfc-87dd-9c21ae8f2a35",
+    "B4-1": "2afdd0a1-a3e8-42ca-a69a-b776af2f43e4"
+  }
+}

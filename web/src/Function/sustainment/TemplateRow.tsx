@@ -3,14 +3,15 @@
 import type { ReactNode } from 'react';
 import { ChevronRight } from '@/ui/icons';
 
-/** One choice in a template list: icon, name, what it holds; picking it
- *  moves on. Used by the Create Sustainment and Add function dialogs. */
-export function TemplateRow({ icon, title, detail, onClick }: {
-  icon: ReactNode; title: string; detail: string; onClick: () => void;
+/** One choice in a template list: icon, name, what it holds. Used by the
+ *  Sustainment console's two ways to make something; the picked one stays
+ *  marked while its details are filled in below. */
+export function TemplateRow({ icon, title, detail, selected = false, onClick }: {
+  icon: ReactNode; title: string; detail: string; selected?: boolean; onClick: () => void;
 }) {
   return (
-    <button type="button" onClick={onClick}
-      className="group flex w-full items-center gap-3 rounded-[var(--radius-sm)] px-2 py-2 text-left outline-none transition-colors hover:bg-[var(--surface-strong)] focus-visible:bg-[var(--surface-strong)]">
+    <button type="button" onClick={onClick} aria-pressed={selected}
+      className={`group flex w-full items-center gap-3 rounded-[var(--radius-sm)] px-2 py-2 text-left outline-none transition-colors hover:bg-[var(--surface-strong)] focus-visible:bg-[var(--surface-strong)] ${selected ? 'bg-[var(--surface-strong)]' : ''}`}>
       <span className="flex size-8 shrink-0 items-center justify-center rounded-md border border-[var(--border-subtle)] text-muted-foreground">
         {icon}
       </span>

@@ -34,6 +34,7 @@ const FilesView = dynamic(() => import('@/ActivitySpace/artifacts').then(m => m.
 const SlidesView = dynamic(() => import('@/ActivitySpace/artifacts/slides').then(m => m.SlidesView), { ssr: false, loading: viewLoading });
 const MyCalendarView = dynamic(() => import('@/ActivitySpace/home/MyCalendarView').then(m => m.MyCalendarView), { ssr: false, loading: viewLoading });
 const ProfileView = dynamic(() => import('@/ActivitySpace/home/ProfileView').then(m => m.ProfileView), { ssr: false, loading: viewLoading });
+const SustainmentConsole = dynamic(() => import('@/ActivitySpace/sustainment/console/SustainmentConsole').then(m => m.SustainmentConsole), { ssr: false, loading: viewLoading });
 const SustainmentView = dynamic(() => import('@/ActivitySpace/sustainment/SustainmentView').then(m => m.SustainmentView), { ssr: false, loading: viewLoading });
 const SettingsView = dynamic(() => import('@/Function/settings/SettingsView').then(m => m.SettingsView), { ssr: false, loading: viewLoading });
 
@@ -110,7 +111,16 @@ export function MainContent({ activeActivity, navigation, onNavigate, onViewChan
           {activeActivity === 'sustainment' && (
             <SustainmentView sustainmentId={navigation.sustainmentId ?? null}
               functionId={navigation.sustainmentFunctionId ?? null}
-              onOpenFunction={(id) => onNavigate({ sustainmentFunctionId: id })} />
+              onOpenFunction={(id) => onNavigate({ sustainmentFunctionId: id })}
+              onAddFunction={() => { onNavigate({ sustainmentFunctionId: null, sustainmentAddFunction: true }); onViewChange?.('sustainment-console'); }} />
+          )}
+
+          {activeActivity === 'sustainment-console' && (
+            <SustainmentConsole key={navigation.sustainmentId ?? 'new'} sustainmentId={navigation.sustainmentId ?? null}
+              startAdding={!!navigation.sustainmentAddFunction}
+              onStarted={() => onNavigate({ sustainmentAddFunction: false })}
+              onSelectSustainment={(id) => onNavigate({ sustainmentId: id, sustainmentFunctionId: null, sustainmentAddFunction: false })}
+              onOpenFunction={(sid, fid) => { onNavigate({ sustainmentId: sid, sustainmentFunctionId: fid, sustainmentAddFunction: false }); onViewChange?.('sustainment'); }} />
           )}
 
           {activeActivity === 'vision' && (
