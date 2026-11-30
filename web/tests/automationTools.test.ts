@@ -64,3 +64,22 @@ describe('who may schedule', () => {
     }
   });
 });
+
+describe('the schedule floor sees every firing', () => {
+  it('refuses a schedule whose firings come 10 minutes apart even when the next gap looks long', () => {
+    const now = new Date('2026-11-30T00:55:00Z'); // 9:55 in Tokyo
+    expect(auto.checkedSchedule('0,50 * * * *', 'Asia/Tokyo', now)).toHaveProperty('error');
+    expect(auto.checkedSchedule('0 9,18 * * *', 'Asia/Tokyo', now)).not.toHaveProperty('error');
+  });
+});
+
+describe('editing the steps on the screen keeps the connectors', () => {
+  it('carries the connectors section of the workflow it replaces', async () => {
+    const wg = await import('@/Function/shared/workflowGraph');
+    const g = wg.graphFromWorkflow('# 進め方\n1. 受信を読む\n2. まとめる\n');
+    const kept = wg.workflowKeepingSections(g, '## 手順\n1. 古い\n\n## 使うコネクタ\n- Gmail\n');
+    expect(def.parseDefinition(kept).connectors).toEqual(['Gmail']);
+    expect(def.parseDefinition(kept).sections.procedure).toContain('受信を読む');
+    expect(wg.workflowKeepingSections(g, '')).toBe(wg.workflowFromGraph(g));
+  });
+});

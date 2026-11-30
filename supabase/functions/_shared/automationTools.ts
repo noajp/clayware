@@ -32,7 +32,7 @@ export const AUTOMATION_READ_TOOLS: ToolDef[] = [
 export const AUTOMATION_WRITE_TOOLS: ToolDef[] = [
   {
     name: "scheduleWork",
-    description: "決まった時刻に繰り返し行う仕事を予定する（毎朝・毎週月曜・毎月1日など）。その時刻になると、Object に Element を作って AI が実行する。実行は予定した人の権限で動く。何をするかは、ハーネス（definitionId。仕事のやり方。連携を使う仕事ならハーネスの「使うコネクタ」に書く）か、手順（steps。箇条書きの文章）で渡す。手順だけのときに連携を使うなら connectors に連携の名前を並べる。cron は 5 項目（分 時 日 月 曜日）。",
+    description: "決まった時刻に繰り返し行う仕事を予定する（毎朝・毎週月曜・毎月1日など）。その時刻になると、Object に Element を作って AI が実行する。実行は予定した人の権限で動く。何をするかは、ハーネス（definitionId。仕事のやり方。連携を使う仕事ならハーネスの「使うコネクタ」に書く）か、手順（steps。箇条書きの文章）で渡す。手順だけのときに connectors に連携の名前を並べると、実行はその連携だけに絞られる（並べなければ Space の連携すべてが対象で、送信などは承認で止まる）。cron は 5 項目（分 時 日 月 曜日）。",
     input_schema: {
       type: "object",
       properties: {
@@ -43,7 +43,7 @@ export const AUTOMATION_WRITE_TOOLS: ToolDef[] = [
         timezone: { type: "string", description: "IANA の時間帯（既定 Asia/Tokyo）" },
         definitionId: { type: "string", description: "従うハーネスの UUID（listHarnesses / createHarness）" },
         steps: { type: "string", description: "ハーネスを使わないときの手順（Markdown の箇条書き）" },
-        connectors: { type: "array", items: { type: "string" }, description: "手順で使う連携の名前（例: [\"Gmail\", \"Google Drive\"]）" },
+        connectors: { type: "array", items: { type: "string" }, description: "手順で使う連携の名前。並べると実行はこの連携だけに絞られる（例: [\"Gmail\"]）" },
       },
       required: ["spaceId", "name", "objectId", "cron"],
       additionalProperties: false,
@@ -103,8 +103,16 @@ export function checkedSchedule(cron: unknown, timezone: string, now: Date): { c
   if (!next) return { error: "この cron では次の実行時刻がありません" };
   // A schedule a chat sets runs at most every 15 minutes: each firing is a
   // run that spends. A tighter one is set on the Automation screen.
-  const after = nextCronRun(expr, next, timezone);
-  if (after && after.getTime() - next.getTime() < MIN_INTERVAL_MS) {
+  // Every firing over the coming week, so "0,50 * * * *" read at 9:55 is
+  // seen as the 10-minute schedule it is, not one 50-minute gap.
+  let prev = next, tightest = Infinity;
+  for (let i = 0; i < 2000; i++) {
+    const after = nextCronRun(expr, prev, timezone);
+    if (!after || after.getTime() - next.getTime() > 7 * 86_400_000) break;
+    tightest = Math.min(tightest, after.getTime() - prev.getTime());
+    prev = after;
+  }
+  if (tightest < MIN_INTERVAL_MS) {
     return { error: "チャットから予定できるのは 15 分おき以上です（もっと細かい予定は Automation 画面で作れます）" };
   }
   return { cron: expr, next, reads: describeCron(expr) };
@@ -150,8 +158,10 @@ export async function runAutomationTool(db: SupabaseClient, name: string, input:
       if (!definitionId && !steps) return { ok: false, error: "definitionId（従うハーネス）か steps（手順）のどちらかを渡してください" };
       if (definitionId) {
         if (!UUID.test(definitionId)) return { ok: false, error: "definitionId は UUID で渡してください" };
-        const { data: def } = await db.from("definitions").select("id, name, enabled").eq("id", definitionId).maybeSingle();
-        if (!def) return { ok: false, error: "そのハーネスが見つからないか、見る権限がありません" };
+        // A harness of this Space: another company's Space's harness is not
+        // carried into this one (spaceScope.ts).
+        const { data: def } = await db.from("definitions").select("id, name, enabled").eq("id", definitionId).eq("activity_space_id", spaceId).maybeSingle();
+        if (!def) return { ok: false, error: "そのハーネスがこの Space に見つからないか、見る権限がありません" };
         if ((def as { enabled?: boolean }).enabled === false) return { ok: false, error: `ハーネス「${(def as { name: string }).name}」は無効化されています` };
       }
 
