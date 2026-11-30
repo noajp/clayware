@@ -1,8 +1,8 @@
 import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { errorMessage, type BoardActor, type ToolDef, type ToolResult } from "./boardTools.ts";
 import {
-  claimReadsRecords, evaluateNorms, isMatchSide, matchProblems, projectMatches, readDefinition, referenceProblems, sideProblems, totalsOf,
-  type ClaimProblem, type FieldDef, type FunctionDefinition, type IntakeDef, type NormContext, type NormOutcome, type TypeDef,
+  approvalOf, approvalRoute, claimReadsRecords, evaluateNorms, isMatchSide, matchProblems, projectMatches, readDefinition, referenceProblems, sideProblems, totalsOf,
+  type ApprovalRoute, type ClaimProblem, type FieldDef, type FunctionDefinition, type IntakeDef, type NormContext, type NormOutcome, type TypeDef,
 } from "./sustainmentDefinition.ts";
 
 // The Sustainment ledger's entry (PRODUCT.md §9.3, §9.4): reading a
@@ -47,6 +47,9 @@ export interface LedgerRow {
    *  the last. */
   step?: number | null;
   final?: boolean | null;
+  /** A claim's steps of its type's approval, when some step has a
+   *  condition (approvalRoute); null: every step. */
+  route?: number[] | null;
 }
 
 /** A record to append, as the RPC takes it. */
@@ -54,6 +57,7 @@ export interface NewRecord {
   action: RecordAction; source: RecordSource; type_key?: string; fields?: Record<string, unknown>;
   target_id?: string; intake_key?: string; row_key?: string; occurred_on?: string | null; note?: string;
   evidence?: Record<string, unknown>;
+  route?: number[];
 }
 
 // ── Reading a source ────────────────────────────────────────────────────────
@@ -495,10 +499,33 @@ export interface RulesResult {
   refused: NormOutcome[];
   /** References and matches that refuse the claim (claimProblems), in the tools' words. */
   problems: string[];
+  /** The steps of its type's approval the claim goes through, absent when
+   *  no step has a condition (approvalRoute). */
+  route?: ApprovalRoute;
   /** The seq of the last record read to check the claim (0 for an empty
    *  ledger), absent when checking it read none. The append passes it on,
    *  so a record that came in since makes the kernel refuse (MOVED). */
   after?: number;
+}
+
+/** Pure. What a claim's record carries from its rules and its route: the
+ *  evidence (what the rules made of it, which steps it goes through and
+ *  why) on top of `evidence`, and the route's steps, which the kernel holds
+ *  each confirmation to. */
+export function claimExtras(ruled: Pick<RulesResult, "norms" | "route">, evidence?: Record<string, unknown>): Pick<NewRecord, "evidence" | "route"> {
+  const ev = { ...(evidence ?? {}), ...(ruled.norms ? { norms: ruled.norms } : {}), ...(ruled.route ? { route: ruled.route } : {}) };
+  return { ...(Object.keys(ev).length ? { evidence: ev } : {}), ...(ruled.route ? { route: ruled.route.steps } : {}) };
+}
+
+/** Pure. A claim's route in the tools' words: which steps it goes through
+ *  and why, from what its evidence keeps. Empty when it keeps none. */
+export function routeText(evidence: Record<string, unknown> | null | undefined): string {
+  const route = (evidence as { route?: ApprovalRoute } | null | undefined)?.route;
+  if (!route || !Array.isArray(route.steps) || !Array.isArray(route.conditions)) return "";
+  const name = (c: { step: number; label?: string }) => `段階 ${c.step}${c.label ? `（${c.label}）` : ""}`;
+  const lines = route.conditions.map((c) => `- ${name(c)}：条件 ${c.when} が${c.holds === true ? "真なので通る" : c.holds === false ? "偽なので通らない" : `計算できないので通す（${c.reason ?? ""}）`}`);
+  if (route.every) lines.push("- どの条件も真でないため、すべての段階を通す");
+  return `この主張が通る段階は ${route.steps.join("・")}（確認の流れ「${route.approval}」）。\n${lines.join("\n")}`;
 }
 
 const amountText = (v: { amount: string; currency?: string; unit?: string }) => `${v.amount}${v.currency ? ` ${v.currency}` : v.unit ? ` ${v.unit}` : ""}`;
@@ -558,10 +585,14 @@ export function claimProblems(def: FunctionDefinition, typeKey: string, fields: 
 /** Pure. The rules on a claim's type applied on `day`. */
 export function applyRules(def: FunctionDefinition, type: TypeDef, fields: Record<string, unknown>, day: string, lookup: Lookup = {}): RulesResult {
   const ev = evaluateNorms(def, type.key, fields, { day, ...lookup });
-  if (!ev.outcomes.length) return { fields: ev.fields, refused: [], problems: [] };
+  // The steps it goes through follow the fields as the rules filled them.
+  const routed = approvalRoute(def, type.key, ev.fields, { day, ...lookup });
+  const route = routed ? { route: routed } : {};
+  if (!ev.outcomes.length) return { fields: ev.fields, refused: [], problems: [], ...route };
   const at = (o: NormOutcome) => ({ rule: o.rule, version: o.version });
   const pick = (s: NormOutcome["status"]) => ev.outcomes.filter((o) => o.status === s);
   return {
+    ...route,
     fields: ev.fields,
     norms: {
       day: ev.day,
@@ -714,6 +745,10 @@ export function ruleIntake(def: FunctionDefinition, records: NewRecord[], lookup
     rec.fields = resolved.fields;
     const ruled = applyRules(def, type, rec.fields, recordDay(rec.occurred_on, now), around(`row:${i + 1}`));
     for (const p of claimProblems(def, type.key, ruled.fields, around(`row:${i + 1}`))) refused.push(`取り込んだ ${i + 1} 件目：${p}`);
+    if (ruled.route) {
+      rec.route = ruled.route.steps;
+      rec.evidence = { ...(rec.evidence ?? {}), route: ruled.route };
+    }
     if (!ruled.norms) continue;
     any = true;
     for (const o of ruled.refused) refused.push(`取り込んだ ${i + 1} 件目：${brokenText(o)}`);
@@ -734,7 +769,8 @@ async function ingestRules(
   db: SupabaseClient, functionId: string, def: FunctionDefinition, records: NewRecord[],
 ): Promise<ReturnType<typeof ruleIntake> & { after?: number }> {
   const types = new Set(records.map((r) => r.type_key ?? ""));
-  const ruled = def.norms.some((n) => n.on !== undefined && types.has(n.on) && n.expr !== undefined);
+  const ruled = def.norms.some((n) => n.on !== undefined && types.has(n.on) && n.expr !== undefined)
+    || [...types].some((t) => approvalOf(def, t)?.steps.some((s) => s.when !== undefined));
   if (!ruled && ![...types].some((t) => claimReadsRecords(def, t))) return { refused: [], norms: undefined };
   const present = new Set<string>();
   for (const intake of new Set(records.map((r) => r.intake_key ?? ""))) {
@@ -892,7 +928,7 @@ export const LEDGER_WRITE_TOOLS: ToolDef[] = [
   },
   {
     name: "assertSustainmentRecord",
-    description: "公開済みの機能の台帳に、型の一つの記録を主張として入れる。記録は AI の主張（source: ai）として、接続した本人と道具の名前つきで残る。前の主張を言い直すとき（取り込んだ行に区分を足す下書きなど）は restates にその id を渡す（同じ型だけ）。確定は confirmSustainmentRecord で別の記録として足す。定義書の規範のうち、その型のもの（on）を、occurredOn（なければ今日）に有効な版で当てる：derive の規範は、渡されていない項目を式の値で埋め、渡された値が式の値と違えば反したとする。derive のない規範は式が true かを確かめる。反した規範は記録を入れたうえで答えの norms.broken と記録の evidence.norms に残る。refuse: true の規範に反した主張は入れずに断る。答えの fields は埋めた後の項目。",
+    description: "公開済みの機能の台帳に、型の一つの記録を主張として入れる。記録は AI の主張（source: ai）として、接続した本人と道具の名前つきで残る。前の主張を言い直すとき（取り込んだ行に区分を足す下書きなど）は restates にその id を渡す（同じ型だけ）。確定は confirmSustainmentRecord で別の記録として足す。定義書の規範のうち、その型のもの（on）を、occurredOn（なければ今日）に有効な版で当てる：derive の規範は、渡されていない項目を式の値で埋め、渡された値が式の値と違えば反したとする。derive のない規範は式が true かを確かめる。反した規範は記録を入れたうえで答えの norms.broken と記録の evidence.norms に残る。refuse: true の規範に反した主張は入れずに断る。答えの fields は埋めた後の項目。型の確認の流れに条件（when）のある段階があれば、埋めた後の項目で通る段階を決め、記録の evidence.route（段階・条件ごとの真偽・計算できなかった理由）に残す。言い直し・訂正の新しい記録は、その項目で決め直す。",
     input_schema: {
       type: "object",
       properties: {
@@ -909,7 +945,7 @@ export const LEDGER_WRITE_TOOLS: ToolDef[] = [
   },
   {
     name: "confirmSustainmentRecord",
-    description: "主張を確定する。確定は新しい記録として足され、誰の権限で・いつ・どの道具で（AI として）したかを持つ。型に確認の流れ（定義書の approvals）があれば、次の段階を確定する。AI が確定できるのは ai: true の段階で、接続した本人がその段階を確定できる人のときだけ。主張が規範どおりで確信があるときに使う。それ以外の段階は確定する人の Inbox に確認待ちが出ているので、その人が画面で確定する。打ち消された主張と、確定済みの主張は確定できない。",
+    description: "主張を確定する。確定は新しい記録として足され、誰の権限で・いつ・どの道具で（AI として）したかを持つ。型に確認の流れ（定義書の approvals）があれば、その主張が通る段階（条件 when のある段階は、主張の時点の項目で決まり evidence.route に残る）のうち次の段階を確定する。段階で断られたときは、通る段階と条件の結果も返す。AI が確定できるのは ai: true の段階で、接続した本人がその段階を確定できる人のときだけ。主張が規範どおりで確信があるときに使う。それ以外の段階は確定する人の Inbox に確認待ちが出ているので、その人が画面で確定する。打ち消された主張と、確定済みの主張は確定できない。",
     input_schema: {
       type: "object",
       properties: { id: { type: "string", description: "主張の UUID" }, note: { type: "string", description: "確定の根拠" } },
@@ -951,6 +987,14 @@ const ROW_COLUMNS = "id, seq, function_id, function_published_at, action, type_k
 const NOT_FOUND = "記録が見つかりません（not found。ないか、見る権限がありません）";
 const FUNCTION_NOT_FOUND = "機能が見つかりません（not found。ないか、見る権限がありません）";
 
+/** The kernel's refusals of a confirmation at a step, in the tools' words. */
+const STEP_REFUSAL_TEXT: [RegExp, string][] = [
+  [/confirmed by a person, not an AI/, "この段階は、定義書の確認の流れで人が確定することになっています。AI は確定できません。確定する人の Inbox に確認待ちが出ています。"],
+  [/not one of the people who confirm/, "定義書の確認の流れで、この段階を確定できる人ではありません。"],
+  [/confirmed an earlier step/, "前の段階を確定した人は、次の段階を確定できません。次の段階の人が確定します。"],
+];
+const STEP_REFUSALS = STEP_REFUSAL_TEXT.map(([, text]) => text);
+
 /** Pure. What the kernel's refusal says, in the tools' words. */
 export function ledgerRefusal(message: string, code?: string): string {
   if (code === "23505") return "その主張はすでに確定か打ち消しがされています（同じ操作は一度だけ）。";
@@ -959,9 +1003,7 @@ export function ledgerRefusal(message: string, code?: string): string {
     [/is a draft/, "機能が下書きです。台帳に入れられるのは公開済みの機能だけです。"],
     [/has been reversed/, "その主張は打ち消されています。"],
     [/already confirmed/, "その主張はすでに確定しています。"],
-    [/confirmed by a person, not an AI/, "この段階は、定義書の確認の流れで人が確定することになっています。AI は確定できません。確定する人の Inbox に確認待ちが出ています。"],
-    [/not one of the people who confirm/, "定義書の確認の流れで、この段階を確定できる人ではありません。"],
-    [/confirmed an earlier step/, "前の段階を確定した人は、次の段階を確定できません。次の段階の人が確定します。"],
+    ...STEP_REFUSAL_TEXT,
     [/not a claim of this function/, "対象が、この機能の主張（assert）ではありません。"],
     [/not in the published definition/, "型が、公開済みの定義書にありません。"],
     [/not a field of type/, "型にない項目があります。"],
@@ -1154,7 +1196,7 @@ async function runLedgerToolOnce(db: SupabaseClient, name: string, input: Record
         if (refuses(ruled)) return { ok: false, error: refusalOf(ruled) };
         const record: NewRecord = {
           action: "assert", source: AS_AI, type_key: type.key, fields: ruled.fields, occurred_on: occurred,
-          ...(ruled.norms ? { evidence: { norms: ruled.norms } } : {}),
+          ...claimExtras(ruled),
         };
         if (restates !== undefined) record.target_id = restates;
         const note = noteArg(input.note);
@@ -1166,10 +1208,13 @@ async function runLedgerToolOnce(db: SupabaseClient, name: string, input: Record
         const target = await readRow(db, uuidArg(input.id, "id"));
         if (!target) return { ok: false, error: NOT_FOUND };
         const note = noteArg(input.note);
-        return await appendRecords(db, target.function_id, [{
+        const done = await appendRecords(db, target.function_id, [{
           action: name === "confirmSustainmentRecord" ? "confirm" : "reverse", source: AS_AI, target_id: target.id,
           ...(note ? { note } : {}),
         }], actor);
+        // A step refused: say which steps this claim goes through, and why.
+        const route = !done.ok && name === "confirmSustainmentRecord" && STEP_REFUSALS.includes(done.error) ? routeText(target.evidence) : "";
+        return route ? { ok: false, error: `${done.error}\n${route}` } : done;
       }
       case "correctSustainmentRecord": {
         const target = await readRow(db, uuidArg(input.id, "id"));
@@ -1192,7 +1237,7 @@ async function runLedgerToolOnce(db: SupabaseClient, name: string, input: Record
           { action: "reverse", source: AS_AI, target_id: target.id, ...(note ? { note } : {}) },
           {
             action: "assert", source: AS_AI, type_key: target.type_key, fields: ruled.fields, target_id: target.id,
-            occurred_on: day, ...(note ? { note } : {}), ...(ruled.norms ? { evidence: { norms: ruled.norms } } : {}),
+            occurred_on: day, ...(note ? { note } : {}), ...claimExtras(ruled),
           },
         ], actor, ruled.after), ruled);
       }

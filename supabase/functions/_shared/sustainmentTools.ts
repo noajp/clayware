@@ -37,7 +37,7 @@ const TYPED_HINT = "types・norms・intakes・approvals・matches は器が値�
   + "norms は規範の配列：{ key, label?, on?（型の key）, expr?（CEL の式。型・項目・規範の key を名前に使える）, value?（{ amount: \"60000\", currency: \"JPY\" } / { amount, unit } / { amount } / 文字列 / 真偽）, per?（day / week / month / quarter / year）, valid_from?, valid_to?（yyyy-MM-dd、両端を含む）, version（1 から。同じ key の版は期間が重ならない）, derive?（on の型の項目の key。式の値でその項目を埋める）, refuse?（true なら反した主張を断る） }。"
   + "on のある規範は、台帳に主張が入るとき、その記録の起きた日に有効な版で当たる。derive のない規範は検査（式が true なら守った）。金額は小数のまま正確に計算し、通貨の違う額どうしの演算は計算できない。式で使える関数：floor / ceil / round（x, 桁）、min / max、abs、sum / count / avg、size。参照の項目は、指す記録の項目を読める（例：client.withholding_target）。"
   + "intakes は取り込み口の配列：{ key, label?, reads?（\"rows\"＝列のある行〈既定〉 / \"file\"＝届いたファイル 1 通を 1 件として AI が読む）, type（行かファイルごとに入る型の key）, columns（項目の key → 取り込むデータの列の名前。reads が file なら書類上の呼び名）, row_key?（行を見分ける項目の key の配列。省略時は読むすべての項目。file では書かない）, occurred?（起きた日を持つ date / datetime の項目）, currency?（通貨を固定しない金額の項目の通貨）, decimal?（\".\" か \",\"）, date_format?（例：yyyy/MM/dd、dd.MM.yyyy）, trigger?（人が渡さなくても取り込みを始めるきっかけ。{ on: \"mail\", from?（送り主のアドレスか @ の後ろ）, subject?（件名に含む語）, attachment?（pdf / image / text / any / body。省略時は添付、なければ本文）, every?（見る間隔の分。5〜1440、既定 15） }＝Space の Gmail の接続に届いたメール。reads が file の取り込み口だけで、from か subject が要る / { on: \"webhook\" }＝外のシステムが送る。アドレスとトークンは issueSustainmentIntakeToken / { on: \"schedule\", cron（分 時 日 月 曜日）, timezone?, url（https） }＝その時刻にファイルを取りに行く。動くのは公開した人の権限で、失敗はその人の Inbox に出る） }。取り込みは rows なら ingestSustainmentRecords、file なら ingestSustainmentFile。"
-  + "approvals は確認の流れの配列：{ key, label?, type（確定する主張の型の key。型ごとに一つ）, steps: [{ label?, role?（\"owner\"＝Space の owner / \"member\"＝Space のメンバー）, workers?（確定してよい Worker の UUID の配列）, ai?（true なら、その段階を確定できる人の権限で動く Clay も確定してよい） }]（上から順に。role か workers が要る） }。approvals のある型の主張は、各段階で名指しされた人（ai の段階ではその人の Clay も）だけが確定でき、前の段階を確定した人（その人の Clay の確定を含む）は次の段階を確定できず、最後の段階で確定になる。主張が入ると、次の段階の人の Inbox に確認待ちが出る。approvals のない型は、メンバーの誰かが一度確定すれば確定。"
+  + "approvals は確認の流れの配列：{ key, label?, type（確定する主張の型の key。型ごとに一つ）, steps: [{ label?, role?（\"owner\"＝Space の owner / \"member\"＝Space のメンバー）, workers?（確定してよい Worker の UUID の配列）, ai?（true なら、その段階を確定できる人の権限で動く Clay も確定してよい）, when?（その型の項目・規範・型を使う CEL の式。真になる主張だけがその段階を通る。例 \"!client.exists(c, c.payer_alias == payer_name)\"。ない段階はどの主張も通る） }]（上から順に。role か workers が要る） }。approvals のある型の主張は、主張の時点の項目で通る段階が決まり（式を評価できない段階は通す。どの段階も通らなければ全段階を通す。記録の evidence.route に理由が残る）、各段階で名指しされた人（ai の段階ではその人の Clay も）だけが確定でき、前の段階を確定した人（その人の Clay の確定を含む）は次の段階を確定できず、通る最後の段階で確定になる。主張が入ると、次の段階の人の Inbox に確認待ちが出る。approvals のない型は、メンバーの誰かが一度確定すれば確定。"
   + "matches は対応の配列：{ key, label?, type（対応の記録を持つ型の key。型ごとに一つ）, amount（その型の金額か数量の項目：一件の対応で当てる額）, commitment: { field（対応の型の ref の項目で、約束の側〈請求・発注・予定〉を指す）, amount（指す型の、全体の額の項目） }, fact: { field（事実の側〈入金・入荷・打刻〉を指す ref の項目）, amount } }。対応の記録はその型の普通の主張（assertSustainmentRecord）で、確定・打ち消し・訂正も同じ。少なくとも一方の側を指し、額は 0 より大きく、ある側に当てた額の合計がその側の額を超える対応は断る。残りと合計は getSustainmentProjection で読む。ref の項目は、参照先の型の今生きている記録の id でなければ断る（取り込みでは、参照先の型の文字の項目が一致する記録が一つだけなら、その id に結ぶ）。"
   + "金額は文字列の 10 進数で、通貨（ISO 4217）か単位を付ける。区分名・率・閾値・列の名前は会社の値としてここに書く。渡した types・norms・intakes・approvals・matches はそれぞれ丸ごと置き換わり、渡さなければ残る。";
 
@@ -265,7 +265,7 @@ export function applyDefinitionInput(
       if (list === "approvals") {
         const steps = obj.steps;
         if (!Array.isArray(steps) || steps.some((s) => !s || typeof s !== "object" || Array.isArray(s))) {
-          throw new Error(`${list}[${i}].steps は段階（{ role?, workers?, ai?, label? }）の配列で渡してください`);
+          throw new Error(`${list}[${i}].steps は段階（{ role?, workers?, ai?, label?, when? }）の配列で渡してください`);
         }
         steps.forEach((s, j) => {
           const step = s as Record<string, unknown>;
@@ -273,6 +273,7 @@ export function applyDefinitionInput(
             throw new Error(`${list}[${i}].steps[${j}].workers は Worker の UUID の配列で渡してください`);
           }
           if (step.ai !== undefined && typeof step.ai !== "boolean") throw new Error(`${list}[${i}].steps[${j}].ai は true か false で渡してください`);
+          if (step.when !== undefined && typeof step.when !== "string") throw new Error(`${list}[${i}].steps[${j}].when は CEL の式の文字列で渡してください`);
         });
         return;
       }

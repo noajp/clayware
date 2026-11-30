@@ -3,7 +3,7 @@ import { errorMessage, type BoardActor, type ToolDef, type ToolResult } from "./
 import { costOf, type AgentModel, type ModelUsage } from "./aiPricing.ts";
 import { MAX_IMAGE_BYTES, toBase64 } from "./fileTools.ts";
 import type { FieldDef, IntakeDef, TypeDef } from "./sustainmentDefinition.ts";
-import { appendRecords, brokenText, MOVED, readCell, readPublished, rulesForClaim, type NewRecord } from "./sustainmentLedger.ts";
+import { appendRecords, brokenText, claimExtras, MOVED, readCell, readPublished, rulesForClaim, type NewRecord } from "./sustainmentLedger.ts";
 
 // The Sustainment's own AI, reading a file that arrived (PRODUCT.md §9.2,
 // §9.4: the kernel's intake run). A PDF, a picture or a mail's text comes
@@ -442,7 +442,7 @@ export async function runReadingTool(
         intake_key: intake.key, row_key: rowKey,
         occurred_on: occurredOn,
         note: note ?? file.name.slice(0, 2000),
-        evidence: ruled.norms ? { ...evidence, norms: ruled.norms } : evidence,
+        ...claimExtras(ruled, evidence),
       };
       done = await appendRecords(db, functionId, [record], actor, ruled.after);
       if (done.ok || done.error !== MOVED || attempt >= 3) break;
