@@ -971,7 +971,9 @@ export interface ConfirmationCheck {
   /** Why the claim could not be worked out again at all. */
   reason?: string;
   /** The steps it goes through, from its fields worked out again; absent
-   *  when no step of its type's approval has a condition. */
+   *  when no step of its type's approval has a condition, and once a step
+   *  was confirmed (the kernel keeps the steps the first confirmation took;
+   *  a check made then records null, which it does not read). */
   route?: ApprovalRoute;
 }
 
@@ -997,16 +999,58 @@ export function confirmationCheck(def: FunctionDefinition, rows: readonly Ledger
   if (!again.settled) return { ...base, confirmable: false, reason: "規範を今の台帳で当て直しても値が定まらないため（規範どうしが埋めた項目を読み合っている）、確定を止める規範を確かめられません。" };
   const broken = again.exceptions.filter((e) => e.id === id && rules.includes(e.rule));
   const unevaluated = again.unevaluated.filter((u) => u.id === id && rules.includes(u.rule));
-  const route = approvalRoute(def, record.type, record.fields, { day: record.day, ...lookupAround(again.lookup, { restates: id }) });
+  // Only the first confirmation takes new steps; the later ones keep them.
+  const started = rows.some((r) => r.action === "confirm" && r.target_id === id);
+  const route = started ? null : approvalRoute(def, record.type, record.fields, { day: record.day, ...lookupAround(again.lookup, { restates: id }) });
   return { ...base, confirmable: !broken.length && !unevaluated.length, broken, unevaluated, ...(route ? { route } : {}) };
 }
 
-/** Pure. What a confirmation that passed its check carries: the kernel
- *  takes it only with no broken rule and a seq no older than the ledger
- *  (…_sustainment_confirm_holds.sql), and holds the confirmation to the
- *  steps of `route`. */
-export function recheckEvidence(c: ConfirmationCheck): { recheck: Record<string, unknown> } {
-  return { recheck: { seq: c.seq, rules: c.rules, broken: [], ...(c.route ? { route: c.route } : {}) } };
+/** A check as the kernel keeps it (alcon_internal.sustainment_rechecks). */
+export interface RecheckRow {
+  claim: string; seq: number; publishedAt: string | null; rules: string[];
+  broken: { rule: string; version: number; label?: string }[];
+  /** The steps the claim's fields now send it through; null for every step. */
+  route: number[] | null;
+  checkedBy: string | null;
+}
+
+/** Pure. What the kernel keeps of a check. */
+export function recheckRow(c: ConfirmationCheck, publishedAt: string | null, checkedBy: string | null): RecheckRow {
+  return {
+    claim: c.id, seq: c.seq, publishedAt, rules: c.rules,
+    broken: c.broken.map((b) => ({ rule: b.rule, version: b.version, ...(b.label ? { label: b.label } : {}) })),
+    route: c.route ? c.route.steps : null, checkedBy,
+  };
+}
+
+/** Records a check for the kernel; the error text, or null when recorded. */
+export type RecheckWriter = (row: RecheckRow) => Promise<string | null>;
+
+/** The service-role client the checks are recorded with, by design: a
+ *  person or a token must not be able to write a check the kernel trusts
+ *  (…_sustainment_confirm_holds.sql), so the server writes it, after
+ *  working it out from what the caller may read. It moves ids and the
+ *  check only. Imported lazily (connectionTools.ts): a static value import
+ *  would make this module unloadable in the node test graph. */
+const serviceRecheckWriter: RecheckWriter = async (row) => {
+  const env = (globalThis as { Deno?: { env: { get(k: string): string | undefined } } }).Deno?.env;
+  const url = env?.get("SUPABASE_URL");
+  const key = env?.get("SUPABASE_SERVICE_ROLE_KEY");
+  if (!url || !key) return "確定を止める規範の確認を器に残せません（サーバーに設定がありません）。";
+  const { createClient } = await import("https://esm.sh/@supabase/supabase-js@2");
+  const { error } = await createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } }).rpc("record_sustainment_recheck", {
+    p_claim: row.claim, p_seq: row.seq, p_published_at: row.publishedAt, p_rules: row.rules,
+    p_broken: row.broken, p_route: row.route, p_checked_by: row.checkedBy,
+  });
+  if (!error) return null;
+  const e = error as { message?: string; code?: string };
+  return ledgerRefusal(e.message ?? errorMessage(error), e.code);
+};
+let writeRecheck: RecheckWriter = serviceRecheckWriter;
+
+/** Tests record checks in their own kernel; null puts the server's back. */
+export function setRecheckWriter(writer: RecheckWriter | null): void {
+  writeRecheck = writer ?? serviceRecheckWriter;
 }
 
 /** Pure. Why a check keeps a claim from being confirmed, in the tools' words. */
@@ -1110,7 +1154,7 @@ export const LEDGER_READ_TOOLS: ToolDef[] = [
   },
   {
     name: "checkSustainmentConfirmation",
-    description: "主張を、確定を止める規範（定義書の norms の blocks_confirm: true）について今の台帳で確かめる。主張の時点で埋めた項目を外し、後から入った記録（貸方票・入荷など）も数えて規範を当て直す（getSustainmentProjection の exceptions と同じ）。confirmable は止める規範に反しておらず、どれも計算できたか。broken は反した規範と版、unevaluated は計算できなかった規範と理由、route は当て直した項目で通る段階。evidence は確定の記録に付ける当て直しの結果で、確定する人の画面が確定に添えて送る（seq より後に台帳が書き換わると、器は確定を断る）。止める規範のない型は rules が空。誰がどの段階を確定できるかは、確定のときに器が確かめる。",
+    description: "主張を、確定を止める規範（定義書の norms の blocks_confirm: true）について今の台帳で確かめる。主張の時点で埋めた項目を外し、後から入った記録（貸方票・入荷など）も数えて規範を当て直す（getSustainmentProjection の exceptions と同じ）。confirmable は止める規範に反しておらず、どれも計算できたか。broken は反した規範と版、unevaluated は計算できなかった規範と理由、why は確定できない理由、route は当て直した項目で通る段階。確かめた結果は器に残り、確定のとき器はそれを読む（確かめた後に台帳が書き換わるか、定義書が公開し直されると、確かめ直すまで確定を断る）。確定する人の画面は、確定を断られたらこれを呼んで確定し直す。止める規範のない型は rules が空。誰がどの段階を確定できるかは、確定のときに器が確かめる。",
     input_schema: {
       type: "object",
       properties: { id: { type: "string", description: "主張の UUID" } },
@@ -1177,7 +1221,7 @@ export const LEDGER_WRITE_TOOLS: ToolDef[] = [
   },
   {
     name: "confirmSustainmentRecord",
-    description: "主張を確定する。確定は新しい記録として足され、誰の権限で・いつ・どの道具で（AI として）したかを持つ。型に確認の流れ（定義書の approvals）があれば、その主張が通る段階（条件 when のある段階は、主張の時点の項目で決まり evidence.route に残る）のうち次の段階を確定する。段階で断られたときは、通る段階と条件の結果も返す。AI が確定できるのは ai: true の段階で、接続した本人がその段階を確定できる人のときだけ。主張が規範どおりで確信があるときに使う。それ以外の段階は確定する人の Inbox に確認待ちが出ているので、その人が画面で確定する。打ち消された主張と、確定済みの主張は確定できない。型に確定を止める規範（blocks_confirm）があれば、確定のときにその主張の規範を今の台帳で当て直し（checkSustainmentConfirmation と同じ）、止める規範に反していれば、人でも AI でも、どの段階でも、反した規範と版を返して断る。後から入った記録で規範を満たせば、訂正なしで確定できる。そのとき通る段階は、当て直した項目で決め直す。",
+    description: "主張を確定する。確定は新しい記録として足され、誰の権限で・いつ・どの道具で（AI として）したかを持つ。型に確認の流れ（定義書の approvals）があれば、その主張が通る段階（条件 when のある段階は、主張の時点の項目で決まり evidence.route に残る）のうち次の段階を確定する。段階で断られたときは、通る段階と条件の結果も返す。AI が確定できるのは ai: true の段階で、接続した本人がその段階を確定できる人のときだけ。主張が規範どおりで確信があるときに使う。それ以外の段階は確定する人の Inbox に確認待ちが出ているので、その人が画面で確定する。打ち消された主張と、確定済みの主張は確定できない。型に確定を止める規範（blocks_confirm）があれば、確定のときにその主張の規範を今の台帳で当て直し（checkSustainmentConfirmation と同じ）、止める規範に反していれば、人でも AI でも、どの段階でも、反した規範と版を返して断る。後から入った記録で規範を満たせば、訂正なしで確定できる。通る段階は、最初の確定のときに当て直した項目で決め直し、その後の段階は変えない。",
     input_schema: {
       type: "object",
       properties: { id: { type: "string", description: "主張の UUID" }, note: { type: "string", description: "確定の根拠" } },
@@ -1284,13 +1328,29 @@ async function readRow(db: SupabaseClient, id: string): Promise<LedgerRow | null
   return (data as LedgerRow | null) ?? null;
 }
 
-export async function readPublished(db: SupabaseClient, functionId: string): Promise<{ definition: FunctionDefinition; spaceId: string } | string> {
-  const { data, error } = await db.from("sustainment_functions").select("id, status, definition, activity_space_id").eq("id", functionId).maybeSingle();
+export async function readPublished(db: SupabaseClient, functionId: string): Promise<{ definition: FunctionDefinition; spaceId: string; publishedAt: string | null } | string> {
+  const { data, error } = await db.from("sustainment_functions").select("id, status, definition, activity_space_id, published_at").eq("id", functionId).maybeSingle();
   if (error) throw error;
   if (!data) return FUNCTION_NOT_FOUND;
-  const row = data as { status: string; definition: unknown; activity_space_id: string };
+  const row = data as { status: string; definition: unknown; activity_space_id: string; published_at?: string | null };
   if (row.status !== "published") return ledgerRefusal("is a draft");
-  return { definition: readDefinition(row.definition), spaceId: row.activity_space_id };
+  return { definition: readDefinition(row.definition), spaceId: row.activity_space_id, publishedAt: row.published_at ?? null };
+}
+
+/** Works a claim out against the rules that hold its confirmation and
+ *  records the check for the kernel. Null when nothing holds its type. */
+async function checkAndRecord(db: SupabaseClient, target: LedgerRow, actor?: BoardActor): Promise<{ check: ConfirmationCheck | null; error?: string }> {
+  if (target.action !== "assert" || !target.type_key) return { check: null };
+  const fn = await readPublished(db, target.function_id);
+  if (typeof fn === "string") return { check: null, error: fn };
+  if (!holdingRules(fn.definition, target.type_key).length) return { check: null };
+  const check = confirmationCheck(fn.definition, await readAllRows(db, target.function_id), target.id);
+  if (!check) return { check: null };
+  // A claim that could not be worked out again leaves no check: the
+  // kernel then says it was not checked, which is so.
+  if (check.reason) return { check };
+  const error = await writeRecheck(recheckRow(check, fn.publishedAt, actor?.userId ?? null));
+  return error ? { check, error } : { check };
 }
 
 /** What the kernel's refusal says when a record came in after the ones the
@@ -1393,14 +1453,13 @@ async function runLedgerToolOnce(db: SupabaseClient, name: string, input: Record
         const row = await readRow(db, uuidArg(input.id, "id"));
         if (!row) return { ok: false, error: NOT_FOUND };
         if (row.action !== "assert" || !row.type_key) return { ok: false, error: ledgerRefusal("not a claim of this function") };
-        const fn = await readPublished(db, row.function_id);
-        if (typeof fn === "string") return { ok: false, error: fn };
-        const check = confirmationCheck(fn.definition, await readAllRows(db, row.function_id), row.id);
+        const { check, error } = await checkAndRecord(db, row, actor);
+        if (error) return { ok: false, error };
         if (!check) return { ok: true, data: { id: row.id, type: row.type_key, rules: [], confirmable: true } };
         return {
           ok: true,
           data: {
-            ...check, ...(check.confirmable ? { evidence: recheckEvidence(check) } : { why: holdText(check) }),
+            ...check, ...(check.confirmable ? {} : { why: holdText(check) }),
             ...(check.route ? { routeText: routeText({ route: check.route }) } : {}),
           },
         };
@@ -1468,24 +1527,24 @@ async function runLedgerToolOnce(db: SupabaseClient, name: string, input: Record
         const note = noteArg(input.note);
         const confirming = name === "confirmSustainmentRecord";
         // Rules that hold the type's confirmations are worked out again
-        // against the ledger as it stands, and the confirmation carries
-        // what came out, checked against no newer ledger than it read.
+        // against the ledger as it stands and recorded for the kernel,
+        // which takes the confirmation only against that very ledger.
         let check: ConfirmationCheck | null = null;
-        if (confirming && target.action === "assert" && target.type_key) {
-          const fn = await readPublished(db, target.function_id);
-          if (typeof fn === "string") return { ok: false, error: fn };
-          if (holdingRules(fn.definition, target.type_key).length) {
-            check = confirmationCheck(fn.definition, await readAllRows(db, target.function_id), target.id);
-            if (check && !check.confirmable) return { ok: false, error: holdText(check) };
-          }
+        if (confirming) {
+          const checked = await checkAndRecord(db, target, actor);
+          if (checked.error) return { ok: false, error: checked.error };
+          check = checked.check;
+          if (check && !check.confirmable) return { ok: false, error: holdText(check) };
         }
         const done = await appendRecords(db, target.function_id, [{
           action: confirming ? "confirm" : "reverse", source: AS_AI, target_id: target.id,
-          ...(note ? { note } : {}), ...(check ? { evidence: recheckEvidence(check) } : {}),
+          ...(note ? { note } : {}),
         }], actor, check?.seq);
         // A step refused: say which steps this claim goes through, and why.
         if (done.ok || !confirming || !STEP_REFUSALS.includes(done.error)) return done;
-        const route = routeText(check?.route ? { route: check.route } : target.evidence);
+        // A held claim's steps are the check's (before its first step);
+        // after that, the kernel's, which the check does not repeat.
+        const route = routeText(check ? (check.route ? { route: check.route } : null) : target.evidence);
         return route ? { ok: false, error: `${done.error}\n${route}` } : done;
       }
       case "correctSustainmentRecord": {

@@ -135,13 +135,24 @@ export function refusalKey(error: unknown): string {
   const message = e.message ?? '';
   if (e.code === '23505' || /already confirmed/.test(message)) return 'Someone already confirmed or cancelled this record.';
   if (/has been reversed/.test(message)) return 'This record was already cancelled.';
-  if (/breaks a rule that holds its confirmation/.test(message)) return 'This record breaks a rule that holds its confirmation, so nobody can confirm it until the rule is kept.';
+  if (/breaks a rule that holds its confirmation/.test(message)) {
+    return refusalVars(error).rules
+      ? 'This record breaks “{rules}”, a rule that holds its confirmation, so nobody can confirm it until the rule is kept.'
+      : 'This record breaks a rule that holds its confirmation, so nobody can confirm it until the rule is kept.';
+  }
   if (/not checked against the rules that hold/.test(message)) return 'The ledger changed while this record was being checked. Try again.';
   if (/is a draft/.test(message)) return 'This function is a draft again, so its records cannot change now.';
   if (/not one of the people who confirm/.test(message)) return 'The definition’s approval does not name you for this step, so you cannot confirm it.';
   if (/confirmed an earlier step/.test(message)) return 'You confirmed an earlier step of this record; the next step is someone else’s.';
   if (e.code === '42501' || /row-level security/.test(message)) return 'You cannot write to this Space’s ledger.';
   return "Couldn't save";
+}
+
+/** Pure. What a refusal's sentence names: the rules that hold a
+ *  confirmation, as the server's check named them. */
+export function refusalVars(error: unknown): Record<string, string> {
+  const rules = (error as { rules?: unknown } | null)?.rules;
+  return typeof rules === 'string' && rules ? { rules } : {};
 }
 
 /** Pure. The type a record is read with: its definition's, or — for a type
@@ -278,7 +289,7 @@ export function RecordPanel({ view, rows, def, busy, onConfirm, onCancel, onClos
   const run = async (work: () => Promise<void>) => {
     setFailure(null);
     try { await work(); setCancelling(false); setNote(''); } catch (e) {
-      setFailure(t(refusalKey(e)));
+      setFailure(t(refusalKey(e), refusalVars(e)));
     }
   };
   const open = view.stage === 'claim' && view.current;

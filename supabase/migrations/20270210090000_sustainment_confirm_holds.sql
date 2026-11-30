@@ -6,24 +6,30 @@
 -- at any step — confirms it while it breaks it. Which rule holds what is
 -- the company's; the kernel keeps only the shape.
 --
--- The rules are CEL, which the entries work out (definition.ts and its
--- pair); the kernel cannot. So, as with a claim's route (20270209090000),
--- the entry that confirms works the claim's rules out again against the
--- ledger as it stands (confirmationCheck in sustainmentLedger.ts) and the
--- confirmation carries what came out in evidence.recheck (which a
--- confirmation may now carry). The kernel:
+-- The rules are CEL, which the server works out (definition.ts and its
+-- pair); the kernel cannot. So the server works the claim's rules out
+-- again against the ledger as it stands (confirmationCheck in
+-- sustainmentLedger.ts) and records what came out in
+-- alcon_internal.sustainment_rechecks, through a function only the service
+-- role may call: no person or token writes a check, so none can be forged.
+-- The kernel:
 --
 -- 1. refuses a confirmation of a claim whose type has a holding rule in the
---    published definition unless its recheck read a ledger no older than
---    the one it goes into (`seq` at least the function's last seq, under
---    the function's lock) and lists no broken rule — whoever confirms, at
+--    published definition unless the claim's last check was made against
+--    this published definition and a ledger no older than the one the
+--    confirmation goes into (its `seq` at least the function's last, under
+--    the function's lock), and broke no rule — whoever confirms, at
 --    whatever step;
--- 2. holds that confirmation to the steps its recheck says the claim's
---    fields, worked out again, now send it through (recheck.route.steps;
---    every step when it carries none), instead of the claim's route: what
---    came in since (a credit note, a receipt) changes the fields the steps'
---    conditions read, as it changes the rules;
--- 3. tells the people of the next step, when a claim breaks a holding rule
+-- 2. at the claim's first confirmation, takes the steps that check says
+--    its fields, worked out again, now send it through (instead of the
+--    claim's route: what came in since — a credit note, a receipt —
+--    changes the fields the steps' conditions read, as it changes the
+--    rules); later confirmations keep the steps the first one took, so a
+--    step once on the way is not dropped after someone confirmed;
+-- 3. writes what it held the confirmation to in the confirmation's
+--    evidence.recheck (a confirmation may now carry evidence; whatever the
+--    writer sent there is replaced);
+-- 4. tells the people of the next step, when a claim breaks a holding rule
 --    as it is stated, that nobody confirms it until the rule is kept.
 --
 -- Guarded: preview branches replay this on an empty database.
@@ -41,10 +47,52 @@ begin
     raise notice 'sustainment_confirm_holds skipped: the ledger, its approvals or their routes not present'; return;
   end if;
 
-  -- A confirmation may carry evidence too (its recheck), within the same size.
+  -- 3. A confirmation may carry evidence too (the kernel's), within the same size.
   execute 'alter table public.sustainment_records drop constraint if exists sustainment_records_evidence_shape';
   execute $sql$alter table public.sustainment_records add constraint sustainment_records_evidence_shape
     check (evidence is null or (action in ('assert', 'confirm') and jsonb_typeof(evidence) = 'object' and octet_length(evidence::text) <= 20000))$sql$;
+
+  -- The last check of each claim against the rules that hold it. Not in an
+  -- exposed schema and granted to nobody: only the function below writes it.
+  execute $sql$
+    create table if not exists alcon_internal.sustainment_rechecks (
+      claim_id uuid primary key references public.sustainment_records(id) on delete cascade,
+      function_id uuid not null,
+      published_at timestamptz,
+      seq bigint not null,
+      rules text[] not null default '{}',
+      broken jsonb not null default '[]'::jsonb check (jsonb_typeof(broken) = 'array'),
+      route smallint[],
+      checked_by uuid,
+      checked_at timestamptz not null default now()
+    )
+  $sql$;
+  execute 'revoke all on alcon_internal.sustainment_rechecks from public, anon, authenticated';
+
+  -- The server records a check here (runLedgerTool, as the service role).
+  execute $sql$
+    create or replace function public.record_sustainment_recheck(
+      p_claim uuid, p_seq bigint, p_published_at timestamptz, p_rules text[], p_broken jsonb, p_route smallint[], p_checked_by uuid)
+    returns void language plpgsql security definer set search_path = public as $f$
+    declare
+      v_function uuid;
+    begin
+      select r.function_id into v_function from public.sustainment_records r where r.id = p_claim and r.action = 'assert';
+      if v_function is null then raise exception 'The target is not a claim of this function.' using errcode = '23514'; end if;
+      if p_seq is null or p_seq < 0 then raise exception 'A check needs the seq of the ledger it read.' using errcode = '22023'; end if;
+      insert into alcon_internal.sustainment_rechecks (claim_id, function_id, published_at, seq, rules, broken, route, checked_by, checked_at)
+      values (p_claim, v_function, p_published_at, p_seq, coalesce(p_rules, '{}'),
+              case when jsonb_typeof(p_broken) = 'array' then p_broken else '[]'::jsonb end,
+              (select array_agg(distinct n order by n) from unnest(p_route) as u(n) where n between 1 and 8),
+              p_checked_by, now())
+      on conflict (claim_id) do update set
+        function_id = excluded.function_id, published_at = excluded.published_at, seq = excluded.seq, rules = excluded.rules,
+        broken = excluded.broken, route = excluded.route, checked_by = excluded.checked_by, checked_at = excluded.checked_at;
+    end
+    $f$
+  $sql$;
+  execute 'revoke all on function public.record_sustainment_recheck(uuid, bigint, timestamptz, text[], jsonb, smallint[], uuid) from public, anon, authenticated';
+  execute 'grant execute on function public.record_sustainment_recheck(uuid, bigint, timestamptz, text[], jsonb, smallint[], uuid) to service_role';
 
   -- The rules of a type that hold its confirmations, each once.
   execute $sql$
@@ -60,20 +108,21 @@ begin
   $sql$;
   execute 'revoke all on function alcon_internal.sustainment_holding_rules(jsonb, text) from public';
 
-  -- The steps a recheck says a claim now goes through; null when it says none.
+  -- The steps a confirmation's evidence says it was held to; null when it
+  -- says none (every step).
   execute $sql$
     create or replace function alcon_internal.sustainment_recheck_route(p_evidence jsonb)
     returns smallint[] language sql immutable set search_path = public as $f$
-      select case when jsonb_typeof(p_evidence->'recheck'->'route'->'steps') = 'array' then (
+      select case when jsonb_typeof(p_evidence->'recheck'->'steps') = 'array' then (
         select array_agg(distinct x::smallint order by x::smallint)
-          from jsonb_array_elements_text(p_evidence->'recheck'->'route'->'steps') as e(x)
+          from jsonb_array_elements_text(p_evidence->'recheck'->'steps') as e(x)
          where x ~ '^[1-8]$'
       ) end
     $f$
   $sql$;
   execute 'revoke all on function alcon_internal.sustainment_recheck_route(jsonb) from public';
 
-  -- 1, 2. The checks every insert passes (20270209090000), with the holds.
+  -- 1–3. The checks every insert passes (20270209090000), with the holds.
   execute $sql$
     create or replace function alcon_internal.sustainment_record_check()
     returns trigger language plpgsql security definer set search_path = public as $f$
@@ -90,7 +139,8 @@ begin
       v_last integer;
       v_next integer;
       v_step jsonb;
-      v_recheck jsonb;
+      v_rc record;
+      v_first jsonb;
     begin
       select f.id, f.activity_space_id, f.sustainment_id, f.status, f.published_at, f.definition
         into v_fn from public.sustainment_functions f where f.id = new.function_id;
@@ -161,30 +211,45 @@ begin
                       where r.target_id = new.target_id and r.action = 'confirm' and r.final is not false) then
             raise exception 'The claim is already confirmed.' using errcode = '23514';
           end if;
+          select coalesce(max(coalesce(r.step, 1)), 0) into v_last from public.sustainment_records r
+           where r.target_id = new.target_id and r.action = 'confirm';
+          -- A confirmation's evidence is the kernel's alone.
+          new.evidence := null;
 
-          -- Rules that hold the type's confirmations: the claim must have
-          -- been worked out again against this very ledger, keeping them.
+          -- Rules that hold the type's confirmations: the claim's last
+          -- check must be against this definition and this very ledger,
+          -- and keep them.
           if cardinality(alcon_internal.sustainment_holding_rules(v_fn.definition, v_target_type)) > 0 then
             -- The entries' appends take this lock too; it is taken here so
             -- a record written straight into the table waits the same way.
             perform pg_advisory_xact_lock(hashtextextended('sustainment_records:' || new.function_id::text, 0));
-            v_recheck := case when jsonb_typeof(new.evidence->'recheck') = 'object' then new.evidence->'recheck' end;
-            -- Each test reads only what the one before it made sure of
-            -- (an OR's operands may be evaluated in any order).
-            if case when coalesce(v_recheck->>'seq', '') ~ '^[0-9]{1,18}$' then (v_recheck->>'seq')::bigint else -1 end
-               < coalesce((select max(r.seq) from public.sustainment_records r where r.function_id = new.function_id), 0) then
+            select c.seq, c.published_at, c.rules, c.broken, c.route into v_rc
+              from alcon_internal.sustainment_rechecks c where c.claim_id = new.target_id;
+            if v_rc.seq is null
+               or v_rc.published_at is distinct from v_fn.published_at
+               or v_rc.seq < coalesce((select max(r.seq) from public.sustainment_records r where r.function_id = new.function_id), 0) then
               raise exception 'The claim was not checked against the rules that hold its confirmation as the ledger stands now.'
                 using errcode = '23514';
             end if;
-            if coalesce(case when jsonb_typeof(v_recheck->'broken') = 'array' then jsonb_array_length(v_recheck->'broken') end, 1) > 0 then
+            if jsonb_array_length(v_rc.broken) > 0 then
               raise exception 'The claim breaks a rule that holds its confirmation.' using errcode = '23514';
             end if;
-            -- The steps its fields, worked out again, now send it through.
-            v_target_route := alcon_internal.sustainment_recheck_route(new.evidence);
+            -- The first confirmation takes the steps the check gave; the
+            -- later ones keep what the first took (the claim's route when
+            -- the first was made before any rule held it).
+            if v_last = 0 then
+              v_target_route := v_rc.route;
+            else
+              select r.evidence into v_first from public.sustainment_records r
+               where r.target_id = new.target_id and r.action = 'confirm' order by r.seq limit 1;
+              if jsonb_typeof(v_first->'recheck') = 'object' then
+                v_target_route := alcon_internal.sustainment_recheck_route(v_first);
+              end if;
+            end if;
+            new.evidence := jsonb_build_object('recheck', jsonb_build_object(
+              'seq', v_rc.seq, 'rules', to_jsonb(v_rc.rules), 'broken', '[]'::jsonb, 'steps', to_jsonb(v_target_route)));
           end if;
 
-          select coalesce(max(coalesce(r.step, 1)), 0) into v_last from public.sustainment_records r
-           where r.target_id = new.target_id and r.action = 'confirm';
           v_approval := alcon_internal.sustainment_approval_of(v_fn.definition, v_target_type);
           if v_approval is null then
             -- No approval (or one taken out after a step was confirmed):
@@ -196,8 +261,7 @@ begin
             select min(n) into v_next from unnest(v_route) as u(n) where n > v_last;
             if v_next is null then
               -- Past the route's last step (the approval was published
-              -- again with fewer steps, or the claim's route changed):
-              -- it finishes with that step's people.
+              -- again with fewer steps): it finishes with that step's people.
               v_next := v_route[array_length(v_route, 1)];
               new.step := v_last + 1;
               new.final := true;
@@ -236,8 +300,8 @@ begin
   $sql$;
   execute 'revoke all on function alcon_internal.sustainment_record_check() from public';
 
-  -- 2, 3. The Inbox (20270209090000): the next step on the route a
-  -- recheck gave, and a claim held by a rule said to be held.
+  -- 2, 4. The Inbox (20270209090000): the next step on the route a held
+  -- confirmation went by, and a claim held by a rule said to be held.
   execute $sql$
     create or replace function alcon_internal.sustainment_record_notify()
     returns trigger language plpgsql security definer set search_path = public as $f$
@@ -271,7 +335,7 @@ begin
       elsif new.action = 'confirm' and new.final is false then
         v_claim := new.target_id;
         select r.type_key, r.route into v_type_key, v_claim_route from public.sustainment_records r where r.id = new.target_id;
-        -- A rechecked confirmation went by the route its recheck gave.
+        -- A held confirmation went by the steps the kernel wrote in it.
         if jsonb_typeof(new.evidence->'recheck') = 'object' then
           v_claim_route := alcon_internal.sustainment_recheck_route(new.evidence);
         end if;
