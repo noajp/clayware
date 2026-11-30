@@ -1,9 +1,9 @@
 import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { errorMessage, type BoardActor, type ToolDef, type ToolResult } from "./boardTools.ts";
 import {
-  allocate, allocationAddsUp, allocationsOf, approvalOf, approvalRoute, claimReadsRecords, evaluateNorms, isMatchSide, keptToView, matchProblems, projectMatches, quantityUnit, readDefinition, referenceProblems, rulesReadRecords,
+  allocate, allocationAddsUp, mergeReads, allocationsOf, approvalOf, approvalRoute, claimReadsRecords, evaluateNorms, isMatchSide, keptToView, matchProblems, projectMatches, quantityUnit, readDefinition, referenceProblems, rulesReadRecords,
   sameStored, sideProblems, totalsOf, unitColumnOf, viewCsv, viewRows,
-  type Allocated, type ApprovalRoute, type ClaimProblem, type FieldDef, type FunctionDefinition, type IntakeDef, type NormContext, type NormOutcome, type TypeDef, type ViewOptions, type ViewRecord, type ViewResult,
+  type Allocated, type ApprovalRoute, type ClaimProblem, type FieldDef, type FunctionDefinition, type IntakeDef, type NormContext, type NormOutcome, type ReadRule, type TypeDef, type ViewOptions, type ViewRecord, type ViewResult,
 } from "./sustainmentDefinition.ts";
 
 // The Sustainment ledger's entry (PRODUCT.md §9.3, §9.4): reading a
@@ -723,6 +723,11 @@ export interface RulesEvidence {
   kept: { rule: string; version: number }[];
   broken: { rule: string; version: number; label?: string; field?: string; value?: unknown; given?: unknown; refuse?: boolean }[];
   unevaluated: { rule: string; version: number; field?: string; reason: string }[];
+  /** The rules holding a value (a rate, a share) the rules' expressions read,
+   *  each with the version in effect on `day`, so the record can say which
+   *  version it was worked out from after the value is revised. Absent when
+   *  they read none, and on records kept before it was kept. */
+  read?: ReadRule[];
 }
 
 export interface RulesResult {
@@ -836,6 +841,7 @@ export function applyRules(def: FunctionDefinition, type: TypeDef, fields: Recor
   if (!ev.outcomes.length) return { fields: ev.fields, refused: [], problems: [], ...route };
   const at = (o: NormOutcome) => ({ rule: o.rule, version: o.version });
   const pick = (s: NormOutcome["status"]) => ev.outcomes.filter((o) => o.status === s);
+  const read = mergeReads(...ev.outcomes.map((o) => o.read));
   return {
     ...route,
     fields: ev.fields,
@@ -848,6 +854,7 @@ export function applyRules(def: FunctionDefinition, type: TypeDef, fields: Recor
         ...(o.refuse ? { refuse: true } : {}),
       })),
       unevaluated: pick("unevaluated").map((o) => ({ ...at(o), ...(o.field ? { field: o.field } : {}), reason: (o.reason ?? "").slice(0, 300) })),
+      ...(read.length ? { read } : {}),
     },
     refused: ev.outcomes.filter((o) => o.status === "broken" && o.refuse),
     problems: [],
@@ -859,6 +866,9 @@ export function applyRules(def: FunctionDefinition, type: TypeDef, fields: Recor
 /** One allocation as a claim's evidence keeps it: the lines, each with what
  *  the rules of the lines' type made of it. */
 export interface StoredAllocation extends Omit<Allocated, "lines"> {
+  /** What the record it splits was worked out from (its `norms.read`) and
+   *  what working out the lines read, kept once for every line (allocateClaim). */
+  read?: ReadRule[];
   lines: { fields: Record<string, unknown>; norms?: RulesEvidence }[];
 }
 
@@ -879,9 +889,17 @@ export type GivenLines = Record<string, Record<string, unknown>[]>;
  * (the parts do not add up, the expression cannot be worked out), a line
  * breaking a refusing rule and a line's reference that does not fit come
  * back as problems, and then nothing is taken in.
+ *
+ * A line is a part of the record it splits, so it was worked out from the
+ * versions the record was (`read`, the record's own `norms.read`) and those
+ * working out the lines read. They are the same for every line, so the
+ * allocation keeps them once (`read`), each line only what its own rules
+ * read, and allocatedViews gives each line both: a schedule of many lines
+ * stays within what a record's evidence may hold.
  */
 export function allocateClaim(
   def: FunctionDefinition, type: TypeDef, fields: Record<string, unknown>, day: string, lookup: Lookup = {}, given: GivenLines = {},
+  read?: readonly ReadRule[],
 ): { allocations: StoredAllocation[]; problems: string[] } {
   const allocations: StoredAllocation[] = [];
   const problems: string[] = [];
@@ -924,7 +942,26 @@ export function allocateClaim(
       problems.push(`${name}で分けた行の額が、元の記録の「${a.amount}」と合いません（行の規範が額を変えています）`);
       continue;
     }
-    allocations.push({ ...out.allocated, lines: stored });
+    // What every line's own rules read alike is kept once with the rest;
+    // a line keeps only what it read otherwise.
+    const lineReads = stored.map((l) => l.norms?.read ?? []);
+    const alike = lineReads[0]?.filter((r) => lineReads.every((list) => list.some((x) => x.rule === r.rule && x.version === r.version))) ?? [];
+    if (alike.length) {
+      for (const l of stored) {
+        if (!l.norms?.read) continue;
+        const rest = l.norms.read.filter((r) => !alike.some((x) => x.rule === r.rule));
+        if (rest.length) l.norms = { ...l.norms, read: rest };
+        else {
+          const { read: _alike, ...norms } = l.norms;
+          l.norms = norms;
+        }
+      }
+    }
+    const kept: StoredAllocation = { ...out.allocated, lines: stored };
+    const shared = mergeReads(read, out.allocated.read, alike);
+    if (shared.length) kept.read = shared;
+    else delete kept.read;
+    allocations.push(kept);
   }
   return { allocations, problems };
 }
@@ -1015,11 +1052,20 @@ export function allocatedViews(def: FunctionDefinition, views: readonly ClaimVie
       if (!a || !Array.isArray(raw.lines)) continue;
       const lines = raw.lines.map((l) => (l && typeof l.fields === "object" && l.fields ? l.fields : {}));
       if (!allocationAddsUp(def, a, v.fields, lines)) continue;
+      const shared = Array.isArray(raw.read) ? raw.read : [];
+      // A line with no rules of its own reads its day as reevaluate would without norms.
+      const day = (v.evidence as { norms?: { day?: unknown } } | null)?.norms?.day;
+      const lineDay = typeof day === "string" ? day : v.occurredOn ?? v.recordedAt.slice(0, 10);
       raw.lines.forEach((l, i) => {
         const id = lineId(v.id, a.key, i + 1);
+        const own = l?.norms?.read;
+        const read = mergeReads(shared, Array.isArray(own) ? own : []);
+        const norms: RulesEvidence | undefined = l?.norms
+          ? { ...l.norms, ...(read.length ? { read } : {}) }
+          : read.length ? { day: lineDay, derived: [], kept: [], broken: [], unevaluated: [], read } : undefined;
         out.push({
           ...v, id, type: a.to, kind: null, fields: { ...lines[i], ...(a.ref ? { [a.ref]: v.id } : {}) },
-          evidence: l?.norms ? { norms: l.norms } : null, restates: null, restatedBy: [],
+          evidence: norms ? { norms } : null, restates: null, restatedBy: [],
           allocatedFrom: { id: v.id, allocation: a.key, line: i + 1 },
         });
       });
@@ -1082,7 +1128,7 @@ export async function rulesForClaim(
     given = resolved.fields;
   }
   const ruled = applyRules(def, type, given, recordDay(occurred), lookup, corrects);
-  const split = allocateClaim(def, type, ruled.fields, recordDay(occurred), lookup, opts.allocations);
+  const split = allocateClaim(def, type, ruled.fields, recordDay(occurred), lookup, opts.allocations, ruled.norms?.read);
   return {
     ...ruled, ...(split.allocations.length ? { allocations: split.allocations } : {}),
     problems: [...claimProblems(def, type.key, ruled.fields, lookup, restates), ...split.problems], ...after,
@@ -1210,7 +1256,7 @@ export function ruleIntake(
     }
     // The row split into its lines, from the fields as the rules filled them;
     // a row restating a record someone split by hand is split as they gave it.
-    const split = allocateClaim(def, type, ruled.fields, recordDay(rec.occurred_on, now), around(`row:${i + 1}`, rec.target_id), handSplit(def, type, rec.evidence));
+    const split = allocateClaim(def, type, ruled.fields, recordDay(rec.occurred_on, now), around(`row:${i + 1}`, rec.target_id), handSplit(def, type, rec.evidence), ruled.norms?.read);
     for (const p of split.problems) refused.push(`取り込んだ ${i + 1} 件目：${p}`);
     const evidence = { ...(rec.evidence ?? {}) };
     const carried = "allocations" in evidence;
@@ -1796,7 +1842,7 @@ const ALLOCATIONS_INPUT = {
 export const LEDGER_READ_TOOLS: ToolDef[] = [
   {
     name: "listSustainmentRecords",
-    description: "公開済みの機能の台帳から、主張（assert）を記録した順に返す。各記録は stage（claim＝主張のまま / confirmed＝確定 / reversed＝打ち消し）、確定・打ち消しを誰がいつ何でしたか、言い直した記録（restates / restatedBy）、current（打ち消されておらず、生きている言い直しもない）、proposes（確定済みの記録の訂正の提案が確定を待っている間、その元の記録の id。提案は確定するまで current ではなく、元の記録が current のまま）を持つ。規範を当てた記録は evidence.norms に、使った版の日（day）、規範で埋めた項目（derived）、守った規範（kept）、反した規範（broken：規範の値と渡された値）、計算できなかった規範（unevaluated：理由）を持つ。counts は段階ごとの件数。",
+    description: "公開済みの機能の台帳から、主張（assert）を記録した順に返す。各記録は stage（claim＝主張のまま / confirmed＝確定 / reversed＝打ち消し）、確定・打ち消しを誰がいつ何でしたか、言い直した記録（restates / restatedBy）、current（打ち消されておらず、生きている言い直しもない）、proposes（確定済みの記録の訂正の提案が確定を待っている間、その元の記録の id。提案は確定するまで current ではなく、元の記録が current のまま）を持つ。規範を当てた記録は evidence.norms に、使った版の日（day）、規範で埋めた項目（derived）、守った規範（kept）、反した規範（broken：規範の値と渡された値）、計算できなかった規範（unevaluated：理由）、規範の式が読んだ値の規範とその日の版（read：利率・割合など。版が改まった後でも、どの版で計算したかが分かる）を持つ。配分の行がどの版で計算されたかは、evidence.allocations の各配分の read（元の記録の read、行を分けた式が読んだもの、すべての行の規範が同じに読んだものを一度だけ）と、その行の norms.read（行ごとに違うものだけ。ないこともある）を合わせて読む。counts は段階ごとの件数。",
     input_schema: {
       type: "object",
       properties: {
@@ -1823,7 +1869,7 @@ export const LEDGER_READ_TOOLS: ToolDef[] = [
   },
   {
     name: "getSustainmentProjection",
-    description: "台帳から出す値（射影）を返す。matches は定義書の対応（matches）ごとに、約束の側と事実の側の今生きている記録それぞれの額（whole）・対応で当てた額（matched）・残り（left）と、側ごとの残りの合計（left.commitments ＝例えば売掛の合計、left.facts ＝まだ何にも当てていない額）。打ち消された記録を指す対応は unresolved に並び、何も当てない。totalType と totalSum を渡すと、その型の今生きている記録を totalBy の項目で束ねて合計する（例：totalType=invoice・totalSum=withholding・totalBy=client,issued_on.year）。totalSum は金額・数量・数の項目か \"$left\"（対応の側としての残り）。totalBy の項目は、参照なら指す記録の id で束ね、client.name のように指す記録の項目へ進める。日付は .year / .month で年・月に束ねる。asOf（yyyy-MM-dd）を渡すと、その日の終わり（UTC）までに記録したものだけで計算する（その時点で台帳が言っていたこと）。view（定義書の views[].key）を渡すと、その型の今生きている記録のうち where が真のものを、列の式で計算して rows に返す（行は定義書の views[].order の順、なければ台帳の順。sums は金額・数量・数の列の合計、where を計算できない記録は undecided に理由つき）。式の as_of は day（yyyy-MM-dd。省略時は asOf、なければ今日）、stage は claim / confirmed。exceptions: true を渡すと、今生きている記録の規範を今の台帳で当て直し、反した規範を記録ごとに規範と版つきで exceptions に返す（計算できなかった規範は unevaluated）。view と exceptions では、主張の時点で規範が埋めた項目を外して当て直す（その記録の日の版で、同じ型のほかの今生きている記録を、後から入ったものも含めて数える）ので、後から入った記録（貸方票・入荷など）で値と判定が変わる。累計の規範（自分 + ほかの合計 ≤ 上限）は今の合計で判定するので、合計が上限を超えていればその合計に入る記録がすべて反する。主張の時点の判定は記録の evidence に残る。当て直せるのは今生きている記録が 1,500 件までの台帳。",
+    description: "台帳から出す値（射影）を返す。matches は定義書の対応（matches）ごとに、約束の側と事実の側の今生きている記録それぞれの額（whole）・対応で当てた額（matched）・残り（left）と、側ごとの残りの合計（left.commitments ＝例えば売掛の合計、left.facts ＝まだ何にも当てていない額）。打ち消された記録を指す対応は unresolved に並び、何も当てない。totalType と totalSum を渡すと、その型の今生きている記録を totalBy の項目で束ねて合計する（例：totalType=invoice・totalSum=withholding・totalBy=client,issued_on.year）。totalSum は金額・数量・数の項目か \"$left\"（対応の側としての残り）。totalBy の項目は、参照なら指す記録の id で束ね、client.name のように指す記録の項目へ進める。日付は .year / .month で年・月に束ねる。asOf（yyyy-MM-dd）を渡すと、その日の終わり（UTC）までに記録したものだけで計算する（その時点で台帳が言っていたこと）。view（定義書の views[].key）を渡すと、その型の今生きている記録のうち where が真のものを、列の式で計算して rows に返す（行は定義書の views[].order の順、なければ台帳の順。sums は金額・数量・数の列の合計、where を計算できない記録は undecided に理由つき。read は列と where の式が読んだ値の規範と day の版）。式の as_of は day（yyyy-MM-dd。省略時は asOf、なければ今日）、stage は claim / confirmed。exceptions: true を渡すと、今生きている記録の規範を今の台帳で当て直し、反した規範を記録ごとに規範と版つきで exceptions に返す（計算できなかった規範は unevaluated）。view と exceptions では、主張の時点で規範が埋めた項目を外して当て直す（その記録の日の版で、同じ型のほかの今生きている記録を、後から入ったものも含めて数える）ので、後から入った記録（貸方票・入荷など）で値と判定が変わる。累計の規範（自分 + ほかの合計 ≤ 上限）は今の合計で判定するので、合計が上限を超えていればその合計に入る記録がすべて反する。主張の時点の判定は記録の evidence に残る。当て直せるのは今生きている記録が 1,500 件までの台帳。",
     input_schema: {
       type: "object",
       properties: {

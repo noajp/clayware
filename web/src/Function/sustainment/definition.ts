@@ -2214,9 +2214,33 @@ interface Scope {
   names: Map<string, Val>;
 }
 
+/** A rule that holds a value, and the version of it an evaluation read. */
+export interface ReadRule {
+  rule: string;
+  version: number;
+}
+
+/** Rule key → the version read, kept as an evaluation reads them. */
+type Reads = Map<string, number>;
+
+/** Pure. The rules in `reads`, in key order. */
+function readList(reads: Reads): ReadRule[] {
+  return [...reads].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)).map(([rule, version]) => ({ rule, version }));
+}
+
+/** Pure. The rules of several lists, each once, in key order. */
+export function mergeReads(...lists: readonly (readonly ReadRule[] | undefined)[]): ReadRule[] {
+  const reads: Reads = new Map();
+  for (const list of lists) for (const r of list ?? []) reads.set(r.rule, r.version);
+  return readList(reads);
+}
+
 class Evaluator {
   private depth = 0;
-  constructor(private readonly def: FunctionDefinition, private readonly ctx: NormContext) {}
+  /** `reads`: where the rules holding a value that the evaluation reads are
+   *  kept, each with the version in effect on the day, so a record can tell
+   *  which versions it was worked out from. */
+  constructor(private readonly def: FunctionDefinition, private readonly ctx: NormContext, private readonly reads?: Reads) {}
 
   scope(type: TypeDef | null, fields: Record<string, unknown>): Scope {
     return { type, fields, names: new Map() };
@@ -2274,7 +2298,10 @@ class Evaluator {
   private norm(key: string, scope: Scope): Val {
     const n = normOn(this.def, key, this.ctx.day);
     if (!n) throw new Unevaluated(`Rule “${key}” has no version in effect on ${this.ctx.day}.`);
-    if (n.value !== undefined) return fromNormValue(n.value);
+    if (n.value !== undefined) {
+      this.reads?.set(n.key, n.version);
+      return fromNormValue(n.value);
+    }
     if (n.expr === undefined) throw new Unevaluated(`Rule “${key}” has neither a value nor an expression.`);
     const parsed = parseExpression(n.expr);
     if (!parsed.ok) throw new Unevaluated(`The expression of rule “${key}” cannot be read.`);
@@ -2676,6 +2703,9 @@ export interface NormOutcome {
   /** A broken rule that refuses the claim. */
   refuse?: boolean;
   reason?: string;
+  /** The rules holding a value its expression read, with their versions on
+   *  the day (only those it reached: `a ? x : y` reads one side). */
+  read?: ReadRule[];
 }
 
 export interface NormEvaluation {
@@ -2789,16 +2819,18 @@ export function evaluateNorms(def: FunctionDefinition, typeKey: string, given: R
 
   const run = (n: NormDef, outcome: (value: Val) => NormOutcome) => {
     const p = parsed.get(n.key)!;
+    const reads: Reads = new Map();
+    const withReads = (o: NormOutcome): NormOutcome => (reads.size ? { ...o, read: readList(reads) } : o);
     try {
       if (!p.ok) throw new Unevaluated('The expression cannot be read.');
-      const ev = new Evaluator(def, ctx);
-      outcomes.push(outcome(ev.eval(p.expr, ev.scope(type, fields))));
+      const ev = new Evaluator(def, ctx, reads);
+      outcomes.push(withReads(outcome(ev.eval(p.expr, ev.scope(type, fields)))));
     } catch (e) {
       if (!(e instanceof Unevaluated || e instanceof RangeError)) throw e;
-      outcomes.push({
+      outcomes.push(withReads({
         ...base(n), ...(n.derive !== undefined ? { field: n.derive } : {}), status: 'unevaluated',
         reason: e instanceof Unevaluated ? e.message : 'The expression is too deep to work out.',
-      });
+      }));
     }
   };
 
@@ -3006,6 +3038,9 @@ export interface Allocated {
   to: string;
   ref?: string;
   rules: { rule: string; version: number }[];
+  /** The rules holding a value that working out the lines read, with their
+   *  versions on the day; absent when it read none. */
+  read?: ReadRule[];
   lines: Record<string, unknown>[];
   /** The lines were given (a correction that splits it by hand), not worked out. */
   given?: true;
@@ -3039,6 +3074,7 @@ export function allocate(def: FunctionDefinition, a: AllocationDef, fields: Reco
   const written = raw && typeof raw === 'object' ? String((raw as Record<string, unknown>).amount ?? '') : String(raw ?? '');
   const places = a.places ?? Math.max((written.split('.')[1] ?? '').length, whole.d.s);
   const rules: Allocated['rules'] = [];
+  const reads: Reads = new Map();
   let lines: Record<string, unknown>[];
   try {
     if (byHand) {
@@ -3056,7 +3092,7 @@ export function allocate(def: FunctionDefinition, a: AllocationDef, fields: Reco
           if (inner.ok) queue.push(...identNames(inner.expr));
         }
       }
-      const ev = new Evaluator(def, ctx);
+      const ev = new Evaluator(def, ctx, reads);
       const v = ev.eval(parsed.expr, ev.scope(from, fields));
       if (!isKind(v, 'list')) return fail(`Its lines are ${describe(v)}, not a list.`);
       lines = v.items.map((item, i) => {
@@ -3110,7 +3146,7 @@ export function allocate(def: FunctionDefinition, a: AllocationDef, fields: Reco
     sum = decAdd(sum, part.d);
   }
   if (decCmp(sum, whole.d) !== 0) return fail(`The lines add up to ${decText(sum)}, not the whole ${decText(whole.d)}.`);
-  return { ok: true, allocated: { key: a.key, to: a.to, ...(a.ref ? { ref: a.ref } : {}), rules, lines, ...(byHand ? { given: true as const } : {}), ...(byShare.length ? { shared: true as const } : {}) } };
+  return { ok: true, allocated: { key: a.key, to: a.to, ...(a.ref ? { ref: a.ref } : {}), rules, ...(reads.size ? { read: readList(reads) } : {}), lines,...(byHand ? { given: true as const } : {}), ...(byShare.length ? { shared: true as const } : {}) } };
 }
 
 /** Pure. Whether the lines an allocation kept add up to the record's whole
@@ -3489,6 +3525,10 @@ export interface ViewResult {
   /** Records whose condition could not be worked out, and why: neither
    *  listed nor dropped without a word. */
   undecided: { id: string; reason: string }[];
+  /** The rules holding a value its expressions read, with their versions on
+   *  `day`; absent when they read none. A view is not kept, so this is what
+   *  it was worked out from on the day it is read for. */
+  read?: ReadRule[];
 }
 
 /** A value as records hold it, or why a column cannot hold it. */
@@ -3590,8 +3630,9 @@ export function viewRows(def: FunctionDefinition, key: string, records: readonly
   const amounts = new Map<string, Amt[]>();
   // Each row's values of the order's columns, as worked out.
   const orderKeys: Val[][] = [];
+  const reads: Reads = new Map();
   for (const r of records) {
-    const ev = new Evaluator(def, ctx);
+    const ev = new Evaluator(def, ctx, reads);
     const scope = ev.scope(type, r.fields);
     scope.names.set('as_of', ctx.day);
     scope.names.set('stage', r.stage);
@@ -3644,7 +3685,7 @@ export function viewRows(def: FunctionDefinition, key: string, records: readonly
     }).map(({ row }) => row)
     : rows;
   const sums = Object.fromEntries([...amounts].map(([name, list]) => [name, sumsOf(list)]));
-  return optional({ view: view.key, label: view.label, type: type.key, day: ctx.day, rows: ordered, sums, undecided });
+  return optional({ view: view.key, label: view.label, type: type.key, day: ctx.day, rows: ordered, sums, undecided, read: reads.size ? readList(reads) : undefined });
 }
 
 /** Where a value falls in a view's order (ViewOrder): true and false, then
