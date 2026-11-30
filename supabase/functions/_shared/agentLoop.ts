@@ -326,6 +326,27 @@ export async function runLoop(state: LoopState, deps: LoopDeps, limits: LoopLimi
       continue;
     }
 
+    if (turn.stop_reason === "max_tokens") {
+      // A turn cut off at the output limit may carry a tool call whose
+      // input is a truncated shell — the API assembles what arrived of
+      // the JSON stream, which can be an empty or partial object.
+      // Executing it would file a failure the work never chose and
+      // teach the model from a call it never made (DEF-P1-001's tail
+      // risk). Answer every call as not executed and let the model
+      // retry in smaller pieces, the same shape as the no-call
+      // max_tokens continuation above.
+      const results: ToolResult[] = [];
+      for (const c of calls) {
+        await deps.events?.toolCall(c);
+        const content = "出力が上限で途中まで切れたため、この呼び出しは実行されませんでした。引数を小さく分けて、もう一度呼び直してください。";
+        await deps.events?.toolResult(c, { isError: true, content });
+        results.push({ type: "tool_result", tool_use_id: c.id, content, is_error: true });
+      }
+      state.messages.push({ role: "user", content: orderResults(calls, results) });
+      await deps.afterTurn?.();
+      continue;
+    }
+
     const writeCalls = calls.filter((c) => deps.kindOf(c.name) === "write");
     // The breaker is consulted before the approval gate (§6's
     // ordering), and before anything in the turn executes: one trip
