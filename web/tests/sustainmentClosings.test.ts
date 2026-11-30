@@ -115,7 +115,7 @@ describe('closingCheck', () => {
     expect(ledger.closingCheck(def, rows, [], 'month', '2026-10-26', '2026-11-25').problems[0]).toMatch(/締め「month」は定義書にありません。ある締め: cycle/);
     expect(ledger.closingCheck(def, rows, [], 'cycle', '2026-11-25', '2026-10-26').problems).toEqual(['from は to より前の日にしてください']);
     const closed = { closing_key: 'cycle', period_from: '2026-10-26', period_to: '2026-11-25' };
-    expect(ledger.closingCheck(def, rows, [closed], 'cycle', '2026-11-20', '2026-12-25').problems).toEqual(['2026-10-26〜2026-11-25 がすでに閉じていて、重なります']);
+    expect(ledger.closingCheck(def, rows, [closed], 'cycle', '2026-11-20', '2026-12-25', new Date('2027-01-01T00:00:00Z')).problems).toEqual(['2026-10-26〜2026-11-25 がすでに閉じていて、重なります']);
   });
 });
 
@@ -149,6 +149,23 @@ describe('a fact learned after the period closed (S004 C7)', () => {
     expect(same.view.rows[0].columns.LOP_REVERSAL_DAYS).toBe('0');
     const before = ledger.projectionOf(def, after, { view: 'pay', day: '2026-12-25', asOf: '2026-11-25', closings: [closing] });
     expect(before.view.closedFrom).toBeUndefined();
+  });
+
+  it('keeps the difference when the open cycle is closed in turn, and reads it from the cycle after', () => {
+    const NOW = new Date('2026-12-27T00:00:00Z');
+    const second = ledger.closingCheck(def, after, [closing], 'cycle', '2026-11-26', '2026-12-25', NOW);
+    expect(second.problems).toEqual([]);
+    expect(second.snapshot.pay.rows).toEqual([{ id: emp.id, kept: { LOP_DAYS: { amount: '1' }, LOP_REVERSAL_DAYS: { amount: '1' } } }]);
+    const closing2 = { ...closing, id: 'c2', seq: 2, period_from: '2026-11-26', period_to: '2026-12-25', snapshot: second.snapshot, closed_at: '2026-12-26T05:00:00Z' };
+    // Nothing changed since: the cycle after reads no difference from the second, whose reversal counts the same again.
+    const third = ledger.projectionOf(def, after, { view: 'pay', day: '2027-01-25', closings: [closing, closing2] });
+    expect(third.view.closedFrom).toMatchObject({ from: '2026-11-26', to: '2026-12-25' });
+    expect(third.view.rows[0].columns.LOP_REVERSAL_DAYS).toBe('0');
+  });
+
+  it('refuses to close a period that is not over', () => {
+    const NOW = new Date('2026-12-20T00:00:00Z');
+    expect(ledger.closingCheck(def, after, [closing], 'cycle', '2026-11-26', '2026-12-25', NOW).problems[0]).toMatch(/^2026-12-25 はまだ来ていません/);
   });
 
   it('says in the tools’ words why the ledger refused a record of a closed period', () => {

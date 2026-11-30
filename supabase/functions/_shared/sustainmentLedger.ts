@@ -3,7 +3,7 @@ import { errorMessage, type BoardActor, type ToolDef, type ToolResult } from "./
 import {
   approvalOf, approvalRoute, claimReadsRecords, evaluateNorms, isMatchSide, keptToView, matchProblems, projectMatches, quantityUnit, readDefinition, referenceProblems, rulesReadRecords,
   sideProblems, totalsOf, unitColumnOf, viewRows,
-  type ApprovalRoute, type ClaimProblem, type FieldDef, type FunctionDefinition, type IntakeDef, type NormContext, type NormOutcome, type TypeDef, type ViewOptions, type ViewResult,
+  type ApprovalRoute, type ClaimProblem, type FieldDef, type FunctionDefinition, type IntakeDef, type NormContext, type NormOutcome, type TypeDef, type ViewOptions, type ViewRecord, type ViewResult,
 } from "./sustainmentDefinition.ts";
 
 // The Sustainment ledger's entry (PRODUCT.md §9.3, §9.4): reading a
@@ -1021,16 +1021,9 @@ export function projectionOf(
       const day = opts.day ?? opts.asOf ?? now.toISOString().slice(0, 10);
       const records = again.records.filter((r) => r.type === typeKey);
       const closings = opts.asOf ? (opts.closings ?? []).filter((c) => Date.parse(c.closed_at) < Date.parse(`${opts.asOf}T00:00:00Z`) + 86_400_000) : opts.closings ?? [];
-      const last = lastKept(closings, opts.view, day);
-      let closed: ViewOptions["closed"];
-      if (last) {
-        const keptRows = new Map(last.kept.rows.map((r) => [r.id, r.kept]));
-        const counted = viewRows(def, opts.view, records, { day: last.kept.day, ...again.lookup }, { kept: true });
-        const nowRows = new Map(counted.rows.map((r) => [r.id, r.kept ?? {}]));
-        closed = (id) => ({ closed: keptRows.get(id) ?? {}, now: nowRows.get(id) ?? {} });
-      }
-      viewed = viewRows(def, opts.view, records, { day, ...again.lookup }, { closed });
-      if (last) viewed = { ...viewed, closedFrom: { closing: last.row.closing_key, from: last.row.period_from, to: last.row.period_to, day: last.kept.day } };
+      const closed = closedReader(def, opts.view, records, again.lookup, closings, day);
+      viewed = viewRows(def, opts.view, records, { day, ...again.lookup }, { closed: closed?.read });
+      if (closed) viewed = { ...viewed, closedFrom: closed.from };
     }
     if (opts.exceptions) exceptions = { settled: again.settled, exceptions: again.exceptions, unevaluated: again.unevaluated };
   }
@@ -1091,6 +1084,28 @@ export function lastKept(closings: readonly ClosingRow[], view: string, day: str
   return best;
 }
 
+/**
+ * Pure. `closed` and `closed_now` for view `view` read for `day`: the rows
+ * the last period closed before it kept, and that period counted again from
+ * `records` (the current records, worked out again). Null when no closed
+ * period kept the view. Counting the closed period again reads the period
+ * before it in turn, so a column over `closed` comes out as it did then.
+ */
+export function closedReader(
+  def: FunctionDefinition, view: string, records: readonly ViewRecord[], lookup: Lookup, closings: readonly ClosingRow[], day: string, depth = 0,
+): { read: NonNullable<ViewOptions["closed"]>; from: KeptPeriod } | null {
+  const last = lastKept(closings, view, day);
+  if (!last || depth > 24) return null;
+  const keptRows = new Map(last.kept.rows.map((r) => [r.id, r.kept]));
+  const before = closedReader(def, view, records, lookup, closings, last.kept.day, depth + 1);
+  const counted = viewRows(def, view, records, { day: last.kept.day, ...lookup }, { kept: true, closed: before?.read });
+  const nowRows = new Map(counted.rows.map((r) => [r.id, r.kept ?? {}]));
+  return {
+    read: (id) => ({ closed: keptRows.get(id) ?? {}, now: nowRows.get(id) ?? {} }),
+    from: { closing: last.row.closing_key, from: last.row.period_from, to: last.row.period_to, day: last.kept.day },
+  };
+}
+
 /** Something a closing finds left in its period. */
 export interface Outstanding { id: string; type: string; day: string; why: string; fields: Record<string, unknown> }
 
@@ -1113,7 +1128,9 @@ export interface ClosingCheck {
  * views it keeps, read for the period's last day. A period that overlaps one
  * already closed under the same closing is refused.
  */
-export function closingCheck(def: FunctionDefinition, rows: readonly LedgerRow[], closings: readonly ClosingRow[], key: string, from: string, to: string): ClosingCheck {
+export function closingCheck(
+  def: FunctionDefinition, rows: readonly LedgerRow[], closings: readonly ClosingRow[], key: string, from: string, to: string, now = new Date(),
+): ClosingCheck {
   const ledgerSeq = rows.reduce((m, r) => Math.max(m, r.seq), 0);
   const empty = { outstanding: [], snapshot: {}, ledgerSeq };
   const closing = def.closings.find((c) => c.key === key);
@@ -1122,6 +1139,8 @@ export function closingCheck(def: FunctionDefinition, rows: readonly LedgerRow[]
     return { ...empty, problems: [`締め「${key}」は定義書にありません。${known.length ? `ある締め: ${known.join(", ")}` : "定義書の closings に締めを書いてください"}`] };
   }
   if (from > to) return { ...empty, problems: ["from は to より前の日にしてください"] };
+  const today = now.toISOString().slice(0, 10);
+  if (to > today) return { ...empty, problems: [`${to} はまだ来ていません。閉じられるのは終わった期間だけです（閉じた期間は取り消せません）`] };
   const overlap = closings.find((c) => c.closing_key === key && c.period_from <= to && from <= c.period_to);
   if (overlap) return { ...empty, problems: [`${overlap.period_from}〜${overlap.period_to} がすでに閉じていて、重なります`] };
   const types = new Set(closing.types);
@@ -1148,7 +1167,11 @@ export function closingCheck(def: FunctionDefinition, rows: readonly LedgerRow[]
     }
     for (const k of viewKeys) {
       const typeKey = def.views.find((v) => v.key === k)!.type;
-      const result = viewRows(def, k, again.records.filter((r) => r.type === typeKey), { day: to, ...again.lookup }, { kept: true });
+      const records = again.records.filter((r) => r.type === typeKey);
+      // Kept as the projection shows it for that day: with the difference
+      // from the period closed before it.
+      const closed = closedReader(def, k, records, again.lookup, closings, to);
+      const result = viewRows(def, k, records, { day: to, ...again.lookup }, { kept: true, closed: closed?.read });
       snapshot[k] = { day: to, rows: result.rows.map((r) => ({ id: r.id, kept: r.kept ?? {} })) };
     }
   }
@@ -1377,6 +1400,7 @@ function closingRefusal(message: string, code?: string): string {
     [/closed by a person, not an AI/, "この締めは、定義書で人が閉じることになっています。AI は閉じられません。"],
     [/not one of the people who close/, "定義書の締めで、閉じられる人ではありません。"],
     [/overlaps a period already closed/, "同じ締めのすでに閉じた期間と重なります。"],
+    [/is not over yet/, "期間がまだ終わっていません。閉じられるのは終わった期間だけです。"],
     [/is not a closing of the published definition/, "締めが、公開済みの定義書にありません。"],
     [/is a draft/, "機能が下書きです。閉じられるのは公開済みの機能だけです。"],
     [/row-level security|42501/, "この Space の台帳に書く権限がありません。"],

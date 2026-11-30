@@ -14,7 +14,9 @@
 --    entry's check and the close (p_after_seq), and the insert's checks
 --    refuse an AI unless the closing lets one (ai: true), anyone the
 --    closing does not name, and a period overlapping one already closed
---    under the same closing.
+--    under the same closing, or one that ends after today (UTC): a closing
+--    is never taken back. The insert takes the ledger's lock itself, so a
+--    direct insert waits for records as the RPC does.
 -- 3. Every record whose day (the day it occurred, else the day it is
 --    recorded, UTC) falls in a closed period of its type is refused: a
 --    claim, a confirmation, a reversal and a restatement alike, so what a
@@ -68,11 +70,19 @@ begin
       v_fn record;
       v_closing jsonb;
     begin
+      -- The ledger's lock, however the row comes in (the RPC or a direct
+      -- insert), so a record and a closing of the same function go in one
+      -- after the other and the guard on records sees every closing.
+      perform pg_advisory_xact_lock(hashtextextended('sustainment_records:' || new.function_id::text, 0));
       select f.id, f.activity_space_id, f.sustainment_id, f.status, f.published_at, f.definition
         into v_fn from public.sustainment_functions f where f.id = new.function_id;
       if v_fn.id is null then raise exception 'The function does not exist.' using errcode = '23503'; end if;
       if v_fn.status <> 'published' or v_fn.published_at is null then
         raise exception 'The function is a draft; only a published function is closed.' using errcode = '23514';
+      end if;
+      -- A period not over yet cannot be closed: a closing is never taken back.
+      if new.period_to > (clock_timestamp() at time zone 'UTC')::date then
+        raise exception 'The period ending % is not over yet.', new.period_to using errcode = '23514';
       end if;
       if v_fn.activity_space_id <> new.activity_space_id then
         raise exception 'The function is not in this Space.' using errcode = '23514';
