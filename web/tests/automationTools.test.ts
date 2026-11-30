@@ -33,7 +33,9 @@ describe('checkedSchedule', () => {
   it('refuses an unreadable cron, an empty one, and one tighter than 15 minutes', () => {
     expect(auto.checkedSchedule('every monday', 'Asia/Tokyo', now)).toHaveProperty('error');
     expect(auto.checkedSchedule('', 'Asia/Tokyo', now)).toHaveProperty('error');
-    expect(auto.checkedSchedule('*/5 * * * *', 'Asia/Tokyo', now)).toHaveProperty('error');
+    const tight = auto.checkedSchedule('*/5 * * * *', 'Asia/Tokyo', now) as { error: string };
+    // The refusal tells the model to ask, not to make a 15-minute one in its place.
+    expect(tight.error).toContain('人に聞いて');
     expect(auto.checkedSchedule('*/15 * * * *', 'Asia/Tokyo', now)).not.toHaveProperty('error');
   });
 });

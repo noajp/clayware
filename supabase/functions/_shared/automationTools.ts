@@ -34,7 +34,7 @@ export const AUTOMATION_READ_TOOLS: ToolDef[] = [
 export const AUTOMATION_WRITE_TOOLS: ToolDef[] = [
   {
     name: "scheduleWork",
-    description: "決まった時刻に繰り返し行う仕事を予定する（毎朝・毎週月曜・毎月1日など）。その時刻になると、Object に Element を作って AI が実行する。実行は予定した人の権限で動く。何をするかは、ハーネス（definitionId。仕事のやり方。連携を使う仕事ならハーネスの「使うコネクタ」に書く）か、手順（steps。箇条書きの文章）で渡す。手順だけのときに connectors に連携の名前を並べると、実行はその連携だけに絞られる（並べなければ Space の連携すべてが対象で、送信などは承認で止まる）。cron は 5 項目（分 時 日 月 曜日）。答えに connectorWarnings があれば、予定はできているが、その連携は直すまで使えない。必ずそのまま人に伝え、直し方を示す。",
+    description: "決まった時刻に繰り返し行う仕事を予定する（毎朝・毎週月曜・毎月1日など）。その時刻になると、Object に Element を作って AI が実行する。実行は予定した人の権限で動く。何をするかは、ハーネス（definitionId。仕事のやり方。連携を使う仕事ならハーネスの「使うコネクタ」に書く）か、手順（steps。箇条書きの文章）で渡す。手順だけのときに connectors に連携の名前を並べると、実行はその連携だけに絞られる（並べなければ Space の連携すべてが対象で、送信などは承認で止まる）。cron は 5 項目（分 時 日 月 曜日）。断られたとき、頼まれた時刻や間隔を自分で変えて作り直さず、人に聞く。答えに connectorWarnings があれば、予定はできているが、その連携は直すまで使えない。必ずそのまま人に伝え、直し方を示す。",
     input_schema: {
       type: "object",
       properties: {
@@ -146,7 +146,7 @@ export function checkedSchedule(cron: unknown, timezone: string, now: Date): { c
     prev = after;
   }
   if (tightest < MIN_INTERVAL_MS) {
-    return { error: "チャットから予定できるのは 15 分おき以上です（もっと細かい予定は Automation 画面で作れます）" };
+    return { error: "チャットから予定できるのは 15 分おき以上です（もっと細かい予定は Automation 画面で作れます）。頼まれた間隔を勝手に変えて作らず、15 分おき以上にするか Automation 画面で作るかを人に聞いてください" };
   }
   return { cron: expr, next, reads: describeCron(expr) };
 }
