@@ -6,6 +6,7 @@
 // are the service role's — the run's own bookkeeping, as for every
 // run; nothing reaches data the person could not reach themselves.
 
+import { stripToolResultImages } from "./toolResultImages.ts";
 import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { canonicalCalls, type Msg, type PendingApproval } from "./agentLoop.ts";
 import { approvalSummary, type ApprovalDisplay } from "./integrationTools.ts";
@@ -35,6 +36,10 @@ export async function persistCopilotApproval(args: {
   displays: ApprovalDisplay[];
   integrationId: string | null;
   now?: Date;
+  /** Transcript fields the chat keeps beside its messages (its view
+   *  context, its code execution container): carried through the pause,
+   *  so the turn resumes where it was. */
+  keep?: Record<string, unknown>;
 }): Promise<PersistedApproval> {
   const { admin, run, pending } = args;
   const now = args.now ?? new Date();
@@ -42,7 +47,7 @@ export async function persistCopilotApproval(args: {
   const inputHash = await sha256Hex(canonicalCalls(pending.calls));
   // jsonb refuses NUL; tool output can carry it.
   const transcript = JSON.parse(
-    JSON.stringify({ messages: args.messages, turns: args.turns, nudges: args.nudges, pending }).replace(/\\u0000/g, ""),
+    JSON.stringify({ ...(args.keep ?? {}), messages: stripToolResultImages(args.messages), turns: args.turns, nudges: args.nudges, pending }).replace(/\\u0000/g, ""),
   );
   const { error: tErr } = await admin.from("agent_runs").update({ transcript }).eq("id", run.id);
   if (tErr) throw new Error(`経過を保存できませんでした: ${tErr.message}`);

@@ -186,7 +186,6 @@ export function agentToolDefs(access: CallerAccess = "read_write"): AgentToolDef
   const all: AgentToolDef[] = [
     { ...GUIDE_TOOL, effect: "read" },
     ...CATALOG.filter((t) => offeredIn("external", t)).map((t) => ({ name: t.name, description: t.description, input_schema: t.input_schema, effect: effectOf(t) })),
-    { ...TABLE_TOOL, effect: "delete" },
     ...AGENT_REPORT_TOOLS.map((t) => ({ ...t, effect: "write" as const })),
     // Measurement runs (P-22): opening one is a write. The calls run
     // through the MCP host, which holds the service-role client the

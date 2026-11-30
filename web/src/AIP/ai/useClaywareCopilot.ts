@@ -127,12 +127,14 @@ function settle(message: CopilotMessage): CopilotMessage {
   return { ...message, done: true, ...(events ? { toolEvents: events } : {}) };
 }
 
-/** A file handed to the AI with a question. A PDF travels as base64, a
- *  Markdown or text file as its text. A kept conversation keeps only the
- *  name: `data` is absent there, and the file is not sent again. */
+/** A file handed to the AI with a question. A PDF or a picture travels
+ *  as base64; Markdown, text, CSV, JSON and the words taken out of an
+ *  Office file as their text. A kept conversation keeps only the name:
+ *  `data` is absent there, and the file is not sent again. */
 export interface CopilotAttachment {
   name: string;
-  mediaType: 'application/pdf' | 'text/plain';
+  mediaType: 'application/pdf' | 'image/png' | 'image/jpeg' | 'image/gif' | 'image/webp'
+    | 'text/plain' | 'text/markdown' | 'text/csv' | 'text/tab-separated-values' | 'application/json';
   data?: string;
 }
 

@@ -173,7 +173,7 @@ import {
 import { isFailureClass, type FailureClass } from "../_shared/definition.ts";
 import { applyDecision, makeRememberApproval, restorePendingApproval, type SavedPending } from "./decision.ts";
 import { stripPendingImages, stripToolResultImages, toolResultText, type ToolImage } from "../_shared/toolResultImages.ts";
-import { buildCopilotTurn, foldCopilotContext, type CopilotContextLike, type CopilotTurn } from "../_shared/copilotTurn.ts";
+import { buildCopilotTurn, foldCopilotContext, type CopilotContextLike, type CopilotTurn, type GeneratedFileSource } from "../_shared/copilotTurn.ts";
 import { COPILOT_AGENT_NAME, persistCopilotApproval, updateCopilotSessionMessages } from "../_shared/copilotAnchor.ts";
 import {
   parseClayTone, REVISION_MARK, replyRevisionMessage, replyShapeGaps, revisedSinceLastMessage, spokenText,
@@ -281,6 +281,9 @@ type Transcript = {
   question?: SavedQuestion;
   /** A chat run's kept view context: where its person was, last told. */
   context?: CopilotContextLike;
+  /** A chat run's code execution container (Anthropic's sandbox): reused
+   *  turn to turn so the files and state Clay made stay where it left them. */
+  container?: string;
   /** A heartbeat run's digest memory: what its wake told, so the next
    *  wake does not tell it again (dedup reads the last completed
    *  wake's, in _shared/heartbeatSnapshot.ts). */
@@ -6729,6 +6732,28 @@ async function heartbeat(a: ExecArgs): Promise<void> {
 // per-message allowance of turns is kept (24).
 const CHAT_TURNS_PER_MESSAGE = 24;
 
+/** The largest sandbox file Clay keeps (the bucket takes 50 MB). */
+const MAX_GENERATED_BYTES = 25 * 1024 * 1024;
+
+/** Files the code execution sandbox left in $OUTPUT_DIR, fetched from the
+ *  Files API by the id its result carries. */
+function generatedFileSource(client: Anthropic, madeHere: (fileId: string) => boolean): GeneratedFileSource {
+  return {
+    async download(fileId) {
+      if (!madeHere(fileId)) throw new Error("この会話の code_execution が作ったファイルではありません（その結果の file_id を渡してください）");
+      const meta = await client.beta.files.retrieveMetadata(fileId);
+      if (typeof meta.size_bytes === "number" && meta.size_bytes > MAX_GENERATED_BYTES) {
+        throw new Error(`${meta.filename} は大きすぎます（${Math.round(MAX_GENERATED_BYTES / 1024 / 1024)} MB まで）`);
+      }
+      const res = await client.beta.files.download(fileId);
+      const bytes = new Uint8Array(await res.arrayBuffer());
+      if (bytes.byteLength > MAX_GENERATED_BYTES) throw new Error(`${meta.filename} は大きすぎます`);
+      const filename = (meta.filename ?? "").split(/[\\/]/).pop() ?? "";
+      return { bytes, filename, mimeType: meta.mime_type || "application/octet-stream" };
+    },
+  };
+}
+
 async function chat(a: ExecArgs, said: string): Promise<void> {
   stepBase.delete(a.run.id);
   stepNext.delete(a.run.id);
@@ -6744,6 +6769,7 @@ async function chat(a: ExecArgs, said: string): Promise<void> {
     nudges: run.transcript?.nudges ?? 0,
     revisions: 0,
   };
+  let containerId: string | undefined = run.transcript?.container;
   let pending = run.transcript?.pending as SavedPending | undefined;
   const hadWork = !!pending;
 
@@ -6796,6 +6822,11 @@ async function chat(a: ExecArgs, said: string): Promise<void> {
     .then((r) => r, () => ({ data: null }));
   const turn: CopilotTurn = await buildCopilotTurn({
     userDb, admin, context, supabaseUrl: a.supabaseUrl, approvalMode: turnMode, runId: run.id,
+    // Files the code execution sandbox made, fetched by id with the
+    // engine's key — Clay keeps them as Clayware files (saveGeneratedFile).
+    // Only a file this conversation's own sandbox made: its id is in the
+    // turn's code execution results — the key is shared, the files are not.
+    ...(a.anthropicKey ? { generatedFiles: generatedFileSource(new Anthropic({ apiKey: a.anthropicKey }), (id) => JSON.stringify(state.messages).includes(`"${id}"`)) } : {}),
     tone: parseClayTone((prefs as { clay_tone?: unknown } | null)?.clay_tone),
     ...(mem ? { memories: mem.text } : {}),
     actor: { agent: COPILOT_AGENT_NAME, userId: user.id },
@@ -6871,6 +6902,7 @@ async function chat(a: ExecArgs, said: string): Promise<void> {
     const transcript: Transcript = {
       messages: stripToolResultImages(state.messages), turns: state.turns, nudges: state.nudges, revisions: 0,
       context,
+      ...(containerId ? { container: containerId } : {}),
       ...(p ? { pending: stripPendingImages(p) } : {}),
     };
     const clean = JSON.parse(JSON.stringify(transcript).replace(/\\u0000/g, ""));
@@ -7129,7 +7161,10 @@ async function chat(a: ExecArgs, said: string): Promise<void> {
     // words, never the draft's fragments. A call that said nothing, or
     // was refused, leaves no step behind.
     callModel: async (messages) => {
-      const stream = modelClient.messages.stream({
+      // The sandbox the conversation computed in so far is passed back, so
+      // its files and state carry over; one that has expired is refused by
+      // the API, and the call is made again in a new one.
+      const open = () => modelClient.messages.stream({
         model: DEFAULT_AGENT_MODEL,
         max_tokens: 16000,
         system: turn.system,
@@ -7137,15 +7172,63 @@ async function chat(a: ExecArgs, said: string): Promise<void> {
         tools: turn.toolParams as any,
         // deno-lint-ignore no-explicit-any
         messages: messages as any,
+        ...(containerId ? { container: containerId } : {}),
       }, { signal: AbortSignal.timeout(Math.max(deadline - Date.now(), 1)) });
+      let stream = open();
+      let iter = stream[Symbol.asyncIterator]();
+      let first: IteratorResult<unknown>;
+      try {
+        first = await iter.next();
+      } catch (e) {
+        if (!containerId || !/container/i.test(errorMessage(e))) throw e;
+        containerId = undefined;
+        stream = open();
+        iter = stream[Symbol.asyncIterator]();
+        first = await iter.next();
+      }
+      const events = async function* () {
+        if (first.done) return;
+        yield first.value;
+        while (true) {
+          const n = await iter.next();
+          if (n.done) return;
+          yield n.value;
+        }
+      };
+      // A server-side step lands once: live when its block closes, and —
+      // when the stream had already been read past it (its snapshot gone
+      // by the time the loop caught up) — from the final message.
+      const recorded = new Set<string>();
+      // deno-lint-ignore no-explicit-any
+      const recordServerStep = async (block: any) => {
+        const id = typeof block?.id === "string" ? block.id : null;
+        if (id && recorded.has(id)) return;
+        if (id) recorded.add(id);
+        for (const line of webSteps([block])) {
+          await addStep(admin, run.id, "action", line, JSON.stringify({ input: block.input ?? {} }).slice(0, 2000));
+          toolEvents.push({ name: line, result: { ok: true } });
+        }
+      };
       let draftIdx: number | null = null;
       lastReplyIdx = null;
       let shown = "";
       let flushedAt = 0;
       let flushedLength = 0;
-      for await (const ev of stream) {
+      for await (const ev of events()) {
         // deno-lint-ignore no-explicit-any
         const e = ev as any;
+        // Anthropic's server-side steps (web search, page fetch, their
+        // filtering code, tool search) run inside this call: each lands as
+        // a step the moment its block closes — under the display line the
+        // panel's tool cards read back (copilotToolCards.ts) — and as a
+        // tool event of the kept message, so the trace says what was
+        // looked up while the answer is still being written.
+        if (e.type === "content_block_stop") {
+          // deno-lint-ignore no-explicit-any
+          const block = (stream.currentMessage?.content as any[] | undefined)?.[e.index];
+          if (block?.type === "server_tool_use") await recordServerStep(block);
+          continue;
+        }
         if (e.type !== "content_block_delta" || e.delta?.type !== "text_delta" || !e.delta.text) continue;
         shown += e.delta.text as string;
         const now = Date.now();
@@ -7156,6 +7239,11 @@ async function chat(a: ExecArgs, said: string): Promise<void> {
         flushedLength = shown.length;
       }
       const final = await stream.finalMessage();
+      // deno-lint-ignore no-explicit-any
+      for (const block of (final.content ?? []) as any[]) if (block?.type === "server_tool_use") await recordServerStep(block);
+      // deno-lint-ignore no-explicit-any
+      const usedContainer = (final as any).container?.id;
+      if (typeof usedContainer === "string") containerId = usedContainer;
       const blocks = (final.content ?? []) as unknown as { type: string; text?: string }[];
       const words = blocks.filter((b) => b.type === "text" && b.text?.trim()).map((b) => b.text!.trim()).join("\n\n");
       if (draftIdx !== null) {
@@ -7239,6 +7327,7 @@ async function chat(a: ExecArgs, said: string): Promise<void> {
         admin, run, pending: p, messages: state.messages, turns: state.turns, nudges: state.nudges,
         displays: displaysFor(p.calls),
         integrationId: turn.toolset?.tools.get(p.calls[0].name)?.integration.id ?? null,
+        keep: { context, ...(containerId ? { container: containerId } : {}) },
       });
       await updateCopilotSessionMessages(admin, sessionId, (messages) => [...messages,
         resumedAssistantMessage({

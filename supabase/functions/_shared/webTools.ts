@@ -22,9 +22,25 @@ export function webSteps(content: { type: string; name?: string; input?: unknown
     const input = (b.input && typeof b.input === "object" ? b.input : {}) as Record<string, unknown>;
     if (b.name === "web_search") return `Web 検索: ${String(input.query ?? "")}`;
     if (b.name === "web_fetch") return `Web ページ: ${String(input.url ?? "")}`;
-    // The search tools filter their results with code under the hood.
-    if (b.name === "code_execution") return "検索結果を絞り込み";
+    // The code execution tool's sub-tools (code_execution_20260521): a
+    // command run in the sandbox, a file written or read there.
+    if (b.name === "bash_code_execution") return `コードを実行: ${String(input.command ?? "").split("\n")[0].slice(0, 160)}`;
+    if (b.name === "text_editor_code_execution") return `作業ファイル: ${String(input.path ?? "")}`;
+    // Code run in the sandbox: Clay's own, or the search tools filtering
+    // their results with code under the hood — the code says which.
+    if (b.name === "code_execution") {
+      const code = String(input.code ?? "").split("\n").find((l) => l.trim()) ?? "";
+      return code ? `コードを実行: ${code.trim().slice(0, 160)}` : "コードを実行";
+    }
     if (b.name === "tool_search_tool_bm25") return `道具を探す: ${String(input.query ?? "")}`;
     return `${b.name ?? "server tool"}`;
   });
 }
+
+/** Anthropic's code execution: a Python and Bash sandbox (pandas, numpy,
+ *  matplotlib, python-docx, python-pptx, openpyxl, pypdf, pillow …, no
+ *  internet) Clay computes, analyses and makes files in. With the
+ *  _20260209 web tools in the same request it costs nothing beyond tokens.
+ *  Files a command leaves in $OUTPUT_DIR come back as file ids. */
+export const CODE_EXECUTION_TOOL = { type: "code_execution_20260521", name: "code_execution" };
+

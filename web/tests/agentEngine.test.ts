@@ -56,6 +56,8 @@ function deps(model: ReturnType<typeof scripted>, over: Partial<Record<string, u
 const limits = (over = {}) => ({ maxTurnsThisCall: 10, maxTotalTurns: 50, deadline: Date.now() + 60_000, ...over });
 const fresh = () => ({ messages: [{ role: "user", content: "task" }] as { role: string; content: unknown }[], turns: 0, nudges: 0, revisions: 0 as number | undefined });
 
+const CODE_TOOL = (await import(new URL('../../supabase/functions/_shared/webTools.ts', import.meta.url).pathname) as unknown as { CODE_EXECUTION_TOOL: { type: string } }).CODE_EXECUTION_TOOL;
+
 describe('agent loop', () => {
   const finishTurn = (id: string) => ({ content: [toolUse(id, 'finish', { outcome: 'completed', summary: 's', message: 'm' })] });
 
@@ -572,14 +574,22 @@ describe('verifier', () => {
 describe('agent tools', () => {
   it('gives the web tools by model and logs each server-tool call', () => {
     expect(tools.webTools('claude-sonnet-5-5').map((t: { type: string }) => t.type)).toEqual(['web_search_20260209', 'web_fetch_20260209']);
-    expect(tools.webSteps([{ type: 'server_tool_use', name: 'code_execution', input: {} }])).toEqual(['検索結果を絞り込み']);
+    expect(tools.webSteps([{ type: 'server_tool_use', name: 'code_execution', input: {} }])).toEqual(['コードを実行']);
+    expect(tools.webSteps([{ type: 'server_tool_use', name: 'code_execution', input: { code: '\nimport pandas as pd\ndf = 1' } }])).toEqual(['コードを実行: import pandas as pd']);
     expect(tools.webTools('claude-haiku-5-5').map((t: { type: string }) => t.type)).toEqual(['web_search_20250305']);
     expect(tools.webSteps([
       { type: 'text', text: 'x' },
       { type: 'server_tool_use', name: 'web_search', input: { query: '古民家 東京' } },
       { type: 'server_tool_use', name: 'web_fetch', input: { url: 'https://example.com' } },
     ])).toEqual(['Web 検索: 古民家 東京', 'Web ページ: https://example.com']);
+    // Clay's own code execution: the sandbox's sub-tools read as what they did.
+    expect(CODE_TOOL.type).toBe('code_execution_20260521');
+    expect(tools.webSteps([
+      { type: 'server_tool_use', name: 'bash_code_execution', input: { command: 'python3 chart.py\nls' } },
+      { type: 'server_tool_use', name: 'text_editor_code_execution', input: { path: '/tmp/chart.py' } },
+    ])).toEqual(['コードを実行: python3 chart.py', '作業ファイル: /tmp/chart.py']);
   });
+
 
   it('offers the catalog\'s reads and writes, the Strategy and files included, never a delete', () => {
     const names = tools.baseAgentTools().map((t: { name: string }) => t.name);

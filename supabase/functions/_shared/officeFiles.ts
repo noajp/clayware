@@ -118,6 +118,29 @@ function wRun(text: string, look: Look): string {
     `${i ? "<w:r><w:br/></w:r>" : ""}${part ? `<w:r>${pr ? `<w:rPr>${pr}</w:rPr>` : ""}<w:t xml:space="preserve">${esc(part)}</w:t></w:r>` : ""}`).join("");
 }
 
+/** Pure. The plain text of inline nodes. */
+function inlineText(nodes: Inline[]): string {
+  return nodes.map((n) => (n.t === "text" || n.t === "code" ? n.v : inlineText(n.c))).join("");
+}
+
+/** Pure. Column widths sharing `total` by how much each column holds (East
+ *  Asian characters count twice), each at least half its even share and the
+ *  widest capped, so one long column cannot squeeze the rest to nothing. */
+export function columnWidths(rows: string[][], cols: number, total: number): number[] {
+  const len = (t: string) => [...t].reduce((n, ch) => n + (/[\u3000-\u9fff\uff00-\uffef]/.test(ch) ? 2 : 1), 0);
+  const need = Array.from({ length: cols }, (_, i) => {
+    let longest = 1;
+    for (const r of rows.slice(0, 200)) longest = Math.max(longest, Math.min(len(r[i] ?? ""), 60));
+    return longest;
+  });
+  const sum = need.reduce((a, b) => a + b, 0);
+  // Every column first gets half its even share; the other half of the
+  // width is shared by how much each holds.
+  const floor = total / cols / 2;
+  const rest = total - floor * cols;
+  return need.map((n) => Math.floor(floor + (n / sum) * rest));
+}
+
 class DocWriter {
   links: string[] = [];
   numbered = 0;
@@ -159,15 +182,18 @@ class DocWriter {
   }
 
   table(head: Inline[][], rows: Inline[][][]) {
-    const cols = Math.max(head.length, ...rows.map((r) => r.length), 1);
-    // Columns share the text width (A4 less 25 mm margins = 9070 twips).
-    const w = Math.floor(9070 / cols);
+    let cols = Math.max(head.length, 1);
+    for (const r of rows) if (r.length > cols) cols = r.length;
+    // Columns share the text width (A4 less 25 mm margins = 9070 twips) by
+    // how much they hold — a name column is not squeezed to a number's width.
+    const widths = columnWidths([head, ...rows].map((r) => r.map((c) => inlineText(c))), cols, 9070);
+    const w = (i: number) => widths[i];
     const row = (cells: Inline[][], header: boolean) => `<w:tr>${header ? '<w:trPr><w:tblHeader/></w:trPr>' : ""}${
-      Array.from({ length: cols }, (_, i) => `<w:tc><w:tcPr><w:tcW w:w="${w}" w:type="dxa"/>${header ? '<w:shd w:val="clear" w:color="auto" w:fill="F2F2F2"/>' : ""}</w:tcPr>${
+      Array.from({ length: cols }, (_, i) => `<w:tc><w:tcPr><w:tcW w:w="${w(i)}" w:type="dxa"/>${header ? '<w:shd w:val="clear" w:color="auto" w:fill="F2F2F2"/>' : ""}</w:tcPr>${
         this.para(this.inline(cells[i] ?? [], header ? { b: true } : {}))}</w:tc>`).join("")}</w:tr>`;
     const border = (side: string) => `<w:${side} w:val="single" w:sz="4" w:space="0" w:color="BFBFBF"/>`;
-    this.out.push(`<w:tbl><w:tblPr><w:tblW w:w="${w * cols}" w:type="dxa"/><w:tblBorders>${["top", "left", "bottom", "right", "insideH", "insideV"].map(border).join("")}</w:tblBorders><w:tblCellMar><w:left w:w="100" w:type="dxa"/><w:right w:w="100" w:type="dxa"/></w:tblCellMar></w:tblPr>`
-      + `<w:tblGrid>${Array.from({ length: cols }, () => `<w:gridCol w:w="${w}"/>`).join("")}</w:tblGrid>${head.length ? row(head, true) : ""}${rows.map((r) => row(r, false)).join("")}</w:tbl>`);
+    this.out.push(`<w:tbl><w:tblPr><w:tblW w:w="${widths.reduce((a, b) => a + b, 0)}" w:type="dxa"/><w:tblBorders>${["top", "left", "bottom", "right", "insideH", "insideV"].map(border).join("")}</w:tblBorders><w:tblCellMar><w:left w:w="100" w:type="dxa"/><w:right w:w="100" w:type="dxa"/></w:tblCellMar></w:tblPr>`
+      + `<w:tblGrid>${widths.map((cw) => `<w:gridCol w:w="${cw}"/>`).join("")}</w:tblGrid>${head.length ? row(head, true) : ""}${rows.map((r) => row(r, false)).join("")}</w:tbl>`);
     // Word needs a paragraph between a table and whatever follows it.
     this.out.push("<w:p/>");
   }

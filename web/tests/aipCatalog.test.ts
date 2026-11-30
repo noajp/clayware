@@ -23,6 +23,18 @@ describe('the tool catalog', () => {
     }
   });
 
+  it('lets the panel read and change Tables, and the other entries only read them', () => {
+    const table = catalog.catalogTool('tableData');
+    expect(table?.area).toBe('table');
+    expect(catalog.decideCall('panel', table, { action: 'create', entity: 'row' })).toBe('allow');
+    expect(catalog.decideCall('panel', table, { action: 'list', entity: 'table' })).toBe('allow');
+    for (const entry of ['element', 'conversation'] as const) {
+      expect(catalog.decideCall(entry, table, { action: 'list', entity: 'row' }), entry).toBe('allow');
+      expect(catalog.decideCall(entry, table, { action: 'update', entity: 'cell' }), entry).toBe('deny');
+      expect(catalog.decideCall(entry, table, { action: 'delete', entity: 'row' }), entry).toBe('deny');
+    }
+  });
+
   it('keeps each entry inside its permission', () => {
     const offered = (entry: string) => catalog.toolsFor(entry) as T[];
     // Tools that only delete are never offered where deletes are not allowed.

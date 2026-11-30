@@ -25,6 +25,9 @@ const ACCEPTED = new Set(["image/png", "image/jpeg", "image/gif", "image/webp"])
 export const IMAGES_NOT_PASSED = (n: number) =>
   `（画像 ${n} 枚は、このモデルには渡せませんでした。画像の中身は見ていません。中身について答えるときは、見ていないことを伝えてください。）`;
 
+export const ATTACHED_IMAGE_PLACEHOLDER = (mediaType: string) =>
+  `[添付された画像 ${mediaType} — この発言のときに見たもの。経過の保存では外しました]`;
+
 export const IMAGE_PLACEHOLDER = (mediaType: string) =>
   `[画像 ${mediaType} — 経過の保存では外しました。もう一度見るには readFile を呼んでください]`;
 
@@ -80,6 +83,13 @@ export function stripToolResultImages(messages: Msg[]): Msg[] {
     if (m.role !== "user" || !Array.isArray(m.content)) return m;
     let changed = false;
     const content = m.content.map((b) => {
+      // A picture a person attached was seen in its own turn; kept, it
+      // would ride every later call (and the row) as base64.
+      if (b.type === "image") {
+        changed = true;
+        const media = (b as { source?: { media_type?: unknown } }).source?.media_type;
+        return { type: "text", text: ATTACHED_IMAGE_PLACEHOLDER(typeof media === "string" ? media : "image") };
+      }
       if (b.type !== "tool_result") return b;
       const next = withoutImages(b);
       if (next !== b) changed = true;

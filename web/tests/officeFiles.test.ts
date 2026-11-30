@@ -22,6 +22,7 @@ const office = await import(/* @vite-ignore */ SHARED + 'officeFiles.ts') as unk
   writePptx: (slides: Record<string, unknown>[], opts?: { cover?: { title: string; subtitle?: string } }) => Uint8Array;
   writeXlsx: (sheets: { name: string; columns: string[]; rows: (string | number | boolean | null)[][] }[]) => Uint8Array;
   excelDay: (v: string) => number | null;
+  columnWidths: (rows: string[][], cols: number, total: number) => number[];
   columnName: (i: number) => string;
 };
 const files = await import(/* @vite-ignore */ SHARED + 'fileTools.ts') as unknown as {
@@ -56,6 +57,15 @@ describe('writeDocx', () => {
     expect(paras.some((p) => text(p).includes('<b>&</b>'))).toBe(true);
     expect(layout.blocks.some((b) => b.kind === 'table')).toBe(true);
     expect(paras.some((p) => text(p).includes('☑ 済み'))).toBe(true);
+  });
+});
+
+describe('columnWidths', () => {
+  it('gives a long-named column more room than a number column, and never squeezes one below half its share', () => {
+    const w = office.columnWidths([['Object', '完了'], ['オンボーディング改善', '3'], ['休眠顧客フォロー', '1']], 2, 9000);
+    expect(w[0]).toBeGreaterThan(w[1]);
+    expect(w[1]).toBeGreaterThanOrEqual(Math.floor(9000 / 2 / 2) - 1);
+    expect(w.reduce((a, b) => a + b, 0)).toBeLessThanOrEqual(9000);
   });
 });
 
