@@ -6570,6 +6570,118 @@ export type Database = {
           },
         ]
       }
+      sustainment_intake_seen: {
+        Row: {
+          activity_space_id: string
+          created_at: string
+          detail: string | null
+          outcome: string
+          record_ids: string[]
+          ref: string
+          trigger_id: string
+        }
+        Insert: {
+          activity_space_id: string
+          created_at?: string
+          detail?: string | null
+          outcome: string
+          record_ids?: string[]
+          ref: string
+          trigger_id: string
+        }
+        Update: {
+          activity_space_id?: string
+          created_at?: string
+          detail?: string | null
+          outcome?: string
+          record_ids?: string[]
+          ref?: string
+          trigger_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "sustainment_intake_seen_trigger_id_fkey"
+            columns: ["trigger_id"]
+            isOneToOne: false
+            referencedRelation: "sustainment_intake_triggers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      sustainment_intake_triggers: {
+        Row: {
+          activity_space_id: string
+          calls: number
+          calls_since: string | null
+          config: Json
+          created_at: string
+          cursor_at: string
+          enabled: boolean
+          function_id: string
+          id: string
+          intake_key: string
+          kind: string
+          last_error: string | null
+          last_error_at: string | null
+          last_run_at: string | null
+          next_at: string | null
+          owner_id: string | null
+          retired_token: boolean
+          token_hash: string | null
+          updated_at: string
+        }
+        Insert: {
+          activity_space_id: string
+          calls?: number
+          calls_since?: string | null
+          config?: Json
+          created_at?: string
+          cursor_at?: string
+          enabled?: boolean
+          function_id: string
+          id?: string
+          intake_key: string
+          kind: string
+          last_error?: string | null
+          last_error_at?: string | null
+          last_run_at?: string | null
+          next_at?: string | null
+          owner_id?: string | null
+          retired_token?: boolean
+          token_hash?: string | null
+          updated_at?: string
+        }
+        Update: {
+          activity_space_id?: string
+          calls?: number
+          calls_since?: string | null
+          config?: Json
+          created_at?: string
+          cursor_at?: string
+          enabled?: boolean
+          function_id?: string
+          id?: string
+          intake_key?: string
+          kind?: string
+          last_error?: string | null
+          last_error_at?: string | null
+          last_run_at?: string | null
+          next_at?: string | null
+          owner_id?: string | null
+          retired_token?: boolean
+          token_hash?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "sustainment_intake_triggers_function_id_fkey"
+            columns: ["function_id"]
+            isOneToOne: false
+            referencedRelation: "sustainment_functions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       sustainment_records: {
         Row: {
           action: string
@@ -7916,6 +8028,10 @@ export type Database = {
       accept_asset: { Args: { p_asset_id: string }; Returns: undefined }
       append_sustainment_records: {
         Args: { p_after_seq?: number; p_agent?: string; p_function_id: string; p_records: Json }
+        Returns: Json
+      }
+      issue_sustainment_intake_token: {
+        Args: { p_function_id: string; p_intake: string }
         Returns: Json
       }
       activate_integration_draft: { Args: { p_draft_id: string }; Returns: string }

@@ -13,6 +13,7 @@ import type { Sustainment, SustainmentFunction } from '@/types/database';
 import { FunctionStatusMark } from '../FunctionPage';
 import { whoLine } from '../FunctionRecords';
 import { NewFunctionFlow, NewSustainmentFlow } from './ConsoleFlows';
+import { IntakeEditor } from './IntakeEditor';
 
 // The Sustainment console (PRODUCT.md §9.8): the one place a Sustainment is
 // made and grown, opened from the rail's "+". On top, the Sustainment being
@@ -26,7 +27,11 @@ import { NewFunctionFlow, NewSustainmentFlow } from './ConsoleFlows';
 type Part = 'functions' | 'types' | 'norms' | 'intakes' | 'approvals';
 const COMING = ['Matches', 'Operations', 'Projections', 'Closing', 'History and provenance', 'Permissions'] as const;
 
-type Mode = { kind: 'view' } | { kind: 'new-sustainment' } | { kind: 'new-function' };
+/** An intake open in its editor: `key` null while it is being added;
+ *  `session` stays while it is open, so saving a new one (which gives it
+ *  its key) keeps the editor and what it says. */
+type Mode = { kind: 'view' } | { kind: 'new-sustainment' } | { kind: 'new-function' }
+  | { kind: 'intake'; functionId: string; key: string | null; session: number };
 
 interface FnDef { fn: SustainmentFunction; def: FunctionDefinition }
 
@@ -84,14 +89,24 @@ export function SustainmentConsole({ sustainmentId, startAdding = false, onStart
         onCreated={(row) => onOpenFunction(sustainment.id, row.id)}
         onCancel={() => setMode({ kind: 'view' })} />
     );
+  } else if (mode.kind === 'intake') {
+    const toList = () => { setMode({ kind: 'view' }); setPart('intakes'); };
+    body = (
+      <IntakeEditor key={mode.session} defs={defs} functionId={mode.functionId} intakeKey={mode.key}
+        onSave={async (id, definition) => { await functions.updateFunction({ id, patch: { definition } }); }}
+        onStatus={async (id, status) => { await functions.updateFunction({ id, patch: { status } }); }}
+        onSaved={(id, key) => (key === null ? toList() : setMode({ ...mode, functionId: id, key }))}
+        onBack={toList} onOpenFunction={(fn) => onOpenFunction(sustainment.id, fn.id)} />
+    );
   } else {
     const open = (fn: SustainmentFunction) => onOpenFunction(sustainment.id, fn.id);
+    const editIntake = (functionId: string, key: string | null) => setMode({ kind: 'intake', functionId, key, session: Date.now() });
     body = functions.error ? (
       <p role="alert" className="text-[13px] text-[var(--status-danger)]">{t('Could not load the functions. Try again.')}</p>
     ) : functions.loading ? null : part === 'functions' ? (
       <FunctionsPart defs={defs} onOpen={open} onAdd={() => setMode({ kind: 'new-function' })} />
     ) : (
-      <DefinitionsPart part={part} defs={defs} onOpen={open} />
+      <DefinitionsPart part={part} defs={defs} onOpen={open} onEditIntake={editIntake} />
     );
   }
 
@@ -106,7 +121,7 @@ export function SustainmentConsole({ sustainmentId, startAdding = false, onStart
           <nav aria-label={t('Parts of the vessel')}
             className="flex shrink-0 gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden border-b border-[var(--border-subtle)] px-4 py-2 md:w-[208px] md:flex-col md:gap-0.5 md:overflow-visible md:border-b-0 md:border-r md:px-3 md:py-4">
             {parts.map((p) => {
-              const on = !making && mode.kind === 'view' && part === p.id;
+              const on = !making && (mode.kind === 'view' || mode.kind === 'intake') && part === p.id;
               return (
                 <button key={p.id} type="button" disabled={making || !sustainment} aria-current={on ? 'page' : undefined}
                   onClick={() => { setMode({ kind: 'view' }); setPart(p.id); }}
@@ -229,8 +244,17 @@ const PART_TEXT: Record<Exclude<Part, 'functions'>, { title: string; hint: strin
   approvals: { title: 'Approvals', hint: 'Who confirms each kind of record, step by step', empty: 'No approvals defined yet.' },
 };
 
+/** What starts an intake, in the words its editor uses. */
+const TRIGGER_LABEL: Record<string, string> = { mail: 'A mail arrives', webhook: 'An outside system sends them', schedule: 'At set times' };
+
 /** One part's definitions across the Sustainment's functions, one row each. */
-function DefinitionsPart({ part, defs, onOpen }: { part: Exclude<Part, 'functions'>; defs: FnDef[]; onOpen: (fn: SustainmentFunction) => void }) {
+function DefinitionsPart({ part, defs, onOpen, onEditIntake }: {
+  part: Exclude<Part, 'functions'>;
+  defs: FnDef[];
+  onOpen: (fn: SustainmentFunction) => void;
+  /** Open an intake in its editor; key null adds one. */
+  onEditIntake: (functionId: string, key: string | null) => void;
+}) {
   const { t } = useI18n();
   const text = PART_TEXT[part];
   const rows = defs.flatMap(({ fn, def }) => {
@@ -238,13 +262,20 @@ function DefinitionsPart({ part, defs, onOpen }: { part: Exclude<Part, 'function
     if (part === 'types') return def.types.map((x) => ({ fn, key: x.key, name: x.label || x.key, detail: `${x.kind} · ${x.fields.map((f) => f.label || f.key).join(', ')}` }));
     if (part === 'norms') return def.norms.map((x) => ({ fn, key: x.key, name: x.label || x.key, detail: [x.on ? typeLabel(x.on) : null, x.expr ?? null].filter(Boolean).join(' · ') }));
     if (part === 'intakes') return def.intakes.map((x) => ({ fn, key: x.key, name: x.label || x.key,
-      detail: [typeLabel(x.type), x.reads === 'file' ? t('Reads a file') : t('Reads rows'), x.trigger ? t('Starts on {on}', { on: x.trigger.on }) : null].filter(Boolean).join(' · ') }));
+      detail: [typeLabel(x.type), x.reads === 'file' ? t('Reads a file') : t('Reads rows'), x.trigger ? (TRIGGER_LABEL[x.trigger.on] ? t(TRIGGER_LABEL[x.trigger.on]) : t('Starts on {on}', { on: x.trigger.on })) : null].filter(Boolean).join(' · ') }));
     return def.approvals.map((x) => ({ fn, key: x.key, name: x.label || typeLabel(x.type),
       detail: x.steps.map((st, i) => `${i + 1}. ${whoLine({ role: st.role ?? null, workers: st.workers?.length ?? 0, ai: !!st.ai }, t)}`).join(' → ') }));
   });
   return (
     <section aria-label={t(text.title)} className="max-w-5xl">
-      <PartHead title={t(text.title)} hint={t(text.hint)} />
+      <PartHead title={t(text.title)} hint={t(text.hint)}
+        action={part === 'intakes' && defs.length > 0 ? (
+          // A new intake goes into a draft when there is one.
+          <Button type="button" variant="secondary" size="sm"
+            onClick={() => onEditIntake((defs.find((d) => d.fn.status === 'draft') ?? defs[0]).fn.id, null)}>
+            <Plus size={13} />{t('Add an intake')}
+          </Button>
+        ) : undefined} />
       {rows.length === 0 ? (
         <p className="text-[13px] text-muted-foreground">{t(text.empty)}</p>
       ) : (
@@ -260,7 +291,12 @@ function DefinitionsPart({ part, defs, onOpen }: { part: Exclude<Part, 'function
             {rows.map((r) => (
               <tr key={`${r.fn.id}:${r.key}`}>
                 <td className="py-2 pl-2 pr-3 align-top">
-                  <span className="block truncate font-medium text-foreground" title={r.name}>{r.name}</span>
+                  {part === 'intakes' ? (
+                    <button type="button" onClick={() => onEditIntake(r.fn.id, r.key)} title={r.name}
+                      className="block max-w-full truncate rounded-sm text-left font-medium text-foreground outline-none hover:underline focus-visible:bg-[var(--surface-strong)]">
+                      {r.name}
+                    </button>
+                  ) : <span className="block truncate font-medium text-foreground" title={r.name}>{r.name}</span>}
                   <span className="block truncate font-mono text-[11px] text-muted-foreground">{r.key}</span>
                 </td>
                 <td className="py-2 pr-3 align-top text-muted-foreground"><span className="line-clamp-2 break-words">{r.detail}</span></td>
