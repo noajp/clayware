@@ -2,7 +2,7 @@ import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { errorMessage, type BoardActor, type ToolDef, type ToolResult } from "./boardTools.ts";
 import {
   approvalOf, approvalRoute, claimReadsRecords, evaluateNorms, isMatchSide, keptToView, matchProblems, projectMatches, quantityUnit, readDefinition, referenceProblems, rulesReadRecords,
-  sideProblems, totalsOf, unitColumnOf, viewRows,
+  sameStored, sideProblems, totalsOf, unitColumnOf, viewRows,
   type ApprovalRoute, type ClaimProblem, type FieldDef, type FunctionDefinition, type IntakeDef, type NormContext, type NormOutcome, type TypeDef, type ViewOptions, type ViewRecord, type ViewResult,
 } from "./sustainmentDefinition.ts";
 
@@ -305,6 +305,146 @@ export function intakeRecords(
     });
   });
   return { records, rows: count, errors };
+}
+
+/** A row the ledger already had under its key, sent again with other values. */
+export interface ChangedRow {
+  /** Which row of the source (blank ones left out), from 1. */
+  row: number;
+  rowKey: string;
+  /** The record standing for the row when it came in again. */
+  id: string;
+  /** The fields the intake reads whose values differ. */
+  differences: { field: string; was: unknown; now: unknown }[];
+  /** With on_change restate: the correction went in (its new claim's row key). */
+  restatedAs?: string;
+  /** With on_change restate: why the row was not corrected. */
+  refused?: string;
+}
+
+/** Stable JSON: object keys sorted, so `{amount, currency}` compares as a value. */
+function canonical(v: unknown): string {
+  if (v === undefined) return "null";
+  if (Array.isArray(v)) return `[${v.map(canonical).join(",")}]`;
+  if (v && typeof v === "object") {
+    return `{${Object.keys(v as Record<string, unknown>).sort().map((k) => `${JSON.stringify(k)}:${canonical((v as Record<string, unknown>)[k])}`).join(",")}}`;
+  }
+  return JSON.stringify(v);
+}
+
+/** Two values of one field are the same value: a number written another
+ *  way (`100000` and `100000.00`) is; an empty one is the same only as an
+ *  empty one. */
+function sameValue(field: FieldDef | undefined, a: unknown, b: unknown): boolean {
+  if (a === undefined || a === null || b === undefined || b === null) return (a ?? null) === (b ?? null);
+  if (field && (field.type === "money" || field.type === "quantity" || field.type === "number") && sameStored(field, a, b)) return true;
+  return canonical(a) === canonical(b);
+}
+
+/** A correction's row key: the row's key and its version (the row as first
+ *  taken in is version 1). A row's own key ends in `#n`, never `@n`. */
+const VERSION = /^(.*#\d+)@(\d+)$/;
+export const restatedRowKey = (rowKey: string, version: number): string => `${rowKey}@${version}`;
+
+/** Pure. The closed period of `closings` a record of `type` on `day` falls in. */
+function closedOn(closings: readonly Pick<ClosingRow, "closing_key" | "period_from" | "period_to" | "types">[], type: string, day: string) {
+  return closings.find((c) => c.types.includes(type) && c.period_from <= day && day <= c.period_to);
+}
+
+/**
+ * Pure. An intake's rows read against the ledger (`ledger`: the function's
+ * records, in order): a row whose key the intake already took in, with the
+ * fields it reads now holding other values than the intake last sent for
+ * that row (its highest version), was sent again corrected — a person's
+ * correction since is not a change of the source. Each such row is named
+ * with its differences. With the intake's on_change `restate`, it becomes a
+ * correction of the record standing for the row (followed through its
+ * corrections and restatements) — its reversal and the row's values as a new claim from the intake
+ * restating it, under the row's key and its next version — unless the
+ * standing record or the new one falls in a closed period, which is named
+ * instead. Every other row stays as it was: a new one goes in, one the
+ * ledger has with the same values is skipped by the append.
+ */
+export function intakeChanges(
+  def: FunctionDefinition, intakeKey: string, records: readonly NewRecord[], ledger: readonly LedgerRow[],
+  closings: readonly Pick<ClosingRow, "closing_key" | "period_from" | "period_to" | "types">[] = [], opts: { note?: string; now?: Date } = {},
+): { records: NewRecord[]; changed: ChangedRow[] } {
+  const intake = def.intakes.find((i) => i.key === intakeKey);
+  const type = intake ? def.types.find((t) => t.key === intake.type) : undefined;
+  if (!intake || !type) return { records: [...records], changed: [] };
+  const read = Object.keys(intake.columns).filter((k) => unitColumnOf(k) === null);
+  const originals = new Map<string, LedgerRow>();
+  const versions = new Map<string, number>();
+  /** What the intake itself last sent for each row: its highest version. */
+  const lastSent = new Map<string, LedgerRow>();
+  for (const r of ledger) {
+    if (r.source !== "intake" || r.intake_key !== intake.key || r.action !== "assert" || !r.row_key) continue;
+    const v = VERSION.exec(r.row_key);
+    const base = v ? v[1] : r.row_key;
+    const version = v ? Number(v[2]) : 1;
+    if (version >= (versions.get(base) ?? 0)) { versions.set(base, version); lastSent.set(base, r); }
+    if (!v) originals.set(r.row_key, r);
+  }
+  if (!originals.size) return { records: [...records], changed: [] };
+  const lookup = ledgerLookup(ledger);
+  const byId = new Map(ledger.map((r) => [r.id, r]));
+  const today = (opts.now ?? new Date()).toISOString().slice(0, 10);
+  const out: NewRecord[] = [];
+  const changed: ChangedRow[] = [];
+  records.forEach((rec, i) => {
+    const original = rec.row_key ? originals.get(rec.row_key) : undefined;
+    // The row's line ended (reversed with nothing after it): left as it is.
+    const standing = original ? lookup.record?.(original.id) : null;
+    const standingRow = standing ? byId.get(standing.id) : undefined;
+    if (!rec.row_key || !standing || !standingRow) { out.push(rec); return; }
+    // Whether the source changed the row is read against what the intake
+    // last sent for it, not the record standing now: a person's correction
+    // since is not undone by the same file coming in again. The correction
+    // itself is made over the standing record.
+    const sent = lastSent.get(rec.row_key) ?? original!;
+    // A reference is read as a name, as the rules will read it.
+    const resolved = resolveReferences(def, type, rec.fields ?? {}, lookup);
+    const now = resolved.errors.length ? rec.fields ?? {} : resolved.fields;
+    const was = sent.fields ?? {};
+    const derived = new Set(
+      ((sent.evidence as { norms?: { derived?: { field?: unknown }[] } } | null | undefined)?.norms?.derived ?? [])
+        .map((d) => d?.field).filter((f): f is string => typeof f === "string"),
+    );
+    const differences = read
+      // A field the row leaves empty that a rule filled is not a difference.
+      .filter((k) => !(now[k] === undefined && derived.has(k)))
+      .filter((k) => !sameValue(type.fields.find((f) => f.key === k), was[k], now[k]))
+      .map((k) => ({ field: k, was: was[k] ?? null, now: now[k] ?? null }));
+    if (!differences.length) { out.push(rec); return; }
+    const entry: ChangedRow = { row: i + 1, rowKey: rec.row_key, id: standing.id, differences };
+    changed.push(entry);
+    if (intake.on_change !== "restate") { out.push(rec); return; }
+    const wasDay = standingRow.occurred_on ?? standingRow.recorded_at.slice(0, 10);
+    const closed = closedOn(closings, type.key, wasDay) ?? closedOn(closings, type.key, rec.occurred_on ?? today);
+    if (closed) {
+      entry.refused = `${closed.period_from}〜${closed.period_to}（締め「${closed.closing_key}」）は閉じているため、訂正していません。閉じた後に分かった変更は、開いている期間の日を起きた日にした記録として入れてください`;
+      out.push(rec);
+      return;
+    }
+    const version = (versions.get(rec.row_key) ?? 1) + 1;
+    versions.set(rec.row_key, version);
+    const rowKey = restatedRowKey(rec.row_key, version);
+    entry.restatedAs = rowKey;
+    // The row's values over the standing record's: a field the row now
+    // leaves empty is cleared, one the intake does not read stays.
+    const given: Record<string, unknown> = Object.fromEntries(read.map((k) => [k, rec.fields?.[k] ?? null]));
+    const fields = Object.fromEntries(Object.entries(correctedFields(standingRow, given)).filter(([, v]) => v !== null && v !== undefined));
+    const note = opts.note ?? rec.note;
+    out.push(
+      // Marked as a correction's: the new claim waits in the approval in turn.
+      { action: "reverse", source: AS_AI, target_id: standing.id, evidence: { corrects: true, intake: { key: intake.key, row_key: rowKey } }, ...(note ? { note } : {}) },
+      {
+        action: "assert", source: "intake", type_key: type.key, fields, target_id: standing.id,
+        intake_key: intake.key, row_key: rowKey, occurred_on: rec.occurred_on ?? null, ...(note ? { note } : {}),
+      },
+    );
+  });
+  return { records: out, changed };
 }
 
 // ── A claim stated in a call ────────────────────────────────────────────────
@@ -774,9 +914,15 @@ export function ruleIntake(def: FunctionDefinition, records: NewRecord[], lookup
   const alongside = lookup.records
     ? fresh.filter((o) => o.rec.type_key).map((o) => ({ type: o.rec.type_key!, id: `row:${o.i + 1}`, get fields() { return o.rec.fields ?? {}; } }))
     : [];
-  const around = (self: string): Lookup => (lookup.records ? lookupAround(lookup, { alongside, self }) : lookup);
+  // The rows' corrections (intakeChanges) leave the records they restate
+  // behind, for every row's rules: the new claims stand in their place.
+  const leaving = new Set(fresh.flatMap(({ rec }) => (rec.action === "assert" && rec.target_id ? [rec.target_id] : [])));
+  const without: Lookup = leaving.size && lookup.records
+    ? { record: lookup.record, records: (t) => lookup.records!(t).filter((r) => !leaving.has(r.id)) }
+    : lookup;
+  const around = (self: string, restates?: string): Lookup => (without.records ? lookupAround(without, { alongside, self, restates }) : without);
   for (const { rec, i } of fresh) {
-    const type = def.types.find((t) => t.key === rec.type_key);
+    const type = rec.action === "assert" ? def.types.find((t) => t.key === rec.type_key) : undefined;
     if (!type) continue;
     // A reference read from a column names its record; it is tied to it
     // before the rules read it.
@@ -786,8 +932,8 @@ export function ruleIntake(def: FunctionDefinition, records: NewRecord[], lookup
       continue;
     }
     rec.fields = resolved.fields;
-    const ruled = applyRules(def, type, rec.fields, recordDay(rec.occurred_on, now), around(`row:${i + 1}`));
-    for (const p of claimProblems(def, type.key, ruled.fields, around(`row:${i + 1}`))) refused.push(`取り込んだ ${i + 1} 件目：${p}`);
+    const ruled = applyRules(def, type, rec.fields, recordDay(rec.occurred_on, now), around(`row:${i + 1}`, rec.target_id));
+    for (const p of claimProblems(def, type.key, ruled.fields, around(`row:${i + 1}`, rec.target_id), rec.target_id)) refused.push(`取り込んだ ${i + 1} 件目：${p}`);
     if (ruled.route) {
       rec.route = ruled.route.steps;
       rec.evidence = { ...(rec.evidence ?? {}), route: ruled.route };
@@ -814,9 +960,10 @@ async function ingestRules(
   const types = new Set(records.map((r) => r.type_key ?? ""));
   const ruled = def.norms.some((n) => n.on !== undefined && types.has(n.on) && n.expr !== undefined)
     || [...types].some((t) => approvalOf(def, t)?.steps.some((s) => s.when !== undefined));
-  if (!ruled && ![...types].some((t) => claimReadsRecords(def, t))) return { refused: [], norms: undefined };
+  const restating = records.some((r) => r.action === "assert" && r.target_id);
+  if (!ruled && ![...types].some((t) => claimReadsRecords(def, t) || (restating && isMatchSide(def, t)))) return { refused: [], norms: undefined };
   const present = new Set<string>();
-  for (const intake of new Set(records.map((r) => r.intake_key ?? ""))) {
+  for (const intake of new Set(records.flatMap((r) => (r.intake_key ? [r.intake_key] : [])))) {
     for (let from = 0; ; ) {
       const { data, error } = await db.from("sustainment_records").select("row_key")
         .eq("function_id", functionId).eq("intake_key", intake).order("seq", { ascending: true }).range(from, from + 999);
@@ -827,8 +974,34 @@ async function ingestRules(
       from += rows.length;
     }
   }
-  const read = await lookupFor(db, functionId, def, types);
+  const read = await lookupFor(db, functionId, def, types, restating);
   return { ...ruleIntake(def, records, read.lookup, present), ...(read.after === undefined ? {} : { after: read.after }) };
+}
+
+/** How many changed rows an intake's answer lists. */
+const MAX_CHANGED = 50;
+
+/** intakeChanges with what it reads: the ledger and the closed periods,
+ *  read only when a row's key is already in, with the seq of the last
+ *  record read (the append refuses when one came in since). */
+async function changesAgainstLedger(
+  db: SupabaseClient, functionId: string, def: FunctionDefinition, intakeKey: string, records: NewRecord[], note?: string,
+): Promise<{ records: NewRecord[]; changed: ChangedRow[]; after?: number }> {
+  const keys = new Set(records.flatMap((r) => (r.row_key ? [r.row_key] : [])));
+  let seen = false;
+  for (let from = 0; !seen; ) {
+    const { data, error } = await db.from("sustainment_records").select("row_key")
+      .eq("function_id", functionId).eq("intake_key", intakeKey).eq("source", "intake").order("seq", { ascending: true }).range(from, from + 999);
+    if (error) throw error;
+    const rows = (data ?? []) as { row_key: string | null }[];
+    seen = rows.some((r) => r.row_key !== null && keys.has(r.row_key));
+    if (rows.length < 1000) break;
+    from += rows.length;
+  }
+  if (!seen) return { records, changed: [] };
+  const ledger = await readAllRows(db, functionId);
+  const out = intakeChanges(def, intakeKey, records, ledger, await readClosings(db, functionId), { note });
+  return { ...out, after: ledger.length ? ledger[ledger.length - 1].seq : 0 };
 }
 
 /** Pure. The fields a correction starts from: the original's, without the
@@ -1317,7 +1490,7 @@ export const LEDGER_READ_TOOLS: ToolDef[] = [
 export const LEDGER_WRITE_TOOLS: ToolDef[] = [
   {
     name: "ingestSustainmentRecords",
-    description: "明細などを、機能の定義書の取り込み口（intakes）で読み替えて、行ごとに主張として台帳に入れる。列の読み替え・金額の通貨・小数点・日付の書式・行を見分ける項目（row_key）は取り込み口の宣言に従う。同じ行（取り込み口・row_key の値・同じ値の何番目か）がすでにあれば入れないので、同じ CSV を二度入れても増えない。読めない行が一つでもあれば何も入れず、行と理由を返す。各行には型の規範を、その行の起きた日（なければ今日）に有効な版で当てる（assertSustainmentRecord と同じ）。refuse の規範に反する行が一つでもあれば何も入れない。答えの norms は、埋めた項目と守った規範の数、反した規範と計算できなかった規範（何件目か）。機能は公開済みであること。",
+    description: "明細などを、機能の定義書の取り込み口（intakes）で読み替えて、行ごとに主張として台帳に入れる。列の読み替え・金額の通貨・小数点・日付の書式・行を見分ける項目（row_key）は取り込み口の宣言に従う。同じ行（取り込み口・row_key の値・同じ値の何番目か）がすでにあれば入れないので、同じ CSV を二度入れても増えない（skipped）。同じ行で、取り込み口が読む項目の値が、取り込み口がその行に前に送った値と違う行（書き方だけ違う同じ数は同じ）は、元の仕組みが出し直した行として答えの changed（何行目・行の鍵・今の記録の id・違った項目の前と後）に並ぶ。人が後から直した記録は、同じ CSV をもう一度入れても戻らない。取り込み口の on_change が restate なら、その行は今の記録（訂正・言い直しを辿った先）の訂正（打ち消しと、取り込み口からの言い直しの主張。行の鍵に版 @2・@3… を付ける）として入り（restated、changed の restatedAs）、今の記録か新しい主張の日が閉じた期間に入る行は訂正せず changed の refused に理由を返す。skip（既定）なら入れない。読めない行が一つでもあれば何も入れず、行と理由を返す。各行には型の規範を、その行の起きた日（なければ今日）に有効な版で当てる（assertSustainmentRecord と同じ）。refuse の規範に反する行が一つでもあれば何も入れない。答えの norms は、埋めた項目と守った規範の数、反した規範と計算できなかった規範（何件目か）。機能は公開済みであること。",
     input_schema: {
       type: "object",
       properties: {
@@ -1696,19 +1869,34 @@ async function runLedgerToolOnce(db: SupabaseClient, name: string, input: Record
           return { ok: false, error: `読めない行があるため、何も取り込んでいません。\n${shown.map((e) => `- ${e}`).join("\n")}${more > 0 ? `\nほか ${more} 件` : ""}` };
         }
         if (!result.records.length) return { ok: true, data: { rows: 0, inserted: 0, skipped: 0 } };
+        // Rows the intake took in before, sent again with other values.
+        const again = await changesAgainstLedger(db, functionId, fn.definition, input.intake.trim(), result.records, noteArg(input.note));
+        result.records = again.records;
         const ruled = await ingestRules(db, functionId, fn.definition, result.records);
         if (ruled.refused.length) {
           const shownRefusals = ruled.refused.slice(0, MAX_ERRORS);
           const more = ruled.refused.length - shownRefusals.length;
           return { ok: false, error: `規範・参照・対応に合わない行があるため、何も取り込んでいません。\n${shownRefusals.map((e) => `- ${e}`).join("\n")}${more > 0 ? `\nほか ${more} 件` : ""}` };
         }
-        const done = await appendRecords(db, functionId, result.records, actor, ruled.after);
+        // A restated row goes in as two records: the reversal and the new claim.
+        const restated = again.changed.filter((c) => c.restatedAs).length;
+        // What a correction was decided against still stands when it goes in;
+        // rows only skipped change nothing, so they need no such check.
+        const mine = restated ? again.after : undefined;
+        const after = mine === undefined ? ruled.after : ruled.after === undefined ? mine : Math.min(mine, ruled.after);
+        const done = await appendRecords(db, functionId, result.records, actor, after);
         if (!done.ok) return done;
-        const { inserted, skipped } = done.data as { inserted: number; skipped: number };
+        const { inserted: appended, skipped } = done.data as { inserted: number; skipped: number };
+        const inserted = appended - 2 * restated;
+        const changed = again.changed.slice(0, MAX_CHANGED);
         return {
           ok: true,
-          data: { intake: input.intake.trim(), rows: result.rows, inserted, skipped, ...(ruled.norms ? { norms: ruled.norms } : {}) },
-          meta: { rows: inserted },
+          data: {
+            intake: input.intake.trim(), rows: result.rows, inserted, restated, skipped,
+            ...(again.changed.length ? { changed, ...(again.changed.length > changed.length ? { changedMore: again.changed.length - changed.length } : {}) } : {}),
+            ...(ruled.norms ? { norms: ruled.norms } : {}),
+          },
+          meta: { rows: inserted + restated },
         };
       }
       case "assertSustainmentRecord": {

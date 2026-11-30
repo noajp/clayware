@@ -321,9 +321,10 @@ type Handled = { outcome: "inserted" | "skipped" | "failed" | "ignored"; recordI
 /** What the entry answered, as a handled outcome. */
 function outcomeOf(res: ToolResult): Handled {
   if (!res.ok) return { outcome: "failed", recordIds: [], detail: res.error.slice(0, 1000) };
-  const d = (res.data ?? {}) as { ids?: string[]; id?: string | null; inserted?: number };
+  const d = (res.data ?? {}) as { ids?: string[]; id?: string | null; inserted?: number; restated?: number };
   const ids = (d.ids ?? (d.id ? [d.id] : [])).filter((x) => typeof x === "string");
-  return { outcome: (d.inserted ?? 0) > 0 ? "inserted" : "skipped", recordIds: ids };
+  // A row sent again corrected and restated changed the ledger too.
+  return { outcome: (d.inserted ?? 0) + (d.restated ?? 0) > 0 ? "inserted" : "skipped", recordIds: ids };
 }
 
 /** One way of combining several parts of one mail into the mail's outcome. */
