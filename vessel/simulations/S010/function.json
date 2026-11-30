@@ -1,0 +1,1225 @@
+{
+  "contract": "sustainment/v0",
+  "intent": "【架空】Wattlegrove Interiors の Commercial Manager・Director・Project Manager・Bookkeeper が、下請けの契約の内訳と出来高の累計から毎月の出来高の請求を作り、保留金を上限まで差し引いて PC と DLP の終わりに解放し、支払いの通知と期日を営業日で追い、銀行の入金を請求に当て、請求と保留金の一覧を出すために使う",
+  "sections": {
+    "things": [
+      "元請け（短縮名・銀行の明細に出る名前）",
+      "現場（P-301・P-287）"
+    ],
+    "commitments": [
+      "契約の内訳の行（元の行と、承認された Variation の行）",
+      "Variation（出した額）",
+      "出来高の請求と保留金の解放の請求（請求番号 P<現場>-PCnn・RRnn）",
+      "請求の行（内訳の行ごとのその月の分）"
+    ],
+    "facts": [
+      "出来高の累計の %（Project Manager）",
+      "送付",
+      "支払いの通知（Payment Schedule）",
+      "銀行の入金",
+      "合わない入金の当てはめ（Bookkeeper）",
+      "PC の記録",
+      "期首の保留金の残高"
+    ],
+    "matches": [
+      "入金 → 請求（参照欄の請求番号、または Bookkeeper の当てはめ）"
+    ],
+    "norms": [
+      "その月の分：行の額 × 累計の % − 前の請求までの累計",
+      "保留金：その月の分の 10%、契約の額の 5% まで",
+      "PC の後の最初の請求で残りの 50% を解放、DLP の終わりの次の営業日から残りを解放",
+      "GST 10%（1 セント未満は四捨五入）",
+      "段階 2 の閾値 AUD 150,000"
+    ],
+    "time": [
+      "Reference Date は毎月 25 日",
+      "通知の期限は送付から 10 営業日、支払いの期日は 20 営業日",
+      "営業日は土日・NSW の祝日・12 月 27〜31 日を除く",
+      "DLP は PC から 12 か月"
+    ],
+    "intake": [
+      "銀行の明細の CSV",
+      "支払いの通知の PDF（Clay が下書き）",
+      "出来高（Project Manager）",
+      "期首の残高（Retentions.xlsx から Commercial Manager）"
+    ],
+    "approvals": [
+      "請求：Commercial Manager、AUD 150,000 以上は Director（出来高を入れた Project Manager と Clay は不可）",
+      "送付・通知の確定・Variation の承認・PC：Commercial Manager",
+      "合わない入金：Bookkeeper（理由つき）",
+      "参照欄の合う入金：Clay が規程で"
+    ]
+  },
+  "types": [
+    {
+      "key": "contractor",
+      "label": "元請け",
+      "kind": "party",
+      "fields": [
+        {
+          "key": "name",
+          "label": "名前",
+          "type": "text"
+        },
+        {
+          "key": "short",
+          "label": "短縮名",
+          "type": "text"
+        },
+        {
+          "key": "bank_name",
+          "label": "明細に出る名前",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "key": "contract",
+      "label": "下請けの契約",
+      "kind": "commitment",
+      "fields": [
+        {
+          "key": "project",
+          "label": "現場",
+          "type": "text"
+        },
+        {
+          "key": "site",
+          "label": "現場の名前",
+          "type": "text"
+        },
+        {
+          "key": "contractor",
+          "label": "元請け（短縮名）",
+          "type": "text"
+        },
+        {
+          "key": "original_sum",
+          "label": "元の契約の額（GST 抜き）",
+          "type": "money",
+          "currency": "AUD"
+        }
+      ]
+    },
+    {
+      "key": "sov_line",
+      "label": "契約の内訳の行",
+      "kind": "commitment",
+      "fields": [
+        {
+          "key": "project",
+          "label": "現場",
+          "type": "text"
+        },
+        {
+          "key": "line",
+          "label": "行",
+          "type": "text"
+        },
+        {
+          "key": "name",
+          "label": "名前",
+          "type": "text"
+        },
+        {
+          "key": "amount",
+          "label": "額（GST 抜き）",
+          "type": "money",
+          "currency": "AUD"
+        },
+        {
+          "key": "from",
+          "label": "契約に入った日",
+          "type": "date"
+        },
+        {
+          "key": "ci",
+          "label": "指示書（Variation のとき）",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "key": "variation",
+      "label": "Variation",
+      "kind": "commitment",
+      "fields": [
+        {
+          "key": "project",
+          "label": "現場",
+          "type": "text"
+        },
+        {
+          "key": "code",
+          "label": "番号",
+          "type": "text"
+        },
+        {
+          "key": "name",
+          "label": "名前",
+          "type": "text"
+        },
+        {
+          "key": "submitted",
+          "label": "出した額",
+          "type": "money",
+          "currency": "AUD"
+        },
+        {
+          "key": "submitted_on",
+          "label": "出した日",
+          "type": "date"
+        }
+      ]
+    },
+    {
+      "key": "progress",
+      "label": "出来高の累計",
+      "kind": "fact",
+      "fields": [
+        {
+          "key": "project",
+          "label": "現場",
+          "type": "text"
+        },
+        {
+          "key": "ref_date",
+          "label": "Reference Date",
+          "type": "date"
+        },
+        {
+          "key": "line",
+          "label": "行",
+          "type": "text"
+        },
+        {
+          "key": "pct",
+          "label": "累計の %",
+          "type": "number"
+        }
+      ]
+    },
+    {
+      "key": "claim",
+      "label": "請求",
+      "kind": "commitment",
+      "fields": [
+        {
+          "key": "claim_no",
+          "label": "請求番号",
+          "type": "text"
+        },
+        {
+          "key": "project",
+          "label": "現場",
+          "type": "text"
+        },
+        {
+          "key": "kind",
+          "label": "種類",
+          "type": "choice",
+          "options": [
+            "Progress",
+            "Release"
+          ]
+        },
+        {
+          "key": "ref_date",
+          "label": "Reference Date（解放の請求は作った日）",
+          "type": "date"
+        },
+        {
+          "key": "gross",
+          "label": "その月の分",
+          "type": "money",
+          "currency": "AUD"
+        },
+        {
+          "key": "contract_sum",
+          "label": "その日の契約の額",
+          "type": "money",
+          "currency": "AUD"
+        },
+        {
+          "key": "withheld_before",
+          "label": "前の請求までに差し引いた累計",
+          "type": "money",
+          "currency": "AUD"
+        },
+        {
+          "key": "released_before",
+          "label": "前の請求までに解放した累計",
+          "type": "money",
+          "currency": "AUD"
+        },
+        {
+          "key": "withheld",
+          "label": "差し引く保留金",
+          "type": "money",
+          "currency": "AUD"
+        },
+        {
+          "key": "pc_date",
+          "label": "PC の日",
+          "type": "date"
+        },
+        {
+          "key": "dlp_end",
+          "label": "DLP の終わり",
+          "type": "date"
+        },
+        {
+          "key": "release_from",
+          "label": "解放の請求を作れる日",
+          "type": "date"
+        },
+        {
+          "key": "released",
+          "label": "解放する保留金",
+          "type": "money",
+          "currency": "AUD"
+        },
+        {
+          "key": "ex_gst",
+          "label": "GST 抜きの額",
+          "type": "money",
+          "currency": "AUD"
+        },
+        {
+          "key": "gst",
+          "label": "GST",
+          "type": "money",
+          "currency": "AUD"
+        },
+        {
+          "key": "total",
+          "label": "請求の額（GST 込み）",
+          "type": "money",
+          "currency": "AUD"
+        }
+      ]
+    },
+    {
+      "key": "claim_line",
+      "label": "請求の行",
+      "kind": "commitment",
+      "fields": [
+        {
+          "key": "claim",
+          "label": "請求",
+          "type": "ref",
+          "ref": "claim"
+        },
+        {
+          "key": "claim_no",
+          "label": "請求番号",
+          "type": "text"
+        },
+        {
+          "key": "project",
+          "label": "現場",
+          "type": "text"
+        },
+        {
+          "key": "ref_date",
+          "label": "Reference Date",
+          "type": "date"
+        },
+        {
+          "key": "line",
+          "label": "行",
+          "type": "text"
+        },
+        {
+          "key": "line_amount",
+          "label": "行の額",
+          "type": "money",
+          "currency": "AUD"
+        },
+        {
+          "key": "pct",
+          "label": "使った累計の %",
+          "type": "number"
+        },
+        {
+          "key": "amount",
+          "label": "その月の分",
+          "type": "money",
+          "currency": "AUD"
+        }
+      ]
+    },
+    {
+      "key": "serve",
+      "label": "送付",
+      "kind": "fact",
+      "fields": [
+        {
+          "key": "claim_no",
+          "label": "請求番号",
+          "type": "text"
+        },
+        {
+          "key": "served_on",
+          "label": "送付の日",
+          "type": "date"
+        },
+        {
+          "key": "notice_by",
+          "label": "通知の期限",
+          "type": "date"
+        },
+        {
+          "key": "due_on",
+          "label": "支払いの期日",
+          "type": "date"
+        }
+      ]
+    },
+    {
+      "key": "ps",
+      "label": "支払いの通知",
+      "kind": "fact",
+      "fields": [
+        {
+          "key": "claim_no",
+          "label": "請求番号",
+          "type": "text"
+        },
+        {
+          "key": "received_on",
+          "label": "受け取った日",
+          "type": "date"
+        },
+        {
+          "key": "amount",
+          "label": "払う額（GST 込み）",
+          "type": "money",
+          "currency": "AUD"
+        },
+        {
+          "key": "reason",
+          "label": "減らした理由",
+          "type": "text"
+        },
+        {
+          "key": "late",
+          "label": "期限の後に届いた",
+          "type": "boolean"
+        }
+      ]
+    },
+    {
+      "key": "receipt",
+      "label": "銀行の入金",
+      "kind": "fact",
+      "fields": [
+        {
+          "key": "txn",
+          "label": "Transaction ID",
+          "type": "text"
+        },
+        {
+          "key": "date",
+          "label": "Date",
+          "type": "date"
+        },
+        {
+          "key": "amount",
+          "label": "Amount",
+          "type": "money",
+          "currency": "AUD"
+        },
+        {
+          "key": "description",
+          "label": "Description",
+          "type": "text"
+        },
+        {
+          "key": "reference",
+          "label": "Reference",
+          "type": "text"
+        },
+        {
+          "key": "candidate",
+          "label": "候補の請求（参照欄が合わないとき）",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "key": "apply",
+      "label": "合わない入金の当てはめ",
+      "kind": "fact",
+      "fields": [
+        {
+          "key": "txn",
+          "label": "Transaction ID",
+          "type": "text"
+        },
+        {
+          "key": "claim_no",
+          "label": "当てる請求",
+          "type": "text"
+        },
+        {
+          "key": "reason",
+          "label": "理由",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "key": "pc",
+      "label": "PC の記録",
+      "kind": "fact",
+      "fields": [
+        {
+          "key": "project",
+          "label": "現場",
+          "type": "text"
+        },
+        {
+          "key": "pc_date",
+          "label": "PC の日",
+          "type": "date"
+        },
+        {
+          "key": "certificate",
+          "label": "証明書",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "key": "opening",
+      "label": "期首の保留金の残高",
+      "kind": "fact",
+      "fields": [
+        {
+          "key": "project",
+          "label": "現場",
+          "type": "text"
+        },
+        {
+          "key": "contract_sum",
+          "label": "契約の額",
+          "type": "money",
+          "currency": "AUD"
+        },
+        {
+          "key": "withheld",
+          "label": "差し引いた累計",
+          "type": "money",
+          "currency": "AUD"
+        },
+        {
+          "key": "released",
+          "label": "解放した累計",
+          "type": "money",
+          "currency": "AUD"
+        },
+        {
+          "key": "pc_date",
+          "label": "PC の日",
+          "type": "date"
+        },
+        {
+          "key": "reason",
+          "label": "理由",
+          "type": "text"
+        }
+      ]
+    }
+  ],
+  "norms": [
+    {
+      "key": "retention_rate",
+      "label": "保留金の率（その月の分に対して）",
+      "value": {
+        "amount": "10",
+        "unit": "percent"
+      },
+      "version": 1
+    },
+    {
+      "key": "retention_cap",
+      "label": "保留金の上限（その日の契約の額に対して）",
+      "value": {
+        "amount": "5",
+        "unit": "percent"
+      },
+      "version": 1
+    },
+    {
+      "key": "pc_release",
+      "label": "PC での解放（保留の残りに対して）",
+      "value": {
+        "amount": "50",
+        "unit": "percent"
+      },
+      "version": 1
+    },
+    {
+      "key": "dlp",
+      "label": "DLP（PC から）",
+      "value": {
+        "amount": "12",
+        "unit": "month"
+      },
+      "version": 1
+    },
+    {
+      "key": "notice_days",
+      "label": "支払いの通知の期限（送付から）",
+      "value": {
+        "amount": "10",
+        "unit": "business_day"
+      },
+      "version": 1
+    },
+    {
+      "key": "due_days",
+      "label": "支払いの期日（送付から）",
+      "value": {
+        "amount": "20",
+        "unit": "business_day"
+      },
+      "version": 1
+    },
+    {
+      "key": "stage2_threshold",
+      "label": "段階 2（Director）の閾値（請求の額、GST 込み）",
+      "value": {
+        "amount": "150000",
+        "currency": "AUD"
+      },
+      "version": 1
+    },
+    {
+      "key": "gst_rate",
+      "label": "GST",
+      "value": {
+        "amount": "10",
+        "unit": "percent"
+      },
+      "version": 1
+    },
+    {
+      "key": "holidays",
+      "label": "営業日から除く祝日（NSW）",
+      "value": "2026-10-05 2026-12-25 2026-12-28 2027-01-01 2027-01-26",
+      "version": 1
+    },
+    {
+      "key": "closed_month",
+      "label": "毎年の営業日から除く期間：月",
+      "value": {
+        "amount": "12"
+      },
+      "version": 1
+    },
+    {
+      "key": "closed_from_day",
+      "label": "毎年の営業日から除く期間：最初の日",
+      "value": {
+        "amount": "27"
+      },
+      "version": 1
+    },
+    {
+      "key": "closed_to_day",
+      "label": "毎年の営業日から除く期間：最後の日",
+      "value": {
+        "amount": "31"
+      },
+      "version": 1
+    },
+    {
+      "key": "progress_range",
+      "label": "累計の % は 0〜100",
+      "on": "progress",
+      "refuse": true,
+      "version": 1,
+      "expr": "pct >= 0 && pct <= 100"
+    },
+    {
+      "key": "progress_line",
+      "label": "出来高を入れられるのは契約の内訳の行だけ（承認待ちの Variation には入れられない）",
+      "on": "progress",
+      "refuse": true,
+      "version": 1,
+      "expr": "sov_line.exists(l, l.project == project && l.line == line && l.from <= ref_date)"
+    },
+    {
+      "key": "sov_variation",
+      "label": "Variation の行は、出した Variation と指示書がある",
+      "on": "sov_line",
+      "refuse": true,
+      "version": 1,
+      "expr": "!line.startsWith(\"V\") || (variation.exists(v, v.project == project && v.code == line) && has(ci) && size(ci) > 0)"
+    },
+    {
+      "key": "claim_gross",
+      "on": "claim",
+      "derive": "gross",
+      "version": 1,
+      "expr": "kind == \"Progress\" ? (0 * stage2_threshold) + sum(sov_line.filter(l, l.project == project && l.from <= ref_date).map(l, l.amount * sum(progress.filter(p, p.project == project && p.line == l.line && p.ref_date == ref_date).map(p, p.pct)) / 100 - sum(claim_line.filter(x, x.project == project && x.line == l.line && x.ref_date < ref_date && serve.exists(s, s.claim_no == x.claim_no)).map(x, x.amount)))) : (0 * stage2_threshold)"
+    },
+    {
+      "key": "claim_contract_sum",
+      "on": "claim",
+      "derive": "contract_sum",
+      "version": 1,
+      "expr": "(0 * stage2_threshold) + sum(sov_line.filter(l, l.project == project && l.from <= ref_date).map(l, l.amount)) + sum(opening.filter(o, o.project == project).map(o, o.contract_sum))"
+    },
+    {
+      "key": "claim_withheld_before",
+      "on": "claim",
+      "derive": "withheld_before",
+      "version": 1,
+      "expr": "(0 * stage2_threshold) + sum(claim.filter(c, c.project == project && c.ref_date < ref_date && serve.exists(s, s.claim_no == c.claim_no)).map(c, c.withheld)) + sum(opening.filter(o, o.project == project).map(o, o.withheld))"
+    },
+    {
+      "key": "claim_released_before",
+      "on": "claim",
+      "derive": "released_before",
+      "version": 1,
+      "expr": "(0 * stage2_threshold) + sum(claim.filter(c, c.project == project && c.ref_date < ref_date && serve.exists(s, s.claim_no == c.claim_no)).map(c, c.released)) + sum(opening.filter(o, o.project == project).map(o, o.released))"
+    },
+    {
+      "key": "claim_withheld",
+      "on": "claim",
+      "derive": "withheld",
+      "version": 1,
+      "expr": "kind == \"Progress\" ? min(gross * retention_rate.amount / 100, max(contract_sum * retention_cap.amount / 100 - withheld_before, (0 * stage2_threshold))) : (0 * stage2_threshold)"
+    },
+    {
+      "key": "claim_pc_date",
+      "on": "claim",
+      "derive": "pc_date",
+      "version": 1,
+      "expr": "pc.exists(x, x.project == project) ? pc.filter(x, x.project == project)[0].pc_date : opening.exists(o, o.project == project) ? opening.filter(o, o.project == project)[0].pc_date : \"9999-12-31\""
+    },
+    {
+      "key": "claim_dlp_end",
+      "on": "claim",
+      "derive": "dlp_end",
+      "version": 1,
+      "expr": "pc_date == \"9999-12-31\" ? pc_date : addMonths(pc_date, int(dlp.amount))"
+    },
+    {
+      "key": "claim_release_from",
+      "on": "claim",
+      "derive": "release_from",
+      "version": 1,
+      "expr": "dlp_end == \"9999-12-31\" ? dlp_end : addDays(dlp_end, [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45].filter(i, (addDays(dlp_end, i).getDayOfWeek() != 0 && addDays(dlp_end, i).getDayOfWeek() != 6 && !holidays.contains(addDays(dlp_end, i)) && !(addDays(dlp_end, i).getMonth() == closed_month.amount && addDays(dlp_end, i).getDayOfMonth() >= closed_from_day.amount && addDays(dlp_end, i).getDayOfMonth() <= closed_to_day.amount)))[int(1) - 1])"
+    },
+    {
+      "key": "claim_released",
+      "on": "claim",
+      "derive": "released",
+      "version": 1,
+      "expr": "kind == \"Progress\" ? (pc_date <= ref_date && released_before <= (0 * stage2_threshold) ? (withheld_before + withheld - released_before) * pc_release.amount / 100 : (0 * stage2_threshold)) : withheld_before - released_before"
+    },
+    {
+      "key": "claim_ex_gst",
+      "on": "claim",
+      "derive": "ex_gst",
+      "version": 1,
+      "expr": "gross - withheld + released"
+    },
+    {
+      "key": "claim_gst",
+      "on": "claim",
+      "derive": "gst",
+      "version": 1,
+      "expr": "round(ex_gst * gst_rate.amount / 100, 2)"
+    },
+    {
+      "key": "claim_total",
+      "on": "claim",
+      "derive": "total",
+      "version": 1,
+      "expr": "ex_gst + gst"
+    },
+    {
+      "key": "claim_release_window",
+      "label": "解放の請求は DLP の終わりの次の営業日から（release_from）",
+      "on": "claim",
+      "refuse": true,
+      "version": 1,
+      "expr": "kind != \"Release\" || ref_date >= release_from"
+    },
+    {
+      "key": "claim_release_held",
+      "label": "解放の請求は保留の残りがあるときだけ",
+      "on": "claim",
+      "refuse": true,
+      "version": 1,
+      "expr": "kind != \"Release\" || released > (0 * stage2_threshold)"
+    },
+    {
+      "key": "claim_contract",
+      "label": "請求は契約のある現場に",
+      "on": "claim",
+      "refuse": true,
+      "version": 1,
+      "expr": "contract.exists(k, k.project == project) && !claim.exists(c, c.claim_no == claim_no)"
+    },
+    {
+      "key": "serve_claim",
+      "label": "送付するのは下書きのある請求",
+      "on": "serve",
+      "refuse": true,
+      "version": 1,
+      "expr": "claim.exists(c, c.claim_no == claim_no)"
+    },
+    {
+      "key": "serve_approved",
+      "label": "送付するのは、すべての段階の承認を終えた請求だけ",
+      "on": "serve",
+      "version": 1,
+      "expr": "confirmed(claim).exists(c, c.claim_no == claim_no)"
+    },
+    {
+      "key": "serve_notice_by",
+      "on": "serve",
+      "derive": "notice_by",
+      "version": 1,
+      "expr": "addDays(served_on, [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45].filter(i, (addDays(served_on, i).getDayOfWeek() != 0 && addDays(served_on, i).getDayOfWeek() != 6 && !holidays.contains(addDays(served_on, i)) && !(addDays(served_on, i).getMonth() == closed_month.amount && addDays(served_on, i).getDayOfMonth() >= closed_from_day.amount && addDays(served_on, i).getDayOfMonth() <= closed_to_day.amount)))[int(notice_days.amount) - 1])"
+    },
+    {
+      "key": "serve_due_on",
+      "on": "serve",
+      "derive": "due_on",
+      "version": 1,
+      "expr": "addDays(served_on, [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45].filter(i, (addDays(served_on, i).getDayOfWeek() != 0 && addDays(served_on, i).getDayOfWeek() != 6 && !holidays.contains(addDays(served_on, i)) && !(addDays(served_on, i).getMonth() == closed_month.amount && addDays(served_on, i).getDayOfMonth() >= closed_from_day.amount && addDays(served_on, i).getDayOfMonth() <= closed_to_day.amount)))[int(due_days.amount) - 1])"
+    },
+    {
+      "key": "ps_claim",
+      "label": "通知は送付した請求に",
+      "on": "ps",
+      "refuse": true,
+      "version": 1,
+      "expr": "serve.exists(s, s.claim_no == claim_no)"
+    },
+    {
+      "key": "ps_late",
+      "on": "ps",
+      "derive": "late",
+      "version": 1,
+      "expr": "serve.exists(s, s.claim_no == claim_no && received_on > s.notice_by)"
+    },
+    {
+      "key": "receipt_matched",
+      "label": "確認待ち：参照欄が請求番号に合わない入金（Bookkeeper が理由つきで当てる）",
+      "on": "receipt",
+      "version": 1,
+      "expr": "claim.exists(c, c.claim_no == reference) || confirmed(apply).exists(a, a.txn == txn)"
+    },
+    {
+      "key": "receipt_candidate",
+      "on": "receipt",
+      "derive": "candidate",
+      "version": 1,
+      "expr": "claim.exists(c, c.claim_no == reference) || !contractor.exists(k, k.bank_name == description) ? \"-\" : [serve.filter(s, contract.exists(t, t.contractor == contractor.filter(k, k.bank_name == description)[0].short && t.project == claim.filter(c, c.claim_no == s.claim_no)[0].project) && (ps.exists(p, p.claim_no == s.claim_no && p.received_on <= s.notice_by && p.received_on <= date) || date > s.notice_by) && (ps.exists(p, p.claim_no == s.claim_no && p.received_on <= s.notice_by && p.received_on <= date) ? ps.filter(p, p.claim_no == s.claim_no && p.received_on <= s.notice_by)[0].amount : claim.filter(c, c.claim_no == s.claim_no)[0].total) - sum(receipt.filter(r, r.date <= date && r.txn != txn && (r.reference == s.claim_no || confirmed(apply).exists(a, a.txn == r.txn && a.claim_no == s.claim_no))).map(r, r.amount)) == amount)].map(m, size(m) == 0 ? \"-\" : m[0].claim_no)[0]"
+    },
+    {
+      "key": "apply_reason",
+      "label": "当てはめは理由つき",
+      "on": "apply",
+      "refuse": true,
+      "version": 1,
+      "expr": "size(reason) > 0"
+    },
+    {
+      "key": "apply_target",
+      "label": "参照欄の合わない入金を、送付した請求に当てる",
+      "on": "apply",
+      "refuse": true,
+      "version": 1,
+      "expr": "receipt.exists(r, r.txn == txn && !claim.exists(c, c.claim_no == r.reference)) && serve.exists(s, s.claim_no == claim_no)"
+    },
+    {
+      "key": "opening_reason",
+      "label": "期首の残高は理由つき",
+      "on": "opening",
+      "refuse": true,
+      "version": 1,
+      "expr": "size(reason) > 0"
+    }
+  ],
+  "intakes": [
+    {
+      "key": "bank_csv",
+      "label": "銀行の明細",
+      "type": "receipt",
+      "columns": {
+        "txn": "Transaction ID",
+        "date": "Date",
+        "amount": "Amount",
+        "description": "Description",
+        "reference": "Reference"
+      },
+      "row_key": [
+        "txn"
+      ],
+      "occurred": "date",
+      "currency": "AUD"
+    },
+    {
+      "key": "ps_pdf",
+      "label": "支払いの通知（元請けの PDF）",
+      "reads": "file",
+      "type": "ps",
+      "columns": {
+        "claim_no": "Claim No",
+        "received_on": "Date Received",
+        "amount": "Scheduled Amount (incl. GST)",
+        "reason": "Reasons for withholding"
+      },
+      "occurred": "received_on",
+      "currency": "AUD"
+    }
+  ],
+  "approvals": [
+    {
+      "key": "contractor_confirm",
+      "label": "元請け",
+      "type": "contractor",
+      "steps": [
+        {
+          "label": "Commercial Manager",
+          "role": "owner"
+        }
+      ]
+    },
+    {
+      "key": "contract_confirm",
+      "label": "契約",
+      "type": "contract",
+      "steps": [
+        {
+          "label": "Commercial Manager",
+          "role": "owner"
+        }
+      ]
+    },
+    {
+      "key": "sov_confirm",
+      "label": "内訳の行と Variation の承認の記録",
+      "type": "sov_line",
+      "steps": [
+        {
+          "label": "Commercial Manager",
+          "role": "owner"
+        }
+      ]
+    },
+    {
+      "key": "variation_confirm",
+      "label": "Variation を出す",
+      "type": "variation",
+      "steps": [
+        {
+          "label": "Commercial Manager",
+          "role": "owner"
+        }
+      ]
+    },
+    {
+      "key": "progress_confirm",
+      "label": "出来高の入力",
+      "type": "progress",
+      "steps": [
+        {
+          "label": "Project Manager",
+          "role": "member"
+        }
+      ]
+    },
+    {
+      "key": "claim_approval",
+      "label": "請求の承認",
+      "type": "claim",
+      "steps": [
+        {
+          "label": "Commercial Manager",
+          "role": "owner",
+          "not_by": [
+            "claimant"
+          ]
+        },
+        {
+          "label": "Director（請求の額が閾値以上）",
+          "role": "owner",
+          "when": "total >= stage2_threshold",
+          "not_by": [
+            "claimant"
+          ]
+        }
+      ]
+    },
+    {
+      "key": "serve_confirm",
+      "label": "送付",
+      "type": "serve",
+      "steps": [
+        {
+          "label": "Commercial Manager",
+          "role": "owner"
+        }
+      ]
+    },
+    {
+      "key": "ps_confirm",
+      "label": "支払いの通知の確定",
+      "type": "ps",
+      "steps": [
+        {
+          "label": "Commercial Manager",
+          "role": "owner"
+        }
+      ]
+    },
+    {
+      "key": "receipt_confirm",
+      "label": "銀行の明細の行",
+      "type": "receipt",
+      "steps": [
+        {
+          "label": "明細の取り込み（Clay）",
+          "role": "member",
+          "ai": true
+        }
+      ]
+    },
+    {
+      "key": "apply_confirm",
+      "label": "合わない入金の当てはめ",
+      "type": "apply",
+      "steps": [
+        {
+          "label": "Bookkeeper",
+          "role": "member"
+        }
+      ]
+    },
+    {
+      "key": "pc_confirm",
+      "label": "PC の記録",
+      "type": "pc",
+      "steps": [
+        {
+          "label": "Commercial Manager",
+          "role": "owner"
+        }
+      ]
+    },
+    {
+      "key": "opening_confirm",
+      "label": "期首の残高",
+      "type": "opening",
+      "steps": [
+        {
+          "label": "Commercial Manager",
+          "role": "owner"
+        }
+      ]
+    }
+  ],
+  "norm_approvals": [],
+  "matches": [],
+  "allocations": [
+    {
+      "key": "claim_lines",
+      "label": "請求の行（内訳の行ごとのその月の分）",
+      "from": "claim",
+      "amount": "gross",
+      "to": "claim_line",
+      "into": "amount",
+      "ref": "claim",
+      "lines": "kind == \"Progress\" ? sov_line.filter(l, l.project == project && l.from <= ref_date).map(l, {\"claim_no\": claim_no, \"project\": project, \"ref_date\": ref_date, \"line\": l.line, \"line_amount\": l.amount, \"pct\": sum(progress.filter(p, p.project == project && p.line == l.line && p.ref_date == ref_date).map(p, p.pct)), \"amount\": (0 * stage2_threshold) + l.amount * sum(progress.filter(p, p.project == project && p.line == l.line && p.ref_date == ref_date).map(p, p.pct)) / 100 - sum(claim_line.filter(x, x.project == project && x.line == l.line && x.ref_date < ref_date && serve.exists(s, s.claim_no == x.claim_no)).map(x, x.amount))}) : [{\"claim_no\": claim_no, \"project\": project, \"ref_date\": ref_date, \"line\": \"-\", \"line_amount\": (0 * stage2_threshold), \"pct\": 0, \"amount\": (0 * stage2_threshold)}]"
+    }
+  ],
+  "views": [
+    {
+      "key": "claims",
+      "label": "請求の一覧",
+      "type": "serve",
+      "where": "served_on <= as_of",
+      "columns": {
+        "Claim_No": "claim_no",
+        "Project": "claim.filter(c, c.claim_no == claim_no)[0].project",
+        "Head_Contractor": "contract.filter(t, t.project == claim.filter(c, c.claim_no == claim_no)[0].project)[0].contractor",
+        "Served": "served_on",
+        "Claimed": "claim.filter(c, c.claim_no == claim_no)[0].total",
+        "Scheduled": "(ps.exists(p, p.claim_no == claim_no && p.received_on <= notice_by && p.received_on <= as_of) || as_of > notice_by) ? (ps.exists(p, p.claim_no == claim_no && p.received_on <= notice_by && p.received_on <= as_of) ? ps.filter(p, p.claim_no == claim_no && p.received_on <= notice_by)[0].amount : claim.filter(c, c.claim_no == claim_no)[0].total) : \"\"",
+        "Basis": "ps.exists(p, p.claim_no == claim_no && p.received_on <= notice_by && p.received_on <= as_of) ? \"Received\" : as_of > notice_by ? \"Deemed\" : \"\"",
+        "Paid": "(0 * stage2_threshold) + sum(receipt.filter(r, r.date <= as_of && (r.reference == claim_no || confirmed(apply).exists(a, a.txn == r.txn && a.claim_no == claim_no))).map(r, r.amount))",
+        "Disputed": "(ps.exists(p, p.claim_no == claim_no && p.received_on <= notice_by && p.received_on <= as_of) || as_of > notice_by) ? claim.filter(c, c.claim_no == claim_no)[0].total - (ps.exists(p, p.claim_no == claim_no && p.received_on <= notice_by && p.received_on <= as_of) ? ps.filter(p, p.claim_no == claim_no && p.received_on <= notice_by)[0].amount : claim.filter(c, c.claim_no == claim_no)[0].total) : (0 * stage2_threshold)",
+        "Overdue": "(ps.exists(p, p.claim_no == claim_no && p.received_on <= notice_by && p.received_on <= as_of) || as_of > notice_by) && as_of > due_on ? max((ps.exists(p, p.claim_no == claim_no && p.received_on <= notice_by && p.received_on <= as_of) ? ps.filter(p, p.claim_no == claim_no && p.received_on <= notice_by)[0].amount : claim.filter(c, c.claim_no == claim_no)[0].total) - sum(receipt.filter(r, r.date <= as_of && (r.reference == claim_no || confirmed(apply).exists(a, a.txn == r.txn && a.claim_no == claim_no))).map(r, r.amount)), (0 * stage2_threshold)) : (0 * stage2_threshold)",
+        "Due_Date": "due_on",
+        "Status": "(ps.exists(p, p.claim_no == claim_no && p.received_on <= notice_by && p.received_on <= as_of) || as_of > notice_by) && (0 * stage2_threshold) + sum(receipt.filter(r, r.date <= as_of && (r.reference == claim_no || confirmed(apply).exists(a, a.txn == r.txn && a.claim_no == claim_no))).map(r, r.amount)) >= (ps.exists(p, p.claim_no == claim_no && p.received_on <= notice_by && p.received_on <= as_of) ? ps.filter(p, p.claim_no == claim_no && p.received_on <= notice_by)[0].amount : claim.filter(c, c.claim_no == claim_no)[0].total) ? \"Paid\" : (ps.exists(p, p.claim_no == claim_no && p.received_on <= notice_by && p.received_on <= as_of) || as_of > notice_by) && as_of > due_on && (ps.exists(p, p.claim_no == claim_no && p.received_on <= notice_by && p.received_on <= as_of) ? ps.filter(p, p.claim_no == claim_no && p.received_on <= notice_by)[0].amount : claim.filter(c, c.claim_no == claim_no)[0].total) - sum(receipt.filter(r, r.date <= as_of && (r.reference == claim_no || confirmed(apply).exists(a, a.txn == r.txn && a.claim_no == claim_no))).map(r, r.amount)) > (0 * stage2_threshold) ? \"Overdue\" : \"Not Due\"",
+        "Notice_By": "notice_by",
+        "Late_Notices": "size(ps.filter(p, p.claim_no == claim_no && p.received_on > notice_by && p.received_on <= as_of))"
+      },
+      "order": [
+        {
+          "column": "Served"
+        },
+        {
+          "column": "Claim_No"
+        }
+      ],
+      "export": {
+        "places": 2,
+        "columns": [
+          {
+            "column": "Claim_No",
+            "name": "Claim No"
+          },
+          {
+            "column": "Project"
+          },
+          {
+            "column": "Head_Contractor",
+            "name": "Head Contractor"
+          },
+          {
+            "column": "Served"
+          },
+          {
+            "column": "Claimed"
+          },
+          {
+            "column": "Scheduled"
+          },
+          {
+            "column": "Basis"
+          },
+          {
+            "column": "Paid"
+          },
+          {
+            "column": "Disputed"
+          },
+          {
+            "column": "Overdue"
+          },
+          {
+            "column": "Due_Date",
+            "name": "Due Date"
+          },
+          {
+            "column": "Status"
+          }
+        ]
+      }
+    },
+    {
+      "key": "retention",
+      "label": "保留金の一覧",
+      "type": "contract",
+      "columns": {
+        "Project": "project",
+        "Head_Contractor": "contractor",
+        "Contract_Sum": "(0 * stage2_threshold) + sum(sov_line.filter(l, l.project == project && l.from <= as_of).map(l, l.amount)) + sum(opening.filter(o, o.project == project).map(o, o.contract_sum))",
+        "Cap": "((0 * stage2_threshold) + sum(sov_line.filter(l, l.project == project && l.from <= as_of).map(l, l.amount)) + sum(opening.filter(o, o.project == project).map(o, o.contract_sum))) * retention_cap.amount / 100",
+        "Withheld": "(0 * stage2_threshold) + sum(claim.filter(c, c.project == project && serve.exists(s, s.claim_no == c.claim_no && s.served_on <= as_of)).map(c, c.withheld)) + sum(opening.filter(o, o.project == project).map(o, o.withheld))",
+        "Released": "(0 * stage2_threshold) + sum(claim.filter(c, c.project == project && serve.exists(s, s.claim_no == c.claim_no && s.served_on <= as_of)).map(c, c.released)) + sum(opening.filter(o, o.project == project).map(o, o.released))",
+        "Held": "(0 * stage2_threshold) + sum(claim.filter(c, c.project == project && serve.exists(s, s.claim_no == c.claim_no && s.served_on <= as_of)).map(c, c.withheld)) + sum(opening.filter(o, o.project == project).map(o, o.withheld)) - sum(claim.filter(c, c.project == project && serve.exists(s, s.claim_no == c.claim_no && s.served_on <= as_of)).map(c, c.released)) - sum(opening.filter(o, o.project == project).map(o, o.released))",
+        "DLP_End": "[(pc.exists(x, x.project == project) ? pc.filter(x, x.project == project)[0].pc_date : opening.exists(o, o.project == project) ? opening.filter(o, o.project == project)[0].pc_date : \"\")].map(p, p == \"\" || p > as_of ? \"\" : addMonths(p, int(dlp.amount)))[0]",
+        "Next_Release": "[(pc.exists(x, x.project == project) ? pc.filter(x, x.project == project)[0].pc_date : opening.exists(o, o.project == project) ? opening.filter(o, o.project == project)[0].pc_date : \"\")].map(p, p == \"\" || p > as_of ? \"\" : [addMonths(p, int(dlp.amount))].map(e, sum(claim.filter(c, c.project == project && serve.exists(s, s.claim_no == c.claim_no && s.served_on <= as_of)).map(c, c.released)) + sum(opening.filter(o, o.project == project).map(o, o.released)) > (0 * stage2_threshold) && sum(claim.filter(c, c.project == project && serve.exists(s, s.claim_no == c.claim_no && s.served_on <= as_of)).map(c, c.withheld)) + sum(opening.filter(o, o.project == project).map(o, o.withheld)) - sum(claim.filter(c, c.project == project && serve.exists(s, s.claim_no == c.claim_no && s.served_on <= as_of)).map(c, c.released)) - sum(opening.filter(o, o.project == project).map(o, o.released)) > (0 * stage2_threshold) ? addDays(e, [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45].filter(i, (addDays(e, i).getDayOfWeek() != 0 && addDays(e, i).getDayOfWeek() != 6 && !holidays.contains(addDays(e, i)) && !(addDays(e, i).getMonth() == closed_month.amount && addDays(e, i).getDayOfMonth() >= closed_from_day.amount && addDays(e, i).getDayOfMonth() <= closed_to_day.amount)))[int(1) - 1]) : \"\")[0])[0]"
+      },
+      "order": [
+        {
+          "column": "Project"
+        }
+      ],
+      "export": {
+        "places": 2,
+        "columns": [
+          {
+            "column": "Project"
+          },
+          {
+            "column": "Head_Contractor",
+            "name": "Head Contractor"
+          },
+          {
+            "column": "Contract_Sum",
+            "name": "Contract Sum"
+          },
+          {
+            "column": "Cap"
+          },
+          {
+            "column": "Withheld"
+          },
+          {
+            "column": "Released"
+          },
+          {
+            "column": "Held"
+          },
+          {
+            "column": "DLP_End",
+            "name": "DLP End"
+          },
+          {
+            "column": "Next_Release",
+            "name": "Next Release"
+          }
+        ]
+      }
+    },
+    {
+      "key": "variations",
+      "label": "Variation（出した額と承認された額）",
+      "type": "variation",
+      "columns": {
+        "Project": "project",
+        "Code": "code",
+        "Name": "name",
+        "Submitted": "submitted",
+        "Submitted_On": "submitted_on",
+        "Approved": "sov_line.exists(l, l.project == project && l.line == code && l.from <= as_of) ? sov_line.filter(l, l.project == project && l.line == code)[0].amount : \"\"",
+        "CI": "sov_line.exists(l, l.project == project && l.line == code && l.from <= as_of) ? sov_line.filter(l, l.project == project && l.line == code)[0].ci : \"\"",
+        "Approved_On": "sov_line.exists(l, l.project == project && l.line == code && l.from <= as_of) ? sov_line.filter(l, l.project == project && l.line == code)[0].from : \"\""
+      },
+      "order": [
+        {
+          "column": "Project"
+        },
+        {
+          "column": "Code"
+        }
+      ]
+    },
+    {
+      "key": "claim_lines",
+      "label": "請求の行（使った出来高と内訳の行）",
+      "type": "claim_line",
+      "columns": {
+        "Claim_No": "claim_no",
+        "Line": "line",
+        "Ref_Date": "ref_date",
+        "Line_Amount": "line_amount",
+        "Pct": "pct",
+        "Amount": "amount",
+        "Progress_Entered": "size(progress.filter(p, p.project == project && p.line == line && p.ref_date == ref_date))"
+      },
+      "order": [
+        {
+          "column": "Claim_No"
+        },
+        {
+          "column": "Line"
+        }
+      ]
+    }
+  ],
+  "closings": []
+}
