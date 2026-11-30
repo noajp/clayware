@@ -27,7 +27,7 @@ const IDEMPOTENT = new Set([
 const OVERWRITES = new Set([
   "updateElement", "updateSubelement", "updateObject", "updateInitiative", "updateIntent",
   "setElementLabels", "bulkUpdateElements", "moveElement", "writeFile", "createDocument", "writeInitiativeDefinition", "updateHarness",
-  "updateSustainmentFunction",
+  "updateSustainment", "updateSustainmentFunction",
 ]);
 
 // Display titles for the tool list. Client directories (Claude, ChatGPT)
