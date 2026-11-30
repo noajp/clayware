@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { errorMessage, type ToolDef, type ToolResult } from "./boardTools.ts";
+import { OFFICE_MIME, sheetsText, slidesText, writeDocx, writePptx, writeXlsx, type CellValue, type OfficeFormat, type SheetInput, type SlideInput } from "./officeFiles.ts";
 
 // Files as the AI's workspace: the files attached to an Element, an Object, a
 // Strategy or an Artifacts folder, and the outputs runs saved as files. Any
@@ -67,6 +68,56 @@ export const FILE_TOOLS: ToolDef[] = [
     },
   },
   {
+    name: "createDocument",
+    description: "Word（.docx）・PowerPoint（.pptx）・Excel（.xlsx）のファイルを作り、Element・Object・Strategy・Artifacts のフォルダに置く。同じ名前のファイルがあれば、その新しい版になる。人がダウンロードして開ける本物のファイルになる。name の拡張子で形式が決まり、形式ごとに中身を渡す: .docx は markdown（見出し・段落・箇条書き・番号付き・表・引用・コード・リンク・太字）、.pptx は slides（1 枚ずつ title と、bullets・body・table のどれか。bullets は先頭の空白 2 つで 1 段下げる。notes は話者ノート）と、表紙にする cover、.xlsx は sheets（シートごとに name・columns（見出し行）・rows。数値は数値のまま、yyyy-mm-dd は日付、= で始まる文字列は数式）。",
+    input_schema: {
+      type: "object",
+      properties: {
+        ...OWNER_SCHEMA,
+        name: { type: "string", description: "拡張子つきのファイル名（例: 週次報告書_2026-11-30.docx）" },
+        title: { type: "string", description: ".docx: 文書の先頭に置く題名" },
+        markdown: { type: "string", description: ".docx の本文（Markdown）" },
+        cover: {
+          type: "object", description: ".pptx: 表紙",
+          properties: { title: { type: "string" }, subtitle: { type: "string" } }, required: ["title"], additionalProperties: false,
+        },
+        slides: {
+          type: "array", description: ".pptx のスライド（表紙を除く）",
+          items: {
+            type: "object",
+            properties: {
+              title: { type: "string" },
+              subtitle: { type: "string" },
+              bullets: { type: "array", items: { type: "string" } },
+              body: { type: "string" },
+              table: {
+                type: "object",
+                properties: { columns: { type: "array", items: { type: "string" } }, rows: { type: "array", items: { type: "array", items: { type: "string" } } } },
+                required: ["columns", "rows"], additionalProperties: false,
+              },
+              notes: { type: "string" },
+            },
+            required: ["title"], additionalProperties: false,
+          },
+        },
+        sheets: {
+          type: "array", description: ".xlsx のシート",
+          items: {
+            type: "object",
+            properties: {
+              name: { type: "string" },
+              columns: { type: "array", items: { type: "string" } },
+              rows: { type: "array", items: { type: "array", items: { type: ["string", "number", "boolean", "null"] } } },
+            },
+            required: ["name", "rows"], additionalProperties: false,
+          },
+        },
+      },
+      required: ["ownerKind", "ownerId", "name"],
+      additionalProperties: false,
+    },
+  },
+  {
     name: "writeFile",
     description: "テキストのファイルを Element・Object・Strategy・Artifacts のフォルダに置く。同じ名前のファイルがあれば、その新しい版になる。name には拡張子を付ける（.md / .txt / .csv / .json / .html）。",
     input_schema: {
@@ -95,6 +146,67 @@ export function textFileName(raw: string): { name: string; mime: string } | { er
   const mime = TEXT_EXT[ext];
   if (!mime) return { error: `.${ext} は書けません。.md / .txt / .csv / .json / .html などテキストの形式にしてください` };
   return { name, mime };
+}
+
+const MAX_SLIDES = 80;
+const MAX_SHEET_CELLS = 200_000;
+
+/** Pure. The Office file a createDocument call asks for: its safe name,
+ *  MIME type, bytes and the words it carries (for the file index), or
+ *  why it cannot be made. */
+export function buildDocument(input: Record<string, unknown>): { name: string; mime: string; bytes: Uint8Array; text: string } | { error: string } {
+  const name = String(input.name ?? "").replace(/[\\/:*?"<>|\u0000-\u001f]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 160);
+  const ext = /\.([A-Za-z0-9]{1,10})$/.exec(name)?.[1]?.toLowerCase() ?? "";
+  if (!(ext in OFFICE_MIME)) return { error: "name の拡張子は .docx / .pptx / .xlsx のどれかにしてください（テキストのファイルは writeFile）" };
+  const format = ext as OfficeFormat;
+  const str = (v: unknown) => (typeof v === "string" ? v : "");
+  if (format === "docx") {
+    const markdown = str(input.markdown);
+    if (!markdown.trim()) return { error: ".docx には markdown（本文）を渡してください" };
+    if (markdown.length > MAX_WRITE_CHARS) return { error: `markdown は ${MAX_WRITE_CHARS} 文字までです` };
+    const title = str(input.title).trim();
+    return { name, mime: OFFICE_MIME.docx, bytes: writeDocx(markdown, title || undefined), text: [title, markdown].filter(Boolean).join("\n\n") };
+  }
+  if (format === "pptx") {
+    const raw = Array.isArray(input.slides) ? input.slides : [];
+    const cover = input.cover && typeof input.cover === "object" && str((input.cover as Record<string, unknown>).title).trim()
+      ? { title: str((input.cover as Record<string, unknown>).title).trim(), subtitle: str((input.cover as Record<string, unknown>).subtitle).trim() || undefined }
+      : undefined;
+    if (!raw.length && !cover) return { error: ".pptx には slides（スライドの配列）を渡してください" };
+    if (raw.length > MAX_SLIDES) return { error: `slides は ${MAX_SLIDES} 枚までです` };
+    const slides: SlideInput[] = [];
+    for (const [i, r] of raw.entries()) {
+      if (!r || typeof r !== "object") return { error: `slides[${i}] はオブジェクトで渡してください` };
+      const o = r as Record<string, unknown>;
+      const title = str(o.title).trim();
+      if (!title) return { error: `slides[${i}] に title がありません` };
+      const t = o.table && typeof o.table === "object" ? o.table as Record<string, unknown> : null;
+      slides.push({
+        title,
+        subtitle: str(o.subtitle).trim() || undefined,
+        bullets: Array.isArray(o.bullets) ? o.bullets.map((b) => String(b ?? "")) : undefined,
+        body: str(o.body) || undefined,
+        table: t && Array.isArray(t.columns) && Array.isArray(t.rows)
+          ? { columns: t.columns.map((c) => String(c ?? "")), rows: t.rows.map((row) => (Array.isArray(row) ? row.map((c) => String(c ?? "")) : [])) }
+          : undefined,
+        notes: str(o.notes) || undefined,
+      });
+    }
+    return { name, mime: OFFICE_MIME.pptx, bytes: writePptx(slides, { cover }), text: slidesText(slides, cover) };
+  }
+  const raw = Array.isArray(input.sheets) ? input.sheets : [];
+  if (!raw.length) return { error: ".xlsx には sheets（シートの配列）を渡してください" };
+  const sheets: SheetInput[] = [];
+  let cells = 0;
+  for (const [i, r] of raw.entries()) {
+    if (!r || typeof r !== "object") return { error: `sheets[${i}] はオブジェクトで渡してください` };
+    const o = r as Record<string, unknown>;
+    const rows = Array.isArray(o.rows) ? o.rows.map((row) => (Array.isArray(row) ? row.map((v): CellValue => (v === null || typeof v === "number" || typeof v === "boolean" ? v : String(v ?? ""))) : [])) : [];
+    cells += rows.reduce((n, row) => n + row.length, 0);
+    if (cells > MAX_SHEET_CELLS) return { error: `セルは全部で ${MAX_SHEET_CELLS} 個までです` };
+    sheets.push({ name: str(o.name) || `Sheet${i + 1}`, columns: Array.isArray(o.columns) ? o.columns.map((c) => String(c ?? "")) : [], rows });
+  }
+  return { name, mime: OFFICE_MIME.xlsx, bytes: writeXlsx(sheets), text: sheetsText(sheets) };
 }
 
 /** Pure. True when the bytes can be read as text as they are. */
@@ -266,20 +378,27 @@ async function searchFiles(db: SupabaseClient, input: Record<string, unknown>, c
 }
 
 /** Writes text as the owner's file, or the next version of the file of that name. */
-export async function saveTextFile(
+export function saveTextFile(
   db: SupabaseClient, owner: { kind: FileOwnerKind; id: string }, name: string, mime: string, content: string,
+): Promise<{ id: string; version: number } | { error: string }> {
+  return saveFile(db, owner, name, `${mime}; charset=utf-8`, mime, new TextEncoder().encode(content), content);
+}
+
+/** Writes bytes as the owner's file, or the next version of the file of
+ *  that name, with `text` as its words for search. */
+export async function saveFile(
+  db: SupabaseClient, owner: { kind: FileOwnerKind; id: string }, name: string, contentType: string, mime: string, bytes: Uint8Array, text: string,
 ): Promise<{ id: string; version: number } | { error: string }> {
   const column = OWNER_COLUMN[owner.kind];
   const { data: rows } = await db.from("attachments").select("id, previous_id").eq(column, owner.id).eq("name", name).is("deleted_at", null);
   const list = (rows ?? []) as { id: string; previous_id: string | null }[];
   const previous = latestOnly(list)[0] ?? null;
   const ext = name.slice(name.lastIndexOf(".") + 1).toLowerCase();
-  const bytes = new TextEncoder().encode(content);
   const { data: auth } = await db.auth.getUser();
   if (!auth.user) return { error: "サインインが切れています" };
 
   const path = `${owner.kind}/${owner.id}/${crypto.randomUUID()}.${ext}`;
-  const up = await db.storage.from(BUCKET).upload(path, bytes, { contentType: `${mime}; charset=utf-8` });
+  const up = await db.storage.from(BUCKET).upload(path, bytes, { contentType });
   if (up.error) return { error: up.error.message };
   const { data, error } = await db.from("attachments")
     .insert({ path, name, size: bytes.byteLength, mime_type: mime, previous_id: previous?.id ?? null, uploaded_by: auth.user.id, [column]: owner.id })
@@ -289,7 +408,7 @@ export async function saveTextFile(
     return { error: error?.message ?? "ファイルを登録できませんでした" };
   }
   // Its words, for search, as a person's upload would have them.
-  await db.from("attachment_texts").upsert({ attachment_id: data.id, body: content.slice(0, TEXT_CAP), status: "ok", extracted_at: new Date().toISOString() });
+  await db.from("attachment_texts").upsert({ attachment_id: data.id, body: text.slice(0, TEXT_CAP), status: "ok", extracted_at: new Date().toISOString() });
   return { id: data.id as string, version: list.length + 1 };
 }
 
@@ -368,6 +487,15 @@ export async function runFileTool(db: SupabaseClient, name: string, input: Recor
         }
         const page = pageOf(text, offset);
         return { ok: true, data: { id, name: file.name, ...page } };
+      }
+      case "createDocument": {
+        const owner = fileOwnerOf(input);
+        if ("error" in owner) return { ok: false, error: owner.error };
+        const doc = buildDocument(input);
+        if ("error" in doc) return { ok: false, error: doc.error };
+        const r = await saveFile(db, owner, doc.name, doc.mime, doc.mime, doc.bytes, doc.text);
+        if ("error" in r) return { ok: false, error: r.error };
+        return { ok: true, data: { id: r.id, name: doc.name, version: r.version, size: doc.bytes.byteLength } };
       }
       case "writeFile": {
         const owner = fileOwnerOf(input);

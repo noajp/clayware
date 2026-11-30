@@ -4,7 +4,7 @@ import { cn } from '@/lib/utils';
 import { useI18n } from '@/Function/i18n/I18nProvider';
 import type { Integration } from '@/types/database';
 import {
-  INTEGRATION_STATUS_LABELS, KIND_LABELS, integrationStatus, presetById, readLastTest, testOutcomeLabel,
+  INTEGRATION_STATUS_LABELS, KIND_LABELS, integrationStatus, presetById, readLastTest, testOutcomeLabel, TOOLS_UNDECLARED_LABEL, toolsUndeclared,
 } from './catalog';
 import { IntegrationIcon } from './IntegrationDetailDialog';
 
@@ -42,7 +42,7 @@ function StatusChip({ integration }: { integration: Integration }) {
   const last = readLastTest(integration.last_test);
   return (
     <span
-      title={last ? t(testOutcomeLabel(last.code)) : undefined}
+      title={toolsUndeclared(integration) ? t(TOOLS_UNDECLARED_LABEL) : last ? t(testOutcomeLabel(last.code)) : undefined}
       className={cn('inline-flex shrink-0 items-center text-[11px]',
         status === 'connected' ? 'text-[var(--status-success)]' : status === 'action-needed' ? 'text-[var(--status-danger)]' : 'text-muted-foreground')}
     >

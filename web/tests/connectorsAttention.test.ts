@@ -162,4 +162,10 @@ describe('attentionItems — connection asks (P-04)', () => {
     });
     expect(items).toEqual([]);
   });
+
+  it('says a tested MCP connection with no declared tools needs testing again, not “Connected”', () => {
+    const items = attentionItems({ userId: 'me', drafts: [], siteLogins: [], isOwner: true,
+      integrations: [conn({ id: 'gh', kind: 'mcp', manifest: null })] });
+    expect(pick(items)).toEqual([['connection', 'gh', 'Test the connection again to make its tools usable']]);
+  });
 });

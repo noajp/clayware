@@ -235,7 +235,7 @@ export function inputBlocksOf(row: AutomationZoneRow, steps: string[], parsed?: 
 const TICKET = /\bcreateElement\b|Element\s*を\s*起票|起票する/;
 const MARK_PROCESSED = /\bgmail_modify_labels\b/;
 const SEND = /\b[a-z][a-z0-9]*_send\b|\bgmail_send\b/;
-const FILE_WRITE = /\b(writeFile|saveTextFile)\b/;
+const FILE_WRITE = /\b(writeFile|saveTextFile|createDocument)\b/;
 const ARTIFACT_SAVE = /\bsave_artifact\b/;
 const STRATEGY_WRITE = /\b(updateInitiative|addIntent|createInitiative)\b/;
 
