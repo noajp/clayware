@@ -104,8 +104,10 @@ async function findBoard(db: SupabaseClient, key: unknown) {
   return {target, board: await result(query.maybeSingle()) as Record<string,unknown>|null};
 }
 /** The Tables of a Space: those placed in its Domains, Strategies or
- *  Artifacts folders (a Table carries no Space column of its own). The
- *  ids are read as the person, so RLS still decides what is seen. */
+ *  Artifacts folders (a Table carries no Space column of its own), and the
+ *  person's own unplaced Tables — the ones the Table view makes, which RLS
+ *  shows to their maker alone, so no other company's rows come with them.
+ *  The ids are read as the person, so RLS still decides what is seen. */
 async function spaceTableFilter(db: SupabaseClient, spaceId: string): Promise<string | null> {
   const ids = async (relation: string) => {
     const { data, error } = await db.from(relation).select('id').eq('activity_space_id', spaceId);
@@ -115,6 +117,8 @@ async function spaceTableFilter(db: SupabaseClient, spaceId: string): Promise<st
   const [domains, strategies, folders] = await Promise.all([ids('domains'), ids('strategies'), ids('folders')]);
   const parts = [['domain_id', domains], ['strategy_id', strategies], ['folder_id', folders]]
     .filter(([, list]) => list.length).map(([col, list]) => `${col}.in.(${(list as string[]).join(',')})`);
+  const { data: auth } = await db.auth.getUser();
+  if (auth?.user?.id) parts.push(`and(domain_id.is.null,strategy_id.is.null,folder_id.is.null,created_by.eq.${auth.user.id})`);
   return parts.length ? parts.join(',') : null;
 }
 

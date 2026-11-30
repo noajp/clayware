@@ -142,13 +142,13 @@ describe('tableData inside a Space', () => {
   it('lists only the Tables placed in the Space’s Domains, Strategies or folders', async () => {
     const { db, calls } = fake({ domains: [DOMAIN], strategies: ['s1'], folders: [] });
     await runWidgetTool(db as never, 'tableData', { action: 'list', entity: 'table' }, SPACE);
-    expect(calls.find((c) => c.relation === 'tables')?.or).toBe(`domain_id.in.(${DOMAIN}),strategy_id.in.(s1)`);
+    expect(calls.find((c) => c.relation === 'tables')?.or).toBe(`domain_id.in.(${DOMAIN}),strategy_id.in.(s1),and(domain_id.is.null,strategy_id.is.null,folder_id.is.null,created_by.eq.u)`);
   });
 
-  it('returns nothing when the Space has no place for a Table, and is unbounded outside a Space', async () => {
+  it('still lists the person’s own unplaced Tables (the Table view makes them), and is unbounded outside a Space', async () => {
     const empty = fake({});
-    const r = await runWidgetTool(empty.db as never, 'tableData', { action: 'list', entity: 'table' }, SPACE);
-    expect((r.data as { items: unknown[] }).items).toEqual([]);
+    await runWidgetTool(empty.db as never, 'tableData', { action: 'list', entity: 'table' }, SPACE);
+    expect(empty.calls.find((c) => c.relation === 'tables')?.or).toBe('and(domain_id.is.null,strategy_id.is.null,folder_id.is.null,created_by.eq.u)');
     const outside = fake({ domains: [DOMAIN] });
     await runWidgetTool(outside.db as never, 'tableData', { action: 'list', entity: 'table' });
     expect(outside.calls.find((c) => c.relation === 'tables')?.or).toBeUndefined();
