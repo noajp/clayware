@@ -52,6 +52,8 @@ describe('a step that keeps the claimant out', () => {
     const sole = messages({ ...RAW, approvals: [{ key: 'a', type: 'payment', steps: [{ workers: [DIRECTOR], not_by: ['claimant'] }] }] });
     const m = 'Step {step} of approval “{approval}” keeps the claimant out but names only one person, so a claim they state could never be confirmed; name more people or a role.';
     expect(sole).toEqual([m]);
+    // The same person written twice is still one person.
+    expect(messages({ ...RAW, approvals: [{ key: 'a', type: 'payment', steps: [{ workers: [DIRECTOR, DIRECTOR.toUpperCase()], not_by: ['claimant'] }] }] })).toEqual([m]);
     expect(SUSTAINMENT_TRANSLATIONS.ja[m]).toBeDefined();
     expect(messages({ ...RAW, approvals: [{ key: 'a', type: 'payment', steps: [{ workers: [DIRECTOR] }] }] })).toEqual([]);
   });
