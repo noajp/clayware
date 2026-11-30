@@ -19,14 +19,14 @@ import type { McpTool, ToolHost } from "./protocol.ts";
 const IDEMPOTENT = new Set([
   "updateElement", "updateSubelement", "updateObject", "updateInitiative", "updateIntent",
   "addElementAssignee", "removeElementAssignee", "setElementLabels", "linkElementToObject", "unlinkElementFromObject",
-  "moveElement", "writeFile", "writeInitiativeDefinition", "updateHarness", "claimElement", "releaseElement",
+  "moveElement", "writeFile", "createDocument", "writeInitiativeDefinition", "updateHarness", "claimElement", "releaseElement",
   "addDependency", "removeDependency", "setLabelColor", "updateSustainment", "updateSustainmentFunction", "setSustainmentFunctionStatus",
 ]);
 // Writes that overwrite what was there — a client should confirm these the
 // way it confirms a delete.
 const OVERWRITES = new Set([
   "updateElement", "updateSubelement", "updateObject", "updateInitiative", "updateIntent",
-  "setElementLabels", "bulkUpdateElements", "moveElement", "writeFile", "writeInitiativeDefinition", "updateHarness",
+  "setElementLabels", "bulkUpdateElements", "moveElement", "writeFile", "createDocument", "writeInitiativeDefinition", "updateHarness",
   "updateSustainmentFunction",
 ]);
 

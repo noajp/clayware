@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest';
 // every privilege the log relies on is stated in the file that
 // creates the table, and the rollout reads the matrix back.
 
-const sql = readFileSync(new URL('../../supabase/migrations/20270208090000_run_events.sql', import.meta.url), 'utf8');
+const sql = readFileSync(new URL('../../supabase/migrations/20270208100000_run_events.sql', import.meta.url), 'utf8');
 
 describe('20270208090000 run events migration', () => {
   it('is guarded for a safe re-apply', () => {
