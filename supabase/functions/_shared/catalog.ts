@@ -293,7 +293,7 @@ export async function runCatalogTool(
     if (NOTE_WRITE_TOOL_NAMES.has(name)) return await runNoteTool(db, name, input, actor.userId);
     if (ORG_TOOL_NAMES.has(name)) return await runOrgTool(db, name, input, actor.userId);
     if (tool.area === "memory") return await runMemoryTool(db, name, input, actor, spaceId);
-    if (name === "tableData" || name === "widgetBoard") return await runWidgetTool(db, name, input);
+    if (name === "tableData" || name === "widgetBoard") return await runWidgetTool(db, name, input, spaceId);
     switch (tool.area) {
       case "strategy":
         return tool.effect === "read" ? await runStrategyTool(db, name, input) : await runStrategyWriteTool(db, name, input);

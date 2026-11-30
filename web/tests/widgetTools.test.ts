@@ -116,3 +116,51 @@ describe('Copilot widget and Table boundaries', () => {
   });
 
 });
+
+describe('tableData inside a Space', () => {
+  const SPACE = '11111111-1111-4111-8111-111111111111';
+  const DOMAIN = '22222222-2222-4222-8222-222222222222';
+  /** A fake client: the Space's domains/strategies/folders, and the tables query it records. */
+  function fake(own: Record<string, string[]>) {
+    const calls: { relation: string; or?: string }[] = [];
+    const chain = (relation: string) => {
+      const q: Record<string, unknown> = {};
+      const call: { relation: string; or?: string } = { relation };
+      calls.push(call);
+      for (const m of ['select', 'order', 'range', 'insert', 'single']) q[m] = () => q;
+      q.eq = () => q;
+      q.or = (f: string) => { call.or = f; return q; };
+      q.maybeSingle = () => Promise.resolve({ data: (own.domains ?? []).length ? { id: DOMAIN } : null, error: null });
+      q.then = (resolve: (v: unknown) => void) => resolve(relation === 'tables'
+        ? { data: [{ id: 't1' }], error: null, count: 1 }
+        : { data: (own[relation] ?? []).map((id) => ({ id })), error: null });
+      return q;
+    };
+    return { calls, db: { from: chain, auth: { getUser: () => Promise.resolve({ data: { user: { id: 'u' } }, error: null }) } } };
+  }
+
+  it('lists only the Tables placed in the Space’s Domains, Strategies or folders', async () => {
+    const { db, calls } = fake({ domains: [DOMAIN], strategies: ['s1'], folders: [] });
+    await runWidgetTool(db as never, 'tableData', { action: 'list', entity: 'table' }, SPACE);
+    expect(calls.find((c) => c.relation === 'tables')?.or).toBe(`domain_id.in.(${DOMAIN}),strategy_id.in.(s1)`);
+  });
+
+  it('returns nothing when the Space has no place for a Table, and is unbounded outside a Space', async () => {
+    const empty = fake({});
+    const r = await runWidgetTool(empty.db as never, 'tableData', { action: 'list', entity: 'table' }, SPACE);
+    expect((r.data as { items: unknown[] }).items).toEqual([]);
+    const outside = fake({ domains: [DOMAIN] });
+    await runWidgetTool(outside.db as never, 'tableData', { action: 'list', entity: 'table' });
+    expect(outside.calls.find((c) => c.relation === 'tables')?.or).toBeUndefined();
+  });
+
+  it('makes a new Table one of the Space’s Domains', async () => {
+    const { db } = fake({ domains: [DOMAIN] });
+    await expect(runWidgetTool(db as never, 'tableData', { action: 'create', entity: 'table', patch: { name: '顧客' } }, SPACE))
+      .rejects.toThrow('patch.domain_id');
+    const none = fake({});
+    await expect(runWidgetTool(none.db as never, 'tableData', { action: 'create', entity: 'table', patch: { name: '顧客', domain_id: DOMAIN } }, SPACE))
+      .rejects.toThrow('この Space の Domain');
+  });
+});
+

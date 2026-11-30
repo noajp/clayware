@@ -103,7 +103,29 @@ async function findBoard(db: SupabaseClient, key: unknown) {
   query = target.spaceId ? query.eq('space_id',target.spaceId) : query.is('space_id',null);
   return {target, board: await result(query.maybeSingle()) as Record<string,unknown>|null};
 }
-export async function runWidgetTool(db: SupabaseClient, name: string, input: Record<string,unknown>): Promise<{ok:true;data:unknown;meta?:{rows?:number;nextOffset:number|null;total:number|null}}> {
+/** The Tables of a Space: those placed in its Domains, Strategies or
+ *  Artifacts folders (a Table carries no Space column of its own). The
+ *  ids are read as the person, so RLS still decides what is seen. */
+async function spaceTableFilter(db: SupabaseClient, spaceId: string): Promise<string | null> {
+  const ids = async (relation: string) => {
+    const { data, error } = await db.from(relation).select('id').eq('activity_space_id', spaceId);
+    if (error) throw error;
+    return ((data ?? []) as { id: string }[]).map((r) => r.id);
+  };
+  const [domains, strategies, folders] = await Promise.all([ids('domains'), ids('strategies'), ids('folders')]);
+  const parts = [['domain_id', domains], ['strategy_id', strategies], ['folder_id', folders]]
+    .filter(([, list]) => list.length).map(([col, list]) => `${col}.in.(${(list as string[]).join(',')})`);
+  return parts.length ? parts.join(',') : null;
+}
+
+/**
+ * One Table or widget-board call as the person. `spaceId`, when the entry
+ * works inside a Space (spaceScope.ts), bounds the listing of Tables to
+ * that Space and makes a new Table one of its Domains' — a person in two
+ * companies' Spaces may see both, but Clay working in one keeps to it. A
+ * Table named by its id is read as RLS allows.
+ */
+export async function runWidgetTool(db: SupabaseClient, name: string, input: Record<string,unknown>, spaceId: string | null = null): Promise<{ok:true;data:unknown;meta?:{rows?:number;nextOffset:number|null;total:number|null}}> {
   if (!actions.includes(String(input.action))) throw new Error('Invalid action');
   const action = String(input.action);
   const offset = integer(input.offset ?? 0,0);
@@ -165,6 +187,11 @@ export async function runWidgetTool(db: SupabaseClient, name: string, input: Rec
   const relation = relations[entity];
   if (action === 'list') {
     let query = db.from(relation).select('*',{count:'exact'});
+    if (entity === 'table' && spaceId) {
+      const inSpace = await spaceTableFilter(db, spaceId);
+      if (!inSpace) return {ok:true,data:{items:[],nextOffset:null,total:0}};
+      query = query.or(inSpace);
+    }
     if (entity === 'column' || entity === 'row') query = query.eq('table_id',uuid(input.tableId));
     if (entity === 'cell') query = query.eq('row_id',uuid(input.rowId));
     const {data,error,count} = await query.order(entity === 'cell' ? 'column_id' : 'id').range(offset,offset+limit-1);
@@ -188,6 +215,13 @@ export async function runWidgetTool(db: SupabaseClient, name: string, input: Rec
     const patch = validateTablePatch(entity,input.patch ?? {},true);
     if (entity !== 'table') patch.table_id = uuid(input.tableId);
     else {
+      if (spaceId) {
+        // Inside a Space a new Table is one of its Domains': without one
+        // it would belong to no Space and show up nowhere.
+        if (typeof patch.domain_id !== 'string') throw new Error('この Space の Domain を patch.domain_id に指定してください（Table は Domain に置きます）');
+        const {data:domain} = await db.from('domains').select('id').eq('id',patch.domain_id).eq('activity_space_id',spaceId).maybeSingle();
+        if (!domain) throw new Error('patch.domain_id はこの Space の Domain にしてください');
+      }
       const {data,error} = await db.auth.getUser();
       if (error || !data.user) throw new Error('Not signed in');
       patch.created_by = data.user.id;
