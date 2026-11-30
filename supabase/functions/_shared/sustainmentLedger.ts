@@ -2157,8 +2157,10 @@ async function runLedgerToolOnce(db: SupabaseClient, name: string, input: Record
         const type = typeOf(fn.definition, input.typeKey.trim());
         const occurred = dayArg(input.occurredOn, "occurredOn") ?? null;
         const restates = input.restates === undefined ? undefined : uuidArg(input.restates, "restates");
+        // Restating a record someone split by hand splits it as they gave it, unless the call gives the lines.
+        const restated = restates !== undefined ? await readRow(db, restates) : null;
         const ruled = await rulesForClaim(db, functionId, fn.definition, type, recordFields(type, input.fields), occurred, restates, {
-          allocations: givenLines(fn.definition, type, input.allocations),
+          allocations: { ...(restated?.type_key === type.key ? handSplit(fn.definition, type, restated.evidence) : {}), ...givenLines(fn.definition, type, input.allocations) },
         });
         if (refuses(ruled)) return { ok: false, error: refusalOf(ruled) };
         const record: NewRecord = {
