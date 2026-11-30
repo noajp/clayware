@@ -1357,6 +1357,13 @@
             "type": "object"
           },
           "description": "射影（器が読む）。省略可"
+        },
+        "closings": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          },
+          "description": "締め（器が読む）。省略可"
         }
       }
     },
@@ -1447,6 +1454,13 @@
             "type": "object"
           },
           "description": "射影の一覧を丸ごと置き換える"
+        },
+        "closings": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          },
+          "description": "締めの一覧を丸ごと置き換える"
         }
       }
     },
@@ -1710,6 +1724,62 @@
         "exceptions": {
           "type": "boolean",
           "description": "true なら、今の台帳で規範を当て直した例外の一覧を返す"
+        }
+      }
+    },
+    {
+      "tool": "listSustainmentClosings",
+      "method": "GET",
+      "path": "/sustainment-functions/{id}/closings",
+      "idArg": "functionId",
+      "summary": "A function's closed periods, with the rows of the views each kept when it closed",
+      "area": "sustainment",
+      "required": [
+        "functionId"
+      ],
+      "params": {
+        "functionId": {
+          "type": "string",
+          "description": "公開済みの機能の UUID（listSustainments の functions[].id）"
+        },
+        "closing": {
+          "type": "string",
+          "description": "この締め（定義書の closings[].key）だけ"
+        }
+      }
+    },
+    {
+      "tool": "closeSustainmentPeriod",
+      "method": "POST",
+      "path": "/sustainment-functions/{id}/closings",
+      "idArg": "functionId",
+      "summary": "Close a period of a function under one of its definition's closings; refused while records are left, and to an AI unless the closing lets one",
+      "area": "sustainment",
+      "required": [
+        "functionId",
+        "closing",
+        "from",
+        "to"
+      ],
+      "params": {
+        "functionId": {
+          "type": "string",
+          "description": "公開済みの機能の UUID（listSustainments の functions[].id）"
+        },
+        "closing": {
+          "type": "string",
+          "description": "締めの key（定義書の closings[].key）"
+        },
+        "from": {
+          "type": "string",
+          "description": "期間の最初の日（yyyy-MM-dd）"
+        },
+        "to": {
+          "type": "string",
+          "description": "期間の最後の日（yyyy-MM-dd）"
+        },
+        "note": {
+          "type": "string"
         }
       }
     },
