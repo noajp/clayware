@@ -222,6 +222,22 @@ describe('agent loop', () => {
     expect((await runLoop(fresh(), deps(scripted([{ content: [text('no')], stop_reason: 'refusal' }])).deps, limits())).kind).toBe('refusal');
   });
 
+  it('never executes a tool call from a max_tokens turn — its input may be a truncated shell (DEF-P1-001)', async () => {
+    const m = scripted([
+      { content: [toolUse('t1', 'getElement', {})], stop_reason: 'max_tokens' },
+      { content: [toolUse('f1', 'finish', { outcome: 'completed', summary: 's', message: 'm' })] },
+    ]);
+    const { deps: d, executed } = deps(m);
+    const state = fresh();
+    const out = await runLoop(state, d, limits());
+    expect(out.kind).toBe('finished');
+    expect(executed).not.toContain('getElement');
+    const answered = state.messages[2] as { content: { tool_use_id: string; is_error?: boolean; content: string }[] };
+    expect(answered.content[0].tool_use_id).toBe('t1');
+    expect(answered.content[0].is_error).toBe(true);
+    expect(answered.content[0].content).toContain('実行されませんでした');
+  });
+
   it('binds a decision to the exact batch regardless of key order', () => {
     const a = canonicalCalls([{ id: '1', name: 'x', input: { b: 1, a: { d: 2, c: 3 } } }]);
     const b = canonicalCalls([{ id: '1', name: 'x', input: { a: { c: 3, d: 2 }, b: 1 } }]);
