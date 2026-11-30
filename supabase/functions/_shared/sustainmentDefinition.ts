@@ -222,9 +222,19 @@ export interface ApprovalStep {
    *  (as a rule on the type reads them): the step is gone through only by
    *  a claim it is true of. A step without one is gone through by every
    *  claim. The thresholds and who decides are the company's values; the
-   *  vessel keeps only the shape (approvalRoute). */
+   *  vessel keeps only the shape (approvalRoute). Besides those names it
+   *  reads STEP_NAMES. */
   when?: string;
 }
+
+/** The names a step's condition (`when`) has besides the type's fields, the
+ *  rules and the types, and nothing else has: whether the claim is a
+ *  proposed correction of a confirmed record (`corrects`, true or false),
+ *  and that confirmed record (`was`, its fields read as `was.<field>`). A
+ *  claim that corrects nothing has a `was` with no fields, so a condition
+ *  reading one is not worked out (the step is gone through) unless
+ *  `corrects && …` settles it first. */
+export const STEP_NAMES = ['corrects', 'was'] as const;
 
 /** Who confirms the claims of one type, in which order (PRODUCT.md §9.2,
  *  §9.4 approvals). A claim of the type is confirmed once the last step it
@@ -1030,6 +1040,15 @@ export function definitionErrors(def: FunctionDefinition): DefinitionGap[] {
         for (const key of normKeys) if (!types.has(key)) scope.set(key, { k: 'norm', key });
         const on = types.get(approval.type);
         if (on) for (const f of on.fields) scope.set(f.key, fieldBinding(f, types));
+        // Whether the claim corrects a confirmed record, and that record.
+        const named = identNames(parsed.expr);
+        for (const name of STEP_NAMES) {
+          if (named.has(name) && on?.fields.some((f) => f.key === name)) {
+            add('The condition of step {step} of approval “{approval}” reads “{name}” as what the claim corrects, and {type} has a field of that name; rename the field.', { ...values, name, type: on.key });
+          }
+        }
+        scope.set('corrects', VALUE);
+        if (on) scope.set('was', { k: 'record', type: on });
         try {
           checkExpr(parsed.expr, scope, types, new Set<string>(), said);
         } catch (e) {
@@ -2012,6 +2031,9 @@ export interface NormContext {
    *  carries its stage (`claim` or `confirmed`) where the ledger knows it,
    *  so `confirmed(…)` counts only those approved. */
   records?: (type: string) => { id: string; fields: Record<string, unknown>; stage?: string }[];
+  /** The proposed corrections of a confirmed record still waiting in their
+   *  approval, which replace it once confirmed (matchProblems reads them). */
+  proposals?: (id: string) => { id: string; fields: Record<string, unknown> }[];
 }
 
 interface Scope {
@@ -2514,9 +2536,12 @@ function conditionsReadRecords(def: FunctionDefinition, typeKey: string): boolea
   const approval = approvalOf(def, typeKey);
   if (!type || !approval) return false;
   const names: string[] = [];
+  const refs = type.fields.filter((f) => f.type === 'ref').map((f) => f.key);
   for (const step of approval.steps) {
     const parsed = step.when === undefined ? null : parseExpression(step.when);
-    if (parsed?.ok) names.push(...identNames(parsed.expr));
+    if (!parsed?.ok) continue;
+    // `was` is a record of the type: through it, its references.
+    for (const name of identNames(parsed.expr)) names.push(...(name === 'was' ? refs : name === 'corrects' ? [] : [name]));
   }
   return namesReadRecords(def, type, names, []);
 }
@@ -2666,8 +2691,11 @@ export interface ApprovalRoute {
  * through every step. Null when the type has no approval or no step has a
  * condition: then every claim goes through every step, which is what the
  * ledger does with a claim that carries no route.
+ *
+ * `corrects` is the confirmed record's fields when the claim is a proposed
+ * correction of it (STEP_NAMES: `corrects` and `was`).
  */
-export function approvalRoute(def: FunctionDefinition, typeKey: string, fields: Record<string, unknown>, ctx: NormContext): ApprovalRoute | null {
+export function approvalRoute(def: FunctionDefinition, typeKey: string, fields: Record<string, unknown>, ctx: NormContext, corrects?: Record<string, unknown> | null): ApprovalRoute | null {
   const approval = approvalOf(def, typeKey);
   const type = def.types.find((t) => t.key === typeKey);
   if (!approval || !type || !approval.steps.some((s) => s.when !== undefined)) return null;
@@ -2684,7 +2712,10 @@ export function approvalRoute(def: FunctionDefinition, typeKey: string, fields: 
       if (!parsed.ok) throw new Unevaluated('The condition cannot be read.');
       if (dayOf(ctx.day) == null) throw new Unevaluated(`${ctx.day} is not a calendar day.`);
       const ev = new Evaluator(def, ctx);
-      const holds = truth(ev.eval(parsed.expr, ev.scope(type, fields)), 'The condition of a step');
+      const scope = ev.scope(type, fields);
+      scope.names.set('corrects', !!corrects);
+      scope.names.set('was', { t: 'record', type, fields: corrects ?? {} });
+      const holds = truth(ev.eval(parsed.expr, scope), 'The condition of a step');
       conditions.push({ ...at, holds });
       if (holds) steps.push(i + 1);
     } catch (e) {
@@ -2711,7 +2742,7 @@ export function approvalRoute(def: FunctionDefinition, typeKey: string, fields: 
 
 /** What the ledger offers these functions: the standing record a reference
  *  points at, and the current records of a type. */
-export type RecordLookup = Required<Pick<NormContext, 'record' | 'records'>>;
+export type RecordLookup = Required<Pick<NormContext, 'record' | 'records'>> & Pick<NormContext, 'proposals'>;
 
 /** An amount as records hold it: money with its currency, a quantity with
  *  its unit, or a plain number. */
@@ -2726,8 +2757,9 @@ export type ClaimProblem =
   | { k: 'match_empty'; match: string; fields: [string, string] }
   | { k: 'match_amount'; match: string; field: string }
   | { k: 'match_side_amount'; match: string; side: SideName; id: string; field: string }
-  | { k: 'match_unit'; match: string; side: SideName; id: string; field: string }
-  | { k: 'match_over'; match: string; side: SideName; id: string; whole: AmountValue; matched: AmountValue; given: AmountValue }
+  /** With `proposes`: `id` is a proposed correction of that side, waiting in its approval. */
+  | { k: 'match_unit'; match: string; side: SideName; id: string; field: string; proposes?: string }
+  | { k: 'match_over'; match: string; side: SideName; id: string; whole: AmountValue; matched: AmountValue; given: AmountValue; proposes?: string }
   | { k: 'side_amount'; match: string; side: SideName; id: string; field: string; matched: AmountValue }
   | { k: 'side_under'; match: string; side: SideName; id: string; field: string; whole: AmountValue | null; matched: AmountValue; given: AmountValue };
 
@@ -2972,25 +3004,42 @@ export function matchProblems(def: FunctionDefinition, typeKey: string, fields: 
   if (!amount || decCmp(amount.d, ZERO) <= 0) return [{ k: 'match_amount', match: match.key, field: match.amount }];
   const out: ClaimProblem[] = [];
   const others = lookup.records(typeKey);
+  // A proposed correction waiting in its approval replaces its record once
+  // confirmed, with no check then: a match must fit the side as it stands
+  // and as each proposal of it would leave it, and counts each other match
+  // at the most it would settle here, as it stands or as proposed.
+  const pending = (id: string) => lookup.proposals?.(id) ?? [];
   for (const sideName of ['commitment', 'fact'] as const) {
     const side = match[sideName];
     const id = sideOf(lookup, fields, side);
     if (!id) continue;
     const target = lookup.record(id)!;
-    const whole = amountIn(def.types.find((t) => t.key === target.type)?.fields.find((f) => f.key === side.amount), target.fields[side.amount]);
+    const wholeField = def.types.find((t) => t.key === target.type)?.fields.find((f) => f.key === side.amount);
+    const whole = amountIn(wholeField, target.fields[side.amount]);
     if (!whole) { out.push({ k: 'match_side_amount', match: match.key, side: sideName, id, field: side.amount }); continue; }
-    if (!sameUnit(whole, amount)) { out.push({ k: 'match_unit', match: match.key, side: sideName, id, field: side.amount }); continue; }
-    let matched = ZERO;
-    for (const o of others) {
-      if (sideOf(lookup, o.fields, side) !== id) continue;
-      const a = amountIn(amountField, o.fields[match.amount]);
-      if (a && sameUnit(a, whole)) matched = decAdd(matched, a.d);
-    }
-    if (decCmp(decAdd(matched, amount.d), whole.d) > 0) {
-      out.push({
-        k: 'match_over', match: match.key, side: sideName, id,
-        whole: amountValue(whole), matched: amountValue({ ...whole, d: matched }), given: amountValue(amount),
-      });
+    const versions = [
+      { id, whole, proposes: undefined as string | undefined },
+      ...pending(id).flatMap((p) => {
+        const w = amountIn(wholeField, p.fields[side.amount]);
+        return w ? [{ id: p.id, whole: w, proposes: id }] : [];
+      }),
+    ];
+    for (const v of versions) {
+      const at = { match: match.key, side: sideName, id: v.id, ...(v.proposes ? { proposes: v.proposes } : {}) };
+      if (!sameUnit(v.whole, amount)) { out.push({ k: 'match_unit', ...at, field: side.amount }); continue; }
+      let matched = ZERO;
+      for (const o of others) {
+        let most: Dec | null = null;
+        for (const x of [o, ...pending(o.id)]) {
+          if (sideOf(lookup, x.fields, side) !== id) continue;
+          const a = amountIn(amountField, x.fields[match.amount]);
+          if (a && sameUnit(a, v.whole) && (most === null || decCmp(a.d, most) > 0)) most = a.d;
+        }
+        if (most !== null) matched = decAdd(matched, most);
+      }
+      if (decCmp(decAdd(matched, amount.d), v.whole.d) > 0) {
+        out.push({ k: 'match_over', ...at, whole: amountValue(v.whole), matched: amountValue({ ...v.whole, d: matched }), given: amountValue(amount) });
+      }
     }
   }
   return out;
@@ -3020,11 +3069,20 @@ export function sideProblems(def: FunctionDefinition, typeKey: string, fields: R
       if (sideType(def, match, sideName)?.key !== typeKey) continue;
       const side = match[sideName];
       const wholeField = def.types.find((t) => t.key === typeKey)?.fields.find((f) => f.key === side.amount);
+      // Each match at the most it settles here, as it stands or as a
+      // proposed correction of it waiting in its approval would leave it.
       const settled: Amt[] = [];
       for (const o of lookup.records(match.type)) {
-        if (sideOf(lookup, o.fields, side) !== standing.id) continue;
-        const a = amountIn(amountField, o.fields[match.amount]);
-        if (a) settled.push(a);
+        const most: Amt[] = [];
+        for (const x of [o, ...(lookup.proposals?.(o.id) ?? [])]) {
+          if (sideOf(lookup, x.fields, side) !== standing.id) continue;
+          const a = amountIn(amountField, x.fields[match.amount]);
+          if (!a) continue;
+          const i = most.findIndex((m) => sameUnit(m, a));
+          if (i < 0) most.push(a);
+          else if (decCmp(a.d, most[i].d) > 0) most[i] = a;
+        }
+        settled.push(...most);
       }
       if (!settled.length) continue;
       const amount = amountIn(wholeField, fields[side.amount]);

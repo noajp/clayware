@@ -62,13 +62,32 @@ function fakeKernel(status = 'published') {
         if (r.action === 'assert' && t.type_key !== r.type_key) return fail('A claim restates only a claim of the same type.');
         if (r.action !== 'assert' && all().some((x) => x.target_id === t.id && x.action === 'reverse')) return fail('The claim has been reversed.');
         if (r.action === 'confirm' && all().some((x) => x.target_id === t.id && x.action === 'confirm')) return fail('duplicate key', '23505');
+        // A confirmed record is corrected by a proposal (20270215090000).
+        const confirmed = all().some((x) => x.target_id === t.id && x.action === 'confirm');
+        const reversed = all().some((x) => x.target_id === t.id && x.action === 'reverse');
+        if (r.action === 'reverse' && (r.evidence as Row | undefined)?.corrects === true && confirmed) {
+          return fail('A confirmed record is not reversed to correct it: its correction is proposed (a claim restating it) and takes effect when that is confirmed.');
+        }
+        if (r.action !== 'confirm' && (t.evidence as Row | null)?.proposes === true && !confirmed
+          && (r.action === 'assert' || (r.evidence as Row | undefined)?.corrects === true)) {
+          return fail('The claim is a proposed correction that was not confirmed; it is not restated. Reject it and propose the correction of the record again.');
+        }
+        if (r.action === 'assert' && confirmed && !reversed) r.evidence = { ...(r.evidence as Row | undefined), proposes: true };
+        if (r.action === 'confirm' && (t.evidence as Row | null)?.proposes === true
+          && all().some((x) => x.target_id === t.target_id && x.action === 'reverse')) {
+          return fail('The record this proposal corrects has been reversed; the proposal is no longer confirmed. Reject it.');
+        }
       }
-      added.push({
+      const push = (rec: Row) => added.push({
         id: `00000000-0000-4000-8000-${String(++seq).padStart(12, '0')}`, seq, function_id: args.p_function_id,
-        function_published_at: '2026-11-01T00:00:00Z', kind: r.action === 'assert' ? 'fact' : null,
-        type_key: null, fields: null, target_id: null, intake_key: null, row_key: null, occurred_on: null, note: null,
-        ...r, recorded_at: `2026-11-29T00:00:${String(seq).padStart(2, '0')}Z`, recorded_by: ME, agent: args.p_agent,
+        function_published_at: '2026-11-01T00:00:00Z', kind: rec.action === 'assert' ? 'fact' : null,
+        type_key: null, fields: null, target_id: null, intake_key: null, row_key: null, occurred_on: null, note: null, evidence: null,
+        ...rec, recorded_at: `2026-11-29T00:00:${String(seq).padStart(2, '0')}Z`, recorded_by: ME, agent: args.p_agent,
       });
+      push(r);
+      // A proposal confirmed: the kernel reverses the record it corrects.
+      const proposal = r.action === 'confirm' ? all().find((x) => x.id === r.target_id && (x.evidence as Row | null)?.proposes === true) : undefined;
+      if (proposal) push({ action: 'reverse', source: r.source, target_id: proposal.target_id, evidence: { corrects: true, accepts: proposal.id } });
     }
     records.push(...added);
     return { data: { ids: added.map((a) => a.id), inserted: added.length, skipped }, error: null };
@@ -251,22 +270,51 @@ describe('the ledger’s tools (S001)', () => {
     const { db } = fakeKernel();
     await run(db, 'ingestSustainmentRecords', { functionId: FN, intake: 'card_csv', csv: CSV });
     const line = (await run(db, 'listSustainmentRecords', { functionId: FN })).data.records[1];
-    await run(db, 'confirmSustainmentRecord', { id: line.id });
     const fixed = await run(db, 'correctSustainmentRecord', {
       id: line.id, fields: { amount: { amount: '650', currency: 'JPY' } }, note: '金額の誤り',
     });
     expect(fixed.ok).toBe(true);
+    expect(fixed.data.proposes).toBeUndefined();
     const history = (await run(db, 'getSustainmentRecordHistory', { id: line.id })).data;
-    expect(history.map((r: Row) => r.action)).toEqual(['assert', 'confirm', 'reverse', 'assert']);
-    const fresh = history[3];
+    expect(history.map((r: Row) => r.action)).toEqual(['assert', 'reverse', 'assert']);
+    const fresh = history[2];
     expect(fresh).toMatchObject({ target_id: line.id, fields: { shop: 'Shop B', amount: { amount: '650', currency: 'JPY' } }, recorded_by: ME });
     // The history reads the same from the new record.
-    expect((await run(db, 'getSustainmentRecordHistory', { id: fresh.id })).data).toHaveLength(4);
+    expect((await run(db, 'getSustainmentRecordHistory', { id: fresh.id })).data).toHaveLength(3);
     const current = (await run(db, 'listSustainmentRecords', { functionId: FN, current: true })).data.records;
     expect(current.map((r: Row) => r.id)).toContain(fresh.id);
     expect(current.map((r: Row) => r.id)).not.toContain(line.id);
     expect(await run(db, 'correctSustainmentRecord', { id: line.id, fields: { shop: 'x' } }))
       .toMatchObject({ ok: false, error: expect.stringMatching(/打ち消されています/) });
+  });
+
+  it('a confirmed record stays until its correction, proposed, is confirmed (S007 C3)', async () => {
+    const { db } = fakeKernel();
+    await run(db, 'ingestSustainmentRecords', { functionId: FN, intake: 'card_csv', csv: CSV });
+    const line = (await run(db, 'listSustainmentRecords', { functionId: FN })).data.records[1];
+    await run(db, 'confirmSustainmentRecord', { id: line.id });
+    const fixed = await run(db, 'correctSustainmentRecord', {
+      id: line.id, fields: { amount: { amount: '650', currency: 'JPY' } }, note: '金額の誤り',
+    });
+    expect(fixed).toMatchObject({ ok: true, data: { proposes: line.id, proposal: expect.stringMatching(/訂正の提案/) } });
+    // Only the proposal went in: the confirmed record is not reversed.
+    let history = (await run(db, 'getSustainmentRecordHistory', { id: line.id })).data;
+    expect(history.map((r: Row) => r.action)).toEqual(['assert', 'confirm', 'assert']);
+    const proposal = history[2];
+    let records = (await run(db, 'listSustainmentRecords', { functionId: FN })).data.records as Row[];
+    expect(records.find((r) => r.id === line.id)).toMatchObject({ stage: 'confirmed', current: true });
+    expect(records.find((r) => r.id === proposal.id)).toMatchObject({ stage: 'claim', current: false, proposes: line.id });
+    // A pending proposal is not corrected: it is rejected and proposed again.
+    expect(await run(db, 'correctSustainmentRecord', { id: proposal.id, fields: { shop: 'x' } }))
+      .toMatchObject({ ok: false, error: expect.stringMatching(/訂正の提案で、まだ確定していないか却下されています/) });
+    // Confirming the proposal reverses the original in the same write.
+    expect((await run(db, 'confirmSustainmentRecord', { id: proposal.id })).ok).toBe(true);
+    history = (await run(db, 'getSustainmentRecordHistory', { id: line.id })).data;
+    expect(history.map((r: Row) => r.action)).toEqual(['assert', 'confirm', 'assert', 'confirm', 'reverse']);
+    expect(history[4]).toMatchObject({ target_id: line.id, evidence: { corrects: true, accepts: proposal.id } });
+    records = (await run(db, 'listSustainmentRecords', { functionId: FN })).data.records as Row[];
+    expect(records.find((r) => r.id === line.id)).toMatchObject({ stage: 'reversed', current: false });
+    expect(records.find((r) => r.id === proposal.id)).toMatchObject({ stage: 'confirmed', current: true, proposes: null });
   });
 
   it('refuses fields the type does not have or cannot hold', async () => {

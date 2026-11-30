@@ -33,7 +33,15 @@ export type RecordView = {
   reversed: { at: string; source: string; agent: string | null; note: string | null } | null;
   /** The steps of its type's approval confirmed so far. */
   steps?: { step: number; at: string; source: string; agent: string | null; note: string | null }[];
+  /** A proposed correction waiting in its approval: the confirmed record it
+   *  would replace, which stands until it is confirmed. */
+  proposes?: string | null;
 };
+
+/** A claim a person can still confirm or cancel: the ledger's current claim
+ *  not yet confirmed, or a proposed correction of a confirmed record. */
+export const awaitsJudgment = (v: Pick<RecordView, 'stage' | 'current' | 'proposes'>): boolean =>
+  v.stage === 'claim' && (v.current || !!v.proposes);
 
 /** One step of a record's approval, as the panel lists it. */
 export type StepLine = {
@@ -134,6 +142,7 @@ export function refusalKey(error: unknown): string {
   const e = (error ?? {}) as { message?: string; code?: string };
   const message = e.message ?? '';
   if (e.code === '23505' || /already confirmed/.test(message)) return 'Someone already confirmed or cancelled this record.';
+  if (/this proposal corrects has been reversed/.test(message)) return 'The record this corrects was already cancelled or corrected, so this can no longer be confirmed. Cancel it.';
   if (/has been reversed/.test(message)) return 'This record was already cancelled.';
   if (/is a draft/.test(message)) return 'This function is a draft again, so its records cannot change now.';
   if (/not one of the people who confirm/.test(message)) return 'The definition’s approval does not name you for this step, so you cannot confirm it.';
@@ -282,7 +291,7 @@ export function RecordPanel({ view, rows, def, busy, onConfirm, onCancel, onClos
       setFailure(t(refusalKey(e)));
     }
   };
-  const open = view.stage === 'claim' && view.current;
+  const open = awaitsJudgment(view);
   const approval = approvalProgress(def, view);
   const history = historyOf(rows, view.id);
 
@@ -327,7 +336,10 @@ export function RecordPanel({ view, rows, def, busy, onConfirm, onCancel, onClos
         </div>
       )}
       {view.note && view.note !== view.evidence?.file?.name && <p className="mt-2 whitespace-pre-wrap text-muted-foreground">{view.note}</p>}
-      {view.stage === 'claim' && !view.current && (
+      {view.proposes && view.stage === 'claim' && (
+        <p className="mt-2 text-muted-foreground">{t('This corrects a confirmed record, which stands until this is confirmed; confirming it replaces that record.')}</p>
+      )}
+      {!awaitsJudgment(view) && view.stage === 'claim' && (
         <p className="mt-2 text-muted-foreground">{t('A newer claim replaced this one. Open it from the list.')}</p>
       )}
 
