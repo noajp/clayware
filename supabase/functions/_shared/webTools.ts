@@ -49,10 +49,19 @@ export const CODE_EXECUTION_TOOL = { type: "code_execution_20260521", name: "cod
  *  key is shared across Spaces, the files are not). */
 export function conversationFileIds(messages: unknown): string[] {
   const ids: string[] = [];
-  // Only a code execution output's id: an output block is
-  // {"type":"…code_execution_output","file_id":"file_…"}.
-  for (const m of JSON.stringify(messages ?? []).matchAll(/"type":"(?:bash_)?code_execution_output","file_id":"(file_[A-Za-z0-9]+)"/g)) {
-    if (!ids.includes(m[1])) ids.push(m[1]);
-  }
+  // Walked, not matched as text: an output block is
+  // {type: "code_execution_output" | "bash_code_execution_output", file_id},
+  // with its keys in whatever order the API or the jsonb row gave them.
+  const walk = (v: unknown): void => {
+    if (Array.isArray(v)) { for (const x of v) walk(x); return; }
+    if (!v || typeof v !== "object") return;
+    const o = v as Record<string, unknown>;
+    if ((o.type === "code_execution_output" || o.type === "bash_code_execution_output")
+      && typeof o.file_id === "string" && /^file_[A-Za-z0-9]+$/.test(o.file_id) && !ids.includes(o.file_id)) {
+      ids.push(o.file_id);
+    }
+    for (const x of Object.values(o)) walk(x);
+  };
+  walk(messages);
   return ids;
 }
