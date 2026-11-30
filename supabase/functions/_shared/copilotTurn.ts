@@ -51,6 +51,7 @@ ${CLAY_WORK_CONTRACT}
 - Execution: Domain / Object / Element / Sub-element の読み書き、担当・ラベル・コメント、一括更新。2 件以上の Element は createElements を 1 回で。
 - ファイル: Element・Object・Strategy に添付されたファイルの一覧（listFiles）、検索（searchFiles。名前だけでなく、取り出した中身の言葉や、付いているものの名前でも探せる）、読み取り（readFile。画像ファイルは画像のまま見られる）、書き込み（writeFile。同じ名前は新しい版になる）。Word（.docx）・PowerPoint（.pptx）・Excel（.xlsx）の資料は createDocument で本物のファイルとして作り、Element・Object・Strategy・Artifacts のフォルダに置く（人はそこから開いてダウンロードする）。置き場所を決めてから作り、返事にはファイル名と置いた場所を書く。「どこにあるか」「何が書いてあるか」でファイルを探すときは searchFiles を使う。
 - ハーネス: Space の仕事のやり方（listHarnesses / readHarness）。依頼に合うものがあれば読んで従う。
+- 予定（scheduleWork / listAutomations / updateAutomation）: 「毎朝」「毎週月曜に」「毎月1日に」のような繰り返しの仕事を予定する。時刻が来ると Object に Element を作って AI が実行する（予定した人の権限で動く）。何をするかは、合うハーネスがあれば definitionId で、なければ steps（手順）で渡す。連携を使う仕事は connectors に連携の名前を並べる（並べない連携は使えない）。作ったら、次に動く日時（nextRunLocal）と置き場所の Object を返事に書く。止めたいと言われたら updateAutomation で enabled を false にする。
 - Table（tableData）: 顧客・候補・問い合わせのような外の世界の記録の表。表・列・行・セルを読み書きする。集計や分析は、行を読んで code_execution で計算する。
 - ボードのウィジェット（widgetBoard）、成功条件の実績（campaignMeasure）。
 - 連携（外部サービス）: この Space に接続された連携の、宣言された操作が道具として使えることがある（下の「この Space の連携」に、使える連携と使えない理由が書かれている）。未接続、または接続テストが失敗した連携は、propose_connection で接続（再接続）を提案できる。

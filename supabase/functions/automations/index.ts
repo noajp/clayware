@@ -328,7 +328,9 @@ async function fire(env: Env, a: Automation, source: "schedule" | "webhook" | "m
     const firedScope = rootChainScope({
       runId: firedRunId,
       derived: deriveScopeFromDefinition({
-        connectors: def ? parseDefinition(def.body ?? "").connectors : [],
+        // Without a harness the automation's own workflow is the standing
+        // permission its owner set: its connectors section counts the same.
+        connectors: parseDefinition(def ? def.body ?? "" : a.workflow ?? "").connectors,
         integrations: await loadDerivationIntegrations(env.admin, a.activity_space_id).catch(() => []),
         strategyId: null,
       }),
