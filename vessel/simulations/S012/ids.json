@@ -1,0 +1,40 @@
+{
+  "sustainmentId": "adcf8eb5-ccc1-4588-9810-e579192049bc",
+  "retired": [
+    {
+      "id": "0c91ccf8-e111-4ee6-a5ef-6ca3bae286b0",
+      "reason": "締めの期限の知らせを足す前に 2026-12-16 11:30 まで流してしまい、期限の時点に戻れない"
+    }
+  ],
+  "functionId": "01ebf978-522d-4a93-a954-ac881c666839",
+  "setup": true,
+  "arqueo:arqueo-ZAP-02-CAJA-1-2026-12-14.txt": "cbb8d3f9-1279-41d7-98c3-390ce6186ad8",
+  "arqueo:arqueo-GDL-01-CAJA-1-2026-12-14.txt": "25784b79-3305-4a25-a160-abf2f0770bce",
+  "arqueo:arqueo-GDL-04-CAJA-1-2026-12-14.txt": "5770a0c3-37cd-4524-bdc5-3b98692aab81",
+  "arqueo:arqueo-GDL-01-CAJA-2-2026-12-14.txt": "5f5f2c5e-8817-4210-a0c4-4fcc5b3a6e04",
+  "arqueo:arqueo-GDL-04-CAJA-2-2026-12-14.txt": "256550fa-25ab-461d-9470-457c44d63672",
+  "slip:ZAP-02|2026-12-14": "a80106f5-ad39-439e-b635-635d73c14654",
+  "close:ZAP-02|2026-12-14": "fc5067a3-1669-4a80-b780-7eb4788e446a",
+  "reason:GDL-04|CAJA-1|2026-12-14": "21ecf6f2-70b8-45c9-97c6-50692a9ff8e3",
+  "reason:GDL-04|CAJA-2|2026-12-14": "543ca362-931c-4630-8f48-1b11beaf6e5b",
+  "slip:GDL-01|2026-12-14": "055c2d6e-b56d-42f6-9c7d-1ba7ea7326e5",
+  "close:GDL-01|2026-12-14": "16bc2df3-526d-4964-b4c3-cb1db9c1187d",
+  "slip:GDL-04|2026-12-14": "5decfd70-480b-4c66-a9b5-504a02a56d45",
+  "close:GDL-04|2026-12-14": "632666a5-c29b-4748-beb2-1b94004caac0",
+  "arqueo:arqueo-GDL-01-CAJA-1-2026-12-15.txt": "c1683eb4-052d-4be5-8fbe-a6da10ff80c6",
+  "arqueo:arqueo-GDL-04-CAJA-1-2026-12-15.txt": "515cea3d-9dbf-494b-be5e-f6f407f45111",
+  "arqueo:arqueo-GDL-01-CAJA-2-2026-12-15.txt": "56a7be3c-6e35-4552-9c5b-bbd6806ebf37",
+  "arqueo:arqueo-GDL-04-CAJA-2-2026-12-15.txt": "58b6e7bb-72c4-4ac3-84c3-6f8e8a5087c9",
+  "arqueo:arqueo-ZAP-02-CAJA-1-2026-12-15.txt": "1ec16f61-84ea-48a4-86c6-f572dcefdf2a",
+  "reason:GDL-04|CAJA-2|2026-12-15": "37614000-2154-40f7-8039-5b6697fa0494",
+  "reason:GDL-01|CAJA-2|2026-12-15": "6bf22e7e-709c-4227-aba6-3b83f813f843",
+  "slip:GDL-01|2026-12-15": "43fed601-27ed-46b6-baa0-a5ab9e841047",
+  "slip:GDL-04|2026-12-15": "835ebcb8-ee60-4cde-b0be-87a95cd612f1",
+  "close:GDL-04|2026-12-15": "ab83dc7a-70ad-4339-81a4-8ed18c8dd947",
+  "close:GDL-01|2026-12-15": "72083ff0-f0b9-4b9c-9ccb-c67a0932bad6",
+  "arqueo:arqueo-ZAP-02-CAJA-1-2026-12-15-resent.txt": "2b5d9d03-49d5-4e65-a400-f305eed56962",
+  "reason:ZAP-02|CAJA-1|2026-12-15": "7b0eb375-68f3-4926-aaf5-1908108865d9",
+  "slip:ZAP-02|2026-12-15": "11a65ff5-6a4d-4dec-93bf-64cc9b971d6b",
+  "close:ZAP-02|2026-12-15": "5773b74c-a1e2-4834-8291-3b7ba0fa03b9",
+  "apply": "ccd16140-dd31-4b5c-9227-4c382bcf96d6"
+}
