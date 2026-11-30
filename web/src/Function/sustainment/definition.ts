@@ -122,6 +122,8 @@ export interface NormDef {
  *  one file that arrived (a PDF, a picture, a mail's text), which the
  *  Sustainment's own AI reads into one claim. */
 const INTAKE_READS = ['rows', 'file'] as const;
+/** What an intake does with a row it already took in, sent again with other values. */
+export const INTAKE_ON_CHANGE = ['skip', 'restate'] as const;
 
 /** Where records come in from (a statement, an export, a document that
  *  arrived), read as values: each row of the source, or each file, becomes
@@ -143,6 +145,13 @@ export interface IntakeDef {
    *  row coming in twice is kept once. Every field it reads when missing.
    *  A file is told apart by its own content, so a file intake has none. */
   row_key?: string[];
+  /** One of INTAKE_ON_CHANGE: what a row does whose key the ledger already
+   *  has but whose values differ — the source sent the row again, corrected.
+   *  `skip` (the default) leaves the ledger as it is and names the row in
+   *  the answer; `restate` corrects the record standing for that row (its
+   *  reversal and the row's values as a new claim restating it). A file
+   *  intake has none: a changed file is another file. */
+  on_change?: string;
   /** The field holding the day it happened (a date or datetime field). */
   occurred?: string;
   /** The currency of money fields that do not fix one (ISO 4217). */
@@ -450,6 +459,7 @@ function readIntake(row: Record<string, unknown>, key: string): IntakeDef {
   return optional({
     key, label: text(row.label), reads: text(row.reads), type: text(row.type) ?? '', columns,
     row_key: Array.isArray(row.row_key) ? lines(row.row_key) : undefined,
+    on_change: text(row.on_change),
     occurred: text(row.occurred), currency: text(row.currency), decimal: text(row.decimal), date_format: text(row.date_format),
     trigger: readTrigger(row.trigger),
   });
@@ -815,6 +825,12 @@ export function definitionErrors(def: FunctionDefinition): DefinitionGap[] {
     const readsFile = intake.reads === 'file';
     if (readsFile && intake.row_key !== undefined) {
       add('Intake “{intake}” reads a file, which is told apart by its own content; leave out row_key.', at);
+    }
+    if (intake.on_change !== undefined) {
+      if (readsFile) add('Intake “{intake}” reads a file, and a changed file is another file; leave out on_change.', at);
+      else if (!(INTAKE_ON_CHANGE as readonly string[]).includes(intake.on_change)) {
+        add('Intake “{intake}” handles a changed row by “{on_change}”, which is not one of skip or restate.', { ...at, on_change: intake.on_change });
+      }
     }
     if (intake.currency !== undefined && !CURRENCY.test(intake.currency)) add('Intake “{intake}” has a currency that is not a three-letter code.', at);
     if (intake.decimal !== undefined && intake.decimal !== '.' && intake.decimal !== ',') {
