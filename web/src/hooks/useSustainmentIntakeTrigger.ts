@@ -40,31 +40,31 @@ export interface IntakeSeen {
   created_at: string;
 }
 
-/** What each trigger handled most recently, newest first. */
-const SEEN_LIMIT = 50;
+/** What a trigger handled most recently, newest first. */
+const SEEN_LIMIT = 10;
 
 const COLUMNS = 'id, function_id, intake_key, kind, owner_id, enabled, next_at, last_run_at, last_error, last_error_at';
 
-async function fetchTriggers(functionId: string, signal?: AbortSignal): Promise<{ triggers: IntakeTriggerState[]; seen: IntakeSeen[] }> {
-  let q = supabase.from('sustainment_intake_triggers').select(COLUMNS).eq('function_id', functionId);
+/** One intake's trigger, and what that trigger handled lately (asked for
+ *  by its own id, so a busy intake beside it never crowds it out). */
+async function fetchTrigger(functionId: string, intakeKey: string, signal?: AbortSignal): Promise<{ trigger: IntakeTriggerState | null; seen: IntakeSeen[] }> {
+  let q = supabase.from('sustainment_intake_triggers').select(COLUMNS).eq('function_id', functionId).eq('intake_key', intakeKey);
   if (signal) q = q.abortSignal(signal);
-  const { data, error } = await q;
+  const { data, error } = await q.maybeSingle();
   if (error) {
-    if (isMissingTable(error)) return { triggers: [], seen: [] };
+    if (isMissingTable(error)) return { trigger: null, seen: [] };
     throw error;
   }
-  const rows = (data ?? []) as Omit<IntakeTriggerState, 'owner_name'>[];
-  if (rows.length === 0) return { triggers: [], seen: [] };
-  const owners = [...new Set(rows.map((r) => r.owner_id).filter((x): x is string => !!x))];
-  const [seen, profiles] = await Promise.all([
+  const row = data as Omit<IntakeTriggerState, 'owner_name'> | null;
+  if (!row) return { trigger: null, seen: [] };
+  const [seen, profile] = await Promise.all([
     supabase.from('sustainment_intake_seen').select('trigger_id, ref, outcome, record_ids, detail, created_at')
-      .in('trigger_id', rows.map((r) => r.id)).order('created_at', { ascending: false }).limit(SEEN_LIMIT),
-    owners.length ? supabase.from('profiles').select('id, display_name').in('id', owners) : Promise.resolve({ data: [], error: null }),
+      .eq('trigger_id', row.id).order('created_at', { ascending: false }).limit(SEEN_LIMIT),
+    row.owner_id ? supabase.from('profiles').select('display_name').eq('id', row.owner_id).maybeSingle() : Promise.resolve({ data: null, error: null }),
   ]);
   if (seen.error && !isMissingTable(seen.error)) throw seen.error;
-  const names = new Map(((profiles.data ?? []) as { id: string; display_name: string | null }[]).map((p) => [p.id, p.display_name]));
   return {
-    triggers: rows.map((r) => ({ ...r, owner_name: r.owner_id ? names.get(r.owner_id) ?? null : null })),
+    trigger: { ...row, owner_name: (profile.data as { display_name: string | null } | null)?.display_name ?? null },
     seen: (seen.data ?? []) as IntakeSeen[],
   };
 }
@@ -75,15 +75,15 @@ export function webhookAddress(triggerId: string): string {
   return `${supabaseProjectUrl.replace(/\/+$/, '')}/functions/v1/automations?intake=${triggerId}`;
 }
 
-/** A published function's intake triggers and what they took in. */
-export function useSustainmentIntakeTriggers(functionId: string | null, enabled = true) {
+/** A published function's intake: its trigger and what it took in. */
+export function useSustainmentIntakeTrigger(functionId: string | null, intakeKey: string, enabled = true) {
   const userId = useCurrentUserId();
-  const on = Boolean(userId && functionId && enabled);
+  const on = Boolean(userId && functionId && intakeKey && enabled);
   const qc = useQueryClient();
-  const key = ['sustainment-intake-triggers', userId, functionId] as const;
+  const key = ['sustainment-intake-trigger', userId, functionId, intakeKey] as const;
   const query = useQuery({
     queryKey: key,
-    queryFn: ({ signal }) => fetchTriggers(functionId!, signal),
+    queryFn: ({ signal }) => fetchTrigger(functionId!, intakeKey, signal),
     enabled: on,
     staleTime: 15_000,
     // The tick runs every few minutes; what it took in shows without a reload.
@@ -92,9 +92,9 @@ export function useSustainmentIntakeTriggers(functionId: string | null, enabled 
 
   const issue = useMutation({
     meta: { silent: true },
-    mutationFn: async (intake: string): Promise<{ token: string; url: string }> => {
+    mutationFn: async (): Promise<{ token: string; url: string }> => {
       if (!functionId) throw new Error('No function is open.');
-      const { data, error } = await supabase.rpc('issue_sustainment_intake_token', { p_function_id: functionId, p_intake: intake });
+      const { data, error } = await supabase.rpc('issue_sustainment_intake_token', { p_function_id: functionId, p_intake: intakeKey });
       if (error) {
         const e = error as { code?: string; message?: string };
         if (e.code === '42501') throw new Error('Only the person who made the function, or an owner of the Space, issues its webhook token.');
@@ -109,7 +109,7 @@ export function useSustainmentIntakeTriggers(functionId: string | null, enabled 
   });
 
   return {
-    triggers: on ? query.data?.triggers ?? [] : [],
+    trigger: on ? query.data?.trigger ?? null : null,
     seen: on ? query.data?.seen ?? [] : [],
     loading: on && query.isPending,
     error: on ? query.error : null,

@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useId, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Button } from '@/ui/button';
 import { Input } from '@/ui/input';
 import { ArrowLeft, Check, Copy } from '@/ui/icons';
@@ -12,8 +12,8 @@ import { formatDateTime } from '@/Function/shared/dateUtils';
 import {
   definitionErrors, publishGaps, type DefinitionGap, type FunctionDefinition, type FunctionStatus,
 } from '@/Function/sustainment/definition';
-import { formToIntake, intakeToForm, withIntake, withoutIntake, type IntakeForm, type IntakeStart } from '@/Function/sustainment/intakeForm';
-import { useSustainmentIntakeTriggers, webhookAddress, type IntakeSeen, type IntakeTriggerState } from '@/hooks/useSustainmentIntakeTriggers';
+import { formToIntake, intakeToForm, sameIntake, withIntake, withoutIntake, type IntakeForm, type IntakeStart } from '@/Function/sustainment/intakeForm';
+import { useSustainmentIntakeTrigger, webhookAddress, type IntakeSeen } from '@/hooks/useSustainmentIntakeTrigger';
 import type { SustainmentFunction } from '@/types/database';
 import { FunctionStatusMark } from '../FunctionPage';
 
@@ -56,6 +56,9 @@ export function IntakeEditor({ defs, functionId, intakeKey, onSave, onStatus, on
   const saved = current && intakeKey ? current.def.intakes.find((i) => i.key === intakeKey) ?? null : null;
   const [form, setForm] = useState<IntakeForm>(() => intakeToForm(saved, current?.def.types[0]?.key ?? ''));
   const [baseline, setBaseline] = useState(() => JSON.stringify(form));
+  // The intake as the form was filled from it: a save over a change made
+  // since (by Clay, the CLI, another screen) is refused, not written over.
+  const [opened, setOpened] = useState(saved);
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
   const [result, setResult] = useState<{ gaps: DefinitionGap[] } | null>(null);
@@ -87,7 +90,11 @@ export function IntakeEditor({ defs, functionId, intakeKey, onSave, onStatus, on
   const save = async (): Promise<FunctionDefinition | null> => {
     setFailure(null);
     setPublishMissing([]);
-    const intake = formToIntake(form, fields);
+    if (!isNew && !sameIntake(saved, opened)) {
+      setFailure(t('This intake changed after you opened it. Go back to Intakes and open it again.'));
+      return null;
+    }
+    const intake = formToIntake(form, fields, saved);
     if (!intake.key) {
       setFailure(t('Write a key for the intake.'));
       keyInput.current?.focus();
@@ -96,7 +103,7 @@ export function IntakeEditor({ defs, functionId, intakeKey, onSave, onStatus, on
     const next = withIntake(def, isNew ? null : intakeKey, intake);
     const errors = definitionErrors(next).filter((g) => g.values?.intake === intake.key);
     // Two intakes with one name could no longer be told apart here.
-    if (errors.some((g) => g.message === DUPLICATE)) {
+    if (isNew && errors.some((g) => g.message === DUPLICATE)) {
       setFailure(t(DUPLICATE, { intake: intake.key }));
       keyInput.current?.focus();
       return null;
@@ -104,7 +111,11 @@ export function IntakeEditor({ defs, functionId, intakeKey, onSave, onStatus, on
     setBusy(true);
     try {
       await onSave(fn.id, next);
-      setBaseline(JSON.stringify(form));
+      // The form now shows what was saved (a cleared column, a currency in capitals).
+      const shown = intakeToForm(intake);
+      setForm(shown);
+      setBaseline(JSON.stringify(shown));
+      setOpened(intake);
       setResult({ gaps: errors });
       onSaved(fn.id, intake.key);
       return next;
@@ -187,23 +198,26 @@ export function IntakeEditor({ defs, functionId, intakeKey, onSave, onStatus, on
         </div>
       )}
 
+      {/* Outside the form's fieldset: picking a published function (which
+          locks the form) must not lock the way back to a draft. */}
+      {isNew && defs.length > 1 && (
+        <Row label={t('Function')} htmlFor="intake-function" className="mb-4">
+          <Select id="intake-function" value={fnId} disabled={busy} onChange={(v) => {
+            setFnId(v);
+            const nextDef = defs.find((d) => d.fn.id === v)?.def;
+            setForm((f) => ({ ...f, type: nextDef?.types.some((x) => x.key === f.type) ? f.type : nextDef?.types[0]?.key ?? '' }));
+          }}>
+            {defs.map((d) => <option key={d.fn.id} value={d.fn.id}>{d.fn.name}{d.fn.status === 'published' ? ` (${t('Published')})` : ''}</option>)}
+          </Select>
+        </Row>
+      )}
+
       <form onSubmit={submit} noValidate aria-label={t('Intake settings')}>
         {/* A published function's intake is read, not changed: its values keep
             their full contrast instead of fading like empty fields. */}
         <fieldset disabled={!draft || busy} className={cn('flex flex-col divide-y divide-[var(--border-subtle)] border-y border-[var(--border-subtle)]',
           !draft && '[&_input:disabled]:cursor-default [&_input:disabled]:opacity-100 [&_select:disabled]:cursor-default [&_select:disabled]:opacity-100')}>
           <Group title={t('What it reads')}>
-            {isNew && defs.length > 1 && (
-              <Row label={t('Function')} htmlFor="intake-function">
-                <Select id="intake-function" value={fnId} onChange={(v) => {
-                  setFnId(v);
-                  const nextDef = defs.find((d) => d.fn.id === v)?.def;
-                  setForm((f) => ({ ...f, type: nextDef?.types.some((x) => x.key === f.type) ? f.type : nextDef?.types[0]?.key ?? '' }));
-                }}>
-                  {defs.map((d) => <option key={d.fn.id} value={d.fn.id}>{d.fn.name}{d.fn.status === 'published' ? ` (${t('Published')})` : ''}</option>)}
-                </Select>
-              </Row>
-            )}
             <Row label={t('Name')} htmlFor="intake-label">
               <Input id="intake-label" value={form.label} onChange={(e) => set('label', e.target.value)}
                 placeholder={t('e.g. Residence certificates by mail')} className="text-base md:text-[13px]" />
@@ -360,7 +374,8 @@ export function IntakeEditor({ defs, functionId, intakeKey, onSave, onStatus, on
         )}
       </form>
 
-      {saved?.trigger && (
+      {/* Only the kinds the vessel runs have a status; another kind is reported by the check. */}
+      {saved?.trigger && ['mail', 'webhook', 'schedule'].includes(saved.trigger.on) && (
         <TriggerStatus fn={fn} intakeKey={saved.key} kind={saved.trigger.on} onOpenFunction={() => onOpenFunction(fn)} />
       )}
 
@@ -413,9 +428,9 @@ function Row({ label, htmlFor, hint, className, children }: { label: string; htm
   );
 }
 
-function Select({ id, value, onChange, className, children }: { id: string; value: string; onChange: (value: string) => void; className?: string; children: ReactNode }) {
+function Select({ id, value, onChange, disabled, className, children }: { id: string; value: string; onChange: (value: string) => void; disabled?: boolean; className?: string; children: ReactNode }) {
   return (
-    <select id={id} value={value} onChange={(e) => onChange(e.target.value)}
+    <select id={id} value={value} disabled={disabled} onChange={(e) => onChange(e.target.value)}
       className={cn(FIELD.base, 'h-8 w-full max-w-md px-2 text-base text-foreground outline-none md:text-[13px]', className)}>
       {children}
     </select>
@@ -469,9 +484,7 @@ function TriggerStatus({ fn, intakeKey, kind, onOpenFunction }: {
   const { t } = useI18n();
   const reason = useReason();
   const published = fn.status === 'published';
-  const { triggers, seen, loading, error, issueToken, issuing } = useSustainmentIntakeTriggers(fn.id, published);
-  const row: IntakeTriggerState | null = triggers.find((r) => r.intake_key === intakeKey) ?? null;
-  const mine = useMemo(() => (row ? seen.filter((s) => s.trigger_id === row.id).slice(0, 10) : []), [row, seen]);
+  const { trigger: row, seen: mine, loading, error, issueToken, issuing } = useSustainmentIntakeTrigger(fn.id, intakeKey, published);
   const [issued, setIssued] = useState<{ token: string; url: string } | null>(null);
   const [issueFailure, setIssueFailure] = useState<string | null>(null);
   const [confirmIssue, setConfirmIssue] = useState(false);
@@ -479,7 +492,7 @@ function TriggerStatus({ fn, intakeKey, kind, onOpenFunction }: {
 
   const issue = async () => {
     setIssueFailure(null);
-    try { setIssued(await issueToken(intakeKey)); } catch (e) { setIssueFailure(reason(e)); } finally { setConfirmIssue(false); }
+    try { setIssued(await issueToken()); } catch (e) { setIssueFailure(reason(e)); } finally { setConfirmIssue(false); }
   };
 
   let body: ReactNode;

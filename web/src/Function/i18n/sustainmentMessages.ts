@@ -217,6 +217,7 @@ const SUSTAINMENT_MESSAGES: Record<string, Row> = {
   'Only the person who made the function, or an owner of the Space, issues its webhook token.': ['Webhook のトークンを発行できるのは、機能を作った人か Space の owner だけです。', 'Webhook 토큰은 기능을 만든 사람이나 Space의 owner만 발급할 수 있습니다.', 'Seule la personne qui a créé la fonction, ou un propriétaire de l’Espace, émet son jeton webhook.', 'Solo quien creó la función, o un propietario del Espacio, emite su token webhook.'],
   'Publish the function with this intake started by a webhook first.': ['先に、この取り込み口のきっかけを Webhook にして機能を公開してください。', '먼저 이 수집 경로의 계기를 Webhook으로 하여 기능을 공개하세요.', 'Publiez d’abord la fonction avec cette entrée déclenchée par un webhook.', 'Primero publica la función con esta entrada iniciada por un webhook.'],
   'No function is open.': ['機能が開かれていません。', '열린 기능이 없습니다.', 'Aucune fonction n’est ouverte.', 'No hay ninguna función abierta.'],
+  'This intake changed after you opened it. Go back to Intakes and open it again.': ['開いた後にこの取り込み口が変わりました。取り込み口の一覧に戻って開き直してください。', '연 뒤에 이 수집 경로가 바뀌었습니다. 수집 경로 목록으로 돌아가 다시 여세요.', 'Cette entrée a changé depuis son ouverture. Revenez aux entrées et rouvrez-la.', 'Esta entrada cambió después de abrirla. Vuelve a Entradas y ábrela de nuevo.'],
   'Published': ['公開中', '공개됨', 'Publiée', 'Publicada'],
   'Publish': ['公開', '공개', 'Publier', 'Publicar'],
   'Edit as draft': ['下書きに戻して編集', '초안으로 되돌려 편집', 'Modifier en brouillon', 'Editar como borrador'],

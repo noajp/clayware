@@ -49,7 +49,7 @@ export function intakeToForm(intake: IntakeDef | null, type = ''): IntakeForm {
     decimal: intake?.decimal ?? '',
     dateFormat: intake?.date_format ?? '',
     // A trigger of a kind the vessel does not know (written by hand) reads
-    // as none here, and saving the form leaves it out: it never ran.
+    // as none here; it is kept until the person chooses another start.
     start: t && STARTS.includes(t.on) ? t.on as IntakeStart : 'none',
     from: t?.from ?? '',
     subject: t?.subject ?? '',
@@ -81,29 +81,53 @@ function triggerOf(form: IntakeForm): IntakeTrigger | undefined {
   return { on: 'webhook' };
 }
 
-/** The intake the form says, reading the fields of its type (`fields`):
- *  a field left empty is not read, and a column of a field the type does
- *  not have (the type was changed) is left out. */
-export function formToIntake(form: IntakeForm, fields: readonly Pick<FieldDef, 'key'>[]): IntakeDef {
+const TRIGGER_KEYS = ['start', 'from', 'subject', 'attachment', 'every', 'cron', 'timezone', 'url'] as const;
+
+/** The intake the form says, written over the one it was read from
+ *  (`base`, null for a new one). The form shows the fields of its type
+ *  (`fields`): a field left empty is not read. Whatever the person did not
+ *  change is kept exactly as it was, including what the form cannot show
+ *  (a column of a field the type no longer has, a mode or trigger the
+ *  vessel does not know, an empty row_key), so saving never quietly
+ *  rewrites the intake and the check still reports what is wrong. */
+export function formToIntake(form: IntakeForm, fields: readonly Pick<FieldDef, 'key'>[], base: IntakeDef | null = null): IntakeDef {
+  const was = base ? intakeToForm(base) : null;
+  const same = (key: keyof IntakeForm) => was !== null && JSON.stringify(form[key]) === JSON.stringify(was[key]);
+  const shown = new Set(fields.map((f) => f.key));
+  const sameType = base !== null && form.type === base.type;
   const columns: Record<string, string> = {};
+  for (const [field, column] of Object.entries(sameType ? base!.columns : {})) {
+    // A column the form does not show stays; one it shows stays as written while untouched.
+    if (!shown.has(field) || (form.columns[field] ?? '') === column) columns[field] = column;
+  }
   for (const f of fields) {
+    if (sameType && f.key in base!.columns && (form.columns[f.key] ?? '') === base!.columns[f.key]) continue;
     const column = form.columns[f.key]?.trim();
     if (column) columns[f.key] = column;
+    else delete columns[f.key];
   }
-  const rowKey = form.reads === 'rows' ? form.rowKey.filter((k) => k in columns) : [];
+  let rowKey: string[] | undefined;
+  if (form.reads === 'rows') {
+    // A field whose column was just emptied no longer tells rows apart.
+    const kept = form.rowKey.filter((k) => !shown.has(k) || k in columns);
+    rowKey = kept.length ? kept : same('rowKey') && sameType ? base!.row_key : undefined;
+  } else if (same('reads') && same('rowKey')) {
+    rowKey = base!.row_key;
+  }
+  const keep = <T>(key: keyof IntakeForm, from: T, fresh: T): T => (same(key) ? from : fresh);
   const intake: IntakeDef = {
     key: form.key.trim(),
-    label: given(form.label),
+    label: keep('label', base?.label, given(form.label)),
     // Rows is what an intake reads when it does not say.
-    reads: form.reads === 'file' ? 'file' : undefined,
+    reads: keep('reads', base?.reads, form.reads === 'file' ? 'file' : undefined),
     type: form.type,
     columns,
-    row_key: rowKey.length ? rowKey : undefined,
-    occurred: given(form.occurred),
-    currency: given(form.currency)?.toUpperCase(),
-    decimal: given(form.decimal),
-    date_format: given(form.dateFormat),
-    trigger: triggerOf(form),
+    row_key: rowKey,
+    occurred: keep('occurred', base?.occurred, given(form.occurred)),
+    currency: keep('currency', base?.currency, given(form.currency)?.toUpperCase()),
+    decimal: keep('decimal', base?.decimal, given(form.decimal)),
+    date_format: keep('dateFormat', base?.date_format, given(form.dateFormat)),
+    trigger: TRIGGER_KEYS.every(same) ? base?.trigger : triggerOf(form),
   };
   return Object.fromEntries(Object.entries(intake).filter(([, v]) => v !== undefined)) as unknown as IntakeDef;
 }
@@ -116,7 +140,17 @@ export function withIntake(def: FunctionDefinition, replacing: string | null, in
   return { ...def, intakes };
 }
 
-/** The definition without the intake. */
+/** The definition without the intake (the first with the key, as the
+ *  editor opens the first). */
 export function withoutIntake(def: FunctionDefinition, key: string): FunctionDefinition {
-  return { ...def, intakes: def.intakes.filter((i) => i.key !== key) };
+  const at = def.intakes.findIndex((i) => i.key === key);
+  return at < 0 ? def : { ...def, intakes: def.intakes.filter((_, n) => n !== at) };
+}
+
+/** The same intake, whatever order its keys were stored in (jsonb sorts
+ *  them). */
+export function sameIntake(a: IntakeDef | null | undefined, b: IntakeDef | null | undefined): boolean {
+  const canonical = (v: unknown): unknown => (Array.isArray(v) ? v.map(canonical)
+    : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, canonical((v as Record<string, unknown>)[k])])) : v);
+  return JSON.stringify(canonical(a ?? null)) === JSON.stringify(canonical(b ?? null));
 }
