@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Distribuição DF-e: documento recebido pelo coletor do Atacadista (descompactado do docZip) -->
+<distDFe cnpjConsulta="28415903000152" recebido="2026-12-14T12:00:00-03:00" NSU="000000000004186" schema="procNFe_v4.00">
+<nfeProc xmlns="http://www.portalfiscal.inf.br/nfe" versao="4.00">
+<NFe xmlns="http://www.portalfiscal.inf.br/nfe">
+  <infNFe Id="NFe35261207321654000166550010000991021831265743" versao="4.00">
+    <ide><cUF>35</cUF><natOp>Venda de mercadoria</natOp><mod>55</mod><serie>1</serie><nNF>99102</nNF><dhEmi>2026-12-14T09:05:00-03:00</dhEmi><tpNF>1</tpNF><tpEmis>1</tpEmis></ide>
+    <emit><CNPJ>07321654000166</CNPJ><xNome>【架空】Bebidas Campo Limpo Ltda</xNome><enderEmit><UF>SP</UF></enderEmit></emit>
+    <dest><CNPJ>28415903000152</CNPJ></dest>
+    <det nItem="1">
+      <prod><cProd>22021000-1</cProd><xProd>Refrigerante 2 l fardo 6</xProd><NCM>22021000</NCM><CFOP>6102</CFOP><uCom>UN</uCom><qCom>3000.0000</qCom><vUnCom>15.00</vUnCom><vProd>45000.00</vProd><vFrete>0.00</vFrete><vSeg>0.00</vSeg><vDesc>0.00</vDesc><vOutro>0.00</vOutro></prod>
+      <imposto><ICMS><ICMS10><orig>0</orig><CST>10</CST><modBC>3</modBC><vBC>45000.00</vBC><pICMS>12.00</pICMS><vICMS>5400.00</vICMS><modBCST>4</modBCST><pMVAST>60.98</pMVAST><vBCST>72441.00</vBCST><pICMSST>18.00</pICMSST><vICMSST>7639.38</vICMSST></ICMS10></ICMS></imposto>
+    </det>
+    <total><ICMSTot><vProd>45000.00</vProd><vST>7639.38</vST><vNF>52639.38</vNF></ICMSTot></total>
+  </infNFe>
+</NFe>
+<protNFe versao="4.00"><infProt><tpAmb>1</tpAmb><chNFe>35261207321654000166550010000991021831265743</chNFe><dhRecbto>2026-12-14T09:06:00-03:00</dhRecbto><nProt>13526000099102</nProt><cStat>100</cStat><xMotivo>Autorizado o uso da NF-e</xMotivo></infProt></protNFe>
+</nfeProc>
+</distDFe>

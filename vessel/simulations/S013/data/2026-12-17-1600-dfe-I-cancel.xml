@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Distribuição DF-e: documento recebido pelo coletor do Atacadista (descompactado do docZip) -->
+<distDFe cnpjConsulta="28415903000152" recebido="2026-12-17T16:00:00-03:00" NSU="000000000004188" schema="procEventoNFe_v1.00">
+<procEventoNFe xmlns="http://www.portalfiscal.inf.br/nfe" versao="1.00">
+  <evento versao="1.00"><infEvento Id="ID1101114126121987430200011755002000050430192648301401"><cOrgao>41</cOrgao><CNPJ>19874302000117</CNPJ><chNFe>41261219874302000117550020000504301926483014</chNFe><dhEvento>2026-12-17T15:45:00-03:00</dhEvento><tpEvento>110111</tpEvento><nSeqEvento>1</nSeqEvento><detEvento versao="1.00"><descEvento>Cancelamento</descEvento><nProt>14126000050430</nProt><xJust>Pedido cancelado pelo cliente antes da saida</xJust></detEvento></infEvento></evento>
+  <retEvento versao="1.00"><infEvento><cStat>135</cStat><xMotivo>Evento registrado e vinculado a NF-e</xMotivo><chNFe>41261219874302000117550020000504301926483014</chNFe><tpEvento>110111</tpEvento><dhRegEvento>2026-12-17T15:46:00-03:00</dhRegEvento></infEvento></retEvento>
+</procEventoNFe>
+</distDFe>

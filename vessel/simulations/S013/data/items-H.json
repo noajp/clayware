@@ -1,0 +1,31 @@
+[
+  {
+    "protNFe/infProt/chNFe": "15261252907415000147550010000004121348571206",
+    "det@nItem": "1",
+    "ide/nNF": "412",
+    "ide/serie": "1",
+    "ide/dhEmi": "2026-12-17 22:10",
+    "emit/CNPJ": "52907415000147",
+    "emit/xNome": "【架空】Comercial Rio Tapajós Ltda",
+    "emit/enderEmit/UF": "PA",
+    "dest/CNPJ": "28415903000152",
+    "total/ICMSTot/vNF": "10000.00",
+    "prod/xProd": "Papel sulfite A4 resma",
+    "prod/NCM": "48025610",
+    "prod/qCom": "2500",
+    "prod/vUnCom": "4.00",
+    "prod/vProd": "10000.00",
+    "prod/vFrete": "0.00",
+    "prod/vSeg": "0.00",
+    "prod/vOutro": "0.00",
+    "prod/vDesc": "0.00",
+    "ICMS/orig": "0",
+    "ICMS/CST": "00",
+    "ICMS/vBC": "10000.00",
+    "ICMS/pICMS": "12.00",
+    "ICMS/vICMS": "1200.00",
+    "ICMS/pMVAST": "",
+    "ICMS/vBCST": "",
+    "ICMS/vICMSST": ""
+  }
+]

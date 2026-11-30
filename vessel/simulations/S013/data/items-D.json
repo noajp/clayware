@@ -1,0 +1,31 @@
+[
+  {
+    "protNFe/infProt/chNFe": "35261207321654000166550010000991021831265743",
+    "det@nItem": "1",
+    "ide/nNF": "99102",
+    "ide/serie": "1",
+    "ide/dhEmi": "2026-12-14 09:05",
+    "emit/CNPJ": "07321654000166",
+    "emit/xNome": "【架空】Bebidas Campo Limpo Ltda",
+    "emit/enderEmit/UF": "SP",
+    "dest/CNPJ": "28415903000152",
+    "total/ICMSTot/vNF": "52639.38",
+    "prod/xProd": "Refrigerante 2 l fardo 6",
+    "prod/NCM": "22021000",
+    "prod/qCom": "3000",
+    "prod/vUnCom": "15.00",
+    "prod/vProd": "45000.00",
+    "prod/vFrete": "0.00",
+    "prod/vSeg": "0.00",
+    "prod/vOutro": "0.00",
+    "prod/vDesc": "0.00",
+    "ICMS/orig": "0",
+    "ICMS/CST": "10",
+    "ICMS/vBC": "45000.00",
+    "ICMS/pICMS": "12.00",
+    "ICMS/vICMS": "5400.00",
+    "ICMS/pMVAST": "60.98",
+    "ICMS/vBCST": "72441.00",
+    "ICMS/vICMSST": "7639.38"
+  }
+]

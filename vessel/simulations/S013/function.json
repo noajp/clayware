@@ -1,0 +1,2331 @@
+{
+  "contract": "sustainment/v0",
+  "intent": "【架空】Atacadista Rio Paranaíba の Fiscal・Almoxarifado・外部の Contador が、仕入先から届く NF-e（メールと SEFAZ の配信）を鍵ごとに一つにして取り込み、事業所の州の規則（州をまたぐ税率・州内の税率・ST の群と MVA・協定・Antecipação Parcial）を入庫の日付の版で当て、控除・ST・Antecipação Parcial を計算し、不一致を Analista の判断に回し、事業所ごと・月ごとに締めて納付の額を出すために使う",
+  "sections": {
+    "things": [
+      "事業所（記号・名前・州・CNPJ）",
+      "人（番号・名前・役割・事業所）"
+    ],
+    "commitments": [
+      "納付（事業所・月・税目ごと。締めで決まる）"
+    ],
+    "facts": [
+      "届いた XML（要約・全文・承認のない XML・取り消し。届いた道と時刻つき）",
+      "NF-e の品目（Clay が全文の XML から読む。鍵と det@nItem ごとに一つ）",
+      "入庫（Almoxarifado）と入庫の行（品目ごと、入庫の日付の版で計算）",
+      "不一致の判断（Analista Fiscal）",
+      "受領の通知（Ciência は Clay、Desconhecimento は Analista Fiscal）",
+      "月の締め（Gerente Fiscal）"
+    ],
+    "matches": [],
+    "norms": [
+      "群は NCM の先頭 4 桁",
+      "当てる税率：輸入品 4%、南・南東から北・北東・中西部と ES へ 7%、ほか 12%",
+      "州内の税率 MG 18%・BA 20.5%",
+      "ST の群と MVA（受け手の州ごと）、協定の組は仕入先が預かる",
+      "BA の Antecipação Parcial",
+      "不一致：pICMS が当てる税率と違う、協定の vICMSST が計算と 1.00 を超えて違う",
+      "金額は 0.01 に、調整した MVA は百分率で小数 2 桁に四捨五入"
+    ],
+    "time": [
+      "日付と時刻は America/Sao_Paulo",
+      "規則は有効になる日つきの版。入庫の後は入庫の日付の版、入庫の前は取り込んだ日の版（見込み）",
+      "月は入庫の日付の月。入庫のない NF-e の判断と Desconhecimento は取り込んだ月",
+      "納付の期日は MG 翌月 9 日・BA 翌月 25 日、土日なら直前の金曜"
+    ],
+    "intake": [
+      "仕入先のメールの XML（Clay が読む）",
+      "SEFAZ の配信（Distribuição DF-e。会社の受け取りの道具が Webhook で渡す）",
+      "品目の行（Clay が全文の XML から読む。列の名前は XML のパス）"
+    ],
+    "approvals": [
+      "取り込み・Ciência・規則の当てはめ・計算・不一致の検出・納付の額：Clay が規程で",
+      "入庫：その事業所の Almoxarifado",
+      "不一致の判断と Desconhecimento：その事業所の Analista Fiscal（理由つき）",
+      "規則の新しい版：Contador が出し、Gerente Fiscal が確定（出した人と Clay は確定できない）",
+      "月の締め：Gerente Fiscal"
+    ]
+  },
+  "types": [
+    {
+      "key": "unidade",
+      "label": "事業所",
+      "kind": "place",
+      "fields": [
+        {
+          "key": "code",
+          "label": "記号",
+          "type": "text"
+        },
+        {
+          "key": "name",
+          "label": "名前",
+          "type": "text"
+        },
+        {
+          "key": "uf",
+          "label": "州",
+          "type": "text"
+        },
+        {
+          "key": "cnpj",
+          "label": "CNPJ",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "key": "pessoa",
+      "label": "人",
+      "kind": "party",
+      "fields": [
+        {
+          "key": "num",
+          "label": "番号",
+          "type": "text"
+        },
+        {
+          "key": "name",
+          "label": "名前",
+          "type": "text"
+        },
+        {
+          "key": "role",
+          "label": "役割",
+          "type": "text"
+        },
+        {
+          "key": "estab",
+          "label": "事業所（記号。両方なら UDI,FSA）",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "key": "entrega",
+      "label": "届いた XML",
+      "kind": "document",
+      "fields": [
+        {
+          "key": "received_at",
+          "label": "受け取った時刻",
+          "type": "datetime"
+        },
+        {
+          "key": "doc",
+          "label": "XML の種類",
+          "type": "choice",
+          "options": [
+            "resNFe",
+            "nfeProc",
+            "NFe",
+            "procEventoNFe"
+          ]
+        },
+        {
+          "key": "chave",
+          "label": "Chave（44 桁）",
+          "type": "text"
+        },
+        {
+          "key": "cstat",
+          "label": "cStat",
+          "type": "text"
+        },
+        {
+          "key": "nprot",
+          "label": "nProt",
+          "type": "text"
+        },
+        {
+          "key": "dest_cnpj",
+          "label": "dest/CNPJ",
+          "type": "text"
+        },
+        {
+          "key": "dest_lido",
+          "label": "dest/CNPJ（宛先の検査に読んだ値）",
+          "type": "text"
+        },
+        {
+          "key": "vnf",
+          "label": "vNF",
+          "type": "money",
+          "currency": "BRL"
+        },
+        {
+          "key": "csit",
+          "label": "cSitNFe",
+          "type": "text"
+        },
+        {
+          "key": "tpevento",
+          "label": "tpEvento",
+          "type": "text"
+        },
+        {
+          "key": "dhevento",
+          "label": "dhEvento",
+          "type": "datetime"
+        },
+        {
+          "key": "cstat_evento",
+          "label": "cStat do evento",
+          "type": "text"
+        },
+        {
+          "key": "estab",
+          "label": "事業所（記号）",
+          "type": "text"
+        },
+        {
+          "key": "autorizado",
+          "label": "承認された全文",
+          "type": "boolean"
+        }
+      ]
+    },
+    {
+      "key": "item",
+      "label": "NF-e の品目",
+      "kind": "fact",
+      "fields": [
+        {
+          "key": "chave",
+          "label": "Chave",
+          "type": "text"
+        },
+        {
+          "key": "n_item",
+          "label": "det@nItem",
+          "type": "number"
+        },
+        {
+          "key": "nnf",
+          "label": "nNF",
+          "type": "text"
+        },
+        {
+          "key": "serie",
+          "label": "série",
+          "type": "text"
+        },
+        {
+          "key": "dhemi",
+          "label": "dhEmi",
+          "type": "datetime"
+        },
+        {
+          "key": "emit_cnpj",
+          "label": "emit/CNPJ",
+          "type": "text"
+        },
+        {
+          "key": "emit_nome",
+          "label": "emit/xNome",
+          "type": "text"
+        },
+        {
+          "key": "uf_orig",
+          "label": "emit/enderEmit/UF",
+          "type": "text"
+        },
+        {
+          "key": "dest_cnpj",
+          "label": "dest/CNPJ",
+          "type": "text"
+        },
+        {
+          "key": "vnf",
+          "label": "vNF",
+          "type": "money",
+          "currency": "BRL"
+        },
+        {
+          "key": "xprod",
+          "label": "xProd",
+          "type": "text"
+        },
+        {
+          "key": "ncm",
+          "label": "NCM",
+          "type": "text"
+        },
+        {
+          "key": "qcom",
+          "label": "qCom",
+          "type": "number"
+        },
+        {
+          "key": "vuncom",
+          "label": "vUnCom",
+          "type": "money",
+          "currency": "BRL"
+        },
+        {
+          "key": "vprod",
+          "label": "vProd",
+          "type": "money",
+          "currency": "BRL"
+        },
+        {
+          "key": "vfrete",
+          "label": "vFrete",
+          "type": "money",
+          "currency": "BRL"
+        },
+        {
+          "key": "vseg",
+          "label": "vSeg",
+          "type": "money",
+          "currency": "BRL"
+        },
+        {
+          "key": "voutro",
+          "label": "vOutro",
+          "type": "money",
+          "currency": "BRL"
+        },
+        {
+          "key": "vdesc",
+          "label": "vDesc",
+          "type": "money",
+          "currency": "BRL"
+        },
+        {
+          "key": "orig",
+          "label": "orig",
+          "type": "text"
+        },
+        {
+          "key": "cst",
+          "label": "CST",
+          "type": "text"
+        },
+        {
+          "key": "vbc",
+          "label": "vBC",
+          "type": "money",
+          "currency": "BRL"
+        },
+        {
+          "key": "picms",
+          "label": "pICMS",
+          "type": "number"
+        },
+        {
+          "key": "vicms",
+          "label": "vICMS",
+          "type": "money",
+          "currency": "BRL"
+        },
+        {
+          "key": "pmvast",
+          "label": "pMVAST",
+          "type": "number"
+        },
+        {
+          "key": "vbcst",
+          "label": "vBCST",
+          "type": "money",
+          "currency": "BRL"
+        },
+        {
+          "key": "vicmsst",
+          "label": "vICMSST",
+          "type": "money",
+          "currency": "BRL"
+        },
+        {
+          "key": "recebido",
+          "label": "取り込んだ日",
+          "type": "date"
+        },
+        {
+          "key": "arquivo",
+          "label": "読んだファイル（sha256・道）",
+          "type": "text"
+        },
+        {
+          "key": "estab",
+          "label": "事業所（記号）",
+          "type": "text"
+        },
+        {
+          "key": "uf_dest",
+          "label": "事業所の州",
+          "type": "text"
+        },
+        {
+          "key": "base",
+          "label": "Base",
+          "type": "money",
+          "currency": "BRL"
+        },
+        {
+          "key": "grupo",
+          "label": "Grupo（NCM の先頭 4 桁）",
+          "type": "text"
+        },
+        {
+          "key": "aliq",
+          "label": "Alíquota aplicada（%）",
+          "type": "number"
+        },
+        {
+          "key": "aliq_int",
+          "label": "Alíquota interna do destino（%）",
+          "type": "number"
+        },
+        {
+          "key": "st_item",
+          "label": "ST の品目",
+          "type": "boolean"
+        },
+        {
+          "key": "convenio",
+          "label": "協定の組（ST Retido）",
+          "type": "boolean"
+        },
+        {
+          "key": "icms_proprio",
+          "label": "ICMS próprio",
+          "type": "money",
+          "currency": "BRL"
+        },
+        {
+          "key": "mva",
+          "label": "MVA original（%）",
+          "type": "number"
+        },
+        {
+          "key": "mva_aj",
+          "label": "MVA ajustada（%）",
+          "type": "number"
+        },
+        {
+          "key": "base_st",
+          "label": "Base ST",
+          "type": "money",
+          "currency": "BRL"
+        },
+        {
+          "key": "st",
+          "label": "ST calculado",
+          "type": "money",
+          "currency": "BRL"
+        },
+        {
+          "key": "divergente",
+          "label": "不一致",
+          "type": "boolean"
+        },
+        {
+          "key": "motivo_div",
+          "label": "不一致の理由",
+          "type": "text"
+        },
+        {
+          "key": "credito",
+          "label": "ICMS Crédito（判断の前）",
+          "type": "money",
+          "currency": "BRL"
+        },
+        {
+          "key": "antecip",
+          "label": "Antecipação Parcial",
+          "type": "money",
+          "currency": "BRL"
+        },
+        {
+          "key": "st_retido",
+          "label": "ST Retido",
+          "type": "money",
+          "currency": "BRL"
+        },
+        {
+          "key": "st_recolher",
+          "label": "ST a Recolher",
+          "type": "money",
+          "currency": "BRL"
+        }
+      ]
+    },
+    {
+      "key": "entrada",
+      "label": "入庫",
+      "kind": "fact",
+      "fields": [
+        {
+          "key": "chave",
+          "label": "Chave",
+          "type": "text"
+        },
+        {
+          "key": "data",
+          "label": "入庫の日付",
+          "type": "date"
+        },
+        {
+          "key": "registrado_em",
+          "label": "記録した時刻",
+          "type": "datetime"
+        },
+        {
+          "key": "estab",
+          "label": "事業所（記号）",
+          "type": "text"
+        },
+        {
+          "key": "total",
+          "label": "品目の vProd の和",
+          "type": "money",
+          "currency": "BRL"
+        }
+      ]
+    },
+    {
+      "key": "linha",
+      "label": "入庫の行（品目ごと、入庫の日付の版で計算）",
+      "kind": "fact",
+      "fields": [
+        {
+          "key": "entrada",
+          "label": "入庫",
+          "type": "ref",
+          "ref": "entrada"
+        },
+        {
+          "key": "chave",
+          "label": "Chave",
+          "type": "text"
+        },
+        {
+          "key": "n_item",
+          "label": "det@nItem",
+          "type": "number"
+        },
+        {
+          "key": "estab",
+          "label": "Estabelecimento",
+          "type": "text"
+        },
+        {
+          "key": "data",
+          "label": "Data Entrada",
+          "type": "date"
+        },
+        {
+          "key": "uf_orig",
+          "label": "UF Origem",
+          "type": "text"
+        },
+        {
+          "key": "uf_dest",
+          "label": "UF do estabelecimento",
+          "type": "text"
+        },
+        {
+          "key": "ncm",
+          "label": "NCM",
+          "type": "text"
+        },
+        {
+          "key": "orig",
+          "label": "orig",
+          "type": "text"
+        },
+        {
+          "key": "picms",
+          "label": "pICMS",
+          "type": "number"
+        },
+        {
+          "key": "vicms",
+          "label": "vICMS",
+          "type": "money",
+          "currency": "BRL"
+        },
+        {
+          "key": "vicmsst",
+          "label": "vICMSST",
+          "type": "money",
+          "currency": "BRL"
+        },
+        {
+          "key": "base",
+          "label": "Base（vProd+vFrete+vSeg+vOutro−vDesc）",
+          "type": "money",
+          "currency": "BRL"
+        },
+        {
+          "key": "vprod",
+          "label": "vProd",
+          "type": "money",
+          "currency": "BRL"
+        },
+        {
+          "key": "grupo",
+          "label": "Grupo（NCM の先頭 4 桁）",
+          "type": "text"
+        },
+        {
+          "key": "aliq",
+          "label": "Alíquota aplicada（%）",
+          "type": "number"
+        },
+        {
+          "key": "aliq_int",
+          "label": "Alíquota interna do destino（%）",
+          "type": "number"
+        },
+        {
+          "key": "st_item",
+          "label": "ST の品目",
+          "type": "boolean"
+        },
+        {
+          "key": "convenio",
+          "label": "協定の組（ST Retido）",
+          "type": "boolean"
+        },
+        {
+          "key": "icms_proprio",
+          "label": "ICMS próprio",
+          "type": "money",
+          "currency": "BRL"
+        },
+        {
+          "key": "mva",
+          "label": "MVA original（%）",
+          "type": "number"
+        },
+        {
+          "key": "mva_aj",
+          "label": "MVA ajustada（%）",
+          "type": "number"
+        },
+        {
+          "key": "base_st",
+          "label": "Base ST",
+          "type": "money",
+          "currency": "BRL"
+        },
+        {
+          "key": "st",
+          "label": "ST calculado",
+          "type": "money",
+          "currency": "BRL"
+        },
+        {
+          "key": "divergente",
+          "label": "不一致",
+          "type": "boolean"
+        },
+        {
+          "key": "motivo_div",
+          "label": "不一致の理由",
+          "type": "text"
+        },
+        {
+          "key": "credito",
+          "label": "ICMS Crédito（判断の前）",
+          "type": "money",
+          "currency": "BRL"
+        },
+        {
+          "key": "antecip",
+          "label": "Antecipação Parcial",
+          "type": "money",
+          "currency": "BRL"
+        },
+        {
+          "key": "st_retido",
+          "label": "ST Retido",
+          "type": "money",
+          "currency": "BRL"
+        },
+        {
+          "key": "st_recolher",
+          "label": "ST a Recolher",
+          "type": "money",
+          "currency": "BRL"
+        }
+      ]
+    },
+    {
+      "key": "decisao",
+      "label": "不一致の判断",
+      "kind": "fact",
+      "fields": [
+        {
+          "key": "chave",
+          "label": "Chave",
+          "type": "text"
+        },
+        {
+          "key": "n_item",
+          "label": "det@nItem",
+          "type": "number"
+        },
+        {
+          "key": "decisao",
+          "label": "判断",
+          "type": "choice",
+          "options": [
+            "Crédito limitado",
+            "Recusar"
+          ]
+        },
+        {
+          "key": "motivo",
+          "label": "理由",
+          "type": "text"
+        },
+        {
+          "key": "decidido_em",
+          "label": "判断した時刻",
+          "type": "datetime"
+        },
+        {
+          "key": "estab",
+          "label": "事業所（記号）",
+          "type": "text"
+        },
+        {
+          "key": "mes",
+          "label": "属する月",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "key": "manifesto",
+      "label": "受領の通知",
+      "kind": "fact",
+      "fields": [
+        {
+          "key": "chave",
+          "label": "Chave",
+          "type": "text"
+        },
+        {
+          "key": "tipo",
+          "label": "通知",
+          "type": "choice",
+          "options": [
+            "Ciência",
+            "Desconhecimento"
+          ]
+        },
+        {
+          "key": "motivo",
+          "label": "理由",
+          "type": "text"
+        },
+        {
+          "key": "registrado_em",
+          "label": "記録した時刻",
+          "type": "datetime"
+        },
+        {
+          "key": "estab",
+          "label": "事業所（記号）",
+          "type": "text"
+        },
+        {
+          "key": "mes",
+          "label": "属する月",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "key": "fechamento",
+      "label": "月の締め",
+      "kind": "fact",
+      "fields": [
+        {
+          "key": "estab",
+          "label": "事業所（記号）",
+          "type": "text"
+        },
+        {
+          "key": "mes",
+          "label": "月（yyyy-MM）",
+          "type": "text"
+        },
+        {
+          "key": "fechado_em",
+          "label": "締めた時刻",
+          "type": "datetime"
+        },
+        {
+          "key": "por",
+          "label": "締めた人（番号）",
+          "type": "text"
+        },
+        {
+          "key": "st_recolher",
+          "label": "ST a Recolher の和",
+          "type": "money",
+          "currency": "BRL"
+        },
+        {
+          "key": "antecip",
+          "label": "Antecipação Parcial の和",
+          "type": "money",
+          "currency": "BRL"
+        },
+        {
+          "key": "total",
+          "label": "納付の和",
+          "type": "money",
+          "currency": "BRL"
+        }
+      ]
+    },
+    {
+      "key": "guia",
+      "label": "納付",
+      "kind": "commitment",
+      "fields": [
+        {
+          "key": "fechamento",
+          "label": "締め",
+          "type": "ref",
+          "ref": "fechamento"
+        },
+        {
+          "key": "estab",
+          "label": "事業所（記号）",
+          "type": "text"
+        },
+        {
+          "key": "mes",
+          "label": "月",
+          "type": "text"
+        },
+        {
+          "key": "tributo",
+          "label": "Tributo",
+          "type": "text"
+        },
+        {
+          "key": "valor",
+          "label": "Valor",
+          "type": "money",
+          "currency": "BRL"
+        },
+        {
+          "key": "vencimento",
+          "label": "Vencimento",
+          "type": "date"
+        },
+        {
+          "key": "nfe",
+          "label": "もとになった NF-e の数",
+          "type": "number"
+        }
+      ]
+    }
+  ],
+  "norms": [
+    {
+      "key": "aliq_int_mg",
+      "label": "Alíquota interna MG（%）",
+      "value": {
+        "amount": "18.00"
+      },
+      "valid_from": "2026-12-01",
+      "version": 1
+    },
+    {
+      "key": "aliq_int_ba",
+      "label": "Alíquota interna BA（%）",
+      "value": {
+        "amount": "20.50"
+      },
+      "valid_from": "2026-12-01",
+      "version": 1
+    },
+    {
+      "key": "aliq_importado",
+      "label": "Alíquota interestadual de importados（%）",
+      "value": {
+        "amount": "4.00"
+      },
+      "valid_from": "2026-12-01",
+      "version": 1
+    },
+    {
+      "key": "aliq_7",
+      "label": "Alíquota interestadual Sul/Sudeste → N/NE/CO/ES（%）",
+      "value": {
+        "amount": "7.00"
+      },
+      "valid_from": "2026-12-01",
+      "version": 1
+    },
+    {
+      "key": "aliq_12",
+      "label": "Alíquota interestadual nas demais operações（%）",
+      "value": {
+        "amount": "12.00"
+      },
+      "valid_from": "2026-12-01",
+      "version": 1
+    },
+    {
+      "key": "origens_importadas",
+      "label": "orig de mercadoria importada",
+      "value": "1,2,3,8",
+      "valid_from": "2026-12-01",
+      "version": 1
+    },
+    {
+      "key": "ufs_sul_sudeste",
+      "label": "UFs do Sul e Sudeste (exceto ES)",
+      "value": "SP,PR,SC,RS,MG,RJ",
+      "valid_from": "2026-12-01",
+      "version": 1
+    },
+    {
+      "key": "ufs_destino_7",
+      "label": "UFs de destino com 7% (N, NE, CO e ES)",
+      "value": "AC,AL,AP,AM,BA,CE,DF,ES,GO,MA,MT,MS,PA,PB,PE,PI,RN,RO,RR,SE,TO",
+      "valid_from": "2026-12-01",
+      "version": 1
+    },
+    {
+      "key": "st_grupos",
+      "label": "Grupos com ST por UF de destino（UF|Grupo）",
+      "value": "MG|BEBIDAS,MG|LIMPEZA,BA|BEBIDAS",
+      "valid_from": "2026-12-01",
+      "version": 1
+    },
+    {
+      "key": "mva_mg_bebidas",
+      "label": "MVA original MG BEBIDAS（%）",
+      "value": {
+        "amount": "50.00"
+      },
+      "valid_from": "2026-12-01",
+      "version": 1
+    },
+    {
+      "key": "mva_mg_limpeza",
+      "label": "MVA original MG LIMPEZA（%）",
+      "value": {
+        "amount": "40.00"
+      },
+      "valid_from": "2026-12-01",
+      "version": 1,
+      "valid_to": "2026-12-14"
+    },
+    {
+      "key": "mva_mg_limpeza",
+      "label": "MVA original MG LIMPEZA（%）",
+      "value": {
+        "amount": "45.00"
+      },
+      "valid_from": "2026-12-15",
+      "version": 2
+    },
+    {
+      "key": "mva_ba_bebidas",
+      "label": "MVA original BA BEBIDAS（%）",
+      "value": {
+        "amount": "70.00"
+      },
+      "valid_from": "2026-12-01",
+      "version": 1
+    },
+    {
+      "key": "convenios",
+      "label": "Protocolos: o fornecedor retém o ST（Grupo|UF origem|UF destino）",
+      "value": "BEBIDAS|SP|MG",
+      "valid_from": "2026-12-01",
+      "version": 1
+    },
+    {
+      "key": "ufs_antecipacao",
+      "label": "UFs com Antecipação Parcial",
+      "value": "BA",
+      "valid_from": "2026-12-01",
+      "version": 1
+    },
+    {
+      "key": "tolerancia_st",
+      "label": "Diferença tolerada entre vICMSST e ST calculado",
+      "value": {
+        "amount": "1.00",
+        "currency": "BRL"
+      },
+      "valid_from": "2026-12-01",
+      "version": 1
+    },
+    {
+      "key": "venc_mg",
+      "label": "Vencimento das guias MG（dia do mês seguinte）",
+      "value": {
+        "amount": "9",
+        "unit": "day"
+      },
+      "valid_from": "2026-12-01",
+      "version": 1
+    },
+    {
+      "key": "venc_ba",
+      "label": "Vencimento das guias BA（dia do mês seguinte）",
+      "value": {
+        "amount": "25",
+        "unit": "day"
+      },
+      "valid_from": "2026-12-01",
+      "version": 1
+    },
+    {
+      "key": "zero_brl",
+      "label": "Zero（para somas vazias）",
+      "value": {
+        "amount": "0.00",
+        "currency": "BRL"
+      },
+      "valid_from": "2026-12-01",
+      "version": 1
+    },
+    {
+      "key": "entrega_estab",
+      "on": "entrega",
+      "derive": "estab",
+      "version": 1,
+      "expr": "unidade.exists(u, u.cnpj == dest_cnpj) ? unidade.filter(u, u.cnpj == dest_cnpj)[0].code : \"-\""
+    },
+    {
+      "key": "entrega_autorizado",
+      "on": "entrega",
+      "derive": "autorizado",
+      "version": 1,
+      "expr": "doc == \"nfeProc\" && has(cstat) && cstat == \"100\""
+    },
+    {
+      "key": "entrega_dest",
+      "label": "dest/CNPJ は会社の事業所の CNPJ でなければならない（他社宛ての XML は受け取らない）",
+      "on": "entrega",
+      "derive": "dest_lido",
+      "refuse": true,
+      "version": 1,
+      "expr": "unidade.exists(u, u.cnpj == dest_cnpj) ? dest_cnpj : \"CNPJ de um estabelecimento da empresa\""
+    },
+    {
+      "key": "entrega_dest_empresa",
+      "label": "dest/CNPJ が会社の事業所のどれでもない XML は受け取らない",
+      "on": "entrega",
+      "refuse": true,
+      "version": 1,
+      "expr": "unidade.exists(u, u.cnpj == dest_cnpj)"
+    },
+    {
+      "key": "item_autorizado",
+      "label": "品目は、承認された全文（nfeProc・cStat 100）が届いた NF-e からだけ",
+      "on": "item",
+      "refuse": true,
+      "version": 1,
+      "expr": "entrega.exists(d, d.chave == chave && d.autorizado)"
+    },
+    {
+      "key": "item_dest",
+      "label": "dest/CNPJ が会社の事業所のどれでもない品目は受け取らない",
+      "on": "item",
+      "refuse": true,
+      "version": 1,
+      "expr": "unidade.exists(u, u.cnpj == dest_cnpj)"
+    },
+    {
+      "key": "item_estab",
+      "on": "item",
+      "derive": "estab",
+      "version": 1,
+      "expr": "unidade.filter(u, u.cnpj == dest_cnpj)[0].code"
+    },
+    {
+      "key": "item_uf_dest",
+      "on": "item",
+      "derive": "uf_dest",
+      "version": 1,
+      "expr": "unidade.filter(u, u.cnpj == dest_cnpj)[0].uf"
+    },
+    {
+      "key": "item_base",
+      "on": "item",
+      "derive": "base",
+      "version": 1,
+      "expr": "vprod + vfrete + vseg + voutro - vdesc"
+    },
+    {
+      "key": "item_grupo",
+      "on": "item",
+      "derive": "grupo",
+      "version": 1,
+      "expr": "ncm.startsWith(\"2202\") ? \"BEBIDAS\" : ncm.startsWith(\"3402\") ? \"LIMPEZA\" : ncm.startsWith(\"1006\") ? \"CEREAIS\" : ncm.startsWith(\"1509\") ? \"AZEITE\" : \"OUTROS\""
+    },
+    {
+      "key": "item_aliq",
+      "on": "item",
+      "derive": "aliq",
+      "version": 1,
+      "expr": "origens_importadas.contains(orig) ?aliq_importado : (ufs_sul_sudeste.contains(uf_orig) && ufs_destino_7.contains(uf_dest) ? aliq_7 : aliq_12)"
+    },
+    {
+      "key": "item_aliq_int",
+      "on": "item",
+      "derive": "aliq_int",
+      "version": 1,
+      "expr": "uf_dest == \"MG\" ? aliq_int_mg : aliq_int_ba"
+    },
+    {
+      "key": "item_st_item",
+      "on": "item",
+      "derive": "st_item",
+      "version": 1,
+      "expr": "st_grupos.contains(uf_dest + \"|\" + grupo)"
+    },
+    {
+      "key": "item_convenio",
+      "on": "item",
+      "derive": "convenio",
+      "version": 1,
+      "expr": "st_item && convenios.contains(grupo + \"|\" + uf_orig + \"|\" + uf_dest)"
+    },
+    {
+      "key": "item_icms_proprio",
+      "on": "item",
+      "derive": "icms_proprio",
+      "version": 1,
+      "expr": "round(base * aliq / 100, 2)"
+    },
+    {
+      "key": "item_mva",
+      "on": "item",
+      "derive": "mva",
+      "version": 1,
+      "expr": "st_item ? (uf_dest == \"MG\" && grupo == \"BEBIDAS\" ? mva_mg_bebidas : uf_dest == \"MG\" && grupo == \"LIMPEZA\" ? mva_mg_limpeza : uf_dest == \"BA\" && grupo == \"BEBIDAS\" ? mva_ba_bebidas : 0) : 0"
+    },
+    {
+      "key": "item_mva_aj",
+      "on": "item",
+      "derive": "mva_aj",
+      "version": 1,
+      "expr": "st_item ? round(((1 + mva / 100) * (1 - aliq / 100) / (1 - aliq_int / 100) - 1) * 100, 2) : 0"
+    },
+    {
+      "key": "item_base_st",
+      "on": "item",
+      "derive": "base_st",
+      "version": 1,
+      "expr": "st_item ? round(base * (1 + mva_aj / 100), 2) : base * 0"
+    },
+    {
+      "key": "item_st",
+      "on": "item",
+      "derive": "st",
+      "version": 1,
+      "expr": "st_item ? round(base_st * aliq_int / 100 - icms_proprio, 2) : base * 0"
+    },
+    {
+      "key": "item_divergente",
+      "on": "item",
+      "derive": "divergente",
+      "version": 1,
+      "expr": "picms != aliq || (convenio && abs((vicmsst - st).amount) > tolerancia_st.amount)"
+    },
+    {
+      "key": "item_motivo_div",
+      "on": "item",
+      "derive": "motivo_div",
+      "version": 1,
+      "expr": "picms != aliq ? \"pICMS \" + string(picms) + \" ≠ alíquota aplicada \" + string(aliq) + \" (orig \" + orig + \", \" + uf_orig + \"→\" + uf_dest + \")\" : divergente ? \"vICMSST \" + string(vicmsst.amount) + \" ≠ ST calculado \" + string(st.amount) : \"-\""
+    },
+    {
+      "key": "item_credito",
+      "on": "item",
+      "derive": "credito",
+      "version": 1,
+      "expr": "!st_item && !divergente ? icms_proprio : base * 0"
+    },
+    {
+      "key": "item_antecip",
+      "on": "item",
+      "derive": "antecip",
+      "version": 1,
+      "expr": "ufs_antecipacao.contains(uf_dest) && !st_item && uf_orig != uf_dest ? round(base * aliq_int / 100 - icms_proprio, 2) : base * 0"
+    },
+    {
+      "key": "item_st_retido",
+      "on": "item",
+      "derive": "st_retido",
+      "version": 1,
+      "expr": "convenio && !divergente ? vicmsst : base * 0"
+    },
+    {
+      "key": "item_st_recolher",
+      "on": "item",
+      "derive": "st_recolher",
+      "version": 1,
+      "expr": "st_item && !convenio && !divergente ? st : base * 0"
+    },
+    {
+      "key": "item_pendente",
+      "label": "確認待ち：不一致（その事業所の Analista Fiscal の判断を待つ。判断が出るまで控除と ST は台帳に入らない）",
+      "on": "item",
+      "version": 1,
+      "expr": "!divergente || decisao.exists(d, d.chave == chave && d.n_item == n_item) || entrega.exists(x, x.chave == chave && x.doc == \"procEventoNFe\" && x.tpevento == \"110111\" && x.cstat_evento == \"135\") || manifesto.exists(m, m.chave == chave && m.tipo == \"Desconhecimento\")"
+    },
+    {
+      "key": "entrada_estab",
+      "on": "entrada",
+      "derive": "estab",
+      "version": 1,
+      "expr": "item.filter(i, i.chave == chave)[0].estab"
+    },
+    {
+      "key": "entrada_total",
+      "on": "entrada",
+      "derive": "total",
+      "version": 1,
+      "expr": "sum([zero_brl] + item.filter(i, i.chave == chave).map(i, i.vprod))"
+    },
+    {
+      "key": "entrada_autorizada",
+      "label": "入庫は、承認された全文が届いた NF-e にだけ記録できる",
+      "on": "entrada",
+      "refuse": true,
+      "version": 1,
+      "expr": "entrega.exists(d, d.chave == chave && d.autorizado) && item.exists(i, i.chave == chave)"
+    },
+    {
+      "key": "entrada_cancelada",
+      "label": "取り消された NF-e（tpEvento 110111・cStat 135）には入庫を記録できない",
+      "on": "entrada",
+      "refuse": true,
+      "version": 1,
+      "expr": "!entrega.exists(x, x.chave == chave && x.doc == \"procEventoNFe\" && x.tpevento == \"110111\" && x.cstat_evento == \"135\")"
+    },
+    {
+      "key": "entrada_desconhecida",
+      "label": "Desconhecimento を記録した NF-e には入庫を記録できない",
+      "on": "entrada",
+      "refuse": true,
+      "version": 1,
+      "expr": "!manifesto.exists(m, m.chave == chave && m.tipo == \"Desconhecimento\")"
+    },
+    {
+      "key": "entrada_fechado",
+      "label": "締めた月（事業所・入庫の日付の月）には入庫を記録できない",
+      "on": "entrada",
+      "refuse": true,
+      "version": 1,
+      "expr": "!fechamento.exists(f, f.estab == estab && f.mes == (string(data.getFullYear()) + \"-\" + (data.getMonth() < 10 ? \"0\" : \"\") + string(data.getMonth())))"
+    },
+    {
+      "key": "entrada_uma",
+      "label": "入庫は NF-e ごとに一度",
+      "on": "entrada",
+      "refuse": true,
+      "version": 1,
+      "expr": "size(entrada.filter(e, e.chave == chave)) == 0"
+    },
+    {
+      "key": "linha_grupo",
+      "on": "linha",
+      "derive": "grupo",
+      "version": 1,
+      "expr": "ncm.startsWith(\"2202\") ? \"BEBIDAS\" : ncm.startsWith(\"3402\") ? \"LIMPEZA\" : ncm.startsWith(\"1006\") ? \"CEREAIS\" : ncm.startsWith(\"1509\") ? \"AZEITE\" : \"OUTROS\""
+    },
+    {
+      "key": "linha_aliq",
+      "on": "linha",
+      "derive": "aliq",
+      "version": 1,
+      "expr": "origens_importadas.contains(orig) ?aliq_importado : (ufs_sul_sudeste.contains(uf_orig) && ufs_destino_7.contains(uf_dest) ? aliq_7 : aliq_12)"
+    },
+    {
+      "key": "linha_aliq_int",
+      "on": "linha",
+      "derive": "aliq_int",
+      "version": 1,
+      "expr": "uf_dest == \"MG\" ? aliq_int_mg : aliq_int_ba"
+    },
+    {
+      "key": "linha_st_item",
+      "on": "linha",
+      "derive": "st_item",
+      "version": 1,
+      "expr": "st_grupos.contains(uf_dest + \"|\" + grupo)"
+    },
+    {
+      "key": "linha_convenio",
+      "on": "linha",
+      "derive": "convenio",
+      "version": 1,
+      "expr": "st_item && convenios.contains(grupo + \"|\" + uf_orig + \"|\" + uf_dest)"
+    },
+    {
+      "key": "linha_icms_proprio",
+      "on": "linha",
+      "derive": "icms_proprio",
+      "version": 1,
+      "expr": "round(base * aliq / 100, 2)"
+    },
+    {
+      "key": "linha_mva",
+      "on": "linha",
+      "derive": "mva",
+      "version": 1,
+      "expr": "st_item ? (uf_dest == \"MG\" && grupo == \"BEBIDAS\" ? mva_mg_bebidas : uf_dest == \"MG\" && grupo == \"LIMPEZA\" ? mva_mg_limpeza : uf_dest == \"BA\" && grupo == \"BEBIDAS\" ? mva_ba_bebidas : 0) : 0"
+    },
+    {
+      "key": "linha_mva_aj",
+      "on": "linha",
+      "derive": "mva_aj",
+      "version": 1,
+      "expr": "st_item ? round(((1 + mva / 100) * (1 - aliq / 100) / (1 - aliq_int / 100) - 1) * 100, 2) : 0"
+    },
+    {
+      "key": "linha_base_st",
+      "on": "linha",
+      "derive": "base_st",
+      "version": 1,
+      "expr": "st_item ? round(base * (1 + mva_aj / 100), 2) : base * 0"
+    },
+    {
+      "key": "linha_st",
+      "on": "linha",
+      "derive": "st",
+      "version": 1,
+      "expr": "st_item ? round(base_st * aliq_int / 100 - icms_proprio, 2) : base * 0"
+    },
+    {
+      "key": "linha_divergente",
+      "on": "linha",
+      "derive": "divergente",
+      "version": 1,
+      "expr": "picms != aliq || (convenio && abs((vicmsst - st).amount) > tolerancia_st.amount)"
+    },
+    {
+      "key": "linha_motivo_div",
+      "on": "linha",
+      "derive": "motivo_div",
+      "version": 1,
+      "expr": "picms != aliq ? \"pICMS \" + string(picms) + \" ≠ alíquota aplicada \" + string(aliq) + \" (orig \" + orig + \", \" + uf_orig + \"→\" + uf_dest + \")\" : divergente ? \"vICMSST \" + string(vicmsst.amount) + \" ≠ ST calculado \" + string(st.amount) : \"-\""
+    },
+    {
+      "key": "linha_credito",
+      "on": "linha",
+      "derive": "credito",
+      "version": 1,
+      "expr": "!st_item && !divergente ? icms_proprio : base * 0"
+    },
+    {
+      "key": "linha_antecip",
+      "on": "linha",
+      "derive": "antecip",
+      "version": 1,
+      "expr": "ufs_antecipacao.contains(uf_dest) && !st_item && uf_orig != uf_dest ? round(base * aliq_int / 100 - icms_proprio, 2) : base * 0"
+    },
+    {
+      "key": "linha_st_retido",
+      "on": "linha",
+      "derive": "st_retido",
+      "version": 1,
+      "expr": "convenio && !divergente ? vicmsst : base * 0"
+    },
+    {
+      "key": "linha_st_recolher",
+      "on": "linha",
+      "derive": "st_recolher",
+      "version": 1,
+      "expr": "st_item && !convenio && !divergente ? st : base * 0"
+    },
+    {
+      "key": "decisao_estab",
+      "on": "decisao",
+      "derive": "estab",
+      "version": 1,
+      "expr": "item.filter(i, i.chave == chave)[0].estab"
+    },
+    {
+      "key": "decisao_mes",
+      "on": "decisao",
+      "derive": "mes",
+      "version": 1,
+      "expr": "entrada.exists(e, e.chave == chave) ? [entrada.filter(e, e.chave == chave)[0].data].map(d, (string(d.getFullYear()) + \"-\" + (d.getMonth() < 10 ? \"0\" : \"\") + string(d.getMonth())))[0] : [item.filter(i, i.chave == chave)[0].recebido].map(d, (string(d.getFullYear()) + \"-\" + (d.getMonth() < 10 ? \"0\" : \"\") + string(d.getMonth())))[0]"
+    },
+    {
+      "key": "decisao_motivo",
+      "label": "判断には理由の文が要る",
+      "on": "decisao",
+      "refuse": true,
+      "version": 1,
+      "expr": "has(motivo) && size(motivo) > 0"
+    },
+    {
+      "key": "decisao_alvo",
+      "label": "判断は不一致の品目にだけ",
+      "on": "decisao",
+      "refuse": true,
+      "version": 1,
+      "expr": "item.exists(i, i.chave == chave && i.n_item == n_item && i.divergente)"
+    },
+    {
+      "key": "decisao_fechado",
+      "label": "判断が属する月（入庫の月、入庫がなければ取り込んだ月）を締めた後は、判断を足すことも変えることもできない",
+      "on": "decisao",
+      "refuse": true,
+      "version": 1,
+      "expr": "!fechamento.exists(f, f.estab == estab && f.mes == mes)"
+    },
+    {
+      "key": "manifesto_estab",
+      "on": "manifesto",
+      "derive": "estab",
+      "version": 1,
+      "expr": "entrega.filter(d, d.chave == chave)[0].estab"
+    },
+    {
+      "key": "manifesto_mes",
+      "on": "manifesto",
+      "derive": "mes",
+      "version": 1,
+      "expr": "[entrega.filter(d, d.chave == chave)[0].received_at].map(d, (string(d.getFullYear()) + \"-\" + (d.getMonth() < 10 ? \"0\" : \"\") + string(d.getMonth())))[0]"
+    },
+    {
+      "key": "manifesto_motivo",
+      "label": "Desconhecimento には理由の文が要る",
+      "on": "manifesto",
+      "refuse": true,
+      "version": 1,
+      "expr": "tipo != \"Desconhecimento\" || (has(motivo) && size(motivo) > 0)"
+    },
+    {
+      "key": "manifesto_ciencia",
+      "label": "Ciência は、全文が届いていない要約にだけ（Clay の規程）",
+      "on": "manifesto",
+      "refuse": true,
+      "version": 1,
+      "expr": "tipo != \"Ciência\" || (entrega.exists(d, d.chave == chave && d.doc == \"resNFe\") && !entrega.exists(d, d.chave == chave && d.doc == \"nfeProc\"))"
+    },
+    {
+      "key": "manifesto_entrada",
+      "label": "入庫を記録した NF-e には Desconhecimento を記録できない",
+      "on": "manifesto",
+      "refuse": true,
+      "version": 1,
+      "expr": "tipo != \"Desconhecimento\" || !entrada.exists(e, e.chave == chave)"
+    },
+    {
+      "key": "manifesto_fechado",
+      "label": "締めた月（取り込んだ月）には Desconhecimento を記録できない",
+      "on": "manifesto",
+      "refuse": true,
+      "version": 1,
+      "expr": "tipo != \"Desconhecimento\" || !fechamento.exists(f, f.estab == estab && f.mes == mes)"
+    },
+    {
+      "key": "fechamento_notas",
+      "label": "締めるには、その月の末日までに取り込んだ NF-e のどれもが、入庫・Desconhecimento・取り消しのどれかを持つこと",
+      "on": "fechamento",
+      "refuse": true,
+      "version": 1,
+      "expr": "entrega.filter(d, d.estab == estab && d.doc != \"procEventoNFe\" && d.received_at < string(addMonths(mes + \"-01\", 1))).all(d, entrada.exists(e, e.chave == d.chave) || manifesto.exists(m, m.chave == d.chave && m.tipo == \"Desconhecimento\") || entrega.exists(x, x.chave == d.chave && x.doc == \"procEventoNFe\" && x.tpevento == \"110111\" && x.cstat_evento == \"135\"))"
+    },
+    {
+      "key": "fechamento_divergencias",
+      "label": "締めるには、その月に入庫した品目の不一致のどれにも判断があること",
+      "on": "fechamento",
+      "refuse": true,
+      "version": 1,
+      "expr": "linha.filter(l, l.estab == estab && (string(l.data.getFullYear()) + \"-\" + (l.data.getMonth() < 10 ? \"0\" : \"\") + string(l.data.getMonth())) == mes && l.divergente).all(l, decisao.exists(d, d.chave == l.chave && d.n_item == l.n_item))"
+    },
+    {
+      "key": "fechamento_uma",
+      "label": "事業所の月は一度だけ締める",
+      "on": "fechamento",
+      "refuse": true,
+      "version": 1,
+      "expr": "size(fechamento.filter(f, f.estab == estab && f.mes == mes)) == 0"
+    },
+    {
+      "key": "fechamento_st",
+      "on": "fechamento",
+      "derive": "st_recolher",
+      "version": 1,
+      "expr": "sum([zero_brl] + linha.filter(l, l.estab == estab && (string(l.data.getFullYear()) + \"-\" + (l.data.getMonth() < 10 ? \"0\" : \"\") + string(l.data.getMonth())) == mes).map(l, l.st_recolher))"
+    },
+    {
+      "key": "fechamento_ap",
+      "on": "fechamento",
+      "derive": "antecip",
+      "version": 1,
+      "expr": "sum([zero_brl] + linha.filter(l, l.estab == estab && (string(l.data.getFullYear()) + \"-\" + (l.data.getMonth() < 10 ? \"0\" : \"\") + string(l.data.getMonth())) == mes).map(l, l.antecip))"
+    },
+    {
+      "key": "fechamento_total",
+      "on": "fechamento",
+      "derive": "total",
+      "version": 1,
+      "expr": "st_recolher + antecip"
+    },
+    {
+      "key": "guia_vencimento",
+      "on": "guia",
+      "derive": "vencimento",
+      "version": 1,
+      "expr": "[addDays(addMonths(mes + \"-01\", 1), int((unidade.filter(u, u.code == estab)[0].uf == \"MG\" ? venc_mg : venc_ba).amount) - 1)].map(v, v.getDayOfWeek() == 6 ? addDays(v, -1) : v.getDayOfWeek() == 0 ? addDays(v, -2) : v)[0]"
+    },
+    {
+      "key": "guia_nfe",
+      "on": "guia",
+      "derive": "nfe",
+      "version": 1,
+      "expr": "size(entrada.filter(e, e.estab == estab && (string(e.data.getFullYear()) + \"-\" + (e.data.getMonth() < 10 ? \"0\" : \"\") + string(e.data.getMonth())) == mes && linha.exists(l, l.chave == e.chave && (tributo == \"ICMS-ST\" ? l.st_recolher : l.antecip).amount > 0)))"
+    }
+  ],
+  "intakes": [
+    {
+      "key": "nfe_email",
+      "label": "仕入先のメールで届く XML（Clay が読む）",
+      "reads": "file",
+      "type": "entrega",
+      "currency": "BRL",
+      "columns": {
+        "received_at": "X-Recebido-Em",
+        "doc": "XML の根の要素（resNFe / nfeProc / NFe / procEventoNFe）",
+        "chave": "protNFe/infProt/chNFe（なければ NFe/infNFe@Id の数字、resNFe/chNFe、evento/infEvento/chNFe）",
+        "cstat": "protNFe/infProt/cStat",
+        "nprot": "protNFe/infProt/nProt",
+        "dest_cnpj": "dest/CNPJ",
+        "dest_lido": "dest/CNPJ",
+        "vnf": "total/ICMSTot/vNF",
+        "csit": "resNFe/cSitNFe",
+        "tpevento": "evento/infEvento/tpEvento",
+        "dhevento": "evento/infEvento/dhEvento",
+        "cstat_evento": "retEvento/infEvento/cStat"
+      }
+    },
+    {
+      "key": "nfe_dfe",
+      "label": "SEFAZ の配信（Distribuição DF-e。会社の受け取りの道具が渡す）",
+      "reads": "file",
+      "type": "entrega",
+      "currency": "BRL",
+      "trigger": {
+        "on": "webhook"
+      },
+      "columns": {
+        "received_at": "distDFe@recebido",
+        "doc": "distDFe の中の XML の根の要素（resNFe / nfeProc / NFe / procEventoNFe）",
+        "chave": "protNFe/infProt/chNFe（なければ resNFe/chNFe、evento/infEvento/chNFe）",
+        "cstat": "protNFe/infProt/cStat",
+        "nprot": "protNFe/infProt/nProt",
+        "dest_cnpj": "dest/CNPJ（なければ distDFe@cnpjConsulta）",
+        "dest_lido": "dest/CNPJ（なければ distDFe@cnpjConsulta）",
+        "vnf": "total/ICMSTot/vNF（要約は resNFe/vNF）",
+        "csit": "resNFe/cSitNFe",
+        "tpevento": "evento/infEvento/tpEvento",
+        "dhevento": "evento/infEvento/dhEvento",
+        "cstat_evento": "retEvento/infEvento/cStat"
+      }
+    },
+    {
+      "key": "itens_xml",
+      "label": "NF-e の品目（Clay が承認された全文の XML から det ごとに読む。同じ鍵と det@nItem は一度だけ）",
+      "type": "item",
+      "currency": "BRL",
+      "columns": {
+        "chave": "protNFe/infProt/chNFe",
+        "n_item": "det@nItem",
+        "nnf": "ide/nNF",
+        "serie": "ide/serie",
+        "dhemi": "ide/dhEmi",
+        "emit_cnpj": "emit/CNPJ",
+        "emit_nome": "emit/xNome",
+        "uf_orig": "emit/enderEmit/UF",
+        "dest_cnpj": "dest/CNPJ",
+        "vnf": "total/ICMSTot/vNF",
+        "xprod": "prod/xProd",
+        "ncm": "prod/NCM",
+        "qcom": "prod/qCom",
+        "vuncom": "prod/vUnCom",
+        "vprod": "prod/vProd",
+        "vfrete": "prod/vFrete",
+        "vseg": "prod/vSeg",
+        "voutro": "prod/vOutro",
+        "vdesc": "prod/vDesc",
+        "orig": "ICMS/orig",
+        "cst": "ICMS/CST",
+        "vbc": "ICMS/vBC",
+        "picms": "ICMS/pICMS",
+        "vicms": "ICMS/vICMS",
+        "pmvast": "ICMS/pMVAST",
+        "vbcst": "ICMS/vBCST",
+        "vicmsst": "ICMS/vICMSST",
+        "recebido": "recebido",
+        "arquivo": "arquivo"
+      },
+      "row_key": [
+        "chave",
+        "n_item"
+      ],
+      "occurred": "recebido"
+    }
+  ],
+  "approvals": [
+    {
+      "key": "unidade_confirm",
+      "label": "事業所",
+      "type": "unidade",
+      "steps": [
+        {
+          "label": "Diretoria",
+          "role": "owner"
+        }
+      ]
+    },
+    {
+      "key": "pessoa_confirm",
+      "label": "人",
+      "type": "pessoa",
+      "steps": [
+        {
+          "label": "Diretoria",
+          "role": "owner"
+        }
+      ]
+    },
+    {
+      "key": "entrega_confirm",
+      "label": "届いた XML",
+      "type": "entrega",
+      "steps": [
+        {
+          "label": "取り込み（Clay の規程）",
+          "role": "member",
+          "ai": true
+        }
+      ]
+    },
+    {
+      "key": "item_confirm",
+      "label": "NF-e の品目と計算",
+      "type": "item",
+      "steps": [
+        {
+          "label": "規則の当てはめと計算（Clay の規程）",
+          "role": "member",
+          "ai": true
+        }
+      ]
+    },
+    {
+      "key": "entrada_confirm",
+      "label": "入庫",
+      "type": "entrada",
+      "steps": [
+        {
+          "label": "Almoxarifado do estabelecimento",
+          "role": "member"
+        }
+      ]
+    },
+    {
+      "key": "decisao_confirm",
+      "label": "不一致の判断",
+      "type": "decisao",
+      "steps": [
+        {
+          "label": "Analista Fiscal do estabelecimento",
+          "role": "member"
+        }
+      ]
+    },
+    {
+      "key": "manifesto_confirm",
+      "label": "受領の通知",
+      "type": "manifesto",
+      "steps": [
+        {
+          "label": "Ciência（Clay の規程）",
+          "role": "member",
+          "ai": true,
+          "when": "tipo == \"Ciência\""
+        },
+        {
+          "label": "Analista Fiscal do estabelecimento",
+          "role": "member",
+          "when": "tipo == \"Desconhecimento\""
+        }
+      ]
+    },
+    {
+      "key": "fechamento_confirm",
+      "label": "月の締め",
+      "type": "fechamento",
+      "steps": [
+        {
+          "label": "Gerente Fiscal",
+          "role": "owner"
+        }
+      ]
+    }
+  ],
+  "norm_approvals": [
+    {
+      "key": "aliq_int_mg_versao",
+      "label": "aliq_int_mg の新しい版（Contador が出し、Gerente Fiscal が確定）",
+      "norm": "aliq_int_mg",
+      "steps": [
+        {
+          "label": "Gerente Fiscal",
+          "role": "owner",
+          "not_by": [
+            "claimant"
+          ]
+        }
+      ]
+    },
+    {
+      "key": "aliq_int_ba_versao",
+      "label": "aliq_int_ba の新しい版（Contador が出し、Gerente Fiscal が確定）",
+      "norm": "aliq_int_ba",
+      "steps": [
+        {
+          "label": "Gerente Fiscal",
+          "role": "owner",
+          "not_by": [
+            "claimant"
+          ]
+        }
+      ]
+    },
+    {
+      "key": "aliq_importado_versao",
+      "label": "aliq_importado の新しい版（Contador が出し、Gerente Fiscal が確定）",
+      "norm": "aliq_importado",
+      "steps": [
+        {
+          "label": "Gerente Fiscal",
+          "role": "owner",
+          "not_by": [
+            "claimant"
+          ]
+        }
+      ]
+    },
+    {
+      "key": "aliq_7_versao",
+      "label": "aliq_7 の新しい版（Contador が出し、Gerente Fiscal が確定）",
+      "norm": "aliq_7",
+      "steps": [
+        {
+          "label": "Gerente Fiscal",
+          "role": "owner",
+          "not_by": [
+            "claimant"
+          ]
+        }
+      ]
+    },
+    {
+      "key": "aliq_12_versao",
+      "label": "aliq_12 の新しい版（Contador が出し、Gerente Fiscal が確定）",
+      "norm": "aliq_12",
+      "steps": [
+        {
+          "label": "Gerente Fiscal",
+          "role": "owner",
+          "not_by": [
+            "claimant"
+          ]
+        }
+      ]
+    },
+    {
+      "key": "ufs_destino_7_versao",
+      "label": "ufs_destino_7 の新しい版（Contador が出し、Gerente Fiscal が確定）",
+      "norm": "ufs_destino_7",
+      "steps": [
+        {
+          "label": "Gerente Fiscal",
+          "role": "owner",
+          "not_by": [
+            "claimant"
+          ]
+        }
+      ]
+    },
+    {
+      "key": "st_grupos_versao",
+      "label": "st_grupos の新しい版（Contador が出し、Gerente Fiscal が確定）",
+      "norm": "st_grupos",
+      "steps": [
+        {
+          "label": "Gerente Fiscal",
+          "role": "owner",
+          "not_by": [
+            "claimant"
+          ]
+        }
+      ]
+    },
+    {
+      "key": "mva_mg_bebidas_versao",
+      "label": "mva_mg_bebidas の新しい版（Contador が出し、Gerente Fiscal が確定）",
+      "norm": "mva_mg_bebidas",
+      "steps": [
+        {
+          "label": "Gerente Fiscal",
+          "role": "owner",
+          "not_by": [
+            "claimant"
+          ]
+        }
+      ]
+    },
+    {
+      "key": "mva_mg_limpeza_versao",
+      "label": "mva_mg_limpeza の新しい版（Contador が出し、Gerente Fiscal が確定）",
+      "norm": "mva_mg_limpeza",
+      "steps": [
+        {
+          "label": "Gerente Fiscal",
+          "role": "owner",
+          "not_by": [
+            "claimant"
+          ]
+        }
+      ]
+    },
+    {
+      "key": "mva_ba_bebidas_versao",
+      "label": "mva_ba_bebidas の新しい版（Contador が出し、Gerente Fiscal が確定）",
+      "norm": "mva_ba_bebidas",
+      "steps": [
+        {
+          "label": "Gerente Fiscal",
+          "role": "owner",
+          "not_by": [
+            "claimant"
+          ]
+        }
+      ]
+    },
+    {
+      "key": "convenios_versao",
+      "label": "convenios の新しい版（Contador が出し、Gerente Fiscal が確定）",
+      "norm": "convenios",
+      "steps": [
+        {
+          "label": "Gerente Fiscal",
+          "role": "owner",
+          "not_by": [
+            "claimant"
+          ]
+        }
+      ]
+    },
+    {
+      "key": "ufs_antecipacao_versao",
+      "label": "ufs_antecipacao の新しい版（Contador が出し、Gerente Fiscal が確定）",
+      "norm": "ufs_antecipacao",
+      "steps": [
+        {
+          "label": "Gerente Fiscal",
+          "role": "owner",
+          "not_by": [
+            "claimant"
+          ]
+        }
+      ]
+    }
+  ],
+  "matches": [],
+  "allocations": [
+    {
+      "key": "entrada_linhas",
+      "label": "入庫を品目ごとの行に（入庫の日付の版で計算）",
+      "from": "entrada",
+      "amount": "total",
+      "to": "linha",
+      "into": "vprod",
+      "ref": "entrada",
+      "lines": "item.filter(i, i.chave == chave).map(i, {\"chave\": i.chave, \"n_item\": i.n_item, \"estab\": i.estab, \"data\": data, \"uf_orig\": i.uf_orig, \"uf_dest\": i.uf_dest, \"ncm\": i.ncm, \"orig\": i.orig, \"picms\": i.picms, \"vicms\": i.vicms, \"vicmsst\": has(i.vicmsst) ? i.vicmsst : i.vprod * 0, \"base\": i.base, \"vprod\": i.vprod})"
+    },
+    {
+      "key": "fechamento_guias",
+      "label": "締めた月の納付（額が 0 でない税目だけ）",
+      "from": "fechamento",
+      "amount": "total",
+      "to": "guia",
+      "into": "valor",
+      "ref": "fechamento",
+      "lines": "[{\"estab\": estab, \"mes\": mes, \"tributo\": \"ICMS-ST\", \"valor\": st_recolher}, {\"estab\": estab, \"mes\": mes, \"tributo\": \"Antecipação Parcial\", \"valor\": antecip}].filter(g, g.valor.amount != 0)"
+    }
+  ],
+  "views": [
+    {
+      "key": "livro_udi",
+      "label": "入庫の帳簿 UDI（見る日の月に入庫した品目。事業所は渡せないので事業所ごとの射影）",
+      "type": "linha",
+      "where": "estab == \"UDI\" && (string(data.getFullYear()) + \"-\" + (data.getMonth() < 10 ? \"0\" : \"\") + string(data.getMonth())) == (string(as_of.getFullYear()) + \"-\" + (as_of.getMonth() < 10 ? \"0\" : \"\") + string(as_of.getMonth()))",
+      "columns": {
+        "Estabelecimento": "estab",
+        "Data_Entrada": "data",
+        "Numero": "item.filter(i, i.chave == chave && i.n_item == n_item)[0].nnf",
+        "Item": "string(n_item)",
+        "UF_Origem": "uf_orig",
+        "NCM": "ncm",
+        "Grupo": "grupo",
+        "Valor_Produto": "vprod",
+        "Aliquota_XML": "picms",
+        "Aliquota_Aplicada": "aliq",
+        "ICMS_Destacado": "vicms",
+        "ICMS_Credito": "(divergente ? ([decisao.filter(d, d.chave == chave && d.n_item == n_item)].map(ds, size(ds) == 0 ? \"\" : ds[size(ds) - 1].decisao)[0] == \"Crédito limitado\" ? icms_proprio : base * 0) : credito)",
+        "MVA_Ajustada": "st_item ? mva_aj : \"\"",
+        "Base_ST": "st_item ? base_st : \"\"",
+        "ST_Retido": "st_retido",
+        "ST_a_Recolher": "st_recolher",
+        "Antecipacao_Parcial": "antecip",
+        "Decisao": "divergente ? [decisao.filter(d, d.chave == chave && d.n_item == n_item)].map(ds, size(ds) == 0 ? \"\" : ds[size(ds) - 1].decisao)[0] : \"\""
+      },
+      "order": [
+        {
+          "column": "Data_Entrada"
+        },
+        {
+          "column": "Numero"
+        },
+        {
+          "column": "Item"
+        }
+      ],
+      "export": {
+        "places": 2,
+        "columns": [
+          {
+            "column": "Estabelecimento"
+          },
+          {
+            "column": "Data_Entrada",
+            "name": "Data Entrada"
+          },
+          {
+            "column": "Numero",
+            "name": "Número"
+          },
+          {
+            "column": "Item"
+          },
+          {
+            "column": "UF_Origem",
+            "name": "UF Origem"
+          },
+          {
+            "column": "NCM"
+          },
+          {
+            "column": "Grupo"
+          },
+          {
+            "column": "Valor_Produto",
+            "name": "Valor Produto"
+          },
+          {
+            "column": "Aliquota_XML",
+            "name": "Alíquota XML"
+          },
+          {
+            "column": "Aliquota_Aplicada",
+            "name": "Alíquota Aplicada"
+          },
+          {
+            "column": "ICMS_Destacado",
+            "name": "ICMS Destacado"
+          },
+          {
+            "column": "ICMS_Credito",
+            "name": "ICMS Crédito"
+          },
+          {
+            "column": "MVA_Ajustada",
+            "name": "MVA Ajustada"
+          },
+          {
+            "column": "Base_ST",
+            "name": "Base ST"
+          },
+          {
+            "column": "ST_Retido",
+            "name": "ST Retido"
+          },
+          {
+            "column": "ST_a_Recolher",
+            "name": "ST a Recolher"
+          },
+          {
+            "column": "Antecipacao_Parcial",
+            "name": "Antecipação Parcial"
+          },
+          {
+            "column": "Decisao",
+            "name": "Decisão"
+          }
+        ]
+      }
+    },
+    {
+      "key": "livro_fsa",
+      "label": "入庫の帳簿 FSA（見る日の月に入庫した品目。事業所は渡せないので事業所ごとの射影）",
+      "type": "linha",
+      "where": "estab == \"FSA\" && (string(data.getFullYear()) + \"-\" + (data.getMonth() < 10 ? \"0\" : \"\") + string(data.getMonth())) == (string(as_of.getFullYear()) + \"-\" + (as_of.getMonth() < 10 ? \"0\" : \"\") + string(as_of.getMonth()))",
+      "columns": {
+        "Estabelecimento": "estab",
+        "Data_Entrada": "data",
+        "Numero": "item.filter(i, i.chave == chave && i.n_item == n_item)[0].nnf",
+        "Item": "string(n_item)",
+        "UF_Origem": "uf_orig",
+        "NCM": "ncm",
+        "Grupo": "grupo",
+        "Valor_Produto": "vprod",
+        "Aliquota_XML": "picms",
+        "Aliquota_Aplicada": "aliq",
+        "ICMS_Destacado": "vicms",
+        "ICMS_Credito": "(divergente ? ([decisao.filter(d, d.chave == chave && d.n_item == n_item)].map(ds, size(ds) == 0 ? \"\" : ds[size(ds) - 1].decisao)[0] == \"Crédito limitado\" ? icms_proprio : base * 0) : credito)",
+        "MVA_Ajustada": "st_item ? mva_aj : \"\"",
+        "Base_ST": "st_item ? base_st : \"\"",
+        "ST_Retido": "st_retido",
+        "ST_a_Recolher": "st_recolher",
+        "Antecipacao_Parcial": "antecip",
+        "Decisao": "divergente ? [decisao.filter(d, d.chave == chave && d.n_item == n_item)].map(ds, size(ds) == 0 ? \"\" : ds[size(ds) - 1].decisao)[0] : \"\""
+      },
+      "order": [
+        {
+          "column": "Data_Entrada"
+        },
+        {
+          "column": "Numero"
+        },
+        {
+          "column": "Item"
+        }
+      ],
+      "export": {
+        "places": 2,
+        "columns": [
+          {
+            "column": "Estabelecimento"
+          },
+          {
+            "column": "Data_Entrada",
+            "name": "Data Entrada"
+          },
+          {
+            "column": "Numero",
+            "name": "Número"
+          },
+          {
+            "column": "Item"
+          },
+          {
+            "column": "UF_Origem",
+            "name": "UF Origem"
+          },
+          {
+            "column": "NCM"
+          },
+          {
+            "column": "Grupo"
+          },
+          {
+            "column": "Valor_Produto",
+            "name": "Valor Produto"
+          },
+          {
+            "column": "Aliquota_XML",
+            "name": "Alíquota XML"
+          },
+          {
+            "column": "Aliquota_Aplicada",
+            "name": "Alíquota Aplicada"
+          },
+          {
+            "column": "ICMS_Destacado",
+            "name": "ICMS Destacado"
+          },
+          {
+            "column": "ICMS_Credito",
+            "name": "ICMS Crédito"
+          },
+          {
+            "column": "MVA_Ajustada",
+            "name": "MVA Ajustada"
+          },
+          {
+            "column": "Base_ST",
+            "name": "Base ST"
+          },
+          {
+            "column": "ST_Retido",
+            "name": "ST Retido"
+          },
+          {
+            "column": "ST_a_Recolher",
+            "name": "ST a Recolher"
+          },
+          {
+            "column": "Antecipacao_Parcial",
+            "name": "Antecipação Parcial"
+          },
+          {
+            "column": "Decisao",
+            "name": "Decisão"
+          }
+        ]
+      }
+    },
+    {
+      "key": "apuracao",
+      "label": "月の集計（見る日の月）",
+      "type": "unidade",
+      "where": "entrada.exists(e, e.estab == code && (string(e.data.getFullYear()) + \"-\" + (e.data.getMonth() < 10 ? \"0\" : \"\") + string(e.data.getMonth())) == (string(as_of.getFullYear()) + \"-\" + (as_of.getMonth() < 10 ? \"0\" : \"\") + string(as_of.getMonth())))",
+      "columns": {
+        "Estabelecimento": "code",
+        "Mes": "(string(as_of.getFullYear()) + \"-\" + (as_of.getMonth() < 10 ? \"0\" : \"\") + string(as_of.getMonth()))",
+        "NFe": "string(size(entrada.filter(e, e.estab == code && (string(e.data.getFullYear()) + \"-\" + (e.data.getMonth() < 10 ? \"0\" : \"\") + string(e.data.getMonth())) == (string(as_of.getFullYear()) + \"-\" + (as_of.getMonth() < 10 ? \"0\" : \"\") + string(as_of.getMonth())))))",
+        "Creditos": "sum([zero_brl] + linha.filter(l, l.estab == code && (string(l.data.getFullYear()) + \"-\" + (l.data.getMonth() < 10 ? \"0\" : \"\") + string(l.data.getMonth())) == (string(as_of.getFullYear()) + \"-\" + (as_of.getMonth() < 10 ? \"0\" : \"\") + string(as_of.getMonth()))).map(l, (l.divergente ? ([decisao.filter(d, d.chave == l.chave && d.n_item == l.n_item)].map(ds, size(ds) == 0 ? \"\" : ds[size(ds) - 1].decisao)[0] == \"Crédito limitado\" ? l.icms_proprio : l.base * 0) : l.credito) + l.antecip))",
+        "ST_Retido": "sum([zero_brl] + linha.filter(l, l.estab == code && (string(l.data.getFullYear()) + \"-\" + (l.data.getMonth() < 10 ? \"0\" : \"\") + string(l.data.getMonth())) == (string(as_of.getFullYear()) + \"-\" + (as_of.getMonth() < 10 ? \"0\" : \"\") + string(as_of.getMonth()))).map(l, l.st_retido))",
+        "ST_a_Recolher": "sum([zero_brl] + linha.filter(l, l.estab == code && (string(l.data.getFullYear()) + \"-\" + (l.data.getMonth() < 10 ? \"0\" : \"\") + string(l.data.getMonth())) == (string(as_of.getFullYear()) + \"-\" + (as_of.getMonth() < 10 ? \"0\" : \"\") + string(as_of.getMonth()))).map(l, l.st_recolher))",
+        "Antecipacao_Parcial": "sum([zero_brl] + linha.filter(l, l.estab == code && (string(l.data.getFullYear()) + \"-\" + (l.data.getMonth() < 10 ? \"0\" : \"\") + string(l.data.getMonth())) == (string(as_of.getFullYear()) + \"-\" + (as_of.getMonth() < 10 ? \"0\" : \"\") + string(as_of.getMonth()))).map(l, l.antecip))",
+        "Fechado_Em": "[fechamento.filter(f, f.estab == code && f.mes == (string(as_of.getFullYear()) + \"-\" + (as_of.getMonth() < 10 ? \"0\" : \"\") + string(as_of.getMonth())))].map(fs, size(fs) == 0 ? \"\" : fs[0].fechado_em)[0]",
+        "Fechado_Por": "[fechamento.filter(f, f.estab == code && f.mes == (string(as_of.getFullYear()) + \"-\" + (as_of.getMonth() < 10 ? \"0\" : \"\") + string(as_of.getMonth())))].map(fs, size(fs) == 0 ? \"\" : pessoa.filter(p, p.num == fs[0].por)[0].name)[0]"
+      },
+      "order": [
+        {
+          "column": "Estabelecimento"
+        }
+      ],
+      "export": {
+        "places": 2,
+        "columns": [
+          {
+            "column": "Estabelecimento"
+          },
+          {
+            "column": "Mes",
+            "name": "Mês"
+          },
+          {
+            "column": "NFe",
+            "name": "NF-e"
+          },
+          {
+            "column": "Creditos",
+            "name": "Créditos"
+          },
+          {
+            "column": "ST_Retido",
+            "name": "ST Retido"
+          },
+          {
+            "column": "ST_a_Recolher",
+            "name": "ST a Recolher"
+          },
+          {
+            "column": "Antecipacao_Parcial",
+            "name": "Antecipação Parcial"
+          },
+          {
+            "column": "Fechado_Em",
+            "name": "Fechado Em"
+          },
+          {
+            "column": "Fechado_Por",
+            "name": "Fechado Por"
+          }
+        ]
+      }
+    },
+    {
+      "key": "guias",
+      "label": "納付（見る日の月）",
+      "type": "guia",
+      "where": "mes == (string(as_of.getFullYear()) + \"-\" + (as_of.getMonth() < 10 ? \"0\" : \"\") + string(as_of.getMonth()))",
+      "columns": {
+        "Estabelecimento": "estab",
+        "Mes": "mes",
+        "Tributo": "tributo",
+        "Valor": "valor",
+        "Vencimento": "vencimento",
+        "NFe": "string(nfe)"
+      },
+      "order": [
+        {
+          "column": "Estabelecimento"
+        },
+        {
+          "column": "Tributo"
+        }
+      ],
+      "export": {
+        "places": 2,
+        "columns": [
+          {
+            "column": "Estabelecimento"
+          },
+          {
+            "column": "Mes",
+            "name": "Mês"
+          },
+          {
+            "column": "Tributo"
+          },
+          {
+            "column": "Valor"
+          },
+          {
+            "column": "Vencimento"
+          },
+          {
+            "column": "NFe",
+            "name": "NF-e"
+          }
+        ]
+      }
+    },
+    {
+      "key": "notas",
+      "label": "受け取った NF-e（取り込んだすべて。NF-e ごとに最初に届いた XML の行）",
+      "type": "entrega",
+      "where": "doc != \"procEventoNFe\" && !entrega.exists(x, x.chave == chave && x.doc != \"procEventoNFe\" && x.received_at < received_at)",
+      "columns": {
+        "Estabelecimento": "estab",
+        "Chave": "chave",
+        "Numero": "item.filter(i, i.chave == chave)[0].nnf",
+        "Emitente": "item.filter(i, i.chave == chave)[0].emit_nome",
+        "Emissao": "item.filter(i, i.chave == chave)[0].dhemi",
+        "Valor_NF": "item.filter(i, i.chave == chave)[0].vnf",
+        "Entregas": "string(size(entrega.filter(x, x.chave == chave && x.doc != \"procEventoNFe\")))",
+        "Manifestacao": "[manifesto.filter(m, m.chave == chave)].map(ms, size(ms) == 0 ? \"\" : ms[size(ms) - 1].tipo)[0]",
+        "Situacao": "entrega.exists(x, x.chave == chave && x.doc == \"procEventoNFe\" && x.tpevento == \"110111\" && x.cstat_evento == \"135\") ? \"Cancelada\" : manifesto.exists(m, m.chave == chave && m.tipo == \"Desconhecimento\") ? \"Desconhecida\" : entrada.exists(e, e.chave == chave) ? \"Escriturada\" : \"Aguardando\"",
+        "Data_Entrada": "[entrada.filter(e, e.chave == chave)].map(es, size(es) == 0 ? \"\" : es[0].data)[0]"
+      },
+      "order": [
+        {
+          "column": "Estabelecimento"
+        },
+        {
+          "column": "Emissao"
+        }
+      ],
+      "export": {
+        "places": 2,
+        "columns": [
+          {
+            "column": "Estabelecimento"
+          },
+          {
+            "column": "Chave"
+          },
+          {
+            "column": "Numero",
+            "name": "Número"
+          },
+          {
+            "column": "Emitente"
+          },
+          {
+            "column": "Emissao",
+            "name": "Emissão"
+          },
+          {
+            "column": "Valor_NF",
+            "name": "Valor NF"
+          },
+          {
+            "column": "Entregas"
+          },
+          {
+            "column": "Manifestacao",
+            "name": "Manifestação"
+          },
+          {
+            "column": "Situacao",
+            "name": "Situação"
+          },
+          {
+            "column": "Data_Entrada",
+            "name": "Data Entrada"
+          }
+        ]
+      }
+    },
+    {
+      "key": "pendencias",
+      "label": "締めの前に片付いていないもの（見る日の月、事業所ごと）",
+      "type": "entrega",
+      "where": "doc != \"procEventoNFe\" && received_at < string(addMonths((string(as_of.getFullYear()) + \"-\" + (as_of.getMonth() < 10 ? \"0\" : \"\") + string(as_of.getMonth())) + \"-01\", 1)) && !entrega.exists(x, x.chave == chave && x.doc != \"procEventoNFe\" && x.received_at < received_at) && !(entrada.exists(e, e.chave == chave) && !linha.exists(l, l.chave == chave && l.divergente && !decisao.exists(d, d.chave == l.chave && d.n_item == l.n_item))) && !manifesto.exists(m, m.chave == chave && m.tipo == \"Desconhecimento\") && !entrega.exists(x, x.chave == chave && x.doc == \"procEventoNFe\" && x.tpevento == \"110111\" && x.cstat_evento == \"135\")",
+      "columns": {
+        "Estabelecimento": "estab",
+        "Chave": "chave",
+        "Numero": "item.filter(i, i.chave == chave)[0].nnf",
+        "Falta": "entrada.exists(e, e.chave == chave) ? \"Decisão de divergência\" : \"Entrada, Desconhecimento ou cancelamento\""
+      },
+      "order": [
+        {
+          "column": "Estabelecimento"
+        },
+        {
+          "column": "Numero"
+        }
+      ]
+    }
+  ],
+  "closings": [],
+  "subjects": [
+    {
+      "key": "nfe",
+      "label": "NF-e（届いた XML・品目・入庫と行・判断・受領の通知）",
+      "type": "entrega",
+      "by": [
+        "chave"
+      ],
+      "related": [
+        {
+          "type": "item",
+          "on": {
+            "chave": "chave"
+          }
+        },
+        {
+          "type": "entrada",
+          "on": {
+            "chave": "chave"
+          }
+        },
+        {
+          "type": "decisao",
+          "on": {
+            "chave": "chave"
+          }
+        },
+        {
+          "type": "manifesto",
+          "on": {
+            "chave": "chave"
+          }
+        }
+      ]
+    }
+  ]
+}

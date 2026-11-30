@@ -1,0 +1,31 @@
+[
+  {
+    "protNFe/infProt/chNFe": "35261241660238000120550010000073151509382614",
+    "det@nItem": "1",
+    "ide/nNF": "7315",
+    "ide/serie": "1",
+    "ide/dhEmi": "2026-12-16 17:40",
+    "emit/CNPJ": "41660238000120",
+    "emit/xNome": "【架空】Importadora Porto Seco Campinas Ltda",
+    "emit/enderEmit/UF": "SP",
+    "dest/CNPJ": "28415903000152",
+    "total/ICMSTot/vNF": "60000.00",
+    "prod/xProd": "Azeite de oliva extra virgem cx 12",
+    "prod/NCM": "15092000",
+    "prod/qCom": "500",
+    "prod/vUnCom": "120.00",
+    "prod/vProd": "60000.00",
+    "prod/vFrete": "0.00",
+    "prod/vSeg": "0.00",
+    "prod/vOutro": "0.00",
+    "prod/vDesc": "0.00",
+    "ICMS/orig": "1",
+    "ICMS/CST": "00",
+    "ICMS/vBC": "60000.00",
+    "ICMS/pICMS": "12.00",
+    "ICMS/vICMS": "7200.00",
+    "ICMS/pMVAST": "",
+    "ICMS/vBCST": "",
+    "ICMS/vICMSST": ""
+  }
+]

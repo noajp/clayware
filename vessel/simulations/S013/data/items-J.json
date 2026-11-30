@@ -1,0 +1,31 @@
+[
+  {
+    "protNFe/infProt/chNFe": "52261233102957000106550010000190111583104678",
+    "det@nItem": "1",
+    "ide/nNF": "19011",
+    "ide/serie": "1",
+    "ide/dhEmi": "2026-12-29 15:00",
+    "emit/CNPJ": "33102957000106",
+    "emit/xNome": "【架空】Cerealista Planalto Goiano Ltda",
+    "emit/enderEmit/UF": "GO",
+    "dest/CNPJ": "28415903000152",
+    "total/ICMSTot/vNF": "10000.00",
+    "prod/xProd": "Arroz tipo 1 fardo 30 kg",
+    "prod/NCM": "10063021",
+    "prod/qCom": "400",
+    "prod/vUnCom": "25.00",
+    "prod/vProd": "10000.00",
+    "prod/vFrete": "0.00",
+    "prod/vSeg": "0.00",
+    "prod/vOutro": "0.00",
+    "prod/vDesc": "0.00",
+    "ICMS/orig": "0",
+    "ICMS/CST": "00",
+    "ICMS/vBC": "10000.00",
+    "ICMS/pICMS": "12.00",
+    "ICMS/vICMS": "1200.00",
+    "ICMS/pMVAST": "",
+    "ICMS/vBCST": "",
+    "ICMS/vICMSST": ""
+  }
+]
