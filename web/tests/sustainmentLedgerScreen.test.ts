@@ -106,6 +106,25 @@ describe('a record\'s approval and its check, on the screen', () => {
     expect(approvalProgress(def, { type: 'overtime', stage: 'confirmed', steps: [{ step: 1, at: 'x', source: 'person', agent: null, note: null }] })!.next).toBeNull();
   });
 
+  it('follows the steps the record goes through, as the ledger does', () => {
+    const routed = {
+      types: [{ key: 'deposit', kind: 'fact', fields: [] }],
+      approvals: [{ key: 'd', type: 'deposit', steps: [
+        { label: '経理', role: 'member', when: 'known' }, { label: '代表', role: 'owner', when: '!known' }, { label: '監査', role: 'owner' },
+      ] }],
+    } as unknown as FunctionDefinition;
+    // Route [2]: step 1 is not gone through, step 3 has no condition and always is.
+    const d4 = approvalProgress(routed, { type: 'deposit', stage: 'claim', steps: [], evidence: { route: { steps: [2] } } })!;
+    expect(d4.lines.map((l) => l.skipped)).toEqual([true, false, false]);
+    expect([d4.next, d4.at, d4.total]).toEqual([2, 1, 2]);
+    const after = approvalProgress(routed, { type: 'deposit', stage: 'claim', steps: [{ step: 2, at: 'x', source: 'person', agent: null, note: null }], evidence: { route: { steps: [2] } } })!;
+    expect([after.next, after.at, after.total]).toEqual([3, 2, 2]);
+    // No route kept: every step; a route that leaves nothing: every step too.
+    expect(approvalProgress(routed, { type: 'deposit', stage: 'claim', steps: [] })!.total).toBe(3);
+    const twoConds = { ...routed, approvals: [{ ...routed.approvals[0], steps: routed.approvals[0].steps.slice(0, 2) }] } as FunctionDefinition;
+    expect(approvalProgress(twoConds, { type: 'deposit', stage: 'claim', steps: [], evidence: { route: { steps: [] } } })!.total).toBe(2);
+  });
+
   it('names everyone a step lets confirm: the role and the named people', () => {
     const t = (s: string, v?: Record<string, string>) => s.replace('{count}', v?.count ?? '');
     expect(whoLine({ role: 'member', workers: 2, ai: false }, t)).toBe('Space members, 2 named people');

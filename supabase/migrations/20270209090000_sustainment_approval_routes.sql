@@ -57,7 +57,8 @@ begin
         select n from steps
          where p_route is null
             or n = any(p_route)
-            or not (jsonb_typeof(value->'when') = 'string' and btrim(value->>'when') <> '')
+            -- A step with no `when` key reads as null here; null is no condition.
+            or not coalesce(jsonb_typeof(value->'when') = 'string' and btrim(value->>'when') <> '', false)
       )
       select case when exists (select 1 from picked) then (select array_agg(n order by n) from picked)
                   else (select array_agg(n order by n) from steps) end

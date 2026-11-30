@@ -24,7 +24,11 @@ export type RecordView = {
   agent: string | null; note: string | null;
   /** Where a claim read out of a file came from: the file, and the fields
    *  the reading was unsure of and left for a person to check. */
-  evidence?: { file?: { name?: string }; unsure?: { field: string; why?: string }[]; needs_check?: boolean } | null;
+  evidence?: {
+    file?: { name?: string }; unsure?: { field: string; why?: string }[]; needs_check?: boolean;
+    /** The steps of its type's approval the claim goes through (approvalRoute). */
+    route?: { steps?: unknown };
+  } | null;
   confirmed: { at: string; source: string; agent: string | null; note: string | null } | null;
   reversed: { at: string; source: string; agent: string | null; note: string | null } | null;
   /** The steps of its type's approval confirmed so far. */
@@ -35,26 +39,40 @@ export type RecordView = {
 export type StepLine = {
   n: number; label: string | null; role: string | null; workers: number; ai: boolean;
   done: { at: string; source: string; agent: string | null } | null;
+  /** The record does not go through this step: its condition does not hold for it. */
+  skipped: boolean;
 };
 
 /** Pure. A record's approval, step by step: who confirms each, which are
- *  done, and the next one — or null when its type has no approval (one
- *  confirmation makes it definite). */
-export function approvalProgress(def: FunctionDefinition, view: Pick<RecordView, 'type' | 'steps'> & { stage?: Stage }): { lines: StepLine[]; next: number | null } | null {
-  const approval = (def.approvals ?? []).find((a) => a.type === view.type);
-  if (!approval || approval.steps.length === 0) return null;
+ *  done, which the record goes through (its route, read as the ledger
+ *  reads it: a step without a condition always, every step when none is
+ *  left), and the next one, with its place among the steps gone through —
+ *  or null when its type has no approval (one confirmation makes it
+ *  definite). */
+export function approvalProgress(
+  def: FunctionDefinition, view: Pick<RecordView, 'type' | 'steps'> & { stage?: Stage; evidence?: RecordView['evidence'] },
+): { lines: StepLine[]; next: number | null; at: number | null; total: number } | null {
+  const approval = (def.approvals ?? []).find((a) => a.type === view.type && a.steps.length > 0);
+  if (!approval) return null;
+  const route = view.evidence?.route?.steps;
+  const given = Array.isArray(route) ? new Set(route.filter((n): n is number => typeof n === 'number')) : null;
+  const picked = approval.steps.map((st, i) => !given || given.has(i + 1) || st.when === undefined);
+  const through = picked.some(Boolean) ? picked : picked.map(() => true);
   const done = new Map((view.steps ?? []).map((st) => [st.step, st]));
   const lines: StepLine[] = approval.steps.map((st, i) => {
     const d = done.get(i + 1);
     return {
       n: i + 1, label: st.label ?? null, role: st.role ?? null, workers: st.workers?.length ?? 0, ai: !!st.ai,
       done: d ? { at: d.at, source: d.source, agent: d.agent } : null,
+      skipped: !through[i] && !d,
     };
   });
+  const last = Math.max(0, ...(view.steps ?? []).map((st) => st.step));
+  const onRoute = lines.filter((l) => !l.skipped);
   // A record already definite (confirmed before the approval had these
   // steps, or under fewer) waits on no one, whatever is left undone.
-  const next = view.stage && view.stage !== 'claim' ? null : lines.find((l) => !l.done)?.n ?? null;
-  return { lines, next };
+  const next = view.stage && view.stage !== 'claim' ? null : onRoute.find((l) => !l.done && l.n > last)?.n ?? null;
+  return { lines, next, at: next === null ? null : onRoute.findIndex((l) => l.n === next) + 1, total: onRoute.length };
 }
 
 /** Pure. Whether a claim read out of a file has fields a person must
@@ -326,8 +344,8 @@ export function RecordPanel({ view, rows, def, busy, onConfirm, onCancel, onClos
             <div className="flex gap-2">
               <Button type="button" variant="primary" size="sm" disabled={busy}
                 onClick={() => void run(onConfirm)}>
-                {approval && approval.lines.length > 1 && approval.next
-                  ? t('Confirm step {n} of {total}', { n: String(approval.next), total: String(approval.lines.length) })
+                {approval && approval.total > 1 && approval.at
+                  ? t('Confirm step {n} of {total}', { n: String(approval.at), total: String(approval.total) })
                   : t('Confirm this record')}
               </Button>
               <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={() => setCancelling(true)}>{t('Cancel it…')}</Button>
@@ -350,7 +368,7 @@ export function RecordPanel({ view, rows, def, busy, onConfirm, onCancel, onClos
                 </span>
                 <span className="shrink-0 text-muted-foreground">
                   {l.done ? `${actorLine(l.done.source as LedgerRow['source'], l.done.agent, t)} · ${formatElementDate(l.done.at) ?? ''}`
-                    : view.stage !== 'claim' ? '—'
+                    : view.stage !== 'claim' || l.skipped ? '—'
                     : l.n === approval.next ? t('Waiting') : t('Comes later')}
                 </span>
               </li>
