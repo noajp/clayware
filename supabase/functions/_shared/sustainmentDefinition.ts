@@ -10,8 +10,8 @@
 // a value, with the days it is in effect and its version), where records
 // come in from (a source's columns read into a type's fields, and which of
 // them tell one row from another), and who confirms a type's claims, in
-// which steps (the ledger lets only them confirm, and asks them in the
-// Inbox). Amounts carry their currency and
+// which steps, each step for the claims its condition holds for (the
+// ledger lets only them confirm, and asks them in the Inbox). Amounts carry their currency and
 // quantities their unit (principle 7); the names, categories, rates and
 // thresholds are the company's values, never the vessel's words.
 //
@@ -206,19 +206,79 @@ export interface ApprovalStep {
    *  claim keeps the rules and it is sure; what it does not confirm waits
    *  on the people above. */
   ai?: boolean;
+  /** A CEL expression over the type's fields, the rules and the types
+   *  (as a rule on the type reads them): the step is gone through only by
+   *  a claim it is true of. A step without one is gone through by every
+   *  claim. The thresholds and who decides are the company's values; the
+   *  vessel keeps only the shape (approvalRoute). */
+  when?: string;
 }
 
 /** Who confirms the claims of one type, in which order (PRODUCT.md §9.2,
- *  §9.4 approvals). A claim of the type is confirmed once its last step
- *  is; the ledger refuses a confirmation from anyone the step does not
- *  name, and each step's people see the claim waiting in their Inbox. A
- *  type with no approval is confirmed once, by any member. */
+ *  §9.4 approvals). A claim of the type is confirmed once the last step it
+ *  goes through is; steps with a condition (`when`) are gone through only
+ *  by the claims it holds for. The ledger refuses a confirmation from
+ *  anyone the step does not name, and each step's people see the claim
+ *  waiting in their Inbox. A type with no approval is confirmed once, by
+ *  any member. */
 export interface ApprovalDef {
   key: string;
   label?: string;
   /** The type whose claims it confirms. */
   type: string;
   steps: ApprovalStep[];
+}
+
+/** One side of a match: the match type's reference to a record of the side,
+ *  and the field of that record holding its whole amount. */
+export interface MatchSide {
+  /** A ref field of the match type. */
+  field: string;
+  /** A money or quantity field of the type that field refers to. */
+  amount: string;
+}
+
+/** How records of one type tie what was expected (an invoice, an order, a
+ *  schedule's instalment) to what happened (a payment, a delivery, a
+ *  timesheet), each for part of an amount, many to many (PRODUCT.md §9.4
+ *  matches). The matches are claims of `type` like any other, so they are
+ *  confirmed, reversed and corrected as any claim is; the ledger refuses
+ *  one that would settle more than a side's amount (matchProblems) and
+ *  reads what is left of each side from them (projectMatches). */
+export interface MatchDef {
+  key: string;
+  label?: string;
+  /** The type whose records are the matches. One match per type. */
+  type: string;
+  /** The match type's money or quantity field: how much a match settles. */
+  amount: string;
+  /** The expected side. */
+  commitment: MatchSide;
+  /** The side that happened. A match may leave one side out (a shortfall
+   *  written off against the expected side alone), never both. */
+  fact: MatchSide;
+}
+
+/** The names a view's expressions have besides the type's fields, the
+ *  rules and the types: the day the view is read for (`yyyy-MM-dd`), and
+ *  the record's stage (`claim` or `confirmed`). */
+export const VIEW_NAMES = ['as_of', 'stage'] as const;
+
+/** What the ledger works out of a type's current records for a day
+ *  (PRODUCT.md §9.3, §9.4 projections): worked out again each time it is
+ *  read, from the ledger as it stands, never stored (viewRows). What is
+ *  left of an order, when a discount ends, what to pay: the expressions and
+ *  their names are the company's; the kernel only evaluates them. */
+export interface ViewDef {
+  key: string;
+  label?: string;
+  /** The type whose current records it reads. */
+  type: string;
+  /** Column name → a CEL expression over the record, read as a rule on the
+   *  type reads it, with VIEW_NAMES besides. */
+  columns: Record<string, string>;
+  /** A CEL expression: only the records it is true of are listed. */
+  where?: string;
 }
 
 export interface FunctionDefinition {
@@ -230,6 +290,8 @@ export interface FunctionDefinition {
   norms: NormDef[];
   intakes: IntakeDef[];
   approvals: ApprovalDef[];
+  matches: MatchDef[];
+  views: ViewDef[];
 }
 
 export type FunctionStatus = 'draft' | 'published';
@@ -243,7 +305,7 @@ export function emptySections(): Record<DefinitionSection, string[]> {
 }
 
 export function emptyDefinition(intent = ''): FunctionDefinition {
-  return { contract: DEFINITION_CONTRACT, intent, sections: emptySections(), types: [], norms: [], intakes: [], approvals: [] };
+  return { contract: DEFINITION_CONTRACT, intent, sections: emptySections(), types: [], norms: [], intakes: [], approvals: [], matches: [], views: [] };
 }
 
 const lines = (value: unknown): string[] => (Array.isArray(value)
@@ -357,9 +419,34 @@ function readApproval(row: Record<string, unknown>, key: string): ApprovalDef {
       workers: Array.isArray(step.workers) ? lines(step.workers).map((w) => w.toLowerCase()) : undefined,
       // Only a plain true lets Clay confirm; anything else leaves it to people.
       ai: step.ai === true ? true : undefined,
+      when: text(step.when),
     }));
   }
   return optional({ key, label: text(row.label), type: text(row.type) ?? '', steps });
+}
+
+function readMatchSide(raw: unknown): MatchSide {
+  // A side that is not an object is kept as an empty one, so the check
+  // reports it.
+  const row = record(raw) ?? {};
+  return { field: text(row.field) ?? '', amount: text(row.amount) ?? '' };
+}
+
+function readMatch(row: Record<string, unknown>, key: string): MatchDef {
+  return optional({
+    key, label: text(row.label), type: text(row.type) ?? '', amount: text(row.amount) ?? '',
+    commitment: readMatchSide(row.commitment), fact: readMatchSide(row.fact),
+  });
+}
+
+function readView(row: Record<string, unknown>, key: string): ViewDef {
+  const columns: Record<string, string> = {};
+  // An expression that is not text is kept as an empty one, so the check
+  // reports it instead of the column quietly going.
+  for (const [name, expr] of Object.entries(record(row.columns) ?? {})) {
+    if (name.trim()) columns[name.trim()] = typeof expr === 'string' ? expr.trim() : '';
+  }
+  return optional({ key, label: text(row.label), type: text(row.type) ?? '', columns, where: text(row.where) });
 }
 
 /** Pure. Five cron fields, each `*`, numbers, ranges, lists and steps. Which
@@ -423,6 +510,8 @@ export function readDefinition(raw: unknown): FunctionDefinition {
     norms: keyed(obj.norms, readNorm),
     intakes: keyed(obj.intakes, readIntake),
     approvals: keyed(obj.approvals, readApproval),
+    matches: keyed(obj.matches, readMatch),
+    views: keyed(obj.views, readView),
   };
 }
 
@@ -451,6 +540,8 @@ const span = (n: NormDef) => ({
 const FUNCTIONS = new Set([
   'size', 'int', 'uint', 'double', 'string', 'bool', 'timestamp', 'duration', 'dyn', 'type', 'matches', 'has',
   'sum', 'count', 'min', 'max', 'avg', 'abs', 'round', 'floor', 'ceil',
+  // Calendar days (yyyy-MM-dd): a day some days on, and the days from one day to another.
+  'addDays', 'daysBetween',
 ]);
 /** Functions called on a value (`x.contains(y)`). */
 const METHODS = new Set([
@@ -713,7 +804,122 @@ export function definitionErrors(def: FunctionDefinition): DefinitionGap[] {
       for (const worker of step.workers ?? []) {
         if (!WORKER_ID.test(worker)) add('Step {step} of approval “{approval}” names “{worker}”, which is not a Worker id.', { ...values, worker });
       }
+      if (step.when !== undefined) {
+        // Checked as a rule on the type is: its syntax, and that each name
+        // is a field of the type, a rule or a type. The messages are the
+        // rule's, said of the step.
+        const said = (message: string, v: Record<string, string | number>) =>
+          add(message.replace('The expression of rule “{rule}”', 'The condition of step {step} of approval “{approval}”')
+            .replace('Rule “{rule}”', 'The condition of step {step} of approval “{approval}”'), { ...values, ...v });
+        const parsed = parseExpression(step.when);
+        if (!parsed.ok) {
+          said('The expression of rule “{rule}” cannot be read at character {at}: {error}', { at: parsed.at + 1, error: parsed.error });
+          return;
+        }
+        const scope = new Map<string, Binding>();
+        for (const t of types.values()) scope.set(t.key, { k: 'collection', type: t });
+        for (const key of normKeys) if (!types.has(key)) scope.set(key, { k: 'norm', key });
+        const on = types.get(approval.type);
+        if (on) for (const f of on.fields) scope.set(f.key, fieldBinding(f, types));
+        try {
+          checkExpr(parsed.expr, scope, types, new Set<string>(), said);
+        } catch (e) {
+          if (!(e instanceof RangeError)) throw e;
+          said('The expression of rule “{rule}” is too long a chain to check; split it into rules.', {});
+        }
+      }
     });
+  }
+
+  const matchKeys = new Set<string>();
+  const matchedTypes = new Set<string>();
+  for (const match of def.matches) {
+    const at = { match: match.key };
+    if (!isIdentifier(match.key)) add(`The name of match “{match}” must use ${IDENT_RULE}.`, at);
+    if (matchKeys.has(match.key)) add('Two matches are named “{match}”.', at);
+    matchKeys.add(match.key);
+    const type = types.get(match.type);
+    if (!type) {
+      add('Match “{match}” keeps its matches in “{type}”, which is not a type.', { ...at, type: match.type });
+      continue;
+    }
+    if (matchedTypes.has(type.key)) add('Two matches keep their matches in type “{type}”; give each match its own type.', { type: type.key });
+    matchedTypes.add(type.key);
+    const amount = type.fields.find((f) => f.key === match.amount);
+    const amountOk = !!amount && (amount.type === 'money' || amount.type === 'quantity');
+    if (!amountOk) {
+      add('Match “{match}” takes the matched amount from “{field}”, which is not a money or quantity field of {type}.', { ...at, field: match.amount, type: type.key });
+    }
+    if (match.commitment.field && match.commitment.field === match.fact.field) {
+      add('Match “{match}” uses “{field}” for both sides.', { ...at, field: match.fact.field });
+    }
+    for (const side of ['commitment', 'fact'] as const) {
+      const s = match[side];
+      const values = { ...at, side, field: s.field, type: type.key };
+      const ref = type.fields.find((f) => f.key === s.field);
+      if (!ref || ref.type !== 'ref') {
+        add('Match “{match}” finds its {side} through “{field}”, which is not a reference field of {type}.', values);
+        continue;
+      }
+      const target = ref.ref ? types.get(ref.ref) : undefined;
+      if (!target) continue;
+      if (target.key === type.key) add('Match “{match}” has its {side} in its own type {type}.', values);
+      const whole = target.fields.find((f) => f.key === s.amount);
+      if (!whole || (whole.type !== 'money' && whole.type !== 'quantity')) {
+        add('Match “{match}” reads the {side}’s amount from “{amount}”, which is not a money or quantity field of {target}.', { ...values, amount: s.amount, target: target.key });
+        continue;
+      }
+      if (amount && amountOk && (whole.type !== amount.type
+        || (whole.type === 'money' && whole.currency !== undefined && amount.currency !== undefined && whole.currency !== amount.currency)
+        || (whole.type === 'quantity' && whole.unit !== amount.unit))) {
+        add('Match “{match}” matches {type}.{field} against {target}.{amount}, which are not the same kind of amount.', { ...values, field: amount.key, amount: whole.key, target: target.key });
+      }
+    }
+  }
+
+  const viewKeys = new Set<string>();
+  for (const view of def.views) {
+    const at = { view: view.key };
+    if (!isIdentifier(view.key)) add(`The name of view “{view}” must use ${IDENT_RULE}.`, at);
+    if (viewKeys.has(view.key)) add('Two views are named “{view}”.', at);
+    viewKeys.add(view.key);
+    const type = types.get(view.type);
+    if (!type) {
+      add('View “{view}” reads “{type}”, which is not a type.', { ...at, type: view.type });
+      continue;
+    }
+    for (const name of VIEW_NAMES) {
+      if (type.fields.some((f) => f.key === name)) add('View “{view}” uses “{name}” for its own value, and {type} has a field of that name; rename the field.', { ...at, name, type: type.key });
+    }
+    const scope = new Map<string, Binding>();
+    for (const t of types.values()) scope.set(t.key, { k: 'collection', type: t });
+    for (const key of normKeys) if (!types.has(key)) scope.set(key, { k: 'norm', key });
+    for (const f of type.fields) scope.set(f.key, fieldBinding(f, types));
+    for (const name of VIEW_NAMES) scope.set(name, VALUE);
+    // Checked as a rule on the type is; the messages are the rule's, said of the part.
+    const check = (src: string, part: string, values: Record<string, string | number>) => {
+      const said = (message: string, v: Record<string, string | number>) =>
+        add(message.replace('The expression of rule “{rule}”', part).replace('Rule “{rule}”', part), { ...at, ...values, ...v });
+      const parsed = parseExpression(src);
+      if (!parsed.ok) {
+        said('The expression of rule “{rule}” cannot be read at character {at}: {error}', { at: parsed.at + 1, error: parsed.error });
+        return;
+      }
+      try {
+        checkExpr(parsed.expr, scope, types, new Set<string>(), said);
+      } catch (e) {
+        if (!(e instanceof RangeError)) throw e;
+        said('The expression of rule “{rule}” is too long a chain to check; split it into rules.', {});
+      }
+    };
+    const columns = Object.entries(view.columns);
+    if (columns.length === 0) add('View “{view}” needs at least one column.', at);
+    for (const [column, expr] of columns) {
+      if (!isIdentifier(column)) add(`The name of column “{column}” of view “{view}” must use ${IDENT_RULE}.`, { ...at, column });
+      if (!expr) add('Column “{column}” of view “{view}” has no expression.', { ...at, column });
+      else check(expr, 'Column “{column}” of view “{view}”', { column });
+    }
+    if (view.where !== undefined) check(view.where, 'The condition of view “{view}”', {});
   }
 
   return gaps;
@@ -1338,6 +1544,20 @@ const truth = (v: Val, what: string): boolean => {
   return v;
 };
 
+/** How far `addDays` may move a day: a hundred years either way, so the
+ *  day it gives is still written yyyy-MM-dd. */
+const MAX_DAYS = 36_600;
+
+/** A calendar day (`yyyy-MM-dd`) as a whole number of days, or why it is not one. */
+function calendarDay(v: Val, fn: string): number {
+  const day = typeof v === 'string' ? dayOf(v) : null;
+  if (day == null) throw new Unevaluated(`“${fn}” takes days written yyyy-MM-dd, not ${typeof v === 'string' ? JSON.stringify(v) : describe(v)}.`);
+  return day;
+}
+
+/** A whole number of days written yyyy-MM-dd (UTC). */
+const dayText = (day: number): string => new Date(day * 86_400_000).toISOString().slice(0, 10);
+
 /** A rule's value as the evaluation holds it. */
 function fromNormValue(v: NormValue): Val {
   if (typeof v === 'string' || typeof v === 'boolean') return v;
@@ -1579,6 +1799,22 @@ class Evaluator {
         if (v === 'true' || v === 'false') return v === 'true';
         throw new Unevaluated(`“bool” cannot read ${describe(v)}.`);
       }
+      case 'addDays': {
+        if (args.length !== 2) throw new Unevaluated('“addDays” takes a day and a number of days.');
+        const day = calendarDay(first(), fn);
+        const n = this.eval(args[1], scope);
+        if (!isKind(n, 'num') || n.d.s !== 0 || n.d.n < BigInt(-MAX_DAYS) || n.d.n > BigInt(MAX_DAYS)) {
+          throw new Unevaluated(`The days of “addDays” must be a whole number from -${MAX_DAYS} to ${MAX_DAYS}.`);
+        }
+        const out = dayText(day + Number(n.d.n));
+        if (dayOf(out) == null) throw new Unevaluated('“addDays” goes past the days yyyy-MM-dd can write.');
+        return out;
+      }
+      case 'daysBetween': {
+        if (args.length !== 2) throw new Unevaluated('“daysBetween” takes two days.');
+        const from = calendarDay(first(), fn);
+        return whole(calendarDay(this.eval(args[1], scope), fn) - from);
+      }
     }
     throw new Unevaluated(`“${fn}” is not worked out by the ledger yet.`);
   }
@@ -1760,11 +1996,35 @@ function rulesOn(def: FunctionDefinition, typeKey: string, day: string): NormDef
 export function rulesReadRecords(def: FunctionDefinition, typeKey: string): boolean {
   const type = def.types.find((t) => t.key === typeKey);
   if (!type) return false;
+  return namesReadRecords(def, type, [], def.norms.filter((n) => n.on === typeKey).map((n) => n.key));
+}
+
+/** Pure. Whether working out which steps of its approval a claim of
+ *  `typeKey` goes through may read other records (approvalRoute). */
+function conditionsReadRecords(def: FunctionDefinition, typeKey: string): boolean {
+  const type = def.types.find((t) => t.key === typeKey);
+  const approval = approvalOf(def, typeKey);
+  if (!type || !approval) return false;
+  const names: string[] = [];
+  for (const step of approval.steps) {
+    const parsed = step.when === undefined ? null : parseExpression(step.when);
+    if (parsed?.ok) names.push(...identNames(parsed.expr));
+  }
+  return namesReadRecords(def, type, names, []);
+}
+
+/** Whether these names, or the rules they and `rules` name, read a
+ *  reference of `type` or a whole type. */
+function namesReadRecords(def: FunctionDefinition, type: TypeDef, names: readonly string[], rules: readonly string[]): boolean {
   const refs = new Set(type.fields.filter((f) => f.type === 'ref').map((f) => f.key));
   const typeKeys = new Set(def.types.map((t) => t.key));
+  const queue = [...rules];
+  for (const name of names) {
+    if (typeKeys.has(name) || refs.has(name)) return true;
+    if (def.norms.some((x) => x.key === name)) queue.push(name);
+  }
   // Rules named from these rules count too, whatever type they are on.
   const seen = new Set<string>();
-  const queue = def.norms.filter((n) => n.on === typeKey).map((n) => n.key);
   while (queue.length) {
     const key = queue.pop()!;
     if (seen.has(key)) continue;
@@ -1859,4 +2119,562 @@ export function evaluateNorms(def: FunctionDefinition, typeKey: string, given: R
     });
   }
   return { day: ctx.day, fields, outcomes };
+}
+
+/** The approval of a type, as the ledger reads it: the first with steps. */
+export function approvalOf(def: FunctionDefinition, typeKey: string): ApprovalDef | null {
+  return def.approvals.find((a) => a.type === typeKey && a.steps.length > 0) ?? null;
+}
+
+/** How one step's condition came out for a claim. */
+export interface RouteStep {
+  /** The step's number in the approval, from 1. */
+  step: number;
+  label?: string;
+  when: string;
+  /** true: the condition holds; false: it does not; null: it could not be
+   *  worked out (`reason`), and the step is gone through. */
+  holds: boolean | null;
+  reason?: string;
+}
+
+/** Which steps of its type's approval a claim goes through. */
+export interface ApprovalRoute {
+  approval: string;
+  /** The steps' numbers, from 1, in order. */
+  steps: number[];
+  /** Each conditional step and how its condition came out. */
+  conditions: RouteStep[];
+  /** No step's condition held, so the claim goes through every step. */
+  every?: true;
+}
+
+/**
+ * Pure. Which steps of its type's approval a claim with these fields (as
+ * the rules filled them) goes through, the conditions read as a rule on
+ * the type reads its expression, on `ctx.day`. A step without a condition
+ * is always gone through. A condition that cannot be worked out keeps its
+ * step: more people look, never fewer. A claim no step is left for goes
+ * through every step. Null when the type has no approval or no step has a
+ * condition: then every claim goes through every step, which is what the
+ * ledger does with a claim that carries no route.
+ */
+export function approvalRoute(def: FunctionDefinition, typeKey: string, fields: Record<string, unknown>, ctx: NormContext): ApprovalRoute | null {
+  const approval = approvalOf(def, typeKey);
+  const type = def.types.find((t) => t.key === typeKey);
+  if (!approval || !type || !approval.steps.some((s) => s.when !== undefined)) return null;
+  const steps: number[] = [];
+  const conditions: RouteStep[] = [];
+  approval.steps.forEach((s, i) => {
+    if (s.when === undefined) {
+      steps.push(i + 1);
+      return;
+    }
+    const at = { step: i + 1, ...(s.label ? { label: s.label } : {}), when: s.when };
+    try {
+      const parsed = parseExpression(s.when);
+      if (!parsed.ok) throw new Unevaluated('The condition cannot be read.');
+      if (dayOf(ctx.day) == null) throw new Unevaluated(`${ctx.day} is not a calendar day.`);
+      const ev = new Evaluator(def, ctx);
+      const holds = truth(ev.eval(parsed.expr, ev.scope(type, fields)), 'The condition of a step');
+      conditions.push({ ...at, holds });
+      if (holds) steps.push(i + 1);
+    } catch (e) {
+      if (!(e instanceof Unevaluated || e instanceof RangeError)) throw e;
+      conditions.push({ ...at, holds: null, reason: e instanceof Unevaluated ? e.message : 'The condition is too deep to work out.' });
+      steps.push(i + 1);
+    }
+  });
+  if (steps.length === 0) {
+    return { approval: approval.key, steps: approval.steps.map((_, i) => i + 1), conditions, every: true };
+  }
+  return { approval: approval.key, steps, conditions };
+}
+
+// --- references, matches and what is left ------------------------------
+//
+// What the ledger checks a claim against before it is taken in, and what it
+// reads back from its current records: a reference must point at a record
+// of its type that the ledger now stands by; a match must point at one side
+// at least and may not settle more than a side's amount; and each side's
+// amount less what its matches settle is what is left of it. Pure, over the
+// lookup the rules read the ledger through (NormContext), so the page can
+// show the same values the tools return.
+
+/** What the ledger offers these functions: the standing record a reference
+ *  points at, and the current records of a type. */
+export type RecordLookup = Required<Pick<NormContext, 'record' | 'records'>>;
+
+/** An amount as records hold it: money with its currency, a quantity with
+ *  its unit, or a plain number. */
+export type AmountValue = { amount: string; currency: string } | { amount: string; unit: string } | { amount: string };
+
+type SideName = 'commitment' | 'fact';
+
+/** Why a claim cannot be taken in, for the ledger to say in its words. */
+export type ClaimProblem =
+  | { k: 'ref_missing'; field: string; id: string; want: string }
+  | { k: 'ref_type'; field: string; id: string; want: string; got: string }
+  | { k: 'match_empty'; match: string; fields: [string, string] }
+  | { k: 'match_amount'; match: string; field: string }
+  | { k: 'match_side_amount'; match: string; side: SideName; id: string; field: string }
+  | { k: 'match_unit'; match: string; side: SideName; id: string; field: string }
+  | { k: 'match_over'; match: string; side: SideName; id: string; whole: AmountValue; matched: AmountValue; given: AmountValue }
+  | { k: 'side_amount'; match: string; side: SideName; id: string; field: string; matched: AmountValue }
+  | { k: 'side_under'; match: string; side: SideName; id: string; field: string; whole: AmountValue | null; matched: AmountValue; given: AmountValue };
+
+interface Amt { d: Dec; kind: 'money' | 'quantity' | 'number'; unit: string }
+
+/** A field's value as an amount, or null when it holds none. */
+function amountIn(f: FieldDef | undefined, raw: unknown): Amt | null {
+  if (!f || raw === undefined || raw === null) return null;
+  const obj = typeof raw === 'object' ? raw as Record<string, unknown> : null;
+  const read = (x: unknown) => (typeof x === 'string' || typeof x === 'number' ? decOf(String(x)) : null);
+  if (f.type === 'money') {
+    const d = obj ? read(obj.amount) : null;
+    return d && obj && typeof obj.currency === 'string' ? { d, kind: 'money', unit: obj.currency } : null;
+  }
+  if (f.type === 'quantity') {
+    const d = read(obj ? obj.amount : raw);
+    return d ? { d, kind: 'quantity', unit: f.unit ?? '' } : null;
+  }
+  if (f.type === 'number') {
+    const d = read(raw);
+    return d ? { d, kind: 'number', unit: '' } : null;
+  }
+  return null;
+}
+
+function amountValue(a: Amt): AmountValue {
+  const amount = decText(a.d);
+  return a.kind === 'money' ? { amount, currency: a.unit } : a.kind === 'quantity' ? { amount, unit: a.unit } : { amount };
+}
+
+const sameUnit = (a: Amt, b: Amt) => a.kind === b.kind && a.unit === b.unit;
+const ZERO: Dec = { n: BIG.zero, s: 0 };
+const given = (fields: Record<string, unknown>, key: string) => fields[key] !== undefined && fields[key] !== null && fields[key] !== '';
+
+/** The type a match's side refers to. */
+function sideType(def: FunctionDefinition, match: MatchDef, side: SideName): TypeDef | undefined {
+  const ref = def.types.find((t) => t.key === match.type)?.fields.find((f) => f.key === match[side].field)?.ref;
+  return ref ? def.types.find((t) => t.key === ref) : undefined;
+}
+
+/** Pure. Whether checking a claim of `typeKey` reads other records: its
+ *  references, a match's sides and other matches, or a rule that reads
+ *  them — so the ledger knows to read its rows. */
+export function claimReadsRecords(def: FunctionDefinition, typeKey: string): boolean {
+  const type = def.types.find((t) => t.key === typeKey);
+  if (!type) return false;
+  return type.fields.some((f) => f.type === 'ref') || def.matches.some((m) => m.type === typeKey) || rulesReadRecords(def, typeKey)
+    || conditionsReadRecords(def, typeKey);
+}
+
+/** Pure. Each reference a claim gives that does not point at a record of
+ *  its type the ledger now stands by: one reversed and not corrected, or
+ *  never there, does not count. */
+export function referenceProblems(def: FunctionDefinition, typeKey: string, fields: Record<string, unknown>, lookup: Pick<RecordLookup, 'record'>): ClaimProblem[] {
+  const type = def.types.find((t) => t.key === typeKey);
+  if (!type) return [];
+  const out: ClaimProblem[] = [];
+  for (const f of type.fields) {
+    if (f.type !== 'ref' || !given(fields, f.key)) continue;
+    const id = String(fields[f.key]);
+    const want = f.ref ?? '';
+    const target = lookup.record(id);
+    if (!target) out.push({ k: 'ref_missing', field: f.key, id, want });
+    else if (target.type !== want) out.push({ k: 'ref_type', field: f.key, id, want, got: target.type });
+  }
+  return out;
+}
+
+/** The standing id a match's side points at, or null. */
+function sideOf(lookup: Pick<RecordLookup, 'record'>, fields: Record<string, unknown>, side: MatchSide): string | null {
+  return given(fields, side.field) ? lookup.record(String(fields[side.field]))?.id ?? null : null;
+}
+
+/**
+ * Pure. Why a claim of a match type cannot be taken in: it points at
+ * neither side, its amount is not above zero, a side it points at has no
+ * amount or one of another currency or unit, or what the side's other
+ * current matches settle and this one would come to more than the side's
+ * amount. The lookup is the ledger as the claim is about to see it, so a
+ * correction's own original is not counted (the ledger's lookupAround).
+ * References that point nowhere are referenceProblems'.
+ */
+export function matchProblems(def: FunctionDefinition, typeKey: string, fields: Record<string, unknown>, lookup: RecordLookup): ClaimProblem[] {
+  const match = def.matches.find((m) => m.type === typeKey);
+  const type = def.types.find((t) => t.key === typeKey);
+  if (!match || !type) return [];
+  if (!given(fields, match.commitment.field) && !given(fields, match.fact.field)) {
+    return [{ k: 'match_empty', match: match.key, fields: [match.commitment.field, match.fact.field] }];
+  }
+  const amountField = type.fields.find((f) => f.key === match.amount);
+  const amount = amountIn(amountField, fields[match.amount]);
+  if (!amount || decCmp(amount.d, ZERO) <= 0) return [{ k: 'match_amount', match: match.key, field: match.amount }];
+  const out: ClaimProblem[] = [];
+  const others = lookup.records(typeKey);
+  for (const sideName of ['commitment', 'fact'] as const) {
+    const side = match[sideName];
+    const id = sideOf(lookup, fields, side);
+    if (!id) continue;
+    const target = lookup.record(id)!;
+    const whole = amountIn(def.types.find((t) => t.key === target.type)?.fields.find((f) => f.key === side.amount), target.fields[side.amount]);
+    if (!whole) { out.push({ k: 'match_side_amount', match: match.key, side: sideName, id, field: side.amount }); continue; }
+    if (!sameUnit(whole, amount)) { out.push({ k: 'match_unit', match: match.key, side: sideName, id, field: side.amount }); continue; }
+    let matched = ZERO;
+    for (const o of others) {
+      if (sideOf(lookup, o.fields, side) !== id) continue;
+      const a = amountIn(amountField, o.fields[match.amount]);
+      if (a && sameUnit(a, whole)) matched = decAdd(matched, a.d);
+    }
+    if (decCmp(decAdd(matched, amount.d), whole.d) > 0) {
+      out.push({
+        k: 'match_over', match: match.key, side: sideName, id,
+        whole: amountValue(whole), matched: amountValue({ ...whole, d: matched }), given: amountValue(amount),
+      });
+    }
+  }
+  return out;
+}
+
+/** Pure. Whether records of `typeKey` are a side some match settles. */
+export function isMatchSide(def: FunctionDefinition, typeKey: string): boolean {
+  return def.matches.some((m) => sideType(def, m, 'commitment')?.key === typeKey || sideType(def, m, 'fact')?.key === typeKey);
+}
+
+/**
+ * Pure. Why a claim restating a record that is a side of a match (a
+ * correction, a draft restated) cannot be taken in: the current matches
+ * settle the record it restates (`restates`, followed to the record the
+ * ledger stands by), and the claim's amount for that side is missing, of
+ * another currency or unit, or below what they settle. The lookup is the
+ * ledger as the claim is about to see it; the matches still point at the
+ * record being restated, and will point at the claim once it is in.
+ */
+export function sideProblems(def: FunctionDefinition, typeKey: string, fields: Record<string, unknown>, lookup: RecordLookup, restates: string): ClaimProblem[] {
+  const standing = lookup.record(restates);
+  if (!standing) return [];
+  const out: ClaimProblem[] = [];
+  for (const match of def.matches) {
+    const amountField = def.types.find((t) => t.key === match.type)?.fields.find((f) => f.key === match.amount);
+    for (const sideName of ['commitment', 'fact'] as const) {
+      if (sideType(def, match, sideName)?.key !== typeKey) continue;
+      const side = match[sideName];
+      const wholeField = def.types.find((t) => t.key === typeKey)?.fields.find((f) => f.key === side.amount);
+      const settled: Amt[] = [];
+      for (const o of lookup.records(match.type)) {
+        if (sideOf(lookup, o.fields, side) !== standing.id) continue;
+        const a = amountIn(amountField, o.fields[match.amount]);
+        if (a) settled.push(a);
+      }
+      if (!settled.length) continue;
+      const amount = amountIn(wholeField, fields[side.amount]);
+      const before = amountIn(wholeField, standing.fields[side.amount]);
+      // What the matches settle in the claim's unit (or, without an amount,
+      // in the first match's), and whether any settles in another.
+      const unit = amount ?? settled[0];
+      const matched = settled.filter((a) => sameUnit(a, unit)).reduce((s, a) => decAdd(s, a.d), ZERO);
+      const matchedValue = amountValue({ ...unit, d: matched });
+      if (!amount) { out.push({ k: 'side_amount', match: match.key, side: sideName, id: standing.id, field: side.amount, matched: matchedValue }); continue; }
+      if (settled.some((a) => !sameUnit(a, amount))) { out.push({ k: 'match_unit', match: match.key, side: sideName, id: standing.id, field: side.amount }); continue; }
+      if (decCmp(matched, amount.d) > 0) {
+        out.push({
+          k: 'side_under', match: match.key, side: sideName, id: standing.id, field: side.amount,
+          whole: before && sameUnit(before, amount) ? amountValue(before) : null, matched: matchedValue, given: amountValue(amount),
+        });
+      }
+    }
+  }
+  return out;
+}
+
+/** One record of a side with its whole amount, what its matches settle and
+ *  what is left of it. */
+export interface SideStanding {
+  id: string;
+  fields: Record<string, unknown>;
+  /** Null when the record holds no amount in its field. */
+  whole: AmountValue | null;
+  matched: AmountValue | null;
+  left: AmountValue | null;
+  /** The current matches that settle it. */
+  matches: string[];
+}
+
+export interface MatchProjection {
+  match: string;
+  label?: string;
+  type: string;
+  /** The current records of the expected side, in ledger order. */
+  commitments: SideStanding[];
+  facts: SideStanding[];
+  /** What is left over all records of each side, one amount per currency or unit. */
+  left: { commitments: AmountValue[]; facts: AmountValue[] };
+  /** Current matches that settle nothing: a side they point at no longer
+   *  stands (reversed without a correction), or they hold no amount. */
+  unresolved: string[];
+}
+
+function sumsOf(items: Amt[]): AmountValue[] {
+  const by = new Map<string, Amt>();
+  for (const a of items) {
+    const k = `${a.kind}\u0000${a.unit}`;
+    const had = by.get(k);
+    by.set(k, had ? { ...had, d: decAdd(had.d, a.d) } : a);
+  }
+  return [...by.values()].map(amountValue);
+}
+
+/** projectMatches with what is left of each record kept as an amount. */
+function standings(def: FunctionDefinition, lookup: RecordLookup, match: MatchDef) {
+  const type = def.types.find((t) => t.key === match.type);
+  const amountField = type?.fields.find((f) => f.key === match.amount);
+  const per = { commitment: new Map<string, { sum: Dec; unit: Amt; ids: string[] }>(), fact: new Map<string, { sum: Dec; unit: Amt; ids: string[] }>() };
+  const unresolved: string[] = [];
+  for (const m of type ? lookup.records(type.key) : []) {
+    const a = amountIn(amountField, m.fields[match.amount]);
+    const ids = { commitment: sideOf(lookup, m.fields, match.commitment), fact: sideOf(lookup, m.fields, match.fact) };
+    const gone = (['commitment', 'fact'] as const).some((s) => given(m.fields, match[s].field) && !ids[s]);
+    if (gone || !a) { unresolved.push(m.id); continue; }
+    for (const s of ['commitment', 'fact'] as const) {
+      const id = ids[s];
+      if (!id) continue;
+      const cur = per[s].get(id);
+      if (cur && !sameUnit(cur.unit, a)) continue;
+      per[s].set(id, { sum: decAdd(cur?.sum ?? ZERO, a.d), unit: a, ids: [...(cur?.ids ?? []), m.id] });
+    }
+  }
+  const side = (s: SideName) => {
+    const t = sideType(def, match, s);
+    const wholeField = t?.fields.find((f) => f.key === match[s].amount);
+    return (t ? lookup.records(t.key) : []).map((r) => {
+      const whole = amountIn(wholeField, r.fields[match[s].amount]);
+      const got = per[s].get(r.id);
+      const matched = whole ? { ...whole, d: got && sameUnit(got.unit, whole) ? got.sum : ZERO } : got ? { ...got.unit, d: got.sum } : null;
+      const left = whole && matched ? { ...whole, d: decAdd(whole.d, decNeg(matched.d)) } : null;
+      return { id: r.id, fields: r.fields, whole, matched, left, matches: got?.ids ?? [] };
+    });
+  };
+  return { commitments: side('commitment'), facts: side('fact'), unresolved };
+}
+
+/**
+ * Pure. For each match the definition declares (or only the one named),
+ * every current record of each side with what is left of it: its amount
+ * less what the current matches pointing at it settle. A match counts only
+ * while every side it points at stands; one whose side was reversed is
+ * listed as unresolved.
+ */
+export function projectMatches(def: FunctionDefinition, lookup: RecordLookup, only?: string): MatchProjection[] {
+  const shown = (a: Amt | null) => (a ? amountValue(a) : null);
+  return def.matches.filter((m) => only === undefined || m.key === only).map((match) => {
+    const s = standings(def, lookup, match);
+    const out = (rows: typeof s.commitments): SideStanding[] => rows.map((r) => ({
+      id: r.id, fields: r.fields, whole: shown(r.whole), matched: shown(r.matched), left: shown(r.left), matches: r.matches,
+    }));
+    const lefts = (rows: typeof s.commitments) => sumsOf(rows.map((r) => r.left).filter((a): a is Amt => !!a));
+    return optional({
+      match: match.key, label: match.label, type: match.type, commitments: out(s.commitments), facts: out(s.facts),
+      left: { commitments: lefts(s.commitments), facts: lefts(s.facts) }, unresolved: s.unresolved,
+    });
+  });
+}
+
+/** One group of a total: the values it is grouped by, how many records,
+ *  and the sum, one amount per currency or unit. */
+export interface TotalGroup { by: Record<string, unknown>; count: number; sum: AmountValue[] }
+
+/**
+ * Pure. The current records of `type`, grouped by `by` and summed over
+ * `sum`. `sum` is a money, quantity or number field of the type, or
+ * `$left`: what is left of each record as a side of a match. Each of `by`
+ * is a field; a reference may go on to a field of the record it points at
+ * (`client.name`), and a date or datetime may end in `.year` or `.month`
+ * (`issued_on.year` → `2026`, `.month` → `2026-11`). A reference groups by
+ * the standing record's id, or by what it holds when it points at none.
+ * Throws, in English, on a name that is not
+ * there.
+ */
+export function totalsOf(def: FunctionDefinition, lookup: RecordLookup, opts: { type: string; sum: string; by?: string[] }): TotalGroup[] {
+  const type = def.types.find((t) => t.key === opts.type);
+  if (!type) throw new Error(`“${opts.type}” is not a type.`);
+  let leftOf: Map<string, Amt | null> | null = null;
+  let sumField: FieldDef | undefined;
+  if (opts.sum === '$left') {
+    leftOf = new Map();
+    for (const match of def.matches) {
+      const s = standings(def, lookup, match);
+      if (sideType(def, match, 'commitment')?.key === type.key) for (const r of s.commitments) leftOf.set(r.id, r.left);
+      if (sideType(def, match, 'fact')?.key === type.key) for (const r of s.facts) leftOf.set(r.id, r.left);
+    }
+    if (!def.matches.some((m) => sideType(def, m, 'commitment')?.key === type.key || sideType(def, m, 'fact')?.key === type.key)) {
+      throw new Error(`${type.key} is no side of a match, so nothing is left of it.`);
+    }
+  } else {
+    sumField = type.fields.find((f) => f.key === opts.sum);
+    if (!sumField || !['money', 'quantity', 'number'].includes(sumField.type)) throw new Error(`“${opts.sum}” is not a money, quantity or number field of ${type.key}.`);
+  }
+  const paths = (opts.by ?? []).map((path) => {
+    const parts = path.split('.');
+    let t: TypeDef | undefined = type;
+    const steps: { field: FieldDef; part?: 'year' | 'month' }[] = [];
+    for (let i = 0; i < parts.length; i++) {
+      const f: FieldDef | undefined = t?.fields.find((x) => x.key === parts[i]);
+      if (!f) throw new Error(`“${path}” is not a field of ${opts.type}.`);
+      const next = parts[i + 1];
+      if ((f.type === 'date' || f.type === 'datetime') && (next === 'year' || next === 'month') && i + 2 === parts.length) {
+        steps.push({ field: f, part: next });
+        break;
+      }
+      if (next !== undefined && f.type !== 'ref') throw new Error(`“${path}” goes on past ${f.key}, which is not a reference.`);
+      steps.push({ field: f });
+      t = f.type === 'ref' ? def.types.find((x) => x.key === f.ref) : undefined;
+    }
+    return { path, steps };
+  });
+  const groups = new Map<string, { by: Record<string, unknown>; count: number; amounts: Amt[] }>();
+  for (const r of lookup.records(type.key)) {
+    const by: Record<string, unknown> = {};
+    for (const { path, steps } of paths) {
+      let fields: Record<string, unknown> | null = r.fields;
+      let value: unknown = null;
+      for (const { field, part } of steps) {
+        const raw: unknown = fields?.[field.key];
+        if (raw === undefined || raw === null || raw === '') { value = null; break; }
+        if (part) { value = String(raw).slice(0, part === 'year' ? 4 : 7); break; }
+        if (field.type !== 'ref') { value = raw; continue; }
+        const target = lookup.record(String(raw));
+        // A reference the ledger cannot follow (a name kept from before
+        // references were checked) groups by what it says, not with every
+        // other such record under null.
+        value = target ? target.id : raw;
+        fields = target?.fields ?? null;
+        if (!target) break;
+      }
+      by[path] = value;
+    }
+    const key = JSON.stringify(paths.map((p) => by[p.path]));
+    const g = groups.get(key) ?? { by, count: 0, amounts: [] };
+    g.count++;
+    const a = leftOf ? leftOf.get(r.id) ?? null : amountIn(sumField, r.fields[opts.sum]);
+    if (a) g.amounts.push(a);
+    groups.set(key, g);
+  }
+  return [...groups.values()].map((g) => ({ by: g.by, count: g.count, sum: sumsOf(g.amounts) }));
+}
+
+// --- views ------------------------------------------------------------------
+//
+// What a view (ViewDef) lists for a day: each current record of its type the
+// condition holds for, with each column worked out, read from the records as
+// the ledger hands them over (the ledger works out each record's rules again
+// against itself as it stands before it does: sustainmentLedger.ts).
+
+/** A record a view reads: its fields and its stage. */
+export interface ViewRecord { id: string; fields: Record<string, unknown>; stage: string }
+
+/** One record a view lists. */
+export interface ViewRow {
+  id: string;
+  stage: string;
+  /** Column → its value as records hold values (money with its currency,
+   *  a number as a decimal string, a day as yyyy-MM-dd); null when it could
+   *  not be worked out. */
+  columns: Record<string, unknown>;
+  /** Column → why it could not be worked out. */
+  unevaluated?: Record<string, string>;
+}
+
+export interface ViewResult {
+  view: string;
+  label?: string;
+  type: string;
+  /** The day the view is read for: `as_of` in its expressions, and the day
+   *  whose versions of the rules it names are used. */
+  day: string;
+  rows: ViewRow[];
+  /** Column → the sum of its amounts over the rows, one per currency or
+   *  unit; only columns that hold amounts or numbers. */
+  sums: Record<string, AmountValue[]>;
+  /** Records whose condition could not be worked out, and why: neither
+   *  listed nor dropped without a word. */
+  undecided: { id: string; reason: string }[];
+}
+
+/** A value as records hold it, or why a column cannot hold it. */
+function viewValue(v: Val): unknown {
+  if (v === null || typeof v !== 'object') return v;
+  switch (v.t) {
+    case 'num': return decText(v.d);
+    case 'money': return { amount: decText(v.d), currency: v.currency };
+    case 'qty': return { amount: decText(v.d), unit: v.unit };
+    case 'list': return v.items.map(viewValue);
+    case 'map': return Object.fromEntries([...v.entries].map(([k, x]) => [k, viewValue(x)]));
+    case 'record': return v.id ?? null;
+    case 'collection': throw new Unevaluated(`A column cannot hold all the records of ${v.type.key}; sum, count or filter them.`);
+  }
+}
+
+/**
+ * Pure. The rows of view `key` for `ctx.day`: each of `records` (the current
+ * records of the view's type) its condition holds for, in the order given,
+ * with each column worked out as a rule on the type is — references and
+ * whole types read through `ctx` — plus `as_of` (ctx.day) and `stage`. A
+ * column that cannot be worked out is null with the reason; a record whose
+ * condition cannot be is listed under `undecided`. Throws, in English, on a
+ * view or type that is not there.
+ */
+export function viewRows(def: FunctionDefinition, key: string, records: readonly ViewRecord[], ctx: NormContext): ViewResult {
+  const view = def.views.find((v) => v.key === key);
+  if (!view) throw new Error(`“${key}” is not a view.`);
+  const type = def.types.find((t) => t.key === view.type);
+  if (!type) throw new Error(`View “${key}” reads “${view.type}”, which is not a type.`);
+  if (dayOf(ctx.day) == null) throw new Error(`${ctx.day} is not a calendar day (yyyy-MM-dd).`);
+  const read = (src: string) => {
+    const p = parseExpression(src);
+    if (!p.ok) throw new Unevaluated('The expression cannot be read.');
+    return p.expr;
+  };
+  const reason = (e: unknown): string => {
+    if (e instanceof Unevaluated) return e.message;
+    if (e instanceof RangeError) return 'The expression is too deep to work out.';
+    throw e;
+  };
+  const rows: ViewRow[] = [];
+  const undecided: { id: string; reason: string }[] = [];
+  const amounts = new Map<string, Amt[]>();
+  for (const r of records) {
+    const ev = new Evaluator(def, ctx);
+    const scope = ev.scope(type, r.fields);
+    scope.names.set('as_of', ctx.day);
+    scope.names.set('stage', r.stage);
+    if (view.where !== undefined) {
+      try {
+        if (!truth(ev.eval(read(view.where), scope), 'The condition of a view')) continue;
+      } catch (e) {
+        undecided.push({ id: r.id, reason: reason(e) });
+        continue;
+      }
+    }
+    const columns: Record<string, unknown> = {};
+    const unevaluated: Record<string, string> = {};
+    for (const [name, src] of Object.entries(view.columns)) {
+      try {
+        const v = ev.eval(read(src), scope);
+        columns[name] = viewValue(v);
+        if (isNumeric(v)) {
+          const kind = v.t === 'money' ? 'money' : v.t === 'qty' ? 'quantity' : 'number';
+          const unit = v.t === 'money' ? v.currency : v.t === 'qty' ? v.unit : '';
+          amounts.set(name, [...(amounts.get(name) ?? []), { d: v.d, kind, unit }]);
+        }
+      } catch (e) {
+        columns[name] = null;
+        unevaluated[name] = reason(e);
+      }
+    }
+    rows.push({ id: r.id, stage: r.stage, columns, ...(Object.keys(unevaluated).length ? { unevaluated } : {}) });
+  }
+  const sums = Object.fromEntries([...amounts].map(([name, list]) => [name, sumsOf(list)]));
+  return optional({ view: view.key, label: view.label, type: type.key, day: ctx.day, rows, sums, undecided });
 }

@@ -22,6 +22,9 @@ export interface LedgerRow {
    *  the last. */
   step?: number | null;
   final?: boolean | null;
+  /** A claim's steps of its type's approval, when some step has a
+   *  condition (approvalRoute); null: every step. */
+  route?: number[] | null;
 }
 
 const actOf = (r: LedgerRow) => ({ id: r.id, at: r.recorded_at, by: r.recorded_by, source: r.source, agent: r.agent, note: r.note });

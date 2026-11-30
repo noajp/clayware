@@ -1,0 +1,8 @@
+仕入先,請求書番号,日付,明細の番号,発注・明細,種類,数量,単位,単価,正味
+【架空】Stahlhandel Wiesgrund GmbH,2026-1187,2026-11-10,1,B1-1,基本,1200,kg,1.42,1704.00
+【架空】Stahlhandel Wiesgrund GmbH,2026-1187,2026-11-10,2,B1-2,基本,1500,kg,1.39,2085.00
+【架空】Stahlhandel Wiesgrund GmbH,2026-1240,2026-11-17,1,B1-1,基本,800,kg,1.42,1136.00
+【架空】Messingwerk Ebersfeld GmbH,2026-1187,2026-11-05,1,B2-1,基本,800,kg,2.10,1680.00
+【架空】Messingwerk Ebersfeld GmbH,2026-1187,2026-11-05,2,B2-1,金属の割増,800,kg,3.20,2560.00
+【架空】Galvanik Rautenfeld KG,R-26-0933,2026-11-13,1,B3-1,基本,5000,Stk,0.18,900.00
+【架空】Werkzeughandel Pfannberg GmbH,26/4410,2026-11-14,1,B4-1,基本,200,Stk,9.60,1920.00
