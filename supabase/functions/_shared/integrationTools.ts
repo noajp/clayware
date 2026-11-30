@@ -165,6 +165,7 @@ export function lazyBinding(
       secret = await takeStashedCredentialForIntegration(admin, row.id, opts?.auditUse?.runId).catch(() => null);
       fromStash = !!secret;
     }
+    if (!secret && row.auth_type === "oauth") throw new Error(signedOutRefusal(row.name));
     if (row.kind === "mcp") {
       const session = new McpSession(row, secret);
       await session.initialize();
@@ -184,19 +185,12 @@ export function lazyBinding(
   };
 }
 
-/** The refusal a Drive call meets when its connection holds no usable
- *  token: worded so isCredentialRefusal reads it as the credential's state. */
-export const DRIVE_SIGNED_OUT = "Google Drive: 認証に失敗しました（Google へのサインインが切れています。接続し直すと使えます）";
-
-/** A Drive binding: Drive sends the secret as a bearer token, so a
- *  binding that resolved none is refused here instead of reaching
- *  Google with an empty Authorization header. */
-export function driveBinding(inner: () => Promise<IntegrationBinding>): () => Promise<IntegrationBinding> {
-  return async () => {
-    const b = await inner();
-    if (!b.secret) throw new Error(DRIVE_SIGNED_OUT);
-    return b;
-  };
+/** The refusal a call on a sign-in (OAuth) connection meets when no usable
+ *  token resolves — refused before anything is sent, instead of reaching
+ *  the service with no Authorization header. Worded so isCredentialRefusal
+ *  reads it as the credential's state. */
+export function signedOutRefusal(name: string): string {
+  return `${name}: 認証に失敗しました（サインインが切れています。接続し直すと使えます）`;
 }
 
 /** One call as the approval card shows it, stored with the pending action. */
@@ -678,7 +672,7 @@ export async function buildSpaceIntegrationTools(args: {
     // when due — only then). A Drive row whose token is gone answers that
     // call with a sign-in refusal the caller records as the row's state.
     if (isGoogleDriveRow(row)) {
-      const bind = driveBinding(lazyBinding(admin, row, { auditUse: { spaceId, runId: args.auditRunId ?? null } }));
+      const bind = lazyBinding(admin, row, { auditUse: { spaceId, runId: args.auditRunId ?? null } });
       let offered = 0;
       for (const t of DRIVE_TOOLS) {
         if (defs.length >= MAX_INTEGRATION_TOOLS) break;
@@ -707,7 +701,7 @@ export async function buildSpaceIntegrationTools(args: {
     // An MCP connection that was never tested has no manifest: nothing
     // declares what it may be asked to do, so it stays closed.
     if (row.kind === "mcp" && row.manifest == null) {
-      down.push({ name: row.name, reason: "接続テストが済んでいない（Settings › Customize で接続テストが必要）" });
+      down.push({ name: row.name, reason: "使える操作の一覧（manifest）がまだ無い（Settings › Customize で接続テストをやり直すと使えるようになる）" });
       continue;
     }
     // Never Clayware itself: the board tools already act as the person, and a

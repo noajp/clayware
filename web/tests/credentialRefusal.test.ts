@@ -8,13 +8,13 @@ const client = await import(new URL('../../supabase/functions/_shared/integratio
   isCredentialRefusal: (m: string) => boolean;
 };
 const tools = await import(new URL('../../supabase/functions/_shared/integrationTools.ts', import.meta.url).pathname) as unknown as {
-  DRIVE_SIGNED_OUT: string;
+  signedOutRefusal: (name: string) => string;
 };
 
 describe('isCredentialRefusal', () => {
   it('counts a refused or missing credential', () => {
     expect(client.isCredentialRefusal('Google Drive: HTTP 401 Request had invalid authentication credentials.')).toBe(true);
-    expect(client.isCredentialRefusal(tools.DRIVE_SIGNED_OUT)).toBe(true);
+    expect(client.isCredentialRefusal(tools.signedOutRefusal('Gmail'))).toBe(true);
     expect(client.isCredentialRefusal('HTTP 400 {"error":"invalid_grant"}')).toBe(true);
     expect(client.isCredentialRefusal('GitHub: Bad credentials')).toBe(true);
   });

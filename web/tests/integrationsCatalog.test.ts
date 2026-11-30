@@ -418,3 +418,20 @@ describe('preset docs links', () => {
     }
   });
 });
+
+describe('toolsUndeclared', () => {
+  const ok = { ok: true, code: 'connected', at: '2026-11-08T00:00:00Z' };
+  it('flags a tested MCP connection that holds no manifest as action-needed', async () => {
+    const cat = await import('@/AIP/connectors/catalog');
+    const row = { enabled: true, kind: 'mcp', manifest: null, last_test: ok, auth_type: 'oauth', secret_id: 's' };
+    expect(cat.toolsUndeclared(row)).toBe(true);
+    expect(cat.integrationStatus(row)).toBe('action-needed');
+  });
+  it('leaves a connection with a manifest, an API, or a row read without the column alone', async () => {
+    const cat = await import('@/AIP/connectors/catalog');
+    expect(cat.integrationStatus({ enabled: true, kind: 'mcp', manifest: { version: 1, commands: [] }, last_test: ok })).toBe('connected');
+    expect(cat.integrationStatus({ enabled: true, kind: 'http', manifest: null, last_test: ok })).toBe('connected');
+    expect(cat.integrationStatus({ enabled: true, kind: 'mcp', last_test: ok })).toBe('connected');
+  });
+});
+
