@@ -51,8 +51,9 @@ const REA_KINDS = ['party', 'resource', 'place', 'document', 'commitment', 'fact
 
 /** The kinds of value a company's field can hold. `money` is an amount
  *  with its currency, `quantity` an amount with its unit, `choice` one of
- *  the company's own options, `ref` a record of another type. */
-const FIELD_TYPES = ['text', 'number', 'money', 'quantity', 'date', 'datetime', 'boolean', 'choice', 'ref'] as const;
+ *  the company's own options, `ref` a record of another type, `worker` a
+ *  Worker of the Space by id (whom a step of an approval asks: assignee). */
+const FIELD_TYPES = ['text', 'number', 'money', 'quantity', 'date', 'datetime', 'boolean', 'choice', 'ref', 'worker'] as const;
 
 /** The cycles a rule's value can repeat over (a budget per month). */
 const NORM_PERIODS = ['day', 'week', 'month', 'quarter', 'year'] as const;
@@ -205,6 +206,13 @@ export interface ApprovalStep {
   role?: string;
   /** Workers (people with an account) who may confirm it, by id. */
   workers?: string[];
+  /** Whom the claim itself names: a path from the claim through its
+   *  references to a worker field (`employee.team_lead`), read when the
+   *  step is confirmed, so each claim asks its own person (the employee's
+   *  team lead, the store's manager). Each reference is followed to the
+   *  record now standing in its line (approvalAssignee; the kernel reads it
+   *  the same way). */
+  assignee?: string;
   /** Clay, working for someone the step names, may confirm it, when the
    *  claim keeps the rules and it is sure; what it does not confirm waits
    *  on the people above. */
@@ -215,6 +223,31 @@ export interface ApprovalStep {
    *  claim. The thresholds and who decides are the company's values; the
    *  vessel keeps only the shape (approvalRoute). */
   when?: string;
+}
+
+/** How someone a step names lets another confirm in their place for a
+ *  while (PRODUCT.md §9.4 approvals). The records of `type` say who hands
+ *  over (`from`), to whom (`to`) and for which days (`valid_from` to
+ *  `valid_to`, both included). When a confirmation comes from someone the
+ *  step does not name, the kernel looks for a confirmed, standing record of
+ *  the type handing over to them from someone the step names, whose days
+ *  hold the day the confirmation is recorded, read in `timezone` (UTC when
+ *  missing); the confirmation then keeps whom it was made for and that
+ *  record. Who hands over to whom, and when, is the company's; the vessel
+ *  keeps the shape. */
+export interface DelegationDef {
+  key: string;
+  label?: string;
+  /** The type whose records are the hand-overs. */
+  type: string;
+  /** Worker fields of the type: who hands over, and to whom. */
+  from: string;
+  to: string;
+  /** Date fields of the type: the first and the last day it holds. */
+  valid_from: string;
+  valid_to: string;
+  /** The IANA time zone the day of a confirmation is read in. */
+  timezone?: string;
 }
 
 /** Who confirms the claims of one type, in which order (PRODUCT.md §9.2,
@@ -329,6 +362,7 @@ export interface FunctionDefinition {
   matches: MatchDef[];
   views: ViewDef[];
   closings: ClosingDef[];
+  delegations: DelegationDef[];
 }
 
 export type FunctionStatus = 'draft' | 'published';
@@ -342,7 +376,7 @@ export function emptySections(): Record<DefinitionSection, string[]> {
 }
 
 export function emptyDefinition(intent = ''): FunctionDefinition {
-  return { contract: DEFINITION_CONTRACT, intent, sections: emptySections(), types: [], norms: [], intakes: [], approvals: [], matches: [], views: [], closings: [] };
+  return { contract: DEFINITION_CONTRACT, intent, sections: emptySections(), types: [], norms: [], intakes: [], approvals: [], matches: [], views: [], closings: [], delegations: [] };
 }
 
 const lines = (value: unknown): string[] => (Array.isArray(value)
@@ -479,11 +513,20 @@ function readApproval(row: Record<string, unknown>, key: string): ApprovalDef {
       // Ids in lower case, as the database writes a uuid as text.
       workers: Array.isArray(step.workers) ? lines(step.workers).map((w) => w.toLowerCase()) : undefined,
       // Only a plain true lets Clay confirm; anything else leaves it to people.
+      assignee: text(step.assignee),
       ai: step.ai === true ? true : undefined,
       when: text(step.when),
     }));
   }
   return optional({ key, label: text(row.label), type: text(row.type) ?? '', steps });
+}
+
+function readDelegation(row: Record<string, unknown>, key: string): DelegationDef {
+  // A field left unnamed is kept as an empty one, so the check reports it.
+  return optional({
+    key, label: text(row.label), type: text(row.type) ?? '', from: text(row.from) ?? '', to: text(row.to) ?? '',
+    valid_from: text(row.valid_from) ?? '', valid_to: text(row.valid_to) ?? '', timezone: text(row.timezone),
+  });
 }
 
 function readMatchSide(raw: unknown): MatchSide {
@@ -529,6 +572,60 @@ function cronReadable(cron: string): boolean {
 }
 
 const MAIL_ADDRESS = /^([^\s@]+@)?[^\s@]+\.[^\s@]+$/;
+const IANA_ZONE = /^[A-Za-z_]+(\/[A-Za-z0-9_+-]+)*$/;
+
+/** A step's assignee passes at most this many references. */
+const MAX_ASSIGNEE_HOPS = 3;
+
+/**
+ * Pure. A step's assignee read from a claim of `typeKey`: the references it
+ * passes (each a ref field of the type before it) and the worker field it
+ * ends at, or why it cannot be read, as a message with `{placeholders}`.
+ */
+export function assigneePath(def: FunctionDefinition, typeKey: string, path: string):
+  { ok: true; refs: string[]; field: string } | { ok: false; message: string; values: Record<string, string | number> } {
+  const parts = path.split('.');
+  const shape = { ok: false as const, message: 'it must be fields joined by “.”, at most {max} references then a worker field (employee.team_lead).', values: { max: MAX_ASSIGNEE_HOPS } };
+  if (parts.some((p) => !isIdentifier(p)) || parts.length > MAX_ASSIGNEE_HOPS + 1) return shape;
+  let type = def.types.find((t) => t.key === typeKey);
+  for (const [i, key] of parts.entries()) {
+    if (!type) return { ok: false, message: '“{field}” is not read, as there is no type to read it from.', values: { field: key } };
+    const f = type.fields.find((x) => x.key === key);
+    const last = i === parts.length - 1;
+    if (last) {
+      return f?.type === 'worker' ? { ok: true, refs: parts.slice(0, -1), field: key }
+        : { ok: false, message: '“{field}” is not a worker field of {type}.', values: { field: key, type: type.key } };
+    }
+    if (f?.type !== 'ref') return { ok: false, message: '“{field}” is not a reference of {type}.', values: { field: key, type: type.key } };
+    type = def.types.find((t) => t.key === f.ref);
+  }
+  return shape;
+}
+
+/**
+ * Pure. The Worker a step's assignee names for a claim with these fields:
+ * each reference followed to the record now standing in its line (as
+ * `lookup.record` reads the ledger), then the worker field's id. null when
+ * a reference or the field is empty, or a record cannot be read. The
+ * kernel works it out the same way when the step is confirmed
+ * (alcon_internal.sustainment_assignee_user).
+ */
+export function approvalAssignee(def: FunctionDefinition, typeKey: string, path: string, fields: Record<string, unknown>, lookup: Pick<NormContext, 'record'>): string | null {
+  const read = assigneePath(def, typeKey, path);
+  if (!read.ok) return null;
+  let at = fields;
+  let type = def.types.find((t) => t.key === typeKey);
+  for (const ref of read.refs) {
+    const want = type?.fields.find((f) => f.key === ref)?.ref;
+    const id = at[ref];
+    const next = typeof id === 'string' && id ? lookup.record?.(id) : null;
+    if (!next || next.type !== want) return null;
+    at = next.fields;
+    type = def.types.find((t) => t.key === want);
+  }
+  const worker = at[read.field];
+  return typeof worker === 'string' && WORKER_ID.test(worker) ? worker.toLowerCase() : null;
+}
 
 /** The check of an intake's trigger, as messages with `{intake}`. */
 function triggerGaps(intake: IntakeDef, add: (message: string, values: Record<string, string | number>) => void): void {
@@ -560,7 +657,7 @@ function triggerGaps(intake: IntakeDef, add: (message: string, values: Record<st
   if (t.on === 'schedule') {
     if (t.cron === undefined || !cronReadable(t.cron)) add('Intake “{intake}” is started on a schedule and needs five cron fields (minute hour day month weekday).', at);
     if (t.url === undefined || !/^https:\/\/[^\s/]+\.[^\s/]+/.test(t.url)) add('Intake “{intake}” is started on a schedule and needs the https address to fetch from.', at);
-    if (t.timezone !== undefined && !/^[A-Za-z_]+(\/[A-Za-z0-9_+-]+)*$/.test(t.timezone)) add('Intake “{intake}” has a time zone “{zone}” that is not an IANA name.', { ...at, zone: t.timezone });
+    if (t.timezone !== undefined && !IANA_ZONE.test(t.timezone)) add('Intake “{intake}” has a time zone “{zone}” that is not an IANA name.', { ...at, zone: t.timezone });
   }
 }
 
@@ -584,6 +681,7 @@ export function readDefinition(raw: unknown): FunctionDefinition {
     matches: keyed(obj.matches, readMatch),
     views: keyed(obj.views, readView),
     closings: keyed(obj.closings, readClosing),
+    delegations: keyed(obj.delegations, readDelegation),
   };
 }
 
@@ -896,8 +994,12 @@ export function definitionErrors(def: FunctionDefinition): DefinitionGap[] {
       if (step.role !== undefined && !(APPROVAL_ROLES as readonly string[]).includes(step.role)) {
         add('Step {step} of approval “{approval}” is for “{role}”, which is not owner or member.', { ...values, role: step.role });
       }
-      if (step.role === undefined && !step.workers?.length) {
-        add('Step {step} of approval “{approval}” names nobody to confirm it: give it a role or Workers.', values);
+      if (step.role === undefined && !step.workers?.length && step.assignee === undefined) {
+        add('Step {step} of approval “{approval}” names nobody to confirm it: give it a role, Workers or an assignee.', values);
+      }
+      if (step.assignee !== undefined) {
+        const path = assigneePath(def, approval.type, step.assignee);
+        if (!path.ok) add(`Step {step} of approval “{approval}” asks “{assignee}”: ${path.message}`, { ...values, assignee: step.assignee, ...path.values });
       }
       for (const worker of step.workers ?? []) {
         if (!WORKER_ID.test(worker)) add('Step {step} of approval “{approval}” names “{worker}”, which is not a Worker id.', { ...values, worker });
@@ -927,6 +1029,31 @@ export function definitionErrors(def: FunctionDefinition): DefinitionGap[] {
         }
       }
     });
+  }
+
+  const delegationKeys = new Set<string>();
+  for (const d of def.delegations) {
+    const at = { delegation: d.key };
+    if (!isIdentifier(d.key)) add(`The name of delegation “{delegation}” must use ${IDENT_RULE}.`, at);
+    if (delegationKeys.has(d.key)) add('Two delegations are named “{delegation}”.', at);
+    delegationKeys.add(d.key);
+    const type = types.get(d.type);
+    if (!type) {
+      add('Delegation “{delegation}” reads “{type}”, which is not a type.', { ...at, type: d.type });
+      continue;
+    }
+    const kindOf = (key: string) => type.fields.find((f) => f.key === key)?.type;
+    for (const side of ['from', 'to'] as const) {
+      if (kindOf(d[side]) !== 'worker') add('Delegation “{delegation}” takes “{side}” from “{field}”, which is not a worker field of {type}.', { ...at, side, field: d[side], type: type.key });
+    }
+    if (d.from !== '' && d.from === d.to) add('Delegation “{delegation}” hands over from and to the same field.', at);
+    for (const side of ['valid_from', 'valid_to'] as const) {
+      if (kindOf(d[side]) !== 'date') add('Delegation “{delegation}” takes “{side}” from “{field}”, which is not a date field of {type}.', { ...at, side, field: d[side], type: type.key });
+    }
+    if (d.timezone !== undefined && !IANA_ZONE.test(d.timezone)) add('Delegation “{delegation}” has a time zone “{zone}” that is not an IANA name.', { ...at, zone: d.timezone });
+    // Only a confirmed hand-over counts; without an approval of its own any
+    // member could confirm one handing someone else's steps to themselves.
+    if (!approvalOf(def, type.key)) add('Delegation “{delegation}” reads hand-overs of “{type}”, which has no approval; say who confirms them (the one handing over: assignee “{from}”).', { ...at, type: type.key, from: d.from });
   }
 
   const matchKeys = new Set<string>();
