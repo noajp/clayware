@@ -261,6 +261,28 @@ export function appOrigin(raw: string | null | undefined): string | null {
   return u.origin;
 }
 
+/** The production app's own origin: where the hosted app lives, whatever
+ *  the deployment serving it happens to be called. */
+export const CANONICAL_APP_ORIGIN = "https://clayware.app";
+
+/**
+ * Pure. The APP_ORIGIN value to actually use. A Vercel deployment domain
+ * (*.vercel.app) names one deployment of an app, not the app itself:
+ * deployments are deleted as new ones ship, and a browser sent back to a
+ * deleted one lands on Vercel's DEPLOYMENT_NOT_FOUND — the sign-in dies at
+ * the last step, after the provider did everything right. Such a value
+ * resolves to the canonical origin instead (this is not hypothetical: the
+ * pre-rename project's deployment domain was left in APP_ORIGIN after the
+ * app moved to its own domain, and every OAuth return went there). Any
+ * other usable value is taken as configured; a missing or unusable one
+ * stays null (not configured).
+ */
+export function configuredAppOrigin(raw: string | null | undefined): string | null {
+  const origin = appOrigin(raw);
+  if (!origin) return null;
+  return new URL(origin).hostname.endsWith(".vercel.app") ? CANONICAL_APP_ORIGIN : origin;
+}
+
 /**
  * Pure. Where a sign-in returns: the origin the app that started it runs on,
  * when that is the app (APP_ORIGIN), one listed in APP_RETURN_ORIGINS
@@ -270,7 +292,7 @@ export function appOrigin(raw: string | null | undefined): string | null {
  * list only decides where the browser lands, never who may finish.
  */
 export function returnOrigin(requested: unknown, appRaw: string | null | undefined, listRaw: string | null | undefined): string | null {
-  const app = appOrigin(appRaw);
+  const app = configuredAppOrigin(appRaw);
   const asked = typeof requested === "string" ? appOrigin(requested) : null;
   if (!asked) return app;
   if (asked === app) return asked;
@@ -299,7 +321,7 @@ export function appReturnUrl(
   integrationId: string | null,
   handle?: string,
 ): string | null {
-  const origin = appOrigin(rawOrigin);
+  const origin = configuredAppOrigin(rawOrigin);
   if (!origin) return null;
   const out = new URL("/", origin);
   out.searchParams.set("integration_oauth", result);
