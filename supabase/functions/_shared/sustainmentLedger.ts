@@ -942,8 +942,23 @@ export function allocateClaim(
       problems.push(`${name}で分けた行の額が、元の記録の「${a.amount}」と合いません（行の規範が額を変えています）`);
       continue;
     }
+    // What every line's own rules read alike is kept once with the rest;
+    // a line keeps only what it read otherwise.
+    const lineReads = stored.map((l) => l.norms?.read ?? []);
+    const alike = lineReads[0]?.filter((r) => lineReads.every((list) => list.some((x) => x.rule === r.rule && x.version === r.version))) ?? [];
+    if (alike.length) {
+      for (const l of stored) {
+        if (!l.norms?.read) continue;
+        const rest = l.norms.read.filter((r) => !alike.some((x) => x.rule === r.rule));
+        if (rest.length) l.norms = { ...l.norms, read: rest };
+        else {
+          const { read: _alike, ...norms } = l.norms;
+          l.norms = norms;
+        }
+      }
+    }
     const kept: StoredAllocation = { ...out.allocated, lines: stored };
-    const shared = mergeReads(read, out.allocated.read);
+    const shared = mergeReads(read, out.allocated.read, alike);
     if (shared.length) kept.read = shared;
     else delete kept.read;
     allocations.push(kept);
@@ -1827,7 +1842,7 @@ const ALLOCATIONS_INPUT = {
 export const LEDGER_READ_TOOLS: ToolDef[] = [
   {
     name: "listSustainmentRecords",
-    description: "公開済みの機能の台帳から、主張（assert）を記録した順に返す。各記録は stage（claim＝主張のまま / confirmed＝確定 / reversed＝打ち消し）、確定・打ち消しを誰がいつ何でしたか、言い直した記録（restates / restatedBy）、current（打ち消されておらず、生きている言い直しもない）、proposes（確定済みの記録の訂正の提案が確定を待っている間、その元の記録の id。提案は確定するまで current ではなく、元の記録が current のまま）を持つ。規範を当てた記録は evidence.norms に、使った版の日（day）、規範で埋めた項目（derived）、守った規範（kept）、反した規範（broken：規範の値と渡された値）、計算できなかった規範（unevaluated：理由）、規範の式が読んだ値の規範とその日の版（read：利率・割合など。版が改まった後でも、どの版で計算したかが分かる）を持つ。配分は evidence.allocations の各配分の read に、元の記録の read と行を分けた式が読んだ値の規範を一度だけ持ち、各行の norms.read は行の規範が読んだものだけを持つ（行を記録として読むと、その二つを合わせた read になる）。counts は段階ごとの件数。",
+    description: "公開済みの機能の台帳から、主張（assert）を記録した順に返す。各記録は stage（claim＝主張のまま / confirmed＝確定 / reversed＝打ち消し）、確定・打ち消しを誰がいつ何でしたか、言い直した記録（restates / restatedBy）、current（打ち消されておらず、生きている言い直しもない）、proposes（確定済みの記録の訂正の提案が確定を待っている間、その元の記録の id。提案は確定するまで current ではなく、元の記録が current のまま）を持つ。規範を当てた記録は evidence.norms に、使った版の日（day）、規範で埋めた項目（derived）、守った規範（kept）、反した規範（broken：規範の値と渡された値）、計算できなかった規範（unevaluated：理由）、規範の式が読んだ値の規範とその日の版（read：利率・割合など。版が改まった後でも、どの版で計算したかが分かる）を持つ。配分の行がどの版で計算されたかは、evidence.allocations の各配分の read（元の記録の read、行を分けた式が読んだもの、すべての行の規範が同じに読んだものを一度だけ）と、その行の norms.read（行ごとに違うものだけ。ないこともある）を合わせて読む。counts は段階ごとの件数。",
     input_schema: {
       type: "object",
       properties: {

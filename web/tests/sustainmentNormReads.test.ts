@@ -20,6 +20,7 @@ const raw = {
     ] },
     { key: 'installment', kind: 'commitment', fields: [
       { key: 'disb', type: 'ref', ref: 'disbursement' }, { key: 'k', type: 'number' }, { key: 'due', type: 'money', currency: 'KES' },
+      { key: 'grace', type: 'number' },
     ] },
     { key: 'pay_line', kind: 'fact', fields: [
       { key: 'employee', type: 'text' }, { key: 'gross', type: 'money', currency: 'KES' }, { key: 'share', type: 'number' },
@@ -30,6 +31,10 @@ const raw = {
     { key: 'kik_rate', value: { amount: '0.09' }, valid_from: '2026-11-01', version: 2 },
     { key: 'bia_rate', value: { amount: '0.015' }, valid_from: '2026-01-01', version: 1 },
     { key: 'bia_count', value: { amount: '12' }, valid_from: '2026-01-01', version: 1 },
+    // Each line of the schedule reads the grace days; the last line reads the late grace instead.
+    { key: 'grace_days', value: { amount: '3' }, valid_from: '2026-01-01', version: 1 },
+    { key: 'late_grace', value: { amount: '7' }, valid_from: '2026-01-01', version: 1 },
+    { key: 'inst_grace', on: 'installment', derive: 'grace', version: 1, expr: 'k == 24 ? late_grace.amount : grace_days.amount' },
     { key: 'disb_interest', on: 'disbursement', derive: 'interest', version: 1,
       expr: 'product == "KIK" ? principal * kik_rate.amount : principal * bia_rate.amount * bia_count.amount' },
     { key: 'disb_repayable', on: 'disbursement', derive: 'repayable', version: 1, expr: 'principal + interest' },
@@ -39,7 +44,8 @@ const raw = {
   ],
   allocations: [
     { key: 'schedule', from: 'disbursement', amount: 'repayable', to: 'installment', into: 'due', ref: 'disb',
-      lines: '[1, 2].map(k, {"k": k, "due": k == 1 ? round(repayable / 2) : repayable - round(repayable / 2)})' },
+      lines: 'product == "KIK" ? [1, 2].map(k, {"k": k, "due": k == 1 ? round(repayable / 2) : repayable - round(repayable / 2)}) : '
+        + '[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24].map(k, {"k": k, "due": k < 24 ? round(repayable / 24) : repayable - round(repayable / 24) * 23})' },
   ],
   views: [
     { key: 'loans', type: 'disbursement', columns: { Loan: 'loan_no', Rate_Now: 'kik_rate.amount' } },
@@ -69,16 +75,36 @@ describe('the versions of the values a rule read', () => {
     const split = ledger.allocateClaim(def, typeOf('disbursement'), ruled.fields, '2026-10-15', {}, {}, ruled.norms.read);
     expect(split.problems).toEqual([]);
     const [allocation] = split.allocations;
-    expect(allocation.read).toEqual([{ rule: 'kik_rate', version: 1 }]);
-    // Not copied onto every line: a long schedule stays within what evidence may hold.
-    for (const line of allocation.lines) expect(line.norms).toBeUndefined();
+    // What every line read alike is kept once, not on every line: a long schedule stays within what evidence may hold.
+    expect(allocation.read).toEqual([{ rule: 'grace_days', version: 1 }, { rule: 'kik_rate', version: 1 }]);
+    for (const line of allocation.lines) expect(line.norms.read).toBeUndefined();
     const claim = {
       id: '00000000-0000-4000-8000-000000000001', type: 'disbursement', kind: 'fact', fields: ruled.fields, occurredOn: '2026-10-15',
       recordedAt: '2026-10-15T09:00:00Z', evidence: ledger.claimExtras({ ...ruled, allocations: split.allocations }).evidence,
     };
     const lines = ledger.allocatedViews(def, [claim]);
     expect(lines).toHaveLength(2);
-    for (const line of lines) expect(line.evidence.norms).toMatchObject({ day: '2026-10-15', derived: [], read: [{ rule: 'kik_rate', version: 1 }] });
+    for (const line of lines) {
+      expect(line.evidence.norms).toMatchObject({ day: '2026-10-15', read: [{ rule: 'grace_days', version: 1 }, { rule: 'kik_rate', version: 1 }] });
+    }
+  });
+
+  it('keeps on a line only what it read otherwise than the other lines', () => {
+    const ruled = ledger.applyRules(def, typeOf('disbursement'), { loan_no: 'L-1006', product: 'BIA', date: '2026-11-05', principal: KES('10000') }, '2026-11-05');
+    const split = ledger.allocateClaim(def, typeOf('disbursement'), ruled.fields, '2026-11-05', {}, {}, ruled.norms.read);
+    expect(split.problems).toEqual([]);
+    const [allocation] = split.allocations;
+    expect(allocation.lines).toHaveLength(24);
+    // grace_days is read by 23 lines, late_grace by one: neither is alike on every line.
+    expect(allocation.read).toEqual([{ rule: 'bia_count', version: 1 }, { rule: 'bia_rate', version: 1 }]);
+    expect(allocation.lines[0].norms.read).toEqual([{ rule: 'grace_days', version: 1 }]);
+    expect(allocation.lines[23].norms.read).toEqual([{ rule: 'late_grace', version: 1 }]);
+    const claim = {
+      id: '00000000-0000-4000-8000-000000000002', type: 'disbursement', kind: 'fact', fields: ruled.fields, occurredOn: '2026-11-05',
+      recordedAt: '2026-11-05T09:00:00Z', evidence: ledger.claimExtras({ ...ruled, allocations: split.allocations }).evidence,
+    };
+    const lines = ledger.allocatedViews(def, [claim]);
+    expect(lines[23].evidence.norms.read).toEqual([{ rule: 'bia_count', version: 1 }, { rule: 'bia_rate', version: 1 }, { rule: 'late_grace', version: 1 }]);
   });
 
   it('keeps the version of a share read by the rules of the line itself', () => {
@@ -96,7 +122,7 @@ describe('the versions of the values a rule read', () => {
     const split = ledger.allocateClaim(def, typeOf('disbursement'), ruled.fields, '2026-11-05', {}, {}, ruled.norms.read);
     const extras = ledger.claimExtras({ ...ruled, allocations: split.allocations });
     expect(extras.evidence.norms.read).toEqual([{ rule: 'kik_rate', version: 2 }]);
-    expect(extras.evidence.allocations[0].read).toEqual([{ rule: 'kik_rate', version: 2 }]);
+    expect(extras.evidence.allocations[0].read).toEqual([{ rule: 'grace_days', version: 1 }, { rule: 'kik_rate', version: 2 }]);
   });
 
   it('gives a view the versions its columns read on the day it is read for', () => {
