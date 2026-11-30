@@ -51,12 +51,16 @@ begin
       v_unaccepted boolean;
       v_accepts uuid;
     begin
-      if new.target_id is null then
-        return new;
-      end if;
-      -- Only the kernel marks a proposal or the reversal that accepts one.
+      -- Only the kernel marks a proposal or the reversal that accepts one
+      -- (the latter is checked below), whatever the record points at.
       if new.evidence is not null then
         new.evidence := nullif(new.evidence - 'proposes', '{}'::jsonb);
+        if new.action <> 'reverse' or new.target_id is null then
+          new.evidence := nullif(new.evidence - 'accepts', '{}'::jsonb);
+        end if;
+      end if;
+      if new.target_id is null then
+        return new;
       end if;
       -- sustainment_record_check locked the target and checked it is a claim of this function.
       select r.id, r.target_id, r.evidence into v_target

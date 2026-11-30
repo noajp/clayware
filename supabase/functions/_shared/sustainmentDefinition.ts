@@ -2031,6 +2031,9 @@ export interface NormContext {
    *  carries its stage (`claim` or `confirmed`) where the ledger knows it,
    *  so `confirmed(…)` counts only those approved. */
   records?: (type: string) => { id: string; fields: Record<string, unknown>; stage?: string }[];
+  /** The proposed corrections of a confirmed record still waiting in their
+   *  approval, which replace it once confirmed (matchProblems reads them). */
+  proposals?: (id: string) => { id: string; fields: Record<string, unknown> }[];
 }
 
 interface Scope {
@@ -2739,7 +2742,7 @@ export function approvalRoute(def: FunctionDefinition, typeKey: string, fields: 
 
 /** What the ledger offers these functions: the standing record a reference
  *  points at, and the current records of a type. */
-export type RecordLookup = Required<Pick<NormContext, 'record' | 'records'>>;
+export type RecordLookup = Required<Pick<NormContext, 'record' | 'records'>> & Pick<NormContext, 'proposals'>;
 
 /** An amount as records hold it: money with its currency, a quantity with
  *  its unit, or a plain number. */
@@ -2754,8 +2757,9 @@ export type ClaimProblem =
   | { k: 'match_empty'; match: string; fields: [string, string] }
   | { k: 'match_amount'; match: string; field: string }
   | { k: 'match_side_amount'; match: string; side: SideName; id: string; field: string }
-  | { k: 'match_unit'; match: string; side: SideName; id: string; field: string }
-  | { k: 'match_over'; match: string; side: SideName; id: string; whole: AmountValue; matched: AmountValue; given: AmountValue }
+  /** With `proposes`: `id` is a proposed correction of that side, waiting in its approval. */
+  | { k: 'match_unit'; match: string; side: SideName; id: string; field: string; proposes?: string }
+  | { k: 'match_over'; match: string; side: SideName; id: string; whole: AmountValue; matched: AmountValue; given: AmountValue; proposes?: string }
   | { k: 'side_amount'; match: string; side: SideName; id: string; field: string; matched: AmountValue }
   | { k: 'side_under'; match: string; side: SideName; id: string; field: string; whole: AmountValue | null; matched: AmountValue; given: AmountValue };
 
@@ -3000,25 +3004,42 @@ export function matchProblems(def: FunctionDefinition, typeKey: string, fields: 
   if (!amount || decCmp(amount.d, ZERO) <= 0) return [{ k: 'match_amount', match: match.key, field: match.amount }];
   const out: ClaimProblem[] = [];
   const others = lookup.records(typeKey);
+  // A proposed correction waiting in its approval replaces its record once
+  // confirmed, with no check then: a match must fit the side as it stands
+  // and as each proposal of it would leave it, and counts each other match
+  // at the most it would settle here, as it stands or as proposed.
+  const pending = (id: string) => lookup.proposals?.(id) ?? [];
   for (const sideName of ['commitment', 'fact'] as const) {
     const side = match[sideName];
     const id = sideOf(lookup, fields, side);
     if (!id) continue;
     const target = lookup.record(id)!;
-    const whole = amountIn(def.types.find((t) => t.key === target.type)?.fields.find((f) => f.key === side.amount), target.fields[side.amount]);
+    const wholeField = def.types.find((t) => t.key === target.type)?.fields.find((f) => f.key === side.amount);
+    const whole = amountIn(wholeField, target.fields[side.amount]);
     if (!whole) { out.push({ k: 'match_side_amount', match: match.key, side: sideName, id, field: side.amount }); continue; }
-    if (!sameUnit(whole, amount)) { out.push({ k: 'match_unit', match: match.key, side: sideName, id, field: side.amount }); continue; }
-    let matched = ZERO;
-    for (const o of others) {
-      if (sideOf(lookup, o.fields, side) !== id) continue;
-      const a = amountIn(amountField, o.fields[match.amount]);
-      if (a && sameUnit(a, whole)) matched = decAdd(matched, a.d);
-    }
-    if (decCmp(decAdd(matched, amount.d), whole.d) > 0) {
-      out.push({
-        k: 'match_over', match: match.key, side: sideName, id,
-        whole: amountValue(whole), matched: amountValue({ ...whole, d: matched }), given: amountValue(amount),
-      });
+    const versions = [
+      { id, whole, proposes: undefined as string | undefined },
+      ...pending(id).flatMap((p) => {
+        const w = amountIn(wholeField, p.fields[side.amount]);
+        return w ? [{ id: p.id, whole: w, proposes: id }] : [];
+      }),
+    ];
+    for (const v of versions) {
+      const at = { match: match.key, side: sideName, id: v.id, ...(v.proposes ? { proposes: v.proposes } : {}) };
+      if (!sameUnit(v.whole, amount)) { out.push({ k: 'match_unit', ...at, field: side.amount }); continue; }
+      let matched = ZERO;
+      for (const o of others) {
+        let most: Dec | null = null;
+        for (const x of [o, ...pending(o.id)]) {
+          if (sideOf(lookup, x.fields, side) !== id) continue;
+          const a = amountIn(amountField, x.fields[match.amount]);
+          if (a && sameUnit(a, v.whole) && (most === null || decCmp(a.d, most) > 0)) most = a.d;
+        }
+        if (most !== null) matched = decAdd(matched, most);
+      }
+      if (decCmp(decAdd(matched, amount.d), v.whole.d) > 0) {
+        out.push({ k: 'match_over', ...at, whole: amountValue(v.whole), matched: amountValue({ ...v.whole, d: matched }), given: amountValue(amount) });
+      }
     }
   }
   return out;

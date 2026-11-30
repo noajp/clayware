@@ -643,7 +643,7 @@ export function claimViews(rows: readonly LedgerRow[]) {
 
 // ── Rules ───────────────────────────────────────────────────────────────────
 
-type Lookup = Pick<NormContext, "record" | "records">;
+type Lookup = Pick<NormContext, "record" | "records" | "proposals">;
 
 /**
  * Pure. What a rule may read from the ledger: the record a reference points
@@ -681,6 +681,7 @@ export function ledgerLookup(rows: readonly LedgerRow[], def?: FunctionDefinitio
   return {
     record,
     records: (type) => views.filter((v) => v.current && v.type === type).map((v) => ({ id: v.id, fields: v.fields, stage: v.stage })),
+    proposals: (id) => claims.filter((v) => v.proposes === id && v.stage === "claim").map((v) => ({ id: v.id, fields: v.fields })),
   };
 }
 
@@ -705,7 +706,7 @@ export function lookupAround(
   }
   const alongside = opts.alongside ?? [];
   return {
-    record,
+    record, proposals: lookup.proposals,
     records: (type) => [
       // The lines of a record left behind go with it.
       ...records(type).filter((r) => !out.has(r.id) && !out.has(splitOf(r.id)?.id ?? "")),
@@ -768,6 +769,10 @@ export function routeText(evidence: Record<string, unknown> | null | undefined):
 
 const amountText = (v: { amount: string; currency?: string; unit?: string }) => `${v.amount}${v.currency ? ` ${v.currency}` : v.unit ? ` ${v.unit}` : ""}`;
 
+/** A match's side in words: the record, or a proposed correction of it waiting to be confirmed. */
+const sideRecord = (p: { id: string; proposes?: string }) =>
+  p.proposes ? `記録（${p.proposes}）の確定を待っている訂正の提案（${p.id}。確定するとこの値になる）` : `記録（${p.id}）`;
+
 /** Pure. What keeps a claim out, in the tools' words. */
 export function problemText(p: ClaimProblem): string {
   const side = (s: "commitment" | "fact") => (s === "commitment" ? "約束の側" : "事実の側");
@@ -777,10 +782,10 @@ export function problemText(p: ClaimProblem): string {
     case "match_empty": return `対応「${p.match}」の記録は、「${p.fields[0]}」か「${p.fields[1]}」の少なくとも一方を指してください`;
     case "match_amount": return `対応「${p.match}」の「${p.field}」は 0 より大きい額で渡してください`;
     case "match_side_amount": return `対応「${p.match}」が指す${side(p.side)}の記録（${p.id}）に「${p.field}」の額がありません`;
-    case "match_unit": return `対応「${p.match}」の額の通貨か単位が、${side(p.side)}の記録（${p.id}）の「${p.field}」と違います`;
+    case "match_unit": return `対応「${p.match}」の額の通貨か単位が、${side(p.side)}の${sideRecord(p)}の「${p.field}」と違います`;
     case "match_over": {
       const left = { ...p.whole, amount: subtract(p.whole.amount, p.matched.amount) };
-      return `対応「${p.match}」：${side(p.side)}の記録（${p.id}）の額は ${amountText(p.whole)}、ほかの対応で当てた額は ${amountText(p.matched)}（残り ${amountText(left)}）。${amountText(p.given)} を当てると超えます`;
+      return `対応「${p.match}」：${side(p.side)}の${sideRecord(p)}の額は ${amountText(p.whole)}、ほかの対応で当てた額は ${amountText(p.matched)}（残り ${amountText(left)}）。${amountText(p.given)} を当てると超えます`;
     }
     case "side_amount":
       return `対応「${p.match}」がこの記録（${p.id}、${side(p.side)}）に ${amountText(p.matched)} を当てています。「${p.field}」の額は消せません。先に対応を打ち消すか訂正してください`;
@@ -813,7 +818,7 @@ function subtract(a: string, b: string): string {
  *  matches settle of it too (sideProblems). */
 export function claimProblems(def: FunctionDefinition, typeKey: string, fields: Record<string, unknown>, lookup: Lookup, restates?: string | null): string[] {
   if (!lookup.record || !lookup.records) return [];
-  const full = { record: lookup.record, records: lookup.records };
+  const full = { record: lookup.record, records: lookup.records, proposals: lookup.proposals };
   return [
     ...referenceProblems(def, typeKey, fields, full), ...matchProblems(def, typeKey, fields, full),
     ...(restates ? sideProblems(def, typeKey, fields, full, restates) : []),
@@ -1175,13 +1180,15 @@ export function ruleIntake(
   // as the rules already filled the rows before it). Built only when a rule
   // reads a whole type, which is when the lookup offers records.
   const alongside = lookup.records
-    ? fresh.filter((o) => o.rec.type_key).map((o) => ({ type: o.rec.type_key!, id: `row:${o.i + 1}`, get fields() { return o.rec.fields ?? {}; } }))
+    ? fresh.filter((o) => o.rec.type_key && !proposals?.has(o.rec)).map((o) => ({ type: o.rec.type_key!, id: `row:${o.i + 1}`, get fields() { return o.rec.fields ?? {}; } }))
     : [];
   // The rows' corrections (intakeChanges) leave the records they restate
-  // behind, for every row's rules: the new claims stand in their place.
-  const leaving = new Set(fresh.flatMap(({ rec }) => (rec.action === "assert" && rec.target_id ? [rec.target_id] : [])));
+  // behind, for every row's rules: the new claims stand in their place. A
+  // proposal does not: its confirmed record stands until it is confirmed,
+  // and the other rows count that record, not the proposal.
+  const leaving = new Set(fresh.flatMap(({ rec }) => (rec.action === "assert" && rec.target_id && !proposals?.has(rec) ? [rec.target_id] : [])));
   const without: Lookup = leaving.size && lookup.records
-    ? { record: lookup.record, records: (t) => lookup.records!(t).filter((r) => !leaving.has(r.id) && !leaving.has(splitOf(r.id)?.id ?? "")) }
+    ? { record: lookup.record, proposals: lookup.proposals, records: (t) => lookup.records!(t).filter((r) => !leaving.has(r.id) && !leaving.has(splitOf(r.id)?.id ?? "")) }
     : lookup;
   const around = (self: string, restates?: string): Lookup => (without.records ? lookupAround(without, { alongside, self, restates }) : without);
   for (const { rec, i } of fresh) {
@@ -1701,7 +1708,8 @@ export function closingCheck(
   const overlap = closings.find((c) => c.closing_key === key && c.period_from <= to && from <= c.period_to);
   if (overlap) return { ...empty, problems: [`${overlap.period_from}〜${overlap.period_to} がすでに閉じていて、重なります`] };
   const types = new Set(closing.types);
-  const inPeriod = claimViews(rows).filter((v) => v.current && v.type && types.has(v.type))
+  const views = claimViews(rows);
+  const inPeriod = views.filter((v) => v.current && v.type && types.has(v.type))
     .map((v) => ({ v, day: closingDay(v.occurredOn, v.recordedAt) }))
     .filter(({ day }) => from <= day && day <= to);
   const outstanding: Outstanding[] = [];
@@ -1709,6 +1717,16 @@ export function closingCheck(
   if (needs.has("confirmed")) {
     for (const { v, day } of inPeriod) {
       if (v.stage === "claim") outstanding.push({ id: v.id, type: v.type!, day, why: "確定されていない", fields: v.fields });
+    }
+    // A proposed correction waiting on a record of the period: closing it
+    // would leave the proposal neither confirmable nor rejectable.
+    const byId = new Map(views.map((v) => [v.id, v]));
+    for (const v of views) {
+      const original = v.proposes ? byId.get(v.proposes) : undefined;
+      if (!original || v.stage !== "claim" || !v.type || !types.has(v.type)) continue;
+      const days = [closingDay(v.occurredOn, v.recordedAt), closingDay(original.occurredOn, original.recordedAt)];
+      const day = days.find((d) => from <= d && d <= to);
+      if (day !== undefined) outstanding.push({ id: v.id, type: v.type, day, why: `確定済みの記録 ${original.id} の訂正の提案が確定を待っている`, fields: v.fields });
     }
   }
   const viewKeys = (closing.views ?? []).filter((k) => def.views.some((v) => v.key === k));
@@ -2262,16 +2280,16 @@ async function runLedgerToolOnce(db: SupabaseClient, name: string, input: Record
         }
         // A restated row goes in as two records, the reversal and the new
         // claim; one proposed over a confirmed record, as the claim alone.
-        const restated = again.changed.filter((c) => c.restatedAs).length;
+        const restated = again.changed.filter((c) => c.restatedAs && !c.proposed).length;
         const proposed = again.changed.filter((c) => c.proposed).length;
         // What a correction was decided against still stands when it goes in;
         // rows only skipped change nothing, so they need no such check.
-        const mine = restated ? again.after : undefined;
+        const mine = restated || proposed ? again.after : undefined;
         const after = mine === undefined ? ruled.after : ruled.after === undefined ? mine : Math.min(mine, ruled.after);
         const done = await appendRecords(db, functionId, result.records, actor, after);
         if (!done.ok) return done;
         const { inserted: appended, skipped } = done.data as { inserted: number; skipped: number };
-        const inserted = appended - 2 * restated + proposed;
+        const inserted = appended - 2 * restated - proposed;
         const changed = again.changed.slice(0, MAX_CHANGED);
         return {
           ok: true,
@@ -2280,7 +2298,7 @@ async function runLedgerToolOnce(db: SupabaseClient, name: string, input: Record
             ...(again.changed.length ? { changed, ...(again.changed.length > changed.length ? { changedMore: again.changed.length - changed.length } : {}) } : {}),
             ...(ruled.norms ? { norms: ruled.norms } : {}),
           },
-          meta: { rows: inserted + restated },
+          meta: { rows: inserted + restated + proposed },
         };
       }
       case "assertSustainmentRecord": {

@@ -244,6 +244,18 @@ describe('an intake’s row sent again over a confirmed record', () => {
     expect(out.records).toHaveLength(1);
     expect(out.records[0]).toMatchObject({ action: 'assert', target_id: S1104, row_key: `${first.row_key}@2` });
     expect(out.changed[0]).toMatchObject({ restatedAs: `${first.row_key}@2`, proposed: true });
+  });
+
+  it('leaves the other rows counting the confirmed record, not the proposal', () => {
+    // The others' calls may not pass 100: the confirmed a1 has 100, its proposal 120.
+    const capped = readDefinition({ ...usage, norms: [{ key: 'cap', on: 'usage', version: 1, from: '2026-01-01', expr: 'sum(usage.map(u, u.calls)) <= 100' }] });
+    const incoming = ledger.intakeRecords(capped, 'meter', [{ account: 'a1', calls: '120' }, { account: 'a2', calls: '5' }]).records;
+    const rows = [sent, confirmed];
+    const out = ledger.intakeChanges(capped, 'meter', incoming, rows);
+    expect(out.changed[0]).toMatchObject({ proposed: true });
+    const ruled = ledger.ruleIntake(capped, out.records, ledger.ledgerLookup(rows, capped), new Set(), new Date('2026-11-30T00:00:00Z'), out.proposals);
+    // a2 sees a1 as confirmed (100), so it keeps the rule; the proposal itself sees a2 alone.
+    expect(ruled.norms.broken).toEqual([]);
     expect(out.proposals.get(out.records[0])).toEqual(sent.fields);
     ledger.ruleIntake(udef, out.records, {}, new Set(), new Date('2026-11-30T00:00:00Z'), out.proposals);
     expect(out.records[0].route).toEqual([2]);
@@ -256,6 +268,61 @@ describe('an intake’s row sent again over a confirmed record', () => {
     expect(out.changed[0].proposed).toBeUndefined();
     ledger.ruleIntake(udef, out.records, {}, new Set(), new Date('2026-11-30T00:00:00Z'), out.proposals);
     expect(out.records[1].route).toEqual([1]);
+  });
+});
+
+describe('what the ledger checks while a proposal waits', () => {
+  // S002's shape: deposits matched against invoices. The names are the company's.
+  const MATCHES = {
+    types: [
+      { key: 'invoice', kind: 'commitment', fields: [{ key: 'billed', type: 'money', currency: 'JPY' }] },
+      { key: 'deposit', kind: 'fact', fields: [{ key: 'amount', type: 'money', currency: 'JPY' }] },
+      { key: 'allocation', kind: 'match', fields: [
+        { key: 'invoice', type: 'ref', ref: 'invoice' }, { key: 'deposit', type: 'ref', ref: 'deposit' }, { key: 'amount', type: 'money', currency: 'JPY' },
+      ] },
+    ],
+    matches: [{ key: 'settle', type: 'allocation', amount: 'amount',
+      commitment: { field: 'invoice', amount: 'billed' }, fact: { field: 'deposit', amount: 'amount' } }],
+  };
+  const mdef = readDefinition(MATCHES);
+  const yen = (amount: string) => ({ amount, currency: 'JPY' });
+  const I = 'aaaaaaaa-0000-4000-8000-000000000001';
+  const D = 'aaaaaaaa-0000-4000-8000-000000000002';
+  const base = [
+    row({ id: I, seq: 1, type_key: 'invoice', fields: { billed: yen('100000') } }),
+    act('ci', 2, 'confirm', I, { final: true }),
+    row({ id: D, seq: 3, type_key: 'deposit', fields: { amount: yen('80000') } }),
+    // The invoice's correction to 50,000, waiting for the accountant.
+    row({ id: 'pi', seq: 4, type_key: 'invoice', fields: { billed: yen('50000') }, target_id: I, evidence: { proposes: true } }),
+  ];
+
+  it('a match must fit the side as a waiting proposal would leave it', () => {
+    const lookup = ledger.ledgerLookup(base, mdef);
+    expect(lookup.proposals(I)).toEqual([{ id: 'pi', fields: { billed: yen('50000') } }]);
+    const problems = ledger.claimProblems(mdef, 'allocation', { invoice: I, deposit: D, amount: yen('80000') }, lookup);
+    expect(problems).toHaveLength(1);
+    expect(problems[0]).toMatch(/確定を待っている訂正の提案（pi/);
+    expect(ledger.claimProblems(mdef, 'allocation', { invoice: I, deposit: D, amount: yen('50000') }, lookup)).toEqual([]);
+  });
+
+  it('a proposal of a match counts at the most it would settle', () => {
+    const rows = [
+      ...base.slice(0, 3),
+      row({ id: 'm1', seq: 4, type_key: 'allocation', fields: { invoice: I, deposit: D, amount: yen('30000') } }),
+      act('cm', 5, 'confirm', 'm1', { final: true }),
+      row({ id: 'pm', seq: 6, type_key: 'allocation', fields: { invoice: I, deposit: D, amount: yen('60000') }, target_id: 'm1', evidence: { proposes: true } }),
+    ];
+    const lookup = ledger.ledgerLookup(rows, mdef);
+    // 60,000 (as proposed) + 50,000 is over the invoice's 100,000.
+    expect(ledger.claimProblems(mdef, 'allocation', { invoice: I, amount: yen('50000') }, lookup)).toHaveLength(1);
+    expect(ledger.claimProblems(mdef, 'allocation', { invoice: I, amount: yen('40000') }, lookup)).toEqual([]);
+  });
+
+  it('a closing that asks for confirmed records waits for a proposal of a record in its period', () => {
+    const closed = readDefinition({ ...MATCHES, closings: [{ key: 'month', types: ['invoice'], requires: ['confirmed'], role: 'owner' }] });
+    const check = ledger.closingCheck(closed, base, [], 'month', '2026-11-01', '2026-11-30', new Date('2026-12-01T00:00:00Z'));
+    expect(check.problems).toEqual([]);
+    expect(check.outstanding).toEqual([expect.objectContaining({ id: 'pi', why: expect.stringMatching(/訂正の提案/) })]);
   });
 });
 
@@ -274,6 +341,12 @@ describe('the migration', () => {
     expect(sql).toContain('create trigger sustainment_records_proposal_guard before insert');
     // The acceptance runs after the Inbox's notify, which reads the confirmation first.
     expect(['sustainment_records_notify', 'sustainment_records_proposal_accept'].sort()[0]).toBe('sustainment_records_notify');
+  });
+
+  it('takes a proposal’s mark off whatever a client sends, before anything else', () => {
+    const guard = sql.slice(sql.indexOf('sustainment_record_proposal_guard()'));
+    expect(guard.indexOf("new.evidence - 'proposes'")).toBeGreaterThan(-1);
+    expect(guard.indexOf("new.evidence - 'proposes'")).toBeLessThan(guard.indexOf('if new.target_id is null then'));
   });
 
   it('keeps the words the tools and the screen read', () => {
