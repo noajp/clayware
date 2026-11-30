@@ -49,6 +49,22 @@ describe('intake form', () => {
     expect(formToIntake(form, fields, intake)).toEqual({ key: 'export', type: 'resident', columns: { name: 'Name' }, row_key: ['name'] });
   });
 
+  it('unticks the only field that told rows apart once its column is emptied', () => {
+    const intake: IntakeDef = { key: 'export', type: 'resident', columns: { name: 'Name', born: 'Born' }, row_key: ['born'] };
+    const form = { ...intakeToForm(intake), columns: { name: 'Name', born: '' } };
+    expect(formToIntake(form, fields, intake).row_key).toBeUndefined();
+  });
+
+  it('replaces a stored value the vessel does not know once the person picks a choice', () => {
+    const intake: IntakeDef = { key: 'odd', reads: 'File', type: 'resident', columns: { name: '氏名' }, trigger: { on: 'Mail', from: 'a.example.jp' } };
+    const form = intakeToForm(intake);
+    expect(form.reads).toBe('File');
+    expect(form.start).toBe('Mail');
+    const saved = formToIntake({ ...form, reads: 'rows', start: 'none' }, fields, intake);
+    expect(saved.reads).toBeUndefined();
+    expect(saved.trigger).toBeUndefined();
+  });
+
   it('writes only what the type has once the type is changed', () => {
     const intake: IntakeDef = { key: 'x', type: 'citizen', columns: { name: 'Name', other: 'O' } };
     const saved = formToIntake({ ...intakeToForm(intake), type: 'resident' }, fields, intake);

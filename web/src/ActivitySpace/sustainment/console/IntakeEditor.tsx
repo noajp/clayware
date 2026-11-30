@@ -440,7 +440,8 @@ function Select({ id, value, onChange, disabled, className, children }: { id: st
 function Choices<V extends string>({ legend, name, value, onChange, options }: {
   legend: string;
   name: string;
-  value: V;
+  /** A stored value none of the options is leaves every choice unticked. */
+  value: string;
   onChange: (value: V) => void;
   options: { value: V; label: string; hint: string }[];
 }) {

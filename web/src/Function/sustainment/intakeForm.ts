@@ -6,13 +6,14 @@
 
 import type { FieldDef, FunctionDefinition, IntakeDef, IntakeTrigger } from './definition';
 
-export type IntakeReads = 'rows' | 'file';
 export type IntakeStart = 'none' | 'mail' | 'webhook' | 'schedule';
 
 export interface IntakeForm {
   key: string;
   label: string;
-  reads: IntakeReads;
+  /** rows or file; anything else is a stored value the form shows with no
+   *  choice ticked, kept until the person picks one. */
+  reads: string;
   type: string;
   /** Field key → the column, or what the document calls the item. */
   columns: Record<string, string>;
@@ -22,7 +23,9 @@ export interface IntakeForm {
   currency: string;
   decimal: string;
   dateFormat: string;
-  start: IntakeStart;
+  /** One of IntakeStart, or a stored kind the vessel does not know, shown
+   *  with no choice ticked and kept until the person picks one. */
+  start: string;
   from: string;
   subject: string;
   attachment: string;
@@ -40,7 +43,7 @@ export function intakeToForm(intake: IntakeDef | null, type = ''): IntakeForm {
   return {
     key: intake?.key ?? '',
     label: intake?.label ?? '',
-    reads: intake?.reads === 'file' ? 'file' : 'rows',
+    reads: intake?.reads ?? 'rows',
     type: intake?.type ?? type,
     columns: { ...(intake?.columns ?? {}) },
     rowKey: [...(intake?.row_key ?? [])],
@@ -48,9 +51,7 @@ export function intakeToForm(intake: IntakeDef | null, type = ''): IntakeForm {
     currency: intake?.currency ?? '',
     decimal: intake?.decimal ?? '',
     dateFormat: intake?.date_format ?? '',
-    // A trigger of a kind the vessel does not know (written by hand) reads
-    // as none here; it is kept until the person chooses another start.
-    start: t && STARTS.includes(t.on) ? t.on as IntakeStart : 'none',
+    start: t ? t.on : 'none',
     from: t?.from ?? '',
     subject: t?.subject ?? '',
     attachment: t?.attachment ?? '',
@@ -71,8 +72,9 @@ function minutes(value: string): number | undefined {
   return Number.isFinite(n) ? n : 0;
 }
 
-function triggerOf(form: IntakeForm): IntakeTrigger | undefined {
+function triggerOf(form: IntakeForm, base: IntakeDef | null): IntakeTrigger | undefined {
   if (form.start === 'none') return undefined;
+  if (!STARTS.includes(form.start)) return base?.trigger;
   const drop = <T extends object>(obj: T): T => Object.fromEntries(Object.entries(obj).filter(([, v]) => v !== undefined)) as T;
   if (form.start === 'mail') {
     return drop({ on: 'mail', from: given(form.from), subject: given(form.subject), attachment: given(form.attachment), every: minutes(form.every) });
@@ -107,10 +109,11 @@ export function formToIntake(form: IntakeForm, fields: readonly Pick<FieldDef, '
     else delete columns[f.key];
   }
   let rowKey: string[] | undefined;
-  if (form.reads === 'rows') {
+  if (form.reads !== 'file') {
     // A field whose column was just emptied no longer tells rows apart.
     const kept = form.rowKey.filter((k) => !shown.has(k) || k in columns);
-    rowKey = kept.length ? kept : same('rowKey') && sameType ? base!.row_key : undefined;
+    const cleared = kept.length < form.rowKey.length;
+    rowKey = kept.length ? kept : !cleared && same('rowKey') && sameType ? base!.row_key : undefined;
   } else if (same('reads') && same('rowKey')) {
     rowKey = base!.row_key;
   }
@@ -119,7 +122,7 @@ export function formToIntake(form: IntakeForm, fields: readonly Pick<FieldDef, '
     key: form.key.trim(),
     label: keep('label', base?.label, given(form.label)),
     // Rows is what an intake reads when it does not say.
-    reads: keep('reads', base?.reads, form.reads === 'file' ? 'file' : undefined),
+    reads: keep('reads', base?.reads, form.reads === 'file' ? 'file' : form.reads === 'rows' ? undefined : form.reads),
     type: form.type,
     columns,
     row_key: rowKey,
@@ -127,7 +130,7 @@ export function formToIntake(form: IntakeForm, fields: readonly Pick<FieldDef, '
     currency: keep('currency', base?.currency, given(form.currency)?.toUpperCase()),
     decimal: keep('decimal', base?.decimal, given(form.decimal)),
     date_format: keep('dateFormat', base?.date_format, given(form.dateFormat)),
-    trigger: TRIGGER_KEYS.every(same) ? base?.trigger : triggerOf(form),
+    trigger: TRIGGER_KEYS.every(same) ? base?.trigger : triggerOf(form, base),
   };
   return Object.fromEntries(Object.entries(intake).filter(([, v]) => v !== undefined)) as unknown as IntakeDef;
 }
