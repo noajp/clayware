@@ -34,7 +34,7 @@ const SECTIONS_HINT = `sections は節の名前 → 行の配列。節は ${
   DEFINITION_SECTIONS.map((s) => `${s}（${SECTION_META[s].hint}）`).join("・")
 }。行は人が読める短い文。会社の業務の中身（科目・税率・締め日など）はここに書く。`;
 
-const TYPED_HINT = "types・norms・intakes・approvals・norm_approvals・matches・allocations・views・closings は器が値として読む部分。"
+const TYPED_HINT = "types・norms・intakes・approvals・norm_approvals・matches・allocations・views・closings・subjects は器が値として読む部分。"
   + "types は型の配列：{ key, label?, kind（party / resource / place / document / commitment / fact）, fields: [{ key, label?, type（text / number / money / quantity / date / datetime / boolean / choice / ref）, currency?, unit?（数量の単位を一つに決める）, units?（記録ごとに単位の違う数量の、使える単位の配列。値は { amount, unit } でどれか一つを持つ。unit と units はどちらか一方）, options?, ref? }] }。"
   + "norms は規範の配列：{ key, label?, on?（型の key）, expr?（CEL の式。型・項目・規範の key を名前に使える）, value?（{ amount: \"60000\", currency: \"JPY\" } / { amount, unit } / { amount } / 文字列 / 真偽）, per?（day / week / month / quarter / year）, valid_from?, valid_to?（yyyy-MM-dd、両端を含む）, version（1 から。同じ key の版は期間が重ならない）, derive?（on の型の項目の key。式の値でその項目を埋める）, refuse?（true なら反した主張を断る） }。"
   + "on のある規範は、台帳に主張が入るとき、その記録の起きた日に有効な版で当たる。derive のない規範は検査（式が true なら守った）。金額は小数のまま正確に計算し、通貨や単位の違う額どうしの演算・比較は計算できない（合計は通貨・単位ごとに分かれる）。空の項目を名前で読むと計算できないので、空かもしれない項目は has で確かめてから読む：has(項目)＝その記録自身の項目に値があるか、has(x.項目)＝一覧の記録や参照の先の項目に値があるか（例：has(appeal) && appeal == \"KITCHEN\" ? \"KIT\" : \"GEN\"、確認の流れの条件 !has(client)）。式で使える関数：floor / ceil / round（x, 桁）、min / max、abs、sum / count / avg、size、addDays（日付, 日数）＝その日数後の日付、daysBetween（日付 a, 日付 b）＝a から b までの日数、addMonths（日付, 月数）・addYears（日付, 年数）＝その月数・年数後の同じ日（その月にない日は月の最後の日。例：有効の最後の日 addDays(addYears(obtained, 4), -1)）、日付や日時の .getFullYear()＝年・.getMonth()＝月（1〜12）・.getDayOfMonth()＝日（1〜31）・.getDayOfWeek()＝曜日（0 が日曜〜6 が土曜。日時は書かれた日で読む。例：日曜なら次の日 [d, addDays(d, 1)].filter(x, x.getDayOfWeek() != 0)[0]）、文字の .contains / .startsWith / .endsWith / .size()、minutesBetween（日時 a, 日時 b）＝a から b までの時間（min の数量）、addMinutes（日時, 時間）＝その時間後の日時（同じ書き方で返す。時間は min か h の数量）、floorTo（x, 刻み）＝x を刻みの倍数に切り捨てる（例：floorTo(worked - shift_length, ot_step)）、confirmed（型の記録の一覧）＝そのうち確定済みの記録だけ（承認の要る記録で、まだ認められていないものを数えない。例：sum(confirmed(credit).filter(c, c.contract == contract).map(c, c.amount))。射影を asOf で読むときは、その日の終わりまでに確定したものだけ）。日時は yyyy-MM-dd HH:mm か ISO 8601 で、UTC からの偏り（+05:30 など）があるものとないものは混ぜて計算できない。単位 min と h は時間として換算し合う（混ぜた演算は min になる）。ほかの単位は換算しない。日付（yyyy-MM-dd）どうし、同じ書き方の日時どうしは < や == で比べられる。参照の項目は、指す記録の項目を読める（例：client.withholding_target）。"
@@ -45,7 +45,8 @@ const TYPED_HINT = "types・norms・intakes・approvals・norm_approvals・match
   + "allocations は配分の配列：{ key, label?, from（分ける記録の型の key）, amount（from の金額か数量の項目：分ける全体の額）, to（区分の行の型の key）, into（to の金額か数量の項目：各行の額）, share?（to の数の項目：各行の全体に対する割合）, places?（割合から出す額を丸める小数の桁。ペンスなら 2。省略時は全体の額の書かれた桁）, ref?（to の、from を指す ref の項目。台帳が元の記録を指させる）, lines（from の記録の項目・規範・型を読む CEL の式で、行ごとの map〈to の項目 → 値〉の配列を返す。例 \"employee == \\\"E1\\\" ? [{\\\"fund\\\": \\\"FC\\\", \\\"share\\\": share_e1_fc}, {\\\"fund\\\": \\\"AL\\\", \\\"share\\\": share_e1_al}] : [{\\\"fund\\\": \\\"GEN\\\", \\\"share\\\": 1}]\"） }。from の記録が台帳に入るとき（取り込み・主張・訂正）、台帳が式で行を作り、元の記録の一部として evidence.allocations に残す。into を渡さない行は 全体 × share を places の桁で四捨五入し、最後の行が残りを取る（share はすべての行に渡し、合計がちょうど 1）。行の額の合計が全体と 1 単位でも違えば主張を断る。各行には to の型の規範が当たる（ref で元の記録を読める）。行は元の記録の確認の流れ・確定・打ち消しに従い、射影・規範・合計からは to の型の記録として読める。分け方を人が変えるときは correctSustainmentRecord の allocations に行を渡す。人が渡した分け方は、その後の訂正と取り込みの言い直しでも同じ分け方で残る。締めで to の型を凍らせるときは from の型も凍らせる（行は元の記録と一緒にしか変わらない）。"
   + "views は射影の配列：{ key, label?, type（読む型の key）, columns（列の名前 → CEL の式。その型の規範と同じく型の項目・参照の先・規範・型の記録の一覧を読み、ほかに as_of＝基準の日〈yyyy-MM-dd〉と stage＝claim / confirmed を使える。例 { \"left\": \"qty - sum(delivery.filter(d, d.order_ref == ref).map(d, d.qty))\", \"overdue\": \"as_of > addDays(date, party.days)\" }）, where?（真になる記録だけを並べる CEL の式）, order?（行の並び：[{ column（射影の列の名前）, desc?（true なら大きい・遅い順） }] の配列。先の列から順に比べ、日付・数・金額・文字はそれぞれの順に並ぶ〈金額は通貨・単位ごと〉。値のない行は最後、すべて同じ行は台帳の順のまま。会社が決めた順は、順の数を出す列を足して並べる。例 [{ \"column\": \"valid_until\" }, { \"column\": \"staff_no\" }]。読み出し・CSV・締めが残す行はこの順。省略時は台帳の順）, export?（会社の外〈助成元・会計ソフト・給与計算の会社〉に渡す形：{ columns: [{ column（射影の列の名前）, name?（外の列名。空白や記号も書ける。省略時は列の名前） }]（書き出す順）, places?（数と金額の小数の桁。0〜12、四捨五入）, total?: { label（合計の行の見出し。例 \"Total\"）, column（見出しを置く列） } }。getSustainmentProjection の format=csv で、この形の CSV を返す。金額は通貨を外した数、合計の行は各列の金額の合計） }。射影は保存せず、getSustainmentProjection の view で読むたびに今の台帳から計算する（規範も今の台帳で当て直す）。締めが残す射影では、ほかに closed（基準の日より前に閉じた最後の期間が残したその記録の行：列の名前 → 値）と closed_now（同じ期間を今の台帳で数え直した行）を使える。閉じた期間がその記録を残していなければ空の map（例 { \"lop_reversal\": \"has(closed.lop) ? closed.lop - closed_now.lop : 0.0\" }）。"
   + "closings は締めの配列：{ key, label?, types（閉じた期間に凍らせる型の key の配列。記録の起きた日、なければ記録した日で期間に入るかを決める）, role?・workers?（閉じられる人。確認の流れの段階と同じ）, ai?（true なら、閉じられる人の権限で動く Clay も閉じられる。既定は AI を断る）, requires?（\"confirmed\"＝期間の記録がすべて確定済み / \"no_exceptions\"＝規範に反した記録がない、の配列）, views?（閉じた時点の行を残す射影の key の配列。期間の最後の日で計算する） }。期間は閉じるときに closeSustainmentPeriod の from・to で渡す。"
-  + "金額は文字列の 10 進数で、通貨（ISO 4217）か単位を付ける。区分名・率・閾値・列の名前は会社の値としてここに書く。渡した types・norms・intakes・approvals・norm_approvals・matches・allocations・views・closings はそれぞれ丸ごと置き換わり、渡さなければ残る。";
+  + "subjects は対象の配列：{ key, label?, type（対象の記録の型の key。請求・購買の請求書・社員の一日など）, by?（対象を名指す type の項目の key の配列。例 [\"claim_no\"]・[\"employee\", \"date\"]。履歴を値で引ける）, related（対象につながる記録：[{ type（つながる型の key）, of?（どの型の記録につながるか。省略時は対象の型。前の related の型を書くと二段でつながる）, on（type の項目 → of の項目。すべて等しい記録がつながる。type の ref の項目が of の記録を指すときは \"$id\"） }]（上から順に結ぶ）。例 [{ \"type\": \"serve\", \"on\": { \"claim_no\": \"claim_no\" } }, { \"type\": \"apply\", \"on\": { \"claim_no\": \"claim_no\" } }, { \"type\": \"receipt\", \"of\": \"apply\", \"on\": { \"txn\": \"txn\" } }]） }。配分の行の型は対象にも related にもできない（行の履歴は元の記録の履歴）。対象の履歴は getSustainmentSubjectHistory で読む。"
+  + "金額は文字列の 10 進数で、通貨（ISO 4217）か単位を付ける。区分名・率・閾値・列の名前は会社の値としてここに書く。渡した types・norms・intakes・approvals・norm_approvals・matches・allocations・views・closings・subjects はそれぞれ丸ごと置き換わり、渡さなければ残る。";
 
 const typedSchema = (what: string) => ({ type: "array", description: what, items: { type: "object" } });
 
@@ -69,7 +70,7 @@ export const SUSTAINMENT_READ_TOOLS: ToolDef[] = [
   },
   {
     name: "getSustainmentFunction",
-    description: `Sustainment の機能を 1 つ、定義書（契約 ${DEFINITION_CONTRACT}）ごと返す。definition は intent（誰が何のために使うか）・sections・types・norms・intakes・approvals・norm_approvals・matches・allocations・views・closings。normProposals は規範の版の提案（古い順）で、規範（rule）・状態（waiting / approved / rejected）・版の中身・出した人と日（proposedBy・proposedAt）・段階ごとに認めた／却下した人と日（steps）・待っている段階（waitingOn）・認められて入った版の番号（version。定義書の norms の proposal がこの id）を持つ。publishGaps は公開の前に直すこと（型・規範・取り込み口・確認の流れの検査を含む）で、空なら公開できる。`,
+    description: `Sustainment の機能を 1 つ、定義書（契約 ${DEFINITION_CONTRACT}）ごと返す。definition は intent（誰が何のために使うか）・sections・types・norms・intakes・approvals・norm_approvals・matches・allocations・views・closings・subjects。normProposals は規範の版の提案（古い順）で、規範（rule）・状態（waiting / approved / rejected）・版の中身・出した人と日（proposedBy・proposedAt）・段階ごとに認めた／却下した人と日（steps）・待っている段階（waitingOn）・認められて入った版の番号（version。定義書の norms の proposal がこの id）を持つ。publishGaps は公開の前に直すこと（型・規範・取り込み口・確認の流れの検査を含む）で、空なら公開できる。`,
     input_schema: {
       type: "object",
       properties: { id: { type: "string", description: "機能の UUID（listSustainments の functions[].id）" } },
@@ -101,7 +102,7 @@ export const SUSTAINMENT_WRITE_TOOLS: ToolDef[] = [
               icon: { type: "string" },
               template_key: { type: "string", description: "業務テンプレートのキー" },
               differences: { type: "string", description: "テンプレートとの差分" },
-              definition: { type: "object", description: `定義書（契約 ${DEFINITION_CONTRACT}：intent・sections・types・norms・intakes・approvals・matches・allocations・views・closings）。省略時は空` },
+              definition: { type: "object", description: `定義書（契約 ${DEFINITION_CONTRACT}：intent・sections・types・norms・intakes・approvals・matches・allocations・views・closings・subjects）。省略時は空` },
             },
             additionalProperties: false,
           },
@@ -129,7 +130,7 @@ export const SUSTAINMENT_WRITE_TOOLS: ToolDef[] = [
   },
   {
     name: "createSustainmentFunction",
-    description: `Sustainment に機能（請求・経費など）を下書きとして足す。定義書の intent・sections・types・norms・intakes・approvals・matches・allocations・views・closings を一緒に渡せる。定義書はトップレベルに平らに渡すのが正形（getSustainmentFunction の返り値は definition に入れ子だが、書き込みはその中身を展開する）。definition に入れ子で渡しても中身を展開して受け取る。${SECTIONS_HINT}${TYPED_HINT}`,
+    description: `Sustainment に機能（請求・経費など）を下書きとして足す。定義書の intent・sections・types・norms・intakes・approvals・matches・allocations・views・closings・subjects を一緒に渡せる。定義書はトップレベルに平らに渡すのが正形（getSustainmentFunction の返り値は definition に入れ子だが、書き込みはその中身を展開する）。definition に入れ子で渡しても中身を展開して受け取る。${SECTIONS_HINT}${TYPED_HINT}`,
     input_schema: {
       type: "object",
       properties: {
@@ -147,6 +148,7 @@ export const SUSTAINMENT_WRITE_TOOLS: ToolDef[] = [
         allocations: typedSchema("配分（器が読む）。省略可"),
         views: typedSchema("射影（器が読む）。省略可"),
         closings: typedSchema("締め（器が読む）。省略可"),
+        subjects: typedSchema("対象（履歴を横断して読む単位。器が読む）。省略可"),
         definition: { type: "object", description: "定義書を入れ子で渡す別形（getSustainmentFunction の返り値の形）。中身を展開して受け取る。トップレベルと両方ある場合はトップレベルが優先" },
       },
       required: ["sustainmentId", "name"],
@@ -173,6 +175,7 @@ export const SUSTAINMENT_WRITE_TOOLS: ToolDef[] = [
         allocations: typedSchema("配分の一覧を丸ごと置き換える"),
         views: typedSchema("射影の一覧を丸ごと置き換える"),
         closings: typedSchema("締めの一覧を丸ごと置き換える"),
+        subjects: typedSchema("対象の一覧を丸ごと置き換える"),
         definition: { type: "object", description: "定義書を入れ子で渡す別形（getSustainmentFunction の返り値の形）。中身を展開して受け取る。トップレベルと両方ある場合はトップレベルが優先" },
       },
       required: ["id"],
@@ -231,7 +234,7 @@ function textArg(v: unknown, label: string, max: number): string {
 
 /**
  * Pure. The definition with the caller's intent, sections, types, norms,
- * intakes, approvals, matches, allocations, views and closings laid over it: a section given replaces that section's
+ * intakes, approvals, matches, allocations, views, closings and subjects laid over it: a section given replaces that section's
  * lines (blank lines dropped), each typed list given replaces
  * the whole list, and what is not
  * given stays. An unknown section, lines that are not text, or a typed row
@@ -241,7 +244,7 @@ function textArg(v: unknown, label: string, max: number): string {
  */
 export function applyDefinitionInput(
   base: FunctionDefinition,
-  input: { intent?: unknown; sections?: unknown; types?: unknown; norms?: unknown; intakes?: unknown; approvals?: unknown; norm_approvals?: unknown; matches?: unknown; allocations?: unknown; views?: unknown; closings?: unknown },
+  input: { intent?: unknown; sections?: unknown; types?: unknown; norms?: unknown; intakes?: unknown; approvals?: unknown; norm_approvals?: unknown; matches?: unknown; allocations?: unknown; views?: unknown; closings?: unknown; subjects?: unknown },
 ): FunctionDefinition {
   let def = base;
   if (input.intent !== undefined) {
@@ -258,7 +261,7 @@ export function applyDefinitionInput(
       def = withSection(def, key as DefinitionSection, value as string[]);
     }
   }
-  for (const list of ["types", "norms", "intakes", "approvals", "norm_approvals", "matches", "allocations", "views", "closings"] as const) {
+  for (const list of ["types", "norms", "intakes", "approvals", "norm_approvals", "matches", "allocations", "views", "closings", "subjects"] as const) {
     const raw = input[list];
     if (raw === undefined) continue;
     if (!Array.isArray(raw)) throw new Error(`${list} は配列で渡してください`);
@@ -301,6 +304,20 @@ export function applyDefinitionInput(
         if (obj.ai !== undefined && typeof obj.ai !== "boolean") throw new Error(`${list}[${i}].ai は true か false で渡してください`);
         return;
       }
+      if (list === "subjects") {
+        if (obj.by !== undefined && (!Array.isArray(obj.by) || obj.by.some((x) => typeof x !== "string"))) throw new Error(`${list}[${i}].by は項目の key の配列で渡してください`);
+        const related = obj.related;
+        if (!Array.isArray(related) || related.some((l) => !l || typeof l !== "object" || Array.isArray(l))) {
+          throw new Error(`${list}[${i}].related はつながる記録（{ type, of?, on }）の配列で渡してください`);
+        }
+        related.forEach((l, j) => {
+          const on = (l as Record<string, unknown>).on;
+          if (!on || typeof on !== "object" || Array.isArray(on) || Object.values(on).some((v) => typeof v !== "string")) {
+            throw new Error(`${list}[${i}].related[${j}].on は項目の key → つながる先の項目の key（文字列）のオブジェクトで渡してください`);
+          }
+        });
+        return;
+      }
       if (list === "approvals" || list === "norm_approvals") {
         const steps = obj.steps;
         if (!Array.isArray(steps) || steps.some((s) => !s || typeof s !== "object" || Array.isArray(s))) {
@@ -329,7 +346,7 @@ export function applyDefinitionInput(
   return def;
 }
 
-export const DEFINITION_INPUT_KEYS = ["intent", "sections", "types", "norms", "intakes", "approvals", "norm_approvals", "matches", "allocations", "views", "closings"] as const;
+export const DEFINITION_INPUT_KEYS = ["intent", "sections", "types", "norms", "intakes", "approvals", "norm_approvals", "matches", "allocations", "views", "closings", "subjects"] as const;
 
 /**
  * Pure. The read-back shape is nested (`definition: {...}` — what
@@ -379,11 +396,11 @@ export function initialFunctions(raw: unknown): Record<string, unknown>[] {
     if (typeof label !== "string" || !label.trim()) throw new Error(`functions[${i}] に name を渡してください`);
     const given = fn.definition ?? {};
     if (typeof given !== "object" || Array.isArray(given)) throw new Error(`functions[${i}].definition はオブジェクトで渡してください`);
-    const { contract, intent, sections, types, norms, intakes, approvals, norm_approvals, matches, views, closings, ...rest } = given as Record<string, unknown>;
+    const { contract, intent, sections, types, norms, intakes, approvals, norm_approvals, matches, views, closings, subjects, ...rest } = given as Record<string, unknown>;
     if (contract !== undefined && contract !== DEFINITION_CONTRACT) throw new Error(`functions[${i}].definition の contract は ${DEFINITION_CONTRACT} です`);
     const unknownKeys = Object.keys(rest);
-    if (unknownKeys.length) throw new Error(`functions[${i}].definition に ${unknownKeys.join(", ")} は書けません。intent・sections・types・norms・intakes・approvals・norm_approvals・matches・views・closings だけです`);
-    return { ...fn, name: label.trim(), definition: applyDefinitionInput(readDefinition({}), { intent, sections, types, norms, intakes, approvals, norm_approvals, matches, views, closings }) };
+    if (unknownKeys.length) throw new Error(`functions[${i}].definition に ${unknownKeys.join(", ")} は書けません。intent・sections・types・norms・intakes・approvals・norm_approvals・matches・views・closings・subjects だけです`);
+    return { ...fn, name: label.trim(), definition: applyDefinitionInput(readDefinition({}), { intent, sections, types, norms, intakes, approvals, norm_approvals, matches, views, closings, subjects }) };
   });
 }
 
@@ -611,7 +628,7 @@ export async function runSustainmentTool(db: SupabaseClient, name: string, input
         if (DEFINITION_INPUT_KEYS.some((k) => flat[k] !== undefined)) {
           patch.definition = applyDefinitionInput(readDefinition(current.definition), flat);
         }
-        if (!Object.keys(patch).length) return { ok: false, error: `${SCHEMA_VIOLATION_PREFIX}（updateSustainmentFunction）: name・differences・intent・sections・types・norms・intakes・approvals・matches・views・closings のどれかを渡してください（definition:{} のような空の入れ子では何も変わりません）` };
+        if (!Object.keys(patch).length) return { ok: false, error: `${SCHEMA_VIOLATION_PREFIX}（updateSustainmentFunction）: name・differences・intent・sections・types・norms・intakes・approvals・matches・views・closings・subjects のどれかを渡してください（definition:{} のような空の入れ子では何も変わりません）` };
         return await writeIfUnchanged(db, current, patch, { draftOnly: true });
       }
       case "setSustainmentFunctionStatus": {
