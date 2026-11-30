@@ -346,6 +346,10 @@ export function recordFields(type: TypeDef, raw: unknown): Record<string, unknow
         const unit = quantityUnit(field, obj?.unit);
         if (!amount || unit == null) {
           const takes = field.unit ? [field.unit] : field.units ?? [];
+          // A unit the field no longer takes (its definition changed after the record came in) is said as such.
+          if (amount && typeof obj?.unit === "string" && obj.unit.trim()) {
+            throw new Error(`項目「${key}」の単位「${obj.unit.trim()}」は、今の定義書のこの項目の単位（${takes.join(" / ")}）にありません`);
+          }
           throw bad(`{ amount, unit: "${takes.join(" / ")}" }${takes.length > 1 ? "（単位はどれか一つ）" : ""}`);
         }
         out[key] = { amount, unit };

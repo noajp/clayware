@@ -806,7 +806,9 @@ export function definitionErrors(def: FunctionDefinition): DefinitionGap[] {
     }
     if (!readsFile && intake.row_key !== undefined && intake.row_key.length === 0) add('Intake “{intake}” needs at least one field to tell rows apart.', at);
     for (const key of readsFile ? [] : intake.row_key ?? []) {
-      if (!read.includes(key)) add('Intake “{intake}” tells rows apart by “{field}”, which it does not read.', { ...at, field: key });
+      // A unit column is part of its quantity's value, not a field of its own.
+      if (unitColumnOf(key) !== null) add('Intake “{intake}” tells rows apart by “{field}”, a unit column; use the quantity “{quantity}”, whose value holds its unit.', { ...at, field: key, quantity: unitColumnOf(key) ?? '' });
+      else if (!read.includes(key)) add('Intake “{intake}” tells rows apart by “{field}”, which it does not read.', { ...at, field: key });
     }
     if (intake.occurred !== undefined) {
       const field = type.fields.find((f) => f.key === intake.occurred);

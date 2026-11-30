@@ -56,6 +56,7 @@ describe('quantities that carry their own unit', () => {
     expect(errors({ columns: { q: 'Q', 'q.unit': 'U' } })).toEqual([]);
     expect(errors({ columns: { 'q.unit': 'U' } })).toEqual(['Intake “{intake}” reads the unit of “{field}” but not its amount.']);
     expect(errors({ columns: { u: 'Q', 'u.unit': 'U' } })).toEqual(['Intake “{intake}” reads a unit for “{field}”, which is not a quantity field of {type} with a list of units.']);
+    expect(errors({ columns: { q: 'Q', 'q.unit': 'U' }, row_key: ['q.unit'] })).toEqual(['Intake “{intake}” tells rows apart by “{field}”, a unit column; use the quantity “{quantity}”, whose value holds its unit.']);
     expect(errors({ reads: 'file', columns: { q: 'Menge', 'q.unit': 'Einheit' } })).toEqual(['Intake “{intake}” reads a file, which gives a quantity’s unit with its amount; leave out “{field}.unit”.']);
   });
 
@@ -87,7 +88,7 @@ describe('quantities that carry their own unit', () => {
   it('takes a claim’s unit from its value, among the field’s units', () => {
     const receipt = definition.types[1];
     expect(ledger.recordFields(receipt, { qty: { amount: '4950', unit: 'Stk' } })).toEqual({ qty: { amount: '4950', unit: 'Stk' } });
-    expect(() => ledger.recordFields(receipt, { qty: { amount: '4950', unit: 'lb' } })).toThrow(/kg \/ Stk/);
+    expect(() => ledger.recordFields(receipt, { qty: { amount: '4950', unit: 'lb' } })).toThrow(/単位「lb」.*kg \/ Stk/);
     expect(() => ledger.recordFields(receipt, { qty: '4950' })).toThrow(/kg \/ Stk/);
     const fixed = { key: 't', kind: 'fact', fields: [{ key: 'w', type: 'quantity', unit: 'kg' }] };
     expect(ledger.recordFields(fixed, { w: 3 })).toEqual({ w: { amount: '3', unit: 'kg' } });
