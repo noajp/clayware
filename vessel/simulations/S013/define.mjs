@@ -110,7 +110,7 @@ const def = {
     { key: 'entrega', label: '届いた XML', kind: 'document', fields: [
       { key: 'received_at', label: '受け取った時刻', type: 'datetime' },
       { key: 'doc', label: 'XML の種類', type: 'choice', options: ['resNFe', 'nfeProc', 'NFe', 'procEventoNFe'] },
-      text('chave', 'Chave（44 桁）'), text('cstat', 'cStat'), text('nprot', 'nProt'), text('dest_cnpj', 'dest/CNPJ'),
+      text('chave', 'Chave（44 桁）'), text('cstat', 'cStat'), text('nprot', 'nProt'), text('dest_cnpj', 'dest/CNPJ'), text('dest_lido', 'dest/CNPJ（宛先の検査に読んだ値）'),
       money('vnf', 'vNF'), text('csit', 'cSitNFe'), text('tpevento', 'tpEvento'), { key: 'dhevento', label: 'dhEvento', type: 'datetime' }, text('cstat_evento', 'cStat do evento'),
       text('estab', '事業所（記号）'), { key: 'autorizado', label: '承認された全文', type: 'boolean' },
     ] },
@@ -155,7 +155,10 @@ const def = {
     // 届いた XML：事業所、承認された全文か。会社の事業所宛てでないものは主張にしない
     { key: 'entrega_estab', on: 'entrega', derive: 'estab', version: 1, expr: 'unidade.exists(u, u.cnpj == dest_cnpj) ? unidade.filter(u, u.cnpj == dest_cnpj)[0].code : "-"' },
     { key: 'entrega_autorizado', on: 'entrega', derive: 'autorizado', version: 1, expr: 'doc == "nfeProc" && has(cstat) && cstat == "100"' },
-    { key: 'entrega_dest', label: 'dest/CNPJ が会社の事業所のどれでもない XML は受け取らない', on: 'entrega', refuse: true, version: 1, expr: 'unidade.exists(u, u.cnpj == dest_cnpj)' },
+    // 断るときに読んだ dest/CNPJ を答えに出すため、読んだ値（dest_lido）を規範が埋める値と比べる形にする：
+    // 会社の事業所宛てなら同じ値、そうでなければ別の値を埋め、答えに「規範では…、渡された値は 36229471000113」と出る
+    { key: 'entrega_dest', label: 'dest/CNPJ は会社の事業所の CNPJ でなければならない（他社宛ての XML は受け取らない）', on: 'entrega', derive: 'dest_lido', refuse: true, version: 1,
+      expr: 'unidade.exists(u, u.cnpj == dest_cnpj) ? dest_cnpj : "CNPJ de um estabelecimento da empresa"' },
 
     // 品目：承認された全文からだけ。見込みの計算は取り込んだ日の版
     { key: 'item_autorizado', label: '品目は、承認された全文（nfeProc・cStat 100）が届いた NF-e からだけ', on: 'item', refuse: true, version: 1,
@@ -221,7 +224,7 @@ const def = {
         received_at: 'X-Recebido-Em',
         doc: 'XML の根の要素（resNFe / nfeProc / NFe / procEventoNFe）',
         chave: 'protNFe/infProt/chNFe（なければ NFe/infNFe@Id の数字、resNFe/chNFe、evento/infEvento/chNFe）',
-        cstat: 'protNFe/infProt/cStat', nprot: 'protNFe/infProt/nProt', dest_cnpj: 'dest/CNPJ', vnf: 'total/ICMSTot/vNF',
+        cstat: 'protNFe/infProt/cStat', nprot: 'protNFe/infProt/nProt', dest_cnpj: 'dest/CNPJ', dest_lido: 'dest/CNPJ', vnf: 'total/ICMSTot/vNF',
         csit: 'resNFe/cSitNFe', tpevento: 'evento/infEvento/tpEvento', dhevento: 'evento/infEvento/dhEvento', cstat_evento: 'retEvento/infEvento/cStat',
       } },
     { key: 'nfe_dfe', label: 'SEFAZ の配信（Distribuição DF-e。会社の受け取りの道具が渡す）', reads: 'file', type: 'entrega', currency: 'BRL',
@@ -230,7 +233,7 @@ const def = {
         received_at: 'distDFe@recebido',
         doc: 'distDFe の中の XML の根の要素（resNFe / nfeProc / NFe / procEventoNFe）',
         chave: 'protNFe/infProt/chNFe（なければ resNFe/chNFe、evento/infEvento/chNFe）',
-        cstat: 'protNFe/infProt/cStat', nprot: 'protNFe/infProt/nProt', dest_cnpj: 'dest/CNPJ（なければ distDFe@cnpjConsulta）', vnf: 'total/ICMSTot/vNF（要約は resNFe/vNF）',
+        cstat: 'protNFe/infProt/cStat', nprot: 'protNFe/infProt/nProt', dest_cnpj: 'dest/CNPJ（なければ distDFe@cnpjConsulta）', dest_lido: 'dest/CNPJ（なければ distDFe@cnpjConsulta）', vnf: 'total/ICMSTot/vNF（要約は resNFe/vNF）',
         csit: 'resNFe/cSitNFe', tpevento: 'evento/infEvento/tpEvento', dhevento: 'evento/infEvento/dhEvento', cstat_evento: 'retEvento/infEvento/cStat',
       } },
     { key: 'itens_xml', label: 'NF-e の品目（Clay が承認された全文の XML から det ごとに読む。同じ鍵と det@nItem は一度だけ）', type: 'item', currency: 'BRL',

@@ -143,6 +143,11 @@
           "type": "text"
         },
         {
+          "key": "dest_lido",
+          "label": "dest/CNPJ（宛先の検査に読んだ値）",
+          "type": "text"
+        },
+        {
           "key": "vnf",
           "label": "vNF",
           "type": "money",
@@ -1006,11 +1011,12 @@
     },
     {
       "key": "entrega_dest",
-      "label": "dest/CNPJ が会社の事業所のどれでもない XML は受け取らない",
+      "label": "dest/CNPJ は会社の事業所の CNPJ でなければならない（他社宛ての XML は受け取らない）",
       "on": "entrega",
+      "derive": "dest_lido",
       "refuse": true,
       "version": 1,
-      "expr": "unidade.exists(u, u.cnpj == dest_cnpj)"
+      "expr": "unidade.exists(u, u.cnpj == dest_cnpj) ? dest_cnpj : \"CNPJ de um estabelecimento da empresa\""
     },
     {
       "key": "item_autorizado",
@@ -1492,6 +1498,7 @@
         "cstat": "protNFe/infProt/cStat",
         "nprot": "protNFe/infProt/nProt",
         "dest_cnpj": "dest/CNPJ",
+        "dest_lido": "dest/CNPJ",
         "vnf": "total/ICMSTot/vNF",
         "csit": "resNFe/cSitNFe",
         "tpevento": "evento/infEvento/tpEvento",
@@ -1515,6 +1522,7 @@
         "cstat": "protNFe/infProt/cStat",
         "nprot": "protNFe/infProt/nProt",
         "dest_cnpj": "dest/CNPJ（なければ distDFe@cnpjConsulta）",
+        "dest_lido": "dest/CNPJ（なければ distDFe@cnpjConsulta）",
         "vnf": "total/ICMSTot/vNF（要約は resNFe/vNF）",
         "csit": "resNFe/cSitNFe",
         "tpevento": "evento/infEvento/tpEvento",

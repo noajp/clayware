@@ -147,12 +147,7 @@ const EVENTS = {
     console.log('  （Renata の確定は人の操作で流せない（ELE_GAP-024）。提案を取り下げ、FDE が同じ版を定義書に入れる：S009 と同じ回り道）')
     const r = sim('reject-sustainment-norm-version', ids.proposal, '--note', 'S013：Gerente Fiscal の確定を流せないので取り下げ、同じ版を定義書に入れる（ELE_GAP-024）')
     show('  提案の取り下げ', r, 400)
-    const def = definition()
-    def.norms = def.norms.flatMap((n) => (n.key === 'mva_mg_limpeza' ? [{ ...n, valid_to: '2026-12-14' }, { key: n.key, label: n.label, value: { amount: '45.00' }, valid_from: '2026-12-15', version: 2 }] : [n]))
-    writeFileSync(join(HERE, 'function.json'), JSON.stringify({ contract: 'sustainment/v0', ...def }, null, 2) + '\n')
-    show('  draft', sim('set-sustainment-function-status', FN(), '--status', 'draft'), 300)
-    show('  update', sim('update-sustainment-function', FN(), '--json', JSON.stringify({ definition: def })), 300)
-    show('  publish', sim('set-sustainment-function-status', FN(), '--status', 'published'), 600)
+    republish(withVersion2(definition()))
     mvaOn('2026-12-15')
   },
   '2026-12-12 09:55'() { console.log('  （C5 Wellington（UDI）が G（FSA）の入庫を記録しようとする：記録した人をその事業所の Almoxarifado に絞る形がない。ELE_GAP-033・ELE_GAP-024）') },
@@ -208,6 +203,18 @@ for (const [t, route, k, kind] of ARRIVALS) {
   EVENTS[t] = prev ? () => { arrive(t, route, k, kind); prev() } : () => arrive(t, route, k, kind)
 }
 
+// FDE が 2026-12-12 09:00 に入れた MG の LIMPEZA の版 2（提出と確定を流せないための回り道。build.md C3）
+function withVersion2(def) {
+  if (def.norms.some((n) => n.key === 'mva_mg_limpeza' && n.version === 2)) return def
+  return { ...def, norms: def.norms.flatMap((n) => (n.key === 'mva_mg_limpeza' ? [{ ...n, valid_to: '2026-12-14' }, { key: n.key, label: n.label, value: { amount: '45.00' }, valid_from: '2026-12-15', version: 2 }] : [n])) }
+}
+function republish(def) {
+  writeFileSync(join(HERE, 'function.json'), JSON.stringify({ contract: 'sustainment/v0', ...def }, null, 2) + '\n')
+  show('  draft', sim('set-sustainment-function-status', FN(), '--status', 'draft'), 300)
+  show('  update', sim('update-sustainment-function', FN(), '--json', JSON.stringify({ definition: def })), 300)
+  show('  publish', sim('set-sustainment-function-status', FN(), '--status', 'published'), 300)
+}
+
 function mvaOn(day) {
   const g = sim('get-sustainment-function', FN())
   const def = g.body.data.function?.definition ?? g.body.data.definition
@@ -254,6 +261,16 @@ const STEPS = {
     show('publishGaps', g.ok ? { ok: true, body: { data: g.body.data.publishGaps } } : g, 6000)
   },
   publish() { show('publish', sim('set-sustainment-function-status', FN(), '--status', 'published'), 3000) },
+  // 流した後に定義書を直して公開し直す（版 2 は残す）。define.mjs を先に流す
+  amend() { republish(withVersion2(definition())) },
+  // 断られた届くものを、直した定義書でもう一度読む
+  again(t) {
+    const a = ARRIVALS.find(([at]) => at === t)
+    if (!a) return console.log('no arrival at', t)
+    delete ids[`entrega:${fileName(...a)}`]
+    save()
+    arrive(...a)
+  },
   draft() { show('draft', sim('set-sustainment-function-status', FN(), '--status', 'draft'), 3000) },
   readback() {
     const g = sim('get-sustainment-function', FN())
