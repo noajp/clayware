@@ -162,6 +162,19 @@ describe('the evaluator on times', () => {
     expect(one('minutesBetween("2026-11-30 10:00", "2026-11-30T10:00Z")')).toMatch(/offset from UTC/);
     expect(one('minutesBetween("2026-11-30", "2026-11-30 10:00")')).toMatch(/takes times/);
     expect(one('minutesBetween("2026-02-30 10:00", "2026-11-30 10:00")')).toMatch(/takes times/);
+    // The ledger keeps more digits of a second than a millisecond; the evaluator reads to the millisecond.
+    expect(one('minutesBetween("2026-11-30T10:00:00.123456Z", "2026-11-30T10:01:00.123Z").amount')).toBe('1');
+  });
+
+  it('takes a length given in h as the same as the minutes a rule works out', () => {
+    const d = def.readDefinition({
+      intent: 't',
+      types: [{ key: 'x', kind: 'fact', fields: [{ key: 'a', type: 'text' }, { key: 'b', type: 'text' }, { key: 'q', type: 'quantity', units: ['min', 'h'] }] }],
+      norms: [{ key: 'r', on: 'x', derive: 'q', expr: 'minutesBetween(a, b)', valid_from: '2026-01-01', version: 1 }],
+    });
+    const given = { a: '2026-11-30 10:00', b: '2026-11-30 11:30' };
+    expect(def.evaluateNorms(d, 'x', { ...given, q: { amount: '1.5', unit: 'h' } }, { day: '2026-11-30' }).outcomes[0].status).toBe('kept');
+    expect(def.evaluateNorms(d, 'x', { ...given, q: { amount: '1.4', unit: 'h' } }, { day: '2026-11-30' }).outcomes[0].status).toBe('broken');
   });
 
   it('floors to a step, below zero too, and keeps other units apart', () => {
@@ -178,6 +191,7 @@ describe('the evaluator on times', () => {
       norms: [{ key: 'r', on: 'x', derive: 'v', expr, valid_from: '2026-01-01', version: 1 }],
     })).map((e: { message: string }) => e.message);
     expect(errs('addMinutes(at, 15)')).toContain('Rule “{rule}” gives “{fn}” a plain number where it takes a length of time in min or h.');
+    expect(errs('addMinutes(at, -30)')).toContain('Rule “{rule}” gives “{fn}” a plain number where it takes a length of time in min or h.');
     expect(errs('minutesBetween(at)')).toContain('Rule “{rule}” calls “{fn}” with {count} values; it takes {takes}.');
     expect(errs('string(floorTo(minutesBetween(at, at), 30))')).toEqual([]);
   });

@@ -1040,7 +1040,8 @@ function checkExpr(
         report('Rule “{rule}” calls “{fn}” with {count} values; it takes {takes}.', { fn: expr.fn, count: expr.args.length, takes });
       }
       // A plain number has no unit, so whether it is minutes or hours is a guess.
-      const length = expr.fn === 'addMinutes' && !expr.target ? expr.args[1] : undefined;
+      let length = expr.fn === 'addMinutes' && !expr.target ? expr.args[1] : undefined;
+      if (length?.k === 'unary' && length.op === '-') length = length.operand;
       if (length?.k === 'lit' && typeof length.value === 'number') {
         report('Rule “{rule}” gives “{fn}” a plain number where it takes a length of time in min or h.', { fn: expr.fn });
       }
@@ -1645,7 +1646,7 @@ const dayText = (day: number): string => new Date(day * 86_400_000).toISOString(
 
 /** A time as written: `yyyy-MM-dd HH:mm` or ISO 8601, seconds and an offset
  *  from UTC optional. */
-const TIME = /^(\d{4}-\d{2}-\d{2})([T ])(\d{2}):(\d{2})(?::(\d{2})(?:\.(\d{1,3}))?)?(Z|[+-]\d{2}:?\d{2})?$/;
+const TIME = /^(\d{4}-\d{2}-\d{2})([T ])(\d{2}):(\d{2})(?::(\d{2})(?:\.(\d{1,3})\d*)?)?(Z|[+-]\d{2}:?\d{2})?$/;
 
 /** A time read: the clock as written (milliseconds, as if it were UTC), the
  *  offset written with it (minutes, null when none), and how it was written,
@@ -2130,6 +2131,12 @@ function sameStored(field: FieldDef, a: unknown, b: unknown): boolean {
   if (field.type === 'money' || field.type === 'quantity' || field.type === 'number') {
     const amountOf = (x: unknown) => (field.type === 'number' ? x : part(x, 'amount'));
     const x = decOf(String(amountOf(a) ?? '')), y = decOf(String(amountOf(b) ?? ''));
+    if (field.type === 'quantity' && x && y) {
+      // 90 min and 1.5 h are the same length of time.
+      const ua = storedUnit(field, a), ub = storedUnit(field, b);
+      const mx = ua ? inMinutes({ t: 'qty', d: x, unit: ua }) : null, my = ub ? inMinutes({ t: 'qty', d: y, unit: ub }) : null;
+      if (mx && my) return decCmp(mx, my) === 0;
+    }
     return !!x && !!y && decCmp(x, y) === 0 && (field.type !== 'money' || part(a, 'currency') === part(b, 'currency'))
       && (field.type !== 'quantity' || storedUnit(field, a) === storedUnit(field, b));
   }
