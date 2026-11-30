@@ -164,8 +164,8 @@ export function CopilotProvider({ children }: { children: ReactNode }) {
 
   // Another Space has its own conversations: with an AI surface showing,
   // its Main chat (also when the Space resolves just after opening the app).
-  // eslint-disable-next-line react-hooks/set-state-in-effect -- the Space is an outside store; its change starts afresh
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- the Space is an outside store; its change starts afresh
     newConversation();
     if (spaceId && aiVisibleRef.current) void openMainRef.current();
   }, [spaceId, newConversation]);
