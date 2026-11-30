@@ -1379,6 +1379,13 @@
           },
           "description": "締め（器が読む）。省略可"
         },
+        "subjects": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          },
+          "description": "対象（履歴を横断して読む単位。器が読む）。省略可"
+        },
         "definition": {
           "type": "object",
           "description": "定義書を入れ子で渡す別形（getSustainmentFunction の返り値の形）。中身を展開して受け取る。トップレベルと両方ある場合はトップレベルが優先"
@@ -1493,6 +1500,13 @@
             "type": "object"
           },
           "description": "締めの一覧を丸ごと置き換える"
+        },
+        "subjects": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          },
+          "description": "対象の一覧を丸ごと置き換える"
         },
         "definition": {
           "type": "object",
@@ -1897,6 +1911,34 @@
         "note": {
           "type": "string",
           "description": "却下・取り下げの理由"
+        }
+      }
+    },
+    {
+      "tool": "getSustainmentSubjectHistory",
+      "method": "GET",
+      "path": "/sustainment-functions/{id}/subject-history",
+      "idArg": "functionId",
+      "summary": "A subject's history: the rows of its record and of the records its definition ties to it, in the order recorded, each with its type and where it came from",
+      "area": "sustainment",
+      "required": [
+        "functionId"
+      ],
+      "params": {
+        "functionId": {
+          "type": "string",
+          "description": "公開済みの機能の UUID（listSustainments の functions[].id）"
+        },
+        "subject": {
+          "type": "string",
+          "description": "対象の key（定義書の subjects[].key）。定義書に対象が一つなら省略可"
+        },
+        "record": {
+          "type": "string",
+          "description": "対象の型の記録の UUID（その記録の言い直し・確定・打ち消し・配分の行の id でもよい）。value とどちらか"
+        },
+        "value": {
+          "description": "対象を名指す by の項目の値（項目が一つなら文字列、いくつかなら項目 → 値のオブジェクトか、その JSON の文字列）。record とどちらか"
         }
       }
     },

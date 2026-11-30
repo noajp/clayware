@@ -433,6 +433,41 @@ export interface ClosingDef {
   views?: string[];
 }
 
+/** What a subject's link compares a field with on the record it hangs off:
+ *  that record's id, for a reference to it. */
+export const SUBJECT_ID = '$id' as const;
+
+/** A thing the company asks the history of (PRODUCT.md §9.4 history): a
+ *  claim, a supplier's invoice, an employee's day. It is one record of
+ *  `type` and the records of other types tied to it by the company's keys
+ *  (a claim number, an order number, an employee and a day) or by a
+ *  reference, so its history is every one of those records' histories in
+ *  the order recorded (subjectHistory). Which types and which keys tie them
+ *  are the company's; the vessel keeps the shape. */
+export interface SubjectDef {
+  key: string;
+  label?: string;
+  /** The type of the record the subject is. */
+  type: string;
+  /** Fields of `type` that name a subject (a claim number), so it can be
+   *  asked for by their values as well as by its record's id. */
+  by?: string[];
+  /** The records tied to it, in the order they are worked out. */
+  related: SubjectLink[];
+}
+
+/** Records of `type` tied to the subject: those whose fields equal, on
+ *  every entry of `on`, the field of a record of `of` it names (SUBJECT_ID:
+ *  that record's id, for a reference). `of` is the subject's type, or the
+ *  type of a link before this one, so a receipt applied to a claim through
+ *  an application is reached through the application. */
+export interface SubjectLink {
+  type: string;
+  of?: string;
+  /** This type's field → the field of `of` (or SUBJECT_ID) it equals. */
+  on: Record<string, string>;
+}
+
 export interface FunctionDefinition {
   contract: typeof DEFINITION_CONTRACT;
   /** Who uses it and why. */
@@ -447,6 +482,7 @@ export interface FunctionDefinition {
   allocations: AllocationDef[];
   views: ViewDef[];
   closings: ClosingDef[];
+  subjects: SubjectDef[];
 }
 
 export type FunctionStatus = 'draft' | 'published';
@@ -460,7 +496,7 @@ export function emptySections(): Record<DefinitionSection, string[]> {
 }
 
 export function emptyDefinition(intent = ''): FunctionDefinition {
-  return { contract: DEFINITION_CONTRACT, intent, sections: emptySections(), types: [], norms: [], intakes: [], approvals: [], norm_approvals: [], matches: [], allocations: [], views: [], closings: [] };
+  return { contract: DEFINITION_CONTRACT, intent, sections: emptySections(), types: [], norms: [], intakes: [], approvals: [], norm_approvals: [], matches: [], allocations: [], views: [], closings: [], subjects: [] };
 }
 
 const lines = (value: unknown): string[] => (Array.isArray(value)
@@ -702,6 +738,24 @@ function readClosing(row: Record<string, unknown>, key: string): ClosingDef {
   });
 }
 
+function readSubject(row: Record<string, unknown>, key: string): SubjectDef {
+  // A link that is not an object is kept as an empty one, and a field of
+  // `on` that is not text as an empty one, so the check reports them
+  // instead of the subject quietly losing what ties it.
+  const related = (Array.isArray(row.related) ? row.related : []).map((raw) => {
+    const link = record(raw) ?? {};
+    const on: Record<string, string> = {};
+    for (const [field, other] of Object.entries(record(link.on) ?? {})) {
+      if (field.trim()) on[field.trim()] = typeof other === 'string' ? other.trim() : '';
+    }
+    return optional({ type: text(link.type) ?? '', of: text(link.of), on });
+  });
+  return optional({
+    key, label: text(row.label), type: text(row.type) ?? '',
+    by: Array.isArray(row.by) ? lines(row.by) : undefined, related,
+  });
+}
+
 /** Pure. Five cron fields, each `*`, numbers, ranges, lists and steps. Which
  *  times they name is the scheduler's to work out. */
 const CRON_FIELD = /^(\*|\d{1,2}(-\d{1,2})?)(\/\d{1,2})?(,(\*|\d{1,2}(-\d{1,2})?)(\/\d{1,2})?)*$/;
@@ -768,6 +822,7 @@ export function readDefinition(raw: unknown): FunctionDefinition {
     allocations: keyed(obj.allocations, readAllocation),
     views: keyed(obj.views, readView),
     closings: keyed(obj.closings, readClosing),
+    subjects: keyed(obj.subjects, readSubject),
   };
 }
 
@@ -1456,6 +1511,59 @@ export function definitionErrors(def: FunctionDefinition): DefinitionGap[] {
     for (const view of closing.views ?? []) {
       if (!viewKeys.has(view)) add('Closing “{closing}” keeps “{view}”, which is not a view.', { ...at, view });
     }
+  }
+
+  // A line of an allocation is part of the record it splits, and its
+  // history is that record's: a subject reads the record, not its lines.
+  const splitTypes = new Map(def.allocations.map((a) => [a.to, a]));
+  const subjectKeys = new Set<string>();
+  for (const subject of def.subjects) {
+    const at = { subject: subject.key };
+    if (!isIdentifier(subject.key)) add(`The name of subject “{subject}” must use ${IDENT_RULE}.`, at);
+    if (subjectKeys.has(subject.key)) add('Two subjects are named “{subject}”.', at);
+    subjectKeys.add(subject.key);
+    const type = types.get(subject.type);
+    if (!type) {
+      add('Subject “{subject}” is a “{type}”, which is not a type.', { ...at, type: subject.type });
+      continue;
+    }
+    const line = splitTypes.get(type.key);
+    if (line) add('Subject “{subject}” is a {type}, the lines of allocation “{allocation}”; make it the {from} they are part of.', { ...at, type: type.key, allocation: line.key, from: line.from });
+    for (const f of subject.by ?? []) {
+      if (!type.fields.some((x) => x.key === f)) add('Subject “{subject}” is named by “{field}”, which is not a field of {type}.', { ...at, field: f, type: type.key });
+    }
+    if (!subject.related.length) add('Subject “{subject}” needs the records tied to it (related).', at);
+    const reached = new Set([type.key]);
+    subject.related.forEach((link, i) => {
+      const where = { ...at, link: i + 1 };
+      const of = link.of ?? type.key;
+      const mine = types.get(link.type);
+      if (!mine) add('Link {link} of subject “{subject}” ties “{type}”, which is not a type.', { ...where, type: link.type });
+      else {
+        const split = splitTypes.get(mine.key);
+        if (split) add('Link {link} of subject “{subject}” ties {type}, the lines of allocation “{allocation}”; tie the {from} they are part of.', { ...where, type: mine.key, allocation: split.key, from: split.from });
+      }
+      const theirs = reached.has(of) ? types.get(of) : undefined;
+      if (!theirs) add('Link {link} of subject “{subject}” hangs off “{of}”, which is not the subject’s type or a type tied before it.', { ...where, of });
+      const pairs = Object.entries(link.on);
+      if (!pairs.length) add('Link {link} of subject “{subject}” needs the fields it is tied by (on).', where);
+      for (const [field, other] of pairs) {
+        const f = mine?.fields.find((x) => x.key === field);
+        if (mine && !f) add('Link {link} of subject “{subject}” ties by “{field}”, which is not a field of {type}.', { ...where, field, type: mine.key });
+        if (!theirs) continue;
+        if (other === SUBJECT_ID) {
+          if (f && !(f.type === 'ref' && f.ref === theirs.key)) {
+            add('Link {link} of subject “{subject}” ties {type}.{field} to the id of {of}; only a reference to {of} holds its id.', { ...where, type: link.type, field, of: theirs.key });
+          }
+          continue;
+        }
+        const g = theirs.fields.find((x) => x.key === other);
+        if (!g) add('Link {link} of subject “{subject}” ties to “{other}”, which is not a field of {of}.', { ...where, other, of: theirs.key });
+        else if (f && f.type === 'ref') add('Link {link} of subject “{subject}” ties the reference {type}.{field} to {of}.{other}; tie a reference to “{id}”, the id of the record it points at.', { ...where, type: link.type, field, of: theirs.key, other, id: SUBJECT_ID });
+        else if (f && f.type !== g.type) add('Link {link} of subject “{subject}” ties {type}.{field} ({kind}) to {of}.{other} ({otherKind}); tie fields of one kind.', { ...where, type: link.type, field, kind: f.type, of: theirs.key, other, otherKind: g.type });
+      }
+      if (mine) reached.add(mine.key);
+    });
   }
 
   return gaps;

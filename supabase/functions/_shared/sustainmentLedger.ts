@@ -2,7 +2,7 @@ import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { errorMessage, type BoardActor, type ToolDef, type ToolResult } from "./boardTools.ts";
 import {
   allocate, allocationAddsUp, mergeReads, allocationsOf, approvalOf, approvalRoute, claimReadsRecords, evaluateNorms, isMatchSide, keptToView, matchProblems, projectMatches, quantityUnit, readDefinition, referenceProblems, rulesReadRecords,
-  sameStored, sideProblems, totalsOf, unitColumnOf, viewCsv, viewRows,
+  sameStored, sideProblems, SUBJECT_ID, totalsOf, unitColumnOf, viewCsv, viewRows,
   type Allocated, type ApprovalRoute, type ClaimProblem, type FieldDef, type FunctionDefinition, type IntakeDef, type NormContext, type NormOutcome, type ReadRule, type TypeDef, type ViewOptions, type ViewRecord, type ViewResult,
 } from "./sustainmentDefinition.ts";
 
@@ -1360,6 +1360,146 @@ export function historyOf(rows: readonly LedgerRow[], id: string): LedgerRow[] {
   return rows.filter((r) => keep.has(r.id)).sort((a, b) => a.seq - b.seq);
 }
 
+/** Pure. Each row's line: the first claim its claim restates back to (a
+ *  confirmation's and a reversal's, that of the claim they act on). */
+export function lineRootsOf(rows: readonly LedgerRow[]): Map<string, string> {
+  const byId = new Map(rows.map((r) => [r.id, r]));
+  const roots = new Map<string, string>();
+  const rootOf = (r: LedgerRow): string => {
+    const known = roots.get(r.id);
+    if (known) return known;
+    const path: LedgerRow[] = [];
+    let at: LedgerRow = r;
+    for (let guard = 0; guard <= rows.length; guard++) {
+      const hit = roots.get(at.id);
+      if (hit) { for (const p of path) roots.set(p.id, hit); return hit; }
+      path.push(at);
+      const up = at.target_id ? byId.get(at.target_id) : undefined;
+      if (!up) break;
+      at = up;
+    }
+    for (const p of path) roots.set(p.id, at.id);
+    return at.id;
+  };
+  for (const r of rows) rootOf(r);
+  return roots;
+}
+
+/** One row of a subject's history: a ledger row, the line it belongs to
+ *  (the first claim), that line's type, and the link of the subject that
+ *  tied the line to it (1 for the first of `related`; null for the
+ *  subject's own record). */
+export type SubjectHistoryRow = LedgerRow & { line: string; type: string | null; tie: number | null };
+
+export interface SubjectHistory {
+  subject: string;
+  /** The records the history reads: each line's first claim, its type, the
+   *  claim now standing in it (null when the line was reversed), and the
+   *  link that tied it. */
+  records: { id: string; type: string; current: string | null; tie: number | null }[];
+  history: SubjectHistoryRow[];
+}
+
+/** A value ties two records only when it is there: an empty field ties nothing. */
+function ties(field: FieldDef | undefined, a: unknown, b: unknown): boolean {
+  const empty = (v: unknown) => v === undefined || v === null || (typeof v === "string" && !v.trim());
+  if (empty(a) || empty(b)) return false;
+  if (typeof a === "string" && typeof b === "string") return a.trim() === b.trim();
+  return sameValue(field, a, b);
+}
+
+/**
+ * Pure. The history of a subject of the definition (definition `subjects`):
+ * every row of its record's line and of the lines tied to it, in the order
+ * recorded. `pick` names the subject's record (any row of its line, or a
+ * line of its allocation) or the values of its `by` fields. A line is tied
+ * when any of its claims equals, on every field of a link's `on`, any claim
+ * of a line already reached of the link's `of` type, so a record found by
+ * a number it was later corrected to is still found, and a reversed record
+ * stays in the history with its reversal.
+ */
+export function subjectHistory(
+  def: FunctionDefinition, rows: readonly LedgerRow[], subjectKey: string | undefined,
+  pick: { id?: string; value?: unknown },
+): SubjectHistory | { error: string } {
+  if (!def.subjects.length) return { error: "定義書に対象（subjects）がありません。対象の型と、つながる記録の型と項目を書いてください" };
+  const keys = def.subjects.map((s) => s.key).join(", ");
+  if (subjectKey === undefined && def.subjects.length > 1) return { error: `対象（subject）を渡してください。ある対象: ${keys}` };
+  const subject = subjectKey === undefined ? def.subjects[0] : def.subjects.find((s) => s.key === subjectKey);
+  if (!subject) return { error: `対象「${subjectKey}」は定義書にありません。ある対象: ${keys}` };
+  const typeDef = def.types.find((t) => t.key === subject.type);
+  if (!typeDef) return { error: `対象「${subject.key}」の型「${subject.type}」が定義書にありません` };
+
+  const roots = lineRootsOf(rows);
+  const claimsOf = new Map<string, LedgerRow[]>();
+  for (const r of rows) {
+    if (r.action !== "assert") continue;
+    const root = roots.get(r.id)!;
+    claimsOf.set(root, [...(claimsOf.get(root) ?? []), r]);
+  }
+  const typeOfLine = (root: string) => claimsOf.get(root)?.[0]?.type_key ?? null;
+
+  let mine: string[];
+  if (pick.id !== undefined) {
+    const id = splitOf(pick.id)?.id ?? pick.id;
+    const root = roots.get(id);
+    if (!root) return { error: `記録 ${pick.id} はこの機能の台帳にありません` };
+    if (typeOfLine(root) !== subject.type) return { error: `記録 ${pick.id} は型「${typeOfLine(root)}」の記録で、対象「${subject.key}」の型「${subject.type}」ではありません` };
+    mine = [root];
+  } else {
+    const by = subject.by ?? [];
+    if (!by.length) return { error: `対象「${subject.key}」は定義書に名指す項目（by）がないので、記録の UUID（record）で渡してください` };
+    // Several fields come as an object, or as its JSON over a query string.
+    let raw = pick.value;
+    if (typeof raw === "string" && by.length > 1 && raw.trim().startsWith("{")) {
+      try { raw = JSON.parse(raw); } catch { raw = null; }
+    }
+    const given = typeof raw === "string" || typeof raw === "number" ? (by.length === 1 ? { [by[0]]: raw } : null)
+      : raw && typeof raw === "object" && !Array.isArray(raw) ? raw as Record<string, unknown> : null;
+    if (!given) return { error: `value は ${by.length === 1 ? `「${by[0]}」の値か、` : ""}項目 → 値（${by.join("・")}）で渡してください` };
+    const missing = by.filter((f) => given[f] === undefined);
+    if (missing.length) return { error: `value に ${missing.join("・")} がありません。対象「${subject.key}」は ${by.join("・")} で名指します` };
+    const fields = new Map(typeDef.fields.map((f) => [f.key, f]));
+    mine = [...claimsOf.entries()]
+      .filter(([root, claims]) => typeOfLine(root) === subject.type
+        && claims.some((c) => by.every((f) => ties(fields.get(f), (c.fields ?? {})[f], given[f]))))
+      .map(([root]) => root);
+    if (!mine.length) return { error: `対象「${subject.key}」で ${by.map((f) => `${f} = ${JSON.stringify(given[f])}`).join("・")} の記録は台帳にありません` };
+  }
+
+  const tie = new Map<string, number | null>(mine.map((root) => [root, null]));
+  const reached = new Map<string, string[]>([[subject.type, mine]]);
+  subject.related.forEach((link, i) => {
+    const mineType = def.types.find((t) => t.key === link.type);
+    const ofType = def.types.find((t) => t.key === (link.of ?? subject.type));
+    const from = reached.get(link.of ?? subject.type) ?? [];
+    if (!mineType || !ofType || !from.length) return;
+    const pairs = Object.entries(link.on);
+    if (!pairs.length) return;
+    const fromClaims = from.map((root) => ({ ids: new Set((claimsOf.get(root) ?? []).map((c) => c.id)), claims: claimsOf.get(root) ?? [] }));
+    for (const [root, claims] of claimsOf) {
+      if (tie.has(root) || typeOfLine(root) !== link.type) continue;
+      const hit = claims.some((c) => fromClaims.some((o) => o.claims.some((oc) => pairs.every(([field, other]) => {
+        const v = (c.fields ?? {})[field];
+        if (other === SUBJECT_ID) return typeof v === "string" && o.ids.has(splitOf(v)?.id ?? v);
+        return ties(mineType.fields.find((f) => f.key === field), v, (oc.fields ?? {})[other]);
+      }))));
+      if (!hit) continue;
+      tie.set(root, i + 1);
+      reached.set(link.type, [...(reached.get(link.type) ?? []), root]);
+    }
+  });
+
+  const current = new Map(claimViews(rows).filter((v) => v.current).map((v) => [roots.get(v.id)!, v.id]));
+  const order = [...tie.keys()].sort((a, b) => (claimsOf.get(a)![0].seq - claimsOf.get(b)![0].seq));
+  return {
+    subject: subject.key,
+    records: order.map((root) => ({ id: root, type: typeOfLine(root)!, current: current.get(root) ?? null, tie: tie.get(root) ?? null })),
+    history: rows.filter((r) => tie.has(roots.get(r.id)!)).sort((a, b) => a.seq - b.seq)
+      .map((r) => ({ ...r, line: roots.get(r.id)!, type: typeOfLine(roots.get(r.id)!), tie: tie.get(roots.get(r.id)!) ?? null })),
+  };
+}
+
 /** Pure. The rows recorded by the end of `day` (UTC): the ledger as it stood then. */
 export function rowsAsOf(rows: readonly LedgerRow[], day: string): LedgerRow[] {
   const end = Date.parse(`${day}T00:00:00Z`) + 86_400_000;
@@ -1868,6 +2008,21 @@ export const LEDGER_READ_TOOLS: ToolDef[] = [
     },
   },
   {
+    name: "getSustainmentSubjectHistory",
+    description: "一つの対象（定義書の subjects：請求・購買の請求書・社員の一日など）の履歴を返す。対象の記録と、定義書の related で対象につながる記録（請求番号が同じ送付・通知・入金、当てはめを通した入金など）のすべての履歴の行（主張・言い直し・訂正の提案・確定の段階・打ち消し）を、記録した順に一つに並べる。各行は台帳の記録そのまま（誰が・いつ・何で〈person / ai / intake と道具の名前〉、取り込み口と行の鍵、起きた日、note、evidence）に、line（その行が属する記録の最初の主張の id）・type（その記録の型）・tie（その記録を対象に結んだ related の何番目か。対象自身は null）を足したもの。records は読んだ記録の一覧（最初の主張の id・型・今生きている主張の id〈打ち消されていれば null〉・tie）。対象は record（対象の型の記録の UUID。その記録の言い直し・確定・打ち消し・配分の行の id でもよい）か、value（定義書の by の項目の値。項目が一つなら値だけ、いくつかなら項目 → 値）で渡す。記録は、言い直す前後のどれかの主張の項目が related の on のとおり等しければつながる（空の項目はつながない）ので、訂正した記録や打ち消された記録も並ぶ。",
+    input_schema: {
+      type: "object",
+      properties: {
+        functionId: FUNCTION_ID,
+        subject: { type: "string", description: "対象の key（定義書の subjects[].key）。定義書に対象が一つなら省略可" },
+        record: { type: "string", description: "対象の型の記録の UUID（その記録の言い直し・確定・打ち消し・配分の行の id でもよい）。value とどちらか" },
+        value: { description: "対象を名指す by の項目の値（項目が一つなら文字列、いくつかなら項目 → 値のオブジェクトか、その JSON の文字列）。record とどちらか" },
+      },
+      required: ["functionId"],
+      additionalProperties: false,
+    },
+  },
+  {
     name: "getSustainmentProjection",
     description: "台帳から出す値（射影）を返す。matches は定義書の対応（matches）ごとに、約束の側と事実の側の今生きている記録それぞれの額（whole）・対応で当てた額（matched）・残り（left）と、側ごとの残りの合計（left.commitments ＝例えば売掛の合計、left.facts ＝まだ何にも当てていない額）。打ち消された記録を指す対応は unresolved に並び、何も当てない。totalType と totalSum を渡すと、その型の今生きている記録を totalBy の項目で束ねて合計する（例：totalType=invoice・totalSum=withholding・totalBy=client,issued_on.year）。totalSum は金額・数量・数の項目か \"$left\"（対応の側としての残り）。totalBy の項目は、参照なら指す記録の id で束ね、client.name のように指す記録の項目へ進める。日付は .year / .month で年・月に束ねる。asOf（yyyy-MM-dd）を渡すと、その日の終わり（UTC）までに記録したものだけで計算する（その時点で台帳が言っていたこと）。view（定義書の views[].key）を渡すと、その型の今生きている記録のうち where が真のものを、列の式で計算して rows に返す（行は定義書の views[].order の順、なければ台帳の順。sums は金額・数量・数の列の合計、where を計算できない記録は undecided に理由つき。read は列と where の式が読んだ値の規範と day の版）。式の as_of は day（yyyy-MM-dd。省略時は asOf、なければ今日）、stage は claim / confirmed。exceptions: true を渡すと、今生きている記録の規範を今の台帳で当て直し、反した規範を記録ごとに規範と版つきで exceptions に返す（計算できなかった規範は unevaluated）。view と exceptions では、主張の時点で規範が埋めた項目を外して当て直す（その記録の日の版で、同じ型のほかの今生きている記録を、後から入ったものも含めて数える）ので、後から入った記録（貸方票・入荷など）で値と判定が変わる。累計の規範（自分 + ほかの合計 ≤ 上限）は今の合計で判定するので、合計が上限を超えていればその合計に入る記録がすべて反する。主張の時点の判定は記録の evidence に残る。当て直せるのは今生きている記録が 1,500 件までの台帳。",
     input_schema: {
@@ -2294,6 +2449,19 @@ async function runLedgerToolOnce(db: SupabaseClient, name: string, input: Record
         if (!row) return { ok: false, error: NOT_FOUND };
         const history = historyOf(await readAllRows(db, row.function_id), row.id);
         return { ok: true, data: history, meta: { rows: history.length } };
+      }
+      case "getSustainmentSubjectHistory": {
+        const functionId = uuidArg(input.functionId, "functionId");
+        if ((input.record === undefined) === (input.value === undefined)) throw new Error("対象は record か value のどちらか一方で渡してください");
+        if (input.record !== undefined && (typeof input.record !== "string" || !(UUID.test(input.record.trim()) || splitOf(input.record)))) throw new Error("record は記録の UUID で渡してください");
+        if (input.subject !== undefined && (typeof input.subject !== "string" || !input.subject.trim())) throw new Error("subject は対象の key（文字列）で渡してください");
+        const fn = await readPublished(db, functionId);
+        if (typeof fn === "string") return { ok: false, error: fn };
+        const result = subjectHistory(fn.definition, await readAllRows(db, functionId), (input.subject as string | undefined)?.trim(), {
+          id: typeof input.record === "string" ? input.record.trim() : undefined, value: input.value,
+        });
+        if ("error" in result) return { ok: false, error: result.error };
+        return { ok: true, data: result, meta: { rows: result.history.length } };
       }
       case "ingestSustainmentRecords": {
         const functionId = uuidArg(input.functionId, "functionId");
