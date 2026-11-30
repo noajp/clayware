@@ -281,7 +281,7 @@ describe('the ledger’s tools (S001)', () => {
 });
 
 describe('the ledger on the entries', () => {
-  const names = ['listSustainmentRecords', 'getSustainmentRecordHistory', 'ingestSustainmentRecords', 'assertSustainmentRecord',
+  const names = ['listSustainmentRecords', 'getSustainmentRecordHistory', 'checkSustainmentConfirmation', 'ingestSustainmentRecords', 'assertSustainmentRecord',
     'confirmSustainmentRecord', 'reverseSustainmentRecord', 'correctSustainmentRecord'];
 
   it('is in the catalog under sustainment: reads everywhere, writes from the panel and outside', () => {

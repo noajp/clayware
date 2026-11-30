@@ -55,11 +55,23 @@ export function useSustainmentRecords(functionId: string | null, enabled = true)
     meta: { silent: true },
     mutationFn: async ({ action, id, note }: { action: 'confirm' | 'reverse'; id: string; note?: string }) => {
       if (!functionId) throw new Error('No function is open.');
-      const record: Record<string, string> = { action, target_id: id, source: 'person' };
+      const record: Record<string, unknown> = { action, target_id: id, source: 'person' };
       if (note?.trim()) record.note = note.trim();
-      const { error } = await supabase.rpc('append_sustainment_records', {
+      const append = () => supabase.rpc('append_sustainment_records', {
         p_function_id: functionId, p_records: [record] as unknown as Json, p_agent: 'Clayware',
       });
+      let { error } = await append();
+      // A type whose rules hold its confirmations: the claim's rules are
+      // worked out again on the server against the ledger as it stands
+      // (clayware-api checkSustainmentConfirmation), and the confirmation
+      // carries what came out, which the database checks against its own
+      // ledger. A record that came in between makes it check once more.
+      for (let attempt = 0; error && action === 'confirm' && NOT_RECHECKED.test(error.message ?? '') && attempt < 3; attempt++) {
+        const check = await confirmationCheck(id);
+        if (!check.confirmable) throw new Error(`The claim breaks a rule that holds its confirmation. ${check.why ?? ''}`.trim());
+        record.evidence = check.evidence;
+        ({ error } = await append());
+      }
       if (error) throw error;
     },
     onSettled: () => qc.invalidateQueries({ queryKey: key }),
@@ -105,6 +117,24 @@ export function useSustainmentRecords(functionId: string | null, enabled = true)
     readFile: (intake: string, file: File) => read.mutateAsync({ intake, file }),
     reading: read.isPending,
   };
+}
+
+/** The database's refusal of a confirmation not worked out again against
+ *  the ledger it goes into (…_sustainment_confirm_holds.sql). */
+const NOT_RECHECKED = /not checked against the rules that hold/;
+
+/** The server's check of a claim against the rules that hold its
+ *  confirmation, with the evidence a confirmation that passed carries. */
+async function confirmationCheck(id: string): Promise<{ confirmable: boolean; why?: string; evidence?: Record<string, unknown> }> {
+  const { data: auth } = await supabase.auth.getSession();
+  const token = auth.session?.access_token;
+  if (!token) throw new Error('Sign in again to confirm.');
+  const res = await fetch(`${supabaseProjectUrl}/functions/v1/clayware-api/sustainment-records/${id}/confirmation`, {
+    headers: { Authorization: `Bearer ${token}`, 'X-Clayware-Client': 'Clayware' },
+  });
+  const body = (await res.json().catch(() => null)) as { data?: { confirmable?: boolean; why?: string; evidence?: Record<string, unknown> }; error?: { message?: string } } | null;
+  if (!res.ok || !body?.data) throw new Error(body?.error?.message ?? `HTTP ${res.status}`);
+  return { confirmable: body.data.confirmable === true, why: body.data.why, evidence: body.data.evidence };
 }
 
 /** A request body of base64 grows by a third; the function gateway takes

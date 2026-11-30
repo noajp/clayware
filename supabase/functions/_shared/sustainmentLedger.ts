@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { errorMessage, type BoardActor, type ToolDef, type ToolResult } from "./boardTools.ts";
 import {
-  approvalOf, approvalRoute, claimReadsRecords, evaluateNorms, isMatchSide, matchProblems, projectMatches, readDefinition, referenceProblems, rulesReadRecords,
+  approvalOf, approvalRoute, claimReadsRecords, evaluateNorms, holdingRules, isMatchSide, matchProblems, projectMatches, readDefinition, referenceProblems, rulesReadRecords,
   sideProblems, totalsOf, viewRows,
   type ApprovalRoute, type ClaimProblem, type FieldDef, type FunctionDefinition, type IntakeDef, type NormContext, type NormOutcome, type TypeDef, type ViewResult,
 } from "./sustainmentDefinition.ts";
@@ -955,6 +955,70 @@ export function reevaluate(def: FunctionDefinition, rows: readonly LedgerRow[]):
   return { lookup: lookupOf(now), records, exceptions, unevaluated, settled };
 }
 
+/** A confirmation checked against the rules that hold it (blocks_confirm). */
+export interface ConfirmationCheck {
+  id: string; type: string;
+  /** The rules that hold a confirmation of this type. */
+  rules: string[];
+  /** The seq of the last record the check read (0 for an empty ledger). */
+  seq: number;
+  /** No holding rule is broken, and each could be worked out. */
+  confirmable: boolean;
+  /** The holding rules the claim breaks, as the ledger stands. */
+  broken: LedgerException[];
+  /** The holding rules that could not be worked out for it. */
+  unevaluated: Reevaluation["unevaluated"];
+  /** Why the claim could not be worked out again at all. */
+  reason?: string;
+  /** The steps it goes through, from its fields worked out again; absent
+   *  when no step of its type's approval has a condition. */
+  route?: ApprovalRoute;
+}
+
+/**
+ * Pure. A claim whose type has rules that hold its confirmation, worked
+ * out again against the ledger as it stands (reevaluate), as the
+ * confirmation is about to be made: whether it keeps those rules now, and
+ * the steps its fields now send it through. Null when nothing holds the
+ * type's confirmations. What came in since the claim (a credit note, a
+ * receipt) counts, so a claim held when it was made can be confirmed once
+ * the ledger keeps the rule, without correcting it.
+ */
+export function confirmationCheck(def: FunctionDefinition, rows: readonly LedgerRow[], id: string): ConfirmationCheck | null {
+  const target = rows.find((r) => r.id === id);
+  if (!target || target.action !== "assert" || !target.type_key) return null;
+  const rules = holdingRules(def, target.type_key);
+  if (!rules.length) return null;
+  const seq = rows.reduce((m, r) => Math.max(m, Number(r.seq) || 0), 0);
+  const base = { id, type: target.type_key, rules, seq, broken: [], unevaluated: [] };
+  const again = reevaluate(def, rows);
+  const record = again.records.find((r) => r.id === id);
+  if (!record) return { ...base, confirmable: false, reason: "その主張は打ち消されたか、言い直されています。今生きている記録を確定してください。" };
+  if (!again.settled) return { ...base, confirmable: false, reason: "規範を今の台帳で当て直しても値が定まらないため（規範どうしが埋めた項目を読み合っている）、確定を止める規範を確かめられません。" };
+  const broken = again.exceptions.filter((e) => e.id === id && rules.includes(e.rule));
+  const unevaluated = again.unevaluated.filter((u) => u.id === id && rules.includes(u.rule));
+  const route = approvalRoute(def, record.type, record.fields, { day: record.day, ...lookupAround(again.lookup, { restates: id }) });
+  return { ...base, confirmable: !broken.length && !unevaluated.length, broken, unevaluated, ...(route ? { route } : {}) };
+}
+
+/** Pure. What a confirmation that passed its check carries: the kernel
+ *  takes it only with no broken rule and a seq no older than the ledger
+ *  (…_sustainment_confirm_holds.sql), and holds the confirmation to the
+ *  steps of `route`. */
+export function recheckEvidence(c: ConfirmationCheck): { recheck: Record<string, unknown> } {
+  return { recheck: { seq: c.seq, rules: c.rules, broken: [], ...(c.route ? { route: c.route } : {}) } };
+}
+
+/** Pure. Why a check keeps a claim from being confirmed, in the tools' words. */
+export function holdText(c: ConfirmationCheck): string {
+  if (c.reason) return c.reason;
+  const lines = [
+    ...c.broken.map((b) => `- ${brokenText(b)}`),
+    ...c.unevaluated.map((u) => `- 規範「${u.rule}」（版 ${u.version}）を計算できません：${u.reason}`),
+  ];
+  return `確定を止める規範を満たすまで、この主張はだれも確定できません（今の台帳で当て直した結果）。後から入った記録で規範を満たせば、訂正なしで確定できます。\n${lines.join("\n")}`;
+}
+
 /**
  * Pure. What getSustainmentProjection returns: each match's sides with what
  * is left of each record (projectMatches), and a total grouped as asked
@@ -1045,6 +1109,16 @@ export const LEDGER_READ_TOOLS: ToolDef[] = [
     },
   },
   {
+    name: "checkSustainmentConfirmation",
+    description: "主張を、確定を止める規範（定義書の norms の blocks_confirm: true）について今の台帳で確かめる。主張の時点で埋めた項目を外し、後から入った記録（貸方票・入荷など）も数えて規範を当て直す（getSustainmentProjection の exceptions と同じ）。confirmable は止める規範に反しておらず、どれも計算できたか。broken は反した規範と版、unevaluated は計算できなかった規範と理由、route は当て直した項目で通る段階。evidence は確定の記録に付ける当て直しの結果で、確定する人の画面が確定に添えて送る（seq より後に台帳が書き換わると、器は確定を断る）。止める規範のない型は rules が空。誰がどの段階を確定できるかは、確定のときに器が確かめる。",
+    input_schema: {
+      type: "object",
+      properties: { id: { type: "string", description: "主張の UUID" } },
+      required: ["id"],
+      additionalProperties: false,
+    },
+  },
+  {
     name: "getSustainmentProjection",
     description: "台帳から出す値（射影）を返す。matches は定義書の対応（matches）ごとに、約束の側と事実の側の今生きている記録それぞれの額（whole）・対応で当てた額（matched）・残り（left）と、側ごとの残りの合計（left.commitments ＝例えば売掛の合計、left.facts ＝まだ何にも当てていない額）。打ち消された記録を指す対応は unresolved に並び、何も当てない。totalType と totalSum を渡すと、その型の今生きている記録を totalBy の項目で束ねて合計する（例：totalType=invoice・totalSum=withholding・totalBy=client,issued_on.year）。totalSum は金額・数量・数の項目か \"$left\"（対応の側としての残り）。totalBy の項目は、参照なら指す記録の id で束ね、client.name のように指す記録の項目へ進める。日付は .year / .month で年・月に束ねる。asOf（yyyy-MM-dd）を渡すと、その日の終わり（UTC）までに記録したものだけで計算する（その時点で台帳が言っていたこと）。view（定義書の views[].key）を渡すと、その型の今生きている記録のうち where が真のものを、列の式で計算して rows に返す（sums は金額・数量・数の列の合計、where を計算できない記録は undecided に理由つき）。式の as_of は day（yyyy-MM-dd。省略時は asOf、なければ今日）、stage は claim / confirmed。exceptions: true を渡すと、今生きている記録の規範を今の台帳で当て直し、反した規範を記録ごとに規範と版つきで exceptions に返す（計算できなかった規範は unevaluated）。view と exceptions では、主張の時点で規範が埋めた項目を外して当て直す（その記録の日の版で、同じ型のほかの今生きている記録を、後から入ったものも含めて数える）ので、後から入った記録（貸方票・入荷など）で値と判定が変わる。累計の規範（自分 + ほかの合計 ≤ 上限）は今の合計で判定するので、合計が上限を超えていればその合計に入る記録がすべて反する。主張の時点の判定は記録の evidence に残る。当て直せるのは今生きている記録が 1,500 件までの台帳。",
     input_schema: {
@@ -1103,7 +1177,7 @@ export const LEDGER_WRITE_TOOLS: ToolDef[] = [
   },
   {
     name: "confirmSustainmentRecord",
-    description: "主張を確定する。確定は新しい記録として足され、誰の権限で・いつ・どの道具で（AI として）したかを持つ。型に確認の流れ（定義書の approvals）があれば、その主張が通る段階（条件 when のある段階は、主張の時点の項目で決まり evidence.route に残る）のうち次の段階を確定する。段階で断られたときは、通る段階と条件の結果も返す。AI が確定できるのは ai: true の段階で、接続した本人がその段階を確定できる人のときだけ。主張が規範どおりで確信があるときに使う。それ以外の段階は確定する人の Inbox に確認待ちが出ているので、その人が画面で確定する。打ち消された主張と、確定済みの主張は確定できない。",
+    description: "主張を確定する。確定は新しい記録として足され、誰の権限で・いつ・どの道具で（AI として）したかを持つ。型に確認の流れ（定義書の approvals）があれば、その主張が通る段階（条件 when のある段階は、主張の時点の項目で決まり evidence.route に残る）のうち次の段階を確定する。段階で断られたときは、通る段階と条件の結果も返す。AI が確定できるのは ai: true の段階で、接続した本人がその段階を確定できる人のときだけ。主張が規範どおりで確信があるときに使う。それ以外の段階は確定する人の Inbox に確認待ちが出ているので、その人が画面で確定する。打ち消された主張と、確定済みの主張は確定できない。型に確定を止める規範（blocks_confirm）があれば、確定のときにその主張の規範を今の台帳で当て直し（checkSustainmentConfirmation と同じ）、止める規範に反していれば、人でも AI でも、どの段階でも、反した規範と版を返して断る。後から入った記録で規範を満たせば、訂正なしで確定できる。そのとき通る段階は、当て直した項目で決め直す。",
     input_schema: {
       type: "object",
       properties: { id: { type: "string", description: "主張の UUID" }, note: { type: "string", description: "確定の根拠" } },
@@ -1161,6 +1235,8 @@ export function ledgerRefusal(message: string, code?: string): string {
     [/is a draft/, "機能が下書きです。台帳に入れられるのは公開済みの機能だけです。"],
     [/has been reversed/, "その主張は打ち消されています。"],
     [/already confirmed/, "その主張はすでに確定しています。"],
+    [/breaks a rule that holds its confirmation/, "確定を止める規範を満たすまで、この主張はだれも確定できません。"],
+    [/not checked against the rules that hold/, "確定を止める規範を、今の台帳で当て直してから確定してください（当て直した後に台帳が書き換わりました）。"],
     ...STEP_REFUSAL_TEXT,
     [/not a claim of this function/, "対象が、この機能の主張（assert）ではありません。"],
     [/not in the published definition/, "型が、公開済みの定義書にありません。"],
@@ -1313,6 +1389,22 @@ async function runLedgerToolOnce(db: SupabaseClient, name: string, input: Record
         const history = historyOf(await readAllRows(db, row.function_id), row.id);
         return { ok: true, data: history, meta: { rows: history.length } };
       }
+      case "checkSustainmentConfirmation": {
+        const row = await readRow(db, uuidArg(input.id, "id"));
+        if (!row) return { ok: false, error: NOT_FOUND };
+        if (row.action !== "assert" || !row.type_key) return { ok: false, error: ledgerRefusal("not a claim of this function") };
+        const fn = await readPublished(db, row.function_id);
+        if (typeof fn === "string") return { ok: false, error: fn };
+        const check = confirmationCheck(fn.definition, await readAllRows(db, row.function_id), row.id);
+        if (!check) return { ok: true, data: { id: row.id, type: row.type_key, rules: [], confirmable: true } };
+        return {
+          ok: true,
+          data: {
+            ...check, ...(check.confirmable ? { evidence: recheckEvidence(check) } : { why: holdText(check) }),
+            ...(check.route ? { routeText: routeText({ route: check.route }) } : {}),
+          },
+        };
+      }
       case "ingestSustainmentRecords": {
         const functionId = uuidArg(input.functionId, "functionId");
         if (typeof input.intake !== "string" || !input.intake.trim()) throw new Error("intake（取り込み口の key）を渡してください");
@@ -1374,13 +1466,26 @@ async function runLedgerToolOnce(db: SupabaseClient, name: string, input: Record
         const target = await readRow(db, uuidArg(input.id, "id"));
         if (!target) return { ok: false, error: NOT_FOUND };
         const note = noteArg(input.note);
+        const confirming = name === "confirmSustainmentRecord";
+        // Rules that hold the type's confirmations are worked out again
+        // against the ledger as it stands, and the confirmation carries
+        // what came out, checked against no newer ledger than it read.
+        let check: ConfirmationCheck | null = null;
+        if (confirming && target.action === "assert" && target.type_key) {
+          const fn = await readPublished(db, target.function_id);
+          if (typeof fn === "string") return { ok: false, error: fn };
+          if (holdingRules(fn.definition, target.type_key).length) {
+            check = confirmationCheck(fn.definition, await readAllRows(db, target.function_id), target.id);
+            if (check && !check.confirmable) return { ok: false, error: holdText(check) };
+          }
+        }
         const done = await appendRecords(db, target.function_id, [{
-          action: name === "confirmSustainmentRecord" ? "confirm" : "reverse", source: AS_AI, target_id: target.id,
-          ...(note ? { note } : {}),
-        }], actor);
+          action: confirming ? "confirm" : "reverse", source: AS_AI, target_id: target.id,
+          ...(note ? { note } : {}), ...(check ? { evidence: recheckEvidence(check) } : {}),
+        }], actor, check?.seq);
         // A step refused: say which steps this claim goes through, and why.
-        if (done.ok || name !== "confirmSustainmentRecord" || !STEP_REFUSALS.includes(done.error)) return done;
-        const route = routeText(target.evidence);
+        if (done.ok || !confirming || !STEP_REFUSALS.includes(done.error)) return done;
+        const route = routeText(check?.route ? { route: check.route } : target.evidence);
         return route ? { ok: false, error: `${done.error}\n${route}` } : done;
       }
       case "correctSustainmentRecord": {
