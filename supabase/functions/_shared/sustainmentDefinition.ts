@@ -202,6 +202,12 @@ export interface IntakeTrigger {
 /** Who may confirm a step, besides named Workers: the Space's owners, or
  *  any member of it. */
 const APPROVAL_ROLES = ['owner', 'member'] as const;
+/** Who may not confirm a step even when the step names them: the person
+ *  who stated the claim being confirmed (`claimant`: whoever recorded it,
+ *  or the person Clay or an intake recorded it for; a proposed correction's
+ *  claimant is whoever proposed it). Separating who states from who
+ *  approves is the company's choice; the kernel keeps only the shape. */
+export const STEP_NOT_BY = ['claimant'] as const;
 /** A claim goes through at most this many steps. */
 const MAX_APPROVAL_STEPS = 8;
 const WORKER_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -225,6 +231,9 @@ export interface ApprovalStep {
    *  vessel keeps only the shape (approvalRoute). Besides those names it
    *  reads STEP_NAMES. */
   when?: string;
+  /** Who of STEP_NOT_BY may not confirm the step, though it names them:
+   *  the ledger refuses their confirmation and does not ask them. */
+  not_by?: string[];
 }
 
 /** The names a step's condition (`when`) has besides the type's fields, the
@@ -560,6 +569,12 @@ function readApproval(row: Record<string, unknown>, key: string): ApprovalDef {
       // Only a plain true lets Clay confirm; anything else leaves it to people.
       ai: step.ai === true ? true : undefined,
       when: text(step.when),
+      // As written, since the ledger matches the words exactly: anything but
+      // a list of words reads as entries the check reports, instead of the
+      // step quietly letting the claimant confirm.
+      not_by: step.not_by === undefined ? undefined
+        : Array.isArray(step.not_by) ? step.not_by.map((v) => (typeof v === 'string' ? v : JSON.stringify(v)))
+        : [JSON.stringify(step.not_by)],
     }));
   }
   return optional({ key, label: text(row.label), type: text(row.type) ?? '', steps });
@@ -1022,6 +1037,14 @@ export function definitionErrors(def: FunctionDefinition): DefinitionGap[] {
       }
       for (const worker of step.workers ?? []) {
         if (!WORKER_ID.test(worker)) add('Step {step} of approval “{approval}” names “{worker}”, which is not a Worker id.', { ...values, worker });
+      }
+      for (const who of step.not_by ?? []) {
+        if (!(STEP_NOT_BY as readonly string[]).includes(who)) add('Step {step} of approval “{approval}” keeps “{who}” from confirming it, which is not claimant.', { ...values, who });
+      }
+      // A claim that one person stated would wait at the step with nobody
+      // left to confirm it, and nobody asked.
+      if (step.not_by?.includes('claimant') && step.role === undefined && new Set(step.workers).size === 1) {
+        add('Step {step} of approval “{approval}” keeps the claimant out but names only one person, so a claim they state could never be confirmed; name more people or a role.', values);
       }
       if (step.when !== undefined) {
         // Checked as a rule on the type is: its syntax, and that each name
