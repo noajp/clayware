@@ -93,3 +93,18 @@ export function missingConnectorNames(
 ): string[] {
   return connectorNeeds(names, rows).map((n) => n.name);
 }
+
+/**
+ * Pure. Whether a connection answers to one of the names a
+ * definition's connectors section names — by the name the Space
+ * gave the row, its preset's id, or its preset's display name,
+ * folded the one way connector names fold (foldConnectorName). THE
+ * matching rule, shared on purpose (#7): run-agent's assembly
+ * offers by it and B10's scope derivation (chainScope.ts) derives
+ * by it, so what is offered and what a chain may touch are computed
+ * from the same names and cannot drift apart.
+ */
+export function connectorMatches(row: { name: string; preset?: string | null }, wantedNames: readonly string[]): boolean {
+  const aliases = [row.name, row.preset ?? "", CONNECTOR_PRESET_NAMES[row.preset ?? ""] ?? ""].filter(Boolean);
+  return wantedNames.some((wanted) => aliases.some((alias) => foldConnectorName(alias) === foldConnectorName(wanted)));
+}

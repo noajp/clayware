@@ -10,6 +10,7 @@ const auto = await import(/* @vite-ignore */ SHARED + 'automationTools.ts') as u
   checkedSchedule: (cron: unknown, tz: string, now: Date) => { cron: string; next: Date; reads: string } | { error: string };
   validTimeZone: (raw: unknown) => string | null;
   workflowOf: (steps: string, connectors: string[]) => string;
+  connectorWarnings: (names: string[], rows: { name: string; preset?: string | null; enabled?: boolean | null; last_test?: { ok?: boolean; code?: string } | null }[]) => string[];
 };
 const def = await import(/* @vite-ignore */ SHARED + 'definition.ts') as unknown as {
   parseDefinition: (body: string) => { sections: { procedure: string }; connectors: string[] };
@@ -32,7 +33,9 @@ describe('checkedSchedule', () => {
   it('refuses an unreadable cron, an empty one, and one tighter than 15 minutes', () => {
     expect(auto.checkedSchedule('every monday', 'Asia/Tokyo', now)).toHaveProperty('error');
     expect(auto.checkedSchedule('', 'Asia/Tokyo', now)).toHaveProperty('error');
-    expect(auto.checkedSchedule('*/5 * * * *', 'Asia/Tokyo', now)).toHaveProperty('error');
+    const tight = auto.checkedSchedule('*/5 * * * *', 'Asia/Tokyo', now) as { error: string };
+    // The refusal tells the model to ask, not to make a 15-minute one in its place.
+    expect(tight.error).toContain('人に聞いて');
     expect(auto.checkedSchedule('*/15 * * * *', 'Asia/Tokyo', now)).not.toHaveProperty('error');
   });
 });
@@ -81,5 +84,31 @@ describe('editing the steps on the screen keeps the connectors', () => {
     expect(def.parseDefinition(kept).connectors).toEqual(['Gmail']);
     expect(def.parseDefinition(kept).sections.procedure).toContain('受信を読む');
     expect(wg.workflowKeepingSections(g, '')).toBe(wg.workflowFromGraph(g));
+  });
+});
+
+describe('a schedule is told when its connectors cannot work', () => {
+  const gmail = { name: 'Gmail', preset: 'gmail', enabled: true, last_test: { ok: false, code: 'auth_failed' } };
+  it('flags an expired sign-in, a missing connection, and a turned-off one', () => {
+    const out = auto.connectorWarnings(['Gmail', 'Slack', 'Drive'], [gmail, { name: 'Drive', enabled: false, last_test: { ok: true } }]);
+    expect(out).toHaveLength(3);
+    expect(out[0]).toContain('サインインが切れています（auth_failed）');
+    expect(out[1]).toContain('「Slack」はこの Space に接続されていません');
+    expect(out[2]).toContain('無効');
+  });
+  it('says nothing for a working connection, matched by name the way a run matches it', () => {
+    expect(auto.connectorWarnings(['gmail'], [{ ...gmail, last_test: { ok: true, code: 'connected' } }])).toEqual([]);
+    expect(auto.connectorWarnings([], [gmail])).toEqual([]);
+    // One working row of two with the name is enough for the run.
+    expect(auto.connectorWarnings(['Gmail'], [gmail, { name: 'Gmail', last_test: { ok: true } }])).toEqual([]);
+  });
+  it('checks the names a firing reads back from the steps, not the raw ones', () => {
+    const live = [{ ...gmail, last_test: { ok: true } }];
+    // A note on the name is cut off when the workflow is read, as at firing.
+    const named = def.parseDefinition(auto.workflowOf('受信箱を見る', ['Gmail（読み取り）'])).connectors;
+    expect(auto.connectorWarnings(named, live)).toEqual([]);
+    // A connectors section written inside the steps limits the firing too.
+    const inSteps = def.parseDefinition(auto.workflowOf('受信箱を見る\n\n## 使うコネクタ\n- Slack', [])).connectors;
+    expect(auto.connectorWarnings(inSteps, live)[0]).toContain('「Slack」はこの Space に接続されていません');
   });
 });
