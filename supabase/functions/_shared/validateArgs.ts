@@ -8,7 +8,9 @@
 // entries drift apart on what a valid call is.
 //
 // The subset is deliberately the mechanical core of JSON Schema —
-// type, required, enum, pattern, minimum/maximum, properties, items —
+// type, required, enum, pattern, minimum/maximum, properties, items,
+// and additionalProperties (only the `false` form: a key the schema
+// does not declare is a problem, never silently dropped) —
 // and nothing that needs judgement: no conditionals, no composition.
 // A schema using more than the subset is checked for the subset it
 // declares; unknown keywords are ignored, never guessed at.
@@ -24,6 +26,7 @@ type Schema = {
   maximum?: number;
   properties?: Record<string, Schema>;
   items?: Schema;
+  additionalProperties?: boolean;
 };
 
 function typeOf(v: unknown): string {
@@ -72,6 +75,21 @@ function checkObject(path: string, schema: Schema, obj: Record<string, unknown>,
   for (const [key, propSchema] of Object.entries(schema.properties ?? {})) {
     if (obj[key] === undefined) continue;
     checkValue(path ? `${path}.${key}` : key, propSchema, obj[key], problems);
+  }
+  // A schema that closes its shape (additionalProperties: false) means
+  // it: an undeclared key is refused here, with the declared keys named,
+  // instead of reaching an executor that would drop it without a word —
+  // the drop is how a call carrying its payload under a wrong key (the
+  // read-back shape `definition: {...}` on the flat Sustainment writes)
+  // used to "succeed" with its content missing, or fail as an unclassed
+  // empty patch (DEF-P1-001).
+  if (schema.additionalProperties === false && schema.properties) {
+    const declared = Object.keys(schema.properties);
+    for (const key of Object.keys(obj)) {
+      if (!(key in schema.properties)) {
+        problems.push(`${path ? `${path}.` : ""}${key}: この引数はありません（使える引数: ${declared.join(", ")}）`);
+      }
+    }
   }
 }
 
