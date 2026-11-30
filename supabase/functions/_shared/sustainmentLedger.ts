@@ -866,6 +866,9 @@ export function applyRules(def: FunctionDefinition, type: TypeDef, fields: Recor
 /** One allocation as a claim's evidence keeps it: the lines, each with what
  *  the rules of the lines' type made of it. */
 export interface StoredAllocation extends Omit<Allocated, "lines"> {
+  /** What the record it splits was worked out from (its `norms.read`) and
+   *  what working out the lines read, kept once for every line (allocateClaim). */
+  read?: ReadRule[];
   lines: { fields: Record<string, unknown>; norms?: RulesEvidence }[];
 }
 
@@ -887,10 +890,12 @@ export type GivenLines = Record<string, Record<string, unknown>[]>;
  * breaking a refusing rule and a line's reference that does not fit come
  * back as problems, and then nothing is taken in.
  *
- * A line is a part of the record it splits, so its evidence's `norms.read`
- * keeps what the record was worked out from (`read`, the record's own
- * `norms.read`) with what working out the lines and the line's own rules
- * read: each line can tell which versions of the values it came from.
+ * A line is a part of the record it splits, so it was worked out from the
+ * versions the record was (`read`, the record's own `norms.read`) and those
+ * working out the lines read. They are the same for every line, so the
+ * allocation keeps them once (`read`), each line only what its own rules
+ * read, and allocatedViews gives each line both: a schedule of many lines
+ * stays within what a record's evidence may hold.
  */
 export function allocateClaim(
   def: FunctionDefinition, type: TypeDef, fields: Record<string, unknown>, day: string, lookup: Lookup = {}, given: GivenLines = {},
@@ -930,18 +935,18 @@ export function allocateClaim(
       const kept = { ...ruled.fields };
       if (a.ref) delete kept[a.ref];
       lines[i] = kept;
-      const lineRead = mergeReads(read, out.allocated.read, ruled.norms?.read);
-      const norms: RulesEvidence | undefined = ruled.norms
-        ? { ...ruled.norms, ...(lineRead.length ? { read: lineRead } : {}) }
-        : lineRead.length ? { day, derived: [], kept: [], broken: [], unevaluated: [], read: lineRead } : undefined;
-      stored.push({ fields: kept, ...(norms ? { norms } : {}) });
+      stored.push({ fields: kept, ...(ruled.norms ? { norms: ruled.norms } : {}) });
     });
     // The rules of the lines' type may fill the part itself; what they leave must still add up.
     if (!allocationAddsUp(def, a, fields, stored.map((l) => l.fields))) {
       problems.push(`${name}で分けた行の額が、元の記録の「${a.amount}」と合いません（行の規範が額を変えています）`);
       continue;
     }
-    allocations.push({ ...out.allocated, lines: stored });
+    const kept: StoredAllocation = { ...out.allocated, lines: stored };
+    const shared = mergeReads(read, out.allocated.read);
+    if (shared.length) kept.read = shared;
+    else delete kept.read;
+    allocations.push(kept);
   }
   return { allocations, problems };
 }
@@ -1032,11 +1037,20 @@ export function allocatedViews(def: FunctionDefinition, views: readonly ClaimVie
       if (!a || !Array.isArray(raw.lines)) continue;
       const lines = raw.lines.map((l) => (l && typeof l.fields === "object" && l.fields ? l.fields : {}));
       if (!allocationAddsUp(def, a, v.fields, lines)) continue;
+      const shared = Array.isArray(raw.read) ? raw.read : [];
+      // A line with no rules of its own reads its day as reevaluate would without norms.
+      const day = (v.evidence as { norms?: { day?: unknown } } | null)?.norms?.day;
+      const lineDay = typeof day === "string" ? day : v.occurredOn ?? v.recordedAt.slice(0, 10);
       raw.lines.forEach((l, i) => {
         const id = lineId(v.id, a.key, i + 1);
+        const own = l?.norms?.read;
+        const read = mergeReads(shared, Array.isArray(own) ? own : []);
+        const norms: RulesEvidence | undefined = l?.norms
+          ? { ...l.norms, ...(read.length ? { read } : {}) }
+          : read.length ? { day: lineDay, derived: [], kept: [], broken: [], unevaluated: [], read } : undefined;
         out.push({
           ...v, id, type: a.to, kind: null, fields: { ...lines[i], ...(a.ref ? { [a.ref]: v.id } : {}) },
-          evidence: l?.norms ? { norms: l.norms } : null, restates: null, restatedBy: [],
+          evidence: norms ? { norms } : null, restates: null, restatedBy: [],
           allocatedFrom: { id: v.id, allocation: a.key, line: i + 1 },
         });
       });
@@ -1813,7 +1827,7 @@ const ALLOCATIONS_INPUT = {
 export const LEDGER_READ_TOOLS: ToolDef[] = [
   {
     name: "listSustainmentRecords",
-    description: "公開済みの機能の台帳から、主張（assert）を記録した順に返す。各記録は stage（claim＝主張のまま / confirmed＝確定 / reversed＝打ち消し）、確定・打ち消しを誰がいつ何でしたか、言い直した記録（restates / restatedBy）、current（打ち消されておらず、生きている言い直しもない）、proposes（確定済みの記録の訂正の提案が確定を待っている間、その元の記録の id。提案は確定するまで current ではなく、元の記録が current のまま）を持つ。規範を当てた記録は evidence.norms に、使った版の日（day）、規範で埋めた項目（derived）、守った規範（kept）、反した規範（broken：規範の値と渡された値）、計算できなかった規範（unevaluated：理由）、規範の式が読んだ値の規範とその日の版（read：利率・割合など。版が改まった後でも、どの版で計算したかが分かる）を持つ。配分の行は evidence.allocations の各行の norms に、元の記録の read と、行を分けた式と行の規範が読んだ値の規範を持つ。counts は段階ごとの件数。",
+    description: "公開済みの機能の台帳から、主張（assert）を記録した順に返す。各記録は stage（claim＝主張のまま / confirmed＝確定 / reversed＝打ち消し）、確定・打ち消しを誰がいつ何でしたか、言い直した記録（restates / restatedBy）、current（打ち消されておらず、生きている言い直しもない）、proposes（確定済みの記録の訂正の提案が確定を待っている間、その元の記録の id。提案は確定するまで current ではなく、元の記録が current のまま）を持つ。規範を当てた記録は evidence.norms に、使った版の日（day）、規範で埋めた項目（derived）、守った規範（kept）、反した規範（broken：規範の値と渡された値）、計算できなかった規範（unevaluated：理由）、規範の式が読んだ値の規範とその日の版（read：利率・割合など。版が改まった後でも、どの版で計算したかが分かる）を持つ。配分は evidence.allocations の各配分の read に、元の記録の read と行を分けた式が読んだ値の規範を一度だけ持ち、各行の norms.read は行の規範が読んだものだけを持つ（行を記録として読むと、その二つを合わせた read になる）。counts は段階ごとの件数。",
     input_schema: {
       type: "object",
       properties: {

@@ -63,14 +63,22 @@ describe('the versions of the values a rule read', () => {
     expect(bia.norms.read).toEqual([{ rule: 'bia_count', version: 1 }, { rule: 'bia_rate', version: 1 }]);
   });
 
-  it('keeps on each line of a split the versions the record it splits was worked out from', () => {
+  it('keeps once on a split the versions the record it splits was worked out from, and reads them back on each line', () => {
     const fields = { loan_no: 'L-1003', product: 'KIK', date: '2026-10-15', principal: KES('22000') };
     const ruled = ledger.applyRules(def, typeOf('disbursement'), fields, '2026-10-15');
     const split = ledger.allocateClaim(def, typeOf('disbursement'), ruled.fields, '2026-10-15', {}, {}, ruled.norms.read);
     expect(split.problems).toEqual([]);
-    const lines = split.allocations[0].lines;
+    const [allocation] = split.allocations;
+    expect(allocation.read).toEqual([{ rule: 'kik_rate', version: 1 }]);
+    // Not copied onto every line: a long schedule stays within what evidence may hold.
+    for (const line of allocation.lines) expect(line.norms).toBeUndefined();
+    const claim = {
+      id: '00000000-0000-4000-8000-000000000001', type: 'disbursement', kind: 'fact', fields: ruled.fields, occurredOn: '2026-10-15',
+      recordedAt: '2026-10-15T09:00:00Z', evidence: ledger.claimExtras({ ...ruled, allocations: split.allocations }).evidence,
+    };
+    const lines = ledger.allocatedViews(def, [claim]);
     expect(lines).toHaveLength(2);
-    for (const line of lines) expect(line.norms).toMatchObject({ day: '2026-10-15', read: [{ rule: 'kik_rate', version: 1 }] });
+    for (const line of lines) expect(line.evidence.norms).toMatchObject({ day: '2026-10-15', derived: [], read: [{ rule: 'kik_rate', version: 1 }] });
   });
 
   it('keeps the version of a share read by the rules of the line itself', () => {
@@ -88,7 +96,7 @@ describe('the versions of the values a rule read', () => {
     const split = ledger.allocateClaim(def, typeOf('disbursement'), ruled.fields, '2026-11-05', {}, {}, ruled.norms.read);
     const extras = ledger.claimExtras({ ...ruled, allocations: split.allocations });
     expect(extras.evidence.norms.read).toEqual([{ rule: 'kik_rate', version: 2 }]);
-    expect(extras.evidence.allocations[0].lines[1].norms.read).toEqual([{ rule: 'kik_rate', version: 2 }]);
+    expect(extras.evidence.allocations[0].read).toEqual([{ rule: 'kik_rate', version: 2 }]);
   });
 
   it('gives a view the versions its columns read on the day it is read for', () => {
