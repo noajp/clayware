@@ -628,9 +628,12 @@ const FUNCTIONS = new Set([
   // one time to another, a time some minutes or hours on, and a quantity cut
   // down to a whole number of steps.
   'minutesBetween', 'addMinutes', 'floorTo',
+  // Of a type's records (or a list of them), those confirmed: a claim
+  // nobody has approved yet is not counted (`sum(confirmed(credit).map(…))`).
+  'confirmed',
 ]);
 /** How many values a function takes, for those that take a set number. */
-const ARITY = new Map([['minutesBetween', 2], ['addMinutes', 2], ['floorTo', 2]]);
+const ARITY = new Map([['minutesBetween', 2], ['addMinutes', 2], ['floorTo', 2], ['confirmed', 1]]);
 /** Functions called on a value (`x.contains(y)`). */
 const METHODS = new Set([
   'size', 'contains', 'startsWith', 'endsWith', 'matches',
@@ -1132,7 +1135,13 @@ function checkExpr(
         report('Rule “{rule}” gives “{fn}” a plain number where it takes a length of time in min or h.', { fn: expr.fn });
       }
       if (expr.target) walk(expr.target);
-      for (const a of expr.args) walk(a);
+      const given = expr.args.map((a) => walk(a));
+      if (expr.fn === 'confirmed' && !expr.target) {
+        // What it gives is still the records of the type, so the fields read
+        // from them are checked too.
+        if (given[0]?.k === 'collection') return given[0];
+        if (given[0]?.k === 'record') report('Rule “{rule}” gives “{fn}” one record; it takes the records of a type.', { fn: expr.fn });
+      }
       return VALUE;
     }
     case 'index': {
@@ -1533,7 +1542,7 @@ type Val =
   | { t: 'qty'; d: Dec; unit: string }
   | { t: 'list'; items: Val[] }
   | { t: 'map'; entries: Map<string, Val> }
-  | { t: 'record'; type: TypeDef; fields: Record<string, unknown>; id?: string }
+  | { t: 'record'; type: TypeDef; fields: Record<string, unknown>; id?: string; stage?: string }
   | { t: 'collection'; type: TypeDef };
 
 /** Something the evaluation cannot work out, in English. */
@@ -1789,9 +1798,11 @@ export interface NormContext {
   /** The day the record is about (`yyyy-MM-dd`): each rule's version is the one in effect on it. */
   day: string;
   /** The record a reference points at, by id; null when there is none. */
-  record?: (id: string) => { type: string; id: string; fields: Record<string, unknown> } | null;
-  /** The current records of a type, for rules that read a whole type. */
-  records?: (type: string) => { id: string; fields: Record<string, unknown> }[];
+  record?: (id: string) => { type: string; id: string; fields: Record<string, unknown>; stage?: string } | null;
+  /** The current records of a type, for rules that read a whole type. Each
+   *  carries its stage (`claim` or `confirmed`) where the ledger knows it,
+   *  so `confirmed(…)` counts only those approved. */
+  records?: (type: string) => { id: string; fields: Record<string, unknown>; stage?: string }[];
 }
 
 interface Scope {
@@ -1851,7 +1862,7 @@ class Evaluator {
         if (!target) throw new Unevaluated(`“${key}” points at ${id}, a record that cannot be read.`);
         const want = this.def.types.find((t) => t.key === f.ref);
         if (!want || target.type !== want.key) throw new Unevaluated(`“${key}” points at a record of ${target.type}, not of ${f.ref ?? 'its type'}.`);
-        return { t: 'record', type: want, fields: target.fields, id: target.id };
+        return { t: 'record', type: want, fields: target.fields, id: target.id, stage: target.stage };
       }
       default:
         return typeof raw === 'string' ? raw : JSON.stringify(raw);
@@ -1886,7 +1897,7 @@ class Evaluator {
     if (isKind(v, 'collection')) {
       if (!this.ctx.records) throw new Unevaluated(`The records of ${v.type.key} cannot be read here.`);
       const type = v.type;
-      return this.ctx.records(type.key).map((r): Val => ({ t: 'record', type, fields: r.fields, id: r.id }));
+      return this.ctx.records(type.key).map((r): Val => ({ t: 'record', type, fields: r.fields, id: r.id, stage: r.stage }));
     }
     throw new Unevaluated(`${what} needs a list, not ${describe(v)}.`);
   }
@@ -1991,6 +2002,19 @@ class Evaluator {
         return this.sum(this.items(first(), '“sum”'));
       case 'count':
         return whole(this.items(first(), '“count”').length);
+      case 'confirmed': {
+        if (args.length !== 1) throw new Unevaluated('“confirmed” takes the records of a type.');
+        const list = this.items(first(), '“confirmed”');
+        return {
+          t: 'list',
+          items: list.filter((v) => {
+            if (!isKind(v, 'record')) throw new Unevaluated(`“confirmed” takes records, not ${describe(v)}.`);
+            // A record whose stage is not given is not taken for either.
+            if (v.stage === undefined) throw new Unevaluated(`Whether the records of ${v.type.key} are confirmed cannot be read here.`);
+            return v.stage === 'confirmed';
+          }),
+        };
+      }
       case 'avg': {
         const list = this.items(first(), '“avg”');
         if (!list.length) throw new Unevaluated('“avg” of nothing has no value.');
