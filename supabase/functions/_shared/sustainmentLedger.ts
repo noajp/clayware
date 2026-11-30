@@ -435,12 +435,16 @@ export function intakeChanges(
     const given: Record<string, unknown> = Object.fromEntries(read.map((k) => [k, rec.fields?.[k] ?? null]));
     const fields = Object.fromEntries(Object.entries(correctedFields(standingRow, given)).filter(([, v]) => v !== null && v !== undefined));
     const note = opts.note ?? rec.note;
+    // A split someone gave the standing record by hand goes with the row's
+    // new values (ruleIntake splits it the same way, or refuses).
+    const byHand = keptByHand(standingRow.evidence);
     out.push(
       // Marked as a correction's: the new claim waits in the approval in turn.
       { action: "reverse", source: AS_AI, target_id: standing.id, evidence: { corrects: true, intake: { key: intake.key, row_key: rowKey } }, ...(note ? { note } : {}) },
       {
         action: "assert", source: "intake", type_key: type.key, fields, target_id: standing.id,
         intake_key: intake.key, row_key: rowKey, occurred_on: rec.occurred_on ?? null, ...(note ? { note } : {}),
+        ...(byHand.length ? { evidence: { allocations: byHand } } : {}),
       },
     );
   });
@@ -623,19 +627,28 @@ export function ledgerLookup(rows: readonly LedgerRow[], def?: FunctionDefinitio
   const claims = claimViews(rows);
   const views = def ? [...claims, ...allocatedViews(def, claims)] : claims;
   const byId = new Map(views.map((v) => [v.id, v]));
+  const record: NonNullable<Lookup["record"]> = (id) => {
+    // A line of a record since corrected is read as the same line of the
+    // record now standing (the same place in the same allocation).
+    const split = def ? splitOf(id) : null;
+    if (split && !byId.get(id)?.current) {
+      const standing = record(split.id);
+      const line = standing ? byId.get(lineId(standing.id, split.allocation, split.line)) : undefined;
+      return line?.current && line.type ? { type: line.type, id: line.id, fields: line.fields, stage: line.stage } : null;
+    }
+    const queue = [byId.get(id)];
+    const seen = new Set<string>();
+    while (queue.length) {
+      const v = queue.shift();
+      if (!v || seen.has(v.id)) continue;
+      seen.add(v.id);
+      if (v.current && v.type) return { type: v.type, id: v.id, fields: v.fields, stage: v.stage };
+      for (const next of v.restatedBy) queue.push(byId.get(next));
+    }
+    return null;
+  };
   return {
-    record: (id) => {
-      const queue = [byId.get(id)];
-      const seen = new Set<string>();
-      while (queue.length) {
-        const v = queue.shift();
-        if (!v || seen.has(v.id)) continue;
-        seen.add(v.id);
-        if (v.current && v.type) return { type: v.type, id: v.id, fields: v.fields, stage: v.stage };
-        for (const next of v.restatedBy) queue.push(byId.get(next));
-      }
-      return null;
-    },
+    record,
     records: (type) => views.filter((v) => v.current && v.type === type).map((v) => ({ id: v.id, fields: v.fields, stage: v.stage })),
   };
 }
@@ -904,6 +917,32 @@ export function givenLines(def: FunctionDefinition, type: TypeDef, raw: unknown)
   return out;
 }
 
+/** Pure. The allocations a record's evidence keeps that someone gave by hand. */
+export function keptByHand(evidence: Record<string, unknown> | null | undefined): StoredAllocation[] {
+  const kept = (evidence as { allocations?: unknown } | null | undefined)?.allocations;
+  return Array.isArray(kept) ? (kept as StoredAllocation[]).filter((a) => a?.given === true && Array.isArray(a.lines)) : [];
+}
+
+/**
+ * Pure. A record's split given by hand (keptByHand), as lines to split a
+ * record restating it the same way: each line's fields without the
+ * reference and what the lines' rules filled (worked out again, as a
+ * correction's own fields are), and without the parts worked out from
+ * shares (worked out again from the new whole).
+ */
+export function handSplit(def: FunctionDefinition, type: TypeDef, evidence: Record<string, unknown> | null | undefined): GivenLines {
+  const out: GivenLines = {};
+  for (const a of keptByHand(evidence)) {
+    const allocation = allocationsOf(def, type.key).find((x) => x.key === a.key);
+    if (!allocation) continue;
+    out[a.key] = a.lines.map((l) => {
+      const derived = new Set((l?.norms?.derived ?? []).map((d) => d.field));
+      return Object.fromEntries(Object.entries(l?.fields ?? {}).filter(([k]) => k !== allocation.ref && !derived.has(k) && !(a.shared && k === allocation.into)));
+    });
+  }
+  return out;
+}
+
 /** Where a line read back from a claim's allocations comes from. */
 export interface AllocatedFrom { id: string; allocation: string; line: number }
 
@@ -1101,13 +1140,17 @@ export function ruleIntake(def: FunctionDefinition, records: NewRecord[], lookup
       rec.route = ruled.route.steps;
       rec.evidence = { ...(rec.evidence ?? {}), route: ruled.route };
     }
-    // The row split into its lines, from the fields as the rules filled them.
-    const split = allocateClaim(def, type, ruled.fields, recordDay(rec.occurred_on, now), around(`row:${i + 1}`, rec.target_id));
+    // The row split into its lines, from the fields as the rules filled them;
+    // a row restating a record someone split by hand is split as they gave it.
+    const split = allocateClaim(def, type, ruled.fields, recordDay(rec.occurred_on, now), around(`row:${i + 1}`, rec.target_id), handSplit(def, type, rec.evidence));
     for (const p of split.problems) refused.push(`取り込んだ ${i + 1} 件目：${p}`);
+    const evidence = { ...(rec.evidence ?? {}) };
+    const carried = "allocations" in evidence;
+    delete evidence.allocations;
     if (split.allocations.length) {
       rec.fields = ruled.fields;
-      rec.evidence = { ...(rec.evidence ?? {}), allocations: split.allocations };
-    }
+      rec.evidence = { ...evidence, allocations: split.allocations };
+    } else if (carried) rec.evidence = evidence;
     if (!ruled.norms) continue;
     any = true;
     for (const o of ruled.refused) refused.push(`取り込んだ ${i + 1} 件目：${brokenText(o)}`);
@@ -2160,17 +2203,8 @@ async function runLedgerToolOnce(db: SupabaseClient, name: string, input: Record
           throw new Error("fields は項目の key → 値のオブジェクトで渡してください");
         }
         const given = (input.fields ?? {}) as Record<string, unknown>;
-        const lines = givenLines(fn.definition, type, input.allocations);
         // A split someone gave by hand stays as they gave it until a correction gives it again.
-        const kept = (target.evidence as { allocations?: StoredAllocation[] } | null)?.allocations;
-        for (const a of Array.isArray(kept) ? kept : []) {
-          if (a?.given && Array.isArray(a.lines) && !(a.key in lines) && allocationsOf(fn.definition, type.key).some((x) => x.key === a.key)) {
-            const ref = fn.definition.allocations.find((x) => x.key === a.key)?.ref;
-            const derived = (l: StoredAllocation["lines"][number]) => new Set((l.norms?.derived ?? []).map((d) => d.field));
-            // What the lines' rules filled is worked out again, as a correction's own fields are.
-            lines[a.key] = a.lines.map((l) => Object.fromEntries(Object.entries(l.fields ?? {}).filter(([k]) => k !== ref && !derived(l).has(k))));
-          }
-        }
+        const lines = { ...handSplit(fn.definition, type, target.evidence), ...givenLines(fn.definition, type, input.allocations) };
         const occurred = dayArg(input.occurredOn, "occurredOn");
         if (!Object.keys(given).length && occurred === undefined && input.allocations === undefined) {
           return { ok: false, error: "直す fields・occurredOn・allocations のどれかを渡してください" };

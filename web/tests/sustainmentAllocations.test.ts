@@ -217,6 +217,56 @@ describe('changing how a record is split', () => {
     expect(linesOf([forged])).toEqual([]);
   });
 
+  it('keeps a split given by hand when the source sends the row again, changed', () => {
+    const restating = defs.readDefinition({ ...raw, intakes: [{ ...raw.intakes[0], on_change: 'restate' }] });
+    const read = ledger.intakeRecords(restating, 'payroll_csv', PAYROLL.slice(1, 2), {});
+    ledger.ruleIntake(restating, read.records, ledger.ledgerLookup([], restating), new Set());
+    const original = row(read.records[0]);
+    // The treasurer splits Ruth's pay between two funds by hand.
+    const payroll = restating.types.find((t: { key: string }) => t.key === 'payroll');
+    const byHand = ledger.allocateClaim(restating, payroll, original.fields, '2026-10-28', ledger.ledgerLookup([original], restating), { pay_split: [
+      { fund: 'AL', budget_line: 'Salaries', share: '0.5', date: '2026-10-28' }, { fund: 'GEN', budget_line: 'Salaries', share: '0.5', date: '2026-10-28' },
+    ] });
+    expect(byHand.problems).toEqual([]);
+    const reversal = row({ action: 'reverse', target_id: original.id, evidence: { corrects: true } });
+    const corrected = row({ action: 'assert', type_key: 'payroll', fields: original.fields, target_id: original.id, occurred_on: '2026-10-28', evidence: { allocations: byHand.allocations } });
+    const rows = [original, reversal, corrected];
+    expect(amounts(linesOf(rows))).toEqual([['AL', '915.00'], ['GEN', '915.00']]);
+    // The payroll company sends the row again with another gross: split the same way, by the same shares.
+    const again = ledger.intakeRecords(restating, 'payroll_csv', [{ ...PAYROLL[1], 'Gross cost': '1900.00' }], {});
+    const changes = ledger.intakeChanges(restating, 'payroll_csv', again.records, rows);
+    const ruled = ledger.ruleIntake(restating, changes.records, ledger.ledgerLookup(rows, restating), new Set());
+    expect(ruled.refused).toEqual([]);
+    const restated = changes.records.find((r: Row) => r.action === 'assert') as Row;
+    const kept = (restated.evidence as { allocations: { given: boolean; lines: { fields: Row }[] }[] }).allocations[0];
+    expect(kept.given).toBe(true);
+    expect(amounts(kept.lines)).toEqual([['AL', '950.00'], ['GEN', '950.00']]);
+  });
+
+  it('rounds the parts to the places the allocation gives, whatever the whole is written with', () => {
+    const pence = defs.readDefinition({ ...raw, allocations: raw.allocations.map((a) => ({ ...a, places: 2 })) });
+    const payroll = pence.types.find((t: { key: string }) => t.key === 'payroll');
+    const out = ledger.allocateClaim(pence, payroll, { employee: 'Kemi Ashdown', month: '2026-10', paid: '2026-10-28', gross: GBP('1000.1') }, '2026-10-28');
+    expect(amounts(out.allocations[0].lines)).toEqual([['FC', '600.06'], ['AL', '400.04']]);
+    expect(defs.definitionErrors(defs.readDefinition({ ...raw, allocations: [{ ...raw.allocations[0], places: 1.5 }] })).map((g: { message: string }) => g.message))
+      .toContain('Allocation “{allocation}” rounds to {places} places; use a whole number from 0 to 12.');
+  });
+
+  it('reads a reference to a line of a corrected record as the same line of the correction', () => {
+    const original = p11();
+    const reversal = row({ action: 'reverse', target_id: original.id, evidence: { corrects: true } });
+    const corrected = row({ action: 'assert', type_key: 'purchase', fields: original.fields, target_id: original.id, occurred_on: '2026-12-09', evidence: original.evidence });
+    const found = ledger.ledgerLookup([original, reversal, corrected], def).record(`${original.id}:purchase_split:1`);
+    expect(found?.id).toBe(`${corrected.id}:purchase_split:1`);
+    expect(ledger.ledgerLookup([original, reversal], def).record(`${original.id}:purchase_split:1`)).toBeNull();
+  });
+
+  it('refuses a closing that freezes the lines without the record they are part of', () => {
+    const messages = defs.definitionErrors(defs.readDefinition({ ...raw, closings: [{ key: 'quarter', types: ['line', 'payroll'], role: 'member' }] }))
+      .map((g: { message: string }) => g.message);
+    expect(messages).toEqual(['Closing “{closing}” freezes {type}, the lines of allocation “{allocation}”; freeze {from} too, which they are part of.']);
+  });
+
   it('reads lines given in a call as the lines’ type takes them, and refuses the reference', () => {
     expect(() => ledger.givenLines(def, type(), { purchase_split: [{ fund: 'KIT', purchase: 'x' }] })).toThrow('「purchase」は元の記録を指す項目で、台帳が埋めます');
     expect(() => ledger.givenLines(def, type(), { pay_split: [{ fund: 'KIT' }] })).toThrow('配分「pay_split」は型「purchase」の配分ではありません');

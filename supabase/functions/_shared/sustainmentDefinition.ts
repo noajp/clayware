@@ -295,9 +295,13 @@ export interface AllocationDef {
   /** The money or quantity field of `to` holding each line's part. */
   into: string;
   /** A number field of `to` holding each line's part of the whole (0.6):
-   *  a line that leaves `into` out gets the whole times it, rounded to the
-   *  whole's decimal places, the last such line taking what is left. */
+   *  a line that leaves `into` out gets the whole times it, rounded to
+   *  `places`, the last such line taking what is left. */
   share?: string;
+  /** The decimal places a part worked out from a share is rounded to (2 for
+   *  pence): the company's, as the currency's smallest unit is. The places
+   *  the whole is written with when missing. */
+  places?: number;
   /** A reference field of `to` to `from`: the ledger points each line at
    *  the record it splits. */
   ref?: string;
@@ -551,7 +555,10 @@ function readAllocation(row: Record<string, unknown>, key: string): AllocationDe
   // A part that is missing is kept as an empty one, so the check reports it.
   return optional({
     key, label: text(row.label), from: text(row.from) ?? '', amount: text(row.amount) ?? '', to: text(row.to) ?? '',
-    into: text(row.into) ?? '', share: text(row.share), ref: text(row.ref), lines: text(row.lines) ?? '',
+    into: text(row.into) ?? '', share: text(row.share),
+    // Places that are not a number read as -1, which the check reports.
+    places: row.places === undefined ? undefined : typeof row.places === 'number' ? row.places : -1,
+    ref: text(row.ref), lines: text(row.lines) ?? '',
   });
 }
 
@@ -1067,6 +1074,9 @@ export function definitionErrors(def: FunctionDefinition): DefinitionGap[] {
       || (whole.type === 'quantity' && !sharesUnit(whole, part)))) {
       add('Allocation “{allocation}” splits {from}.{amount} into {to}.{into}, which are not the same kind of amount.', { ...at, from: a.from, amount: whole.key, to: a.to, into: part.key });
     }
+    if (a.places !== undefined && !(Number.isInteger(a.places) && a.places >= 0 && a.places <= 12)) {
+      add('Allocation “{allocation}” rounds to {places} places; use a whole number from 0 to 12.', { ...at, places: a.places });
+    }
     if (to && a.share !== undefined && to.fields.find((f) => f.key === a.share)?.type !== 'number') {
       add('Allocation “{allocation}” reads each line’s part of the whole from “{field}”, which is not a number field of {type}.', { ...at, field: a.share, type: to.key });
     }
@@ -1167,6 +1177,13 @@ export function definitionErrors(def: FunctionDefinition): DefinitionGap[] {
     if (!closing.types.length) add('Closing “{closing}” needs the types whose records it freezes.', at);
     for (const type of closing.types) {
       if (!types.has(type)) add('Closing “{closing}” freezes “{type}”, which is not a type.', { ...at, type });
+    }
+    // An allocation's lines are part of the record they split, and change
+    // only with it: a closing freezes them by freezing that record.
+    for (const a of def.allocations) {
+      if (closing.types.includes(a.to) && !closing.types.includes(a.from)) {
+        add('Closing “{closing}” freezes {type}, the lines of allocation “{allocation}”; freeze {from} too, which they are part of.', { ...at, type: a.to, allocation: a.key, from: a.from });
+      }
     }
     if (closing.role !== undefined && !(APPROVAL_ROLES as readonly string[]).includes(closing.role)) {
       add('Closing “{closing}” is for “{role}”, which is not owner or member.', { ...at, role: closing.role });
@@ -2712,6 +2729,8 @@ export interface Allocated {
   lines: Record<string, unknown>[];
   /** The lines were given (a correction that splits it by hand), not worked out. */
   given?: true;
+  /** The parts were worked out from the lines' shares. */
+  shared?: true;
 }
 
 export type AllocationOutcome = { ok: true; allocated: Allocated } | { ok: false; key: string; reason: string };
@@ -2738,7 +2757,7 @@ export function allocate(def: FunctionDefinition, a: AllocationDef, fields: Reco
   if (!whole) return fail(`The record has no “${a.amount}” to split.`);
   // Rounded to the places the whole is written with (2412.37 → 2), not its tidied form.
   const written = raw && typeof raw === 'object' ? String((raw as Record<string, unknown>).amount ?? '') : String(raw ?? '');
-  const places = Math.max((written.split('.')[1] ?? '').length, whole.d.s);
+  const places = a.places ?? Math.max((written.split('.')[1] ?? '').length, whole.d.s);
   const rules: Allocated['rules'] = [];
   let lines: Record<string, unknown>[];
   try {
@@ -2790,10 +2809,17 @@ export function allocate(def: FunctionDefinition, a: AllocationDef, fields: Reco
     const total = (shares as Dec[]).reduce(decAdd, ZERO);
     if (decCmp(total, { n: BIG.one, s: 0 }) !== 0) return fail(`The shares add up to ${decText(total)}, not 1.`);
     let left = whole.d;
+    // Written with the places it was rounded to (915.00, not 915).
+    const atPlaces = (d: Dec): string => {
+      if (d.s > places || places < 0) return decText(d);
+      const n = scaled(d, places);
+      const digits = (n < BIG.zero ? -n : n).toString().padStart(places + 1, '0');
+      return `${n < BIG.zero ? '-' : ''}${places ? `${digits.slice(0, -places)}.${digits.slice(-places)}` : digits}`;
+    };
     lines.forEach((l, i) => {
       const d = i === lines.length - 1 ? left : decRound(decMul(whole.d, shares[i]!), places, 'round');
       left = decAdd(left, decNeg(d));
-      l[a.into] = amountValue({ ...whole, d });
+      l[a.into] = { ...amountValue({ ...whole, d }), amount: atPlaces(d) };
     });
   }
   let sum = ZERO;
@@ -2804,7 +2830,7 @@ export function allocate(def: FunctionDefinition, a: AllocationDef, fields: Reco
     sum = decAdd(sum, part.d);
   }
   if (decCmp(sum, whole.d) !== 0) return fail(`The lines add up to ${decText(sum)}, not the whole ${decText(whole.d)}.`);
-  return { ok: true, allocated: { key: a.key, to: a.to, ...(a.ref ? { ref: a.ref } : {}), rules, lines, ...(byHand ? { given: true as const } : {}) } };
+  return { ok: true, allocated: { key: a.key, to: a.to, ...(a.ref ? { ref: a.ref } : {}), rules, lines, ...(byHand ? { given: true as const } : {}), ...(byShare.length ? { shared: true as const } : {}) } };
 }
 
 /** Pure. Whether the lines an allocation kept add up to the record's whole
