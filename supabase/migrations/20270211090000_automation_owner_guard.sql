@@ -5,9 +5,9 @@
 --     update policy checked only Space membership, so the maker of an
 --     automation could hand it to anyone in the Space (a Space owner, say)
 --     and have their own steps run as that person.
---   * a person other than the owner who changes what it does — its harness,
---     its steps, where its work lands, its Element templates — becomes its
---     owner. A Space owner may still edit any automation, but the edit then
+--   * a person other than the owner who changes what it does or what starts
+--     it — its harness, its steps, where its work lands, its Element
+--     templates, its kind, its webhook token, its Space — becomes its owner. A Space owner may still edit any automation, but the edit then
 --     runs as themselves, never as the member who made it.
 --
 -- The service role (the automations function's own bookkeeping) is not a
@@ -38,6 +38,9 @@ begin
         or new.object_id is distinct from old.object_id
         or new.title_template is distinct from old.title_template
         or new.description_template is distinct from old.description_template
+        or new.kind is distinct from old.kind
+        or new.token_hash is distinct from old.token_hash
+        or new.activity_space_id is distinct from old.activity_space_id
       ) then
         new.owner_id := auth.uid();
       end if;
