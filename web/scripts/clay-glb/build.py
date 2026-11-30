@@ -64,7 +64,9 @@ def material(name, rgb, metallic=0.0, rough=0.5, coat=0.0, coat_rough=0.05, shee
 M_PORCELAIN = material('Porcelain', (0.95, 0.95, 0.96), rough=0.22, coat=0.7, coat_rough=0.06)
 M_INK = material('Ink', (0.025, 0.025, 0.03), rough=0.32, coat=0.45, coat_rough=0.12)
 M_GOLD = material('ChampagneGold', (0.80, 0.70, 0.52), metallic=1.0, rough=0.34)
-M_VELVET = material('PlumVelvet', (0.26, 0.055, 0.15), rough=0.95, sheen=0.12, sheen_tint=(0.5, 0.26, 0.4))
+# The crown's cap is red velvet; the scepter's small crown is lapis blue, so the two read apart.
+M_VELVET = material('RedVelvet', (0.58, 0.05, 0.07), rough=1.0, sheen=0.03, sheen_tint=(0.7, 0.2, 0.22))
+M_LAPIS = material('LapisVelvet', (0.11, 0.24, 0.66), rough=0.95, sheen=0.12, sheen_tint=(0.4, 0.55, 0.92))
 M_RUBY = material('Ruby', (0.38, 0.05, 0.17), rough=0.12, coat=1.0)
 M_PEARL = material('Pearl', (0.96, 0.94, 0.90), rough=0.22, coat=1.0, coat_rough=0.04)
 
@@ -351,12 +353,12 @@ def leaf(base, direction, normal, length, width, thick):
                         lambda t: thick * math.sin(math.pi * t) ** 0.5 + 1e-4, M_GOLD, seg=10, power=2.2)
 
 
-def crown(name, R, z0, arches=8, phase=0.0, pearls=7, minor=True):
+def crown(name, R, z0, arches=8, phase=0.0, pearls=7, minor=True, velvet=None):
     """A closed royal crown, proportioned on its band radius R.
 
     Rimmed gold band set with bezelled rubies; a three-lobed fleuron at the foot of each arch;
     broad strap arches that swell outward and dip to the centre, pearled along the spine;
-    a plum velvet cap that puffs out between the arches; an orb and a cross pattée on top.
+    a velvet cap that puffs out between the arches; an orb and a cross pattée on top.
     """
     h, H = 0.40 * R, 1.15 * R
     zt = z0 + h
@@ -383,7 +385,7 @@ def crown(name, R, z0, arches=8, phase=0.0, pearls=7, minor=True):
     for j in range(rings + 1):
         r, z = bez((0.96 * R, -0.35 * h), (1.42 * R, 0.50 * H), (0.85 * R, 1.02 * H), (0.0, 0.80 * H), 1 - j / rings)
         cap_prof.append((r, zt + z))
-    parts.append(lathe(name + 'Cap', cap_prof, M_VELVET, seg=96, close_top=False, close_bottom=False,
+    parts.append(lathe(name + 'Cap', cap_prof, velvet or M_VELVET, seg=96, close_top=False, close_bottom=False,
                        radial=lambda th, i: 1 - 0.06 * math.sin(math.pi * (1 - i / rings))
                        * math.cos(arches * (th - phase))))
 
@@ -487,7 +489,7 @@ def scepter():
                        close_top=False, close_bottom=False))
     parts.append(lathe('Dish', [(0.0, L + 0.105), (0.056, L + 0.103), (0.064, L + 0.092), (0.040, L + 0.080),
                                 (0.0, L + 0.075)], M_GOLD, seg=32, close_top=False, close_bottom=False))
-    parts += crown('Mini', 0.058, L + 0.100, arches=6, pearls=4, minor=False)
+    parts += crown('Mini', 0.058, L + 0.100, arches=6, pearls=4, minor=False, velvet=M_LAPIS)
     return join('Scepter', parts)
 
 
