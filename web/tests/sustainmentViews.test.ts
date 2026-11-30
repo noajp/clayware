@@ -302,6 +302,29 @@ describe('working the rules out again', () => {
     expect(kept.records[0].fields).toEqual({ limit: '100', spent: '0', over: false });
   });
 
+  it('keeps a filled value whose rule the definition no longer has', () => {
+    const fewer = def.readDefinition({ ...d, norms: d.norms.filter((n: { key: string }) => n.key !== 'budget_spent') });
+    const rows = [row({ id: 'b', seq: 1, type_key: 'budget', fields: { limit: '100', spent: '120', over: true }, evidence: derived('spent', 'over') })];
+    expect(ledger.reevaluate(fewer, rows).records[0].fields).toEqual({ limit: '100', spent: '120', over: true });
+  });
+
+  it('reads a running total as it stands now: every record in a total over the limit breaks the rule', () => {
+    const capped = def.readDefinition({
+      intent: 'x',
+      types: [{ key: 'use', kind: 'fact', fields: [{ key: 'n', type: 'number' }] }],
+      norms: [{ key: 'cap', on: 'use', expr: 'n + sum(use.map(u, u.n)) <= 100', version: 1 }],
+    });
+    const rows = [row({ id: 'u1', seq: 1, type_key: 'use', fields: { n: '60' } }), row({ id: 'u2', seq: 2, type_key: 'use', fields: { n: '50' } })];
+    expect(ledger.reevaluate(capped, rows).exceptions.map((e: { id: string }) => e.id)).toEqual(['u1', 'u2']);
+    const credited = [...rows, row({ id: 'u3', seq: 3, type_key: 'use', fields: { n: '-10' } })];
+    expect(ledger.reevaluate(capped, credited).exceptions).toEqual([]);
+  });
+
+  it('refuses a ledger too large to work out again', () => {
+    const many = Array.from({ length: ledger.MAX_REEVALUATED + 1 }, (_, i) => row({ id: `s${i}`, seq: i + 1, type_key: 'spend', fields: { n: '1' } }));
+    expect(() => ledger.reevaluate(d, many)).toThrow(/1500 件まで/);
+  });
+
   it('leaves matches and totals as they were', () => {
     const rows = [row({ id: 's1', seq: 1, type_key: 'spend', fields: { n: '70' } })];
     expect(ledger.projectionOf(d, rows)).toEqual({ matches: [] });
