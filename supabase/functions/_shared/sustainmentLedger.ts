@@ -320,6 +320,9 @@ export interface ChangedRow {
   restatedAs?: string;
   /** With on_change restate: why the row was not corrected. */
   refused?: string;
+  /** With on_change restate, when the standing record was confirmed: the
+   *  correction went in as a proposal, and takes effect when it is confirmed. */
+  proposed?: true;
 }
 
 /** Stable JSON: object keys sorted, so `{amount, currency}` compares as a value. */
@@ -362,16 +365,21 @@ function closedOn(closings: readonly Pick<ClosingRow, "closing_key" | "period_fr
  * corrections and restatements) — its reversal and the row's values as a new claim from the intake
  * restating it, under the row's key and its next version — unless the
  * standing record or the new one falls in a closed period, which is named
- * instead. Every other row stays as it was: a new one goes in, one the
- * ledger has with the same values is skipped by the append.
+ * instead. A standing record that is confirmed is not reversed: the row's
+ * values go in as a proposed correction of it (only the new claim), which
+ * takes effect when confirmed (20270215090000); `proposals` holds those
+ * claims with the confirmed record's fields, which their approval's
+ * conditions read. Every other row stays as it was: a new one goes in, one
+ * the ledger has with the same values is skipped by the append.
  */
 export function intakeChanges(
   def: FunctionDefinition, intakeKey: string, records: readonly NewRecord[], ledger: readonly LedgerRow[],
   closings: readonly Pick<ClosingRow, "closing_key" | "period_from" | "period_to" | "types">[] = [], opts: { note?: string; now?: Date } = {},
-): { records: NewRecord[]; changed: ChangedRow[] } {
+): { records: NewRecord[]; changed: ChangedRow[]; proposals: Map<NewRecord, Record<string, unknown>> } {
+  const proposals = new Map<NewRecord, Record<string, unknown>>();
   const intake = def.intakes.find((i) => i.key === intakeKey);
   const type = intake ? def.types.find((t) => t.key === intake.type) : undefined;
-  if (!intake || !type) return { records: [...records], changed: [] };
+  if (!intake || !type) return { records: [...records], changed: [], proposals };
   const read = Object.keys(intake.columns).filter((k) => unitColumnOf(k) === null);
   const originals = new Map<string, LedgerRow>();
   const versions = new Map<string, number>();
@@ -385,7 +393,7 @@ export function intakeChanges(
     if (version >= (versions.get(base) ?? 0)) { versions.set(base, version); lastSent.set(base, r); }
     if (!v) originals.set(r.row_key, r);
   }
-  if (!originals.size) return { records: [...records], changed: [] };
+  if (!originals.size) return { records: [...records], changed: [], proposals };
   const lookup = ledgerLookup(ledger);
   const byId = new Map(ledger.map((r) => [r.id, r]));
   const today = (opts.now ?? new Date()).toISOString().slice(0, 10);
@@ -438,17 +446,25 @@ export function intakeChanges(
     // A split someone gave the standing record by hand goes with the row's
     // new values (ruleIntake splits it the same way, or refuses).
     const byHand = keptByHand(standingRow.evidence);
+    const claim: NewRecord = {
+      action: "assert", source: "intake", type_key: type.key, fields, target_id: standing.id,
+      intake_key: intake.key, row_key: rowKey, occurred_on: rec.occurred_on ?? null, ...(note ? { note } : {}),
+      ...(byHand.length ? { evidence: { allocations: byHand } } : {}),
+    };
+    // A confirmed record stands until the correction is confirmed: a proposal.
+    if (standing.stage === "confirmed") {
+      entry.proposed = true;
+      proposals.set(claim, standing.fields);
+      out.push(claim);
+      return;
+    }
     out.push(
       // Marked as a correction's: the new claim waits in the approval in turn.
       { action: "reverse", source: AS_AI, target_id: standing.id, evidence: { corrects: true, intake: { key: intake.key, row_key: rowKey } }, ...(note ? { note } : {}) },
-      {
-        action: "assert", source: "intake", type_key: type.key, fields, target_id: standing.id,
-        intake_key: intake.key, row_key: rowKey, occurred_on: rec.occurred_on ?? null, ...(note ? { note } : {}),
-        ...(byHand.length ? { evidence: { allocations: byHand } } : {}),
-      },
+      claim,
     );
   });
-  return { records: out, changed };
+  return { records: out, changed, proposals };
 }
 
 // ── A claim stated in a call ────────────────────────────────────────────────
@@ -554,6 +570,13 @@ const actOf = (r: LedgerRow) => {
  * stale, while the correction's new record, recorded after the reversal,
  * is not. So a row, an AI's draft over it and a correction of either leave
  * exactly one current claim.
+ *
+ * A claim restating a confirmed record is a proposal (the kernel marks it,
+ * evidence.proposes; 20270215090000): until its own last step is confirmed
+ * it leaves the confirmed record current and is not current itself, and
+ * `proposes` names the record it would correct while that still stands.
+ * Confirming it reverses the original (that reversal's evidence.accepts
+ * names it), and from then on it is the line's current claim.
  */
 export function claimViews(rows: readonly LedgerRow[]) {
   const confirm = new Map<string, LedgerRow>();
@@ -569,6 +592,10 @@ export function claimViews(rows: readonly LedgerRow[]) {
     } else if (r.action === "reverse") reverse.set(r.target_id, r);
     else restated.set(r.target_id, [...(restated.get(r.target_id) ?? []), r]);
   }
+  /** A proposal not (yet) confirmed: it leaves the record it restates standing. */
+  const unaccepted = (r: LedgerRow) => (r.evidence as { proposes?: unknown } | null | undefined)?.proposes === true && !confirm.has(r.id);
+  /** The claim comes after its target's reversal: recorded after it, or the proposal that reversal accepts. */
+  const follows = (r: LedgerRow, rev: LedgerRow) => r.seq > rev.seq || (rev.evidence as { accepts?: unknown } | null | undefined)?.accepts === r.id;
   /** Not left behind by a reversal above it. */
   const upMemo = new Map<string, boolean>();
   const validUp = (r: LedgerRow, depth = 0): boolean => {
@@ -577,7 +604,7 @@ export function claimViews(rows: readonly LedgerRow[]) {
     if (hit !== undefined) return hit;
     const t = byId.get(r.target_id);
     const rev = t ? reverse.get(t.id) : undefined;
-    const ok = !t ? true : (!rev || r.seq > rev.seq) && validUp(t, depth + 1);
+    const ok = !t ? true : (!rev || follows(r, rev)) && validUp(t, depth + 1);
     upMemo.set(r.id, ok);
     return ok;
   };
@@ -587,7 +614,7 @@ export function claimViews(rows: readonly LedgerRow[]) {
     const hit = downMemo.get(r.id);
     if (hit !== undefined) return hit;
     const rev = reverse.get(r.id);
-    const ok = !rev || (depth <= rows.length && (restated.get(r.id) ?? []).some((y) => y.seq > rev.seq && carriesOn(y, depth + 1)));
+    const ok = !rev || (depth <= rows.length && (restated.get(r.id) ?? []).some((y) => !unaccepted(y) && follows(y, rev) && carriesOn(y, depth + 1)));
     downMemo.set(r.id, ok);
     return ok;
   };
@@ -596,9 +623,13 @@ export function claimViews(rows: readonly LedgerRow[]) {
     const x = reverse.get(r.id);
     const by = restated.get(r.id) ?? [];
     const stage: Stage = x ? "reversed" : c ? "confirmed" : "claim";
+    const pending = unaccepted(r);
+    const original = pending && r.target_id ? byId.get(r.target_id) : undefined;
     return {
       id: r.id, seq: r.seq, type: r.type_key, kind: r.kind, fields: r.fields ?? {}, stage,
-      current: !x && validUp(r) && !by.some((b) => carriesOn(b)),
+      current: !x && !pending && validUp(r) && !by.some((b) => !unaccepted(b) && carriesOn(b)),
+      /** While it waits: the confirmed record this proposal would correct, still standing. */
+      proposes: !x && original && !reverse.has(original.id) ? original.id : null,
       source: r.source, intake: r.intake_key, rowKey: r.row_key, occurredOn: r.occurred_on,
       recordedAt: r.recorded_at, recordedBy: r.recorded_by, agent: r.agent, note: r.note,
       evidence: r.evidence ?? null,
@@ -789,11 +820,13 @@ export function claimProblems(def: FunctionDefinition, typeKey: string, fields: 
   ].map(problemText);
 }
 
-/** Pure. The rules on a claim's type applied on `day`. */
-export function applyRules(def: FunctionDefinition, type: TypeDef, fields: Record<string, unknown>, day: string, lookup: Lookup = {}): RulesResult {
+/** Pure. The rules on a claim's type applied on `day`. `corrects`: the
+ *  confirmed record's fields, when the claim is a proposed correction of it
+ *  (its approval's conditions read `corrects` and `was`). */
+export function applyRules(def: FunctionDefinition, type: TypeDef, fields: Record<string, unknown>, day: string, lookup: Lookup = {}, corrects?: Record<string, unknown> | null): RulesResult {
   const ev = evaluateNorms(def, type.key, fields, { day, ...lookup });
   // The steps it goes through follow the fields as the rules filled them.
-  const routed = approvalRoute(def, type.key, ev.fields, { day, ...lookup });
+  const routed = approvalRoute(def, type.key, ev.fields, { day, ...lookup }, corrects);
   const route = routed ? { route: routed } : {};
   if (!ev.outcomes.length) return { fields: ev.fields, refused: [], problems: [], ...route };
   const at = (o: NormOutcome) => ({ rule: o.rule, version: o.version });
@@ -1029,9 +1062,12 @@ async function lookupFor(
  *  is first tied to the record it names (resolveReferences). */
 export async function rulesForClaim(
   db: SupabaseClient, functionId: string, def: FunctionDefinition, type: TypeDef, fields: Record<string, unknown>,
-  occurred: string | null | undefined, restates?: string | null, opts: { resolveNames?: boolean; allocations?: GivenLines } = {},
+  occurred: string | null | undefined, restates?: string | null,
+  opts: { resolveNames?: boolean; allocations?: GivenLines; corrects?: Record<string, unknown> | null | Promise<Record<string, unknown> | null> } = {},
 ): Promise<RulesResult> {
   const read = await lookupFor(db, functionId, def, [type.key], !!restates);
+  // Read alongside the ledger, not before it, so the check and the append stay as close as they were.
+  const corrects = await opts.corrects;
   const lookup = lookupAround(read.lookup, { restates });
   const after = read.after === undefined ? {} : { after: read.after };
   let given = fields;
@@ -1040,7 +1076,7 @@ export async function rulesForClaim(
     if (resolved.errors.length) return { fields, refused: [], problems: resolved.errors, ...after };
     given = resolved.fields;
   }
-  const ruled = applyRules(def, type, given, recordDay(occurred), lookup);
+  const ruled = applyRules(def, type, given, recordDay(occurred), lookup, corrects);
   const split = allocateClaim(def, type, ruled.fields, recordDay(occurred), lookup, opts.allocations);
   return {
     ...ruled, ...(split.allocations.length ? { allocations: split.allocations } : {}),
@@ -1081,6 +1117,27 @@ const refusalOf = (ruled: Pick<RulesResult, "refused" | "problems">): string => 
 ].join("\n");
 const refuses = (ruled: Pick<RulesResult, "refused" | "problems">) => ruled.refused.length > 0 || ruled.problems.length > 0;
 
+/** Whether a claim stands confirmed — its last step confirmed, not reversed —
+ *  so a claim restating it is a proposed correction (20270215090000). */
+async function standsConfirmed(db: SupabaseClient, id: string): Promise<boolean> {
+  const { data, error } = await db.from("sustainment_records").select("action, final").eq("target_id", id);
+  if (error) throw error;
+  const rows = (data ?? []) as { action: string; final: boolean | null }[];
+  return rows.some((r) => r.action === "confirm" && r.final !== false) && !rows.some((r) => r.action === "reverse");
+}
+
+/** A proposal's answer says what it is: the confirmed record stands until it is confirmed. */
+function proposed(done: ToolResult, original: string | undefined): ToolResult {
+  if (!done.ok || !original) return done;
+  return {
+    ...done,
+    data: {
+      ...(done.data as Record<string, unknown>), proposes: original,
+      proposal: `記録 ${original} は確定済みのため、訂正の提案として入れました。元の記録は、この提案が確認の流れの最後の段階まで確定するまで今の記録のまま残り（射影・規範・対応・締めは元の値を読む）、確定したときに台帳が元の記録を打ち消してこの記録に置き換えます。却下（打ち消し）すれば元の記録はそのままです。`,
+    },
+  };
+}
+
 /** An append's answer with the fields as stored and what the rules made of them. */
 function withRules(done: ToolResult, ruled: RulesResult): ToolResult {
   if (!done.ok) return done;
@@ -1102,7 +1159,11 @@ const MAX_RULE_NOTES = 50;
  * reference or match that does not fit come back as lines, and then
  * nothing is taken in.
  */
-export function ruleIntake(def: FunctionDefinition, records: NewRecord[], lookup: Lookup, present: ReadonlySet<string>, now = new Date()) {
+export function ruleIntake(
+  def: FunctionDefinition, records: NewRecord[], lookup: Lookup, present: ReadonlySet<string>, now = new Date(),
+  /** The rows going in as proposed corrections of confirmed records (intakeChanges), with those records' fields. */
+  proposals?: ReadonlyMap<NewRecord, Record<string, unknown>>,
+) {
   const refused: string[] = [];
   let derived = 0;
   let kept = 0;
@@ -1134,7 +1195,7 @@ export function ruleIntake(def: FunctionDefinition, records: NewRecord[], lookup
       continue;
     }
     rec.fields = resolved.fields;
-    const ruled = applyRules(def, type, rec.fields, recordDay(rec.occurred_on, now), around(`row:${i + 1}`, rec.target_id));
+    const ruled = applyRules(def, type, rec.fields, recordDay(rec.occurred_on, now), around(`row:${i + 1}`, rec.target_id), proposals?.get(rec));
     for (const p of claimProblems(def, type.key, ruled.fields, around(`row:${i + 1}`, rec.target_id), rec.target_id)) refused.push(`取り込んだ ${i + 1} 件目：${p}`);
     if (ruled.route) {
       rec.route = ruled.route.steps;
@@ -1168,7 +1229,7 @@ export function ruleIntake(def: FunctionDefinition, records: NewRecord[], lookup
  *  a reference or a match reads them, and the rows of these intakes already
  *  in. Nothing is read when the types coming in have none of these. */
 async function ingestRules(
-  db: SupabaseClient, functionId: string, def: FunctionDefinition, records: NewRecord[],
+  db: SupabaseClient, functionId: string, def: FunctionDefinition, records: NewRecord[], proposals?: ReadonlyMap<NewRecord, Record<string, unknown>>,
 ): Promise<ReturnType<typeof ruleIntake> & { after?: number }> {
   const types = new Set(records.map((r) => r.type_key ?? ""));
   const ruled = def.norms.some((n) => n.on !== undefined && types.has(n.on) && n.expr !== undefined)
@@ -1188,7 +1249,7 @@ async function ingestRules(
     }
   }
   const read = await lookupFor(db, functionId, def, types, restating);
-  return { ...ruleIntake(def, records, read.lookup, present), ...(read.after === undefined ? {} : { after: read.after }) };
+  return { ...ruleIntake(def, records, read.lookup, present, undefined, proposals), ...(read.after === undefined ? {} : { after: read.after }) };
 }
 
 /** How many changed rows an intake's answer lists. */
@@ -1199,7 +1260,7 @@ const MAX_CHANGED = 50;
  *  record read (the append refuses when one came in since). */
 async function changesAgainstLedger(
   db: SupabaseClient, functionId: string, def: FunctionDefinition, intakeKey: string, records: NewRecord[], note?: string,
-): Promise<{ records: NewRecord[]; changed: ChangedRow[]; after?: number }> {
+): Promise<{ records: NewRecord[]; changed: ChangedRow[]; proposals?: Map<NewRecord, Record<string, unknown>>; after?: number }> {
   const keys = new Set(records.flatMap((r) => (r.row_key ? [r.row_key] : [])));
   let seen = false;
   for (let from = 0; !seen; ) {
@@ -1716,7 +1777,7 @@ const ALLOCATIONS_INPUT = {
 export const LEDGER_READ_TOOLS: ToolDef[] = [
   {
     name: "listSustainmentRecords",
-    description: "公開済みの機能の台帳から、主張（assert）を記録した順に返す。各記録は stage（claim＝主張のまま / confirmed＝確定 / reversed＝打ち消し）、確定・打ち消しを誰がいつ何でしたか、言い直した記録（restates / restatedBy）、current（打ち消されておらず、生きている言い直しもない）を持つ。規範を当てた記録は evidence.norms に、使った版の日（day）、規範で埋めた項目（derived）、守った規範（kept）、反した規範（broken：規範の値と渡された値）、計算できなかった規範（unevaluated：理由）を持つ。counts は段階ごとの件数。",
+    description: "公開済みの機能の台帳から、主張（assert）を記録した順に返す。各記録は stage（claim＝主張のまま / confirmed＝確定 / reversed＝打ち消し）、確定・打ち消しを誰がいつ何でしたか、言い直した記録（restates / restatedBy）、current（打ち消されておらず、生きている言い直しもない）、proposes（確定済みの記録の訂正の提案が確定を待っている間、その元の記録の id。提案は確定するまで current ではなく、元の記録が current のまま）を持つ。規範を当てた記録は evidence.norms に、使った版の日（day）、規範で埋めた項目（derived）、守った規範（kept）、反した規範（broken：規範の値と渡された値）、計算できなかった規範（unevaluated：理由）を持つ。counts は段階ごとの件数。",
     input_schema: {
       type: "object",
       properties: {
@@ -1733,7 +1794,7 @@ export const LEDGER_READ_TOOLS: ToolDef[] = [
   },
   {
     name: "getSustainmentRecordHistory",
-    description: "一つの記録の履歴を記録した順に返す：最初の主張、それを言い直した記録（AI の下書き・訂正の新しい記録）、それぞれの確定と打ち消し。誰が・いつ・何で（person / ai / intake と道具の名前）を持つ。",
+    description: "一つの記録の履歴を記録した順に返す：最初の主張、それを言い直した記録（AI の下書き・訂正の新しい記録・確定済みの記録の訂正の提案。提案は evidence.proposes）、それぞれの確定と打ち消し（提案の確定で台帳が書いた元の記録の打ち消しは evidence.accepts に提案の id）。誰が・いつ・何で（person / ai / intake と道具の名前）を持つ。",
     input_schema: {
       type: "object",
       properties: { id: { type: "string", description: "記録の UUID" } },
@@ -1781,7 +1842,7 @@ export const LEDGER_READ_TOOLS: ToolDef[] = [
 export const LEDGER_WRITE_TOOLS: ToolDef[] = [
   {
     name: "ingestSustainmentRecords",
-    description: "明細などを、機能の定義書の取り込み口（intakes）で読み替えて、行ごとに主張として台帳に入れる。列の読み替え・金額の通貨・小数点・日付の書式・行を見分ける項目（row_key）は取り込み口の宣言に従う。同じ行（取り込み口・row_key の値・同じ値の何番目か）がすでにあれば入れないので、同じ CSV を二度入れても増えない（skipped）。同じ行で、取り込み口が読む項目の値が、取り込み口がその行に前に送った値と違う行（書き方だけ違う同じ数は同じ）は、元の仕組みが出し直した行として答えの changed（何行目・行の鍵・今の記録の id・違った項目の前と後）に並ぶ。人が後から直した記録は、同じ CSV をもう一度入れても戻らない。取り込み口の on_change が restate なら、その行は今の記録（訂正・言い直しを辿った先）の訂正（打ち消しと、取り込み口からの言い直しの主張。行の鍵に版 @2・@3… を付ける）として入り（restated、changed の restatedAs）、今の記録か新しい主張の日が閉じた期間に入る行は訂正せず changed の refused に理由を返す。skip（既定）なら入れない。読めない行が一つでもあれば何も入れず、行と理由を返す。各行には型の規範を、その行の起きた日（なければ今日）に有効な版で当てる（assertSustainmentRecord と同じ）。refuse の規範に反する行が一つでもあれば何も入れない。答えの norms は、埋めた項目と守った規範の数、反した規範と計算できなかった規範（何件目か）。機能は公開済みであること。",
+    description: "明細などを、機能の定義書の取り込み口（intakes）で読み替えて、行ごとに主張として台帳に入れる。列の読み替え・金額の通貨・小数点・日付の書式・行を見分ける項目（row_key）は取り込み口の宣言に従う。同じ行（取り込み口・row_key の値・同じ値の何番目か）がすでにあれば入れないので、同じ CSV を二度入れても増えない（skipped）。同じ行で、取り込み口が読む項目の値が、取り込み口がその行に前に送った値と違う行（書き方だけ違う同じ数は同じ）は、元の仕組みが出し直した行として答えの changed（何行目・行の鍵・今の記録の id・違った項目の前と後）に並ぶ。人が後から直した記録は、同じ CSV をもう一度入れても戻らない。取り込み口の on_change が restate なら、その行は今の記録（訂正・言い直しを辿った先）の訂正（打ち消しと、取り込み口からの言い直しの主張。行の鍵に版 @2・@3… を付ける）として入り（restated、changed の restatedAs）、今の記録が確定済みなら打ち消さずに訂正の提案（言い直しの主張だけ）として入り（proposed、changed の proposed。確認の流れで確定したときに元の記録が打ち消される）、今の記録か新しい主張の日が閉じた期間に入る行は訂正せず changed の refused に理由を返す。skip（既定）なら入れない。読めない行が一つでもあれば何も入れず、行と理由を返す。各行には型の規範を、その行の起きた日（なければ今日）に有効な版で当てる（assertSustainmentRecord と同じ）。refuse の規範に反する行が一つでもあれば何も入れない。答えの norms は、埋めた項目と守った規範の数、反した規範と計算できなかった規範（何件目か）。機能は公開済みであること。",
     input_schema: {
       type: "object",
       properties: {
@@ -1797,7 +1858,7 @@ export const LEDGER_WRITE_TOOLS: ToolDef[] = [
   },
   {
     name: "assertSustainmentRecord",
-    description: "公開済みの機能の台帳に、型の一つの記録を主張として入れる。記録は AI の主張（source: ai）として、接続した本人と道具の名前つきで残る。前の主張を言い直すとき（取り込んだ行に区分を足す下書きなど）は restates にその id を渡す（同じ型だけ）。確定は confirmSustainmentRecord で別の記録として足す。定義書の規範のうち、その型のもの（on）を、occurredOn（なければ今日）に有効な版で当てる：derive の規範は、渡されていない項目を式の値で埋め、渡された値が式の値と違えば反したとする。derive のない規範は式が true かを確かめる。反した規範は記録を入れたうえで答えの norms.broken と記録の evidence.norms に残る。refuse: true の規範に反した主張は入れずに断る。答えの fields は埋めた後の項目。型の確認の流れに条件（when）のある段階があれば、埋めた後の項目で通る段階を決め、記録の evidence.route（段階・条件ごとの真偽・計算できなかった理由）に残す。言い直し・訂正の新しい記録は、その項目で決め直す。" + ALLOCATION_HINT,
+    description: "公開済みの機能の台帳に、型の一つの記録を主張として入れる。記録は AI の主張（source: ai）として、接続した本人と道具の名前つきで残る。前の主張を言い直すとき（取り込んだ行に区分を足す下書きなど）は restates にその id を渡す（同じ型だけ）。確定済みの記録を言い直す主張は訂正の提案になり、確定するまで元の記録が今の記録のまま残る（correctSustainmentRecord と同じ）。確定は confirmSustainmentRecord で別の記録として足す。定義書の規範のうち、その型のもの（on）を、occurredOn（なければ今日）に有効な版で当てる：derive の規範は、渡されていない項目を式の値で埋め、渡された値が式の値と違えば反したとする。derive のない規範は式が true かを確かめる。反した規範は記録を入れたうえで答えの norms.broken と記録の evidence.norms に残る。refuse: true の規範に反した主張は入れずに断る。答えの fields は埋めた後の項目。型の確認の流れに条件（when）のある段階があれば、埋めた後の項目で通る段階を決め、記録の evidence.route（段階・条件ごとの真偽・計算できなかった理由）に残す。言い直し・訂正の新しい記録は、その項目で決め直す。" + ALLOCATION_HINT,
     input_schema: {
       type: "object",
       properties: {
@@ -1815,7 +1876,7 @@ export const LEDGER_WRITE_TOOLS: ToolDef[] = [
   },
   {
     name: "confirmSustainmentRecord",
-    description: "主張を確定する。確定は新しい記録として足され、誰の権限で・いつ・どの道具で（AI として）したかを持つ。型に確認の流れ（定義書の approvals）があれば、その主張が通る段階（条件 when のある段階は、主張の時点の項目で決まり evidence.route に残る）のうち次の段階を確定する。段階で断られたときは、通る段階と条件の結果も返す。AI が確定できるのは ai: true の段階で、接続した本人がその段階を確定できる人のときだけ。主張が規範どおりで確信があるときに使う。それ以外の段階は確定する人の Inbox に確認待ちが出ているので、その人が画面で確定する。打ち消された主張と、確定済みの主張は確定できない。",
+    description: "主張を確定する。確定は新しい記録として足され、誰の権限で・いつ・どの道具で（AI として）したかを持つ。型に確認の流れ（定義書の approvals）があれば、その主張が通る段階（条件 when のある段階は、主張の時点の項目で決まり evidence.route に残る）のうち次の段階を確定する。段階で断られたときは、通る段階と条件の結果も返す。AI が確定できるのは ai: true の段階で、接続した本人がその段階を確定できる人のときだけ。主張が規範どおりで確信があるときに使う。それ以外の段階は確定する人の Inbox に確認待ちが出ているので、その人が画面で確定する。打ち消された主張と、確定済みの主張は確定できない。確定済みの記録の訂正の提案は、最後の段階が確定したときに台帳が元の記録を打ち消し、提案が今の記録になる（元の記録が先に打ち消されていれば確定できない）。",
     input_schema: {
       type: "object",
       properties: { id: { type: "string", description: "主張の UUID" }, note: { type: "string", description: "確定の根拠" } },
@@ -1825,7 +1886,7 @@ export const LEDGER_WRITE_TOOLS: ToolDef[] = [
   },
   {
     name: "reverseSustainmentRecord",
-    description: "主張を打ち消す（確定済みでもよい）。元の記録は消えず、打ち消しが新しい記録として足される。型に確認の流れ（定義書の approvals）があり、まだ確定していない主張の打ち消しは、その主張が待っている段階の判断（却下）になる：その段階を確定できる人だけができ、AI は ai: true の段階で、接続した本人がその段階の人のときだけ。理由（note）が要る。却下は記録の evidence.rejection（確認の流れ・段階・通る段階の何番目か・段階の名前）に残り、履歴と一覧の reversed.rejection で読める。断られたときは、通る段階と条件の結果も返す。直した値を入れ直すなら correctSustainmentRecord を使う（訂正は却下ではなく、新しい主張が同じ確認の流れを通る）。",
+    description: "主張を打ち消す（確定済みでもよい）。元の記録は消えず、打ち消しが新しい記録として足される。型に確認の流れ（定義書の approvals）があり、まだ確定していない主張の打ち消しは、その主張が待っている段階の判断（却下）になる：その段階を確定できる人だけができ、AI は ai: true の段階で、接続した本人がその段階の人のときだけ。理由（note）が要る。却下は記録の evidence.rejection（確認の流れ・段階・通る段階の何番目か・段階の名前）に残り、履歴と一覧の reversed.rejection で読める。断られたときは、通る段階と条件の結果も返す。直した値を入れ直すなら correctSustainmentRecord を使う（訂正は却下ではなく、新しい主張が同じ確認の流れを通る）。確定済みの記録の訂正の提案を打ち消すと、その段階の却下になり、元の記録はそのまま残る。",
     input_schema: {
       type: "object",
       properties: { id: { type: "string", description: "主張の UUID" }, note: { type: "string", description: "打ち消す理由。確認の流れで待っている主張の却下では必須" } },
@@ -1835,7 +1896,7 @@ export const LEDGER_WRITE_TOOLS: ToolDef[] = [
   },
   {
     name: "correctSustainmentRecord",
-    description: "記録を訂正する：元の主張を打ち消し、直した値の新しい主張を、元を言い直す記録として一度に足す。fields は元の項目に重ねる（null で消す）。元の記録・打ち消し・新しい記録が履歴に残る。新しい記録は主張なので、必要なら確定する。規範で埋めていた項目は、直した値から計算し直す（fields で渡した項目はそのまま）。型に配分（allocations）があれば、行も直した値から分け直す。分け方そのものを変える（上限を超えた分を別の資金に回す、付け替える）ときは allocations に行を渡す：その行が元の記録の一部として訂正に入り、元の記録と同じ確認の流れを通り、履歴に並ぶ。人が渡した分け方は、次の訂正で allocations を渡し直すまでそのまま残る。行の id（<記録の id>:<配分>:<何行目>）を渡すと、元の記録を訂正するよう断る。",
+    description: "記録を訂正する：元の主張を打ち消し、直した値の新しい主張を、元を言い直す記録として一度に足す。fields は元の項目に重ねる（null で消す）。元の記録・打ち消し・新しい記録が履歴に残る。新しい記録は主張なので、必要なら確定する。元の記録が確定済みなら、打ち消さずに訂正の提案（新しい主張だけ。evidence.proposes）として入れる：提案が確認の流れの最後の段階まで確定したときに台帳が元の記録を打ち消し（evidence.accepts）、提案が今の記録になる。それまでは元の記録が今の記録のまま（射影・規範・対応・締めは元の値を読む）で、却下すれば元のまま。確認の流れの段階の条件（when）は corrects（確定済みの記録の訂正の提案なら true）と was.<項目>（元の記録の項目）を読めるので、訂正だけを別の人に回せる。確定を待っている提案は訂正できない（却下して出し直す）。答えの proposes は提案が直す元の記録の id。規範で埋めていた項目は、直した値から計算し直す（fields で渡した項目はそのまま）。型に配分（allocations）があれば、行も直した値から分け直す。分け方そのものを変える（上限を超えた分を別の資金に回す、付け替える）ときは allocations に行を渡す：その行が元の記録の一部として訂正に入り、元の記録と同じ確認の流れを通り、履歴に並ぶ。人が渡した分け方は、次の訂正で allocations を渡し直すまでそのまま残る。行の id（<記録の id>:<配分>:<何行目>）を渡すと、元の記録を訂正するよう断る。",
     input_schema: {
       type: "object",
       properties: {
@@ -1908,6 +1969,10 @@ export function ledgerRefusal(message: string, code?: string): string {
   const rejection = rejectionRefusal(message);
   if (rejection) return rejection;
   const known: [RegExp, string][] = [
+    // Corrections of confirmed records are proposals (20270215090000).
+    [/this proposal corrects has been reversed/, "この訂正の提案が直す元の記録は、すでに打ち消されています（別の訂正が先に確定したなど）。この提案は確定できないので、却下（reverseSustainmentRecord）してください。"],
+    [/proposed correction that was not confirmed/, "その主張は確定済みの記録の訂正の提案で、まだ確定していないか却下されています。提案は言い直せません。待っている提案なら却下（reverseSustainmentRecord）し、元の記録に correctSustainmentRecord で訂正を出し直してください。"],
+    [/confirmed record is not reversed to correct it/, "確定済みの記録は、訂正のために打ち消せません。correctSustainmentRecord で訂正の提案を出してください（確定するまで元の記録が残ります）。"],
     [/is a draft/, "機能が下書きです。台帳に入れられるのは公開済みの機能だけです。"],
     [/has been reversed/, "その主張は打ち消されています。"],
     [/already confirmed/, "その主張はすでに確定しています。"],
@@ -2189,14 +2254,16 @@ async function runLedgerToolOnce(db: SupabaseClient, name: string, input: Record
         // Rows the intake took in before, sent again with other values.
         const again = await changesAgainstLedger(db, functionId, fn.definition, input.intake.trim(), result.records, noteArg(input.note));
         result.records = again.records;
-        const ruled = await ingestRules(db, functionId, fn.definition, result.records);
+        const ruled = await ingestRules(db, functionId, fn.definition, result.records, again.proposals);
         if (ruled.refused.length) {
           const shownRefusals = ruled.refused.slice(0, MAX_ERRORS);
           const more = ruled.refused.length - shownRefusals.length;
           return { ok: false, error: `規範・参照・対応に合わない行があるため、何も取り込んでいません。\n${shownRefusals.map((e) => `- ${e}`).join("\n")}${more > 0 ? `\nほか ${more} 件` : ""}` };
         }
-        // A restated row goes in as two records: the reversal and the new claim.
+        // A restated row goes in as two records, the reversal and the new
+        // claim; one proposed over a confirmed record, as the claim alone.
         const restated = again.changed.filter((c) => c.restatedAs).length;
+        const proposed = again.changed.filter((c) => c.proposed).length;
         // What a correction was decided against still stands when it goes in;
         // rows only skipped change nothing, so they need no such check.
         const mine = restated ? again.after : undefined;
@@ -2204,12 +2271,12 @@ async function runLedgerToolOnce(db: SupabaseClient, name: string, input: Record
         const done = await appendRecords(db, functionId, result.records, actor, after);
         if (!done.ok) return done;
         const { inserted: appended, skipped } = done.data as { inserted: number; skipped: number };
-        const inserted = appended - 2 * restated;
+        const inserted = appended - 2 * restated + proposed;
         const changed = again.changed.slice(0, MAX_CHANGED);
         return {
           ok: true,
           data: {
-            intake: input.intake.trim(), rows: result.rows, inserted, restated, skipped,
+            intake: input.intake.trim(), rows: result.rows, inserted, restated, ...(proposed ? { proposed } : {}), skipped,
             ...(again.changed.length ? { changed, ...(again.changed.length > changed.length ? { changedMore: again.changed.length - changed.length } : {}) } : {}),
             ...(ruled.norms ? { norms: ruled.norms } : {}),
           },
@@ -2225,10 +2292,15 @@ async function runLedgerToolOnce(db: SupabaseClient, name: string, input: Record
         const occurred = dayArg(input.occurredOn, "occurredOn") ?? null;
         const restates = input.restates === undefined ? undefined : uuidArg(input.restates, "restates");
         // Restating a record someone split by hand splits it as they gave it, unless the call gives the lines.
+        // Restating a confirmed record proposes its correction.
+        const confirmed = restates !== undefined ? standsConfirmed(db, restates) : Promise.resolve(false);
+        confirmed.catch(() => {}); // awaited below, unless the call ends first
         const restated = restates !== undefined ? await readRow(db, restates) : null;
         const ruled = await rulesForClaim(db, functionId, fn.definition, type, recordFields(type, input.fields), occurred, restates, {
           allocations: { ...(restated?.type_key === type.key ? handSplit(fn.definition, type, restated.evidence) : {}), ...givenLines(fn.definition, type, input.allocations) },
+          corrects: confirmed.then((yes) => (yes && restated ? restated.fields ?? {} : null)),
         });
+        const proposal = await confirmed;
         if (refuses(ruled)) return { ok: false, error: refusalOf(ruled) };
         const record: NewRecord = {
           action: "assert", source: AS_AI, type_key: type.key, fields: ruled.fields, occurred_on: occurred,
@@ -2237,7 +2309,7 @@ async function runLedgerToolOnce(db: SupabaseClient, name: string, input: Record
         if (restates !== undefined) record.target_id = restates;
         const note = noteArg(input.note);
         if (note) record.note = note;
-        return withRules(await appendRecords(db, functionId, [record], actor, ruled.after), ruled);
+        return proposed(withRules(await appendRecords(db, functionId, [record], actor, ruled.after), ruled), proposal ? restates : undefined);
       }
       case "confirmSustainmentRecord":
       case "reverseSustainmentRecord": {
@@ -2262,7 +2334,12 @@ async function runLedgerToolOnce(db: SupabaseClient, name: string, input: Record
       case "correctSustainmentRecord": {
         const split = typeof input.id === "string" ? splitOf(input.id) : null;
         if (split) return { ok: false, error: lineRefusal(split) };
-        const target = await readRow(db, uuidArg(input.id, "id"));
+        const id = uuidArg(input.id, "id");
+        // A confirmed record stays until its correction is confirmed: the
+        // correction is a proposal, its new claim alone (20270215090000).
+        const confirmed = standsConfirmed(db, id);
+        confirmed.catch(() => {}); // awaited below, unless the call ends first
+        const target = await readRow(db, id);
         if (!target) return { ok: false, error: NOT_FOUND };
         if (target.action !== "assert" || !target.type_key) return { ok: false, error: ledgerRefusal("not a claim of this function") };
         const fn = await readPublished(db, target.function_id);
@@ -2280,19 +2357,21 @@ async function runLedgerToolOnce(db: SupabaseClient, name: string, input: Record
         }
         const day = occurred ?? target.occurred_on;
         const ruled = await rulesForClaim(db, target.function_id, fn.definition, type, recordFields(type, correctedFields(target, given)), day, target.id, {
-          resolveNames: true, allocations: lines,
+          resolveNames: true, allocations: lines, corrects: confirmed.then((yes) => (yes ? target.fields ?? {} : null)),
         });
+        const proposal = await confirmed;
         if (refuses(ruled)) return { ok: false, error: refusalOf(ruled) };
         const note = noteArg(input.note);
-        return withRules(await appendRecords(db, target.function_id, [
+        const claim: NewRecord = {
+          action: "assert", source: AS_AI, type_key: target.type_key, fields: ruled.fields, target_id: target.id,
+          occurred_on: day, ...(note ? { note } : {}), ...claimExtras(ruled),
+        };
+        return proposed(withRules(await appendRecords(db, target.function_id, proposal ? [claim] : [
           // Marked as a correction's: not a rejection, since the new claim
           // waits in the approval in turn (20270211090000 checks it follows).
           { action: "reverse", source: AS_AI, target_id: target.id, evidence: { corrects: true }, ...(note ? { note } : {}) },
-          {
-            action: "assert", source: AS_AI, type_key: target.type_key, fields: ruled.fields, target_id: target.id,
-            occurred_on: day, ...(note ? { note } : {}), ...claimExtras(ruled),
-          },
-        ], actor, ruled.after), ruled);
+          claim,
+        ], actor, ruled.after), ruled), proposal ? target.id : undefined);
       }
       default:
         return { ok: false, error: `Unknown tool: ${name}` };

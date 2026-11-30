@@ -19,7 +19,7 @@ import {
 import type { FunctionPatch } from '@/hooks/useSustainmentFunctions';
 import type { SustainmentFunction } from '@/types/database';
 import { ReadFileControl } from './ReadFileControl';
-import { RecordPanel, RecordTable, typeForRecord, whoLine, type RecordView } from './FunctionRecords';
+import { awaitsJudgment, RecordPanel, RecordTable, typeForRecord, whoLine, type RecordView } from './FunctionRecords';
 import { SectionLines } from './SectionLines';
 
 // One function's page: its name and what it is for, then three tabs. To
@@ -59,7 +59,7 @@ export function FunctionPage({ fn, onUpdate, onRemove }: {
   const [differences, setDifferences] = useState(fn.differences ?? '');
   const records = useSustainmentRecords(fn.id, !draft);
   const views: RecordView[] = useMemo(() => claimViews(records.rows) as RecordView[], [records.rows]);
-  const waiting = views.filter((v) => v.stage === 'claim' && v.current);
+  const waiting = views.filter(awaitsJudgment);
   const standing = views.filter((v) => v.current && v.stage !== 'reversed');
   const [tab, setTab] = useState<Tab | null>(null);
   // Until a tab is chosen: a draft opens on its definition, a published

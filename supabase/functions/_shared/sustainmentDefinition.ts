@@ -222,9 +222,19 @@ export interface ApprovalStep {
    *  (as a rule on the type reads them): the step is gone through only by
    *  a claim it is true of. A step without one is gone through by every
    *  claim. The thresholds and who decides are the company's values; the
-   *  vessel keeps only the shape (approvalRoute). */
+   *  vessel keeps only the shape (approvalRoute). Besides those names it
+   *  reads STEP_NAMES. */
   when?: string;
 }
+
+/** The names a step's condition (`when`) has besides the type's fields, the
+ *  rules and the types, and nothing else has: whether the claim is a
+ *  proposed correction of a confirmed record (`corrects`, true or false),
+ *  and that confirmed record (`was`, its fields read as `was.<field>`). A
+ *  claim that corrects nothing has a `was` with no fields, so a condition
+ *  reading one is not worked out (the step is gone through) unless
+ *  `corrects && …` settles it first. */
+export const STEP_NAMES = ['corrects', 'was'] as const;
 
 /** Who confirms the claims of one type, in which order (PRODUCT.md §9.2,
  *  §9.4 approvals). A claim of the type is confirmed once the last step it
@@ -1030,6 +1040,15 @@ export function definitionErrors(def: FunctionDefinition): DefinitionGap[] {
         for (const key of normKeys) if (!types.has(key)) scope.set(key, { k: 'norm', key });
         const on = types.get(approval.type);
         if (on) for (const f of on.fields) scope.set(f.key, fieldBinding(f, types));
+        // Whether the claim corrects a confirmed record, and that record.
+        const named = identNames(parsed.expr);
+        for (const name of STEP_NAMES) {
+          if (named.has(name) && on?.fields.some((f) => f.key === name)) {
+            add('The condition of step {step} of approval “{approval}” reads “{name}” as what the claim corrects, and {type} has a field of that name; rename the field.', { ...values, name, type: on.key });
+          }
+        }
+        scope.set('corrects', VALUE);
+        if (on) scope.set('was', { k: 'record', type: on });
         try {
           checkExpr(parsed.expr, scope, types, new Set<string>(), said);
         } catch (e) {
@@ -2514,9 +2533,12 @@ function conditionsReadRecords(def: FunctionDefinition, typeKey: string): boolea
   const approval = approvalOf(def, typeKey);
   if (!type || !approval) return false;
   const names: string[] = [];
+  const refs = type.fields.filter((f) => f.type === 'ref').map((f) => f.key);
   for (const step of approval.steps) {
     const parsed = step.when === undefined ? null : parseExpression(step.when);
-    if (parsed?.ok) names.push(...identNames(parsed.expr));
+    if (!parsed?.ok) continue;
+    // `was` is a record of the type: through it, its references.
+    for (const name of identNames(parsed.expr)) names.push(...(name === 'was' ? refs : name === 'corrects' ? [] : [name]));
   }
   return namesReadRecords(def, type, names, []);
 }
@@ -2666,8 +2688,11 @@ export interface ApprovalRoute {
  * through every step. Null when the type has no approval or no step has a
  * condition: then every claim goes through every step, which is what the
  * ledger does with a claim that carries no route.
+ *
+ * `corrects` is the confirmed record's fields when the claim is a proposed
+ * correction of it (STEP_NAMES: `corrects` and `was`).
  */
-export function approvalRoute(def: FunctionDefinition, typeKey: string, fields: Record<string, unknown>, ctx: NormContext): ApprovalRoute | null {
+export function approvalRoute(def: FunctionDefinition, typeKey: string, fields: Record<string, unknown>, ctx: NormContext, corrects?: Record<string, unknown> | null): ApprovalRoute | null {
   const approval = approvalOf(def, typeKey);
   const type = def.types.find((t) => t.key === typeKey);
   if (!approval || !type || !approval.steps.some((s) => s.when !== undefined)) return null;
@@ -2684,7 +2709,10 @@ export function approvalRoute(def: FunctionDefinition, typeKey: string, fields: 
       if (!parsed.ok) throw new Unevaluated('The condition cannot be read.');
       if (dayOf(ctx.day) == null) throw new Unevaluated(`${ctx.day} is not a calendar day.`);
       const ev = new Evaluator(def, ctx);
-      const holds = truth(ev.eval(parsed.expr, ev.scope(type, fields)), 'The condition of a step');
+      const scope = ev.scope(type, fields);
+      scope.names.set('corrects', !!corrects);
+      scope.names.set('was', { t: 'record', type, fields: corrects ?? {} });
+      const holds = truth(ev.eval(parsed.expr, scope), 'The condition of a step');
       conditions.push({ ...at, holds });
       if (holds) steps.push(i + 1);
     } catch (e) {

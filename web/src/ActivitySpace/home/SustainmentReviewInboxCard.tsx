@@ -7,7 +7,7 @@ import { readDefinition } from '@/Function/sustainment/definition';
 import { claimViews } from '@/Function/sustainment/ledger';
 import { useSustainmentFunctions } from '@/hooks/useSustainmentFunctions';
 import { useSustainmentRecordHome, useSustainmentRecords } from '@/hooks/useSustainmentRecords';
-import { RecordPanel, type RecordView } from '@/ActivitySpace/sustainment/FunctionRecords';
+import { awaitsJudgment, RecordPanel, type RecordView } from '@/ActivitySpace/sustainment/FunctionRecords';
 import { getActiveSpaceId, setActiveSpaceId } from '@/Function/space/activeSpaceStore';
 import { markNotificationRead } from '@/hooks/notificationData';
 import { refreshInbox } from './useInbox';
@@ -39,7 +39,7 @@ export function SustainmentReviewInboxCard({ notificationId, isRead, recordId, t
   // Nothing is left to do on a claim already confirmed, cancelled or
   // restated (one the ledger's own marking misses, such as a draft over a
   // row someone then corrected): it stops waiting on the person.
-  const settled = !!view && (view.stage !== 'claim' || !view.current);
+  const settled = !!view && !awaitsJudgment(view);
   useEffect(() => {
     if (!settled || isRead) return;
     void markNotificationRead(notificationId, true).then(refreshInbox).catch((e) => console.error(e));
