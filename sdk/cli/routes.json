@@ -1350,6 +1350,13 @@
             "type": "object"
           },
           "description": "対応（器が読む）。省略可"
+        },
+        "views": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          },
+          "description": "射影（器が読む）。省略可"
         }
       }
     },
@@ -1433,6 +1440,13 @@
             "type": "object"
           },
           "description": "対応の一覧を丸ごと置き換える"
+        },
+        "views": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          },
+          "description": "射影の一覧を丸ごと置き換える"
         }
       }
     },
@@ -1651,7 +1665,7 @@
       "method": "GET",
       "path": "/sustainment-functions/{id}/projection",
       "idArg": "functionId",
-      "summary": "What the ledger works out: what is left of each side of a match, and totals grouped by fields, optionally as of a day",
+      "summary": "What the ledger works out: what is left of each side of a match, totals grouped by fields, a view's rows for a day, and the rules current records now break, optionally as of a day",
       "area": "sustainment",
       "required": [
         "functionId"
@@ -1684,6 +1698,18 @@
         "asOf": {
           "type": "string",
           "description": "この日の終わり（UTC）の時点で（yyyy-MM-dd）"
+        },
+        "view": {
+          "type": "string",
+          "description": "この射影（定義書の views[].key）の行を返す"
+        },
+        "day": {
+          "type": "string",
+          "description": "射影の基準の日（yyyy-MM-dd。式の as_of）。省略時は asOf、なければ今日"
+        },
+        "exceptions": {
+          "type": "boolean",
+          "description": "true なら、今の台帳で規範を当て直した例外の一覧を返す"
         }
       }
     },
