@@ -1,0 +1,14 @@
+ARQUEO DE CAJA
+Sucursal: GDL-01
+Caja: CAJA-1
+Turno: T1
+Fecha: 2026-12-14
+Cajero: CJ-1101
+Billetes de 500: 12
+Billetes de 200: 10
+Billetes de 100: 15
+Billetes de 50: 5
+Billetes de 20: 4
+Monedas (importe): 2.50
+Total contado: 9832.50
+Firma del cajero: CJ-1101

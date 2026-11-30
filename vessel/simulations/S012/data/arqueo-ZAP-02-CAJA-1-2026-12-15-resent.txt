@@ -1,0 +1,14 @@
+ARQUEO DE CAJA (RECONTEO)
+Sucursal: ZAP-02
+Caja: CAJA-1
+Turno: T1
+Fecha: 2026-12-15
+Cajero: GT-02
+Billetes de 500: 5
+Billetes de 200: 7
+Billetes de 100: 6
+Billetes de 50: 3
+Billetes de 20: 4
+Monedas (importe): 10.00
+Total contado: 4740.00
+Firma del cajero: GT-02
