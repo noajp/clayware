@@ -164,3 +164,56 @@ describe('tableData inside a Space', () => {
   });
 });
 
+
+describe('widgetBoard list inside a Space', () => {
+  const SPACE = '11111111-1111-4111-8111-111111111111';
+  const OTHER = '33333333-3333-4333-8333-333333333333';
+  const boards = [
+    { id: 'b-home', subject_kind: 'me', subject_id: 'u', space_id: SPACE },
+    { id: 'b-home-other', subject_kind: 'me', subject_id: 'u', space_id: OTHER },
+    { id: 'b-home-any', subject_kind: 'me', subject_id: 'u', space_id: null },
+    { id: 'b-dom', subject_kind: 'domain', subject_id: 'd-in', space_id: null },
+    { id: 'b-dom-x', subject_kind: 'domain', subject_id: 'd-out', space_id: null },
+    { id: 'b-camp', subject_kind: 'initiative', subject_id: 's-in', space_id: null },
+    { id: 'b-obj', subject_kind: 'object', subject_id: 'o-in', space_id: null },
+    { id: 'b-obj-x', subject_kind: 'object', subject_id: 'o-out', space_id: null },
+    { id: 'b-el', subject_kind: 'element', subject_id: 'e-in', space_id: null },
+  ];
+  /** A fake client: boards as listed, and each subject relation answering with the ids it holds in the Space. */
+  function fake(inSpace: Record<string, string[]>) {
+    const seen: Record<string, { in?: string[]; eq: [string, string][] }> = {};
+    const chain = (relation: string) => {
+      const call = (seen[relation] = { eq: [] as [string, string][] } as { in?: string[]; eq: [string, string][] });
+      const q: Record<string, unknown> = {};
+      for (const m of ['select', 'order', 'range']) q[m] = () => q;
+      q.in = (_c: string, ids: string[]) => { call.in = ids; return q; };
+      q.eq = (c: string, v: string) => { call.eq.push([c, v]); return q; };
+      q.then = (resolve: (v: unknown) => void) => resolve(relation === 'boards'
+        ? { data: boards, error: null, count: boards.length }
+        : { data: (call.in ?? []).filter((id) => (inSpace[relation] ?? []).includes(id)).map((id) => ({ id })), error: null });
+      return q;
+    };
+    return { seen, db: { from: chain } };
+  }
+
+  it('keeps the Space’s boards and the person’s own, and drops another Space’s', async () => {
+    const { db, seen } = fake({ domains: ['d-in'], strategies: ['s-in'], objects: ['o-in'], elements: ['e-in'] });
+    const res = await runWidgetTool(db as never, 'widgetBoard', { action: 'list' }, SPACE);
+    expect(res.data.items.map((b: { id: string }) => b.id)).toEqual(['b-home', 'b-home-any', 'b-dom', 'b-camp', 'b-obj', 'b-el']);
+    expect(res.data.total).toBe(6);
+    expect(seen.domains.eq).toContainEqual(['activity_space_id', SPACE]);
+    expect(seen.objects.eq).toContainEqual(['space_domain.activity_space_id', SPACE]);
+    expect(seen.elements.eq).toContainEqual(['space_object.space_domain.activity_space_id', SPACE]);
+  });
+
+  it('pages over the kept boards, and is unbounded outside a Space', async () => {
+    const { db } = fake({ domains: ['d-in'], strategies: ['s-in'], objects: ['o-in'], elements: ['e-in'] });
+    const first = await runWidgetTool(db as never, 'widgetBoard', { action: 'list', limit: 4 }, SPACE);
+    expect(first.data.nextOffset).toBe(4);
+    const rest = await runWidgetTool(db as never, 'widgetBoard', { action: 'list', limit: 4, offset: 4 }, SPACE);
+    expect(rest.data.items.map((b: { id: string }) => b.id)).toEqual(['b-obj', 'b-el']);
+    expect(rest.data.nextOffset).toBeNull();
+    const outside = await runWidgetTool(fake({}).db as never, 'widgetBoard', { action: 'list' });
+    expect(outside.data.items).toHaveLength(boards.length);
+  });
+});

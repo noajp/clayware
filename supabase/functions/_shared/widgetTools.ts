@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { inSpace, spaceSelect } from "./spaceScope.ts";
 
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const columnTypes = ['text', 'number', 'date', 'select', 'checkbox'];
@@ -122,10 +123,37 @@ async function spaceTableFilter(db: SupabaseClient, spaceId: string): Promise<st
   return parts.length ? parts.join(',') : null;
 }
 
+type BoardRow = {id:string;subject_kind:string;subject_id:string;space_id:string|null};
+/** Boards a listing may read in one go. Only edited boards are saved, so a
+ *  Space has far fewer; past this the listing says it was cut short. */
+const BOARD_SCAN = 1000;
+/** The boards of a Space: the person's own board kept for it (or for no
+ *  Space), and those of its Domains, Strategies, Objects and Elements. A
+ *  board carries no Space of its own, so each subject is looked up — as the
+ *  person, so RLS still decides what is seen. */
+async function boardsInSpace(db: SupabaseClient, spaceId: string, rows: BoardRow[]): Promise<BoardRow[]> {
+  const idsOf = (kind: string) => [...new Set(rows.filter((r) => r.subject_kind === kind).map((r) => r.subject_id))];
+  const kept = async (kind: string, ids: string[]): Promise<string[]> => {
+    if (!ids.length) return [];
+    const found: string[] = [];
+    for (let i = 0; i < ids.length; i += 200) {
+      const chunk = ids.slice(i, i + 200);
+      const query = kind === 'domain' ? db.from('domains').select('id').in('id', chunk).eq('activity_space_id', spaceId)
+        : kind === 'initiative' ? db.from('strategies').select('id').in('id', chunk).eq('activity_space_id', spaceId)
+        : inSpace(db.from(kind === 'object' ? 'objects' : 'elements').select(spaceSelect(kind as 'object' | 'element', 'id', spaceId)).in('id', chunk), kind as 'object' | 'element', spaceId);
+      const data = await result(query) as {id:string}[] | null;
+      found.push(...(data ?? []).map((r) => r.id));
+    }
+    return found;
+  };
+  const inside = new Set((await Promise.all(['domain', 'initiative', 'object', 'element'].map((k) => kept(k, idsOf(k))))).flat());
+  return rows.filter((r) => r.subject_kind === 'me' ? r.space_id === null || r.space_id === spaceId : inside.has(r.subject_id));
+}
+
 /**
  * One Table or widget-board call as the person. `spaceId`, when the entry
- * works inside a Space (spaceScope.ts), bounds the listing of Tables to
- * that Space and makes a new Table one of its Domains' — a person in two
+ * works inside a Space (spaceScope.ts), bounds the listing of Tables and
+ * boards to that Space and makes a new Table one of its Domains' — a person in two
  * companies' Spaces may see both, but Clay working in one keeps to it. A
  * Table named by its id is read as RLS allows.
  */
@@ -136,7 +164,17 @@ export async function runWidgetTool(db: SupabaseClient, name: string, input: Rec
   const limit = integer(input.limit ?? 100,1,100);
   if (name === 'widgetBoard') {
     if (action === 'list') {
-      const {data,error,count} = await db.from('boards').select('id,surface,subject_kind,subject_id,space_id,revision,updated_at',{count:'exact'}).order('surface').order('id').range(offset,offset+limit-1);
+      const columns = 'id,surface,subject_kind,subject_id,space_id,revision,updated_at';
+      if (spaceId) {
+        // Bounded to the Space: read the boards, keep the Space's, cut the page from those.
+        const {data,error,count} = await db.from('boards').select(columns,{count:'exact'}).order('surface').order('id').range(0,BOARD_SCAN-1);
+        if(error) throw error;
+        const items = await boardsInSpace(db,spaceId,(data ?? []) as BoardRow[]);
+        const page = items.slice(offset,offset+limit);
+        const next = offset+page.length;
+        return {ok:true,data:{items:page,nextOffset:next<items.length?next:null,total:items.length,...((count ?? 0) > BOARD_SCAN ? {truncated:true} : {})}};
+      }
+      const {data,error,count} = await db.from('boards').select(columns,{count:'exact'}).order('surface').order('id').range(offset,offset+limit-1);
       if(error) throw error;
       return {ok:true,data:{items:data ?? [],nextOffset:offset+(data?.length??0)<(count??0)?offset+(data?.length??0):null,total:count}};
     }
