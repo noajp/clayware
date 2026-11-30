@@ -134,7 +134,7 @@ describe('typed definition', () => {
     for (const m of [
       'The name of type “{type}” must use letters, digits and _, starting with a letter.',
       'Type “{type}” must be one of: {kinds}.',
-      'Field “{type}.{field}” is a quantity and needs a unit.',
+      'Field “{type}.{field}” is a quantity and needs a unit, or the units its values may be in.',
       'Field “{type}.{field}” has a currency that is not a three-letter code.',
       'Field “{type}.{field}” needs at least one choice.',
       'Field “{type}.{field}” refers to “{ref}”, which is not a type.',

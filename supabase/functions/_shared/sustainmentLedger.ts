@@ -1,8 +1,8 @@
 import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { errorMessage, type BoardActor, type ToolDef, type ToolResult } from "./boardTools.ts";
 import {
-  approvalOf, approvalRoute, claimReadsRecords, evaluateNorms, isMatchSide, matchProblems, projectMatches, readDefinition, referenceProblems, rulesReadRecords,
-  sideProblems, totalsOf, viewRows,
+  approvalOf, approvalRoute, claimReadsRecords, evaluateNorms, isMatchSide, matchProblems, projectMatches, quantityUnit, readDefinition, referenceProblems, rulesReadRecords,
+  sideProblems, totalsOf, unitColumnOf, viewRows,
   type ApprovalRoute, type ClaimProblem, type FieldDef, type FunctionDefinition, type IntakeDef, type NormContext, type NormOutcome, type TypeDef, type ViewResult,
 } from "./sustainmentDefinition.ts";
 
@@ -175,9 +175,18 @@ export function readDay(raw: string, format?: string): string | null {
 
 const ISO_DATETIME = /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:?\d{2})?$/;
 
+/** Pure. A quantity's cell split into its amount and the unit written
+ *  after it (`800 kg`, `4950Stk`); the unit is null when none is written. */
+function splitUnit(s: string): { amount: string; unit: string | null } {
+  const hit = /^(.*?[\d)])\s*([^\d\s()+\-.,\p{Sc}]\S*)$/u.exec(s);
+  return hit ? { amount: hit[1], unit: hit[2] } : { amount: s, unit: null };
+}
+
 /** Pure. One cell read into a field as the intake declares, or why not.
- *  An empty cell is no value. */
-export function readCell(field: FieldDef, raw: string, intake: Pick<IntakeDef, "currency" | "decimal" | "date_format">):
+ *  An empty cell is no value. A quantity takes its unit from the field when
+ *  it fixes one; otherwise from `unitCell` (the intake's unit column) or
+ *  from after the amount, and it must be one of the field's units. */
+export function readCell(field: FieldDef, raw: string, intake: Pick<IntakeDef, "currency" | "decimal" | "date_format">, unitCell?: string):
   { ok: true; value: unknown } | { ok: false; error: string } {
   const s = raw.trim();
   if (s === "") return { ok: true, value: undefined };
@@ -189,9 +198,20 @@ export function readCell(field: FieldDef, raw: string, intake: Pick<IntakeDef, "
       return { ok: true, value: { amount, currency: field.currency ?? intake.currency ?? "" } };
     }
     case "quantity": {
-      const amount = readAmount(s, decimal);
+      const written = splitUnit(s);
+      const amount = readAmount(written.amount, decimal);
       if (amount == null) return { ok: false, error: `数量として読めません（${s}）` };
-      return { ok: true, value: { amount, unit: field.unit ?? "" } };
+      const fromColumn = unitCell?.trim() || null;
+      if (fromColumn && written.unit && fromColumn !== written.unit) {
+        return { ok: false, error: `数量に書かれた単位（${written.unit}）が単位の列（${fromColumn}）と違います` };
+      }
+      const given = fromColumn ?? written.unit;
+      const unit = quantityUnit(field, given ?? undefined);
+      if (unit == null) {
+        const takes = (field.unit ? [field.unit] : field.units ?? []).join(" / ");
+        return { ok: false, error: given ? `単位「${given}」はこの項目の単位（${takes}）にありません` : `数量の単位がありません（${takes} のどれか）` };
+      }
+      return { ok: true, value: { amount, unit } };
     }
     case "number": {
       const amount = readAmount(s, decimal);
@@ -243,11 +263,17 @@ export function intakeRecords(
   if (intake.reads === "file") throw new Error(`取り込み口「${intakeKey}」はファイルを読む取り込み口です。届いたファイルは ingestSustainmentFile で渡してください`);
   const type = def.types.find((t) => t.key === intake.type);
   if (!type) throw new Error(`取り込み口「${intakeKey}」の型「${intake.type}」が定義書にありません`);
-  const mapped = Object.entries(intake.columns);
+  // A `qty.unit` column holds the unit of `qty`; it is read with it, not as a field.
+  const unitColumns = new Map<string, string>();
+  for (const [k, col] of Object.entries(intake.columns)) {
+    const of = unitColumnOf(k);
+    if (of !== null) unitColumns.set(of, col);
+  }
+  const mapped = Object.entries(intake.columns).filter(([k]) => unitColumnOf(k) === null);
   const keyFields = intake.row_key?.length ? intake.row_key : mapped.map(([f]) => f);
   if (rows.length) {
     const present = new Set(rows.flatMap((r) => Object.keys(r).map((k) => k.trim())));
-    const missing = mapped.filter(([, col]) => !present.has(col)).map(([, col]) => col);
+    const missing = [...mapped.map(([, col]) => col), ...unitColumns.values()].filter((col) => !present.has(col));
     if (missing.length) throw new Error(`列 ${missing.map((c) => `「${c}」`).join("")} が取り込むデータにありません`);
   }
   const records: NewRecord[] = [];
@@ -262,7 +288,8 @@ export function intakeRecords(
     for (const [key, col] of mapped) {
       const field = type.fields.find((f) => f.key === key);
       if (!field) continue;
-      const read = readCell(field, cells[col] ?? "", intake);
+      const unitCol = unitColumns.get(key);
+      const read = readCell(field, cells[col] ?? "", intake, unitCol === undefined ? undefined : cells[unitCol] ?? "");
       if (!read.ok) { errors.push(`データの ${i + 1} 行目（見出しと空行を除いて数える）の「${col}」: ${read.error}`); continue; }
       if (read.value !== undefined) fields[key] = read.value;
     }
@@ -316,8 +343,12 @@ export function recordFields(type: TypeDef, raw: unknown): Record<string, unknow
       case "quantity": {
         const obj = value && typeof value === "object" ? value as Record<string, unknown> : null;
         const amount = obj ? amountOf(obj.amount) : amountOf(value);
-        if (!amount) throw bad(`{ amount, unit: "${field.unit ?? ""}" }`);
-        out[key] = { amount, unit: field.unit ?? "" };
+        const unit = quantityUnit(field, obj?.unit);
+        if (!amount || unit == null) {
+          const takes = field.unit ? [field.unit] : field.units ?? [];
+          throw bad(`{ amount, unit: "${takes.join(" / ")}" }${takes.length > 1 ? "（単位はどれか一つ）" : ""}`);
+        }
+        out[key] = { amount, unit };
         break;
       }
       case "number": {
