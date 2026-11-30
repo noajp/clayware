@@ -33,13 +33,13 @@ const PRIOR = (x) => `sum(hours.filter(y, y.pl == ${x}.pl && y.monday == ${x}.mo
 const SPLIT = (x) => `[${PRIOR(x)}].map(p, [${x}.dow == 6 ? 0 : max(0, min(${x}.hours, max(0, week_hours.amount - p)))].map(n, [["Normal", n, 100], ["Overtime", ${x}.dow == 6 ? 0 : ${x}.hours - n, ot_rate.amount], ["Saturday", ${x}.dow == 6 ? ${x}.hours : 0, sat_rate.amount]])[0])[0]`
 // 行：今の割増で数えた区分の時間と額 − 前に出した同じ Placement・日・区分の行（差だけが行になる。区分や日をまたいで差し引きしない）。
 // 「前に出した」は、この記録より前の日（請求は下書きした日、給与は週）の行だけ。射影と例外は台帳のすべての記録で式を計算し直すので、
-// 記録の順で決まる値は、記録が持つ日で前後を決める（build.md「起票した欠け」）
+// 記録の順で決まる値は、記録が持つ日で前後を決める（build.md「起票しなかったが次に効くもの」）
 const LINES = ({ src, prev, before, rate, head }) => `sum(${src}.map(x, ${SPLIT('x')}.map(c, [${prev}.filter(i, ${before} && i.pl == x.pl && i.date == x.date && i.category == c[0])].map(q, {${head}, "pl": x.pl, "date": x.date, "week": x.week, "category": c[0], "pct": c[2], "rate": x.${rate}, "hours": c[1] - sum(q.map(i, i.hours)), "amount": round(x.${rate} * c[1] * c[2] / 100, 2) - sum(q.map(i, i.amount))})[0]))).filter(l, l.hours != 0 || l.amount.amount != 0)`
 const INV_LINES = LINES({ src: 'hours.filter(x, x.client == client && x.monday == monday)', prev: 'inv_line', before: 'i.drafted_on < drafted_on', rate: 'bill_rate', head: '"inv_no": inv_no, "client": client, "drafted_on": drafted_on' })
 const PAY_LINES = LINES({ src: 'hours.filter(x, x.emp == emp && x.monday == ref_monday)', prev: 'pay_line', before: 'i.pay_monday < monday', rate: 'pay_rate', head: '"pay_no": pay_no, "emp": emp, "ref_week": ref_week, "pay_monday": monday' })
 
 // 請求の額は、請求の記録の項目（excl など）ではなく、その請求の行から数える。射影と例外は記録の派生の項目を今の台帳で計算し直し、
-// 後から訂正された稼働を読んで送った請求の額まで変えてしまうが、配分の行は主張したときの行のまま残るため（build.md「起票した欠け」）
+// 後から訂正された稼働を読んで送った請求の額まで変えてしまうが、配分の行は主張したときの行のまま残るため（build.md「起票しなかったが次に効くもの」）
 const LX = (no) => `sum(inv_line.filter(l, l.inv_no == ${no}).map(l, l.amount))`
 const PARTS = (no, kind) => `[${LX(no)}].map(e, [[round(e * vat_rate.amount / 100, 2), ${kind} == "Invoice" ? round(e * g_rate.amount / 100, 2) : e * 0]].map(t,{"excl": e, "vat": t[0], "total": e + t[0], "g": t[1], "regular": e + t[0] - t[1]})[0])[0]`
 // 入金：その口座の分（part）、その入金より前に当たった分
@@ -232,7 +232,7 @@ const def = {
 
     // 請求とクレジットノート：番号、額、VAT、G 口座の分
     // 番号は下書きした順に Clay が付ける（数え方は inv_prefix・inv_start）。規範は形と重なりを確かめる。番号を式で数えると、
-    // 射影が後の記録まで数えて付け直してしまう（build.md「起票した欠け」）
+    // 射影が後の記録まで数えて付け直してしまう（build.md「起票しなかったが次に効くもの」）
     { key: 'inv_number', label: '番号は種類の頭 + 4 桁、重ならない', on: 'inv', refuse: true, version: 1,
       expr: '(kind == "Invoice" ? inv_no.startsWith(inv_prefix) : inv_no.startsWith(cn_prefix)) && size(inv_no) == 8 && !inv.exists(i, i.inv_no == inv_no)' },
     { key: 'inv_excl', on: 'inv', derive: 'excl', version: 1, expr: `sum(${INV_LINES}.map(l, l.amount))` },

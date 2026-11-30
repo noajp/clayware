@@ -106,7 +106,7 @@ const confirmWeek = (pls, monday, who = 'Planner') => {
   console.log(`  ${pls.join('・')} の ${monday} の週の稼働の確定（${who}、Clay が代わりに試す）`, JSON.stringify(out))
 }
 
-// 請求：Clay が下書きする。番号は規範が埋める
+// 請求：Clay が下書きし、番号を下書きした順に付ける。規範（inv_number）は形と重なりを確かめる
 const draftInvoice = (kind, client, week, monday, day) => {
   const have = records('inv').find((x) => x.fields.kind === kind && x.fields.client === client && x.fields.monday === monday && (kind === 'Invoice' || x.fields.drafted_on === day))
   if (have) return invRow(have.fields.inv_no)
