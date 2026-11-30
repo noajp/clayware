@@ -875,7 +875,11 @@ export interface Reevaluation {
   /** The lookup reading each current record with its fields worked out again. */
   lookup: Required<Lookup>;
   /** The current records, in ledger order, with those fields. */
-  records: { id: string; type: string; stage: Stage; day: string; fields: Record<string, unknown> }[];
+  records: {
+    id: string; type: string; stage: Stage; day: string; fields: Record<string, unknown>;
+    /** The first claim of its line (followed back through `restates`): the same id after a correction. */
+    line: string;
+  }[];
   exceptions: LedgerException[];
   unevaluated: { id: string; type: string; rule: string; version: number; field?: string; reason: string }[];
   /** False when working the records out again did not settle within its
@@ -912,9 +916,33 @@ const sameFields = (a: Record<string, unknown> | undefined, b: Record<string, un
  * A field a rule filled when it was claimed, whose rule the definition no
  * longer has, keeps the value it was claimed with.
  */
+/**
+ * Pure. Each claim's line: the first claim it restates back to. A
+ * correction restates the claim it corrects, so the line stays the same id
+ * however often the record is corrected.
+ */
+export function lineRoots(views: readonly { id: string; restates: string | null }[]): (id: string) => string {
+  const byId = new Map(views.map((v) => [v.id, v]));
+  const memo = new Map<string, string>();
+  return (id) => {
+    const hit = memo.get(id);
+    if (hit !== undefined) return hit;
+    let at = id;
+    for (let guard = 0; guard <= views.length; guard++) {
+      const up = byId.get(at)?.restates;
+      if (!up || !byId.has(up)) break;
+      at = up;
+    }
+    memo.set(id, at);
+    return at;
+  };
+}
+
 export function reevaluate(def: FunctionDefinition, rows: readonly LedgerRow[]): Reevaluation {
   const base = ledgerLookup(rows) as Required<Lookup>;
-  const current = claimViews(rows).filter((v) => v.current && v.type && def.types.some((t) => t.key === v.type));
+  const views = claimViews(rows);
+  const current = views.filter((v) => v.current && v.type && def.types.some((t) => t.key === v.type));
+  const lineOf = lineRoots(views);
   // A rule over a whole type reads every record for each record, so the
   // work grows with the square of the ledger; past this it is refused in
   // words rather than cut off by the runtime's time limit.
@@ -971,7 +999,7 @@ export function reevaluate(def: FunctionDefinition, rows: readonly LedgerRow[]):
     now = next;
     outcomes = seen;
   }
-  const records = current.map((v) => ({ id: v.id, type: v.type!, stage: v.stage, day: dayFor.get(v.id)!, fields: now.get(v.id)! }));
+  const records = current.map((v) => ({ id: v.id, type: v.type!, stage: v.stage, day: dayFor.get(v.id)!, fields: now.get(v.id)!, line: lineOf(v.id) }));
   const exceptions: LedgerException[] = [];
   const unevaluated: Reevaluation["unevaluated"] = [];
   for (const r of records) {
@@ -1062,7 +1090,13 @@ export interface ClosingRow {
 }
 
 /** A view's rows as a closing kept them: each column in kept form (keptValue). */
-export interface KeptView { day: string; rows: { id: string; kept: Record<string, unknown> }[] }
+export interface KeptView {
+  day: string;
+  /** `id` is the record as it stood at the closing; `line` the first claim of its line, which a correction keeps. */
+  rows: { id: string; line?: string; kept: Record<string, unknown> }[];
+}
+/** A record a view reads, with its line (Reevaluation.records). */
+type LinedRecord = ViewRecord & { line?: string };
 export interface KeptPeriod { closing: string; from: string; to: string; day: string }
 
 /** Pure. The day a record is about, for closings: the day it occurred, else the day (UTC) it was recorded. */
@@ -1090,18 +1124,22 @@ export function lastKept(closings: readonly ClosingRow[], view: string, day: str
  * `records` (the current records, worked out again). Null when no closed
  * period kept the view. Counting the closed period again reads the period
  * before it in turn, so a column over `closed` comes out as it did then.
+ * Rows are matched by line, so a record corrected after the closing still
+ * reads what the closing kept for it.
  */
 export function closedReader(
-  def: FunctionDefinition, view: string, records: readonly ViewRecord[], lookup: Lookup, closings: readonly ClosingRow[], day: string, depth = 0,
+  def: FunctionDefinition, view: string, records: readonly LinedRecord[], lookup: Lookup, closings: readonly ClosingRow[], day: string, depth = 0,
 ): { read: NonNullable<ViewOptions["closed"]>; from: KeptPeriod } | null {
   const last = lastKept(closings, view, day);
   if (!last || depth > 24) return null;
-  const keptRows = new Map(last.kept.rows.map((r) => [r.id, r.kept]));
+  const lineOf = new Map(records.map((r) => [r.id, r.line ?? r.id]));
+  const line = (id: string) => lineOf.get(id) ?? id;
+  const keptRows = new Map(last.kept.rows.map((r) => [r.line ?? r.id, r.kept]));
   const before = closedReader(def, view, records, lookup, closings, last.kept.day, depth + 1);
   const counted = viewRows(def, view, records, { day: last.kept.day, ...lookup }, { kept: true, closed: before?.read });
-  const nowRows = new Map(counted.rows.map((r) => [r.id, r.kept ?? {}]));
+  const nowRows = new Map(counted.rows.map((r) => [line(r.id), r.kept ?? {}]));
   return {
-    read: (id) => ({ closed: keptRows.get(id) ?? {}, now: nowRows.get(id) ?? {} }),
+    read: (id) => ({ closed: keptRows.get(line(id)) ?? {}, now: nowRows.get(line(id)) ?? {} }),
     from: { closing: last.row.closing_key, from: last.row.period_from, to: last.row.period_to, day: last.kept.day },
   };
 }
@@ -1140,7 +1178,8 @@ export function closingCheck(
   }
   if (from > to) return { ...empty, problems: ["from は to より前の日にしてください"] };
   const today = now.toISOString().slice(0, 10);
-  if (to > today) return { ...empty, problems: [`${to} はまだ来ていません。閉じられるのは終わった期間だけです（閉じた期間は取り消せません）`] };
+  // The last day is over only once the next day (UTC) has begun.
+  if (to >= today) return { ...empty, problems: [`${to} はまだ終わっていません。閉じられるのは終わった期間だけです（閉じた期間は取り消せません）`] };
   const overlap = closings.find((c) => c.closing_key === key && c.period_from <= to && from <= c.period_to);
   if (overlap) return { ...empty, problems: [`${overlap.period_from}〜${overlap.period_to} がすでに閉じていて、重なります`] };
   const types = new Set(closing.types);
@@ -1172,7 +1211,8 @@ export function closingCheck(
       // from the period closed before it.
       const closed = closedReader(def, k, records, again.lookup, closings, to);
       const result = viewRows(def, k, records, { day: to, ...again.lookup }, { kept: true, closed: closed?.read });
-      snapshot[k] = { day: to, rows: result.rows.map((r) => ({ id: r.id, kept: r.kept ?? {} })) };
+      const lineOf = new Map(records.map((r) => [r.id, r.line]));
+      snapshot[k] = { day: to, rows: result.rows.map((r) => ({ id: r.id, line: lineOf.get(r.id) ?? r.id, kept: r.kept ?? {} })) };
     }
   }
   return { problems: [], outstanding, snapshot, ledgerSeq };
@@ -1572,7 +1612,8 @@ async function runLedgerToolOnce(db: SupabaseClient, name: string, input: Record
         const to = dayArg(input.to, "to");
         if (!from || !to) throw new Error("from と to（yyyy-MM-dd）を渡してください");
         const rows = await readAllRows(db, functionId);
-        const check = closingCheck(fn.definition, rows, await readClosings(db, functionId), key, from, to);
+        const closings = await readClosings(db, functionId);
+        const check = closingCheck(fn.definition, rows, closings, key, from, to);
         if (check.problems.length) return { ok: false, error: check.problems.join("\n") };
         const closing = fn.definition.closings.find((c) => c.key === key)!;
         const said: string[] = [];
@@ -1591,6 +1632,7 @@ async function runLedgerToolOnce(db: SupabaseClient, name: string, input: Record
         const { data, error } = await db.rpc("close_sustainment_period", {
           p_function_id: functionId, p_closing: key, p_from: from, p_to: to, p_snapshot: check.snapshot,
           p_source: AS_AI, p_agent: actor?.agent ?? null, p_note: note ?? null, p_after_seq: check.ledgerSeq,
+          p_known_closings: closings.length,
         });
         if (error) {
           const e = error as { message?: string; code?: string };

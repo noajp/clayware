@@ -79,7 +79,7 @@ describe('closingCheck', () => {
     const check = ledger.closingCheck(def, rows, [], 'cycle', '2026-10-26', '2026-11-25');
     expect(check.problems).toEqual([]);
     expect(check.outstanding).toEqual([]);
-    expect(check.snapshot.pay).toEqual({ day: '2026-11-25', rows: [{ id: emp.id, kept: { LOP_DAYS: { amount: '1' }, LOP_REVERSAL_DAYS: { amount: '0' } } }] });
+    expect(check.snapshot.pay).toEqual({ day: '2026-11-25', rows: [{ id: emp.id, line: emp.id, kept: { LOP_DAYS: { amount: '1' }, LOP_REVERSAL_DAYS: { amount: '0' } } }] });
     expect(check.ledgerSeq).toBe(Math.max(...rows.map((r) => r.seq as number)));
   });
 
@@ -155,7 +155,7 @@ describe('a fact learned after the period closed (S004 C7)', () => {
     const NOW = new Date('2026-12-27T00:00:00Z');
     const second = ledger.closingCheck(def, after, [closing], 'cycle', '2026-11-26', '2026-12-25', NOW);
     expect(second.problems).toEqual([]);
-    expect(second.snapshot.pay.rows).toEqual([{ id: emp.id, kept: { LOP_DAYS: { amount: '1' }, LOP_REVERSAL_DAYS: { amount: '1' } } }]);
+    expect(second.snapshot.pay.rows).toEqual([{ id: emp.id, line: emp.id, kept: { LOP_DAYS: { amount: '1' }, LOP_REVERSAL_DAYS: { amount: '1' } } }]);
     const closing2 = { ...closing, id: 'c2', seq: 2, period_from: '2026-11-26', period_to: '2026-12-25', snapshot: second.snapshot, closed_at: '2026-12-26T05:00:00Z' };
     // Nothing changed since: the cycle after reads no difference from the second, whose reversal counts the same again.
     const third = ledger.projectionOf(def, after, { view: 'pay', day: '2027-01-25', closings: [closing, closing2] });
@@ -163,9 +163,19 @@ describe('a fact learned after the period closed (S004 C7)', () => {
     expect(third.view.rows[0].columns.LOP_REVERSAL_DAYS).toBe('0');
   });
 
-  it('refuses to close a period that is not over', () => {
-    const NOW = new Date('2026-12-20T00:00:00Z');
-    expect(ledger.closingCheck(def, after, [closing], 'cycle', '2026-11-26', '2026-12-25', NOW).problems[0]).toMatch(/^2026-12-25 はまだ来ていません/);
+  it('refuses to close a period that is not over, its last day included', () => {
+    const refused = (now: string) => ledger.closingCheck(def, after, [closing], 'cycle', '2026-11-26', '2026-12-25', new Date(now)).problems;
+    expect(refused('2026-12-20T00:00:00Z')[0]).toMatch(/^2026-12-25 はまだ終わっていません/);
+    expect(refused('2026-12-25T23:59:59Z')[0]).toMatch(/^2026-12-25 はまだ終わっていません/);
+    expect(refused('2026-12-26T00:00:00Z')).toEqual([]);
+  });
+
+  it('still reads what the closing kept for a record corrected after it', () => {
+    // The employee's record corrected after the closing: reversed, and claimed again restating it.
+    const reversal: Row = { ...claim('x', {}, null, '2026-11-28T09:00:00Z'), action: 'reverse', type_key: null, fields: null, target_id: emp.id };
+    const corrected: Row = { ...claim('employee', { code: 'E103' }, null, '2026-11-28T09:00:00Z'), target_id: emp.id };
+    const open = ledger.projectionOf(def, [...after, reversal, corrected], { view: 'pay', day: '2026-12-25', closings: [closing] });
+    expect(open.view.rows).toEqual([{ id: corrected.id, stage: 'claim', columns: { LOP_DAYS: '1', LOP_REVERSAL_DAYS: '1' } }]);
   });
 
   it('says in the tools’ words why the ledger refused a record of a closed period', () => {
@@ -219,6 +229,6 @@ describe('closeSustainmentPeriod', () => {
     expect(done).toMatchObject({ ok: true, data: { id: 'closing-id', closing: 'cycle', views: { pay: { day: '2026-11-25', rows: [{ id: emp.id, columns: { LOP_DAYS: '1' } }] } } } });
     expect(calls).toHaveLength(1);
     expect(calls[0].name).toBe('close_sustainment_period');
-    expect(calls[0].args).toMatchObject({ p_function_id: FN, p_closing: 'cycle', p_from: '2026-10-26', p_to: '2026-11-25', p_source: 'ai', p_agent: 'Clay', p_note: '人事の締め', p_after_seq: Math.max(...rows.map((r) => r.seq as number)) });
+    expect(calls[0].args).toMatchObject({ p_function_id: FN, p_closing: 'cycle', p_from: '2026-10-26', p_to: '2026-11-25', p_source: 'ai', p_agent: 'Clay', p_note: '人事の締め', p_after_seq: Math.max(...rows.map((r) => r.seq as number)), p_known_closings: 0 });
   });
 });

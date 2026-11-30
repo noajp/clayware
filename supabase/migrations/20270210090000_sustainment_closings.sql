@@ -11,10 +11,11 @@
 --    out by the ledger's entry over the ledger up to ledger_seq.
 -- 2. close_sustainment_period: the one way a period is closed. It takes
 --    the function's ledger lock, so a record cannot slip in between the
---    entry's check and the close (p_after_seq), and the insert's checks
+--    entry's check and the close (p_after_seq), nor another closing
+--    (p_known_closings), and the insert's checks
 --    refuse an AI unless the closing lets one (ai: true), anyone the
 --    closing does not name, and a period overlapping one already closed
---    under the same closing, or one that ends after today (UTC): a closing
+--    under the same closing, or one whose last day is not over (UTC): a closing
 --    is never taken back. The insert takes the ledger's lock itself, so a
 --    direct insert waits for records as the RPC does.
 -- 3. Every record whose day (the day it occurred, else the day it is
@@ -81,7 +82,8 @@ begin
         raise exception 'The function is a draft; only a published function is closed.' using errcode = '23514';
       end if;
       -- A period not over yet cannot be closed: a closing is never taken back.
-      if new.period_to > (clock_timestamp() at time zone 'UTC')::date then
+      -- Its last day is over only once the next day (UTC) has begun.
+      if new.period_to >= (clock_timestamp() at time zone 'UTC')::date then
         raise exception 'The period ending % is not over yet.', new.period_to using errcode = '23514';
       end if;
       if v_fn.activity_space_id <> new.activity_space_id then
@@ -155,7 +157,8 @@ begin
   execute $sql$
     create or replace function public.close_sustainment_period(
       p_function_id uuid, p_closing text, p_from date, p_to date, p_snapshot jsonb default '{}'::jsonb,
-      p_source text default 'person', p_agent text default null, p_note text default null, p_after_seq bigint default null)
+      p_source text default 'person', p_agent text default null, p_note text default null, p_after_seq bigint default null,
+      p_known_closings integer default null)
     returns uuid language plpgsql security invoker set search_path = public as $f$
     declare
       v_space uuid;
@@ -172,6 +175,13 @@ begin
       ) then
         raise exception 'The ledger moved after the period was checked.' using errcode = '40001';
       end if;
+      -- The snapshot reads the periods closed before it, so another closing
+      -- that came in after the check makes it stale too.
+      if p_known_closings is not null and p_known_closings <> (
+        select count(*) from public.sustainment_closings c where c.function_id = p_function_id
+      ) then
+        raise exception 'Another period was closed after the period was checked.' using errcode = '40001';
+      end if;
       insert into public.sustainment_closings (
         activity_space_id, sustainment_id, function_id, function_published_at, closing_key,
         period_from, period_to, snapshot, ledger_seq, source, closed_by, agent, note)
@@ -184,8 +194,8 @@ begin
     end
     $f$
   $sql$;
-  execute 'revoke all on function public.close_sustainment_period(uuid, text, date, date, jsonb, text, text, text, bigint) from public, anon';
-  execute 'grant execute on function public.close_sustainment_period(uuid, text, date, date, jsonb, text, text, text, bigint) to authenticated';
+  execute 'revoke all on function public.close_sustainment_period(uuid, text, date, date, jsonb, text, text, text, bigint, integer) from public, anon';
+  execute 'grant execute on function public.close_sustainment_period(uuid, text, date, date, jsonb, text, text, text, bigint, integer) to authenticated';
 
   -- 3. A closed period's records stay as they were. A guard of its own, run
   --    after the checks of 20270209090000 (triggers run in name order), so
