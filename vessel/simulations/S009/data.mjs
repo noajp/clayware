@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // S009 の試験のデータ（scenario.md「試験のデータ」）を、器が受け付ける形（M-Pesa の明細の CSV、申込みの項目）で書き出す。
-// 使い方: node vessel/simulations/S009/data.mjs  → data/*.csv・data/applications.json
+// 使い方: node vessel/simulations/S009/data.mjs  → data/*.csv（申込みは CSV にせず、run.mjs が LOANS から Clay の主張として入れる）
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
