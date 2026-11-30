@@ -1838,7 +1838,7 @@
         },
         "note": {
           "type": "string",
-          "description": "打ち消す理由"
+          "description": "打ち消す理由。確認の流れで待っている主張の却下では必須"
         }
       }
     },

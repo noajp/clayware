@@ -387,7 +387,14 @@ export function recordFields(type: TypeDef, raw: unknown): Record<string, unknow
 
 // ── Reading the records back ────────────────────────────────────────────────
 
-const actOf = (r: LedgerRow) => ({ id: r.id, at: r.recorded_at, by: r.recorded_by, source: r.source, agent: r.agent, note: r.note });
+/** A step's judgment against a claim waiting in its approval, as the kernel
+ *  keeps it on the reversal (20270211090000). */
+export interface Rejection { approval: string; step: number; at: number; of: number; label?: string }
+
+const actOf = (r: LedgerRow) => {
+  const rejection = (r.evidence as { rejection?: Rejection } | null | undefined)?.rejection;
+  return { id: r.id, at: r.recorded_at, by: r.recorded_by, source: r.source, agent: r.agent, note: r.note, ...(rejection ? { rejection } : {}) };
+};
 
 /**
  * Pure. Each claim with what the records that point at it say: confirmed
@@ -1353,10 +1360,10 @@ export const LEDGER_WRITE_TOOLS: ToolDef[] = [
   },
   {
     name: "reverseSustainmentRecord",
-    description: "主張を打ち消す（確定済みでもよい）。元の記録は消えず、打ち消しが新しい記録として足される。直した値を入れ直すなら correctSustainmentRecord を使う。",
+    description: "主張を打ち消す（確定済みでもよい）。元の記録は消えず、打ち消しが新しい記録として足される。型に確認の流れ（定義書の approvals）があり、まだ確定していない主張の打ち消しは、その主張が待っている段階の判断（却下）になる：その段階を確定できる人だけができ、AI は ai: true の段階で、接続した本人がその段階の人のときだけ。理由（note）が要る。却下は記録の evidence.rejection（確認の流れ・段階・通る段階の何番目か・段階の名前）に残り、履歴と一覧の reversed.rejection で読める。断られたときは、通る段階と条件の結果も返す。直した値を入れ直すなら correctSustainmentRecord を使う（訂正は却下ではなく、新しい主張が同じ確認の流れを通る）。",
     input_schema: {
       type: "object",
-      properties: { id: { type: "string", description: "主張の UUID" }, note: { type: "string", description: "打ち消す理由" } },
+      properties: { id: { type: "string", description: "主張の UUID" }, note: { type: "string", description: "打ち消す理由。確認の流れで待っている主張の却下では必須" } },
       required: ["id"],
       additionalProperties: false,
     },
@@ -1409,10 +1416,31 @@ const STEP_REFUSAL_TEXT: [RegExp, string][] = [
 ];
 const STEP_REFUSALS = STEP_REFUSAL_TEXT.map(([, text]) => text);
 
+/** The kernel's refusals of a rejection (a reversal of a claim waiting in
+ *  its approval), in the tools' words, naming the step it waits at. */
+function rejectionRefusal(message: string): string | null {
+  const ai = /Step (\d+) of approval "([^"]*)" is decided by a person, not an AI/.exec(message);
+  if (ai) {
+    return `この主張は確認の流れ「${ai[2]}」の段階 ${ai[1]} で確定を待っています。却下（確定前の打ち消し）はその段階の判断で、定義書でこの段階は人が判断することになっているため、AI は却下できません。段階 ${ai[1]} の人が要ります（その人の Inbox に確認待ちが出ています）。`;
+  }
+  const who = /You are not one of the people who decide step (\d+) of approval "([^"]*)"/.exec(message);
+  if (who) {
+    return `この主張は確認の流れ「${who[2]}」の段階 ${who[1]} で確定を待っています。却下（確定前の打ち消し）できるのは、段階 ${who[1]} を確定できる人だけです。`;
+  }
+  const why = /Rejecting the claim at step (\d+) of approval "([^"]*)" needs a reason/.exec(message);
+  if (why) return `確認の流れ「${why[2]}」の段階 ${why[1]} で待っている主張の却下には、理由（note）が要ります。`;
+  if (/A correction restates the claim it reverses/.test(message)) {
+    return "訂正の印の付いた打ち消しの後に、元を言い直す新しい主張がありません。確定前の主張を外すなら却下（reverseSustainmentRecord）、直すなら correctSustainmentRecord を使ってください。";
+  }
+  return null;
+}
+
 /** Pure. What the kernel's refusal says, in the tools' words. */
 export function ledgerRefusal(message: string, code?: string): string {
   if (code === "23505") return "その主張はすでに確定か打ち消しがされています（同じ操作は一度だけ）。";
   if (code === "40001") return MOVED;
+  const rejection = rejectionRefusal(message);
+  if (rejection) return rejection;
   const known: [RegExp, string][] = [
     [/is a draft/, "機能が下書きです。台帳に入れられるのは公開済みの機能だけです。"],
     [/has been reversed/, "その主張は打ち消されています。"],
@@ -1712,7 +1740,11 @@ async function runLedgerToolOnce(db: SupabaseClient, name: string, input: Record
           ...(note ? { note } : {}),
         }], actor);
         // A step refused: say which steps this claim goes through, and why.
-        if (done.ok || name !== "confirmSustainmentRecord" || !STEP_REFUSALS.includes(done.error)) return done;
+        if (done.ok) return done;
+        const stepRefused = name === "confirmSustainmentRecord"
+          ? STEP_REFUSALS.includes(done.error)
+          : /^この主張は確認の流れ/.test(done.error);
+        if (!stepRefused) return done;
         const route = routeText(target.evidence);
         return route ? { ok: false, error: `${done.error}\n${route}` } : done;
       }
@@ -1734,7 +1766,9 @@ async function runLedgerToolOnce(db: SupabaseClient, name: string, input: Record
         if (refuses(ruled)) return { ok: false, error: refusalOf(ruled) };
         const note = noteArg(input.note);
         return withRules(await appendRecords(db, target.function_id, [
-          { action: "reverse", source: AS_AI, target_id: target.id, ...(note ? { note } : {}) },
+          // Marked as a correction's: not a rejection, since the new claim
+          // waits in the approval in turn (20270211090000 checks it follows).
+          { action: "reverse", source: AS_AI, target_id: target.id, evidence: { corrects: true }, ...(note ? { note } : {}) },
           {
             action: "assert", source: AS_AI, type_key: target.type_key, fields: ruled.fields, target_id: target.id,
             occurred_on: day, ...(note ? { note } : {}), ...claimExtras(ruled),
