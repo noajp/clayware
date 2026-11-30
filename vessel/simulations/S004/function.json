@@ -1,0 +1,304 @@
+{
+  "name": "【架空】勤怠（シフト・打刻・残業・締め）",
+  "differences": "シフトは日勤・午後・夜勤の三つで、夜勤は日付をまたぐ。勤怠のサイクルは前月 26 日から当月 25 日。給与の額は外の委託先が計算し、当社は日数・時間・回数と手当の額を渡す",
+  "intent": "要員計画が作る勤務表と、打刻機の打刻と、休暇のアプリの休暇から、従業員ごとのシフトの勤怠を出す。規範どおりの勤怠と休暇は Clay が確定し、打刻の欠けと打刻の修正、残業の申請はその人の TL（長い残業はそのあとオペレーションの責任者）が認める。人事がサイクルを締め、委託先に渡す値を書き出す",
+  "sections": {
+    "things": [
+      "従業員（従業員番号、名前、役割、プロセス、TL、オペレーションの責任者）",
+      "打刻の修正の申請と残業の申請（申請の日、対象の日、中身）",
+      "承認の委任（任せる TL、任される TL、期間、入れた日）"
+    ],
+    "commitments": [
+      "勤務表の行（従業員番号・日付・シフト）。勤怠の日はシフトの始まる日"
+    ],
+    "facts": [
+      "打刻（従業員番号・打刻の時刻・打刻機）。入りか出かは記録されない",
+      "勤怠（勤務表の行ごとの入り・出・打刻の数・遅刻・休暇・夜勤の手当）",
+      "休暇（従業員番号・日付・種類・状態・承認の日）"
+    ],
+    "matches": [
+      "打刻は、シフトの始まりの 120 分前から終わりの 360 分後までの幅で勤務表の行に当てはまる。最初の打刻が入り、最後の打刻が出"
+    ],
+    "norms": [
+      "シフト：日勤 D 09:00–18:00、午後 A 13:30–22:30、夜勤 N 18:30–翌 03:30。どれも休憩 1 時間を含む 9 時間。時刻はインド標準時",
+      "遅刻：入りがシフトの始まりから 15 分を超えたら（15 分ちょうどは遅刻ではない）。サイクルの中の 3 回目ごとに 0.5 日の LOP",
+      "欠勤：勤務表にあるシフトに打刻がなく、承認済みの休暇もなければ 1 日の LOP",
+      "残業：働いた時間が 9 時間を超えた分を 30 分単位で切り捨てた時間と、認められた申請の時間の小さい方。申請より打刻の残業が少なければ、その差をずれに出す",
+      "夜勤の手当：夜勤のシフトに出勤した 1 回ごと。2026-11-18 までは 250 INR、2026-11-19 からは 300 INR"
+    ],
+    "time": [
+      "サイクルは前月 26 日から当月 25 日。26 日に人事が締め、28 日までに委託先に渡す",
+      "締めた後は、そのサイクルの勤怠を変えない。締めた後に分かった変更は、開いているサイクルの差額として渡す"
+    ],
+    "intake": [
+      "要員計画の勤務表の CSV（行の鍵は従業員番号と日付）",
+      "打刻機の CSV（行の鍵は従業員番号・打刻の時刻・打刻機）。IT が毎朝前日の分を書き出す",
+      "休暇のアプリの承認済みの休暇の CSV（行の鍵は従業員番号・日付・種類）"
+    ],
+    "approvals": [
+      "勤怠：打刻が入りと出の二つ以上あれば規範で Clay が確定。打刻の欠けはその人の TL",
+      "休暇：承認済みの休暇は Clay が確定",
+      "打刻の修正の申請：その人の TL",
+      "残業の申請：2.0 時間以下はその人の TL、超えればその人の TL のあとオペレーションの責任者。TL は自分のチームの人の申請だけ。休む TL は期間を決めてほかの TL に任せられ、任された人は承認する日がその期間の中にあるときだけ代わりに認める",
+      "締め：人事だけ。打刻の欠けか未処理の申請が残っていれば締めない"
+    ]
+  },
+  "types": [
+    {
+      "key": "employee",
+      "label": "従業員",
+      "kind": "party",
+      "fields": [
+        { "key": "code", "label": "従業員番号", "type": "text" },
+        { "key": "name", "label": "名前", "type": "text" },
+        { "key": "role", "label": "役割", "type": "choice", "options": ["オペレーター", "TL", "オペレーションの責任者", "人事"] },
+        { "key": "process", "label": "プロセス", "type": "choice", "options": ["米国の医療費の請求の電話", "英国の小売のチャット", "国内の通信会社の電話", "なし"] },
+        { "key": "tl", "label": "TL（承認する人）", "type": "choice", "options": ["T01", "T02", "なし"] },
+        { "key": "manager", "label": "オペレーションの責任者", "type": "choice", "options": ["M01", "なし"] }
+      ]
+    },
+    {
+      "key": "roster",
+      "label": "勤務表の行",
+      "kind": "commitment",
+      "fields": [
+        { "key": "emp", "label": "従業員", "type": "ref", "ref": "employee" },
+        { "key": "emp_code", "label": "従業員番号（書かれたまま）", "type": "text" },
+        { "key": "date", "label": "勤怠の日（シフトの始まる日）", "type": "date" },
+        { "key": "shift", "label": "シフト", "type": "choice", "options": ["D", "A", "N"] },
+        { "key": "start_at", "label": "始まり", "type": "text" },
+        { "key": "win_from", "label": "当てはめの幅の始まり", "type": "text" },
+        { "key": "win_to", "label": "当てはめの幅の終わり", "type": "text" },
+        { "key": "late_after", "label": "これを過ぎた入りは遅刻", "type": "text" }
+      ]
+    },
+    {
+      "key": "punch",
+      "label": "打刻",
+      "kind": "fact",
+      "fields": [
+        { "key": "emp", "label": "従業員", "type": "ref", "ref": "employee" },
+        { "key": "emp_code", "label": "従業員番号（書かれたまま）", "type": "text" },
+        { "key": "at", "label": "打刻の時刻（インド標準時）", "type": "datetime" },
+        { "key": "gate", "label": "打刻機", "type": "text" }
+      ]
+    },
+    {
+      "key": "attendance",
+      "label": "勤怠",
+      "kind": "fact",
+      "fields": [
+        { "key": "roster", "label": "勤務表の行", "type": "ref", "ref": "roster" },
+        { "key": "emp_code", "label": "従業員番号", "type": "text" },
+        { "key": "date", "label": "勤怠の日", "type": "date" },
+        { "key": "shift", "label": "シフト", "type": "choice", "options": ["D", "A", "N"] },
+        { "key": "punches", "label": "幅の中の打刻の数", "type": "number" },
+        { "key": "in_at", "label": "入り", "type": "text" },
+        { "key": "out_at", "label": "出", "type": "text" },
+        { "key": "worked", "label": "働いた時間", "type": "quantity", "unit": "min" },
+        { "key": "late", "label": "遅刻", "type": "boolean" },
+        { "key": "on_leave", "label": "承認済みの休暇", "type": "boolean" },
+        { "key": "allowance", "label": "夜勤の手当", "type": "money", "currency": "INR" }
+      ]
+    },
+    {
+      "key": "leave",
+      "label": "休暇",
+      "kind": "fact",
+      "fields": [
+        { "key": "emp", "label": "従業員", "type": "ref", "ref": "employee" },
+        { "key": "emp_code", "label": "従業員番号（書かれたまま）", "type": "text" },
+        { "key": "date", "label": "日付", "type": "date" },
+        { "key": "kind", "label": "種類", "type": "choice", "options": ["有給", "病気", "その他"] },
+        { "key": "state", "label": "状態", "type": "choice", "options": ["承認済み", "申請中", "却下"] },
+        { "key": "approved_on", "label": "承認の日", "type": "date" }
+      ]
+    },
+    {
+      "key": "punch_fix",
+      "label": "打刻の修正の申請",
+      "kind": "document",
+      "fields": [
+        { "key": "emp", "label": "従業員", "type": "ref", "ref": "employee" },
+        { "key": "emp_code", "label": "従業員番号", "type": "text" },
+        { "key": "date", "label": "対象の日（シフトの始まる日）", "type": "date" },
+        { "key": "action", "label": "中身", "type": "choice", "options": ["出を足す", "入りを足す", "出を直す", "入りを直す"] },
+        { "key": "at", "label": "申請する打刻の時刻", "type": "datetime" },
+        { "key": "filed_on", "label": "出した日", "type": "date" }
+      ]
+    },
+    {
+      "key": "ot_request",
+      "label": "残業の申請",
+      "kind": "document",
+      "fields": [
+        { "key": "emp", "label": "従業員", "type": "ref", "ref": "employee" },
+        { "key": "emp_code", "label": "従業員番号", "type": "text" },
+        { "key": "date", "label": "対象の日", "type": "date" },
+        { "key": "hours", "label": "申請の時間", "type": "quantity", "unit": "h" },
+        { "key": "filed_on", "label": "出した日", "type": "date" }
+      ]
+    },
+    {
+      "key": "delegation",
+      "label": "承認の委任",
+      "kind": "document",
+      "fields": [
+        { "key": "from_tl", "label": "任せる TL", "type": "choice", "options": ["T01", "T02"] },
+        { "key": "to_tl", "label": "任される TL", "type": "choice", "options": ["T01", "T02"] },
+        { "key": "valid_from", "label": "期間の始まり", "type": "date" },
+        { "key": "valid_to", "label": "期間の終わり", "type": "date" },
+        { "key": "set_on", "label": "入れた日", "type": "date" }
+      ]
+    }
+  ],
+  "norms": [
+    { "key": "shift_d_start", "label": "日勤の始まり", "value": "09:00", "valid_from": "2026-01-01", "version": 1 },
+    { "key": "shift_d_end", "label": "日勤の終わり", "value": "18:00", "valid_from": "2026-01-01", "version": 1 },
+    { "key": "shift_a_start", "label": "午後の始まり", "value": "13:30", "valid_from": "2026-01-01", "version": 1 },
+    { "key": "shift_a_end", "label": "午後の終わり", "value": "22:30", "valid_from": "2026-01-01", "version": 1 },
+    { "key": "shift_n_start", "label": "夜勤の始まり", "value": "18:30", "valid_from": "2026-01-01", "version": 1 },
+    { "key": "shift_n_end", "label": "夜勤の終わり（翌日）", "value": "03:30", "valid_from": "2026-01-01", "version": 1 },
+    { "key": "shift_length", "label": "シフトの長さ（休憩を含む）", "value": { "amount": "9", "unit": "h" }, "valid_from": "2026-01-01", "version": 1 },
+    { "key": "window_before", "label": "当てはめの幅（始まりの前）", "value": { "amount": "120", "unit": "min" }, "valid_from": "2026-01-01", "version": 1 },
+    { "key": "window_after", "label": "当てはめの幅（終わりの後）", "value": { "amount": "360", "unit": "min" }, "valid_from": "2026-01-01", "version": 1 },
+    { "key": "late_grace", "label": "遅刻の猶予", "value": { "amount": "15", "unit": "min" }, "valid_from": "2026-01-01", "version": 1 },
+    { "key": "lates_per_lop", "label": "LOP になる遅刻の回数", "value": { "amount": "3" }, "valid_from": "2026-01-01", "version": 1 },
+    { "key": "late_lop", "label": "遅刻の LOP", "value": { "amount": "0.5", "unit": "day" }, "valid_from": "2026-01-01", "version": 1 },
+    { "key": "ot_step", "label": "残業の切り捨ての単位", "value": { "amount": "30", "unit": "min" }, "valid_from": "2026-01-01", "version": 1 },
+    { "key": "ot_threshold", "label": "オペレーションの責任者も認める残業", "value": { "amount": "2.0", "unit": "h" }, "valid_from": "2026-01-01", "version": 1 },
+    { "key": "night_allowance", "label": "夜勤の手当（1 回）", "value": { "amount": "250", "currency": "INR" }, "valid_from": "2025-01-01", "valid_to": "2026-11-18", "version": 1 },
+    { "key": "night_allowance", "label": "夜勤の手当（1 回）", "value": { "amount": "300", "currency": "INR" }, "valid_from": "2026-11-19", "version": 2 },
+    { "key": "cycle_start", "label": "サイクルの始まり", "value": "2026-10-26", "valid_from": "2026-10-26", "valid_to": "2026-11-25", "version": 1 },
+    { "key": "cycle_start", "label": "サイクルの始まり", "value": "2026-11-26", "valid_from": "2026-11-26", "valid_to": "2026-12-25", "version": 2 },
+    { "key": "cycle_end", "label": "サイクルの終わり", "value": "2026-11-25", "valid_from": "2026-10-26", "valid_to": "2026-11-25", "version": 1 },
+    { "key": "cycle_end", "label": "サイクルの終わり", "value": "2026-12-25", "valid_from": "2026-11-26", "valid_to": "2026-12-25", "version": 2 },
+
+    { "key": "window_d_from", "label": "日勤の幅の始まり（09:00 の 120 分前。器が時刻に分を足せないので書いた）", "value": "07:00", "valid_from": "2026-01-01", "version": 1 },
+    { "key": "window_d_to", "label": "日勤の幅の終わり（18:00 の 360 分後、同じ日の 24:00）", "value": "24:00", "valid_from": "2026-01-01", "version": 1 },
+    { "key": "window_a_from", "label": "午後の幅の始まり（13:30 の 120 分前）", "value": "11:30", "valid_from": "2026-01-01", "version": 1 },
+    { "key": "window_a_to", "label": "午後の幅の終わり（22:30 の 360 分後、翌日）", "value": "04:30", "valid_from": "2026-01-01", "version": 1 },
+    { "key": "window_n_from", "label": "夜勤の幅の始まり（18:30 の 120 分前）", "value": "16:30", "valid_from": "2026-01-01", "version": 1 },
+    { "key": "window_n_to", "label": "夜勤の幅の終わり（03:30 の 360 分後、翌日）", "value": "09:30", "valid_from": "2026-01-01", "version": 1 },
+    { "key": "late_d_after", "label": "日勤の遅刻の境（09:00 + 15 分）", "value": "09:15", "valid_from": "2026-01-01", "version": 1 },
+    { "key": "late_a_after", "label": "午後の遅刻の境（13:30 + 15 分）", "value": "13:45", "valid_from": "2026-01-01", "version": 1 },
+    { "key": "late_n_after", "label": "夜勤の遅刻の境（18:30 + 15 分）", "value": "18:45", "valid_from": "2026-01-01", "version": 1 },
+
+    { "key": "roster_start", "label": "シフトの始まりの時刻", "on": "roster", "derive": "start_at", "expr": "date + \" \" + (shift == \"D\" ? shift_d_start : shift == \"A\" ? shift_a_start : shift_n_start)", "valid_from": "2026-01-01", "version": 1 },
+    { "key": "roster_win_from", "label": "当てはめの幅の始まり", "on": "roster", "derive": "win_from", "expr": "date + \" \" + (shift == \"D\" ? window_d_from : shift == \"A\" ? window_a_from : window_n_from)", "valid_from": "2026-01-01", "version": 1 },
+    { "key": "roster_win_to", "label": "当てはめの幅の終わり", "on": "roster", "derive": "win_to", "expr": "shift == \"D\" ? date + \" \" + window_d_to : addDays(date, 1) + \" \" + (shift == \"A\" ? window_a_to : window_n_to)", "valid_from": "2026-01-01", "version": 1 },
+    { "key": "roster_late_after", "label": "遅刻の境", "on": "roster", "derive": "late_after", "expr": "date + \" \" + (shift == \"D\" ? late_d_after : shift == \"A\" ? late_a_after : late_n_after)", "valid_from": "2026-01-01", "version": 1 },
+
+    { "key": "att_shift", "label": "勤怠のシフト", "on": "attendance", "derive": "shift", "expr": "roster.shift", "valid_from": "2026-01-01", "version": 1 },
+    { "key": "att_punches", "label": "幅の中の打刻の数", "on": "attendance", "derive": "punches", "expr": "count(punch.filter(p, p.emp_code == emp_code && p.at >= roster.win_from && p.at <= roster.win_to))", "valid_from": "2026-01-01", "version": 1 },
+    { "key": "att_in", "label": "入り（幅の中の最初の打刻）", "on": "attendance", "derive": "in_at", "expr": "min(punch.filter(p, p.emp_code == emp_code && p.at >= roster.win_from && p.at <= roster.win_to).map(p, p.at))", "valid_from": "2026-01-01", "version": 1 },
+    { "key": "att_out", "label": "出（幅の中の最後の打刻。一つだけなら空）", "on": "attendance", "derive": "out_at", "expr": "punches >= 2 ? max(punch.filter(p, p.emp_code == emp_code && p.at >= roster.win_from && p.at <= roster.win_to).map(p, p.at)) : \"\"", "valid_from": "2026-01-01", "version": 1 },
+    { "key": "att_late", "label": "遅刻", "on": "attendance", "derive": "late", "expr": "punches >= 1 && in_at > roster.late_after", "valid_from": "2026-01-01", "version": 1 },
+    { "key": "att_leave", "label": "承認済みの休暇", "on": "attendance", "derive": "on_leave", "expr": "leave.exists(l, l.emp_code == emp_code && l.date == date && l.state == \"承認済み\")", "valid_from": "2026-01-01", "version": 1 },
+    { "key": "att_allowance", "label": "夜勤の手当", "on": "attendance", "derive": "allowance", "expr": "shift == \"N\" && punches >= 1 ? night_allowance : night_allowance * 0", "valid_from": "2025-01-01", "version": 1 },
+    { "key": "att_complete", "label": "打刻の欠けがない", "on": "attendance", "expr": "punches != 1", "valid_from": "2026-01-01", "version": 1 }
+  ],
+  "intakes": [
+    {
+      "key": "roster_csv",
+      "label": "要員計画の勤務表",
+      "type": "roster",
+      "columns": { "emp": "従業員番号", "emp_code": "従業員番号", "date": "日付", "shift": "シフト" },
+      "row_key": ["emp_code", "date"],
+      "occurred": "date",
+      "date_format": "yyyy-MM-dd"
+    },
+    {
+      "key": "punches_csv",
+      "label": "打刻機の打刻",
+      "type": "punch",
+      "columns": { "emp": "従業員番号", "emp_code": "従業員番号", "at": "打刻の時刻", "gate": "打刻機" },
+      "row_key": ["emp_code", "at", "gate"],
+      "occurred": "at"
+    },
+    {
+      "key": "leave_csv",
+      "label": "休暇のアプリの休暇",
+      "type": "leave",
+      "columns": { "emp": "従業員番号", "emp_code": "従業員番号", "date": "日付", "kind": "種類", "state": "状態", "approved_on": "承認の日" },
+      "row_key": ["emp_code", "date", "kind"],
+      "occurred": "date",
+      "date_format": "yyyy-MM-dd"
+    }
+  ],
+  "approvals": [
+    {
+      "key": "attendance_confirm",
+      "label": "勤怠の確定",
+      "type": "attendance",
+      "steps": [
+        { "label": "規範どおりの勤怠（Clay）", "role": "owner", "ai": true, "when": "punches >= 2" },
+        { "label": "TL の確認（打刻の欠け・打刻なし）", "role": "member", "when": "punches < 2" }
+      ]
+    },
+    {
+      "key": "leave_confirm",
+      "label": "休暇の取り込みの確定",
+      "type": "leave",
+      "steps": [
+        { "label": "承認済みの休暇（Clay）", "role": "owner", "ai": true, "when": "state == \"承認済み\"" },
+        { "label": "人事", "role": "owner", "when": "state != \"承認済み\"" }
+      ]
+    },
+    {
+      "key": "punch_fix_confirm",
+      "label": "打刻の修正の承認",
+      "type": "punch_fix",
+      "steps": [
+        { "label": "その人の TL", "role": "member" }
+      ]
+    },
+    {
+      "key": "ot_confirm",
+      "label": "残業の申請の承認",
+      "type": "ot_request",
+      "steps": [
+        { "label": "その人の TL", "role": "member" },
+        { "label": "オペレーションの責任者", "role": "owner", "when": "hours > ot_threshold" }
+      ]
+    },
+    {
+      "key": "delegation_confirm",
+      "label": "委任を入れる",
+      "type": "delegation",
+      "steps": [
+        { "label": "任せる TL", "role": "member" }
+      ]
+    }
+  ],
+  "matches": [],
+  "views": [
+    {
+      "key": "attendance_status",
+      "label": "勤怠の一覧（打刻の欠け・休暇・遅刻）",
+      "type": "attendance",
+      "columns": {
+        "emp": "emp_code",
+        "date": "date",
+        "in_at": "in_at",
+        "out_at": "out_at",
+        "punches": "punches",
+        "late": "late",
+        "leave": "on_leave"
+      }
+    },
+    {
+      "key": "payroll_export",
+      "label": "委託先に渡す値",
+      "type": "employee",
+      "where": "role == \"オペレーター\"",
+      "columns": {
+        "EMP_CODE": "code",
+        "LOP_DAYS": "double(count(roster.filter(r, r.emp_code == code && r.date >= cycle_start && r.date <= cycle_end && !punch.exists(p, p.emp_code == code && p.at >= r.win_from && p.at <= r.win_to) && !leave.exists(l, l.emp_code == code && l.date == r.date && l.state == \"承認済み\")))) + floor(double(count(attendance.filter(a, a.emp_code == code && a.date >= cycle_start && a.date <= cycle_end && a.late))) / lates_per_lop) * late_lop.amount",
+        "PAID_DAYS": "double(daysBetween(cycle_start, cycle_end) + 1) - (double(count(roster.filter(r, r.emp_code == code && r.date >= cycle_start && r.date <= cycle_end && !punch.exists(p, p.emp_code == code && p.at >= r.win_from && p.at <= r.win_to) && !leave.exists(l, l.emp_code == code && l.date == r.date && l.state == \"承認済み\")))) + floor(double(count(attendance.filter(a, a.emp_code == code && a.date >= cycle_start && a.date <= cycle_end && a.late))) / lates_per_lop) * late_lop.amount)",
+        "NIGHT_SHIFTS": "count(attendance.filter(a, a.emp_code == code && a.date >= cycle_start && a.date <= cycle_end && a.shift == \"N\" && a.punches >= 1))",
+        "NIGHT_ALLOWANCE_INR": "sum(attendance.filter(a, a.emp_code == code && a.date >= cycle_start && a.date <= cycle_end && a.shift == \"N\" && a.punches >= 1).map(a, a.allowance))"
+      }
+    }
+  ]
+}
