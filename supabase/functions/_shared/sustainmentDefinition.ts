@@ -1002,6 +1002,18 @@ export function definitionErrors(def: FunctionDefinition): DefinitionGap[] {
       if (step.assignee !== undefined) {
         const path = assigneePath(def, approval.type, step.assignee);
         if (!path.ok) add(`Step {step} of approval “{approval}” asks “{assignee}”: ${path.message}`, { ...values, assignee: step.assignee, ...path.values });
+        else {
+          // A record the path passes names the checker; without an approval
+          // of its own, any member could confirm one naming whom they like.
+          let on = types.get(approval.type);
+          for (const ref of path.refs) {
+            const target = on?.fields.find((f) => f.key === ref)?.ref;
+            if (target && !approvalOf(def, target)) {
+              add('Step {step} of approval “{approval}” asks “{assignee}” through records of “{type}”, which has no approval; say who confirms them.', { ...values, assignee: step.assignee, type: target });
+            }
+            on = target ? types.get(target) : undefined;
+          }
+        }
       }
       for (const worker of step.workers ?? []) {
         if (!WORKER_ID.test(worker)) add('Step {step} of approval “{approval}” names “{worker}”, which is not a Worker id.', { ...values, worker });

@@ -28,6 +28,7 @@ const RAW = {
   approvals: [
     { key: 'ot', type: 'ot_request', steps: [{ label: 'TL', assignee: 'emp.tl' }, { label: '責任者', assignee: 'emp.manager', when: 'hours > 2' }] },
     { key: 'cover', type: 'delegation', steps: [{ assignee: 'from_tl' }] },
+    { key: 'people', type: 'employee', steps: [{ label: '人事', role: 'owner' }] },
   ],
   delegations: [{ key: 'tl_cover', label: 'TL の不在', type: 'delegation', from: 'from_tl', to: 'to_tl', valid_from: 'valid_from', valid_to: 'valid_to', timezone: 'Asia/Kolkata' }],
 };
@@ -72,7 +73,12 @@ describe('a step’s assignee and the definition’s delegations', () => {
       'Delegation “{delegation}” reads “{type}”, which is not a type.',
       'Delegation “{delegation}” reads hand-overs of “{type}”, which has no approval; say who confirms them (the one handing over: assignee “{from}”).',
     ]));
-    expect(definitionErrors(readDefinition({ ...RAW, approvals: [RAW.approvals[0]] })).map((g) => g.message))
+    // Whoever may confirm an employee's record names the TL, so it needs an approval of its own.
+    const noPeople = definitionErrors(readDefinition({ ...RAW, approvals: [RAW.approvals[0], RAW.approvals[1]] })).map((g) => g.message);
+    expect(noPeople).toEqual(['Step {step} of approval “{approval}” asks “{assignee}” through records of “{type}”, which has no approval; say who confirms them.',
+      'Step {step} of approval “{approval}” asks “{assignee}” through records of “{type}”, which has no approval; say who confirms them.']);
+    for (const m of noPeople) expect(SUSTAINMENT_TRANSLATIONS.ja[m], m).toBeDefined();
+    expect(definitionErrors(readDefinition({ ...RAW, approvals: [RAW.approvals[0], RAW.approvals[2]] })).map((g) => g.message))
       .toContain('Delegation “{delegation}” reads hand-overs of “{type}”, which has no approval; say who confirms them (the one handing over: assignee “{from}”).');
     expect(definitionErrors(readDefinition({ ...RAW, types: [...RAW.types, { key: 'x', kind: 'fact', fields: [{ key: 'w', type: 'worker' }] }] }))).toEqual([]);
     for (const m of messages) expect(SUSTAINMENT_TRANSLATIONS.ja[m], m).toBeDefined();
@@ -155,6 +161,8 @@ describe('a step’s assignee and the definition’s delegations', () => {
     // The claimant never checks their own claim through its assignee, and
     // only confirmed records name anyone.
     expect(sql).toContain('a.user_id is distinct from p_claimant');
+    expect(sql).toContain('if new.recorded_by is not distinct from v_target_by then');
+    expect(sql).toContain('where h.user_id is distinct from v_claim_by');
     expect(sql).toMatch(/r\.type_key = v_field->>'ref'\s+and exists \(select 1 from public\.sustainment_records c/);
     expect(sql).toContain('alcon_internal.sustainment_claim_step_people(');
     expect(sql).toContain('alcon_internal.sustainment_hand_overs(');

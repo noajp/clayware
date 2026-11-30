@@ -20,7 +20,8 @@
 --    then keeps whom it was made for (`on_behalf_of`) and the hand-over
 --    (`delegation_id`); the kernel sets both, whatever the insert passes.
 --    Someone who confirmed an earlier step, or for whom one was confirmed,
---    takes no later step of the claim in either role.
+--    takes no later step of the claim in either role, and no hand-over
+--    lets whoever stated the claim confirm it.
 -- 3. The Inbox asks the step's people, its assignee among them, and those
 --    a hand-over holding today lets confirm in their place.
 --
@@ -407,6 +408,11 @@ begin
                              where r.target_id = new.target_id and r.action = 'confirm' and u.user_id is not null);
             -- coalesce: a comparison that comes out null is no match, never a pass.
             if not coalesce(new.recorded_by = any(v_people), false) then
+              -- No hand-over lets whoever stated the claim check it.
+              if new.recorded_by is not distinct from v_target_by then
+                raise exception 'You are not one of the people who confirm step % of approval "%".', v_next, v_approval->>'key'
+                  using errcode = '42501';
+              end if;
               select h.delegation_id, h.on_behalf_of into v_hand_over, v_for
                 from alcon_internal.sustainment_hand_overs(v_fn.id, v_fn.activity_space_id, v_fn.definition,
                        array(select x from unnest(v_people) as x where not (x = any(v_done))), new.recorded_by, new.recorded_at) as h
@@ -517,6 +523,7 @@ begin
           union
           select h.user_id from alcon_internal.sustainment_hand_overs(
             new.function_id, new.activity_space_id, v_fn.definition, v_people, null, clock_timestamp()) as h
+           where h.user_id is distinct from v_claim_by
         ) as p
        where p.user_id is not null
          and not (new.action = 'assert' and new.source = 'person' and p.user_id is not distinct from new.recorded_by)
