@@ -614,6 +614,9 @@ type Lookup = Pick<NormContext, "record" | "records">;
  * Pure. What a rule may read from the ledger: the record a reference points
  * at — the claim now standing in its line, so a reference to a row that was
  * corrected reads the correction — and the current records of a type.
+ * Each carries its stage as `rows` have it, so `confirmed(…)` counts only
+ * the records confirmed in them (with rows up to a day, those confirmed by
+ * the end of it).
  */
 export function ledgerLookup(rows: readonly LedgerRow[]): Lookup {
   const views = claimViews(rows);
@@ -626,12 +629,12 @@ export function ledgerLookup(rows: readonly LedgerRow[]): Lookup {
         const v = queue.shift();
         if (!v || seen.has(v.id)) continue;
         seen.add(v.id);
-        if (v.current && v.type) return { type: v.type, id: v.id, fields: v.fields };
+        if (v.current && v.type) return { type: v.type, id: v.id, fields: v.fields, stage: v.stage };
         for (const next of v.restatedBy) queue.push(byId.get(next));
       }
       return null;
     },
-    records: (type) => views.filter((v) => v.current && v.type === type).map((v) => ({ id: v.id, fields: v.fields })),
+    records: (type) => views.filter((v) => v.current && v.type === type).map((v) => ({ id: v.id, fields: v.fields, stage: v.stage })),
   };
 }
 
@@ -640,7 +643,7 @@ export function ledgerLookup(rows: readonly LedgerRow[]): Lookup {
  * that reads a whole type counts the other records, so the claim a
  * correction restates (`restates`, which the append is about to leave
  * behind) is left out, and the other new records of the same append are
- * counted as if already in.
+ * counted as if already in, as claims nobody has confirmed.
  */
 export function lookupAround(
   lookup: Lookup,
@@ -659,7 +662,7 @@ export function lookupAround(
     record,
     records: (type) => [
       ...records(type).filter((r) => !out.has(r.id)),
-      ...alongside.filter((r) => r.type === type && r.id !== opts.self).map((r) => ({ id: r.id, fields: r.fields })),
+      ...alongside.filter((r) => r.type === type && r.id !== opts.self).map((r) => ({ id: r.id, fields: r.fields, stage: "claim" })),
     ],
   };
 }
@@ -1153,7 +1156,7 @@ export function reevaluate(def: FunctionDefinition, rows: readonly LedgerRow[]):
       records: (type) => {
         let list = byType.get(type);
         if (!list) {
-          list = base.records(type).map((r) => ({ id: r.id, fields: now.get(r.id) ?? r.fields }));
+          list = base.records(type).map((r) => ({ ...r, fields: now.get(r.id) ?? r.fields }));
           byType.set(type, list);
         }
         return list;
