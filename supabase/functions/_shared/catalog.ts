@@ -13,6 +13,7 @@ import { SUSTAINMENT_READ_TOOLS, SUSTAINMENT_TOOLS, runSustainmentTool } from ".
 import { CONNECTION_TOOLS, runConnectionTool } from "./connectionTools.ts";
 import { NOTE_WRITE_TOOLS, NOTE_WRITE_TOOL_NAMES, runNoteTool } from "./noteTools.ts";
 import { DOMAIN_TOOLS, ORG_TOOL_NAMES, VISION_TOOLS, runOrgTool } from "./orgTools.ts";
+import { AUTOMATION_READ_TOOLS, AUTOMATION_TOOL_NAMES, AUTOMATION_WRITE_TOOLS, runAutomationTool } from "./automationTools.ts";
 import { RUN_EVIDENCE_TOOLS, RUN_EVIDENCE_TOOL_NAMES, runRunEvidenceTool } from "./runEvidence.ts";
 import { schemaViolationMessage, validateArgs } from "./validateArgs.ts";
 import { bindSpaceInput } from "./spaceScope.ts";
@@ -28,7 +29,7 @@ import type { RunToolDef } from "./toolLoading.ts";
 // Every call runs with the caller's JWT, so RLS decides what each call may
 // see and change, exactly as for that person in the app.
 
-export type ToolArea = "strategy" | "execution" | "table" | "board" | "files" | "harness" | "memory" | "sustainment" | "connection";
+export type ToolArea = "strategy" | "execution" | "table" | "board" | "files" | "harness" | "memory" | "sustainment" | "connection" | "automation";
 /** read: changes nothing. write: creates or changes. delete: removes. */
 export type ToolEffect = "read" | "write" | "delete";
 
@@ -46,6 +47,7 @@ const READS = new Set([
   ...SUSTAINMENT_READ_TOOLS.map((t) => t.name),
   ...RUN_EVIDENCE_TOOLS.map((t) => t.name),
   "listConnections", "listConnectionDrafts",
+  "listAutomations",
 ]);
 
 function entries(defs: ToolDef[], area: ToolArea): CatalogTool[] {
@@ -91,6 +93,12 @@ export const CATALOG: CatalogTool[] = [
   // the same shape from every entry — reads, so every entry that may
   // read may ask what a run did and what a case's runs show.
   ...entries(RUN_EVIDENCE_TOOLS as ToolDef[], "execution"),
+  // Schedules (automationTools.ts): reading them is open to every entry;
+  // making and changing one is the panel's and an outside agent's reach —
+  // a person asked for recurring work there. A run or a Strategy
+  // conversation does not set work going on its own clock.
+  ...entries(AUTOMATION_READ_TOOLS, "automation"),
+  ...entries(AUTOMATION_WRITE_TOOLS, "automation"),
   ...entries((WIDGET_TOOLS as ToolDef[]).filter((t) => t.name === "widgetBoard"), "board"),
   // Tables: the Space's records of the outside world (customers,
   // candidates, inquiries). Reading them is open to every entry;
@@ -245,7 +253,7 @@ export function summaryOf(description: string): string {
 export function catalogIndex(tools: (RunToolDef & { area?: ToolArea })[]): string {
   const deferred = tools.filter((t) => t.defer);
   if (!deferred.length) return "";
-  const label: Record<ToolArea, string> = { strategy: "Strategy", execution: "Execution", table: "Table", board: "ボード", files: "ファイル", harness: "ハーネス", memory: "記憶", sustainment: "Sustainment", connection: "接続" };
+  const label: Record<ToolArea, string> = { strategy: "Strategy", execution: "Execution", table: "Table", board: "ボード", files: "ファイル", harness: "ハーネス", memory: "記憶", sustainment: "Sustainment", connection: "接続", automation: "予定" };
   const groups = new Map<string, string[]>();
   for (const t of deferred) {
     const g = t.area ? label[t.area] : "その他";
@@ -308,6 +316,10 @@ export async function runCatalogTool(
     if (CONTEXT_TOOL_NAMES.has(name)) return await runContextTool(db, name, input, actor, spaceId);
     if (NOTE_WRITE_TOOL_NAMES.has(name)) return await runNoteTool(db, name, input, actor.userId);
     if (ORG_TOOL_NAMES.has(name)) return await runOrgTool(db, name, input, actor.userId);
+    if (AUTOMATION_TOOL_NAMES.has(name)) {
+      if (!actor.userId) return { ok: false, error: "予定は、サインインした人として作ります" };
+      return await runAutomationTool(db, name, input, actor.userId);
+    }
     if (tool.area === "memory") return await runMemoryTool(db, name, input, actor, spaceId);
     if (name === "tableData" || name === "widgetBoard") return await runWidgetTool(db, name, input, spaceId);
     switch (tool.area) {

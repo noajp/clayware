@@ -1,0 +1,216 @@
+import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { errorMessage, type ToolDef, type ToolResult } from "./boardTools.ts";
+import { describeCron, nextCronRun, parseCron } from "./cron.ts";
+
+// Scheduling work: the Space's schedule automations, made and changed the
+// way the Automation screen makes them, under the same RLS — a member makes
+// one as its owner (the runs act with the owner's authority), the owner or a
+// Space owner changes it. A schedule fires on its 5-field cron in its time
+// zone (the every-minute tick, automations/index.ts): it makes an Element in
+// its Object and runs it, following its harness, or — without one — the
+// steps written on the automation itself. Webhook automations stay the
+// screen's: they hand out a token, which no chat should carry.
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+/** The tightest schedule a chat may set. */
+export const MIN_INTERVAL_MS = 15 * 60 * 1000;
+const COLUMNS = "id, name, enabled, kind, cron, timezone, definition_id, object_id, next_run_at, last_fired_at, last_status, last_error";
+
+export const AUTOMATION_READ_TOOLS: ToolDef[] = [
+  {
+    name: "listAutomations",
+    description: "Space の自動化（予定の時刻や外部の受信で、ハーネスや手順を自動で始めるもの）の一覧。名前・種類・cron・時間帯・有効か・次の実行・前回の結果を返す。",
+    input_schema: {
+      type: "object",
+      properties: { spaceId: { type: "string", description: "Space の UUID" } },
+      required: ["spaceId"],
+      additionalProperties: false,
+    },
+  },
+];
+
+export const AUTOMATION_WRITE_TOOLS: ToolDef[] = [
+  {
+    name: "scheduleWork",
+    description: "決まった時刻に繰り返し行う仕事を予定する（毎朝・毎週月曜・毎月1日など）。その時刻になると、Object に Element を作って AI が実行する。実行は予定した人の権限で動く。何をするかは、ハーネス（definitionId。仕事のやり方。連携を使う仕事ならハーネスの「使うコネクタ」に書く）か、手順（steps。箇条書きの文章）で渡す。手順だけのときに connectors に連携の名前を並べると、実行はその連携だけに絞られる（並べなければ Space の連携すべてが対象で、送信などは承認で止まる）。cron は 5 項目（分 時 日 月 曜日）。",
+    input_schema: {
+      type: "object",
+      properties: {
+        spaceId: { type: "string", description: "Space の UUID" },
+        name: { type: "string", description: "自動化の名前（例: 週次の売上報告）" },
+        objectId: { type: "string", description: "起動のたびに Element を作る Object の UUID" },
+        cron: { type: "string", description: "5 項目の cron（例: 毎週月曜 9:00 は \"0 9 * * 1\"、毎朝 8:30 は \"30 8 * * *\"）" },
+        timezone: { type: "string", description: "IANA の時間帯（既定 Asia/Tokyo）" },
+        definitionId: { type: "string", description: "従うハーネスの UUID（listHarnesses / createHarness）" },
+        steps: { type: "string", description: "ハーネスを使わないときの手順（Markdown の箇条書き）" },
+        connectors: { type: "array", items: { type: "string" }, description: "手順で使う連携の名前。並べると実行はこの連携だけに絞られる（例: [\"Gmail\"]）" },
+      },
+      required: ["spaceId", "name", "objectId", "cron"],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "updateAutomation",
+    description: "自動化を止める・再開する（enabled）、時刻（cron・timezone）や名前を変える。止めるのは削除ではなく、記録は残る。",
+    input_schema: {
+      type: "object",
+      properties: {
+        id: { type: "string", description: "自動化の UUID（listAutomations）" },
+        enabled: { type: "boolean" },
+        cron: { type: "string" },
+        timezone: { type: "string" },
+        name: { type: "string" },
+      },
+      required: ["id"],
+      additionalProperties: false,
+    },
+  },
+];
+
+export const AUTOMATION_TOOL_NAMES = new Set([...AUTOMATION_READ_TOOLS, ...AUTOMATION_WRITE_TOOLS].map((t) => t.name));
+
+/** Pure. A time zone the runtime knows, or null. */
+export function validTimeZone(raw: unknown): string | null {
+  const tz = typeof raw === "string" && raw.trim() ? raw.trim() : "Asia/Tokyo";
+  try {
+    new Intl.DateTimeFormat("en-US", { timeZone: tz });
+    return tz;
+  } catch {
+    return null;
+  }
+}
+
+/** Pure. The automation's own workflow when it has no harness: its steps
+ *  under 手順, and the connectors it may use under 使うコネクタ — the
+ *  sections the engine reads (definition.ts). */
+export function workflowOf(steps: string, connectors: string[]): string {
+  const parts = [`## 手順\n${steps.trim()}`];
+  const names = connectors.map((c) => c.trim()).filter(Boolean);
+  if (names.length) parts.push(`## 使うコネクタ\n${names.map((n) => `- ${n}`).join("\n")}`);
+  return parts.join("\n\n");
+}
+
+/** Pure. A schedule's cron, checked; with when it next runs and how it reads. */
+export function checkedSchedule(cron: unknown, timezone: string, now: Date): { cron: string; next: Date; reads: string } | { error: string } {
+  const expr = typeof cron === "string" ? cron.trim().replace(/\s+/g, " ") : "";
+  if (!expr) return { error: "cron を渡してください（例: 毎週月曜 9:00 は \"0 9 * * 1\"）" };
+  try {
+    parseCron(expr);
+  } catch (e) {
+    return { error: `cron を読めません: ${errorMessage(e)}` };
+  }
+  const next = nextCronRun(expr, now, timezone);
+  if (!next) return { error: "この cron では次の実行時刻がありません" };
+  // A schedule a chat sets runs at most every 15 minutes: each firing is a
+  // run that spends. A tighter one is set on the Automation screen.
+  // Every firing over the coming week, so "0,50 * * * *" read at 9:55 is
+  // seen as the 10-minute schedule it is, not one 50-minute gap.
+  let prev = next, tightest = Infinity;
+  for (let i = 0; i < 2000; i++) {
+    const after = nextCronRun(expr, prev, timezone);
+    if (!after || after.getTime() - next.getTime() > 7 * 86_400_000) break;
+    tightest = Math.min(tightest, after.getTime() - prev.getTime());
+    prev = after;
+  }
+  if (tightest < MIN_INTERVAL_MS) {
+    return { error: "チャットから予定できるのは 15 分おき以上です（もっと細かい予定は Automation 画面で作れます）" };
+  }
+  return { cron: expr, next, reads: describeCron(expr) };
+}
+
+const localTime = (d: Date, tz: string) =>
+  new Intl.DateTimeFormat("ja-JP", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit", weekday: "short", hour: "2-digit", minute: "2-digit" }).format(d);
+
+export async function runAutomationTool(db: SupabaseClient, name: string, input: Record<string, unknown>, userId: string): Promise<ToolResult> {
+  try {
+    if (name === "listAutomations") {
+      const spaceId = String(input.spaceId ?? "");
+      if (!UUID.test(spaceId)) return { ok: false, error: "spaceId は UUID で渡してください" };
+      const { data, error } = await db.from("automations").select(COLUMNS).eq("activity_space_id", spaceId).order("created_at");
+      if (error) throw error;
+      const rows = ((data ?? []) as { cron: string | null; timezone: string; next_run_at: string | null }[]).map((a) => ({
+        ...a,
+        ...(a.cron ? { reads: (() => { try { return describeCron(a.cron); } catch { return null; } })() } : {}),
+        ...(a.next_run_at ? { nextRunLocal: localTime(new Date(a.next_run_at), a.timezone) } : {}),
+      }));
+      return { ok: true, data: rows, meta: { rows: rows.length } };
+    }
+
+    if (name === "scheduleWork") {
+      const spaceId = String(input.spaceId ?? "");
+      const objectId = String(input.objectId ?? "");
+      if (!UUID.test(spaceId) || !UUID.test(objectId)) return { ok: false, error: "spaceId と objectId は UUID で渡してください" };
+      const label = typeof input.name === "string" ? input.name.trim().slice(0, 120) : "";
+      if (!label) return { ok: false, error: "name を渡してください" };
+      const timezone = validTimeZone(input.timezone);
+      if (!timezone) return { ok: false, error: `timezone を読めません: ${String(input.timezone)}（例: Asia/Tokyo）` };
+      const schedule = checkedSchedule(input.cron, timezone, new Date());
+      if ("error" in schedule) return { ok: false, error: schedule.error };
+
+      // Where its work lands: an Object of this Space, as the person sees it.
+      const { data: obj } = await db.from("objects").select("id, domain:domains!objects_domain_id_fkey(activity_space_id)").eq("id", objectId).maybeSingle();
+      const objSpace = (obj as { domain?: { activity_space_id?: string } | null } | null)?.domain?.activity_space_id;
+      if (!obj || objSpace !== spaceId) return { ok: false, error: "objectId はこの Space の Object にしてください" };
+
+      const definitionId = typeof input.definitionId === "string" && input.definitionId.trim() ? input.definitionId.trim() : null;
+      const steps = typeof input.steps === "string" ? input.steps.trim() : "";
+      const connectors = Array.isArray(input.connectors) ? input.connectors.map((c) => String(c ?? "")) : [];
+      if (!definitionId && !steps) return { ok: false, error: "definitionId（従うハーネス）か steps（手順）のどちらかを渡してください" };
+      if (definitionId) {
+        if (!UUID.test(definitionId)) return { ok: false, error: "definitionId は UUID で渡してください" };
+        // A harness of this Space: another company's Space's harness is not
+        // carried into this one (spaceScope.ts).
+        const { data: def } = await db.from("definitions").select("id, name, enabled").eq("id", definitionId).eq("activity_space_id", spaceId).maybeSingle();
+        if (!def) return { ok: false, error: "そのハーネスがこの Space に見つからないか、見る権限がありません" };
+        if ((def as { enabled?: boolean }).enabled === false) return { ok: false, error: `ハーネス「${(def as { name: string }).name}」は無効化されています` };
+      }
+
+      const { data, error } = await db.from("automations").insert({
+        activity_space_id: spaceId, name: label, enabled: true, kind: "schedule",
+        cron: schedule.cron, timezone, object_id: objectId, definition_id: definitionId,
+        workflow: steps ? workflowOf(steps, connectors) : "", owner_id: userId,
+        next_run_at: schedule.next.toISOString(),
+      }).select(COLUMNS).single();
+      if (error) throw error;
+      return {
+        ok: true,
+        data: { ...data, reads: schedule.reads, nextRunLocal: localTime(schedule.next, timezone), runsAs: "予定した人の権限" },
+      };
+    }
+
+    if (name === "updateAutomation") {
+      const id = String(input.id ?? "");
+      if (!UUID.test(id)) return { ok: false, error: "id は UUID で渡してください" };
+      const { data: current, error: readError } = await db.from("automations").select(COLUMNS).eq("id", id).maybeSingle();
+      if (readError) throw readError;
+      if (!current) return { ok: false, error: "その自動化が見つからないか、見る権限がありません" };
+      const cur = current as { kind: string; cron: string | null; timezone: string; enabled: boolean };
+      const patch: Record<string, unknown> = { updated_at: new Date().toISOString() };
+      if (typeof input.name === "string" && input.name.trim()) patch.name = input.name.trim().slice(0, 120);
+      if (typeof input.enabled === "boolean") patch.enabled = input.enabled;
+      const timezone = input.timezone !== undefined ? validTimeZone(input.timezone) : cur.timezone;
+      if (!timezone) return { ok: false, error: `timezone を読めません: ${String(input.timezone)}` };
+      if (input.timezone !== undefined) patch.timezone = timezone;
+      let reads: string | null = null;
+      const enabled = typeof input.enabled === "boolean" ? input.enabled : cur.enabled;
+      if (cur.kind === "schedule" && (input.cron !== undefined || input.timezone !== undefined || patch.enabled === true)) {
+        const schedule = checkedSchedule(input.cron ?? cur.cron, timezone, new Date());
+        if ("error" in schedule) return { ok: false, error: schedule.error };
+        patch.cron = schedule.cron;
+        if (enabled) patch.next_run_at = schedule.next.toISOString();
+        reads = schedule.reads;
+      } else if (input.cron !== undefined) {
+        return { ok: false, error: "時刻を持つのは予定（schedule）の自動化だけです" };
+      }
+      const { data, error } = await db.from("automations").update(patch).eq("id", id).select(COLUMNS).maybeSingle();
+      if (error) throw error;
+      if (!data) return { ok: false, error: "この自動化を変えられるのは、作った人か Space の owner です" };
+      const row = data as { next_run_at: string | null; timezone: string };
+      return { ok: true, data: { ...row, ...(reads ? { reads } : {}), ...(row.next_run_at ? { nextRunLocal: localTime(new Date(row.next_run_at), row.timezone) } : {}) } };
+    }
+
+    return { ok: false, error: `Unknown tool: ${name}` };
+  } catch (e) {
+    return { ok: false, error: errorMessage(e) };
+  }
+}

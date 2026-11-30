@@ -35,7 +35,7 @@ import { deleteFlowStep, editFlowStepLine, flowStepTitles, moveFlowStep } from '
 import {
   SECTION_HEADINGS, addSectionBullet, removeSectionBullet, replaceOutputFence, replaceSectionBullet, sectionBullets,
 } from '@/Function/shared/flowEditSection';
-import { workflowFromGraph, type WorkflowGraph } from '@/Function/shared/workflowGraph';
+import { workflowFromGraph, workflowKeepingSections, type WorkflowGraph } from '@/Function/shared/workflowGraph';
 import {
   AUTOMATION_CRON_PRESETS, automationStatusOf, bindingInputOf, inputBlocksOf, outputBlocksOf, workflowGraphOf,
   type InputBlock, type OutputBlock,
@@ -167,7 +167,7 @@ export function AutomationBuilder({ a, spaceId, harnesses, objects, sources, tok
   };
   const saveGraph = (next: WorkflowGraph) => {
     setGraph(next);
-    updateAutomation(a.id, { workflow_graph: next, workflow: workflowFromGraph(next) }).then(onChanged, (e) => setError(formatError(e)));
+    updateAutomation(a.id, { workflow_graph: next, workflow: workflowKeepingSections(next, a.workflow) }).then(onChanged, (e) => setError(formatError(e)));
   };
 
   // ── Draft editing (PR4): the working body and its two writes ─────

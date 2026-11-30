@@ -118,3 +118,16 @@ export function workflowFromGraph(g: WorkflowGraph): string {
   });
   return `${lines.join('\n')}\n`;
 }
+
+/** Pure. The steps a graph writes, with the sections of the workflow it
+ *  replaces that the graph does not hold — its connectors above all, which
+ *  bound what the automation's runs may reach — carried over, so editing
+ *  the steps on the screen never widens that bound. */
+export function workflowKeepingSections(g: WorkflowGraph, previous: string | null | undefined): string {
+  const steps = workflowFromGraph(g);
+  const kept = (previous ?? '').split(/^(?=#{1,3}\s)/m)
+    .filter((part) => /^#{1,3}\s*(使うコネクタ|コネクタ|connectors?)(?:\s|$)/i.test(part.trim()))
+    .map((part) => part.trim());
+  return kept.length ? `${steps}${steps ? '\n' : ''}${kept.join('\n\n')}\n` : steps;
+}
+
