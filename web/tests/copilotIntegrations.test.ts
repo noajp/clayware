@@ -16,6 +16,7 @@ const it8n = await import(new URL('../../supabase/functions/_shared/integrationT
   humanizedTitle: (operation: string) => string;
   integrationPromptSection: (t: { usable: { name: string; kind: string; delegation: string; tools: number; lastCheckFailed?: string }[]; down: { name: string; reason: string }[] }) => string;
   integrationPrefix: (name: string, id: string) => string;
+  lastCheckOf: (row: { last_test?: unknown }) => { lastCheckFailed?: string };
   uniqueToolName: (raw: string, taken: Map<string, unknown>) => string;
 };
 const cm = await import(new URL('../../supabase/functions/_shared/connectorManifest.ts', import.meta.url).pathname) as unknown as {
@@ -269,6 +270,13 @@ describe('integrationPromptSection', () => {
     expect(s).toContain('接続し直してもらう必要がある');
     const ok = it8n.integrationPromptSection({ usable: [{ name: 'Gmail', kind: 'API', delegation: 'ask_each_time', tools: 4 }], down: [] });
     expect(ok).not.toContain('前回の確認で失敗');
+  });
+
+  it('reads each connection’s own last check, so two named alike each say their state', () => {
+    expect(it8n.lastCheckOf({ last_test: { ok: false, code: 'oauth_expired' } })).toEqual({ lastCheckFailed: 'oauth_expired' });
+    expect(it8n.lastCheckOf({ last_test: { ok: false } })).toEqual({ lastCheckFailed: 'failed' });
+    expect(it8n.lastCheckOf({ last_test: { ok: true, code: 'connected' } })).toEqual({});
+    expect(it8n.lastCheckOf({ last_test: null })).toEqual({});
   });
 
   it('with none connected, points at Settings instead of claiming external services are unsupported', () => {

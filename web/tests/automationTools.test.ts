@@ -102,4 +102,13 @@ describe('a schedule is told when its connectors cannot work', () => {
     // One working row of two with the name is enough for the run.
     expect(auto.connectorWarnings(['Gmail'], [gmail, { name: 'Gmail', last_test: { ok: true } }])).toEqual([]);
   });
+  it('checks the names a firing reads back from the steps, not the raw ones', () => {
+    const live = [{ ...gmail, last_test: { ok: true } }];
+    // A note on the name is cut off when the workflow is read, as at firing.
+    const named = def.parseDefinition(auto.workflowOf('受信箱を見る', ['Gmail（読み取り）'])).connectors;
+    expect(auto.connectorWarnings(named, live)).toEqual([]);
+    // A connectors section written inside the steps limits the firing too.
+    const inSteps = def.parseDefinition(auto.workflowOf('受信箱を見る\n\n## 使うコネクタ\n- Slack', [])).connectors;
+    expect(auto.connectorWarnings(inSteps, live)[0]).toContain('「Slack」はこの Space に接続されていません');
+  });
 });

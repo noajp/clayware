@@ -40,7 +40,7 @@ import {
 } from "./integrationClient.ts";
 import type { ReplayTransport } from "./definitionTests.ts";
 import { isGoogleDriveRow } from "./googleOAuth.ts";
-import { connectorMatches } from "./connectorNeeds.ts";
+import { connectorMatches, lastTestNeedsReauth } from "./connectorNeeds.ts";
 import { isGithubOAuthRow } from "./githubOAuth.ts";
 import { signInOf } from "./oauthProviders.ts";
 import { runVerifyRead, verifyDiffText, type VerifyCheck } from "./verifyReads.ts";
@@ -618,6 +618,15 @@ export function oauthRowOpens(
   return row.auth_type !== "oauth" || signInOf(row) !== null;
 }
 
+/** Pure. The row's own failed check, for its line in the chat's list —
+ *  read from the row itself, so two connections sharing a name each say
+ *  their own state. */
+export function lastCheckOf(row: { last_test?: unknown }): { lastCheckFailed?: string } {
+  if (!lastTestNeedsReauth(row.last_test)) return {};
+  const code = (row.last_test as { code?: unknown }).code;
+  return { lastCheckFailed: typeof code === "string" && code ? code : "failed" };
+}
+
 /**
  * A Space's connected integrations as tools for a caller that is not a run
  * (the AI panel): the rows the person can see (their JWT, so membership
@@ -678,7 +687,7 @@ export async function buildSpaceIntegrationTools(args: {
         defs.push({ name, description: `[${row.name}] ${t.description}`.slice(0, 1024), input_schema: t.input_schema, defer: true });
         offered++;
       }
-      usable.push({ name: row.name, kind: "Google Drive", delegation: row.delegation, tools: offered });
+      usable.push({ ...lastCheckOf(row), name: row.name, kind: "Google Drive", delegation: row.delegation, tools: offered });
       continue;
     }
     // A manifest declares what the integration may be asked to do. One that
@@ -733,12 +742,12 @@ export async function buildSpaceIntegrationTools(args: {
       // An API's plan is pure — the cache only saves the planning itself.
       if (cached && planCacheState(cached, fingerprint, row.kind, Date.now()) === "use") {
         offer(adoptPlannedTools(cached.plan, tools), bind);
-        usable.push({ name: row.name, kind: "API", delegation: row.delegation, tools: cached.plan.length });
+        usable.push({ ...lastCheckOf(row), name: row.name, kind: "API", delegation: row.delegation, tools: cached.plan.length });
       } else {
         const planned = planManifestTools(row, manifest, null, tools);
         await saveToolPlan(admin, row.id, fingerprint, planned);
         offer(planned, bind);
-        usable.push({ name: row.name, kind: "API", delegation: row.delegation, tools: planned.length });
+        usable.push({ ...lastCheckOf(row), name: row.name, kind: "API", delegation: row.delegation, tools: planned.length });
       }
       continue;
     }
@@ -747,7 +756,7 @@ export async function buildSpaceIntegrationTools(args: {
     // can go stale in a way the row cannot show.
     if (cached && planCacheState(cached, fingerprint, row.kind, Date.now()) === "use") {
       offer(adoptPlannedTools(cached.plan, tools), bind);
-      usable.push({ name: row.name, kind: "MCP", delegation: row.delegation, tools: cached.plan.length });
+      usable.push({ ...lastCheckOf(row), name: row.name, kind: "MCP", delegation: row.delegation, tools: cached.plan.length });
       continue;
     }
     try {
@@ -771,11 +780,11 @@ export async function buildSpaceIntegrationTools(args: {
       // instead of initializing a second session when a call runs.
       const bound = Promise.resolve<IntegrationBinding>({ secret, session });
       offer(planned, () => bound);
-      usable.push({ name: row.name, kind: "MCP", delegation: row.delegation, tools: planned.length });
+      usable.push({ ...lastCheckOf(row), name: row.name, kind: "MCP", delegation: row.delegation, tools: planned.length });
     } catch (e) {
       if (cached) {
         offer(adoptPlannedTools(cached.plan, tools), bind);
-        usable.push({ name: row.name, kind: "MCP", delegation: row.delegation, tools: cached.plan.length });
+        usable.push({ ...lastCheckOf(row), name: row.name, kind: "MCP", delegation: row.delegation, tools: cached.plan.length });
         continue;
       }
       const message = e instanceof Error ? e.message : String(e);
@@ -786,10 +795,6 @@ export async function buildSpaceIntegrationTools(args: {
           : `接続できない: ${message.slice(0, 200)}`,
       });
     }
-  }
-  for (const u of usable) {
-    const check = list.find((r) => r.name === u.name)?.last_test;
-    if (check && check.ok === false) u.lastCheckFailed = check.code || "failed";
   }
   return { defs, tools, usable, down };
 }
