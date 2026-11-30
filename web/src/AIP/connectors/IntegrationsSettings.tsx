@@ -15,7 +15,7 @@ import type { Integration } from '@/types/database';
 import {
   CATEGORY_LABELS, INTEGRATION_PRESETS, INTEGRATION_STATUS_LABELS,
   catalogByCategory, installedPresetIds, integrationStatus, matchesQuery, presetById, presetMatchesQuery, readLastTest,
-  type CatalogCardState, type IntegrationPreset, type IntegrationStatus, type OAuthProvider,
+  type CatalogCardState, type IntegrationPreset, type IntegrationStatus, type OAuthProvider, TOOLS_UNDECLARED_LABEL, toolsUndeclared,
 } from './catalog';
 import { useIntegrationOAuthStatus, useIntegrations, useIsSpaceOwner } from './data';
 import { useSpaceApprovalMode } from './approvalModeData';
@@ -194,7 +194,7 @@ export function ConnectorsSettings() {
       <ServiceCard key={i.id} name={i.name} icon={i.icon ?? preset?.icon ?? null}
         description={preset && !preset.custom ? t(preset.description) : hostOf(i.endpoint)}
         badge={{ label: t(INTEGRATION_STATUS_LABELS[status]), tone: STATUS_TONES[status] }}
-        footnote={last?.toolCount != null ? t('{count} tools', { count: last.toolCount }) : null}
+        footnote={toolsUndeclared(i) ? t(TOOLS_UNDECLARED_LABEL) : last?.toolCount != null ? t('{count} tools', { count: last.toolCount }) : null}
         onOpen={() => openIntegration(i)} />
     );
   };

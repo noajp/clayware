@@ -99,6 +99,22 @@ describe('writeXlsx', () => {
     expect(sheets.map((s) => s.name)).toEqual(['Elements', 'Bad Name']);
     expect(sheets[0].rows[1].cells[2]).toMatchObject({ numeric: true, value: 3 });
   });
+  it('stays inside Excel’s limits: many rows, wide rows, long cells, reserved sheet names', async () => {
+    const rows = Array.from({ length: 150_000 }, (_, i) => [i]);
+    expect(() => office.writeXlsx([{ name: 'Big', columns: ['n'], rows }])).not.toThrow();
+    const zip = await wellFormed(office.writeXlsx([
+      { name: "'Q1'", columns: [], rows: [Array.from({ length: 20_000 }, () => 1)] },
+      { name: 'History', columns: [], rows: [['x'.repeat(40_000)]] },
+    ]));
+    const book = await zip.file('xl/workbook.xml')!.async('string');
+    expect(book).toContain('name="Q1"');
+    expect(book).not.toContain('name="History"');
+    const wide = await zip.file('xl/worksheets/sheet1.xml')!.async('string');
+    expect(wide).toContain('r="XFD1"');
+    expect(wide).not.toContain('r="XFE1"');
+    const long = await zip.file('xl/worksheets/sheet2.xml')!.async('string');
+    expect(long.match(/x{100,}/)![0].length).toBe(32_767);
+  });
   it('reads Excel serials and column letters right', () => {
     expect(office.excelDay('1970-01-01')).toBe(25569);
     expect(office.excelDay('2026-02-30')).toBeNull();
