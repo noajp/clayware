@@ -1,0 +1,1316 @@
+{
+  "contract": "sustainment/v0",
+  "intent": "【架空】Logistyka Brzezina の倉庫長・在庫管理・シフト長・運営部長と作業員が、荷主ごと・商品ごと・棚ごとの在庫の帳簿を WMS の出入りから起きた時刻で数え、循環の棚卸で数えた数との差を、数え直しを経て理由つきの調整にし、額に応じた段階で承認し、荷主ごとに月の調整と補償を報告して月で締めるために使う",
+  "sections": {
+    "things": [
+      "人（番号・名前・役割）",
+      "荷主（番号・名前）",
+      "商品（荷主・番号・名前）",
+      "棚（荷主・商品・棚。在庫の単位）"
+    ],
+    "commitments": [
+      "月の締め（Clay の主張）"
+    ],
+    "facts": [
+      "期首の在庫",
+      "WMS の出入り（入荷・出荷）",
+      "数え（1 回目）",
+      "数え直し",
+      "調整（理由つき。置き場所の誤りは 2 行）",
+      "調整の承認・却下",
+      "締めの確定（倉庫長）"
+    ],
+    "matches": [
+      "調整を数えに当てる（その数えの残りまで）",
+      "置き場所の誤りは、同じ荷主・同じ商品の不足の数えと余りの数えを対にする"
+    ],
+    "norms": [
+      "申告価額（荷主ごとの商品）",
+      "承認の段階の境と段階ごとの役割",
+      "理由ごとの補償の扱い",
+      "数え直しは別の作業員",
+      "調整は残りを超えない"
+    ],
+    "time": [
+      "日付と時刻は Europe/Warsaw",
+      "帳簿は起きた時刻で数え、調整は数えた時刻に効く",
+      "締めの期間は暦の月。調整は最後の段の承認の時刻の月（締めてあれば次の月）に入る"
+    ],
+    "intake": [
+      "WMS の出入りの CSV（毎日 22:00、行の鍵は記録の番号）",
+      "期首の在庫の CSV"
+    ],
+    "approvals": [
+      "取り込み・帳簿・差・額・段階・補償・報告の下書き・締めの主張：Clay の規範",
+      "数え・数え直し：作業員",
+      "調整を出す：在庫管理",
+      "承認・却下：段階の役割の人",
+      "締めの確定：倉庫長"
+    ]
+  },
+  "types": [
+    {
+      "key": "person",
+      "label": "人",
+      "kind": "party",
+      "fields": [
+        {
+          "key": "num",
+          "label": "番号",
+          "type": "text"
+        },
+        {
+          "key": "name",
+          "label": "名前",
+          "type": "text"
+        },
+        {
+          "key": "role",
+          "label": "役割",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "key": "shipper",
+      "label": "荷主",
+      "kind": "party",
+      "fields": [
+        {
+          "key": "code",
+          "label": "番号",
+          "type": "text"
+        },
+        {
+          "key": "name",
+          "label": "名前",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "key": "item",
+      "label": "商品（荷主ごと）",
+      "kind": "document",
+      "fields": [
+        {
+          "key": "client",
+          "label": "荷主",
+          "type": "text"
+        },
+        {
+          "key": "sku",
+          "label": "商品",
+          "type": "text"
+        },
+        {
+          "key": "name",
+          "label": "名前",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "key": "slot",
+      "label": "棚（荷主 × 商品 × 棚）",
+      "kind": "document",
+      "fields": [
+        {
+          "key": "client",
+          "label": "荷主",
+          "type": "text"
+        },
+        {
+          "key": "sku",
+          "label": "商品",
+          "type": "text"
+        },
+        {
+          "key": "loc",
+          "label": "棚",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "key": "opening",
+      "label": "期首の在庫",
+      "kind": "fact",
+      "fields": [
+        {
+          "key": "client",
+          "label": "荷主",
+          "type": "text"
+        },
+        {
+          "key": "sku",
+          "label": "商品",
+          "type": "text"
+        },
+        {
+          "key": "loc",
+          "label": "棚",
+          "type": "text"
+        },
+        {
+          "key": "qty",
+          "label": "数",
+          "type": "number"
+        }
+      ]
+    },
+    {
+      "key": "movement",
+      "label": "WMS の出入り",
+      "kind": "fact",
+      "fields": [
+        {
+          "key": "rec",
+          "label": "記録の番号",
+          "type": "text"
+        },
+        {
+          "key": "at",
+          "label": "起きた時刻",
+          "type": "text"
+        },
+        {
+          "key": "kind",
+          "label": "種類",
+          "type": "choice",
+          "options": [
+            "RCV",
+            "SHP"
+          ]
+        },
+        {
+          "key": "client",
+          "label": "荷主",
+          "type": "text"
+        },
+        {
+          "key": "sku",
+          "label": "商品",
+          "type": "text"
+        },
+        {
+          "key": "loc",
+          "label": "棚",
+          "type": "text"
+        },
+        {
+          "key": "qty",
+          "label": "数",
+          "type": "number"
+        },
+        {
+          "key": "check",
+          "label": "登録した棚か",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "key": "tally",
+      "label": "数え（1 回目）",
+      "kind": "fact",
+      "fields": [
+        {
+          "key": "cc",
+          "label": "数えの番号",
+          "type": "text"
+        },
+        {
+          "key": "at",
+          "label": "数えた時刻",
+          "type": "text"
+        },
+        {
+          "key": "client",
+          "label": "荷主",
+          "type": "text"
+        },
+        {
+          "key": "sku",
+          "label": "商品",
+          "type": "text"
+        },
+        {
+          "key": "loc",
+          "label": "棚",
+          "type": "text"
+        },
+        {
+          "key": "n",
+          "label": "数えた数",
+          "type": "number"
+        },
+        {
+          "key": "by",
+          "label": "作業員",
+          "type": "text"
+        },
+        {
+          "key": "check",
+          "label": "数えられるか",
+          "type": "text"
+        },
+        {
+          "key": "book",
+          "label": "数えの帳簿",
+          "type": "number"
+        },
+        {
+          "key": "num",
+          "label": "その数えの数",
+          "type": "number"
+        },
+        {
+          "key": "diff",
+          "label": "差",
+          "type": "number"
+        },
+        {
+          "key": "adjd",
+          "label": "承認を終えた調整",
+          "type": "number"
+        },
+        {
+          "key": "pend",
+          "label": "承認を待つ調整",
+          "type": "number"
+        }
+      ]
+    },
+    {
+      "key": "recount",
+      "label": "数え直し",
+      "kind": "fact",
+      "fields": [
+        {
+          "key": "cc",
+          "label": "数えの番号",
+          "type": "text"
+        },
+        {
+          "key": "at",
+          "label": "時刻",
+          "type": "text"
+        },
+        {
+          "key": "n",
+          "label": "数え直した数",
+          "type": "number"
+        },
+        {
+          "key": "by",
+          "label": "作業員",
+          "type": "text"
+        },
+        {
+          "key": "check",
+          "label": "数え直せるか",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "key": "adjust",
+      "label": "調整",
+      "kind": "fact",
+      "fields": [
+        {
+          "key": "no",
+          "label": "調整の番号",
+          "type": "text"
+        },
+        {
+          "key": "line",
+          "label": "行",
+          "type": "number"
+        },
+        {
+          "key": "at",
+          "label": "出した時刻",
+          "type": "text"
+        },
+        {
+          "key": "by",
+          "label": "出した人",
+          "type": "text"
+        },
+        {
+          "key": "cc",
+          "label": "数えの番号",
+          "type": "text"
+        },
+        {
+          "key": "reason",
+          "label": "理由",
+          "type": "choice",
+          "options": [
+            "R-MIS",
+            "R-DMG",
+            "R-UNK",
+            "R-RCV"
+          ]
+        },
+        {
+          "key": "qty",
+          "label": "数",
+          "type": "number"
+        },
+        {
+          "key": "pair",
+          "label": "対の数え（R-MIS）",
+          "type": "text"
+        },
+        {
+          "key": "client",
+          "label": "荷主",
+          "type": "text"
+        },
+        {
+          "key": "sku",
+          "label": "商品",
+          "type": "text"
+        },
+        {
+          "key": "loc",
+          "label": "棚",
+          "type": "text"
+        },
+        {
+          "key": "eff",
+          "label": "効く時刻（数えた時刻）",
+          "type": "text"
+        },
+        {
+          "key": "unit",
+          "label": "申告価額",
+          "type": "money",
+          "currency": "PLN"
+        },
+        {
+          "key": "value",
+          "label": "額",
+          "type": "money",
+          "currency": "PLN"
+        },
+        {
+          "key": "tier",
+          "label": "承認の段階",
+          "type": "text"
+        },
+        {
+          "key": "steps",
+          "label": "段の数",
+          "type": "number"
+        },
+        {
+          "key": "diff",
+          "label": "数えの差",
+          "type": "number"
+        },
+        {
+          "key": "rem",
+          "label": "数えの残り（この調整の前）",
+          "type": "number"
+        },
+        {
+          "key": "pdiff",
+          "label": "対の数えの差",
+          "type": "number"
+        },
+        {
+          "key": "prem",
+          "label": "対の数えの残り",
+          "type": "number"
+        },
+        {
+          "key": "check",
+          "label": "出せるか",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "key": "decision",
+      "label": "調整の承認・却下",
+      "kind": "fact",
+      "fields": [
+        {
+          "key": "adj",
+          "label": "調整の番号",
+          "type": "text"
+        },
+        {
+          "key": "at",
+          "label": "時刻",
+          "type": "text"
+        },
+        {
+          "key": "by",
+          "label": "承認した人",
+          "type": "text"
+        },
+        {
+          "key": "verdict",
+          "label": "判断",
+          "type": "choice",
+          "options": [
+            "APPROVE",
+            "REJECT"
+          ]
+        },
+        {
+          "key": "step",
+          "label": "段",
+          "type": "number"
+        },
+        {
+          "key": "month",
+          "label": "入る月",
+          "type": "text"
+        },
+        {
+          "key": "check",
+          "label": "承認できるか",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "key": "close",
+      "label": "月の締め（Clay の主張）",
+      "kind": "commitment",
+      "fields": [
+        {
+          "key": "month",
+          "label": "締める月",
+          "type": "text"
+        },
+        {
+          "key": "at",
+          "label": "時刻",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "key": "close_ok",
+      "label": "締めの確定（倉庫長）",
+      "kind": "fact",
+      "fields": [
+        {
+          "key": "month",
+          "label": "締める月",
+          "type": "text"
+        },
+        {
+          "key": "at",
+          "label": "時刻",
+          "type": "text"
+        },
+        {
+          "key": "by",
+          "label": "確定した人",
+          "type": "text"
+        },
+        {
+          "key": "check",
+          "label": "確定できるか",
+          "type": "text"
+        }
+      ]
+    }
+  ],
+  "norms": [
+    {
+      "key": "uv_k01_s100",
+      "label": "K-01 S-100（化粧水 200 ml）の申告価額（1 個あたり）",
+      "value": {
+        "amount": "24.50",
+        "currency": "PLN"
+      },
+      "valid_from": "2026-01-01",
+      "version": 1
+    },
+    {
+      "key": "uv_k01_s200",
+      "label": "K-01 S-200（クリーム 50 ml）の申告価額（1 個あたり）",
+      "value": {
+        "amount": "61.00",
+        "currency": "PLN"
+      },
+      "valid_from": "2026-01-01",
+      "version": 1
+    },
+    {
+      "key": "uv_k01_s300",
+      "label": "K-01 S-300（香水 50 ml）の申告価額（1 個あたり）",
+      "value": {
+        "amount": "189.90",
+        "currency": "PLN"
+      },
+      "valid_from": "2026-01-01",
+      "version": 1
+    },
+    {
+      "key": "uv_k02_s100",
+      "label": "K-02 S-100（マグカップ）の申告価額（1 個あたり）",
+      "value": {
+        "amount": "12.00",
+        "currency": "PLN"
+      },
+      "valid_from": "2026-01-01",
+      "version": 1
+    },
+    {
+      "key": "uv_k02_s400",
+      "label": "K-02 S-400（卓上のランプ）の申告価額（1 個あたり）",
+      "value": {
+        "amount": "145.00",
+        "currency": "PLN"
+      },
+      "valid_from": "2026-01-01",
+      "version": 1
+    },
+    {
+      "key": "tier_shift_max",
+      "label": "承認の段階の境：額の大きさがここまではシフト長（KZ）",
+      "value": {
+        "amount": "500.00",
+        "currency": "PLN"
+      },
+      "valid_from": "2026-01-01",
+      "version": 1
+    },
+    {
+      "key": "tier_head_max",
+      "label": "承認の段階の境：ここまでは倉庫長（KM）、超えれば倉庫長、次に運営部長（KM → DO）の 2 段",
+      "value": {
+        "amount": "5000.00",
+        "currency": "PLN"
+      },
+      "valid_from": "2026-01-01",
+      "version": 1
+    },
+    {
+      "key": "tier_mis",
+      "label": "置き場所の誤り（R-MIS）の段階：額によらずシフト長",
+      "value": "KZ",
+      "valid_from": "2026-01-01",
+      "version": 1
+    },
+    {
+      "key": "reason_codes",
+      "label": "調整の理由",
+      "value": "R-MIS,R-DMG,R-UNK,R-RCV",
+      "valid_from": "2026-01-01",
+      "version": 1
+    },
+    {
+      "key": "reason_r_mis",
+      "label": "R-MIS 置き場所の誤り：同じ荷主・同じ商品の不足と余りを対で付け替える。補償しない",
+      "value": "none",
+      "valid_from": "2026-01-01",
+      "version": 1
+    },
+    {
+      "key": "reason_r_dmg",
+      "label": "R-DMG 保管中の破損：額をそのまま補償する",
+      "value": "full",
+      "valid_from": "2026-01-01",
+      "version": 1
+    },
+    {
+      "key": "reason_r_unk",
+      "label": "R-UNK 原因不明：荷主ごとに月の中で相殺し、正味の不足だけを補償する",
+      "value": "net_shortage",
+      "valid_from": "2026-01-01",
+      "version": 1
+    },
+    {
+      "key": "reason_r_rcv",
+      "label": "R-RCV 入荷の数え誤り（荷主が知らせた数と違う数が入っていた）：補償しない",
+      "value": "none",
+      "valid_from": "2026-01-01",
+      "version": 1
+    },
+    {
+      "key": "time_zone",
+      "label": "日付と時刻の地域",
+      "value": "Europe/Warsaw",
+      "valid_from": "2026-01-01",
+      "version": 1
+    },
+    {
+      "key": "workdays",
+      "label": "稼働日の曜日（0 日曜〜6 土曜）：月曜〜金曜",
+      "value": "1,2,3,4,5",
+      "valid_from": "2026-01-01",
+      "version": 1
+    },
+    {
+      "key": "holidays",
+      "label": "祝日",
+      "value": "2027-01-01",
+      "valid_from": "2026-01-01",
+      "version": 1
+    },
+    {
+      "key": "close_claim_at",
+      "label": "締めの主張：翌月の最初の稼働日のこの時刻",
+      "value": "08:00",
+      "valid_from": "2026-01-01",
+      "version": 1
+    },
+    {
+      "key": "one_pln",
+      "label": "報告で申告価額を 2 桁で書くための 1 ズウォティ",
+      "value": {
+        "amount": "1.00",
+        "currency": "PLN"
+      },
+      "valid_from": "2026-01-01",
+      "version": 1
+    },
+    {
+      "key": "move_check",
+      "label": "出入りは登録した棚に、正の数で",
+      "on": "movement",
+      "derive": "check",
+      "refuse": true,
+      "version": 1,
+      "expr": "!slot.exists(s, s.client == client && s.sku == sku && s.loc == loc) ? client + \" \" + sku + \" \" + loc + \" is not a registered slot\" : qty <= 0 ? rec + \" qty must be positive\" : \"OK\""
+    },
+    {
+      "key": "tally_check",
+      "label": "数えは作業員が、登録した棚を、入った順の番号で",
+      "on": "tally",
+      "derive": "check",
+      "refuse": true,
+      "version": 1,
+      "expr": "!person.exists(p, p.num == by && p.role == \"L\") ? by + \" is not a worker\" : !slot.exists(s, s.client == client && s.sku == sku && s.loc == loc) ? client + \" \" + sku + \" \" + loc + \" is not a registered slot\" : tally.exists(t, t.cc == cc && t.at != at) ? cc + \" already exists\" : cc != \"CC-\" + [size(tally.filter(t, t.cc < cc)) + 1].map(n, (n < 10 ? \"00\" : n < 100 ? \"0\" : \"\") + string(n))[0] ? \"the next count is CC-\" + [size(tally.filter(t, t.cc < cc)) + 1].map(n, (n < 10 ? \"00\" : n < 100 ? \"0\" : \"\") + string(n))[0] : \"OK\""
+    },
+    {
+      "key": "tally_num",
+      "label": "その数えの数は、数え直しがあればその数",
+      "on": "tally",
+      "derive": "num",
+      "version": 1,
+      "expr": "[recount.filter(r, r.cc == cc)].map(rs, size(rs) > 0 ? rs[0].n : n)[0]"
+    },
+    {
+      "key": "tally_book",
+      "label": "数えの帳簿は、数えた時刻の帳簿からその数え自身の調整を除いたもの",
+      "on": "tally",
+      "derive": "book",
+      "version": 1,
+      "expr": "(sum([0] + opening.filter(o, o.client == client && o.sku == sku && o.loc == loc).map(o, o.qty)) + sum([0] + movement.filter(m, m.client == client && m.sku == sku && m.loc == loc && m.at <= at).map(m, m.kind == \"RCV\" ? m.qty : 0 - m.qty)) + sum([0] + adjust.filter(a, a.client == client && a.sku == sku && a.loc == loc && a.eff <= at && a.cc != cc && size(decision.filter(d, d.adj == a.no && d.verdict == \"APPROVE\")) >= a.steps).map(a, a.qty)))"
+    },
+    {
+      "key": "tally_diff",
+      "label": "差 ＝ その数えの数 − 数えの帳簿",
+      "on": "tally",
+      "derive": "diff",
+      "version": 1,
+      "expr": "num - book"
+    },
+    {
+      "key": "tally_adjd",
+      "label": "承認を終えた調整の数の和",
+      "on": "tally",
+      "derive": "adjd",
+      "version": 1,
+      "expr": "sum([0] + adjust.filter(a, a.cc == cc && size(decision.filter(d, d.adj == a.no && d.verdict == \"APPROVE\")) >= a.steps).map(a, a.qty))"
+    },
+    {
+      "key": "tally_pend",
+      "label": "承認を待つ調整の数の和",
+      "on": "tally",
+      "derive": "pend",
+      "version": 1,
+      "expr": "sum([0] + adjust.filter(a, a.cc == cc && !(size(decision.filter(d, d.adj == a.no && d.verdict == \"APPROVE\")) >= a.steps) && !decision.exists(d, d.adj == a.no && d.verdict == \"REJECT\")).map(a, a.qty))"
+    },
+    {
+      "key": "recount_check",
+      "label": "数え直しは 1 回だけ、1 回目と違う作業員が",
+      "on": "recount",
+      "derive": "check",
+      "refuse": true,
+      "version": 1,
+      "expr": "!tally.exists(t, t.cc == cc) ? \"no count \" + cc : !person.exists(p, p.num == by && p.role == \"L\") ? by + \" is not a worker\" : recount.exists(r, r.cc == cc && r.at != at) ? cc + \" is already recounted\" : [tally.filter(t, t.cc == cc)[0]].map(t, t.by == by ? cc + \" was first counted by \" + by + \": another worker recounts\" : t.at > at ? cc + \" is not counted yet\" : \"OK\")[0]"
+    },
+    {
+      "key": "adj_client",
+      "on": "adjust",
+      "derive": "client",
+      "version": 1,
+      "expr": "[tally.filter(t, t.cc == cc)].map(ts, size(ts) == 0 ? \"-\" : ts[0].client)[0]"
+    },
+    {
+      "key": "adj_sku",
+      "on": "adjust",
+      "derive": "sku",
+      "version": 1,
+      "expr": "[tally.filter(t, t.cc == cc)].map(ts, size(ts) == 0 ? \"-\" : ts[0].sku)[0]"
+    },
+    {
+      "key": "adj_loc",
+      "on": "adjust",
+      "derive": "loc",
+      "version": 1,
+      "expr": "[tally.filter(t, t.cc == cc)].map(ts, size(ts) == 0 ? \"-\" : ts[0].loc)[0]"
+    },
+    {
+      "key": "adj_eff",
+      "label": "調整は数えた時刻（1 回目）に効く",
+      "on": "adjust",
+      "derive": "eff",
+      "version": 1,
+      "expr": "[tally.filter(t, t.cc == cc)].map(ts, size(ts) == 0 ? \"-\" : ts[0].at)[0]"
+    },
+    {
+      "key": "adj_unit",
+      "label": "申告価額は荷主ごとの商品の規範",
+      "on": "adjust",
+      "derive": "unit",
+      "version": 1,
+      "expr": "client == \"K-01\" && sku == \"S-100\" ? uv_k01_s100 : client == \"K-01\" && sku == \"S-200\" ? uv_k01_s200 : client == \"K-01\" && sku == \"S-300\" ? uv_k01_s300 : client == \"K-02\" && sku == \"S-100\" ? uv_k02_s100 : client == \"K-02\" && sku == \"S-400\" ? uv_k02_s400 : uv_k01_s100 * 0"
+    },
+    {
+      "key": "adj_value",
+      "label": "額 ＝ 数 × 申告価額（R-MIS は行ごと）",
+      "on": "adjust",
+      "derive": "value",
+      "version": 1,
+      "expr": "unit * qty"
+    },
+    {
+      "key": "adj_tier",
+      "label": "承認の段階は、出した時点の理由と額で決まる",
+      "on": "adjust",
+      "derive": "tier",
+      "version": 1,
+      "expr": "reason == \"R-MIS\" ? tier_mis : abs(value) <= tier_shift_max ? \"KZ\" : abs(value) <= tier_head_max ? \"KM\" : \"KM+DO\""
+    },
+    {
+      "key": "adj_steps",
+      "on": "adjust",
+      "derive": "steps",
+      "version": 1,
+      "expr": "tier == \"KM+DO\" ? 2 : 1"
+    },
+    {
+      "key": "adj_diff",
+      "on": "adjust",
+      "derive": "diff",
+      "version": 1,
+      "expr": "[tally.filter(t, t.cc == cc)].map(ts, size(ts) == 0 ? 0 : [ts[0]].map(t, [recount.filter(r, r.cc == t.cc)].map(rs, size(rs) > 0 ? rs[0].n : t.n)[0] - (sum([0] + opening.filter(o, o.client == t.client && o.sku == t.sku && o.loc == t.loc).map(o, o.qty)) + sum([0] + movement.filter(m, m.client == t.client && m.sku == t.sku && m.loc == t.loc && m.at <= t.at).map(m, m.kind == \"RCV\" ? m.qty : 0 - m.qty)) + sum([0] + adjust.filter(a, a.client == t.client && a.sku == t.sku && a.loc == t.loc && a.eff <= t.at && a.cc != t.cc && size(decision.filter(d, d.adj == a.no && d.verdict == \"APPROVE\")) >= a.steps).map(a, a.qty))))[0])[0]"
+    },
+    {
+      "key": "adj_rem",
+      "label": "残り ＝ 差 − その数えの調整のうち却下されていないもの（この調整を除く）",
+      "on": "adjust",
+      "derive": "rem",
+      "version": 1,
+      "expr": "diff - sum([0] + adjust.filter(a, a.cc == cc && !(a.no == no && a.line == line) && !decision.exists(d, d.adj == a.no && d.verdict == \"REJECT\")).map(a, a.qty))"
+    },
+    {
+      "key": "adj_pdiff",
+      "on": "adjust",
+      "derive": "pdiff",
+      "version": 1,
+      "expr": "pair == \"-\" ? 0 : [tally.filter(t, t.cc == pair)].map(ts, size(ts) == 0 ? 0 : [ts[0]].map(t, [recount.filter(r, r.cc == t.cc)].map(rs, size(rs) > 0 ? rs[0].n : t.n)[0] - (sum([0] + opening.filter(o, o.client == t.client && o.sku == t.sku && o.loc == t.loc).map(o, o.qty)) + sum([0] + movement.filter(m, m.client == t.client && m.sku == t.sku && m.loc == t.loc && m.at <= t.at).map(m, m.kind == \"RCV\" ? m.qty : 0 - m.qty)) + sum([0] + adjust.filter(a, a.client == t.client && a.sku == t.sku && a.loc == t.loc && a.eff <= t.at && a.cc != t.cc && size(decision.filter(d, d.adj == a.no && d.verdict == \"APPROVE\")) >= a.steps).map(a, a.qty))))[0])[0]"
+    },
+    {
+      "key": "adj_prem",
+      "label": "対の数えの残り（同じ調整の行を除く）",
+      "on": "adjust",
+      "derive": "prem",
+      "version": 1,
+      "expr": "pair == \"-\" ? 0 : pdiff - sum([0] + adjust.filter(a, a.cc == pair && a.no != no && !decision.exists(d, d.adj == a.no && d.verdict == \"REJECT\")).map(a, a.qty))"
+    },
+    {
+      "key": "adj_check",
+      "label": "調整は在庫管理が、数え直しを終えた差のある数えに、残りを超えない数で。R-MIS は同じ荷主・同じ商品の不足と余りの対で",
+      "on": "adjust",
+      "derive": "check",
+      "refuse": true,
+      "version": 1,
+      "expr": "!person.exists(p, p.num == by && p.role == \"KI\") ? by + \" may not issue an adjustment\" : !reason_codes.contains(reason) ? reason + \" is not a reason\" : !tally.exists(t, t.cc == cc) ? \"no count \" + cc : !recount.exists(r, r.cc == cc && r.at <= at) ? cc + \" has no recount yet\" : diff == 0 ? cc + \" has no difference\" : decision.exists(d, d.adj == no && d.verdict == \"REJECT\") ? \"OK\" : qty == 0 || (qty < 0) != (rem < 0) || abs(qty) > abs(rem) ? cc + \" remaining \" + string(rem) + \", not \" + string(qty) : reason != \"R-MIS\" ? (pair == \"-\" ? \"OK\" : \"only R-MIS pairs counts\") : !tally.exists(t, t.cc == pair) ? \"no count \" + pair : [tally.filter(t, t.cc == pair)[0]].map(t, t.client != client || t.sku != sku ? cc + \" \" + client + \" \" + sku + \" and \" + pair + \" \" + t.client + \" \" + t.sku + \": not the same client and item\" : line == 1 ? (qty > 0 || prem <= 0 || qty + prem < 0 ? pair + \" remaining \" + string(prem) + \", not \" + string(0 - qty) : \"OK\") : adjust.exists(a, a.no == no && a.line == 1 && a.cc == pair && a.pair == cc && a.qty == 0 - qty) ? \"OK\" : \"line 2 must mirror line 1 of \" + no)[0]"
+    },
+    {
+      "key": "adj_no",
+      "label": "調整の番号は入った順に付く（断られた操作には付かない）。R-MIS の 2 行は同じ番号",
+      "on": "adjust",
+      "refuse": true,
+      "version": 1,
+      "expr": "!adjust.exists(a, a.no == no && a.line == line && a.at != at) && (line == 2 || no == \"ADJ-\" + [size(adjust.filter(a, a.no < no && a.line == 1)) + 1].map(n, (n < 10 ? \"00\" : n < 100 ? \"0\" : \"\") + string(n))[0])"
+    },
+    {
+      "key": "dec_step",
+      "on": "decision",
+      "derive": "step",
+      "version": 1,
+      "expr": "size(decision.filter(d, d.adj == adj && d.verdict == \"APPROVE\" && d.at < at)) + 1"
+    },
+    {
+      "key": "dec_month",
+      "label": "調整は最後の段の承認の時刻の月に入る。その月が締めてあれば次の月",
+      "on": "decision",
+      "derive": "month",
+      "version": 1,
+      "expr": "close_ok.exists(c, c.month == (string(at.getFullYear()) + \"-\" + (at.getMonth() < 10 ? \"0\" : \"\") + string(at.getMonth())) && c.at < at) ? (string(addMonths(((string(at.getFullYear()) + \"-\" + (at.getMonth() < 10 ? \"0\" : \"\") + string(at.getMonth())) + \"-\" + (at.getDayOfMonth() < 10 ? \"0\" : \"\") + string(at.getDayOfMonth())), 1).getFullYear()) + \"-\" + (addMonths(((string(at.getFullYear()) + \"-\" + (at.getMonth() < 10 ? \"0\" : \"\") + string(at.getMonth())) + \"-\" + (at.getDayOfMonth() < 10 ? \"0\" : \"\") + string(at.getDayOfMonth())), 1).getMonth() < 10 ? \"0\" : \"\") + string(addMonths(((string(at.getFullYear()) + \"-\" + (at.getMonth() < 10 ? \"0\" : \"\") + string(at.getMonth())) + \"-\" + (at.getDayOfMonth() < 10 ? \"0\" : \"\") + string(at.getDayOfMonth())), 1).getMonth())) : (string(at.getFullYear()) + \"-\" + (at.getMonth() < 10 ? \"0\" : \"\") + string(at.getMonth()))"
+    },
+    {
+      "key": "dec_check",
+      "label": "その段階の役割の人だけが、段の順に承認・却下できる。却下した調整はもう承認できない",
+      "on": "decision",
+      "derive": "check",
+      "refuse": true,
+      "version": 1,
+      "expr": "!adjust.exists(a, a.no == adj && a.line == 1) ? \"no adjustment \" + adj : [adjust.filter(a, a.no == adj && a.line == 1)[0]].map(A, decision.exists(d, d.adj == adj && d.verdict == \"REJECT\" && d.at < at) ? adj + \" was rejected\" : step > A.steps ? adj + \" is already approved\" : [A.tier == \"KM+DO\" ? (step == 1 ? \"KM\" : \"DO\") : A.tier].map(R, person.exists(p, p.num == by && p.role == R) ? \"OK\" : adj + \" step \" + string(step) + \" of \" + string(A.steps) + \" is for \" + R + \", not \" + by)[0])[0]"
+    },
+    {
+      "key": "close_ok_check",
+      "label": "締めを確定するのは倉庫長だけ、Clay が主張した月を一度だけ",
+      "on": "close_ok",
+      "derive": "check",
+      "refuse": true,
+      "version": 1,
+      "expr": "!person.exists(p, p.num == by && p.role == \"KM\") ? \"only the warehouse head (KM) confirms a close, not \" + by : !close.exists(c, c.month == month && c.at < at) ? \"no close claimed for \" + month : close_ok.exists(c, c.month == month && c.at != at) ? month + \" is already closed\" : \"OK\""
+    }
+  ],
+  "allocations": [],
+  "intakes": [
+    {
+      "key": "opening",
+      "label": "期首の在庫の CSV（行の鍵は荷主・商品・棚）",
+      "type": "opening",
+      "columns": {
+        "client": "Client",
+        "sku": "SKU",
+        "loc": "Loc",
+        "qty": "Qty"
+      },
+      "row_key": [
+        "client",
+        "sku",
+        "loc"
+      ]
+    },
+    {
+      "key": "wms",
+      "label": "WMS の出入りの CSV（毎日 22:00。行の鍵は記録の番号）",
+      "type": "movement",
+      "columns": {
+        "rec": "Record",
+        "at": "Time",
+        "kind": "Type",
+        "client": "Client",
+        "sku": "SKU",
+        "loc": "Loc",
+        "qty": "Qty",
+        "check": "Check"
+      },
+      "row_key": [
+        "rec"
+      ]
+    }
+  ],
+  "approvals": [
+    {
+      "key": "adjust_confirm",
+      "label": "調整の承認（段階は出した時点の理由と額）",
+      "type": "adjust",
+      "steps": [
+        {
+          "label": "シフト長",
+          "role": "member",
+          "when": "tier == \"KZ\""
+        },
+        {
+          "label": "倉庫長",
+          "role": "owner",
+          "when": "tier != \"KZ\""
+        },
+        {
+          "label": "運営部長",
+          "role": "owner",
+          "when": "tier == \"KM+DO\""
+        }
+      ]
+    },
+    {
+      "key": "close_confirm",
+      "label": "月の締め",
+      "type": "close",
+      "steps": [
+        {
+          "label": "倉庫長",
+          "role": "owner"
+        }
+      ]
+    }
+  ],
+  "norm_approvals": [],
+  "matches": [],
+  "closings": [],
+  "subjects": [
+    {
+      "key": "cc",
+      "label": "数え（数え直し・調整）",
+      "type": "tally",
+      "by": [
+        "cc"
+      ],
+      "related": [
+        {
+          "type": "recount",
+          "on": {
+            "cc": "cc"
+          }
+        },
+        {
+          "type": "adjust",
+          "on": {
+            "cc": "cc"
+          }
+        }
+      ]
+    }
+  ],
+  "views": [
+    {
+      "key": "variance",
+      "label": "差の一覧（Count variance list）",
+      "type": "tally",
+      "columns": {
+        "Count": "cc",
+        "Counted": "at",
+        "Client": "client",
+        "SKU": "sku",
+        "Loc": "loc",
+        "Book": "book",
+        "First": "n",
+        "By1": "by",
+        "Recount": "[recount.filter(r, r.cc == cc)].map(rs, size(rs) > 0 ? string(rs[0].n) : \"\")[0]",
+        "By2": "[recount.filter(r, r.cc == cc)].map(rs, size(rs) > 0 ? rs[0].by : \"\")[0]",
+        "Diff": "diff",
+        "Adjusted": "adjd",
+        "Pending": "pend",
+        "Open": "diff - adjd - pend",
+        "Status": "diff == 0 ? \"NO_DIFF\" : adjd == diff ? \"DONE\" : \"OPEN\""
+      },
+      "order": [
+        {
+          "column": "Count"
+        }
+      ],
+      "export": {
+        "columns": [
+          {
+            "column": "Count"
+          },
+          {
+            "column": "Counted"
+          },
+          {
+            "column": "Client"
+          },
+          {
+            "column": "SKU"
+          },
+          {
+            "column": "Loc"
+          },
+          {
+            "column": "Book"
+          },
+          {
+            "column": "First"
+          },
+          {
+            "column": "By1"
+          },
+          {
+            "column": "Recount"
+          },
+          {
+            "column": "By2"
+          },
+          {
+            "column": "Diff"
+          },
+          {
+            "column": "Adjusted"
+          },
+          {
+            "column": "Pending"
+          },
+          {
+            "column": "Open"
+          },
+          {
+            "column": "Status"
+          }
+        ],
+        "places": 0
+      }
+    },
+    {
+      "key": "stock",
+      "label": "今の帳簿（as_of の日の 23:59 の帳簿、荷主 × 商品 × 棚）",
+      "type": "slot",
+      "columns": {
+        "Client": "client",
+        "SKU": "sku",
+        "Loc": "loc",
+        "Book": "(sum([0] + opening.filter(o, o.client == client && o.sku == sku && o.loc == loc).map(o, o.qty)) + sum([0] + movement.filter(m, m.client == client && m.sku == sku && m.loc == loc && m.at <= as_of + \" 23:59\").map(m, m.kind == \"RCV\" ? m.qty : 0 - m.qty)) + sum([0] + adjust.filter(a, a.client == client && a.sku == sku && a.loc == loc && a.eff <= as_of + \" 23:59\" && a.cc != \"-\" && size(decision.filter(d, d.adj == a.no && d.verdict == \"APPROVE\")) >= a.steps).map(a, a.qty)))"
+      },
+      "order": [
+        {
+          "column": "Client"
+        },
+        {
+          "column": "SKU"
+        },
+        {
+          "column": "Loc"
+        }
+      ],
+      "export": {
+        "columns": [
+          {
+            "column": "Client"
+          },
+          {
+            "column": "SKU"
+          },
+          {
+            "column": "Loc"
+          },
+          {
+            "column": "Book"
+          }
+        ],
+        "places": 0
+      }
+    },
+    {
+      "key": "report_k01",
+      "label": "荷主への調整の報告（Client adjustment report）K-01。月は as_of の月",
+      "type": "adjust",
+      "where": "client == \"K-01\" && [decision.filter(d, d.adj == no && d.verdict == \"APPROVE\" && d.step == steps)].map(ds, size(ds) > 0 && ds[0].month == (string(as_of.getFullYear()) + \"-\" + (as_of.getMonth() < 10 ? \"0\" : \"\") + string(as_of.getMonth())))[0]",
+      "columns": {
+        "No": "no",
+        "Line": "line",
+        "Approved": "[decision.filter(d, d.adj == no && d.verdict == \"APPROVE\" && d.step == steps)].map(ds, ((string(ds[0].at.getFullYear()) + \"-\" + (ds[0].at.getMonth() < 10 ? \"0\" : \"\") + string(ds[0].at.getMonth())) + \"-\" + (ds[0].at.getDayOfMonth() < 10 ? \"0\" : \"\") + string(ds[0].at.getDayOfMonth())))[0]",
+        "Count": "cc",
+        "Counted": "((string(eff.getFullYear()) + \"-\" + (eff.getMonth() < 10 ? \"0\" : \"\") + string(eff.getMonth())) + \"-\" + (eff.getDayOfMonth() < 10 ? \"0\" : \"\") + string(eff.getDayOfMonth()))",
+        "SKU": "sku",
+        "Loc": "loc",
+        "Qty": "string(qty)",
+        "Reason": "reason",
+        "Unit_Value": "[int(round(unit / one_pln * 100))].map(g, string(int(floor(g / 100))) + \".\" + (g % 100 < 10 ? \"0\" : \"\") + string(g % 100))[0]",
+        "Value": "value"
+      },
+      "order": [
+        {
+          "column": "No"
+        },
+        {
+          "column": "Line"
+        }
+      ],
+      "export": {
+        "columns": [
+          {
+            "column": "No",
+            "name": "No"
+          },
+          {
+            "column": "Approved",
+            "name": "Approved"
+          },
+          {
+            "column": "Count",
+            "name": "Count"
+          },
+          {
+            "column": "Counted",
+            "name": "Counted"
+          },
+          {
+            "column": "SKU",
+            "name": "SKU"
+          },
+          {
+            "column": "Loc",
+            "name": "Loc"
+          },
+          {
+            "column": "Qty",
+            "name": "Qty"
+          },
+          {
+            "column": "Reason",
+            "name": "Reason"
+          },
+          {
+            "column": "Unit_Value",
+            "name": "Unit Value"
+          },
+          {
+            "column": "Value",
+            "name": "Value"
+          }
+        ],
+        "places": 2,
+        "total": {
+          "label": "NET",
+          "column": "No"
+        }
+      }
+    },
+    {
+      "key": "report_k02",
+      "label": "荷主への調整の報告（Client adjustment report）K-02。月は as_of の月",
+      "type": "adjust",
+      "where": "client == \"K-02\" && [decision.filter(d, d.adj == no && d.verdict == \"APPROVE\" && d.step == steps)].map(ds, size(ds) > 0 && ds[0].month == (string(as_of.getFullYear()) + \"-\" + (as_of.getMonth() < 10 ? \"0\" : \"\") + string(as_of.getMonth())))[0]",
+      "columns": {
+        "No": "no",
+        "Line": "line",
+        "Approved": "[decision.filter(d, d.adj == no && d.verdict == \"APPROVE\" && d.step == steps)].map(ds, ((string(ds[0].at.getFullYear()) + \"-\" + (ds[0].at.getMonth() < 10 ? \"0\" : \"\") + string(ds[0].at.getMonth())) + \"-\" + (ds[0].at.getDayOfMonth() < 10 ? \"0\" : \"\") + string(ds[0].at.getDayOfMonth())))[0]",
+        "Count": "cc",
+        "Counted": "((string(eff.getFullYear()) + \"-\" + (eff.getMonth() < 10 ? \"0\" : \"\") + string(eff.getMonth())) + \"-\" + (eff.getDayOfMonth() < 10 ? \"0\" : \"\") + string(eff.getDayOfMonth()))",
+        "SKU": "sku",
+        "Loc": "loc",
+        "Qty": "string(qty)",
+        "Reason": "reason",
+        "Unit_Value": "[int(round(unit / one_pln * 100))].map(g, string(int(floor(g / 100))) + \".\" + (g % 100 < 10 ? \"0\" : \"\") + string(g % 100))[0]",
+        "Value": "value"
+      },
+      "order": [
+        {
+          "column": "No"
+        },
+        {
+          "column": "Line"
+        }
+      ],
+      "export": {
+        "columns": [
+          {
+            "column": "No",
+            "name": "No"
+          },
+          {
+            "column": "Approved",
+            "name": "Approved"
+          },
+          {
+            "column": "Count",
+            "name": "Count"
+          },
+          {
+            "column": "Counted",
+            "name": "Counted"
+          },
+          {
+            "column": "SKU",
+            "name": "SKU"
+          },
+          {
+            "column": "Loc",
+            "name": "Loc"
+          },
+          {
+            "column": "Qty",
+            "name": "Qty"
+          },
+          {
+            "column": "Reason",
+            "name": "Reason"
+          },
+          {
+            "column": "Unit_Value",
+            "name": "Unit Value"
+          },
+          {
+            "column": "Value",
+            "name": "Value"
+          }
+        ],
+        "places": 2,
+        "total": {
+          "label": "NET",
+          "column": "No"
+        }
+      }
+    },
+    {
+      "key": "compensation",
+      "label": "荷主ごとの月の補償（月は as_of の月）",
+      "type": "shipper",
+      "columns": {
+        "Client": "code",
+        "Month": "(string(as_of.getFullYear()) + \"-\" + (as_of.getMonth() < 10 ? \"0\" : \"\") + string(as_of.getMonth()))",
+        "NET": "sum([uv_k01_s100 * 0] + adjust.filter(a, a.client == code && true && [decision.filter(d, d.adj == a.no && d.verdict == \"APPROVE\" && d.step == a.steps)].map(ds, size(ds) > 0 && ds[0].month == (string(as_of.getFullYear()) + \"-\" + (as_of.getMonth() < 10 ? \"0\" : \"\") + string(as_of.getMonth())))[0]).map(a, a.value))",
+        "COMPENSATION": "abs(sum([uv_k01_s100 * 0] + adjust.filter(a, a.client == code && (a.reason == \"R-MIS\" ? reason_r_mis : a.reason == \"R-DMG\" ? reason_r_dmg : a.reason == \"R-UNK\" ? reason_r_unk : reason_r_rcv) == \"full\" && [decision.filter(d, d.adj == a.no && d.verdict == \"APPROVE\" && d.step == a.steps)].map(ds, size(ds) > 0 && ds[0].month == (string(as_of.getFullYear()) + \"-\" + (as_of.getMonth() < 10 ? \"0\" : \"\") + string(as_of.getMonth())))[0]).map(a, a.value))) + max(0, 0 - sum([uv_k01_s100 * 0] + adjust.filter(a, a.client == code && (a.reason == \"R-MIS\" ? reason_r_mis : a.reason == \"R-DMG\" ? reason_r_dmg : a.reason == \"R-UNK\" ? reason_r_unk : reason_r_rcv) == \"net_shortage\" && [decision.filter(d, d.adj == a.no && d.verdict == \"APPROVE\" && d.step == a.steps)].map(ds, size(ds) > 0 && ds[0].month == (string(as_of.getFullYear()) + \"-\" + (as_of.getMonth() < 10 ? \"0\" : \"\") + string(as_of.getMonth())))[0]).map(a, a.value)))"
+      },
+      "order": [
+        {
+          "column": "Client"
+        }
+      ],
+      "export": {
+        "columns": [
+          {
+            "column": "Client"
+          },
+          {
+            "column": "Month"
+          },
+          {
+            "column": "NET"
+          },
+          {
+            "column": "COMPENSATION"
+          }
+        ],
+        "places": 2
+      }
+    },
+    {
+      "key": "adjustments",
+      "label": "調整の一覧（段階と状態）",
+      "type": "adjust",
+      "columns": {
+        "No": "no",
+        "Line": "line",
+        "Count": "cc",
+        "Client": "client",
+        "SKU": "sku",
+        "Loc": "loc",
+        "Qty": "qty",
+        "Reason": "reason",
+        "Value": "value",
+        "Tier": "tier",
+        "State": "decision.exists(d, d.adj == no && d.verdict == \"REJECT\") ? \"REJECTED\" : size(decision.filter(d, d.adj == no && d.verdict == \"APPROVE\")) >= steps ? \"APPROVED\" : \"PENDING\"",
+        "Approvals": "size(decision.filter(d, d.adj == no && d.verdict == \"APPROVE\"))"
+      },
+      "order": [
+        {
+          "column": "No"
+        },
+        {
+          "column": "Line"
+        }
+      ]
+    }
+  ]
+}
