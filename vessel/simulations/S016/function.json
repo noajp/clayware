@@ -1,0 +1,2174 @@
+{
+  "contract": "sustainment/v0",
+  "intent": "【架空】Cedarline Property Management の managing broker・property manager・trust accountant が、信託口座のお金をオーナーごと・敷金ごと・自社・持ち主の分からない入金に分けて持ち、家賃と敷金の請求・入金の振り分け・NSF・支払い・敷金の利息と精算・月の締めとオーナーへの送金・三点の照合を、どの持ち主のお金もほかの持ち主に使わずに回すために使う",
+  "sections": {
+    "things": [
+      "人（番号・名前・役割）",
+      "オーナー（番号・参照の番号）",
+      "業者",
+      "部屋（番号・オーナー）",
+      "入居（部屋・入居者・期間・敷金・参照の番号）",
+      "照合と精算書の行の名前"
+    ],
+    "commitments": [
+      "家賃・敷金・NSF の手数料の請求（受け取り手の帳簿つき）",
+      "支払い（払う帳簿・相手・額・方法）",
+      "敷金の精算（利息・差し引き・返金・返す期限）",
+      "月の締め"
+    ],
+    "facts": [
+      "銀行の明細の行",
+      "入金の振り分け",
+      "SUSPENSE からの振り分け直し（property manager）",
+      "入居者の書面の同意・転居先の住所",
+      "利息の期間（版ごと）",
+      "支払い・精算の確定（managing broker）",
+      "締めの確定（trust accountant）",
+      "月末の銀行の残高",
+      "持ち主の帳簿への仕訳の行"
+    ],
+    "matches": [
+      "入金を、入居の未払いの請求に古い順に充てる（仕訳の行が請求の番号を持つ）",
+      "確定した支払いを、銀行の出金の行（参照か小切手の番号）と対応させる"
+    ],
+    "norms": [
+      "どの帳簿の残高も 0 を下回らない（支払いは払う帳簿の残高まで）",
+      "家賃の月額（入居ごと、版つき）と日割り",
+      "NSF の手数料 25.00 CAD",
+      "敷金の利息の年率（版つき）と日数の重み",
+      "差し引きは同意した額だけ",
+      "管理の手数料 8 % と GST 5 %",
+      "積立 500.00 CAD",
+      "三点の照合の差が 0 のときだけ締める"
+    ],
+    "time": [
+      "日付と時刻は America/Vancouver",
+      "締めの期間は暦の月",
+      "記録は入れた日の月に入り、起きた日はそのまま持つ"
+    ],
+    "intake": [
+      "信託口座の銀行の明細の CSV（Clay が取り込む）",
+      "家賃・敷金・手数料の請求（Clay が規範で出す）",
+      "入金の振り分け（Clay が参照の番号で）"
+    ],
+    "approvals": [
+      "取り込み・請求・振り分け・NSF・利息：Clay の規程",
+      "入居の登録・同意・転居先・SUSPENSE の振り分け直し：property manager",
+      "支払い・精算の確定：managing broker",
+      "締めの確定：trust accountant"
+    ]
+  },
+  "types": [
+    {
+      "key": "person",
+      "label": "人",
+      "kind": "party",
+      "fields": [
+        {
+          "key": "num",
+          "label": "番号",
+          "type": "text"
+        },
+        {
+          "key": "name",
+          "label": "名前",
+          "type": "text"
+        },
+        {
+          "key": "role",
+          "label": "役割",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "key": "owner",
+      "label": "オーナー",
+      "kind": "party",
+      "fields": [
+        {
+          "key": "code",
+          "label": "番号",
+          "type": "text"
+        },
+        {
+          "key": "name",
+          "label": "名前",
+          "type": "text"
+        },
+        {
+          "key": "ref",
+          "label": "参照の番号",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "key": "vendor",
+      "label": "業者",
+      "kind": "party",
+      "fields": [
+        {
+          "key": "code",
+          "label": "番号",
+          "type": "text"
+        },
+        {
+          "key": "name",
+          "label": "名前",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "key": "unit",
+      "label": "部屋",
+      "kind": "place",
+      "fields": [
+        {
+          "key": "code",
+          "label": "部屋の番号",
+          "type": "text"
+        },
+        {
+          "key": "ocode",
+          "label": "オーナー",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "key": "tenancy",
+      "label": "入居",
+      "kind": "commitment",
+      "fields": [
+        {
+          "key": "code",
+          "label": "入居の番号",
+          "type": "text"
+        },
+        {
+          "key": "ucode",
+          "label": "部屋",
+          "type": "text"
+        },
+        {
+          "key": "tenant",
+          "label": "入居者",
+          "type": "text"
+        },
+        {
+          "key": "start",
+          "label": "始まる日",
+          "type": "date"
+        },
+        {
+          "key": "end",
+          "label": "終わる日",
+          "type": "date"
+        },
+        {
+          "key": "deposit",
+          "label": "敷金",
+          "type": "money",
+          "currency": "CAD"
+        },
+        {
+          "key": "pet",
+          "label": "ペットの敷金",
+          "type": "money",
+          "currency": "CAD"
+        },
+        {
+          "key": "deposit_on",
+          "label": "敷金を預かった日",
+          "type": "date"
+        },
+        {
+          "key": "ref",
+          "label": "参照の番号",
+          "type": "text"
+        },
+        {
+          "key": "ocode",
+          "label": "オーナー",
+          "type": "text"
+        },
+        {
+          "key": "by",
+          "label": "登録した人",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "key": "charge",
+      "label": "請求（家賃・敷金・NSF の手数料）",
+      "kind": "commitment",
+      "fields": [
+        {
+          "key": "cno",
+          "label": "請求の番号",
+          "type": "text"
+        },
+        {
+          "key": "tcode",
+          "label": "入居",
+          "type": "text"
+        },
+        {
+          "key": "kind",
+          "label": "種類",
+          "type": "choice",
+          "options": [
+            "RENT",
+            "DEPOSIT",
+            "PET",
+            "NSF"
+          ]
+        },
+        {
+          "key": "at",
+          "label": "出した時刻",
+          "type": "datetime"
+        },
+        {
+          "key": "day",
+          "label": "請求の日",
+          "type": "text"
+        },
+        {
+          "key": "month",
+          "label": "月",
+          "type": "text"
+        },
+        {
+          "key": "amount",
+          "label": "額",
+          "type": "money",
+          "currency": "CAD"
+        },
+        {
+          "key": "payee",
+          "label": "受け取り手の帳簿",
+          "type": "text"
+        },
+        {
+          "key": "prio",
+          "label": "充てる順",
+          "type": "number"
+        }
+      ]
+    },
+    {
+      "key": "bank",
+      "label": "銀行の明細の行",
+      "kind": "fact",
+      "fields": [
+        {
+          "key": "txn",
+          "label": "取引番号",
+          "type": "text"
+        },
+        {
+          "key": "day",
+          "label": "日付",
+          "type": "date"
+        },
+        {
+          "key": "amount",
+          "label": "金額",
+          "type": "money",
+          "currency": "CAD"
+        },
+        {
+          "key": "kind",
+          "label": "種類",
+          "type": "choice",
+          "options": [
+            "PAD",
+            "PAD-RETURN",
+            "ETRANSFER-IN",
+            "EFT-OUT",
+            "CHEQUE"
+          ]
+        },
+        {
+          "key": "ref",
+          "label": "参照",
+          "type": "text"
+        },
+        {
+          "key": "cheque",
+          "label": "小切手の番号",
+          "type": "text"
+        },
+        {
+          "key": "returns",
+          "label": "戻した取引番号",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "key": "bank_balance",
+      "label": "月末の銀行の残高",
+      "kind": "fact",
+      "fields": [
+        {
+          "key": "day",
+          "label": "日付",
+          "type": "date"
+        },
+        {
+          "key": "amount",
+          "label": "残高",
+          "type": "money",
+          "currency": "CAD"
+        }
+      ]
+    },
+    {
+      "key": "opening",
+      "label": "開始の残高",
+      "kind": "fact",
+      "fields": [
+        {
+          "key": "lkey",
+          "label": "帳簿",
+          "type": "text"
+        },
+        {
+          "key": "amount",
+          "label": "残高",
+          "type": "money",
+          "currency": "CAD"
+        },
+        {
+          "key": "month",
+          "label": "月",
+          "type": "text"
+        },
+        {
+          "key": "day",
+          "label": "日",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "key": "receipt",
+      "label": "入金の振り分け",
+      "kind": "fact",
+      "fields": [
+        {
+          "key": "txn",
+          "label": "取引番号",
+          "type": "text"
+        },
+        {
+          "key": "at",
+          "label": "時刻",
+          "type": "datetime"
+        },
+        {
+          "key": "day",
+          "label": "日",
+          "type": "text"
+        },
+        {
+          "key": "month",
+          "label": "月",
+          "type": "text"
+        },
+        {
+          "key": "ref",
+          "label": "参照",
+          "type": "text"
+        },
+        {
+          "key": "amount",
+          "label": "額",
+          "type": "money",
+          "currency": "CAD"
+        },
+        {
+          "key": "via",
+          "label": "振り分け先の種類",
+          "type": "choice",
+          "options": [
+            "LEASE",
+            "OWNER",
+            "SUSPENSE"
+          ]
+        },
+        {
+          "key": "target",
+          "label": "振り分け先",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "key": "reassign",
+      "label": "SUSPENSE からの振り分け直し",
+      "kind": "fact",
+      "fields": [
+        {
+          "key": "txn",
+          "label": "取引番号",
+          "type": "text"
+        },
+        {
+          "key": "tcode",
+          "label": "入居",
+          "type": "text"
+        },
+        {
+          "key": "reason",
+          "label": "理由",
+          "type": "text"
+        },
+        {
+          "key": "by",
+          "label": "振り分けた人",
+          "type": "text"
+        },
+        {
+          "key": "at",
+          "label": "時刻",
+          "type": "datetime"
+        },
+        {
+          "key": "day",
+          "label": "日",
+          "type": "text"
+        },
+        {
+          "key": "month",
+          "label": "月",
+          "type": "text"
+        },
+        {
+          "key": "amount",
+          "label": "額",
+          "type": "money",
+          "currency": "CAD"
+        },
+        {
+          "key": "net",
+          "label": "信託口座の増減",
+          "type": "money",
+          "currency": "CAD"
+        }
+      ]
+    },
+    {
+      "key": "consent",
+      "label": "入居者の書面の同意（差し引き）",
+      "kind": "fact",
+      "fields": [
+        {
+          "key": "tcode",
+          "label": "入居",
+          "type": "text"
+        },
+        {
+          "key": "day",
+          "label": "同意の日",
+          "type": "date"
+        },
+        {
+          "key": "amount",
+          "label": "額",
+          "type": "money",
+          "currency": "CAD"
+        },
+        {
+          "key": "reason",
+          "label": "理由",
+          "type": "text"
+        },
+        {
+          "key": "by",
+          "label": "記録した人",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "key": "forwarding",
+      "label": "転居先の住所を受け取った",
+      "kind": "fact",
+      "fields": [
+        {
+          "key": "tcode",
+          "label": "入居",
+          "type": "text"
+        },
+        {
+          "key": "day",
+          "label": "受け取った日",
+          "type": "date"
+        },
+        {
+          "key": "by",
+          "label": "記録した人",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "key": "accrual",
+      "label": "敷金の利息の期間",
+      "kind": "fact",
+      "fields": [
+        {
+          "key": "tcode",
+          "label": "入居",
+          "type": "text"
+        },
+        {
+          "key": "from",
+          "label": "始まり",
+          "type": "date"
+        },
+        {
+          "key": "to",
+          "label": "終わり",
+          "type": "date"
+        },
+        {
+          "key": "held",
+          "label": "預かった額",
+          "type": "money",
+          "currency": "CAD"
+        },
+        {
+          "key": "rate",
+          "label": "年率",
+          "type": "quantity",
+          "unit": "%"
+        },
+        {
+          "key": "days",
+          "label": "日数",
+          "type": "number"
+        },
+        {
+          "key": "part",
+          "label": "利息（丸める前）",
+          "type": "money",
+          "currency": "CAD"
+        }
+      ]
+    },
+    {
+      "key": "settlement",
+      "label": "敷金の精算",
+      "kind": "commitment",
+      "fields": [
+        {
+          "key": "tcode",
+          "label": "入居",
+          "type": "text"
+        },
+        {
+          "key": "at",
+          "label": "時刻",
+          "type": "datetime"
+        },
+        {
+          "key": "day",
+          "label": "日",
+          "type": "text"
+        },
+        {
+          "key": "month",
+          "label": "月",
+          "type": "text"
+        },
+        {
+          "key": "held",
+          "label": "預かっている額",
+          "type": "money",
+          "currency": "CAD"
+        },
+        {
+          "key": "interest",
+          "label": "利息",
+          "type": "money",
+          "currency": "CAD"
+        },
+        {
+          "key": "deduction",
+          "label": "差し引き",
+          "type": "money",
+          "currency": "CAD"
+        },
+        {
+          "key": "refund",
+          "label": "返金",
+          "type": "money",
+          "currency": "CAD"
+        },
+        {
+          "key": "due",
+          "label": "返す期限",
+          "type": "text"
+        },
+        {
+          "key": "pno",
+          "label": "支払いの番号",
+          "type": "text"
+        },
+        {
+          "key": "method",
+          "label": "方法",
+          "type": "choice",
+          "options": [
+            "EFT",
+            "CHEQUE"
+          ]
+        }
+      ]
+    },
+    {
+      "key": "payment",
+      "label": "支払い",
+      "kind": "commitment",
+      "fields": [
+        {
+          "key": "pno",
+          "label": "支払いの番号",
+          "type": "text"
+        },
+        {
+          "key": "at",
+          "label": "時刻",
+          "type": "datetime"
+        },
+        {
+          "key": "day",
+          "label": "日",
+          "type": "text"
+        },
+        {
+          "key": "month",
+          "label": "月",
+          "type": "text"
+        },
+        {
+          "key": "lkey",
+          "label": "払う帳簿",
+          "type": "text"
+        },
+        {
+          "key": "party",
+          "label": "相手",
+          "type": "text"
+        },
+        {
+          "key": "kind",
+          "label": "種類",
+          "type": "choice",
+          "options": [
+            "VENDOR",
+            "REMIT"
+          ]
+        },
+        {
+          "key": "amount",
+          "label": "額",
+          "type": "money",
+          "currency": "CAD"
+        },
+        {
+          "key": "method",
+          "label": "方法",
+          "type": "choice",
+          "options": [
+            "EFT",
+            "CHEQUE"
+          ]
+        },
+        {
+          "key": "cheque",
+          "label": "小切手の番号",
+          "type": "text"
+        },
+        {
+          "key": "purpose",
+          "label": "内容",
+          "type": "text"
+        },
+        {
+          "key": "invoice_day",
+          "label": "請求書の日付",
+          "type": "date"
+        },
+        {
+          "key": "check",
+          "label": "払えるか",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "key": "release",
+      "label": "支払い・精算の確定（managing broker）",
+      "kind": "fact",
+      "fields": [
+        {
+          "key": "pno",
+          "label": "支払いの番号",
+          "type": "text"
+        },
+        {
+          "key": "at",
+          "label": "時刻",
+          "type": "datetime"
+        },
+        {
+          "key": "day",
+          "label": "日",
+          "type": "text"
+        },
+        {
+          "key": "month",
+          "label": "月",
+          "type": "text"
+        },
+        {
+          "key": "by",
+          "label": "確定した人",
+          "type": "text"
+        },
+        {
+          "key": "net",
+          "label": "信託口座の増減",
+          "type": "money",
+          "currency": "CAD"
+        },
+        {
+          "key": "check",
+          "label": "確定できるか",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "key": "close",
+      "label": "月の締め（Clay の主張）",
+      "kind": "commitment",
+      "fields": [
+        {
+          "key": "month",
+          "label": "締める月",
+          "type": "text"
+        },
+        {
+          "key": "at",
+          "label": "時刻",
+          "type": "datetime"
+        },
+        {
+          "key": "end_day",
+          "label": "月の最後の日",
+          "type": "text"
+        },
+        {
+          "key": "bank_end",
+          "label": "銀行の残高",
+          "type": "money",
+          "currency": "CAD"
+        },
+        {
+          "key": "outstanding",
+          "label": "未決済の支払い",
+          "type": "money",
+          "currency": "CAD"
+        },
+        {
+          "key": "book",
+          "label": "帳簿の残高",
+          "type": "money",
+          "currency": "CAD"
+        },
+        {
+          "key": "ledgers",
+          "label": "持ち主ごとの帳簿の合計",
+          "type": "money",
+          "currency": "CAD"
+        },
+        {
+          "key": "diff_bank",
+          "label": "銀行と帳簿の差",
+          "type": "money",
+          "currency": "CAD"
+        },
+        {
+          "key": "diff_book",
+          "label": "帳簿と持ち主の帳簿の差",
+          "type": "money",
+          "currency": "CAD"
+        }
+      ]
+    },
+    {
+      "key": "close_ok",
+      "label": "締めの確定（trust accountant）",
+      "kind": "fact",
+      "fields": [
+        {
+          "key": "month",
+          "label": "締める月",
+          "type": "text"
+        },
+        {
+          "key": "at",
+          "label": "時刻",
+          "type": "datetime"
+        },
+        {
+          "key": "day",
+          "label": "日",
+          "type": "text"
+        },
+        {
+          "key": "by",
+          "label": "確定した人",
+          "type": "text"
+        },
+        {
+          "key": "net",
+          "label": "信託口座の増減",
+          "type": "money",
+          "currency": "CAD"
+        }
+      ]
+    },
+    {
+      "key": "posting",
+      "label": "持ち主の帳簿への仕訳の行",
+      "kind": "fact",
+      "fields": [
+        {
+          "key": "lkey",
+          "label": "帳簿",
+          "type": "text"
+        },
+        {
+          "key": "amount",
+          "label": "額",
+          "type": "money",
+          "currency": "CAD"
+        },
+        {
+          "key": "kind",
+          "label": "種類",
+          "type": "text"
+        },
+        {
+          "key": "charge",
+          "label": "請求の番号",
+          "type": "text"
+        },
+        {
+          "key": "src",
+          "label": "出どころ",
+          "type": "text"
+        },
+        {
+          "key": "month",
+          "label": "月",
+          "type": "text"
+        },
+        {
+          "key": "day",
+          "label": "日",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "key": "recon_item",
+      "label": "三点の照合の行",
+      "kind": "document",
+      "fields": [
+        {
+          "key": "seq",
+          "label": "順",
+          "type": "number"
+        },
+        {
+          "key": "item",
+          "label": "行",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "key": "settle_item",
+      "label": "敷金の精算書の行",
+      "kind": "document",
+      "fields": [
+        {
+          "key": "seq",
+          "label": "順",
+          "type": "number"
+        },
+        {
+          "key": "item",
+          "label": "行",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "key": "report_query",
+      "label": "精算書を引く入居",
+      "kind": "fact",
+      "fields": [
+        {
+          "key": "tcode",
+          "label": "入居",
+          "type": "text"
+        },
+        {
+          "key": "at",
+          "label": "時刻",
+          "type": "datetime"
+        },
+        {
+          "key": "by",
+          "label": "引いた人",
+          "type": "text"
+        }
+      ]
+    }
+  ],
+  "norms": [
+    {
+      "key": "fee_rate",
+      "label": "管理の手数料の率（その月にオーナーの帳簿に入った家賃 − NSF で戻った家賃に対して）",
+      "value": {
+        "amount": "8",
+        "unit": "%"
+      },
+      "version": 1
+    },
+    {
+      "key": "gst_rate",
+      "label": "管理の手数料にかかる GST の率",
+      "value": {
+        "amount": "5",
+        "unit": "%"
+      },
+      "version": 1
+    },
+    {
+      "key": "nsf_fee",
+      "label": "NSF の手数料",
+      "value": {
+        "amount": "25.00",
+        "currency": "CAD"
+      },
+      "version": 1
+    },
+    {
+      "key": "reserve",
+      "label": "オーナーが口座に残しておく積立",
+      "value": {
+        "amount": "500.00",
+        "currency": "CAD"
+      },
+      "version": 1
+    },
+    {
+      "key": "refund_days",
+      "label": "敷金を返す期限（退去日と転居先を受け取った日の遅い方から）",
+      "value": {
+        "amount": "15",
+        "unit": "day"
+      },
+      "version": 1
+    },
+    {
+      "key": "deposit_rate",
+      "label": "預かり金の利息の年率",
+      "value": {
+        "amount": "2.70",
+        "unit": "%"
+      },
+      "valid_from": "2025-01-01",
+      "valid_to": "2025-12-31",
+      "version": 1
+    },
+    {
+      "key": "deposit_rate",
+      "label": "預かり金の利息の年率",
+      "value": {
+        "amount": "1.95",
+        "unit": "%"
+      },
+      "valid_from": "2026-01-01",
+      "version": 2
+    },
+    {
+      "key": "rent_t01",
+      "label": "T-01 の家賃の月額",
+      "value": {
+        "amount": "1800.00",
+        "currency": "CAD"
+      },
+      "valid_from": "2024-03-01",
+      "version": 1
+    },
+    {
+      "key": "rent_t02",
+      "label": "T-02 の家賃の月額",
+      "value": {
+        "amount": "1650.00",
+        "currency": "CAD"
+      },
+      "valid_from": "2025-12-01",
+      "version": 1
+    },
+    {
+      "key": "rent_t03",
+      "label": "T-03 の家賃の月額",
+      "value": {
+        "amount": "2400.00",
+        "currency": "CAD"
+      },
+      "valid_from": "2023-07-01",
+      "valid_to": "2026-12-31",
+      "version": 1
+    },
+    {
+      "key": "rent_t03",
+      "label": "T-03 の家賃の月額",
+      "value": {
+        "amount": "2472.00",
+        "currency": "CAD"
+      },
+      "valid_from": "2027-01-01",
+      "version": 2
+    },
+    {
+      "key": "rent_t04",
+      "label": "T-04 の家賃の月額",
+      "value": {
+        "amount": "3100.00",
+        "currency": "CAD"
+      },
+      "valid_from": "2025-04-01",
+      "version": 1
+    },
+    {
+      "key": "rent_t05",
+      "label": "T-05 の家賃の月額",
+      "value": {
+        "amount": "1700.00",
+        "currency": "CAD"
+      },
+      "valid_from": "2026-12-15",
+      "version": 1
+    },
+    {
+      "key": "lease_owner",
+      "on": "tenancy",
+      "derive": "ocode",
+      "version": 1,
+      "expr": "unit.filter(u, u.code == ucode)[0].ocode"
+    },
+    {
+      "key": "lease_by",
+      "label": "入居を登録するのは property manager",
+      "on": "tenancy",
+      "refuse": true,
+      "version": 1,
+      "expr": "person.exists(q, q.num == by && q.role == \"property manager\")"
+    },
+    {
+      "key": "charge_day",
+      "on": "charge",
+      "derive": "day",
+      "version": 1,
+      "expr": "((string(at.getFullYear()) + \"-\" + (at.getMonth() < 10 ? \"0\" : \"\") + string(at.getMonth())) + \"-\" + (at.getDayOfMonth() < 10 ? \"0\" : \"\") + string(at.getDayOfMonth()))"
+    },
+    {
+      "key": "charge_month",
+      "on": "charge",
+      "derive": "month",
+      "version": 1,
+      "expr": "(string(at.getFullYear()) + \"-\" + (at.getMonth() < 10 ? \"0\" : \"\") + string(at.getMonth()))"
+    },
+    {
+      "key": "charge_prio",
+      "on": "charge",
+      "derive": "prio",
+      "version": 1,
+      "expr": "kind == \"NSF\" ? 1 : 0"
+    },
+    {
+      "key": "charge_lease",
+      "label": "請求は登録した入居に出す",
+      "on": "charge",
+      "refuse": true,
+      "version": 1,
+      "expr": "tenancy.exists(t, t.code == tcode)"
+    },
+    {
+      "key": "charge_payee",
+      "on": "charge",
+      "derive": "payee",
+      "version": 1,
+      "expr": "kind == \"NSF\" ? \"MANAGER\" : kind == \"RENT\" ? \"OWNER \" + tenancy.filter(t, t.code == tcode)[0].ocode : \"DEPOSIT \" + tcode"
+    },
+    {
+      "key": "charge_amount",
+      "label": "請求の額は規範が決める（渡すなら同じ値）",
+      "on": "charge",
+      "derive": "amount",
+      "refuse": true,
+      "version": 1,
+      "expr": "kind == \"NSF\" ? nsf_fee : kind == \"DEPOSIT\" ? tenancy.filter(t, t.code == tcode)[0].deposit : kind == \"PET\" ? tenancy.filter(t, t.code == tcode)[0].pet : [month + \"-01\"].map(f, [tcode == \"T-01\" ? rent_t01 : tcode == \"T-02\" ? rent_t02 : tcode == \"T-03\" ? rent_t03 : tcode == \"T-04\" ? rent_t04 : tcode == \"T-05\" ? rent_t05 : 0].map(r, [tenancy.filter(t, t.code == tcode)[0].start].map(s, s > f ? round(r * (daysBetween(f, addMonths(f, 1)) - s.getDayOfMonth() + 1) / daysBetween(f, addMonths(f, 1)), 2) : r)[0])[0])[0]"
+    },
+    {
+      "key": "charge_rent_day",
+      "label": "家賃の請求は、その日に入居中の入居に、月の初め（月の途中で始まる入居は始まる日）に出す",
+      "on": "charge",
+      "refuse": true,
+      "version": 1,
+      "expr": "kind != \"RENT\" || [tenancy.filter(t, t.code == tcode)[0]].map(t, t.start <= day && (!has(t.end) || t.end >= day) && day == (t.start > month + \"-01\" ? t.start : month + \"-01\"))[0]"
+    },
+    {
+      "key": "receipt_bank",
+      "label": "振り分けるのは銀行の明細の入金の行だけ",
+      "on": "receipt",
+      "refuse": true,
+      "version": 1,
+      "expr": "bank.exists(b, b.txn == txn && (b.kind == \"PAD\" || b.kind == \"ETRANSFER-IN\"))"
+    },
+    {
+      "key": "receipt_day",
+      "on": "receipt",
+      "derive": "day",
+      "version": 1,
+      "expr": "bank.filter(b, b.txn == txn)[0].day"
+    },
+    {
+      "key": "receipt_month",
+      "on": "receipt",
+      "derive": "month",
+      "version": 1,
+      "expr": "(string(at.getFullYear()) + \"-\" + (at.getMonth() < 10 ? \"0\" : \"\") + string(at.getMonth()))"
+    },
+    {
+      "key": "receipt_ref",
+      "on": "receipt",
+      "derive": "ref",
+      "version": 1,
+      "expr": "bank.filter(b, b.txn == txn)[0].ref"
+    },
+    {
+      "key": "receipt_amount",
+      "label": "入金の額は銀行の明細の額",
+      "on": "receipt",
+      "derive": "amount",
+      "refuse": true,
+      "version": 1,
+      "expr": "bank.filter(b, b.txn == txn)[0].amount"
+    },
+    {
+      "key": "receipt_via",
+      "label": "振り分け先は参照の番号で決まる（Clay は SUSPENSE から振り分けられない）",
+      "on": "receipt",
+      "derive": "via",
+      "refuse": true,
+      "version": 1,
+      "expr": "tenancy.exists(t, t.ref == ref) ? \"LEASE\" : owner.exists(o, o.ref == ref) ? \"OWNER\" : \"SUSPENSE\""
+    },
+    {
+      "key": "receipt_target",
+      "label": "振り分け先は参照の番号で決まる（Clay は SUSPENSE から振り分けられない）",
+      "on": "receipt",
+      "derive": "target",
+      "refuse": true,
+      "version": 1,
+      "expr": "tenancy.exists(t, t.ref == ref) ? tenancy.filter(t, t.ref == ref)[0].code : owner.exists(o, o.ref == ref) ? owner.filter(o, o.ref == ref)[0].code : \"-\""
+    },
+    {
+      "key": "reassign_by",
+      "label": "SUSPENSE から振り分けるのは property manager だけ",
+      "on": "reassign",
+      "refuse": true,
+      "version": 1,
+      "expr": "person.exists(q, q.num == by && q.role == \"property manager\")"
+    },
+    {
+      "key": "reassign_reason",
+      "label": "振り分け直しには理由の文が要る",
+      "on": "reassign",
+      "refuse": true,
+      "version": 1,
+      "expr": "has(reason) && size(reason) > 0"
+    },
+    {
+      "key": "reassign_lease",
+      "label": "振り分け先は登録した入居",
+      "on": "reassign",
+      "refuse": true,
+      "version": 1,
+      "expr": "tenancy.exists(t, t.code == tcode)"
+    },
+    {
+      "key": "reassign_day",
+      "on": "reassign",
+      "derive": "day",
+      "version": 1,
+      "expr": "((string(at.getFullYear()) + \"-\" + (at.getMonth() < 10 ? \"0\" : \"\") + string(at.getMonth())) + \"-\" + (at.getDayOfMonth() < 10 ? \"0\" : \"\") + string(at.getDayOfMonth()))"
+    },
+    {
+      "key": "reassign_month",
+      "on": "reassign",
+      "derive": "month",
+      "version": 1,
+      "expr": "(string(at.getFullYear()) + \"-\" + (at.getMonth() < 10 ? \"0\" : \"\") + string(at.getMonth()))"
+    },
+    {
+      "key": "reassign_amount",
+      "on": "reassign",
+      "derive": "amount",
+      "version": 1,
+      "expr": "sum([0] + posting.filter(p, p.src == txn && p.lkey == \"SUSPENSE\").map(p, p.amount))"
+    },
+    {
+      "key": "reassign_open",
+      "label": "振り分け直せるのは、SUSPENSE に残っている入金だけ",
+      "on": "reassign",
+      "refuse": true,
+      "version": 1,
+      "expr": "amount > 0 && !reassign.exists(r, r.txn == txn && r.at != at)"
+    },
+    {
+      "key": "reassign_net",
+      "on": "reassign",
+      "derive": "net",
+      "version": 1,
+      "expr": "amount - amount"
+    },
+    {
+      "key": "consent_by",
+      "label": "同意を記録するのは property manager",
+      "on": "consent",
+      "refuse": true,
+      "version": 1,
+      "expr": "person.exists(q, q.num == by && q.role == \"property manager\")"
+    },
+    {
+      "key": "consent_reason",
+      "label": "同意には理由が要る",
+      "on": "consent",
+      "refuse": true,
+      "version": 1,
+      "expr": "has(reason) && size(reason) > 0"
+    },
+    {
+      "key": "forwarding_by",
+      "label": "転居先を記録するのは property manager",
+      "on": "forwarding",
+      "refuse": true,
+      "version": 1,
+      "expr": "person.exists(q, q.num == by && q.role == \"property manager\")"
+    },
+    {
+      "key": "accrual_span",
+      "label": "利息の期間は、敷金を預かった日から入居の終わる日までの中",
+      "on": "accrual",
+      "refuse": true,
+      "version": 1,
+      "expr": "[tenancy.filter(t, t.code == tcode)[0]].map(t, from >= t.deposit_on && has(t.end) && to <= t.end && from <= to)[0]"
+    },
+    {
+      "key": "accrual_held",
+      "on": "accrual",
+      "derive": "held",
+      "version": 1,
+      "expr": "[tenancy.filter(t, t.code == tcode)[0]].map(t, t.deposit + (has(t.pet) ? t.pet : 0))[0]"
+    },
+    {
+      "key": "accrual_rate",
+      "label": "年率は期間の始まりの日の版",
+      "on": "accrual",
+      "derive": "rate",
+      "refuse": true,
+      "version": 1,
+      "expr": "deposit_rate"
+    },
+    {
+      "key": "accrual_days",
+      "on": "accrual",
+      "derive": "days",
+      "version": 1,
+      "expr": "daysBetween(from, to) + 1"
+    },
+    {
+      "key": "accrual_part",
+      "on": "accrual",
+      "derive": "part",
+      "version": 1,
+      "expr": "held * double(rate) * days / 36500"
+    },
+    {
+      "key": "settle_day",
+      "on": "settlement",
+      "derive": "day",
+      "version": 1,
+      "expr": "((string(at.getFullYear()) + \"-\" + (at.getMonth() < 10 ? \"0\" : \"\") + string(at.getMonth())) + \"-\" + (at.getDayOfMonth() < 10 ? \"0\" : \"\") + string(at.getDayOfMonth()))"
+    },
+    {
+      "key": "settle_month",
+      "on": "settlement",
+      "derive": "month",
+      "version": 1,
+      "expr": "(string(at.getFullYear()) + \"-\" + (at.getMonth() < 10 ? \"0\" : \"\") + string(at.getMonth()))"
+    },
+    {
+      "key": "settle_ended",
+      "label": "精算は入居が終わった後",
+      "on": "settlement",
+      "refuse": true,
+      "version": 1,
+      "expr": "[tenancy.filter(t, t.code == tcode)[0]].map(t, has(t.end) && t.end < day)[0]"
+    },
+    {
+      "key": "settle_held",
+      "on": "settlement",
+      "derive": "held",
+      "version": 1,
+      "expr": "sum([0] + posting.filter(p, p.lkey == \"DEPOSIT \" + tcode && p.src != pno).map(p, p.amount))"
+    },
+    {
+      "key": "settle_cover",
+      "label": "利息の期間が、預かった日から入居の終わる日までを覆う",
+      "on": "settlement",
+      "refuse": true,
+      "version": 1,
+      "expr": "[tenancy.filter(t, t.code == tcode)[0]].map(t, sum([0] + accrual.filter(a, a.tcode == tcode).map(a, a.days)) == daysBetween(t.deposit_on, t.end) + 1)[0]"
+    },
+    {
+      "key": "settle_interest",
+      "label": "利息は規範が決める（渡すなら同じ値）",
+      "on": "settlement",
+      "derive": "interest",
+      "refuse": true,
+      "version": 1,
+      "expr": "round(sum([0] + accrual.filter(a, a.tcode == tcode).map(a, a.part)), 2)"
+    },
+    {
+      "key": "settle_deduction",
+      "label": "差し引きは、入居者が書面で同意した額だけ",
+      "on": "settlement",
+      "derive": "deduction",
+      "refuse": true,
+      "version": 1,
+      "expr": "sum([0] + consent.filter(c, c.tcode == tcode).map(c, c.amount))"
+    },
+    {
+      "key": "settle_consent",
+      "label": "差し引きには、入居者の書面の同意の記録が要る",
+      "on": "settlement",
+      "refuse": true,
+      "version": 1,
+      "expr": "deduction == 0 || consent.exists(c, c.tcode == tcode)"
+    },
+    {
+      "key": "settle_refund",
+      "label": "返金は 預かった額 ＋ 利息 − 差し引き",
+      "on": "settlement",
+      "derive": "refund",
+      "refuse": true,
+      "version": 1,
+      "expr": "held + interest - deduction"
+    },
+    {
+      "key": "settle_due",
+      "on": "settlement",
+      "derive": "due",
+      "version": 1,
+      "expr": "[tenancy.filter(t, t.code == tcode)[0].end].map(e, [forwarding.filter(f, f.tcode == tcode)].map(fs, size(fs) == 0 ? \"\" : addDays(fs[0].day > e ? fs[0].day : e, int(refund_days)))[0])[0]"
+    },
+    {
+      "key": "pay_day",
+      "on": "payment",
+      "derive": "day",
+      "version": 1,
+      "expr": "((string(at.getFullYear()) + \"-\" + (at.getMonth() < 10 ? \"0\" : \"\") + string(at.getMonth())) + \"-\" + (at.getDayOfMonth() < 10 ? \"0\" : \"\") + string(at.getDayOfMonth()))"
+    },
+    {
+      "key": "pay_month",
+      "on": "payment",
+      "derive": "month",
+      "version": 1,
+      "expr": "(string(at.getFullYear()) + \"-\" + (at.getMonth() < 10 ? \"0\" : \"\") + string(at.getMonth()))"
+    },
+    {
+      "key": "pay_check",
+      "label": "払う帳簿の残高を超える支払いは主張できない",
+      "on": "payment",
+      "derive": "check",
+      "refuse": true,
+      "version": 1,
+      "expr": "[sum([0] + posting.filter(p, p.lkey == lkey && p.src != pno && p.day <= day).map(p, p.amount))].map(b, b >= amount ? \"OK\" : lkey + \" balance \" + (b < 0 ? \"-\" + [int(round((0 - b) * 100, 0))].map(c, string((c - c % 100) / 100) + \".\" + (c % 100 < 10 ? \"0\" : \"\") + string(c % 100))[0] : [int(round(b * 100, 0))].map(c, string((c - c % 100) / 100) + \".\" + (c % 100 < 10 ? \"0\" : \"\") + string(c % 100))[0]) + \" < \" + (amount < 0 ? \"-\" + [int(round((0 - amount) * 100, 0))].map(c, string((c - c % 100) / 100) + \".\" + (c % 100 < 10 ? \"0\" : \"\") + string(c % 100))[0] : [int(round(amount * 100, 0))].map(c, string((c - c % 100) / 100) + \".\" + (c % 100 < 10 ? \"0\" : \"\") + string(c % 100))[0]))[0]"
+    },
+    {
+      "key": "pay_ok",
+      "label": "払えない支払いは台帳に入れない",
+      "on": "payment",
+      "refuse": true,
+      "version": 1,
+      "expr": "check == \"OK\""
+    },
+    {
+      "key": "pay_remit",
+      "label": "送金の額は、締めの時点の帳簿の残高 − 積立（MANAGER は残高）",
+      "on": "payment",
+      "refuse": true,
+      "version": 1,
+      "expr": "kind != \"REMIT\" || [sum([0] + posting.filter(p, p.lkey == lkey && p.src != pno && p.day <= day).map(p, p.amount))].map(b, amount == (lkey == \"MANAGER\" ? b : max(0, b - reserve)))[0]"
+    },
+    {
+      "key": "pay_closed",
+      "label": "締めた月には入れない（入れた日の月に入る）",
+      "on": "payment",
+      "refuse": true,
+      "version": 1,
+      "expr": "!close_ok.exists(c, c.month == month && c.at < at)"
+    },
+    {
+      "key": "release_by",
+      "label": "支払いと精算を確定するのは managing broker だけ",
+      "on": "release",
+      "refuse": true,
+      "version": 1,
+      "expr": "person.exists(q, q.num == by && q.role == \"managing broker\")"
+    },
+    {
+      "key": "release_target",
+      "label": "確定するのは主張された支払いか精算",
+      "on": "release",
+      "refuse": true,
+      "version": 1,
+      "expr": "payment.exists(x, x.pno == pno) || settlement.exists(s, s.pno == pno)"
+    },
+    {
+      "key": "release_once",
+      "label": "同じ支払いは一度だけ確定する",
+      "on": "release",
+      "refuse": true,
+      "version": 1,
+      "expr": "!release.exists(r, r.pno == pno && r.at != at)"
+    },
+    {
+      "key": "release_day",
+      "on": "release",
+      "derive": "day",
+      "version": 1,
+      "expr": "((string(at.getFullYear()) + \"-\" + (at.getMonth() < 10 ? \"0\" : \"\") + string(at.getMonth())) + \"-\" + (at.getDayOfMonth() < 10 ? \"0\" : \"\") + string(at.getDayOfMonth()))"
+    },
+    {
+      "key": "release_month",
+      "on": "release",
+      "derive": "month",
+      "version": 1,
+      "expr": "(string(at.getFullYear()) + \"-\" + (at.getMonth() < 10 ? \"0\" : \"\") + string(at.getMonth()))"
+    },
+    {
+      "key": "release_check",
+      "label": "払う帳簿の残高を超える支払いは確定できない",
+      "on": "release",
+      "derive": "check",
+      "refuse": true,
+      "version": 1,
+      "expr": "[payment.filter(x, x.pno == pno)].map(xs, size(xs) == 0 ? \"OK\" : [xs[0]].map(x, [sum([0] + posting.filter(p, p.lkey == x.lkey && p.src != pno && p.day <= day).map(p, p.amount))].map(b, b >= x.amount ? \"OK\" : x.lkey + \" balance \" + (b < 0 ? \"-\" + [int(round((0 - b) * 100, 0))].map(c, string((c - c % 100) / 100) + \".\" + (c % 100 < 10 ? \"0\" : \"\") + string(c % 100))[0] : [int(round(b * 100, 0))].map(c, string((c - c % 100) / 100) + \".\" + (c % 100 < 10 ? \"0\" : \"\") + string(c % 100))[0]) + \" < \" + (x.amount < 0 ? \"-\" + [int(round((0 - x.amount) * 100, 0))].map(c, string((c - c % 100) / 100) + \".\" + (c % 100 < 10 ? \"0\" : \"\") + string(c % 100))[0] : [int(round(x.amount * 100, 0))].map(c, string((c - c % 100) / 100) + \".\" + (c % 100 < 10 ? \"0\" : \"\") + string(c % 100))[0]))[0])[0])[0]"
+    },
+    {
+      "key": "release_ok",
+      "label": "払えない支払いは確定しない",
+      "on": "release",
+      "refuse": true,
+      "version": 1,
+      "expr": "check == \"OK\""
+    },
+    {
+      "key": "release_net",
+      "on": "release",
+      "derive": "net",
+      "version": 1,
+      "expr": "payment.exists(x, x.pno == pno) ? 0 - payment.filter(x, x.pno == pno)[0].amount : 0 - settlement.filter(s, s.pno == pno)[0].refund"
+    },
+    {
+      "key": "close_end",
+      "on": "close",
+      "derive": "end_day",
+      "version": 1,
+      "expr": "addDays(addMonths(month + \"-01\", 1), -1)"
+    },
+    {
+      "key": "close_bank",
+      "label": "月末の銀行の残高が届いていること",
+      "on": "close",
+      "refuse": true,
+      "version": 1,
+      "expr": "bank_balance.exists(b, b.day == end_day)"
+    },
+    {
+      "key": "close_bank_end",
+      "on": "close",
+      "derive": "bank_end",
+      "version": 1,
+      "expr": "bank_balance.filter(b, b.day == end_day)[0].amount"
+    },
+    {
+      "key": "close_outstanding",
+      "on": "close",
+      "derive": "outstanding",
+      "version": 1,
+      "expr": "sum([0] + release.filter(r, r.month <= month && !bank.exists(b, b.day <= end_day && ((has(b.ref) && b.ref == r.pno) || (b.kind == \"CHEQUE\" && payment.exists(x, x.pno == r.pno && x.method == \"CHEQUE\" && x.cheque == b.cheque))))).map(r, 0 - r.net))"
+    },
+    {
+      "key": "close_book",
+      "on": "close",
+      "derive": "book",
+      "version": 1,
+      "expr": "sum([0] + opening.map(o, o.amount)) + sum([0] + bank.filter(b, b.day <= end_day && (b.kind == \"PAD\" || b.kind == \"PAD-RETURN\" || b.kind == \"ETRANSFER-IN\")).map(b, b.amount)) + sum([0] + release.filter(r, r.month <= month).map(r, r.net))"
+    },
+    {
+      "key": "close_ledgers",
+      "on": "close",
+      "derive": "ledgers",
+      "version": 1,
+      "expr": "sum([0] + posting.filter(p, p.month <= month).map(p, p.amount))"
+    },
+    {
+      "key": "close_diff_bank",
+      "on": "close",
+      "derive": "diff_bank",
+      "version": 1,
+      "expr": "bank_end - outstanding - book"
+    },
+    {
+      "key": "close_diff_book",
+      "on": "close",
+      "derive": "diff_book",
+      "version": 1,
+      "expr": "book - ledgers"
+    },
+    {
+      "key": "close_zero",
+      "label": "三点の照合の差が 0 でなければ締めない",
+      "on": "close",
+      "refuse": true,
+      "version": 1,
+      "expr": "diff_bank == 0 && diff_book == 0"
+    },
+    {
+      "key": "close_ok_by",
+      "label": "締めを確定するのは trust accountant だけ",
+      "on": "close_ok",
+      "refuse": true,
+      "version": 1,
+      "expr": "person.exists(q, q.num == by && q.role == \"trust accountant\")"
+    },
+    {
+      "key": "close_ok_claim",
+      "label": "確定するのは、差が 0 の締めの主張",
+      "on": "close_ok",
+      "refuse": true,
+      "version": 1,
+      "expr": "close.exists(c, c.month == month && c.diff_bank == 0 && c.diff_book == 0) && !close_ok.exists(c, c.month == month && c.at != at)"
+    },
+    {
+      "key": "close_ok_day",
+      "on": "close_ok",
+      "derive": "day",
+      "version": 1,
+      "expr": "((string(at.getFullYear()) + \"-\" + (at.getMonth() < 10 ? \"0\" : \"\") + string(at.getMonth())) + \"-\" + (at.getDayOfMonth() < 10 ? \"0\" : \"\") + string(at.getDayOfMonth()))"
+    },
+    {
+      "key": "close_ok_net",
+      "on": "close_ok",
+      "derive": "net",
+      "version": 1,
+      "expr": "0 * nsf_fee"
+    }
+  ],
+  "allocations": [
+    {
+      "key": "opening_lines",
+      "label": "開始の残高 → 帳簿",
+      "from": "opening",
+      "amount": "amount",
+      "to": "posting",
+      "into": "amount",
+      "lines": "[{\"lkey\": lkey, \"amount\": amount, \"kind\": \"OPENING\", \"charge\": \"-\", \"src\": \"OPENING\", \"month\": month, \"day\": day}]"
+    },
+    {
+      "key": "receipt_lines",
+      "label": "入金 → 未払いの請求（古い順）の受け取り手の帳簿、オーナーの帳簿、SUSPENSE",
+      "from": "receipt",
+      "amount": "amount",
+      "to": "posting",
+      "into": "amount",
+      "lines": "via == \"OWNER\" ? [{\"lkey\": \"OWNER \" + target, \"amount\": amount, \"kind\": \"CONTRIB\", \"charge\": \"-\", \"src\": txn, \"month\": month, \"day\": day}] : via == \"SUSPENSE\" ? [{\"lkey\": \"SUSPENSE\", \"amount\": amount, \"kind\": \"SUSPENSE\", \"charge\": \"-\", \"src\": txn, \"month\": month, \"day\": day}] : charge.filter(c, c.tcode == target && (c.amount - sum([0] + posting.filter(p, p.charge == c.cno).map(p, p.amount))) > 0).map(c, {\"lkey\": c.payee, \"amount\": min((c.amount - sum([0] + posting.filter(p, p.charge == c.cno).map(p, p.amount))), max(0, amount - sum([0] + charge.filter(d, d.tcode == target && (d.amount - sum([0] + posting.filter(p, p.charge == d.cno).map(p, p.amount))) > 0 && (d.day < c.day || (d.day == c.day && (d.prio < c.prio || (d.prio == c.prio && d.cno < c.cno))))).map(d, (d.amount - sum([0] + posting.filter(p, p.charge == d.cno).map(p, p.amount))))))), \"kind\": c.kind, \"charge\": c.cno, \"src\": txn, \"month\": month, \"day\": day}).filter(l, l.amount > 0) + [amount - sum([0] + charge.filter(c, c.tcode == target).map(c, max(0, (c.amount - sum([0] + posting.filter(p, p.charge == c.cno).map(p, p.amount))))))].filter(r, r > 0).map(r, {\"lkey\": \"SUSPENSE\", \"amount\": r, \"kind\": \"SUSPENSE\", \"charge\": \"-\", \"src\": txn, \"month\": month, \"day\": day})"
+    },
+    {
+      "key": "reassign_lines",
+      "label": "SUSPENSE → 指定した入居の未払いの請求（古い順）",
+      "from": "reassign",
+      "amount": "net",
+      "to": "posting",
+      "into": "amount",
+      "lines": "[{\"lkey\": \"SUSPENSE\", \"amount\": (0 - amount), \"kind\": \"SUSPENSE\", \"charge\": \"-\", \"src\": txn, \"month\": month, \"day\": day}] + charge.filter(c, c.tcode == tcode && (c.amount - sum([0] + posting.filter(p, p.charge == c.cno).map(p, p.amount))) > 0).map(c, {\"lkey\": c.payee, \"amount\": min((c.amount - sum([0] + posting.filter(p, p.charge == c.cno).map(p, p.amount))), max(0, amount - sum([0] + charge.filter(d, d.tcode == tcode && (d.amount - sum([0] + posting.filter(p, p.charge == d.cno).map(p, p.amount))) > 0 && (d.day < c.day || (d.day == c.day && (d.prio < c.prio || (d.prio == c.prio && d.cno < c.cno))))).map(d, (d.amount - sum([0] + posting.filter(p, p.charge == d.cno).map(p, p.amount))))))), \"kind\": c.kind, \"charge\": c.cno, \"src\": txn, \"month\": month, \"day\": day}).filter(l, l.amount > 0) + [amount - sum([0] + charge.filter(c, c.tcode == tcode).map(c, max(0, (c.amount - sum([0] + posting.filter(p, p.charge == c.cno).map(p, p.amount))))))].filter(r, r > 0).map(r, {\"lkey\": \"SUSPENSE\", \"amount\": r, \"kind\": \"SUSPENSE\", \"charge\": \"-\", \"src\": txn, \"month\": month, \"day\": day})"
+    },
+    {
+      "key": "release_lines",
+      "label": "確定した支払い・精算 → 払う帳簿から出る（精算は利息・差し引き・返金が同じ時刻に入る）",
+      "from": "release",
+      "amount": "net",
+      "to": "posting",
+      "into": "amount",
+      "lines": "payment.exists(x, x.pno == pno) ? [payment.filter(x, x.pno == pno)[0]].map(x, [{\"lkey\": x.lkey, \"amount\": 0 - x.amount, \"kind\": x.kind, \"charge\": \"-\", \"src\": pno, \"month\": month, \"day\": day}])[0] : [settlement.filter(s, s.pno == pno)[0]].map(s, [\"DEPOSIT \" + s.tcode].map(dk, [\"OWNER \" + tenancy.filter(t, t.code == s.tcode)[0].ocode].map(ok, [{\"lkey\": dk, \"amount\": s.interest, \"kind\": \"INTEREST\", \"charge\": \"-\", \"src\": pno, \"month\": month, \"day\": day}, {\"lkey\": ok, \"amount\": 0 - s.interest, \"kind\": \"INTEREST\", \"charge\": \"-\", \"src\": pno, \"month\": month, \"day\": day}, {\"lkey\": dk, \"amount\": 0 - s.deduction, \"kind\": \"DEDUCTION\", \"charge\": \"-\", \"src\": pno, \"month\": month, \"day\": day}, {\"lkey\": ok, \"amount\": s.deduction, \"kind\": \"DEDUCTION\", \"charge\": \"-\", \"src\": pno, \"month\": month, \"day\": day}, {\"lkey\": dk, \"amount\": 0 - s.refund, \"kind\": \"REFUND\", \"charge\": \"-\", \"src\": pno, \"month\": month, \"day\": day}].filter(l, l.amount != 0))[0])[0])[0]"
+    },
+    {
+      "key": "close_lines",
+      "label": "締めの確定 → オーナーごとの管理の手数料と GST を MANAGER へ（締めた月に入る）",
+      "from": "close_ok",
+      "amount": "net",
+      "to": "posting",
+      "into": "amount",
+      "lines": "sum([[]] + owner.map(o, [round(double(fee_rate) / 100 * sum([0] + posting.filter(p, p.lkey == \"OWNER \" + o.code && p.kind == \"RENT\" && p.month == month).map(p, p.amount)), 2)].map(f, [round(f * double(gst_rate) / 100, 2)].map(g, [{\"lkey\": \"OWNER \" + o.code, \"amount\": 0 - f, \"kind\": \"FEE\", \"charge\": \"-\", \"src\": \"CLOSE \" + month, \"month\": month, \"day\": day}, {\"lkey\": \"OWNER \" + o.code, \"amount\": 0 - g, \"kind\": \"GST\", \"charge\": \"-\", \"src\": \"CLOSE \" + month, \"month\": month, \"day\": day}, {\"lkey\": \"MANAGER\", \"amount\": f + g, \"kind\": \"FEE_IN\", \"charge\": \"-\", \"src\": \"CLOSE \" + month, \"month\": month, \"day\": day}])[0])[0])).filter(l, l.amount != 0)"
+    }
+  ],
+  "intakes": [
+    {
+      "key": "bank_csv",
+      "label": "信託口座の銀行の明細の CSV",
+      "type": "bank",
+      "columns": {
+        "txn": "Transaction ID",
+        "day": "Date",
+        "amount": "Amount",
+        "kind": "Type",
+        "ref": "Reference",
+        "cheque": "Cheque No",
+        "returns": "Returned Txn"
+      },
+      "row_key": [
+        "txn"
+      ],
+      "occurred": "day",
+      "currency": "CAD"
+    },
+    {
+      "key": "charges",
+      "label": "請求（Clay が規範で出す。同じ番号の請求は二度出さない）",
+      "type": "charge",
+      "columns": {
+        "cno": "Charge",
+        "tcode": "Tenancy",
+        "kind": "Kind",
+        "at": "At"
+      },
+      "row_key": [
+        "cno"
+      ],
+      "occurred": "at"
+    },
+    {
+      "key": "receipts",
+      "label": "入金の振り分け（Clay が銀行の入金の行ごとに。同じ行は一度）",
+      "type": "receipt",
+      "columns": {
+        "txn": "Txn",
+        "at": "At"
+      },
+      "row_key": [
+        "txn"
+      ],
+      "occurred": "at"
+    }
+  ],
+  "approvals": [
+    {
+      "key": "bank_confirm",
+      "label": "銀行の明細の行",
+      "type": "bank",
+      "steps": [
+        {
+          "label": "Clay の規程",
+          "role": "member",
+          "ai": true
+        }
+      ],
+      "reversal": {
+        "label": "trust accountant（理由つき。銀行の明細の行は Clay が消さない）",
+        "role": "owner",
+        "reason": true
+      }
+    },
+    {
+      "key": "charge_confirm",
+      "label": "charge",
+      "type": "charge",
+      "steps": [
+        {
+          "label": "Clay の規程",
+          "role": "member",
+          "ai": true
+        }
+      ]
+    },
+    {
+      "key": "bank_balance_confirm",
+      "label": "bank_balance",
+      "type": "bank_balance",
+      "steps": [
+        {
+          "label": "Clay の規程",
+          "role": "member",
+          "ai": true
+        }
+      ]
+    },
+    {
+      "key": "opening_confirm",
+      "label": "opening",
+      "type": "opening",
+      "steps": [
+        {
+          "label": "Clay の規程",
+          "role": "member",
+          "ai": true
+        }
+      ]
+    },
+    {
+      "key": "accrual_confirm",
+      "label": "accrual",
+      "type": "accrual",
+      "steps": [
+        {
+          "label": "Clay の規程",
+          "role": "member",
+          "ai": true
+        }
+      ]
+    },
+    {
+      "key": "receipt_confirm",
+      "label": "入金の振り分け",
+      "type": "receipt",
+      "steps": [
+        {
+          "label": "Clay の規程",
+          "role": "member",
+          "ai": true
+        }
+      ],
+      "reversal": {
+        "label": "NSF の打ち消し（Clay の規程、理由つき）",
+        "role": "member",
+        "ai": true,
+        "reason": true
+      }
+    },
+    {
+      "key": "tenancy_confirm",
+      "label": "tenancy",
+      "type": "tenancy",
+      "steps": [
+        {
+          "label": "property manager",
+          "role": "member"
+        }
+      ]
+    },
+    {
+      "key": "consent_confirm",
+      "label": "consent",
+      "type": "consent",
+      "steps": [
+        {
+          "label": "property manager",
+          "role": "member"
+        }
+      ]
+    },
+    {
+      "key": "forwarding_confirm",
+      "label": "forwarding",
+      "type": "forwarding",
+      "steps": [
+        {
+          "label": "property manager",
+          "role": "member"
+        }
+      ]
+    },
+    {
+      "key": "reassign_confirm",
+      "label": "reassign",
+      "type": "reassign",
+      "steps": [
+        {
+          "label": "property manager",
+          "role": "member"
+        }
+      ]
+    },
+    {
+      "key": "settlement_confirm",
+      "label": "敷金の精算",
+      "type": "settlement",
+      "steps": [
+        {
+          "label": "managing broker",
+          "role": "owner"
+        }
+      ]
+    },
+    {
+      "key": "payment_confirm",
+      "label": "支払い",
+      "type": "payment",
+      "steps": [
+        {
+          "label": "managing broker",
+          "role": "owner"
+        }
+      ],
+      "reversal": {
+        "label": "managing broker（理由つき）",
+        "role": "owner",
+        "reason": true
+      }
+    },
+    {
+      "key": "release_confirm",
+      "label": "支払い・精算の確定",
+      "type": "release",
+      "steps": [
+        {
+          "label": "managing broker",
+          "role": "owner"
+        }
+      ]
+    },
+    {
+      "key": "close_confirm",
+      "label": "月の締め",
+      "type": "close",
+      "steps": [
+        {
+          "label": "trust accountant",
+          "role": "owner"
+        }
+      ]
+    },
+    {
+      "key": "close_ok_confirm",
+      "label": "締めの確定",
+      "type": "close_ok",
+      "steps": [
+        {
+          "label": "trust accountant",
+          "role": "owner"
+        }
+      ]
+    }
+  ],
+  "norm_approvals": [],
+  "matches": [],
+  "closings": [],
+  "subjects": [
+    {
+      "key": "txn",
+      "label": "銀行の明細の行（振り分けと振り分け直し）",
+      "type": "bank",
+      "by": [
+        "txn"
+      ],
+      "related": [
+        {
+          "type": "receipt",
+          "on": {
+            "txn": "txn"
+          }
+        },
+        {
+          "type": "reassign",
+          "on": {
+            "txn": "txn"
+          }
+        }
+      ]
+    },
+    {
+      "key": "pno",
+      "label": "支払い（主張と確定）",
+      "type": "payment",
+      "by": [
+        "pno"
+      ],
+      "related": [
+        {
+          "type": "release",
+          "on": {
+            "pno": "pno"
+          }
+        }
+      ]
+    }
+  ],
+  "views": [
+    {
+      "key": "tenant_balance",
+      "label": "入居者の残高（Tenant balance）",
+      "type": "tenancy",
+      "where": "(start <= as_of && (!has(end) || end >= as_of)) || size(charge.filter(c, c.tcode == code && c.day <= as_of && (c.amount - sum([0] + posting.filter(p, p.charge == c.cno && p.day <= as_of).map(p, p.amount))) > 0)) > 0",
+      "columns": {
+        "Tenancy": "code",
+        "Unit": "ucode",
+        "Tenant": "tenant",
+        "Open_Charges": "string(size(charge.filter(c, c.tcode == code && c.day <= as_of && (c.amount - sum([0] + posting.filter(p, p.charge == c.cno && p.day <= as_of).map(p, p.amount))) > 0)))",
+        "Balance_Due": "sum([0] + charge.filter(c, c.tcode == code && c.day <= as_of && (c.amount - sum([0] + posting.filter(p, p.charge == c.cno && p.day <= as_of).map(p, p.amount))) > 0).map(c, (c.amount - sum([0] + posting.filter(p, p.charge == c.cno && p.day <= as_of).map(p, p.amount)))))"
+      },
+      "order": [
+        {
+          "column": "Tenancy"
+        }
+      ],
+      "export": {
+        "columns": [
+          {
+            "column": "Tenancy"
+          },
+          {
+            "column": "Unit"
+          },
+          {
+            "column": "Tenant"
+          },
+          {
+            "column": "Open_Charges",
+            "name": "Open Charges"
+          },
+          {
+            "column": "Balance_Due",
+            "name": "Balance Due"
+          }
+        ],
+        "places": 2
+      }
+    },
+    {
+      "key": "deposit_ledger",
+      "label": "敷金の帳簿（Deposit ledger）",
+      "type": "tenancy",
+      "where": "posting.exists(p, p.lkey == \"DEPOSIT \" + code && p.day <= as_of && p.amount > 0)",
+      "columns": {
+        "Tenancy": "code",
+        "Unit": "ucode",
+        "Owner": "ocode",
+        "Held": "sum([0] + posting.filter(p, p.lkey == \"DEPOSIT \" + code && p.day <= as_of).map(p, p.amount))"
+      },
+      "order": [
+        {
+          "column": "Tenancy"
+        }
+      ],
+      "export": {
+        "columns": [
+          {
+            "column": "Tenancy"
+          },
+          {
+            "column": "Unit"
+          },
+          {
+            "column": "Owner"
+          },
+          {
+            "column": "Held"
+          }
+        ],
+        "places": 2,
+        "total": {
+          "label": "TOTAL",
+          "column": "Tenancy"
+        }
+      }
+    },
+    {
+      "key": "owner_statement",
+      "label": "オーナーの明細（Owner statement）",
+      "type": "owner",
+      "columns": {
+        "Owner": "code",
+        "Opening": "sum([0] + posting.filter(p, p.lkey == \"OWNER \" + code && p.month < (string(as_of.getFullYear()) + \"-\" + (as_of.getMonth() < 10 ? \"0\" : \"\") + string(as_of.getMonth()))).map(p, p.amount))",
+        "Rent": "sum([0] + posting.filter(p, p.lkey == \"OWNER \" + code && p.month == (string(as_of.getFullYear()) + \"-\" + (as_of.getMonth() < 10 ? \"0\" : \"\") + string(as_of.getMonth())) && p.kind == \"RENT\").map(p, p.amount))",
+        "Other_In": "sum([0] + posting.filter(p, p.lkey == \"OWNER \" + code && p.month == (string(as_of.getFullYear()) + \"-\" + (as_of.getMonth() < 10 ? \"0\" : \"\") + string(as_of.getMonth())) && (p.kind == \"DEDUCTION\" || p.kind == \"CONTRIB\")).map(p, p.amount))",
+        "Expenses": "0 - sum([0] + posting.filter(p, p.lkey == \"OWNER \" + code && p.month == (string(as_of.getFullYear()) + \"-\" + (as_of.getMonth() < 10 ? \"0\" : \"\") + string(as_of.getMonth())) && (p.kind == \"VENDOR\" || p.kind == \"INTEREST\")).map(p, p.amount))",
+        "Mgmt_Fee": "0 - sum([0] + posting.filter(p, p.lkey == \"OWNER \" + code && p.month == (string(as_of.getFullYear()) + \"-\" + (as_of.getMonth() < 10 ? \"0\" : \"\") + string(as_of.getMonth())) && p.kind == \"FEE\").map(p, p.amount))",
+        "GST": "0 - sum([0] + posting.filter(p, p.lkey == \"OWNER \" + code && p.month == (string(as_of.getFullYear()) + \"-\" + (as_of.getMonth() < 10 ? \"0\" : \"\") + string(as_of.getMonth())) && p.kind == \"GST\").map(p, p.amount))",
+        "Closing": "sum([0] + posting.filter(p, p.lkey == \"OWNER \" + code && p.month <= (string(as_of.getFullYear()) + \"-\" + (as_of.getMonth() < 10 ? \"0\" : \"\") + string(as_of.getMonth()))).map(p, p.amount))",
+        "Reserve": "reserve",
+        "Payout": "max(0, sum([0] + posting.filter(p, p.lkey == \"OWNER \" + code && p.month <= (string(as_of.getFullYear()) + \"-\" + (as_of.getMonth() < 10 ? \"0\" : \"\") + string(as_of.getMonth()))).map(p, p.amount)) - reserve)"
+      },
+      "order": [
+        {
+          "column": "Owner"
+        }
+      ],
+      "export": {
+        "columns": [
+          {
+            "column": "Owner",
+            "name": "Owner"
+          },
+          {
+            "column": "Opening",
+            "name": "Opening"
+          },
+          {
+            "column": "Rent",
+            "name": "Rent"
+          },
+          {
+            "column": "Other_In",
+            "name": "Other In"
+          },
+          {
+            "column": "Expenses",
+            "name": "Expenses"
+          },
+          {
+            "column": "Mgmt_Fee",
+            "name": "Mgmt Fee"
+          },
+          {
+            "column": "GST",
+            "name": "GST"
+          },
+          {
+            "column": "Closing",
+            "name": "Closing"
+          },
+          {
+            "column": "Reserve",
+            "name": "Reserve"
+          },
+          {
+            "column": "Payout",
+            "name": "Payout"
+          }
+        ],
+        "places": 2
+      }
+    },
+    {
+      "key": "recon",
+      "label": "三点の照合（Three-way reconciliation）",
+      "type": "recon_item",
+      "columns": {
+        "Seq": "seq",
+        "Item": "item",
+        "Amount": "[(string(as_of.getFullYear()) + \"-\" + (as_of.getMonth() < 10 ? \"0\" : \"\") + string(as_of.getMonth()))].map(m, [close.filter(c, c.month == m)[0]].map(c, item == \"Bank Balance\" ? c.bank_end : item == \"Outstanding Payments\" ? 0 - c.outstanding : item == \"Adjusted Bank Balance\" ? c.bank_end - c.outstanding : item == \"Book Balance\" ? c.book : item == \"Owner Ledgers\" ? sum([0] + posting.filter(p, p.month <= m && p.lkey.startsWith(\"OWNER\")).map(p, p.amount)) : item == \"Deposit Ledgers\" ? sum([0] + posting.filter(p, p.month <= m && p.lkey.startsWith(\"DEPOSIT\")).map(p, p.amount)) : item == \"Manager Ledger\" ? sum([0] + posting.filter(p, p.month <= m && p.lkey.startsWith(\"MANAGER\")).map(p, p.amount)) : item == \"Suspense Ledger\" ? sum([0] + posting.filter(p, p.month <= m && p.lkey.startsWith(\"SUSPENSE\")).map(p, p.amount)) : item == \"Ledger Total\" ? sum([0] + posting.filter(p, p.month <= m).map(p, p.amount)) : item == \"Bank vs Book\" ? c.diff_bank : item == \"Book vs Ledgers\" ? c.book - sum([0] + posting.filter(p, p.month <= m).map(p, p.amount)) : \"\")[0])[0]"
+      },
+      "order": [
+        {
+          "column": "Seq"
+        }
+      ],
+      "export": {
+        "columns": [
+          {
+            "column": "Item"
+          },
+          {
+            "column": "Amount"
+          }
+        ],
+        "places": 2
+      }
+    },
+    {
+      "key": "settlement_statement",
+      "label": "敷金の精算書（Deposit settlement。入居は最後に引いた report_query）",
+      "type": "settle_item",
+      "columns": {
+        "Seq": "seq",
+        "Tenancy": "report_query.filter(q1, !report_query.exists(q2, q2.at > q1.at))[0].tcode",
+        "Item": "item",
+        "Amount": "[report_query.filter(q1, !report_query.exists(q2, q2.at > q1.at))[0].tcode].map(tq, [tenancy.filter(t, t.code == tq)[0]].map(ls, [item == \"Security Deposit\" ? ls.deposit : item == \"Pet Deposit\" ? (has(ls.pet) ? ls.pet : 0) : item == \"Interest\" ? sum([0] + posting.filter(p, p.lkey == \"DEPOSIT \" + tq && p.kind == \"INTEREST\").map(p, p.amount)) : item == \"Deduction\" ? sum([0] + posting.filter(p, p.lkey == \"DEPOSIT \" + tq && p.kind == \"DEDUCTION\").map(p, p.amount)) : item == \"Refund\" ? (0 - sum([0] + posting.filter(p, p.lkey == \"DEPOSIT \" + tq && p.kind == \"REFUND\").map(p, p.amount))) : item == \"Tenancy End\" ? ls.end : item == \"Forwarding Address\" ? forwarding.filter(f, f.tcode == tq)[0].day : item == \"Due By\" ? settlement.filter(s, s.tcode == tq)[0].due : item == \"Refunded\" ? [settlement.filter(s, s.tcode == tq)[0].pno].map(pn, [bank.filter(b, has(b.ref) && b.ref == pn)].map(bs, size(bs) == 0 ? \"\" : bs[0].day)[0])[0] : \"\"].map(v, seq > 5 ? v : (v < 0 ? \"-\" + [int(round((0 - v) * 100, 0))].map(c, string((c - c % 100) / 100) + \".\" + (c % 100 < 10 ? \"0\" : \"\") + string(c % 100))[0] : [int(round(v * 100, 0))].map(c, string((c - c % 100) / 100) + \".\" + (c % 100 < 10 ? \"0\" : \"\") + string(c % 100))[0]))[0])[0])[0]"
+      },
+      "order": [
+        {
+          "column": "Seq"
+        }
+      ],
+      "export": {
+        "columns": [
+          {
+            "column": "Tenancy"
+          },
+          {
+            "column": "Item"
+          },
+          {
+            "column": "Amount"
+          }
+        ]
+      }
+    },
+    {
+      "key": "payments",
+      "label": "支払いと銀行の突き合わせ",
+      "type": "payment",
+      "columns": {
+        "Pno": "pno",
+        "Ledger": "lkey",
+        "Party": "party",
+        "Amount": "amount",
+        "Method": "method",
+        "Released": "release.exists(r, r.pno == pno)",
+        "Bank_Txn": "[bank.filter(b, (has(b.ref) && b.ref == pno) || (b.kind == \"CHEQUE\" && payment.exists(x, x.pno == pno && x.method == \"CHEQUE\" && x.cheque == b.cheque)))].map(bs, size(bs) == 0 ? \"\" : bs[0].txn)[0]",
+        "Month": "month"
+      },
+      "order": [
+        {
+          "column": "Pno"
+        }
+      ]
+    },
+    {
+      "key": "settlements",
+      "label": "敷金の精算と銀行の突き合わせ",
+      "type": "settlement",
+      "columns": {
+        "Tenancy": "tcode",
+        "Pno": "pno",
+        "Interest": "interest",
+        "Deduction": "deduction",
+        "Refund": "refund",
+        "Due": "due",
+        "Released": "release.exists(r, r.pno == pno)",
+        "Bank_Txn": "[bank.filter(b, (has(b.ref) && b.ref == pno) || (b.kind == \"CHEQUE\" && payment.exists(x, x.pno == pno && x.method == \"CHEQUE\" && x.cheque == b.cheque)))].map(bs, size(bs) == 0 ? \"\" : bs[0].txn)[0]"
+      }
+    }
+  ]
+}
