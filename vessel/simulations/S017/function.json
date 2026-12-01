@@ -1,0 +1,1111 @@
+{
+  "contract": "sustainment/v0",
+  "intent": "【架空】Song Lam Garment の工場長・組長・QC・経理が、工程ごとの出来高の記録から縫った日の単価で工賃を出し、QC と発注元の検品の不良を、その工程を縫った工員に縫った日の単価で差し戻し、稼働日で数えた期限までに直したものは工賃を返し、出勤の日数の保証を足して、月で締めるために使う",
+  "sections": {
+    "things": [
+      "人（番号・名前・役割）",
+      "工員（番号・名前）",
+      "工程（番号・名前）",
+      "裁断のロット（番号・製品・枚数）"
+    ],
+    "commitments": [
+      "月の締め（Clay の主張）"
+    ],
+    "facts": [
+      "出来高の記録（日付・工員・ロット・工程・枚数）",
+      "出勤（日・工員）",
+      "差し戻し（ロット・不良の印・枚数・工員・出どころ）",
+      "直したものを通す・廃棄",
+      "締めの確定（経理）"
+    ],
+    "matches": [
+      "差し戻しを、そのロットの工程を縫った工員の記録に、縫った日の新しい順に充てる"
+    ],
+    "norms": [
+      "工程の単価（版つき、縫った日の版）",
+      "ロットの工程の合計はロットの枚数まで",
+      "不良の印と工程の対応",
+      "直しの期限（稼働日で 2 日、日曜と休日を数えない）",
+      "保証の日額",
+      "同じ工員に差し戻すのは記録した枚数まで"
+    ],
+    "time": [
+      "日付と時刻は Asia/Ho_Chi_Minh",
+      "締めの期間は暦の月",
+      "記録は入った時刻の月に入り、縫った日はそのまま持つ"
+    ],
+    "intake": [
+      "組長の出来高の CSV（Clay が取り込む）"
+    ],
+    "approvals": [
+      "取り込み・工賃・差し戻しの額・締めの主張：Clay の規程",
+      "出勤：組長",
+      "差し戻し・通す・廃棄・工員の指定：QC",
+      "単価の版：社長",
+      "締めの確定：経理"
+    ]
+  },
+  "types": [
+    {
+      "key": "person",
+      "label": "人",
+      "kind": "party",
+      "fields": [
+        {
+          "key": "num",
+          "label": "番号",
+          "type": "text"
+        },
+        {
+          "key": "name",
+          "label": "名前",
+          "type": "text"
+        },
+        {
+          "key": "role",
+          "label": "役割",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "key": "employee",
+      "label": "工員",
+      "kind": "party",
+      "fields": [
+        {
+          "key": "code",
+          "label": "番号",
+          "type": "text"
+        },
+        {
+          "key": "name",
+          "label": "名前",
+          "type": "text"
+        },
+        {
+          "key": "start",
+          "label": "入った日",
+          "type": "date"
+        }
+      ]
+    },
+    {
+      "key": "operation",
+      "label": "工程",
+      "kind": "document",
+      "fields": [
+        {
+          "key": "code",
+          "label": "工程",
+          "type": "text"
+        },
+        {
+          "key": "name",
+          "label": "名前",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "key": "cut_lot",
+      "label": "裁断のロット",
+      "kind": "fact",
+      "fields": [
+        {
+          "key": "code",
+          "label": "ロット",
+          "type": "text"
+        },
+        {
+          "key": "style",
+          "label": "製品",
+          "type": "text"
+        },
+        {
+          "key": "size",
+          "label": "枚数",
+          "type": "number"
+        }
+      ]
+    },
+    {
+      "key": "piece",
+      "label": "出来高の記録",
+      "kind": "fact",
+      "fields": [
+        {
+          "key": "rno",
+          "label": "記録の番号",
+          "type": "text"
+        },
+        {
+          "key": "day",
+          "label": "縫った日",
+          "type": "date"
+        },
+        {
+          "key": "worker",
+          "label": "工員",
+          "type": "text"
+        },
+        {
+          "key": "lot",
+          "label": "ロット",
+          "type": "text"
+        },
+        {
+          "key": "op",
+          "label": "工程",
+          "type": "text"
+        },
+        {
+          "key": "qty",
+          "label": "枚数",
+          "type": "number"
+        },
+        {
+          "key": "at",
+          "label": "入った時刻",
+          "type": "datetime"
+        },
+        {
+          "key": "month",
+          "label": "入った月",
+          "type": "text"
+        },
+        {
+          "key": "rate",
+          "label": "単価",
+          "type": "money",
+          "currency": "VND"
+        },
+        {
+          "key": "amount",
+          "label": "工賃",
+          "type": "money",
+          "currency": "VND"
+        },
+        {
+          "key": "check",
+          "label": "ロットの枚数に収まるか",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "key": "attendance",
+      "label": "出勤",
+      "kind": "fact",
+      "fields": [
+        {
+          "key": "day",
+          "label": "日",
+          "type": "date"
+        },
+        {
+          "key": "worker",
+          "label": "工員",
+          "type": "text"
+        },
+        {
+          "key": "by",
+          "label": "記録した人",
+          "type": "text"
+        },
+        {
+          "key": "month",
+          "label": "月",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "key": "reject",
+      "label": "差し戻し",
+      "kind": "fact",
+      "fields": [
+        {
+          "key": "qno",
+          "label": "差し戻しの番号",
+          "type": "text"
+        },
+        {
+          "key": "at",
+          "label": "時刻",
+          "type": "datetime"
+        },
+        {
+          "key": "source",
+          "label": "出どころ",
+          "type": "choice",
+          "options": [
+            "QC",
+            "BUYER"
+          ]
+        },
+        {
+          "key": "lot",
+          "label": "ロット",
+          "type": "text"
+        },
+        {
+          "key": "code",
+          "label": "不良の印",
+          "type": "text"
+        },
+        {
+          "key": "qty",
+          "label": "枚数",
+          "type": "number"
+        },
+        {
+          "key": "named",
+          "label": "QC が指定した工員",
+          "type": "text"
+        },
+        {
+          "key": "worker",
+          "label": "工員",
+          "type": "text"
+        },
+        {
+          "key": "by",
+          "label": "記録した人",
+          "type": "text"
+        },
+        {
+          "key": "op",
+          "label": "工程",
+          "type": "text"
+        },
+        {
+          "key": "day",
+          "label": "日",
+          "type": "text"
+        },
+        {
+          "key": "month",
+          "label": "月",
+          "type": "text"
+        },
+        {
+          "key": "deadline",
+          "label": "直しの期限",
+          "type": "text"
+        },
+        {
+          "key": "amount",
+          "label": "戻す工賃",
+          "type": "money",
+          "currency": "VND"
+        },
+        {
+          "key": "check",
+          "label": "差し戻せるか",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "key": "restore",
+      "label": "直したものを通す・廃棄",
+      "kind": "fact",
+      "fields": [
+        {
+          "key": "qno",
+          "label": "差し戻しの番号",
+          "type": "text"
+        },
+        {
+          "key": "at",
+          "label": "時刻",
+          "type": "datetime"
+        },
+        {
+          "key": "kind",
+          "label": "種類",
+          "type": "choice",
+          "options": [
+            "PASS",
+            "SCRAP"
+          ]
+        },
+        {
+          "key": "qty",
+          "label": "枚数",
+          "type": "number"
+        },
+        {
+          "key": "by",
+          "label": "記録した人",
+          "type": "text"
+        },
+        {
+          "key": "worker",
+          "label": "工員",
+          "type": "text"
+        },
+        {
+          "key": "day",
+          "label": "日",
+          "type": "text"
+        },
+        {
+          "key": "month",
+          "label": "月",
+          "type": "text"
+        },
+        {
+          "key": "amount",
+          "label": "返す工賃",
+          "type": "money",
+          "currency": "VND"
+        },
+        {
+          "key": "check",
+          "label": "通せるか",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "key": "close",
+      "label": "月の締め（Clay の主張）",
+      "kind": "commitment",
+      "fields": [
+        {
+          "key": "month",
+          "label": "締める月",
+          "type": "text"
+        },
+        {
+          "key": "at",
+          "label": "時刻",
+          "type": "datetime"
+        },
+        {
+          "key": "gross",
+          "label": "工賃の合計",
+          "type": "money",
+          "currency": "VND"
+        }
+      ]
+    },
+    {
+      "key": "close_ok",
+      "label": "締めの確定（経理）",
+      "kind": "fact",
+      "fields": [
+        {
+          "key": "month",
+          "label": "締める月",
+          "type": "text"
+        },
+        {
+          "key": "at",
+          "label": "時刻",
+          "type": "datetime"
+        },
+        {
+          "key": "by",
+          "label": "確定した人",
+          "type": "text"
+        }
+      ]
+    }
+  ],
+  "norms": [
+    {
+      "key": "rate_op01",
+      "label": "ST-PL01 OP-01 肩はぎの 1 枚あたりの工賃",
+      "value": {
+        "amount": "800",
+        "currency": "VND"
+      },
+      "valid_from": "2026-12-01",
+      "version": 1
+    },
+    {
+      "key": "rate_op02",
+      "label": "ST-PL01 OP-02 襟付けの 1 枚あたりの工賃",
+      "value": {
+        "amount": "1800",
+        "currency": "VND"
+      },
+      "valid_from": "2026-12-01",
+      "valid_to": "2026-12-16",
+      "version": 1
+    },
+    {
+      "key": "rate_op02",
+      "label": "ST-PL01 OP-02 襟付けの 1 枚あたりの工賃（発注元が襟の仕様にステッチを足したため）",
+      "value": {
+        "amount": "1900",
+        "currency": "VND"
+      },
+      "valid_from": "2026-12-17",
+      "version": 2
+    },
+    {
+      "key": "rate_op03",
+      "label": "ST-PL01 OP-03 袖付けの 1 枚あたりの工賃",
+      "value": {
+        "amount": "1500",
+        "currency": "VND"
+      },
+      "valid_from": "2026-12-01",
+      "version": 1
+    },
+    {
+      "key": "rate_op04",
+      "label": "ST-PL01 OP-04 脇縫いの 1 枚あたりの工賃",
+      "value": {
+        "amount": "1200",
+        "currency": "VND"
+      },
+      "valid_from": "2026-12-01",
+      "version": 1
+    },
+    {
+      "key": "rate_op05",
+      "label": "ST-PL01 OP-05 裾まつりの 1 枚あたりの工賃",
+      "value": {
+        "amount": "900",
+        "currency": "VND"
+      },
+      "valid_from": "2026-12-01",
+      "version": 1
+    },
+    {
+      "key": "floor_day",
+      "label": "保証の日額（出勤した日ごと）",
+      "value": {
+        "amount": "205000",
+        "currency": "VND"
+      },
+      "valid_from": "2026-12-01",
+      "version": 1
+    },
+    {
+      "key": "lot_size",
+      "label": "裁断のロットの枚数",
+      "value": {
+        "amount": "600",
+        "unit": "piece"
+      },
+      "valid_from": "2026-12-01",
+      "version": 1
+    },
+    {
+      "key": "fix_days",
+      "label": "直しの期限（差し戻した日の翌日から数えた稼働日）",
+      "value": {
+        "amount": "2",
+        "unit": "working day"
+      },
+      "valid_from": "2026-12-01",
+      "version": 1
+    },
+    {
+      "key": "workdays",
+      "label": "稼働日の曜日（0 日曜〜6 土曜）：月曜〜土曜",
+      "value": "1,2,3,4,5,6",
+      "valid_from": "2026-12-01",
+      "version": 1
+    },
+    {
+      "key": "holidays",
+      "label": "会社の休日",
+      "value": "2027-01-01",
+      "valid_from": "2026-12-01",
+      "version": 1
+    },
+    {
+      "key": "defect_dshd",
+      "label": "不良の印 D-SHD（肩はぎの不良）の工程",
+      "value": "OP-01",
+      "valid_from": "2026-12-01",
+      "version": 1
+    },
+    {
+      "key": "defect_dcol",
+      "label": "不良の印 D-COL（襟付けの不良）の工程",
+      "value": "OP-02",
+      "valid_from": "2026-12-01",
+      "version": 1
+    },
+    {
+      "key": "defect_dslv",
+      "label": "不良の印 D-SLV（袖付けの不良）の工程",
+      "value": "OP-03",
+      "valid_from": "2026-12-01",
+      "version": 1
+    },
+    {
+      "key": "defect_dsid",
+      "label": "不良の印 D-SID（脇縫いの不良）の工程",
+      "value": "OP-04",
+      "valid_from": "2026-12-01",
+      "version": 1
+    },
+    {
+      "key": "defect_dhem",
+      "label": "不良の印 D-HEM（裾まつりの不良）の工程",
+      "value": "OP-05",
+      "valid_from": "2026-12-01",
+      "version": 1
+    },
+    {
+      "key": "defect_dstn",
+      "label": "不良の印 D-STN（汚れ（工程なし））の工程",
+      "value": "-",
+      "valid_from": "2026-12-01",
+      "version": 1
+    },
+    {
+      "key": "defect_dfab",
+      "label": "不良の印 D-FAB（生地の傷（工程なし））の工程",
+      "value": "-",
+      "valid_from": "2026-12-01",
+      "version": 1
+    },
+    {
+      "key": "lot_size_of",
+      "on": "cut_lot",
+      "derive": "size",
+      "version": 1,
+      "expr": "int(lot_size)"
+    },
+    {
+      "key": "piece_known",
+      "label": "記録は登録した工員・ロット・工程に",
+      "on": "piece",
+      "refuse": true,
+      "version": 1,
+      "expr": "employee.exists(w, w.code == worker) && cut_lot.exists(l, l.code == lot) && operation.exists(o, o.code == op) && qty > 0"
+    },
+    {
+      "key": "piece_month",
+      "on": "piece",
+      "derive": "month",
+      "version": 1,
+      "expr": "(string(at.getFullYear()) + \"-\" + (at.getMonth() < 10 ? \"0\" : \"\") + string(at.getMonth()))"
+    },
+    {
+      "key": "piece_rate",
+      "label": "単価は縫った日（記録の日）に有効な版",
+      "on": "piece",
+      "derive": "rate",
+      "version": 1,
+      "expr": "op == \"OP-01\" ? rate_op01 : op == \"OP-02\" ? rate_op02 : op == \"OP-03\" ? rate_op03 : op == \"OP-04\" ? rate_op04 : op == \"OP-05\" ? rate_op05 : rate_op01 * 0"
+    },
+    {
+      "key": "piece_amount",
+      "on": "piece",
+      "derive": "amount",
+      "version": 1,
+      "expr": "rate * qty"
+    },
+    {
+      "key": "piece_check",
+      "label": "ロットの工程の合計は、ロットの枚数を超えない",
+      "on": "piece",
+      "derive": "check",
+      "refuse": true,
+      "version": 1,
+      "expr": "[sum([0] + piece.filter(p, p.lot == lot && p.op == op && (p.at < at || (p.at == at && p.rno < rno))).map(p, p.qty))].map(s, [cut_lot.filter(l, l.code == lot)[0].size].map(n, s + qty <= n ? \"OK\" : lot + \" \" + op + \" recorded \" + string(s) + \" + \" + string(qty) + \" > \" + string(n))[0])[0]"
+    },
+    {
+      "key": "piece_closed",
+      "label": "締めた月には入れない（入った時刻の月に入る）",
+      "on": "piece",
+      "refuse": true,
+      "version": 1,
+      "expr": "!close_ok.exists(c, c.month == month && c.at < at)"
+    },
+    {
+      "key": "att_by",
+      "label": "出勤を記録するのは組長",
+      "on": "attendance",
+      "refuse": true,
+      "version": 1,
+      "expr": "person.exists(q, q.num == by && q.role == \"line leader\")"
+    },
+    {
+      "key": "att_worker",
+      "label": "出勤は登録した工員",
+      "on": "attendance",
+      "refuse": true,
+      "version": 1,
+      "expr": "employee.exists(w, w.code == worker)"
+    },
+    {
+      "key": "att_month",
+      "on": "attendance",
+      "derive": "month",
+      "version": 1,
+      "expr": "(string(day.getFullYear()) + \"-\" + (day.getMonth() < 10 ? \"0\" : \"\") + string(day.getMonth()))"
+    },
+    {
+      "key": "rej_by",
+      "label": "差し戻しを記録するのは QC",
+      "on": "reject",
+      "refuse": true,
+      "version": 1,
+      "expr": "person.exists(q, q.num == by && q.role == \"QC\")"
+    },
+    {
+      "key": "rej_known",
+      "label": "差し戻しは登録したロットに、決めた不良の印で",
+      "on": "reject",
+      "refuse": true,
+      "version": 1,
+      "expr": "cut_lot.exists(l, l.code == lot) && (code == \"D-SHD\" ? defect_dshd : code == \"D-COL\" ? defect_dcol : code == \"D-SLV\" ? defect_dslv : code == \"D-SID\" ? defect_dsid : code == \"D-HEM\" ? defect_dhem : code == \"D-STN\" ? defect_dstn : code == \"D-FAB\" ? defect_dfab : \"?\") != \"?\" && qty > 0"
+    },
+    {
+      "key": "rej_no",
+      "label": "差し戻しの番号は入った順に付く",
+      "on": "reject",
+      "refuse": true,
+      "version": 1,
+      "expr": "!reject.exists(r, r.qno == qno && (r.at != at || r.lot != lot || r.code != code)) && qno == \"QR-\" + [size(reject.filter(r, r.qno < qno)) + 1].map(n, (n < 10 ? \"00\" : n < 100 ? \"0\" : \"\") + string(n))[0]"
+    },
+    {
+      "key": "rej_op",
+      "label": "工程は不良の印で決まる",
+      "on": "reject",
+      "derive": "op",
+      "refuse": true,
+      "version": 1,
+      "expr": "code == \"D-SHD\" ? defect_dshd : code == \"D-COL\" ? defect_dcol : code == \"D-SLV\" ? defect_dslv : code == \"D-SID\" ? defect_dsid : code == \"D-HEM\" ? defect_dhem : code == \"D-STN\" ? defect_dstn : code == \"D-FAB\" ? defect_dfab : \"?\""
+    },
+    {
+      "key": "rej_worker",
+      "label": "工程の記録が一人の工員だけなら、その工員に決まる（二人以上なら QC が指定する）",
+      "on": "reject",
+      "derive": "worker",
+      "version": 1,
+      "expr": "has(named) ? named : op == \"-\" ? \"-\" : [piece.filter(p, p.lot == lot && p.op == op && p.at <= at).filter(p, !piece.filter(q, q.lot == lot && q.op == op && q.at <= at).exists(q, q.worker == p.worker && q.rno < p.rno))].map(ws, size(ws) == 1 ? ws[0].worker : \"?\")[0]"
+    },
+    {
+      "key": "rej_day",
+      "on": "reject",
+      "derive": "day",
+      "version": 1,
+      "expr": "((string(at.getFullYear()) + \"-\" + (at.getMonth() < 10 ? \"0\" : \"\") + string(at.getMonth())) + \"-\" + (at.getDayOfMonth() < 10 ? \"0\" : \"\") + string(at.getDayOfMonth()))"
+    },
+    {
+      "key": "rej_month",
+      "on": "reject",
+      "derive": "month",
+      "version": 1,
+      "expr": "(string(at.getFullYear()) + \"-\" + (at.getMonth() < 10 ? \"0\" : \"\") + string(at.getMonth()))"
+    },
+    {
+      "key": "rej_check",
+      "label": "差し戻す工員が決まり、その工員の記録した枚数を超えない",
+      "on": "reject",
+      "derive": "check",
+      "refuse": true,
+      "version": 1,
+      "expr": "op == \"-\" ? \"OK\" : [piece.filter(p, p.lot == lot && p.op == op && p.at <= at).filter(p, !piece.filter(q, q.lot == lot && q.op == op && q.at <= at).exists(q, q.worker == p.worker && q.rno < p.rno))].map(ws, worker == \"?\" ? lot + \" \" + op + \" was sewn by \" + (size(ws) > 0 ? \"\" + ws[0].worker + \" \" + string(sum([0] + piece.filter(p, p.lot == lot && p.op == op && p.at <= at && p.worker == ws[0].worker).map(p, p.qty))) : \"\") + (size(ws) > 1 ? \", \" + ws[1].worker + \" \" + string(sum([0] + piece.filter(p, p.lot == lot && p.op == op && p.at <= at && p.worker == ws[1].worker).map(p, p.qty))) : \"\") + (size(ws) > 2 ? \", \" + ws[2].worker + \" \" + string(sum([0] + piece.filter(p, p.lot == lot && p.op == op && p.at <= at && p.worker == ws[2].worker).map(p, p.qty))) : \"\") + (size(ws) > 3 ? \", \" + ws[3].worker + \" \" + string(sum([0] + piece.filter(p, p.lot == lot && p.op == op && p.at <= at && p.worker == ws[3].worker).map(p, p.qty))) : \"\") + \": name the worker\" : !ws.exists(p, p.worker == worker) ? worker + \" has no record of \" + lot + \" \" + op : [sum([0] + piece.filter(p, p.lot == lot && p.op == op && p.at <= at && p.worker == worker).map(p, p.qty))].map(n, [sum([0] + reject.filter(r, r.lot == lot && r.op == op && r.worker == worker && r.qno < qno).map(r, r.qty))].map(b, b + qty <= n ? \"OK\" : worker + \" recorded \" + string(n) + \" of \" + lot + \" \" + op + \", already \" + string(b) + \", left \" + string(n - b))[0])[0])[0]"
+    },
+    {
+      "key": "rej_deadline",
+      "on": "reject",
+      "derive": "deadline",
+      "version": 1,
+      "expr": "source == \"BUYER\" || op == \"-\" ? \"-\" : [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(i, addDays(day, i)).filter(x, (workdays.contains(string(x.getDayOfWeek())) && !holidays.contains(x)))[int(fix_days) - 1]"
+    },
+    {
+      "key": "rej_amount",
+      "label": "戻す工賃は、その工員の記録の縫った日の単価で、新しい記録から充てる",
+      "on": "reject",
+      "derive": "amount",
+      "version": 1,
+      "expr": "op == \"-\" || worker == \"?\" ? rate_op01 * 0 : 0 - sum([rate_op01 * 0] + piece.filter(p, p.lot == lot && p.op == op && p.at <= at && p.worker == worker).map(p, p.rate * (min(p.qty, max(0, (sum([0] + reject.filter(r, r.lot == lot && r.op == op && r.worker == worker && r.qno < qno).map(r, r.qty)) + qty) - sum([0] + piece.filter(q, q.lot == lot && q.op == op && q.at <= at && q.worker == worker).filter(q, q.day > p.day || (q.day == p.day && q.rno > p.rno)).map(q, q.qty)))) - min(p.qty, max(0, sum([0] + reject.filter(r, r.lot == lot && r.op == op && r.worker == worker && r.qno < qno).map(r, r.qty)) - sum([0] + piece.filter(q, q.lot == lot && q.op == op && q.at <= at && q.worker == worker).filter(q, q.day > p.day || (q.day == p.day && q.rno > p.rno)).map(q, q.qty)))))))"
+    },
+    {
+      "key": "rej_closed",
+      "label": "締めた月には入れない（入った時刻の月に入る）",
+      "on": "reject",
+      "refuse": true,
+      "version": 1,
+      "expr": "!close_ok.exists(c, c.month == month && c.at < at)"
+    },
+    {
+      "key": "res_by",
+      "label": "通す・廃棄は QC だけ",
+      "on": "restore",
+      "refuse": true,
+      "version": 1,
+      "expr": "person.exists(q, q.num == by && q.role == \"QC\")"
+    },
+    {
+      "key": "res_day",
+      "on": "restore",
+      "derive": "day",
+      "version": 1,
+      "expr": "((string(at.getFullYear()) + \"-\" + (at.getMonth() < 10 ? \"0\" : \"\") + string(at.getMonth())) + \"-\" + (at.getDayOfMonth() < 10 ? \"0\" : \"\") + string(at.getDayOfMonth()))"
+    },
+    {
+      "key": "res_month",
+      "on": "restore",
+      "derive": "month",
+      "version": 1,
+      "expr": "(string(at.getFullYear()) + \"-\" + (at.getMonth() < 10 ? \"0\" : \"\") + string(at.getMonth()))"
+    },
+    {
+      "key": "res_worker",
+      "on": "restore",
+      "derive": "worker",
+      "version": 1,
+      "expr": "[reject.filter(r, r.qno == qno)].map(rs, size(rs) == 0 ? \"-\" : rs[0].worker)[0]"
+    },
+    {
+      "key": "res_check",
+      "label": "通す・廃棄は、QC の差し戻しの期限までに、決まっていない枚数まで",
+      "on": "restore",
+      "derive": "check",
+      "refuse": true,
+      "version": 1,
+      "expr": "[reject.filter(r, r.qno == qno)].map(rs, size(rs) == 0 ? \"no \" + qno : [rs[0]].map(R, R.source == \"BUYER\" || R.op == \"-\" ? qno + \" is not fixed\" : day > R.deadline ? qno + \" deadline \" + R.deadline + \" passed, \" + string(R.qty - sum([0] + restore.filter(x, x.qno == qno && x.at < at).map(x, x.qty))) + \" final\" : [R.qty - sum([0] + restore.filter(x, x.qno == qno && x.at < at).map(x, x.qty))].map(left, qty <= left ? \"OK\" : qno + \" pending \" + string(left))[0])[0])[0]"
+    },
+    {
+      "key": "res_amount",
+      "label": "通した枚数の工賃を返す（廃棄は返さない）",
+      "on": "restore",
+      "derive": "amount",
+      "version": 1,
+      "expr": "[reject.filter(r, r.qno == qno)].map(rs, kind != \"PASS\" || size(rs) == 0 ? rate_op01 * 0 : (0 - rs[0].amount) * qty / rs[0].qty)[0]"
+    },
+    {
+      "key": "res_closed",
+      "label": "締めた月には入れない（入った時刻の月に入る）",
+      "on": "restore",
+      "refuse": true,
+      "version": 1,
+      "expr": "!close_ok.exists(c, c.month == month && c.at < at)"
+    },
+    {
+      "key": "close_ok_by",
+      "label": "締めを確定するのは経理だけ",
+      "on": "close_ok",
+      "refuse": true,
+      "version": 1,
+      "expr": "person.exists(q, q.num == by && q.role == \"accountant\")"
+    },
+    {
+      "key": "close_ok_claim",
+      "label": "確定するのは Clay が主張した締め、一度だけ",
+      "on": "close_ok",
+      "refuse": true,
+      "version": 1,
+      "expr": "close.exists(c, c.month == month && c.at < at) && !close_ok.exists(c, c.month == month && c.at != at)"
+    }
+  ],
+  "allocations": [],
+  "intakes": [
+    {
+      "key": "pieces",
+      "label": "組長の出来高の CSV（行の鍵は記録の番号。記録の日は縫った日）",
+      "type": "piece",
+      "columns": {
+        "rno": "Record",
+        "day": "Date",
+        "worker": "Worker",
+        "lot": "Lot",
+        "op": "Op",
+        "qty": "Qty",
+        "at": "At",
+        "check": "Check"
+      },
+      "row_key": [
+        "rno"
+      ],
+      "occurred": "day"
+    }
+  ],
+  "approvals": [
+    {
+      "key": "piece_confirm",
+      "label": "出来高の記録",
+      "type": "piece",
+      "steps": [
+        {
+          "label": "Clay の規程",
+          "role": "member",
+          "ai": true
+        }
+      ]
+    },
+    {
+      "key": "attendance_confirm",
+      "label": "出勤",
+      "type": "attendance",
+      "steps": [
+        {
+          "label": "組長",
+          "role": "member"
+        }
+      ]
+    },
+    {
+      "key": "reject_confirm",
+      "label": "差し戻し",
+      "type": "reject",
+      "steps": [
+        {
+          "label": "QC",
+          "role": "member"
+        }
+      ]
+    },
+    {
+      "key": "restore_confirm",
+      "label": "通す・廃棄",
+      "type": "restore",
+      "steps": [
+        {
+          "label": "QC",
+          "role": "member"
+        }
+      ]
+    },
+    {
+      "key": "close_confirm",
+      "label": "月の締め",
+      "type": "close",
+      "steps": [
+        {
+          "label": "経理",
+          "role": "owner"
+        }
+      ]
+    },
+    {
+      "key": "close_ok_confirm",
+      "label": "締めの確定",
+      "type": "close_ok",
+      "steps": [
+        {
+          "label": "経理",
+          "role": "owner"
+        }
+      ]
+    }
+  ],
+  "norm_approvals": [
+    {
+      "key": "rate_op02_approval",
+      "label": "襟付けの単価の新しい版（社長が確定する）",
+      "norm": "rate_op02",
+      "steps": [
+        {
+          "label": "社長",
+          "role": "owner"
+        }
+      ]
+    }
+  ],
+  "matches": [],
+  "closings": [],
+  "subjects": [
+    {
+      "key": "qno",
+      "label": "差し戻し（通す・廃棄）",
+      "type": "reject",
+      "by": [
+        "qno"
+      ],
+      "related": [
+        {
+          "type": "restore",
+          "on": {
+            "qno": "qno"
+          }
+        }
+      ]
+    }
+  ],
+  "views": [
+    {
+      "key": "rejections",
+      "label": "差し戻しの一覧（Rejection list）",
+      "type": "reject",
+      "where": "day <= as_of",
+      "columns": {
+        "No": "qno",
+        "Date": "day",
+        "Source": "source",
+        "Lot": "lot",
+        "Op": "op == \"-\" ? \"\" : op",
+        "Code": "code",
+        "Worker": "worker == \"-\" ? \"\" : worker",
+        "Qty": "qty",
+        "Restored": "(source == \"QC\" && op != \"-\") ? sum([0] + restore.filter(x, x.qno == qno && x.kind == \"PASS\" && x.day <= as_of).map(x, x.qty)) : 0",
+        "Final": "op == \"-\" ? 0 : source == \"BUYER\" ? qty : as_of > deadline ? qty - sum([0] + restore.filter(x, x.qno == qno && x.kind == \"PASS\" && x.day <= as_of).map(x, x.qty)) : sum([0] + restore.filter(x, x.qno == qno && x.kind == \"SCRAP\" && x.day <= as_of).map(x, x.qty))",
+        "Pending": "(source == \"QC\" && op != \"-\") && !(as_of > deadline) ? qty - sum([0] + restore.filter(x, x.qno == qno && x.kind == \"PASS\" && x.day <= as_of).map(x, x.qty)) - sum([0] + restore.filter(x, x.qno == qno && x.kind == \"SCRAP\" && x.day <= as_of).map(x, x.qty)) : 0",
+        "Deadline": "deadline == \"-\" ? \"\" : deadline",
+        "Amount": "amount + sum([rate_op01 * 0] + restore.filter(x, x.qno == qno && x.day <= as_of).map(x, x.amount))"
+      },
+      "order": [
+        {
+          "column": "No"
+        }
+      ],
+      "export": {
+        "columns": [
+          {
+            "column": "No"
+          },
+          {
+            "column": "Date"
+          },
+          {
+            "column": "Source"
+          },
+          {
+            "column": "Lot"
+          },
+          {
+            "column": "Op"
+          },
+          {
+            "column": "Code"
+          },
+          {
+            "column": "Worker"
+          },
+          {
+            "column": "Qty"
+          },
+          {
+            "column": "Restored"
+          },
+          {
+            "column": "Final"
+          },
+          {
+            "column": "Pending"
+          },
+          {
+            "column": "Deadline"
+          },
+          {
+            "column": "Amount"
+          }
+        ],
+        "places": 0
+      }
+    },
+    {
+      "key": "statement",
+      "label": "工賃の明細（Piece wage statement。月は as_of の月）",
+      "type": "employee",
+      "columns": {
+        "Worker": "code",
+        "Name": "name",
+        "Days": "size(attendance.filter(a, a.worker == code && a.month == (string(as_of.getFullYear()) + \"-\" + (as_of.getMonth() < 10 ? \"0\" : \"\") + string(as_of.getMonth()))))",
+        "Piece": "sum([rate_op01 * 0] + piece.filter(x, x.worker == code && x.month == (string(as_of.getFullYear()) + \"-\" + (as_of.getMonth() < 10 ? \"0\" : \"\") + string(as_of.getMonth()))).map(x, x.amount))",
+        "Reversed": "sum([rate_op01 * 0] + reject.filter(x, x.worker == code && x.month == (string(as_of.getFullYear()) + \"-\" + (as_of.getMonth() < 10 ? \"0\" : \"\") + string(as_of.getMonth()))).map(x, x.amount))",
+        "Restored": "sum([rate_op01 * 0] + restore.filter(x, x.worker == code && x.month == (string(as_of.getFullYear()) + \"-\" + (as_of.getMonth() < 10 ? \"0\" : \"\") + string(as_of.getMonth()))).map(x, x.amount))",
+        "Net_Piece": "(sum([rate_op01 * 0] + piece.filter(x, x.worker == code && x.month == (string(as_of.getFullYear()) + \"-\" + (as_of.getMonth() < 10 ? \"0\" : \"\") + string(as_of.getMonth()))).map(x, x.amount)) + sum([rate_op01 * 0] + reject.filter(x, x.worker == code && x.month == (string(as_of.getFullYear()) + \"-\" + (as_of.getMonth() < 10 ? \"0\" : \"\") + string(as_of.getMonth()))).map(x, x.amount)) + sum([rate_op01 * 0] + restore.filter(x, x.worker == code && x.month == (string(as_of.getFullYear()) + \"-\" + (as_of.getMonth() < 10 ? \"0\" : \"\") + string(as_of.getMonth()))).map(x, x.amount)))",
+        "Floor": "(floor_day * size(attendance.filter(a, a.worker == code && a.month == (string(as_of.getFullYear()) + \"-\" + (as_of.getMonth() < 10 ? \"0\" : \"\") + string(as_of.getMonth())))))",
+        "Top_up": "max((floor_day * size(attendance.filter(a, a.worker == code && a.month == (string(as_of.getFullYear()) + \"-\" + (as_of.getMonth() < 10 ? \"0\" : \"\") + string(as_of.getMonth()))))) - max((sum([rate_op01 * 0] + piece.filter(x, x.worker == code && x.month == (string(as_of.getFullYear()) + \"-\" + (as_of.getMonth() < 10 ? \"0\" : \"\") + string(as_of.getMonth()))).map(x, x.amount)) + sum([rate_op01 * 0] + reject.filter(x, x.worker == code && x.month == (string(as_of.getFullYear()) + \"-\" + (as_of.getMonth() < 10 ? \"0\" : \"\") + string(as_of.getMonth()))).map(x, x.amount)) + sum([rate_op01 * 0] + restore.filter(x, x.worker == code && x.month == (string(as_of.getFullYear()) + \"-\" + (as_of.getMonth() < 10 ? \"0\" : \"\") + string(as_of.getMonth()))).map(x, x.amount))), rate_op01 * 0), rate_op01 * 0)",
+        "Gross": "max((sum([rate_op01 * 0] + piece.filter(x, x.worker == code && x.month == (string(as_of.getFullYear()) + \"-\" + (as_of.getMonth() < 10 ? \"0\" : \"\") + string(as_of.getMonth()))).map(x, x.amount)) + sum([rate_op01 * 0] + reject.filter(x, x.worker == code && x.month == (string(as_of.getFullYear()) + \"-\" + (as_of.getMonth() < 10 ? \"0\" : \"\") + string(as_of.getMonth()))).map(x, x.amount)) + sum([rate_op01 * 0] + restore.filter(x, x.worker == code && x.month == (string(as_of.getFullYear()) + \"-\" + (as_of.getMonth() < 10 ? \"0\" : \"\") + string(as_of.getMonth()))).map(x, x.amount))), rate_op01 * 0) + max((floor_day * size(attendance.filter(a, a.worker == code && a.month == (string(as_of.getFullYear()) + \"-\" + (as_of.getMonth() < 10 ? \"0\" : \"\") + string(as_of.getMonth()))))) - max((sum([rate_op01 * 0] + piece.filter(x, x.worker == code && x.month == (string(as_of.getFullYear()) + \"-\" + (as_of.getMonth() < 10 ? \"0\" : \"\") + string(as_of.getMonth()))).map(x, x.amount)) + sum([rate_op01 * 0] + reject.filter(x, x.worker == code && x.month == (string(as_of.getFullYear()) + \"-\" + (as_of.getMonth() < 10 ? \"0\" : \"\") + string(as_of.getMonth()))).map(x, x.amount)) + sum([rate_op01 * 0] + restore.filter(x, x.worker == code && x.month == (string(as_of.getFullYear()) + \"-\" + (as_of.getMonth() < 10 ? \"0\" : \"\") + string(as_of.getMonth()))).map(x, x.amount))), rate_op01 * 0), rate_op01 * 0)"
+      },
+      "order": [
+        {
+          "column": "Worker"
+        }
+      ],
+      "export": {
+        "columns": [
+          {
+            "column": "Worker",
+            "name": "Worker"
+          },
+          {
+            "column": "Name",
+            "name": "Name"
+          },
+          {
+            "column": "Days",
+            "name": "Days"
+          },
+          {
+            "column": "Piece",
+            "name": "Piece"
+          },
+          {
+            "column": "Reversed",
+            "name": "Reversed"
+          },
+          {
+            "column": "Restored",
+            "name": "Restored"
+          },
+          {
+            "column": "Net_Piece",
+            "name": "Net Piece"
+          },
+          {
+            "column": "Floor",
+            "name": "Floor"
+          },
+          {
+            "column": "Top_up",
+            "name": "Top-up"
+          },
+          {
+            "column": "Gross",
+            "name": "Gross"
+          }
+        ],
+        "places": 0,
+        "total": {
+          "label": "TOTAL",
+          "column": "Worker"
+        }
+      }
+    },
+    {
+      "key": "rates",
+      "label": "工程の単価（as_of の日に有効な版）",
+      "type": "operation",
+      "columns": {
+        "Op": "code",
+        "Name": "name",
+        "Rate": "code == \"OP-01\" ? rate_op01 : code == \"OP-02\" ? rate_op02 : code == \"OP-03\" ? rate_op03 : code == \"OP-04\" ? rate_op04 : code == \"OP-05\" ? rate_op05 : rate_op01 * 0"
+      },
+      "order": [
+        {
+          "column": "Op"
+        }
+      ]
+    },
+    {
+      "key": "lot_ops",
+      "label": "ロットの工程ごとの枚数",
+      "type": "piece",
+      "columns": {
+        "Lot": "lot",
+        "Op": "op",
+        "Worker": "worker",
+        "Rno": "rno",
+        "Day": "day",
+        "Qty": "qty",
+        "Rate": "rate",
+        "Amount": "amount",
+        "Month": "month"
+      },
+      "order": [
+        {
+          "column": "Rno"
+        }
+      ]
+    }
+  ]
+}
