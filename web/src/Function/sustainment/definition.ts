@@ -1721,9 +1721,13 @@ export function definitionErrors(def: FunctionDefinition): DefinitionGap[] {
       if (kept.params?.length) add('Closing “{closing}” keeps “{view}”, which is read with parameters; a closing keeps a view read without them.', { ...at, view });
       // A kept export goes out as it was kept; top rows reading the records
       // would change with the ledger.
+      // Directly, or through a rule whose expression reads them.
+      const keptType = types.get(kept.type);
       const reads = (kept.export?.before ?? []).some((row) => Object.values(row.values).some((src) => {
         const parsed = parseExpression(src);
-        return parsed.ok && [...freeNames(parsed.expr).names].some((name) => types.has(name));
+        if (!parsed.ok) return false;
+        const names = [...freeNames(parsed.expr).names];
+        return names.some((name) => types.has(name)) || (!!keptType && namesReadRecords(def, keptType, names, []));
       }));
       if (reads) add('Closing “{closing}” keeps “{view}”, whose top rows read the records of a type; a kept export reads only its rows, as_of and rules.', { ...at, view });
     }

@@ -174,6 +174,13 @@ describe('the check of parameters and top rows', () => {
     expect(errorsOf({ ...view({}), closings: [closing] })).toContain('Closing “{closing}” keeps “{view}”, which is read with parameters; a closing keeps a view read without them.');
     const reads = { ...S006, views: [...S006.views, { ...fc, key: 'by_fund', export: { ...fc.export, before: [{ label: 'Lines', column: 'Budget_line', values: { Budget: 'size(line)' } }] } }], closings: [closing] };
     expect(errorsOf(reads)).toContain('Closing “{closing}” keeps “{view}”, whose top rows read the records of a type; a kept export reads only its rows, as_of and rules.');
+    // Through a rule that reads them, too.
+    const viaRule = {
+      ...reads,
+      norms: [...S006.norms, { key: 'line_count', label: 'lines', expr: 'size(line)', valid_from: '2026-01-01', version: 1 }],
+      views: [...S006.views, { ...fc, key: 'by_fund', export: { ...fc.export, before: [{ label: 'Lines', column: 'Budget_line', values: { Budget: 'line_count' } }] } }],
+    };
+    expect(errorsOf(viaRule)).toContain('Closing “{closing}” keeps “{view}”, whose top rows read the records of a type; a kept export reads only its rows, as_of and rules.');
     const stable = { ...reads, views: [...S006.views, { ...fc, key: 'by_fund', export: { ...fc.export, before: [{ label: 'As of', column: 'Budget_line', values: { Budget: 'as_of' } }] } }] };
     expect(errorsOf(stable)).toEqual([]);
   });

@@ -2058,7 +2058,7 @@ export const LEDGER_READ_TOOLS: ToolDef[] = [
         asOf: { type: "string", description: "この日の終わり（UTC）の時点で（yyyy-MM-dd）" },
         view: { type: "string", description: "この射影（定義書の views[].key）の行を返す" },
         day: { type: "string", description: "射影の基準の日（yyyy-MM-dd。式の as_of）。省略時は asOf、なければ今日" },
-        params: { type: "object", description: "射影の引数（定義書の views[].params）の値：引数の名前 → 値（例 {\"proj\": \"P-C1\", \"period\": \"2026-12\"}）。文字で渡すときは JSON か proj=P-C1,period=2026-12。射影の引数はすべて渡し、ない引数は渡さない（view と一緒に）" },
+        params: { type: "object", description: "射影の引数（定義書の views[].params）の値：引数の名前 → 値（例 {\"proj\": \"P-C1\", \"period\": \"2026-12\"}）。REST の query のように文字で渡すときは JSON か proj=P-C1,period=2026-12（CLI の --params は JSON で渡す）。射影の引数はすべて渡し、ない引数は渡さない（view と一緒に）" },
         exceptions: { type: "boolean", description: "true なら、今の台帳で規範を当て直した例外の一覧を返す" },
         format: { type: "string", enum: ["json", "csv"], description: "csv なら、view の行を定義書の views[].export の形（外の列名・列の並び・桁・合計の行）の CSV（行は views[].order の順。export.before があれば列の名前の行の上にその行を置く） にして csv に返す（view と day・asOf・params だけと一緒に）。閉じた期間の最後の日は、締めが残した行から書く。計算できない列や行があれば断る" },
       },

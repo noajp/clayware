@@ -1777,7 +1777,7 @@
         },
         "params": {
           "type": "object",
-          "description": "射影の引数（定義書の views[].params）の値：引数の名前 → 値（例 {\"proj\": \"P-C1\", \"period\": \"2026-12\"}）。文字で渡すときは JSON か proj=P-C1,period=2026-12。射影の引数はすべて渡し、ない引数は渡さない（view と一緒に）"
+          "description": "射影の引数（定義書の views[].params）の値：引数の名前 → 値（例 {\"proj\": \"P-C1\", \"period\": \"2026-12\"}）。REST の query のように文字で渡すときは JSON か proj=P-C1,period=2026-12（CLI の --params は JSON で渡す）。射影の引数はすべて渡し、ない引数は渡さない（view と一緒に）"
         },
         "exceptions": {
           "type": "boolean",
