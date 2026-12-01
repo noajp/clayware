@@ -2169,9 +2169,11 @@ function identNames(expr: Expr, out = new Set<string>()): Set<string> {
   return out;
 }
 
-/** The names an expression reads that no macro gives to its items, and the
- *  fields it selects (`x.field`) anywhere. */
-function freeNames(expr: Expr, bound: ReadonlySet<string> = new Set(), out = { names: new Set<string>(), fields: new Set<string>() }) {
+/** The names an expression reads that no macro gives to its items, the
+ *  fields it selects anywhere (`x.field`, `x["field"]`), and whether it
+ *  indexes by something other than a written key (`x[k]`), which may read
+ *  any field. */
+function freeNames(expr: Expr, bound: ReadonlySet<string> = new Set(), out = { names: new Set<string>(), fields: new Set<string>(), anyField: false }) {
   const walk = (e: Expr, b: ReadonlySet<string> = bound) => freeNames(e, b, out);
   switch (expr.k) {
     case 'ident': if (!bound.has(expr.name)) out.names.add(expr.name); break;
@@ -2187,7 +2189,10 @@ function freeNames(expr: Expr, bound: ReadonlySet<string> = new Set(), out = { n
       }
       break;
     }
-    case 'index': walk(expr.operand); walk(expr.index); break;
+    case 'index':
+      if (expr.index.k === 'lit' && typeof expr.index.value === 'string') out.fields.add(expr.index.value);
+      else if (!(expr.index.k === 'lit' && typeof expr.index.value === 'number')) out.anyField = true;
+      walk(expr.operand); walk(expr.index); break;
     case 'list': for (const i of expr.items) walk(i); break;
     case 'map': for (const { key, value } of expr.entries) { walk(key); walk(value); } break;
     case 'unary': walk(expr.operand); break;
@@ -2200,15 +2205,20 @@ function freeNames(expr: Expr, bound: ReadonlySet<string> = new Set(), out = { n
 
 /** Pure. The columns of view `key` that the last rows of its export
  *  (ViewExport.after) may read: every column named as a field in their
- *  expressions. A row that could not work one of them out is not written,
- *  as a column the export writes is not. Empty without last rows. */
+ *  expressions, or every column when one indexes by a key worked out. A
+ *  row that could not work one of them out is not written, as a column the
+ *  export writes is not. Empty without last rows. */
 export function exportRowColumns(def: FunctionDefinition, key: string): Set<string> {
   const view = def.views.find((v) => v.key === key);
   const read = new Set<string>();
-  for (const row of view?.export?.after ?? []) {
+  if (!view) return read;
+  for (const row of view.export?.after ?? []) {
     for (const src of Object.values(row.values)) {
       const parsed = parseExpression(src);
-      if (parsed.ok) for (const f of freeNames(parsed.expr).fields) if (view && Object.hasOwn(view.columns, f)) read.add(f);
+      if (!parsed.ok) continue;
+      const names = freeNames(parsed.expr);
+      if (names.anyField) return new Set(Object.keys(view.columns));
+      for (const f of names.fields) if (Object.hasOwn(view.columns, f)) read.add(f);
     }
   }
   return read;

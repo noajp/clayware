@@ -436,6 +436,11 @@ describe('the last rows of an export', () => {
       closings: [],
     });
     expect(defs.exportRowColumns(s, 'v')).toEqual(new Set(['tag', 'a']));
+    // Read by a written key, or by one worked out (any column).
+    const by = (expr: string) => defs.exportRowColumns(defs.readDefinition({ ...raw, views: [{ ...raw.views[0], key: 'v', type: 'budget', columns: { k: 'line_name', a: 'budget', tag: 'line_name' }, export: { columns: ['k', 'a'], after: [{ label: 'L', column: 'k', values: { a: expr } }] } }], closings: [] }), 'v');
+    expect(by('sum(rows.filter(x, x["tag"] == "D").map(x, x.a))')).toEqual(new Set(['tag', 'a']));
+    expect(by('rows[0][as_of]')).toEqual(new Set(['k', 'a', 'tag']));
+    expect(by('rows[0].a')).toEqual(new Set(['a']));
     expect(() => ledger.projectionCsv(s, ledgerOfTheQuarter(), { view: 'v', day: '2026-12-31' })).toThrow(/計算できない所があるため、CSV にしません：記録 .* の列 tag：The expression divides by zero\./);
     // Rows given without it (as a closing that could not work it out keeps them) are refused too.
     expect(() => defs.viewCsv(s, 'v', [{ k: 'x', a: GBP('5'), tag: 'D' }, { k: 'y', a: GBP('7') }], '2026-12-31')).toThrow('Row 2 of view “v” has no value for “tag”, which its last rows read.');
