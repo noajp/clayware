@@ -262,6 +262,27 @@ export interface ApprovalDef {
   /** The type whose claims it confirms. */
   type: string;
   steps: ApprovalStep[];
+  /** Who may cancel a claim of the type once it is confirmed. Without it,
+   *  anyone who may write to the ledger can. */
+  reversal?: ReversalDef;
+}
+
+/** Who may cancel (reverse) a confirmed claim, named as a step names who
+ *  confirms one (PRODUCT.md §9.4 permissions, history). The ledger refuses
+ *  a plain reversal of a confirmed claim from anyone it does not name, an
+ *  AI's unless `ai`, and one without a reason (note) when `reason`; it
+ *  keeps who the cancellation was made as on the record. A correction of
+ *  a confirmed claim is a proposal through the approval's steps instead. */
+export interface ReversalDef {
+  label?: string;
+  /** One of APPROVAL_ROLES: the Space's members with that role. */
+  role?: string;
+  /** Workers (people with an account) who may cancel it, by id. */
+  workers?: string[];
+  /** Clay, working for someone named here, may cancel it. */
+  ai?: boolean;
+  /** A cancellation carries a reason (note). */
+  reason?: boolean;
 }
 
 /** Who approves a new version of a rule, in which order (PRODUCT.md §9.4
@@ -625,7 +646,23 @@ function readTrigger(raw: unknown): IntakeTrigger | undefined {
 }
 
 function readApproval(row: Record<string, unknown>, key: string): ApprovalDef {
-  return optional({ key, label: text(row.label), type: text(row.type) ?? '', steps: readSteps(row.steps) });
+  return optional({
+    key, label: text(row.label), type: text(row.type) ?? '', steps: readSteps(row.steps),
+    reversal: row.reversal === undefined ? undefined : readReversal(row.reversal),
+  });
+}
+
+function readReversal(raw: unknown): ReversalDef {
+  // Not an object reads as an empty one, which names nobody: the check
+  // reports it instead of the limit quietly going away.
+  const row = record(raw) ?? {};
+  return optional({
+    label: text(row.label), role: text(row.role),
+    workers: Array.isArray(row.workers) ? lines(row.workers).map((w) => w.toLowerCase()) : undefined,
+    // Only a plain true, as the ledger reads them.
+    ai: row.ai === true ? true : undefined,
+    reason: row.reason === true ? true : undefined,
+  });
 }
 
 function readNormApproval(row: Record<string, unknown>, key: string): NormApprovalDef {
@@ -1237,6 +1274,19 @@ export function definitionErrors(def: FunctionDefinition): DefinitionGap[] {
         }
       }
     });
+    // Who may cancel a confirmed claim: named as a step's people are.
+    const reversal = approval.reversal;
+    if (reversal) {
+      if (reversal.role !== undefined && !(APPROVAL_ROLES as readonly string[]).includes(reversal.role)) {
+        add('Approval “{approval}” lets “{role}” cancel a confirmed claim, which is not owner or member.', { ...at, role: reversal.role });
+      }
+      if (reversal.role === undefined && !reversal.workers?.length) {
+        add('Approval “{approval}” limits who cancels a confirmed claim but names nobody: give it a role or Workers.', at);
+      }
+      for (const worker of reversal.workers ?? []) {
+        if (!WORKER_ID.test(worker)) add('Approval “{approval}” lets “{worker}” cancel a confirmed claim, which is not a Worker id.', { ...at, worker });
+      }
+    }
   }
 
   // Who approves a rule's new versions: an approval's steps, for a rule.

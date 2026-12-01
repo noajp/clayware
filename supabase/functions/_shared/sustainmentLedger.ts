@@ -551,9 +551,18 @@ export function recordFields(type: TypeDef, raw: unknown): Record<string, unknow
  *  keeps it on the reversal (20270211090000). */
 export interface Rejection { approval: string; step: number; at: number; of: number; label?: string }
 
+/** Who a cancellation of a confirmed claim was made as, when its type's
+ *  approval limits who cancels one (20270218090000). */
+export interface Cancellation { approval: string; label?: string }
+
 const actOf = (r: LedgerRow) => {
-  const rejection = (r.evidence as { rejection?: Rejection } | null | undefined)?.rejection;
-  return { id: r.id, at: r.recorded_at, by: r.recorded_by, source: r.source, agent: r.agent, note: r.note, ...(rejection ? { rejection } : {}) };
+  const evidence = r.evidence as { rejection?: Rejection; reversal?: Cancellation } | null | undefined;
+  const rejection = evidence?.rejection;
+  const reversal = evidence?.reversal;
+  return {
+    id: r.id, at: r.recorded_at, by: r.recorded_by, source: r.source, agent: r.agent, note: r.note,
+    ...(rejection ? { rejection } : {}), ...(reversal ? { reversal } : {}),
+  };
 };
 
 /**
@@ -2106,10 +2115,10 @@ export const LEDGER_WRITE_TOOLS: ToolDef[] = [
   },
   {
     name: "reverseSustainmentRecord",
-    description: "主張を打ち消す（確定済みでもよい）。元の記録は消えず、打ち消しが新しい記録として足される。型に確認の流れ（定義書の approvals）があり、まだ確定していない主張の打ち消しは、その主張が待っている段階の判断（却下）になる：その段階を確定できる人だけができ、AI は ai: true の段階で、接続した本人がその段階の人のときだけ。理由（note）が要る。却下は記録の evidence.rejection（確認の流れ・段階・通る段階の何番目か・段階の名前）に残り、履歴と一覧の reversed.rejection で読める。断られたときは、通る段階と条件の結果も返す。直した値を入れ直すなら correctSustainmentRecord を使う（訂正は却下ではなく、新しい主張が同じ確認の流れを通る）。確定済みの記録の訂正の提案を打ち消すと、その段階の却下になり、元の記録はそのまま残る。",
+    description: "主張を打ち消す（確定済みでもよい）。元の記録は消えず、打ち消しが新しい記録として足される。型に確認の流れ（定義書の approvals）があり、まだ確定していない主張の打ち消しは、その主張が待っている段階の判断（却下）になる：その段階を確定できる人だけができ、AI は ai: true の段階で、接続した本人がその段階の人のときだけ。理由（note）が要る。却下は記録の evidence.rejection（確認の流れ・段階・通る段階の何番目か・段階の名前）に残り、履歴と一覧の reversed.rejection で読める。断られたときは、通る段階と条件の結果も返す。直した値を入れ直すなら correctSustainmentRecord を使う（訂正は却下ではなく、新しい主張が同じ確認の流れを通る）。確定済みの記録の訂正の提案を打ち消すと、その段階の却下になり、元の記録はそのまま残る。確定済みの記録の打ち消しは、型の確認の流れに reversal（打ち消せる人：role・workers・ai、理由が要るか：reason）があれば、そこに書かれた人だけができ、AI は reversal に ai: true があり接続した本人がその人のときだけ、reason: true なら理由（note）が要る。どの reversal として打ち消したかは evidence.reversal（確認の流れ・名前）に残り、履歴と一覧の reversed.reversal で読める。reversal のない型の確定済みの記録は、今までどおり打ち消せる。",
     input_schema: {
       type: "object",
-      properties: { id: { type: "string", description: "主張の UUID" }, note: { type: "string", description: "打ち消す理由。確認の流れで待っている主張の却下では必須" } },
+      properties: { id: { type: "string", description: "主張の UUID" }, note: { type: "string", description: "打ち消す理由。確認の流れで待っている主張の却下と、reversal に reason: true のある確定済みの記録の打ち消しでは必須" } },
       required: ["id"],
       additionalProperties: false,
     },
@@ -2183,11 +2192,27 @@ function rejectionRefusal(message: string): string | null {
   return null;
 }
 
+/** The kernel's refusals of a cancellation of a confirmed claim whose
+ *  approval limits who cancels one (20270218090000), in the tools' words. */
+function cancellationRefusal(message: string): string | null {
+  const ai = /A confirmed claim of approval "([^"]*)" is cancelled by a person, not an AI/.exec(message);
+  if (ai) {
+    return `この記録は確定済みです。確認の流れ「${ai[1]}」の定義書は、確定した記録の打ち消しを人に限っているため、AI は打ち消せません。打ち消せる人（定義書の approvals の reversal）が理由を書いて打ち消します。直した値を入れ直すなら correctSustainmentRecord で訂正の提案を出してください。`;
+  }
+  const who = /You are not one of the people who may cancel a confirmed claim of approval "([^"]*)"/.exec(message);
+  if (who) {
+    return `この記録は確定済みです。確認の流れ「${who[1]}」の定義書で、確定した記録を打ち消せるのは reversal に書かれた人だけで、接続した本人はそこに入っていません。直した値を入れ直すなら correctSustainmentRecord で訂正の提案を出してください。`;
+  }
+  const why = /Cancelling a confirmed claim of approval "([^"]*)" needs a reason/.exec(message);
+  if (why) return `確認の流れ「${why[1]}」の確定した記録の打ち消しには、理由（note）が要ります。`;
+  return null;
+}
+
 /** Pure. What the kernel's refusal says, in the tools' words. */
 export function ledgerRefusal(message: string, code?: string): string {
   if (code === "23505") return "その主張はすでに確定か打ち消しがされています（同じ操作は一度だけ）。";
   if (code === "40001") return MOVED;
-  const rejection = rejectionRefusal(message);
+  const rejection = rejectionRefusal(message) ?? cancellationRefusal(message);
   if (rejection) return rejection;
   const known: [RegExp, string][] = [
     // Corrections of confirmed records are proposals (20270215090000).

@@ -1997,7 +1997,7 @@
         },
         "note": {
           "type": "string",
-          "description": "打ち消す理由。確認の流れで待っている主張の却下では必須"
+          "description": "打ち消す理由。確認の流れで待っている主張の却下と、reversal に reason: true のある確定済みの記録の打ち消しでは必須"
         }
       }
     },

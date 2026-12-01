@@ -31,9 +31,18 @@ export interface LedgerRow {
  *  keeps it on the reversal (20270211090000). */
 export interface Rejection { approval: string; step: number; at: number; of: number; label?: string }
 
+/** Who a cancellation of a confirmed claim was made as, when its type's
+ *  approval limits who cancels one (20270218090000). */
+export interface Cancellation { approval: string; label?: string }
+
 const actOf = (r: LedgerRow) => {
-  const rejection = (r.evidence as { rejection?: Rejection } | null | undefined)?.rejection;
-  return { id: r.id, at: r.recorded_at, by: r.recorded_by, source: r.source, agent: r.agent, note: r.note, ...(rejection ? { rejection } : {}) };
+  const evidence = r.evidence as { rejection?: Rejection; reversal?: Cancellation } | null | undefined;
+  const rejection = evidence?.rejection;
+  const reversal = evidence?.reversal;
+  return {
+    id: r.id, at: r.recorded_at, by: r.recorded_by, source: r.source, agent: r.agent, note: r.note,
+    ...(rejection ? { rejection } : {}), ...(reversal ? { reversal } : {}),
+  };
 };
 
 /**
