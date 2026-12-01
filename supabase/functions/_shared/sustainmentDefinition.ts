@@ -1596,7 +1596,7 @@ export function definitionErrors(def: FunctionDefinition): DefinitionGap[] {
               said('The expression of rule “{rule}” cannot be read at character {at}: {error}', { at: parsed.at + 1, error: parsed.error });
               continue;
             }
-            for (const name of identNames(parsed.expr)) {
+            for (const name of freeNames(parsed.expr).names) {
               if (types.has(name)) add(`${part} reads the records of {type}; it reads only the view's rows (rows), as_of and rules, so a closed period goes out as it was kept.`, { ...values, type: name });
             }
             try {
@@ -2167,6 +2167,51 @@ function identNames(expr: Expr, out = new Set<string>()): Set<string> {
     default: break;
   }
   return out;
+}
+
+/** The names an expression reads that no macro gives to its items, and the
+ *  fields it selects (`x.field`) anywhere. */
+function freeNames(expr: Expr, bound: ReadonlySet<string> = new Set(), out = { names: new Set<string>(), fields: new Set<string>() }) {
+  const walk = (e: Expr, b: ReadonlySet<string> = bound) => freeNames(e, b, out);
+  switch (expr.k) {
+    case 'ident': if (!bound.has(expr.name)) out.names.add(expr.name); break;
+    case 'select': out.fields.add(expr.field); walk(expr.operand); break;
+    case 'call': {
+      if (expr.target) walk(expr.target);
+      const [item, ...rest] = expr.args;
+      if (expr.target && MACROS.has(expr.fn) && item?.k === 'ident') {
+        const inner = new Set(bound).add(item.name);
+        for (const a of rest) walk(a, inner);
+      } else {
+        for (const a of expr.args) walk(a);
+      }
+      break;
+    }
+    case 'index': walk(expr.operand); walk(expr.index); break;
+    case 'list': for (const i of expr.items) walk(i); break;
+    case 'map': for (const { key, value } of expr.entries) { walk(key); walk(value); } break;
+    case 'unary': walk(expr.operand); break;
+    case 'binary': walk(expr.left); walk(expr.right); break;
+    case 'cond': walk(expr.test); walk(expr.then); walk(expr.otherwise); break;
+    default: break;
+  }
+  return out;
+}
+
+/** Pure. The columns of view `key` that the last rows of its export
+ *  (ViewExport.after) may read: every column named as a field in their
+ *  expressions. A row that could not work one of them out is not written,
+ *  as a column the export writes is not. Empty without last rows. */
+export function exportRowColumns(def: FunctionDefinition, key: string): Set<string> {
+  const view = def.views.find((v) => v.key === key);
+  const read = new Set<string>();
+  for (const row of view?.export?.after ?? []) {
+    for (const src of Object.values(row.values)) {
+      const parsed = parseExpression(src);
+      if (parsed.ok) for (const f of freeNames(parsed.expr).fields) if (view && Object.hasOwn(view.columns, f)) read.add(f);
+    }
+  }
+  return read;
 }
 
 // --- evaluation -----------------------------------------------------------
@@ -4096,9 +4141,20 @@ export function viewCsv(def: FunctionDefinition, key: string, rows: readonly Rec
   if (out.after?.length) {
     if (day === undefined || dayOf(day) == null) throw new Error(`The last rows of view “${key}” need the day it is read for (yyyy-MM-dd).`);
     // Each row a map of every column of the view, as worked out (not as
-    // written): a column the row could not work out is nothing.
+    // written). A column the last rows read that a row could not work out
+    // is not taken for nothing: the export is not written with a gap in it.
     const names = Object.keys(view.columns);
-    const list: Val = { t: 'list', items: rows.map((r): Val => ({ t: 'map', entries: new Map(names.map((n) => [n, fromKept(r[n])])) })) };
+    const read = exportRowColumns(def, key);
+    const list: Val = {
+      t: 'list',
+      items: rows.map((r, i): Val => ({
+        t: 'map',
+        entries: new Map(names.map((n) => {
+          if (read.has(n) && !Object.hasOwn(r, n)) throw new Error(`Row ${i + 1} of view “${key}” has no value for “${n}”, which its last rows read.`);
+          return [n, fromKept(r[n])];
+        })),
+      })),
+    };
     const ev = new Evaluator(def, { day });
     for (const row of out.after) {
       lines.push(out.columns.map((c) => {

@@ -424,4 +424,29 @@ describe('the last rows of an export', () => {
     const div = defs.readDefinition({ ...raw, views: [{ key: 'v', type: 'budget', columns: { k: 'line_name', a: 'budget' }, export: { columns: ['k', 'a'], after: [{ label: 'L', column: 'k', values: { a: 'sum(rows.map(r, r.a)) / 0' } }] } }], closings: [] });
     expect(() => ledger.projectionCsv(div, ledgerOfTheQuarter(), { view: 'v', day: '2026-12-31' })).toThrow(/射影「v」を CSV にできません：The value of “a” in last row “L” of view “v” cannot be worked out: The expression divides by zero\./);
   });
+
+  it('does not write last rows over a column they read that a row could not work out, though the export does not write it', () => {
+    // `tag` is not written, but the last row sums by it: a row without it would quietly drop out of the sum.
+    const s = defs.readDefinition({
+      ...raw,
+      views: [{
+        key: 'v', type: 'budget', where: 'fund == "FC"', columns: { k: 'line_name', a: 'budget', tag: 'line_name == "Venue" ? budget / 0 : "D"' },
+        export: { columns: ['k', 'a'], after: [{ label: 'D', column: 'k', values: { a: 'sum(rows.filter(x, x.tag == "D").map(x, x.a))' } }] },
+      }],
+      closings: [],
+    });
+    expect(defs.exportRowColumns(s, 'v')).toEqual(new Set(['tag', 'a']));
+    expect(() => ledger.projectionCsv(s, ledgerOfTheQuarter(), { view: 'v', day: '2026-12-31' })).toThrow(/計算できない所があるため、CSV にしません：記録 .* の列 tag：The expression divides by zero\./);
+    // Rows given without it (as a closing that could not work it out keeps them) are refused too.
+    expect(() => defs.viewCsv(s, 'v', [{ k: 'x', a: GBP('5'), tag: 'D' }, { k: 'y', a: GBP('7') }], '2026-12-31')).toThrow('Row 2 of view “v” has no value for “tag”, which its last rows read.');
+    // A column the last rows do not read may be missing.
+    const s2 = defs.readDefinition({ ...raw, views: [{ key: 'v', type: 'budget', columns: { k: 'line_name', a: 'budget', z: 'budget' }, export: { columns: ['k', 'a'], after: [{ label: 'L', column: 'k', values: { a: 'sum(rows.map(x, x.a))' } }] } }], closings: [] });
+    expect(defs.viewCsv(s2, 'v', [{ k: 'x', a: GBP('5') }], '2026-12-31').split('\r\n')[2]).toBe('L,5');
+  });
+
+  it('lets a last row name its items as a type is named', () => {
+    const s = defs.readDefinition({ ...raw, views: [{ key: 'v', type: 'budget', columns: { k: 'line_name', a: 'budget' }, export: { columns: ['k', 'a'], after: [{ label: 'L', column: 'k', values: { a: 'sum(rows.map(budget, budget.a))' } }] } }], closings: [] });
+    expect(defs.definitionErrors(s)).toEqual([]);
+    expect(defs.viewCsv(s, 'v', [{ k: 'x', a: GBP('5') }, { k: 'y', a: GBP('2.5') }], '2026-12-31').split('\r\n')[3]).toBe('L,7.5');
+  });
 });

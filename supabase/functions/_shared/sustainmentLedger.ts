@@ -2,7 +2,7 @@ import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { errorMessage, type BoardActor, type ToolDef, type ToolResult } from "./boardTools.ts";
 import {
   allocate, allocationAddsUp, mergeReads, allocationsOf, approvalOf, approvalRoute, claimReadsRecords, evaluateNorms, isMatchSide, keptToView, matchProblems, projectMatches, quantityUnit, readDefinition, referenceProblems, rulesReadRecords,
-  sameStored, sideProblems, SUBJECT_ID, totalsOf, unitColumnOf, viewCsv, viewRows,
+  exportRowColumns, sameStored, sideProblems, SUBJECT_ID, totalsOf, unitColumnOf, viewCsv, viewRows,
   type Allocated, type ApprovalRoute, type ClaimProblem, type FieldDef, type FunctionDefinition, type IntakeDef, type NormContext, type NormOutcome, type ReadRule, type TypeDef, type ViewOptions, type ViewRecord, type ViewResult,
 } from "./sustainmentDefinition.ts";
 
@@ -1783,10 +1783,12 @@ export function projectionCsv(
   const records = again.records.filter((r) => r.type === view.type);
   const closed = closedReader(def, opts.view, records, again.lookup, closings, day);
   const result = viewRows(def, opts.view, records, { day, ...again.lookup }, { kept: true, closed: closed?.read });
+  // The columns the export writes, and those its last rows read.
+  const read = exportRowColumns(def, opts.view);
   const gaps = [
     ...result.undecided.map((u) => `記録 ${u.id} の条件（where）：${u.reason}`),
     ...result.rows.flatMap((r) => Object.entries(r.unevaluated ?? {})
-      .filter(([column]) => view.export!.columns.some((c) => c.column === column))
+      .filter(([column]) => read.has(column) || view.export!.columns.some((c) => c.column === column))
       .map(([column, reason]) => `記録 ${r.id} の列 ${column}：${reason}`)),
   ];
   if (gaps.length) {
