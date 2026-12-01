@@ -1422,7 +1422,7 @@
       "derive": "check",
       "refuse": true,
       "version": 1,
-      "expr": "[sum([0] + posting.filter(p, p.lkey == lkey).map(p, p.amount))].map(b, b >= amount ? \"OK\" : lkey + \" balance \" + (b < 0 ? \"-\" + [int(round((0 - b) * 100, 0))].map(c, string((c - c % 100) / 100) + \".\" + (c % 100 < 10 ? \"0\" : \"\") + string(c % 100))[0] : [int(round(b * 100, 0))].map(c, string((c - c % 100) / 100) + \".\" + (c % 100 < 10 ? \"0\" : \"\") + string(c % 100))[0]) + \" < \" + (amount < 0 ? \"-\" + [int(round((0 - amount) * 100, 0))].map(c, string((c - c % 100) / 100) + \".\" + (c % 100 < 10 ? \"0\" : \"\") + string(c % 100))[0] : [int(round(amount * 100, 0))].map(c, string((c - c % 100) / 100) + \".\" + (c % 100 < 10 ? \"0\" : \"\") + string(c % 100))[0]))[0]"
+      "expr": "[sum([0] + posting.filter(p, p.lkey == lkey && p.src != pno && p.day <= day).map(p, p.amount))].map(b, b >= amount ? \"OK\" : lkey + \" balance \" + (b < 0 ? \"-\" + [int(round((0 - b) * 100, 0))].map(c, string((c - c % 100) / 100) + \".\" + (c % 100 < 10 ? \"0\" : \"\") + string(c % 100))[0] : [int(round(b * 100, 0))].map(c, string((c - c % 100) / 100) + \".\" + (c % 100 < 10 ? \"0\" : \"\") + string(c % 100))[0]) + \" < \" + (amount < 0 ? \"-\" + [int(round((0 - amount) * 100, 0))].map(c, string((c - c % 100) / 100) + \".\" + (c % 100 < 10 ? \"0\" : \"\") + string(c % 100))[0] : [int(round(amount * 100, 0))].map(c, string((c - c % 100) / 100) + \".\" + (c % 100 < 10 ? \"0\" : \"\") + string(c % 100))[0]))[0]"
     },
     {
       "key": "pay_ok",
@@ -1438,7 +1438,7 @@
       "on": "payment",
       "refuse": true,
       "version": 1,
-      "expr": "kind != \"REMIT\" || [sum([0] + posting.filter(p, p.lkey == lkey).map(p, p.amount))].map(b, amount == (lkey == \"MANAGER\" ? b : max(0, b - reserve)))[0]"
+      "expr": "kind != \"REMIT\" || [sum([0] + posting.filter(p, p.lkey == lkey && p.src != pno && p.day <= day).map(p, p.amount))].map(b, amount == (lkey == \"MANAGER\" ? b : max(0, b - reserve)))[0]"
     },
     {
       "key": "pay_closed",
@@ -1446,7 +1446,7 @@
       "on": "payment",
       "refuse": true,
       "version": 1,
-      "expr": "!close_ok.exists(c, c.month == month)"
+      "expr": "!close_ok.exists(c, c.month == month && c.at < at)"
     },
     {
       "key": "release_by",
@@ -1493,7 +1493,7 @@
       "derive": "check",
       "refuse": true,
       "version": 1,
-      "expr": "[payment.filter(x, x.pno == pno)].map(xs, size(xs) == 0 ? \"OK\" : [xs[0]].map(x, [sum([0] + posting.filter(p, p.lkey == x.lkey).map(p, p.amount))].map(b, b >= x.amount ? \"OK\" : x.lkey + \" balance \" + (b < 0 ? \"-\" + [int(round((0 - b) * 100, 0))].map(c, string((c - c % 100) / 100) + \".\" + (c % 100 < 10 ? \"0\" : \"\") + string(c % 100))[0] : [int(round(b * 100, 0))].map(c, string((c - c % 100) / 100) + \".\" + (c % 100 < 10 ? \"0\" : \"\") + string(c % 100))[0]) + \" < \" + (x.amount < 0 ? \"-\" + [int(round((0 - x.amount) * 100, 0))].map(c, string((c - c % 100) / 100) + \".\" + (c % 100 < 10 ? \"0\" : \"\") + string(c % 100))[0] : [int(round(x.amount * 100, 0))].map(c, string((c - c % 100) / 100) + \".\" + (c % 100 < 10 ? \"0\" : \"\") + string(c % 100))[0]))[0])[0])[0]"
+      "expr": "[payment.filter(x, x.pno == pno)].map(xs, size(xs) == 0 ? \"OK\" : [xs[0]].map(x, [sum([0] + posting.filter(p, p.lkey == x.lkey && p.src != pno && p.day <= day).map(p, p.amount))].map(b, b >= x.amount ? \"OK\" : x.lkey + \" balance \" + (b < 0 ? \"-\" + [int(round((0 - b) * 100, 0))].map(c, string((c - c % 100) / 100) + \".\" + (c % 100 < 10 ? \"0\" : \"\") + string(c % 100))[0] : [int(round(b * 100, 0))].map(c, string((c - c % 100) / 100) + \".\" + (c % 100 < 10 ? \"0\" : \"\") + string(c % 100))[0]) + \" < \" + (x.amount < 0 ? \"-\" + [int(round((0 - x.amount) * 100, 0))].map(c, string((c - c % 100) / 100) + \".\" + (c % 100 < 10 ? \"0\" : \"\") + string(c % 100))[0] : [int(round(x.amount * 100, 0))].map(c, string((c - c % 100) / 100) + \".\" + (c % 100 < 10 ? \"0\" : \"\") + string(c % 100))[0]))[0])[0])[0]"
     },
     {
       "key": "release_ok",

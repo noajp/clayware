@@ -325,6 +325,14 @@ const STEPS = {
     show('  Clay が B-001 を理由つきで打ち消そうとする', sim('reverse-sustainment-record', b.id, '--note', 'S016：ELE_GAP-058 の確かめ直し。Clay が銀行の明細の行を打ち消そうとする'), 400)
     console.log('  銀行の行', records('bank').length, '件')
   },
+  // 今の台帳で規範を当て直した例外の一覧（検査の規範が、後から入った記録を読んで誤って違反にならないか）
+  exceptions() {
+    const r = sim('get-sustainment-projection', FN(), '--exceptions')
+    if (!r.ok) return console.log(one(r.body).slice(0, 1500))
+    const ex = r.body.data.exceptions?.exceptions ?? []
+    console.log('exceptions', ex.length)
+    for (const e of ex) console.log(' ', JSON.stringify(e).slice(0, 300))
+  },
   view(key, day, c) { view(key, day, c === 'csv') },
   ledgers() { ledgers('now') },
   list(type, all) { for (const x of records(type, all === 'all')) console.log(x.id, x.stage, JSON.stringify(x.fields).slice(0, 300)) },

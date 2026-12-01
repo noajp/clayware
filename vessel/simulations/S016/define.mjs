@@ -24,6 +24,8 @@ const MONTH = (t) => `(string(${t}.getFullYear()) + "-" + (${t}.getMonth() < 10 
 const DAY = (t) => `(${MONTH(t)} + "-" + (${t}.getDayOfMonth() < 10 ? "0" : "") + string(${t}.getDayOfMonth()))`
 const LEASE = (code) => `tenancy.filter(t, t.code == ${code})[0]`
 const BAL = (L) => `sum([0] + posting.filter(p, p.lkey == ${L}).map(p, p.amount))`
+// その記録の日までの残高（自分の確定の行 src == pno を除く）。射影と例外は規範を今の台帳で当て直すので、後の行を読まない形にする
+const BAL_AT = (L) => `sum([0] + posting.filter(p, p.lkey == ${L} && p.src != pno && p.day <= day).map(p, p.amount))`
 const OPEN = (c) => `(${c}.amount - sum([0] + posting.filter(p, p.charge == ${c}.cno).map(p, p.amount)))`
 // 請求の日の古い順、同じ日なら家賃・敷金（prio 0）を手数料（prio 1）より先、同じなら請求の番号の順
 const BEFORE = (d, c) => `(${d}.day < ${c}.day || (${d}.day == ${c}.day && (${d}.prio < ${c}.prio || (${d}.prio == ${c}.prio && ${d}.cno < ${c}.cno))))`
@@ -160,11 +162,11 @@ const def = {
     { key: 'pay_day', on: 'payment', derive: 'day', version: 1, expr: DAY('at') },
     { key: 'pay_month', on: 'payment', derive: 'month', version: 1, expr: MONTH('at') },
     { key: 'pay_check', label: '払う帳簿の残高を超える支払いは主張できない', on: 'payment', derive: 'check', refuse: true, version: 1,
-      expr: `[${BAL('lkey')}].map(b, b >= amount ? "OK" : lkey + " balance " + ${F2('b')} + " < " + ${F2('amount')})[0]` },
+      expr: `[${BAL_AT('lkey')}].map(b, b >= amount ? "OK" : lkey + " balance " + ${F2('b')} + " < " + ${F2('amount')})[0]` },
     { key: 'pay_ok', label: '払えない支払いは台帳に入れない', on: 'payment', refuse: true, version: 1, expr: 'check == "OK"' },
     { key: 'pay_remit', label: '送金の額は、締めの時点の帳簿の残高 − 積立（MANAGER は残高）', on: 'payment', refuse: true, version: 1,
-      expr: `kind != "REMIT" || [${BAL('lkey')}].map(b, amount == (lkey == "MANAGER" ? b : max(0, b - reserve)))[0]` },
-    { key: 'pay_closed', label: '締めた月には入れない（入れた日の月に入る）', on: 'payment', refuse: true, version: 1, expr: '!close_ok.exists(c, c.month == month)' },
+      expr: `kind != "REMIT" || [${BAL_AT('lkey')}].map(b, amount == (lkey == "MANAGER" ? b : max(0, b - reserve)))[0]` },
+    { key: 'pay_closed', label: '締めた月には入れない（入れた日の月に入る）', on: 'payment', refuse: true, version: 1, expr: '!close_ok.exists(c, c.month == month && c.at < at)' },
     // 支払い・精算の確定：managing broker だけ。確定したときに帳簿から出る
     { key: 'release_by', label: '支払いと精算を確定するのは managing broker だけ', on: 'release', refuse: true, version: 1, expr: BY('managing broker') },
     { key: 'release_target', label: '確定するのは主張された支払いか精算', on: 'release', refuse: true, version: 1, expr: 'payment.exists(x, x.pno == pno) || settlement.exists(s, s.pno == pno)' },
@@ -172,7 +174,7 @@ const def = {
     { key: 'release_day', on: 'release', derive: 'day', version: 1, expr: DAY('at') },
     { key: 'release_month', on: 'release', derive: 'month', version: 1, expr: MONTH('at') },
     { key: 'release_check', label: '払う帳簿の残高を超える支払いは確定できない', on: 'release', derive: 'check', refuse: true, version: 1,
-      expr: `[payment.filter(x, x.pno == pno)].map(xs, size(xs) == 0 ? "OK" : [xs[0]].map(x, [${BAL('x.lkey')}].map(b, b >= x.amount ? "OK" : x.lkey + " balance " + ${F2('b')} + " < " + ${F2('x.amount')})[0])[0])[0]` },
+      expr: `[payment.filter(x, x.pno == pno)].map(xs, size(xs) == 0 ? "OK" : [xs[0]].map(x, [${BAL_AT('x.lkey')}].map(b, b >= x.amount ? "OK" : x.lkey + " balance " + ${F2('b')} + " < " + ${F2('x.amount')})[0])[0])[0]` },
     { key: 'release_ok', label: '払えない支払いは確定しない', on: 'release', refuse: true, version: 1, expr: 'check == "OK"' },
     { key: 'release_net', on: 'release', derive: 'net', version: 1,
       expr: 'payment.exists(x, x.pno == pno) ? 0 - payment.filter(x, x.pno == pno)[0].amount : 0 - settlement.filter(s, s.pno == pno)[0].refund' },
