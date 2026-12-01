@@ -258,3 +258,200 @@ describe('getSustainmentProjection with format=csv', () => {
     expect((await call({ format: 'json', view: 'fc_report', day: '2026-12-31' })).data.view.rows).toHaveLength(3);
   });
 });
+
+// The last rows of an export (ELE_GAP-060): rows worked out by expressions
+// over the view's rows, written after the total. S018's client report ends
+// with NET (the sum) and COMPENSATION (not a sum); S014's cost report ends
+// with a TOTAL whose Cost per Km is the total over the distance.
+describe('the last rows of an export', () => {
+  const S018 = JSON.parse(readFileSync(new URL('../../vessel/simulations/S018/function.json', import.meta.url), 'utf8'));
+  const PLN = (amount: string) => ({ amount, currency: 'PLN' });
+  const COMPENSATION = {
+    label: 'COMPENSATION', column: 'No',
+    values: { Value: 'abs(sum(rows.filter(r, r.Reason == "R-DMG").map(r, r.Value))) + max(0, 0 - sum(rows.filter(r, r.Reason == "R-UNK").map(r, r.Value)))' },
+  };
+  const s18 = defs.readDefinition({
+    ...S018,
+    views: S018.views.map((v: { key: string; export?: Row }) => (v.key.startsWith('report_') ? { ...v, export: { ...v.export, after: [COMPENSATION] } } : v)),
+  });
+  const HEADER = 'No,Approved,Count,Counted,SKU,Loc,Qty,Reason,Unit Value,Value';
+  const adj = (No: string, Line: string, Approved: string, Count: string, Counted: string, SKU: string, Loc: string, Qty: string, Reason: string, Unit_Value: string, Value: string) =>
+    ({ No, Line, Approved, Count, Counted, SKU, Loc, Qty, Reason, Unit_Value, Value: PLN(Value) });
+
+  it('accepts S018’s report with the COMPENSATION row', () => {
+    expect(defs.definitionErrors(s18)).toEqual([]);
+    expect(s18.views.find((v: { key: string }) => v.key === 'report_k01').export.after).toEqual([COMPENSATION]);
+  });
+
+  it('writes S018 C6 as the expected report: the lines, NET and COMPENSATION', () => {
+    const k01 = [
+      adj('ADJ-002', '1', '2026-12-09', 'CC-003', '2026-12-08', 'S-300', 'A-03-01', '-10', 'R-MIS', '189.90', '-1899.00'),
+      adj('ADJ-002', '2', '2026-12-09', 'CC-004', '2026-12-09', 'S-300', 'A-03-02', '10', 'R-MIS', '189.90', '1899.00'),
+      adj('ADJ-003', '1', '2026-12-09', 'CC-003', '2026-12-08', 'S-300', 'A-03-01', '-2', 'R-DMG', '189.90', '-379.80'),
+      adj('ADJ-004', '1', '2026-12-10', 'CC-001', '2026-12-07', 'S-100', 'A-01-01', '-2', 'R-UNK', '24.50', '-49.00'),
+      adj('ADJ-006', '1', '2026-12-10', 'CC-006', '2026-12-10', 'S-200', 'A-02-01', '1', 'R-UNK', '61.00', '61.00'),
+      adj('ADJ-007', '1', '2026-12-16', 'CC-007', '2026-12-15', 'S-300', 'A-03-02', '-30', 'R-UNK', '189.90', '-5697.00'),
+    ];
+    expect(defs.viewCsv(s18, 'report_k01', k01, '2026-12-31')).toBe([
+      HEADER,
+      'ADJ-002,2026-12-09,CC-003,2026-12-08,S-300,A-03-01,-10,R-MIS,189.90,-1899.00',
+      'ADJ-002,2026-12-09,CC-004,2026-12-09,S-300,A-03-02,10,R-MIS,189.90,1899.00',
+      'ADJ-003,2026-12-09,CC-003,2026-12-08,S-300,A-03-01,-2,R-DMG,189.90,-379.80',
+      'ADJ-004,2026-12-10,CC-001,2026-12-07,S-100,A-01-01,-2,R-UNK,24.50,-49.00',
+      'ADJ-006,2026-12-10,CC-006,2026-12-10,S-200,A-02-01,1,R-UNK,61.00,61.00',
+      'ADJ-007,2026-12-16,CC-007,2026-12-15,S-300,A-03-02,-30,R-UNK,189.90,-5697.00',
+      'NET,,,,,,,,,-6064.80',
+      'COMPENSATION,,,,,,,,,6064.80',
+    ].join('\r\n') + '\r\n');
+    // K-02: nothing to compensate in 2026-12 (an empty sum is nothing), and a net shortage in 2027-01.
+    const k02dec = [adj('ADJ-005', '1', '2026-12-10', 'CC-005', '2026-12-10', 'S-100', 'B-01-02', '2', 'R-RCV', '12.00', '24.00')];
+    expect(defs.viewCsv(s18, 'report_k02', k02dec, '2026-12-31').split('\r\n').slice(2, 4)).toEqual(['NET,,,,,,,,,24.00', 'COMPENSATION,,,,,,,,,0.00']);
+    const k02jan = [adj('ADJ-008', '1', '2027-01-05', 'CC-008', '2026-12-28', 'S-400', 'B-02-01', '-5', 'R-UNK', '145.00', '-725.00')];
+    expect(defs.viewCsv(s18, 'report_k02', k02jan, '2027-01-31').split('\r\n').slice(2, 4)).toEqual(['NET,,,,,,,,,-725.00', 'COMPENSATION,,,,,,,,,725.00']);
+    // No lines at all: NET is empty (no amounts), COMPENSATION nothing.
+    expect(defs.viewCsv(s18, 'report_k02', [], '2027-02-28').split('\r\n').slice(1, 3)).toEqual(['NET,,,,,,,,,', 'COMPENSATION,,,,,,,,,0.00']);
+  });
+
+  it('writes S014’s TOTAL with Cost per Km as the total over the distance', () => {
+    const S014 = JSON.parse(readFileSync(new URL('../../vessel/simulations/S014/function.json', import.meta.url), 'utf8'));
+    const SUM = (c: string) => `sum(rows.map(r, r.${c}))`;
+    const KM = 'sum(rows.map(r, int(r.Km)))';
+    const s14 = defs.readDefinition({
+      ...S014,
+      views: S014.views.map((v: { key: string; export?: Row }) => (v.key === 'cost' ? {
+        ...v,
+        export: {
+          ...v.export, total: undefined,
+          after: [{
+            label: 'TOTAL', column: 'Fleet_No',
+            values: {
+              Month: 'rows[0].Month', Job_Cards: 'string(sum(rows.map(r, int(r.Job_Cards))))', Labour: SUM('Labour'), Parts: SUM('Parts'), External: SUM('External'),
+              Total: SUM('Total'), Km: `string(${KM})`, Cost_per_Km: `round(${SUM('Total')} / ${KM}, 2)`,
+            },
+          }],
+        },
+      } : v)),
+    });
+    expect(defs.definitionErrors(s14)).toEqual([]);
+    const ZAR = (amount: string) => ({ amount, currency: 'ZAR' });
+    const v = (Fleet_No: string, Registration: string, Job_Cards: string, Labour: string, Parts: string, External: string, Total: string, Km: string, Cost_per_Km: string) =>
+      ({ Fleet_No, Registration, Month: '2026-12', Job_Cards, Labour: ZAR(Labour), Parts: ZAR(Parts), External: ZAR(External), Total: ZAR(Total), Km, Cost_per_Km: ZAR(Cost_per_Km) });
+    const rows = [
+      v('V01', 'KT 41 MW GP', '0', '0', '0', '0', '0', '7070', '0'),
+      v('V02', 'KT 58 NB GP', '1', '3120', '4180', '0', '7300', '6150', '1.19'),
+      v('V03', 'LC 07 RZ GP', '1', '1920', '3640', '0', '5560', '6410', '0.87'),
+      v('V04', 'LD 63 PX GP', '1', '1680', '2860', '0', '4540', '7360', '0.62'),
+      v('V05', 'JX 29 HS GP', '1', '240', '385', '0', '625', '3750', '0.17'),
+      v('V06', 'JY 84 FD GP', '0', '0', '0', '0', '0', '4820', '0'),
+      v('V07', 'KR 16 VT GP', '1', '0', '0', '18950', '18950', '4500', '4.21'),
+      v('V08', 'LB 92 GC GP', '0', '0', '0', '0', '0', '4730', '0'),
+    ];
+    const lines = defs.viewCsv(s14, 'cost', rows, '2026-12-31').split('\r\n');
+    expect(lines[9]).toBe('TOTAL,,2026-12,5,6960.00,11065.00,18950.00,36975.00,44790,0.83');
+  });
+
+  it('keeps the total of an export without last rows as it was', () => {
+    // S017's labour statement and S006's reports have a total and no last rows.
+    const S017 = JSON.parse(readFileSync(new URL('../../vessel/simulations/S017/function.json', import.meta.url), 'utf8'));
+    const s17 = defs.readDefinition(S017);
+    expect(defs.definitionErrors(s17)).toEqual([]);
+    expect(s17.views.filter((x: { export?: { after?: unknown } }) => x.export?.after)).toEqual([]);
+    expect(ledger.projectionCsv(def, ledgerOfTheQuarter(), { view: 'fc_report', day: '2026-12-31' }).csv).toBe(FC_CSV);
+  });
+
+  it('writes the last rows of a closed period from the rows the closing kept, and reads as_of as the day', () => {
+    const SHARE = { label: 'Spent share', column: 'Budget_line', values: { Remaining: 'round(sum(rows.map(r, r.Spent_to_date)) / sum(rows.map(r, r.Budget)), 4)', Budget: 'as_of' } };
+    const withShare = defs.readDefinition({ ...raw, views: raw.views.map((v: { key: string; export?: Row }) => (v.key === 'fc_report' ? { ...v, export: { ...v.export, after: [SHARE] } } : v)) });
+    expect(defs.definitionErrors(withShare)).toEqual([]);
+    const rows = ledgerOfTheQuarter();
+    const shareOf = (csv: string) => csv.split('\r\n')[5];
+    expect(shareOf(ledger.projectionCsv(withShare, rows, { view: 'fc_report', day: '2026-12-31' }).csv)).toBe('Spent share,2026-12-31,,,0.22');
+    const check = ledger.closingCheck(withShare, rows, [], 'quarter', '2026-10-01', '2026-12-31', new Date('2027-01-02T00:00:00Z'));
+    const closing = {
+      id: 'c1', seq: 1, function_id: FN, closing_key: 'quarter', period_from: '2026-10-01', period_to: '2026-12-31', types: withShare.closings[0].types,
+      snapshot: check.snapshot, ledger_seq: check.ledgerSeq, source: 'person', closed_at: '2027-01-02T09:00:00Z', closed_by: null, agent: null, note: null,
+    };
+    const later = [...rows, { ...line('FC', 'Venue', '2026-12-20', '1000.00'), recorded_at: '2027-01-05T09:00:00Z' }];
+    expect(shareOf(ledger.projectionCsv(withShare, later, { view: 'fc_report', day: '2026-12-31' }).csv)).toBe('Spent share,2026-12-31,,,0.25');
+    expect(shareOf(ledger.projectionCsv(withShare, later, { view: 'fc_report', day: '2026-12-31', closings: [closing] }).csv)).toBe('Spent share,2026-12-31,,,0.22');
+  });
+
+  it('refuses last rows that read records, columns the view does not have, or put two things in one column', () => {
+    const bad = defs.readDefinition({
+      ...raw,
+      views: [
+        {
+          key: 'a', type: 'budget', columns: { x: 'line_name', y: 'budget' },
+          export: {
+            columns: ['x', 'y'],
+            after: [
+              { label: '', column: 'w', values: {} },
+              { label: 'R', column: 'x', values: { x: '1', y: 'sum(budget.map(b, b.budget))', z: '1' } },
+              { label: 'S', column: 'x', values: { y: 'sum(rows.map(r, r.nope))' } },
+              { label: 'T', column: 'x', values: { y: '1 +' } },
+            ],
+          },
+        },
+        { key: 'b', type: 'budget', columns: { x: 'budget' }, export: { columns: ['x'], after: [] } },
+        { key: 'c', type: 'budget', columns: { x: 'budget' }, export: { columns: ['x'], after: 'x' } },
+      ],
+      closings: [],
+    });
+    const messages = defs.definitionErrors(bad).map((g: { message: string; values?: Row }) => [g.message, g.values]);
+    const part = 'The value of “{column}” in last row “{label}” of the export of view “{view}”';
+    expect(messages).toEqual(expect.arrayContaining([
+      ['Last row {row} of the export of view “{view}” needs a label.', { view: 'a', row: 1, label: '' }],
+      ['Last row “{label}” of the export of view “{view}” puts its label in “{column}”, which the export does not write.', { view: 'a', row: 1, label: '', column: 'w' }],
+      ['Last row “{label}” of the export of view “{view}” needs a value in at least one column.', { view: 'a', row: 1, label: '' }],
+      ['Last row “{label}” of the export of view “{view}” puts both its label and a value in “{column}”.', { view: 'a', row: 2, label: 'R', column: 'x' }],
+      ['Last row “{label}” of the export of view “{view}” gives a value to “{column}”, which the export does not write.', { view: 'a', row: 2, label: 'R', column: 'z' }],
+      [`${part} reads the records of {type}; it reads only the view's rows (rows), as_of and rules, so a closed period goes out as it was kept.`, { view: 'a', row: 2, label: 'R', column: 'y', type: 'budget' }],
+      [`${part} uses “{field}”, which is not a column of the view.`, { view: 'a', row: 3, label: 'S', column: 'y', field: 'nope' }],
+      ['The last rows of the export of view “{view}” need at least one row.', { view: 'b' }],
+      ['The last rows of the export of view “{view}” need at least one row.', { view: 'c' }],
+    ]));
+    expect(messages.some(([m, v]: [string, Row]) => /cannot be read at character/.test(m as string) && (v as Row).label === 'T')).toBe(true);
+  });
+
+  it('refuses to write a last row without a day, or one whose value is not one field', () => {
+    const s = defs.readDefinition({
+      ...raw,
+      views: [{ key: 'v', type: 'budget', columns: { k: 'line_name', a: 'budget' }, export: { columns: ['k', 'a'], after: [{ label: 'L', column: 'k', values: { a: 'rows.map(r, r.a)' } }] } }],
+      closings: [],
+    });
+    expect(() => defs.viewCsv(s, 'v', [{ k: 'x', a: GBP('1') }])).toThrow('The last rows of view “v” need the day it is read for (yyyy-MM-dd).');
+    expect(() => defs.viewCsv(s, 'v', [{ k: 'x', a: GBP('1') }], '2026-12-31')).toThrow(/The value of “a” in last row “L” of view “v” is .*; give it a number, an amount, a day or text\./);
+    const div = defs.readDefinition({ ...raw, views: [{ key: 'v', type: 'budget', columns: { k: 'line_name', a: 'budget' }, export: { columns: ['k', 'a'], after: [{ label: 'L', column: 'k', values: { a: 'sum(rows.map(r, r.a)) / 0' } }] } }], closings: [] });
+    expect(() => ledger.projectionCsv(div, ledgerOfTheQuarter(), { view: 'v', day: '2026-12-31' })).toThrow(/射影「v」を CSV にできません：The value of “a” in last row “L” of view “v” cannot be worked out: The expression divides by zero\./);
+  });
+
+  it('does not write last rows over a column they read that a row could not work out, though the export does not write it', () => {
+    // `tag` is not written, but the last row sums by it: a row without it would quietly drop out of the sum.
+    const s = defs.readDefinition({
+      ...raw,
+      views: [{
+        key: 'v', type: 'budget', where: 'fund == "FC"', columns: { k: 'line_name', a: 'budget', tag: 'line_name == "Venue" ? budget / 0 : "D"' },
+        export: { columns: ['k', 'a'], after: [{ label: 'D', column: 'k', values: { a: 'sum(rows.filter(x, x.tag == "D").map(x, x.a))' } }] },
+      }],
+      closings: [],
+    });
+    expect(defs.exportRowColumns(s, 'v')).toEqual(new Set(['tag', 'a']));
+    // Read by a written key, or by one worked out (any column).
+    const by = (expr: string) => defs.exportRowColumns(defs.readDefinition({ ...raw, views: [{ ...raw.views[0], key: 'v', type: 'budget', columns: { k: 'line_name', a: 'budget', tag: 'line_name' }, export: { columns: ['k', 'a'], after: [{ label: 'L', column: 'k', values: { a: expr } }] } }], closings: [] }), 'v');
+    expect(by('sum(rows.filter(x, x["tag"] == "D").map(x, x.a))')).toEqual(new Set(['tag', 'a']));
+    expect(by('rows[0][as_of]')).toEqual(new Set(['k', 'a', 'tag']));
+    expect(by('rows[0].a')).toEqual(new Set(['a']));
+    expect(() => ledger.projectionCsv(s, ledgerOfTheQuarter(), { view: 'v', day: '2026-12-31' })).toThrow(/計算できない所があるため、CSV にしません：記録 .* の列 tag：The expression divides by zero\./);
+    // Rows given without it (as a closing that could not work it out keeps them) are refused too.
+    expect(() => defs.viewCsv(s, 'v', [{ k: 'x', a: GBP('5'), tag: 'D' }, { k: 'y', a: GBP('7') }], '2026-12-31')).toThrow('Row 2 of view “v” has no value for “tag”, which its last rows read.');
+    // A column the last rows do not read may be missing.
+    const s2 = defs.readDefinition({ ...raw, views: [{ key: 'v', type: 'budget', columns: { k: 'line_name', a: 'budget', z: 'budget' }, export: { columns: ['k', 'a'], after: [{ label: 'L', column: 'k', values: { a: 'sum(rows.map(x, x.a))' } }] } }], closings: [] });
+    expect(defs.viewCsv(s2, 'v', [{ k: 'x', a: GBP('5') }], '2026-12-31').split('\r\n')[2]).toBe('L,5');
+  });
+
+  it('lets a last row name its items as a type is named', () => {
+    const s = defs.readDefinition({ ...raw, views: [{ key: 'v', type: 'budget', columns: { k: 'line_name', a: 'budget' }, export: { columns: ['k', 'a'], after: [{ label: 'L', column: 'k', values: { a: 'sum(rows.map(budget, budget.a))' } }] } }], closings: [] });
+    expect(defs.definitionErrors(s)).toEqual([]);
+    expect(defs.viewCsv(s, 'v', [{ k: 'x', a: GBP('5') }, { k: 'y', a: GBP('2.5') }], '2026-12-31').split('\r\n')[3]).toBe('L,7.5');
+  });
+});
