@@ -1766,7 +1766,7 @@ export function projectionCsv(
   const closings = asOf ? (opts.closings ?? []).filter((c) => Date.parse(c.closed_at) < Date.parse(`${asOf}T00:00:00Z`) + 86_400_000) : opts.closings ?? [];
   const write = (kept: readonly Record<string, unknown>[]) => {
     try {
-      return viewCsv(def, opts.view, kept);
+      return viewCsv(def, opts.view, kept, day);
     } catch (e) {
       throw new Error(`射影「${opts.view}」を CSV にできません：${errorMessage(e)}`);
     }

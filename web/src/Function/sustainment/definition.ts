@@ -423,7 +423,21 @@ export interface ViewExport {
   /** A last row: `label` in `column`, and in each other column the sum of
    *  its amounts over the rows, as written (to `places`). */
   total?: { label: string; column: string };
+  /** Rows written last, after the total, in order: `label` in `column`, and
+   *  in each column `values` names a CEL expression worked out over the
+   *  view's rows (`rows`, each a map of the view's columns as worked out),
+   *  `as_of` and the rules on the day; the other columns are left empty.
+   *  It does not read the records of a type, so a closed period's export,
+   *  written from the rows its closing kept, stays as it went out. */
+  after?: ExportRow[];
 }
+
+/** One last row of an export (ViewExport.after): a compensation, what is
+ *  left after a set-off, a ratio, the name of the period. */
+export interface ExportRow { label: string; column: string; values: Record<string, string> }
+
+/** The names the expressions of an export's last rows read besides the rules. */
+export const EXPORT_ROW_NAMES = ['rows', 'as_of'] as const;
 
 /** What a closing asks of a period before it is closed. */
 export const CLOSING_REQUIRES = ['confirmed', 'no_exceptions'] as const;
@@ -762,6 +776,23 @@ function readViewExport(raw: unknown): ViewExport | undefined {
     // Places that are not a number read as -1, which the check reports.
     places: row.places === undefined ? undefined : typeof row.places === 'number' ? row.places : -1,
     total: total ? { label: text(total.label) ?? '', column: text(total.column) ?? '' } : undefined,
+    after: readExportRows(row.after),
+  });
+}
+
+function readExportRows(raw: unknown): ExportRow[] | undefined {
+  if (raw === undefined || raw === null) return undefined;
+  // Something that is not a list reads as no rows, an entry that is not a
+  // row as an empty one, and a value that is not text as an empty
+  // expression, so the check reports them instead of the rows quietly going.
+  if (!Array.isArray(raw)) return [];
+  return raw.map((r) => {
+    const o = record(r) ?? {};
+    const values: Record<string, string> = {};
+    for (const [name, expr] of Object.entries(record(o.values) ?? {})) {
+      values[name.trim()] = typeof expr === 'string' ? expr.trim() : '';
+    }
+    return { label: text(o.label) ?? '', column: text(o.column) ?? '', values };
   });
 }
 
@@ -959,7 +990,10 @@ type Binding =
   | { k: 'collection'; type: TypeDef }
   | { k: 'record'; type: TypeDef; field?: true }
   | { k: 'norm'; key: string }
-  | { k: 'value'; field?: true };
+  | { k: 'value'; field?: true }
+  /** The rows of a view (an export's last rows read them), and one of them. */
+  | { k: 'rows'; columns: ReadonlySet<string> }
+  | { k: 'row'; columns: ReadonlySet<string> };
 
 const VALUE: Binding = { k: 'value' };
 const DECIMAL = /^-?\d+(\.\d+)?$/;
@@ -1528,6 +1562,52 @@ export function definitionErrors(def: FunctionDefinition): DefinitionGap[] {
         if (!total.label) add('The total of the export of view “{view}” needs a label.', at);
         if (!out.columns.some((c) => c.column === total.column)) add('The total of the export of view “{view}” puts its label in “{column}”, which the export does not write.', { ...at, column: total.column });
       }
+      if (out.after) {
+        if (out.after.length === 0) add('The last rows of the export of view “{view}” need at least one row.', at);
+        // The rows of the view, `as_of` and the rules; not the records of a
+        // type, which would make a closed period's export change with the ledger.
+        const rowScope = new Map<string, Binding>();
+        for (const key of normKeys) if (!types.has(key)) rowScope.set(key, { k: 'norm', key });
+        for (const t of types.keys()) rowScope.set(t, VALUE);
+        rowScope.set('rows', { k: 'rows', columns: new Set(Object.keys(view.columns)) });
+        rowScope.set('as_of', VALUE);
+        for (const name of EXPORT_ROW_NAMES) {
+          if (normKeys.has(name) || types.has(name)) add('The last rows of the export of view “{view}” read “{name}” for their own value, and a rule or type has that name; rename it.', { ...at, name });
+        }
+        out.after.forEach((row, i) => {
+          const atRow = { ...at, row: i + 1, label: row.label };
+          if (!row.label) add('Last row {row} of the export of view “{view}” needs a label.', atRow);
+          if (!out.columns.some((c) => c.column === row.column)) add('Last row “{label}” of the export of view “{view}” puts its label in “{column}”, which the export does not write.', { ...atRow, column: row.column });
+          const columns = Object.entries(row.values);
+          if (columns.length === 0) add('Last row “{label}” of the export of view “{view}” needs a value in at least one column.', atRow);
+          for (const [column, src] of columns) {
+            const part = 'The value of “{column}” in last row “{label}” of the export of view “{view}”';
+            const values = { ...atRow, column };
+            if (!out.columns.some((c) => c.column === column)) add('Last row “{label}” of the export of view “{view}” gives a value to “{column}”, which the export does not write.', values);
+            else if (column === row.column) add('Last row “{label}” of the export of view “{view}” puts both its label and a value in “{column}”.', values);
+            if (!src) {
+              add(`${part} has no expression.`, values);
+              continue;
+            }
+            const said = (message: string, v: Record<string, string | number>) =>
+              add(message.replace('The expression of rule “{rule}”', part).replace('Rule “{rule}”', part), { ...values, ...v });
+            const parsed = parseExpression(src);
+            if (!parsed.ok) {
+              said('The expression of rule “{rule}” cannot be read at character {at}: {error}', { at: parsed.at + 1, error: parsed.error });
+              continue;
+            }
+            for (const name of identNames(parsed.expr)) {
+              if (types.has(name)) add(`${part} reads the records of {type}; it reads only the view's rows (rows), as_of and rules, so a closed period goes out as it was kept.`, { ...values, type: name });
+            }
+            try {
+              checkExpr(parsed.expr, rowScope, types, new Set<string>(), said);
+            } catch (e) {
+              if (!(e instanceof RangeError)) throw e;
+              said('The expression of rule “{rule}” is too long a chain to check; split it into rules.', {});
+            }
+          }
+        });
+      }
     }
   }
 
@@ -1652,6 +1732,10 @@ function checkExpr(
     }
     case 'select': {
       const owner = walk(expr.operand);
+      if (owner.k === 'row') {
+        if (!owner.columns.has(expr.field)) report('Rule “{rule}” uses “{field}”, which is not a column of the view.', { field: expr.field });
+        return VALUE;
+      }
       if (owner.k !== 'collection' && owner.k !== 'record') return VALUE;
       const f = owner.type.fields.find((x) => x.key === expr.field);
       if (!f) {
@@ -1669,9 +1753,9 @@ function checkExpr(
           return VALUE;
         }
         const inner = new Map(scope);
-        inner.set(item.name, list.k === 'collection' ? { k: 'record', type: list.type } : VALUE);
+        inner.set(item.name, list.k === 'collection' ? { k: 'record', type: list.type } : list.k === 'rows' ? { k: 'row', columns: list.columns } : VALUE);
         for (const a of rest) walk(a, inner);
-        return expr.fn === 'filter' && list.k === 'collection' ? list : VALUE;
+        return expr.fn === 'filter' && (list.k === 'collection' || list.k === 'rows') ? list : VALUE;
       }
       if (expr.fn === 'has' && !expr.target) {
         // A field of another record (`has(x.field)`), or of the record itself by name (`has(field)`).
@@ -1716,7 +1800,7 @@ function checkExpr(
       // fields read from it are checked too.
       const list = walk(expr.operand);
       walk(expr.index);
-      return list.k === 'collection' ? { k: 'record', type: list.type } : VALUE;
+      return list.k === 'collection' ? { k: 'record', type: list.type } : list.k === 'rows' ? { k: 'row', columns: list.columns } : VALUE;
     }
     case 'list':
       for (const item of expr.items) walk(item);
@@ -3966,14 +4050,17 @@ const csvField = (value: string): string => (/[",\r\n]/.test(value) ? `"${value.
 /**
  * Pure. View `key` as its export (ViewDef.export) writes it: a CSV (RFC
  * 4180, CRLF) with the export's names as the header, one line per row in
- * the order given, and the total last when the export asks for one. `rows`
- * are the view's columns in kept form (viewRows with `kept`, or the rows a
- * closing kept). Amounts are written as numbers without their currency or
- * unit, to the export's places; days as yyyy-MM-dd; nothing as an empty
- * field. Throws, in English, on a view without an export, a row missing a
- * column it writes, and a total over more than one currency or unit.
+ * the order given, then the total and the last rows (ViewExport.after)
+ * when the export asks for them. `rows` are the view's columns in kept form
+ * (viewRows with `kept`, or the rows a closing kept); `day` is the day the
+ * view is read for, `as_of` and the rules' versions in the last rows.
+ * Amounts are written as numbers without their currency or unit, to the
+ * export's places; days as yyyy-MM-dd; nothing as an empty field. Throws, in
+ * English, on a view without an export, a row missing a column it writes, a
+ * total over more than one currency or unit, and a last row without a day or
+ * with a value that cannot be worked out or written in one field.
  */
-export function viewCsv(def: FunctionDefinition, key: string, rows: readonly Record<string, unknown>[]): string {
+export function viewCsv(def: FunctionDefinition, key: string, rows: readonly Record<string, unknown>[], day?: string): string {
   const view = def.views.find((v) => v.key === key);
   if (!view) throw new Error(`“${key}” is not a view.`);
   const out = view.export;
@@ -4005,6 +4092,38 @@ export function viewCsv(def: FunctionDefinition, key: string, rows: readonly Rec
       const written = (d: Dec) => (out.places === undefined ? d : decRound(d, out.places, 'round'));
       return placed(amounts.reduce((sum, a) => decAdd(sum, written(a!.d)), { n: BIG.zero, s: 0 } as Dec), out.places);
     }));
+  }
+  if (out.after?.length) {
+    if (day === undefined || dayOf(day) == null) throw new Error(`The last rows of view “${key}” need the day it is read for (yyyy-MM-dd).`);
+    // Each row a map of every column of the view, as worked out (not as
+    // written): a column the row could not work out is nothing.
+    const names = Object.keys(view.columns);
+    const list: Val = { t: 'list', items: rows.map((r): Val => ({ t: 'map', entries: new Map(names.map((n) => [n, fromKept(r[n])])) })) };
+    const ev = new Evaluator(def, { day });
+    for (const row of out.after) {
+      lines.push(out.columns.map((c) => {
+        if (c.column === row.column) return row.label;
+        const src = row.values[c.column];
+        if (src === undefined) return '';
+        const scope = ev.scope(null, {});
+        scope.names.set('rows', list);
+        scope.names.set('as_of', day);
+        let v: Val;
+        try {
+          const parsed = parseExpression(src);
+          if (!parsed.ok) throw new Unevaluated('The expression cannot be read.');
+          v = ev.eval(parsed.expr, scope);
+        } catch (e) {
+          const why = e instanceof Unevaluated ? e.message : e instanceof RangeError ? 'The expression is too deep to work out.' : null;
+          if (why === null) throw e;
+          throw new Error(`The value of “${c.column}” in last row “${row.label}” of view “${key}” cannot be worked out: ${why}`);
+        }
+        if (v !== null && typeof v === 'object' && v.t !== 'num' && v.t !== 'money' && v.t !== 'qty') {
+          throw new Error(`The value of “${c.column}” in last row “${row.label}” of view “${key}” is ${describe(v)}; give it a number, an amount, a day or text.`);
+        }
+        return cell(keptValue(v));
+      }));
+    }
   }
   return lines.map((l) => l.map(csvField).join(',')).join('\r\n') + '\r\n';
 }
