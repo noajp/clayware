@@ -1,0 +1,23 @@
+[
+  {
+    "id": "C01",
+    "name": "juchu-soudan",
+    "purpose": {
+      "value": "受注課の相談・共有"
+    }
+  },
+  {
+    "id": "C02",
+    "name": "center-renraku",
+    "purpose": {
+      "value": "物流センターとの連絡"
+    }
+  },
+  {
+    "id": "C03",
+    "name": "eigyo-renraku",
+    "purpose": {
+      "value": "営業との連絡"
+    }
+  }
+]

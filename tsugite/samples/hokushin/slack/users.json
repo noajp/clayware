@@ -1,0 +1,65 @@
+[
+  {
+    "id": "U01TANAKA",
+    "name": "tanaka.k",
+    "real_name": "田中 恵子",
+    "profile": {
+      "real_name": "田中 恵子",
+      "title": "営業部 受注課 主任（2004年入社）"
+    }
+  },
+  {
+    "id": "U02SUZUKI",
+    "name": "suzuki.k",
+    "real_name": "鈴木 健太",
+    "profile": {
+      "real_name": "鈴木 健太",
+      "title": "営業部 受注課 課長代理"
+    }
+  },
+  {
+    "id": "U03ITO",
+    "name": "ito.a",
+    "real_name": "伊藤 彩",
+    "profile": {
+      "real_name": "伊藤 彩",
+      "title": "営業部 受注課（2024年中途入社）"
+    }
+  },
+  {
+    "id": "U04KOBAYASHI",
+    "name": "kobayashi.y",
+    "real_name": "小林 由紀",
+    "profile": {
+      "real_name": "小林 由紀",
+      "title": "物流部 第1センター 出荷管理"
+    }
+  },
+  {
+    "id": "U05YAMAMOTO",
+    "name": "yamamoto.r",
+    "real_name": "山本 亮",
+    "profile": {
+      "real_name": "山本 亮",
+      "title": "管理部 経理課"
+    }
+  },
+  {
+    "id": "U06NAKAMURA",
+    "name": "nakamura.s",
+    "real_name": "中村 翔",
+    "profile": {
+      "real_name": "中村 翔",
+      "title": "営業部 受注課（2025年新卒）"
+    }
+  },
+  {
+    "id": "U07MORI",
+    "name": "mori.t",
+    "real_name": "森 拓也",
+    "profile": {
+      "real_name": "森 拓也",
+      "title": "営業部 第2営業課（量販店担当）"
+    }
+  }
+]
