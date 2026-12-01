@@ -1,0 +1,2442 @@
+{
+  "contract": "sustainment/v0",
+  "intent": "【架空】Highveld Route Logistics の Fleet Controller・Workshop Foreman・Dispatcher・Operations Manager・経理が、車両の CoF・Licence disc・予防の整備の期限をテレマティクスの距離と台帳から日ごとに計算し、期限の知らせを鍵ごとに一度だけ出し、Critical の不具合で車両を止め、TMS の割り当てを車両の状態で検査し、作業票の費用（版つきの工賃・部品・外の整備の請求書）を月ごとに締めるために使う",
+  "sections": {
+    "things": [
+      "車両（車両番号・登録番号・種類・GVM・前回の整備）",
+      "人（番号・名前・役割）",
+      "点検の項目（車両ごとに SERVICE・COF・LICENCE）"
+    ],
+    "commitments": [
+      "TMS の割り当て（日付・ルートごと）"
+    ],
+    "facts": [
+      "オドメーター（車両・日付ごと）と、Fleet Controller の確かめ",
+      "CoF の検査",
+      "Licence disc の更新",
+      "不具合の報告",
+      "作業票と行（工賃・部品）、閉じた記録",
+      "見積り・承認・発注、外の整備会社の請求書と判断",
+      "差し替え",
+      "超過の許可",
+      "期限の知らせ",
+      "月の締め"
+    ],
+    "matches": [],
+    "norms": [
+      "整備の間隔（距離か月の早い方）",
+      "CoF は合格の日から 12 か月後の前の日まで",
+      "Licence disc の猶予 21 日",
+      "状態と期限の知らせ（30 日・2,000 km）",
+      "Critical の項目で運行停止、結び付いた作業票を閉じて解除",
+      "配車の検査",
+      "工賃の単価（版つき）",
+      "見積りの承認の閾値、請求書の許容 105%・VAT 15%",
+      "超過の許可は SERVICE の Overdue だけ、3 日まで、同じ期日に 1 回"
+    ],
+    "time": [
+      "日付と時刻は Africa/Johannesburg",
+      "距離で判定するときは、判定する日より前の日付の確定した値のうち一番新しいもの",
+      "作業票の費用は閉じた日付の月",
+      "工賃は作業の日付に有効な版"
+    ],
+    "intake": [
+      "車両の台帳の CSV（Fleet Controller）と、Clay が台帳から作る点検の項目・CoF・Licence disc の行",
+      "テレマティクスのオドメーターの CSV",
+      "点検のアプリの不具合の報告",
+      "TMS の割り当ての CSV",
+      "外の整備会社の請求書の PDF",
+      "期限の知らせ（Clay が点検の予定から）"
+    ],
+    "approvals": [
+      "取り込み・状態・知らせ・配車の検査・照合・許容の中の請求書：Clay が規程で",
+      "台帳・CoF・Licence disc・オドメーターの確かめ：Fleet Controller",
+      "作業票・見積り・発注・運行停止の解除：Workshop Foreman",
+      "割り当てと差し替え：Dispatcher",
+      "見積りの承認・超過の許可・規範の版の承認・月の締め：Operations Manager"
+    ]
+  },
+  "types": [
+    {
+      "key": "vehicle",
+      "label": "車両",
+      "kind": "resource",
+      "fields": [
+        {
+          "key": "fleet",
+          "label": "車両番号",
+          "type": "text"
+        },
+        {
+          "key": "reg",
+          "label": "登録番号",
+          "type": "text"
+        },
+        {
+          "key": "cls",
+          "label": "種類",
+          "type": "choice",
+          "options": [
+            "HEAVY",
+            "LIGHT"
+          ]
+        },
+        {
+          "key": "gvm",
+          "label": "GVM",
+          "type": "quantity",
+          "unit": "kg"
+        },
+        {
+          "key": "svc_date",
+          "label": "前回の整備の日付",
+          "type": "date"
+        },
+        {
+          "key": "svc_km",
+          "label": "前回の整備のオドメーター",
+          "type": "number"
+        }
+      ]
+    },
+    {
+      "key": "person",
+      "label": "人",
+      "kind": "party",
+      "fields": [
+        {
+          "key": "num",
+          "label": "番号",
+          "type": "text"
+        },
+        {
+          "key": "name",
+          "label": "名前",
+          "type": "text"
+        },
+        {
+          "key": "role",
+          "label": "役割",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "key": "check",
+      "label": "点検の項目",
+      "kind": "resource",
+      "fields": [
+        {
+          "key": "fleet",
+          "label": "車両番号",
+          "type": "text"
+        },
+        {
+          "key": "item",
+          "label": "項目",
+          "type": "choice",
+          "options": [
+            "SERVICE",
+            "COF",
+            "LICENCE"
+          ]
+        }
+      ]
+    },
+    {
+      "key": "cof",
+      "label": "CoF の検査",
+      "kind": "fact",
+      "fields": [
+        {
+          "key": "fleet",
+          "label": "車両番号",
+          "type": "text"
+        },
+        {
+          "key": "test_date",
+          "label": "検査の日付",
+          "type": "date"
+        },
+        {
+          "key": "result",
+          "label": "結果",
+          "type": "choice",
+          "options": [
+            "Pass",
+            "Fail"
+          ]
+        },
+        {
+          "key": "reason",
+          "label": "理由",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "key": "licence",
+      "label": "Licence disc",
+      "kind": "fact",
+      "fields": [
+        {
+          "key": "fleet",
+          "label": "車両番号",
+          "type": "text"
+        },
+        {
+          "key": "expiry",
+          "label": "期限",
+          "type": "date"
+        },
+        {
+          "key": "recorded_on",
+          "label": "記録した日（台帳か更新）",
+          "type": "date"
+        }
+      ]
+    },
+    {
+      "key": "odo",
+      "label": "オドメーター",
+      "kind": "fact",
+      "fields": [
+        {
+          "key": "date",
+          "label": "日付（その日の終わり）",
+          "type": "date"
+        },
+        {
+          "key": "fleet",
+          "label": "車両番号",
+          "type": "text"
+        },
+        {
+          "key": "km",
+          "label": "オドメーター（km）",
+          "type": "number"
+        },
+        {
+          "key": "lower",
+          "label": "確定した一番新しい値より小さい",
+          "type": "boolean"
+        }
+      ]
+    },
+    {
+      "key": "odo_check",
+      "label": "オドメーターの確かめ（Fleet Controller）",
+      "kind": "fact",
+      "fields": [
+        {
+          "key": "fleet",
+          "label": "車両番号",
+          "type": "text"
+        },
+        {
+          "key": "date",
+          "label": "値の日付",
+          "type": "date"
+        },
+        {
+          "key": "decision",
+          "label": "確かめ",
+          "type": "choice",
+          "options": [
+            "Confirm",
+            "Void"
+          ]
+        },
+        {
+          "key": "reason",
+          "label": "理由",
+          "type": "text"
+        },
+        {
+          "key": "at",
+          "label": "時刻",
+          "type": "datetime"
+        }
+      ]
+    },
+    {
+      "key": "defect",
+      "label": "不具合の報告",
+      "kind": "fact",
+      "fields": [
+        {
+          "key": "no",
+          "label": "番号",
+          "type": "text"
+        },
+        {
+          "key": "reported_at",
+          "label": "報告の時刻",
+          "type": "datetime"
+        },
+        {
+          "key": "fleet",
+          "label": "車両番号",
+          "type": "text"
+        },
+        {
+          "key": "driver",
+          "label": "運転手の番号",
+          "type": "text"
+        },
+        {
+          "key": "item",
+          "label": "項目",
+          "type": "text"
+        },
+        {
+          "key": "text",
+          "label": "内容",
+          "type": "text"
+        },
+        {
+          "key": "severity",
+          "label": "重さ",
+          "type": "choice",
+          "options": [
+            "Critical",
+            "Minor"
+          ]
+        }
+      ]
+    },
+    {
+      "key": "jobcard",
+      "label": "作業票",
+      "kind": "fact",
+      "fields": [
+        {
+          "key": "jc",
+          "label": "作業票",
+          "type": "text"
+        },
+        {
+          "key": "fleet",
+          "label": "車両番号",
+          "type": "text"
+        },
+        {
+          "key": "reason",
+          "label": "理由",
+          "type": "text"
+        },
+        {
+          "key": "defect",
+          "label": "元になった不具合",
+          "type": "text"
+        },
+        {
+          "key": "opened_at",
+          "label": "開いた時刻",
+          "type": "datetime"
+        }
+      ]
+    },
+    {
+      "key": "jc_line",
+      "label": "作業票の行",
+      "kind": "fact",
+      "fields": [
+        {
+          "key": "jc",
+          "label": "作業票",
+          "type": "text"
+        },
+        {
+          "key": "kind",
+          "label": "行",
+          "type": "choice",
+          "options": [
+            "Labour",
+            "Part"
+          ]
+        },
+        {
+          "key": "work_date",
+          "label": "作業の日付",
+          "type": "date"
+        },
+        {
+          "key": "hours",
+          "label": "時間",
+          "type": "number"
+        },
+        {
+          "key": "part",
+          "label": "部品",
+          "type": "text"
+        },
+        {
+          "key": "amount",
+          "label": "部品の額（税抜き）",
+          "type": "money",
+          "currency": "ZAR"
+        },
+        {
+          "key": "rate",
+          "label": "工賃の単価",
+          "type": "money",
+          "currency": "ZAR"
+        },
+        {
+          "key": "cost",
+          "label": "費用",
+          "type": "money",
+          "currency": "ZAR"
+        },
+        {
+          "key": "fleet",
+          "label": "車両番号",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "key": "jc_close",
+      "label": "作業票を閉じる",
+      "kind": "fact",
+      "fields": [
+        {
+          "key": "jc",
+          "label": "作業票",
+          "type": "text"
+        },
+        {
+          "key": "closed_at",
+          "label": "閉じた時刻",
+          "type": "datetime"
+        },
+        {
+          "key": "close_date",
+          "label": "閉じた日付",
+          "type": "date"
+        },
+        {
+          "key": "reason",
+          "label": "理由",
+          "type": "text"
+        },
+        {
+          "key": "odometer",
+          "label": "整備の記録のオドメーター",
+          "type": "number"
+        },
+        {
+          "key": "by",
+          "label": "閉じた人",
+          "type": "text"
+        },
+        {
+          "key": "fleet",
+          "label": "車両番号",
+          "type": "text"
+        },
+        {
+          "key": "period",
+          "label": "月が開いているか",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "key": "quote",
+      "label": "外の整備の見積り",
+      "kind": "fact",
+      "fields": [
+        {
+          "key": "jc",
+          "label": "作業票",
+          "type": "text"
+        },
+        {
+          "key": "supplier",
+          "label": "外の整備会社",
+          "type": "text"
+        },
+        {
+          "key": "amount",
+          "label": "見積り（税抜き）",
+          "type": "money",
+          "currency": "ZAR"
+        },
+        {
+          "key": "at",
+          "label": "時刻",
+          "type": "datetime"
+        }
+      ]
+    },
+    {
+      "key": "quote_ok",
+      "label": "見積りの承認（Operations Manager）",
+      "kind": "fact",
+      "fields": [
+        {
+          "key": "jc",
+          "label": "作業票",
+          "type": "text"
+        },
+        {
+          "key": "by",
+          "label": "承認した人",
+          "type": "text"
+        },
+        {
+          "key": "at",
+          "label": "時刻",
+          "type": "datetime"
+        }
+      ]
+    },
+    {
+      "key": "order",
+      "label": "発注",
+      "kind": "fact",
+      "fields": [
+        {
+          "key": "jc",
+          "label": "作業票",
+          "type": "text"
+        },
+        {
+          "key": "at",
+          "label": "時刻",
+          "type": "datetime"
+        },
+        {
+          "key": "check",
+          "label": "発注できるか",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "key": "invoice",
+      "label": "外の整備会社の請求書",
+      "kind": "document",
+      "fields": [
+        {
+          "key": "invoice_no",
+          "label": "請求書番号",
+          "type": "text"
+        },
+        {
+          "key": "jc",
+          "label": "宛先の作業票",
+          "type": "text"
+        },
+        {
+          "key": "work",
+          "label": "作業",
+          "type": "text"
+        },
+        {
+          "key": "net",
+          "label": "税抜き",
+          "type": "money",
+          "currency": "ZAR"
+        },
+        {
+          "key": "vat",
+          "label": "VAT",
+          "type": "money",
+          "currency": "ZAR"
+        },
+        {
+          "key": "total",
+          "label": "合計",
+          "type": "money",
+          "currency": "ZAR"
+        },
+        {
+          "key": "received",
+          "label": "届いた日",
+          "type": "date"
+        },
+        {
+          "key": "quote_amt",
+          "label": "見積り",
+          "type": "money",
+          "currency": "ZAR"
+        },
+        {
+          "key": "limit",
+          "label": "許容の上限",
+          "type": "money",
+          "currency": "ZAR"
+        },
+        {
+          "key": "vat_ok",
+          "label": "VAT が 15%",
+          "type": "boolean"
+        },
+        {
+          "key": "within",
+          "label": "許容の中",
+          "type": "boolean"
+        },
+        {
+          "key": "fleet",
+          "label": "車両番号",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "key": "invoice_decision",
+      "label": "請求書の判断（Operations Manager）",
+      "kind": "fact",
+      "fields": [
+        {
+          "key": "invoice_no",
+          "label": "請求書番号",
+          "type": "text"
+        },
+        {
+          "key": "decision",
+          "label": "判断",
+          "type": "text"
+        },
+        {
+          "key": "reason",
+          "label": "理由",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "key": "assign",
+      "label": "TMS の割り当て",
+      "kind": "commitment",
+      "fields": [
+        {
+          "key": "date",
+          "label": "日付",
+          "type": "date"
+        },
+        {
+          "key": "route",
+          "label": "ルート",
+          "type": "text"
+        },
+        {
+          "key": "fleet",
+          "label": "車両番号（TMS）",
+          "type": "text"
+        },
+        {
+          "key": "driver",
+          "label": "運転手の番号",
+          "type": "text"
+        },
+        {
+          "key": "cur",
+          "label": "今の車両",
+          "type": "text"
+        },
+        {
+          "key": "s_cls",
+          "label": "種類",
+          "type": "text"
+        },
+        {
+          "key": "s_cof_last",
+          "label": "CoF の有効の最後の日",
+          "type": "text"
+        },
+        {
+          "key": "s_lic_exp",
+          "label": "Licence disc の期限",
+          "type": "text"
+        },
+        {
+          "key": "s_svc_due",
+          "label": "整備の期日",
+          "type": "text"
+        },
+        {
+          "key": "s_svc_km",
+          "label": "整備の期日の距離",
+          "type": "number"
+        },
+        {
+          "key": "s_odo",
+          "label": "判定に使うオドメーター",
+          "type": "number"
+        },
+        {
+          "key": "s_cof_state",
+          "label": "COF の状態",
+          "type": "text"
+        },
+        {
+          "key": "s_lic_state",
+          "label": "LICENCE の状態",
+          "type": "text"
+        },
+        {
+          "key": "s_svc_state",
+          "label": "SERVICE の状態",
+          "type": "text"
+        },
+        {
+          "key": "s_defect",
+          "label": "運行停止（不具合）",
+          "type": "text"
+        },
+        {
+          "key": "s_waiver",
+          "label": "超過の許可の終わりの日",
+          "type": "text"
+        },
+        {
+          "key": "s_reasons",
+          "label": "止めた理由",
+          "type": "text"
+        },
+        {
+          "key": "s_result",
+          "label": "配車の結果",
+          "type": "text"
+        },
+        {
+          "key": "s_reason",
+          "label": "Reason",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "key": "swap",
+      "label": "差し替え（Dispatcher）",
+      "kind": "fact",
+      "fields": [
+        {
+          "key": "date",
+          "label": "日付",
+          "type": "date"
+        },
+        {
+          "key": "route",
+          "label": "ルート",
+          "type": "text"
+        },
+        {
+          "key": "fleet",
+          "label": "新しい車両",
+          "type": "text"
+        },
+        {
+          "key": "at",
+          "label": "時刻",
+          "type": "datetime"
+        },
+        {
+          "key": "ok",
+          "label": "差し替えられるか",
+          "type": "text"
+        },
+        {
+          "key": "s_cls",
+          "label": "種類",
+          "type": "text"
+        },
+        {
+          "key": "s_cof_last",
+          "label": "CoF の有効の最後の日",
+          "type": "text"
+        },
+        {
+          "key": "s_lic_exp",
+          "label": "Licence disc の期限",
+          "type": "text"
+        },
+        {
+          "key": "s_svc_due",
+          "label": "整備の期日",
+          "type": "text"
+        },
+        {
+          "key": "s_svc_km",
+          "label": "整備の期日の距離",
+          "type": "number"
+        },
+        {
+          "key": "s_odo",
+          "label": "判定に使うオドメーター",
+          "type": "number"
+        },
+        {
+          "key": "s_cof_state",
+          "label": "COF の状態",
+          "type": "text"
+        },
+        {
+          "key": "s_lic_state",
+          "label": "LICENCE の状態",
+          "type": "text"
+        },
+        {
+          "key": "s_svc_state",
+          "label": "SERVICE の状態",
+          "type": "text"
+        },
+        {
+          "key": "s_defect",
+          "label": "運行停止（不具合）",
+          "type": "text"
+        },
+        {
+          "key": "s_waiver",
+          "label": "超過の許可の終わりの日",
+          "type": "text"
+        },
+        {
+          "key": "s_reasons",
+          "label": "止めた理由",
+          "type": "text"
+        },
+        {
+          "key": "s_result",
+          "label": "配車の結果",
+          "type": "text"
+        },
+        {
+          "key": "s_reason",
+          "label": "Reason",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "key": "waiver",
+      "label": "整備の期限の超過の許可（Operations Manager）",
+      "kind": "fact",
+      "fields": [
+        {
+          "key": "fleet",
+          "label": "車両番号",
+          "type": "text"
+        },
+        {
+          "key": "item",
+          "label": "項目",
+          "type": "text"
+        },
+        {
+          "key": "from",
+          "label": "始めの日",
+          "type": "date"
+        },
+        {
+          "key": "to",
+          "label": "終わりの日",
+          "type": "date"
+        },
+        {
+          "key": "reason",
+          "label": "理由",
+          "type": "text"
+        },
+        {
+          "key": "at",
+          "label": "時刻",
+          "type": "datetime"
+        },
+        {
+          "key": "due_key",
+          "label": "許可した期日",
+          "type": "text"
+        },
+        {
+          "key": "s_cls",
+          "label": "種類",
+          "type": "text"
+        },
+        {
+          "key": "s_cof_last",
+          "label": "CoF の有効の最後の日",
+          "type": "text"
+        },
+        {
+          "key": "s_lic_exp",
+          "label": "Licence disc の期限",
+          "type": "text"
+        },
+        {
+          "key": "s_svc_due",
+          "label": "整備の期日",
+          "type": "text"
+        },
+        {
+          "key": "s_svc_km",
+          "label": "整備の期日の距離",
+          "type": "number"
+        },
+        {
+          "key": "s_odo",
+          "label": "判定に使うオドメーター",
+          "type": "number"
+        },
+        {
+          "key": "s_cof_state",
+          "label": "COF の状態",
+          "type": "text"
+        },
+        {
+          "key": "s_lic_state",
+          "label": "LICENCE の状態",
+          "type": "text"
+        },
+        {
+          "key": "s_svc_state",
+          "label": "SERVICE の状態",
+          "type": "text"
+        },
+        {
+          "key": "s_defect",
+          "label": "運行停止（不具合）",
+          "type": "text"
+        },
+        {
+          "key": "s_waiver",
+          "label": "超過の許可の終わりの日",
+          "type": "text"
+        },
+        {
+          "key": "s_reasons",
+          "label": "止めた理由",
+          "type": "text"
+        },
+        {
+          "key": "s_result",
+          "label": "配車の結果",
+          "type": "text"
+        },
+        {
+          "key": "s_reason",
+          "label": "Reason",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "key": "notice",
+      "label": "期限の知らせ",
+      "kind": "fact",
+      "fields": [
+        {
+          "key": "fleet",
+          "label": "車両番号",
+          "type": "text"
+        },
+        {
+          "key": "item",
+          "label": "項目",
+          "type": "text"
+        },
+        {
+          "key": "due_date",
+          "label": "有効の最後の日（SERVICE は期日）",
+          "type": "text"
+        },
+        {
+          "key": "due_km",
+          "label": "期日の距離",
+          "type": "text"
+        },
+        {
+          "key": "state",
+          "label": "状態",
+          "type": "text"
+        },
+        {
+          "key": "at",
+          "label": "計算した時刻",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "key": "month_close",
+      "label": "月の締め（Operations Manager）",
+      "kind": "fact",
+      "fields": [
+        {
+          "key": "month",
+          "label": "月（yyyy-MM）",
+          "type": "text"
+        },
+        {
+          "key": "at",
+          "label": "締めた時刻",
+          "type": "datetime"
+        },
+        {
+          "key": "by",
+          "label": "締めた人",
+          "type": "text"
+        },
+        {
+          "key": "missing",
+          "label": "足りないもの",
+          "type": "text"
+        }
+      ]
+    }
+  ],
+  "norms": [
+    {
+      "key": "svc_km_heavy",
+      "label": "整備の間隔 HEAVY（距離）",
+      "value": {
+        "amount": "20000",
+        "unit": "km"
+      },
+      "valid_from": "2026-12-01",
+      "version": 1
+    },
+    {
+      "key": "svc_months_heavy",
+      "label": "整備の間隔 HEAVY（月）",
+      "value": {
+        "amount": "6",
+        "unit": "month"
+      },
+      "valid_from": "2026-12-01",
+      "version": 1
+    },
+    {
+      "key": "svc_km_light",
+      "label": "整備の間隔 LIGHT（距離）",
+      "value": {
+        "amount": "15000",
+        "unit": "km"
+      },
+      "valid_from": "2026-12-01",
+      "version": 1
+    },
+    {
+      "key": "svc_months_light",
+      "label": "整備の間隔 LIGHT（月）",
+      "value": {
+        "amount": "12",
+        "unit": "month"
+      },
+      "valid_from": "2026-12-01",
+      "version": 1
+    },
+    {
+      "key": "cof_valid",
+      "label": "CoF の有効の長さ",
+      "value": {
+        "amount": "12",
+        "unit": "month"
+      },
+      "valid_from": "2026-12-01",
+      "version": 1
+    },
+    {
+      "key": "lic_grace",
+      "label": "Licence disc の猶予",
+      "value": {
+        "amount": "21",
+        "unit": "day"
+      },
+      "valid_from": "2026-12-01",
+      "version": 1
+    },
+    {
+      "key": "notice_days",
+      "label": "期限の知らせ（日数）",
+      "value": {
+        "amount": "30",
+        "unit": "day"
+      },
+      "valid_from": "2026-12-01",
+      "version": 1
+    },
+    {
+      "key": "notice_km",
+      "label": "期限の知らせ（残りの距離）",
+      "value": {
+        "amount": "2000",
+        "unit": "km"
+      },
+      "valid_from": "2026-12-01",
+      "version": 1
+    },
+    {
+      "key": "critical_items",
+      "label": "運行停止にする不具合の項目（Critical）",
+      "value": "Brakes,Steering,Tyres,Lights",
+      "valid_from": "2026-12-01",
+      "version": 1
+    },
+    {
+      "key": "quote_threshold",
+      "label": "見積りの承認の閾値（税抜き）",
+      "value": {
+        "amount": "15000.00",
+        "currency": "ZAR"
+      },
+      "valid_from": "2026-12-01",
+      "version": 1
+    },
+    {
+      "key": "invoice_tolerance",
+      "label": "請求書の許容（承認した見積りに対する割合）",
+      "value": {
+        "amount": "105",
+        "unit": "%"
+      },
+      "valid_from": "2026-12-01",
+      "version": 1
+    },
+    {
+      "key": "vat_rate",
+      "label": "VAT",
+      "value": {
+        "amount": "15",
+        "unit": "%"
+      },
+      "valid_from": "2026-12-01",
+      "version": 1
+    },
+    {
+      "key": "vat_tolerance",
+      "label": "VAT の差の許容",
+      "value": {
+        "amount": "0.01",
+        "currency": "ZAR"
+      },
+      "valid_from": "2026-12-01",
+      "version": 1
+    },
+    {
+      "key": "waiver_max",
+      "label": "超過の許可の上限（続けて）",
+      "value": {
+        "amount": "3",
+        "unit": "day"
+      },
+      "valid_from": "2026-12-01",
+      "version": 1
+    },
+    {
+      "key": "labour_rate",
+      "label": "工賃の単価（社内の時間単価）",
+      "value": {
+        "amount": "480.00",
+        "currency": "ZAR"
+      },
+      "valid_from": "2026-01-01",
+      "version": 1,
+      "valid_to": "2026-12-14"
+    },
+    {
+      "key": "labour_rate",
+      "label": "工賃の単価（社内の時間単価）",
+      "value": {
+        "amount": "520.00",
+        "currency": "ZAR"
+      },
+      "valid_from": "2026-12-15",
+      "version": 2
+    },
+    {
+      "key": "zero_zar",
+      "label": "ゼロ（空の和）",
+      "value": {
+        "amount": "0.00",
+        "currency": "ZAR"
+      },
+      "valid_from": "2026-12-01",
+      "version": 1
+    },
+    {
+      "key": "odo_lower",
+      "on": "odo",
+      "derive": "lower",
+      "version": 1,
+      "expr": "[confirmed(odo).filter(oo, oo.fleet == fleet && oo.date < date)].map(os, size(os) > 0 && os.filter(o1, !os.exists(o2, o2.date > o1.date))[0].km > km)[0]"
+    },
+    {
+      "key": "odo_check_reason",
+      "label": "確かめには理由の文が要る",
+      "on": "odo_check",
+      "refuse": true,
+      "version": 1,
+      "expr": "has(reason) && size(reason) > 0"
+    },
+    {
+      "key": "defect_severity",
+      "on": "defect",
+      "derive": "severity",
+      "version": 1,
+      "expr": "critical_items.contains(item) ? \"Critical\" : \"Minor\""
+    },
+    {
+      "key": "jobcard_defect",
+      "label": "結び付ける不具合は、その車両の報告であること",
+      "on": "jobcard",
+      "refuse": true,
+      "version": 1,
+      "expr": "!has(defect) || defect.exists(xx, xx.no == defect && xx.fleet == fleet)"
+    },
+    {
+      "key": "jc_line_fleet",
+      "on": "jc_line",
+      "derive": "fleet",
+      "version": 1,
+      "expr": "jobcard.filter(jj, jj.jc == jc)[0].fleet"
+    },
+    {
+      "key": "jc_line_rate",
+      "on": "jc_line",
+      "derive": "rate",
+      "version": 1,
+      "expr": "labour_rate"
+    },
+    {
+      "key": "jc_line_cost",
+      "on": "jc_line",
+      "derive": "cost",
+      "version": 1,
+      "expr": "kind == \"Labour\" ? round(rate * hours, 2) : amount"
+    },
+    {
+      "key": "jc_line_open",
+      "label": "締めた月の日付の行は足せない",
+      "on": "jc_line",
+      "refuse": true,
+      "version": 1,
+      "expr": "!month_close.exists(mc, mc.month == (string(work_date.getFullYear()) + \"-\" + (work_date.getMonth() < 10 ? \"0\" : \"\") + string(work_date.getMonth())))"
+    },
+    {
+      "key": "jc_line_jc",
+      "label": "行は、開いていて閉じていない作業票にだけ",
+      "on": "jc_line",
+      "refuse": true,
+      "version": 1,
+      "expr": "jobcard.exists(jj, jj.jc == jc) && !jc_close.exists(cc, cc.jc == jc)"
+    },
+    {
+      "key": "jc_close_fleet",
+      "on": "jc_close",
+      "derive": "fleet",
+      "version": 1,
+      "expr": "jobcard.filter(jj, jj.jc == jc)[0].fleet"
+    },
+    {
+      "key": "jc_close_reason",
+      "label": "作業票を閉じるには理由の文が要る",
+      "on": "jc_close",
+      "refuse": true,
+      "version": 1,
+      "expr": "has(reason) && size(reason) > 0"
+    },
+    {
+      "key": "jc_close_once",
+      "label": "作業票は開いていて、まだ閉じていないこと",
+      "on": "jc_close",
+      "refuse": true,
+      "version": 1,
+      "expr": "jobcard.exists(jj, jj.jc == jc) && !jc_close.exists(cc, cc.jc == jc)"
+    },
+    {
+      "key": "jc_close_period",
+      "label": "締めた月の日付で作業票を閉じることはできない",
+      "on": "jc_close",
+      "derive": "period",
+      "refuse": true,
+      "version": 1,
+      "expr": "[month_close.filter(mc, mc.month == (string(close_date.getFullYear()) + \"-\" + (close_date.getMonth() < 10 ? \"0\" : \"\") + string(close_date.getMonth())))].map(ms, size(ms) == 0 ? \"open\" : ms[0].month + \" は締めた月（\" + string(ms[0].at) + \"）\")[0]"
+    },
+    {
+      "key": "order_check",
+      "label": "閾値を超える見積りは、Operations Manager の承認がないと発注できない",
+      "on": "order",
+      "derive": "check",
+      "refuse": true,
+      "version": 1,
+      "expr": "[quote.filter(qq, qq.jc == jc)].map(qs, size(qs) == 0 ? \"見積りがない\" : qs[0].amount <= quote_threshold || quote_ok.exists(ok, ok.jc == jc) ? \"OK\" : \"見積り \" + string(qs[0].amount.amount) + \" ZAR が閾値 \" + string(quote_threshold.amount) + \" ZAR を超え、Operations Manager の承認がない\")[0]"
+    },
+    {
+      "key": "order_once",
+      "label": "発注は作業票ごとに一度",
+      "on": "order",
+      "refuse": true,
+      "version": 1,
+      "expr": "!order.exists(oo, oo.jc == jc)"
+    },
+    {
+      "key": "invoice_ordered",
+      "label": "請求書は発注した作業票にだけ当てる",
+      "on": "invoice",
+      "refuse": true,
+      "version": 1,
+      "expr": "order.exists(oo, oo.jc == jc)"
+    },
+    {
+      "key": "invoice_fleet",
+      "on": "invoice",
+      "derive": "fleet",
+      "version": 1,
+      "expr": "jobcard.filter(jj, jj.jc == jc)[0].fleet"
+    },
+    {
+      "key": "invoice_quote",
+      "on": "invoice",
+      "derive": "quote_amt",
+      "version": 1,
+      "expr": "quote.filter(qq, qq.jc == jc)[0].amount"
+    },
+    {
+      "key": "invoice_limit",
+      "on": "invoice",
+      "derive": "limit",
+      "version": 1,
+      "expr": "round(quote_amt * int(invoice_tolerance.amount) / 100, 2)"
+    },
+    {
+      "key": "invoice_vat_ok",
+      "on": "invoice",
+      "derive": "vat_ok",
+      "version": 1,
+      "expr": "abs((vat - round(net * int(vat_rate.amount) / 100, 2)).amount) <= vat_tolerance.amount"
+    },
+    {
+      "key": "invoice_within",
+      "on": "invoice",
+      "derive": "within",
+      "version": 1,
+      "expr": "net <= limit && vat_ok"
+    },
+    {
+      "key": "assign_cur",
+      "on": "assign",
+      "derive": "cur",
+      "version": 1,
+      "expr": "[swap.filter(sw, sw.date == date && sw.route == route)].map(ws, size(ws) == 0 ? fleet : ws.filter(w1, !ws.exists(w2, w2.at > w1.at))[0].fleet)[0]"
+    },
+    {
+      "key": "assign_s_cls",
+      "on": "assign",
+      "derive": "s_cls",
+      "version": 1,
+      "expr": "vehicle.filter(vv, vv.fleet == cur)[0].cls"
+    },
+    {
+      "key": "assign_s_cof_last",
+      "on": "assign",
+      "derive": "s_cof_last",
+      "version": 1,
+      "expr": "s_cls == \"HEAVY\" ? string(addDays(addMonths([cof.filter(cc, cc.fleet == cur && cc.result == \"Pass\" && cc.test_date <= date).map(cc, string(cc.test_date))].map(ds, ds.filter(d1, !ds.exists(d2, d2 > d1))[0])[0], int(cof_valid.amount)), -1)) : \"-\""
+    },
+    {
+      "key": "assign_s_lic_exp",
+      "on": "assign",
+      "derive": "s_lic_exp",
+      "version": 1,
+      "expr": "[licence.filter(ll, ll.fleet == cur && ll.recorded_on <= date)].map(ls, string(ls.filter(l1, !ls.exists(l2, l2.recorded_on > l1.recorded_on))[0].expiry))[0]"
+    },
+    {
+      "key": "assign_s_svc_due",
+      "on": "assign",
+      "derive": "s_svc_due",
+      "version": 1,
+      "expr": "[[[{\"d\": string(vehicle.filter(vv, vv.fleet == cur)[0].svc_date), \"k\": vehicle.filter(vv, vv.fleet == cur)[0].svc_km}] + jc_close.filter(cc, cc.fleet == cur && has(cc.odometer) && cc.close_date <= date).map(cc, {\"d\": string(cc.close_date), \"k\": cc.odometer})].map(ss, ss.filter(s1, !ss.exists(s2, s2.d > s1.d))[0])[0]].map(sv, string(addMonths(sv.d, int((s_cls == \"HEAVY\" ? svc_months_heavy : svc_months_light).amount))))[0]"
+    },
+    {
+      "key": "assign_s_svc_km",
+      "on": "assign",
+      "derive": "s_svc_km",
+      "version": 1,
+      "expr": "[[[{\"d\": string(vehicle.filter(vv, vv.fleet == cur)[0].svc_date), \"k\": vehicle.filter(vv, vv.fleet == cur)[0].svc_km}] + jc_close.filter(cc, cc.fleet == cur && has(cc.odometer) && cc.close_date <= date).map(cc, {\"d\": string(cc.close_date), \"k\": cc.odometer})].map(ss, ss.filter(s1, !ss.exists(s2, s2.d > s1.d))[0])[0]].map(sv, sv.k + int((s_cls == \"HEAVY\" ? svc_km_heavy : svc_km_light).amount))[0]"
+    },
+    {
+      "key": "assign_s_odo",
+      "on": "assign",
+      "derive": "s_odo",
+      "version": 1,
+      "expr": "[confirmed(odo).filter(oo, oo.fleet == cur && oo.date < date)].map(os, size(os) == 0 ? 0 : os.filter(o1, !os.exists(o2, o2.date > o1.date))[0].km)[0]"
+    },
+    {
+      "key": "assign_s_cof_state",
+      "on": "assign",
+      "derive": "s_cof_state",
+      "version": 1,
+      "expr": "s_cls != \"HEAVY\" ? \"-\" : s_cof_last < string(date) ? \"Expired\" : daysBetween(date, s_cof_last) <= int(notice_days.amount) ? \"Due soon\" : \"OK\""
+    },
+    {
+      "key": "assign_s_lic_state",
+      "on": "assign",
+      "derive": "s_lic_state",
+      "version": 1,
+      "expr": "string(date) <= s_lic_exp ? (daysBetween(date, s_lic_exp) <= int(notice_days.amount) ? \"Due soon\" : \"OK\") : string(date) <= string(addDays(s_lic_exp, int(lic_grace.amount))) ? \"Grace\" : \"Expired\""
+    },
+    {
+      "key": "assign_s_svc_state",
+      "on": "assign",
+      "derive": "s_svc_state",
+      "version": 1,
+      "expr": "s_svc_due < string(date) || s_odo > s_svc_km ? \"Overdue\" : daysBetween(date, s_svc_due) <= int(notice_days.amount) || s_svc_km - s_odo <= int(notice_km.amount) ? \"Due soon\" : \"OK\""
+    },
+    {
+      "key": "assign_s_defect",
+      "on": "assign",
+      "derive": "s_defect",
+      "version": 1,
+      "expr": "[defect.filter(xx, xx.fleet == cur && xx.severity == \"Critical\" && xx.reported_at < string(addDays(date, 1)) && !jc_close.exists(cc, cc.close_date <= date && jobcard.exists(jj, jj.jc == cc.jc && jj.defect == xx.no)))].map(xs, size(xs) == 0 ? \"-\" : \"DEFECT \" + xs[0].no + \" \" + xs[0].item)[0]"
+    },
+    {
+      "key": "assign_s_waiver",
+      "on": "assign",
+      "derive": "s_waiver",
+      "version": 1,
+      "expr": "[waiver.filter(ww, ww.fleet == cur && ww.from <= date && date <= ww.to)].map(ws, size(ws) == 0 ? \"-\" : string(ws[0].to))[0]"
+    },
+    {
+      "key": "assign_s_reasons",
+      "on": "assign",
+      "derive": "s_reasons",
+      "version": 1,
+      "expr": "[[s_cof_state == \"Expired\" ? \"COF expired \" + s_cof_last : \"-\", s_lic_state == \"Expired\" ? \"LICENCE expired \" + s_lic_exp : \"-\", s_defect, s_svc_state == \"Overdue\" && s_waiver == \"-\" ? \"SERVICE overdue\" : \"-\"].filter(p, p != \"-\")].map(qs, size(qs) == 0 ? \"-\" : size(qs) == 1 ? qs[0] : size(qs) == 2 ? qs[0] + \"; \" + qs[1] : size(qs) == 3 ? qs[0] + \"; \" + qs[1] + \"; \" + qs[2] : qs[0] + \"; \" + qs[1] + \"; \" + qs[2] + \"; \" + qs[3])[0]"
+    },
+    {
+      "key": "assign_s_result",
+      "on": "assign",
+      "derive": "s_result",
+      "version": 1,
+      "expr": "s_reasons != \"-\" ? \"Blocked\" : s_lic_state == \"Grace\" ? \"Grace\" : s_svc_state == \"Overdue\" ? \"Waiver\" : \"OK\""
+    },
+    {
+      "key": "assign_s_reason",
+      "on": "assign",
+      "derive": "s_reason",
+      "version": 1,
+      "expr": "s_result == \"Blocked\" ? s_reasons : s_result == \"Grace\" ? \"LICENCE grace until \" + string(addDays(s_lic_exp, int(lic_grace.amount))) : s_result == \"Waiver\" ? \"SERVICE overdue; waiver until \" + s_waiver : \"-\""
+    },
+    {
+      "key": "swap_s_cls",
+      "on": "swap",
+      "derive": "s_cls",
+      "version": 1,
+      "expr": "vehicle.filter(vv, vv.fleet == fleet)[0].cls"
+    },
+    {
+      "key": "swap_s_cof_last",
+      "on": "swap",
+      "derive": "s_cof_last",
+      "version": 1,
+      "expr": "s_cls == \"HEAVY\" ? string(addDays(addMonths([cof.filter(cc, cc.fleet == fleet && cc.result == \"Pass\" && cc.test_date <= date).map(cc, string(cc.test_date))].map(ds, ds.filter(d1, !ds.exists(d2, d2 > d1))[0])[0], int(cof_valid.amount)), -1)) : \"-\""
+    },
+    {
+      "key": "swap_s_lic_exp",
+      "on": "swap",
+      "derive": "s_lic_exp",
+      "version": 1,
+      "expr": "[licence.filter(ll, ll.fleet == fleet && ll.recorded_on <= date)].map(ls, string(ls.filter(l1, !ls.exists(l2, l2.recorded_on > l1.recorded_on))[0].expiry))[0]"
+    },
+    {
+      "key": "swap_s_svc_due",
+      "on": "swap",
+      "derive": "s_svc_due",
+      "version": 1,
+      "expr": "[[[{\"d\": string(vehicle.filter(vv, vv.fleet == fleet)[0].svc_date), \"k\": vehicle.filter(vv, vv.fleet == fleet)[0].svc_km}] + jc_close.filter(cc, cc.fleet == fleet && has(cc.odometer) && cc.close_date <= date).map(cc, {\"d\": string(cc.close_date), \"k\": cc.odometer})].map(ss, ss.filter(s1, !ss.exists(s2, s2.d > s1.d))[0])[0]].map(sv, string(addMonths(sv.d, int((s_cls == \"HEAVY\" ? svc_months_heavy : svc_months_light).amount))))[0]"
+    },
+    {
+      "key": "swap_s_svc_km",
+      "on": "swap",
+      "derive": "s_svc_km",
+      "version": 1,
+      "expr": "[[[{\"d\": string(vehicle.filter(vv, vv.fleet == fleet)[0].svc_date), \"k\": vehicle.filter(vv, vv.fleet == fleet)[0].svc_km}] + jc_close.filter(cc, cc.fleet == fleet && has(cc.odometer) && cc.close_date <= date).map(cc, {\"d\": string(cc.close_date), \"k\": cc.odometer})].map(ss, ss.filter(s1, !ss.exists(s2, s2.d > s1.d))[0])[0]].map(sv, sv.k + int((s_cls == \"HEAVY\" ? svc_km_heavy : svc_km_light).amount))[0]"
+    },
+    {
+      "key": "swap_s_odo",
+      "on": "swap",
+      "derive": "s_odo",
+      "version": 1,
+      "expr": "[confirmed(odo).filter(oo, oo.fleet == fleet && oo.date < date)].map(os, size(os) == 0 ? 0 : os.filter(o1, !os.exists(o2, o2.date > o1.date))[0].km)[0]"
+    },
+    {
+      "key": "swap_s_cof_state",
+      "on": "swap",
+      "derive": "s_cof_state",
+      "version": 1,
+      "expr": "s_cls != \"HEAVY\" ? \"-\" : s_cof_last < string(date) ? \"Expired\" : daysBetween(date, s_cof_last) <= int(notice_days.amount) ? \"Due soon\" : \"OK\""
+    },
+    {
+      "key": "swap_s_lic_state",
+      "on": "swap",
+      "derive": "s_lic_state",
+      "version": 1,
+      "expr": "string(date) <= s_lic_exp ? (daysBetween(date, s_lic_exp) <= int(notice_days.amount) ? \"Due soon\" : \"OK\") : string(date) <= string(addDays(s_lic_exp, int(lic_grace.amount))) ? \"Grace\" : \"Expired\""
+    },
+    {
+      "key": "swap_s_svc_state",
+      "on": "swap",
+      "derive": "s_svc_state",
+      "version": 1,
+      "expr": "s_svc_due < string(date) || s_odo > s_svc_km ? \"Overdue\" : daysBetween(date, s_svc_due) <= int(notice_days.amount) || s_svc_km - s_odo <= int(notice_km.amount) ? \"Due soon\" : \"OK\""
+    },
+    {
+      "key": "swap_s_defect",
+      "on": "swap",
+      "derive": "s_defect",
+      "version": 1,
+      "expr": "[defect.filter(xx, xx.fleet == fleet && xx.severity == \"Critical\" && xx.reported_at < string(addDays(date, 1)) && !jc_close.exists(cc, cc.close_date <= date && jobcard.exists(jj, jj.jc == cc.jc && jj.defect == xx.no)))].map(xs, size(xs) == 0 ? \"-\" : \"DEFECT \" + xs[0].no + \" \" + xs[0].item)[0]"
+    },
+    {
+      "key": "swap_s_waiver",
+      "on": "swap",
+      "derive": "s_waiver",
+      "version": 1,
+      "expr": "[waiver.filter(ww, ww.fleet == fleet && ww.from <= date && date <= ww.to)].map(ws, size(ws) == 0 ? \"-\" : string(ws[0].to))[0]"
+    },
+    {
+      "key": "swap_s_reasons",
+      "on": "swap",
+      "derive": "s_reasons",
+      "version": 1,
+      "expr": "[[s_cof_state == \"Expired\" ? \"COF expired \" + s_cof_last : \"-\", s_lic_state == \"Expired\" ? \"LICENCE expired \" + s_lic_exp : \"-\", s_defect, s_svc_state == \"Overdue\" && s_waiver == \"-\" ? \"SERVICE overdue\" : \"-\"].filter(p, p != \"-\")].map(qs, size(qs) == 0 ? \"-\" : size(qs) == 1 ? qs[0] : size(qs) == 2 ? qs[0] + \"; \" + qs[1] : size(qs) == 3 ? qs[0] + \"; \" + qs[1] + \"; \" + qs[2] : qs[0] + \"; \" + qs[1] + \"; \" + qs[2] + \"; \" + qs[3])[0]"
+    },
+    {
+      "key": "swap_s_result",
+      "on": "swap",
+      "derive": "s_result",
+      "version": 1,
+      "expr": "s_reasons != \"-\" ? \"Blocked\" : s_lic_state == \"Grace\" ? \"Grace\" : s_svc_state == \"Overdue\" ? \"Waiver\" : \"OK\""
+    },
+    {
+      "key": "swap_s_reason",
+      "on": "swap",
+      "derive": "s_reason",
+      "version": 1,
+      "expr": "s_result == \"Blocked\" ? s_reasons : s_result == \"Grace\" ? \"LICENCE grace until \" + string(addDays(s_lic_exp, int(lic_grace.amount))) : s_result == \"Waiver\" ? \"SERVICE overdue; waiver until \" + s_waiver : \"-\""
+    },
+    {
+      "key": "swap_ok",
+      "label": "止める理由（切れた証明・運行停止・許可のない整備の超過）のある車両には差し替えられない",
+      "on": "swap",
+      "derive": "ok",
+      "refuse": true,
+      "version": 1,
+      "expr": "s_reasons == \"-\" ? \"OK\" : s_reasons"
+    },
+    {
+      "key": "swap_assign",
+      "label": "差し替えは、その日のルートの割り当てにだけ",
+      "on": "swap",
+      "refuse": true,
+      "version": 1,
+      "expr": "assign.exists(aa, aa.date == date && aa.route == route)"
+    },
+    {
+      "key": "waiver_item",
+      "label": "超過の許可は SERVICE にだけ出せる（COF・LICENCE・運行停止には出せない）",
+      "on": "waiver",
+      "refuse": true,
+      "version": 1,
+      "expr": "item == \"SERVICE\""
+    },
+    {
+      "key": "waiver_days",
+      "label": "超過の許可は続けて 3 日まで",
+      "on": "waiver",
+      "refuse": true,
+      "version": 1,
+      "expr": "from <= to && daysBetween(from, to) + 1 <= int(waiver_max.amount)"
+    },
+    {
+      "key": "waiver_reason",
+      "label": "超過の許可には理由の文が要る",
+      "on": "waiver",
+      "refuse": true,
+      "version": 1,
+      "expr": "has(reason) && size(reason) > 0"
+    },
+    {
+      "key": "waiver_s_cls",
+      "on": "waiver",
+      "derive": "s_cls",
+      "version": 1,
+      "expr": "vehicle.filter(vv, vv.fleet == fleet)[0].cls"
+    },
+    {
+      "key": "waiver_s_cof_last",
+      "on": "waiver",
+      "derive": "s_cof_last",
+      "version": 1,
+      "expr": "s_cls == \"HEAVY\" ? string(addDays(addMonths([cof.filter(cc, cc.fleet == fleet && cc.result == \"Pass\" && cc.test_date <= from).map(cc, string(cc.test_date))].map(ds, ds.filter(d1, !ds.exists(d2, d2 > d1))[0])[0], int(cof_valid.amount)), -1)) : \"-\""
+    },
+    {
+      "key": "waiver_s_lic_exp",
+      "on": "waiver",
+      "derive": "s_lic_exp",
+      "version": 1,
+      "expr": "[licence.filter(ll, ll.fleet == fleet && ll.recorded_on <= from)].map(ls, string(ls.filter(l1, !ls.exists(l2, l2.recorded_on > l1.recorded_on))[0].expiry))[0]"
+    },
+    {
+      "key": "waiver_s_svc_due",
+      "on": "waiver",
+      "derive": "s_svc_due",
+      "version": 1,
+      "expr": "[[[{\"d\": string(vehicle.filter(vv, vv.fleet == fleet)[0].svc_date), \"k\": vehicle.filter(vv, vv.fleet == fleet)[0].svc_km}] + jc_close.filter(cc, cc.fleet == fleet && has(cc.odometer) && cc.close_date <= from).map(cc, {\"d\": string(cc.close_date), \"k\": cc.odometer})].map(ss, ss.filter(s1, !ss.exists(s2, s2.d > s1.d))[0])[0]].map(sv, string(addMonths(sv.d, int((s_cls == \"HEAVY\" ? svc_months_heavy : svc_months_light).amount))))[0]"
+    },
+    {
+      "key": "waiver_s_svc_km",
+      "on": "waiver",
+      "derive": "s_svc_km",
+      "version": 1,
+      "expr": "[[[{\"d\": string(vehicle.filter(vv, vv.fleet == fleet)[0].svc_date), \"k\": vehicle.filter(vv, vv.fleet == fleet)[0].svc_km}] + jc_close.filter(cc, cc.fleet == fleet && has(cc.odometer) && cc.close_date <= from).map(cc, {\"d\": string(cc.close_date), \"k\": cc.odometer})].map(ss, ss.filter(s1, !ss.exists(s2, s2.d > s1.d))[0])[0]].map(sv, sv.k + int((s_cls == \"HEAVY\" ? svc_km_heavy : svc_km_light).amount))[0]"
+    },
+    {
+      "key": "waiver_s_odo",
+      "on": "waiver",
+      "derive": "s_odo",
+      "version": 1,
+      "expr": "[confirmed(odo).filter(oo, oo.fleet == fleet && oo.date < from)].map(os, size(os) == 0 ? 0 : os.filter(o1, !os.exists(o2, o2.date > o1.date))[0].km)[0]"
+    },
+    {
+      "key": "waiver_s_cof_state",
+      "on": "waiver",
+      "derive": "s_cof_state",
+      "version": 1,
+      "expr": "s_cls != \"HEAVY\" ? \"-\" : s_cof_last < string(from) ? \"Expired\" : daysBetween(from, s_cof_last) <= int(notice_days.amount) ? \"Due soon\" : \"OK\""
+    },
+    {
+      "key": "waiver_s_lic_state",
+      "on": "waiver",
+      "derive": "s_lic_state",
+      "version": 1,
+      "expr": "string(from) <= s_lic_exp ? (daysBetween(from, s_lic_exp) <= int(notice_days.amount) ? \"Due soon\" : \"OK\") : string(from) <= string(addDays(s_lic_exp, int(lic_grace.amount))) ? \"Grace\" : \"Expired\""
+    },
+    {
+      "key": "waiver_s_svc_state",
+      "on": "waiver",
+      "derive": "s_svc_state",
+      "version": 1,
+      "expr": "s_svc_due < string(from) || s_odo > s_svc_km ? \"Overdue\" : daysBetween(from, s_svc_due) <= int(notice_days.amount) || s_svc_km - s_odo <= int(notice_km.amount) ? \"Due soon\" : \"OK\""
+    },
+    {
+      "key": "waiver_s_defect",
+      "on": "waiver",
+      "derive": "s_defect",
+      "version": 1,
+      "expr": "[defect.filter(xx, xx.fleet == fleet && xx.severity == \"Critical\" && xx.reported_at < string(addDays(from, 1)) && !jc_close.exists(cc, cc.close_date <= from && jobcard.exists(jj, jj.jc == cc.jc && jj.defect == xx.no)))].map(xs, size(xs) == 0 ? \"-\" : \"DEFECT \" + xs[0].no + \" \" + xs[0].item)[0]"
+    },
+    {
+      "key": "waiver_s_waiver",
+      "on": "waiver",
+      "derive": "s_waiver",
+      "version": 1,
+      "expr": "[waiver.filter(ww, ww.fleet == fleet && ww.from <= from && from <= ww.to)].map(ws, size(ws) == 0 ? \"-\" : string(ws[0].to))[0]"
+    },
+    {
+      "key": "waiver_s_reasons",
+      "on": "waiver",
+      "derive": "s_reasons",
+      "version": 1,
+      "expr": "[[s_cof_state == \"Expired\" ? \"COF expired \" + s_cof_last : \"-\", s_lic_state == \"Expired\" ? \"LICENCE expired \" + s_lic_exp : \"-\", s_defect, s_svc_state == \"Overdue\" && s_waiver == \"-\" ? \"SERVICE overdue\" : \"-\"].filter(p, p != \"-\")].map(qs, size(qs) == 0 ? \"-\" : size(qs) == 1 ? qs[0] : size(qs) == 2 ? qs[0] + \"; \" + qs[1] : size(qs) == 3 ? qs[0] + \"; \" + qs[1] + \"; \" + qs[2] : qs[0] + \"; \" + qs[1] + \"; \" + qs[2] + \"; \" + qs[3])[0]"
+    },
+    {
+      "key": "waiver_s_result",
+      "on": "waiver",
+      "derive": "s_result",
+      "version": 1,
+      "expr": "s_reasons != \"-\" ? \"Blocked\" : s_lic_state == \"Grace\" ? \"Grace\" : s_svc_state == \"Overdue\" ? \"Waiver\" : \"OK\""
+    },
+    {
+      "key": "waiver_s_reason",
+      "on": "waiver",
+      "derive": "s_reason",
+      "version": 1,
+      "expr": "s_result == \"Blocked\" ? s_reasons : s_result == \"Grace\" ? \"LICENCE grace until \" + string(addDays(s_lic_exp, int(lic_grace.amount))) : s_result == \"Waiver\" ? \"SERVICE overdue; waiver until \" + s_waiver : \"-\""
+    },
+    {
+      "key": "waiver_overdue",
+      "label": "超過の許可は、始めの日に SERVICE が Overdue の車両にだけ",
+      "on": "waiver",
+      "refuse": true,
+      "version": 1,
+      "expr": "s_svc_state == \"Overdue\""
+    },
+    {
+      "key": "waiver_due",
+      "on": "waiver",
+      "derive": "due_key",
+      "version": 1,
+      "expr": "s_svc_due + \"/\" + string(s_svc_km)"
+    },
+    {
+      "key": "waiver_once",
+      "label": "同じ期日の整備に出せる許可は 1 回",
+      "on": "waiver",
+      "refuse": true,
+      "version": 1,
+      "expr": "!waiver.exists(ww, ww.fleet == fleet && ww.due_key == due_key)"
+    },
+    {
+      "key": "month_close_missing",
+      "label": "確かめを待つオドメーターの値と、判断を待つ請求書がある月は締められない",
+      "on": "month_close",
+      "derive": "missing",
+      "refuse": true,
+      "version": 1,
+      "expr": "[odo.filter(oo, (string(oo.date.getFullYear()) + \"-\" + (oo.date.getMonth() < 10 ? \"0\" : \"\") + string(oo.date.getMonth())) == month && !confirmed(odo).exists(c1, c1.fleet == oo.fleet && c1.date == oo.date) && !odo_check.exists(k1, k1.fleet == oo.fleet && k1.date == oo.date)).map(oo, oo.fleet + \" \" + string(oo.date) + \" のオドメーター \" + string(oo.km) + \"（確かめ待ち）\") + invoice.filter(iv, !iv.within && !invoice_decision.exists(dd, dd.invoice_no == iv.invoice_no) && (string(iv.received.getFullYear()) + \"-\" + (iv.received.getMonth() < 10 ? \"0\" : \"\") + string(iv.received.getMonth())) == month).map(iv, iv.invoice_no + \"（判断待ち）\")].map(ms, size(ms) == 0 ? \"なし\" : size(ms) == 1 ? ms[0] : ms[0] + \"; \" + ms[1])[0]"
+    },
+    {
+      "key": "month_close_once",
+      "label": "月は一度だけ締める",
+      "on": "month_close",
+      "refuse": true,
+      "version": 1,
+      "expr": "!month_close.exists(mc, mc.month == month)"
+    }
+  ],
+  "intakes": [
+    {
+      "key": "register",
+      "label": "車両の台帳（Fleet Controller の CSV）",
+      "type": "vehicle",
+      "columns": {
+        "fleet": "Fleet No",
+        "reg": "Registration",
+        "cls": "Class",
+        "gvm": "GVM",
+        "svc_date": "Last Service Date",
+        "svc_km": "Last Service Odometer"
+      },
+      "row_key": [
+        "fleet"
+      ]
+    },
+    {
+      "key": "register_checks",
+      "label": "点検の項目（Clay が台帳の種類から行にする）",
+      "type": "check",
+      "columns": {
+        "fleet": "Fleet No",
+        "item": "Item"
+      },
+      "row_key": [
+        "fleet",
+        "item"
+      ]
+    },
+    {
+      "key": "register_cof",
+      "label": "台帳の CoF の検査（Clay が台帳の列から行にする。HEAVY だけ）",
+      "type": "cof",
+      "columns": {
+        "fleet": "Fleet No",
+        "test_date": "CoF Test Date",
+        "result": "Result"
+      },
+      "row_key": [
+        "fleet",
+        "test_date"
+      ],
+      "occurred": "test_date"
+    },
+    {
+      "key": "register_licence",
+      "label": "台帳の Licence disc（Clay が台帳の列から行にする）",
+      "type": "licence",
+      "columns": {
+        "fleet": "Fleet No",
+        "expiry": "Licence Expiry",
+        "recorded_on": "Recorded On"
+      },
+      "row_key": [
+        "fleet",
+        "expiry"
+      ],
+      "occurred": "recorded_on"
+    },
+    {
+      "key": "telematics",
+      "label": "テレマティクスのオドメーター（CSV）",
+      "type": "odo",
+      "columns": {
+        "date": "Date",
+        "fleet": "Fleet No",
+        "km": "Odometer"
+      },
+      "row_key": [
+        "fleet",
+        "date"
+      ],
+      "occurred": "date"
+    },
+    {
+      "key": "defects",
+      "label": "点検のアプリの不具合の報告",
+      "type": "defect",
+      "columns": {
+        "no": "Report No",
+        "reported_at": "Reported At",
+        "fleet": "Fleet No",
+        "driver": "Driver No",
+        "item": "Item",
+        "text": "Description"
+      },
+      "row_key": [
+        "no"
+      ],
+      "occurred": "reported_at"
+    },
+    {
+      "key": "tms",
+      "label": "TMS の割り当て（CSV）",
+      "type": "assign",
+      "columns": {
+        "date": "Date",
+        "route": "Route",
+        "fleet": "Fleet No",
+        "driver": "Driver No"
+      },
+      "row_key": [
+        "date",
+        "route"
+      ],
+      "occurred": "date"
+    },
+    {
+      "key": "invoice_pdf",
+      "label": "外の整備会社の請求書（PDF。Clay が読む）",
+      "reads": "file",
+      "type": "invoice",
+      "currency": "ZAR",
+      "columns": {
+        "invoice_no": "Invoice No",
+        "jc": "Your Ref / Job Card",
+        "work": "Description",
+        "net": "Subtotal (excl. VAT)",
+        "vat": "VAT 15%",
+        "total": "Total (incl. VAT)",
+        "received": "Received"
+      }
+    },
+    {
+      "key": "notices",
+      "label": "期限の知らせ（Clay が点検の予定から。同じ鍵は一度）",
+      "type": "notice",
+      "columns": {
+        "fleet": "Fleet No",
+        "item": "Item",
+        "due_date": "Due Date",
+        "due_km": "Due Km",
+        "state": "State",
+        "at": "At"
+      },
+      "row_key": [
+        "fleet",
+        "item",
+        "due_date",
+        "due_km",
+        "state"
+      ]
+    }
+  ],
+  "approvals": [
+    {
+      "key": "vehicle_confirm",
+      "label": "車両の台帳",
+      "type": "vehicle",
+      "steps": [
+        {
+          "label": "Fleet Controller",
+          "role": "member"
+        }
+      ]
+    },
+    {
+      "key": "person_confirm",
+      "label": "人",
+      "type": "person",
+      "steps": [
+        {
+          "label": "Operations Manager",
+          "role": "owner"
+        }
+      ]
+    },
+    {
+      "key": "check_confirm",
+      "label": "点検の項目",
+      "type": "check",
+      "steps": [
+        {
+          "label": "台帳から（Clay の規程）",
+          "role": "member",
+          "ai": true
+        }
+      ]
+    },
+    {
+      "key": "cof_confirm",
+      "label": "CoF の結果",
+      "type": "cof",
+      "steps": [
+        {
+          "label": "Fleet Controller",
+          "role": "member"
+        }
+      ]
+    },
+    {
+      "key": "licence_confirm",
+      "label": "Licence disc",
+      "type": "licence",
+      "steps": [
+        {
+          "label": "Fleet Controller",
+          "role": "member"
+        }
+      ]
+    },
+    {
+      "key": "odo_confirm",
+      "label": "オドメーター",
+      "type": "odo",
+      "steps": [
+        {
+          "label": "取り込み（Clay の規程）",
+          "role": "member",
+          "ai": true,
+          "when": "!lower"
+        },
+        {
+          "label": "Fleet Controller の確かめ",
+          "role": "member",
+          "when": "lower"
+        }
+      ]
+    },
+    {
+      "key": "odo_check_confirm",
+      "label": "オドメーターの確かめ",
+      "type": "odo_check",
+      "steps": [
+        {
+          "label": "Fleet Controller",
+          "role": "member"
+        }
+      ]
+    },
+    {
+      "key": "defect_confirm",
+      "label": "不具合の報告",
+      "type": "defect",
+      "steps": [
+        {
+          "label": "取り込み（Clay の規程）",
+          "role": "member",
+          "ai": true
+        }
+      ]
+    },
+    {
+      "key": "jobcard_confirm",
+      "label": "作業票",
+      "type": "jobcard",
+      "steps": [
+        {
+          "label": "Workshop Foreman",
+          "role": "member"
+        }
+      ]
+    },
+    {
+      "key": "jc_line_confirm",
+      "label": "作業票の行",
+      "type": "jc_line",
+      "steps": [
+        {
+          "label": "Workshop Foreman",
+          "role": "member"
+        }
+      ]
+    },
+    {
+      "key": "jc_close_confirm",
+      "label": "作業票を閉じる（運行停止の解除）",
+      "type": "jc_close",
+      "steps": [
+        {
+          "label": "Workshop Foreman",
+          "role": "member"
+        }
+      ]
+    },
+    {
+      "key": "quote_confirm",
+      "label": "見積り",
+      "type": "quote",
+      "steps": [
+        {
+          "label": "Workshop Foreman",
+          "role": "member"
+        }
+      ]
+    },
+    {
+      "key": "quote_ok_confirm",
+      "label": "見積りの承認",
+      "type": "quote_ok",
+      "steps": [
+        {
+          "label": "Operations Manager",
+          "role": "owner"
+        }
+      ]
+    },
+    {
+      "key": "order_confirm",
+      "label": "発注",
+      "type": "order",
+      "steps": [
+        {
+          "label": "Workshop Foreman",
+          "role": "member"
+        }
+      ]
+    },
+    {
+      "key": "invoice_confirm",
+      "label": "請求書",
+      "type": "invoice",
+      "steps": [
+        {
+          "label": "照合（Clay の規程）",
+          "role": "member",
+          "ai": true,
+          "when": "within"
+        },
+        {
+          "label": "Operations Manager の判断",
+          "role": "owner",
+          "when": "!within"
+        }
+      ]
+    },
+    {
+      "key": "invoice_decision_confirm",
+      "label": "請求書の判断",
+      "type": "invoice_decision",
+      "steps": [
+        {
+          "label": "Operations Manager",
+          "role": "owner"
+        }
+      ]
+    },
+    {
+      "key": "assign_confirm",
+      "label": "TMS の割り当て",
+      "type": "assign",
+      "steps": [
+        {
+          "label": "取り込み（Clay の規程）",
+          "role": "member",
+          "ai": true
+        }
+      ]
+    },
+    {
+      "key": "swap_confirm",
+      "label": "差し替え",
+      "type": "swap",
+      "steps": [
+        {
+          "label": "Dispatcher",
+          "role": "member"
+        }
+      ]
+    },
+    {
+      "key": "waiver_confirm",
+      "label": "超過の許可",
+      "type": "waiver",
+      "steps": [
+        {
+          "label": "Operations Manager",
+          "role": "owner"
+        }
+      ]
+    },
+    {
+      "key": "notice_confirm",
+      "label": "期限の知らせ",
+      "type": "notice",
+      "steps": [
+        {
+          "label": "Fleet Controller",
+          "role": "member"
+        }
+      ]
+    },
+    {
+      "key": "month_close_confirm",
+      "label": "月の締め",
+      "type": "month_close",
+      "steps": [
+        {
+          "label": "Operations Manager",
+          "role": "owner"
+        }
+      ]
+    }
+  ],
+  "norm_approvals": [
+    {
+      "key": "labour_rate_version",
+      "label": "工賃の単価の新しい版（経理が出し、Operations Manager が承認）",
+      "norm": "labour_rate",
+      "steps": [
+        {
+          "label": "Operations Manager",
+          "role": "owner",
+          "not_by": [
+            "claimant"
+          ]
+        }
+      ]
+    }
+  ],
+  "matches": [],
+  "allocations": [],
+  "closings": [],
+  "subjects": [
+    {
+      "key": "fleet",
+      "label": "車両（台帳・CoF・Licence disc・オドメーター・不具合・作業票）",
+      "type": "vehicle",
+      "by": [
+        "fleet"
+      ],
+      "related": [
+        {
+          "type": "cof",
+          "on": {
+            "fleet": "fleet"
+          }
+        },
+        {
+          "type": "licence",
+          "on": {
+            "fleet": "fleet"
+          }
+        },
+        {
+          "type": "odo",
+          "on": {
+            "fleet": "fleet"
+          }
+        },
+        {
+          "type": "odo_check",
+          "on": {
+            "fleet": "fleet"
+          }
+        },
+        {
+          "type": "defect",
+          "on": {
+            "fleet": "fleet"
+          }
+        },
+        {
+          "type": "jobcard",
+          "on": {
+            "fleet": "fleet"
+          }
+        },
+        {
+          "type": "jc_line",
+          "of": "jobcard",
+          "on": {
+            "jc": "jc"
+          }
+        },
+        {
+          "type": "jc_close",
+          "on": {
+            "fleet": "fleet"
+          }
+        }
+      ]
+    },
+    {
+      "key": "route_day",
+      "label": "日付とルート（割り当てと差し替え）",
+      "type": "assign",
+      "by": [
+        "date",
+        "route"
+      ],
+      "related": [
+        {
+          "type": "swap",
+          "on": {
+            "date": "date",
+            "route": "route"
+          }
+        }
+      ]
+    },
+    {
+      "key": "job",
+      "label": "作業票（行・見積り・承認・発注・請求書・閉じた記録）",
+      "type": "jobcard",
+      "by": [
+        "jc"
+      ],
+      "related": [
+        {
+          "type": "jc_line",
+          "on": {
+            "jc": "jc"
+          }
+        },
+        {
+          "type": "quote",
+          "on": {
+            "jc": "jc"
+          }
+        },
+        {
+          "type": "quote_ok",
+          "on": {
+            "jc": "jc"
+          }
+        },
+        {
+          "type": "order",
+          "on": {
+            "jc": "jc"
+          }
+        },
+        {
+          "type": "invoice",
+          "on": {
+            "jc": "jc"
+          }
+        },
+        {
+          "type": "jc_close",
+          "on": {
+            "jc": "jc"
+          }
+        }
+      ]
+    }
+  ],
+  "views": [
+    {
+      "key": "plan",
+      "label": "点検の予定（見る日の時点。状態が OK でない項目）",
+      "type": "check",
+      "where": "(item == \"SERVICE\" ? [[[[[{\"d\": string(vehicle.filter(vv, vv.fleet == fleet)[0].svc_date), \"k\": vehicle.filter(vv, vv.fleet == fleet)[0].svc_km}] + jc_close.filter(cc, cc.fleet == fleet && has(cc.odometer) && cc.close_date <= as_of).map(cc, {\"d\": string(cc.close_date), \"k\": cc.odometer})].map(ss, ss.filter(s1, !ss.exists(s2, s2.d > s1.d))[0])[0]].map(sv, string(addMonths(sv.d, int((vehicle.filter(vv, vv.fleet == fleet)[0].cls == \"HEAVY\" ? svc_months_heavy : svc_months_light).amount))))[0], string([[[{\"d\": string(vehicle.filter(vv, vv.fleet == fleet)[0].svc_date), \"k\": vehicle.filter(vv, vv.fleet == fleet)[0].svc_km}] + jc_close.filter(cc, cc.fleet == fleet && has(cc.odometer) && cc.close_date <= as_of).map(cc, {\"d\": string(cc.close_date), \"k\": cc.odometer})].map(ss, ss.filter(s1, !ss.exists(s2, s2.d > s1.d))[0])[0]].map(sv, sv.k + int((vehicle.filter(vv, vv.fleet == fleet)[0].cls == \"HEAVY\" ? svc_km_heavy : svc_km_light).amount))[0]), string([confirmed(odo).filter(oo, oo.fleet == fleet && oo.date < as_of)].map(os, size(os) == 0 ? 0 : os.filter(o1, !os.exists(o2, o2.date > o1.date))[0].km)[0])]].map(x, x[0] < as_of || int(x[2]) > int(x[1]) ? \"Overdue\" : daysBetween(as_of, x[0]) <= int(notice_days.amount) || int(x[1]) - int(x[2]) <= int(notice_km.amount) ? \"Due soon\" : \"OK\")[0] : item == \"COF\" ? [string(addDays(addMonths([cof.filter(cc, cc.fleet == fleet && cc.result == \"Pass\" && cc.test_date <= as_of).map(cc, string(cc.test_date))].map(ds, ds.filter(d1, !ds.exists(d2, d2 > d1))[0])[0], int(cof_valid.amount)), -1))].map(c, c < as_of ? \"Expired\" : daysBetween(as_of, c) <= int(notice_days.amount) ? \"Due soon\" : \"OK\")[0] : [[licence.filter(ll, ll.fleet == fleet && ll.recorded_on <= as_of)].map(ls, string(ls.filter(l1, !ls.exists(l2, l2.recorded_on > l1.recorded_on))[0].expiry))[0]].map(e, as_of <= e ? (daysBetween(as_of, e) <= int(notice_days.amount) ? \"Due soon\" : \"OK\") : as_of <= string(addDays(e, int(lic_grace.amount))) ? \"Grace\" : \"Expired\")[0]) != \"OK\"",
+      "columns": {
+        "Fleet_No": "fleet",
+        "Registration": "vehicle.filter(vv, vv.fleet == fleet)[0].reg",
+        "Class": "vehicle.filter(vv, vv.fleet == fleet)[0].cls",
+        "Item": "item",
+        "Due_Date": "item == \"SERVICE\" ? [[[{\"d\": string(vehicle.filter(vv, vv.fleet == fleet)[0].svc_date), \"k\": vehicle.filter(vv, vv.fleet == fleet)[0].svc_km}] + jc_close.filter(cc, cc.fleet == fleet && has(cc.odometer) && cc.close_date <= as_of).map(cc, {\"d\": string(cc.close_date), \"k\": cc.odometer})].map(ss, ss.filter(s1, !ss.exists(s2, s2.d > s1.d))[0])[0]].map(sv, string(addMonths(sv.d, int((vehicle.filter(vv, vv.fleet == fleet)[0].cls == \"HEAVY\" ? svc_months_heavy : svc_months_light).amount))))[0] : item == \"COF\" ? string(addDays(addMonths([cof.filter(cc, cc.fleet == fleet && cc.result == \"Pass\" && cc.test_date <= as_of).map(cc, string(cc.test_date))].map(ds, ds.filter(d1, !ds.exists(d2, d2 > d1))[0])[0], int(cof_valid.amount)), -1)) : [licence.filter(ll, ll.fleet == fleet && ll.recorded_on <= as_of)].map(ls, string(ls.filter(l1, !ls.exists(l2, l2.recorded_on > l1.recorded_on))[0].expiry))[0]",
+        "Days_Left": "string(daysBetween(as_of, item == \"SERVICE\" ? [[[{\"d\": string(vehicle.filter(vv, vv.fleet == fleet)[0].svc_date), \"k\": vehicle.filter(vv, vv.fleet == fleet)[0].svc_km}] + jc_close.filter(cc, cc.fleet == fleet && has(cc.odometer) && cc.close_date <= as_of).map(cc, {\"d\": string(cc.close_date), \"k\": cc.odometer})].map(ss, ss.filter(s1, !ss.exists(s2, s2.d > s1.d))[0])[0]].map(sv, string(addMonths(sv.d, int((vehicle.filter(vv, vv.fleet == fleet)[0].cls == \"HEAVY\" ? svc_months_heavy : svc_months_light).amount))))[0] : item == \"COF\" ? string(addDays(addMonths([cof.filter(cc, cc.fleet == fleet && cc.result == \"Pass\" && cc.test_date <= as_of).map(cc, string(cc.test_date))].map(ds, ds.filter(d1, !ds.exists(d2, d2 > d1))[0])[0], int(cof_valid.amount)), -1)) : [licence.filter(ll, ll.fleet == fleet && ll.recorded_on <= as_of)].map(ls, string(ls.filter(l1, !ls.exists(l2, l2.recorded_on > l1.recorded_on))[0].expiry))[0]))",
+        "Due_Km": "item == \"SERVICE\" ? string([[[{\"d\": string(vehicle.filter(vv, vv.fleet == fleet)[0].svc_date), \"k\": vehicle.filter(vv, vv.fleet == fleet)[0].svc_km}] + jc_close.filter(cc, cc.fleet == fleet && has(cc.odometer) && cc.close_date <= as_of).map(cc, {\"d\": string(cc.close_date), \"k\": cc.odometer})].map(ss, ss.filter(s1, !ss.exists(s2, s2.d > s1.d))[0])[0]].map(sv, sv.k + int((vehicle.filter(vv, vv.fleet == fleet)[0].cls == \"HEAVY\" ? svc_km_heavy : svc_km_light).amount))[0]) : \"\"",
+        "Km_Left": "item == \"SERVICE\" ? string([[[{\"d\": string(vehicle.filter(vv, vv.fleet == fleet)[0].svc_date), \"k\": vehicle.filter(vv, vv.fleet == fleet)[0].svc_km}] + jc_close.filter(cc, cc.fleet == fleet && has(cc.odometer) && cc.close_date <= as_of).map(cc, {\"d\": string(cc.close_date), \"k\": cc.odometer})].map(ss, ss.filter(s1, !ss.exists(s2, s2.d > s1.d))[0])[0]].map(sv, sv.k + int((vehicle.filter(vv, vv.fleet == fleet)[0].cls == \"HEAVY\" ? svc_km_heavy : svc_km_light).amount))[0] - [confirmed(odo).filter(oo, oo.fleet == fleet && oo.date < as_of)].map(os, size(os) == 0 ? 0 : os.filter(o1, !os.exists(o2, o2.date > o1.date))[0].km)[0]) : \"\"",
+        "State": "item == \"SERVICE\" ? [[[[[{\"d\": string(vehicle.filter(vv, vv.fleet == fleet)[0].svc_date), \"k\": vehicle.filter(vv, vv.fleet == fleet)[0].svc_km}] + jc_close.filter(cc, cc.fleet == fleet && has(cc.odometer) && cc.close_date <= as_of).map(cc, {\"d\": string(cc.close_date), \"k\": cc.odometer})].map(ss, ss.filter(s1, !ss.exists(s2, s2.d > s1.d))[0])[0]].map(sv, string(addMonths(sv.d, int((vehicle.filter(vv, vv.fleet == fleet)[0].cls == \"HEAVY\" ? svc_months_heavy : svc_months_light).amount))))[0], string([[[{\"d\": string(vehicle.filter(vv, vv.fleet == fleet)[0].svc_date), \"k\": vehicle.filter(vv, vv.fleet == fleet)[0].svc_km}] + jc_close.filter(cc, cc.fleet == fleet && has(cc.odometer) && cc.close_date <= as_of).map(cc, {\"d\": string(cc.close_date), \"k\": cc.odometer})].map(ss, ss.filter(s1, !ss.exists(s2, s2.d > s1.d))[0])[0]].map(sv, sv.k + int((vehicle.filter(vv, vv.fleet == fleet)[0].cls == \"HEAVY\" ? svc_km_heavy : svc_km_light).amount))[0]), string([confirmed(odo).filter(oo, oo.fleet == fleet && oo.date < as_of)].map(os, size(os) == 0 ? 0 : os.filter(o1, !os.exists(o2, o2.date > o1.date))[0].km)[0])]].map(x, x[0] < as_of || int(x[2]) > int(x[1]) ? \"Overdue\" : daysBetween(as_of, x[0]) <= int(notice_days.amount) || int(x[1]) - int(x[2]) <= int(notice_km.amount) ? \"Due soon\" : \"OK\")[0] : item == \"COF\" ? [string(addDays(addMonths([cof.filter(cc, cc.fleet == fleet && cc.result == \"Pass\" && cc.test_date <= as_of).map(cc, string(cc.test_date))].map(ds, ds.filter(d1, !ds.exists(d2, d2 > d1))[0])[0], int(cof_valid.amount)), -1))].map(c, c < as_of ? \"Expired\" : daysBetween(as_of, c) <= int(notice_days.amount) ? \"Due soon\" : \"OK\")[0] : [[licence.filter(ll, ll.fleet == fleet && ll.recorded_on <= as_of)].map(ls, string(ls.filter(l1, !ls.exists(l2, l2.recorded_on > l1.recorded_on))[0].expiry))[0]].map(e, as_of <= e ? (daysBetween(as_of, e) <= int(notice_days.amount) ? \"Due soon\" : \"OK\") : as_of <= string(addDays(e, int(lic_grace.amount))) ? \"Grace\" : \"Expired\")[0]"
+      },
+      "order": [
+        {
+          "column": "Due_Date"
+        },
+        {
+          "column": "Fleet_No"
+        }
+      ],
+      "export": {
+        "columns": [
+          {
+            "column": "Fleet_No",
+            "name": "Fleet No"
+          },
+          {
+            "column": "Registration"
+          },
+          {
+            "column": "Class"
+          },
+          {
+            "column": "Item"
+          },
+          {
+            "column": "Due_Date",
+            "name": "Due Date"
+          },
+          {
+            "column": "Days_Left",
+            "name": "Days Left"
+          },
+          {
+            "column": "Due_Km",
+            "name": "Due Km"
+          },
+          {
+            "column": "Km_Left",
+            "name": "Km Left"
+          },
+          {
+            "column": "State"
+          }
+        ]
+      }
+    },
+    {
+      "key": "dispatch",
+      "label": "配車の検査（見る日の割り当て。その日の車両の状態で）",
+      "type": "assign",
+      "where": "date == as_of",
+      "columns": {
+        "Date": "date",
+        "Route": "route",
+        "Fleet_No": "cur",
+        "Driver": "driver",
+        "Result": "s_result",
+        "Reason": "s_reason == \"-\" ? \"\" : s_reason"
+      },
+      "order": [
+        {
+          "column": "Route"
+        }
+      ],
+      "export": {
+        "columns": [
+          {
+            "column": "Date"
+          },
+          {
+            "column": "Route"
+          },
+          {
+            "column": "Fleet_No",
+            "name": "Fleet No"
+          },
+          {
+            "column": "Driver"
+          },
+          {
+            "column": "Result"
+          },
+          {
+            "column": "Reason"
+          }
+        ]
+      }
+    },
+    {
+      "key": "status",
+      "label": "車両の状態（見る日）",
+      "type": "vehicle",
+      "columns": {
+        "Fleet_No": "fleet",
+        "COF_Last": "cls == \"HEAVY\" ? string(addDays(addMonths([cof.filter(cc, cc.fleet == fleet && cc.result == \"Pass\" && cc.test_date <= as_of).map(cc, string(cc.test_date))].map(ds, ds.filter(d1, !ds.exists(d2, d2 > d1))[0])[0], int(cof_valid.amount)), -1)) : \"\"",
+        "Licence_Expiry": "[licence.filter(ll, ll.fleet == fleet && ll.recorded_on <= as_of)].map(ls, string(ls.filter(l1, !ls.exists(l2, l2.recorded_on > l1.recorded_on))[0].expiry))[0]",
+        "Service_Due": "[[[{\"d\": string(vehicle.filter(vv, vv.fleet == fleet)[0].svc_date), \"k\": vehicle.filter(vv, vv.fleet == fleet)[0].svc_km}] + jc_close.filter(cc, cc.fleet == fleet && has(cc.odometer) && cc.close_date <= as_of).map(cc, {\"d\": string(cc.close_date), \"k\": cc.odometer})].map(ss, ss.filter(s1, !ss.exists(s2, s2.d > s1.d))[0])[0]].map(sv, string(addMonths(sv.d, int((vehicle.filter(vv, vv.fleet == fleet)[0].cls == \"HEAVY\" ? svc_months_heavy : svc_months_light).amount))))[0]",
+        "Service_Km": "string([[[{\"d\": string(vehicle.filter(vv, vv.fleet == fleet)[0].svc_date), \"k\": vehicle.filter(vv, vv.fleet == fleet)[0].svc_km}] + jc_close.filter(cc, cc.fleet == fleet && has(cc.odometer) && cc.close_date <= as_of).map(cc, {\"d\": string(cc.close_date), \"k\": cc.odometer})].map(ss, ss.filter(s1, !ss.exists(s2, s2.d > s1.d))[0])[0]].map(sv, sv.k + int((vehicle.filter(vv, vv.fleet == fleet)[0].cls == \"HEAVY\" ? svc_km_heavy : svc_km_light).amount))[0])",
+        "Odometer": "string([confirmed(odo).filter(oo, oo.fleet == fleet && oo.date < as_of)].map(os, size(os) == 0 ? 0 : os.filter(o1, !os.exists(o2, o2.date > o1.date))[0].km)[0])",
+        "Stopped": "[defect.filter(xx, xx.fleet == fleet && xx.severity == \"Critical\" && xx.reported_at < string(addDays(as_of, 1)) && !jc_close.exists(cc, cc.close_date <= as_of && jobcard.exists(jj, jj.jc == cc.jc && jj.defect == xx.no)))].map(xs, size(xs) == 0 ? \"\" : xs[0].no)[0]"
+      },
+      "order": [
+        {
+          "column": "Fleet_No"
+        }
+      ]
+    },
+    {
+      "key": "cost",
+      "label": "費用の報告（見る日の月。作業票は閉じた日付の月）",
+      "type": "vehicle",
+      "columns": {
+        "Fleet_No": "fleet",
+        "Registration": "reg",
+        "Month": "(string(as_of.getFullYear()) + \"-\" + (as_of.getMonth() < 10 ? \"0\" : \"\") + string(as_of.getMonth()))",
+        "Job_Cards": "string(size(jc_close.filter(cc, cc.fleet == fleet && (string(cc.close_date.getFullYear()) + \"-\" + (cc.close_date.getMonth() < 10 ? \"0\" : \"\") + string(cc.close_date.getMonth())) == (string(as_of.getFullYear()) + \"-\" + (as_of.getMonth() < 10 ? \"0\" : \"\") + string(as_of.getMonth())))))",
+        "Labour": "sum([zero_zar] + jc_line.filter(ll, ll.kind == \"Labour\" && jc_close.filter(cc, cc.fleet == fleet && (string(cc.close_date.getFullYear()) + \"-\" + (cc.close_date.getMonth() < 10 ? \"0\" : \"\") + string(cc.close_date.getMonth())) == (string(as_of.getFullYear()) + \"-\" + (as_of.getMonth() < 10 ? \"0\" : \"\") + string(as_of.getMonth()))).exists(cc, cc.jc == ll.jc)).map(ll, ll.cost))",
+        "Parts": "sum([zero_zar] + jc_line.filter(ll, ll.kind == \"Part\" && jc_close.filter(cc, cc.fleet == fleet && (string(cc.close_date.getFullYear()) + \"-\" + (cc.close_date.getMonth() < 10 ? \"0\" : \"\") + string(cc.close_date.getMonth())) == (string(as_of.getFullYear()) + \"-\" + (as_of.getMonth() < 10 ? \"0\" : \"\") + string(as_of.getMonth()))).exists(cc, cc.jc == ll.jc)).map(ll, ll.cost))",
+        "External": "sum([zero_zar] + invoice.filter(iv, jc_close.filter(cc, cc.fleet == fleet && (string(cc.close_date.getFullYear()) + \"-\" + (cc.close_date.getMonth() < 10 ? \"0\" : \"\") + string(cc.close_date.getMonth())) == (string(as_of.getFullYear()) + \"-\" + (as_of.getMonth() < 10 ? \"0\" : \"\") + string(as_of.getMonth()))).exists(cc, cc.jc == iv.jc)).map(iv, iv.net))",
+        "Total": "sum([zero_zar] + jc_line.filter(ll, ll.kind == \"Labour\" && jc_close.filter(cc, cc.fleet == fleet && (string(cc.close_date.getFullYear()) + \"-\" + (cc.close_date.getMonth() < 10 ? \"0\" : \"\") + string(cc.close_date.getMonth())) == (string(as_of.getFullYear()) + \"-\" + (as_of.getMonth() < 10 ? \"0\" : \"\") + string(as_of.getMonth()))).exists(cc, cc.jc == ll.jc)).map(ll, ll.cost)) + sum([zero_zar] + jc_line.filter(ll, ll.kind == \"Part\" && jc_close.filter(cc, cc.fleet == fleet && (string(cc.close_date.getFullYear()) + \"-\" + (cc.close_date.getMonth() < 10 ? \"0\" : \"\") + string(cc.close_date.getMonth())) == (string(as_of.getFullYear()) + \"-\" + (as_of.getMonth() < 10 ? \"0\" : \"\") + string(as_of.getMonth()))).exists(cc, cc.jc == ll.jc)).map(ll, ll.cost)) + sum([zero_zar] + invoice.filter(iv, jc_close.filter(cc, cc.fleet == fleet && (string(cc.close_date.getFullYear()) + \"-\" + (cc.close_date.getMonth() < 10 ? \"0\" : \"\") + string(cc.close_date.getMonth())) == (string(as_of.getFullYear()) + \"-\" + (as_of.getMonth() < 10 ? \"0\" : \"\") + string(as_of.getMonth()))).exists(cc, cc.jc == iv.jc)).map(iv, iv.net))",
+        "Km": "string([[confirmed(odo).filter(oo, oo.fleet == fleet && (string(oo.date.getFullYear()) + \"-\" + (oo.date.getMonth() < 10 ? \"0\" : \"\") + string(oo.date.getMonth())) == (string(as_of.getFullYear()) + \"-\" + (as_of.getMonth() < 10 ? \"0\" : \"\") + string(as_of.getMonth())))].map(os, size(os) == 0 ? 0 : os.filter(o1, !os.exists(o2, o2.date > o1.date))[0].km)[0]].map(a, a == 0 ? 0 : a - [confirmed(odo).filter(oo, oo.fleet == fleet && (string(oo.date.getFullYear()) + \"-\" + (oo.date.getMonth() < 10 ? \"0\" : \"\") + string(oo.date.getMonth())) < (string(as_of.getFullYear()) + \"-\" + (as_of.getMonth() < 10 ? \"0\" : \"\") + string(as_of.getMonth())))].map(os, size(os) == 0 ? 0 : os.filter(o1, !os.exists(o2, o2.date > o1.date))[0].km)[0])[0])",
+        "Cost_per_Km": "[[[confirmed(odo).filter(oo, oo.fleet == fleet && (string(oo.date.getFullYear()) + \"-\" + (oo.date.getMonth() < 10 ? \"0\" : \"\") + string(oo.date.getMonth())) == (string(as_of.getFullYear()) + \"-\" + (as_of.getMonth() < 10 ? \"0\" : \"\") + string(as_of.getMonth())))].map(os, size(os) == 0 ? 0 : os.filter(o1, !os.exists(o2, o2.date > o1.date))[0].km)[0]].map(a, a == 0 ? 0 : a - [confirmed(odo).filter(oo, oo.fleet == fleet && (string(oo.date.getFullYear()) + \"-\" + (oo.date.getMonth() < 10 ? \"0\" : \"\") + string(oo.date.getMonth())) < (string(as_of.getFullYear()) + \"-\" + (as_of.getMonth() < 10 ? \"0\" : \"\") + string(as_of.getMonth())))].map(os, size(os) == 0 ? 0 : os.filter(o1, !os.exists(o2, o2.date > o1.date))[0].km)[0])[0]].map(k, k == 0 ? zero_zar : round((sum([zero_zar] + jc_line.filter(ll, ll.kind == \"Labour\" && jc_close.filter(cc, cc.fleet == fleet && (string(cc.close_date.getFullYear()) + \"-\" + (cc.close_date.getMonth() < 10 ? \"0\" : \"\") + string(cc.close_date.getMonth())) == (string(as_of.getFullYear()) + \"-\" + (as_of.getMonth() < 10 ? \"0\" : \"\") + string(as_of.getMonth()))).exists(cc, cc.jc == ll.jc)).map(ll, ll.cost)) + sum([zero_zar] + jc_line.filter(ll, ll.kind == \"Part\" && jc_close.filter(cc, cc.fleet == fleet && (string(cc.close_date.getFullYear()) + \"-\" + (cc.close_date.getMonth() < 10 ? \"0\" : \"\") + string(cc.close_date.getMonth())) == (string(as_of.getFullYear()) + \"-\" + (as_of.getMonth() < 10 ? \"0\" : \"\") + string(as_of.getMonth()))).exists(cc, cc.jc == ll.jc)).map(ll, ll.cost)) + sum([zero_zar] + invoice.filter(iv, jc_close.filter(cc, cc.fleet == fleet && (string(cc.close_date.getFullYear()) + \"-\" + (cc.close_date.getMonth() < 10 ? \"0\" : \"\") + string(cc.close_date.getMonth())) == (string(as_of.getFullYear()) + \"-\" + (as_of.getMonth() < 10 ? \"0\" : \"\") + string(as_of.getMonth()))).exists(cc, cc.jc == iv.jc)).map(iv, iv.net))) / k, 2))[0]"
+      },
+      "order": [
+        {
+          "column": "Fleet_No"
+        }
+      ],
+      "export": {
+        "places": 2,
+        "total": {
+          "label": "TOTAL",
+          "column": "Fleet_No"
+        },
+        "columns": [
+          {
+            "column": "Fleet_No",
+            "name": "Fleet No"
+          },
+          {
+            "column": "Registration"
+          },
+          {
+            "column": "Month"
+          },
+          {
+            "column": "Job_Cards",
+            "name": "Job Cards"
+          },
+          {
+            "column": "Labour"
+          },
+          {
+            "column": "Parts"
+          },
+          {
+            "column": "External"
+          },
+          {
+            "column": "Total"
+          },
+          {
+            "column": "Km"
+          },
+          {
+            "column": "Cost_per_Km",
+            "name": "Cost per Km"
+          }
+        ]
+      }
+    },
+    {
+      "key": "pending",
+      "label": "締めの前に片付いていないもの（見る日の月のオドメーター）",
+      "type": "odo",
+      "where": "(string(date.getFullYear()) + \"-\" + (date.getMonth() < 10 ? \"0\" : \"\") + string(date.getMonth())) == (string(as_of.getFullYear()) + \"-\" + (as_of.getMonth() < 10 ? \"0\" : \"\") + string(as_of.getMonth())) && !confirmed(odo).exists(c1, c1.fleet == fleet && c1.date == date) && !odo_check.exists(k1, k1.fleet == fleet && k1.date == date)",
+      "columns": {
+        "Fleet_No": "fleet",
+        "Date": "date",
+        "Km": "string(km)"
+      }
+    }
+  ]
+}
