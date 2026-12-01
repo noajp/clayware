@@ -640,15 +640,19 @@
     },
     {
       "key": "insp_reason",
+      "label": "理由は規範が決める（渡すなら同じ値）",
       "on": "inspection",
       "derive": "reason",
+      "refuse": true,
       "version": 1,
       "expr": "[[r_temp, r_shelf, r_coa, r_sensory].filter(p, p != \"-\")].map(ls, size(ls) == 0 ? \"-\" : ls[0] + sum([\"\"] + ls.filter(lz, lz != ls[0]).map(lz, \"; \" + lz)))[0]"
     },
     {
       "key": "insp_result",
+      "label": "判定は規範が決める（渡すなら同じ値）",
       "on": "inspection",
       "derive": "result",
+      "refuse": true,
       "version": 1,
       "expr": "reason == \"-\" ? \"Pass\" : \"Fail\""
     },
@@ -732,6 +736,30 @@
       "refuse": true,
       "version": 1,
       "expr": "((reject.exists(j, j.lot == lot && j.at <= at) || lab.exists(t, t.lot == lot && t.result == \"Positive\" && t.at <= at)) ? \"Rejected\" : confirmed(inspection).exists(i, i.lot == lot && i.result == \"Pass\" && i.at <= at) ? (lab_materials.contains(receipt.filter(r, r.lot == lot)[0].material) && !lab.exists(t, t.lot == lot && t.result == \"Negative\" && t.at <= at) ? \"Conditional\" : \"Accepted\") : \"Hold\") != \"Rejected\" ? lot + \" is not Rejected\" : !use.exists(u, u.src == lot) ? lot + \" is not used\" : \"OK\""
+    },
+    {
+      "key": "use_ok",
+      "label": "投入できない行は台帳に入れない",
+      "on": "use",
+      "refuse": true,
+      "version": 1,
+      "expr": "check == \"OK\""
+    },
+    {
+      "key": "ship_ok",
+      "label": "出荷できない行は台帳に入れない",
+      "on": "ship",
+      "refuse": true,
+      "version": 1,
+      "expr": "check == \"OK\""
+    },
+    {
+      "key": "notice_ok",
+      "label": "知らせを出せないロットの行は台帳に入れない",
+      "on": "notice",
+      "refuse": true,
+      "version": 1,
+      "expr": "check == \"OK\""
     },
     {
       "key": "notice_scope",

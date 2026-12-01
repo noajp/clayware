@@ -117,8 +117,8 @@ const def = {
     { key: 'insp_r_shelf', on: 'inspection', derive: 'r_shelf', version: 1, expr: `[${SHELF}].map(need, shelf_left < need ? "SHELF " + string(shelf_left) + " < " + string(need) : "-")[0]` },
     { key: 'insp_r_coa', on: 'inspection', derive: 'r_coa', version: 1, expr: 'receipt.filter(r, r.lot == lot)[0].coa == "N" ? "COA missing" : "-"' },
     { key: 'insp_r_sensory', on: 'inspection', derive: 'r_sensory', version: 1, expr: 'sensory == "Fail" ? "SENSORY fail" : "-"' },
-    { key: 'insp_reason', on: 'inspection', derive: 'reason', version: 1, expr: JOIN('[r_temp, r_shelf, r_coa, r_sensory].filter(p, p != "-")', '; ') },
-    { key: 'insp_result', on: 'inspection', derive: 'result', version: 1, expr: 'reason == "-" ? "Pass" : "Fail"' },
+    { key: 'insp_reason', label: '理由は規範が決める（渡すなら同じ値）', on: 'inspection', derive: 'reason', refuse: true, version: 1, expr: JOIN('[r_temp, r_shelf, r_coa, r_sensory].filter(p, p != "-")', '; ') },
+    { key: 'insp_result', label: '判定は規範が決める（渡すなら同じ値）', on: 'inspection', derive: 'result', refuse: true, version: 1, expr: 'reason == "-" ? "Pass" : "Fail"' },
     { key: 'insp_lot', label: '検査するのは入荷したロット', on: 'inspection', refuse: true, version: 1, expr: 'receipt.exists(r, r.lot == lot)' },
     // 不合格の確定：不合格の判定のあるロットに、理由の文つきで
     { key: 'reject_reason', label: '不合格の確定には理由の文が要る', on: 'reject', refuse: true, version: 1, expr: 'has(reason) && size(reason) > 0' },
@@ -141,6 +141,10 @@ const def = {
     // 回収の知らせ：使われたロットが Rejected になったときだけ（行の鍵が入荷番号なので、同じロットの知らせは一度）
     { key: 'notice_check', label: '回収の知らせを出すのは、使われた（投入が 1 件以上ある）ロットが Rejected になったときだけ', on: 'notice', derive: 'check', refuse: true, version: 1,
       expr: `${STATUS('lot', 'at')} != "Rejected" ? lot + " is not Rejected" : !use.exists(u, u.src == lot) ? lot + " is not used" : "OK"` },
+    // 規範が埋める check は、値が渡されないと埋めて通るので、埋めた値が "OK" であることを別に確かめる（Check を渡さない行も断る）
+    { key: 'use_ok', label: '投入できない行は台帳に入れない', on: 'use', refuse: true, version: 1, expr: 'check == "OK"' },
+    { key: 'ship_ok', label: '出荷できない行は台帳に入れない', on: 'ship', refuse: true, version: 1, expr: 'check == "OK"' },
+    { key: 'notice_ok', label: '知らせを出せないロットの行は台帳に入れない', on: 'notice', refuse: true, version: 1, expr: 'check == "OK"' },
     { key: 'notice_scope', on: 'notice', derive: 'scope', version: 1, expr: SCOPE },
     { key: 'recall_scope', on: 'recall_query', derive: 'scope', version: 1, expr: SCOPE },
   ],
