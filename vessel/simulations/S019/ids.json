@@ -1,0 +1,15 @@
+{
+  "sustainmentId": "cd4a26ca-c377-4335-b44d-3f86df8c4914",
+  "functionId": "a690eb32-8615-46aa-833a-3a52566eca0c",
+  "setup": true,
+  "plan15": "5eb8443b-6692-4c25-a27f-d58068efdb9e",
+  "allocation_1210": "Block,Lab,Request,Project,Booking,Waitlist,Status\r\n2026-12-14,,,,,,OPEN\r\n2026-12-15,L-B,R-02,P-B1,B-006,R-03;R-01,ALLOCATED\r\n2026-12-16,L-C,R-05,P-C1,B-007,R-04,ALLOCATED\r\n2026-12-17,L-B,R-06,P-B1,B-008,,ALLOCATED\r\n2026-12-18,,,,,,OPEN\r\n",
+  "allocation_1214": "Block,Lab,Request,Project,Booking,Waitlist,Status\r\n2026-12-14,,,,,,OPEN\r\n2026-12-15,L-C,R-03,P-C1,B-009,R-01,ALLOCATED\r\n2026-12-16,L-C,R-05,P-C1,B-007,R-04,RELEASED_LATE\r\n2026-12-17,L-B,R-06,P-B1,B-008,,ALLOCATED\r\n2026-12-18,,,,,,OPEN\r\n",
+  "close": "c659e77b-0ec9-4916-bfaf-7c86cf055cfa",
+  "invoices_202612": {
+    "P-A1": "No,Date,Instr,Kind,Qty,Unit,Rate,Amount\r\nB-001,2026-12-08,I-01,USED,3.00,h,450.00,1350.00\r\nB-003,2026-12-10,I-01,NO_SHOW,3.00,h,450.00,1350.00\r\nB-010,2026-12-30,I-01,USED,6.00,h,450.00,2700.00\r\nB-011,2026-12-31,I-01,USED,3.00,h,450.00,1350.00\r\nNET,,,,,,,6750.00\r\nVAT,,,,,,,0.00\r\nROUNDING,,,,,,,0.00\r\nTOTAL,,,,,,,6750.00\r\n",
+    "P-A2": "No,Date,Instr,Kind,Qty,Unit,Rate,Amount\r\nB-002,2026-12-09,I-01,USED,4.00,h,450.00,1800.00\r\nNET,,,,,,,1800.00\r\nVAT,,,,,,,0.00\r\nROUNDING,,,,,,,0.00\r\nTOTAL,,,,,,,1800.00\r\n",
+    "P-B1": "No,Date,Instr,Kind,Qty,Unit,Rate,Amount\r\nLOG-0004,2026-12-14,I-01,UNBOOKED,1.00,h,450.00,450.00\r\nB-008,2026-12-17,I-02,BLOCK,1.00,block,9000.00,9000.00\r\nNET,,,,,,,9450.00\r\nVAT,,,,,,,0.00\r\nROUNDING,,,,,,,0.00\r\nTOTAL,,,,,,,9450.00\r\n",
+    "P-C1": "No,Date,Instr,Kind,Qty,Unit,Rate,Amount\r\nB-005,2026-12-11,I-01,LATE_CANCEL,1.00,h,1350.00,1350.00\r\nB-009,2026-12-15,I-02,BLOCK,1.00,block,27000.00,27000.00\r\nB-007,2026-12-16,I-02,LATE_RELEASE,1.00,block,27000.00,27000.00\r\nNET,,,,,,,55350.00\r\nVAT,,,,,,,13837.50\r\nROUNDING,,,,,,,0.50\r\nTOTAL,,,,,,,69188.00\r\n"
+  }
+}

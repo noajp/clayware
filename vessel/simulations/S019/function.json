@@ -1,0 +1,1760 @@
+{
+  "contract": "sustainment/v0",
+  "intent": "【架空】Kärnfaciliteten för bildanalys och strukturbiologi の施設長・機器責任者・事務と、学内外の研究室の研究者が、共用の機器の予約の枠を決まりどおりに取り合い、使った時間をログで確かめて、研究費ごと・月ごとに利用料を請求し、月で締めるために使う",
+  "sections": {
+    "things": [
+      "人（番号・名前・役割・研究室・受け持つ機器）",
+      "研究室（区分 INTERN / EXTERN）",
+      "研究費（研究室・有効期間）",
+      "使える人（研究者 × 機器）"
+    ],
+    "commitments": [
+      "予約（研究者の予約、割り当てと渡しの予約）",
+      "I-02 の割り当ての案（Clay の主張）",
+      "月の締め（Clay の主張）"
+    ],
+    "facts": [
+      "機器のログ（ログオン・ログオフ）",
+      "取り消し",
+      "I-02 の申し込み",
+      "割り当ての確定（I-02 の機器責任者）",
+      "手放し",
+      "予約のない利用に研究費を付ける（機器責任者）",
+      "期首の割り当ての記録",
+      "締めの確定（施設長）"
+    ],
+    "matches": [
+      "ログを、同じ研究者・同じ機器の、ログオンが［始まり − 15 分、終わり）に入る予約に付ける"
+    ],
+    "norms": [
+      "刻み・予約できる期間・重なり・使える人・研究費・昼の時間の上限",
+      "取り消しと手放しの境と請求",
+      "請求の量と単価（項目の日の版）",
+      "割り当ての決め方（最近の数）",
+      "付加価値税（EXTERN）と丸め"
+    ],
+    "time": [
+      "日付と時刻は Europe/Stockholm",
+      "昼の時間は平日の 8:00〜17:00、施設が閉まる日を除く",
+      "締めの期間は暦の月。項目が決まった時刻にその月が締めてあれば次の月に入る"
+    ],
+    "intake": [
+      "機器のログの CSV（毎日 23:00、行の鍵はログの番号）"
+    ],
+    "approvals": [
+      "ログの取り込み・上限・重なり・単価・量・額・割り当ての案・請求書の下書き・締めの主張：Clay の規範",
+      "予約・取り消し・申し込み・手放し：研究者",
+      "割り当ての確定：I-02 の機器責任者",
+      "予約のない利用に研究費を付ける：その機器の機器責任者",
+      "締めの確定：施設長"
+    ]
+  },
+  "types": [
+    {
+      "key": "person",
+      "label": "人",
+      "kind": "party",
+      "fields": [
+        {
+          "key": "num",
+          "label": "番号",
+          "type": "text"
+        },
+        {
+          "key": "name",
+          "label": "名前",
+          "type": "text"
+        },
+        {
+          "key": "role",
+          "label": "役割（FS 施設長・IA 機器責任者・EK 事務・R 研究者）",
+          "type": "text"
+        },
+        {
+          "key": "lab",
+          "label": "研究室（研究者）",
+          "type": "text"
+        },
+        {
+          "key": "instr",
+          "label": "受け持つ機器（機器責任者）",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "key": "labs",
+      "label": "研究室",
+      "kind": "party",
+      "fields": [
+        {
+          "key": "code",
+          "label": "番号",
+          "type": "text"
+        },
+        {
+          "key": "name",
+          "label": "名前",
+          "type": "text"
+        },
+        {
+          "key": "cls",
+          "label": "区分",
+          "type": "choice",
+          "options": [
+            "INTERN",
+            "EXTERN"
+          ]
+        }
+      ]
+    },
+    {
+      "key": "project",
+      "label": "研究費",
+      "kind": "document",
+      "fields": [
+        {
+          "key": "code",
+          "label": "番号",
+          "type": "text"
+        },
+        {
+          "key": "lab",
+          "label": "研究室",
+          "type": "text"
+        },
+        {
+          "key": "from",
+          "label": "初日",
+          "type": "text"
+        },
+        {
+          "key": "to",
+          "label": "終わりの日（含む）",
+          "type": "text"
+        },
+        {
+          "key": "ref",
+          "label": "大学の研究費の番号か発注番号",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "key": "access",
+      "label": "使える人",
+      "kind": "document",
+      "fields": [
+        {
+          "key": "user",
+          "label": "研究者",
+          "type": "text"
+        },
+        {
+          "key": "instr",
+          "label": "機器",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "key": "prior",
+      "label": "期首の割り当ての記録（I-02。最近の数を数えるためだけ）",
+      "kind": "fact",
+      "fields": [
+        {
+          "key": "day",
+          "label": "枠の日",
+          "type": "text"
+        },
+        {
+          "key": "lab",
+          "label": "研究室",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "key": "booking",
+      "label": "予約（と、研究費を付けた予約のない利用）",
+      "kind": "commitment",
+      "fields": [
+        {
+          "key": "no",
+          "label": "予約の番号（予約のない利用はログの番号）",
+          "type": "text"
+        },
+        {
+          "key": "src",
+          "label": "もと",
+          "type": "choice",
+          "options": [
+            "BOOK",
+            "LOG"
+          ]
+        },
+        {
+          "key": "at",
+          "label": "予約した時刻",
+          "type": "text"
+        },
+        {
+          "key": "by",
+          "label": "操作した人",
+          "type": "text"
+        },
+        {
+          "key": "user",
+          "label": "研究者",
+          "type": "text"
+        },
+        {
+          "key": "instr",
+          "label": "機器",
+          "type": "text"
+        },
+        {
+          "key": "start",
+          "label": "始まり",
+          "type": "text"
+        },
+        {
+          "key": "end",
+          "label": "終わり",
+          "type": "text"
+        },
+        {
+          "key": "proj",
+          "label": "研究費",
+          "type": "text"
+        },
+        {
+          "key": "req",
+          "label": "I-02 の申し込み",
+          "type": "text"
+        },
+        {
+          "key": "lab",
+          "label": "研究室",
+          "type": "text"
+        },
+        {
+          "key": "cls",
+          "label": "区分",
+          "type": "text"
+        },
+        {
+          "key": "sday",
+          "label": "項目の日",
+          "type": "text"
+        },
+        {
+          "key": "s",
+          "label": "始まり（分）",
+          "type": "number"
+        },
+        {
+          "key": "e",
+          "label": "終わり（分）",
+          "type": "number"
+        },
+        {
+          "key": "a",
+          "label": "予約した時刻（分）",
+          "type": "number"
+        },
+        {
+          "key": "len",
+          "label": "長さ（分）",
+          "type": "number"
+        },
+        {
+          "key": "dmin",
+          "label": "昼の時間（分）",
+          "type": "number"
+        },
+        {
+          "key": "wkm",
+          "label": "週の始まり（分）",
+          "type": "number"
+        },
+        {
+          "key": "wkd",
+          "label": "同じ研究室の同じ週のほかの予約の昼の時間（分）",
+          "type": "number"
+        },
+        {
+          "key": "alloc",
+          "label": "割り当ての案の申し込み",
+          "type": "text"
+        },
+        {
+          "key": "hand",
+          "label": "渡す申し込み",
+          "type": "text"
+        },
+        {
+          "key": "check",
+          "label": "予約できるか",
+          "type": "text"
+        },
+        {
+          "key": "check2",
+          "label": "時間が守られているか",
+          "type": "text"
+        },
+        {
+          "key": "kind",
+          "label": "請求の種類",
+          "type": "text"
+        },
+        {
+          "key": "lmin",
+          "label": "付いたログの長さ（分）",
+          "type": "number"
+        },
+        {
+          "key": "qty",
+          "label": "量",
+          "type": "number"
+        },
+        {
+          "key": "unit",
+          "label": "単位",
+          "type": "text"
+        },
+        {
+          "key": "rate",
+          "label": "単価",
+          "type": "money",
+          "currency": "SEK"
+        },
+        {
+          "key": "amount",
+          "label": "額",
+          "type": "money",
+          "currency": "SEK"
+        },
+        {
+          "key": "ft",
+          "label": "項目が決まった時刻",
+          "type": "text"
+        },
+        {
+          "key": "month",
+          "label": "入る月",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "key": "cancel",
+      "label": "取り消し（I-01）",
+      "kind": "fact",
+      "fields": [
+        {
+          "key": "no",
+          "label": "予約の番号",
+          "type": "text"
+        },
+        {
+          "key": "at",
+          "label": "時刻",
+          "type": "text"
+        },
+        {
+          "key": "by",
+          "label": "取り消した人",
+          "type": "text"
+        },
+        {
+          "key": "late",
+          "label": "遅い取り消しか（Y/N）",
+          "type": "text"
+        },
+        {
+          "key": "check",
+          "label": "取り消せるか",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "key": "log",
+      "label": "機器のログ",
+      "kind": "fact",
+      "fields": [
+        {
+          "key": "log",
+          "label": "ログの番号",
+          "type": "text"
+        },
+        {
+          "key": "instr",
+          "label": "機器",
+          "type": "text"
+        },
+        {
+          "key": "user",
+          "label": "研究者",
+          "type": "text"
+        },
+        {
+          "key": "on",
+          "label": "ログオン",
+          "type": "text"
+        },
+        {
+          "key": "off",
+          "label": "ログオフ",
+          "type": "text"
+        },
+        {
+          "key": "mins",
+          "label": "長さ（分）",
+          "type": "number"
+        },
+        {
+          "key": "bk",
+          "label": "付いた予約",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "key": "request",
+      "label": "I-02 の枠の申し込み",
+      "kind": "fact",
+      "fields": [
+        {
+          "key": "no",
+          "label": "申し込みの番号",
+          "type": "text"
+        },
+        {
+          "key": "at",
+          "label": "時刻",
+          "type": "text"
+        },
+        {
+          "key": "user",
+          "label": "研究者",
+          "type": "text"
+        },
+        {
+          "key": "day",
+          "label": "枠の日",
+          "type": "text"
+        },
+        {
+          "key": "proj",
+          "label": "研究費",
+          "type": "text"
+        },
+        {
+          "key": "lab",
+          "label": "研究室",
+          "type": "text"
+        },
+        {
+          "key": "wk",
+          "label": "週の月曜",
+          "type": "text"
+        },
+        {
+          "key": "base",
+          "label": "最近の数（案の前）",
+          "type": "number"
+        },
+        {
+          "key": "check",
+          "label": "申し込めるか",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "key": "plan",
+      "label": "I-02 の割り当ての案（Clay の主張。枠の日ごとに 1 行）",
+      "kind": "commitment",
+      "fields": [
+        {
+          "key": "week",
+          "label": "週の月曜",
+          "type": "text"
+        },
+        {
+          "key": "day",
+          "label": "枠の日",
+          "type": "text"
+        },
+        {
+          "key": "at",
+          "label": "時刻",
+          "type": "text"
+        },
+        {
+          "key": "req",
+          "label": "選んだ申し込み",
+          "type": "text"
+        },
+        {
+          "key": "lab",
+          "label": "研究室",
+          "type": "text"
+        },
+        {
+          "key": "proj",
+          "label": "研究費",
+          "type": "text"
+        },
+        {
+          "key": "w1",
+          "label": "待ち 1",
+          "type": "text"
+        },
+        {
+          "key": "w2",
+          "label": "待ち 2",
+          "type": "text"
+        },
+        {
+          "key": "w3",
+          "label": "待ち 3",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "key": "alloc_ok",
+      "label": "割り当ての確定（I-02 の機器責任者）",
+      "kind": "fact",
+      "fields": [
+        {
+          "key": "week",
+          "label": "週の月曜",
+          "type": "text"
+        },
+        {
+          "key": "at",
+          "label": "時刻",
+          "type": "text"
+        },
+        {
+          "key": "by",
+          "label": "確定した人",
+          "type": "text"
+        },
+        {
+          "key": "check",
+          "label": "確定できるか",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "key": "release",
+      "label": "枠を手放す（I-02）",
+      "kind": "fact",
+      "fields": [
+        {
+          "key": "no",
+          "label": "予約の番号",
+          "type": "text"
+        },
+        {
+          "key": "at",
+          "label": "時刻",
+          "type": "text"
+        },
+        {
+          "key": "by",
+          "label": "手放した人",
+          "type": "text"
+        },
+        {
+          "key": "late",
+          "label": "遅い手放しか（Y/N）",
+          "type": "text"
+        },
+        {
+          "key": "check",
+          "label": "手放せるか",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "key": "close",
+      "label": "月の締め（Clay の主張）",
+      "kind": "commitment",
+      "fields": [
+        {
+          "key": "month",
+          "label": "締める月",
+          "type": "text"
+        },
+        {
+          "key": "at",
+          "label": "時刻",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "key": "close_ok",
+      "label": "締めの確定（施設長）",
+      "kind": "fact",
+      "fields": [
+        {
+          "key": "month",
+          "label": "締める月",
+          "type": "text"
+        },
+        {
+          "key": "at",
+          "label": "時刻",
+          "type": "text"
+        },
+        {
+          "key": "by",
+          "label": "確定した人",
+          "type": "text"
+        },
+        {
+          "key": "check",
+          "label": "確定できるか",
+          "type": "text"
+        }
+      ]
+    }
+  ],
+  "norms": [
+    {
+      "key": "time_zone",
+      "label": "日付と時刻の地域（この試験の期間はすべて UTC+1）",
+      "value": "Europe/Stockholm",
+      "version": 1,
+      "valid_from": "2026-01-01"
+    },
+    {
+      "key": "rate_i01_intern",
+      "label": "I-01 共焦点顕微鏡の単価（1 h あたり）・INTERN",
+      "value": {
+        "amount": "450.00",
+        "currency": "SEK"
+      },
+      "version": 1,
+      "valid_from": "2026-01-01",
+      "valid_to": "2026-12-31"
+    },
+    {
+      "key": "rate_i01_intern",
+      "label": "I-01 共焦点顕微鏡の単価（1 h あたり）・INTERN",
+      "value": {
+        "amount": "480.00",
+        "currency": "SEK"
+      },
+      "version": 2,
+      "valid_from": "2027-01-01"
+    },
+    {
+      "key": "rate_i01_extern",
+      "label": "I-01 共焦点顕微鏡の単価（1 h あたり）・EXTERN",
+      "value": {
+        "amount": "1350.00",
+        "currency": "SEK"
+      },
+      "version": 1,
+      "valid_from": "2026-01-01",
+      "valid_to": "2026-12-31"
+    },
+    {
+      "key": "rate_i01_extern",
+      "label": "I-01 共焦点顕微鏡の単価（1 h あたり）・EXTERN",
+      "value": {
+        "amount": "1440.00",
+        "currency": "SEK"
+      },
+      "version": 2,
+      "valid_from": "2027-01-01"
+    },
+    {
+      "key": "rate_i02_intern",
+      "label": "I-02 クライオ電子顕微鏡の単価（1 枠あたり）・INTERN",
+      "value": {
+        "amount": "9000.00",
+        "currency": "SEK"
+      },
+      "version": 1,
+      "valid_from": "2026-01-01"
+    },
+    {
+      "key": "rate_i02_extern",
+      "label": "I-02 クライオ電子顕微鏡の単価（1 枠あたり）・EXTERN",
+      "value": {
+        "amount": "27000.00",
+        "currency": "SEK"
+      },
+      "version": 1,
+      "valid_from": "2026-01-01"
+    },
+    {
+      "key": "vat_extern",
+      "label": "付加価値税の率（EXTERN の請求書だけ。明細の和に掛けてエーレに四捨五入、合計はクローナに四捨五入）",
+      "value": {
+        "amount": "0.25"
+      },
+      "version": 1,
+      "valid_from": "2026-01-01"
+    },
+    {
+      "key": "day_cap",
+      "label": "昼の時間の上限：研究室ごと・週（月曜 0:00〜日曜 24:00）の I-01 の予約の昼の時間の和",
+      "value": {
+        "amount": "6.00",
+        "unit": "h"
+      },
+      "version": 1,
+      "valid_from": "2026-01-01"
+    },
+    {
+      "key": "day_from",
+      "label": "昼の時間の始まり（平日）",
+      "value": {
+        "amount": "8",
+        "unit": "h"
+      },
+      "version": 1,
+      "valid_from": "2026-01-01"
+    },
+    {
+      "key": "day_to",
+      "label": "昼の時間の終わり（平日）",
+      "value": {
+        "amount": "17",
+        "unit": "h"
+      },
+      "version": 1,
+      "valid_from": "2026-01-01"
+    },
+    {
+      "key": "closed_days",
+      "label": "施設が閉まる日（昼の時間に数えない）",
+      "value": "2026-12-24,2026-12-25,2026-12-31,2027-01-01,2027-01-06",
+      "version": 1,
+      "valid_from": "2026-01-01"
+    },
+    {
+      "key": "slot_step",
+      "label": "I-01 の枠の刻み",
+      "value": {
+        "amount": "30",
+        "unit": "min"
+      },
+      "version": 1,
+      "valid_from": "2026-01-01"
+    },
+    {
+      "key": "horizon",
+      "label": "予約できるのは、予約する時刻からこの長さ以内に始まるもの",
+      "value": {
+        "amount": "336",
+        "unit": "h"
+      },
+      "version": 1,
+      "valid_from": "2026-01-01"
+    },
+    {
+      "key": "late_cancel",
+      "label": "取り消しの境：始まりのこの長さ前を切ってからの取り消しは請求する（LATE_CANCEL）",
+      "value": {
+        "amount": "24",
+        "unit": "h"
+      },
+      "version": 1,
+      "valid_from": "2026-01-01"
+    },
+    {
+      "key": "late_cancel_share",
+      "label": "遅い取り消しで請求する予約の長さの割合",
+      "value": {
+        "amount": "0.50"
+      },
+      "version": 1,
+      "valid_from": "2026-01-01"
+    },
+    {
+      "key": "late_release",
+      "label": "手放しの境：枠の始まりのこの長さ前を切ってから手放した枠は全額を請求し、待ちの列に回さない（LATE_RELEASE）",
+      "value": {
+        "amount": "72",
+        "unit": "h"
+      },
+      "version": 1,
+      "valid_from": "2026-01-01"
+    },
+    {
+      "key": "grace",
+      "label": "ログを予約に付ける幅：ログオンが［予約の始まり − この長さ、予約の終わり）に入れば付く",
+      "value": {
+        "amount": "15",
+        "unit": "min"
+      },
+      "version": 1,
+      "valid_from": "2026-01-01"
+    },
+    {
+      "key": "round_step",
+      "label": "使った時間を切り上げる単位",
+      "value": {
+        "amount": "15",
+        "unit": "min"
+      },
+      "version": 1,
+      "valid_from": "2026-01-01"
+    },
+    {
+      "key": "block_start",
+      "label": "I-02 の枠の始まり（翌日の同じ時刻まで）",
+      "value": "09:00",
+      "version": 1,
+      "valid_from": "2026-01-01"
+    },
+    {
+      "key": "req_deadline_days",
+      "label": "I-02 の申し込みの締め切り：次の週の月曜のこの日数前（木曜）",
+      "value": {
+        "amount": "4"
+      },
+      "version": 1,
+      "valid_from": "2026-01-01"
+    },
+    {
+      "key": "req_deadline_time",
+      "label": "I-02 の申し込みの締め切りの時刻",
+      "value": "12:00",
+      "version": 1,
+      "valid_from": "2026-01-01"
+    },
+    {
+      "key": "req_per_week",
+      "label": "I-02 の申し込み：一つの研究室が一つの週の枠に出せる数",
+      "value": {
+        "amount": "2"
+      },
+      "version": 1,
+      "valid_from": "2026-01-01"
+    },
+    {
+      "key": "blocks_per_week",
+      "label": "I-02 の割り当て：一つの研究室に一つの週で割り当てる枠の数の上限",
+      "value": {
+        "amount": "2"
+      },
+      "version": 1,
+      "valid_from": "2026-01-01"
+    },
+    {
+      "key": "recent_days",
+      "label": "「最近の数」を数える期間：その週の月曜 0:00 より前のこの日数",
+      "value": {
+        "amount": "28"
+      },
+      "version": 1,
+      "valid_from": "2026-01-01"
+    },
+    {
+      "key": "close_claim_at",
+      "label": "締めの主張：翌月の最初の稼働日（施設が閉まる日と土日を除く）のこの時刻",
+      "value": "08:00",
+      "version": 1,
+      "valid_from": "2026-01-01"
+    },
+    {
+      "key": "bk_lab",
+      "label": "研究室は研究者の研究室",
+      "on": "booking",
+      "derive": "lab",
+      "version": 1,
+      "expr": "[person.filter(p, p.num == user)].map(ps, size(ps) == 0 ? \"-\" : ps[0].lab)[0]"
+    },
+    {
+      "key": "bk_cls",
+      "label": "区分は研究室の区分",
+      "on": "booking",
+      "derive": "cls",
+      "version": 1,
+      "expr": "[labs.filter(l, l.code == lab)].map(ls, size(ls) == 0 ? \"-\" : ls[0].cls)[0]"
+    },
+    {
+      "key": "bk_sday",
+      "label": "項目の日は始まりの日（予約のない利用はログオンの日）",
+      "on": "booking",
+      "derive": "sday",
+      "version": 1,
+      "expr": "((string(start.getFullYear()) + \"-\" + (start.getMonth() < 10 ? \"0\" : \"\") + string(start.getMonth())) + \"-\" + (start.getDayOfMonth() < 10 ? \"0\" : \"\") + string(start.getDayOfMonth()))"
+    },
+    {
+      "key": "bk_s",
+      "on": "booking",
+      "derive": "s",
+      "version": 1,
+      "expr": "int(string(minutesBetween(\"2026-01-05 00:00\", start)))"
+    },
+    {
+      "key": "bk_e",
+      "on": "booking",
+      "derive": "e",
+      "version": 1,
+      "expr": "int(string(minutesBetween(\"2026-01-05 00:00\", end)))"
+    },
+    {
+      "key": "bk_a",
+      "on": "booking",
+      "derive": "a",
+      "version": 1,
+      "expr": "int(string(minutesBetween(\"2026-01-05 00:00\", at)))"
+    },
+    {
+      "key": "bk_len",
+      "on": "booking",
+      "derive": "len",
+      "version": 1,
+      "expr": "e - s"
+    },
+    {
+      "key": "bk_wkm",
+      "label": "週は月曜 0:00〜日曜 24:00",
+      "on": "booking",
+      "derive": "wkm",
+      "version": 1,
+      "expr": "s - s % 10080"
+    },
+    {
+      "key": "bk_dmin",
+      "label": "昼の時間：平日の 8:00〜17:00 に入る分。施設が閉まる日は 0（予約は日をまたがない）",
+      "on": "booking",
+      "derive": "dmin",
+      "version": 1,
+      "expr": "(s % 10080) / 1440 >= 5 || closed_days.contains(sday) ? 0 : [s - s % 1440].map(d, max(0, min(e, d + double(string(day_to)) * 60) - max(s, d + double(string(day_from)) * 60)))[0]"
+    },
+    {
+      "key": "bk_wkd",
+      "label": "同じ研究室の同じ週の、取り消していないほかの I-01 の予約の昼の時間の和",
+      "on": "booking",
+      "derive": "wkd",
+      "version": 1,
+      "expr": "sum([0] + booking.filter(b, b.src == \"BOOK\" && b.instr == \"I-01\" && b.lab == lab && b.wkm == wkm && b.no != no && !cancel.exists(c, c.no == b.no)).map(b, b.dmin))"
+    },
+    {
+      "key": "bk_alloc",
+      "label": "I-02：確定した案で、その枠に選ばれた申し込み",
+      "on": "booking",
+      "derive": "alloc",
+      "version": 1,
+      "expr": "req == \"-\" ? \"-\" : [request.filter(r, r.no == req)].map(rs, size(rs) == 0 ? \"-\" : [plan.filter(p, p.day == rs[0].day)].map(ps, size(ps) > 0 && ps[0].req == req && alloc_ok.exists(c, c.week == ps[0].week && c.at <= at) ? req : \"-\")[0])[0]"
+    },
+    {
+      "key": "bk_hand",
+      "label": "I-02：この時刻に早めに手放された枠の、待ちの列の先頭（その週に 2 枠を持っていない研究室、まだ予約になっていない申し込み）",
+      "on": "booking",
+      "derive": "hand",
+      "version": 1,
+      "expr": "req == \"-\" || !release.exists(x, x.late == \"N\" && x.at == at && booking.exists(b, b.no == x.no && b.start == start)) ? \"-\" : [plan.filter(p, p.day == sday)].map(ps, size(ps) == 0 ? \"-\" : [[ps[0].w1, ps[0].w2, ps[0].w3].filter(w, w != \"-\" && !booking.exists(b, b.req == w && b.no != no) && request.exists(r, r.no == w && size(booking.filter(b, b.src == \"BOOK\" && b.instr == \"I-02\" && b.no != no && b.lab == r.lab && b.start >= r.wk && b.start < addDays(r.wk, 7) && !release.exists(r, r.no == b.no && r.late == \"N\"))) < double(string(blocks_per_week))))].map(ws, size(ws) == 0 ? \"-\" : ws[0])[0])[0]"
+    },
+    {
+      "key": "bk_check",
+      "label": "予約できる人・使える機器・研究費（研究者の研究室のもので、始まりの日に有効）。I-02 は割り当てか渡しで Clay が作る。予約のない利用は、その機器の機器責任者が付ける",
+      "on": "booking",
+      "derive": "check",
+      "refuse": true,
+      "version": 1,
+      "expr": "src == \"LOG\" ? ([log.filter(l, l.log == no)].map(ls, size(ls) == 0 ? \"no log \" + no : !person.exists(p, p.num == by && p.role == \"IA\" && p.instr == ls[0].instr) ? by + \" is not the instrument admin of \" + ls[0].instr : ls[0].user != user || ls[0].instr != instr || ls[0].on != start || ls[0].off != end ? \"the use must be the log's \" + no : booking.exists(b, b.src == \"BOOK\" && !cancel.exists(c, c.no == b.no) && b.user == ls[0].user && b.instr == ls[0].instr && addMinutes(ls[0].on, grace) >= b.start && ls[0].on < b.end) ? no + \" belongs to a booking\" : booking.exists(b, b.src == \"LOG\" && b.no == no && b.at != at) ? no + \" already has a project\" : [project.filter(x, x.code == proj)].map(ps, size(ps) == 0 ? \"no project \" + proj : ps[0].lab != lab ? proj + \" is not a project of \" + lab : ps[0].from > sday || ps[0].to < sday ? proj + \" is valid \" + ps[0].from + \" to \" + ps[0].to + \", not on \" + sday : \"OK\")[0])[0]) : instr == \"I-02\" ? (by != \"CLAY\" ? \"an I-02 booking is made from the allocation, not by \" + by : alloc == \"-\" && hand != req ? req + \" is not allocated or next on the waitlist\" : [request.filter(r, r.no == req)].map(rs, rs[0].user != user || rs[0].proj != proj || start != rs[0].day + \" \" + block_start || end != addDays(rs[0].day, 1) + \" \" + block_start ? \"the booking must be the block of \" + req : booking.exists(b, b.req == req && b.no != no) ? req + \" is already booked\" : \"OK\")[0]) : by != user || !person.exists(p, p.num == user && p.role == \"R\") ? by + \" may not book for \" + user : !access.exists(x, x.user == user && x.instr == instr) ? user + \" may not use \" + instr : [project.filter(x, x.code == proj)].map(ps, size(ps) == 0 ? \"no project \" + proj : ps[0].lab != lab ? proj + \" is not a project of \" + lab : ps[0].from > sday || ps[0].to < sday ? proj + \" is valid \" + ps[0].from + \" to \" + ps[0].to + \", not on \" + sday : \"OK\")[0]"
+    },
+    {
+      "key": "bk_check2",
+      "label": "I-01：刻みの境目、予約する時刻の後で 14 日以内、重なりなし、研究室の週の昼の時間の上限",
+      "on": "booking",
+      "derive": "check2",
+      "refuse": true,
+      "version": 1,
+      "expr": "src == \"LOG\" || instr != \"I-01\" ? \"OK\" : s % double(string(slot_step)) != 0 || e % double(string(slot_step)) != 0 ? start + \" to \" + end + \" is not on the \" + string(double(string(slot_step))) + \" min steps\" : e <= s ? \"the end must be after the start\" : s <= a || s - a > double(string(horizon)) * 60 ? start + \" is not within \" + string(double(string(horizon))) + \" h of \" + at : booking.filter(b, b.src == \"BOOK\" && b.instr == instr && b.no != no && !cancel.exists(c, c.no == b.no)).exists(b, b.start < end && start < b.end) ? instr + \" is booked \" + booking.filter(b, b.src == \"BOOK\" && b.instr == instr && b.no != no && !cancel.exists(c, c.no == b.no)).filter(b, b.start < end && start < b.end)[0].no + \" then\" : wkd + dmin > double(string(day_cap)) * 60 ? lab + \" week daytime \" + [int(round(wkd * 5 / 3, 0))].map(c, string(int(c / 100)) + \".\" + (c % 100 < 10 ? \"0\" : \"\") + string(c % 100))[0] + \" h booked, limit \" + [int(round(double(string(day_cap)) * 60 * 5 / 3, 0))].map(c, string(int(c / 100)) + \".\" + (c % 100 < 10 ? \"0\" : \"\") + string(c % 100))[0] + \" h, this \" + [int(round(dmin * 5 / 3, 0))].map(c, string(int(c / 100)) + \".\" + (c % 100 < 10 ? \"0\" : \"\") + string(c % 100))[0] + \" h\" : \"OK\""
+    },
+    {
+      "key": "bk_no",
+      "label": "予約の番号 B-… は入った順に付く（断られた操作には付かない）",
+      "on": "booking",
+      "refuse": true,
+      "version": 1,
+      "expr": "src == \"LOG\" || (!booking.exists(b, b.src == \"BOOK\" && b.no == no && b.at != at) && no == \"B-\" + [size(booking.filter(b, b.src == \"BOOK\" && b.no < no)) + 1].map(n, (n < 10 ? \"00\" : n < 100 ? \"0\" : \"\") + string(n))[0])"
+    },
+    {
+      "key": "bk_lmin",
+      "label": "この予約に付いたログの長さの和（分）",
+      "on": "booking",
+      "derive": "lmin",
+      "version": 1,
+      "expr": "src == \"LOG\" ? len : sum([0] + log.filter(l, l.user == user && l.instr == instr && addMinutes(l.on, grace) >= start && l.on < end).map(l, int(string(minutesBetween(\"2026-01-05 00:00\", l.off))) - int(string(minutesBetween(\"2026-01-05 00:00\", l.on)))))"
+    },
+    {
+      "key": "bk_kind",
+      "label": "請求の種類：USED・NO_SHOW・LATE_CANCEL・UNBOOKED・BLOCK・LATE_RELEASE、請求しないものは NONE",
+      "on": "booking",
+      "derive": "kind",
+      "version": 1,
+      "expr": "src == \"LOG\" ? \"UNBOOKED\" : instr == \"I-02\" ? (release.exists(r, r.no == no) ? (release.exists(r, r.no == no && r.late == \"Y\") ? \"LATE_RELEASE\" : \"NONE\") : \"BLOCK\") : cancel.exists(c, c.no == no) ? (cancel.exists(c, c.no == no && c.late == \"Y\") ? \"LATE_CANCEL\" : \"NONE\") : log.exists(l, l.user == user && l.instr == instr && addMinutes(l.on, grace) >= start && l.on < end) ? \"USED\" : \"NO_SHOW\""
+    },
+    {
+      "key": "bk_qty",
+      "label": "量：USED は max（予約の長さ、ログの和を 15 分に切り上げ）、NO_SHOW は予約の長さ、LATE_CANCEL はその 50%、UNBOOKED はログを 15 分に切り上げ（h）。I-02 は 1 枠",
+      "on": "booking",
+      "derive": "qty",
+      "version": 1,
+      "expr": "instr == \"I-02\" ? 1 : (kind == \"USED\" ? max(len, (0 - floorTo(0 - lmin, double(string(round_step))))) : kind == \"NO_SHOW\" ? len : kind == \"LATE_CANCEL\" ? len * double(string(late_cancel_share)) : kind == \"UNBOOKED\" ? (0 - floorTo(0 - len, double(string(round_step)))) : 0) / 60"
+    },
+    {
+      "key": "bk_unit",
+      "on": "booking",
+      "derive": "unit",
+      "version": 1,
+      "expr": "instr == \"I-02\" ? \"block\" : \"h\""
+    },
+    {
+      "key": "bk_rate",
+      "label": "単価：区分と機器の規範の、項目の日に有効な版（記録の日を項目の日にする）",
+      "on": "booking",
+      "derive": "rate",
+      "version": 1,
+      "expr": "instr == \"I-02\" ? (cls == \"EXTERN\" ? rate_i02_extern : rate_i02_intern) : (cls == \"EXTERN\" ? rate_i01_extern : rate_i01_intern)"
+    },
+    {
+      "key": "bk_amount",
+      "label": "額 ＝ 量 × 単価",
+      "on": "booking",
+      "derive": "amount",
+      "version": 1,
+      "expr": "round(rate * qty, 2)"
+    },
+    {
+      "key": "bk_ft",
+      "label": "項目が決まった時刻：予約の終わり、遅い取り消し・遅い手放しの時刻、研究費を付けた時刻",
+      "on": "booking",
+      "derive": "ft",
+      "version": 1,
+      "expr": "kind == \"UNBOOKED\" ? at : kind == \"LATE_CANCEL\" ? cancel.filter(c, c.no == no)[0].at : kind == \"LATE_RELEASE\" ? release.filter(r, r.no == no)[0].at : end"
+    },
+    {
+      "key": "bk_month",
+      "label": "項目は項目の日の月に入る。決まった時刻にその月が締めてあれば次の月",
+      "on": "booking",
+      "derive": "month",
+      "version": 1,
+      "expr": "close_ok.exists(c, c.month == (string(start.getFullYear()) + \"-\" + (start.getMonth() < 10 ? \"0\" : \"\") + string(start.getMonth())) && c.at < ft) ? (string(addMonths(sday, 1).getFullYear()) + \"-\" + (addMonths(sday, 1).getMonth() < 10 ? \"0\" : \"\") + string(addMonths(sday, 1).getMonth())) : (string(start.getFullYear()) + \"-\" + (start.getMonth() < 10 ? \"0\" : \"\") + string(start.getMonth()))"
+    },
+    {
+      "key": "rq_lab",
+      "on": "request",
+      "derive": "lab",
+      "version": 1,
+      "expr": "[person.filter(p, p.num == user)].map(ps, size(ps) == 0 ? \"-\" : ps[0].lab)[0]"
+    },
+    {
+      "key": "rq_wk",
+      "label": "枠の日の週の月曜",
+      "on": "request",
+      "derive": "wk",
+      "version": 1,
+      "expr": "addDays(day, 0 - daysBetween(\"2026-01-05\", day) % 7)"
+    },
+    {
+      "key": "rq_base",
+      "label": "最近の数：その週の月曜より前の 28 日間に始まった枠のうち、その研究室に割り当てて早めに手放されなかったもの",
+      "on": "request",
+      "derive": "base",
+      "version": 1,
+      "expr": "size(prior.filter(x, x.lab == lab && x.day >= addDays(wk, 0 - int(double(string(recent_days)))) && x.day < wk)) + size(booking.filter(b, b.src == \"BOOK\" && b.instr == \"I-02\" && b.lab == lab && b.start >= addDays(wk, 0 - int(double(string(recent_days)))) && b.start < wk && !release.exists(r, r.no == b.no && r.late == \"N\")))"
+    },
+    {
+      "key": "rq_check",
+      "label": "申し込みは I-02 を使える研究者が、平日の枠を、締め切り（前の週の木曜 12:00）より前に、研究室ごとに週 2 件まで",
+      "on": "request",
+      "derive": "check",
+      "refuse": true,
+      "version": 1,
+      "expr": "!person.exists(p, p.num == user && p.role == \"R\") ? user + \" is not a researcher\" : !access.exists(x, x.user == user && x.instr == \"I-02\") ? user + \" may not use I-02\" : daysBetween(\"2026-01-05\", day) % 7 >= 5 ? day + \" is not a weekday block\" : at >= addDays(wk, 0 - int(double(string(req_deadline_days)))) + \" \" + req_deadline_time ? \"requests for the week of \" + wk + \" closed at \" + addDays(wk, 0 - int(double(string(req_deadline_days)))) + \" \" + req_deadline_time : size(request.filter(x, x.lab == lab && x.wk == wk && x.no != no)) >= double(string(req_per_week)) ? lab + \" already has \" + string(size(request.filter(x, x.lab == lab && x.wk == wk && x.no != no))) + \" requests for the week of \" + wk : [project.filter(x, x.code == proj)].map(ps, size(ps) == 0 ? \"no project \" + proj : ps[0].lab != lab ? proj + \" is not a project of \" + lab : ps[0].from > day || ps[0].to < day ? proj + \" is valid \" + ps[0].from + \" to \" + ps[0].to + \", not on \" + day : \"OK\")[0]"
+    },
+    {
+      "key": "rq_no",
+      "label": "申し込みの番号 R-… は入った順に付く",
+      "on": "request",
+      "refuse": true,
+      "version": 1,
+      "expr": "!request.exists(r, r.no == no && r.at != at) && no == \"R-\" + [size(request.filter(r, r.no < no)) + 1].map(n, (n < 10 ? \"0\" : \"\") + string(n))[0]"
+    },
+    {
+      "key": "pl_req",
+      "label": "案：枠の日ごとに、その日の申し込みのうち研究室の最近の数（案の中でそれまでに割り当てた数を足す）が最も小さいもの、同じなら早いもの。研究室に週 2 枠まで",
+      "on": "plan",
+      "derive": "req",
+      "version": 1,
+      "expr": "[request.filter(r, r.day == day && size(plan.filter(p, p.week == week && p.day < day && p.lab == r.lab)) < double(string(blocks_per_week)))].map(L, [L.filter(r, !L.exists(q, ((q.base + size(plan.filter(p, p.week == week && p.day < day && p.lab == q.lab))) < (r.base + size(plan.filter(p, p.week == week && p.day < day && p.lab == r.lab))) || ((q.base + size(plan.filter(p, p.week == week && p.day < day && p.lab == q.lab))) == (r.base + size(plan.filter(p, p.week == week && p.day < day && p.lab == r.lab))) && q.at < r.at))))].map(W, size(W) == 0 ? \"-\" : W[0].no)[0])[0]"
+    },
+    {
+      "key": "pl_lab",
+      "on": "plan",
+      "derive": "lab",
+      "version": 1,
+      "expr": "[request.filter(r, r.no == req)].map(rs, size(rs) == 0 ? \"-\" : rs[0].lab)[0]"
+    },
+    {
+      "key": "pl_proj",
+      "on": "plan",
+      "derive": "proj",
+      "version": 1,
+      "expr": "[request.filter(r, r.no == req)].map(rs, size(rs) == 0 ? \"-\" : rs[0].proj)[0]"
+    },
+    {
+      "key": "pl_w1",
+      "label": "待ちの列：選ばれなかった申し込みを同じ順に",
+      "on": "plan",
+      "derive": "w1",
+      "version": 1,
+      "expr": "[request.filter(r, r.day == day && size(plan.filter(p, p.week == week && p.day < day && p.lab == r.lab)) < double(string(blocks_per_week))).filter(r, r.no != req)].map(O, [O.filter(r, size(O.filter(q, ((q.base + size(plan.filter(p, p.week == week && p.day < day && p.lab == q.lab))) < (r.base + size(plan.filter(p, p.week == week && p.day < day && p.lab == r.lab))) || ((q.base + size(plan.filter(p, p.week == week && p.day < day && p.lab == q.lab))) == (r.base + size(plan.filter(p, p.week == week && p.day < day && p.lab == r.lab))) && q.at < r.at)))) == 0)].map(ws, size(ws) == 0 ? \"-\" : ws[0].no)[0])[0]"
+    },
+    {
+      "key": "pl_w2",
+      "on": "plan",
+      "derive": "w2",
+      "version": 1,
+      "expr": "[request.filter(r, r.day == day && size(plan.filter(p, p.week == week && p.day < day && p.lab == r.lab)) < double(string(blocks_per_week))).filter(r, r.no != req)].map(O, [O.filter(r, size(O.filter(q, ((q.base + size(plan.filter(p, p.week == week && p.day < day && p.lab == q.lab))) < (r.base + size(plan.filter(p, p.week == week && p.day < day && p.lab == r.lab))) || ((q.base + size(plan.filter(p, p.week == week && p.day < day && p.lab == q.lab))) == (r.base + size(plan.filter(p, p.week == week && p.day < day && p.lab == r.lab))) && q.at < r.at)))) == 1)].map(ws, size(ws) == 0 ? \"-\" : ws[0].no)[0])[0]"
+    },
+    {
+      "key": "pl_w3",
+      "on": "plan",
+      "derive": "w3",
+      "version": 1,
+      "expr": "[request.filter(r, r.day == day && size(plan.filter(p, p.week == week && p.day < day && p.lab == r.lab)) < double(string(blocks_per_week))).filter(r, r.no != req)].map(O, [O.filter(r, size(O.filter(q, ((q.base + size(plan.filter(p, p.week == week && p.day < day && p.lab == q.lab))) < (r.base + size(plan.filter(p, p.week == week && p.day < day && p.lab == r.lab))) || ((q.base + size(plan.filter(p, p.week == week && p.day < day && p.lab == q.lab))) == (r.base + size(plan.filter(p, p.week == week && p.day < day && p.lab == r.lab))) && q.at < r.at)))) == 2)].map(ws, size(ws) == 0 ? \"-\" : ws[0].no)[0])[0]"
+    },
+    {
+      "key": "ao_check",
+      "label": "割り当てを確定するのは I-02 の機器責任者だけ、案のある週を一度だけ",
+      "on": "alloc_ok",
+      "derive": "check",
+      "refuse": true,
+      "version": 1,
+      "expr": "!person.exists(p, p.num == by && p.role == \"IA\" && p.instr == \"I-02\") ? \"only the I-02 instrument admin confirms the allocation, not \" + by : !plan.exists(p, p.week == week && p.at <= at) ? \"no allocation proposed for the week of \" + week : alloc_ok.exists(c, c.week == week && c.at != at) ? \"the week of \" + week + \" is already confirmed\" : \"OK\""
+    },
+    {
+      "key": "cn_late",
+      "label": "始まりの 24 時間前を切ってからの取り消しは遅い",
+      "on": "cancel",
+      "derive": "late",
+      "version": 1,
+      "expr": "[booking.filter(b, b.src == \"BOOK\" && b.no == no)].map(bs, size(bs) > 0 && bs[0].s - int(string(minutesBetween(\"2026-01-05 00:00\", at))) < double(string(late_cancel)) * 60 ? \"Y\" : \"N\")[0]"
+    },
+    {
+      "key": "cn_check",
+      "label": "取り消すのは予約した研究者、始まりの前に一度だけ（I-01）",
+      "on": "cancel",
+      "derive": "check",
+      "refuse": true,
+      "version": 1,
+      "expr": "[booking.filter(b, b.src == \"BOOK\" && b.no == no)].map(bs, size(bs) == 0 ? \"no booking \" + no : bs[0].instr != \"I-01\" ? no + \" is an I-02 block: release it\" : bs[0].user != by ? \"only \" + bs[0].user + \" cancels \" + no : at >= bs[0].start ? no + \" has started\" : cancel.exists(c, c.no == no && c.at != at) ? no + \" is already cancelled\" : \"OK\")[0]"
+    },
+    {
+      "key": "rl_late",
+      "label": "枠の始まりの 72 時間前を切ってからの手放しは遅い",
+      "on": "release",
+      "derive": "late",
+      "version": 1,
+      "expr": "[booking.filter(b, b.src == \"BOOK\" && b.no == no)].map(bs, size(bs) > 0 && bs[0].s - int(string(minutesBetween(\"2026-01-05 00:00\", at))) < double(string(late_release)) * 60 ? \"Y\" : \"N\")[0]"
+    },
+    {
+      "key": "rl_check",
+      "label": "手放すのは予約した研究者、枠の始まりの前に一度だけ（I-02）",
+      "on": "release",
+      "derive": "check",
+      "refuse": true,
+      "version": 1,
+      "expr": "[booking.filter(b, b.src == \"BOOK\" && b.no == no)].map(bs, size(bs) == 0 ? \"no booking \" + no : bs[0].instr != \"I-02\" ? no + \" is not an I-02 block\" : bs[0].user != by ? \"only \" + bs[0].user + \" releases \" + no : at >= bs[0].start ? no + \" has started\" : release.exists(r, r.no == no && r.at != at) ? no + \" is already released\" : \"OK\")[0]"
+    },
+    {
+      "key": "lg_mins",
+      "on": "log",
+      "derive": "mins",
+      "version": 1,
+      "expr": "int(string(minutesBetween(\"2026-01-05 00:00\", off))) - int(string(minutesBetween(\"2026-01-05 00:00\", on)))"
+    },
+    {
+      "key": "lg_bk",
+      "label": "ログが付く予約：同じ研究者・同じ機器の取り消していない予約で、ログオンが［始まり − 15 分、終わり）に入るもの",
+      "on": "log",
+      "derive": "bk",
+      "version": 1,
+      "expr": "[booking.filter(b, b.src == \"BOOK\" && b.user == user && b.instr == instr && !cancel.exists(c, c.no == b.no) && addMinutes(on, grace) >= b.start && on < b.end)].map(bs, size(bs) == 0 ? \"-\" : bs[0].no)[0]"
+    },
+    {
+      "key": "cl_check",
+      "label": "締めを確定するのは施設長だけ、Clay が主張した月を一度だけ",
+      "on": "close_ok",
+      "derive": "check",
+      "refuse": true,
+      "version": 1,
+      "expr": "!person.exists(p, p.num == by && p.role == \"FS\") ? \"only the facility head (FS) confirms a close, not \" + by : !close.exists(c, c.month == month && c.at < at) ? \"no close claimed for \" + month : close_ok.exists(c, c.month == month && c.at != at) ? month + \" is already closed\" : \"OK\""
+    }
+  ],
+  "allocations": [],
+  "intakes": [
+    {
+      "key": "logs",
+      "label": "機器のログの CSV（毎日 23:00。行の鍵はログの番号）",
+      "type": "log",
+      "columns": {
+        "log": "Log",
+        "instr": "Instrument",
+        "user": "User",
+        "on": "Logon",
+        "off": "Logoff"
+      },
+      "row_key": [
+        "log"
+      ]
+    }
+  ],
+  "approvals": [
+    {
+      "key": "plan_confirm",
+      "label": "I-02 の割り当ての確定",
+      "type": "plan",
+      "steps": [
+        {
+          "label": "I-02 の機器責任者",
+          "role": "owner"
+        }
+      ]
+    },
+    {
+      "key": "close_confirm",
+      "label": "月の締め",
+      "type": "close",
+      "steps": [
+        {
+          "label": "施設長",
+          "role": "owner"
+        }
+      ]
+    }
+  ],
+  "norm_approvals": [],
+  "matches": [],
+  "closings": [],
+  "subjects": [
+    {
+      "key": "bk",
+      "label": "予約（取り消し・手放し・付いたログ）",
+      "type": "booking",
+      "by": [
+        "no"
+      ],
+      "related": [
+        {
+          "type": "cancel",
+          "on": {
+            "no": "no"
+          }
+        },
+        {
+          "type": "release",
+          "on": {
+            "no": "no"
+          }
+        },
+        {
+          "type": "log",
+          "on": {
+            "bk": "no"
+          }
+        }
+      ]
+    }
+  ],
+  "views": [
+    {
+      "key": "invoice_pa1",
+      "label": "請求書（Invoice）P-A1。月は as_of の月",
+      "type": "booking",
+      "where": "proj == \"P-A1\" && kind != \"NONE\" && month == (string(as_of.getFullYear()) + \"-\" + (as_of.getMonth() < 10 ? \"0\" : \"\") + string(as_of.getMonth()))",
+      "columns": {
+        "No": "no",
+        "Date": "sday",
+        "Instr": "instr",
+        "Kind": "kind",
+        "Qty": "qty",
+        "Unit": "unit",
+        "Rate": "rate",
+        "Amount": "amount",
+        "At": "start",
+        "Class": "cls"
+      },
+      "order": [
+        {
+          "column": "At"
+        },
+        {
+          "column": "No"
+        }
+      ],
+      "export": {
+        "columns": [
+          {
+            "column": "No"
+          },
+          {
+            "column": "Date"
+          },
+          {
+            "column": "Instr"
+          },
+          {
+            "column": "Kind"
+          },
+          {
+            "column": "Qty"
+          },
+          {
+            "column": "Unit"
+          },
+          {
+            "column": "Rate"
+          },
+          {
+            "column": "Amount"
+          }
+        ],
+        "places": 2,
+        "after": [
+          {
+            "label": "NET",
+            "column": "No",
+            "values": {
+              "Amount": "sum([rate_i02_intern * 0] + rows.map(r, r.Amount))"
+            }
+          },
+          {
+            "label": "VAT",
+            "column": "No",
+            "values": {
+              "Amount": "(rows.exists(r, r.Class == \"EXTERN\") ? round(sum([rate_i02_intern * 0] + rows.map(r, r.Amount)) * vat_extern, 2) : rate_i02_intern * 0)"
+            }
+          },
+          {
+            "label": "ROUNDING",
+            "column": "No",
+            "values": {
+              "Amount": "rows.exists(r, r.Class == \"EXTERN\") ? round((sum([rate_i02_intern * 0] + rows.map(r, r.Amount)) + (rows.exists(r, r.Class == \"EXTERN\") ? round(sum([rate_i02_intern * 0] + rows.map(r, r.Amount)) * vat_extern, 2) : rate_i02_intern * 0)), 0) - (sum([rate_i02_intern * 0] + rows.map(r, r.Amount)) + (rows.exists(r, r.Class == \"EXTERN\") ? round(sum([rate_i02_intern * 0] + rows.map(r, r.Amount)) * vat_extern, 2) : rate_i02_intern * 0)) : rate_i02_intern * 0"
+            }
+          },
+          {
+            "label": "TOTAL",
+            "column": "No",
+            "values": {
+              "Amount": "rows.exists(r, r.Class == \"EXTERN\") ? round((sum([rate_i02_intern * 0] + rows.map(r, r.Amount)) + (rows.exists(r, r.Class == \"EXTERN\") ? round(sum([rate_i02_intern * 0] + rows.map(r, r.Amount)) * vat_extern, 2) : rate_i02_intern * 0)), 0) : (sum([rate_i02_intern * 0] + rows.map(r, r.Amount)) + (rows.exists(r, r.Class == \"EXTERN\") ? round(sum([rate_i02_intern * 0] + rows.map(r, r.Amount)) * vat_extern, 2) : rate_i02_intern * 0))"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "key": "invoice_pa2",
+      "label": "請求書（Invoice）P-A2。月は as_of の月",
+      "type": "booking",
+      "where": "proj == \"P-A2\" && kind != \"NONE\" && month == (string(as_of.getFullYear()) + \"-\" + (as_of.getMonth() < 10 ? \"0\" : \"\") + string(as_of.getMonth()))",
+      "columns": {
+        "No": "no",
+        "Date": "sday",
+        "Instr": "instr",
+        "Kind": "kind",
+        "Qty": "qty",
+        "Unit": "unit",
+        "Rate": "rate",
+        "Amount": "amount",
+        "At": "start",
+        "Class": "cls"
+      },
+      "order": [
+        {
+          "column": "At"
+        },
+        {
+          "column": "No"
+        }
+      ],
+      "export": {
+        "columns": [
+          {
+            "column": "No"
+          },
+          {
+            "column": "Date"
+          },
+          {
+            "column": "Instr"
+          },
+          {
+            "column": "Kind"
+          },
+          {
+            "column": "Qty"
+          },
+          {
+            "column": "Unit"
+          },
+          {
+            "column": "Rate"
+          },
+          {
+            "column": "Amount"
+          }
+        ],
+        "places": 2,
+        "after": [
+          {
+            "label": "NET",
+            "column": "No",
+            "values": {
+              "Amount": "sum([rate_i02_intern * 0] + rows.map(r, r.Amount))"
+            }
+          },
+          {
+            "label": "VAT",
+            "column": "No",
+            "values": {
+              "Amount": "(rows.exists(r, r.Class == \"EXTERN\") ? round(sum([rate_i02_intern * 0] + rows.map(r, r.Amount)) * vat_extern, 2) : rate_i02_intern * 0)"
+            }
+          },
+          {
+            "label": "ROUNDING",
+            "column": "No",
+            "values": {
+              "Amount": "rows.exists(r, r.Class == \"EXTERN\") ? round((sum([rate_i02_intern * 0] + rows.map(r, r.Amount)) + (rows.exists(r, r.Class == \"EXTERN\") ? round(sum([rate_i02_intern * 0] + rows.map(r, r.Amount)) * vat_extern, 2) : rate_i02_intern * 0)), 0) - (sum([rate_i02_intern * 0] + rows.map(r, r.Amount)) + (rows.exists(r, r.Class == \"EXTERN\") ? round(sum([rate_i02_intern * 0] + rows.map(r, r.Amount)) * vat_extern, 2) : rate_i02_intern * 0)) : rate_i02_intern * 0"
+            }
+          },
+          {
+            "label": "TOTAL",
+            "column": "No",
+            "values": {
+              "Amount": "rows.exists(r, r.Class == \"EXTERN\") ? round((sum([rate_i02_intern * 0] + rows.map(r, r.Amount)) + (rows.exists(r, r.Class == \"EXTERN\") ? round(sum([rate_i02_intern * 0] + rows.map(r, r.Amount)) * vat_extern, 2) : rate_i02_intern * 0)), 0) : (sum([rate_i02_intern * 0] + rows.map(r, r.Amount)) + (rows.exists(r, r.Class == \"EXTERN\") ? round(sum([rate_i02_intern * 0] + rows.map(r, r.Amount)) * vat_extern, 2) : rate_i02_intern * 0))"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "key": "invoice_pb1",
+      "label": "請求書（Invoice）P-B1。月は as_of の月",
+      "type": "booking",
+      "where": "proj == \"P-B1\" && kind != \"NONE\" && month == (string(as_of.getFullYear()) + \"-\" + (as_of.getMonth() < 10 ? \"0\" : \"\") + string(as_of.getMonth()))",
+      "columns": {
+        "No": "no",
+        "Date": "sday",
+        "Instr": "instr",
+        "Kind": "kind",
+        "Qty": "qty",
+        "Unit": "unit",
+        "Rate": "rate",
+        "Amount": "amount",
+        "At": "start",
+        "Class": "cls"
+      },
+      "order": [
+        {
+          "column": "At"
+        },
+        {
+          "column": "No"
+        }
+      ],
+      "export": {
+        "columns": [
+          {
+            "column": "No"
+          },
+          {
+            "column": "Date"
+          },
+          {
+            "column": "Instr"
+          },
+          {
+            "column": "Kind"
+          },
+          {
+            "column": "Qty"
+          },
+          {
+            "column": "Unit"
+          },
+          {
+            "column": "Rate"
+          },
+          {
+            "column": "Amount"
+          }
+        ],
+        "places": 2,
+        "after": [
+          {
+            "label": "NET",
+            "column": "No",
+            "values": {
+              "Amount": "sum([rate_i02_intern * 0] + rows.map(r, r.Amount))"
+            }
+          },
+          {
+            "label": "VAT",
+            "column": "No",
+            "values": {
+              "Amount": "(rows.exists(r, r.Class == \"EXTERN\") ? round(sum([rate_i02_intern * 0] + rows.map(r, r.Amount)) * vat_extern, 2) : rate_i02_intern * 0)"
+            }
+          },
+          {
+            "label": "ROUNDING",
+            "column": "No",
+            "values": {
+              "Amount": "rows.exists(r, r.Class == \"EXTERN\") ? round((sum([rate_i02_intern * 0] + rows.map(r, r.Amount)) + (rows.exists(r, r.Class == \"EXTERN\") ? round(sum([rate_i02_intern * 0] + rows.map(r, r.Amount)) * vat_extern, 2) : rate_i02_intern * 0)), 0) - (sum([rate_i02_intern * 0] + rows.map(r, r.Amount)) + (rows.exists(r, r.Class == \"EXTERN\") ? round(sum([rate_i02_intern * 0] + rows.map(r, r.Amount)) * vat_extern, 2) : rate_i02_intern * 0)) : rate_i02_intern * 0"
+            }
+          },
+          {
+            "label": "TOTAL",
+            "column": "No",
+            "values": {
+              "Amount": "rows.exists(r, r.Class == \"EXTERN\") ? round((sum([rate_i02_intern * 0] + rows.map(r, r.Amount)) + (rows.exists(r, r.Class == \"EXTERN\") ? round(sum([rate_i02_intern * 0] + rows.map(r, r.Amount)) * vat_extern, 2) : rate_i02_intern * 0)), 0) : (sum([rate_i02_intern * 0] + rows.map(r, r.Amount)) + (rows.exists(r, r.Class == \"EXTERN\") ? round(sum([rate_i02_intern * 0] + rows.map(r, r.Amount)) * vat_extern, 2) : rate_i02_intern * 0))"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "key": "invoice_pc1",
+      "label": "請求書（Invoice）P-C1。月は as_of の月",
+      "type": "booking",
+      "where": "proj == \"P-C1\" && kind != \"NONE\" && month == (string(as_of.getFullYear()) + \"-\" + (as_of.getMonth() < 10 ? \"0\" : \"\") + string(as_of.getMonth()))",
+      "columns": {
+        "No": "no",
+        "Date": "sday",
+        "Instr": "instr",
+        "Kind": "kind",
+        "Qty": "qty",
+        "Unit": "unit",
+        "Rate": "rate",
+        "Amount": "amount",
+        "At": "start",
+        "Class": "cls"
+      },
+      "order": [
+        {
+          "column": "At"
+        },
+        {
+          "column": "No"
+        }
+      ],
+      "export": {
+        "columns": [
+          {
+            "column": "No"
+          },
+          {
+            "column": "Date"
+          },
+          {
+            "column": "Instr"
+          },
+          {
+            "column": "Kind"
+          },
+          {
+            "column": "Qty"
+          },
+          {
+            "column": "Unit"
+          },
+          {
+            "column": "Rate"
+          },
+          {
+            "column": "Amount"
+          }
+        ],
+        "places": 2,
+        "after": [
+          {
+            "label": "NET",
+            "column": "No",
+            "values": {
+              "Amount": "sum([rate_i02_intern * 0] + rows.map(r, r.Amount))"
+            }
+          },
+          {
+            "label": "VAT",
+            "column": "No",
+            "values": {
+              "Amount": "(rows.exists(r, r.Class == \"EXTERN\") ? round(sum([rate_i02_intern * 0] + rows.map(r, r.Amount)) * vat_extern, 2) : rate_i02_intern * 0)"
+            }
+          },
+          {
+            "label": "ROUNDING",
+            "column": "No",
+            "values": {
+              "Amount": "rows.exists(r, r.Class == \"EXTERN\") ? round((sum([rate_i02_intern * 0] + rows.map(r, r.Amount)) + (rows.exists(r, r.Class == \"EXTERN\") ? round(sum([rate_i02_intern * 0] + rows.map(r, r.Amount)) * vat_extern, 2) : rate_i02_intern * 0)), 0) - (sum([rate_i02_intern * 0] + rows.map(r, r.Amount)) + (rows.exists(r, r.Class == \"EXTERN\") ? round(sum([rate_i02_intern * 0] + rows.map(r, r.Amount)) * vat_extern, 2) : rate_i02_intern * 0)) : rate_i02_intern * 0"
+            }
+          },
+          {
+            "label": "TOTAL",
+            "column": "No",
+            "values": {
+              "Amount": "rows.exists(r, r.Class == \"EXTERN\") ? round((sum([rate_i02_intern * 0] + rows.map(r, r.Amount)) + (rows.exists(r, r.Class == \"EXTERN\") ? round(sum([rate_i02_intern * 0] + rows.map(r, r.Amount)) * vat_extern, 2) : rate_i02_intern * 0)), 0) : (sum([rate_i02_intern * 0] + rows.map(r, r.Amount)) + (rows.exists(r, r.Class == \"EXTERN\") ? round(sum([rate_i02_intern * 0] + rows.map(r, r.Amount)) * vat_extern, 2) : rate_i02_intern * 0))"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "key": "project_head",
+      "label": "請求書の上の 3 項目（研究費・研究室の名前・区分）",
+      "type": "project",
+      "columns": {
+        "Project": "code",
+        "Lab": "[labs.filter(l, l.code == lab)].map(ls, ls[0].name)[0]",
+        "Class": "[labs.filter(l, l.code == lab)].map(ls, ls[0].cls)[0]"
+      },
+      "order": [
+        {
+          "column": "Project"
+        }
+      ],
+      "export": {
+        "columns": [
+          {
+            "column": "Project"
+          },
+          {
+            "column": "Lab"
+          },
+          {
+            "column": "Class"
+          }
+        ]
+      }
+    },
+    {
+      "key": "allocation",
+      "label": "枠の割り当て（Allocation）。as_of はその週の月曜",
+      "type": "plan",
+      "where": "week == as_of",
+      "columns": {
+        "Block": "day",
+        "Lab": "[booking.filter(b, b.src == \"BOOK\" && b.instr == \"I-02\" && b.start == day + \" \" + block_start && !release.exists(r, r.no == b.no && r.late == \"N\"))].map(bs, size(bs) == 0 ? \"\" : bs[0].lab)[0]",
+        "Request": "[booking.filter(b, b.src == \"BOOK\" && b.instr == \"I-02\" && b.start == day + \" \" + block_start && !release.exists(r, r.no == b.no && r.late == \"N\"))].map(bs, size(bs) == 0 ? \"\" : bs[0].req)[0]",
+        "Project": "[booking.filter(b, b.src == \"BOOK\" && b.instr == \"I-02\" && b.start == day + \" \" + block_start && !release.exists(r, r.no == b.no && r.late == \"N\"))].map(bs, size(bs) == 0 ? \"\" : bs[0].proj)[0]",
+        "Booking": "[booking.filter(b, b.src == \"BOOK\" && b.instr == \"I-02\" && b.start == day + \" \" + block_start && !release.exists(r, r.no == b.no && r.late == \"N\"))].map(bs, size(bs) == 0 ? \"\" : bs[0].no)[0]",
+        "Waitlist": "alloc_ok.exists(c, c.week == week) ? [[w1, w2, w3].filter(x, x != \"-\" && !booking.exists(b, b.req == x))].map(l, size(l) == 0 ? \"\" : size(l) == 1 ? l[0] : size(l) == 2 ? l[0] + \";\" + l[1] : l[0] + \";\" + l[1] + \";\" + l[2])[0] : \"\"",
+        "Status": "[booking.filter(b, b.src == \"BOOK\" && b.instr == \"I-02\" && b.start == day + \" \" + block_start && !release.exists(r, r.no == b.no && r.late == \"N\"))].map(bs, size(bs) == 0 ? \"OPEN\" : release.exists(r, r.no == bs[0].no && r.late == \"Y\") ? \"RELEASED_LATE\" : \"ALLOCATED\")[0]"
+      },
+      "order": [
+        {
+          "column": "Block"
+        }
+      ],
+      "export": {
+        "columns": [
+          {
+            "column": "Block"
+          },
+          {
+            "column": "Lab"
+          },
+          {
+            "column": "Request"
+          },
+          {
+            "column": "Project"
+          },
+          {
+            "column": "Booking"
+          },
+          {
+            "column": "Waitlist"
+          },
+          {
+            "column": "Status"
+          }
+        ]
+      }
+    },
+    {
+      "key": "recent",
+      "label": "研究室ごとの最近の数（as_of はその週の月曜。案を作る前）",
+      "type": "labs",
+      "columns": {
+        "Lab": "code",
+        "Recent": "size(prior.filter(x, x.lab == code && x.day >= addDays(as_of, 0 - int(double(string(recent_days)))) && x.day < as_of)) + size(booking.filter(b, b.src == \"BOOK\" && b.instr == \"I-02\" && b.lab == code && b.start >= addDays(as_of, 0 - int(double(string(recent_days)))) && b.start < as_of && !release.exists(r, r.no == b.no && r.late == \"N\")))"
+      },
+      "order": [
+        {
+          "column": "Lab"
+        }
+      ]
+    },
+    {
+      "key": "items",
+      "label": "予約と請求の項目",
+      "type": "booking",
+      "columns": {
+        "No": "no",
+        "Src": "src",
+        "Instr": "instr",
+        "User": "user",
+        "Start": "start",
+        "End": "end",
+        "Proj": "proj",
+        "Req": "req",
+        "Daytime_h": "dmin / 60",
+        "Kind": "kind",
+        "Log_min": "lmin",
+        "Qty": "qty",
+        "Unit": "unit",
+        "Rate": "rate",
+        "Amount": "amount",
+        "Month": "month",
+        "Cancelled": "cancel.exists(c, c.no == no) ? \"Y\" : \"\""
+      },
+      "order": [
+        {
+          "column": "No"
+        }
+      ]
+    },
+    {
+      "key": "logs",
+      "label": "機器のログと付いた予約",
+      "type": "log",
+      "columns": {
+        "Log": "log",
+        "Instr": "instr",
+        "User": "user",
+        "Logon": "on",
+        "Logoff": "off",
+        "Min": "mins",
+        "Booking": "[booking.filter(b, b.src == \"BOOK\" && b.user == user && b.instr == instr && !cancel.exists(c, c.no == b.no) && addMinutes(on, grace) >= b.start && on < b.end)].map(bs, size(bs) == 0 ? \"-\" : bs[0].no)[0]",
+        "Charged": "[booking.filter(b, b.src == \"LOG\" && b.no == log)].map(bs, size(bs) == 0 ? \"\" : bs[0].proj + \" \" + bs[0].kind + \" \" + string(bs[0].qty) + \" h \" + bs[0].month)[0]"
+      },
+      "order": [
+        {
+          "column": "Log"
+        }
+      ]
+    }
+  ]
+}
