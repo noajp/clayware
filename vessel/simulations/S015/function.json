@@ -1,0 +1,1190 @@
+{
+  "contract": "sustainment/v0",
+  "intent": "【架空】Gaon Haneul Foods の QC 팀장・QC 검사원・생산 반장 が、原材料のロットの受け入れの検査を規範で判定し、MES の投入と産出から系譜（分割・合流・前の日の余りの再使用）をたどり、不合格のロットの下流を保留にし、回収の範囲（どの製品のロットが、どの取引先に何箱、倉庫に何箱）を 4 時間以内に出すために使う",
+  "sections": {
+    "things": [
+      "原材料の受け入れの決まり（温度の上限・残りの消費期限・試験室の検査）",
+      "人（番号・名前・役割）",
+      "取引先",
+      "仕入先"
+    ],
+    "commitments": [],
+    "facts": [
+      "入荷（入荷番号ごとに一つのロット）",
+      "受け入れの検査（温度・官能）と判定",
+      "不合格の確定（QC 팀장）",
+      "試験室の結果",
+      "バッチの産出（FILL・DOUGH・PRODUCT）",
+      "投入（計量）",
+      "出荷",
+      "回収の知らせ",
+      "回収の範囲を引く・原材料を逆引きする"
+    ],
+    "matches": [],
+    "norms": [
+      "受け入れの判定（TEMP・SHELF・COA・SENSORY）",
+      "ロットの状態（Hold・Conditional・Accepted・Rejected）",
+      "投入できるのは Conditional か Accepted のロットと、産出を記録した Hold でないバッチだけ、残りの量まで",
+      "保留は系譜と状態から計算する",
+      "出荷できるのは Hold でない製品のロットだけ、残りの箱まで",
+      "回収の知らせは使われたロットが Rejected になったとき、ロットごとに一度"
+    ],
+    "time": [
+      "日付と時刻は Asia/Seoul",
+      "同じ時刻の投入は計量番号の順"
+    ],
+    "intake": [
+      "ERP の入荷の CSV",
+      "MES の投入の CSV と産出の CSV",
+      "ERP の出荷の CSV",
+      "回収の知らせ（Clay がロットの状態から）"
+    ],
+    "approvals": [
+      "取り込み・判定・合格の確定・不合格の主張・残りの量・系譜・保留・回収の範囲・知らせ：Clay が規範で",
+      "温度と官能・試験室の結果：QC 검사원",
+      "不合格の確定・回収の知らせを受ける：QC 팀장",
+      "計量の記録の訂正：생산 반장"
+    ]
+  },
+  "types": [
+    {
+      "key": "person",
+      "label": "人",
+      "kind": "party",
+      "fields": [
+        {
+          "key": "num",
+          "label": "番号",
+          "type": "text"
+        },
+        {
+          "key": "name",
+          "label": "名前",
+          "type": "text"
+        },
+        {
+          "key": "role",
+          "label": "役割",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "key": "customer",
+      "label": "取引先",
+      "kind": "party",
+      "fields": [
+        {
+          "key": "code",
+          "label": "取引先のコード",
+          "type": "text"
+        },
+        {
+          "key": "name",
+          "label": "名前",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "key": "supplier",
+      "label": "仕入先",
+      "kind": "party",
+      "fields": [
+        {
+          "key": "name",
+          "label": "名前",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "key": "receipt",
+      "label": "入荷（ロット）",
+      "kind": "fact",
+      "fields": [
+        {
+          "key": "lot",
+          "label": "入荷番号",
+          "type": "text"
+        },
+        {
+          "key": "at",
+          "label": "入荷の時刻",
+          "type": "datetime"
+        },
+        {
+          "key": "material",
+          "label": "原材料のコード",
+          "type": "text"
+        },
+        {
+          "key": "supplier",
+          "label": "仕入先",
+          "type": "text"
+        },
+        {
+          "key": "supplier_lot",
+          "label": "仕入先のロットの番号",
+          "type": "text"
+        },
+        {
+          "key": "qty",
+          "label": "数量（kg）",
+          "type": "number"
+        },
+        {
+          "key": "expiry",
+          "label": "消費期限",
+          "type": "date"
+        },
+        {
+          "key": "coa",
+          "label": "成績書",
+          "type": "choice",
+          "options": [
+            "Y",
+            "N"
+          ]
+        },
+        {
+          "key": "day",
+          "label": "入荷の日",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "key": "inspection",
+      "label": "受け入れの検査",
+      "kind": "fact",
+      "fields": [
+        {
+          "key": "lot",
+          "label": "入荷番号",
+          "type": "text"
+        },
+        {
+          "key": "at",
+          "label": "検査の時刻",
+          "type": "datetime"
+        },
+        {
+          "key": "temp",
+          "label": "温度（°C）",
+          "type": "number"
+        },
+        {
+          "key": "sensory",
+          "label": "官能",
+          "type": "choice",
+          "options": [
+            "Pass",
+            "Fail"
+          ]
+        },
+        {
+          "key": "by",
+          "label": "記録した人",
+          "type": "text"
+        },
+        {
+          "key": "material",
+          "label": "原材料",
+          "type": "text"
+        },
+        {
+          "key": "shelf_left",
+          "label": "残りの日数",
+          "type": "number"
+        },
+        {
+          "key": "r_temp",
+          "label": "TEMP",
+          "type": "text"
+        },
+        {
+          "key": "r_shelf",
+          "label": "SHELF",
+          "type": "text"
+        },
+        {
+          "key": "r_coa",
+          "label": "COA",
+          "type": "text"
+        },
+        {
+          "key": "r_sensory",
+          "label": "SENSORY",
+          "type": "text"
+        },
+        {
+          "key": "reason",
+          "label": "理由",
+          "type": "text"
+        },
+        {
+          "key": "result",
+          "label": "判定",
+          "type": "choice",
+          "options": [
+            "Pass",
+            "Fail"
+          ]
+        }
+      ]
+    },
+    {
+      "key": "reject",
+      "label": "不合格の確定（QC 팀장）",
+      "kind": "fact",
+      "fields": [
+        {
+          "key": "lot",
+          "label": "入荷番号",
+          "type": "text"
+        },
+        {
+          "key": "at",
+          "label": "時刻",
+          "type": "datetime"
+        },
+        {
+          "key": "reason",
+          "label": "理由",
+          "type": "text"
+        },
+        {
+          "key": "by",
+          "label": "確定した人",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "key": "lab",
+      "label": "試験室の結果",
+      "kind": "fact",
+      "fields": [
+        {
+          "key": "lot",
+          "label": "入荷番号",
+          "type": "text"
+        },
+        {
+          "key": "at",
+          "label": "結果の時刻",
+          "type": "datetime"
+        },
+        {
+          "key": "item",
+          "label": "検査の項目",
+          "type": "text"
+        },
+        {
+          "key": "result",
+          "label": "結果",
+          "type": "choice",
+          "options": [
+            "Negative",
+            "Positive"
+          ]
+        },
+        {
+          "key": "by",
+          "label": "記録した人",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "key": "output",
+      "label": "バッチの産出",
+      "kind": "fact",
+      "fields": [
+        {
+          "key": "batch",
+          "label": "バッチ",
+          "type": "text"
+        },
+        {
+          "key": "kind",
+          "label": "種類",
+          "type": "choice",
+          "options": [
+            "FILL",
+            "DOUGH",
+            "PRODUCT"
+          ]
+        },
+        {
+          "key": "at",
+          "label": "時刻",
+          "type": "datetime"
+        },
+        {
+          "key": "qty",
+          "label": "産出の量",
+          "type": "number"
+        },
+        {
+          "key": "unit",
+          "label": "単位",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "key": "use",
+      "label": "投入（計量）",
+      "kind": "fact",
+      "fields": [
+        {
+          "key": "wno",
+          "label": "計量番号",
+          "type": "text"
+        },
+        {
+          "key": "at",
+          "label": "時刻",
+          "type": "datetime"
+        },
+        {
+          "key": "dst",
+          "label": "投入先のバッチ",
+          "type": "text"
+        },
+        {
+          "key": "src",
+          "label": "投入するもの",
+          "type": "text"
+        },
+        {
+          "key": "qty",
+          "label": "数量",
+          "type": "number"
+        },
+        {
+          "key": "src_state",
+          "label": "投入するものの状態",
+          "type": "text"
+        },
+        {
+          "key": "check",
+          "label": "投入できるか",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "key": "ship",
+      "label": "出荷",
+      "kind": "fact",
+      "fields": [
+        {
+          "key": "sno",
+          "label": "出荷番号",
+          "type": "text"
+        },
+        {
+          "key": "at",
+          "label": "時刻",
+          "type": "datetime"
+        },
+        {
+          "key": "product",
+          "label": "製品のロット",
+          "type": "text"
+        },
+        {
+          "key": "customer",
+          "label": "取引先のコード",
+          "type": "text"
+        },
+        {
+          "key": "boxes",
+          "label": "箱",
+          "type": "number"
+        },
+        {
+          "key": "check",
+          "label": "出荷できるか",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "key": "notice",
+      "label": "回収の知らせ（QC 팀장 へ）",
+      "kind": "fact",
+      "fields": [
+        {
+          "key": "lot",
+          "label": "入荷番号",
+          "type": "text"
+        },
+        {
+          "key": "at",
+          "label": "時刻",
+          "type": "datetime"
+        },
+        {
+          "key": "check",
+          "label": "知らせるか",
+          "type": "text"
+        },
+        {
+          "key": "scope",
+          "label": "回収の範囲",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "key": "recall_query",
+      "label": "回収の範囲を引く",
+      "kind": "fact",
+      "fields": [
+        {
+          "key": "lot",
+          "label": "入荷番号",
+          "type": "text"
+        },
+        {
+          "key": "at",
+          "label": "時刻",
+          "type": "datetime"
+        },
+        {
+          "key": "by",
+          "label": "引いた人",
+          "type": "text"
+        },
+        {
+          "key": "scope",
+          "label": "回収の範囲",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "key": "trace_query",
+      "label": "原材料を逆引きする",
+      "kind": "fact",
+      "fields": [
+        {
+          "key": "product",
+          "label": "製品のロット",
+          "type": "text"
+        },
+        {
+          "key": "at",
+          "label": "時刻",
+          "type": "datetime"
+        },
+        {
+          "key": "by",
+          "label": "引いた人",
+          "type": "text"
+        }
+      ]
+    }
+  ],
+  "norms": [
+    {
+      "key": "tmax_m_pork",
+      "label": "M-PORK の温度の上限",
+      "value": {
+        "amount": "5.0",
+        "unit": "°C"
+      },
+      "valid_from": "2026-12-01",
+      "version": 1
+    },
+    {
+      "key": "tmax_m_cabb",
+      "label": "M-CABB の温度の上限",
+      "value": {
+        "amount": "10.0",
+        "unit": "°C"
+      },
+      "valid_from": "2026-12-01",
+      "version": 1
+    },
+    {
+      "key": "tmax_m_tofu",
+      "label": "M-TOFU の温度の上限",
+      "value": {
+        "amount": "5.0",
+        "unit": "°C"
+      },
+      "valid_from": "2026-12-01",
+      "version": 1
+    },
+    {
+      "key": "shelf_m_pork",
+      "label": "M-PORK の受け入れに要る残りの消費期限",
+      "value": {
+        "amount": "3",
+        "unit": "day"
+      },
+      "valid_from": "2026-12-01",
+      "version": 1
+    },
+    {
+      "key": "shelf_m_cabb",
+      "label": "M-CABB の受け入れに要る残りの消費期限",
+      "value": {
+        "amount": "2",
+        "unit": "day"
+      },
+      "valid_from": "2026-12-01",
+      "version": 1
+    },
+    {
+      "key": "shelf_m_tofu",
+      "label": "M-TOFU の受け入れに要る残りの消費期限",
+      "value": {
+        "amount": "3",
+        "unit": "day"
+      },
+      "valid_from": "2026-12-01",
+      "version": 1
+    },
+    {
+      "key": "shelf_m_flour",
+      "label": "M-FLOUR の受け入れに要る残りの消費期限",
+      "value": {
+        "amount": "60",
+        "unit": "day"
+      },
+      "valid_from": "2026-12-01",
+      "version": 1
+    },
+    {
+      "key": "lab_materials",
+      "label": "試験室の検査（Salmonella spp.）が要る原材料",
+      "value": "M-PORK",
+      "valid_from": "2026-12-01",
+      "version": 1
+    },
+    {
+      "key": "unit_fill",
+      "label": "FILL（具）の単位",
+      "value": "kg",
+      "valid_from": "2026-12-01",
+      "version": 1
+    },
+    {
+      "key": "unit_dough",
+      "label": "DOUGH（生地）の単位",
+      "value": "kg",
+      "valid_from": "2026-12-01",
+      "version": 1
+    },
+    {
+      "key": "unit_product",
+      "label": "PRODUCT（製品のロット）の単位",
+      "value": "box",
+      "valid_from": "2026-12-01",
+      "version": 1
+    },
+    {
+      "key": "receipt_day",
+      "on": "receipt",
+      "derive": "day",
+      "version": 1,
+      "expr": "string(at.getFullYear()) + \"-\" + (at.getMonth() < 10 ? \"0\" : \"\") + string(at.getMonth()) + \"-\" + (at.getDayOfMonth() < 10 ? \"0\" : \"\") + string(at.getDayOfMonth())"
+    },
+    {
+      "key": "insp_material",
+      "on": "inspection",
+      "derive": "material",
+      "version": 1,
+      "expr": "receipt.filter(r, r.lot == lot)[0].material"
+    },
+    {
+      "key": "insp_shelf_left",
+      "on": "inspection",
+      "derive": "shelf_left",
+      "version": 1,
+      "expr": "[receipt.filter(r, r.lot == lot)[0]].map(r, daysBetween(r.day, r.expiry))[0]"
+    },
+    {
+      "key": "insp_r_temp",
+      "on": "inspection",
+      "derive": "r_temp",
+      "version": 1,
+      "expr": "material == \"M-PORK\" ? (has(temp) && temp > double(tmax_m_pork.amount) ? \"TEMP \" + string(int(temp)) + \".\" + string(int(temp * 10) - int(temp) * 10) + \" > \" + string(int(double(tmax_m_pork.amount))) + \".\" + string(int(double(tmax_m_pork.amount) * 10) - int(double(tmax_m_pork.amount)) * 10) : \"-\") : material == \"M-CABB\" ? (has(temp) && temp > double(tmax_m_cabb.amount) ? \"TEMP \" + string(int(temp)) + \".\" + string(int(temp * 10) - int(temp) * 10) + \" > \" + string(int(double(tmax_m_cabb.amount))) + \".\" + string(int(double(tmax_m_cabb.amount) * 10) - int(double(tmax_m_cabb.amount)) * 10) : \"-\") : material == \"M-TOFU\" ? (has(temp) && temp > double(tmax_m_tofu.amount) ? \"TEMP \" + string(int(temp)) + \".\" + string(int(temp * 10) - int(temp) * 10) + \" > \" + string(int(double(tmax_m_tofu.amount))) + \".\" + string(int(double(tmax_m_tofu.amount) * 10) - int(double(tmax_m_tofu.amount)) * 10) : \"-\") : \"-\""
+    },
+    {
+      "key": "insp_r_shelf",
+      "on": "inspection",
+      "derive": "r_shelf",
+      "version": 1,
+      "expr": "[material == \"M-PORK\" ? int(shelf_m_pork.amount) : material == \"M-CABB\" ? int(shelf_m_cabb.amount) : material == \"M-TOFU\" ? int(shelf_m_tofu.amount) : material == \"M-FLOUR\" ? int(shelf_m_flour.amount) : 0].map(need, shelf_left < need ? \"SHELF \" + string(shelf_left) + \" < \" + string(need) : \"-\")[0]"
+    },
+    {
+      "key": "insp_r_coa",
+      "on": "inspection",
+      "derive": "r_coa",
+      "version": 1,
+      "expr": "receipt.filter(r, r.lot == lot)[0].coa == \"N\" ? \"COA missing\" : \"-\""
+    },
+    {
+      "key": "insp_r_sensory",
+      "on": "inspection",
+      "derive": "r_sensory",
+      "version": 1,
+      "expr": "sensory == \"Fail\" ? \"SENSORY fail\" : \"-\""
+    },
+    {
+      "key": "insp_reason",
+      "label": "理由は規範が決める（渡すなら同じ値）",
+      "on": "inspection",
+      "derive": "reason",
+      "refuse": true,
+      "version": 1,
+      "expr": "[[r_temp, r_shelf, r_coa, r_sensory].filter(p, p != \"-\")].map(ls, size(ls) == 0 ? \"-\" : ls[0] + sum([\"\"] + ls.filter(lz, lz != ls[0]).map(lz, \"; \" + lz)))[0]"
+    },
+    {
+      "key": "insp_result",
+      "label": "判定は規範が決める（渡すなら同じ値）",
+      "on": "inspection",
+      "derive": "result",
+      "refuse": true,
+      "version": 1,
+      "expr": "reason == \"-\" ? \"Pass\" : \"Fail\""
+    },
+    {
+      "key": "insp_lot",
+      "label": "検査するのは入荷したロット",
+      "on": "inspection",
+      "refuse": true,
+      "version": 1,
+      "expr": "receipt.exists(r, r.lot == lot)"
+    },
+    {
+      "key": "reject_reason",
+      "label": "不合格の確定には理由の文が要る",
+      "on": "reject",
+      "refuse": true,
+      "version": 1,
+      "expr": "has(reason) && size(reason) > 0"
+    },
+    {
+      "key": "reject_fail",
+      "label": "不合格を確定できるのは、不合格の判定（Clay の主張）があるロットだけ",
+      "on": "reject",
+      "refuse": true,
+      "version": 1,
+      "expr": "inspection.exists(i, i.lot == lot && i.result == \"Fail\")"
+    },
+    {
+      "key": "lab_needed",
+      "label": "試験室の結果を記録できるのは、試験室の検査が要る原材料のロットだけ",
+      "on": "lab",
+      "refuse": true,
+      "version": 1,
+      "expr": "receipt.exists(r, r.lot == lot && lab_materials.contains(r.material))"
+    },
+    {
+      "key": "output_unit",
+      "on": "output",
+      "derive": "unit",
+      "version": 1,
+      "expr": "(kind == \"PRODUCT\" ? unit_product : kind == \"DOUGH\" ? unit_dough : unit_fill)"
+    },
+    {
+      "key": "use_src_state",
+      "on": "use",
+      "derive": "src_state",
+      "version": 1,
+      "expr": "receipt.exists(r, r.lot == src) ? ((reject.exists(j, j.lot == src && j.at <= at) || lab.exists(t, t.lot == src && t.result == \"Positive\" && t.at <= at)) ? \"Rejected\" : confirmed(inspection).exists(i, i.lot == src && i.result == \"Pass\" && i.at <= at) ? (lab_materials.contains(receipt.filter(r, r.lot == src)[0].material) && !lab.exists(t, t.lot == src && t.result == \"Negative\" && t.at <= at) ? \"Conditional\" : \"Accepted\") : \"Hold\") : output.exists(o, o.batch == src) ? [[use.filter(y0, y0.dst == src).map(y0, y0.src)].map(s1, [s1 + use.filter(y1, s1.exists(x1, x1 == y1.dst)).map(y1, y1.src)].map(s2, [s2 + use.filter(y2, s2.exists(x2, x2 == y2.dst)).map(y2, y2.src)].map(s3, [s3 + use.filter(y3, s3.exists(x3, x3 == y3.dst)).map(y3, y3.src)].map(s4, [s4 + use.filter(y4, s4.exists(x4, x4 == y4.dst)).map(y4, y4.src)].map(s5, [s5 + use.filter(y5, s5.exists(x5, x5 == y5.dst)).map(y5, y5.src)].map(s6, [s6 + use.filter(y6, s6.exists(x6, x6 == y6.dst)).map(y6, y6.src)].map(s7, [s7 + use.filter(y7, s7.exists(x7, x7 == y7.dst)).map(y7, y7.src)].map(s8, s8)[0])[0])[0])[0])[0])[0])[0])[0]].map(un, [receipt.filter(rr, un.exists(n, n == rr.lot) && (reject.exists(j, j.lot == rr.lot && j.at <= at) || lab.exists(t, t.lot == rr.lot && t.result == \"Positive\" && t.at <= at))).map(rr, rr.lot)].map(ls, size(ls) == 0 ? \"-\" : ls[0] + sum([\"\"] + ls.filter(lz, lz != ls[0]).map(lz, \", \" + lz)))[0])[0] : \"none\""
+    },
+    {
+      "key": "use_check",
+      "label": "投入できるのは Conditional か Accepted のロットと、産出を記録した Hold でないバッチだけで、残りの量まで",
+      "on": "use",
+      "derive": "check",
+      "refuse": true,
+      "version": 1,
+      "expr": "src_state == \"none\" ? src + \" has no output\" : receipt.exists(r, r.lot == src) ? (src_state != \"Conditional\" && src_state != \"Accepted\" ? src + \" is \" + src_state : [receipt.filter(r, r.lot == src)[0].qty - sum([0] + use.filter(u, u.src == src && (u.at < at || (u.at == at && u.wno < wno))).map(u, u.qty))].map(left, qty <= left ? \"OK\" : src + \" remaining \" + string(left) + \" kg\")[0]) : src_state != \"-\" ? src + \" is Hold (\" + src_state + \")\" : [output.filter(o, o.batch == src)[0].qty - sum([0] + use.filter(u, u.src == src && (u.at < at || (u.at == at && u.wno < wno))).map(u, u.qty)) - sum([0] + ship.filter(s, s.product == src && s.at <= at).map(s, s.boxes))].map(left, qty <= left ? \"OK\" : src + \" remaining \" + string(left) + \" \" + output.filter(o, o.batch == src)[0].unit)[0]"
+    },
+    {
+      "key": "use_dst",
+      "label": "投入先はロットではなくバッチ",
+      "on": "use",
+      "refuse": true,
+      "version": 1,
+      "expr": "!receipt.exists(r, r.lot == dst)"
+    },
+    {
+      "key": "ship_check",
+      "label": "出荷できるのは Hold でない製品のロットだけで、残りの箱まで",
+      "on": "ship",
+      "derive": "check",
+      "refuse": true,
+      "version": 1,
+      "expr": "!output.exists(o, o.batch == product && o.kind == \"PRODUCT\") ? product + \" is not a product lot\" : [[[use.filter(y0, y0.dst == product).map(y0, y0.src)].map(s1, [s1 + use.filter(y1, s1.exists(x1, x1 == y1.dst)).map(y1, y1.src)].map(s2, [s2 + use.filter(y2, s2.exists(x2, x2 == y2.dst)).map(y2, y2.src)].map(s3, [s3 + use.filter(y3, s3.exists(x3, x3 == y3.dst)).map(y3, y3.src)].map(s4, [s4 + use.filter(y4, s4.exists(x4, x4 == y4.dst)).map(y4, y4.src)].map(s5, [s5 + use.filter(y5, s5.exists(x5, x5 == y5.dst)).map(y5, y5.src)].map(s6, [s6 + use.filter(y6, s6.exists(x6, x6 == y6.dst)).map(y6, y6.src)].map(s7, [s7 + use.filter(y7, s7.exists(x7, x7 == y7.dst)).map(y7, y7.src)].map(s8, s8)[0])[0])[0])[0])[0])[0])[0])[0]].map(un, [receipt.filter(rr, un.exists(n, n == rr.lot) && (reject.exists(j, j.lot == rr.lot && j.at <= at) || lab.exists(t, t.lot == rr.lot && t.result == \"Positive\" && t.at <= at))).map(rr, rr.lot)].map(ls, size(ls) == 0 ? \"-\" : ls[0] + sum([\"\"] + ls.filter(lz, lz != ls[0]).map(lz, \", \" + lz)))[0])[0]].map(h, h != \"-\" ? \"HOLD \" + h : [output.filter(o, o.batch == product)[0].qty - sum([0] + ship.filter(s, s.product == product && s.sno != sno && (s.at < at || (s.at == at && s.sno < sno))).map(s, s.boxes))].map(left, boxes <= left ? \"OK\" : product + \" remaining \" + string(left) + \" box\")[0])[0]"
+    },
+    {
+      "key": "notice_check",
+      "label": "回収の知らせを出すのは、使われた（投入が 1 件以上ある）ロットが Rejected になったときだけ",
+      "on": "notice",
+      "derive": "check",
+      "refuse": true,
+      "version": 1,
+      "expr": "((reject.exists(j, j.lot == lot && j.at <= at) || lab.exists(t, t.lot == lot && t.result == \"Positive\" && t.at <= at)) ? \"Rejected\" : confirmed(inspection).exists(i, i.lot == lot && i.result == \"Pass\" && i.at <= at) ? (lab_materials.contains(receipt.filter(r, r.lot == lot)[0].material) && !lab.exists(t, t.lot == lot && t.result == \"Negative\" && t.at <= at) ? \"Conditional\" : \"Accepted\") : \"Hold\") != \"Rejected\" ? lot + \" is not Rejected\" : !use.exists(u, u.src == lot) ? lot + \" is not used\" : \"OK\""
+    },
+    {
+      "key": "use_ok",
+      "label": "投入できない行は台帳に入れない",
+      "on": "use",
+      "refuse": true,
+      "version": 1,
+      "expr": "check == \"OK\""
+    },
+    {
+      "key": "ship_ok",
+      "label": "出荷できない行は台帳に入れない",
+      "on": "ship",
+      "refuse": true,
+      "version": 1,
+      "expr": "check == \"OK\""
+    },
+    {
+      "key": "notice_ok",
+      "label": "知らせを出せないロットの行は台帳に入れない",
+      "on": "notice",
+      "refuse": true,
+      "version": 1,
+      "expr": "check == \"OK\""
+    },
+    {
+      "key": "notice_scope",
+      "on": "notice",
+      "derive": "scope",
+      "version": 1,
+      "expr": "[sum([[]] + output.filter(o1, use.exists(v1, v1.src == lot && v1.dst == o1.batch)).map(o1, [{\"p\": lot + \" > \" + o1.batch, \"b\": o1.batch}].map(q1, [q1] + sum([[]] + output.filter(o2, use.exists(v2, v2.src == q1.b && v2.dst == o2.batch)).map(o2, [{\"p\": q1.p + \" > \" + o2.batch, \"b\": o2.batch}].map(q2, [q2] + sum([[]] + output.filter(o3, use.exists(v3, v3.src == q2.b && v3.dst == o3.batch)).map(o3, [{\"p\": q2.p + \" > \" + o3.batch, \"b\": o3.batch}].map(q3, [q3] + sum([[]] + output.filter(o4, use.exists(v4, v4.src == q3.b && v4.dst == o4.batch)).map(o4, [{\"p\": q3.p + \" > \" + o4.batch, \"b\": o4.batch}].map(q4, [q4] + sum([[]] + output.filter(o5, use.exists(v5, v5.src == q4.b && v5.dst == o5.batch)).map(o5, [{\"p\": q4.p + \" > \" + o5.batch, \"b\": o5.batch}].map(q5, [q5])[0])))[0])))[0])))[0])))[0]))].map(pa, [output.filter(o, o.kind == \"PRODUCT\" && pa.exists(q, q.b == o.batch))].map(ps, \"Source Lot,Product Lot,Path,Holder,Boxes\\n\" + sum([\"\"] + ps.map(o, [[pa.filter(q, q.b == o.batch).map(q, q.p)].map(ls, size(ls) == 0 ? \"-\" : ls[0] + sum([\"\"] + ls.filter(lz, lz != ls[0]).map(lz, \"; \" + lz)))[0]].map(pp, sum([\"\"] + customer.filter(c, ship.filter(s, s.product == o.batch && s.customer == c.code && s.at <= at).size() > 0).map(c, lot + \",\" + o.batch + \",\" + pp + \",\" + c.code + \",\" + string(sum(ship.filter(s, s.product == o.batch && s.customer == c.code && s.at <= at).map(s, s.boxes))) + \"\\n\")) + [o.qty - sum([0] + ship.filter(s, s.product == o.batch && true && s.at <= at).map(s, s.boxes))].map(wh, wh > 0 ? lot + \",\" + o.batch + \",\" + pp + \",WAREHOUSE,\" + string(wh) + \"\\n\" : \"\")[0])[0])) + \"TOTAL,,,,\" + string(sum([0] + ps.map(o, o.qty))))[0])[0]"
+    },
+    {
+      "key": "recall_scope",
+      "on": "recall_query",
+      "derive": "scope",
+      "version": 1,
+      "expr": "[sum([[]] + output.filter(o1, use.exists(v1, v1.src == lot && v1.dst == o1.batch)).map(o1, [{\"p\": lot + \" > \" + o1.batch, \"b\": o1.batch}].map(q1, [q1] + sum([[]] + output.filter(o2, use.exists(v2, v2.src == q1.b && v2.dst == o2.batch)).map(o2, [{\"p\": q1.p + \" > \" + o2.batch, \"b\": o2.batch}].map(q2, [q2] + sum([[]] + output.filter(o3, use.exists(v3, v3.src == q2.b && v3.dst == o3.batch)).map(o3, [{\"p\": q2.p + \" > \" + o3.batch, \"b\": o3.batch}].map(q3, [q3] + sum([[]] + output.filter(o4, use.exists(v4, v4.src == q3.b && v4.dst == o4.batch)).map(o4, [{\"p\": q3.p + \" > \" + o4.batch, \"b\": o4.batch}].map(q4, [q4] + sum([[]] + output.filter(o5, use.exists(v5, v5.src == q4.b && v5.dst == o5.batch)).map(o5, [{\"p\": q4.p + \" > \" + o5.batch, \"b\": o5.batch}].map(q5, [q5])[0])))[0])))[0])))[0])))[0]))].map(pa, [output.filter(o, o.kind == \"PRODUCT\" && pa.exists(q, q.b == o.batch))].map(ps, \"Source Lot,Product Lot,Path,Holder,Boxes\\n\" + sum([\"\"] + ps.map(o, [[pa.filter(q, q.b == o.batch).map(q, q.p)].map(ls, size(ls) == 0 ? \"-\" : ls[0] + sum([\"\"] + ls.filter(lz, lz != ls[0]).map(lz, \"; \" + lz)))[0]].map(pp, sum([\"\"] + customer.filter(c, ship.filter(s, s.product == o.batch && s.customer == c.code && s.at <= at).size() > 0).map(c, lot + \",\" + o.batch + \",\" + pp + \",\" + c.code + \",\" + string(sum(ship.filter(s, s.product == o.batch && s.customer == c.code && s.at <= at).map(s, s.boxes))) + \"\\n\")) + [o.qty - sum([0] + ship.filter(s, s.product == o.batch && true && s.at <= at).map(s, s.boxes))].map(wh, wh > 0 ? lot + \",\" + o.batch + \",\" + pp + \",WAREHOUSE,\" + string(wh) + \"\\n\" : \"\")[0])[0])) + \"TOTAL,,,,\" + string(sum([0] + ps.map(o, o.qty))))[0])[0]"
+    }
+  ],
+  "intakes": [
+    {
+      "key": "erp_receipts",
+      "label": "ERP の入荷の CSV",
+      "type": "receipt",
+      "columns": {
+        "lot": "입고번호",
+        "at": "입고일시",
+        "material": "자재코드",
+        "supplier": "공급사",
+        "supplier_lot": "공급사로트",
+        "qty": "수량(kg)",
+        "expiry": "소비기한",
+        "coa": "성적서"
+      },
+      "row_key": [
+        "lot"
+      ],
+      "occurred": "at"
+    },
+    {
+      "key": "mes_use",
+      "label": "MES の投入の CSV（Clay が「投入できる」と主張して渡す）",
+      "type": "use",
+      "columns": {
+        "wno": "계량번호",
+        "at": "일시",
+        "dst": "투입처",
+        "src": "투입자재",
+        "qty": "수량",
+        "check": "Check"
+      },
+      "row_key": [
+        "wno"
+      ],
+      "occurred": "at"
+    },
+    {
+      "key": "mes_output",
+      "label": "MES の産出の CSV",
+      "type": "output",
+      "columns": {
+        "batch": "배치",
+        "kind": "구분",
+        "at": "일시",
+        "qty": "산출량"
+      },
+      "row_key": [
+        "batch"
+      ],
+      "occurred": "at"
+    },
+    {
+      "key": "erp_ship",
+      "label": "ERP の出荷の CSV（Clay が「出荷できる」と主張して渡す）",
+      "type": "ship",
+      "columns": {
+        "sno": "출하번호",
+        "at": "출하일시",
+        "product": "제품로트",
+        "customer": "거래처",
+        "boxes": "박스",
+        "check": "Check"
+      },
+      "row_key": [
+        "sno"
+      ],
+      "occurred": "at"
+    },
+    {
+      "key": "notices",
+      "label": "回収の知らせ（Clay がロットの状態から。同じロットは一度）",
+      "type": "notice",
+      "columns": {
+        "lot": "Lot",
+        "at": "At",
+        "check": "Check"
+      },
+      "row_key": [
+        "lot"
+      ],
+      "occurred": "at"
+    }
+  ],
+  "approvals": [
+    {
+      "key": "person_confirm",
+      "label": "人",
+      "type": "person",
+      "steps": [
+        {
+          "label": "QC 팀장",
+          "role": "owner"
+        }
+      ]
+    },
+    {
+      "key": "customer_confirm",
+      "label": "取引先",
+      "type": "customer",
+      "steps": [
+        {
+          "label": "QC 팀장",
+          "role": "owner"
+        }
+      ]
+    },
+    {
+      "key": "supplier_confirm",
+      "label": "仕入先",
+      "type": "supplier",
+      "steps": [
+        {
+          "label": "QC 팀장",
+          "role": "owner"
+        }
+      ]
+    },
+    {
+      "key": "receipt_confirm",
+      "label": "入荷",
+      "type": "receipt",
+      "steps": [
+        {
+          "label": "取り込み（Clay の規程）",
+          "role": "member",
+          "ai": true
+        }
+      ]
+    },
+    {
+      "key": "inspection_confirm",
+      "label": "受け入れの検査の判定",
+      "type": "inspection",
+      "steps": [
+        {
+          "label": "合格の確定（Clay の規程）",
+          "role": "member",
+          "ai": true,
+          "when": "result == \"Pass\""
+        },
+        {
+          "label": "不合格の確定（QC 팀장）",
+          "role": "owner",
+          "when": "result == \"Fail\""
+        }
+      ]
+    },
+    {
+      "key": "reject_confirm",
+      "label": "不合格の確定",
+      "type": "reject",
+      "steps": [
+        {
+          "label": "QC 팀장",
+          "role": "owner"
+        }
+      ]
+    },
+    {
+      "key": "lab_confirm",
+      "label": "試験室の結果",
+      "type": "lab",
+      "steps": [
+        {
+          "label": "QC 검사원",
+          "role": "member"
+        }
+      ]
+    },
+    {
+      "key": "output_confirm",
+      "label": "産出",
+      "type": "output",
+      "steps": [
+        {
+          "label": "取り込み（Clay の規程）",
+          "role": "member",
+          "ai": true
+        }
+      ]
+    },
+    {
+      "key": "use_confirm",
+      "label": "投入",
+      "type": "use",
+      "steps": [
+        {
+          "label": "取り込み（Clay の規程）",
+          "role": "member",
+          "ai": true,
+          "when": "!corrects"
+        },
+        {
+          "label": "訂正（생산 반장）",
+          "role": "member",
+          "when": "corrects"
+        }
+      ]
+    },
+    {
+      "key": "ship_confirm",
+      "label": "出荷",
+      "type": "ship",
+      "steps": [
+        {
+          "label": "取り込み（Clay の規程）",
+          "role": "member",
+          "ai": true
+        }
+      ]
+    },
+    {
+      "key": "notice_confirm",
+      "label": "回収の知らせ",
+      "type": "notice",
+      "steps": [
+        {
+          "label": "QC 팀장（回収の計画を作る）",
+          "role": "owner"
+        }
+      ]
+    }
+  ],
+  "matches": [],
+  "allocations": [],
+  "closings": [],
+  "subjects": [
+    {
+      "key": "lot",
+      "label": "ロット（入荷・検査・不合格の確定・試験室の結果・投入・回収の知らせ）",
+      "type": "receipt",
+      "by": [
+        "lot"
+      ],
+      "related": [
+        {
+          "type": "inspection",
+          "on": {
+            "lot": "lot"
+          }
+        },
+        {
+          "type": "reject",
+          "on": {
+            "lot": "lot"
+          }
+        },
+        {
+          "type": "lab",
+          "on": {
+            "lot": "lot"
+          }
+        },
+        {
+          "type": "use",
+          "on": {
+            "src": "lot"
+          }
+        },
+        {
+          "type": "notice",
+          "on": {
+            "lot": "lot"
+          }
+        }
+      ]
+    },
+    {
+      "key": "batch",
+      "label": "バッチ（産出・入った投入・出荷）",
+      "type": "output",
+      "by": [
+        "batch"
+      ],
+      "related": [
+        {
+          "type": "use",
+          "on": {
+            "dst": "batch"
+          }
+        },
+        {
+          "type": "ship",
+          "on": {
+            "product": "batch"
+          }
+        }
+      ]
+    }
+  ],
+  "views": [
+    {
+      "key": "lots",
+      "label": "ロットの在庫（Lot balance）",
+      "type": "receipt",
+      "columns": {
+        "Lot": "lot",
+        "Material": "material",
+        "Supplier_Lot": "supplier_lot",
+        "Received_Kg": "qty",
+        "Used_Kg": "sum([0] + use.filter(u, u.src == lot).map(u, u.qty))",
+        "Remaining_Kg": "qty - sum([0] + use.filter(u, u.src == lot).map(u, u.qty))",
+        "Status": "((reject.exists(j, j.lot == lot && j.at <= \"9999-12-31 23:59\") || lab.exists(t, t.lot == lot && t.result == \"Positive\" && t.at <= \"9999-12-31 23:59\")) ? \"Rejected\" : confirmed(inspection).exists(i, i.lot == lot && i.result == \"Pass\" && i.at <= \"9999-12-31 23:59\") ? (lab_materials.contains(receipt.filter(r, r.lot == lot)[0].material) && !lab.exists(t, t.lot == lot && t.result == \"Negative\" && t.at <= \"9999-12-31 23:59\") ? \"Conditional\" : \"Accepted\") : \"Hold\")"
+      },
+      "order": [
+        {
+          "column": "Lot"
+        }
+      ],
+      "export": {
+        "columns": [
+          {
+            "column": "Lot"
+          },
+          {
+            "column": "Material"
+          },
+          {
+            "column": "Supplier_Lot",
+            "name": "Supplier Lot"
+          },
+          {
+            "column": "Received_Kg",
+            "name": "Received Kg"
+          },
+          {
+            "column": "Used_Kg",
+            "name": "Used Kg"
+          },
+          {
+            "column": "Remaining_Kg",
+            "name": "Remaining Kg"
+          },
+          {
+            "column": "Status"
+          }
+        ]
+      }
+    },
+    {
+      "key": "batches",
+      "label": "バッチの保留（Hold・Released）と残り",
+      "type": "output",
+      "columns": {
+        "Batch": "batch",
+        "Kind": "kind",
+        "Output": "qty",
+        "Unit": "unit",
+        "Status": "[[[use.filter(y0, y0.dst == batch).map(y0, y0.src)].map(s1, [s1 + use.filter(y1, s1.exists(x1, x1 == y1.dst)).map(y1, y1.src)].map(s2, [s2 + use.filter(y2, s2.exists(x2, x2 == y2.dst)).map(y2, y2.src)].map(s3, [s3 + use.filter(y3, s3.exists(x3, x3 == y3.dst)).map(y3, y3.src)].map(s4, [s4 + use.filter(y4, s4.exists(x4, x4 == y4.dst)).map(y4, y4.src)].map(s5, [s5 + use.filter(y5, s5.exists(x5, x5 == y5.dst)).map(y5, y5.src)].map(s6, [s6 + use.filter(y6, s6.exists(x6, x6 == y6.dst)).map(y6, y6.src)].map(s7, [s7 + use.filter(y7, s7.exists(x7, x7 == y7.dst)).map(y7, y7.src)].map(s8, s8)[0])[0])[0])[0])[0])[0])[0])[0]].map(un, [receipt.filter(rr, un.exists(n, n == rr.lot) && (reject.exists(j, j.lot == rr.lot && j.at <= \"9999-12-31 23:59\") || lab.exists(t, t.lot == rr.lot && t.result == \"Positive\" && t.at <= \"9999-12-31 23:59\"))).map(rr, rr.lot)].map(ls, size(ls) == 0 ? \"-\" : ls[0] + sum([\"\"] + ls.filter(lz, lz != ls[0]).map(lz, \", \" + lz)))[0])[0]].map(h, h == \"-\" ? \"Released\" : \"Hold\")[0]",
+        "Hold_By": "[[[use.filter(y0, y0.dst == batch).map(y0, y0.src)].map(s1, [s1 + use.filter(y1, s1.exists(x1, x1 == y1.dst)).map(y1, y1.src)].map(s2, [s2 + use.filter(y2, s2.exists(x2, x2 == y2.dst)).map(y2, y2.src)].map(s3, [s3 + use.filter(y3, s3.exists(x3, x3 == y3.dst)).map(y3, y3.src)].map(s4, [s4 + use.filter(y4, s4.exists(x4, x4 == y4.dst)).map(y4, y4.src)].map(s5, [s5 + use.filter(y5, s5.exists(x5, x5 == y5.dst)).map(y5, y5.src)].map(s6, [s6 + use.filter(y6, s6.exists(x6, x6 == y6.dst)).map(y6, y6.src)].map(s7, [s7 + use.filter(y7, s7.exists(x7, x7 == y7.dst)).map(y7, y7.src)].map(s8, s8)[0])[0])[0])[0])[0])[0])[0])[0]].map(un, [receipt.filter(rr, un.exists(n, n == rr.lot) && (reject.exists(j, j.lot == rr.lot && j.at <= \"9999-12-31 23:59\") || lab.exists(t, t.lot == rr.lot && t.result == \"Positive\" && t.at <= \"9999-12-31 23:59\"))).map(rr, rr.lot)].map(ls, size(ls) == 0 ? \"-\" : ls[0] + sum([\"\"] + ls.filter(lz, lz != ls[0]).map(lz, \", \" + lz)))[0])[0]].map(h, h == \"-\" ? \"\" : h)[0]",
+        "Remaining": "qty - sum([0] + use.filter(u, u.src == batch).map(u, u.qty)) - sum([0] + ship.filter(s, s.product == batch).map(s, s.boxes))"
+      },
+      "order": [
+        {
+          "column": "Batch"
+        }
+      ]
+    },
+    {
+      "key": "trace",
+      "label": "原材料の逆引き（Ingredient trace。製品のロットは最後に引いた trace_query）",
+      "type": "receipt",
+      "where": "[trace_query.filter(t1, !trace_query.exists(t2, t2.at > t1.at))[0].product].map(pp, [use.filter(y0, y0.dst == pp).map(y0, y0.src)].map(s1, [s1 + use.filter(y1, s1.exists(x1, x1 == y1.dst)).map(y1, y1.src)].map(s2, [s2 + use.filter(y2, s2.exists(x2, x2 == y2.dst)).map(y2, y2.src)].map(s3, [s3 + use.filter(y3, s3.exists(x3, x3 == y3.dst)).map(y3, y3.src)].map(s4, [s4 + use.filter(y4, s4.exists(x4, x4 == y4.dst)).map(y4, y4.src)].map(s5, [s5 + use.filter(y5, s5.exists(x5, x5 == y5.dst)).map(y5, y5.src)].map(s6, [s6 + use.filter(y6, s6.exists(x6, x6 == y6.dst)).map(y6, y6.src)].map(s7, [s7 + use.filter(y7, s7.exists(x7, x7 == y7.dst)).map(y7, y7.src)].map(s8, s8)[0])[0])[0])[0])[0])[0])[0])[0].exists(n, n == lot))[0]",
+      "columns": {
+        "Product_Lot": "trace_query.filter(t1, !trace_query.exists(t2, t2.at > t1.at))[0].product",
+        "Lot": "lot",
+        "Material": "material",
+        "Supplier": "supplier",
+        "Supplier_Lot": "supplier_lot",
+        "Received": "day",
+        "Via": "[trace_query.filter(t1, !trace_query.exists(t2, t2.at > t1.at))[0].product].map(pp, [[use.filter(y0, y0.dst == pp).map(y0, y0.src)].map(s1, [s1 + use.filter(y1, s1.exists(x1, x1 == y1.dst)).map(y1, y1.src)].map(s2, [s2 + use.filter(y2, s2.exists(x2, x2 == y2.dst)).map(y2, y2.src)].map(s3, [s3 + use.filter(y3, s3.exists(x3, x3 == y3.dst)).map(y3, y3.src)].map(s4, [s4 + use.filter(y4, s4.exists(x4, x4 == y4.dst)).map(y4, y4.src)].map(s5, [s5 + use.filter(y5, s5.exists(x5, x5 == y5.dst)).map(y5, y5.src)].map(s6, [s6 + use.filter(y6, s6.exists(x6, x6 == y6.dst)).map(y6, y6.src)].map(s7, [s7 + use.filter(y7, s7.exists(x7, x7 == y7.dst)).map(y7, y7.src)].map(s8, s8)[0])[0])[0])[0])[0])[0])[0])[0]].map(up, [[use.filter(z0, z0.src == lot).map(z0, z0.dst)].map(t1, [t1 + use.filter(z1, t1.exists(w1, w1 == z1.src)).map(z1, z1.dst)].map(t2, [t2 + use.filter(z2, t2.exists(w2, w2 == z2.src)).map(z2, z2.dst)].map(t3, [t3 + use.filter(z3, t3.exists(w3, w3 == z3.src)).map(z3, z3.dst)].map(t4, [t4 + use.filter(z4, t4.exists(w4, w4 == z4.src)).map(z4, z4.dst)].map(t5, [t5 + use.filter(z5, t5.exists(w5, w5 == z5.src)).map(z5, z5.dst)].map(t6, [t6 + use.filter(z6, t6.exists(w6, w6 == z6.src)).map(z6, z6.dst)].map(t7, [t7 + use.filter(z7, t7.exists(w7, w7 == z7.src)).map(z7, z7.dst)].map(t8, t8)[0])[0])[0])[0])[0])[0])[0])[0]].map(dn, [output.filter(o, o.kind != \"PRODUCT\" && up.exists(n, n == o.batch) && dn.exists(n, n == o.batch)).map(o, o.batch)].map(ls, size(ls) == 0 ? \"-\" : ls[0] + sum([\"\"] + ls.filter(lz, lz != ls[0]).map(lz, \", \" + lz)))[0])[0])[0])[0]",
+        "Status": "((reject.exists(j, j.lot == lot && j.at <= \"9999-12-31 23:59\") || lab.exists(t, t.lot == lot && t.result == \"Positive\" && t.at <= \"9999-12-31 23:59\")) ? \"Rejected\" : confirmed(inspection).exists(i, i.lot == lot && i.result == \"Pass\" && i.at <= \"9999-12-31 23:59\") ? (lab_materials.contains(receipt.filter(r, r.lot == lot)[0].material) && !lab.exists(t, t.lot == lot && t.result == \"Negative\" && t.at <= \"9999-12-31 23:59\") ? \"Conditional\" : \"Accepted\") : \"Hold\")"
+      },
+      "order": [
+        {
+          "column": "Lot"
+        }
+      ],
+      "export": {
+        "columns": [
+          {
+            "column": "Product_Lot",
+            "name": "Product Lot"
+          },
+          {
+            "column": "Lot"
+          },
+          {
+            "column": "Material"
+          },
+          {
+            "column": "Supplier"
+          },
+          {
+            "column": "Supplier_Lot",
+            "name": "Supplier Lot"
+          },
+          {
+            "column": "Received"
+          },
+          {
+            "column": "Via"
+          },
+          {
+            "column": "Status"
+          }
+        ]
+      }
+    }
+  ]
+}
