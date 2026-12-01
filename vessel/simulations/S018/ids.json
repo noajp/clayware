@@ -1,0 +1,9 @@
+{
+  "sustainmentId": "10a9fbdf-8e4a-48d6-8534-a8e272b48e0d",
+  "functionId": "6359ab24-29a4-46a4-8daf-05f2d388c3e9",
+  "setup": true,
+  "close": "55d217ce-8899-486f-a5e7-fbd0dfabd959",
+  "report_k01_202612": "No,Approved,Count,Counted,SKU,Loc,Qty,Reason,Unit Value,Value\r\nADJ-002,2026-12-09,CC-003,2026-12-08,S-300,A-03-01,-10,R-MIS,189.9,-1899.00\r\nADJ-002,2026-12-09,CC-004,2026-12-09,S-300,A-03-02,10,R-MIS,189.9,1899.00\r\nADJ-003,2026-12-09,CC-003,2026-12-08,S-300,A-03-01,-2,R-DMG,189.9,-379.80\r\nADJ-004,2026-12-10,CC-001,2026-12-07,S-100,A-01-01,-2,R-UNK,24.5,-49.00\r\nADJ-006,2026-12-10,CC-006,2026-12-10,S-200,A-02-01,1,R-UNK,61,61.00\r\nADJ-007,2026-12-16,CC-007,2026-12-15,S-300,A-03-02,-30,R-UNK,189.9,-5697.00\r\nNET,,,,,,,,,-6064.80\r\n",
+  "report_k02_202612": "No,Approved,Count,Counted,SKU,Loc,Qty,Reason,Unit Value,Value\r\nADJ-005,2026-12-10,CC-005,2026-12-10,S-100,B-01-02,2,R-RCV,12,24.00\r\nNET,,,,,,,,,24.00\r\n",
+  "compensation_202612": "Client,Month,NET,COMPENSATION\r\nK-01,2026-12,-6064.80,6064.80\r\nK-02,2026-12,24.00,0.00\r\n"
+}
