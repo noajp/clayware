@@ -1,0 +1,51 @@
+%PDF-1.4
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [3 0 R] /Count 1 >>
+endobj
+3 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>
+endobj
+4 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
+endobj
+5 0 obj
+<< /Length 490 >>
+stream
+BT
+/F1 11 Tf
+50 780 Td
+14 TL
+([FICTITIOUS] Ekurhuleni Drivetrain Services CC) '
+(VAT Reg No 4999999999 \(fictitious\)) '
+(TAX INVOICE) '
+() '
+(Invoice No: INV-77815) '
+(Invoice Date: 2026-12-18) '
+(Received: 2026-12-18) '
+(To: [FICTITIOUS] Highveld Route Logistics \(Pty\) Ltd, Germiston) '
+(Your Ref / Job Card: JC-2415) '
+() '
+(Description: Clutch kit replacement, KR 16 VT GP) '
+() '
+(Subtotal \(excl. VAT\): R 18,950.00) '
+(VAT 15%: R 2,842.50) '
+(Total \(incl. VAT\): R 21,792.50) '
+ET
+endstream
+endobj
+xref
+0 6
+0000000000 65535 f 
+0000000009 00000 n 
+0000000058 00000 n 
+0000000115 00000 n 
+0000000241 00000 n 
+0000000311 00000 n 
+trailer
+<< /Size 6 /Root 1 0 R >>
+startxref
+852
+%%EOF
