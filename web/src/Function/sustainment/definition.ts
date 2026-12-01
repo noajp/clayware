@@ -400,9 +400,20 @@ export interface ViewDef {
    *  first: a column of the view, highest first with `desc`. Rows equal on
    *  every key stay in the ledger's order; without it, the ledger's order. */
   order?: ViewOrder[];
+  /** What the person reading it names each time (a project, a client, a
+   *  site, a month): each a name its expressions read as they read `as_of`,
+   *  so one view gives the report of whichever one is named. */
+  params?: ViewParam[];
   /** How it goes out to someone outside the company (viewCsv). */
   export?: ViewExport;
 }
+
+/** What a view's parameter holds: text as given, a day (yyyy-MM-dd), or a
+ *  number. */
+export const VIEW_PARAM_TYPES = ['text', 'day', 'number'] as const;
+
+/** One value a view is read with (ViewDef.params); `text` when no type is given. */
+export interface ViewParam { key: string; label?: string; type?: string }
 
 /** One key of a view's order. Days, numbers, amounts and text each order as
  *  themselves (amounts of one currency or unit by size, then by currency or
@@ -430,6 +441,12 @@ export interface ViewExport {
    *  It does not read the records of a type, so a closed period's export,
    *  written from the rows its closing kept, stays as it went out. */
   after?: ExportRow[];
+  /** Rows written first, above the header, in order, as the last rows are
+   *  (`label` in `column`, each column of `values` a CEL expression): what
+   *  the report is about (a project, its holder, the holder's class). They
+   *  read the view's parameters, `as_of`, the rules and the records of the
+   *  types, not its rows. */
+  before?: ExportRow[];
 }
 
 /** One last row of an export (ViewExport.after): a compensation, what is
@@ -732,6 +749,23 @@ function readAllocation(row: Record<string, unknown>, key: string): AllocationDe
   });
 }
 
+function readViewParams(raw: unknown): ViewParam[] | undefined {
+  if (raw === undefined || raw === null) return undefined;
+  // Something that is not a list reads as no parameters, an entry that is
+  // not a parameter as an empty one, and a type that is not text as its
+  // JSON, so the check reports them instead of the view quietly reading
+  // every record.
+  if (!Array.isArray(raw)) return [];
+  return raw.map((p) => {
+    if (typeof p === 'string') return { key: p.trim() };
+    const o = record(p) ?? {};
+    return optional({
+      key: text(o.key) ?? '', label: text(o.label),
+      type: o.type === undefined ? undefined : typeof o.type === 'string' ? o.type.trim() : JSON.stringify(o.type),
+    });
+  });
+}
+
 function readView(row: Record<string, unknown>, key: string): ViewDef {
   const columns: Record<string, string> = {};
   // An expression that is not text is kept as an empty one, so the check
@@ -741,7 +775,7 @@ function readView(row: Record<string, unknown>, key: string): ViewDef {
   }
   return optional({
     key, label: text(row.label), type: text(row.type) ?? '', columns, where: text(row.where),
-    order: readViewOrder(row.order), export: readViewExport(row.export),
+    order: readViewOrder(row.order), params: readViewParams(row.params), export: readViewExport(row.export),
   });
 }
 
@@ -777,6 +811,7 @@ function readViewExport(raw: unknown): ViewExport | undefined {
     places: row.places === undefined ? undefined : typeof row.places === 'number' ? row.places : -1,
     total: total ? { label: text(total.label) ?? '', column: text(total.column) ?? '' } : undefined,
     after: readExportRows(row.after),
+    before: readExportRows(row.before),
   });
 }
 
@@ -1505,11 +1540,27 @@ export function definitionErrors(def: FunctionDefinition): DefinitionGap[] {
     for (const name of VIEW_NAMES) {
       if (type.fields.some((f) => f.key === name)) add('View “{view}” uses “{name}” for its own value, and {type} has a field of that name; rename the field.', { ...at, name, type: type.key });
     }
+    // A parameter is a name its expressions read, so it may not stand for
+    // anything else they could mean.
+    const params = view.params ?? [];
+    if (view.params && params.length === 0) add('The parameters of view “{view}” need at least one parameter.', at);
+    const paramKeys = new Set<string>();
+    for (const p of params) {
+      const atParam = { ...at, param: p.key };
+      if (!isIdentifier(p.key)) add(`The name of parameter “{param}” of view “{view}” must use ${IDENT_RULE}.`, atParam);
+      else if (paramKeys.has(p.key)) add('View “{view}” has two parameters named “{param}”.', atParam);
+      else if ((VIEW_NAMES as readonly string[]).includes(p.key) || (EXPORT_ROW_NAMES as readonly string[]).includes(p.key)) add('Parameter “{param}” of view “{view}” has the name of a value the view gives; rename it.', atParam);
+      else if (type.fields.some((f) => f.key === p.key)) add('Parameter “{param}” of view “{view}” has the name of a field of {type}; rename it.', { ...atParam, type: type.key });
+      else if (types.has(p.key) || normKeys.has(p.key)) add('Parameter “{param}” of view “{view}” has the name of a type or rule; rename it.', atParam);
+      paramKeys.add(p.key);
+      if (p.type !== undefined && !(VIEW_PARAM_TYPES as readonly string[]).includes(p.type)) add('Parameter “{param}” of view “{view}” is a “{kind}”, which is not text, day or number.', { ...atParam, kind: p.type });
+    }
     const scope = new Map<string, Binding>();
     for (const t of types.values()) scope.set(t.key, { k: 'collection', type: t });
     for (const key of normKeys) if (!types.has(key)) scope.set(key, { k: 'norm', key });
     for (const f of type.fields) scope.set(f.key, fieldBinding(f, types));
     for (const name of VIEW_NAMES) scope.set(name, VALUE);
+    for (const p of params) if (isIdentifier(p.key)) scope.set(p.key, VALUE);
     // Checked as a rule on the type is; the messages are the rule's, said of the part.
     const check = (src: string, part: string, values: Record<string, string | number>) => {
       const said = (message: string, v: Record<string, string | number>) =>
@@ -1562,29 +1613,22 @@ export function definitionErrors(def: FunctionDefinition): DefinitionGap[] {
         if (!total.label) add('The total of the export of view “{view}” needs a label.', at);
         if (!out.columns.some((c) => c.column === total.column)) add('The total of the export of view “{view}” puts its label in “{column}”, which the export does not write.', { ...at, column: total.column });
       }
-      if (out.after) {
-        if (out.after.length === 0) add('The last rows of the export of view “{view}” need at least one row.', at);
-        // The rows of the view, `as_of` and the rules; not the records of a
-        // type, which would make a closed period's export change with the ledger.
-        const rowScope = new Map<string, Binding>();
-        for (const key of normKeys) if (!types.has(key)) rowScope.set(key, { k: 'norm', key });
-        for (const t of types.keys()) rowScope.set(t, VALUE);
-        rowScope.set('rows', { k: 'rows', columns: new Set(Object.keys(view.columns)) });
-        rowScope.set('as_of', VALUE);
-        for (const name of EXPORT_ROW_NAMES) {
-          if (normKeys.has(name) || types.has(name)) add('The last rows of the export of view “{view}” read “{name}” for their own value, and a rule or type has that name; rename it.', { ...at, name });
-        }
-        out.after.forEach((row, i) => {
+      // The last rows (after the total) and the top rows (above the header):
+      // `label` in one column, a CEL expression in each column of `values`.
+      const exportRows = (list: ExportRow[], w: 'last' | 'top', rowScope: Map<string, Binding>, readsRecords: boolean) => {
+        const W = w === 'last' ? 'Last' : 'Top';
+        if (list.length === 0) add(`The ${w} rows of the export of view “{view}” need at least one row.`, at);
+        list.forEach((row, i) => {
           const atRow = { ...at, row: i + 1, label: row.label };
-          if (!row.label) add('Last row {row} of the export of view “{view}” needs a label.', atRow);
-          if (!out.columns.some((c) => c.column === row.column)) add('Last row “{label}” of the export of view “{view}” puts its label in “{column}”, which the export does not write.', { ...atRow, column: row.column });
+          if (!row.label) add(`${W} row {row} of the export of view “{view}” needs a label.`, atRow);
+          if (!out.columns.some((c) => c.column === row.column)) add(`${W} row “{label}” of the export of view “{view}” puts its label in “{column}”, which the export does not write.`, { ...atRow, column: row.column });
           const columns = Object.entries(row.values);
-          if (columns.length === 0) add('Last row “{label}” of the export of view “{view}” needs a value in at least one column.', atRow);
+          if (columns.length === 0) add(`${W} row “{label}” of the export of view “{view}” needs a value in at least one column.`, atRow);
           for (const [column, src] of columns) {
-            const part = 'The value of “{column}” in last row “{label}” of the export of view “{view}”';
+            const part = `The value of “{column}” in ${w} row “{label}” of the export of view “{view}”`;
             const values = { ...atRow, column };
-            if (!out.columns.some((c) => c.column === column)) add('Last row “{label}” of the export of view “{view}” gives a value to “{column}”, which the export does not write.', values);
-            else if (column === row.column) add('Last row “{label}” of the export of view “{view}” puts both its label and a value in “{column}”.', values);
+            if (!out.columns.some((c) => c.column === column)) add(`${W} row “{label}” of the export of view “{view}” gives a value to “{column}”, which the export does not write.`, values);
+            else if (column === row.column) add(`${W} row “{label}” of the export of view “{view}” puts both its label and a value in “{column}”.`, values);
             if (!src) {
               add(`${part} has no expression.`, values);
               continue;
@@ -1596,8 +1640,10 @@ export function definitionErrors(def: FunctionDefinition): DefinitionGap[] {
               said('The expression of rule “{rule}” cannot be read at character {at}: {error}', { at: parsed.at + 1, error: parsed.error });
               continue;
             }
-            for (const name of freeNames(parsed.expr).names) {
-              if (types.has(name)) add(`${part} reads the records of {type}; it reads only the view's rows (rows), as_of and rules, so a closed period goes out as it was kept.`, { ...values, type: name });
+            if (!readsRecords) {
+              for (const name of freeNames(parsed.expr).names) {
+                if (types.has(name)) add(`${part} reads the records of {type}; it reads only the view's rows (rows), as_of and rules, so a closed period goes out as it was kept.`, { ...values, type: name });
+              }
             }
             try {
               checkExpr(parsed.expr, rowScope, types, new Set<string>(), said);
@@ -1607,6 +1653,32 @@ export function definitionErrors(def: FunctionDefinition): DefinitionGap[] {
             }
           }
         });
+      };
+      if (out.after) {
+        // The rows of the view, `as_of`, the parameters and the rules; not the
+        // records of a type, which would make a closed period's export change
+        // with the ledger.
+        const rowScope = new Map<string, Binding>();
+        for (const key of normKeys) if (!types.has(key)) rowScope.set(key, { k: 'norm', key });
+        for (const t of types.keys()) rowScope.set(t, VALUE);
+        rowScope.set('rows', { k: 'rows', columns: new Set(Object.keys(view.columns)) });
+        rowScope.set('as_of', VALUE);
+        for (const p of params) if (isIdentifier(p.key)) rowScope.set(p.key, VALUE);
+        for (const name of EXPORT_ROW_NAMES) {
+          if (normKeys.has(name) || types.has(name)) add('The last rows of the export of view “{view}” read “{name}” for their own value, and a rule or type has that name; rename it.', { ...at, name });
+        }
+        exportRows(out.after, 'last', rowScope, false);
+      }
+      if (out.before) {
+        // What the report is about: the parameters, `as_of`, the rules and
+        // the records of the types (a closing does not keep such a view).
+        const topScope = new Map<string, Binding>();
+        for (const t of types.values()) topScope.set(t.key, { k: 'collection', type: t });
+        for (const key of normKeys) if (!types.has(key)) topScope.set(key, { k: 'norm', key });
+        topScope.set('as_of', VALUE);
+        for (const p of params) if (isIdentifier(p.key)) topScope.set(p.key, VALUE);
+        if (normKeys.has('as_of') || types.has('as_of')) add('The top rows of the export of view “{view}” read “{name}” for their own value, and a rule or type has that name; rename it.', { ...at, name: 'as_of' });
+        exportRows(out.before, 'top', topScope, true);
       }
     }
   }
@@ -1639,7 +1711,25 @@ export function definitionErrors(def: FunctionDefinition): DefinitionGap[] {
       if (!(CLOSING_REQUIRES as readonly string[]).includes(need)) add('Closing “{closing}” requires “{need}”, which is not confirmed or no_exceptions.', { ...at, need });
     }
     for (const view of closing.views ?? []) {
-      if (!viewKeys.has(view)) add('Closing “{closing}” keeps “{view}”, which is not a view.', { ...at, view });
+      const kept = def.views.find((v) => v.key === view);
+      if (!viewKeys.has(view) || !kept) {
+        add('Closing “{closing}” keeps “{view}”, which is not a view.', { ...at, view });
+        continue;
+      }
+      // A closing keeps one set of rows for the period's last day: not one
+      // for each value a parameter could be given.
+      if (kept.params?.length) add('Closing “{closing}” keeps “{view}”, which is read with parameters; a closing keeps a view read without them.', { ...at, view });
+      // A kept export goes out as it was kept; top rows reading the records
+      // would change with the ledger.
+      // Directly, or through a rule whose expression reads them.
+      const keptType = types.get(kept.type);
+      const reads = (kept.export?.before ?? []).some((row) => Object.values(row.values).some((src) => {
+        const parsed = parseExpression(src);
+        if (!parsed.ok) return false;
+        const names = [...freeNames(parsed.expr).names];
+        return names.some((name) => types.has(name)) || (!!keptType && namesReadRecords(def, keptType, names, []));
+      }));
+      if (reads) add('Closing “{closing}” keeps “{view}”, whose top rows read the records of a type; a kept export reads only its rows, as_of and rules.', { ...at, view });
     }
   }
 
@@ -3869,6 +3959,8 @@ export interface ViewResult {
   /** The day the view is read for: `as_of` in its expressions, and the day
    *  whose versions of the rules it names are used. */
   day: string;
+  /** The values it was read with (ViewDef.params); absent when it takes none. */
+  params?: Record<string, string>;
   rows: ViewRow[];
   /** Column → the sum of its amounts over the rows, one per currency or
    *  unit; only columns that hold amounts or numbers. */
@@ -3950,8 +4042,44 @@ export function keptToView(row: Record<string, unknown>): Record<string, unknown
   }));
 }
 
+/**
+ * Pure. Why view `view` cannot be read with `given` (parameter → value), in
+ * English, or null when it can: a parameter it has no value for, a value
+ * for one it does not take, a value that is not text, a day that is not
+ * yyyy-MM-dd, a number that is not a decimal.
+ */
+export function viewParamProblem(view: ViewDef, given: Readonly<Record<string, unknown>> = {}): string | null {
+  const params = view.params ?? [];
+  for (const name of Object.keys(given)) {
+    if (!params.some((p) => p.key === name)) {
+      return params.length ? `View “${view.key}” has no parameter “${name}”; its parameters are ${params.map((p) => p.key).join(', ')}.` : `View “${view.key}” takes no parameters, so “${name}” cannot be given.`;
+    }
+  }
+  const missing = params.filter((p) => !Object.hasOwn(given, p.key));
+  if (missing.length) return `View “${view.key}” is read with ${missing.map((p) => (p.label ? `${p.key} (${p.label})` : p.key)).join(', ')}; give ${missing.length > 1 ? 'them' : 'it'} a value.`;
+  for (const p of params) {
+    const v = given[p.key];
+    if (typeof v !== 'string' || !v.trim()) return `Parameter “${p.key}” of view “${view.key}” needs a value as text.`;
+    if (p.type === 'day' && dayOf(v.trim()) == null) return `Parameter “${p.key}” of view “${view.key}” is a day; ${v} is not yyyy-MM-dd.`;
+    if (p.type === 'number' && !decOf(v.trim())) return `Parameter “${p.key}” of view “${view.key}” is a number; ${v} is not one.`;
+  }
+  return null;
+}
+
+/** The parameters of `view` as names its expressions read. Throws, in English, as viewParamProblem says. */
+function paramNames(view: ViewDef, given: Readonly<Record<string, unknown>> | undefined): Map<string, Val> {
+  const problem = viewParamProblem(view, given);
+  if (problem) throw new Error(problem);
+  return new Map((view.params ?? []).map((p): [string, Val] => {
+    const v = String(given![p.key]).trim();
+    return [p.key, p.type === 'number' ? num(decOf(v)!) : v];
+  }));
+}
+
 /** What viewRows may be given besides the records. */
 export interface ViewOptions {
+  /** A value for each of the view's parameters (ViewDef.params). */
+  params?: Readonly<Record<string, unknown>>;
   /** Columns in the form a closing keeps (keptValue), in `kept` of each row. */
   kept?: boolean;
   /** For a record: its row as the last closed period kept it and as that
@@ -3966,6 +4094,7 @@ export function viewRows(def: FunctionDefinition, key: string, records: readonly
   const type = def.types.find((t) => t.key === view.type);
   if (!type) throw new Error(`View “${key}” reads “${view.type}”, which is not a type.`);
   if (dayOf(ctx.day) == null) throw new Error(`${ctx.day} is not a calendar day (yyyy-MM-dd).`);
+  const named = paramNames(view, opts.params);
   const read = (src: string) => {
     const p = parseExpression(src);
     if (!p.ok) throw new Unevaluated('The expression cannot be read.');
@@ -3991,6 +4120,7 @@ export function viewRows(def: FunctionDefinition, key: string, records: readonly
     const asMap = (row: Record<string, unknown> | undefined): Val => ({ t: 'map', entries: new Map(Object.entries(row ?? {}).map(([k, v]) => [k, fromKept(v)])) });
     scope.names.set('closed', asMap(kept?.closed));
     scope.names.set('closed_now', asMap(kept?.now));
+    for (const [name, v] of named) scope.names.set(name, v);
     if (view.where !== undefined) {
       try {
         if (!truth(ev.eval(read(view.where), scope), 'The condition of a view')) continue;
@@ -4036,7 +4166,11 @@ export function viewRows(def: FunctionDefinition, key: string, records: readonly
     }).map(({ row }) => row)
     : rows;
   const sums = Object.fromEntries([...amounts].map(([name, list]) => [name, sumsOf(list)]));
-  return optional({ view: view.key, label: view.label, type: type.key, day: ctx.day, rows: ordered, sums, undecided, read: reads.size ? readList(reads) : undefined });
+  return optional({
+    view: view.key, label: view.label, type: type.key, day: ctx.day,
+    params: named.size ? Object.fromEntries((view.params ?? []).map((p) => [p.key, String(opts.params![p.key]).trim()])) : undefined,
+    rows: ordered, sums, undecided, read: reads.size ? readList(reads) : undefined,
+  });
 }
 
 /** Where a value falls in a view's order (ViewOrder): true and false, then
@@ -4104,22 +4238,34 @@ const csvField = (value: string): string => (/[",\r\n]/.test(value) ? `"${value.
 
 /**
  * Pure. View `key` as its export (ViewDef.export) writes it: a CSV (RFC
- * 4180, CRLF) with the export's names as the header, one line per row in
+ * 4180, CRLF) with the top rows (ViewExport.before) first when the export
+ * asks for them, the export's names as the header, one line per row in
  * the order given, then the total and the last rows (ViewExport.after)
  * when the export asks for them. `rows` are the view's columns in kept form
  * (viewRows with `kept`, or the rows a closing kept); `day` is the day the
- * view is read for, `as_of` and the rules' versions in the last rows.
+ * view is read for, `as_of` and the rules' versions in the top and last
+ * rows; `opts.params` the values of the view's parameters, and `opts.ctx`
+ * the ledger the top rows read the records of.
  * Amounts are written as numbers without their currency or unit, to the
  * export's places; days as yyyy-MM-dd; nothing as an empty field. Throws, in
  * English, on a view without an export, a row missing a column it writes, a
  * total over more than one currency or unit, and a last row without a day or
  * with a value that cannot be worked out or written in one field.
  */
-export function viewCsv(def: FunctionDefinition, key: string, rows: readonly Record<string, unknown>[], day?: string): string {
+export function viewCsv(
+  def: FunctionDefinition, key: string, rows: readonly Record<string, unknown>[], day?: string,
+  opts: {
+    /** A value for each of the view's parameters (ViewDef.params). */
+    params?: Readonly<Record<string, unknown>>;
+    /** The ledger the top rows (ViewExport.before) read the records of. */
+    ctx?: Omit<NormContext, 'day'>;
+  } = {},
+): string {
   const view = def.views.find((v) => v.key === key);
   if (!view) throw new Error(`“${key}” is not a view.`);
   const out = view.export;
   if (!out) throw new Error(`View “${key}” has no export.`);
+  const named = paramNames(view, opts.params);
   const cell = (raw: unknown): string => {
     if (raw === null || raw === undefined) return '';
     if (typeof raw === 'string') return raw;
@@ -4128,7 +4274,38 @@ export function viewCsv(def: FunctionDefinition, key: string, rows: readonly Rec
     if (a) return placed(a.d, out.places);
     return JSON.stringify(keptToView({ v: raw }).v);
   };
-  const lines = [out.columns.map((c) => c.name ?? c.column)];
+  // A top or last row: its label in its column, each value worked out with
+  // `names` (as_of, the parameters, and the rows for a last row) besides the
+  // rules; a value that cannot be worked out or written in one field throws.
+  const written = (row: ExportRow, w: 'top' | 'last', ev: Evaluator, names: Map<string, Val>): string[] => out.columns.map((c) => {
+    if (c.column === row.column) return row.label;
+    const src = row.values[c.column];
+    if (src === undefined) return '';
+    const scope = ev.scope(null, {});
+    for (const [name, v] of names) scope.names.set(name, v);
+    let v: Val;
+    try {
+      const parsed = parseExpression(src);
+      if (!parsed.ok) throw new Unevaluated('The expression cannot be read.');
+      v = ev.eval(parsed.expr, scope);
+    } catch (e) {
+      const why = e instanceof Unevaluated ? e.message : e instanceof RangeError ? 'The expression is too deep to work out.' : null;
+      if (why === null) throw e;
+      throw new Error(`The value of “${c.column}” in ${w} row “${row.label}” of view “${key}” cannot be worked out: ${why}`);
+    }
+    if (v !== null && typeof v === 'object' && v.t !== 'num' && v.t !== 'money' && v.t !== 'qty') {
+      throw new Error(`The value of “${c.column}” in ${w} row “${row.label}” of view “${key}” is ${describe(v)}; give it a number, an amount, a day or text.`);
+    }
+    return cell(keptValue(v));
+  });
+  const lines: string[][] = [];
+  if (out.before?.length) {
+    if (day === undefined || dayOf(day) == null) throw new Error(`The top rows of view “${key}” need the day it is read for (yyyy-MM-dd).`);
+    const ev = new Evaluator(def, { ...opts.ctx, day });
+    const names = new Map<string, Val>([['as_of', day], ...named]);
+    for (const row of out.before) lines.push(written(row, 'top', ev, names));
+  }
+  lines.push(out.columns.map((c) => c.name ?? c.column));
   rows.forEach((row, i) => {
     lines.push(out.columns.map((c) => {
       if (!Object.hasOwn(row, c.column)) throw new Error(`Row ${i + 1} of view “${key}” has no value for “${c.column}”.`);
@@ -4165,31 +4342,10 @@ export function viewCsv(def: FunctionDefinition, key: string, rows: readonly Rec
         })),
       })),
     };
+    // The rows only, not the records of a type (the check refuses them).
     const ev = new Evaluator(def, { day });
-    for (const row of out.after) {
-      lines.push(out.columns.map((c) => {
-        if (c.column === row.column) return row.label;
-        const src = row.values[c.column];
-        if (src === undefined) return '';
-        const scope = ev.scope(null, {});
-        scope.names.set('rows', list);
-        scope.names.set('as_of', day);
-        let v: Val;
-        try {
-          const parsed = parseExpression(src);
-          if (!parsed.ok) throw new Unevaluated('The expression cannot be read.');
-          v = ev.eval(parsed.expr, scope);
-        } catch (e) {
-          const why = e instanceof Unevaluated ? e.message : e instanceof RangeError ? 'The expression is too deep to work out.' : null;
-          if (why === null) throw e;
-          throw new Error(`The value of “${c.column}” in last row “${row.label}” of view “${key}” cannot be worked out: ${why}`);
-        }
-        if (v !== null && typeof v === 'object' && v.t !== 'num' && v.t !== 'money' && v.t !== 'qty') {
-          throw new Error(`The value of “${c.column}” in last row “${row.label}” of view “${key}” is ${describe(v)}; give it a number, an amount, a day or text.`);
-        }
-        return cell(keptValue(v));
-      }));
-    }
+    const given = new Map<string, Val>([['rows', list], ['as_of', day], ...named]);
+    for (const row of out.after) lines.push(written(row, 'last', ev, given));
   }
   return lines.map((l) => l.map(csvField).join(',')).join('\r\n') + '\r\n';
 }

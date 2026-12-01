@@ -2,7 +2,7 @@ import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { errorMessage, type BoardActor, type ToolDef, type ToolResult } from "./boardTools.ts";
 import {
   allocate, allocationAddsUp, mergeReads, allocationsOf, approvalOf, approvalRoute, claimReadsRecords, evaluateNorms, isMatchSide, keptToView, matchProblems, projectMatches, quantityUnit, readDefinition, referenceProblems, rulesReadRecords,
-  exportRowColumns, sameStored, sideProblems, SUBJECT_ID, totalsOf, unitColumnOf, viewCsv, viewRows,
+  exportRowColumns, sameStored, sideProblems, SUBJECT_ID, totalsOf, unitColumnOf, viewCsv, viewParamProblem, viewRows,
   type Allocated, type ApprovalRoute, type ClaimProblem, type FieldDef, type FunctionDefinition, type IntakeDef, type NormContext, type NormOutcome, type ReadRule, type TypeDef, type ViewOptions, type ViewRecord, type ViewResult,
 } from "./sustainmentDefinition.ts";
 
@@ -1703,6 +1703,8 @@ export function projectionOf(
   opts: {
     match?: string; open?: boolean; asOf?: string; totals?: { type: string; sum: string; by?: string[] };
     view?: string; day?: string; exceptions?: boolean;
+    /** A value for each of the view's parameters (views[].params). */
+    params?: Readonly<Record<string, string>>;
     /** The function's closed periods, for a view's `closed` and `closed_now`. */
     closings?: readonly ClosingRow[];
   } = {},
@@ -1714,12 +1716,15 @@ export function projectionOf(
   if (opts.view !== undefined || opts.exceptions) {
     const again = reevaluate(def, standing);
     if (opts.view !== undefined) {
-      const typeKey = def.views.find((v) => v.key === opts.view)?.type;
+      const viewDef = def.views.find((v) => v.key === opts.view);
+      const problem = viewDef ? viewParamProblem(viewDef, opts.params) : null;
+      if (problem) throw new Error(`射影「${opts.view}」の引数：${problem}`);
+      const typeKey = viewDef?.type;
       const day = opts.day ?? opts.asOf ?? now.toISOString().slice(0, 10);
       const records = again.records.filter((r) => r.type === typeKey);
       const closings = opts.asOf ? (opts.closings ?? []).filter((c) => Date.parse(c.closed_at) < Date.parse(`${opts.asOf}T00:00:00Z`) + 86_400_000) : opts.closings ?? [];
       const closed = closedReader(def, opts.view, records, again.lookup, closings, day);
-      viewed = viewRows(def, opts.view, records, { day, ...again.lookup }, { closed: closed?.read });
+      viewed = viewRows(def, opts.view, records, { day, ...again.lookup }, { closed: closed?.read, params: opts.params });
       if (closed) viewed = { ...viewed, closedFrom: closed.from };
     }
     if (opts.exceptions) exceptions = { settled: again.settled, exceptions: again.exceptions, unevaluated: again.unevaluated };
@@ -1755,18 +1760,23 @@ export function projectionOf(
  */
 export function projectionCsv(
   def: FunctionDefinition, rows: readonly LedgerRow[],
-  opts: { view: string; day?: string; asOf?: string; closings?: readonly ClosingRow[] },
+  opts: { view: string; day?: string; asOf?: string; params?: Readonly<Record<string, string>>; closings?: readonly ClosingRow[] },
   now = new Date(),
-): { view: string; day: string; format: "csv"; rows: number; csv: string; keptBy?: KeptPeriod } {
+): { view: string; day: string; params?: Record<string, string>; format: "csv"; rows: number; csv: string; keptBy?: KeptPeriod } {
   const view = def.views.find((v) => v.key === opts.view);
   if (!view) throw new Error(`射影「${opts.view}」は定義書にありません`);
   if (!view.export) throw new Error(`射影「${opts.view}」には書き出しの形（views[].export）がありません。定義書の射影に export を書いてください`);
   const day = opts.day ?? opts.asOf ?? now.toISOString().slice(0, 10);
   const asOf = opts.asOf;
   const closings = asOf ? (opts.closings ?? []).filter((c) => Date.parse(c.closed_at) < Date.parse(`${asOf}T00:00:00Z`) + 86_400_000) : opts.closings ?? [];
-  const write = (kept: readonly Record<string, unknown>[]) => {
+  const problem = viewParamProblem(view, opts.params);
+  if (problem) throw new Error(`射影「${opts.view}」の引数：${problem}`);
+  const params = opts.params && Object.keys(opts.params).length ? { params: { ...opts.params } } : {};
+  // The top rows read the ledger the rows were worked out from (none for a
+  // kept export: the check keeps its top rows off the records).
+  const write = (kept: readonly Record<string, unknown>[], ctx?: Omit<NormContext, "day">) => {
     try {
-      return viewCsv(def, opts.view, kept, day);
+      return viewCsv(def, opts.view, kept, day, { params: opts.params, ctx });
     } catch (e) {
       throw new Error(`射影「${opts.view}」を CSV にできません：${errorMessage(e)}`);
     }
@@ -1775,14 +1785,14 @@ export function projectionCsv(
     const kept = keptOf(row, opts.view);
     if (!kept || kept.day !== day) continue;
     return {
-      view: opts.view, day, format: "csv", rows: kept.rows.length, csv: write(kept.rows.map((r) => r.kept)),
+      view: opts.view, day, ...params, format: "csv", rows: kept.rows.length, csv: write(kept.rows.map((r) => r.kept)),
       keptBy: { closing: row.closing_key, from: row.period_from, to: row.period_to, day: kept.day },
     };
   }
   const again = reevaluate(def, asOf ? rowsAsOf(rows, asOf) : rows);
   const records = again.records.filter((r) => r.type === view.type);
   const closed = closedReader(def, opts.view, records, again.lookup, closings, day);
-  const result = viewRows(def, opts.view, records, { day, ...again.lookup }, { kept: true, closed: closed?.read });
+  const result = viewRows(def, opts.view, records, { day, ...again.lookup }, { kept: true, closed: closed?.read, params: opts.params });
   // The columns the export writes, and those its last rows read.
   const read = exportRowColumns(def, opts.view);
   const gaps = [
@@ -1794,7 +1804,7 @@ export function projectionCsv(
   if (gaps.length) {
     throw new Error(`射影「${opts.view}」の ${day} には計算できない所があるため、CSV にしません：${gaps.slice(0, 10).join("／")}${gaps.length > 10 ? ` ほか ${gaps.length - 10} 件` : ""}`);
   }
-  return { view: opts.view, day, format: "csv", rows: result.rows.length, csv: write(result.rows.map((r) => r.kept ?? {})) };
+  return { view: opts.view, day, ...params, format: "csv", rows: result.rows.length, csv: write(result.rows.map((r) => r.kept ?? {}), again.lookup) };
 }
 
 // ── Closings ────────────────────────────────────────────────────────────────
@@ -2035,7 +2045,7 @@ export const LEDGER_READ_TOOLS: ToolDef[] = [
   },
   {
     name: "getSustainmentProjection",
-    description: "台帳から出す値（射影）を返す。matches は定義書の対応（matches）ごとに、約束の側と事実の側の今生きている記録それぞれの額（whole）・対応で当てた額（matched）・残り（left）と、側ごとの残りの合計（left.commitments ＝例えば売掛の合計、left.facts ＝まだ何にも当てていない額）。打ち消された記録を指す対応は unresolved に並び、何も当てない。totalType と totalSum を渡すと、その型の今生きている記録を totalBy の項目で束ねて合計する（例：totalType=invoice・totalSum=withholding・totalBy=client,issued_on.year）。totalSum は金額・数量・数の項目か \"$left\"（対応の側としての残り）。totalBy の項目は、参照なら指す記録の id で束ね、client.name のように指す記録の項目へ進める。日付は .year / .month で年・月に束ねる。asOf（yyyy-MM-dd）を渡すと、その日の終わり（UTC）までに記録したものだけで計算する（その時点で台帳が言っていたこと）。view（定義書の views[].key）を渡すと、その型の今生きている記録のうち where が真のものを、列の式で計算して rows に返す（行は定義書の views[].order の順、なければ台帳の順。sums は金額・数量・数の列の合計、where を計算できない記録は undecided に理由つき。read は列と where の式が読んだ値の規範と day の版）。式の as_of は day（yyyy-MM-dd。省略時は asOf、なければ今日）、stage は claim / confirmed。exceptions: true を渡すと、今生きている記録の規範を今の台帳で当て直し、反した規範を記録ごとに規範と版つきで exceptions に返す（計算できなかった規範は unevaluated）。view と exceptions では、主張の時点で規範が埋めた項目を外して当て直す（その記録の日の版で、同じ型のほかの今生きている記録を、後から入ったものも含めて数える）ので、後から入った記録（貸方票・入荷など）で値と判定が変わる。累計の規範（自分 + ほかの合計 ≤ 上限）は今の合計で判定するので、合計が上限を超えていればその合計に入る記録がすべて反する。主張の時点の判定は記録の evidence に残る。当て直せるのは今生きている記録が 1,500 件までの台帳。",
+    description: "台帳から出す値（射影）を返す。matches は定義書の対応（matches）ごとに、約束の側と事実の側の今生きている記録それぞれの額（whole）・対応で当てた額（matched）・残り（left）と、側ごとの残りの合計（left.commitments ＝例えば売掛の合計、left.facts ＝まだ何にも当てていない額）。打ち消された記録を指す対応は unresolved に並び、何も当てない。totalType と totalSum を渡すと、その型の今生きている記録を totalBy の項目で束ねて合計する（例：totalType=invoice・totalSum=withholding・totalBy=client,issued_on.year）。totalSum は金額・数量・数の項目か \"$left\"（対応の側としての残り）。totalBy の項目は、参照なら指す記録の id で束ね、client.name のように指す記録の項目へ進める。日付は .year / .month で年・月に束ねる。asOf（yyyy-MM-dd）を渡すと、その日の終わり（UTC）までに記録したものだけで計算する（その時点で台帳が言っていたこと）。view（定義書の views[].key）を渡すと、その型の今生きている記録のうち where が真のものを、列の式で計算して rows に返す（行は定義書の views[].order の順、なければ台帳の順。sums は金額・数量・数の列の合計、where を計算できない記録は undecided に理由つき。read は列と where の式が読んだ値の規範と day の版）。式の as_of は day（yyyy-MM-dd。省略時は asOf、なければ今日）、stage は claim / confirmed。引数（views[].params）を持つ射影は params でその値を渡し（研究費・荷主・事業所など、だれの報告かを人が指定する）、式は引数の名前でその値を読む。exceptions: true を渡すと、今生きている記録の規範を今の台帳で当て直し、反した規範を記録ごとに規範と版つきで exceptions に返す（計算できなかった規範は unevaluated）。view と exceptions では、主張の時点で規範が埋めた項目を外して当て直す（その記録の日の版で、同じ型のほかの今生きている記録を、後から入ったものも含めて数える）ので、後から入った記録（貸方票・入荷など）で値と判定が変わる。累計の規範（自分 + ほかの合計 ≤ 上限）は今の合計で判定するので、合計が上限を超えていればその合計に入る記録がすべて反する。主張の時点の判定は記録の evidence に残る。当て直せるのは今生きている記録が 1,500 件までの台帳。",
     input_schema: {
       type: "object",
       properties: {
@@ -2048,8 +2058,9 @@ export const LEDGER_READ_TOOLS: ToolDef[] = [
         asOf: { type: "string", description: "この日の終わり（UTC）の時点で（yyyy-MM-dd）" },
         view: { type: "string", description: "この射影（定義書の views[].key）の行を返す" },
         day: { type: "string", description: "射影の基準の日（yyyy-MM-dd。式の as_of）。省略時は asOf、なければ今日" },
+        params: { type: "object", description: "射影の引数（定義書の views[].params）の値：引数の名前 → 値（例 {\"proj\": \"P-C1\", \"period\": \"2026-12\"}）。REST の query のように文字で渡すときは JSON か proj=P-C1,period=2026-12（CLI の --params は JSON で渡す）。射影の引数はすべて渡し、ない引数は渡さない（view と一緒に）" },
         exceptions: { type: "boolean", description: "true なら、今の台帳で規範を当て直した例外の一覧を返す" },
-        format: { type: "string", enum: ["json", "csv"], description: "csv なら、view の行を定義書の views[].export の形（外の列名・列の並び・桁・合計の行）の CSV（行は views[].order の順） にして csv に返す（view と day・asOf だけと一緒に）。閉じた期間の最後の日は、締めが残した行から書く。計算できない列や行があれば断る" },
+        format: { type: "string", enum: ["json", "csv"], description: "csv なら、view の行を定義書の views[].export の形（外の列名・列の並び・桁・合計の行）の CSV（行は views[].order の順。export.before があれば列の名前の行の上にその行を置く） にして csv に返す（view と day・asOf・params だけと一緒に）。閉じた期間の最後の日は、締めが残した行から書く。計算できない列や行があれば断る" },
       },
       required: ["functionId"],
       additionalProperties: false,
@@ -2280,6 +2291,44 @@ function dayArg(v: unknown, label: string): string | undefined {
   return v;
 }
 
+/**
+ * A view's parameter values (getSustainmentProjection's params): an object
+ * of name → value, or as text its JSON or `name=value` pairs separated by
+ * commas (a query string carries text). Numbers are taken as their text.
+ */
+export function viewParamsArg(v: unknown): Record<string, string> | undefined {
+  if (v === undefined || v === null || v === "") return undefined;
+  let given: unknown = v;
+  if (typeof v === "string") {
+    const t = v.trim();
+    if (t.startsWith("{")) {
+      try {
+        given = JSON.parse(t);
+      } catch {
+        throw new Error("params は引数の名前 → 値のオブジェクト（JSON）か name=value をカンマで区切って渡してください");
+      }
+    } else {
+      const out: Record<string, string> = {};
+      for (const pair of t.split(",")) {
+        const at = pair.indexOf("=");
+        const name = at < 0 ? "" : pair.slice(0, at).trim();
+        if (!name) throw new Error(`params の「${pair.trim()}」は name=value の形で渡してください`);
+        if (Object.hasOwn(out, name)) throw new Error(`params に ${name} が二度あります`);
+        out[name] = pair.slice(at + 1).trim();
+      }
+      return out;
+    }
+  }
+  if (!given || typeof given !== "object" || Array.isArray(given)) throw new Error("params は引数の名前 → 値のオブジェクトで渡してください");
+  const out: Record<string, string> = {};
+  for (const [name, value] of Object.entries(given as Record<string, unknown>)) {
+    if (typeof value === "number" && Number.isFinite(value)) out[name] = String(value);
+    else if (typeof value === "string") out[name] = value.trim();
+    else throw new Error(`params の ${name} は文字か数で渡してください`);
+  }
+  return out;
+}
+
 async function readAllRows(db: SupabaseClient, functionId: string): Promise<LedgerRow[]> {
   const all: LedgerRow[] = [];
   for (let from = 0; ; ) {
@@ -2401,6 +2450,8 @@ async function runLedgerToolOnce(db: SupabaseClient, name: string, input: Record
         }
         const day = dayArg(input.day, "day");
         if (day !== undefined && view === undefined) throw new Error("day は view と一緒に渡してください");
+        const params = viewParamsArg(input.params);
+        if (params !== undefined && view === undefined) throw new Error("params は view と一緒に渡してください");
         if (input.exceptions !== undefined && typeof input.exceptions !== "boolean") throw new Error("exceptions は true か false で渡してください");
         // Only a view a closing keeps reads the closed periods.
         const keeps = view !== undefined && fn.definition.closings.some((c) => c.views?.includes(view));
@@ -2414,12 +2465,12 @@ async function runLedgerToolOnce(db: SupabaseClient, name: string, input: Record
           return {
             ok: true,
             data: projectionCsv(fn.definition, await readAllRows(db, functionId), {
-              view, day, asOf, closings: keeps ? await readClosings(db, functionId) : [],
+              view, day, asOf, params, closings: keeps ? await readClosings(db, functionId) : [],
             }),
           };
         }
         const projection = projectionOf(fn.definition, await readAllRows(db, functionId), {
-          match, open: input.open === true, asOf, view, day, exceptions: input.exceptions === true,
+          match, open: input.open === true, asOf, view, day, params, exceptions: input.exceptions === true,
           closings: keeps ? await readClosings(db, functionId) : [],
           totals: totalType && totalSum ? { type: totalType, sum: totalSum, by: totalBy?.split(",").map((b) => b.trim()).filter(Boolean) } : undefined,
         });
