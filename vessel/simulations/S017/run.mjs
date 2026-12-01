@@ -3,7 +3,7 @@
 // このトークンは Space の持ち主のものだが、台帳には AI（Clay）として記録される。人の操作（組長の出勤、QC の差し戻し・通す・廃棄、
 // 社長の版の確定、経理の締めの確定）は人として流せない（ELE_GAP-024）。人の記録は、その人の番号（by）を持つ記録として Clay が
 // 代わりに入れ、規範がその番号の役割を確かめる。器の確認の流れの段階で Clay の確定が断られることは、confirm で確かめる。
-// 使い方: node vessel/simulations/S017/run.mjs <step>   （先に define.mjs）
+// 使い方: node vessel/simulations/S017/run.mjs <step>   （setup が版 2 なしの定義書を書き出して機能を作り、16:00 の手順が版 2 つきで書き出し直す）
 //   setup / publish / amend / run [from] [to] / readback / view <key> <day> [csv] / list <type> [all] / totals / exceptions / history <qno>
 import { execFileSync } from 'node:child_process'
 import { readFileSync, writeFileSync, existsSync } from 'node:fs'
@@ -223,6 +223,8 @@ const STEPS = {
       save()
     }
     if (!ids.functionId) {
+      // 最初の公開は、2026-12-17 からの単価の版の入る前の定義書（版は 2026-12-16 16:00 の手順で入れる）
+      execFileSync('node', [join(HERE, 'define.mjs'), '--before-v2'], { stdio: 'inherit' })
       const r = sim('create-sustainment-function', ids.sustainmentId, '--json', JSON.stringify({ name: '【架空】出来高の工賃・差し戻し・月の締め', differences: '工程ごとの単価の版（縫った日の版）、ロットの枚数の上限、不良の印から工程と工員、稼働日で数えた直しの期限、出勤の日数の保証、入った時刻の月で締める', ...definition() }))
       show('create-sustainment-function', r, 1500)
       if (!r.ok) return
