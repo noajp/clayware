@@ -59,6 +59,7 @@ const NAV_COMMANDS = [
   { id: 'calendar', label: 'Open Calendar', icon: MODE_META.calendar.icon, view: 'calendar' },
   { id: 'inbox',        label: 'Open Inbox',         icon: Inbox,    view: 'inbox' },
   { id: 'vision',       label: 'Visions',            icon: NavStrategyModeIcon, view: 'vision' },
+  { id: 'portfolios',   label: 'Portfolios',         icon: NavStrategyIcon, view: 'strategy' },
   { id: 'objects',     label: 'Objects',            icon: ObjectIcon, view: 'objects' },
   { id: 'domain-elements',      label: 'Elements',   icon: ListTodo, view: 'domain-elements' },
   { id: 'domains',      label: 'Domains',            icon: DomainIcon, view: 'domains' },

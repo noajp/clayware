@@ -43,6 +43,11 @@ describe('the Activity tree', () => {
     expect(tree.visions[0].portfolios.length).toBeGreaterThan(0);
     expect(tree.rest).toEqual([]);
   });
+  it('shows a held Object wherever it is filed, and lists alone only the Space’s own', () => {
+    const tree = activityTree(V, [p('a', { objectIds: ['x'] })], [o('x', { domain_id: 'hidden' }), o('y', { domain_id: 'hidden' }), o('z')], (x) => x.domain_id === 'd1');
+    expect(tree.visions[0].portfolios[0].objects.map((x) => x.id)).toEqual(['x']);
+    expect(tree.rest.map((x) => x.id)).toEqual(['z']);
+  });
   it('ignores a linked Object the viewer cannot see', () => {
     expect(activityTree(V, [p('a', { objectIds: ['gone'] })], []).visions[0].portfolios[0].objects).toEqual([]);
   });
@@ -51,18 +56,23 @@ describe('the Activity tree', () => {
 describe('the row that lights', () => {
   const tree = activityTree(V, [p('a', { objectIds: ['x'] }), p('b', { objectIds: ['x'] }), p('c', { parentIds: ['a'] })], [o('x'), o('z')]);
   it('names the open item and the rows above it', () => {
-    expect(rowsOf(tree, { kind: 'vision', id: 'v2' })).toEqual([{ key: visionRowKey('v2'), path: [] }]);
-    expect(rowsOf(tree, { kind: 'vision', id: null })).toEqual([{ key: visionRowKey('v1'), path: [] }]);
-    expect(rowsOf(tree, { kind: 'portfolio', id: 'c' })).toEqual([{ key: portfolioRowKey('a/c'), path: [visionRowKey('v1'), portfolioRowKey('a')] }]);
-    expect(rowsOf(tree, { kind: 'object', id: 'z' })).toEqual([{ key: objectRowKey(null, 'z'), path: [] }]);
+    expect(rowsOf(tree, { kind: 'vision', id: 'v2' })).toEqual([{ key: visionRowKey('v2'), path: [], portfolioId: null }]);
+    expect(rowsOf(tree, { kind: 'vision', id: null })).toEqual([{ key: visionRowKey('v1'), path: [], portfolioId: null }]);
+    expect(rowsOf(tree, { kind: 'portfolio', id: 'c' })).toEqual([{ key: portfolioRowKey('a/c'), path: [visionRowKey('v1'), portfolioRowKey('a')], portfolioId: 'c' }]);
+    expect(rowsOf(tree, { kind: 'object', id: 'z', portfolioId: null })).toEqual([{ key: objectRowKey(null, 'z'), path: [], portfolioId: null }]);
     expect(rowsOf(tree, null)).toEqual([]);
   });
-  it('is the one it was opened from, else the first', () => {
-    const rows = rowsOf(tree, { kind: 'object', id: 'x' });
+  it('is the one it was opened from, else one under that Portfolio, else the first', () => {
+    const open = { kind: 'object', id: 'x', portfolioId: null } as const;
+    const rows = rowsOf(tree, open);
     expect(rows.length).toBe(2);
-    expect(litRow(rows, objectRowKey('b', 'x'))?.key).toBe(objectRowKey('b', 'x'));
-    expect(litRow(rows, 'object:gone/x')?.key).toBe(objectRowKey('a', 'x'));
-    expect(litRow([], 'x')).toBeNull();
+    expect(litRow(rows, open, objectRowKey('b', 'x'))?.key).toBe(objectRowKey('b', 'x'));
+    expect(litRow(rows, open, 'object:gone/x')?.key).toBe(objectRowKey('a', 'x'));
+    expect(litRow(rows, { ...open, portfolioId: 'b' }, null)?.key).toBe(objectRowKey('b', 'x'));
+    // The Portfolio it was opened from outranks a row picked before.
+    expect(litRow(rows, { ...open, portfolioId: 'b' }, objectRowKey('a', 'x'))?.key).toBe(objectRowKey('b', 'x'));
+    expect(litRow(rows, { ...open, portfolioId: 'gone' }, null)?.key).toBe(objectRowKey('a', 'x'));
+    expect(litRow([], open, 'x')).toBeNull();
   });
 });
 

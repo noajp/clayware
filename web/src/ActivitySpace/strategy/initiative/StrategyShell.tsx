@@ -25,7 +25,7 @@ import { ItemIcon } from '@/Function/shared/itemIcon/ItemIcon';
 import { IndexList, IndexRow } from '@/Function/shared/IndexList';
 import { DisclosureTriangle } from '@/Function/shared/DisclosureTriangle';
 import { InitiativeActionsButton, InitiativeMenu } from './InitiativeMenu';
-import { ContentRow, ContentRowAction } from '@/Function/shared/ContentRow';
+import { ContentRowAction } from '@/Function/shared/ContentRow';
 import { Button } from '@/ui/button';
 import { EmptyState } from '@/Function/shared/EmptyState';
 import { QuickCreatePopup, quickCreatePillClass } from '@/Function/shared/QuickCreatePopup';

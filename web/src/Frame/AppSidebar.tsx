@@ -161,7 +161,7 @@ export function AppSidebar({
     : activeView === 'strategy' && navigation.strategyId ? { kind: 'portfolio', id: navigation.strategyId }
     // With no Vision chosen, these screens show the Space's first.
     : activeView === 'vision' || activeView === 'strategy' ? { kind: 'vision', id: navigation.visionId ?? null }
-    : activeView === 'objects' && navigation.objectId ? { kind: 'object', id: navigation.objectId }
+    : activeView === 'objects' && navigation.objectId ? { kind: 'object', id: navigation.objectId, portfolioId: navigation.strategyId ?? null }
     : null;
   const openCreateMenu = () => {
     if (railMode === 'tables') { openCreate('table'); return; }
@@ -379,10 +379,11 @@ export function AppSidebar({
           <ActivityList open={openItem} domainIds={treeDomainIds} actions={sectionActions}
             onOpenVision={(id) => { setFollowPick(null); onOpen('vision', { visionId: id, strategyId: null }); }}
             onOpenPortfolio={(id, visionId) => { setFollowPick(null); onOpen('strategy', { strategyId: id, visionId }); }}
-            onOpenObject={(id, domainId) => {
+            onOpenObject={(id, domainId, from) => {
               setFollowPick(null);
               requestObjectPage();
-              onOpen('objects', { objectId: id, objectDomainId: domainId ?? undefined });
+              // The Portfolio it hangs under goes along, so its path names the same.
+              onOpen('objects', { objectId: id, objectDomainId: domainId ?? undefined, strategyId: from?.strategyId ?? null, ...(from ? { visionId: from.visionId } : {}) });
             }}
             onCreateVision={() => openCreate('vision')} />
           </>}

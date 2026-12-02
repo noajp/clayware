@@ -28,7 +28,7 @@ export function useVisions() {
   });
   const all = query.data ?? EMPTY;
   const data = useMemo(() => visionsOfSpace(all, spaceId), [all, spaceId]);
-  return { data, loading: query.isPending };
+  return { data, loading: query.isPending, error: (query.error as Error | null) ?? null };
 }
 
 /** The viewer's role in each Vision they are a member of (owner, admin,

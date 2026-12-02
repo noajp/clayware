@@ -164,6 +164,8 @@ interface DomainViewProps {
   /** Switch the active top-level activity — e.g. the Object Overview's
    *  "Strategy" property row jumps out to the Strategy surface. */
   onViewChange?: (view: string) => void;
+  /** Open a screen and what it shows in this tab, as one step of its history. */
+  onOpenHere?: (view: string, nav?: Partial<NavigationState>) => void;
 }
 
 /**
@@ -172,7 +174,7 @@ interface DomainViewProps {
  * Calendar, etc. are now Domain-scoped views, with the same tab choice
  * carrying through when the user drills into a specific Object.
  */
-export function DomainView({ navigation, onNavigate, onRefresh, activeDomainId, onViewChange, surface }: DomainViewProps) {
+export function DomainView({ navigation, onNavigate, onRefresh, activeDomainId, onViewChange, onOpenHere, surface }: DomainViewProps) {
   const explorerData = useExplorerData();
   const { t } = useI18n();
   // The Domain page's sections, listed in its "…" to show one hidden from its own.
@@ -245,7 +247,7 @@ export function DomainView({ navigation, onNavigate, onRefresh, activeDomainId, 
   const byId = useObjectById(navigation.objectId && !listedObject ? navigation.objectId : null);
   const selectedObject = listedObject ?? byId.object;
 
-  const objectPath = useObjectPath(selectedObject?.id ?? null, navigation.strategyId ?? null);
+  const objectPath = useObjectPath(selectedObject?.id ?? null, navigation.strategyId ?? null, onOpenHere ?? openInApp);
 
   const fieldQuery = useQuery({
     queryKey: ['custom-columns', 'object', selectedObject?.id ?? ''],
@@ -570,7 +572,7 @@ export function DomainView({ navigation, onNavigate, onRefresh, activeDomainId, 
 /** The Vision and the Portfolio an open Object sits under, as crumbs: the
  *  Portfolio it was opened from while that still holds it, else the first
  *  that does. Null when no Portfolio holds it. */
-function useObjectPath(objectId: string | null, openPortfolioId: string | null) {
+function useObjectPath(objectId: string | null, openPortfolioId: string | null, open: (view: string, nav?: Partial<NavigationState>) => void) {
   const { data: portfolios } = useStrategiesInSpace();
   const { data: visions } = useVisions();
   return useMemo(() => {
@@ -578,10 +580,10 @@ function useObjectPath(objectId: string | null, openPortfolioId: string | null) 
     if (!portfolio) return null;
     const vision = visions.find((v) => v.id === portfolio.vision_id);
     return [
-      ...(vision ? [{ id: vision.id, label: vision.name, onClick: () => openInApp('vision', { visionId: vision.id, strategyId: null }) }] : []),
-      { id: portfolio.id, label: portfolio.name, onClick: () => openInApp('strategy', { strategyId: portfolio.id, visionId: portfolio.vision_id }) },
+      ...(vision ? [{ id: vision.id, label: vision.name, onClick: () => open('vision', { visionId: vision.id, strategyId: null }) }] : []),
+      { id: portfolio.id, label: portfolio.name, onClick: () => open('strategy', { strategyId: portfolio.id, visionId: portfolio.vision_id }) },
     ];
-  }, [objectId, openPortfolioId, portfolios, visions]);
+  }, [objectId, openPortfolioId, portfolios, visions, open]);
 }
 
 function HierarchyHeader({

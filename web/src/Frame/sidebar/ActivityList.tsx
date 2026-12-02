@@ -49,31 +49,37 @@ export function ActivityList({ open, domainIds, onOpenVision, onOpenPortfolio, o
   domainIds: ReadonlySet<string>;
   onOpenVision: (id: string) => void;
   onOpenPortfolio: (id: string, visionId: string | null) => void;
-  onOpenObject: (id: string, domainId: string | null) => void;
+  /** `from`: the Portfolio the row hangs under; null under none. */
+  onOpenObject: (id: string, domainId: string | null, from: { strategyId: string; visionId: string | null } | null) => void;
   onCreateVision: () => void;
   /** The heading's own buttons. */
   actions?: ReactNode;
 }) {
   const { t } = useI18n();
   const spaceId = useActiveSpaceId();
-  const { data: visions, loading: visionsLoading } = useVisions();
-  const { data: portfolios, loading: portfoliosLoading } = useStrategiesInSpace();
+  const { data: visions, loading: visionsLoading, error: visionsError } = useVisions();
+  const { data: portfolios, loading: portfoliosLoading, error: portfoliosError } = useStrategiesInSpace();
   const { data: explorer } = useObjects(null);
   const roles = useMyVisionRoles();
-  const tree = useMemo(() => activityTree(visions, portfolios, explorer.objects.filter((o) => objectInSpace(o, spaceId, domainIds))),
-    [visions, portfolios, explorer.objects, spaceId, domainIds]);
+  // Portfolios come from the last visit's cache before the Visions do: until
+  // both are here the tree would draw one and rearrange itself.
+  const ready = !visionsLoading && !portfoliosLoading && !visionsError && !portfoliosError;
+  const tree = useMemo(() => activityTree(ready ? visions : [], ready ? portfolios : [], ready ? explorer.objects : [],
+    (o) => objectInSpace(o, spaceId, domainIds)),
+    [ready, visions, portfolios, explorer.objects, spaceId, domainIds]);
 
   const [folds, setFolds] = useState<Record<string, boolean>>(() => (typeof window === 'undefined' ? {} : readFolds()));
   const [picked, setPicked] = useState<string | null>(null);
-  const lit = useMemo(() => litRow(rowsOf(tree, open), picked), [tree, open, picked]);
+  const lit = useMemo(() => litRow(rowsOf(tree, open), open, picked), [tree, open, picked]);
 
   // The way to the open row is unfolded when it changes; folding it again
   // after that sticks.
   const litKey = lit?.key ?? null;
+  const way = lit ? [lit.key, ...lit.path].join(' ') : null;
   const [shownFor, setShownFor] = useState<string | null>(null);
   const [revealed, setRevealed] = useState<ReadonlySet<string>>(new Set());
-  if (shownFor !== litKey) {
-    setShownFor(litKey);
+  if (shownFor !== way) {
+    setShownFor(way);
     if (lit) setRevealed(new Set(lit.path));
   }
   const isOpen = (key: string, byDefault: boolean) => revealed.has(key) || (folds[key] ?? byDefault);
@@ -91,11 +97,13 @@ export function ActivityList({ open, domainIds, onOpenVision, onOpenPortfolio, o
     </SidebarRowAction>
   ) : <span aria-hidden className="size-6 shrink-0" />);
 
-  const objectRow = (o: ClaywareObjectWithChildren, branchKey: string | null) => {
-    const key = objectRowKey(branchKey, o.id);
+  const objectRow = (o: ClaywareObjectWithChildren, under: Branch | null) => {
+    const key = objectRowKey(under?.key ?? null, o.id);
+    const domainId = o.domain_id && domainIds.has(o.domain_id) ? o.domain_id : null;
     return (
       <SidebarRow key={key} size="sm" active={litKey === key} icon={<ItemIcon icon={o.icon} size={15} fallback={<ObjectIcon size={15} />} />}
-        label={o.name} title={o.name} onClick={() => pick(key, () => onOpenObject(o.id, o.domain_id ?? null))} />
+        label={o.name} title={o.name} onClick={() => pick(key, () => onOpenObject(o.id, domainId,
+          under ? { strategyId: under.portfolio.id, visionId: under.portfolio.vision_id ?? null } : null))} />
     );
   };
 
@@ -111,7 +119,7 @@ export function ActivityList({ open, domainIds, onOpenVision, onOpenPortfolio, o
           actions={foldButton(key, p.name, expanded, has)} />
         {expanded && <Nested indent={depth < MAX_INDENT_DEPTH}>
           {b.children.map((c) => portfolioRow(c, depth + 1))}
-          {b.objects.map((o) => objectRow(o, b.key))}
+          {b.objects.map((o) => objectRow(o, b))}
         </Nested>}
       </div>
     );
@@ -138,11 +146,14 @@ export function ActivityList({ open, domainIds, onOpenVision, onOpenPortfolio, o
           );
         })}
         {tree.loose.map((b) => portfolioRow(b, 1))}
-        {!visionsLoading && visions.length === 0 && (
+        {(visionsError || portfoliosError) && (
+          <p role="alert" className="px-2 py-1 text-[12px] text-[var(--status-danger)]">{t('Could not load. Reload the page to try again.')}</p>
+        )}
+        {ready && visions.length === 0 && (
           <SidebarRow size="sm" icon={<Plus size={14} />} label={t('Add a Vision')} onClick={onCreateVision} />
         )}
       </SidebarFold>
-      {tree.rest.length > 0 && !portfoliosLoading && (
+      {tree.rest.length > 0 && (
         <SidebarFold id="activity-rest" label={t(hasPortfolios ? 'Not in a Portfolio' : 'Objects')}>
           {tree.rest.map((o) => objectRow(o, null))}
         </SidebarFold>

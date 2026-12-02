@@ -60,6 +60,13 @@ describe('recording where the person has been', () => {
     expect(popBack([])).toBeNull();
   });
 
+  it('consumes the list when a Portfolio opened from it is closed', () => {
+    const list = screen('strategy', { strategyId: null, visionId: 'v1' });
+    const detail = screen('strategy', { strategyId: 's1', visionId: 'v1' });
+    const stack = recordNavigation([screen('inbox')], list, detail);
+    expect(recordNavigation(stack, detail, list)).toEqual([screen('inbox')]);
+  });
+
   it('records nothing when the route does not change', () => {
     const a = screen('objects', { objectId: 'o1' });
     expect(recordNavigation([], a, screen('objects', { objectId: 'o1', noteFolderId: undefined }))).toEqual([]);

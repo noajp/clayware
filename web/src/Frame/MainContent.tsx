@@ -47,6 +47,8 @@ interface MainContentProps {
   /** Open an item (a Strategy, an Element) in a shell tab of its own —
    *  the shell routes it; without it, opens navigate this tab in place. */
   onOpenItem?: (view: string, nav?: Partial<NavigationState>) => void;
+  /** Open a screen and what it shows in this tab, as one step of its history. */
+  onOpenHere?: (view: string, nav?: Partial<NavigationState>) => void;
   onOpenSettings: () => void;
   onRefresh?: () => void;
   pendingNewNote?: number;
@@ -59,7 +61,7 @@ interface MainContentProps {
   aiSubject?: CopilotSubject;
 }
 
-export function MainContent({ activeActivity, navigation, onNavigate, onViewChange, onOpenItem, onOpenSettings, onRefresh, pendingNewNote, onNewNoteHandled, activeDomainId, onMinimizeAi, aiSubject }: MainContentProps) {
+export function MainContent({ activeActivity, navigation, onNavigate, onViewChange, onOpenItem, onOpenHere, onOpenSettings, onRefresh, pendingNewNote, onNewNoteHandled, activeDomainId, onMinimizeAi, aiSubject }: MainContentProps) {
   const notebookVisible = activeActivity === 'note';
   // The notebook stays mounted once opened (it keeps its editor state while
   // hidden), but it is not loaded until the user first opens it.
@@ -127,6 +129,7 @@ export function MainContent({ activeActivity, navigation, onNavigate, onViewChan
             <div className="flex-1 overflow-hidden bg-card">
               <VisionView visionId={navigation.visionId ?? null}
                 onOpenPortfolio={(id, visionId) => { onNavigate({ strategyId: id, visionId }); onViewChange?.('strategy'); }}
+                onOpenPortfolios={(visionId) => { if (onOpenHere) onOpenHere('strategy', { strategyId: null, visionId }); else { onNavigate({ strategyId: null, visionId }); onViewChange?.('strategy'); } }}
                 onAddPortfolio={(visionId) => { onNavigate({ strategyId: null, visionId, strategyCreate: true }); onViewChange?.('strategy'); }} />
             </div>
           )}
@@ -207,6 +210,7 @@ export function MainContent({ activeActivity, navigation, onNavigate, onViewChan
               onRefresh={onRefresh}
               activeDomainId={activeDomainId}
               onViewChange={onViewChange}
+              onOpenHere={onOpenHere}
             />
           )}
 
@@ -253,6 +257,7 @@ export function MainContent({ activeActivity, navigation, onNavigate, onViewChan
               onRefresh={onRefresh}
               activeDomainId={activeDomainId}
               onViewChange={onViewChange}
+              onOpenHere={onOpenHere}
             />
           )}
 

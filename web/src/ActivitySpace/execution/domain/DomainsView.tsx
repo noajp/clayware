@@ -1,9 +1,10 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { useDomains } from '@/hooks/useSupabase';
-import { getActiveDomainId, setActiveDomainId } from '@/Function/space/domainsStore';
-import { ChevronRight } from '@/ui/icons';
+import { useVisibleDomains } from '@/hooks/useVisibleDomains';
+import { CREATE_DOMAIN_EVENT, getActiveDomainId, setActiveDomainId } from '@/Function/space/domainsStore';
+import { Button } from '@/ui/button';
+import { ChevronRight, Plus } from '@/ui/icons';
 import { DomainIcon } from '@/Function/shared/conceptIcons';
 import { ItemIcon } from '@/Function/shared/itemIcon/ItemIcon';
 import { PageHeader } from '@/Function/shared/PageHeader';
@@ -16,7 +17,8 @@ export function DomainsView({
   onOpen: (domainId: string) => void;
 }) {
   const { t } = useI18n();
-  const { data: domains, loading } = useDomains();
+  const { domains, loading } = useVisibleDomains();
+  const createDomain = () => window.dispatchEvent(new CustomEvent(CREATE_DOMAIN_EVENT));
   const [activeId, setActiveId] = useState<string>(() => getActiveDomainId() ?? '');
 
   useEffect(() => {
@@ -39,11 +41,12 @@ export function DomainsView({
         icon={<DomainIcon size={15} />}
         title={t('Domains')}
         count={domains.length || undefined}
+        primaryAction={<Button variant="secondary" size="sm" onClick={createDomain}><Plus size={14} />{t('Create Domain')}</Button>}
       />
       <div className="flex-1 overflow-y-auto">
         <div className="mx-auto max-w-4xl px-6 py-6">
           <p className="text-[13px] text-muted-foreground">
-            {t('Top-level containers for organizations, operations, or workspaces. Objects multi-home across Domains.')}
+            {t('The places Objects are kept. Who sees an Object, and its types and settings, come from its Domain.')}
           </p>
 
           {!loading && domains.length === 0 ? (
@@ -51,7 +54,9 @@ export function DomainsView({
               <EmptyState
                 art="domain"
                 title={t('No Domains yet')}
-                description={t('Create a Domain from the sidebar to organize Objects and Elements.')}
+                description={t('A Domain is where Objects are kept.')}
+                cta={t('Create Domain')}
+                onCta={createDomain}
               />
             </div>
           ) : (
