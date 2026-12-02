@@ -26,7 +26,7 @@ import type {
 // =============================================================
 
 /** What a board is about. The subject is supplied by the host surface. */
-export type SubjectKind = 'me' | 'domain' | 'object' | 'element' | 'initiative' | 'phase';
+export type SubjectKind = 'me' | 'object' | 'element' | 'initiative' | 'phase';
 
 /** Where on a surface a widget sits. */
 export type Zone = 'band' | 'main' | 'rail';

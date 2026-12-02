@@ -7,8 +7,8 @@ import { useActiveSpaceId } from '@/Function/space/activeSpaceStore';
 
 // Units: who belongs where in the organisation — a division, a department, a
 // team, a CoE — nested, each with a lead and its members. A unit says who
-// someone answers to; a Domain says where they work, and the two differ (a
-// CoE member is dispatched into Domains their unit does not own). A Worker
+// someone answers to; an Object says where they work, and the two differ (a
+// CoE member is dispatched into Objects their unit does not own). A Worker
 // may be in several units. Every member of the Space sees them; its owners
 // arrange them (RLS).
 

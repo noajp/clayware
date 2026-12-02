@@ -22,7 +22,7 @@ import type { NavigationState } from '@/types/navigation';
  * The Team place in the sidebar: the organisation as people report in it.
  * Everyone first, then the units, nested, each unfolding onto the units
  * inside it and its members, then whoever is in no unit. A unit is who
- * someone answers to; where they work is a Domain, under Execution. The
+ * someone answers to; where they work is an Object, under Activity. The
  * Space's owners make and arrange the units here.
  */
 export function TeamList({ navigation, onOpen }: {

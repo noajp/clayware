@@ -11,7 +11,7 @@ import { useActiveSpaceId } from '@/Function/space/activeSpaceStore';
 // listed under "Following" in Execution's sidebar, toggled by the check
 // beside a page's "…". Kept per person in home_pins (each sees only their
 // own, RLS); one that was deleted or that they can no longer see drops out.
-// Each lives in one Space (an Object in its Domain's, an Element in its
+// Each lives in one Space (an Object in its own, an Element in its
 // Object's), and the list shows the open Space's only: following in one
 // company's Space never surfaces in another's, and comes back on return.
 

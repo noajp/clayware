@@ -156,48 +156,10 @@ async function placeColumn(
   if (error) throw error;
 }
 
-// Fetch Domain-scoped columns + their per-Object values. Used by the
-// Domain-level Object list to tag Objects directly. `values` is keyed by
-// object_id (not element_id).
-export async function fetchDomainCustomColumnsWithValues(domainId: string): Promise<CustomColumnWithValues[]> {
-  const { data: columns, error: colError } = await supabase
-    .from('custom_columns')
-    .select('*')
-    .eq('domain_id', domainId)
-    .eq('is_visible', true)
-    .order('order_index');
-
-  if (colError) throw colError;
-  if (!columns || columns.length === 0) return [];
-
-  const columnIds = columns.map(c => c.id);
-  const { data: values, error: valError } = await supabase
-    .from('custom_column_values')
-    .select('*')
-    .in('column_id', columnIds);
-
-  if (valError) throw valError;
-
-  const valuesByColumn: Record<string, Record<string, CustomColumnValue>> = {};
-  for (const val of (values || [])) {
-    if (val.object_id == null) continue;
-    if (!valuesByColumn[val.column_id]) valuesByColumn[val.column_id] = {};
-    valuesByColumn[val.column_id][val.object_id] = val as CustomColumnValue;
-  }
-
-  return columns.map(col => ({
-    ...col,
-    values: valuesByColumn[col.id] || {},
-  })) as CustomColumnWithValues[];
-}
-
-// Create a new custom column. Either `object_id` (Element-scoped) or
-// `domain_id` (Object-scoped) must be set; the DB CHECK constraint
-// enforces exactly-one.
 // Create a column definition and, for Element-list columns, its first
 // placement. Local (object_id) and personal (owner_user_id) definitions place
 // themselves; a library (activity_space_id) definition is placed where it was
-// created via `placement`. Domain columns (Object-tagging axis) never place.
+// created via `placement`.
 export async function createCustomColumn(
   column: CustomColumnInsert,
   placement?: { objectId: string } | { ownerUserId: string },
@@ -212,9 +174,7 @@ export async function createCustomColumn(
     ? await scopeQuery.eq('object_id', column.object_id)
     : column.activity_space_id
     ? await scopeQuery.eq('activity_space_id', column.activity_space_id)
-    : column.owner_user_id
-    ? await scopeQuery.eq('owner_user_id', column.owner_user_id)
-    : await scopeQuery.eq('domain_id', column.domain_id ?? '');
+    : await scopeQuery.eq('owner_user_id', column.owner_user_id ?? '');
 
   const maxIndex = existing?.[0]?.order_index ?? -1;
 
@@ -310,38 +270,5 @@ export async function setCustomColumnValue(
   if (error) throw error;
   invalidateElementDetail(elementId);
   invalidateCustomColumnLists();
-  return data as CustomColumnValue;
-}
-
-// Set a custom column value for an Object (Domain-scoped column).
-export async function setCustomColumnObjectValue(
-  columnId: string,
-  objectId: string,
-  value: Json
-): Promise<CustomColumnValue> {
-  const { data: existing } = await supabase
-    .from('custom_column_values')
-    .select('id')
-    .eq('column_id', columnId)
-    .eq('object_id', objectId)
-    .maybeSingle();
-
-  if (existing) {
-    const { data, error } = await supabase
-      .from('custom_column_values')
-      .update({ value })
-      .eq('id', existing.id)
-      .select()
-      .single();
-    if (error) throw error;
-    return data as CustomColumnValue;
-  }
-
-  const { data, error } = await supabase
-    .from('custom_column_values')
-    .insert({ column_id: columnId, object_id: objectId, value })
-    .select()
-    .single();
-  if (error) throw error;
   return data as CustomColumnValue;
 }

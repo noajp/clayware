@@ -75,7 +75,7 @@ function CellClearFooter({
 // Industry starter vocabularies for the Type picker — each tab offers ~10
 // type names that read naturally in that field. Terms intentionally overlap
 // across industries (Task, Customer, Order…); picking one adds it to this
-// Domain's list and assigns it.
+// Space's list and assigns it.
 const TYPE_PRESETS: { label: string; types: string[] }[] = [
   // design-lint-ignore — preserve existing user-selectable type presets during extraction.
   { label: 'General',        types: ['Task', 'Issue', 'Customer', 'Bug', 'Feature', 'Story', 'Epic', 'Goal', 'Risk', 'Note'] },
@@ -121,12 +121,12 @@ function TabStrip({ children }: { children: ReactNode }) {
   );
 }
 
-/** The Type cell and its picker. A type is an optional kind the Domain
+/** The Type cell and its picker. A type is an optional kind the Space
  *  names (Task, Issue, Lead…) — the Element or Object itself is not one of
  *  them, so "no type" is not a row: the current type is taken off with
- *  "Remove type". One field at the top searches the Domain's types and the
+ *  "Remove type". One field at the top searches the Space's types and the
  *  suggestions, and Enter picks the match or creates the name typed. Edit
- *  turns the list into removes. Each type wears the icon the Domain gave it
+ *  turns the list into removes. Each type wears the icon the Space gave it
  *  in Settings. */
 export function TypeCell({
   value, types, onChange, onAddType, onRemoveType, kind = 'element',
@@ -163,10 +163,10 @@ export function TypeCell({
   const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
   const q = query.trim();
   const matches = (name: string) => !q || name.toLowerCase().includes(q.toLowerCase());
-  // The current type is listed even when the Domain's list no longer has it.
+  // The current type is listed even when the Space's list no longer has it.
   const listed = current && !types.some((x) => same(x, current)) ? [current, ...types] : types;
   const shown = listed.filter(matches);
-  // Suggestions leave out what the Domain already has. While searching they
+  // Suggestions leave out what the Space already has. While searching they
   // come from every field at once; otherwise from the field chosen.
   const suggestions = (q
     ? [...new Set(TYPE_PRESETS.flatMap((p) => p.types))].filter(matches)
@@ -176,7 +176,7 @@ export function TypeCell({
 
   const close = () => setOpen(false);
   const pick = (next: string | null) => { void onChange?.(next); close(); };
-  // A new name is registered on the Domain and assigned, both at once: the
+  // A new name is registered on the Space and assigned, both at once: the
   // menu closing is the click's receipt, not the write's.
   const adopt = (name: string) => {
     const normalized = name.charAt(0).toUpperCase() + name.slice(1);
@@ -259,7 +259,7 @@ export function TypeCell({
           )}
 
           {/* Suggested names, by field: chips that add the name to the
-              Domain and give it to this one. */}
+              Space and give it to this one. */}
           {onAddType && !editing && suggestions.length + (q ? 0 : 1) > 0 && (
             <div className={listed.length > 0 || canCreate ? 'mt-1.5 border-t border-border/60 pt-1' : ''}>
               <div className={LABEL}>{tr('Suggested')}</div>
@@ -411,7 +411,7 @@ function DateRangeCellPopover({
 }
 
 // Label chip — the label's coloured Tag mark + its text in an outlined pill
-// (TagBadge). The colour comes from the Domain colour catalogue (picked
+// (TagBadge). The colour comes from the Space's colour catalogue (picked
 // colour, else an auto colour derived from the name).
 export function LabelChip({ label }: { label: string }) {
   useLabelColors(); // re-render when a colour is picked / the catalogue loads
@@ -648,11 +648,10 @@ function AssigneeCell({
 }
 
 // Body cell for an Object row. Mirrors ElementCell's column switch so the
-// column model is the same shape on both row types. Object rows only fill
-// the Type column and Domain-scoped custom columns; other columns show as
-// dimmed placeholders.
+// column model is the same shape on both row types. A custom column's values
+// live on the Object's Elements, so an Object row leaves it empty.
 export function ObjectCell({
-  column, obj, elementTypes, onObjectUpdate, objectWorkers, onAddType, onRemoveType, onObjectCustomColumnValueChange,
+  column, obj, elementTypes, onObjectUpdate, objectWorkers, onAddType, onRemoveType,
 }: {
   column: DataColumn;
   obj: ClaywareObjectWithChildren;
@@ -661,31 +660,9 @@ export function ObjectCell({
   objectWorkers: Worker[];
   onAddType?: (name: string) => void | Promise<void>;
   onRemoveType?: (name: string) => void | Promise<void>;
-  onObjectCustomColumnValueChange?: (columnId: string, objectId: string, value: Json) => void | Promise<void>;
 }) {
-  if (column.kind === 'custom' && column.custom) {
-    const col = column.custom;
-    // Domain-scoped Properties (`domain_id != null`) store values keyed by object_id;
-    // Element-scoped Properties leave the Object row empty since their values live
-    // on the Object's Elements.
-    const isObjectScoped = col.domain_id != null;
-    if (!isObjectScoped) {
-      return <td className="table-cell px-1.5 py-2 max-w-0 text-muted-foreground/30 overflow-hidden" />;
-    }
-    const cellValue = col.values?.[obj.id]?.value ?? null;
-    return (
-      <td
-        className={`table-cell px-1.5 py-1 max-w-0 overflow-hidden ${column.align === 'end' ? 'text-right' : ''}`}
-        onClick={(e) => e.stopPropagation()}
-      >
-        <CustomColumnCell
-          column={col}
-          elementId={obj.id}
-          value={cellValue}
-          onChange={(v) => onObjectCustomColumnValueChange?.(col.id, obj.id, v)}
-        />
-      </td>
-    );
+  if (column.kind === 'custom') {
+    return <td className="table-cell px-1.5 py-2 max-w-0 text-muted-foreground/30 overflow-hidden" />;
   }
   if (column.id === 'type') {
     return (

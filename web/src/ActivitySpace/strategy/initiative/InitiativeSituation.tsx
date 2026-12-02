@@ -46,9 +46,8 @@ const MIN_SAMPLE_DAYS = 3;
 /**
  * The Phases this Portfolio's own Elements sit in.
  *
- * Not "the Phases of this Portfolio's Domain" — a Portfolio deliberately spans
- * Domains, and Phases are Domain-scoped, so there is no single Phase to ask
- * for. The Elements themselves are the only honest answer to which time boxes
+ * Not "the Phases of this Portfolio's Space": those are every effort's, and a
+ * Portfolio has no single Phase to ask for. The Elements themselves are the only honest answer to which time boxes
  * this effort is actually being run inside.
  */
 function usePhasesOfElements(phaseIds: string[]): Phase[] {

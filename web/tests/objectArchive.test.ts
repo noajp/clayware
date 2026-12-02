@@ -27,19 +27,10 @@ describe('onlyActiveObjects', () => {
 
 describe('canManageObject', () => {
   const mine = {
-    domainRoles: new Map([['d-own', 'owner'], ['d-admin', 'admin'], ['d-member', 'member']]),
     objectRoles: new Map([['o-own', 'owner'], ['o-member', 'member'], ['o-viewer', 'viewer']]),
     spaceRoles: new Map([['s-own', 'owner'], ['s-member', 'member']]),
   };
-  const free = (id: string, over: Record<string, unknown> = {}) => ({ id, domain_id: null, activity_space_id: 's-member', ...over });
-
-  it('decides by the Domain while the Object is in one', () => {
-    expect(canManageObject(mine, { id: 'o-member', domain_id: 'd-own' })).toBe(true);
-    expect(canManageObject(mine, { id: 'o-member', domain_id: 'd-admin' })).toBe(true);
-    // Owning the Object does not manage it while it sits in a Domain.
-    expect(canManageObject(mine, { id: 'o-own', domain_id: 'd-member' })).toBe(false);
-    expect(canManageObject(mine, { id: 'o-own', domain_id: 'd-other', activity_space_id: 's-own' })).toBe(false);
-  });
+  const free = (id: string, over: Record<string, unknown> = {}) => ({ id, activity_space_id: 's-member', ...over });
 
   it('is its owners and admins, and the owners of its Space', () => {
     expect(canManageObject(mine, free('o-own'))).toBe(true);
@@ -52,7 +43,7 @@ describe('canManageObject', () => {
   });
 
   it('treats what is still loading as allowed', () => {
-    expect(canManageObject({ ...mine, domainRoles: undefined }, { id: 'x', domain_id: 'd-member' })).toBe(true);
+    expect(canManageObject({ ...mine, spaceRoles: undefined }, free('x'))).toBe(true);
     expect(canManageObject({ ...mine, objectRoles: undefined }, free('x'))).toBe(true);
   });
 });

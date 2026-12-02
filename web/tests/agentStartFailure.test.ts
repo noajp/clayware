@@ -11,7 +11,7 @@ interface FakeOpts { insertError?: unknown; invokeError?: unknown }
 function makeFakeSupabase(opts: FakeOpts) {
   const updates: Record<string, unknown>[] = [];
   const row = {
-    id: 'run-1', element_id: 'el-1', domain_id: null, worker_id: null, status: 'queued',
+    id: 'run-1', element_id: 'el-1', worker_id: null, status: 'queued',
     created_at: new Date().toISOString(), triggered_by: 'user-1', verdict: null, proposed_readings: null,
   };
   const from = () => {

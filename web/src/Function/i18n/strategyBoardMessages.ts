@@ -1,4 +1,4 @@
-// Portfolio board strings (Decision Lab, Approaches), one row per message: [ja, ko, fr, es].
+// Portfolio board strings (Decision Lab), one row per message: [ja, ko, fr, es].
 // Words shared with the rest of the product (Retry, Element, Open Element…) keep
 // their existing translations elsewhere.
 type Row = [ja: string, ko: string, fr: string, es: string];
@@ -108,8 +108,6 @@ const STRATEGY_BOARD_MESSAGES: Record<string, Row> = {
   'This Portfolio is no longer available.': ['この Portfolio はもう利用できません。', '이 Portfolio는 더 이상 사용할 수 없습니다.', 'Ce Portfolio n’est plus disponible.', 'Este Portfolio ya no está disponible.'],
   'This Element is no longer available.': ['この Element はもう利用できません。', '이 Element는 더 이상 사용할 수 없습니다.', 'Cet Element n’est plus disponible.', 'Este Element ya no está disponible.'],
   'Back to comparison': ['比較に戻る', '비교로 돌아가기', 'Retour à la comparaison', 'Volver a la comparación'],
-  // Approaches
-  'Unable to refresh approaches. Showing the last loaded data; drafts are retained.': ['アプローチを更新できませんでした。最後に読み込んだデータを表示しています。下書きは保持されます。', '접근 방식을 새로 고치지 못했습니다. 마지막으로 불러온 데이터를 표시하며, 초안은 유지됩니다.', 'Impossible d’actualiser les approches. Les dernières données chargées sont affichées ; les brouillons sont conservés.', 'No se pudieron actualizar los enfoques. Se muestran los últimos datos cargados; los borradores se conservan.'],
 };
 
 const column = (index: 0 | 1 | 2 | 3) => Object.fromEntries(Object.entries(STRATEGY_BOARD_MESSAGES).map(([key, row]) => [key, row[index]]));

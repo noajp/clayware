@@ -11,7 +11,7 @@ import {
   NavSettingsIcon,
   NavTableIcon, NavSlidesIcon, NavFilesIcon,
   NavTeamsIcon,
-  NavDomainIcon,
+  NavSustainmentIcon,
   NavWorkloadIcon,
 } from '@/Frame/sidebar/NavIcons';
 
@@ -29,7 +29,7 @@ export type ViewId =
   | 'calendar'
   | 'schedule'
   | 'my-elements'
-  | 'domain-elements'
+  | 'element'
   | 'objects'
   | 'strategy'
   | 'vision'
@@ -58,7 +58,7 @@ export const VIEW_REGISTRY: Record<ViewId, ViewMeta> = {
   calendar:      { label: 'Calendar',    icon: NavCalendarIcon },
   schedule:      { label: 'Calendar',    icon: NavCalendarIcon },
   'my-elements': { label: 'My Elements', icon: NavMyTasksIcon },
-  'domain-elements':       { label: 'Elements',    icon: NavMyTasksIcon },
+  element:       { label: 'Elements',    icon: NavMyTasksIcon },
   objects:      { label: 'Objects',     icon: NavObjectsIcon },
   strategy:      { label: 'Portfolio',   icon: NavStrategyIcon },
   vision:        { label: 'Vision',      icon: NavStrategyModeIcon },
@@ -71,8 +71,8 @@ export const VIEW_REGISTRY: Record<ViewId, ViewMeta> = {
   settings:      { label: 'Settings',    icon: NavSettingsIcon },
   profile:       { label: 'Profile', icon: NavTeamsIcon },
   account:       { label: 'Account' },
-  sustainment:   { label: 'Sustainment', icon: NavDomainIcon },
-  'sustainment-console': { label: 'Sustainment console', icon: NavDomainIcon },
+  sustainment:   { label: 'Sustainment', icon: NavSustainmentIcon },
+  'sustainment-console': { label: 'Sustainment console', icon: NavSustainmentIcon },
   ai:            { label: 'Agent',       icon: NavAiIcon },
 };
 

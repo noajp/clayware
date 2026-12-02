@@ -108,7 +108,7 @@ const STRATEGY_TABS: readonly { id: StrategyTab; label: string }[] = [
   { id: 'evaluation', label: 'Evaluation' },
 ];
 
-/** Each Portfolio remembers its own open tab, like a Domain does — a
+/** Each Portfolio remembers its own open tab, like an Object does — a
  *  detour away and back lands where the person left this Portfolio, and
  *  Overview is only a first visit's default. */
 const STRATEGY_TAB_PREFIX = 'strategy:activeTab:';
@@ -161,9 +161,7 @@ export function StrategyShell({
   activeStrategyId: string;
   /** null leaves it, for its Vision's page. */
   onSelectStrategy: (id: string | null) => void;
-  /** Jump to an Object's page. Objects can span Domains, so the caller also
-   *  gets the Object's domain_id to switch the active Domain context before
-   *  navigating. */
+  /** Jump to an Object's page. */
   onOpenObject?: (objectId: string) => void;
 }) {
   const { t } = useI18n();
@@ -286,7 +284,7 @@ function StrategyDetailView({
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set(strategy.objectIds));
   const [query, setQuery] = useState('');
   // Objects section starts collapsed to the selected chips — "+" reveals
-  // either the cross-Domain search picker or a quick inline create form.
+  // either the search picker or a quick inline create form.
   const [pickerMode, setPickerMode] = useState<'closed' | 'search' | 'create'>('closed');
   const [newObjectName, setNewObjectName] = useState('');
   const [creatingObject, setCreatingObject] = useState(false);
@@ -569,8 +567,8 @@ function StrategyDetailView({
     }
   };
 
-  // Lead picker options — every Worker in the Space, not scoped to one
-  // Domain, since a Portfolio's Objects can span several.
+  // Lead picker options — every Worker in the Space, since a Portfolio's
+  // Objects can be several.
   const [workers, setWorkers] = useState<Worker[]>([]);
   useEffect(() => {
     fetchAllWorkers().then(setWorkers).catch((e) => console.error('Failed to load workers', e));

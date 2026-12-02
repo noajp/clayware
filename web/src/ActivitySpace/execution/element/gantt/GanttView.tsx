@@ -27,7 +27,7 @@ import { addElementDependency, removeElementDependency, setElementDependencyKind
 import { outlook, warmthGradient, warnsAboutTime } from '@/Function/shared/pace';
 import { useI18n } from '@/Function/i18n/I18nProvider';
 
-/** Pre-grouped band (e.g. ElementsListView's Domain / per-Object
+/** Pre-grouped band (e.g. a list's per-Object
  *  sections). When provided it wins over the legacy `object`-tree grouping. */
 export interface GanttSection {
   id: string;
@@ -42,15 +42,15 @@ interface GanttViewProps {
   sections?: GanttSection[];
   onRefresh?: () => void;
   /** Left-pane header label. Defaults to "Elements" — caller passes
-   *  "Objects" when feeding Object-shaped bars (Domain Objects-tab Gantt). */
+   *  "Objects" when feeding Object-shaped bars. */
   leftHeaderLabel?: string;
   /** Persistence override for drag-to-move / drag-to-resize / drag-to-schedule.
-   *  Default = updateElement (Element bars). The Domain Objects-tab Gantt
+   *  Default = updateElement (Element bars). A Gantt of Objects
    *  passes updateObject here so dragging an Object bar writes
    *  objects.start_date / objects.due_date instead. */
   onItemUpdate?: (id: string, updates: { start_date?: string | null; due_date?: string | null }) => Promise<unknown>;
-  /** Domain Phases to draw as background bands across the timeline. Omit
-   *  where there's no Domain to scope them to (or none exist yet) — bands
+  /** The Space's Phases to draw as background bands across the timeline. Omit
+   *  where there's no Space to scope them to (or none exist yet) — bands
    *  simply don't render. */
   phases?: Phase[];
   /** object_milestones rows to draw as ◇ markers across the timeline. Read-only
@@ -59,7 +59,7 @@ interface GanttViewProps {
   /** Opens an Element's detail from its row or bar. A drag on the bar never
    *  opens it. Omit and a click only selects the row. */
   onElementOpen?: (element: ElementWithDetails) => void;
-  /** The scale it opens at: Elements by day, a Domain's Objects by week, a
+  /** The scale it opens at: Elements by day, an Object's by week, a
    *  Portfolio under another by month, a top Portfolio by quarter. */
   defaultZoom?: ZoomLevel;
   /** What a row stands for. 'object' rows are roomier with a thicker bar
@@ -339,7 +339,7 @@ export function GanttView({
   /** Where a row's bar starts, from the row's top. */
   const barTopOf = (rowTop: number) => rowTop + (objectRows ? OBJECT_BAR_TOP : (ROW_H - BAR_H) / 2);
   // Bars persist their dates through this callback. Defaults to updateElement
-  // for the Element Gantt; the Domain Objects-tab Gantt overrides it with
+  // for the Element Gantt; a Gantt of Objects overrides it with
   // updateObject so dragging an Object bar writes objects.start_date /
   // objects.due_date. Wrapped in useCallback so the drag effects' deps stay
   // stable (otherwise every parent render would re-attach window listeners).
@@ -404,7 +404,7 @@ export function GanttView({
   );
 
   // Bands: explicit `sections` prop when given (keeps the caller's order and
-  // names, e.g. Domain / Phase 1 / Phase 2), else group by parent Object name.
+  // names, e.g. Phase 1 / Phase 2), else group by parent Object name.
   const elementsBySection = useMemo(() => {
     if (sections) {
       return sections
@@ -967,7 +967,7 @@ export function GanttView({
                 ))}
               </div>
 
-              {/* Phase bands — each Domain Phase's date range as a background
+              {/* Phase bands — each Phase's date range as a background
                   band across the full timeline height. Reads the window
                   through phaseWindowMs (phaseWindow.ts) so "how wide is the
                   band" agrees with every other Phase-date reading in the app

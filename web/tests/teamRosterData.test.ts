@@ -49,14 +49,12 @@ import { fetchTeamRoster } from '@/hooks/useTeamRoster';
 import { buildTeamRoster } from '@/Function/team/teamRoster';
 
 const OBJECT_RPC = 'get_space_guest_object_members';
-const DOMAIN_RPC = 'get_space_guest_domain_members';
 const worker = (id: string, userId: string) => ({
   id, name: id, user_id: userId, object_id: null, activity_space_id: null, type: 'human', display_id: null,
   seq_number: null, role: null, email: null, avatar_url: null, ai_model: null,
   ai_config: null, status: 'active', capacity_hours_per_day: null, created_at: null, updated_at: null,
 } satisfies Worker);
 const objectGuest = (userId: string, objectId = 'object', role = 'member') => ({ user_id: userId, object_id: objectId, object_name: 'Work', object_role: role });
-const domainGuest = (userId: string, domainId = 'domain', role = 'member') => ({ user_id: userId, domain_id: domainId, domain_name: 'Operations', domain_role: role });
 
 describe('Team reads', () => {
   beforeEach(() => {
@@ -66,17 +64,16 @@ describe('Team reads', () => {
     fixture.onRpc = null;
     fixture.rows = {
       activity_space_members: [{ user_id: 'viewer', role: 'member', activity_space_id: 'space' }, { user_id: 'elsewhere', role: 'owner', activity_space_id: 'outside' }],
-      objects: [{ id: 'in-domain', name: 'A', activity_space_id: 'space', domain_id: 'domain' }, { id: 'free', name: 'B', activity_space_id: 'space', domain_id: null },
+      objects: [{ id: 'first', name: 'A', activity_space_id: 'space' }, { id: 'second', name: 'B', activity_space_id: 'space' },
         { id: 'outside', name: 'C', activity_space_id: 'outside' }, { id: 'archived', name: 'D', activity_space_id: 'space', archived_at: 'then' }],
       [OBJECT_RPC]: [objectGuest('guest')],
-      [DOMAIN_RPC]: [],
       workers: [worker('idle-guest', 'guest'), worker('outside-worker', 'elsewhere')],
     };
   });
 
-  it('reads the Space’s Objects, in a Domain or not', async () => {
+  it('reads the Space’s Objects', async () => {
     const source = await fetchTeamRoster('space', new AbortController().signal);
-    expect(source.objects.map((row) => row.id)).toEqual(['free', 'in-domain']);
+    expect(source.objects.map((row) => row.id)).toEqual(['first', 'second']);
   });
 
   it('hydrates an idle guest of an Object', async () => {
@@ -91,35 +88,31 @@ describe('Team reads', () => {
     });
   });
 
-  it('adds those let in through a Domain, each person once, whatever their role there', async () => {
-    fixture.rows[DOMAIN_RPC] = [domainGuest('guest', 'domain', 'admin'), domainGuest('second', 'domain', 'viewer')];
+  it('lists each guest once, whatever their role in each Object', async () => {
+    fixture.rows[OBJECT_RPC] = [objectGuest('guest'), objectGuest('guest', 'other', 'admin'), objectGuest('second', 'other', 'viewer')];
     fixture.rows.workers.push(worker('second-worker', 'second'));
     const source = await fetchTeamRoster('space', new AbortController().signal);
     expect(buildTeamRoster(source, 'viewer').map((entry) => entry.worker.id)).toEqual(['idle-guest', 'second-worker']);
     source.spaceMembers[0].role = 'owner';
     expect(buildTeamRoster(source, 'viewer').every((entry) => entry.canManage)).toBe(true);
-    expect(fixture.calls.filter((call) => call.resource === DOMAIN_RPC).map((call) => call.start)).toEqual([0, 1]);
+    expect(fixture.calls.filter((call) => call.resource === OBJECT_RPC).map((call) => call.start)).toEqual([0, 1, 2]);
   });
 
   it('has no guests of Objects to show where the database does not know them yet', async () => {
     fixture.missing.add(OBJECT_RPC);
-    fixture.rows[DOMAIN_RPC] = [domainGuest('guest')];
     const source = await fetchTeamRoster('space', new AbortController().signal);
-    expect(source.guests).toEqual([{ user_id: 'guest', viewer: false }]);
+    expect(source.guests).toEqual([]);
   });
 
   it('fails rather than return an incomplete roster when a guest read fails', async () => {
     fixture.failures.add(OBJECT_RPC);
     await expect(fetchTeamRoster('space', new AbortController().signal)).rejects.toThrow('Unable to read Object guests: read failed');
-    fixture.failures.clear();
-    fixture.failures.add(DOMAIN_RPC);
-    await expect(fetchTeamRoster('space', new AbortController().signal)).rejects.toThrow('Unable to read Domain guests: read failed');
   });
 
   it('passes cancellation to the guest reads', async () => {
     const controller = new AbortController();
     fixture.onRpc = () => controller.abort();
     await expect(fetchTeamRoster('space', controller.signal)).rejects.toThrow('request aborted');
-    expect(fixture.calls.find((call) => call.resource === DOMAIN_RPC)?.signal).toBe(controller.signal);
+    expect(fixture.calls.find((call) => call.resource === OBJECT_RPC)?.signal).toBe(controller.signal);
   });
 });

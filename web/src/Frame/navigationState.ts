@@ -1,7 +1,7 @@
 import type { NavigationState } from '@/types/navigation';
 
 /** Settings and the Clay screen are gone to and come back from. */
-const DETOURS = new Set(['domain-elements', 'settings', 'ai']);
+const DETOURS = new Set(['element', 'settings', 'ai']);
 
 /** An Element opened by id shows on its own screen only; leaving it for any
  * other forgets it, except for a detour that returns to it. */

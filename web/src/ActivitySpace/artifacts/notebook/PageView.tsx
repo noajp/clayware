@@ -38,7 +38,7 @@ interface PageViewProps {
   /** HTML body of the note. */
   content: string;
   /** Object this Note is linked to. When set, bullet → Element conversion
-   *  defaults to this Object (and its Domain). */
+   *  defaults to this Object. */
   linkedObjectId?: string | null;
   onLinkedObjectChange?: (objectId: string | null) => void;
   onTitleChange: (title: string) => void;

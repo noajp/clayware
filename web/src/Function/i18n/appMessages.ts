@@ -1,6 +1,6 @@
 // App-wide strings for Home (Inbox, Now, My Elements), Calendar, Settings,
 // Integrations, Copilot and the shell, one row per message: [ja, ko, fr, es].
-// Concept names (Domain, Element, Space…) stay English inside each translation.
+// Concept names (Object, Element, Space…) stay English inside each translation.
 type Row = [ja: string, ko: string, fr: string, es: string];
 
 const APP_MESSAGES: Record<string, Row> = {
@@ -538,10 +538,7 @@ const APP_MESSAGES: Record<string, Row> = {
   'Gantt': ['ガント', '간트', 'Gantt', 'Gantt'],
   'Workers': ['Workers', 'Workers', 'Workers', 'Workers'],
   'Can edit': ['編集できる', '편집 가능', 'Peut modifier', 'Puede editar'],
-  'You joined {name}.': ['{name} に参加しました。', '{name}에 참가했습니다.', 'Vous avez rejoint {name}.', 'Te uniste a {name}.'],
-  '{inviter} invited you to {name}': ['{inviter} さんが {name} に招待しました', '{inviter}님이 {name}에 초대했습니다', '{inviter} vous a invité à rejoindre {name}', '{inviter} te invitó a {name}'],
   'An Object needs at least one owner. Delete the Object instead, or ask someone who manages it to take it over.': ['Object にはオーナーが 1 人以上必要です。Object を削除するか、管理している人に引き継ぎを頼んでください。', 'Object에는 소유자가 한 명 이상 필요합니다. Object를 삭제하거나 관리하는 사람에게 인계를 요청하세요.', 'Un Object doit avoir au moins un propriétaire. Supprimez l’Object, ou demandez à une personne qui le gère de le reprendre.', 'Un Object necesita al menos un propietario. Elimina el Object o pide a quien lo gestiona que se haga cargo.'],
-  'At least one person has to stay as the owner.': ['オーナーが 1 人以上残っている必要があります。', '소유자가 한 명 이상 남아 있어야 합니다.', 'Au moins une personne doit rester propriétaire.', 'Al menos una persona debe seguir siendo propietaria.'],
   'Could not check what is left in the Space. Try again.': ['Space に残っているものを確かめられませんでした。もう一度お試しください。', 'Space에 남아 있는 항목을 확인하지 못했습니다. 다시 시도하세요.', 'Impossible de vérifier ce qui reste dans le Space. Réessayez.', 'No se pudo comprobar qué queda en el Space. Inténtalo de nuevo.'],
   '"{name}" still has {count} Objects, including archived ones. Delete them before deleting the Space.': ['「{name}」にはまだ Object が {count} 件あります（アーカイブしたものを含む）。Space を削除する前に、それらを削除してください。', '"{name}"에 아직 Object가 {count}개 있습니다(보관된 것 포함). Space를 삭제하기 전에 먼저 삭제하세요.', '« {name} » contient encore {count} Objects, archivés compris. Supprimez-les avant de supprimer le Space.', '«{name}» todavía tiene {count} Objects, incluidos los archivados. Elimínalos antes de eliminar el Space.'],
   'Space members see everything in this Space that isn’t private. To share a single Object, invite people from that Object.': ['Space のメンバーは、非公開のものを除いてこの Space のすべてを見られます。1 つの Object だけを共有するときは、その Object から招待します。', 'Space 구성원은 비공개를 제외한 이 Space의 모든 것을 볼 수 있습니다. Object 하나만 공유하려면 그 Object에서 초대하세요.', 'Les membres du Space voient tout ce qui n’y est pas privé. Pour partager un seul Object, invitez depuis cet Object.', 'Los miembros del Space ven todo lo que no es privado. Para compartir un solo Object, invita desde ese Object.'],
@@ -1330,26 +1327,6 @@ const APP_MESSAGES: Record<string, Row> = {
   'No readable text in this file': ['このファイルには読み取れる文字が入っていません', '이 파일에는 읽을 수 있는 텍스트가 없습니다', 'Aucun texte lisible dans ce fichier', 'Este archivo no tiene texto legible'],
   'Too large to search its contents': ['大きすぎて中身を検索できません', '너무 커서 내용을 검색할 수 없습니다', 'Trop volumineux pour en rechercher le contenu', 'Demasiado grande para buscar en su contenido'],
   'Language, appearance, and defaults for how Clayware works for you.': ['言語や見た目、あなたに合わせた Clayware の既定の動きを設定します。', '언어, 모양, 회원님에게 맞는 Clayware의 기본 동작을 설정합니다.', 'Langue, apparence et comportement par défaut d’Clayware pour vous.', 'Idioma, apariencia y comportamiento predeterminado de Clayware para ti.'],
-  // The Domain settings modal's agent panel (redesign PR4b): its strings
-  // were hard-coded Japanese; the ja rows keep that text verbatim.
-  "When you press Start on the board or in an Element's details, the agent carries out the Element's task using these settings.": ['看板ボードや Element 詳細の「開始 ▶︎」を押すと、エージェントがこの設定で Element の任務を実行します。', '보드나 Element 상세에서 「시작 ▶︎」을 누르면, 에이전트가 이 설정으로 Element의 임무를 실행합니다.', 'Quand vous appuyez sur Démarrer sur le tableau ou dans le détail d’un Element, l’agent exécute la tâche de l’Element avec ces réglages.', 'Cuando pulsas Iniciar en el tablero o en el detalle de un Element, el agente lleva a cabo la tarea del Element con estos ajustes.'],
-  'Enable agent execution': ['エージェント実行を有効化', '에이전트 실행 활성화', 'Activer l’exécution de l’agent', 'Activar la ejecución del agente'],
-  'Claude Sonnet 5.5 — Standard': ['Claude Sonnet 5.5 — 標準', 'Claude Sonnet 5.5 — 표준', 'Claude Sonnet 5.5 — Standard', 'Claude Sonnet 5.5 — Estándar'],
-  'Claude Haiku 5.5 — Fast, low cost': ['Claude Haiku 5.5 — 高速・低コスト', 'Claude Haiku 5.5 — 고속·저비용', 'Claude Haiku 5.5 — Rapide, peu coûteux', 'Claude Haiku 5.5 — Rápido y económico'],
-  'Claude Opus 5.5 — Highest quality': ['Claude Opus 5.5 — 高品質', 'Claude Opus 5.5 — 최고 품질', 'Claude Opus 5.5 — Qualité maximale', 'Claude Opus 5.5 — Máxima calidad'],
-  'Max turns': ['最大ターン数', '최대 턴 수', 'Tours max.', 'Turnos máx.'],
-  'The maximum number of times the model can be called in a single run ({min}–{max}, default {default}). A limit set on an individual AI Worker takes precedence.': ['1 回の実行でモデルを呼べる回数の上限（{min}〜{max}、既定 {default}）。AI Worker に個別の上限があればそちらが優先されます。', '한 번의 실행에서 모델을 호출할 수 있는 횟수의 상한({min}~{max}, 기본값 {default}). AI Worker에 개별 상한이 있으면 그쪽이 우선합니다.', 'Le nombre maximal d’appels au modèle en une seule exécution ({min}–{max}, par défaut {default}). Une limite définie sur un AI Worker individuel a la priorité.', 'El número máximo de veces que se puede llamar al modelo en una sola ejecución ({min}–{max}, por defecto {default}). Un límite fijado en un AI Worker individual tiene prioridad.'],
-  'Additional instructions for the agent (optional)': ['エージェントへの追加指示（任意）', '에이전트에 대한 추가 지시(선택)', 'Instructions supplémentaires pour l’agent (facultatif)', 'Instrucciones adicionales para el agente (opcional)'],
-  'Example: Always write deliverables as bullet points. The internal term “PEM” is short for Portfolio Execution Manager.': ['例: 成果物は必ず箇条書きで。社内用語『PEM』は Portfolio Execution Manager の略。', '예: 성과물은 반드시 글머리 기호로. 사내 용어 『PEM』은 Portfolio Execution Manager의 약자.', 'Exemple : rédigez toujours les livrables en listes à puces. Le terme interne « PEM » est l’abréviation de Portfolio Execution Manager.', 'Ejemplo: escribe siempre los entregables con viñetas. El término interno «PEM» es la abreviatura de Portfolio Execution Manager.'],
-  'Anthropic API key': ['Anthropic API キー', 'Anthropic API 키', 'Clé API Anthropic', 'Clave API de Anthropic'],
-  'The key is managed safely as a server-side Edge Function secret (ANTHROPIC_API_KEY). It is not stored here.': ['キーはサーバー側の Edge Function シークレット（ANTHROPIC_API_KEY）で安全に管理されています。ここには保存されません。', '키는 서버 측 Edge Function 시크릿(ANTHROPIC_API_KEY)으로 안전하게 관리됩니다. 여기에 저장되지 않습니다.', 'La clé est conservée en sécurité comme secret Edge Function côté serveur (ANTHROPIC_API_KEY). Elle n’est pas stockée ici.', 'La clave se guarda de forma segura como secreto de Edge Function en el servidor (ANTHROPIC_API_KEY). No se almacena aquí.'],
-  'API key is set — connection OK': ['キー設定済み・接続OK', '키 설정 완료 · 연결 OK', 'Clé définie — connexion OK', 'Clave definida — conexión OK'],
-  'No API key is set on the server': ['サーバーにキーが未設定です', '서버에 키가 설정되어 있지 않습니다', 'Aucune clé n’est définie sur le serveur', 'No hay ninguna clave definida en el servidor'],
-  'Connection failed': ['接続失敗', '연결 실패', 'Échec de la connexion', 'La conexión falló'],
-  'Save settings': ['設定を保存', '설정 저장', 'Enregistrer les réglages', 'Guardar ajustes'],
-  'Settings saved': ['保存しました', '저장했습니다', 'Réglages enregistrés', 'Ajustes guardados'],
-  "Couldn't save the settings: {error}": ['保存できませんでした: {error}', '저장할 수 없었습니다: {error}', 'Impossible d’enregistrer les réglages : {error}', 'No se pudo guardar la configuración: {error}'],
-  'Unknown error': ['不明なエラー', '알 수 없는 오류', 'Erreur inconnue', 'Error desconocido'],
   'Parent Portfolios': ['親Portfolio', '부모 Portfolio', 'Portfolios parentes', 'Portfolios madres'],
   'Grandparent Portfolios': ['祖父母Portfolio', '조부모 Portfolio', 'Portfolios grands-parents', 'Portfolios abuelos'],
   'Ancestor Portfolios': ['祖先Portfolio', '조상 Portfolio', 'Portfolios ancêtres', 'Portfolios ancestros'],

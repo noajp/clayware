@@ -26,7 +26,7 @@ import { useActiveSpaceId } from '@/Function/space/activeSpaceStore';
  * add to the Element — a dependency, approval — handing it to an AI Worker
  * with instructions, then Delete.
  * Targets are the
- * sibling Objects in the Element's primary Domain (the active Space's Objects
+ * sibling Objects in the Element's Space (the active Space's Objects
  * for a personal Element), fetched here so the menu is
  * self-contained across every mount (Object detail, Elements list, My Elements).
  */
@@ -61,7 +61,7 @@ export function ElementActionsMenu({
   const { t } = useI18n();
   const qc = useQueryClient();
   const primaryId = element.object_id ?? null;
-  // A personal Element has no Domain; its targets are the active Space's.
+  // A personal Element has no Object; its targets are the active Space's.
   const spaceId = useActiveSpaceId();
   const { data: fetchedTargets } = useQuery({
     queryKey: ['action-targets', primaryId ?? `space:${spaceId ?? ''}`],
@@ -103,7 +103,7 @@ export function ElementActionsMenu({
   };
 
   // An Element with an Object is no longer personal: the Object's list (and
-  // every Domain surface) shows only Elements with no personal owner, so a
+  // every Space surface) shows only Elements with no personal owner, so a
   // move that kept owner_id left the Element in neither list.
   const move = async (objectId: string) => {
     try {

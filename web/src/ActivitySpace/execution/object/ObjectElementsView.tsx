@@ -21,14 +21,14 @@ import { EmptyState } from '@/Function/shared/EmptyState';
 //   - controls present → shared <ElementsList /> (filter / group / sort,
 //     identical to the sidebar Elements view).
 //   - controls omitted → legacy single-section <ListTable /> fallback
-//     (stand-alone embedding without the Domain shell).
+//     (stand-alone embedding without the page's shell).
 //   - no elements      → centered empty-state CTA.
 
 export interface ObjectElementsViewProps {
   elements: ElementWithDetails[];
   objectId: string;
   objectName: string;
-  /** Filter + display state from the Domain shell. When omitted, the
+  /** Filter + display state from the page's shell. When omitted, the
    *  legacy single-section ListTable fallback is rendered instead. */
   controls?: ListControlsState;
   elementTypes?: string[];
@@ -90,7 +90,7 @@ export function ObjectElementsView({
       ) : (
         <div className="flex-1 min-h-0">
           {controls ? (
-            // Domain-shell case: route through the shared <ElementsList /> so
+            // Shell case: route through the shared <ElementsList /> so
             // filter / grouping behaviour matches the sidebar Elements view.
             <ElementsList
               elements={elements}
@@ -115,8 +115,8 @@ export function ObjectElementsView({
               onAddElement={onAddElement}
             />
           ) : (
-            // Stand-alone fallback when no controls are wired (legacy embedding
-            // without the Domain shell). Preserves the single-section layout.
+            // Stand-alone fallback when no controls are wired (stand-alone
+            // embedding). Preserves the single-section layout.
             <ListTable
               sections={[
                 { id: '_all', name: objectName, objects: [], elements } satisfies ListSection,

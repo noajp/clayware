@@ -1,4 +1,4 @@
-// What the Memory settings screen works with: the row's domain view
+// What the Memory settings screen works with: the row's view
 // and the screen's pure judgements — whose hand may correct a memory
 // (the RLS rule, restated so the screen can show the truth before the
 // database is asked), how the list filters, and which durable
@@ -35,7 +35,7 @@ export function fingerprintOf(
 export interface MemoryRowLike {
   id?: unknown; layer?: unknown; kind?: unknown; status?: unknown; scope?: unknown;
   activity_space_id?: unknown; user_id?: unknown; title?: unknown; gist?: unknown; body?: unknown;
-  topic_key?: unknown; fingerprint?: unknown; element_id?: unknown; domain_id?: unknown; strategy_id?: unknown;
+  topic_key?: unknown; fingerprint?: unknown; element_id?: unknown; strategy_id?: unknown;
   integration_name?: unknown; origin?: unknown; created_by?: unknown; edited_by?: unknown;
   source_run_id?: unknown; source_session_id?: unknown; supersedes_id?: unknown;
   pinned?: unknown; use_count?: unknown; last_used_at?: unknown; expires_at?: unknown;
@@ -64,7 +64,6 @@ export function memoryOf(row: MemoryRowLike | null | undefined): Memory | null {
     topic_key: nullableText(row.topic_key),
     fingerprint: nullableText(row.fingerprint),
     element_id: nullableText(row.element_id),
-    domain_id: nullableText(row.domain_id),
     strategy_id: nullableText(row.strategy_id),
     integration_name: nullableText(row.integration_name),
     origin: oneOf(row.origin, ['clay', 'person'] as const, 'clay'),

@@ -5,7 +5,7 @@ import { useEscapeLayer } from '@/Function/shared/keyboard';
 
 // Shared multi-select state for element lists (the checkbox + Shift-range +
 // BulkActionBar pattern). Extracted so every list host — Object detail's
-// All Elements, the Domain Elements view, My Elements — gets identical
+// Elements, My Elements — gets identical
 // selection behaviour instead of re-implementing it (and drifting).
 //
 // The range fill follows the DISPLAYED order: ListTable passes the

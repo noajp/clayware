@@ -45,17 +45,3 @@ export function useMySpaceRoles(userId: string | null) {
     },
   });
 }
-
-/** For an Object still in a Domain: the viewer's role in it. */
-export function useMyDomainRoles(userId: string | null) {
-  return useQuery({
-    queryKey: ['my-domain-roles', userId],
-    enabled: !!userId,
-    staleTime: 60_000,
-    queryFn: async (): Promise<ReadonlyMap<string, string>> => {
-      const { data, error } = await supabase.from('domain_members').select('domain_id, role').eq('user_id', userId!);
-      if (error) throw error;
-      return new Map((data ?? []).map((r) => [r.domain_id as string, r.role as string]));
-    },
-  });
-}

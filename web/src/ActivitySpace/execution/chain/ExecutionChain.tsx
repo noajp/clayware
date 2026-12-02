@@ -11,7 +11,7 @@ import { BoardColumn, BoardLane, CHAIN_COLUMN_WIDTH } from '../element/board/Boa
 // columns and cards. What waits on a person is a chip on its card
 // (WaitingChip), not a column of its own. Both hosts draw this one
 // component — a Portfolio's Execution tab (the Planner's draft among its
-// cards) and a Domain's Flow tab alike.
+// cards) and an Object's Board alike.
 //
 // Every column renders at full width, empty or not — the columns are the
 // map of where work can stand, and an empty one is a place work can be

@@ -21,7 +21,7 @@ import { ArchivedObjectBanner } from '@/ActivitySpace/execution/object/ArchivedO
 import { isViewOnly } from '@/ActivitySpace/execution/object/objectAccess';
 import { portfolioOfObject } from '@/ActivitySpace/strategy/initiative/initiativeTree';
 import { useStrategiesInSpace } from '@/hooks/strategyData';
-import { useMyDomainRoles, useMyObjectRoles, useMySpaceRoles } from '@/hooks/useMyMemberships';
+import { useMyObjectRoles, useMySpaceRoles } from '@/hooks/useMyMemberships';
 import { useObjectById } from '@/hooks/useObjectArchive';
 import { useSpaceTypes } from '@/hooks/useSpaceTypes';
 import { fetchCustomColumnsWithValues } from '@/hooks/useSupabase';
@@ -128,7 +128,6 @@ function ObjectPage({ object, openedFromId, onNavigate, onRefresh, onViewChange,
   const { t } = useI18n();
   const userId = useCurrentUserId();
   const { data: objectRoles } = useMyObjectRoles(userId);
-  const { data: domainRoles } = useMyDomainRoles(userId);
   const { data: spaceRoles } = useMySpaceRoles(userId);
   const { elementTypes } = useSpaceTypes(object.activity_space_id);
   const path = useObjectPath(object.id, openedFromId, onOpenHere ?? openInApp);
@@ -185,7 +184,7 @@ function ObjectPage({ object, openedFromId, onNavigate, onRefresh, onViewChange,
   const [controls, setControls] = useState<ListControlsState>(() => loadState('object-elements'));
   useEffect(() => { saveState('object-elements', controls); }, [controls]);
 
-  const viewOnly = isViewOnly(object, { objectRoles, domainRoles, spaceRoles });
+  const viewOnly = isViewOnly(object, { objectRoles, spaceRoles });
   // The create button owns an empty Elements tab, so its bar hides; the tabs stay.
   const empty = activeType === 'elements' && (object.elements ?? []).length === 0;
   const headerActions = (

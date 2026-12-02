@@ -201,7 +201,7 @@ export function QuickAddObjectPopup({
 
         {/* Pill row — Type / Lead / Due date */}
         <div className={QUICK_CREATE.properties}>
-          {/* Type — only when the Domain has a type catalog.
+          {/* Type — only when the Space has Object types.
               Iconless on purpose: Type is structural, not a label/tag, so the
               previous lucide Tag icon misread as "this is a Label". */}
           {types.length > 0 && (

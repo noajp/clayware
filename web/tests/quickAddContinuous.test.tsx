@@ -18,7 +18,7 @@ import { clearToasts, getToasts } from '@/Function/shared/toastStore';
 // stays open.
 const lastToast = () => getToasts().at(-1);
 
-// The Type pill's icons are read from the Domains; this test has none.
+// The Type pill's icons are read from the Space; this test has none.
 vi.mock('@/Function/shared/elementTypeIcon', () => ({ useTypeIcons: () => new Map(), TypeMark: () => null }));
 
 afterEach(() => { cleanup(); clearToasts(); });

@@ -80,8 +80,6 @@ describe('An Object’s own load', () => {
     expect(explorer.objects[0].elements?.map(row => row.id)).toEqual(['first', 'second', 'third', 'linked']);
     expect(explorer.objects[0].elements?.find(row => row.id === 'linked')?.assignees?.[0].worker?.name).toBe('Visible Worker');
     expect(explorer.rootElements).toEqual([]);
-    expect(source.reads).not.toContain('domains');
-    expect(source.reads).not.toContain('domain_members');
   });
 
   it('rejects an inaccessible Object before reading assignments or unrelated data', async () => {

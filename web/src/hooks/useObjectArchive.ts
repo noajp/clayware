@@ -87,7 +87,7 @@ export function useArchivedObjects(spaceId: string | null) {
  * explorer prefix, so Element edits patch it and Object changes refresh it.
  */
 async function fetchObjectById(objectId: string): Promise<ExplorerData> {
-  const { data, error } = await supabase.rpc('get_explorer_data', { p_domain_id: null, p_object_id: objectId });
+  const { data, error } = await supabase.rpc('get_explorer_data', { p_object_id: objectId });
   if (error) throw error;
   return normalizeExplorerData(data as ExplorerData | null);
 }

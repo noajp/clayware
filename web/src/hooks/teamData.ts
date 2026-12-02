@@ -20,7 +20,7 @@ import { useCallback, useMemo } from 'react';
 // ============================================
 // Who can be assigned follows the Space boundary, and the server decides it:
 // every list here reads `list_assignable_workers` (a person through their
-// Space / Domain / Object memberships, an Object's Worker through its Object,
+// Space / Object memberships, an Object's Worker through its Object,
 // an unlinked Worker through workers.activity_space_id).
 //
 // Workers go through the query cache, keyed by scope. PersonCell (the Assign /
@@ -221,7 +221,7 @@ export function noticeAssignmentFailed(error: unknown): void {
 //
 // The database decides who may change a Worker (workers RLS): your own
 // Worker; an unlinked Worker of a Space you belong to; an Object's Worker on
-// an Object you can see; and, as an owner of a person's Space or Domain, only
+// an Object you can see; and, as an owner of a person's Space, only
 // that person's capacity and status. A Worker's type never changes and a
 // person's Worker never leaves their account. Removing is only for unlinked
 // Workers, by an owner of their Space — a person's Worker stays so the work
@@ -480,7 +480,7 @@ export function useWorkerAvailability(workerIds: string[]) {
 // What each Worker is already holding, cut down to the columns that decide
 // load: the dates it spans and what it costs. The assignee menu asks this
 // before anybody is added, so it pulls the Elements themselves rather than the
-// Explorer tree — a Worker's other work is spread across Domains the open list
+// Explorer tree — a Worker's other work is spread across Objects the open list
 // never loaded.
 // ============================================
 

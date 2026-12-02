@@ -12,7 +12,7 @@ import { openInApp } from '@/Function/shared/appNavigation';
 import { notifySuccess } from '@/Function/shared/toastStore';
 import { requestElementDetail } from '@/Function/shared/element/elementDetailRequest';
 import type { QuickAddResult } from '@/Function/shared/element/quickAdd';
-import { DomainIcon, ElementIcon, ObjectIcon as BoxIcon } from '@/Function/shared/conceptIcons';
+import { ElementIcon, ObjectIcon as BoxIcon } from '@/Function/shared/conceptIcons';
 import { ElementProgressMark } from '@/Function/shared/ElementProgressMark';
 import { PriorityMark } from '@/Function/shared/PriorityMark';
 import { PriorityPicker } from '@/Function/shared/PriorityPicker';
@@ -80,7 +80,7 @@ interface QuickAddElementPopupProps {
   contextLabel?: string;
   /** What `contextLabel` names, so the chip carries that thing's icon. Unset
    *  (or no label) shows the Element icon with "New Element". */
-  contextKind?: 'object' | 'domain' | 'personal';
+  contextKind?: 'object' | 'personal';
   /** Hint shown under the textarea. Optional contextual guidance. */
   hint?: string;
   onClose: () => void;
@@ -98,8 +98,8 @@ interface QuickAddElementPopupProps {
   /** Known labels for the Labels pill picker. */
   availableLabels?: string[];
   /** Saved shapes for the Template pill (Settings > Elements > Templates).
-   *  Empty array (the default) hides the pill — a Domain with no templates
-   *  looks exactly as it did before this feature existed. */
+   *  Empty array (the default) hides the pill — a Space with no templates
+   *  shows none. */
   templates?: QuickAddTemplate[];
   /** Pre-selected Object (e.g. when invoked from an Object detail's Elements
    *  tab — the Object pill starts on its parent). */
@@ -392,7 +392,6 @@ export function QuickAddElementPopup({
           <span className={QUICK_CREATE.context}>
             {!chipLabel ? <ElementIcon size={12} />
               : chipKind === 'object' ? <BoxIcon size={12} />
-              : chipKind === 'domain' ? <DomainIcon size={12} />
               : chipKind === 'personal' ? <NavMyTasksIcon size={12} />
               : <ElementIcon size={12} />}
             <span className="truncate max-w-[200px]">{chipLabel ?? t('New Element')}</span>

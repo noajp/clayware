@@ -4,7 +4,7 @@
 //
 //   - a `kind` this build has never heard of took the whole list down with it
 //     (KIND_META[n.kind].icon on a plain text column with no CHECK),
-//   - clicking a notification about an Element called onViewChange('domain-elements')
+//   - clicking a notification about an Element called onViewChange('element')
 //     with no id — an Execution-mode list of everything, from a Home surface,
 //     while notifications.comment_id sat written and unread,
 //   - the row was an <li onClick>: no role, no tabIndex, no key handler, so
@@ -93,11 +93,11 @@ vi.mock('@/Function/membership/invitations', () => ({
   respondToInvite: (...a: unknown[]) => respondToInvite(...a),
   invitationScope: (i: MembershipInvitation) => i.activity_space_id
     ? { scope: 'space', scopeId: i.activity_space_id }
-    : i.domain_id ? { scope: 'domain', scopeId: i.domain_id } : { scope: 'object', scopeId: i.object_id },
-  SCOPE_LABEL: { space: 'Space', domain: 'Domain', object: 'Object' },
+    : { scope: 'object', scopeId: i.object_id },
+  SCOPE_LABEL: { space: 'Space', object: 'Object' },
 }));
 
-// Resolving an Object's Domain reads the Domain lists; these tests follow
+// Opening an Object reads the Space's Objects; these tests follow
 // notifications, so the lookup finds nothing and the plain route is taken.
 vi.mock('@/ActivitySpace/home/useOpenObject', () => ({ useOpenObject: () => async () => false }));
 
@@ -239,7 +239,7 @@ describe('the sidebar list tells the shell only when the reader opened', () => {
 describe('an invitation is answered in the reader, and only there does it become a membership', () => {
   function invitation(over: Partial<MembershipInvitation> = {}): MembershipInvitation {
     return {
-      id: 'inv-1', activity_space_id: 'sp-1', domain_id: null, object_id: null,
+      id: 'inv-1', activity_space_id: 'sp-1', object_id: null,
       invitee_id: USER_ID, invited_by: 'user-2', role: 'member',
       scope_name: 'Acme', inviter_name: 'Ana', status: 'pending',
       created_at: new Date().toISOString(), responded_at: null,

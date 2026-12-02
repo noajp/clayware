@@ -245,7 +245,7 @@ export function CommandPalette({ returnTo, onNavigate, onViewChange, onOpenItem,
                   // title happens to share a word with it.
                   value={`element-${r.displayId ?? ''} ${r.title}`}
                   // Opens the Element itself; Back returns here.
-                  onSelect={() => handleItem('domain-elements', {
+                  onSelect={() => handleItem('element', {
                     elementId: r.id,
                     elementReturn: returnTo,
                     objectId: r.objectId ?? null,

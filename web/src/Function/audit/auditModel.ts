@@ -2,7 +2,7 @@
 // The AI audit ledger, read (ADR 0044).
 //
 // A deployment is a business process (a template) running in a Space: which
-// Domain it serves, which ai_agent Worker runs it. Each run handles one
+// Object it serves, which ai_agent Worker runs it. Each run handles one
 // document, known only by its number and a keyed digest — never its body.
 // What happened at each joint of a run (which connector, which operation,
 // what came of it) arrives as step events, in the order the gateway saw
@@ -39,7 +39,6 @@ export interface WorkflowDeploymentRecord {
   activity_space_id: string;
   template_id: string;
   name: string;
-  domain_id: string | null;
   object_id: string | null;
   worker_id: string | null;
   state: DeploymentState;
@@ -910,7 +909,6 @@ const HELD_REASONS: readonly string[] = ['awaiting-acceptance', 'verdict-not-pas
 export interface AgentRunRecord {
   id: string;
   element_id: string;
-  domain_id: string | null;
   worker_id: string | null;
   status: AgentRunStatus;             // the stored vocabulary, unmapped
   mode: AgentRunMode;

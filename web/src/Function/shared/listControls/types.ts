@@ -1,5 +1,5 @@
 // Filter / Display state shared by every Element-bearing list view (My
-// Elements, Domain Elements, Domain Objects). Persisted per-view in
+// Elements, an Object's Elements). Persisted per-view in
 // localStorage under `list-controls:<scope>`.
 
 import { STATUS, PRIORITY } from '@/shared/designTokens';
@@ -10,7 +10,7 @@ export interface ListFilter {
   status?: ElementStatus[];
   /** Priority values to include. undefined = no constraint. */
   priority?: ElementPriority[];
-  /** Element `type` values to include (Domain-shared catalogue). */
+  /** Element `type` values to include (the Space's types). */
   types?: string[];
   /** Label strings to include — match if the Element has ANY of these. */
   labels?: string[];

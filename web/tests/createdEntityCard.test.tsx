@@ -130,7 +130,7 @@ describe('CreatedEntities', () => {
     fireEvent.click(screen.getByRole('button', { name: /請求対応/ }));
     fireEvent.click(screen.getByRole('button', { name: /競合調査/ }));
     expect(opened).toEqual([
-      { view: 'domain-elements', nav: { elementId: 'e1', objectId: 'o9' } },
+      { view: 'element', nav: { elementId: 'e1', objectId: 'o9' } },
       { view: 'objects', nav: { objectId: 'o1' } },
       { view: 'strategy', nav: { strategyId: 's1' } },
     ]);
@@ -158,7 +158,7 @@ describe('CreatedEntities', () => {
     expect(screen.getByText('To Do')).toBeTruthy();
     expect(screen.queryByText('Deleted')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: /作られた要素/ }));
-    expect(opened).toEqual([{ view: 'domain-elements', nav: { elementId: 'e1', objectId: 'o1' } }]);
+    expect(opened).toEqual([{ view: 'element', nav: { elementId: 'e1', objectId: 'o1' } }]);
   });
 
   it('the singular card renders one entity on its own (the family’s dispatch)', () => {

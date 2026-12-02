@@ -74,7 +74,6 @@ const PEOPLE_MESSAGES: Record<string, Row> = {
   'Proficient': ['熟練', '숙련', 'Confirmé', 'Avanzado'],
   'Expert': ['エキスパート', '전문가', 'Expert', 'Experto'],
   'Space member': ['Space メンバー', 'Space 멤버', 'Membre du Space', 'Miembro del Space'],
-  'Domain member': ['Domain メンバー', 'Domain 멤버', 'Membre du Domain', 'Miembro del Domain'],
   'Object Worker': ['Object の Worker', 'Object Worker', 'Worker d’Object', 'Worker de Object'],
   'Assigned Worker': ['割り当てられた Worker', '배정된 Worker', 'Worker affecté', 'Worker asignado'],
   'This Worker already has that skill.': ['この Worker にはすでにそのスキルがあります。', '이 Worker에게는 이미 그 스킬이 있습니다.', 'Ce Worker a déjà cette compétence.', 'Este Worker ya tiene esa habilidad.'],

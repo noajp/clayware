@@ -37,9 +37,9 @@ describe('stripDeepLink', () => {
 describe('deepLinkScreen', () => {
   it('opens an Element as ⌘K does', () => {
     expect(deepLinkScreen({ kind: 'element', id: ID }, { objectId: 'o' }))
-      .toEqual({ view: 'domain-elements', nav: { elementId: ID, objectId: 'o' } });
+      .toEqual({ view: 'element', nav: { elementId: ID, objectId: 'o' } });
     expect(deepLinkScreen({ kind: 'element', id: ID }, {}))
-      .toEqual({ view: 'domain-elements', nav: { elementId: ID, objectId: null } });
+      .toEqual({ view: 'element', nav: { elementId: ID, objectId: null } });
   });
 
   it('opens an Object as its page and a Portfolio in Portfolio', () => {

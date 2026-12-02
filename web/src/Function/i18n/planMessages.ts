@@ -1,4 +1,4 @@
-// The Space plan's strings (Settings › Plans, the Domain limit, Clay's gate),
+// The Space plan's strings (Settings › Plans, Clay's gate),
 // one row per message: [ja, ko, fr, es].
 type Row = [ja: string, ko: string, fr: string, es: string];
 
