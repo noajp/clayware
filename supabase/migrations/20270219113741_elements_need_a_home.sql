@@ -42,6 +42,8 @@ begin
     raise notice 'elements_need_a_home skipped: base schema not present'; return;
   end if;
   set local lock_timeout = '5s';
+  -- A write still open when the rows are counted would leave one behind.
+  lock table public.elements, public.element_objects in share row exclusive mode;
 
   select count(*) into v_count from public.elements e
    where e.object_id is null and e.owner_id is null
