@@ -62,7 +62,7 @@ export const LOOKS: Look[] = [
     id: "editorial",
     get name() { return tx("オレンジ・エディトリアル", "Orange Editorial"); },
     source: "official",
-    get tags() { return [tx("戦略", "Portfolio"), tx("硬め", "Formal")]; },
+    get tags() { return [tx("戦略", "Strategy"), tx("硬め", "Formal")]; },
     tokens: {
       ground: { bg: "#ECEDEF", ink: "#232323", sub: "#5E6066", line: "#D2D4D8", dark: false },
       type: { display: SANS, weight: 600, body: JP, tracking: "-0.01em" },

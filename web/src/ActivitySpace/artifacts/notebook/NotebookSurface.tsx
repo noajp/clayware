@@ -31,7 +31,6 @@ import { NavNoteIcon } from '@/Frame/sidebar/NavIcons';
 import { PageView } from '@/ActivitySpace/artifacts/notebook/PageView';
 import { ObjectDraftDialog } from '@/ActivitySpace/artifacts/notebook/ObjectDraftDialog';
 import { summarizeNoteContent } from '@/hooks/noteSummary';
-import { useSustainmentDomains } from '@/hooks/useSustainmentDomains';
 import { draftObjectFromBrief, type ObjectDraft, type ObjectDraftElement } from '@/hooks/objectDraft';
 import type { Brief } from '@/types/notes';
 
@@ -45,14 +44,12 @@ interface NotebookSurfaceProps {
   onRefresh?: () => void;
   pendingNewNote?: number;
   onNewNoteHandled?: () => void;
-  activeDomainId?: string | null;
 }
 
 // Keep per-tab notebook state and draft cache across activity switches.
-export function NotebookSurface({ visible, navigation, onNavigate, onViewChange, onRefresh, pendingNewNote, onNewNoteHandled, activeDomainId }: NotebookSurfaceProps) {
+export function NotebookSurface({ visible, navigation, onNavigate, onViewChange, onRefresh, pendingNewNote, onNewNoteHandled }: NotebookSurfaceProps) {
   const { t } = useI18n();
   const { nodes, createNode, deleteNode, renameNode, setLinkedObject } = useNotes();
-  const { data: spaceHomes } = useSustainmentDomains();
   // Note selection lives in navigation state so the Folder sidebar (in
   // AppSidebar), the middle FilesPane, and the PageView here all stay in
   // lock-step without a separate local store.
@@ -188,9 +185,7 @@ export function NotebookSurface({ visible, navigation, onNavigate, onViewChange,
     color?: string;
     elements: ObjectDraftElement[];
   }) => {
-    // Kept in this Space: where the person last was in it, else its first place.
-    const home = spaceHomes.some((d) => d.id === activeDomainId) ? activeDomainId : spaceHomes[0]?.id;
-    const created = await createObjectRow({ name: input.name, description: input.description, color: input.color, domain_id: home ?? activeDomainId ?? null });
+    const created = await createObjectRow({ name: input.name, description: input.description, color: input.color });
     try { await moveObject(created.id, null, 0); } catch (err) { console.error('Failed to move Object to top', err); }
     for (const el of input.elements) {
       try {

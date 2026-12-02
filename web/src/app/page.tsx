@@ -379,8 +379,13 @@ function WorkspaceContent({
   const [tabs, setTabs] = useState<AppTab[]>(() => [initialTab]);
   const [activeTabId, setActiveTabId] = useState(initialTab.id);
 
+  // A screen that came to rest naming nothing is the Vision's page from here
+  // on, so leaving it is remembered as leaving that.
+  if (tabs.some((tab) => shownView(tab.activeView, tab.navigation) !== tab.activeView)) {
+    setTabs(tabs.map((tab) => ({ ...tab, activeView: shownView(tab.activeView, tab.navigation) })));
+  }
   const storedTab = tabs.find(t => t.id === activeTabId) ?? tabs[0];
-  const activeTab: AppTab = { ...storedTab, activeView: shownView(storedTab.activeView, storedTab.navigation) };
+  const activeTab = storedTab;
 
   // Per-tab updaters — operate on the tab id that's passed in, not whichever
   // tab happens to be active. Each tab's MainContent gets a stable handler
@@ -986,7 +991,7 @@ function WorkspaceContent({
                   >
                     <MainContent
                       onOpenSettings={handleOpenSettings}
-                      activeActivity={shownView(tab.activeView, tab.navigation)}
+                      activeActivity={tab.activeView}
                       navigation={tab.navigation}
                       onNavigate={(nav) => updateTabNavigation(tab.id, nav)}
                       onViewChange={(view) => updateTab(tab.id, { activeView: view })}
@@ -1014,7 +1019,7 @@ function WorkspaceContent({
       </div>
 
       {/* Global ⌘K command palette */}
-      <CommandPalette returnTo={{ view: activeTab.activeView, objectId: activeTab.navigation.objectId ?? null, objectDomainId: activeTab.navigation.objectDomainId ?? null, domainId: activeDomainId || null }} onNavigate={setActiveNavigation} onViewChange={setActiveView} onOpenItem={openItem} onNewTab={handleNewTab} onOpenSettings={handleOpenSettings} canGoBack={canGoBack} onGoBack={goBack} canGoForward={canGoForward} onGoForward={goForward} />
+      <CommandPalette returnTo={{ view: activeTab.activeView, objectId: activeTab.navigation.objectId ?? null, objectDomainId: activeTab.navigation.objectDomainId ?? null, domainId: activeDomainId || null, strategyId: activeTab.navigation.strategyId ?? null, visionId: activeTab.navigation.visionId ?? null }} onNavigate={setActiveNavigation} onViewChange={setActiveView} onOpenItem={openItem} onNewTab={handleNewTab} onOpenSettings={handleOpenSettings} canGoBack={canGoBack} onGoBack={goBack} canGoForward={canGoForward} onGoForward={goForward} />
       <DiscoverModal open={discoverOpen} onOpenChange={setDiscoverOpen} />
 
       {/* Global C → quick-add Element popup. Context Object = the one open in

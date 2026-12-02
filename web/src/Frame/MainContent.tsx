@@ -75,7 +75,6 @@ export function MainContent({ activeActivity, navigation, onNavigate, onViewChan
             onRefresh={onRefresh}
             pendingNewNote={pendingNewNote}
             onNewNoteHandled={onNewNoteHandled}
-            activeDomainId={activeDomainId}
           />}
 
 
@@ -109,7 +108,7 @@ export function MainContent({ activeActivity, navigation, onNavigate, onViewChan
           {activeActivity === 'vision' && (
             <div className="flex-1 overflow-hidden bg-card">
               <VisionView visionId={navigation.visionId ?? null}
-                onOpenPortfolio={(id, visionId) => { onNavigate({ strategyId: id, visionId }); onViewChange?.('strategy'); }}
+                onOpenPortfolio={(id, visionId) => { if (onOpenHere) onOpenHere('strategy', { strategyId: id, visionId }); else { onNavigate({ strategyId: id, visionId }); onViewChange?.('strategy'); } }}
                 onAddPortfolio={(visionId) => onNavigate({ visionId, strategyCreate: true })} />
             </div>
           )}
@@ -136,18 +135,24 @@ export function MainContent({ activeActivity, navigation, onNavigate, onViewChan
                 onRefresh={onRefresh}
                 onOpenObject={(objectId) => { onViewChange?.('objects'); onNavigate({ objectId }); }}
                 onOpenPortfolio={(strategyId) => { onNavigate({ strategyId }); onViewChange?.('strategy'); }}
-                onBack={() => {
-                  // Back puts the Object and the screen open before ⌘K back.
+                onBack={(objectId) => {
+                  // Back puts the screen open before ⌘K back; opened from a
+                  // link, it goes to the Element's Object.
                   const back = navigation.elementReturn;
                   onNavigate({ elementId: null, elementReturn: null });
-                  if (!back) return;
+                  if (!back || back.view === 'domain-elements') {
+                    onViewChange?.(objectId ? 'objects' : 'vision');
+                    if (objectId) onNavigate({ objectId });
+                    return;
+                  }
+                  onNavigate({ strategyId: back.strategyId ?? null, visionId: back.visionId ?? null });
                   if (back.objectId && back.objectDomainId) {
                     onNavigate({ objectId: back.objectId, objectDomainId: back.objectDomainId });
                   } else {
                     if (back.domainId && back.domainId !== activeDomainId) setActiveDomainId(back.domainId);
                     onNavigate({ objectId: back.objectId });
                   }
-                  if (back.view !== 'domain-elements') onViewChange?.(back.view);
+                  onViewChange?.(back.view);
                 }}
               />
             </div>
@@ -215,7 +220,7 @@ export function MainContent({ activeActivity, navigation, onNavigate, onViewChan
               onClose={() => onNavigate({ strategyCreate: null })}
               onCreated={(id) => {
                 onNavigate({ strategyCreate: null });
-                if (onOpenHere) onOpenHere('strategy', { strategyId: id });
+                if (onOpenHere) onOpenHere('strategy', { strategyId: id, strategyCreate: null });
                 else { onNavigate({ strategyId: id }); onViewChange?.('strategy'); }
               }} />
           )}

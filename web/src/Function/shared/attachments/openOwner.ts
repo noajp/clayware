@@ -33,9 +33,10 @@ export async function openFoundFile(f: FoundFile): Promise<void> {
 /** Opens what a file is attached to, where it lives in Clayware: an Element's
  *  file opens that Element's page (through its Object's). */
 export function openAttachmentOwner(f: FileOwnerRef): void {
-  if (f.element_id) {
+  if (f.element_id && !f.element_object_id) openInApp('domain-elements', { elementId: f.element_id });
+  else if (f.element_id) {
     requestElementDetail(f.element_id);
-    openInApp('objects', { objectId: f.element_object_id ?? null, objectDomainId: f.domain_id ?? undefined });
+    openInApp('objects', { objectId: f.element_object_id, objectDomainId: f.domain_id ?? undefined });
   }
   else if (f.object_id) openInApp('objects', { objectId: f.object_id, objectDomainId: f.domain_id ?? undefined });
   else if (f.strategy_id) openInApp('strategy', { strategyId: f.strategy_id });

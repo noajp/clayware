@@ -7,13 +7,13 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { QuickAddElementPopup, type NewElementInput } from '@/ActivitySpace/execution/element/QuickAddElementPopup';
 import {
   fetchAllWorkers,
-  useDomains,
   useElementTemplates,
   type Worker,
 } from '@/hooks/useSupabase';
 import { createQuickAddElements, toQuickAddTemplates } from '@/Function/shared/element/quickAdd';
 import { useAuthContext } from '@/providers/AuthProvider';
 import { getQueryClient } from '@/lib/queryClient';
+import { useSpaceTypes } from '@/hooks/useSpaceTypes';
 import { useI18n } from '@/Function/i18n/I18nProvider';
 import { parseDateOnly } from '@/Function/shared/dateUtils';
 
@@ -85,7 +85,6 @@ export function QuickAddElementLauncher({
   // Status handed in by the opener (a Board column's "+").
   const [presetStatus, setPresetStatus] = useState<ElementStatus | null>(null);
   const [workers, setWorkers] = useState<Worker[]>([]);
-  const { data: domains } = useDomains();
 
   const objectIds = useMemo(
     () => new Set((explorerData?.objects ?? []).map((o) => o.id)),
@@ -142,11 +141,8 @@ export function QuickAddElementLauncher({
       .catch((e) => console.error('Failed to load workers for Element popup', e));
   }, [open, activeDomainId]);
 
-  // Domain-shared Element types for the Type pill.
-  const elementTypes = useMemo<string[]>(
-    () => (activeDomainId ? domains.find((d) => d.id === activeDomainId)?.element_types ?? [] : []),
-    [domains, activeDomainId],
-  );
+  // The Space's Element types for the Type pill.
+  const { elementTypes } = useSpaceTypes();
 
   // Known labels — distinct values across the Domain's Elements (same
   // derivation as the list surfaces).
@@ -162,9 +158,9 @@ export function QuickAddElementLauncher({
     return Array.from(s).sort();
   }, [explorerData]);
 
-  // The Domain's saved templates, so C and ⌘K offer the same Template pill
+  // The Space's saved templates, so C and ⌘K offer the same Template pill
   // as an Object's own quick-add.
-  const { templates: elementTemplates } = useElementTemplates(activeDomainId || null);
+  const { templates: elementTemplates } = useElementTemplates();
   const quickAddTemplates = useMemo(
     () => toQuickAddTemplates(elementTemplates, workers),
     [elementTemplates, workers],

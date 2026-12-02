@@ -1,32 +1,42 @@
 'use client';
 
 import { useMemo } from 'react';
-import { addDomainElementType, addDomainObjectType, removeDomainElementType } from '@/hooks/useSupabase';
-import { useVisibleDomains } from '@/hooks/useVisibleDomains';
+import { addDomainElementType, addDomainObjectType, removeDomainElementType, useManagedDomainIds, useDomains } from '@/hooks/domainData';
+import { useSustainmentDomains } from '@/hooks/useSustainmentDomains';
+import { byDomainOrder, mergeTypes, settingsErrorMessage, writeEach } from '@/Function/settings/spaceCatalog';
+import { useActiveSpaceId } from '@/Function/space/activeSpaceStore';
 
-const union = (lists: readonly (readonly string[] | null | undefined)[]) => [...new Set(lists.flatMap((l) => l ?? []))];
-
-/** Run one write in each place the types are kept; what the viewer may not
- *  change in one place is not a failure while another took it. */
-async function inEach(ids: readonly string[], write: (id: string) => Promise<unknown>): Promise<void> {
-  const results = await Promise.allSettled(ids.map(write));
-  const refused = results.find((r): r is PromiseRejectedResult => r.status === 'rejected');
-  if (refused && !results.some((r) => r.status === 'fulfilled')) throw refused.reason;
+/** The rows the Space's types are read from: all of it the viewer can see, or
+ *  the parts of it a guest was let into. */
+export function useSpaceTypeRows() {
+  const spaceId = useActiveSpaceId();
+  const { data, refetch } = useSustainmentDomains();
+  const { guestDomains } = useDomains();
+  const rows = useMemo(() => [...(data.length ? data : guestDomains.filter((d) => d.activity_space_id === spaceId))].sort(byDomainOrder), [data, guestDomains, spaceId]);
+  const ids = useMemo(() => rows.map((d) => d.id), [rows]);
+  return { rows, ids, refetch };
 }
 
-/** The Space's Element and Object types, and adding to or taking from them. */
+/** The Space's Element and Object types, and adding to or taking from them:
+ *  written in every place the viewer may, refused when there is none. */
 export function useSpaceTypes() {
-  const { domains, refetch } = useVisibleDomains();
+  const { rows, ids, refetch } = useSpaceTypeRows();
+  const { managed } = useManagedDomainIds(ids);
   return useMemo(() => {
-    const ids = domains.map((d) => d.id);
+    const inEach = async (write: (id: string) => Promise<unknown>) => {
+      const result = await writeEach(ids.filter((id) => managed.has(id)), write);
+      await refetch();
+      if (result.saved.length === 0) throw result.error ?? new Error(settingsErrorMessage({ code: '42501' }));
+    };
     return {
-      elementTypes: union(domains.map((d) => d.element_types)),
-      objectTypes: union(domains.map((d) => d.object_types)),
-      addElementType: async (name: string) => { await inEach(ids, (id) => addDomainElementType(id, name)); await refetch(); },
-      removeElementType: async (name: string) => { await inEach(ids, (id) => removeDomainElementType(id, name)); await refetch(); },
-      addObjectType: async (name: string) => { await inEach(ids, (id) => addDomainObjectType(id, name)); await refetch(); },
+      elementTypes: mergeTypes(rows, 'element').map((type) => type.name),
+      objectTypes: mergeTypes(rows, 'object').map((type) => type.name),
+      canAdd: ids.some((id) => managed.has(id)),
+      addElementType: (name: string) => inEach((id) => addDomainElementType(id, name)),
+      removeElementType: (name: string) => inEach((id) => removeDomainElementType(id, name)),
+      addObjectType: (name: string) => inEach((id) => addDomainObjectType(id, name)),
     };
   // `refetch` is made anew each render.
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [domains]);
+  }, [rows, ids, managed]);
 }

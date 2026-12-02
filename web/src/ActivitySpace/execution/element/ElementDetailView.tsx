@@ -47,7 +47,6 @@ import {
   notifyAboutElement,
   useAgentRun,
   useDomains,
-  addDomainElementType,
   fetchObjectLabels,
   setDomainLabelColor,
   toggleReaction,
@@ -91,6 +90,7 @@ import { DetailPage, PageSection, PageTitleField } from '@/Function/shared/PageH
 import { ArtifactsSection } from '@/ActivitySpace/strategy/ArtifactsSection';
 import { SectionMenuItems } from '@/Function/shared/sectionVisibility';
 import { DescriptionEditor } from '@/Function/shared/DescriptionEditor';
+import { useSpaceTypes } from '@/hooks/useSpaceTypes';
 import { useI18n } from '@/Function/i18n/I18nProvider';
 import { StatusPicker } from '@/Function/shared/StatusPicker';
 import { CodeChangesSection } from '@/ActivitySpace/execution/codeChanges/CodeChangesSection';
@@ -284,13 +284,10 @@ function ElementDetailBody({
   // Which list the panel was opened from doesn't matter. Cached per Element.
   const { customColumns, reload: reloadCustomColumns } = useElementCustomColumns(element.id, element.object_id);
 
-  // Domain-shared Element types — the option list for the required `type`.
-  const { data: domains, refetch: refetchDomains } = useDomains();
+  // The Space's Element types — the option list for the required `type`.
+  const { elementTypes, addElementType } = useSpaceTypes();
+  const { data: domains } = useDomains();
   const [domainId] = useState<string | null>(() => getActiveDomainId());
-  const elementTypes = useMemo(
-    () => domains.find((d) => d.id === domainId)?.element_types ?? [],
-    [domains, domainId],
-  );
   // Feed the Domain's Label colour catalogue into the shared store so chips +
   // pickers render the picked colours.
   useEffect(() => {
@@ -306,10 +303,8 @@ function ElementDetailBody({
   };
 
   const handleCreateType = async (name: string) => {
-    if (!domainId) return;
     try {
-      await addDomainElementType(domainId, name);
-      await refetchDomains();
+      await addElementType(name);
     } catch (e) { noticeElementSaveFailed(e); }
   };
 

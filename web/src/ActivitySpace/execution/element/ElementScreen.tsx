@@ -11,8 +11,8 @@ import { ElementDetailView } from './ElementDetailView';
  *  live; the read by id covers one that is not in them. */
 export function ElementScreen({ elementId, onBack, onOpenObject, onOpenPortfolio, onRefresh }: {
   elementId: string;
-  /** Back to where it was opened from. */
-  onBack: () => void;
+  /** Back to where it was opened from; its Object, where it has one. */
+  onBack: (objectId: string | null) => void;
   onOpenObject: (objectId: string) => void;
   onOpenPortfolio: (strategyId: string) => void;
   onRefresh?: () => void;
@@ -29,18 +29,19 @@ export function ElementScreen({ elementId, onBack, onOpenObject, onOpenPortfolio
     return (
       <div className="flex flex-1 flex-col items-center justify-center gap-3 text-[13px] text-muted-foreground" role="status">
         <p>{t(query.isPending || query.isFetching ? 'Opening…' : 'This Element is no longer available.')}</p>
-        {!query.isPending && <Button variant="ghost" onClick={onBack}>{t('Back')}</Button>}
+        {!query.isPending && <Button variant="ghost" onClick={() => onBack(null)}>{t('Back')}</Button>}
       </div>
     );
   }
+  const back = () => onBack(element.object_id ?? element.objects?.[0]?.id ?? null);
   const home = element.object_id ? objects.find((o) => o.id === element.object_id) : undefined;
   return (
     <ElementDetailView
       key={element.id}
       element={element}
       objectPath={home ? [{ id: home.id, name: home.name }] : element.objects ?? []}
-      onBack={onBack}
-      onNavigateRoot={onBack}
+      onBack={back}
+      onNavigateRoot={back}
       onRefresh={() => { void query.refetch(); onRefresh?.(); }}
       onNavigateObject={onOpenObject}
       onOpenStrategy={onOpenPortfolio}

@@ -127,7 +127,9 @@ export async function addDomainElementType(domainId: string, name: string): Prom
   const { error: updateErr } = await supabase
     .from('domains')
     .update({ element_types: next, updated_at: new Date().toISOString() })
-    .eq('id', domainId);
+    .eq('id', domainId)
+    .select('id')
+    .single();
   if (updateErr) throw updateErr;
 
   void invalidateDomains();
@@ -191,7 +193,9 @@ export async function removeDomainElementType(domainId: string, name: string): P
   const { error: updateErr } = await supabase
     .from('domains')
     .update({ element_types: next, updated_at: new Date().toISOString() })
-    .eq('id', domainId);
+    .eq('id', domainId)
+    .select('id')
+    .single();
   if (updateErr) throw updateErr;
 
   void invalidateDomains();

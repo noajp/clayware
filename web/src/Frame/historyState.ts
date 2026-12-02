@@ -99,9 +99,13 @@ export function recordNavigation(
     return stack.slice(0, -1);
   }
   if (top && routeKeyOf(top) === beforeKey) return [...stack];
-  // A screen that names nothing to show is a step between two, not a place.
+  // A view set a moment before what it shows: a step between two, not a place
+  // (one that comes to rest so is stored as the Vision's page).
   if (shownView(before.view, before.navigation) !== before.view) return [...stack];
-  const next = [...stack, before];
+  // A request riding on the navigation is not asked again on the way back.
+  const { strategyCreate: _once, ...navigation } = before.navigation;
+  void _once;
+  const next = [...stack, { ...before, navigation }];
   return next.length > MAX_BACK_ENTRIES ? next.slice(next.length - MAX_BACK_ENTRIES) : next;
 }
 

@@ -344,6 +344,7 @@ export function AppSidebar({
               return;
             }
             if (f.domainId) setActiveDomainId(f.domainId);
+            if (f.kind === 'element' && !f.objectId) { if (onOpenItem) onOpenItem('domain-elements', { elementId: f.id }); else onOpen('domain-elements', { elementId: f.id }); return; }
             if (f.kind === 'element') requestElementDetail(f.id); else requestObjectPage();
             const nav = { objectId: f.objectId, objectDomainId: f.domainId ?? undefined };
             if (onOpenItem) onOpenItem('objects', nav);

@@ -66,6 +66,12 @@ describe('recording where the person has been', () => {
     expect(recordNavigation(stack, detail, screen('strategy', { strategyId: null, visionId: 'v1' }))).toEqual([screen('inbox')]);
   });
 
+  it('does not ask again for a Portfolio on the way back', () => {
+    const before = screen('vision', { visionId: 'v1', strategyCreate: true });
+    const stack = recordNavigation([], before, screen('strategy', { strategyId: 's1' }));
+    expect(stack[0].navigation.strategyCreate).toBeUndefined();
+  });
+
   it('never records a screen left before it named anything', () => {
     const inbox = screen('inbox');
     const step = screen('objects');

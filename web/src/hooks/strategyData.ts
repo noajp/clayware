@@ -333,8 +333,11 @@ export async function placeStrategy(
       .map((sid, i) => ({ sid, i }))
       .filter(({ sid, i }) => currentOrder.get(sid) !== i);
     for (const { sid, i } of writes) {
-      const { error } = await supabase.from('strategies').update({ order_index: i }).eq('id', sid);
+      // A refused write matches no row instead of failing. Siblings someone else
+      // made keep their place; the one moved must be the mover's.
+      const { data, error } = await supabase.from('strategies').update({ order_index: i }).eq('id', sid).select('id');
       if (error) throw error;
+      if (sid === id && !data?.length) throw new Error('refused');
     }
   } finally {
     invalidateStrategies();

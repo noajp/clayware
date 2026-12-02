@@ -128,14 +128,15 @@ export function ActivityList({ open, domainIds, onOpenVision, onOpenPortfolio, o
   };
 
   // The row being dragged, and where it would land.
-  const [dragged, setDragged] = useState<{ key: string; visionId: string | null } | null>(null);
+  const [dragged, setDragged] = useState<{ key: string; group: string | null } | null>(null);
   const [drop, setDrop] = useState<{ key: string; place: InitiativeDropPlace } | null>(null);
   const dropOn = async (to: Branch, place: InitiativeDropPlace) => {
     const from = dragged;
     setDragged(null); setDrop(null);
     if (!from) return;
-    // The same level the tree draws: this Vision's Portfolios.
-    const level = portfolios.filter((p) => (p.vision_id ?? null) === from.visionId);
+    // The same tree the rows draw: one Vision's Portfolios, or those whose Vision is not here.
+    const here = new Set(visions.map((v) => v.id));
+    const level = portfolios.filter((p) => (p.vision_id && here.has(p.vision_id) ? p.vision_id : null) === from.group);
     const plan = planInitiativeDrop(buildInitiativeTree(level), from.key, to.key, place);
     if (!plan) return;
     if (place === 'inside') toggle(portfolioRowKey(to.key), true);
@@ -147,15 +148,14 @@ export function ActivityList({ open, domainIds, onOpenVision, onOpenPortfolio, o
       void appDialog.alert(t('Could not move the Portfolio — only its owner can'));
     }
   };
-  const dragProps = (b: Branch) => {
-    const visionId = b.portfolio.vision_id ?? null;
+  const dragProps = (b: Branch, group: string | null) => {
     const over = drop?.key === b.key && dragged ? drop.place : null;
     return {
       draggable: true,
-      onDragStart: (e: React.DragEvent) => { setDragged({ key: b.key, visionId }); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', b.portfolio.id); },
+      onDragStart: (e: React.DragEvent) => { setDragged({ key: b.key, group }); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', b.portfolio.id); },
       onDragEnd: () => { setDragged(null); setDrop(null); },
       onDragOver: (e: React.DragEvent) => {
-        if (!dragged || dragged.visionId !== visionId) return;
+        if (!dragged || dragged.group !== group) return;
         e.preventDefault();
         e.dataTransfer.dropEffect = 'move';
         const place = dropPlaceAt(e.clientY, e.currentTarget.getBoundingClientRect());
@@ -168,18 +168,18 @@ export function ActivityList({ open, domainIds, onOpenVision, onOpenPortfolio, o
     };
   };
 
-  const portfolioRow = (b: Branch, depth: number): ReactNode => {
+  const portfolioRow = (b: Branch, depth: number, group: string | null): ReactNode => {
     const key = portfolioRowKey(b.key);
     const has = b.children.length > 0 || b.objects.length > 0;
     const expanded = has && isOpen(key, false);
     const p = b.portfolio;
     return (
       <div key={key}>
-        <SidebarRow {...dragProps(b)} size="sm" active={litKey === key} icon={<ItemIcon icon={p.icon} size={15} fallback={<NavStrategyIcon size={15} />} />}
+        <SidebarRow {...dragProps(b, group)} size="sm" active={litKey === key} icon={<ItemIcon icon={p.icon} size={15} fallback={<NavStrategyIcon size={15} />} />}
           label={p.name} title={p.name} onClick={() => pick(key, () => onOpenPortfolio(p.id, p.vision_id ?? null))}
           actions={foldButton(key, p.name, expanded, has)} />
         {expanded && <Nested indent={depth < MAX_INDENT_DEPTH}>
-          {b.children.map((c) => portfolioRow(c, depth + 1))}
+          {b.children.map((c) => portfolioRow(c, depth + 1, group))}
           {b.objects.map((o) => objectRow(o, b))}
         </Nested>}
       </div>
@@ -203,11 +203,11 @@ export function ActivityList({ open, domainIds, onOpenVision, onOpenPortfolio, o
                   <VisionMenu vision={vision} role={roles.get(vision.id)} />
                   {foldButton(key, vision.name, expanded, has)}
                 </>} />
-              {expanded && <Nested indent>{held.map((b) => portfolioRow(b, 1))}</Nested>}
+              {expanded && <Nested indent>{held.map((b) => portfolioRow(b, 1, vision.id))}</Nested>}
             </div>
           );
         })}
-        {tree.loose.map((b) => portfolioRow(b, 1))}
+        {tree.loose.map((b) => portfolioRow(b, 1, null))}
         {failed && (
           <p role="alert" className="px-2 py-1 text-[12px] text-[var(--status-danger)]">{t('Could not load. Reload the page to try again.')}</p>
         )}

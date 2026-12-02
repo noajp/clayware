@@ -14,10 +14,13 @@ export function mergeNavigation(
   return next;
 }
 
+/** Settings and the Clay screen are gone to and come back from. */
+const DETOURS = new Set(['domain-elements', 'settings', 'ai']);
+
 /** An Element opened by id shows on its own screen only; leaving it for any
- * other forgets it. */
+ * other forgets it, except for a detour that returns to it. */
 export function navigationForView(navigation: NavigationState, view: string): NavigationState {
-  if (view === 'domain-elements' || (!navigation.elementId && !navigation.elementReturn)) return navigation;
+  if (DETOURS.has(view) || (!navigation.elementId && !navigation.elementReturn)) return navigation;
   return { ...navigation, elementId: null, elementReturn: null };
 }
 

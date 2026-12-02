@@ -1,6 +1,7 @@
 -- The built-in harnesses say Portfolio, the name the product gives it. Copies
 -- Spaces took of the default one are renamed while they still carry that
--- exact name; a name a Space chose itself, and its text, are left alone.
+-- exact name; a name a Space chose itself is left alone. Their text is updated
+-- by whoever installed them: the entry's version goes up.
 --
 -- Guarded: preview branches replay this on an empty database.
 
@@ -12,6 +13,7 @@ begin
       set name = replace(name, 'Strategy', 'Portfolio'),
           description = replace(description, 'Strategy', 'Portfolio'),
           body = replace(body, 'Strategy', 'Portfolio'),
+          version = version + 1,
           updated_at = now()
       where id in ('def.strategy-default', 'def.collect-candidates', 'def.compare-report', 'def.competitor-research')
         and (name like '%Strategy%' or description like '%Strategy%' or body like '%Strategy%')

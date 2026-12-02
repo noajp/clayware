@@ -63,16 +63,25 @@ async function suggestPrefixForDomains(name: string, domainIds: string[]): Promi
 }
 
 /** Where the database files a new Object of the open Space: the first place
- *  there the viewer can see, made when the Space has none yet. */
+ *  there the viewer may make one, those everyone sees before private ones;
+ *  made when the Space has none yet. */
 async function spaceHomeDomain(): Promise<string> {
   const spaceId = getActiveSpaceId();
   if (!spaceId) throw new Error(translate(DOMAIN_REQUIRED));
-  const { data, error } = await supabase.from('domains').select('id').eq('activity_space_id', spaceId)
-    .order('order_index', { ascending: true, nullsFirst: false }).order('created_at').limit(1);
-  if (error) throw error;
-  if (data?.[0]) return data[0].id;
+  const userId = await getCurrentUserId();
+  const [{ data, error }, { data: viewed, error: rolesError }] = await Promise.all([
+    supabase.from('domains').select('id, privacy').eq('activity_space_id', spaceId)
+      .order('order_index', { ascending: true, nullsFirst: false }).order('created_at'),
+    supabase.from('domain_members').select('domain_id').eq('user_id', userId ?? '').eq('role', 'viewer'),
+  ]);
+  if (error ?? rolesError) throw error ?? rolesError;
+  const readOnly = new Set((viewed ?? []).map((m) => m.domain_id));
+  const open = (data ?? []).filter((d) => !readOnly.has(d.id));
+  const home = open.find((d) => d.privacy !== 'private') ?? open[0];
+  if (home) return home.id;
+  if (data?.length) throw new Error(translate(CREATE_REFUSED));
   const { createDomain } = await import('./domainData');
-  const made = await createDomain({ name: 'Home', privacy: 'workspace', user_id: await getCurrentUserId() ?? '', activity_space_id: spaceId });
+  const made = await createDomain({ name: 'Home', privacy: 'workspace', user_id: userId ?? '', activity_space_id: spaceId });
   return made.id;
 }
 

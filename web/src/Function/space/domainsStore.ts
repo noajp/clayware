@@ -1,6 +1,5 @@
 'use client';
 
-import { useSyncExternalStore } from 'react';
 
 const ACTIVE_KEY = 'clayware:active-domain';
 export const ACTIVE_DOMAIN_CHANGE_EVENT = 'clayware:active-domain-change';
@@ -34,14 +33,4 @@ export function getActiveDomainId(): string | null {
 export function setActiveDomainId(id: string) {
   localStorage.setItem(ACTIVE_KEY, id);
   window.dispatchEvent(new CustomEvent(ACTIVE_DOMAIN_CHANGE_EVENT, { detail: id }));
-}
-
-function subscribeActiveDomain(onChange: () => void) {
-  window.addEventListener(ACTIVE_DOMAIN_CHANGE_EVENT, onChange);
-  return () => window.removeEventListener(ACTIVE_DOMAIN_CHANGE_EVENT, onChange);
-}
-
-/** The active Domain for a surface that has none of its own (My Elements). */
-export function useActiveDomainId(): string | null {
-  return useSyncExternalStore(subscribeActiveDomain, getActiveDomainId, () => null);
 }

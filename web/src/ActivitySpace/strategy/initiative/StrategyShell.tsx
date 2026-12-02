@@ -32,7 +32,6 @@ import { MenuShell } from '@/Function/shared/menu';
 import { isCancelKey, isCommitEnter, useEscapeLayer } from '@/Function/shared/keyboard';
 import { ConfirmDialog } from '@/Function/shared/ConfirmDialog';
 import {
-  addDomainObjectType,
   addStrategyChild,
   createObject,
   createStrategy,
@@ -67,8 +66,8 @@ import { ProgressBelt } from '@/Function/shared/ProgressBelt';
 import { useAuthContext } from '@/providers/AuthProvider';
 import { canEditInitiative } from '@/Function/strategy/initiativeAccess';
 import { useSpaceRole } from '@/Function/space/data';
-import { canEditObject, canManageDomainTypes } from '@/ActivitySpace/execution/object/objectAccess';
-import { useMyDomainRoles, useMyObjectMemberships } from '@/hooks/useMyMemberships';
+import { canEditObject } from '@/ActivitySpace/execution/object/objectAccess';
+import { useMyObjectMemberships } from '@/hooks/useMyMemberships';
 import { useVisibleDomains } from '@/hooks/useVisibleDomains';
 import { objectInSpace } from '@/Function/space/objectInSpace';
 import {
@@ -91,6 +90,7 @@ import { useSectionItems } from '@/Function/shared/sectionVisibility';
 import { ArtifactsSection } from '../ArtifactsSection';
 import { PortfolioRow, useWorkersByUser } from '../PortfolioRow';
 import { completionOf } from '@/Function/shared/completion';
+import { useSpaceTypes } from '@/hooks/useSpaceTypes';
 import { useI18n } from '@/Function/i18n/I18nProvider';
 import { useActiveSpaceId } from '@/Function/space/activeSpaceStore';
 import { descendantObjects, siblingOrder } from './initiativeTree';
@@ -314,10 +314,9 @@ function StrategyDetailView({
   const canEdit = canEditInitiative(userId, strategy.created_by, ownsItsSpace);
   const [look, changeLook] = useItemLook({ icon: strategy.icon, color: strategy.color },
     async (next) => { await updateStrategy(strategy.id, next); onSaved(); });
-  // The Object rows write to objects / domains, which answer to Object
-  // membership and Domain role — not to who owns the Portfolio.
+  // The Object rows write to objects, which answer to Object membership — not
+  // to who owns the Portfolio.
   const { data: myObjects } = useMyObjectMemberships(userId);
-  const { data: myDomainRoles } = useMyDomainRoles(userId);
   const [saveError, setSaveError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -348,7 +347,7 @@ function StrategyDetailView({
     setLiveDescription(strategy.description ?? '');
   }
 
-  const { domains, refetch: refetchDomains } = useVisibleDomains();
+  const { objectTypes, addObjectType, canAdd: canAddType } = useSpaceTypes();
   const { objects: allObjects, refetch: refetchObjects } = useAllObjects();
 
   // A Portfolio's Elements are the union of its Objects' Elements. That one
@@ -595,14 +594,12 @@ function StrategyDetailView({
     }
   };
 
-  const handleAddType = async (domainId: string, typeName: string) => {
+  const handleAddType = async (typeName: string) => {
     try {
-      await addDomainObjectType(domainId, typeName);
+      await addObjectType(typeName);
       setSaveError(null);
-      await refetchDomains();
     } catch (e) {
       console.error('Failed to add Object type:', e);
-      await refetchDomains();
       setSaveError(t("Could not add the Type — only an owner or admin can"));
     }
   };
@@ -987,10 +984,9 @@ function StrategyDetailView({
                   {Array.from(selectedIds).map((id) => {
                     const obj = allObjects.find((o) => o.id === id);
                     if (!obj) return null;
-                    const domain = obj.domain_id ? domains.find((d) => d.id === obj.domain_id) : undefined;
                     const progress = completionOf(obj.elements ?? []).pct;
                     const editable = canEditObject(myObjects, obj.id);
-                    const canTypes = editable && canManageDomainTypes(myDomainRoles, obj.domain_id);
+                    const canTypes = editable && canAddType;
                     const why = editable ? undefined : t('Only members of this Object can change it');
                     return (
                       <div
@@ -1011,9 +1007,9 @@ function StrategyDetailView({
                         {shows('type') && <div className="w-20 shrink-0 max-md:hidden" title={why} onClick={(e) => e.stopPropagation()}>
                           <TypeCell
                             value={obj.type ?? null}
-                            types={domain?.object_types ?? []}
+                            types={objectTypes}
                             onChange={editable ? (type) => handleObjectUpdate(obj.id, { type }) : undefined}
-                            onAddType={canTypes && obj.domain_id ? (name) => handleAddType(obj.domain_id as string, name) : undefined}
+                            onAddType={canTypes ? handleAddType : undefined}
                           />
                         </div>}
                         {shows('due') && <div className="w-24 shrink-0 max-md:hidden" title={why} onClick={(e) => e.stopPropagation()}>

@@ -41,6 +41,7 @@ import { Calendar as DateCalendar } from '@/ui/calendar';
 import { getCachedWeekStartsOn, usePreference } from '@/Function/settings/preferencesStore';
 import type { WidgetHost } from '../types';
 import { completionOf, isOpenStatus } from '@/Function/shared/completion';
+import { useSpaceTypes } from '@/hooks/useSpaceTypes';
 import { useI18n } from '@/Function/i18n/I18nProvider';
 import { parseDateOnly, toDateOnlyString, isOverdue } from '@/Function/shared/dateUtils';
 import { useModelKeyCheck } from '@/Function/team/useModelKeyCheck';
@@ -84,12 +85,10 @@ export function ObjectPropertiesWidget({ host }: { host: WidgetHost }) {
     ? allStrategies.filter((s) => s.objectIds.includes(object.id))
     : [];
 
-  // The Object-type catalogue is kept where the Object is filed
-  // (domains.object_types), so the Type picker offers the same vocabulary the
-  // Object list uses for its Type column.
+  // The Type picker offers the Space's Object types.
   const primaryDomain: Domain | null =
     domains.find((d) => d.id === object?.domain_id) ?? null;
-  const objectTypes: string[] = primaryDomain?.object_types ?? [];
+  const { objectTypes } = useSpaceTypes();
   // The statuses the Object's Space defines; the Object stands in one of them.
   const { rows: statusRows } = useWorkStatuses(primaryDomain?.activity_space_id);
   const nameOf = useStatusName();
