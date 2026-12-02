@@ -27,7 +27,7 @@ describe('Copilot widget and Table boundaries', () => {
     expect(parseBoardKey('home:me')).toEqual({surface:'home',kind:'me',subjectId:null,spaceId:null});
     expect(parseBoardKey(`home:${tableId}`)).toEqual({surface:'home',kind:'me',subjectId:null,spaceId:tableId});
     // The app and Copilot must agree on what each surface's board is about.
-    for (const [surface,kind] of Object.entries(SURFACE_SUBJECT).filter(([s]) => s !== 'domain-overview')) expect(parseBoardKey(`${surface}:${tableId}`).kind).toBe(kind);
+    for (const [surface,kind] of Object.entries(SURFACE_SUBJECT)) expect(parseBoardKey(`${surface}:${tableId}`).kind).toBe(kind);
     for (const key of ['campaign:me','constructor:me',`unknown:${tableId}`,`home:${tableId}:x`,'']) expect(() => parseBoardKey(key)).toThrow('Invalid boardKey');
   });
   it('rejects invalid pagination before querying the database', async () => {
