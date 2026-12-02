@@ -139,7 +139,7 @@ describe('tableData inside a Space', () => {
     return { calls, db: { from: chain, auth: { getUser: () => Promise.resolve({ data: { user: { id: 'u' } }, error: null }) } } };
   }
 
-  it('lists only the Tables placed in the Space’s Domains, Strategies or folders', async () => {
+  it('lists only the Tables placed in the Space’s Domains, Portfolios or folders', async () => {
     const { db, calls } = fake({ domains: [DOMAIN], strategies: ['s1'], folders: [] });
     await runWidgetTool(db as never, 'tableData', { action: 'list', entity: 'table' }, SPACE);
     expect(calls.find((c) => c.relation === 'tables')?.or).toBe(`domain_id.in.(${DOMAIN}),strategy_id.in.(s1),and(domain_id.is.null,strategy_id.is.null,folder_id.is.null,created_by.eq.u)`);

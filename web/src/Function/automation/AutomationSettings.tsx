@@ -17,7 +17,7 @@ import { AutomationsSection } from './AutomationsSection';
 
 // Settings › Automation: the work that runs by itself. The automations, one
 // row each — open one for its Overview and its Flow — and, for each
-// Strategy's AI work, the harness it follows and whether a verified result
+// Portfolio's AI work, the harness it follows and whether a verified result
 // goes on by itself or waits for a person.
 
 /** The harness picker's value for "no harness of its own". */
@@ -72,7 +72,7 @@ export function AutomationSettings({ onOpenElement }: {
   );
 }
 
-/** What each Strategy's AI work does when a run finishes. */
+/** What each Portfolio's AI work does when a run finishes. */
 function StrategyRunSettings() {
   const { t } = useI18n();
   const spaceId = useActiveSpaceId();
@@ -98,14 +98,14 @@ function StrategyRunSettings() {
     <section className="space-y-2">
       <div>
         <h2 className="text-[13px] font-medium text-foreground">{t('When a run finishes')}</h2>
-        <p className="mt-0.5 text-[12px] text-muted-foreground">{t('What each Strategy’s AI work does when a run finishes.')}</p>
+        <p className="mt-0.5 text-[12px] text-muted-foreground">{t('What each Portfolio’s AI work does when a run finishes.')}</p>
       </div>
       {error && <p role="alert" className="text-[12px] text-[var(--status-danger)]">{error}</p>}
       <div className={SETTINGS_ISLAND}>
         {loading ? (
           <p role="status" className="px-4 py-3 text-[13px] text-muted-foreground">{t('Loading…')}</p>
         ) : strategies.length === 0 ? (
-          <p className="px-4 py-3 text-[13px] text-muted-foreground">{t('No Strategies yet.')}</p>
+          <p className="px-4 py-3 text-[13px] text-muted-foreground">{t('No Portfolios yet.')}</p>
         ) : (
           <ul className="divide-y divide-border/50">
             {strategies.map((s) => (

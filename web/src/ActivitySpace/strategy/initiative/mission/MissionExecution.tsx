@@ -34,7 +34,7 @@ import { listenForPlanRequests } from './plannerRequest';
 import { MarkdownLite } from '@/Function/shared/MarkdownLite';
 import { useDefinitions, useRunRounds } from '@/hooks/definitionData';
 
-// The Strategy's Board: its Objects in the Status columns their Elements
+// The Portfolio's Board: its Objects in the Status columns their Elements
 // put them in. While the Planner's draft is open, the board shows actions
 // instead — the written ones and the draft's, dashed, in To Do until the
 // person creates them.
@@ -83,16 +83,16 @@ export function MissionExecutionPanel({ ctx, objects, details, domains, aiWorker
   orientation: BoardOrientation;
   /** The written Elements, by id, as the shared Element card reads them. */
   details: ReadonlyMap<string, ElementWithDetails>;
-  /** The Strategy's Objects, in order. */
+  /** The Portfolio's Objects, in order. */
   objects: FleetObjectRow[];
   /** The Space's Domains — where a new Object can go. */
   domains: { id: string; name: string }[];
   aiWorkers: Worker[];
   /** The Space's people — whom the Planner may give a person's task to. */
   people: Worker[];
-  /** The Strategy's root intent; new objectives hang under it. */
+  /** The Portfolio's root intent; new objectives hang under it. */
   ensureRoot: () => Promise<string>;
-  /** Objects a Strategy under this one holds, by id, with that Strategy. */
+  /** Objects a Portfolio under this one holds, by id, with that Portfolio. */
   via?: ReadonlyMap<string, { id: string; name: string }>;
   /** Open one of the board's Objects (the Domain, when the board knows it). */
   onOpenObject?: (objectId: string, domainId?: string | null) => void;
@@ -101,7 +101,7 @@ export function MissionExecutionPanel({ ctx, objects, details, domains, aiWorker
   const { openCreate } = useWorkspaceActions();
   const [guidance, setGuidance] = useState('');
   const [draft, setDraft] = useState<PlanDraft | null>(null);
-  // How the Planner read the Strategy's files for the current draft.
+  // How the Planner read the Portfolio's files for the current draft.
   const [sources, setSources] = useState<PlannerSource[] | null>(null);
   // The Planner's questions, asked before it plans, and the answers typed.
   const [questions, setQuestions] = useState<{ reason: string; items: PlanQuestion[] } | null>(null);
@@ -173,7 +173,7 @@ export function MissionExecutionPanel({ ctx, objects, details, domains, aiWorker
     void planRef.current({ guidance: g });
   }), [ctx.initiativeId]);
 
-  // The answers become the Strategy's assumptions — what every later run
+  // The answers become the Portfolio's assumptions — what every later run
   // reads — and the Planner plans with them.
   const answerAndPlan = async () => {
     if (!questions) return;
@@ -195,7 +195,7 @@ export function MissionExecutionPanel({ ctx, objects, details, domains, aiWorker
     }
     await plan({ answers: given, noQuestions: true });
     if (unsaved > 0) {
-      setError(t('{n} of your answers could not be saved as assumptions. The Planner used them for this plan; add them again on the Strategy to keep them.', { n: unsaved }));
+      setError(t('{n} of your answers could not be saved as assumptions. The Planner used them for this plan; add them again on the Portfolio to keep them.', { n: unsaved }));
     }
   };
 
@@ -272,7 +272,7 @@ export function MissionExecutionPanel({ ctx, objects, details, domains, aiWorker
   }, [fleet, details, reasonMap]);
 
   // The Object popup's target, built at the press from what this board
-  // already reads: the Strategy's written Elements of the Object, every
+  // already reads: the Portfolio's written Elements of the Object, every
   // written Element as the blocker lookup's upstreams, the mission's
   // edges and runs, and the same waiting map the cards' chips read.
   // The Domain's name is this host's to know, from its Domains list.
@@ -323,7 +323,7 @@ export function MissionExecutionPanel({ ctx, objects, details, domains, aiWorker
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="flex min-h-0 flex-1 flex-col gap-3">
         {/* Work a person can hand to Claude Code, handed over from here.
-            Breaking the Strategy down is the conversation's work — the
+            Breaking the Portfolio down is the conversation's work — the
             Planner's requests land here as the questions and the draft
             below. */}
         {!draft && handable.length > 0 && (
@@ -415,7 +415,7 @@ export function MissionExecutionPanel({ ctx, objects, details, domains, aiWorker
                 </div>
               </div>
             ) : (
-              <p className="text-[12px] text-muted-foreground">{t("Only the Strategy's owner can turn the draft into Elements.")}</p>
+              <p className="text-[12px] text-muted-foreground">{t("Only the Portfolio's owner can turn the draft into Elements.")}</p>
             )}
           </div>
         )}
@@ -423,7 +423,7 @@ export function MissionExecutionPanel({ ctx, objects, details, domains, aiWorker
         {error && <p role="alert" className="text-[12px] text-[var(--status-danger)]">{error}</p>}
         {notice && <p role="status" className="text-[12px] text-muted-foreground">{notice}</p>}
 
-        {/* The board: the Strategy's Objects — its own and its descendants' —
+        {/* The board: the Portfolio's Objects — its own and its descendants' —
             each in the column its Elements put it in. While the Planner's
             draft is open, the board shows the draft's actions instead,
             dashed, beside the written ones, so the draft is read in place. */}
@@ -444,10 +444,10 @@ export function MissionExecutionPanel({ ctx, objects, details, domains, aiWorker
   );
 }
 
-/** Which of the Strategy's files the draft was made from, and how each was read. */
+/** Which of the Portfolio's files the draft was made from, and how each was read. */
 function PlannerSources({ sources }: { sources: PlannerSource[] }) {
   const { t } = useI18n();
-  if (sources.length === 0) return <p className="text-[12px] text-muted-foreground">{t('No files are attached to this Strategy; the draft is made from what is recorded.')}</p>;
+  if (sources.length === 0) return <p className="text-[12px] text-muted-foreground">{t('No files are attached to this Portfolio; the draft is made from what is recorded.')}</p>;
   const read = sources.filter((x) => x.mode !== 'unread');
   const unread = sources.filter((x) => x.mode === 'unread');
   const readLine = (x: PlannerSource) => x.chars === 0

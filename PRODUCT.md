@@ -273,7 +273,7 @@ AI に業務をさせる仕組み。構成要素は次のとおり。
 | 項目 | 状態 | 内容 |
 |---|---|---|
 | Portfolio の1ページと成功条件 | あり | 目的・成功条件・Your turn を一つのページに並べる。終わった実行の記録から評価のタブを作る |
-| Vision | 一部 | Vision のページ（名前・説明・アイコン）、その下の Portfolio の一覧と作成。これから：Vision の成功条件とメンバーの画面、非公開の Vision の Portfolio を Space の他の人から隠す。データと API の名前は `strategies` / initiative のまま |
+| Vision | 一部 | Vision のページ（名前・説明・アイコン）、その下の Portfolio の一覧と作成（並べ替えと入れ子はサイドバーでドラッグ）。これから：Vision の成功条件とメンバーの画面、非公開の Vision の Portfolio を Space の他の人から隠す。データと API の名前は `strategies` / initiative のまま |
 | Activity | 一部 | 一つの区画で、Vision から Object までを木で並べる。これから：データの Domain を消して Object が Space を直接持つ、どの成功条件に効いたかを Element の完了に残す |
 | ハーネスの読み取りと検査 | あり | 見出しの読み取りと `checkHarness`（目的・止める条件・コネクタ・成果物の型）。診断は「コード・深刻度・内容・直し方」の形 |
 | 承認 | あり | 実行する入力のハッシュに束縛する。Space の承認モード（毎回聞く・自動・聞かない）を判定の上に重ねる |

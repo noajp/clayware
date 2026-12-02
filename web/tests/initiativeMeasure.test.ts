@@ -198,7 +198,7 @@ describe('tallyMeasures', () => {
     expect(tally).toEqual({ met: 1, missed: 1, unmeasured: 1, unstated: 1, total: 4 });
   });
 
-  it('counts nothing on an empty Strategy', () => {
+  it('counts nothing on an empty Portfolio', () => {
     expect(tallyMeasures([])).toEqual({
       met: 0,
       missed: 0,

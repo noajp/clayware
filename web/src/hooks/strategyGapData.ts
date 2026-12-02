@@ -4,7 +4,7 @@ import { useCallback, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/lib/supabase';
 
-// Clay's Gap checks on a Strategy (strategy_gap_checks), written only by
+// Clay's Gap checks on a Portfolio (strategy_gap_checks), written only by
 // the strategy-gap Edge Function. The tab reads the newest; a check is asked
 // for by a person, never on its own.
 

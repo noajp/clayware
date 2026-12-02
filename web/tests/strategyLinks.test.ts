@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { diffLinks } from '@/hooks/strategyData';
 
-describe('a Strategy’s Objects change by difference', () => {
+describe('a Portfolio’s Objects change by difference', () => {
   it('adds only the new links and drops only the gone ones', () => {
     expect(diffLinks(['a', 'b'], ['b', 'c'])).toEqual({ toAdd: ['c'], toRemove: ['a'] });
   });

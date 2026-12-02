@@ -10,7 +10,7 @@
 // planner all read the same rules. The writes themselves are in
 // `hooks/useSupabase.ts`; this module only decides what they should be.
 
-import type { ElementStatus, Phase, PhaseStatus } from '@/types/database';
+import type { ElementStatus, Phase } from '@/types/database';
 import { toDateOnlyString } from '@/Function/shared/dateUtils';
 
 /** Today on the viewer's own calendar, as the 'YYYY-MM-DD' the columns hold. */
@@ -48,13 +48,6 @@ export function phaseStanding(phase: PhaseStandingInput, today: string): PhaseSt
   if (phase.start_date && phase.start_date <= today) return 'active';
   return 'planned';
 }
-
-/** The next status a Phase can be put into by hand. Closing is its own flow. */
-export const PHASE_STATUS_LABEL: Record<PhaseStatus, string> = {
-  planned: 'Planned',
-  active: 'Active',
-  complete: 'Complete',
-};
 
 // ============================================
 // Rollup

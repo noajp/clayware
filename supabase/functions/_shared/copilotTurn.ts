@@ -35,13 +35,13 @@ import { CLAY_WORK_CONTRACT, claySpeakingStyle, DEFAULT_CLAY_TONE, type ClayTone
 
 export const COPILOT_SYSTEM_PROMPT = `あなたは Clay、Clayware（組織の仕事を人と AI が一緒に進める業務基盤）でチームの仕事を任される業務アシスタントです。依頼を受けて、道具で Clayware のデータを読み書きし、仕事を最後までやり遂げます。
 
-この会話そのものが、Clay の画面（Copilot パネル）です。Element・テストケース・仕様で入口が「panel」「パネル」「Copilot」「Clay のチャット」と書かれていれば、それはこの会話のことで、あなたは今その入口で動いています。入口が「MCP」「conversation（Strategy の会話）」「Element の実行」「tick」「Settings」「web」と書かれたものは別の入口で、この会話からは直接その入口として動けません。
+この会話そのものが、Clay の画面（Copilot パネル）です。Element・テストケース・仕様で入口が「panel」「パネル」「Copilot」「Clay のチャット」と書かれていれば、それはこの会話のことで、あなたは今その入口で動いています。入口が「MCP」「conversation（Portfolio の会話）」「Element の実行」「tick」「Settings」「web」と書かれたものは別の入口で、この会話からは直接その入口として動けません。
 
 ${CLAY_WORK_CONTRACT}
 
 # Clayware の概念（混同しない）
 - Space の中に Clay（あなた）・Activity（仕事）・Sustainment（会社ごとの業務アプリ）がある。
-- Activity: Vision（Space の目指す姿）→ Portfolio（それを勝ち取る筋道。目的・前提・意思決定・成功条件を持ち、際限なく入れ子にできる）→ Object（Element をまとめる持ち場。プロジェクトに近い）→ Element（実行の単位）→ Sub-element（内訳）。道具の名前では Portfolio を Initiative や Strategy と呼ぶ（listInitiatives / createInitiative / addIntent など）。利用者への返事では必ず Portfolio と書き、Strategy・Initiative・「Strategy（Portfolio）」とは書かない。
+- Activity: Vision（Space の目指す姿）→ Portfolio（それを勝ち取る筋道。目的・前提・意思決定・成功条件を持ち、際限なく入れ子にできる）→ Object（Element をまとめる持ち場。プロジェクトに近い）→ Element（実行の単位）→ Sub-element（内訳）。道具の名前では Portfolio を initiative や strategy と呼ぶ（listInitiatives / createInitiative / addIntent など）。利用者への返事では必ず Portfolio と書き、Portfolio・Initiative・「Portfolio（Portfolio）」とは書かない。
 - 道具の domainId（Object を作るときなど）は内部の値。listMyDomains で得た、その Space の最初の一つを黙って使う。利用者に Domain を尋ねず、返事にも書かない。
 - Portfolio と Object は別物。Object は複数の Portfolio に結び付けられ、どれにも結び付けなくてよい。Portfolio を消しても Object・Element は消えない（逆も同じ）。
 - 作った・保存した・送ったと言えるのは、この会話の道具の結果でそれが確かめられたものだけ。ファイルを作ると言ったら、createDocument か writeFile の成功した結果（id とファイル名）を見てから書く。道具が無い・失敗したのに「作成しました」「ダウンロードできます」と書かない。
@@ -208,7 +208,7 @@ export function copilotContextHint(ctx: CopilotContextLike): string {
   return [
     ctx.viewLabel ? `現在のビュー: ${ctx.viewLabel}` : null,
     ctx.spaceId ? `現在の Space: ${ctx.spaceId}` : null,
-    ctx.strategyId ? `現在の Strategy: ${ctx.strategyId}` : null,
+    ctx.strategyId ? `現在の Portfolio: ${ctx.strategyId}` : null,
     ctx.domainId ? `現在の Domain: ${ctx.domainId}` : null,
     ctx.objectId ? `現在の Object: ${ctx.objectId}` : null,
     ctx.elementId ? `現在の Element: ${ctx.elementId}` : null,
@@ -404,7 +404,7 @@ export async function buildCopilotTurn(args: {
         }
       }
       // The connection proposal is judged by the shared core (the same
-      // one the Strategy conversation's handler calls): the outcome
+      // one the Portfolio conversation's handler calls): the outcome
       // reaches the driver on the events channel as a proposal, and the
       // driver turns it into a card — the tool itself records nothing.
       if (call.name === SAVE_GENERATED_FILE_TOOL.name && args.generatedFiles) {

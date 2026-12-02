@@ -10,7 +10,7 @@ import { requestNewDeck } from '@/ActivitySpace/artifacts/slides/newDeckRequest'
 import { openInApp } from '@/Function/shared/appNavigation';
 import { toggleReaction, useVisionReactions } from '@/hooks/commentData';
 import { useAuthContext } from '@/providers/AuthProvider';
-import { NavStrategyIcon, NavStrategyModeIcon } from '@/Frame/sidebar/NavIcons';
+import { NavStrategyModeIcon } from '@/Frame/sidebar/NavIcons';
 import { useWorkspaceActions } from '@/Frame/WorkspaceActionsContext';
 import { useI18n } from '@/Function/i18n/I18nProvider';
 import { ItemIcon } from '@/Function/shared/itemIcon/ItemIcon';
@@ -31,12 +31,10 @@ import { updateVision, useMyVisionRoles, useVisions } from '@/hooks/visionData';
 /** A Vision's own page, as a Domain has its overview: its name and what it
  *  aims for, then the Portfolios it holds (the top ones; each opens its own
  *  page, where the nested ones are). */
-export function VisionView({ visionId, onOpenPortfolio, onOpenPortfolios, onAddPortfolio }: {
+export function VisionView({ visionId, onOpenPortfolio, onAddPortfolio }: {
   /** null = the Space's first Vision. */
   visionId: string | null;
   onOpenPortfolio: (strategyId: string, visionId: string) => void;
-  /** The Portfolios' own list, where they are reordered and nested. */
-  onOpenPortfolios: (visionId: string) => void;
   onAddPortfolio: (visionId: string) => void;
 }) {
   const { t } = useI18n();
@@ -54,10 +52,7 @@ export function VisionView({ visionId, onOpenPortfolio, onOpenPortfolios, onAddP
     { id: 'vision-artifacts', label: t('Artifacts') },
     { id: 'vision-portfolios', label: t('Portfolios') },
   ]);
-  const actions = [
-    ...(vision ? [{ key: 'arrange', label: t('Arrange Portfolios'), icon: <NavStrategyIcon size={14} />, onSelect: () => onOpenPortfolios(vision.id) }] : []),
-    ...useVisionActions(vision, role), ...sectionItems,
-  ];
+  const actions = [...useVisionActions(vision, role), ...sectionItems];
   const userId = useAuthContext().user?.id ?? null;
   const { reactions, refresh: refreshReactions } = useVisionReactions(vision?.id ?? null);
   const reactWith = async (emoji: string) => {

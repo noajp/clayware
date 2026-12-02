@@ -44,7 +44,7 @@ const PAGE = 400;
 const RAINBOW = `conic-gradient(${[...ITEM_COLORS.slice(2), ITEM_COLORS[2]].map((c) => c.hex).join(', ')})`;
 
 /**
- * Picks an icon and a colour for a Strategy, Object, Element or status:
+ * Picks an icon and a colour for a Portfolio, Object, Element or status:
  * Clayware's own drawings and the standard set (tinted by the colour above
  * them), an emoji, or a drawing of one's own — an SVG file, or one Clay
  * draws from words. Nothing is saved here — `onChange` gets the new look.

@@ -4,11 +4,11 @@ import { definitionReading, parseDefinition } from "./definition.ts";
 import { harnessRefusal, harnessSaveCheck } from "./harnessTools.ts";
 import { actionStateOf, barriersOf, type ExecutionRunRow } from "./executionState.ts";
 
-// Strategy reads — Initiatives with their intent (success conditions,
+// Portfolio reads — Initiatives with their intent (success conditions,
 // premises, decisions) and the Objects that execute them, so an agent can
 // read why an Element exists before it acts on it.
 //
-// Strategy writes — the intent itself: purpose, success conditions,
+// Portfolio writes — the intent itself: purpose, success conditions,
 // premises, decisions, nested Initiatives and the definition the work
 // follows. They run with the person's JWT, so RLS keeps them to the
 // Initiative's owner. Which entries offer them is the catalog's policy.
@@ -18,7 +18,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export const STRATEGY_TOOLS: ToolDef[] = [
   {
     name: "listInitiatives",
-    description: "閲覧できる Initiative（Strategy）の一覧。各行の parentIds は入れ子の親（最上位は空）。parentId でその中の子だけ、spaceId でその Space のものだけに絞る。",
+    description: "閲覧できる Initiative（Portfolio）の一覧。各行の parentIds は入れ子の親（最上位は空）。parentId でその中の子だけ、spaceId でその Space のものだけに絞る。",
     input_schema: {
       type: "object",
       properties: {
@@ -41,7 +41,7 @@ export const STRATEGY_TOOLS: ToolDef[] = [
   },
   {
     name: "getInitiativeExecution",
-    description: "Strategy の実行状態を返す: Object ごとの Element（状態・担当・動詞）、各 Element の最新の実行（状態・要約・エラー・検証結果と不足点・保留中の指標報告）、未完了の依存、全体の集計。実行について聞かれたら推測せずこれで読む。",
+    description: "Portfolio の実行状態を返す: Object ごとの Element（状態・担当・動詞）、各 Element の最新の実行（状態・要約・エラー・検証結果と不足点・保留中の指標報告）、未完了の依存、全体の集計。実行について聞かれたら推測せずこれで読む。",
     input_schema: {
       type: "object",
       properties: { id: { type: "string", description: "Initiative UUID" } },
@@ -294,11 +294,11 @@ export const STRATEGY_WRITE_TOOLS: ToolDef[] = [
   },
   {
     name: "createInitiative",
-    description: "Initiative（Strategy）を作る。parentId を渡すと、その中に筋道として子の Initiative（Sub Strategy）を作る。parentId がなければ spaceId の Space の最上位に作る。",
+    description: "Initiative（Portfolio）を作る。parentId を渡すと、その中に筋道として子の Initiative（Sub Portfolio）を作る。parentId がなければ spaceId の Space の最上位に作る。",
     input_schema: {
       type: "object",
       properties: {
-        parentId: { type: "string", description: "親 Initiative の UUID（Sub Strategy を作るとき）" },
+        parentId: { type: "string", description: "親 Initiative の UUID（Sub Portfolio を作るとき）" },
         spaceId: { type: "string", description: "Space の UUID（最上位に作るとき）" },
         visionId: { type: "string", description: "属する Vision の UUID（最上位に作るとき。子は親の Vision に属する）" },
         domainIds: { type: "array", items: { type: "string" }, description: "この筋道で動く Domain の UUID" },
@@ -524,7 +524,7 @@ export async function runStrategyWriteTool(db: SupabaseClient, name: string, inp
           spaceId = vs;
           visionId = (v as { id: string }).id;
         }
-        if (!parent && !spaceId) return { ok: false, error: "parentId（Sub Strategy）か visionId / spaceId（最上位）を渡してください" };
+        if (!parent && !spaceId) return { ok: false, error: "parentId（Sub Portfolio）か visionId / spaceId（最上位）を渡してください" };
         const domainIds = [...new Set(Array.isArray(input.domainIds) ? input.domainIds.map((d, i) => uuidOf(d, `domainIds[${i}]`)) : [])];
         // Every Domain must be one the caller sees, in the same Space — checked
         // before anything is made, so a refusal leaves nothing behind.

@@ -1,6 +1,7 @@
 'use client';
 
 import { useMemo, useState, type ReactNode } from 'react';
+import type React from 'react';
 import { MoreHorizontal, Plus } from '@/ui/icons';
 import { NavStrategyIcon, NavStrategyModeIcon } from '@/Frame/sidebar/NavIcons';
 import { ObjectIcon } from '@/Function/shared/conceptIcons';
@@ -14,11 +15,14 @@ import { formatError } from '@/Function/shared/formatError';
 import { DropdownMenu, DropdownMenuItem, DropdownMenuTrigger } from '@/ui/dropdown-menu';
 import { MenuShell, MENU_SEPARATOR } from '@/Function/shared/menu';
 import { deleteVision, updateVision, useMyVisionRoles, useVisions } from '@/hooks/visionData';
-import { useStrategiesInSpace } from '@/hooks/strategyData';
+import { placeStrategy, useStrategiesInSpace } from '@/hooks/strategyData';
 import { useObjects } from '@/hooks/useSupabase';
+import { useArchivedObjects } from '@/hooks/useObjectArchive';
 import { useActiveSpaceId } from '@/Function/space/activeSpaceStore';
 import { objectInSpace } from '@/Function/space/objectInSpace';
-import { portfolioOfObject } from '@/ActivitySpace/strategy/initiative/initiativeTree';
+import {
+  buildInitiativeTree, planInitiativeDrop, portfolioOfObject, type InitiativeDropPlace,
+} from '@/ActivitySpace/strategy/initiative/initiativeTree';
 import type { ClaywareObjectWithChildren, StrategyWithObjects, Vision } from '@/types/database';
 import {
   activityTree, litRow, objectRowKey, portfolioRowKey, rowsOf, visionRowKey,
@@ -38,11 +42,19 @@ function readFolds(): Record<string, boolean> {
 // narrowest sidebar.
 const MAX_INDENT_DEPTH = 3;
 
+/** Top quarter of a row: above it. Bottom quarter: below it. Between: inside it. */
+function dropPlaceAt(clientY: number, rect: DOMRect): InitiativeDropPlace {
+  const y = (clientY - rect.top) / Math.max(rect.height, 1);
+  return y < 0.25 ? 'before' : y > 0.75 ? 'after' : 'inside';
+}
+
 /**
  * The Activity sidebar: "Your Activity" (the Space's Visions, each with its
  * Portfolios and the Objects they hold), then the Objects no Portfolio
- * holds. A row's name opens it; its triangle folds what is under it. A
- * Vision's owners and admins rename it from "…", its owners delete it.
+ * holds and the archived ones. A row's name opens it; its triangle folds
+ * what is under it. A Portfolio's row is dragged to reorder it, or onto the
+ * middle of another in its Vision to put it inside that one. A Vision's owners
+ * and admins rename it from "…", its owners delete it.
  */
 export function ActivityList({ open, domainIds, onOpenVision, onOpenPortfolio, onOpenObject, onCreateVision, actions }: {
   /** The thing the open screen shows, to light its row. */
@@ -115,6 +127,47 @@ export function ActivityList({ open, domainIds, onOpenVision, onOpenPortfolio, o
     );
   };
 
+  // The row being dragged, and where it would land.
+  const [dragged, setDragged] = useState<{ key: string; visionId: string | null } | null>(null);
+  const [drop, setDrop] = useState<{ key: string; place: InitiativeDropPlace } | null>(null);
+  const dropOn = async (to: Branch, place: InitiativeDropPlace) => {
+    const from = dragged;
+    setDragged(null); setDrop(null);
+    if (!from) return;
+    // The same level the tree draws: this Vision's Portfolios.
+    const level = portfolios.filter((p) => (p.vision_id ?? null) === from.visionId);
+    const plan = planInitiativeDrop(buildInitiativeTree(level), from.key, to.key, place);
+    if (!plan) return;
+    if (place === 'inside') toggle(portfolioRowKey(to.key), true);
+    try {
+      await placeStrategy(plan.id, { parentId: plan.fromParentId }, { parentId: plan.toParentId, siblingIds: plan.siblingIds },
+        new Map(level.map((p) => [p.id, p.order_index])));
+    } catch (e) {
+      console.error('Failed to move Portfolio:', e);
+      void appDialog.alert(t('Could not move the Portfolio — only its owner can'));
+    }
+  };
+  const dragProps = (b: Branch) => {
+    const visionId = b.portfolio.vision_id ?? null;
+    const over = drop?.key === b.key && dragged ? drop.place : null;
+    return {
+      draggable: true,
+      onDragStart: (e: React.DragEvent) => { setDragged({ key: b.key, visionId }); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', b.portfolio.id); },
+      onDragEnd: () => { setDragged(null); setDrop(null); },
+      onDragOver: (e: React.DragEvent) => {
+        if (!dragged || dragged.visionId !== visionId) return;
+        e.preventDefault();
+        e.dataTransfer.dropEffect = 'move';
+        const place = dropPlaceAt(e.clientY, e.currentTarget.getBoundingClientRect());
+        if (drop?.key !== b.key || drop.place !== place) setDrop({ key: b.key, place });
+      },
+      onDragLeave: (e: React.DragEvent) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDrop((d) => (d?.key === b.key ? null : d)); },
+      onDrop: (e: React.DragEvent) => { e.preventDefault(); void dropOn(b, dropPlaceAt(e.clientY, e.currentTarget.getBoundingClientRect())); },
+      className: `${dragged?.key === b.key ? 'opacity-40' : ''} ${over === 'inside' ? 'bg-primary/10' : ''} ${
+        over === 'before' ? 'shadow-[inset_0_2px_0_var(--primary)]' : over === 'after' ? 'shadow-[inset_0_-2px_0_var(--primary)]' : ''}`,
+    };
+  };
+
   const portfolioRow = (b: Branch, depth: number): ReactNode => {
     const key = portfolioRowKey(b.key);
     const has = b.children.length > 0 || b.objects.length > 0;
@@ -122,7 +175,7 @@ export function ActivityList({ open, domainIds, onOpenVision, onOpenPortfolio, o
     const p = b.portfolio;
     return (
       <div key={key}>
-        <SidebarRow size="sm" active={litKey === key} icon={<ItemIcon icon={p.icon} size={15} fallback={<NavStrategyIcon size={15} />} />}
+        <SidebarRow {...dragProps(b)} size="sm" active={litKey === key} icon={<ItemIcon icon={p.icon} size={15} fallback={<NavStrategyIcon size={15} />} />}
           label={p.name} title={p.name} onClick={() => pick(key, () => onOpenPortfolio(p.id, p.vision_id ?? null))}
           actions={foldButton(key, p.name, expanded, has)} />
         {expanded && <Nested indent={depth < MAX_INDENT_DEPTH}>
@@ -134,6 +187,7 @@ export function ActivityList({ open, domainIds, onOpenVision, onOpenPortfolio, o
   };
 
   const hasPortfolios = portfolios.length > 0;
+  const archived = useArchivedObjects(useMemo(() => [...domainIds], [domainIds])).objects;
   return (
     <>
       <SidebarFold id="activity-tree" label={t('Your Activity')} actions={actions}>
@@ -164,6 +218,15 @@ export function ActivityList({ open, domainIds, onOpenVision, onOpenPortfolio, o
       {tree.rest.length > 0 && (
         <SidebarFold id="activity-rest" label={t(hasPortfolios ? 'Not in a Portfolio' : 'Objects')}>
           {tree.rest.map((o) => objectRow(o, null))}
+        </SidebarFold>
+      )}
+      {archived.length > 0 && (
+        <SidebarFold id="activity-archived" label={t('Archived')} defaultOpen={false}>
+          {archived.map((o) => {
+            const key = objectRowKey(null, o.id);
+            return <SidebarRow key={o.id} size="sm" active={open?.kind === 'object' && open.id === o.id} icon={<ObjectIcon size={15} />}
+              label={o.name} title={o.name} onClick={() => pick(key, () => onOpenObject(o.id, o.domain_id, null))} />;
+          })}
         </SidebarFold>
       )}
     </>

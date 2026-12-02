@@ -104,7 +104,7 @@ async function findBoard(db: SupabaseClient, key: unknown) {
   query = target.spaceId ? query.eq('space_id',target.spaceId) : query.is('space_id',null);
   return {target, board: await result(query.maybeSingle()) as Record<string,unknown>|null};
 }
-/** The Tables of a Space: those placed in its Domains, Strategies or
+/** The Tables of a Space: those placed in its Domains, Portfolios or
  *  Artifacts folders (a Table carries no Space column of its own), and the
  *  person's own unplaced Tables — the ones the Table view makes, which RLS
  *  shows to their maker alone, so no other company's rows come with them.
@@ -128,7 +128,7 @@ type BoardRow = {id:string;subject_kind:string;subject_id:string;space_id:string
  *  Space has far fewer; past this the listing says it was cut short. */
 const BOARD_SCAN = 1000;
 /** The boards of a Space: the person's own board kept for it (or for no
- *  Space), and those of its Domains, Strategies, Objects and Elements. A
+ *  Space), and those of its Domains, Portfolios, Objects and Elements. A
  *  board carries no Space of its own, so each subject is looked up — as the
  *  person, so RLS still decides what is seen. */
 async function boardsInSpace(db: SupabaseClient, spaceId: string, rows: BoardRow[]): Promise<BoardRow[]> {

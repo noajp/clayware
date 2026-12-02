@@ -56,14 +56,14 @@ export function usePhases(domainId: string | null) {
 // ============================================
 // Why a Phase's dates are what they are.
 //
-// The Strategy layer records the call — what was chosen, what it gave up — and
+// The Portfolio layer records the call — what was chosen, what it gave up — and
 // binds it to the Phase it moved. Read from the Phase's own side, that binding
 // is the answer to the question the Phase surface could not answer before:
 // somebody opens a box that is running three weeks long and finds the reason,
-// with the name of whoever made the call and the Strategy it was made in.
+// with the name of whoever made the call and the Portfolio it was made in.
 //
 // Read-only on purpose. A Phase does not get to record a decision — a decision
-// lives under a Strategy's root Intent, and inventing one from here would put a
+// lives under a Portfolio's root Intent, and inventing one from here would put a
 // second author on a record whose whole value is that it has one.
 // ============================================
 
@@ -111,7 +111,7 @@ async function fetchPhaseReschedules(phaseId: string): Promise<PhaseReschedule[]
   const byStrategy = new Map(strategies.map((s) => [s.id, s]))
 
   // A binding whose Intent is unreadable is dropped rather than shown as a
-  // blank row: unlike the Strategy side, there is nothing a reader could do
+  // blank row: unlike the Portfolio side, there is nothing a reader could do
   // about it here, and a row that says nothing is worse than no row.
   return bindings
     .flatMap((b) => {
@@ -125,7 +125,7 @@ async function fetchPhaseReschedules(phaseId: string): Promise<PhaseReschedule[]
         decidedByName: intent.decided_by_name,
         decidedAt: intent.decided_at,
         strategyId: intent.strategy_id,
-        strategyName: byStrategy.get(intent.strategy_id)?.name ?? 'Strategy',
+        strategyName: byStrategy.get(intent.strategy_id)?.name ?? 'Portfolio',
       }]
     })
     // Newest call first — the latest one is why the dates are what they are

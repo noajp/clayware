@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 // Retrieval's three injection points, rendered: an Element run's task
-// message, a Strategy conversation's opening, and a Copilot turn's
+// message, a Portfolio conversation's opening, and a Copilot turn's
 // context block. The section comes from memoryRetrieve itself, so the
 // seam the drivers share is the one under test. The rule under test
 // everywhere: memory enters the uncached part — never the cached
@@ -42,7 +42,7 @@ describe('the Element run’s task message', () => {
   });
 });
 
-describe('the Strategy conversation’s opening', () => {
+describe('the Portfolio conversation’s opening', () => {
   const baseConv = {
     strategy: { id: 's1', name: '請求の自動化', description: null, intents: [], objects: [], children: [], elements: [] },
     canEdit: true, definition: null, integrations: [], missingConnectors: [], connectorDrafts: [], today: '2026-11-08',

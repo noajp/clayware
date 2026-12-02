@@ -1,4 +1,4 @@
-// A Strategy's Tables, read and written for a run (records.ts decides what
+// A Portfolio's Tables, read and written for a run (records.ts decides what
 // changes). Tables, rows and cells go through the starter's JWT, so the
 // Table's own RLS holds: a run saves into Tables its starter may write. The
 // record of who read what (agent_table_reads) and the notice to a finished
@@ -18,7 +18,7 @@ export interface RecordScope {
 
 interface TableRow { id: string; name: string }
 
-/** The Strategy the Element serves (through its Object), or null. */
+/** The Portfolio the Element serves (through its Object), or null. */
 export async function strategyOfElement(db: SupabaseClient, elementId: string): Promise<{ strategyId: string; domainId: string | null } | null> {
   const { data: el } = await db.from("elements").select("object_id").eq("id", elementId).maybeSingle();
   if (!el?.object_id) return null;
@@ -29,7 +29,7 @@ export async function strategyOfElement(db: SupabaseClient, elementId: string): 
   return link?.strategy_id ? { strategyId: link.strategy_id as string, domainId: (obj?.domain_id as string | null) ?? null } : null;
 }
 
-/** Lines for the run's context: the Strategy's Tables the starter can see. */
+/** Lines for the run's context: the Portfolio's Tables the starter can see. */
 export async function strategyTableLines(db: SupabaseClient, strategyId: string): Promise<string[]> {
   const { data: tables } = await db.from("tables").select("id, name").eq("strategy_id", strategyId).eq("status", "active").order("created_at").limit(20);
   const list = (tables ?? []) as TableRow[];
@@ -88,7 +88,7 @@ async function noteRead(admin: SupabaseClient, scope: RecordScope, tableId: stri
 export async function readRecords(db: SupabaseClient, admin: SupabaseClient, scope: RecordScope, input: Record<string, unknown>): Promise<string> {
   const name = String(input.table ?? "").trim();
   const table = name ? await findTable(db, scope.strategyId, name) : null;
-  if (!table) throw new Error(`この Strategy に表「${name}」はありません。`);
+  if (!table) throw new Error(`この Portfolio に表「${name}」はありません。`);
   const { columns, rows } = await loadTable(db, table.id);
   await noteRead(admin, scope, table.id);
   const limit = typeof input.limit === "number" ? Math.min(Math.max(1, Math.floor(input.limit)), 500) : 200;
@@ -107,7 +107,7 @@ export async function saveRecords(db: SupabaseClient, admin: SupabaseClient, sco
   const created = !table;
   if (!table) {
     const { data, error } = await db.from("tables")
-      .insert({ name, strategy_id: scope.strategyId, domain_id: scope.domainId, created_by: scope.userId, description: "エージェントが Strategy の対象を保存する表" })
+      .insert({ name, strategy_id: scope.strategyId, domain_id: scope.domainId, created_by: scope.userId, description: "エージェントが Portfolio の対象を保存する表" })
       .select("id, name").single();
     if (error || !data) throw new Error(`表を作れませんでした: ${error?.message ?? ""}`);
     table = data as TableRow;

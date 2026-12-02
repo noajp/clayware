@@ -17,7 +17,7 @@ import { useStatusName } from '@/Function/shared/StatusLook';
 import type { WidgetHost } from '../types';
 
 // =============================================================
-// Properties — a Strategy's facts, as the island beside its Overview: who
+// Properties — a Portfolio's facts, as the island beside its Overview: who
 // stage it stands in, who owns it, how far its work has come, and when it
 // last changed. What its AI
 // work does and the harness it follows are set on the Automation page.
@@ -48,7 +48,7 @@ export function StrategyPropertiesWidget({ host }: { host: WidgetHost }) {
           onChange={(next) => {
             void updateStrategy(strategy.id, { work_stage: next.stage, work_status_id: next.statusId })
               .then(() => refetch())
-              .catch((e) => console.error('Failed to save the Strategy status', e));
+              .catch((e) => console.error('Failed to save the Portfolio status', e));
           }}>
           <button type="button" className="w-full text-left">{statusRow}</button>
         </WorkStatusPicker>

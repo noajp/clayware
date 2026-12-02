@@ -80,7 +80,7 @@ const TYPE_PRESETS: { label: string; types: string[] }[] = [
   // design-lint-ignore — preserve existing user-selectable type presets during extraction.
   { label: 'General',        types: ['Task', 'Issue', 'Customer', 'Bug', 'Feature', 'Story', 'Epic', 'Goal', 'Risk', 'Note'] },
   { label: 'Project Office', types: ['Project', 'Deliverable', 'Milestone', 'Risk', 'Issue', 'Change Request', 'Action Item', 'Decision', 'Stakeholder', 'Resource'] },
-  { label: 'CRM',            types: ['Lead', 'Contact', 'Account', 'Opportunity', 'Deal', 'Customer', 'Ticket', 'Strategy', 'Activity', 'Quote'] },
+  { label: 'CRM',            types: ['Lead', 'Contact', 'Account', 'Opportunity', 'Deal', 'Customer', 'Ticket', 'Portfolio', 'Activity', 'Quote'] },
   { label: 'SCM',            types: ['Order', 'Shipment', 'Supplier', 'Inventory', 'SKU', 'Purchase Order', 'Warehouse', 'Lot', 'Delivery', 'Forecast'] },
   // design-lint-ignore — preserve existing user-selectable type presets during extraction.
   { label: 'Software',       types: ['Epic', 'Story', 'Task', 'Bug', 'Feature', 'Spike', 'Incident', 'Release', 'Sprint', 'Subtask'] },
@@ -754,7 +754,7 @@ export function ObjectCell({
 }
 
 // Due date cell — the Object's due_date, editable via an inline calendar
-// popover. Exported so non-table surfaces (e.g. a Strategy's Object-scope
+// popover. Exported so non-table surfaces (e.g. a Portfolio's Object-scope
 // list) can show/edit the same built-in Property without re-implementing it.
 export function DueDateCell({
   obj, onObjectUpdate,

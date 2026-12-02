@@ -71,7 +71,6 @@ const WORKLOAD_MESSAGES: Record<string, Row> = {
   'team load ahead': ['今後のチーム負荷', '앞으로의 팀 부하', 'charge de l’équipe à venir', 'carga del equipo por delante'],
   '{n} people over capacity': ['{n} 人が稼働超過', '{n}명이 가용 초과', '{n} personnes au-delà de leur capacité', '{n} personas por encima de su capacidad'],
   'Nobody is over capacity': ['稼働超過の人はいません', '가용 초과인 사람이 없습니다', 'Personne n’est au-delà de sa capacité', 'Nadie está por encima de su capacidad'],
-  'Nobody holds work in these Domains yet.': ['これらの Domain で作業を担当している人はまだいません。', '이 Domain들에서 작업을 맡은 사람이 아직 없습니다.', 'Personne ne porte encore de travail dans ces Domains.', 'Nadie tiene trabajo en estos Domains todavía.'],
   '{p}% of capacity ahead': ['今後の稼働率 {p}%', '앞으로의 가동률 {p}%', '{p} % de la capacité à venir', '{p} % de la capacidad por delante'],
   'No hours ahead': ['今後の稼働時間なし', '앞으로 가용 시간 없음', 'Aucune heure à venir', 'Sin horas por delante'],
   'Move to {date}': ['{date} に移す', '{date}로 옮기기', 'Déplacer au {date}', 'Mover al {date}'],

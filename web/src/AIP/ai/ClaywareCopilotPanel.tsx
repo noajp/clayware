@@ -47,8 +47,8 @@ const QUICK_STARTERS = [
   },
   {
     icon: Compass,
-    label: 'Check Strategy progress',
-    prompt: 'Summarize current progress and blockers across our Strategies.',
+    label: 'Check Portfolio progress',
+    prompt: 'Summarize current progress and blockers across our Portfolios.',
   },
   {
     icon: Calendar,
@@ -116,7 +116,7 @@ export interface ClaywareCopilotPanelProps {
    *  than to Clayware at large: slides makes it the open deck's assistant; a
    *  strategy is context for the next send only — the panel's entry and
    *  its bounds do not change with the subject. The copilot is one
-   *  conversation by design: switching the open Strategy mid-conversation
+   *  conversation by design: switching the open Portfolio mid-conversation
    *  changes the next send's context, never resets the conversation. */
   subject?: CopilotSubject;
   /** floating: a pop-up above the corner button, moved by its title bar and
@@ -535,7 +535,7 @@ export function ClaywareCopilotPanel({ open, onOpenChange, subject = null, varia
                   {t('How can I help?')}
                 </h2>
                 <p className={`mt-1 max-w-md leading-relaxed text-muted-foreground ${page ? 'text-[13px]' : 'text-[12px]'}`}>
-                  {t('Ask about your Elements, Strategies, or schedule — or delegate work directly.')}
+                  {t('Ask about your Elements, Portfolios, or schedule — or delegate work directly.')}
                 </p>
               </div>
             </Reveal>

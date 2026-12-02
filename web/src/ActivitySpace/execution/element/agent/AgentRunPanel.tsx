@@ -31,7 +31,7 @@ type Agent = ReturnType<typeof useAgentRun>;
 
 
 /**
- * The readings this run proposed for its Strategies' measures, and what
+ * The readings this run proposed for its Portfolios' measures, and what
  * became of each: recorded, waiting for this review's acceptance, or
  * refused with the reason. Renders nothing when the run proposed none —
  * under manual review this block is part of what the reviewer accepts.

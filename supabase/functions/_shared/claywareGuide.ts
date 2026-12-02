@@ -7,7 +7,7 @@ import { runHarnessTool } from "./harnessTools.ts";
 // in it as the person. Three layers, from always-present to just-in-time:
 //   1. GUIDE_SUMMARY — the server instructions every client gets at connect.
 //   2. getClaywareGuide — the whole of it, with the caller's Spaces: their
-//      top Strategies and harnesses. The summary says to read it first.
+//      top Portfolios and harnesses. The summary says to read it first.
 //   3. steerRefusal / steeredDescription — a call that cuts across the
 //      model is answered with why and where the thing belongs, and the
 //      tools most often misused say so in their own description.
@@ -39,24 +39,24 @@ export const GUIDE_PRINCIPLES = `# Clayware の考え方
 | 分類 | 何を扱うか | 単位 |
 |---|---|---|
 | Clay | 言葉を交わして仕事を始め、決める | 会話 |
-| Activity | 目的に向かって、あとに残るものを作る | Vision（Space の目指す姿）→ Portfolio（それを勝ち取る筋道。入れ子にできる。道具の Initiative と Strategy は Portfolio に当たる）→ Object（Element をまとめる持ち場。プロジェクトに近い）→ Element（実行の単位）→ Sub-element（内訳） |
+| Activity | 目的に向かって、あとに残るものを作る | Vision（Space の目指す姿）→ Portfolio（それを勝ち取る筋道。入れ子にできる。道具の名前の initiative と strategy は Portfolio のこと）→ Object（Element をまとめる持ち場。プロジェクトに近い）→ Element（実行の単位）→ Sub-element（内訳） |
 | Sustainment | 会社の資源を正しく保つ | 会社ごとに作る業務アプリ（経理・CRM など）。中に請求・経費などの機能を持つ |
 
 - Vision と Portfolio は目的・前提・意思決定・成功条件を持ち、担当や進捗は持たない。担当・期限・進捗・依存は Object と Element で扱う。Domain は Object を置く場所で、階層には入らない（Object を作る道具は domainId を取る）。
 - Sustainment は Activity とは結び付けない別のアプリで、人との接点は Inbox だけ。中の機能（請求・経費など）は、それぞれが定義書（sustainment/v0：誰が何のために使うか〈intent〉と、things・commitments・facts・matches・norms・time・intake・approvals の節ごとの行、器が値として読む types〈型と会社の項目。金額は通貨つき〉と norms〈規範：CEL の式か値・有効期間・版〉と intakes〈取り込み口：列のある行か届いたファイルか・列や書類上の呼び名の読み替え・行を見分ける項目・通貨・日付の書式・取り込みを始めるきっかけ〉）を持つ。listSustainments で一覧し、createSustainment / createSustainmentFunction で作り、updateSustainmentFunction で下書きの定義書を書き、getSustainmentFunction で読み戻し、setSustainmentFunctionStatus で公開する。書き込みの定義書は intent・sections・types・norms・intakes・approvals・matches・views・closings をトップレベルに平らに渡す（getSustainmentFunction の返り値だけが definition に入れ子。definition に入れ子で渡しても中身を展開して受け取るが、正形は平らな形）。器（Clayware）には形だけを置き、会社の業務の中身（科目・税率・承認の段階・締め日など）は定義書に書き、区分・金額・率・閾値・列の名前のように器が使うものは types・norms・intakes に値で書く。公開の前に型・規範・取り込み口の名前・項目の型・参照・式の構文を検査する。公開した機能は追記だけの台帳を持つ：ingestSustainmentRecords で明細を取り込み口から主張として入れ（同じ行は二度入らない）、ingestSustainmentFile で届いたファイル（PDF・画像・メールの本文）を reads: "file" の取り込み口で読んで主張 1 件にし（自信の低い項目は空にして要確認、元のファイルは来歴に残る。同じファイルは二度読まない）、取り込み口に trigger（mail：Space の Gmail に届いたメール / webhook：issueSustainmentIntakeToken で出したアドレスに外が送る / schedule：時刻に https のファイルを取りに行く）を書いて公開すると、人が渡さなくても公開した人の権限で取り込みが始まり、失敗はその人の Inbox に出る。assertSustainmentRecord で主張を足し（前の主張の言い直しは restates）、confirmSustainmentRecord で確定し（人の判断が要るものは本人が確定すると言ったときだけ）、reverseSustainmentRecord で打ち消し、correctSustainmentRecord で訂正する（打ち消しと記録し直し。確定済みの記録の訂正は提案として入り、確認の流れの最後の段階まで確定したときに元の記録が打ち消される。それまでは元の記録が今の値）。listSustainmentRecords と getSustainmentRecordHistory で、誰がいつ確定・打ち消したかと履歴を読む。定義書の subjects〈対象：請求・社員の一日など、型と、同じ会社の鍵や参照でつながるほかの型の記録〉を書くと、getSustainmentSubjectHistory がその対象につながる記録すべての履歴を、記録した順に型と出どころつきで一つに並べる。記録は書き換えも削除もできない。定義書の matches〈対応：約束の型と事実の型を、対応の型の ref の項目と額で結ぶ〉を書くと、対応はその型の普通の主張として入り、側の額を超える対応は断られる。ref の項目は、参照先の型の今生きている記録を指さなければ断られる。getSustainmentProjection で、約束ごとの残り・事実ごとの未対応の額・型と項目で束ねた合計（取引先・年など）を、ある日の時点でも読める。定義書の views〈射影：型・列の名前ごとの式・where〉を書くと、view と基準の日 day で、記録ごとの値（残り・期限・払う額など。式は as_of と addDays・addMonths・addYears・daysBetween、日付の年・月・日・曜日を読む getFullYear・getMonth・getDayOfMonth・getDayOfWeek、日時と時間の minutesBetween・addMinutes・floorTo、型の記録のうち確定済みだけを数える confirmed を使える）を今の台帳から計算して読め、exceptions で今の台帳で規範を当て直した例外の一覧を読める（後から入った記録で判定が変わる。主張の時点の判定は evidence に残る）。定義書の closings〈締め：凍らせる型・閉じる人・閉じる前に確かめること・残す射影〉を書くと、closeSustainmentPeriod で期間を閉じられる（確定していない記録や規範に反した記録が残っていれば断られ、残っているものが返る。閉じるのは締めの人で、AI は締めが許すときだけ）。閉じた期間に起きた記録の主張・確定・打ち消し・訂正は断られ、閉じた時点の射影の行は listSustainmentClosings で読める。後から分かった事実は開いている期間の記録として入れ、射影の式の closed と closed_now で閉じた期間との差を読む。Table・ファイル・Team・Calendar は Sustainment ではなく、どの仕事でも使う道具。
-- Element を作るときは、何のためにあるか（Strategy の成功条件・前提・意思決定の intent id）を basisIntentIds に渡す。Strategy が変わったとき、影響を受ける Element を見つけるのに使う。
+- Element を作るときは、何のためにあるか（Portfolio の成功条件・前提・意思決定の intent id）を basisIntentIds に渡す。Portfolio が変わったとき、影響を受ける Element を見つけるのに使う。
 - Object は入れ子にしない。一つの Element を複数の Object に属させるときは linkElementToObject を使う。
 - 顧客・候補・問い合わせのような外の世界のものは Object ではなく Table の行に置く。分類は Table、文章はファイル、仕事のやり方はハーネスに置く。
 
 ## 仕事のやり方（ハーネス）
-ハーネスは、進め方・止める条件・成果物の形を書いた Space の定義。仕事に合うものを listHarnesses で探して readHarness で読み、それに従う。Space のハーネスは createHarness / updateHarness で作り、書き換える。Strategy 固有のやり方は writeInitiativeDefinition で書く。どれも保存の前にアプリと同じ検査を通り、エラーがあれば保存されない。ハーネスと記憶（remember）は、その Space で Clayware の AI がどう働くかも変えるので、書き換える前に本人に確かめる。
+ハーネスは、進め方・止める条件・成果物の形を書いた Space の定義。仕事に合うものを listHarnesses で探して readHarness で読み、それに従う。Space のハーネスは createHarness / updateHarness で作り、書き換える。Portfolio 固有のやり方は writeInitiativeDefinition で書く。どれも保存の前にアプリと同じ検査を通り、エラーがあれば保存されない。ハーネスと記憶（remember）は、その Space で Clayware の AI がどう働くかも変えるので、書き換える前に本人に確かめる。
 
 ## 進め方
-1. 対象の Element が属する Object の Strategy を getInitiative で読み、目的と成功条件を確かめる。
+1. 対象の Element が属する Object の Portfolio を getInitiative で読み、目的と成功条件を確かめる。
 2. claimElement で着手を宣言する。断られたら、その Element は別の誰かが進めている。
 3. 節目ごとに logProgress で計画と進捗を残す。
 4. reportOutcome で締める。completed（達成）、partial（一部）、blocked（人の判断や資格情報が要る）。
-5. 決めたこと、分かったこと、作ったものは記録（コメント・ファイル・Table・Strategy の意思決定）に残す。会話の中だけに置かない。
+5. 決めたこと、分かったこと、作ったものは記録（コメント・ファイル・Table・Portfolio の意思決定）に残す。会話の中だけに置かない。
 
 ## 書き込むとき
 - 書き込みは接続元の AI 名で記録される。
@@ -161,7 +161,7 @@ export async function steerRefusal(db: SupabaseClient, name: string, args: Recor
 /** What the most misused tools add to their description for an outside AI. */
 const DESCRIPTION_NOTES: Record<string, string> = {
   createObject: "Object は Element をまとめる持ち場（プロジェクトに近い）。顧客・候補・問い合わせのような外の世界のものは Object にせず tableData の行に置く。Object は入れ子にしない。",
-  createElement: "人の判断が要るところは AI の Element に埋め込まず、action が judge / decide / answer の Element として分け、title に判断してほしい問いを書く。basisIntentIds で何のためにあるかを Strategy に結び付ける。",
+  createElement: "人の判断が要るところは AI の Element に埋め込まず、action が judge / decide / answer の Element として分け、title に判断してほしい問いを書く。basisIntentIds で何のためにあるかを Portfolio に結び付ける。",
   createElements: "人の判断が要るところは judge / decide / answer の Element として分ける。",
   updateElement: "judge / decide / approve / answer の Element は人の仕事なので、done や review にしない。",
   tableData: "外の世界のもの（顧客・候補・問い合わせなど）と分類はここに置く。",

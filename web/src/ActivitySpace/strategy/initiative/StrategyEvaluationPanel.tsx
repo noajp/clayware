@@ -22,7 +22,7 @@ import {
 import { Stat } from './mission/MissionPanels';
 import { EvaluationTrend } from './EvaluationTrend';
 
-// The Strategy's Evaluation tab: a scrolling report over the records its
+// The Portfolio's Evaluation tab: a scrolling report over the records its
 // finished runs already left (design: clayware-evaluation-tab-design §6).
 // Aggregation is the pure evaluationModel's, by ELEMENT SET; this panel
 // is presentation only. The surface shows verdicts and evidence — the
@@ -62,7 +62,7 @@ function rateValue(rate: Rate, counts: string): string {
 }
 
 export function StrategyEvaluationPanel({ objects }: {
-  /** The Strategy's Objects with their Elements (missionProps' shape). */
+  /** The Portfolio's Objects with their Elements (missionProps' shape). */
   objects: { id: string; name: string; elements?: { id: string; title: string; display_id?: string | null }[] }[];
 }) {
   const { t } = useI18n();
@@ -101,7 +101,7 @@ export function StrategyEvaluationPanel({ objects }: {
   return (
     <div className="space-y-6">
       {/* Period — a segmented control; periods are the tab's own, not
-          the rollup windows (there is no Strategy rollup scope). */}
+          the rollup windows (there is no Portfolio rollup scope). */}
       <div className="flex items-center gap-2">
         <div className="inline-flex items-center gap-0.5 rounded-md border border-border/60 p-0.5" role="group" aria-label={t('Period')}>
           {EVALUATION_PERIODS.map((p) => (
@@ -210,7 +210,7 @@ export function StrategyEvaluationPanel({ objects }: {
           </PageSection>
 
           {/* Definitions at work — calibration and test state for the
-              definitions this Strategy's runs actually used. Resolving
+              definitions this Portfolio's runs actually used. Resolving
               a candidate stays in the Harnesses drill-down; this block
               only flags it. */}
           {report.definitions.length > 0 && (
@@ -246,7 +246,7 @@ export function StrategyEvaluationPanel({ objects }: {
             </PageSection>
           )}
 
-          {/* Deliverables — the period's artifacts across the Strategy,
+          {/* Deliverables — the period's artifacts across the Portfolio,
               worst-first by size signal then recency (the model's named
               order). The block is omitted when the period produced
               none. Size is stated as size; the verifier's judgement

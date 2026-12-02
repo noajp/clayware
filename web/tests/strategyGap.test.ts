@@ -44,10 +44,10 @@ describe('buildGapReport', () => {
   it('lists only intents that still owe work and have none', () => {
     expect(report.unserved.map((i) => i.id)).toEqual(['m2', 'a2']);
   });
-  it('lists unbound open work in the Strategy’s own Objects only', () => {
+  it('lists unbound open work in the Portfolio’s own Objects only', () => {
     expect(report.unanchored.map((e) => e.id)).toEqual(['e4']);
   });
-  it('says nothing about reasons when the Strategy has no intents', () => {
+  it('says nothing about reasons when the Portfolio has no intents', () => {
     const empty = buildGapReport({ intents: [], bindings: [], elements, ownElementIds: new Set(['e4']) });
     expect(empty.hasIntents).toBe(false);
     expect(empty.unanchored).toEqual([]);
@@ -66,7 +66,7 @@ describe('standingOf', () => {
 });
 
 describe('isCheckStale', () => {
-  it('is stale once the Strategy or an intent changed after the check', () => {
+  it('is stale once the Portfolio or an intent changed after the check', () => {
     expect(isCheckStale('2026-02-01T00:00:00Z', '2026-01-01T00:00:00Z', [{ updated_at: '2026-01-15T00:00:00Z' }])).toBe(false);
     expect(isCheckStale('2026-02-01T00:00:00Z', '2026-02-02T00:00:00Z', [])).toBe(true);
     expect(isCheckStale('2026-02-01T00:00:00Z', null, [{ updated_at: '2026-03-01T00:00:00Z' }])).toBe(true);

@@ -39,7 +39,7 @@ export function CodeChangesSection({ elementId }: { elementId: string }) {
 
 export function CodeChangeRow({ change, onOpen, onUnlink, context }: {
   change: CodeChange; onOpen: () => void; onUnlink?: () => void;
-  /** Shown before the title — e.g. the Element on a Strategy's list. */
+  /** Shown before the title — e.g. the Element on a Portfolio's list. */
   context?: React.ReactNode;
 }) {
   const { t } = useI18n();

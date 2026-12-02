@@ -6,7 +6,7 @@
 // (drafting only — it cannot set hashes, evidence or state); code
 // writes the draft; a Space owner activates it through the hash-bound
 // RPC; and the activated constraint lands where future work is cut —
-// the planner's brief and the Strategy conversation (strategy scope),
+// the planner's brief and the Portfolio conversation (strategy scope),
 // the definition's effective body at resolution (definition scope).
 // Its effect is then measured against the baseline it claimed it
 // would move, and a constraint that does not move it is flagged
@@ -245,7 +245,7 @@ interface GroupAcc {
  * has actually judged some of it. A group whose evidence includes a
  * tainted outcome is dropped whole, not cleaned, and counted in
  * `taintedDropped` so the tick's record says why the silence fell.
- * Strategy groups stand only when the signature spans more than one
+ * Portfolio groups stand only when the signature spans more than one
  * definition (or a definition-less run): one definition's cluster
  * belongs to that definition, never drafted twice.
  */
@@ -304,7 +304,7 @@ export function clustersOf(
       }
     }
     if (f.strategyId) {
-      // Strategy groups are formed the same way, then filtered below
+      // Portfolio groups are formed the same way, then filtered below
       // on the definitions they span — the span is a property of the
       // group, not of one fact.
       for (const gap of f.gaps) {
@@ -417,7 +417,7 @@ export function draftPlanOf(
  *  the definition's BODY for a definition target (the body is the
  *  input the work follows — B3's precedent, over the version
  *  counter, which is bookkeeping about the body), and of the
- *  Strategy's name + description for a strategy target. */
+ *  Portfolio's name + description for a strategy target. */
 export async function constraintTargetVersionOf(
   target: { kind: "definition"; body: string } | { kind: "strategy"; name: string; description: string | null },
 ): Promise<string> {
@@ -448,7 +448,7 @@ export async function constraintBindingHash(args: {
 }
 
 /** Pure. The snapshot the activation RPC compares against the live
- *  target: the definition's body verbatim, or the Strategy's name +
+ *  target: the definition's body verbatim, or the Portfolio's name +
  *  description — the promotion pattern's base snapshot, compared in
  *  the RPC itself. */
 export function targetSnapshotOf(
@@ -490,7 +490,7 @@ export interface ActiveConstraintFact {
   activatedAt: string;
 }
 
-/** Pure. The Strategy-scope section the planner and the Strategy
+/** Pure. The Portfolio-scope section the planner and the Portfolio
  *  conversation read: a constraints block in the driver context,
  *  never the cached system prompt — so withdrawing one takes effect
  *  on the next run, not the next deploy. */
@@ -499,7 +499,7 @@ export function strategyConstraintSection(constraints: readonly ActiveConstraint
   const lines = constraints.map((c) =>
     `- ${c.text}（学んだ制約: ${c.signature} の失敗から。ドラフト ${c.draftId.slice(0, 8)}…、${c.activatedAt.slice(0, 10)} に有効化）`);
   return [
-    "# 学んだ制約（この Strategy の仕事の進め方）",
+    "# 学んだ制約（この Portfolio の仕事の進め方）",
     "過去の仕事の結果から学び、Space の持ち主が有効化した決まりです。計画を立てるときはこれを守ってください。守れない場合は計画にその理由を書き、無視しないでください。",
     ...lines,
   ].join("\n");
@@ -647,7 +647,7 @@ export function effectOf(input: ConstraintEffectInput): ConstraintEffectResult {
 }
 
 /** Pure. The constraints a run ran under: the active ones for its
- *  definition or Strategy whose activation predates the run and
+ *  definition or Portfolio whose activation predates the run and
  *  whose retirement (if any) postdates it. The collector stamps
  *  these ids onto the outcome's evidence block at settle time. */
 export function activeConstraintIdsAt(

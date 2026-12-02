@@ -128,10 +128,10 @@ interface ElementDetailViewProps {
    *  opened from. */
   onNavigateRoot: () => void;
   onNavigateObject?: (objectId: string) => void;
-  /** Open a Strategy on the Strategy surface — the return leg of the round
+  /** Open a Portfolio on the Portfolio surface — the return leg of the round
    *  trip, taken from the Why this exists widget. Optional because
-   *  some hosts (Inbox, My Elements) have no Strategy surface to hand off to;
-   *  the widget then names the Strategy without a link. */
+   *  some hosts (Inbox, My Elements) have no Portfolio surface to hand off to;
+   *  the widget then names the Portfolio without a link. */
   onOpenStrategy?: (strategyId: string) => void;
   /** Opened from a notification about one comment — see ElementCommentsPanel. */
   focusCommentId?: string | null;
@@ -695,8 +695,8 @@ function ElementDetailBody({
             quiet heading. Rows hover-highlight and open inline pickers. */}
         <DetailPage reader={layout === 'reader'} rail={<>
             {/* What this Element is standing on — the decisions and
-                assumptions the Strategy bound to it. Above Properties for the
-                same reason Strategy intent sits above them on an Object: why
+                assumptions the Portfolio bound to it. Above Properties for the
+                same reason Portfolio intent sits above them on an Object: why
                 it exists comes before who owns it. */}
             {/* With nothing on the rail it takes no room, so Properties starts
                 level with the title. */}

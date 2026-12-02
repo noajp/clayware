@@ -7,9 +7,6 @@ import { supabase } from '@/lib/supabase';
 import { useCurrentUserId } from '@/providers/authContext';
 import type { ClaywareObject } from '@/types/database';
 import { useQuery } from '@tanstack/react-query';
-import { useMemo } from 'react';
-import { useObjects } from '@/Function/sync/explorerData';
-import { countActiveObjects } from '@/Function/shared/objectArchive';
 import { deleteObject } from './objectData';
 
 // Archive / restore an Object, and the reads that still reach an archived
@@ -17,7 +14,7 @@ import { deleteObject } from './objectData';
 // in Function/shared/objectArchive and in the database
 // (objects_archive_guard, archive_object / restore_object).
 
-const ARCHIVE_REFUSED = 'Only owners or admins of this Object’s Domain can archive or restore it.';
+const ARCHIVE_REFUSED = 'Only an owner or admin can archive or restore this Object.';
 const ARCHIVE_FAILED = 'The Object could not be archived. Try again.';
 const RESTORE_FAILED = 'The Object could not be restored. Try again.';
 
@@ -100,24 +97,4 @@ export function useObjectById(objectId: string | null) {
     /** True once the read has answered (or there is nothing to read). */
     settled: !enabled || query.isFetched || query.isError,
   };
-}
-
-/** How many Objects (archived included) still sit in a Domain. */
-export async function countDomainObjects(domainId: string): Promise<number> {
-  const { count, error } = await supabase
-    .from('objects')
-    .select('id', { count: 'exact', head: true })
-    .eq('domain_id', domainId);
-  if (error) throw error;
-  return count ?? 0;
-}
-
-/**
- * Counts a Strategy's linked Objects the way its Object list shows them:
- * the visible Objects still in use (the all-Domains explorer, shared cache).
- */
-export function useActiveObjectCount(): (objectIds: readonly string[]) => number {
-  const { data } = useObjects(null);
-  const activeIds = useMemo(() => new Set(data.objects.map((o) => o.id)), [data.objects]);
-  return useMemo(() => (objectIds: readonly string[]) => countActiveObjects(objectIds, activeIds), [activeIds]);
 }

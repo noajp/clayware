@@ -69,7 +69,7 @@ describe('opening an item', () => {
   });
 
   it('dedup ignores one-shots riding on the navigation, like route keys do', () => {
-    const object = makeTab('objects', { objectId: 'o1', landOnTab: 'elements' });
+    const object = makeTab('objects', { objectId: 'o1', strategyCreate: true });
     const state = stateWith(object);
     const next = openScreen(state, screen('objects', { objectId: 'o1' }), (s) => makeTab(s.view, s.navigation));
     expect(next.tabs).toHaveLength(1);

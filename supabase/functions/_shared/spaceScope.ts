@@ -1,5 +1,5 @@
 // The Space an AI entry works in (the Agent panel's open Space, an
-// Element's run, a Strategy conversation) bounds what the AI finds there.
+// Element's run, a Portfolio conversation) bounds what the AI finds there.
 // RLS answers "may this person see it"; a person in two companies' Spaces
 // may see both, but Clay working in one must not list, search or carry the
 // other's records into it. So every listing and search, run inside a Space,

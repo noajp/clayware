@@ -398,7 +398,7 @@ export async function verifyChain(steps: readonly ChainStep[], sha256Hex: (text:
 // the hash chain, and nothing here borrows the chain's language for it.
 // What the run itself claims is its finish (summary/result); the verdict
 // below is the separate verifier's judgement of that finish, and a run's
-// proposed readings are the numbers its finish offered the Strategy's
+// proposed readings are the numbers its finish offered the Portfolio's
 // measures. The server definitions live in
 // supabase/functions/_shared/runVerdict.ts and readingsGate.ts; these are
 // the web mirrors, pinned to them by agreement tests.
@@ -834,7 +834,7 @@ export const FAILURE_COMPENSATE_LABEL: Record<string, string> = {
   auto: 'Roll back automatically', ask: 'Ask before rolling back', never: 'Never roll back',
 };
 export const FAILURE_ESCALATE_LABEL: Record<string, string> = {
-  owner: 'Space owners', strategy: 'the Strategy’s owner', inbox: 'the Inbox',
+  owner: 'Space owners', strategy: 'the Portfolio’s owner', inbox: 'the Inbox',
 };
 export const FAILURE_SOURCE_LABEL: Record<string, string> = {
   definition: 'the definition’s failure section', catalog: 'the exception catalog', default: 'the engine default',
@@ -878,12 +878,12 @@ export function parseFailureDetail(raw: unknown): FailureDetail | null {
 }
 
 export type ProposedReadingHeldReason =
-  | 'awaiting-acceptance'   // checked pass, manual Strategy: lands when the work is accepted
+  | 'awaiting-acceptance'   // checked pass, manual Portfolio: lands when the work is accepted
   | 'verdict-not-pass'      // fail or unchecked verdict: never lands from this run
   | 'not-bound'             // measure is not one this run serves (dropped at validation; kept for the record)
   | 'write-failed';         // the intents update failed; see the run's step
 
-/** One reading a finish proposed for a Strategy measure, and whether it landed. */
+/** One reading a finish proposed for a Portfolio measure, and whether it landed. */
 export interface ProposedReading {
   measureId: string;
   value: number;

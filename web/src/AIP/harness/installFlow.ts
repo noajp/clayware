@@ -82,7 +82,7 @@ export function missingConnectors(
 /** The definition a piece of work follows, resolved the way the engine
  *  resolves it for a run (run-agent's loadDefinition): the first candidate
  *  slot that names an enabled definition wins — for an Element run, its
- *  own definition, then its Strategy's. A disabled definition is skipped
+ *  own definition, then its Portfolio's. A disabled definition is skipped
  *  as if its slot were empty. Null when no slot names a usable one. */
 export function workDefinition(
   candidateIds: readonly (string | null | undefined)[],
@@ -100,7 +100,7 @@ export function workDefinition(
 /** The connectors the work's own definition names that the Space has not
  *  connected — what a start of this work would go without. Candidate ids
  *  in the engine's resolution order (the Element's own, then its
- *  Strategy's). No usable definition, no named connectors: nothing is
+ *  Portfolio's). No usable definition, no named connectors: nothing is
  *  missing, because nothing was promised. */
 export function missingForWork(
   candidateIds: readonly (string | null | undefined)[],

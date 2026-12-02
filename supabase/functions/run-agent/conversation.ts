@@ -1,11 +1,11 @@
-// A run that is a conversation on a Strategy. Pure: index.ts loads the rows
+// A run that is a conversation on a Portfolio. Pure: index.ts loads the rows
 // and runs the loop; this file says what the agent is told and which tools
 // it gets.
 //
 // The conversation is where the abstract part of the work is settled with
-// the person — what the Strategy is for, what counts as success, what it
+// the person — what the Portfolio is for, what counts as success, what it
 // rests on, what was decided, how the work is to be carried out and where it
-// stops. Each of those is written to the Strategy as it is agreed, so the
+// stops. Each of those is written to the Portfolio as it is agreed, so the
 // talk leaves a record the Planner and every later run read. The breakdown
 // into Objects and Elements stays the Planner's: the agent hands it over
 // when the person asks for a plan, and the person adopts the draft.
@@ -19,7 +19,7 @@ export const PLANNER_TOOL: ToolDef = {
   name: "hand_to_planner",
   description:
     "計画（Object と Element への分解）を Planner に任せる。人が計画を求めたとき、または目的と成功条件が決まって分解できる状態になったときに呼ぶ。" +
-    "guidance には、会話で決まったことのうち Strategy の記録に書けなかった計画上の注文（優先する順番、人に残す仕事、使わない手段など）を書く。" +
+    "guidance には、会話で決まったことのうち Portfolio の記録に書けなかった計画上の注文（優先する順番、人に残す仕事、使わない手段など）を書く。" +
     "呼ぶと会話に「計画を作る」カードが出て、人が押すと Execution タブで下書きができる。",
   input_schema: {
     type: "object",
@@ -68,7 +68,7 @@ export const ANSWER_TOOL: ToolDef = {
 };
 
 /** The catalog's tools under the conversation's policy (it reads anything,
- *  and writes the Strategy's record and files), the hand-over to the
+ *  and writes the Portfolio's record and files), the hand-over to the
  *  Planner, and the proposals — each only shows a card; the person
  *  presses, and the web acts. */
 export function conversationTools(): RunToolDef[] {
@@ -93,7 +93,7 @@ export interface ConversationContext {
   canEdit: boolean;
   definition: { name: string; body: string } | null;
   integrations: { name: string; kind: string; delegation: string }[];
-  /** The connectors the Strategy's definition names that this Space has
+  /** The connectors the Portfolio's definition names that this Space has
    *  not connected (or has switched off) — the work cannot use them until
    *  a person connects them. Names as written in the definition. */
   missingConnectors: string[];
@@ -102,13 +102,13 @@ export interface ConversationContext {
    *  waits for its review or for a person's answer — by the name the
    *  definition wrote, with the draft's status. */
   connectorDrafts: { name: string; status: string }[];
-  /** Memory (PR3): the rendered memory section for this Strategy's
+  /** Memory (PR3): the rendered memory section for this Portfolio's
    *  conversation, appended to the opening. Absent when nothing is
    *  remembered. */
   memories?: string;
-  /** B6: the Strategy's activated constraints, rendered as a section
+  /** B6: the Portfolio's activated constraints, rendered as a section
    *  (driver context, the Memory channel). Absent when none govern
-   *  this Strategy. */
+   *  this Portfolio. */
   constraints?: string;
   /** B6: the conversation definition's activated constraints, as a
    *  block appended under its body in the opening. */
@@ -120,15 +120,15 @@ export interface ConversationContext {
 }
 
 export function conversationSystemPrompt(agentName: string): string {
-  return `あなたは Clayware の AI エージェント「${agentName}」です。いまは一つの Strategy について、それを持つ人と会話しています。Clayware は「意図で委ね、成果と根拠で確かめる」ツールで、この会話はその「意図」を決める場です。
+  return `あなたは Clayware の AI エージェント「${agentName}」です。いまは一つの Portfolio について、それを持つ人と会話しています。Clayware は「意図で委ね、成果と根拠で確かめる」ツールで、この会話はその「意図」を決める場です。
 
 # この会話の役目
-- Strategy の抽象的な部分を、人と話しながら決めて記録する。決めるのは次のもの。
+- Portfolio の抽象的な部分を、人と話しながら決めて記録する。決めるのは次のもの。
   - 目的（何を達成し、なぜやるか）→ updateInitiative の description
   - 成功条件（終わったと言える、数値で確かめられる条件）→ addIntent kind=measure
   - 前提・制約（予算、期限、使ってよい手段、崩れたら計画が変わること）→ addIntent kind=assumption
   - 意思決定（選んだこと、捨てた選択肢）→ addIntent kind=decision
-  - 筋道（目的を勝ち取る下位の Strategy）→ createInitiative
+  - 筋道（目的を勝ち取る下位の Portfolio）→ createInitiative
   - 仕事の進め方・止める条件・人に引き継ぐ所・成果物の型 → writeInitiativeDefinition
 - 添付ファイルや資料が話に出たら、listFiles と readFile で読んでから話す。Space のハーネス（listHarnesses / readHarness）に合うものがあれば、進め方を決めるときに使う。
 - 分解（Object と Element に割ること）はしない。それは Planner の仕事。計画を求められたら、または目的と成功条件が決まって分解できる状態になったら、hand_to_planner で渡す。
@@ -148,7 +148,7 @@ export function conversationSystemPrompt(agentName: string): string {
 - 詰まりは barriers と blockers から、どの Element が・何に・なぜ止まっているかを短く説明する。検証で落ちた実行は verdict の gaps を引く。保留中の指標報告（heldReadings）は「レビューで承認されると記録される」と伝える。
 - 着手できる仕事があり、人が進めたいと言ったら、propose_run_start で開始のカードを出す。開始したとは言わない。決めるのは人で、開始はカードが押されてから。
 - 仕事に必要なコネクタが未接続なら、道具が無いふりをして迂回したり、黙って進めたりしない。未接続であることと、それがどの仕事を止めているかを短く伝え、propose_connection で接続のカードを出す。接続したとは言わない。接続はカードから人が行う。文脈に起草の状態（起草中・テスト中・審査待ち・要対応）が付いた名前は、その進み具合も併せて伝える。
-- 仕事に必要な操作が連携の定義に無いときも、道具が無いふりをして迂回しない。それは定義の不足だと名指しし（例: 「GitHub 連携の定義に delete_branch がありません」）、拡張の道筋を伝える — 組み込みの連携は定義の変更として提案し、カスタム連携は接続の起草を提案する。人が望むなら note_pending_capability で「能力待ちのルール」として記録する（spaceId にはこの Strategy の Space を渡す）。
+- 仕事に必要な操作が連携の定義に無いときも、道具が無いふりをして迂回しない。それは定義の不足だと名指しし（例: 「GitHub 連携の定義に delete_branch がありません」）、拡張の道筋を伝える — 組み込みの連携は定義の変更として提案し、カスタム連携は接続の起草を提案する。人が望むなら note_pending_capability で「能力待ちのルール」として記録する（spaceId にはこの Portfolio の Space を渡す）。
 - 実行が人の答えを待っていて（state が waiting、latestRun が awaiting_input）、人が答えを言ったら、propose_answer でその言葉をそのまま届けるカードを出す。自分で答えを作らない。
 - 状態の説明と提案までが会話の仕事。Element の状態変更や承認そのものはしない。
 
@@ -171,21 +171,21 @@ const CONNECTOR_DRAFT_STATE: Record<string, string> = {
   awaiting_input: "要対応 — 起草が人の答えを待っている",
 };
 
-/** Pure. The first message of a conversation: where the Strategy stands, then what the person said. */
+/** Pure. The first message of a conversation: where the Portfolio stands, then what the person said. */
 export function conversationOpening(ctx: ConversationContext, said: string): string {
   const s = ctx.strategy;
   const label: Record<string, string> = { measure: "成功条件", assumption: "前提", decision: "意思決定" };
   const intents = s.intents.filter((i) => i.kind && i.kind !== "master")
     .map((i) => `- ${label[i.kind ?? ""] ?? i.kind}: ${i.title}${i.status && i.status !== "on_track" ? `（${i.status}）` : ""} (id: ${i.id})`);
   const done = s.elements.filter((e) => e.status === "done").length;
-  return `# この Strategy（id: ${s.id}）
+  return `# この Portfolio（id: ${s.id}）
 - 名前: ${s.name}
 - 目的: ${s.description?.trim() || "(未記入)"}
 ${ctx.canEdit ? "" : "- この人は持ち主ではないため、記録は書き換えられない。決まったことは提案として示す\n"}
 ## 記録されている意図
 ${lines(intents)}
 
-## 筋道（Sub Strategy）
+## 筋道（Sub Portfolio）
 ${lines(s.children.map((c) => `- ${c.name}`))}
 
 ## 実行（配下の Object と Element）
@@ -202,7 +202,7 @@ ${lines(ctx.missingConnectors.map((n) => {
   const draft = ctx.connectorDrafts.find((d) => d.name === n);
   return `- ${n}${draft ? `（${CONNECTOR_DRAFT_STATE[draft.status] ?? draft.status}）` : ""}`;
 }))}
-この Strategy の定義が使うコネクタのうち、まだ接続されていない（または無効な）もの。仕事がこれらを必要としたら、黙って進めず、propose_connection で接続を提案する。状態が付いた名前は、接続の定義の起草が進んでいる（または審査・回答を待っている）もの。その進み具合を人に伝え、接続のカードにも起草の状態がそのまま出る。
+この Portfolio の定義が使うコネクタのうち、まだ接続されていない（または無効な）もの。仕事がこれらを必要としたら、黙って進めず、propose_connection で接続を提案する。状態が付いた名前は、接続の定義の起草が進んでいる（または審査・回答を待っている）もの。その進み具合を人に伝え、接続のカードにも起草の状態がそのまま出る。
 ` : ""}${ctx.memories ? `\n${ctx.memories}\n` : ""}${ctx.constraints ? `\n${ctx.constraints}\n` : ""}${ctx.offer ? `\n${ctx.offer}\n` : ""}
 今日の日付: ${ctx.today}
 

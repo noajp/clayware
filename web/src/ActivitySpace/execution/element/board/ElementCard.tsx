@@ -312,8 +312,8 @@ export function ElementCard({ element, onRefresh, onOpen, badge, object, extra, 
             {(object || element.type) && (
               <div className="mt-2 flex min-w-0 flex-wrap items-center gap-1">
                 {element.type && <Chip className="max-w-full"><span className="truncate">{element.type}</span></Chip>}
-                {/* On a board that spans a Strategy's subtree: the
-                    Strategy under it that this work came by. */}
+                {/* On a board that spans a Portfolio's subtree: the
+                    Portfolio under it that this work came by. */}
                 {object?.via && (
                   <Chip title={object.via} className="max-w-full">
                     <NavStrategyIcon size={11} className="shrink-0" />

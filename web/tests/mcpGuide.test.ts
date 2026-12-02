@@ -55,7 +55,7 @@ describe('the guide', () => {
     expect(mcpTools('read').map((t: { name: string }) => t.name)).toContain('getClaywareGuide');
   });
 
-  it('returns the principles with the caller’s top Strategies and harnesses', async () => {
+  it('returns the principles with the caller’s top Portfolios and harnesses', async () => {
     const tables: Record<string, Row[]> = {
       strategies: [{ id: 's1', name: '国内で一番選ばれる', description: null, status: 'active' }, { id: 's2', name: '代理店を増やす', description: null, status: 'active' }],
       strategy_children: [{ parent_strategy_id: 's1', child_strategy_id: 's2' }],

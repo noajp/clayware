@@ -5,7 +5,7 @@ import { cn } from '@/lib/utils';
 import { useI18n } from '@/Function/i18n/I18nProvider';
 
 // Diamond milestone marker — a single-date ◇ on a timeline. Originated in
-// StrategyTimelineView (Object-band Strategy Timeline); pulled out here so
+// StrategyTimelineView (Object-band Portfolio Timeline); pulled out here so
 // the Execution-layer Gantt can draw the same object_milestones rows without
 // re-implementing the shape.
 

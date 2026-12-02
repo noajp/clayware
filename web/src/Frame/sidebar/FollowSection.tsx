@@ -14,7 +14,7 @@ import type { ElementWithDetails } from '@/hooks/useSupabase';
  *  Absent until they follow something. */
 export function FollowSection({ kinds, activeId, onOpen }: {
   kinds: readonly FollowKind[];
-  /** The open Strategy or Object, to mark its row. */
+  /** The open Portfolio or Object, to mark its row. */
   activeId: string | null;
   onOpen: (item: Followed) => void;
 }) {

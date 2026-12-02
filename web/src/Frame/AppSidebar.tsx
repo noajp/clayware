@@ -152,8 +152,8 @@ export function AppSidebar({
   const { data: allStrategies } = useStrategies();
   const openItem: OpenItem = followPickOpen ? null
     : activeView === 'strategy' && navigation.strategyId ? { kind: 'portfolio', id: navigation.strategyId }
-    // With no Vision chosen, these screens show the Space's first.
-    : activeView === 'vision' || activeView === 'strategy' ? { kind: 'vision', id: navigation.visionId ?? null }
+    // With no Vision chosen, its screen shows the Space's first.
+    : activeView === 'vision' ? { kind: 'vision', id: navigation.visionId ?? null }
     : activeView === 'objects' && navigation.objectId ? { kind: 'object', id: navigation.objectId, portfolioId: navigation.strategyId ?? null }
     : null;
   const openCreateMenu = () => {
@@ -415,7 +415,6 @@ export function AppSidebar({
               </>
             ) : (
               <>
-                {/* The Portfolio screen opens its create card once mounted. */}
                 <CreateMenuItem
                   icon={<NavStrategyModeIcon size={16} />}
                   label={t('Vision')}
@@ -426,7 +425,7 @@ export function AppSidebar({
                   icon={<NavStrategyIcon size={16} />}
                   label={t('Portfolio')}
                   desc={t('A way to get there')}
-                  onClick={() => { setCreateMenuOpen(false); onOpen('strategy', { strategyId: null, strategyCreate: true }); }}
+                  onClick={() => { setCreateMenuOpen(false); onNavigate({ strategyCreate: true }); }}
                 />
                 <CreateMenuItem
                   icon={<ObjectIcon size={14} />}

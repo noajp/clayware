@@ -12,7 +12,7 @@ import { useQuery, type QueryKey } from '@tanstack/react-query';
 // Object Milestones — ◇ markers on the Timeline
 // ============================================
 
-/** Bulk-fetch milestones for a set of Objects. Used by the Strategy
+/** Bulk-fetch milestones for a set of Objects. Used by the Portfolio
  *  Timeline view to render diamonds above each Object's band. */
 async function fetchObjectMilestones(objectIds: string[]): Promise<ObjectMilestone[]> {
   return await selectIn(

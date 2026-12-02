@@ -1,5 +1,4 @@
 import type { FilesRoute } from '@/Function/files/filesRoute';
-import type { ObjectTabType } from '@/types/database';
 
 /** Where an Element opened from ⌘K goes back to: the view, its Object and
  *  the Domain that were open when it was opened. */
@@ -37,11 +36,11 @@ export interface NavigationState {
   /** Table currently open in the Table surface (a `tables` row id). The list
    *  lives in the sidebar; this is which one the main pane shows. */
   tableId?: string | null;
-  /** Strategy currently open in the Strategy surface (a `strategies` row
-   *  id). null = the Strategy list. Lets other surfaces (e.g. an
-   *  Object's Properties rail) deep-link straight into a Strategy. */
+  /** Portfolio currently open in the Portfolio surface (a `strategies` row
+   *  id). null = the Portfolio list. Lets other surfaces (e.g. an
+   *  Object's Properties rail) deep-link straight into a Portfolio. */
   strategyId?: string | null;
-  /** The Vision the Strategy place shows: its page on the 'vision' screen,
+  /** The Vision the Portfolio place shows: its page on the 'vision' screen,
    *  its Portfolios on the 'strategy' list. null = the Space's first. */
   visionId?: string | null;
   /** The Sustainment the 'sustainment' screen shows (a `sustainments` row
@@ -53,18 +52,11 @@ export interface NavigationState {
   /** The Sustainment console opens on adding a function to that
    *  Sustainment (its page's "Add function"), rather than on its parts. */
   sustainmentAddFunction?: boolean;
-  /** The sidebar's "+" in Strategy mode asked for a new Strategy. The
-   *  Strategy list opens its create dialog and clears this. Carried in
+  /** The sidebar's "+" in Portfolio mode asked for a new Portfolio. The
+   *  Portfolio list opens its create dialog and clears this. Carried in
    *  navigation so the request lands in this tab's surface once it is
    *  mounted, not in whichever listener happened to exist. */
   strategyCreate?: boolean | null;
-  /** A one-shot request that the Domain surface open on this tab. Set by
-   *  the entry points that promise a landing (the sidebar's Domain row
-   *  promises Overview, its Objects row promises All Objects); DomainView
-   *  applies it once and clears it, so an incidental mount shows the tab
-   *  last used in that Domain instead. Not a place: excluded from history
-   *  route keys and stripped on reload restore, like `strategyCreate`. */
-  landOnTab?: ObjectTabType | null;
   documentId?: string | null;
   canvasId?: string | null;
 }

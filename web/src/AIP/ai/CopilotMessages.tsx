@@ -119,7 +119,7 @@ export function CopilotMessageView({ message, streaming, onRetry, onEdit, onDeci
 }
 
 /**
- * A connection the turn proposed, as the same card the Strategy
+ * A connection the turn proposed, as the same card the Portfolio
  * conversation shows: the needs are re-read from the Space's live
  * connections (a name connected since drops off; one whose latest test
  * failed stays, as a reauth), and connecting happens in the dialog the

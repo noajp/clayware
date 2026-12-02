@@ -71,7 +71,7 @@ export function useDomainRole(domainId: string | null) {
 }
 
 /** Why a Domain with Objects cannot be deleted, with how many remain. */
-export function domainHasObjectsMessage(count: number): string {
+function domainHasObjectsMessage(count: number): string {
   return translate('This Domain still has {count} Objects, including archived ones. Move them to another Domain or delete them first.', { count });
 }
 

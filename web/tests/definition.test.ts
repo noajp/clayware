@@ -122,7 +122,7 @@ describe('checking a harness', () => {
     expect(codes(body)).not.toContain('H005');
   });
 
-  it('reads how a Strategy is broken down', () => {
+  it('reads how a Portfolio is broken down', () => {
     expect(def.parseDefinition('# 目的\nx\n# 分け方\n- 画面ごとに Object を分ける\n').sections.breakdown).toBe('- 画面ごとに Object を分ける');
   });
 
@@ -148,7 +148,7 @@ describe('failure rows (B13)', () => {
   });
 
   it('names classes by their Japanese labels', () => {
-    const d = def.parseDefinition('# 目的\nx\n\n# 失敗の扱い\n- 認証失敗: 再試行なし、補償は自動、通知先: Inbox\n- 出典が古い: 補償は確認、エスカレーション: Strategy のオーナー\n');
+    const d = def.parseDefinition('# 目的\nx\n\n# 失敗の扱い\n- 認証失敗: 再試行なし、補償は自動、通知先: Inbox\n- 出典が古い: 補償は確認、エスカレーション: Portfolio のオーナー\n');
     expect(d.failure).toEqual([
       { class: 'auth_failed', retry: 0, compensate: 'auto', escalate: 'inbox', giveUpAfter: null },
       { class: 'stale_claims', retry: null, compensate: 'ask', escalate: 'strategy', giveUpAfter: null },

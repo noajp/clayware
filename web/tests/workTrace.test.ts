@@ -154,7 +154,7 @@ describe('traceStepFromWorkItem', () => {
 
   it("a failure's error is its detail, in the error tone", () => {
     expect(traceStepFromWorkItem({ id: 'w2', name: 'getInitiative', kind: 'read', detail: '', ok: false, error: 'denied' }))
-      .toEqual({ id: 'w2', label: 'Read the Strategy', chip: null, detail: 'denied', tone: 'error' });
+      .toEqual({ id: 'w2', label: 'Read the Portfolio', chip: null, detail: 'denied', tone: 'error' });
   });
 
   it('the hand-off to the Planner is a note, not work', () => {

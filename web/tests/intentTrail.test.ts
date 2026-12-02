@@ -10,7 +10,7 @@
 //   - the root Intent never appears — it is scope, not a reason; a measure
 //     does, because the Planner binds work to the success condition it serves
 //   - a decision another one has reversed floats above everything
-//   - with no reason named, an Element still serves its Objects' Strategies
+//   - with no reason named, an Element still serves its Objects' Portfolios
 //   - a binding on something outside the scope is not ours, even when its
 //     intent is
 //   - a review that is due floats above everything, including an off-track
@@ -186,7 +186,7 @@ describe('intentTrailRows', () => {
     expect(rows.map((r) => r.intentId)).toEqual(['live', 'closed']);
   });
 
-  it('groups by Strategy before falling back to a per-Strategy order_index', () => {
+  it('groups by Portfolio before falling back to a per-Portfolio order_index', () => {
     const rows = intentTrailRows(
       [
         binding({ intent_id: 'b0', target_id: 'el-1' }),
@@ -253,7 +253,7 @@ describe('intentTrailRows', () => {
 });
 
 describe('strategiesOfObjects', () => {
-  it('names the Strategies an Element\'s Objects belong to, by name, and none for an Object in none', () => {
+  it('names the Portfolios an Element\'s Objects belong to, by name, and none for an Object in none', () => {
     const strategies = [
       { id: 's2', name: 'Retention', objectIds: ['o1', 'o9'] },
       { id: 's1', name: 'Acquisition', objectIds: ['o1'] },

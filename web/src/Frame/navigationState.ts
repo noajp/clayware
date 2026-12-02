@@ -14,15 +14,15 @@ export function mergeNavigation(
   return next;
 }
 
-/** An Element opened by id shows over the Domain Elements list only; leaving
- * that view for any other forgets it, so coming back shows the list. */
+/** An Element opened by id shows on its own screen only; leaving it for any
+ * other forgets it. */
 export function navigationForView(navigation: NavigationState, view: string): NavigationState {
   if (view === 'domain-elements' || (!navigation.elementId && !navigation.elementReturn)) return navigation;
   return { ...navigation, elementId: null, elementReturn: null };
 }
 
-/** A normal Domain switch returns to the Object list and closes an Element
- * opened over the old Domain. An explicit route into this Domain already chose
+/** A normal Domain switch closes the Object and the Element opened in the
+ * old Domain. An explicit route into this Domain already chose
  * its Object (and the Element opened in it), so that selection must survive. */
 export function navigationAfterDomainChange(navigation: NavigationState, domainId: string): NavigationState {
   if (navigation.objectId && navigation.objectDomainId === domainId) return navigation;

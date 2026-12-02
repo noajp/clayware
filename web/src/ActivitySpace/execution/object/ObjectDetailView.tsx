@@ -18,7 +18,7 @@ import type { NavigationState } from '@/types/navigation';
 import { TabBar } from '@/Frame/TabBar';
 import { bulkSetAssignee } from '@/hooks/bulkAssign';
 import { CalendarView } from '@/ActivitySpace/calendar/CalendarView';
-import { DomainChain } from '@/ActivitySpace/execution/domain/DomainChain';
+import { ElementsBoard } from '@/ActivitySpace/execution/chain/ElementsBoard';
 import { SummaryView } from '@/ActivitySpace/execution/object/summary/SummaryView';
 import { OverviewView } from '@/ActivitySpace/execution/object/overview/OverviewView';
 import { GanttView } from '@/ActivitySpace/execution/element/gantt';
@@ -80,7 +80,7 @@ export function ObjectDetailView({ object, onNavigate, onRefresh, tabTypeOverrid
    *  Filters this Object's direct Elements (not the descendant rollup). */
   elementsControls?: ListControlsState;
   /** Switch the active top-level activity — passed through to the Overview
-   *  tab's "Strategy" property row, which jumps out to the Strategy surface. */
+   *  tab's "Portfolio" property row, which jumps out to the Portfolio surface. */
   onViewChange?: (view: string) => void;
 }) {
   const { t } = useI18n();
@@ -601,7 +601,7 @@ export function ObjectDetailView({ object, onNavigate, onRefresh, tabTypeOverrid
         {/* Board: this Object's Elements in their Status columns. */}
         {activeTab?.tab_type === 'flow' && (
           <div className="flex-1 overflow-hidden bg-card">
-            <DomainChain elements={filteredElements} objects={[object]} domainId={object.domain_id ?? null} canEdit nameObjects={false}
+            <ElementsBoard elements={filteredElements} objects={[object]} domainId={object.domain_id ?? null} canEdit nameObjects={false}
               onRefresh={onRefresh} onOpenElement={(id) => setDetailElementId(id)} />
           </div>
         )}

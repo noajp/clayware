@@ -40,7 +40,7 @@ import { setNextNotebookFolder } from '@/ActivitySpace/artifacts/notebook/notebo
 import { artifactTabOf, type ArtifactTab, type FilesRoute } from '@/Function/files/filesRoute';
 
 const OWNER_LABEL: Record<AttachmentOwnerKind, string> = {
-  element: 'Element', object: 'Object', strategy: 'Strategy', folder: 'Folder',
+  element: 'Element', object: 'Object', strategy: 'Portfolio', folder: 'Folder',
 };
 
 const nameOf = (f: SpaceFile) => { const dot = f.name.lastIndexOf('.'); return dot > 0 ? f.name.slice(0, dot) : f.name; };
@@ -48,7 +48,7 @@ const nameOf = (f: SpaceFile) => { const dot = f.name.lastIndexOf('.'); return d
 /**
  * Artifacts: one folder tree per Space. Folders nest without limit and hold
  * files, notebooks and slide decks; at the top sit the folders, and the files
- * attached to Elements, Objects and Strategies (each says what it is attached
+ * attached to Elements, Objects and Portfolios (each says what it is attached
  * to). A file opens beside the list; a notebook or a deck opens in its editor.
  */
 export function FilesView({ navigation, onNavigate, onViewChange }: {

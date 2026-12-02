@@ -21,7 +21,7 @@ describe('driverForRun (one driver per subject)', () => {
     expect(dispatch.driverForRun(subject({ element_id: 'e1', ai_session_id: 's1', mode: 'copilot' }))).toBe('execute');
   });
 
-  it('a Strategy’s run is its conversation', () => {
+  it('a Portfolio’s run is its conversation', () => {
     expect(dispatch.driverForRun(subject({ strategy_id: 'st1', mode: 'converse' }))).toBe('converse');
     expect(dispatch.driverForRun(subject({ strategy_id: 'st1', ai_session_id: 's1', mode: 'copilot' }))).toBe('converse');
   });

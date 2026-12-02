@@ -18,10 +18,10 @@ import { useCallback, useMemo } from 'react';
 // owner/admin of that Domain; taking it out needs one of the two.
 const LINK_REFUSED = 'Only owners or admins of both this Object and the Domain can file it there.';
 const UNLINK_REFUSED = 'Only owners or admins of this Object or of the Domain can take it out of there.';
-const DELETE_REFUSED = 'Only owners or admins of this Object or of its Domain can delete it.';
+const DELETE_REFUSED = 'Only an owner or admin can delete this Object.';
 const CREATE_CLEANUP_FAILED = 'The Object was created but could not be filed under every chosen Domain, and it could not be removed. Delete it, or ask an owner or admin of those Domains to file it.';
 const MOVE_NEEDS_MEMBERSHIP = 'You need to be a member of this Object to move it.';
-const CREATE_REFUSED = 'You can create an Object only in a Domain you can see.';
+const CREATE_REFUSED = 'You can’t create an Object here.';
 const DOMAIN_REQUIRED = 'Choose a Domain for this Object.';
 
 // ============================================

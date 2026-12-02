@@ -6,7 +6,7 @@
 // starter's whole reach. At its birth the server mints a chain scope
 // from settled records alone (the parent run's row, the child's
 // resolved definition, the Space's connection rows and their tested
-// manifests — never from model text): the Strategy the child serves,
+// manifests — never from model text): the Portfolio the child serves,
 // an allowlist of (integration, canonical action) pairs, and a depth
 // under a cap. The scope's truth is the run row (agent_runs.chain_
 // scope, insert-only, service role — migration 20261211090000); a
@@ -54,7 +54,7 @@ export interface ChainScope {
   rootRunId: string;
   /** The run that started this one; the run itself for a root. */
   parentRunId: string;
-  /** The Strategy this run's Element serves (strategyOfElement's
+  /** The Portfolio this run's Element serves (strategyOfElement's
    *  resolution), or null when it serves none. Recorded in v1, not
    *  enforced: the board/catalog reach stays the entry policy's
    *  judgement (design §9 limits). */
@@ -345,7 +345,7 @@ export function chainKeyForCall(it: IntegrationTool | undefined, call: ToolCall)
  *
  *   - a manifest command (read or write — D3: the fence binds
  *     reads too, because a read across the fence carries one
- *     Strategy's world into another's context): its allowlist key
+ *     Portfolio's world into another's context): its allowlist key
  *     decides.
  *   - a typed tool with no manifest (Drive's): the integration id
  *     decides — that surface has no canonical actions to list.
@@ -399,7 +399,7 @@ export async function loadDerivationIntegrations(db: SupabaseClient, spaceId: st
   });
 }
 
-/** The Strategy an Object serves (strategyOfElement's resolution,
+/** The Portfolio an Object serves (strategyOfElement's resolution,
  *  keyed by the Object the minting path already holds). */
 export async function strategyIdForObject(db: SupabaseClient, objectId: string | null): Promise<string | null> {
   if (!objectId) return null;

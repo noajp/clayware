@@ -20,7 +20,7 @@ import { bindSpaceInput } from "./spaceScope.ts";
 import type { RunToolDef } from "./toolLoading.ts";
 
 // Every operation Clayware's AI can perform inside Clayware, in one list, with one
-// executor. Each entry — the AI panel, a conversation on a Strategy, an
+// executor. Each entry — the AI panel, a conversation on a Portfolio, an
 // Element's run (automations start those) — takes its tools from here through
 // its policy (ENTRY_POLICIES): the entries differ in the context they give
 // and the permission they grant, never in which code does the work. A tool
@@ -72,12 +72,12 @@ export const CATALOG: CatalogTool[] = [
   ...entries(HARNESS_WRITE_TOOLS, "harness"),
   // Memory: recall reads in every entry; remember writes durable at a
   // person's word, so it is offered where a conversation can carry
-  // that word (the panel, a Strategy conversation) — never to an
+  // that word (the panel, a Portfolio conversation) — never to an
   // Element's run, whose learning enters as episodes at its finish.
   ...entries(MEMORY_TOOLS, "memory"),
   // Sustainments (a Space's own apps) and their functions' definition
   // documents. Reading them is open to every entry; making and changing
-  // them is the panel's and an outside agent's reach — a run or a Strategy
+  // them is the panel's and an outside agent's reach — a run or a Portfolio
   // conversation does not restructure the Space's apps while it works.
   ...entries(SUSTAINMENT_TOOLS, "sustainment"),
   // Connections: a Space's links to outside services. Reading them is
@@ -95,7 +95,7 @@ export const CATALOG: CatalogTool[] = [
   ...entries(RUN_EVIDENCE_TOOLS as ToolDef[], "execution"),
   // Schedules (automationTools.ts): reading them is open to every entry;
   // making and changing one is the panel's and an outside agent's reach —
-  // a person asked for recurring work there. A run or a Strategy
+  // a person asked for recurring work there. A run or a Portfolio
   // conversation does not set work going on its own clock.
   ...entries(AUTOMATION_READ_TOOLS, "automation"),
   ...entries(AUTOMATION_WRITE_TOOLS, "automation"),
@@ -163,8 +163,8 @@ export const ENTRY_POLICIES: Record<Entry, EntryPolicy> = {
     effects: ["read", "write", "delete"],
     core: [...READ_CORE, "createInitiative", "createElements", "updateElement", "writeFile", "createDocument"],
   },
-  // A conversation settles a Strategy's intent: it reads anything and writes
-  // the Strategy's record and files. Breaking it down into Objects and
+  // A conversation settles a Portfolio's intent: it reads anything and writes
+  // the Portfolio's record and files. Breaking it down into Objects and
   // Elements is the Planner's (hand_to_planner).
   conversation: {
     effects: ["read"],
@@ -174,7 +174,7 @@ export const ENTRY_POLICIES: Record<Entry, EntryPolicy> = {
   },
   // An Element's run (started by a person or an automation, possibly on
   // input from outside): it reads anything and does the work on the board
-  // and in files. A change to a Strategy — the purpose, the success
+  // and in files. A change to a Portfolio — the purpose, the success
   // conditions the verifier checks, the harness the run follows (its own
   // or the Space's) — waits for the person's approval. It never removes
   // anything, and Tables and boards it changes only through its own
@@ -253,7 +253,7 @@ export function summaryOf(description: string): string {
 export function catalogIndex(tools: (RunToolDef & { area?: ToolArea })[]): string {
   const deferred = tools.filter((t) => t.defer);
   if (!deferred.length) return "";
-  const label: Record<ToolArea, string> = { strategy: "Strategy", execution: "Execution", table: "Table", board: "ボード", files: "ファイル", harness: "ハーネス", memory: "記憶", sustainment: "Sustainment", connection: "接続", automation: "予定" };
+  const label: Record<ToolArea, string> = { strategy: "Portfolio", execution: "Execution", table: "Table", board: "ボード", files: "ファイル", harness: "ハーネス", memory: "記憶", sustainment: "Sustainment", connection: "接続", automation: "予定" };
   const groups = new Map<string, string[]>();
   for (const t of deferred) {
     const g = t.area ? label[t.area] : "その他";

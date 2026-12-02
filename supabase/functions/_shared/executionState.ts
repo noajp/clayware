@@ -1,4 +1,4 @@
-// Where a Strategy's work stands, read on the server. A line-for-line port
+// Where a Portfolio's work stands, read on the server. A line-for-line port
 // of the web's missionModel.actionState / missionBarriers (the Execution
 // Chain's own reading) over server row shapes, so the conversation's
 // getInitiativeExecution answers with the same states the Chain shows.

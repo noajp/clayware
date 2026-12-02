@@ -95,7 +95,7 @@ function ExecutePlanBody({ element, domainId, onRequestClose, registerCloseActio
   const { run, pending, steps, isMine } = agent;
   const { state, readOnly } = planPopupState(run, pending, isMine);
 
-  // The declared outline: the Element's OWN definition only (a Strategy's
+  // The declared outline: the Element's OWN definition only (a Portfolio's
   // definition is direction the engine resolves, not this Element's
   // declaration), read through the same parse the flow projection uses.
   const spaceId = useActiveSpaceId();

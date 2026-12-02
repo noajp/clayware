@@ -253,7 +253,7 @@ const LABEL_CAP = 220;
  * that produced the unit, and the loop cannot see the plan — a person
  * can. One signal per run (the fingerprint dedups it to one telling,
  * plus the snapshot's one escalation), naming the Element and the
- * standing gaps, pointed at the Strategy conversation where plans
+ * standing gaps, pointed at the Portfolio conversation where plans
  * are re-made. Nothing here acts: the heartbeat notifies, it does
  * not re-plan.
  */
@@ -267,7 +267,7 @@ export function correctionExhaustedSignals(rows: readonly ExhaustedRunFact[]): H
     const label = (gaps ? `${title}（不足: ${gaps}）` : title).slice(0, LABEL_CAP);
     out.push({
       kind: "correction_exhausted", id: r.runId, since: r.finishedAt ?? r.updatedAt,
-      label, place: "Strategy の会話で計画を見直せます",
+      label, place: "Portfolio の会話で計画を見直せます",
     });
   }
   return out;

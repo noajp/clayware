@@ -1,14 +1,14 @@
-// A Strategy's evaluation, read off the records its finished runs left —
+// A Portfolio's evaluation, read off the records its finished runs left —
 // for the Evaluation tab.
 //
 // ATTRIBUTION (load-bearing): aggregation is BY ELEMENT SET, never by
 // run_outcomes.strategy_id. That column is deliberately honest-single
-// (outcomeCollector's strategyIdOf): a run serving several Strategies names
+// (outcomeCollector's strategyIdOf): a run serving several Portfolios names
 // none (null) rather than picking one, so aggregating by it would silently
-// undercount every multi-Strategy Object. The tab instead takes the
-// Strategy's Elements — the exact set its Objects carry — and reads outcomes
-// by element_id. An Element in two Strategies counts in both (the
-// useInitiativeHealth rule); an Element in two Objects of THIS Strategy
+// undercount every multi-Portfolio Object. The tab instead takes the
+// Portfolio's Elements — the exact set its Objects carry — and reads outcomes
+// by element_id. An Element in two Portfolios counts in both (the
+// useInitiativeHealth rule); an Element in two Objects of THIS Portfolio
 // counts once in the headline and is partitioned under the first Object
 // that carries it, so the per-Object rows sum to the headline.
 //
@@ -267,7 +267,7 @@ export interface FailureMixEntry { failureClass: string; count: number }
  *  The item text is the definition's own words, verbatim — items from
  *  different definitions that happen to share a text aggregate
  *  together, which is the honest reading of "this declared bar, across
- *  the Strategy's work". */
+ *  the Portfolio's work". */
 export interface ChecksItemEvaluation {
   item: string;
   pass: number;
@@ -381,7 +381,7 @@ export interface EvaluationReport {
   checksItems: ChecksItemEvaluation[];
   objects: ObjectEvaluation[];
   definitions: DefinitionEvaluation[];
-  /** The period's deliverables across the Strategy, worst-first by
+  /** The period's deliverables across the Portfolio, worst-first by
    *  size signal then recency (compareDeliverables). */
   deliverables: DeliverableEvaluation[];
   trend: TrendBucket[];
@@ -484,7 +484,7 @@ export function buildEvaluation(input: EvaluationInputs): EvaluationReport {
   const { objects, period, now } = input;
   const startMs = periodStartMs(period, now);
 
-  // The Strategy's element set, and each Element's home for partitioning:
+  // The Portfolio's element set, and each Element's home for partitioning:
   // the first Object (in scope order) that carries it.
   const elementHome = new Map<string, string>();
   const elementInfo = new Map<string, { title: string; displayId: string | null }>();
@@ -495,8 +495,8 @@ export function buildEvaluation(input: EvaluationInputs): EvaluationReport {
     }
   }
 
-  // Element-set attribution: only outcomes on the Strategy's Elements,
-  // inside the period. An outcome naming several Strategies through a
+  // Element-set attribution: only outcomes on the Portfolio's Elements,
+  // inside the period. An outcome naming several Portfolios through a
   // shared Element counts here exactly because its element_id is in the
   // set — its (possibly null) strategy_id is never consulted.
   const scoped: EvaluationOutcomeRow[] = [];

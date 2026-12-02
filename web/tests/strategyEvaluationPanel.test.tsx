@@ -61,7 +61,7 @@ beforeEach(() => {
 });
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 
-describe('Strategy Evaluation tab', () => {
+describe('Portfolio Evaluation tab', () => {
   it('cold start: one empty state, no headline zeroes', () => {
     render(<StrategyEvaluationPanel objects={OBJECTS} />);
     expect(screen.getByText('No evaluation records yet')).toBeTruthy();

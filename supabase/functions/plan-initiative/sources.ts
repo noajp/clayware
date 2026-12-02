@@ -1,4 +1,4 @@
-// The files attached to a Strategy, as the Planner reads them: every one,
+// The files attached to a Portfolio, as the Planner reads them: every one,
 // whole. Text files are decoded from their bytes, a PDF goes to the model as
 // the document itself, and anything else is read from the text Clayware
 // extracted from it. Nothing is cut short. When everything together is more
@@ -32,7 +32,7 @@ export function sourceReport(sources: Source[]): { name: string; chars: number; 
   return sources.map(({ name, chars, mode, reason }) => ({ name, chars, mode, ...(reason ? { reason } : {}) }));
 }
 
-/** Every live file attached to the Strategy, newest version of each, read. */
+/** Every live file attached to the Portfolio, newest version of each, read. */
 export async function readStrategySources(db: SupabaseClient, strategyId: string): Promise<Source[]> {
   const { data, error } = await db.from("attachments")
     .select("id, name, mime_type, path, previous_id, created_at")

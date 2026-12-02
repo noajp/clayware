@@ -110,7 +110,7 @@ describe('digestTitleFor', () => {
 describe('correction_exhausted (B3)', () => {
   const exhausted = (over: Record<string, unknown> = {}) => signal({
     kind: 'correction_exhausted', id: 'r9', since: hoursAgo(30),
-    label: '競合を調べる（不足: 件数が足りない）', place: 'Strategy の会話で計画を見直せます', ...over,
+    label: '競合を調べる（不足: 件数が足りない）', place: 'Portfolio の会話で計画を見直せます', ...over,
   });
 
   it('fingerprints by the run — a new exhausted run is a new wait', () => {

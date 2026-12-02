@@ -6,14 +6,14 @@ import { StatusLook } from '@/Function/shared/StatusLook';
 import { StatusMenu } from '@/Function/shared/StatusMenu';
 import { stageOf, statusOf, statusesByStage, type Status, type StatusRow, type StatusScope } from '@/Function/shared/workStatus';
 
-/** An Object's or a Strategy's status as a mark — the same marks an
+/** An Object's or a Portfolio's status as a mark — the same marks an
  *  Element's status shows. `progress` fills the In Progress pie. */
 export function WorkStatusMark({ status, progress = 0, size = 14 }: { status: Status; progress?: number; size?: number }) {
   return <StatusLook status={status} progress={progress} size={size} />;
 }
 
 /**
- * Picks the status an Object or a Strategy stands in — the same list an
+ * Picks the status an Object or a Portfolio stands in — the same list an
  * Element's status picker shows (StatusMenu): every stage with its own
  * status, and the ones the Space added under it. `onChange` gets the stage
  * and the status within it (null for the stage's own). How far the work has

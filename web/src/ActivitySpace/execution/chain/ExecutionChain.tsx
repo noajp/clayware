@@ -10,7 +10,7 @@ import { BoardColumn, BoardLane, CHAIN_COLUMN_WIDTH } from '../element/board/Boa
 // The Execution Chain: work in Status columns, drawn with the shared
 // columns and cards. What waits on a person is a chip on its card
 // (WaitingChip), not a column of its own. Both hosts draw this one
-// component — a Strategy's Execution tab (the Planner's draft among its
+// component — a Portfolio's Execution tab (the Planner's draft among its
 // cards) and a Domain's Flow tab alike.
 //
 // Every column renders at full width, empty or not — the columns are the

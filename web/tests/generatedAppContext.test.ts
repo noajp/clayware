@@ -38,7 +38,7 @@ beforeEach(() => {
   });
 });
 describe('generated app scoped data', () => {
-  it('reads every page of primary and multi-home Elements once and only related Strategy', async () => {
+  it('reads every page of primary and multi-home Elements once and only related Portfolio', async () => {
     const snapshot = await readGeneratedAppContext('object', 'user');
     expect(snapshot.elements.map(e => e.id)).toEqual(['a', 'b']);
     expect(snapshot.initiatives.map(i => i.id)).toEqual(['strategy']);

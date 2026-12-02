@@ -6,7 +6,7 @@ import { supabase } from '@/lib/supabase';
 import { useCurrentUserId } from '@/providers/authContext';
 import { useActiveSpaceId } from '@/Function/space/activeSpaceStore';
 
-// Follow: the Visions, Strategies, Objects and Elements a person keeps at
+// Follow: the Visions, Portfolios, Objects and Elements a person keeps at
 // hand —
 // listed under "Following" in Execution's sidebar, toggled by the check
 // beside a page's "…". Kept per person in home_pins (each sees only their
@@ -21,7 +21,7 @@ export interface Followed {
   id: string;
   label: string;
   /** The Object it opens in (itself for an Object, its home for an Element;
-   *  null for a Vision, a Strategy or a Domain). */
+   *  null for a Vision, a Portfolio or a Domain). */
   objectId: string | null;
   domainId: string | null;
   status: string | null;

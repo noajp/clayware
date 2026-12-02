@@ -1,17 +1,17 @@
-// strategy-gap — Clay reads a Strategy against the work under it and
+// strategy-gap — Clay reads a Portfolio against the work under it and
 // records where the two have drifted apart.
 //
 // Request (POST JSON, Authorization: Bearer <the person's Supabase JWT>):
 //   { strategyId }
 // Response: the strategy_gap_checks row it wrote.
 //
-// Everything is read as the caller (RLS): the Strategy, the Strategies
+// Everything is read as the caller (RLS): the Portfolio, the Portfolios
 // below it, their Objects and the open Elements in them. What the caller
 // cannot read, the model never sees, and a finding can only name what the
 // model was given (gapBrief.readAnswer). Only the record itself is written
 // with the service role, as code-changes writes its intent check.
 //
-// It is called by a person from the Strategy's Evaluation tab — never on a
+// It is called by a person from the Portfolio's Evaluation tab — never on a
 // schedule — and it stops before the model when the Space's monthly AI
 // budget is already spent.
 
@@ -30,7 +30,7 @@ const corsHeaders = {
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
 
-/** How deep below the Strategy the check walks. */
+/** How deep below the Portfolio the check walks. */
 const MAX_DEPTH = 4;
 const CHUNK = 200;
 
@@ -50,7 +50,7 @@ async function inChunks<T>(ids: string[], read: (chunk: string[]) => PromiseLike
 
 /** Everything the check reads, as the caller sees it. */
 async function readScope(db: SupabaseClient, root: BriefStrategy): Promise<GapInput> {
-  // The Strategies below, breadth first, each once at its shallowest depth.
+  // The Portfolios below, breadth first, each once at its shallowest depth.
   const below: BriefStrategy[] = [];
   const seen = new Set([root.id]);
   let frontier = [root.id];
@@ -154,7 +154,7 @@ Deno.serve(async (req: Request) => {
   if (!strategyId) return json({ error: "strategyId is required" }, 400);
   const { data: strategy } = await userDb.from("strategies")
     .select("id, name, description, activity_space_id").eq("id", strategyId).maybeSingle();
-  if (!strategy) return json({ error: "Strategy not found" }, 404);
+  if (!strategy) return json({ error: "Portfolio not found" }, 404);
   const row = strategy as { id: string; name: string; description: string | null; activity_space_id: string | null };
 
   if (!(await clayAllowed(userDb, row.activity_space_id))) return json(PLAN_REFUSAL, 403);
@@ -181,7 +181,7 @@ Deno.serve(async (req: Request) => {
       return json({ error: `The model returned ${res.status}${detail ? `: ${detail}` : ""}` }, 502);
     }
     const out = await res.json() as { content?: { type: string; text?: string }[]; stop_reason?: string; usage?: Record<string, number> };
-    if (out.stop_reason === "refusal") return json({ error: "The model declined to read this Strategy" }, 502);
+    if (out.stop_reason === "refusal") return json({ error: "The model declined to read this Portfolio" }, 502);
     let raw: unknown;
     try { raw = JSON.parse(out.content?.find((b) => b.type === "text")?.text ?? ""); } catch { return json({ error: "The model returned no answer" }, 502); }
     const answer = readAnswer(input, raw);

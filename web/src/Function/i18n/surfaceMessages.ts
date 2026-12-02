@@ -1,7 +1,7 @@
 // Board and page surfaces: widget names and descriptions, the widget picker,
 // the Calendar grid, Create Domain, and the overview widgets' own copy.
 // One row per message: [ja, ko, fr, es]. Concept names (Domain, Object,
-// Element, Strategy, Space, Worker, Phase) stay English in every language.
+// Element, Portfolio, Space, Worker, Phase) stay English in every language.
 type Row = [ja: string, ko: string, fr: string, es: string];
 
 const SURFACE_MESSAGES: Record<string, Row> = {
@@ -15,8 +15,6 @@ const SURFACE_MESSAGES: Record<string, Row> = {
   'Visions': ['Visions', 'Visions', 'Visions', 'Visions'],
   'Arrange Portfolios': ['Portfolio を並べ替える', 'Portfolio 정렬', 'Organiser les Portfolios', 'Ordenar los Portfolios'],
   'Could not load. Reload the page to try again.': ['読み込めませんでした。ページを再読み込みしてください。', '불러오지 못했습니다. 페이지를 새로고침하세요.', 'Chargement impossible. Rechargez la page.', 'No se pudo cargar. Recarga la página.'],
-  'The places Objects are kept. Who sees an Object, and its types and settings, come from its Domain.': ['Object を置く場所です。Object を見られる人、種類、設定は、置いた Domain で決まります。', 'Object를 두는 곳입니다. Object를 볼 수 있는 사람과 종류, 설정은 Domain에서 정합니다.', 'Les endroits où sont rangés les Objects. Qui voit un Object, ses types et ses réglages viennent de son Domain.', 'Los lugares donde se guardan los Objects. Quién ve un Object, sus tipos y sus ajustes vienen de su Domain.'],
-  'A Domain is where Objects are kept.': ['Domain は Object を置く場所です。', 'Domain은 Object를 두는 곳입니다.', 'Un Domain est l’endroit où sont rangés les Objects.', 'Un Domain es donde se guardan los Objects.'],
   'Create your first Object': ['最初の Object を作成', '첫 Object 만들기', 'Créez votre premier Object', 'Crea tu primer Object'],
   'An Object holds the Elements of one piece of work, close to a project.': ['Object は、一つの仕事の Element をまとめる持ち場です。プロジェクトに近いものです。', 'Object는 하나의 일에 속한 Element를 모아 두는 곳으로, 프로젝트에 가깝습니다.', 'Un Object réunit les Elements d’un même travail, proche d’un projet.', 'Un Object reúne los Elements de un mismo trabajo, parecido a un proyecto.'],
   'Create your first Element': ['最初の Element を作成', '첫 Element 만들기', 'Créez votre premier Element', 'Crea tu primer Element'],
@@ -56,14 +54,12 @@ const SURFACE_MESSAGES: Record<string, Row> = {
   'Drag to reorder': ['ドラッグで並べ替え', '드래그해 순서 변경', 'Glissez pour réorganiser', 'Arrastra para reordenar'],
   'Loading widgets…': ['ウィジェットを読み込み中…', '위젯 불러오는 중…', 'Chargement des widgets…', 'Cargando widgets…'],
   'Saving layout…': ['配置を保存中…', '배치 저장 중…', 'Enregistrement de la disposition…', 'Guardando la disposición…'],
-  'How this Domain says its work contributes to each Strategy': ['この Domain の仕事が各 Strategy にどう貢献するか', '이 Domain의 일이 각 Strategy에 어떻게 기여하는지', 'Comment le travail de ce Domain contribue à chaque Strategy', 'Cómo contribuye el trabajo de este Domain a cada Strategy'],
-  'The Strategies this Domain’s Objects contribute to': ['この Domain の Object が貢献する Strategy', '이 Domain의 Object가 기여하는 Strategy', 'Les Strategies auxquelles contribuent les Objects de ce Domain', 'Las Strategies a las que contribuyen los Objects de este Domain'],
   // ── Widget names ──────────────────────────────────────────────
   'AI app': ['AI アプリ', 'AI 앱', 'App IA', 'App de IA'],
   'Deck': ['スライド', '슬라이드', 'Présentation', 'Presentación'],
   'Approaches': ['アプローチ', '접근 방식', 'Approches', 'Enfoques'],
-  'Related Strategies': ['関連する Strategy', '관련 Strategy', 'Strategies liées', 'Strategies relacionadas'],
-  'Strategy intent': ['Strategy の意図', 'Strategy 의도', 'Intention de la Strategy', 'Intención de la Strategy'],
+  'Related Portfolios': ['関連する Portfolio', '관련 Portfolio', 'Portfolios liés', 'Portfolios relacionados'],
+  'Portfolio intent': ['Portfolio の意図', 'Portfolio 의도', 'Intention du Portfolio', 'Intención del Portfolio'],
   'Linked Note': ['リンクしたノート', '연결된 노트', 'Note liée', 'Nota vinculada'],
   'Situation': ['状況', '상황', 'Situation', 'Situación'],
   'Decision Lab': ['意思決定ラボ', '의사결정 랩', 'Labo de décision', 'Laboratorio de decisiones'],
@@ -88,16 +84,16 @@ const SURFACE_MESSAGES: Record<string, Row> = {
   'A Note from Notebook, written in place': ['Notebook のノートを、その場で書く', 'Notebook의 노트를 그 자리에서 작성', 'Une note du Notebook, écrite sur place', 'Una nota del Notebook, escrita aquí mismo'],
   'Your table data as editable rows, grouped cards, or a chart': ['Table のデータを、編集できる行・グループ化したカード・グラフで表示', 'Table 데이터를 편집 가능한 행, 그룹 카드, 차트로', 'Les données de votre Table en lignes modifiables, cartes groupées ou graphique', 'Los datos de tu Table como filas editables, tarjetas agrupadas o gráfico'],
   'Type, dates, lead, progress': ['種類・日付・担当・進捗', '유형, 날짜, 책임자, 진행률', 'Type, dates, responsable, progression', 'Tipo, fechas, responsable, progreso'],
-  'Why this exists, from the Strategy it feeds': ['これがある理由を、貢献先の Strategy から示す', '기여하는 Strategy에서 본 존재 이유', 'Pourquoi il existe, d’après la Strategy qu’il sert', 'Por qué existe, según la Strategy a la que contribuye'],
+  'Why this exists, from the Portfolio it feeds': ['これがある理由を、貢献先の Portfolio から示す', '기여하는 Portfolio에서 본 존재 이유', 'Pourquoi il existe, d’après le Portfolio qu’il sert', 'Por qué existe, según el Portfolio al que contribuye'],
   'Pin a Note to this Object': ['この Object にノートを固定する', '이 Object에 노트 고정', 'Épingler une note à cet Object', 'Fijar una nota a este Object'],
-  'Whether this Strategy is going to land': ['この Strategy が達成できそうか', '이 Strategy가 달성될지', 'Si cette Strategy va aboutir', 'Si esta Strategy va a cumplirse'],
+  'Whether this Portfolio is going to land': ['この Portfolio が達成できそうか', '이 Portfolio가 달성될지', 'Si ce Portfolio va aboutir', 'Si este Portfolio va a cumplirse'],
   'Compare ways to protect a commitment and see the cost to other work': ['約束を守る方法を比べ、ほかの仕事への影響を見る', '약속을 지킬 방법을 비교하고 다른 일에 미치는 비용 보기', 'Comparer les façons de tenir un engagement et voir le coût pour le reste', 'Compara formas de cumplir un compromiso y mira el coste para el resto del trabajo'],
   'Which Object is hurting, and who is carrying it': ['どの Object が苦しく、誰が抱えているか', '어느 Object가 힘들고 누가 맡고 있는지', 'Quel Object souffre, et qui le porte', 'Qué Object sufre y quién lo sostiene'],
-  'The Strategy, decisions, premises and success conditions this work stands on': ['この作業の根拠になっている Strategy・意思決定・前提・成功条件', '이 작업의 근거가 되는 Strategy·결정·가정·성공 조건', 'La Strategy, les décisions, hypothèses et conditions de succès sur lesquelles repose ce travail', 'La Strategy, las decisiones, supuestos y condiciones de éxito en que se apoya este trabajo'],
-  'Assignments flowing from Worker to Object to Strategy': ['Worker から Object、Strategy へとつながる担当', 'Worker에서 Object, Strategy로 이어지는 배정', 'Les affectations, du Worker à l’Object puis à la Strategy', 'Asignaciones del Worker al Object y a la Strategy'],
-  'The Strategy cascade, with its measures as key results': ['Strategy の連なりを、成功条件を主要な結果として表示', 'Strategy 계층과 성공 조건을 핵심 결과로', 'La cascade de Strategies, avec leurs mesures comme résultats clés', 'La cascada de Strategies, con sus medidas como resultados clave'],
+  'The Portfolio, decisions, premises and success conditions this work stands on': ['この作業の根拠になっている Portfolio・意思決定・前提・成功条件', '이 작업의 근거가 되는 Portfolio·결정·가정·성공 조건', 'Le Portfolio, les décisions, hypothèses et conditions de succès sur lesquelles repose ce travail', 'El Portfolio, las decisiones, supuestos y condiciones de éxito en que se apoya este trabajo'],
+  'Assignments flowing from Worker to Object to Portfolio': ['Worker から Object、Portfolio へとつながる担当', 'Worker에서 Object, Portfolio로 이어지는 배정', 'Les affectations, du Worker à l’Object puis au Portfolio', 'Asignaciones del Worker al Object y al Portfolio'],
+  'The Portfolio cascade, with its measures as key results': ['Portfolio の連なりを、成功条件を主要な結果として表示', 'Portfolio 계층과 성공 조건을 핵심 결과로', 'La cascade de Portfolios, avec leurs mesures comme résultats clés', 'La cascada de Portfolios, con sus medidas como resultados clave'],
   'How far each reading is from the condition it is judged against': ['各計測値が判断基準からどれだけ離れているか', '각 측정값이 판단 기준에서 얼마나 떨어져 있는지', 'L’écart entre chaque mesure et sa condition de réussite', 'Cuánto se aleja cada lectura de la condición con que se juzga'],
-  'The conditions this Strategy is held to': ['この Strategy の成功条件', '이 Strategy의 성공 조건', 'Les conditions de réussite de cette Strategy', 'Las condiciones que debe cumplir esta Strategy'],
+  'The conditions this Portfolio is held to': ['この Portfolio の成功条件', '이 Portfolio의 성공 조건', 'Les conditions de réussite de ce Portfolio', 'Las condiciones que debe cumplir este Portfolio'],
   'What the plan takes as given': ['計画が前提にしていること', '계획이 전제로 하는 것', 'Ce que le plan tient pour acquis', 'Lo que el plan da por sentado'],
   'What was chosen, and when it is due for review': ['何を選んだか、いつ見直すか', '무엇을 골랐고 언제 다시 볼지', 'Ce qui a été choisi, et quand le revoir', 'Qué se eligió y cuándo revisarlo'],
   'Completion across the whole subject, as a bar': ['全体の完了率を棒で表示', '전체 완료율을 막대로', 'L’avancement global, en barre', 'El avance total, como barra'],
@@ -134,17 +130,10 @@ const SURFACE_MESSAGES: Record<string, Row> = {
   'No hours tracked': ['工数の記録はありません', '기록된 시간이 없습니다', 'Aucune heure saisie', 'No hay horas registradas'],
   'No Objects in this Domain yet.': ['この Domain にはまだ Object がありません。', '이 Domain에는 아직 Object가 없습니다.', 'Aucun Object dans ce Domain pour l’instant.', 'Este Domain aún no tiene Objects.'],
   'Through': ['経由', '경유', 'Via', 'A través de'],
-  'Loading Strategies…': ['Strategy を読み込み中…', 'Strategy 불러오는 중…', 'Chargement des Strategies…', 'Cargando Strategies…'],
-  'Unable to load related Strategies.': ['関連する Strategy を読み込めませんでした。', '관련 Strategy를 불러오지 못했습니다.', 'Impossible de charger les Strategies liées.', 'No se pudieron cargar las Strategies relacionadas.'],
-  'No Strategies linked yet. Add this Domain’s Objects to a Strategy to connect intent and execution.': ['まだ Strategy とつながっていません。この Domain の Object を Strategy に加えると、意図と実行がつながります。', '아직 연결된 Strategy가 없습니다. 이 Domain의 Object를 Strategy에 추가하면 의도와 실행이 연결됩니다.', 'Aucune Strategy liée. Ajoutez les Objects de ce Domain à une Strategy pour relier l’intention et l’exécution.', 'Aún no hay Strategies vinculadas. Añade los Objects de este Domain a una Strategy para unir intención y ejecución.'],
-  'Strategies supported by Objects in this Domain.': ['この Domain の Object が支えている Strategy。', '이 Domain의 Object가 뒷받침하는 Strategy.', 'Strategies portées par des Objects de ce Domain.', 'Strategies que apoyan los Objects de este Domain.'],
+  'Loading Portfolios…': ['Portfolio を読み込み中…', 'Portfolio 불러오는 중…', 'Chargement des Portfolios…', 'Cargando Portfolios…'],
+  'Unable to load related Portfolios.': ['関連する Portfolio を読み込めませんでした。', '관련 Portfolio를 불러오지 못했습니다.', 'Impossible de charger les Portfolios liés.', 'No se pudieron cargar los Portfolios relacionados.'],
 
   // ── Domain overview ───────────────────────────────────────────
-  'Choose a Domain.': ['Domain を選んでください。', 'Domain을 선택하세요.', 'Choisissez un Domain.', 'Elige un Domain.'],
-  'Loading Domain…': ['Domain を読み込み中…', 'Domain 불러오는 중…', 'Chargement du Domain…', 'Cargando el Domain…'],
-  'Unable to load this Domain.': ['この Domain を読み込めませんでした。', '이 Domain을 불러오지 못했습니다.', 'Impossible de charger ce Domain.', 'No se pudo cargar este Domain.'],
-  'Unable to refresh this Domain. Showing the last loaded data; drafts are retained.': ['この Domain を更新できませんでした。最後に読み込んだ内容を表示しています。下書きは残っています。', '이 Domain을 새로 고치지 못했습니다. 마지막으로 불러온 내용을 보여 주며, 초안은 유지됩니다.', 'Impossible d’actualiser ce Domain. Les dernières données chargées sont affichées ; les brouillons sont conservés.', 'No se pudo actualizar este Domain. Se muestran los últimos datos cargados; los borradores se conservan.'],
-  'Domain name…': ['Domain 名…', 'Domain 이름…', 'Nom du Domain…', 'Nombre del Domain…'],
   'Artifacts': ['Artifacts', 'Artifacts', 'Artifacts', 'Artifacts'],
   'Add Artifact': ['Artifact を追加', 'Artifact 추가', 'Ajouter un Artifact', 'Añadir Artifact'],
   'Search Artifacts…': ['Artifacts を検索…', 'Artifacts 검색…', 'Rechercher des Artifacts…', 'Buscar Artifacts…'],
@@ -157,13 +146,11 @@ const SURFACE_MESSAGES: Record<string, Row> = {
   '{name} actions': ['{name} の操作', '{name} 작업', 'Actions : {name}', 'Acciones de {name}'],
   'Describe this Vision…': ['Vision について…', '이 Vision에 대한 설명…', 'Décrivez cette Vision…', 'Describe esta Vision…'],
   'Describe this Portfolio…': ['Portfolio について…', '이 Portfolio에 대한 설명…', 'Décrivez ce Portfolio…', 'Describe este Portfolio…'],
-  'Describe this Domain…': ['Domain について…', '이 Domain에 대한 설명…', 'Décrivez ce Domain…', 'Describe este Domain…'],
   'Describe this Object…': ['Object について…', '이 Object에 대한 설명…', 'Décrivez cet Object…', 'Describe este Object…'],
   'Describe this Element…': ['Element について…', '이 Element에 대한 설명…', 'Décrivez cet Element…', 'Describe este Element…'],
-  'What this Domain is for…': ['この Domain の目的…', '이 Domain의 목적…', 'À quoi sert ce Domain…', 'Para qué sirve este Domain…'],
   'No description yet.': ['説明はまだありません。', '아직 설명이 없습니다.', 'Pas encore de description.', 'Aún no hay descripción.'],
 
-  // ── Strategy page ───────────────────────────────────────────
+  // ── Portfolio page ───────────────────────────────────────────
   'Add Objects': ['Object を追加', 'Object 추가', 'Ajouter des Objects', 'Añadir Objects'],
   'Add description…': ['説明を追加…', '설명 추가…', 'Ajouter une description…', 'Añadir descripción…'],
   // What an Element asks someone to do (Function/shared/elementAction)
@@ -176,22 +163,19 @@ const SURFACE_MESSAGES: Record<string, Row> = {
   'Monitor': ['監視', '모니터링', 'Surveiller', 'Supervisar'],
   'Set action': ['行動を設定', '행동 설정', "Définir l'action", 'Definir la acción'],
   'New comments': ['未読のコメント', '읽지 않은 댓글', 'Nouveaux commentaires', 'Comentarios nuevos'],
-  'Add existing Strategy': ['既存の Strategy を追加', '기존 Strategy 추가', 'Ajouter une Strategy existante', 'Añadir una Strategy existente'],
-  'Sub Strategies': ['Sub Strategy', 'Sub Strategy', 'Sous-Strategies', 'Sub Strategies'],
-  'Add Sub Strategy': ['Sub Strategy を追加', 'Sub Strategy 추가', 'Ajouter une sous-Strategy', 'Añadir una Sub Strategy'],
-  'Could not add the Sub Strategy': ['Sub Strategy を追加できませんでした', 'Sub Strategy를 추가하지 못했습니다', "Impossible d'ajouter la sous-Strategy", 'No se pudo añadir la Sub Strategy'],
-  'Could not move the Strategy — only its owner can': ['Strategy を移動できませんでした — 移動できるのは所有者だけです', 'Strategy를 옮기지 못했습니다 — 소유자만 옮길 수 있습니다', 'Impossible de déplacer la Strategy — seul son propriétaire le peut', 'No se pudo mover la Strategy — solo su propietario puede'],
-  'Add nested Strategy': ['配下に Strategy を追加', '하위 Strategy 추가', 'Ajouter une Strategy imbriquée', 'Añadir una Strategy anidada'],
+  'Sub Portfolios': ['Sub Portfolio', 'Sub Portfolio', 'Sous-Portfolios', 'Sub Portfolios'],
+  'Add Sub Portfolio': ['Sub Portfolio を追加', 'Sub Portfolio 추가', 'Ajouter un sous-Portfolio', 'Añadir un Sub Portfolio'],
+  'Could not add the Sub Portfolio': ['Sub Portfolio を追加できませんでした', 'Sub Portfolio를 추가하지 못했습니다', "Impossible d'ajouter le sous-Portfolio", 'No se pudo añadir el Sub Portfolio'],
+  'Could not move the Portfolio — only its owner can': ['Portfolio を移動できませんでした — 移動できるのは所有者だけです', 'Portfolio를 옮기지 못했습니다 — 소유자만 옮길 수 있습니다', 'Impossible de déplacer le Portfolio — seul son propriétaire le peut', 'No se pudo mover el Portfolio — solo su propietario puede'],
+  'Add nested Portfolio': ['配下に Portfolio を追加', '하위 Portfolio 추가', 'Ajouter un Portfolio imbriqué', 'Añadir un Portfolio anidada'],
   'Vision actions': ['Vision の操作', 'Vision 작업', 'Actions sur la Vision', 'Acciones de la Vision'],
-  'Domain actions': ['Domain の操作', 'Domain 작업', 'Actions sur le Domain', 'Acciones del Domain'],
-  'Strategy actions': ['Strategy の操作', 'Strategy 작업', 'Actions sur la Strategy', 'Acciones de la Strategy'],
-  'Strategy name': ['Strategy 名', 'Strategy 이름', 'Nom de la Strategy', 'Nombre de la Strategy'],
+  'Portfolio actions': ['Portfolio の操作', 'Portfolio 작업', 'Actions sur le Portfolio', 'Acciones del Portfolio'],
   'No Objects match.': ['該当する Object はありません。', '일치하는 Object가 없습니다.', 'Aucun Object ne correspond.', 'Ningún Object coincide.'],
   'Object name': ['Object 名', 'Object 이름', 'Nom de l’Object', 'Nombre del Object'],
   'Read-only': ['閲覧のみ', '읽기 전용', 'Lecture seule', 'Solo lectura'],
-  'Search Strategies…': ['Strategy を検索…', 'Strategy 검색…', 'Chercher des Strategies…', 'Buscar Strategies…'],
+  'Search Portfolios…': ['Portfolio を検索…', 'Portfolio 검색…', 'Chercher des Portfolios…', 'Buscar Portfolios…'],
   '{error} — change reverted': ['{error} — 変更を元に戻しました', '{error} — 변경을 되돌렸습니다', '{error} — modification annulée', '{error} — cambio revertido'],
-  "Only the Strategy's owner can edit it": ['この Strategy を編集できるのはオーナーだけです', '이 Strategy는 소유자만 편집할 수 있습니다', 'Seul le propriétaire de la Strategy peut la modifier', 'Solo el propietario de la Strategy puede editarla'],
+  "Only the Portfolio's owner can edit it": ['この Portfolio を編集できるのはオーナーだけです', '이 Portfolio는 소유자만 편집할 수 있습니다', 'Seul le propriétaire du Portfolio peut la modifier', 'Solo el propietario del Portfolio puede editarla'],
 
   // ── Index pages ───────────────────────────────────────────────
 
@@ -229,11 +213,11 @@ const SURFACE_MESSAGES: Record<string, Row> = {
 
   // ── Agent / Copilot ───────────────────────────────────────────
   'How can I help?': ['何をお手伝いしましょうか？', '무엇을 도와드릴까요?', 'Comment puis-je vous aider ?', '¿En qué puedo ayudarte?'],
-  'Ask about your Elements, Strategies, or schedule — or delegate work directly.': ['Element・Strategy・予定の確認から、作業の依頼まで何でも話しかけてください。', 'Element, Strategy, 일정에 대해 묻거나 작업을 바로 맡겨 보세요.', 'Posez des questions sur vos Elements, Strategies ou votre agenda, ou déléguez directement.', 'Pregunta sobre tus Elements, Strategies o agenda, o delega trabajo directamente.'],
+  'Ask about your Elements, Portfolios, or schedule — or delegate work directly.': ['Element・Portfolio・予定の確認から、作業の依頼まで何でも話しかけてください。', 'Element, Portfolio, 일정에 대해 묻거나 작업을 바로 맡겨 보세요.', 'Posez des questions sur vos Elements, Portfolios ou votre agenda, ou déléguez directement.', 'Pregunta sobre tus Elements, Portfolios o agenda, o delega trabajo directamente.'],
   'Review priorities': ['優先度を確認', '우선순위 확인', 'Voir les priorités', 'Revisar prioridades'],
   'Summarize my highest-priority and overdue Elements right now.': ['今すぐ対応すべき高優先度および期限切れの Element をまとめてください。', '지금 가장 우선순위가 높고 기한이 지난 Element를 요약해 주세요.', 'Résumez mes Elements les plus prioritaires et en retard maintenant.', 'Resume mis Elements más prioritarios y vencidos ahora mismo.'],
-  'Check Strategy progress': ['Strategy の進捗を確認', 'Strategy 진행 상황 확인', 'Vérifier les Strategies', 'Revisar el progreso de Strategy'],
-  'Summarize current progress and blockers across our Strategies.': ['進行中の Strategy 全体の進捗とブロッカーをまとめてください。', '진행 중인 Strategy 전체의 현황과 방해 요소를 요약해 주세요.', 'Résumez l’avancement actuel et les blocages de nos Strategies.', 'Resume el progreso actual y los bloqueos de nuestras Strategies.'],
+  'Check Portfolio progress': ['Portfolio の進捗を確認', 'Portfolio 진행 상황 확인', 'Vérifier les Portfolios', 'Revisar el progreso de Portfolio'],
+  'Summarize current progress and blockers across our Portfolios.': ['進行中の Portfolio 全体の進捗とブロッカーをまとめてください。', '진행 중인 Portfolio 전체의 현황과 방해 요소를 요약해 주세요.', 'Résumez l’avancement actuel et les blocages de nos Portfolios.', 'Resume el progreso actual y los bloqueos de nuestras Portfolios.'],
   'Plan today': ['今日の計画を立てる', '오늘 일정 계획', 'Planifier la journée', 'Planificar hoy'],
   'Suggest a focused plan for what I should tackle today.': ['今日取り組むべき優先作業の計画を提案してください。', '오늘 집중해서 처리해야 할 작업 계획을 제안해 주세요.', 'Proposez un plan ciblé pour ce que je dois traiter aujourd’hui.', 'Sugiere un plan enfocado para lo que debo abordar hoy.'],
   'Find stalled Elements': ['止まっている Element を探す', '멈춘 Element 찾기', 'Trouver les Elements bloqués', 'Buscar Elements detenidos'],
@@ -245,8 +229,7 @@ const SURFACE_MESSAGES: Record<string, Row> = {
   'Please continue "{work}" (entered credentials for {label}).': ['「{work}」を続けてください（{label} の認証情報を入力しました）。', '"{work}" 작업을 계속 진행해 주세요 ({label} 자격 증명 입력 완료).', 'Veuillez poursuivre « {work} » (identifiants saisis pour {label}).', 'Por favor continúa "{work}" (credenciales ingresadas para {label}).'],
   'the pending work': ['保留中の作業', '보류 중인 작업', 'le travail en attente', 'el trabajo pendiente'],
 
-  // ── Domains / Strategy / Settings Confirmations ───────────────
-  'No Domains yet': ['Domain がまだありません', '아직 Domain이 없습니다', 'Aucun Domain pour le moment', 'Aún no hay Domains'],
+  // ── Domains / Portfolio / Settings Confirmations ───────────────
   'Delete this assumption? This cannot be undone.': ['この前提を削除しますか？元に戻せません。', '이 가정을 삭제할까요? 되돌릴 수 없습니다.', 'Supprimer cette hypothèse ? Cette action est irréversible.', '¿Eliminar esta suposición? Esta acción no se puede deshacer.'],
   'Delete this decision? This cannot be undone.': ['この意思決定を削除しますか？元に戻せません。', '이 결정을 삭제할까요? 되돌릴 수 없습니다.', 'Supprimer cette décision ? Cette action est irréversible.', '¿Eliminar esta decisión? Esta acción no se puede deshacer.'],
   'Delete the Phase "{name}"? Its Objects and Elements stay, just unassigned.': ['Phase「{name}」を削除しますか？紐づく Object や Element は未割り当てのまま残ります。', 'Phase "{name}"을(를) 삭제할까요? 속한 Object와 Element는 미할당 상태로 남습니다.', 'Supprimer la Phase « {name} » ? Ses Objects et Elements resteront simplement non assignés.', '¿Eliminar la Phase "{name}"? Sus Objects y Elements permanecerán sin asignar.'],
@@ -257,7 +240,6 @@ const SURFACE_MESSAGES: Record<string, Row> = {
   'Delete the type "{name}"? Existing items keep their value.': ['タイプ「{name}」を削除しますか？既存の項目には値がそのまま残ります。', '유형 "{name}"을(를) 삭제할까요? 기존 항목의 값은 유지됩니다.', 'Supprimer le type « {name} » ? Les éléments existants conservent leur valeur.', '¿Eliminar el tipo "{name}"? Los elementos existentes conservan su valor.'],
 
   // ── Create Domain ─────────────────────────────────────────────
-  'A Domain is where work happens — a hospital, a company, a department. Inside it, Objects (the projects that hold Elements) and Elements (actions) live, and an Object can belong to several Domains.': ['Domain は活動の場です。病院・会社・部署など。その中に Object（Element をまとめる持ち場。プロジェクトに近い）と Element（行動）が入り、1 つの Object を複数の Domain に置くこともできます。', 'Domain은 활동이 일어나는 곳입니다. 병원, 회사, 부서 등. 그 안에 Object(Element를 묶는 담당 범위. 프로젝트에 가까움)와 Element(행동)가 있으며, 하나의 Object는 여러 Domain에 속할 수 있습니다.', 'Un Domain est le lieu de l’activité — un hôpital, une entreprise, un service. Il contient des Objects (les projets qui regroupent des Elements) et des Elements (actions), et un Object peut appartenir à plusieurs Domains.', 'Un Domain es donde ocurre el trabajo: un hospital, una empresa, un departamento. Dentro están los Objects (los proyectos que agrupan Elements) y los Elements (acciones), y un Object puede pertenecer a varios Domains.'],
   'Domain name': ['Domain 名', 'Domain 이름', 'Nom du Domain', 'Nombre del Domain'],
   'Choose a name your team will immediately recognise.': ['チームがすぐに分かる名前にしてください。', '팀이 바로 알아볼 수 있는 이름을 고르세요.', 'Choisissez un nom que votre équipe reconnaîtra tout de suite.', 'Elige un nombre que tu equipo reconozca enseguida.'],
   'e.g. Clayware Dev, Marketing, Ward 1': ['例：Clayware 開発、マーケティング、第 1 病棟', '예: Clayware 개발, 마케팅, 1병동', 'ex. Clayware Dev, Marketing, Service 1', 'p. ej. Clayware Dev, Marketing, Planta 1'],
@@ -265,13 +247,11 @@ const SURFACE_MESSAGES: Record<string, Row> = {
   'Used as a prefix for Object and Element IDs (e.g. MKT-001). Auto-generated from the name.': ['Object と Element の ID の接頭辞になります（例：MKT-001）。名前から自動で作られます。', 'Object와 Element ID의 접두사로 쓰입니다(예: MKT-001). 이름에서 자동으로 만들어집니다.', 'Préfixe des identifiants d’Object et d’Element (ex. MKT-001). Généré à partir du nom.', 'Prefijo de los ID de Object y Element (p. ej. MKT-001). Se genera a partir del nombre.'],
   'e.g. MKT': ['例：MKT', '예: MKT', 'ex. MKT', 'p. ej. MKT'],
   'Privacy': ['公開範囲', '공개 범위', 'Confidentialité', 'Privacidad'],
-  'Control who can find and access this Domain.': ['この Domain を見つけて開ける人を決めます。', '이 Domain을 찾고 열 수 있는 사람을 정합니다.', 'Choisissez qui peut trouver et ouvrir ce Domain.', 'Controla quién puede encontrar y abrir este Domain.'],
   'Workspace': ['Space 全体', 'Space 전체', 'Tout le Space', 'Todo el Space'],
   'Top level': ['最上位', '최상위', 'Premier niveau', 'Nivel superior'],
   'Anyone in the Space can find and access.': ['Space の全員が見つけて開けます。', 'Space의 누구나 찾고 열 수 있습니다.', 'Tout membre du Space peut le trouver et l’ouvrir.', 'Cualquiera del Space puede encontrarlo y abrirlo.'],
   'Private': ['非公開', '비공개', 'Privé', 'Privado'],
   'Only invited members can find and access.': ['招待されたメンバーだけが見つけて開けます。', '초대된 멤버만 찾고 열 수 있습니다.', 'Seuls les membres invités peuvent le trouver et l’ouvrir.', 'Solo los miembros invitados pueden encontrarlo y abrirlo.'],
-  'Failed to create Domain': ['Domain を作成できませんでした', 'Domain을 만들지 못했습니다', 'Impossible de créer le Domain', 'No se pudo crear el Domain'],
   'Creating…': ['作成中…', '만드는 중…', 'Création…', 'Creando…'],
 
   // ── Discoverability & Navigation polish ───────────────────────

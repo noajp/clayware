@@ -53,8 +53,6 @@ describe('settingsNav store', () => {
 
   it('the name of a part opens the page that holds it', () => {
     current = probe();
-    act(() => setActiveSettingsSection('timeline'));
-    expect(current.result.current.section).toBe('strategy');
     act(() => setActiveSettingsSection('initiative'));
     expect(current.result.current.section).toBe('strategy');
   });
@@ -76,10 +74,10 @@ describe('nav model', () => {
     for (const gone of ['phase', 'workload', 'calendar', 'connected']) expect(SETTINGS_ITEMS[gone]).toBeUndefined();
   });
 
-  it('Strategy is one page under its own name, so its row stands without a section label', () => {
-    const strategy = SETTINGS_NAV.find((g) => g.title === 'Strategy')!;
+  it('Portfolio is one page under its own name, so its row stands without a section label', () => {
+    const strategy = SETTINGS_NAV.find((g) => g.title === 'Portfolio')!;
     expect(strategy.items.map((i) => i.id)).toEqual(['strategy']);
-    expect(isLonePage('Strategy')).toBe(true);
+    expect(isLonePage('Portfolio')).toBe(true);
     // A section of several pages, and one whose single page has another name, keep their label.
     expect(isLonePage('Elements')).toBe(false);
     expect(isLonePage('Objects')).toBe(false);

@@ -36,7 +36,7 @@ export const BATCH_TOOLS: ToolDef[] = [{
             due_date: { type: "string", description: "ISO 8601 YYYY-MM-DD" },
             labels: { type: "array", items: { type: "string" } },
             action: { type: "string", enum: [...ELEMENT_ACTIONS], description: "求める行動（createElement と同じ）" },
-            basisIntentIds: { type: "array", items: { type: "string" }, description: "根拠にする Strategy の成功条件・前提・意思決定の intent id（createElement と同じ）" },
+            basisIntentIds: { type: "array", items: { type: "string" }, description: "根拠にする Portfolio の成功条件・前提・意思決定の intent id（createElement と同じ）" },
           },
           required: ["title"],
           additionalProperties: false,

@@ -14,7 +14,7 @@
 //      sealed record: the verdict jsonb, cost, its agent_actions, its
 //      proposed_readings, and the definition it worked under (resolved
 //      the driver's way — the Element's own enabled definition, else
-//      its Strategies' — from the current links, the same attribution
+//      its Portfolios' — from the current links, the same attribution
 //      the promotion material assembler already makes; a rehearsal's
 //      definition is a draft body, not a row, so it stays null).
 //   2. Signal pass — an outcome still reading human_signal 'none' is
@@ -519,8 +519,8 @@ async function resolveRunDefinitions(
   return out;
 }
 
-/** The Strategy an outcome names: the run's own subject where it has
- *  one, else the single Strategy its Element serves (a run serving
+/** The Portfolio an outcome names: the run's own subject where it has
+ *  one, else the single Portfolio its Element serves (a run serving
  *  several names none — attribution stays honest rather than picked). */
 function strategyIdOf(run: OutcomeRunRow, linkedByElement: ReadonlyMap<string, string[]>): string | null {
   if (run.strategy_id) return run.strategy_id;
@@ -563,7 +563,7 @@ export async function collectOutcomes(
         actionsByRun.set(a.run_id, list);
       }
       const definitions = await resolveRunDefinitions(admin, fresh);
-      // The Strategy each Element serves, for strategy_id attribution.
+      // The Portfolio each Element serves, for strategy_id attribution.
       const linkedByElement = new Map<string, string[]>();
       const freshElementIds = [...new Set(fresh.map((r) => r.element_id).filter((x): x is string => !!x))];
       if (freshElementIds.length) {

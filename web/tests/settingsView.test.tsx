@@ -22,7 +22,6 @@ vi.mock('@/Function/settings/StatusSettings', () => ({ StatusSettings: ({ scope 
 vi.mock('@/Function/automation/AutomationSettings', () => ({ AutomationSettings: () => 'Automation panel' }));
 vi.mock('@/Function/settings/ElementTemplateSettings', () => ({ ElementTemplateSettings: () => 'Templates panel' }));
 vi.mock('@/Function/settings/SlaSettings', () => ({ SlaSettings: () => 'SLA panel' }));
-vi.mock('@/Function/settings/TimelineSettings', () => ({ TimelineSettings: () => 'Timeline panel' }));
 vi.mock('@/AIP/connectors/IntegrationsSettings', () => ({ ConnectorsSettings: () => 'Connectors panel' }));
 vi.mock('@/AIP/harness/HarnessesPanel', () => ({ HarnessesPanel: () => 'Harnesses panel' }));
 vi.mock('@/AIP/connectors/ClaywareConnectPanel', () => ({ ClaywareConnectPanel: () => 'API panel' }));
@@ -89,15 +88,12 @@ describe('one page per nav row', () => {
     expect(screen.getByText('Labels panel')).toBeTruthy();
   });
 
-  it('Strategy holds its risk thresholds and its Timeline on one page', () => {
+  it('Portfolio holds its risk thresholds', () => {
     act(() => setActiveSettingsSection('strategy'));
     const view = renderPage();
     expect(shown(view.container)).toEqual(['strategy']);
-    expect(screen.getByRole('heading', { level: 1, name: 'Strategy' })).toBeTruthy();
-    expect(screen.getByRole('heading', { level: 2, name: 'Risk thresholds' })).toBeTruthy();
-    expect(screen.getByRole('heading', { level: 2, name: 'Timeline' })).toBeTruthy();
+    expect(screen.getByRole('heading', { level: 1, name: 'Portfolio' })).toBeTruthy();
     expect(screen.getByText('SLA panel')).toBeTruthy();
-    expect(screen.getByText('Timeline panel')).toBeTruthy();
   });
 
   it('Elements and Objects each open their own types', () => {

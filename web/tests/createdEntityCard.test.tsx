@@ -104,7 +104,7 @@ describe('CreatedEntities', () => {
     expect(screen.getByText(/請求対応/)).toBeTruthy();
   });
 
-  it('an Object card shows its name and prefix; a Strategy card its name', () => {
+  it('an Object card shows its name and prefix; a Portfolio card its name', () => {
     state.objects.set('o1', { id: 'o1', name: '請求対応', prefix: 'CLM' });
     state.strategies = [{ id: 's1', name: '競合調査' }];
     renderBlock([event([

@@ -60,7 +60,7 @@ interface GanttViewProps {
    *  opens it. Omit and a click only selects the row. */
   onElementOpen?: (element: ElementWithDetails) => void;
   /** The scale it opens at: Elements by day, a Domain's Objects by week, a
-   *  Strategy under another by month, a top Strategy by quarter. */
+   *  Portfolio under another by month, a top Portfolio by quarter. */
   defaultZoom?: ZoomLevel;
   /** What a row stands for. 'object' rows are roomier with a thicker bar
    *  and carry no Status mark (an Object has no Status of its own). */
@@ -1061,7 +1061,7 @@ export function GanttView({
               {/* Milestones — one ◇ per object_milestones row, drawn chart-wide
                   (not tied to a row/section) since a milestone date matters
                   regardless of the current grouping. Same MilestoneDiamond
-                  atom the Strategy Timeline uses; read-only here (no onClick),
+                  atom the Portfolio Timeline uses; read-only here (no onClick),
                   so add/delete stays that view's job. */}
               {!objectRows && milestones.map((m) => {
                 const date = parseDateOnly(m.date, null);

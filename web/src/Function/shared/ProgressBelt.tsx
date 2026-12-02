@@ -8,7 +8,7 @@ import { useI18n } from '@/Function/i18n/I18nProvider';
  * fill that is clear at its start and deepens smoothly to its edge — the key
  * blue when the work is likely to make its date, red when it is not
  * (`outlook`, -1…1, from Function/shared/pace; left out, blue). The shared
- * progress visual for Object lists, detail rails and Strategy rows.
+ * progress visual for Object lists, detail rails and Portfolio rows.
  */
 export function ProgressBelt({ value, outlook = 0, className = '', style, label }: { value: number; outlook?: number; className?: string; style?: React.CSSProperties; label?: string }) {
   const { t } = useI18n();

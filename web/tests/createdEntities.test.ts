@@ -48,7 +48,7 @@ describe('createdOf', () => {
       .toEqual([{ kind: 'object', id: 'o1', title: '請求対応' }]);
   });
 
-  it('reads a created Strategy row (createInitiative, top-level and Sub)', () => {
+  it('reads a created Portfolio row (createInitiative, top-level and Sub)', () => {
     expect(createdOf('createInitiative', { id: 's1', name: '競合調査', parentIds: [] }))
       .toEqual([{ kind: 'strategy', id: 's1', title: '競合調査' }]);
     expect(createdOf('createInitiative', { id: 's2', name: '価格調査' }))

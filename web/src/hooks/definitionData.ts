@@ -7,7 +7,7 @@ import type { AiWeight } from '@/types/database';
 // Harnesses (stored as `definitions`): how a kind of work is carried out by
 // AI, written once by a person and followed by the agent engine
 // (supabase/functions/_shared/definition.ts reads and checks them). A Space
-// keeps a library and may name one as its default, which a Strategy is
+// keeps a library and may name one as its default, which a Portfolio is
 // worked by when it names none; an Element may name its own. Members of the
 // Space read and write (RLS); the author or a Space owner deletes.
 
@@ -82,13 +82,13 @@ export async function updateDefinition(id: string, updates: { name?: string; bod
   if (error) throw error;
 }
 
-/** Takes a definition out of the library; Strategies and Elements that named it follow none. */
+/** Takes a definition out of the library; Portfolios and Elements that named it follow none. */
 export async function deleteDefinition(id: string): Promise<void> {
   const { error } = await supabase.from('definitions').delete().eq('id', id);
   if (error) throw error;
 }
 
-/** The harness the Space's Strategies are worked by when they name none (null: Clayware's built-in way). */
+/** The harness the Space's Portfolios are worked by when they name none (null: Clayware's built-in way). */
 export function useSpaceDefaultHarness(spaceId: string | null) {
   const qc = useQueryClient();
   const k = ['space-default-harness', spaceId ?? 'none'] as const;
@@ -111,13 +111,13 @@ export function useSpaceDefaultHarness(spaceId: string | null) {
   };
 }
 
-/** The definition a Strategy's Elements follow (null: none). */
+/** The definition a Portfolio's Elements follow (null: none). */
 export async function setStrategyDefinition(strategyId: string, definitionId: string | null): Promise<void> {
   const { error } = await supabase.from('strategies').update({ definition_id: definitionId }).eq('id', strategyId);
   if (error) throw error;
 }
 
-/** An Element's own definition, over its Strategy's (null: its Strategy's). */
+/** An Element's own definition, over its Portfolio's (null: its Portfolio's). */
 /** How heavy an Element's work is for an AI (null: the standard model). */
 export async function setElementAiWeight(elementId: string, weight: AiWeight | null): Promise<void> {
   const { error } = await supabase.from('elements').update({ ai_weight: weight }).eq('id', elementId);

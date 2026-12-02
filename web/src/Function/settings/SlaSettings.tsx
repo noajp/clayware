@@ -11,8 +11,8 @@ import { mergeThresholds, writeEach, writeProblem } from './spaceCatalog';
 import { useSpaceSettingDomains } from './useSpaceSettingDomains';
 import { useI18n } from '@/Function/i18n/I18nProvider';
 
-// Settings > Strategy — the SLA's one home (Elements points here). An SLA
-// here is not another due date — it is the threshold policy the Strategy
+// Settings > Portfolio — the SLA's one home (Elements points here). An SLA
+// here is not another due date — it is the threshold policy the Portfolio
 // cross-section (initiativeRiskModel) judges the Space's work by: how close a
 // date has to be before unstarted work is "due soon", how long in-flight work
 // may go without a progress comment before it is "stalled", how long an Object
@@ -94,7 +94,7 @@ export function SlaSettings() {
   return (
     <div className="space-y-6">
       <p className="text-[12px] text-muted-foreground -mt-2">
-        {t('How the Strategy cross-section judges the work. Leave a field blank to use the default shown. Changes take effect the next time a Strategy’s risk is computed.')}
+        {t('How the Portfolio cross-section judges the work. Leave a field blank to use the default shown. Changes take effect the next time a Portfolio’s risk is computed.')}
       </p>
       <SpaceSettingsState loading={loading} error={loadError} empty={domains.length === 0} reach={reach} />
       {domains.length > 0 && (

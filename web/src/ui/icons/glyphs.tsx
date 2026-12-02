@@ -647,11 +647,11 @@ export const Activity = line('Activity', 'M1.75 8h2.5L6 3.75l3.75 8.5L11.5 8h2.7
 export const ZoomIn = glyph('ZoomIn', { line: <><circle cx="7" cy="7" r="4.1" /><path d="m10.1 10.1 3.15 3.15M5.4 7h3.2M7 5.4v3.2" /></> });
 export const ZoomOut = glyph('ZoomOut', { line: <><circle cx="7" cy="7" r="4.1" /><path d="m10.1 10.1 3.15 3.15M5.4 7h3.2" /></> });
 
-// Strategy — geometric marks, their corners softened (SOFT): the layer that
+// Portfolio — geometric marks, their corners softened (SOFT): the layer that
 // sets direction, and its units under it.
 const SOFT = { stroke: 'currentColor', strokeWidth: 1.1, strokeLinejoin: 'round' } as const;
 
-// Strategy itself: a compass rose, four long points and four short.
+// Portfolio itself: a compass rose, four long points and four short.
 export const CompassRose = glyph('CompassRose', {
   solid: <>
     <path d="M8 1.5 9.35 6.65 14.5 8 9.35 9.35 8 14.5 6.65 9.35 1.5 8l5.15-1.35Z" {...SOFT} />
@@ -673,7 +673,7 @@ export const Stone = glyph('Stone', {
   cut: <path d="M7.9 1.5 6.9 8.9 1.2 12.3M6.9 8.9 12.6 14.6" strokeWidth={1.1} strokeLinejoin="round" />,
 });
 
-// A Strategy: a spearhead, the axis of advance.
+// A Portfolio: a spearhead, the axis of advance.
 export const Spearhead = glyph('Spearhead', {
   solid: <path d="M8 1.9 13.55 13.1 8 10.2 2.45 13.1Z" {...SOFT} />,
 });

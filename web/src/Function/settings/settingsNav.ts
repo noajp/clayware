@@ -15,9 +15,9 @@ import { NavStrategyIcon, NavAutomationIcon } from '@/Frame/sidebar/NavIcons';
 //
 // One nav row is one page: nothing switches inside a page. The person's
 // own settings come first, then one section per thing being set up
-// (Strategy, Elements, Objects, AI) and the Space's administration last.
+// (Portfolio, Elements, Objects, AI) and the Space's administration last.
 // Only pages with something to set are listed. A thing whose settings fit
-// one page is that page alone, under its own name (Strategy): the row
+// one page is that page alone, under its own name (Portfolio): the row
 // stands by itself, with no section label repeating it.
 
 export interface SettingsNavItem {
@@ -47,9 +47,9 @@ export const SETTINGS_NAV: SettingsNavSection[] = [
     ],
   },
   {
-    title: 'Strategy',
+    title: 'Portfolio',
     items: [
-      { id: 'strategy', label: 'Strategy', holds: ['Risk thresholds', 'Timeline'], icon: NavStrategyIcon },
+      { id: 'strategy', label: 'Portfolio', holds: ['Risk thresholds'], icon: NavStrategyIcon },
     ],
   },
   {
@@ -65,7 +65,7 @@ export const SETTINGS_NAV: SettingsNavSection[] = [
     title: 'Objects',
     items: [
       { id: 'objects', label: 'Types', title: 'Object types', icon: ObjectIcon },
-      { id: 'work-statuses', label: 'Statuses', title: 'Object and Strategy statuses', holds: ['Backlog', 'To Do', 'In Progress', 'In Review', 'Done', 'Blocked', 'Cancelled'], icon: CircleCheck },
+      { id: 'work-statuses', label: 'Statuses', title: 'Object and Portfolio statuses', holds: ['Backlog', 'To Do', 'In Progress', 'In Review', 'Done', 'Blocked', 'Cancelled'], icon: CircleCheck },
     ],
   },
   {
@@ -105,7 +105,6 @@ export function isLonePage(sectionTitle: string): boolean {
  *  each opens the page that holds it. */
 const PAGE_OF_PART: Record<string, string> = {
   initiative: 'strategy',
-  timeline: 'strategy',
 };
 
 // ── External store: the page shown and a reveal nonce ──

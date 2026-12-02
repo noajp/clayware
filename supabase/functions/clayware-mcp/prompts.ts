@@ -26,7 +26,7 @@ const PROMPTS: PromptDef[] = [
     text: (a) => [
       `Clayware の Element ${a.element} を進めてください。`,
       "1. getElement で中身を読む。placedFiles があれば readFile で読む（画像も見られる）。コメントが多ければ listElementComments、経緯は getElementHistory。",
-      "2. 何のための仕事か分からなければ、所属 Object を getObject で、Strategy を getInitiative で確かめる。",
+      "2. 何のための仕事か分からなければ、所属 Object を getObject で、Portfolio を getInitiative で確かめる。",
       "3. claimElement で着手を宣言する（断られたら進めない）。",
       "4. 作業し、節目ごとに logProgress で記録する。",
       "5. reportOutcome（completed / partial / blocked）で締める。judge / decide / approve / answer の Element は人の仕事なので、材料を揃えて人に回す。",
@@ -41,7 +41,7 @@ const PROMPTS: PromptDef[] = [
     text: (a) => [
       `Clayware の Object「${a.object}」の状況をまとめてください。`,
       "1. id が分からなければ search（kinds: object）で探す。",
-      "2. getObject で目的（description）と結び付いた Strategy を読み、placedFiles があれば readFile で見る。",
+      "2. getObject で目的（description）と結び付いた Portfolio を読み、placedFiles があれば readFile で見る。",
       "3. listElements（objectId）で Element を読み、滞っているもの・期限切れ・判断待ちを挙げる。",
       "4. 目的に照らして、足りていない Element と次の一手を提案する。書き込みはせず、提案に留める。",
     ].join("\n"),

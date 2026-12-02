@@ -8,7 +8,7 @@ import { getActiveSpaceId, useActiveSpaceId } from '@/Function/space/activeSpace
 import { visionsOfSpace } from '@/Function/strategy/visionOrder';
 import type { Vision } from '@/types/database';
 
-// Visions: the top of Strategy, each holding its Portfolios (strategies).
+// Visions: the top of Portfolio, each holding its Portfolios (strategies).
 // One query for the viewer's Visions in every Space; the hooks narrow it to
 // the open Space, in the order the Space keeps them.
 

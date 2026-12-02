@@ -21,7 +21,7 @@ export const INSTRUCTIONS = [
   GUIDE_SUMMARY,
   "",
   "操作の決まり：",
-  "探すときは search（Element・Object・Strategy・Note を横断）、一覧は listElements（担当 \"me\"・ラベル・親・更新日時で絞り、nextOffset で続きを読む）。自分が誰かは getMe。",
+  "探すときは search（Element・Object・Portfolio・Note を横断）、一覧は listElements（担当 \"me\"・ラベル・親・更新日時で絞り、nextOffset で続きを読む）。自分が誰かは getMe。",
   "読むときは getElement / getObject / getInitiative / readNote。本文に置かれたファイル（画像を含む）は placedFiles に並び、readFile で中身や画像そのものを読める。コメント全件は listElementComments、経緯は getElementHistory。答えの url はアプリでその記録を開く。",
   "書き込む前に対象の UUID を確かめる。ELE_PLT-003 のような display_id も受け付けるが、曖昧なら候補をユーザーに示す。",
   "ステータス: backlog / todo / in_progress / review / done / blocked / cancelled。優先度: urgent / high / medium / low。日付は YYYY-MM-DD。",

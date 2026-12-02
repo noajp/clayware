@@ -1,4 +1,4 @@
-// Proposing a connection — one core, two drivers. The Strategy
+// Proposing a connection — one core, two drivers. The Portfolio
 // conversation's converse handler has always had propose_connection;
 // the Copilot panel driver calls the same core here, so the two
 // surfaces cannot drift apart on what counts as a need: the named

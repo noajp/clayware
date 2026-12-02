@@ -17,7 +17,7 @@ export interface RunSubject {
 }
 
 /**
- * One driver per subject: an Element's work, a Strategy conversation, a
+ * One driver per subject: an Element's work, a Portfolio conversation, a
  * Copilot chat, a connection draft, a promotion draft. A run with no
  * subject cannot exist (the subject check sees to that); it would fall
  * to execute, which refuses it for having no Element. The one run with
@@ -56,7 +56,7 @@ export function entryForBody(body: {
   return "start";
 }
 
-/** Pure. A person's words may be posted to a conversation — a Strategy's,
+/** Pure. A person's words may be posted to a conversation — a Portfolio's,
  *  the Copilot's chat, or a draft (the answer to its question, or "fix
  *  this" after a test), whether the draft is drafting a connection or a
  *  promotion — never to a work run, whose words are its Element's

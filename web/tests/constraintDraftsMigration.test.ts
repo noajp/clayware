@@ -70,7 +70,7 @@ describe("constraint drafts migration (B6)", () => {
     expect(sql).toContain("v_draft.status <> 'awaiting_review'");
   });
 
-  it("activation lands the constraint and appends the Strategy projection", () => {
+  it("activation lands the constraint and appends the Portfolio projection", () => {
     expect(sql).toContain("insert into public.planning_constraints");
     expect(sql).toContain("set planner_constraints = s.planner_constraints || jsonb_build_array(jsonb_build_object(");
     expect(sql).toContain("'constraint_id', v_constraint");
@@ -85,7 +85,7 @@ describe("constraint drafts migration (B6)", () => {
     expect(sql).toContain("grant execute on function public.deactivate_planning_constraint(uuid, text) to authenticated");
   });
 
-  it("retirement moves the Strategy projection's record to retired, never deletes it", () => {
+  it("retirement moves the Portfolio projection's record to retired, never deletes it", () => {
     expect(sql).toContain("'status', 'retired'");
     expect(sql).toContain("jsonb_array_elements(s.planner_constraints)");
   });

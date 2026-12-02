@@ -12,7 +12,7 @@ import { graphFromWorkflow, parseWorkflowGraph, type WorkflowGraph } from '@/Fun
 // no state and write nothing: every block is a reading of those homes,
 // so the list, the builder and the tests all see the same picture.
 // Kinds with no machinery behind them (a file *arriving*, another run
-// finishing, posting into a Strategy conversation — design §3.4) never
+// finishing, posting into a Portfolio conversation — design §3.4) never
 // appear here: a block exists only when a step or a row names it.
 
 /** Pure. An automation's drawing: its stored graph when it has one,
@@ -176,7 +176,7 @@ export type OutputBlock =
   /** The harness's declared output shape (成果物の型), when it has one. */
   | { kind: 'artifact'; format: string; detail: string }
   /** One effect a step carries, grouped by the owner's vocabulary
-   *  (design §4.3). A step that changes a Strategy is `gated`: from a
+   *  (design §4.3). A step that changes a Portfolio is `gated`: from a
    *  run it only ever proposes, and a person approves. */
   | { kind: 'tickets' | 'files' | 'sends' | 'marks-processed' | 'strategy'; detail: string; stepIndex: number; gated: boolean };
 

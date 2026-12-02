@@ -251,7 +251,7 @@ describe('approvalDisplayForCall — display v2 (title, fields, preview, askReas
       ['x__http_request', { integration: { ...GH, delegation: 'full_delegation' }, remote: null }],
     ]);
     expect(it8n.approvalDisplayForCall(raw, { id: 'c4', name: 'x__http_request', input: { method: 'POST', path: '/a' } }).askReason).toBe('http');
-    // catalog (a Strategy write at the Element entry waits for the person)
+    // catalog (a Portfolio write at the Element entry waits for the person)
     expect(it8n.approvalDisplayForCall(new Map(), { id: 'c5', name: 'updateInitiative', input: { id: 'i1', title: 'T' } }).askReason).toBe('catalog');
   });
 });

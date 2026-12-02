@@ -30,8 +30,7 @@ export const RAIL_SECTIONS: readonly RailSectionMeta[] = [
 
 const SECTION_OF_VIEW: Partial<Record<string, RailSection>> = {
   ai: 'assistant', inbox: 'inbox',
-  vision: 'activity', strategy: 'activity', phase: 'activity', timeline: 'activity',
-  objects: 'activity', 'domain-elements': 'activity', domains: 'activity', 'domain-overview': 'activity',
+  vision: 'activity', strategy: 'activity', objects: 'activity', 'domain-elements': 'activity',
   team: 'team', workload: 'team',
 };
 

@@ -75,7 +75,7 @@ export async function deleteWorkStatus(spaceId: string, rowId: string): Promise<
   await refresh(spaceId);
 }
 
-/** How many Objects and Strategies of the Space stand in each status, keyed
+/** How many Objects and Portfolios of the Space stand in each status, keyed
  *  `<stage>` for a stage's own and `<status id>` for one the Space added. */
 export function useWorkStatusCounts(spaceId: string | null | undefined): Record<string, { objects: number; strategies: number }> {
   const query = useQuery({

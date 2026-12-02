@@ -6,7 +6,7 @@
 //
 // What was there before this file (measured, 9 occurrences across 7 files):
 //
-//   4 of them were *visible* native inputs — PhaseView's start/end, the Strategy
+//   4 of them were *visible* native inputs — PhaseView's start/end, the Portfolio
 //     timeline marker, and the two in the Filter panel's due-date row. They
 //     rendered the browser's own `yyyy/mm/dd` chrome: a spin-stepper, a locale
 //     that follows the OS rather than the app, a grey placeholder no token

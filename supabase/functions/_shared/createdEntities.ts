@@ -15,7 +15,7 @@
 export interface CreatedEntity {
   kind: "element" | "object" | "strategy" | "pull_request";
   id: string;
-  /** The Element's title / the Object's or Strategy's name, as created. */
+  /** The Element's title / the Object's or Portfolio's name, as created. */
   title: string;
   /** An Element's display_id (ELE-NNN), when its result carried one. */
   displayId?: string;

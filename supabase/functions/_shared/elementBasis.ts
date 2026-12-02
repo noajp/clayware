@@ -1,10 +1,10 @@
 import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
 
-// Why an Element exists: the part of a Strategy it serves, written as an
-// intent_bindings row when the Element is made. A Strategy that changes later
+// Why an Element exists: the part of a Portfolio it serves, written as an
+// intent_bindings row when the Element is made. A Portfolio that changes later
 // can then find the work that stood on what changed. The caller names intents
 // it already read (getInitiative). Each one is judged on its own: a live
-// decision, premise or success condition of a Strategy the Element's Object
+// decision, premise or success condition of a Portfolio the Element's Object
 // belongs to binds; anything else is refused with its reason, and the rest
 // still bind.
 
@@ -65,9 +65,9 @@ export async function bindBasis(
     const relationship = basisRelationship(intent?.kind);
     if (!intent) { refused.push({ id, reason: "no such intent" }); continue; }
     if (intent.superseded_by_intent_id) { refused.push({ id, reason: "replaced by a newer version" }); continue; }
-    if (!relationship) { refused.push({ id, reason: "a Strategy's root is not a reason" }); continue; }
-    if (!strategies.has(intent.strategy_id)) { refused.push({ id, reason: "the Element's Object is not part of that Strategy" }); continue; }
-    // One row per intent: RLS (only those who can edit the Strategy bind to
+    if (!relationship) { refused.push({ id, reason: "a Portfolio's root is not a reason" }); continue; }
+    if (!strategies.has(intent.strategy_id)) { refused.push({ id, reason: "the Element's Object is not part of that Portfolio" }); continue; }
+    // One row per intent: RLS (only those who can edit the Portfolio bind to
     // it) refuses one without taking the others down with it.
     const { error } = await db.from("intent_bindings").insert({
       intent_id: id, target_type: "element", target_id: element.id, relationship_type: relationship,

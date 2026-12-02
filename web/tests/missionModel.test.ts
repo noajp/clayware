@@ -143,7 +143,7 @@ describe('normalizePlan', () => {
     expect(normalizePlan(null, new Set())).toEqual({ summary: '', objectives: [], objects: [], tasks: [] });
   });
 
-  it('places tasks in the Strategy\'s Objects or new ones, and only in Domains the Space has', () => {
+  it('places tasks in the Portfolio\'s Objects or new ones, and only in Domains the Space has', () => {
     const plan = normalizePlan({
       objects: [
         { key: 'b1', objectId: 'o1', name: 'ignored' },
@@ -198,7 +198,7 @@ describe('moveDraftTask', () => {
     tasks: [{ key: 't1', title: 'A', object: 'b1' }, { key: 't2', title: 'B', object: 'b2' }],
   }, new Set(), { objects: new Map([['o1', 'Site'], ['o2', 'Shop']]), domainIds: new Set(['d1']) });
 
-  it('moves a task into one of the Strategy\'s Objects, adding it to the draft, and drops a new Object left empty', () => {
+  it('moves a task into one of the Portfolio\'s Objects, adding it to the draft, and drops a new Object left empty', () => {
     const moved = moveDraftTask(draft, 't2', { objectId: 'o2', name: 'Shop', draftKey: null });
     expect(moved.objects.map((o) => [o.objectId, o.name])).toEqual([['o1', 'Site'], ['o2', 'Shop']]);
     expect(moved.tasks.find((t) => t.key === 't2')?.object).toBe(moved.objects[1].key);

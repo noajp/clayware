@@ -9,9 +9,9 @@ import { DAY_MS, formatDateOnly, parseDateOnly } from '@/Function/shared/dateUti
 // =============================================================
 // PhaseBurnup — the plan layer's one instrument for "are we going to make
 // it". Lives here rather than in PhaseView because Phase is not the only
-// surface that asks: a Strategy asks it too, of the slice of a Phase its own
+// surface that asks: a Portfolio asks it too, of the slice of a Phase its own
 // Objects own. Same chart, different scope — the caller does the counting and
-// passes the tallies in, so nothing here knows what a Strategy is.
+// passes the tallies in, so nothing here knows what a Portfolio is.
 // =============================================================
 
 // Burn-up panel for the current Phase. We keep no historical snapshots, so

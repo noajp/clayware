@@ -1,4 +1,4 @@
-// The frame of a Strategy — what it takes to be true, what it is held to and
+// The frame of a Portfolio — what it takes to be true, what it is held to and
 // what it has chosen — written as lines of its description.
 //
 // A line is a block of the description that points at an `intents` row: the
@@ -63,8 +63,8 @@ const UNPLACED_ORDER: Record<FrameKind, number> = { measure: 0, assumption: 1, d
 
 /**
  * The rows of the frame the description does not place, in reading order. A
- * decision another one replaced is the Strategy's history, not its frame, and
- * the root row is the Strategy itself: neither is listed.
+ * decision another one replaced is the Portfolio's history, not its frame, and
+ * the root row is the Portfolio itself: neither is listed.
  */
 export function unplacedFrameRows<T extends FrameRow>(rows: readonly T[], placed: readonly string[]): T[] {
   const there = new Set(placed);

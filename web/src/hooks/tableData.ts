@@ -308,7 +308,7 @@ export async function importDataTable(
 }
 
 // =====================================================
-// A Strategy's Tables (the things it is about, kept by its runs)
+// A Portfolio's Tables (the things it is about, kept by its runs)
 // =====================================================
 
 export interface StrategyTable { id: string; name: string; rowCount: number }
@@ -325,13 +325,13 @@ async function fetchStrategyTables(strategyId: string): Promise<StrategyTable[]>
   return tables.map((t) => ({ id: t.id, name: t.name, rowCount: count.get(t.id) ?? 0 }));
 }
 
-/** The Tables a Strategy's runs keep what they found in (tables.strategy_id). */
+/** The Tables a Portfolio's runs keep what they found in (tables.strategy_id). */
 export function useStrategyTables(strategyId: string | null) {
   const query = useQuery({
     queryKey: ['strategy-tables', strategyId],
     queryFn: () => fetchStrategyTables(strategyId!),
     enabled: !!strategyId,
-    // A run adds Tables while the Strategy is open.
+    // A run adds Tables while the Portfolio is open.
     refetchInterval: 15_000,
   });
   return { data: query.data ?? EMPTY_STRATEGY_TABLES, loading: !!strategyId && query.isPending };

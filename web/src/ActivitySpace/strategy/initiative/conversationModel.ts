@@ -1,7 +1,7 @@
-// A Strategy conversation as the page shows it, read from the run's steps
+// A Portfolio conversation as the page shows it, read from the run's steps
 // (the engine's transcript stays on the server). Pure. The person's turns
 // are their messages; the agent's turns are what it said and, between, the
-// work it did — folded into one line ("wrote 3 to the Strategy, read 2")
+// work it did — folded into one line ("wrote 3 to the Portfolio, read 2")
 // that opens to the list, the way a coding agent shows its tool calls.
 
 import type { TraceStep } from '@/Function/shared/workTrace';
@@ -20,13 +20,13 @@ export type WorkProposal =
 /** What a work item is called in the conversation (i18n source strings). */
 const WORK_LABEL: Record<string, string> = {
   updateInitiative: 'Updated the purpose',
-  createInitiative: 'Added a Sub Strategy',
+  createInitiative: 'Added a Sub Portfolio',
   addIntent: 'Recorded',
   updateIntent: 'Revised',
   removeIntent: 'Removed',
   writeInitiativeDefinition: 'Wrote the harness',
-  getInitiative: 'Read the Strategy',
-  listInitiatives: 'Listed Strategies',
+  getInitiative: 'Read the Portfolio',
+  listInitiatives: 'Listed Portfolios',
   hand_to_planner: 'Handed to the Planner',
   web_search: 'Searched the web',
   web_fetch: 'Read a page',

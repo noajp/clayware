@@ -22,7 +22,7 @@ import {
 } from './frameLineModel';
 
 // =============================================================
-// A line of a Strategy's frame, as it stands in the description: what kind it
+// A line of a Portfolio's frame, as it stands in the description: what kind it
 // is, its sentence, where it stands and how much work rests on it. The
 // sentence is edited in place and saves as a name does — when the focus
 // leaves it. Nothing here asks an AI anything.
@@ -405,7 +405,7 @@ export function FrameLine({ spec, block }: { spec: EmbedSpec; block?: EmbedBlock
 
 /** The lines of the frame the description does not place, after it: a row
  *  made elsewhere (by a conversation, or before lines existed) is still part
- *  of the Strategy, and stays in view until someone places or deletes it. */
+ *  of the Portfolio, and stays in view until someone places or deletes it. */
 export function UnplacedFrameLines({ description }: { description: string | null }) {
   const intent = useInitiativeIntentContext();
   const subs = intent?.data?.subs;

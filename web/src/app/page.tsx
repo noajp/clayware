@@ -16,6 +16,7 @@ import type { CopilotSubject } from '@/AIP/ai/useClaywareCopilot';
 import { CopilotProvider, useCopilotConversation } from '@/AIP/ai/CopilotProvider';
 import type { AppTab } from '@/Frame/appTab';
 import { forwardAfterNavigation, recordNavigation, routeKeyOf, stepBack, stepForward, type HistoryStep } from '@/Frame/historyState';
+import { shownView } from '@/Frame/shownView';
 import { isItemScreen, newTab, openScreen } from '@/Frame/tabState';
 import { mergeNavigation, navigationAfterDomainChange, navigationForView } from '@/Frame/navigationState';
 import type { NavigationState } from '@/types/navigation';
@@ -177,7 +178,7 @@ function AppContent() {
     [activeSpaceId, spaces],
   );
   const effectiveActiveSpaceId = activeSpaceExists && activeSpaceId ? activeSpaceId : (spaces[0]?.id ?? '');
-  // What this Space calls Strategy, Object and Element, for every label.
+  // What this Space calls Portfolio, Object and Element, for every label.
   useSpaceNounsSync(effectiveActiveSpaceId || null);
 
   useEffect(() => {
@@ -379,7 +380,7 @@ function WorkspaceContent({
   const [activeTabId, setActiveTabId] = useState(initialTab.id);
 
   const storedTab = tabs.find(t => t.id === activeTabId) ?? tabs[0];
-  const activeTab = storedTab;
+  const activeTab: AppTab = { ...storedTab, activeView: shownView(storedTab.activeView, storedTab.navigation) };
 
   // Per-tab updaters — operate on the tab id that's passed in, not whichever
   // tab happens to be active. Each tab's MainContent gets a stable handler
@@ -549,7 +550,7 @@ function WorkspaceContent({
 
   // Where this person last was in Activity, for the rail to come back to:
   // only what Activity's own screens show, in this Space.
-  const { data: visions, loading: visionsLoading } = useVisions();
+  const { data: visions } = useVisions();
   const lastActivityScreen = useRef<{ spaceId: string | null; view: string; navigation: Partial<NavigationState> } | null>(null);
   useEffect(() => {
     if (railSectionOf(activeTab.activeView) !== 'activity') return;
@@ -574,12 +575,10 @@ function WorkspaceContent({
     if (section === 'inbox') { if (activeTab.activeView !== 'inbox') setActiveView('inbox'); return; }
     if (railSectionOf(activeTab.activeView) === section) return;
     if (section === 'activity') {
-      // The first time: the first Vision, or the Objects of a Space that has
-      // no Vision yet.
+      // The first time: the first Vision.
       const last = lastActivityScreen.current;
       if (last && last.spaceId === activeSpaceId) openInTab(last.view, last.navigation);
-      else if (visionsLoading || visions.length > 0) openInTab('vision', { strategyId: null, visionId: visions[0]?.id ?? null });
-      else openInTab('objects', { objectId: null });
+      else openInTab('vision', { strategyId: null, visionId: visions[0]?.id ?? null });
       return;
     }
     setActiveNavigation({ workerId: null, unitId: null });
@@ -597,7 +596,7 @@ function WorkspaceContent({
   };
 
   // Item opens get a tab of their own (tabState.ts): a followed Object,
-  // a searched Element, an Automation's Strategy — the tab already
+  // a searched Element, an Automation's Portfolio — the tab already
   // showing the item is focused, a new one is opened otherwise, and the
   // tab the item was opened from keeps its place and its history. The
   // new tab's navigation starts clean (the item, not the source tab's
@@ -735,7 +734,7 @@ function WorkspaceContent({
     setActiveView(lastViewRef.current);
     handleCopilotOpenChange(true);
   };
-  // Nothing is created up front: a Space may start from a Strategy as well
+  // Nothing is created up front: a Space may start from a Portfolio as well
   // as from a Domain, so the person picks where to begin.
   const [pendingNewNote, setPendingNewNote] = useState(0);
   // The workspace owns the Object creation popup.
@@ -755,7 +754,7 @@ function WorkspaceContent({
   // asking for the notebook's name.
   const [notebookPopupOpen, setNotebookPopupOpen] = useState(false);
   const openNotebookPopup = useCallback(() => setNotebookPopupOpen(true), []);
-  // A new Vision: the same card, from the Strategy place's "+", its list
+  // A new Vision: the same card, from the Portfolio place's "+", its list
   // and its empty page.
   const [visionPopupOpen, setVisionPopupOpen] = useState(false);
   const openVisionPopup = useCallback(() => setVisionPopupOpen(true), []);
@@ -987,7 +986,7 @@ function WorkspaceContent({
                   >
                     <MainContent
                       onOpenSettings={handleOpenSettings}
-                      activeActivity={tab.activeView}
+                      activeActivity={shownView(tab.activeView, tab.navigation)}
                       navigation={tab.navigation}
                       onNavigate={(nav) => updateTabNavigation(tab.id, nav)}
                       onViewChange={(view) => updateTab(tab.id, { activeView: view })}
@@ -1028,7 +1027,7 @@ function WorkspaceContent({
       />
 
       {/* Quick-create cards — one shape for every "+": the Notebook card and
-          the Object card here (Linear-style, no full-page form); Strategy
+          the Object card here (Linear-style, no full-page form); Portfolio
           and Table cards live in their surfaces. */}
       <QuickAddNotebookPopup
         open={notebookPopupOpen}

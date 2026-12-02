@@ -16,7 +16,7 @@ describe('the tool catalog', () => {
     expect(new Set(all).size).toBe(all.length);
   });
 
-  it('gives every entry what a cross-entry job needs: read a file, read and create a Strategy', () => {
+  it('gives every entry what a cross-entry job needs: read a file, read and create a Portfolio', () => {
     for (const entry of ENTRIES) {
       const offered = names(catalog.toolsFor(entry));
       expect(offered, entry).toEqual(expect.arrayContaining(['readFile', 'listFiles', 'listInitiatives', 'getInitiative', 'createInitiative', 'readHarness']));
@@ -54,7 +54,7 @@ describe('the tool catalog', () => {
     expect(catalog.effectOfCall(tool('createElement'), { action: 'delete' })).toBe('write');
   });
 
-  it('lets an Element run work, asks before it changes a Strategy, and never lets it delete', () => {
+  it('lets an Element run work, asks before it changes a Portfolio, and never lets it delete', () => {
     const d = (n: string, input: Record<string, unknown> = {}) => catalog.decideCall('element', catalog.catalogTool(n), input);
     expect(d('createElement')).toBe('allow');
     expect(d('writeFile')).toBe('allow');
@@ -70,7 +70,7 @@ describe('the tool catalog', () => {
     expect(catalog.mayNeedApproval('panel', 'addIntent')).toBe(false);
   });
 
-  it('lets a conversation write the Strategy\'s record and files, nothing else', () => {
+  it('lets a conversation write the Portfolio\'s record and files, nothing else', () => {
     const d = (n: string, input: Record<string, unknown> = {}) => catalog.decideCall('conversation', catalog.catalogTool(n), input);
     for (const n of ['addIntent', 'updateInitiative', 'createInitiative', 'writeInitiativeDefinition', 'removeIntent', 'writeFile']) expect(d(n), n).toBe('allow');
     for (const n of ['createElement', 'updateElement', 'deleteInitiative', 'createElements']) expect(d(n), n).toBe('deny');
@@ -129,7 +129,7 @@ describe('the tool catalog', () => {
     expect(waiting.error).toContain('承認');
   });
 
-  it('routes a Strategy delete to strategies only', async () => {
+  it('routes a Portfolio delete to strategies only', async () => {
     const tables: string[] = [];
     const chain = { eq: () => chain, select: async () => ({ data: [{ id: 'x' }], error: null }) };
     const db = { from: (t: string) => { tables.push(t); return { delete: () => chain }; } };

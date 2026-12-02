@@ -8,7 +8,7 @@ import { useEscapeLayer } from '@/Function/shared/keyboard';
 const QUICK_EMOJI = ['👍', '🎉', '❤️', '👀', '🚀', '✅'];
 
 /** The smile that opens a quick-emoji palette; a pick toggles the viewer's
- *  reaction. Shared by an Element's page and a Strategy's, with
+ *  reaction. Shared by an Element's page and a Portfolio's, with
  *  ReactionChips at the end of the same row. */
 export function ReactionPicker({ onToggle }: { onToggle: (emoji: string) => void }) {
   const { t } = useI18n();

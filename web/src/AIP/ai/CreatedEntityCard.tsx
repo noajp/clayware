@@ -19,7 +19,7 @@ import { flattenCreated } from './copilotSteps';
 import type { CreatedEntity, ToolEvent } from './useClaywareCopilot';
 
 // Cards for what a chat turn created in Clayware — Elements, Objects and
-// Strategies the turn's creation tools made, and the pull request a
+// Portfolios the turn's creation tools made, and the pull request a
 // coding run's publish opened (coding capability PR3), drawn from the
 // tool events' created records (server-side truth), never from parsing the
 // answer's prose: a mentioned entity stays a sentence, a created one
@@ -129,7 +129,7 @@ function StrategyCreatedCard({ entity }: { entity: CreatedEntity }) {
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="min-w-0 truncate text-[13px] text-foreground">{live?.name ?? entity.title}</span>
         <span className="mt-0.5 flex items-center gap-1.5 text-[11.5px] text-muted-foreground">
-          <span>{t('Strategy')}</span>
+          <span>{t('Portfolio')}</span>
           {gone && <span>· {t('Deleted')}</span>}
         </span>
       </span>

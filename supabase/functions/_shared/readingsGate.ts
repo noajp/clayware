@@ -1,5 +1,5 @@
 // The gate a finish's proposed measure readings must pass before one of
-// them may move a Strategy's declared success measure. Pure: run-agent
+// them may move a Portfolio's declared success measure. Pure: run-agent
 // supplies the finish's proposals, the measures the run's Element actually
 // serves, and the run's verdict; this file decides what each proposal is
 // and whether any of them may land.
@@ -7,7 +7,7 @@
 // A reading is a consequential write, so the agent's own say-so is never
 // enough: the finish that carried the number must hold a checked pass from
 // the verifier. Application then follows the review flow the product
-// already has — at finish under a Strategy set to 'auto', or when a person
+// already has — at finish under a Portfolio set to 'auto', or when a person
 // accepts the work (closes the Element) under manual review. Every other
 // proposal stays on the run with the reason it did not land. The web
 // mirror of the record shape lives in web/src/Function/audit/auditModel.ts
@@ -15,13 +15,13 @@
 
 import type { RunVerdict } from "./runVerdict.ts";
 
-/** A measure of a Strategy the run's Element serves — the only measures a
+/** A measure of a Portfolio the run's Element serves — the only measures a
  *  finish of that run may report on. Binding is by construction: proposals
  *  are validated against this set, never trusted by id alone. */
 export interface BoundMeasure { id: string; title: string; strategyId: string }
 
 export type ProposedReadingHeldReason =
-  | "awaiting-acceptance"   // checked pass, manual Strategy: lands when the work is accepted
+  | "awaiting-acceptance"   // checked pass, manual Portfolio: lands when the work is accepted
   | "verdict-not-pass"      // fail or unchecked verdict: never lands from this run
   | "not-bound"             // measure is not one this run serves (dropped at validation; kept for the record)
   | "write-failed";         // the intents update failed; see the run's step

@@ -55,7 +55,7 @@ import { ModelKeyRow } from '@/Function/team/ModelKeyRow';
 // moved, removed, and re-added — and the ability to appear on a surface that
 // did not hard-code it.
 //
-// It fetches its own Workers / Strategies / custom columns. The host
+// It fetches its own Workers / Portfolios / custom columns. The host
 // hands it the Object and the Object's Elements; everything else is this
 // widget's business, which is what stops the host contract from growing a
 // field per widget.
@@ -158,7 +158,7 @@ export function ObjectPropertiesWidget({ host }: { host: WidgetHost }) {
 
   return (
     <>
-      {/* Strategy — which Strategy(s) this Object is grouped under (it can
+      {/* Portfolio — which Portfolio(s) this Object is grouped under (it can
           belong to more than one). A gap, not a line, separates it from the
           Object's own fields below, since it reads more like provenance than
           an editable property. */}
@@ -173,7 +173,7 @@ export function ObjectPropertiesWidget({ host }: { host: WidgetHost }) {
             >
               <RailRow
                 icon={<NavStrategyIcon size={12} className="text-muted-foreground" />}
-                name={t('Strategy')}
+                name={t('Portfolio')}
                 label={s.name}
               />
             </button>

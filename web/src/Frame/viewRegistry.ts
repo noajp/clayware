@@ -12,9 +12,7 @@ import {
   NavTableIcon, NavSlidesIcon, NavFilesIcon,
   NavTeamsIcon,
   NavDomainIcon,
-  NavPhaseIcon,
   NavWorkloadIcon,
-  NavTimelineIcon,
 } from '@/Frame/sidebar/NavIcons';
 
 // Single source of truth for the top-level *activity views* (the thing
@@ -35,12 +33,8 @@ export type ViewId =
   | 'objects'
   | 'strategy'
   | 'vision'
-  | 'phase'
   | 'workload'
-  | 'timeline'
   | 'note'
-  | 'domain-overview'
-  | 'domains'
   | 'tables'
   | 'files'
   | 'slides'
@@ -68,12 +62,8 @@ export const VIEW_REGISTRY: Record<ViewId, ViewMeta> = {
   objects:      { label: 'Objects',     icon: NavObjectsIcon },
   strategy:      { label: 'Portfolio',   icon: NavStrategyIcon },
   vision:        { label: 'Vision',      icon: NavStrategyModeIcon },
-  phase:         { label: 'Phase',       icon: NavPhaseIcon },
   workload:      { label: 'Workload',    icon: NavWorkloadIcon },
-  timeline:      { label: 'Timeline',    icon: NavTimelineIcon },
   note:          { label: 'Notebook',    icon: NavNoteIcon },
-  'domain-overview': { label: 'Domain overview', icon: NavDomainIcon },
-  domains:       { label: 'Domains',     icon: NavDomainIcon },
   tables:        { label: 'Table',       icon: NavTableIcon },
   files:         { label: 'Artifacts',   icon: NavFilesIcon },
   slides:        { label: 'Slides',      icon: NavSlidesIcon },

@@ -10,7 +10,7 @@ import { latestVersions, versionChain, versionsPastKeeping } from '@/Function/sh
 import { fileText } from '@/Function/office/fileText';
 
 // Files attached to one thing in the Space — an Element, an Object, an
-// Strategy, or one of the Space's folders — from the person's
+// Portfolio, or one of the Space's folders — from the person's
 // computer. The file is evidence for what it is attached to: it is seen by
 // exactly those who can see that thing (attachments' RLS asks the owner's),
 // and goes with it. The bytes live in the private `element-files` bucket
@@ -306,7 +306,7 @@ export interface SpaceFile extends Attachment {
   element_object_id: string | null;
   /** For a file on an Element: its quotable id (ELE_OBJ-017); null otherwise. */
   element_display_id: string | null;
-  /** The Domain it sits in (through its Element, Object or folder); none for a Strategy's. */
+  /** The Domain it sits in (through its Element, Object or folder); none for a Portfolio's. */
   domain_id: string | null;
   versions: number;
 }
@@ -445,7 +445,7 @@ export interface FoundFile extends Pick<Attachment, 'id' | 'name' | 'mime_type' 
   element_object_id: string | null;
   /** For a file on an Element: its quotable id (ELE_OBJ-017); null otherwise. */
   element_display_id: string | null;
-  /** The Domain it sits in (none for a Strategy's). */
+  /** The Domain it sits in (none for a Portfolio's). */
   domain_id: string | null;
   /** The words around where the text matched (null when the name did). */
   snippet: string | null;

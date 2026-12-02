@@ -15,7 +15,7 @@ import { FONT } from '@/shared/designTokens';
 //     …inline actions, then <PageSection>s…
 //   </div>
 //
-// Domain and Strategy are built this way, so moving between them
+// Domain and Portfolio are built this way, so moving between them
 // (and into an Element) never changes where the title sits or how wide the
 // page is. A section is a small muted heading and flat rows — no box.
 // =============================================================
@@ -23,7 +23,7 @@ import { FONT } from '@/shared/designTokens';
 /** The concept's icon, above its title — on every concept page, in the same
  *  place: icon, then title, then description. An icon that opens the picker
  *  fills the frame, so it sits in its middle and all of it can be pressed. */
-export function PageIcon({ children }: { children: ReactNode }) {
+function PageIcon({ children }: { children: ReactNode }) {
   return (
     <span className="mb-3 inline-flex size-9 items-center justify-center rounded-[8px] border border-[var(--border-subtle)] bg-[var(--surface-muted)]/70 text-foreground/80 [&>button]:m-0 [&>button]:size-full [&>button]:rounded-[7px]">
       {children}
@@ -42,11 +42,11 @@ const PAGE_BODY = PAGE_FRAME;
 
 /** A concept page's title type — the one place its size, tracking and colour
  *  are set. Pages that edit their title in a field of their own (Element,
- *  Object, Strategy, Phase) use it too, so every title sits the same. The
+ *  Object, Portfolio, Phase) use it too, so every title sits the same. The
  *  weight is set inline (`PAGE_TITLE_WEIGHT`): the base resets typed content
  *  to 400, which beats a utility. */
-export const PAGE_TITLE = 'text-2xl leading-tight tracking-[-0.012em] text-foreground';
-export const PAGE_TITLE_WEIGHT = { fontWeight: 600 } as const;
+const PAGE_TITLE = 'text-2xl leading-tight tracking-[-0.012em] text-foreground';
+const PAGE_TITLE_WEIGHT = { fontWeight: 600 } as const;
 
 /**
  * Every concept page's body — Vision, Portfolio, Domain, Object, Element —

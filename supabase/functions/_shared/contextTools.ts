@@ -6,7 +6,7 @@ import { inSpace, spaceSelect } from "./spaceScope.ts";
 
 // Reads that let an AI find its way around the record the way a person does
 // in the app: who it is working as, every comment and the history of an
-// Element, one search across Elements, Objects, Strategies and Notes, and the
+// Element, one search across Elements, Objects, Portfolios and Notes, and the
 // Notes themselves (Notebook → Section → Page). Everything runs with the
 // caller's JWT, so RLS decides what is seen; inside a Space, the search and
 // the Note listings keep to it (spaceScope.ts). A Space's Notes are the
@@ -78,7 +78,7 @@ export const CONTEXT_TOOLS: ToolDef[] = [
   },
   {
     name: "search",
-    description: "Element・Object・Strategy・Note を名前と本文で横断して探す。結果は種類・id・名前・アプリで開く url。種類を絞るときは kinds。ファイルの中身で探すときは searchFiles。Space の中では、その Space のものだけが出る。",
+    description: "Element・Object・Portfolio・Note を名前と本文で横断して探す。結果は種類・id・名前・アプリで開く url。種類を絞るときは kinds。ファイルの中身で探すときは searchFiles。Space の中では、その Space のものだけが出る。",
     input_schema: {
       type: "object",
       properties: {

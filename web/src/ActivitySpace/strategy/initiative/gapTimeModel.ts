@@ -1,5 +1,5 @@
-// How long the work under a Strategy has waited, by where it stands against
-// the Strategy (gapModel.standingOf) — the numbers under the range map. Both
+// How long the work under a Portfolio has waited, by where it stands against
+// the Portfolio (gapModel.standingOf) — the numbers under the range map. Both
 // are measured, never judged:
 //
 //   age   days from created_at to now — how long the work has been open;

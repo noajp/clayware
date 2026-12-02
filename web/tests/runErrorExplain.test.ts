@@ -46,7 +46,7 @@ describe('explainRunError', () => {
     // Not the provider's answer, whatever words it carries.
     expect(ex.explainRunError('経過を保存できませんでした: Invalid API key').cause).toBe('unknown');
     expect(ex.explainRunError('経過を保存できませんでした: Service Unavailable').cause).toBe('unknown');
-    expect(ex.explainRunError('Strategy を読めませんでした: rate limit exceeded').cause).toBe('unknown');
+    expect(ex.explainRunError('Portfolio を読めませんでした: rate limit exceeded').cause).toBe('unknown');
   });
 });
 

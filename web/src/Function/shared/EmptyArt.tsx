@@ -4,7 +4,7 @@ import type { ReactNode } from 'react';
 
 // Line drawings for an empty list, one per concept, all built from the same
 // rounded isometric blocks: a Domain is a stack of layers, Objects a cluster
-// of blocks, Elements tiles on a grid; a Strategy a path to an outcome, Phases segments laid end to end. Drawn in the text color; each block is filled
+// of blocks, Elements tiles on a grid; a Portfolio a path to an outcome, Phases segments laid end to end. Drawn in the text color; each block is filled
 // with the pane's own background so blocks in front hide the lines behind
 // them.
 

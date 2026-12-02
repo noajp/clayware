@@ -16,8 +16,6 @@ const PLAN_MESSAGES: Record<string, Row> = {
   'per member a month': ['1 人あたり月額', '1인당 월', 'par membre et par mois', 'por miembro al mes'],
   'Clay (AI)': ['Clay（AI）', 'Clay (AI)', 'Clay (IA)', 'Clay (IA)'],
   'Not included': ['含まれない', '미포함', 'Non inclus', 'No incluido'],
-  'The Free plan holds up to 2 Domains. Move this Space to Team to add more.': ['Free プランの Domain は 2 つまでです。増やすには、この Space を Team にしてください。', 'Free 플랜은 Domain을 2개까지 둘 수 있습니다. 더 추가하려면 이 Space를 Team으로 바꾸세요.', 'L’offre Free accepte 2 Domains au plus. Passez cet Space à Team pour en ajouter.', 'El plan Free admite hasta 2 Domains. Pasa este Space a Team para añadir más.'],
-  'Free plan: up to 2 Domains.': ['Free プランの Domain は 2 つまでです。', 'Free 플랜: Domain 최대 2개.', 'Offre Free : 2 Domains au plus.', 'Plan Free: hasta 2 Domains.'],
   'See plans': ['プランを見る', '플랜 보기', 'Voir les offres', 'Ver planes'],
   'Clay is available from the Team plan. This Space is on Free.': ['Clay は Team プランから使えます。この Space は Free プランです。', 'Clay는 Team 플랜부터 사용할 수 있습니다. 이 Space는 Free 플랜입니다.', 'Clay est disponible à partir de l’offre Team. Cet Space est sur Free.', 'Clay está disponible desde el plan Team. Este Space está en Free.'],
 };

@@ -1,4 +1,4 @@
-// The Strategy's Gap: where the work under it no longer matches what it says.
+// The Portfolio's Gap: where the work under it no longer matches what it says.
 //
 // Two readings stand side by side on the Evaluation tab. This file is the one
 // that needs no AI — it reads the links people and Clay already wrote
@@ -8,14 +8,14 @@
 //              hypothesis that was found false — the work a change of course
 //              leaves behind;
 //   unserved   a live decision, an unmet success condition or an untested
-//              hypothesis that no work is bound to — what the Strategy asks
+//              hypothesis that no work is bound to — what the Portfolio asks
 //              for and nobody is doing;
-//   unanchored open work in the Strategy's own Objects bound to none of its
+//   unanchored open work in the Portfolio's own Objects bound to none of its
 //              intents — work whose reason is not written down.
 //
 // The other reading is Clay's (strategy-gap): it reads the text and judges
 // what links cannot say. `isCheckStale` tells the tab when that reading was
-// made before the Strategy last changed.
+// made before the Portfolio last changed.
 //
 // Pure: no React, no Supabase, no clock.
 
@@ -43,7 +43,7 @@ export interface GapReport {
   unanchored: GapElement[];
   /** Open Elements bound to at least one intent that still stands. */
   anchoredIds: Set<string>;
-  /** Whether the Strategy has any intent to bind to; without one, unanchored says nothing. */
+  /** Whether the Portfolio has any intent to bind to; without one, unanchored says nothing. */
   hasIntents: boolean;
 }
 
@@ -74,9 +74,9 @@ function owesWork(intent: Intent): boolean {
 export function buildGapReport(input: {
   intents: readonly Intent[];
   bindings: readonly IntentBinding[];
-  /** Every Element the Strategy reaches, its descendants' included. */
+  /** Every Element the Portfolio reaches, its descendants' included. */
   elements: readonly GapElement[];
-  /** The Elements of the Strategy's own Objects. */
+  /** The Elements of the Portfolio's own Objects. */
   ownElementIds: ReadonlySet<string>;
 }): GapReport {
   const intents = input.intents.filter((i) => i.kind !== 'master');
@@ -110,7 +110,7 @@ export function buildGapReport(input: {
   return { broken, unserved, unanchored, anchoredIds, hasIntents: intents.length > 0 };
 }
 
-/** Where an open Element stands against the Strategy, for the range map:
+/** Where an open Element stands against the Portfolio, for the range map:
  *  outside (a broken basis, or Clay judged it off course or obsolete), on
  *  the edge (Clay could not tell what it is for), aligned (bound to an
  *  intent that stands), or unknown (no reason written, nothing found). */
@@ -127,7 +127,7 @@ export function standingOf(
   return report.anchoredIds.has(elementId) ? 'aligned' : 'unknown';
 }
 
-/** Whether Clay's reading was made before the Strategy last changed — its
+/** Whether Clay's reading was made before the Portfolio last changed — its
  *  text or any of its intents — and so may no longer hold. */
 export function isCheckStale(checkedAt: string, strategyUpdatedAt: string | null, intents: readonly Pick<Intent, 'updated_at'>[]): boolean {
   const at = Date.parse(checkedAt);

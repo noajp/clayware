@@ -13,7 +13,7 @@ import { traceStatusWord, type RunTrace, type TraceStep } from './workTrace';
 // The one presentation of a run's trace (WorkTrace model in workTrace.ts):
 // the headline a person reads first, the steps under it, and the
 // completion block when the run has finished. The Element's run panel,
-// the Strategy conversation and the chain's cards present runs through
+// the Portfolio conversation and the chain's cards present runs through
 // these, so a run reads the same wherever it is met.
 
 const STATUS_TONE: Record<AgentRunStatus, string> = {
