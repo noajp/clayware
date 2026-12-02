@@ -16,6 +16,7 @@ import { useActiveSpaceId } from '@/Function/space/activeSpaceStore';
 import { notebookRows, type NotebookShelf } from '@/Function/notebook/noteNodes';
 import { useNotes } from '@/hooks/useNotesDb';
 import { useFolders } from '@/hooks/folderData';
+import { artifactTabOf } from '@/Function/files/filesRoute';
 import { ensureArtifactRoot } from '@/hooks/artifactData';
 import { useCurrentUserId } from '@/providers/authContext';
 import type { NoteNode } from '@/types/notes';
@@ -24,17 +25,16 @@ import type { NoteNode } from '@/types/notes';
 // when it last changed. A notebook opens into its sections and their pages.
 //
 // Two shelves use it. Note opens on one's own notebooks, under its own
-// header. A Domain's Note tab lists the notebooks placed in that Domain's
-// Artifacts — everyone who sees the Domain sees them — and a new one made
-// there goes in the Domain's Artifacts; the Domain page's header carries its
-// "New notebook" (it asks through NEW_DOMAIN_NOTEBOOK).
+// header. A Note tab inside another page lists the notebooks placed in the
+// Space's Artifacts, and a new one made there goes at their top; that page's
+// header carries its "New notebook" (it asks through NEW_DOMAIN_NOTEBOOK).
 
-/** Asks the open Domain's Note tab to make a notebook. */
+/** Asks the open Note tab to make a notebook. */
 export const NEW_DOMAIN_NOTEBOOK = 'clayware:new-domain-notebook';
 
 export function NotebookList({ onOpenBook, domainId }: {
   onOpenBook: (folderId: string) => void;
-  /** The Domain whose notebooks to list; none lists one's own. */
+  /** Set inside another page's Note tab: the Space's notebooks instead of one's own. */
   domainId?: string | null;
 }) {
   const { t } = useI18n();
@@ -45,14 +45,14 @@ export function NotebookList({ onOpenBook, domainId }: {
   const [renaming, setRenaming] = useState<string | null>(null);
 
   const shelf = useMemo<NotebookShelf>(() => domainId
-    ? { folderIds: new Set(folders.filter((f) => f.scope === 'domain' && f.domain_id === domainId).map((f) => f.id)) }
+    ? { folderIds: new Set(folders.filter((f) => artifactTabOf(f.scope) === 'space').map((f) => f.id)) }
     : { mine: me }, [domainId, folders, me]);
   const books = useMemo(() => notebookRows(nodes, shelf), [nodes, shelf]);
 
   const addBook = useCallback(async () => {
     try {
-      // A Domain's notebook sits in the Domain's Artifacts, so its people see it.
-      const folderId = domainId && spaceId ? await ensureArtifactRoot(spaceId, { scope: 'domain', domainId }) : null;
+      // Made on the Space's shelf, it sits in the Space's Artifacts, so its people see it.
+      const folderId = domainId && spaceId ? await ensureArtifactRoot(spaceId, { scope: 'space' }) : null;
       const book = await createNode('folder', t('New notebook'), null, { folderId });
       // A notebook always has a Section: pages live in Sections, never loose.
       const section = await createNode('section', t('Section 1'), book.id);
@@ -161,12 +161,12 @@ export function NotebookList({ onOpenBook, domainId }: {
         </table>
       )}
       {!loading && books.length === 0 && (
-        <p className="px-[30px] py-3 text-[13px] text-muted-foreground">{t(domainId ? 'No notebooks in this Domain yet' : 'No notebooks yet.')}</p>
+        <p className="px-[30px] py-3 text-[13px] text-muted-foreground">{t('No notebooks yet.')}</p>
       )}
     </div>
   );
 
-  // A Domain's tab sits under the Domain page's own header.
+  // Inside another page it sits under that page's own header.
   if (domainId) return <div className="flex flex-1 flex-col overflow-hidden">{table}</div>;
   return (
     <div className="flex flex-1 flex-col overflow-hidden bg-card">

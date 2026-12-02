@@ -61,7 +61,6 @@ import {
   type WorkloadRange,
 } from '@/Function/workload/workloadStore';
 import { IslandHeader, type IslandCrumb } from '@/Function/shared/MainIsland';
-import { WorkloadDomainsMenu } from './WorkloadDomainsMenu';
 import { WorkloadPlanPanel } from '@/ActivitySpace/people/workload/WorkloadPlanPanel';
 
 // =============================================================
@@ -74,9 +73,8 @@ import { WorkloadPlanPanel } from '@/ActivitySpace/people/workload/WorkloadPlanP
 // written.
 //
 // Scope:
-//   - Standalone (Sustainment): Domains chosen in the Workload sidebar
+//   - Standalone (People): everyone's load in the whole Space
 //   - Embedded in Object Detail tab: pass scopeOverride.objectIds
-//   - Embedded in Domain Detail tab: pass scopeOverride.domainIds
 // =============================================================
 
 const WORKER_COL_W = 240;
@@ -88,8 +86,7 @@ const CHART_TOP_PAD = 8;       // px from top of row to chart top
 const MAX_DISPLAY_HOURS = 16;  // y-axis max (clip overflow)
 
 export interface ResourceViewProps {
-  /** Override the scope. When omitted, the view follows the Workload
-   *  sidebar's Domain choice (Sustainment behavior). */
+  /** Override the scope. When omitted, the view covers the whole Space. */
   scopeOverride?: { domainIds?: string[]; objectIds?: string[] };
   /** Hide the title (use when embedded in another shell that owns it).
    *  The zoom, the date controls and the plan stay. */
@@ -118,7 +115,7 @@ type LoadedRow = Row & { capacity: number[]; spans: WorkerAvailability[]; utiliz
 
 export function ResourceView({ scopeOverride, hideHeader, title = 'Resource', onElementClick, roster, workerId, memberIds, path, onClearWorker, below }: ResourceViewProps = {}) {
   const { t } = useI18n();
-  const { contextKey, domains, selectedDomainIds, elements, loading, error, retry } = useWorkloadData(scopeOverride);
+  const { contextKey, elements, loading, error, retry } = useWorkloadData(scopeOverride);
   const { range, anchor } = useWorkloadRange();
   const cfg = WORKLOAD_RANGES[range];
   const dayW = cfg.dayW;
@@ -144,9 +141,9 @@ export function ResourceView({ scopeOverride, hideHeader, title = 'Resource', on
   const from = todayIdx > 0 ? todayIdx : 0;
   const ahead = todayIdx >= 0 || toDateOnlyString(days[0]) > today;
 
-  // A Space roster can supply idle Workers in its full scope. Narrow Domain
-  // filters only show assignments known to belong to those Domains.
-  const showIdleWorkers = !scopeOverride && selectedDomainIds.length === domains.length;
+  // The whole Space lists its idle Workers too; an embedded scope shows only
+  // the assignments known to belong to it.
+  const showIdleWorkers = !scopeOverride;
   // Who holds what, independent of the window — so zooming or paging the
   // dates does not rebuild the plan's inputs.
   const holdings = useMemo(() => {
@@ -219,10 +216,10 @@ export function ResourceView({ scopeOverride, hideHeader, title = 'Resource', on
 
   // ---- The plan ----------------------------------------------------------
   // The plan hands work to whoever has room, so it needs everyone's whole
-  // load. A Domain filter or an embedded Domain/Object tab hides the work
-  // people hold elsewhere — a plan there would promise free hours it cannot
-  // see. It is offered only over the whole Space.
-  const canPlan = !scopeOverride && showIdleWorkers;
+  // load. An embedded Object tab hides the work people hold elsewhere — a
+  // plan there would promise free hours it cannot see. It is offered only
+  // over the whole Space.
+  const canPlan = !scopeOverride;
   const ready = !loading && !availabilityLoading && !error && !availabilityError;
   const [dismissed, setDismissed] = useState<{ contextKey: string; ids: Set<string> }>({ contextKey, ids: new Set() });
   const dismissedIds = dismissed.contextKey === contextKey ? dismissed.ids : EMPTY_SET;
@@ -276,7 +273,6 @@ export function ResourceView({ scopeOverride, hideHeader, title = 'Resource', on
         step={cfg.step}
         planOpen={planOpen && canPlan}
         canPlan={canPlan}
-        embedded={Boolean(scopeOverride)}
         proposals={plan ? plan.proposals.length : null}
         focusName={focusName ?? null}
         onClearWorker={onClearWorker}
@@ -302,10 +298,8 @@ export function ResourceView({ scopeOverride, hideHeader, title = 'Resource', on
             <CenterMessage>{t('Loading workload…')}</CenterMessage>
           ) : rows.length === 0 && unassigned.length === 0 ? (
             <CenterMessage>
-              {!scopeOverride && selectedDomainIds.length === 0
-                ? t('Choose a Domain to see its workload.')
-                : workerId ? t('This Worker has no assignments in the selected scope.')
-                  : t('No Workers or Elements in this scope yet.')}
+              {workerId ? t('This Worker has no assignments in the selected scope.')
+                : t('No Workers or Elements in this scope yet.')}
             </CenterMessage>
           ) : (
             <div className="min-w-fit">
@@ -412,7 +406,6 @@ function Header({
   step,
   planOpen,
   canPlan,
-  embedded,
   proposals,
   focusName,
   onClearWorker,
@@ -423,10 +416,8 @@ function Header({
   anchor: number;
   step: number;
   planOpen: boolean;
-  /** The plan needs the whole Space; a Domain filter disables it. */
+  /** Whether the plan is offered: not inside an Object tab. */
   canPlan: boolean;
-  /** Inside a Domain/Object tab, where the plan is not offered at all. */
-  embedded: boolean;
   /** Open proposals; null while the plan cannot be read yet. */
   proposals: number | null;
   focusName: string | null;
@@ -441,8 +432,6 @@ function Header({
   ];
   return (
     <IslandHeader crumbs={crumbs} actions={<>
-      {!embedded && <WorkloadDomainsMenu />}
-
       <div className="flex items-center gap-1" role="group" aria-label={t('Zoom')}>
         {RANGE_LABELS.map((r) => (
           <Button key={r.id} type="button" size="xs" shape="tab" variant={range === r.id ? 'secondary' : 'ghost'}
@@ -468,14 +457,12 @@ function Header({
         </div>
       </ButtonAppearanceProvider>
 
-      {!embedded && (
+      {canPlan && (
         <Button type="button" size="xs" variant={planOpen ? 'secondary' : 'ghost'} aria-pressed={planOpen}
-          disabled={!canPlan}
-          title={canPlan ? undefined : t('Rebalancing reads everyone’s whole load. Choose All Domains to plan.')}
           onClick={() => setWorkloadPlanOpen(!planOpen)}>
           <Scale size={CONTROL.icon.xs} />
           {t('Rebalance')}
-          {canPlan && proposals !== null && proposals > 0 && (
+          {proposals !== null && proposals > 0 && (
             <span className="tabular-nums text-muted-foreground">{proposals}</span>
           )}
         </Button>

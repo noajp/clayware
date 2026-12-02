@@ -8,7 +8,8 @@ import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '
 import { useI18n } from '@/Function/i18n/I18nProvider';
 import { openInApp } from '@/Function/shared/appNavigation';
 import { startElementRun } from '@/AIP/ai/agentData';
-import { createElement, useDomains, useObjects } from '@/hooks/useSupabase';
+import { createElement, useObjects } from '@/hooks/useSupabase';
+import { useSustainmentDomains } from '@/hooks/useSustainmentDomains';
 import { setElementDefinition, type Definition } from '@/hooks/definitionData';
 
 // Try a definition once: what to work on and where it lives. It becomes an
@@ -19,23 +20,18 @@ import { setElementDefinition, type Definition } from '@/hooks/definitionData';
 export function TryDefinition({ definition, onClose }: { definition: Definition; onClose: () => void }) {
   const { t } = useI18n();
   const { data: explorer } = useObjects(null);
-  const { data: domains } = useDomains();
+  const { data: homes } = useSustainmentDomains();
   const [task, setTask] = useState('');
   const [objectId, setObjectId] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const groups = useMemo(() => {
-    const byDomain = new Map<string, { name: string; objects: { id: string; name: string }[] }>();
-    for (const o of explorer?.objects ?? []) {
-      const id = o.domain_id ?? '';
-      const name = domains.find((d) => d.id === id)?.name ?? t('No Domain');
-      if (!byDomain.has(id)) byDomain.set(id, { name, objects: [] });
-      byDomain.get(id)!.objects.push({ id: o.id, name: o.name });
-    }
-    return [...byDomain.entries()];
-  }, [explorer?.objects, domains, t]);
-  const domainOf = (id: string) => (explorer?.objects ?? []).find((o) => o.id === id)?.domain_id ?? null;
+  // The open Space's Objects, by name.
+  const objects = useMemo(() => {
+    const here = new Set(homes.map((d) => d.id));
+    return (explorer?.objects ?? []).filter((o) => o.domain_id && here.has(o.domain_id))
+      .sort((a, b) => a.name.localeCompare(b.name));
+  }, [explorer?.objects, homes]);
 
   const run = async () => {
     const lines = task.trim().split('\n');
@@ -45,7 +41,7 @@ export function TryDefinition({ definition, onClose }: { definition: Definition;
     try {
       const element = await createElement({ title, description: lines.slice(1).join('\n').trim() || null, object_id: objectId, status: 'todo' });
       await setElementDefinition(element.id, definition.id);
-      const domainId = domainOf(objectId);
+      const domainId = objects.find((o) => o.id === objectId)?.domain_id ?? null;
       const outcome = await startElementRun(element.id, domainId);
       if (outcome === 'failed') throw new Error(t('The Element was made, but its AI could not start. Open it and start the run there.'));
       onClose();
@@ -67,11 +63,7 @@ export function TryDefinition({ definition, onClose }: { definition: Definition;
           <select value={objectId} onChange={(e) => setObjectId(e.target.value)} disabled={busy} aria-label={t('Object')}
             className="h-8 w-full rounded-md border border-border/60 bg-transparent px-2 text-[13px] text-foreground">
             <option value="">{t('Choose an Object…')}</option>
-            {groups.map(([id, g]) => (
-              <optgroup key={id || 'none'} label={g.name}>
-                {g.objects.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
-              </optgroup>
-            ))}
+            {objects.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
           </select>
           {error && <p className="text-[12px] text-[var(--status-danger)]">{error}</p>}
         </div>

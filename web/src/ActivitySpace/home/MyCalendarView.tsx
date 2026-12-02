@@ -48,16 +48,13 @@ function CalendarSurface({ onNavigate, onViewChange, initialScope = 'mine' }: My
   const qc = useQueryClient();
   const domainQuery = useSustainmentDomains();
   const domains = domainQuery.data;
-  // null means the live default; [] means an intentional empty selection.
-  const [chosen, setSelection] = useState<CalendarSelection | null>(null);
-  const selection = chosen ?? {
-    mine: initialScope === 'mine',
-    domainIds: initialScope === 'space' ? domains.filter(domain => !spaceId || domain.activity_space_id === spaceId).map(domain => domain.id) : [],
-    objectIds: [],
-  };
-  const domainIds = selection.domainIds.filter(id => domains.some(domain => domain.id === id));
+  const [selection, setSelection] = useState<CalendarSelection>({ mine: initialScope === 'mine', objectIds: [] });
+  // The Space's work is read in the shares the server keeps it in. One's own
+  // calendar needs it only to offer its Objects, so not until the picker opens.
+  const [choosing, setChoosing] = useState(false);
+  const domainIds = domains.filter(domain => !spaceId || domain.activity_space_id === spaceId).map(domain => domain.id);
   const explorers = useQueries({ queries: domainIds.map(id => ({
-    queryKey: ['explorer', id], queryFn: () => fetchExplorerData(id),
+    queryKey: ['explorer', id], queryFn: () => fetchExplorerData(id), enabled: !selection.mine || choosing,
   })) });
   const mine = useQuery({ queryKey: ['my-elements', userId], queryFn: () => fetchMyElements(userId!), enabled: !!userId && selection.mine });
   const scoped = selectCalendarScope(explorers.flatMap(query => query.data ? [query.data] : []), selection.objectIds);
@@ -97,7 +94,7 @@ function CalendarSurface({ onNavigate, onViewChange, initialScope = 'mine' }: My
         controls={
           <>
             <CalendarPeoplePicker />
-            <CalendarScopePicker domains={domains} objects={scoped.availableObjects} selection={{ ...selection, domainIds }} onChange={setSelection} />
+            <CalendarScopePicker objects={scoped.availableObjects} selection={selection} onChange={setSelection} onOpenChange={setChoosing} />
           </>
         }
       />
@@ -105,8 +102,8 @@ function CalendarSurface({ onNavigate, onViewChange, initialScope = 'mine' }: My
       {loading && <div role="status" className="px-4 py-2 text-sm text-muted-foreground">{t('Loading schedules…')}</div>}
       <div className="flex-1 min-h-0 overflow-hidden" aria-busy={loading}>
         <CalendarView objects={selection.mine ? [] : scoped.objects} onObjectClick={object => {
-          const domainId = domainIds.find(id => explorers[domainIds.indexOf(id)]?.data?.objects.some(item => item.id === object.id));
-          onNavigate?.({ objectId: object.id, objectDomainId: domainId ?? null });
+          const holder = domainIds.find((_, index) => explorers[index]?.data?.objects.some(item => item.id === object.id));
+          onNavigate?.({ objectId: object.id, objectDomainId: holder ?? null });
           onViewChange?.('objects');
         }} elements={elements} date={date} onDateChange={next => setCalendarDay(toDateOnlyString(next))} onRefresh={fetchMine} onElementClick={(el) => openElement(el.id)}
           events={events}

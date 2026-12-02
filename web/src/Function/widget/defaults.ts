@@ -20,7 +20,6 @@ export const OBJECT_OVERVIEW_BOARD: BoardLayout = {
   rail: [
     // Intent above Properties: opening an Object should answer what it is
     // trying to win before it answers who owns it and when it is due.
-    { id: 'ov-approaches', type: 'approach-references' },
     { id: 'ov-intent', type: 'campaign-intent' },
     // The return leg. The Strategy's written intent says why this Object
     // exists in prose; this says which decisions, premises and success

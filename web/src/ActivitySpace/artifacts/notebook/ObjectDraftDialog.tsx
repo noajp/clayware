@@ -6,13 +6,10 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useEscapeLayer } from '@/Function/shared/keyboard';
 import { draftObjectFromBrief, type ObjectDraft, type ObjectDraftElement } from '@/hooks/objectDraft';
 import type { Brief } from '@/types/notes';
-import { useDomains } from '@/hooks/useSupabase';
-import { ChevronDown } from '@/ui/icons';
 import { useI18n } from '@/Function/i18n/I18nProvider';
 
 interface ObjectDraftDialogProps {
   brief: Brief;
-  defaultDomainId?: string | null;
   /** Pre-computed draft to skip the initial AI call (used by the Note → Obj化 session cache). */
   initialDraft?: ObjectDraft;
   /** Fired whenever a fresh draft becomes available (initial or after Regenerate) — caller caches it. */
@@ -22,7 +19,6 @@ interface ObjectDraftDialogProps {
     name: string;
     description?: string;
     color?: string;
-    domainId: string | null;
     elements: ObjectDraftElement[];
   }) => Promise<void>;
 }
@@ -35,9 +31,8 @@ interface ElementItem extends ObjectDraftElement {
 
 const PRIORITY_LABEL: Record<string, string> = { urgent: 'Urgent', high: 'High', low: 'Low' };
 
-export function ObjectDraftDialog({ brief, defaultDomainId, initialDraft, onDraftReady, onClose, onCreate }: ObjectDraftDialogProps) {
+export function ObjectDraftDialog({ brief, initialDraft, onDraftReady, onClose, onCreate }: ObjectDraftDialogProps) {
   const { t } = useI18n();
-  const { data: domains } = useDomains();
   const [phase, setPhase] = useState<Phase>('generating');
   const [errorMsg, setErrorMsg] = useState('');
   const [submitError, setSubmitError] = useState('');
@@ -48,23 +43,6 @@ export function ObjectDraftDialog({ brief, defaultDomainId, initialDraft, onDraf
   );
   const [color, setColor] = useState<string | undefined>(undefined);
   const [elements, setElements] = useState<ElementItem[]>([]);
-  const [domainId, setDomainId] = useState<string | null>(
-    defaultDomainId ?? domains[0]?.id ?? null
-  );
-  const [domainPickerOpen, setDomainPickerOpen] = useState(false);
-  const domainPickerRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    const handleClick = (e: MouseEvent) => {
-      if (domainPickerRef.current && !domainPickerRef.current.contains(e.target as Node)) {
-        setDomainPickerOpen(false);
-      }
-    };
-    if (domainPickerOpen) document.addEventListener('mousedown', handleClick);
-    return () => document.removeEventListener('mousedown', handleClick);
-  }, [domainPickerOpen]);
-
-  const activeDomain = domains.find((d) => d.id === domainId) ?? domains[0];
 
   const applyDraft = useCallback((draft: ObjectDraft) => {
     if (draft.name) setName(draft.name);
@@ -112,7 +90,6 @@ export function ObjectDraftDialog({ brief, defaultDomainId, initialDraft, onDraf
         name: n,
         description: description.trim() || undefined,
         color,
-        domainId,
         elements: elements.filter((e) => e.include).map(({ include: _i, ...rest }) => rest),
       });
     } catch (err) {
@@ -120,7 +97,7 @@ export function ObjectDraftDialog({ brief, defaultDomainId, initialDraft, onDraf
     } finally {
       setSubmitting(false);
     }
-  }, [name, description, color, elements, domainId, onCreate, t]);
+  }, [name, description, color, elements, onCreate, t]);
 
   const includedCount = elements.filter((e) => e.include).length;
 
@@ -180,41 +157,6 @@ export function ObjectDraftDialog({ brief, defaultDomainId, initialDraft, onDraf
                   placeholder={t('Object name')}
                   className="w-full bg-muted/40 outline-none text-[15px] font-semibold text-foreground rounded-lg px-2.5 py-2 border-none"
                 />
-              </Field>
-
-              <Field label={t('Domain')}>
-                <div ref={domainPickerRef} className="relative">
-                  <button
-                    type="button"
-                    onClick={() => setDomainPickerOpen((v) => !v)}
-                    className="w-full flex items-center gap-2 text-[13px] text-foreground border border-border rounded-lg px-2.5 py-2 hover:border-foreground/40"
-                  >
-                    <div className="w-5 h-5 rounded bg-muted flex items-center justify-center text-[10px] font-semibold text-muted-foreground">
-                      {activeDomain?.name.charAt(0) ?? '?'}
-                    </div>
-                    <span className="flex-1 text-left truncate">{activeDomain?.name ?? t('No Domain')}</span>
-                    <ChevronDown size={14} className="text-muted-foreground shrink-0" />
-                  </button>
-                  {domainPickerOpen && (
-                    <div className="absolute left-0 right-0 top-full mt-1 z-10 bg-popover border border-border rounded-lg shadow-lg py-1 max-h-60 overflow-auto">
-                      {domains.map((d) => (
-                        <button
-                          key={d.id}
-                          type="button"
-                          onClick={() => { setDomainId(d.id); setDomainPickerOpen(false); }}
-                          className={`w-full flex items-center gap-2 px-3 py-2 text-[13px] text-left hover:bg-[var(--surface-strong)] transition-colors ${
-                            d.id === domainId ? 'bg-accent/50 text-foreground' : 'text-foreground/80'
-                          }`}
-                        >
-                          <div className="w-5 h-5 rounded bg-muted flex items-center justify-center text-[10px] font-semibold text-muted-foreground">
-                            {d.name.charAt(0)}
-                          </div>
-                          <span className="flex-1 truncate">{d.name}</span>
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                </div>
               </Field>
 
               <Field label={t('Description')}>

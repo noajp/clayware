@@ -83,16 +83,6 @@ export const WIDGET_REGISTRY: Record<string, WidgetDefinition> = {
     normalizeParams: (raw) => ({ noteId: typeof raw?.noteId === 'string' && raw.noteId.length <= 64 ? raw.noteId : null }),
     load: async () => (await import('./widgets/NoteWidget')).NoteWidget,
   },
-  'approach-references': {
-    type: 'approach-references', label: 'Domain approaches', description: 'How each Domain says its work contributes', group: 'related',
-    accepts: ['initiative', 'object'], zones: ['main', 'rail'], singleton: true, defaultSize: 'full',
-    load: async () => (await import('./widgets/ApproachReferencesWidget')).ApproachReferencesWidget,
-  },
-  'initiative-domains': {
-    type: 'initiative-domains', label: 'Related Domains', description: 'The Domains whose Objects carry this Strategy', group: 'related',
-    accepts: ['initiative'], zones: ['main'], singleton: true, defaultSize: 'full',
-    load: async () => (await import('./widgets/InitiativeDomainsWidget')).InitiativeDomainsWidget,
-  },
   'data-view': {
     type: 'data-view',
     label: 'Data',

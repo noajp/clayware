@@ -6,8 +6,8 @@ import { supabase } from '@/lib/supabase';
 import { useCurrentUserId } from '@/providers/authContext';
 import { useActiveSpaceId } from '@/Function/space/activeSpaceStore';
 
-// Follow: the Visions, Strategies, Domains, Objects and Elements a person
-// keeps at hand —
+// Follow: the Visions, Strategies, Objects and Elements a person keeps at
+// hand —
 // listed under "Following" in Execution's sidebar, toggled by the check
 // beside a page's "…". Kept per person in home_pins (each sees only their
 // own, RLS); one that was deleted or that they can no longer see drops out.
@@ -30,9 +30,10 @@ export interface Followed {
 }
 
 /** Pure. What is followed in the open Space. Before a Space is known,
- *  nothing: never another Space's records for a moment. */
+ *  nothing: never another Space's records for a moment. A followed Domain
+ *  stays in the data and is not listed: no screen opens one. */
 export function followsInSpace(follows: readonly Followed[], spaceId: string | null): Followed[] {
-  return spaceId ? follows.filter((f) => f.spaceId === spaceId) : [];
+  return spaceId ? follows.filter((f) => f.spaceId === spaceId && f.kind !== 'domain') : [];
 }
 
 const KEY = (userId: string | null) => ['follows', userId] as const;
