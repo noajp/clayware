@@ -4,7 +4,7 @@ import { useExplorerData } from '@/Function/shared/ExplorerDataContext';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { PanelLeft, X } from '@/ui/icons';
-import { useDomains, type ElementWithDetails } from '@/hooks/useSupabase';
+import { type ElementWithDetails } from '@/hooks/useSupabase';
 import { proposeNoteRefinements, regroupVoiceMinutes, structureVoiceMinutes } from '@/hooks/noteAi';
 import {
   NoteEditor,
@@ -47,8 +47,6 @@ interface PageViewProps {
   onObjectize: () => void;
   /** When true, the Object draft pipeline is currently running (AI summarize + draft). */
   objectizing?: boolean;
-  /** Active Domain — used as the Object-picker scope fallback when no
-   *  link is set yet. */
   /** Notify the host so the explorer can refetch after Elements are created. */
   onElementsCreated?: () => void;
   /** File-list pane visibility + toggle, surfaced as a header button. */
@@ -138,9 +136,7 @@ export function PageView({
 
   const fullText = useMemo(() => computeTranscriptDelta(voice.segments, 0).fullText, [voice.segments]);
 
-  // Elements created from a Note land in the linked Object's Domain (when
-  // a link is set) and otherwise fall back to the active Domain.
-  useDomains(); // keep the cache warm; the result isn't needed here anymore
+  // Elements made from a Note go in the Object it is linked to, when it is.
   const allObjects = explorerData?.objects ?? [];
   const linkedObject = useMemo(() => {
     if (!linkedObjectId) return null;
