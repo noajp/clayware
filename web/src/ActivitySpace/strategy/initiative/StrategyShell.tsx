@@ -1413,7 +1413,7 @@ function StrategyCreateDialog({
     <QuickCreatePopup
       open
       icon={<NavStrategyIcon size={12} />}
-      contextLabel={t('New Strategy')}
+      contextLabel={t('New Portfolio')}
       ariaLabel={t('Quick add Strategy')}
       namePlaceholder={t('Strategy name…')}
       onClose={onClose}

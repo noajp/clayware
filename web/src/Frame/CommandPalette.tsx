@@ -5,8 +5,8 @@ import { useWorkspaceActions } from '@/Frame/WorkspaceActionsContext';
 import type React from 'react';
 import { useEffect, useState, useRef } from 'react';
 import { ArrowLeft, ArrowRight, FileText, Inbox, ListTodo, Plus, Settings } from '@/ui/icons';
-import { ObjectIcon, ElementIcon, FilesIcon } from '@/Function/shared/conceptIcons';
-import { NavStrategyIcon } from '@/Frame/sidebar/NavIcons';
+import { DomainIcon, ObjectIcon, ElementIcon, FilesIcon } from '@/Function/shared/conceptIcons';
+import { NavStrategyIcon, NavStrategyModeIcon } from '@/Frame/sidebar/NavIcons';
 import { MODE_META, TOOL_MODES } from '@/Frame/railApps';
 import {
   CommandDialog,
@@ -58,8 +58,10 @@ const NAV_COMMANDS = [
   { id: 'my-elements',  label: 'My Elements',        icon: ListTodo, view: 'my-elements' },
   { id: 'calendar', label: 'Open Calendar', icon: MODE_META.calendar.icon, view: 'calendar' },
   { id: 'inbox',        label: 'Open Inbox',         icon: Inbox,    view: 'inbox' },
-  { id: 'domain-elements',      label: 'Domain Elements',    icon: ListTodo, view: 'domain-elements' },
+  { id: 'vision',       label: 'Visions',            icon: NavStrategyModeIcon, view: 'vision' },
   { id: 'objects',     label: 'Objects',            icon: ObjectIcon, view: 'objects' },
+  { id: 'domain-elements',      label: 'Elements',   icon: ListTodo, view: 'domain-elements' },
+  { id: 'domains',      label: 'Domains',            icon: DomainIcon, view: 'domains' },
   ...TOOL_MODES.map(mode => ({
     id: mode, label: `Open ${MODE_META[mode].label}`, icon: MODE_META[mode].icon, view: MODE_META[mode].defaultView,
   })),
@@ -148,7 +150,7 @@ export function CommandPalette({ returnTo, onNavigate, onViewChange, onOpenItem,
     }
   };
 
-  // "New Strategy" is the one Create command that can't reach an existing
+  // "New Portfolio" is the one Create command that can't reach an existing
   // open hook: StrategyShell.tsx owns Strategy creation entirely internally
   // (a local `newOpen` state + an unexported dialog, no prop/callback/event
   // to trigger it from outside), and that file is out of scope for this

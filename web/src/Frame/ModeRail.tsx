@@ -1,6 +1,6 @@
 'use client';
 
-import { Fragment, useState } from 'react';
+import { useState } from 'react';
 import { RAIL_SECTIONS, type RailSection } from '@/Frame/railSections';
 import { useI18n } from '@/Function/i18n/I18nProvider';
 import { RailAccount } from '@/Frame/RailAccount';
@@ -15,8 +15,8 @@ import type { Sustainment } from '@/types/database';
 
 // The thin column at the far left, the Space's three parts from the top:
 // Clay (its character, anchored at the top like the user's avatar at the
-// bottom), a hairline, Activity, and under a second hairline the Space's
-// Sustainments, one button each, with "+" to open the Sustainment console.
+// bottom), Activity, and the Space's Sustainments, one button each, with
+// "+" to open the Sustainment console.
 // It is sunk into the window's ground, with no frame of its own, beside the
 // one island that holds the sidebar and the screen; picking a place swaps
 // what the sidebar lists. Icons only; each is named for the screen reader
@@ -61,33 +61,31 @@ export function ModeRail({ active, onSelect, activeView, sustainmentId, onOpenSu
         const name = t(label);
         if (id === 'assistant') {
           return (
-            <Fragment key={id}>
-              <button
-                type="button"
-                onClick={() => onSelect(id)}
-                onMouseEnter={() => setClayHover(true)}
-                onMouseLeave={() => setClayHover(false)}
-                onFocus={() => setClayHover(true)}
-                onBlur={() => setClayHover(false)}
-                aria-label={name}
-                aria-current={on ? 'page' : undefined}
-                className="group/clay relative flex h-8 w-10 shrink-0 items-center justify-center rounded-md outline-none"
+            <button
+              key={id}
+              type="button"
+              onClick={() => onSelect(id)}
+              onMouseEnter={() => setClayHover(true)}
+              onMouseLeave={() => setClayHover(false)}
+              onFocus={() => setClayHover(true)}
+              onBlur={() => setClayHover(false)}
+              aria-label={name}
+              aria-current={on ? 'page' : undefined}
+              className="group/clay relative flex h-8 w-10 shrink-0 items-center justify-center rounded-md outline-none"
+            >
+              <ClayAvatar
+                size="rail"
+                mood={clayMood}
+                working={clayWorking}
+              />
+              {/* Muse-style compact floating pill label on hover */}
+              <span
+                aria-hidden
+                className="pointer-events-none absolute left-full top-1/2 z-50 ml-2.5 -translate-y-1/2 whitespace-nowrap rounded-full border border-[var(--border-default)] bg-[var(--surface-overlay)] px-2.5 py-1 text-[12px] font-medium text-foreground opacity-0 shadow-[var(--shadow-overlay)] transition-all duration-150 group-hover/clay:translate-x-0 group-hover/clay:opacity-100 -translate-x-1"
               >
-                <ClayAvatar
-                  size="rail"
-                  mood={clayMood}
-                  working={clayWorking}
-                />
-                {/* Muse-style compact floating pill label on hover */}
-                <span
-                  aria-hidden
-                  className="pointer-events-none absolute left-full top-1/2 z-50 ml-2.5 -translate-y-1/2 whitespace-nowrap rounded-full border border-[var(--border-default)] bg-[var(--surface-overlay)] px-2.5 py-1 text-[12px] font-medium text-foreground opacity-0 shadow-[var(--shadow-overlay)] transition-all duration-150 group-hover/clay:translate-x-0 group-hover/clay:opacity-100 -translate-x-1"
-                >
-                  {name}
-                </span>
-              </button>
-              <div role="separator" aria-hidden className="my-1.5 h-px w-5 shrink-0 bg-border/80" />
-            </Fragment>
+                {name}
+              </span>
+            </button>
           );
         }
         return (
@@ -98,7 +96,6 @@ export function ModeRail({ active, onSelect, activeView, sustainmentId, onOpenSu
           </button>
         );
       })}
-      <div role="separator" aria-hidden className="my-1.5 h-px w-5 shrink-0 bg-border/80" />
       <div className="flex min-h-0 flex-col items-center gap-1 overflow-y-auto">
         {sustainments.map((s) => <SustainmentButton key={s.id} sustainment={s} on={openId === s.id}
           onOpen={() => onOpenSustainment(s.id)} />)}

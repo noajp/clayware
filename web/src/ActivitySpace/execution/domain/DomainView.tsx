@@ -17,6 +17,9 @@ import type { ObjectTab, ObjectTabType, Json } from '@/types/database';
 import type { ClaywareObjectWithChildren, ElementWithDetails } from '@/hooks/useSupabase';
 import { updateObject, usePhases, useObjectMilestones } from '@/hooks/useSupabase';
 import { useI18n } from '@/Function/i18n/I18nProvider';
+import { useStrategiesInSpace } from '@/hooks/strategyData';
+import { useVisions } from '@/hooks/visionData';
+import { portfolioOfObject } from '@/ActivitySpace/strategy/initiative/initiativeTree';
 import { useWorkspaceActions } from '@/Frame/WorkspaceActionsContext';
 import type { NavigationState } from '@/types/navigation';
 import { ObjectDetailView } from '@/ActivitySpace/execution/object/ObjectDetailView';
@@ -45,7 +48,7 @@ import { ObjectIcon } from '@/Frame/icons';
 import { IslandHeader } from '@/Function/shared/MainIsland';
 import { ActionsButton } from '@/Function/shared/ActionMenus';
 import { SectionMenuItems, useSectionItems } from '@/Function/shared/sectionVisibility';
-import { openDomainSettings } from '@/Function/shared/appNavigation';
+import { openDomainSettings, openInApp } from '@/Function/shared/appNavigation';
 import { useDomains } from '@/hooks/useSupabase';
 import { useSustainmentDomains } from '@/hooks/useSustainmentDomains';
 import { useCurrentUserId } from '@/providers/authContext';
@@ -241,6 +244,8 @@ export function DomainView({ navigation, onNavigate, onRefresh, activeDomainId, 
   // the Archived list) is read on its own.
   const byId = useObjectById(navigation.objectId && !listedObject ? navigation.objectId : null);
   const selectedObject = listedObject ?? byId.object;
+
+  const objectPath = useObjectPath(selectedObject?.id ?? null, navigation.strategyId ?? null);
 
   const fieldQuery = useQuery({
     queryKey: ['custom-columns', 'object', selectedObject?.id ?? ''],
@@ -455,10 +460,12 @@ export function DomainView({ navigation, onNavigate, onRefresh, activeDomainId, 
     // given `hideTabBar`), so the widget + belongs to this tab bar's right end.
     <WidgetActionSlotProvider>
     <div className="flex-1 flex flex-col overflow-hidden bg-card">
-      {/* Persistent data hierarchy header: Domain > Object.
+      {/* Persistent data hierarchy header: Vision > Portfolio > Object, or
+          Domain > Objects where no Portfolio holds it.
           View names such as All / Overview / Gantt are tabs, not hierarchy. */}
       {!elementDetailOpen && (
         <HierarchyHeader
+          path={objectPath}
           domainName={activeDomain?.name ?? 'Objects'}
           objectName={selectedObject?.name ?? null}
           // The path names where this is: the Domain, then — on the Objects
@@ -560,7 +567,25 @@ export function DomainView({ navigation, onNavigate, onRefresh, activeDomainId, 
   );
 }
 
+/** The Vision and the Portfolio an open Object sits under, as crumbs: the
+ *  Portfolio it was opened from while that still holds it, else the first
+ *  that does. Null when no Portfolio holds it. */
+function useObjectPath(objectId: string | null, openPortfolioId: string | null) {
+  const { data: portfolios } = useStrategiesInSpace();
+  const { data: visions } = useVisions();
+  return useMemo(() => {
+    const portfolio = objectId ? portfolioOfObject(portfolios, objectId, openPortfolioId) : null;
+    if (!portfolio) return null;
+    const vision = visions.find((v) => v.id === portfolio.vision_id);
+    return [
+      ...(vision ? [{ id: vision.id, label: vision.name, onClick: () => openInApp('vision', { visionId: vision.id, strategyId: null }) }] : []),
+      { id: portfolio.id, label: portfolio.name, onClick: () => openInApp('strategy', { strategyId: portfolio.id, visionId: portfolio.vision_id }) },
+    ];
+  }, [objectId, openPortfolioId, portfolios, visions]);
+}
+
 function HierarchyHeader({
+  path,
   domainName,
   objectName,
   onDomainClick,
@@ -570,6 +595,9 @@ function HierarchyHeader({
   follow,
   actions,
 }: {
+  /** What an open Object sits under in Activity (Vision, Portfolio); null
+   *  for one in no Portfolio, which is named by the Domain it is filed in. */
+  path: { id: string; label: string; onClick: () => void }[] | null;
   domainName: string;
   objectName?: string | null;
   onDomainClick: () => void;
@@ -588,8 +616,10 @@ function HierarchyHeader({
   return (
     <IslandHeader
       crumbs={[
-        { id: 'domain', label: domainName, onClick: onDomainClick },
-        ...(objectsCrumb ? [{ id: 'objects', label: t('Objects'), onClick: onObjectsClick }] : []),
+        ...(path ?? [
+          { id: 'domain', label: domainName, onClick: onDomainClick },
+          ...(objectsCrumb ? [{ id: 'objects', label: t('Objects'), onClick: onObjectsClick }] : []),
+        ]),
         ...(objectName ? [{ id: 'object', label: objectName, icon: <ObjectIcon size={12} /> }] : []),
       ]}
       menu={menu}

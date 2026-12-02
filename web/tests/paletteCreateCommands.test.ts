@@ -1,6 +1,6 @@
 // el_UXQ-010 — ⌘K's "Create" group must show at an empty query and must be
 // reachable by "create" / "new" / 作成, without the displayed label ever
-// changing from "New Element" / "New Object" / "New Strategy". The matching
+// changing from "New Element" / "New Object" / "New Portfolio". The matching
 // (aliases) and ordering rules live in paletteCreateCommands.ts as plain
 // data + a pure function specifically so they're testable without rendering
 // CommandPalette.tsx.
@@ -18,7 +18,7 @@ const ids = (specs: { id: CreateCommandId }[]) => specs.map((s) => s.id);
 
 describe('CREATE_COMMANDS', () => {
   it('declares exactly the three creation actions el_UXQ-010 asks for, with the English labels unchanged', () => {
-    expect(CREATE_COMMANDS.map((c) => c.label)).toEqual(['New Element', 'New Object', 'New Strategy']);
+    expect(CREATE_COMMANDS.map((c) => c.label)).toEqual(['New Element', 'New Object', 'New Portfolio']);
   });
 
   it('never puts the Japanese alias in the label — only in aliases', () => {

@@ -17,9 +17,8 @@ export interface CreateCommandSpec {
   aliases: string[];
 }
 
-// Declaration order is display order: Execution unit → Execution container →
-// Strategy container, the same top-to-bottom reading as CLAUDE.md's concept
-// model. filterCreateCommands preserves this order regardless of query.
+// Declaration order is display order, from the unit most often made up:
+// Element → Object → Portfolio. filterCreateCommands preserves this order regardless of query.
 export const CREATE_COMMANDS: CreateCommandSpec[] = [
   {
     id: 'create-element',
@@ -33,8 +32,8 @@ export const CREATE_COMMANDS: CreateCommandSpec[] = [
   },
   {
     id: 'create-strategy',
-    label: 'New Strategy',
-    aliases: ['create', '作成', '戦略'],
+    label: 'New Portfolio',
+    aliases: ['create', '作成', 'strategy', '戦略'],
   },
 ];
 

@@ -395,9 +395,9 @@ const commonMessages: Record<Exclude<Locale, 'en'>, TranslationMap> = {
     'Domain settings': 'Domain 設定', 'Members': 'メンバー', 'Name and privacy': '名前と公開範囲', 'Name and membership': '名前とメンバーシップ', 'Manage team members': 'メンバーを管理', 'How Strategies are judged': 'Strategy の評価のしかた', 'How Phases divide time': 'Phase による期間の区切り方', 'How the Timeline is drawn': 'Timeline の描き方', 'Close': '閉じる',
     'Activity settings': 'Activity 設定', 'Strategy settings': 'Strategy 設定', 'Execution settings': 'Execution 設定', 'Sustainment settings': 'Sustainment 設定', 'Strategy': 'Strategy', '{title} settings are coming soon.': '{title} の設定は準備中です。',
     'Day': '日', 'Week': '週', 'Month': '月', 'Choose scope': '範囲を選択', 'Choose calendar scope': 'Calendar の範囲を選択', 'Calendar scope lists': 'Calendar の範囲一覧', 'Find a calendar…': 'カレンダーを検索…', 'No matches.': '該当なし。',
-    'Carbon': 'カーボン', "Couldn't save": '保存できませんでした', 'Domain Elements': 'Domain の Elements', 'Graphite': 'グラファイト',
+    'Carbon': 'カーボン', "Couldn't save": '保存できませんでした', 'Graphite': 'グラファイト',
     'Ivory': 'アイボリー', 'Midnight': 'ミッドナイト', 'Mist': 'ミスト',
-    'New Element': '新しい Element', 'New Strategy': '新しい Strategy', 'New Object': '新しい Object',
+    'New Element': '新しい Element', 'New Object': '新しい Object',
     'Open Calendar': 'Calendar を開く', 'Open Inbox': 'Inbox を開く', 'Open Notebook': 'Notebook を開く', 'Open Table': 'Table を開く', 'Open People': 'People を開く', 'Open Workload': 'Workload を開く',
     'Go to Now': '現在へ移動', 'Snow': 'スノー', 'Something went wrong': '問題が発生しました', 'Strings like :) will be converted to 🙂': ':) などの文字を 🙂 に変換します', 'Sustainment apps': 'Sustainment アプリ',
   },
@@ -408,8 +408,8 @@ const commonMessages: Record<Exclude<Locale, 'en'>, TranslationMap> = {
     'Domain settings': 'Domain 설정', 'Members': '멤버', 'Name and privacy': '이름과 공개 범위', 'Name and membership': '이름과 멤버십', 'Manage team members': '멤버 관리', 'How Strategies are judged': 'Strategy 평가 방식', 'How Phases divide time': 'Phase로 기간을 나누는 방식', 'How the Timeline is drawn': 'Timeline 표시 방식', 'Close': '닫기',
     'Activity settings': 'Activity 설정', 'Strategy settings': 'Strategy 설정', 'Execution settings': 'Execution 설정', 'Sustainment settings': 'Sustainment 설정', 'Strategy': 'Strategy', '{title} settings are coming soon.': '{title} 설정은 준비 중입니다.',
     'Day': '일', 'Week': '주', 'Month': '월', 'Choose scope': '범위 선택', 'Choose calendar scope': 'Calendar 범위 선택', 'Calendar scope lists': 'Calendar 범위 목록', 'Find a calendar…': '캘린더 검색…', 'No matches.': '일치하는 항목이 없습니다.',
-    'Carbon': '카본', "Couldn't save": '저장할 수 없습니다', 'Domain Elements': 'Domain Elements', 'Graphite': '그래파이트', 'Ivory': '아이보리',
-    'Midnight': '미드나잇', 'Mist': '미스트', 'New Element': '새 Element', 'New Strategy': '새 Strategy', 'New Object': '새 Object',
+    'Carbon': '카본', "Couldn't save": '저장할 수 없습니다', 'Graphite': '그래파이트', 'Ivory': '아이보리',
+    'Midnight': '미드나잇', 'Mist': '미스트', 'New Element': '새 Element', 'New Object': '새 Object',
     'Open Calendar': 'Calendar 열기', 'Open Inbox': 'Inbox 열기', 'Open Notebook': 'Notebook 열기', 'Open Table': 'Table 열기', 'Open People': 'People 열기', 'Open Workload': 'Workload 열기',
     'Go to Now': '지금으로 이동', 'Snow': '스노우', 'Something went wrong': '문제가 발생했습니다', 'Strings like :) will be converted to 🙂': ':)와 같은 문자열을 🙂로 변환합니다', 'Sustainment apps': 'Sustainment 앱',
   },
@@ -420,8 +420,8 @@ const commonMessages: Record<Exclude<Locale, 'en'>, TranslationMap> = {
     'Domain settings': 'Paramètres du Domain', 'Members': 'Membres', 'Name and privacy': 'Nom et confidentialité', 'Name and membership': 'Nom et adhésion', 'Manage team members': 'Gérer les membres', 'How Strategies are judged': 'Comment les Strategies sont évaluées', 'How Phases divide time': 'Comment les Phases découpent le temps', 'How the Timeline is drawn': 'Comment la Timeline est tracée', 'Close': 'Fermer',
     'Activity settings': 'Paramètres Activity', 'Strategy settings': 'Paramètres Strategy', 'Execution settings': 'Paramètres Execution', 'Sustainment settings': 'Paramètres Sustainment', 'Strategy': 'Strategy', '{title} settings are coming soon.': 'Les paramètres {title} arrivent bientôt.',
     'Day': 'Jour', 'Week': 'Semaine', 'Month': 'Mois', 'Choose scope': 'Choisir la portée', 'Choose calendar scope': 'Choisir la portée du Calendar', 'Calendar scope lists': 'Listes de portée du Calendar', 'Find a calendar…': 'Rechercher un calendrier…', 'No matches.': 'Aucun résultat.',
-    'Carbon': 'Carbone', "Couldn't save": 'Enregistrement impossible', 'Domain Elements': 'Elements du Domain', 'Graphite': 'Graphite', 'Ivory': 'Ivoire',
-    'Midnight': 'Minuit', 'Mist': 'Brume', 'New Element': 'Nouvel Element', 'New Strategy': 'Nouvelle Strategy', 'New Object': 'Nouvel Object',
+    'Carbon': 'Carbone', "Couldn't save": 'Enregistrement impossible', 'Graphite': 'Graphite', 'Ivory': 'Ivoire',
+    'Midnight': 'Minuit', 'Mist': 'Brume', 'New Element': 'Nouvel Element', 'New Object': 'Nouvel Object',
     'Open Calendar': 'Ouvrir Calendar', 'Open Inbox': 'Ouvrir Inbox', 'Open Notebook': 'Ouvrir Notebook', 'Open Table': 'Ouvrir Table', 'Open People': 'Ouvrir People', 'Open Workload': 'Ouvrir Workload',
     'Go to Now': 'Aller à Maintenant', 'Snow': 'Neige', 'Something went wrong': 'Un problème est survenu', 'Strings like :) will be converted to 🙂': 'Les chaînes comme :) seront converties en 🙂', 'Sustainment apps': 'Applications Sustainment',
   },
@@ -432,8 +432,8 @@ const commonMessages: Record<Exclude<Locale, 'en'>, TranslationMap> = {
     'Domain settings': 'Ajustes del Domain', 'Members': 'Miembros', 'Name and privacy': 'Nombre y privacidad', 'Name and membership': 'Nombre y pertenencia', 'Manage team members': 'Gestionar miembros', 'How Strategies are judged': 'Cómo se evalúan las Strategies', 'How Phases divide time': 'Cómo las Phases dividen el tiempo', 'How the Timeline is drawn': 'Cómo se dibuja la Timeline', 'Close': 'Cerrar',
     'Activity settings': 'Ajustes de Activity', 'Strategy settings': 'Ajustes de Strategy', 'Execution settings': 'Ajustes de Execution', 'Sustainment settings': 'Ajustes de Sustainment', 'Strategy': 'Strategy', '{title} settings are coming soon.': 'Los ajustes de {title} llegarán pronto.',
     'Day': 'Día', 'Week': 'Semana', 'Month': 'Mes', 'Choose scope': 'Elegir alcance', 'Choose calendar scope': 'Elegir el alcance del Calendar', 'Calendar scope lists': 'Listas de alcance del Calendar', 'Find a calendar…': 'Buscar un calendario…', 'No matches.': 'Sin coincidencias.',
-    'Carbon': 'Carbono', "Couldn't save": 'No se pudo guardar', 'Domain Elements': 'Elements del Domain', 'Graphite': 'Grafito', 'Ivory': 'Marfil',
-    'Midnight': 'Medianoche', 'Mist': 'Niebla', 'New Element': 'Nuevo Element', 'New Strategy': 'Nueva Strategy', 'New Object': 'Nuevo Object',
+    'Carbon': 'Carbono', "Couldn't save": 'No se pudo guardar', 'Graphite': 'Grafito', 'Ivory': 'Marfil',
+    'Midnight': 'Medianoche', 'Mist': 'Niebla', 'New Element': 'Nuevo Element', 'New Object': 'Nuevo Object',
     'Open Calendar': 'Abrir Calendar', 'Open Inbox': 'Abrir Inbox', 'Open Notebook': 'Abrir Notebook', 'Open Table': 'Abrir Table', 'Open People': 'Abrir People', 'Open Workload': 'Abrir Workload',
     'Go to Now': 'Ir a Ahora', 'Snow': 'Nieve', 'Something went wrong': 'Algo salió mal', 'Strings like :) will be converted to 🙂': 'Las cadenas como :) se convertirán en 🙂', 'Sustainment apps': 'Aplicaciones Sustainment',
   },
@@ -446,19 +446,19 @@ for (const locale of Object.keys(commonMessages) as Array<Exclude<Locale, 'en'>>
 export const MESSAGES = MESSAGES_PLACEHOLDER;
 
 Object.assign(ja, {
-  'Today': '今日', 'People': 'メンバー', 'Previous month': '前の月', 'Next month': '次の月', 'Show all': 'すべて表示', 'Edit profile': 'プロフィールを編集', 'New Strategy': '新しい Strategy', 'Add schedule': '予定を追加', 'New section': '新しいセクション', 'New page': '新しいページ', 'Rename': '名前を変更', 'Delete notebook': 'ノートブックを削除', 'Delete section': 'セクションを削除', 'Delete page': 'ページを削除', 'Untitled': '無題', 'Back': '戻る', 'Select a notebook to see its pages': 'ノートブックを選ぶとページが表示されます', 'My Notes': 'マイノート', 'No notes yet.': 'ノートはまだありません。', 'No one is scheduled here.': 'この予定表に担当者はいません。',
+  'Today': '今日', 'People': 'メンバー', 'Previous month': '前の月', 'Next month': '次の月', 'Show all': 'すべて表示', 'Edit profile': 'プロフィールを編集', 'Add schedule': '予定を追加', 'New section': '新しいセクション', 'New page': '新しいページ', 'Rename': '名前を変更', 'Delete notebook': 'ノートブックを削除', 'Delete section': 'セクションを削除', 'Delete page': 'ページを削除', 'Untitled': '無題', 'Back': '戻る', 'Select a notebook to see its pages': 'ノートブックを選ぶとページが表示されます', 'My Notes': 'マイノート', 'No notes yet.': 'ノートはまだありません。', 'No one is scheduled here.': 'この予定表に担当者はいません。',
 });
 
 Object.assign(ko, {
-  'Today': '오늘', 'People': '사람', 'Previous month': '이전 달', 'Next month': '다음 달', 'Show all': '모두 표시', 'Edit profile': '프로필 편집', 'New Strategy': '새 Strategy', 'Add schedule': '일정 추가', 'New section': '새 섹션', 'New page': '새 페이지', 'Rename': '이름 바꾸기', 'Delete notebook': '노트북 삭제', 'Delete section': '섹션 삭제', 'Delete page': '페이지 삭제', 'Untitled': '제목 없음', 'Back': '뒤로', 'Select a notebook to see its pages': '노트북을 선택하면 페이지가 표시됩니다', 'My Notes': '내 노트', 'No notes yet.': '아직 노트가 없습니다.', 'No one is scheduled here.': '이 캘린더에 배정된 사람이 없습니다.',
+  'Today': '오늘', 'People': '사람', 'Previous month': '이전 달', 'Next month': '다음 달', 'Show all': '모두 표시', 'Edit profile': '프로필 편집', 'Add schedule': '일정 추가', 'New section': '새 섹션', 'New page': '새 페이지', 'Rename': '이름 바꾸기', 'Delete notebook': '노트북 삭제', 'Delete section': '섹션 삭제', 'Delete page': '페이지 삭제', 'Untitled': '제목 없음', 'Back': '뒤로', 'Select a notebook to see its pages': '노트북을 선택하면 페이지가 표시됩니다', 'My Notes': '내 노트', 'No notes yet.': '아직 노트가 없습니다.', 'No one is scheduled here.': '이 캘린더에 배정된 사람이 없습니다.',
 });
 
 Object.assign(fr, {
-  'Today': "Aujourd'hui", 'People': 'Personnes', 'Previous month': 'Mois précédent', 'Next month': 'Mois suivant', 'Show all': 'Tout afficher', 'Edit profile': 'Modifier le profil', 'New Strategy': 'Nouvelle Strategy', 'Add schedule': 'Ajouter au calendrier', 'New section': 'Nouvelle section', 'New page': 'Nouvelle page', 'Rename': 'Renommer', 'Delete notebook': 'Supprimer le carnet', 'Delete section': 'Supprimer la section', 'Delete page': 'Supprimer la page', 'Untitled': 'Sans titre', 'Back': 'Retour', 'Select a notebook to see its pages': 'Choisissez un carnet pour voir ses pages', 'My Notes': 'Mes notes', 'No notes yet.': 'Aucune note pour l’instant.', 'No one is scheduled here.': 'Personne n’est planifié ici.',
+  'Today': "Aujourd'hui", 'People': 'Personnes', 'Previous month': 'Mois précédent', 'Next month': 'Mois suivant', 'Show all': 'Tout afficher', 'Edit profile': 'Modifier le profil', 'Add schedule': 'Ajouter au calendrier', 'New section': 'Nouvelle section', 'New page': 'Nouvelle page', 'Rename': 'Renommer', 'Delete notebook': 'Supprimer le carnet', 'Delete section': 'Supprimer la section', 'Delete page': 'Supprimer la page', 'Untitled': 'Sans titre', 'Back': 'Retour', 'Select a notebook to see its pages': 'Choisissez un carnet pour voir ses pages', 'My Notes': 'Mes notes', 'No notes yet.': 'Aucune note pour l’instant.', 'No one is scheduled here.': 'Personne n’est planifié ici.',
 });
 
 Object.assign(es, {
-  'Today': 'Hoy', 'People': 'Personas', 'Previous month': 'Mes anterior', 'Next month': 'Mes siguiente', 'Show all': 'Mostrar todo', 'Edit profile': 'Editar perfil', 'New Strategy': 'Nueva Strategy', 'Add schedule': 'Añadir al calendario', 'New section': 'Nueva sección', 'New page': 'Nueva página', 'Rename': 'Renombrar', 'Delete notebook': 'Eliminar cuaderno', 'Delete section': 'Eliminar sección', 'Delete page': 'Eliminar página', 'Untitled': 'Sin título', 'Back': 'Atrás', 'Select a notebook to see its pages': 'Elige un cuaderno para ver sus páginas', 'My Notes': 'Mis notas', 'No notes yet.': 'Aún no hay notas.', 'No one is scheduled here.': 'Nadie está programado aquí.',
+  'Today': 'Hoy', 'People': 'Personas', 'Previous month': 'Mes anterior', 'Next month': 'Mes siguiente', 'Show all': 'Mostrar todo', 'Edit profile': 'Editar perfil', 'Add schedule': 'Añadir al calendario', 'New section': 'Nueva sección', 'New page': 'Nueva página', 'Rename': 'Renombrar', 'Delete notebook': 'Eliminar cuaderno', 'Delete section': 'Eliminar sección', 'Delete page': 'Eliminar página', 'Untitled': 'Sin título', 'Back': 'Atrás', 'Select a notebook to see its pages': 'Elige un cuaderno para ver sus páginas', 'My Notes': 'Mis notas', 'No notes yet.': 'Aún no hay notas.', 'No one is scheduled here.': 'Nadie está programado aquí.',
 });
 
 // Settings › AI. Service names, "Integrations", "Docs", "Featured",

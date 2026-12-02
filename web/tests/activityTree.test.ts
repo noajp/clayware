@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { portfolioOfObject } from '@/ActivitySpace/strategy/initiative/initiativeTree';
 import { activityTree, litRow, objectInSpace, objectRowKey, portfolioRowKey, rowsOf, visionRowKey } from '@/Frame/sidebar/activityTree';
 
 const p = (id: string, over: Partial<{ vision_id: string | null; parentIds: string[]; objectIds: string[]; order_index: number }> = {}) =>
@@ -62,5 +63,15 @@ describe('the row that lights', () => {
     expect(litRow(rows, objectRowKey('b', 'x'))?.key).toBe(objectRowKey('b', 'x'));
     expect(litRow(rows, 'object:gone/x')?.key).toBe(objectRowKey('a', 'x'));
     expect(litRow([], 'x')).toBeNull();
+  });
+});
+
+describe('the Portfolio an Object is named under', () => {
+  const list = [p('b', { objectIds: ['x'], order_index: 2 }), p('a', { objectIds: ['x'], order_index: 1 }), p('c')];
+  it('is the one it was opened from, else the first that holds it', () => {
+    expect(portfolioOfObject(list, 'x', 'b')?.id).toBe('b');
+    expect(portfolioOfObject(list, 'x', 'c')?.id).toBe('a');
+    expect(portfolioOfObject(list, 'x', null)?.id).toBe('a');
+    expect(portfolioOfObject(list, 'z', 'a')).toBeNull();
   });
 });

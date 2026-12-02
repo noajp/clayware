@@ -12,6 +12,7 @@ const SURFACE_MESSAGES: Record<string, Row> = {
   // The rail's names for a Space's three parts stay as they are in every language.
   'Activity': ['Activity', 'Activity', 'Activity', 'Activity'],
   'Your Activity': ['あなたの Activity', '내 Activity', 'Votre Activity', 'Tu Activity'],
+  'Visions': ['Visions', 'Visions', 'Visions', 'Visions'],
   'Not in a Portfolio': ['Portfolio に入っていない Object', 'Portfolio에 없는 Object', 'Hors Portfolio', 'Fuera de un Portfolio'],
   'What the Space aims to become': ['Space の目指す姿', 'Space가 지향하는 모습', 'Ce que le Space veut devenir', 'Lo que el Space quiere llegar a ser'],
   'A way to get there': ['それを勝ち取る筋道', '그곳에 이르는 길', 'Un chemin pour y arriver', 'Un camino para llegar'],

@@ -8,7 +8,6 @@ import { membershipErrorMessage } from '@/Function/membership/membershipErrors';
 import { selectIn } from '@/hooks/chunkedIn';
 import { getQueryClient } from '@/lib/queryClient';
 import { supabase, getCurrentUserId } from '@/lib/supabase';
-import { throwOnFailedWrites } from './writeResults';
 import { useCurrentUserId } from '@/providers/authContext';
 import type { Domain, DomainInsert, DomainUpdate } from '@/types/database';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
