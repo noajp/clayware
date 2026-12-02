@@ -2,13 +2,7 @@
 
 import { Fragment, type ReactNode } from 'react';
 import { MoreHorizontal } from '@/ui/icons';
-import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuSeparator, ContextMenuTrigger } from '@/ui/context-menu';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/ui/dropdown-menu';
-
-// One list of actions, offered two ways: on right-click over a row, and from
-// a visible "…" button (on the row while it is hovered, or beside a page's
-// title). Both show the same items in the same order, so what right-click
-// does is never a secret.
 
 export interface ActionItem {
   key: string;
@@ -23,29 +17,8 @@ export interface ActionItem {
 
 const later = (fn: () => void) => () => { setTimeout(fn, 0); };
 
-/** Right-click on the children opens the actions. */
-export function ActionsContextMenu({ items, children }: { items: ActionItem[]; children: ReactNode }) {
-  if (items.length === 0) return <>{children}</>;
-  return (
-    <ContextMenu>
-      <ContextMenuTrigger asChild>{children}</ContextMenuTrigger>
-      {/* Focus is not handed back to the row on close: an input or picker
-          opened from here must keep it. */}
-      <ContextMenuContent onCloseAutoFocus={(e) => e.preventDefault()}>
-        {items.map((item, i) => (
-          <Fragment key={item.key}>
-            {item.separatorBefore && i > 0 && <ContextMenuSeparator />}
-            <ContextMenuItem variant={item.destructive ? 'destructive' : 'default'} onSelect={later(item.onSelect)}>
-              {item.icon}{item.label}
-            </ContextMenuItem>
-          </Fragment>
-        ))}
-      </ContextMenuContent>
-    </ContextMenu>
-  );
-}
-
-/** The "…" button that opens the same actions. */
+/** The "…" button (on a row while it is hovered, or beside a page's title)
+ *  that opens them. */
 export function ActionsButton({ items, label, align = 'start' }: { items: ActionItem[]; label: string; align?: 'start' | 'end' }) {
   if (items.length === 0) return null;
   return (

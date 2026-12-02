@@ -100,7 +100,7 @@ describe('updateHarness', () => {
 
 describe('who may write a harness', () => {
   const d = (entry: string, name: string) => catalog.decideCall(entry, catalog.catalogTool(name), {});
-  it('runs from the AI panel and an outside AI, waits for approval in an Element run, and is not a Strategy conversation’s', () => {
+  it('runs from the AI panel and an outside AI, waits for approval in an Element run, and is not a Portfolio conversation’s', () => {
     for (const n of ['createHarness', 'updateHarness']) {
       expect(d('panel', n), n).toBe('allow');
       expect(d('external', n), n).toBe('allow');

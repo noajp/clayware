@@ -8,12 +8,12 @@ import { formatError } from '@/Function/shared/formatError';
 import type { WidgetHost } from '../types';
 
 /**
- * Strategy intent — the strategic "why" behind this Object, excerpted from
- * the description of the Strategy(s) it feeds.
+ * Portfolio intent — the strategic "why" behind this Object, excerpted from
+ * the description of the Portfolio(s) it feeds.
  *
- * Fetches its own Strategy list rather than being handed one: the host
+ * Fetches its own Portfolio list rather than being handed one: the host
  * resolves the subject (this Object and its Elements) and nothing more, so a
- * widget that needs Strategies is the widget that asks for them.
+ * widget that needs Portfolios is the widget that asks for them.
  */
 export function InitiativeIntentWidget({ host }: { host: WidgetHost }) {
   const { data: allStrategies } = useStrategies();
@@ -24,7 +24,7 @@ export function InitiativeIntentWidget({ host }: { host: WidgetHost }) {
     [allStrategies, objectId],
   );
 
-  // An Object in no Strategy is work no intent explains. Say so, and offer
+  // An Object in no Portfolio is work no intent explains. Say so, and offer
   // the link, rather than hiding the island — the gap is the thing to see.
   if (owning.length === 0) return objectId ? <NoInitiative objectId={objectId} /> : null;
 
@@ -55,7 +55,7 @@ function NoInitiative({ objectId }: { objectId: string }) {
       // A PostgREST error is a plain object: read its code and message.
       const failure = e as { code?: string; message?: string } | null;
       setError(failure?.code === '42501'
-        ? t('Only the Strategy’s owner or an owner of its Space can link Objects to it.')
+        ? t('Only the Portfolio’s owner or an owner of its Space can link Objects to it.')
         : failure?.message ?? formatError(e));
     } finally {
       setBusy(false);
@@ -64,12 +64,12 @@ function NoInitiative({ objectId }: { objectId: string }) {
 
   return (
     <div className="space-y-2 px-2 py-1.5">
-      <p className="text-[12px] text-muted-foreground">{t('This Object contributes to no Strategy yet.')}</p>
+      <p className="text-[12px] text-muted-foreground">{t('This Object contributes to no Portfolio yet.')}</p>
       {strategies.length > 0 && (
-        <select aria-label={t('Link to a Strategy')} value="" disabled={busy}
+        <select aria-label={t('Link to a Portfolio')} value="" disabled={busy}
           onChange={(e) => void link(e.target.value)}
           className="h-7 w-full rounded-md bg-muted/30 px-1.5 text-[12px] text-foreground outline-none hover:bg-muted/40 focus:bg-muted/60 disabled:opacity-50">
-          <option value="">{t('Link to a Strategy…')}</option>
+          <option value="">{t('Link to a Portfolio…')}</option>
           {strategies.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
         </select>
       )}

@@ -32,11 +32,11 @@ export interface ActionTarget {
  *             primary here — use Move). Stays open across toggles.
  */
 export function EntityActionsMenu({
-  targets,
-  primaryId,
-  memberIds,
-  moveLabel,
-  multiHomeLabel,
+  targets = [],
+  primaryId = null,
+  memberIds = [],
+  moveLabel = 'Move',
+  multiHomeLabel = 'Multi-home',
   targetEmptyLabel = 'No targets',
   onDuplicate,
   onMove,
@@ -45,17 +45,18 @@ export function EntityActionsMenu({
   ariaLabel = 'Actions',
   children,
 }: {
-  targets: ActionTarget[];
+  /** Where it can move or also live; none for a thing with one place. */
+  targets?: ActionTarget[];
   /** Current primary membership — excluded from Move, locked in Multi-home. */
-  primaryId: string | null;
+  primaryId?: string | null;
   /** Full current membership set — drives the Multi-home checkmarks. */
-  memberIds: string[];
-  moveLabel: string;
-  multiHomeLabel: string;
+  memberIds?: string[];
+  moveLabel?: string;
+  multiHomeLabel?: string;
   targetEmptyLabel?: string;
   onDuplicate: () => void;
-  onMove: (targetId: string) => void;
-  onToggleMultiHome: (targetId: string, isMember: boolean) => void;
+  onMove?: (targetId: string) => void;
+  onToggleMultiHome?: (targetId: string, isMember: boolean) => void;
   onDelete: () => void;
   ariaLabel?: string;
   /** Extra entity-specific `DropdownMenuItem`s (e.g. Object's "Rename ID
@@ -87,7 +88,7 @@ export function EntityActionsMenu({
         </DropdownMenuItem>
 
         {/* Move — re-parent to a different primary */}
-        <DropdownMenuSub>
+        {onMove && <DropdownMenuSub>
           <DropdownMenuSubTrigger className="gap-2 py-1.5 text-[13px]">
             <ArrowRightLeft size={14} className="text-muted-foreground" /> {tr(moveLabel)}
           </DropdownMenuSubTrigger>
@@ -102,10 +103,10 @@ export function EntityActionsMenu({
               ))
             )}
           </DropdownMenuSubContent>
-        </DropdownMenuSub>
+        </DropdownMenuSub>}
 
         {/* Multi-home — toggle secondary memberships; menu stays open */}
-        <DropdownMenuSub>
+        {onToggleMultiHome && <DropdownMenuSub>
           <DropdownMenuSubTrigger className="gap-2 py-1.5 text-[13px]">
             <GitBranch size={14} className="text-muted-foreground" /> {tr(multiHomeLabel)}
           </DropdownMenuSubTrigger>
@@ -136,7 +137,7 @@ export function EntityActionsMenu({
               })
             )}
           </DropdownMenuSubContent>
-        </DropdownMenuSub>
+        </DropdownMenuSub>}
 
         {children && (
           <>

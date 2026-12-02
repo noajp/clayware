@@ -226,7 +226,7 @@ async function startAgentRun(opts: StartOptions, retried = false): Promise<{ run
 /** What became of a request to start a run. */
 export type AgentStartOutcome = 'started' | 'busy' | 'failed';
 
-/** Starts an Element's run from outside its page (a Strategy's Execute
+/** Starts an Element's run from outside its page (a Portfolio's Execute
  *  tab): 'busy' when it already has an open run. */
 export async function startElementRun(elementId: string, domainId?: string | null): Promise<AgentStartOutcome> {
   try {
@@ -237,9 +237,9 @@ export async function startElementRun(elementId: string, domainId?: string | nul
   }
 }
 
-/** A person closed an Element (done or cancelled): under a Strategy set to go on by itself, the
+/** A person closed an Element (done or cancelled): under a Portfolio set to go on by itself, the
  *  engine starts the AI Elements it unblocks. Returns how many started; 0
- *  when the Strategy waits for review, or on any failure. */
+ *  when the Portfolio waits for review, or on any failure. */
 export async function advanceFromElement(elementId: string): Promise<number> {
   const { data, error } = await supabase.functions.invoke('run-agent', { body: { advance: elementId } });
   if (error) return 0;

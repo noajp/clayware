@@ -26,7 +26,7 @@ const ja: TranslationMap = {
   '{n} assignee(s) were not added: they are inactive or cannot see this Element.': '{n} 人の担当者は追加しませんでした（inactive か、この Element を見られない人です）。',
   'This Worker cannot be assigned to this Element: they are inactive, outside its Space, or cannot see it.': 'この Worker はこの Element に割り当てられません（inactive、別の Space、またはこの Element を見られない人です）。',
   'The assignees could not be changed. Try again.': '担当者を変更できませんでした。もう一度お試しください。',
-  'You cannot change this Worker. Ask an owner of its Space or Domain.': 'この Worker は変更できません。Space か Domain のオーナーに依頼してください。',
+  'You cannot change this Worker. Ask an owner of its Space.': 'この Worker は変更できません。Space のオーナーに依頼してください。',
   'This Worker cannot be set here: they are outside this Space or cannot see it.': 'この Worker はここに設定できません（この Space の外の人か、これを見られない人です）。',
   'You cannot change this value. It belongs to an Element, Object or field outside your access.': 'この値は変更できません。アクセスできない Element・Object・項目に属しています。',
   'The value could not be saved. Try again.': '値を保存できませんでした。もう一度お試しください。',
@@ -47,13 +47,13 @@ const ja: TranslationMap = {
   "Don't have an account? ": 'アカウントをお持ちでないですか？ ', 'Email': 'メールアドレス',
   'Elements': 'Elements', 'Execution': 'Execution', 'First day of the week': '週の開始曜日', 'Font size': 'フォントサイズ',
   'General': '一般', 'Get started with Clayware': 'Clayware を始めましょう', 'Home': 'ホーム', 'Inbox': 'Inbox',
-  'Strategies': 'Strategies', 'Interface and theme': 'インターフェースとテーマ', 'Language': '言語',
+  'Portfolios': 'Portfolios', 'Interface and theme': 'インターフェースとテーマ', 'Language': '言語',
   'Loading…': '読み込み中…', 'Member': 'メンバー', 'My Elements': '自分の Elements', 'Name': '名前', 'No results.': '結果はありません。', 'Notebook': 'Notebook',
   'Notifications': '通知', 'Now': '現在', 'Objects': 'Objects', 'Password': 'パスワード', 'Personal': '個人',
   'Phase': 'Phase', 'Preferences': '設定', 'Profile': 'Profile', 'Search': '検索', 'Search settings…': '設定を検索…',
   'Security & access': 'セキュリティとアクセス', 'Settings': '設定', 'Sign in': 'サインイン',
   'Sign in to your Activity Space': 'アクティビティスペースにサインイン', 'Signing in...': 'サインイン中...',
-  'Sign up': 'アカウント作成', 'Strategy': 'Strategy', 'Sustainment': 'Sustainment', 'System': 'システム',
+  'Sign up': 'アカウント作成', 'Portfolio': 'Portfolio', 'Sustainment': 'Sustainment', 'System': 'システム',
   'Table': 'Table', 'Team': 'Team', 'Theme': 'テーマ', 'Timeline': 'Timeline', 'Tools': 'ツール',
   'Type to search.': '入力して検索します。', 'Use pointer cursors': 'ポインターカーソルを使用',
   'Welcome back': 'おかえりなさい', 'Workload': 'Workload', 'Your name': 'お名前',
@@ -86,7 +86,7 @@ const ko: TranslationMap = {
   '{n} assignee(s) were not added: they are inactive or cannot see this Element.': '담당자 {n}명은 추가하지 않았습니다(비활성이거나 이 Element를 볼 수 없는 사람입니다).',
   'This Worker cannot be assigned to this Element: they are inactive, outside its Space, or cannot see it.': '이 Worker는 이 Element에 할당할 수 없습니다(비활성, 다른 Space, 또는 이 Element를 볼 수 없는 사람입니다).',
   'The assignees could not be changed. Try again.': '담당자를 변경하지 못했습니다. 다시 시도하세요.',
-  'You cannot change this Worker. Ask an owner of its Space or Domain.': '이 Worker는 변경할 수 없습니다. Space나 Domain 소유자에게 요청하세요.',
+  'You cannot change this Worker. Ask an owner of its Space.': '이 Worker는 변경할 수 없습니다. Space 소유자에게 요청하세요.',
   'This Worker cannot be set here: they are outside this Space or cannot see it.': '이 Worker는 여기에 설정할 수 없습니다(이 Space 밖의 사람이거나 이것을 볼 수 없는 사람입니다).',
   'You cannot change this value. It belongs to an Element, Object or field outside your access.': '이 값은 변경할 수 없습니다. 접근할 수 없는 Element, Object 또는 항목에 속해 있습니다.',
   'The value could not be saved. Try again.': '값을 저장하지 못했습니다. 다시 시도하세요.',
@@ -108,13 +108,13 @@ const ko: TranslationMap = {
   'Customize': '사용자 설정', 'Default': '기본', 'Opening view': '시작 화면', 'Discover': '탐색', 'Display names': '이름 표시',
   'Domain': 'Domain', 'Domain overview': 'Domain 개요', 'Domains': 'Domains', "Don't have an account? ": '계정이 없으신가요? ',
   'Email': '이메일', 'Elements': 'Elements', 'Execution': 'Execution', 'First day of the week': '주 시작일', 'Font size': '글자 크기',
-  'General': '일반', 'Get started with Clayware': 'Clayware 시작하기', 'Home': '홈', 'Inbox': 'Inbox', 'Strategies': 'Strategies',
+  'General': '일반', 'Get started with Clayware': 'Clayware 시작하기', 'Home': '홈', 'Inbox': 'Inbox', 'Portfolios': 'Portfolios',
   'Interface and theme': '인터페이스 및 테마', 'Language': '언어', 'Loading…': '로딩 중…', 'Member': '멤버',
   'My Elements': '내 Elements', 'Name': '이름', 'No results.': '결과가 없습니다.', 'Notebook': 'Notebook',
   'Notifications': '알림', 'Now': '지금', 'Objects': 'Objects', 'Password': '비밀번호', 'Personal': '개인', 'Phase': 'Phase',
   'Preferences': '환경설정', 'Profile': 'Profile', 'Search': '검색', 'Search settings…': '설정 검색…', 'Security & access': '보안 및 액세스',
   'Settings': '설정', 'Sign in': '로그인', 'Sign in to your Activity Space': '활동 공간에 로그인', 'Signing in...': '로그인 중...',
-  'Sign up': '가입하기', 'Strategy': 'Strategy', 'Sustainment': 'Sustainment', 'System': '시스템', 'Table': 'Table', 'Team': 'Team',
+  'Sign up': '가입하기', 'Portfolio': 'Portfolio', 'Sustainment': 'Sustainment', 'System': '시스템', 'Table': 'Table', 'Team': 'Team',
   'Theme': '테마', 'Timeline': 'Timeline', 'Tools': '도구', 'Type to search.': '검색어를 입력하세요.',
   'Use pointer cursors': '포인터 커서 사용', 'Welcome back': '다시 오신 것을 환영합니다', 'Workload': 'Workload', 'Your name': '이름',
   'Choose the language used across Clayware': 'Clayware 전체에서 사용할 언어를 선택하세요',
@@ -165,7 +165,7 @@ const fr: TranslationMap = {
   '{n} assignee(s) were not added: they are inactive or cannot see this Element.': '{n} responsable(s) non ajouté(s) : inactif(s) ou sans accès à cet Element.',
   'This Worker cannot be assigned to this Element: they are inactive, outside its Space, or cannot see it.': 'Ce Worker ne peut pas être assigné à cet Element : inactif, hors de son Space ou sans accès.',
   'The assignees could not be changed. Try again.': 'Impossible de modifier les responsables. Réessayez.',
-  'You cannot change this Worker. Ask an owner of its Space or Domain.': 'Vous ne pouvez pas modifier ce Worker. Demandez à un propriétaire de son Space ou Domain.',
+  'You cannot change this Worker. Ask an owner of its Space.': 'Vous ne pouvez pas modifier ce Worker. Demandez à un propriétaire de son Space.',
   'This Worker cannot be set here: they are outside this Space or cannot see it.': 'Ce Worker ne peut pas être défini ici : il est hors de ce Space ou ne peut pas le voir.',
   'You cannot change this value. It belongs to an Element, Object or field outside your access.': 'Vous ne pouvez pas modifier cette valeur. Elle appartient à un Element, un Object ou un champ hors de votre accès.',
   'The value could not be saved. Try again.': 'La valeur n’a pas pu être enregistrée. Réessayez.',
@@ -188,13 +188,13 @@ const fr: TranslationMap = {
   'Default': 'Par défaut', 'Opening view': 'Vue au lancement', 'Discover': 'Découvrir', 'Display names': 'Affichage des noms',
   'Domain': 'Domain', 'Domain overview': 'Aperçu du Domain', 'Domains': 'Domains', "Don't have an account? ": "Vous n’avez pas de compte ? ",
   'Email': 'E-mail', 'Elements': 'Elements', 'Execution': 'Execution', 'First day of the week': 'Premier jour de la semaine', 'Font size': 'Taille du texte',
-  'General': 'Général', 'Get started with Clayware': 'Commencez avec Clayware', 'Home': 'Accueil', 'Inbox': 'Inbox', 'Strategies': 'Strategies',
+  'General': 'Général', 'Get started with Clayware': 'Commencez avec Clayware', 'Home': 'Accueil', 'Inbox': 'Inbox', 'Portfolios': 'Portfolios',
   'Interface and theme': 'Interface et thème', 'Language': 'Langue', 'Loading…': 'Chargement…', 'Member': 'Membre', 'My Elements': 'Mes Elements',
   'Name': 'Nom', 'No results.': 'Aucun résultat.', 'Notebook': 'Notebook', 'Notifications': 'Notifications', 'Now': 'Maintenant',
   'Objects': 'Objects', 'Password': 'Mot de passe', 'Personal': 'Personnel', 'Phase': 'Phase', 'Preferences': 'Préférences', 'Profile': 'Profile',
   'Search': 'Rechercher', 'Search settings…': 'Rechercher dans les paramètres…', 'Security & access': 'Sécurité et accès', 'Settings': 'Paramètres',
   'Sign in': 'Se connecter', 'Sign in to your Activity Space': "Connectez-vous à votre espace d’activité", 'Signing in...': 'Connexion...',
-  'Sign up': "S’inscrire", 'Strategy': 'Strategy', 'Sustainment': 'Sustainment', 'System': 'Système', 'Table': 'Table', 'Team': 'Team',
+  'Sign up': "S’inscrire", 'Portfolio': 'Portfolio', 'Sustainment': 'Sustainment', 'System': 'Système', 'Table': 'Table', 'Team': 'Team',
   'Theme': 'Thème', 'Timeline': 'Timeline', 'Tools': 'Outils', 'Type to search.': 'Saisissez votre recherche.', 'Use pointer cursors': 'Utiliser le curseur pointeur',
   'Welcome back': 'Heureux de vous revoir', 'Workload': 'Workload', 'Your name': 'Votre nom',
   'Choose the language used across Clayware': 'Choisissez la langue utilisée dans Clayware',
@@ -245,7 +245,7 @@ const es: TranslationMap = {
   '{n} assignee(s) were not added: they are inactive or cannot see this Element.': '{n} responsable(s) no se añadieron: están inactivos o no pueden ver este Element.',
   'This Worker cannot be assigned to this Element: they are inactive, outside its Space, or cannot see it.': 'Este Worker no se puede asignar a este Element: está inactivo, fuera de su Space o no puede verlo.',
   'The assignees could not be changed. Try again.': 'No se pudieron cambiar los responsables. Inténtalo de nuevo.',
-  'You cannot change this Worker. Ask an owner of its Space or Domain.': 'No puedes cambiar este Worker. Pide ayuda a un propietario de su Space o Domain.',
+  'You cannot change this Worker. Ask an owner of its Space.': 'No puedes cambiar este Worker. Pide ayuda a un propietario de su Space.',
   'This Worker cannot be set here: they are outside this Space or cannot see it.': 'Este Worker no se puede asignar aquí: está fuera de este Space o no puede verlo.',
   'You cannot change this value. It belongs to an Element, Object or field outside your access.': 'No puedes cambiar este valor. Pertenece a un Element, Object o campo fuera de tu acceso.',
   'The value could not be saved. Try again.': 'No se pudo guardar el valor. Inténtalo de nuevo.',
@@ -267,13 +267,13 @@ const es: TranslationMap = {
   'Default': 'Predeterminado', 'Opening view': 'Vista al iniciar', 'Discover': 'Descubrir', 'Display names': 'Visualización de nombres',
   'Domain': 'Domain', 'Domain overview': 'Resumen del Domain', 'Domains': 'Domains', "Don't have an account? ": '¿No tienes una cuenta? ',
   'Email': 'Correo electrónico', 'Elements': 'Elements', 'Execution': 'Execution', 'First day of the week': 'Primer día de la semana', 'Font size': 'Tamaño del texto',
-  'General': 'General', 'Get started with Clayware': 'Empieza a usar Clayware', 'Home': 'Inicio', 'Inbox': 'Inbox', 'Strategies': 'Strategies',
+  'General': 'General', 'Get started with Clayware': 'Empieza a usar Clayware', 'Home': 'Inicio', 'Inbox': 'Inbox', 'Portfolios': 'Portfolios',
   'Interface and theme': 'Interfaz y tema', 'Language': 'Idioma', 'Loading…': 'Cargando…', 'Member': 'Miembro', 'My Elements': 'Mis Elements',
   'Name': 'Nombre', 'No results.': 'No hay resultados.', 'Notebook': 'Notebook', 'Notifications': 'Notificaciones', 'Now': 'Ahora',
   'Objects': 'Objects', 'Password': 'Contraseña', 'Personal': 'Personal', 'Phase': 'Phase', 'Preferences': 'Preferencias', 'Profile': 'Profile',
   'Search': 'Buscar', 'Search settings…': 'Buscar en ajustes…', 'Security & access': 'Seguridad y acceso', 'Settings': 'Ajustes',
   'Sign in': 'Iniciar sesión', 'Sign in to your Activity Space': 'Inicia sesión en tu espacio de actividad', 'Signing in...': 'Iniciando sesión...',
-  'Sign up': 'Registrarse', 'Strategy': 'Strategy', 'Sustainment': 'Sustainment', 'System': 'Sistema', 'Table': 'Table', 'Team': 'Team',
+  'Sign up': 'Registrarse', 'Portfolio': 'Portfolio', 'Sustainment': 'Sustainment', 'System': 'Sistema', 'Table': 'Table', 'Team': 'Team',
   'Theme': 'Tema', 'Timeline': 'Timeline', 'Tools': 'Herramientas', 'Type to search.': 'Escribe para buscar.', 'Use pointer cursors': 'Usar cursor de puntero',
   'Welcome back': 'Te damos la bienvenida', 'Workload': 'Workload', 'Your name': 'Tu nombre',
   'Choose the language used across Clayware': 'Elige el idioma que se usará en Clayware',
@@ -389,12 +389,12 @@ Object.assign(es, {
 
 const commonMessages: Record<Exclude<Locale, 'en'>, TranslationMap> = {
   ja: { "The aim, in one statement…": "目指す姿を一文で…", "No statement yet.": "まだ書かれていません。", "Name and deletion": "名前と削除", "What this Space aims for": "この Space が目指す姿", "An outcome to win in {name}": "{name} で勝ち取る成果",
-    "{n} Strategies": "{n} 件の Strategy", "{n}% done": "{n}% 完了", "Description": "説明", "By when": "いつまでに", "Set a horizon": "期限を設定", "No horizon yet": "期限は未設定", "Why": "なぜ", "Why this, and what changes when it is true.": "なぜこれなのか、実現したら何が変わるのか。", "Not written yet.": "まだ書かれていません。", "We will know because": "達成の判断基準", "No conditions yet.": "条件はまだありません。", "Condition {n}": "条件 {n}", "Remove condition": "条件を削除", "Add a condition": "条件を追加",
-    "Only the Strategy's owner can move it.": "Strategy を動かせるのは作成者だけです。", "No nested Strategies yet — group related Strategies here.": "入れ子の Strategy はまだありません。関連する Strategy をここにまとめられます。", "Add Strategy": "Strategy を追加", "Find a Strategy…": "Strategy を検索…", "Delete": "削除", "Saving…": "保存中…", "Saved": "保存しました",
+    "{n} Portfolios": "{n} 件の Portfolio", "{n}% done": "{n}% 完了", "Description": "説明", "By when": "いつまでに", "Set a horizon": "期限を設定", "No horizon yet": "期限は未設定", "Why": "なぜ", "Why this, and what changes when it is true.": "なぜこれなのか、実現したら何が変わるのか。", "Not written yet.": "まだ書かれていません。", "We will know because": "達成の判断基準", "No conditions yet.": "条件はまだありません。", "Condition {n}": "条件 {n}", "Remove condition": "条件を削除", "Add a condition": "条件を追加",
+    "Only the Portfolio's owner can move it.": "Portfolio を動かせるのは作成者だけです。", "No nested Portfolios yet — group related Portfolios here.": "入れ子の Portfolio はまだありません。関連する Portfolio をここにまとめられます。", "Add Portfolio": "Portfolio を追加", "Find a Portfolio…": "Portfolio を検索…", "Delete": "削除", "Saving…": "保存中…", "Saved": "保存しました",
     "Default length": "既定の長さ", "Days a new Phase spans, end date included": "新しい Phase の日数（終了日を含む）", "days": "日", "Start": "開始", "Where a new Phase begins": "新しい Phase の開始日の決め方", "After the last Phase": "最後の Phase の翌日", "How a new Phase starts out in each Domain. Leave the length blank to start with empty dates.": "Domain ごとに、新しい Phase の初期値を決めます。長さを空にすると日付は空のまま始まります。", "No Domains in this Space yet. Phase defaults are set per Domain.": "この Space にはまだ Domain がありません。Phase の既定値は Domain ごとに設定します。", "Window": "表示範囲", "Scale": "スケール", "Quarter": "四半期", "How much of the year one screen shows": "1 画面に収める期間", "Months back": "過去の月数", "How far before this month the window starts": "今月より前をどこまで表示するか", "Months ahead": "先の月数", "How far after this month the window runs": "今月より先をどこまで表示するか", "Marks": "目印", "Today marker": "今日の線", "A line through today across every row": "すべての行を貫く今日の線", "Progress fill": "進捗の塗り", "Shade each band by how much of its work is done": "帯を完了した割合だけ塗る",
-    'Domain settings': 'Domain 設定', 'Members': 'メンバー', 'Name and privacy': '名前と公開範囲', 'Name and membership': '名前とメンバーシップ', 'Manage team members': 'メンバーを管理', 'How Strategies are judged': 'Strategy の評価のしかた', 'How Phases divide time': 'Phase による期間の区切り方', 'How the Timeline is drawn': 'Timeline の描き方', 'Close': '閉じる',
-    'Activity settings': 'Activity 設定', 'Strategy settings': 'Strategy 設定', 'Execution settings': 'Execution 設定', 'Sustainment settings': 'Sustainment 設定', 'Strategy': 'Strategy', '{title} settings are coming soon.': '{title} の設定は準備中です。',
-    'Day': '日', 'Week': '週', 'Month': '月', 'Choose scope': '範囲を選択', 'Choose calendar scope': 'Calendar の範囲を選択', 'Calendar scope lists': 'Calendar の範囲一覧', 'Find a calendar…': 'カレンダーを検索…', 'No matches.': '該当なし。',
+    'Domain settings': 'Domain 設定', 'Members': 'メンバー', 'Name and privacy': '名前と公開範囲', 'Name and membership': '名前とメンバーシップ', 'Manage team members': 'メンバーを管理', 'How Portfolios are judged': 'Portfolio の評価のしかた', 'How Phases divide time': 'Phase による期間の区切り方', 'How the Timeline is drawn': 'Timeline の描き方', 'Close': '閉じる',
+    'Activity settings': 'Activity 設定', 'Portfolio settings': 'Portfolio 設定', 'Execution settings': 'Execution 設定', 'Sustainment settings': 'Sustainment 設定', 'Portfolio': 'Portfolio', '{title} settings are coming soon.': '{title} の設定は準備中です。',
+    'Day': '日', 'Week': '週', 'Month': '月', 'Choose scope': '範囲を選択', 'Choose calendar scope': 'Calendar の範囲を選択', 'Find a calendar…': 'カレンダーを検索…', 'No matches.': '該当なし。',
     'Carbon': 'カーボン', "Couldn't save": '保存できませんでした', 'Graphite': 'グラファイト',
     'Ivory': 'アイボリー', 'Midnight': 'ミッドナイト', 'Mist': 'ミスト',
     'New Element': '新しい Element', 'New Object': '新しい Object',
@@ -402,36 +402,36 @@ const commonMessages: Record<Exclude<Locale, 'en'>, TranslationMap> = {
     'Go to Now': '現在へ移動', 'Snow': 'スノー', 'Something went wrong': '問題が発生しました', 'Strings like :) will be converted to 🙂': ':) などの文字を 🙂 に変換します', 'Sustainment apps': 'Sustainment アプリ',
   },
   ko: { "The aim, in one statement…": "지향점을 한 문장으로…", "No statement yet.": "아직 작성되지 않았습니다.", "Name and deletion": "이름과 삭제", "What this Space aims for": "이 Space가 지향하는 모습", "An outcome to win in {name}": "{name}에서 이룰 성과",
-    "{n} Strategies": "Strategy {n}개", "{n}% done": "{n}% 완료", "Description": "설명", "By when": "언제까지", "Set a horizon": "기한 설정", "No horizon yet": "기한 없음", "Why": "왜", "Why this, and what changes when it is true.": "왜 이것인지, 실현되면 무엇이 달라지는지.", "Not written yet.": "아직 작성되지 않았습니다.", "We will know because": "달성의 판단 기준", "No conditions yet.": "조건이 아직 없습니다.", "Condition {n}": "조건 {n}", "Remove condition": "조건 삭제", "Add a condition": "조건 추가",
-    "Only the Strategy's owner can move it.": "Strategy는 작성자만 옮길 수 있습니다.", "No nested Strategies yet — group related Strategies here.": "중첩된 Strategy가 아직 없습니다. 관련 Strategy를 여기에 묶을 수 있습니다.", "Add Strategy": "Strategy 추가", "Find a Strategy…": "Strategy 검색…", "Delete": "삭제", "Saving…": "저장 중…", "Saved": "저장됨",
+    "{n} Portfolios": "Portfolio {n}개", "{n}% done": "{n}% 완료", "Description": "설명", "By when": "언제까지", "Set a horizon": "기한 설정", "No horizon yet": "기한 없음", "Why": "왜", "Why this, and what changes when it is true.": "왜 이것인지, 실현되면 무엇이 달라지는지.", "Not written yet.": "아직 작성되지 않았습니다.", "We will know because": "달성의 판단 기준", "No conditions yet.": "조건이 아직 없습니다.", "Condition {n}": "조건 {n}", "Remove condition": "조건 삭제", "Add a condition": "조건 추가",
+    "Only the Portfolio's owner can move it.": "Portfolio는 작성자만 옮길 수 있습니다.", "No nested Portfolios yet — group related Portfolios here.": "중첩된 Portfolio가 아직 없습니다. 관련 Portfolio를 여기에 묶을 수 있습니다.", "Add Portfolio": "Portfolio 추가", "Find a Portfolio…": "Portfolio 검색…", "Delete": "삭제", "Saving…": "저장 중…", "Saved": "저장됨",
     "Default length": "기본 길이", "Days a new Phase spans, end date included": "새 Phase의 일수(종료일 포함)", "days": "일", "Start": "시작", "Where a new Phase begins": "새 Phase의 시작일을 정하는 방식", "After the last Phase": "마지막 Phase 다음 날", "How a new Phase starts out in each Domain. Leave the length blank to start with empty dates.": "Domain별로 새 Phase의 초기값을 정합니다. 길이를 비우면 날짜가 빈 채로 시작합니다.", "No Domains in this Space yet. Phase defaults are set per Domain.": "이 Space에는 아직 Domain이 없습니다. Phase 기본값은 Domain별로 설정합니다.", "Window": "표시 범위", "Scale": "배율", "Quarter": "분기", "How much of the year one screen shows": "한 화면에 담는 기간", "Months back": "이전 개월 수", "How far before this month the window starts": "이번 달 이전을 어디까지 표시할지", "Months ahead": "이후 개월 수", "How far after this month the window runs": "이번 달 이후를 어디까지 표시할지", "Marks": "표시", "Today marker": "오늘 선", "A line through today across every row": "모든 행을 지나는 오늘 선", "Progress fill": "진행률 채우기", "Shade each band by how much of its work is done": "완료한 비율만큼 막대를 채웁니다",
-    'Domain settings': 'Domain 설정', 'Members': '멤버', 'Name and privacy': '이름과 공개 범위', 'Name and membership': '이름과 멤버십', 'Manage team members': '멤버 관리', 'How Strategies are judged': 'Strategy 평가 방식', 'How Phases divide time': 'Phase로 기간을 나누는 방식', 'How the Timeline is drawn': 'Timeline 표시 방식', 'Close': '닫기',
-    'Activity settings': 'Activity 설정', 'Strategy settings': 'Strategy 설정', 'Execution settings': 'Execution 설정', 'Sustainment settings': 'Sustainment 설정', 'Strategy': 'Strategy', '{title} settings are coming soon.': '{title} 설정은 준비 중입니다.',
-    'Day': '일', 'Week': '주', 'Month': '월', 'Choose scope': '범위 선택', 'Choose calendar scope': 'Calendar 범위 선택', 'Calendar scope lists': 'Calendar 범위 목록', 'Find a calendar…': '캘린더 검색…', 'No matches.': '일치하는 항목이 없습니다.',
+    'Domain settings': 'Domain 설정', 'Members': '멤버', 'Name and privacy': '이름과 공개 범위', 'Name and membership': '이름과 멤버십', 'Manage team members': '멤버 관리', 'How Portfolios are judged': 'Portfolio 평가 방식', 'How Phases divide time': 'Phase로 기간을 나누는 방식', 'How the Timeline is drawn': 'Timeline 표시 방식', 'Close': '닫기',
+    'Activity settings': 'Activity 설정', 'Portfolio settings': 'Portfolio 설정', 'Execution settings': 'Execution 설정', 'Sustainment settings': 'Sustainment 설정', 'Portfolio': 'Portfolio', '{title} settings are coming soon.': '{title} 설정은 준비 중입니다.',
+    'Day': '일', 'Week': '주', 'Month': '월', 'Choose scope': '범위 선택', 'Choose calendar scope': 'Calendar 범위 선택', 'Find a calendar…': '캘린더 검색…', 'No matches.': '일치하는 항목이 없습니다.',
     'Carbon': '카본', "Couldn't save": '저장할 수 없습니다', 'Graphite': '그래파이트', 'Ivory': '아이보리',
     'Midnight': '미드나잇', 'Mist': '미스트', 'New Element': '새 Element', 'New Object': '새 Object',
     'Open Calendar': 'Calendar 열기', 'Open Inbox': 'Inbox 열기', 'Open Notebook': 'Notebook 열기', 'Open Table': 'Table 열기', 'Open People': 'People 열기', 'Open Workload': 'Workload 열기',
     'Go to Now': '지금으로 이동', 'Snow': '스노우', 'Something went wrong': '문제가 발생했습니다', 'Strings like :) will be converted to 🙂': ':)와 같은 문자열을 🙂로 변환합니다', 'Sustainment apps': 'Sustainment 앱',
   },
   fr: { "The aim, in one statement…": "Le but, en une phrase…", "No statement yet.": "Pas encore rédigé.", "Name and deletion": "Nom et suppression", "What this Space aims for": "Ce que vise ce Space", "An outcome to win in {name}": "Un résultat à obtenir dans {name}",
-    "{n} Strategies": "{n} Strategies", "{n}% done": "{n} % terminé", "Description": "Description", "By when": "Pour quand", "Set a horizon": "Définir un horizon", "No horizon yet": "Pas encore d’horizon", "Why": "Pourquoi", "Why this, and what changes when it is true.": "Pourquoi cela, et ce qui change une fois réalisé.", "Not written yet.": "Pas encore rédigé.", "We will know because": "Nous le saurons parce que", "No conditions yet.": "Pas encore de conditions.", "Condition {n}": "Condition {n}", "Remove condition": "Retirer la condition", "Add a condition": "Ajouter une condition",
-    "Only the Strategy's owner can move it.": "Seul le créateur de la Strategy peut la déplacer.", "No nested Strategies yet — group related Strategies here.": "Pas encore de Strategy imbriquée — regroupez ici les Strategies liées.", "Add Strategy": "Ajouter une Strategy", "Find a Strategy…": "Rechercher une Strategy…", "Delete": "Supprimer", "Saving…": "Enregistrement…", "Saved": "Enregistré",
+    "{n} Portfolios": "{n} Portfolios", "{n}% done": "{n} % terminé", "Description": "Description", "By when": "Pour quand", "Set a horizon": "Définir un horizon", "No horizon yet": "Pas encore d’horizon", "Why": "Pourquoi", "Why this, and what changes when it is true.": "Pourquoi cela, et ce qui change une fois réalisé.", "Not written yet.": "Pas encore rédigé.", "We will know because": "Nous le saurons parce que", "No conditions yet.": "Pas encore de conditions.", "Condition {n}": "Condition {n}", "Remove condition": "Retirer la condition", "Add a condition": "Ajouter une condition",
+    "Only the Portfolio's owner can move it.": "Seul le créateur du Portfolio peut le déplacer.", "No nested Portfolios yet — group related Portfolios here.": "Pas encore de Portfolio imbriqué — regroupez ici les Portfolios liés.", "Add Portfolio": "Ajouter un Portfolio", "Find a Portfolio…": "Rechercher un Portfolio…", "Delete": "Supprimer", "Saving…": "Enregistrement…", "Saved": "Enregistré",
     "Default length": "Durée par défaut", "Days a new Phase spans, end date included": "Jours couverts par une nouvelle Phase, date de fin incluse", "days": "jours", "Start": "Début", "Where a new Phase begins": "Où commence une nouvelle Phase", "After the last Phase": "Le lendemain de la dernière Phase", "How a new Phase starts out in each Domain. Leave the length blank to start with empty dates.": "Valeurs initiales d’une nouvelle Phase par Domain. Laissez la durée vide pour commencer sans dates.", "No Domains in this Space yet. Phase defaults are set per Domain.": "Aucun Domain dans ce Space. Les valeurs par défaut des Phases se règlent par Domain.", "Window": "Fenêtre", "Scale": "Échelle", "Quarter": "Trimestre", "How much of the year one screen shows": "Quelle part de l’année tient sur un écran", "Months back": "Mois en arrière", "How far before this month the window starts": "Jusqu’où la fenêtre commence avant ce mois", "Months ahead": "Mois en avant", "How far after this month the window runs": "Jusqu’où la fenêtre s’étend après ce mois", "Marks": "Repères", "Today marker": "Repère du jour", "A line through today across every row": "Une ligne sur aujourd’hui à travers toutes les lignes", "Progress fill": "Remplissage de progression", "Shade each band by how much of its work is done": "Teinter chaque bande selon la part de travail terminée",
-    'Domain settings': 'Paramètres du Domain', 'Members': 'Membres', 'Name and privacy': 'Nom et confidentialité', 'Name and membership': 'Nom et adhésion', 'Manage team members': 'Gérer les membres', 'How Strategies are judged': 'Comment les Strategies sont évaluées', 'How Phases divide time': 'Comment les Phases découpent le temps', 'How the Timeline is drawn': 'Comment la Timeline est tracée', 'Close': 'Fermer',
-    'Activity settings': 'Paramètres Activity', 'Strategy settings': 'Paramètres Strategy', 'Execution settings': 'Paramètres Execution', 'Sustainment settings': 'Paramètres Sustainment', 'Strategy': 'Strategy', '{title} settings are coming soon.': 'Les paramètres {title} arrivent bientôt.',
-    'Day': 'Jour', 'Week': 'Semaine', 'Month': 'Mois', 'Choose scope': 'Choisir la portée', 'Choose calendar scope': 'Choisir la portée du Calendar', 'Calendar scope lists': 'Listes de portée du Calendar', 'Find a calendar…': 'Rechercher un calendrier…', 'No matches.': 'Aucun résultat.',
+    'Domain settings': 'Paramètres du Domain', 'Members': 'Membres', 'Name and privacy': 'Nom et confidentialité', 'Name and membership': 'Nom et adhésion', 'Manage team members': 'Gérer les membres', 'How Portfolios are judged': 'Comment les Portfolios sont évaluées', 'How Phases divide time': 'Comment les Phases découpent le temps', 'How the Timeline is drawn': 'Comment la Timeline est tracée', 'Close': 'Fermer',
+    'Activity settings': 'Paramètres Activity', 'Portfolio settings': 'Paramètres Portfolio', 'Execution settings': 'Paramètres Execution', 'Sustainment settings': 'Paramètres Sustainment', 'Portfolio': 'Portfolio', '{title} settings are coming soon.': 'Les paramètres {title} arrivent bientôt.',
+    'Day': 'Jour', 'Week': 'Semaine', 'Month': 'Mois', 'Choose scope': 'Choisir la portée', 'Choose calendar scope': 'Choisir la portée du Calendar', 'Find a calendar…': 'Rechercher un calendrier…', 'No matches.': 'Aucun résultat.',
     'Carbon': 'Carbone', "Couldn't save": 'Enregistrement impossible', 'Graphite': 'Graphite', 'Ivory': 'Ivoire',
     'Midnight': 'Minuit', 'Mist': 'Brume', 'New Element': 'Nouvel Element', 'New Object': 'Nouvel Object',
     'Open Calendar': 'Ouvrir Calendar', 'Open Inbox': 'Ouvrir Inbox', 'Open Notebook': 'Ouvrir Notebook', 'Open Table': 'Ouvrir Table', 'Open People': 'Ouvrir People', 'Open Workload': 'Ouvrir Workload',
     'Go to Now': 'Aller à Maintenant', 'Snow': 'Neige', 'Something went wrong': 'Un problème est survenu', 'Strings like :) will be converted to 🙂': 'Les chaînes comme :) seront converties en 🙂', 'Sustainment apps': 'Applications Sustainment',
   },
   es: { "The aim, in one statement…": "El objetivo, en una frase…", "No statement yet.": "Aún sin escribir.", "Name and deletion": "Nombre y eliminación", "What this Space aims for": "A qué aspira este Space", "An outcome to win in {name}": "Un resultado que lograr en {name}",
-    "{n} Strategies": "{n} Strategies", "{n}% done": "{n} % hecho", "Description": "Descripción", "By when": "Para cuándo", "Set a horizon": "Fijar un horizonte", "No horizon yet": "Sin horizonte aún", "Why": "Por qué", "Why this, and what changes when it is true.": "Por qué esto y qué cambia cuando se cumple.", "Not written yet.": "Aún sin escribir.", "We will know because": "Lo sabremos porque", "No conditions yet.": "Aún no hay condiciones.", "Condition {n}": "Condición {n}", "Remove condition": "Quitar condición", "Add a condition": "Añadir una condición",
-    "Only the Strategy's owner can move it.": "Solo quien creó la Strategy puede moverla.", "No nested Strategies yet — group related Strategies here.": "Aún no hay Strategies anidadas; agrupa aquí las Strategies relacionadas.", "Add Strategy": "Añadir Strategy", "Find a Strategy…": "Buscar una Strategy…", "Delete": "Eliminar", "Saving…": "Guardando…", "Saved": "Guardado",
+    "{n} Portfolios": "{n} Portfolios", "{n}% done": "{n} % hecho", "Description": "Descripción", "By when": "Para cuándo", "Set a horizon": "Fijar un horizonte", "No horizon yet": "Sin horizonte aún", "Why": "Por qué", "Why this, and what changes when it is true.": "Por qué esto y qué cambia cuando se cumple.", "Not written yet.": "Aún sin escribir.", "We will know because": "Lo sabremos porque", "No conditions yet.": "Aún no hay condiciones.", "Condition {n}": "Condición {n}", "Remove condition": "Quitar condición", "Add a condition": "Añadir una condición",
+    "Only the Portfolio's owner can move it.": "Solo quien creó el Portfolio puede moverlo.", "No nested Portfolios yet — group related Portfolios here.": "Aún no hay Portfolios anidados; agrupa aquí los Portfolios relacionados.", "Add Portfolio": "Añadir Portfolio", "Find a Portfolio…": "Buscar un Portfolio…", "Delete": "Eliminar", "Saving…": "Guardando…", "Saved": "Guardado",
     "Default length": "Duración predeterminada", "Days a new Phase spans, end date included": "Días que abarca una Phase nueva, fecha de fin incluida", "days": "días", "Start": "Inicio", "Where a new Phase begins": "Dónde empieza una Phase nueva", "After the last Phase": "El día después de la última Phase", "How a new Phase starts out in each Domain. Leave the length blank to start with empty dates.": "Valores iniciales de una Phase nueva por Domain. Deja la duración vacía para empezar sin fechas.", "No Domains in this Space yet. Phase defaults are set per Domain.": "Aún no hay Domains en este Space. Los valores predeterminados de Phase se fijan por Domain.", "Window": "Ventana", "Scale": "Escala", "Quarter": "Trimestre", "How much of the year one screen shows": "Cuánto del año cabe en una pantalla", "Months back": "Meses atrás", "How far before this month the window starts": "Hasta dónde empieza la ventana antes de este mes", "Months ahead": "Meses adelante", "How far after this month the window runs": "Hasta dónde llega la ventana después de este mes", "Marks": "Marcas", "Today marker": "Marca de hoy", "A line through today across every row": "Una línea por hoy en todas las filas", "Progress fill": "Relleno de progreso", "Shade each band by how much of its work is done": "Sombrear cada banda según el trabajo terminado",
-    'Domain settings': 'Ajustes del Domain', 'Members': 'Miembros', 'Name and privacy': 'Nombre y privacidad', 'Name and membership': 'Nombre y pertenencia', 'Manage team members': 'Gestionar miembros', 'How Strategies are judged': 'Cómo se evalúan las Strategies', 'How Phases divide time': 'Cómo las Phases dividen el tiempo', 'How the Timeline is drawn': 'Cómo se dibuja la Timeline', 'Close': 'Cerrar',
-    'Activity settings': 'Ajustes de Activity', 'Strategy settings': 'Ajustes de Strategy', 'Execution settings': 'Ajustes de Execution', 'Sustainment settings': 'Ajustes de Sustainment', 'Strategy': 'Strategy', '{title} settings are coming soon.': 'Los ajustes de {title} llegarán pronto.',
-    'Day': 'Día', 'Week': 'Semana', 'Month': 'Mes', 'Choose scope': 'Elegir alcance', 'Choose calendar scope': 'Elegir el alcance del Calendar', 'Calendar scope lists': 'Listas de alcance del Calendar', 'Find a calendar…': 'Buscar un calendario…', 'No matches.': 'Sin coincidencias.',
+    'Domain settings': 'Ajustes del Domain', 'Members': 'Miembros', 'Name and privacy': 'Nombre y privacidad', 'Name and membership': 'Nombre y pertenencia', 'Manage team members': 'Gestionar miembros', 'How Portfolios are judged': 'Cómo se evalúan los Portfolios', 'How Phases divide time': 'Cómo las Phases dividen el tiempo', 'How the Timeline is drawn': 'Cómo se dibuja la Timeline', 'Close': 'Cerrar',
+    'Activity settings': 'Ajustes de Activity', 'Portfolio settings': 'Ajustes de Portfolio', 'Execution settings': 'Ajustes de Execution', 'Sustainment settings': 'Ajustes de Sustainment', 'Portfolio': 'Portfolio', '{title} settings are coming soon.': 'Los ajustes de {title} llegarán pronto.',
+    'Day': 'Día', 'Week': 'Semana', 'Month': 'Mes', 'Choose scope': 'Elegir alcance', 'Choose calendar scope': 'Elegir el alcance del Calendar', 'Find a calendar…': 'Buscar un calendario…', 'No matches.': 'Sin coincidencias.',
     'Carbon': 'Carbono', "Couldn't save": 'No se pudo guardar', 'Graphite': 'Grafito', 'Ivory': 'Marfil',
     'Midnight': 'Medianoche', 'Mist': 'Niebla', 'New Element': 'Nuevo Element', 'New Object': 'Nuevo Object',
     'Open Calendar': 'Abrir Calendar', 'Open Inbox': 'Abrir Inbox', 'Open Notebook': 'Abrir Notebook', 'Open Table': 'Abrir Table', 'Open People': 'Abrir People', 'Open Workload': 'Abrir Workload',
@@ -727,7 +727,7 @@ Object.assign(es, {
 // Membership invitations: a person joins a Space, Domain or Object when they
 // accept (ADR 0029).
 Object.assign(ja, {
-  'Invite to Space': 'Space に招待', 'Invite to Domain': 'Domain に招待', 'Invite to Object': 'Object に招待',
+  'Invite to Space': 'Space に招待', 'Invite to Object': 'Object に招待',
   'They join when they accept the invitation in their Inbox.': '相手が Inbox で招待を承諾すると参加します。',
   'Search by display name…': '表示名で検索…', 'No users matched.': '一致するユーザーはいません。',
   'Start typing to search users.': '入力してユーザーを検索します。', 'Unnamed': '名前なし',
@@ -745,15 +745,13 @@ Object.assign(ja, {
   'This person already has a pending invitation.': 'この人はすでに招待中です。', 'This person is already a member.': 'この人はすでにメンバーです。',
   'This invitation no longer exists.': 'この招待はもうありません。', 'You cannot invite yourself.': '自分自身は招待できません。',
   'Every Domain member is already in this Object or invited to it.': 'Domain のメンバーは全員、この Object のメンバーか招待中です。',
-  'Invitations': '招待', 'You join a Space, Domain or Object only when you accept its invitation.': 'Space・Domain・Object には、招待を承諾したときだけ参加します。',
+  'Invitations': '招待',
   'No pending invitations.': '保留中の招待はありません。',
   'This person declined an invitation here in the last 7 days. You can invite them again after that.': 'この人は 7 日以内にここへの招待を辞退しています。その後なら再び招待できます。',
-  'An Object needs at least one owner. Delete the Object instead, or ask an owner of its Domain to take it over.': 'Object には少なくとも 1 人のオーナーが必要です。Object を削除するか、その Domain のオーナーに引き継ぎを依頼してください。',
-  'A Domain needs at least one owner. Delete the Domain instead if no one else should own it.': 'Domain には少なくとも 1 人のオーナーが必要です。ほかに持つ人がいなければ、Domain を削除してください。',
   'Only owners or admins of both Domains can move this Object.': 'この Object を移動できるのは、移動元と移動先の両方の Domain のオーナーか admin だけです。',
   'Only owners or admins of both this Object and the Domain can file it there.': 'この Object をその Domain に入れられるのは、Object とその Domain の両方のオーナーか admin だけです。',
   'Only owners or admins of this Object or of the Domain can take it out of there.': 'この Object をその Domain から外せるのは、Object かその Domain のオーナーか admin だけです。',
-  'Only owners or admins of this Object or of its Domain can delete it.': 'この Object を削除できるのは、Object かその Domain のオーナーか admin だけです。',
+  'Only an owner or admin can delete this Object.': 'この Object を削除できるのは、オーナーか admin だけです。',
   'You need to be a member of this Object to move it.': 'この Object を移動するには、Object のメンバーである必要があります。',
   'The Object was created but could not be filed under every chosen Domain, and it could not be removed. Delete it, or ask an owner or admin of those Domains to file it.': 'Object は作成しましたが、選んだすべての Domain には入れられず、取り消すこともできませんでした。Object を削除するか、その Domain のオーナーか admin に入れてもらってください。',
   'The copy was not filed under {names}. Only owners or admins of those Domains can file it there.': 'コピーは {names} には入れていません。そこに入れられるのは、その Domain のオーナーか admin だけです。',
@@ -762,7 +760,7 @@ Object.assign(ja, {
 });
 
 Object.assign(ko, {
-  'Invite to Space': 'Space에 초대', 'Invite to Domain': 'Domain에 초대', 'Invite to Object': 'Object에 초대',
+  'Invite to Space': 'Space에 초대', 'Invite to Object': 'Object에 초대',
   'They join when they accept the invitation in their Inbox.': '상대가 Inbox에서 초대를 수락하면 참여합니다.',
   'Search by display name…': '표시 이름으로 검색…', 'No users matched.': '일치하는 사용자가 없습니다.',
   'Start typing to search users.': '입력하여 사용자를 검색하세요.', 'Unnamed': '이름 없음',
@@ -780,15 +778,13 @@ Object.assign(ko, {
   'This person already has a pending invitation.': '이 사람은 이미 초대를 받았습니다.', 'This person is already a member.': '이 사람은 이미 멤버입니다.',
   'This invitation no longer exists.': '이 초대는 더 이상 없습니다.', 'You cannot invite yourself.': '자기 자신은 초대할 수 없습니다.',
   'Every Domain member is already in this Object or invited to it.': 'Domain의 모든 멤버가 이미 이 Object의 멤버이거나 초대되었습니다.',
-  'Invitations': '초대', 'You join a Space, Domain or Object only when you accept its invitation.': 'Space, Domain, Object에는 초대를 수락할 때만 참여합니다.',
+  'Invitations': '초대',
   'No pending invitations.': '대기 중인 초대가 없습니다.',
   'This person declined an invitation here in the last 7 days. You can invite them again after that.': '이 사람은 최근 7일 안에 이곳의 초대를 거절했습니다. 그 이후에 다시 초대할 수 있습니다.',
-  'An Object needs at least one owner. Delete the Object instead, or ask an owner of its Domain to take it over.': 'Object에는 소유자가 최소 1명 필요합니다. Object를 삭제하거나 해당 Domain의 소유자에게 인계를 요청하세요.',
-  'A Domain needs at least one owner. Delete the Domain instead if no one else should own it.': 'Domain에는 소유자가 최소 1명 필요합니다. 다른 소유자가 없어야 한다면 Domain을 삭제하세요.',
   'Only owners or admins of both Domains can move this Object.': '이 Object는 원래 Domain과 옮길 Domain 모두의 소유자나 admin만 옮길 수 있습니다.',
   'Only owners or admins of both this Object and the Domain can file it there.': '이 Object를 그 Domain에 넣을 수 있는 사람은 Object와 그 Domain 모두의 소유자나 admin뿐입니다.',
   'Only owners or admins of this Object or of the Domain can take it out of there.': '이 Object를 그 Domain에서 뺄 수 있는 사람은 Object나 그 Domain의 소유자나 admin뿐입니다.',
-  'Only owners or admins of this Object or of its Domain can delete it.': '이 Object를 삭제할 수 있는 사람은 Object나 그 Domain의 소유자나 admin뿐입니다.',
+  'Only an owner or admin can delete this Object.': '이 Object를 삭제할 수 있는 사람은 소유자나 admin뿐입니다.',
   'You need to be a member of this Object to move it.': '이 Object를 옮기려면 Object의 멤버여야 합니다.',
   'The Object was created but could not be filed under every chosen Domain, and it could not be removed. Delete it, or ask an owner or admin of those Domains to file it.': 'Object는 만들었지만 선택한 모든 Domain에 넣지 못했고, 되돌리지도 못했습니다. Object를 삭제하거나 그 Domain의 소유자나 admin에게 넣어 달라고 요청하세요.',
   'The copy was not filed under {names}. Only owners or admins of those Domains can file it there.': '복사본은 {names}에 넣지 않았습니다. 그곳에 넣을 수 있는 사람은 그 Domain의 소유자나 admin뿐입니다.',
@@ -797,7 +793,7 @@ Object.assign(ko, {
 });
 
 Object.assign(fr, {
-  'Invite to Space': 'Inviter dans le Space', 'Invite to Domain': 'Inviter dans le Domain', 'Invite to Object': "Inviter dans l'Object",
+  'Invite to Space': 'Inviter dans le Space', 'Invite to Object': "Inviter dans l'Object",
   'They join when they accept the invitation in their Inbox.': "La personne rejoint quand elle accepte l'invitation dans son Inbox.",
   'Search by display name…': "Rechercher par nom d'affichage…", 'No users matched.': 'Aucun utilisateur trouvé.',
   'Start typing to search users.': 'Commencez à saisir pour rechercher des utilisateurs.', 'Unnamed': 'Sans nom',
@@ -815,15 +811,13 @@ Object.assign(fr, {
   'This person already has a pending invitation.': 'Cette personne a déjà une invitation en attente.', 'This person is already a member.': 'Cette personne est déjà membre.',
   'This invitation no longer exists.': "Cette invitation n'existe plus.", 'You cannot invite yourself.': 'Vous ne pouvez pas vous inviter vous-même.',
   'Every Domain member is already in this Object or invited to it.': "Tous les membres du Domain sont déjà dans cet Object ou y sont invités.",
-  'Invitations': 'Invitations', 'You join a Space, Domain or Object only when you accept its invitation.': "Vous rejoignez un Space, un Domain ou un Object uniquement en acceptant son invitation.",
+  'Invitations': 'Invitations',
   'No pending invitations.': 'Aucune invitation en attente.',
   'This person declined an invitation here in the last 7 days. You can invite them again after that.': 'Cette personne a refusé une invitation ici au cours des 7 derniers jours. Vous pourrez la réinviter ensuite.',
-  'An Object needs at least one owner. Delete the Object instead, or ask an owner of its Domain to take it over.': "Un Object doit avoir au moins un propriétaire. Supprimez plutôt l'Object, ou demandez à un propriétaire de son Domain de le reprendre.",
-  'A Domain needs at least one owner. Delete the Domain instead if no one else should own it.': "Un Domain doit avoir au moins un propriétaire. Supprimez plutôt le Domain si personne d'autre ne doit le posséder.",
   'Only owners or admins of both Domains can move this Object.': 'Seuls les propriétaires ou admins des deux Domains peuvent déplacer cet Object.',
   'Only owners or admins of both this Object and the Domain can file it there.': 'Seuls les propriétaires ou admins de cet Object et de ce Domain peuvent l’y classer.',
   'Only owners or admins of this Object or of the Domain can take it out of there.': 'Seuls les propriétaires ou admins de cet Object ou de ce Domain peuvent l’en retirer.',
-  'Only owners or admins of this Object or of its Domain can delete it.': 'Seuls les propriétaires ou admins de cet Object ou de son Domain peuvent le supprimer.',
+  'Only an owner or admin can delete this Object.': 'Seul un propriétaire ou un admin peut supprimer cet Object.',
   'You need to be a member of this Object to move it.': 'Vous devez être membre de cet Object pour le déplacer.',
   'The Object was created but could not be filed under every chosen Domain, and it could not be removed. Delete it, or ask an owner or admin of those Domains to file it.': 'L’Object a été créé mais n’a pas pu être classé dans tous les Domains choisis, ni être retiré. Supprimez-le, ou demandez à un propriétaire ou admin de ces Domains de l’y classer.',
   'The copy was not filed under {names}. Only owners or admins of those Domains can file it there.': 'La copie n’a pas été classée dans {names}. Seuls les propriétaires ou admins de ces Domains peuvent l’y classer.',
@@ -832,7 +826,7 @@ Object.assign(fr, {
 });
 
 Object.assign(es, {
-  'Invite to Space': 'Invitar al Space', 'Invite to Domain': 'Invitar al Domain', 'Invite to Object': 'Invitar al Object',
+  'Invite to Space': 'Invitar al Space', 'Invite to Object': 'Invitar al Object',
   'They join when they accept the invitation in their Inbox.': 'Se une cuando acepta la invitación en su Inbox.',
   'Search by display name…': 'Buscar por nombre visible…', 'No users matched.': 'Ningún usuario coincide.',
   'Start typing to search users.': 'Empieza a escribir para buscar usuarios.', 'Unnamed': 'Sin nombre',
@@ -850,15 +844,13 @@ Object.assign(es, {
   'This person already has a pending invitation.': 'Esta persona ya tiene una invitación pendiente.', 'This person is already a member.': 'Esta persona ya es miembro.',
   'This invitation no longer exists.': 'Esta invitación ya no existe.', 'You cannot invite yourself.': 'No puedes invitarte a ti mismo.',
   'Every Domain member is already in this Object or invited to it.': 'Todos los miembros del Domain ya están en este Object o invitados.',
-  'Invitations': 'Invitaciones', 'You join a Space, Domain or Object only when you accept its invitation.': 'Te unes a un Space, Domain u Object solo al aceptar su invitación.',
+  'Invitations': 'Invitaciones',
   'No pending invitations.': 'No hay invitaciones pendientes.',
   'This person declined an invitation here in the last 7 days. You can invite them again after that.': 'Esta persona rechazó una invitación aquí en los últimos 7 días. Podrás invitarla de nuevo después.',
-  'An Object needs at least one owner. Delete the Object instead, or ask an owner of its Domain to take it over.': 'Un Object necesita al menos un propietario. Elimina el Object o pide a un propietario de su Domain que lo asuma.',
-  'A Domain needs at least one owner. Delete the Domain instead if no one else should own it.': 'Un Domain necesita al menos un propietario. Si nadie más debe tenerlo, elimina el Domain.',
   'Only owners or admins of both Domains can move this Object.': 'Solo los propietarios o admins de ambos Domains pueden mover este Object.',
   'Only owners or admins of both this Object and the Domain can file it there.': 'Solo los propietarios o admins de este Object y de ese Domain pueden archivarlo allí.',
   'Only owners or admins of this Object or of the Domain can take it out of there.': 'Solo los propietarios o admins de este Object o de ese Domain pueden sacarlo de allí.',
-  'Only owners or admins of this Object or of its Domain can delete it.': 'Solo los propietarios o admins de este Object o de su Domain pueden eliminarlo.',
+  'Only an owner or admin can delete this Object.': 'Solo un propietario o un admin puede eliminar este Object.',
   'You need to be a member of this Object to move it.': 'Debes ser miembro de este Object para moverlo.',
   'The Object was created but could not be filed under every chosen Domain, and it could not be removed. Delete it, or ask an owner or admin of those Domains to file it.': 'El Object se creó, pero no se pudo archivar en todos los Domains elegidos ni eliminar. Elimínalo o pide a un propietario o admin de esos Domains que lo archive allí.',
   'The copy was not filed under {names}. Only owners or admins of those Domains can file it there.': 'La copia no se archivó en {names}. Solo los propietarios o admins de esos Domains pueden archivarla allí.',
@@ -879,10 +871,10 @@ Object.assign(es, { 'The Space could not be deleted. Try again.': 'No se pudo el
 
 // An Object is created only in a Domain the creator can see, or with no
 // Domain (ADR 0029).
-Object.assign(ja, { 'You can create an Object only in a Domain you can see.': 'Object は、自分が見られる Domain の中にだけ作れます。' });
-Object.assign(ko, { 'You can create an Object only in a Domain you can see.': 'Object는 내가 볼 수 있는 Domain 안에서만 만들 수 있습니다.' });
-Object.assign(fr, { 'You can create an Object only in a Domain you can see.': 'Vous ne pouvez créer un Object que dans un Domain que vous pouvez voir.' });
-Object.assign(es, { 'You can create an Object only in a Domain you can see.': 'Solo puedes crear un Object en un Domain que puedas ver.' });
+Object.assign(ja, { 'You can’t create an Object here.': 'ここには Object を作れません。' });
+Object.assign(ko, { 'You can’t create an Object here.': '여기에는 Object를 만들 수 없습니다.' });
+Object.assign(fr, { 'You can’t create an Object here.': 'Vous ne pouvez pas créer d’Object ici.' });
+Object.assign(es, { 'You can’t create an Object here.': 'No puedes crear un Object aquí.' });
 
 // Objects no longer in use are archived; a Domain with Objects cannot be
 // deleted.
@@ -893,7 +885,7 @@ Object.assign(ja, {
   'This Object is archived. It is hidden from lists and pickers.': 'この Object はアーカイブされています。一覧やピッカーには表示されません。',
   'The Object could not be archived. Try again.': 'Object をアーカイブできませんでした。もう一度お試しください。',
   'The Object could not be restored. Try again.': 'Object を元に戻せませんでした。もう一度お試しください。',
-  'Only owners or admins of this Object’s Domain can archive or restore it.': 'この Object をアーカイブしたり元に戻したりできるのは、その Domain のオーナーか admin だけです。',
+  'Only an owner or admin can archive or restore this Object.': 'この Object をアーカイブしたり元に戻したりできるのは、オーナーか admin だけです。',
   'This Domain still has {count} Objects, including archived ones. Move them to another Domain or delete them first.': 'この Domain にはまだ Object が {count} 件あります（アーカイブ済みを含む）。先に別の Domain へ移すか、削除してください。',
   'The Domain could not be deleted. Try again.': 'Domain を削除できませんでした。もう一度お試しください。',
   'Its members, Phases, and templates are deleted. Tables stay but are no longer in any Domain. This can’t be undone.': 'メンバー・Phase・テンプレートは削除されます。Table は残りますが、どの Domain にも属さなくなります。元に戻せません。',
@@ -907,7 +899,7 @@ Object.assign(ko, {
   'This Object is archived. It is hidden from lists and pickers.': '이 Object는 보관되었습니다. 목록과 선택기에는 표시되지 않습니다.',
   'The Object could not be archived. Try again.': 'Object를 보관하지 못했습니다. 다시 시도하세요.',
   'The Object could not be restored. Try again.': 'Object를 복원하지 못했습니다. 다시 시도하세요.',
-  'Only owners or admins of this Object’s Domain can archive or restore it.': '이 Object를 보관하거나 복원할 수 있는 사람은 그 Domain의 소유자나 admin뿐입니다.',
+  'Only an owner or admin can archive or restore this Object.': '이 Object를 보관하거나 복원할 수 있는 사람은 소유자나 admin뿐입니다.',
   'This Domain still has {count} Objects, including archived ones. Move them to another Domain or delete them first.': '이 Domain에는 아직 Object가 {count}개 있습니다(보관된 것 포함). 먼저 다른 Domain으로 옮기거나 삭제하세요.',
   'The Domain could not be deleted. Try again.': 'Domain을 삭제하지 못했습니다. 다시 시도하세요.',
   'Its members, Phases, and templates are deleted. Tables stay but are no longer in any Domain. This can’t be undone.': '멤버, Phase, 템플릿이 삭제됩니다. Table은 남지만 어느 Domain에도 속하지 않게 됩니다. 되돌릴 수 없습니다.',
@@ -921,7 +913,7 @@ Object.assign(fr, {
   'This Object is archived. It is hidden from lists and pickers.': 'Cet Object est archivé. Il n’apparaît plus dans les listes ni les sélecteurs.',
   'The Object could not be archived. Try again.': 'Impossible d’archiver l’Object. Réessayez.',
   'The Object could not be restored. Try again.': 'Impossible de restaurer l’Object. Réessayez.',
-  'Only owners or admins of this Object’s Domain can archive or restore it.': 'Seuls les propriétaires ou admins du Domain de cet Object peuvent l’archiver ou le restaurer.',
+  'Only an owner or admin can archive or restore this Object.': 'Seul un propriétaire ou un admin peut archiver ou restaurer cet Object.',
   'This Domain still has {count} Objects, including archived ones. Move them to another Domain or delete them first.': 'Ce Domain contient encore {count} Objects, archivés compris. Déplacez-les vers un autre Domain ou supprimez-les d’abord.',
   'The Domain could not be deleted. Try again.': 'Impossible de supprimer le Domain. Réessayez.',
   'Its members, Phases, and templates are deleted. Tables stay but are no longer in any Domain. This can’t be undone.': 'Ses membres, Phases et modèles sont supprimés. Les Tables restent mais n’appartiennent plus à aucun Domain. Cette action est irréversible.',
@@ -935,7 +927,7 @@ Object.assign(es, {
   'This Object is archived. It is hidden from lists and pickers.': 'Este Object está archivado. No aparece en listas ni selectores.',
   'The Object could not be archived. Try again.': 'No se pudo archivar el Object. Inténtalo de nuevo.',
   'The Object could not be restored. Try again.': 'No se pudo restaurar el Object. Inténtalo de nuevo.',
-  'Only owners or admins of this Object’s Domain can archive or restore it.': 'Solo los propietarios o admins del Domain de este Object pueden archivarlo o restaurarlo.',
+  'Only an owner or admin can archive or restore this Object.': 'Solo un propietario o un admin puede archivar o restaurar este Object.',
   'This Domain still has {count} Objects, including archived ones. Move them to another Domain or delete them first.': 'Este Domain aún tiene {count} Objects, incluidos los archivados. Muévelos a otro Domain o elimínalos primero.',
   'The Domain could not be deleted. Try again.': 'No se pudo eliminar el Domain. Inténtalo de nuevo.',
   'Its members, Phases, and templates are deleted. Tables stay but are no longer in any Domain. This can’t be undone.': 'Se eliminan sus miembros, Phases y plantillas. Las Tables se conservan, pero ya no pertenecen a ningún Domain. No se puede deshacer.',
@@ -1349,10 +1341,10 @@ Object.assign(ja, {
   'A Phase time-boxes a stage of work — requirements, design, build.': 'Phase は活動を期間で区切る単位です（要件定義、設計、構築など）。',
   'Assign Objects and Elements to it and track what each period covers.': 'Object と Element を割り当てて、各期間で何を扱うかを追えます。',
   'Create Phase': 'Phase を作成',
-  'Add Strategies': 'Strategy を追加',
-  'A Strategy groups Objects across Domains around one outcome — what to achieve and how to win.': 'Strategy は、一つの成果に向けて Domain をまたいで Object を束ねます。何を達成し、どう勝つかを表します。',
-  'Each Strategy gets its own timeline and resource view.': 'Strategy ごとにタイムラインとリソースの表示があります。',
-  'Create Strategy': 'Strategy を作成',
+  'Add Portfolios': 'Portfolio を追加',
+  'A Portfolio groups Objects across Domains around one outcome — what to achieve and how to win.': 'Portfolio は、一つの成果に向けて Domain をまたいで Object を束ねます。何を達成し、どう勝つかを表します。',
+  'Each Portfolio gets its own timeline and resource view.': 'Portfolio ごとにタイムラインとリソースの表示があります。',
+  'Create Portfolio': 'Portfolio を作成',
 });
 
 Object.assign(ko, {
@@ -1372,10 +1364,10 @@ Object.assign(ko, {
   "A Phase time-boxes a stage of work — requirements, design, build.": "Phase는 활동을 기간으로 구분하는 단위입니다(요구사항, 설계, 구축 등).",
   "Assign Objects and Elements to it and track what each period covers.": "Object와 Element를 배정해 각 기간에 무엇을 다루는지 추적합니다.",
   "Create Phase": "Phase 만들기",
-  "Add Strategies": "Strategy 추가",
-  "A Strategy groups Objects across Domains around one outcome — what to achieve and how to win.": "Strategy는 하나의 성과를 향해 여러 Domain의 Object를 묶습니다. 무엇을 달성하고 어떻게 이길지를 나타냅니다.",
-  "Each Strategy gets its own timeline and resource view.": "Strategy마다 타임라인과 리소스 보기가 있습니다.",
-  "Create Strategy": "Strategy 만들기",
+  "Add Portfolios": "Portfolio 추가",
+  "A Portfolio groups Objects across Domains around one outcome — what to achieve and how to win.": "Portfolio는 하나의 성과를 향해 여러 Domain의 Object를 묶습니다. 무엇을 달성하고 어떻게 이길지를 나타냅니다.",
+  "Each Portfolio gets its own timeline and resource view.": "Portfolio마다 타임라인과 리소스 보기가 있습니다.",
+  "Create Portfolio": "Portfolio 만들기",
 });
 
 Object.assign(fr, {
@@ -1395,10 +1387,10 @@ Object.assign(fr, {
   "A Phase time-boxes a stage of work — requirements, design, build.": "Une Phase délimite une étape du travail dans le temps : exigences, conception, réalisation.",
   "Assign Objects and Elements to it and track what each period covers.": "Affectez-lui des Objects et des Elements et suivez ce que couvre chaque période.",
   "Create Phase": "Créer une Phase",
-  "Add Strategies": "Ajouter des Strategies",
-  "A Strategy groups Objects across Domains around one outcome — what to achieve and how to win.": "Une Strategy regroupe des Objects de plusieurs Domains autour d’un résultat : quoi atteindre et comment gagner.",
-  "Each Strategy gets its own timeline and resource view.": "Chaque Strategy dispose de sa propre chronologie et de sa vue des ressources.",
-  "Create Strategy": "Créer une Strategy",
+  "Add Portfolios": "Ajouter des Portfolios",
+  "A Portfolio groups Objects across Domains around one outcome — what to achieve and how to win.": "Un Portfolio regroupe des Objects de plusieurs Domains autour d’un résultat : quoi atteindre et comment gagner.",
+  "Each Portfolio gets its own timeline and resource view.": "Chaque Portfolio dispose de sa propre chronologie et de sa vue des ressources.",
+  "Create Portfolio": "Créer un Portfolio",
 });
 
 Object.assign(es, {
@@ -1418,10 +1410,10 @@ Object.assign(es, {
   "A Phase time-boxes a stage of work — requirements, design, build.": "Una Phase delimita en el tiempo una etapa del trabajo: requisitos, diseño, construcción.",
   "Assign Objects and Elements to it and track what each period covers.": "Asígnale Objects y Elements y sigue qué cubre cada periodo.",
   "Create Phase": "Crear Phase",
-  "Add Strategies": "Añadir Strategies",
-  "A Strategy groups Objects across Domains around one outcome — what to achieve and how to win.": "Una Strategy agrupa Objects de varios Domains en torno a un resultado: qué lograr y cómo ganar.",
-  "Each Strategy gets its own timeline and resource view.": "Cada Strategy tiene su propia línea de tiempo y vista de recursos.",
-  "Create Strategy": "Crear Strategy",
+  "Add Portfolios": "Añadir Portfolios",
+  "A Portfolio groups Objects across Domains around one outcome — what to achieve and how to win.": "Un Portfolio agrupa Objects de varios Domains en torno a un resultado: qué lograr y cómo ganar.",
+  "Each Portfolio gets its own timeline and resource view.": "Cada Portfolio tiene su propia línea de tiempo y vista de recursos.",
+  "Create Portfolio": "Crear Portfolio",
 });
 
 // Tool pages (Audit): the tab strip and the subject's head.
@@ -1437,10 +1429,10 @@ Object.assign(fr, { 'In the open deck’s folder, or the first one': 'Dans le do
 Object.assign(es, { 'In the open deck’s folder, or the first one': 'En la carpeta de la presentación abierta, o en la primera', 'A place to keep decks together': 'Un lugar para agrupar presentaciones', 'A .kata.json file, as a new deck': 'Un archivo .kata.json, como nueva presentación', 'Slides': 'Slides', 'New deck': 'Nueva presentación', 'Delete folder': 'Eliminar carpeta', 'Duplicate': 'Duplicar', 'Move to': 'Mover a', 'Delete deck': 'Eliminar presentación', 'New folder': 'Nueva carpeta', 'Open a deck file': 'Abrir un archivo de presentación', 'My skills': 'Mis habilidades', 'Look library': 'Biblioteca de estilos' });
 
 // Domain viewers: read everything in a Domain, change nothing.
-Object.assign(ja, { 'Viewer': '閲覧者', 'Invite as': '招待する役割', 'Invited as viewer': '閲覧者として招待中', 'View only': '閲覧のみ', 'Viewers': '閲覧者', 'Make viewer': '閲覧者にする', 'Make member': 'メンバーにする', 'Viewers read everything in this Domain and change nothing.': '閲覧者はこの Domain のすべてを読めますが、何も変更できません。', 'This person already works in this Domain through its Space. Invite them as a member, or change their role in the member list.': 'この人は Space を通じてすでにこの Domain で作業できます。メンバーとして招待するか、メンバー一覧で役割を変更してください。', 'The role could not be changed. Try again.': '役割を変更できませんでした。もう一度お試しください。' });
-Object.assign(ko, { 'Viewer': '뷰어', 'Invite as': '초대 역할', 'Invited as viewer': '뷰어로 초대됨', 'View only': '보기 전용', 'Viewers': '뷰어', 'Make viewer': '뷰어로 변경', 'Make member': '멤버로 변경', 'Viewers read everything in this Domain and change nothing.': '뷰어는 이 Domain의 모든 것을 볼 수 있지만 아무것도 변경할 수 없습니다.', 'This person already works in this Domain through its Space. Invite them as a member, or change their role in the member list.': '이 사람은 Space를 통해 이미 이 Domain에서 작업할 수 있습니다. 멤버로 초대하거나 멤버 목록에서 역할을 변경하세요.', 'The role could not be changed. Try again.': '역할을 변경하지 못했습니다. 다시 시도하세요.' });
-Object.assign(fr, { 'Viewer': 'Lecteur', 'Invite as': 'Inviter comme', 'Invited as viewer': 'Invité comme lecteur', 'View only': 'Lecture seule', 'Viewers': 'Lecteurs', 'Make viewer': 'Passer en lecteur', 'Make member': 'Passer en membre', 'Viewers read everything in this Domain and change nothing.': 'Les lecteurs voient tout dans ce Domain et ne modifient rien.', 'This person already works in this Domain through its Space. Invite them as a member, or change their role in the member list.': 'Cette personne travaille déjà dans ce Domain via son Space. Invitez-la comme membre, ou changez son rôle dans la liste des membres.', 'The role could not be changed. Try again.': "Le rôle n'a pas pu être modifié. Réessayez." });
-Object.assign(es, { 'Viewer': 'Lector', 'Invite as': 'Invitar como', 'Invited as viewer': 'Invitado como lector', 'View only': 'Solo lectura', 'Viewers': 'Lectores', 'Make viewer': 'Cambiar a lector', 'Make member': 'Cambiar a miembro', 'Viewers read everything in this Domain and change nothing.': 'Los lectores ven todo en este Domain y no cambian nada.', 'This person already works in this Domain through its Space. Invite them as a member, or change their role in the member list.': 'Esta persona ya trabaja en este Domain a través de su Space. Invítala como miembro o cambia su rol en la lista de miembros.', 'The role could not be changed. Try again.': 'No se pudo cambiar el rol. Inténtalo de nuevo.' });
+Object.assign(ja, { 'Viewer': '閲覧者', 'Invited as viewer': '閲覧者として招待中', 'View only': '閲覧のみ', 'Viewers': '閲覧者', 'Make viewer': '閲覧者にする', 'Make member': 'メンバーにする', 'Viewers read everything in this Domain and change nothing.': '閲覧者はこの Domain のすべてを読めますが、何も変更できません。', 'The role could not be changed. Try again.': '役割を変更できませんでした。もう一度お試しください。' });
+Object.assign(ko, { 'Viewer': '뷰어', 'Invited as viewer': '뷰어로 초대됨', 'View only': '보기 전용', 'Viewers': '뷰어', 'Make viewer': '뷰어로 변경', 'Make member': '멤버로 변경', 'Viewers read everything in this Domain and change nothing.': '뷰어는 이 Domain의 모든 것을 볼 수 있지만 아무것도 변경할 수 없습니다.', 'The role could not be changed. Try again.': '역할을 변경하지 못했습니다. 다시 시도하세요.' });
+Object.assign(fr, { 'Viewer': 'Lecteur', 'Invited as viewer': 'Invité comme lecteur', 'View only': 'Lecture seule', 'Viewers': 'Lecteurs', 'Make viewer': 'Passer en lecteur', 'Make member': 'Passer en membre', 'Viewers read everything in this Domain and change nothing.': 'Les lecteurs voient tout dans ce Domain et ne modifient rien.', 'The role could not be changed. Try again.': "Le rôle n'a pas pu être modifié. Réessayez." });
+Object.assign(es, { 'Viewer': 'Lector', 'Invited as viewer': 'Invitado como lector', 'View only': 'Solo lectura', 'Viewers': 'Lectores', 'Make viewer': 'Cambiar a lector', 'Make member': 'Cambiar a miembro', 'Viewers read everything in this Domain and change nothing.': 'Los lectores ven todo en este Domain y no cambian nada.', 'The role could not be changed. Try again.': 'No se pudo cambiar el rol. Inténtalo de nuevo.' });
 
 // Board and page surfaces — widget names, the picker, Calendar, Create
 // Domain — and the boards' own (Decision Lab, Domain approaches).
@@ -1457,7 +1449,7 @@ Object.assign(ko, APPROACH_TRANSLATIONS.ko);
 Object.assign(fr, APPROACH_TRANSLATIONS.fr);
 Object.assign(es, APPROACH_TRANSLATIONS.es);
 
-// Each area's own strings: the shared parts, widget bodies, Strategy,
+// Each area's own strings: the shared parts, widget bodies, Portfolio,
 // Execution, Notebook/Table/Slides, the app shell and settings, the Design
 // widget.
 for (const area of [SHARED_TRANSLATIONS, WIDGET_TRANSLATIONS, STRATEGY_TRANSLATIONS, EXECUTION_TRANSLATIONS, DOCUMENTS_TRANSLATIONS, APP_TRANSLATIONS, DESIGN_TRANSLATIONS, CODE_REVIEW_TRANSLATIONS, PLAN_TRANSLATIONS, SUSTAINMENT_TRANSLATIONS]) {

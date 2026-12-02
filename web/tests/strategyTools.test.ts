@@ -24,8 +24,8 @@ function creatingDb(inserts: { table: string; row: Record<string, unknown> }[]) 
   };
 }
 
-describe('Strategy writes', () => {
-  it('deletes a Strategy from strategies — never objects', async () => {
+describe('Portfolio writes', () => {
+  it('deletes a Portfolio from strategies — never objects', async () => {
     const tables: string[] = [];
     expect((await runStrategyWriteTool(deletingDb([{ id }], tables) as never, 'deleteInitiative', { id })).ok).toBe(true);
     expect(tables).toEqual(['strategies']);
@@ -42,7 +42,7 @@ describe('Strategy writes', () => {
     expect(result.error).toContain('UUID');
   });
 
-  it('creates a top-level Strategy in the Space named, with no parent link', async () => {
+  it('creates a top-level Portfolio in the Space named, with no parent link', async () => {
     const inserts: { table: string; row: Record<string, unknown> }[] = [];
     const spaceId = 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb';
     const r = await runStrategyWriteTool(creatingDb(inserts) as never, 'createInitiative', { spaceId, name: 'AIP' });
@@ -51,7 +51,7 @@ describe('Strategy writes', () => {
     expect(inserts[0].row).toMatchObject({ name: 'AIP', activity_space_id: spaceId, created_by: 'user-1' });
   });
 
-  it('creates a Sub Strategy in its parent\'s Space and links it under the parent', async () => {
+  it('creates a Sub Portfolio in its parent\'s Space and links it under the parent', async () => {
     const inserts: { table: string; row: Record<string, unknown> }[] = [];
     const r = await runStrategyWriteTool(creatingDb(inserts) as never, 'createInitiative', { parentId: id, name: '基盤' });
     expect(r.ok).toBe(true);
@@ -60,7 +60,7 @@ describe('Strategy writes', () => {
     expect(inserts[1].row).toEqual({ parent_strategy_id: id, child_strategy_id: 'new-1' });
   });
 
-  it('refuses a Strategy with neither a parent nor a Space', async () => {
+  it('refuses a Portfolio with neither a parent nor a Space', async () => {
     const r = await runStrategyWriteTool(creatingDb([]) as never, 'createInitiative', { name: 'AIP' });
     expect(r.ok).toBe(false);
   });

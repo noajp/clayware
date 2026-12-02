@@ -28,7 +28,7 @@ describe('i18n locale resolution', () => {
   });
 
   it('keeps product concept names in English in every locale', () => {
-    const concepts = ['Strategy', 'Execution', 'Sustainment', 'Strategy', 'Strategies', 'Phase', 'Timeline', 'Domain', 'Objects', 'Elements',
+    const concepts = ['Portfolio', 'Execution', 'Sustainment', 'Portfolio', 'Portfolios', 'Phase', 'Timeline', 'Domain', 'Objects', 'Elements',
       'Inbox', 'Calendar', 'Notebook', 'Table', 'Team', 'People', 'Workload', 'Profile'];
     for (const locale of Object.keys(MESSAGES) as Array<keyof typeof MESSAGES>) {
       for (const name of concepts) expect(MESSAGES[locale][name], `${locale}:${name}`).toBe(name);
@@ -38,7 +38,7 @@ describe('i18n locale resolution', () => {
   it('includes translations for dynamic navigation and preference labels', () => {
     const required = [
       'New Element', 'New Object', 'New Portfolio', 'Go to Now', 'Open Inbox',
-      'Visions', 'Domains', 'Open Notebook', 'Open Table', 'Open People', 'Open Workload',
+      'Visions', 'Open Notebook', 'Open Table', 'Open People', 'Open Workload',
       'Open Calendar', 'Full name', 'Short name', 'Username', 'Monday', 'Sunday',
       'Saturday', 'System', 'Light', 'Dark', 'Smaller', 'Small', 'Default', 'Large',
       'Larger', 'Remove {label} from the rail',

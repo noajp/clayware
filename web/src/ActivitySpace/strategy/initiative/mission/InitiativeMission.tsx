@@ -11,7 +11,7 @@ import type { BoardOrientation } from '@/Function/shared/boardOrientation';
 import type { ElementWithDetails, StrategyDelegation } from '@/types/database';
 import { missionElementRow, type MissionElementRow, type MissionMeasureRow } from './missionModel';
 
-// The mission part of a Strategy's Execution tab. Reads the Strategy's intents from
+// The mission part of a Portfolio's Execution tab. Reads the Portfolio's intents from
 // the page's InitiativeIntentProvider and the runs, artifacts, approvals and
 // dependencies of the Elements under its Objects, once per tab.
 
@@ -23,15 +23,15 @@ export function InitiativeMission({ initiativeId, initiativeName, spaceId, objec
   definitionId: string | null;
   onDefinitionChange: (id: string | null) => Promise<void>;
   spaceId: string | null;
-  /** The Strategy's Objects with their Elements. */
+  /** The Portfolio's Objects with their Elements. */
   objects: { id: string; name: string; domain_id: string | null; icon?: string | null; color?: string | null; elements?: ElementWithDetails[] }[];
   /** Elements or measures were written: the page re-reads its Objects. */
   onChanged: () => void;
   onOpenObject?: (objectId: string, domainId: string | null) => void;
   /** The board's orientation, from the page's tabs-row toggle. */
   orientation: BoardOrientation;
-  /** Objects that came from a Strategy under this one, by id: the
-   *  Strategy that holds each, which its cards name. */
+  /** Objects that came from a Portfolio under this one, by id: the
+   *  Portfolio that holds each, which its cards name. */
   via?: ReadonlyMap<string, { id: string; name: string }>;
 }) {
   const intent = useInitiativeIntentContext();

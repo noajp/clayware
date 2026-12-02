@@ -1,7 +1,7 @@
 // The Evaluation tab's aggregation, pinned: the tab is only as honest
 // as this model. The load-bearing rules under test:
 //   - attribution is BY ELEMENT SET, never by run_outcomes.strategy_id
-//     (deliberately null for multi-Strategy runs — those outcomes are
+//     (deliberately null for multi-Portfolio runs — those outcomes are
 //     represented here exactly as the collector leaves them: an
 //     element_id and no usable strategy attribution);
 //   - a rate exists only at denominator >= 5 — below that, counts only;
@@ -116,10 +116,10 @@ function build(over: Partial<EvaluationInputs> = {}) {
 }
 
 describe('element-set attribution', () => {
-  it('counts outcomes by element_id alone — a multi-Strategy run (strategy_id null in the collector) is not lost', () => {
+  it('counts outcomes by element_id alone — a multi-Portfolio run (strategy_id null in the collector) is not lost', () => {
     // The row type carries no strategy_id at all: attribution cannot
     // consult it. These outcomes stand in for runs whose element serves
-    // two Strategies and whose stored strategy_id is therefore null.
+    // two Portfolios and whose stored strategy_id is therefore null.
     const report = build({
       outcomes: [
         outcome({ element_id: 'e1' }),
@@ -131,7 +131,7 @@ describe('element-set attribution', () => {
     expect(report.outOfScope).toBe(0);
   });
 
-  it('excludes outcomes on Elements outside the Strategy, and element-less outcomes', () => {
+  it('excludes outcomes on Elements outside the Portfolio, and element-less outcomes', () => {
     const report = build({
       outcomes: [
         outcome({ element_id: 'e1' }),
@@ -382,7 +382,7 @@ describe('deliverables block and verifier evidence (PR2)', () => {
       ],
     });
     expect(report.deliverables.map((d) => d.artifact.id)).toEqual(['a-in']);
-    // The Element title resolves from the Strategy's scope, not the row.
+    // The Element title resolves from the Portfolio's scope, not the row.
     expect(report.deliverables[0].elementTitle).toBe('Second');
   });
 

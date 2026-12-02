@@ -22,7 +22,7 @@ import type { EscalateTarget } from './harnessDefinition';
 
 const ESCALATE_LABEL: Record<EscalateTarget, string> = {
   owner: 'Space owners',
-  strategy: 'the Strategy’s owner',
+  strategy: 'the Portfolio’s owner',
   inbox: 'the Inbox',
 };
 

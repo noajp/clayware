@@ -3,7 +3,7 @@
 import type { ReactNode } from 'react';
 
 // =============================================================
-// ContentRow — one row in a list on a concept's page (the Strategies a
+// ContentRow — one row in a list on a concept's page (the Portfolios a
 // Domain serves, and the like).
 //
 // The same row as a sidebar list, for the content area: the ROW is the hover

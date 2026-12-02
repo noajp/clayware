@@ -1,11 +1,11 @@
 // =============================================================
-// Strategy measures — the number the condition names, the number somebody
+// Portfolio measures — the number the condition names, the number somebody
 // read, and whether one meets the other.
 //
-// Three tabletop exercises wrote their success conditions into a Strategy
+// Three tabletop exercises wrote their success conditions into a Portfolio
 // description and then watched the board fail to read them. The third made it
 // undeniable: an accreditation review whose conditions were five numbers set by
-// somebody outside the Strategy — hand hygiene at or above 80%, discharge
+// somebody outside the Portfolio — hand hygiene at or above 80%, discharge
 // summaries at or above 90%, mandatory training at 100%, falls assessment at or
 // above 95%, unclosed safety corrections at zero. The weekly readings came back
 // in the same units. Three of the five were already failing and the board knew
@@ -15,7 +15,7 @@
 // So the judgement lives here, on numbers, and it is three-valued rather than
 // two. A condition nobody has read is not a condition that is failing — it is
 // one nobody can speak for, which is a different sentence and needs a different
-// answer. Collapsing the two would let a Strategy report a miss it never
+// answer. Collapsing the two would let a Portfolio report a miss it never
 // observed, or a pass it never earned.
 //
 // `direction` is read, never inferred. Zero unclosed corrections and one
@@ -30,7 +30,7 @@ import type { IntentKind, MeasureDirection } from '@/types/database';
 import { translate } from '@/Function/i18n/I18nProvider';
 
 /** What marks an `intents` row as a measure rather than a decision or an
- *  assumption. All three hang off the Strategy's root Intent and arrive in the
+ *  assumption. All three hang off the Portfolio's root Intent and arrive in the
  *  same query, so every surface reading that list filters on `kind`. */
 export function isMeasure(kind: IntentKind | null | undefined): boolean {
   return kind === 'measure';
@@ -255,63 +255,4 @@ export function parseMeasureValue(text: string): ParsedValue {
   if (!trimmed) return { ok: true, value: null };
   const value = Number(trimmed);
   return Number.isFinite(value) ? { ok: true, value } : { ok: false };
-}
-
-// ── Lists ────────────────────────────────────────────────────────────────
-// A list of Strategies reads every measure in one query and splits it here,
-// so the row can say "2 missed" without a query per row. A Strategy with no
-// measure gets an empty tally rather than none at all: "no success conditions"
-// is a fact about it, and an absent entry means only "not loaded yet".
-
-export const EMPTY_TALLY: MeasureTally = { met: 0, missed: 0, unmeasured: 0, unstated: 0, total: 0 };
-
-/** Every listed Strategy's tally from one batch of measures. Rows for
- *  Strategies outside `initiativeIds` are ignored. */
-export function talliesByInitiative(
-  initiativeIds: string[],
-  rows: Array<MeasureInput & { initiativeId: string }>,
-): Map<string, MeasureTally> {
-  const grouped = new Map<string, Measure[]>(initiativeIds.map((id) => [id, []]));
-  for (const row of rows) grouped.get(row.initiativeId)?.push(evaluateMeasure(row));
-  return new Map([...grouped].map(([id, measures]) => [id, tallyMeasures(measures)]));
-}
-
-export function addTallies(a: MeasureTally, b: MeasureTally): MeasureTally {
-  return {
-    met: a.met + b.met,
-    missed: a.missed + b.missed,
-    unmeasured: a.unmeasured + b.unmeasured,
-    unstated: a.unstated + b.unstated,
-    total: a.total + b.total,
-  };
-}
-
-export type MeasureSummaryTone = 'none' | 'missed' | 'open' | 'met';
-
-/**
- * What a list row prints for its success conditions, and how loudly.
- *
- * A miss or an unread condition is named by count against the total
- * ("2 missed · 1 not measured / 5"), because those are the ones somebody has
- * to act on. When neither is left the row reports the met share instead. The
- * tone follows the Measures section header, so the row and the page it opens
- * colour the same tally the same way: a miss is the alarm, anything short of
- * all-met is the caution, all-met is quiet.
- */
-export function measureSummary(tally: MeasureTally): { text: string; tone: MeasureSummaryTone } {
-  if (tally.total === 0) return { text: translate('No success conditions'), tone: 'none' };
-  const parts: string[] = [];
-  if (tally.missed > 0) parts.push(translate('{n} missed', { n: tally.missed }));
-  if (tally.unmeasured > 0) parts.push(translate('{n} not measured', { n: tally.unmeasured }));
-  const tone: MeasureSummaryTone = tally.missed > 0 ? 'missed' : tally.met < tally.total ? 'open' : 'met';
-  if (parts.length === 0) return { text: translate('{met}/{total} met', { met: tally.met, total: tally.total }), tone };
-  return { text: `${parts.join(' · ')} / ${tally.total}`, tone };
-}
-
-/** Every band spelled out, for the hover title. */
-export function measureTallyDetail(tally: MeasureTally): string {
-  return (['met', 'missed', 'unmeasured', 'unstated'] as const)
-    .filter((state) => tally[state] > 0)
-    .map((state) => `${measureStateLabel(state)} ${tally[state]}`)
-    .join(' · ');
 }

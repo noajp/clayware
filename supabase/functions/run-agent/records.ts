@@ -1,4 +1,4 @@
-// The things a Strategy is about, as rows of a Table: the candidate houses,
+// The things a Portfolio is about, as rows of a Table: the candidate houses,
 // the vendors, the accounts. A run saves what it found as records keyed on
 // one column, so the next run reads and narrows them instead of finding them
 // again in a report's prose. Pure: what to add and change is decided here;
@@ -20,11 +20,11 @@ export const MAX_COLUMNS = 40;
 export const RECORD_TOOLS: ToolDef[] = [
   {
     name: "save_records",
-    description: "この Strategy の表に、見つけた対象（候補・相手・物など）を行として保存する。key の列が同じ行は更新し、新しいものは足す。列は名前で指定し、ない列は作られる。成果物の文章に書くだけでなく、後の仕事が使う対象は必ずここに保存する。",
+    description: "この Portfolio の表に、見つけた対象（候補・相手・物など）を行として保存する。key の列が同じ行は更新し、新しいものは足す。列は名前で指定し、ない列は作られる。成果物の文章に書くだけでなく、後の仕事が使う対象は必ずここに保存する。",
     input_schema: {
       type: "object",
       properties: {
-        table: { type: "string", description: "表の名前（例: 候補物件）。この Strategy の表に同じ名前があればそれに、なければ新しく作る" },
+        table: { type: "string", description: "表の名前（例: 候補物件）。この Portfolio の表に同じ名前があればそれに、なければ新しく作る" },
         key: { type: "string", description: "行を見分ける列の名前（例: URL、名前）。同じ値の行は同じ対象として更新する" },
         records: {
           type: "array",
@@ -38,7 +38,7 @@ export const RECORD_TOOLS: ToolDef[] = [
   },
   {
     name: "read_records",
-    description: "この Strategy の表の行を読む。前の仕事が保存した対象を、探し直さずに使うときに使う。",
+    description: "この Portfolio の表の行を読む。前の仕事が保存した対象を、探し直さずに使うときに使う。",
     input_schema: {
       type: "object",
       properties: {

@@ -1,6 +1,6 @@
 // What a Space calls the three things Clayware is built from.
 //
-// A Space may name Strategy, Object and Element in its own words (Object →
+// A Space may name Portfolio, Object and Element in its own words (Object →
 // "Project", Element → "タスク"). The product's text writes these as
 // capitalised English nouns in every language, so the names are put in
 // where the text is translated: every label, heading and sentence that goes
@@ -17,7 +17,7 @@ export type NounKey = 'strategy' | 'strategies' | 'object' | 'objects' | 'elemen
 export type SpaceNouns = Partial<Record<NounKey, string>>;
 
 export const NOUN_KINDS = [
-  { singular: 'strategy', plural: 'strategies', one: 'Strategy', many: 'Strategies' },
+  { singular: 'strategy', plural: 'strategies', one: 'Portfolio', many: 'Portfolios' },
   { singular: 'object', plural: 'objects', one: 'Object', many: 'Objects' },
   { singular: 'element', plural: 'elements', one: 'Element', many: 'Elements' },
 ] as const;
@@ -54,7 +54,7 @@ export function nounTable(nouns: SpaceNouns | null | undefined): Record<string, 
   return Object.keys(table).length ? table : null;
 }
 
-const NOUN = /\b(Strategies|Strategy|Objects|Object|Elements|Element)\b/g;
+const NOUN = /\b(Portfolios|Portfolio|Objects|Object|Elements|Element)\b/g;
 const VOWEL_SOUND = /^[aeiou]/i;
 
 /** Pure. A message with the built-in nouns given the Space's names.

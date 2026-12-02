@@ -195,7 +195,7 @@ export function DataViewWidget({ host, params: rawParams, setParams }: WidgetPro
   const { t } = useI18n();
   const params = normalizeDataViewParams(rawParams);
   const tables = useDataTables();
-  // On a Strategy with no Table chosen, the widget follows the Strategy's own
+  // On a Portfolio with no Table chosen, the widget follows the Portfolio's own
   // Tables — the ones its runs keep — so a new one shows up here by itself.
   const strategyId = host.subject.kind === "initiative" ? host.subject.id : null;
   const follows = !params.tableId && !!strategyId;
@@ -207,7 +207,7 @@ export function DataViewWidget({ host, params: rawParams, setParams }: WidgetPro
   const tableId = params.tableId ?? followed?.id ?? null;
   const source = useTableData(tableId, { live: follows });
   const [configure, setConfigure] = useState(!params.tableId && !strategyId);
-  // Nothing to show until the Strategy has a Table.
+  // Nothing to show until the Portfolio has a Table.
   useWidgetEmpty(follows && !strategyTables.loading && !strategyTables.data.length);
   const [editData, setEditData] = useState(false);
   const [newTable, setNewTable] = useState("");
@@ -317,7 +317,7 @@ export function DataViewWidget({ host, params: rawParams, setParams }: WidgetPro
               label={t("Table")}
               value={follows ? "" : params.tableId}
               options={[
-                ...(strategyId ? [{ id: "", label: t("This Strategy’s Tables") }] : []),
+                ...(strategyId ? [{ id: "", label: t("This Portfolio’s Tables") }] : []),
                 ...(tables.data ?? []).map((t) => ({
                   id: t.id,
                   label: t.name,
@@ -502,7 +502,7 @@ export function DataViewWidget({ host, params: rawParams, setParams }: WidgetPro
           </div>
         )}
         {follows && strategyTables.data.length > 1 && (
-          <div className="flex flex-wrap gap-1" role="tablist" aria-label={t("This Strategy’s Tables")}>
+          <div className="flex flex-wrap gap-1" role="tablist" aria-label={t("This Portfolio’s Tables")}>
             {strategyTables.data.map((table) => (
               <Button
                 key={table.id}

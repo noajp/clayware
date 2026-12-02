@@ -19,7 +19,6 @@ import {
   useWorkers,
 } from '@/hooks/useSupabase';
 import { createQuickAddElements, toQuickAddTemplates } from '@/Function/shared/element/quickAdd';
-import { useActiveDomainId } from '@/Function/space/domainsStore';
 import { withCurrentWorkers } from '@/Function/shared/assignableWorkers';
 import { useElementSelection } from '@/ActivitySpace/execution/element/useElementSelection';
 import { BulkActionBar } from '@/ActivitySpace/execution/element/BulkActionBar';
@@ -173,8 +172,7 @@ export function MyElementsView({ onRefresh, onNavigate, onViewChange, embedded =
   // active Space.
   const { data: spaceWorkers } = useWorkers();
   const popupWorkers = useMemo(() => withCurrentWorkers(myWorkers, spaceWorkers), [myWorkers, spaceWorkers]);
-  // My Elements has no Domain of its own; templates come from the active one.
-  const { templates: elementTemplates } = useElementTemplates(useActiveDomainId());
+  const { templates: elementTemplates } = useElementTemplates();
   const quickAddTemplates = useMemo(
     () => toQuickAddTemplates(elementTemplates, popupWorkers),
     [elementTemplates, popupWorkers],
@@ -293,7 +291,6 @@ export function MyElementsView({ onRefresh, onNavigate, onViewChange, embedded =
     return (
       <ElementDetailView
         element={detailElement}
-        domainName={null}
         objectPath={[]}
         onBack={() => setDetailId(null)}
         onRefresh={fetchMine}

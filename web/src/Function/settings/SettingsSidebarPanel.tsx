@@ -24,7 +24,7 @@ export function SettingsSidebarPanel() {
 
   // Search matches a page by its row label, its page heading, what it holds
   // or its section, so "Element" finds the three Element pages and
-  // "Timeline" finds Strategy.
+  // "Timeline" finds Portfolio.
   const filtered = useMemo((): { title: string; items: SettingsNavItem[] }[] => {
     const q = query.trim().toLowerCase();
     if (!q) return SETTINGS_NAV;

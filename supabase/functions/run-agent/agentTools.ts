@@ -126,7 +126,7 @@ export const INTERNAL_TOOLS: ToolDef[] = [
           items: {
             type: "object",
             properties: {
-              measureId: { type: "string", description: "この実行が仕える Strategy の成功条件（measure）の id。下の「報告できる成功条件」にあるものだけ" },
+              measureId: { type: "string", description: "この実行が仕える Portfolio の成功条件（measure）の id。下の「報告できる成功条件」にあるものだけ" },
               value: { type: "number", description: "実際に数えた・測った値。推測や目標値を書かない" },
             },
             required: ["measureId", "value"], additionalProperties: false,
@@ -174,7 +174,7 @@ export const ROUND_TOOL: ToolDef = {
   },
 };
 
-// Saving and reading the Strategy's Tables is the run's own work, like saving an artifact.
+// Saving and reading the Portfolio's Tables is the run's own work, like saving an artifact.
 const INTERNAL = new Set([...INTERNAL_TOOLS.map((t) => t.name), ROUND_TOOL.name, ...RECORD_TOOLS.map((t) => t.name)]);
 
 /** The run's own tools, then the catalog's (its core loaded, the rest found by search). */

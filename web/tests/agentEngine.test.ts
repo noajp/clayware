@@ -254,7 +254,7 @@ describe('auto-advance', () => {
   const edge = (from_element: string, to_element: string) => ({ from_element, to_element });
   const cand = (id: string, over = {}) => ({ id, status: 'todo', ai: true, openRun: false, ...over });
 
-  it('goes on only when every Strategy the Element serves allows it', () => {
+  it('goes on only when every Portfolio the Element serves allows it', () => {
     expect(advance.delegationOf([{ delegation: 'auto' }, { delegation: 'auto' }])).toBe('auto');
     expect(advance.delegationOf([{ delegation: 'auto' }, { delegation: 'manual' }])).toBe('manual');
     expect(advance.delegationOf([])).toBe('manual');
@@ -621,7 +621,7 @@ describe('agent tools', () => {
     expect(web.conversationFileIds([])).toEqual([]);
   });
 
-  it('offers the catalog\'s reads and writes, the Strategy and files included, never a delete', () => {
+  it('offers the catalog\'s reads and writes, the Portfolio and files included, never a delete', () => {
     const names = tools.baseAgentTools().map((t: { name: string }) => t.name);
     expect(names).toEqual(expect.arrayContaining(['finish', 'save_artifact', 'getElement', 'createElement', 'getInitiative', 'createInitiative', 'readFile', 'writeFile', 'readHarness']));
     expect(names.some((n: string) => /delete|remove(Intent|Element)/i.test(n) && n !== 'removeElementAssignee')).toBe(false);

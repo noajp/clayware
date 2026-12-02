@@ -16,7 +16,7 @@
 //                                               also lets the same command with
 //                                               the same values run without
 //                                               asking from now on
-//   { runId, message }                          a conversation on a Strategy
+//   { runId, message }                          a conversation on a Portfolio
 //                                               (conversation.ts): the person's
 //                                               next message; the run answers
 //                                               and waits for the one after
@@ -43,7 +43,7 @@
 //                                               long run (self-invoked)
 //   { advance: elementId }                      a person finished an Element:
 //                                               start the AI Elements it unblocks
-//                                               (only under a Strategy set to 'auto')
+//                                               (only under a Portfolio set to 'auto')
 //   { ping: true }                              runtime check
 //
 // Every board / artifact / integration-listing call runs with the person's
@@ -549,7 +549,7 @@ Deno.serve(async (req: Request) => {
   }
 
   // The run's driver is its subject (dispatch.ts): an Element's work, a
-  // Strategy conversation, or a Copilot chat. A message may be posted to
+  // Portfolio conversation, or a Copilot chat. A message may be posted to
   // either conversation; a work run takes its words from its Element.
   const driver = driverForRun(run);
   // A chat run whose conversation was deleted keeps its record but has
@@ -932,7 +932,7 @@ async function execute(a: ExecArgs): Promise<void> {
   }
   const config = resolveAgentConfig(worker, domain, weight, run.transcript?.messages?.length ? run.model : null);
   const { agentName, model, instructions, domainInstructions } = config;
-  // The definition the work follows: the Element's own, else its Strategy's.
+  // The definition the work follows: the Element's own, else its Portfolio's.
   // A disabled harness in the way is skipped, and the run says so.
   const loadedDefinition = await loadDefinition(userDb, run.element_id);
   // A rehearsal run tries the definition its transcript carries — not a
@@ -944,7 +944,7 @@ async function execute(a: ExecArgs): Promise<void> {
   if (loadedDefinition.skippedDisabled.length) {
     await addStep(admin, run.id, "status", `無効化されているハーネス「${loadedDefinition.skippedDisabled.join("」「")}」は使わずに進めます`);
   }
-  // A Strategy's definition is direction for all its Elements; the output
+  // A Portfolio's definition is direction for all its Elements; the output
   // shape and the loop are enforced only for an Element's own definition.
   const parsedAll: ParsedDefinition | null = definition ? parseDefinition(definition.body) : null;
   const parsed: ParsedDefinition | null = parsedAll && definition?.scope === "element" ? parsedAll : null;
@@ -1024,7 +1024,7 @@ async function execute(a: ExecArgs): Promise<void> {
   }
   await admin.from("agent_runs").update({ model, worker_id: workerId }).eq("id", run.id);
   const actor: BoardActor = { agent: `${agentName}（AI）`, userId: user.id };
-  // The Strategy the Element serves: its Tables are where the run keeps what it found.
+  // The Portfolio the Element serves: its Tables are where the run keeps what it found.
   const served = await strategyOfElement(userDb, run.element_id);
   const recordScope: RecordScope | null = served
     ? { strategyId: served.strategyId, domainId: served.domainId, elementId: run.element_id, runId: run.id, userId: user.id, agentName }
@@ -1316,7 +1316,7 @@ async function execute(a: ExecArgs): Promise<void> {
     if (missingNamed.length && !run.transcript) {
       await admin.from("element_comments").insert({
         element_id: run.element_id, author_id: user.id, author_kind: "ai_agent", author_name: agentName,
-        content: `**接続待ち** — 定義が使うコネクタ「${missingNamed.join("」「")}」がこの Space で未接続のため、その道具なしで実行しています。接続すると次回から使えます（Settings › Customize、または Strategy の会話から接続できます）。`,
+        content: `**接続待ち** — 定義が使うコネクタ「${missingNamed.join("」「")}」がこの Space で未接続のため、その道具なしで実行しています。接続すると次回から使えます（Settings › Customize、または Portfolio の会話から接続できます）。`,
       }).then(() => {}, () => {});
     }
   }
@@ -1517,7 +1517,7 @@ async function execute(a: ExecArgs): Promise<void> {
     // rather than for an approval.
     if (name === "ask_question") return "question";
     const base = baseKindOf(name);
-    // A catalog tool whose calls may wait for approval (a Strategy write) goes
+    // A catalog tool whose calls may wait for approval (a Portfolio write) goes
     // through the approval path; needsApproval decides each call.
     if (base === "board" && mayNeedApproval("element", name)) return "write";
     if (base) return base;
@@ -2376,7 +2376,7 @@ async function execute(a: ExecArgs): Promise<void> {
       }
     }
     if (call.name === "save_records" || call.name === "read_records") {
-      if (!recordScope) return { content: "この Element は Strategy に属していないので、表は使えません。", is_error: true };
+      if (!recordScope) return { content: "この Element は Portfolio に属していないので、表は使えません。", is_error: true };
       try {
         if (call.name === "read_records") {
           const text = await readRecords(userDb, admin, recordScope, input);
@@ -2484,7 +2484,7 @@ async function execute(a: ExecArgs): Promise<void> {
    * The escalation a settled failure fires (B13 §6.4) — once, at the
    * moment the settle finalizes, never while a compensation batch
    * still rests undecided (the run is not yet "failed" to report).
-   * owner: every Space owner is told; strategy: the Strategy's
+   * owner: every Space owner is told; strategy: the Portfolio's
    * creator, falling back to the owners when they cannot be named —
    * and the fallback is said on the run (D4); inbox: no notification
    * at all — the heartbeat reads the run's failure_detail and raises
@@ -2513,7 +2513,7 @@ async function execute(a: ExecArgs): Promise<void> {
     if (!recipients.length && run.triggered_by) recipients = [run.triggered_by];
     if (fellBack) {
       await addStep(admin, run.id, "status", "エスカレーションの宛先を切り替えました",
-        "Strategy のオーナーを特定できなかったため、Space のオーナーに報告します。");
+        "Portfolio のオーナーを特定できなかったため、Space のオーナーに報告します。");
     }
     let elementTitle: string | null = null;
     if (run.element_id) {
@@ -2742,7 +2742,7 @@ async function execute(a: ExecArgs): Promise<void> {
         return await live(`表を読む: ${String(call.input.table ?? "")}`);
       case "save_records": {
         const problem = !recordScope
-          ? "この Element は Strategy に属していないので、表は使えません"
+          ? "この Element は Portfolio に属していないので、表は使えません"
           : typeof call.input.table !== "string" || !call.input.table
             || typeof call.input.key !== "string" || !call.input.key
             || !Array.isArray(call.input.records)
@@ -2851,7 +2851,7 @@ async function execute(a: ExecArgs): Promise<void> {
     }
     if (call.name === "save_records") {
       const problem = !recordScope
-        ? "この Element は Strategy に属していないので、表は使えません"
+        ? "この Element は Portfolio に属していないので、表は使えません"
         : typeof call.input.table !== "string" || !call.input.table
           || typeof call.input.key !== "string" || !call.input.key
           || !Array.isArray(call.input.records)
@@ -2932,7 +2932,7 @@ async function execute(a: ExecArgs): Promise<void> {
     return await executeCall(call);
   };
 
-  // The measures this run may report readings for: those of the Strategies
+  // The measures this run may report readings for: those of the Portfolios
   // its Element serves — the same set the verifier judges the finish
   // against. Loaded once: the task context lists them for the agent, and
   // finishRun gates the finish's proposals by them.
@@ -3012,7 +3012,7 @@ async function execute(a: ExecArgs): Promise<void> {
     const defText = definition && parsedAll
       ? definition.scope === "element"
         ? definitionPrompt(definition.name, effectiveBody, parsedAll)
-        : `# Strategy の定義「${definition.name}」（この Strategy 全体の方針。依頼した人が定めたもので、従う。成果物の型とループはこの Element には課されない）\n${effectiveBody.slice(0, 40_000)}`
+        : `# Portfolio の定義「${definition.name}」（この Portfolio 全体の方針。依頼した人が定めたもので、従う。成果物の型とループはこの Element には課されない）\n${effectiveBody.slice(0, 40_000)}`
       : null;
     const opening = defText ? `${task}\n\n${defText}` : task;
     const openingText = run.rehearsal ? `${opening}\n\n${REHEARSAL_TASK_NOTICE}`
@@ -3488,7 +3488,7 @@ async function execute(a: ExecArgs): Promise<void> {
     return { gaps };
   };
 
-  // The verifier reads the task, the Strategy's success conditions and this
+  // The verifier reads the task, the Portfolio's success conditions and this
   // run's outputs fresh, in its own context, on the run's model at low effort.
   // Any failure to answer lets the finish stand rather than trap the run.
   const verifyFinish = async (finish: FinishPayload) => {
@@ -4827,12 +4827,12 @@ async function execute(a: ExecArgs): Promise<void> {
 }
 
 /**
- * A conversation on a Strategy (conversation.ts): the person's message is
+ * A conversation on a Portfolio (conversation.ts): the person's message is
  * added to the run's transcript and the same loop answers it, with the
- * Strategy's tools. A plain answer is the agent's reply: the run waits for
+ * Portfolio's tools. A plain answer is the agent's reply: the run waits for
  * the person's next message ('awaiting_input'). Budget, slices and
  * cancellation work as for an Element's run; nothing here needs approval,
- * since the conversation writes only the Strategy's own record.
+ * since the conversation writes only the Portfolio's own record.
  */
 async function converse(a: ExecArgs, said: string): Promise<void> {
   stepBase.delete(a.run.id);
@@ -4859,7 +4859,7 @@ async function converse(a: ExecArgs, said: string): Promise<void> {
     if (said) state.messages.push({ role: "user", content: said });
   } else {
     const ctx = await loadConversationContext(userDb, run, strategyId, user.id);
-    // Memory (PR3): what past work taught, relevant to this Strategy
+    // Memory (PR3): what past work taught, relevant to this Portfolio
     // and what was just said — the opening carries it, and the bodies
     // count as uses. Funnelled through loadMemoryContext, as at every
     // entry, so retrieval switches off in one place.
@@ -6879,7 +6879,7 @@ async function chat(a: ExecArgs, said: string): Promise<void> {
         }
         if (r.connectionProposal) {
           // A proposal is recorded in the conversation's own medium — a
-          // connection_request step, the shape the Strategy conversation
+          // connection_request step, the shape the Portfolio conversation
           // writes — not as a generic action step.
           connectProposals.push(r.connectionProposal);
           stepLater("connection_request", "接続を提案しました",
@@ -7416,10 +7416,10 @@ function conversationStepDetail(input: Record<string, unknown>): string | null {
   return renderArgsSummary(input);
 }
 
-/** What a conversation starts from: the Strategy as recorded, and the Space's connections. */
+/** What a conversation starts from: the Portfolio as recorded, and the Space's connections. */
 async function loadConversationContext(userDb: SupabaseClient, run: Run, strategyId: string, userId: string): Promise<ConversationContext> {
   const r = await runStrategyTool(userDb, "getInitiative", { id: strategyId });
-  if (!r.ok) throw new Error(`Strategy を読めませんでした: ${r.error}`);
+  if (!r.ok) throw new Error(`Portfolio を読めませんでした: ${r.error}`);
   const d = r.data as { id: string; name: string; description: string | null; intents: { id: string; kind: string | null; title: string; status: string | null }[]; objects: { id: string; name: string }[]; childInitiativeIds: string[] };
   const [{ data: row }, { data: children }, { data: elements }, { data: integrations }, { data: allIntegrations }] = await Promise.all([
     userDb.from("strategies").select("created_by, definition_id").eq("id", strategyId).maybeSingle(),
@@ -7436,7 +7436,7 @@ async function loadConversationContext(userDb: SupabaseClient, run: Run, strateg
       ? userDb.from("integrations").select("name, preset, enabled, last_test").eq("activity_space_id", run.activity_space_id).in("kind", ["mcp", "http"])
       : Promise.resolve({ data: [] }),
   ]);
-  // The harness the Strategy is worked by: its own, else the Space's
+  // The harness the Portfolio is worked by: its own, else the Space's
   // default. A disabled one is inert — the chain falls through to the next
   // slot, and to no harness (Clayware's built-in conversation) at the end.
   const strategyDefId = (row as { definition_id?: string | null } | null)?.definition_id ?? null;
@@ -7468,7 +7468,7 @@ async function loadConversationContext(userDb: SupabaseClient, run: Run, strateg
       .in("status", [...DRAFT_OPEN_STATUSES]);
     connectorDrafts = openDraftsForNames(missingConnectors, (draftRows ?? []) as { id: string; name_key: string; status: string }[]);
   }
-  // B6: the activated constraints land here too — the Strategy's own
+  // B6: the activated constraints land here too — the Portfolio's own
   // as a section, and the conversation definition's as a block under
   // its body — through the same driver-context channel Memory uses,
   // never the cached system prompt.
@@ -7497,7 +7497,7 @@ async function finishRun(a: ExecArgs, run: Run, agentName: string, finish: Finis
   const { data: live } = await admin.from("agent_runs").select("status").eq("id", run.id).maybeSingle();
   if (live?.status !== "running") return false;
 
-  // Under a Strategy that lets its AI work go on ('auto'), work that passed
+  // Under a Portfolio that lets its AI work go on ('auto'), work that passed
   // the verifier is done and unblocks the next; otherwise it waits for review.
   const auto = run.mode !== "reply" && status !== "paused" && finish.outcome === "completed"
     && (await elementDelegation(userDb, run.element_id)) === "auto";
@@ -7521,7 +7521,7 @@ async function finishRun(a: ExecArgs, run: Run, agentName: string, finish: Finis
   }
 
   // ── The finish's proposed readings ──────────────────────────────────────
-  // Gated by the run's verdict and the Strategies' delegation
+  // Gated by the run's verdict and the Portfolios' delegation
   // (readingsGate.ts): only a checked pass ever lands — now, under 'auto';
   // held for the work's acceptance, under manual review. Everything else
   // stays on the run with the reason it did not land.
@@ -7649,7 +7649,7 @@ async function finishRun(a: ExecArgs, run: Run, agentName: string, finish: Finis
  * validated; at acceptance, the ones held for it). A failure marks the
  * proposal write-failed and steps the run; it never fails the run, never
  * blocks a close, and never falls back to the service role — bypassing
- * RLS to land a Strategy's success number is precisely what the gate
+ * RLS to land a Portfolio's success number is precisely what the gate
  * exists to prevent.
  */
 async function applyReadings(admin: SupabaseClient, runId: string, proposals: ProposedReading[], db: SupabaseClient, by: string): Promise<ProposedReading[]> {
@@ -7763,7 +7763,7 @@ async function constraintOfferForConversation(
 }
 
 /** The definition an Element follows: its own, else the first enabled of its
- *  Strategies'. A disabled definition is skipped as if its slot were empty;
+ *  Portfolios'. A disabled definition is skipped as if its slot were empty;
  *  the skipped names come back so the run can say it went on without them. */
 async function loadDefinition(userDb: SupabaseClient, elementId: string): Promise<{ definition: { id: string; name: string; body: string; scope: "element" | "strategy" } | null; skippedDisabled: string[] }> {
   const { data: el } = await userDb.from("elements").select("definition_id, object_id").eq("id", elementId).maybeSingle();
@@ -7794,7 +7794,7 @@ async function loadDefinition(userDb: SupabaseClient, elementId: string): Promis
   return { definition: { id, ...(d as { name: string; body: string }), scope: id === ownId ? "element" : "strategy" }, skippedDisabled };
 }
 
-/** One measure of a Strategy an Element serves, as the readings gate and
+/** One measure of a Portfolio an Element serves, as the readings gate and
  *  the task context need it. */
 interface BoundMeasureInfo extends BoundMeasure {
   strategyName: string;
@@ -7805,7 +7805,7 @@ interface BoundMeasureInfo extends BoundMeasure {
 }
 
 /** The measures a run on this Element may report readings for: those of
- *  the Strategies linked to its Object — the same set the verifier judges
+ *  the Portfolios linked to its Object — the same set the verifier judges
  *  the finish against. */
 async function loadBoundMeasures(userDb: SupabaseClient, elementId: string): Promise<BoundMeasureInfo[]> {
   const { data: el } = await userDb.from("elements").select("object_id").eq("id", elementId).maybeSingle();
@@ -7825,7 +7825,7 @@ async function loadBoundMeasures(userDb: SupabaseClient, elementId: string): Pro
     }));
 }
 
-/** The delegation of the Strategies an Element's Object serves. */
+/** The delegation of the Portfolios an Element's Object serves. */
 async function elementDelegation(userDb: SupabaseClient, elementId: string): Promise<"manual" | "auto"> {
   const { data: el } = await userDb.from("elements").select("object_id").eq("id", elementId).maybeSingle();
   if (!el?.object_id) return "manual";

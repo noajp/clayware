@@ -178,7 +178,7 @@ describe('flattenCreated', () => {
         name: 'createElements', result: { ok: true, rows: 1 },
         created: [
           { kind: 'element', id: 'e1', title: 'A（再掲）', status: 'done' },
-          { kind: 'strategy', id: 'e1', title: '同 id の Strategy' },
+          { kind: 'strategy', id: 'e1', title: '同 id の Portfolio' },
         ],
       },
     ];
@@ -186,7 +186,7 @@ describe('flattenCreated', () => {
       { kind: 'object', id: 'o1', title: '請求対応' },
       { kind: 'element', id: 'e1', title: 'A', status: 'todo', objectId: 'o1' },
       { kind: 'element', id: 'e2', title: 'B', status: 'todo', objectId: 'o1' },
-      { kind: 'strategy', id: 'e1', title: '同 id の Strategy' },
+      { kind: 'strategy', id: 'e1', title: '同 id の Portfolio' },
     ]);
   });
 

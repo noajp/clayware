@@ -84,7 +84,7 @@ describe("長い文書は、章ごとに中扉を立てて組む", () => {
   });
 });
 
-const real = `${process.env.HOME}/Documents/2025-National-Security-Strategy.pdf`;
+const real = `${process.env.HOME}/Documents/2025-National-Security-Portfolio.pdf`;
 describe.skipIf(!fs.existsSync(real))("実物の PDF（手元にあるときだけ）", () => {
   it("章と地域を読み取り、20枚前後に組む", async () => {
     const { pdfToText } = await import("@/ActivitySpace/artifacts/slides/kata/model/pdf");

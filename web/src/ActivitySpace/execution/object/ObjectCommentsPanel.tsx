@@ -17,7 +17,7 @@ import { detectMentionQuery, insertMentionText, mentionedUserIds, rankMentionCan
 import { getCachedSendCommentShortcut, getCachedDisplayNames, getCachedConvertEmoticons, formatDisplayName, convertEmoticons, usePreference } from '@/Function/settings/preferencesStore';
 
 // =============================================================
-// An Object's thread — its Updates. The same thread a Strategy keeps,
+// An Object's thread — its Updates. The same thread a Portfolio keeps,
 // on an Object: people and agents leave what changed and what they ask,
 // and @naming someone reaches them. A comment is its author's to delete.
 // =============================================================

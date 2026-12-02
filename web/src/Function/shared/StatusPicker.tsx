@@ -16,7 +16,7 @@ import { useI18n } from '@/Function/i18n/I18nProvider';
 import { notifyError } from '@/Function/shared/toastStore';
 
 // An Element's status picker — opens from the progress ○ mark. The list is
-// StatusMenu, the same an Object and a Strategy use; the Element's In
+// StatusMenu, the same an Object and a Portfolio use; the Element's In
 // Progress row also exposes a 0–100 number field that writes directly to
 // elements.progress; reaching 100% flips the element to Done.
 

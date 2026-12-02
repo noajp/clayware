@@ -1,5 +1,5 @@
 // A request for the Planner, made from somewhere other than the Execution
-// tab (the Strategy's conversation): the guidance to plan with. The Execution
+// tab (the Portfolio's conversation): the guidance to plan with. The Execution
 // tab may not be on screen yet when it is made, so it is held until that
 // tab's Planner takes it.
 
@@ -8,7 +8,7 @@ type Listener = (guidance: string) => void;
 const pending = new Map<string, string>();
 const listeners = new Map<string, Listener>();
 
-/** Asks the Planner of this Strategy to draft a plan with this guidance. */
+/** Asks the Planner of this Portfolio to draft a plan with this guidance. */
 export function requestPlan(strategyId: string, guidance: string): void {
   const listener = listeners.get(strategyId);
   if (listener) listener(guidance);

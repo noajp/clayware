@@ -1,11 +1,11 @@
-// What happens after an AI finishes an Element under a Strategy that lets its
+// What happens after an AI finishes an Element under a Portfolio that lets its
 // AI work go on its own (delegation 'auto'): which Elements start next. Pure:
 // index.ts reads the rows, this file decides.
 
 export type Delegation = "manual" | "auto";
 
 /** Pure. The delegation that applies to an Element: 'auto' only when every
- *  Strategy it serves allows it — one Strategy asking for review wins. */
+ *  Portfolio it serves allows it — one Portfolio asking for review wins. */
 export function delegationOf(strategies: { delegation: string | null }[]): Delegation {
   if (strategies.length === 0) return "manual";
   return strategies.every((s) => s.delegation === "auto") ? "auto" : "manual";

@@ -3,7 +3,7 @@ import { errorMessage, type ToolDef, type ToolResult } from "./boardTools.ts";
 import { OFFICE_MIME, sheetsText, slidesText, writeDocx, writePptx, writeXlsx, type CellValue, type OfficeFormat, type SheetInput, type SlideInput } from "./officeFiles.ts";
 
 // Files as the AI's workspace: the files attached to an Element, an Object, a
-// Strategy or an Artifacts folder, and the outputs runs saved as files. Any
+// Portfolio or an Artifacts folder, and the outputs runs saved as files. Any
 // entry can list, read and write them. Everything runs with the caller's JWT,
 // so attachments' RLS and the bucket's policies decide what is seen and
 // written, exactly as for a person in the app. A file written again under the
@@ -37,7 +37,7 @@ const OWNER_SCHEMA = {
 export const FILE_TOOLS: ToolDef[] = [
   {
     name: "listFiles",
-    description: "ファイルの一覧（最新版だけ）。ownerKind と ownerId で、Element・Object・Strategy・Artifacts のフォルダに付いたものを返す。query だけを渡すと、見られるファイルを名前で探す（中身は見ない。中身や付いているもので探すときは searchFiles）。",
+    description: "ファイルの一覧（最新版だけ）。ownerKind と ownerId で、Element・Object・Portfolio・Artifacts のフォルダに付いたものを返す。query だけを渡すと、見られるファイルを名前で探す（中身は見ない。中身や付いているもので探すときは searchFiles）。",
     input_schema: {
       type: "object",
       properties: { ...OWNER_SCHEMA, query: { type: "string", description: "ファイル名の一部" } },
@@ -46,7 +46,7 @@ export const FILE_TOOLS: ToolDef[] = [
   },
   {
     name: "searchFiles",
-    description: "ファイルを見つける。名前だけでなく、取り出した中身の言葉や、付いているもの（Element・Object・Strategy など）の名前でも探せる。今いる Space が対象（文脈に Space が無いときは、参加している Space 全部）。結果には、ファイルが何に付いているかも付く。中身で探せるのは、文字が取り出されているファイルだけ。",
+    description: "ファイルを見つける。名前だけでなく、取り出した中身の言葉や、付いているもの（Element・Object・Portfolio など）の名前でも探せる。今いる Space が対象（文脈に Space が無いときは、参加している Space 全部）。結果には、ファイルが何に付いているかも付く。中身で探せるのは、文字が取り出されているファイルだけ。",
     input_schema: {
       type: "object",
       properties: {
@@ -69,7 +69,7 @@ export const FILE_TOOLS: ToolDef[] = [
   },
   {
     name: "createDocument",
-    description: "Word（.docx）・PowerPoint（.pptx）・Excel（.xlsx）のファイルを作り、Element・Object・Strategy・Artifacts のフォルダに置く。同じ名前のファイルがあれば、その新しい版になる。人がダウンロードして開ける本物のファイルになる。name の拡張子で形式が決まり、形式ごとに中身を渡す: .docx は markdown（見出し・段落・箇条書き・番号付き・表・引用・コード・リンク・太字）、.pptx は slides（1 枚ずつ title と、bullets・body・table のどれか。bullets は先頭の空白 2 つで 1 段下げる。notes は話者ノート）と、表紙にする cover、.xlsx は sheets（シートごとに name・columns（見出し行）・rows。数値は数値のまま、yyyy-mm-dd は日付、= で始まる文字列は数式）。",
+    description: "Word（.docx）・PowerPoint（.pptx）・Excel（.xlsx）のファイルを作り、Element・Object・Portfolio・Artifacts のフォルダに置く。同じ名前のファイルがあれば、その新しい版になる。人がダウンロードして開ける本物のファイルになる。name の拡張子で形式が決まり、形式ごとに中身を渡す: .docx は markdown（見出し・段落・箇条書き・番号付き・表・引用・コード・リンク・太字）、.pptx は slides（1 枚ずつ title と、bullets・body・table のどれか。bullets は先頭の空白 2 つで 1 段下げる。notes は話者ノート）と、表紙にする cover、.xlsx は sheets（シートごとに name・columns（見出し行）・rows。数値は数値のまま、yyyy-mm-dd は日付、= で始まる文字列は数式）。",
     input_schema: {
       type: "object",
       properties: {
@@ -119,7 +119,7 @@ export const FILE_TOOLS: ToolDef[] = [
   },
   {
     name: "writeFile",
-    description: "テキストのファイルを Element・Object・Strategy・Artifacts のフォルダに置く。同じ名前のファイルがあれば、その新しい版になる。name には拡張子を付ける（.md / .txt / .csv / .json / .html）。",
+    description: "テキストのファイルを Element・Object・Portfolio・Artifacts のフォルダに置く。同じ名前のファイルがあれば、その新しい版になる。name には拡張子を付ける（.md / .txt / .csv / .json / .html）。",
     input_schema: {
       type: "object",
       properties: { ...OWNER_SCHEMA, name: { type: "string" }, content: { type: "string" } },

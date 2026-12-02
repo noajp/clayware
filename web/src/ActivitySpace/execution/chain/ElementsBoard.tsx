@@ -19,24 +19,23 @@ import {
 } from '@/ActivitySpace/strategy/initiative/mission/missionModel';
 
 // An Object's Board: its Elements in their Status columns — the same
-// chain a Strategy draws while the Planner's draft is open, the same
-// cards, the same fleet readings — with no Strategy around them. What a Strategy
-// adds and a Domain has no meaning for is left out, not faked: there are
+// chain a Portfolio draws while the Planner's draft is open, the same
+// cards, the same fleet readings — with no Portfolio around them. What a Portfolio
+// adds and an Object has no meaning for is left out, not faked: there are
 // no measures to serve and no cost to total, and the cards' serves lines
 // stay empty.
 //
-// A drop takes the Strategy chain's path — write the Status, let
+// A drop takes the Portfolio chain's path — write the Status, let
 // acceptance land when the work closes (advanceFromElement on done /
 // cancelled), refetch — so a drag here and a drag there can never
 // diverge, and a failed move says so instead of snapping back silently.
 
-export function DomainChain({ elements, objects, domainId, canEdit, onRefresh, onOpenElement, nameObjects = true }: {
-  /** The Domain's Elements — its Objects' and its own root Elements. */
+export function ElementsBoard({ elements, objects, domainId, canEdit, onRefresh, onOpenElement, nameObjects = true }: {
   elements: ElementWithDetails[];
-  /** The Domain's Objects, for the cards that name theirs and the "+". */
+  /** The Objects the cards name and the "+" files in. */
   objects: { id: string; name: string; icon?: string | null; color?: string | null }[];
   domainId: string | null;
-  /** A Domain viewer reads; the drops and adds would only be refused. */
+  /** A viewer reads; the drops and adds would only be refused. */
   canEdit: boolean;
   onRefresh?: () => void;
   /** Open an Element's detail (the drilldown this tab borrows). */
@@ -69,7 +68,7 @@ export function DomainChain({ elements, objects, domainId, canEdit, onRefresh, o
   const refetch = () => { chainRows.refetch(); onRefresh?.(); };
 
   // The fleet readings, flat: no Objects group the cards here — the
-  // columns do — but each card is built by the same core the Strategy's
+  // columns do — but each card is built by the same core the Portfolio's
   // buildFleet uses, from the same context over the Domain's Elements.
   const cards = useMemo(() => {
     const ctx = fleetCardContext({ elements: rows, measures: [], bindings: [], edges, runs });

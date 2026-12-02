@@ -3,9 +3,8 @@
 import { createContext, useCallback, useContext, useMemo, useRef, type ReactNode } from 'react';
 
 type CreateKind = 'object' | 'table' | 'notebook' | 'vision';
-/** Where a new Object is made from: the Domain to preset, and the Strategy
- *  it goes under (a Strategy's Board). */
-export interface CreateObjectContext { domainId?: string | null; strategy?: { id: string; name: string } | null }
+/** Where a new Object is made from: the Portfolio it goes under (its Board). */
+export interface CreateObjectContext { strategy?: { id: string; name: string } | null }
 interface WorkspaceActions {
   openCreate: (kind: CreateKind, context?: CreateObjectContext) => void;
   subscribeTableCreate: (open: () => void) => () => void;

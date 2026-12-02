@@ -5,7 +5,7 @@ const mod = await import(new URL('../../supabase/functions/_shared/notificationE
 const ID = '0b9a7c1e-1234-4abc-8def-0123456789ab';
 
 describe('parseDeepLink', () => {
-  it('reads an Element, Object or Strategy by id', () => {
+  it('reads an Element, Object or Portfolio by id', () => {
     expect(parseDeepLink(`?element=${ID}`)).toEqual({ kind: 'element', id: ID });
     expect(parseDeepLink(`?object=${ID.toUpperCase()}`)).toEqual({ kind: 'object', id: ID });
     expect(parseDeepLink(`?strategy=${ID}`)).toEqual({ kind: 'strategy', id: ID });
@@ -42,7 +42,7 @@ describe('deepLinkScreen', () => {
       .toEqual({ view: 'domain-elements', nav: { elementId: ID, objectId: null } });
   });
 
-  it('opens an Object as its page and a Strategy in Strategy', () => {
+  it('opens an Object as its page and a Portfolio in Portfolio', () => {
     expect(deepLinkScreen({ kind: 'object', id: ID }, { objectId: ID, domainId: 'd' })).toEqual({ view: 'objects', nav: { objectId: ID, objectDomainId: 'd' } });
     expect(deepLinkScreen({ kind: 'strategy', id: ID }, {})).toEqual({ view: 'strategy', nav: { strategyId: ID } });
   });

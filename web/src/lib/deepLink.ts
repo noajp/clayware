@@ -43,7 +43,7 @@ export interface DeepLinkTarget {
 }
 
 /** The screen for a found thing: an Element opens over its Domain's
- *  Elements (as from ⌘K), an Object as its page, a Strategy in Strategy. */
+ *  Elements (as from ⌘K), an Object as its page, a Portfolio in Portfolio. */
 export function deepLinkScreen(
   link: Exclude<DeepLink, { kind: 'inbox' }>,
   found: { objectId?: string | null; domainId?: string | null },

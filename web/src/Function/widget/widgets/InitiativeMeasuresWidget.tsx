@@ -3,7 +3,7 @@
 import { InitiativeMeasures } from '@/ActivitySpace/strategy/initiative/InitiativeMeasures';
 import { useInitiativeIntentContext } from '@/ActivitySpace/strategy/initiative/InitiativeIntent';
 
-/** Measures — the conditions this Strategy is held to, and whether they are
+/** Measures — the conditions this Portfolio is held to, and whether they are
  *  being met. Reads through the surface's shared Intent context; see
  *  InitiativeIntent.tsx for why the read cannot be per-widget. */
 export function InitiativeMeasuresWidget() {

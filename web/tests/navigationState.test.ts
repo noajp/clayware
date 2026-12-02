@@ -9,9 +9,12 @@ describe('An Element opened from ⌘K', () => {
     expect(opened).toMatchObject({ elementId: 'el', objectId: 'obj', objectDomainId: 'other-domain' });
     expect(navigationAfterDomainChange(opened, 'other-domain')).toBe(opened);
   });
-  it('stays open on the Domain Elements view and is forgotten on any other', () => {
+  it('stays open on its own screen and is forgotten on any other', () => {
     expect(navigationForView(opened, 'domain-elements')).toBe(opened);
     expect(navigationForView(opened, 'note')).toMatchObject({ elementId: null, elementReturn: null, objectId: 'obj' });
+    // Settings and the Clay screen come back to it.
+    expect(navigationForView(opened, 'settings')).toBe(opened);
+    expect(navigationForView(opened, 'ai')).toBe(opened);
     const plain = { objectId: null };
     expect(navigationForView(plain, 'note')).toBe(plain);
   });

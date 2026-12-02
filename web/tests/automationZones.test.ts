@@ -219,11 +219,11 @@ describe('outputBlocksOf', () => {
       .toEqual([{ kind: 'target', objectId: 'obj-claims', objectName: '集計先' }]);
   });
 
-  it('groups sends and file writes by step, and marks a Strategy change as gated', () => {
+  it('groups sends and file writes by step, and marks a Portfolio change as gated', () => {
     const blocks = outputBlocksOf(row(), null, [
       'gmail_send で担当者に送る',
       'writeFile で報告書を保存する',
-      'updateInitiative で Strategy を更新する',
+      'updateInitiative で Portfolio を更新する',
     ], null);
     const effects = blocks.filter((b) => b.kind !== 'target' && b.kind !== 'artifact');
     expect(effects.map((b) => [b.kind, b.gated])).toEqual([['sends', false], ['files', false], ['strategy', true]]);

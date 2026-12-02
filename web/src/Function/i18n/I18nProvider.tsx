@@ -82,7 +82,7 @@ export function I18nProvider({ children }: { children: React.ReactNode }) {
     document.documentElement.lang = locale;
   }, [locale]);
 
-  // The Space's names for Strategy, Object and Element go into the message
+  // The Space's names for Portfolio, Object and Element go into the message
   // text before its values (spaceNouns.ts): a name someone typed stays as typed.
   const nouns = useSyncExternalStore(subscribeNounTable, getNounTable, () => null);
   const tBuiltIn = useCallback<Translate>((message, values) => {

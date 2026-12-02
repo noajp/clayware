@@ -6,7 +6,7 @@ import type { Status } from '@/Function/shared/workStatus';
 import { useI18n } from '@/Function/i18n/I18nProvider';
 import type { ElementStatus } from '@/types/database';
 
-// A status as a mark — the same for an Element, an Object and a Strategy. A
+// A status as a mark — the same for an Element, an Object and a Portfolio. A
 // status with an icon the Space chose shows that icon in its colour; every
 // other — a stage's own, or one the Space added and left without an icon —
 // is drawn by its stage's designed mark, with the progress pie for In

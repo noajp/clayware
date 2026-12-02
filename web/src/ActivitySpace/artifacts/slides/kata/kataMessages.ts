@@ -441,6 +441,7 @@ const KATA_MESSAGES: Record<string, Row> = {
   "Sans": ["ゴシック", "고딕", "Sans", "Sans"],
   "Grotesk": ["グロテスク", "그로테스크", "Grotesk", "Grotesk"],
   "Forest": ["フォレスト", "포레스트", "Forêt", "Bosque"],
+  "Strategy": ["戦略", "전략", "Stratégie", "Estrategia"],
   "Formal": ["硬め", "격식", "Formel", "Formal"],
   "Lime Noir": ["ライム・ノワール", "라임 누아르", "Lime Noir", "Lime Noir"],
   "Pitch": ["ピッチ", "피치", "Pitch", "Pitch"],

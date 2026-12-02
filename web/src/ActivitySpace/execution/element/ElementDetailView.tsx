@@ -47,7 +47,6 @@ import {
   notifyAboutElement,
   useAgentRun,
   useDomains,
-  addDomainElementType,
   fetchObjectLabels,
   setDomainLabelColor,
   toggleReaction,
@@ -91,6 +90,8 @@ import { DetailPage, PageSection, PageTitleField } from '@/Function/shared/PageH
 import { ArtifactsSection } from '@/ActivitySpace/strategy/ArtifactsSection';
 import { SectionMenuItems } from '@/Function/shared/sectionVisibility';
 import { DescriptionEditor } from '@/Function/shared/DescriptionEditor';
+import { useObjects } from '@/hooks/useSupabase';
+import { useSpaceTypes } from '@/hooks/useSpaceTypes';
 import { useI18n } from '@/Function/i18n/I18nProvider';
 import { StatusPicker } from '@/Function/shared/StatusPicker';
 import { CodeChangesSection } from '@/ActivitySpace/execution/codeChanges/CodeChangesSection';
@@ -122,20 +123,16 @@ interface ElementDetailViewProps {
   element: ElementWithDetails;
   objectName?: string;
   objectPath?: { id: string; name: string }[];
-  /** Active Domain name — top segment in the breadcrumb. */
-  domainName?: string | null;
   onBack: () => void;
   onRefresh?: () => void;
-  /** Where the breadcrumb's root segment goes — required even when
-   *  `domainName` is null, because that's exactly when the root segment
-   *  becomes this Element's only way back to where it was opened from
-   *  (see the breadcrumb render below). */
+  /** Where the path's first mark goes: back to where this Element was
+   *  opened from. */
   onNavigateRoot: () => void;
   onNavigateObject?: (objectId: string) => void;
-  /** Open a Strategy on the Strategy surface — the return leg of the round
+  /** Open a Portfolio on the Portfolio surface — the return leg of the round
    *  trip, taken from the Why this exists widget. Optional because
-   *  some hosts (Inbox, My Elements) have no Strategy surface to hand off to;
-   *  the widget then names the Strategy without a link. */
+   *  some hosts (Inbox, My Elements) have no Portfolio surface to hand off to;
+   *  the widget then names the Portfolio without a link. */
   onOpenStrategy?: (strategyId: string) => void;
   /** Opened from a notification about one comment — see ElementCommentsPanel. */
   focusCommentId?: string | null;
@@ -173,7 +170,7 @@ function ElementDetailRoute(props: ElementDetailViewProps) {
   </div>;
   const element = relatedId ? related.data! : props.element;
   return <ElementDetailBody {...props} key={element.id} element={element}
-    objectPath={relatedId ? undefined : props.objectPath} domainName={relatedId ? undefined : props.domainName}
+    objectPath={relatedId ? undefined : props.objectPath}
     focusCommentId={relatedId ? undefined : props.focusCommentId}
     onBack={relatedId ? back : props.onBack}
     onOpenElement={props.onOpenElement ?? (id => setTrail(current => [...current, id]))}
@@ -208,7 +205,6 @@ function ElementDetailBody({
   element,
   layout = 'full',
   objectPath,
-  domainName,
   onBack,
   onRefresh,
   onNavigateRoot,
@@ -289,13 +285,11 @@ function ElementDetailBody({
   // Which list the panel was opened from doesn't matter. Cached per Element.
   const { customColumns, reload: reloadCustomColumns } = useElementCustomColumns(element.id, element.object_id);
 
-  // Domain-shared Element types — the option list for the required `type`.
-  const { data: domains, refetch: refetchDomains } = useDomains();
+  // The Space's Element types — the option list for the required `type`.
+  const { data: explorer } = useObjects(null);
+  const { elementTypes, addElementType } = useSpaceTypes(explorer.objects.find((o) => o.id === element.object_id)?.domain_id);
+  const { data: domains } = useDomains();
   const [domainId] = useState<string | null>(() => getActiveDomainId());
-  const elementTypes = useMemo(
-    () => domains.find((d) => d.id === domainId)?.element_types ?? [],
-    [domains, domainId],
-  );
   // Feed the Domain's Label colour catalogue into the shared store so chips +
   // pickers render the picked colours.
   useEffect(() => {
@@ -311,10 +305,8 @@ function ElementDetailBody({
   };
 
   const handleCreateType = async (name: string) => {
-    if (!domainId) return;
     try {
-      await addDomainElementType(domainId, name);
-      await refetchDomains();
+      await addElementType(name);
     } catch (e) { noticeElementSaveFailed(e); }
   };
 
@@ -646,14 +638,11 @@ function ElementDetailBody({
 
   return (
     <div ref={rootRef} className="flex-1 flex flex-col overflow-hidden bg-card">
-      {/* The path from the top — Domain › Object › this Element — with its
-          "⋯" (duplicate / move / multi-home / delete) and follow star. Without a
-          Domain (Inbox, My Elements) the root is a back-chevron, so there
-          is always a way back to where this Element was opened from. */}
+      {/* The way back to where this Element was opened from, then its Object
+          and itself, with its "⋯" (duplicate / move / multi-home / delete)
+          and follow star. */}
       <IslandHeader crumbs={[
-        domainName
-          ? { id: 'domain', label: domainName, onClick: onNavigateRoot }
-          : { id: 'back', label: <ChevronLeft size={13} />, title: t('Back'), onClick: onNavigateRoot },
+        { id: 'back', label: <ChevronLeft size={13} />, title: t('Back'), onClick: onNavigateRoot },
         ...(objectPath ?? []).map((seg) => ({ id: seg.id, label: seg.name, onClick: onNavigateObject ? () => onNavigateObject(seg.id) : undefined })),
         { id: element.id, label: element.title },
       ]}
@@ -703,8 +692,8 @@ function ElementDetailBody({
             quiet heading. Rows hover-highlight and open inline pickers. */}
         <DetailPage reader={layout === 'reader'} rail={<>
             {/* What this Element is standing on — the decisions and
-                assumptions the Strategy bound to it. Above Properties for the
-                same reason Strategy intent sits above them on an Object: why
+                assumptions the Portfolio bound to it. Above Properties for the
+                same reason Portfolio intent sits above them on an Object: why
                 it exists comes before who owns it. */}
             {/* With nothing on the rail it takes no room, so Properties starts
                 level with the title. */}

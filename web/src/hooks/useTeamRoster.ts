@@ -118,7 +118,7 @@ export function useTeamRoster() {
       const fresh = await fetchTeamRoster(spaceId!, new AbortController().signal);
       assertContext();
       const target = buildTeamRoster(fresh, userId!).find((row) => row.worker.id === workerId);
-      if (!target?.canManage) throw new Error('Only this Worker or an owner of their Space or Domain can change capacity.');
+      if (!target?.canManage) throw new Error('Only this Worker or an owner of their Space can change capacity.');
       const saved = await updateWorker(workerId, { capacity_hours_per_day: hours });
       assertContext();
       await queryClient.cancelQueries({ queryKey });

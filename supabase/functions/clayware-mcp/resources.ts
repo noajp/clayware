@@ -8,8 +8,8 @@ import type { ToolHost } from "./protocol.ts";
 
 export const RESOURCE_TEMPLATES = [
   { uriTemplate: "clayware://element/{id}", name: "element", title: "Element", description: "An Element with its description, Sub-elements, assignees and recent comments (id: UUID or display_id)", mimeType: "application/json" },
-  { uriTemplate: "clayware://object/{id}", name: "object", title: "Object", description: "An Object with its description, span, Lead, linked Strategies and Element counts", mimeType: "application/json" },
-  { uriTemplate: "clayware://strategy/{id}", name: "strategy", title: "Strategy", description: "A Strategy's purpose, success conditions, premises and decisions, and the Objects that execute it", mimeType: "application/json" },
+  { uriTemplate: "clayware://object/{id}", name: "object", title: "Object", description: "An Object with its description, span, Lead, linked Portfolios and Element counts", mimeType: "application/json" },
+  { uriTemplate: "clayware://strategy/{id}", name: "strategy", title: "Portfolio", description: "A Portfolio's purpose, success conditions, premises and decisions, and the Objects that execute it", mimeType: "application/json" },
   { uriTemplate: "clayware://note/{id}", name: "note", title: "Note", description: "A Note page as Markdown, or a Notebook / Section with what it holds", mimeType: "text/markdown" },
   { uriTemplate: "clayware://file/{id}", name: "file", title: "File", description: "A file's text, or the picture itself for an image", mimeType: "application/octet-stream" },
 ] as const;

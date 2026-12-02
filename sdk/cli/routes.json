@@ -29,7 +29,7 @@
       "method": "GET",
       "path": "/objects/{id}",
       "idArg": "id",
-      "summary": "One Object with its description, span, Lead, linked Strategies and Element counts by status",
+      "summary": "One Object with its description, span, Lead, linked Portfolios and Element counts by status",
       "area": "execution",
       "required": [
         "id"
@@ -204,7 +204,7 @@
           "items": {
             "type": "string"
           },
-          "description": "この Element が何のためにあるか：根拠にする Strategy の成功条件・前提・意思決定の intent id（getInitiative で読んだもの）。Strategy が変わったとき、影響を受ける Element を見つけるのに使う"
+          "description": "この Element が何のためにあるか：根拠にする Portfolio の成功条件・前提・意思決定の intent id（getInitiative で読んだもの）。Portfolio が変わったとき、影響を受ける Element を見つけるのに使う"
         }
       }
     },
@@ -755,7 +755,7 @@
       "tool": "search",
       "method": "GET",
       "path": "/search/all",
-      "summary": "Search Elements, Objects, Strategies and Notes at once",
+      "summary": "Search Elements, Objects, Portfolios and Notes at once",
       "area": "execution",
       "required": [
         "query"
@@ -1055,7 +1055,7 @@
       "params": {
         "parentId": {
           "type": "string",
-          "description": "親 Initiative の UUID（Sub Strategy を作るとき）"
+          "description": "親 Initiative の UUID（Sub Portfolio を作るとき）"
         },
         "spaceId": {
           "type": "string",

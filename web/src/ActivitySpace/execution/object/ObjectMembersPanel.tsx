@@ -102,7 +102,7 @@ export function ObjectMembersPanel({ objectId, domainId }: ObjectMembersPanelPro
               {t('Members ({n})', { n: members.length })}
             </h2>
             <p className="text-[12px] text-muted-foreground">
-              {t('People with access to this Object. Pulled from the Domain’s members.')}
+              {t('People with access to this Object.')}
             </p>
           </div>
           {managesObject && (
@@ -175,7 +175,7 @@ export function ObjectMembersPanel({ objectId, domainId }: ObjectMembersPanelPro
               <div className="mt-2 max-h-[320px] overflow-y-auto divide-y divide-border/40">
                 {candidates.length === 0 ? (
                   <div className="p-6 text-center text-xs text-muted-foreground">
-                    {t('Every Domain member is already in this Object or invited to it.')}
+                    {t('Everyone is already in this Object or invited to it.')}
                   </div>
                 ) : (
                   candidates.map((c) => (

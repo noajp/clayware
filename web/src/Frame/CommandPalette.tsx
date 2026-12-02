@@ -5,7 +5,7 @@ import { useWorkspaceActions } from '@/Frame/WorkspaceActionsContext';
 import type React from 'react';
 import { useEffect, useState, useRef } from 'react';
 import { ArrowLeft, ArrowRight, FileText, Inbox, ListTodo, Plus, Settings } from '@/ui/icons';
-import { DomainIcon, ObjectIcon, ElementIcon, FilesIcon } from '@/Function/shared/conceptIcons';
+import { ObjectIcon, ElementIcon, FilesIcon } from '@/Function/shared/conceptIcons';
 import { NavStrategyIcon, NavStrategyModeIcon } from '@/Frame/sidebar/NavIcons';
 import { MODE_META, TOOL_MODES } from '@/Frame/railApps';
 import {
@@ -67,10 +67,6 @@ const NAV_COMMANDS: NavCommand[] = [
   { id: 'calendar', label: 'Open Calendar', icon: MODE_META.calendar.icon, view: 'calendar' },
   { id: 'inbox',        label: 'Open Inbox',         icon: Inbox,    view: 'inbox' },
   { id: 'vision',       label: 'Visions',            icon: NavStrategyModeIcon, view: 'vision' },
-  { id: 'portfolios',   label: 'Portfolios',         icon: NavStrategyIcon, view: 'strategy', nav: { strategyId: null } },
-  { id: 'objects',     label: 'Objects',            icon: ObjectIcon, view: 'objects' },
-  { id: 'domain-elements',      label: 'Elements',   icon: ListTodo, view: 'domain-elements' },
-  { id: 'domains',      label: 'Domains',            icon: DomainIcon, view: 'domains' },
   ...TOOL_MODES.map(mode => ({
     id: mode, label: `Open ${MODE_META[mode].label}`, icon: MODE_META[mode].icon, view: MODE_META[mode].defaultView,
   })),
@@ -159,16 +155,10 @@ export function CommandPalette({ returnTo, onNavigate, onViewChange, onOpenItem,
     }
   };
 
-  // "New Portfolio" is the one Create command that can't reach an existing
-  // open hook: StrategyShell.tsx owns Strategy creation entirely internally
-  // (a local `newOpen` state + an unexported dialog, no prop/callback/event
-  // to trigger it from outside), and that file is out of scope for this
-  // change. Landing on the Strategy list is the closest reachable
-  // approximation — "+ Add Strategy" is one click away there — rather than
-  // reaching into StrategyShell to add an opener.
   const handleCreateCommand = (id: CreateCommandId) => {
     if (id === 'create-strategy') {
-      handleNav('strategy', { strategyId: null, strategyCreate: true });
+      onNavigate({ strategyCreate: true });
+      close();
       return;
     }
     close();

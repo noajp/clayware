@@ -818,7 +818,7 @@ interface SourceRunRow {
 
 /** The definition a run ran under, resolved the driver's own way
  *  (loadDefinition's path, shared rule): the Element's own
- *  definition first, then the definitions of the Strategies serving
+ *  definition first, then the definitions of the Portfolios serving
  *  its Object. A run that ran under the Space default — or under a
  *  transcript-carried draft — has no row to attach a test to. */
 async function resolveRunDefinition(

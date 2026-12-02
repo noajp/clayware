@@ -15,20 +15,20 @@ import { useInitiativeIntentContext } from './InitiativeIntent';
 import { buildGapReport, isCheckStale, standingOf, type BrokenCause } from './gapModel';
 import { StrategyRangeMap, type RangeElement, type RangeObject } from './StrategyRangeMap';
 
-// The Gap section at the top of a Strategy's Evaluation tab: where the work
-// under the Strategy has drifted from what the Strategy says.
+// The Gap section at the top of a Portfolio's Evaluation tab: where the work
+// under the Portfolio has drifted from what the Portfolio says.
 //
 // Two readings, kept apart so a person always knows which is which:
 //   - the links (gapModel) — always shown, no AI: work standing on a reversed
 //     decision or a rejected hypothesis, conditions nobody is working on, and
 //     work with no reason written;
 //   - Clay's reading (strategy-gap) — only when a person asks; a record
-//     with its time, marked stale once the Strategy has changed since.
+//     with its time, marked stale once the Portfolio has changed since.
 // "Found nothing" and "could not check" never look the same.
 
 const KIND_ORDER: GapFindingKind[] = ['off_course', 'obsolete', 'unclear'];
 const KIND_LABEL: Record<GapFindingKind, string> = {
-  off_course: 'Going against the Strategy',
+  off_course: 'Going against the Portfolio',
   obsolete: 'May no longer be needed',
   unclear: 'Purpose unclear',
 };
@@ -45,10 +45,10 @@ export function StrategyGapPanel({ strategyId, strategyName, strategyUpdatedAt, 
   strategyId: string;
   strategyName: string;
   strategyUpdatedAt: string | null;
-  /** The Objects the Strategy reaches, its descendants' included, with their Elements. */
+  /** The Objects the Portfolio reaches, its descendants' included, with their Elements. */
   objects: ClaywareObjectWithChildren[];
   ownObjectIds: readonly string[];
-  /** For an Object held by a Strategy under this one: that Strategy. */
+  /** For an Object held by a Portfolio under this one: that Portfolio. */
   via: ReadonlyMap<string, { id: string; name: string }>;
   onOpenObject?: (objectId: string, domainId: string | null) => void;
 }) {
@@ -85,7 +85,7 @@ export function StrategyGapPanel({ strategyId, strategyName, strategyUpdatedAt, 
   };
 
   // The range map: each open Element's standing, each Object's, and the
-  // Strategies under this one that hold them.
+  // Portfolios under this one that hold them.
   const map = useMemo(() => {
     const aiKinds = new Map<string, GapFindingKind>();
     const objectOut = new Set<string>();
@@ -124,7 +124,7 @@ export function StrategyGapPanel({ strategyId, strategyName, strategyUpdatedAt, 
       </Button>
     }>
       <p className="mb-3 text-[12px] text-muted-foreground">
-        {t('Where the work under this Strategy no longer matches what it says.')}
+        {t('Where the work under this Portfolio no longer matches what it says.')}
       </p>
 
       <div className="mb-4">
@@ -144,13 +144,13 @@ export function StrategyGapPanel({ strategyId, strategyName, strategyUpdatedAt, 
           )}
           {stale && (
             <span className="rounded-full bg-[var(--element-status-review)]/20 px-2 py-px text-[11px] text-[var(--element-status-review-text)]">
-              {t('The Strategy changed after this check')}
+              {t('The Portfolio changed after this check')}
             </span>
           )}
         </div>
         <div className="px-3 py-2.5">
           {running ? (
-            <p className="text-[13px] text-muted-foreground" role="status">{t('Clay is reading the Strategy and the work under it. This takes up to a minute.')}</p>
+            <p className="text-[13px] text-muted-foreground" role="status">{t('Clay is reading the Portfolio and the work under it. This takes up to a minute.')}</p>
           ) : runError ? (
             <p className="text-[13px] text-[var(--status-danger-text)]" role="alert">{t('Could not check: {reason}', { reason: runError })}</p>
           ) : loading ? (
@@ -158,7 +158,7 @@ export function StrategyGapPanel({ strategyId, strategyName, strategyUpdatedAt, 
           ) : error ? (
             <p className="text-[13px] text-[var(--status-danger-text)]" role="alert">{t('Could not load the last check: {reason}', { reason: error.message })}</p>
           ) : !check ? (
-            <p className="text-[13px] text-muted-foreground">{t('Not checked yet. Clay reads the Strategy, the Strategies and Objects under it and their open Elements, and lists the work that has drifted.')}</p>
+            <p className="text-[13px] text-muted-foreground">{t('Not checked yet. Clay reads the Portfolio, the Portfolios and Objects under it and their open Elements, and lists the work that has drifted.')}</p>
           ) : (
             <div className="space-y-3">
               {check.summary && <p className="text-[13px] text-foreground">{check.summary}</p>}
@@ -196,11 +196,11 @@ export function StrategyGapPanel({ strategyId, strategyName, strategyUpdatedAt, 
 
       {/* The links — read without AI, always current. */}
       <div className="mt-4 space-y-3">
-        <h3 className="text-[12px] font-medium text-muted-foreground">{t('From the links between the Strategy and its work')}</h3>
+        <h3 className="text-[12px] font-medium text-muted-foreground">{t('From the links between the Portfolio and its work')}</h3>
         {!intent?.data ? (
           <p className="text-[13px] text-muted-foreground">{t('Loading…')}</p>
         ) : !report.hasIntents ? (
-          <p className="text-[13px] text-muted-foreground">{t('This Strategy has no decisions, hypotheses or success conditions yet, so there is nothing to measure the work against.')}</p>
+          <p className="text-[13px] text-muted-foreground">{t('This Portfolio has no decisions, hypotheses or success conditions yet, so there is nothing to measure the work against.')}</p>
         ) : linksClear ? (
           <p className="text-[13px] text-muted-foreground">{t('No gaps in the links: every open Element has a reason, and every decision, hypothesis and success condition still open has work.')}</p>
         ) : (
@@ -286,7 +286,7 @@ function FindingRow({ finding, element, onOpen }: { finding: GapFinding; element
       </span>
       <span className="min-w-0 flex-1">
         <span className="block truncate text-[13px] text-foreground">
-          {finding.target_type === 'strategy' && <span className="mr-1.5 text-[12px] text-muted-foreground">{t('Strategy')}</span>}
+          {finding.target_type === 'strategy' && <span className="mr-1.5 text-[12px] text-muted-foreground">{t('Portfolio')}</span>}
           {finding.label}
         </span>
         <span className="block text-[12px] text-muted-foreground">{finding.reason}</span>

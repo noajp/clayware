@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 // The shared connection-proposal core (supabase/functions/_shared/
-// connectProposal.ts): both the Strategy conversation's handler and
+// connectProposal.ts): both the Portfolio conversation's handler and
 // the Copilot panel driver judge a propose_connection call through it,
 // so what counts as a need — never connected, or connected but its
 // latest test failed — is decided once.

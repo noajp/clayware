@@ -2,23 +2,37 @@
 
 import { appDialog } from '@/Function/shared/appDialogStore';
 import { useExplorerData } from '@/Function/shared/ExplorerDataContext';
-import { useSustainmentDomains } from '@/hooks/useSustainmentDomains';
 
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { useEscapeLayer } from '@/Function/shared/keyboard';
 import type { ClaywareObjectWithChildren, ElementWithDetails, Worker } from '@/hooks/useSupabase';
 import {
-  createElement, addElementToObject, removeElementFromObject, updateElement, updateElements, restoreElementsField, deleteElement, deleteElements, noticeElementSaveFailed,
+  createElement,
+  addElementToObject,
+  removeElementFromObject,
+  updateElement,
+  updateElements,
+  restoreElementsField,
+  deleteElement,
+  deleteElements,
+  noticeElementSaveFailed,
   fetchAllWorkers,
-  useObjectTabs, reorderObjectTabs, useDomains, useElementTemplates, usePhases, useObjectMilestones, createObjectMilestone, createObjectTab, deleteObjectTab,
-  deleteObject, addDomainElementType, removeDomainElementType,
+  useObjectTabs,
+  reorderObjectTabs,
+  useElementTemplates,
+  usePhases,
+  useObjectMilestones,
+  createObjectMilestone,
+  createObjectTab,
+  deleteObjectTab,
+  deleteObject,
 } from '@/hooks/useSupabase';
 import type { ObjectTabType } from '@/types/database';
 import type { NavigationState } from '@/types/navigation';
 import { TabBar } from '@/Frame/TabBar';
 import { bulkSetAssignee } from '@/hooks/bulkAssign';
 import { CalendarView } from '@/ActivitySpace/calendar/CalendarView';
-import { DomainChain } from '@/ActivitySpace/execution/domain/DomainChain';
+import { ElementsBoard } from '@/ActivitySpace/execution/chain/ElementsBoard';
 import { SummaryView } from '@/ActivitySpace/execution/object/summary/SummaryView';
 import { OverviewView } from '@/ActivitySpace/execution/object/overview/OverviewView';
 import { GanttView } from '@/ActivitySpace/execution/element/gantt';
@@ -29,6 +43,7 @@ import { QuickAddElementPopup, type NewElementInput, type QuickAddTemplate } fro
 import { BulkActionBar } from '@/ActivitySpace/execution/element/BulkActionBar';
 import { pushUndo } from '@/Function/shared/element/bulkUndo';
 import { Button } from '@/ui/button';
+import { useSpaceTypes } from '@/hooks/useSpaceTypes';
 import { useI18n } from '@/Function/i18n/I18nProvider';
 import { Dialog, DialogContent, DialogTitle } from '@/ui/dialog';
 import { Trash2 } from '@/ui/icons';
@@ -80,26 +95,18 @@ export function ObjectDetailView({ object, onNavigate, onRefresh, tabTypeOverrid
    *  Filters this Object's direct Elements (not the descendant rollup). */
   elementsControls?: ListControlsState;
   /** Switch the active top-level activity — passed through to the Overview
-   *  tab's "Strategy" property row, which jumps out to the Strategy surface. */
+   *  tab's "Portfolio" property row, which jumps out to the Portfolio surface. */
   onViewChange?: (view: string) => void;
 }) {
   const { t } = useI18n();
   const explorerData = useExplorerData();
 
-  // Domain-shared Element types — option list for the Elements tab's `type` column.
-  const { guestDomains, refetch: refetchMemberDomains } = useDomains();
-  const { data: domains, refetch: refetchVisibleDomains } = useSustainmentDomains();
-  const refetchDomains = async () => {
-    await Promise.all([refetchMemberDomains(), refetchVisibleDomains()]);
-  };
-  const elementTypes = useMemo<string[]>(
-    () => [...domains, ...guestDomains].find((d) => d.id === object.domain_id)?.element_types ?? [],
-    [domains, guestDomains, object.domain_id],
-  );
+  // The Space's Element types — option list for the Elements tab's `type` column.
+  const { elementTypes, addElementType, removeElementType } = useSpaceTypes(object.domain_id);
 
   // Saved Element shapes for QuickAdd's Template pill (Settings > Elements >
-  // Templates). Empty when the Domain has none — the popup hides the pill.
-  const { templates: elementTemplates } = useElementTemplates(object.domain_id ?? null);
+  // Templates). Empty when the Space has none — the popup hides the pill.
+  const { templates: elementTemplates } = useElementTemplates(object.domain_id);
   const { data: domainPhases } = usePhases(object.domain_id ?? null);
   const { data: objectMilestones } = useObjectMilestones([object.id]);
   // Workers for the QuickAdd popup's Assignee pill — the ones assignable in
@@ -445,7 +452,6 @@ export function ObjectDetailView({ object, onNavigate, onRefresh, tabTypeOverrid
 
   // Single-sheet model: every element on the Object shows up in the list.
   const allElements = object.elements || [];
-  const elements = allElements;
   // Calendar / Gantt narrow by the same Filter / Display as the
   // Elements tab, so switching tabs keeps what the user filtered to.
   const { sections: filteredSections, elements: filteredElements } = useFilteredElements(allElements, undefined, elementsControls);
@@ -469,12 +475,7 @@ export function ObjectDetailView({ object, onNavigate, onRefresh, tabTypeOverrid
   // Detail view check (computed AFTER all hooks to avoid hook-order violation)
   const detailElement = detailElementId ? allElements.find(e => e.id === detailElementId) : null;
 
-  // Breadcrumb path. Flat 2-level model — the path is just [self] when
-  // the Object is in the active domain, [] otherwise.
-  const objectPath = useMemo(() => {
-    const found = explorerData.objects.find(o => o.id === object.id);
-    return found ? [{ id: found.id, name: found.name }] : [];
-  }, [explorerData.objects, object.id]);
+  const objectPath = useMemo(() => [{ id: object.id, name: object.name }], [object.id, object.name]);
 
   // Early return AFTER all hooks have been called
   if (detailElement) {
@@ -484,11 +485,7 @@ export function ObjectDetailView({ object, onNavigate, onRefresh, tabTypeOverrid
         objectPath={objectPath}
         onBack={() => setDetailElementId(null)}
         onRefresh={onRefresh}
-        domainName={domainName ?? null}
-        onNavigateRoot={() => {
-          setDetailElementId(null);
-          onNavigate({ objectId: null });
-        }}
+        onNavigateRoot={() => setDetailElementId(null)}
         onOpenStrategy={(strategyId) => {
           onNavigate({ strategyId });
           onViewChange?.('strategy');
@@ -546,14 +543,14 @@ export function ObjectDetailView({ object, onNavigate, onRefresh, tabTypeOverrid
             onSelectObject={(id) => onNavigate({ objectId: id })}
             onSelectElement={(id) => setDetailElementId(id)}
             onRefresh={onRefresh}
-            onAddType={object.domain_id ? async (name) => {
-              try { await addDomainElementType(object.domain_id!, name); await refetchDomains(); await onRefresh?.(); }
-              catch (e) { console.error('Failed to add type:', e); }
-            } : undefined}
-            onRemoveType={object.domain_id ? async (name) => {
-              try { await removeDomainElementType(object.domain_id!, name); await refetchDomains(); await onRefresh?.(); }
-              catch (e) { console.error('Failed to remove type:', e); }
-            } : undefined}
+            onAddType={async (name) => {
+              try { await addElementType(name); await onRefresh?.(); }
+              catch (e) { noticeElementSaveFailed(e); }
+            }}
+            onRemoveType={async (name) => {
+              try { await removeElementType(name); await onRefresh?.(); }
+              catch (e) { noticeElementSaveFailed(e); }
+            }}
             onAddEmpty={() => openQuickAddForSection()}
             onAddElement={openQuickAddForSection}
           />
@@ -603,7 +600,7 @@ export function ObjectDetailView({ object, onNavigate, onRefresh, tabTypeOverrid
         {/* Board: this Object's Elements in their Status columns. */}
         {activeTab?.tab_type === 'flow' && (
           <div className="flex-1 overflow-hidden bg-card">
-            <DomainChain elements={filteredElements} objects={[object]} domainId={object.domain_id ?? null} canEdit nameObjects={false}
+            <ElementsBoard elements={filteredElements} objects={[object]} domainId={object.domain_id ?? null} canEdit nameObjects={false}
               onRefresh={onRefresh} onOpenElement={(id) => setDetailElementId(id)} />
           </div>
         )}

@@ -341,7 +341,7 @@ export function BulkActionBar({
                         onSelect={() => void wrap(async () => {
                           try {
                             const failed = await onSetAssignee(o.id);
-                            setNoticeState(failed ? { text: t('{n} not fully handed to {name} — still selected. They may not be assignable there, or the change needs the Domain’s owner or admin.', { n: failed, name: o.name }), count: failed } : null);
+                            setNoticeState(failed ? { text: t('{n} not fully handed to {name} — still selected. They may not be assignable there, or the change needs an owner or admin.', { n: failed, name: o.name }), count: failed } : null);
                           } catch (e) {
                             setNoticeState({ text: e instanceof Error ? e.message : t('Could not set the assignee.'), count });
                           }
@@ -418,7 +418,7 @@ export function BulkActionBar({
             </div>
             {visibleObjects.length === 0 ? (
               <div className="px-3 py-3 text-[12px] text-muted-foreground/70">
-                {t('No other Objects in this Domain')}
+                {t('No other Objects')}
               </div>
             ) : (
               visibleObjects.map(o => (

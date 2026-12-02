@@ -4,8 +4,10 @@ import { getQueryClient } from '@/lib/queryClient';
 import { supabase } from '@/lib/supabase';
 import { translate } from '@/Function/i18n/I18nProvider';
 import type { ElementTemplate, ElementTemplateInsert, ElementTemplateUpdate } from '@/types/database';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useCallback, useMemo } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { useMemo } from 'react';
+import { mergeTemplates } from '@/Function/settings/spaceCatalog';
+import { useSpaceTypeRows } from '@/hooks/useSpaceTypes';
 
 
 // ============================================
@@ -35,11 +37,11 @@ function parseElementTemplate(row: Record<string, unknown>): ElementTemplate {
   };
 }
 
-async function fetchElementTemplates(domainId: string): Promise<ElementTemplate[]> {
+async function fetchElementTemplates(domainIds: readonly string[]): Promise<ElementTemplate[]> {
   const { data, error } = await supabase
     .from('element_templates')
     .select('*')
-    .eq('domain_id', domainId)
+    .in('domain_id', [...domainIds])
     .order('order_index')
     .order('name');
   if (error) throw error;
@@ -50,7 +52,7 @@ async function fetchElementTemplates(domainId: string): Promise<ElementTemplate[
 // Domain list (DOMAINS_CHANGED_EVENT/notifyDomainsChanged in domainsStore.ts)
 // — a plain useState+useEffect fetch has no shared cache, so a Settings-page
 // edit would otherwise leave an already-mounted QuickAdd popup's own
-// `useElementTemplates(domainId)` (a different tab, or one that just hasn't
+// `useElementTemplates()` (a different tab, or one that just hasn't
 // remounted) showing stale template contents indefinitely.
 const ELEMENT_TEMPLATES_CHANGED_EVENT = 'clayware:element-templates-changed';
 function notifyElementTemplatesChanged() {
@@ -80,7 +82,7 @@ export async function updateElementTemplate(id: string, updates: ElementTemplate
   // error, when the row exists but the actor isn't an owner/admin of its
   // Domain — a Settings page must not read that as saved.
   if (!data || data.length === 0) {
-    throw new Error(translate('Couldn’t save — you may not have owner/admin access to this Domain.'));
+    throw new Error(translate('Couldn’t save — you may not have owner or admin access.'));
   }
   notifyElementTemplatesChanged();
   return parseElementTemplate(data[0] as Record<string, unknown>);
@@ -94,7 +96,7 @@ export async function deleteElementTemplate(id: string): Promise<void> {
     .select('id');
   if (error) throw error;
   if (!data || data.length === 0) {
-    throw new Error(translate('Couldn’t delete — you may not have owner/admin access to this Domain.'));
+    throw new Error(translate('Couldn’t delete — you may not have owner or admin access.'));
   }
   notifyElementTemplatesChanged();
 }
@@ -110,19 +112,13 @@ if (typeof window !== 'undefined') {
   });
 }
 
-export function useElementTemplates(domainId: string | null) {
-  const qc = useQueryClient();
-  const key = useMemo(() => [...ELEMENT_TEMPLATES_QUERY_PREFIX, domainId ?? ''] as const, [domainId]);
+export function useElementTemplates(domainId?: string | null) {
+  const { ids } = useSpaceTypeRows(domainId);
   const query = useQuery({
-    queryKey: key,
-    queryFn: () => fetchElementTemplates(domainId!),
-    enabled: !!domainId,
+    queryKey: [...ELEMENT_TEMPLATES_QUERY_PREFIX, ...ids],
+    queryFn: () => fetchElementTemplates(ids),
+    enabled: ids.length > 0,
   });
-  const refetch = useCallback(async () => { await qc.invalidateQueries({ queryKey: key }); }, [qc, key]);
-  return {
-    templates: query.data ?? EMPTY_TEMPLATES,
-    loading: !!domainId && query.isPending,
-    error: query.error ? (query.error instanceof Error ? query.error.message : 'Failed to load templates') : null,
-    refetch,
-  };
+  const templates = useMemo(() => mergeTemplates(query.data ?? EMPTY_TEMPLATES, ids).map((group) => group.template), [query.data, ids]);
+  return { templates };
 }

@@ -59,20 +59,20 @@ export interface EvaluationArtifactRow {
 }
 
 // =============================================================
-// A Strategy's evaluation, read: the finished-run outcomes of its
+// A Portfolio's evaluation, read: the finished-run outcomes of its
 // Elements, the runs behind them, their deliverables, and — for the
 // definitions those runs actually used — calibration, open revision
 // candidates and definition tests.
 //
 // Attribution is BY ELEMENT SET (see evaluationModel's header): the
 // outcomes read is by element_id, never by run_outcomes.strategy_id,
-// which is deliberately null for runs serving several Strategies.
+// which is deliberately null for runs serving several Portfolios.
 //
 // Evaluation is a report, not a live surface: no polling — the query
 // refetches on mount / focus, like useInitiativeHealth.
 //
 // The period's outcomes are capped at the latest OUTCOME_CAP rows.
-// A Strategy finishing more runs than that in one period is beyond
+// A Portfolio finishing more runs than that in one period is beyond
 // this tab's v1; the cap is stated here and surfaced by the panel
 // (`truncated`), never silent.
 // =============================================================
@@ -181,7 +181,7 @@ async function fetchEvaluation(elementIds: string[], period: EvaluationPeriod): 
   };
 }
 
-/** The evaluation rows for a Strategy's Elements over one period. */
+/** The evaluation rows for a Portfolio's Elements over one period. */
 export function useStrategyEvaluation(elementIds: string[], period: EvaluationPeriod) {
   const sortedIds = [...elementIds].sort();
   const query = useQuery({

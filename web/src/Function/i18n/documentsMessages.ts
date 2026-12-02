@@ -42,7 +42,6 @@ const DOCUMENTS_MESSAGES: Record<string, Row> = {
   'From {title}': ['元のノート：{title}', '원본: {title}', 'Depuis {title}', 'Desde {title}'],
   'Regenerate with AI': ['AI で作り直す', 'AI로 다시 생성', 'Régénérer avec l’IA', 'Regenerar con IA'],
   'Regenerate': ['作り直す', '다시 생성', 'Régénérer', 'Regenerar'],
-  'No Domain': ['Domain なし', 'Domain 없음', 'Aucun Domain', 'Sin Domain'],
   'A two- or three-line summary': ['2〜3 行の概要', '두세 줄 요약', 'Un résumé de deux ou trois lignes', 'Un resumen de dos o tres líneas'],
   '{included} of {total} added': ['{total} 件中 {included} 件を追加', '{total}개 중 {included}개 추가', '{included} sur {total} ajoutés', '{included} de {total} añadidos'],
   'No Elements were suggested because the note has no action items.': ['ノートにアクションアイテムがないため、Element は提案されませんでした。', '노트에 실행 항목이 없어 Element가 제안되지 않았습니다.', 'Aucun Element n’a été suggéré, car la note ne contient aucune action.', 'No se sugirieron Elements porque la nota no tiene acciones.'],

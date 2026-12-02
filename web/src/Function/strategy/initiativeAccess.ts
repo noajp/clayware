@@ -1,4 +1,4 @@
-// Who may change a Strategy, decided once.
+// Who may change a Portfolio, decided once.
 //
 // The write rule on `strategies` (alcon_internal.user_can_edit_strategy):
 // its creator, or an owner of the Space it belongs to. RLS enforces that, but the page did not
@@ -10,7 +10,7 @@
 // child links — and strategy_children's INSERT needs it true for the child
 // as well as the parent.
 
-/** True when the signed-in user is the Strategy's creator, or owns the
+/** True when the signed-in user is the Portfolio's creator, or owns the
  *  Space it belongs to. */
 export function canEditInitiative(
   userId: string | null | undefined,
@@ -20,8 +20,8 @@ export function canEditInitiative(
   return !!userId && ((!!createdBy && userId === createdBy) || ownsItsSpace);
 }
 
-/** Whether a Strategy belongs in the active Space's lists. Every Space the
- *  viewer belongs to reads its Strategies, so those of the viewer's other
+/** Whether a Portfolio belongs in the active Space's lists. Every Space the
+ *  viewer belongs to reads its Portfolios, so those of the viewer's other
  *  Spaces stay there; one reached only through a shared Object (a Space the
  *  viewer is not in) or with no Space still shows, as before. */
 export function showsInSpace(s: { activity_space_id: string | null }, activeSpaceId: string | null, mySpaceIds: readonly string[]): boolean {

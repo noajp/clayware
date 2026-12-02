@@ -59,7 +59,7 @@ export async function deleteElementComment(id: string): Promise<void> {
 // and "unplanned, someone else's work spilled onto it" for another, and a
 // Phase's own closing_note is one sentence for every unfinished Element at
 // once. Rather than a new column or an intent_bindings-style structure (a
-// carry reason isn't a Strategy-level decision — most are one line, and
+// carry reason isn't a Portfolio-level decision — most are one line, and
 // forcing every one through that heavier record would price most of them
 // out), this reuses element_comments with a fixed, greppable prefix: the same
 // "convention over schema" the dev board's own report format already
@@ -299,7 +299,7 @@ export async function toggleReaction(params: {
   return 'added';
 }
 
-/** The reactions on a Strategy — cached per Strategy, refreshed after a toggle. */
+/** The reactions on a Portfolio — cached per Portfolio, refreshed after a toggle. */
 export function useStrategyReactions(strategyId: string) {
   const qc = useQueryClient();
   const key = useMemo(() => ['strategy-reactions', strategyId] as const, [strategyId]);
@@ -324,23 +324,6 @@ export function useObjectReactions(objectId: string) {
     queryKey: key,
     queryFn: async (): Promise<ElementReaction[]> => {
       const { data, error } = await supabase.from('element_reactions').select('*').eq('object_id', objectId);
-      if (error) throw error;
-      return (data ?? []) as ElementReaction[];
-    },
-  });
-  const refresh = useCallback(() => qc.invalidateQueries({ queryKey: key }), [qc, key]);
-  return { reactions: query.data ?? NO_STRATEGY_REACTIONS, refresh };
-}
-
-/** A Domain's own reactions (element_reactions.domain_id). */
-export function useDomainReactions(domainId: string | null) {
-  const qc = useQueryClient();
-  const key = useMemo(() => ['domain-reactions', domainId] as const, [domainId]);
-  const query = useQuery({
-    queryKey: key,
-    enabled: !!domainId,
-    queryFn: async (): Promise<ElementReaction[]> => {
-      const { data, error } = await supabase.from('element_reactions').select('*').eq('domain_id', domainId!);
       if (error) throw error;
       return (data ?? []) as ElementReaction[];
     },

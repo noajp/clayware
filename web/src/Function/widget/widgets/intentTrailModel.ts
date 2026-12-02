@@ -1,9 +1,9 @@
 // =============================================================
 // The return leg of the round trip — what a piece of work is standing on.
 //
-// The Strategy binds its decisions, premises and success conditions to the
+// The Portfolio binds its decisions, premises and success conditions to the
 // Elements, Objects and Phases they touch (`intent_bindings`). Read only from
-// the Strategy's side, an Element existed because of a decision and had no way
+// the Portfolio's side, an Element existed because of a decision and had no way
 // to say so, and the person holding it never saw the premise that would fall
 // over if they stopped. the product names this as
 // the founding pain — "タスクはそもそもの意図を失っている" — and this model
@@ -161,10 +161,10 @@ export function intentTrailRows(
     });
   }
 
-  // What needs somebody today floats up; within a band, the Strategy's own
+  // What needs somebody today floats up; within a band, the Portfolio's own
   // order, so the list reads the way its author arranged it. `order_index` is
-  // per Strategy, so an Object contributing to two of them would interleave
-  // by a number that means nothing across the pair — group by Strategy first.
+  // per Portfolio, so an Object contributing to two of them would interleave
+  // by a number that means nothing across the pair — group by Portfolio first.
   return out.sort((a, b) => {
     const u = urgency(b) - urgency(a);
     if (u !== 0) return u;
@@ -174,7 +174,7 @@ export function intentTrailRows(
   });
 }
 
-/** The Strategies an Element serves when nothing names a reason for it: those
+/** The Portfolios an Element serves when nothing names a reason for it: those
  *  its Objects belong to. Weaker than a bound reason, so shown only in its
  *  place — a person files work into an Object, not against a premise. */
 export function strategiesOfObjects(
@@ -188,7 +188,7 @@ export function strategiesOfObjects(
     .sort((a, b) => a.name.localeCompare(b.name));
 }
 
-/** The verb the Strategy side attached to the edge, as a phrase. */
+/** The verb the Portfolio side attached to the edge, as a phrase. */
 export const RELATIONSHIP_LABEL: Record<IntentRelationship, string> = {
   delivers: 'delivers',
   tests: 'could falsify',

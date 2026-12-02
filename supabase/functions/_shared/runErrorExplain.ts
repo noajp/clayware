@@ -26,7 +26,7 @@ export interface RunErrorExplanation {
 }
 
 // The wording names no place to press: the same explanation is shown on
-// an Element's run, in a Strategy conversation and in the Inbox.
+// an Element's run, in a Portfolio conversation and in the Inbox.
 const CAUSES: { cause: Exclude<RunErrorCause, "unknown">; test: RegExp; title: string; body: string }[] = [
   {
     cause: "balance",

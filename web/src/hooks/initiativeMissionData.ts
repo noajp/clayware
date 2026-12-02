@@ -11,7 +11,7 @@ import { setElementAiWeight, setElementDefinition } from './definitionData';
 import { parseProposedReadings, parseRunVerdict, type ProposedReading, type RunVerdict } from '@/Function/audit/auditModel';
 
 // =============================================================
-// A Strategy's mission, read and written: the runs, artifacts, approvals
+// A Portfolio's mission, read and written: the runs, artifacts, approvals
 // and dependencies of the Elements under its Objects (the Execution and
 // Evaluate tabs), the Planner's draft (plan-initiative), and the draft turned
 // into Objects and Elements bound to the measures they serve.
@@ -60,7 +60,7 @@ async function inChunks<T>(ids: string[], read: (chunk: string[]) => PromiseLike
 type MissionRunRaw = Omit<MissionRun, 'verdict' | 'proposed_readings'> & { verdict: unknown; proposed_readings: unknown };
 
 /** The runs and depends_on edges of a set of Elements — the rows both
- *  chains read, a Strategy's mission and a Domain's alike. */
+ *  chains read, a Portfolio's mission and a Domain's alike. */
 async function fetchRunsAndEdges(elementIds: string[]): Promise<{ runs: MissionRun[]; edges: MissionEdge[] }> {
   if (elementIds.length === 0) return { runs: [], edges: [] };
   const [rawRuns, edges] = await Promise.all([
@@ -84,7 +84,7 @@ async function fetchMission(elementIds: string[], measureIds: string[]): Promise
       .select('id, element_id, title, format, content, author_name, updated_at').in('element_id', c).order('updated_at', { ascending: false })),
     elementIds.length === 0 ? [] : inChunks<MissionAction>(elementIds, (c) => supabase.from('agent_actions')
       .select('id, element_id, summary, status, decision_note, decided_at, created_at').in('element_id', c).order('created_at', { ascending: false })),
-    // The latest reading per measure of this Strategy: the history table is
+    // The latest reading per measure of this Portfolio: the history table is
     // indexed (intent_id, recorded_at desc) for exactly this read; the
     // reduction to latest-per-measure happens in measureOutcomes.
     measureIds.length === 0 ? [] : inChunks<MissionReading>(measureIds, (c) => supabase.from('intent_measure_readings')
@@ -116,7 +116,7 @@ export function useInitiativeMission(initiativeId: string, elementIds: string[],
 
 const EMPTY_CHAIN_ROWS: { runs: MissionRun[]; edges: MissionEdge[] } = { runs: [], edges: [] };
 
-/** The runs and dependency edges of any set of Elements, with no Strategy
+/** The runs and dependency edges of any set of Elements, with no Portfolio
  *  around them — what a Domain's Execution Chain reads. Re-read every 5s
  *  while any run is working. */
 export function useElementChainRows(elementIds: string[]) {
@@ -137,7 +137,7 @@ export function useElementChainRows(elementIds: string[]) {
 
 // ── The Planner ─────────────────────────────────────────────────────────────
 
-/** What the Planner answered: a draft, or questions to answer first, and how it read the Strategy's files. */
+/** What the Planner answered: a draft, or questions to answer first, and how it read the Portfolio's files. */
 export interface PlannerReply { plan: unknown; questions: unknown; reason: string; sources: unknown }
 
 /** Asks the Planner for a draft. It may ask questions first, unless answers
@@ -170,7 +170,7 @@ export interface ApplyPlanInput {
   fallbackObjectId: string | null;
   /** Where a new Object goes when the Planner named no Domain. */
   fallbackDomainId: string | null;
-  /** The Strategy's root intent, for new objectives; null when the viewer may not write intents. */
+  /** The Portfolio's root intent, for new objectives; null when the viewer may not write intents. */
   rootIntentId: string | null;
   /** The AI Worker the ai tasks are assigned to; null leaves them unassigned. */
   aiWorkerId: string | null;
@@ -189,7 +189,7 @@ export interface ApplyPlanResult {
 }
 
 /** Writes an approved draft: new Objects in their Domains, linked to the
- *  Strategy; new objectives as measures (when the viewer may); each task an
+ *  Portfolio; new objectives as measures (when the viewer may); each task an
  *  Element in its Object, bound with 'delivers' to the measure it serves,
  *  its predecessors as depends_on edges, ai tasks assigned to the AI Worker
  *  and a person's tasks to the person the Planner chose (normalizePlan keeps
@@ -203,8 +203,8 @@ async function approverWorkerId(): Promise<string | null> {
   return (data as { id: string } | null)?.id ?? null;
 }
 
-/** The draft's reasons as this Strategy holds them now: a premise is tested,
- *  a decision carried out. One the Strategy no longer holds as it was (removed,
+/** The draft's reasons as this Portfolio holds them now: a premise is tested,
+ *  a decision carried out. One the Portfolio no longer holds as it was (removed,
  *  replaced since the draft) is left out. */
 async function liveReasons(initiativeId: string, ids: readonly string[]): Promise<Map<string, 'tests' | 'delivers'>> {
   const out = new Map<string, 'tests' | 'delivers'>();

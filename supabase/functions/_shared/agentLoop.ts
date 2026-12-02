@@ -22,7 +22,7 @@ export interface FinishPayload {
   summary: string;
   message: string;
   /**
-   * Readings this finish proposes for the measures of the Strategies the
+   * Readings this finish proposes for the measures of the Portfolios the
    * run serves. Copied through unvalidated; the gate
    * (_shared/readingsGate.ts) validates them at finish time, when the
    * bound set and the verdict are both known.

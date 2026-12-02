@@ -1,6 +1,6 @@
 import { nounTable, type SpaceNouns } from './spaceNouns';
 
-// The names the active Space gives Strategy, Object and Element, as the
+// The names the active Space gives Portfolio, Object and Element, as the
 // translator reads them. The shell sets them when the Space's row arrives
 // (hooks/spaceNouns.ts); a copy per Space is kept in this browser, so the
 // first paint after a reload already reads the Space's words.

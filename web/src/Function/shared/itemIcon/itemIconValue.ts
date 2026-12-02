@@ -2,7 +2,7 @@ import { LABEL_PALETTE } from '@/Function/shared/labelColor';
 import { storedSvgIcon, SVG_PREFIX } from './svgIcon';
 
 // =============================================================
-// The icon and colour a Strategy, Object or Element can carry of its own.
+// The icon and colour a Portfolio, Object or Element can carry of its own.
 //
 //   icon   'glyph:<Name>'   one of Clayware's own drawings (@/ui/icons/glyphs)
 //          'lucide:<name>'  one of the standard set, by its kebab-case name

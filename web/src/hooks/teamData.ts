@@ -224,7 +224,7 @@ export function noticeAssignmentFailed(error: unknown): void {
 // of reporting success.
 // ============================================
 
-const WORKER_REFUSED = 'You cannot change this Worker. Ask an owner of its Space or Domain.';
+const WORKER_REFUSED = 'You cannot change this Worker. Ask an owner of its Space.';
 
 export async function createWorker(worker: {
   name: string;

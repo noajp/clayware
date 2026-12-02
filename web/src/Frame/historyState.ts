@@ -1,4 +1,5 @@
 import type { NavigationState } from '@/types/navigation';
+import { shownView } from '@/Frame/shownView';
 
 /** A screen the shell can return to: a tab's view and where it was inside
  *  that view — the OpenScreen core (openScreen.ts). A tab's Back and
@@ -17,7 +18,7 @@ const SETTINGS_VIEW = 'settings';
 
 /** The parts of a screen that name a different place: the view plus the
  *  deep selections of the navigation. One-shot requests riding on the
- *  navigation (strategyCreate, landOnTab) are not places, elementReturn is
+ *  navigation (strategyCreate) are not places, elementReturn is
  *  a return address rather than a place, and in-surface browsing
  *  (noteFolderId / noteSectionId / tableBrowse) stays within one screen —
  *  none of those move the key. A Vision names a place only where it is what
@@ -25,7 +26,7 @@ const SETTINGS_VIEW = 'settings';
 function routePartsOf(screen: ScreenSnapshot): (string | null)[] {
   const n = screen.navigation;
   return [
-    screen.view,
+    shownView(screen.view, n),
     n.objectId ?? null,
     n.objectDomainId ?? null,
     n.elementId ?? null,
@@ -47,11 +48,10 @@ function routePartsOf(screen: ScreenSnapshot): (string | null)[] {
   ];
 }
 
-/** The Vision whose screen this is: its own, or its Portfolios' list. Anywhere
- *  else the Vision in the navigation is only the one last looked at. */
+/** The Vision whose screen this is. Anywhere else the Vision in the
+ *  navigation is only the one last looked at. */
 function visionPartOf(screen: ScreenSnapshot): string | null {
-  const n = screen.navigation;
-  return screen.view === 'vision' || (screen.view === 'strategy' && !n.strategyId) ? n.visionId ?? null : null;
+  return shownView(screen.view, screen.navigation) === 'vision' ? screen.navigation.visionId ?? null : null;
 }
 
 /** Pure. What counts as "a different screen", as one comparable string. */
@@ -61,7 +61,7 @@ export function routeKeyOf(screen: ScreenSnapshot): string {
 
 /** A retreat only ever lets go: every deep selection is kept or cleared,
  *  none is set to something new, and at least one is actually cleared.
- *  (Closing a Portfolio lands on its Vision's list, so the Vision is not
+ *  (Closing a Portfolio lands on its Vision, so the Vision is not
  *  compared. The view itself may change — an Element detail's Object crumb both
  *  clears the Element and lands on the Objects view.) */
 function isRetreat(before: ScreenSnapshot, after: ScreenSnapshot): boolean {
@@ -81,6 +81,7 @@ function isRetreat(before: ScreenSnapshot, after: ScreenSnapshot): boolean {
  *  - Same route key: nothing to record.
  *  - A retreat that lands exactly on the stack's top consumes that entry
  *    (the close undoes the open that pushed it) instead of pushing.
+ *  - A screen left before it named anything (shownView) is not pushed.
  *  - Otherwise the screen left is pushed, capped at 50, never duplicating
  *    the current top.
  *  Returns the same array when nothing changed. */
@@ -98,7 +99,13 @@ export function recordNavigation(
     return stack.slice(0, -1);
   }
   if (top && routeKeyOf(top) === beforeKey) return [...stack];
-  const next = [...stack, before];
+  // A view set a moment before what it shows: a step between two, not a place
+  // (one that comes to rest so is stored as the Vision's page).
+  if (shownView(before.view, before.navigation) !== before.view) return [...stack];
+  // A request riding on the navigation is not asked again on the way back.
+  const { strategyCreate: _once, ...navigation } = before.navigation;
+  void _once;
+  const next = [...stack, { ...before, navigation }];
   return next.length > MAX_BACK_ENTRIES ? next.slice(next.length - MAX_BACK_ENTRIES) : next;
 }
 

@@ -190,64 +190,21 @@ export interface CopilotContext {
   viewLabel?: string;
   elementId?: string;
   objectId?: string;
-  /** The Strategy the person has open, when the panel's subject is one:
-   *  scope for the next send, never powers. */
-  strategyId?: string;
-  domainId?: string;
   /** The Space a Space-wide tool should read. */
   spaceId?: string;
   /** The person's business date (local), so date-based tools agree with the UI. */
   today?: string;
 }
 
-/** What the panel is speaking to, when it speaks to something rather than
- *  to Clayware at large: the open deck (a body swap — the deck's own
- *  assistant), or the open Strategy (context only; the conversation and
- *  its bounds are unchanged). */
-export type CopilotSubject = { kind: 'slides' } | { kind: 'strategy'; id: string } | null;
+/** What the panel is speaking to, when it is not the conversation: the open
+ *  deck (a body swap — the deck's own assistant). */
+export type CopilotSubject = { kind: 'slides' } | null;
 
-/** Pure. The context one send carries: where the person is (Space,
- *  Domain, their business date) and, for a Strategy subject, which
- *  Strategy is open — its name as the view's label, 'Strategy' until the
- *  name resolves. Subject-less and slides contexts are exactly what the
- *  panel has always sent. */
-export function buildCopilotContext(input: {
-  subject: CopilotSubject;
-  strategyName?: string | null;
-  domainId?: string | null;
-  spaceId?: string | null;
-  today: string;
-}): CopilotContext {
-  const base: CopilotContext = {
-    viewLabel: 'Clayware',
-    domainId: input.domainId ?? undefined,
-    spaceId: input.spaceId ?? undefined,
-    today: input.today,
-  };
-  if (input.subject?.kind !== 'strategy') return base;
-  return { ...base, viewLabel: input.strategyName ?? 'Strategy', strategyId: input.subject.id };
-}
-
-/** Pure. The subject the Copilot speaks to, from where the person is:
- *  the open deck on Slides, the open Strategy on its view. On the AI
- *  screen it is the last Strategy they had open — the screen and the
- *  pop-up are two windows onto one conversation, and the pop-up they
- *  came from would have carried that Strategy. Anywhere else, and on
- *  the Strategy view with none open, there is no subject. A subject
- *  scopes a send's context; it grants nothing. */
-export function copilotSubjectFor(input: {
-  activeView: string;
-  strategyId?: string | null;
-  lastStrategyId?: string | null;
-}): CopilotSubject {
-  if (input.activeView === 'slides') return { kind: 'slides' };
-  if (input.activeView === 'strategy') {
-    return input.strategyId ? { kind: 'strategy', id: input.strategyId } : null;
-  }
-  if (input.activeView === 'ai') {
-    return input.lastStrategyId ? { kind: 'strategy', id: input.lastStrategyId } : null;
-  }
-  return null;
+/** Pure. The context one send carries: the Space and the person's business
+ *  date. The screen they have open is not part of it: a conversation is
+ *  about what is said in it. */
+export function buildCopilotContext(input: { spaceId?: string | null; today: string }): CopilotContext {
+  return { viewLabel: 'Clayware', spaceId: input.spaceId ?? undefined, today: input.today };
 }
 
 /** Pure. A kept conversation's title: the start of its first question,

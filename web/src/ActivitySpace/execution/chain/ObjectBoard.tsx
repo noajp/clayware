@@ -26,7 +26,7 @@ import { ModelKeyRow } from '@/Function/team/ModelKeyRow';
 
 // A Board of Objects: each Object a card, in the Status column its
 // Elements put it in (objectStatusOf). The Domain's Board and a
-// Strategy's draw it — one level above an Object's own Board, whose
+// Portfolio's draw it — one level above an Object's own Board, whose
 // cards are its Elements. An Object's column is read, not set, so the
 // cards do not drag: moving an Object is moving its work. A new Object
 // has no work yet, so the "+" stands on Backlog, where it lands; it opens
@@ -47,7 +47,7 @@ export function ObjectBoard({ objects, elements, via, orientation, onOpenObject,
   objects: BoardObject[];
   /** The Elements under these Objects; each counts toward its Object. */
   elements: readonly { object_id?: string | null; status?: string | null }[];
-  /** Objects that came from a Strategy under the one shown, by id. */
+  /** Objects that came from a Portfolio under the one shown, by id. */
   via?: ReadonlyMap<string, { name: string }>;
   orientation: BoardOrientation;
   onOpenObject?: (objectId: string) => void;
@@ -96,7 +96,7 @@ function ObjectCard({ object: o, lead, workers, from, total, done, onOpen }: {
   object: BoardObject;
   lead: Worker | undefined;
   workers: readonly Worker[];
-  /** The Strategy under the one shown that this Object came by. */
+  /** The Portfolio under the one shown that this Object came by. */
   from: string | undefined;
   total: number;
   done: number;

@@ -3,7 +3,7 @@
 import type { ComponentProps, ReactNode, Ref } from 'react';
 
 // =============================================================
-// SidebarRow — the one row every sidebar list is made of (Domains, Strategy,
+// SidebarRow — the one row every sidebar list is made of (Domains, Portfolio,
 // Notebook, Tables, Audit, Settings).
 //
 // The ROW is the hover and selection target, not the button inside it. A row

@@ -26,7 +26,7 @@ export function InvitationCard({
   const [answered, setAnswered] = useState<InvitationStatus | null>(null);
   const status = answered ?? invitation.status;
   const scope = SCOPE_LABEL[invitationScope(invitation).scope];
-  const values = { inviter: invitation.inviter_name || t('Someone'), scope, name: invitation.scope_name };
+  const values = { inviter: invitation.inviter_name || t('Someone'), scope: scope ?? '', name: invitation.scope_name };
 
   const respond = async (accept: boolean) => {
     setBusy(true);
@@ -43,7 +43,7 @@ export function InvitationCard({
   };
 
   const resolved = status === 'accepted'
-    ? t('You joined {scope} {name}.', values)
+    ? scope ? t('You joined {scope} {name}.', values) : t('You joined {name}.', values)
     : status === 'declined'
       ? t('You declined this invitation.')
       : status === 'canceled'
@@ -55,7 +55,7 @@ export function InvitationCard({
       {compact && <UserPlus size={14} className="shrink-0 text-muted-foreground" aria-hidden="true" />}
       <div className="min-w-0 flex-1">
         <p className={compact ? 'text-[13px] text-foreground truncate' : 'text-2xl font-semibold'}>
-          {t('{inviter} invited you to {scope} {name}', values)}
+          {scope ? t('{inviter} invited you to {scope} {name}', values) : t('{inviter} invited you to {name}', values)}
         </p>
         {!compact && status === 'pending' && (
           <p className="mt-3 text-[15px] leading-7 text-foreground/90">

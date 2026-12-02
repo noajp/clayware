@@ -7,9 +7,8 @@ import { Button } from '@/ui/button';
 import { useEffect, useRef, useState } from 'react';
 import { useEscapeLayer } from '@/Function/shared/keyboard';
 import { CalendarIcon, ChevronDown, User as UserIcon, X } from '@/ui/icons';
-import { DomainMark } from '@/Function/shared/DomainMark';
 import { WorkerAvatar, type WorkerAvatarSubject } from '@/Function/shared/WorkerAvatar';
-import { ObjectIcon as BoxIcon, DomainIcon } from '@/Function/shared/conceptIcons';
+import { ObjectIcon as BoxIcon } from '@/Function/shared/conceptIcons';
 import { DatePopover } from '@/Function/shared/date';
 import { useI18n } from '@/Function/i18n/I18nProvider';
 import {
@@ -17,22 +16,19 @@ import {
   DropdownMenuTrigger,
   DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuCheckboxItem,
   DropdownMenuSeparator,
   DropdownMenuLabel,
   MenuCheck,
 } from '@/ui/dropdown-menu';
 import { ModelKeyRow } from '@/Function/team/ModelKeyRow';
 
-// One Object, including its initial fields and Domain memberships.
+// One Object, with its initial fields.
 export interface NewObjectInput {
   name: string;
   description?: string | null;
   type?: string | null;
   leadWorkerId?: string | null;
   dueDate?: string | null;       // 'YYYY-MM-DD'
-  domainId?: string | null;
-  domainIds?: string[];
 }
 
 interface QuickAddObjectPopupProps {
@@ -46,12 +42,8 @@ interface QuickAddObjectPopupProps {
   /** Whether an AI Worker still needs its model's API key (useModelKeyCheck); such a
    *  Worker is listed but sends to the key's settings. Absent: none does. */
   keyMissing?: (worker: WorkerAvatarSubject) => boolean;
-  /** Available Domains for the Domain pill (hidden when ≤1). */
-  domains?: { id: string; name: string; icon?: string | null; color?: string | null }[];
-  /** Object-type catalog (domain.object_types) for the Type pill. */
+  /** Object-type catalog (the Space's) for the Type pill. */
   types?: string[];
-  /** Pre-selected Domain (typically the active one). */
-  defaultDomainId?: string | null;
 }
 
 /**
@@ -70,9 +62,7 @@ export function QuickAddObjectPopup({
   onSubmit,
   workers = [],
   keyMissing = NO_KEY_MISSING,
-  domains = [],
   types = [],
-  defaultDomainId = null,
 }: QuickAddObjectPopupProps) {
   const { t } = useI18n();
   const [name, setName] = useState('');
@@ -80,14 +70,13 @@ export function QuickAddObjectPopup({
   const [type, setType] = useState<string | null>(null);
   const [leadId, setLeadId] = useState<string | null>(null);
   const [dueDate, setDueDate] = useState<string | null>(null);
-  const [domainIds, setDomainIds] = useState<string[]>(defaultDomainId ? [defaultDomainId] : []);
   const [busy, setBusy] = useState(false);
   const busyRef = useRef(false);
   const [error, setError] = useState<string | null>(null);
   // Exclusive menu open state — opening one pill closes the others (matches
   // QuickAddElementPopup; Radix doesn't close adjacent dropdowns by default
   // when they're nested in the same popup container).
-  type MenuId = 'type' | 'lead' | 'domain';
+  type MenuId = 'type' | 'lead';
   const [openMenu, setOpenMenu] = useState<MenuId | null>(null);
   const menuProps = (id: MenuId) => ({
     open: openMenu === id,
@@ -103,11 +92,10 @@ export function QuickAddObjectPopup({
     setType(null);
     setLeadId(null);
     setDueDate(null);
-    setDomainIds(defaultDomainId ? [defaultDomainId] : []);
     setError(null);
     const t = setTimeout(() => taRef.current?.focus(), 10);
     return () => clearTimeout(t);
-  }, [open, defaultDomainId]);
+  }, [open]);
 
   // Close on Esc — as a layer, so a picker opened from inside the popup takes
   // the key first and the popup gets the next one.
@@ -141,8 +129,6 @@ export function QuickAddObjectPopup({
         type,
         leadWorkerId: leadId,
         dueDate,
-        domainId,
-        domainIds: domainId ? [domainId, ...domainIds.filter(id => id !== domainId)] : [],
       });
       onClose();
     } catch (e) {
@@ -154,9 +140,7 @@ export function QuickAddObjectPopup({
     }
   };
 
-  const domainId = defaultDomainId && domainIds.includes(defaultDomainId) ? defaultDomainId : domainIds[0] ?? null;
   const leadWorker = leadId ? workers.find((w) => w.id === leadId) ?? null : null;
-  const domainPick = domainId ? domains.find((d) => d.id === domainId) ?? null : null;
 
   return (
     <div className="fixed inset-x-0 bottom-6 z-50 flex justify-center px-4 pointer-events-none">
@@ -215,7 +199,7 @@ export function QuickAddObjectPopup({
           className={QUICK_CREATE.description}
         />
 
-        {/* Pill row — Type / Lead / Due date / Domain */}
+        {/* Pill row — Type / Lead / Due date */}
         <div className={QUICK_CREATE.properties}>
           {/* Type — only when the Domain has a type catalog.
               Iconless on purpose: Type is structural, not a label/tag, so the
@@ -285,37 +269,6 @@ export function QuickAddObjectPopup({
             </button>
           </DatePopover>
 
-          {/* Domain — shown whenever any Domain is available so the user can
-              re-target away from the default (was hidden when only one
-              Domain existed, which made the destination feel hard-coded). */}
-          {domains.length > 0 && (
-            <DropdownMenu {...menuProps('domain')}>
-              <DropdownMenuTrigger asChild>
-                <button type="button" className={pillClass(!!domainPick)}>
-                  {domainPick ? <DomainMark domain={domainPick} size={12} /> : <DomainIcon size={12} className="text-muted-foreground" />}
-                  <span>{domainPick?.name ?? t('Domain')}{domainIds.length > 1 ? ` +${domainIds.length - 1}` : ''}</span>
-                  <ChevronDown size={10} className="opacity-60" />
-                </button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="start" className="min-w-[220px] max-h-[260px] overflow-y-auto">
-                <DropdownMenuLabel className="text-[10px] text-muted-foreground/70">{t('Domain')}</DropdownMenuLabel>
-                {domains.map((d) => (
-                  <DropdownMenuCheckboxItem
-                    key={d.id}
-                    checked={domainIds.includes(d.id)}
-                    onSelect={event => event.preventDefault()}
-                    onCheckedChange={() => setDomainIds(ids => ids.includes(d.id)
-                      ? (ids.length > 1 ? ids.filter(id => id !== d.id) : ids)
-                      : [...ids, d.id])}
-                    className="gap-2 text-[12px]"
-                  >
-                    <DomainMark domain={d} size={14} />
-                    <span className="flex-1 truncate">{d.name}</span>
-                  </DropdownMenuCheckboxItem>
-                ))}
-              </DropdownMenuContent>
-            </DropdownMenu>
-          )}
         </div>
 
         {error && <p role="alert" className="pt-2 text-xs text-destructive">{error}</p>}

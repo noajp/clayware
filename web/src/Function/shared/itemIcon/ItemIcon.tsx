@@ -31,7 +31,7 @@ const GLYPH_BY_NAME = new Map<string, Glyph>(
 );
 
 /**
- * A Strategy's, Object's or Element's icon: its own when it has one (an
+ * A Portfolio's, Object's or Element's icon: its own when it has one (an
  * Clayware drawing, a standard icon or an emoji), else the concept's default
  * (`fallback`), in its own colour when it has one.
  */

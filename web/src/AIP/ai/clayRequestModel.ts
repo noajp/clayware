@@ -222,7 +222,7 @@ export function thingOf(tool: string): string | null {
   if (service) return SERVICES[service] ?? service.charAt(0).toUpperCase() + service.slice(1);
   const rules: [RegExp, string][] = [
     [/Subelement/, 'Sub-elements'], [/Element/, 'Elements'], [/Object/, 'Objects'],
-    [/Initiative|Strategy|Intent|Portfolio|Vision/, 'Strategies'], [/Note/, 'Notes'], [/File/, 'Files'],
+    [/Initiative|Strategy|Intent|Portfolio|Vision/, 'Portfolios'], [/Note/, 'Notes'], [/File/, 'Files'],
     [/Harness/, 'Harnesses'], [/^tableData|Table/, 'Tables'], [/Comment/, 'Comments'], [/^remember|^recall|Memory/, 'Memories'],
     [/Connection/, 'Connections'], [/Sustainment/, 'Sustainments'], [/Dependenc/, 'Dependencies'],
     [/Assignee|Worker/, 'Members'], [/Label/, 'Labels'], [/Progress|Activity|History/, 'Progress'],

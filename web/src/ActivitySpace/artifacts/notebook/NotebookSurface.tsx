@@ -44,11 +44,10 @@ interface NotebookSurfaceProps {
   onRefresh?: () => void;
   pendingNewNote?: number;
   onNewNoteHandled?: () => void;
-  activeDomainId?: string | null;
 }
 
 // Keep per-tab notebook state and draft cache across activity switches.
-export function NotebookSurface({ visible, navigation, onNavigate, onViewChange, onRefresh, pendingNewNote, onNewNoteHandled, activeDomainId }: NotebookSurfaceProps) {
+export function NotebookSurface({ visible, navigation, onNavigate, onViewChange, onRefresh, pendingNewNote, onNewNoteHandled }: NotebookSurfaceProps) {
   const { t } = useI18n();
   const { nodes, createNode, deleteNode, renameNode, setLinkedObject } = useNotes();
   // Note selection lives in navigation state so the Folder sidebar (in
@@ -184,10 +183,9 @@ export function NotebookSurface({ visible, navigation, onNavigate, onViewChange,
     name: string;
     description?: string;
     color?: string;
-    domainId: string | null;
     elements: ObjectDraftElement[];
   }) => {
-    const created = await createObjectRow({ name: input.name, description: input.description, color: input.color, domain_id: input.domainId ?? activeDomainId ?? null });
+    const created = await createObjectRow({ name: input.name, description: input.description, color: input.color });
     try { await moveObject(created.id, null, 0); } catch (err) { console.error('Failed to move Object to top', err); }
     for (const el of input.elements) {
       try {
@@ -287,7 +285,6 @@ export function NotebookSurface({ visible, navigation, onNavigate, onViewChange,
                   onContentChange={saveContent}
                   onObjectize={handleObjectize}
                   objectizing={objectizing?.phase === 'loading'}
-                  activeDomainId={activeDomainId}
                   onElementsCreated={() => onRefresh?.()}
                   filesPaneOpen={filesPaneOpen}
                   onToggleFilesPane={() => setFilesPaneOpen((v) => !v)}
@@ -315,7 +312,6 @@ export function NotebookSurface({ visible, navigation, onNavigate, onViewChange,
                 <ObjectDraftDialog
                   brief={objectizing.brief}
                   initialDraft={objectizing.initialDraft}
-                  defaultDomainId={activeDomainId}
                   onDraftReady={(draft) => {
                     setObjectizeCache((prev) => {
                       const noteId = objectizing.brief.sourceFileId;

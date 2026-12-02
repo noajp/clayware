@@ -14,7 +14,7 @@ export interface NotificationEmailInput {
   title: string;
   body?: string | null;
   actorName?: string | null;
-  /** What the notification is about: an Element, an Object or a Strategy. */
+  /** What the notification is about: an Element, an Object or a Portfolio. */
   target?: { type: "element" | "object" | "strategy"; title: string; id?: string } | null;
   appUrl: string;
 }
@@ -88,7 +88,7 @@ type Admin = any;
 
 const BATCH = 25;
 
-/** The Element, Object or Strategy a notification points at, by name. */
+/** The Element, Object or Portfolio a notification points at, by name. */
 async function targetOf(admin: Admin, n: { element_id?: string | null; object_id?: string | null; strategy_id?: string | null }): Promise<NotificationEmailInput["target"]> {
   if (n.element_id) {
     const { data } = await admin.from("elements").select("title").eq("id", n.element_id).maybeSingle();

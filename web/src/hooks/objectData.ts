@@ -5,7 +5,8 @@ import { applyOptimisticExplorerPatch } from '@/Function/sync/explorerCache';
 import { reorderObjectsInExplorer } from '@/Function/sync/explorerPatch';
 import { translate } from '@/Function/i18n/I18nProvider';
 import { throwOnFailedWrites } from './writeResults';
-import { supabase } from '@/lib/supabase';
+import { getCurrentUserId, supabase } from '@/lib/supabase';
+import { getActiveSpaceId } from '@/Function/space/activeSpaceStore';
 import { getQueryClient } from '@/lib/queryClient';
 import { appDialog } from '@/Function/shared/appDialogStore';
 import type { ClaywareObject, ObjectTab, ObjectTabInsert } from '@/types/database';
@@ -17,10 +18,10 @@ import { useCallback, useMemo } from 'react';
 // owner/admin of that Domain; taking it out needs one of the two.
 const LINK_REFUSED = 'Only owners or admins of both this Object and the Domain can file it there.';
 const UNLINK_REFUSED = 'Only owners or admins of this Object or of the Domain can take it out of there.';
-const DELETE_REFUSED = 'Only owners or admins of this Object or of its Domain can delete it.';
+const DELETE_REFUSED = 'Only an owner or admin can delete this Object.';
 const CREATE_CLEANUP_FAILED = 'The Object was created but could not be filed under every chosen Domain, and it could not be removed. Delete it, or ask an owner or admin of those Domains to file it.';
 const MOVE_NEEDS_MEMBERSHIP = 'You need to be a member of this Object to move it.';
-const CREATE_REFUSED = 'You can create an Object only in a Domain you can see.';
+const CREATE_REFUSED = 'You can’t create an Object here.';
 const DOMAIN_REQUIRED = 'Choose a Domain for this Object.';
 
 // ============================================
@@ -61,6 +62,29 @@ async function suggestPrefixForDomains(name: string, domainIds: string[]): Promi
   return suggestObjectPrefix(name, taken);
 }
 
+/** Where the database files a new Object of the open Space: the first place
+ *  there the viewer may make one, those everyone sees before private ones;
+ *  made when the Space has none yet. */
+async function spaceHomeDomain(): Promise<string> {
+  const spaceId = getActiveSpaceId();
+  if (!spaceId) throw new Error(translate(DOMAIN_REQUIRED));
+  const userId = await getCurrentUserId();
+  const [{ data, error }, { data: viewed, error: rolesError }] = await Promise.all([
+    supabase.from('domains').select('id, privacy').eq('activity_space_id', spaceId)
+      .order('order_index', { ascending: true, nullsFirst: false }).order('created_at'),
+    supabase.from('domain_members').select('domain_id').eq('user_id', userId ?? '').eq('role', 'viewer'),
+  ]);
+  if (error ?? rolesError) throw error ?? rolesError;
+  const readOnly = new Set((viewed ?? []).map((m) => m.domain_id));
+  const open = (data ?? []).filter((d) => !readOnly.has(d.id));
+  const home = open.find((d) => d.privacy !== 'private') ?? open[0];
+  if (home) return home.id;
+  if (data?.length) throw new Error(translate(CREATE_REFUSED));
+  const { createDomain } = await import('./domainData');
+  const made = await createDomain({ name: 'Home', privacy: 'workspace', user_id: userId ?? '', activity_space_id: spaceId });
+  return made.id;
+}
+
 export async function createObject(obj: {
   name: string;
   color?: string | null;
@@ -73,9 +97,7 @@ export async function createObject(obj: {
   lead_id?: string | null;
   due_date?: string | null;
 }): Promise<ClaywareObject> {
-  // An Object always sits in a Domain (Domain → Object → Element).
-  const primaryDomainId = obj.domain_id ?? obj.domain_ids?.[0] ?? null;
-  if (!primaryDomainId) throw new Error(translate(DOMAIN_REQUIRED));
+  const primaryDomainId = obj.domain_id ?? obj.domain_ids?.[0] ?? await spaceHomeDomain();
 
   // Top-level only — pick the next order_index across the whole table.
   const { data: existing } = await supabase

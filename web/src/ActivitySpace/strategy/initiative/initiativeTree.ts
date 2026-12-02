@@ -1,19 +1,19 @@
-// The Strategy list's shapes, kept pure so the rules are testable:
-// - which Strategies belong on this Space's pages,
-// - the Strategy tree (Strategies nest through strategy_children, as a
-//   DAG: one Strategy may sit under several parents, and then shows under
+// The Portfolio list's shapes, kept pure so the rules are testable:
+// - which Portfolios belong on this Space's pages,
+// - the Portfolio tree (Portfolios nest through strategy_children, as a
+//   DAG: one Portfolio may sit under several parents, and then shows under
 //   each of them).
 
 export interface InitiativeMember { id: string; name: string; activity_space_id?: string | null; created_at?: string; order_index?: number | null; parentIds: string[]; objectIds: string[] }
 
-/** Whether a Strategy belongs to this Space. One with a Space of its own
- *  answers directly; one without (written before Strategies had a Space)
+/** Whether a Portfolio belongs to this Space. One with a Space of its own
+ *  answers directly; one without (written before Portfolios had a Space)
  *  is placed by the caller's fallback. */
 export function inSpace(s: { activity_space_id?: string | null }, spaceId: string | null, fallback: () => boolean): boolean {
   return s.activity_space_id ? s.activity_space_id === spaceId : fallback();
 }
 
-/** Strategies that belong on this Space's pages: those whose Space it is.
+/** Portfolios that belong on this Space's pages: those whose Space it is.
  *  One without a Space reaches it through its Objects' Domains — an Object
  *  in one of the Space's Domains counts, and so does having no Object yet
  *  (nothing places it elsewhere). */
@@ -34,7 +34,7 @@ export interface InitiativeNode<T> {
   initiative: T;
   depth: number;
   /** The ids from the root down to this node — unique per row, since an
-   *  Strategy with two parents appears twice. */
+   *  Portfolio with two parents appears twice. */
   key: string;
   children: InitiativeNode<T>[];
 }
@@ -48,10 +48,10 @@ export function siblingOrder(a: InitiativeMember, b: InitiativeMember): number {
   return String(a.created_at ?? '').localeCompare(String(b.created_at ?? '')) || a.name.localeCompare(b.name);
 }
 
-/** The Strategy tree in display order (siblings in their dragged order, then oldest first). The roots
- *  are the Strategies with no parent in the list. A link that would close
- *  a loop is not followed, and a Strategy the roots never reach (one
- *  caught in a loop) is lifted to the top — every Strategy appears. */
+/** The Portfolio tree in display order (siblings in their dragged order, then oldest first). The roots
+ *  are the Portfolios with no parent in the list. A link that would close
+ *  a loop is not followed, and a Portfolio the roots never reach (one
+ *  caught in a loop) is lifted to the top — every Portfolio appears. */
 export function buildInitiativeTree<T extends InitiativeMember>(initiatives: T[]): InitiativeNode<T>[] {
   const ids = new Set(initiatives.map((s) => s.id));
   const sorted = [...initiatives].sort(siblingOrder);
@@ -119,7 +119,7 @@ export function planInitiativeDrop<T extends InitiativeMember>(
   const id = dragged.initiative.id;
   const fromParent = parentOf.get(draggedKey) ?? null;
   const toParent = place === 'inside' ? target : parentOf.get(targetKey) ?? null;
-  // A Strategy cannot go inside itself, wherever else it also shows.
+  // A Portfolio cannot go inside itself, wherever else it also shows.
   if (toParent && (toParent.initiative.id === id || toParent.key.split('/').includes(id))) return null;
   const level = (toParent ? toParent.children : roots).map((n) => n.initiative.id).filter((sid) => sid !== id);
   let at = level.length;
@@ -136,10 +136,10 @@ export function planInitiativeDrop<T extends InitiativeMember>(
   };
 }
 
-/** The Objects a Strategy's descendants hold that it does not hold itself,
+/** The Objects a Portfolio's descendants hold that it does not hold itself,
  *  each with the nearest descendant that holds it — so one Board can show
- *  the whole subtree's work, every card naming the Strategy it came by.
- *  Breadth first, so a nearer Strategy wins; a loop is not followed. */
+ *  the whole subtree's work, every card naming the Portfolio it came by.
+ *  Breadth first, so a nearer Portfolio wins; a loop is not followed. */
 export function descendantObjects<T extends InitiativeMember>(
   strategies: T[],
   rootId: string,

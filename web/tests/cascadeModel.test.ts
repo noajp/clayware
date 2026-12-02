@@ -43,7 +43,7 @@ describe('cascadeLevels', () => {
     expect(cascadeLevels('a', strategies)).toEqual([['a']]);
   });
 
-  it('leaves out Strategies the descent never reaches', () => {
+  it('leaves out Portfolios the descent never reaches', () => {
     const strategies = [node('a'), node('b', ['a']), node('other'), node('other-child', ['other'])];
     expect(cascadeLevels('a', strategies)).toEqual([['a'], ['b']]);
   });
@@ -100,12 +100,12 @@ describe('cascadeLineage', () => {
     expect(cascadeLineage('a', strategies)).toEqual([['a']]);
   });
 
-  it('reads a top-level Strategy exactly as the descent does', () => {
+  it('reads a top-level Portfolio exactly as the descent does', () => {
     const strategies = [node('root'), node('b', ['root']), node('c', ['root']), node('d', ['b'])];
     expect(cascadeLineage('root', strategies)).toEqual(cascadeLevels('root', strategies));
   });
 
-  it('places a Strategy reachable both up and down once, on the ancestor side', () => {
+  it('places a Portfolio reachable both up and down once, on the ancestor side', () => {
     // A cross-linked cycle: 'x' is the root's parent, and the descent
     // from the root reaches 'x' again through 'c'. The ancestor side
     // wins; no level repeats it downward.
@@ -169,7 +169,7 @@ describe('cascadeObjectChips', () => {
     expect(overflow).toBe(1);
   });
 
-  it('is empty when the Strategy holds no Objects', () => {
+  it('is empty when the Portfolio holds no Objects', () => {
     expect(cascadeObjectChips([], objectsById(['a']))).toEqual({ chips: [], overflow: 0 });
   });
 });

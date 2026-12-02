@@ -1,20 +1,23 @@
 'use client';
 
 import { useCallback, useMemo, useRef, useState } from 'react';
-import { useDomains, updateDomain } from '@/hooks/useSupabase';
+import { setDomainRiskThreshold } from '@/hooks/domainData';
 import { getQueryClient } from '@/lib/queryClient';
-import type { Domain, DomainRiskThresholds } from '@/types/database';
+import type { DomainRiskThresholds } from '@/types/database';
 import { RISK_THRESHOLD_DEFAULTS, RISK_THRESHOLD_MAX } from '@/Function/strategy/initiativeRiskModel';
 import { SettingRow, SettingsIsland } from './SettingsControls';
+import { SpaceSettingsState } from './SpaceSettingsState';
+import { mergeThresholds, writeEach, writeProblem } from './spaceCatalog';
+import { useSpaceSettingDomains } from './useSpaceSettingDomains';
 import { useI18n } from '@/Function/i18n/I18nProvider';
 
-// Settings > Strategy — the SLA's one home (Elements points here). An SLA
-// here is not another due date — it is the
-// threshold policy the Strategy cross-section (initiativeRiskModel) judges a
-// Domain's work by: how close a date has to be before unstarted work is "due
-// soon", how long in-flight work may go without a progress comment before it
-// is "stalled", how long an Object with open, unstarted work may sit before it
-// is "idle". Blank = the model's default, shown as the placeholder.
+// Settings > Portfolio — the SLA's one home (Elements points here). An SLA
+// here is not another due date — it is the threshold policy the Portfolio
+// cross-section (initiativeRiskModel) judges the Space's work by: how close a
+// date has to be before unstarted work is "due soon", how long in-flight work
+// may go without a progress comment before it is "stalled", how long an Object
+// with open, unstarted work may sit before it is "idle". Blank = the model's
+// default, shown as the placeholder.
 
 type ThresholdKey = keyof DomainRiskThresholds;
 
@@ -39,138 +42,86 @@ const FIELDS: { key: ThresholdKey; label: string; hint: string; unit: string }[]
   },
 ];
 
-function thresholdsOf(d: Domain): DomainRiskThresholds {
-  return d.risk_thresholds ?? {};
-}
-
-/** `level` is the rank of each Domain's heading: 3 where the thresholds are
- *  one named part of a page. */
-export function SlaSettings({ level = 2 }: { level?: 2 | 3 } = {}) {
+export function SlaSettings() {
   const { t } = useI18n();
-  const { data: domains, loading } = useDomains();
+  const { domains, writable, reach, loading, error: loadError } = useSpaceSettingDomains();
+  const stored = useMemo(() => mergeThresholds(domains), [domains]);
 
-  // Optimistic overrides on top of the fetched rows, keyed by Domain. What the
-  // panel shows is `override ?? fetched`, so a Domain with no override always
-  // reads the freshest row. When the fetched rows change (refetch, realtime),
-  // overrides for Domains that are not mid-save are dropped so a stale copy
-  // can't shadow a newer value — done during render, not in an effect, per
-  // React's "adjust state when a prop changes" pattern.
-  const [overrides, setOverrides] = useState<Record<string, DomainRiskThresholds>>({});
-  // Keyed `${domainId}:${key}`, not just `domainId` — a save in flight for one
-  // field must not disable its siblings. Disabling every field on the row let
-  // Tab drop focus off the form entirely: a browser can't land native
-  // Tab-focus on an element that becomes `disabled` in the instant between
-  // blur and focus, and per-Domain write serialization already makes the
-  // wider disable unnecessary for correctness.
-  const [pending, setPending] = useState<Set<string>>(new Set());
-  const pendingDomains = useMemo(
-    () => new Set(Array.from(pending, (k) => k.slice(0, k.indexOf(':')))),
-    [pending],
-  );
-  const [seenDomains, setSeenDomains] = useState(domains);
-  if (seenDomains !== domains) {
-    setSeenDomains(domains);
+  // Optimistic values on top of the stored ones, keyed by field. When the
+  // stored rows change (refetch, realtime), the ones not mid-save are dropped
+  // so a stale copy can't shadow a newer value — done during render, not in an
+  // effect, per React's "adjust state when a prop changes" pattern.
+  const [overrides, setOverrides] = useState<Partial<Record<ThresholdKey, number | null>>>({});
+  // Keyed by field: a save in flight for one must not disable its siblings,
+  // or Tab drops focus off the form (a browser can't land native Tab-focus on
+  // an element that becomes `disabled` between blur and focus).
+  const [pending, setPending] = useState<Set<ThresholdKey>>(new Set());
+  const [seenStored, setSeenStored] = useState(stored);
+  if (seenStored !== stored) {
+    setSeenStored(stored);
     setOverrides((prev) =>
-      Object.fromEntries(Object.entries(prev).filter(([id]) => pendingDomains.has(id))));
+      Object.fromEntries(Object.entries(prev).filter(([key]) => pending.has(key as ThresholdKey))));
   }
+  const [error, setError] = useState<string | null>(null);
+  // One write chain: the thresholds of a row are one jsonb object, so two
+  // saves landing out of order would let the older one erase the newer field.
+  const chain = useRef<Promise<void>>(Promise.resolve());
 
-  const [errors, setErrors] = useState<Record<string, string>>({});
-  // One write chain per Domain: risk_thresholds is written as a whole jsonb
-  // object, so two saves landing out of order would let the older one erase
-  // the newer field. Serializing per Domain keeps arrival order = intent order.
-  const chains = useRef<Map<string, Promise<void>>>(new Map());
+  const valueOf = (key: ThresholdKey): number | undefined => {
+    const override = overrides[key];
+    return override === undefined ? stored[key] : override ?? undefined;
+  };
 
-  const save = useCallback((domain: Domain, key: ThresholdKey, value: number | undefined) => {
-    const before = overrides[domain.id] ?? thresholdsOf(domain);
-    if (before[key] === value) return;
-    const next: DomainRiskThresholds = { ...before };
-    if (value === undefined) delete next[key];
-    else next[key] = value;
-
-    const fieldKey = `${domain.id}:${key}`;
-    setOverrides((prev) => ({ ...prev, [domain.id]: next }));
-    setErrors((prev) => {
-      if (!(domain.id in prev)) return prev;
-      const rest = { ...prev };
-      delete rest[domain.id];
-      return rest;
+  const save = useCallback((key: ThresholdKey, before: number | undefined, value: number | undefined) => {
+    if (before === value) return;
+    setOverrides((prev) => ({ ...prev, [key]: value ?? null }));
+    setError(null);
+    setPending((prev) => new Set(prev).add(key));
+    chain.current = chain.current.then(async () => {
+      const result = await writeEach(writable, (d) => setDomainRiskThreshold(d.id, key, value));
+      // useInitiativeRisk's queryKey doesn't depend on risk_thresholds, so a
+      // mounted InitiativeRiskWidget would otherwise not see the new ones.
+      void getQueryClient().invalidateQueries({ queryKey: ['initiativeRisk'] });
+      if (result.failed.length > 0) {
+        // A failed save must not keep the optimistic value: what is stored shows.
+        setOverrides((prev) => { const next = { ...prev }; delete next[key]; return next; });
+        setError(writeProblem(result));
+      }
+      setPending((prev) => { const next = new Set(prev); next.delete(key); return next; });
     });
-    setPending((prev) => new Set(prev).add(fieldKey));
-
-    const prior = chains.current.get(domain.id) ?? Promise.resolve();
-    const run: Promise<void> = prior
-      .catch(() => undefined)
-      .then(async () => {
-        try {
-          await updateDomain(domain.id, { risk_thresholds: next });
-          // updateDomain doesn't broadcast (unlike createDomain/deleteDomain's
-          // notifyDomainsChanged) and useInitiativeRisk's queryKey doesn't
-          // depend on risk_thresholds, so a mounted InitiativeRiskWidget would
-          // otherwise never see the new thresholds without a full remount.
-          void getQueryClient().invalidateQueries({ queryKey: ['initiativeRisk'] });
-        } catch (e) {
-          // Roll back — a failed save must not keep the optimistic value.
-          setOverrides((prev) => ({ ...prev, [domain.id]: before }));
-          setErrors((prev) => ({
-            ...prev,
-            [domain.id]: e instanceof Error ? e.message : t("Couldn't save"),
-          }));
-        }
-      })
-      .finally(() => {
-        if (chains.current.get(domain.id) === run) {
-          chains.current.delete(domain.id);
-        }
-        setPending((prev) => {
-          const n = new Set(prev);
-          n.delete(fieldKey);
-          return n;
-        });
-      });
-    chains.current.set(domain.id, run);
-  }, [overrides, t]);
-
-  if (!loading && domains.length === 0) {
-    return (
-      <p className="text-[12px] text-muted-foreground">
-        {t('No Domains in this Space yet. Thresholds are set per Domain, so there is nothing to configure until one exists.')}
-      </p>
-    );
-  }
+  }, [writable]);
 
   return (
     <div className="space-y-6">
       <p className="text-[12px] text-muted-foreground -mt-2">
-        {t('How the Strategy cross-section judges each Domain’s work. Leave a field blank to use the default shown. Changes take effect the next time a Strategy’s risk is computed.')}
+        {t('How the Portfolio cross-section judges the work. Leave a field blank to use the default shown. Changes take effect the next time a Portfolio’s risk is computed.')}
       </p>
-
-      {domains.map((domain) => {
-        const current = overrides[domain.id] ?? thresholdsOf(domain);
-        return (
-          <SettingsIsland key={domain.id} title={domain.name} level={level}>
-            {FIELDS.map((f) => (
+      <SpaceSettingsState loading={loading} error={loadError} empty={domains.length === 0} reach={reach} />
+      {domains.length > 0 && (
+        <SettingsIsland>
+          {FIELDS.map((f) => {
+            const value = valueOf(f.key);
+            return (
               <SettingRow key={f.key} label={t(f.label)} desc={t(f.hint)}>
                 <ThresholdInput
                   label={`${t(f.label)}, ${t(f.unit)}`}
                   // Remount whenever the saved value changes (commit, rollback,
                   // refetch), so the draft is always seeded from the truth and
                   // never goes stale on a same-key prop change.
-                  key={`${f.key}:${current[f.key] ?? ''}`}
-                  value={current[f.key]}
+                  key={`${f.key}:${value ?? ''}`}
+                  value={value}
                   placeholder={RISK_THRESHOLD_DEFAULTS[f.key]}
                   max={RISK_THRESHOLD_MAX[f.key]}
                   unit={t(f.unit)}
-                  disabled={pending.has(`${domain.id}:${f.key}`)}
-                  onCommit={(v) => save(domain, f.key, v)}
+                  disabled={reach === 'none' || pending.has(f.key)}
+                  onCommit={(v) => save(f.key, value, v)}
                 />
               </SettingRow>
-            ))}
-            {errors[domain.id] && (
-              <div className="px-5 py-2 text-[11px] text-destructive">{errors[domain.id]}</div>
-            )}
-          </SettingsIsland>
-        );
-      })}
+            );
+          })}
+          {error && <div role="alert" className="px-5 py-2 text-[11px] text-destructive">{error}</div>}
+        </SettingsIsland>
+      )}
     </div>
   );
 }

@@ -28,7 +28,7 @@ export interface Route {
 export const ROUTES: readonly Route[] = [
   { method: "GET", path: "/domains", tool: "listMyDomains", summary: "Domains you belong to" },
   { method: "GET", path: "/objects", tool: "listObjects", summary: "Objects (archived ones excluded)" },
-  { method: "GET", path: "/objects/{id}", tool: "getObject", idArg: "id", idIsUuid: true, summary: "One Object with its description, span, Lead, linked Strategies and Element counts by status" },
+  { method: "GET", path: "/objects/{id}", tool: "getObject", idArg: "id", idIsUuid: true, summary: "One Object with its description, span, Lead, linked Portfolios and Element counts by status" },
   { method: "GET", path: "/elements", tool: "listElements", summary: "Elements, filtered" },
   { method: "POST", path: "/elements", tool: "createElement", creates: true, summary: "Create an Element" },
   { method: "GET", path: "/elements/{id}", tool: "getElement", idArg: "id", summary: "One Element with its Sub-elements, labels, assignees and recent comments" },
@@ -51,7 +51,7 @@ export const ROUTES: readonly Route[] = [
   { method: "GET", path: "/activity", tool: "getRecentActivity", summary: "Recent Element changes" },
   { method: "GET", path: "/workers", tool: "listWorkers", summary: "Workers you can assign" },
   { method: "GET", path: "/me", tool: "getMe", summary: "Who you are here: your user, Spaces and Worker" },
-  { method: "GET", path: "/search/all", tool: "search", summary: "Search Elements, Objects, Strategies and Notes at once" },
+  { method: "GET", path: "/search/all", tool: "search", summary: "Search Elements, Objects, Portfolios and Notes at once" },
   { method: "POST", path: "/objects", tool: "createObject", creates: true, summary: "Create an Object in a Domain" },
   { method: "POST", path: "/domains", tool: "createDomain", creates: true, summary: "Create a Domain in a Space (you become its owner)" },
   { method: "POST", path: "/visions", tool: "createVision", creates: true, summary: "Create a Vision in a Space" },

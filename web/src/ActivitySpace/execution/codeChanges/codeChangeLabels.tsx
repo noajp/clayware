@@ -6,7 +6,7 @@ import { useI18n } from '@/Function/i18n/I18nProvider';
 import type { CriterionVerdict, IntentVerdict, ReviewState } from '@/Function/codeReview/diffModel';
 
 // The words and tones a code change is shown with — in the Element's list, on
-// the Strategy, and in the review screen. Labels are English source strings
+// the Portfolio, and in the review screen. Labels are English source strings
 // for t().
 
 const STATE_ICON: Record<CodeChange['state'], { icon: typeof GitPullRequest; color: string }> = {

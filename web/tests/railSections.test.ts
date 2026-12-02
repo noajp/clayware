@@ -5,8 +5,8 @@ describe('railSectionOf', () => {
   it('puts each screen under its place on the rail', () => {
     expect(railSectionOf('ai')).toBe('assistant');
     expect(railSectionOf('inbox')).toBe('inbox');
-    expect(['vision', 'strategy', 'phase', 'timeline', 'domain-overview', 'objects', 'domain-elements', 'domains'].map(railSectionOf))
-      .toEqual(Array(8).fill('activity'));
+    expect(['vision', 'strategy', 'objects', 'domain-elements'].map(railSectionOf))
+      .toEqual(Array(4).fill('activity'));
     expect(['team', 'workload'].map(railSectionOf)).toEqual(['team', 'team']);
   });
   it('leaves Settings and the tools under none of them', () => {

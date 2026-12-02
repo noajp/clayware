@@ -1,10 +1,10 @@
 // The statuses a Space defines for itself (work_statuses).
 //
-// An Element, an Object and a Strategy each stand in one of the same seven
+// An Element, an Object and a Portfolio each stand in one of the same seven
 // stages — Backlog, To Do, In Progress, In Review, Done, Blocked, Cancelled —
 // and that stage is what lists, boards and reports go by. Within a stage a
 // Space can add statuses of its own, and give the stage's own status another
-// name, icon or colour. Objects and Strategies share one set (scope 'work');
+// name, icon or colour. Objects and Portfolios share one set (scope 'work');
 // Elements have theirs (scope 'element'): the stages are the same, the
 // statuses a Space adds under them are not.
 //
@@ -31,7 +31,7 @@ const STAGES: readonly StageLook[] = [
 ];
 
 /** Pure. The stage a saved stage name stands for: the earlier names of an
- *  Object's and a Strategy's stages are read as the stage they became. */
+ *  Object's and a Portfolio's stages are read as the stage they became. */
 export function stageOf(stage: string | null | undefined): string | null {
   if (!stage) return null;
   return ({ planned: 'todo', completed: 'done', canceled: 'cancelled' } as Record<string, string>)[stage] ?? stage;

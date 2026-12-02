@@ -48,7 +48,7 @@ describe('workDefinition / missingForWork', () => {
     `# 目的\n仕事を進める\n# 使うコネクタ\n${connectors.map((c) => `- ${c}`).join('\n')}`;
   const def = (id: string, connectors: string[], enabled = true) => ({ id, body: harnessBody(connectors), enabled });
 
-  it('resolves the Element’s own definition first, then the Strategy’s — the engine’s order', () => {
+  it('resolves the Element’s own definition first, then the Portfolio’s — the engine’s order', () => {
     const defs = [def('own', ['GitHub']), def('strategy', ['Slack'])];
     expect(workDefinition(['own', 'strategy'], defs)).toBe('own');
     expect(workDefinition([null, 'strategy'], defs)).toBe('strategy');

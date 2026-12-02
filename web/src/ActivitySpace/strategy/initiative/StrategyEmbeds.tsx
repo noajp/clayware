@@ -11,13 +11,16 @@ import { requestElementDetail } from '@/Function/shared/element/elementDetailReq
 import { Flag, GanttChart, Lightbulb, Target } from '@/ui/icons';
 import { updateObject, type ClaywareObjectWithChildren, type ElementWithDetails } from '@/hooks/useSupabase';
 import type { EmbedHost } from '@/Function/notebook/editor/embedBlocks';
-import { objectToGanttBar } from '@/ActivitySpace/execution/domain/DomainView';
+import { objectToGanttBar } from '@/ActivitySpace/execution/object/objectGanttBar';
+import { addObjectDependency, removeObjectDependency, setObjectDependencyKind, useObjectDependencies } from '@/hooks/objectDependencyData';
+import { asDependencyKind, dependencyConflicts, linkWouldLoop } from '@/Function/shared/objectDependencyModel';
+import { noticeElementSaveFailed } from '@/hooks/useSupabase';
 import { FrameLine } from './StrategyFrameLine';
 import { FRAME_VIEW, draftFrameSpec } from './frameLineModel';
 
-// The blocks a Strategy's description can hold: the lines of its frame (a
+// The blocks a Portfolio's description can hold: the lines of its frame (a
 // hypothesis, a success condition, something decided), how far its work has
-// come, its Elements, and its Objects on a Gantt. Each reads the Strategy's
+// come, its Elements, and its Objects on a Gantt. Each reads the Portfolio's
 // own rows, so a block written once stays current.
 
 import type { ZoomLevel } from '@/ActivitySpace/execution/element/gantt';
@@ -58,22 +61,46 @@ function ElementList({ elements, onOpen }: { elements: ElementWithDetails[]; onO
 function ObjectsGantt({ objects, onChanged, zoom }: { objects: ClaywareObjectWithChildren[]; onChanged: () => void; zoom: ZoomLevel }) {
   const { t } = useI18n();
   const bars = useMemo(() => objects.map(objectToGanttBar), [objects]);
+  const ids = useMemo(() => objects.map((o) => o.id), [objects]);
+  const { data: dependencies } = useObjectDependencies(ids);
+  const links = useMemo(() => {
+    const byId = new Map(objects.map((o) => [o.id, o]));
+    return dependencies.filter((l) => byId.has(l.blocker_object_id) && byId.has(l.blocked_object_id)).map((l) => {
+      const kind = asDependencyKind(l.kind);
+      const blocker = byId.get(l.blocker_object_id);
+      const blocked = byId.get(l.blocked_object_id);
+      return {
+        id: l.id, from: l.blocker_object_id, to: l.blocked_object_id, kind,
+        conflict: dependencyConflicts(kind, { start: blocker?.start_date, due: blocker?.due_date }, { start: blocked?.start_date, due: blocked?.due_date }),
+      };
+    });
+  }, [objects, dependencies]);
   if (!objects.length) return <p className="rounded-md border border-border/60 px-3 py-2.5 text-[13px] text-muted-foreground">{t('No Objects yet.')}</p>;
   return (
     <div className="h-[320px] overflow-hidden rounded-md border border-border/60">
       <GanttView defaultZoom={zoom} rowScale="object" elements={bars} leftHeaderLabel="Objects" onRefresh={onChanged}
-        onItemUpdate={(id, u) => updateObject(id, { start_date: u.start_date, due_date: u.due_date })} />
+        onItemUpdate={(id, u) => updateObject(id, { start_date: u.start_date, due_date: u.due_date })}
+        links={links}
+        // Dragged from one bar's end onto another: the second waits for the
+        // first — unless that would close a loop.
+        onLinkCreate={(from, to, kind) => {
+          const pairs = dependencies.map((l) => ({ blocker: l.blocker_object_id, blocked: l.blocked_object_id }));
+          if (pairs.some((p) => p.blocker === from && p.blocked === to) || linkWouldLoop(pairs, from, to)) return;
+          void addObjectDependency(from, to, kind).catch(noticeElementSaveFailed);
+        }}
+        onLinkKindChange={(link, kind) => { if (link.id) void setObjectDependencyKind(link.id, kind).catch(noticeElementSaveFailed); }}
+        onLinkRemove={(link) => { if (link.id) void removeObjectDependency(link.id).catch(noticeElementSaveFailed); }} />
     </div>
   );
 }
 
-/** What "/" offers in a Strategy's description, and how each block draws. */
+/** What "/" offers in a Portfolio's description, and how each block draws. */
 export function useStrategyEmbeds({ elements, objects, onOpenObject, onChanged, timelineZoom = 'quarter' }: {
   elements: ElementWithDetails[];
   objects: ClaywareObjectWithChildren[];
   onOpenObject?: (objectId: string, domainId: string | null) => void;
   onChanged: () => void;
-  /** The scale its Timeline block opens at: a top Strategy's by quarter, one under another by month. */
+  /** The scale its Timeline block opens at: a top Portfolio's by quarter, one under another by month. */
   timelineZoom?: ZoomLevel;
 }): EmbedHost {
   const { t } = useI18n();

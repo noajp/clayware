@@ -7,6 +7,7 @@ import { Loader2 } from '@/ui/icons';
 import { supabase } from '@/lib/supabase';
 import { useAuthContext } from '@/providers/AuthProvider';
 import { useActivitySpaces, fetchSpaceGuests, type SpaceGuestRow } from '@/hooks/useSupabase';
+import { useSpaceSettingDomains } from './useSpaceSettingDomains';
 import { useActiveSpaceId } from '@/Function/space/activeSpaceStore';
 import { WorkerAvatar } from '@/Function/shared/WorkerAvatar';
 import { Button } from '@/ui/button';
@@ -18,14 +19,11 @@ import { membershipErrorMessage } from '@/Function/membership/membershipErrors';
 import { useI18n } from '@/Function/i18n/I18nProvider';
 
 const ROLE_LABEL: Record<string, string> = { owner: 'Space owner', member: 'Member' };
-const DOMAIN_ROLE_LABEL: Record<string, string> = { owner: 'Domain owner', admin: 'Domain admin', member: 'Member', viewer: 'Viewer' };
 
-// Cross-boundary read of the current ActivitySpace: every Space member (role
-// editable here) plus every Guest across the Space's Domains (a domain_member
-// whose user_id never joined the Space itself). Invite / remove stay on
-// ActivitySpaceSettings and TeamSettings — this surface only unions the two
-// memberships for visibility and edits the one field neither of those touch:
-// activity_space_members.role.
+// Who reaches the current ActivitySpace: every Space member (role editable
+// here) and every Guest — a person who reaches part of it without having
+// joined it. Invite / remove stay on ActivitySpaceSettings; this surface
+// unions the two for visibility and edits activity_space_members.role.
 
 type SpaceRole = 'owner' | 'member';
 
@@ -58,6 +56,9 @@ export function MemberSettings() {
   const [rowErrors, setRowErrors] = useState<Record<string, string>>({});
   // Invited to the Space but not yet accepted: listed, never a member.
   const { invitees, refetch: refetchInvitees } = useScopeInvitations('space', active?.id);
+  // Invited to part of the Space and not yet answered: shown with the Guests.
+  const { ids: partIds, reach } = useSpaceSettingDomains();
+  const { invitees: guestInvitees, refetch: refetchGuestInvitees } = useScopeInvitations('domain', partIds);
 
   const reload = useCallback(async () => {
     if (!active) return;
@@ -65,7 +66,7 @@ export function MemberSettings() {
     try {
       const [{ data: memberRows, error: memberErr }, guestRows] = await Promise.all([
         supabase.from('activity_space_members').select('user_id, role').eq('activity_space_id', active.id),
-        // Cross-Domain Guests via RPC, not a plain domain_members select: see
+        // Guests via RPC, not a plain domain_members select: see
         // fetchSpaceGuests — domain_members' own RLS has no branch for
         // "workspace-privacy Domain + I'm a Space member", so a plain query
         // would silently miss every Domain the viewer hasn't personally
@@ -96,6 +97,7 @@ export function MemberSettings() {
     void reload();
   }, [reload]);
   useWhenInvitationsSettle(invitees, () => void reload());
+  useWhenInvitationsSettle(guestInvitees, () => void reload());
 
   const myRole = members.find((m) => m.user_id === user?.id)?.role ?? null;
   const isOwner = myRole === 'owner';
@@ -117,20 +119,14 @@ export function MemberSettings() {
     [members, profileFor],
   );
 
-  const sortedGuests = useMemo(
-    () =>
-      [...guests].sort((a, b) => {
-        if (a.domain_name !== b.domain_name) return a.domain_name.localeCompare(b.domain_name);
-        const an = profileFor(a.user_id)?.display_name ?? '';
-        const bn = profileFor(b.user_id)?.display_name ?? '';
-        return an.localeCompare(bn);
-      }),
-    [guests, profileFor],
-  );
-  // A person Guest-invited into two Domains of this Space yields two rows
-  // (each worth showing — different Domain, possibly different role), but
-  // the heading counts people, matching "Space members (n)" above it.
-  const uniqueGuestCount = useMemo(() => new Set(guests.map((g) => g.user_id)).size, [guests]);
+  // A person invited to two parts of the Space is two rows and one Guest. They
+  // only look on where every part lets them only look.
+  const sortedGuests = useMemo(() => {
+    const viewOnly = new Map<string, boolean>();
+    for (const g of guests) viewOnly.set(g.user_id, (viewOnly.get(g.user_id) ?? true) && g.domain_role === 'viewer');
+    return [...viewOnly].map(([userId, only]) => ({ userId, viewOnly: only })).sort((a, b) =>
+      (profileFor(a.userId)?.display_name ?? '').localeCompare(profileFor(b.userId)?.display_name ?? ''));
+  }, [guests, profileFor]);
 
   const handleRoleChange = async (member: SpaceMemberRow, nextRole: SpaceRole) => {
     if (!active || pendingUserId) return;
@@ -198,7 +194,7 @@ export function MemberSettings() {
 
       <SettingsIsland
         title={t('Space members ({n})', { n: members.length })}
-        description={t('Everyone in "{space}", plus Guests invited into one of its Domains (except private Domains you’re not in). Invite and remove people from Space and Domain settings; change a Space member’s role here.', { space: active.name })}
+        description={t('Everyone in "{space}". Invite and remove people in Space settings, and change a member’s role here.', { space: active.name })}
       >
         <div className="px-5 py-2">
         {loading && members.length === 0 ? (
@@ -254,27 +250,24 @@ export function MemberSettings() {
           <Button type="button" variant="secondary" size="xs" onClick={() => setActiveSettingsSection('workspace')}>
             {t('Manage Space invites')}
           </Button>
-          <Button type="button" variant="ghost" size="xs" onClick={() => setActiveSettingsSection('domain')}>
-            {t('Manage Domain members')}
-          </Button>
         </div>
         </div>
       </SettingsIsland>
 
       <SettingsIsland
-        title={t('Guests ({n})', { n: uniqueGuestCount })}
-        description={t('Invited into a single Domain, not the Space — they see only the Domain that invited them.')}
+        title={t('Guests ({n})', { n: sortedGuests.length })}
+        description={t('People who reach part of this Space without being a member of it.')}
       >
         <div className="px-5 py-2">
         {loading && guests.length === 0 && members.length === 0 ? (
           <div className="py-3 text-[13px] text-muted-foreground">{t('Loading…')}</div>
-        ) : sortedGuests.length === 0 ? (
-          <div className="py-3 text-[13px] text-muted-foreground">{t('No Guests in this Space’s Domains.')}</div>
+        ) : sortedGuests.length === 0 && guestInvitees.length === 0 ? (
+          <div className="py-3 text-[13px] text-muted-foreground">{t('No Guests in this Space.')}</div>
         ) : (
           sortedGuests.map((g) => {
-            const profile = profileFor(g.user_id);
+            const profile = profileFor(g.userId);
             return (
-              <div key={`${g.domain_id}-${g.user_id}`} className="-mx-2 flex items-center gap-3 rounded-md px-2 py-2 transition-colors hover:bg-muted/40">
+              <div key={g.userId} className="-mx-2 flex items-center gap-3 rounded-md px-2 py-2 transition-colors hover:bg-muted/40">
                 <WorkerAvatar
                   worker={{ name: profile?.display_name, avatar_url: profile?.avatar_url }}
                   size={32}
@@ -285,13 +278,14 @@ export function MemberSettings() {
                     {profile?.display_name || t('Unnamed')}
                   </div>
                   <div className="text-[11px] text-muted-foreground truncate">
-                    {t('Guest of {domain} · {role}', { domain: g.domain_name, role: t(DOMAIN_ROLE_LABEL[g.domain_role] ?? g.domain_role) })}
+                    {t(g.viewOnly ? 'View only' : 'Can edit')}
                   </div>
                 </div>
               </div>
             );
           })
         )}
+        <PendingInviteRows invitees={guestInvitees} canCancel={(i) => reach === 'all' || i.invitedBy === user?.id} onChanged={() => void refetchGuestInvitees()} />
         </div>
       </SettingsIsland>
     </div>

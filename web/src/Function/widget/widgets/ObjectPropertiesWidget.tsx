@@ -41,6 +41,7 @@ import { Calendar as DateCalendar } from '@/ui/calendar';
 import { getCachedWeekStartsOn, usePreference } from '@/Function/settings/preferencesStore';
 import type { WidgetHost } from '../types';
 import { completionOf, isOpenStatus } from '@/Function/shared/completion';
+import { useSpaceTypes } from '@/hooks/useSpaceTypes';
 import { useI18n } from '@/Function/i18n/I18nProvider';
 import { parseDateOnly, toDateOnlyString, isOverdue } from '@/Function/shared/dateUtils';
 import { useModelKeyCheck } from '@/Function/team/useModelKeyCheck';
@@ -55,7 +56,7 @@ import { ModelKeyRow } from '@/Function/team/ModelKeyRow';
 // moved, removed, and re-added — and the ability to appear on a surface that
 // did not hard-code it.
 //
-// It fetches its own Domains / Workers / Strategies / custom columns. The host
+// It fetches its own Workers / Portfolios / custom columns. The host
 // hands it the Object and the Object's Elements; everything else is this
 // widget's business, which is what stops the host contract from growing a
 // field per widget.
@@ -84,12 +85,10 @@ export function ObjectPropertiesWidget({ host }: { host: WidgetHost }) {
     ? allStrategies.filter((s) => s.objectIds.includes(object.id))
     : [];
 
-  // Object-type catalogue lives on the Domain (domains.object_types). Pull it
-  // off the primary Domain so the Type picker offers the same vocabulary the
-  // Object list uses for its Type column.
+  // The Type picker offers the Space's Object types.
   const primaryDomain: Domain | null =
     domains.find((d) => d.id === object?.domain_id) ?? null;
-  const objectTypes: string[] = primaryDomain?.object_types ?? [];
+  const { objectTypes } = useSpaceTypes(object?.domain_id);
   // The statuses the Object's Space defines; the Object stands in one of them.
   const { rows: statusRows } = useWorkStatuses(primaryDomain?.activity_space_id);
   const nameOf = useStatusName();
@@ -98,9 +97,9 @@ export function ObjectPropertiesWidget({ host }: { host: WidgetHost }) {
   // Resolved by id: a lead from outside the picker's list still shows by name.
   const leadWorker: Worker | null = useWorkerById(object?.lead_id ?? null, allWorkers);
 
-  // Custom Properties (domain-scoped) for this Object — the same columns the
+  // Custom Properties for this Object — the same columns the
   // Object list shows, surfaced here as editable property rows. Fetched in an
-  // effect with a cancellation flag; the "no Domain" case is derived at render
+  // effect with a cancellation flag; the nowhere-filed case is derived at render
   // rather than written into state, so nothing sets state synchronously.
   const [fetched, setFetched] = useState<CustomColumnWithValues[]>([]);
   const [reloadToken, setReloadToken] = useState(0);
@@ -158,11 +157,10 @@ export function ObjectPropertiesWidget({ host }: { host: WidgetHost }) {
 
   return (
     <>
-      {/* Strategy — which Strategy(s) this Object is grouped under (a
-          Strategy can span Domains, so an Object can belong to more than
-          one). A gap, not a line, separates it from the Object's own fields
-          below, since it reads more like provenance than an editable
-          property. */}
+      {/* Portfolio — which Portfolio(s) this Object is grouped under (it can
+          belong to more than one). A gap, not a line, separates it from the
+          Object's own fields below, since it reads more like provenance than
+          an editable property. */}
       {owningStrategies.length > 0 && (
         <>
           {owningStrategies.map((s) => (
@@ -174,7 +172,7 @@ export function ObjectPropertiesWidget({ host }: { host: WidgetHost }) {
             >
               <RailRow
                 icon={<NavStrategyIcon size={12} className="text-muted-foreground" />}
-                name={t('Strategy')}
+                name={t('Portfolio')}
                 label={s.name}
               />
             </button>
@@ -296,7 +294,7 @@ function TypePickerRow({
       <DropdownMenuContent align="start" className="min-w-[180px]">
         {options.length === 0 && (
           <div className="px-2 py-1.5 text-[12px] text-muted-foreground italic">
-            {t('No types defined for this Domain')}
+            {t('No types defined yet.')}
           </div>
         )}
         {options.map((option) => (

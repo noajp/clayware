@@ -45,7 +45,6 @@ Space の中に三つがある。
 - **Object**: Element をまとめる持ち場。プロジェクトに近い
 - **Element**: 実行の単位。担当・期限・進捗・依存・動詞を持つ
 - **Subelement**: Element の内訳
-- **Domain**: Object を置く場所（部署・事業・案件の領域）。仕事の階層には入らない。今は、Object を見られる人・メンバー・種類などの設定を持つ
 - **Worker**: 人（`human`）か AI（`ai_agent`）
 - **Table の行**: 外の世界のもの（顧客・候補・問い合わせ）
 

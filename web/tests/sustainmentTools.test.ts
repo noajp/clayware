@@ -396,7 +396,7 @@ describe('the entries that offer it', () => {
       .toMatchObject({ ok: false, error: { status: 403 } });
   });
 
-  it('lets an Element run and a Strategy conversation read Sustainments, not write them', () => {
+  it('lets an Element run and a Portfolio conversation read Sustainments, not write them', () => {
     for (const entry of ['element', 'conversation']) {
       const d = (n: string) => catalog.decideCall(entry, catalog.catalogTool(n), {});
       expect(d('listSustainments')).toBe('allow');

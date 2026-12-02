@@ -25,7 +25,7 @@ export interface DomainAIConfig {
   max_turns?: number       // turns a run may take in all (5–200, default 60); an AI Worker's own limit wins
 }
 
-// Per-Domain thresholds for the Strategy risk cross-section, stored in
+// Per-Domain thresholds for the Portfolio risk cross-section, stored in
 // domains.risk_thresholds (jsonb). Every key optional; absent = the default
 // in Function/strategy/initiativeRiskModel.ts. Edited from Settings >
 // Elements > SLAs.
@@ -68,9 +68,9 @@ export interface Domain {
   object_type_icons?: Record<string, string>
   /** The Domain page's Note tab: shared Markdown. */
   note?: string | null
-  object_types: string[]        // Object (Project層) の型カタログ (Project / Strategy ...) — element_types とは別レイヤー
+  object_types: string[]        // Object (Project層) の型カタログ (Project / Portfolio ...) — element_types とは別レイヤー
   label_colors: Record<string, string>  // Label 名 → パレットキー (e.g. {"Bug":"red"})。色は Domain 共通
-  risk_thresholds: DomainRiskThresholds // Settings > Strategy > Risk thresholds。未設定は {}（DB 既定）
+  risk_thresholds: DomainRiskThresholds // Settings > Portfolio > Risk thresholds。未設定は {}（DB 既定）
   phase_defaults: DomainPhaseDefaults   // 新しい Phase の日付の初期値。未設定は {}（DB 既定）
 }
 
@@ -193,7 +193,7 @@ export interface ActivitySpace {
    *  approval matter); the owner or any member's screen may flip it
    *  only where the column grant and the screen allow. */
   memory_auto_capture?: boolean
-  /** What this Space calls Strategy, Object and Element (Function/i18n/spaceNouns.ts).
+  /** What this Space calls Portfolio, Object and Element (Function/i18n/spaceNouns.ts).
    *  A name left out is the built-in one. Owner only. */
   nouns?: SpaceNouns
 }
@@ -502,7 +502,7 @@ export function isAiWeight(v: unknown): v is AiWeight {
 export interface Element {
   id: string
   object_id: string | null
-  /** This Element's own definition (its output shape, its loop), over its Strategy's. */
+  /** This Element's own definition (its output shape, its loop), over its Portfolio's. */
   definition_id?: string | null
   /** How heavy its work is for an AI: picks the model by cost when no setting names one. */
   ai_weight?: string | null  // an AiWeight; read through isAiWeight
@@ -1196,8 +1196,8 @@ export interface Notification {
   kind: NotificationKind
   element_id: string | null
   comment_id: string | null
-  /** Strategy thread: comment_id's FK points at element_comments, so a
-   *  Strategy comment hangs off these two instead. */
+  /** Portfolio thread: comment_id's FK points at element_comments, so a
+   *  Portfolio comment hangs off these two instead. */
   strategy_id: string | null
   /** The decision a review-due notification is about, or the success
    *  condition a measure-missed one is about. */
@@ -1343,8 +1343,8 @@ export type AgentRunStepType =
   | 'error'
   | 'approval'
   | 'artifact'
-  // A conversation on a Strategy: the person's message, the agent's reply,
-  // a write to the Strategy, and a hand-over to the Planner.
+  // A conversation on a Portfolio: the person's message, the agent's reply,
+  // a write to the Portfolio, and a hand-over to the Planner.
   | 'message'
   | 'reply'
   | 'write'
@@ -1368,9 +1368,9 @@ export type AgentRunStepType =
 
 export interface AgentRun {
   id: string
-  /** The Element whose task this run carries out; null for a conversation on a Strategy. */
+  /** The Element whose task this run carries out; null for a conversation on a Portfolio. */
   element_id: string | null
-  /** The Strategy a conversation run is about; null for an Element's run. */
+  /** The Portfolio a conversation run is about; null for an Element's run. */
   strategy_id: string | null
   /** The Copilot session an anchor run belongs to; null for every other run. */
   ai_session_id: string | null
@@ -1768,7 +1768,7 @@ export interface ConstraintEffectRecord {
 }
 
 /** An activated constraint (B6) — the learning edge's truth. It
- *  lands in the planner's brief and the Strategy conversation
+ *  lands in the planner's brief and the Portfolio conversation
  *  (strategy scope) and in the definition's effective body at
  *  resolution (definition scope), as a projection computed at read
  *  time; the stored definition body is never rewritten by it.
@@ -2128,14 +2128,14 @@ export interface AgentOutput {
 }
 
 // =====================================================
-// Strategy — cross-Domain Object groupings (Linear Strategy-style)
+// Portfolio — cross-Domain Object groupings (Linear Portfolio-style)
 //
-// The set of Objects a Strategy bundles lives in the strategy_objects
-// junction and nowhere else (ADR 0017). Strategies can also nest other
-// Strategies as children via the strategy_children junction
+// The set of Objects a Portfolio bundles lives in the strategy_objects
+// junction and nowhere else (ADR 0017). Portfolios can also nest other
+// Portfolios as children via the strategy_children junction
 // (multi-parent allowed), forming a DAG for layered view composition.
 // scope (jsonb) carries the Domain hint and an optional saved view
-// (filter + display) so a Strategy can ship with its own list-controls
+// (filter + display) so a Portfolio can ship with its own list-controls
 // preset. It does not carry Object ids — a row whose jsonb still has a
 // key listing Objects is historical and is never read.
 // =====================================================
@@ -2148,12 +2148,12 @@ export interface StrategyScope {
   display?: ListControlsState['display']
 }
 
-/** How far a Strategy's AI work goes on its own: 'manual' waits for a
+/** How far a Portfolio's AI work goes on its own: 'manual' waits for a
  *  person's review of every AI result; 'auto' marks verified AI work done and
  *  starts the AI Elements it unblocks, stopping at a person's Element. */
 export type StrategyDelegation = 'manual' | 'auto'
 
-/** The top of Strategy, as a Domain is the top of Execution: not nested; it
+/** The top of Portfolio, as a Domain is the top of Execution: not nested; it
  *  holds Portfolios (strategies), and has members and a privacy as a
  *  Domain does. */
 export interface Vision {
@@ -2170,7 +2170,7 @@ export interface Vision {
   updated_at: string
 }
 
-/** The upkeep behind Strategy and Execution (accounting, CRM, people …):
+/** The upkeep behind Portfolio and Execution (accounting, CRM, people …):
  *  one button each on the ModeRail. It holds no functions yet. */
 export interface Sustainment {
   id: string
@@ -2224,7 +2224,7 @@ export interface Strategy {
   activity_space_id: string | null  // the Space it belongs to
   /** The Vision it belongs to; every Portfolio has one (its Space follows it). */
   vision_id: string
-  /** Order among its siblings in the Strategy list; null sorts after, oldest first. */
+  /** Order among its siblings in the Portfolio list; null sorts after, oldest first. */
   order_index?: number | null
   /** The Note pinned to it (its Document), shown under the description. */
   note_id?: string | null
@@ -2261,7 +2261,7 @@ export interface StrategyUpdate {
   work_status_id?: string | null
 }
 
-// Strategy → Objects junction — the single source of a Strategy's Object set.
+// Portfolio → Objects junction — the single source of a Portfolio's Object set.
 export interface StrategyObject {
   id: string
   strategy_id: string
@@ -2269,7 +2269,7 @@ export interface StrategyObject {
   created_at: string
 }
 
-// Strategy → Strategy junction (DAG nesting: multi-parent allowed).
+// Portfolio → Portfolio junction (DAG nesting: multi-parent allowed).
 export interface StrategyChild {
   parent_strategy_id: string
   child_strategy_id: string
@@ -2283,7 +2283,7 @@ export interface StrategyChildInsert {
   order_index?: number
 }
 
-// Strategy thread — same shape as ElementComment so one renderer serves both.
+// Portfolio thread — same shape as ElementComment so one renderer serves both.
 // author_id is null for an ai_agent (the FK points at auth.users and an agent
 // has no auth user); author_kind + author_name say who wrote it instead.
 export interface StrategyComment {
@@ -2345,8 +2345,8 @@ export interface ObjectCommentInsert {
 
 export interface StrategyWithObjects extends Strategy {
   objectIds: string[]
-  /** Parent Strategy ids from strategy_children (DAG — multi-parent allowed).
-   *  Empty = a top-level Strategy, shown at the root of the list. */
+  /** Parent Portfolio ids from strategy_children (DAG — multi-parent allowed).
+   *  Empty = a top-level Portfolio, shown at the root of the list. */
   parentIds: string[]
 }
 
@@ -2398,18 +2398,18 @@ export interface PhaseUpdate {
 }
 
 // =====================================================
-// Strategy "Intent" layer — the 認識2x2 + 実践2x2 backing
-// the new Strategy Document detail page. 9 tables, all
-// gated through the parent Strategy's RLS.
+// Portfolio "Intent" layer — the 認識2x2 + 実践2x2 backing
+// the new Portfolio Document detail page. 9 tables, all
+// gated through the parent Portfolio's RLS.
 // =====================================================
 
 export type IntentStatus = 'on_track' | 'at_risk' | 'off_track' | 'done'
 
-// One Master Intent per Strategy (parent_intent_id is null),
+// One Master Intent per Portfolio (parent_intent_id is null),
 // Sub-Intents nest under it. Captured + uncaptured dimensions
 // are first-class arrays so the UI can render the "what you
 // failed to measure" pills without parsing prose.
-// What a row under a Strategy is. `master` is the root spine one Strategy
+// What a row under a Portfolio is. `master` is the root spine one Portfolio
 // gets (never listed as a decision); the other two are the surfaces' rows.
 export type IntentKind = 'decision' | 'assumption' | 'measure' | 'master'
 

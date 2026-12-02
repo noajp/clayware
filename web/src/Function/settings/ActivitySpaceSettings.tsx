@@ -9,6 +9,7 @@ import { useActivitySpaces, updateActivitySpace, deleteActivitySpace } from '@/h
 import { supabase } from '@/lib/supabase';
 import { useAuthContext } from '@/providers/AuthProvider';
 import { getActiveSpaceId } from '@/Function/space/activeSpaceStore';
+import { countSpaceObjects } from '@/Function/space/data';
 import { SettingsIsland, SettingRow } from './SettingsControls';
 import { HeartbeatSettings } from './HeartbeatSettings';
 import { SpaceNounSettings } from './SpaceNounSettings';
@@ -177,12 +178,15 @@ export function ActivitySpaceSettings() {
 
   const handleDelete = async () => {
     if (!active) return;
-    const { count } = await supabase
-      .from('domains')
-      .select('id', { count: 'exact', head: true })
-      .eq('activity_space_id', active.id);
-    if ((count ?? 0) > 0) {
-      await appDialog.alert(t('"{name}" still has Domains. Move or delete them before deleting the Space.', { name: active.name }));
+    let count: number;
+    try {
+      count = await countSpaceObjects(active.id);
+    } catch {
+      await appDialog.alert(t('Could not check what is left in the Space. Try again.'));
+      return;
+    }
+    if (count > 0) {
+      await appDialog.alert(t('"{name}" still has {count} Objects, including archived ones. Delete them before deleting the Space.', { name: active.name, count }));
       return;
     }
     // Deleting a Space takes everything in it, so it asks for the name typed
@@ -293,7 +297,7 @@ export function ActivitySpaceSettings() {
           <div>
             <h2 className={`${FONT.lg} text-foreground`}>{t('Members ({n})', { n: members.length })}</h2>
             <p className="text-[12px] text-muted-foreground mt-0.5">
-              {t('Space members can see every Workspace Domain. Invite people to a single Domain instead to add them as a Guest.')}
+              {t('Space members see everything in this Space that isn’t private. To share a single Object, invite people from that Object.')}
             </p>
           </div>
           {isOwner && (
@@ -354,7 +358,7 @@ export function ActivitySpaceSettings() {
 
       {showInvite && (
         <InviteUserDialog
-          target={{ kind: 'space', spaceId: active.id }}
+          spaceId={active.id}
           existingMemberIds={new Set(members.map((m) => m.user_id))}
           pendingInviteeIds={new Set(invitees.map((i) => i.userId))}
           onClose={() => setShowInvite(false)}

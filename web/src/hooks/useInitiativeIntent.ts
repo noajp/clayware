@@ -11,14 +11,14 @@ import { supabase } from '@/lib/supabase';
 import { useI18n } from '@/Function/i18n/I18nProvider';
 
 // =============================================================
-// One read, one root, for every section hanging off a Strategy's Intent.
+// One read, one root, for every section hanging off a Portfolio's Intent.
 //
 // The root Intent is why this is shared and not duplicated. `intents` carries a
-// partial unique index allowing exactly one parent-less row per Strategy, and
+// partial unique index allowing exactly one parent-less row per Portfolio, and
 // both the decisions and the assumptions surface create children under it. Two
 // sections each memoising their own creation would each insert on first use,
-// and whichever landed second would lose to the index — on a Strategy that has
-// never recorded anything, which is every Strategy the first time.
+// and whichever landed second would lose to the index — on a Portfolio that has
+// never recorded anything, which is every Portfolio the first time.
 //
 // The bundle is shared for the ordinary reason: it is eight queries, and asking
 // for them twice on one page buys nothing.
@@ -29,14 +29,14 @@ export interface InitiativeIntentState {
   data: IntentBundle | null;
   error: Error | null;
   refetch: () => void;
-  /** The Strategy's root Intent id, creating it on first use. */
+  /** The Portfolio's root Intent id, creating it on first use. */
   ensureRoot: () => Promise<string>;
   scope: InitiativeScope;
   /** Set when the scope could not be read. An empty scope and a failed read
    *  look identical to a picker, and only one of them means "nothing to link". */
   scopeError: Error | null;
-  /** Whether this viewer may write intents here — the Strategy's owner.
-   *  Reading follows the Strategy (ADR 0022); writing does not, and every
+  /** Whether this viewer may write intents here — the Portfolio's owner.
+   *  Reading follows the Portfolio (ADR 0022); writing does not, and every
    *  composer reads this one answer instead of finding out from a refusal. */
   canEdit: boolean;
   /** Why a composer is locked, or null when it is not. Empty while the owner
@@ -48,11 +48,11 @@ export interface InitiativeIntentState {
 export function useInitiativeIntent(initiativeId: string, initiativeName: string, createdBy?: string | null): InitiativeIntentState {
   const userId = useCurrentUserId();
   const { t } = useI18n();
-  // A surface that already holds the Strategy row passes its owner; a
+  // A surface that already holds the Portfolio row passes its owner; a
   // widget that only knows the id asks once. Until either answers, nobody
   // can write — a composer that appears and then locks reads as a flicker,
   // but one that opens and then refuses reads as a broken promise.
-  // The Space comes from the row too: an owner of the Strategy's Space
+  // The Space comes from the row too: an owner of the Portfolio's Space
   // edits it as well as its creator.
   const owner = useQuery({
     queryKey: ['strategy-owner', initiativeId],
@@ -70,10 +70,10 @@ export function useInitiativeIntent(initiativeId: string, initiativeName: string
   const lockReason = canEdit
     ? null
     : owner.isError
-      ? t("Could not tell who owns this Strategy — reload to try again")
+      ? t("Could not tell who owns this Portfolio — reload to try again")
       : resolvedOwner === undefined
         ? null
-        : t("Only the Strategy's owner can change its intent");
+        : t("Only the Portfolio's owner can change its intent");
   const { data, error, refetch } = useStrategyIntentBundle(initiativeId);
   const { scope, error: scopeError } = useInitiativeScope(initiativeId);
 

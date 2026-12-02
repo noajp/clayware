@@ -2,7 +2,6 @@
 
 import { appDialog } from '@/Function/shared/appDialogStore';
 import { formatError } from '@/Function/shared/formatError';
-import { setActiveDomainId } from '@/Function/space/domainsStore';
 
 import { useExplorerData } from '@/Function/shared/ExplorerDataContext';
 
@@ -48,7 +47,7 @@ const CANVAS_ONLY = ['generated-app'];
 // description, one quiet row (reactions, attaching a file) with the
 // attached files right under it, its Milestones, then its Updates — the
 // thread people and agents leave on it. The rail beside (Properties,
-// Strategy intent, …) stays a widget board.
+// Portfolio intent, …) stays a widget board.
 // =============================================================
 
 interface OverviewViewProps {
@@ -56,8 +55,8 @@ interface OverviewViewProps {
   object: ClaywareObjectWithChildren;
   onRefresh?: () => void;
   onNavigate?: (nav: { objectId?: string | null; strategyId?: string }) => void;
-  /** Switch the active top-level activity — the Strategy rows use this to
-   *  jump out to the Strategy surface. */
+  /** Switch the active top-level activity — the Portfolio rows use this to
+   *  jump out to the Portfolio surface. */
   onViewChange?: (view: string) => void;
 }
 
@@ -110,13 +109,7 @@ export function OverviewView({
       object,
       explorerData,
       onRefresh,
-      onNavigate: nav => {
-        if (nav.domainId && !nav.objectId) {
-          setActiveDomainId(nav.domainId);
-          onNavigate?.({ objectId: null });
-          onViewChange?.('domain-overview');
-        } else onNavigate?.(nav);
-      },
+      onNavigate: nav => onNavigate?.(nav),
       onViewChange,
     }),
     [object, elements, explorerData, onRefresh, onNavigate, onViewChange],

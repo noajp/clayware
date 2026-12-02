@@ -28,22 +28,22 @@ import type { AgentRunStatus, ElementWithDetails, IntegrationDraft, IntegrationD
 import { conversationItems, traceStepFromWorkItem, workTally, type AgentSegment, type WorkItem } from './conversationModel';
 
 // =============================================================
-// The Strategy's conversation tab: the person and the agent engine settle
+// The Portfolio's conversation tab: the person and the agent engine settle
 // the abstract part — purpose, success conditions, premises, decisions, how
-// the work is carried out — and the engine writes each to the Strategy as it
+// the work is carried out — and the engine writes each to the Portfolio as it
 // is agreed. The breakdown stays the Planner's: the conversation hands it
 // over ("Draft the plan"), and the plan card at the foot shows the
-// Strategy's Elements as they are made and done. A Strategy that is already
+// Portfolio's Elements as they are made and done. A Portfolio that is already
 // clear goes straight to the Planner from that card or the Execution tab.
 // =============================================================
 
 export function StrategyConversation({ strategyId, spaceId, strategyDefinitionId, objects, onPlan, onAnswered }: {
   strategyId: string;
-  /** The Strategy's Space: its connections and harnesses are read from it. */
+  /** The Portfolio's Space: its connections and harnesses are read from it. */
   spaceId: string | null;
-  /** The Strategy's own harness, for resolving what an Element's work follows. */
+  /** The Portfolio's own harness, for resolving what an Element's work follows. */
   strategyDefinitionId: string | null;
-  /** The Strategy's Objects with their Elements: the plan card's checklist. */
+  /** The Portfolio's Objects with their Elements: the plan card's checklist. */
   objects: { id: string; name: string; elements?: ElementWithDetails[] }[];
   /** Draft the plan in the Execution tab, with this guidance. */
   onPlan: (guidance: string) => void;
@@ -71,7 +71,7 @@ export function StrategyConversation({ strategyId, spaceId, strategyDefinitionId
   );
   const { data: runStatuses } = useLatestRunStatuses(elementIds);
   // What each Element's work would go without: the connectors its harness
-  // (its own, else this Strategy's — the engine's resolution) names that
+  // (its own, else this Portfolio's — the engine's resolution) names that
   // the Space has not connected. Read live, so a start card and a
   // connection card agree with the moment they are pressed, not proposed.
   const integrations = useIntegrations(spaceId);
@@ -117,7 +117,7 @@ export function StrategyConversation({ strategyId, spaceId, strategyDefinitionId
       <div ref={listRef} className="space-y-5">
         {empty && !talk.loading && (
           <div className="ai-surface space-y-3 px-4 py-4">
-            <p className="text-[13px] text-foreground">{t('Settle what this Strategy is for by talking it through. What is agreed is written to the Strategy — purpose, success conditions, premises, decisions and how the work is done — and the Planner breaks it down from there.')}</p>
+            <p className="text-[13px] text-foreground">{t('Settle what this Portfolio is for by talking it through. What is agreed is written to the Portfolio — purpose, success conditions, premises, decisions and how the work is done — and the Planner breaks it down from there.')}</p>
             <p className="text-[12px] text-muted-foreground">{t('If it is already clear, go straight to the plan below.')}</p>
             <div className="flex flex-wrap gap-1.5">
               {starters.map((s) => (
@@ -161,7 +161,7 @@ export function StrategyConversation({ strategyId, spaceId, strategyDefinitionId
           }}
           rows={1}
           placeholder={talk.working ? t('Answering…') : t('Talk about the purpose, what success looks like, or what worries you')}
-          aria-label={t('Message about this Strategy')}
+          aria-label={t('Message about this Portfolio')}
           className="max-h-[200px] min-h-[28px] flex-1 resize-none bg-transparent px-1 py-1 text-[13px] leading-[1.5] outline-none"
         />
         {talk.run && !talk.working && (
@@ -241,7 +241,7 @@ function WorkLine({ items }: { items: WorkItem[] }) {
   const [open, setOpen] = useState(false);
   const tally = workTally(items);
   const parts = [
-    tally.write ? t('Wrote {n} to the Strategy', { n: tally.write }) : '',
+    tally.write ? t('Wrote {n} to the Portfolio', { n: tally.write }) : '',
     tally.read ? t('Read {n}', { n: tally.read }) : '',
     tally.web ? t('Searched the web {n}', { n: tally.web }) : '',
     tally.start + tally.answer + tally.connect ? t('Proposed {n} actions', { n: tally.start + tally.answer + tally.connect }) : '',
@@ -451,7 +451,7 @@ function AnswerCard({ item, onAnswered }: { item: WorkItem; onAnswered: () => vo
 
 const DONE = new Set(['done']);
 
-/** The plan as it stands: the Strategy's Elements by Object, checked off as
+/** The plan as it stands: the Portfolio's Elements by Object, checked off as
  *  they are done. Each Object is named once, over its own rows, never as a
  *  tag repeated on every row; the marks sit in one fixed column so every
  *  title starts at the same x. */
@@ -478,7 +478,7 @@ function PlanCard({ objects, onPlan }: { objects: { id: string; name: string; el
         <Button size="xs" variant="ghost" onClick={onPlan}>{total ? t('Plan again') : t('Break down with AI')}</Button>
       </div>
       {total === 0 ? (
-        <p className="mt-1.5 text-[12px] text-muted-foreground">{t('No plan yet. The Planner breaks the Strategy down into Objects and Elements from what is recorded.')}</p>
+        <p className="mt-1.5 text-[12px] text-muted-foreground">{t('No plan yet. The Planner breaks the Portfolio down into Objects and Elements from what is recorded.')}</p>
       ) : (
         <div className="mt-2 space-y-3">
           {shown.map((g) => (

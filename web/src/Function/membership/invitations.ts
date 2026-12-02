@@ -31,8 +31,9 @@ export function invitationScope(invitation: Pick<MembershipInvitation, 'activity
   return { scope: 'object', scopeId: invitation.object_id ?? '' };
 }
 
-/** The concept name for a scope. Concept names stay in English in every locale. */
-export const SCOPE_LABEL: Record<InvitationScope, string> = { space: 'Space', domain: 'Domain', object: 'Object' };
+/** What an invitation is to, as it is named on screen. One to part of a Space
+ *  (a Domain) is only its name. Concept names stay in English in every locale. */
+export const SCOPE_LABEL: Record<InvitationScope, string | null> = { space: 'Space', domain: null, object: 'Object' };
 
 function scopeColumn(scope: InvitationScope): 'activity_space_id' | 'domain_id' | 'object_id' {
   return scope === 'space' ? 'activity_space_id' : scope === 'domain' ? 'domain_id' : 'object_id';
@@ -42,9 +43,6 @@ function scopeColumn(scope: InvitationScope): 'activity_space_id' | 'domain_id' 
 function invitationErrorMessage(error: unknown): string {
   const e = error as { code?: string; message?: string; hint?: string } | null;
   const message = e?.message ?? '';
-  if (/viewer_reaches_through_space/.test(e?.hint ?? '')) {
-    return translate('This person already works in this Domain through its Space. Invite them as a member, or change their role in the member list.');
-  }
   if (e?.code === '42501') return translate('Only people who manage this can invite to it or cancel an invitation.');
   if (e?.code === '23505') {
     return translate(/pending/i.test(message)
@@ -72,11 +70,9 @@ function afterJoining(): void {
   notifyDomainsChanged();
 }
 
-/** Invite someone to a Space, Domain or Object. A Domain invitation may make
- *  them a viewer, who reads everything in it and changes nothing. */
-export async function inviteMember(scope: InvitationScope, scopeId: string, userId: string, role: InvitationRole = 'member'): Promise<string> {
-  const args = { p_scope: scope, p_scope_id: scopeId, p_user: userId, ...(role === 'viewer' ? { p_role: role } : {}) };
-  const { data, error } = await supabase.rpc('invite_member', args);
+/** Invite someone to a Space or an Object. */
+export async function inviteMember(scope: Exclude<InvitationScope, 'domain'>, scopeId: string, userId: string): Promise<string> {
+  const { data, error } = await supabase.rpc('invite_member', { p_scope: scope, p_scope_id: scopeId, p_user: userId });
   if (error) throw new Error(invitationErrorMessage(error));
   invalidateInvitations();
   return data as string;
@@ -146,17 +142,18 @@ export interface PendingInvitee {
 
 const EMPTY_INVITEES: PendingInvitee[] = [];
 
-/** Pending invitations to one Space / Domain / Object, for its member list.
+/** Pending invitations to one Space / Domain / Object (or to several), for its member list.
  *  Visible to the scope's members and the people who manage it. */
-export function useScopeInvitations(scope: InvitationScope, scopeId: string | null | undefined) {
+export function useScopeInvitations(scope: InvitationScope, scopeId: string | readonly string[] | null | undefined) {
+  const ids = !scopeId ? [] : typeof scopeId === 'string' ? [scopeId] : [...scopeId].sort();
   const query = useQuery({
-    queryKey: [...INVITATIONS_QUERY_KEY, scope, scopeId],
-    enabled: !!scopeId,
+    queryKey: [...INVITATIONS_QUERY_KEY, scope, ids],
+    enabled: ids.length > 0,
     queryFn: async (): Promise<PendingInvitee[]> => {
       const { data, error } = await supabase
         .from('membership_invitations')
         .select('id, invitee_id, invited_by, role')
-        .eq(scopeColumn(scope), scopeId!)
+        .in(scopeColumn(scope), ids)
         .eq('status', 'pending')
         .order('created_at');
       if (error) throw error;

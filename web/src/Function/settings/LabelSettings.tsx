@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { MoreHorizontal, Plus, Tag } from '@/ui/icons';
 import { Button, ButtonAppearanceProvider } from '@/ui/button';
 import { Popover, PopoverTrigger } from '@/ui/popover';
@@ -15,82 +15,102 @@ import {
 } from '@/ui/dialog';
 import { MenuShell } from '@/Function/shared/menu';
 import { LabelPaletteRows } from '@/Function/shared/LabelPaletteRows';
-import { LABEL_PALETTE, labelColor, useLabelColors } from '@/Function/shared/labelColor';
+import { labelColor, paletteHex, useLabelColors } from '@/Function/shared/labelColor';
 import { CONTROL } from '@/shared/designTokens';
 import { SettingsIsland } from './SettingsControls';
 import { useI18n } from '@/Function/i18n/I18nProvider';
-import { useLabelCatalog, type DomainLabelState } from './useLabelCatalog';
+import { SpaceSettingsState } from './SpaceSettingsState';
+import { useLabelCatalog } from './useLabelCatalog';
 import {
-  buildLabelCatalog,
   formatElementCount,
   formatLabelCount,
   newLabelProblem,
   normalizeLabelName,
-  type LabelEntry,
+  type SpaceLabelEntry,
 } from './labelCatalog';
 
-// Settings › Elements › Labels. One section per Domain of the current Space,
-// because that is the unit a label's colour lives in: `domains.label_colors`.
-// The list is the union of what Elements carry and what the colour map knows,
-// so a label created here ahead of use shows as "Unused" until the first
-// Element picks it up — and an Element's free-text label with no colour shows
-// up too, ready to be given one.
+// Settings › Elements › Labels: one list for the Space. It is the union of
+// what Elements carry and what the colour maps know, so a label created here
+// ahead of use shows as "Unused" until the first Element picks it up — and an
+// Element's free-text label with no colour shows up too, ready to be given one.
 
 const DEFAULT_NEW_LABEL_COLOR = 'grey';
 
 type PendingAction =
-  | { kind: 'rename'; domain: DomainLabelState; from: string; to: string; count: number; merges: boolean }
-  | { kind: 'delete'; domain: DomainLabelState; name: string; count: number };
+  | { kind: 'rename'; entry: SpaceLabelEntry; to: string; merges: boolean }
+  | { kind: 'delete'; entry: SpaceLabelEntry };
 
 export function LabelSettings() {
   const { t } = useI18n();
-  const { domains, loading, error, busyDomains, setColor, rename, remove } = useLabelCatalog();
+  const { entries, loaded, loading, empty, reach, loadError, error, busy, setColor, rename, remove } = useLabelCatalog();
   const [pending, setPending] = useState<PendingAction | null>(null);
+  const [creating, setCreating] = useState(false);
   useLabelColors();
+  const canEdit = reach !== 'none';
 
   const confirmPending = () => {
     if (!pending) return;
-    if (pending.kind === 'rename') void rename(pending.domain.id, pending.from, pending.to);
-    else void remove(pending.domain.id, pending.name);
+    if (pending.kind === 'rename') void rename(pending.entry.name, pending.to);
+    else void remove(pending.entry.name);
     setPending(null);
   };
+
+  const unused = entries.filter((e) => e.count === 0).length;
+  const description = !loaded
+    ? t('Counting…')
+    : entries.length === 0
+      ? t('No labels yet')
+      : entries.length === 1
+        ? t('1 label · {unused} unused', { unused })
+        : t('{n} labels · {unused} unused', { n: entries.length, unused });
 
   return (
     <div className="space-y-6">
       <p className="-mt-2 text-[12px] text-muted-foreground">
-        {t('Labels are free text on Elements; each Domain remembers a colour per name. Renaming or deleting one here rewrites every Element in that Domain — an Element homed in two Domains changes in both.')}
+        {t('Renaming or deleting a label here changes every Element that carries it.')}
       </p>
 
       {error && (
-        <div className="text-[12px] text-destructive">{error}</div>
+        <div role="alert" className="text-[12px] text-destructive">{error}</div>
       )}
+      <SpaceSettingsState loading={loading} error={loadError} empty={empty} reach={reach} />
 
-      {loading && domains.length === 0 ? (
-        <div className="text-[13px] text-muted-foreground">{t('Loading…')}</div>
-      ) : domains.length === 0 ? (
-        <div className="text-[13px] text-muted-foreground">{t('No Domains in this Space yet.')}</div>
-      ) : (
-        domains.map((domain) => (
-          <DomainLabels
-            key={domain.id}
-            domain={domain}
-            busy={busyDomains.has(domain.id)}
-            onColor={(name, colorKey) => void setColor(domain.id, name, colorKey)}
-            onRename={(from, to, entries) =>
-              setPending({
-                kind: 'rename',
-                domain,
-                from,
-                to,
-                count: entries.find((e) => e.name === from)?.count ?? 0,
-                merges: entries.some((e) => e.name === to),
-              })
-            }
-            onDelete={(name, entries) =>
-              setPending({ kind: 'delete', domain, name, count: entries.find((e) => e.name === name)?.count ?? 0 })
-            }
-          />
-        ))
+      {!empty && (
+        <SettingsIsland description={description}>
+          <div className="px-5 py-2">
+            {entries.map((entry) => (
+              <LabelRow
+                key={entry.name}
+                entry={entry}
+                loaded={loaded}
+                busy={busy}
+                canEdit={canEdit}
+                onColor={(colorKey) => void setColor(entry.name, colorKey)}
+                onRename={(to) => setPending({ kind: 'rename', entry, to, merges: entries.some((e) => e.name === to) })}
+                onDelete={() => setPending({ kind: 'delete', entry })}
+              />
+            ))}
+            {canEdit && (creating ? (
+              <NewLabelRow
+                entries={entries}
+                onCreate={(name, colorKey) => {
+                  void setColor(name, colorKey);
+                  setCreating(false);
+                }}
+                onCancel={() => setCreating(false)}
+              />
+            ) : (
+              <div className="flex h-10 items-center">
+                <ButtonAppearanceProvider appearance="inline">
+                  <Button variant="ghost" size="sm" onClick={() => setCreating(true)}>
+                    <Plus size={CONTROL.icon.sm} />
+                    {t('New label')}
+                  </Button>
+                </ButtonAppearanceProvider>
+              </div>
+            ))}
+          </div>
+        </SettingsIsland>
       )}
 
       {pending && (
@@ -100,81 +120,23 @@ export function LabelSettings() {
   );
 }
 
-function DomainLabels({
-  domain,
-  busy,
-  onColor,
-  onRename,
-  onDelete,
-}: {
-  domain: DomainLabelState;
-  busy: boolean;
-  onColor: (name: string, colorKey: string) => void;
-  onRename: (from: string, to: string, entries: LabelEntry[]) => void;
-  onDelete: (name: string, entries: LabelEntry[]) => void;
-}) {
-  const { t } = useI18n();
-  const entries = useMemo(() => buildLabelCatalog(domain.rows, domain.colors), [domain.rows, domain.colors]);
-  const [creating, setCreating] = useState(false);
-
-  const unused = entries.filter((e) => e.count === 0).length;
-  const description = !domain.loaded
-    ? t('Counting…')
-    : entries.length === 0
-      ? t('No labels yet')
-      : entries.length === 1
-        ? t('1 label · {unused} unused', { unused })
-        : t('{n} labels · {unused} unused', { n: entries.length, unused });
-
-  return (
-    <SettingsIsland title={domain.name} description={description}>
-      <div className="px-5 py-2">
-        {entries.map((entry) => (
-          <LabelRow
-            key={entry.name}
-            domain={domain}
-            entry={entry}
-            busy={busy}
-            onColor={(colorKey) => onColor(entry.name, colorKey)}
-            onRename={(to) => onRename(entry.name, to, entries)}
-            onDelete={() => onDelete(entry.name, entries)}
-          />
-        ))}
-        {creating ? (
-          <NewLabelRow
-            entries={entries}
-            onCreate={(name, colorKey) => {
-              onColor(name, colorKey);
-              setCreating(false);
-            }}
-            onCancel={() => setCreating(false)}
-          />
-        ) : (
-          <div className="flex h-10 items-center">
-            <ButtonAppearanceProvider appearance="inline">
-              <Button variant="ghost" size="sm" onClick={() => setCreating(true)}>
-                <Plus size={CONTROL.icon.sm} />
-                {t('New label')}
-              </Button>
-            </ButtonAppearanceProvider>
-          </div>
-        )}
-      </div>
-    </SettingsIsland>
-  );
-}
+/** The colour a label is shown in: the picked one, else one made from its name. */
+const entryHex = (entry: SpaceLabelEntry) => (entry.colorKey ? paletteHex(entry.colorKey) : labelColor(entry.name, ''));
 
 function LabelRow({
-  domain,
   entry,
+  loaded,
   busy,
+  canEdit,
   onColor,
   onRename,
   onDelete,
 }: {
-  domain: DomainLabelState;
-  entry: LabelEntry;
+  entry: SpaceLabelEntry;
+  /** Usage has arrived. Until then counts are unknown and rename / delete wait. */
+  loaded: boolean;
   busy: boolean;
+  canEdit: boolean;
   onColor: (colorKey: string) => void;
   onRename: (to: string) => void;
   onDelete: () => void;
@@ -202,9 +164,9 @@ function LabelRow({
     <div className="-mx-2 flex h-10 items-center gap-2 rounded-md px-2 transition-colors hover:bg-muted/40">
       <ColorSwatch
         label={entry.name}
-        hex={labelColor(entry.name, domain.id)}
+        hex={entryHex(entry)}
         colorKey={entry.colorKey}
-        onPick={onColor}
+        onPick={canEdit ? onColor : undefined}
       />
       {editing ? (
         <input
@@ -229,46 +191,49 @@ function LabelRow({
         <span className="min-w-0 flex-1 truncate px-2 text-[13px] text-foreground">{entry.name}</span>
       )}
       <span className="shrink-0 text-[12px] tabular-nums text-muted-foreground">
-        {domain.loaded ? formatLabelCount(entry.count) : '…'}
+        {loaded ? formatLabelCount(entry.count) : '…'}
       </span>
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <Button
-            variant="ghost"
-            size="icon-xs"
-            aria-label={t('Actions for {name}', { name: entry.name })}
-            disabled={busy || !domain.loaded}
-          >
-            <MoreHorizontal size={CONTROL.icon.xs} />
-          </Button>
-        </DropdownMenuTrigger>
-        <MenuShell
-          as="dropdown"
-          align="end"
-          onCloseAutoFocus={(e) => {
-            if (keepFocusOffTriggerRef.current) {
-              e.preventDefault();
-              keepFocusOffTriggerRef.current = false;
-            }
-          }}
-        >
-          <DropdownMenuItem
-            onSelect={() => {
-              keepFocusOffTriggerRef.current = true;
-              setDraft(entry.name);
-              setEditing(true);
+      {/* A label used only where the viewer may not write has nothing for them to rename. */}
+      {canEdit && entry.editable && (
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button
+              variant="ghost"
+              size="icon-xs"
+              aria-label={t('Actions for {name}', { name: entry.name })}
+              disabled={busy || !loaded}
+            >
+              <MoreHorizontal size={CONTROL.icon.xs} />
+            </Button>
+          </DropdownMenuTrigger>
+          <MenuShell
+            as="dropdown"
+            align="end"
+            onCloseAutoFocus={(e) => {
+              if (keepFocusOffTriggerRef.current) {
+                e.preventDefault();
+                keepFocusOffTriggerRef.current = false;
+              }
             }}
           >
-            {t('Rename')}
-          </DropdownMenuItem>
-          <DropdownMenuItem
-            onSelect={onDelete}
-            className="text-[var(--status-danger)] focus:text-[var(--status-danger)]"
-          >
-            {t('Delete')}
-          </DropdownMenuItem>
-        </MenuShell>
-      </DropdownMenu>
+            <DropdownMenuItem
+              onSelect={() => {
+                keepFocusOffTriggerRef.current = true;
+                setDraft(entry.name);
+                setEditing(true);
+              }}
+            >
+              {t('Rename')}
+            </DropdownMenuItem>
+            <DropdownMenuItem
+              onSelect={onDelete}
+              className="text-[var(--status-danger)] focus:text-[var(--status-danger)]"
+            >
+              {t('Delete')}
+            </DropdownMenuItem>
+          </MenuShell>
+        </DropdownMenu>
+      )}
     </div>
   );
 }
@@ -278,7 +243,7 @@ function NewLabelRow({
   onCreate,
   onCancel,
 }: {
-  entries: LabelEntry[];
+  entries: SpaceLabelEntry[];
   onCreate: (name: string, colorKey: string) => void;
   onCancel: () => void;
 }) {
@@ -297,7 +262,7 @@ function NewLabelRow({
     <div className="flex h-10 items-center gap-2">
       <ColorSwatch
         label={trimmed || t('the new label')}
-        hex={LABEL_PALETTE.find((p) => p.key === colorKey)?.hex ?? labelColor(trimmed)}
+        hex={paletteHex(colorKey)}
         colorKey={colorKey}
         onPick={setColorKey}
       />
@@ -344,15 +309,18 @@ function ColorSwatch({
   label: string;
   hex: string;
   colorKey: string | null;
-  onPick: (colorKey: string) => void;
+  /** Absent where the viewer may not change it: the mark alone. */
+  onPick?: (colorKey: string) => void;
 }) {
   const { t } = useI18n();
   const [open, setOpen] = useState(false);
+  const mark = <Tag aria-hidden size={12} className="shrink-0" style={{ color: hex }} />;
+  if (!onPick) return <span className="flex size-7 shrink-0 items-center justify-center">{mark}</span>;
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
         <Button variant="ghost" size="icon-sm" aria-label={t('Colour of {name}', { name: label })}>
-          <Tag aria-hidden size={12} className="shrink-0" style={{ color: hex }} />
+          {mark}
         </Button>
       </PopoverTrigger>
       <MenuShell align="start">
@@ -378,26 +346,23 @@ function ConfirmLabelDialog({
   onConfirm: () => void;
 }) {
   const { t } = useI18n();
-  const domain = action.domain.name;
-  const n = action.count;
+  const { name, reachable: n, stays } = action.entry;
   const count = formatElementCount(n);
 
-  const title = action.kind === 'rename' ? t('Rename “{name}”', { name: action.from }) : t('Delete “{name}”', { name: action.name });
-  const body =
+  const title = action.kind === 'rename' ? t('Rename “{name}”', { name }) : t('Delete “{name}”', { name });
+  const body = [
     action.kind === 'rename'
-      ? [
-          n === 0
-            ? t('No Element in {domain} carries “{from}”; only its colour entry is renamed to “{to}”.', { domain, from: action.from, to: action.to })
-            : t('“{from}” becomes “{to}” on {count} in {domain}.', { from: action.from, to: action.to, count, domain }),
-          action.merges
-            ? t('“{name}” already exists there — the two merge, and an Element carrying both keeps one.', { name: action.to })
-            : null,
-        ]
-          .filter(Boolean)
-          .join(' ')
+      ? n === 0
+        ? t('Its colour is renamed to “{to}”. No Element is changed.', { to: action.to })
+        : t('“{from}” becomes “{to}” on {count}.', { from: name, to: action.to, count })
       : n === 0
-        ? t('No Element in {domain} carries “{name}”; its colour entry is dropped.', { domain, name: action.name })
-        : t('Removes it from {count} in {domain} and drops its colour. This cannot be undone.', { count, domain });
+        ? t('Its colour is removed. No Element is changed.')
+        : t('Removes it from {count} and drops its colour. This cannot be undone.', { count }),
+    action.kind === 'rename' && action.merges
+      ? t('“{name}” already exists. The two merge, and an Element carrying both keeps one.', { name: action.to })
+      : null,
+    stays ? t('“{name}” stays in the part of this Space you can’t change.', { name }) : null,
+  ].filter(Boolean).join(' ');
   const confirmLabel =
     action.kind === 'rename'
       ? n === 0 ? t('Rename') : t('Rename {count}', { count })

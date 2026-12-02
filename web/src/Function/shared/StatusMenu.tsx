@@ -8,7 +8,7 @@ import { cn } from '@/lib/utils';
 import { useI18n } from '@/Function/i18n/I18nProvider';
 
 // The inside of a status picker — the same for an Element, an Object and a
-// Strategy. Every stage lists its own status first, then the ones the Space
+// Portfolio. Every stage lists its own status first, then the ones the Space
 // added under it, headed by the stage's name when it has any. Each row's
 // mark is the one the row will show once picked, and the current one is
 // checked.

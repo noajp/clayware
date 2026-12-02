@@ -22,7 +22,7 @@ import type { WidgetProps } from '../types';
 export type FileWidgetShow = 'file' | 'chart' | 'value';
 
 /**
- * The board subject's artifacts — an Object's or a Strategy's own
+ * The board subject's artifacts — an Object's or a Portfolio's own
  * evidence: the proposal, the analysis, the minutes. By default every one,
  * each previewed in place (Word and Excel editable, saved as versions) and
  * able to become a Note, a Table or a deck; the paperclip attaches more.
@@ -31,8 +31,7 @@ export type FileWidgetShow = 'file' | 'chart' | 'value';
  * pages, sheets — a deck plays full screen), one of its charts, or one cell
  * of a workbook as a key number. Which file and what of it are the
  * placement's params; the bytes stay where they are attached, so whoever
- * cannot see that sees nothing here either. A Domain has no artifacts of its
- * own, so there the widget always shows one.
+ * cannot see that sees nothing here either.
  */
 export function ArtifactsWidget({ params, setParams, host }: WidgetProps) {
   const { t } = useI18n();

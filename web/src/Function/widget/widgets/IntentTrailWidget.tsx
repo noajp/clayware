@@ -19,13 +19,13 @@ import { useI18n } from '@/Function/i18n/I18nProvider';
 // =============================================================
 // Why this exists — what this piece of work is standing on.
 //
-// The Strategy's decisions, premises and success conditions read from the
+// The Portfolio's decisions, premises and success conditions read from the
 // other end: not "what did we bind this to" but "which of them reach me". For
 // an Element that is the answer to "why does this exist"; for an Object it is
 // every reason riding on its Elements. A decision another one has reversed is
 // marked first: the work may no longer be needed as it was.
 //
-// An Element nothing names a reason for still serves the Strategies its
+// An Element nothing names a reason for still serves the Portfolios its
 // Object belongs to, and says so. Hidden only when there is neither.
 // =============================================================
 
@@ -60,7 +60,7 @@ export function IntentTrailWidget({ host }: { host: WidgetHost }) {
   // instant rather than a clock that moved between rows.
   const [now] = useState(() => new Date());
 
-  // Newest review per decision. `collectDecisionReviews` is the Strategy
+  // Newest review per decision. `collectDecisionReviews` is the Portfolio
   // side's reader for the same rows, so the two surfaces agree on what
   // counts as an answer.
   const lastReviewedAt = useMemo(() => {
@@ -86,7 +86,7 @@ export function IntentTrailWidget({ host }: { host: WidgetHost }) {
     return intentTrailRows(bindings, intents, scope, names, now, lastReviewedAt);
   }, [bindings, intents, scope, strategies, now, lastReviewedAt]);
 
-  // No named reason: an Element still serves the Strategies its Objects are in.
+  // No named reason: an Element still serves the Portfolios its Objects are in.
   const objectIds = useMemo(() => {
     if (subjectType !== 'element') return [];
     const el = host.elements.find((e) => e.id === subjectId);
@@ -101,7 +101,7 @@ export function IntentTrailWidget({ host }: { host: WidgetHost }) {
   // An error is not emptiness. Hiding on a failed read would tell the reader
   // that nothing is bound here, which is a different and worse claim than
   // saying the read failed.
-  // The fallback is read from the Strategies, so their read counts too.
+  // The fallback is read from the Portfolios, so their read counts too.
   const failed = error ?? (rows.length === 0 && objectIds.length > 0 ? strategiesError : null);
   useWidgetEmpty(!failed && (loading || (rows.length === 0 && (strategiesLoading || served.length === 0))));
   useWidgetMeta(rows.length > 0 ? String(rows.length) : null);
@@ -123,7 +123,7 @@ export function IntentTrailWidget({ host }: { host: WidgetHost }) {
     return (
       <div className="py-2 space-y-1">
         <p className="text-[11px] text-muted-foreground">
-          {t(served.length === 1 ? 'Its Object belongs to this Strategy' : 'Its Object belongs to these Strategies')}
+          {t(served.length === 1 ? 'Its Object belongs to this Portfolio' : 'Its Object belongs to these Portfolios')}
         </p>
         {served.map((s) => (
           <StrategyLink key={s.id} name={s.name} onOpen={() => openStrategy(s.id)} canOpen={Boolean(host.onNavigate)} />
@@ -169,7 +169,7 @@ function TrailRowView({
   return (
     <div className="py-2 space-y-1">
       {/* Kind and edge on one line, state on the right. The verb is the
-          Strategy's own word for why the edge exists — kept, because
+          Portfolio's own word for why the edge exists — kept, because
           "could falsify" and "delivers" are different reasons to care. */}
       <div className="flex items-center gap-1.5 text-[11px]">
         <span className="font-semibold text-muted-foreground">
@@ -196,7 +196,7 @@ function TrailRowView({
         <p className="text-[11px] text-muted-foreground truncate">{t('via {name}', { name: row.via })}</p>
       )}
 
-      <StrategyLink name={row.initiativeName ?? t('Strategy')} onOpen={onOpenInitiative} canOpen={canOpen} />
+      <StrategyLink name={row.initiativeName ?? t('Portfolio')} onOpen={onOpenInitiative} canOpen={canOpen} />
     </div>
   );
 }

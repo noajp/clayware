@@ -100,7 +100,7 @@ export function ConnectWorkerAccountDialog({
             ? t('{name} is already connected to a different Worker.', { name: profile.display_name })
             : t('That account is already connected to a different Worker.'))
           : code === '42501'
-            ? t('You can connect this Worker only as an owner of its Object’s Space or Domain, and only to someone in that Space.')
+            ? t('You can connect this Worker only as someone who manages its Object or owns its Space, and only to someone in that Space.')
             : e instanceof Error
             ? e.message
             : t('Failed to connect'),

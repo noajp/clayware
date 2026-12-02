@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { MoreHorizontal, Pencil, Plus, Trash2 } from '@/ui/icons';
 import { Button, ButtonAppearanceProvider } from '@/ui/button';
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuSeparator, ContextMenuTrigger } from '@/ui/context-menu';
@@ -12,48 +12,29 @@ import { IslandHeader } from '@/Function/shared/MainIsland';
 import { RenameInput } from '@/Function/shared/RenameInput';
 import { ItemIconButton } from '@/Function/shared/itemIcon/IconPicker';
 import { formatRelative } from '@/Function/shared/dateUtils';
-import { useActiveSpaceId } from '@/Function/space/activeSpaceStore';
-import { notebookRows, type NotebookShelf } from '@/Function/notebook/noteNodes';
+import { notebookRows } from '@/Function/notebook/noteNodes';
 import { useNotes } from '@/hooks/useNotesDb';
-import { useFolders } from '@/hooks/folderData';
-import { ensureArtifactRoot } from '@/hooks/artifactData';
 import { useCurrentUserId } from '@/providers/authContext';
 import type { NoteNode } from '@/types/notes';
 
 // A list of notebooks: each with how many sections and pages it holds and
 // when it last changed. A notebook opens into its sections and their pages.
 //
-// Two shelves use it. Note opens on one's own notebooks, under its own
-// header. A Domain's Note tab lists the notebooks placed in that Domain's
-// Artifacts — everyone who sees the Domain sees them — and a new one made
-// there goes in the Domain's Artifacts; the Domain page's header carries its
-// "New notebook" (it asks through NEW_DOMAIN_NOTEBOOK).
+// Note opens on one's own notebooks.
 
-/** Asks the open Domain's Note tab to make a notebook. */
-export const NEW_DOMAIN_NOTEBOOK = 'clayware:new-domain-notebook';
-
-export function NotebookList({ onOpenBook, domainId }: {
+export function NotebookList({ onOpenBook }: {
   onOpenBook: (folderId: string) => void;
-  /** The Domain whose notebooks to list; none lists one's own. */
-  domainId?: string | null;
 }) {
   const { t } = useI18n();
   const me = useCurrentUserId();
-  const spaceId = useActiveSpaceId();
   const { nodes, loading, createNode, renameNode, deleteNode, setNodeIcon } = useNotes();
-  const { data: folders } = useFolders('files');
   const [renaming, setRenaming] = useState<string | null>(null);
 
-  const shelf = useMemo<NotebookShelf>(() => domainId
-    ? { folderIds: new Set(folders.filter((f) => f.scope === 'domain' && f.domain_id === domainId).map((f) => f.id)) }
-    : { mine: me }, [domainId, folders, me]);
-  const books = useMemo(() => notebookRows(nodes, shelf), [nodes, shelf]);
+  const books = useMemo(() => notebookRows(nodes, { mine: me }), [nodes, me]);
 
   const addBook = useCallback(async () => {
     try {
-      // A Domain's notebook sits in the Domain's Artifacts, so its people see it.
-      const folderId = domainId && spaceId ? await ensureArtifactRoot(spaceId, { scope: 'domain', domainId }) : null;
-      const book = await createNode('folder', t('New notebook'), null, { folderId });
+      const book = await createNode('folder', t('New notebook'), null);
       // A notebook always has a Section: pages live in Sections, never loose.
       const section = await createNode('section', t('Section 1'), book.id);
       await createNode('file', t('Untitled'), section.id);
@@ -62,14 +43,7 @@ export function NotebookList({ onOpenBook, domainId }: {
       console.error('Failed to create notebook', e);
       void appDialog.alert(t('The notebook could not be created. Please try again.'));
     }
-  }, [createNode, domainId, spaceId, t]);
-
-  useEffect(() => {
-    if (!domainId) return;
-    const onAsk = () => { void addBook(); };
-    window.addEventListener(NEW_DOMAIN_NOTEBOOK, onAsk);
-    return () => window.removeEventListener(NEW_DOMAIN_NOTEBOOK, onAsk);
-  }, [addBook, domainId]);
+  }, [createNode, t]);
 
   const removeBook = async (book: NoteNode, sections: number, pages: number) => {
     const message = sections > 0 || pages > 0
@@ -161,13 +135,11 @@ export function NotebookList({ onOpenBook, domainId }: {
         </table>
       )}
       {!loading && books.length === 0 && (
-        <p className="px-[30px] py-3 text-[13px] text-muted-foreground">{t(domainId ? 'No notebooks in this Domain yet' : 'No notebooks yet.')}</p>
+        <p className="px-[30px] py-3 text-[13px] text-muted-foreground">{t('No notebooks yet.')}</p>
       )}
     </div>
   );
 
-  // A Domain's tab sits under the Domain page's own header.
-  if (domainId) return <div className="flex flex-1 flex-col overflow-hidden">{table}</div>;
   return (
     <div className="flex flex-1 flex-col overflow-hidden bg-card">
       <IslandHeader crumbs={[{ id: 'note', label: t('Note') }]} actions={

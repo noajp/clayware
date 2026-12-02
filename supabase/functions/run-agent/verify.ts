@@ -1,6 +1,6 @@
 // The verifier: a second reader, with its own context, checks a run's
 // "completed" against what was asked before the run may end on it — the
-// Element's task, the Strategy's success conditions, and the outputs the run
+// Element's task, the Portfolio's success conditions, and the outputs the run
 // saved. Pure: index.ts loads the rows and makes the call; this file builds
 // the prompt and reads the answer.
 
@@ -10,7 +10,7 @@ import type { VerdictCheck, VerdictDeliverable } from "../_shared/runVerdict.ts"
 
 export interface VerifyInput {
   element: { title: string; description: string | null };
-  /** The Strategy's purpose and success conditions the Element serves. */
+  /** The Portfolio's purpose and success conditions the Element serves. */
   intents: string[];
   finish: FinishPayload;
   /** The artifacts the verifier is shown; the id is the record's
@@ -132,7 +132,7 @@ export function verifyPrompt(v: VerifyInput): string {
 タイトル: ${v.element.title}
 説明: ${v.element.description?.trim() || "(なし)"}
 
-# この任務が仕える Strategy の目的・成功条件
+# この任務が仕える Portfolio の目的・成功条件
 ${v.intents.length ? v.intents.map((i) => `- ${i}`).join("\n") : "(なし)"}
 
 # エージェントの完了報告

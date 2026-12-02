@@ -152,7 +152,7 @@ export const BOARD_TOOLS: ToolDef[] = [
   },
   {
     name: "getObject",
-    description: "Object 単体の詳細（description / 期間 / アイコンと色 / type / Lead / 結び付いた Strategy / 配下の Element のステータス別件数 / アプリで開く url）。description に置かれたファイル（画像など）は placedFiles に並び、readFile で読める。Element の一覧は listElements に objectId を渡して読む。",
+    description: "Object 単体の詳細（description / 期間 / アイコンと色 / type / Lead / 結び付いた Portfolio / 配下の Element のステータス別件数 / アプリで開く url）。description に置かれたファイル（画像など）は placedFiles に並び、readFile で読める。Element の一覧は listElements に objectId を渡して読む。",
     input_schema: {
       type: "object",
       properties: { id: { type: "string", description: "Object UUID または display_id" } },
@@ -266,7 +266,7 @@ export const BOARD_TOOLS: ToolDef[] = [
         labels: { type: "array", items: { type: "string" } },
         action: ACTION_SCHEMA,
         assigneeWorkerIds: { type: "array", items: { type: "string" }, description: "初期アサインの worker id 群" },
-        basisIntentIds: { type: "array", items: { type: "string" }, description: "この Element が何のためにあるか：根拠にする Strategy の成功条件・前提・意思決定の intent id（getInitiative で読んだもの）。Strategy が変わったとき、影響を受ける Element を見つけるのに使う" },
+        basisIntentIds: { type: "array", items: { type: "string" }, description: "この Element が何のためにあるか：根拠にする Portfolio の成功条件・前提・意思決定の intent id（getInitiative で読んだもの）。Portfolio が変わったとき、影響を受ける Element を見つけるのに使う" },
       },
       required: ["objectId", "title"],
       additionalProperties: false,
@@ -771,7 +771,7 @@ export async function runBoardTool(
       case "listMyDomains": {
         let q = supabase
           .from("domains")
-          .select("id, name, identifier, description, activity_space_id, created_at")
+          .select("id, name, identifier, description, activity_space_id, privacy, created_at")
           .order("name");
         if (spaceId) q = q.eq("activity_space_id", spaceId);
         const { data, error } = await q;

@@ -88,7 +88,7 @@ const INPUT_LABEL: Record<InputBlock['kind'], string> = {
 };
 const OUTPUT_LABEL: Record<OutputBlock['kind'], string> = {
   target: 'Element target', artifact: 'Output shape', tickets: 'Tickets', files: 'Files',
-  sends: 'Sends', 'marks-processed': 'Marks processed', strategy: 'Strategy',
+  sends: 'Sends', 'marks-processed': 'Marks processed', strategy: 'Portfolio',
 };
 
 const DRAFT_OPEN_STATUSES = ['drafting', 'awaiting_input', 'rehearsing', 'awaiting_review'];

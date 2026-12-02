@@ -6,20 +6,20 @@ import { formatDateTime } from '@/Function/shared/dateUtils';
 import type { Standing } from './gapModel';
 import { formatDays, standingTable, timePoints } from './gapTimeModel';
 
-// The range map: one Strategy and the work under it, drawn as the reach of
-// its intent. The Strategy is the star on the left; the cone is what it
-// covers; the work fans out to the right, one column per layer (Strategies
+// The range map: one Portfolio and the work under it, drawn as the reach of
+// its intent. The Portfolio is the star on the left; the cone is what it
+// covers; the work fans out to the right, one column per layer (Portfolios
 // under it, Objects, Elements).
 //
 // Every coordinate is read off data, by fixed rules:
 //   - the column is the layer the item sits in;
 //   - inside the Element column, left to right is the day it was made;
 //   - the distance from the centre line is its standing (gapModel.standingOf),
-//     in bands — serves the Strategy, no reason written, on the edge,
+//     in bands — serves the Portfolio, no reason written, on the edge,
 //     outside — and within its band, how long since it last moved: the
 //     longer idle, the further out;
 //   - above or below the centre line is the branch (its Object's side).
-// So the centre is "serves the Strategy and moved recently" and the far
+// So the centre is "serves the Portfolio and moved recently" and the far
 // rim is "outside and long idle". Nothing is scored: the bands are the
 // Gap verdict and the offset inside one is days. Every mark is also a row
 // in the Gap lists below, which is the map's table view.
@@ -65,7 +65,7 @@ interface Placed { x: number; y: number }
 
 export function StrategyRangeMap({ name, strategies, objects, elements, unserved, onOpenElement, onOpenObject }: {
   name: string;
-  /** The Strategies under this one that hold Objects here. */
+  /** The Portfolios under this one that hold Objects here. */
   strategies: RangeNode[];
   objects: RangeObject[];
   /** Open Elements only. */
@@ -137,7 +137,7 @@ export function StrategyRangeMap({ name, strategies, objects, elements, unserved
       oPos.set(o.id, { x: COL.object, y: clampY(s * half(COL.object)) });
     });
 
-    // And each Strategy below at the middle of its Objects.
+    // And each Portfolio below at the middle of its Objects.
     const sPos = new Map<string, Placed>();
     const sFallback = spread(strategies.length, 0.6);
     strategies.forEach((st, i) => {
@@ -172,12 +172,12 @@ export function StrategyRangeMap({ name, strategies, objects, elements, unserved
 
   const y = (v: number) => CY + v;
   const dividers = [
-    ...(layout.hasSubs ? [{ x: (STAR_X + COL.strategy) / 2 + 40, label: t('Strategies') }] : []),
+    ...(layout.hasSubs ? [{ x: (STAR_X + COL.strategy) / 2 + 40, label: t('Portfolios') }] : []),
     { x: (COL.strategy + COL.object) / 2 + (layout.hasSubs ? 0 : -40), label: t('Objects') },
     { x: COL.elementFrom - 22, label: t('Elements') },
   ];
   const ink = (s: Standing) => s === 'out' ? 'var(--status-danger)' : s === 'edge' ? 'var(--element-status-review)' : 'var(--accent-default)';
-  const standingWord = (s: Standing) => s === 'out' ? t('Outside the reach') : s === 'edge' ? t('On the edge') : s === 'aligned' ? t('Serves the Strategy') : t('No reason written');
+  const standingWord = (s: Standing) => s === 'out' ? t('Outside the reach') : s === 'edge' ? t('On the edge') : s === 'aligned' ? t('Serves the Portfolio') : t('No reason written');
   const elementLabel = (e: RangeElement) => `${e.label} — ${standingWord(e.standing)}`;
   const keyOpen = (fn: () => void) => (ev: React.KeyboardEvent) => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); fn(); } };
   const ray = (share: number, sgn: number) => `M${STAR_X},${CY} L${END_X},${CY + sgn * share * REACH}`;
@@ -200,7 +200,7 @@ export function StrategyRangeMap({ name, strategies, objects, elements, unserved
               <path key={`ray-${r}-${sgn}`} d={ray(r, sgn)} stroke="var(--text-tertiary)" strokeOpacity={0.35} strokeDasharray="2 5" fill="none" />
             )))}
             <line x1={STAR_X} y1={CY} x2={END_X} y2={CY} stroke="var(--accent-default)" strokeOpacity={0.3} strokeDasharray="1 4" />
-            <text x={END_X - 34} y={CY - 4} textAnchor="end" fontSize={10} fill="var(--text-tertiary)">{t('Serves the Strategy')}</text>
+            <text x={END_X - 34} y={CY - 4} textAnchor="end" fontSize={10} fill="var(--text-tertiary)">{t('Serves the Portfolio')}</text>
             <text x={END_X - 34} y={CY - 0.65 * REACH - 4} textAnchor="end" fontSize={10} fill="var(--text-tertiary)">{t('No reason written')}</text>
             <text x={END_X - 34} y={CY - REACH - 5} textAnchor="end" fontSize={10} fill="var(--text-tertiary)">{t('Edge')}</text>
 
@@ -283,7 +283,7 @@ export function StrategyRangeMap({ name, strategies, objects, elements, unserved
               );
             })}
             {objects.length === 0 && (
-              <text x={W / 2} y={CY + 4} textAnchor="middle" fontSize={12} fill="var(--text-tertiary)">{t('No Objects under this Strategy yet.')}</text>
+              <text x={W / 2} y={CY + 4} textAnchor="middle" fontSize={12} fill="var(--text-tertiary)">{t('No Objects under this Portfolio yet.')}</text>
             )}
           </svg>
         </div>

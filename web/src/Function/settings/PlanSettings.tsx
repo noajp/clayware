@@ -19,18 +19,17 @@ const PLAN_NAME: Record<SpacePlan, string> = { free: 'Free', team: 'Team', enter
 export function PlanSettings() {
   const { t, locale } = useI18n();
   const spaceId = useActiveSpaceId();
-  const { plan, domainCount, memberCount, loading } = useSpacePlan(spaceId);
+  const { plan, memberCount, loading } = useSpacePlan(spaceId);
   const yen = new Intl.NumberFormat(locale, { style: 'currency', currency: 'JPY' });
 
-  const summary = (p: SpacePlan): string => {
-    if (p === 'free') return t('{n} of 2 Domains used', { n: domainCount });
+  const summary = (p: SpacePlan): string | null => {
+    if (p === 'free') return null;
     if (p === 'team') return t('{total} a month for {n} members', { n: memberCount, total: yen.format(500 * memberCount) });
     return t('One fixed price');
   };
   const price = (p: SpacePlan) => (PLAN_TERMS[p].yenPerMember === null ? t('Fixed price') : yen.format(PLAN_TERMS[p].yenPerMember ?? 0));
   const unit = (p: SpacePlan) => (p === 'team' ? t('per member a month') : null);
   const rows: { label: string; cells: Record<SpacePlan, string | false> }[] = [
-    { label: t('Domains'), cells: { free: '2', team: t('Unlimited'), enterprise: t('Unlimited') } },
     { label: t('Clay (AI)'), cells: { free: false, team: t('Billed by use'), enterprise: t('In the contract') } },
   ];
 
@@ -43,7 +42,7 @@ export function PlanSettings() {
             <div className="mt-0.5 text-[18px] font-semibold leading-[26px] text-foreground">
               {loading ? '…' : plan ? PLAN_NAME[plan] : t('Unknown')}
             </div>
-            {plan && <div className="mt-1 text-[12px] text-muted-foreground">{summary(plan)}</div>}
+            {plan && summary(plan) && <div className="mt-1 text-[12px] text-muted-foreground">{summary(plan)}</div>}
           </div>
           <Button asChild variant="secondary" size="md">
             <a href={CONTACT}>{t('Email us to change plan')}</a>

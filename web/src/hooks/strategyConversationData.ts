@@ -7,8 +7,8 @@ import { getCurrentUserId, supabase } from '@/lib/supabase';
 import type { AgentRunStatus } from '@/types/database';
 
 // =============================================================
-// A conversation on a Strategy: a run of the agent engine whose subject is
-// the Strategy (run-agent's conversation mode). Each person has their own;
+// A conversation on a Portfolio: a run of the agent engine whose subject is
+// the Portfolio (run-agent's conversation mode). Each person has their own;
 // the latest one they started is the one shown. A message is sent to the
 // engine, which answers and waits for the next. The page reads the
 // conversation from the run's steps: the transcript stays on the server.
@@ -56,7 +56,7 @@ async function sendToEngine(runId: string, message: string): Promise<void> {
 }
 
 /**
- * The person's conversation on this Strategy. While the engine is answering
+ * The person's conversation on this Portfolio. While the engine is answering
  * it is read again every 1.5 s; `onAnswered` runs once each time an answer
  * lands, so the page can re-read what the conversation wrote.
  */
@@ -80,7 +80,7 @@ export function useStrategyConversation(strategyId: string, onAnswered?: () => v
   const run = fresh ? null : query.data?.run ?? null;
   const working = sending || (!!run && WORKING.includes(run.status));
 
-  // An answer landed: the conversation may have written to the Strategy.
+  // An answer landed: the conversation may have written to the Portfolio.
   const answered = useRef(onAnswered);
   useEffect(() => { answered.current = onAnswered; });
   const wasWorking = useRef(false);
@@ -103,7 +103,7 @@ export function useStrategyConversation(strategyId: string, onAnswered?: () => v
       if (!runId) {
         const userId = await getCurrentUserId();
         const { data, error: insertError } = await supabase.from('agent_runs').insert({
-          // Its Space is stamped from the Strategy.
+          // Its Space is stamped from the Portfolio.
           strategy_id: strategyId, element_id: null, triggered_by: userId, triggered_from: 'strategy',
           status: 'queued', mode: 'converse',
         }).select('id').single();

@@ -9,14 +9,14 @@ import { Button } from '@/ui/button';
 import { FIELD, CARD_FLAT } from '@/shared/designTokens';
 import { SettingsIsland } from './SettingsControls';
 
-// Settings > Space > Names: what this Space calls Strategy, Object
+// Settings > Space > Names: what this Space calls Portfolio, Object
 // and Element. The page itself keeps the built-in names (tBuiltIn), so the
 // row a name is typed into still says which thing it renames; the preview
 // beside it reads the words as typed, before they are saved.
 
 const ICONS = { strategy: NavStrategyIcon, object: NavObjectsIcon, element: NavMyTasksIcon } as const;
 // Lines the preview shows: a sidebar's rows and a sentence from the product.
-const SAMPLE_LINES = ['Add Elements to this Object', 'Each Strategy is carried out by Objects, and each Object by Elements.'] as const;
+const SAMPLE_LINES = ['Add Elements to this Object', 'Each Portfolio is carried out by Objects, and each Object by Elements.'] as const;
 
 export function SpaceNounSettings({ spaceId, nouns, isOwner, onSaved }: {
   spaceId: string;
@@ -118,7 +118,7 @@ export function SpaceNounSettings({ spaceId, nouns, isOwner, onSaved }: {
         <figure className={`${CARD_FLAT} min-w-0 p-2`} aria-label={t('Preview')}>
           <figcaption className="px-2 pb-1.5 pt-0.5 text-[11px] text-muted-foreground">{t('Preview')}</figcaption>
           <ul className="space-y-0.5">
-            {([['strategy', 'Strategy'], ['object', 'Objects'], ['element', 'Elements']] as const).map(([icon, word]) => {
+            {([['strategy', 'Portfolio'], ['object', 'Objects'], ['element', 'Elements']] as const).map(([icon, word]) => {
               const Icon = ICONS[icon];
               return (
                 <li key={icon} className="flex h-7 min-w-0 items-center gap-2 rounded-md px-2 text-[13px] text-foreground">

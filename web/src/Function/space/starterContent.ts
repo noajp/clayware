@@ -1,6 +1,6 @@
 import type { Locale } from '@/Function/i18n/locales';
 
-// What a brand-new Space starts with: one Domain whose Objects walk through
+// What a brand-new Space starts with: Objects that walk through
 // setup, and one Vision whose Portfolios point at those Objects — so the first
 // thing a person sees is the product's own model, filled in. It is
 // ordinary data once written; the owner edits or deletes it like anything else.
@@ -43,7 +43,7 @@ const ja: StarterContent = {
   domain: {
     name: '初期設定',
     identifier: 'SETUP',
-    description: 'Clayware の設定と使い方を、実際の Object と Element で確かめるための Domain です。終わったら削除してかまいません。',
+    description: 'Clayware の設定と使い方を、実際の Object と Element で確かめるための場所です。終わったら削除してかまいません。',
   },
   objects: [
     {
@@ -64,7 +64,7 @@ const ja: StarterContent = {
       description: 'チームで使い始めるための設定。',
       elements: [
         { title: '表示テーマと言語を選ぶ', description: '設定から、テーマ（Midnight など）と表示言語を変更できます。' },
-        { title: 'メンバーを招待する', description: 'Space にメンバーを招待すると、Workspace 公開の Domain を一緒に見られるようになります。' },
+        { title: 'メンバーを招待する', description: 'Space にメンバーを招待すると、Space の Object と Element を一緒に見られるようになります。' },
         { title: 'AI エージェントを Worker として追加する', description: 'Worker には人と AI エージェントの 2 種類があります。AI エージェントにも Element を割り当てられます。' },
         { title: '通知の受け取り方を決める', description: '設定から、どの出来事を通知で受け取るかを選べます。' },
       ],
@@ -74,8 +74,7 @@ const ja: StarterContent = {
       name: 'Object と Element を試す',
       description: '日々の行動を Element にする。',
       elements: [
-        { title: '自分たちの Domain を作る', description: '会社、部署、プロジェクト群など、Object を置く場所ごとに Domain を作ります。' },
-        { title: 'Object を作り、Element を追加する', description: 'Object は Domain に置き、Portfolio に結びつけます。入れ子にはできませんが、複数の Portfolio に入れられます。' },
+        { title: 'Object を作り、Element を追加する', description: 'Object は Portfolio に結びつけます。入れ子にはできませんが、複数の Portfolio に入れられます。' },
         { title: 'Element に担当・期限・優先度を設定する', description: '担当・期限・進捗・依存は Object と Element で扱います。' },
         { title: 'Property を定義する', description: 'Object ごとに独自の項目（Property）を定義し、Element に値を持たせられます。' },
         { title: '表示を切り替える', description: '同じ Element を、リスト以外の表示でも見られます。' },
@@ -133,7 +132,7 @@ const en: StarterContent = {
   domain: {
     name: 'Getting started',
     identifier: 'SETUP',
-    description: 'A Domain for trying out Clayware\'s setup and concepts with real Objects and Elements. Delete it once you are done.',
+    description: 'A place for trying out Clayware\'s setup and concepts with real Objects and Elements. Delete it once you are done.',
   },
   objects: [
     {
@@ -154,7 +153,7 @@ const en: StarterContent = {
       description: 'Settings for starting as a team.',
       elements: [
         { title: 'Choose a theme and language', description: 'Settings let you change the theme (Midnight and others) and the display language.' },
-        { title: 'Invite members', description: 'Members you invite to the Space can see its Workspace-visible Domains with you.' },
+        { title: 'Invite members', description: 'Members you invite to the Space can see its Objects and Elements with you.' },
         { title: 'Add an AI agent as a Worker', description: 'A Worker is either a person or an AI agent. Elements can be assigned to AI agents too.' },
         { title: 'Decide how you get notified', description: 'Settings let you choose which events reach you as notifications.' },
       ],
@@ -164,8 +163,7 @@ const en: StarterContent = {
       name: 'Try Objects and Elements',
       description: 'Put day-to-day work on the board.',
       elements: [
-        { title: 'Create your own Domain', description: 'Create a Domain for each place Objects are kept — a company, a department, a project portfolio.' },
-        { title: 'Create an Object and add Elements', description: 'An Object is kept in a Domain and linked to Portfolios. Objects do not nest, but one can be in several Portfolios.' },
+        { title: 'Create an Object and add Elements', description: 'An Object is linked to Portfolios. Objects do not nest, but one can be in several Portfolios.' },
         { title: 'Set an assignee, due date and priority on an Element', description: 'Assignees, due dates, progress and dependencies belong to Objects and Elements.' },
         { title: 'Define a Property', description: 'Each Object can define its own fields (Properties), and Elements hold the values.' },
         { title: 'Switch the view', description: 'The same Elements can be shown in views other than the list.' },
@@ -223,7 +221,7 @@ const ko: StarterContent = {
   "domain": {
     "name": "시작하기",
     "identifier": "SETUP",
-    "description": "Clayware의 설정과 사용법을 실제 Object와 Element로 확인하는 Domain입니다. 끝나면 삭제해도 됩니다."
+    "description": "Clayware의 설정과 사용법을 실제 Object와 Element로 확인하는 곳입니다. 끝나면 삭제해도 됩니다."
   },
   "objects": [
     {
@@ -264,7 +262,7 @@ const ko: StarterContent = {
         },
         {
           "title": "멤버 초대하기",
-          "description": "Space에 초대한 멤버는 Workspace 공개 Domain을 함께 볼 수 있습니다."
+          "description": "Space에 초대한 멤버는 Space의 Object와 Element를 함께 볼 수 있습니다."
         },
         {
           "title": "AI 에이전트를 Worker로 추가하기",
@@ -282,12 +280,8 @@ const ko: StarterContent = {
       "description": "일상의 행동을 보드에 올립니다.",
       "elements": [
         {
-          "title": "우리 Domain 만들기",
-          "description": "회사, 부서, 프로젝트 묶음 등 Object를 두는 곳마다 Domain을 만듭니다."
-        },
-        {
           "title": "Object를 만들고 Element 추가하기",
-          "description": "Object는 Domain에 두고 Portfolio에 연결합니다. 중첩할 수는 없지만 여러 Portfolio에 넣을 수 있습니다."
+          "description": "Object는 Portfolio에 연결합니다. 중첩할 수는 없지만 여러 Portfolio에 넣을 수 있습니다."
         },
         {
           "title": "Element에 담당자·기한·우선순위 설정하기",
@@ -409,7 +403,7 @@ const fr: StarterContent = {
   "domain": {
     "name": "Prise en main",
     "identifier": "SETUP",
-    "description": "Un Domain pour découvrir la configuration et les concepts d’Clayware avec de vrais Objects et Elements. Supprimez-le une fois terminé."
+    "description": "Un espace pour découvrir la configuration et les concepts d’Clayware avec de vrais Objects et Elements. Supprimez-le une fois terminé."
   },
   "objects": [
     {
@@ -450,7 +444,7 @@ const fr: StarterContent = {
         },
         {
           "title": "Inviter des membres",
-          "description": "Les membres invités dans le Space voient avec vous ses Domains visibles par le Workspace."
+          "description": "Les membres invités dans le Space voient avec vous ses Objects et ses Elements."
         },
         {
           "title": "Ajouter un agent IA comme Worker",
@@ -468,12 +462,8 @@ const fr: StarterContent = {
       "description": "Mettre le travail quotidien sur le tableau.",
       "elements": [
         {
-          "title": "Créer votre propre Domain",
-          "description": "Créez un Domain pour chaque endroit où ranger des Objects : entreprise, service, portefeuille de projets."
-        },
-        {
           "title": "Créer un Object et ajouter des Elements",
-          "description": "Un Object se range dans un Domain et se relie à des Portfolios. Les Objects ne s’imbriquent pas, mais peuvent être dans plusieurs Portfolios."
+          "description": "Un Object se relie à des Portfolios. Les Objects ne s’imbriquent pas, mais peuvent être dans plusieurs Portfolios."
         },
         {
           "title": "Définir responsable, échéance et priorité d’un Element",
@@ -500,7 +490,7 @@ const fr: StarterContent = {
         },
         {
           "title": "Créer un Portfolio et y relier des Objects",
-          "description": "Un Portfolio porte l’objectif, les hypothèses, les décisions et les conditions de réussite. Elle n’a ni responsable ni progression propres : elle les lit dans les Objects reliés."
+          "description": "Un Portfolio porte l’objectif, les hypothèses, les décisions et les conditions de réussite. Il n’a ni responsable ni progression propres : il les lit dans les Objects reliés."
         },
         {
           "title": "Fixer une condition de réussite mesurable",
@@ -595,7 +585,7 @@ const es: StarterContent = {
   "domain": {
     "name": "Primeros pasos",
     "identifier": "SETUP",
-    "description": "Un Domain para probar la configuración y los conceptos de Clayware con Objects y Elements reales. Elimínalo cuando termines."
+    "description": "Un lugar para probar la configuración y los conceptos de Clayware con Objects y Elements reales. Elimínalo cuando termines."
   },
   "objects": [
     {
@@ -636,7 +626,7 @@ const es: StarterContent = {
         },
         {
           "title": "Invitar miembros",
-          "description": "Los miembros que invites al Space ven contigo sus Domains visibles para el Workspace."
+          "description": "Los miembros que invites al Space ven contigo sus Objects y Elements."
         },
         {
           "title": "Añadir un agente de IA como Worker",
@@ -654,12 +644,8 @@ const es: StarterContent = {
       "description": "Lleva el trabajo diario al tablero.",
       "elements": [
         {
-          "title": "Crear tu propio Domain",
-          "description": "Crea un Domain por cada lugar donde guardar Objects: empresa, departamento, cartera de proyectos."
-        },
-        {
           "title": "Crear un Object y añadir Elements",
-          "description": "Un Object se guarda en un Domain y se enlaza a Portfolios. Los Objects no se anidan, pero pueden estar en varios Portfolios."
+          "description": "Un Object se enlaza a Portfolios. Los Objects no se anidan, pero pueden estar en varios Portfolios."
         },
         {
           "title": "Definir responsable, fecha límite y prioridad en un Element",

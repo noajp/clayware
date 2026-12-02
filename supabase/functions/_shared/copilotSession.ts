@@ -124,7 +124,7 @@ export interface PanelMessage {
   approvals?: PanelApproval[];
   /** Connection proposals the turn made (propose_connection), kept with
    *  the message so their cards render after the panel re-opens — the
-   *  Strategy conversation's connection_request step, in panel form. */
+   *  Portfolio conversation's connection_request step, in panel form. */
   connections?: { names: string[]; waitingFor: string }[];
   /** Credential capture requests the turn's proposals created, kept
    *  the same way: the card re-reads its request row live, so the

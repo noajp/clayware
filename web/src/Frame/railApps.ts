@@ -30,9 +30,8 @@ export const MODE_META: Record<RailMode, ModeMeta> = {
   personal:  { label: 'Profile',   icon: NavPersonalIcon, defaultView: 'profile', views: ['my-elements', 'profile'] },
   inbox:     { label: 'Inbox',     icon: NavInboxIcon, defaultView: 'inbox', views: ['inbox'] },
   // Activity: the Visions, their Portfolios, the Objects and the Elements.
-  // Phase, Timeline and the Domain screens stay routable but are not in the nav.
   workspace: { label: 'Activity', icon: NavActivityIcon, defaultView: 'vision',
-    views: ['vision', 'strategy', 'phase', 'timeline', 'objects', 'domain-elements', 'domains', 'domain-overview'] },
+    views: ['vision', 'strategy', 'objects', 'domain-elements'] },
   notebook:  { label: 'Notebook',  icon: NavNoteIcon, defaultView: 'note', views: ['note'] },
   tables:    { label: 'Table',     icon: NavTableIcon, defaultView: 'tables', views: ['tables'] },
   files:     { label: 'Artifacts', icon: NavFilesIcon, defaultView: 'files', views: ['files'] },

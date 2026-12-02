@@ -16,7 +16,7 @@ import { IntegrationDraftDialog } from './IntegrationDraftDialog';
 // not connected and the work waiting on it, and its button opens the
 // connection dialog — connecting itself stays the person's act in that
 // dialog (sign-in, credentials), never the AI's. One shared card for the
-// surfaces that hand work to the AI (the Strategy conversation's cards;
+// surfaces that hand work to the AI (the Portfolio conversation's cards;
 // the Copilot renders the same card under its turns), so the ask reads
 // the same everywhere it appears.
 //

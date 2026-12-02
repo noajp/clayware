@@ -22,7 +22,7 @@ import type { ClaywareObject, ElementWithDetails } from '@/types/database';
 import type { CapacitySpan } from '@/Function/shared/workerCapacity';
 
 // =============================================================
-// The read side of <InitiativeRisk>. Everything a Strategy's cross-section
+// The read side of <InitiativeRisk>. Everything a Portfolio's cross-section
 // needs, in one place, so no other surface has to grow a column for it.
 //
 // Deliberately not a new query in `hooks/useSupabase.ts`: the Object scope
@@ -35,7 +35,7 @@ export interface InitiativeRiskState {
   elements: ElementWithDetails[];
   objects: ClaywareObject[];
   report: InitiativeRiskReport | null;
-  /** Who the Strategy's open work rests on alone. Null on the same terms as
+  /** Who the Portfolio's open work rests on alone. Null on the same terms as
    *  `report` — the two are read from one fetch and arrive together. */
   busFactor: InitiativeBusFactor | null;
   loading: boolean;
@@ -52,7 +52,7 @@ interface InitiativeRiskData {
 
 /** Newest progress comment per Element — the heartbeat `isStalled` reads.
  *  Shared with useInitiativeHealth so the list and the page read one pulse. */
-export async function fetchLastProgressAt(elementIds: string[]): Promise<Map<string, number>> {
+async function fetchLastProgressAt(elementIds: string[]): Promise<Map<string, number>> {
   const out = new Map<string, number>();
   if (elementIds.length === 0) return out;
   // Chunked: a Space-wide list hands this every Element on the board, and
@@ -73,7 +73,7 @@ export async function fetchLastProgressAt(elementIds: string[]): Promise<Map<str
 
 /** The model's view of a row. One mapping, so the list and the page cannot
  *  drift into two definitions of what an Element's Objects or people are. */
-export function toRiskElements(
+function toRiskElements(
   elements: ElementWithDetails[],
   heartbeats: Map<string, number>,
 ): RiskElement[] {
@@ -101,7 +101,7 @@ export function toRiskElements(
  * the same number — a row that alarms while its page says nothing is worse
  * than no row at all.
  */
-export async function fetchDomainThresholds(
+async function fetchDomainThresholds(
   objects: Pick<ClaywareObject, 'domain_id'>[],
 ): Promise<Map<string, InitiativeRiskOptions>> {
   const domainIds = Array.from(
@@ -119,7 +119,7 @@ export async function fetchDomainThresholds(
 }
 
 /** The Objects the model judges, in the caller's order, with their Domain's thresholds attached. */
-export function toRiskObjects(
+function toRiskObjects(
   objectIds: string[],
   byId: Map<string, ClaywareObject>,
   thresholdsByDomain: Map<string, InitiativeRiskOptions>,
@@ -158,7 +158,7 @@ async function loadInitiativeRisk(
 
   const { elements, objects } = await fetchStrategyElements({ domainIds: [], objectIds });
 
-  // The Strategy's Object scope, in the order the Strategy links them —
+  // The Portfolio's Object scope, in the order the Portfolio links them —
   // `fetchStrategyElements` returns Objects in whatever order Postgres hands
   // them back, and a findings list that reshuffles between refreshes is
   // unreadable.

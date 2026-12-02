@@ -185,7 +185,7 @@ describe('correctionExhaustedSignals — the plan-level wait', () => {
     expect(out[0].label).toContain('競合を調べる');
     expect(out[0].label).toContain('件数が足りない');
     expect(out[0].label).not.toContain('三つ目');
-    expect(out[0].place).toContain('Strategy');
+    expect(out[0].place).toContain('Portfolio');
   });
 
   it('raises nothing for a pass, an unchecked finish, or a run with no Element', () => {

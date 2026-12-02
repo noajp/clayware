@@ -8,27 +8,27 @@ import type { Phase } from '@/types/database';
 import { displayIdOf } from '@/Function/shared/element/displayId';
 
 // =============================================================
-// What a Strategy can point at.
+// What a Portfolio can point at.
 //
 // Both binding surfaces — a decision naming what it moved, an assumption naming
-// what could falsify it — need the same thing: the Objects this Strategy covers
+// what could falsify it — need the same thing: the Objects this Portfolio covers
 // and the Elements living inside them, flat, with enough state on each Element
 // to say whether it has stopped. So the read is here once rather than in each
 // section, and the Object scope resolution is the same `strategy_objects` →
 // `fetchStrategyElements` path the risk surface already walks.
 //
 // Phases come with the Objects rather than beside them. A Phase belongs to a
-// Domain, so the ones a Strategy can name are the ones in the Domains its
+// Domain, so the ones a Portfolio can name are the ones in the Domains its
 // Objects live in — the same reach, arrived at one hop later.
 //
-// Only the Strategy's own scope is offered. A decision can in principle move
+// Only the Portfolio's own scope is offered. A decision can in principle move
 // anything in the Space, but a picker over every Element in the workspace is a
-// search problem, and the Objects a Strategy links are where its decisions land
+// search problem, and the Objects a Portfolio links are where its decisions land
 // in every case this was built against.
 //
 // Workers are the exception and are not here. A Worker is not owned by a
-// Strategy — `workers.object_id` is optional and most of a roster carries none
-// — so scoping people by the Objects a Strategy happens to link would hide the
+// Portfolio — `workers.object_id` is optional and most of a roster carries none
+// — so scoping people by the Objects a Portfolio happens to link would hide the
 // person an assumption is about. The roster is read whole, from `useWorkers`.
 // =============================================================
 
@@ -80,7 +80,7 @@ async function loadInitiativeScope(initiativeId: string): Promise<InitiativeScop
 
   const { elements, objects } = await fetchStrategyElements({ domainIds: [], objectIds });
 
-  // The Strategy's own link order, not Postgres's. A picker that reshuffles
+  // The Portfolio's own link order, not Postgres's. A picker that reshuffles
   // between openings makes the reader re-find the row they were reaching for.
   const byId = new Map(objects.map((o) => [o.id, o]));
   const scopeObjects: ScopeObject[] = objectIds
@@ -93,7 +93,7 @@ async function loadInitiativeScope(initiativeId: string): Promise<InitiativeScop
   const scopeElements: ScopeElement[] = elements.map((el) => {
     const homes = el.objectIds ?? (el.object_id ? [el.object_id] : []);
     // Multi-homed Elements are normal, so "which Object" is a choice. The one
-    // this Strategy actually covers is the useful answer; falling back to the
+    // this Portfolio actually covers is the useful answer; falling back to the
     // primary FK keeps the row openable when none of its homes are in scope.
     const inScope = homes.find((id) => home.has(id)) ?? el.object_id ?? null;
     return {

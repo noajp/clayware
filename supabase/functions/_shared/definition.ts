@@ -2,7 +2,7 @@
 // It is Markdown with known headings (stored in the `definitions` table);
 // this file reads the parts the engine itself enforces (the metric a loop
 // improves, the hard stops, how often to check, the output's shape, the
-// connectors it uses, how a Strategy is broken down, who takes the work) and leaves the rest as
+// connectors it uses, how a Portfolio is broken down, who takes the work) and leaves the rest as
 // text the agent follows, and checks a harness before it is used
 // (checkHarness). Pure, so run-agent, the Planner, the editor and the tests
 // read a harness the same way. The editor's copy,
@@ -38,7 +38,7 @@
 //                              refused row is I001, never silently dropped)
 //                              and a connector row's name joins the
 //                              connectors above (see parseInputRows)
-//   # 分け方 / Breakdown       how the Planner breaks a Strategy into Objects and Elements
+//   # 分け方 / Breakdown       how the Planner breaks a Portfolio into Objects and Elements
 //   # 担当の決め方 / Assignment which person of the Space the Planner gives a person's task to
 //   # 制約 / Constraints       standing lessons folded into the body by hand —
 //                              distinct from activated constraint drafts (B6),
@@ -409,7 +409,7 @@ export function failureClassFor(token: string): FailureClass | null {
 
 /** Pure. The escalation target a Japanese row value names, or null. */
 function escalateTargetFor(value: string): EscalateTarget | null {
-  if (/strategy/i.test(value)) return "strategy";
+  if (/strategy|portfolio/i.test(value)) return "strategy";
   if (/^inbox$/i.test(value)) return "inbox";
   if (value === "オーナー" || /^owner$/i.test(value)) return "owner";
   return null;
@@ -971,7 +971,7 @@ export function definitionReading(def: ParsedDefinition): { reads: string[]; mis
     const parts: string[] = [];
     if (row.retry != null) parts.push(row.retry === 0 ? "再試行なし" : `再試行 ${row.retry} 回まで`);
     if (row.compensate != null) parts.push(row.compensate === "auto" ? "補償は自動" : row.compensate === "ask" ? "補償は確認" : "補償しない");
-    if (row.escalate != null) parts.push(`エスカレーションは${row.escalate === "owner" ? "オーナー" : row.escalate === "strategy" ? "Strategy のオーナー" : "Inbox"}`);
+    if (row.escalate != null) parts.push(`エスカレーションは${row.escalate === "owner" ? "オーナー" : row.escalate === "strategy" ? "Portfolio のオーナー" : "Inbox"}`);
     if (row.giveUpAfter != null) parts.push(`${row.giveUpAfter} 回で諦める`);
     reads.push(`失敗時の扱い: ${row.class} は${parts.join("・")}`);
   }

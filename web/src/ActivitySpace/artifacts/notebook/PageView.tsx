@@ -4,7 +4,7 @@ import { useExplorerData } from '@/Function/shared/ExplorerDataContext';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { PanelLeft, X } from '@/ui/icons';
-import { useDomains, type ElementWithDetails } from '@/hooks/useSupabase';
+import { type ElementWithDetails } from '@/hooks/useSupabase';
 import { proposeNoteRefinements, regroupVoiceMinutes, structureVoiceMinutes } from '@/hooks/noteAi';
 import {
   NoteEditor,
@@ -47,9 +47,6 @@ interface PageViewProps {
   onObjectize: () => void;
   /** When true, the Object draft pipeline is currently running (AI summarize + draft). */
   objectizing?: boolean;
-  /** Active Domain — used as the Object-picker scope fallback when no
-   *  link is set yet. */
-  activeDomainId?: string | null;
   /** Notify the host so the explorer can refetch after Elements are created. */
   onElementsCreated?: () => void;
   /** File-list pane visibility + toggle, surfaced as a header button. */
@@ -76,7 +73,6 @@ export function PageView({
   onContentChange,
   onObjectize,
   objectizing,
-  activeDomainId,
   onElementsCreated,
   filesPaneOpen,
   onToggleFilesPane,
@@ -140,15 +136,12 @@ export function PageView({
 
   const fullText = useMemo(() => computeTranscriptDelta(voice.segments, 0).fullText, [voice.segments]);
 
-  // Elements created from a Note land in the linked Object's Domain (when
-  // a link is set) and otherwise fall back to the active Domain.
-  useDomains(); // keep the cache warm; the result isn't needed here anymore
+  // Elements made from a Note go in the Object it is linked to, when it is.
   const allObjects = explorerData?.objects ?? [];
   const linkedObject = useMemo(() => {
     if (!linkedObjectId) return null;
     return allObjects.find((o) => o.id === linkedObjectId) ?? null;
   }, [linkedObjectId, allObjects]);
-  const elementDomainId = linkedObject?.domain_id ?? activeDomainId ?? null;
   const elementDefaultObjectId = linkedObject?.id ?? null;
 
   // Every Element the app holds, by id: a line made into one shows its
@@ -507,7 +500,6 @@ export function PageView({
         <BulletExtractDialog
           texts={bulletCtx.texts}
           anchor={{ x: bulletCtx.x, y: bulletCtx.y }}
-          activeDomainId={elementDomainId}
           defaultObjectId={elementDefaultObjectId}
           onClose={() => setBulletCtx(null)}
           onCreated={(created) => {

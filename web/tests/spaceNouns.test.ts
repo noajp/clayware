@@ -21,7 +21,7 @@ describe('nounTable', () => {
   it('fills a plural from the singular, and a Japanese singular from its plural', () => {
     expect(nounTable({ element: 'Task' })).toEqual({ Element: 'Task', Elements: 'Tasks' });
     expect(nounTable({ objects: 'プロジェクト' })).toEqual({ Object: 'プロジェクト', Objects: 'プロジェクト' });
-    expect(nounTable({ strategy: 'Goal', strategies: 'Goals list' })).toEqual({ Strategy: 'Goal', Strategies: 'Goals list' });
+    expect(nounTable({ strategy: 'Goal', strategies: 'Goals list' })).toEqual({ Portfolio: 'Goal', Portfolios: 'Goals list' });
   });
 });
 
@@ -30,7 +30,7 @@ describe('renameNouns', () => {
 
   it('renames whole nouns only, singular and plural', () => {
     expect(renameNouns('Add Elements to this Object', en, 'en')).toBe('Add Tasks to this Project');
-    expect(renameNouns('Strategies and Strategy', en, 'en')).toBe('Objectives and Objective');
+    expect(renameNouns('Portfolios and Portfolio', en, 'en')).toBe('Objectives and Objective');
     expect(renameNouns('ElementTemplate, SubElement, element', en, 'en')).toBe('ElementTemplate, SubElement, element');
     expect(renameNouns('My Elements', en, 'en')).toBe('My Tasks');
   });
@@ -42,7 +42,7 @@ describe('renameNouns', () => {
 
   it('fixes a/an in English', () => {
     expect(renameNouns('Create an Element', en, 'en')).toBe('Create a Task');
-    expect(renameNouns('A Strategy needs an Object.', en, 'en')).toBe('An Objective needs a Project.');
+    expect(renameNouns('A Portfolio needs an Object.', en, 'en')).toBe('An Objective needs a Project.');
   });
 
   it('drops the spaces Japanese text sets around an English noun when the name is Japanese', () => {

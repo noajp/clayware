@@ -3,15 +3,15 @@
 import { useState, type ReactNode } from 'react';
 import { DisclosureTriangle } from '@/Function/shared/DisclosureTriangle';
 
-const read = (key: string) => { try { return window.localStorage.getItem(key) !== '0'; } catch { return true; } };
+const read = (key: string, byDefault: boolean) => { try { const kept = window.localStorage.getItem(key); return kept === null ? byDefault : kept !== '0'; } catch { return byDefault; } };
 
 /** A sidebar section that folds under its heading ("Follow ▾", "Your
- *  Domain ▾"): the heading names it and folds it; open by default, and each
- *  section remembers whether it was folded. The heading's right end holds
+ *  Activity ▾"): the heading names it and folds it; open by default unless the
+ *  section says otherwise, and each remembers whether it was folded. The heading's right end holds
  *  the section's own buttons ("+" to add to it). */
-export function SidebarFold({ id, label, actions, children }: { id: string; label: string; actions?: ReactNode; children: ReactNode }) {
+export function SidebarFold({ id, label, actions, defaultOpen = true, children }: { id: string; label: string; actions?: ReactNode; defaultOpen?: boolean; children: ReactNode }) {
   const key = `clayware:sidebar-fold:${id}`;
-  const [open, setOpen] = useState(() => typeof window === 'undefined' ? true : read(key));
+  const [open, setOpen] = useState(() => typeof window === 'undefined' ? defaultOpen : read(key, defaultOpen));
   const toggle = () => setOpen((o) => {
     try { window.localStorage.setItem(key, o ? '0' : '1'); } catch { /* the choice lasts this visit */ }
     return !o;

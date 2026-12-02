@@ -42,9 +42,9 @@ import { TryDefinition } from './TryDefinition';
 
 // Settings › AI › Harnesses: how a kind of work is carried out by AI — the
 // goal, the steps or loop, where it stops, the result's shape, the
-// connectors it uses and, for a Strategy, how it is broken down. One page,
+// connectors it uses and, for a Portfolio, how it is broken down. One page,
 // top to bottom: the Space's own harnesses, shared by its members (one of
-// them may be the Space's default, which Strategies are worked by when they
+// them may be the Space's default, which Portfolios are worked by when they
 // name none — otherwise Clayware's built-in way), then the catalog Clayware offers
 // to start from, added by copying into the Space. Adding one starts an
 // install walk: the
@@ -298,8 +298,8 @@ export function HarnessesPanel() {
               {defaultHarness
                 ? defaultHarness.enabled
                   ? t('Default harness: {name}', { name: defaultHarness.name })
-                  : t('Default harness: {name} · Off — Strategies use Clayware’s built-in way', { name: defaultHarness.name })
-                : t('A Strategy that names no harness is worked the way built into Clayware. Make one of these the default to change that.')}
+                  : t('Default harness: {name} · Off — Portfolios use Clayware’s built-in way', { name: defaultHarness.name })
+                : t('A Portfolio that names no harness is worked the way built into Clayware. Make one of these the default to change that.')}
             </p>
           </div>
           <Button size="sm" variant="ghost" onClick={() => setEditing('new')} disabled={!spaceId}>
@@ -621,7 +621,7 @@ function HarnessEditor({ spaceId, definition, connected, isOwner, exceptions, on
     ? updateDefinition(definition.id, { name: name.trim(), body })
     : createDefinition({ spaceId, name, body })));
   const remove = async () => {
-    if (!definition || !(await appDialog.confirm(t('Delete “{name}”? Strategies and Elements that follow it go back to the Space’s default.', { name: definition.name })))) return;
+    if (!definition || !(await appDialog.confirm(t('Delete “{name}”? Portfolios and Elements that follow it go back to the Space’s default.', { name: definition.name })))) return;
     void run(() => deleteDefinition(definition.id));
   };
   return (

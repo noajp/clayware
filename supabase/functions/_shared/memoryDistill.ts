@@ -26,7 +26,7 @@ export interface DistillMaterial {
   /** Names of the integrations the run could use (names, not data). */
   integrationNames: string[];
   /** The task's own framing, when the subject has one: an Element's
-   *  title and description, or a conversation's Strategy name. */
+   *  title and description, or a conversation's Portfolio name. */
   subjectTitle: string | null;
   subjectDescription: string | null;
   /** The person's words that opened a conversation turn, capped. */

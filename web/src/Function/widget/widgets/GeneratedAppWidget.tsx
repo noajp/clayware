@@ -116,9 +116,9 @@ export function GeneratedAppWidget({ host, instanceId, params }: WidgetProps) {
       <Button variant="ghost" size="sm" disabled={locked} onClick={() => void run(() => store.discard())}>{t('Discard preview')}</Button>
     </div>}
     {(source?.usesObjectData || source?.usesSpaceData) && (app?.draft_app || store.dataConnected
-      ? store.knownTemplate ? null : <p className="text-xs text-muted-foreground">{t('Object data connected · Reads this Object’s Elements, related Strategies and Intents with your access permissions. Data reflects the time it was fetched.')}</p>
+      ? store.knownTemplate ? null : <p className="text-xs text-muted-foreground">{t('Object data connected · Reads this Object’s Elements, related Portfolios and Intents with your access permissions. Data reflects the time it was fetched.')}</p>
       : <div className="flex flex-wrap items-center gap-2">
-        <p className="mr-auto text-xs text-muted-foreground">{source?.usesSpaceData ? t('Space data not connected · Once connected, this version reads everything you can see in this Space — Domains, Objects, Elements, Strategies and people — with your access, and can save what it reads where everyone on this canvas sees it.') : t('Object data not connected · Once connected, this version reads this Object’s Elements, related Strategies and Intents with your access, and can save what it reads where everyone on this widget sees it.')}</p>
+        <p className="mr-auto text-xs text-muted-foreground">{source?.usesSpaceData ? t('Space data not connected · Once connected, this version reads everything you can see in this Space — Objects, Elements, Portfolios and people — with your access, and can save what it reads where everyone on this canvas sees it.') : t('Object data not connected · Once connected, this version reads this Object’s Elements, related Portfolios and Intents with your access, and can save what it reads where everyone on this widget sees it.')}</p>
         <Button variant="secondary" size="sm" disabled={locked} onClick={() => void run(() => store.connectData())}>{source?.usesSpaceData ? t('Connect Space data') : t('Connect Object data')}</Button>
       </div>)}
     <CanvasSkillsDialog open={skillsOpen} onOpenChange={setSkillsOpen} />

@@ -5,7 +5,7 @@ import { checkHarness, definitionReading, parseDefinition, type Diagnostic } fro
 // Harnesses as skills: how a kind of work is carried out, readable from any
 // entry. A harness is a row of `definitions` in a Space; the AI lists them by
 // name and loads one's body when the work in front of it matches. Writing a
-// Strategy's own harness stays writeInitiativeDefinition.
+// Portfolio's own harness stays writeInitiativeDefinition.
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 

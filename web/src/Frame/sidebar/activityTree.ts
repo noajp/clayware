@@ -8,14 +8,6 @@ import { buildInitiativeTree, type InitiativeMember, type InitiativeNode } from 
 export interface TreeObject { id: string; name: string; domain_id?: string | null; activity_space_id?: string | null; order_index?: number | null }
 export interface TreePortfolio extends InitiativeMember { vision_id?: string | null }
 
-/** Whether an Object is the open Space's: filed in one of the Domains given
- *  (the Space's, and those the viewer was invited to from outside), or
- *  naming the Space itself. */
-export function objectInSpace(o: TreeObject, spaceId: string | null, domainIds: ReadonlySet<string>): boolean {
-  if (o.domain_id && domainIds.has(o.domain_id)) return true;
-  return !!o.activity_space_id && o.activity_space_id === spaceId;
-}
-
 /** A Portfolio's row: its nested Portfolios, then the Objects it holds. */
 export interface PortfolioBranch<P, O> {
   /** The ids from the root Portfolio to this one; unique per row. */

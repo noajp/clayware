@@ -203,7 +203,7 @@ export const POLICY_LAYER_LABEL: Record<PolicyLayer, string> = {
 
 export const ESCALATE_TARGET_LABEL: Record<EscalateTarget, string> = {
   owner: "オーナー",
-  strategy: "Strategy のオーナー",
+  strategy: "Portfolio のオーナー",
   inbox: "Inbox",
 };
 

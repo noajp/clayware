@@ -1,11 +1,11 @@
-// A Strategy read as a mission: what it is held to (its measures), the
+// A Portfolio read as a mission: what it is held to (its measures), the
 // Objects its work sits in and the Elements that carry it out (bound to the
 // measures with 'delivers'), the order they run in (depends_on edges) and
 // what they produced (artifacts) — the Object and Element columns on the
 // Execution tab, with the Planner's draft laid over them before anything is
 // written, and the tallies on Execution and Evaluate.
 //
-// Pure — hooks/initiativeMissionData.ts reads the rows, the Strategy's
+// Pure — hooks/initiativeMissionData.ts reads the rows, the Portfolio's
 // tabs draw them; tests/missionModel.test.ts checks this file.
 
 import { isAiWeight, type AgentRunStatus, type AiWeight, type ElementWithDetails, type Worker } from '@/types/database';
@@ -45,8 +45,8 @@ export interface MissionWorker { name?: string | null; type?: Worker['type'] | n
  *  out (the first assignee who is not a reviewer), the verb it asks for,
  *  whether a Claude Code Worker holds it and whether a session's lease on
  *  it is live at `now`. `objectId` is the Object the caller reads the
- *  Element under — its home Object, or the Object a Strategy groups it
- *  in. Shared by the Strategy's mission and a Domain's chain, so both
+ *  Element under — its home Object, or the Object a Portfolio groups it
+ *  in. Shared by the Portfolio's mission and a Domain's chain, so both
  *  read an Element the same way. */
 export function missionElementRow(e: ElementWithDetails, objectId: string | null, now: number): MissionElementRow {
   const doer = (e.assignees ?? []).find((a) => a.role !== 'reviewer' && a.worker)?.worker;
@@ -260,7 +260,7 @@ function withTally(o: Omit<FleetObject, 'tally' | 'verdicts' | 'state' | 'costUs
 /** The readings over a set of Elements that turn rows into cards: each
  *  Element's latest run and its state, its display title, the measures it
  *  serves, the predecessors it waits on, its runs' cost. buildFleet reads
- *  them grouped by Object (a Strategy's chain); a Domain's chain reads
+ *  them grouped by Object (a Portfolio's chain); a Domain's chain reads
  *  the same cards flat — one core, so the two chains cannot disagree
  *  about where a card stands. */
 export interface FleetCardContext {
@@ -330,7 +330,7 @@ export function orderFleetCards(cards: readonly FleetElement[]): FleetElement[] 
     .map(({ c }) => c);
 }
 
-/** Pure. The Strategy's Objects in their order, each with its Elements —
+/** Pure. The Portfolio's Objects in their order, each with its Elements —
  *  what needs a look first — and where each stands, who carries it out, what it delivers, what it waits on, and
  *  whether an AI may start it now. */
 export function buildFleet(input: {
@@ -479,7 +479,7 @@ export interface MeasureOutcome {
   serves: { elementId: string; title: string; verdict: RunVerdict | null; state: ActionState }[];
 }
 
-/** Pure. Each measure of the Strategy with its outcome context. */
+/** Pure. Each measure of the Portfolio with its outcome context. */
 export function measureOutcomes(input: {
   measures: readonly MissionMeasureRow[];
   bindings: readonly MissionBindingRow[];
@@ -541,7 +541,7 @@ export interface MissionSummary {
   progress: number;
   measures: number;
   measuresMet: number;
-  /** Latest-run verdicts across the Strategy (Elements that never ran count as none). */
+  /** Latest-run verdicts across the Portfolio (Elements that never ran count as none). */
   verdicts: VerdictTally;
   /** Measures nobody has refreshed (stale or never measured) that are not met. */
   measuresStale: number;
@@ -628,10 +628,10 @@ export interface PlanObjective {
   measureId: string | null;
 }
 
-/** An Object the draft puts work in: one of the Strategy's, or a new one. */
+/** An Object the draft puts work in: one of the Portfolio's, or a new one. */
 export interface PlanObject {
   key: string;
-  /** One of the Strategy's Objects; null for a new one. */
+  /** One of the Portfolio's Objects; null for a new one. */
   objectId: string | null;
   name: string;
   /** Where a new Object goes; null when the Planner named no Domain the Space has. */
@@ -667,7 +667,7 @@ const text = (v: unknown, max: number) => (typeof v === 'string' ? v.trim().slic
 
 /** Pure. The Planner's answer as the screen may use it: keys unique, every
  *  reference pointing at something in the draft, measure ids only ones this
- *  Strategy has, Object ids only its Objects, Domain ids only the Space's,
+ *  Portfolio has, Object ids only its Objects, Domain ids only the Space's,
  *  a person's id only on a person's task and only one of the Space's people,
  *  dependencies without cycles. Anything else is dropped. */
 export function normalizePlan(
@@ -766,7 +766,7 @@ export function normalizeQuestions(raw: unknown): PlanQuestion[] {
   return out;
 }
 
-/** Pure. The answered questions, in order, as the Planner and the Strategy's
+/** Pure. The answered questions, in order, as the Planner and the Portfolio's
  *  assumptions take them. An unanswered question is left out. */
 export function answeredQuestions(questions: readonly PlanQuestion[], answers: Readonly<Record<string, string>>): { question: string; answer: string }[] {
   return questions
@@ -781,8 +781,8 @@ export function startableTasks(draft: PlanDraft): string[] {
 }
 
 /** Pure. The draft with one task moved to another Object column: one of the
- *  Strategy's Objects (`objectId`), an Object the draft adds (`draftKey`), or
- *  none (both null — it waits to be placed). An Object of the Strategy the
+ *  Portfolio's Objects (`objectId`), an Object the draft adds (`draftKey`), or
+ *  none (both null — it waits to be placed). An Object of the Portfolio the
  *  draft did not use yet joins its Objects. */
 export function moveDraftTask(draft: PlanDraft, taskKey: string, to: { objectId: string | null; name?: string; draftKey: string | null }): PlanDraft {
   let objects = draft.objects;
@@ -803,7 +803,7 @@ export function moveDraftTask(draft: PlanDraft, taskKey: string, to: { objectId:
   return { ...draft, objects: objects.filter((o) => o.objectId || used.has(o.key)), tasks };
 }
 
-/** A file attached to the Strategy, as the Planner read it: whole, in parts
+/** A file attached to the Portfolio, as the Planner read it: whole, in parts
  *  (every part, planned from the readings), or not at all (with why). */
 export interface PlannerSource { name: string; chars: number; mode: 'full' | 'digest' | 'unread'; reason?: string }
 

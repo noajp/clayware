@@ -20,10 +20,6 @@ interface Props {
   children: (openElement: (id: string) => void) => ReactNode;
   onNavigate?: (nav: Partial<NavigationState>) => void;
   onViewChange?: (view: string) => void;
-  /** Named on the breadcrumb root, so a detail opened from a tool says where
-   *  it came back to. Without it the root reads "Back" and the Element floats
-   *  free of the Domain it belongs to. */
-  domainName?: string | null;
   /** Reports the open detail the moment its id is set (and cleared on
    *  close), so the host can give the detail the whole pane — the same
    *  contract ObjectDetailView's onElementDetailChange already honours. */
@@ -37,7 +33,7 @@ export function ElementDrilldown(props: Props) {
   return <Drilldown key={`${userId}:${spaceId}`} {...props} />;
 }
 
-function Drilldown({ label, children, onNavigate, onViewChange, domainName, onDetailChange }: Props) {
+function Drilldown({ label, children, onNavigate, onViewChange, onDetailChange }: Props) {
   const { t } = useI18n();
   const [elementId, setElementId] = useState<string | null>(null);
   // The host hears about the detail when the id changes, not when its data
@@ -73,20 +69,18 @@ function Drilldown({ label, children, onNavigate, onViewChange, domainName, onDe
             key={elementId}
             element={query.data}
             objectPath={query.data.objects ?? []}
-            domainName={domainName}
             onBack={back}
             onNavigateRoot={back}
             onRefresh={refresh}
             onNavigateObject={onNavigate && onViewChange ? (objectId) => {
               const request = ++navigationRequest.current;
-              void fetchObjectDomainIds(objectId).then(domainIds => {
+              // Its place comes along when it is one the viewer can open; the
+              // Object itself is read by its id either way.
+              void fetchObjectDomainIds(objectId).catch(() => []).then(domainIds => {
                 if (request !== navigationRequest.current) return;
                 const domainId = objectDomainRoute(domainIds, [...domains, ...guestDomains].map(domain => domain.id), getActiveDomainId());
-                if (!domainId) throw new Error(t('This Object has no accessible Domain in the current Space or your shared Domains.'));
-                onNavigate({ objectId, objectDomainId: domainId });
+                onNavigate({ objectId, objectDomainId: domainId ?? undefined });
                 onViewChange('objects');
-              }).catch(error => {
-                if (request === navigationRequest.current) setNavigationError(error instanceof Error ? error.message : t('Could not open this Object. Try again.'));
               });
             } : undefined}
             onOpenStrategy={onNavigate && onViewChange ? (strategyId) => {

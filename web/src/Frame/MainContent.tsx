@@ -19,16 +19,13 @@ const viewLoading = () => (
 );
 const InboxView = dynamic(() => import('@/ActivitySpace/home/InboxView').then(m => m.InboxView), { ssr: false, loading: viewLoading });
 const StrategyShell = dynamic(() => import('@/ActivitySpace/strategy/initiative/StrategyShell').then(m => m.StrategyShell), { ssr: false, loading: viewLoading });
+const StrategyCreateDialog = dynamic(() => import('@/ActivitySpace/strategy/initiative/StrategyShell').then(m => m.StrategyCreateDialog), { ssr: false });
 const VisionView = dynamic(() => import('@/ActivitySpace/strategy/vision/VisionView').then(m => m.VisionView), { ssr: false, loading: viewLoading });
-const PhaseView = dynamic(() => import('@/ActivitySpace/strategy/phase/PhaseView').then(m => m.PhaseView), { ssr: false, loading: viewLoading });
 const PeopleView = dynamic(() => import('@/ActivitySpace/people/PeopleView').then(m => m.PeopleView), { ssr: false, loading: viewLoading });
-const TimelineView = dynamic(() => import('@/ActivitySpace/strategy/timeline/TimelineView').then(m => m.TimelineView), { ssr: false, loading: viewLoading });
 const NotebookSurface = dynamic(() => import('@/ActivitySpace/artifacts/notebook/NotebookSurface').then(m => m.NotebookSurface), { ssr: false, loading: viewLoading });
-const ElementsListView = dynamic(() => import('@/ActivitySpace/execution/element/ElementsListView').then(m => m.ElementsListView), { ssr: false, loading: viewLoading });
+const ElementScreen = dynamic(() => import('@/ActivitySpace/execution/element/ElementScreen').then(m => m.ElementScreen), { ssr: false, loading: viewLoading });
 const MyElementsView = dynamic(() => import('@/ActivitySpace/home/MyElementsView').then(m => m.MyElementsView), { ssr: false, loading: viewLoading });
-const AutomationView = dynamic(() => import('@/Function/automation/AutomationView').then(m => m.AutomationView), { ssr: false, loading: viewLoading });
-const DomainView = dynamic(() => import('@/ActivitySpace/execution/domain/DomainView').then(m => m.DomainView), { ssr: false, loading: viewLoading });
-const DomainsView = dynamic(() => import('@/ActivitySpace/execution/domain/DomainsView').then(m => m.DomainsView), { ssr: false, loading: viewLoading });
+const ObjectScreen = dynamic(() => import('@/ActivitySpace/execution/object/ObjectScreen').then(m => m.ObjectScreen), { ssr: false, loading: viewLoading });
 const TableView = dynamic(() => import('@/ActivitySpace/table').then(m => m.TableView), { ssr: false, loading: viewLoading });
 const FilesView = dynamic(() => import('@/ActivitySpace/artifacts').then(m => m.FilesView), { ssr: false, loading: viewLoading });
 const SlidesView = dynamic(() => import('@/ActivitySpace/artifacts/slides').then(m => m.SlidesView), { ssr: false, loading: viewLoading });
@@ -44,9 +41,6 @@ interface MainContentProps {
   navigation: NavigationState;
   onNavigate: (nav: Partial<NavigationState>) => void;
   onViewChange?: (view: string) => void;
-  /** Open an item (a Strategy, an Element) in a shell tab of its own —
-   *  the shell routes it; without it, opens navigate this tab in place. */
-  onOpenItem?: (view: string, nav?: Partial<NavigationState>) => void;
   /** Open a screen and what it shows in this tab, as one step of its history. */
   onOpenHere?: (view: string, nav?: Partial<NavigationState>) => void;
   onOpenSettings: () => void;
@@ -57,11 +51,11 @@ interface MainContentProps {
   /** The AI screen's shrink button: back to the pop-up. */
   onMinimizeAi?: () => void;
   /** The AI screen's subject — the same one the pop-up carries (the
-   *  open, or last open, Strategy): context for a send, never powers. */
+   *  open, or last open, Portfolio): context for a send, never powers. */
   aiSubject?: CopilotSubject;
 }
 
-export function MainContent({ activeActivity, navigation, onNavigate, onViewChange, onOpenItem, onOpenHere, onOpenSettings, onRefresh, pendingNewNote, onNewNoteHandled, activeDomainId, onMinimizeAi, aiSubject }: MainContentProps) {
+export function MainContent({ activeActivity, navigation, onNavigate, onViewChange, onOpenHere, onOpenSettings, onRefresh, pendingNewNote, onNewNoteHandled, activeDomainId, onMinimizeAi, aiSubject }: MainContentProps) {
   const notebookVisible = activeActivity === 'note';
   // The notebook stays mounted once opened (it keeps its editor state while
   // hidden), but it is not loaded until the user first opens it.
@@ -81,7 +75,6 @@ export function MainContent({ activeActivity, navigation, onNavigate, onViewChan
             onRefresh={onRefresh}
             pendingNewNote={pendingNewNote}
             onNewNoteHandled={onNewNoteHandled}
-            activeDomainId={activeDomainId}
           />}
 
 
@@ -95,19 +88,6 @@ export function MainContent({ activeActivity, navigation, onNavigate, onViewChan
             <div className="flex-1 flex flex-col overflow-hidden bg-card">
               <MyCalendarView initialScope={activeActivity === 'schedule' ? 'space' : 'mine'} onNavigate={onNavigate} onViewChange={onViewChange} activeDomainId={activeDomainId} activeObjectId={navigation.objectId} />
             </div>
-          )}
-
-          {/* Automation's home is Settings since the 837 move (Function/automation);
-              this screen is that surface under the main island's header,
-              for a tab that still carries the view. The surface takes no
-              Strategy opener — its one navigation out is to an Element a
-              start made. */}
-          {activeActivity === 'automation' && (
-            <AutomationView
-              onOpenElement={(id) => {
-                if (onOpenItem) onOpenItem('domain-elements', { elementId: id });
-                else { onNavigate({ elementId: id }); onViewChange?.('domain-elements'); }
-              }} />
           )}
 
           {activeActivity === 'sustainment' && (
@@ -128,26 +108,17 @@ export function MainContent({ activeActivity, navigation, onNavigate, onViewChan
           {activeActivity === 'vision' && (
             <div className="flex-1 overflow-hidden bg-card">
               <VisionView visionId={navigation.visionId ?? null}
-                onOpenPortfolio={(id, visionId) => { onNavigate({ strategyId: id, visionId }); onViewChange?.('strategy'); }}
-                onOpenPortfolios={(visionId) => { if (onOpenHere) onOpenHere('strategy', { strategyId: null, visionId }); else { onNavigate({ strategyId: null, visionId }); onViewChange?.('strategy'); } }}
-                onAddPortfolio={(visionId) => { onNavigate({ strategyId: null, visionId, strategyCreate: true }); onViewChange?.('strategy'); }} />
+                onOpenPortfolio={(id, visionId) => { if (onOpenHere) onOpenHere('strategy', { strategyId: id, visionId }); else { onNavigate({ strategyId: id, visionId }); onViewChange?.('strategy'); } }}
+                onAddPortfolio={(visionId) => onNavigate({ visionId, strategyCreate: true })} />
             </div>
           )}
 
-          {activeActivity === 'strategy' && (
+          {activeActivity === 'strategy' && navigation.strategyId && (
             <div className="flex-1 overflow-hidden bg-card">
               <StrategyShell
-                visionId={navigation.visionId ?? null}
                 onOpenVision={(visionId) => { onNavigate({ strategyId: null, visionId }); onViewChange?.('vision'); }}
-                activeStrategyId={navigation.strategyId ?? null}
-                createRequested={!!navigation.strategyCreate}
-                onCreateHandled={() => onNavigate({ strategyCreate: null })}
+                activeStrategyId={navigation.strategyId}
                 onSelectStrategy={(id) => onNavigate({ strategyId: id })}
-                onOpenDomain={(domainId) => {
-                  setActiveDomainId(domainId);
-                  onNavigate({ objectId: null });
-                  onViewChange?.('domain-overview');
-                }}
                 onOpenObject={(objectId, domainId) => {
                   if (domainId) setActiveDomainId(domainId);
                   onNavigate({ objectId, objectDomainId: domainId ?? undefined });
@@ -157,84 +128,32 @@ export function MainContent({ activeActivity, navigation, onNavigate, onViewChan
             </div>
           )}
 
-          {activeActivity === 'phase' && (
-            <div className="flex-1 overflow-hidden bg-card">
-              <PhaseView
-                activeDomainId={activeDomainId ?? null}
-                onOpenObject={(objectId, domainId) => {
-                  if (domainId) setActiveDomainId(domainId);
-                  onNavigate({ objectId });
-                  onViewChange?.('objects');
-                }}
-                onOpenInitiative={(id) => {
-                  onNavigate({ strategyId: id });
-                  onViewChange?.('strategy');
-                }}
-              />
-            </div>
-          )}
-
-          {/* Workload — the per-Worker load surface (ResourceView) promoted
-              to a standalone Sustainment view. Domain scope comes from
-              its own filter button. */}
-
-          {activeActivity === 'timeline' && (
-            <div className="flex-1 overflow-hidden bg-card">
-              <TimelineView
-                onSelectStrategy={(id) => {
-                  onNavigate({ strategyId: id });
-                  onViewChange?.('strategy');
-                }}
-                onOpenObject={(objectId, domainId) => {
-                  if (domainId) setActiveDomainId(domainId);
-                  onNavigate({ objectId });
-                  onViewChange?.('objects');
-                }}
-              />
-            </div>
-          )}
-
-          {activeActivity === 'domains' && (
-            <div className="flex-1 overflow-auto bg-card">
-              <DomainsView onOpen={(id) => { setActiveDomainId(id); onNavigate({ objectId: null, landOnTab: 'overview' }); onViewChange?.('domain-overview'); }} />
-            </div>
-          )}
-
-          {/* The Domain itself: its page with the Overview and All Objects tabs,
-              opening on Overview. */}
-          {activeActivity === 'domain-overview' && (
-            <DomainView
-              surface="domain"
-              navigation={{ ...navigation, objectId: null }}
-              onNavigate={(nav) => { onNavigate(nav); if (nav.objectId) onViewChange?.('objects'); }}
-              onRefresh={onRefresh}
-              activeDomainId={activeDomainId}
-              onViewChange={onViewChange}
-              onOpenHere={onOpenHere}
-            />
-          )}
-
-          {activeActivity === 'domain-elements' && (
+          {activeActivity === 'domain-elements' && navigation.elementId && (
             <div className="flex-1 flex flex-col overflow-hidden bg-card">
-              <ElementsListView
+              <ElementScreen
+                elementId={navigation.elementId}
                 onRefresh={onRefresh}
-                activeDomainId={activeDomainId}
-                openElementId={navigation.elementId ?? null}
-                onCloseOpenElement={() => {
-                  // Back puts the Domain, Object and view open before ⌘K back.
+                onOpenObject={(objectId) => { onViewChange?.('objects'); onNavigate({ objectId }); }}
+                onOpenPortfolio={(strategyId) => { onNavigate({ strategyId }); onViewChange?.('strategy'); }}
+                onBack={(objectId) => {
+                  // Back puts the screen open before ⌘K back; opened from a
+                  // link, it goes to the Element's Object.
                   const back = navigation.elementReturn;
                   onNavigate({ elementId: null, elementReturn: null });
-                  if (!back) return;
+                  if (!back || back.view === 'domain-elements') {
+                    onViewChange?.(objectId ? 'objects' : 'vision');
+                    if (objectId) onNavigate({ objectId });
+                    return;
+                  }
+                  onNavigate({ strategyId: back.strategyId ?? null, visionId: back.visionId ?? null });
                   if (back.objectId && back.objectDomainId) {
                     onNavigate({ objectId: back.objectId, objectDomainId: back.objectDomainId });
                   } else {
                     if (back.domainId && back.domainId !== activeDomainId) setActiveDomainId(back.domainId);
                     onNavigate({ objectId: back.objectId });
                   }
-                  if (back.view !== 'domain-elements') onViewChange?.(back.view);
+                  onViewChange?.(back.view);
                 }}
-                onNavigate={onNavigate}
-                onViewChange={onViewChange}
               />
             </div>
           )}
@@ -249,13 +168,11 @@ export function MainContent({ activeActivity, navigation, onNavigate, onViewChan
             </div>
           )}
 
-          {activeActivity === 'objects' && (
-            <DomainView
-              surface="objects"
+          {activeActivity === 'objects' && navigation.objectId && (
+            <ObjectScreen
               navigation={navigation}
               onNavigate={onNavigate}
               onRefresh={onRefresh}
-              activeDomainId={activeDomainId}
               onViewChange={onViewChange}
               onOpenHere={onOpenHere}
             />
@@ -295,6 +212,18 @@ export function MainContent({ activeActivity, navigation, onNavigate, onViewChan
           {activeActivity === 'ai' && <ClaywareCopilotPanel variant="page" open onOpenChange={() => {}} subject={aiSubject} onMinimize={onMinimizeAi} />}
 
           {activeActivity === 'profile' && <ProfileView onOpenSettings={onOpenSettings} onNavigate={onNavigate} onViewChange={onViewChange} />}
+
+          {/* Over whatever is open: the "+" and a Vision's page both ask for it. */}
+          {navigation.strategyCreate && (
+            <StrategyCreateDialog
+              visionId={navigation.visionId ?? undefined}
+              onClose={() => onNavigate({ strategyCreate: null })}
+              onCreated={(id) => {
+                onNavigate({ strategyCreate: null });
+                if (onOpenHere) onOpenHere('strategy', { strategyId: id, strategyCreate: null });
+                else { onNavigate({ strategyId: id }); onViewChange?.('strategy'); }
+              }} />
+          )}
 
           {activeActivity === 'settings' && (
             <div className="flex-1 flex flex-col overflow-hidden">

@@ -7,7 +7,6 @@ import { useStrategies } from '@/hooks/strategyData';
 import { requestElementDetail, requestObjectPage } from '@/Function/shared/element/elementDetailRequest';
 import { Button, ButtonAppearanceProvider } from '@/ui/button';
 
-import { DomainSettingsModal } from '@/ActivitySpace/execution/domain/DomainSettingsModal';
 import { NavStrategyIcon, NavStrategyModeIcon } from './sidebar/NavIcons';
 import { TeamList } from './sidebar/TeamList';
 import { SustainmentList } from './sidebar/SustainmentList';
@@ -15,8 +14,6 @@ import { railSectionOf, type RailSection } from '@/Frame/railSections';
 import { useWorkspaceActions } from '@/Frame/WorkspaceActionsContext';
 
 import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
-import { OPEN_DOMAIN_SETTINGS_EVENT } from '@/Function/shared/appNavigation';
-import type { Domain } from '@/hooks/useSupabase';
 import { ArrowLeft, Compass, Plus, FilePlus, FolderPlus, FileUp } from '@/ui/icons';
 import { ObjectIcon } from '@/Frame/icons';
 import { useDomains } from '@/hooks/useSupabase';
@@ -92,18 +89,14 @@ export function AppSidebar({
 }: AppSidebarProps) {
   const { openCreate } = useWorkspaceActions();
   const { t } = useI18n();
-  const { guestDomains, refetch: refetchMemberDomains } = useDomains();
-  const { data: visibleDomains, refetch: refetchVisibleDomains } = useSustainmentDomains();
+  const { guestDomains } = useDomains();
+  const { data: visibleDomains } = useSustainmentDomains();
   const domains = useMemo(() => [...visibleDomains].sort((a, b) => (a.order_index ?? 0) - (b.order_index ?? 0)), [visibleDomains]);
-  const refetchDomains = useCallback(async () => {
-    await Promise.all([refetchMemberDomains(), refetchVisibleDomains()]);
-  }, [refetchMemberDomains, refetchVisibleDomains]);
   const [activeDomainId, setActiveDomainIdState] = useState<string>(
     () => getActiveDomainId() ?? domains[0]?.id ?? ''
   );
   const [createMenuOpen, setCreateMenuOpen] = useState(false);
   const [createMenuPos, setCreateMenuPos] = useState({ top: 0, left: 0 });
-  const [settingsDomain, setSettingsDomain] = useState<Domain | null>(null);
   const createBtnRef = useRef<HTMLButtonElement>(null);
   const createMenuRef = useRef<HTMLDivElement>(null);
   const railMode = railModeOf(activeView);
@@ -159,8 +152,8 @@ export function AppSidebar({
   const { data: allStrategies } = useStrategies();
   const openItem: OpenItem = followPickOpen ? null
     : activeView === 'strategy' && navigation.strategyId ? { kind: 'portfolio', id: navigation.strategyId }
-    // With no Vision chosen, these screens show the Space's first.
-    : activeView === 'vision' || activeView === 'strategy' ? { kind: 'vision', id: navigation.visionId ?? null }
+    // With no Vision chosen, its screen shows the Space's first.
+    : activeView === 'vision' ? { kind: 'vision', id: navigation.visionId ?? null }
     : activeView === 'objects' && navigation.objectId ? { kind: 'object', id: navigation.objectId, portfolioId: navigation.strategyId ?? null }
     : null;
   const openCreateMenu = () => {
@@ -241,24 +234,6 @@ export function AppSidebar({
   // Objects filed in one of these are the Space's, or ones the viewer was
   // invited to from outside it.
   const treeDomainIds = useMemo(() => new Set([...domains, ...guestDomains].map((d) => d.id)), [domains, guestDomains]);
-
-  // A Domain's own page asks for its settings from its "…".
-  useEffect(() => {
-    const open = (e: Event) => {
-      const id = (e as CustomEvent<{ domainId: string }>).detail?.domainId;
-      const domain = [...domains, ...guestDomains].find((d) => d.id === id);
-      if (domain) setSettingsDomain(domain);
-    };
-    window.addEventListener(OPEN_DOMAIN_SETTINGS_EVENT, open);
-    return () => window.removeEventListener(OPEN_DOMAIN_SETTINGS_EVENT, open);
-  }, [domains, guestDomains]);
-
-  // Same reason as the order mirror above: the open dialog picks up the row
-  // it is editing as it is rendered, not a frame later.
-  if (settingsDomain) {
-    const fresh = [...domains, ...guestDomains].find((d) => d.id === settingsDomain.id);
-    if (fresh && fresh !== settingsDomain) setSettingsDomain(fresh);
-  }
 
   // The handler is declared outside the effect so the state it sets belongs to
   // an event, which is what it is — a Domain chosen on another surface.
@@ -358,19 +333,18 @@ export function AppSidebar({
           {activeView !== 'sustainment' && section === 'activity' && <>
           {/* Activity: what this person starred, then the Visions with their
               Portfolios and Objects. */}
-          <FollowSection kinds={['vision', 'strategy', 'domain', 'object', 'element']}
+          <FollowSection kinds={['vision', 'strategy', 'object', 'element']}
             activeId={followPickOpen ? followPick!.id : null} onOpen={(f) => {
             // A Vision has its own row below; that one lights.
             if (f.kind === 'vision') { onOpen('vision', { visionId: f.id, strategyId: null }); return; }
-            if (f.kind === 'domain') {
-              setActiveDomainId(f.id); onOpen('domain-overview', { objectId: null, landOnTab: 'overview' }); return;
-            }
+            if (f.kind === 'domain') return;
             if (f.kind !== 'element') setFollowPick({ kind: f.kind, id: f.id });
             if (f.kind === 'strategy') {
               onOpen('strategy', { strategyId: f.id, visionId: allStrategies.find((st) => st.id === f.id)?.vision_id ?? null });
               return;
             }
             if (f.domainId) setActiveDomainId(f.domainId);
+            if (f.kind === 'element' && !f.objectId) { if (onOpenItem) onOpenItem('domain-elements', { elementId: f.id }); else onOpen('domain-elements', { elementId: f.id }); return; }
             if (f.kind === 'element') requestElementDetail(f.id); else requestObjectPage();
             const nav = { objectId: f.objectId, objectDomainId: f.domainId ?? undefined };
             if (onOpenItem) onOpenItem('objects', nav);
@@ -442,7 +416,6 @@ export function AppSidebar({
               </>
             ) : (
               <>
-                {/* The Portfolio screen opens its create card once mounted. */}
                 <CreateMenuItem
                   icon={<NavStrategyModeIcon size={16} />}
                   label={t('Vision')}
@@ -453,7 +426,7 @@ export function AppSidebar({
                   icon={<NavStrategyIcon size={16} />}
                   label={t('Portfolio')}
                   desc={t('A way to get there')}
-                  onClick={() => { setCreateMenuOpen(false); onOpen('strategy', { strategyId: null, strategyCreate: true }); }}
+                  onClick={() => { setCreateMenuOpen(false); onNavigate({ strategyCreate: true }); }}
                 />
                 <CreateMenuItem
                   icon={<ObjectIcon size={14} />}
@@ -465,21 +438,6 @@ export function AppSidebar({
             )}
           </div>
         </>
-      )}
-
-      {settingsDomain && (
-        <DomainSettingsModal
-          domain={settingsDomain}
-          onClose={() => setSettingsDomain(null)}
-          onUpdated={(domain) => {
-            setSettingsDomain(domain);
-            void refetchDomains();
-          }}
-          onDeleted={() => {
-            setSettingsDomain(null);
-            void refetchDomains();
-          }}
-        />
       )}
 
     </>

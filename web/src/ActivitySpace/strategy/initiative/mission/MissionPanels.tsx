@@ -6,7 +6,7 @@ import {
   type ActionState, type MissionBindingRow, type MissionElementRow, type MissionMeasureRow,
 } from './missionModel';
 
-// What the Strategy page's work and its record share, and the record's own
+// What the Portfolio page's work and its record share, and the record's own
 // parts — what was produced and what was approved, each shown once there is
 // any. The Execution tab's Objects and Elements are in
 // MissionExecution. The tabs place them above their widget boards
@@ -23,10 +23,10 @@ export interface MissionContext {
   mission: MissionData;
   /** False until the runs and dependencies are read; until then nothing counts as ready. */
   missionLoaded: boolean;
-  /** How far the Strategy's AI work goes on its own. */
+  /** How far the Portfolio's AI work goes on its own. */
   delegation: StrategyDelegation;
   setDelegation: (d: StrategyDelegation) => Promise<void>;
-  /** The definition the Strategy's Elements follow. */
+  /** The definition the Portfolio's Elements follow. */
   definitionId: string | null;
   setDefinition: (id: string | null) => Promise<void>;
   refetch: () => void;

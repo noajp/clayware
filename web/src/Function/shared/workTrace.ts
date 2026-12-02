@@ -1,4 +1,4 @@
-// One run, told one way. The Element's AgentRunPanel, the Strategy
+// One run, told one way. The Element's AgentRunPanel, the Portfolio
 // conversation and the Execution Chain's cards each meet the same run;
 // this is the single model they all read — the run's headline, its steps
 // as rows, and its completion (the summary, the verifier's judgement, how

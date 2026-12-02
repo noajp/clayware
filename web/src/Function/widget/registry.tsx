@@ -65,7 +65,7 @@ export const WIDGET_REGISTRY: Record<string, WidgetDefinition> = {
   // boards placed before the two were one; it is no longer offered.
   'attachments': {
     type: 'attachments', label: 'Artifacts',
-    description: 'The artifacts of this Object or Strategy — previewed in place, editable, turned into Notes, Tables or decks — or one of them pinned: the whole file, a chart, or a cell as a key number',
+    description: 'The artifacts of this Object or Portfolio — previewed in place, editable, turned into Notes, Tables or decks — or one of them pinned: the whole file, a chart, or a cell as a key number',
     group: 'content', accepts: ['domain', 'object', 'initiative'], zones: ['main', 'rail'], defaultSize: 'full',
     normalizeParams: artifactParams,
     load: async () => (await import('./widgets/ArtifactsWidget')).ArtifactsWidget,
@@ -82,16 +82,6 @@ export const WIDGET_REGISTRY: Record<string, WidgetDefinition> = {
     group: 'content', accepts: ['me', 'domain', 'object', 'initiative'], zones: ['main'], defaultSize: 'full', padded: false,
     normalizeParams: (raw) => ({ noteId: typeof raw?.noteId === 'string' && raw.noteId.length <= 64 ? raw.noteId : null }),
     load: async () => (await import('./widgets/NoteWidget')).NoteWidget,
-  },
-  'approach-references': {
-    type: 'approach-references', label: 'Domain approaches', description: 'How each Domain says its work contributes', group: 'related',
-    accepts: ['initiative', 'object'], zones: ['main', 'rail'], singleton: true, defaultSize: 'full',
-    load: async () => (await import('./widgets/ApproachReferencesWidget')).ApproachReferencesWidget,
-  },
-  'initiative-domains': {
-    type: 'initiative-domains', label: 'Related Domains', description: 'The Domains whose Objects carry this Strategy', group: 'related',
-    accepts: ['initiative'], zones: ['main'], singleton: true, defaultSize: 'full',
-    load: async () => (await import('./widgets/InitiativeDomainsWidget')).InitiativeDomainsWidget,
   },
   'data-view': {
     type: 'data-view',
@@ -136,8 +126,8 @@ export const WIDGET_REGISTRY: Record<string, WidgetDefinition> = {
   },
   'campaign-intent': {
     type: 'campaign-intent',
-    label: 'Strategy intent',
-    description: 'Why this exists, from the Strategy it feeds',
+    label: 'Portfolio intent',
+    description: 'Why this exists, from the Portfolio it feeds',
     group: 'strategy',
     accepts: ['object'],
     zones: ['rail', 'main'],
@@ -168,7 +158,7 @@ export const WIDGET_REGISTRY: Record<string, WidgetDefinition> = {
   'campaign-situation': {
     type: 'campaign-situation',
     label: 'Situation',
-    description: 'Whether this Strategy is going to land',
+    description: 'Whether this Portfolio is going to land',
     group: 'strategy',
     accepts: ['initiative'],
     zones: ['main'],
@@ -211,7 +201,7 @@ export const WIDGET_REGISTRY: Record<string, WidgetDefinition> = {
   'intent-trail': {
     type: 'intent-trail',
     label: 'Why this exists',
-    description: 'The Strategy, decisions, premises and success conditions this work stands on',
+    description: 'The Portfolio, decisions, premises and success conditions this work stands on',
     group: 'strategy',
     // Not `phase` yet: PhaseView hand-renders the decisions that moved its
     // dates (`usePhaseReschedules`), and accepting the subject before that
@@ -229,7 +219,7 @@ export const WIDGET_REGISTRY: Record<string, WidgetDefinition> = {
   'effort-flow': {
     type: 'effort-flow',
     label: 'Where the people are',
-    description: 'Assignments flowing from Worker to Object to Strategy',
+    description: 'Assignments flowing from Worker to Object to Portfolio',
     group: 'chart',
     accepts: ['me', 'initiative', 'domain', 'object'],
     zones: ['main'],
@@ -252,12 +242,12 @@ export const WIDGET_REGISTRY: Record<string, WidgetDefinition> = {
   },
 
   // ─── Frameworks — lenses over rows the board already holds ─────
-  // Frameworks read persistent source rows. Strategy lenses use intents;
+  // Frameworks read persistent source rows. Portfolio lenses use intents;
   // user-defined categories and fields use Table data through data-view.
   'framework-okr': {
     type: 'framework-okr',
     label: 'OKR',
-    description: 'The Strategy cascade, with its measures as key results',
+    description: 'The Portfolio cascade, with its measures as key results',
     group: 'strategy',
     accepts: ['initiative'],
     zones: ['main'],
@@ -285,17 +275,17 @@ export const WIDGET_REGISTRY: Record<string, WidgetDefinition> = {
     },
   },
 
-  // The three sections a Strategy is written by hand. Order in the default
+  // The three sections a Portfolio is written by hand. Order in the default
   // board runs outward-in, and that ordering is the reason it is a default
   // rather than a rule: Measures first because the conditions are usually set
-  // by somebody outside the Strategy and whether they are met is the question
+  // by somebody outside the Portfolio and whether they are met is the question
   // a reader arrives with; Assumptions next, being what the plan takes as
   // given and what invalidates everything below when shaken; Decisions last,
   // because a choice read without the ground under it looks arbitrary.
   'campaign-measures': {
     type: 'campaign-measures',
     label: 'Measures',
-    description: 'The conditions this Strategy is held to',
+    description: 'The conditions this Portfolio is held to',
     group: 'strategy',
     accepts: ['initiative'],
     zones: ['main'],

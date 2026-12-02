@@ -27,7 +27,7 @@ const SlotContext = createContext<SlotValue | null>(null);
  * Wrap whatever renders both the chrome and the surface.
  *
  * Nesting is a pass-through, and that is the point: an Object detail can be
- * rendered on its own (its own TabBar) or inside a Domain shell that hides
+ * rendered on its own (its own TabBar) or inside a shell that hides
  * that TabBar and draws its own. Both wrap their tree, and only the outer one
  * — the one whose target is actually mounted — wins. A second provider that
  * shadowed the first would hand the surface an empty slot forever.
@@ -48,7 +48,7 @@ export function WidgetActionSlotTarget({ className = '' }: { className?: string 
   // render, which React answers by calling it with null and then the node
   // again — remounting the portal's children on every parent render.
   // Two targets can share one provider (an Element detail's header inside a
-  // Domain shell whose TabBar has its own). Detaching clears the slot only if
+  // shell whose TabBar has its own). Detaching clears the slot only if
   // it still points at THIS target, so an old target unmounting after a new
   // one attached cannot empty the slot and drop the picker back in place.
   const mine = useRef<HTMLDivElement | null>(null);

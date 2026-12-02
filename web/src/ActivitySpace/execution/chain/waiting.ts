@@ -82,7 +82,7 @@ export function waitingReason(input: {
 }
 
 /** Pure. The waiting reason of every written Element in a fleet, keyed by
- *  Element id — the map the Strategy strip counts from and the chain filter
+ *  Element id — the map the Portfolio strip counts from and the chain filter
  *  reads, so both agree with the cards' chips by construction. */
 export function waitingReasonsByElement(
   fleet: readonly FleetObject[],

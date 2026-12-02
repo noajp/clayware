@@ -1,7 +1,7 @@
 // The Gap check's brief and the reading of its answer — pure, so the tests
 // can hold it (web/tests/strategyGapBrief.test.ts).
 //
-// The model never sees an id. Every Strategy, Object, Element and intent is
+// The model never sees an id. Every Portfolio, Object, Element and intent is
 // given a short reference (S1, O2, E14, I3) and the answer names those; an
 // answer that names a reference it was not given is dropped, so a finding
 // can only ever land on something the caller could read.
@@ -25,7 +25,7 @@ export interface BriefElement {
 export interface GapInput {
   root: BriefStrategy;
   intents: BriefIntent[];
-  /** The Strategies under the root, root excluded, shallowest first. */
+  /** The Portfolios under the root, root excluded, shallowest first. */
   below: BriefStrategy[];
   objects: BriefObject[];
   elements: BriefElement[];
@@ -46,11 +46,11 @@ export interface GapUncovered { intent_id: string | null; title: string; suggest
 
 export interface GapAnswer { summary: string; findings: GapFinding[]; uncovered: GapUncovered[] }
 
-export const SYSTEM = `あなたは組織の Strategy（方針）と、その下で進んでいる仕事を読み比べ、ずれを見つけます。
+export const SYSTEM = `あなたは組織の Portfolio（方針）と、その下で進んでいる仕事を読み比べ、ずれを見つけます。
 
 読むもの:
-- Strategy の説明と、その決定・前提（仮説）・成功条件
-- その下の Strategy、Object（持ち場）、まだ終わっていない Element（作業）
+- Portfolio の説明と、その決定・前提（仮説）・成功条件
+- その下の Portfolio、Object（持ち場）、まだ終わっていない Element（作業）
 
 見つけるもの（findings）:
 - off_course: 方針や決定と逆の方向、または方針が捨てたものを進めている
@@ -154,13 +154,13 @@ export function briefOf(input: GapInput): string {
     return `- ${ref} [${e.status}] ${clip(e.title, 200)}${obj ? `（${oRef.get(obj)}）` : ""}${why.length ? ` 目的: ${why.join(", ")}` : ""}${e.description ? `\n    ${clip(e.description, 500)}` : ""}`;
   });
 
-  return `# Strategy S1: ${clip(input.root.name, 200)}
+  return `# Portfolio S1: ${clip(input.root.name, 200)}
 ${clip(input.root.description, 6000) || "(説明なし)"}
 
 ## 決定・前提・成功条件
 ${intents.join("\n") || "(なし)"}
 
-# 下の Strategy
+# 下の Portfolio
 ${below.join("\n") || "(なし)"}
 
 # Object（持ち場）

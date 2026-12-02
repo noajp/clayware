@@ -14,7 +14,7 @@ import type { ElementStatus } from '@/types/database';
 import { createWorkStatus, deleteWorkStatus, saveWorkStatusLook, useElementStatusCounts, useWorkStatusCounts, useWorkStatuses } from '@/hooks/workStatuses';
 
 // Settings › Statuses: the seven stages an Element (scope 'element') or an
-// Object and a Strategy (scope 'work') go through, each with its own status
+// Object and a Portfolio (scope 'work') go through, each with its own status
 // and the ones the Space added under it. A stage is fixed — lists, boards,
 // reports and rules go by it — and what the Space sets is how each status
 // reads: its name, its icon and colour, and which more there are. A status
@@ -52,7 +52,7 @@ export function StatusSettings({ scope }: { scope: StatusScope }) {
     if (scope !== 'work' || !c || (c.objects === 0 && c.strategies === 0)) return t('Not in use');
     const parts: string[] = [];
     if (c.objects > 0) parts.push(c.objects === 1 ? t('1 Object') : t('{n} Objects', { n: c.objects }));
-    if (c.strategies > 0) parts.push(c.strategies === 1 ? t('1 Strategy') : t('{n} Strategies', { n: c.strategies }));
+    if (c.strategies > 0) parts.push(c.strategies === 1 ? t('1 Portfolio') : t('{n} Portfolios', { n: c.strategies }));
     return parts.join(' · ');
   };
 
@@ -61,7 +61,7 @@ export function StatusSettings({ scope }: { scope: StatusScope }) {
       <p className="-mt-2 pb-2 text-[12px] text-muted-foreground">
         {scope === 'element'
           ? t('Every Element stands in one of these stages. Rename a status, change its icon, or add your own under a stage.')
-          : t('An Object and a Strategy each stand in one of these stages. Rename a status, change its icon, or add your own under a stage.')}
+          : t('An Object and a Portfolio each stand in one of these stages. Rename a status, change its icon, or add your own under a stage.')}
       </p>
       {error && <p role="alert" className="text-[12px] text-[var(--status-danger)]">{error}</p>}
       {loading ? <div className="text-[13px] text-muted-foreground">{t('Loading…')}</div> : statusesByStage(scope, rows).map((group) => {

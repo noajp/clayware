@@ -23,10 +23,10 @@ function screenOfTab(tab: AppTab): ScreenSnapshot {
 const SETTINGS_VIEW = 'settings';
 
 /** Pure. Does this screen name a thing — a deep selection an item open
- *  carries (an Object, Element, Strategy, Table, Note, Review, or an
+ *  carries (an Object, Element, Portfolio, Table, Note, Review, or an
  *  Audit/Files drill-in)? Item opens get a tab of their own; a screen
  *  with no deep selection is a plain view switch and reuses the active
- *  tab. One-shot requests (strategyCreate, landOnTab) and in-surface
+ *  tab. One-shot requests (strategyCreate) and in-surface
  *  browsing (noteFolderId, tableBrowse) name no thing, as in routeKeyOf. */
 export function isItemScreen(screen: ScreenSnapshot): boolean {
   const n = screen.navigation;
