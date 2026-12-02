@@ -5,17 +5,18 @@ import { Check, ChevronDown, Loader2, X } from '@/ui/icons';
 import { useEscapeLayer } from '@/Function/shared/keyboard';
 import { ObjectIcon } from '@/Frame/icons';
 import { ElementIcon } from '@/Function/shared/conceptIcons';
-import { useObjects, createElement as createElementRow } from '@/hooks/useSupabase';
+import { createElement as createElementRow } from '@/hooks/useSupabase';
 import { useI18n } from '@/Function/i18n/I18nProvider';
 import { Button } from '@/ui/button';
+import { useActiveSpaceId } from '@/Function/space/activeSpaceStore';
+import { useSpaceExplorer } from '@/hooks/useSpaceExplorer';
+import { useVisibleDomains } from '@/hooks/useVisibleDomains';
 
 interface BulletExtractDialogProps {
   /** Bullet/check item texts the user selected. */
   texts: string[];
   /** Anchor position (right-click coordinates). */
   anchor: { x: number; y: number };
-  /** Active Domain to scope Object choices to. */
-  activeDomainId?: string | null;
   /** Object to pre-select as the Element creation target. PageView
    *  passes the Note's `linked_object_id` so a Note wired to an Object
    *  pre-fills the picker; null leaves it for the user to choose. */
@@ -35,13 +36,13 @@ interface BulletExtractDialogProps {
 export function BulletExtractDialog({
   texts,
   anchor,
-  activeDomainId,
   defaultObjectId,
   onClose,
   onCreated,
 }: BulletExtractDialogProps) {
   const { t } = useI18n();
-  const { data } = useObjects(activeDomainId ?? null);
+  const { domains } = useVisibleDomains();
+  const { data } = useSpaceExplorer(useActiveSpaceId(), domains);
   const objects = data.objects;
 
   // texts is captured at mount; the host unmounts/remounts the dialog on
@@ -235,7 +236,7 @@ function ObjectScopeSelect({
         <div className="absolute top-full left-0 right-0 mt-1 bg-popover border border-border rounded-md shadow-lg max-h-48 overflow-auto z-10">
           {objects.length === 0 && (
             <div className="px-2.5 py-2 text-[11px] text-muted-foreground/70">
-              {t('No Objects in this Domain yet.')}
+              {t('No Objects yet.')}
             </div>
           )}
           {objects.map((o) => (

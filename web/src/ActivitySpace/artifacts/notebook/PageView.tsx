@@ -49,7 +49,6 @@ interface PageViewProps {
   objectizing?: boolean;
   /** Active Domain — used as the Object-picker scope fallback when no
    *  link is set yet. */
-  activeDomainId?: string | null;
   /** Notify the host so the explorer can refetch after Elements are created. */
   onElementsCreated?: () => void;
   /** File-list pane visibility + toggle, surfaced as a header button. */
@@ -76,7 +75,6 @@ export function PageView({
   onContentChange,
   onObjectize,
   objectizing,
-  activeDomainId,
   onElementsCreated,
   filesPaneOpen,
   onToggleFilesPane,
@@ -148,7 +146,6 @@ export function PageView({
     if (!linkedObjectId) return null;
     return allObjects.find((o) => o.id === linkedObjectId) ?? null;
   }, [linkedObjectId, allObjects]);
-  const elementDomainId = linkedObject?.domain_id ?? activeDomainId ?? null;
   const elementDefaultObjectId = linkedObject?.id ?? null;
 
   // Every Element the app holds, by id: a line made into one shows its
@@ -507,7 +504,6 @@ export function PageView({
         <BulletExtractDialog
           texts={bulletCtx.texts}
           anchor={{ x: bulletCtx.x, y: bulletCtx.y }}
-          activeDomainId={elementDomainId}
           defaultObjectId={elementDefaultObjectId}
           onClose={() => setBulletCtx(null)}
           onCreated={(created) => {

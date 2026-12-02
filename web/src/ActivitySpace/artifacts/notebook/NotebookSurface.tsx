@@ -290,7 +290,6 @@ export function NotebookSurface({ visible, navigation, onNavigate, onViewChange,
                   onContentChange={saveContent}
                   onObjectize={handleObjectize}
                   objectizing={objectizing?.phase === 'loading'}
-                  activeDomainId={activeDomainId}
                   onElementsCreated={() => onRefresh?.()}
                   filesPaneOpen={filesPaneOpen}
                   onToggleFilesPane={() => setFilesPaneOpen((v) => !v)}

@@ -128,7 +128,6 @@ const SURFACE_MESSAGES: Record<string, Row> = {
   'All on track': ['すべて予定どおり', '모두 순조로움', 'Tout est dans les temps', 'Todo en plazo'],
   '{actual}h of {estimated}h estimated': ['見積 {estimated} 時間のうち {actual} 時間', '예상 {estimated}시간 중 {actual}시간', '{actual} h sur {estimated} h estimées', '{actual} h de {estimated} h estimadas'],
   'No hours tracked': ['工数の記録はありません', '기록된 시간이 없습니다', 'Aucune heure saisie', 'No hay horas registradas'],
-  'No Objects in this Domain yet.': ['この Domain にはまだ Object がありません。', '이 Domain에는 아직 Object가 없습니다.', 'Aucun Object dans ce Domain pour l’instant.', 'Este Domain aún no tiene Objects.'],
   'Through': ['経由', '경유', 'Via', 'A través de'],
   'Loading Portfolios…': ['Portfolio を読み込み中…', 'Portfolio 불러오는 중…', 'Chargement des Portfolios…', 'Cargando Portfolios…'],
   'Unable to load related Portfolios.': ['関連する Portfolio を読み込めませんでした。', '관련 Portfolio를 불러오지 못했습니다.', 'Impossible de charger les Portfolios liés.', 'No se pudieron cargar los Portfolios relacionados.'],
