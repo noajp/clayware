@@ -14,7 +14,8 @@
 -- 3. The Domains are deleted, and with them what belongs to one alone: its
 --    members, invitations, links to Objects and Portfolios, its overview board
 --    with its widgets, templates, properties and reactions.
--- 4. A Domain cannot be made.
+-- 4. A Phase is of a Space (there is none on a Domain).
+-- 5. A Domain cannot be made.
 --
 -- A private Domain would open to its Space what it kept from it, and its
 -- Objects would be seen by more people than before: then this stops, with
@@ -35,7 +36,9 @@ begin
      or to_regclass('public.notes') is null or to_regclass('public.decks') is null
      or to_regclass('public.attachments') is null or to_regclass('public.memories') is null
      or to_regclass('public.workflow_deployments') is null or to_regclass('public.phases') is null
-     or to_regclass('public.dev_control') is null then
+     or to_regclass('public.dev_control') is null or to_regclass('public.activity_spaces') is null
+     or to_regprocedure('public.is_activity_space_member(uuid)') is null
+     or to_regprocedure('alcon_internal.user_reads_space_settings(uuid)') is null then
     raise notice 'no_domains skipped: base schema not present'; return;
   end if;
   set local lock_timeout = '5s';
@@ -107,7 +110,17 @@ begin
   -- 3.
   execute 'delete from public.domains';
 
-  -- 4.
+  -- 4. Read by the Space's members and by its Objects' guests, changed by its
+  -- members.
+  execute 'alter table public.phases add column if not exists activity_space_id uuid references public.activity_spaces(id) on delete cascade';
+  execute 'alter table public.phases alter column domain_id drop not null';
+  execute 'alter policy "phases select visible" on public.phases to authenticated using (alcon_internal.user_reads_space_settings(activity_space_id))';
+  execute 'alter policy "phases insert visible" on public.phases to authenticated with check (public.is_activity_space_member(activity_space_id))';
+  execute 'alter policy "phases update visible" on public.phases to authenticated
+    using (public.is_activity_space_member(activity_space_id)) with check (public.is_activity_space_member(activity_space_id))';
+  execute 'alter policy "phases delete visible" on public.phases to authenticated using (public.is_activity_space_member(activity_space_id))';
+
+  -- 5.
   execute $sql$
     create or replace function alcon_internal.no_domains() returns trigger
     language plpgsql security definer set search_path = '' as $fn$

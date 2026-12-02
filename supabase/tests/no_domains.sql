@@ -34,3 +34,10 @@ select t.equal((select (select count(*) from public.domains) || '/' || (select c
                   || (select count(*) from public.membership_invitations where domain_id is not null)), '0/0/0/0/0/0', 'what was a Domain''s own');
 select t.equal(t.try(w, format('insert into public.domains (name, activity_space_id, user_id) values (''New'', %L, %L)', t.id('s1'), t.id('space_owner'))),
                'error 0A000', 'a new Domain, made by ' || w) from unnest(array['space_owner', 'server']) w;
+
+-- A Phase of the Space.
+insert into public.phases (id, name, activity_space_id) values (t.id('phase'), 'Q1', t.id('s1'));
+select t.equal(t.ask(w, 'select string_agg(name, '','') from public.phases'), v, 'the Phases shown to ' || w)
+  from (values ('space_member', 'Q1'), ('guest_object', 'Q1'), ('other_member', null), ('outsider', null)) x(w, v);
+select t.equal(t.try(w, format('insert into public.phases (name, activity_space_id) values (''Q2'', %L)', t.id('s1'))), v, 'a Phase made by ' || w)
+  from (values ('space_member', '1'), ('guest_object', 'error 42501'), ('other_member', 'error 42501')) x(w, v);
