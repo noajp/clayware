@@ -88,7 +88,7 @@ export function ObjectPropertiesWidget({ host }: { host: WidgetHost }) {
   // The Type picker offers the Space's Object types.
   const primaryDomain: Domain | null =
     domains.find((d) => d.id === object?.domain_id) ?? null;
-  const { objectTypes } = useSpaceTypes();
+  const { objectTypes } = useSpaceTypes(object?.domain_id);
   // The statuses the Object's Space defines; the Object stands in one of them.
   const { rows: statusRows } = useWorkStatuses(primaryDomain?.activity_space_id);
   const nameOf = useStatusName();

@@ -771,7 +771,7 @@ export async function runBoardTool(
       case "listMyDomains": {
         let q = supabase
           .from("domains")
-          .select("id, name, identifier, description, activity_space_id, created_at")
+          .select("id, name, identifier, description, activity_space_id, privacy, created_at")
           .order("name");
         if (spaceId) q = q.eq("activity_space_id", spaceId);
         const { data, error } = await q;

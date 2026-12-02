@@ -130,7 +130,7 @@ function ObjectPage({ object, openedFromId, onNavigate, onRefresh, onViewChange,
   const userId = useCurrentUserId();
   const domainRole = useDomainRole(object.domain_id ?? null);
   const { data: myObjectMemberships } = useMyObjectMemberships(userId);
-  const { elementTypes } = useSpaceTypes();
+  const { elementTypes } = useSpaceTypes(object.domain_id);
   const path = useObjectPath(object.id, openedFromId, onOpenHere ?? openInApp);
 
   const { data: fields } = useQuery({

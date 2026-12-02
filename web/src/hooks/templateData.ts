@@ -112,8 +112,8 @@ if (typeof window !== 'undefined') {
   });
 }
 
-export function useElementTemplates() {
-  const { ids } = useSpaceTypeRows();
+export function useElementTemplates(domainId?: string | null) {
+  const { ids } = useSpaceTypeRows(domainId);
   const query = useQuery({
     queryKey: [...ELEMENT_TEMPLATES_QUERY_PREFIX, ...ids],
     queryFn: () => fetchElementTemplates(ids),

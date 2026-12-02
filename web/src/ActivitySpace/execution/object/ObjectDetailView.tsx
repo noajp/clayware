@@ -102,11 +102,11 @@ export function ObjectDetailView({ object, onNavigate, onRefresh, tabTypeOverrid
   const explorerData = useExplorerData();
 
   // The Space's Element types — option list for the Elements tab's `type` column.
-  const { elementTypes, addElementType, removeElementType } = useSpaceTypes();
+  const { elementTypes, addElementType, removeElementType } = useSpaceTypes(object.domain_id);
 
   // Saved Element shapes for QuickAdd's Template pill (Settings > Elements >
   // Templates). Empty when the Space has none — the popup hides the pill.
-  const { templates: elementTemplates } = useElementTemplates();
+  const { templates: elementTemplates } = useElementTemplates(object.domain_id);
   const { data: domainPhases } = usePhases(object.domain_id ?? null);
   const { data: objectMilestones } = useObjectMilestones([object.id]);
   // Workers for the QuickAdd popup's Assignee pill — the ones assignable in

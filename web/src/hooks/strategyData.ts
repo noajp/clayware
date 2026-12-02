@@ -331,7 +331,9 @@ export async function placeStrategy(
     }
     const writes = to.siblingIds
       .map((sid, i) => ({ sid, i }))
-      .filter(({ sid, i }) => currentOrder.get(sid) !== i);
+      .filter(({ sid, i }) => currentOrder.get(sid) !== i)
+      // The one moved first: refused, nothing else is written.
+      .sort((a, b) => Number(b.sid === id) - Number(a.sid === id));
     for (const { sid, i } of writes) {
       // A refused write matches no row instead of failing. Siblings someone else
       // made keep their place; the one moved must be the mover's.

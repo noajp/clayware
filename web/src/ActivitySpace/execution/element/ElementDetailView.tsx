@@ -90,6 +90,7 @@ import { DetailPage, PageSection, PageTitleField } from '@/Function/shared/PageH
 import { ArtifactsSection } from '@/ActivitySpace/strategy/ArtifactsSection';
 import { SectionMenuItems } from '@/Function/shared/sectionVisibility';
 import { DescriptionEditor } from '@/Function/shared/DescriptionEditor';
+import { useObjects } from '@/hooks/useSupabase';
 import { useSpaceTypes } from '@/hooks/useSpaceTypes';
 import { useI18n } from '@/Function/i18n/I18nProvider';
 import { StatusPicker } from '@/Function/shared/StatusPicker';
@@ -285,7 +286,8 @@ function ElementDetailBody({
   const { customColumns, reload: reloadCustomColumns } = useElementCustomColumns(element.id, element.object_id);
 
   // The Space's Element types — the option list for the required `type`.
-  const { elementTypes, addElementType } = useSpaceTypes();
+  const { data: explorer } = useObjects(null);
+  const { elementTypes, addElementType } = useSpaceTypes(explorer.objects.find((o) => o.id === element.object_id)?.domain_id);
   const { data: domains } = useDomains();
   const [domainId] = useState<string | null>(() => getActiveDomainId());
   // Feed the Domain's Label colour catalogue into the shared store so chips +
