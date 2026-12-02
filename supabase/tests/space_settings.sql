@@ -1,5 +1,6 @@
 -- from: 20270219165031
 -- to: 20270219165031
+-- until: 20270219183026
 -- A Space has one set of settings: what its Domains held is in it, its members
 -- read it, its owners change it. Run by run.sh.
 set client_min_messages = warning;

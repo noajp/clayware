@@ -1,5 +1,6 @@
 -- from: 20270219171253
 -- to: 20270219171253
+-- until: 20270219183026
 -- Every write there is, tried by someone who only looks on: an Object's viewer
 -- (outsider, of f_open, in no Domain) and a Domain's (guest_viewer, of d_open).
 --

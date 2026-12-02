@@ -1,5 +1,6 @@
 -- from: 20270219124533
 -- to: 20270219124533
+-- until: 20270219183026
 -- objects.activity_space_id follows the Object's Domain, for every writer,
 -- and is the Object's own when it is in no Domain. Run by run.sh.
 set client_min_messages = warning;

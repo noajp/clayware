@@ -1,5 +1,6 @@
 -- from: 20270219131907
 -- to: 20270219142311
+-- until: 20270219183026
 -- An Object in no Domain is its Space's: seen by its members, managed by its
 -- own owners and the Space's, and its Space is known wherever one is asked
 -- for. An Element under another one is not listed. Run by run.sh.
