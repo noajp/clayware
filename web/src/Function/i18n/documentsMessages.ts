@@ -30,7 +30,7 @@ const DOCUMENTS_MESSAGES: Record<string, Row> = {
   // Note → Elements / Object
   'Turn into Elements': ['Element にする', 'Element로 만들기', 'Transformer en Elements', 'Convertir en Elements'],
   'Create in': ['作成先', '생성 위치', 'Créer dans', 'Crear en'],
-  'Directly under the Domain': ['Domain 直下', 'Domain 바로 아래', 'Directement sous le Domain', 'Directamente bajo el Domain'],
+  'Choose the Object to create the Elements in.': ['Element を作成する Object を選んでください。', 'Element를 만들 Object를 선택하세요.', 'Choisissez l’Object où créer les Elements.', 'Elige el Object donde crear los Elements.'],
   'No bullet lines in the selection.': ['選択範囲に箇条書きの行がありません。', '선택 영역에 글머리 기호 줄이 없습니다.', 'Aucune ligne à puces dans la sélection.', 'No hay líneas con viñetas en la selección.'],
   'Select': ['選択', '선택', 'Sélectionner', 'Seleccionar'],
   'Deselect': ['選択を解除', '선택 해제', 'Désélectionner', 'Deseleccionar'],

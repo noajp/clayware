@@ -18,7 +18,7 @@ interface BulletExtractDialogProps {
   activeDomainId?: string | null;
   /** Object to pre-select as the Element creation target. PageView
    *  passes the Note's `linked_object_id` so a Note wired to an Object
-   *  pre-fills the picker; null means "Domain 直下" (default). */
+   *  pre-fills the picker; null leaves it for the user to choose. */
   defaultObjectId?: string | null;
   onClose: () => void;
   /** Reports the created Elements paired with the source bullet index
@@ -28,8 +28,9 @@ interface BulletExtractDialogProps {
 
 /**
  * Note-style "→ Element 化" popover. Shows the selected bullet
- * lines as a checkbox list, lets the user pick a target Object (or
- * "Domain 直下"), and bulk-creates Elements via createElement.
+ * lines as a checkbox list, lets the user pick a target Object, and
+ * bulk-creates Elements via createElement. An Element lives in an Object,
+ * so nothing is created until one is picked.
  */
 export function BulletExtractDialog({
   texts,
@@ -54,7 +55,7 @@ export function BulletExtractDialog({
   useEscapeLayer(true, onClose);
 
   const targetLabel = useMemo(() => {
-    if (!targetObjectId) return t('Directly under the Domain');
+    if (!targetObjectId) return t('Choose an Object…');
     return objects.find((o) => o.id === targetObjectId)?.name ?? 'Object';
   }, [targetObjectId, objects, t]);
 
@@ -62,6 +63,10 @@ export function BulletExtractDialog({
 
   const submit = async () => {
     if (pickedCount === 0) return;
+    if (!targetObjectId) {
+      setError(t('Choose the Object to create the Elements in.'));
+      return;
+    }
     setSubmitting(true);
     setError('');
     try {
@@ -121,7 +126,7 @@ export function BulletExtractDialog({
           <ObjectScopeSelect
             objects={objects.map((o) => ({ id: o.id, name: o.name }))}
             value={targetObjectId}
-            onChange={setTargetObjectId}
+            onChange={(id) => { setTargetObjectId(id); setError(''); }}
             label={targetLabel}
           />
         </div>
@@ -175,14 +180,14 @@ export function BulletExtractDialog({
         </div>
 
         {error && (
-          <div className="px-3 py-2 text-[11px] text-destructive border-t border-border/60">
+          <div role="alert" className="px-3 py-2 text-[11px] text-destructive border-t border-border/60">
             {error}
           </div>
         )}
 
         <div className="px-3 py-2.5 border-t border-border/60 flex items-center justify-between">
           <div className="text-[11px] text-muted-foreground">
-            {t('{count} → {target}', { count: pickedCount, target: targetLabel })}
+            {targetObjectId ? t('{count} → {target}', { count: pickedCount, target: targetLabel }) : null}
           </div>
           <Button
             variant="primary"
@@ -207,7 +212,7 @@ function ObjectScopeSelect({
 }: {
   objects: { id: string; name: string }[];
   value: string | null;
-  onChange: (id: string | null) => void;
+  onChange: (id: string) => void;
   label: string;
 }) {
   const { t } = useI18n();
@@ -228,17 +233,6 @@ function ObjectScopeSelect({
       </button>
       {open && (
         <div className="absolute top-full left-0 right-0 mt-1 bg-popover border border-border rounded-md shadow-lg max-h-48 overflow-auto z-10">
-          <button
-            type="button"
-            onClick={() => { onChange(null); setOpen(false); }}
-            className={[
-              'w-full flex items-center gap-1.5 px-2.5 py-1.5 text-left text-[12px] hover:bg-[var(--surface-strong)]',
-              value === null ? 'text-foreground' : 'text-foreground/80',
-            ].join(' ')}
-          >
-            <ObjectIcon size={12} />
-            <span>{t('Directly under the Domain')}</span>
-          </button>
           {objects.length === 0 && (
             <div className="px-2.5 py-2 text-[11px] text-muted-foreground/70">
               {t('No Objects in this Domain yet.')}
