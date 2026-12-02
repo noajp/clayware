@@ -1,32 +1,26 @@
 'use client';
 
 import { useMemo, type ReactNode } from 'react';
-import { useDomains } from '@/hooks/domainData';
+import { useSpaceSettings } from '@/hooks/spaceSettingsData';
+import { typeIconsOf, type TypeKind } from '@/Function/settings/spaceCatalog';
 import { ItemIcon } from '@/Function/shared/itemIcon/ItemIcon';
 import { ElementIcon, ObjectIcon } from '@/Function/shared/conceptIcons';
 
-// The icon an Element or Object type wears. Each Domain remembers one per
-// type name (domains.element_type_icons / object_type_icons); a name with
+// The icon an Element or Object type wears. The Space remembers one per type
+// name (space_settings.element_type_icons / object_type_icons); a name with
 // none — and "no type" — shows the concept's own mark. Names are matched
 // without case, as the type lists are.
 
-export type TypeKind = 'element' | 'object';
-
-/** Type name (lowercased) → icon, over the Domains the viewer can see. A
- *  name two Domains both use shows the first Domain's icon. */
+/** Type name (lowercased) → icon, of the open Space. */
 export function useTypeIcons(kind: TypeKind): ReadonlyMap<string, string> {
-  const { data: domains } = useDomains();
+  const { settings } = useSpaceSettings();
   return useMemo(() => {
     const out = new Map<string, string>();
-    for (const d of domains ?? []) {
-      const icons = (kind === 'object' ? d.object_type_icons : d.element_type_icons) ?? {};
-      for (const [name, icon] of Object.entries(icons)) {
-        const key = name.toLowerCase();
-        if (typeof icon === 'string' && icon && !out.has(key)) out.set(key, icon);
-      }
+    for (const [name, icon] of Object.entries(typeIconsOf(settings, kind))) {
+      if (typeof icon === 'string' && icon) out.set(name.toLowerCase(), icon);
     }
     return out;
-  }, [domains, kind]);
+  }, [settings, kind]);
 }
 
 /** The concept's own mark, for a type with no icon. */

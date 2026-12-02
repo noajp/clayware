@@ -5,8 +5,6 @@ import type { FilesRoute } from '@/Function/files/filesRoute';
 export interface ElementReturn {
   view: string;
   objectId: string | null;
-  objectDomainId: string | null;
-  domainId: string | null;
   strategyId?: string | null;
   visionId?: string | null;
 }
@@ -15,12 +13,9 @@ export interface NavigationState {
   /** The Files App's page and open file within this window tab. */
   files?: FilesRoute;
   /** The Table App's page when no Table is open: every Table in the Space,
-   *  or a Domain's home, its folders (or one folder), its Tables. */
-  tableBrowse?: { domainId?: string | null; view?: 'home' | 'folders' | 'tables'; folderId?: string | null };
+   *  its folders (or one folder). */
+  tableBrowse?: { view?: 'home' | 'folders' | 'tables'; folderId?: string | null };
   objectId: string | null;
-  /** Domain accompanying an explicit Object route. Keeps the destination
-   * Object selected while the shell changes its active Domain. */
-  objectDomainId?: string | null;
   /** A Worker selected from Team; Workload keeps the filter in this tab. */
   workerId?: string | null;
   /** People: the unit in focus (its members' load and its page). */

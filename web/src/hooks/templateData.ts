@@ -1,19 +1,19 @@
 'use client';
 
+import { selectIn } from '@/hooks/chunkedIn';
 import { getQueryClient } from '@/lib/queryClient';
 import { supabase } from '@/lib/supabase';
 import { translate } from '@/Function/i18n/I18nProvider';
 import type { ElementTemplate, ElementTemplateInsert, ElementTemplateUpdate } from '@/types/database';
 import { useQuery } from '@tanstack/react-query';
-import { useMemo } from 'react';
-import { mergeTemplates } from '@/Function/settings/spaceCatalog';
-import { useSpaceTypeRows } from '@/hooks/useSpaceTypes';
+import { byDomainOrder, isNotThereYet, mergeTemplates } from '@/Function/settings/spaceCatalog';
+import { useActiveSpaceId } from '@/Function/space/activeSpaceStore';
 
 
 // ============================================
 // Element Templates (Settings > Elements > Templates, el_QLT-029)
-// Domain-scoped saved Element shapes. RLS: any Domain member can read (and
-// use, from QuickAdd); only an owner/admin can author — see the migration.
+// The Space's saved Element shapes. RLS: its members read (and use, from
+// QuickAdd); its owners author.
 // ============================================
 
 const toStringArray = (value: unknown): string[] =>
@@ -22,7 +22,8 @@ const toStringArray = (value: unknown): string[] =>
 function parseElementTemplate(row: Record<string, unknown>): ElementTemplate {
   return {
     id: row.id as string,
-    domain_id: row.domain_id as string,
+    activity_space_id: (row.activity_space_id as string | null | undefined) ?? null,
+    domain_id: (row.domain_id as string | null) ?? null,
     name: row.name as string,
     type: (row.type as string | null) ?? null,
     status: (row.status as ElementTemplate['status']) ?? null,
@@ -37,23 +38,25 @@ function parseElementTemplate(row: Record<string, unknown>): ElementTemplate {
   };
 }
 
-async function fetchElementTemplates(domainIds: readonly string[]): Promise<ElementTemplate[]> {
+async function fetchElementTemplates(spaceId: string): Promise<ElementTemplate[]> {
   const { data, error } = await supabase
     .from('element_templates')
     .select('*')
-    .in('domain_id', [...domainIds])
+    .eq('activity_space_id', spaceId)
     .order('order_index')
     .order('name');
-  if (error) throw error;
-  return ((data ?? []) as Record<string, unknown>[]).map(parseElementTemplate);
+  if (!error) return ((data ?? []) as Record<string, unknown>[]).map(parseElementTemplate);
+  if (!isNotThereYet(error)) throw error;
+  // Until the database has the column: those the Space's Domains hold.
+  const domains = await supabase.from('domains').select('id, order_index, created_at').eq('activity_space_id', spaceId);
+  if (domains.error) throw domains.error;
+  const ids = [...domains.data].sort(byDomainOrder).map((d) => d.id);
+  const rows = await selectIn(ids, (chunk) => supabase.from('element_templates').select('*').in('domain_id', chunk));
+  return mergeTemplates((rows as Record<string, unknown>[]).map(parseElementTemplate), ids);
 }
 
-// Same cross-instance-sync problem `useDomains` already solved for the
-// Domain list (DOMAINS_CHANGED_EVENT/notifyDomainsChanged in domainsStore.ts)
-// — a plain useState+useEffect fetch has no shared cache, so a Settings-page
-// edit would otherwise leave an already-mounted QuickAdd popup's own
-// `useElementTemplates()` (a different tab, or one that just hasn't
-// remounted) showing stale template contents indefinitely.
+// A Settings-page edit reaches every mounted reader (a QuickAdd popup that
+// just hasn't remounted).
 const ELEMENT_TEMPLATES_CHANGED_EVENT = 'clayware:element-templates-changed';
 function notifyElementTemplatesChanged() {
   if (typeof window === 'undefined') return;
@@ -79,8 +82,8 @@ export async function updateElementTemplate(id: string, updates: ElementTemplate
     .select('*');
   if (error) throw error;
   // RLS-blocked update: PostgREST answers with an empty success, not an
-  // error, when the row exists but the actor isn't an owner/admin of its
-  // Domain — a Settings page must not read that as saved.
+  // error, when the row exists but the actor isn't an owner of its
+  // Space — a Settings page must not read that as saved.
   if (!data || data.length === 0) {
     throw new Error(translate('Couldn’t save — you may not have owner or admin access.'));
   }
@@ -112,13 +115,22 @@ if (typeof window !== 'undefined') {
   });
 }
 
-export function useElementTemplates(domainId?: string | null) {
-  const { ids } = useSpaceTypeRows(domainId);
+export function useSpaceElementTemplates(spaceId: string | null) {
   const query = useQuery({
-    queryKey: [...ELEMENT_TEMPLATES_QUERY_PREFIX, ...ids],
-    queryFn: () => fetchElementTemplates(ids),
-    enabled: ids.length > 0,
+    queryKey: [...ELEMENT_TEMPLATES_QUERY_PREFIX, spaceId],
+    queryFn: () => fetchElementTemplates(spaceId!),
+    enabled: !!spaceId,
   });
-  const templates = useMemo(() => mergeTemplates(query.data ?? EMPTY_TEMPLATES, ids).map((group) => group.template), [query.data, ids]);
+  return {
+    templates: query.data ?? EMPTY_TEMPLATES,
+    loading: !!spaceId && query.isPending,
+    error: (query.error as Error | null) ?? null,
+  };
+}
+
+/** A Space's templates: the open one's unless another is named. */
+export function useElementTemplates(of?: string | null) {
+  const activeSpaceId = useActiveSpaceId();
+  const { templates } = useSpaceElementTemplates(of ?? activeSpaceId);
   return { templates };
 }

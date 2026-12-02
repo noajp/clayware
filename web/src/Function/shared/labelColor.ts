@@ -1,8 +1,8 @@
 import { useSyncExternalStore } from 'react';
-import { getActiveDomainId } from '@/Function/space/domainsStore';
+import { getActiveSpaceId } from '@/Function/space/activeSpaceStore';
 
 // Named palette shown in the "Pick a color for label" picker. Keys are stored
-// in domains.label_colors (name -> key); hex is what we actually render.
+// in space_settings.label_colors (name -> key); hex is what we actually render.
 export const LABEL_PALETTE: { key: string; label: string; hex: string }[] = [
   { key: 'grey',     label: 'Grey',      hex: '#8b8d98' },
   { key: 'darkgrey', label: 'Dark Grey', hex: '#5f626b' },
@@ -29,55 +29,46 @@ function deterministic(name: string): string {
   return FALLBACK[h % FALLBACK.length];
 }
 
-// Domain-scoped catalogue (label name -> palette key) + a tiny external store
+// One catalogue per Space (label name -> palette key) + a tiny external store
 // so every chip re-renders when the catalogue hydrates or a colour is picked.
 const catalog = new Map<string, Record<string, string>>();
 let version = 0;
 const listeners = new Set<() => void>();
 const emit = () => { version += 1; listeners.forEach((l) => l()); };
 
-/** Seed/replace a Domain's colour catalogue (call when domains load). */
-export function hydrateLabelColors(domainId: string, map: Record<string, string> | null | undefined) {
-  const prev = catalog.get(domainId);
+/** Seed/replace a Space's colour catalogue (called when its settings load). */
+export function hydrateLabelColors(spaceId: string, map: Record<string, string> | null | undefined) {
+  const prev = catalog.get(spaceId);
   const next = map ?? {};
   // Avoid a needless emit (and render loop) when nothing changed.
   if (prev && JSON.stringify(prev) === JSON.stringify(next)) return;
-  catalog.set(domainId, next);
+  catalog.set(spaceId, next);
   emit();
-}
-
-/** Seed the catalogue of every listed Domain that has none yet, so chips draw
- *  picked colours whichever screen reads them first. A Domain already seeded
- *  is left alone: the views that edit colours (Settings, an Element's inline
- *  pick) keep their own copy current, and a Domain list refetched between two
- *  queued picks would paint the older one back over the newer. */
-export function hydrateDomainLabelColors(domains: readonly { id: string; label_colors?: Record<string, string> | null }[]) {
-  for (const d of domains) if (!catalog.has(d.id)) hydrateLabelColors(d.id, d.label_colors);
 }
 
 /** Optimistically set one label's colour locally (pair with the DB write). */
-export function setLabelColorLocal(domainId: string, name: string, colorKey: string) {
-  catalog.set(domainId, { ...(catalog.get(domainId) ?? {}), [name]: colorKey });
+export function setLabelColorLocal(spaceId: string, name: string, colorKey: string) {
+  catalog.set(spaceId, { ...(catalog.get(spaceId) ?? {}), [name]: colorKey });
   emit();
 }
 
-export function labelColorKey(name: string, domainId?: string | null): string | undefined {
-  const d = domainId ?? getActiveDomainId();
-  return d ? catalog.get(d)?.[name] : undefined;
+export function labelColorKey(name: string, spaceId?: string | null): string | undefined {
+  const s = spaceId ?? getActiveSpaceId();
+  return s ? catalog.get(s)?.[name] : undefined;
 }
 
 /**
- * Every name the Domain's catalogue holds a colour for — including labels
+ * Every name the Space's catalogue holds a colour for — including labels
  * Settings created ahead of use, which no Element mentions yet.
  */
-export function domainLabelNames(domainId?: string | null): string[] {
-  const d = domainId ?? getActiveDomainId();
-  return d ? Object.keys(catalog.get(d) ?? {}) : [];
+export function spaceLabelNames(spaceId?: string | null): string[] {
+  const s = spaceId ?? getActiveSpaceId();
+  return s ? Object.keys(catalog.get(s) ?? {}) : [];
 }
 
 /** Hex colour for a label — the picked palette colour, else an auto colour. */
-export function labelColor(name: string, domainId?: string | null): string {
-  const key = labelColorKey(name, domainId);
+export function labelColor(name: string, spaceId?: string | null): string {
+  const key = labelColorKey(name, spaceId);
   return (key && PALETTE_HEX[key]) || deterministic(name);
 }
 

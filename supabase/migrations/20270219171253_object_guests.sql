@@ -20,6 +20,9 @@
 --    Space's owners, by its lead and by who made it, as long as they work in
 --    it. Anyone who works in an Object can set its lead, so making oneself
 --    the lead is for who manages it already.
+-- 6. list_object_workers: the Workers an Object's work can go to. Asking the
+--    Space (list_assignable_workers) also names the guests of its other
+--    Objects and Domains, who do not see this one.
 --
 -- Guarded: preview branches replay this on an empty database.
 
@@ -32,6 +35,8 @@ begin
      or to_regclass('public.workers') is null or to_regclass('public.profiles') is null
      or to_regprocedure('alcon_internal.my_space_ids()') is null
      or to_regprocedure('alcon_internal.user_manages_scope_as(uuid, text, uuid)') is null
+     or to_regprocedure('alcon_internal.user_can_list_worker(uuid)') is null
+     or to_regprocedure('alcon_internal.worker_in_space(uuid, uuid)') is null
      or to_regprocedure('alcon_internal.user_is_object_member_as(uuid, uuid)') is null then
     raise notice 'object_guests skipped: base schema not present'; return;
   end if;
@@ -376,6 +381,28 @@ begin
   $sql$;
   execute 'revoke all on function public.get_space_guest_object_members(uuid) from public, anon';
   execute 'grant execute on function public.get_space_guest_object_members(uuid) to authenticated, service_role';
+
+  -- 6.
+  execute $sql$
+    create or replace function public.list_object_workers(p_object_id uuid)
+    returns setof public.workers language plpgsql stable security definer set search_path = public as $f$
+    declare
+      v_space uuid;
+    begin
+      if auth.uid() is null or not public.user_can_read_object(p_object_id) then return; end if;
+      select o.activity_space_id into v_space from public.objects o where o.id = p_object_id;
+      return query
+        select w.* from public.workers w
+         where alcon_internal.user_can_list_worker(w.id)
+           and (v_space is null or alcon_internal.worker_in_space(w.id, v_space))
+           and (w.user_id is null or alcon_internal.user_can_see_object_as(p_object_id, w.user_id))
+           and (w.status is distinct from 'inactive' or w.user_id = auth.uid())
+         order by w.type, w.name;
+    end
+    $f$
+  $sql$;
+  execute 'revoke all on function public.list_object_workers(uuid) from public, anon';
+  execute 'grant execute on function public.list_object_workers(uuid) to authenticated, service_role';
 
   -- 5.
   execute $sql$

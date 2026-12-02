@@ -3,6 +3,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/lib/supabase';
 import { selectIn } from '@/hooks/chunkedIn';
+import { fetchSpaceSettings } from '@/hooks/spaceSettingsData';
 import { fetchStrategyElements, fetchWorkerAvailability } from '@/hooks/useSupabase';
 import {
   computeInitiativeRisk,
@@ -94,35 +95,23 @@ function toRiskElements(
 }
 
 /**
- * Each Object is judged by its own Domain's thresholds (Settings > Elements >
- * SLAs). One read for the distinct Domains in scope; a Domain with nothing set
- * (or one RLS hides) simply gets the model's defaults. Shared with
- * useInitiativeHealth so a list row and the page it opens judge "stalled" by
- * the same number — a row that alarms while its page says nothing is worse
- * than no row at all.
+ * Each Object is judged by its own Space's thresholds (Settings > Portfolio).
+ * A Space with nothing set (or one RLS hides) simply gets the model's
+ * defaults. Shared with useInitiativeHealth so a list row and the page it
+ * opens judge "stalled" by the same number — a row that alarms while its page
+ * says nothing is worse than no row at all.
  */
-async function fetchDomainThresholds(
-  objects: Pick<ClaywareObject, 'domain_id'>[],
-): Promise<Map<string, InitiativeRiskOptions>> {
-  const domainIds = Array.from(
-    new Set(objects.map((o) => o.domain_id).filter((d): d is string => typeof d === 'string' && d.length > 0)),
-  );
-  const out = new Map<string, InitiativeRiskOptions>();
-  if (domainIds.length === 0) return out;
-  const rows = await selectIn(domainIds, (chunk) =>
-    supabase.from('domains').select('id, risk_thresholds').in('id', chunk),
-  );
-  for (const row of (rows ?? []) as { id: string; risk_thresholds: unknown }[]) {
-    out.set(row.id, parseRiskThresholds(row.risk_thresholds));
-  }
-  return out;
+async function fetchSpaceThresholds(objects: Pick<ClaywareObject, 'activity_space_id'>[]): Promise<Map<string, InitiativeRiskOptions>> {
+  const spaceIds = [...new Set(objects.flatMap((o) => o.activity_space_id ?? []))];
+  const settings = await Promise.all(spaceIds.map(fetchSpaceSettings));
+  return new Map(spaceIds.map((id, i) => [id, parseRiskThresholds(settings[i].risk_thresholds)]));
 }
 
-/** The Objects the model judges, in the caller's order, with their Domain's thresholds attached. */
+/** The Objects the model judges, in the caller's order, with their Space's thresholds attached. */
 function toRiskObjects(
   objectIds: string[],
   byId: Map<string, ClaywareObject>,
-  thresholdsByDomain: Map<string, InitiativeRiskOptions>,
+  thresholdsBySpace: Map<string, InitiativeRiskOptions>,
 ): RiskObject[] {
   return objectIds
     .map((id) => byId.get(id))
@@ -130,8 +119,7 @@ function toRiskObjects(
     .map((o) => ({
       id: o.id,
       name: o.name,
-      domainId: o.domain_id,
-      thresholds: o.domain_id ? thresholdsByDomain.get(o.domain_id) : undefined,
+      thresholds: o.activity_space_id ? thresholdsBySpace.get(o.activity_space_id) : undefined,
     }));
 }
 
@@ -156,7 +144,7 @@ async function loadInitiativeRisk(
     };
   }
 
-  const { elements, objects } = await fetchStrategyElements({ domainIds: [], objectIds });
+  const { elements, objects } = await fetchStrategyElements(objectIds);
 
   // The Portfolio's Object scope, in the order the Portfolio links them —
   // `fetchStrategyElements` returns Objects in whatever order Postgres hands
@@ -164,8 +152,8 @@ async function loadInitiativeRisk(
   // unreadable.
   const byId = new Map(objects.map((o) => [o.id, o]));
 
-  const thresholdsByDomain = await fetchDomainThresholds(objects);
-  const scope = toRiskObjects(objectIds, byId, thresholdsByDomain);
+  const thresholdsBySpace = await fetchSpaceThresholds(objects);
+  const scope = toRiskObjects(objectIds, byId, thresholdsBySpace);
 
   // Bus factor reads the same Elements through a different lens, so it takes
   // the seats rather than the resolved Workers: a name on the Element whose

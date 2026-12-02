@@ -2704,6 +2704,7 @@ export type Database = {
       }
       dev_control: {
         Row: {
+          activity_space_id: string | null
           id: number
           max_concurrent: number
           note: string | null
@@ -2711,6 +2712,7 @@ export type Database = {
           updated_at: string
         }
         Insert: {
+          activity_space_id?: string | null
           id?: number
           max_concurrent?: number
           note?: string | null
@@ -2718,6 +2720,7 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          activity_space_id?: string | null
           id?: number
           max_concurrent?: number
           note?: string | null
@@ -3371,10 +3374,11 @@ export type Database = {
       }
       element_templates: {
         Row: {
+          activity_space_id: string | null
           assignee_worker_ids: Json
           created_at: string
           description: string | null
-          domain_id: string
+          domain_id: string | null
           estimated_hours: number | null
           id: string
           labels: Json
@@ -3386,10 +3390,11 @@ export type Database = {
           updated_at: string
         }
         Insert: {
+          activity_space_id?: string | null
           assignee_worker_ids?: Json
           created_at?: string
           description?: string | null
-          domain_id: string
+          domain_id?: string | null
           estimated_hours?: number | null
           id?: string
           labels?: Json
@@ -3401,10 +3406,11 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          activity_space_id?: string | null
           assignee_worker_ids?: Json
           created_at?: string
           description?: string | null
-          domain_id?: string
+          domain_id?: string | null
           estimated_hours?: number | null
           id?: string
           labels?: Json
@@ -3416,6 +3422,13 @@ export type Database = {
           updated_at?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "element_templates_activity_space_id_fkey"
+            columns: ["activity_space_id"]
+            isOneToOne: false
+            referencedRelation: "activity_spaces"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "element_templates_domain_id_fkey"
             columns: ["domain_id"]
@@ -5300,6 +5313,7 @@ export type Database = {
       }
       objects: {
         Row: {
+          activity_space_id: string | null
           icon: string | null
           archived_at: string | null
           archived_by: string | null
@@ -5325,6 +5339,7 @@ export type Database = {
           work_status_id: string | null
         }
         Insert: {
+          activity_space_id?: string | null
           icon?: string | null
           archived_at?: string | null
           archived_by?: string | null
@@ -5350,6 +5365,7 @@ export type Database = {
           work_status_id?: string | null
         }
         Update: {
+          activity_space_id?: string | null
           icon?: string | null
           archived_at?: string | null
           archived_by?: string | null
@@ -5375,6 +5391,13 @@ export type Database = {
           work_status_id?: string | null
         }
         Relationships: [
+          {
+            foreignKeyName: "objects_activity_space_id_fkey"
+            columns: ["activity_space_id"]
+            isOneToOne: false
+            referencedRelation: "activity_spaces"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "objects_domain_id_fkey"
             columns: ["domain_id"]
@@ -6086,6 +6109,47 @@ export type Database = {
             columns: ["catalog_item_id"]
             isOneToOne: false
             referencedRelation: "catalog_items"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      space_settings: {
+        Row: {
+          activity_space_id: string
+          element_type_icons: Json
+          element_types: string[]
+          label_colors: Json
+          object_type_icons: Json
+          object_types: string[]
+          risk_thresholds: Json
+          updated_at: string
+        }
+        Insert: {
+          activity_space_id: string
+          element_type_icons?: Json
+          element_types?: string[]
+          label_colors?: Json
+          object_type_icons?: Json
+          object_types?: string[]
+          risk_thresholds?: Json
+          updated_at?: string
+        }
+        Update: {
+          activity_space_id?: string
+          element_type_icons?: Json
+          element_types?: string[]
+          label_colors?: Json
+          object_type_icons?: Json
+          object_types?: string[]
+          risk_thresholds?: Json
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "space_settings_activity_space_id_fkey"
+            columns: ["activity_space_id"]
+            isOneToOne: true
+            referencedRelation: "activity_spaces"
             referencedColumns: ["id"]
           },
         ]
@@ -6944,6 +7008,7 @@ export type Database = {
       }
       tables: {
         Row: {
+          activity_space_id: string | null
           color: string | null
           created_at: string
           created_by: string
@@ -6959,6 +7024,7 @@ export type Database = {
           updated_at: string
         }
         Insert: {
+          activity_space_id?: string | null
           color?: string | null
           created_at?: string
           created_by: string
@@ -6974,6 +7040,7 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          activity_space_id?: string | null
           color?: string | null
           created_at?: string
           created_by?: string
@@ -8036,6 +8103,24 @@ export type Database = {
         Args: { p_after_seq?: number; p_agent?: string; p_function_id: string; p_records: Json }
         Returns: Json
       }
+      change_space_types: {
+        Args: {
+          p_add: string
+          p_kind: string
+          p_remove: string
+          p_space_id: string
+        }
+        Returns: string[]
+      }
+      get_space_guest_object_members: {
+        Args: { p_space_id: string }
+        Returns: {
+          object_id: string
+          object_name: string
+          object_role: string
+          user_id: string
+        }[]
+      }
       issue_sustainment_intake_token: {
         Args: { p_function_id: string; p_intake: string }
         Returns: Json
@@ -8219,6 +8304,7 @@ export type Database = {
       }
       get_my_elements: { Args: never; Returns: Json }
       get_now_work: { Args: { p_space_id: string }; Returns: Json }
+      get_space_explorer_data: { Args: { p_space_id: string }; Returns: Json }
       get_space_guest_domain_members: {
         Args: { p_space_id: string }
         Returns: {
@@ -8296,6 +8382,34 @@ export type Database = {
           isSetofReturn: true
         }
       }
+      list_object_workers: {
+        Args: { p_object_id: string }
+        Returns: {
+          activity_space_id: string | null
+          ai_config: Json | null
+          ai_model: string | null
+          avatar_url: string | null
+          capacity_hours_per_day: number | null
+          created_at: string | null
+          display_id: string | null
+          email: string | null
+          id: string
+          name: string
+          object_id: string | null
+          role: string | null
+          seq_number: number | null
+          status: string | null
+          type: string
+          updated_at: string | null
+          user_id: string | null
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "workers"
+          isOneToOne: false
+          isSetofReturn: true
+        }
+      }
       list_table_policies: {
         Args: { target_table: string }
         Returns: {
@@ -8318,6 +8432,15 @@ export type Database = {
       }
       merge_domain_label_colors: {
         Args: { p_domain_id: string; p_remove: string[]; p_set: Json }
+        Returns: Json
+      }
+      merge_space_setting: {
+        Args: {
+          p_key: string
+          p_remove: string[]
+          p_set: Json
+          p_space_id: string
+        }
         Returns: Json
       }
       merge_widget_document: {
@@ -8525,6 +8648,10 @@ export type Database = {
       set_oauth_client_access: {
         Args: { p_access: string; p_client_id: string }
         Returns: undefined
+      }
+      set_object_member_role: {
+        Args: { p_object: string; p_role: string; p_user: string }
+        Returns: string
       }
       set_site_credential: {
         Args: { p_password: string; p_request_id: string; p_username: string }

@@ -129,3 +129,15 @@ begin
 end $$;
 -- A Domain's Object is managed as before.
 select t.equal(pg_temp.who(format('select alcon_internal.user_manages_object(%L)::text', t.id('o_open'))), 'domain_admin domain_owner', 'in a Domain');
+
+-- Work in an Object goes to who works in it: not to a guest of another Object
+-- or of a Domain (as list_assignable_workers of the Space names them), nor to
+-- a viewer.
+select t.ok(t.ask('object_owner', format('select string_agg(name, '' '') from public.list_assignable_workers(%L)', t.id('s1'))) ~ 'guest_viewer', 'the Space names a Domain''s guest');
+select t.equal(t.ask('object_owner', format('select string_agg(split_part(name, ''@'', 1), '' '' order by name) from public.list_object_workers(%L) where user_id is not null and object_id is null', t.id('f_made'))),
+               'both_spaces domain_admin domain_member domain_owner domain_viewer lead object_owner space_member space_owner vision_member', 'the Workers of an Object of the Space');
+select t.equal(t.ask('object_owner', format('select string_agg(split_part(name, ''@'', 1), '' '' order by name) from public.list_object_workers(%L) where user_id is not null and object_id is null', t.id('f_open'))),
+               'both_spaces domain_admin domain_member domain_owner domain_viewer guest_object lead object_owner space_member space_owner vision_member', 'with its guest');
+select t.ok(t.ask('guest_object', format('select string_agg(name, '' '') from public.list_object_workers(%L)', t.id('f_open'))) ~ 'guest_object', 'to the guest');
+select t.equal(t.ask('other_owner', format('select count(*)::text from public.list_object_workers(%L)', t.id('f_open'))), '0', 'not to another Space');
+select t.equal(t.ask('anon', format('select count(*)::text from public.list_object_workers(%L)', t.id('f_open'))), 'error 42501', 'nor signed out');

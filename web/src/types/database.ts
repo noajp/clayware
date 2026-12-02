@@ -25,10 +25,6 @@ export interface DomainAIConfig {
   max_turns?: number       // turns a run may take in all (5–200, default 60); an AI Worker's own limit wins
 }
 
-// Per-Domain thresholds for the Portfolio risk cross-section, stored in
-// domains.risk_thresholds (jsonb). Every key optional; absent = the default
-// in Function/strategy/initiativeRiskModel.ts. Edited from Settings >
-// Elements > SLAs.
 /** How a new Phase's dates are seeded. Every
  *  key optional; absent = the create dialog starts with empty dates. */
 export interface DomainPhaseDefaults {
@@ -36,7 +32,10 @@ export interface DomainPhaseDefaults {
   start?: 'today' | 'after_last'  // where it starts: today, or the day after the Domain's last Phase
 }
 
-export interface DomainRiskThresholds {
+// The Space's thresholds for the Portfolio risk cross-section
+// (space_settings.risk_thresholds). Every key optional; absent = the default
+// in Function/strategy/initiativeRiskModel.ts.
+export interface RiskThresholds {
   due_soon_days?: number   // days ahead that count as "due soon" (default 3)
   stall_minutes?: number   // minutes of silence before in_progress work is stalled (default 25)
   idle_hours?: number      // hours of silence before an Object with unstarted work is idle (default 24)
@@ -70,7 +69,7 @@ export interface Domain {
   note?: string | null
   object_types: string[]        // Object (Project層) の型カタログ (Project / Portfolio ...) — element_types とは別レイヤー
   label_colors: Record<string, string>  // Label 名 → パレットキー (e.g. {"Bug":"red"})。色は Domain 共通
-  risk_thresholds: DomainRiskThresholds // Settings > Portfolio > Risk thresholds。未設定は {}（DB 既定）
+  risk_thresholds: RiskThresholds // Settings > Portfolio > Risk thresholds。未設定は {}（DB 既定）
   phase_defaults: DomainPhaseDefaults   // 新しい Phase の日付の初期値。未設定は {}（DB 既定）
 }
 
@@ -89,7 +88,7 @@ export interface DomainInsert {
   element_types?: string[]
   object_types?: string[]
   label_colors?: Record<string, string>
-  risk_thresholds?: DomainRiskThresholds
+  risk_thresholds?: RiskThresholds
   phase_defaults?: DomainPhaseDefaults
 }
 
@@ -107,19 +106,19 @@ export interface DomainUpdate {
   element_types?: string[]
   object_types?: string[]
   label_colors?: Record<string, string>
-  risk_thresholds?: DomainRiskThresholds
+  risk_thresholds?: RiskThresholds
   phase_defaults?: DomainPhaseDefaults
 }
 
 // A saved Element shape (Settings > Elements > Templates, el_QLT-029),
-// Domain-scoped like element_types/label_colors/risk_thresholds — but its
-// own table, not a domains column, since a Domain can hold several.
+// of the Space (one still naming a Domain is a copy the Space's replaced).
 // QuickAddElementPopup applies one by seeding its existing pill state
 // (type/status/priority/labels/assignees/description); estimated_hours has
 // no pill and is applied directly to the created Element(s) instead.
 export interface ElementTemplate {
   id: string
-  domain_id: string
+  activity_space_id?: string | null
+  domain_id: string | null
   name: string
   type: string | null
   status: ElementStatus | null
@@ -134,7 +133,7 @@ export interface ElementTemplate {
 }
 
 export interface ElementTemplateInsert {
-  domain_id: string
+  activity_space_id: string
   name: string
   type?: string | null
   status?: ElementStatus | null
@@ -279,9 +278,10 @@ export interface Memory {
 // invitation becomes one only when the invitee accepts it.
 // =====================================================
 export type MemberRole = 'owner' | 'admin' | 'member'
-// A Domain also has viewers: they read everything in it and change nothing.
-// Object membership has no viewer role.
+// A Domain and an Object also have viewers: they read everything in it and
+// change nothing.
 export type DomainMemberRole = MemberRole | 'viewer'
+export type ObjectMemberRole = MemberRole | 'viewer'
 
 export interface DomainMember {
   id: string
@@ -302,7 +302,7 @@ export interface ObjectMember {
   id: string
   object_id: string
   user_id: string
-  role: MemberRole
+  role: ObjectMemberRole
   created_at: string | null
 }
 
@@ -310,7 +310,7 @@ export interface ObjectMemberInsert {
   id?: string
   object_id: string
   user_id: string
-  role?: MemberRole
+  role?: ObjectMemberRole
 }
 
 // An invitation to a Space, Domain or Object (exactly one is set). It grants
@@ -353,7 +353,7 @@ export interface ObjectDomainInsert {
 }
 
 // =====================================================
-// ClaywareObject - フラット 2 階層: Domain > Object > Elements
+// ClaywareObject - フラット 2 階層: Object > Elements
 // =====================================================
 export interface ClaywareObject {
   id: string
@@ -372,8 +372,10 @@ export interface ClaywareObject {
   created_at: string | null
   updated_at: string | null
   system_id: string | null         // legacy text ID (kept for data migration)
-  domain_id: string | null         // UUID FK → domains.id (primary domain)
-  type: string | null              // ユーザー定義の型。domains.element_types から選ぶ (Element と同じカタログを共有)
+  activity_space_id?: string | null // 属する Space
+  domain_id: string | null         // UUID FK → domains.id。ないものは Space のもの
+  user_id?: string | null          // 作った人 (auth.users.id)。サーバーが刻む
+  type: string | null              // ユーザー定義の型。Space の Object の種類から選ぶ
   start_date: string | null        // 'YYYY-MM-DD' — Gantt 開始日 (due_date とペア、ドラッグで予定化)
   due_date: string | null          // 'YYYY-MM-DD' — Object の期日 (List で編集可)
   lead_id: string | null           // UUID FK → workers.id。Object の "Lead" (担当者)。List で編集可
@@ -512,7 +514,7 @@ export interface Element {
   parent_id?: string | null
   title: string
   description: string | null
-  type: string | null             // ユーザー定義の型 (Task / Human ...)。domains.element_types から選ぶ
+  type: string | null             // ユーザー定義の型 (Task / Human ...)。Space の Element の種類から選ぶ
   labels: string[] | null              // 自由文字列ラベル（任意・複数可、型なし）
   owner_id: string | null         // auth.users.id。NOT NULL なら "My Elements" の個人所有 Element。Domain クエリは除外する。
   display_id: string | null       // e.g. "ELE_PH1-001"
@@ -2725,6 +2727,8 @@ export type DataTableColumnType = 'text' | 'number' | 'date' | 'select' | 'check
 
 export interface DataTable {
   id: string
+  /** The Space it is of. */
+  activity_space_id?: string | null
   domain_id: string | null
   name: string
   description: string | null
