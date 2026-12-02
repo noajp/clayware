@@ -53,3 +53,6 @@ __pycache__/
 # Scratch files sessions write (the vessel loop's Element bodies). Kept out
 # of git so a session's worktree stays clean for `npm run sync`.
 .tmp/
+
+# production's schema, taken for the SQL tests (supabase/tests/run.sh)
+/supabase/tests/baseline/schema.sql
