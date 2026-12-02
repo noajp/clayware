@@ -15,8 +15,8 @@ import type {
 } from '@/types/database';
 
 export interface ExplorerData {
-  objects: ClaywareObjectWithChildren[];  // Top-level Objects in the active Domain
-  rootElements: ElementWithDetails[];  // Domain-direct Elements (object_id IS NULL)
+  objects: ClaywareObjectWithChildren[];  // Every Object the viewer reads
+  rootElements: ElementWithDetails[];  // Elements under no Object
 }
 
 export const EMPTY_EXPLORER_DATA: ExplorerData = { objects: [], rootElements: [] };

@@ -1,5 +1,5 @@
 import { supabase } from '@/lib/supabase';
-import { fetchObjectDomainIds } from './objectData';
+import { fetchObjectSpace } from './objectData';
 import { deepLinkScreen, type DeepLink, type DeepLinkTarget } from '@/lib/deepLink';
 
 /** Finds what a link points at, as the signed-in person can see it (RLS):
@@ -17,16 +17,8 @@ export async function resolveDeepLink(link: Exclude<DeepLink, { kind: 'inbox' }>
     const { data } = await supabase.from('elements').select('id, object_id').eq('id', link.id).maybeSingle();
     if (!data) return null;
     objectId = data.object_id ?? null;
-  } else {
-    const { data } = await supabase.from('objects').select('id').eq('id', link.id).maybeSingle();
-    if (!data) return null;
   }
-
-  const domainId = objectId ? (await fetchObjectDomainIds(objectId))[0] ?? null : null;
-  let spaceId: string | null = null;
-  if (domainId) {
-    const { data } = await supabase.from('domains').select('activity_space_id').eq('id', domainId).maybeSingle();
-    spaceId = data?.activity_space_id ?? null;
-  }
-  return { spaceId, ...deepLinkScreen(link, { objectId, domainId }) };
+  const object = objectId ? await fetchObjectSpace(objectId) : null;
+  if (link.kind === 'object' && !object) return null;
+  return { spaceId: object?.activity_space_id ?? null, ...deepLinkScreen(link, { objectId }) };
 }

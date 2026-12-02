@@ -39,7 +39,7 @@ describe('actionState', () => {
 describe('buildFleet', () => {
   it('puts each Element under its Object with what it delivers, waits on, and whether an AI may start it', () => {
     const fleet = buildFleet({
-      objects: [{ id: 'o1', name: 'Site', domain_id: 'd1' }, { id: 'o2', name: 'Empty', domain_id: null }],
+      objects: [{ id: 'o1', name: 'Site' }, { id: 'o2', name: 'Empty' }],
       elements: [
         { ...el('a', 'done'), assignee: 'ai' },
         { ...el('b'), assignee: 'ai', assigneeName: 'Writer' },
@@ -143,43 +143,43 @@ describe('normalizePlan', () => {
     expect(normalizePlan(null, new Set())).toEqual({ summary: '', objectives: [], objects: [], tasks: [] });
   });
 
-  it('places tasks in the Portfolio\'s Objects or new ones, and only in Domains the Space has', () => {
+  it('places tasks in the Portfolio\'s Objects or new ones', () => {
     const plan = normalizePlan({
       objects: [
         { key: 'b1', objectId: 'o1', name: 'ignored' },
         { key: 'b2', objectId: 'o1' },
-        { key: 'b3', objectId: 'not-ours', name: 'Guide', domainId: 'd1' },
-        { key: 'b4', name: 'Kit', domainId: 'elsewhere' },
-        { key: 'b5', name: 'Unused', domainId: 'd1' },
+        { key: 'b3', objectId: 'not-ours', name: 'Guide' },
+        { key: 'b4', name: 'Kit' },
+        { key: 'b5', name: 'Unused' },
         { key: 'b6' },
       ],
       tasks: [
         { key: 't1', title: 'A', object: 'b1' }, { key: 't2', title: 'B', object: 'b2' },
         { key: 't3', title: 'C', object: 'b3' }, { key: 't4', title: 'D', object: 'b4' }, { key: 't5', title: 'E', object: 'b6' },
       ],
-    }, new Set(), { objects: new Map([['o1', 'Site']]), domainIds: new Set(['d1']) });
+    }, new Set(), { objects: new Map([['o1', 'Site']]) });
     expect(plan.objects).toEqual([
-      { key: 'b1', objectId: 'o1', name: 'Site', domainId: null },
-      { key: 'b3', objectId: null, name: 'Guide', domainId: 'd1' },
-      { key: 'b4', objectId: null, name: 'Kit', domainId: null },
+      { key: 'b1', objectId: 'o1', name: 'Site' },
+      { key: 'b3', objectId: null, name: 'Guide' },
+      { key: 'b4', objectId: null, name: 'Kit' },
     ]);
     expect(plan.tasks.map((t) => t.object)).toEqual(['b1', 'b1', 'b3', 'b4', null]);
   });
 
   it('lays the draft over the Objects: tasks join their Object, new Objects and unplaced work follow, dashed', () => {
     const current = buildFleet({
-      objects: [{ id: 'o1', name: 'Site', domain_id: 'd1' }], elements: [el('a', 'done')],
+      objects: [{ id: 'o1', name: 'Site' }], elements: [el('a', 'done')],
       measures: [measure('m1', null)], bindings: [], edges: [], runs: [],
     });
     const draft = normalizePlan({
       objectives: [{ key: 'g1', title: 'Grow', measureId: 'm1' }],
-      objects: [{ key: 'b1', objectId: 'o1' }, { key: 'b2', name: 'Guide', domainId: 'd1' }],
+      objects: [{ key: 'b1', objectId: 'o1' }, { key: 'b2', name: 'Guide' }],
       tasks: [
         { key: 't1', title: 'Write', objective: 'g1', object: 'b2' },
         { key: 't2', title: 'Publish', object: 'b1', dependsOn: ['t1'], assignee: 'human' },
         { key: 't3', title: 'Loose' },
       ],
-    }, new Set(['m1']), { objects: new Map([['o1', 'Site']]), domainIds: new Set(['d1']) });
+    }, new Set(['m1']), { objects: new Map([['o1', 'Site']]) });
     const fleet = draftFleet(current, [measure('m1', null)], draft);
     expect(fleet.map((o) => [o.key, o.draft, o.elements.map((e) => e.key)])).toEqual([
       ['o1', false, ['a', 't:t2']],
@@ -194,9 +194,9 @@ describe('normalizePlan', () => {
 
 describe('moveDraftTask', () => {
   const draft = normalizePlan({
-    objects: [{ key: 'b1', objectId: 'o1' }, { key: 'b2', name: 'Guide', domainId: 'd1' }],
+    objects: [{ key: 'b1', objectId: 'o1' }, { key: 'b2', name: 'Guide' }],
     tasks: [{ key: 't1', title: 'A', object: 'b1' }, { key: 't2', title: 'B', object: 'b2' }],
-  }, new Set(), { objects: new Map([['o1', 'Site'], ['o2', 'Shop']]), domainIds: new Set(['d1']) });
+  }, new Set(), { objects: new Map([['o1', 'Site'], ['o2', 'Shop']]) });
 
   it('moves a task into one of the Portfolio\'s Objects, adding it to the draft, and drops a new Object left empty', () => {
     const moved = moveDraftTask(draft, 't2', { objectId: 'o2', name: 'Shop', draftKey: null });
@@ -272,7 +272,7 @@ describe('verdictTallyOf', () => {
 describe('buildFleet verdicts', () => {
   it('surfaces each Element’s latest verdict and the Object’s tally over them', () => {
     const fleet = buildFleet({
-      objects: [{ id: 'o1', name: 'Site', domain_id: 'd1' }],
+      objects: [{ id: 'o1', name: 'Site' }],
       elements: [el('a', 'done'), el('b'), el('c')],
       measures: [], bindings: [], edges: [],
       runs: [
@@ -400,7 +400,7 @@ describe('actionState — a run waiting for an answer', () => {
 describe('buildFleet blockers', () => {
   it('carries each unmet predecessor with its id, title and state; done and cancelled are not blockers', () => {
     const fleet = buildFleet({
-      objects: [{ id: 'o1', name: 'Site', domain_id: 'd1' }],
+      objects: [{ id: 'o1', name: 'Site' }],
       elements: [el('a'), el('b'), el('c', 'done'), el('d', 'cancelled'), el('e')],
       measures: [], bindings: [],
       edges: [
@@ -485,7 +485,7 @@ describe('chainCardMatches', () => {
       run('e', 'completed', '1', { verdict: verdict('fail') }),
     ];
     const fleet = buildFleet({
-      objects: [{ id: 'o1', name: 'Site', domain_id: null }],
+      objects: [{ id: 'o1', name: 'Site' }],
       elements, measures: [], bindings: [],
       edges: [{ from_element: 'a', to_element: 'b' }],
       runs,
@@ -523,7 +523,7 @@ describe('fleetCardContext + fleetCard — the flat reading (a Domain’s chain)
     const flat = input.elements.map((e) => fleetCard(ctx, e));
     const byKey = new Map(flat.map((c) => [c.key, c]));
     // Grouped or flat, a written Element's card is the same card.
-    const grouped = buildFleet({ objects: [{ id: 'o1', name: 'Site', domain_id: 'd1' }], ...input });
+    const grouped = buildFleet({ objects: [{ id: 'o1', name: 'Site' }], ...input });
     expect(grouped[0].elements.map((c) => c.key).sort()).toEqual(['a', 'b']);
     for (const c of grouped[0].elements) expect(c).toEqual(byKey.get(c.key));
     // The flat reading keeps the Element no Object holds — a Domain's own

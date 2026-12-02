@@ -49,21 +49,21 @@ describe('what counts as an item screen', () => {
 describe('opening an item', () => {
   it('creates a fresh tab showing the item and focuses it', () => {
     const home = makeTab('home');
-    const next = openScreen(stateWith(home), screen('objects', { objectId: 'o1', objectDomainId: 'd1' }), (s) => makeTab(s.view, s.navigation));
+    const next = openScreen(stateWith(home), screen('objects', { objectId: 'o1' }), (s) => makeTab(s.view, s.navigation));
     expect(next.tabs).toHaveLength(2);
     expect(next.tabs[0]).toBe(home);
     expect(next.activeTabId).toBe(next.tabs[1].id);
     expect(next.tabs[1].activeView).toBe('objects');
-    expect(next.tabs[1].navigation).toEqual({ objectId: 'o1', objectDomainId: 'd1' });
+    expect(next.tabs[1].navigation).toEqual({ objectId: 'o1' });
     expect(next.tabs[1].back).toEqual([]);
     expect(next.tabs[1].forward).toEqual([]);
   });
 
   it('dedups by route key: an item already open is focused, not duplicated', () => {
     const home = makeTab('home');
-    const object = makeTab('objects', { objectId: 'o1', objectDomainId: 'd1' });
+    const object = makeTab('objects', { objectId: 'o1' });
     const state = stateWith(home, object);
-    const next = openScreen(state, screen('objects', { objectId: 'o1', objectDomainId: 'd1' }), (s) => makeTab(s.view, s.navigation));
+    const next = openScreen(state, screen('objects', { objectId: 'o1' }), (s) => makeTab(s.view, s.navigation));
     expect(next.tabs).toBe(state.tabs);
     expect(next.activeTabId).toBe(object.id);
   });

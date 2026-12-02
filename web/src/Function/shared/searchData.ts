@@ -19,9 +19,6 @@ export interface SearchResult {
   objectId?: string | null;
   /** The quotable id — `ELE_MED-001`. Absent for kinds that have none. */
   displayId?: string | null;
-  /** An Object's primary Domain (an Element's: its Object's), so opening it
-   *  switches to that Domain. */
-  domainId?: string | null;
   /** Archived Objects are still found by search; the result says so. */
   archived?: boolean;
   /** A file: what it is attached to and its type, to open it there. */
@@ -55,7 +52,7 @@ export async function globalSearch(query: string, limit = 8): Promise<SearchResu
     spaceId ? supabase
       .from('elements')
       .select(ELEMENT_SEARCH_SELECT)
-      .eq('object.domain.activity_space_id', spaceId)
+      .eq('object.activity_space_id', spaceId)
       .or(elementMatch)
       .limit(limit) : Promise.resolve({ data: [] as ElementSearchRow[] }),
     // The viewer's personal Elements belong to no Space: found from any.
@@ -70,7 +67,7 @@ export async function globalSearch(query: string, limit = 8): Promise<SearchResu
     // every list is found again.
     supabase
       .from('objects')
-      .select('id, name, description, domain_id, archived_at')
+      .select('id, name, description, archived_at')
       .or(`name.ilike.${like},description.ilike.${like}`)
       .limit(limit),
     supabase
@@ -87,7 +84,7 @@ export async function globalSearch(query: string, limit = 8): Promise<SearchResu
   const elementRows = [...(elementsRes.data || []), ...(personalRes.data || [])] as unknown as ElementSearchRow[];
   out.push(...elementSearchResults(elementRows, spaceId, userId));
   for (const r of (objectsRes.data || [])) {
-    out.push({ kind: 'object', id: r.id, title: r.name, snippet: r.description, domainId: r.domain_id, archived: !!r.archived_at });
+    out.push({ kind: 'object', id: r.id, title: r.name, snippet: r.description, archived: !!r.archived_at });
   }
   for (const r of (notesRes.data || [])) {
     out.push({ kind: 'note', id: r.id, title: r.title || 'Untitled' });

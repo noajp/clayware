@@ -7,12 +7,16 @@ import { useI18n } from '@/Function/i18n/I18nProvider';
 import { inviteMember } from '@/Function/membership/invitations';
 import { WorkerAvatar } from '@/Function/shared/WorkerAvatar';
 import { useEscapeLayer } from '@/Function/shared/keyboard';
+import { SelectControl } from './SettingsControls';
 
-// Search `profiles` by display_name and invite the picked user to a Space. The
+// Search `profiles` by display_name and invite the picked user to a Space or
+// an Object — to work in the Object or, from outside its Space, to look on. The
 // invitation grants nothing until they accept it from their Inbox (ADR 0029);
 // accepting makes them a member, and the database then gives them their human
 // Worker. Email-based invites for users who don't have an account yet are
 // deferred to a later phase.
+
+const GUEST_ROLES = { 'Can edit': 'member', 'View only': 'viewer' } as const;
 
 interface ProfileRow {
   id: string;
@@ -21,17 +25,20 @@ interface ProfileRow {
 }
 
 interface InviteUserDialogProps {
-  spaceId: string;
-  /** User IDs already a member of the Space — used to grey out / exclude them. */
+  to: { scope: 'space' | 'object'; id: string };
+  /** Who to list before anything is typed. */
+  suggestions?: ProfileRow[];
+  /** User IDs already a member — used to grey out / exclude them. */
   existingMemberIds: Set<string>;
-  /** User IDs with a pending invitation to the Space. */
+  /** User IDs with a pending invitation. */
   pendingInviteeIds?: Set<string>;
   onClose: () => void;
   onInvited: () => void;
 }
 
 export function InviteUserDialog({
-  spaceId,
+  to,
+  suggestions,
   existingMemberIds,
   pendingInviteeIds,
   onClose,
@@ -39,7 +46,10 @@ export function InviteUserDialog({
 }: InviteUserDialogProps) {
   const { t } = useI18n();
   const [query, setQuery] = useState('');
-  const [results, setResults] = useState<ProfileRow[]>([]);
+  const [role, setRole] = useState<keyof typeof GUEST_ROLES>('Can edit');
+  const [found, setFound] = useState<ProfileRow[]>([]);
+  const results = !query.trim() && suggestions?.length ? suggestions : found;
+  const inSpace = new Set(suggestions?.map((p) => p.id));
   const [busyId, setBusyId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -61,7 +71,7 @@ export function InviteUserDialog({
         const { data } = q
           ? await builder.ilike('display_name', `%${q}%`)
           : await builder;
-        setResults((data ?? []) as ProfileRow[]);
+        setFound((data ?? []) as ProfileRow[]);
       } finally {
         setLoading(false);
       }
@@ -73,7 +83,8 @@ export function InviteUserDialog({
     setBusyId(profile.id);
     setError(null);
     try {
-      await inviteMember('space', spaceId, profile.id);
+      // A member of the Space works in its Objects: only someone else looks on.
+      await inviteMember(to.scope, to.id, profile.id, inSpace.has(profile.id) ? 'member' : GUEST_ROLES[role]);
       onInvited();
     } catch (e) {
       setError(e instanceof Error ? e.message : t('The invitation could not be sent. Try again.'));
@@ -93,7 +104,7 @@ export function InviteUserDialog({
       >
         <div className="flex items-center justify-between px-5 py-4 border-b border-border">
           <h3 className="text-[14px] font-semibold text-foreground">
-            {t('Invite to Space')}
+            {t(to.scope === 'object' ? 'Invite to Object' : 'Invite to Space')}
           </h3>
           <button
             type="button"
@@ -123,11 +134,17 @@ export function InviteUserDialog({
               className="w-full pl-9 pr-3 py-2 bg-background border border-border rounded-md text-[13px] text-foreground placeholder:text-muted-foreground outline-none focus:bg-muted/40 transition-colors"
             />
           </div>
-          {error && <p className="mt-2 text-[12px] text-[var(--status-danger)]">{error}</p>}
+          {to.scope === 'object' && (
+            <div className="mt-3 flex items-center justify-between gap-3">
+              <span className="text-[12px] text-muted-foreground">{t('People from outside this Space')}</span>
+              <SelectControl value={role} options={Object.keys(GUEST_ROLES)} onChange={(label) => setRole(label as keyof typeof GUEST_ROLES)} />
+            </div>
+          )}
+          {error && <p role="alert" className="mt-2 text-[12px] text-[var(--status-danger)]">{error}</p>}
         </div>
 
         <div className="max-h-[320px] overflow-y-auto mt-3">
-          {loading ? (
+          {loading && results === found ? (
             <div className="px-5 py-8 text-center text-xs text-muted-foreground">{t('Searching…')}</div>
           ) : results.length === 0 ? (
             <div className="px-5 py-8 text-center text-xs text-muted-foreground">

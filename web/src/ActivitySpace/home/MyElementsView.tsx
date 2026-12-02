@@ -8,13 +8,13 @@ import { createPortal } from 'react-dom';
 import { useQuery, useQueryClient, keepPreviousData } from '@tanstack/react-query';
 import { MoreHorizontal, Plus, Trash2 } from '@/ui/icons';
 import { useI18n } from '@/Function/i18n/I18nProvider';
+import { useSpaceTypes } from '@/hooks/useSpaceTypes';
 import { fetchMyElements, type MyElementsData } from '@/hooks/myElementsData';
 import { useAuthContext } from '@/providers/AuthProvider';
 import {
   createElement,
   updateElement, updateElements, restoreElementsField,
   deleteElement, deleteElements, noticeElementSaveFailed,
-  useDomains,
   useElementTemplates,
   useWorkers,
 } from '@/hooks/useSupabase';
@@ -66,11 +66,11 @@ const MY_EXTRA_COLUMNS: DataColumn[] = [
 const MY_DEFAULT_VISIBLE: ColumnId[] = [...ELEMENT_DEFAULT_VISIBLE, 'objects'];
 
 /**
- * Personal Elements scope — replaces the old fixed "Individual Domain".
+ * Personal Elements scope.
  * Shows every Element where the signed-in user is either:
  *   - `elements.owner_id = me` (created in this view), or
  *   - an assignee via element_assignees → workers.user_id = me (assigned
- *     to me in a shared Domain).
+ *     to me in a shared Object).
  *
  * Quick-add stamps both owner_id and an assignee row so new personal
  * Elements stay personal across both filters.
@@ -134,16 +134,8 @@ export function MyElementsView({ onRefresh, onNavigate, onViewChange, embedded =
   }, [elements]);
   const detailElement = detailId ? elementById.get(detailId) ?? null : null;
 
-  // Domain-shared type catalogue for the editable Type column. Rows here can
-  // come from any Domain I'm a member of (or none), so offer the union of
-  // every Domain's element_types. No onAddType: a brand-new type would need a
-  // target Domain, which this Domain-less view can't pick.
-  const { data: domains } = useDomains();
-  const elementTypes = useMemo<string[]>(() => {
-    const s = new Set<string>();
-    for (const d of domains) for (const t of d.element_types ?? []) s.add(t);
-    return Array.from(s);
-  }, [domains]);
+  // The Space's type catalogue for the editable Type column.
+  const { elementTypes } = useSpaceTypes();
 
   // Distinct option sets for the Filter panel — derived from what's
   // actually in the dataset so the panel only offers values that match
@@ -309,8 +301,8 @@ export function MyElementsView({ onRefresh, onNavigate, onViewChange, embedded =
 
   return (
     <div className="flex-1 flex flex-col overflow-hidden">
-      {/* Plain header — no Domain breadcrumb because personal Elements are
-          intentionally Domain-less. Embedded with a slot, there is no header
+      {/* Plain header — no path because personal Elements are
+          of no Object. Embedded with a slot, there is no header
           row: the controls stand in the host's tab row. */}
       {embedded && controlsSlot ? createPortal(<div className="flex items-center gap-1">
         <ListControls

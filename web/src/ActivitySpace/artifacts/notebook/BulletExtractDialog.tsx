@@ -8,9 +8,7 @@ import { ElementIcon } from '@/Function/shared/conceptIcons';
 import { createElement as createElementRow } from '@/hooks/useSupabase';
 import { useI18n } from '@/Function/i18n/I18nProvider';
 import { Button } from '@/ui/button';
-import { useActiveSpaceId } from '@/Function/space/activeSpaceStore';
 import { useSpaceExplorer } from '@/hooks/useSpaceExplorer';
-import { useVisibleDomains } from '@/hooks/useVisibleDomains';
 
 interface BulletExtractDialogProps {
   /** Bullet/check item texts the user selected. */
@@ -41,8 +39,7 @@ export function BulletExtractDialog({
   onCreated,
 }: BulletExtractDialogProps) {
   const { t } = useI18n();
-  const { domains } = useVisibleDomains();
-  const { data } = useSpaceExplorer(useActiveSpaceId(), domains);
+  const { data } = useSpaceExplorer();
   const objects = data.objects;
 
   // texts is captured at mount; the host unmounts/remounts the dialog on

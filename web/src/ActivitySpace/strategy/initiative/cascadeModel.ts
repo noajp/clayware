@@ -25,7 +25,6 @@ export interface CascadeObjectRef {
   name: string;
   icon?: string | null;
   color?: string | null;
-  domain_id: string | null;
 }
 
 /** How many Object chips stand under one Portfolio's card before the

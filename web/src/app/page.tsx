@@ -18,9 +18,9 @@ import type { AppTab } from '@/Frame/appTab';
 import { forwardAfterNavigation, recordNavigation, routeKeyOf, stepBack, stepForward, type HistoryStep } from '@/Frame/historyState';
 import { shownView } from '@/Frame/shownView';
 import { isItemScreen, newTab, openScreen } from '@/Frame/tabState';
-import { mergeNavigation, navigationAfterDomainChange, navigationForView } from '@/Frame/navigationState';
+import { navigationAfterSpaceChange, navigationForView } from '@/Frame/navigationState';
 import type { NavigationState } from '@/types/navigation';
-import { useDomains, createObject, createActivitySpace, useActivitySpaces, fetchAllWorkers, type Worker } from '@/hooks/useSupabase';
+import { createObject, createActivitySpace, useActivitySpaces, fetchAllWorkers, type Worker } from '@/hooks/useSupabase';
 import { QuickAddObjectPopup } from '@/ActivitySpace/execution/object/QuickAddObjectPopup';
 import { linkObjectToStrategy } from '@/hooks/strategyData';
 import { QuickAddNotebookPopup } from '@/ActivitySpace/artifacts/notebook/QuickAddNotebookPopup';
@@ -29,7 +29,6 @@ import { createVision } from '@/hooks/visionData';
 import { placeNewNotebook, seedNotebook, setNextNotebookFolder } from '@/ActivitySpace/artifacts/notebook/notebookActions';
 import { useNotes } from '@/hooks/useNotesDb';
 import { useAuthContext } from '@/providers/AuthProvider';
-import { getActiveDomainId, setActiveDomainId, ACTIVE_DOMAIN_CHANGE_EVENT } from '@/Function/space/domainsStore';
 import { useActiveSpaceId, setActiveSpaceId } from '@/Function/space/activeSpaceStore';
 import { OnboardingCreate } from '@/Function/space/OnboardingCreate';
 import { MyInvitations } from '@/Function/membership/MyInvitations';
@@ -41,8 +40,6 @@ import { useSpaceNounsSync } from '@/hooks/spaceNouns';
 import { completeOAuthReturn, readOAuthReturn, stripOAuthReturn, takeOAuthReturnSettingsPage } from '@/AIP/connectors/oauthReturn';
 import { finishIntegrationOAuth } from '@/AIP/connectors/data';
 import { useWorkspaceDeltaStream } from '@/Function/sync/deltaStream';
-import { useSustainmentDomains } from '@/hooks/useSustainmentDomains';
-import type { Domain } from '@/types/database';
 import { useI18n } from '@/Function/i18n/I18nProvider';
 import { SidebarRevealContext } from '@/Function/shared/SidebarReveal';
 import { seedStarterSpace } from '@/Function/space/seedStarterSpace';
@@ -75,7 +72,7 @@ export default function Home() {
 }
 
 // First-paint app shell — a sidebar + island silhouette shown while auth /
-// domains / objects resolve, instead of a bare centered spinner. Reads as
+// Spaces / Objects resolve, instead of a bare centered spinner. Reads as
 // "the app is here, filling in" rather than "still loading" (Linear's
 // inlined-app-shell idea). Pure CSS, no data, so it paints immediately.
 function AppShellSkeleton() {
@@ -172,7 +169,7 @@ function AppContent() {
 
   // ── ActivitySpace: the top-level org context (company / enterprise) ──
   const activeSpaceId = useActiveSpaceId();
-  const { data: spaces, loading: spacesLoading, refetch: refetchSpaces } = useActivitySpaces();
+  const { data: spaces, loading: spacesLoading, error: spacesError, refetch: refetchSpaces } = useActivitySpaces();
   const activeSpaceExists = useMemo(
     () => !!activeSpaceId && spaces.some((s) => s.id === activeSpaceId),
     [activeSpaceId, spaces],
@@ -192,7 +189,7 @@ function AppContent() {
   // A link from outside the app (lib/deepLink.ts): read once, dropped from
   // the address, found as this person can see it, and handed to the shell
   // once it stands in the thing's Space. A Space the person is not a
-  // member of (a guest Domain's) is not switched to: guest Domains show in
+  // member of is not switched to: an Object they were invited to shows in
   // any Space.
   const [deepLink] = useState(() => (typeof window === 'undefined' ? null : parseDeepLink(window.location.search)));
   useEffect(() => {
@@ -214,70 +211,33 @@ function AppContent() {
     setPendingDeepLink({ ...pendingDeepLink, spaceId, placed: true });
   }, [pendingDeepLink, spacesLoading, spaces, activeSpaceId]);
 
-  // ── Domain: resolved WITHIN the active ActivitySpace ──
-  const [activeDomainId, setActiveDomainIdState] = useState<string>(() => getActiveDomainId() ?? '');
-  const activeDomainIdRef = useRef(getActiveDomainId() ?? '');
-  const { guestDomains, loading: memberDomainsLoading, error: memberDomainsError, refetch: refetchMemberDomains } = useDomains();
-  const { data: allDomains, loading: visibleDomainsLoading, error: visibleDomainsError, refetch: refetchVisibleDomains } = useSustainmentDomains();
-  const domainsLoading = memberDomainsLoading || visibleDomainsLoading;
-  const domainsError = memberDomainsError ?? visibleDomainsError;
-  const refetchDomains = useCallback(async () => {
-    await Promise.all([refetchMemberDomains(), refetchVisibleDomains()]);
-  }, [refetchMemberDomains, refetchVisibleDomains]);
-  const domains = useMemo(
-    () => (effectiveActiveSpaceId
-      ? allDomains.filter((d) => d.activity_space_id === effectiveActiveSpaceId)
-      : allDomains).slice().sort((a, b) => (a.order_index ?? 0) - (b.order_index ?? 0)),
-    [allDomains, effectiveActiveSpaceId],
-  );
-  // Viewable = active Space's Domains + guest Domains (invited individually).
-  // A guest Domain can be the active Domain without joining its Space.
-  const viewableDomains = useMemo(() => [...new Map([...domains, ...guestDomains].map(domain => [domain.id, domain])).values()], [domains, guestDomains]);
-  const activeDomainExists = useMemo(
-    () => !!activeDomainId && viewableDomains.some((domain) => domain.id === activeDomainId),
-    [activeDomainId, viewableDomains],
-  );
-  const effectiveActiveDomainId = activeDomainExists
-    ? activeDomainId
-    : (domains[0]?.id ?? guestDomains[0]?.id ?? '');
-
-  const setResolvedDomainId = (id: string) => {
-    activeDomainIdRef.current = id;
-    setActiveDomainIdState(id);
-  };
-
-  useEffect(() => {
-    if (domainsLoading || !viewableDomains.length) return;
-    if (!activeDomainId || !activeDomainExists) {
-      const first = viewableDomains[0].id;
-      setResolvedDomainId(first);
-      setActiveDomainId(first);
-    }
-  }, [activeDomainExists, activeDomainId, viewableDomains, domainsLoading]);
-
-  useEffect(() => {
-    const handler = (e: Event) => {
-      const id = (e as CustomEvent<string>).detail;
-      if (!id || id === activeDomainIdRef.current) return;
-      setResolvedDomainId(id);
-    };
-    window.addEventListener(ACTIVE_DOMAIN_CHANGE_EVENT, handler as EventListener);
-    return () => window.removeEventListener(ACTIVE_DOMAIN_CHANGE_EVENT, handler as EventListener);
-  }, []);
-
   // ── Onboarding handlers ──
   const handleCreateSpace = async (name: string) => {
     if (!user) return;
     const space = await createActivitySpace({ name, user_id: user.id });
     setActiveSpaceId(space.id);
     // The Space exists either way; a failed seed just leaves it empty.
-    try { await seedStarterSpace(space.id, user.id, locale); }
+    try { await seedStarterSpace(space.id, locale); }
     catch (err) { console.error('Failed to seed the starter Space:', err); }
     await refetchSpaces();
   };
 
   // ── Gate ──
   if (spacesLoading) return <AppShellSkeleton />;
+
+  if (spacesError && spaces.length === 0) {
+    return (
+      <div className="h-dvh flex items-center justify-center bg-background">
+        <div className="text-center p-6 rounded-lg bg-card border border-border max-w-sm">
+          <div className="text-destructive text-sm font-medium mb-2">{t('Connection Error')}</div>
+          <div className="text-muted-foreground text-xs mb-4">{spacesError.message}</div>
+          <button onClick={() => refetchSpaces()} className="px-3 py-1.5 bg-muted hover:bg-[var(--surface-strong)] text-foreground rounded text-xs transition-colors">
+            {t('Try Again')}
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   // New user with no ActivitySpace → create one (this is where the app used to
   // dead-end on the loading skeleton).
@@ -297,29 +257,9 @@ function AppContent() {
     );
   }
 
-  if (domainsError) {
-    return (
-      <div className="h-dvh flex items-center justify-center bg-background">
-        <div className="text-center p-6 rounded-lg bg-card border border-border max-w-sm">
-          <div className="text-destructive text-sm font-medium mb-2">{t('Connection Error')}</div>
-          <div className="text-muted-foreground text-xs mb-4">{domainsError.message}</div>
-          <button onClick={() => refetchDomains()} className="px-3 py-1.5 bg-muted hover:bg-[var(--surface-strong)] text-foreground rounded text-xs transition-colors">
-            {t('Try Again')}
-          </button>
-        </div>
-      </div>
-    );
-  }
-
-  if (domainsLoading) return <AppShellSkeleton />;
-
   return (
     <WorkspaceContent
       activeSpaceId={effectiveActiveSpaceId}
-      activeDomainId={effectiveActiveDomainId}
-      domains={viewableDomains}
-      refetchDomains={refetchDomains}
-      onActiveDomainChange={setResolvedDomainId}
     />
   );
 }
@@ -350,21 +290,13 @@ function CopilotArrivalWatcher({ visible, carryRef }: { visible: boolean; carryR
 
 function WorkspaceContent({
   activeSpaceId,
-  activeDomainId,
-  domains,
-  refetchDomains,
-  onActiveDomainChange,
 }: {
   activeSpaceId: string;
-  activeDomainId: string;
-  domains: Domain[];
-  refetchDomains: () => void | Promise<void>;
-  onActiveDomainChange: (id: string) => void;
 }) {
   const { t } = useI18n();
   // The shell's view + navigation, as a list of tabs shown in the top
   // strip. Every tab's surface stays mounted, so its internal state
-  // (Domain tab selection, expand state, scroll position …) survives
+  // (tab selection, expand state, scroll position …) survives
   // while another tab is shown. The tab list itself is a session
   // working set: a reload restores only the active tab's screen
   // (openScreen.ts), with empty history stacks.
@@ -393,7 +325,7 @@ function WorkspaceContent({
   // Both updaters record the screen left on the tab's Back stack and clear
   // its Forward stack on a fresh navigation (historyState.ts). Route keys
   // are computed from the tab's stored view/navigation, never the displayed
-  // activeTab. Restore paths (the OAuth return, a Domain switch's
+  // activeTab. Restore paths (the OAuth return, a Space switch's
   // selection cleanup) write setTabs directly and never record.
   const updateTab = (id: string, partial: Partial<Omit<AppTab, 'id'>>) => {
     const next = partial;
@@ -409,13 +341,9 @@ function WorkspaceContent({
     }));
   };
   const updateTabNavigation = (id: string, partial: Partial<NavigationState>) => {
-    if (partial.objectId && partial.objectDomainId && partial.objectDomainId !== activeDomainId) {
-      onActiveDomainChange(partial.objectDomainId);
-      setActiveDomainId(partial.objectDomainId);
-    }
     setTabs(prev => prev.map(t => {
       if (t.id !== id) return t;
-      const navigation = mergeNavigation(t.navigation, partial, activeDomainId);
+      const navigation = { ...t.navigation, ...partial };
       const before = { view: t.activeView, navigation: t.navigation };
       const after = { view: t.activeView, navigation };
       const back = recordNavigation(t.back, before, after);
@@ -426,17 +354,11 @@ function WorkspaceContent({
 
   // Back / Forward: restore a screen this tab visited. Raw writes —
   // stepping through history is not itself a navigation to record — and
-  // symmetric: both go through applyScreen, with the same Domain sync
-  // updateTabNavigation performs for an Object in another Domain. They
-  // restore shell-level screens only: a tab drilldown's transiently open
+  // symmetric: both go through applyScreen. They restore shell-level screens only: a tab drilldown's transiently open
   // Element never entered the navigation, so a step lands on that tab
   // with its remembered content instead.
   const applyScreen = (step: HistoryStep) => {
     const { screen } = step;
-    if (screen.navigation.objectId && screen.navigation.objectDomainId && screen.navigation.objectDomainId !== activeDomainId) {
-      onActiveDomainChange(screen.navigation.objectDomainId);
-      setActiveDomainId(screen.navigation.objectDomainId);
-    }
     setTabs(prev => prev.map(t => (
       t.id === storedTab.id
         ? { ...t, activeView: screen.view, navigation: screen.navigation, back: step.back, forward: step.forward }
@@ -546,11 +468,7 @@ function WorkspaceContent({
   const setActiveNavigation = (nav: Partial<NavigationState>) => updateTabNavigation(activeTab.id, nav);
   // Both at once, as one step of the tab's history.
   const openInTab = (view: string, nav: Partial<NavigationState> = {}, tab: AppTab = activeTab) => {
-    if (nav.objectId && nav.objectDomainId && nav.objectDomainId !== activeDomainId) {
-      onActiveDomainChange(nav.objectDomainId);
-      setActiveDomainId(nav.objectDomainId);
-    }
-    updateTab(tab.id, { activeView: view, navigation: mergeNavigation(tab.navigation, nav, activeDomainId) });
+    updateTab(tab.id, { activeView: view, navigation: { ...tab.navigation, ...nav } });
   };
 
   // Where this person last was in Activity, for the rail to come back to:
@@ -559,10 +477,10 @@ function WorkspaceContent({
   const lastActivityScreen = useRef<{ spaceId: string | null; view: string; navigation: Partial<NavigationState> } | null>(null);
   useEffect(() => {
     if (railSectionOf(activeTab.activeView) !== 'activity') return;
-    const { visionId, strategyId, objectId, objectDomainId, elementId } = activeTab.navigation;
+    const { visionId, strategyId, objectId, elementId } = activeTab.navigation;
     lastActivityScreen.current = {
       spaceId: activeSpaceId, view: activeTab.activeView,
-      navigation: { visionId, strategyId, objectId, objectDomainId, elementId },
+      navigation: { visionId, strategyId, objectId, elementId },
     };
   }, [activeSpaceId, activeTab.activeView, activeTab.navigation]);
 
@@ -605,14 +523,9 @@ function WorkspaceContent({
   // showing the item is focused, a new one is opened otherwise, and the
   // tab the item was opened from keeps its place and its history. The
   // new tab's navigation starts clean (the item, not the source tab's
-  // leftovers), merged the way updateTabNavigation merges — an Object
-  // in another Domain switches the Domain, as it does there.
+  // leftovers).
   const openItem = (view: string, nav?: Partial<NavigationState>) => {
-    if (nav?.objectDomainId && nav.objectDomainId !== activeDomainId) {
-      onActiveDomainChange(nav.objectDomainId);
-      setActiveDomainId(nav.objectDomainId);
-    }
-    const navigation = navigationForView(mergeNavigation({ objectId: null }, nav ?? {}, activeDomainId), view);
+    const navigation = navigationForView({ objectId: null, ...nav }, view);
     const next = openScreen({ tabs, activeTabId }, { view, navigation }, (s) => makeNewTab(s.view, s.navigation));
     setTabs(next.tabs);
     setActiveTabId(next.activeTabId);
@@ -653,7 +566,7 @@ function WorkspaceContent({
   useEffect(() => {
     const onOpen = (e: Event) => {
       const { view, nav } = (e as CustomEvent<OpenInAppDetail>).detail;
-      const navigation = navigationForView(mergeNavigation({ objectId: null }, nav ?? {}, activeDomainId), view);
+      const navigation = navigationForView({ objectId: null, ...nav }, view);
       if (isItemScreen({ view, navigation })) {
         openItem(view, nav);
         return;
@@ -739,8 +652,6 @@ function WorkspaceContent({
     setActiveView(lastViewRef.current);
     handleCopilotOpenChange(true);
   };
-  // Nothing is created up front: a Space may start from a Portfolio as well
-  // as from a Domain, so the person picks where to begin.
   const [pendingNewNote, setPendingNewNote] = useState(0);
   // The workspace owns the Object creation popup.
   const [objectPopupOpen, setObjectPopupOpen] = useState(false);
@@ -748,8 +659,7 @@ function WorkspaceContent({
   const [objectPopupContext, setObjectPopupContext] = useState<CreateObjectContext | null>(null);
   const [objectPopupWorkers, setObjectPopupWorkers] = useState<Worker[]>([]);
   const keyMissing = useModelKeyCheck();
-  // The Object popup uses the same visible Domain list as shell navigation.
-  const previousDomainIdRef = useRef(activeDomainId);
+  const previousSpaceIdRef = useRef(activeSpaceId);
 
   const openObjectPopup = useCallback((context?: CreateObjectContext) => {
     setObjectPopupContext(context ?? null);
@@ -765,14 +675,14 @@ function WorkspaceContent({
   const openVisionPopup = useCallback(() => setVisionPopupOpen(true), []);
   const { createNode: createNoteNode, deleteNode: deleteNoteNode } = useNotes();
 
-  // Fetch the active Domain's workers when the popup opens (lazy — keeps the
-  // first paint cheap and re-runs when the Domain changes).
+  // Fetch the Space's workers when the popup opens (lazy — keeps the first
+  // paint cheap and re-runs when the Space changes).
   useEffect(() => {
     if (!objectPopupOpen) return;
-    fetchAllWorkers(activeDomainId || null)
+    fetchAllWorkers()
       .then(setObjectPopupWorkers)
       .catch((e) => console.error('Failed to load workers for object popup', e));
-  }, [objectPopupOpen, activeDomainId]);
+  }, [objectPopupOpen, activeSpaceId]);
 
   const { objectTypes } = useSpaceTypes();
 
@@ -798,16 +708,13 @@ function WorkspaceContent({
     return () => window.removeEventListener('resize', apply);
   }, []);
 
-  const { data: explorerData, loading, error, refetch } = useSpaceExplorer(activeSpaceId, domains);
+  const { data: explorerData, loading, error, refetch } = useSpaceExplorer(activeSpaceId);
 
   useEffect(() => {
-    if (previousDomainIdRef.current === activeDomainId) return;
-    previousDomainIdRef.current = activeDomainId;
-    setTabs((prev) => prev.map((tab) => ({
-      ...tab,
-      navigation: navigationAfterDomainChange(tab.navigation, activeDomainId),
-    })));
-  }, [activeDomainId]);
+    if (previousSpaceIdRef.current === activeSpaceId) return;
+    previousSpaceIdRef.current = activeSpaceId;
+    setTabs((prev) => prev.map((tab) => ({ ...tab, navigation: navigationAfterSpaceChange(tab.navigation) })));
+  }, [activeSpaceId]);
 
   const handleCreateNew = (type: 'object' | 'note') => {
     if (type === 'note') {
@@ -818,8 +725,7 @@ function WorkspaceContent({
     openObjectPopup();
   };
 
-  const handleObjectCreated = async (id: string) => {
-    await refetchDomains();
+  const handleObjectCreated = (id: string) => {
     setActiveView('objects');
     setActiveNavigation({ objectId: id });
     void refetch();
@@ -883,8 +789,8 @@ function WorkspaceContent({
     setSidebarOverlay(false);
   };
 
-  // Views that read nothing from the Domain list paint without waiting for
-  // it — and without being blocked when it fails.
+  // Views that read nothing from the Space's Objects paint without waiting
+  // for them — and without being blocked when they fail.
   const standsAlone = ['inbox', 'profile', 'my-elements'].includes(activeTab.activeView);
   if (loading && !standsAlone) {
     return <AppShellSkeleton />;
@@ -999,7 +905,6 @@ function WorkspaceContent({
                       onRefresh={refetch}
                       pendingNewNote={isActive ? pendingNewNote : 0}
                       onNewNoteHandled={() => setPendingNewNote(0)}
-                      activeDomainId={activeDomainId}
                       onMinimizeAi={handleMinimizeAi}
                       aiSubject={subject}
                     />
@@ -1019,14 +924,13 @@ function WorkspaceContent({
       </div>
 
       {/* Global ⌘K command palette */}
-      <CommandPalette returnTo={{ view: activeTab.activeView, objectId: activeTab.navigation.objectId ?? null, objectDomainId: activeTab.navigation.objectDomainId ?? null, domainId: activeDomainId || null, strategyId: activeTab.navigation.strategyId ?? null, visionId: activeTab.navigation.visionId ?? null }} onNavigate={setActiveNavigation} onViewChange={setActiveView} onOpenItem={openItem} onNewTab={handleNewTab} onOpenSettings={handleOpenSettings} canGoBack={canGoBack} onGoBack={goBack} canGoForward={canGoForward} onGoForward={goForward} />
+      <CommandPalette returnTo={{ view: activeTab.activeView, objectId: activeTab.navigation.objectId ?? null, strategyId: activeTab.navigation.strategyId ?? null, visionId: activeTab.navigation.visionId ?? null }} onNavigate={setActiveNavigation} onViewChange={setActiveView} onOpenItem={openItem} onNewTab={handleNewTab} onOpenSettings={handleOpenSettings} canGoBack={canGoBack} onGoBack={goBack} canGoForward={canGoForward} onGoForward={goForward} />
       <DiscoverModal open={discoverOpen} onOpenChange={setDiscoverOpen} />
 
       {/* Global C → quick-add Element popup. Context Object = the one open in
           the active tab (objects view only — other views keep a stale
           navigation.objectId around). */}
       <QuickAddElementLauncher
-        activeDomainId={activeDomainId}
         contextObjectId={activeTab.activeView === 'objects' ? activeTab.navigation.objectId ?? null : null}
         onRefresh={refetch}
       />
@@ -1063,6 +967,7 @@ function WorkspaceContent({
         contextLabel={objectPopupContext?.strategy?.name}
         onSubmit={async (input) => {
           const created = await createObject({
+            activity_space_id: activeSpaceId,
             name: input.name,
             description: input.description ?? null,
             type: input.type ?? null,
@@ -1070,7 +975,7 @@ function WorkspaceContent({
             due_date: input.dueDate ?? null,
           });
           if (objectPopupContext?.strategy) await linkObjectToStrategy(objectPopupContext.strategy.id, created.id);
-          await handleObjectCreated(created.id);
+          handleObjectCreated(created.id);
         }}
       />
     </div>

@@ -9,12 +9,11 @@ import {
   noticePropertyValueFailed,
   setCustomColumnObjectValue,
   updateObject,
-  useDomains,
   useStrategies,
   useWorkerById,
-  useWorkers,
+  useAssignableWorkers,
 } from '@/hooks/useSupabase';
-import type { Domain, Json, Worker } from '@/types/database';
+import type { Json, Worker } from '@/types/database';
 import { ElementTypeIcon } from '@/Frame/icons';
 import { NavStrategyIcon } from '@/Frame/sidebar/NavIcons';
 import { CustomColumnCell } from '@/Function/property/CustomColumnCell';
@@ -74,9 +73,9 @@ export function ObjectPropertiesWidget({ host }: { host: WidgetHost }) {
     return { total, done, inProgress, overdue, progress: pct };
   }, [elements]);
 
-  const { data: domains } = useDomains();
   const { data: allStrategies } = useStrategies();
-  const { data: allWorkers } = useWorkers();
+  // Those who work in the Object, whom it can name as its lead.
+  const { data: allWorkers } = useAssignableWorkers({ spaceId: object?.activity_space_id, objectId: object?.id }, !!object);
 
   // Plain derivations — small arrays over data the hooks already cache, and
   // the React Compiler memoises them. A hand-written useMemo here only gave
@@ -86,11 +85,9 @@ export function ObjectPropertiesWidget({ host }: { host: WidgetHost }) {
     : [];
 
   // The Type picker offers the Space's Object types.
-  const primaryDomain: Domain | null =
-    domains.find((d) => d.id === object?.domain_id) ?? null;
-  const { objectTypes } = useSpaceTypes(object?.domain_id);
+  const { objectTypes } = useSpaceTypes(object?.activity_space_id);
   // The statuses the Object's Space defines; the Object stands in one of them.
-  const { rows: statusRows } = useWorkStatuses(primaryDomain?.activity_space_id);
+  const { rows: statusRows } = useWorkStatuses(object?.activity_space_id);
   const nameOf = useStatusName();
   const status = statusOf('work', statusRows, object?.work_stage, object?.work_status_id);
 

@@ -11,7 +11,6 @@ import { I18nProvider } from '@/Function/i18n/I18nProvider';
 const state = vi.hoisted(() => ({ unreadCount: 0 }));
 
 vi.mock('@/hooks/useSupabase', () => ({
-  useDomains: () => ({ guestDomains: [], refetch: vi.fn() }),
   useNotifications: () => ({
     notifications: [],
     unreadCount: state.unreadCount,
@@ -25,9 +24,6 @@ vi.mock('@/providers/AuthProvider', () => ({
   useAuthContext: () => ({ user: { id: 'user-1' } }),
 }));
 
-vi.mock('@/hooks/useSustainmentDomains', () => ({
-  useSustainmentDomains: () => ({ data: [], refetch: vi.fn() }),
-}));
 
 vi.mock('@/Frame/WorkspaceActionsContext', () => ({
   useWorkspaceActions: () => ({ openCreate: vi.fn() }),
@@ -47,7 +43,6 @@ vi.mock('@/Frame/sidebar/TeamList', () => ({ TeamList: () => null }));
 vi.mock('@/Frame/sidebar/ActivityList', () => ({ ActivityList: () => null }));
 vi.mock('@/hooks/strategyData', () => ({ useStrategies: () => ({ data: [] }) }));
 vi.mock('@/Function/settings/SettingsSidebarPanel', () => ({ SettingsSidebarPanel: () => null }));
-vi.mock('@/ActivitySpace/execution/domain/DomainSettingsModal', () => ({ DomainSettingsModal: () => null }));
 vi.mock('@/Function/shared/element/elementDetailRequest', () => ({
   requestElementDetail: vi.fn(),
   requestObjectPage: vi.fn(),

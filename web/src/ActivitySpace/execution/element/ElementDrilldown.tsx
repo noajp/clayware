@@ -1,15 +1,10 @@
 'use client';
 
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ElementDetailView } from '@/ActivitySpace/execution/element/ElementDetailView';
 import { fetchElementWithDetails } from '@/hooks/elementData';
-import { fetchObjectDomainIds } from '@/hooks/objectData';
-import { getActiveDomainId } from '@/Function/space/domainsStore';
-import { useDomains } from '@/hooks/domainData';
 import { useActiveSpaceId } from '@/Function/space/activeSpaceStore';
-import { useSustainmentDomains } from '@/hooks/useSustainmentDomains';
-import { objectDomainRoute } from '@/Frame/navigationState';
 import { useCurrentUserId } from '@/providers/authContext';
 import { Button } from '@/ui/button';
 import { useI18n } from '@/Function/i18n/I18nProvider';
@@ -39,18 +34,13 @@ function Drilldown({ label, children, onNavigate, onViewChange, onDetailChange }
   // The host hears about the detail when the id changes, not when its data
   // arrives — the takeover must not wait for the query.
   useEffect(() => { onDetailChange?.(elementId !== null); }, [elementId, onDetailChange]);
-  const [navigationError, setNavigationError] = useState<string | null>(null);
-  const { data: domains } = useSustainmentDomains();
-  const { guestDomains } = useDomains();
-  const navigationRequest = useRef(0);
-  useEffect(() => () => { navigationRequest.current += 1; }, [elementId]);
   const qc = useQueryClient();
   const query = useQuery({
     queryKey: ['element-detail', elementId],
     enabled: !!elementId,
     queryFn: () => fetchElementWithDetails(elementId!),
   });
-  const back = () => { setElementId(null); setNavigationError(null); };
+  const back = () => setElementId(null);
   const refresh = async () => {
     await Promise.all([
       query.refetch(),
@@ -63,8 +53,6 @@ function Drilldown({ label, children, onNavigate, onViewChange, onDetailChange }
   return (
     <div className="flex h-full min-h-0 flex-col">
       {elementId && (query.data ? (
-        <>
-          {navigationError && <p role="alert" className="px-4 py-2 text-sm text-destructive">{navigationError}</p>}
           <ElementDetailView
             key={elementId}
             element={query.data}
@@ -73,22 +61,14 @@ function Drilldown({ label, children, onNavigate, onViewChange, onDetailChange }
             onNavigateRoot={back}
             onRefresh={refresh}
             onNavigateObject={onNavigate && onViewChange ? (objectId) => {
-              const request = ++navigationRequest.current;
-              // Its place comes along when it is one the viewer can open; the
-              // Object itself is read by its id either way.
-              void fetchObjectDomainIds(objectId).catch(() => []).then(domainIds => {
-                if (request !== navigationRequest.current) return;
-                const domainId = objectDomainRoute(domainIds, [...domains, ...guestDomains].map(domain => domain.id), getActiveDomainId());
-                onNavigate({ objectId, objectDomainId: domainId ?? undefined });
-                onViewChange('objects');
-              });
+              onNavigate({ objectId });
+              onViewChange('objects');
             } : undefined}
             onOpenStrategy={onNavigate && onViewChange ? (strategyId) => {
               onNavigate({ strategyId });
               onViewChange('strategy');
             } : undefined}
           />
-        </>
       ) : (
         <div className="flex flex-1 flex-col items-center justify-center gap-3 text-sm text-muted-foreground">
           <p role={query.error ? 'alert' : 'status'}>{query.isPending ? t('Opening Element…') : t('This Element could not be loaded.')}</p>
@@ -97,7 +77,7 @@ function Drilldown({ label, children, onNavigate, onViewChange, onDetailChange }
         </div>
       ))}
       <div className={elementId ? 'hidden' : 'flex min-h-0 flex-1 flex-col'}>
-        {children(id => { setNavigationError(null); setElementId(id); })}
+        {children(setElementId)}
       </div>
     </div>
   );

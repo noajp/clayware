@@ -32,9 +32,9 @@ export function InitiativeRiskWidget({ host }: { host: WidgetHost }) {
   const visible = elements.filter((element) => !query || `${element.display_id ?? ''} ${element.title}`.toLocaleLowerCase().includes(query));
   const refresh = () => { refetch(); host.onRefresh?.(); };
   const close = () => setSelectedId(null);
-  const openObject = (objectId: string, domainId?: string | null) => {
+  const openObject = (objectId: string) => {
     close();
-    host.onNavigate?.({ objectId, domainId });
+    host.onNavigate?.({ objectId });
   };
 
   useWidgetMeta(report && report.openTotal > 0 ? t('{n} open', { n: report.openTotal }) : null);
@@ -51,7 +51,7 @@ export function InitiativeRiskWidget({ host }: { host: WidgetHost }) {
         busFactor={busFactor}
         loading={loading}
         error={error}
-        onOpenObject={(objectId, domainId) => openObject(objectId, domainId)}
+        onOpenObject={openObject}
       />
       {error && <Button variant="ghost" size="sm" onClick={refresh}>{t('Retry')}</Button>}
       {editing && (
@@ -65,7 +65,7 @@ export function InitiativeRiskWidget({ host }: { host: WidgetHost }) {
             <div className="-mx-1.5 flex flex-wrap items-center gap-x-0.5 text-xs text-muted-foreground">
               {objects.map((object) => (
                 <button key={object.id} type="button" disabled={!host.onNavigate}
-                  onClick={() => openObject(object.id, object.domain_id)}
+                  onClick={() => openObject(object.id)}
                   className="max-w-full truncate rounded px-1.5 py-0.5 text-left outline-none transition-colors hover:bg-muted/40 hover:text-foreground focus-visible:bg-muted/40 focus-visible:text-foreground disabled:pointer-events-none">
                   {t('Manage {name}', { name: object.name })}
                 </button>
@@ -107,7 +107,7 @@ export function InitiativeRiskWidget({ host }: { host: WidgetHost }) {
             <ElementDetailView key={selected.id} element={selected} objectName={selectedObject?.name}
               objectPath={selectedObject ? [{ id: selectedObject.id, name: selectedObject.name }] : []}
               onBack={close} onNavigateRoot={close} onRefresh={refresh}
-              onNavigateObject={(objectId) => openObject(objectId, objects.find((object) => object.id === objectId)?.domain_id)}
+              onNavigateObject={openObject}
               onOpenStrategy={(strategyId) => { close(); host.onNavigate?.({ strategyId }); }} />
           ) : (
             <div className="space-y-2 p-4">

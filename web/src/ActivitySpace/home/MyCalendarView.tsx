@@ -3,7 +3,7 @@
 import { CalendarPeoplePicker } from '@/ActivitySpace/calendar/CalendarPickers';
 import { PageHeader } from '@/Function/shared/PageHeader';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuthContext } from '@/providers/AuthProvider';
 import { CalendarView } from '@/ActivitySpace/calendar/CalendarView';
 import { CalendarScopePicker, type CalendarSelection } from '@/ActivitySpace/calendar/CalendarScopePicker';
@@ -12,8 +12,7 @@ import { setCalendarDay, setCalendarWorkerIds, useCalendarDay, useHiddenCalendar
 import { parseDateOnly, toDateOnlyString } from '@/Function/shared/dateUtils';
 import { ElementDrilldown } from '@/ActivitySpace/execution/element/ElementDrilldown';
 import { NavCalendarIcon } from '@/Frame/sidebar/NavIcons';
-import { useSustainmentDomains } from '@/hooks/useSustainmentDomains';
-import { fetchExplorerData } from '@/Function/sync/explorerData';
+import { useOwnSpaceExplorer } from '@/hooks/useSpaceExplorer';
 import { fetchMyElements } from '@/hooks/myElementsData';
 import { useActiveSpaceId } from '@/Function/space/activeSpaceStore';
 import { Button } from '@/ui/button';
@@ -28,8 +27,6 @@ import {
 
 interface MyCalendarViewProps {
   initialScope?: 'mine' | 'space';
-  activeDomainId?: string | null;
-  activeObjectId?: string | null;
   onNavigate?: (nav: Partial<NavigationState>) => void;
   onViewChange?: (view: string) => void;
 }
@@ -46,18 +43,10 @@ function CalendarSurface({ onNavigate, onViewChange, initialScope = 'mine' }: My
   const userId = user?.id ?? null;
 
   const qc = useQueryClient();
-  const domainQuery = useSustainmentDomains();
-  const domains = domainQuery.data;
+  const space = useOwnSpaceExplorer();
   const [selection, setSelection] = useState<CalendarSelection>({ mine: initialScope === 'mine', objectIds: [] });
-  // The Space's work is read in the shares the server keeps it in. One's own
-  // calendar needs it only to offer its Objects, so not until the picker opens.
-  const [choosing, setChoosing] = useState(false);
-  const domainIds = domains.filter(domain => !spaceId || domain.activity_space_id === spaceId).map(domain => domain.id);
-  const explorers = useQueries({ queries: domainIds.map(id => ({
-    queryKey: ['explorer', id], queryFn: () => fetchExplorerData(id), enabled: !selection.mine || choosing,
-  })) });
   const mine = useQuery({ queryKey: ['my-elements', userId], queryFn: () => fetchMyElements(userId!), enabled: !!userId && selection.mine });
-  const scoped = selectCalendarScope(explorers.flatMap(query => query.data ? [query.data] : []), selection.objectIds);
+  const scoped = selectCalendarScope([space.data], selection.objectIds);
   const hiddenWorkers = useHiddenCalendarWorkers();
   const scopedElements = useMemo(() => selection.mine ? mine.data?.elements ?? [] : scoped.elements, [selection.mine, mine.data, scoped.elements]);
   const elements = filterByWorkers(scopedElements, hiddenWorkers);
@@ -68,8 +57,8 @@ function CalendarSurface({ onNavigate, onViewChange, initialScope = 'mine' }: My
   }, [scopedElements]);
   const day = useCalendarDay();
   const date = useMemo(() => parseDateOnly(day) ?? new Date(), [day]);
-  const loading = domainQuery.loading || (selection.mine ? mine.isPending : explorers.some(query => query.isPending));
-  const error = domainQuery.error || (selection.mine ? mine.error : explorers.find(query => query.error)?.error);
+  const loading = selection.mine ? mine.isPending : space.loading;
+  const error = selection.mine ? mine.error : space.error;
   // The Space's events — everyone in it sees them, whatever the scope.
   const { events } = useCalendarEvents(spaceId);
   const invalidateEvents = useInvalidateCalendarEvents();
@@ -94,16 +83,15 @@ function CalendarSurface({ onNavigate, onViewChange, initialScope = 'mine' }: My
         controls={
           <>
             <CalendarPeoplePicker />
-            <CalendarScopePicker objects={scoped.availableObjects} selection={selection} onChange={setSelection} onOpenChange={setChoosing} />
+            <CalendarScopePicker objects={scoped.availableObjects} selection={selection} onChange={setSelection} />
           </>
         }
       />
-      {error && <div role="alert" className="px-4 py-2 text-sm text-destructive">{t('Could not load the calendar.')} <Button size="xs" variant="ghost" onClick={() => { void domainQuery.refetch(); void fetchMine(); }}>{t('Retry')}</Button></div>}
+      {error && <div role="alert" className="px-4 py-2 text-sm text-destructive">{t('Could not load the calendar.')} <Button size="xs" variant="ghost" onClick={() => { void fetchMine(); }}>{t('Retry')}</Button></div>}
       {loading && <div role="status" className="px-4 py-2 text-sm text-muted-foreground">{t('Loading schedules…')}</div>}
       <div className="flex-1 min-h-0 overflow-hidden" aria-busy={loading}>
         <CalendarView objects={selection.mine ? [] : scoped.objects} onObjectClick={object => {
-          const holder = domainIds.find((_, index) => explorers[index]?.data?.objects.some(item => item.id === object.id));
-          onNavigate?.({ objectId: object.id, objectDomainId: holder ?? null });
+          onNavigate?.({ objectId: object.id });
           onViewChange?.('objects');
         }} elements={elements} date={date} onDateChange={next => setCalendarDay(toDateOnlyString(next))} onRefresh={fetchMine} onElementClick={(el) => openElement(el.id)}
           events={events}

@@ -1,14 +1,13 @@
 'use client';
 
-import { useCallback, useMemo, useRef, useState } from 'react';
-import { setDomainRiskThreshold } from '@/hooks/domainData';
+import { useCallback, useRef, useState } from 'react';
+import { mergeSpaceSetting, useSpaceSettings } from '@/hooks/spaceSettingsData';
 import { getQueryClient } from '@/lib/queryClient';
-import type { DomainRiskThresholds } from '@/types/database';
+import type { RiskThresholds } from '@/types/database';
 import { RISK_THRESHOLD_DEFAULTS, RISK_THRESHOLD_MAX } from '@/Function/strategy/initiativeRiskModel';
 import { SettingRow, SettingsIsland } from './SettingsControls';
 import { SpaceSettingsState } from './SpaceSettingsState';
-import { mergeThresholds, writeEach, writeProblem } from './spaceCatalog';
-import { useSpaceSettingDomains } from './useSpaceSettingDomains';
+import { settingsErrorMessage } from './spaceCatalog';
 import { useI18n } from '@/Function/i18n/I18nProvider';
 
 // Settings > Portfolio — the SLA's one home (Elements points here). An SLA
@@ -19,7 +18,7 @@ import { useI18n } from '@/Function/i18n/I18nProvider';
 // with open, unstarted work may sit before it is "idle". Blank = the model's
 // default, shown as the placeholder.
 
-type ThresholdKey = keyof DomainRiskThresholds;
+type ThresholdKey = keyof RiskThresholds;
 
 const FIELDS: { key: ThresholdKey; label: string; hint: string; unit: string }[] = [
   {
@@ -44,11 +43,11 @@ const FIELDS: { key: ThresholdKey; label: string; hint: string; unit: string }[]
 
 export function SlaSettings() {
   const { t } = useI18n();
-  const { domains, writable, reach, loading, error: loadError } = useSpaceSettingDomains();
-  const stored = useMemo(() => mergeThresholds(domains), [domains]);
+  const { spaceId, settings, canEdit, loading, error: loadError } = useSpaceSettings();
+  const stored = settings.risk_thresholds;
 
   // Optimistic values on top of the stored ones, keyed by field. When the
-  // stored rows change (refetch, realtime), the ones not mid-save are dropped
+  // stored ones change (a refetch), the ones not mid-save are dropped
   // so a stale copy can't shadow a newer value — done during render, not in an
   // effect, per React's "adjust state when a prop changes" pattern.
   const [overrides, setOverrides] = useState<Partial<Record<ThresholdKey, number | null>>>({});
@@ -63,8 +62,7 @@ export function SlaSettings() {
       Object.fromEntries(Object.entries(prev).filter(([key]) => pending.has(key as ThresholdKey))));
   }
   const [error, setError] = useState<string | null>(null);
-  // One write chain: the thresholds of a row are one jsonb object, so two
-  // saves landing out of order would let the older one erase the newer field.
+  // One write chain, so two saves of one field land in order.
   const chain = useRef<Promise<void>>(Promise.resolve());
 
   const valueOf = (key: ThresholdKey): number | undefined => {
@@ -78,26 +76,31 @@ export function SlaSettings() {
     setError(null);
     setPending((prev) => new Set(prev).add(key));
     chain.current = chain.current.then(async () => {
-      const result = await writeEach(writable, (d) => setDomainRiskThreshold(d.id, key, value));
+      let failed: unknown = null;
+      try {
+        if (spaceId) await mergeSpaceSetting(spaceId, 'risk_thresholds', value === undefined ? { remove: [key] } : { set: { [key]: value } });
+      } catch (e) {
+        failed = e;
+      }
       // useInitiativeRisk's queryKey doesn't depend on risk_thresholds, so a
       // mounted InitiativeRiskWidget would otherwise not see the new ones.
       void getQueryClient().invalidateQueries({ queryKey: ['initiativeRisk'] });
-      if (result.failed.length > 0) {
+      if (failed) {
         // A failed save must not keep the optimistic value: what is stored shows.
         setOverrides((prev) => { const next = { ...prev }; delete next[key]; return next; });
-        setError(writeProblem(result));
+        setError(settingsErrorMessage(failed));
       }
       setPending((prev) => { const next = new Set(prev); next.delete(key); return next; });
     });
-  }, [writable]);
+  }, [spaceId]);
 
   return (
     <div className="space-y-6">
       <p className="text-[12px] text-muted-foreground -mt-2">
         {t('How the Portfolio cross-section judges the work. Leave a field blank to use the default shown. Changes take effect the next time a Portfolio’s risk is computed.')}
       </p>
-      <SpaceSettingsState loading={loading} error={loadError} empty={domains.length === 0} reach={reach} />
-      {domains.length > 0 && (
+      <SpaceSettingsState loading={loading} error={loadError} canEdit={canEdit} />
+      {!loading && !loadError && (
         <SettingsIsland>
           {FIELDS.map((f) => {
             const value = valueOf(f.key);
@@ -113,7 +116,7 @@ export function SlaSettings() {
                   placeholder={RISK_THRESHOLD_DEFAULTS[f.key]}
                   max={RISK_THRESHOLD_MAX[f.key]}
                   unit={t(f.unit)}
-                  disabled={reach === 'none' || pending.has(f.key)}
+                  disabled={!canEdit || pending.has(f.key)}
                   onCommit={(v) => save(f.key, value, v)}
                 />
               </SettingRow>

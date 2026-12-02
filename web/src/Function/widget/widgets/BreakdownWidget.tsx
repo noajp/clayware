@@ -46,7 +46,7 @@ export function BreakdownWidget({ host, params, setParams }: WidgetProps) {
   const { t } = useI18n();
   const { dimension, shape } = params as BreakdownParams;
   const { data: strategies } = useStrategies();
-  const { data: explorer } = useObjects(null);
+  const { data: explorer } = useObjects();
 
   // Only the Object and Portfolio dimensions need names the rows cannot supply.
   const ctx = useMemo<DimensionContext>(() => {

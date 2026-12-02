@@ -1,23 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { buildInitiativeTree, flattenInitiativeTree, initiativesInSpace, planInitiativeDrop } from '../src/ActivitySpace/strategy/initiative/initiativeTree';
+import { buildInitiativeTree, flattenInitiativeTree, planInitiativeDrop } from '../src/ActivitySpace/strategy/initiative/initiativeTree';
 
 const s = (id: string, parentIds: string[] = [], objectIds: string[] = [], created_at = '2026-11-01T00:00:00Z') =>
   ({ id, name: id, vision_id: null, parentIds, objectIds, created_at });
-
-describe('initiativesInSpace', () => {
-  const objectDomain = new Map<string, string | null>([['o1', 'd1'], ['o2', 'd2'], ['o3', null]]);
-  it("keeps Portfolios with an Object in one of the Space's Domains, and Object-less ones", () => {
-    const kept = initiativesInSpace(
-      [s('here', [], ['o1']), s('elsewhere', [], ['o2']), s('fresh'), s('mixed', [], ['o2', 'o1']), s('undomained', [], ['o3'])],
-      objectDomain, new Set(['d1']));
-    expect(kept.map((i) => i.id)).toEqual(['here', 'fresh', 'mixed']);
-  });
-  it('answers from the Portfolio’s own Space when it has one', () => {
-    const own = { ...s('own', [], ['o2']), activity_space_id: 'sp' };
-    const other = { ...s('other'), activity_space_id: 'sp2' };
-    expect(initiativesInSpace([own, other], objectDomain, new Set(['d1']), 'sp').map((i) => i.id)).toEqual(['own']);
-  });
-});
 
 describe('buildInitiativeTree', () => {
   const list = [

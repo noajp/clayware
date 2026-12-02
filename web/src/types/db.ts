@@ -21,11 +21,11 @@ import type {
   AgentActionStatus, AgentRunMode, AgentRunStatus, AgentRunStepType, ApprovalState,
   AssetKind, AssetStatus, CodeChangeState, CommentAuthorKind, CustomColumnOptions, CustomColumnType,
   DataTableColumnType, DataTableStatus, DomainAIConfig, DomainMemberRole, DomainPhaseDefaults,
-  DomainPrivacy, DomainRiskThresholds, EdgeType, ElementDirection, ElementPriority, ElementStatus,
+  DomainPrivacy, RiskThresholds, EdgeType, ElementDirection, ElementPriority, ElementStatus,
   IntentAlignmentKind, IntentAlignmentSeverity, IntentBindingTarget, IntentEscalationStatus,
   IntentEscalationTrigger, IntentKind, IntentLineageKind, IntentNextActionStatus, IntentPredictionRole,
   IntentRelationship, IntentStatus, IntentVerdict, InvitationRole, InvitationStatus, MeasureDirection,
-  MeasureReadingSource, MemberRole, NotificationKind, ObjectTabType, PersonalAccessTokenAccess,
+  MeasureReadingSource, NotificationKind, ObjectMemberRole, ObjectTabType, PersonalAccessTokenAccess,
   PhaseStatus, StrategyDelegation, StrategyScope, StrategyStatus, WorkerAvailabilityKind, WorkerSkillLevel,
   Element, ElementComment, IssuedPersonalAccessToken,
   IntegrationDraftStatus, DraftRequestContext, DraftDrop, DraftChangeEvent,
@@ -60,11 +60,17 @@ interface ColumnOverrides {
     element_type_icons: Record<string, string>
     object_type_icons: Record<string, string>
     label_colors: Record<string, string>
-    risk_thresholds: DomainRiskThresholds
+    risk_thresholds: RiskThresholds
     phase_defaults: DomainPhaseDefaults
   }
+  space_settings: {
+    element_type_icons: Record<string, string>
+    object_type_icons: Record<string, string>
+    label_colors: Record<string, string>
+    risk_thresholds: RiskThresholds
+  }
   domain_members: { role: DomainMemberRole }
-  object_members: { role: MemberRole }
+  object_members: { role: ObjectMemberRole }
   membership_invitations: { role: InvitationRole; status: InvitationStatus }
   elements: {
     // CHECK (labels is null or jsonb_typeof(labels) = 'array')

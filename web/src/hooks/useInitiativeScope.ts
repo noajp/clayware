@@ -35,7 +35,6 @@ import { displayIdOf } from '@/Function/shared/element/displayId';
 export interface ScopeObject {
   id: string;
   name: string;
-  domainId: string | null;
 }
 
 export interface ScopeElement {
@@ -48,7 +47,6 @@ export interface ScopeElement {
   /** The first Object this Element is homed in — where a reader is sent to
    *  find it. Elements have no route of their own. */
   objectId: string | null;
-  domainId: string | null;
 }
 
 export interface ScopePhase {
@@ -78,7 +76,7 @@ async function loadInitiativeScope(initiativeId: string): Promise<InitiativeScop
   const objectIds = ((links ?? []) as { object_id: string }[]).map((l) => l.object_id);
   if (objectIds.length === 0) return EMPTY;
 
-  const { elements, objects } = await fetchStrategyElements({ domainIds: [], objectIds });
+  const { elements, objects } = await fetchStrategyElements(objectIds);
 
   // The Portfolio's own link order, not Postgres's. A picker that reshuffles
   // between openings makes the reader re-find the row they were reaching for.
@@ -86,7 +84,7 @@ async function loadInitiativeScope(initiativeId: string): Promise<InitiativeScop
   const scopeObjects: ScopeObject[] = objectIds
     .map((id) => byId.get(id))
     .filter((o): o is NonNullable<typeof o> => o !== undefined)
-    .map((o) => ({ id: o.id, name: o.name, domainId: o.domain_id }));
+    .map((o) => ({ id: o.id, name: o.name }));
 
   const home = new Map(scopeObjects.map((o) => [o.id, o]));
 
@@ -103,13 +101,11 @@ async function loadInitiativeScope(initiativeId: string): Promise<InitiativeScop
       status: el.status,
       dueDate: el.due_date,
       objectId: inScope,
-      domainId: inScope ? home.get(inScope)?.domainId ?? null : null,
     };
   });
 
-  const domainIds = [
-    ...new Set(scopeObjects.map((o) => o.domainId).filter((id): id is string => id !== null)),
-  ];
+  // A Phase is one of the Domain its Objects are in; an Object in none has none.
+  const domainIds = [...new Set(objects.flatMap((o) => o.domain_id ?? []))];
   const phaseRows = await selectIn<
     Pick<Phase, 'id' | 'domain_id' | 'name' | 'start_date' | 'end_date'>
   >(

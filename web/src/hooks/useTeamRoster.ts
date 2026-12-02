@@ -3,11 +3,10 @@
 import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { getActiveSpaceId, useActiveSpaceId } from '@/Function/space/activeSpaceStore';
-import { buildTeamRoster, mergeTeamDomainMembers, type TeamElement, type TeamRosterSource } from '@/Function/team/teamRoster';
-import type { SpaceGuestRow } from '@/Function/space/data';
+import { buildTeamRoster, type TeamElement, type TeamRosterSource } from '@/Function/team/teamRoster';
+import { fetchSpaceGuests } from '@/Function/space/data';
 import { updateWorker } from '@/hooks/teamData';
 import { readAllIn, readAllPages, rowId, uniqueById } from '@/hooks/readAllPages';
-import { fetchSustainmentDomains } from '@/hooks/useSustainmentDomains';
 import { supabase } from '@/lib/supabase';
 import { useCurrentUserId } from '@/providers/authContext';
 import type { Worker } from '@/types/database';
@@ -16,39 +15,18 @@ import { onlyActiveObjects } from '@/Function/shared/objectArchive';
 const ELEMENT_FIELDS = 'id, title, display_id, status, due_date, object_id, start_date, created_at, updated_at';
 
 export async function fetchTeamRoster(spaceId: string, signal: AbortSignal): Promise<TeamRosterSource> {
-  const [domains, spaceMembers] = await Promise.all([
-    fetchSustainmentDomains(spaceId, signal),
+  const [spaceMembers, guests, objects] = await Promise.all([
     readAllPages<TeamRosterSource['spaceMembers'][number]>('Space members', (from, to) => supabase
       .from('activity_space_members').select('user_id, role', { count: 'exact' }).eq('activity_space_id', spaceId)
       .order('user_id').range(from, to).abortSignal(signal), (row) => row.user_id),
-  ]);
-  const domainIds = domains.map((row) => row.id);
-  const [directDomainMembers, domainGuests, objectDomains, directObjects] = await Promise.all([
-    readAllIn<TeamRosterSource['domainMembers'][number]>('Domain members', domainIds, (chunk, from, to) => supabase
-      .from('domain_members').select('user_id, domain_id, role', { count: 'exact' }).in('domain_id', chunk)
-      .order('domain_id').order('user_id').range(from, to).abortSignal(signal), (row) => `${row.domain_id}:${row.user_id}`),
-    // Public Domain visibility does not grant domain_members SELECT. The
-    // boundary RPC supplies the visible Space's guests without widening RLS.
-    readAllIn<SpaceGuestRow>('Domain guests', domainIds, (chunk, from, to) => supabase
-      .rpc('get_space_guest_domain_members', { p_space_id: spaceId }, { count: 'exact' }).in('domain_id', chunk)
-      .order('domain_id').order('user_id').range(from, to).abortSignal(signal), (row) => `${row.domain_id}:${row.user_id}`),
-    readAllIn<TeamRosterSource['objectDomains'][number]>('Object Domains', domainIds, (chunk, from, to) => supabase
-      .from('object_domains').select('object_id, domain_id', { count: 'exact' }).in('domain_id', chunk)
-      .order('object_id').order('domain_id').range(from, to).abortSignal(signal), (row) => `${row.object_id}:${row.domain_id}`),
-    readAllIn<TeamRosterSource['objects'][number]>('Team Objects', domainIds, (chunk, from, to) => onlyActiveObjects(supabase
-      .from('objects').select('id, domain_id, name', { count: 'exact' }).in('domain_id', chunk))
+    fetchSpaceGuests(spaceId, signal),
+    readAllPages<TeamRosterSource['objects'][number]>('Team Objects', (from, to) => onlyActiveObjects(supabase
+      .from('objects').select('id, name', { count: 'exact' }).eq('activity_space_id', spaceId))
       .order('id').range(from, to).abortSignal(signal), rowId),
   ]);
-  const domainMembers = mergeTeamDomainMembers(domainIds, directDomainMembers, domainGuests);
-  const directObjectIds = new Set(directObjects.map((row) => row.id));
-  const linkedObjects = await readAllIn<TeamRosterSource['objects'][number]>('Linked Team Objects', objectDomains
-    .map((row) => row.object_id).filter((id) => !directObjectIds.has(id)), (chunk, from, to) => onlyActiveObjects(supabase
-    .from('objects').select('id, domain_id, name', { count: 'exact' }).in('id', chunk))
-    .order('id').range(from, to).abortSignal(signal), rowId);
-  const objects = uniqueById([...directObjects, ...linkedObjects]);
   const objectIds = objects.map((row) => row.id);
   const [memberWorkers, objectWorkers, directElements, elementHomes] = await Promise.all([
-    readAllIn<Worker>('Member Workers', [...spaceMembers, ...domainMembers].map((row) => row.user_id), (chunk, from, to) => supabase
+    readAllIn<Worker>('Member Workers', [...new Set([...spaceMembers, ...guests].map((row) => row.user_id))], (chunk, from, to) => supabase
       .from('workers').select('*', { count: 'exact' }).in('user_id', chunk)
       .order('id').range(from, to).abortSignal(signal), rowId),
     readAllIn<Worker>('Object Workers', objectIds, (chunk, from, to) => supabase
@@ -76,7 +54,7 @@ export async function fetchTeamRoster(spaceId: string, signal: AbortSignal): Pro
     .map((row) => row.worker_id).filter((id) => !knownWorkerIds.has(id)), (chunk, from, to) => supabase
     .from('workers').select('*', { count: 'exact' }).in('id', chunk)
     .order('id').range(from, to).abortSignal(signal), rowId);
-  return { domains, spaceMembers, domainMembers, objectDomains, objects, elements, assignees, workers: uniqueById([...knownWorkers, ...assignedWorkers]) };
+  return { spaceMembers, guests, objects, elements, assignees, workers: uniqueById([...knownWorkers, ...assignedWorkers]) };
 }
 
 export function useTeamRoster() {

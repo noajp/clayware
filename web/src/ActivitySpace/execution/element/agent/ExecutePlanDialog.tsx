@@ -7,7 +7,6 @@ import { useI18n } from '@/Function/i18n/I18nProvider';
 import { cn } from '@/lib/utils';
 import { useAgentRun } from '@/hooks/useSupabase';
 import type { ElementWithDetails } from '@/types/database';
-import { getActiveDomainId } from '@/Function/space/domainsStore';
 import { useActiveSpaceId } from '@/Function/space/activeSpaceStore';
 import { useDefinitions } from '@/hooks/definitionData';
 import { traceFromRunSteps } from '@/Function/shared/workTrace';
@@ -81,9 +80,8 @@ function PlanCallRow({ call, index }: { call: PlanPopupCall; index: number }) {
   );
 }
 
-function ExecutePlanBody({ element, domainId, onRequestClose, registerCloseAction, onFinished }: {
+function ExecutePlanBody({ element, onRequestClose, registerCloseAction, onFinished }: {
   element: ElementWithDetails;
-  domainId?: string | null;
   /** Close the popup, running the registered close action first (an
    *  undecided plan of the viewer's own is cancelled, never left resting). */
   onRequestClose: () => Promise<void>;
@@ -117,8 +115,8 @@ function ExecutePlanBody({ element, domainId, onRequestClose, registerCloseActio
   useEffect(() => {
     if (startedForRef.current === element.id) return;
     startedForRef.current = element.id;
-    void agent.start({ planMode: true, triggeredFrom: 'board', domainId: domainId ?? getActiveDomainId() });
-  }, [agent, element.id, domainId]);
+    void agent.start({ planMode: true, triggeredFrom: 'board' });
+  }, [agent, element.id]);
 
   // What closing must do first, kept current: while the viewer's own plan
   // is undecided (still rehearsing, or resting on its plan), Dismiss —
@@ -282,7 +280,6 @@ export interface ObjectExecuteTarget {
    *  displayIdOf, or its raw prefix), where the host knows it. */
   prefixLabel?: string | null;
   /** Where the Object sits, where the host knows the Domain's name. */
-  domainName?: string | null;
   manifest: ObjectManifestInput;
 }
 
@@ -382,7 +379,6 @@ function ObjectExecuteBody({ target, onRequestClose, registerCloseAction, onFini
         <ItemIcon icon={target.icon ?? null} color={target.color ?? null} size={14} fallback={<ObjectIcon size={14} />} />
         <span className="min-w-0 truncate text-[13px] font-medium text-foreground">{target.name}</span>
         {target.prefixLabel && <span className="shrink-0 text-[12px] text-muted-foreground">{target.prefixLabel}</span>}
-        {target.domainName && <span className="ml-auto shrink-0 truncate text-[12px] text-muted-foreground">{target.domainName}</span>}
       </div>
 
       {manifest.rows.length === 0 ? (
@@ -438,13 +434,12 @@ function ObjectExecuteBody({ target, onRequestClose, registerCloseAction, onFini
  * instance and hand it the target while it is open. The `element` prop
  * is PR1's shape, kept as the element-kind shorthand.
  */
-export function ExecutePlanDialog({ target, element, open, onOpenChange, domainId, onFinished }: {
+export function ExecutePlanDialog({ target, element, open, onOpenChange, onFinished }: {
   target?: ExecuteTarget | null;
   element?: ElementWithDetails | null;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   /** The Domain the run belongs to; defaults to the active Domain. */
-  domainId?: string | null;
   /** A run finishing while the popup is open refreshes the host's board. */
   onFinished?: () => void;
 }) {
@@ -472,7 +467,7 @@ export function ExecutePlanDialog({ target, element, open, onOpenChange, domainI
               <DialogDescription className="truncate">{effective.element.title}</DialogDescription>
             </DialogHeader>
             {open && (
-              <ExecutePlanBody key={effective.element.id} element={effective.element} domainId={domainId}
+              <ExecutePlanBody key={effective.element.id} element={effective.element}
                 onRequestClose={requestClose} registerCloseAction={registerCloseAction}
                 onFinished={onFinished} />
             )}

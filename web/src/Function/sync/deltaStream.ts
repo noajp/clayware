@@ -57,11 +57,11 @@ const WORKSPACE_TABLES = [
   'elements', 'element_assignees', 'element_objects',
   'custom_column_values', 'custom_columns', 'custom_column_placements',
   'element_comments', 'element_reactions', 'element_edges', 'element_activity',
-  'objects', 'workers', 'domains', 'worker_availability',
+  'objects', 'workers', 'worker_availability',
   'domain_members', 'object_members', 'activity_space_members', 'object_domains',
   'membership_invitations', 'boards', 'board_placements', 'widgets', 'widget_documents', 'tables', 'table_columns', 'table_rows', 'table_cells',
   'strategies', 'strategy_objects', 'strategy_children', 'strategy_comments',
-  'phases', 'domain_approaches', 'approach_conditions', 'approach_contributions', 'approach_assessments', 'approach_reviews',
+  'phases',
   'intents', 'intent_bindings', 'intent_lineage', 'intent_next_actions',
   'intent_escalations', 'intent_alignments', 'intent_audits', 'intent_predictions', 'intent_resources',
   'attachments', 'folders', 'org_units', 'org_unit_members',
@@ -169,11 +169,12 @@ export function applyWorkspaceDelta(qc: QueryClient, ctx: DeltaContext, d: Delta
   const id = (d.type === 'DELETE' ? d.old.id : row.id) as string | undefined;
 
   if (['elements', 'element_assignees', 'element_objects', 'objects', 'object_domains',
-    'domains', 'workers', 'domain_members', 'object_members', 'activity_space_members'].includes(d.table)) {
+    'workers', 'domain_members', 'object_members', 'activity_space_members'].includes(d.table)) {
     invalidateSoon(qc, ['team-roster']);
   }
-  if (['domains', 'domain_members', 'activity_space_members'].includes(d.table)) {
-    invalidateSoon(qc, ['sustainment-domains']);
+  // What the viewer may do where, and who is on an Object.
+  if (['domain_members', 'object_members', 'activity_space_members'].includes(d.table)) {
+    for (const key of ['my-object-roles', 'my-domain-roles', 'my-space-roles', 'object-people']) invalidateSoon(qc, [key]);
   }
   // Someone's upload, new version or trash: every list of files and every
   // pinned file reads again (a version is a new row, so no row to patch).
@@ -195,31 +196,20 @@ export function applyWorkspaceDelta(qc: QueryClient, ctx: DeltaContext, d: Delta
   }
 
   if (['elements', 'element_assignees', 'element_objects', 'element_edges', 'objects',
-    'workers', 'domains', 'worker_availability', 'strategies', 'strategy_objects',
+    'workers', 'worker_availability', 'strategies', 'strategy_objects',
     'strategy_children', 'object_domains'].includes(d.table)) {
     invalidateSoon(qc, ['decisionLab']);
   }
 
   if (['elements', 'element_assignees', 'element_objects', 'element_comments',
-    'objects', 'workers', 'domains', 'worker_availability', 'strategy_objects'].includes(d.table)) {
+    'objects', 'workers', 'worker_availability', 'strategy_objects'].includes(d.table)) {
     invalidateSoon(qc, ['initiativeRisk']);
   }
 
   if (['elements', 'element_assignees', 'element_objects', 'element_edges', 'objects',
-    'workers', 'domains', 'object_domains', 'activity_space_members', 'domain_members', 'object_members'].includes(d.table)) {
+    'workers', 'object_domains', 'activity_space_members', 'domain_members', 'object_members'].includes(d.table)) {
     invalidateSoon(qc, ['nowWork']);
     invalidateSoon(qc, ['coordination-element']);
-  }
-
-  if (['elements', 'element_assignees', 'element_objects', 'objects', 'object_domains',
-    'domains', 'strategies', 'strategy_objects', 'domain_members', 'object_members', 'activity_space_members'].includes(d.table)) {
-    invalidateSoon(qc, ['domain-overview']);
-    invalidateSoon(qc, ['initiative-domains']);
-  }
-
-  if (['domain_approaches', 'approach_conditions', 'approach_contributions', 'approach_assessments', 'approach_reviews',
-    'domains', 'strategies', 'intents', 'objects', 'object_domains', 'domain_members', 'object_members', 'activity_space_members'].includes(d.table)) {
-    invalidateSoon(qc, ['approach-references']);
   }
 
   switch (d.table) {
@@ -244,7 +234,7 @@ export function applyWorkspaceDelta(qc: QueryClient, ctx: DeltaContext, d: Delta
         const el = enrich(row as unknown as Element);
         if (el.owner_id === ctx.userId) forEachMyElements(qc, (list) => appendElementToList(list, el));
         if (el.object_id) forEachExplorer(qc, (data) => insertElementIntoExplorer(data, el));
-        else if (!el.owner_id) invalidateSoon(qc, ['explorer']); // Domain-direct: which cache it belongs to is the server's call
+        else if (!el.owner_id) invalidateSoon(qc, ['explorer']); // under no Object: which cache it belongs to is the server's call
         return;
       }
       forEachExplorer(qc, (data) => removeElementFromExplorer(data, id));
@@ -390,7 +380,7 @@ export function applyWorkspaceDelta(qc: QueryClient, ctx: DeltaContext, d: Delta
       if (d.type === 'UPDATE' && id) {
         // Archiving or restoring moves the Object out of (or back into) the
         // lists and its Elements out of the active reads: refetch, not patch.
-        // The Domains' Archived lists count as copies, so a restore by
+        // The Archived list counts as a copy, so a restore by
         // someone else is seen although no explorer list holds the Object.
         const caches = [
           ...qc.getQueriesData<ExplorerData>({ queryKey: ['explorer'] }).flatMap(([, data]) => data ? [data] : []),
@@ -434,7 +424,6 @@ export function applyWorkspaceDelta(qc: QueryClient, ctx: DeltaContext, d: Delta
     case 'object_members':
     case 'activity_space_members':
     case 'object_domains':
-      invalidateSoon(qc, ['domains']);
       invalidateSoon(qc, ['my-space-ids']);
       invalidateSoon(qc, ['explorer']);
       return;

@@ -36,7 +36,6 @@ function watch(over: Partial<WatchInput> = {}): WatchInput {
     status: 'in_progress',
     dueDate: null,
     objectId: 'ob-1',
-    domainId: 'dm-1',
     ...over,
   };
 }

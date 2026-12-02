@@ -30,11 +30,10 @@ import {
 // cancelled), refetch — so a drag here and a drag there can never
 // diverge, and a failed move says so instead of snapping back silently.
 
-export function ElementsBoard({ elements, objects, domainId, canEdit, onRefresh, onOpenElement, nameObjects = true }: {
+export function ElementsBoard({ elements, objects, canEdit, onRefresh, onOpenElement, nameObjects = true }: {
   elements: ElementWithDetails[];
   /** The Objects the cards name and the "+" files in. */
   objects: { id: string; name: string; icon?: string | null; color?: string | null }[];
-  domainId: string | null;
   /** A viewer reads; the drops and adds would only be refused. */
   canEdit: boolean;
   onRefresh?: () => void;
@@ -84,8 +83,8 @@ export function ElementsBoard({ elements, objects, domainId, canEdit, onRefresh,
     return out;
   }, [cards, latest]);
   const objectRows = useMemo<FleetObjectRow[]>(
-    () => objects.map((o) => ({ id: o.id, name: o.name, domain_id: domainId, icon: o.icon ?? null, color: o.color ?? null })),
-    [objects, domainId],
+    () => objects.map((o) => ({ id: o.id, name: o.name, icon: o.icon ?? null, color: o.color ?? null })),
+    [objects],
   );
   const objectById = useMemo(() => new Map(objects.map((o) => [o.id, o])), [objects]);
 

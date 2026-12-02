@@ -31,9 +31,8 @@ vi.mock('@/lib/supabase', () => ({
   },
 }));
 
-import { summarizeWorkload, workloadBar, workloadDailyHours, workloadDomainIds, workloadElementsInWindow, workloadOverDays, workloadUtilization, selectWorkloadElements, resolveWorkloadScope } from '@/Function/workload/workloadModel';
+import { summarizeWorkload, workloadBar, workloadDailyHours, workloadElementsInWindow, workloadOverDays, workloadUtilization, selectWorkloadElements } from '@/Function/workload/workloadModel';
 import { fetchWorkloadObject } from '@/hooks/useWorkloadData';
-import { fetchSustainmentDomains } from '@/hooks/useSustainmentDomains';
 import type { ClaywareObjectWithChildren, ElementWithDetails } from '@/types/database';
 
 const element = (id: string, changes: Partial<ElementWithDetails> = {}): ElementWithDetails => ({
@@ -42,72 +41,28 @@ const element = (id: string, changes: Partial<ElementWithDetails> = {}): Element
 const object = (id: string, elements: ElementWithDetails[]) => ({ id, elements } as ClaywareObjectWithChildren);
 
 describe('Workload scope', () => {
-  it('resets a previous Space selection and preserves an explicit empty filter', () => {
-    expect(workloadDomainIds({ contextKey: 'a', domainIds: ['old'] }, 'b', ['new'])).toEqual(['new']);
-    expect(workloadDomainIds({ contextKey: 'b', domainIds: [] }, 'b', ['new'])).toEqual([]);
-    expect(workloadDomainIds({ contextKey: 'b', domainIds: ['new', 'revoked'] }, 'b', ['new'])).toEqual(['new']);
-    expect(workloadDomainIds({ contextKey: 'b', domainIds: null }, 'b', ['new', 'guest'])).toEqual(['new', 'guest']);
-  });
-  it('keeps exact invited Domain/Object tabs independent of the active Space while restricting standalone scope', () => {
-    const selection = { contextKey: 'current', domainIds: ['local', 'former-space'] };
-    expect(resolveWorkloadScope(selection, 'current', ['local'])).toEqual({ selectedDomainIds: ['local'], domainIds: ['local'], objectIds: [] });
-    expect(resolveWorkloadScope(selection, 'current', ['local'], { domainIds: ['guest-domain'], objectIds: ['shared-object'] }))
-      .toEqual({ selectedDomainIds: ['local'], domainIds: ['guest-domain'], objectIds: ['shared-object'] });
-    expect(resolveWorkloadScope(selection, 'current', ['local'], {}))
-      .toEqual({ selectedDomainIds: ['local'], domainIds: [], objectIds: [] });
-  });
-
   const shared = element('shared');
-  const explorers = [
-    { domainId: 'a', data: { rootElements: [element('direct')], objects: [object('a1', [element('first'), shared])] } },
-    { domainId: 'b', data: { rootElements: [element('outside')], objects: [object('b1', [shared, element('second')]), object('b2', [element('excluded')])] } },
-  ];
-  it('excludes unscoped RPC root rows and counts multi-homed Object work once', () => {
-    expect(selectWorkloadElements(explorers, ['a', 'b'], []).map(row => row.id)).toEqual(['first', 'shared', 'second', 'excluded']);
+  const space = { rootElements: [element('direct')], objects: [object('a1', [element('first'), shared]), object('b1', [shared, element('second')]), object('b2', [element('excluded')])] };
+  it('counts the Space’s Elements once each, and none under no Object', () => {
+    expect(selectWorkloadElements([space], null).map(row => row.id)).toEqual(['first', 'shared', 'second', 'excluded']);
   });
-  it('combines Domain and explicit Object scope without broadening to a whole loaded Domain', () => {
-    expect(selectWorkloadElements(explorers, ['a'], ['b1']).map(row => row.id)).toEqual(['first', 'shared', 'second']);
-    expect(selectWorkloadElements(explorers, [], ['b1']).map(row => row.id)).toEqual(['shared', 'second']);
-    expect(selectWorkloadElements(explorers, [], ['missing'])).toEqual([]);
-    expect(selectWorkloadElements(explorers, [], [])).toEqual([]);
-  });
-  it('admits only explicitly selected Objects from an exact Object cache', () => {
-    const exact = [{ domainId: null, data: { objects: [object('shared-object', [shared]), object('sibling', [element('unrelated')])], rootElements: [element('global-unhomed')] } }];
-    expect(selectWorkloadElements(exact, ['a'], ['shared-object']).map(row => row.id)).toEqual(['shared']);
-    expect(selectWorkloadElements(exact, ['a'], []).map(row => row.id)).toEqual([]);
+  it('counts only the Objects named', () => {
+    expect(selectWorkloadElements([space], ['b1']).map(row => row.id)).toEqual(['shared', 'second']);
+    expect(selectWorkloadElements([space], ['missing'])).toEqual([]);
+    expect(selectWorkloadElements([space], [])).toEqual([]);
   });
 });
 
-describe('Sustainment visibility reads', () => {
+describe('An Object’s own load', () => {
   beforeEach(() => {
     source.tables = {};
     source.reads = [];
     source.failures.clear();
   });
 
-  it('reads all visible current-Space Domains without requiring explicit membership and exhausts server pages', async () => {
-    source.tables.domains = [
-      { id: 'public', activity_space_id: 'current' },
-      { id: 'owned', activity_space_id: 'current' },
-      { id: 'invited', activity_space_id: 'current' },
-      { id: 'other-space', activity_space_id: 'other' },
-    ];
-    const domains = await fetchSustainmentDomains('current');
-    expect(domains.map(domain => domain.id)).toEqual(['public', 'owned', 'invited']);
-    expect(source.reads).toEqual(['domains', 'domains']);
-  });
-
-  it('does not perform an unscoped query when no Space is selected or hide failed reads as an empty roster', async () => {
-    expect(await fetchSustainmentDomains('')).toEqual([]);
-    expect(source.reads).toEqual([]);
-    source.failures.add('domains');
-    await expect(fetchSustainmentDomains('current')).rejects.toThrow('Unable to read Sustainment Domains');
-  });
-
-  it('reads only an explicitly visible Object even when its Domain is invisible', async () => {
+  it('reads only that Object, its siblings aside', async () => {
     source.tables = {
-      domains: [],
-      objects: [{ id: 'target', domain_id: 'hidden-domain' }, { id: 'sibling', domain_id: 'hidden-domain' }, { id: 'foreign', domain_id: 'other-space-domain' }],
+      objects: [{ id: 'target' }, { id: 'sibling' }, { id: 'foreign' }],
       elements: [
         { ...element('first'), object_id: 'target' },
         { ...element('second'), object_id: 'target' },
@@ -130,7 +85,7 @@ describe('Sustainment visibility reads', () => {
   });
 
   it('rejects an inaccessible Object before reading assignments or unrelated data', async () => {
-    source.tables.objects = [{ id: 'other', domain_id: 'other-domain' }];
+    source.tables.objects = [{ id: 'other' }];
     await expect(fetchWorkloadObject('missing')).rejects.toThrow('no longer available');
     expect(source.reads).toEqual(['objects']);
   });

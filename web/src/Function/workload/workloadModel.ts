@@ -2,61 +2,22 @@ import { countsOnDay, elementSpan, hoursPerDay, type LoadElement } from '@/Funct
 import type { ExplorerData } from '@/Function/sync/explorerPatch';
 import type { ElementWithDetails } from '@/types/database';
 
-export interface WorkloadSelection {
-  contextKey: string;
-  /** null follows all accessible Domains; [] is an intentional empty filter. */
-  domainIds: string[] | null;
-}
-
+/** The Objects whose load is shown. */
 export interface WorkloadScope {
-  domainIds?: string[];
-  objectIds?: string[];
+  objectIds: string[];
 }
 
-/** A Space switch starts a new selection. Deleted/inaccessible Domains never
- * survive in the effective scope, including while the next read is pending. */
-export function workloadDomainIds(
-  selection: WorkloadSelection,
-  contextKey: string,
-  accessibleIds: readonly string[],
-): string[] {
-  if (selection.contextKey !== contextKey || selection.domainIds === null) return [...accessibleIds];
-  const accessible = new Set(accessibleIds);
-  return selection.domainIds.filter(id => accessible.has(id));
-}
-
-/** Standalone filters live in the active Space. A detail tab carries an exact
- * Domain/Object target, which may be an invited scope outside that Space.
- * The scoped database reads still enforce the viewer's access to that target. */
-export function resolveWorkloadScope(
-  selection: WorkloadSelection,
-  contextKey: string,
-  accessibleIds: readonly string[],
-  override?: WorkloadScope,
-): { selectedDomainIds: string[]; domainIds: string[]; objectIds: string[] } {
-  const selectedDomainIds = workloadDomainIds(selection, contextKey, accessibleIds);
-  return {
-    selectedDomainIds,
-    domainIds: override ? [...new Set(override.domainIds ?? [])] : selectedDomainIds,
-    objectIds: [...new Set(override?.objectIds ?? [])],
-  };
-}
-
-/** Only Object membership establishes a Domain/Space scope for an Element.
- * RPC rootElements have no such association and cannot be attributed to the
- * requested Domain. Explicit Object reads contribute only requested Objects. */
+/** The Elements of the Objects given, once each — or, of those, only of the
+ * Objects named. Elements under no Object have no scope and never count. */
 export function selectWorkloadElements(
-  explorers: readonly { domainId: string | null; data: ExplorerData }[],
-  domainIds: readonly string[],
-  objectIds: readonly string[],
+  explorers: readonly ExplorerData[],
+  objectIds: readonly string[] | null,
 ): ElementWithDetails[] {
-  const domains = new Set(domainIds);
-  const objects = new Set(objectIds);
+  const objects = objectIds && new Set(objectIds);
   const elements = new Map<string, ElementWithDetails>();
-  for (const { domainId, data } of explorers) {
-    const wholeDomain = domainId !== null && domains.has(domainId);
+  for (const data of explorers) {
     for (const object of data.objects) {
-      if (!wholeDomain && !objects.has(object.id)) continue;
+      if (objects && !objects.has(object.id)) continue;
       for (const element of object.elements ?? []) elements.set(element.id, element);
     }
   }

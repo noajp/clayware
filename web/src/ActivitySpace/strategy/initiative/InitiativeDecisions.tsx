@@ -104,7 +104,7 @@ export function InitiativeDecisions({
   initiative: InitiativeIntentState;
   /** Open what a decision landed on. Objects go straight there; an Element
    *  opens the Object it lives in, which is as close as this app routes. */
-  onOpenObject?: (objectId: string, domainId: string | null) => void;
+  onOpenObject?: (objectId: string) => void;
 }) {
   const { initiativeId, data, error, refetch, ensureRoot, scope, scopeError } = initiative;
   const { t } = useI18n();
@@ -564,7 +564,6 @@ interface Landing {
    *  scope, when it is an Element with no Object in scope, or when it is a
    *  Phase — the Phase surface is Domain-scoped and has no route to one box. */
   objectId: string | null;
-  domainId: string | null;
 }
 
 /** The period a Phase covers, short enough to sit at the end of a picker row.
@@ -582,10 +581,10 @@ function phaseHint(start: string | null, end: string | null): string | null {
  *  the only thing a reader can do about it. */
 function toLanding(
   binding: IntentBinding,
-  objects: Map<string, { id: string; name: string; domainId: string | null }>,
+  objects: Map<string, { id: string; name: string }>,
   elements: Map<
     string,
-    { id: string; title: string; displayId: string | null; objectId: string | null; domainId: string | null }
+    { id: string; title: string; displayId: string | null; objectId: string | null }
   >,
   phases: Map<string, { id: string; name: string; startDate: string | null; endDate: string | null }>,
 ): Landing {
@@ -594,12 +593,11 @@ function toLanding(
     targetId: binding.target_id,
     hint: null as string | null,
     objectId: null as string | null,
-    domainId: null as string | null,
   };
   if (binding.target_type === 'object') {
     const object = objects.get(binding.target_id);
     return object
-      ? { ...base, type: 'object', label: object.name, objectId: object.id, domainId: object.domainId }
+      ? { ...base, type: 'object', label: object.name, objectId: object.id }
       : { ...base, type: 'object', label: translate('Object outside this Portfolio') };
   }
   if (binding.target_type === 'element') {
@@ -611,7 +609,6 @@ function toLanding(
           label: element.displayId ? `${element.displayId} ${element.title}` : element.title,
           hint: element.displayId,
           objectId: element.objectId,
-          domainId: element.domainId,
         }
       : { ...base, type: 'element', label: translate('Element outside this Portfolio') };
   }
@@ -709,7 +706,7 @@ function DecisionRow({
   supersedes: string | null;
   onLink: (target: PickerTarget) => void;
   onUnlink: (bindingId: string) => void;
-  onOpenObject?: (objectId: string, domainId: string | null) => void;
+  onOpenObject?: (objectId: string) => void;
   onStatus: (status: DecisionStatus) => void;
   onDelete: () => void;
 }) {
@@ -849,7 +846,7 @@ function DecisionRow({
             hint={landing.hint}
             onOpen={
               landing.objectId && onOpenObject
-                ? () => onOpenObject(landing.objectId as string, landing.domainId)
+                ? () => onOpenObject(landing.objectId as string)
                 : undefined
             }
             onRemove={canEdit ? () => onUnlink(landing.bindingId) : undefined}

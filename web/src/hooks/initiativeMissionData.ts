@@ -168,8 +168,6 @@ export interface ApplyPlanInput {
   spaceId: string | null;
   /** Where tasks the Planner placed in no Object go; null leaves them out. */
   fallbackObjectId: string | null;
-  /** Where a new Object goes when the Planner named no Domain. */
-  fallbackDomainId: string | null;
   /** The Portfolio's root intent, for new objectives; null when the viewer may not write intents. */
   rootIntentId: string | null;
   /** The AI Worker the ai tasks are assigned to; null leaves them unassigned. */
@@ -177,7 +175,7 @@ export interface ApplyPlanInput {
   /** The AI Worker runs in Claude Code: hand its tasks over on creation. */
   dispatch?: boolean;
   objectives: { key: string; title: string; measureId: string | null }[];
-  objects: { key: string; objectId: string | null; name: string; domainId: string | null }[];
+  objects: { key: string; objectId: string | null; name: string }[];
   tasks: { key: string; title: string; description: string; objective: string | null; object: string | null; dependsOn: string[]; basisIds?: string[]; assignee: 'ai' | 'human'; definitionId?: string | null; weight?: AiWeight | null; action?: string | null; assigneeWorkerId?: string | null }[];
 }
 
@@ -188,7 +186,7 @@ export interface ApplyPlanResult {
   elementIds: Record<string, string>;
 }
 
-/** Writes an approved draft: new Objects in their Domains, linked to the
+/** Writes an approved draft: new Objects in the Space, linked to the
  *  Portfolio; new objectives as measures (when the viewer may); each task an
  *  Element in its Object, bound with 'delivers' to the measure it serves,
  *  its predecessors as depends_on edges, ai tasks assigned to the AI Worker
@@ -229,10 +227,8 @@ export async function applyInitiativePlan(input: ApplyPlanInput): Promise<ApplyP
   const objectFor = new Map<string, string>();
   for (const o of input.objects) {
     if (o.objectId) { objectFor.set(o.key, o.objectId); continue; }
-    const domainId = o.domainId ?? input.fallbackDomainId;
     try {
-      if (!domainId) throw new Error('no Domain');
-      const created = await createObject({ name: o.name, domain_id: domainId, domain_ids: [domainId] });
+      const created = await createObject({ name: o.name, activity_space_id: input.spaceId });
       const { error } = await supabase.from('strategy_objects')
         .upsert({ strategy_id: input.initiativeId, object_id: created.id }, { onConflict: 'strategy_id,object_id', ignoreDuplicates: true });
       if (error) throw new Error(error.message);

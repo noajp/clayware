@@ -26,7 +26,7 @@ import {
   formatLabelCount,
   newLabelProblem,
   normalizeLabelName,
-  type SpaceLabelEntry,
+  type LabelEntry,
 } from './labelCatalog';
 
 // Settings › Elements › Labels: one list for the Space. It is the union of
@@ -37,16 +37,15 @@ import {
 const DEFAULT_NEW_LABEL_COLOR = 'grey';
 
 type PendingAction =
-  | { kind: 'rename'; entry: SpaceLabelEntry; to: string; merges: boolean }
-  | { kind: 'delete'; entry: SpaceLabelEntry };
+  | { kind: 'rename'; entry: LabelEntry; to: string; merges: boolean }
+  | { kind: 'delete'; entry: LabelEntry };
 
 export function LabelSettings() {
   const { t } = useI18n();
-  const { entries, loaded, loading, empty, reach, loadError, error, busy, setColor, rename, remove } = useLabelCatalog();
+  const { entries, loaded, loading, canEdit, loadError, error, busy, setColor, rename, remove } = useLabelCatalog();
   const [pending, setPending] = useState<PendingAction | null>(null);
   const [creating, setCreating] = useState(false);
   useLabelColors();
-  const canEdit = reach !== 'none';
 
   const confirmPending = () => {
     if (!pending) return;
@@ -73,9 +72,9 @@ export function LabelSettings() {
       {error && (
         <div role="alert" className="text-[12px] text-destructive">{error}</div>
       )}
-      <SpaceSettingsState loading={loading} error={loadError} empty={empty} reach={reach} />
+      <SpaceSettingsState loading={loading} error={loadError} canEdit={canEdit} />
 
-      {!empty && (
+      {!loading && !loadError && (
         <SettingsIsland description={description}>
           <div className="px-5 py-2">
             {entries.map((entry) => (
@@ -121,7 +120,7 @@ export function LabelSettings() {
 }
 
 /** The colour a label is shown in: the picked one, else one made from its name. */
-const entryHex = (entry: SpaceLabelEntry) => (entry.colorKey ? paletteHex(entry.colorKey) : labelColor(entry.name, ''));
+const entryHex = (entry: LabelEntry) => (entry.colorKey ? paletteHex(entry.colorKey) : labelColor(entry.name, ''));
 
 function LabelRow({
   entry,
@@ -132,7 +131,7 @@ function LabelRow({
   onRename,
   onDelete,
 }: {
-  entry: SpaceLabelEntry;
+  entry: LabelEntry;
   /** Usage has arrived. Until then counts are unknown and rename / delete wait. */
   loaded: boolean;
   busy: boolean;
@@ -193,8 +192,7 @@ function LabelRow({
       <span className="shrink-0 text-[12px] tabular-nums text-muted-foreground">
         {loaded ? formatLabelCount(entry.count) : '…'}
       </span>
-      {/* A label used only where the viewer may not write has nothing for them to rename. */}
-      {canEdit && entry.editable && (
+      {canEdit && (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button
@@ -243,7 +241,7 @@ function NewLabelRow({
   onCreate,
   onCancel,
 }: {
-  entries: SpaceLabelEntry[];
+  entries: LabelEntry[];
   onCreate: (name: string, colorKey: string) => void;
   onCancel: () => void;
 }) {
@@ -346,7 +344,7 @@ function ConfirmLabelDialog({
   onConfirm: () => void;
 }) {
   const { t } = useI18n();
-  const { name, reachable: n, stays } = action.entry;
+  const { name, count: n } = action.entry;
   const count = formatElementCount(n);
 
   const title = action.kind === 'rename' ? t('Rename “{name}”', { name }) : t('Delete “{name}”', { name });
@@ -361,7 +359,6 @@ function ConfirmLabelDialog({
     action.kind === 'rename' && action.merges
       ? t('“{name}” already exists. The two merge, and an Element carrying both keeps one.', { name: action.to })
       : null,
-    stays ? t('“{name}” stays in the part of this Space you can’t change.', { name }) : null,
   ].filter(Boolean).join(' ');
   const confirmLabel =
     action.kind === 'rename'

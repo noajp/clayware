@@ -1,5 +1,6 @@
 'use client';
 
+import { isNotThereYet } from '@/Function/settings/spaceCatalog';
 import { appDialog } from '@/Function/shared/appDialogStore';
 import { translate } from '@/Function/i18n/I18nProvider';
 import { addElementAssignee } from '@/hooks/elementData';
@@ -35,8 +36,8 @@ const WORKERS_QUERY_PREFIX = ['workers'] as const;
 export interface AssignableScope {
   /** The Space the pickers offer Workers from — normally the active Space. */
   spaceId?: string | null;
-  /** Narrow to people who can see this Domain (its own Space wins). */
-  domainId?: string | null;
+  /** The Workers an Object's work can go to: those who work in it. */
+  objectId?: string | null;
   /** Exactly the Workers assignable to this Element; the other keys are ignored. */
   elementId?: string | null;
 }
@@ -44,13 +45,18 @@ export interface AssignableScope {
 function assignableKey(scope: AssignableScope) {
   return scope.elementId
     ? [...WORKERS_QUERY_PREFIX, 'assignable', 'element', scope.elementId]
-    : [...WORKERS_QUERY_PREFIX, 'assignable', scope.spaceId ?? '__all__', scope.domainId ?? '__all__'];
+    : [...WORKERS_QUERY_PREFIX, 'assignable', scope.spaceId ?? '__all__', scope.objectId ?? '__all__'];
 }
 
 async function loadAssignableWorkers(scope: AssignableScope): Promise<Worker[]> {
+  if (scope.objectId && !scope.elementId) {
+    const of = await supabase.rpc('list_object_workers', { p_object_id: scope.objectId });
+    if (!of.error) return (of.data ?? []) as Worker[];
+    // Until the database has it: the Space's.
+    if (!isNotThereYet(of.error)) throw of.error;
+  }
   const { data, error } = await supabase.rpc('list_assignable_workers', {
     p_space_id: scope.elementId ? null : scope.spaceId ?? null,
-    p_domain_id: scope.elementId ? null : scope.domainId ?? null,
     p_element_id: scope.elementId ?? null,
   });
   if (error) throw error;
@@ -541,9 +547,9 @@ export function useWorkerCommitments(workerIds: string[]) {
 // ============================================
 // Fetch All Workers (for actor selection)
 // ============================================
-/** The Workers assignable in the active Space, narrowed to people who can see
- *  `domainId` when one is given. Cached per scope: a dozen surfaces (detail
- *  views, table rows, pickers) call this from an effect. */
-export function fetchAllWorkers(domainId?: string | null): Promise<Worker[]> {
-  return fetchAssignableWorkers({ spaceId: getActiveSpaceId(), domainId: domainId ?? null });
+/** The Workers assignable in the active Space or, for an Object, those its
+ *  work can go to. Cached per scope: a dozen surfaces (detail views, table
+ *  rows, pickers) call this from an effect. */
+export function fetchAllWorkers(object?: { id: string; activity_space_id?: string | null }): Promise<Worker[]> {
+  return fetchAssignableWorkers({ spaceId: object?.activity_space_id ?? getActiveSpaceId(), objectId: object?.id ?? null });
 }

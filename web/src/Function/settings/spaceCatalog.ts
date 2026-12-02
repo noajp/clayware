@@ -1,12 +1,24 @@
-// The Space's one list of types, labels, templates and thresholds, read from
-// and written to the Domain rows that store them. Reading is a union in a
-// fixed order; writing goes to every row the viewer may change and reports
-// what was refused. Nothing here touches the network.
+// The Space's one list of types, labels and thresholds (space_settings), and
+// how the Domain rows that held them before are read as one while a database
+// has no such row yet. Nothing here touches the network.
 
 import { translate } from '@/Function/i18n/I18nProvider';
-import type { Domain, DomainRiskThresholds, ElementTemplate } from '@/types/database';
+import type { ElementTemplate, RiskThresholds } from '@/types/database';
 
-type Ordered = Pick<Domain, 'id' | 'order_index' | 'created_at'>;
+export interface SpaceSettings {
+  element_types: string[];
+  object_types: string[];
+  element_type_icons: Record<string, string>;
+  object_type_icons: Record<string, string>;
+  label_colors: Record<string, string>;
+  risk_thresholds: RiskThresholds;
+}
+
+export const EMPTY_SPACE_SETTINGS: SpaceSettings = {
+  element_types: [], object_types: [], element_type_icons: {}, object_type_icons: {}, label_colors: {}, risk_thresholds: {},
+};
+
+interface Ordered { id: string; order_index: number | null; created_at: string | null }
 
 /** The order rows are read in, and so which one wins where two disagree:
  *  the lower order_index, then the older, then the id. */
@@ -21,30 +33,31 @@ export interface SpaceType {
   icon: string | null;
 }
 
-type TypeStore = Pick<Domain, 'element_types' | 'element_type_icons' | 'object_types' | 'object_type_icons'>;
+export type TypeKind = 'element' | 'object';
+type TypeStore = Pick<SpaceSettings, 'element_types' | 'element_type_icons' | 'object_types' | 'object_type_icons'>;
 
-export const typesOf = (d: TypeStore, kind: 'element' | 'object'): string[] =>
+const typesOf = (d: TypeStore, kind: TypeKind): string[] =>
   (kind === 'object' ? d.object_types : d.element_types) ?? [];
 
-const typeIconsOf = (d: TypeStore, kind: 'element' | 'object'): Record<string, string> =>
+export const typeIconsOf = (d: TypeStore, kind: TypeKind): Record<string, string> =>
   (kind === 'object' ? d.object_type_icons : d.element_type_icons) ?? {};
 
-/** The names a row holds an icon under for this type, whatever their case. */
-export function typeIconNames(d: TypeStore, kind: 'element' | 'object', name: string): string[] {
+/** The names an icon is held under for this type, whatever their case. */
+export function typeIconNames(d: TypeStore, kind: TypeKind, name: string): string[] {
   return Object.keys(typeIconsOf(d, kind)).filter((k) => k.toLowerCase() === name.toLowerCase());
 }
 
-/** Every type of the Space once, in the order first met. Names are matched
- *  without case; the first spelling and the first icon are kept. */
-export function mergeTypes(domains: readonly TypeStore[], kind: 'element' | 'object'): SpaceType[] {
+/** Every type once, in the order first met. Names are matched without case;
+ *  the first spelling and the first icon are kept. */
+export function mergeTypes(stores: readonly TypeStore[], kind: TypeKind): SpaceType[] {
   const out = new Map<string, SpaceType>();
-  for (const d of domains) {
+  for (const d of stores) {
     for (const name of typesOf(d, kind)) {
       const key = name.toLowerCase();
       if (!out.has(key)) out.set(key, { name, icon: null });
     }
   }
-  for (const d of domains) {
+  for (const d of stores) {
     for (const [name, icon] of Object.entries(typeIconsOf(d, kind))) {
       const type = out.get(name.toLowerCase());
       if (type && !type.icon && typeof icon === 'string' && icon) type.icon = icon;
@@ -53,64 +66,59 @@ export function mergeTypes(domains: readonly TypeStore[], kind: 'element' | 'obj
   return [...out.values()];
 }
 
-/** Each threshold from the first row that sets it. */
-export function mergeThresholds(domains: readonly Pick<Domain, 'risk_thresholds'>[]): DomainRiskThresholds {
-  const out: DomainRiskThresholds = {};
-  for (const d of domains) {
-    for (const [key, value] of Object.entries(d.risk_thresholds ?? {}) as [keyof DomainRiskThresholds, number | null | undefined][]) {
-      if (value !== undefined && value !== null && out[key] === undefined) out[key] = value;
+/** The Space's types with their icons. */
+export const spaceTypes = (settings: TypeStore, kind: TypeKind): SpaceType[] => mergeTypes([settings], kind);
+
+/** Several Domains' settings as the Space's one: each type, icon, colour and
+ *  threshold from the first row that has it. The migration that made
+ *  space_settings copies them by the same rules. */
+export function settingsOfDomains(domains: readonly (SpaceSettings & Ordered)[]): SpaceSettings {
+  const rows = [...domains].sort(byDomainOrder);
+  const out: SpaceSettings = { ...EMPTY_SPACE_SETTINGS, label_colors: {}, risk_thresholds: {} };
+  for (const kind of ['element', 'object'] as const) {
+    const types = mergeTypes(rows, kind);
+    const names = types.map((type) => type.name);
+    const icons = Object.fromEntries(types.flatMap((type) => (type.icon ? [[type.name, type.icon]] : [])));
+    if (kind === 'object') Object.assign(out, { object_types: names, object_type_icons: icons });
+    else Object.assign(out, { element_types: names, element_type_icons: icons });
+  }
+  for (const d of rows) {
+    out.label_colors = { ...(d.label_colors ?? {}), ...out.label_colors };
+    for (const [key, value] of Object.entries(d.risk_thresholds ?? {}) as [keyof RiskThresholds, number | null | undefined][]) {
+      if (value !== undefined && value !== null && out.risk_thresholds[key] === undefined) out.risk_thresholds[key] = value;
     }
   }
   return out;
 }
 
-export interface SpaceTemplate {
-  /** The first row, which the others equal. */
-  template: ElementTemplate;
-  rows: ElementTemplate[];
-}
-
-/** Templates alike in every field are one template of the Space. Two that
- *  share a name and differ stay two, so neither is hidden or overwritten. */
-export function mergeTemplates(rows: readonly ElementTemplate[], domainIds: readonly string[]): SpaceTemplate[] {
+/** One template of several alike in every field: the first by the order of
+ *  the Domains that hold them. Two that share a name and differ stay two. */
+export function mergeTemplates(rows: readonly ElementTemplate[], domainIds: readonly string[]): ElementTemplate[] {
   const rank = new Map(domainIds.map((id, i) => [id, i]));
+  const placeOf = (r: ElementTemplate) => rank.get(r.domain_id ?? '');
   const sorted = rows
-    .filter((r) => rank.has(r.domain_id))
-    .sort((a, b) => rank.get(a.domain_id)! - rank.get(b.domain_id)!
+    .filter((r) => placeOf(r) !== undefined)
+    .sort((a, b) => placeOf(a)! - placeOf(b)!
       || a.order_index - b.order_index
       || a.name.localeCompare(b.name)
       || (a.id < b.id ? -1 : 1));
-  const out = new Map<string, SpaceTemplate>();
+  const out = new Map<string, ElementTemplate>();
   for (const r of sorted) {
     const key = JSON.stringify([
       r.name.trim().toLowerCase(), r.type, r.status, r.priority, r.description, r.estimated_hours,
       [...r.labels].sort(), [...r.assignee_worker_ids].sort(),
     ]);
-    const group = out.get(key);
-    if (group) group.rows.push(r); else out.set(key, { template: r, rows: [r] });
+    if (!out.has(key)) out.set(key, r);
   }
   return [...out.values()];
 }
 
-export interface WriteResult<T> {
-  saved: T[];
-  failed: T[];
-  /** The first refusal, for the message. */
-  error: unknown;
-}
+/** The database has no such table, column or function yet: the web is
+ *  released minutes before the migrations it goes with. */
+const NOT_THERE_YET = new Set(['42P01', '42703', 'PGRST202', 'PGRST204', 'PGRST205']);
 
-/** Run one write per item to the end: a refused one does not stop the rest,
- *  and the result says which ones landed. */
-export async function writeEach<T>(items: readonly T[], write: (item: T) => Promise<unknown>): Promise<WriteResult<T>> {
-  const settled = await Promise.allSettled(items.map((item) => Promise.resolve().then(() => write(item))));
-  const result: WriteResult<T> = { saved: [], failed: [], error: undefined };
-  settled.forEach((s, i) => {
-    if (s.status === 'fulfilled') { result.saved.push(items[i]); return; }
-    result.failed.push(items[i]);
-    if (result.failed.length === 1) result.error = s.reason;
-  });
-  return result;
-}
+export const isNotThereYet = (error: unknown): boolean =>
+  NOT_THERE_YET.has(String((error as { code?: unknown } | null | undefined)?.code ?? ''));
 
 const REFUSED_CODES = new Set(['42501', 'P0002', 'PGRST116']);
 
@@ -118,19 +126,7 @@ const REFUSED_CODES = new Set(['42501', 'P0002', 'PGRST116']);
  *  reads as one, not as the row it was about. */
 export function settingsErrorMessage(e: unknown): string {
   const error = e as { code?: unknown; message?: unknown } | null | undefined;
-  const message = typeof error?.message === 'string' ? error.message : '';
-  if (REFUSED_CODES.has(String(error?.code ?? '')) || /\bDomains?\b/.test(message)) {
-    return translate('You don’t have permission to change this.');
-  }
+  if (REFUSED_CODES.has(String(error?.code ?? ''))) return translate('You don’t have permission to change this.');
+  const message = typeof error?.message === 'string' && !isNotThereYet(e) ? error.message : '';
   return message || translate('Something went wrong while saving.');
-}
-
-/** What to say after a write that did not land everywhere, or null when it did. */
-export function writeProblem(result: WriteResult<unknown>): string | null {
-  if (result.failed.length === 0) return null;
-  const error = settingsErrorMessage(result.error);
-  if (result.saved.length === 0) return error;
-  return translate('Saved in {saved} of {total} parts of this Space. The rest were left as they were: {error}', {
-    saved: result.saved.length, total: result.saved.length + result.failed.length, error,
-  });
 }

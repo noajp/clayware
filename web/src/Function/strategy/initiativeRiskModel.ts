@@ -37,7 +37,6 @@ export interface RiskObject {
   id: string;
   name: string;
   /** Carried so a finding can be opened; the computation never reads it. */
-  domainId?: string | null;
   /** This Object's Domain's own thresholds (Settings > Portfolio > Risk thresholds),
    *  already parsed by the caller. Only stallMinutes / idleHours /
    *  dueSoonDays are honoured here — they are judgements about one Object's

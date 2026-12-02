@@ -6,14 +6,13 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Loader2 } from '@/ui/icons';
 import { supabase } from '@/lib/supabase';
 import { useAuthContext } from '@/providers/AuthProvider';
-import { useActivitySpaces, fetchSpaceGuests, type SpaceGuestRow } from '@/hooks/useSupabase';
-import { useSpaceSettingDomains } from './useSpaceSettingDomains';
+import { useActivitySpaces, fetchSpaceGuests, type SpaceGuest } from '@/hooks/useSupabase';
 import { useActiveSpaceId } from '@/Function/space/activeSpaceStore';
 import { WorkerAvatar } from '@/Function/shared/WorkerAvatar';
 import { Button } from '@/ui/button';
 import { SelectControl, SettingsIsland } from './SettingsControls';
 import { setActiveSettingsSection } from './settingsNav';
-import { useScopeInvitations, useWhenInvitationsSettle } from '@/Function/membership/invitations';
+import { useScopeInvitations, useSpaceGuestInvitations, useWhenInvitationsSettle } from '@/Function/membership/invitations';
 import { PendingInviteRows } from '@/Function/membership/PendingInviteRows';
 import { membershipErrorMessage } from '@/Function/membership/membershipErrors';
 import { useI18n } from '@/Function/i18n/I18nProvider';
@@ -32,8 +31,6 @@ interface SpaceMemberRow {
   role: string;
 }
 
-type GuestRow = SpaceGuestRow;
-
 interface Profile {
   id: string;
   display_name: string | null;
@@ -48,7 +45,7 @@ export function MemberSettings() {
   const active = spaces.find((s) => s.id === activeId) ?? spaces[0];
 
   const [members, setMembers] = useState<SpaceMemberRow[]>([]);
-  const [guests, setGuests] = useState<GuestRow[]>([]);
+  const [guests, setGuests] = useState<SpaceGuest[]>([]);
   const [profiles, setProfiles] = useState<Map<string, Profile>>(new Map());
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -57,8 +54,7 @@ export function MemberSettings() {
   // Invited to the Space but not yet accepted: listed, never a member.
   const { invitees, refetch: refetchInvitees } = useScopeInvitations('space', active?.id);
   // Invited to part of the Space and not yet answered: shown with the Guests.
-  const { ids: partIds, reach } = useSpaceSettingDomains();
-  const { invitees: guestInvitees, refetch: refetchGuestInvitees } = useScopeInvitations('domain', partIds);
+  const { invitees: guestInvitees, refetch: refetchGuestInvitees } = useSpaceGuestInvitations(active?.id);
 
   const reload = useCallback(async () => {
     if (!active) return;
@@ -66,11 +62,6 @@ export function MemberSettings() {
     try {
       const [{ data: memberRows, error: memberErr }, guestRows] = await Promise.all([
         supabase.from('activity_space_members').select('user_id, role').eq('activity_space_id', active.id),
-        // Guests via RPC, not a plain domain_members select: see
-        // fetchSpaceGuests — domain_members' own RLS has no branch for
-        // "workspace-privacy Domain + I'm a Space member", so a plain query
-        // would silently miss every Domain the viewer hasn't personally
-        // joined regardless of its privacy.
         fetchSpaceGuests(active.id),
       ]);
       if (memberErr) throw memberErr;
@@ -123,7 +114,7 @@ export function MemberSettings() {
   // only look on where every part lets them only look.
   const sortedGuests = useMemo(() => {
     const viewOnly = new Map<string, boolean>();
-    for (const g of guests) viewOnly.set(g.user_id, (viewOnly.get(g.user_id) ?? true) && g.domain_role === 'viewer');
+    for (const g of guests) viewOnly.set(g.user_id, (viewOnly.get(g.user_id) ?? true) && g.viewer);
     return [...viewOnly].map(([userId, only]) => ({ userId, viewOnly: only })).sort((a, b) =>
       (profileFor(a.userId)?.display_name ?? '').localeCompare(profileFor(b.userId)?.display_name ?? ''));
   }, [guests, profileFor]);
@@ -285,7 +276,7 @@ export function MemberSettings() {
             );
           })
         )}
-        <PendingInviteRows invitees={guestInvitees} canCancel={(i) => reach === 'all' || i.invitedBy === user?.id} onChanged={() => void refetchGuestInvitees()} />
+        <PendingInviteRows invitees={guestInvitees} canCancel={(i) => isOwner || i.invitedBy === user?.id} onChanged={() => void refetchGuestInvitees()} />
         </div>
       </SettingsIsland>
     </div>

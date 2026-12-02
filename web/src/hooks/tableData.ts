@@ -1,5 +1,7 @@
 'use client';
 
+import { isNotThereYet } from '@/Function/settings/spaceCatalog';
+import { getActiveSpaceId, useActiveSpaceId } from '@/Function/space/activeSpaceStore';
 import { selectIn } from '@/hooks/chunkedIn';
 import { getCurrentUserId, supabase } from '@/lib/supabase';
 import type {
@@ -30,14 +32,25 @@ export interface DataTableWithRowCount extends DataTable {
   rowCount: number;
 }
 
-async function fetchDataTablesWithCounts(): Promise<DataTableWithRowCount[]> {
+/** The Space's Tables, and those that name none. */
+async function fetchDataTablesWithCounts(spaceId: string | null): Promise<DataTableWithRowCount[]> {
   const tableRows: DataTable[] = [];
+  // Until the database says which Space a Table is of: every one.
+  let ofSpace = spaceId;
   const pageSize = 1000;
   for (let from = 0; ; from += pageSize) {
-    const { data, error } = await supabase.from('tables').select('*')
-      .order('order_index', { ascending: true, nullsFirst: false })
-      .order('created_at', { ascending: false }).order('id')
-      .range(from, from + pageSize - 1);
+    const read = (within: string | null) => {
+      const query = supabase.from('tables').select('*');
+      return (within ? query.or(`activity_space_id.eq.${within},activity_space_id.is.null`) : query)
+        .order('order_index', { ascending: true, nullsFirst: false })
+        .order('created_at', { ascending: false }).order('id')
+        .range(from, from + pageSize - 1);
+    };
+    let { data, error } = await read(ofSpace);
+    if (error && ofSpace && isNotThereYet(error)) {
+      ofSpace = null;
+      ({ data, error } = await read(null));
+    }
     if (error) throw error;
     const page = (data ?? []) as DataTable[];
     tableRows.push(...page);
@@ -56,7 +69,8 @@ const EMPTY_DATA_TABLES: DataTableWithRowCount[] = [];
 
 export function useDataTables() {
   const qc = useQueryClient();
-  const query = useQuery({ queryKey: DATA_TABLES_QUERY_KEY, queryFn: fetchDataTablesWithCounts });
+  const spaceId = useActiveSpaceId();
+  const query = useQuery({ queryKey: [...DATA_TABLES_QUERY_KEY, spaceId], queryFn: () => fetchDataTablesWithCounts(spaceId) });
   const refetch = useCallback(() => { void qc.invalidateQueries({ queryKey: DATA_TABLES_QUERY_KEY }); }, [qc]);
   return {
     data: query.data ?? EMPTY_DATA_TABLES,
@@ -71,11 +85,11 @@ export async function createDataTable(input: DataTableInsert): Promise<DataTable
   // (and forms) don't have to thread the user id through.
   const creatorId = await getCurrentUserId();
   if (!creatorId) throw new Error('Not signed in');
-  const { data, error } = await supabase
-    .from('tables')
-    .insert({ ...input, created_by: input.created_by ?? creatorId })
-    .select()
-    .single();
+  const row = { ...input, created_by: input.created_by ?? creatorId };
+  const insert = (values: typeof row & { activity_space_id?: string | null }) => supabase.from('tables').insert(values).select().single();
+  let { data, error } = await insert({ ...row, activity_space_id: getActiveSpaceId() });
+  // Until the database says which Space a Table is of.
+  if (error && isNotThereYet(error)) ({ data, error } = await insert(row));
   if (error) throw error;
   return data as DataTable;
 }

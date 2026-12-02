@@ -19,6 +19,7 @@ import { placeStrategy, useStrategiesInSpace } from '@/hooks/strategyData';
 import { useObjects } from '@/hooks/useSupabase';
 import { useArchivedObjects } from '@/hooks/useObjectArchive';
 import { useActiveSpaceId } from '@/Function/space/activeSpaceStore';
+import { useMySpaceIds } from '@/Function/space/mySpaces';
 import { objectInSpace } from '@/Function/space/objectInSpace';
 import {
   buildInitiativeTree, planInitiativeDrop, portfolioOfObject, type InitiativeDropPlace,
@@ -56,32 +57,31 @@ function dropPlaceAt(clientY: number, rect: DOMRect): InitiativeDropPlace {
  * middle of another in its Vision to put it inside that one. A Vision's owners
  * and admins rename it from "…", its owners delete it.
  */
-export function ActivityList({ open, domainIds, onOpenVision, onOpenPortfolio, onOpenObject, onCreateVision, actions }: {
+export function ActivityList({ open, onOpenVision, onOpenPortfolio, onOpenObject, onCreateVision, actions }: {
   /** The thing the open screen shows, to light its row. */
   open: OpenItem;
-  /** The Space's Domains and those the viewer was invited to. */
-  domainIds: ReadonlySet<string>;
   onOpenVision: (id: string) => void;
   onOpenPortfolio: (id: string, visionId: string | null) => void;
   /** `from`: the Portfolio the row hangs under; null under none. */
-  onOpenObject: (id: string, domainId: string | null, from: { strategyId: string; visionId: string | null } | null) => void;
+  onOpenObject: (id: string, from: { strategyId: string; visionId: string | null } | null) => void;
   onCreateVision: () => void;
   /** The heading's own buttons. */
   actions?: ReactNode;
 }) {
   const { t } = useI18n();
   const spaceId = useActiveSpaceId();
+  const mySpaceIds = useMySpaceIds();
   const { data: visions, loading: visionsLoading, error: visionsError } = useVisions();
   const { data: portfolios, loading: portfoliosLoading, error: portfoliosError } = useStrategiesInSpace();
-  const { data: explorer } = useObjects(null);
+  const { data: explorer } = useObjects();
   const roles = useMyVisionRoles();
   // Portfolios come from the last visit's cache before the Visions do: until
   // both are here the tree would draw one and rearrange itself.
   const failed = !!visionsError || (!!portfoliosError && portfolios.length === 0);
   const ready = !visionsLoading && !portfoliosLoading && !failed;
   const tree = useMemo(() => activityTree(ready ? visions : [], ready ? portfolios : [], ready ? explorer.objects : [],
-    (o) => objectInSpace(o, spaceId, domainIds)),
-    [ready, visions, portfolios, explorer.objects, spaceId, domainIds]);
+    (o) => objectInSpace(o, spaceId, mySpaceIds)),
+    [ready, visions, portfolios, explorer.objects, spaceId, mySpaceIds]);
 
   const [folds, setFolds] = useState<Record<string, boolean>>(() => (typeof window === 'undefined' ? {} : readFolds()));
   const [picked, setPicked] = useState<string | null>(null);
@@ -119,10 +119,9 @@ export function ActivityList({ open, domainIds, onOpenVision, onOpenPortfolio, o
 
   const objectRow = (o: ClaywareObjectWithChildren, under: Branch | null) => {
     const key = objectRowKey(under?.key ?? null, o.id);
-    const domainId = o.domain_id && domainIds.has(o.domain_id) ? o.domain_id : null;
     return (
       <SidebarRow key={key} size="sm" active={litKey === key} icon={<ItemIcon icon={o.icon} size={15} fallback={<ObjectIcon size={15} />} />}
-        label={o.name} title={o.name} onClick={() => pick(key, () => onOpenObject(o.id, domainId,
+        label={o.name} title={o.name} onClick={() => pick(key, () => onOpenObject(o.id,
           under ? { strategyId: under.portfolio.id, visionId: under.portfolio.vision_id ?? null } : null))} />
     );
   };
@@ -187,7 +186,7 @@ export function ActivityList({ open, domainIds, onOpenVision, onOpenPortfolio, o
   };
 
   const hasPortfolios = portfolios.length > 0;
-  const archived = useArchivedObjects(useMemo(() => [...domainIds], [domainIds])).objects;
+  const archived = useArchivedObjects(spaceId).objects;
   return (
     <>
       <SidebarFold id="activity-tree" label={t('Your Activity')} actions={actions}>
@@ -225,7 +224,7 @@ export function ActivityList({ open, domainIds, onOpenVision, onOpenPortfolio, o
           {archived.map((o) => {
             const key = objectRowKey(null, o.id);
             return <SidebarRow key={o.id} size="sm" active={open?.kind === 'object' && open.id === o.id} icon={<ObjectIcon size={15} />}
-              label={o.name} title={o.name} onClick={() => pick(key, () => onOpenObject(o.id, o.domain_id, null))} />;
+              label={o.name} title={o.name} onClick={() => pick(key, () => onOpenObject(o.id, null))} />;
           })}
         </SidebarFold>
       )}

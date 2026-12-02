@@ -9,45 +9,25 @@ import { supabase } from '@/lib/supabase';
 import { useAuthContext } from '@/providers/AuthProvider';
 import { useActiveSpaceId } from '@/Function/space/activeSpaceStore';
 import { createWorker, deleteWorker, updateWorker } from '@/hooks/useSupabase';
-import type { DomainMemberRole, Worker } from '@/types/database';
-import { setDomainMemberRole } from '@/hooks/useDomainMembers';
+import type { Worker } from '@/types/database';
 import { Button } from '@/ui/button';
 import { ReachHint, WorkerAvatar } from '@/Function/shared/WorkerAvatar';
 import { isUnreachableWorker } from '@/Function/shared/workerReach';
 import { SettingsIsland, Switch } from './SettingsControls';
 import { ConnectWorkerAccountDialog } from './ConnectWorkerAccountDialog';
 import { AgentModelDialog } from './AgentModelDialog';
-import { useScopeInvitations, useWhenInvitationsSettle } from '@/Function/membership/invitations';
-import { PendingInviteRows } from '@/Function/membership/PendingInviteRows';
 import { useI18n } from '@/Function/i18n/I18nProvider';
-import { FONT } from '@/shared/designTokens';
 import { useIntegrations } from '@/AIP/connectors/data';
 import { INTEGRATION_PRESETS, catalogGroups, installedPresetIds } from '@/AIP/connectors/catalog';
 import { ConnectDialogHost, openedForIntegration, openedForPreset, type OpenedConnection } from '@/AIP/connectors/ConnectDialogHost';
 import { ConnectedRow } from '@/AIP/connectors/ConnectedRow';
 import { PresetCard } from '@/AIP/connectors/PresetCard';
 
-interface TeamSettingsProps {
-  /** Optional Domain scope — when provided, the Humans list is filtered to
-   *  members of this Domain (via `domain_members.user_id`). AI agents are
-   *  always shown regardless of membership. Omit for the global view. */
-  domainId?: string;
-}
-
-export function TeamSettings({ domainId }: TeamSettingsProps = {}) {
+export function TeamSettings() {
   const { user } = useAuthContext();
   const { t } = useI18n();
   const activeSpaceId = useActiveSpaceId();
   const [workers, setWorkers] = useState<Worker[]>([]);
-  // The Space a Worker added here belongs to: the Domain's, else the active one.
-  const [workerSpaceId, setWorkerSpaceId] = useState<string | null>(null);
-  const [memberUserIds, setMemberUserIds] = useState<Set<string>>(new Set());
-  const [memberRoles, setMemberRoles] = useState<Map<string, DomainMemberRole>>(new Map());
-  // Viewers are not assignable, so they are not among the Workers above; they
-  // are listed from their membership rows.
-  const [viewers, setViewers] = useState<{ userId: string; name: string | null; avatarUrl: string | null }[]>([]);
-  const [roleBusy, setRoleBusy] = useState<string | null>(null);
-  const [myRole, setMyRole] = useState<DomainMemberRole | null>(null);
   const [isSpaceOwner, setIsSpaceOwner] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -56,72 +36,38 @@ export function TeamSettings({ domainId }: TeamSettingsProps = {}) {
   const [modelFor, setModelFor] = useState<Worker | null>(null);
   const [openedConnection, setOpenedConnection] = useState<OpenedConnection | null>(null);
   const [showAddProvider, setShowAddProvider] = useState(false);
-  // Invited to this Domain but not yet accepted: listed, not a Worker here.
-  const { invitees, refetch: refetchInvitees } = useScopeInvitations('domain', domainId);
-
   // The database decides who may change a Worker (workers RLS, ADR 0028);
   // these flags only hide controls it would refuse. An owner of a person's
-  // Space or Domain may change only their capacity and status.
-  const isOwner = domainId ? myRole === 'owner' : false;
-  const isAnyOwner = isOwner || isSpaceOwner;
-  // set_domain_member_role: owners and admins change roles; only an owner
-  // touches an owner's.
-  const canManageRoles = domainId ? myRole === 'owner' || myRole === 'admin' : false;
-  const canChangeRoleOf = (userId: string) =>
-    canManageRoles && userId !== user?.id && (memberRoles.get(userId) !== 'owner' || isOwner);
+  // Space may change only their capacity and status.
   // Connecting redirects a Worker's assignments and notifications to an
   // account. Only a human Object Worker can be connected, by an owner, to
   // someone in its Space: every account already has its own human Worker, so
   // a Space's unlinked roster Worker could never take one.
-  const canConnect = (w: Worker) => isAnyOwner && w.type === 'human' && w.user_id === null && w.object_id !== null;
-  // Adding Workers is an owner action in a Domain. The global
-  // view is the Space-wide roster, where any member may add an unlinked one.
-  const canManage = domainId ? isOwner : true;
+  const canConnect = (w: Worker) => isSpaceOwner && w.type === 'human' && w.user_id === null && w.object_id !== null;
   // Your own Worker and the Space's unlinked Workers are yours to (de)activate
-  // as a member; someone else's Worker needs an owner of their Space or Domain.
-  const canToggle = (w: Worker) => canManage && (w.user_id === null || w.user_id === user?.id || isAnyOwner);
+  // as a member; someone else's Worker needs an owner of their Space.
+  const canToggle = (w: Worker) => w.user_id === null || w.user_id === user?.id || isSpaceOwner;
   // Only an unlinked Worker is removed, by an owner of its Space. A person's
   // Worker stays so the work they did keeps their name; they leave by losing
   // their membership, and are deactivated here.
   const canRemove = (w: Worker) => isSpaceOwner && w.user_id === null && w.object_id === null
-    && w.activity_space_id !== null && w.activity_space_id === workerSpaceId;
+    && w.activity_space_id !== null && w.activity_space_id === activeSpaceId;
 
   const reload = async () => {
     setLoading(true);
     try {
-      // The Workers of the active Space (a Domain's own Space when scoped to
-      // one) — the same list the assignee pickers offer.
-      const [{ data: workersData, error: workersErr }, memberRowsResult, domainResult] = await Promise.all([
-        supabase.rpc('list_assignable_workers', { p_space_id: activeSpaceId, p_domain_id: domainId ?? null, p_include_inactive: true }),
-        domainId
-          ? supabase.from('domain_members').select('user_id, role').eq('domain_id', domainId)
-          : Promise.resolve({ data: null, error: null } as const),
-        domainId
-          ? supabase.from('domains').select('activity_space_id').eq('id', domainId).maybeSingle()
-          : Promise.resolve({ data: null, error: null } as const),
-      ]);
+      // The Workers of the active Space — the same list the assignee pickers
+      // offer.
+      const { data: workersData, error: workersErr } = await supabase
+        .rpc('list_assignable_workers', { p_space_id: activeSpaceId, p_include_inactive: true });
       if (workersErr) throw workersErr;
-      if (memberRowsResult.error) throw memberRowsResult.error;
-      const memberRows = (memberRowsResult.data ?? []) as { user_id: string; role: DomainMemberRole }[];
-      const viewerIds = memberRows.filter((r) => r.role === 'viewer').map((r) => r.user_id);
-      const { data: viewerProfiles, error: viewerProfilesErr } = viewerIds.length > 0
-        ? await supabase.from('profiles').select('id, display_name, avatar_url').in('id', viewerIds)
-        : { data: [], error: null };
-      if (viewerProfilesErr) throw viewerProfilesErr;
-      const profileById = new Map(((viewerProfiles ?? []) as { id: string; display_name: string | null; avatar_url: string | null }[]).map((p) => [p.id, p]));
-      const spaceId = (domainResult.data as { activity_space_id: string | null } | null)?.activity_space_id ?? activeSpaceId;
-      const { data: spaceRole, error: spaceRoleErr } = spaceId && user?.id
+      const { data: spaceRole, error: spaceRoleErr } = activeSpaceId && user?.id
         ? await supabase.from('activity_space_members').select('role')
-          .eq('activity_space_id', spaceId).eq('user_id', user.id).maybeSingle()
+          .eq('activity_space_id', activeSpaceId).eq('user_id', user.id).maybeSingle()
         : { data: null, error: null };
       if (spaceRoleErr) throw spaceRoleErr;
       setWorkers((workersData ?? []) as Worker[]);
-      setWorkerSpaceId(spaceId);
       setIsSpaceOwner((spaceRole as { role: string } | null)?.role === 'owner');
-      setMemberUserIds(new Set(memberRows.map((r) => r.user_id)));
-      setMemberRoles(new Map(memberRows.map((r) => [r.user_id, r.role])));
-      setViewers(viewerIds.map((id) => ({ userId: id, name: profileById.get(id)?.display_name ?? null, avatarUrl: profileById.get(id)?.avatar_url ?? null })));
-      setMyRole(memberRows.find((r) => r.user_id === user?.id)?.role ?? null);
       setError(null);
     } catch (e) {
       setError(e instanceof Error ? e.message : t('Failed to load team'));
@@ -133,8 +79,7 @@ export function TeamSettings({ domainId }: TeamSettingsProps = {}) {
   useEffect(() => {
     void reload();
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [domainId, user?.id, activeSpaceId]);
-  useWhenInvitationsSettle(invitees, () => void reload());
+  }, [user?.id, activeSpaceId]);
 
   const handleDelete = async (id: string) => {
     if (!await appDialog.confirm(t('Remove this team member? Their assignments will be cleared.'))) return;
@@ -143,19 +88,6 @@ export function TeamSettings({ domainId }: TeamSettingsProps = {}) {
       setWorkers((prev) => prev.filter((w) => w.id !== id));
     } catch (e) {
       setError(e instanceof Error ? e.message : t('Failed to remove member'));
-    }
-  };
-
-  const handleRoleChange = async (userId: string, role: DomainMemberRole) => {
-    if (!domainId) return;
-    setRoleBusy(userId);
-    try {
-      await setDomainMemberRole(domainId, userId, role);
-      await reload();
-    } catch (e) {
-      setError(e instanceof Error ? e.message : t('Failed to change role'));
-    } finally {
-      setRoleBusy(null);
     }
   };
 
@@ -169,29 +101,14 @@ export function TeamSettings({ domainId }: TeamSettingsProps = {}) {
     }
   };
 
-  // Domain-scoped — show only humans whose user_id is a domain_member.
-  // AI agents are always shown regardless of membership (they're scoped by
-  // domain elsewhere via ai_config). When domainId is absent (global view)
-  // show everyone.
-  //
-  // This is a structural consequence, not an oversight (el_QLT-008 review,
-  // ELE_QLT-034): domain_members only has a row for an actual account, so a
-  // human Worker with no account (user_id null) has no way to belong to a
-  // Domain today — there is no other Worker↔Domain link to check. Giving
-  // that Worker a seat here needs ELE_QLT-031's account-connection flow
-  // first, not a different filter.
-  const humans = workers.filter((w) => {
-    if (w.type !== 'human') return false;
-    if (!domainId) return true;
-    return w.user_id != null && memberUserIds.has(w.user_id);
-  });
+  const humans = workers.filter((w) => w.type === 'human');
   const agents = workers.filter((w) => w.type !== 'human');
 
   // Model connections are the Space's integrations of kind 'model'. They
   // are added and managed here, where the agents that run on them are
   // listed — the same dialog as everywhere else (ConnectDialogHost), so
   // there is no second creation or management route.
-  const providerSpaceId = workerSpaceId ?? activeSpaceId;
+  const providerSpaceId = activeSpaceId;
   const { data: spaceIntegrations } = useIntegrations(providerSpaceId);
   const modelProviders = spaceIntegrations.filter((i) => i.kind === 'model');
   // The model presets still on offer, with the catalog's own grouping
@@ -208,22 +125,13 @@ export function TeamSettings({ domainId }: TeamSettingsProps = {}) {
 
   return (
     <div className="space-y-10">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        {/* The Space's page is headed by its name and says this itself. */}
-        <div className="min-w-[180px] flex-1">
-          {domainId && <h2 className={`${FONT.lg} text-foreground`}>{t('Team')}</h2>}
-          {domainId && (
-            <p className="text-[12px] text-muted-foreground mt-0.5">
-              {t('Workers (human or AI) that can be assigned to Elements.')}
-            </p>
-          )}
-        </div>
-        {canManage && <div className="flex shrink-0 items-center gap-2 whitespace-nowrap">
+      <div className="flex flex-wrap items-end justify-end gap-3">
+        <div className="flex shrink-0 items-center gap-2 whitespace-nowrap">
           <Button variant="ghost" onClick={() => setShowAdd(true)}>
             <Plus size={12} />
             {t('Add')}
           </Button>
-        </div>}
+        </div>
       </div>
 
       {error && (
@@ -246,41 +154,11 @@ export function TeamSettings({ domainId }: TeamSettingsProps = {}) {
               onDelete={canRemove(w) ? () => handleDelete(w.id) : undefined}
               onToggleStatus={canToggle(w) ? () => handleStatusToggle(w) : undefined}
               onConnect={canConnect(w) ? () => setConnecting(w) : undefined}
-              roleAction={w.user_id && canChangeRoleOf(w.user_id) ? {
-                label: t('Make viewer'),
-                busy: roleBusy === w.user_id,
-                run: () => void handleRoleChange(w.user_id!, 'viewer'),
-              } : undefined}
             />
           ))
         )}
-        {domainId && (
-          <PendingInviteRows invitees={invitees} canCancel={(i) => isOwner || i.invitedBy === user?.id} onChanged={() => void refetchInvitees()} />
-        )}
         </div>
       </SettingsIsland>
-
-      {domainId && viewers.length > 0 && (
-        <SettingsIsland title={t('Viewers ({n})', { n: viewers.length })}>
-          <div className="px-5 py-2">
-          {viewers.map((v) => (
-            <div key={v.userId} className="-mx-2 flex items-center gap-3 rounded-md px-2 py-2 transition-colors hover:bg-muted/40">
-              <WorkerAvatar worker={{ name: v.name, avatar_url: v.avatarUrl }} size={32} className="shrink-0" />
-              <div className="flex-1 min-w-0">
-                <div className="text-[13px] font-medium text-foreground truncate">{v.name || t('Unnamed')}</div>
-                <div className="text-[11px] text-muted-foreground">{t('View only')}</div>
-              </div>
-              {canChangeRoleOf(v.userId) && (
-                <Button type="button" variant="ghost" size="xs" disabled={roleBusy === v.userId}
-                  onClick={() => void handleRoleChange(v.userId, 'member')}>
-                  {t('Make member')}
-                </Button>
-              )}
-            </div>
-          ))}
-          </div>
-        </SettingsIsland>
-      )}
 
       <SettingsIsland title={t('Models ({n})', { n: agents.length })}>
         <div className="px-5 py-2">
@@ -323,7 +201,7 @@ export function TeamSettings({ domainId }: TeamSettingsProps = {}) {
 
       {showAdd && (
         <AddMemberDialog
-          spaceId={workerSpaceId}
+          spaceId={activeSpaceId}
           onClose={() => setShowAdd(false)}
           onCreated={(w) => {
             setWorkers((prev) => [...prev, w]);
@@ -335,7 +213,7 @@ export function TeamSettings({ domainId }: TeamSettingsProps = {}) {
       {modelFor && (
         <AgentModelDialog
           worker={modelFor}
-          spaceId={modelFor.activity_space_id ?? workerSpaceId ?? activeSpaceId}
+          spaceId={modelFor.activity_space_id ?? activeSpaceId}
           onClose={() => setModelFor(null)}
           onSaved={(updated) => {
             setWorkers((prev) => prev.map((w) => (w.id === updated.id ? updated : w)));
@@ -375,13 +253,10 @@ function WorkerRow({
   onToggleStatus,
   onConnect,
   onEditModel,
-  roleAction,
 }: {
   worker: Worker;
   /** AI agents: choose the model it runs on, for those who may change it. */
   onEditModel?: () => void;
-  /** Change this person's role in the Domain, for its owners and admins. */
-  roleAction?: { label: string; busy: boolean; run: () => void };
   /** Omitted when the viewer may not remove / (de)activate this Worker. */
   onDelete?: () => void;
   onToggleStatus?: () => void;
@@ -418,11 +293,6 @@ function WorkerRow({
       {onEditModel && (
         <Button type="button" variant="ghost" size="xs" onClick={onEditModel}>
           {t('Model')}
-        </Button>
-      )}
-      {roleAction && (
-        <Button type="button" variant="ghost" size="xs" disabled={roleAction.busy} onClick={roleAction.run}>
-          {roleAction.label}
         </Button>
       )}
       {onToggleStatus && (

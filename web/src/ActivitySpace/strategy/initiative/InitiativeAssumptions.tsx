@@ -84,7 +84,7 @@ export function InitiativeAssumptions({
   initiative: InitiativeIntentState;
   /** Elements have no route of their own, so a watched Element opens the Object
    *  it lives in — the same destination the risk findings use. */
-  onOpenObject?: (objectId: string, domainId: string | null) => void;
+  onOpenObject?: (objectId: string) => void;
 }) {
   const { initiativeId, data, error, refetch, ensureRoot, scope, scopeError } = initiative;
   const { t } = useI18n();
@@ -373,7 +373,6 @@ function toWatch(binding: IntentBinding, element: WatchSource | undefined): Watc
       status: null,
       dueDate: null,
       objectId: null,
-      domainId: null,
     };
   }
   return {
@@ -384,7 +383,6 @@ function toWatch(binding: IntentBinding, element: WatchSource | undefined): Watc
     status: element.status,
     dueDate: element.dueDate,
     objectId: element.objectId,
-    domainId: element.domainId,
   };
 }
 
@@ -395,7 +393,6 @@ interface WatchSource {
   status: string | null;
   dueDate: string | null;
   objectId: string | null;
-  domainId: string | null;
 }
 
 /** A binding whose Worker has left the roster keeps its row and reports no
@@ -456,7 +453,7 @@ function AssumptionRow({
   onDelete: () => void;
   onWatch: (target: PickerTarget) => void;
   onUnwatch: (bindingId: string) => void;
-  onOpenObject?: (objectId: string, domainId: string | null) => void;
+  onOpenObject?: (objectId: string) => void;
 }) {
   const { t } = useI18n();
   const noted = formatElementDate(assumption.notedAt);
@@ -536,7 +533,7 @@ function AssumptionRow({
             signal={signalOf(w)}
             onOpen={
               w.objectId && onOpenObject
-                ? () => onOpenObject(w.objectId as string, w.domainId)
+                ? () => onOpenObject(w.objectId as string)
                 : undefined
             }
             onRemove={canEdit ? () => onUnwatch(w.bindingId) : undefined}

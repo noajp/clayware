@@ -5,7 +5,7 @@
 
 import { buildInitiativeTree, type InitiativeMember, type InitiativeNode } from '@/ActivitySpace/strategy/initiative/initiativeTree';
 
-export interface TreeObject { id: string; name: string; domain_id?: string | null; activity_space_id?: string | null; order_index?: number | null }
+export interface TreeObject { id: string; name: string; activity_space_id?: string | null; order_index?: number | null }
 export interface TreePortfolio extends InitiativeMember { vision_id?: string | null }
 
 /** A Portfolio's row: its nested Portfolios, then the Objects it holds. */
@@ -32,7 +32,7 @@ const sortObjects = <O extends TreeObject>(objects: O[]) =>
 export function activityTree<V extends { id: string }, P extends TreePortfolio, O extends TreeObject>(
   visions: readonly V[], portfolios: readonly P[], objects: readonly O[],
   /** Which Objects may be listed on their own. One a Portfolio here holds is
-   *  shown in it wherever it is filed. */
+   *  shown in it whichever Space it is of. */
   inSpace: (o: O) => boolean = () => true,
 ): ActivityTree<V, P, O> {
   const byId = new Map(objects.map((o) => [o.id, o]));

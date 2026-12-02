@@ -35,15 +35,15 @@ describe('stripDeepLink', () => {
 });
 
 describe('deepLinkScreen', () => {
-  it('opens an Element over its Domain as ⌘K does', () => {
-    expect(deepLinkScreen({ kind: 'element', id: ID }, { objectId: 'o', domainId: 'd' }))
-      .toEqual({ view: 'domain-elements', nav: { elementId: ID, objectId: 'o', objectDomainId: 'd' } });
+  it('opens an Element as ⌘K does', () => {
+    expect(deepLinkScreen({ kind: 'element', id: ID }, { objectId: 'o' }))
+      .toEqual({ view: 'domain-elements', nav: { elementId: ID, objectId: 'o' } });
     expect(deepLinkScreen({ kind: 'element', id: ID }, {}))
       .toEqual({ view: 'domain-elements', nav: { elementId: ID, objectId: null } });
   });
 
   it('opens an Object as its page and a Portfolio in Portfolio', () => {
-    expect(deepLinkScreen({ kind: 'object', id: ID }, { objectId: ID, domainId: 'd' })).toEqual({ view: 'objects', nav: { objectId: ID, objectDomainId: 'd' } });
+    expect(deepLinkScreen({ kind: 'object', id: ID }, { objectId: ID })).toEqual({ view: 'objects', nav: { objectId: ID } });
     expect(deepLinkScreen({ kind: 'strategy', id: ID }, {})).toEqual({ view: 'strategy', nav: { strategyId: ID } });
   });
 });

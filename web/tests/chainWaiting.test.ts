@@ -67,7 +67,7 @@ describe('waitingReasonsByElement', () => {
   it('reads the fleet the cards are drawn from', () => {
     const runs = [runRow('awaiting_input', { id: 'run-c', element_id: 'c', summary: 'Which tone?' })];
     const fleet = buildFleet({
-      objects: [{ id: 'o1', name: 'Site', domain_id: null }],
+      objects: [{ id: 'o1', name: 'Site' }],
       elements: [
         { id: 'a', title: 'Sign off', status: 'todo', display_id: null, object_id: 'o1', action: 'approve', assignee: 'human' },
         { id: 'b', title: 'Write', status: 'todo', display_id: null, object_id: 'o1', assignee: 'ai' },

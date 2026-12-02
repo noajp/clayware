@@ -13,9 +13,6 @@ export type {
   DataTable,
   DataTableColumn,
   DataTableColumnType,
-  Domain,
-  DomainAIConfig,
-  DomainPrivacy,
   ElementApproval,
   ElementComment,
   ElementEdgeWithElement,
@@ -39,14 +36,10 @@ export {
   createObjectTab,
   deleteObject,
   deleteObjectTab,
-  fetchObjectDomainIds,
   fetchObjectLabels,
-  fileObjectUnderDomains,
-  moveObject,
   renameObjectPrefix,
   reorderObjects,
   reorderObjectTabs,
-  setObjectDomains,
   updateObject,
   useObjectTabs,
 } from '@/hooks/objectData';
@@ -109,26 +102,12 @@ export {
 } from '@/hooks/teamData';
 
 export {
-  addDomainElementType,
-  addDomainObjectType,
-  createDomain,
-  deleteDomain,
-  leaveDomain,
-  fetchLabelUsageByDomain,
-  mergeDomainLabelColors,
-  removeDomainElementType,
-  setDomainLabelColor,
-  updateDomain,
-  useDomains,
-} from '@/hooks/domainData';
-
-export {
   createActivitySpace,
   deleteActivitySpace,
   fetchSpaceGuests,
   updateActivitySpace,
   useActivitySpaces,
-  type SpaceGuestRow,
+  type SpaceGuest,
 } from '@/Function/space/data';
 
 export {

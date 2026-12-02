@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import {
-  byDomainOrder, mergeTemplates, mergeThresholds, mergeTypes, settingsErrorMessage, writeEach, writeProblem,
+  EMPTY_SPACE_SETTINGS, byDomainOrder, isNotThereYet, mergeTemplates, mergeTypes, settingsErrorMessage, settingsOfDomains, spaceTypes, typeIconNames,
 } from '@/Function/settings/spaceCatalog';
-import { buildSpaceLabels, mergeLabelColors, renameLabelColorTo } from '@/Function/settings/labelCatalog';
 import type { ElementTemplate } from '@/types/database';
 
-// Settings shows one list for the Space over rows that each hold their own.
-// What wins where two disagree, and what is said when a write is refused in
-// part, must not depend on the order rows happen to arrive in.
+// The Space's settings, and the Domain rows that held them read as one while
+// a database has no settings row. What wins where two disagree must not depend
+// on the order rows arrive in, and is what the migration copied
+// (supabase/tests/space_settings.after.sql).
 
 const row = (id: string, order_index: number | null, created_at: string | null = null) => ({ id, order_index, created_at });
 
@@ -38,33 +38,37 @@ describe('types', () => {
   });
 });
 
-describe('labels', () => {
-  it('takes each colour from the first that has one', () => {
-    expect(mergeLabelColors([{ Bug: 'red' }, { Bug: 'teal', Idea: 'pink' }])).toEqual({ Bug: 'red', Idea: 'pink' });
-  });
-
-  it('counts an Element in two parts of the Space once, and says what a change reaches', () => {
-    const shared = { id: 'e1', labels: ['Bug'] };
-    const entries = buildSpaceLabels([
-      { rows: [shared, { id: 'e2', labels: ['Bug', 'Mine'] }], colors: { Bug: 'red' }, writable: true },
-      { rows: [shared, { id: 'e3', labels: ['Bug', 'Theirs'] }], colors: { Bug: 'teal' }, writable: false },
-    ]);
-    expect(entries.find((e) => e.name === 'Bug')).toEqual({ name: 'Bug', count: 3, colorKey: 'red', reachable: 2, editable: true, stays: true });
-    expect(entries.find((e) => e.name === 'Mine')).toMatchObject({ editable: true, stays: false });
-    expect(entries.find((e) => e.name === 'Theirs')).toMatchObject({ editable: false, reachable: 0 });
-  });
-
-  it('a renamed label keeps the colour the list showed, and a merge leaves the other its own', () => {
-    expect(renameLabelColorTo({ Bug: 'teal' }, 'Bug', 'Defect', 'red')).toEqual({ Defect: 'red' });
-    expect(renameLabelColorTo({ Bug: 'teal', Defect: 'pink' }, 'Bug', 'Defect', 'red')).toEqual({ Defect: 'pink' });
-    expect(renameLabelColorTo({}, 'Bug', 'Defect', 'red')).toEqual({});
+describe('several Domains as the Space’s one', () => {
+  const domain = (id: string, order_index: number | null, over: Partial<typeof EMPTY_SPACE_SETTINGS>) =>
+    ({ ...EMPTY_SPACE_SETTINGS, id, order_index, created_at: null, ...over });
+  const rows = [
+    domain('late', 1, {
+      element_types: ['Idea'], object_types: ['PROJECT', 'Area'], object_type_icons: { Project: 'Late', Area: 'Map' },
+      label_colors: { Bug: 'teal', Late: 'grey' }, risk_thresholds: { due_soon_days: 1, stall_minutes: 30 },
+    }),
+    domain('first', 0, {
+      element_types: ['bug', 'Task'], element_type_icons: { Bug: 'Bug', Gone: 'Star' }, object_types: ['Project'],
+      label_colors: { Bug: 'red' }, risk_thresholds: { due_soon_days: 7 },
+    }),
+  ];
+  it('takes each type, icon, colour and threshold from the first that has it', () => {
+    const want = {
+      element_types: ['bug', 'Task', 'Idea'], element_type_icons: { bug: 'Bug' },
+      object_types: ['Project', 'Area'], object_type_icons: { Project: 'Late', Area: 'Map' },
+      label_colors: { Bug: 'red', Late: 'grey' }, risk_thresholds: { due_soon_days: 7, stall_minutes: 30 },
+    };
+    expect(settingsOfDomains(rows)).toEqual(want);
+    expect(settingsOfDomains([...rows].reverse())).toEqual(want);
+    expect(settingsOfDomains([])).toEqual(EMPTY_SPACE_SETTINGS);
+    expect(EMPTY_SPACE_SETTINGS.label_colors).toEqual({});
   });
 });
 
-describe('thresholds', () => {
-  it('takes each from the first row that sets it', () => {
-    expect(mergeThresholds([{ risk_thresholds: { idle_hours: 4 } }, { risk_thresholds: { idle_hours: 9, due_soon_days: 2 } }]))
-      .toEqual({ idle_hours: 4, due_soon_days: 2 });
+describe('the Space’s types', () => {
+  const settings = { ...EMPTY_SPACE_SETTINGS, element_types: ['Bug', 'Task'], element_type_icons: { bug: 'A', Task: 'B' } };
+  it('carries each icon, whatever the case it is held under', () => {
+    expect(spaceTypes(settings, 'element')).toEqual([{ name: 'Bug', icon: 'A' }, { name: 'Task', icon: 'B' }]);
+    expect(typeIconNames(settings, 'element', 'BUG')).toEqual(['bug']);
   });
 });
 
@@ -76,8 +80,7 @@ describe('templates', () => {
 
   it('shows alike rows as one and keeps rows that differ apart', () => {
     const merged = mergeTemplates([tpl('2', 'B', { labels: ['b', 'a'] }), tpl('3', 'B', { type: 'Bug' }), tpl('1', 'A')], ['A', 'B']);
-    expect(merged.map((m) => m.rows.map((r) => r.id))).toEqual([['1', '2'], ['3']]);
-    expect(merged[0].template.id).toBe('1');
+    expect(merged.map((t) => t.id)).toEqual(['1', '3']);
   });
 
   it('leaves out rows of another Space', () => {
@@ -85,22 +88,18 @@ describe('templates', () => {
   });
 });
 
-describe('a write to every part', () => {
-  it('runs to the end and says which landed', async () => {
-    const result = await writeEach(['a', 'b', 'c'], async (id) => { if (id === 'b') throw Object.assign(new Error('x'), { code: '42501' }); });
-    expect(result.saved).toEqual(['a', 'c']);
-    expect(result.failed).toEqual(['b']);
-    expect(writeProblem(result)).toBe('Saved in 2 of 3 parts of this Space. The rest were left as they were: You don’t have permission to change this.');
-  });
-
-  it('says nothing when all of it landed, and only the reason when none did', async () => {
-    expect(writeProblem(await writeEach(['a'], async () => undefined))).toBeNull();
-    expect(writeProblem(await writeEach(['a'], async () => { throw new Error('Network down'); }))).toBe('Network down');
-  });
-
+describe('what a failed write says', () => {
   it('never names the row a refusal was about', () => {
-    expect(settingsErrorMessage({ code: 'P0002', message: 'Domain not found or not accessible' })).not.toContain('Domain');
-    expect(settingsErrorMessage(new Error('You are not a member of this Domain.'))).not.toContain('Domain');
+    expect(settingsErrorMessage({ code: '42501', message: 'Only an owner of this Space can change its settings' })).toBe('You don’t have permission to change this.');
+    expect(settingsErrorMessage({ code: 'P0002', message: 'not found' })).toBe('You don’t have permission to change this.');
+    expect(settingsErrorMessage(new Error('Network down'))).toBe('Network down');
     expect(settingsErrorMessage(null)).toBe('Something went wrong while saving.');
+  });
+
+  it('does not read a database that is not migrated yet as a refusal', () => {
+    for (const code of ['42P01', '42703', 'PGRST202', 'PGRST204', 'PGRST205']) expect(isNotThereYet({ code })).toBe(true);
+    expect(isNotThereYet({ code: '42501' })).toBe(false);
+    expect(isNotThereYet(null)).toBe(false);
+    expect(settingsErrorMessage({ code: 'PGRST202', message: 'Could not find the function' })).toBe('Something went wrong while saving.');
   });
 });

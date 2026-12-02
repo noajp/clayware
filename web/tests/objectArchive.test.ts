@@ -3,7 +3,6 @@ import {
   archiveStateChanged,
   canManageObject,
   countActiveObjects,
-  domainObjectsRefusal,
   isArchivedObject,
   onlyActiveObjects,
 } from '../src/Function/shared/objectArchive';
@@ -27,25 +26,34 @@ describe('onlyActiveObjects', () => {
 });
 
 describe('canManageObject', () => {
-  const domainRoles = new Map([['d-own', 'owner'], ['d-admin', 'admin'], ['d-member', 'member']]);
-  const objectRoles = new Map([['o-own', 'owner'], ['o-member', 'member']]);
+  const mine = {
+    domainRoles: new Map([['d-own', 'owner'], ['d-admin', 'admin'], ['d-member', 'member']]),
+    objectRoles: new Map([['o-own', 'owner'], ['o-member', 'member'], ['o-viewer', 'viewer']]),
+    spaceRoles: new Map([['s-own', 'owner'], ['s-member', 'member']]),
+  };
+  const free = (id: string, over: Record<string, unknown> = {}) => ({ id, domain_id: null, activity_space_id: 's-member', ...over });
 
-  it('decides by the primary Domain when the Object has one', () => {
-    expect(canManageObject(domainRoles, objectRoles, { id: 'o-member', domain_id: 'd-own' })).toBe(true);
-    expect(canManageObject(domainRoles, objectRoles, { id: 'o-member', domain_id: 'd-admin' })).toBe(true);
+  it('decides by the Domain while the Object is in one', () => {
+    expect(canManageObject(mine, { id: 'o-member', domain_id: 'd-own' })).toBe(true);
+    expect(canManageObject(mine, { id: 'o-member', domain_id: 'd-admin' })).toBe(true);
     // Owning the Object does not manage it while it sits in a Domain.
-    expect(canManageObject(domainRoles, objectRoles, { id: 'o-own', domain_id: 'd-member' })).toBe(false);
-    expect(canManageObject(domainRoles, objectRoles, { id: 'o-own', domain_id: 'd-other' })).toBe(false);
+    expect(canManageObject(mine, { id: 'o-own', domain_id: 'd-member' })).toBe(false);
+    expect(canManageObject(mine, { id: 'o-own', domain_id: 'd-other', activity_space_id: 's-own' })).toBe(false);
   });
 
-  it('decides by the Object itself when it has no Domain', () => {
-    expect(canManageObject(domainRoles, objectRoles, { id: 'o-own', domain_id: null })).toBe(true);
-    expect(canManageObject(domainRoles, objectRoles, { id: 'o-member', domain_id: null })).toBe(false);
+  it('is its owners and admins, and the owners of its Space', () => {
+    expect(canManageObject(mine, free('o-own'))).toBe(true);
+    expect(canManageObject(mine, free('o-member'))).toBe(false);
+    expect(canManageObject(mine, free('x', { activity_space_id: 's-own' }))).toBe(true);
   });
 
-  it('treats roles still loading as allowed', () => {
-    expect(canManageObject(undefined, objectRoles, { id: 'x', domain_id: 'd-member' })).toBe(true);
-    expect(canManageObject(domainRoles, undefined, { id: 'x', domain_id: null })).toBe(true);
+  it('is not its lead, nor who made it', () => {
+    expect(canManageObject(mine, free('x', { lead_id: 'my-worker', user_id: 'me' }))).toBe(false);
+  });
+
+  it('treats what is still loading as allowed', () => {
+    expect(canManageObject({ ...mine, domainRoles: undefined }, { id: 'x', domain_id: 'd-member' })).toBe(true);
+    expect(canManageObject({ ...mine, objectRoles: undefined }, free('x'))).toBe(true);
   });
 });
 
@@ -77,19 +85,5 @@ describe('archiveStateChanged', () => {
     expect(archiveStateChanged([archived], 'o1', '2026-10-04T00:00:00Z')).toBe(false);
     expect(archiveStateChanged([active], 'o2', null)).toBe(false);
     expect(archiveStateChanged([], 'o1', null)).toBe(false);
-  });
-});
-
-describe('domainObjectsRefusal', () => {
-  it('reads the count from the guard refusal', () => {
-    expect(domainObjectsRefusal({ code: '23503', hint: 'domain_has_objects', details: '3' })).toBe(3);
-    expect(domainObjectsRefusal({ code: '23503', hint: 'domain_has_objects', details: null })).toBe(1);
-  });
-
-  it('ignores other errors', () => {
-    expect(domainObjectsRefusal({ code: '23503', hint: null, details: '3' })).toBeNull();
-    expect(domainObjectsRefusal({ code: '42501', hint: 'domain_has_objects' })).toBeNull();
-    expect(domainObjectsRefusal(new Error('x'))).toBeNull();
-    expect(domainObjectsRefusal(null)).toBeNull();
   });
 });

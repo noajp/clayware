@@ -26,9 +26,8 @@ export interface Folder {
 
 const key = (spaceId: string | null, app: FolderApp) => ['folders', spaceId, app] as const;
 
-/** The active Space's folders for one app, in their order — a Domain's
- *  only when `domainId` is given. */
-export function useFolders(app: FolderApp, domainId?: string | null) {
+/** The active Space's folders for one app, in their order. */
+export function useFolders(app: FolderApp) {
   const spaceId = useActiveSpaceId();
   const query = useQuery({
     queryKey: key(spaceId, app),
@@ -40,14 +39,13 @@ export function useFolders(app: FolderApp, domainId?: string | null) {
       return (data ?? []) as Folder[];
     },
   });
-  const all = query.data ?? EMPTY;
-  return { data: domainId ? all.filter((f) => f.domain_id === domainId) : all, loading: !!spaceId && query.isPending };
+  return { data: query.data ?? EMPTY, loading: !!spaceId && query.isPending };
 }
 const EMPTY: Folder[] = [];
 
-/** Making, renaming and deleting an app's folders; a new one goes in
- *  `domainId` (Table) or inside `parentId` (Artifacts). */
-export function useFolderActions(app: FolderApp, domainId: string | null = null, parentId: string | null = null) {
+/** Making, renaming and deleting an app's folders; a new one goes inside
+ *  `parentId`. */
+export function useFolderActions(app: FolderApp, parentId: string | null = null) {
   const spaceId = useActiveSpaceId();
   const qc = useQueryClient();
   const refresh = () => {
@@ -59,7 +57,7 @@ export function useFolderActions(app: FolderApp, domainId: string | null = null,
     mutationFn: async (name: string): Promise<Folder> => {
       if (!spaceId) throw new Error(translate('Choose a Space first.'));
       const last = (qc.getQueryData<Folder[]>(key(spaceId, app)) ?? []).reduce((m, f) => Math.max(m, f.position), 0);
-      const { data, error } = await supabase.from('folders').insert({ activity_space_id: spaceId, domain_id: domainId, parent_id: parentId, app, name: name.trim().slice(0, 200), position: last + 1 })
+      const { data, error } = await supabase.from('folders').insert({ activity_space_id: spaceId, parent_id: parentId, app, name: name.trim().slice(0, 200), position: last + 1 })
         .select('id, activity_space_id, domain_id, parent_id, app, name, position, scope, object_id, owner_id, is_root').single();
       if (error || !data) throw error ?? new Error('Could not create the folder.');
       return data as Folder;

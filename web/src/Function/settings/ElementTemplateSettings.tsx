@@ -3,13 +3,14 @@
 import { appDialog } from '@/Function/shared/appDialogStore';
 
 import { statusLabel } from '@/shared/designTokens';
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { MoreHorizontal, Plus, Tag } from '@/ui/icons';
 import { createElementTemplate, updateElementTemplate, deleteElementTemplate } from '@/hooks/useSupabase';
-import { useSpaceElementTemplates } from '@/hooks/domainData';
-import type { Domain, ElementTemplate, ElementStatus, ElementPriority } from '@/types/database';
+import { useSpaceElementTemplates } from '@/hooks/templateData';
+import { useSpaceSettings } from '@/hooks/spaceSettingsData';
+import type { ElementTemplate, ElementStatus, ElementPriority } from '@/types/database';
 import { PRIORITY_OPTIONS, STATUS_ORDER } from '@/shared/designTokens';
-import { hydrateLabelColors, labelColor, paletteHex, useLabelColors } from '@/Function/shared/labelColor';
+import { labelColor, paletteHex, useLabelColors } from '@/Function/shared/labelColor';
 import { Button, ButtonAppearanceProvider } from '@/ui/button';
 import { DropdownMenu, DropdownMenuItem, DropdownMenuTrigger } from '@/ui/dropdown-menu';
 import {
@@ -19,9 +20,7 @@ import { MenuShell } from '@/Function/shared/menu';
 import { InlineField, InlineInput, InlineSelect, InlineTextarea } from '@/Function/shared/InlineField';
 import { SettingRow, SettingsIsland } from './SettingsControls';
 import { SpaceSettingsState } from './SpaceSettingsState';
-import { mergeLabelColors } from './labelCatalog';
-import { mergeTemplates, mergeTypes, writeEach, writeProblem, type SpaceTemplate } from './spaceCatalog';
-import { useSpaceSettingDomains } from './useSpaceSettingDomains';
+import { settingsErrorMessage, spaceTypes, type SpaceSettings } from './spaceCatalog';
 import { useI18n } from '@/Function/i18n/I18nProvider';
 
 // Settings > Elements > Templates (el_QLT-029). A saved Element shape of the
@@ -30,29 +29,19 @@ import { useI18n } from '@/Function/i18n/I18nProvider';
 
 export function ElementTemplateSettings() {
   const { t } = useI18n();
-  const { domains, ids, writable, reach, loading: domainsLoading, error: domainsError } = useSpaceSettingDomains();
-  const { templates: rows, loading, error: rowsError } = useSpaceElementTemplates(ids);
-  const templates = useMemo(() => mergeTemplates(rows, ids), [rows, ids]);
-  const [editing, setEditing] = useState<SpaceTemplate | 'new' | null>(null);
+  const { spaceId, settings, canEdit, loading: settingsLoading, error: settingsError } = useSpaceSettings();
+  const { templates, loading, error: rowsError } = useSpaceElementTemplates(spaceId);
+  const [editing, setEditing] = useState<ElementTemplate | 'new' | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const canEdit = reach !== 'none';
   useLabelColors();
-  // Chips drawn elsewhere read the same in-memory colours; a Domain not
-  // touched yet this session would otherwise draw its labels uncoloured.
-  useEffect(() => {
-    for (const d of domains) hydrateLabelColors(d.id, d.label_colors ?? {});
-  }, [domains]);
 
-  const mayWrite = (row: ElementTemplate) => writable.some((d) => d.id === row.domain_id);
-
-  const handleDelete = async (entry: SpaceTemplate) => {
-    if (!await appDialog.confirm(t('Delete the "{name}" template? This cannot be undone.', { name: entry.template.name }))) return;
-    setBusyId(entry.template.id);
+  const handleDelete = async (template: ElementTemplate) => {
+    if (!await appDialog.confirm(t('Delete the "{name}" template? This cannot be undone.', { name: template.name }))) return;
+    setBusyId(template.id);
     setError(null);
-    const result = await writeEach(entry.rows.filter(mayWrite), (row) => deleteElementTemplate(row.id));
+    try { await deleteElementTemplate(template.id); } catch (e) { setError(settingsErrorMessage(e)); }
     setBusyId(null);
-    setError(writeProblem(result));
   };
 
   return (
@@ -60,20 +49,18 @@ export function ElementTemplateSettings() {
       <p className="text-[12px] text-muted-foreground -mt-2">
         {t('A saved Element shape, offered as a starting point from the “+” new-Element popup.')}
       </p>
-      <SpaceSettingsState loading={domainsLoading} error={domainsError ?? rowsError} empty={domains.length === 0} reach={reach} />
-      {domains.length > 0 && (
+      <SpaceSettingsState loading={settingsLoading} error={settingsError ?? rowsError} canEdit={canEdit} />
+      {!settingsLoading && !settingsError && (
         <SettingsIsland
           description={loading ? t('Loading…') : templates.length === 0 ? t('No templates yet') : templates.length === 1 ? t('1 template') : t('{n} templates', { n: templates.length })}
         >
-          {templates.map((entry) => {
-            const tpl = entry.template;
-            return (
+          {templates.map((tpl) => (
               <SettingRow
                 key={tpl.id}
                 label={tpl.name}
                 desc={[tpl.type, tpl.status ? t(statusLabel(tpl.status)) : null, tpl.priority ? t(PRIORITY_OPTIONS.find((p) => p.value === tpl.priority)?.label ?? tpl.priority) : null].filter(Boolean).join(' · ') || undefined}
               >
-                {entry.rows.some(mayWrite) && (
+                {canEdit && (
                   <DropdownMenu>
                     <DropdownMenuTrigger asChild>
                       <Button variant="ghost" size="icon-xs" aria-label={t('Actions for {name}', { name: tpl.name })} disabled={busyId === tpl.id}>
@@ -81,9 +68,9 @@ export function ElementTemplateSettings() {
                       </Button>
                     </DropdownMenuTrigger>
                     <MenuShell as="dropdown" align="end">
-                      <DropdownMenuItem onSelect={() => setEditing(entry)}>{t('Edit')}</DropdownMenuItem>
+                      <DropdownMenuItem onSelect={() => setEditing(tpl)}>{t('Edit')}</DropdownMenuItem>
                       <DropdownMenuItem
-                        onSelect={() => void handleDelete(entry)}
+                        onSelect={() => void handleDelete(tpl)}
                         className="text-[var(--status-danger)] focus:text-[var(--status-danger)]"
                       >
                         {t('Delete')}
@@ -92,8 +79,7 @@ export function ElementTemplateSettings() {
                   </DropdownMenu>
                 )}
               </SettingRow>
-            );
-          })}
+          ))}
           {canEdit && (
             <div className="flex h-10 items-center px-5">
               <ButtonAppearanceProvider appearance="inline">
@@ -107,14 +93,13 @@ export function ElementTemplateSettings() {
           {error && <div role="alert" className="px-5 py-2 text-[11px] text-destructive">{error}</div>}
         </SettingsIsland>
       )}
-      {editing && (
+      {editing && spaceId && (
         <TemplateDialog
-          domains={domains}
-          writable={writable}
-          rows={rows}
-          entry={editing === 'new' ? null : editing}
+          spaceId={spaceId}
+          settings={settings}
+          template={editing === 'new' ? null : editing}
           onClose={() => setEditing(null)}
-          onSaved={(problem) => { setEditing(null); setError(problem); }}
+          onSaved={() => { setEditing(null); setError(null); }}
         />
       )}
     </div>
@@ -144,23 +129,20 @@ function formOf(t: ElementTemplate | null): TemplateForm {
 }
 
 function TemplateDialog({
-  domains, writable, rows, entry, onClose, onSaved,
+  spaceId, settings, template, onClose, onSaved,
 }: {
-  domains: readonly Domain[];
-  writable: readonly Domain[];
-  rows: readonly ElementTemplate[];
-  entry: SpaceTemplate | null;
+  spaceId: string;
+  settings: SpaceSettings;
+  template: ElementTemplate | null;
   onClose: () => void;
-  /** Saved, in full or (with what to say) in part. */
-  onSaved: (problem: string | null) => void;
+  onSaved: () => void;
 }) {
   const { t } = useI18n();
-  const template = entry?.template ?? null;
   const [form, setForm] = useState<TemplateForm>(() => formOf(template));
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const types = useMemo(() => mergeTypes(domains, 'element'), [domains]);
-  const colors = useMemo(() => mergeLabelColors(domains.map((d) => d.label_colors ?? {})), [domains]);
+  const types = useMemo(() => spaceTypes(settings, 'element'), [settings]);
+  const colors = settings.label_colors;
   // The labels it already carries stay on offer, so they can be taken off.
   const labelOptions = useMemo(
     () => [...new Set([...Object.keys(colors), ...(template?.labels ?? [])])],
@@ -198,21 +180,14 @@ function TemplateDialog({
       description: form.description.trim() || null,
       estimated_hours,
     };
-    // Changed where it is stored, and added where the Space's other rows have
-    // none of this name, so the template is the same everywhere.
-    const name0 = (template?.name ?? name).trim().toLowerCase();
-    const targets = writable.flatMap((d): { domainId: string; row: ElementTemplate | null }[] => {
-      const mine = entry?.rows.filter((r) => r.domain_id === d.id) ?? [];
-      if (mine.length > 0) return mine.map((row) => ({ domainId: d.id, row }));
-      if (entry && rows.some((r) => r.domain_id === d.id && r.name.trim().toLowerCase() === name0)) return [];
-      return [{ domainId: d.id, row: null }];
-    });
-    const result = await writeEach(targets, ({ domainId, row }) =>
-      row ? updateElementTemplate(row.id, payload) : createElementTemplate({ domain_id: domainId, ...payload }));
-    const problem = writeProblem(result);
-    // Saved in part, the dialog would add a second copy on another try: it
-    // closes and the page says what was left.
-    if (problem && result.saved.length === 0) { setError(problem); setSaving(false); } else onSaved(problem);
+    try {
+      if (template) await updateElementTemplate(template.id, payload);
+      else await createElementTemplate({ activity_space_id: spaceId, ...payload });
+      onSaved();
+    } catch (e) {
+      setError(settingsErrorMessage(e));
+      setSaving(false);
+    }
   };
 
   return (

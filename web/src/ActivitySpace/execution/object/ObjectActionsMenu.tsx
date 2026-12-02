@@ -46,7 +46,7 @@ export function ObjectActionsMenu({
         name: `${object.name} (copy)`,
         description: object.description ?? null,
         color: object.color ?? null,
-        domain_id: object.domain_id ?? null,
+        activity_space_id: object.activity_space_id ?? null,
       });
       await onRefresh?.();
     } catch (e) {

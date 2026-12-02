@@ -5,12 +5,15 @@ import { normalizeExplorerData, type ExplorerData } from '@/Function/sync/explor
 import { getQueryClient } from '@/lib/queryClient';
 import { supabase } from '@/lib/supabase';
 import { useCurrentUserId } from '@/providers/authContext';
+import { useMySpaceIds } from '@/Function/space/mySpaces';
+import { objectInSpace } from '@/Function/space/objectInSpace';
 import type { ClaywareObject } from '@/types/database';
 import { useQuery } from '@tanstack/react-query';
+import { useMemo } from 'react';
 import { deleteObject } from './objectData';
 
 // Archive / restore an Object, and the reads that still reach an archived
-// one: the Domain's "Archived" list and the Object opened by id. Rules live
+// one: the Space's "Archived" list and the Object opened by id. Rules live
 // in Function/shared/objectArchive and in the database
 // (objects_archive_guard, archive_object / restore_object).
 
@@ -18,11 +21,11 @@ const ARCHIVE_REFUSED = 'Only an owner or admin can archive or restore this Obje
 const ARCHIVE_FAILED = 'The Object could not be archived. Try again.';
 const RESTORE_FAILED = 'The Object could not be restored. Try again.';
 
-export type ArchivedObject = Pick<ClaywareObject, 'id' | 'name' | 'color' | 'domain_id' | 'archived_at' | 'archived_by'>;
+export type ArchivedObject = Pick<ClaywareObject, 'id' | 'name' | 'color' | 'activity_space_id' | 'archived_at' | 'archived_by'>;
 
 function refreshAfterArchive(): void {
   const qc = getQueryClient();
-  // Every explorer cache (Domain lists, the Object opened by id) and the
+  // Every explorer cache (the lists, the Object opened by id) and the
   // reads that drop archived work.
   void qc.invalidateQueries({ queryKey: ['explorer'] });
   void qc.invalidateQueries({ queryKey: ['archived-objects'] });
@@ -51,26 +54,31 @@ export async function deleteArchivedObject(objectId: string): Promise<void> {
   refreshAfterArchive();
 }
 
-/** Archived Objects filed in any of the Domains, newest first. */
-async function fetchArchivedObjects(domainIds: readonly string[]): Promise<ArchivedObject[]> {
+/** Every archived Object the viewer can see, newest first. */
+async function fetchArchivedObjects(): Promise<ArchivedObject[]> {
   const { data, error } = await supabase
     .from('objects')
-    .select('id, name, color, domain_id, archived_at, archived_by')
-    .in('domain_id', [...domainIds])
+    .select('id, name, color, activity_space_id, archived_at, archived_by')
     .not('archived_at', 'is', null)
     .order('archived_at', { ascending: false });
   if (error) throw error;
   return (data ?? []) as ArchivedObject[];
 }
 
-export function useArchivedObjects(domainIds: readonly string[]) {
+const NO_ARCHIVED: ArchivedObject[] = [];
+
+/** The Space's archived Objects, and those the viewer was invited to. */
+export function useArchivedObjects(spaceId: string | null) {
   const userId = useCurrentUserId();
+  const mySpaceIds = useMySpaceIds();
   const query = useQuery({
-    queryKey: ['archived-objects', userId, ...domainIds],
-    queryFn: () => fetchArchivedObjects(domainIds),
-    enabled: Boolean(userId && domainIds.length),
+    queryKey: ['archived-objects', userId],
+    queryFn: fetchArchivedObjects,
+    enabled: Boolean(userId),
   });
-  return { objects: query.data ?? [], loading: query.isPending && Boolean(userId && domainIds.length) };
+  const all = query.data ?? NO_ARCHIVED;
+  const objects = useMemo(() => all.filter((o) => objectInSpace(o, spaceId, mySpaceIds)), [all, spaceId, mySpaceIds]);
+  return { objects, loading: query.isPending && Boolean(userId) };
 }
 
 /**

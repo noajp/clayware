@@ -46,7 +46,7 @@ export async function createElement(element: {
   /** Set = a Sub-element of that Element (pass the parent's object_id too). */
   parent_id?: string | null;
   description?: string | null;
-  type?: string | null;        // Domain-shared Element type (TASK / Feature / Fix / …)
+  type?: string | null;        // One of the Space's Element types (TASK / Feature / Fix / …)
   labels?: string[];           // 自由文字列ラベル。省略時は空配列
   // status / priority: omit for the column default, pass null to leave the
   // Element explicitly unset (an add row under "No status" / "No priority").
@@ -748,38 +748,23 @@ export async function restoreElement(deletionId: string): Promise<string> {
   return data as string;
 }
 
-// Move / multi-home targets: the sibling Objects of the primary Object's
-// Domain. Keyed by the primary Object (not the Element) so every Element in a
-// Domain shares one list, and kept short-lived — a whole Objects list per
-// visited Element is not worth persisting.
-// Where an Element can move / multi-home to: the sibling Objects in its
-// Object's Domain, or — for a personal Element, which has no Domain — the
-// Objects of the active Space only. Without that bound a personal Element
-// listed every Object the person can see in every Space they belong to.
+// Where an Element can move / multi-home to: the Objects of its Object's
+// Space, or — for a personal Element — those of the active Space. Keyed by
+// the primary Object (not the Element) so every Element in an Object shares
+// one list, and kept short-lived — a whole Objects list per visited Element
+// is not worth persisting.
 export async function fetchElementMoveTargets(primaryId: string | null, spaceId: string | null = null): Promise<{ id: string; name: string }[]> {
-  let domainId: string | null = null;
+  let of = spaceId;
   if (primaryId) {
-    const { data: primaryObj } = await supabase
-      .from('objects')
-      .select('domain_id')
-      .eq('id', primaryId)
-      .single();
-    domainId = (primaryObj?.domain_id as string | null) ?? null;
+    const { data: primaryObj } = await supabase.from('objects').select('activity_space_id').eq('id', primaryId).maybeSingle();
+    of = primaryObj?.activity_space_id ?? spaceId;
   }
+  if (!of) return [];
   // Archived Objects are not move / multi-home targets.
-  if (domainId) {
-    const { data: objs } = await onlyActiveObjects(supabase.from('objects').select('id, name, domain_id'))
-      .eq('domain_id', domainId)
-      .order('order_index');
-    return (objs ?? []).map((o) => ({ id: o.id as string, name: o.name as string }));
-  }
-  if (!spaceId) return [];
-  const { data: objs } = await onlyActiveObjects(
-    supabase.from('objects').select('id, name, domain_id, domain:domains!objects_domain_id_fkey!inner(activity_space_id)'),
-  )
-    .eq('domain.activity_space_id', spaceId)
+  const { data: objs } = await onlyActiveObjects(supabase.from('objects').select('id, name'))
+    .eq('activity_space_id', of)
     .order('order_index');
-  return (objs ?? []).map((o) => ({ id: o.id as string, name: o.name as string }));
+  return (objs ?? []).map((o) => ({ id: o.id, name: o.name }));
 }
 
 // Current memberships (primary + multi-homed) from the junction, falling

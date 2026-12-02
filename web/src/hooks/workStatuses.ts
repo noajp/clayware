@@ -83,14 +83,8 @@ export function useWorkStatusCounts(spaceId: string | null | undefined): Record<
     enabled: !!spaceId,
     staleTime: 30_000,
     queryFn: async () => {
-      // An Object belongs to the Space through its Domain.
-      const domains = await supabase.from('domains').select('id').eq('activity_space_id', spaceId!);
-      if (domains.error) throw domains.error;
-      const domainIds = (domains.data ?? []).map((d) => d.id);
       const [objects, strategies] = await Promise.all([
-        domainIds.length
-          ? supabase.from('objects').select('work_stage, work_status_id').in('domain_id', domainIds).is('archived_at', null)
-          : Promise.resolve({ data: [] as { work_stage: string; work_status_id: string | null }[], error: null }),
+        supabase.from('objects').select('work_stage, work_status_id').eq('activity_space_id', spaceId!).is('archived_at', null),
         supabase.from('strategies').select('work_stage, work_status_id').eq('activity_space_id', spaceId!),
       ]);
       if (objects.error) throw objects.error;
@@ -118,12 +112,8 @@ export function useElementStatusCounts(spaceId: string | null | undefined): Reco
     enabled: !!spaceId,
     staleTime: 30_000,
     queryFn: async () => {
-      // An Element belongs to the Space through its Object's Domain.
-      const domains = await supabase.from('domains').select('id').eq('activity_space_id', spaceId!);
-      if (domains.error) throw domains.error;
-      const domainIds = (domains.data ?? []).map((d) => d.id);
-      if (!domainIds.length) return {};
-      const objects = await supabase.from('objects').select('id').in('domain_id', domainIds).is('archived_at', null);
+      // An Element belongs to the Space through its Object.
+      const objects = await supabase.from('objects').select('id').eq('activity_space_id', spaceId!).is('archived_at', null);
       if (objects.error) throw objects.error;
       const objectIds = (objects.data ?? []).map((o) => o.id);
       const out: Record<string, number> = {};

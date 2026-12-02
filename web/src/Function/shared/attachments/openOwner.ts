@@ -8,8 +8,6 @@ export interface FileOwnerRef {
   folder_id?: string | null;
   /** For a file on an Element: the Object it is in. */
   element_object_id: string | null;
-  /** The Domain it sits in, so the Object opens under its own Domain. */
-  domain_id?: string | null;
 }
 
 /** Pure. Where a picked file result lands: the Files view with the file
@@ -36,9 +34,9 @@ export function openAttachmentOwner(f: FileOwnerRef): void {
   if (f.element_id && !f.element_object_id) openInApp('domain-elements', { elementId: f.element_id });
   else if (f.element_id) {
     requestElementDetail(f.element_id);
-    openInApp('objects', { objectId: f.element_object_id, objectDomainId: f.domain_id ?? undefined });
+    openInApp('objects', { objectId: f.element_object_id });
   }
-  else if (f.object_id) openInApp('objects', { objectId: f.object_id, objectDomainId: f.domain_id ?? undefined });
+  else if (f.object_id) openInApp('objects', { objectId: f.object_id });
   else if (f.strategy_id) openInApp('strategy', { strategyId: f.strategy_id });
   else if (f.folder_id) openInApp('files', { files: { folderId: f.folder_id } });
 }

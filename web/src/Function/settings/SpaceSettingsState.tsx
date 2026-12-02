@@ -1,15 +1,13 @@
 'use client';
 
 import { useI18n } from '@/Function/i18n/I18nProvider';
-import type { SettingsReach } from './useSpaceSettingDomains';
 
 /** What a page of Space settings says when there is nothing to show yet, or
- *  when the viewer may change only part of it. */
-export function SpaceSettingsState({ loading, error, empty, reach }: {
+ *  when the viewer may not change it. */
+export function SpaceSettingsState({ loading, error, canEdit }: {
   loading: boolean;
   error: Error | null;
-  empty: boolean;
-  reach: SettingsReach;
+  canEdit: boolean;
 }) {
   const { t } = useI18n();
   if (error) {
@@ -19,14 +17,7 @@ export function SpaceSettingsState({ loading, error, empty, reach }: {
       </p>
     );
   }
-  if (loading) return empty ? <p className="text-[13px] text-muted-foreground">{t('Loading…')}</p> : null;
-  if (empty) return <p className="text-[13px] text-muted-foreground">{t('There is nothing to set here until this Space has an Object.')}</p>;
-  if (reach === 'all') return null;
-  return (
-    <p className="text-[12px] text-muted-foreground">
-      {reach === 'none'
-        ? t('Only people who manage this Space’s Objects can change these.')
-        : t('Your changes reach the part of this Space you manage.')}
-    </p>
-  );
+  if (loading) return <p className="text-[13px] text-muted-foreground">{t('Loading…')}</p>;
+  if (canEdit) return null;
+  return <p className="text-[12px] text-muted-foreground">{t('Only owners of this Space can change these.')}</p>;
 }

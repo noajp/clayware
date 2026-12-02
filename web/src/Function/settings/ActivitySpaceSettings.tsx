@@ -358,7 +358,7 @@ export function ActivitySpaceSettings() {
 
       {showInvite && (
         <InviteUserDialog
-          spaceId={active.id}
+          to={{ scope: 'space', id: active.id }}
           existingMemberIds={new Set(members.map((m) => m.user_id))}
           pendingInviteeIds={new Set(invitees.map((i) => i.userId))}
           onClose={() => setShowInvite(false)}

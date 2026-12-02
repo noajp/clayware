@@ -14,7 +14,6 @@ const { calls, record, reset } = vi.hoisted(() => {
 });
 
 vi.mock('@/hooks/useSupabase', () => ({
-  createDomain: vi.fn(record('domain')),
   createObject: vi.fn(record('object')),
   createElement: vi.fn(record('element')),
 }));
@@ -33,7 +32,7 @@ describe('seedStarterSpace', () => {
   beforeEach(reset);
 
   it('writes the Vision before any Portfolio, and every Portfolio into it', async () => {
-    await seedStarterSpace('space-1', 'user-1', 'en');
+    await seedStarterSpace('space-1', 'en');
     const content = starterContent('en');
 
     const visions = calls.filter(([kind]) => kind === 'vision');
@@ -50,8 +49,18 @@ describe('seedStarterSpace', () => {
     for (const p of portfolios) expect(p.vision_id).toBe(vision.id);
   });
 
+  it('makes every Object in the Space itself', async () => {
+    await seedStarterSpace('space-1', 'en');
+    const objects = calls.filter(([kind]) => kind === 'object').map(([, o]) => o);
+    expect(objects.length).toBeGreaterThan(0);
+    for (const o of objects) {
+      expect(o.activity_space_id).toBe('space-1');
+      expect(o).not.toHaveProperty('domain_id');
+    }
+  });
+
   it('nests each Portfolio under its group, linked to the Objects it names', async () => {
-    await seedStarterSpace('space-1', 'user-1', 'en');
+    await seedStarterSpace('space-1', 'en');
     const content = starterContent('en');
     const objectIdByName = new Map(calls.filter(([k]) => k === 'object').map(([, o]) => [o.name, o.id]));
     const objectIdByKey = new Map(content.objects.map((o) => [o.key, objectIdByName.get(o.name)]));

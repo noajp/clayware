@@ -1,22 +1,20 @@
 'use client';
 
-import { useCallback } from 'react';
+import { useCallback, useMemo } from 'react';
 import { useQueries, type UseQueryResult } from '@tanstack/react-query';
 import { useActiveSpaceId } from '@/Function/space/activeSpaceStore';
-import { fetchExplorerData } from '@/Function/sync/explorerData';
 import type { ExplorerData } from '@/Function/sync/explorerPatch';
 import { readAllIn, readAllPages, rowId } from '@/hooks/readAllPages';
-import { useSustainmentDomains } from '@/hooks/useSustainmentDomains';
+import { useOwnSpaceExplorer } from '@/hooks/useSpaceExplorer';
 import { supabase } from '@/lib/supabase';
 import { useCurrentUserId } from '@/providers/authContext';
 import type { ClaywareObject, Element, ElementAssignee, ElementWithDetails, Worker } from '@/types/database';
-import { resolveWorkloadScope, selectWorkloadElements, workloadDomainIds, type WorkloadScope, type WorkloadSelection } from '@/Function/workload/workloadModel';
-import { setWorkloadDomainChoice, useWorkloadDomainChoice } from '@/Function/workload/workloadStore';
+import { selectWorkloadElements, type WorkloadScope } from '@/Function/workload/workloadModel';
 export type { WorkloadScope } from '@/Function/workload/workloadModel';
 
 
 /** An explicit Object detail scope is authorized by that Object's RLS. It
- * does not require its Domain to be visible and never reads sibling Objects.
+ * never reads sibling Objects.
  * The ExplorerData shape lets existing optimistic edits and deltas update it. */
 export async function fetchWorkloadObject(objectId: string, signal?: AbortSignal): Promise<ExplorerData> {
   const abort = signal ?? new AbortController().signal;
@@ -62,17 +60,16 @@ export async function fetchWorkloadObject(objectId: string, signal?: AbortSignal
 type WorkloadCombine = (results: UseQueryResult<ExplorerData, Error>[]) => { results: UseQueryResult<ExplorerData, Error>[]; elements: ElementWithDetails[] };
 const combines = new Map<string, WorkloadCombine>();
 
-/** Folds the explorer queries of one scope into its Elements. The same
+/** Folds the reads of one scope's Objects into its Elements. The same
  * function is handed back for the same scope, so useQueries keeps the result
  * — and the Elements their identity — until a query result changes. */
 function combineWorkload(scopeKey: string): WorkloadCombine {
   const cached = combines.get(scopeKey);
   if (cached) return cached;
-  const [domainIds, objectIds] = JSON.parse(scopeKey) as [string[], string[]];
+  const objectIds = JSON.parse(scopeKey) as string[];
   const combine: WorkloadCombine = (results) => ({
     results,
-    elements: selectWorkloadElements(results.flatMap((query, index) => query.data
-      ? [{ domainId: domainIds[index] ?? null, data: query.data }] : []), domainIds, objectIds),
+    elements: selectWorkloadElements(results.flatMap((query) => query.data ?? []), objectIds),
   });
   // A handful of scopes are open at a time; the cache only has to outlive a render.
   if (combines.size > 32) combines.clear();
@@ -80,48 +77,35 @@ function combineWorkload(scopeKey: string): WorkloadCombine {
   return combine;
 }
 
-/** Workload observes the same Domain explorer entries as Execution. Optimistic
- * edits and confirmed deltas therefore update both surfaces through one cache. */
+const NO_IDS: string[] = [];
+
+/** The load of the whole Space or, with a scope, of the Objects named. The
+ * Space's is read from the same cache Execution uses, so optimistic edits and
+ * confirmed deltas update both surfaces. */
 export function useWorkloadData(scopeOverride?: WorkloadScope) {
   const userId = useCurrentUserId();
   const spaceId = useActiveSpaceId();
   const contextKey = JSON.stringify([userId, spaceId]);
-  const domainQuery = useSustainmentDomains();
-  const domains = domainQuery.data;
-  // The standalone surface and its sidebar share one Domain choice per Space.
-  const selection: WorkloadSelection = { contextKey, domainIds: useWorkloadDomainChoice(contextKey) };
-  const accessibleIds = domains.map(domain => domain.id);
-  const { selectedDomainIds, domainIds, objectIds } = resolveWorkloadScope(selection, contextKey, accessibleIds, scopeOverride);
-  const setSelectedDomainIds = (update: (previous: string[]) => string[]) => {
-    const next = update(workloadDomainIds(selection, contextKey, accessibleIds));
-    // Every Domain chosen is "follow all", so a Domain created later joins.
-    setWorkloadDomainChoice(contextKey, next.length === accessibleIds.length && accessibleIds.every(id => next.includes(id)) ? null : next);
-  };
+  const space = useOwnSpaceExplorer();
+  const objectIds = scopeOverride ? scopeOverride.objectIds : NO_IDS;
   // useQueries hands back fresh arrays every render; `combine` re-runs only
   // when a query result or the scope changes, so the Elements keep their
   // identity and the chart and the rebalancing plan downstream recompute
   // only when the board does.
-  const scopeKey = JSON.stringify([domainIds, objectIds]);
-  const combine = combineWorkload(scopeKey);
-  const { results: explorers, elements } = useQueries({ combine, queries: [
-    ...domainIds.map(id => ({
-      queryKey: ['explorer', id],
-      queryFn: () => fetchExplorerData(id),
-      enabled: Boolean(userId),
-    })),
-    ...objectIds.map(id => ({
-      queryKey: ['explorer', 'object', id, userId],
-      queryFn: ({ signal }: { signal: AbortSignal }) => fetchWorkloadObject(id, signal),
-      enabled: Boolean(userId),
-    })),
-  ] });
-  // Exact guest Domain/Object tabs do not depend on the active Space's list.
-  const needsDomains = !scopeOverride;
-  const loading = (needsDomains && domainQuery.loading) || Boolean(userId && explorers.some(query => query.isPending));
-  const error = (needsDomains ? domainQuery.error : null) ?? explorers.find(query => query.error)?.error ?? null;
+  const combine = combineWorkload(JSON.stringify([...new Set(objectIds)]));
+  const { results: explorers, elements: ofObjects } = useQueries({ combine, queries: [...new Set(objectIds)].map(id => ({
+    queryKey: ['explorer', 'object', id, userId],
+    queryFn: ({ signal }: { signal: AbortSignal }) => fetchWorkloadObject(id, signal),
+    enabled: Boolean(userId),
+  })) });
+  const whole = !scopeOverride;
+  const ofSpace = useMemo(() => selectWorkloadElements([space.data], null), [space.data]);
+  const refetchSpace = space.refetch;
+  const loading = whole ? space.loading : Boolean(userId && explorers.some(query => query.isPending));
+  const error = (whole ? space.error : explorers.find(query => query.error)?.error) ?? null;
   const retry = useCallback(async () => {
-    await Promise.all([domainQuery.refetch(), ...explorers.map(query => query.refetch())]);
-  }, [domainQuery, explorers]);
+    await Promise.all([refetchSpace(), ...explorers.map(query => query.refetch())]);
+  }, [refetchSpace, explorers]);
 
-  return { contextKey, domains, selectedDomainIds, setSelectedDomainIds, elements, loading, error, retry };
+  return { contextKey, elements: whole ? ofSpace : ofObjects, loading, error, retry };
 }

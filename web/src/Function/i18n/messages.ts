@@ -19,7 +19,6 @@ import { PLAN_TRANSLATIONS } from './planMessages';
 type TranslationMap = Record<string, string>;
 
 const ja: TranslationMap = {
-  'Choose a Domain for this Object.': 'この Object を置く Domain を選んでください。',
   'Ask the agent': 'エージェントに頼む',
   'Write an update… @AI asks the agent': '近況を書く… @AI でエージェントに頼めます',
   '{failed} of {total} Elements could not be created.': '{total} 件中 {failed} 件の Element を作成できませんでした。',
@@ -79,7 +78,6 @@ const ja: TranslationMap = {
 };
 
 const ko: TranslationMap = {
-  'Choose a Domain for this Object.': '이 Object를 둘 Domain을 선택하세요.',
   'Ask the agent': '에이전트에게 요청',
   'Write an update… @AI asks the agent': '업데이트 쓰기… @AI로 에이전트에게 요청할 수 있습니다',
   '{failed} of {total} Elements could not be created.': 'Element {total}개 중 {failed}개를 만들지 못했습니다.',
@@ -158,7 +156,6 @@ const ko: TranslationMap = {
 };
 
 const fr: TranslationMap = {
-  'Choose a Domain for this Object.': 'Choisissez un Domain pour cet Object.',
   'Ask the agent': 'Demander à l’agent',
   'Write an update… @AI asks the agent': 'Écrire une mise à jour… @AI pour demander à l’agent',
   '{failed} of {total} Elements could not be created.': '{failed} Element(s) sur {total} n’ont pas pu être créés.',
@@ -238,7 +235,6 @@ const fr: TranslationMap = {
 };
 
 const es: TranslationMap = {
-  'Choose a Domain for this Object.': 'Elige un Domain para este Object.',
   'Ask the agent': 'Pedir al agente',
   'Write an update… @AI asks the agent': 'Escribe una actualización… @AI para pedírselo al agente',
   '{failed} of {total} Elements could not be created.': 'No se pudieron crear {failed} de {total} Elements.',
@@ -748,13 +744,7 @@ Object.assign(ja, {
   'Invitations': '招待',
   'No pending invitations.': '保留中の招待はありません。',
   'This person declined an invitation here in the last 7 days. You can invite them again after that.': 'この人は 7 日以内にここへの招待を辞退しています。その後なら再び招待できます。',
-  'Only owners or admins of both Domains can move this Object.': 'この Object を移動できるのは、移動元と移動先の両方の Domain のオーナーか admin だけです。',
-  'Only owners or admins of both this Object and the Domain can file it there.': 'この Object をその Domain に入れられるのは、Object とその Domain の両方のオーナーか admin だけです。',
-  'Only owners or admins of this Object or of the Domain can take it out of there.': 'この Object をその Domain から外せるのは、Object かその Domain のオーナーか admin だけです。',
   'Only an owner or admin can delete this Object.': 'この Object を削除できるのは、オーナーか admin だけです。',
-  'You need to be a member of this Object to move it.': 'この Object を移動するには、Object のメンバーである必要があります。',
-  'The Object was created but could not be filed under every chosen Domain, and it could not be removed. Delete it, or ask an owner or admin of those Domains to file it.': 'Object は作成しましたが、選んだすべての Domain には入れられず、取り消すこともできませんでした。Object を削除するか、その Domain のオーナーか admin に入れてもらってください。',
-  'The copy was not filed under {names}. Only owners or admins of those Domains can file it there.': 'コピーは {names} には入れていません。そこに入れられるのは、その Domain のオーナーか admin だけです。',
   'A Space needs at least one owner. Make someone else an owner first.': 'Space には少なくとも 1 人のオーナーが必要です。先に別の人をオーナーにしてください。',
   'The member could not be removed. Try again.': 'メンバーを外せませんでした。もう一度お試しください。',
 });
@@ -781,13 +771,7 @@ Object.assign(ko, {
   'Invitations': '초대',
   'No pending invitations.': '대기 중인 초대가 없습니다.',
   'This person declined an invitation here in the last 7 days. You can invite them again after that.': '이 사람은 최근 7일 안에 이곳의 초대를 거절했습니다. 그 이후에 다시 초대할 수 있습니다.',
-  'Only owners or admins of both Domains can move this Object.': '이 Object는 원래 Domain과 옮길 Domain 모두의 소유자나 admin만 옮길 수 있습니다.',
-  'Only owners or admins of both this Object and the Domain can file it there.': '이 Object를 그 Domain에 넣을 수 있는 사람은 Object와 그 Domain 모두의 소유자나 admin뿐입니다.',
-  'Only owners or admins of this Object or of the Domain can take it out of there.': '이 Object를 그 Domain에서 뺄 수 있는 사람은 Object나 그 Domain의 소유자나 admin뿐입니다.',
   'Only an owner or admin can delete this Object.': '이 Object를 삭제할 수 있는 사람은 소유자나 admin뿐입니다.',
-  'You need to be a member of this Object to move it.': '이 Object를 옮기려면 Object의 멤버여야 합니다.',
-  'The Object was created but could not be filed under every chosen Domain, and it could not be removed. Delete it, or ask an owner or admin of those Domains to file it.': 'Object는 만들었지만 선택한 모든 Domain에 넣지 못했고, 되돌리지도 못했습니다. Object를 삭제하거나 그 Domain의 소유자나 admin에게 넣어 달라고 요청하세요.',
-  'The copy was not filed under {names}. Only owners or admins of those Domains can file it there.': '복사본은 {names}에 넣지 않았습니다. 그곳에 넣을 수 있는 사람은 그 Domain의 소유자나 admin뿐입니다.',
   'A Space needs at least one owner. Make someone else an owner first.': 'Space에는 소유자가 최소 1명 필요합니다. 먼저 다른 사람을 소유자로 지정하세요.',
   'The member could not be removed. Try again.': '멤버를 제외하지 못했습니다. 다시 시도하세요.',
 });
@@ -814,13 +798,7 @@ Object.assign(fr, {
   'Invitations': 'Invitations',
   'No pending invitations.': 'Aucune invitation en attente.',
   'This person declined an invitation here in the last 7 days. You can invite them again after that.': 'Cette personne a refusé une invitation ici au cours des 7 derniers jours. Vous pourrez la réinviter ensuite.',
-  'Only owners or admins of both Domains can move this Object.': 'Seuls les propriétaires ou admins des deux Domains peuvent déplacer cet Object.',
-  'Only owners or admins of both this Object and the Domain can file it there.': 'Seuls les propriétaires ou admins de cet Object et de ce Domain peuvent l’y classer.',
-  'Only owners or admins of this Object or of the Domain can take it out of there.': 'Seuls les propriétaires ou admins de cet Object ou de ce Domain peuvent l’en retirer.',
   'Only an owner or admin can delete this Object.': 'Seul un propriétaire ou un admin peut supprimer cet Object.',
-  'You need to be a member of this Object to move it.': 'Vous devez être membre de cet Object pour le déplacer.',
-  'The Object was created but could not be filed under every chosen Domain, and it could not be removed. Delete it, or ask an owner or admin of those Domains to file it.': 'L’Object a été créé mais n’a pas pu être classé dans tous les Domains choisis, ni être retiré. Supprimez-le, ou demandez à un propriétaire ou admin de ces Domains de l’y classer.',
-  'The copy was not filed under {names}. Only owners or admins of those Domains can file it there.': 'La copie n’a pas été classée dans {names}. Seuls les propriétaires ou admins de ces Domains peuvent l’y classer.',
   'A Space needs at least one owner. Make someone else an owner first.': "Un Space doit avoir au moins un propriétaire. Désignez d'abord quelqu'un d'autre comme propriétaire.",
   'The member could not be removed. Try again.': "Le membre n'a pas pu être retiré. Réessayez.",
 });
@@ -847,13 +825,7 @@ Object.assign(es, {
   'Invitations': 'Invitaciones',
   'No pending invitations.': 'No hay invitaciones pendientes.',
   'This person declined an invitation here in the last 7 days. You can invite them again after that.': 'Esta persona rechazó una invitación aquí en los últimos 7 días. Podrás invitarla de nuevo después.',
-  'Only owners or admins of both Domains can move this Object.': 'Solo los propietarios o admins de ambos Domains pueden mover este Object.',
-  'Only owners or admins of both this Object and the Domain can file it there.': 'Solo los propietarios o admins de este Object y de ese Domain pueden archivarlo allí.',
-  'Only owners or admins of this Object or of the Domain can take it out of there.': 'Solo los propietarios o admins de este Object o de ese Domain pueden sacarlo de allí.',
   'Only an owner or admin can delete this Object.': 'Solo un propietario o un admin puede eliminar este Object.',
-  'You need to be a member of this Object to move it.': 'Debes ser miembro de este Object para moverlo.',
-  'The Object was created but could not be filed under every chosen Domain, and it could not be removed. Delete it, or ask an owner or admin of those Domains to file it.': 'El Object se creó, pero no se pudo archivar en todos los Domains elegidos ni eliminar. Elimínalo o pide a un propietario o admin de esos Domains que lo archive allí.',
-  'The copy was not filed under {names}. Only owners or admins of those Domains can file it there.': 'La copia no se archivó en {names}. Solo los propietarios o admins de esos Domains pueden archivarla allí.',
   'A Space needs at least one owner. Make someone else an owner first.': 'Un Space necesita al menos un propietario. Primero haz propietaria a otra persona.',
   'The member could not be removed. Try again.': 'No se pudo quitar al miembro. Inténtalo de nuevo.',
 });

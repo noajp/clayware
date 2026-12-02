@@ -33,7 +33,7 @@ const EMPTY: DecisionLabData = {
 
 
 /** Only the authenticated browser client is used. RLS decides visibility;
- * explicit Domain/Space membership decides which visible rows belong to this
+ * explicit Space membership decides which visible rows belong to this
  * forecast. In particular, a visible dependency in another Space is kept as an
  * opaque edge endpoint, never hydrated into this Space's workload. */
 export async function fetchDecisionLabData(
@@ -41,12 +41,8 @@ export async function fetchDecisionLabData(
   spaceId: string,
   signal: AbortSignal = new AbortController().signal,
 ): Promise<DecisionLabData> {
-  const [{ data: initiative, error: initiativeError }, domains] = await Promise.all([
-    supabase.from('strategies').select('*').eq('id', initiativeId).abortSignal(signal).single<Strategy>(),
-    readAllPages<{ id: string }>('Space Domains', (from, to) => supabase
-      .from('domains').select('id', { count: 'exact' }).eq('activity_space_id', spaceId)
-      .order('id').range(from, to).abortSignal(signal), rowId),
-  ]);
+  const { data: initiative, error: initiativeError } = await supabase
+    .from('strategies').select('*').eq('id', initiativeId).abortSignal(signal).single<Strategy>();
   if (initiativeError) throw new Error(`Unable to read Portfolio: ${initiativeError.message}`);
   if (!initiative) throw new Error('This Portfolio is no longer visible.');
 
@@ -67,33 +63,18 @@ export async function fetchDecisionLabData(
     for (const id of frontier) initiativeIds.add(id);
   }
 
-  const domainIds = domains.map((row) => row.id);
-  const [initiativeLinks, objectLinks, directObjects, spaceMembers, domainMembers] = await Promise.all([
+  const [initiativeLinks, objects, spaceMembers] = await Promise.all([
     readAllIn<StrategyObject>('Portfolio Objects', [...initiativeIds], (chunk, from, to) => supabase
       .from('strategy_objects').select('*', { count: 'exact' }).in('strategy_id', chunk)
       .order('id').range(from, to).abortSignal(signal), rowId),
-    readAllIn<{ object_id: string; domain_id: string }>('Object Domains', domainIds, (chunk, from, to) => supabase
-      .from('object_domains').select('object_id, domain_id', { count: 'exact' }).in('domain_id', chunk)
-      .order('object_id').order('domain_id').range(from, to).abortSignal(signal),
-    (row) => `${row.object_id}:${row.domain_id}`),
-    readAllIn<ClaywareObject>('Space Objects', domainIds, (chunk, from, to) => onlyActiveObjects(supabase
-      .from('objects').select('*', { count: 'exact' }).in('domain_id', chunk))
+    readAllPages<ClaywareObject>('Space Objects', (from, to) => onlyActiveObjects(supabase
+      .from('objects').select('*', { count: 'exact' }).eq('activity_space_id', spaceId))
       .order('id').range(from, to).abortSignal(signal), rowId),
     readAllPages<{ user_id: string }>('Space members', (from, to) => supabase
       .from('activity_space_members').select('user_id', { count: 'exact' }).eq('activity_space_id', spaceId)
       .order('user_id').range(from, to).abortSignal(signal), (row) => row.user_id),
-    readAllIn<{ user_id: string; domain_id: string }>('Domain members', domainIds, (chunk, from, to) => supabase
-      .from('domain_members').select('user_id, domain_id', { count: 'exact' }).in('domain_id', chunk)
-      .order('domain_id').order('user_id').range(from, to).abortSignal(signal),
-    (row) => `${row.domain_id}:${row.user_id}`),
   ]);
 
-  const directObjectIds = new Set(directObjects.map((row) => row.id));
-  const linkedObjects = await readAllIn<ClaywareObject>('Linked Space Objects',
-    objectLinks.map((row) => row.object_id).filter((id) => !directObjectIds.has(id)), (chunk, from, to) => onlyActiveObjects(supabase
-      .from('objects').select('*', { count: 'exact' }).in('id', chunk))
-      .order('id').range(from, to).abortSignal(signal), rowId);
-  const objects = uniqueById([...directObjects, ...linkedObjects]);
   const objectIds = objects.map((row) => row.id);
   const objectSet = new Set(objectIds);
   const scopeObjectIds = new Set(initiativeLinks.map((row) => row.object_id).filter((id) => objectSet.has(id)));
@@ -101,6 +82,10 @@ export async function fetchDecisionLabData(
     throw new Error('This Portfolio has no visible Objects in the current Space. Switch to its Space to forecast.');
   }
 
+  // Guests of its Objects work in the Space too.
+  const objectMembers = await readAllIn<{ id: string; user_id: string }>('Object members', objectIds, (chunk, from, to) => supabase
+    .from('object_members').select('id, user_id', { count: 'exact' }).in('object_id', chunk)
+    .order('id').range(from, to).abortSignal(signal), rowId);
   const [elementHomes, directElements, memberWorkers, objectWorkers] = await Promise.all([
     readAllIn<ElementObject>('Element Objects', objectIds, (chunk, from, to) => supabase
       .from('element_objects').select('*', { count: 'exact' }).in('object_id', chunk)
@@ -108,7 +93,7 @@ export async function fetchDecisionLabData(
     readAllIn<Element>('Space Elements', objectIds, (chunk, from, to) => supabase
       .from('elements').select('*', { count: 'exact' }).in('object_id', chunk)
       .order('id').range(from, to).abortSignal(signal), rowId),
-    readAllIn<Worker>('Space Workers', [...spaceMembers, ...domainMembers].map((row) => row.user_id), (chunk, from, to) => supabase
+    readAllIn<Worker>('Space Workers', [...new Set([...spaceMembers, ...objectMembers].map((row) => row.user_id))], (chunk, from, to) => supabase
       .from('workers').select('*', { count: 'exact' }).in('user_id', chunk)
       .order('id').range(from, to).abortSignal(signal), rowId),
     readAllIn<Worker>('Object Workers', objectIds, (chunk, from, to) => supabase

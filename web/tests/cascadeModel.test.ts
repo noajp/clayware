@@ -11,7 +11,7 @@ import {
 
 const node = (id: string, parentIds: string[] = []): CascadeNode => ({ id, parentIds });
 
-const objectRef = (id: string): CascadeObjectRef => ({ id, name: `Object ${id}`, icon: null, color: null, domain_id: 'dom-1' });
+const objectRef = (id: string): CascadeObjectRef => ({ id, name: `Object ${id}`, icon: null, color: null });
 const objectsById = (ids: string[]) => new Map(ids.map((id) => [id, objectRef(id)] as const));
 
 describe('cascadeLevels', () => {

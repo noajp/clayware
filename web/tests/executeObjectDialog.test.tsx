@@ -33,7 +33,7 @@ const el = (id: string, over: Partial<ManifestElementRow> = {}): ManifestElement
 function target(over: Partial<ObjectExecuteTarget> = {}): ObjectExecuteTarget {
   return {
     id: 'obj-1', name: 'Launch object', icon: null, color: null,
-    prefixLabel: 'PH1', domainName: 'Sales',
+    prefixLabel: 'PH1',
     manifest: {
       elements: [
         el('done-1', { status: 'done', title: 'Already finished' }),
@@ -61,12 +61,11 @@ function renderDialog(tgt: ObjectExecuteTarget) {
 }
 
 describe('ExecutePlanDialog — the Object manifest', () => {
-  it('renders the header (icon name, prefix, Domain) and every row with its disposition, startable first', () => {
+  it('renders the header (icon name, prefix) and every row with its disposition, startable first', () => {
     renderDialog(target());
     // The name stands in the dialog's description and in the body's header row.
     expect(screen.getAllByText('Launch object')).toHaveLength(2);
     expect(screen.getByText('PH1')).toBeTruthy();
-    expect(screen.getByText('Sales')).toBeTruthy();
 
     const titles = screen.getAllByText(/Write the notes|Draft the post|Ship it|Decide the price|Already finished/)
       .map((n) => n.textContent)
