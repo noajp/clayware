@@ -149,7 +149,6 @@ const SURFACE_MESSAGES: Record<string, Row> = {
   'New Portfolio': ['新しい Portfolio', '새 Portfolio', 'Nouveau Portfolio', 'Nuevo Portfolio'],
   'Add existing Portfolio': ['既存の Portfolio を追加', '기존 Portfolio 추가', 'Ajouter un Portfolio existant', 'Añadir un Portfolio existente'],
   'Portfolio name': ['Portfolio の名前', 'Portfolio 이름', 'Nom du Portfolio', 'Nombre del Portfolio'],
-  'Add Domain': ['Domain を追加', 'Domain 추가', 'Ajouter un Domain', 'Añadir un Domain'],
   'Display': ['表示', '표시', 'Affichage', 'Visualización'],
   'Hide section': ['セクションを隠す', '섹션 숨기기', 'Masquer la section', 'Ocultar sección'],
   '{name} actions': ['{name} の操作', '{name} 작업', 'Actions : {name}', 'Acciones de {name}'],

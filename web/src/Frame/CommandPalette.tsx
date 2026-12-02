@@ -54,12 +54,20 @@ interface CommandPaletteProps {
 // Action-phrased labels here are intentionally distinct from the sidebar
 // labels; only the `view` target is shared, and it's typed against ViewId
 // so a typo'd destination is a compile error.
-const NAV_COMMANDS = [
+interface NavCommand {
+  id: string;
+  label: string;
+  icon: React.ComponentType<{ size?: number }>;
+  view: ViewId;
+  /** What the screen must let go of to be the list it names. */
+  nav?: Partial<NavigationState>;
+}
+const NAV_COMMANDS: NavCommand[] = [
   { id: 'my-elements',  label: 'My Elements',        icon: ListTodo, view: 'my-elements' },
   { id: 'calendar', label: 'Open Calendar', icon: MODE_META.calendar.icon, view: 'calendar' },
   { id: 'inbox',        label: 'Open Inbox',         icon: Inbox,    view: 'inbox' },
   { id: 'vision',       label: 'Visions',            icon: NavStrategyModeIcon, view: 'vision' },
-  { id: 'portfolios',   label: 'Portfolios',         icon: NavStrategyIcon, view: 'strategy' },
+  { id: 'portfolios',   label: 'Portfolios',         icon: NavStrategyIcon, view: 'strategy', nav: { strategyId: null } },
   { id: 'objects',     label: 'Objects',            icon: ObjectIcon, view: 'objects' },
   { id: 'domain-elements',      label: 'Elements',   icon: ListTodo, view: 'domain-elements' },
   { id: 'domains',      label: 'Domains',            icon: DomainIcon, view: 'domains' },
@@ -67,7 +75,7 @@ const NAV_COMMANDS = [
     id: mode, label: `Open ${MODE_META[mode].label}`, icon: MODE_META[mode].icon, view: MODE_META[mode].defaultView,
   })),
   { id: 'settings',     label: 'Settings',           icon: Settings, view: 'settings' },
-] satisfies { id: string; label: string; icon: React.ComponentType<{ size?: number }>; view: ViewId }[];
+];
 
 function kindIcon(kind: SearchResult['kind']): React.ComponentType<{ size?: number }> {
   switch (kind) {
@@ -385,7 +393,7 @@ export function CommandPalette({ returnTo, onNavigate, onViewChange, onOpenItem,
             <CommandItem
               key={c.id}
               value={`nav-${c.label}-${t(c.label)}`}
-              onSelect={() => handleNav(c.view)}
+              onSelect={() => handleNav(c.view, c.nav)}
             >
               <c.icon />
               <span>{t(c.label)}</span>

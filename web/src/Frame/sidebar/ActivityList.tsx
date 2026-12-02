@@ -17,6 +17,7 @@ import { deleteVision, updateVision, useMyVisionRoles, useVisions } from '@/hook
 import { useStrategiesInSpace } from '@/hooks/strategyData';
 import { useObjects } from '@/hooks/useSupabase';
 import { useActiveSpaceId } from '@/Function/space/activeSpaceStore';
+import { portfolioOfObject } from '@/ActivitySpace/strategy/initiative/initiativeTree';
 import type { ClaywareObjectWithChildren, StrategyWithObjects, Vision } from '@/types/database';
 import {
   activityTree, litRow, objectInSpace, objectRowKey, portfolioRowKey, rowsOf, visionRowKey,
@@ -63,14 +64,20 @@ export function ActivityList({ open, domainIds, onOpenVision, onOpenPortfolio, o
   const roles = useMyVisionRoles();
   // Portfolios come from the last visit's cache before the Visions do: until
   // both are here the tree would draw one and rearrange itself.
-  const ready = !visionsLoading && !portfoliosLoading && !visionsError && !portfoliosError;
+  const failed = !!visionsError || (!!portfoliosError && portfolios.length === 0);
+  const ready = !visionsLoading && !portfoliosLoading && !failed;
   const tree = useMemo(() => activityTree(ready ? visions : [], ready ? portfolios : [], ready ? explorer.objects : [],
     (o) => objectInSpace(o, spaceId, domainIds)),
     [ready, visions, portfolios, explorer.objects, spaceId, domainIds]);
 
   const [folds, setFolds] = useState<Record<string, boolean>>(() => (typeof window === 'undefined' ? {} : readFolds()));
   const [picked, setPicked] = useState<string | null>(null);
-  const lit = useMemo(() => litRow(rowsOf(tree, open), open, picked), [tree, open, picked]);
+  const lit = useMemo(() => {
+    // Opened from nowhere in the tree, an Object lights under the Portfolio its page names.
+    const from = open?.kind === 'object'
+      ? { ...open, portfolioId: portfolioOfObject(portfolios, open.id, open.portfolioId)?.id ?? null } : open;
+    return litRow(rowsOf(tree, from), from, picked);
+  }, [tree, open, portfolios, picked]);
 
   // The way to the open row is unfolded when it changes; folding it again
   // after that sticks.
@@ -146,7 +153,7 @@ export function ActivityList({ open, domainIds, onOpenVision, onOpenPortfolio, o
           );
         })}
         {tree.loose.map((b) => portfolioRow(b, 1))}
-        {(visionsError || portfoliosError) && (
+        {failed && (
           <p role="alert" className="px-2 py-1 text-[12px] text-[var(--status-danger)]">{t('Could not load. Reload the page to try again.')}</p>
         )}
         {ready && visions.length === 0 && (

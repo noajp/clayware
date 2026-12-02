@@ -99,7 +99,7 @@ export function rowsOf<V extends { id: string }, P extends TreePortfolio, O exte
 
 /** The one row that lights for the open screen: the row it was opened from
  *  while that still names it and its Portfolio, else the first under that
- *  Portfolio, else the first there is — as the Object's own path names it. */
+ *  Portfolio, else the first there is. */
 export function litRow(rows: readonly TreeRowRef[], open: OpenItem, picked: string | null): TreeRowRef | null {
   const from = open?.kind === 'object' && open.portfolioId ? rows.filter((r) => r.portfolioId === open.portfolioId) : [];
   const among = from.length ? from : rows;
