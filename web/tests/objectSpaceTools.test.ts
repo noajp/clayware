@@ -151,28 +151,19 @@ describe('linkObjectToInitiative', () => {
 
 describe('setLabelColor', () => {
   const paint = (db: unknown, input: Row, under: Row = { entry: 'external' }) => runCatalogTool(db, 'setLabelColor', { label: '急ぎ', color: 'red', ...input }, actor, under);
-  it('writes the Space’s rows, or the Domain still sent', async () => {
-    const space = fakeDb({ domains: { id: DOMAIN } });
-    expect(await paint(space.db, { spaceId: A })).toMatchObject({ ok: true, data: { spaceId: A, saved: 1, total: 1 } });
-    expect(space.rpcs).toEqual([{ fn: 'merge_domain_label_colors', args: { p_domain_id: DOMAIN, p_set: { 急ぎ: 'red' }, p_remove: [] } }]);
-    const one = fakeDb({});
-    expect(await paint(one.db, { domainId: DOMAIN })).toMatchObject({ ok: true, data: { domainId: DOMAIN } });
+  it('changes the Space’s setting, adding to its colours', async () => {
+    const { db, rpcs } = fakeDb({});
+    expect(await paint(db, { spaceId: A })).toMatchObject({ ok: true, data: { spaceId: A, label: '急ぎ', color: 'red' } });
+    expect(rpcs).toEqual([{ fn: 'merge_space_setting', args: { p_space_id: A, p_key: 'label_colors', p_set: { 急ぎ: 'red' }, p_remove: [] } }]);
+    expect((await paint(db, {})).ok).toBe(false);
+    expect(rpcs).toHaveLength(1);
   });
-  it('says how many were written when it is not all of them', async () => {
-    const { db, rpcs } = fakeDb({ domains: { id: DOMAIN } });
-    const two = { ...db, from: () => ({ select: () => ({ eq: async () => ({ data: [{ id: DOMAIN }, { id: B }], error: null }) }) }) };
-    const answered = { ...two, rpc: async (fn: string, args: Row) => {
-      rpcs.push({ fn, args });
-      return args.p_domain_id === B ? { data: null, error: { code: 'P0002', message: 'not found' } } : { data: {}, error: null };
-    } };
-    expect(await paint(answered, { spaceId: A })).toMatchObject({ ok: true, data: { saved: 1, total: 2, note: expect.stringContaining('2 か所のうち 1 か所') } });
-    const broken = { ...two, rpc: async () => ({ data: null, error: { code: '57014', message: 'timeout' } }) };
-    expect(await paint(broken, { spaceId: A })).toMatchObject({ ok: false, error: expect.stringContaining('timeout') });
-  });
-  it('says when nothing was written', async () => {
-    expect((await paint(fakeDb({}).db, { spaceId: A })).ok).toBe(false);
-    expect((await paint(fakeDb({}).db, {})).ok).toBe(false);
-    expect((await paint(fakeDb({ domains: { id: DOMAIN } }, { rpcError: { code: 'P0002', message: 'not found' } }).db, { spaceId: A })).ok).toBe(false);
+  it('refuses who may not change the settings, and passes any other failure on', async () => {
+    const answer = await paint(fakeDb({}, { rpcError: { code: '42501', message: 'Only an owner' } }).db, { spaceId: A });
+    expect(answer).toMatchObject({ ok: false, refused: true, error: expect.stringContaining('権限がありません') });
+    expect(toResponse(answer, 200).status).toBe(403);
+    expect(await paint(fakeDb({}, { rpcError: { code: '57014', message: 'timeout' } }).db, { spaceId: A }))
+      .toMatchObject({ ok: false, error: expect.stringContaining('timeout') });
   });
 });
 
@@ -200,7 +191,7 @@ describe('what a caller is offered', () => {
     expect(JSON.stringify(openApiDocument('https://api.example'))).not.toMatch(/domain/i);
   });
   it('still takes what callers send, and only there', () => {
-    for (const name of ['listObjects', 'listElements', 'findByText', 'getProgress', 'getRecentActivity', 'listWorkers', 'createObject', 'setLabelColor']) {
+    for (const name of ['listObjects', 'listElements', 'findByText', 'getProgress', 'getRecentActivity', 'listWorkers', 'createObject']) {
       expect(acceptedSchema(name, catalogTool(name).input_schema).properties, name).toHaveProperty('domainId');
     }
     expect(acceptedSchema('createInitiative', catalogTool('createInitiative').input_schema).properties).toHaveProperty('domainIds');

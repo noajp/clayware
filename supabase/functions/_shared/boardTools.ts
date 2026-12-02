@@ -1417,11 +1417,9 @@ export async function runBoardTool(
       }
 
       case "setLabelColor": {
-        const domainId = input.domainId ? String(input.domainId) : "";
         const label = String(input.label ?? "").trim();
         const color = String(input.color ?? "");
-        if (domainId && !UUID_RE.test(domainId)) return { ok: false, error: "domainId must be a UUID" };
-        if (!domainId && !spaceId) return { ok: false, error: "spaceId is required" };
+        if (!spaceId) return { ok: false, error: "spaceId is required" };
         if (!label) return { ok: false, error: "label is required" };
         if (!(PALETTE_KEYS as readonly string[]).includes(color)) {
           return { ok: false, error: `color must be one of ${PALETTE_KEYS.join(" / ")}` };
@@ -1430,40 +1428,12 @@ export async function runBoardTool(
         // here and one made in the app at the same time both land. It only
         // sets: a key removed from label_colors is a label removed from
         // Settings' catalogue, so clearing a colour is left to Settings.
-        const paint = (id: string) => supabase.rpc("merge_domain_label_colors", {
-          p_domain_id: id,
-          p_set: { [label]: color },
-          p_remove: [],
+        const { data, error } = await supabase.rpc("merge_space_setting", {
+          p_space_id: spaceId, p_key: "label_colors", p_set: { [label]: color }, p_remove: [],
         });
-        if (domainId) {
-          const { data, error } = await paint(domainId);
-          if (error) throw error;
-          return { ok: true, data: { domainId, label, color, labelColors: data ?? {} }, meta: { rows: 1 } };
-        }
-        // The Space's colours are kept on its Domain rows: each one the caller
-        // may change is written, as Settings does.
-        const { data: rows, error } = await supabase.from("domains").select("id").eq("activity_space_id", spaceId!);
+        if (error?.code === "42501") return { ok: false, refused: true, error: "この Space のラベルの色を変える権限がありません" };
         if (error) throw error;
-        const written = await Promise.all(((rows ?? []) as { id: string }[]).map((r) => paint(r.id)));
-        const saved = written.filter((w) => !w.error).length;
-        // A row the caller may not change answers "not found" (P0002); any
-        // other failure is one, and is not passed over as a refusal.
-        const failure = written.map((w) => w.error).find((e) => e && e.code !== "P0002" && e.code !== "42501");
-        if (failure) throw failure;
-        if (!saved) {
-          return written.length
-            ? { ok: false, refused: true, error: "この Space のラベルの色を変える権限がありません" }
-            : { ok: false, error: "この Space には、ラベルの色を決める設定がまだありません" };
-        }
-        const total = written.length;
-        return {
-          ok: true,
-          data: {
-            spaceId, label, color, saved, total,
-            ...(saved < total ? { note: `${total} か所のうち ${saved} か所だけ変えられました。残りは変える権限がなく、そこにある Object では前の色のままです` } : {}),
-          },
-          meta: { rows: 1 },
-        };
+        return { ok: true, data: { spaceId, label, color, labelColors: data ?? {} }, meta: { rows: 1 } };
       }
 
       case "bulkDeleteElements": {

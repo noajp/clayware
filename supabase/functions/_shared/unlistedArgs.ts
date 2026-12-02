@@ -14,7 +14,6 @@ const UNLISTED: Record<string, Record<string, unknown>> = {
   getRecentActivity: DOMAIN_ID,
   listWorkers: DOMAIN_ID,
   createObject: DOMAIN_ID,
-  setLabelColor: DOMAIN_ID,
   createInitiative: { domainIds: { type: "array", items: { type: "string" } } },
 };
 
