@@ -52,8 +52,8 @@ const ja: StarterContent = {
       description: 'Clayware が組織の活動をどう捉えるかを知る。',
       elements: [
         { title: 'Clay に仕事を頼む', description: 'レールの一番上の Clay を押すと、どの画面からでも Agent のチャットが開きます。Clay が計画を立てて作業を進め、判断と承認が要るところだけを人に回します。' },
-        { title: 'Strategy・Execution・Sustainment の 3 分類を知る', description: 'Strategy は「何を達成し、どう勝つか」、Execution は「実際の行動」で、この二つが仕事を管理する単位です。Sustainment は経理・CRM など会社ごとに作る業務アプリで、レールの区切り線の下に並びます。' },
-        { title: 'Domain → Object → Element の階層を理解する', description: 'Domain は活動の場、Object は Element をまとめる持ち場（プロジェクトに近い）、Element は行動の最小単位です。いま見ているこの行が Element です。' },
+        { title: 'Clay・Activity・Sustainment を知る', description: 'Space の中には三つがあります。Clay には言葉で仕事を頼みます。Activity は、達成したいことから実行までの仕事です。Sustainment は経理・CRM など会社ごとに作る業務アプリで、レールの Activity の下に並びます。' },
+        { title: 'Vision → Portfolio → Object → Element の階層を理解する', description: 'Vision は Space の目指す姿、Portfolio はそれを勝ち取る筋道、Object は Element をまとめる持ち場（プロジェクトに近い）、Element は実行の単位です。いま見ているこの行が Element です。' },
         { title: 'この Element を完了にしてみる', description: 'ステータスを変更すると、Object の進捗に反映されます。' },
         { title: '⌘K でコマンドパレットを開く', description: '検索と画面の移動は ⌘K からまとめて行えます。' },
       ],
@@ -71,19 +71,19 @@ const ja: StarterContent = {
     },
     {
       key: 'execution',
-      name: 'Execution を試す',
+      name: 'Object と Element を試す',
       description: '日々の行動を Element にする。',
       elements: [
-        { title: '自分たちの Domain を作る', description: '会社、部署、プロジェクト群など、活動の場ごとに Domain を作ります。' },
-        { title: 'Object を作り、Element を追加する', description: 'Object は Domain の直下に置きます。入れ子にはできませんが、複数の Domain で共有できます。' },
-        { title: 'Element に担当・期限・優先度を設定する', description: '担当・期限・進捗・依存は Execution 側で扱います。' },
+        { title: '自分たちの Domain を作る', description: '会社、部署、プロジェクト群など、Object を置く場所ごとに Domain を作ります。' },
+        { title: 'Object を作り、Element を追加する', description: 'Object は Domain に置き、Portfolio に結びつけます。入れ子にはできませんが、複数の Portfolio に入れられます。' },
+        { title: 'Element に担当・期限・優先度を設定する', description: '担当・期限・進捗・依存は Object と Element で扱います。' },
         { title: 'Property を定義する', description: 'Object ごとに独自の項目（Property）を定義し、Element に値を持たせられます。' },
         { title: '表示を切り替える', description: '同じ Element を、リスト以外の表示でも見られます。' },
       ],
     },
     {
       key: 'strategy',
-      name: 'Strategy と結びつける',
+      name: 'Portfolio と結びつける',
       description: '意図と行動を行き来できるようにする。',
       elements: [
         { title: 'Vision を書く', description: 'Vision に Space が目指す姿を書き、その下に、それを勝ち取る筋道を Portfolio として置きます。Portfolio は入れ子にできます。' },
@@ -106,14 +106,14 @@ const ja: StarterContent = {
   ],
   vision: {
     name: 'アプリの使い方をマスターする',
-    description: 'チームの全員が、意図（Strategy）と行動（Execution）を Clayware の上で行き来できる。',
+    description: 'チームの全員が、目的（Portfolio）と実行（Element）を Clayware の上で行き来できる。',
   },
   portfolios: [
     {
       name: '基本を身につける',
       description: '考え方を理解し、Space を使える状態にする。',
       children: [
-        { name: 'Clayware の考え方を理解する', description: '3 つの分類と Domain → Object → Element の階層を、自分の言葉で説明できるようになる。', objectKeys: ['concepts'] },
+        { name: 'Clayware の考え方を理解する', description: 'Space の中の三つと Vision → Portfolio → Object → Element の階層を、自分の言葉で説明できるようになる。', objectKeys: ['concepts'] },
         { name: 'Space を使える状態にする', description: 'メンバー・AI エージェント・通知・表示を整え、チームで使い始められるようにする。', objectKeys: ['space'] },
       ],
     },
@@ -121,7 +121,7 @@ const ja: StarterContent = {
       name: '実務で使いこなす',
       description: '実際の仕事を Clayware に乗せ、意図と結びつける。',
       children: [
-        { name: '日々の実行を Element にする', description: '自分たちの Domain・Object・Element を作り、担当と期限を持たせる。', objectKeys: ['execution'] },
+        { name: '日々の実行を Element にする', description: '自分たちの Object と Element を作り、担当と期限を持たせる。', objectKeys: ['execution'] },
         { name: '意図と実行を結びつける', description: 'Vision の下に Portfolio を置いて Object を結びつけ、目的と実行状況を行き来できるようにする。', objectKeys: ['strategy'] },
         { name: '仕事道具を活用する', description: 'Notebook・Table・Calendar・Workload を日常の仕事に組み込む。', objectKeys: ['sustainment'] },
       ],
@@ -142,8 +142,8 @@ const en: StarterContent = {
       description: 'How Clayware models an organisation\'s activity.',
       elements: [
         { title: 'Ask Clay to do a piece of work', description: 'Select Clay at the top of the rail to open the Agent chat from any screen. Clay plans the work and does it, and sends only judgments and approvals to people.' },
-        { title: 'Learn the three areas: Strategy, Execution, Sustainment', description: 'Strategy is what to achieve and how to win, and Execution is the actual work: these two are the units work is managed in. Sustainment holds your company\'s own business apps, such as Accounting or CRM, listed below the divider on the rail.' },
-        { title: 'Understand Domain → Object → Element', description: 'A Domain is where work happens, an Object holds the Elements of one project, and an Element is the smallest unit of action. This row is an Element.' },
+        { title: 'Learn the three parts: Clay, Activity, Sustainment', description: 'A Space holds three things. You ask Clay for work in words. Activity is the work itself, from what to achieve to carrying it out. Sustainment holds your company\'s own business apps, such as Accounting or CRM, listed under Activity on the rail.' },
+        { title: 'Understand Vision → Portfolio → Object → Element', description: 'A Vision is what the Space aims to become, a Portfolio is a way to get there, an Object holds the Elements of one project, and an Element is a unit of execution. This row is an Element.' },
         { title: 'Mark this Element as done', description: 'Changing the status updates the Object\'s progress.' },
         { title: 'Open the command palette with ⌘K', description: 'Search and navigation both live behind ⌘K.' },
       ],
@@ -161,19 +161,19 @@ const en: StarterContent = {
     },
     {
       key: 'execution',
-      name: 'Try Execution',
+      name: 'Try Objects and Elements',
       description: 'Put day-to-day work on the board.',
       elements: [
-        { title: 'Create your own Domain', description: 'Create a Domain for each place work happens — a company, a department, a project portfolio.' },
-        { title: 'Create an Object and add Elements', description: 'Objects sit directly under a Domain. They do not nest, but they can be shared across Domains.' },
-        { title: 'Set an assignee, due date and priority on an Element', description: 'Assignees, due dates, progress and dependencies belong to Execution.' },
+        { title: 'Create your own Domain', description: 'Create a Domain for each place Objects are kept — a company, a department, a project portfolio.' },
+        { title: 'Create an Object and add Elements', description: 'An Object is kept in a Domain and linked to Portfolios. Objects do not nest, but one can be in several Portfolios.' },
+        { title: 'Set an assignee, due date and priority on an Element', description: 'Assignees, due dates, progress and dependencies belong to Objects and Elements.' },
         { title: 'Define a Property', description: 'Each Object can define its own fields (Properties), and Elements hold the values.' },
         { title: 'Switch the view', description: 'The same Elements can be shown in views other than the list.' },
       ],
     },
     {
       key: 'strategy',
-      name: 'Connect to Strategy',
+      name: 'Connect to a Portfolio',
       description: 'Move between intent and action.',
       elements: [
         { title: 'Write the Vision', description: 'The Vision says what the Space aims for. Under it, add the Portfolios that win it; Portfolios can nest.' },
@@ -196,14 +196,14 @@ const en: StarterContent = {
   ],
   vision: {
     name: 'Master the app',
-    description: 'Everyone on the team moves between intent (Strategy) and action (Execution) in Clayware.',
+    description: 'Everyone on the team moves between purpose (Portfolios) and execution (Elements) in Clayware.',
   },
   portfolios: [
     {
       name: 'Learn the basics',
       description: 'Understand the model and get the Space ready.',
       children: [
-        { name: 'Understand how Clayware thinks', description: 'Be able to explain the three areas and Domain → Object → Element in your own words.', objectKeys: ['concepts'] },
+        { name: 'Understand how Clayware thinks', description: 'Be able to explain the three parts of a Space and Vision → Portfolio → Object → Element in your own words.', objectKeys: ['concepts'] },
         { name: 'Get the Space ready', description: 'Set up members, AI agents, notifications and appearance so the team can start.', objectKeys: ['space'] },
       ],
     },
@@ -211,7 +211,7 @@ const en: StarterContent = {
       name: 'Use it for real work',
       description: 'Put actual work into Clayware and tie it to intent.',
       children: [
-        { name: 'Put daily execution on the board', description: 'Create your own Domains, Objects and Elements with assignees and due dates.', objectKeys: ['execution'] },
+        { name: 'Put daily execution on the board', description: 'Create your own Objects and Elements with assignees and due dates.', objectKeys: ['execution'] },
         { name: 'Connect intent and execution', description: 'Add Portfolios under the Vision and link Objects, so purpose and progress are one click apart.', objectKeys: ['strategy'] },
         { name: 'Put the tools to work', description: 'Bring Notebook, Table, Calendar and Workload into everyday work.', objectKeys: ['sustainment'] },
       ],
@@ -236,12 +236,12 @@ const ko: StarterContent = {
           "description": "레일 맨 위의 Clay를 누르면 어느 화면에서든 Agent 채팅이 열립니다. Clay가 계획을 세워 일을 진행하고, 판단과 승인이 필요한 것만 사람에게 넘깁니다."
         },
         {
-          "title": "Strategy·Execution·Sustainment 세 영역 알기",
-          "description": "Strategy는 무엇을 달성하고 어떻게 이길지, Execution은 실제 행동이며, 이 둘이 일을 관리하는 단위입니다. Sustainment는 경리·CRM처럼 회사마다 만드는 업무 앱으로, 레일의 구분선 아래에 놓입니다."
+          "title": "Clay·Activity·Sustainment 알기",
+          "description": "Space에는 세 가지가 있습니다. Clay에게는 말로 일을 부탁합니다. Activity는 이루고 싶은 것부터 실행까지의 일입니다. Sustainment는 경리·CRM처럼 회사마다 만드는 업무 앱으로, 레일의 Activity 아래에 놓입니다."
         },
         {
-          "title": "Domain → Object → Element 계층 이해하기",
-          "description": "Domain은 활동의 장, Object는 결과물, Element는 행동의 최소 단위입니다. 지금 보고 있는 이 행이 Element입니다."
+          "title": "Vision → Portfolio → Object → Element 계층 이해하기",
+          "description": "Vision은 Space가 지향하는 모습, Portfolio는 그곳에 이르는 길, Object는 Element를 모아 두는 곳, Element는 실행의 단위입니다. 지금 보고 있는 이 행이 Element입니다."
         },
         {
           "title": "이 Element를 완료로 바꿔 보기",
@@ -278,20 +278,20 @@ const ko: StarterContent = {
     },
     {
       "key": "execution",
-      "name": "Execution 써 보기",
+      "name": "Object와 Element 써 보기",
       "description": "일상의 행동을 보드에 올립니다.",
       "elements": [
         {
           "title": "우리 Domain 만들기",
-          "description": "회사, 부서, 프로젝트 묶음 등 활동의 장마다 Domain을 만듭니다."
+          "description": "회사, 부서, 프로젝트 묶음 등 Object를 두는 곳마다 Domain을 만듭니다."
         },
         {
           "title": "Object를 만들고 Element 추가하기",
-          "description": "Object는 Domain 바로 아래에 둡니다. 중첩할 수는 없지만 여러 Domain에서 공유할 수 있습니다."
+          "description": "Object는 Domain에 두고 Portfolio에 연결합니다. 중첩할 수는 없지만 여러 Portfolio에 넣을 수 있습니다."
         },
         {
           "title": "Element에 담당자·기한·우선순위 설정하기",
-          "description": "담당자, 기한, 진행, 의존 관계는 Execution에서 다룹니다."
+          "description": "담당자, 기한, 진행, 의존 관계는 Object와 Element에서 다룹니다."
         },
         {
           "title": "Property 정의하기",
@@ -305,7 +305,7 @@ const ko: StarterContent = {
     },
     {
       "key": "strategy",
-      "name": "Strategy와 연결하기",
+      "name": "Portfolio와 연결하기",
       "description": "의도와 행동을 오갈 수 있게 합니다.",
       "elements": [
         {
@@ -352,7 +352,7 @@ const ko: StarterContent = {
   ],
   "vision": {
     "name": "앱 사용법 마스터하기",
-    "description": "팀 전원이 Clayware에서 의도(Strategy)와 행동(Execution)을 오갈 수 있다."
+    "description": "팀 전원이 Clayware에서 목적(Portfolio)과 실행(Element)을 오갈 수 있다."
   },
   "portfolios": [
     {
@@ -361,7 +361,7 @@ const ko: StarterContent = {
       "children": [
         {
           "name": "Clayware의 사고방식 이해하기",
-          "description": "세 영역과 Domain → Object → Element 계층을 자신의 말로 설명할 수 있게 됩니다.",
+          "description": "Space의 세 가지와 Vision → Portfolio → Object → Element 계층을 자신의 말로 설명할 수 있게 됩니다.",
           "objectKeys": [
             "concepts"
           ]
@@ -381,7 +381,7 @@ const ko: StarterContent = {
       "children": [
         {
           "name": "일상의 실행을 보드에 올리기",
-          "description": "우리 Domain·Object·Element를 만들고 담당자와 기한을 둡니다.",
+          "description": "우리 Object와 Element를 만들고 담당자와 기한을 둡니다.",
           "objectKeys": [
             "execution"
           ]
@@ -422,12 +422,12 @@ const fr: StarterContent = {
           "description": "Sélectionnez Clay en haut de la barre pour ouvrir le chat Agent depuis n’importe quel écran. Clay planifie et fait le travail, et ne renvoie aux personnes que les jugements et les approbations."
         },
         {
-          "title": "Découvrir les trois domaines : Strategy, Execution, Sustainment",
-          "description": "Strategy : quoi atteindre et comment gagner. Execution : le travail réel. Ces deux domaines sont les unités dans lesquelles le travail est géré. Sustainment regroupe les applications métier propres à votre entreprise, comme la comptabilité ou le CRM, affichées sous le séparateur de la barre."
+          "title": "Découvrir les trois parties : Clay, Activity, Sustainment",
+          "description": "Un Space contient trois choses. On demande le travail à Clay avec des mots. Activity est le travail, de ce qu’il faut atteindre à son exécution. Sustainment regroupe les applications métier propres à votre entreprise, comme la comptabilité ou le CRM, affichées sous Activity dans la barre."
         },
         {
-          "title": "Comprendre Domain → Object → Element",
-          "description": "Un Domain est le lieu de l’activité, un Object un livrable, un Element la plus petite unité d’action. Cette ligne est un Element."
+          "title": "Comprendre Vision → Portfolio → Object → Element",
+          "description": "Une Vision est ce que le Space veut devenir, un Portfolio un chemin pour y arriver, un Object réunit les Elements d’un projet, un Element est une unité d’exécution. Cette ligne est un Element."
         },
         {
           "title": "Marquer cet Element comme terminé",
@@ -464,20 +464,20 @@ const fr: StarterContent = {
     },
     {
       "key": "execution",
-      "name": "Essayer Execution",
+      "name": "Essayer les Objects et les Elements",
       "description": "Mettre le travail quotidien sur le tableau.",
       "elements": [
         {
           "title": "Créer votre propre Domain",
-          "description": "Créez un Domain pour chaque lieu d’activité : entreprise, service, portefeuille de projets."
+          "description": "Créez un Domain pour chaque endroit où ranger des Objects : entreprise, service, portefeuille de projets."
         },
         {
           "title": "Créer un Object et ajouter des Elements",
-          "description": "Les Objects se placent directement sous un Domain. Ils ne s’imbriquent pas, mais peuvent être partagés entre Domains."
+          "description": "Un Object se range dans un Domain et se relie à des Portfolios. Les Objects ne s’imbriquent pas, mais peuvent être dans plusieurs Portfolios."
         },
         {
           "title": "Définir responsable, échéance et priorité d’un Element",
-          "description": "Responsables, échéances, progression et dépendances relèvent d’Execution."
+          "description": "Responsables, échéances, progression et dépendances relèvent des Objects et des Elements."
         },
         {
           "title": "Définir une Property",
@@ -491,7 +491,7 @@ const fr: StarterContent = {
     },
     {
       "key": "strategy",
-      "name": "Relier à Strategy",
+      "name": "Relier à un Portfolio",
       "description": "Passer de l’intention à l’action, et inversement.",
       "elements": [
         {
@@ -538,7 +538,7 @@ const fr: StarterContent = {
   ],
   "vision": {
     "name": "Maîtriser l’application",
-    "description": "Toute l’équipe passe de l’intention (Strategy) à l’action (Execution) dans Clayware."
+    "description": "Toute l’équipe passe du but (Portfolio) à l’exécution (Element) dans Clayware."
   },
   "portfolios": [
     {
@@ -547,7 +547,7 @@ const fr: StarterContent = {
       "children": [
         {
           "name": "Comprendre la logique d’Clayware",
-          "description": "Savoir expliquer avec ses propres mots les trois domaines et Domain → Object → Element.",
+          "description": "Savoir expliquer avec ses propres mots les trois parties d’un Space et Vision → Portfolio → Object → Element.",
           "objectKeys": [
             "concepts"
           ]
@@ -567,7 +567,7 @@ const fr: StarterContent = {
       "children": [
         {
           "name": "Mettre l’exécution quotidienne sur le tableau",
-          "description": "Créer vos propres Domains, Objects et Elements, avec responsables et échéances.",
+          "description": "Créer vos propres Objects et Elements, avec responsables et échéances.",
           "objectKeys": [
             "execution"
           ]
@@ -608,12 +608,12 @@ const es: StarterContent = {
           "description": "Selecciona Clay en la parte superior de la barra para abrir el chat de Agent desde cualquier pantalla. Clay planifica y hace el trabajo, y solo pasa a las personas las decisiones y aprobaciones."
         },
         {
-          "title": "Conocer las tres áreas: Strategy, Execution, Sustainment",
-          "description": "Strategy es qué lograr y cómo ganar, y Execution es el trabajo real: son las unidades en las que se gestiona el trabajo. Sustainment reúne las aplicaciones de negocio propias de tu empresa, como Contabilidad o CRM, que aparecen bajo el separador de la barra."
+          "title": "Conocer las tres partes: Clay, Activity, Sustainment",
+          "description": "Un Space contiene tres cosas. A Clay se le pide el trabajo con palabras. Activity es el trabajo, desde lo que se quiere lograr hasta su ejecución. Sustainment reúne las aplicaciones de negocio propias de tu empresa, como Contabilidad o CRM, que aparecen bajo Activity en la barra."
         },
         {
-          "title": "Entender Domain → Object → Element",
-          "description": "Un Domain es donde ocurre el trabajo, un Object es un entregable y un Element es la unidad mínima de acción. Esta fila es un Element."
+          "title": "Entender Vision → Portfolio → Object → Element",
+          "description": "Una Vision es lo que el Space quiere llegar a ser, un Portfolio un camino para llegar, un Object reúne los Elements de un proyecto y un Element es una unidad de ejecución. Esta fila es un Element."
         },
         {
           "title": "Marcar este Element como hecho",
@@ -650,20 +650,20 @@ const es: StarterContent = {
     },
     {
       "key": "execution",
-      "name": "Prueba Execution",
+      "name": "Prueba los Objects y los Elements",
       "description": "Lleva el trabajo diario al tablero.",
       "elements": [
         {
           "title": "Crear tu propio Domain",
-          "description": "Crea un Domain por cada lugar donde ocurre el trabajo: empresa, departamento, cartera de proyectos."
+          "description": "Crea un Domain por cada lugar donde guardar Objects: empresa, departamento, cartera de proyectos."
         },
         {
           "title": "Crear un Object y añadir Elements",
-          "description": "Los Objects se sitúan directamente bajo un Domain. No se anidan, pero pueden compartirse entre Domains."
+          "description": "Un Object se guarda en un Domain y se enlaza a Portfolios. Los Objects no se anidan, pero pueden estar en varios Portfolios."
         },
         {
           "title": "Definir responsable, fecha límite y prioridad en un Element",
-          "description": "Responsables, fechas límite, progreso y dependencias pertenecen a Execution."
+          "description": "Responsables, fechas límite, progreso y dependencias pertenecen a los Objects y los Elements."
         },
         {
           "title": "Definir una Property",
@@ -677,7 +677,7 @@ const es: StarterContent = {
     },
     {
       "key": "strategy",
-      "name": "Conecta con Strategy",
+      "name": "Conecta con un Portfolio",
       "description": "Moverse entre la intención y la acción.",
       "elements": [
         {
@@ -724,7 +724,7 @@ const es: StarterContent = {
   ],
   "vision": {
     "name": "Dominar la aplicación",
-    "description": "Todo el equipo se mueve entre la intención (Strategy) y la acción (Execution) en Clayware."
+    "description": "Todo el equipo se mueve entre el propósito (Portfolio) y la ejecución (Element) en Clayware."
   },
   "portfolios": [
     {
@@ -733,7 +733,7 @@ const es: StarterContent = {
       "children": [
         {
           "name": "Entender cómo piensa Clayware",
-          "description": "Poder explicar con tus palabras las tres áreas y Domain → Object → Element.",
+          "description": "Poder explicar con tus palabras las tres partes de un Space y Vision → Portfolio → Object → Element.",
           "objectKeys": [
             "concepts"
           ]
@@ -753,7 +753,7 @@ const es: StarterContent = {
       "children": [
         {
           "name": "Llevar la ejecución diaria al tablero",
-          "description": "Crear vuestros propios Domains, Objects y Elements con responsables y fechas límite.",
+          "description": "Crear vuestros propios Objects y Elements con responsables y fechas límite.",
           "objectKeys": [
             "execution"
           ]

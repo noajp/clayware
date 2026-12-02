@@ -753,7 +753,7 @@ function ElementsDomainEmptyState({ onAdd }: { onAdd: () => void }) {
     <EmptyState
       art="elements"
       title="Add Elements to this Domain"
-      description="Elements are the smallest unit you track — anything actionable or worth recording."
+      description="An Element is a unit of execution — anything actionable or worth recording."
       cta="Create Element"
       onCta={onAdd}
     />

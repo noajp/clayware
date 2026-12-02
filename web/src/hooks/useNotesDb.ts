@@ -67,12 +67,11 @@ const APP_GUIDE_README_HTML = `<h1>Clayware へようこそ</h1>
 <li><strong>Clay</strong> — レールの一番上。押すと、どの画面からでも Agent のチャットが開く</li>
 <li><strong>Inbox</strong> — レールの下、設定の上。承認待ちと通知が届く</li>
 </ul>
-<h2>三つの分類</h2>
-<p>Strategy と Execution が、仕事を管理する単位です。</p>
+<h2>Space の中の三つ</h2>
 <ul>
-<li><strong>Strategy</strong> — 何を達成し、どう勝つか。Vision（Space の目指す姿）と、それを勝ち取る筋道の Portfolio（入れ子にできる）。目的・前提・意思決定・成功条件を持つ</li>
-<li><strong>Execution</strong> — 実際の行動。Domain（活動の場）→ Object（Element をまとめる持ち場）→ Element（行動の最小単位）。担当・期限・進捗・依存はここで扱う</li>
-<li><strong>Sustainment</strong> — 経理・CRM など、会社ごとに作る業務アプリ。Strategy・Execution とは独立していて、人との接点は Inbox だけ。レールの区切り線の下に並び、＋で作る。中の機能（請求・経費など）はまだない</li>
+<li><strong>Clay</strong> — 言葉を交わして仕事を頼み、決める</li>
+<li><strong>Activity</strong> — 目的に向かって、あとに残るものを作る。Vision（Space の目指す姿）→ Portfolio（それを勝ち取る筋道。入れ子にできる）→ Object（Element をまとめる持ち場）→ Element（実行の単位）。目的・前提・意思決定・成功条件は Vision と Portfolio に、担当・期限・進捗・依存は Object と Element に置く</li>
+<li><strong>Sustainment</strong> — 経理・CRM など、会社ごとに作る業務アプリ。Activity とは独立していて、人との接点は Inbox だけ。レールの Activity の下に並び、＋で作る。中の機能（請求・経費など）はまだない</li>
 </ul>
 <h2>道具</h2>
 <ul>
