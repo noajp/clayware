@@ -99,17 +99,11 @@ import { DueDateCell, LeadCell, TypeCell } from '@/Function/shared/listTable/cel
 import {
   DropdownMenuItem,
   MenuCheck,
-  DropdownMenuSub,
-  DropdownMenuSubContent,
-  DropdownMenuSubTrigger,
 } from '@/ui/dropdown-menu';
 import { ConceptSection } from '@/Function/shared/ConceptSection';
 import { useSectionItems } from '@/Function/shared/sectionVisibility';
-import { DomainMark } from '@/Function/shared/DomainMark';
-import { DomainIcon } from '@/Function/shared/conceptIcons';
 import { ArtifactsSection } from '../ArtifactsSection';
 import { PortfolioRow, useWorkersByUser } from '../PortfolioRow';
-import { useStrategyDomains } from '@/hooks/strategyDomainData';
 import { completionOf } from '@/Function/shared/completion';
 import { useI18n } from '@/Function/i18n/I18nProvider';
 import { useActiveSpaceId } from '@/Function/space/activeSpaceStore';
@@ -258,7 +252,7 @@ export function StrategyShell({
       <div className="flex-1 overflow-hidden">
         {loading ? null : tree.length === 0 ? (
           <EmptyState art="initiative" title="Create your first Portfolio"
-            description="A Portfolio groups Domains and Objects around one outcome."
+            description="A Portfolio groups Objects around one outcome."
             cta="Create Portfolio" onCta={() => setNewOpen(true)} />
         ) : (
           <div className="h-full overflow-auto">
@@ -767,19 +761,12 @@ function StrategyDetailView({
     }
     return path;
   }, [allStrategies, strategy.id, strategy.parentIds]);
-  // Domains this Portfolio holds beside its Objects, and those it could add.
-  const strategyDomains = useStrategyDomains(strategy.id);
-  const linkedDomains = useMemo(() => strategyDomains.domainIds
-    .map((id) => domains.find((d) => d.id === id)).filter((d): d is NonNullable<typeof d> => !!d),
-  [strategyDomains.domainIds, domains]);
-  const domainChoices = useMemo(() => domains.filter((d) => !strategyDomains.domainIds.includes(d.id)),
-    [domains, strategyDomains.domainIds]);
   const byUser = useWorkersByUser();
   // The page "…" lists the sections, to show one hidden from its own "…".
   const sectionItems = useSectionItems('portfolio', [
     { id: 'portfolio-artifacts', label: t('Artifacts') },
     { id: 'portfolio-portfolios', label: t('Portfolios') },
-    { id: 'portfolio-domains-objects', label: t('Domains & Objects') },
+    { id: 'portfolio-domains-objects', label: t('Objects') },
   ]);
   const newChildPortfolio = async () => {
     const name = (await appDialog.prompt(t('Portfolio name'), ''))?.trim();
@@ -1205,11 +1192,10 @@ function StrategyDetailView({
                     ) : undefined} />
                 ))}
               </ConceptSection>
-              {/* The Domains and Objects that carry it: a Domain opens its page,
-                  an Object its own; "+" adds either. */}
-              <ConceptSection page="portfolio" id="portfolio-domains-objects" title={t('Domains & Objects')} count={linkedDomains.length + selectedIds.size}
+              {/* The Objects that carry it; each opens its own page, "+" adds one. */}
+              <ConceptSection page="portfolio" id="portfolio-domains-objects" title={t('Objects')} count={selectedIds.size}
                 columns={[{ key: 'type', label: t('Type') }, { key: 'due', label: t('Due date') }, { key: 'lead', label: t('Lead') }, { key: 'progress', label: t('Progress') }]}
-                addLabel={t('Add Domain or Object')}
+                addLabel={t('Add Object')}
                 addMenu={canEdit ? <>
                   <DropdownMenuItem onSelect={() => setPickerMode('search')} className={PAGE_MORE_ITEM}>
                     <ObjectIcon size={15} />{t('Add Object')}
@@ -1217,18 +1203,6 @@ function StrategyDetailView({
                   <DropdownMenuItem onSelect={() => setPickerMode('create')} className={PAGE_MORE_ITEM}>
                     <Plus size={15} />{t('Create Object')}
                   </DropdownMenuItem>
-                  {domainChoices.length > 0 && (
-                    <DropdownMenuSub>
-                      <DropdownMenuSubTrigger className={PAGE_MORE_ITEM}><DomainIcon size={15} />{t('Add Domain')}</DropdownMenuSubTrigger>
-                      <DropdownMenuSubContent className="max-h-80 overflow-auto">
-                        {domainChoices.map((d) => (
-                          <DropdownMenuItem key={d.id} onSelect={() => strategyDomains.add.mutate(d.id, { onError: (e) => void appDialog.alert(formatError(e)) })} className={PAGE_MORE_ITEM}>
-                            <DomainMark domain={d} size={15} />{d.name}
-                          </DropdownMenuItem>
-                        ))}
-                      </DropdownMenuSubContent>
-                    </DropdownMenuSub>
-                  )}
                 </> : undefined}
                 addAnchor={pickerMode !== 'closed' ? <div className="mb-2">
               {pickerMode === 'search' && (
@@ -1238,7 +1212,7 @@ function StrategyDetailView({
                     <input
                       value={query}
                       onChange={(e) => setQuery(e.target.value)}
-                      aria-label={t('Search Objects across Domains…')} placeholder={t('Search Objects across Domains…')}
+                      aria-label={t('Search Objects…')} placeholder={t('Search Objects…')}
                       className="flex-1 bg-transparent text-[13px] outline-none"
                       autoFocus
                     />
@@ -1298,18 +1272,8 @@ function StrategyDetailView({
                 </div>
               )}
                 </div> : undefined}
-                empty={linkedDomains.length === 0 && selectedIds.size === 0}>
+                empty={selectedIds.size === 0}>
                 {(shows) => <>
-                  {linkedDomains.map((d) => (
-                    <ContentRow key={d.id} icon={<DomainMark domain={d} size={16} />} name={d.name}
-                      onOpen={onOpenDomain ? () => onOpenDomain(d.id) : undefined}
-                      actions={canEdit ? (
-                        <ContentRowAction label={t('Remove {name} from this Strategy', { name: d.name })}
-                          onClick={() => strategyDomains.remove.mutate(d.id, { onError: (e) => void appDialog.alert(formatError(e)) })}>
-                          <X size={12} />
-                        </ContentRowAction>
-                      ) : undefined} />
-                  ))}
                   {Array.from(selectedIds).map((id) => {
                     const obj = allObjects.find((o) => o.id === id);
                     if (!obj) return null;
@@ -1432,7 +1396,7 @@ function StrategyCreateDialog({
         </PopoverTrigger>
         <MenuShell width="wide" align="start">
           <Command shouldFilter={false}>
-            <CommandInput value={query} onValueChange={setQuery} placeholder={t('Search Objects across Domains…')} />
+            <CommandInput value={query} onValueChange={setQuery} placeholder={t('Search Objects…')} />
             <CommandList>
               <CommandEmpty>{t('No Objects match.')}</CommandEmpty>
               {grouped.map(([did, { domainName, objects }]) => (

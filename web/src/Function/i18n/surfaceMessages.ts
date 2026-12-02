@@ -145,8 +145,6 @@ const SURFACE_MESSAGES: Record<string, Row> = {
   'New Portfolio': ['新しい Portfolio', '새 Portfolio', 'Nouveau Portfolio', 'Nuevo Portfolio'],
   'Add existing Portfolio': ['既存の Portfolio を追加', '기존 Portfolio 추가', 'Ajouter un Portfolio existant', 'Añadir un Portfolio existente'],
   'Portfolio name': ['Portfolio の名前', 'Portfolio 이름', 'Nom du Portfolio', 'Nombre del Portfolio'],
-  'Domains & Objects': ['Domains & Objects', 'Domains & Objects', 'Domains & Objects', 'Domains & Objects'],
-  'Add Domain or Object': ['Domain か Object を追加', 'Domain 또는 Object 추가', 'Ajouter un Domain ou un Object', 'Añadir un Domain o un Object'],
   'Add Domain': ['Domain を追加', 'Domain 추가', 'Ajouter un Domain', 'Añadir un Domain'],
   'Display': ['表示', '표시', 'Affichage', 'Visualización'],
   'Hide section': ['セクションを隠す', '섹션 숨기기', 'Masquer la section', 'Ocultar sección'],
@@ -186,7 +184,6 @@ const SURFACE_MESSAGES: Record<string, Row> = {
   'Object name': ['Object 名', 'Object 이름', 'Nom de l’Object', 'Nombre del Object'],
   'Read-only': ['閲覧のみ', '읽기 전용', 'Lecture seule', 'Solo lectura'],
   'Search Strategies…': ['Strategy を検索…', 'Strategy 검색…', 'Chercher des Strategies…', 'Buscar Strategies…'],
-  'Search Objects across Domains…': ['Domain をまたいで Object を検索…', 'Domain 전체에서 Object 검색…', 'Chercher des Objects dans tous les Domains…', 'Buscar Objects en todos los Domains…'],
   '{error} — change reverted': ['{error} — 変更を元に戻しました', '{error} — 변경을 되돌렸습니다', '{error} — modification annulée', '{error} — cambio revertido'],
   "Only the Strategy's owner can edit it": ['この Strategy を編集できるのはオーナーだけです', '이 Strategy는 소유자만 편집할 수 있습니다', 'Seul le propriétaire de la Strategy peut la modifier', 'Solo el propietario de la Strategy puede editarla'],
 
