@@ -85,7 +85,7 @@ export function VisionView({ visionId, onOpenPortfolio, onAddPortfolio }: {
         follow={{ kind: 'vision', id: vision.id }} />
       <div className="flex-1 overflow-auto">
         <DetailPage head={
-          <PageHead key={vision.id} icon={<ItemIcon icon={vision.icon} fallback={<NavStrategyModeIcon size={20} />} />} title={vision.name} description={vision.description ?? ''} canEdit={canEdit}
+          <PageHead key={vision.id} icon={<ItemIcon icon={vision.icon} size={20} fallback={<NavStrategyModeIcon size={20} />} />} title={vision.name} description={vision.description ?? ''} canEdit={canEdit}
             titleLabel={t('Vision name')} titlePlaceholder={t('Vision name')}
             descriptionLabel={t('Description')} descriptionPlaceholder={t('Describe this Vision…')}
             onSaveTitle={(name) => { if (name.trim() && name !== vision.name) void save({ name: name.trim() }); }}

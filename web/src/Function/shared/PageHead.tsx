@@ -21,10 +21,11 @@ import { FONT } from '@/shared/designTokens';
 // =============================================================
 
 /** The concept's icon, above its title — on every concept page, in the same
- *  place: icon, then title, then description. */
+ *  place: icon, then title, then description. An icon that opens the picker
+ *  fills the frame, so it sits in its middle and all of it can be pressed. */
 export function PageIcon({ children }: { children: ReactNode }) {
   return (
-    <span className="mb-3 inline-flex size-9 items-center justify-center rounded-[8px] border border-[var(--border-subtle)] bg-[var(--surface-muted)]/70 text-foreground/80">
+    <span className="mb-3 inline-flex size-9 items-center justify-center rounded-[8px] border border-[var(--border-subtle)] bg-[var(--surface-muted)]/70 text-foreground/80 [&>button]:m-0 [&>button]:size-full [&>button]:rounded-[7px]">
       {children}
     </span>
   );
