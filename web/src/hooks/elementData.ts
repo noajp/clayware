@@ -41,7 +41,7 @@ import { useMemo } from 'react';
 
 export async function createElement(element: {
   title: string;
-  object_id?: string | null;  // null = Domain-direct Element (sidebar Elements view)
+  object_id?: string | null;  // null = personal: owner_id is then required
   owner_id?: string | null;   // set = personal Element (My Elements scope)
   /** Set = a Sub-element of that Element (pass the parent's object_id too). */
   parent_id?: string | null;
@@ -130,8 +130,8 @@ export async function createElement(element: {
     // trg_element_primary_object already created it the moment the Element
     // landed (so a row written by SQL or an agent is never invisible); this
     // upsert is what carries the app's order_index onto it — a plain insert
-    // would collide with the trigger's row and lose the position. Domain-
-    // direct Elements have no Object and skip it.
+    // would collide with the trigger's row and lose the position. Personal
+    // Elements have no Object and skip it.
     if (element.object_id) {
       const { error: junctionErr } = await supabase.from('element_objects').upsert({
         element_id: data.id,
@@ -668,10 +668,10 @@ export async function addElementToObject(elementId: string, objectId: string, is
  *  deleted — the Element would point at an Object that no longer holds it,
  *  or, as its only home, be left with none — so the Element first moves to
  *  another home (the elements trigger then drops the old primary row), and
- *  an Element's only home is refused. */
+ *  an Element's only home is refused (as the database does). */
 export async function removeElementFromObject(elementId: string, objectId: string) {
   const [{ data: element, error: elementError }, { data: links, error: linksError }] = await Promise.all([
-    supabase.from('elements').select('object_id').eq('id', elementId).maybeSingle(),
+    supabase.from('elements').select('object_id, owner_id').eq('id', elementId).maybeSingle(),
     supabase.from('element_objects').select('object_id, created_at').eq('element_id', elementId).order('created_at', { ascending: true }),
   ]);
   if (elementError) throw elementError;
@@ -683,6 +683,9 @@ export async function removeElementFromObject(elementId: string, objectId: strin
     if (error) throw error;
     if (!moved?.length) throw new Error(translate('You cannot change where this Element lives.'));
   } else {
+    if (element && !element.object_id && !element.owner_id && !(links ?? []).some((l) => l.object_id !== objectId)) {
+      throw new Error(translate('An Element needs at least one Object. Move it before taking it out of this one.'));
+    }
     const { data: gone, error } = await supabase.from('element_objects').delete()
       .eq('element_id', elementId).eq('object_id', objectId).select('id');
     if (error) throw error;

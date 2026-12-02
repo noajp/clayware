@@ -1137,10 +1137,12 @@ export async function runBoardTool(
         const objectId = String(input.objectId ?? "");
         if (!objectId) return { ok: false, error: "objectId is required" };
         const { data: el } = await supabase
-          .from("elements").select("object_id").eq("id", id).maybeSingle();
+          .from("elements").select("object_id, owner_id").eq("id", id).maybeSingle();
         const { data: links } = await supabase
           .from("element_objects").select("object_id").eq("element_id", id);
-        if (el?.object_id === objectId && (links?.length ?? 0) <= 1) {
+        // Its home is this Object, or (no object_id, not personal) its links.
+        const homedHere = el?.object_id === objectId || (!!el && !el.object_id && !el.owner_id);
+        if (homedHere && !(links ?? []).some((l) => l.object_id !== objectId)) {
           return { ok: false, error: "cannot remove the only home of an Element; move it first" };
         }
         if (el?.object_id === objectId) {

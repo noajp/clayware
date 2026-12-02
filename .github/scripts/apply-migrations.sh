@@ -15,6 +15,10 @@
 # request, which the database runs as one transaction: a file that fails
 # leaves nothing behind, and the files after it are not applied.
 #
+# A version belongs to one file. Two files of the repository with the same
+# version, or a file whose version the history already has under another
+# name, stop the run: the second would count as applied and never run.
+#
 # usage: apply-migrations.sh [--dry-run] --since <14-digit version> [--added <files the change added>...]
 #        apply-migrations.sh [--dry-run] supabase/migrations/<file>.sql ...
 # With --added, a file the change added below --since stops the run: it
@@ -45,6 +49,12 @@ else
 fi
 [ -n "$files" ] || { echo "No migration to apply."; exit 0; }
 
+# Two branches can each take the same next number and both pass their own CI.
+twice=$(find "$dir" -maxdepth 1 -name '*.sql' -exec basename {} .sql \; | sed -E 's/^([0-9]{14})_.*$/\1/' | sort | uniq -d)
+if [ -n "$twice" ]; then
+  echo "::error::more than one migration has the version $(echo $twice): rename all but one, or the others would never be applied"; exit 1
+fi
+
 api="https://api.supabase.com/v1/projects/${PROJECT_REF:-}/database/query"
 query() {
   local out
@@ -67,14 +77,27 @@ for f in $files; do
   fi
   # How many files of the repository are named exactly <version>_<name>.
   shared=$(find "$dir" -maxdepth 1 -name '*.sql' -exec basename {} .sql \; | sed -E 's/^[0-9]{14}_//' | grep -cx "$name" || true)
-  if [ "$shared" = "1" ]; then match="version = '$version' or name = '$name'"; else match="version = '$version'"; fi
+  if [ "$shared" = "1" ]; then
+    mine="name = '$name'"; match="version = '$version' or $mine"
+  else
+    mine="version = '$version' and name = '$name'"; match="version = '$version'"
+  fi
   if $dry; then echo "would apply $base unless the history has: $match"; continue; fi
 
   seen=$(query "select count(*)::int as n from supabase_migrations.schema_migrations where $match" | jq -r '.[0].n // empty')
   if ! [[ "$seen" =~ ^[0-9]+$ ]]; then
     echo "::error::could not read the migration history (unexpected answer); nothing more is applied"; exit 1
   fi
-  if [ "$seen" != "0" ]; then echo "skip $base (in the migration history)"; continue; fi
+  if [ "$seen" != "0" ]; then
+    # Applied under this name, or is it another file that took the version?
+    other=$(query "select coalesce((select string_agg(h.name, ', ') from supabase_migrations.schema_migrations h
+      where h.version = '$version' and h.name <> '$name'
+        and not exists (select 1 from supabase_migrations.schema_migrations m where $mine)), '') as other" | jq -r '.[0].other')
+    if [ -n "$other" ] && [ "$other" != "null" ]; then
+      echo "::error::$f: the migration history has version $version as $other, so $name would never be applied: rename the file to a version nothing has taken"; exit 1
+    fi
+    echo "skip $base (in the migration history)"; continue
+  fi
 
   # One request is one transaction: a file that ends it, or holds what
   # cannot run inside one, would be half applied or always fail. Read
