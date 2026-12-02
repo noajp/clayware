@@ -12,7 +12,7 @@ import { MainContent } from '@/Frame/MainContent';
 import { CommandPalette } from '@/Frame/CommandPalette';
 import { QuickAddElementLauncher } from '@/Frame/QuickAddElementLauncher';
 import { ClaywareCopilotPanel } from '@/AIP/ai/ClaywareCopilotPanel';
-import { copilotSubjectFor } from '@/AIP/ai/useClaywareCopilot';
+import type { CopilotSubject } from '@/AIP/ai/useClaywareCopilot';
 import { CopilotProvider, useCopilotConversation } from '@/AIP/ai/CopilotProvider';
 import type { AppTab } from '@/Frame/appTab';
 import { forwardAfterNavigation, recordNavigation, routeKeyOf, stepBack, stepForward, type HistoryStep } from '@/Frame/historyState';
@@ -717,25 +717,9 @@ function WorkspaceContent({
   useEffect(() => {
     if (activeTab.activeView !== 'ai') lastViewRef.current = activeTab.activeView;
   }, [activeTab.activeView]);
-  // The last Strategy the person had open. The AI screen keeps it as
-  // the conversation's subject, so a send there speaks about the
-  // Strategy they came from — the subject the pop-up would have
-  // carried. State, adjusted during render (MainContent's notebook
-  // pattern): the subject below reads it while rendering, which a ref
-  // cannot do.
-  const [lastStrategyId, setLastStrategyId] = useState<string | null>(null);
-  if (activeTab.activeView === 'strategy' && activeTab.navigation.strategyId
-      && activeTab.navigation.strategyId !== lastStrategyId) {
-    setLastStrategyId(activeTab.navigation.strategyId);
-  }
-  // The copilot's subject — context for its next send, never powers.
-  // Both windows onto the conversation (pop-up and AI screen) get the
-  // same one.
-  const subject = copilotSubjectFor({
-    activeView: activeTab.activeView,
-    strategyId: activeTab.navigation.strategyId ?? null,
-    lastStrategyId,
-  });
+  // On Slides the panel is the open deck's assistant; anywhere else it is the
+  // conversation, tied to no screen.
+  const subject: CopilotSubject = activeTab.activeView === 'slides' ? { kind: 'slides' } : null;
   // Expand/minimize move between the pop-up and the AI screen — the
   // two windows onto the one conversation. They mark the visibility
   // change as a carry so arriving through them keeps the talk going

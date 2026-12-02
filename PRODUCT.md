@@ -62,7 +62,6 @@ Space の中に三つがある。分け方はハンナ・アーレント『人�
 - **Object**：Element をまとめる持ち場。プロジェクトに近い。複数の Portfolio に入れられ、どの Portfolio にも入れなくてよい。入っていない Object はサイドバーに分けて並べる
 - **Element**：実行の単位。担当・期限・進捗・依存・動詞を持つ
 - **Subelement**：Element の内訳
-- **Domain**：Object を置く場所（部署・事業・案件の領域）。仕事の階層には入らない。今は、Object を見られる人・メンバー・種類などの設定を持つ
 - **Clay**：Clayware の AI。チームの業務アシスタントで、誰からでも頼める。AI の Worker として権限の範囲で動く
 - **Worker**：人（`human`）か AI（`ai_agent`）
 - **Table の行**：外の世界のもの（顧客・候補・問い合わせ）
@@ -114,12 +113,12 @@ Discover にある業務のハーネスを使う。
 ## 5. 操作画面
 
 - **レール**：上から Clay（王冠の幽霊のロゴ。押すとどこからでも Agent のチャットが開く）、Activity（三角の石）、その Space の Sustainment、＋（Create Sustainment）。足元に Team、Inbox、設定、アカウント。Clay と Inbox はサイドバーを持たない。自分の Element と Calendar はプロフィールから開く
-- **Activity のサイドバー**：フォローしているもの、Vision → Portfolio → Object の木、どの Portfolio にも入っていない Object を並べる。Object のパンくずは Vision と Portfolio を名指す。Domain の画面は ⌘K と設定から開く
+- **Activity のサイドバー**：フォローしているもの、Vision → Portfolio → Object の木、どの Portfolio にも入っていない Object を並べる。Object のパンくずは Vision と Portfolio を名指す
 - **流れのボード**：Element が状態の列（案 → 判断待ち → 実行中 → 評価待ち → 完了）を左から右へ移る。人だけの動詞を持つ未完了の Element、承認待ち・回答待ちの実行は、判断待ちの列に入る。列はハーネスから作り、人が追加・削除できる
 - **Vision のページ**：目指す姿と、その下の Portfolio を並べる
 - **Portfolio のページ**：目的と成功条件、Element の進み具合、判断待ち（Your turn）を一つのページに並べる。Element の完了数と成功条件の達成を別々に表示する
 - **キャンバス**：AI が描くための共通の土台。Object のページに「キャンバスを追加」で置く一つの部品で、種類ごとのウィジェットは持たない。中身は HTML・CSS・JavaScript の1ページで、隔離した環境（通信なし）で動く。AI に頼んで描かせるか、AI なしのテンプレート（ダッシュボード・グラフ・ホワイトボード・要約）から始める。保存した内容は見られる人全員で共有する
-- **キャンバスのデータ**：読めるのは見る人の権限で取れるものだけ。置かれた Object のデータ、Space 全体のデータ（Domain・Object・Element・担当・Vision・Portfolio・成功条件・人・Phase・依存）、キャンバス自身の保存領域の三つ。他人が置いたコードが自分の権限でデータを読むことになるので、見る人ごと・版ごとに接続を承認する。書けるのは自分の保存領域だけで、Element を作るなどの操作は Agent と承認を通す。Space の外の事実（統計や比較）は、AI が描くときに Web で調べて、出典と年を添えてキャンバスに書き込む
+- **キャンバスのデータ**：読めるのは見る人の権限で取れるものだけ。置かれた Object のデータ、Space 全体のデータ（Object・Element・担当・Vision・Portfolio・成功条件・人・Phase・依存）、キャンバス自身の保存領域の三つ。他人が置いたコードが自分の権限でデータを読むことになるので、見る人ごと・版ごとに接続を承認する。書けるのは自分の保存領域だけで、Element を作るなどの操作は Agent と承認を通す。Space の外の事実（統計や比較）は、AI が描くときに Web で調べて、出典と年を添えてキャンバスに書き込む
 - **キャンバスの Skill**：Space のメンバーが取り込む、描くための材料。ライブラリ（Three.js・Anime.js・D3 など、版を固定した単一スクリプト。ホストが取得してキャンバスに入れる）と、指示書（SKILL.md などの Skill 文書。AI が描くときに従う）の二種類。GitHub の URL・ライブラリ名・文書の貼り付けで取り込む。ブラウザの外でしか動かないもの（動画の書き出し、デスクトップアプリ、Python のパッケージ）は取り込めず、理由を示す
 - **AI の入口**：汎用の AI は Agent の画面から呼ぶ。キャンバスには、そのキャンバスを描く・描き直すための入力欄だけを置く（対象に結び付き、成果が残る）。機能は AI なしでも動く
 
@@ -261,7 +260,7 @@ AI に業務をさせる仕組み。構成要素は次のとおり。
 
 ## 7. データ（Supabase）
 
-- 名詞：Vision / Portfolio / Object / Element / Domain / Worker / Property / Table の行
+- 名詞：Vision / Portfolio / Object / Element / Worker / Property / Table の行
 - リンク：含む・依存する・担当する・従う・生む・止める・判断した
 - アクション：アクションの一覧と、実行の記録
 - すべての事実とリンクに、出所・誰が・いつを持たせる
@@ -275,13 +274,13 @@ AI に業務をさせる仕組み。構成要素は次のとおり。
 |---|---|---|
 | Portfolio の1ページと成功条件 | あり | 目的・成功条件・Your turn を一つのページに並べる。終わった実行の記録から評価のタブを作る |
 | Vision | 一部 | Vision のページ（名前・説明・アイコン）、その下の Portfolio の一覧と作成。これから：Vision の成功条件とメンバーの画面、非公開の Vision の Portfolio を Space の他の人から隠す。データと API の名前は `strategies` / initiative のまま |
-| Activity | 一部 | 一つの区画で、Vision から Object までを木で並べる。これから：Object が Space を直接持ち、Domain なしで作れるようにする、どの成功条件に効いたかを Element の完了に残す |
+| Activity | 一部 | 一つの区画で、Vision から Object までを木で並べる。これから：データの Domain を消して Object が Space を直接持つ、どの成功条件に効いたかを Element の完了に残す |
 | ハーネスの読み取りと検査 | あり | 見出しの読み取りと `checkHarness`（目的・止める条件・コネクタ・成果物の型）。診断は「コード・深刻度・内容・直し方」の形 |
 | 承認 | あり | 実行する入力のハッシュに束縛する。Space の承認モード（毎回聞く・自動・聞かない）を判定の上に重ねる |
 | 検証役 | あり | 別の文脈で成果物を判定し、判定を実行の記録に封じる。人の判定と食い違いが続くハーネスを見直しの候補に挙げる |
 | コネクタ | あり | MCP・HTTP、Vault。OAuth はプロバイダの登録表（`oauthProviders.ts`）で一つの流れにし、Google Drive・Gmail（検索・閲覧・送信・ラベル）・GitHub・Microsoft 365（サインインと組織の管理者の承認。Graph の操作はこれから）を載せる。ほかの OAuth 2.0 のサービスは、接続ごとの設定（認可・トークンの URL、scope、owner が登録した client。`customOAuth.ts`）で同じ流れに乗せ、AI の起草もその設定を書ける。MCP サーバーの認可情報の自動検出と client の自動登録はこれから。操作ごとに読み書き・取り消せる範囲・取り消しの操作・読み戻しを宣言する |
 | 自動化 | あり | schedule・webhook でハーネスを起動し、作った人の権限で実行・再開する。Settings で入力・仕事・出力の三つの区画として編集する |
-| ボード | あり | Domain と Portfolio は Object を、Object は Element を状態の列に並べる。判断待ちは Inbox の先頭に並ぶ。列は固定で、ハーネスからは作らない |
+| ボード | あり | Portfolio は Object を、Object は Element を状態の列に並べる。判断待ちは Inbox の先頭に並ぶ。列は固定で、ハーネスからは作らない |
 | 担当の決め方 | あり | Planner が Space の Worker から、ハーネスの規則で人の Element の担当を選ぶ |
 | 業務のハーネス | あり | 問い合わせの受付と振り分け、朝のまとめ、クレームの分析と改善提案、営業のフォロー |
 | Planner の出力検査 | あり | 依存の循環と、存在しない参照をサーバー側で取り除く |
@@ -299,7 +298,7 @@ AI に業務をさせる仕組み。構成要素は次のとおり。
 | AI の消費の台帳 | 一部 | Element の実行・Portfolio の会話・Agent の画面の消費を、Space の月の予算に含めて判定する。Planner は含めていない |
 | 外部の実行役 | 一部 | `clayware-mcp`・`clayware-api`・lease・dispatcher はある。一般の外部エージェントの受け入れはない |
 | コンパイルの拡張 | これから | ポリシー検査、適合性の試験、能力証明書 |
-| キャンバス | 一部 | Object のページで使える：AI による生成、テンプレート、Space 全体のデータ、ライブラリと Skill の取り込み。これから：Object 以外（Domain・Vision・Portfolio・ホーム・Agent の回答）にも置く、外の世界の記録を持つ Table、Space のデータへの書き込みを承認つきで |
+| キャンバス | 一部 | Object のページで使える：AI による生成、テンプレート、Space 全体のデータ、ライブラリと Skill の取り込み。これから：Object 以外（Vision・Portfolio・ホーム・Agent の回答）にも置く、外の世界の記録を持つ Table、Space のデータへの書き込みを承認つきで |
 | 外部への通知 | これから | 判断待ちをメール・Slack に送る |
 | リンクの統一 | これから | `intent_bindings` を広げて汎用の `links` にする |
 | 外部 ID の対応表 | これから | Table の行や外部システムのレコードを Element につなぐ `external_refs` |

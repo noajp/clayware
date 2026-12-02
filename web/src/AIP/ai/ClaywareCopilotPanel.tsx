@@ -22,7 +22,6 @@ import {
 import { ClayAvatar } from './ClayAvatar';
 import { SidebarReveal } from '@/Function/shared/SidebarReveal';
 import { buildCopilotContext, type CopilotAttachment, type CopilotContext, type CopilotSubject } from './useClaywareCopilot';
-import { useStrategies } from '@/hooks/strategyData';
 import { CopilotMessageView, AttachmentChips } from './CopilotMessages';
 import { ATTACH_ACCEPT, AttachError, MAX_FILES, MAX_IMAGE_BYTES, MAX_PDF_BYTES, readAttachment } from './copilotFiles';
 import { ClaywareFilePicker } from './ClaywareFilePicker';
@@ -32,7 +31,6 @@ import { CredentialChatHint } from '@/AIP/connectors/CredentialChatHint';
 import { getActiveSpaceId, useActiveSpaceId } from '@/Function/space/activeSpaceStore';
 import { useIsSpaceOwner } from '@/AIP/connectors/data';
 import { toDateOnlyString } from '@/Function/shared/dateUtils';
-import { getActiveDomainId } from '@/Function/space/domainsStore';
 import { useI18n } from '@/Function/i18n/I18nProvider';
 import { useSpacePlan } from '@/hooks/spacePlanData';
 import { planHasClay } from '@/Function/space/spacePlan';
@@ -135,7 +133,7 @@ export interface ClaywareCopilotPanelProps {
  * of its own; on Slides the pop-up is the open deck's assistant. Its tools
  * are the catalog's panel entry, run under the caller's own JWT — RLS
  * bounds what they may see and change, and deletes are confirmed in the
- * chat. A subject scopes the next send's context; it grants nothing.
+ * chat, tied to no screen.
  */
 export function ClaywareCopilotPanel({ open, onOpenChange, subject = null, variant = 'floating', onExpand, onMinimize }: ClaywareCopilotPanelProps) {
   const { t } = useI18n();
@@ -149,7 +147,6 @@ export function ClaywareCopilotPanel({ open, onOpenChange, subject = null, varia
   const [fileError, setFileError] = useState<string | null>(null);
   const [dragging, setDragging] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const [activeDomainId, setActiveDomainId] = useState<string | null>(null);
   const [clayHover, setClayHover] = useState(false);
   const [clayCheer, setClayCheer] = useState(false);
   const clayCheerTimer = useRef<number | null>(null);
@@ -198,14 +195,6 @@ export function ClaywareCopilotPanel({ open, onOpenChange, subject = null, varia
     setHydrated(true);
   }, []);
 
-  // Track active Domain (Domains store keeps it in localStorage; re-read on
-  // open + on storage events so a Domain switch from elsewhere is reflected).
-  useEffect(() => {
-    const sync = () => setActiveDomainId(getActiveDomainId());
-    sync();
-    window.addEventListener('storage', sync);
-    return () => window.removeEventListener('storage', sync);
-  }, [shown]);
 
   // Cmd/Ctrl+L toggles the panel; Esc closes the pop-up. The AI screen is
   // left by the rail, so it listens to neither. Cmd+L collides with Chrome's
@@ -288,17 +277,7 @@ export function ClaywareCopilotPanel({ open, onOpenChange, subject = null, varia
 
   const startEdge = (e: React.PointerEvent<HTMLDivElement>) => startFloat(e, e.currentTarget.dataset.edge as Edge);
 
-  // A Strategy subject's name, from the same source the Strategy picker
-  // reads; unresolved, the context calls it 'Strategy'.
-  const { data: strategies } = useStrategies();
-  const strategyName = subject?.kind === 'strategy'
-    ? strategies?.find((s) => s.id === subject.id)?.name ?? null
-    : null;
-
   const contextNow = (): CopilotContext => buildCopilotContext({
-    subject,
-    strategyName,
-    domainId: activeDomainId,
     spaceId: getActiveSpaceId(),
     today: toDateOnlyString(new Date()),
   });
@@ -496,11 +475,6 @@ export function ClaywareCopilotPanel({ open, onOpenChange, subject = null, varia
         {subject?.kind === 'slides' && (
           <span className="inline-flex h-5 items-center rounded-[5px] bg-[var(--surface-muted)] px-1.5 text-[11px] font-medium text-muted-foreground">
             {t('Slides')}
-          </span>
-        )}
-        {subject?.kind === 'strategy' && (
-          <span className="inline-flex h-5 max-w-44 items-center truncate rounded-[5px] bg-[var(--surface-muted)] px-1.5 text-[11px] font-medium text-muted-foreground">
-            {strategyName ?? t('Strategy')}
           </span>
         )}
         {/* The controls hold the right edge; the title keeps one gap to them
