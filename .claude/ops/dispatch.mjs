@@ -12,9 +12,8 @@
 // carries a long backlog assigned to Claude that nobody has handed over.
 //
 // What it will start, in order (pickDispatchable):
-//   - in the Space of the dev Domain (dev_control.domain_id), any Domain of it:
-//     a session on this Mac writes to this repository, so another Space's
-//     Elements never start one
+//   - in the dev Space (dev_control.activity_space_id): a session on this Mac
+//     writes to this repository, so another Space's Elements never start one
 //   - labelled 'dispatch', status todo or in_progress
 //   - assigned to a Worker whose ai_config.runner is 'claude-code'
 //   - nobody holds its lease (or the lease has lapsed)
@@ -58,6 +57,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { claimLease } from './singleLease.mjs'
+import { devSpace } from './devSpace.mjs'
 
 const REPO = join(dirname(fileURLToPath(import.meta.url)), '..', '..')
 
@@ -247,16 +247,16 @@ function board({ url, key }) {
 }
 
 async function control(db) {
-  const [row] = await db.get('dev_control?id=eq.1&select=paused,max_concurrent,domain:domains(activity_space_id)')
-  return { paused: !!row?.paused, max: Number(row?.max_concurrent ?? 3), space: row?.domain?.activity_space_id ?? null }
+  const { control: row, space } = await devSpace(db.get)
+  return { paused: !!row?.paused, max: Number(row?.max_concurrent ?? 3), space }
 }
 
 async function candidates(db, space) {
   const rows = await db.get(
     'elements?select=id,display_id,title,status,priority,labels,claimed_by,claim_expires_at,phase_id,created_at,'
-    + 'objects!inner(domain:domains!objects_domain_id_fkey!inner(activity_space_id)),element_assignees(role,workers(ai_config)),'
+    + 'objects!elements_object_id_fkey!inner(activity_space_id),element_assignees(role,workers(ai_config)),'
     + 'waits:element_edges!element_edges_to_element_fkey(edge_type,blocker:elements!element_edges_from_element_fkey(id,status))'
-    + `&objects.domain.activity_space_id=eq.${space}&labels=cs.${encodeURIComponent(JSON.stringify([DISPATCH_LABEL]))}&status=in.(todo,in_progress)`,
+    + `&objects.activity_space_id=eq.${space}&labels=cs.${encodeURIComponent(JSON.stringify([DISPATCH_LABEL]))}&status=in.(todo,in_progress)`,
   )
   return rows.map((r) => ({
     ...r,
@@ -342,7 +342,7 @@ function start(el, db, logKey, dryRun) {
 async function pass(db, logKey, dryRun) {
   const { paused, max, space } = await control(db)
   if (paused) return
-  if (!space) throw new Error('dev_control.domain_id is not set')
+  if (!space) throw new Error('dev_control.activity_space_id is not set')
   const rows = await candidates(db, space)
   const picked = pickDispatchable(rows, { running: new Set(running.keys()), slots: max - running.size, now: Date.now() })
   for (const el of picked) start(el, db, logKey, dryRun)

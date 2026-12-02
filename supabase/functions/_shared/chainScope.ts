@@ -399,6 +399,16 @@ export async function loadDerivationIntegrations(db: SupabaseClient, spaceId: st
   });
 }
 
+/** Where an Object is, as its row says. */
+export interface ObjectHome { domain_id: string | null; activity_space_id: string | null }
+
+/** Pure. The Space a run started on an Object's Element is in: the Object's.
+ *  An Object that says no Space, and is in no Domain either, takes the
+ *  parent run's. */
+export function childSpaceOf(home: ObjectHome | null, parentSpaceId: string | null): string | null {
+  return home?.activity_space_id ?? (home?.domain_id ? null : parentSpaceId);
+}
+
 /** The Portfolio an Object serves (strategyOfElement's resolution,
  *  keyed by the Object the minting path already holds). */
 export async function strategyIdForObject(db: SupabaseClient, objectId: string | null): Promise<string | null> {

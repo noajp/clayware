@@ -13,11 +13,6 @@
     "firstPassRate": "9cbd8faa-0809-42d2-a6fc-8ca0531d3e21",
     "openGaps": "71d90f0f-480b-40e4-b66c-9ebd84b41080"
   },
-  "domains": {
-    "simulation": "0c55268b-5e5d-403f-af89-1a7ea348459d",
-    "build": "a1f036d2-614d-4db1-b18d-ce685e13f810",
-    "fix": "7bebfa7e-dd88-406d-b432-f58fdc3d2545"
-  },
   "objects": {
     "scenario": "a00cd15c-dc51-4227-b87b-2b1186a6d4c7",
     "review": "873d9025-4646-4a9d-99e4-571be1e9b00c",

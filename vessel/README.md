@@ -6,10 +6,10 @@ Sustainment を、会社ごとの業務アプリを組み立てる器に育て�
 
 ## 一周と役割
 
-一つのシミュレーションを、三人の係が Domain をまたいで受け渡す。係はそれぞれ Clayware の Worker（AI）で、仕事は Element として板に載り、dispatcher が拾う。書くのも読むのも Claude。
+一つのシミュレーションを、三人の係が Object をまたいで受け渡す。係はそれぞれ Clayware の Worker（AI）で、仕事は Element として板に載り、dispatcher が拾う。書くのも読むのも Claude。
 
 ```
-シミュレーション Domain                組み立て Domain                 器の改修 Domain
+業務を集める                           器で組み立てる                  器を直す
 シナリオ係：シナリオを立てる（simulate）
    ↓ 依存（終わるとレビュー待ちへ）
 レビュー係：シナリオを確かめる（sim-review）
@@ -38,16 +38,16 @@ Sustainment を、会社ごとの業務アプリを組み立てる器に育て�
 
 ループは Clayware の機能だけで回す（結合試験を兼ねる）。id は [loop.json](loop.json) にあり、各係はそこから引く。
 
-- Vision「器を完成させる」（`visionId`）の下に Portfolio を三つ置き、それぞれが Domain を一つ持つ
+- Vision「器を完成させる」（`visionId`）の下に Portfolio を三つ置き、係の Object をそれぞれに結び付ける
 
-| Portfolio | Domain | 成功条件（Portfolio の measure） | 更新する係 |
+| Portfolio | Object | 成功条件（Portfolio の measure） | 更新する係 |
 |---|---|---|---|
-| 業務を集める（`portfolios.collect`） | シミュレーション | レビューを通ったシミュレーションの数（`intents.reviewed`） | レビュー係 |
-| 器で組み立てる（`portfolios.build`） | 組み立て | 最初の一回の組み立て率、%（`intents.firstPassRate`） | 組み立て係 |
-| 器を直す（`portfolios.fix`） | 器の改修 | 開いている欠けの数（`intents.openGaps`） | 組み立て係 |
+| 業務を集める（`portfolios.collect`） | `objects.scenario` `objects.review` | レビューを通ったシミュレーションの数（`intents.reviewed`） | レビュー係 |
+| 器で組み立てる（`portfolios.build`） | `objects.build` | 最初の一回の組み立て率、%（`intents.firstPassRate`） | 組み立て係 |
+| 器を直す（`portfolios.fix`） | `objects.gaps` | 開いている欠けの数（`intents.openGaps`） | 組み立て係 |
 
 - 板の読み書きはすべて CLI の `--profile dev`（Space を取るコマンドは開発の Space に縛られ、Sustainment のコマンドは通さない。トークンは持ち主のものなので、id で呼ぶコマンドには、`loop.json` の Object とそこで作った・読んだものの id だけを渡す）、組み立ては `--profile sim`（下の「シミュレーション」）。DB を直接書かない。例外は dispatcher と `.claude/ops/vessel.mjs`（判断の起票と通知、欠けの状態の付け外し、確かめ直しの一覧）
-- 係の仕事に要る入口が Clayware にないときは、回り道をせず、その入口を足す欠けとして起票する（器の欠けと同じ 2 つの条件は問わない。開発 Domain に起票する）
+- 係の仕事に要る入口が Clayware にないときは、回り道をせず、その入口を足す欠けとして起票する（器の欠けと同じ 2 つの条件は問わない。開発の Space に起票する）
 
 ## レビューの観点
 
@@ -68,7 +68,7 @@ Clay は別の作業の流れ（Muse）が作っている。Sustainment の作�
 - 重なったら、`main` に入っている方を正とし、その上に載せる。置き換えない
 - 器の入口（FDE が使う操作のすべて：Sustainment と定義書の読み書き、操作の実行、取り込み、射影や締めの読み出し）は、Clay の道具と同じ一覧 `supabase/functions/_shared/catalog.ts` の `CATALOG` に、area `sustainment` の道具として載せ、REST の経路（`supabase/functions/clayware-api/routes.ts`）にも出す。CLI（[docs/cli.md](../docs/cli.md)）のコマンドはその経路の一覧から作る（`cd web && npm run cli-routes`）。シミュレーションの一覧 `vessel/catalog.md` とは別物
 - Sustainment の中で動く AI（届いたものを読んで主張を出す、意図から定義書を書く）は入口とは別で、[PRODUCT.md §9.2](../PRODUCT.md) の Sustainment 専用の仕組みに従う。入口の道具と AI の仕組みのどちらに置くか決めきれなければ、判断として起票する
-- シミュレーションの FDE が使えるのは、`CATALOG` のうち area `sustainment` の道具だけで、CLI の `clayware commands --area sustainment` に並ぶコマンドとして呼ぶ（Space の id を引く `list-my-domains` も使ってよい）。Table や Element など器でない道具で代わりに組んで、条件を満たしたことにしない
+- シミュレーションの FDE が使えるのは、`CATALOG` のうち area `sustainment` の道具だけで、CLI の `clayware commands --area sustainment` に並ぶコマンドとして呼ぶ（Space の id を引く `get-me` も使ってよい）。Table や Element など器でない道具で代わりに組んで、条件を満たしたことにしない
 - 土台を書き換えないとは、既存の道具の挙動・引数・効果と、それが使える入口の範囲を変えないこと。新しく足す道具のための追記（`CATALOG`・`READS`・`DELETES`・`ToolArea`、その道具の許可）はしてよい。既存の道具が届く範囲を広げる変更（`ENTRY_POLICIES` の `writeAreas` に既存の area を足すなど）は、権限を広げることなので判断として起票する
 
 ## シミュレーション

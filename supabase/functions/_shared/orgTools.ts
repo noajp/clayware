@@ -2,12 +2,9 @@ import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { errorMessage, type ToolDef, type ToolResult } from "./boardTools.ts";
 
 // Setting up how a Space's work is organised: a Vision (what the Space aims
-// at; Portfolios hang from it, strategyTools.ts createInitiative) and a
-// Domain (a place of activity; Objects and Elements live in it). The same
-// rows the app's sidebar makes, under the same RLS: a member of the Space
-// may make either, and the Domain's maker is enrolled as its owner by the
-// domains_enrol_creator trigger. Both are made visible to the whole Space
-// (privacy workspace) unless asked private.
+// at; Portfolios hang from it, strategyTools.ts createInitiative). The same
+// row the app's sidebar makes, under the same RLS: a member of the Space may
+// make one, and the whole Space sees it (privacy workspace).
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -28,25 +25,7 @@ export const VISION_TOOLS: ToolDef[] = [
   },
 ];
 
-export const DOMAIN_TOOLS: ToolDef[] = [
-  {
-    name: "createDomain",
-    description: "Space に Domain（活動の場。Object と Element はこの中に置く）を作る。作った人がその Domain の owner になる。",
-    input_schema: {
-      type: "object",
-      properties: {
-        spaceId: { type: "string", description: "Space の UUID" },
-        name: { type: "string" },
-        description: { type: "string" },
-        private: { type: "boolean", description: "true ならメンバーだけが見る（既定は Space の全員）" },
-      },
-      required: ["spaceId", "name"],
-      additionalProperties: false,
-    },
-  },
-];
-
-export const ORG_TOOL_NAMES = new Set([...VISION_TOOLS, ...DOMAIN_TOOLS].map((t) => t.name));
+export const ORG_TOOL_NAMES = new Set(VISION_TOOLS.map((t) => t.name));
 
 export async function runOrgTool(
   db: SupabaseClient, name: string, input: Record<string, unknown>, userId: string | null,
@@ -58,7 +37,6 @@ export async function runOrgTool(
     const label = typeof input.name === "string" ? input.name.trim().slice(0, 200) : "";
     if (!label) return { ok: false, error: "name is required" };
     const description = typeof input.description === "string" ? input.description.trim().slice(0, 4000) || null : null;
-    const privacy = input.private === true ? "private" : "workspace";
 
     if (name === "createVision") {
       // Insert without RETURNING, then read back in a statement of its own:
@@ -72,19 +50,6 @@ export async function runOrgTool(
       if (error?.code === "42501") return { ok: false, error: "Vision は自分が入っている Space にだけ作れます" };
       if (error) throw error;
       const { data, error: rErr } = await db.from("visions").select("id, name, activity_space_id").eq("id", id).single();
-      if (rErr) throw rErr;
-      return { ok: true, data };
-    }
-
-    if (name === "createDomain") {
-      // Insert without RETURNING, then read back: the creator becomes a
-      // member (and so sees the row) only in the AFTER INSERT trigger.
-      const id = crypto.randomUUID();
-      const { error } = await db.from("domains")
-        .insert({ id, activity_space_id: spaceId, name: label, description, user_id: userId, privacy });
-      if (error?.code === "42501") return { ok: false, error: "Domain は自分が入っている Space にだけ作れます" };
-      if (error) throw error;
-      const { data, error: rErr } = await db.from("domains").select("id, name, activity_space_id, privacy").eq("id", id).single();
       if (rErr) throw rErr;
       return { ok: true, data };
     }

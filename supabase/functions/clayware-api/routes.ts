@@ -3,6 +3,7 @@ import { sanitizeName } from "../_shared/callerName.ts";
 import {
   EXTERNAL_READ_TOOLS, EXTERNAL_WRITE_TOOLS, externalToolDefs, isReadTool, type ExternalTool,
 } from "../_shared/externalTools.ts";
+import { acceptedSchema } from "../_shared/unlistedArgs.ts";
 
 // The REST shape of the outside-caller tools. Every route is one tool from
 // the allowlist in _shared/externalTools.ts — the list MCP offers — so the
@@ -26,7 +27,6 @@ export interface Route {
 }
 
 export const ROUTES: readonly Route[] = [
-  { method: "GET", path: "/domains", tool: "listMyDomains", summary: "Domains you belong to" },
   { method: "GET", path: "/objects", tool: "listObjects", summary: "Objects (archived ones excluded)" },
   { method: "GET", path: "/objects/{id}", tool: "getObject", idArg: "id", idIsUuid: true, summary: "One Object with its description, span, Lead, linked Portfolios and Element counts by status" },
   { method: "GET", path: "/elements", tool: "listElements", summary: "Elements, filtered" },
@@ -47,13 +47,12 @@ export const ROUTES: readonly Route[] = [
   { method: "GET", path: "/dependencies", tool: "listDependencies", summary: "What an Element or Object waits for, and what waits for it" },
   { method: "POST", path: "/dependencies", tool: "addDependency", creates: true, summary: "Make one Element (or Object) wait for another" },
   { method: "GET", path: "/search", tool: "findByText", summary: "Find Elements by title or description" },
-  { method: "GET", path: "/progress", tool: "getProgress", summary: "Status breakdown for a Domain or an Object" },
+  { method: "GET", path: "/progress", tool: "getProgress", summary: "Status breakdown for a Space or an Object" },
   { method: "GET", path: "/activity", tool: "getRecentActivity", summary: "Recent Element changes" },
   { method: "GET", path: "/workers", tool: "listWorkers", summary: "Workers you can assign" },
   { method: "GET", path: "/me", tool: "getMe", summary: "Who you are here: your user, Spaces and Worker" },
   { method: "GET", path: "/search/all", tool: "search", summary: "Search Elements, Objects, Portfolios and Notes at once" },
-  { method: "POST", path: "/objects", tool: "createObject", creates: true, summary: "Create an Object in a Domain" },
-  { method: "POST", path: "/domains", tool: "createDomain", creates: true, summary: "Create a Domain in a Space (you become its owner)" },
+  { method: "POST", path: "/objects", tool: "createObject", creates: true, summary: "Create an Object in a Space" },
   { method: "POST", path: "/visions", tool: "createVision", creates: true, summary: "Create a Vision in a Space" },
   { method: "GET", path: "/notes", tool: "listNotes", summary: "Notes: notebooks, or what is in one, or the Notes of an Object" },
   { method: "GET", path: "/notes/{id}", tool: "readNote", idArg: "id", idIsUuid: true, summary: "One Note: a page's text as Markdown, or what a notebook or section holds" },
@@ -283,7 +282,7 @@ export function planRequest(input: {
     return err(404, "not_found", `${NOT_FOUND_NOUN[route.tool] ?? "Sub-element"} not found`);
   }
 
-  const schema = toolDef(route.tool).input_schema as Schema;
+  const schema = acceptedSchema(route.tool, toolDef(route.tool).input_schema as Schema);
   let args: Record<string, unknown>;
   if (route.method === "GET") {
     const q = queryArgs(input.query, schema);
@@ -336,7 +335,9 @@ export function errorForToolFailure(message: string): ApiError {
 /** Pure. A tool's outcome as the HTTP status and JSON body. */
 export function toResponse(result: ToolResult, successStatus: 200 | 201): { status: number; body: unknown } {
   if (!result.ok) {
-    const e = errorForToolFailure(result.error);
+    const e = result.refused
+      ? { status: 403, code: "forbidden", message: result.error }
+      : errorForToolFailure(result.error);
     return { status: e.status, body: { error: { code: e.code, message: e.message } } };
   }
   return { status: successStatus, body: result.meta ? { data: result.data, meta: result.meta } : { data: result.data } };

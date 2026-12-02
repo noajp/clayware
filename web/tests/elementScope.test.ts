@@ -4,7 +4,7 @@ import { AGENT_MENTION, classifyElementComment, isOurElement, resolveElementName
 // el_OPS-030. Measured on the real board: `formatComment()` had no scope
 // check at all, so a comment on another team's Element passed straight
 // through and came out as `COMMENT   element:3bced448 — Capt. Hale: …` — no
-// display_id, no Object, no Domain. It was neither dropped nor readable,
+// display_id, no Object, no Space. It was neither dropped nor readable,
 // which is worse than either on its own.
 //
 // The fix has two halves, and both are pure decisions with no socket or REST
@@ -34,7 +34,7 @@ describe('classifyElementComment', () => {
 
   it('drops our own echo before checking whose board it is — on our own board too', () => {
     // Without this ordering, every one of our own progress comments on
-    // the dev Domain would re-report itself as a fresh COMMENT the moment it
+    // the dev Space would re-report itself as a fresh COMMENT the moment it
     // arrives back off the realtime stream.
     expect(classifyElementComment({ authorName: SELF, content: '● 進捗 — done', selfAuthor: SELF, isOurs: true })).toBeNull();
   });
@@ -69,7 +69,7 @@ describe('resolveElementName', () => {
   const seeded = new Map([['e1', { label: 'el_OPS-030 fix the scope check' }]]);
   const foreign = new Map([['e2', { label: 'el_LOG-003 燃料・発電機の供給網', inScope: false }]]);
 
-  it('prefers the seeded (the dev Domain) cache', () => {
+  it('prefers the seeded (the dev Space) cache', () => {
     expect(resolveElementName('e1', { elementState: seeded, foreignElementState: foreign })).toBe(
       'el_OPS-030 fix the scope check',
     );

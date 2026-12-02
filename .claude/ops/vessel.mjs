@@ -3,7 +3,7 @@
 // The vessel loop's own writes to the board (vessel/README.md).
 //
 // Everything here acts on the gap Object, objects.gaps of vessel/loop.json
-// (「器の欠け」in the Domain 器の改修). The loop's roles file their scenarios,
+// (「器の欠け」). The loop's roles file their scenarios,
 // reviews, builds and gaps through the CLI (--profile dev); this files what
 // needs the service role: a decision that notifies the Space's owner, and a
 // console screen no runner should pick up. It writes them the way the
@@ -43,6 +43,7 @@ import { readFileSync, realpathSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { parseArgs, readBody } from './lease.mjs'
+import { devSpace } from './devSpace.mjs'
 
 const REPO = join(dirname(fileURLToPath(import.meta.url)), '..', '..')
 
@@ -186,15 +187,14 @@ function board() {
 
 /** The vessel Object, the Claude Code runner and the Space's owner. */
 async function context(db) {
-  const [control] = await db.get('dev_control?id=eq.1&select=domain_id,domain:domains(activity_space_id)')
-  if (!control?.domain_id) throw new Error('dev_control.domain_id is not set')
-  const space = control.domain.activity_space_id
+  const { space } = await devSpace(db.get)
+  if (!space) throw new Error('dev_control.activity_space_id is not set')
   let loopText = ''
   try { loopText = readFileSync(join(REPO, 'vessel/loop.json'), 'utf8') } catch { /* checked below */ }
   const gapsId = gapObjectId(loopText)
   if (!gapsId) throw new Error('vessel/loop.json has no objects.gaps (the gap Object\'s id)')
-  const [object] = await db.get(`objects?id=eq.${gapsId}&select=id,domain:domains!objects_domain_id_fkey(activity_space_id)`)
-  if (!object || object.domain?.activity_space_id !== space) throw new Error(`the gap Object ${gapsId} is not in the dev Space`)
+  const [object] = await db.get(`objects?id=eq.${gapsId}&select=id,activity_space_id`)
+  if (!object || object.activity_space_id !== space) throw new Error(`the gap Object ${gapsId} is not in the dev Space`)
   const workers = await db.get(`workers?activity_space_id=eq.${space}&type=eq.ai_agent&select=id,ai_config`)
   // The loop's builder fixes the gaps (vessel/README.md); any Claude Code runner otherwise.
   const runner = workers.find((w) => w.ai_config?.runner === 'claude-code' && w.ai_config?.role === 'builder')

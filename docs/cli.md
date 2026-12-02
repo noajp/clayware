@@ -43,7 +43,7 @@ clayware help create-sustainment-function # 1 つのコマンドの引数
 コマンド名は MCP の道具の名前を小文字とハイフンにしたもの（`getSustainmentFunction` → `get-sustainment-function`）。道具の名前そのままでも呼べる。経路が `{id}` を持つものは、id を最初の語か `--id` で渡す。
 
 ```bash
-clayware list-my-domains                                         # Space の id（activity_space_id）を引く
+clayware get-me                                                  # Space の id（spaces の activity_space_id）を引く
 clayware list-sustainments --space-id <Space の UUID>
 clayware create-sustainment --space-id <Space の UUID> --name 経理
 clayware create-sustainment-function <Sustainment の UUID> --json @function.json

@@ -393,7 +393,7 @@ export async function runReadingTool(
     const { data: budget, error: budgetError } = await db.rpc("sustainment_ai_budget", { p_space_id: fn.spaceId });
     if (budgetError) {
       if ((budgetError as { code?: string }).code === "42501") {
-        return { ok: false, error: "ファイルを AI で読めるのは、この Space のメンバー（viewer を除く）だけです。Domain だけのメンバーは読めません" };
+        return { ok: false, error: "ファイルを AI で読めるのは、この Space のメンバー（viewer を除く）だけです。Space の外から招かれた人は読めません" };
       }
       throw budgetError;
     }

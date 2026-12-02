@@ -43,7 +43,7 @@ export const HARNESS_WRITE_TOOLS: ToolDef[] = [
     input_schema: {
       type: "object",
       properties: {
-        spaceId: { type: "string", description: "Space の UUID（listHarnesses の spaceId、listMyDomains の activity_space_id）" },
+        spaceId: { type: "string", description: "Space の UUID（listHarnesses の spaceId、getMe の spaces にある activity_space_id）" },
         name: { type: "string", description: "ハーネスの名前" },
         body: { type: "string", description: "本文（Markdown）" },
       },

@@ -301,7 +301,6 @@ export const STRATEGY_WRITE_TOOLS: ToolDef[] = [
         parentId: { type: "string", description: "親 Initiative の UUID（Sub Portfolio を作るとき）" },
         spaceId: { type: "string", description: "Space の UUID（最上位に作るとき）" },
         visionId: { type: "string", description: "属する Vision の UUID（最上位に作るとき。子は親の Vision に属する）" },
-        domainIds: { type: "array", items: { type: "string" }, description: "この筋道で動く Domain の UUID" },
         name: { type: "string" },
         description: { type: "string", description: "目的" },
       },
@@ -525,6 +524,7 @@ export async function runStrategyWriteTool(db: SupabaseClient, name: string, inp
           visionId = (v as { id: string }).id;
         }
         if (!parent && !spaceId) return { ok: false, error: "parentId（Sub Portfolio）か visionId / spaceId（最上位）を渡してください" };
+        // Taken from callers that still send it (unlistedArgs.ts).
         const domainIds = [...new Set(Array.isArray(input.domainIds) ? input.domainIds.map((d, i) => uuidOf(d, `domainIds[${i}]`)) : [])];
         // Every Domain must be one the caller sees, in the same Space — checked
         // before anything is made, so a refusal leaves nothing behind.
@@ -563,10 +563,10 @@ export async function runStrategyWriteTool(db: SupabaseClient, name: string, inp
         const initiative = await ownInitiative(db, uuidOf(input.initiativeId, "initiativeId"));
         const objectId = uuidOf(input.objectId, "objectId");
         const { data: obj, error: oErr } = await db.from("objects")
-          .select("id, domain:domains!objects_domain_id_fkey(activity_space_id)").eq("id", objectId).maybeSingle();
+          .select("id, activity_space_id").eq("id", objectId).maybeSingle();
         if (oErr) throw oErr;
         if (!obj) return { ok: false, error: "Object が見つかりません" };
-        const space = (obj as { domain?: { activity_space_id?: string | null } | null }).domain?.activity_space_id ?? null;
+        const space = (obj as { activity_space_id?: string | null }).activity_space_id ?? null;
         if (space !== initiative.activity_space_id) {
           return { ok: false, error: "Object は Initiative と同じ Space のものだけを結び付けられます" };
         }
@@ -583,7 +583,7 @@ export async function runStrategyWriteTool(db: SupabaseClient, name: string, inp
         const id = uuidOf(input.id, "id");
         const { data, error } = await db.from("strategies").delete().eq("id", id).select("id");
         if (error) {
-          if (error.code === "23503") return { ok: false, error: "この Initiative を指している Domain の取り組みがあります。先にそれを外してください。" };
+          if (error.code === "23503") return { ok: false, error: "この Portfolio を指している取り組みがあります。先にそれを外してください。" };
           throw error;
         }
         if (!data?.length) return { ok: false, error: "削除できるのは Initiative を作った人だけです（または存在しません）。" };
