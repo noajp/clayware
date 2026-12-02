@@ -37,6 +37,9 @@ insert into public.objects (id, name, activity_space_id, user_id) values
   (t.id('f_none'), 'In no Space', null, t.id('outsider'));
 insert into public.object_members (object_id, user_id, role) values
   (t.id('f_open'), t.id('object_owner'), 'owner'), (t.id('f_open'), t.id('guest_object'), 'member'), (t.id('f_open'), t.id('space_member'), 'member');
+insert into public.domains (id, name, activity_space_id, user_id) values (t.id('d_nospace'), 'No Space', null, t.id('object_owner'));
+insert into public.domain_members (domain_id, user_id, role) values (t.id('d_nospace'), t.id('object_owner'), 'owner') on conflict do nothing;
+insert into t.names values (t.id('d_nospace'), 'd_nospace');
 update public.objects set lead_id = (select id from public.workers where user_id = t.id('lead') and object_id is null limit 1) where id = t.id('f_open');
 insert into public.elements (id, title, object_id, status, due_date, is_approval) values
   (t.id('fe_open'), 'Free one', t.id('f_open'), 'todo', current_date + 2, false),
@@ -95,6 +98,29 @@ select t.equal(pg_temp.who_can(format('insert into public.elements (title, objec
 select t.equal(pg_temp.who_can(format('update public.elements set color = ''x'' where id = %L', t.id('fe_open'))), pg_temp.seen(), 'who edits an Element');
 select t.equal(pg_temp.who_can(format('update public.objects set color = ''x'' where id = %L', t.id('f_open'))), 'guest_object object_owner space_member', 'who edits the Object');
 select t.equal(pg_temp.who_can(format('update public.objects set domain_id = %L where id = %L', t.id('d_open'), t.id('f_open'))), null, 'who puts it in a Domain without managing both');
+-- Nor does a Domain carry it out of its Space: that is moving it between
+-- Spaces, for who owns both. Into one of its own Space, who manages both.
+do $$
+declare
+  into_domain text := 'update public.objects set domain_id = %L where id = ' || quote_literal(t.id('f_open'));
+  where_it_is text := format('select coalesce(t.n(domain_id), ''-'') || '' '' || t.n(activity_space_id) from public.objects where id = %L', t.id('f_open'));
+begin
+  insert into public.domain_members (domain_id, user_id, role) values
+    (t.id('d_other'), t.id('object_owner'), 'admin'), (t.id('d_other'), t.id('space_owner'), 'admin'), (t.id('d_open'), t.id('object_owner'), 'admin');
+  insert into public.object_members (object_id, user_id, role) values (t.id('f_open'), t.id('space_owner'), 'admin');
+  perform t.equal(t.try('object_owner', format('update public.objects set activity_space_id = %L where id = %L', t.id('s2'), t.id('f_open'))), 'error 42501', 'written into another Space by a member');
+  perform t.equal(t.try('object_owner', format(into_domain, t.id('d_other'))), 'error 42501', 'put in a Domain of another Space by a member who manages it');
+  perform t.equal(t.try('object_owner', format('update public.objects set domain_id = %L, activity_space_id = %L where id = %L', t.id('d_other'), t.id('s1'), t.id('f_open'))), 'error 42501', 'saying the Space it was in');
+  perform t.equal(t.try('object_owner', format(into_domain, t.id('d_nospace'))), 'error 42501', 'put in a Domain without a Space');
+  perform t.equal(t.try('space_owner', format(into_domain, t.id('d_other'))), 'error 42501', 'put there by the owner of one Space');
+  perform t.equal(t.try('object_owner', format(into_domain, t.id('d_open')), where_it_is), 'd_open s1', 'put in a Domain of its Space');
+  insert into public.activity_space_members (activity_space_id, user_id, role) values (t.id('s2'), t.id('space_owner'), 'owner');
+  perform t.equal(t.try('space_owner', format(into_domain, t.id('d_other')), where_it_is), 'd_other s2', 'put there by the owner of both');
+  perform t.equal(t.try('server', format(into_domain, t.id('d_other')), where_it_is), 'd_other s2', 'put there by the server');
+  delete from public.activity_space_members where activity_space_id = t.id('s2') and user_id = t.id('space_owner');
+  delete from public.object_members where object_id = t.id('f_open') and user_id = t.id('space_owner');
+  delete from public.domain_members where (domain_id, user_id) in ((t.id('d_other'), t.id('object_owner')), (t.id('d_other'), t.id('space_owner')), (t.id('d_open'), t.id('object_owner')));
+end $$;
 
 -- Managed by its owners and admins and the Space's owners.
 select t.equal(pg_temp.who(format('select alcon_internal.user_manages_object(%L)::text', t.id('f_open'))), 'object_owner space_owner', 'who manages it');
@@ -202,6 +228,14 @@ select t.equal(t.ask('domain_member', format('select count(*)::text from jsonb_a
 select t.equal(t.ask('domain_member', 'select string_agg(t.n((x->>''id'')::uuid), '' '' order by t.n((x->>''id'')::uuid)) from jsonb_array_elements(public.get_my_elements()->''elements'') x'), 'e_open fe_open', 'not in get_my_elements');
 select t.equal(t.try('server', 'select public.generate_due_soon_notifications()', pg_temp.told() || format(' and element_id = %L', t.id('fe_step'))), '(nothing)', 'not reported due');
 select t.equal(t.ask('domain_member', format('select count(*)::text from public.elements where parent_id = %L', t.id('fe_open'))), '1', 'shown to its parent');
+-- What it waits for and unblocks: told, without its row, to the Elements that
+-- are listed, and taken away from either end.
+insert into public.element_edges (from_element, to_element, edge_type) values
+  (t.id('fe_step'), t.id('fe_approval'), 'depends_on'), (t.id('fe_bare'), t.id('fe_step'), 'depends_on');
+select t.equal(t.ask('domain_member', format('select string_agg(t.n((x->>''from_element'')::uuid) || ''>'' || t.n((x->>''to_element'')::uuid) || coalesce(x->>''created_at'', ''''), '' '' order by t.n((x->>''from_element'')::uuid)) from jsonb_array_elements(public.get_now_work(%L)->''edges'') x', t.id('s1'))),
+               'fe_bare>fe_step fe_step>fe_approval', 'the dependencies of a step');
+select t.equal(t.try('domain_member', format('select public.set_element_dependency(%L, %L, %L, true)', t.id('s1'), t.id('fe_step'), t.id('fe_approval')),
+                     'select string_agg(t.n(from_element), '' '') from public.element_edges'), 'fe_bare', 'one taken away');
 
 -- The Space deleted: its Objects in no Domain stay, and only their members
 -- see them.

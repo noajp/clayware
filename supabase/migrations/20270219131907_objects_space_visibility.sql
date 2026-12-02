@@ -14,11 +14,15 @@
 -- 3. Managed (invite, remove members, archive, restore, hand over) by the
 --    Object's owners and admins and by the Space's owners.
 -- 4. Its approvals are decided by the same people, and by who made it.
+-- 5. Put in a Domain of another Space, it moves between Spaces: only someone
+--    who owns both does that, as when they write its Space. In a Domain of
+--    its own Space it is put by its owners and admins who manage the Domain.
 --
 -- Left as they are, on purpose: objects_domain_move_guard (an Object does
--- not leave its Domain yet), user_owns_worker_fields (its Space-owner branch
--- follows object_in_space), and readable_column_ids / custom_column_* — a
--- property that belongs to a Domain is not one of an Object in none.
+-- not leave its Domain yet, and 5 asks beside it), user_owns_worker_fields
+-- (its Space-owner branch follows object_in_space), and readable_column_ids /
+-- custom_column_* — a property that belongs to a Domain is not one of an
+-- Object in none.
 --
 -- Guarded: preview branches replay this on an empty database.
 
@@ -26,7 +30,8 @@ do $mig$
 begin
   if to_regclass('public.objects') is null or to_regclass('public.domains') is null
      or to_regclass('public.object_domains') is null or to_regclass('public.object_members') is null
-     or to_regclass('public.element_objects') is null
+     or to_regclass('public.element_objects') is null or to_regclass('public.activity_spaces') is null
+     or to_regclass('public.activity_space_members') is null
      or to_regprocedure('public.is_activity_space_member(uuid)') is null
      or to_regprocedure('alcon_internal.is_activity_space_member_as(uuid, uuid)') is null
      or to_regprocedure('alcon_internal.objects_set_space()') is null
@@ -239,4 +244,66 @@ begin
     end;
     $f$
   $sql$;
+
+  -- 5. Who may move it is asked in one place, however the Space is written.
+  execute $sql$
+    create or replace function alcon_internal.objects_set_space()
+    returns trigger language plpgsql security definer set search_path = '' as $f$
+    begin
+      if new.domain_id is not null then
+        -- The Domain is locked first and read in a statement of its own: a
+        -- Domain that moves meanwhile is waited for and then read as it
+        -- moved, or waits for this row and carries it too. Joined to the
+        -- Space: while one is deleted, the Domain can still name it.
+        perform 1 from public.domains d where d.id = new.domain_id for share;
+        select s.id into new.activity_space_id
+          from public.domains d
+          join public.activity_spaces s on s.id = d.activity_space_id
+         where d.id = new.domain_id;
+        if not found then
+          new.activity_space_id := null;
+        end if;
+        -- From one Domain to another is asked by objects_domain_move_guard.
+        if tg_op = 'INSERT' or old.domain_id is not null or auth.uid() is null
+           or old.activity_space_id is null
+           or new.activity_space_id is not distinct from old.activity_space_id then
+          return new;
+        end if;
+      else
+        if auth.uid() is null then
+          return new;
+        end if;
+        if tg_op = 'INSERT' then
+          if new.activity_space_id is null then
+            raise exception 'An Object needs a Domain or a Space' using errcode = '23502';
+          end if;
+          return new;
+        end if;
+        if new.activity_space_id is not distinct from old.activity_space_id then
+          return new;
+        end if;
+        -- Deleting the Space clears it (FK on delete set null).
+        if new.activity_space_id is null
+           and not exists (select 1 from public.activity_spaces s where s.id = old.activity_space_id) then
+          return new;
+        end if;
+      end if;
+      if new.activity_space_id is null
+         or not exists (select 1 from public.activity_space_members m
+                         where m.activity_space_id = new.activity_space_id
+                           and m.user_id = auth.uid() and m.role = 'owner')
+         or (old.activity_space_id is not null
+             and not exists (select 1 from public.activity_space_members m
+                              where m.activity_space_id = old.activity_space_id
+                                and m.user_id = auth.uid() and m.role = 'owner')) then
+        raise exception 'Only owners of both Spaces can move this Object' using errcode = '42501';
+      end if;
+      return new;
+    end
+    $f$
+  $sql$;
+  -- An Object written while its Domain moved is where its Domain is.
+  execute 'update public.objects o set activity_space_id = d.activity_space_id
+    from public.domains d
+   where d.id = o.domain_id and o.activity_space_id is distinct from d.activity_space_id';
 end $mig$;
