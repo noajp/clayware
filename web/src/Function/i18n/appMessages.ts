@@ -324,7 +324,6 @@ const APP_MESSAGES: Record<string, Row> = {
   'No members yet.': ['メンバーはまだいません。', '아직 구성원이 없습니다.', 'Aucun membre pour l’instant.', 'Aún no hay miembros.'],
   'Remove from Space': ['Space から外す', 'Space에서 제거', 'Retirer du Space', 'Quitar del Space'],
   'Danger zone': ['危険な操作', '위험 구역', 'Zone de danger', 'Zona de peligro'],
-  'Delete Activity space': ['Activity space を削除', 'Activity space 삭제', 'Supprimer l’Activity space', 'Eliminar Activity space'],
   'Schedule this space to be permanently deleted': ['この Space を完全に削除します', '이 Space를 영구 삭제하도록 예약합니다', 'Programmer la suppression définitive de ce Space', 'Programar la eliminación definitiva de este Space'],
   'Failed to load members': ['メンバーを読み込めませんでした', '구성원을 불러오지 못했습니다', 'Impossible de charger les membres', 'No se pudieron cargar los miembros'],
   'A Space needs at least one owner': ['Space には少なくとも 1 人のオーナーが必要です', 'Space에는 소유자가 한 명 이상 필요합니다', 'Un Space doit avoir au moins un propriétaire', 'Un Space necesita al menos un propietario'],
@@ -335,7 +334,7 @@ const APP_MESSAGES: Record<string, Row> = {
   'Couldn\'t update — you may no longer have owner access to this Space.': ['更新できませんでした。この Space のオーナー権限がなくなっている可能性があります。', '업데이트하지 못했습니다. 이 Space의 소유자 권한이 없을 수 있습니다.', 'Mise à jour impossible : vous n’avez peut-être plus les droits de propriétaire sur ce Space.', 'No se pudo actualizar: puede que ya no tengas acceso de propietario a este Space.'],
   'Failed to update role': ['役割を更新できませんでした', '역할을 업데이트하지 못했습니다', 'Impossible de mettre à jour le rôle', 'No se pudo actualizar el rol'],
   'Space members ({n})': ['Space のメンバー（{n}）', 'Space 구성원 ({n})', 'Membres du Space ({n})', 'Miembros del Space ({n})'],
-  'Everyone in "{space}", plus Guests invited into one of its Domains (except private Domains you’re not in). Invite and remove people from Activity space and Domain settings; change a Space member’s role here.': ['「{space}」の全員と、その Domain に招待されたゲストです（あなたが参加していない非公開の Domain を除く）。招待と削除は Activity space と Domain の設定で行い、Space のメンバーの役割はここで変更します。', '"{space}"의 모든 사람과 해당 Domain에 초대된 게스트입니다(참여하지 않은 비공개 Domain 제외). 초대와 제거는 Activity space 및 Domain 설정에서 하고, Space 구성원의 역할은 여기서 바꿉니다.', 'Tout le monde dans « {space} », plus les invités d’un de ses Domains (sauf les Domains privés dont vous n’êtes pas membre). Invitez et retirez depuis les réglages de l’Activity space et des Domains ; changez ici le rôle d’un membre du Space.', 'Todas las personas de «{space}», más los invitados a alguno de sus Domains (salvo los Domains privados en los que no estás). Invita y quita personas desde los ajustes de Activity space y Domain; cambia aquí el rol de un miembro del Space.'],
+  'Everyone in "{space}", plus Guests invited into one of its Domains (except private Domains you’re not in). Invite and remove people from Space and Domain settings; change a Space member’s role here.': ['「{space}」の全員と、その Domain に招待されたゲストです（あなたが参加していない非公開の Domain を除く）。招待と削除は Space と Domain の設定で行い、Space のメンバーの役割はここで変更します。', '"{space}"의 모든 사람과 해당 Domain에 초대된 게스트입니다(참여하지 않은 비공개 Domain 제외). 초대와 제거는 Space 및 Domain 설정에서 하고, Space 구성원의 역할은 여기서 바꿉니다.', 'Tout le monde dans « {space} », plus les invités d’un de ses Domains (sauf les Domains privés dont vous n’êtes pas membre). Invitez et retirez depuis les réglages du Space et des Domains ; changez ici le rôle d’un membre du Space.', 'Todas las personas de «{space}», más los invitados a alguno de sus Domains (salvo los Domains privados en los que no estás). Invita y quita personas desde los ajustes de Space y Domain; cambia aquí el rol de un miembro del Space.'],
   'No Space members yet.': ['Space のメンバーはまだいません。', '아직 Space 구성원이 없습니다.', 'Aucun membre du Space pour l’instant.', 'Aún no hay miembros del Space.'],
   'Make owner': ['オーナーにする', '소유자로 지정', 'Nommer propriétaire', 'Hacer propietario'],
   'Guests ({n})': ['ゲスト（{n}）', '게스트 ({n})', 'Invités ({n})', 'Invitados ({n})'],
@@ -748,11 +747,11 @@ const APP_MESSAGES: Record<string, Row> = {
   'Risk thresholds': ['リスクしきい値', '위험 임계값', 'Seuils de risque', 'Umbrales de riesgo'],
   'Set under Strategy': ['Strategy で設定します', 'Strategy에서 설정합니다', 'Se définit sous Strategy', 'Se define en Strategy'],
   'Go to Strategy settings': ['Strategy 設定へ', 'Strategy 설정으로', 'Aller aux réglages Strategy', 'Ir a los ajustes de Strategy'],
-  // The Space area's row descriptions (Settings › Activity space, redesign PR3).
+  // The Space area's row descriptions (Settings › Space, redesign PR3).
   'The name shown in the sidebar and in invitations for this Space.': ['サイドバーと招待に表示される、この Space の名前。', '사이드바와 초대에 표시되는 이 Space의 이름.', 'Le nom de ce Space, affiché dans la barre latérale et les invitations.', 'El nombre de este Space, mostrado en la barra lateral y en las invitaciones.'],
   'The emoji or image that stands for this Space in the sidebar.': ['サイドバーでこの Space を表す絵文字または画像。', '사이드바에서 이 Space를 나타내는 이모지 또는 이미지.', 'L’emoji ou l’image qui représente ce Space dans la barre latérale.', 'El emoji o la imagen que representa a este Space en la barra lateral.'],
   'How often Clay wakes to inspect what has been left waiting.': ['Clay が放置された待ちを点検するために起きる頻度。', 'Clay가 방치된 대기를 점검하기 위해 깨어나는 빈도.', 'La fréquence à laquelle Clay se réveille pour inspecter ce qui attend.', 'La frecuencia con la que Clay despierta para inspeccionar lo que lleva esperando.'],
-  // The Space's approval mode (Settings › Activity space).
+  // The Space's approval mode (Settings › Space).
   'Approval mode': ['承認モード', '승인 모드', 'Mode d’approbation', 'Modo de aprobación'],
   'Change in Space settings': ['Space 設定で変更', 'Space 설정에서 변경', 'Modifier dans les réglages du Space', 'Cambiar en los ajustes del Space'],
   'Ask every time': ['都度承認', '매번 승인', 'Demander à chaque fois', 'Preguntar cada vez'],

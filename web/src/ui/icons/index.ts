@@ -29,6 +29,7 @@ export {
   CompassRose,
   GuidingStar,
   Spearhead,
+  Stone,
   Layers,
   Tiers,
   Box,

@@ -28,7 +28,8 @@ export function useVisions() {
   });
   const all = query.data ?? EMPTY;
   const data = useMemo(() => visionsOfSpace(all, spaceId), [all, spaceId]);
-  return { data, loading: query.isPending };
+  // A failed re-read keeps what was read before: an error only when there is nothing.
+  return { data, loading: query.isPending, error: query.data ? null : (query.error as Error | null) ?? null };
 }
 
 /** The viewer's role in each Vision they are a member of (owner, admin,

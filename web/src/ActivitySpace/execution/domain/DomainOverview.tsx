@@ -54,7 +54,7 @@ export function DomainOverview({ domainId, onNavigate, onViewChange, onOpenNote 
     queryKey: ['domain-files-root', domainId], enabled: !!domainId && !!spaceOfDomain && canAttach, staleTime: Infinity, retry: false,
     queryFn: () => ensureArtifactRoot(spaceOfDomain!, { scope: 'domain', domainId: domainId! }),
   });
-  if (!domainId) return <p className="p-8 text-sm text-muted-foreground">{t('Choose a Domain from the sidebar.')}</p>;
+  if (!domainId) return <p className="p-8 text-sm text-muted-foreground">{t('Choose a Domain.')}</p>;
   if (query.isPending) return <p role="status" className="p-8 text-sm text-muted-foreground">{t('Loading Domain…')}</p>;
   if (!query.data) return <div role="alert" className="space-y-3 p-8 text-sm"><p>{t('Unable to load this Domain.')}</p><Button onClick={() => void query.refetch()}>{t('Retry')}</Button></div>;
   const { domain, explorer, initiatives } = query.data;

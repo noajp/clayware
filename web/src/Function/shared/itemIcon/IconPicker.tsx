@@ -349,7 +349,7 @@ export function ItemIconButton({ value, onChange, defaultIcon, size = 18, canEdi
   return (
     <IconPicker value={value} onChange={onChange} defaultIcon={defaultIcon}>
       <button type="button" aria-label={label ?? t('Change icon')} title={label ?? t('Change icon')}
-        className="-m-1 rounded-[6px] p-1 outline-none transition-colors hover:bg-[var(--surface-strong)] focus-visible:bg-[var(--surface-strong)]">
+        className="-m-1 inline-flex items-center justify-center rounded-[6px] p-1 outline-none transition-colors hover:bg-[var(--surface-strong)] focus-visible:bg-[var(--surface-strong)]">
         {icon}
       </button>
     </IconPicker>

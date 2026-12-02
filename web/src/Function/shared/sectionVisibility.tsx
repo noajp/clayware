@@ -6,7 +6,7 @@ import type { ActionItem } from '@/Function/shared/ActionMenus';
 import { DropdownMenuItem, DropdownMenuSeparator } from '@/ui/dropdown-menu';
 
 // Which sections of a concept's page this person has hidden — a Vision's
-// Artifacts, a Portfolio's Domains & Objects… Hidden from a section's own
+// Artifacts, a Portfolio's Objects… Hidden from a section's own
 // "…", shown again from the page's "…" beside its name. Kept in this
 // browser, per kind of page, so hiding a section on one Portfolio hides it
 // on every Portfolio.

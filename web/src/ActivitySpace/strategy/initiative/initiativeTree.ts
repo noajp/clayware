@@ -161,3 +161,10 @@ export function descendantObjects<T extends InitiativeMember>(
   }
   return out;
 }
+
+/** The Portfolio an Object's page names above it: the one it was opened
+ *  from while that holds it, else the first that does; null for none. */
+export function portfolioOfObject<T extends InitiativeMember>(portfolios: readonly T[], objectId: string, openedFromId: string | null): T | null {
+  const holding = portfolios.filter((p) => p.objectIds.includes(objectId)).sort(siblingOrder);
+  return holding.find((p) => p.id === openedFromId) ?? holding[0] ?? null;
+}

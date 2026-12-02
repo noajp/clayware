@@ -666,6 +666,13 @@ export const GuidingStar = glyph('GuidingStar', {
   line: <path d="M1.75 14.25h12.5" />,
 });
 
+// Activity: a three-sided stone, uneven as a found one is, its faces meeting
+// on a ridge — work that leaves something standing.
+export const Stone = glyph('Stone', {
+  solid: <path d="M8.9 2.3 13.9 11.2 11.6 13.5 4 13.7 2.1 11.5 6.6 2.9Z" {...SOFT} strokeWidth={1.4} />,
+  cut: <path d="M7.9 1.5 6.9 8.9 1.2 12.3M6.9 8.9 12.6 14.6" strokeWidth={1.1} strokeLinejoin="round" />,
+});
+
 // A Strategy: a spearhead, the axis of advance.
 export const Spearhead = glyph('Spearhead', {
   solid: <path d="M8 1.9 13.55 13.1 8 10.2 2.45 13.1Z" {...SOFT} />,

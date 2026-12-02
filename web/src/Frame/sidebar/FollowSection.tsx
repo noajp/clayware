@@ -10,7 +10,7 @@ import { DomainIcon } from '@/Function/shared/conceptIcons';
 import { useFollows, type FollowKind, type Followed } from '@/hooks/followData';
 import type { ElementWithDetails } from '@/hooks/useSupabase';
 
-/** "Following ▾", in Execution's sidebar: what this person follows (the
+/** "Following ▾", in Activity's sidebar: what this person follows (the
  *  check beside a page's "…"), of the kinds given; each opens where it lives.
  *  Absent until they follow something. */
 export function FollowSection({ kinds, activeId, onOpen }: {

@@ -17,7 +17,7 @@ export const GUIDE_SUMMARY = [
   "Clayware は、チームの業務アシスタント Clay を起点にした業務基盤。チームの誰もが Clay に頼み、Clay が計画を立てて作業を進め、判断と承認だけを人に回す。あなたは Clay の代わりに、接続した本人として働く。",
   "仕事を始める前に getClaywareGuide を一度読む。設計の考え方と、その Space の Portfolio・ハーネスが分かる。",
   "人は判断・承認・対外的な約束、AI は調査・下書き・集計・分析・実行。judge / decide / approve / answer の Element は人の仕事なので、代わりに閉じない。",
-  "Strategy（目的・成功条件・前提・意思決定）から Object（持ち場）と Element（行動の最小単位）へ。Element は何のためにあるか（basisIntentIds）を Strategy に結び付ける。",
+  "Activity は Vision → Portfolio（目的・成功条件・前提・意思決定）→ Object（持ち場）→ Element（実行の単位）の一つの木。Element は何のためにあるか（basisIntentIds）を Portfolio に結び付ける。",
   "顧客・候補・問い合わせのような外の世界のものは Object にせず、Table の行（tableData）に置く。Object は入れ子にしない。",
   "仕事のやり方はハーネスに書いてある。合うものを readHarness で読み、それに従う。決めたことと結果は記録に残し、次の AI がそれを読んで進められるようにする。",
 ].join("\n");
@@ -26,7 +26,7 @@ export const GUIDE_SUMMARY = [
 export const GUIDE_PRINCIPLES = `# Clayware の考え方
 
 ## 何のための道具か
-チームの業務アシスタント Clay を起点にした業務基盤。チームの誰もが Clay に頼み、Clay が計画を立てて作業を進め、判断と承認が要るところだけを人に回す。仕事は Strategy と Execution という管理の単位で整理し、会社ごとの業務は Sustainment（会社ごとに作る業務アプリ）として持つ。
+チームの業務アシスタント Clay を起点にした業務基盤。チームの誰もが Clay に頼み、Clay が計画を立てて作業を進め、判断と承認が要るところだけを人に回す。Space の中に Clay・Activity・Sustainment がある。仕事は Activity で、達成したいことから実行までを一つの木として扱い、会社ごとの業務は Sustainment（会社ごとに作る業務アプリ）として持つ。
 すべてが Space ごとの一つの共有データの上にあり、個人ではなくチームで使う。誰が頼んだ仕事でも、目的・判断・結果は組織の記録として残り、見られる範囲は権限で決まる。クリエイティブな作業ではなく、現実の課題を解決するために使う。
 
 ## 人と AI の分担
@@ -38,12 +38,12 @@ export const GUIDE_PRINCIPLES = `# Clayware の考え方
 ## 概念のつながり
 | 分類 | 何を扱うか | 単位 |
 |---|---|---|
-| Strategy | 何を達成し、どう勝つか | Vision（Space の目指す姿）→ Portfolio（それを勝ち取る筋道。入れ子にできる）。道具の Initiative（Strategy）は Portfolio に当たる |
-| Execution | 実際に行動する | Domain（活動の場）→ Object（Element をまとめる持ち場。プロジェクトに近い）→ Element（行動の最小単位） |
+| Clay | 言葉を交わして仕事を始め、決める | 会話 |
+| Activity | 目的に向かって、あとに残るものを作る | Vision（Space の目指す姿）→ Portfolio（それを勝ち取る筋道。入れ子にできる。道具の Initiative と Strategy は Portfolio に当たる）→ Object（Element をまとめる持ち場。プロジェクトに近い）→ Element（実行の単位）→ Sub-element（内訳） |
 | Sustainment | 会社の資源を正しく保つ | 会社ごとに作る業務アプリ（経理・CRM など）。中に請求・経費などの機能を持つ |
 
-- Strategy と Execution が仕事を管理する単位。Vision と Portfolio は目的・前提・意思決定・成功条件を持ち、担当や進捗は持たない。担当・期限・進捗・依存は Execution 側で扱う。
-- Sustainment は Strategy・Execution とは結び付けない別のアプリで、人との接点は Inbox だけ。中の機能（請求・経費など）は、それぞれが定義書（sustainment/v0：誰が何のために使うか〈intent〉と、things・commitments・facts・matches・norms・time・intake・approvals の節ごとの行、器が値として読む types〈型と会社の項目。金額は通貨つき〉と norms〈規範：CEL の式か値・有効期間・版〉と intakes〈取り込み口：列のある行か届いたファイルか・列や書類上の呼び名の読み替え・行を見分ける項目・通貨・日付の書式・取り込みを始めるきっかけ〉）を持つ。listSustainments で一覧し、createSustainment / createSustainmentFunction で作り、updateSustainmentFunction で下書きの定義書を書き、getSustainmentFunction で読み戻し、setSustainmentFunctionStatus で公開する。書き込みの定義書は intent・sections・types・norms・intakes・approvals・matches・views・closings をトップレベルに平らに渡す（getSustainmentFunction の返り値だけが definition に入れ子。definition に入れ子で渡しても中身を展開して受け取るが、正形は平らな形）。器（Clayware）には形だけを置き、会社の業務の中身（科目・税率・承認の段階・締め日など）は定義書に書き、区分・金額・率・閾値・列の名前のように器が使うものは types・norms・intakes に値で書く。公開の前に型・規範・取り込み口の名前・項目の型・参照・式の構文を検査する。公開した機能は追記だけの台帳を持つ：ingestSustainmentRecords で明細を取り込み口から主張として入れ（同じ行は二度入らない）、ingestSustainmentFile で届いたファイル（PDF・画像・メールの本文）を reads: "file" の取り込み口で読んで主張 1 件にし（自信の低い項目は空にして要確認、元のファイルは来歴に残る。同じファイルは二度読まない）、取り込み口に trigger（mail：Space の Gmail に届いたメール / webhook：issueSustainmentIntakeToken で出したアドレスに外が送る / schedule：時刻に https のファイルを取りに行く）を書いて公開すると、人が渡さなくても公開した人の権限で取り込みが始まり、失敗はその人の Inbox に出る。assertSustainmentRecord で主張を足し（前の主張の言い直しは restates）、confirmSustainmentRecord で確定し（人の判断が要るものは本人が確定すると言ったときだけ）、reverseSustainmentRecord で打ち消し、correctSustainmentRecord で訂正する（打ち消しと記録し直し。確定済みの記録の訂正は提案として入り、確認の流れの最後の段階まで確定したときに元の記録が打ち消される。それまでは元の記録が今の値）。listSustainmentRecords と getSustainmentRecordHistory で、誰がいつ確定・打ち消したかと履歴を読む。定義書の subjects〈対象：請求・社員の一日など、型と、同じ会社の鍵や参照でつながるほかの型の記録〉を書くと、getSustainmentSubjectHistory がその対象につながる記録すべての履歴を、記録した順に型と出どころつきで一つに並べる。記録は書き換えも削除もできない。定義書の matches〈対応：約束の型と事実の型を、対応の型の ref の項目と額で結ぶ〉を書くと、対応はその型の普通の主張として入り、側の額を超える対応は断られる。ref の項目は、参照先の型の今生きている記録を指さなければ断られる。getSustainmentProjection で、約束ごとの残り・事実ごとの未対応の額・型と項目で束ねた合計（取引先・年など）を、ある日の時点でも読める。定義書の views〈射影：型・列の名前ごとの式・where〉を書くと、view と基準の日 day で、記録ごとの値（残り・期限・払う額など。式は as_of と addDays・addMonths・addYears・daysBetween、日付の年・月・日・曜日を読む getFullYear・getMonth・getDayOfMonth・getDayOfWeek、日時と時間の minutesBetween・addMinutes・floorTo、型の記録のうち確定済みだけを数える confirmed を使える）を今の台帳から計算して読め、exceptions で今の台帳で規範を当て直した例外の一覧を読める（後から入った記録で判定が変わる。主張の時点の判定は evidence に残る）。定義書の closings〈締め：凍らせる型・閉じる人・閉じる前に確かめること・残す射影〉を書くと、closeSustainmentPeriod で期間を閉じられる（確定していない記録や規範に反した記録が残っていれば断られ、残っているものが返る。閉じるのは締めの人で、AI は締めが許すときだけ）。閉じた期間に起きた記録の主張・確定・打ち消し・訂正は断られ、閉じた時点の射影の行は listSustainmentClosings で読める。後から分かった事実は開いている期間の記録として入れ、射影の式の closed と closed_now で閉じた期間との差を読む。Table・ファイル・Team・Calendar は Sustainment ではなく、どの仕事でも使う道具。
+- Vision と Portfolio は目的・前提・意思決定・成功条件を持ち、担当や進捗は持たない。担当・期限・進捗・依存は Object と Element で扱う。Domain は Object を置く場所で、階層には入らない（Object を作る道具は domainId を取る）。
+- Sustainment は Activity とは結び付けない別のアプリで、人との接点は Inbox だけ。中の機能（請求・経費など）は、それぞれが定義書（sustainment/v0：誰が何のために使うか〈intent〉と、things・commitments・facts・matches・norms・time・intake・approvals の節ごとの行、器が値として読む types〈型と会社の項目。金額は通貨つき〉と norms〈規範：CEL の式か値・有効期間・版〉と intakes〈取り込み口：列のある行か届いたファイルか・列や書類上の呼び名の読み替え・行を見分ける項目・通貨・日付の書式・取り込みを始めるきっかけ〉）を持つ。listSustainments で一覧し、createSustainment / createSustainmentFunction で作り、updateSustainmentFunction で下書きの定義書を書き、getSustainmentFunction で読み戻し、setSustainmentFunctionStatus で公開する。書き込みの定義書は intent・sections・types・norms・intakes・approvals・matches・views・closings をトップレベルに平らに渡す（getSustainmentFunction の返り値だけが definition に入れ子。definition に入れ子で渡しても中身を展開して受け取るが、正形は平らな形）。器（Clayware）には形だけを置き、会社の業務の中身（科目・税率・承認の段階・締め日など）は定義書に書き、区分・金額・率・閾値・列の名前のように器が使うものは types・norms・intakes に値で書く。公開の前に型・規範・取り込み口の名前・項目の型・参照・式の構文を検査する。公開した機能は追記だけの台帳を持つ：ingestSustainmentRecords で明細を取り込み口から主張として入れ（同じ行は二度入らない）、ingestSustainmentFile で届いたファイル（PDF・画像・メールの本文）を reads: "file" の取り込み口で読んで主張 1 件にし（自信の低い項目は空にして要確認、元のファイルは来歴に残る。同じファイルは二度読まない）、取り込み口に trigger（mail：Space の Gmail に届いたメール / webhook：issueSustainmentIntakeToken で出したアドレスに外が送る / schedule：時刻に https のファイルを取りに行く）を書いて公開すると、人が渡さなくても公開した人の権限で取り込みが始まり、失敗はその人の Inbox に出る。assertSustainmentRecord で主張を足し（前の主張の言い直しは restates）、confirmSustainmentRecord で確定し（人の判断が要るものは本人が確定すると言ったときだけ）、reverseSustainmentRecord で打ち消し、correctSustainmentRecord で訂正する（打ち消しと記録し直し。確定済みの記録の訂正は提案として入り、確認の流れの最後の段階まで確定したときに元の記録が打ち消される。それまでは元の記録が今の値）。listSustainmentRecords と getSustainmentRecordHistory で、誰がいつ確定・打ち消したかと履歴を読む。定義書の subjects〈対象：請求・社員の一日など、型と、同じ会社の鍵や参照でつながるほかの型の記録〉を書くと、getSustainmentSubjectHistory がその対象につながる記録すべての履歴を、記録した順に型と出どころつきで一つに並べる。記録は書き換えも削除もできない。定義書の matches〈対応：約束の型と事実の型を、対応の型の ref の項目と額で結ぶ〉を書くと、対応はその型の普通の主張として入り、側の額を超える対応は断られる。ref の項目は、参照先の型の今生きている記録を指さなければ断られる。getSustainmentProjection で、約束ごとの残り・事実ごとの未対応の額・型と項目で束ねた合計（取引先・年など）を、ある日の時点でも読める。定義書の views〈射影：型・列の名前ごとの式・where〉を書くと、view と基準の日 day で、記録ごとの値（残り・期限・払う額など。式は as_of と addDays・addMonths・addYears・daysBetween、日付の年・月・日・曜日を読む getFullYear・getMonth・getDayOfMonth・getDayOfWeek、日時と時間の minutesBetween・addMinutes・floorTo、型の記録のうち確定済みだけを数える confirmed を使える）を今の台帳から計算して読め、exceptions で今の台帳で規範を当て直した例外の一覧を読める（後から入った記録で判定が変わる。主張の時点の判定は evidence に残る）。定義書の closings〈締め：凍らせる型・閉じる人・閉じる前に確かめること・残す射影〉を書くと、closeSustainmentPeriod で期間を閉じられる（確定していない記録や規範に反した記録が残っていれば断られ、残っているものが返る。閉じるのは締めの人で、AI は締めが許すときだけ）。閉じた期間に起きた記録の主張・確定・打ち消し・訂正は断られ、閉じた時点の射影の行は listSustainmentClosings で読める。後から分かった事実は開いている期間の記録として入れ、射影の式の closed と closed_now で閉じた期間との差を読む。Table・ファイル・Team・Calendar は Sustainment ではなく、どの仕事でも使う道具。
 - Element を作るときは、何のためにあるか（Strategy の成功条件・前提・意思決定の intent id）を basisIntentIds に渡す。Strategy が変わったとき、影響を受ける Element を見つけるのに使う。
 - Object は入れ子にしない。一つの Element を複数の Object に属させるときは linkElementToObject を使う。
 - 顧客・候補・問い合わせのような外の世界のものは Object ではなく Table の行に置く。分類は Table、文章はファイル、仕事のやり方はハーネスに置く。
@@ -65,7 +65,7 @@ export const GUIDE_PRINCIPLES = `# Clayware の考え方
 
 export const GUIDE_TOOL: ToolDef = {
   name: "getClaywareGuide",
-  description: "Clayware の設計の考え方（人と AI の分担、Strategy → Object → Element、Table とハーネスの使い分け、進め方）と、見られる Space ごとの最上位の Portfolio とハーネスの一覧を返す。仕事を始める前に一度読む。",
+  description: "Clayware の設計の考え方（人と AI の分担、Portfolio → Object → Element、Table とハーネスの使い分け、進め方）と、見られる Space ごとの最上位の Portfolio とハーネスの一覧を返す。仕事を始める前に一度読む。",
   input_schema: {
     type: "object",
     properties: { spaceId: { type: "string", description: "その Space のものだけにするとき、Space の UUID（省略可）" } },

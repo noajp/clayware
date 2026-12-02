@@ -20,7 +20,8 @@ const SETTINGS_VIEW = 'settings';
  *  navigation (strategyCreate, landOnTab) are not places, elementReturn is
  *  a return address rather than a place, and in-surface browsing
  *  (noteFolderId / noteSectionId / tableBrowse) stays within one screen —
- *  none of those move the key. */
+ *  none of those move the key. A Vision names a place only where it is what
+ *  the screen shows; elsewhere it is the one last looked at. */
 function routePartsOf(screen: ScreenSnapshot): (string | null)[] {
   const n = screen.navigation;
   return [
@@ -46,14 +47,22 @@ function routePartsOf(screen: ScreenSnapshot): (string | null)[] {
   ];
 }
 
+/** The Vision whose screen this is: its own, or its Portfolios' list. Anywhere
+ *  else the Vision in the navigation is only the one last looked at. */
+function visionPartOf(screen: ScreenSnapshot): string | null {
+  const n = screen.navigation;
+  return screen.view === 'vision' || (screen.view === 'strategy' && !n.strategyId) ? n.visionId ?? null : null;
+}
+
 /** Pure. What counts as "a different screen", as one comparable string. */
 export function routeKeyOf(screen: ScreenSnapshot): string {
-  return JSON.stringify(routePartsOf(screen));
+  return JSON.stringify([...routePartsOf(screen), visionPartOf(screen)]);
 }
 
 /** A retreat only ever lets go: every deep selection is kept or cleared,
  *  none is set to something new, and at least one is actually cleared.
- *  (The view itself may change — an Element detail's Object crumb both
+ *  (Closing a Portfolio lands on its Vision's list, so the Vision is not
+ *  compared. The view itself may change — an Element detail's Object crumb both
  *  clears the Element and lands on the Objects view.) */
 function isRetreat(before: ScreenSnapshot, after: ScreenSnapshot): boolean {
   const b = routePartsOf(before);

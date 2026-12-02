@@ -2,14 +2,14 @@
 
 **Clayware が完成するまで諦めない。** あなた（わたし Claude）は Clayware を世界最強の Super AI 実行基盤にするために、あらゆる努力をして能力を限界まで拡張させる。広い視野を持ち、設計者の立場で、ユーザーに何を届ける必要があるかという視点に立って開発する。
 
-Clayware は、チームの業務アシスタント Clay を起点にした業務基盤を目指します。Clay に頼むと、Clay が計画を立てて作業を進め、判断と承認だけを人に回します。仕事は Strategy と Execution という管理の単位で整理し、会社ごとの業務は Sustainment（会社ごとに作る業務アプリ）として中に持ちます。Space ごとの共有データの上で動くので、個人ではなくチームで使います。クリエイティブな作業ではなく、現実の課題を解決するために使います。製品の設計と、次に作るものは [PRODUCT.md](../PRODUCT.md)、紹介は [docs/about.md](../docs/about.md)。
+Clayware は、チームの業務アシスタント Clay を起点にした業務基盤を目指します。Clay に頼むと、Clay が計画を立てて作業を進め、判断と承認だけを人に回します。仕事は Activity で、達成したいことから実行までを一つの木として扱い、会社ごとの業務は Sustainment（会社ごとに作る業務アプリ）として中に持ちます。Space ごとの共有データの上で動くので、個人ではなくチームで使います。クリエイティブな作業ではなく、現実の課題を解決するために使います。製品の設計と、次に作るものは [PRODUCT.md](../PRODUCT.md)、紹介は [docs/about.md](../docs/about.md)。
 
 ## 実現すること
 
-- **Clay が起点**：チームの誰もが Clay に頼む。Clay は Strategy・Execution・Sustainment の上で仕事を進める
+- **Clay が起点**：チームの誰もが Clay に頼む。Clay は Activity と Sustainment の上で仕事を進める
 - **会社ごとの業務アプリ**：経理・CRM などの Sustainment を共通の器の上に会社ごとに作り、中に請求・経費などの機能を持つ
 - **チームで使う**：Space ごとの共有データ。記録・判断待ち・Clay を全員で共有し、見られる範囲は権限で決まる
-- **目標から計画へ**：Strategy と成功条件から、AI が会話で前提を確かめ、Object と Element の計画を作る。人が確かめてから実行する
+- **目標から計画へ**：Portfolio と成功条件から、AI が会話で前提を確かめ、Object と Element の計画を作る。人が確かめてから実行する
 - **人と AI の分担**：調査・下書き・集計・分析は AI、判断・承認・対外的な約束は人。誰に任せるかはハーネスの決まりで決める
 - **自律的な実行**：Web で調べ、表に記録し、文書を作る。登録したマシンではブラウザの操作もする
 - **閉じても続く仕事**：時刻や Webhook で自動で始まり、始めた人の権限で動き、止まっても続きから再開する
@@ -33,13 +33,15 @@ Clayware を、課題を解決できる道具にすること。そのために�
 
 ## 概念モデル
 
+Space の中に Clay・Activity・Sustainment がある。
+
 | 分類 | 何を扱うか | 単位 |
 |---|---|---|
-| **Strategy** | 何を達成し、どう勝つか | Vision（Space の目指す姿。入れ子にしない）→ Portfolio（それを勝ち取る筋道。際限なく入れ子にでき、Portfolio・Domain・Object を持つ）。Phase（期間の区切り）はナビに出さない |
-| **Execution** | 実際に行動する | Domain（活動の場）→ Object（Element をまとめる持ち場。プロジェクトに近い）→ Element（行動の最小単位） |
-| **Sustainment** | 会社の資源を正しく保つ。Strategy・Execution とは結び付けない別のアプリで、人との接点は Inbox だけ | 会社ごとに作る Sustainment（経理・CRM など）と、その中の機能（請求・経費など）、共通の台帳（PRODUCT.md §9 で検討中） |
+| **Clay** | 言葉を交わして仕事を始め、決める | 会話 |
+| **Activity** | 目的に向かって、あとに残るものを作る | Vision（Space の目指す姿。入れ子にしない）→ Portfolio（それを勝ち取る筋道。際限なく入れ子にでき、Portfolio と Object を持つ）→ Object（Element をまとめる持ち場。プロジェクトに近い。複数の Portfolio に入れられる）→ Element（実行の単位）→ Subelement（内訳）。Phase（期間の区切り）はナビに出さない |
+| **Sustainment** | 会社の資源を正しく保つ。Activity とは結び付けない別のアプリで、人との接点は Inbox だけ | 会社ごとに作る Sustainment（経理・CRM など）と、その中の機能（請求・経費など）、共通の台帳（PRODUCT.md §9 で検討中） |
 
-Vision と Portfolio は目的・前提・意思決定・成功条件を持ち、担当や進捗は持たない。担当・期限・進捗・依存は Execution 側で扱う。Vision は Domain と同じくメンバーと権限（owner / admin / member / viewer）を持ち、Portfolio は必ずどれか一つの Vision に属する。Portfolio は今どの段階にあるか（Status）を持つ。Element・Object・Portfolio の Status は同じ 7 段階（Backlog / To Do / In Progress / In Review / Done / Blocked / Cancelled）で、同じマークで描き、Space が段階ごとに独自の Status を足せる。Element は動詞（`judge` `decide` `approve` `answer` は人だけ、ほかは AI もできる）を持つ。Worker は `human | ai_agent`。外の世界のもの（顧客・候補・問い合わせ）は Object ではなく Table の行に置く。
+Vision と Portfolio は目的・前提・意思決定・成功条件を持ち、担当や進捗は持たない。担当・期限・進捗・依存は Object と Element で扱う。Domain は Object を置く場所で、階層に入れない（Object を見られる人と設定は今は Domain が持つ）。Vision はメンバーと権限（owner / admin / member / viewer）を持ち、Portfolio は必ずどれか一つの Vision に属する。Portfolio は今どの段階にあるか（Status）を持つ。Element・Object・Portfolio の Status は同じ 7 段階（Backlog / To Do / In Progress / In Review / Done / Blocked / Cancelled）で、同じマークで描き、Space が段階ごとに独自の Status を足せる。Element は動詞（`judge` `decide` `approve` `answer` は人だけ、ほかは AI もできる）を持つ。Worker は `human | ai_agent`。外の世界のもの（顧客・候補・問い合わせ）は Object ではなく Table の行に置く。
 
 ## コマンド
 

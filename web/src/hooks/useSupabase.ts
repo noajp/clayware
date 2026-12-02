@@ -117,7 +117,6 @@ export {
   fetchLabelUsageByDomain,
   mergeDomainLabelColors,
   removeDomainElementType,
-  reorderDomains,
   setDomainLabelColor,
   updateDomain,
   useDomains,

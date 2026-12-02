@@ -113,7 +113,7 @@ export function ProfileOverview({ userId, onNavigate, onViewChange }: {
           : <ul>{view.comingUp.map((el) => <Row key={el.id} el={el} onOpen={openElement} right={formatDateOnly(el.due_date, locale)} />)}</ul>}
       </Section>
 
-      <Section title={t('Activity')}>
+      <Section title={t('Recently finished')}>
         {view.finished.length === 0
           ? <p className="px-2 text-[13px] text-muted-foreground">{t('Nothing finished yet.')}</p>
           : <ul>{view.finished.map((el) => <Row key={el.id} el={el} onOpen={openElement} right={formatRelative(el.updated_at)} />)}</ul>}

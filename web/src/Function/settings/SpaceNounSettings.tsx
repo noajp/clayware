@@ -9,7 +9,7 @@ import { Button } from '@/ui/button';
 import { FIELD, CARD_FLAT } from '@/shared/designTokens';
 import { SettingsIsland } from './SettingsControls';
 
-// Settings > Activity space > Names: what this Space calls Strategy, Object
+// Settings > Space > Names: what this Space calls Strategy, Object
 // and Element. The page itself keeps the built-in names (tBuiltIn), so the
 // row a name is typed into still says which thing it renames; the preview
 // beside it reads the words as typed, before they are saved.

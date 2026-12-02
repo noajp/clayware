@@ -10,7 +10,7 @@ import { requestNewDeck } from '@/ActivitySpace/artifacts/slides/newDeckRequest'
 import { openInApp } from '@/Function/shared/appNavigation';
 import { toggleReaction, useVisionReactions } from '@/hooks/commentData';
 import { useAuthContext } from '@/providers/AuthProvider';
-import { NavStrategyModeIcon } from '@/Frame/sidebar/NavIcons';
+import { NavStrategyIcon, NavStrategyModeIcon } from '@/Frame/sidebar/NavIcons';
 import { useWorkspaceActions } from '@/Frame/WorkspaceActionsContext';
 import { useI18n } from '@/Function/i18n/I18nProvider';
 import { ItemIcon } from '@/Function/shared/itemIcon/ItemIcon';
@@ -25,15 +25,18 @@ import { appDialog } from '@/Function/shared/appDialogStore';
 import { formatError } from '@/Function/shared/formatError';
 import { EmptyState } from '@/Function/shared/EmptyState';
 import { useStrategiesInSpace } from '@/hooks/strategyData';
+import { siblingOrder } from '../initiative/initiativeTree';
 import { updateVision, useMyVisionRoles, useVisions } from '@/hooks/visionData';
 
 /** A Vision's own page, as a Domain has its overview: its name and what it
  *  aims for, then the Portfolios it holds (the top ones; each opens its own
  *  page, where the nested ones are). */
-export function VisionView({ visionId, onOpenPortfolio, onAddPortfolio }: {
+export function VisionView({ visionId, onOpenPortfolio, onOpenPortfolios, onAddPortfolio }: {
   /** null = the Space's first Vision. */
   visionId: string | null;
   onOpenPortfolio: (strategyId: string, visionId: string) => void;
+  /** The Portfolios' own list, where they are reordered and nested. */
+  onOpenPortfolios: (visionId: string) => void;
   onAddPortfolio: (visionId: string) => void;
 }) {
   const { t } = useI18n();
@@ -51,7 +54,10 @@ export function VisionView({ visionId, onOpenPortfolio, onAddPortfolio }: {
     { id: 'vision-artifacts', label: t('Artifacts') },
     { id: 'vision-portfolios', label: t('Portfolios') },
   ]);
-  const actions = [...useVisionActions(vision, role), ...sectionItems];
+  const actions = [
+    ...(vision ? [{ key: 'arrange', label: t('Arrange Portfolios'), icon: <NavStrategyIcon size={14} />, onSelect: () => onOpenPortfolios(vision.id) }] : []),
+    ...useVisionActions(vision, role), ...sectionItems,
+  ];
   const userId = useAuthContext().user?.id ?? null;
   const { reactions, refresh: refreshReactions } = useVisionReactions(vision?.id ?? null);
   const reactWith = async (emoji: string) => {
@@ -63,7 +69,7 @@ export function VisionView({ visionId, onOpenPortfolio, onAddPortfolio }: {
   const { data: strategies } = useStrategiesInSpace();
   const portfolios = useMemo(() => strategies
     .filter((s) => s.vision_id === vision?.id && s.parentIds.every((p) => !strategies.some((o) => o.id === p && o.vision_id === vision?.id)))
-    .sort((a, b) => a.name.localeCompare(b.name)), [strategies, vision?.id]);
+    .sort(siblingOrder), [strategies, vision?.id]);
 
   if (!vision) {
     return loading ? null : (
@@ -85,7 +91,7 @@ export function VisionView({ visionId, onOpenPortfolio, onAddPortfolio }: {
         follow={{ kind: 'vision', id: vision.id }} />
       <div className="flex-1 overflow-auto">
         <DetailPage head={
-          <PageHead key={vision.id} icon={<ItemIcon icon={vision.icon} fallback={<NavStrategyModeIcon size={20} />} />} title={vision.name} description={vision.description ?? ''} canEdit={canEdit}
+          <PageHead key={vision.id} icon={<ItemIcon icon={vision.icon} size={20} fallback={<NavStrategyModeIcon size={20} />} />} title={vision.name} description={vision.description ?? ''} canEdit={canEdit}
             titleLabel={t('Vision name')} titlePlaceholder={t('Vision name')}
             descriptionLabel={t('Description')} descriptionPlaceholder={t('Describe this Vision…')}
             onSaveTitle={(name) => { if (name.trim() && name !== vision.name) void save({ name: name.trim() }); }}

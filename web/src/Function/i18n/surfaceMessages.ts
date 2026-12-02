@@ -9,7 +9,18 @@ const SURFACE_MESSAGES: Record<string, Row> = {
   'Mark as not done': ['未完了に戻す', '미완료로 되돌리기', 'Marquer comme non terminé', 'Marcar como no hecho'],
   'Follow': ['フォロー', '팔로우', 'Suivre', 'Seguir'],
   'Unfollow': ['フォローをやめる', '팔로우 취소', 'Ne plus suivre', 'Dejar de seguir'],
-  'Your Execution': ['あなたの Execution', '내 Execution', 'Votre Execution', 'Tu Execution'],
+  // The rail's names for a Space's three parts stay as they are in every language.
+  'Activity': ['Activity', 'Activity', 'Activity', 'Activity'],
+  'Your Activity': ['あなたの Activity', '내 Activity', 'Votre Activity', 'Tu Activity'],
+  'Visions': ['Visions', 'Visions', 'Visions', 'Visions'],
+  'Arrange Portfolios': ['Portfolio を並べ替える', 'Portfolio 정렬', 'Organiser les Portfolios', 'Ordenar los Portfolios'],
+  'Could not load. Reload the page to try again.': ['読み込めませんでした。ページを再読み込みしてください。', '불러오지 못했습니다. 페이지를 새로고침하세요.', 'Chargement impossible. Rechargez la page.', 'No se pudo cargar. Recarga la página.'],
+  'The places Objects are kept. Who sees an Object, and its types and settings, come from its Domain.': ['Object を置く場所です。Object を見られる人、種類、設定は、置いた Domain で決まります。', 'Object를 두는 곳입니다. Object를 볼 수 있는 사람과 종류, 설정은 Domain에서 정합니다.', 'Les endroits où sont rangés les Objects. Qui voit un Object, ses types et ses réglages viennent de son Domain.', 'Los lugares donde se guardan los Objects. Quién ve un Object, sus tipos y sus ajustes vienen de su Domain.'],
+  'A Domain is where Objects are kept.': ['Domain は Object を置く場所です。', 'Domain은 Object를 두는 곳입니다.', 'Un Domain est l’endroit où sont rangés les Objects.', 'Un Domain es donde se guardan los Objects.'],
+  'Not in a Portfolio': ['Portfolio に入っていない Object', 'Portfolio에 없는 Object', 'Hors Portfolio', 'Fuera de un Portfolio'],
+  'What the Space aims to become': ['Space の目指す姿', 'Space가 지향하는 모습', 'Ce que le Space veut devenir', 'Lo que el Space quiere llegar a ser'],
+  'A way to get there': ['それを勝ち取る筋道', '그곳에 이르는 길', 'Un chemin pour y arriver', 'Un camino para llegar'],
+  'Holds the Elements of one piece of work': ['Element をまとめる持ち場', 'Element를 모아 두는 곳', 'Réunit les Elements d’un même travail', 'Reúne los Elements de un mismo trabajo'],
   'Show as': ['表示', '표시', 'Afficher en', 'Mostrar como'],
   'Preview': ['プレビュー', '미리보기', 'Aperçu', 'Vista previa'],
   'Code': ['コード', '코드', 'Code', 'Código'],
@@ -126,7 +137,7 @@ const SURFACE_MESSAGES: Record<string, Row> = {
   'Domains in this Space or shared with you, connected through this Strategy’s Objects.': ['この Strategy の Object を通じてつながる、この Space と共有された Domain。', '이 Strategy의 Object를 통해 이어진, 이 Space나 공유받은 Domain.', 'Domains de ce Space ou partagés avec vous, reliés par les Objects de cette Strategy.', 'Domains de este Space o compartidos contigo, conectados por los Objects de esta Strategy.'],
 
   // ── Domain overview ───────────────────────────────────────────
-  'Choose a Domain from the sidebar.': ['サイドバーから Domain を選んでください。', '사이드바에서 Domain을 선택하세요.', 'Choisissez un Domain dans la barre latérale.', 'Elige un Domain en la barra lateral.'],
+  'Choose a Domain.': ['Domain を選んでください。', 'Domain을 선택하세요.', 'Choisissez un Domain.', 'Elige un Domain.'],
   'Loading Domain…': ['Domain を読み込み中…', 'Domain 불러오는 중…', 'Chargement du Domain…', 'Cargando el Domain…'],
   'Unable to load this Domain.': ['この Domain を読み込めませんでした。', '이 Domain을 불러오지 못했습니다.', 'Impossible de charger ce Domain.', 'No se pudo cargar este Domain.'],
   'Unable to refresh this Domain. Showing the last loaded data; drafts are retained.': ['この Domain を更新できませんでした。最後に読み込んだ内容を表示しています。下書きは残っています。', '이 Domain을 새로 고치지 못했습니다. 마지막으로 불러온 내용을 보여 주며, 초안은 유지됩니다.', 'Impossible d’actualiser ce Domain. Les dernières données chargées sont affichées ; les brouillons sont conservés.', 'No se pudo actualizar este Domain. Se muestran los últimos datos cargados; los borradores se conservan.'],
@@ -138,9 +149,6 @@ const SURFACE_MESSAGES: Record<string, Row> = {
   'New Portfolio': ['新しい Portfolio', '새 Portfolio', 'Nouveau Portfolio', 'Nuevo Portfolio'],
   'Add existing Portfolio': ['既存の Portfolio を追加', '기존 Portfolio 추가', 'Ajouter un Portfolio existant', 'Añadir un Portfolio existente'],
   'Portfolio name': ['Portfolio の名前', 'Portfolio 이름', 'Nom du Portfolio', 'Nombre del Portfolio'],
-  'Domains & Objects': ['Domains & Objects', 'Domains & Objects', 'Domains & Objects', 'Domains & Objects'],
-  'Add Domain or Object': ['Domain か Object を追加', 'Domain 또는 Object 추가', 'Ajouter un Domain ou un Object', 'Añadir un Domain o un Object'],
-  'Add Domain': ['Domain を追加', 'Domain 추가', 'Ajouter un Domain', 'Añadir un Domain'],
   'Display': ['表示', '표시', 'Affichage', 'Visualización'],
   'Hide section': ['セクションを隠す', '섹션 숨기기', 'Masquer la section', 'Ocultar sección'],
   '{name} actions': ['{name} の操作', '{name} 작업', 'Actions : {name}', 'Acciones de {name}'],
@@ -179,7 +187,6 @@ const SURFACE_MESSAGES: Record<string, Row> = {
   'Object name': ['Object 名', 'Object 이름', 'Nom de l’Object', 'Nombre del Object'],
   'Read-only': ['閲覧のみ', '읽기 전용', 'Lecture seule', 'Solo lectura'],
   'Search Strategies…': ['Strategy を検索…', 'Strategy 검색…', 'Chercher des Strategies…', 'Buscar Strategies…'],
-  'Search Objects across Domains…': ['Domain をまたいで Object を検索…', 'Domain 전체에서 Object 검색…', 'Chercher des Objects dans tous les Domains…', 'Buscar Objects en todos los Domains…'],
   '{error} — change reverted': ['{error} — 変更を元に戻しました', '{error} — 변경을 되돌렸습니다', '{error} — modification annulée', '{error} — cambio revertido'],
   "Only the Strategy's owner can edit it": ['この Strategy を編集できるのはオーナーだけです', '이 Strategy는 소유자만 편집할 수 있습니다', 'Seul le propriétaire de la Strategy peut la modifier', 'Solo el propietario de la Strategy puede editarla'],
 
@@ -212,6 +219,7 @@ const SURFACE_MESSAGES: Record<string, Row> = {
   'Navigate': ['移動', '이동', 'Naviguer', 'Navegar'],
   'Open': ['開く', '열기', 'Ouvrir', 'Abrir'],
   'Space': ['Space', 'Space', 'Space', 'Space'],
+  'Create your Space': ['Space を作成', 'Space 만들기', 'Créez votre Space', 'Crea tu Space'],
   'Denied': ['却下', '거부됨', 'Refusé', 'Rechazado'],
   'Unable to load your overview.': ['概要を読み込めませんでした。', '개요를 불러올 수 없습니다.', 'Impossible de charger votre vue d’ensemble.', 'No se pudo cargar tu resumen.'],
 
@@ -234,9 +242,7 @@ const SURFACE_MESSAGES: Record<string, Row> = {
   'the pending work': ['保留中の作業', '보류 중인 작업', 'le travail en attente', 'el trabajo pendiente'],
 
   // ── Domains / Strategy / Settings Confirmations ───────────────
-  'Top-level containers for organizations, operations, or workspaces. Objects multi-home across Domains.': ['組織・事業・ワークスペースの最上位コンテナです。Object は複数の Domain に所属できます。', '조직, 운영, 워크스페이스의 최상위 컨테이너입니다. Object는 여러 Domain에 동시에 속할 수 있습니다.', 'Conteneurs de premier niveau pour les organisations ou équipes. Les Objects peuvent appartenir à plusieurs Domains.', 'Contenedores de nivel superior para organizaciones o áreas. Los Objects pueden pertenecer a varios Domains.'],
   'No Domains yet': ['Domain がまだありません', '아직 Domain이 없습니다', 'Aucun Domain pour le moment', 'Aún no hay Domains'],
-  'Create a Domain from the sidebar to organize Objects and Elements.': ['サイドバーから Domain を作成して、Object や Element を整理しましょう。', '사이드바에서 Domain을 만들어 Object와 Element를 정리하세요.', 'Créez un Domain depuis la barre latérale pour organiser vos Objects et Elements.', 'Crea un Domain desde la barra lateral para organizar Objects y Elements.'],
   'Delete this assumption? This cannot be undone.': ['この前提を削除しますか？元に戻せません。', '이 가정을 삭제할까요? 되돌릴 수 없습니다.', 'Supprimer cette hypothèse ? Cette action est irréversible.', '¿Eliminar esta suposición? Esta acción no se puede deshacer.'],
   'Delete this decision? This cannot be undone.': ['この意思決定を削除しますか？元に戻せません。', '이 결정을 삭제할까요? 되돌릴 수 없습니다.', 'Supprimer cette décision ? Cette action est irréversible.', '¿Eliminar esta decisión? Esta acción no se puede deshacer.'],
   'Delete the Phase "{name}"? Its Objects and Elements stay, just unassigned.': ['Phase「{name}」を削除しますか？紐づく Object や Element は未割り当てのまま残ります。', 'Phase "{name}"을(를) 삭제할까요? 속한 Object와 Element는 미할당 상태로 남습니다.', 'Supprimer la Phase « {name} » ? Ses Objects et Elements resteront simplement non assignés.', '¿Eliminar la Phase "{name}"? Sus Objects y Elements permanecerán sin asignar.'],
@@ -260,7 +266,6 @@ const SURFACE_MESSAGES: Record<string, Row> = {
   'Control who can find and access this Domain.': ['この Domain を見つけて開ける人を決めます。', '이 Domain을 찾고 열 수 있는 사람을 정합니다.', 'Choisissez qui peut trouver et ouvrir ce Domain.', 'Controla quién puede encontrar y abrir este Domain.'],
   'Workspace': ['Space 全体', 'Space 전체', 'Tout le Space', 'Todo el Space'],
   'Top level': ['最上位', '최상위', 'Premier niveau', 'Nivel superior'],
-  'What this Space aims for, and how it wins': ['この Space が目指すことと、その勝ち方', '이 Space가 지향하는 것과 이기는 방법', 'Ce que vise ce Space, et comment il gagne', 'A qué aspira este Space y cómo gana'],
   'Anyone in the Space can find and access.': ['Space の全員が見つけて開けます。', 'Space의 누구나 찾고 열 수 있습니다.', 'Tout membre du Space peut le trouver et l’ouvrir.', 'Cualquiera del Space puede encontrarlo y abrirlo.'],
   'Private': ['非公開', '비공개', 'Privé', 'Privado'],
   'Only invited members can find and access.': ['招待されたメンバーだけが見つけて開けます。', '초대된 멤버만 찾고 열 수 있습니다.', 'Seuls les membres invités peuvent le trouver et l’ouvrir.', 'Solo los miembros invitados pueden encontrarlo y abrirlo.'],

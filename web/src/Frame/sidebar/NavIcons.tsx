@@ -16,6 +16,7 @@ import {
   Users,
   AiGraph,
   Zap,
+  Stone,
 } from '@/ui/icons';
 import { DomainIcon, ObjectIcon, ElementIcon, FilesIcon } from '@/Function/shared/conceptIcons';
 
@@ -36,6 +37,8 @@ export const NavInboxIcon = ({ size = 20 }: { size?: number }) => <Bell size={si
 export const NavCalendarIcon = ({ size = 20 }: { size?: number }) => <Calendar size={size} strokeWidth={2} />;
 export const NavNoteIcon = ({ size = 20 }: { size?: number }) => <BookOpen size={size} strokeWidth={2} />;
 export const NavDomainIcon = DomainIcon;
+// Activity — the work, from the Visions down to the Elements.
+export const NavActivityIcon = ({ size = 20 }: { size?: number }) => <Stone size={size} />;
 // A Strategy's mark: the guiding star — what it aims for.
 export const NavStrategyIcon = ({ size = 20, className }: { size?: number; className?: string }) => (
   <GuidingStar size={size} className={className} />

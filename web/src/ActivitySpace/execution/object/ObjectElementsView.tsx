@@ -147,7 +147,7 @@ function ElementsEmptyState({ onAdd }: { onAdd: () => void }) {
     <EmptyState
       art="elements"
       title="Add Elements to this Object"
-      description="Elements are the smallest unit you track — anything actionable or worth recording."
+      description="An Element is a unit of execution — anything actionable or worth recording."
       cta="Create Element"
       shortcut="C"
       onCta={onAdd}

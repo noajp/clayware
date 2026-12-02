@@ -12,6 +12,7 @@ import { SettingsView } from '@/Function/settings/SettingsView';
 
 vi.mock('@/Function/settings/ProfileSettings', () => ({ ProfileSettings: () => 'Profile panel' }));
 vi.mock('@/Function/settings/AccountSettings', () => ({ AccountSettings: () => 'Account panel' }));
+vi.mock('@/Function/settings/DomainListSettings', () => ({ DomainListSettings: () => null }));
 vi.mock('@/Function/settings/TeamSettings', () => ({ TeamSettings: () => 'Team panel' }));
 vi.mock('@/Function/settings/ActivitySpaceSettings', () => ({ ActivitySpaceSettings: () => 'Space panel' }));
 vi.mock('@/Function/settings/MemberSettings', () => ({ MemberSettings: () => 'Member panel' }));
@@ -56,7 +57,7 @@ describe('one page per nav row', () => {
     act(() => setActiveSettingsSection('workspace'));
     const view = renderPage();
     expect(shown(view.container)).toEqual(['workspace']);
-    expect(screen.getByRole('heading', { name: 'Activity space' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Space' })).toBeTruthy();
     expect(screen.getByText('Space panel')).toBeTruthy();
     expect(screen.queryByText('Member panel')).toBeNull();
   });

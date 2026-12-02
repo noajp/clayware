@@ -12,10 +12,6 @@ const state = vi.hoisted(() => ({ unreadCount: 0 }));
 
 vi.mock('@/hooks/useSupabase', () => ({
   useDomains: () => ({ guestDomains: [], refetch: vi.fn() }),
-  reorderDomains: vi.fn(),
-  updateDomain: vi.fn(),
-  deleteDomain: vi.fn(),
-  leaveDomain: vi.fn(),
   useNotifications: () => ({
     notifications: [],
     unreadCount: state.unreadCount,
@@ -45,30 +41,13 @@ vi.mock('@/ActivitySpace/artifacts/slides/sync', () => ({
   useSlidesReady: () => true,
 }));
 
-vi.mock('@/hooks/domainData', () => ({
-  useDomainRole: () => 'owner',
-  domainHasObjectsMessage: () => '',
-}));
-
-vi.mock('@/hooks/useObjectArchive', () => ({
-  countDomainObjects: () => 0,
-}));
-
 // The surfaces below the fixed block are not what is being tested.
 vi.mock('@/Frame/sidebar/FollowSection', () => ({ FollowSection: () => null }));
 vi.mock('@/Frame/sidebar/TeamList', () => ({ TeamList: () => null }));
-vi.mock('@/Frame/sidebar/VisionList', () => ({ VisionList: () => null }));
-vi.mock('@/hooks/visionData', () => ({ createVision: vi.fn() }));
+vi.mock('@/Frame/sidebar/ActivityList', () => ({ ActivityList: () => null }));
 vi.mock('@/hooks/strategyData', () => ({ useStrategies: () => ({ data: [] }) }));
-vi.mock('@/Frame/sidebar/DomainNavigationRow', () => ({ DomainNavigationRow: () => null }));
-vi.mock('@/Function/space/SpaceSwitcher', () => ({ SpaceSwitcher: () => null }));
 vi.mock('@/Function/settings/SettingsSidebarPanel', () => ({ SettingsSidebarPanel: () => null }));
-vi.mock('@/Function/settings/TeamSettings', () => ({ TeamSettings: () => null }));
-vi.mock('@/Function/settings/SettingsModal', () => ({ SettingsModal: () => null }));
-vi.mock('@/ActivitySpace/execution/domain/DomainAgentSettings', () => ({ DomainAgentSettings: () => null }));
-vi.mock('@/Function/shared/ConfirmDialog', () => ({ ConfirmDialog: () => null }));
-vi.mock('@/Function/shared/itemIcon/ItemIcon', () => ({ ItemIcon: () => null }));
-vi.mock('@/Function/shared/SidebarFold', () => ({ SidebarFold: () => null }));
+vi.mock('@/ActivitySpace/execution/domain/DomainSettingsModal', () => ({ DomainSettingsModal: () => null }));
 vi.mock('@/Function/shared/element/elementDetailRequest', () => ({
   requestElementDetail: vi.fn(),
   requestObjectPage: vi.fn(),
@@ -91,6 +70,7 @@ function renderSidebar(activeView = 'ai') {
         onNavigate={vi.fn()}
         activeView={activeView}
         onViewChange={onViewChange}
+        onOpen={vi.fn()}
         onOpenSettings={vi.fn()}
         onCloseSettings={vi.fn()}
         width={260}
