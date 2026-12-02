@@ -26,7 +26,8 @@
 #   3. the migrations from `from` to `to`
 #   4. <name>.after.sql, if any: what it answers right after the change, next
 #      to before
-#   5. the rest of the migrations
+#   5. the rest of the migrations; with a line -- until: <version>, those
+#      before it: what the suite says of holds no longer from there on
 #   6. <name>.sql: what holds from then on
 #   7. <name>.sessions.sh, if any: what two sessions at once leave (`together`)
 # A file that finds something otherwise raises.
@@ -165,9 +166,10 @@ is_wanted() {
 }
 
 suite() {
-  local name=$1 from to db="clayware_test_$1"
+  local name=$1 from to until db="clayware_test_$1"
   from=$(sed -nE 's/^-- from: ([0-9]{14})$/\1/p' "$here/$name.sql" | head -1)
   to=$(sed -nE 's/^-- to: ([0-9]{14})$/\1/p' "$here/$name.sql" | head -1)
+  until=$(sed -nE 's/^-- until: ([0-9]{14})$/\1/p' "$here/$name.sql" | head -1)
   [ -n "$to" ] || { echo "$name.sql does not say -- to:"; return 1; }
   fresh "$db" clayware_test_baseline || return 1
   apply "$db" 00000000000000 "$from" || return 1
@@ -175,7 +177,7 @@ suite() {
   apply "$db" "$from" "$to" || return 1
   apply "$db" "$to" "$to." || return 1
   if [ -f "$here/$name.after.sql" ]; then run "$db" -f "$here/$name.after.sql" || return 1; fi
-  apply "$db" "$to." 99999999999999 || return 1
+  apply "$db" "$to." "${until:-99999999999999}" || return 1
   run "$db" -f "$here/$name.sql" || return 1
   if [ -f "$here/$name.sessions.sh" ]; then . "$here/$name.sessions.sh" || return 1; fi
 }

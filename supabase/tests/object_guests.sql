@@ -1,5 +1,6 @@
 -- from: 20270219171253
 -- to: 20270219171253
+-- until: 20270219183026
 -- An invitation to an Object is enough: to work in it, or to look on. Who
 -- manages it changes that; the person leaves. Run by run.sh.
 set client_min_messages = warning;
