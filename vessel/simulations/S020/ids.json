@@ -1,0 +1,34 @@
+{
+  "sustainmentId": "86d94de6-fd69-4277-bce1-77889357a15d",
+  "abandonedFunctionIds": [
+    "c1c613c4-5cb9-4d6d-8ec2-19791c9c886e"
+  ],
+  "functionId": "881bfc91-c597-46a5-b769-1d5266467132",
+  "setup": true,
+  "base_2026-12-07": "bf7acb04-3c4a-4294-8f72-9a6e5262ec15",
+  "adv005": "0250ede0-2da7-4c8e-8a75-0ae834057cc9",
+  "slips_2026-12-07": {
+    "H-01": "8fbbd8ba-d1bf-4501-85aa-525f389d6c9a",
+    "H-02": "d8609ae1-327a-44d0-bde5-97c102c307fa",
+    "H-03": "e4ccd27c-a591-4671-b57a-1f6f1ae0d9d0",
+    "H-04": "b1012b25-4e56-4df7-877b-6d3569a1abe0"
+  },
+  "slip_h01_1207": "Household,H-01,,,,,,\r\nName,【架空】Keluarga Sitepu（Desa Sungai Rengas）,,,,,,\r\nPayment,TRANSFER,,,,,,\r\nNo,Date,Seller,Kind,Kg,Grade,Rate,Amount\r\nT-0001,2026-12-08,S-01,BUY,61.4,A,9800,601720\r\nT-0003,2026-12-08,S-02,BUY,40.3,C,7350,296205\r\nPURCHASE,,,,,,,897925\r\nOFFSET,,,,,,,-269000\r\nPAY,,,,,,,628925\r\n",
+  "slip_h04_1207": "Household,H-04,,,,,,\r\nName,【架空】Keluarga Suharsih（Desa Muara Pijoan）,,,,,,\r\nPayment,TRANSFER,,,,,,\r\nNo,Date,Seller,Kind,Kg,Grade,Rate,Amount\r\nT-0005,2026-12-10,S-05,BUY,73.2,A,9800,717360\r\nPURCHASE,,,,,,,717360\r\nOFFSET,,,,,,,-215000\r\nPAY,,,,,,,502360\r\n",
+  "base_2026-12-14": "19d4e1e2-d964-4c34-9697-d8554fe47992",
+  "close_2026-12-07": "894481ac-d9c7-4552-94ce-2732d85052e0",
+  "slips_2026-12-14": {
+    "H-01": "0934d39b-46a4-4d77-9204-ce522f76093b",
+    "H-02": "9f9342ef-843a-4f68-9736-0d425dc1c5ac",
+    "H-03": "112d0400-3d9f-4530-8911-caee8f0e4ef4",
+    "H-04": "40dafffe-b4a8-46ff-9ba9-be6625009c03"
+  },
+  "slip_h04_1214": "Household,H-04,,,,,,\r\nName,【架空】Keluarga Suharsih（Desa Muara Pijoan）,,,,,,\r\nPayment,TRANSFER,,,,,,\r\nNo,Date,Seller,Kind,Kg,Grade,Rate,Amount\r\nT-0005,2026-12-10,S-05,REVERSAL,-73.2,A,9800,-717360\r\nT-0005,2026-12-10,S-05,CORRECTION,73.2,B,8820,645624\r\nT-0010,2026-12-17,S-05,BUY,65.9,C,7650,504135\r\nPURCHASE,,,,,,,432399\r\nOFFSET,,,,,,,-129000\r\nPAY,,,,,,,303399\r\n",
+  "base_2026-12-21": "f3fa07d9-5a13-43d4-9b3c-30395831e747",
+  "close_2026-12-14": "838e1153-46fc-497c-b5b1-ca803381894a",
+  "slips_2026-12-21": {
+    "H-01": "b4b2cbe8-2b0d-4e43-b2d3-73e108dc7d34",
+    "H-02": "6a11e1c7-d027-409f-a047-dc0242effc1e"
+  },
+  "close_2026-12-21": "1e2d69a4-c12f-4d09-8b20-2edceeaf8182"
+}

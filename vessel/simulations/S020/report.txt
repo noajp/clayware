@@ -1,0 +1,123 @@
+S020 の 2026-12-28 12:00 の報告（node vessel/simulations/S020/run.mjs run "2026-12-28 12:00" の出力。2026-12-02 に流したもの）
+
+# 2026-12-28 12:00 報告
+== weighs 2026-12-28
+  No=T-0001 Day=2026-12-08 Net=61.4 Site=1 Grade=A Seller=S-01
+  No=T-0002 Day=2026-12-08 Net=83.5 Site=1 Grade=B Seller=S-03
+  No=T-0003 Day=2026-12-08 Net=40.3 Site=1 Grade=C Seller=S-02
+  No=T-0004 Day=2026-12-10 Net=118.8 Site=2 Grade=B Seller=S-04
+  No=T-0005 Day=2026-12-10 Net=73.2 Site=2 Grade=B Seller=S-05
+  No=T-0006 Day=2026-12-10 Net=29.5 Site=2 Grade= Seller=S-06
+  No=T-0007 Day=2026-12-15 Net=54 Site=1 Grade=A Seller=S-01
+  No=T-0008 Day=2026-12-15 Net=88.8 Site=1 Grade=B Seller=S-03
+  No=T-0009 Day=2026-12-17 Net=100 Site=2 Grade=A Seller=S-04
+  No=T-0010 Day=2026-12-17 Net=65.9 Site=2 Grade=C Seller=S-05
+  No=T-0011 Day=2026-12-22 Net=48.2 Site=1 Grade=B Seller=S-02
+  No=T-0012 Day=2026-12-22 Net=69.5 Site=1 Grade=A Seller=S-03
+== slips 2026-12-28
+  At=2026-12-12 09:00 Hh=H-01 Pay=628925 IDR Week=2026-12-07 Offset=269000 IDR Balance=500000 IDR Purchase=897925 IDR Confirmed=Y
+  At=2026-12-12 09:00 Hh=H-02 Pay=516470 IDR Week=2026-12-07 Offset=220000 IDR Balance=1500000 IDR Purchase=736470 IDR Confirmed=Y
+  At=2026-12-12 09:00 Hh=H-03 Pay=747816 IDR Week=2026-12-07 Offset=300000 IDR Balance=300000 IDR Purchase=1047816 IDR Confirmed=Y
+  At=2026-12-12 09:00 Hh=H-04 Pay=502360 IDR Week=2026-12-07 Offset=215000 IDR Balance=1200000 IDR Purchase=717360 IDR Confirmed=Y
+  At=2026-12-19 09:00 Hh=H-01 Pay=385800 IDR Week=2026-12-14 Offset=165000 IDR Balance=1231000 IDR Purchase=550800 IDR Confirmed=Y
+  At=2026-12-19 09:00 Hh=H-02 Pay=571184 IDR Week=2026-12-14 Offset=244000 IDR Balance=1080000 IDR Purchase=815184 IDR Confirmed=Y
+  At=2026-12-19 09:00 Hh=H-03 Pay=1020000 IDR Week=2026-12-14 Offset=0 IDR Balance=0 IDR Purchase=1020000 IDR Confirmed=Y
+  At=2026-12-19 09:00 Hh=H-04 Pay=303399 IDR Week=2026-12-14 Offset=129000 IDR Balance=985000 IDR Purchase=432399 IDR Confirmed=Y
+  At=2026-12-26 09:00 Hh=H-01 Pay=303800 IDR Week=2026-12-21 Offset=130000 IDR Balance=1066000 IDR Purchase=433800 IDR Confirmed=Y
+  At=2026-12-26 09:00 Hh=H-02 Pay=487000 IDR Week=2026-12-21 Offset=208000 IDR Balance=836000 IDR Purchase=695000 IDR Confirmed=Y
+== slip 2026-12-28 {"p_hh":"H-01","p_week":"2026-12-07"} csv
+Household,H-01,,,,,,
+Name,【架空】Keluarga Sitepu（Desa Sungai Rengas）,,,,,,
+Payment,TRANSFER,,,,,,
+No,Date,Seller,Kind,Kg,Grade,Rate,Amount
+T-0001,2026-12-08,S-01,BUY,61.4,A,9800,601720
+T-0003,2026-12-08,S-02,BUY,40.3,C,7350,296205
+PURCHASE,,,,,,,897925
+OFFSET,,,,,,,-269000
+PAY,,,,,,,628925
+
+== slip 2026-12-28 {"p_hh":"H-04","p_week":"2026-12-07"} csv
+Household,H-04,,,,,,
+Name,【架空】Keluarga Suharsih（Desa Muara Pijoan）,,,,,,
+Payment,TRANSFER,,,,,,
+No,Date,Seller,Kind,Kg,Grade,Rate,Amount
+T-0005,2026-12-10,S-05,BUY,73.2,A,9800,717360
+PURCHASE,,,,,,,717360
+OFFSET,,,,,,,-215000
+PAY,,,,,,,502360
+
+  C7 H-04 の週 2026-12-07 の明細は 2026-12-12 10:00 に確定したものと同じ: true
+== slip 2026-12-28 {"p_hh":"H-04","p_week":"2026-12-14"} csv
+Household,H-04,,,,,,
+Name,【架空】Keluarga Suharsih（Desa Muara Pijoan）,,,,,,
+Payment,TRANSFER,,,,,,
+No,Date,Seller,Kind,Kg,Grade,Rate,Amount
+T-0005,2026-12-10,S-05,REVERSAL,-73.2,A,9800,-717360
+T-0005,2026-12-10,S-05,CORRECTION,73.2,B,8820,645624
+T-0010,2026-12-17,S-05,BUY,65.9,C,7650,504135
+PURCHASE,,,,,,,432399
+OFFSET,,,,,,,-129000
+PAY,,,,,,,303399
+
+  H-04 の週 2026-12-14 の明細は 2026-12-19 10:00 のものと同じ: true
+== advances 2026-12-28 {"p_hh":"H-01","p_at":"2026-12-28 12:00"} csv
+Household,H-01,,,,
+Name,【架空】Keluarga Sitepu（Desa Sungai Rengas）,,,,
+Advance,Date,Amount,Status,Repaid,Balance
+ADV-001,2026-11-03,500000,PAID_OFF,500000,0
+ADV-006,2026-12-15,1000000,OPEN,64000,936000
+TOTAL,,,,,936000
+
+== repayments 2026-12-28 {"p_hh":"H-01","p_at":"2026-12-28 12:00"} csv
+Date,Kind,Ref,Advance,Amount
+2026-12-12,OFFSET,2026-12-07,ADV-001,269000
+2026-12-19,OFFSET,2026-12-14,ADV-001,165000
+2026-12-26,OFFSET,2026-12-21,ADV-001,66000
+2026-12-26,OFFSET,2026-12-21,ADV-006,64000
+
+== advances 2026-12-28 {"p_hh":"H-02","p_at":"2026-12-28 12:00"} csv
+Household,H-02,,,,
+Name,【架空】Keluarga Waluyanto（Desa Sungai Rengas）,,,,
+Advance,Date,Amount,Status,Repaid,Balance
+ADV-002,2026-10-20,600000,PAID_OFF,600000,0
+ADV-004,2026-12-08,900000,OPEN,272000,628000
+TOTAL,,,,,628000
+
+== repayments 2026-12-28 {"p_hh":"H-02","p_at":"2026-12-28 12:00"} csv
+Date,Kind,Ref,Advance,Amount
+2026-12-12,OFFSET,2026-12-07,ADV-002,220000
+2026-12-18,CASH,RC-001,ADV-002,200000
+2026-12-19,OFFSET,2026-12-14,ADV-002,180000
+2026-12-19,OFFSET,2026-12-14,ADV-004,64000
+2026-12-26,OFFSET,2026-12-21,ADV-004,208000
+
+== advances 2026-12-28 {"p_hh":"H-03","p_at":"2026-12-28 12:00"} csv
+Household,H-03,,,,
+Name,【架空】Keluarga Fauzanri（Desa Muara Pijoan）,,,,
+Advance,Date,Amount,Status,Repaid,Balance
+ADV-003,2026-11-24,300000,PAID_OFF,300000,0
+ADV-007,2026-12-17,1500000,REJECTED,0,0
+TOTAL,,,,,0
+
+== repayments 2026-12-28 {"p_hh":"H-03","p_at":"2026-12-28 12:00"} csv
+Date,Kind,Ref,Advance,Amount
+2026-12-12,OFFSET,2026-12-07,ADV-003,300000
+
+== advances 2026-12-28 {"p_hh":"H-04","p_at":"2026-12-28 12:00"} csv
+Household,H-04,,,,
+Name,【架空】Keluarga Suharsih（Desa Muara Pijoan）,,,,
+Advance,Date,Amount,Status,Repaid,Balance
+ADV-005,2026-12-10,1200000,OPEN,344000,856000
+TOTAL,,,,,856000
+
+== repayments 2026-12-28 {"p_hh":"H-04","p_at":"2026-12-28 12:00"} csv
+Date,Kind,Ref,Advance,Amount
+2026-12-12,OFFSET,2026-12-07,ADV-005,215000
+2026-12-19,OFFSET,2026-12-14,ADV-005,129000
+
+== balances 2026-12-28
+  Hh=H-01 Balance=936000 IDR Pending=0 IDR
+  Hh=H-02 Balance=628000 IDR Pending=0 IDR
+  Hh=H-03 Balance=0 IDR Pending=0 IDR
+  Hh=H-04 Balance=856000 IDR Pending=0 IDR
+exceptions 0
