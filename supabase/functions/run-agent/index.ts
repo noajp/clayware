@@ -223,7 +223,8 @@ import {
 import { chainClaimOf, mintChainJwt } from "../_shared/delegatedAuth.ts";
 import { constraintDraftSignals, constraintOfferCandidate, constraintOfferText, definitionConstraintBlock, effectiveDefinitionText, strategyConstraintSection, type ActiveConstraintFact } from "../_shared/constraintDrafts.ts";
 import { recordIntegrationAuthFailure, recordIntegrationUse } from "../_shared/credentialUseAudit.ts";
-import { loadRunBudget, USER_MONTHLY_BUDGET_USD } from "./budget.ts";
+import { budgetMonthStart, loadRunBudget, USER_MONTHLY_BUDGET_USD } from "./budget.ts";
+import { chatBudgetNote, chatBudgetStop, chatStartCost } from "./chatBudget.ts";
 import { captureMemories, captureScopeOf, landingWorthDistilling, loadStepTitles } from "./memoryCapture.ts";
 import { loadMemoryContext, recordMemoryUses } from "../_shared/memoryDb.ts";
 import { requestContent, type Attachment } from "../_shared/attachments.ts";
@@ -285,6 +286,9 @@ type Transcript = {
   /** A chat run's code execution container (Anthropic's sandbox): reused
    *  turn to turn so the files and state Clay made stay where it left them. */
   container?: string;
+  /** A chat run's cost when its person's current message began, carried
+   *  until the next message: the cap judges the message (chatBudget.ts). */
+  messageStartCost?: number;
   /** A heartbeat run's digest memory: what its wake told, so the next
    *  wake does not tell it again (dedup reads the last completed
    *  wake's, in _shared/heartbeatSnapshot.ts). */
@@ -342,7 +346,7 @@ type Run = {
   /** A plan run (B8): writes recorded as a plan instead of executed. */
   plan_mode: boolean;
   transcript: Transcript | null; step_count: number; model: string | null;
-  input_tokens: number; output_tokens: number; cost_usd: number; activity_space_id: string | null;
+  input_tokens: number; output_tokens: number; cost_usd: number; activity_space_id: string | null; created_at: string;
   continuation_count: number; continuation_token: string | null;
   /** The approval mode this run started under, snapshotted by serve(); null until first driven. */
   approval_mode: string | null;
@@ -6789,6 +6793,7 @@ async function chat(a: ExecArgs, said: string): Promise<void> {
   let containerId: string | undefined = run.transcript?.container;
   let pending = run.transcript?.pending as SavedPending | undefined;
   const hadWork = !!pending;
+  const startCost = chatStartCost(a.body, run);
 
   // The context this turn runs under: the newest the client sent with
   // its message, else the one the transcript kept, else the run's Space.
@@ -6915,11 +6920,12 @@ async function chat(a: ExecArgs, said: string): Promise<void> {
   };
   const displaysFor = (calls: ToolCall[]) => displaysUnderMode(calls.map((c) => approvalDisplayForCall(turn.toolset?.tools ?? new Map(), c)), turnMode);
 
+  // What every transcript the chat writes keeps beside its messages.
+  const carried = () => ({ context, messageStartCost: startCost, ...(containerId ? { container: containerId } : {}) });
   const saveTranscript = async (p: SavedPending | undefined = pending) => {
     const transcript: Transcript = {
       messages: stripToolResultImages(state.messages), turns: state.turns, nudges: state.nudges, revisions: 0,
-      context,
-      ...(containerId ? { container: containerId } : {}),
+      ...carried(),
       ...(p ? { pending: stripPendingImages(p) } : {}),
     };
     const clean = JSON.parse(JSON.stringify(transcript).replace(/\\u0000/g, ""));
@@ -7093,6 +7099,9 @@ async function chat(a: ExecArgs, said: string): Promise<void> {
     // same way the run's own total just was.
     void recordRunEvent(admin, { runId: run.id, spaceId: run.activity_space_id, kind: "usage", payload: { usage_delta: { input: (u.input_tokens ?? 0) + (u.cache_creation_input_tokens ?? 0) + (u.cache_read_input_tokens ?? 0), output: u.output_tokens ?? 0, cost_usd: costOf(DEFAULT_AGENT_MODEL, u) } } });
   };
+
+  // The month over the whole conversation, the per-run cap over this message.
+  const budgetStop = () => chatBudgetStop({ budget, spentBefore, runCost: usage.cost, startCost, messageCap: MAX_RUN_COST_USD });
 
   // What this turn has said so far: the newest assistant words since the
   // person's latest message, skipping a reply the shape check sent back
@@ -7293,7 +7302,7 @@ async function chat(a: ExecArgs, said: string): Promise<void> {
       await bound("status", "返答の形を直しています", gaps.join("\n"));
       return replyRevisionMessage(gaps);
     },
-    budgetExceeded: () => spentBefore + usage.cost >= budget || usage.cost >= MAX_RUN_COST_USD,
+    budgetExceeded: () => budgetStop() !== null,
     cancelled: async () => {
       const { data } = await admin.from("agent_runs").select("status").eq("id", run.id).maybeSingle();
       return data?.status === "cancelled";
@@ -7327,7 +7336,7 @@ async function chat(a: ExecArgs, said: string): Promise<void> {
             subjectTitle: null, subjectDescription: null, personSaid: said || null,
           },
           call: { client: modelClient, model: DEFAULT_AGENT_MODEL, recordUsage },
-          budgetOk: spentBefore + usage.cost < budget && usage.cost < MAX_RUN_COST_USD,
+          budgetOk: budgetStop() === null,
           sourceRunId: run.id, sourceSessionId: sessionId,
           links: { elementId: context.elementId ?? null, strategyId: context.strategyId ?? null },
           noteKept: async (titles) => { await bound("memory", `記憶に残しました: ${titles.join("、")}`); },
@@ -7344,7 +7353,7 @@ async function chat(a: ExecArgs, said: string): Promise<void> {
         admin, run, pending: p, messages: state.messages, turns: state.turns, nudges: state.nudges,
         displays: displaysFor(p.calls),
         integrationId: turn.toolset?.tools.get(p.calls[0].name)?.integration.id ?? null,
-        keep: { context, ...(containerId ? { container: containerId } : {}) },
+        keep: carried(),
       });
       await updateCopilotSessionMessages(admin, sessionId, (messages) => [...messages,
         resumedAssistantMessage({
@@ -7378,7 +7387,11 @@ async function chat(a: ExecArgs, said: string): Promise<void> {
       // 'paused' on a budget stop, as a conversation rests.
       await flushLifted();
       await saveTranscript();
-      const note = outcome.kind === "budget" ? "予算の上限に達したため、続きは止まりました。"
+      const note = outcome.kind === "budget"
+        ? chatBudgetNote(budgetStop() ?? "month", {
+          budget, spentBefore, messageCap: MAX_RUN_COST_USD, inSpace: !!run.activity_space_id,
+          runCreatedAt: run.created_at, monthStart: budgetMonthStart(),
+        })
         : outcome.kind === "refusal" ? "モデルがこの依頼を断ったため、続きは止まりました。"
         : "作業の上限に達したため、続きは止まりました。チャットで話しかけると続けられます。";
       await updateCopilotSessionMessages(admin, sessionId, (messages) => [...messages,
