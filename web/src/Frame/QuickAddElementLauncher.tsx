@@ -144,7 +144,8 @@ export function QuickAddElementLauncher({
     fetchAllWorkers(targetObjectId ? { id: targetObjectId, activity_space_id: targetSpaceId } : undefined)
       .then((found) => { if (current) setWorkers(found); })
       .catch((e) => console.error('Failed to load workers for Element popup', e));
-    return () => { current = false; };
+    // Nobody is offered from another Object's list while this one's is read.
+    return () => { current = false; setWorkers([]); };
   }, [open, targetObjectId, targetSpaceId]);
 
   const { elementTypes } = useSpaceTypes(targetSpaceId);

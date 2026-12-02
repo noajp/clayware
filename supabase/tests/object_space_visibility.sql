@@ -122,7 +122,7 @@ begin
   delete from public.domain_members where (domain_id, user_id) in ((t.id('d_other'), t.id('object_owner')), (t.id('d_other'), t.id('space_owner')), (t.id('d_open'), t.id('object_owner')));
 end $$;
 
--- Managed by its owners and admins and the Space's owners; its lead decides its approvals.
+-- Managed by its owners and admins and the Space's owners.
 select t.equal(pg_temp.who(format('select alcon_internal.user_manages_object(%L)::text', t.id('f_open'))), 'object_owner space_owner', 'who manages it');
 select t.equal(pg_temp.who(format('select alcon_internal.user_manages_object(%L)::text', t.id('f_bare'))), 'space_owner', 'who manages one without members');
 select t.equal(pg_temp.who(format('select alcon_internal.user_manages_object(%L)::text', t.id('f_none'))), null, 'who manages one in no Space');
@@ -132,8 +132,8 @@ select t.equal(pg_temp.who_can(format('select public.invite_member(''object'', %
 select t.equal(pg_temp.who_can(format('delete from public.object_members where object_id = %L and user_id = %L', t.id('f_open'), t.id('guest_object'))), 'guest_object object_owner space_owner', 'who removes a member');
 select t.equal(t.try('space_owner', format('delete from public.object_members where object_id = %L and user_id = %L', t.id('f_open'), t.id('object_owner')),
                      format('select t.n(user_id) from public.object_members where object_id = %L and role = ''owner''', t.id('f_open'))), 'space_owner', 'a Space owner who removes the last owner takes over');
-select t.equal(pg_temp.who(format('select public.user_can_manage_approval(%L)::text', t.id('fe_approval'))), 'lead object_owner space_owner', 'who manages its approvals');
-select t.equal(pg_temp.who_can(format('update public.elements set approval_state = ''approved'' where id = %L', t.id('fe_approval'))), 'lead object_owner space_owner', 'who approves');
+select t.equal(pg_temp.who(format('select public.user_can_manage_approval(%L)::text', t.id('fe_approval'))), 'object_owner space_owner', 'who manages its approvals');
+select t.equal(pg_temp.who_can(format('update public.elements set approval_state = ''approved'' where id = %L', t.id('fe_approval'))), 'object_owner space_owner', 'who approves');
 select t.equal(t.try('space_member', format('update public.elements set approval_state = ''approved'' where id = %L', t.id('fe_approval'))), 'error 42501', 'a member does not approve');
 select t.equal(t.try('anon', format('delete from public.object_members where object_id = %L', t.id('f_open'))), 'error 42501', 'signed out, no one is removed');
 

@@ -108,17 +108,17 @@ select t.equal(pg_temp.who(format('select alcon_internal.user_manages_object(%L)
 select t.equal(pg_temp.who(format('select alcon_internal.user_manages_object(%L)::text', t.id('f_made'))), 'space_owner', 'who made it does not');
 select t.equal(pg_temp.who_can(format('select public.archive_object(%L)', t.id('f_open'))), 'object_owner space_owner', 'who archives it');
 select t.equal(t.try('lead', format('delete from public.objects where id = %L', t.id('f_open'))), '0', 'its lead does not delete it');
--- Its lead decides its approvals and is told, as a member of the Space.
+-- Its lead is told, as a member of the Space, and decides nothing: whoever works in it could make themselves one.
 insert into public.elements (id, title, object_id, status, is_approval) values (t.id('fe_approval'), 'Free approval', t.id('f_open'), 'todo', true);
 do $$
 declare
   v_told text := format('select string_agg(t.n(u), '' '' order by t.n(u)) from alcon_internal.object_owners_to_notify(%L) u', t.id('f_open'));
 begin
-  perform t.equal(pg_temp.who(format('select public.user_can_manage_approval(%L)::text', t.id('fe_approval'))), 'lead object_owner space_owner', 'who manages its approvals');
+  perform t.equal(pg_temp.who(format('select public.user_can_manage_approval(%L)::text', t.id('fe_approval'))), 'object_owner space_owner', 'who manages its approvals');
   perform t.equal(t.ask('server', v_told), 'lead object_owner', 'who is told');
   delete from public.activity_space_members where activity_space_id = t.id('s1') and user_id = t.id('lead');
   insert into public.object_members (object_id, user_id, role) values (t.id('f_open'), t.id('lead'), 'member');
-  perform t.equal(pg_temp.who(format('select public.user_can_manage_approval(%L)::text', t.id('fe_approval'))), 'object_owner space_owner', 'not a lead who is a guest');
+  perform t.equal(pg_temp.who(format('select public.user_can_manage_approval(%L)::text', t.id('fe_approval'))), 'object_owner space_owner', 'nor a lead who is a guest');
   perform t.equal(t.ask('server', v_told), 'object_owner', 'nor is one told');
   delete from public.object_members where object_id = t.id('f_open') and user_id = t.id('lead');
   insert into public.activity_space_members (activity_space_id, user_id, role) values (t.id('s1'), t.id('lead'), 'member');

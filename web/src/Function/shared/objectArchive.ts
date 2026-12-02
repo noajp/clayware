@@ -36,7 +36,7 @@ export interface MyStanding {
  * Whether the viewer manages this Object (archives, restores, invites, changes
  * its members' roles) — the same answer as alcon_internal.user_manages_object:
  * its owners and admins and its Space's owners; for one still in a Domain, that
- * Domain's owners and admins. Its lead decides approvals, and nothing here.
+ * Domain's owners and admins. Its lead is told of its work, and manages nothing.
  * What is still loading counts as allowed, like the other access rules: the
  * write is checked by the database either way.
  */

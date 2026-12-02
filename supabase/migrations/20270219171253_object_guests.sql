@@ -16,10 +16,9 @@
 --    (in no Domain) or its Domain's. Its last owner stays one.
 -- 4. get_space_guest_object_members: who reaches an Object of the Space
 --    without being a member of it.
--- 5. The lead of an Object in no Domain decides its approvals and is told of
---    its work, as a member of its Space. Its members, archive and deletion
---    stay with its owners and admins and the Space's owners: anyone who works
---    in an Object can set its lead.
+-- 5. The lead of an Object in no Domain is told of its work, as a member of
+--    its Space, and decides nothing by it: anyone who works in an Object can
+--    set its lead.
 -- 6. list_object_workers: the Workers an Object's work can go to. Asking the
 --    Space (list_assignable_workers) also names the guests of its other
 --    Objects and Domains, who do not see this one.
@@ -416,41 +415,7 @@ begin
   execute 'revoke all on function public.list_object_workers(uuid) from public, anon';
   execute 'grant execute on function public.list_object_workers(uuid) to authenticated, service_role';
 
-  -- 5. Every branch but the lead's as it was.
-  execute $sql$
-    create or replace function public.user_can_manage_approval(p_element uuid)
-    returns boolean language sql stable security definer set search_path = public as $f$
-    with home as (
-      select e.object_id from public.elements e where e.id = p_element and e.object_id is not null
-      union
-      select eo.object_id from public.element_objects eo join public.elements e on e.id = eo.element_id
-       where e.id = p_element and e.object_id is null and e.owner_id is null
-    ),
-    domains as (
-      select o.domain_id from home h join public.objects o on o.id = h.object_id where o.domain_id is not null
-      union
-      select od.domain_id from home h join public.object_domains od on od.object_id = h.object_id
-    ),
-    -- In no Domain: the Object's own managers, and its lead.
-    free as (
-      select o.id as object_id, o.lead_id, o.activity_space_id
-        from home h join public.objects o on o.id = h.object_id where o.domain_id is null
-    )
-    select auth.uid() is not null and public.user_can_see_element(p_element) and case
-      when exists (select 1 from free f where alcon_internal.user_manages_scope_as(auth.uid(), 'object', f.object_id))
-        then true
-      when exists (select 1 from free f
-                     join public.workers w on w.id = f.lead_id and w.user_id = auth.uid()
-                     join public.activity_space_members m on m.activity_space_id = f.activity_space_id and m.user_id = auth.uid())
-        then true
-      when exists (select 1 from domains)
-        then exists (select 1 from domains d where public.user_has_domain_role(d.domain_id, array['owner', 'admin']))
-      when exists (select 1 from home)
-        then exists (select 1 from home h join public.objects o on o.id = h.object_id where o.user_id = auth.uid())
-      else exists (select 1 from public.elements e where e.id = p_element and e.owner_id = auth.uid())
-    end;
-    $f$
-  $sql$;
+  -- 5.
   execute $sql$
     create or replace function alcon_internal.object_owners_to_notify(p_object uuid)
     returns setof uuid language sql stable security definer set search_path = '' as $f$
