@@ -12,7 +12,7 @@ import {
 } from '@/hooks/useSupabase';
 import { useAuthContext } from '@/providers/AuthProvider';
 import { useActiveSpaceId, setActiveSpaceId } from './activeSpaceStore';
-import { countSpaceDomains } from './data';
+import { countSpaceObjects } from './data';
 import { MenuCheck } from '@/ui/dropdown-menu';
 import { useI18n } from '@/Function/i18n/I18nProvider';
 
@@ -54,15 +54,15 @@ export function SpaceSwitcher() {
 
   const remove = async () => {
     if (!active) return;
-    let domainCount: number;
+    let count: number;
     try {
-      domainCount = await countSpaceDomains(active.id);
-    } catch (e) {
-      await appDialog.alert(e instanceof Error && e.message ? e.message : t('Could not check the Space for Domains. Try again.'));
+      count = await countSpaceObjects(active.id);
+    } catch {
+      await appDialog.alert(t('Could not check what is left in the Space. Try again.'));
       return;
     }
-    if (domainCount > 0) {
-      await appDialog.alert(t('"{name}" still has Domains. Move or delete them before deleting the Space.', { name: active.name }));
+    if (count > 0) {
+      await appDialog.alert(t('"{name}" still has {count} Objects, including archived ones. Delete them before deleting the Space.', { name: active.name, count }));
       return;
     }
     if (!await appDialog.confirm(t('Delete Space "{name}"? This can\'t be undone.', { name: active.name }))) return;
@@ -162,7 +162,7 @@ export function SpaceSwitcher() {
 /** A Space's mark — its logo (an emoji or an image) where it has one, else
  *  its initial — drawn the same at every size, so the switcher's button and
  *  its list agree. */
-function SpaceMark({ space, size }: { space: { name: string; logo?: string | null } | null | undefined; size: number }) {
+export function SpaceMark({ space, size }: { space: { name: string; logo?: string | null } | null | undefined; size: number }) {
   const logo = space?.logo ?? null;
   const box = { width: size, height: size };
   const radius = size >= 22 ? 'rounded-md' : 'rounded';

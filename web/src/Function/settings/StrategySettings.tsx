@@ -8,7 +8,7 @@ import { SlaSettings } from './SlaSettings';
 import { TimelineSettings } from './TimelineSettings';
 
 // Settings › Strategy: everything set for Strategies, on one page — how
-// their risk is judged in each Domain, then how their Timeline is drawn.
+// their risk is judged, then how their Timeline is drawn.
 // Each part is headed by its name and its islands rank one below it, so the
 // page reads Strategy › part › island. Parts stand further apart than the
 // islands inside one.
@@ -18,7 +18,7 @@ export function StrategySettings() {
   return (
     <div className="space-y-12">
       <StrategyPart title={t('Risk thresholds')}>
-        <SlaSettings level={3} />
+        <SlaSettings />
       </StrategyPart>
       <StrategyPart title={t('Timeline')} description={t('How the Timeline is drawn')}>
         <TimelineSettings level={3} />

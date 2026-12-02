@@ -3,7 +3,7 @@
 import { appDialog } from '@/Function/shared/appDialogStore';
 
 import { useEffect, useMemo, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
-import { Plus, Trash2, UserPlus, X } from '@/ui/icons';
+import { Plus, Trash2, X } from '@/ui/icons';
 import { isCommitEnter, useEscapeLayer } from '@/Function/shared/keyboard';
 import { supabase } from '@/lib/supabase';
 import { useAuthContext } from '@/providers/AuthProvider';
@@ -15,7 +15,6 @@ import { Button } from '@/ui/button';
 import { ReachHint, WorkerAvatar } from '@/Function/shared/WorkerAvatar';
 import { isUnreachableWorker } from '@/Function/shared/workerReach';
 import { SettingsIsland, Switch } from './SettingsControls';
-import { InviteUserDialog } from './InviteUserDialog';
 import { ConnectWorkerAccountDialog } from './ConnectWorkerAccountDialog';
 import { AgentModelDialog } from './AgentModelDialog';
 import { useScopeInvitations, useWhenInvitationsSettle } from '@/Function/membership/invitations';
@@ -53,7 +52,6 @@ export function TeamSettings({ domainId }: TeamSettingsProps = {}) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [showAdd, setShowAdd] = useState(false);
-  const [showInvite, setShowInvite] = useState(false);
   const [connecting, setConnecting] = useState<Worker | null>(null);
   const [modelFor, setModelFor] = useState<Worker | null>(null);
   const [openedConnection, setOpenedConnection] = useState<OpenedConnection | null>(null);
@@ -76,7 +74,7 @@ export function TeamSettings({ domainId }: TeamSettingsProps = {}) {
   // someone in its Space: every account already has its own human Worker, so
   // a Space's unlinked roster Worker could never take one.
   const canConnect = (w: Worker) => isAnyOwner && w.type === 'human' && w.user_id === null && w.object_id !== null;
-  // Inviting and adding Workers are owner actions in a Domain. The global
+  // Adding Workers is an owner action in a Domain. The global
   // view is the Space-wide roster, where any member may add an unlinked one.
   const canManage = domainId ? isOwner : true;
   // Your own Worker and the Space's unlinked Workers are yours to (de)activate
@@ -211,19 +209,16 @@ export function TeamSettings({ domainId }: TeamSettingsProps = {}) {
   return (
     <div className="space-y-10">
       <div className="flex flex-wrap items-end justify-between gap-3">
+        {/* The Space's page is headed by its name and says this itself. */}
         <div className="min-w-[180px] flex-1">
-          <h2 className={`${FONT.lg} text-foreground`}>{t('Team')}</h2>
-          <p className="text-[12px] text-muted-foreground mt-0.5">
-            {t('Workers (human or AI) that can be assigned to Elements.')}
-          </p>
+          {domainId && <h2 className={`${FONT.lg} text-foreground`}>{t('Team')}</h2>}
+          {domainId && (
+            <p className="text-[12px] text-muted-foreground mt-0.5">
+              {t('Workers (human or AI) that can be assigned to Elements.')}
+            </p>
+          )}
         </div>
         {canManage && <div className="flex shrink-0 items-center gap-2 whitespace-nowrap">
-          {domainId && (
-            <Button variant="ghost" onClick={() => setShowInvite(true)}>
-              <UserPlus size={12} />
-              {t('Invite')}
-            </Button>
-          )}
           <Button variant="ghost" onClick={() => setShowAdd(true)}>
             <Plus size={12} />
             {t('Add')}
@@ -333,19 +328,6 @@ export function TeamSettings({ domainId }: TeamSettingsProps = {}) {
           onCreated={(w) => {
             setWorkers((prev) => [...prev, w]);
             setShowAdd(false);
-          }}
-        />
-      )}
-
-      {showInvite && domainId && (
-        <InviteUserDialog
-          target={{ kind: 'domain', domainId }}
-          existingMemberIds={memberUserIds}
-          pendingInviteeIds={new Set(invitees.map((i) => i.userId))}
-          onClose={() => setShowInvite(false)}
-          onInvited={() => {
-            setShowInvite(false);
-            void refetchInvitees();
           }}
         />
       )}

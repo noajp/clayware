@@ -727,7 +727,7 @@ Object.assign(es, {
 // Membership invitations: a person joins a Space, Domain or Object when they
 // accept (ADR 0029).
 Object.assign(ja, {
-  'Invite to Space': 'Space に招待', 'Invite to Domain': 'Domain に招待', 'Invite to Object': 'Object に招待',
+  'Invite to Space': 'Space に招待', 'Invite to Object': 'Object に招待',
   'They join when they accept the invitation in their Inbox.': '相手が Inbox で招待を承諾すると参加します。',
   'Search by display name…': '表示名で検索…', 'No users matched.': '一致するユーザーはいません。',
   'Start typing to search users.': '入力してユーザーを検索します。', 'Unnamed': '名前なし',
@@ -745,11 +745,9 @@ Object.assign(ja, {
   'This person already has a pending invitation.': 'この人はすでに招待中です。', 'This person is already a member.': 'この人はすでにメンバーです。',
   'This invitation no longer exists.': 'この招待はもうありません。', 'You cannot invite yourself.': '自分自身は招待できません。',
   'Every Domain member is already in this Object or invited to it.': 'Domain のメンバーは全員、この Object のメンバーか招待中です。',
-  'Invitations': '招待', 'You join a Space, Domain or Object only when you accept its invitation.': 'Space・Domain・Object には、招待を承諾したときだけ参加します。',
+  'Invitations': '招待',
   'No pending invitations.': '保留中の招待はありません。',
   'This person declined an invitation here in the last 7 days. You can invite them again after that.': 'この人は 7 日以内にここへの招待を辞退しています。その後なら再び招待できます。',
-  'An Object needs at least one owner. Delete the Object instead, or ask an owner of its Domain to take it over.': 'Object には少なくとも 1 人のオーナーが必要です。Object を削除するか、その Domain のオーナーに引き継ぎを依頼してください。',
-  'A Domain needs at least one owner. Delete the Domain instead if no one else should own it.': 'Domain には少なくとも 1 人のオーナーが必要です。ほかに持つ人がいなければ、Domain を削除してください。',
   'Only owners or admins of both Domains can move this Object.': 'この Object を移動できるのは、移動元と移動先の両方の Domain のオーナーか admin だけです。',
   'Only owners or admins of both this Object and the Domain can file it there.': 'この Object をその Domain に入れられるのは、Object とその Domain の両方のオーナーか admin だけです。',
   'Only owners or admins of this Object or of the Domain can take it out of there.': 'この Object をその Domain から外せるのは、Object かその Domain のオーナーか admin だけです。',
@@ -762,7 +760,7 @@ Object.assign(ja, {
 });
 
 Object.assign(ko, {
-  'Invite to Space': 'Space에 초대', 'Invite to Domain': 'Domain에 초대', 'Invite to Object': 'Object에 초대',
+  'Invite to Space': 'Space에 초대', 'Invite to Object': 'Object에 초대',
   'They join when they accept the invitation in their Inbox.': '상대가 Inbox에서 초대를 수락하면 참여합니다.',
   'Search by display name…': '표시 이름으로 검색…', 'No users matched.': '일치하는 사용자가 없습니다.',
   'Start typing to search users.': '입력하여 사용자를 검색하세요.', 'Unnamed': '이름 없음',
@@ -780,11 +778,9 @@ Object.assign(ko, {
   'This person already has a pending invitation.': '이 사람은 이미 초대를 받았습니다.', 'This person is already a member.': '이 사람은 이미 멤버입니다.',
   'This invitation no longer exists.': '이 초대는 더 이상 없습니다.', 'You cannot invite yourself.': '자기 자신은 초대할 수 없습니다.',
   'Every Domain member is already in this Object or invited to it.': 'Domain의 모든 멤버가 이미 이 Object의 멤버이거나 초대되었습니다.',
-  'Invitations': '초대', 'You join a Space, Domain or Object only when you accept its invitation.': 'Space, Domain, Object에는 초대를 수락할 때만 참여합니다.',
+  'Invitations': '초대',
   'No pending invitations.': '대기 중인 초대가 없습니다.',
   'This person declined an invitation here in the last 7 days. You can invite them again after that.': '이 사람은 최근 7일 안에 이곳의 초대를 거절했습니다. 그 이후에 다시 초대할 수 있습니다.',
-  'An Object needs at least one owner. Delete the Object instead, or ask an owner of its Domain to take it over.': 'Object에는 소유자가 최소 1명 필요합니다. Object를 삭제하거나 해당 Domain의 소유자에게 인계를 요청하세요.',
-  'A Domain needs at least one owner. Delete the Domain instead if no one else should own it.': 'Domain에는 소유자가 최소 1명 필요합니다. 다른 소유자가 없어야 한다면 Domain을 삭제하세요.',
   'Only owners or admins of both Domains can move this Object.': '이 Object는 원래 Domain과 옮길 Domain 모두의 소유자나 admin만 옮길 수 있습니다.',
   'Only owners or admins of both this Object and the Domain can file it there.': '이 Object를 그 Domain에 넣을 수 있는 사람은 Object와 그 Domain 모두의 소유자나 admin뿐입니다.',
   'Only owners or admins of this Object or of the Domain can take it out of there.': '이 Object를 그 Domain에서 뺄 수 있는 사람은 Object나 그 Domain의 소유자나 admin뿐입니다.',
@@ -797,7 +793,7 @@ Object.assign(ko, {
 });
 
 Object.assign(fr, {
-  'Invite to Space': 'Inviter dans le Space', 'Invite to Domain': 'Inviter dans le Domain', 'Invite to Object': "Inviter dans l'Object",
+  'Invite to Space': 'Inviter dans le Space', 'Invite to Object': "Inviter dans l'Object",
   'They join when they accept the invitation in their Inbox.': "La personne rejoint quand elle accepte l'invitation dans son Inbox.",
   'Search by display name…': "Rechercher par nom d'affichage…", 'No users matched.': 'Aucun utilisateur trouvé.',
   'Start typing to search users.': 'Commencez à saisir pour rechercher des utilisateurs.', 'Unnamed': 'Sans nom',
@@ -815,11 +811,9 @@ Object.assign(fr, {
   'This person already has a pending invitation.': 'Cette personne a déjà une invitation en attente.', 'This person is already a member.': 'Cette personne est déjà membre.',
   'This invitation no longer exists.': "Cette invitation n'existe plus.", 'You cannot invite yourself.': 'Vous ne pouvez pas vous inviter vous-même.',
   'Every Domain member is already in this Object or invited to it.': "Tous les membres du Domain sont déjà dans cet Object ou y sont invités.",
-  'Invitations': 'Invitations', 'You join a Space, Domain or Object only when you accept its invitation.': "Vous rejoignez un Space, un Domain ou un Object uniquement en acceptant son invitation.",
+  'Invitations': 'Invitations',
   'No pending invitations.': 'Aucune invitation en attente.',
   'This person declined an invitation here in the last 7 days. You can invite them again after that.': 'Cette personne a refusé une invitation ici au cours des 7 derniers jours. Vous pourrez la réinviter ensuite.',
-  'An Object needs at least one owner. Delete the Object instead, or ask an owner of its Domain to take it over.': "Un Object doit avoir au moins un propriétaire. Supprimez plutôt l'Object, ou demandez à un propriétaire de son Domain de le reprendre.",
-  'A Domain needs at least one owner. Delete the Domain instead if no one else should own it.': "Un Domain doit avoir au moins un propriétaire. Supprimez plutôt le Domain si personne d'autre ne doit le posséder.",
   'Only owners or admins of both Domains can move this Object.': 'Seuls les propriétaires ou admins des deux Domains peuvent déplacer cet Object.',
   'Only owners or admins of both this Object and the Domain can file it there.': 'Seuls les propriétaires ou admins de cet Object et de ce Domain peuvent l’y classer.',
   'Only owners or admins of this Object or of the Domain can take it out of there.': 'Seuls les propriétaires ou admins de cet Object ou de ce Domain peuvent l’en retirer.',
@@ -832,7 +826,7 @@ Object.assign(fr, {
 });
 
 Object.assign(es, {
-  'Invite to Space': 'Invitar al Space', 'Invite to Domain': 'Invitar al Domain', 'Invite to Object': 'Invitar al Object',
+  'Invite to Space': 'Invitar al Space', 'Invite to Object': 'Invitar al Object',
   'They join when they accept the invitation in their Inbox.': 'Se une cuando acepta la invitación en su Inbox.',
   'Search by display name…': 'Buscar por nombre visible…', 'No users matched.': 'Ningún usuario coincide.',
   'Start typing to search users.': 'Empieza a escribir para buscar usuarios.', 'Unnamed': 'Sin nombre',
@@ -850,11 +844,9 @@ Object.assign(es, {
   'This person already has a pending invitation.': 'Esta persona ya tiene una invitación pendiente.', 'This person is already a member.': 'Esta persona ya es miembro.',
   'This invitation no longer exists.': 'Esta invitación ya no existe.', 'You cannot invite yourself.': 'No puedes invitarte a ti mismo.',
   'Every Domain member is already in this Object or invited to it.': 'Todos los miembros del Domain ya están en este Object o invitados.',
-  'Invitations': 'Invitaciones', 'You join a Space, Domain or Object only when you accept its invitation.': 'Te unes a un Space, Domain u Object solo al aceptar su invitación.',
+  'Invitations': 'Invitaciones',
   'No pending invitations.': 'No hay invitaciones pendientes.',
   'This person declined an invitation here in the last 7 days. You can invite them again after that.': 'Esta persona rechazó una invitación aquí en los últimos 7 días. Podrás invitarla de nuevo después.',
-  'An Object needs at least one owner. Delete the Object instead, or ask an owner of its Domain to take it over.': 'Un Object necesita al menos un propietario. Elimina el Object o pide a un propietario de su Domain que lo asuma.',
-  'A Domain needs at least one owner. Delete the Domain instead if no one else should own it.': 'Un Domain necesita al menos un propietario. Si nadie más debe tenerlo, elimina el Domain.',
   'Only owners or admins of both Domains can move this Object.': 'Solo los propietarios o admins de ambos Domains pueden mover este Object.',
   'Only owners or admins of both this Object and the Domain can file it there.': 'Solo los propietarios o admins de este Object y de ese Domain pueden archivarlo allí.',
   'Only owners or admins of this Object or of the Domain can take it out of there.': 'Solo los propietarios o admins de este Object o de ese Domain pueden sacarlo de allí.',
@@ -1437,10 +1429,10 @@ Object.assign(fr, { 'In the open deck’s folder, or the first one': 'Dans le do
 Object.assign(es, { 'In the open deck’s folder, or the first one': 'En la carpeta de la presentación abierta, o en la primera', 'A place to keep decks together': 'Un lugar para agrupar presentaciones', 'A .kata.json file, as a new deck': 'Un archivo .kata.json, como nueva presentación', 'Slides': 'Slides', 'New deck': 'Nueva presentación', 'Delete folder': 'Eliminar carpeta', 'Duplicate': 'Duplicar', 'Move to': 'Mover a', 'Delete deck': 'Eliminar presentación', 'New folder': 'Nueva carpeta', 'Open a deck file': 'Abrir un archivo de presentación', 'My skills': 'Mis habilidades', 'Look library': 'Biblioteca de estilos' });
 
 // Domain viewers: read everything in a Domain, change nothing.
-Object.assign(ja, { 'Viewer': '閲覧者', 'Invite as': '招待する役割', 'Invited as viewer': '閲覧者として招待中', 'View only': '閲覧のみ', 'Viewers': '閲覧者', 'Make viewer': '閲覧者にする', 'Make member': 'メンバーにする', 'Viewers read everything in this Domain and change nothing.': '閲覧者はこの Domain のすべてを読めますが、何も変更できません。', 'This person already works in this Domain through its Space. Invite them as a member, or change their role in the member list.': 'この人は Space を通じてすでにこの Domain で作業できます。メンバーとして招待するか、メンバー一覧で役割を変更してください。', 'The role could not be changed. Try again.': '役割を変更できませんでした。もう一度お試しください。' });
-Object.assign(ko, { 'Viewer': '뷰어', 'Invite as': '초대 역할', 'Invited as viewer': '뷰어로 초대됨', 'View only': '보기 전용', 'Viewers': '뷰어', 'Make viewer': '뷰어로 변경', 'Make member': '멤버로 변경', 'Viewers read everything in this Domain and change nothing.': '뷰어는 이 Domain의 모든 것을 볼 수 있지만 아무것도 변경할 수 없습니다.', 'This person already works in this Domain through its Space. Invite them as a member, or change their role in the member list.': '이 사람은 Space를 통해 이미 이 Domain에서 작업할 수 있습니다. 멤버로 초대하거나 멤버 목록에서 역할을 변경하세요.', 'The role could not be changed. Try again.': '역할을 변경하지 못했습니다. 다시 시도하세요.' });
-Object.assign(fr, { 'Viewer': 'Lecteur', 'Invite as': 'Inviter comme', 'Invited as viewer': 'Invité comme lecteur', 'View only': 'Lecture seule', 'Viewers': 'Lecteurs', 'Make viewer': 'Passer en lecteur', 'Make member': 'Passer en membre', 'Viewers read everything in this Domain and change nothing.': 'Les lecteurs voient tout dans ce Domain et ne modifient rien.', 'This person already works in this Domain through its Space. Invite them as a member, or change their role in the member list.': 'Cette personne travaille déjà dans ce Domain via son Space. Invitez-la comme membre, ou changez son rôle dans la liste des membres.', 'The role could not be changed. Try again.': "Le rôle n'a pas pu être modifié. Réessayez." });
-Object.assign(es, { 'Viewer': 'Lector', 'Invite as': 'Invitar como', 'Invited as viewer': 'Invitado como lector', 'View only': 'Solo lectura', 'Viewers': 'Lectores', 'Make viewer': 'Cambiar a lector', 'Make member': 'Cambiar a miembro', 'Viewers read everything in this Domain and change nothing.': 'Los lectores ven todo en este Domain y no cambian nada.', 'This person already works in this Domain through its Space. Invite them as a member, or change their role in the member list.': 'Esta persona ya trabaja en este Domain a través de su Space. Invítala como miembro o cambia su rol en la lista de miembros.', 'The role could not be changed. Try again.': 'No se pudo cambiar el rol. Inténtalo de nuevo.' });
+Object.assign(ja, { 'Viewer': '閲覧者', 'Invited as viewer': '閲覧者として招待中', 'View only': '閲覧のみ', 'Viewers': '閲覧者', 'Make viewer': '閲覧者にする', 'Make member': 'メンバーにする', 'Viewers read everything in this Domain and change nothing.': '閲覧者はこの Domain のすべてを読めますが、何も変更できません。', 'The role could not be changed. Try again.': '役割を変更できませんでした。もう一度お試しください。' });
+Object.assign(ko, { 'Viewer': '뷰어', 'Invited as viewer': '뷰어로 초대됨', 'View only': '보기 전용', 'Viewers': '뷰어', 'Make viewer': '뷰어로 변경', 'Make member': '멤버로 변경', 'Viewers read everything in this Domain and change nothing.': '뷰어는 이 Domain의 모든 것을 볼 수 있지만 아무것도 변경할 수 없습니다.', 'The role could not be changed. Try again.': '역할을 변경하지 못했습니다. 다시 시도하세요.' });
+Object.assign(fr, { 'Viewer': 'Lecteur', 'Invited as viewer': 'Invité comme lecteur', 'View only': 'Lecture seule', 'Viewers': 'Lecteurs', 'Make viewer': 'Passer en lecteur', 'Make member': 'Passer en membre', 'Viewers read everything in this Domain and change nothing.': 'Les lecteurs voient tout dans ce Domain et ne modifient rien.', 'The role could not be changed. Try again.': "Le rôle n'a pas pu être modifié. Réessayez." });
+Object.assign(es, { 'Viewer': 'Lector', 'Invited as viewer': 'Invitado como lector', 'View only': 'Solo lectura', 'Viewers': 'Lectores', 'Make viewer': 'Cambiar a lector', 'Make member': 'Cambiar a miembro', 'Viewers read everything in this Domain and change nothing.': 'Los lectores ven todo en este Domain y no cambian nada.', 'The role could not be changed. Try again.': 'No se pudo cambiar el rol. Inténtalo de nuevo.' });
 
 // Board and page surfaces — widget names, the picker, Calendar, Create
 // Domain — and the boards' own (Decision Lab, Domain approaches).

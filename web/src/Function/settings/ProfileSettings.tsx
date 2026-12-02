@@ -1,13 +1,13 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Textarea } from '@/ui/textarea';
-import { useQuery } from '@tanstack/react-query';
 import { useAuthContext } from '@/providers/AuthProvider';
 import { supabase } from '@/lib/supabase';
 import { SettingField, SettingRow, SettingsIsland } from './SettingsControls';
 import { InlineInput } from '@/Function/shared/InlineField';
-import { DomainIcon } from '@/Function/shared/conceptIcons';
+import { SpaceMark } from '@/Function/space/SpaceSwitcher';
+import { useActivitySpaces } from '@/hooks/useSupabase';
 import { useI18n } from '@/Function/i18n/I18nProvider';
 import { MyInvitations } from '@/Function/membership/MyInvitations';
 import { Button } from '@/ui/button';
@@ -21,157 +21,26 @@ function initialsFor(name: string | null | undefined, fallback: string): string 
     .join('') || '?';
 }
 
-// ── Domains (read-only) ──────────────────────────────────────────────────
-// Where the signed-in user's account actually reaches: every Domain they
-// hold a domain_members row in, grouped by the Activity Space that owns it.
-// No edit affordance here — joining/leaving a Domain and changing role stay
-// on TeamSettings / MemberSettings; this is purely "where am I a member."
-
-interface MyDomainRow {
-  id: string;
-  name: string;
-  color: string | null;
-  activity_space_id: string | null;
-}
-
-// A Domain glyph tinted the same way the Domain tree in AppSidebar tints it —
-// bare 3-layer icon when uncolored, tucked into a color chip otherwise.
-function DomainGlyph({ color, size = 14 }: { color: string | null; size?: number }) {
-  if (!color) return <DomainIcon size={size} className="text-muted-foreground/70 shrink-0" />;
-  return (
-    <span
-      className="rounded flex items-center justify-center text-white shrink-0"
-      style={{ width: size + 4, height: size + 4, backgroundColor: color }}
-    >
-      <DomainIcon size={size - 2} />
-    </span>
-  );
-}
-
-interface MyDomainMemberships {
-  domains: MyDomainRow[];
-  spaceNames: Map<string, string>;
-  role: string | null;
-}
-
-const EMPTY_MEMBERSHIPS: MyDomainMemberships = { domains: [], spaceNames: new Map(), role: null };
-
-// Membership-scoped reads only — same shape as useDomains()/MemberSettings:
-// domain_members (own rows) → domains (by id) → activity_spaces (by id), plus
-// the account's own Worker role in parallel (it doesn't depend on either).
-// RLS admits domain_members/domains without adjustment (every row read is the
-// caller's own membership or a record it points to), but activity_spaces has
-// its own membership check — a Domain you were invited to individually (a
-// Guest, not a Space member) resolves fine, its Space's name does not; that
-// case is a real "Guest access" state, not missing data, and is labelled as
-// such below rather than left to read as an unexplained blank.
-async function fetchMyDomainMemberships(userId: string): Promise<MyDomainMemberships> {
-  const [{ data: memberRows, error: memberErr }, { data: workerRow, error: workerErr }] = await Promise.all([
-    supabase.from('domain_members').select('domain_id').eq('user_id', userId),
-    // At most one 'human' Worker row is linked to a given account — the same
-    // field ensureSelfWorker()/updateProfile() key off of — and object_id is
-    // null for it; a future object-scoped human Worker (see the partial
-    // unique index's own comment) must not be picked up here instead.
-    supabase.from('workers').select('role').eq('user_id', userId).eq('type', 'human').is('object_id', null).limit(1).maybeSingle(),
-  ]);
-  if (memberErr) throw memberErr;
-  if (workerErr) throw workerErr;
-  const domainIds = (memberRows ?? []).map((r) => r.domain_id as string);
-  if (domainIds.length === 0) return { ...EMPTY_MEMBERSHIPS, role: workerRow?.role ?? null };
-
-  const { data: dRows, error: domainsErr } = await supabase
-    .from('domains')
-    .select('id, name, color, activity_space_id')
-    .in('id', domainIds);
-  if (domainsErr) throw domainsErr;
-  const domainRows = (dRows ?? []) as MyDomainRow[];
-
-  const spaceIds = [...new Set(domainRows.map((d) => d.activity_space_id).filter((id): id is string => !!id))];
-  let spaceMap = new Map<string, string>();
-  if (spaceIds.length > 0) {
-    const { data: sRows, error: spacesErr } = await supabase.from('activity_spaces').select('id, name').in('id', spaceIds);
-    if (spacesErr) throw spacesErr;
-    spaceMap = new Map((sRows ?? []).map((s) => [s.id as string, s.name as string]));
-  }
-
-  return {
-    domains: [...domainRows].sort((a, b) => a.name.localeCompare(b.name)),
-    spaceNames: spaceMap,
-    role: workerRow?.role ?? null,
-  };
-}
-
-function useMyDomainMemberships(userId: string | undefined) {
-  const query = useQuery({
-    queryKey: ['my-domain-memberships', userId],
-    queryFn: () => fetchMyDomainMemberships(userId!),
-    enabled: !!userId,
-    staleTime: 5 * 60_000,
-  });
-  const data = query.data ?? EMPTY_MEMBERSHIPS;
-  return { ...data, loading: !!userId && query.isPending, error: (query.error as Error | null) ?? null };
-}
-
-// A Domain whose activity_space_id resolved to nothing is a Guest
-// membership (invited to that one Domain, not the Space it lives in) —
-// activity_spaces has its own RLS check the domain_members/domains reads
-// don't need. That is a real, expected state, not missing data, so it gets
-// its own label instead of collapsing into the same "Unassigned" bucket a
-// Domain with no Space at all would.
-const GUEST_GROUP_PREFIX = 'guest:';
-
-function DomainMembershipsSection() {
-  const { user } = useAuthContext();
+// ── Spaces (read-only) ───────────────────────────────────────────────────
+// Where the account reaches as a member. Joining and leaving stay with the
+// invitation and the Space's own settings.
+function SpaceMembershipsSection() {
   const { t } = useI18n();
-  const { domains, spaceNames, role, loading, error } = useMyDomainMemberships(user?.id);
-
-  const grouped = useMemo(() => {
-    const map = new Map<string, MyDomainRow[]>();
-    for (const d of domains) {
-      const key = !d.activity_space_id
-        ? ''
-        : spaceNames.has(d.activity_space_id)
-          ? d.activity_space_id
-          : `${GUEST_GROUP_PREFIX}${d.activity_space_id}`;
-      const list = map.get(key) ?? [];
-      list.push(d);
-      map.set(key, list);
-    }
-    return [...map.entries()].sort(([a], [b]) =>
-      (spaceNames.get(a) ?? '￿').localeCompare(spaceNames.get(b) ?? '￿'),
-    );
-  }, [domains, spaceNames]);
-
+  const { data: spaces, loading, error } = useActivitySpaces();
   return (
-    <SettingsIsland title={t('Domains')} description={t('Domains you’re a member of, grouped by Space.')}>
+    <SettingsIsland title={t('Spaces')} description={t('Spaces you’re a member of.')}>
       <div className="px-5 py-2">
-        {loading ? (
+        {error ? (
+          <div className="py-3 text-[13px] text-destructive">{t('Couldn’t load your Spaces. Reload the page to try again.')}</div>
+        ) : loading ? (
           <div className="py-3 text-[13px] text-muted-foreground">{t('Loading…')}</div>
-        ) : error ? (
-          <div className="py-3 text-[13px] text-destructive">
-            {t('Couldn’t load your Domains — {error}', { error: error.message })}
-          </div>
-        ) : domains.length === 0 ? (
-          <div className="py-3 text-[13px] text-muted-foreground">
-            {t('You’re not a member of any Domain yet.')}
-          </div>
+        ) : spaces.length === 0 ? (
+          <div className="py-3 text-[13px] text-muted-foreground">{t('You’re not a member of any Space yet.')}</div>
         ) : (
-          grouped.map(([spaceId, list]) => (
-            <div key={spaceId || 'unassigned'} className="py-3">
-              <div className="text-[12px] font-medium text-muted-foreground/80 mb-1.5">
-                {spaceId.startsWith(GUEST_GROUP_PREFIX) ? t('Guest access') : spaceNames.get(spaceId) ?? t('Unassigned')}
-              </div>
-              <div className="space-y-1.5">
-                {list.map((d) => (
-                  <div key={d.id} className="flex items-center gap-2">
-                    <DomainGlyph color={d.color} />
-                    <span className="text-[13px] text-foreground truncate">{d.name}</span>
-                    {role && (
-                      <span className="text-[11px] text-muted-foreground ml-auto shrink-0 truncate">{role}</span>
-                    )}
-                  </div>
-                ))}
-              </div>
+          spaces.map((s) => (
+            <div key={s.id} className="flex items-center gap-2.5 py-1.5">
+              <SpaceMark space={s} size={20} />
+              <span className="min-w-0 truncate text-[13px] text-foreground">{s.name}</span>
             </div>
           ))
         )}
@@ -181,12 +50,12 @@ function DomainMembershipsSection() {
 }
 
 // ── Invitations ──────────────────────────────────────────────────────────
-// Spaces, Domains and Objects someone invited you to. You become a member
+// Spaces and Objects someone invited you to. You become a member
 // only when you accept (ADR 0029); the same invitation is in your Inbox.
 function InvitationsSection() {
   const { t } = useI18n();
   return (
-    <SettingsIsland title={t('Invitations')} description={t('You join a Space, Domain or Object only when you accept its invitation.')}>
+    <SettingsIsland title={t('Invitations')} description={t('You join a Space or Object only when you accept its invitation.')}>
       <MyInvitations emptyText={t('No pending invitations.')} />
     </SettingsIsland>
   );
@@ -362,7 +231,7 @@ export function ProfileSettings() {
 
       <InvitationsSection />
 
-      <DomainMembershipsSection />
+      <SpaceMembershipsSection />
     </div>
   );
 }
