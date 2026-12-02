@@ -1,4 +1,4 @@
-// A Domain's label catalogue, derived rather than stored.
+// The Space's label catalogue, derived rather than stored.
 //
 // There is no labels table. A label exists because some Element carries the
 // string in `elements.labels`, or because `domains.label_colors` remembers a
@@ -210,4 +210,60 @@ export function formatElementCount(count: number): string {
 /** The usage cell of a catalogue row. */
 export function formatLabelCount(count: number): string {
   return count === 0 ? translate('Unused') : formatElementCount(count);
+}
+
+// ── The Space's one list ─────────────────────────────────────────────────
+
+/** One Domain's half of the Space's labels. */
+export interface LabelSource {
+  rows: readonly LabelUsageRow[];
+  colors: LabelColors;
+  /** Whether the viewer may change it. */
+  writable: boolean;
+}
+
+export interface SpaceLabelEntry extends LabelEntry {
+  /** Of `count`, the Elements a rename or delete here reaches. */
+  reachable: number;
+  /** Whether the viewer may rename or delete it anywhere. */
+  editable: boolean;
+  /** Whether it stays in the list after a rename or delete here, because it
+   *  is also used where the viewer may not write. */
+  stays: boolean;
+}
+
+/** Each Element once: one in two Domains carries the same labels in both. */
+export function uniqueRows(lists: readonly (readonly LabelUsageRow[])[]): LabelUsageRow[] {
+  return [...new Map(lists.flat().map((r) => [r.id, r])).values()];
+}
+
+/** One colour per label name: the first map that has one wins. */
+export function mergeLabelColors(maps: readonly LabelColors[]): LabelColors {
+  const out: LabelColors = {};
+  for (const map of maps) {
+    for (const [name, key] of Object.entries(map)) if (!(name in out)) out[name] = key;
+  }
+  return out;
+}
+
+/** The labels of several Domains as one list, in the order the sources come:
+ *  the first that has a colour for a name decides it. */
+export function buildSpaceLabels(sources: readonly LabelSource[]): SpaceLabelEntry[] {
+  const catalog = (list: readonly LabelSource[]) =>
+    buildLabelCatalog(uniqueRows(list.map((s) => s.rows)), mergeLabelColors(list.map((s) => s.colors)));
+  const own = new Map(catalog(sources.filter((s) => s.writable)).map((e) => [e.name, e]));
+  const otherColors = new Set(sources.filter((s) => !s.writable).flatMap((s) => Object.keys(s.colors)));
+  return catalog(sources).map((e) => {
+    const reachable = own.get(e.name)?.count ?? 0;
+    return { ...e, reachable, editable: own.has(e.name), stays: reachable < e.count || otherColors.has(e.name) };
+  });
+}
+
+/** The colour map after renaming `from` to `to`, where the list shows `from`
+ *  in `color`: a map that held a colour for it holds that one under the new
+ *  name, so the label keeps the colour it showed. */
+export function renameLabelColorTo(colors: LabelColors, from: string, to: string, color: string | undefined): LabelColors {
+  const next = renameLabelColor(colors, from, to);
+  if (color !== undefined && from in colors && !(to in colors)) next[to] = color;
+  return next;
 }

@@ -9,7 +9,7 @@ import { selectIn } from '@/hooks/chunkedIn';
 import { getQueryClient } from '@/lib/queryClient';
 import { supabase, getCurrentUserId } from '@/lib/supabase';
 import { useCurrentUserId } from '@/providers/authContext';
-import type { Domain, DomainInsert, DomainUpdate } from '@/types/database';
+import type { Domain, DomainInsert, DomainRiskThresholds, DomainUpdate, ElementTemplate } from '@/types/database';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { useCallback, useEffect, useMemo } from 'react';
 import { hydrateDomainLabelColors } from '@/Function/shared/labelColor';
@@ -469,5 +469,95 @@ export function useDomains() {
     loading: !!userId && query.isPending,
     error: (query.error as Error | null) ?? null,
     refetch,
+  };
+}
+
+// ============================================
+// One set of settings per Space
+// Types, labels, templates and risk thresholds are stored on Domain rows and
+// set for the whole Space: Settings reads every Domain the viewer can see and
+// writes every one they may change. A write RLS refuses matches no rows, so
+// each write below asks for the row back and throws when there is none.
+// ============================================
+
+function notAllowed(): Error {
+  return Object.assign(new Error('Not allowed'), { code: '42501' });
+}
+
+const EMPTY_ID_SET: ReadonlySet<string> = new Set();
+
+/** Which of these Domains the viewer may change (owner or admin — what the
+ *  domains UPDATE policy asks for). The ids are part of the key, so a Domain
+ *  made a moment ago is asked about at once. */
+export function useManagedDomainIds(domainIds: readonly string[]) {
+  const userId = useCurrentUserId();
+  const ids = useMemo(() => [...domainIds].sort(), [domainIds]);
+  const query = useQuery({
+    queryKey: ['my-domain-roles', userId, 'managed', ids],
+    enabled: !!userId && ids.length > 0,
+    staleTime: 60_000,
+    queryFn: async (): Promise<string[]> => {
+      const { data, error } = await supabase
+        .from('domain_members').select('domain_id').eq('user_id', userId!).in('role', ['owner', 'admin']);
+      if (error) throw error;
+      return (data ?? []).map((r) => r.domain_id as string);
+    },
+  });
+  const managed = useMemo(() => (query.data ? new Set(query.data) : EMPTY_ID_SET), [query.data]);
+  return { managed, loading: !!userId && ids.length > 0 && query.isPending, error: (query.error as Error | null) ?? null };
+}
+
+/** Change a Domain's Element type list. Reads fresh so a concurrent edit is kept. */
+export async function changeDomainElementTypes(domainId: string, change: (current: string[]) => string[]): Promise<void> {
+  const { data: domain, error: readErr } = await supabase.from('domains').select('element_types').eq('id', domainId).single();
+  if (readErr) throw readErr;
+  const { data, error } = await supabase
+    .from('domains')
+    .update({ element_types: change(toLabelList(domain?.element_types)), updated_at: new Date().toISOString() })
+    .eq('id', domainId)
+    .select('id');
+  if (error) throw error;
+  if (!data?.length) throw notAllowed();
+  void invalidateDomains();
+}
+
+/** Set (or, with undefined, clear) one risk threshold. Reads fresh so the others are kept. */
+export async function setDomainRiskThreshold(domainId: string, key: keyof DomainRiskThresholds, value: number | undefined): Promise<void> {
+  const { data: domain, error: readErr } = await supabase.from('domains').select('risk_thresholds').eq('id', domainId).single();
+  if (readErr) throw readErr;
+  const next: DomainRiskThresholds = { ...((domain?.risk_thresholds ?? {}) as DomainRiskThresholds) };
+  if (value === undefined) delete next[key]; else next[key] = value;
+  const { data, error } = await supabase
+    .from('domains')
+    .update({ risk_thresholds: next, updated_at: new Date().toISOString() })
+    .eq('id', domainId)
+    .select('id');
+  if (error) throw error;
+  if (!data?.length) throw notAllowed();
+  void invalidateDomains();
+}
+
+const EMPTY_TEMPLATE_ROWS: ElementTemplate[] = [];
+
+/** The Element templates of several Domains. Keyed under 'element-templates',
+ *  so every template write (templateData) re-reads it. */
+export function useSpaceElementTemplates(domainIds: readonly string[]) {
+  const ids = useMemo(() => [...domainIds].sort(), [domainIds]);
+  const query = useQuery({
+    queryKey: ['element-templates', 'space', ids],
+    enabled: ids.length > 0,
+    queryFn: async (): Promise<ElementTemplate[]> => {
+      const rows = await selectIn(ids, (chunk) => supabase.from('element_templates').select('*').in('domain_id', chunk));
+      return rows.map((r) => ({
+        ...(r as unknown as ElementTemplate),
+        labels: toLabelList(r.labels),
+        assignee_worker_ids: toLabelList(r.assignee_worker_ids),
+      }));
+    },
+  });
+  return {
+    templates: query.data ?? EMPTY_TEMPLATE_ROWS,
+    loading: ids.length > 0 && query.isPending,
+    error: (query.error as Error | null) ?? null,
   };
 }

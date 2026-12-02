@@ -61,6 +61,11 @@ describe('settingsNav store', () => {
 });
 
 describe('nav model', () => {
+  it('names no Domain, and a screen saved on that page opens the Workers', () => {
+    expect(JSON.stringify(SETTINGS_NAV)).not.toMatch(/Domain/);
+    expect(SETTINGS_ITEMS.domain.label).toBe('Workers');
+  });
+
   it('every page id is listed once', () => {
     const ids = SETTINGS_NAV.flatMap((g) => g.items.map((i) => i.id));
     expect(new Set(ids).size).toBe(ids.length);

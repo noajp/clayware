@@ -254,8 +254,6 @@ const SURFACE_MESSAGES: Record<string, Row> = {
   'Failed to update Phase': ['Phase の更新に失敗しました', 'Phase 업데이트에 실패했습니다', 'Impossible de mettre à jour la Phase', 'No se pudo actualizar la Phase'],
   'Delete the automation "{name}"? This cannot be undone.': ['オートメーション「{name}」を削除しますか？元に戻せません。', '자동화 "{name}"을(를) 삭제할까요? 되돌릴 수 없습니다.', 'Supprimer l’automatisation « {name} » ? Cette action est irréversible.', '¿Eliminar la automatización "{name}"? Esta acción no se puede deshacer.'],
   'Manage Space invites': ['Space の招待を管理', 'Space 초대 관리', 'Gérer les invitations du Space', 'Gestionar invitaciones del Space'],
-  'Manage Domain members': ['Domain メンバーを管理', 'Domain 멤버 관리', 'Gérer les membres du Domain', 'Gestionar miembros del Domain'],
-  'No Domains in this Space yet. Types are set per Domain.': ['この Space にはまだ Domain がありません。タイプは Domain ごとに設定します。', '이 Space에 아직 Domain이 없습니다. 유형은 Domain별로 설정합니다.', 'Aucun Domain dans ce Space pour le moment. Les types se définissent par Domain.', 'Aún no hay Domains en este Space. Los tipos se configuran por Domain.'],
   'Delete the type "{name}"? Existing items keep their value.': ['タイプ「{name}」を削除しますか？既存の項目には値がそのまま残ります。', '유형 "{name}"을(를) 삭제할까요? 기존 항목의 값은 유지됩니다.', 'Supprimer le type « {name} » ? Les éléments existants conservent leur valeur.', '¿Eliminar el tipo "{name}"? Los elementos existentes conservan su valor.'],
 
   // ── Create Domain ─────────────────────────────────────────────

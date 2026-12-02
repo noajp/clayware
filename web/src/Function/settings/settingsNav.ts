@@ -3,8 +3,8 @@
 import { openInApp } from '@/Function/shared/appNavigation';
 import type React from 'react';
 import { useSyncExternalStore } from 'react';
-import { SlidersHorizontal, User, Bell, KeyRound, Plug, Globe, Users, Sparkles, Link2, Tag, FileText, Boxes, CircleCheck, CreditCard } from '@/ui/icons';
-import { DomainIcon, ObjectIcon, ElementIcon } from '@/Function/shared/conceptIcons';
+import { SlidersHorizontal, User, Bell, KeyRound, Plug, Globe, UserRound, Users, Sparkles, Link2, Tag, FileText, Boxes, CircleCheck, CreditCard } from '@/ui/icons';
+import { ObjectIcon, ElementIcon } from '@/Function/shared/conceptIcons';
 import { NavStrategyIcon, NavAutomationIcon } from '@/Frame/sidebar/NavIcons';
 
 // Shared Settings navigation model + a tiny external store for the page
@@ -81,7 +81,8 @@ export const SETTINGS_NAV: SettingsNavSection[] = [
     items: [
       { id: 'workspace', label: 'Space', holds: ['Names'], icon: Globe },
       { id: 'members', label: 'Members', icon: Users },
-      { id: 'domain', label: 'Domains', icon: DomainIcon },
+      // The id is what a saved screen carries for this page.
+      { id: 'domain', label: 'Workers', holds: ['Team', 'Humans', 'Models'], icon: UserRound },
       { id: 'api', label: 'API', icon: Link2 },
       { id: 'assets', label: 'Connected assets', icon: Boxes },
       { id: 'plans', label: 'Plans', holds: ['Free', 'Team', 'Enterprise', 'Billing'], icon: CreditCard },

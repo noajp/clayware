@@ -14,7 +14,7 @@ const KIND_HINT: Partial<Record<string, string>> = {
   approval_requested: 'Your approval is requested on an Element or by an AI workflow',
   approval_decided: 'A decision is recorded on an approval you requested',
   due_soon: "An Element you're involved with is due soon",
-  invite: 'Someone invites you to a Space, Domain or Object. Invitations also wait in Settings > Profile',
+  invite: 'Someone invites you to a Space or Object. Invitations also wait in Settings > Profile',
 };
 
 export function NotificationSettings() {
