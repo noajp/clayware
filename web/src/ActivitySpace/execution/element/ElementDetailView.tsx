@@ -658,7 +658,7 @@ function ElementDetailBody({
         { id: element.id, label: element.title },
       ]}
         menu={<ElementActionsMenu element={element} onRefresh={onRefresh} onDeleted={onBack}
-          onAddDependency={element.parent_id ? undefined : () => setDependencySignal((n) => n + 1)}
+          onAddDependency={() => setDependencySignal((n) => n + 1)}
           onOpenApproval={() => setApprovalSignal((n) => n + 1)}
           onDelegateToAi={() => setDelegateOpen(true)}
           extra={<SectionMenuItems page="element" sections={[{ id: 'element-artifacts', label: t('Artifacts') }]} />} />}
@@ -956,7 +956,7 @@ function ElementDetailBody({
               </label>
 
               {/* What this Element waits for and what it unblocks. */}
-              <ElementDependencies elementId={element.id} spaceId={coordinationSpaceId ?? null} isStep={Boolean(element.parent_id)}
+              <ElementDependencies elementId={element.id} spaceId={coordinationSpaceId ?? null}
                 onOpenElement={onOpenElement} onChanged={onRefresh} openSignal={dependencySignal} />
               {/* Custom Properties (object-scoped). Assignee, Lease and Estimate
                   are built-in fields and sit with the others above; this

@@ -1,5 +1,5 @@
 -- from: 20270219131907
--- to: 20270219145749
+-- to: 20270219142311
 -- An Object in no Domain is its Space's: seen by its members, managed by its
 -- own owners and the Space's, and its Space is known wherever one is asked
 -- for. An Element under another one is not listed. Run by run.sh.
@@ -215,27 +215,6 @@ select t.ok(not exists (
          where ob->>''activity_space_id'' = %L) q', t.id('s1')))), 'it shows what get_explorer_data shows of the Space');
 -- The other overload is not a second get_explorer_data.
 select t.equal((select count(*)::text from pg_proc where proname = 'get_explorer_data'), '1', 'one get_explorer_data');
-
--- An Element under another one is not listed, and is still there to its parent.
-insert into public.elements (id, title, object_id, parent_id, status, due_date) values (t.id('fe_step'), 'A step', t.id('f_open'), t.id('fe_open'), 'todo', current_date + 1);
-insert into public.element_assignees (element_id, worker_id, role)
-select t.id('fe_step'), id, 'assignee' from public.workers where user_id = t.id('domain_member') and object_id is null;
-insert into t.names values (t.id('fe_step'), 'fe_step');
-delete from t.told_before;
-insert into t.told_before select id from public.notifications;
-select t.ok(coalesce(t.ask('domain_member', pg_temp.explorer('s1')), '') !~ 'fe_step', 'not in get_space_explorer_data');
-select t.equal(t.ask('domain_member', format('select count(*)::text from jsonb_array_elements(public.get_now_work(%L)->''elements'') x where x->>''parent_id'' is not null', t.id('s1'))), '0', 'not in get_now_work');
-select t.equal(t.ask('domain_member', 'select string_agg(t.n((x->>''id'')::uuid), '' '' order by t.n((x->>''id'')::uuid)) from jsonb_array_elements(public.get_my_elements()->''elements'') x'), 'e_open fe_open', 'not in get_my_elements');
-select t.equal(t.try('server', 'select public.generate_due_soon_notifications()', pg_temp.told() || format(' and element_id = %L', t.id('fe_step'))), '(nothing)', 'not reported due');
-select t.equal(t.ask('domain_member', format('select count(*)::text from public.elements where parent_id = %L', t.id('fe_open'))), '1', 'shown to its parent');
--- What it waits for and unblocks: told, without its row, to the Elements that
--- are listed, and taken away from either end.
-insert into public.element_edges (from_element, to_element, edge_type) values
-  (t.id('fe_step'), t.id('fe_approval'), 'depends_on'), (t.id('fe_bare'), t.id('fe_step'), 'depends_on');
-select t.equal(t.ask('domain_member', format('select string_agg(t.n((x->>''from_element'')::uuid) || ''>'' || t.n((x->>''to_element'')::uuid) || coalesce(x->>''created_at'', ''''), '' '' order by t.n((x->>''from_element'')::uuid)) from jsonb_array_elements(public.get_now_work(%L)->''edges'') x', t.id('s1'))),
-               'fe_bare>fe_step fe_step>fe_approval', 'the dependencies of a step');
-select t.equal(t.try('domain_member', format('select public.set_element_dependency(%L, %L, %L, true)', t.id('s1'), t.id('fe_step'), t.id('fe_approval')),
-                     'select string_agg(t.n(from_element), '' '') from public.element_edges'), 'fe_bare', 'one taken away');
 
 -- The Space deleted: its Objects in no Domain stay, and only their members
 -- see them.

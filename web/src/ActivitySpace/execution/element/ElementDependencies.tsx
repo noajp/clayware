@@ -15,10 +15,6 @@ import { useI18n } from '@/Function/i18n/I18nProvider';
 export interface ElementDependenciesProps {
   elementId: string;
   spaceId: string | null;
-  /** It is a step of another Element (parent_id). The Space's work lists
-   *  Elements, so a step is not given dependencies: those it has are shown,
-   *  to be taken away. */
-  isStep?: boolean;
   onOpenElement?: (elementId: string) => void;
   onChanged?: () => void | Promise<void>;
   /** Bumped by the Element's "…" menu (Add dependency) to open the picker. */
@@ -31,7 +27,7 @@ export function ElementDependencies(props: ElementDependenciesProps) {
   return <DependencyEditor key={`${userId}:${props.spaceId}:${props.elementId}`} {...props} />;
 }
 
-function DependencyEditor({ elementId, spaceId, isStep = false, onOpenElement, onChanged, openSignal = 0 }: ElementDependenciesProps) {
+function DependencyEditor({ elementId, spaceId, onOpenElement, onChanged, openSignal = 0 }: ElementDependenciesProps) {
   const { t } = useI18n();
   const { data, loading, error, refetch } = useNowWork(spaceId);
   const [open, setOpen] = useState(false);
@@ -51,7 +47,7 @@ function DependencyEditor({ elementId, spaceId, isStep = false, onOpenElement, o
   const edges = data.edges.filter((edge) => edge.from_element === elementId || edge.to_element === elementId);
   const existingTargets = new Set(edges.filter((edge) => relation === 'incoming' ? edge.to_element === elementId : edge.from_element === elementId)
     .map((edge) => relation === 'incoming' ? edge.from_element : edge.to_element));
-  const candidates = data.elements.filter((element) => element.id !== elementId && !element.parent_id && !existingTargets.has(element.id)
+  const candidates = data.elements.filter((element) => element.id !== elementId && !existingTargets.has(element.id)
     && `${element.title} ${element.display_id ?? ''} ${element.objects?.map((object) => object.name).join(' ') ?? ''}`.toLocaleLowerCase().includes(search.toLocaleLowerCase()));
 
   async function save(upstreamId: string, downstreamId: string, remove = false) {
@@ -72,7 +68,7 @@ function DependencyEditor({ elementId, spaceId, isStep = false, onOpenElement, o
   if (loading) return null;
   if (error) return <div className="w-full flex items-center gap-2"><p role="alert" className={`${FONT.sm} text-muted-foreground`}>{error.message}</p>
     {spaceId && <Button size="xs" variant="ghost" onClick={() => { void refetch().catch(() => {}); }}>{t('Retry')}</Button>}</div>;
-  if (isStep ? edges.length === 0 : !elements.has(elementId)) return isStep || !asked ? null : <p className={`${FONT.sm} w-full text-muted-foreground`}>{t('Space dependencies are available for Elements in this Space’s Objects.')}</p>;
+  if (!elements.has(elementId)) return !asked ? null : <p className={`${FONT.sm} w-full text-muted-foreground`}>{t('Space dependencies are available for Elements in this Space’s Objects.')}</p>;
 
   // Empty shows nothing — "Add dependency" lives in the Element's "…" menu,
   // and the picker opens from there, anchored here. Once there are
@@ -110,7 +106,6 @@ function DependencyEditor({ elementId, spaceId, isStep = false, onOpenElement, o
         <div aria-label={t('Dependencies')}>
           {(['incoming', 'outgoing'] as const).map((direction) => {
             const matching = edges.filter((edge) => direction === 'incoming' ? edge.to_element === elementId : edge.from_element === elementId);
-            if (isStep && matching.length === 0) return null;
             const choose = () => { setRelation(direction); setSearch(''); setOpen(true); };
             return <div key={direction} className="flex min-h-8 items-start gap-2 rounded-md px-2 py-1.5 transition-colors hover:bg-muted/50">
               <span className="w-24 shrink-0 text-[12px] leading-5 text-muted-foreground">{direction === 'incoming' ? t('Waits for') : t('Unblocks')}</span>
@@ -130,10 +125,10 @@ function DependencyEditor({ elementId, spaceId, isStep = false, onOpenElement, o
                     </button>}
                   </div>;
                 })}
-                {!isStep && <button type="button" onClick={choose} disabled={pending}
+                <button type="button" onClick={choose} disabled={pending}
                   className={`flex items-center gap-1 leading-5 text-muted-foreground hover:text-foreground ${matching.length ? 'text-[12px]' : 'text-[13px]'}`}>
                   {matching.length > 0 && <Plus size={11} strokeWidth={2.5} />}{t('Add')}
-                </button>}
+                </button>
               </div>
             </div>;
           })}

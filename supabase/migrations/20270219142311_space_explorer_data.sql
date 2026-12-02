@@ -7,9 +7,6 @@
 -- third argument on get_explorer_data would be a second overload, and the
 -- calls made today could not be told apart.
 --
--- An Element under another one is a step of it and is not listed; its parent
--- shows it.
---
 -- Guarded: preview branches replay this on an empty database.
 
 do $mig$
@@ -55,7 +52,6 @@ begin
     base_elements as (
       select e.* from public.elements e
       where e.owner_id is null
-        and e.parent_id is null
         and (
           (e.object_id is not null and e.object_id in (select id from vis_objects))
           or exists (select 1 from public.element_objects eo
