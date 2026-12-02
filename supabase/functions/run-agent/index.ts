@@ -96,7 +96,7 @@ import {
   signInTarget, siteCredentialRowForOrigin, supersedePendingSiteRequests, type SignInTarget, type SitePair,
 } from "../_shared/signIn.ts";
 import { matchPendingCapabilities } from "../_shared/pendingCapability.ts";
-import { placeConfigOf, resolveAgentConfig, type PlaceConfigRow, type WorkerConfigRow } from "./agentConfig.ts";
+import { resolveAgentConfig, type PlaceConfigRow, type WorkerConfigRow } from "./agentConfig.ts";
 import { alignVerdictScoring, readVerdict, VERDICT_SCHEMA, VERIFY_SYSTEM, verifyPrompt } from "./verify.ts";
 import { delegationOf, readyDownstream, type AdvanceCandidate } from "./advance.ts";
 import { resolveDefinition, type DefinitionCandidate } from "../_shared/definitionResolution.ts";
@@ -220,6 +220,7 @@ import {
   CHAIN_POLICY, chainClaimMatches, chainDepthFor, chainDenyRefusal, chainFactFor, chainScopeMalformed, deriveChildScope, deriveScopeFromDefinition,
   childSpaceOf, loadDerivationIntegrations, parseChainScope, rootChainScope, strategyIdForObject, type ChainScope, type DerivationIntegration, type ObjectHome,
 } from "../_shared/chainScope.ts";
+import { acceptedSchema } from "../_shared/unlistedArgs.ts";
 import { chainClaimOf, mintChainJwt } from "../_shared/delegatedAuth.ts";
 import { constraintDraftSignals, constraintOfferCandidate, constraintOfferText, definitionConstraintBlock, effectiveDefinitionText, strategyConstraintSection, type ActiveConstraintFact } from "../_shared/constraintDrafts.ts";
 import { recordIntegrationAuthFailure, recordIntegrationUse } from "../_shared/credentialUseAudit.ts";
@@ -923,14 +924,10 @@ async function execute(a: ExecArgs): Promise<void> {
     const { data: el } = await admin.from("elements").select("object_id, ai_weight").eq("id", run.element_id).maybeSingle();
     weight = el?.ai_weight ?? null;
     if (el?.object_id) {
-      const { data: obj } = await admin.from("objects").select("domain_id, activity_space_id").eq("id", el.object_id).maybeSingle();
+      const { data: obj } = await admin.from("objects").select("domain_id").eq("id", el.object_id).maybeSingle();
       if (obj?.domain_id) {
         const { data: d } = await admin.from("domains").select("name, ai_config").eq("id", obj.domain_id).maybeSingle();
         place = (d as PlaceConfigRow | null) ?? null;
-      } else if (obj?.activity_space_id) {
-        const { data: ds } = await admin.from("domains").select("name, ai_config").eq("activity_space_id", obj.activity_space_id)
-          .order("order_index", { ascending: true, nullsFirst: true }).order("created_at", { ascending: true }).order("id", { ascending: true });
-        place = placeConfigOf((ds ?? []) as PlaceConfigRow[]);
       }
     }
   }
@@ -3218,7 +3215,7 @@ async function execute(a: ExecArgs): Promise<void> {
     admin, runId: run.id, userId: user.id,
     addStep: (type, title, detail) => addStep(admin, run.id, type, title, detail),
     saveTranscript, executeApproved: (call) => executeCall(call, true),
-    events: makeRunEventSink(admin, run, (name) => catalogTool(name)?.input_schema),
+    events: makeRunEventSink(admin, run, (name) => acceptedSchema(name, catalogTool(name)?.input_schema)),
     // Graduated autonomy (B7): a rejection revokes the rejected
     // commands' earned grants in the same flow that records it, so
     // the next call to the command asks again.
@@ -4244,7 +4241,7 @@ async function execute(a: ExecArgs): Promise<void> {
   }
 
   const outcome = await runLoop(state, {
-    events: makeRunEventSink(admin, run, (name) => catalogTool(name)?.input_schema),
+    events: makeRunEventSink(admin, run, (name) => acceptedSchema(name, catalogTool(name)?.input_schema)),
     callModel: async (messages) => {
       if (external) {
         // deno-lint-ignore no-explicit-any
@@ -5022,7 +5019,7 @@ async function converse(a: ExecArgs, said: string): Promise<void> {
   const sliceSignal = () => AbortSignal.timeout(Math.max(deadline - Date.now(), 1));
 
   const outcome = await runLoop(state, {
-    events: makeRunEventSink(admin, run, (name) => catalogTool(name)?.input_schema),
+    events: makeRunEventSink(admin, run, (name) => acceptedSchema(name, catalogTool(name)?.input_schema)),
     callModel: async (messages) => {
       // deno-lint-ignore no-explicit-any
       const res: any = await modelClient.beta.messages.create({
@@ -5466,7 +5463,7 @@ async function draft(a: ExecArgs, said: string): Promise<void> {
   const sliceSignal = () => AbortSignal.timeout(Math.max(deadline - Date.now(), 1));
 
   const outcome = await runLoop(state, {
-    events: makeRunEventSink(admin, run, (name) => catalogTool(name)?.input_schema),
+    events: makeRunEventSink(admin, run, (name) => acceptedSchema(name, catalogTool(name)?.input_schema)),
     callModel: async (messages) => {
       // deno-lint-ignore no-explicit-any
       const res: any = await modelClient.beta.messages.create({
@@ -6008,7 +6005,7 @@ async function promote(a: ExecArgs, said: string): Promise<void> {
   const sliceSignal = () => AbortSignal.timeout(Math.max(deadline - Date.now(), 1));
 
   const outcome = await runLoop(state, {
-    events: makeRunEventSink(admin, run, (name) => catalogTool(name)?.input_schema),
+    events: makeRunEventSink(admin, run, (name) => acceptedSchema(name, catalogTool(name)?.input_schema)),
     callModel: async (messages) => {
       // deno-lint-ignore no-explicit-any
       const res: any = await modelClient.beta.messages.create({
@@ -6649,7 +6646,7 @@ async function heartbeat(a: ExecArgs): Promise<void> {
   const sliceSignal = () => AbortSignal.timeout(Math.max(deadline - Date.now(), 1));
 
   const outcome = await runLoop(state, {
-    events: makeRunEventSink(admin, run, (name) => catalogTool(name)?.input_schema),
+    events: makeRunEventSink(admin, run, (name) => acceptedSchema(name, catalogTool(name)?.input_schema)),
     callModel: async (messages) => {
       // deno-lint-ignore no-explicit-any
       const res: any = await modelClient.beta.messages.create({
@@ -6981,7 +6978,7 @@ async function chat(a: ExecArgs, said: string): Promise<void> {
   const decisionOutcome = await applyDecision(state, pending, a.body.decision, {
     admin, runId: run.id, userId: user.id, addStep: bound,
     saveTranscript, executeApproved: execute,
-    events: makeRunEventSink(admin, run, (name) => catalogTool(name)?.input_schema),
+    events: makeRunEventSink(admin, run, (name) => acceptedSchema(name, catalogTool(name)?.input_schema)),
     // Graduated autonomy (B7): a rejection revokes the rejected
     // commands' earned grants in the same flow that records it, so
     // the next call to the command asks again.
@@ -7181,7 +7178,7 @@ async function chat(a: ExecArgs, said: string): Promise<void> {
   // check sends back leaves no trace on the live display.
   let lastReplyIdx: number | null = null;
   const outcome = await runLoop(state, {
-    events: makeRunEventSink(admin, run, (name) => catalogTool(name)?.input_schema),
+    events: makeRunEventSink(admin, run, (name) => acceptedSchema(name, catalogTool(name)?.input_schema)),
     // One model call, streamed: the answer grows in a draft step (S2) —
     // throttled writes the panel's live display reads — and folds into
     // the call's reply step when the call lands, so the trace keeps the

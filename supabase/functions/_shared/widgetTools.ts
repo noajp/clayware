@@ -104,22 +104,12 @@ async function findBoard(db: SupabaseClient, key: unknown) {
   query = target.spaceId ? query.eq('space_id',target.spaceId) : query.is('space_id',null);
   return {target, board: await result(query.maybeSingle()) as Record<string,unknown>|null};
 }
-/** The Tables of a Space: those that say so, those placed in its Domains,
- *  Portfolios or Artifacts folders, and the person's own unplaced Tables —
+/** The Tables of a Space: those that say it (one placed somewhere says its
+ *  place's Space: tables_set_space), and the person's own unplaced Tables —
  *  the ones the Table view makes, which RLS shows to their maker alone, so no
- *  other company's rows come with them. The ids are read as the person, so
- *  RLS still decides what is seen. */
+ *  other company's rows come with them. */
 async function spaceTableFilter(db: SupabaseClient, spaceId: string): Promise<string> {
-  const ids = async (relation: string) => {
-    const { data, error } = await db.from(relation).select('id').eq('activity_space_id', spaceId);
-    if (error) throw error;
-    return ((data ?? []) as { id: string }[]).map((r) => r.id);
-  };
-  const [domains, strategies, folders] = await Promise.all([ids('domains'), ids('strategies'), ids('folders')]);
-  const placed = [['domain_id', domains], ['strategy_id', strategies], ['folder_id', folders]]
-    .filter(([, list]) => list.length).map(([col, list]) => `${col}.in.(${(list as string[]).join(',')})`);
-  // A Table that says another Space is that one's, wherever else it is placed.
-  const parts = [`activity_space_id.eq.${spaceId}`, ...placed.map((p) => `and(activity_space_id.is.null,${p})`)];
+  const parts = [`activity_space_id.eq.${spaceId}`];
   const { data: auth } = await db.auth.getUser();
   if (auth?.user?.id) parts.push(`and(activity_space_id.is.null,domain_id.is.null,strategy_id.is.null,folder_id.is.null,created_by.eq.${auth.user.id})`);
   return parts.join(',');
@@ -150,6 +140,13 @@ async function boardsInSpace(db: SupabaseClient, spaceId: string, rows: BoardRow
   };
   const inside = new Set((await Promise.all(['domain', 'initiative', 'object', 'element'].map((k) => kept(k, idsOf(k))))).flat());
   return rows.filter((r) => r.subject_kind === 'me' ? r.space_id === null || r.space_id === spaceId : inside.has(r.subject_id));
+}
+
+/** Placed in another Space's Domain, a Table would move there. */
+async function keepToSpace(db: SupabaseClient, patch: Record<string,unknown>, spaceId: string) {
+  if (typeof patch.domain_id !== 'string') return;
+  const {data:domain} = await db.from('domains').select('id').eq('id',patch.domain_id).eq('activity_space_id',spaceId).maybeSingle();
+  if (!domain) throw new Error('patch.domain_id は別の Space のものです');
 }
 
 /**
@@ -262,10 +259,7 @@ export async function runWidgetTool(db: SupabaseClient, name: string, input: Rec
         // Inside a Space a new Table is the Space's, whatever the call leaves out.
         if (typeof named === 'string' && named.toLowerCase() !== spaceId) throw new Error('この会話は開いている Space の中で動いています。ほかの Space に Table は作れません。');
         patch.activity_space_id = spaceId;
-        if (typeof patch.domain_id === 'string') {
-          const {data:domain} = await db.from('domains').select('id').eq('id',patch.domain_id).eq('activity_space_id',spaceId).maybeSingle();
-          if (!domain) throw new Error('patch.domain_id は別の Space のものです');
-        }
+        await keepToSpace(db,patch,spaceId);
       } else if (typeof named === 'string') {
         const {data:space} = await db.from('activity_spaces').select('id').eq('id',named).maybeSingle();
         if (!space) throw new Error('patch.activity_space_id の Space が見つかりません');
@@ -277,6 +271,8 @@ export async function runWidgetTool(db: SupabaseClient, name: string, input: Rec
     return {ok:true,data:await result(db.from(relation).insert(patch).select().single())};
   }
   const id = uuid(input.id);
-  const query = action === 'get' ? db.from(relation).select('*') : action === 'delete' ? db.from(relation).delete().select() : db.from(relation).update(validateTablePatch(entity,input.patch,false)).select();
+  const patch = action === 'update' ? validateTablePatch(entity,input.patch,false) : {};
+  if (entity === 'table' && spaceId) await keepToSpace(db,patch,spaceId);
+  const query = action === 'get' ? db.from(relation).select('*') : action === 'delete' ? db.from(relation).delete().select() : db.from(relation).update(patch).select();
   return {ok:true,data:await result(query.eq('id',id).single())};
 }

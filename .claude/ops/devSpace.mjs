@@ -30,3 +30,16 @@ export async function devSpaceId(url, key) {
   if (!space) throw new Error('dev_control.activity_space_id is not set — set it to the dev Space')
   return space
 }
+
+const PAGE = 1000
+
+/** Every row of a listing, read page by page in the order of `key` (the API
+ *  cuts a listing at its own limit without saying so). */
+export async function readAll(get, path, key = 'id') {
+  const rows = []
+  for (;;) {
+    const page = await get(`${path}&order=${key}.asc&limit=${PAGE}&offset=${rows.length}`)
+    rows.push(...page)
+    if (page.length < PAGE) return rows
+  }
+}

@@ -140,12 +140,11 @@ describe('tableData inside a Space', () => {
     return { calls, db: { from: chain, auth: { getUser: () => Promise.resolve({ data: { user: { id: 'u' } }, error: null }) } } };
   }
 
-  it('lists the Tables that say the Space, and those placed in its Portfolios, folders or Domains', async () => {
+  it('lists the Tables that say the Space, wherever they are placed', async () => {
     const { db, calls } = fake({ domains: [DOMAIN], strategies: ['s1'], folders: [] });
     await runWidgetTool(db as never, 'tableData', { action: 'list', entity: 'table' }, SPACE);
     expect(calls.find((c) => c.relation === 'tables')?.or).toBe(
-      `activity_space_id.eq.${SPACE},and(activity_space_id.is.null,domain_id.in.(${DOMAIN})),and(activity_space_id.is.null,strategy_id.in.(s1)),`
-      + 'and(activity_space_id.is.null,domain_id.is.null,strategy_id.is.null,folder_id.is.null,created_by.eq.u)');
+      `activity_space_id.eq.${SPACE},and(activity_space_id.is.null,domain_id.is.null,strategy_id.is.null,folder_id.is.null,created_by.eq.u)`);
   });
 
   it('still lists the person’s own unplaced Tables (the Table view makes them), and is unbounded outside a Space', async () => {
@@ -173,7 +172,10 @@ describe('tableData inside a Space', () => {
     expect(none.calls.some((c) => c.insert)).toBe(false);
   });
 
-  it('does not move a Table to another Space by an update', () => {
+  it('does not move a Table to another Space by an update', async () => {
+    const none = fake({});
+    await expect(runWidgetTool(none.db as never, 'tableData', { action: 'update', entity: 'table', id: DOMAIN, patch: { domain_id: DOMAIN } }, SPACE))
+      .rejects.toThrow('別の Space');
     expect(() => validateTablePatch('table', { activity_space_id: SPACE }, false)).toThrow('Unsupported patch field');
     expect(validateTablePatch('table', { name: 'a', activity_space_id: SPACE }, true)).toMatchObject({ activity_space_id: SPACE });
   });

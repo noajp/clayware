@@ -28,7 +28,7 @@ import { fileURLToPath } from 'node:url'
 import { createFaultReporter, shouldEscalate } from './faultReporter.mjs'
 import { attachLog, claimLease, noteLease } from './singleLease.mjs'
 import { devSpaceId } from './devSpace.mjs'
-import { isLoopWork } from './elementScope.mjs'
+import { isLoopWork, SCOPE_COLUMNS } from './elementScope.mjs'
 
 // `--once` is a question, not a watch: it prints an answer and leaves. Holding
 // it against the running watcher would make the one command a person reaches
@@ -87,10 +87,9 @@ const DEV_SPACE = await devSpaceId(SUPABASE_URL, SERVICE_KEY)
 // trip.
 async function stalledElements() {
   const params = new URLSearchParams({
-    select: 'id,display_id,title,status,updated_at,claimed_by,objects!elements_object_id_fkey!inner(activity_space_id),'
-      + 'element_assignees(role,workers(type)),element_comments(created_at)',
+    select: `id,display_id,title,status,updated_at,${SCOPE_COLUMNS},element_comments(created_at)`,
     status: 'eq.in_progress',
-    'objects.activity_space_id': `eq.${DEV_SPACE}`,
+    'object.activity_space_id': `eq.${DEV_SPACE}`,
   })
   const res = await fetch(`${SUPABASE_URL}/rest/v1/elements?${params}`, {
     headers: { apikey: SERVICE_KEY, Authorization: `Bearer ${SERVICE_KEY}` },
@@ -128,11 +127,11 @@ async function stalledElements() {
 // status says.
 async function lapsedBlocked() {
   const params = new URLSearchParams({
-    select: 'id,display_id,title,claimed_by,claim_expires_at,objects!elements_object_id_fkey!inner(activity_space_id)',
+    select: 'id,display_id,title,claimed_by,claim_expires_at,object:objects!elements_object_id_fkey!inner(activity_space_id)',
     status: 'eq.blocked',
     claimed_by: 'not.is.null',
     claim_expires_at: `lt.${new Date().toISOString()}`,
-    'objects.activity_space_id': `eq.${DEV_SPACE}`,
+    'object.activity_space_id': `eq.${DEV_SPACE}`,
   })
   const res = await fetch(`${SUPABASE_URL}/rest/v1/elements?${params}`, {
     headers: { apikey: SERVICE_KEY, Authorization: `Bearer ${SERVICE_KEY}` },

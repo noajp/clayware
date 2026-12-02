@@ -24,9 +24,8 @@
 export const AGENT_MENTION = /@claude\b/i;
 
 /**
- * Which of the two caches answers for an Element — the one seeded from
- * the dev Space at startup, or the one resolved on demand for an id that
- * wasn't in it.
+ * Which of the two caches answers for an Element — the last known states of
+ * the loop's own Elements, or what was resolved on demand.
  *
  * A foreign Element resolves through neither and is not ours, which is the
  * correct default: silence, not a report, unless the comment names the agent
@@ -85,10 +84,29 @@ export function classifyElementComment({ authorName, content, selfAuthor, isOurs
 }
 
 /**
- * Whether an Element of the dev Space is one the loop works on: somebody holds
- * its lease, or an AI Worker is assigned to do it (a reviewer only judges it).
+ * What an Element is read with to be judged below: its Space through its
+ * Object, its lease, who does it, and whether it is a decision.
+ */
+export const SCOPE_COLUMNS = 'claimed_by,labels,is_approval,object:objects!elements_object_id_fkey!inner(id,activity_space_id),'
+  + 'element_assignees(role,workers(type))'
+
+/**
+ * Whether an Element is one the loop works on: somebody holds its lease, or an
+ * AI Worker is assigned to do it (a reviewer only judges it).
  */
 export function isLoopWork(row) {
   return !!row.claimed_by
     || (row.element_assignees ?? []).some((a) => a.role !== 'reviewer' && a.workers?.type === 'ai_agent')
+}
+
+/**
+ * Whether what happens to an Element is the loop's to hear: it is the dev
+ * Space's, and the loop works on it or asked a person to decide it (filed with
+ * the label 'decision' and a person as reviewer, so nobody is assigned). The
+ * Space holds people's own work too, whose titles, states and conversations
+ * are theirs.
+ */
+export function isLoopElement(row, space) {
+  if (!row || !space || row.object?.activity_space_id !== space) return false
+  return isLoopWork(row) || (row.is_approval === true && Array.isArray(row.labels) && row.labels.includes('decision'))
 }

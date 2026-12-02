@@ -335,7 +335,9 @@ export function errorForToolFailure(message: string): ApiError {
 /** Pure. A tool's outcome as the HTTP status and JSON body. */
 export function toResponse(result: ToolResult, successStatus: 200 | 201): { status: number; body: unknown } {
   if (!result.ok) {
-    const e = errorForToolFailure(result.error);
+    const e = result.refused
+      ? { status: 403, code: "forbidden", message: result.error }
+      : errorForToolFailure(result.error);
     return { status: e.status, body: { error: { code: e.code, message: e.message } } };
   }
   return { status: successStatus, body: result.meta ? { data: result.data, meta: result.meta } : { data: result.data } };

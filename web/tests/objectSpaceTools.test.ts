@@ -10,9 +10,8 @@ const { CATALOG, catalogTool, runCatalogTool, toolsFor, ENTRY_POLICIES } = await
 const { runStrategyWriteTool } = await import(at('_shared/strategyTools.ts'));
 const { agentToolDefs, externalToolDefs } = await import(at('_shared/externalTools.ts'));
 const { acceptedSchema } = await import(at('_shared/unlistedArgs.ts'));
-const { planRequest, ROUTES, openApiDocument } = await import(at('clayware-api/routes.ts'));
+const { planRequest, ROUTES, openApiDocument, toResponse } = await import(at('clayware-api/routes.ts'));
 const { childSpaceOf } = await import(at('_shared/chainScope.ts'));
-const { placeConfigOf, resolveAgentConfig } = await import(at('run-agent/agentConfig.ts'));
 
 const A = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 const B = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
@@ -101,7 +100,9 @@ describe('createObject', () => {
     expect(await create(db, { name: 'x' })).toMatchObject({ ok: false, error: expect.stringContaining('spaceId') });
     expect(inserts).toEqual([]);
     const refused = fakeDb({}, { insertError: { code: '42501', message: 'row-level security' } });
-    expect(await create(refused.db, { spaceId: A, name: 'x' })).toMatchObject({ ok: false, error: expect.stringContaining('Space') });
+    const answer = await create(refused.db, { spaceId: A, name: 'x' });
+    expect(answer).toMatchObject({ ok: false, error: expect.stringContaining('自分が入っている Space にだけ作れます') });
+    expect(toResponse(answer, 201).status).toBe(403);
   });
   it('asks the Space who may lead it, and the Domain where there is one', async () => {
     const lead = { id: 'w1' };
@@ -152,10 +153,21 @@ describe('setLabelColor', () => {
   const paint = (db: unknown, input: Row, under: Row = { entry: 'external' }) => runCatalogTool(db, 'setLabelColor', { label: '急ぎ', color: 'red', ...input }, actor, under);
   it('writes the Space’s rows, or the Domain still sent', async () => {
     const space = fakeDb({ domains: { id: DOMAIN } });
-    expect(await paint(space.db, { spaceId: A })).toMatchObject({ ok: true, data: { spaceId: A } });
+    expect(await paint(space.db, { spaceId: A })).toMatchObject({ ok: true, data: { spaceId: A, saved: 1, total: 1 } });
     expect(space.rpcs).toEqual([{ fn: 'merge_domain_label_colors', args: { p_domain_id: DOMAIN, p_set: { 急ぎ: 'red' }, p_remove: [] } }]);
     const one = fakeDb({});
     expect(await paint(one.db, { domainId: DOMAIN })).toMatchObject({ ok: true, data: { domainId: DOMAIN } });
+  });
+  it('says how many were written when it is not all of them', async () => {
+    const { db, rpcs } = fakeDb({ domains: { id: DOMAIN } });
+    const two = { ...db, from: () => ({ select: () => ({ eq: async () => ({ data: [{ id: DOMAIN }, { id: B }], error: null }) }) }) };
+    const answered = { ...two, rpc: async (fn: string, args: Row) => {
+      rpcs.push({ fn, args });
+      return args.p_domain_id === B ? { data: null, error: { code: 'P0002', message: 'not found' } } : { data: {}, error: null };
+    } };
+    expect(await paint(answered, { spaceId: A })).toMatchObject({ ok: true, data: { saved: 1, total: 2, note: expect.stringContaining('2 か所のうち 1 か所') } });
+    const broken = { ...two, rpc: async () => ({ data: null, error: { code: '57014', message: 'timeout' } }) };
+    expect(await paint(broken, { spaceId: A })).toMatchObject({ ok: false, error: expect.stringContaining('timeout') });
   });
   it('says when nothing was written', async () => {
     expect((await paint(fakeDb({}).db, { spaceId: A })).ok).toBe(false);
@@ -172,21 +184,6 @@ describe('the Space of a run started on an Element', () => {
     expect(childSpaceOf({ domain_id: null, activity_space_id: null }, B)).toBe(B);
     expect(childSpaceOf(null, B)).toBe(B);
     expect(childSpaceOf(null, null)).toBeNull();
-  });
-});
-
-describe('the settings a run takes from its Object’s place', () => {
-  it('reads a Space’s rows as one: each setting from the first row that has it', () => {
-    expect(placeConfigOf([])).toBeNull();
-    const merged = placeConfigOf([
-      { name: 'a', ai_config: { instructions: '先に書く', max_turns: null } },
-      { name: 'b', ai_config: { instructions: '後', enabled: false, max_turns: 20 } },
-      { name: 'c', ai_config: null },
-    ]);
-    expect(merged).toEqual({ name: null, ai_config: { instructions: '先に書く', enabled: false, max_turns: 20 } });
-    const r = resolveAgentConfig(null, merged);
-    expect(r).toMatchObject({ placeInstructions: '先に書く', maxTotalTurns: 20 });
-    expect(r.disabledReason).not.toContain('Domain');
   });
 });
 

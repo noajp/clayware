@@ -4,9 +4,9 @@
 //
 // The place sets the frame for every Element in it: it can switch agents off,
 // and its instructions apply to whichever agent works there. It is the
-// Object's Domain row, or for an Object in none its Space's rows read as one
-// (placeConfigOf). Within that frame the Worker's own settings win (model,
-// turn limit), and its instructions come after the place's.
+// Object's Domain row; an Object in none has no such settings. Within that
+// frame the Worker's own settings win (model, turn limit), and its
+// instructions come after the place's.
 //
 // A Worker may run on another provider: ai_config.provider names a model
 // integration of its Space and ai_model the model there. Without one the run
@@ -83,19 +83,6 @@ function price(v: unknown): number | null {
  *  the engine does not list still runs on the default Claude model). */
 function claudeNamed(model: string): boolean {
   return /claude|anthropic/i.test(model);
-}
-
-/** Pure. The settings of a Space's rows, in the order given, read as one: each
- *  setting from the first row that has it. */
-export function placeConfigOf(rows: readonly PlaceConfigRow[]): PlaceConfigRow | null {
-  if (!rows.length) return null;
-  const merged: Record<string, unknown> = {};
-  for (const row of rows) {
-    for (const [key, value] of Object.entries(record(row.ai_config))) {
-      if (value !== null && value !== undefined && merged[key] === undefined) merged[key] = value;
-    }
-  }
-  return { name: null, ai_config: merged };
 }
 
 export function resolveAgentConfig(worker: WorkerConfigRow | null, place: PlaceConfigRow | null, weight: unknown = null, startedOn: string | null = null): ResolvedAgentConfig {

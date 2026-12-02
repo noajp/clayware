@@ -131,7 +131,7 @@ Portfolio のコメントで `@Claude` を含むものだけが依頼。それ�
 
 | スクリプト | 役割 |
 |---|---|
-| `board-listen.mjs` | 開発の Space の変化を realtime で受けてログに書く。通知が欲しいセッションは `tail -n0 -F $TMPDIR/dev-loop-*-board-listen.log` を Monitor で見る。他の worktree が動かしているものを止めない |
+| `board-listen.mjs` | 開発の Space にある、AI の仕事と判断の変化を realtime で受けてログに書く。通知が欲しいセッションは `tail -n0 -F $TMPDIR/dev-loop-*-board-listen.log` を Monitor で見る。他の worktree が動かしているものを止めない |
 | `stall-check.mjs` | AI に割り当てたか、誰かが押さえていて、`in_progress` のまま25分コメントがない Element を `STALLED` と出す。`--once` で一度だけ確認 |
 | `lease.mjs` | Element を作業中として押さえる・コメントする・離す（`elements.claimed_by` / `branch` / `claim_expires_at`）。`whoami` で自分の名前。同じフォルダ名の checkout が2つあるときは `LOOP_HOLDER` で名前を固定する |
 | `loop-report.mjs` | 直近24時間の動きとスクリプトの状態。`--post <file> --author <名前> --initiative <Portfolio 名>` でコメントとして投稿 |

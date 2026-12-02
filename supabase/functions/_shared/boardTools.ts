@@ -24,7 +24,12 @@ export type ToolResult =
     /** Pictures the result carries (readFile on an image), base64. An entry that can show them passes them on. */
     images?: { mimeType: string; data: string }[];
   }
-  | { ok: false; error: string };
+  | {
+    ok: false;
+    error: string;
+    /** The caller may not do it (the API answers 403), when the words alone do not say so. */
+    refused?: true;
+  };
 
 /**
  * Who is writing. `agent` is the AI's label ("Clayware Copilot",
@@ -424,7 +429,7 @@ export const BOARD_TOOLS: ToolDef[] = [
   // ── Write: Object ───────────────────────────────────────────────────────
   {
     name: "createObject",
-    description: "Space に新しい Object を作成する。期間（start_date / due_date）を入れると Timeline に帯が出る。Portfolio に結び付けるのは linkObjectToInitiative。",
+    description: "Space に新しい Object を作成する。作れるのはその Space のメンバーだけ（一部の Object に招かれているだけの人は作れない）。期間（start_date / due_date）を入れると Timeline に帯が出る。Portfolio に結び付けるのは linkObjectToInitiative。",
     input_schema: {
       type: "object",
       properties: {
@@ -1286,7 +1291,7 @@ export async function runBoardTool(
         const { data, error } = await supabase
           .from("objects").insert(payload)
           .select("id, name, prefix, domain_id, activity_space_id, start_date, due_date, icon, color, type, lead_id").single();
-        if (error?.code === "42501" && !domainId) return { ok: false, error: "Object は自分が入っている Space にだけ作れます" };
+        if (error?.code === "42501" && !domainId) return { ok: false, refused: true, error: "Object は自分が入っている Space にだけ作れます。一部の Object に招かれているだけの Space では作れないので、その Space のメンバーに頼んでください" };
         if (error) throw error;
         return { ok: true, data, meta: { rows: 1 } };
       }
@@ -1446,9 +1451,19 @@ export async function runBoardTool(
         const failure = written.map((w) => w.error).find((e) => e && e.code !== "P0002" && e.code !== "42501");
         if (failure) throw failure;
         if (!saved) {
-          return { ok: false, error: written.length ? "この Space のラベルの色を変える権限がありません" : "この Space には、ラベルの色を決める設定がまだありません" };
+          return written.length
+            ? { ok: false, refused: true, error: "この Space のラベルの色を変える権限がありません" }
+            : { ok: false, error: "この Space には、ラベルの色を決める設定がまだありません" };
         }
-        return { ok: true, data: { spaceId, label, color }, meta: { rows: 1 } };
+        const total = written.length;
+        return {
+          ok: true,
+          data: {
+            spaceId, label, color, saved, total,
+            ...(saved < total ? { note: `${total} か所のうち ${saved} か所だけ変えられました。残りは変える権限がなく、そこにある Object では前の色のままです` } : {}),
+          },
+          meta: { rows: 1 },
+        };
       }
 
       case "bulkDeleteElements": {

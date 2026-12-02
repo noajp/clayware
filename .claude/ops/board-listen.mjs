@@ -15,8 +15,9 @@
 //
 // element_comments carries a second board's worth of traffic once another
 // team's is on the same database, and the same naming rule decides what of it
-// is ours: FEEDBACK for a foreign Element's comment that names the agent,
-// COMMENT for anything on the dev Space's own. See elementScope.mjs.
+// is ours: COMMENT for the Elements the loop works on in the dev Space, FEEDBACK
+// for a comment that names the agent on any other, a person's own work
+// included. See elementScope.mjs.
 //
 // Deliberately dependency-free — it speaks the Phoenix wire protocol over node's
 // built-in WebSocket rather than pulling @supabase/supabase-js into an ops
@@ -37,9 +38,9 @@ import { readFileSync } from 'node:fs'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createFaultReporter } from './faultReporter.mjs'
-import { AGENT_MENTION, classifyElementComment, isOurElement, resolveElementName } from './elementScope.mjs'
+import { AGENT_MENTION, classifyElementComment, isLoopElement, isOurElement, resolveElementName, SCOPE_COLUMNS } from './elementScope.mjs'
 import { attachLog, claimLease, noteLease } from './singleLease.mjs'
-import { devSpaceId } from './devSpace.mjs'
+import { devSpaceId, readAll } from './devSpace.mjs'
 
 // Before anything else — before reading a key, before opening a socket. A
 // second listener that got as far as connecting would deliver every board
@@ -60,8 +61,8 @@ if (HOOK) attachLog('board-listen')
 const REPO = join(dirname(fileURLToPath(import.meta.url)), '..', '..')
 
 // The dev Space, read from dev_control at start. Everything the self-build loop
-// cares about hangs off it; anything in another Space is the user's real work
-// and none of our business.
+// cares about hangs off it. What in it is the loop's, and what is a person's own
+// work, is isLoopElement's to say.
 let DEV_SPACE = null
 
 // Our own comments echo back off the stream. Waking the loop for its own
@@ -122,13 +123,15 @@ const WS_URL = `${SUPABASE_URL.replace(/^http/, 'ws')}/realtime/v1/websocket?api
 async function rest(path) {
   const res = await fetch(`${SUPABASE_URL}/rest/v1/${path}`, {
     headers: { apikey: SERVICE_KEY, Authorization: `Bearer ${SERVICE_KEY}` },
+    // Events wait for each other (see `queue`): one answer that never comes
+    // must not hold back all that follow.
+    signal: AbortSignal.timeout(10_000),
   })
   if (!res.ok) throw new Error(`REST ${res.status} ${path}: ${await res.text()}`)
   return res.json()
 }
 
-// Which objects belong to the dev Space, and the last known state of every
-// element on it.
+// The last known state of every Element that is the loop's (isLoopElement).
 //
 // The state cache is not an optimisation, it is the only way to know what
 // actually changed. Postgres replicates updates under REPLICA IDENTITY DEFAULT,
@@ -137,7 +140,6 @@ async function rest(path) {
 // announces itself as a status change *and* a priority change *and* the element
 // leaving the sprint. Diffing against what we last saw is correct without
 // asking the whole project to carry the extra WAL of REPLICA IDENTITY FULL.
-const objectIds = new Set()
 const elementState = new Map() // id -> { label, status, priority, phase_id, approval_state }
 
 // approval_state is how a decision reaches the loop: a person answers a
@@ -157,90 +159,57 @@ function snapshot(row) {
   }
 }
 
-async function refreshObjects() {
-  const objects = await rest(`objects?activity_space_id=eq.${DEV_SPACE}&select=id`)
-  objectIds.clear()
-  for (const o of objects) objectIds.add(o.id)
-  foreignObjectIds.clear()
-}
-
-// Objects we have already established are somebody else's.
-//
-// The subscription cannot filter by Space — an element's Space is reached
-// through its object — so every element change in the user's real work arrives
-// here too. Without this, each one misses the objectIds set and triggers a
-// refresh that by definition cannot contain it, so editing twenty tasks in
-// another Space costs twenty pointless round trips and a bulk update costs one
-// per row, forever, because the refresh never converges.
-const foreignObjectIds = new Set()
-
-async function refreshObjectsFor(objectId) {
-  if (foreignObjectIds.has(objectId)) return
-  await refreshObjects()
-  if (!objectIds.has(objectId)) foreignObjectIds.add(objectId)
-}
-
 // Startup only. Re-seeding mid-stream would overwrite the snapshots we diff
 // against with the values we are in the middle of being told about, and the
 // change would vanish instead of being reported.
 async function seedElements() {
-  if (objectIds.size === 0) return
-  const inList = `(${[...objectIds].join(',')})`
-  const elements = await rest(
-    `elements?object_id=in.${inList}&select=id,display_id,title,status,priority,phase_id,approval_state`,
-  )
-  for (const e of elements) elementState.set(e.id, snapshot(e))
+  const rows = await readAll(rest, `elements?object.activity_space_id=eq.${DEV_SPACE}`
+    + `&select=id,display_id,title,status,priority,phase_id,approval_state,${SCOPE_COLUMNS}`)
+  for (const e of rows) {
+    if (!isLoopElement(e, DEV_SPACE)) continue
+    elementState.set(e.id, snapshot(e))
+    loopObjectIds.add(e.object.id)
+    foreignElementState.set(e.id, { label: snapshot(e).label, inScope: true, at: Date.now() })
+  }
 }
 
-// Elements referenced by a comment that were never seeded — because they live
-// on somebody else's board, or because they are ours but the comment arrived
-// before the element's own INSERT did. Without this, `nameOf` falls back to a
-// bare uuid prefix: a comment on another team's element read as
+// The Objects that hold an Element of the loop: how a Portfolio is its business.
+const loopObjectIds = new Set()
+
+// Whether an Element is the loop's, as its row last said, and its label — for
+// any Element an event is about, on whatever board. Without the label, `nameOf`
+// falls back to a bare uuid prefix: a comment on another team's element read as
 // `COMMENT   element:3bced448 — Capt. Hale: …`, which is worse than not
 // reporting it — it passed through *and* couldn't be read.
 //
-// `inScope` decides `COMMENT` vs `FEEDBACK` in formatComment below the same
-// way `objectIds` decides it for a seeded element: by whether the row's own
-// `object_id` is one of ours, not by which cache happened to answer the query.
+// The answer changes while we listen: an AI is assigned, a lease is taken, a
+// person takes their work back. Neither shows in the event, so it is asked
+// again after a while. An Element that is not ours is asked about sooner, so a
+// new one given to an AI a moment later is heard.
 //
-// Same convergence goal as foreignObjectIds/unknownStrategyIds — an element
-// that is genuinely gone, or whose row the service role cannot read, should
-// not cost one round trip per comment, forever — but not the same mechanism.
-// Those two clear themselves on every refresh, because re-listing "every
-// Object in the dev Space" or "every Strategy" is one cheap, bounded query.
-// There is no equally cheap way to re-derive "every foreign Element anyone
-// has ever commented on", so these two grow instead of resetting: unbounded
-// in principle, but bounded in practice by how many distinct foreign Elements
-// a single long-running process actually sees comments on, which is small
-// next to the database's real size. If that stops being true, an eviction
-// policy belongs here — not a reason to skip caching in the meantime.
-const foreignElementState = new Map() // id -> { label, inScope }
+// An Element that is genuinely gone, or whose row the service role cannot read,
+// should not cost one round trip per comment, forever. These grow instead of
+// resetting: unbounded in principle, but bounded in practice by how many
+// Elements a single long-running process actually sees events on.
+const foreignElementState = new Map() // id -> { label, inScope, at }
 const unknownElementIds = new Set()
+const OURS_FOR_MS = 60_000
+const NOT_OURS_FOR_MS = 5_000
 
 async function refreshElementFor(elementId) {
-  if (elementState.has(elementId) || foreignElementState.has(elementId) || unknownElementIds.has(elementId)) return
-  const rows = await rest(`elements?id=eq.${elementId}&select=id,display_id,title,object_id`)
-  const row = rows[0]
-  if (!row) {
-    unknownElementIds.add(elementId)
-    return
+  if (unknownElementIds.has(elementId)) return
+  const known = foreignElementState.get(elementId)
+  if (known && Date.now() - known.at < (known.inScope ? OURS_FOR_MS : NOT_OURS_FOR_MS)) return
+  // Not only those in an Object: a comment naming the agent is read from any.
+  const [row] = await rest(`elements?id=eq.${elementId}&select=id,display_id,title,${SCOPE_COLUMNS.replace('!inner', '')}`)
+  const inScope = isLoopElement(row, DEV_SPACE)
+  if (!row) unknownElementIds.add(elementId)
+  else {
+    foreignElementState.set(elementId, { label: `${row.display_id} ${truncate(row.title, 60)}`, inScope, at: Date.now() })
+    if (inScope) loopObjectIds.add(row.object.id)
   }
-  // objectIds can be stale for an Object this listener has not independently
-  // seen yet — the same race `formatElement` already guards against for the
-  // `elements` table by calling refreshObjectsFor before trusting it. Without
-  // this, a genuinely-ours Element under a brand-new Object would be
-  // permanently mis-cached as foreign the moment its first comment arrives
-  // ahead of the Object's own first `elements` event — the result is cached
-  // once, in `foreignElementState`, and never re-checked.
-  if (!objectIds.has(row.object_id)) {
-    try {
-      await refreshObjectsFor(row.object_id)
-    } catch { /* keep the stream alive; treated as foreign for now, retried on the next comment */ }
-  }
-  foreignElementState.set(elementId, {
-    label: `${row.display_id} ${truncate(row.title, 60)}`,
-    inScope: objectIds.has(row.object_id),
-  })
+  // Not ours any more: its snapshot must not keep answering isOurElement.
+  if (!inScope) elementState.delete(elementId)
 }
 
 // The decision logic itself — which board a comment is ours to report, and
@@ -254,31 +223,30 @@ function nameOf(elementId) {
 
 // Initiatives, by id: their name, and whether they are the loop's business.
 //
-// A Portfolio reaches Execution through strategy_objects, so scope is "holds at least one Object of the dev Space".
+// A Portfolio reaches Execution through strategy_objects, so scope is "holds at
+// least one Object with work of the loop's in it".
 // Unlike elementState this may be re-read at any time: nothing is diffed
 // against it, it only resolves an id to something a person can read.
 //
-// The scope flags go stale if an Object joins the dev Space mid-session and is
-// then attached to a Initiative — that Initiative's chatter stays unreported until
-// a restart. Left alone because orders are unaffected: an order is reported
-// whatever the scope says, so the stale half is the half that only ever costs
-// a line of context.
+// The scope flags go stale if an Object is attached to a Portfolio mid-session —
+// that Portfolio's chatter stays unreported until a restart. Left alone because
+// orders are unaffected: an order is reported whatever the scope says, so the
+// stale half is the half that only ever costs a line of context.
 const strategyState = new Map() // id -> { name, inScope }
 
 async function refreshStrategies() {
   const [strategies, links] = await Promise.all([
-    rest('strategies?select=id,name'),
-    objectIds.size
-      ? rest(`strategy_objects?object_id=in.(${[...objectIds].join(',')})&select=strategy_id`)
-      : Promise.resolve([]),
+    readAll(rest, 'strategies?select=id,name'),
+    readAll(rest, `strategy_objects?select=strategy_id,object_id,object:objects!inner(activity_space_id)`
+      + `&object.activity_space_id=eq.${DEV_SPACE}`),
   ])
-  const inScope = new Set(links.map((l) => l.strategy_id))
+  const inScope = new Set(links.filter((l) => loopObjectIds.has(l.object_id)).map((l) => l.strategy_id))
   strategyState.clear()
   for (const s of strategies) strategyState.set(s.id, { name: s.name, inScope: inScope.has(s.id) })
   unknownStrategyIds.clear()
 }
 
-// Same convergence problem as foreignObjectIds: a Initiative that is genuinely
+// Same convergence problem as unknownElementIds: a Initiative that is genuinely
 // gone (deleted between the write and our read) would otherwise re-read the
 // whole table on every comment that mentions it, forever.
 const unknownStrategyIds = new Set()
@@ -307,20 +275,13 @@ function formatElement(type, rec) {
     return line
   }
 
-  if (!rec || !objectIds.has(rec.object_id)) {
-    // An Element that just left the dev Space's scope — re-homed to a foreign
-    // Object's object_id — must not keep answering isOurElement forever off a
-    // stale snapshot. Left uncleared, every future comment on it would keep
-    // reporting as our own COMMENT regardless of mention: the exact leak
-    // el_OPS-030 exists to close, just triggered by scope leaving instead of
-    // a foreign id arriving unseeded.
-    if (rec?.id && elementState.has(rec.id)) elementState.delete(rec.id)
-    return null
-  }
+  // Somebody else's, or a person's own work in the dev Space.
+  if (!rec || !isOurElement(rec.id, { elementState, foreignElementState })) return null
 
   const next = snapshot(rec)
   const prev = elementState.get(rec.id)
-  elementState.set(rec.id, next)
+  // A new Element told of a moment late (SETTLE_MS) may have moved on since.
+  if (type !== 'INSERT' || !prev) elementState.set(rec.id, next)
 
   if (type === 'INSERT') return `FILED     ${next.label} [${rec.status}/${rec.priority}]`
 
@@ -348,8 +309,8 @@ function formatElement(type, rec) {
 }
 
 // An Element comment. The same split as strategy_comments (ADR 0012), applied
-// to a second table — COMMENT for our own board, FEEDBACK for a named mention
-// on somebody else's, silence otherwise. The decision itself, and why it is
+// to a second table — COMMENT for the loop's own work, FEEDBACK for a named
+// mention on anyone else's, silence otherwise. The decision itself, and why it is
 // shaped this way, lives in elementScope.mjs's classifyElementComment, tested
 // there without a socket; this is just the wiring, and the label widths.
 function formatComment(type, rec) {
@@ -463,6 +424,54 @@ const joinFault = createFaultReporter({
   restored: 'RECOVERED realtime join accepted',
 })
 
+// One event at a time, in the order they came: each may have to look something
+// up first, and a state compared against the wrong `before` is a wrong line.
+let queue = Promise.resolve()
+const SETTLE_MS = 3_000
+
+async function report(data, handler, rec, settled = false) {
+  // A Portfolio created since startup. Worth one round trip: without the name
+  // an order arrives addressed to a uuid, and without the scope every comment
+  // on a new Portfolio is silently dropped.
+  if (data.table === 'strategy_comments' && rec?.strategy_id && !strategyState.has(rec.strategy_id)) {
+    try {
+      await refreshStrategiesFor(rec.strategy_id)
+    } catch { /* keep the stream alive; the next event retries */ }
+  }
+
+  // Whose the Element is, and what it is called. formatComment ignores every
+  // type but INSERT, so a lookup for another would be spent on nothing. When
+  // it cannot be asked, what was known stands; what was not known is not ours.
+  const elementId = data.table === 'elements' && data.type !== 'DELETE' ? rec?.id
+    : data.table === 'element_comments' && data.type === 'INSERT' ? rec?.element_id
+    : null
+  if (elementId) {
+    try {
+      await refreshElementFor(elementId)
+    } catch { /* keep the stream alive; the next event retries */ }
+  }
+
+  // A new Element's row comes before who does it. Asked once more, shortly,
+  // without keeping the events behind it waiting.
+  if (data.table === 'elements' && data.type === 'INSERT' && !settled
+      && !isOurElement(elementId, { elementState, foreignElementState })) {
+    setTimeout(() => {
+      foreignElementState.delete(elementId)
+      unknownElementIds.delete(elementId)
+      queue = queue.then(() => report(data, handler, rec, true)).catch(() => {})
+    }, SETTLE_MS).unref()
+    return
+  }
+
+  let line
+  try {
+    line = handler(data.type, rec)
+  } catch (err) {
+    line = `ERROR     formatting ${data.table} event: ${err.message}`
+  }
+  if (line) console.log(line)
+}
+
 function connect() {
   ws = new WebSocket(WS_URL)
 
@@ -521,45 +530,7 @@ function connect() {
     // On DELETE the new record is empty and the key lives in old_record.
     const rec = data.record && Object.keys(data.record).length ? data.record : data.old_record
 
-    // An object we do not recognise usually means a new one was added to the
-    // Space while we were connected. Only the object set is re-read — the
-    // element snapshots must survive, or the change we are holding loses the
-    // `before` it needs to be diffed against.
-    if (data.table === 'elements' && rec?.object_id && !objectIds.has(rec.object_id)) {
-      try {
-        await refreshObjectsFor(rec.object_id)
-      } catch { /* keep the stream alive; the next event retries */ }
-    }
-
-    // A Initiative created since startup. Worth one round trip: without the name
-    // an order arrives addressed to a uuid, and without the scope every comment
-    // on a new Initiative is silently dropped.
-    if (data.table === 'strategy_comments' && rec?.strategy_id && !strategyState.has(rec.strategy_id)) {
-      try {
-        await refreshStrategiesFor(rec.strategy_id)
-      } catch { /* keep the stream alive; the next event retries */ }
-    }
-
-    // A comment on an element we have not seeded — somebody else's board, most
-    // likely. Worth one round trip: without it the comment cannot be told apart
-    // from ours (isOurElement) or read (nameOf falls back to a bare uuid).
-    // Gated to INSERT — formatComment ignores every other type, and messages
-    // are handled one at a time, so an awaited fetch spent on an UPDATE or
-    // DELETE it can only discard would stall every other event behind it for
-    // nothing.
-    if (data.table === 'element_comments' && data.type === 'INSERT' && rec?.element_id && !elementState.has(rec.element_id)) {
-      try {
-        await refreshElementFor(rec.element_id)
-      } catch { /* keep the stream alive; the next event retries */ }
-    }
-
-    let line
-    try {
-      line = handler(data.type, rec)
-    } catch (err) {
-      line = `ERROR     formatting ${data.table} event: ${err.message}`
-    }
-    if (line) console.log(line)
+    queue = queue.then(() => report(data, handler, rec)).catch(() => {})
   })
 
   // The close event that follows carries the code, which is the part worth
@@ -599,7 +570,6 @@ function noteState() {
 
 try {
   DEV_SPACE = await devSpaceId(SUPABASE_URL, SERVICE_KEY)
-  await refreshObjects()
   await seedElements()
   await refreshStrategies()
   const [control] = await rest('dev_control?id=eq.1&select=paused')
