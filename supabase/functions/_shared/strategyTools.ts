@@ -115,7 +115,7 @@ export async function runStrategyTool(
         if (intents.error) throw intents.error;
         const objectIds = (links.data ?? []).map((l: { object_id: string }) => l.object_id);
         const objects = objectIds.length
-          ? (await supabase.from("objects").select("id, name, prefix, domain_id").in("id", objectIds).is("archived_at", null)).data ?? []
+          ? (await supabase.from("objects").select("id, name, prefix").in("id", objectIds).is("archived_at", null)).data ?? []
           : [];
         return {
           ok: true,
@@ -524,17 +524,6 @@ export async function runStrategyWriteTool(db: SupabaseClient, name: string, inp
           visionId = (v as { id: string }).id;
         }
         if (!parent && !spaceId) return { ok: false, error: "parentId（Sub Portfolio）か visionId / spaceId（最上位）を渡してください" };
-        // Taken from callers that still send it (unlistedArgs.ts).
-        const domainIds = [...new Set(Array.isArray(input.domainIds) ? input.domainIds.map((d, i) => uuidOf(d, `domainIds[${i}]`)) : [])];
-        // Every Domain must be one the caller sees, in the same Space — checked
-        // before anything is made, so a refusal leaves nothing behind.
-        if (domainIds.length) {
-          const { data: doms, error: dErr } = await db.from("domains").select("id, activity_space_id").in("id", domainIds);
-          if (dErr) throw dErr;
-          const found = (doms ?? []) as { id: string; activity_space_id: string | null }[];
-          if (found.length !== domainIds.length) return { ok: false, error: "見つからない Domain があります" };
-          if (found.some((d) => d.activity_space_id !== spaceId)) return { ok: false, error: "Domain は Initiative と同じ Space のものだけを結び付けられます" };
-        }
         const { data: auth } = await db.auth.getUser();
         if (!auth.user) throw new Error("サインインが切れています");
         const { data: created, error } = await db.from("strategies").insert({
@@ -550,14 +539,7 @@ export async function runStrategyWriteTool(db: SupabaseClient, name: string, inp
             throw link.error;
           }
         }
-        if (domainIds.length) {
-          const { error: dErr } = await db.from("strategy_domains").insert(domainIds.map((d) => ({ strategy_id: created.id, domain_id: d })));
-          if (dErr) {
-            await db.from("strategies").delete().eq("id", created.id);
-            throw dErr;
-          }
-        }
-        return { ok: true, data: parent ? { ...created, domainIds } : { ...created, parentIds: [], domainIds } };
+        return { ok: true, data: parent ? created : { ...created, parentIds: [] } };
       }
       case "linkObjectToInitiative": {
         const initiative = await ownInitiative(db, uuidOf(input.initiativeId, "initiativeId"));

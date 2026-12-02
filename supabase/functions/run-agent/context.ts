@@ -6,8 +6,6 @@
 export interface AgentProfile {
   name: string;
   instructions: string | null;
-  /** Instructions for every agent working in the Object's place; they come before the agent's own. */
-  placeInstructions?: string | null;
 }
 
 export interface TaskContext {
@@ -83,7 +81,7 @@ export function systemPrompt(agent: AgentProfile): string {
 
 # 書き方
 - 日本語で、簡潔に、具体的に。
-${agent.placeInstructions ? `\n# ここで働くエージェントへの指示（設定）\n${agent.placeInstructions}\n` : ""}${agent.instructions ? `\n# このエージェントへの指示（設定）\n${agent.instructions}\n` : ""}`;
+${agent.instructions ? `\n# このエージェントへの指示（設定）\n${agent.instructions}\n` : ""}`;
 }
 
 function bullet(lines: string[], empty = "(なし)"): string {

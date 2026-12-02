@@ -285,7 +285,7 @@ async function fire(env: Env, a: Automation, source: "schedule" | "webhook" | "m
     }
     const steps = parseDefinition(a.workflow ?? "").sections.procedure.trim();
     if (!def && !steps) return await fail("ワークフローの手順が書かれていません。");
-    const { data: obj } = await owner.db.from("objects").select("id, domain_id").eq("id", a.object_id).maybeSingle();
+    const { data: obj } = await owner.db.from("objects").select("id").eq("id", a.object_id).maybeSingle();
     if (!obj) return await fail("置き場所の Object が見つからないか、作った人が見られません。");
     const workerId = await aiWorkerOf(env.admin, a.activity_space_id);
     if (!workerId) return await fail("この Space に、Clayware で動く AI Worker がいません。");
@@ -337,7 +337,7 @@ async function fire(env: Env, a: Automation, source: "schedule" | "webhook" | "m
       strategyId: await strategyIdForObject(env.admin, obj.id),
     });
     let runRes = await env.admin.from("agent_runs")
-      .insert({ id: firedRunId, element_id: el.id, domain_id: obj.domain_id, worker_id: workerId, triggered_from: "automation", triggered_by: a.owner_id, status: "queued", mode: "execute", chain_scope: firedScope })
+      .insert({ id: firedRunId, element_id: el.id, worker_id: workerId, triggered_from: "automation", triggered_by: a.owner_id, status: "queued", mode: "execute", chain_scope: firedScope })
       .select("id").single();
     if (runRes.error || !runRes.data) {
       // A database whose chain_scope column has not landed yet (the
@@ -345,7 +345,7 @@ async function fire(env: Env, a: Automation, source: "schedule" | "webhook" | "m
       // unscoped — pre-B10 behaviour — rather than not starting.
       console.error("automations: chain scope insert failed; starting unscoped", runRes.error?.message);
       runRes = await owner.db.from("agent_runs")
-        .insert({ element_id: el.id, domain_id: obj.domain_id, worker_id: workerId, triggered_from: "automation", triggered_by: a.owner_id, status: "queued", mode: "execute" })
+        .insert({ element_id: el.id, worker_id: workerId, triggered_from: "automation", triggered_by: a.owner_id, status: "queued", mode: "execute" })
         .select("id").single();
     }
     const { data: run, error: runError } = runRes;

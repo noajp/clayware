@@ -29,7 +29,6 @@ export interface MemoryRow {
   topic_key: string | null;
   fingerprint: string | null;
   element_id: string | null;
-  domain_id: string | null;
   strategy_id: string | null;
   integration_name: string | null;
   origin: MemoryOrigin;
@@ -61,7 +60,6 @@ export interface MemoryCandidate {
    *  so no durable slot is claimed. */
   topic?: string | null;
   elementId?: string | null;
-  domainId?: string | null;
   strategyId?: string | null;
   integrationName?: string | null;
 }

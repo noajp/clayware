@@ -234,7 +234,7 @@ export async function runContextTool(
             ? inSpace(db.from("elements").select(spaceSelect("element", "id, display_id, title, status, object_id, updated_at", spaceId)), "element", spaceId).or(or(["title", "description", "display_id"])).order("updated_at", { ascending: false }).limit(limit)
             : null,
           kinds.has("object")
-            ? inSpace(db.from("objects").select(spaceSelect("object", "id, name, prefix, domain_id, updated_at", spaceId)), "object", spaceId).is("archived_at", null).or(or(["name", "description"])).order("updated_at", { ascending: false }).limit(limit)
+            ? inSpace(db.from("objects").select(spaceSelect("object", "id, name, prefix, updated_at", spaceId)), "object", spaceId).is("archived_at", null).or(or(["name", "description"])).order("updated_at", { ascending: false }).limit(limit)
             : null,
           kinds.has("strategy") ? strategies.or(or(["name", "description"])).order("updated_at", { ascending: false }).limit(limit) : null,
           kinds.has("note") && (!allowedNotes || allowedNotes.size)
@@ -245,7 +245,7 @@ export async function runContextTool(
         type Row = Record<string, unknown> & { id: string };
         const results = [
           ...((els?.data ?? []) as unknown as Row[]).map((e) => ({ kind: "element", id: e.id, displayId: e.display_id, name: e.title, status: e.status, objectId: e.object_id, url: linkOf("element", e.id) })),
-          ...((objs?.data ?? []) as unknown as Row[]).map((o) => ({ kind: "object", id: o.id, name: o.name, prefix: o.prefix, domainId: o.domain_id, url: linkOf("object", o.id) })),
+          ...((objs?.data ?? []) as unknown as Row[]).map((o) => ({ kind: "object", id: o.id, name: o.name, prefix: o.prefix, url: linkOf("object", o.id) })),
           ...((strats?.data ?? []) as unknown as Row[]).map((s) => ({ kind: "strategy", id: s.id, name: s.name, status: s.status, url: linkOf("strategy", s.id) })),
           ...keepNotes((notes?.data ?? []) as unknown as Row[], allowedNotes, limit).map((n) => ({ kind: "note", noteKind: noteKind(n.type as string | null), id: n.id, name: n.name, parentId: n.parent_id })),
         ];

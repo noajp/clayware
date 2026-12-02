@@ -269,7 +269,6 @@ export interface AttachmentSearchRow {
   folder_id: string | null;
   owner_label: string | null;
   element_object_id: string | null;
-  domain_id: string | null;
   snippet: string | null;
   /** The host Element's quotable id (ELE_OBJ-017), projected by the RPC;
    *  absent on a row read before that projection landed. */
@@ -308,7 +307,6 @@ export interface SearchHit {
   mime_type: string | null;
   host: { kind: SearchHostKind; label: string | null; display_id: string | null } | null;
   element_object_id: string | null;
-  domain_id: string | null;
   snippet: string | null;
   matched: "name" | "contents" | "owner";
 }
@@ -323,7 +321,6 @@ export function searchHitOf(row: AttachmentSearchRow, query: string): SearchHit 
     mime_type: row.mime_type,
     host: searchHostOf(row),
     element_object_id: row.element_object_id,
-    domain_id: row.domain_id,
     snippet: row.snippet,
     matched: searchMatchedOf(row, query),
   };

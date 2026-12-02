@@ -3,7 +3,6 @@ import { sanitizeName } from "../_shared/callerName.ts";
 import {
   EXTERNAL_READ_TOOLS, EXTERNAL_WRITE_TOOLS, externalToolDefs, isReadTool, type ExternalTool,
 } from "../_shared/externalTools.ts";
-import { acceptedSchema } from "../_shared/unlistedArgs.ts";
 
 // The REST shape of the outside-caller tools. Every route is one tool from
 // the allowlist in _shared/externalTools.ts — the list MCP offers — so the
@@ -282,7 +281,7 @@ export function planRequest(input: {
     return err(404, "not_found", `${NOT_FOUND_NOUN[route.tool] ?? "Sub-element"} not found`);
   }
 
-  const schema = acceptedSchema(route.tool, toolDef(route.tool).input_schema as Schema);
+  const schema = toolDef(route.tool).input_schema as Schema;
   let args: Record<string, unknown>;
   if (route.method === "GET") {
     const q = queryArgs(input.query, schema);

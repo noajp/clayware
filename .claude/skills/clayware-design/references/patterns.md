@@ -24,7 +24,7 @@ Urgent（赤）/ High（橙）/ Medium / Low（灰の濃淡）/ 未設定。`PRI
 ## アイコン — `web/src/ui/icons/glyphs.tsx`
 
 - 16 の格子で描く。「もの」（Box・Component・Tiers など）は塗り＋細い切れ込み、「動作」は 1.5 の線
-- 概念には決まったアイコンがある：Vision＝CompassRose、Portfolio＝GuidingStar、Domain＝Tiers、Object＝Box、Element＝Component（`Function/shared/conceptIcons.tsx` の `DomainIcon` などを使い、グリフを直接選ばない）
+- 概念には決まったアイコンがある：Vision＝CompassRose、Portfolio＝GuidingStar、Object＝Box、Element＝Component（`Function/shared/conceptIcons.tsx` の `ObjectIcon` などを使い、グリフを直接選ばない）
 - Lucide の名前で書き出してあるので、新しく使うときもまず `ui/icons` から探す
 
 ## 一覧の表 — `Function/shared/listTable/`

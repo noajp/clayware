@@ -123,22 +123,13 @@ export function objectPatch(input: Record<string, unknown>): { ok: true; patch: 
   return error ? { ok: false, error } : { ok: true, patch };
 }
 
-/** Where an Object is, as far as who works there goes. */
-export interface ObjectPlace { domain_id: string | null; activity_space_id: string | null }
-
-/** Pure. The question list_assignable_workers is asked about an Object: who
- *  its Domain's list gives when it is in one, else who its Space's gives. */
-export function assignableArgs(place: ObjectPlace): { p_space_id: string | null; p_domain_id: string | null; p_element_id: null } {
-  return { p_space_id: place.domain_id ? null : place.activity_space_id, p_domain_id: place.domain_id, p_element_id: null };
-}
-
-/** Why a Worker cannot lead an Object there, or null. The Space boundary an
- *  assignee keeps (worker_assignable) holds for a Lead too: the database's
- *  list of who can be assigned decides. */
-async function leadRefusal(supabase: SupabaseClient, place: ObjectPlace, workerId: unknown): Promise<string | null> {
+/** Why a Worker cannot lead an Object of that Space, or null. The Space
+ *  boundary an assignee keeps (worker_assignable) holds for a Lead too: the
+ *  database's list of who can be assigned decides. */
+async function leadRefusal(supabase: SupabaseClient, spaceId: string | null, workerId: unknown): Promise<string | null> {
   if (workerId === undefined || workerId === null) return null;
   const { data, error } = await supabase
-    .rpc("list_assignable_workers", assignableArgs(place))
+    .rpc("list_assignable_workers", { p_space_id: spaceId, p_element_id: null })
     .select("id");
   if (error) throw error;
   const rows = (Array.isArray(data) ? data : data ? [data] : []) as { id: string }[];
@@ -148,19 +139,12 @@ async function leadRefusal(supabase: SupabaseClient, place: ObjectPlace, workerI
 }
 
 /** Pure. The one Space a new Object is made in: what the call names (its
- *  Space, its Portfolio's) and the Space the entry works in have to agree.
- *  A Domain, from a caller that still sends one, places it by itself. */
+ *  Space, its Portfolio's) and the Space the entry works in have to agree. */
 export function newObjectSpace(
-  named: { spaceId: string | null; portfolioSpaceId: string | null; domain: { spaceId: string | null } | null },
+  named: { spaceId: string | null; portfolioSpaceId: string | null },
   entrySpaceId: string | null,
-): { ok: true; spaceId: string | null } | { ok: false; error: string } {
+): { ok: true; spaceId: string } | { ok: false; error: string } {
   const spaces = [...new Set([named.spaceId, named.portfolioSpaceId, entrySpaceId].filter((s): s is string => !!s))];
-  if (named.domain) {
-    const at = named.domain.spaceId;
-    return spaces.some((s) => s !== at)
-      ? { ok: false, error: "domainId の Domain は別の Space のものです" }
-      : { ok: true, spaceId: at };
-  }
   if (spaces.length > 1) return { ok: false, error: "spaceId・initiativeId・開いている Space が、別々の Space を指しています" };
   return spaces.length
     ? { ok: true, spaceId: spaces[0] }
@@ -806,11 +790,10 @@ export async function runBoardTool(
       case "listObjects": {
         let q = supabase
           .from("objects")
-          .select(spaceSelect("object", "id, name, prefix, description, domain_id, activity_space_id, order_index, created_at", spaceId))
+          .select(spaceSelect("object", "id, name, prefix, description, activity_space_id, order_index, created_at", spaceId))
           .is("archived_at", null)
           .order("order_index", { ascending: true, nullsFirst: false });
         q = inSpace(q, "object", spaceId);
-        if (input.domainId) q = q.eq("domain_id", input.domainId as string);
         const { data: rows, error } = await q;
         if (error) throw error;
         const data = withoutSpaceJoin(rows);
@@ -822,7 +805,7 @@ export async function runBoardTool(
         if (!ref) return { ok: false, error: "Object not found" };
         const { data: obj, error } = await supabase
           .from("objects")
-          .select("id, display_id, name, prefix, description, domain_id, activity_space_id, type, icon, color, start_date, due_date, lead_id, archived_at, created_at, updated_at, lead:workers!objects_lead_id_fkey(id, name)")
+          .select("id, display_id, name, prefix, description, activity_space_id, type, icon, color, start_date, due_date, lead_id, archived_at, created_at, updated_at, lead:workers!objects_lead_id_fkey(id, name)")
           .eq(UUID_RE.test(ref) ? "id" : "display_id", ref).maybeSingle();
         if (error) throw error;
         if (!obj) return { ok: false, error: "Object not found" };
@@ -877,13 +860,6 @@ export async function runBoardTool(
           const since = new Date(String(input.updatedSince));
           if (Number.isNaN(since.getTime())) return { ok: false, error: "updatedSince must be an ISO 8601 date-time" };
           q = q.gte("updated_at", since.toISOString());
-        }
-        if (input.domainId) {
-          const { data: objs } = await supabase
-            .from("objects").select("id").eq("domain_id", input.domainId as string).is("archived_at", null);
-          const ids = (objs ?? []).map(o => o.id);
-          if (ids.length === 0) return { ok: true, data: [], meta: { rows: 0 } };
-          q = q.in("object_id", ids);
         }
         if (input.objectId) q = q.eq("object_id", input.objectId as string);
         if (input.status) q = q.eq("status", input.status as string);
@@ -957,13 +933,6 @@ export async function runBoardTool(
           .order("updated_at", { ascending: false })
           .limit(limit);
         q = inSpace(q, "element", spaceId);
-        if (input.domainId) {
-          const { data: objs } = await supabase
-            .from("objects").select("id").eq("domain_id", input.domainId as string).is("archived_at", null);
-          const ids = (objs ?? []).map(o => o.id);
-          if (ids.length === 0) return { ok: true, data: [], meta: { rows: 0 } };
-          q = q.in("object_id", ids);
-        }
         const { data: found, error } = await q;
         if (error) throw error;
         const data = withoutSpaceJoin(found);
@@ -971,20 +940,10 @@ export async function runBoardTool(
       }
 
       case "getProgress": {
-        // Scope to objectId, or to a Space's or Domain's, or "all visible" if none is named.
-        let objectIds: string[] | null = null;
-        if (input.objectId) objectIds = [input.objectId as string];
-        else if (input.domainId) {
-          const { data: objs } = await supabase
-            .from("objects").select("id").eq("domain_id", input.domainId as string).is("archived_at", null);
-          objectIds = (objs ?? []).map(o => o.id);
-          if (objectIds.length === 0) {
-            return { ok: true, data: { total: 0, byStatus: {}, completionRate: 0, overdue: 0 } };
-          }
-        }
+        // Scope to an Object or a Space, or "all visible" if neither is named.
         let q = supabase.from("elements").select(spaceSelect("element", "status, due_date", spaceId), { count: "exact" });
         q = inSpace(q, "element", spaceId);
-        if (objectIds) q = q.in("object_id", objectIds);
+        if (input.objectId) q = q.eq("object_id", input.objectId as string);
         const { data, error } = await q;
         if (error) throw error;
         const byStatus: Record<string, number> = {};
@@ -1009,13 +968,6 @@ export async function runBoardTool(
           .order("updated_at", { ascending: false })
           .limit(limit);
         q = inSpace(q, "element", spaceId);
-        if (input.domainId) {
-          const { data: objs } = await supabase
-            .from("objects").select("id").eq("domain_id", input.domainId as string).is("archived_at", null);
-          const ids = (objs ?? []).map(o => o.id);
-          if (ids.length === 0) return { ok: true, data: [], meta: { rows: 0 } };
-          q = q.in("object_id", ids);
-        }
         if (input.objectId) q = q.eq("object_id", input.objectId as string);
         const { data: found, error } = await q;
         if (error) throw error;
@@ -1032,16 +984,15 @@ export async function runBoardTool(
           elementId = await resolveElementId(supabase, String(input.elementId));
           if (!elementId) return { ok: false, error: "Element not found" };
         }
-        let place: ObjectPlace = { domain_id: input.domainId ? String(input.domainId) : null, activity_space_id: spaceId };
-        if (!elementId && !place.domain_id && input.objectId) {
+        let workersSpace = elementId ? null : spaceId;
+        if (!elementId && input.objectId) {
           const { data: obj } = await supabase
-            .from("objects").select("domain_id, activity_space_id").eq("id", String(input.objectId)).maybeSingle();
+            .from("objects").select("activity_space_id").eq("id", String(input.objectId)).maybeSingle();
           if (!obj) return { ok: false, error: "Object not found" };
-          const at = obj as ObjectPlace;
-          place = { domain_id: at.domain_id, activity_space_id: at.activity_space_id ?? spaceId };
+          workersSpace = (obj as { activity_space_id: string | null }).activity_space_id ?? spaceId;
         }
         const { data, error } = await supabase
-          .rpc("list_assignable_workers", elementId ? { p_space_id: null, p_domain_id: null, p_element_id: elementId } : assignableArgs(place))
+          .rpc("list_assignable_workers", { p_space_id: workersSpace, p_element_id: elementId })
           .select("id, name, type, role, user_id");
         if (error) throw error;
         const rows = Array.isArray(data) ? data : data ? [data] : [];
@@ -1263,35 +1214,27 @@ export async function runBoardTool(
       case "createObject": {
         const name = String(input.name ?? "").trim();
         if (!name) return { ok: false, error: "name is required" };
-        const domainId = input.domainId ? String(input.domainId) : null;
-        if (domainId && !UUID_RE.test(domainId)) return { ok: false, error: "domainId must be a UUID" };
         const initiativeId = input.initiativeId ? String(input.initiativeId) : null;
         if (initiativeId && !UUID_RE.test(initiativeId)) return { ok: false, error: "initiativeId must be a Portfolio UUID" };
         const look = objectPatch(input);
         if (!look.ok) return look;
-        const [domainRow, portfolioRow] = await Promise.all([
-          domainId ? supabase.from("domains").select("activity_space_id").eq("id", domainId).maybeSingle() : null,
-          initiativeId ? supabase.from("strategies").select("activity_space_id").eq("id", initiativeId).maybeSingle() : null,
-        ]);
-        if (domainRow?.error) throw domainRow.error;
+        const portfolioRow = initiativeId
+          ? await supabase.from("strategies").select("activity_space_id").eq("id", initiativeId).maybeSingle()
+          : null;
         if (portfolioRow?.error) throw portfolioRow.error;
-        if (domainRow && !domainRow.data) return { ok: false, error: "Domain not found" };
         if (portfolioRow && !portfolioRow.data) return { ok: false, error: "Portfolio not found" };
-        const spaceOf = (row: unknown) => (row as { activity_space_id: string | null } | null | undefined)?.activity_space_id ?? null;
         const home = newObjectSpace({
           spaceId: asked || null,
-          portfolioSpaceId: spaceOf(portfolioRow?.data),
-          domain: domainRow ? { spaceId: spaceOf(domainRow.data) } : null,
+          portfolioSpaceId: (portfolioRow?.data as { activity_space_id: string | null } | null | undefined)?.activity_space_id ?? null,
         }, entrySpaceId);
         if (!home.ok) return home;
-        const place: ObjectPlace = { domain_id: domainId, activity_space_id: home.spaceId };
-        const leadError = await leadRefusal(supabase, place, look.patch.lead_id);
+        const leadError = await leadRefusal(supabase, home.spaceId, look.patch.lead_id);
         if (leadError) return { ok: false, error: leadError };
-        const payload: Record<string, unknown> = { ...look.patch, ...place, name };
+        const payload: Record<string, unknown> = { ...look.patch, activity_space_id: home.spaceId, name };
         const { data, error } = await supabase
           .from("objects").insert(payload)
-          .select("id, name, prefix, domain_id, activity_space_id, start_date, due_date, icon, color, type, lead_id").single();
-        if (error?.code === "42501" && !domainId) return { ok: false, refused: true, error: "Object は自分が入っている Space にだけ作れます。一部の Object に招かれているだけの Space では作れないので、その Space のメンバーに頼んでください" };
+          .select("id, name, prefix, activity_space_id, start_date, due_date, icon, color, type, lead_id").single();
+        if (error?.code === "42501") return { ok: false, refused: true, error: "Object は自分が入っている Space にだけ作れます。一部の Object に招かれているだけの Space では作れないので、その Space のメンバーに頼んでください" };
         if (error) throw error;
         return { ok: true, data, meta: { rows: 1 } };
       }
@@ -1310,9 +1253,9 @@ export async function runBoardTool(
           if (crossed) return { ok: false, error: crossed };
         }
         if (patch.lead_id) {
-          const { data: obj } = await supabase.from("objects").select("domain_id, activity_space_id").eq("id", id).maybeSingle();
+          const { data: obj } = await supabase.from("objects").select("activity_space_id").eq("id", id).maybeSingle();
           if (!obj) return { ok: false, error: "Object not found" };
-          const leadError = await leadRefusal(supabase, obj as ObjectPlace, patch.lead_id);
+          const leadError = await leadRefusal(supabase, (obj as { activity_space_id: string | null }).activity_space_id, patch.lead_id);
           if (leadError) return { ok: false, error: leadError };
         }
         const { data, error } = await supabase
@@ -1431,7 +1374,7 @@ export async function runBoardTool(
         const { data, error } = await supabase.rpc("merge_space_setting", {
           p_space_id: spaceId, p_key: "label_colors", p_set: { [label]: color }, p_remove: [],
         });
-        if (error?.code === "42501") return { ok: false, refused: true, error: "この Space のラベルの色を変えられるのは、Space のオーナーだけです" };
+        if (error?.code === "42501") return { ok: false, refused: true, error: "この Space のラベルの色を変える権限がありません" };
         if (error) throw error;
         return { ok: true, data: { spaceId, label, color, labelColors: data ?? {} }, meta: { rows: 1 } };
       }
