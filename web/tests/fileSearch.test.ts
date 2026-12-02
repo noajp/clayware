@@ -17,14 +17,13 @@ const hitRow = (over: Row = {}): Row => ({
   folder_id: null,
   owner_label: '再描画が広く伝わる',
   element_object_id: 'ob-1',
-  domain_id: 'do-1',
   snippet: null,
   element_display_id: 'ELE_OBJ-017',
   ...over,
 });
 
 describe('searchFiles shaping (the RPC rows become host-context results)', () => {
-  it('carries the host with the file: kind, label, display_id, the Element\'s Object and Domain', () => {
+  it('carries the host with the file: kind, label, display_id, the Element\'s Object', () => {
     const hit = files.searchHitOf(hitRow(), '復習');
     expect(hit).toEqual({
       id: 'file-1',
@@ -32,7 +31,6 @@ describe('searchFiles shaping (the RPC rows become host-context results)', () =>
       mime_type: 'application/pdf',
       host: { kind: 'element', label: '再描画が広く伝わる', display_id: 'ELE_OBJ-017' },
       element_object_id: 'ob-1',
-      domain_id: 'do-1',
       snippet: null,
       matched: 'name',
     });

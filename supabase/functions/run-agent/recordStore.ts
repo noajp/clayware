@@ -9,7 +9,6 @@ import { matchRows, planUpsert, staleNote, tableLine, type ExistingColumn } from
 
 export interface RecordScope {
   strategyId: string;
-  domainId: string | null;
   elementId: string;
   runId: string;
   userId: string;
@@ -19,14 +18,11 @@ export interface RecordScope {
 interface TableRow { id: string; name: string }
 
 /** The Portfolio the Element serves (through its Object), or null. */
-export async function strategyOfElement(db: SupabaseClient, elementId: string): Promise<{ strategyId: string; domainId: string | null } | null> {
+export async function strategyOfElement(db: SupabaseClient, elementId: string): Promise<{ strategyId: string } | null> {
   const { data: el } = await db.from("elements").select("object_id").eq("id", elementId).maybeSingle();
   if (!el?.object_id) return null;
-  const [{ data: link }, { data: obj }] = await Promise.all([
-    db.from("strategy_objects").select("strategy_id").eq("object_id", el.object_id).limit(1).maybeSingle(),
-    db.from("objects").select("domain_id").eq("id", el.object_id).maybeSingle(),
-  ]);
-  return link?.strategy_id ? { strategyId: link.strategy_id as string, domainId: (obj?.domain_id as string | null) ?? null } : null;
+  const { data: link } = await db.from("strategy_objects").select("strategy_id").eq("object_id", el.object_id).limit(1).maybeSingle();
+  return link?.strategy_id ? { strategyId: link.strategy_id as string } : null;
 }
 
 /** Lines for the run's context: the Portfolio's Tables the starter can see. */
@@ -107,7 +103,7 @@ export async function saveRecords(db: SupabaseClient, admin: SupabaseClient, sco
   const created = !table;
   if (!table) {
     const { data, error } = await db.from("tables")
-      .insert({ name, strategy_id: scope.strategyId, domain_id: scope.domainId, created_by: scope.userId, description: "エージェントが Portfolio の対象を保存する表" })
+      .insert({ name, strategy_id: scope.strategyId, created_by: scope.userId, description: "エージェントが Portfolio の対象を保存する表" })
       .select("id, name").single();
     if (error || !data) throw new Error(`表を作れませんでした: ${error?.message ?? ""}`);
     table = data as TableRow;

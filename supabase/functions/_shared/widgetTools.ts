@@ -8,7 +8,7 @@ const objectSchema = { type: 'object', additionalProperties: true };
 const zones = ['band', 'main', 'rail'];
 const sizes = ['half', 'full'];
 /** What each surface's board is about — the same table as web boardModel SURFACE_SUBJECT. */
-const surfaces: Record<string,string> = {home:'me',campaign:'initiative','object-overview':'object','object-summary':'object','domain-overview':'domain','element-detail':'element'};
+const surfaces: Record<string,string> = {home:'me',campaign:'initiative','object-overview':'object','object-summary':'object','element-detail':'element'};
 const boardSelect = 'id,surface,subject_kind,subject_id,space_id,dismissed_defaults,revision,board_placements(id,widget_id,zone,position,size,default_id,widget:widgets(id,kind,params,revision))';
 export const WIDGET_TOOLS = [
   {
@@ -36,13 +36,13 @@ function integer(value: unknown, min: number, max = Number.MAX_SAFE_INTEGER): nu
 }
 export function validateTablePatch(entity: string, raw: unknown, creating: boolean): Record<string, unknown> {
   const patch = record(raw);
-  const fields: Record<string,string[]> = {table:['name','description','domain_id','icon','color','status','order_index',...(creating ? ['activity_space_id'] : [])],column:['name','type','options','order_index'],row:['order_index'],cell:['value']};
+  const fields: Record<string,string[]> = {table:['name','description','icon','color','status','order_index',...(creating ? ['activity_space_id'] : [])],column:['name','type','options','order_index'],row:['order_index'],cell:['value']};
   if (!Object.hasOwn(fields,entity) || Object.keys(patch).some(k => !fields[entity].includes(k))) throw new Error('Unsupported patch field');
   if (!creating && !Object.keys(patch).length) throw new Error('Empty patch');
   if ((creating && ['table','column'].includes(entity)) || 'name' in patch) {
     if (typeof patch.name !== 'string' || !patch.name.trim() || patch.name.length > 500) throw new Error('Name is required (max 500 characters)');
   }
-  for (const key of ['domain_id','activity_space_id']) if (key in patch && patch[key] !== null) uuid(patch[key]);
+  if ('activity_space_id' in patch && patch.activity_space_id !== null) uuid(patch.activity_space_id);
   for (const key of ['description','icon','color']) if (key in patch && patch[key] !== null && typeof patch[key] !== 'string') throw new Error(`Invalid ${key}`);
   if ('status' in patch && !['active','archived'].includes(String(patch.status))) throw new Error('Invalid table status');
   if ((creating && entity === 'column') || 'type' in patch) if (!columnTypes.includes(String(patch.type))) throw new Error('Invalid column type');
@@ -111,7 +111,7 @@ async function findBoard(db: SupabaseClient, key: unknown) {
 async function spaceTableFilter(db: SupabaseClient, spaceId: string): Promise<string> {
   const parts = [`activity_space_id.eq.${spaceId}`];
   const { data: auth } = await db.auth.getUser();
-  if (auth?.user?.id) parts.push(`and(activity_space_id.is.null,domain_id.is.null,strategy_id.is.null,folder_id.is.null,created_by.eq.${auth.user.id})`);
+  if (auth?.user?.id) parts.push(`and(activity_space_id.is.null,strategy_id.is.null,folder_id.is.null,created_by.eq.${auth.user.id})`);
   return parts.join(',');
 }
 
@@ -120,7 +120,7 @@ type BoardRow = {id:string;subject_kind:string;subject_id:string;space_id:string
  *  Space has far fewer; past this the listing says it was cut short. */
 const BOARD_SCAN = 1000;
 /** The boards of a Space: the person's own board kept for it (or for no
- *  Space), and those of its Domains, Portfolios, Objects and Elements. A
+ *  Space), and those of its Portfolios, Objects and Elements. A
  *  board carries no Space of its own, so each subject is looked up — as the
  *  person, so RLS still decides what is seen. */
 async function boardsInSpace(db: SupabaseClient, spaceId: string, rows: BoardRow[]): Promise<BoardRow[]> {
@@ -130,23 +130,15 @@ async function boardsInSpace(db: SupabaseClient, spaceId: string, rows: BoardRow
     const found: string[] = [];
     for (let i = 0; i < ids.length; i += 200) {
       const chunk = ids.slice(i, i + 200);
-      const query = kind === 'domain' ? db.from('domains').select('id').in('id', chunk).eq('activity_space_id', spaceId)
-        : kind === 'initiative' ? db.from('strategies').select('id').in('id', chunk).eq('activity_space_id', spaceId)
+      const query = kind === 'initiative' ? db.from('strategies').select('id').in('id', chunk).eq('activity_space_id', spaceId)
         : inSpace(db.from(kind === 'object' ? 'objects' : 'elements').select(spaceSelect(kind as 'object' | 'element', 'id', spaceId)).in('id', chunk), kind as 'object' | 'element', spaceId);
       const data = await result(query) as {id:string}[] | null;
       found.push(...(data ?? []).map((r) => r.id));
     }
     return found;
   };
-  const inside = new Set((await Promise.all(['domain', 'initiative', 'object', 'element'].map((k) => kept(k, idsOf(k))))).flat());
+  const inside = new Set((await Promise.all(['initiative', 'object', 'element'].map((k) => kept(k, idsOf(k))))).flat());
   return rows.filter((r) => r.subject_kind === 'me' ? r.space_id === null || r.space_id === spaceId : inside.has(r.subject_id));
-}
-
-/** Placed in another Space's Domain, a Table would move there. */
-async function keepToSpace(db: SupabaseClient, patch: Record<string,unknown>, spaceId: string) {
-  if (typeof patch.domain_id !== 'string') return;
-  const {data:domain} = await db.from('domains').select('id').eq('id',patch.domain_id).eq('activity_space_id',spaceId).maybeSingle();
-  if (!domain) throw new Error('patch.domain_id は別の Space のものです');
 }
 
 /**
@@ -259,7 +251,6 @@ export async function runWidgetTool(db: SupabaseClient, name: string, input: Rec
         // Inside a Space a new Table is the Space's, whatever the call leaves out.
         if (typeof named === 'string' && named.toLowerCase() !== spaceId) throw new Error('この会話は開いている Space の中で動いています。ほかの Space に Table は作れません。');
         patch.activity_space_id = spaceId;
-        await keepToSpace(db,patch,spaceId);
       } else if (typeof named === 'string') {
         const {data:space} = await db.from('activity_spaces').select('id').eq('id',named).maybeSingle();
         if (!space) throw new Error('patch.activity_space_id の Space が見つかりません');
@@ -272,7 +263,6 @@ export async function runWidgetTool(db: SupabaseClient, name: string, input: Rec
   }
   const id = uuid(input.id);
   const patch = action === 'update' ? validateTablePatch(entity,input.patch,false) : {};
-  if (entity === 'table' && spaceId) await keepToSpace(db,patch,spaceId);
   const query = action === 'get' ? db.from(relation).select('*') : action === 'delete' ? db.from(relation).delete().select() : db.from(relation).update(patch).select();
   return {ok:true,data:await result(query.eq('id',id).single())};
 }

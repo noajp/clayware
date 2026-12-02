@@ -177,7 +177,7 @@ Deno.serve(async (req: Request) => {
 const VIEW_ONLY = { error: "You can view this Element but not change it.", code: "view_only" };
 
 /** Whether the caller works on the Element, rather than only looking on (a
- *  viewer of its Object or Domain): asked with their JWT before the service
+ *  viewer of its Object): asked with their JWT before the service
  *  role writes anything for them. */
 async function worksOn(userDb: SupabaseClient, elementId: string): Promise<boolean> {
   const { data, error } = await userDb.rpc("user_can_see_element", { _element_id: elementId });

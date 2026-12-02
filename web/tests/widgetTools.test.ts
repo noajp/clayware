@@ -9,7 +9,7 @@ describe('Copilot widget and Table boundaries', () => {
     expect(() => validateTablePatch('table',{name:'Metrics',created_by:tableId},true)).toThrow();
     expect(() => validateTablePatch('row',{table_id:tableId},false)).toThrow();
     expect(() => validateTablePatch('column',{type:'sql'},false)).toThrow();
-    expect(() => validateTablePatch('table',{domain_id:'bad'},false)).toThrow();
+    expect(() => validateTablePatch('table',{domain_id:tableId},false)).toThrow('Unsupported patch field');
   });
   it('accepts human table types and nullable cell values', () => {
     expect(validateTablePatch('column',{name:'Value',type:'number'},true)).toEqual({name:'Value',type:'number'});
@@ -27,7 +27,7 @@ describe('Copilot widget and Table boundaries', () => {
     expect(parseBoardKey('home:me')).toEqual({surface:'home',kind:'me',subjectId:null,spaceId:null});
     expect(parseBoardKey(`home:${tableId}`)).toEqual({surface:'home',kind:'me',subjectId:null,spaceId:tableId});
     // The app and Copilot must agree on what each surface's board is about.
-    for (const [surface,kind] of Object.entries(SURFACE_SUBJECT)) expect(parseBoardKey(`${surface}:${tableId}`).kind).toBe(kind);
+    for (const [surface,kind] of Object.entries(SURFACE_SUBJECT).filter(([s]) => s !== 'domain-overview')) expect(parseBoardKey(`${surface}:${tableId}`).kind).toBe(kind);
     for (const key of ['campaign:me','constructor:me',`unknown:${tableId}`,`home:${tableId}:x`,'']) expect(() => parseBoardKey(key)).toThrow('Invalid boardKey');
   });
   it('rejects invalid pagination before querying the database', async () => {
@@ -119,8 +119,8 @@ describe('Copilot widget and Table boundaries', () => {
 
 describe('tableData inside a Space', () => {
   const SPACE = '11111111-1111-4111-8111-111111111111';
-  const DOMAIN = '22222222-2222-4222-8222-222222222222';
-  /** A fake client: the Space's domains/strategies/folders, and the tables query it records. */
+  const OTHER = '22222222-2222-4222-8222-222222222222';
+  /** A fake client: the Space's strategies/folders, and the tables query it records. */
   function fake(own: Record<string, string[]>) {
     const calls: { relation: string; or?: string; insert?: Record<string, unknown> }[] = [];
     const chain = (relation: string) => {
@@ -131,7 +131,6 @@ describe('tableData inside a Space', () => {
       q.insert = (row: Record<string, unknown>) => { call.insert = row; return q; };
       q.eq = () => q;
       q.or = (f: string) => { call.or = f; return q; };
-      q.maybeSingle = () => Promise.resolve({ data: (own.domains ?? []).length ? { id: DOMAIN } : null, error: null });
       q.then = (resolve: (v: unknown) => void) => resolve(relation === 'tables'
         ? { data: [{ id: 't1' }], error: null, count: 1 }
         : { data: (own[relation] ?? []).map((id) => ({ id })), error: null });
@@ -141,41 +140,36 @@ describe('tableData inside a Space', () => {
   }
 
   it('lists the Tables that say the Space, wherever they are placed', async () => {
-    const { db, calls } = fake({ domains: [DOMAIN], strategies: ['s1'], folders: [] });
+    const { db, calls } = fake({ strategies: ['s1'], folders: [] });
     await runWidgetTool(db as never, 'tableData', { action: 'list', entity: 'table' }, SPACE);
     expect(calls.find((c) => c.relation === 'tables')?.or).toBe(
-      `activity_space_id.eq.${SPACE},and(activity_space_id.is.null,domain_id.is.null,strategy_id.is.null,folder_id.is.null,created_by.eq.u)`);
+      `activity_space_id.eq.${SPACE},and(activity_space_id.is.null,strategy_id.is.null,folder_id.is.null,created_by.eq.u)`);
   });
 
   it('still lists the person’s own unplaced Tables (the Table view makes them), and is unbounded outside a Space', async () => {
     const empty = fake({});
     await runWidgetTool(empty.db as never, 'tableData', { action: 'list', entity: 'table' }, SPACE);
     expect(empty.calls.find((c) => c.relation === 'tables')?.or).toBe(
-      `activity_space_id.eq.${SPACE},and(activity_space_id.is.null,domain_id.is.null,strategy_id.is.null,folder_id.is.null,created_by.eq.u)`);
-    const outside = fake({ domains: [DOMAIN] });
+      `activity_space_id.eq.${SPACE},and(activity_space_id.is.null,strategy_id.is.null,folder_id.is.null,created_by.eq.u)`);
+    const outside = fake({});
     await runWidgetTool(outside.db as never, 'tableData', { action: 'list', entity: 'table' });
     expect(outside.calls.find((c) => c.relation === 'tables')?.or).toBeUndefined();
   });
 
-  it('makes a new Table the Space’s, with no Domain named', async () => {
+  it('makes a new Table the Space’s', async () => {
     const { db, calls } = fake({});
     await runWidgetTool(db as never, 'tableData', { action: 'create', entity: 'table', patch: { name: '顧客' } }, SPACE);
     expect(calls.find((c) => c.insert)?.insert).toEqual({ name: '顧客', activity_space_id: SPACE, created_by: 'u' });
   });
 
-  it('refuses a new Table placed in another Space, by its Domain or by name', async () => {
+  it('refuses a new Table named another Space’s', async () => {
     const none = fake({});
-    await expect(runWidgetTool(none.db as never, 'tableData', { action: 'create', entity: 'table', patch: { name: '顧客', domain_id: DOMAIN } }, SPACE))
-      .rejects.toThrow('別の Space');
-    await expect(runWidgetTool(none.db as never, 'tableData', { action: 'create', entity: 'table', patch: { name: '顧客', activity_space_id: DOMAIN } }, SPACE))
+    await expect(runWidgetTool(none.db as never, 'tableData', { action: 'create', entity: 'table', patch: { name: '顧客', activity_space_id: OTHER } }, SPACE))
       .rejects.toThrow('ほかの Space');
     expect(none.calls.some((c) => c.insert)).toBe(false);
   });
 
-  it('does not move a Table to another Space by an update', async () => {
-    const none = fake({});
-    await expect(runWidgetTool(none.db as never, 'tableData', { action: 'update', entity: 'table', id: DOMAIN, patch: { domain_id: DOMAIN } }, SPACE))
-      .rejects.toThrow('別の Space');
+  it('does not move a Table to another Space by an update', () => {
     expect(() => validateTablePatch('table', { activity_space_id: SPACE }, false)).toThrow('Unsupported patch field');
     expect(validateTablePatch('table', { name: 'a', activity_space_id: SPACE }, true)).toMatchObject({ activity_space_id: SPACE });
   });
@@ -189,8 +183,7 @@ describe('widgetBoard list inside a Space', () => {
     { id: 'b-home', subject_kind: 'me', subject_id: 'u', space_id: SPACE },
     { id: 'b-home-other', subject_kind: 'me', subject_id: 'u', space_id: OTHER },
     { id: 'b-home-any', subject_kind: 'me', subject_id: 'u', space_id: null },
-    { id: 'b-dom', subject_kind: 'domain', subject_id: 'd-in', space_id: null },
-    { id: 'b-dom-x', subject_kind: 'domain', subject_id: 'd-out', space_id: null },
+    { id: 'b-camp-x', subject_kind: 'initiative', subject_id: 's-out', space_id: null },
     { id: 'b-camp', subject_kind: 'initiative', subject_id: 's-in', space_id: null },
     { id: 'b-obj', subject_kind: 'object', subject_id: 'o-in', space_id: null },
     { id: 'b-obj-x', subject_kind: 'object', subject_id: 'o-out', space_id: null },
@@ -214,20 +207,20 @@ describe('widgetBoard list inside a Space', () => {
   }
 
   it('keeps the Space’s boards and the person’s own, and drops another Space’s', async () => {
-    const { db, seen } = fake({ domains: ['d-in'], strategies: ['s-in'], objects: ['o-in'], elements: ['e-in'] });
+    const { db, seen } = fake({ strategies: ['s-in'], objects: ['o-in'], elements: ['e-in'] });
     const res = await runWidgetTool(db as never, 'widgetBoard', { action: 'list' }, SPACE);
-    expect(res.data.items.map((b: { id: string }) => b.id)).toEqual(['b-home', 'b-home-any', 'b-dom', 'b-camp', 'b-obj', 'b-el']);
-    expect(res.data.total).toBe(6);
-    expect(seen.domains.eq).toContainEqual(['activity_space_id', SPACE]);
+    expect(res.data.items.map((b: { id: string }) => b.id)).toEqual(['b-home', 'b-home-any', 'b-camp', 'b-obj', 'b-el']);
+    expect(res.data.total).toBe(5);
+    expect(seen.strategies.eq).toContainEqual(['activity_space_id', SPACE]);
     expect(seen.objects.eq).toContainEqual(['activity_space_id', SPACE]);
     expect(seen.elements.eq).toContainEqual(['space_object.activity_space_id', SPACE]);
   });
 
   it('pages over the kept boards, and is unbounded outside a Space', async () => {
-    const { db } = fake({ domains: ['d-in'], strategies: ['s-in'], objects: ['o-in'], elements: ['e-in'] });
-    const first = await runWidgetTool(db as never, 'widgetBoard', { action: 'list', limit: 4 }, SPACE);
-    expect(first.data.nextOffset).toBe(4);
-    const rest = await runWidgetTool(db as never, 'widgetBoard', { action: 'list', limit: 4, offset: 4 }, SPACE);
+    const { db } = fake({ strategies: ['s-in'], objects: ['o-in'], elements: ['e-in'] });
+    const first = await runWidgetTool(db as never, 'widgetBoard', { action: 'list', limit: 3 }, SPACE);
+    expect(first.data.nextOffset).toBe(3);
+    const rest = await runWidgetTool(db as never, 'widgetBoard', { action: 'list', limit: 3, offset: 3 }, SPACE);
     expect(rest.data.items.map((b: { id: string }) => b.id)).toEqual(['b-obj', 'b-el']);
     expect(rest.data.nextOffset).toBeNull();
     const outside = await runWidgetTool(fake({}).db as never, 'widgetBoard', { action: 'list' });

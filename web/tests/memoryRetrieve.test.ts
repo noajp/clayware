@@ -10,7 +10,7 @@ const retrieve = await import(new URL('../../supabase/functions/_shared/memoryRe
 const row = (over: Record<string, unknown> = {}) => ({
   id: 'm1', layer: 'durable', kind: 'fact', status: 'active', scope: 'space',
   activity_space_id: 's1', user_id: null, title: '締め日', gist: '翌営業日', body: '本文',
-  topic_key: null, fingerprint: null, element_id: null, domain_id: null, strategy_id: null,
+  topic_key: null, fingerprint: null, element_id: null, strategy_id: null,
   integration_name: null, origin: 'clay', created_by: null, edited_by: null,
   source_run_id: null, source_session_id: null, supersedes_id: null,
   pinned: false, use_count: 0, last_used_at: null, expires_at: null,

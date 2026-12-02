@@ -346,7 +346,7 @@ async function routeOne(
   // the person who started the work is who iteration acts as.)
   if (change.linked_via !== "agent" || !change.run_id) return;
   const { data: pubRun } = await admin.from("agent_runs")
-    .select("id, element_id, domain_id, worker_id, triggered_by")
+    .select("id, element_id, worker_id, triggered_by")
     .eq("id", change.run_id).maybeSingle();
   if (!pubRun || pubRun.element_id !== change.element_id || !pubRun.triggered_by) return;
   const { data: el } = await admin.from("elements")
@@ -485,7 +485,7 @@ async function routeOne(
       });
       const transcript = { messages: [], turns: 0, nudges: 0, codingAmend: brief };
       const baseRow = {
-        id: runId, element_id: change.element_id, domain_id: pubRun.domain_id ?? null, worker_id: workerId,
+        id: runId, element_id: change.element_id, worker_id: workerId,
         triggered_from: "dev_event", triggered_by: actorId, status: "queued", mode: "execute",
         prompt: amendPrompt(brief, event), transcript,
       };
