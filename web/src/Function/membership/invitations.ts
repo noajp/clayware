@@ -2,8 +2,7 @@
 
 import { useEffect, useRef } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { SPACE_IDS_QUERY_KEY } from '@/hooks/domainData';
-import { notifyDomainsChanged } from '@/Function/space/domainsStore';
+import { SPACE_IDS_QUERY_KEY } from '@/Function/space/mySpaces';
 import { invalidateWorkersCache } from '@/hooks/teamData';
 import { translate } from '@/Function/i18n/I18nProvider';
 import { getQueryClient } from '@/lib/queryClient';
@@ -35,10 +34,6 @@ export function invitationScope(invitation: Pick<MembershipInvitation, 'activity
  *  (a Domain) is only its name. Concept names stay in English in every locale. */
 export const SCOPE_LABEL: Record<InvitationScope, string | null> = { space: 'Space', domain: null, object: 'Object' };
 
-function scopeColumn(scope: InvitationScope): 'activity_space_id' | 'domain_id' | 'object_id' {
-  return scope === 'space' ? 'activity_space_id' : scope === 'domain' ? 'domain_id' : 'object_id';
-}
-
 /** The RPCs' refusals, in the viewer's language. */
 function invitationErrorMessage(error: unknown): string {
   const e = error as { code?: string; message?: string; hint?: string } | null;
@@ -50,6 +45,7 @@ function invitationErrorMessage(error: unknown): string {
       : 'This person is already a member.');
   }
   if (e?.code === 'P0002') return translate('This invitation no longer exists.');
+  if (e?.hint === 'alcon:viewer_reaches_through_space') return translate('This person works here as a member of the Space. Invite them to edit.');
   if (/declined/i.test(message)) return translate('This person declined an invitation here in the last 7 days. You can invite them again after that.');
   if (/yourself/i.test(message)) return translate('You cannot invite yourself.');
   return translate('The invitation could not be sent. Try again.');
@@ -59,20 +55,22 @@ function invalidateInvitations(): void {
   void getQueryClient().invalidateQueries({ queryKey: INVITATIONS_QUERY_KEY });
 }
 
-/** Joining changes what the viewer can see: Spaces, Domains, memberships,
+/** Joining changes what the viewer can see: Spaces, Objects, memberships,
  *  and the Workers they can be assigned among. */
 function afterJoining(): void {
   const qc = getQueryClient();
   invalidateWorkersCache();
-  for (const queryKey of [SPACE_IDS_QUERY_KEY, ['spaces'], ['my-object-memberships'], ['my-domain-roles'], ['my-domain-memberships']]) {
+  for (const queryKey of [SPACE_IDS_QUERY_KEY, ['spaces'], ['my-space-roles'], ['my-object-roles'], ['my-domain-roles'], ['explorer'], ['archived-objects'], ['space-settings']]) {
     void qc.invalidateQueries({ queryKey });
   }
-  notifyDomainsChanged();
 }
 
-/** Invite someone to a Space or an Object. */
-export async function inviteMember(scope: Exclude<InvitationScope, 'domain'>, scopeId: string, userId: string): Promise<string> {
-  const { data, error } = await supabase.rpc('invite_member', { p_scope: scope, p_scope_id: scopeId, p_user: userId });
+/** Invite someone to a Space or an Object: to work in it or, for an Object,
+ *  to look on. */
+export async function inviteMember(
+  scope: Exclude<InvitationScope, 'domain'>, scopeId: string, userId: string, role: InvitationRole = 'member',
+): Promise<string> {
+  const { data, error } = await supabase.rpc('invite_member', { p_scope: scope, p_scope_id: scopeId, p_user: userId, p_role: role });
   if (error) throw new Error(invitationErrorMessage(error));
   invalidateInvitations();
   return data as string;
@@ -142,37 +140,65 @@ export interface PendingInvitee {
 
 const EMPTY_INVITEES: PendingInvitee[] = [];
 
-/** Pending invitations to one Space / Domain / Object (or to several), for its member list.
+interface PendingRow { id: string; invitee_id: string; invited_by: string | null; role: InvitationRole | null }
+
+/** The people behind pending invitations. */
+async function inviteesOf(rows: readonly PendingRow[]): Promise<PendingInvitee[]> {
+  if (rows.length === 0) return [];
+  const { data: profiles, error: profileError } = await supabase
+    .from('profiles')
+    .select('id, display_name, avatar_url')
+    .in('id', [...new Set(rows.map((r) => r.invitee_id))]);
+  if (profileError) throw profileError;
+  const byId = new Map((profiles ?? []).map((p) => [p.id, p]));
+  return rows.map((r) => ({
+    invitationId: r.id,
+    userId: r.invitee_id,
+    invitedBy: r.invited_by,
+    role: r.role === 'viewer' ? 'viewer' : 'member',
+    name: byId.get(r.invitee_id)?.display_name ?? null,
+    avatarUrl: byId.get(r.invitee_id)?.avatar_url ?? null,
+  }));
+}
+
+/** Pending invitations to one Space / Object, for its member list.
  *  Visible to the scope's members and the people who manage it. */
-export function useScopeInvitations(scope: InvitationScope, scopeId: string | readonly string[] | null | undefined) {
-  const ids = !scopeId ? [] : typeof scopeId === 'string' ? [scopeId] : [...scopeId].sort();
+export function useScopeInvitations(scope: Exclude<InvitationScope, 'domain'>, scopeId: string | null | undefined) {
   const query = useQuery({
-    queryKey: [...INVITATIONS_QUERY_KEY, scope, ids],
-    enabled: ids.length > 0,
+    queryKey: [...INVITATIONS_QUERY_KEY, scope, scopeId],
+    enabled: !!scopeId,
     queryFn: async (): Promise<PendingInvitee[]> => {
       const { data, error } = await supabase
         .from('membership_invitations')
         .select('id, invitee_id, invited_by, role')
-        .in(scopeColumn(scope), ids)
+        .eq(scope === 'space' ? 'activity_space_id' : 'object_id', scopeId!)
         .eq('status', 'pending')
         .order('created_at');
       if (error) throw error;
-      const rows = (data ?? []) as { id: string; invitee_id: string; invited_by: string | null; role: InvitationRole | null }[];
-      if (rows.length === 0) return [];
-      const { data: profiles, error: profileError } = await supabase
-        .from('profiles')
-        .select('id, display_name, avatar_url')
-        .in('id', rows.map((r) => r.invitee_id));
-      if (profileError) throw profileError;
-      const byId = new Map((profiles ?? []).map((p) => [p.id as string, p as { display_name: string | null; avatar_url: string | null }]));
-      return rows.map((r) => ({
-        invitationId: r.id,
-        userId: r.invitee_id,
-        invitedBy: r.invited_by,
-        role: r.role === 'viewer' ? 'viewer' : 'member',
-        name: byId.get(r.invitee_id)?.display_name ?? null,
-        avatarUrl: byId.get(r.invitee_id)?.avatar_url ?? null,
-      }));
+      return inviteesOf(data as PendingRow[]);
+    },
+  });
+  return { invitees: query.data ?? EMPTY_INVITEES, refetch: query.refetch };
+}
+
+/** Pending invitations to part of a Space: to its Objects, and those sent to
+ *  its Domains before. */
+export function useSpaceGuestInvitations(spaceId: string | null | undefined) {
+  const query = useQuery({
+    queryKey: [...INVITATIONS_QUERY_KEY, 'guests-of', spaceId],
+    enabled: !!spaceId,
+    queryFn: async (): Promise<PendingInvitee[]> => {
+      const [toObjects, toDomains] = await Promise.all([
+        supabase.from('membership_invitations')
+          .select('id, invitee_id, invited_by, role, object:objects!membership_invitations_object_id_fkey!inner(activity_space_id)')
+          .eq('object.activity_space_id', spaceId!).eq('status', 'pending').order('created_at'),
+        supabase.from('membership_invitations')
+          .select('id, invitee_id, invited_by, role, domain:domains!membership_invitations_domain_id_fkey!inner(activity_space_id)')
+          .eq('domain.activity_space_id', spaceId!).eq('status', 'pending').order('created_at'),
+      ]);
+      if (toObjects.error) throw toObjects.error;
+      if (toDomains.error) throw toDomains.error;
+      return inviteesOf([...toObjects.data, ...toDomains.data] as PendingRow[]);
     },
   });
   return { invitees: query.data ?? EMPTY_INVITEES, refetch: query.refetch };

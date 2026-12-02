@@ -4,20 +4,23 @@ import { useCallback, useState } from 'react';
 import { Archive } from '@/ui/icons';
 import { Button } from '@/ui/button';
 import { appDialog } from '@/Function/shared/appDialogStore';
-import { canManageObject } from '@/Function/shared/objectArchive';
+import { canManageObject, type ManagedObject } from '@/Function/shared/objectArchive';
 import { useI18n } from '@/Function/i18n/I18nProvider';
 import { useCurrentUserId } from '@/providers/authContext';
 import { deleteArchivedObject, restoreObject } from '@/hooks/useObjectArchive';
-import { useMyDomainRoles, useMyObjectRoles } from '@/hooks/useMyMemberships';
+import { useMyDomainRoles, useMyObjectRoles, useMySpaceRoles, useMyWorkerIds } from '@/hooks/useMyMemberships';
 
-/** Whether the viewer manages a given Object (may archive / restore it). */
-export function useManagesObject(): (object: { id: string; domain_id: string | null }) => boolean {
+/** Whether the viewer manages a given Object (may archive / restore it, and
+ *  say who is on it). */
+export function useManagesObject(): (object: ManagedObject) => boolean {
   const userId = useCurrentUserId();
   const { data: domainRoles } = useMyDomainRoles(userId);
   const { data: objectRoles } = useMyObjectRoles(userId);
+  const { data: spaceRoles } = useMySpaceRoles(userId);
+  const { data: workerIds } = useMyWorkerIds(userId);
   return useCallback(
-    (object) => Boolean(userId) && canManageObject(domainRoles, objectRoles, object),
-    [userId, domainRoles, objectRoles],
+    (object) => !!userId && canManageObject({ userId, domainRoles, objectRoles, spaceRoles, workerIds }, object),
+    [userId, domainRoles, objectRoles, spaceRoles, workerIds],
   );
 }
 
@@ -58,7 +61,7 @@ export function ArchivedObjectBanner({
   object,
   onDeleted,
 }: {
-  object: { id: string; name: string; domain_id: string | null; archived_at?: string | null };
+  object: ManagedObject & { name: string; archived_at?: string | null };
   onDeleted: () => void;
 }) {
   const { t, locale } = useI18n();
