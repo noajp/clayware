@@ -10,7 +10,6 @@ import { downloadBytes } from '@/Function/office/downloadFile';
 import { isCommitEnter, useEscapeLayer } from '@/Function/shared/keyboard';
 import { NavTableIcon } from '@/Frame/sidebar/NavIcons';
 import { IslandHeader } from '@/Function/shared/MainIsland';
-import { useSustainmentDomains } from '@/hooks/useSustainmentDomains';
 import {
   useDataTables, createDataTable, addDataTableColumn, addDataTableColumns,
   bulkInsertDataTableRows,
@@ -47,8 +46,6 @@ export function TableView(props: TableViewProps) {
 
 function TableSurface({ activeTableId, onSelectTable, browse, onBrowse }: TableViewProps) {
   const { t } = useI18n();
-  const domains = useSustainmentDomains().data;
-  const domainName = (id: string) => domains.find((d) => d.id === id)?.name ?? '';
   const { data: tables, loading, error: listError, refetch } = useDataTables();
   const activeTable = tables.find((table) => table.id === activeTableId) ?? null;
   const source = useTableData(activeTableId);
@@ -80,9 +77,7 @@ function TableSurface({ activeTableId, onSelectTable, browse, onBrowse }: TableV
       {/* The browser draws its own header; a Table, or no list yet, has this one. */}
       {(activeTable || loading || listError || tables.length === 0) && <IslandHeader
         crumbs={activeTable ? [
-          activeTable.domain_id
-            ? { id: 'domain', label: domainName(activeTable.domain_id), onClick: () => onBrowse({ domainId: activeTable.domain_id }) }
-            : { id: 'all', label: t('All Tables'), onClick: () => onBrowse({}) },
+          { id: 'all', label: t('All Tables'), onClick: () => onBrowse({}) },
           { id: 'table', label: activeTable.name },
         ] : [{ id: 'table', label: t('Table') }]}
         actions={<>

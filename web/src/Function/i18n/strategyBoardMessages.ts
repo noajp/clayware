@@ -108,10 +108,7 @@ const STRATEGY_BOARD_MESSAGES: Record<string, Row> = {
   'This Element is no longer available.': ['この Element はもう利用できません。', '이 Element는 더 이상 사용할 수 없습니다.', 'Cet Element n’est plus disponible.', 'Este Element ya no está disponible.'],
   'Back to comparison': ['比較に戻る', '비교로 돌아가기', 'Retour à la comparaison', 'Volver a la comparación'],
   // Approaches
-  'Loading approaches…': ['アプローチを読み込み中…', '접근 방식 불러오는 중…', 'Chargement des approches…', 'Cargando enfoques…'],
-  'Unable to load approaches.': ['アプローチを読み込めませんでした。', '접근 방식을 불러오지 못했습니다.', 'Impossible de charger les approches.', 'No se pudieron cargar los enfoques.'],
   'Unable to refresh approaches. Showing the last loaded data; drafts are retained.': ['アプローチを更新できませんでした。最後に読み込んだデータを表示しています。下書きは保持されます。', '접근 방식을 새로 고치지 못했습니다. 마지막으로 불러온 데이터를 표시하며, 초안은 유지됩니다.', 'Impossible d’actualiser les approches. Les dernières données chargées sont affichées ; les brouillons sont conservés.', 'No se pudieron actualizar los enfoques. Se muestran los últimos datos cargados; los borradores se conservan.'],
-  'No approaches connected in this Space or shared with you. Describe how the work contributes from its Domain.': ['この Space でつながっている、またはあなたに共有されているアプローチはありません。作業がどう貢献するかは、その Domain から記述してください。', '이 Space에 연결되었거나 공유된 접근 방식이 없습니다. 작업이 어떻게 기여하는지는 해당 Domain에서 작성하세요.', 'Aucune approche liée dans ce Space ou partagée avec vous. Décrivez comment le travail contribue depuis son Domain.', 'No hay enfoques vinculados en este Space ni compartidos contigo. Describe cómo contribuye el trabajo desde su Domain.'],
 };
 
 const column = (index: 0 | 1 | 2 | 3) => Object.fromEntries(Object.entries(STRATEGY_BOARD_MESSAGES).map(([key, row]) => [key, row[index]]));

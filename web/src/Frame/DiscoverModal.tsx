@@ -1,19 +1,17 @@
 'use client';
 
-import { useEffect, useState, useCallback } from 'react';
-import { fetchDiscoverable, joinDomain as joinDomainRow, joinObject as joinObjectRow, type DiscoverableDomain, type DiscoverableObject } from '@/hooks/discoverData';
+import { useState } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { fetchDiscoverable, joinObject, type DiscoverableObject } from '@/hooks/discoverData';
+import { useActiveSpaceId } from '@/Function/space/activeSpaceStore';
 import { useAuthContext } from '@/providers/AuthProvider';
+import { Button } from '@/ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/ui/dialog';
 import { ObjectIcon } from '@/Frame/icons';
-import { DomainIcon } from '@/Function/shared/conceptIcons';
-import { notifyDomainsChanged } from '@/Function/space/domainsStore';
 import { useI18n } from '@/Function/i18n/I18nProvider';
 
-// "Things I haven't joined yet." Opens from the 🔍 in the ModeStrip and
-// lists Domains / Objects whose member tables don't yet have a row for the
-// current user. Joining writes a `role='member'` row, after which the item
-// drops out of the list (and will appear in the sidebar once the sidebar
-// fetch is scoped to memberships — that work is a follow-up).
+// The open Space's Objects this person has not joined yet. Joining writes a
+// `role='member'` row, after which the Object drops out of the list.
 
 interface DiscoverModalProps {
   open: boolean;
@@ -23,169 +21,60 @@ interface DiscoverModalProps {
 export function DiscoverModal({ open, onOpenChange }: DiscoverModalProps) {
   const { t } = useI18n();
   const { user } = useAuthContext();
-  const [tab, setTab] = useState<'domains' | 'objects'>('domains');
-  const [domains, setDomains] = useState<DiscoverableDomain[]>([]);
-  const [objects, setObjects] = useState<DiscoverableObject[]>([]);
-  const [loading, setLoading] = useState(false);
-
-  const [error, setError] = useState<string | null>(null);
-
-  const refresh = useCallback(async () => {
-    if (!user) return;
-    setLoading(true);
-    setError(null);
-    try {
-      const found = await fetchDiscoverable(user.id);
-      setDomains(found.domains);
-      setObjects(found.objects);
-    } catch (e) {
-      console.error('Failed to load Discover', e);
-      setError(t('Could not load what you can join. Try again.'));
-    } finally {
-      setLoading(false);
-    }
-  }, [user, t]);
-
-  useEffect(() => {
-    if (open) void refresh();
-  }, [open, refresh]);
+  const userId = user?.id ?? null;
+  const spaceId = useActiveSpaceId();
+  const qc = useQueryClient();
+  const key = ['discover-objects', userId, spaceId];
+  const found = useQuery({
+    queryKey: key,
+    queryFn: () => fetchDiscoverable(userId!, spaceId!),
+    enabled: open && !!userId && !!spaceId,
+    staleTime: 0,
+  });
+  const objects = found.data ?? [];
+  const [joining, setJoining] = useState<string | null>(null);
+  const [joinFailed, setJoinFailed] = useState(false);
 
   // A refused join keeps its row and says so.
-  const joinDomain = async (domainId: string) => {
-    if (!user) return;
-    setError(null);
+  const join = async (objectId: string) => {
+    if (!userId || joining) return;
+    setJoinFailed(false);
+    setJoining(objectId);
     try {
-      await joinDomainRow(user.id, domainId);
-      // It surfaces as a "guest" Domain in the sidebar.
-      setDomains((prev) => prev.filter((d) => d.id !== domainId));
-      notifyDomainsChanged();
-    } catch (e) {
-      console.error('Failed to join domain', e);
-      setError(t('Could not join. You may not have access to it.'));
-    }
-  };
-
-  const joinObject = async (objectId: string) => {
-    if (!user) return;
-    setError(null);
-    try {
-      await joinObjectRow(user.id, objectId);
-      setObjects((prev) => prev.filter((o) => o.id !== objectId));
+      await joinObject(userId, objectId);
+      qc.setQueryData<DiscoverableObject[]>(key, (prev) => prev?.filter((o) => o.id !== objectId));
     } catch (e) {
       console.error('Failed to join object', e);
-      setError(t('Could not join. You may not have access to it.'));
+      setJoinFailed(true);
+    } finally {
+      setJoining(null);
     }
   };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={open} onOpenChange={(next) => { if (!next) setJoinFailed(false); onOpenChange(next); }}>
       <DialogContent className="max-w-md p-0 overflow-hidden">
         <DialogHeader className="px-4 py-3 border-b border-border">
           <DialogTitle className="text-sm font-semibold">{t('Discover')}</DialogTitle>
         </DialogHeader>
-
-        <div className="flex border-b border-[var(--border-subtle)] px-2 pt-1 gap-1">
-          <button
-            type="button"
-            onClick={() => setTab('domains')}
-            className={`flex flex-1 items-center justify-center gap-1.5 px-3 py-2 text-[12.5px] font-medium transition-colors ${
-              tab === 'domains'
-                ? 'text-foreground border-b-2 border-foreground -mb-px'
-                : 'text-muted-foreground hover:text-foreground'
-            }`}
-          >
-            <DomainIcon size={13} />
-            <span>{t('Domains')}</span>
-            <span className="tabular-nums text-[11px] text-muted-foreground">{domains.length}</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setTab('objects')}
-            className={`flex flex-1 items-center justify-center gap-1.5 px-3 py-2 text-[12.5px] font-medium transition-colors ${
-              tab === 'objects'
-                ? 'text-foreground border-b-2 border-foreground -mb-px'
-                : 'text-muted-foreground hover:text-foreground'
-            }`}
-          >
-            <ObjectIcon size={13} />
-            <span>{t('Objects')}</span>
-            <span className="tabular-nums text-[11px] text-muted-foreground">{objects.length}</span>
-          </button>
-        </div>
-
-        {error && <p role="alert" className="px-4 pt-2 text-[12px] text-[var(--status-danger)]">{error}</p>}
-        <div className="max-h-[420px] overflow-y-auto divide-y divide-border/40">
-          {loading ? (
-            <div className="p-6 text-center text-xs text-muted-foreground">{t('Loading…')}</div>
-          ) : tab === 'domains' ? (
-            domains.length === 0 ? (
-              <div className="p-6 text-center text-xs text-muted-foreground">
-                Nothing left to discover — you&apos;re in every Domain.
-              </div>
-            ) : (
-              domains.map((d) => (
-                <div
-                  key={d.id}
-                  className="flex items-center gap-3 px-4 py-2.5 hover:bg-muted/30 transition-colors"
-                >
-                  <div
-                    className="w-8 h-8 rounded-md flex items-center justify-center bg-muted text-foreground/70 shrink-0"
-                    style={
-                      d.color ? { backgroundColor: d.color, color: 'white' } : undefined
-                    }
-                  >
-                    <DomainIcon size={14} />
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <div className="text-[13px] font-medium text-foreground truncate">
-                      {d.name}
-                    </div>
-                    {d.description && (
-                      <div className="text-[11px] text-muted-foreground truncate">
-                        {d.description}
-                      </div>
-                    )}
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => joinDomain(d.id)}
-                    className="px-2.5 py-1 text-[12px] bg-foreground text-background rounded hover:opacity-90 transition-opacity shrink-0"
-                  >
-                    Join
-                  </button>
-                </div>
-              ))
-            )
-          ) : objects.length === 0 ? (
-            <div className="p-6 text-center text-xs text-muted-foreground">
-              No Objects to join.
+        {joinFailed && <p role="alert" className="px-4 pt-2 text-[12px] text-[var(--status-danger)]">{t('Could not join. You may not have access to it.')}</p>}
+        <div className="max-h-[420px] overflow-y-auto py-1">
+          {found.isError ? (
+            <div role="alert" className="flex items-center justify-center gap-2 p-6 text-xs text-muted-foreground">
+              {t('Could not load what you can join. Try again.')}
+              <Button variant="secondary" size="xs" onClick={() => void found.refetch()}>{t('Retry')}</Button>
             </div>
+          ) : found.isLoading ? (
+            <div role="status" className="p-6 text-center text-xs text-muted-foreground">{t('Loading…')}</div>
+          ) : objects.length === 0 ? (
+            <div className="p-6 text-center text-xs text-muted-foreground">{t('No Objects to join.')}</div>
           ) : (
             objects.map((o) => (
-              <div
-                key={o.id}
-                className="flex items-center gap-3 px-4 py-2.5 hover:bg-muted/30 transition-colors"
-              >
-                <div className="w-8 h-8 rounded-md flex items-center justify-center bg-muted text-foreground/70 shrink-0">
-                  <ObjectIcon size={14} />
-                </div>
-                <div className="flex-1 min-w-0">
-                  <div className="text-[13px] font-medium text-foreground truncate">
-                    {o.name}
-                  </div>
-                  {o.domain_name && (
-                    <div className="text-[11px] text-muted-foreground truncate">
-                      in {o.domain_name}
-                    </div>
-                  )}
-                </div>
-                <button
-                  type="button"
-                  onClick={() => joinObject(o.id)}
-                  className="px-2.5 py-1 text-[12px] bg-foreground text-background rounded hover:opacity-90 transition-opacity shrink-0"
-                >
-                  Join
-                </button>
+              <div key={o.id} className="flex min-h-9 items-center gap-2.5 px-4 py-1 hover:bg-foreground/[0.05]">
+                <ObjectIcon size={14} className="shrink-0 text-muted-foreground" />
+                <span className="min-w-0 flex-1 truncate text-[13px] text-foreground" title={o.name}>{o.name}</span>
+                <Button variant="secondary" size="xs" disabled={joining !== null} aria-label={t('Join {name}', { name: o.name })}
+                  onClick={() => void join(o.id)}>{t('Join')}</Button>
               </div>
             ))
           )}

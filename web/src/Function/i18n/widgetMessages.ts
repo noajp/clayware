@@ -149,7 +149,6 @@ const WIDGET_MESSAGES: Record<string, Row> = {
   'Set start date': ['開始日を設定', '시작일 설정', 'Définir la date de début', 'Fijar fecha de inicio'],
   'Set due date': ['期限を設定', '마감일 설정', 'Définir l’échéance', 'Fijar fecha límite'],
   'Set type': ['種類を設定', '유형 설정', 'Définir le type', 'Fijar tipo'],
-  'No types defined for this Domain': ['この Domain には種類が定義されていません', '이 Domain에 정의된 유형이 없습니다', 'Aucun type défini pour ce Domain', 'No hay tipos definidos para este Domain'],
   'Assign lead': ['責任者を割り当てる', '책임자 지정', 'Désigner un responsable', 'Asignar responsable'],
   'No Workers': ['Worker がいません', 'Worker 없음', 'Aucun Worker', 'Sin Workers'],
 

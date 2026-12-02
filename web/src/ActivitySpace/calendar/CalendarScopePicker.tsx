@@ -1,71 +1,69 @@
 'use client';
 
 import { useState } from 'react';
-import { ChevronsUpDown } from '@/ui/icons';
+import { ChevronsUpDown, Globe } from '@/ui/icons';
 import { Button } from '@/ui/button';
 import { Popover, PopoverTrigger } from '@/ui/popover';
-import { Command, CommandInput, CommandList, CommandEmpty, CommandItem } from '@/ui/command';
+import { Command, CommandInput, CommandList, CommandEmpty, CommandGroup, CommandItem } from '@/ui/command';
 import { MenuShell } from '@/Function/shared/menu';
-import { DomainIcon, ObjectIcon, ElementIcon } from '@/Function/shared/conceptIcons';
-import type { Domain, ClaywareObject } from '@/types/database';
+import { ObjectIcon, ElementIcon } from '@/Function/shared/conceptIcons';
+import type { ClaywareObject } from '@/types/database';
 import { useI18n } from '@/Function/i18n/I18nProvider';
 import { MenuCheck } from '@/ui/dropdown-menu';
 
+/** Whose Elements the calendar shows: the viewer's own, some Objects', or —
+ *  with neither — the whole Space's. */
 export interface CalendarSelection {
   mine: boolean;
-  domainIds: string[];
   objectIds: string[];
 }
 
 interface Props {
-  domains: Domain[];
   objects: ClaywareObject[];
   selection: CalendarSelection;
   onChange: (selection: CalendarSelection) => void;
+  onOpenChange?: (open: boolean) => void;
 }
 
 const toggle = (ids: string[], id: string) => ids.includes(id) ? ids.filter(value => value !== id) : [...ids, id];
 
-export function CalendarScopePicker({ domains, objects, selection, onChange }: Props) {
+export function CalendarScopePicker({ objects, selection, onChange, onOpenChange }: Props) {
   const { t } = useI18n();
-  const [tab, setTab] = useState<'mine' | 'domains' | 'objects'>('domains');
   const [search, setSearch] = useState('');
-  const names = selection.mine ? [t('My Elements')] : selection.objectIds.length
-    ? objects.filter(object => selection.objectIds.includes(object.id)).map(object => object.name)
-    : domains.filter(domain => selection.domainIds.includes(domain.id)).map(domain => domain.name);
-  const Icon = selection.mine ? ElementIcon : selection.objectIds.length ? ObjectIcon : DomainIcon;
+  const whole = !selection.mine && selection.objectIds.length === 0;
+  const names = selection.mine ? [t('My Elements')]
+    : whole ? [t('Whole Space')]
+      : objects.filter(object => selection.objectIds.includes(object.id)).map(object => object.name);
+  const Icon = selection.mine ? ElementIcon : whole ? Globe : ObjectIcon;
   return (
-    <Popover>
+    <Popover onOpenChange={onOpenChange}>
       <PopoverTrigger asChild>
         <Button variant="ghost" size="sm" align="start" aria-label={t('Choose calendar scope')} title={names.join(', ')}>
           <Icon size={16} /><span className="max-w-48 truncate">{names[0] ?? t('Choose scope')}{names.length > 1 ? ` +${names.length - 1}` : ''}</span><ChevronsUpDown size={12} />
         </Button>
       </PopoverTrigger>
       <MenuShell width="wide" align="end">
-        <div className="flex gap-1 p-1" aria-label={t('Calendar scope lists')}>
-          {([{ id: 'mine', label: 'My Elements' }, { id: 'domains', label: 'Domains' }, { id: 'objects', label: 'Objects' }] as const).map(item => (
-            <Button shape="tab" key={item.id} size="xs" variant={tab === item.id ? 'secondary' : 'ghost'} aria-pressed={tab === item.id} onClick={() => { setTab(item.id); setSearch(''); }}>{t(item.label)}</Button>
-          ))}
-        </div>
         <Command>
           <CommandInput value={search} onValueChange={setSearch} placeholder={t('Find a calendar…')} />
           <CommandList>
             <CommandEmpty>{t('No matches.')}</CommandEmpty>
-            {tab === 'mine' ? (
-              <CommandItem onSelect={() => onChange({ ...selection, mine: true })}>
-                <ElementIcon size={16} /><span className="flex-1">{t('My Elements')}</span>{selection.mine && <MenuCheck />}
-              </CommandItem>
-            ) : (tab === 'domains' ? domains : objects).map(item => {
-              const checked = !selection.mine && (tab === 'domains' ? selection.domainIds : selection.objectIds).includes(item.id);
-              const RowIcon = tab === 'domains' ? DomainIcon : ObjectIcon;
-              return (
-                <CommandItem key={item.id} value={`${item.name} ${item.id}`} keywords={[item.name]} onSelect={() => onChange(tab === 'domains'
-                  ? { mine: false, domainIds: toggle(selection.domainIds, item.id), objectIds: [] }
-                  : { ...selection, mine: false, objectIds: toggle(selection.objectIds, item.id) })}>
-                  <RowIcon size={16} /><span className="flex-1 truncate">{item.name}</span>{checked && <MenuCheck />}
-                </CommandItem>
-              );
-            })}
+            <CommandItem value="mine" keywords={[t('My Elements')]} onSelect={() => onChange({ mine: true, objectIds: [] })}>
+              <ElementIcon size={16} /><span className="flex-1">{t('My Elements')}</span>{selection.mine && <MenuCheck />}
+            </CommandItem>
+            <CommandItem value="space" keywords={[t('Whole Space')]} onSelect={() => onChange({ mine: false, objectIds: [] })}>
+              <Globe size={16} /><span className="flex-1">{t('Whole Space')}</span>{whole && <MenuCheck />}
+            </CommandItem>
+            {objects.length > 0 && (
+              <CommandGroup heading={t('Objects')}>
+                {objects.map(object => (
+                  <CommandItem key={object.id} value={`${object.name} ${object.id}`} keywords={[object.name]}
+                    onSelect={() => onChange({ mine: false, objectIds: toggle(selection.mine ? [] : selection.objectIds, object.id) })}>
+                    <ObjectIcon size={16} /><span className="flex-1 truncate">{object.name}</span>
+                    {!selection.mine && selection.objectIds.includes(object.id) && <MenuCheck />}
+                  </CommandItem>
+                ))}
+              </CommandGroup>
+            )}
           </CommandList>
         </Command>
       </MenuShell>

@@ -13,4 +13,7 @@ describe('followsInSpace', () => {
   it('shows nothing before a Space is known', () => {
     expect(followsInSpace(follows, null)).toEqual([]);
   });
+  it('does not list a followed Domain', () => {
+    expect(followsInSpace([{ ...row('d1', 'space-a'), kind: 'domain' }, row('a1', 'space-a')], 'space-a').map((f) => f.id)).toEqual(['a1']);
+  });
 });

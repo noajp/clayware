@@ -62,7 +62,7 @@ export interface WidgetSubject {
  *
  * The host resolves the subject — it already has the Object and its Elements
  * loaded — and passes that down. Anything else a widget needs (Workers,
- * Domains, custom columns, Strategies) it fetches itself through `hooks/`.
+ * custom columns, Strategies) it fetches itself through `hooks/`.
  * That line is what keeps this from becoming the grab-bag the old
  * `WidgetContext` was turning into, where every new subject kind grew the
  * context for every existing widget.
