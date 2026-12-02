@@ -198,7 +198,7 @@ export function MemberSettings() {
 
       <SettingsIsland
         title={t('Space members ({n})', { n: members.length })}
-        description={t('Everyone in "{space}", plus Guests invited into one of its Domains (except private Domains you’re not in). Invite and remove people from Activity space and Domain settings; change a Space member’s role here.', { space: active.name })}
+        description={t('Everyone in "{space}", plus Guests invited into one of its Domains (except private Domains you’re not in). Invite and remove people from Space and Domain settings; change a Space member’s role here.', { space: active.name })}
       >
         <div className="px-5 py-2">
         {loading && members.length === 0 ? (

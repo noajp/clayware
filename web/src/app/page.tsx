@@ -53,6 +53,7 @@ import { resolveDeepLink } from '@/hooks/deepLinkTarget';
 import { notifyError } from '@/Function/shared/toastStore';
 import { ModeRail } from '@/Frame/ModeRail';
 import { railSectionOf, type RailSection } from '@/Frame/railSections';
+import { useVisions } from '@/hooks/visionData';
 
 export default function Home() {
   const { isAuthenticated, loading: authLoading } = useAuthContext();
@@ -281,11 +282,11 @@ function AppContent() {
   if (spaces.length === 0) {
     return (
       <OnboardingCreate
-        title={t('Create your ActivitySpace')}
+        title={t('Create your Space')}
         subtitle={t('A shared place for your team. Bring in one existing project to get started.')}
         label={t('Name')}
         placeholder="Acme Inc."
-        cta={t('Create ActivitySpace')}
+        cta={t('Create Space')}
         onCreate={handleCreateSpace}
       >
         {/* Invited to someone else's Space? Accepting is how you join it. */}
@@ -536,6 +537,22 @@ function WorkspaceContent({
   // the visible tab).
   const setActiveView = (view: string) => updateTab(activeTab.id, { activeView: view });
   const setActiveNavigation = (nav: Partial<NavigationState>) => updateTabNavigation(activeTab.id, nav);
+  // Both at once, as one step of the tab's history.
+  const openInTab = (view: string, nav: Partial<NavigationState> = {}) => {
+    if (nav.objectId && nav.objectDomainId && nav.objectDomainId !== activeDomainId) {
+      onActiveDomainChange(nav.objectDomainId);
+      setActiveDomainId(nav.objectDomainId);
+    }
+    updateTab(activeTab.id, { activeView: view, navigation: mergeNavigation(activeTab.navigation, nav, activeDomainId) });
+  };
+
+  // Where this person last was in Activity, for the rail to come back to.
+  const { data: visions, loading: visionsLoading } = useVisions();
+  const lastActivityScreen = useRef<{ view: string; navigation: NavigationState } | null>(null);
+  useEffect(() => {
+    if (railSectionOf(activeTab.activeView) !== 'activity') return;
+    lastActivityScreen.current = { view: activeTab.activeView, navigation: { ...activeTab.navigation, strategyCreate: null, landOnTab: null } };
+  }, [activeTab.activeView, activeTab.navigation]);
 
   // The ModeRail: a place opens on its first screen; the place already open
   // keeps whatever is open in it. Unlike a sidebar row it leaves the phone's
@@ -550,8 +567,15 @@ function WorkspaceContent({
     if (section === 'assistant') { if (activeTab.activeView !== 'ai') setActiveView('ai'); return; }
     if (section === 'inbox') { if (activeTab.activeView !== 'inbox') setActiveView('inbox'); return; }
     if (railSectionOf(activeTab.activeView) === section) return;
-    if (section === 'strategy') { setActiveNavigation({ strategyId: null }); setActiveView('vision'); return; }
-    if (section === 'execution') { setActiveNavigation({ objectId: null, landOnTab: 'overview' }); setActiveView('domain-overview'); return; }
+    if (section === 'activity') {
+      // The first time: the first Vision, or the Objects of a Space that has
+      // no Vision yet.
+      const last = lastActivityScreen.current;
+      if (last) openInTab(last.view, last.navigation);
+      else if (visionsLoading || visions.length > 0) openInTab('vision', { strategyId: null, visionId: null });
+      else openInTab('objects', { objectId: null });
+      return;
+    }
     setActiveNavigation({ workerId: null, unitId: null });
     setActiveView('team');
   };
@@ -870,11 +894,17 @@ function WorkspaceContent({
     updateTab(activeTab.id, { activeView: view });
     setSidebarOverlay(false);
   };
+  // A row that names a thing opens its screen and the thing in one step, so
+  // one Back leaves it.
+  const handleSidebarOpen = (view: string, nav: Partial<NavigationState> = {}) => {
+    openInTab(view, nav);
+    setSidebarOverlay(false);
+  };
   const handleSidebarNavigate = (nav: Partial<NavigationState>) => {
     setActiveNavigation(nav);
     setSidebarOverlay(false);
   };
-  const handleSidebarCreateNew = (type: 'domain' | 'object' | 'note') => {
+  const handleSidebarCreateNew = (type: 'object') => {
     handleCreateNew(type);
     setSidebarOverlay(false);
   };
@@ -954,6 +984,7 @@ function WorkspaceContent({
               onNavigate={handleSidebarNavigate}
               activeView={activeTab.activeView}
               onViewChange={handleSidebarViewChange}
+              onOpen={handleSidebarOpen}
               onOpenItem={openItem}
               onOpenSettings={handleOpenSettings}
               onCloseSettings={handleCloseSettings}

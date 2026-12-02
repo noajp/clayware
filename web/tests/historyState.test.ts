@@ -31,6 +31,13 @@ describe('what counts as a different screen', () => {
       .not.toBe(routeKeyOf(screen('files', { files: { tab: 'space', fileId: 'f2' } })));
   });
 
+  it('tells one Vision from another, and only where the screen shows it', () => {
+    expect(routeKeyOf(screen('vision', { visionId: 'v1' }))).not.toBe(routeKeyOf(screen('vision', { visionId: 'v2' })));
+    expect(routeKeyOf(screen('strategy', { visionId: 'v1' }))).not.toBe(routeKeyOf(screen('strategy', { visionId: 'v2' })));
+    expect(routeKeyOf(screen('strategy', { strategyId: 's1', visionId: 'v1' }))).toBe(routeKeyOf(screen('strategy', { strategyId: 's1' })));
+    expect(routeKeyOf(screen('objects', { objectId: 'o1', visionId: 'v1' }))).toBe(routeKeyOf(screen('objects', { objectId: 'o1' })));
+  });
+
   it('ignores one-shot requests, return addresses and in-surface browsing', () => {
     const base = screen('objects', { objectId: 'o1' });
     expect(routeKeyOf({ ...base, navigation: { ...base.navigation, strategyCreate: true } })).toBe(routeKeyOf(base));

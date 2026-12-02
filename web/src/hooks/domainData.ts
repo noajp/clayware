@@ -71,18 +71,6 @@ export function useDomainRole(domainId: string | null) {
   });
 }
 
-// Persist a new Domain ordering. Caller passes the full list with its
-// desired 0..N order_index; we write them all in parallel. Mirrors
-// reorderObjects but for the sidebar Domain list.
-export async function reorderDomains(updates: { id: string; order_index: number }[]): Promise<void> {
-  throwOnFailedWrites(await Promise.all(
-    updates.map((u) =>
-      supabase.from('domains').update({ order_index: u.order_index }).eq('id', u.id).select('id')
-    )
-  ), 'reorderDomains');
-  void invalidateDomains();
-}
-
 /** Why a Domain with Objects cannot be deleted, with how many remain. */
 export function domainHasObjectsMessage(count: number): string {
   return translate('This Domain still has {count} Objects, including archived ones. Move them to another Domain or delete them first.', { count });

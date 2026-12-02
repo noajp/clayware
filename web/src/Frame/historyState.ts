@@ -20,7 +20,8 @@ const SETTINGS_VIEW = 'settings';
  *  navigation (strategyCreate, landOnTab) are not places, elementReturn is
  *  a return address rather than a place, and in-surface browsing
  *  (noteFolderId / noteSectionId / tableBrowse) stays within one screen —
- *  none of those move the key. */
+ *  none of those move the key. A Vision names a place only where it is what
+ *  the screen shows; elsewhere it is the one last looked at. */
 function routePartsOf(screen: ScreenSnapshot): (string | null)[] {
   const n = screen.navigation;
   return [
@@ -29,6 +30,7 @@ function routePartsOf(screen: ScreenSnapshot): (string | null)[] {
     n.objectDomainId ?? null,
     n.elementId ?? null,
     n.strategyId ?? null,
+    screen.view === 'vision' || (screen.view === 'strategy' && !n.strategyId) ? n.visionId ?? null : null,
     n.tableId ?? null,
     n.noteId ?? null,
     n.documentId ?? null,

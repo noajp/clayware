@@ -46,7 +46,6 @@ const STRATEGY_MESSAGES: Record<string, Row> = {
   'Vision': ['Vision', 'Vision', 'Vision', 'Vision'],
   'Portfolio': ['Portfolio', 'Portfolio', 'Portfolio', 'Portfolio'],
   'Portfolios': ['Portfolios', 'Portfolios', 'Portfolios', 'Portfolios'],
-  'Your Strategy': ['あなたの Strategy', '내 Strategy', 'Votre Strategy', 'Tu Strategy'],
   'New Vision': ['新しい Vision', '새 Vision', 'Nouvelle Vision', 'Nueva Vision'],
   'Vision name': ['Vision の名前', 'Vision 이름', 'Nom de la Vision', 'Nombre de la Vision'],
   'What this Vision aims for': ['この Vision が目指すもの', '이 Vision이 지향하는 것', 'Ce que vise cette Vision', 'Lo que persigue esta Vision'],

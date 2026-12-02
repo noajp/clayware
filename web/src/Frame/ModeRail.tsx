@@ -13,14 +13,14 @@ import { useClayMood, useCopilotStreaming } from '@/AIP/ai/CopilotProvider';
 import { Plus } from '@/ui/icons';
 import type { Sustainment } from '@/types/database';
 
-// The thin column at the far left: Clay (its character, anchored at the
-// top like the user's avatar at the bottom), a hairline,
-// Strategy, Execution and Team; under a second hairline, the Space's
-// Sustainments, one button each, and "+" to open the Sustainment console. It is sunk into the
-// window's ground, with no frame of its own, beside the one island that
-// holds the sidebar and the screen; picking a place swaps what the sidebar
-// lists. Icons only; each is named for the screen reader and the tooltip.
-// At its foot, Inbox, Settings and, last, you.
+// The thin column at the far left, the Space's three parts from the top:
+// Clay (its character, anchored at the top like the user's avatar at the
+// bottom), a hairline, Activity, and under a second hairline the Space's
+// Sustainments, one button each, with "+" to open the Sustainment console.
+// It is sunk into the window's ground, with no frame of its own, beside the
+// one island that holds the sidebar and the screen; picking a place swaps
+// what the sidebar lists. Icons only; each is named for the screen reader
+// and the tooltip. At its foot, Team, Inbox, Settings and, last, you.
 
 const CELL = 'flex size-10 shrink-0 items-center justify-center rounded-md transition-colors';
 const cellTone = (on: boolean) => (on

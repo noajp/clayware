@@ -1,0 +1,186 @@
+'use client';
+
+import { useMemo, useState, type ReactNode } from 'react';
+import { MoreHorizontal, Plus } from '@/ui/icons';
+import { NavStrategyIcon, NavStrategyModeIcon } from '@/Frame/sidebar/NavIcons';
+import { ObjectIcon } from '@/Function/shared/conceptIcons';
+import { useI18n } from '@/Function/i18n/I18nProvider';
+import { DisclosureTriangle } from '@/Function/shared/DisclosureTriangle';
+import { ItemIcon } from '@/Function/shared/itemIcon/ItemIcon';
+import { SidebarFold } from '@/Function/shared/SidebarFold';
+import { SidebarRow, SidebarRowAction } from '@/Function/shared/SidebarRow';
+import { appDialog } from '@/Function/shared/appDialogStore';
+import { formatError } from '@/Function/shared/formatError';
+import { DropdownMenu, DropdownMenuItem, DropdownMenuTrigger } from '@/ui/dropdown-menu';
+import { MenuShell, MENU_SEPARATOR } from '@/Function/shared/menu';
+import { deleteVision, updateVision, useMyVisionRoles, useVisions } from '@/hooks/visionData';
+import { useStrategiesInSpace } from '@/hooks/strategyData';
+import { useObjects } from '@/hooks/useSupabase';
+import { useActiveSpaceId } from '@/Function/space/activeSpaceStore';
+import type { ClaywareObjectWithChildren, StrategyWithObjects, Vision } from '@/types/database';
+import {
+  activityTree, litRow, objectInSpace, objectRowKey, portfolioRowKey, rowsOf, visionRowKey,
+  type OpenItem, type PortfolioBranch,
+} from './activityTree';
+
+type Branch = PortfolioBranch<StrategyWithObjects, ClaywareObjectWithChildren>;
+
+// Which rows a person folded or unfolded themselves; a row they never
+// touched follows its default (a Vision open, a Portfolio closed).
+const FOLD_KEY = 'clayware:activity-tree';
+function readFolds(): Record<string, boolean> {
+  try { return JSON.parse(window.localStorage.getItem(FOLD_KEY) ?? '{}') as Record<string, boolean>; } catch { return {}; }
+}
+
+// Past this depth the rows stop indenting, so a name stays readable in the
+// narrowest sidebar.
+const MAX_INDENT_DEPTH = 3;
+
+/**
+ * The Activity sidebar: "Your Activity" (the Space's Visions, each with its
+ * Portfolios and the Objects they hold), then the Objects no Portfolio
+ * holds. A row's name opens it; its triangle folds what is under it. A
+ * Vision's owners and admins rename it from "…", its owners delete it.
+ */
+export function ActivityList({ open, domainIds, onOpenVision, onOpenPortfolio, onOpenObject, onCreateVision, actions }: {
+  /** The thing the open screen shows, to light its row. */
+  open: OpenItem;
+  /** The Space's Domains and those the viewer was invited to. */
+  domainIds: ReadonlySet<string>;
+  onOpenVision: (id: string) => void;
+  onOpenPortfolio: (id: string, visionId: string | null) => void;
+  onOpenObject: (id: string, domainId: string | null) => void;
+  onCreateVision: () => void;
+  /** The heading's own buttons. */
+  actions?: ReactNode;
+}) {
+  const { t } = useI18n();
+  const spaceId = useActiveSpaceId();
+  const { data: visions, loading: visionsLoading } = useVisions();
+  const { data: portfolios, loading: portfoliosLoading } = useStrategiesInSpace();
+  const { data: explorer } = useObjects(null);
+  const roles = useMyVisionRoles();
+  const tree = useMemo(() => activityTree(visions, portfolios, explorer.objects.filter((o) => objectInSpace(o, spaceId, domainIds))),
+    [visions, portfolios, explorer.objects, spaceId, domainIds]);
+
+  const [folds, setFolds] = useState<Record<string, boolean>>(() => (typeof window === 'undefined' ? {} : readFolds()));
+  const [picked, setPicked] = useState<string | null>(null);
+  const lit = useMemo(() => litRow(rowsOf(tree, open), picked), [tree, open, picked]);
+
+  // The way to the open row is unfolded when it changes; folding it again
+  // after that sticks.
+  const litKey = lit?.key ?? null;
+  const [shownFor, setShownFor] = useState<string | null>(null);
+  const [revealed, setRevealed] = useState<ReadonlySet<string>>(new Set());
+  if (shownFor !== litKey) {
+    setShownFor(litKey);
+    if (lit) setRevealed(new Set(lit.path));
+  }
+  const isOpen = (key: string, byDefault: boolean) => revealed.has(key) || (folds[key] ?? byDefault);
+  const toggle = (key: string, next: boolean) => {
+    if (!next && revealed.has(key)) setRevealed((prev) => { const left = new Set(prev); left.delete(key); return left; });
+    const stored = { ...folds, [key]: next };
+    setFolds(stored);
+    try { window.localStorage.setItem(FOLD_KEY, JSON.stringify(stored)); } catch { /* the choice lasts this visit */ }
+  };
+  const pick = (key: string, go: () => void) => { setPicked(key); go(); };
+
+  const foldButton = (key: string, name: string, expanded: boolean, has: boolean) => (has ? (
+    <SidebarRowAction label={t(expanded ? 'Collapse {name}' : 'Expand {name}', { name })} aria-expanded={expanded} onClick={() => toggle(key, !expanded)}>
+      <DisclosureTriangle open={expanded} />
+    </SidebarRowAction>
+  ) : <span aria-hidden className="size-6 shrink-0" />);
+
+  const objectRow = (o: ClaywareObjectWithChildren, branchKey: string | null) => {
+    const key = objectRowKey(branchKey, o.id);
+    return (
+      <SidebarRow key={key} size="sm" active={litKey === key} icon={<ItemIcon icon={o.icon} size={15} fallback={<ObjectIcon size={15} />} />}
+        label={o.name} title={o.name} onClick={() => pick(key, () => onOpenObject(o.id, o.domain_id ?? null))} />
+    );
+  };
+
+  const portfolioRow = (b: Branch, depth: number): ReactNode => {
+    const key = portfolioRowKey(b.key);
+    const has = b.children.length > 0 || b.objects.length > 0;
+    const expanded = has && isOpen(key, false);
+    const p = b.portfolio;
+    return (
+      <div key={key}>
+        <SidebarRow size="sm" active={litKey === key} icon={<ItemIcon icon={p.icon} size={15} fallback={<NavStrategyIcon size={15} />} />}
+          label={p.name} title={p.name} onClick={() => pick(key, () => onOpenPortfolio(p.id, p.vision_id ?? null))}
+          actions={foldButton(key, p.name, expanded, has)} />
+        {expanded && <Nested indent={depth < MAX_INDENT_DEPTH}>
+          {b.children.map((c) => portfolioRow(c, depth + 1))}
+          {b.objects.map((o) => objectRow(o, b.key))}
+        </Nested>}
+      </div>
+    );
+  };
+
+  const hasPortfolios = portfolios.length > 0;
+  return (
+    <>
+      <SidebarFold id="activity-tree" label={t('Your Activity')} actions={actions}>
+        {tree.visions.map(({ vision, portfolios: held }) => {
+          const key = visionRowKey(vision.id);
+          const has = held.length > 0;
+          const expanded = has && isOpen(key, true);
+          return (
+            <div key={key}>
+              <SidebarRow active={litKey === key} icon={<ItemIcon icon={vision.icon} fallback={<NavStrategyModeIcon size={16} />} />}
+                label={vision.name} title={vision.name} onClick={() => pick(key, () => onOpenVision(vision.id))}
+                actions={<>
+                  <VisionMenu vision={vision} role={roles.get(vision.id)} />
+                  {foldButton(key, vision.name, expanded, has)}
+                </>} />
+              {expanded && <Nested indent>{held.map((b) => portfolioRow(b, 1))}</Nested>}
+            </div>
+          );
+        })}
+        {tree.loose.map((b) => portfolioRow(b, 1))}
+        {!visionsLoading && visions.length === 0 && (
+          <SidebarRow size="sm" icon={<Plus size={14} />} label={t('Add a Vision')} onClick={onCreateVision} />
+        )}
+      </SidebarFold>
+      {tree.rest.length > 0 && !portfoliosLoading && (
+        <SidebarFold id="activity-rest" label={t(hasPortfolios ? 'Not in a Portfolio' : 'Objects')}>
+          {tree.rest.map((o) => objectRow(o, null))}
+        </SidebarFold>
+      )}
+    </>
+  );
+}
+
+/** Rows under a row: one step in, on a hairline from the parent's icon. */
+function Nested({ indent, children }: { indent: boolean; children: ReactNode }) {
+  return <div className={`mt-0.5 space-y-0.5 ${indent ? 'ml-[15px] border-l border-[var(--border-subtle)] pl-1.5' : ''}`}>{children}</div>;
+}
+
+function VisionMenu({ vision, role }: { vision: Vision; role: string | undefined }) {
+  const { t } = useI18n();
+  if (role !== 'owner' && role !== 'admin') return null;
+  const label = t('{name} settings', { name: vision.name });
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <button type="button" aria-label={label} title={label}
+          className="flex size-6 items-center justify-center rounded-[5px] text-muted-foreground opacity-0 outline-none transition-opacity hover:text-foreground focus-visible:opacity-100 group-hover/srow:opacity-100 data-[state=open]:opacity-100 pointer-coarse:opacity-100">
+          <MoreHorizontal size={13} />
+        </button>
+      </DropdownMenuTrigger>
+      <MenuShell as="dropdown" align="start">
+        <DropdownMenuItem onSelect={async () => {
+          const name = (await appDialog.prompt(t('Vision name'), vision.name))?.trim();
+          if (name && name !== vision.name) updateVision(vision.id, { name }).catch((e) => void appDialog.alert(formatError(e)));
+        }}>{t('Rename')}</DropdownMenuItem>
+        {role === 'owner' && <>
+          <div className={MENU_SEPARATOR} />
+          <DropdownMenuItem onSelect={async () => {
+            if (!await appDialog.confirm(t('Delete “{name}”? This can’t be undone.', { name: vision.name }))) return;
+            deleteVision(vision.id).catch(() => void appDialog.alert(t('A Vision that still holds Portfolios can’t be deleted. Move or delete them first.')));
+          }}>{t('Delete')}</DropdownMenuItem>
+        </>}
+      </MenuShell>
+    </DropdownMenu>
+  );
+}

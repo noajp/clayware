@@ -56,7 +56,7 @@ describe('one page per nav row', () => {
     act(() => setActiveSettingsSection('workspace'));
     const view = renderPage();
     expect(shown(view.container)).toEqual(['workspace']);
-    expect(screen.getByRole('heading', { name: 'Activity space' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Space' })).toBeTruthy();
     expect(screen.getByText('Space panel')).toBeTruthy();
     expect(screen.queryByText('Member panel')).toBeNull();
   });

@@ -345,7 +345,7 @@ export function ActivitySpaceSettings() {
       </div>
 
       <SettingsIsland title={t('Danger zone')}>
-        <SettingRow label={t('Delete Activity space')} desc={t('Schedule this space to be permanently deleted')}>
+        <SettingRow label={t('Delete Space')} desc={t('Schedule this space to be permanently deleted')}>
           <Button variant="danger" onClick={handleDelete}>
             {t('Delete')}
           </Button>

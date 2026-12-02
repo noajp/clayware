@@ -1,52 +1,25 @@
 'use client';
 
-import { DomainMark } from '@/Function/shared/DomainMark';
-import { SidebarFold } from '@/Function/shared/SidebarFold';
 import { FollowSection } from '@/Frame/sidebar/FollowSection';
-import { VisionList } from '@/Frame/sidebar/VisionList';
+import { ActivityList } from '@/Frame/sidebar/ActivityList';
+import type { OpenItem } from '@/Frame/sidebar/activityTree';
 import { useStrategies } from '@/hooks/strategyData';
 import { requestElementDetail, requestObjectPage } from '@/Function/shared/element/elementDetailRequest';
 import { Button, ButtonAppearanceProvider } from '@/ui/button';
-import { Input } from '@/ui/input';
-import { FONT } from '@/shared/designTokens';
 
-import { DomainAgentSettings } from '@/ActivitySpace/execution/domain/DomainAgentSettings';
-import { SettingsModal } from '@/Function/settings/SettingsModal';
-import { SegmentedControl, SettingField } from '@/Function/settings/SettingsControls';
-import { NavStrategyIcon } from './sidebar/NavIcons';
+import { DomainSettingsModal } from '@/ActivitySpace/execution/domain/DomainSettingsModal';
+import { NavStrategyIcon, NavStrategyModeIcon } from './sidebar/NavIcons';
 import { TeamList } from './sidebar/TeamList';
 import { SustainmentList } from './sidebar/SustainmentList';
 import { railSectionOf, type RailSection } from '@/Frame/railSections';
-import { DomainNavigationRow } from './sidebar/DomainNavigationRow';
 import { useWorkspaceActions } from '@/Frame/WorkspaceActionsContext';
 
 import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { OPEN_DOMAIN_SETTINGS_EVENT } from '@/Function/shared/appNavigation';
-import type { Domain, DomainPrivacy } from '@/hooks/useSupabase';
-import { ArrowLeft, Compass, Plus, Bot, Settings, Users, FilePlus, FolderPlus, FileUp } from '@/ui/icons';
-import { updateDomain, deleteDomain, leaveDomain } from '@/hooks/useSupabase';
-import { domainHasObjectsMessage, useDomainRole, type DomainRole } from '@/hooks/domainData';
-import { countDomainObjects } from '@/hooks/useObjectArchive';
-import { ConfirmDialog } from '@/Function/shared/ConfirmDialog';
-import {
-  DndContext,
-  DragOverlay,
-  closestCenter,
-  PointerSensor,
-  useSensor,
-  useSensors,
-} from '@dnd-kit/core';
-import type { DragStartEvent, DragEndEvent } from '@dnd-kit/core';
-import {
-  SortableContext,
-  verticalListSortingStrategy,
-  useSortable,
-  arrayMove,
-} from '@dnd-kit/sortable';
-import { CSS } from '@dnd-kit/utilities';
+import type { Domain } from '@/hooks/useSupabase';
+import { ArrowLeft, Compass, Plus, FilePlus, FolderPlus, FileUp } from '@/ui/icons';
 import { ObjectIcon } from '@/Frame/icons';
-import { DomainIcon } from '@/Function/shared/conceptIcons';
-import { useDomains, reorderDomains } from '@/hooks/useSupabase';
+import { useDomains } from '@/hooks/useSupabase';
 import { useSustainmentDomains } from '@/hooks/useSustainmentDomains';
 import { getActiveDomainId, setActiveDomainId, ACTIVE_DOMAIN_CHANGE_EVENT } from '@/Function/space/domainsStore';
 
@@ -55,7 +28,6 @@ import type { RailMode } from '@/Frame/railApps';
 import { CREATE_ELEMENT_EVENT, type CreateElementDetail } from '@/Frame/QuickAddElementLauncher';
 import { useCalendarDay } from '@/ActivitySpace/calendar/calendarStore';
 import { SettingsSidebarPanel } from '@/Function/settings/SettingsSidebarPanel';
-import { TeamSettings } from '@/Function/settings/TeamSettings';
 import { createDeckHere, createFolderHere, pickDeckFile } from '@/ActivitySpace/artifacts/slides/SlidesSidebar';
 import { useSlidesReady } from '@/ActivitySpace/artifacts/slides/sync';
 import type { NavigationState } from '@/types/navigation';
@@ -68,6 +40,8 @@ interface AppSidebarProps {
   onNavigate: (nav: Partial<NavigationState>) => void;
   activeView: string;
   onViewChange: (view: string) => void;
+  /** Open a screen and what it shows in one step (one step Back). */
+  onOpen: (view: string, nav?: Partial<NavigationState>) => void;
   /** A followed item opens in a shell tab of its own; without it, it
    *  navigates the active tab in place. */
   onOpenItem?: (view: string, nav?: Partial<NavigationState>) => void;
@@ -79,7 +53,7 @@ interface AppSidebarProps {
   width: number;
   collapsed: boolean;
   overlay: boolean;
-  onCreateNew?: (type: 'domain' | 'object' | 'note') => void;
+  onCreateNew?: (type: 'object') => void;
   onSearch?: () => void;
   /** Hides the sidebar — reached by dragging its edge left past its least
    *  width (each page's title row and ⌘\\ bring it back). */
@@ -90,11 +64,10 @@ interface AppSidebarProps {
 const SIDEBAR_CLOSE_PULL = 72;
 
 
-// The sidebar lists what the ModeRail's place holds: Clay's (Inbox, the
-// Agent, your Elements and Calendar, what you follow), Strategy (the
-// Strategies), Execution (the Domain tree, whose rows carry the D/O/E
-// surfaces) or Team (the units and who is in them). A screen under none
-// of them (Settings, a tool) keeps the place last chosen.
+// The sidebar lists what the ModeRail's place holds: Activity (what this
+// person follows, then the Visions with their Portfolios and Objects) or
+// Team (the units and who is in them); a Sustainment lists its functions. A
+// screen under none of them (Settings, a tool) keeps the place last chosen.
 
 const SIDEBAR_MIN_WIDTH = 220;
 const SIDEBAR_MAX_WIDTH = 360;
@@ -108,6 +81,7 @@ export function AppSidebar({
   onNavigate,
   activeView,
   onViewChange,
+  onOpen,
   onOpenItem,
   onCloseSettings,
   collapsed,
@@ -124,25 +98,8 @@ export function AppSidebar({
   const refetchDomains = useCallback(async () => {
     await Promise.all([refetchMemberDomains(), refetchVisibleDomains()]);
   }, [refetchMemberDomains, refetchVisibleDomains]);
-  // Locally-mirrored Domain order so a drag-reorder applies instantly on drop.
-  // Without this the list would snap back to the server order for the frame
-  // between releasing and refetchDomains() resolving — a visible flicker.
-  // Kept in sync with the hook's data whenever it changes.
-  const [orderedDomains, setOrderedDomains] = useState<Domain[]>(domains);
-  // Synced while rendering rather than in an effect: the mirror and the list
-  // it mirrors then reach the screen in the same commit, instead of the list
-  // painting once with the old order and again with the new one.
-  const [syncedDomains, setSyncedDomains] = useState<Domain[]>(domains);
-  if (syncedDomains !== domains) {
-    setSyncedDomains(domains);
-    setOrderedDomains(domains);
-  }
   const [activeDomainId, setActiveDomainIdState] = useState<string>(
     () => getActiveDomainId() ?? domains[0]?.id ?? ''
-  );
-  // Each Domain has its own expanded state — opening one no longer collapses the others.
-  const [expandedDomainIds, setExpandedDomainIds] = useState<Set<string>>(
-    () => new Set(activeDomainId ? [activeDomainId] : [])
   );
   const [createMenuOpen, setCreateMenuOpen] = useState(false);
   const [createMenuPos, setCreateMenuPos] = useState({ top: 0, left: 0 });
@@ -154,11 +111,10 @@ export function AppSidebar({
   const viewSection = railSectionOf(activeView);
   // Clay and Inbox are whole screens with no sidebar, so only the places
   // that list something are remembered.
-  const listingSection = viewSection === 'strategy' || viewSection === 'execution' || viewSection === 'team' ? viewSection : null;
-  const [lastSection, setLastSection] = useState<RailSection>(listingSection ?? 'execution');
+  const listingSection = viewSection === 'activity' || viewSection === 'team' ? viewSection : null;
+  const [lastSection, setLastSection] = useState<RailSection>(listingSection ?? 'activity');
   if (listingSection && listingSection !== lastSection) setLastSection(listingSection);
   const section = listingSection ?? lastSection;
-  const [draggingDomain, setDraggingDomain] = useState<Domain | null>(null);
   const [width, setWidth] = useState<number>(() => {
     if (typeof window === 'undefined') return SIDEBAR_MIN_WIDTH;
     const saved = Number(window.localStorage.getItem(SIDEBAR_WIDTH_KEY));
@@ -178,37 +134,36 @@ export function AppSidebar({
   }, [width]);
 
   // The "+" at the top of the sidebar creates whatever the current mode is
-  // about: a Notebook, a Table, a scheduled Element, or (in the Workspace)
-  // a Strategy, Domain or Object from a small menu. Modes with nothing to
+  // about: a Notebook, a Table, a scheduled Element, or (in Activity) a
+  // Vision, Portfolio or Object from a small menu. Modes with nothing to
   // create show no "+".
   const calendarDay = useCalendarDay();
   // One row lights for the open screen: the one it was opened from. A
-  // Strategy or an Object opened from Following lights there, and the rows
-  // that reach the same screen (Strategy, the Domain's Objects) stay dark;
-  // once that screen is left, the pick is forgotten.
+  // Portfolio or an Object opened from Following lights there, and its row
+  // in the tree stays dark; once that screen is left, the pick is forgotten.
   const [followPick, setFollowPick] = useState<{ kind: 'strategy' | 'object' | 'element'; id: string } | null>(null);
   const followPickOpen = !!followPick && (followPick.kind === 'strategy'
     ? activeView === 'strategy' && navigation.strategyId === followPick.id
     : activeView === 'objects' && navigation.objectId === followPick.id);
   if (followPick && !followPickOpen) setFollowPick(null);
-  const treeView = followPickOpen ? '' : activeView;
   // Slides makes nothing until the Space's decks are loaded; the load would replace it.
   const slidesReady = useSlidesReady();
   // Team makes its units in its own list (owners only), so it has no "+";
   // a Sustainment adds its functions on its own page.
   const createLabel = activeView === 'sustainment' || section === 'team' ? undefined
-    : section === 'strategy' ? 'New Vision'
     : ({
       notebook: 'Add Notebook', tables: 'Add Table', slides: 'Create new',
       calendar: 'Add schedule', workspace: 'Create new',
     } as Partial<Record<RailMode, string>>)[railMode ?? 'workspace'];
-  // The Vision the open Strategy screen is in: the open Portfolio's, else
-  // the one navigated to.
+  // What the open screen shows, as the tree names it.
   const { data: allStrategies } = useStrategies();
-  const openVisionId = (activeView === 'strategy' && navigation.strategyId
-    ? allStrategies.find((st) => st.id === navigation.strategyId)?.vision_id : undefined) ?? navigation.visionId ?? null;
+  const openItem: OpenItem = followPickOpen ? null
+    : activeView === 'strategy' && navigation.strategyId ? { kind: 'portfolio', id: navigation.strategyId }
+    // With no Vision chosen, these screens show the Space's first.
+    : activeView === 'vision' || activeView === 'strategy' ? { kind: 'vision', id: navigation.visionId ?? null }
+    : activeView === 'objects' && navigation.objectId ? { kind: 'object', id: navigation.objectId }
+    : null;
   const openCreateMenu = () => {
-    if (section === 'strategy') { openCreate('vision'); return; }
     if (railMode === 'tables') { openCreate('table'); return; }
     if (railMode === 'notebook') { openCreate('notebook'); return; }
     if (railMode === 'calendar') {
@@ -283,7 +238,9 @@ export function AppSidebar({
     window.addEventListener('pointerup', onUp);
   };
 
-  const activeDomain = [...domains, ...guestDomains].find((d) => d.id === activeDomainId) ?? domains[0];
+  // Objects filed in one of these are the Space's, or ones the viewer was
+  // invited to from outside it.
+  const treeDomainIds = useMemo(() => new Set([...domains, ...guestDomains].map((d) => d.id)), [domains, guestDomains]);
 
   // A Domain's own page asks for its settings from its "…".
   useEffect(() => {
@@ -314,15 +271,11 @@ export function AppSidebar({
     return () => window.removeEventListener(ACTIVE_DOMAIN_CHANGE_EVENT, onActiveDomainChanged as EventListener);
   }, [onActiveDomainChanged]);
 
-  // First-time / signed-in-fresh users start on the Individual Domain
-  // (it's sorted to the top of `domains` by useDomains).
   // First-time / signed-in-fresh users start on the Individual Domain (it is
   // sorted to the top of `domains` by useDomains). The choice is made while
   // rendering so the list never paints with nothing selected.
   if (!activeDomainId && domains[0]) {
-    const first = domains[0].id;
-    setActiveDomainIdState(first);
-    setExpandedDomainIds((prev) => (prev.has(first) ? prev : new Set(prev).add(first)));
+    setActiveDomainIdState(domains[0].id);
   }
   // The choice also has to reach the shared store, which every other surface
   // reads. It cannot ride the render above: React throws away a render that
@@ -334,55 +287,13 @@ export function AppSidebar({
     if (activeDomainId && getActiveDomainId() !== activeDomainId) setActiveDomainId(activeDomainId);
   }, [activeDomainId]);
 
-  // When the active Domain changes (e.g. via DomainsView or another tab),
-  // expand it additively — never collapse the rows the user already opened.
-  const [expandedFor, setExpandedFor] = useState(activeDomainId);
-  if (activeDomainId && expandedFor !== activeDomainId) {
-    setExpandedFor(activeDomainId);
-    setExpandedDomainIds((prev) => (prev.has(activeDomainId) ? prev : new Set(prev).add(activeDomainId)));
-  }
-
-  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 4 } }));
-
-  const handleDragStart = (event: DragStartEvent) => {
-    const data = event.active.data.current as { type?: string } | undefined;
-    if (data?.type === 'domain') {
-      setDraggingDomain(orderedDomains.find((d) => d.id === event.active.id) ?? null);
-      return;
-    }
-  };
-  const handleDragEnd = async (event: DragEndEvent) => {
-    const { active, over } = event;
-    // ── Domain reorder branch ──
-    if ((active.data.current as { type?: string } | undefined)?.type === 'domain') {
-      setDraggingDomain(null);
-      if (over && active.id !== over.id) {
-        const oldIndex = orderedDomains.findIndex((d) => d.id === active.id);
-        const newIndex = orderedDomains.findIndex((d) => d.id === over.id);
-        if (oldIndex !== -1 && newIndex !== -1) {
-          const reordered = arrayMove(orderedDomains, oldIndex, newIndex);
-          setOrderedDomains(reordered); // optimistic — instant, no flicker
-          try {
-            await reorderDomains(reordered.map((d, i) => ({ id: d.id, order_index: i })));
-            void refetchDomains();
-          } catch (err) {
-            console.error('Failed to reorder domains:', err);
-            void refetchDomains(); // roll back to server order on failure
-          }
-        }
-      }
-      return;
-    }
-
-  };
-
   // The section heading's buttons: Discover, and the "+" that creates what
   // the open screen is about.
   const sectionActions = (
     <>
       {onSearch && (
         <Button variant="ghost" size="icon-xs" type="button" onClick={onSearch}
-          title={t('Discover Domains and Objects')} aria-label={t('Discover')}
+          title={t('Discover')} aria-label={t('Discover')}
           className="text-muted-foreground hover:text-foreground">
           <Compass size={13} />
         </Button>
@@ -391,7 +302,7 @@ export function AppSidebar({
         <Button variant="ghost" size="icon-xs" className="text-muted-foreground hover:text-foreground"
           ref={createBtnRef}
           type="button"
-          aria-haspopup={section === 'strategy' || railMode === 'tables' || railMode === 'notebook' || railMode === 'calendar' ? undefined : 'menu'}
+          aria-haspopup={railMode === 'tables' || railMode === 'notebook' || railMode === 'calendar' ? undefined : 'menu'}
           aria-expanded={createMenuOpen || undefined}
           onClick={openCreateMenu}
           title={t(createLabel)}
@@ -404,13 +315,7 @@ export function AppSidebar({
   );
 
   return (
-    <DndContext
-      sensors={sensors}
-      collisionDetection={closestCenter}
-      onDragStart={handleDragStart}
-      onDragEnd={handleDragEnd}
-      onDragCancel={() => setDraggingDomain(null)}
-    >
+    <>
       <div
         ref={sidebarRef}
         style={{
@@ -450,83 +355,36 @@ export function AppSidebar({
               onOpen={(nav) => { onNavigate(nav); onViewChange('team'); }} />
           )}
 
-          {activeView !== 'sustainment' && section === 'strategy' && <>
-          <VisionList activeView={treeView} visionId={openVisionId} actions={sectionActions}
-            onOpenVision={(id) => { onNavigate({ visionId: id, strategyId: null }); onViewChange('vision'); }}
-            onOpenPortfolios={(id) => { onNavigate({ visionId: id, strategyId: null }); onViewChange('strategy'); }}
-            onCreate={() => openCreate('vision')} />
-          </>}
-
-          {activeView !== 'sustainment' && section === 'execution' && <>
-          {/* Execution: what this person starred, then the Domains. */}
+          {activeView !== 'sustainment' && section === 'activity' && <>
+          {/* Activity: what this person starred, then the Visions with their
+              Portfolios and Objects. */}
           <FollowSection kinds={['vision', 'strategy', 'domain', 'object', 'element']}
             activeId={followPickOpen ? followPick!.id : null} onOpen={(f) => {
-            // A Vision and a Domain have their own rows below; those light.
-            if (f.kind === 'vision') { onNavigate({ visionId: f.id, strategyId: null }); onViewChange('vision'); return; }
+            // A Vision has its own row below; that one lights.
+            if (f.kind === 'vision') { onOpen('vision', { visionId: f.id, strategyId: null }); return; }
             if (f.kind === 'domain') {
-              setActiveDomainId(f.id); onNavigate({ objectId: null, landOnTab: 'overview' }); onViewChange('domain-overview'); return;
+              setActiveDomainId(f.id); onOpen('domain-overview', { objectId: null, landOnTab: 'overview' }); return;
             }
             if (f.kind !== 'element') setFollowPick({ kind: f.kind, id: f.id });
             if (f.kind === 'strategy') {
-              onNavigate({ strategyId: f.id, visionId: allStrategies.find((st) => st.id === f.id)?.vision_id ?? null });
-              onViewChange('strategy'); return;
+              onOpen('strategy', { strategyId: f.id, visionId: allStrategies.find((st) => st.id === f.id)?.vision_id ?? null });
+              return;
             }
             if (f.domainId) setActiveDomainId(f.domainId);
             if (f.kind === 'element') requestElementDetail(f.id); else requestObjectPage();
             const nav = { objectId: f.objectId, objectDomainId: f.domainId ?? undefined };
             if (onOpenItem) onOpenItem('objects', nav);
-            else { onNavigate(nav); onViewChange('objects'); }
+            else onOpen('objects', nav);
           }} />
-          <SidebarFold id="execution-domains" label={t('Your Execution')} actions={sectionActions}>
-
-          {/* All domains — the name opens the overview; the chevron expands the tree.
-              Opening one does NOT collapse the others (multiple expanded at a time).
-              The fixed "Individual Domain" is sorted to the top by useDomains and gets a
-              fixed person icon + "Individual Domain" label so it reads as locked / non-editable. */}
-          <SortableContext items={orderedDomains.map((d) => d.id)} strategy={verticalListSortingStrategy}>
-              {orderedDomains.map((d) => (
-                <SortableDomainRow
-                  key={d.id}
-                  domain={d}
-                  isActive={d.id === activeDomain?.id}
-                  expanded={expandedDomainIds.has(d.id)}
-                  activeView={treeView}
-                  onOpen={() => {
-                    setActiveDomainId(d.id);
-                    onNavigate({ objectId: null, landOnTab: 'overview' });
-                    onViewChange('domain-overview');
-                  }}
-                  onToggle={() => setExpandedDomainIds(prev => {
-                    const next = new Set(prev);
-                    if (next.has(d.id)) next.delete(d.id); else next.add(d.id);
-                    return next;
-                  })}
-                  onOpenSettings={() => setSettingsDomain(d)}
-                  onSelectExecItem={(viewId) => {
-                    if (d.id !== activeDomain?.id) setActiveDomainId(d.id);
-                    onNavigate({ objectId: null, ...(viewId === 'objects' ? { landOnTab: 'elements' as const } : {}) });
-                    onViewChange(viewId);
-                  }}
-                />
-              ))}
-            </SortableContext>
-
-          {/* Guest Domains — ones you were invited to individually (a domain
-              member but NOT a member of their ActivitySpace). Listed inline with
-              the active Space's Domains; a Domain invite never exposes the rest
-              of a Space. */}
-          {guestDomains.map(d => <DomainNavigationRow key={d.id} name={d.name} mark={<DomainMark domain={d} size={16} />}
-            active={d.id === activeDomain?.id} expanded={expandedDomainIds.has(d.id)} activeView={treeView}
-            onOpen={() => { setActiveDomainId(d.id); onNavigate({ objectId: null, landOnTab: 'overview' }); onViewChange('domain-overview'); }}
-            onToggle={() => setExpandedDomainIds(prev => {
-              const next = new Set(prev);
-              if (next.has(d.id)) next.delete(d.id); else next.add(d.id);
-              return next;
-            })}
-            onSelect={view => { setActiveDomainId(d.id); onNavigate({ objectId: null, ...(view === 'objects' ? { landOnTab: 'elements' as const } : {}) }); onViewChange(view); }}
-            onSettings={() => setSettingsDomain(d)}
-          />)}
-          </SidebarFold>
+          <ActivityList open={openItem} domainIds={treeDomainIds} actions={sectionActions}
+            onOpenVision={(id) => { setFollowPick(null); onOpen('vision', { visionId: id, strategyId: null }); }}
+            onOpenPortfolio={(id, visionId) => { setFollowPick(null); onOpen('strategy', { strategyId: id, visionId }); }}
+            onOpenObject={(id, domainId) => {
+              setFollowPick(null);
+              requestObjectPage();
+              onOpen('objects', { objectId: id, objectDomainId: domainId ?? undefined });
+            }}
+            onCreateVision={() => openCreate('vision')} />
           </>}
 
           </>
@@ -544,9 +402,7 @@ export function AppSidebar({
         )}
       </div>
 
-      {/* Create menu popup — context-aware. Note mode lists File / Folder
-          (driven through useNotes here); everything else keeps
-          the original Domain / Object / Note menu. */}
+      {/* Create menu popup — context-aware. */}
       {createMenuOpen && (
         <>
           <div className="fixed inset-0 z-40" aria-hidden="true" onClick={() => setCreateMenuOpen(false)} />
@@ -585,25 +441,23 @@ export function AppSidebar({
               </>
             ) : (
               <>
-                {/* A Strategy at the top; the page opens its create card once
-                    mounted. */}
+                {/* The Portfolio screen opens its create card once mounted. */}
+                <CreateMenuItem
+                  icon={<NavStrategyModeIcon size={16} />}
+                  label={t('Vision')}
+                  desc={t('What the Space aims to become')}
+                  onClick={() => { setCreateMenuOpen(false); openCreate('vision'); }}
+                />
                 <CreateMenuItem
                   icon={<NavStrategyIcon size={16} />}
-                  label={t('Strategy')}
-                  desc={t('What this Space aims for, and how it wins')}
-                  onClick={() => { setCreateMenuOpen(false); onNavigate({ strategyId: null, strategyCreate: true }); onViewChange('strategy'); }}
-                />
-                <div className="my-1 h-px bg-border" />
-                <CreateMenuItem
-                  icon={<DomainIcon size={16} />}
-                  label={t('Domain')}
-                  desc={t('Top-level container')}
-                  onClick={() => { setCreateMenuOpen(false); onCreateNew?.('domain'); }}
+                  label={t('Portfolio')}
+                  desc={t('A way to get there')}
+                  onClick={() => { setCreateMenuOpen(false); onOpen('strategy', { strategyId: null, strategyCreate: true }); }}
                 />
                 <CreateMenuItem
                   icon={<ObjectIcon size={14} />}
                   label={t('Object')}
-                  desc={t('Mid-level structural unit')}
+                  desc={t('Holds the Elements of one piece of work')}
                   onClick={() => { setCreateMenuOpen(false); onCreateNew?.('object'); }}
                 />
               </>
@@ -627,296 +481,9 @@ export function AppSidebar({
         />
       )}
 
-      <DragOverlay dropAnimation={null}>
-        {draggingDomain && (
-          <div className="flex items-center gap-2.5 h-8 px-2.5 bg-sidebar-accent rounded-md shadow-xl shadow-black/30 scale-[1.03] cursor-grabbing">
-            <DomainMark domain={draggingDomain} size={16} />
-            <span className="text-[12px] font-semibold text-foreground">{draggingDomain.name}</span>
-          </div>
-        )}
-      </DragOverlay>
-    </DndContext>
+    </>
   );
 }
-
-// A draggable Domain row in the Workspace's Domains section. Whole row is the drag
-// handle (PointerSensor's 4px activation distance keeps a plain click as a
-// click). Reordering is persisted on drag end by the parent's handleDragEnd.
-function SortableDomainRow({
-  domain: d,
-  isActive,
-  expanded,
-  activeView,
-  onOpen,
-  onToggle,
-  onOpenSettings,
-  onSelectExecItem,
-}: {
-  domain: Domain;
-  isActive: boolean;
-  expanded: boolean;
-  activeView: string;
-  onOpen: () => void;
-  onToggle: () => void;
-  onOpenSettings: () => void;
-  onSelectExecItem: (viewId: string) => void;
-}) {
-  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
-    id: d.id,
-    data: { type: 'domain' },
-    // Snappier-but-smooth slide as neighbours shift out of the way.
-    transition: { duration: 180, easing: 'cubic-bezier(0.25, 1, 0.5, 1)' },
-  });
-  const style = {
-    transform: CSS.Transform.toString(transform),
-    transition,
-    // The lifted copy lives in the DragOverlay; collapse the source to a clean
-    // gap so neighbours have a clear slot to slide into.
-    opacity: isDragging ? 0 : 1,
-  };
-
-  return (
-    <div
-      ref={setNodeRef}
-      style={style}
-      className="group/domain relative"
-    >
-      <DomainNavigationRow name={d.name} mark={<DomainMark domain={d} size={16} />}
-        active={isActive} expanded={expanded} activeView={activeView}
-        onOpen={onOpen} onToggle={onToggle} onSelect={onSelectExecItem} onSettings={onOpenSettings}
-        dragProps={{ ...attributes, ...listeners }} />
-    </div>
-  );
-}
-
-function DomainSettingsModal({
-  domain,
-  onClose,
-  onUpdated,
-  onDeleted,
-}: {
-  domain: Domain;
-  onClose: () => void;
-  onUpdated: (domain: Domain) => void;
-  /** The Domain is gone for this viewer — deleted, or they left it. */
-  onDeleted: () => void;
-}) {
-  const { t } = useI18n();
-  const [tab, setTab] = useState<'general' | 'members' | 'agent'>('general');
-  // The viewer's own seat, read once for every tab. It answers the same
-  // question RLS answers on write: owner/admin may change the Domain, only
-  // an owner may delete it, and anyone else is a guest who can only leave.
-  const role = useDomainRole(domain.id).data ?? null;
-  const canEdit = role === 'owner' || role === 'admin';
-
-  return (
-    <SettingsModal
-      mark={<DomainMark domain={domain} size={24} />}
-      title={domain.name}
-      subtitle={t('Domain settings')}
-      onClose={onClose}
-      sections={[
-        { id: 'general', icon: <Settings size={15} />, title: t('General'), description: t(canEdit ? 'Name and privacy' : 'Name and membership') },
-        { id: 'members', icon: <Users size={15} />, title: t('Members'), description: t('Manage team members') },
-        { id: 'agent', icon: <Bot size={15} />, title: t('AI agent'), description: t('Execution settings') },
-      ]}
-      active={tab}
-      onSelect={(id) => setTab(id as 'general' | 'members' | 'agent')}
-    >
-      {tab === 'general' ? (
-        <DomainGeneralSettings domain={domain} role={role} onUpdated={onUpdated} onDeleted={onDeleted} />
-      ) : tab === 'agent' ? (
-        <DomainAgentSettings key={domain.id} domain={domain} canEdit={canEdit} />
-      ) : (
-        <TeamSettings domainId={domain.id} />
-      )}
-    </SettingsModal>
-  );
-}
-
-function DomainGeneralSettings({
-  domain,
-  role,
-  onUpdated,
-  onDeleted,
-}: {
-  domain: Domain;
-  role: DomainRole | null;
-  onUpdated: (domain: Domain) => void;
-  onDeleted: () => void;
-}) {
-  const { t } = useI18n();
-  const isOwner = role === 'owner';
-  const canEdit = isOwner || role === 'admin';
-  const [name, setName] = useState(domain.name);
-  const [identifier, setIdentifier] = useState(domain.identifier ?? '');
-  const [privacy, setPrivacy] = useState<DomainPrivacy>(domain.privacy ?? 'workspace');
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  // Keyed on domain.id, not the domain object itself: onUpdated hands a new
-  // `domain` object back down as this same prop after every save, and
-  // resyncing on object identity would discard edits still in the fields.
-  const [seededFor, setSeededFor] = useState(domain.id);
-  if (seededFor !== domain.id) {
-    setSeededFor(domain.id);
-    setName(domain.name);
-    setIdentifier(domain.identifier ?? '');
-    setPrivacy(domain.privacy ?? 'workspace');
-  }
-
-  const canSave =
-    name.trim() !== domain.name ||
-    identifier.trim() !== (domain.identifier ?? '') ||
-    privacy !== (domain.privacy ?? 'workspace');
-
-  // Delete is offered to owners only, Leave to everyone else with a seat —
-  // the same gates RLS applies, so nobody sees a button the database would
-  // refuse.
-  const [confirming, setConfirming] = useState<'delete' | 'leave' | null>(null);
-  const [busy, setBusy] = useState(false);
-
-  // A Domain that still has Objects (archived ones included) cannot be
-  // deleted; say how many before asking to confirm. The database refuses it
-  // too (domains_delete_guard), with the same message from deleteDomain.
-  const askDelete = async () => {
-    if (busy) return;
-    setBusy(true);
-    setError(null);
-    try {
-      const remaining = await countDomainObjects(domain.id);
-      if (remaining > 0) setError(domainHasObjectsMessage(remaining));
-      else setConfirming('delete');
-    } catch (e) {
-      setError(e instanceof Error ? e.message : t('The Domain could not be deleted. Try again.'));
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const runConfirmed = async () => {
-    if (busy || !confirming) return;
-    setBusy(true);
-    setError(null);
-    try {
-      if (confirming === 'delete') await deleteDomain(domain.id);
-      else await leaveDomain(domain.id);
-      onDeleted();
-    } catch (e) {
-      setError(e instanceof Error ? e.message : t(confirming === 'delete' ? 'The Domain could not be deleted. Try again.' : 'Could not leave the Domain. Try again.'));
-      setBusy(false);
-      setConfirming(null);
-    }
-  };
-
-  const handleSave = async () => {
-    if (!canSave || saving) return;
-    setSaving(true);
-    setError(null);
-    try {
-      const updated = await updateDomain(domain.id, {
-        name: name.trim() || domain.name,
-        identifier: identifier.trim() || null,
-        privacy,
-      });
-      onUpdated(updated);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : t('Could not update the Domain. Try again.'));
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  return (
-    <div className="max-w-xl">
-      <div className="mb-5">
-        <h3 className={`${FONT.lg} text-foreground`}>{t('General')}</h3>
-        <p className="mt-1 text-[12px] text-muted-foreground">
-          {t(canEdit
-            ? 'Configure this Domain’s name, identifier, and access mode.'
-            : 'You were invited to this Domain. Only its owner or admin can change these settings.')}
-        </p>
-      </div>
-
-      <fieldset disabled={!canEdit} className="space-y-5">
-        <SettingField flush label={t('Name')} htmlFor="domain-settings-name">
-          <Input id="domain-settings-name" value={name} onChange={(e) => setName(e.target.value)} />
-        </SettingField>
-
-        <SettingField flush label={t('Identifier')} htmlFor="domain-settings-identifier">
-          <Input id="domain-settings-identifier" value={identifier} onChange={(e) => setIdentifier(e.target.value)} placeholder={t('e.g. MKT')} />
-        </SettingField>
-
-        <SettingField flush label={t('Privacy')}>
-          <SegmentedControl
-            label={t('Privacy')}
-            value={privacy === 'workspace' ? 'Workspace' : 'Private'}
-            options={['Workspace', 'Private']}
-            onChange={(label) => setPrivacy(label === 'Workspace' ? 'workspace' : 'private')}
-          />
-        </SettingField>
-
-        {error && (
-          <p role="alert" className="text-[12px] text-[var(--status-danger)]">{error}</p>
-        )}
-
-        {canEdit && (
-          <div className="flex justify-end">
-            <Button variant="primary" onClick={handleSave} disabled={!canSave || saving}>
-              {t(saving ? 'Saving…' : 'Save changes')}
-            </Button>
-          </div>
-        )}
-      </fieldset>
-
-      {/* Outside the fieldset: a guest's one available action must stay enabled. */}
-      {isOwner ? (
-        <div className="mt-8 flex items-center justify-between gap-4">
-          <div className="min-w-0">
-            <div className="text-[12px] font-semibold text-foreground">{t('Delete Domain')}</div>
-            <p className="mt-0.5 text-[12px] text-muted-foreground">
-              {t('Permanently delete this Domain for every member. Move or delete its Objects first.')}
-            </p>
-          </div>
-          <Button variant="danger" className="shrink-0" onClick={() => { void askDelete(); }} disabled={busy}>
-            {t('Delete')}
-          </Button>
-        </div>
-      ) : role ? (
-        <div className="mt-8 flex items-center justify-between gap-4">
-          <div className="min-w-0">
-            <div className="text-[12px] font-semibold text-foreground">{t('Leave Domain')}</div>
-            <p className="mt-0.5 text-[12px] text-muted-foreground">
-              {t('Remove yourself. The Domain and your past work stay as they are.')}
-            </p>
-          </div>
-          <Button variant="danger" className="shrink-0" onClick={() => setConfirming('leave')} disabled={busy}>
-            {t('Leave Domain')}
-          </Button>
-        </div>
-      ) : null}
-
-      <ConfirmDialog
-        open={confirming === 'delete'}
-        title={t('Delete “{name}”?', { name: domain.name })}
-        description={t('Its members, Phases, and templates are deleted. Tables stay but are no longer in any Domain. This can’t be undone.')}
-        busy={busy}
-        onConfirm={() => { void runConfirmed(); }}
-        onCancel={() => setConfirming(null)}
-      />
-      <ConfirmDialog
-        open={confirming === 'leave'}
-        title={t('Leave “{name}”?', { name: domain.name })}
-        description={t('You lose access to this Domain until someone invites you again.')}
-        confirmLabel={t('Leave Domain')}
-        busy={busy}
-        onConfirm={() => { void runConfirmed(); }}
-        onCancel={() => setConfirming(null)}
-      />
-    </div>
-  );
-}
-
 
 function CreateMenuItem({ icon, label, desc, onClick, disabled = false }: {
   icon: React.ReactNode; label: string; desc: string; onClick: () => void; disabled?: boolean;

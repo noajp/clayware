@@ -18,7 +18,7 @@ const SHARED_MESSAGES: Record<string, Row> = {
   'No emoji match.': ['一致する絵文字はありません。', '일치하는 이모지가 없습니다.', 'Aucun émoji ne correspond.', 'Ningún emoji coincide.'],
   'Frequently used': ['よく使う絵文字', '자주 사용', 'Fréquents', 'Usados con frecuencia'],
   'Change icon': ['アイコンを変更', '아이콘 변경', 'Changer l’icône', 'Cambiar icono'],
-  // Settings > Activity space > Names
+  // Settings > Space > Names
   'Names': ['名前', '이름', 'Noms', 'Nombres'],
   'The words this Space uses for the three things its work is made of. Every label and sentence uses them; your data and what Clay reads keep the built-in names.': ['この Space で、仕事を組み立てる 3 つのものを何と呼ぶかを決めます。すべての表示と文章がこの名前になります。データと Clay が読む内容は組み込みの名前のままです。', '이 Space에서 일을 이루는 세 가지를 무엇이라고 부를지 정합니다. 모든 표시와 문장이 이 이름을 씁니다. 데이터와 Clay가 읽는 내용은 기본 이름을 유지합니다.', 'Les mots que cet espace emploie pour les trois éléments qui composent son travail. Chaque libellé et chaque phrase les utilisent ; vos données et ce que lit Clay gardent les noms intégrés.', 'Las palabras que este Space usa para las tres piezas de su trabajo. Cada etiqueta y frase las usa; tus datos y lo que lee Clay mantienen los nombres integrados.'],
   'Singular': ['単数', '단수', 'Singulier', 'Singular'],
@@ -318,7 +318,7 @@ const SHARED_MESSAGES: Record<string, Row> = {
   'Text': ['テキスト', '텍스트', 'Texte', 'Texto'],
   'Title': ['役職', '직함', 'Fonction', 'Cargo'],
   'Unassigned': ['未割り当て', '미배정', 'Non attribué', 'Sin asignar'],
-  'Activity': ['アクティビティ', '활동', 'Activité', 'Actividad'],
+  'Recently finished': ['最近終わったもの', '최근 완료', 'Terminé récemment', 'Terminado recientemente'],
   'Adding…': ['追加中…', '추가 중…', 'Ajout…', 'Añadiendo…'],
   'At risk': ['リスクあり', '위험', 'À risque', 'En riesgo'],
   'Closed': ['終了', '종료', 'Clôturée', 'Cerrado'],
