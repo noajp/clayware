@@ -11,8 +11,8 @@
 #
 # It starts a temporary server of its own (initdb; PostgreSQL 14 or later)
 # that listens on a socket in a temporary folder and nothing else, and
-# removes it at the end. With TEST_PGHOST it uses that server instead, only at localhost and only when it holds no
-# database but the ones made here.
+# removes it at the end. With TEST_PGHOST it uses that server instead, only at
+# localhost and only when it holds no database but the ones made here.
 #
 # A suite is supabase/tests/<name>.sql with the lines
 #   -- from: <14-digit version of the first migration it is about>
@@ -28,6 +28,7 @@
 #      to before
 #   5. the rest of the migrations
 #   6. <name>.sql: what holds from then on
+#   7. <name>.sessions.sh, if any: what two sessions at once leave (`together`)
 # A file that finds something otherwise raises.
 # empty_database applies the migrations after the baseline to a database
 # without the product's tables, as a preview branch replays them. The three
@@ -115,6 +116,42 @@ apply() { # database, from version (inclusive), to version (exclusive; "<version
   done
 }
 
+# Two sessions at once: the first writes and holds its transaction open until
+# the second waits for it, then commits. Both must succeed, and the second must
+# have waited.
+together() { # database, the first session's SQL, the second's
+  local pid status=0
+  run "$1" <<SQL &
+begin;
+$2;
+select pg_advisory_xact_lock(20270219);
+do \$\$
+begin
+  for i in 1..400 loop
+    exit when exists (select 1 from pg_locks l where not l.granted and pg_backend_pid() = any (pg_blocking_pids(l.pid)));
+    if i = 400 then raise exception 'the second session did not wait for the first'; end if;
+    perform pg_sleep(0.05);
+  end loop;
+end \$\$;
+commit;
+SQL
+  pid=$!
+  run "$1" <<SQL || status=1
+do \$\$
+begin
+  for i in 1..400 loop
+    exit when exists (select 1 from pg_locks where locktype = 'advisory' and objid = 20270219 and granted
+                       and database = (select oid from pg_database where datname = current_database()));
+    if i = 400 then raise exception 'the first session did not write'; end if;
+    perform pg_sleep(0.05);
+  end loop;
+end \$\$;
+$3;
+SQL
+  wait "$pid" || status=1
+  return $status
+}
+
 failed=()
 passed=0
 check() { # name, command...
@@ -139,7 +176,8 @@ suite() {
   apply "$db" "$to" "$to." || return 1
   if [ -f "$here/$name.after.sql" ]; then run "$db" -f "$here/$name.after.sql" || return 1; fi
   apply "$db" "$to." 99999999999999 || return 1
-  run "$db" -f "$here/$name.sql"
+  run "$db" -f "$here/$name.sql" || return 1
+  if [ -f "$here/$name.sessions.sh" ]; then . "$here/$name.sessions.sh" || return 1; fi
 }
 empty_database() {
   fresh clayware_test_empty clayware_test_platform && apply clayware_test_empty 00000000000000 99999999999999

@@ -45,14 +45,15 @@ begin
     returns trigger language plpgsql security definer set search_path = '' as $f$
     begin
       if new.domain_id is not null then
-        -- Joined to the Space: while one is deleted, the Domain can still
-        -- name it. Locked, so a Domain that moves meanwhile waits for this
-        -- row and carries it too.
+        -- The Domain is locked first and read in a statement of its own: a
+        -- Domain that moves meanwhile is waited for and then read as it
+        -- moved, or waits for this row and carries it too. Joined to the
+        -- Space: while one is deleted, the Domain can still name it.
+        perform 1 from public.domains d where d.id = new.domain_id for share;
         select s.id into new.activity_space_id
           from public.domains d
           join public.activity_spaces s on s.id = d.activity_space_id
-         where d.id = new.domain_id
-           for share of d;
+         where d.id = new.domain_id;
         if not found then
           new.activity_space_id := null;
         end if;
