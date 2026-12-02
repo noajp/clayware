@@ -5,7 +5,7 @@ import { useWorkspaceActions } from '@/Frame/WorkspaceActionsContext';
 import type React from 'react';
 import { useEffect, useState, useRef } from 'react';
 import { ArrowLeft, ArrowRight, FileText, Inbox, ListTodo, Plus, Settings } from '@/ui/icons';
-import { DomainIcon, ObjectIcon, ElementIcon, FilesIcon } from '@/Function/shared/conceptIcons';
+import { ObjectIcon, ElementIcon, FilesIcon } from '@/Function/shared/conceptIcons';
 import { NavStrategyIcon, NavStrategyModeIcon } from '@/Frame/sidebar/NavIcons';
 import { MODE_META, TOOL_MODES } from '@/Frame/railApps';
 import {
@@ -70,7 +70,6 @@ const NAV_COMMANDS: NavCommand[] = [
   { id: 'portfolios',   label: 'Portfolios',         icon: NavStrategyIcon, view: 'strategy', nav: { strategyId: null } },
   { id: 'objects',     label: 'Objects',            icon: ObjectIcon, view: 'objects' },
   { id: 'domain-elements',      label: 'Elements',   icon: ListTodo, view: 'domain-elements' },
-  { id: 'domains',      label: 'Domains',            icon: DomainIcon, view: 'domains' },
   ...TOOL_MODES.map(mode => ({
     id: mode, label: `Open ${MODE_META[mode].label}`, icon: MODE_META[mode].icon, view: MODE_META[mode].defaultView,
   })),

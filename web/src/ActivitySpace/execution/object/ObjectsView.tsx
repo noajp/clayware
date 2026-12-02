@@ -7,16 +7,17 @@ import { useWorkspaceActions } from '@/Frame/WorkspaceActionsContext';
 
 import React, { useEffect, useState } from 'react';
 import type { ClaywareObjectWithChildren, ElementWithDetails, ExplorerData, Worker } from '@/hooks/useSupabase';
-import { updateObject, addDomainObjectType, fetchAllWorkers, useDomains } from '@/hooks/useSupabase';
+import { updateObject, fetchAllWorkers } from '@/hooks/useSupabase';
+import { useSpaceTypes } from '@/hooks/useSpaceTypes';
+import { useVisibleDomains } from '@/hooks/useVisibleDomains';
 import { applyObjectFilter, orderObjects, DEFAULT_STATE, type ListControlsState } from '@/Function/shared/listControls';
-import { getActiveDomainId, CREATE_DOMAIN_EVENT } from '@/Function/space/domainsStore';
 import { hydrateLabelColors } from '@/Function/shared/labelColor';
 import { EmptyState } from '@/Function/shared/EmptyState';
 import { ListTable } from '@/Function/shared/listTable/ListTable';
 import type { ListSection } from '@/Function/shared/listTable/shared';
 import { ArchivedObjectsSection } from '@/ActivitySpace/execution/object/ArchivedObjects';
 
-// Objects are a flat list within the Domain.
+// Objects are a flat list of the Space's.
 
 function findObjectById(objects: ClaywareObjectWithChildren[], objectId: string): ClaywareObjectWithChildren | null {
   return objects.find(o => o.id === objectId) ?? null;
@@ -55,28 +56,18 @@ export function ObjListView({
 }) {
   const explorerData = useExplorerData();
   const objects = explorerData.objects;
-  const domainId = getActiveDomainId();
-  const { data: domains, guestDomains, loading: domainsLoading } = useDomains();
-  // An Object needs a Domain to live in, so a Space without one asks for that first.
-  const noDomains = !domainsLoading && domains.length === 0 && guestDomains.length === 0;
-  // Object (Project-level) Type catalog — its OWN list, never the Element
-  // Element-level one, so it cannot show up as an Object Type.
-  const objectTypes = React.useMemo<string[]>(
-    () => (domainId ? domains.find((d) => d.id === domainId)?.object_types ?? [] : []),
-    [domains, domainId],
-  );
-  // Assignable Workers for the Lead column picker (resolves lead_id → name +
-  // the dropdown options). Fetched once per Domain.
+  const { domains } = useVisibleDomains();
+  const domainIds = React.useMemo(() => domains.map((d) => d.id), [domains]);
+  // The Object's own Type catalogue, never the Element's.
+  const { objectTypes, addObjectType } = useSpaceTypes();
+  // Workers the Lead column offers (resolves lead_id → name, and its options).
   const [leadWorkers, setLeadWorkers] = useState<Worker[]>([]);
   useEffect(() => {
-    fetchAllWorkers(domainId).then(setLeadWorkers).catch((e) => console.error('Failed to load workers', e));
-  }, [domainId]);
-  // Feed the Domain's Label colour catalogue into the shared store so chips
-  // render the picked colours.
-  const activeDomain = domainId ? domains.find((d) => d.id === domainId) : undefined;
+    fetchAllWorkers(null).then(setLeadWorkers).catch((e) => console.error('Failed to load workers', e));
+  }, []);
   useEffect(() => {
-    if (activeDomain) hydrateLabelColors(activeDomain.id, activeDomain.label_colors);
-  }, [activeDomain]);
+    for (const d of domains) hydrateLabelColors(d.id, d.label_colors);
+  }, [domains]);
   const effectiveControls = controls ?? DEFAULT_STATE;
   if (objects.length === 0) {
     // h-full (not flex-1) so the pane fills the full height even though the
@@ -85,9 +76,9 @@ export function ObjListView({
     return (
       <div className="h-full flex flex-col overflow-hidden">
         <div className="flex-1 min-h-0">
-          {noDomains ? <NoDomainEmptyState /> : <ObjectsEmptyState />}
+          <ObjectsEmptyState />
         </div>
-        <ArchivedObjectsSection domainId={domainId} onOpen={onSelect} />
+        <ArchivedObjectsSection domainIds={domainIds} onOpen={onSelect} />
       </div>
     );
   }
@@ -114,10 +105,10 @@ export function ObjListView({
           hideSectionHeaders
           colStorageKey="domain"
           elementTypes={objectTypes}
-          onAddType={domainId ? async (name) => {
-            try { await addDomainObjectType(domainId, name); await onRefresh?.(); }
+          onAddType={async (name) => {
+            try { await addObjectType(name); await onRefresh?.(); }
             catch (e) { console.error('Failed to add type:', e); }
-          } : undefined}
+          }}
           onObjectUpdate={async (objectId, updates) => {
             try {
               await updateObject(objectId, updates);
@@ -128,7 +119,7 @@ export function ObjListView({
           }}
           objectWorkers={leadWorkers}
         />
-        <ArchivedObjectsSection domainId={domainId} onOpen={onSelect} />
+        <ArchivedObjectsSection domainIds={domainIds} onOpen={onSelect} />
       </div>
 
     </div>
@@ -140,22 +131,10 @@ function ObjectsEmptyState() {
   return (
     <EmptyState
       art="objects"
-      title="Add Objects to this Domain"
-      description="Objects are mid-level structural units — projects, departments, or any container you want to organise."
+      title="Create your first Object"
+      description="An Object holds the Elements of one piece of work, close to a project."
       cta="Create Object"
       onCta={() => openCreate('object')}
-    />
-  );
-}
-
-function NoDomainEmptyState() {
-  return (
-    <EmptyState
-      art="domain"
-      title="Create your first Domain"
-      description="A Domain is where work happens — a company, a department, or a project portfolio. Objects and Elements live inside it."
-      cta="Create Domain"
-      onCta={() => { window.dispatchEvent(new CustomEvent(CREATE_DOMAIN_EVENT)); }}
     />
   );
 }

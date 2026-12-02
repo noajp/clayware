@@ -5,7 +5,8 @@ import { applyOptimisticExplorerPatch } from '@/Function/sync/explorerCache';
 import { reorderObjectsInExplorer } from '@/Function/sync/explorerPatch';
 import { translate } from '@/Function/i18n/I18nProvider';
 import { throwOnFailedWrites } from './writeResults';
-import { supabase } from '@/lib/supabase';
+import { getCurrentUserId, supabase } from '@/lib/supabase';
+import { getActiveSpaceId } from '@/Function/space/activeSpaceStore';
 import { getQueryClient } from '@/lib/queryClient';
 import { appDialog } from '@/Function/shared/appDialogStore';
 import type { ClaywareObject, ObjectTab, ObjectTabInsert } from '@/types/database';
@@ -61,6 +62,20 @@ async function suggestPrefixForDomains(name: string, domainIds: string[]): Promi
   return suggestObjectPrefix(name, taken);
 }
 
+/** Where the database files a new Object of the open Space: the first place
+ *  there the viewer can see, made when the Space has none yet. */
+async function spaceHomeDomain(): Promise<string> {
+  const spaceId = getActiveSpaceId();
+  if (!spaceId) throw new Error(translate(DOMAIN_REQUIRED));
+  const { data, error } = await supabase.from('domains').select('id').eq('activity_space_id', spaceId)
+    .order('order_index', { ascending: true, nullsFirst: false }).order('created_at').limit(1);
+  if (error) throw error;
+  if (data?.[0]) return data[0].id;
+  const { createDomain } = await import('./domainData');
+  const made = await createDomain({ name: 'Home', privacy: 'workspace', user_id: await getCurrentUserId() ?? '', activity_space_id: spaceId });
+  return made.id;
+}
+
 export async function createObject(obj: {
   name: string;
   color?: string | null;
@@ -73,9 +88,7 @@ export async function createObject(obj: {
   lead_id?: string | null;
   due_date?: string | null;
 }): Promise<ClaywareObject> {
-  // An Object always sits in a Domain (Domain → Object → Element).
-  const primaryDomainId = obj.domain_id ?? obj.domain_ids?.[0] ?? null;
-  if (!primaryDomainId) throw new Error(translate(DOMAIN_REQUIRED));
+  const primaryDomainId = obj.domain_id ?? obj.domain_ids?.[0] ?? await spaceHomeDomain();
 
   // Top-level only — pick the next order_index across the whole table.
   const { data: existing } = await supabase

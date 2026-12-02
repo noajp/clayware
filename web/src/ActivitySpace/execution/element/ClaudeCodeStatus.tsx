@@ -17,7 +17,7 @@ export function claudeCodeBlockMessage(scope: ClaudeCodeScope, t: T): string | n
       ? t('Claude Code works only in the {space} Space.', { space: scope.devSpaceName })
       : t('Claude Code works only in Clayware’s own Space.');
   }
-  if (scope.block === 'no-dev-space') return t('No development Domain is set for Claude Code.');
+  if (scope.block === 'no-dev-space') return t('No development Space is set for Claude Code.');
   return null;
 }
 

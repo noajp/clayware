@@ -122,14 +122,10 @@ interface ElementDetailViewProps {
   element: ElementWithDetails;
   objectName?: string;
   objectPath?: { id: string; name: string }[];
-  /** Active Domain name — top segment in the breadcrumb. */
-  domainName?: string | null;
   onBack: () => void;
   onRefresh?: () => void;
-  /** Where the breadcrumb's root segment goes — required even when
-   *  `domainName` is null, because that's exactly when the root segment
-   *  becomes this Element's only way back to where it was opened from
-   *  (see the breadcrumb render below). */
+  /** Where the path's first mark goes: back to where this Element was
+   *  opened from. */
   onNavigateRoot: () => void;
   onNavigateObject?: (objectId: string) => void;
   /** Open a Strategy on the Strategy surface — the return leg of the round
@@ -173,7 +169,7 @@ function ElementDetailRoute(props: ElementDetailViewProps) {
   </div>;
   const element = relatedId ? related.data! : props.element;
   return <ElementDetailBody {...props} key={element.id} element={element}
-    objectPath={relatedId ? undefined : props.objectPath} domainName={relatedId ? undefined : props.domainName}
+    objectPath={relatedId ? undefined : props.objectPath}
     focusCommentId={relatedId ? undefined : props.focusCommentId}
     onBack={relatedId ? back : props.onBack}
     onOpenElement={props.onOpenElement ?? (id => setTrail(current => [...current, id]))}
@@ -208,7 +204,6 @@ function ElementDetailBody({
   element,
   layout = 'full',
   objectPath,
-  domainName,
   onBack,
   onRefresh,
   onNavigateRoot,
@@ -646,14 +641,11 @@ function ElementDetailBody({
 
   return (
     <div ref={rootRef} className="flex-1 flex flex-col overflow-hidden bg-card">
-      {/* The path from the top — Domain › Object › this Element — with its
-          "⋯" (duplicate / move / multi-home / delete) and follow star. Without a
-          Domain (Inbox, My Elements) the root is a back-chevron, so there
-          is always a way back to where this Element was opened from. */}
+      {/* The way back to where this Element was opened from, then its Object
+          and itself, with its "⋯" (duplicate / move / multi-home / delete)
+          and follow star. */}
       <IslandHeader crumbs={[
-        domainName
-          ? { id: 'domain', label: domainName, onClick: onNavigateRoot }
-          : { id: 'back', label: <ChevronLeft size={13} />, title: t('Back'), onClick: onNavigateRoot },
+        { id: 'back', label: <ChevronLeft size={13} />, title: t('Back'), onClick: onNavigateRoot },
         ...(objectPath ?? []).map((seg) => ({ id: seg.id, label: seg.name, onClick: onNavigateObject ? () => onNavigateObject(seg.id) : undefined })),
         { id: element.id, label: element.title },
       ]}

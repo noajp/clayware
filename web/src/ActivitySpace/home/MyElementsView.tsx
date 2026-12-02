@@ -293,7 +293,6 @@ export function MyElementsView({ onRefresh, onNavigate, onViewChange, embedded =
     return (
       <ElementDetailView
         element={detailElement}
-        domainName={null}
         objectPath={[]}
         onBack={() => setDetailId(null)}
         onRefresh={fetchMine}

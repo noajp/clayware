@@ -86,19 +86,19 @@ export function ArchivedObjectBanner({
 }
 
 /**
- * The Domain's archived Objects, folded under the Objects list. Opening one
+ * The Space's archived Objects, folded under the Objects list. Opening one
  * shows it read-only-by-intent with the banner above; managers restore here
  * or from that banner, and delete here.
  */
 export function ArchivedObjectsSection({
-  domainId,
+  domainIds,
   onOpen,
 }: {
-  domainId: string | null;
+  domainIds: readonly string[];
   onOpen: (objectId: string) => void;
 }) {
   const { t, locale } = useI18n();
-  const { objects } = useArchivedObjects(domainId);
+  const { objects } = useArchivedObjects(domainIds);
   const managesObject = useManagesObject();
   const { busyId, restore, remove } = useRestore();
   const [open, setOpen] = useState(false);

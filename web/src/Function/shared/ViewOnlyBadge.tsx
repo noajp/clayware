@@ -10,7 +10,7 @@ export function ViewOnlyBadge() {
   return (
     <span
       className="flex items-center gap-1 px-1 text-[11px] text-muted-foreground"
-      title={t('Viewers read everything in this Domain and change nothing.')}
+      title={t('Viewers read everything here and change nothing.')}
     >
       <Eye size={12} />
       {t('View only')}

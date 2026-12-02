@@ -123,7 +123,7 @@ export function InboxView({ onNavigate, onViewChange }: InboxViewProps) {
       {elementId ? detail?.element ? (
         <ElementDetailView
           key={`${elementId}:${revision}`} element={detail.element} layout="reader"
-          domainName={null} objectPath={detail.element.objects ?? []} focusCommentId={selected.comment_id}
+          objectPath={detail.element.objects ?? []} focusCommentId={selected.comment_id}
           onBack={() => selectInboxNotification(null)} onNavigateRoot={() => selectInboxNotification(null)}
           onRefresh={refresh}
           onNavigateObject={openObjectFromReader}
@@ -167,7 +167,7 @@ export function InboxView({ onNavigate, onViewChange }: InboxViewProps) {
               className="w-full shrink-0 border-t border-border/60 xl:flex xl:w-[46%] xl:min-w-[380px] xl:max-w-[640px] xl:flex-col xl:overflow-hidden xl:border-l xl:border-t-0">
               <ElementDetailView
                 key={workElementId} element={workDetail.element} layout="reader"
-                domainName={null} objectPath={workDetail.element.objects ?? []}
+                objectPath={workDetail.element.objects ?? []}
                 onBack={() => selectInboxNotification(null)} onNavigateRoot={() => selectInboxNotification(null)}
                 onRefresh={refreshWork}
                 onNavigateObject={openObjectFromReader}

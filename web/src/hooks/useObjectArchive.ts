@@ -54,26 +54,26 @@ export async function deleteArchivedObject(objectId: string): Promise<void> {
   refreshAfterArchive();
 }
 
-/** Archived Objects whose primary Domain is `domainId`, newest first. */
-async function fetchArchivedObjects(domainId: string): Promise<ArchivedObject[]> {
+/** Archived Objects filed in any of the Domains, newest first. */
+async function fetchArchivedObjects(domainIds: readonly string[]): Promise<ArchivedObject[]> {
   const { data, error } = await supabase
     .from('objects')
     .select('id, name, color, domain_id, archived_at, archived_by')
-    .eq('domain_id', domainId)
+    .in('domain_id', [...domainIds])
     .not('archived_at', 'is', null)
     .order('archived_at', { ascending: false });
   if (error) throw error;
   return (data ?? []) as ArchivedObject[];
 }
 
-export function useArchivedObjects(domainId: string | null) {
+export function useArchivedObjects(domainIds: readonly string[]) {
   const userId = useCurrentUserId();
   const query = useQuery({
-    queryKey: ['archived-objects', userId, domainId],
-    queryFn: () => fetchArchivedObjects(domainId!),
-    enabled: Boolean(userId && domainId),
+    queryKey: ['archived-objects', userId, ...domainIds],
+    queryFn: () => fetchArchivedObjects(domainIds),
+    enabled: Boolean(userId && domainIds.length),
   });
-  return { objects: query.data ?? [], loading: query.isPending && Boolean(userId && domainId) };
+  return { objects: query.data ?? [], loading: query.isPending && Boolean(userId && domainIds.length) };
 }
 
 /**

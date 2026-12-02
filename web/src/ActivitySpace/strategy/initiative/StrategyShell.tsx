@@ -48,7 +48,6 @@ import {
   toggleReaction,
   useStrategyReactions,
   deleteStrategy,
-  useDomains,
   useObjects,
   useStrategies,
   type ClaywareObject,
@@ -74,6 +73,8 @@ import { canEditInitiative } from '@/Function/strategy/initiativeAccess';
 import { useSpaceRole } from '@/Function/space/data';
 import { canEditObject, canManageDomainTypes } from '@/ActivitySpace/execution/object/objectAccess';
 import { useMyDomainRoles, useMyObjectMemberships } from '@/hooks/useMyMemberships';
+import { useVisibleDomains } from '@/hooks/useVisibleDomains';
+import { objectInSpace } from '@/Function/space/objectInSpace';
 import { useInitiativeHealth } from './useInitiativeHealth';
 import type { InitiativeHealth } from './initiativeHealthModel';
 import { useInitiativeMeasureTallies } from './useInitiativeMeasureTallies';
@@ -174,7 +175,6 @@ export function StrategyShell({
   activeStrategyId,
   onSelectStrategy,
   onOpenObject,
-  onOpenDomain,
   createRequested,
   onCreateHandled,
 }: {
@@ -191,7 +191,6 @@ export function StrategyShell({
    *  span Domains, so the caller also gets the Object's domain_id to switch
    *  the active Domain context before navigating. */
   onOpenObject?: (objectId: string, domainId: string | null) => void;
-  onOpenDomain?: (domainId: string) => void;
   /** The sidebar's "+" asked for a new Strategy (navigation.strategyCreate).
    *  The dialog opens on the root list and `onCreateHandled` clears it. */
   createRequested?: boolean;
@@ -233,7 +232,6 @@ export function StrategyShell({
         onOpenVision={onOpenVision}
         onSaved={() => refetchStrategies()}
         onOpenObject={onOpenObject}
-        onOpenDomain={onOpenDomain}
       />
     );
   }
@@ -449,81 +447,58 @@ function useAllObjects(): { objects: ClaywareObjectWithChildren[]; refetch: () =
 // Group the flat Object list by Domain — shared between the create dialog
 // and the detail view's Object-scope picker.
 function useObjectPicker(query: string) {
-  const { t } = useI18n();
-  const { data: domains } = useDomains();
+  const spaceId = useActiveSpaceId();
+  const { domains } = useVisibleDomains();
   const { objects: allObjects } = useAllObjects();
 
-  // Only this Space's Objects: useDomains is scoped to the active Space, and
-  // a Strategy bundles work from its own Space. Objects of another Space (or
-  // with no Domain) are never candidates.
+  // Only this Space's Objects: a Portfolio bundles work from its own Space.
   const filtered = useMemo(() => {
-    const inSpace = new Set(domains.map((d) => d.id));
+    const ids = new Set(domains.map((d) => d.id));
     const q = query.trim().toLowerCase();
-    return allObjects.filter((o) => !!o.domain_id && inSpace.has(o.domain_id)
+    return allObjects.filter((o) => objectInSpace(o, spaceId, ids)
       && (!q || o.name.toLowerCase().includes(q)));
-  }, [allObjects, domains, query]);
+  }, [allObjects, domains, spaceId, query]);
 
-  const grouped = useMemo(() => {
-    const m = new Map<string, { domainName: string; objects: ClaywareObject[] }>();
-    for (const o of filtered) {
-      const did = o.domain_id ?? '__none__';
-      const dname = domains.find((d) => d.id === did)?.name ?? t('No Domain');
-      if (!m.has(did)) m.set(did, { domainName: dname, objects: [] });
-      m.get(did)!.objects.push(o);
-    }
-    return Array.from(m.entries());
-  }, [filtered, domains, t]);
-
-  return grouped;
+  return filtered;
 }
 
 function ObjectPickerList({
-  grouped,
+  objects,
   selectedIds,
   onToggle,
 }: {
-  grouped: Array<[string, { domainName: string; objects: ClaywareObject[] }]>;
+  objects: ClaywareObject[];
   selectedIds: Set<string>;
   onToggle: (id: string) => void;
 }) {
   const { t } = useI18n();
-  return (
-    <>
-      {grouped.length === 0 && (
-        <div className="px-3 py-3 text-[12px] text-muted-foreground">
-          {t('No Objects match.')}
-        </div>
-      )}
-      {grouped.map(([did, { domainName, objects }]) => (
-        <div key={did}>
-          <div className="px-3 py-1 text-[11px] text-muted-foreground bg-muted/20 sticky top-0">
-            {domainName}
-          </div>
-          {objects.map((o) => {
-            const checked = selectedIds.has(o.id);
-            return (
-              <button
-                type="button"
-                key={o.id}
-                onClick={() => onToggle(o.id)}
-                className="w-full flex items-center gap-2 px-3 py-1.5 text-[12px] hover:bg-[var(--surface-strong)] text-left"
-              >
-                <span
-                  className={`w-3.5 h-3.5 rounded-sm border flex items-center justify-center ${
-                    checked ? 'bg-primary border-primary' : 'border-border'
-                  }`}
-                >
-                  {checked && <span className="text-[9px] text-primary-foreground leading-none">✓</span>}
-                </span>
-                <ObjectIcon size={11} />
-                <span className="flex-1 truncate text-foreground">{o.name}</span>
-              </button>
-            );
-          })}
-        </div>
-      ))}
-    </>
-  );
+  if (objects.length === 0) {
+    return <div className="px-3 py-3 text-[12px] text-muted-foreground">{t('No Objects match.')}</div>;
+  }
+  return objects.map((o) => {
+    const checked = selectedIds.has(o.id);
+    return (
+      <button
+        type="button"
+        key={o.id}
+        role="checkbox"
+        aria-checked={checked}
+        onClick={() => onToggle(o.id)}
+        className="w-full flex items-center gap-2 px-3 py-1.5 text-[12px] hover:bg-[var(--surface-strong)] text-left"
+      >
+        <span
+          aria-hidden
+          className={`w-3.5 h-3.5 rounded-sm border flex items-center justify-center ${
+            checked ? 'bg-primary border-primary' : 'border-border'
+          }`}
+        >
+          {checked && <span className="text-[9px] text-primary-foreground leading-none">✓</span>}
+        </span>
+        <ItemIcon icon={o.icon} color={o.color} size={12} fallback={<ObjectIcon size={12} />} />
+        <span className="flex-1 truncate text-foreground">{o.name}</span>
+      </button>
+    );
+  });
 }
 
 // =============================================================
@@ -539,7 +514,6 @@ function StrategyDetailView({
   onOpenVision,
   onSaved,
   onOpenObject,
-  onOpenDomain,
 }: {
   strategy: StrategyWithObjects;
   /** The path's Vision crumb opens the Vision's page. */
@@ -551,7 +525,6 @@ function StrategyDetailView({
   onOpenStrategy: (id: string) => void;
   onSaved: () => void;
   onOpenObject?: (objectId: string, domainId: string | null) => void;
-  onOpenDomain?: (domainId: string) => void;
 }) {
   const { t } = useI18n();
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set(strategy.objectIds));
@@ -560,7 +533,6 @@ function StrategyDetailView({
   // either the cross-Domain search picker or a quick inline create form.
   const [pickerMode, setPickerMode] = useState<'closed' | 'search' | 'create'>('closed');
   const [newObjectName, setNewObjectName] = useState('');
-  const [newObjectDomainId, setNewObjectDomainId] = useState<string | null>(null);
   const [creatingObject, setCreatingObject] = useState(false);
   // Nested Strategies — "+" offers picking an
   // existing top-level-or-unrelated Strategy or creating a fresh one, both
@@ -619,7 +591,7 @@ function StrategyDetailView({
     setLiveDescription(strategy.description ?? '');
   }
 
-  const { data: domains, refetch: refetchDomains } = useDomains();
+  const { domains, refetch: refetchDomains } = useVisibleDomains();
   const { objects: allObjects, refetch: refetchObjects } = useAllObjects();
 
   // A Strategy's Elements are the union of its Objects' Elements. That one
@@ -678,12 +650,11 @@ function StrategyDetailView({
       onRefresh: onSaved,
       onNavigate: (nav) => {
         if (nav.objectId) onOpenObject?.(nav.objectId, nav.domainId ?? null);
-        else if (nav.domainId) onOpenDomain?.(nav.domainId);
       },
     }),
-    [strategy.id, initiativeElements, onSaved, onOpenObject, onOpenDomain],
+    [strategy.id, initiativeElements, onSaved, onOpenObject],
   );
-  const grouped = useObjectPicker(query);
+  const pickable = useObjectPicker(query);
   const missionProps = {
     initiativeId: strategy.id,
     initiativeName: strategy.name,
@@ -947,7 +918,6 @@ function StrategyDetailView({
     setPickerMode('closed');
     setQuery('');
     setNewObjectName('');
-    setNewObjectDomainId(null);
   };
 
   // Both pickers are row-lists: clicking a candidate keeps the picker open
@@ -962,12 +932,7 @@ function StrategyDetailView({
     if (!trimmed || creatingObject) return;
     setCreatingObject(true);
     try {
-      const domainId = newObjectDomainId ?? domains[0]?.id ?? null;
-      const created = await createObject({
-        name: trimmed,
-        domain_id: domainId,
-        domain_ids: domainId ? [domainId] : [],
-      });
+      const created = await createObject({ name: trimmed });
       await toggleObject(created.id);
       closePicker();
     } catch (e) {
@@ -1226,7 +1191,7 @@ function StrategyDetailView({
                     </button>
                   </div>
                   <div className="max-h-[420px] overflow-auto">
-                    <ObjectPickerList grouped={grouped} selectedIds={selectedIds} onToggle={toggleObject} />
+                    <ObjectPickerList objects={pickable} selectedIds={selectedIds} onToggle={toggleObject} />
                   </div>
                 </>
               )}
@@ -1249,18 +1214,6 @@ function StrategyDetailView({
                     }}
                     className="w-full rounded-md bg-transparent px-2 py-1.5 text-[13px] outline-none transition-colors focus:bg-muted/30"
                   />
-                  {domains.length > 1 && (
-                    <select
-                      value={newObjectDomainId ?? domains[0]?.id ?? ''}
-                      onChange={(e) => setNewObjectDomainId(e.target.value || null)}
-                      aria-label={t('Domain')}
-                      className="w-full bg-muted/30 rounded-md px-2 py-1.5 text-[12px] outline-none border-none"
-                    >
-                      {domains.map((d) => (
-                        <option key={d.id} value={d.id}>{d.name}</option>
-                      ))}
-                    </select>
-                  )}
                   <div className="flex items-center justify-end gap-2">
                     <Button variant="ghost" size="sm" onClick={closePicker}>
                       {t('Cancel')}
@@ -1359,7 +1312,7 @@ function StrategyCreateDialog({
   const { t } = useI18n();
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [query, setQuery] = useState('');
-  const grouped = useObjectPicker(query);
+  const pickable = useObjectPicker(query);
   const selectedCount = selectedIds.size;
   const toggleObject = (id: string) => {
     setSelectedIds((prev) => {
@@ -1399,15 +1352,13 @@ function StrategyCreateDialog({
             <CommandInput value={query} onValueChange={setQuery} placeholder={t('Search Objects…')} />
             <CommandList>
               <CommandEmpty>{t('No Objects match.')}</CommandEmpty>
-              {grouped.map(([did, { domainName, objects }]) => (
-                <CommandGroup key={did} heading={domainName}>
-                  {objects.map((o) => (
-                    <CommandItem key={o.id} value={`${o.name} ${o.id}`} onSelect={() => toggleObject(o.id)}>
-                      <ObjectIcon size={12} /><span className="flex-1 truncate">{o.name}</span>{selectedIds.has(o.id) && <MenuCheck />}
-                    </CommandItem>
-                  ))}
-                </CommandGroup>
-              ))}
+              <CommandGroup>
+                {pickable.map((o) => (
+                  <CommandItem key={o.id} value={`${o.name} ${o.id}`} onSelect={() => toggleObject(o.id)}>
+                    <ObjectIcon size={12} /><span className="flex-1 truncate">{o.name}</span>{selectedIds.has(o.id) && <MenuCheck />}
+                  </CommandItem>
+                ))}
+              </CommandGroup>
             </CommandList>
           </Command>
         </MenuShell>

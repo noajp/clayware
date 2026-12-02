@@ -38,7 +38,7 @@ describe('i18n locale resolution', () => {
   it('includes translations for dynamic navigation and preference labels', () => {
     const required = [
       'New Element', 'New Object', 'New Portfolio', 'Go to Now', 'Open Inbox',
-      'Visions', 'Domains', 'Open Notebook', 'Open Table', 'Open People', 'Open Workload',
+      'Visions', 'Open Notebook', 'Open Table', 'Open People', 'Open Workload',
       'Open Calendar', 'Full name', 'Short name', 'Username', 'Monday', 'Sunday',
       'Saturday', 'System', 'Light', 'Dark', 'Smaller', 'Small', 'Default', 'Large',
       'Larger', 'Remove {label} from the rail',

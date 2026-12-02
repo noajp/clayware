@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { portfolioOfObject } from '@/ActivitySpace/strategy/initiative/initiativeTree';
-import { activityTree, litRow, objectInSpace, objectRowKey, portfolioRowKey, rowsOf, visionRowKey } from '@/Frame/sidebar/activityTree';
+import { objectInSpace } from '@/Function/space/objectInSpace';
+import { activityTree, litRow, objectRowKey, portfolioRowKey, rowsOf, visionRowKey } from '@/Frame/sidebar/activityTree';
 
 const p = (id: string, over: Partial<{ vision_id: string | null; parentIds: string[]; objectIds: string[]; order_index: number }> = {}) =>
   ({ id, name: id, vision_id: 'v1', parentIds: [] as string[], objectIds: [] as string[], ...over });

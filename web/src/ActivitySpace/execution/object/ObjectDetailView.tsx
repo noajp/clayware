@@ -445,7 +445,6 @@ export function ObjectDetailView({ object, onNavigate, onRefresh, tabTypeOverrid
 
   // Single-sheet model: every element on the Object shows up in the list.
   const allElements = object.elements || [];
-  const elements = allElements;
   // Calendar / Gantt narrow by the same Filter / Display as the
   // Elements tab, so switching tabs keeps what the user filtered to.
   const { sections: filteredSections, elements: filteredElements } = useFilteredElements(allElements, undefined, elementsControls);
@@ -484,7 +483,6 @@ export function ObjectDetailView({ object, onNavigate, onRefresh, tabTypeOverrid
         objectPath={objectPath}
         onBack={() => setDetailElementId(null)}
         onRefresh={onRefresh}
-        domainName={domainName ?? null}
         onNavigateRoot={() => {
           setDetailElementId(null);
           onNavigate({ objectId: null });

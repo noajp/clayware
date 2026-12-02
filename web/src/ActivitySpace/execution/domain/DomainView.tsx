@@ -11,7 +11,7 @@ import { useState, useEffect, useMemo, type ReactNode } from 'react';
 import { ObjectSidePanel } from '@/ActivitySpace/execution/object/ObjectSidePanel';
 import { addObjectDependency, removeObjectDependency, useObjectDependencies, setObjectDependencyKind } from '@/hooks/objectDependencyData';
 import { asDependencyKind, dependencyConflicts, linkWouldLoop } from '@/Function/shared/objectDependencyModel';
-import { Plus, Settings } from '@/ui/icons';
+import { Plus } from '@/ui/icons';
 import { TabBar } from '@/Frame/TabBar';
 import type { ObjectTab, ObjectTabType, Json } from '@/types/database';
 import type { ClaywareObjectWithChildren, ElementWithDetails } from '@/hooks/useSupabase';
@@ -19,6 +19,7 @@ import { updateObject, usePhases, useObjectMilestones } from '@/hooks/useSupabas
 import { useI18n } from '@/Function/i18n/I18nProvider';
 import { useStrategiesInSpace } from '@/hooks/strategyData';
 import { useVisions } from '@/hooks/visionData';
+import { useSpaceTypes } from '@/hooks/useSpaceTypes';
 import { portfolioOfObject } from '@/ActivitySpace/strategy/initiative/initiativeTree';
 import { useWorkspaceActions } from '@/Frame/WorkspaceActionsContext';
 import type { NavigationState } from '@/types/navigation';
@@ -35,10 +36,6 @@ import {
   DEFAULT_STATE,
   type ListControlsState,
 } from '@/Function/shared/listControls';
-import { DomainOverview } from './DomainOverview';
-import { DomainNote } from './DomainNote';
-import { NEW_DOMAIN_NOTEBOOK } from '@/ActivitySpace/artifacts/notebook/NotebookList';
-import { DomainMembers } from './DomainMembers';
 import { HomeView } from '@/ActivitySpace/home/HomeView';
 import { WidgetActionSlotProvider, WidgetActionSlotTarget } from '@/Function/widget';
 import { ObjectBoard, type BoardObject } from '@/ActivitySpace/execution/chain/ObjectBoard';
@@ -46,11 +43,8 @@ import { BoardOrientationToggle, useBoardOrientation } from '@/Function/shared/b
 import { ElementDrilldown } from '@/ActivitySpace/execution/element/ElementDrilldown';
 import { ObjectIcon } from '@/Frame/icons';
 import { IslandHeader } from '@/Function/shared/MainIsland';
-import { ActionsButton } from '@/Function/shared/ActionMenus';
-import { SectionMenuItems, useSectionItems } from '@/Function/shared/sectionVisibility';
-import { openDomainSettings, openInApp } from '@/Function/shared/appNavigation';
-import { useDomains } from '@/hooks/useSupabase';
-import { useSustainmentDomains } from '@/hooks/useSustainmentDomains';
+import { SectionMenuItems } from '@/Function/shared/sectionVisibility';
+import { openInApp } from '@/Function/shared/appNavigation';
 import { useCurrentUserId } from '@/providers/authContext';
 import { useDomainRole } from '@/hooks/domainData';
 import { useMyObjectMemberships } from '@/hooks/useMyMemberships';
@@ -66,7 +60,6 @@ function TabLoading() {
 }
 const GanttView = dynamic(() => import('@/ActivitySpace/execution/element/gantt').then((m) => m.GanttView), { ssr: false, loading: () => <TabLoading /> });
 const CalendarView = dynamic(() => import('@/ActivitySpace/calendar/CalendarView').then((m) => m.CalendarView), { ssr: false, loading: () => <TabLoading /> });
-const ResourceView = dynamic(() => import('@/ActivitySpace/people/workload/ResourceView').then((m) => m.ResourceView), { ssr: false, loading: () => <TabLoading /> });
 
 
 // Per-Domain — each Domain remembers its own active tab + visible tabs (keyed
@@ -99,7 +92,6 @@ const ALL_TAB_TYPES: ObjectTabType[] = ['overview', 'elements', 'flow', 'gantt',
 const DOMAIN_PAGE_TABS: ObjectTabType[] = ['overview', 'note', 'workers'];
 const OBJECTS_PAGE_DEFAULT_TABS: ObjectTabType[] = ['elements', 'flow', 'gantt'];
 const OBJECTS_PAGE_CREATE_TABS: ObjectTabType[] = ['elements', 'flow', 'gantt', 'calendar'];
-const NO_CREATE_TABS: ObjectTabType[] = [];
 const OBJECT_CREATE_TAB_TYPES: ObjectTabType[] = ALL_TAB_TYPES;
 // Object tabs that show its Elements through the Elements tab's Filter / Display.
 const OBJECT_FILTERED_TABS: ObjectTabType[] = ['elements', 'gantt', 'calendar'];
@@ -158,8 +150,6 @@ interface DomainViewProps {
   navigation: NavigationState;
   onNavigate: (nav: Partial<NavigationState>) => void;
   onRefresh?: () => void;
-  /** Which screen this is: the Domain's own page, or its Objects. */
-  surface: 'domain' | 'objects';
   activeDomainId?: string | null;
   /** Switch the active top-level activity — e.g. the Object Overview's
    *  "Strategy" property row jumps out to the Strategy surface. */
@@ -174,33 +164,26 @@ interface DomainViewProps {
  * Calendar, etc. are now Domain-scoped views, with the same tab choice
  * carrying through when the user drills into a specific Object.
  */
-export function DomainView({ navigation, onNavigate, onRefresh, activeDomainId, onViewChange, onOpenHere, surface }: DomainViewProps) {
+export function DomainView({ navigation, onNavigate, onRefresh, activeDomainId, onViewChange, onOpenHere }: DomainViewProps) {
   const explorerData = useExplorerData();
   const { t } = useI18n();
-  // The Domain page's sections, listed in its "…" to show one hidden from its own.
-  const domainSectionItems = useSectionItems('domain', [{ id: 'domain-artifacts', label: t('Artifacts') }]);
   const { openCreate } = useWorkspaceActions();
   const userId = useCurrentUserId();
   const domainRole = useDomainRole(activeDomainId ?? null);
   const { data: myObjectMemberships } = useMyObjectMemberships(userId);
-  const { guestDomains } = useDomains();
-  const { data: domains } = useSustainmentDomains();
-  const activeDomain = useMemo(
-    () => (activeDomainId ? [...domains, ...guestDomains].find(d => d.id === activeDomainId) ?? null : null),
-    [domains, guestDomains, activeDomainId],
-  );
+  const { elementTypes } = useSpaceTypes();
   // Domain tab choice persists in localStorage; Object tab choice is per
   // Object and remembered the same way — a return to an Object lands on
   // the tab last used there (Overview is only a first visit's default).
-  const domainKey = activeDomainId ?? 'none';
+  const domainKey = 'space';
   const [domainActiveType, setDomainActiveType] = useState<ObjectTabType>(() => {
     if (typeof window === 'undefined') return DEFAULT_DOMAIN_TAB;
-    const saved = window.localStorage.getItem(`${DOMAIN_TAB_PREFIX}${activeDomainId ?? 'none'}`);
+    const saved = window.localStorage.getItem(`${DOMAIN_TAB_PREFIX}${domainKey}`);
     return saved && (ALL_TAB_TYPES.includes(saved as ObjectTabType) || saved === 'note') ? (saved as ObjectTabType) : DEFAULT_DOMAIN_TAB;
   });
   const [objectActiveType, setObjectActiveType] = useState<ObjectTabType>('overview');
   const [domainVisibleTypes, setDomainVisibleTypes] = useState<ObjectTabType[]>(() =>
-    withDomainTabs(loadVisibleTabs(`${DOMAIN_VISIBLE_TABS_PREFIX}${activeDomainId ?? 'none'}`, DEFAULT_DOMAIN_TAB_TYPES))
+    withDomainTabs(loadVisibleTabs(`${DOMAIN_VISIBLE_TABS_PREFIX}${domainKey}`, DEFAULT_DOMAIN_TAB_TYPES))
   );
   const [objectVisibleTypesById, setObjectVisibleTypesById] = useState<Record<string, ObjectTabType[]>>({});
 
@@ -256,8 +239,7 @@ export function DomainView({ navigation, onNavigate, onRefresh, activeDomainId, 
   });
   const objectFields = fieldQuery.data?.filter((field) => field.object_id === selectedObject?.id);
 
-  const onDomainPage = surface === 'domain' && !selectedObject;
-  const onObjectsPage = surface === 'objects' && !selectedObject;
+  const onObjectsPage = !selectedObject;
   const setActiveTypeOnly = (t: ObjectTabType) => {
     if (selectedObject) {
       setObjectActiveType(t);
@@ -281,8 +263,7 @@ export function DomainView({ navigation, onNavigate, onRefresh, activeDomainId, 
     ? sanitizedVisibleTabTypes
     : (selectedObject ? DEFAULT_OBJECT_TAB_TYPES : DEFAULT_DOMAIN_TAB_TYPES);
   const objectsPageTabs = baseTabTypes.filter((type) => !DOMAIN_PAGE_TABS.includes(type));
-  const visibleTabTypes = onDomainPage ? DOMAIN_PAGE_TABS
-    : onObjectsPage ? (objectsPageTabs.length > 0 ? objectsPageTabs : OBJECTS_PAGE_DEFAULT_TABS)
+  const visibleTabTypes = onObjectsPage ? (objectsPageTabs.length > 0 ? objectsPageTabs : OBJECTS_PAGE_DEFAULT_TABS)
     : baseTabTypes;
   // The remembered tab, when this screen has it; otherwise the screen's first.
   const rememberedType = selectedObject ? objectActiveType : domainActiveType;
@@ -391,7 +372,7 @@ export function DomainView({ navigation, onNavigate, onRefresh, activeDomainId, 
           <ListControls
             state={objectElementsControls}
             onChange={setObjectElementsControls}
-            typeOptions={activeDomain?.element_types ?? []}
+            typeOptions={elementTypes}
             showOwnerFilter={false}
             onReset={() => setObjectElementsControls(DEFAULT_STATE)}
             // Same storageKey ObjectDetailView passes down to ListTable
@@ -407,7 +388,7 @@ export function DomainView({ navigation, onNavigate, onRefresh, activeDomainId, 
           <ListControls
             state={objListControls}
             onChange={setObjListControls}
-            typeOptions={activeDomain?.element_types ?? []}
+            typeOptions={elementTypes}
             showOwnerFilter={false}
             onReset={() => setObjListControls(DEFAULT_STATE)}
             sortColumnsStorageKey="domain"
@@ -440,14 +421,6 @@ export function DomainView({ navigation, onNavigate, onRefresh, activeDomainId, 
         </Button>
       )}
     </div>
-  ) : effectiveActiveType === 'note' ? (
-    // The Note tab makes notebooks, not Objects.
-    <div className="ml-auto flex items-center gap-2">
-      <Button variant="primary" size="sm" type="button"
-        onClick={() => window.dispatchEvent(new CustomEvent(NEW_DOMAIN_NOTEBOOK))}>
-        <Plus size={14} />{t('New notebook')}
-      </Button>
-    </div>
   ) : isWorkViewTab && !isEmptyDomain ? (
     // Objects are added on Objects work tabs (List / Board / Timeline / Calendar), never on Domain Overview or Member.
     <div className="ml-auto flex items-center gap-2">
@@ -463,18 +436,13 @@ export function DomainView({ navigation, onNavigate, onRefresh, activeDomainId, 
     <WidgetActionSlotProvider>
     <div className="flex-1 flex flex-col overflow-hidden bg-card">
       {/* Persistent data hierarchy header: Vision > Portfolio > Object, or
-          Domain > Objects where no Portfolio holds it.
+          Objects > Object where no Portfolio holds it.
           View names such as All / Overview / Gantt are tabs, not hierarchy. */}
       {!elementDetailOpen && (
         <HierarchyHeader
           path={objectPath}
-          domainName={activeDomain?.name ?? 'Objects'}
           objectName={selectedObject?.name ?? null}
-          // The path names where this is: the Domain, then — on the Objects
-          // screen — "Objects", then the Object. The Domain opens its own
-          // page; "Objects" steps back from an Object to the list.
-          onDomainClick={() => { onNavigate({ objectId: null }); onViewChange?.('domain-overview'); }}
-          objectsCrumb={surface === 'objects'}
+          // "Objects" steps back from an Object in no Portfolio to the list.
           onObjectsClick={selectedObject ? () => onNavigate({ objectId: null }) : undefined}
           menu={selectedObject ? (
             <ObjectActionsMenu
@@ -483,14 +451,8 @@ export function DomainView({ navigation, onNavigate, onRefresh, activeDomainId, 
               onDeleted={() => onNavigate({ objectId: null })}
               extra={<SectionMenuItems page="object" sections={[{ id: 'object-artifacts', label: t('Artifacts') }]} />}
             />
-          ) : activeDomain && surface !== 'objects' ? (
-            <ActionsButton label={t('Domain actions')} items={[{
-              key: 'settings', label: t('Settings'), icon: <Settings size={14} />,
-              onSelect: () => openDomainSettings(activeDomain.id),
-            }, ...domainSectionItems]} />
           ) : undefined}
-          follow={selectedObject ? { kind: 'object', id: selectedObject.id }
-            : activeDomain && surface !== 'objects' ? { kind: 'domain', id: activeDomain.id } : undefined}
+          follow={selectedObject ? { kind: 'object', id: selectedObject.id } : undefined}
           actions={headerActions}
         />
       )}
@@ -499,22 +461,19 @@ export function DomainView({ navigation, onNavigate, onRefresh, activeDomainId, 
         <TabBar
           tabs={tabs}
           activeTabId={activeTabId}
-          onTabReorder={onDomainPage ? undefined : (ids => setVisibleTabTypes(() => ids.map(id => tabs.find(t => t.id === id)!.tab_type)))}
+          onTabReorder={ids => setVisibleTabTypes(() => ids.map(id => tabs.find(t => t.id === id)!.tab_type))}
           onTabSelect={(id) => {
             const t = tabs.find(x => x.id === id);
             if (t) setActiveTypeOnly(t.tab_type);
           }}
           onTabClose={(id) => {
             const t = tabs.find(x => x.id === id);
-            if (!t || t.tab_type === 'elements' || onDomainPage) return;
-            // The Domain's Overview stays; an Object's can be closed.
-            if (!selectedObject && t.tab_type === 'overview') return;
+            if (!t || t.tab_type === 'elements') return;
             removeVisibleTab(t.tab_type);
           }}
-          canCloseTab={(tab) => tab.tab_type !== 'elements' && !onDomainPage && (!!selectedObject || tab.tab_type !== 'overview')}
+          canCloseTab={(tab) => tab.tab_type !== 'elements'}
           onTabCreate={(type) => ensureVisibleTab(type)}
-          // The Domain's own page has its three tabs and no "+".
-          createOptions={selectedObject ? OBJECT_CREATE_TAB_TYPES : onObjectsPage ? OBJECTS_PAGE_CREATE_TABS : NO_CREATE_TABS}
+          createOptions={selectedObject ? OBJECT_CREATE_TAB_TYPES : OBJECTS_PAGE_CREATE_TABS}
           createTitle={(type) => titleForTab(type, !!selectedObject)}
           rightSlot={
             <>
@@ -537,7 +496,6 @@ export function DomainView({ navigation, onNavigate, onRefresh, activeDomainId, 
           onNavigate={onNavigate}
           onRefresh={onRefresh}
           tabTypeOverride={effectiveActiveType}
-          domainName={activeDomain?.name ?? null}
           hideTabBar
           hideActionBar={isEmptyObjectElements}
           onElementDetailChange={setElementDetailOpen}
@@ -549,14 +507,12 @@ export function DomainView({ navigation, onNavigate, onRefresh, activeDomainId, 
         <>
           <DomainTabContent
             activeType={effectiveActiveType}
-            onOpenNote={() => setActiveTypeOnly('note')}
             allElements={allDomainElements}
             objects={explorerData.objects}
             onSelectObject={(id) => onNavigate({ objectId: id })}
             onRefresh={onRefresh}
             objListControls={objListControls}
             domainId={activeDomainId ?? null}
-            domainName={activeDomain?.name ?? null}
             onNavigate={onNavigate}
             onViewChange={onViewChange}
             onElementDetailChange={setElementDetailOpen}
@@ -588,40 +544,29 @@ function useObjectPath(objectId: string | null, openPortfolioId: string | null, 
 
 function HierarchyHeader({
   path,
-  domainName,
   objectName,
-  onDomainClick,
-  objectsCrumb,
   onObjectsClick,
   menu,
   follow,
   actions,
 }: {
   /** What an open Object sits under in Activity (Vision, Portfolio); null
-   *  for one in no Portfolio, which is named by the Domain it is filed in. */
+   *  for one in no Portfolio, and for the list. */
   path: { id: string; label: string; onClick: () => void }[] | null;
-  domainName: string;
   objectName?: string | null;
-  onDomainClick: () => void;
-  /** Show "Objects" between the Domain and the Object. */
-  objectsCrumb?: boolean;
   /** Present when "Objects" leads somewhere (an Object is open). */
   onObjectsClick?: () => void;
-  /** The "⋯" right after the last crumb: the Object's, or the Domain's on
-   *  its own page. */
+  /** The "⋯" right after the last crumb: the Object's. */
   menu?: ReactNode;
   /** The follow star after it. */
-  follow?: { kind: 'object' | 'domain'; id: string };
+  follow?: { kind: 'object'; id: string };
   actions?: ReactNode;
 }) {
   const { t } = useI18n();
   return (
     <IslandHeader
       crumbs={[
-        ...(path ?? [
-          { id: 'domain', label: domainName, onClick: onDomainClick },
-          ...(objectsCrumb ? [{ id: 'objects', label: t('Objects'), onClick: onObjectsClick }] : []),
-        ]),
+        ...(path ?? [{ id: 'objects', label: t('Objects'), onClick: onObjectsClick }]),
         ...(objectName ? [{ id: 'object', label: objectName, icon: <ObjectIcon size={12} /> }] : []),
       ]}
       menu={menu}
@@ -633,8 +578,6 @@ function HierarchyHeader({
 
 interface DomainTabContentProps {
   activeType: ObjectTabType;
-  /** Switches to the Domain's Note tab. */
-  onOpenNote?: () => void;
   allElements: ReturnType<typeof collectAllElements>;
   /** The Domain's Objects, for the cards that name theirs. */
   objects?: { id: string; name: string; icon?: string | null; color?: string | null }[];
@@ -645,9 +588,6 @@ interface DomainTabContentProps {
   objListControls?: ListControlsState;
   /** Active Domain id — required for the Workload tab to scope correctly. */
   domainId?: string | null;
-  /** Named on the breadcrumb of an Element opened from the Execution
-   *  Chain / Calendar / Workload. */
-  domainName?: string | null;
   /** The tools' Element detail borrows these to reach an Object or an
    *  Strategy — the one-click round trip the List tab already has. */
   onNavigate: (nav: Partial<NavigationState>) => void;
@@ -658,7 +598,7 @@ interface DomainTabContentProps {
   onElementDetailChange: (open: boolean) => void;
 }
 
-function DomainTabContent({ activeType, allElements, objects, onSelectObject, onRefresh, objListControls, domainId, domainName, onNavigate, onViewChange, onElementDetailChange, onOpenNote }: DomainTabContentProps) {
+function DomainTabContent({ activeType, allElements, objects, onSelectObject, onRefresh, objListControls, domainId, onNavigate, onViewChange, onElementDetailChange }: DomainTabContentProps) {
   const explorerData = useExplorerData();
   const { data: domainPhases } = usePhases(domainId ?? null);
   const { data: objectMilestones } = useObjectMilestones(explorerData.objects.map((o) => o.id));
@@ -678,14 +618,6 @@ function DomainTabContent({ activeType, allElements, objects, onSelectObject, on
         />
       </div>
     );
-  }
-
-  if (activeType === 'note') {
-    return <DomainNote key={domainId} domainId={domainId ?? null} onNavigate={onNavigate} onViewChange={onViewChange} />;
-  }
-
-  if (activeType === 'overview') {
-    return <DomainOverview key={domainId} domainId={domainId ?? null} onNavigate={onNavigate} onViewChange={onViewChange} onOpenNote={onOpenNote} />;
   }
 
   if (activeType === 'gantt') {
@@ -749,7 +681,7 @@ function DomainTabContent({ activeType, allElements, objects, onSelectObject, on
   if (activeType === 'calendar') {
     return (
       <div className="flex-1 overflow-hidden">
-        <ElementDrilldown key={domainId} label="Calendar" onNavigate={onNavigate} onViewChange={onViewChange} domainName={domainName} onDetailChange={onElementDetailChange}>
+        <ElementDrilldown key={domainId} label="Calendar" onNavigate={onNavigate} onViewChange={onViewChange} onDetailChange={onElementDetailChange}>
           {openElement => <CalendarView defaultMode="month" elements={allElements} onRefresh={onRefresh} onElementClick={(el) => openElement(el.id)} />}
         </ElementDrilldown>
       </div>
@@ -759,34 +691,14 @@ function DomainTabContent({ activeType, allElements, objects, onSelectObject, on
   // Board: the Domain's Objects, each in the column its Elements put it in.
   // An Object's own Board, one level down, shows its Elements.
   if (activeType === 'flow') {
-    return <DomainObjectBoard objects={objects ?? []} elements={allElements} onOpenObject={onSelectObject}
-      domain={domainId ? { id: domainId, name: domainName ?? '' } : null} />;
+    return <ObjectsBoard objects={objects ?? []} elements={allElements} onOpenObject={onSelectObject}
+      />;
   }
 
   if (activeType === 'summary') {
     return (
       <div className="flex-1 overflow-auto">
         <HomeView />
-      </div>
-    );
-  }
-
-  // Team: everyone working in the Domain, with their load.
-  // The Domain's Member tab lists who is in it; an Object's keeps its load.
-  if (activeType === 'workers') {
-    return <DomainMembers key={domainId} domainId={domainId ?? null} onViewChange={onViewChange} />;
-  }
-
-  if (activeType === 'resource') {
-    return (
-      <div className="flex-1 overflow-hidden">
-        <ElementDrilldown key={domainId} label="Team" onNavigate={onNavigate} onViewChange={onViewChange} domainName={domainName} onDetailChange={onElementDetailChange}>
-          {openElement => <ResourceView
-            scopeOverride={{ domainIds: domainId ? [domainId] : [] }}
-            onElementClick={element => openElement(element.id)}
-            hideHeader
-          />}
-        </ElementDrilldown>
       </div>
     );
   }
@@ -843,12 +755,10 @@ export function objectToGanttBar(o: ClaywareObjectWithChildren): ElementWithDeta
   };
 }
 
-function DomainObjectBoard({ objects, elements, onOpenObject, domain }: {
+function ObjectsBoard({ objects, elements, onOpenObject }: {
   objects: BoardObject[];
   elements: readonly { object_id?: string | null; status?: string | null }[];
   onOpenObject: (objectId: string) => void;
-  /** The Domain a new Object goes into; null: no "+". */
-  domain: { id: string; name: string } | null;
 }) {
   const [orientation, setOrientation] = useBoardOrientation();
   const { openCreate } = useWorkspaceActions();
@@ -858,7 +768,7 @@ function DomainObjectBoard({ objects, elements, onOpenObject, domain }: {
         <BoardOrientationToggle orientation={orientation} onChange={setOrientation} className="ml-auto" />
       </div>
       <ObjectBoard objects={objects} elements={elements} orientation={orientation} onOpenObject={onOpenObject}
-        onAdd={domain ? () => openCreate('object', { domainId: domain.id }) : undefined}
+        onAdd={() => openCreate('object')}
         className={orientation === 'horizontal' ? 'flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto pb-2' : 'flex min-h-0 flex-1 gap-3 overflow-x-auto pb-2'} />
     </div>
   );

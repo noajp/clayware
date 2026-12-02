@@ -2,7 +2,6 @@
 
 import { appDialog } from '@/Function/shared/appDialogStore';
 import { formatError } from '@/Function/shared/formatError';
-import { setActiveDomainId } from '@/Function/space/domainsStore';
 
 import { useExplorerData } from '@/Function/shared/ExplorerDataContext';
 
@@ -110,13 +109,7 @@ export function OverviewView({
       object,
       explorerData,
       onRefresh,
-      onNavigate: nav => {
-        if (nav.domainId && !nav.objectId) {
-          setActiveDomainId(nav.domainId);
-          onNavigate?.({ objectId: null });
-          onViewChange?.('domain-overview');
-        } else onNavigate?.(nav);
-      },
+      onNavigate: nav => onNavigate?.(nav),
       onViewChange,
     }),
     [object, elements, explorerData, onRefresh, onNavigate, onViewChange],

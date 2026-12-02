@@ -222,7 +222,7 @@ export function ElementApprovalMenu({ element, onRefresh, openSignal = 0 }: Prop
               <p className="text-[11px] text-muted-foreground">
                 {reviewers.length
                   ? t('Decided by its reviewers — never by anyone working on it.')
-                  : t('Decided by whoever manages it — its Domain’s owners and admins, or its owner — never by anyone working on it.')}
+                  : t('Decided by whoever manages it, or its owner — never by anyone working on it.')}
               </p>
               <div className="flex flex-wrap items-center gap-1">
                 {reviewers.map((r) => (

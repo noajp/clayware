@@ -3,14 +3,12 @@
 
 import { PageHeader } from '@/Function/shared/PageHeader';
 import { Plus } from '@/ui/icons';
-import { useDomainRole } from '@/hooks/domainData';
 import { ItemIcon } from '@/Function/shared/itemIcon/ItemIcon';
 import { useExplorerData } from '@/Function/shared/ExplorerDataContext';
 
 import { useState, useEffect, useMemo } from 'react';
-import { DomainIcon } from '@/Function/shared/conceptIcons';
 import type { ClaywareObjectWithChildren, ElementWithDetails } from '@/hooks/useSupabase';
-import { updateElement, updateElements, restoreElementsField, createElement, deleteElement, deleteElements, noticeElementSaveFailed, addElementToObject, removeElementFromObject, addDomainElementType, removeDomainElementType, useDomains, useElementTemplates, usePhases, useObjectMilestones } from '@/hooks/useSupabase';
+import { updateElement, updateElements, restoreElementsField, createElement, deleteElement, deleteElements, noticeElementSaveFailed, addElementToObject, removeElementFromObject, useElementTemplates, usePhases, useObjectMilestones } from '@/hooks/useSupabase';
 import { useAuthContext } from '@/providers/AuthProvider';
 import { useElementSelection } from '@/ActivitySpace/execution/element/useElementSelection';
 import { BulkActionBar } from '@/ActivitySpace/execution/element/BulkActionBar';
@@ -21,6 +19,7 @@ import { EmptyState } from '@/Function/shared/EmptyState';
 import { useI18n } from '@/Function/i18n/I18nProvider';
 import { ElementsList } from '@/ActivitySpace/execution/element/ElementsList';
 import { ElementDetailView } from '@/ActivitySpace/execution/element/ElementDetailView';
+import { useSpaceTypes } from '@/hooks/useSpaceTypes';
 import { DomainChain } from '@/ActivitySpace/execution/domain/DomainChain';
 import { ElementDrilldown } from '@/ActivitySpace/execution/element/ElementDrilldown';
 import { useFilteredElements } from '@/ActivitySpace/execution/element/useFilteredElements';
@@ -144,7 +143,6 @@ export function ElementsListView({ onRefresh, activeDomainId, onNavigate, onView
     return isViewMode(migrated) ? migrated : 'elements';
   });
   const [quickAddOpen, setQuickAddOpen] = useState(false);
-  const { data: domainRole } = useDomainRole(activeDomainId ?? null);
   // Section-aware quick-add: null = Domain-direct, otherwise the target Object.
   const [quickAddTargetObjectId, setQuickAddTargetObjectId] = useState<string | null>(null);
   const [quickAddLabel, setQuickAddLabel] = useState<string | null>(null);
@@ -207,27 +205,16 @@ export function ElementsListView({ onRefresh, activeDomainId, onNavigate, onView
   );
   const activeTabId = tabs.find((t) => t.tab_type === effectiveViewMode)?.id ?? tabs[0]?.id ?? null;
 
-  // Active Domain — used as the popup's context label so users see which
-  // Domain a Domain-direct Element will be created under.
-  const { data: domains, refetch: refetchDomains } = useDomains();
-  const { user } = useAuthContext();
-  const userId = user?.id ?? null;
-  const activeDomainName = useMemo(() => {
-    const id = activeDomainId ?? null;
-    return id ? domains.find((d) => d.id === id)?.name ?? null : null;
-  }, [domains, activeDomainId]);
-
-  // Domain-shared Element types — option list for the list table's `type` column.
-  const elementTypes = useMemo<string[]>(() => {
-    const id = activeDomainId ?? null;
-    return id ? domains.find((d) => d.id === id)?.element_types ?? [] : [];
-  }, [domains, activeDomainId]);
+  // The Space's Element types — option list for the list table's `type` column.
+  const { elementTypes, addElementType, removeElementType } = useSpaceTypes();
 
   // Saved Element shapes for QuickAdd's Template pill (Settings > Elements >
   // Templates). Empty when there's no active Domain or it has none — the
   // popup hides the pill in that case.
   const { templates: elementTemplates } = useElementTemplates(activeDomainId ?? null);
   const { data: domainPhases } = usePhases(activeDomainId ?? null);
+  const { user } = useAuthContext();
+  const userId = user?.id ?? null;
   // QuickAdd's Assignee pill offers the Workers assignable in this Space.
   const activeSpaceId = useActiveSpaceId();
   const { data: popupWorkers } = useAssignableWorkers({ spaceId: activeSpaceId, domainId: activeDomainId ?? null });
@@ -244,22 +231,11 @@ export function ElementsListView({ onRefresh, activeDomainId, onNavigate, onView
   }, [explorerData]);
   const { data: objectMilestones } = useObjectMilestones(objectsWithElements.map((o) => o.id));
 
-  const domainElements = explorerData?.rootElements ?? [];
-
   // Original per-Object sections — used only when groupBy === 'none' so the
   // default view keeps the familiar Domain → Object headers. Any other
   // groupBy regroups across these boundaries.
   const objectSections = useMemo<ListSection[]>(() => {
     const out: ListSection[] = [];
-    if (domainElements.length > 0) {
-      out.push({
-        id: '__domain__',
-        name: 'Domain',
-        icon: <DomainIcon size={16} />,
-        objects: [],
-        elements: domainElements,
-      });
-    }
     for (const obj of objectsWithElements) {
       out.push({
         id: obj.id,
@@ -270,7 +246,7 @@ export function ElementsListView({ onRefresh, activeDomainId, onNavigate, onView
       });
     }
     return out;
-  }, [domainElements, objectsWithElements]);
+  }, [objectsWithElements]);
 
   // Flattened view of every Element across Domain-direct + per-Object
   // sections — drives Gantt / Calendar tabs, and the Filter pipeline
@@ -443,7 +419,6 @@ export function ElementsListView({ onRefresh, activeDomainId, onNavigate, onView
       <ElementDetailView
         key={opened.id}
         element={opened}
-        domainName={opened.owner_id ? null : activeDomainName}
         objectPath={openedObject ? [{ id: openedObject.id, name: openedObject.name }] : opened.objects ?? []}
         onBack={close}
         onRefresh={() => { void openedQuery.refetch(); onRefresh?.(); }}
@@ -461,7 +436,6 @@ export function ElementsListView({ onRefresh, activeDomainId, onNavigate, onView
     return (
       <ElementDetailView
         element={detailElement}
-        domainName={activeDomainName}
         objectPath={detailObject ? [{ id: detailObject.id, name: detailObject.name }] : []}
         onBack={() => setDetailId(null)}
         onRefresh={onRefresh}
@@ -496,28 +470,25 @@ export function ElementsListView({ onRefresh, activeDomainId, onNavigate, onView
   // unset.
   //
   // Both add paths accept multiple titles per submit (paste-many).
-  // The chip's icon: the band's Object, else the Domain the list is on (a
-  // status / assignee band names a value, not a place — no place icon).
-  const quickAddKind: 'object' | 'domain' | undefined = quickAddTargetObjectId
-    ? 'object'
-    : !quickAddLabel || quickAddLabel === (activeDomainName ?? 'Domain') ? 'domain' : undefined;
-  const openQuickAddDomain = () => {
+  // The chip's icon: the band's Object (a status / assignee band names a
+  // value, not a place — no place icon).
+  const quickAddKind: 'object' | undefined = quickAddTargetObjectId ? 'object' : undefined;
+  const openQuickAdd = () => {
     setQuickAddTargetObjectId(null);
     setQuickAddGroup(undefined);
-    setQuickAddLabel(activeDomainName ?? 'Domain');
+    setQuickAddLabel(null);
     setQuickAddOpen(true);
   };
   const openQuickAddForSection = (section?: ListSection) => {
     const objectId = sectionObjectId(section);
-    // Nothing to inherit and nowhere else to put it — the synthetic Domain
-    // band, or a list with no grouping at all.
+    // Nothing to inherit: a list with no grouping at all.
     if (!objectId && !section?.group) {
-      openQuickAddDomain();
+      openQuickAdd();
       return;
     }
     setQuickAddTargetObjectId(objectId);
     setQuickAddGroup(section?.group);
-    setQuickAddLabel(section?.name ?? activeDomainName ?? 'Domain');
+    setQuickAddLabel(section?.name ?? null);
     setQuickAddOpen(true);
   };
 
@@ -544,17 +515,11 @@ export function ElementsListView({ onRefresh, activeDomainId, onNavigate, onView
     // the centered Create Element button is the only affordance.
     return (
       <div className="flex-1 flex flex-col overflow-hidden">
-        <ElementsHierarchyHeader
-          domainName={activeDomainName ?? 'Domain'}
-          onDomainClick={() => {
-            onViewChange?.('objects');
-            onNavigate?.({ objectId: null });
-          }}
-        />
-        <ElementsDomainEmptyState onAdd={openQuickAddDomain} />
+        <ElementsHierarchyHeader />
+        <ElementsEmptyState onAdd={openQuickAdd} />
         <QuickAddElementPopup
           open={quickAddOpen}
-          contextLabel={quickAddLabel ?? activeDomainName ?? 'Domain'}
+          contextLabel={quickAddLabel ?? undefined}
           contextKind={quickAddKind}
           onClose={() => setQuickAddOpen(false)}
           onSubmit={handleQuickAddSubmit}
@@ -574,15 +539,9 @@ export function ElementsListView({ onRefresh, activeDomainId, onNavigate, onView
     <div className="flex-1 flex flex-col overflow-hidden">
       {!drillDetailOpen && (
       <ElementsHierarchyHeader
-        domainName={activeDomainName ?? 'Domain'}
         count={allElementsFlat.length}
-        onDomainClick={() => {
-          onViewChange?.('objects');
-          onNavigate?.({ objectId: null });
-        }}
-        // A Domain viewer reads; the add would only be refused.
         // Only show on work tabs (Elements / Board / Timeline / Calendar).
-        onAdd={domainRole === 'viewer' || effectiveViewMode === 'workers' ? undefined : openQuickAddDomain}
+        onAdd={effectiveViewMode === 'workers' ? undefined : openQuickAdd}
       />
       )}
 
@@ -635,14 +594,14 @@ export function ElementsListView({ onRefresh, activeDomainId, onNavigate, onView
             onRefresh={onRefresh}
             colStorageKey="domain-elements"
             elementTypes={elementTypes}
-            onAddType={activeDomainId ? async (name) => {
-              try { await addDomainElementType(activeDomainId, name); await refetchDomains(); await onRefresh?.(); }
-              catch (e) { console.error('Failed to add type:', e); }
-            } : undefined}
-            onRemoveType={activeDomainId ? async (name) => {
-              try { await removeDomainElementType(activeDomainId, name); await refetchDomains(); await onRefresh?.(); }
-              catch (e) { console.error('Failed to remove type:', e); }
-            } : undefined}
+            onAddType={async (name) => {
+              try { await addElementType(name); await onRefresh?.(); }
+              catch (err) { console.error('Failed to add type:', err); }
+            }}
+            onRemoveType={async (name) => {
+              try { await removeElementType(name); await onRefresh?.(); }
+              catch (err) { console.error('Failed to remove type:', err); }
+            }}
             onAddElement={openQuickAddForSection}
             selectedElementIds={selectedRowIds}
             onElementRowSelect={handleRowSelect}
@@ -651,7 +610,7 @@ export function ElementsListView({ onRefresh, activeDomainId, onNavigate, onView
       )}
       {effectiveViewMode === 'flow' && (
         <div className="flex-1 overflow-hidden">
-          <ElementDrilldown key={activeDomainId ?? 'none'} label={t('Board')} onNavigate={onNavigate} onViewChange={onViewChange} domainName={activeDomainName} onDetailChange={setDrillDetailOpen}>
+          <ElementDrilldown key={activeDomainId ?? 'none'} label={t('Board')} onNavigate={onNavigate} onViewChange={onViewChange} onDetailChange={setDrillDetailOpen}>
             {openElement => <DomainChain elements={filteredElements} objects={explorerData?.objects ?? []} domainId={activeDomainId ?? null} canEdit
               onRefresh={onRefresh} onOpenElement={openElement} />}
           </ElementDrilldown>
@@ -659,14 +618,14 @@ export function ElementsListView({ onRefresh, activeDomainId, onNavigate, onView
       )}
       {effectiveViewMode === 'gantt' && (
         <div className="flex-1 overflow-hidden">
-          <ElementDrilldown key={activeDomainId ?? 'none'} label={t('Timeline')} onNavigate={onNavigate} onViewChange={onViewChange} domainName={activeDomainName} onDetailChange={setDrillDetailOpen}>
+          <ElementDrilldown key={activeDomainId ?? 'none'} label={t('Timeline')} onNavigate={onNavigate} onViewChange={onViewChange} onDetailChange={setDrillDetailOpen}>
             {openElement => <GanttView elements={filteredElements} sections={groupedSections} onRefresh={onRefresh} phases={domainPhases} milestones={objectMilestones} onElementOpen={(el) => openElement(el.id)} />}
           </ElementDrilldown>
         </div>
       )}
       {effectiveViewMode === 'calendar' && (
         <div className="flex-1 overflow-hidden">
-          <ElementDrilldown key={activeDomainId ?? 'none'} label={t('Calendar')} onNavigate={onNavigate} onViewChange={onViewChange} domainName={activeDomainName} onDetailChange={setDrillDetailOpen}>
+          <ElementDrilldown key={activeDomainId ?? 'none'} label={t('Calendar')} onNavigate={onNavigate} onViewChange={onViewChange} onDetailChange={setDrillDetailOpen}>
             {openElement => <CalendarView defaultMode="month" elements={filteredElements} onElementClick={(el) => openElement(el.id)} onRefresh={onRefresh} />}
           </ElementDrilldown>
         </div>
@@ -675,7 +634,7 @@ export function ElementsListView({ onRefresh, activeDomainId, onNavigate, onView
         <div className="flex-1 flex items-center justify-center p-12 text-center">
           <div>
             <p className="text-[13px] text-muted-foreground">
-              {t('Domain-level Workers view is coming soon. Open an Object to see its Workers tab.')}
+              {t('Open an Object to see its Workers tab.')}
             </p>
           </div>
         </div>
@@ -683,7 +642,7 @@ export function ElementsListView({ onRefresh, activeDomainId, onNavigate, onView
 
       <QuickAddElementPopup
         open={quickAddOpen}
-        contextLabel={quickAddLabel ?? activeDomainName ?? 'Domain'}
+        contextLabel={quickAddLabel ?? undefined}
           contextKind={quickAddKind}
         onClose={() => setQuickAddOpen(false)}
         onSubmit={handleQuickAddSubmit}
@@ -720,21 +679,16 @@ export function ElementsListView({ onRefresh, activeDomainId, onNavigate, onView
 
 
 function ElementsHierarchyHeader({
-  domainName,
   count,
-  onDomainClick,
   onAdd,
 }: {
-  domainName: string;
   count?: number;
-  onDomainClick?: () => void;
   onAdd?: () => void;
 }) {
   const { t } = useI18n();
   return (
     <PageHeader
       crumbs={[
-        { id: 'domain', label: domainName, icon: <DomainIcon size={14} />, onClick: onDomainClick },
         { id: 'elements', label: t('Elements') },
       ]}
       count={count}
@@ -748,11 +702,11 @@ function ElementsHierarchyHeader({
   );
 }
 
-function ElementsDomainEmptyState({ onAdd }: { onAdd: () => void }) {
+function ElementsEmptyState({ onAdd }: { onAdd: () => void }) {
   return (
     <EmptyState
       art="elements"
-      title="Add Elements to this Domain"
+      title="Create your first Element"
       description="An Element is a unit of execution — anything actionable or worth recording."
       cta="Create Element"
       onCta={onAdd}

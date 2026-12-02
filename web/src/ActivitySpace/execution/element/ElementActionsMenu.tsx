@@ -141,7 +141,7 @@ export function ElementActionsMenu({
       memberIds={memberIds}
       moveLabel={t('Move to Object')}
       multiHomeLabel={t('Multi-home to Object')}
-      targetEmptyLabel={primaryId ? t('No other Objects in this Domain') : t('No Objects yet')}
+      targetEmptyLabel={primaryId ? t('No other Objects') : t('No Objects yet')}
       onDuplicate={duplicate}
       onMove={move}
       onToggleMultiHome={toggleMultiHome}

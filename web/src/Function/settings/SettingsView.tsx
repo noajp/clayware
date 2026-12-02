@@ -13,7 +13,6 @@ import { getCachedChartPalette, setCachedChartPalette, usePreference } from './p
 import { applyCustomTheme, readCustomTheme } from './customTheme';
 import { CustomThemeRows } from './CustomThemeRows';
 import { OPTIONS as THEME_OPTIONS, FONT_SIZES, FONT_SIZE_KEY, DEFAULT_FONT_KEY, applyFontSize } from './appearanceOptions';
-import { DomainListSettings } from './DomainListSettings';
 import { TeamSettings } from './TeamSettings';
 import { ActivitySpaceSettings } from './ActivitySpaceSettings';
 import { MemberSettings } from './MemberSettings';
@@ -88,7 +87,7 @@ export function SettingsView() {
       case 'automation': return <AutomationSettings />;
       case 'workspace': return <ActivitySpaceSettings />;
       case 'members': return <MemberSettings />;
-      case 'domain': return <><DomainListSettings /><TeamSettings /></>;
+      case 'domain': return <TeamSettings />;
       case 'api': return <ClaywareConnectPanel />;
       case 'assets': return <AssetRelayPanel />;
       case 'plans': return <PlanSettings />;

@@ -418,7 +418,7 @@ export function BulkActionBar({
             </div>
             {visibleObjects.length === 0 ? (
               <div className="px-3 py-3 text-[12px] text-muted-foreground/70">
-                {t('No other Objects in this Domain')}
+                {t('No other Objects')}
               </div>
             ) : (
               visibleObjects.map(o => (

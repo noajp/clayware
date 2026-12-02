@@ -9,7 +9,6 @@ import { ModePanel } from '@/Frame/ModePanel';
 import { useUserPreferences } from '@/Function/settings/useUserPreferences';
 import { DiscoverModal } from '@/Frame/DiscoverModal';
 import { MainContent } from '@/Frame/MainContent';
-import { CreateView, type CreateType, type CreateResult } from '@/Frame/CreateView';
 import { CommandPalette } from '@/Frame/CommandPalette';
 import { QuickAddElementLauncher } from '@/Frame/QuickAddElementLauncher';
 import { ClaywareCopilotPanel } from '@/AIP/ai/ClaywareCopilotPanel';
@@ -20,7 +19,7 @@ import { forwardAfterNavigation, recordNavigation, routeKeyOf, stepBack, stepFor
 import { isItemScreen, newTab, openScreen } from '@/Frame/tabState';
 import { mergeNavigation, navigationAfterDomainChange, navigationForView } from '@/Frame/navigationState';
 import type { NavigationState } from '@/types/navigation';
-import { useDomains, useObjects, createObject, createActivitySpace, useActivitySpaces, fetchAllWorkers, type Worker } from '@/hooks/useSupabase';
+import { useDomains, createObject, createActivitySpace, useActivitySpaces, fetchAllWorkers, type Worker } from '@/hooks/useSupabase';
 import { QuickAddObjectPopup } from '@/ActivitySpace/execution/object/QuickAddObjectPopup';
 import { linkObjectToStrategy } from '@/hooks/strategyData';
 import { QuickAddNotebookPopup } from '@/ActivitySpace/artifacts/notebook/QuickAddNotebookPopup';
@@ -29,7 +28,7 @@ import { createVision } from '@/hooks/visionData';
 import { placeNewNotebook, seedNotebook, setNextNotebookFolder } from '@/ActivitySpace/artifacts/notebook/notebookActions';
 import { useNotes } from '@/hooks/useNotesDb';
 import { useAuthContext } from '@/providers/AuthProvider';
-import { getActiveDomainId, setActiveDomainId, ACTIVE_DOMAIN_CHANGE_EVENT, CREATE_DOMAIN_EVENT } from '@/Function/space/domainsStore';
+import { getActiveDomainId, setActiveDomainId, ACTIVE_DOMAIN_CHANGE_EVENT } from '@/Function/space/domainsStore';
 import { useActiveSpaceId, setActiveSpaceId } from '@/Function/space/activeSpaceStore';
 import { OnboardingCreate } from '@/Function/space/OnboardingCreate';
 import { MyInvitations } from '@/Function/membership/MyInvitations';
@@ -54,6 +53,8 @@ import { notifyError } from '@/Function/shared/toastStore';
 import { ModeRail } from '@/Frame/ModeRail';
 import { railSectionOf, type RailSection } from '@/Frame/railSections';
 import { useVisions } from '@/hooks/visionData';
+import { useSpaceExplorer } from '@/hooks/useSpaceExplorer';
+import { useSpaceTypes } from '@/hooks/useSpaceTypes';
 
 export default function Home() {
   const { isAuthenticated, loading: authLoading } = useAuthContext();
@@ -752,7 +753,6 @@ function WorkspaceContent({
   };
   // Nothing is created up front: a Space may start from a Strategy as well
   // as from a Domain, so the person picks where to begin.
-  const [createType, setCreateType] = useState<CreateType | null>(null);
   const [pendingNewNote, setPendingNewNote] = useState(0);
   // The workspace owns the Object creation popup.
   const [objectPopupOpen, setObjectPopupOpen] = useState(false);
@@ -763,19 +763,10 @@ function WorkspaceContent({
   // The Object popup uses the same visible Domain list as shell navigation.
   const previousDomainIdRef = useRef(activeDomainId);
 
-  useEffect(() => {
-    const handler = () => setCreateType('domain');
-    window.addEventListener(CREATE_DOMAIN_EVENT, handler);
-    return () => window.removeEventListener(CREATE_DOMAIN_EVENT, handler);
-  }, []);
-
-  // An Object lives in a Domain: with none yet, creating one starts with the Domain.
-  const hasDomains = domains.length > 0;
   const openObjectPopup = useCallback((context?: CreateObjectContext) => {
     setObjectPopupContext(context ?? null);
-    if (hasDomains) setObjectPopupOpen(true);
-    else setCreateType('domain');
-  }, [hasDomains]);
+    setObjectPopupOpen(true);
+  }, []);
   // The sidebar's "+" in Notebook mode — the same quick-create card,
   // asking for the notebook's name.
   const [notebookPopupOpen, setNotebookPopupOpen] = useState(false);
@@ -795,10 +786,7 @@ function WorkspaceContent({
       .catch((e) => console.error('Failed to load workers for object popup', e));
   }, [objectPopupOpen, activeDomainId]);
 
-  const activeDomainObjectTypes = useMemo<string[]>(
-    () => (activeDomainId ? domains.find((d) => d.id === activeDomainId)?.object_types ?? [] : []),
-    [activeDomainId, domains],
-  );
+  const { objectTypes } = useSpaceTypes();
 
   // Narrow windows: the sidebar steps aside so the page keeps its width —
   // always, whatever was chosen; it can still be peeked at as a drawer. Wide
@@ -822,7 +810,7 @@ function WorkspaceContent({
     return () => window.removeEventListener('resize', apply);
   }, []);
 
-  const { data: explorerData, loading, error, refetch } = useObjects(activeDomainId);
+  const { data: explorerData, loading, error, refetch } = useSpaceExplorer(activeSpaceId, domains);
 
   useEffect(() => {
     if (previousDomainIdRef.current === activeDomainId) return;
@@ -833,27 +821,20 @@ function WorkspaceContent({
     })));
   }, [activeDomainId]);
 
-  const handleCreateNew = (type: 'domain' | 'object' | 'note') => {
+  const handleCreateNew = (type: 'object' | 'note') => {
     if (type === 'note') {
       setActiveView('note');
       setPendingNewNote((n) => n + 1);
       return;
     }
-    if (type === 'object') openObjectPopup();
-    else setCreateType(type);
+    openObjectPopup();
   };
 
-  const handleCreated = async (result: CreateResult | { type: 'object'; id: string }) => {
-    if (result.type === 'object') {
-      setCreateType(null);
-      setActiveView('objects');
-      setActiveNavigation({ objectId: result.id });
-      refetch();
-      return;
-    }
+  const handleObjectCreated = async (id: string) => {
     await refetchDomains();
-    onActiveDomainChange(result.id);
-    setCreateType(null);
+    setActiveView('objects');
+    setActiveNavigation({ objectId: id });
+    void refetch();
   };
 
   // PanelLeft button in the top strip. The right behaviour
@@ -1004,21 +985,13 @@ function WorkspaceContent({
             </div>)}
             {/* The open tool's own list (Tables, Artifacts, People …), left
                 of what it opens; the Workspace has none. */}
-            {!createType && (
-              <ModePanel activeView={activeTab.activeView} navigation={activeTab.navigation}
-                onNavigate={handleSidebarNavigate} onViewChange={handleSidebarViewChange}
-                phone={phone} drawerOpen={sidebarOverlay} onCloseDrawer={() => setSidebarOverlay(false)} />
-            )}
+            <ModePanel activeView={activeTab.activeView} navigation={activeTab.navigation}
+              onNavigate={handleSidebarNavigate} onViewChange={handleSidebarViewChange}
+              phone={phone} drawerOpen={sidebarOverlay} onCloseDrawer={() => setSidebarOverlay(false)} />
             <div className="flex-1 min-w-0 flex flex-col overflow-hidden">
-            {createType ? (
-              <CreateView
-                type={createType}
-                onCancel={() => setCreateType(null)}
-                onCreated={handleCreated}
-              />
-            ) : (
+            {
               // Render every kept view's tree; only the active one is visible.
-              // The others stay mounted so their internal state (Domain tab,
+              // The others stay mounted so their internal state (the open tab,
               // expand state, scroll, edit drafts, etc.) survives a swap.
               tabs.map((tab) => {
                 const isActive = tab.id === activeTab.id;
@@ -1045,7 +1018,7 @@ function WorkspaceContent({
                   </div>
                 );
               })
-            )}
+            }
             </div>
           </div>
           {!aiScreen && (
@@ -1098,22 +1071,18 @@ function WorkspaceContent({
         onClose={() => setObjectPopupOpen(false)}
         workers={objectPopupWorkers}
         keyMissing={keyMissing}
-        domains={domains}
-        types={activeDomainObjectTypes}
-        defaultDomainId={objectPopupContext?.domainId ?? (activeDomainId || null)}
+        types={objectTypes}
         contextLabel={objectPopupContext?.strategy?.name}
         onSubmit={async (input) => {
           const created = await createObject({
             name: input.name,
             description: input.description ?? null,
-            domain_id: input.domainId ?? activeDomainId,
-            domain_ids: input.domainIds,
             type: input.type ?? null,
             lead_id: input.leadWorkerId ?? null,
             due_date: input.dueDate ?? null,
           });
           if (objectPopupContext?.strategy) await linkObjectToStrategy(objectPopupContext.strategy.id, created.id);
-          await handleCreated({ type: 'object', id: created.id });
+          await handleObjectCreated(created.id);
         }}
       />
     </div>

@@ -27,8 +27,9 @@ const NotebookSurface = dynamic(() => import('@/ActivitySpace/artifacts/notebook
 const ElementsListView = dynamic(() => import('@/ActivitySpace/execution/element/ElementsListView').then(m => m.ElementsListView), { ssr: false, loading: viewLoading });
 const MyElementsView = dynamic(() => import('@/ActivitySpace/home/MyElementsView').then(m => m.MyElementsView), { ssr: false, loading: viewLoading });
 const AutomationView = dynamic(() => import('@/Function/automation/AutomationView').then(m => m.AutomationView), { ssr: false, loading: viewLoading });
+// The Objects screen also answers the names a saved screen may still carry.
+const OBJECTS_VIEWS = new Set(['objects', 'domain-overview', 'domains']);
 const DomainView = dynamic(() => import('@/ActivitySpace/execution/domain/DomainView').then(m => m.DomainView), { ssr: false, loading: viewLoading });
-const DomainsView = dynamic(() => import('@/ActivitySpace/execution/domain/DomainsView').then(m => m.DomainsView), { ssr: false, loading: viewLoading });
 const TableView = dynamic(() => import('@/ActivitySpace/table').then(m => m.TableView), { ssr: false, loading: viewLoading });
 const FilesView = dynamic(() => import('@/ActivitySpace/artifacts').then(m => m.FilesView), { ssr: false, loading: viewLoading });
 const SlidesView = dynamic(() => import('@/ActivitySpace/artifacts/slides').then(m => m.SlidesView), { ssr: false, loading: viewLoading });
@@ -143,11 +144,6 @@ export function MainContent({ activeActivity, navigation, onNavigate, onViewChan
                 createRequested={!!navigation.strategyCreate}
                 onCreateHandled={() => onNavigate({ strategyCreate: null })}
                 onSelectStrategy={(id) => onNavigate({ strategyId: id })}
-                onOpenDomain={(domainId) => {
-                  setActiveDomainId(domainId);
-                  onNavigate({ objectId: null });
-                  onViewChange?.('domain-overview');
-                }}
                 onOpenObject={(objectId, domainId) => {
                   if (domainId) setActiveDomainId(domainId);
                   onNavigate({ objectId, objectDomainId: domainId ?? undefined });
@@ -194,26 +190,6 @@ export function MainContent({ activeActivity, navigation, onNavigate, onViewChan
             </div>
           )}
 
-          {activeActivity === 'domains' && (
-            <div className="flex-1 overflow-auto bg-card">
-              <DomainsView onOpen={(id) => { setActiveDomainId(id); onNavigate({ objectId: null, landOnTab: 'overview' }); onViewChange?.('domain-overview'); }} />
-            </div>
-          )}
-
-          {/* The Domain itself: its page with the Overview and All Objects tabs,
-              opening on Overview. */}
-          {activeActivity === 'domain-overview' && (
-            <DomainView
-              surface="domain"
-              navigation={{ ...navigation, objectId: null }}
-              onNavigate={(nav) => { onNavigate(nav); if (nav.objectId) onViewChange?.('objects'); }}
-              onRefresh={onRefresh}
-              activeDomainId={activeDomainId}
-              onViewChange={onViewChange}
-              onOpenHere={onOpenHere}
-            />
-          )}
-
           {activeActivity === 'domain-elements' && (
             <div className="flex-1 flex flex-col overflow-hidden bg-card">
               <ElementsListView
@@ -249,9 +225,8 @@ export function MainContent({ activeActivity, navigation, onNavigate, onViewChan
             </div>
           )}
 
-          {activeActivity === 'objects' && (
+          {OBJECTS_VIEWS.has(activeActivity) && (
             <DomainView
-              surface="objects"
               navigation={navigation}
               onNavigate={onNavigate}
               onRefresh={onRefresh}

@@ -17,10 +17,11 @@ import { deleteVision, updateVision, useMyVisionRoles, useVisions } from '@/hook
 import { useStrategiesInSpace } from '@/hooks/strategyData';
 import { useObjects } from '@/hooks/useSupabase';
 import { useActiveSpaceId } from '@/Function/space/activeSpaceStore';
+import { objectInSpace } from '@/Function/space/objectInSpace';
 import { portfolioOfObject } from '@/ActivitySpace/strategy/initiative/initiativeTree';
 import type { ClaywareObjectWithChildren, StrategyWithObjects, Vision } from '@/types/database';
 import {
-  activityTree, litRow, objectInSpace, objectRowKey, portfolioRowKey, rowsOf, visionRowKey,
+  activityTree, litRow, objectRowKey, portfolioRowKey, rowsOf, visionRowKey,
   type OpenItem, type PortfolioBranch,
 } from './activityTree';
 
