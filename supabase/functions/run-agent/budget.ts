@@ -10,6 +10,11 @@ import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
 /** A person's own monthly budget for runs outside any Space. */
 export const USER_MONTHLY_BUDGET_USD = 20;
 
+/** Where the budget's month begins: the first UTC midnight of `now`'s month. */
+export function budgetMonthStart(now = new Date()): Date {
+  return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
+}
+
 export interface RunBudget { budget: number; spentBefore: number }
 
 /**
@@ -21,7 +26,7 @@ export async function loadRunBudget(
   run: { id: string; activity_space_id: string | null },
   userId: string,
 ): Promise<RunBudget> {
-  const monthStart = new Date(); monthStart.setUTCDate(1); monthStart.setUTCHours(0, 0, 0, 0);
+  const monthStart = budgetMonthStart();
   let budget = USER_MONTHLY_BUDGET_USD;
   let spentQuery = admin.from("agent_runs").select("cost_usd").gte("created_at", monthStart.toISOString()).neq("id", run.id);
   // What the Sustainment's AI spent reading files: always a Space's.

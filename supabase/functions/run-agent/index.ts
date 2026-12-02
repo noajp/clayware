@@ -223,8 +223,8 @@ import {
 import { chainClaimOf, mintChainJwt } from "../_shared/delegatedAuth.ts";
 import { constraintDraftSignals, constraintOfferCandidate, constraintOfferText, definitionConstraintBlock, effectiveDefinitionText, strategyConstraintSection, type ActiveConstraintFact } from "../_shared/constraintDrafts.ts";
 import { recordIntegrationAuthFailure, recordIntegrationUse } from "../_shared/credentialUseAudit.ts";
-import { loadRunBudget, USER_MONTHLY_BUDGET_USD } from "./budget.ts";
-import { chatBudgetNote, chatBudgetStop, messageStartCost } from "./chatBudget.ts";
+import { budgetMonthStart, loadRunBudget, USER_MONTHLY_BUDGET_USD } from "./budget.ts";
+import { chatBudgetNote, chatBudgetStop, chatStartCost } from "./chatBudget.ts";
 import { captureMemories, captureScopeOf, landingWorthDistilling, loadStepTitles } from "./memoryCapture.ts";
 import { loadMemoryContext, recordMemoryUses } from "../_shared/memoryDb.ts";
 import { requestContent, type Attachment } from "../_shared/attachments.ts";
@@ -346,7 +346,7 @@ type Run = {
   /** A plan run (B8): writes recorded as a plan instead of executed. */
   plan_mode: boolean;
   transcript: Transcript | null; step_count: number; model: string | null;
-  input_tokens: number; output_tokens: number; cost_usd: number; activity_space_id: string | null;
+  input_tokens: number; output_tokens: number; cost_usd: number; activity_space_id: string | null; created_at: string;
   continuation_count: number; continuation_token: string | null;
   /** The approval mode this run started under, snapshotted by serve(); null until first driven. */
   approval_mode: string | null;
@@ -6793,7 +6793,7 @@ async function chat(a: ExecArgs, said: string): Promise<void> {
   let containerId: string | undefined = run.transcript?.container;
   let pending = run.transcript?.pending as SavedPending | undefined;
   const hadWork = !!pending;
-  const startCost = messageStartCost(isMessage, Number(run.cost_usd || 0), run.transcript?.messageStartCost);
+  const startCost = chatStartCost(a.body, run);
 
   // The context this turn runs under: the newest the client sent with
   // its message, else the one the transcript kept, else the run's Space.
@@ -6920,11 +6920,12 @@ async function chat(a: ExecArgs, said: string): Promise<void> {
   };
   const displaysFor = (calls: ToolCall[]) => displaysUnderMode(calls.map((c) => approvalDisplayForCall(turn.toolset?.tools ?? new Map(), c)), turnMode);
 
+  // What every transcript the chat writes keeps beside its messages.
+  const carried = () => ({ context, messageStartCost: startCost, ...(containerId ? { container: containerId } : {}) });
   const saveTranscript = async (p: SavedPending | undefined = pending) => {
     const transcript: Transcript = {
       messages: stripToolResultImages(state.messages), turns: state.turns, nudges: state.nudges, revisions: 0,
-      context, messageStartCost: startCost,
-      ...(containerId ? { container: containerId } : {}),
+      ...carried(),
       ...(p ? { pending: stripPendingImages(p) } : {}),
     };
     const clean = JSON.parse(JSON.stringify(transcript).replace(/\\u0000/g, ""));
@@ -7352,7 +7353,7 @@ async function chat(a: ExecArgs, said: string): Promise<void> {
         admin, run, pending: p, messages: state.messages, turns: state.turns, nudges: state.nudges,
         displays: displaysFor(p.calls),
         integrationId: turn.toolset?.tools.get(p.calls[0].name)?.integration.id ?? null,
-        keep: { context, messageStartCost: startCost, ...(containerId ? { container: containerId } : {}) },
+        keep: carried(),
       });
       await updateCopilotSessionMessages(admin, sessionId, (messages) => [...messages,
         resumedAssistantMessage({
@@ -7387,7 +7388,10 @@ async function chat(a: ExecArgs, said: string): Promise<void> {
       await flushLifted();
       await saveTranscript();
       const note = outcome.kind === "budget"
-        ? chatBudgetNote(budgetStop() ?? "month", { budget, messageCap: MAX_RUN_COST_USD, inSpace: !!run.activity_space_id })
+        ? chatBudgetNote(budgetStop() ?? "month", {
+          budget, spentBefore, messageCap: MAX_RUN_COST_USD, inSpace: !!run.activity_space_id,
+          runCreatedAt: run.created_at, monthStart: budgetMonthStart(),
+        })
         : outcome.kind === "refusal" ? "モデルがこの依頼を断ったため、続きは止まりました。"
         : "作業の上限に達したため、続きは止まりました。チャットで話しかけると続けられます。";
       await updateCopilotSessionMessages(admin, sessionId, (messages) => [...messages,
