@@ -7,7 +7,7 @@ import { Tag } from '@/ui/icons';
 // =============================================================
 // EntityChip & TagBadge — distinct visual grammar for Objects vs Tags.
 //
-// - EntityChip (Object / Domain / Entity reference): borderless icon + text,
+// - EntityChip (Object / Entity reference): borderless icon + text,
 //   quiet and scan-friendly so titles & status remain the visual lead.
 // - TagBadge (Labels / Tags): the label's coloured Tag mark (the same mark
 //   as the Element page's Label island) + its text in an outlined pill.

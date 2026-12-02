@@ -353,14 +353,14 @@ export const ElementRow = memo(function ElementRow({
             )}
           </ContextMenuSubContent>
         </ContextMenuSub>
-        {elementScopedColumns(allCustomColumns).length > 0 && (
+        {allCustomColumns.length > 0 && (
           <ContextMenuSub {...subProps('more')}>
             <ContextMenuSubTrigger className="gap-2" onPointerEnter={() => setOpenSub('more')}>
               <Grip className="size-4" />
               {t('More properties')}
             </ContextMenuSubTrigger>
             <ContextMenuSubContent className="min-w-[190px] max-h-80 overflow-auto">
-              {elementScopedColumns(allCustomColumns).map((col) => (
+              {allCustomColumns.map((col) => (
                 <PropertyContextSub
                   key={col.id}
                   col={col}
@@ -397,12 +397,6 @@ export const ElementRow = memo(function ElementRow({
 });
 
 // ── Context-menu helpers (Element rows) ───────────────────────────────────
-
-// Element-keyed Properties only — a Domain Object list's domain-scoped
-// columns tag Objects, so they have no per-Element value to edit here.
-function elementScopedColumns(cols: CustomColumnWithValues[]): CustomColumnWithValues[] {
-  return cols.filter((c) => c.domain_id == null);
-}
 
 // Quick-set presets for the Due date submenu; a precise date is a cell /
 // detail-panel edit.

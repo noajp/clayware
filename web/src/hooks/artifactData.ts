@@ -48,10 +48,9 @@ export async function placeDeck(deckId: string, folderId: string): Promise<boole
   return (data?.length ?? 0) > 0;
 }
 
-/** Which tab of Artifacts: the Space, one Domain, one Object, or your own. */
+/** Which tab of Artifacts: the Space, one Object, or your own. */
 export type ArtifactPlace =
   | { scope: 'space' }
-  | { scope: 'domain'; domainId: string }
   | { scope: 'object'; objectId: string }
   | { scope: 'my'; userId: string };
 
@@ -59,13 +58,12 @@ export type ArtifactPlace =
 function placeColumns(place: ArtifactPlace) {
   return {
     scope: place.scope,
-    domain_id: place.scope === 'domain' ? place.domainId : null,
     object_id: place.scope === 'object' ? place.objectId : null,
     owner_id: place.scope === 'my' ? place.userId : null,
   };
 }
 
-const FOLDER_COLUMNS = 'id, activity_space_id, domain_id, parent_id, app, name, position, scope, object_id, owner_id, is_root';
+const FOLDER_COLUMNS = 'id, activity_space_id, parent_id, app, name, position, scope, object_id, owner_id, is_root';
 
 /** The tab's root folder, made on first use. Two people making it at once
  *  meet the unique index; the loser reads the winner's. */
@@ -74,7 +72,6 @@ export async function ensureArtifactRoot(spaceId: string, place: ArtifactPlace):
   const find = async () => {
     let q = supabase.from('folders').select('id').eq('activity_space_id', spaceId).eq('app', 'files')
       .eq('is_root', true).eq('scope', cols.scope).is('deleted_at', null);
-    q = cols.domain_id ? q.eq('domain_id', cols.domain_id) : q.is('domain_id', null);
     q = cols.object_id ? q.eq('object_id', cols.object_id) : q.is('object_id', null);
     q = cols.owner_id ? q.eq('owner_id', cols.owner_id) : q.is('owner_id', null);
     const { data, error } = await q.limit(1);

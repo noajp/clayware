@@ -68,7 +68,7 @@ function ElementCreatedCard({ entity }: { entity: CreatedEntity }) {
   const status = element?.status ?? entity.status ?? undefined;
   return (
     <CardShell muted={gone}
-      onOpen={gone ? undefined : () => openInApp('domain-elements', {
+      onOpen={gone ? undefined : () => openInApp('element', {
         elementId: entity.id,
         ...(objectId ? { objectId } : {}),
       })}>

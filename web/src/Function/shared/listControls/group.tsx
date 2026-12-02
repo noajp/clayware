@@ -29,7 +29,7 @@ const PRIORITY_RANK: readonly string[] = PRIORITY_ORDER;
 type Bucket = { id: string; name: string; icon?: React.ReactNode; elements: ElementWithDetails[] };
 
 // Section icons per group type — keeps the bg-muted/70 band visually
-// consistent with the existing Domain / Object headers.
+// consistent with the existing Object headers.
 function iconForGroup(groupBy: ListGroupBy, bucketId: string): React.ReactNode | undefined {
   if (bucketId === NO_VALUE_BUCKET) return undefined;
   switch (groupBy) {

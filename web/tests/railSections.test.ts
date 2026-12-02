@@ -5,7 +5,7 @@ describe('railSectionOf', () => {
   it('puts each screen under its place on the rail', () => {
     expect(railSectionOf('ai')).toBe('assistant');
     expect(railSectionOf('inbox')).toBe('inbox');
-    expect(['vision', 'strategy', 'objects', 'domain-elements'].map(railSectionOf))
+    expect(['vision', 'strategy', 'objects', 'element'].map(railSectionOf))
       .toEqual(Array(4).fill('activity'));
     expect(['team', 'workload'].map(railSectionOf)).toEqual(['team', 'team']);
   });

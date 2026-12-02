@@ -6,7 +6,7 @@ import { forwardRef, useId, type ReactNode, type SVGProps } from 'react';
 // Clayware's own icons, drawn on a 16-unit grid.
 //
 // Two kinds of mark, one family:
-//   things   — the concepts and places (a Domain, a Table, the trash): a solid
+//   things   — the concepts and places (an Object, a Table, the trash): a solid
 //              shape, slim rather than square, with fine knockouts for its
 //              inner detail (a table's cells, a shield's check). Solid reads
 //              at small sizes and shows the selected row as brighter.

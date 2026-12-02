@@ -20,8 +20,7 @@ import type * as H from './database'
 import type {
   AgentActionStatus, AgentRunMode, AgentRunStatus, AgentRunStepType, ApprovalState,
   AssetKind, AssetStatus, CodeChangeState, CommentAuthorKind, CustomColumnOptions, CustomColumnType,
-  DataTableColumnType, DataTableStatus, DomainAIConfig, DomainMemberRole, DomainPhaseDefaults,
-  DomainPrivacy, RiskThresholds, EdgeType, ElementDirection, ElementPriority, ElementStatus,
+  DataTableColumnType, DataTableStatus, RiskThresholds, EdgeType, ElementDirection, ElementPriority, ElementStatus,
   IntentAlignmentKind, IntentAlignmentSeverity, IntentBindingTarget, IntentEscalationStatus,
   IntentEscalationTrigger, IntentKind, IntentLineageKind, IntentNextActionStatus, IntentPredictionRole,
   IntentRelationship, IntentStatus, IntentVerdict, InvitationRole, InvitationStatus, MeasureDirection,
@@ -53,23 +52,12 @@ interface ColumnOverrides {
   space_approval_mode_changes: { from_mode: 'ask' | 'auto' | 'free' | null; to_mode: 'ask' | 'auto' | 'free' }
   // The chat transcript; readers check Array.isArray before use.
   ai_sessions: { messages: unknown[] }
-  domains: {
-    privacy: DomainPrivacy
-    ai_config: DomainAIConfig | null
-    element_types: string[]
-    element_type_icons: Record<string, string>
-    object_type_icons: Record<string, string>
-    label_colors: Record<string, string>
-    risk_thresholds: RiskThresholds
-    phase_defaults: DomainPhaseDefaults
-  }
   space_settings: {
     element_type_icons: Record<string, string>
     object_type_icons: Record<string, string>
     label_colors: Record<string, string>
     risk_thresholds: RiskThresholds
   }
-  domain_members: { role: DomainMemberRole }
   object_members: { role: ObjectMemberRole }
   membership_invitations: { role: InvitationRole; status: InvitationStatus }
   elements: {
@@ -230,11 +218,11 @@ interface FunctionOverrides {
     Returns: IssuedPersonalAccessToken
   }
   import_existing_work: {
-    Args: { p_object_id: string | null; p_domain_id: string | null; p_project_name: string | null; p_rows: ElementImportRow[] }
+    Args: { p_object_id: string | null; p_project_name: string | null; p_rows: ElementImportRow[] }
     Returns: Partial<ElementImportResult & { objectId: string; replayed: boolean }> | null
   }
   list_assignable_workers: {
-    Args: { p_space_id?: string | null; p_domain_id?: string | null; p_element_id?: string | null }
+    Args: { p_space_id?: string | null; p_element_id?: string | null }
   }
   ensure_board: {
     Args: { p_instances?: DefaultPlacement[]; p_space_id?: string | null; p_subject_id?: string | null }
@@ -245,7 +233,7 @@ interface FunctionOverrides {
     Args: { p_set?: Record<string, unknown> }
     Returns: MergeColumns<GenFunctions['merge_widget_document']['Returns'], { value: Record<string, unknown> }>
   }
-  get_explorer_data: { Args: { p_domain_id?: string | null; p_object_id?: string | null } }
+  get_explorer_data: { Args: { p_object_id?: string | null } }
   notify_about_element: { Args: { p_worker_id?: string | null } }
   decide_workflow_approval: { Args: { _note?: string | null } }
   resolve_work_import: {
@@ -340,9 +328,7 @@ type ExpectTrue<T extends true> = T
 interface RowChecks {
   activity_spaces: Compatible<TableRow<'activity_spaces'>, H.ActivitySpace>
   activity_space_members: Compatible<TableRow<'activity_space_members'>, H.ActivitySpaceMember>
-  domains: Compatible<TableRow<'domains'>, H.Domain>
   membership_invitations: Compatible<TableRow<'membership_invitations'>, H.MembershipInvitation>
-  object_domains: Compatible<TableRow<'object_domains'>, H.ObjectDomain>
   objects: Compatible<TableRow<'objects'>, H.ClaywareObject>
   elements: Compatible<TableRow<'elements'>, H.Element>
   workers: Compatible<TableRow<'workers'>, H.Worker>
@@ -379,7 +365,6 @@ interface RowChecks {
   code_changes: Compatible<TableRow<'code_changes'>, H.CodeChange>
   code_change_reviews: Compatible<TableRow<'code_change_reviews'>, H.CodeChangeReview>
   code_change_comments: Compatible<TableRow<'code_change_comments'>, H.CodeChangeComment>
-  domain_members: Compatible<TableRow<'domain_members'>, H.DomainMember>
   object_members: Compatible<TableRow<'object_members'>, H.ObjectMember>
   element_objects: Compatible<TableRow<'element_objects'>, H.ElementObject>
   worker_availability: Compatible<TableRow<'worker_availability'>, H.WorkerAvailability>

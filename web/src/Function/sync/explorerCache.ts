@@ -5,10 +5,10 @@ import { getQueryClient } from '@/lib/queryClient';
 
 
 // ============================================
-// Hook: Fetch All Objects (flat list per Domain)
+// Hook: Fetch All Objects (flat list)
 // ============================================
 //
-// Backed by TanStack Query — cache lives under ['explorer', domainId] and
+// Backed by TanStack Query — cache lives under ['explorer'] and
 // is shared between the sidebar tree, page views, and the optimistic-mutation
 // helpers below (updateElement / updateElements). Mutations patch the cache
 // in place before awaiting Supabase so the UI reflects user actions without

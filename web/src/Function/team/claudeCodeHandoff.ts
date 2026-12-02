@@ -1,8 +1,8 @@
 // Handing an Element to Claude Code, and where that hand-over stands.
 //
 // The dispatcher on the developer's Mac (.claude/ops/dispatch.mjs) starts a
-// Claude Code session for an Element only when its Object is in the Space of
-// the development Domain (dev_control.domain_id) — a session there writes to
+// Claude Code session for an Element only when its Object is in the
+// development Space (dev_control.activity_space_id) — a session there writes to
 // Clayware's own repository, so no other Space may start one — it is
 // labelled 'dispatch', its status is To Do or In Progress and a Claude Code
 // Worker is assigned. These

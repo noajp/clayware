@@ -256,7 +256,7 @@ export function useNotes() {
     notesInflight = (async () => {
       try {
         // The Notebook is one's own Notes, and the notebooks others placed
-        // in an Artifacts folder this person sees (a Domain's or an Object's)
+        // in an Artifacts folder this person sees (the Space's or an Object's)
         // with their sections and pages. Notes shared through an Element or
         // Object open from there, not from this tree.
         const me = await getCurrentUserId();
@@ -425,7 +425,7 @@ export function useNotes() {
 
   /** Persist the Note's link to an Object (or clear it with null). The
    *  PageView header surfaces this so users can hook a Note to an
-   *  Object/Domain when extracting bullets into Elements. */
+   *  Object when extracting bullets into Elements. */
   const setLinkedObject = useCallback(async (id: string, linkedObjectId: string | null) => {
     updateNodes((prev) => prev.map((n) => (n.id === id ? { ...n, linkedObjectId } : n)));
     const { error } = await supabase

@@ -5,7 +5,7 @@ import { Button } from '@/ui/button';
 import { useI18n } from '@/Function/i18n/I18nProvider';
 import { EmptyArt, type EmptyArtKind } from './EmptyArt';
 
-// The one "nothing here yet" surface for a list — Domains, Objects, Elements,
+// The one "nothing here yet" surface for a list — Objects, Elements,
 // and the Portfolio pages (Portfolios, Phases, Timeline).
 // Laid out the way an empty list reads in Linear: the concept's line drawing,
 // one heading, a sentence or two, and then the one decisive action that

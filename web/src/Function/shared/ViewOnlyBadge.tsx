@@ -3,7 +3,7 @@
 import { Eye } from '@/ui/icons';
 import { useI18n } from '@/Function/i18n/I18nProvider';
 
-/** Page-header mark for a Domain viewer: they read everything here and change
+/** Page-header mark for an Object's viewer: they read everything here and change
  *  nothing. The database refuses their writes; this says so up front. */
 export function ViewOnlyBadge() {
   const { t } = useI18n();

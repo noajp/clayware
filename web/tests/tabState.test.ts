@@ -31,7 +31,7 @@ const stateWith = (...tabs: AppTab[]): TabListState => ({ tabs, activeTabId: tab
 describe('what counts as an item screen', () => {
   it('names a thing through its deep selection', () => {
     expect(isItemScreen(screen('objects', { objectId: 'o1' }))).toBe(true);
-    expect(isItemScreen(screen('domain-elements', { elementId: 'e1', objectId: 'o1' }))).toBe(true);
+    expect(isItemScreen(screen('element', { elementId: 'e1', objectId: 'o1' }))).toBe(true);
     expect(isItemScreen(screen('strategy', { strategyId: 's1' }))).toBe(true);
     expect(isItemScreen(screen('tables', { tableId: 't1' }))).toBe(true);
     expect(isItemScreen(screen('note', { noteId: 'n1' }))).toBe(true);

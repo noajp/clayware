@@ -18,7 +18,7 @@ import {
 } from '@/Function/settings/labelCatalog';
 
 // A label is not a row anywhere — it is a string inside `elements.labels`
-// plus, maybe, a key in `domains.label_colors`. Settings › Labels joins the
+// plus, maybe, a key in `space_settings.label_colors`. Settings › Labels joins the
 // two and rewrites both on rename / delete. These are the joins and the
 // rewrites, with the network cut out.
 

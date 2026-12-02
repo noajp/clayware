@@ -528,7 +528,7 @@ describe('formatQuiet', () => {
   });
 });
 
-describe('parseRiskThresholds — domains.risk_thresholds is jsonb, so trust nothing', () => {
+describe('parseRiskThresholds — space_settings.risk_thresholds is jsonb, so trust nothing', () => {
   it('maps the snake_case storage keys to the model options', () => {
     expect(parseRiskThresholds({ due_soon_days: 7, stall_minutes: 90, idle_hours: 48 })).toEqual({
       dueSoonDays: 7,
@@ -551,9 +551,9 @@ describe('parseRiskThresholds — domains.risk_thresholds is jsonb, so trust not
 });
 
 describe('computeInitiativeRisk — per-Object thresholds (Settings > Elements > SLAs)', () => {
-  it('judges each Object by its own Domain thresholds', () => {
+  it('judges each Object by its own thresholds', () => {
     // Both Elements last reported 40 minutes ago. A keeps the default (25m)
-    // and is stalled; B's Domain allows 60m and is not.
+    // and is stalled; B allows 60m and is not.
     const objects: RiskObject[] = [
       { id: 'a', name: 'A' },
       { id: 'b', name: 'B', thresholds: { stallMinutes: 60 } },
@@ -567,7 +567,7 @@ describe('computeInitiativeRisk — per-Object thresholds (Settings > Elements >
     expect(report.objects.map((r) => [r.object.id, r.reason])).toEqual([['a', 'stalled']]);
   });
 
-  it('widens the due-soon horizon for an Object whose Domain asks for it', () => {
+  it('widens the due-soon horizon for an Object whose thresholds ask for it', () => {
     const in5days = dateKeyPlus(NOW, 5);
     const objects: RiskObject[] = [
       { id: 'a', name: 'A' }, // default 3 days → not soon
@@ -582,7 +582,7 @@ describe('computeInitiativeRisk — per-Object thresholds (Settings > Elements >
     expect(report.objects.map((r) => [r.object.id, r.reason])).toEqual([['b', 'due_soon']]);
   });
 
-  it('lets a Domain wait longer before calling an Object idle', () => {
+  it('lets thresholds wait longer before calling an Object idle', () => {
     const objects: RiskObject[] = [
       { id: 'a', name: 'A' }, // default 24h
       { id: 'b', name: 'B', thresholds: { idleHours: 72 } },
@@ -627,7 +627,7 @@ describe('parseRiskThresholds — an extreme value must not poison a report', ()
   it('rejects a due_soon_days large enough to push dateKeyPlus out of Date range', () => {
     // Regression: an unbounded due_soon_days let dateKeyPlus produce
     // "NaN-NaN-NaN", which then compared as *greater than* every real date
-    // string — silently flagging every dated Element in the Domain as due
+    // string — silently flagging every dated Element in the Space as due
     // soon instead of erroring.
     expect(parseRiskThresholds({ due_soon_days: 1e8 })).toEqual({});
     expect(dateKeyPlus(NOW, RISK_THRESHOLD_MAX.due_soon_days)).not.toBe('NaN-NaN-NaN');

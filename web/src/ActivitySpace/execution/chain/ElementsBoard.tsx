@@ -68,7 +68,7 @@ export function ElementsBoard({ elements, objects, canEdit, onRefresh, onOpenEle
 
   // The fleet readings, flat: no Objects group the cards here — the
   // columns do — but each card is built by the same core the Portfolio's
-  // buildFleet uses, from the same context over the Domain's Elements.
+  // buildFleet uses, from the same context over the board's Elements.
   const cards = useMemo(() => {
     const ctx = fleetCardContext({ elements: rows, measures: [], bindings: [], edges, runs });
     return orderFleetCards(rows.map((r) => fleetCard(ctx, r)));
@@ -91,8 +91,7 @@ export function ElementsBoard({ elements, objects, canEdit, onRefresh, onOpenEle
   // The Object popup's target, built at the press from what this board
   // already reads: the Object's Elements (the rows), every row as the
   // blocker lookup's upstreams, the depends_on edges, the runs, and
-  // the same waiting map the cards' chips read. This host knows its
-  // Domain's id, not its name, so the header's Domain line stays out.
+  // the same waiting map the cards' chips read.
   const objectTargetFor = (objectId: string): ObjectExecuteTarget | null => {
     const object = objectById.get(objectId);
     if (!object) return null;

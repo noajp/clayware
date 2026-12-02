@@ -1,7 +1,6 @@
 'use client';
 
 import { useQuery } from '@tanstack/react-query';
-import { isNotThereYet } from '@/Function/settings/spaceCatalog';
 import { supabase } from '@/lib/supabase';
 import { handoffBlock, type HandoffBlock } from '@/Function/team/claudeCodeHandoff';
 
@@ -18,12 +17,8 @@ export interface ClaudeCodeScope {
 
 async function devSpaceId(): Promise<string | null> {
   const { data, error } = await supabase.from('dev_control').select('activity_space_id').eq('id', 1).maybeSingle();
-  if (!error) return data?.activity_space_id ?? null;
-  if (!isNotThereYet(error)) throw error;
-  // Until the database has the column: the Space of its Domain.
-  const before = await supabase.from('dev_control').select('domain:domains(activity_space_id)').eq('id', 1).maybeSingle();
-  if (before.error) throw before.error;
-  return (before.data as { domain: { activity_space_id: string | null } | null } | null)?.domain?.activity_space_id ?? null;
+  if (error) throw error;
+  return data?.activity_space_id ?? null;
 }
 
 export function useClaudeCodeScope(objectId: string | null): ClaudeCodeScope {

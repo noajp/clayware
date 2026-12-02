@@ -1,7 +1,7 @@
 // The persisted query cache belongs to one user.
 //
 // On a shared machine the next person to sign in must never be shown the
-// previous person's Domains, members or Elements restored from IndexedDB. The
+// previous person's Objects, members or Elements restored from IndexedDB. The
 // cache is keyed per user, and whenever the signed-in user changes every
 // other user's blob — and the unscoped blob from before caches were per user
 // — is dropped.

@@ -302,7 +302,7 @@ export function AppSidebar({
               onOpen('strategy', { strategyId: f.id, visionId: allStrategies.find((st) => st.id === f.id)?.vision_id ?? null });
               return;
             }
-            if (f.kind === 'element' && !f.objectId) { if (onOpenItem) onOpenItem('domain-elements', { elementId: f.id }); else onOpen('domain-elements', { elementId: f.id }); return; }
+            if (f.kind === 'element' && !f.objectId) { if (onOpenItem) onOpenItem('element', { elementId: f.id }); else onOpen('element', { elementId: f.id }); return; }
             if (f.kind === 'element') requestElementDetail(f.id); else requestObjectPage();
             const nav = { objectId: f.objectId };
             if (onOpenItem) onOpenItem('objects', nav);

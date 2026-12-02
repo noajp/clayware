@@ -1,6 +1,6 @@
 // Board and page surfaces: widget names and descriptions, the widget picker,
-// the Calendar grid, Create Domain, and the overview widgets' own copy.
-// One row per message: [ja, ko, fr, es]. Concept names (Domain, Object,
+// the Calendar grid, and the overview widgets' own copy.
+// One row per message: [ja, ko, fr, es]. Concept names (Object,
 // Element, Portfolio, Space, Worker, Phase) stay English in every language.
 type Row = [ja: string, ko: string, fr: string, es: string];
 
@@ -56,7 +56,6 @@ const SURFACE_MESSAGES: Record<string, Row> = {
   // ── Widget names ──────────────────────────────────────────────
   'AI app': ['AI アプリ', 'AI 앱', 'App IA', 'App de IA'],
   'Deck': ['スライド', '슬라이드', 'Présentation', 'Presentación'],
-  'Approaches': ['アプローチ', '접근 방식', 'Approches', 'Enfoques'],
   'Related Portfolios': ['関連する Portfolio', '관련 Portfolio', 'Portfolios liés', 'Portfolios relacionados'],
   'Portfolio intent': ['Portfolio の意図', 'Portfolio 의도', 'Intention du Portfolio', 'Intención del Portfolio'],
   'Linked Note': ['リンクしたノート', '연결된 노트', 'Note liée', 'Nota vinculada'],
@@ -128,10 +127,8 @@ const SURFACE_MESSAGES: Record<string, Row> = {
   '{actual}h of {estimated}h estimated': ['見積 {estimated} 時間のうち {actual} 時間', '예상 {estimated}시간 중 {actual}시간', '{actual} h sur {estimated} h estimées', '{actual} h de {estimated} h estimadas'],
   'No hours tracked': ['工数の記録はありません', '기록된 시간이 없습니다', 'Aucune heure saisie', 'No hay horas registradas'],
   'Through': ['経由', '경유', 'Via', 'A través de'],
-  'Loading Portfolios…': ['Portfolio を読み込み中…', 'Portfolio 불러오는 중…', 'Chargement des Portfolios…', 'Cargando Portfolios…'],
-  'Unable to load related Portfolios.': ['関連する Portfolio を読み込めませんでした。', '관련 Portfolio를 불러오지 못했습니다.', 'Impossible de charger les Portfolios liés.', 'No se pudieron cargar los Portfolios relacionados.'],
 
-  // ── Domain overview ───────────────────────────────────────────
+  // ── Page sections ───────────────────────────────────────────
   'Artifacts': ['Artifacts', 'Artifacts', 'Artifacts', 'Artifacts'],
   'Add Artifact': ['Artifact を追加', 'Artifact 추가', 'Ajouter un Artifact', 'Añadir Artifact'],
   'Search Artifacts…': ['Artifacts を検索…', 'Artifacts 검색…', 'Rechercher des Artifacts…', 'Buscar Artifacts…'],
@@ -227,7 +224,7 @@ const SURFACE_MESSAGES: Record<string, Row> = {
   'Please continue "{work}" (entered credentials for {label}).': ['「{work}」を続けてください（{label} の認証情報を入力しました）。', '"{work}" 작업을 계속 진행해 주세요 ({label} 자격 증명 입력 완료).', 'Veuillez poursuivre « {work} » (identifiants saisis pour {label}).', 'Por favor continúa "{work}" (credenciales ingresadas para {label}).'],
   'the pending work': ['保留中の作業', '보류 중인 작업', 'le travail en attente', 'el trabajo pendiente'],
 
-  // ── Domains / Portfolio / Settings Confirmations ───────────────
+  // ── Portfolio / Settings Confirmations ───────────────
   'Delete this assumption? This cannot be undone.': ['この前提を削除しますか？元に戻せません。', '이 가정을 삭제할까요? 되돌릴 수 없습니다.', 'Supprimer cette hypothèse ? Cette action est irréversible.', '¿Eliminar esta suposición? Esta acción no se puede deshacer.'],
   'Delete this decision? This cannot be undone.': ['この意思決定を削除しますか？元に戻せません。', '이 결정을 삭제할까요? 되돌릴 수 없습니다.', 'Supprimer cette décision ? Cette action est irréversible.', '¿Eliminar esta decisión? Esta acción no se puede deshacer.'],
   'Delete the Phase "{name}"? Its Objects and Elements stay, just unassigned.': ['Phase「{name}」を削除しますか？紐づく Object や Element は未割り当てのまま残ります。', 'Phase "{name}"을(를) 삭제할까요? 속한 Object와 Element는 미할당 상태로 남습니다.', 'Supprimer la Phase « {name} » ? Ses Objects et Elements resteront simplement non assignés.', '¿Eliminar la Phase "{name}"? Sus Objects y Elements permanecerán sin asignar.'],
@@ -237,19 +234,11 @@ const SURFACE_MESSAGES: Record<string, Row> = {
   'Manage Space invites': ['Space の招待を管理', 'Space 초대 관리', 'Gérer les invitations du Space', 'Gestionar invitaciones del Space'],
   'Delete the type "{name}"? Existing items keep their value.': ['タイプ「{name}」を削除しますか？既存の項目には値がそのまま残ります。', '유형 "{name}"을(를) 삭제할까요? 기존 항목의 값은 유지됩니다.', 'Supprimer le type « {name} » ? Les éléments existants conservent leur valeur.', '¿Eliminar el tipo "{name}"? Los elementos existentes conservan su valor.'],
 
-  // ── Create Domain ─────────────────────────────────────────────
-  'Domain name': ['Domain 名', 'Domain 이름', 'Nom du Domain', 'Nombre del Domain'],
-  'Choose a name your team will immediately recognise.': ['チームがすぐに分かる名前にしてください。', '팀이 바로 알아볼 수 있는 이름을 고르세요.', 'Choisissez un nom que votre équipe reconnaîtra tout de suite.', 'Elige un nombre que tu equipo reconozca enseguida.'],
-  'e.g. Clayware Dev, Marketing, Ward 1': ['例：Clayware 開発、マーケティング、第 1 病棟', '예: Clayware 개발, 마케팅, 1병동', 'ex. Clayware Dev, Marketing, Service 1', 'p. ej. Clayware Dev, Marketing, Planta 1'],
+  // ── Create ─────────────────────────────────────────────
   'Identifier': ['識別子', '식별자', 'Identifiant', 'Identificador'],
-  'Used as a prefix for Object and Element IDs (e.g. MKT-001). Auto-generated from the name.': ['Object と Element の ID の接頭辞になります（例：MKT-001）。名前から自動で作られます。', 'Object와 Element ID의 접두사로 쓰입니다(예: MKT-001). 이름에서 자동으로 만들어집니다.', 'Préfixe des identifiants d’Object et d’Element (ex. MKT-001). Généré à partir du nom.', 'Prefijo de los ID de Object y Element (p. ej. MKT-001). Se genera a partir del nombre.'],
-  'e.g. MKT': ['例：MKT', '예: MKT', 'ex. MKT', 'p. ej. MKT'],
-  'Privacy': ['公開範囲', '공개 범위', 'Confidentialité', 'Privacidad'],
   'Workspace': ['Space 全体', 'Space 전체', 'Tout le Space', 'Todo el Space'],
   'Top level': ['最上位', '최상위', 'Premier niveau', 'Nivel superior'],
-  'Anyone in the Space can find and access.': ['Space の全員が見つけて開けます。', 'Space의 누구나 찾고 열 수 있습니다.', 'Tout membre du Space peut le trouver et l’ouvrir.', 'Cualquiera del Space puede encontrarlo y abrirlo.'],
   'Private': ['非公開', '비공개', 'Privé', 'Privado'],
-  'Only invited members can find and access.': ['招待されたメンバーだけが見つけて開けます。', '초대된 멤버만 찾고 열 수 있습니다.', 'Seuls les membres invités peuvent le trouver et l’ouvrir.', 'Solo los miembros invitados pueden encontrarlo y abrirlo.'],
   'Creating…': ['作成中…', '만드는 중…', 'Création…', 'Creando…'],
 
   // ── Discoverability & Navigation polish ───────────────────────

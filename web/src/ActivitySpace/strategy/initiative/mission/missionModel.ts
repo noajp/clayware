@@ -259,7 +259,7 @@ function withTally(o: Omit<FleetObject, 'tally' | 'verdicts' | 'state' | 'costUs
 /** The readings over a set of Elements that turn rows into cards: each
  *  Element's latest run and its state, its display title, the measures it
  *  serves, the predecessors it waits on, its runs' cost. buildFleet reads
- *  them grouped by Object (a Portfolio's chain); a Domain's chain reads
+ *  them grouped by Object (a Portfolio's chain); an Object's chain reads
  *  the same cards flat — one core, so the two chains cannot disagree
  *  about where a card stands. */
 export interface FleetCardContext {

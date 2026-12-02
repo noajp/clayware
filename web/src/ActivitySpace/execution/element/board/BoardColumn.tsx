@@ -9,7 +9,7 @@ import { extractPlainText } from '@/Function/notebook/contentUtils';
 import type { WaitingReason } from '@/ActivitySpace/execution/chain/waiting';
 
 // One column of Element cards: a mark and a name, the count as a chip,
-// then the cards. Every Execution Chain — a Portfolio's and a Domain's —
+// then the cards. Every Execution Chain — a Portfolio's and an Object's —
 // draws its columns with it, so the two read the same. A board lying
 // horizontal draws the same group as a BoardLane instead: the same
 // header, laid at the row's left, and the cards flowing sideways.

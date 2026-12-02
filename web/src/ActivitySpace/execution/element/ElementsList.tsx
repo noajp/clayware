@@ -18,9 +18,7 @@ import { useAuthContext } from '@/providers/AuthProvider';
 // grouping → table pipeline for every host:
 //
 //   - Object detail's Elements tab passes a single Object's elements.
-//   - The sidebar Elements route passes the whole Domain's elements
-//     plus a pre-baked per-Object section partition.
-//   - "My Elements" could adopt it later for assignee-scoped lists.
+//   - "My Elements" passes the person's, across Objects.
 //
 // The host owns the data fetch, the filter state (so its TabBar can
 // render the matching ListControls UI), the add-element popup, and
@@ -32,8 +30,8 @@ export interface ElementsListProps {
   elements: ElementWithDetails[];
   /** Filter + display state, owned by the host. */
   controls: ListControlsState;
-  /** When groupBy='none', preserve this per-Object section partition
-   *  (e.g. "__domain__" + per-Object). When omitted, the un-grouped
+  /** When groupBy='none', preserve this per-Object section partition.
+   *  When omitted, the un-grouped
    *  view is a single anonymous section. */
   objectSections?: ListSection[];
 
@@ -47,7 +45,7 @@ export interface ElementsListProps {
 
   // ---- ListTable passthroughs ----
   /** localStorage key for the visible-column set. Distinct keys let
-   *  Domain root vs per-Object views remember their own choice. */
+   *  My Elements vs per-Object views remember their own choice. */
   colStorageKey: string;
   elementTypes?: string[];
   /** Extra non-builtin columns appended after the builtins (e.g. My
@@ -55,15 +53,14 @@ export interface ElementsListProps {
   extraColumns?: DataColumn[];
   /** Override the default visible-column set for this surface. */
   defaultVisibleColumns?: ColumnId[];
-  /** Add a new Element type to the Domain (from the Type cell "+"). */
+  /** Add a new Element type to the Space (from the Type cell "+"). */
   onAddType?: (name: string) => void | Promise<void>;
-  /** Remove an Element type from the Domain (Type cell edit mode "×"). */
+  /** Remove an Element type from the Space (Type cell edit mode "×"). */
   onRemoveType?: (name: string) => void | Promise<void>;
   /** Header "+" handler for a section. When omitted, no "+" appears. */
   onAddElement?: (section?: ListSection) => void;
   /** Optional rich-list features used by the Object detail surface.
-   *  When the host doesn't need them (e.g. the Domain-wide Elements
-   *  view), they stay undefined. */
+   *  When the host doesn't need them (e.g. My Elements), they stay undefined. */
   customColumns?: CustomColumnWithValues[];
   onCustomColumnValueChange?: (columnId: string, elementId: string, value: Json) => void | Promise<void>;
   onEditColumn?: (column: CustomColumnWithValues) => void;

@@ -3,7 +3,7 @@ import { sortElements, sortKeyOf, type ColumnSort, type ElementLike } from '@/Fu
 import type { CustomColumnValue, CustomColumnWithValues } from '@/types/database';
 
 // List sorting is the one piece of the table every list surface shares —
-// Domain Elements, a per-Object Elements tab, My Elements. The invariants worth
+// a per-Object Elements tab, My Elements. The invariants worth
 // pinning are the ones a reader would not guess from the call site:
 //
 //   1. nulls sort last in BOTH directions (an empty cell never floats to the
@@ -31,7 +31,6 @@ function customColumn(
   return {
     id,
     object_id: null,
-    domain_id: null,
     activity_space_id: null,
     owner_user_id: null,
     name: id,

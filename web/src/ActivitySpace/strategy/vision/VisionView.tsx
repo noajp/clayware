@@ -28,7 +28,7 @@ import { useStrategiesInSpace } from '@/hooks/strategyData';
 import { siblingOrder } from '../initiative/initiativeTree';
 import { updateVision, useMyVisionRoles, useVisions } from '@/hooks/visionData';
 
-/** A Vision's own page, as a Domain has its overview: its name and what it
+/** A Vision's own page: its name and what it
  *  aims for, then the Portfolios it holds (the top ones; each opens its own
  *  page, where the nested ones are). */
 export function VisionView({ visionId, onOpenPortfolio, onAddPortfolio }: {

@@ -6,10 +6,9 @@ import { useEffect, useState } from 'react';
 // that something needs to read *before* the Supabase-backed value has loaded
 // (e.g. which view a brand-new tab opens to). `user_preferences` in Supabase
 // stays the source of truth — this is a read-through cache, refreshed
-// whenever useUserPreferences loads or saves a value. Mirrors the sync-store
-// pattern in Function/space/domainsStore.ts.
+// whenever useUserPreferences loads or saves a value.
 //
-// Unlike domainsStore's list, a preference's *own* getCached* read has no
+// A preference's *own* getCached* read has no
 // natural refetch point of its own — nothing calls it again once a component
 // has mounted. The shell keeps every kept view's `MainContent` mounted in
 // parallel, so a Settings edit in one tab previously never reached a value

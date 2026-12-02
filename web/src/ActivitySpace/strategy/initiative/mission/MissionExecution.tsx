@@ -246,7 +246,7 @@ export function MissionExecutionPanel({ ctx, objects, details, aiWorkers, people
   };
 
   // Where each action stands: a written Element by its Status, its action and
-  // its latest AI run, as on a Domain's Flow board; a draft task is not
+  // its latest AI run, as on an Object's Board; a draft task is not
   // created yet, so it waits in the first column. Why a card waits comes
   // from the same waitingReason map its chip reads.
   const chain = useMemo(() => {

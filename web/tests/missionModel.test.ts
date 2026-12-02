@@ -506,7 +506,7 @@ describe('chainCardMatches', () => {
   });
 });
 
-describe('fleetCardContext + fleetCard — the flat reading (a Domain’s chain)', () => {
+describe('fleetCardContext + fleetCard — the flat reading (a board’s chain)', () => {
   it('builds the same cards buildFleet groups, and keeps Elements that sit in no Object', () => {
     const input = {
       elements: [
@@ -526,7 +526,7 @@ describe('fleetCardContext + fleetCard — the flat reading (a Domain’s chain)
     const grouped = buildFleet({ objects: [{ id: 'o1', name: 'Site' }], ...input });
     expect(grouped[0].elements.map((c) => c.key).sort()).toEqual(['a', 'b']);
     for (const c of grouped[0].elements) expect(c).toEqual(byKey.get(c.key));
-    // The flat reading keeps the Element no Object holds — a Domain's own
+    // The flat reading keeps the Element no Object holds — a
     // root Element — with nothing invented for it: no measures served.
     expect(byKey.get('root')).toMatchObject({ elementId: 'root', state: 'todo', serves: [], blockers: [] });
     expect(byKey.get('b')).toMatchObject({ state: 'failed', serves: ['Measure m1'], waitsOn: [], costUsd: 0.25 });

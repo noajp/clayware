@@ -59,7 +59,7 @@ const STUCK_QUEUED_MS = 30_000;
 // the continuation token, which stay with the Edge Function (they can hold
 // data read with the starter's permissions).
 const AGENT_RUN_COLUMNS =
-  'id, element_id, domain_id, worker_id, status, model, triggered_from, triggered_by, summary, result, error, step_count, started_at, finished_at, created_at, mode, prompt, reply_to, input_tokens, output_tokens, cost_usd, activity_space_id, continuation_count, verdict, proposed_readings, plan_mode, chain_scope';
+  'id, element_id, worker_id, status, model, triggered_from, triggered_by, summary, result, error, step_count, started_at, finished_at, created_at, mode, prompt, reply_to, input_tokens, output_tokens, cost_usd, activity_space_id, continuation_count, verdict, proposed_readings, plan_mode, chain_scope';
 
 /** A run row at the fetch boundary: its verdict / readings jsonb is narrowed
  *  to the parsed shapes here, so raw Json never reaches a component. */

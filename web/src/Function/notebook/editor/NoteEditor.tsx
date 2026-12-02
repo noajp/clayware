@@ -615,7 +615,7 @@ export const NoteEditor = forwardRef<NoteEditorHandle, NoteEditorProps>(function
         // Element's card in the chat does (the mark at its left is its Status).
         if (li.getBoundingClientRect().right - event.clientX >= LINKED_EDGE_PX) return false;
         event.preventDefault();
-        openInApp('domain-elements', { elementId: linkedId });
+        openInApp('element', { elementId: linkedId });
         return true;
       },
       contextmenu(v, event) {

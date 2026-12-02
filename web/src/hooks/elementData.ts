@@ -96,7 +96,7 @@ export async function createElement(element: {
   // Optimistic insert with a temp id — the new row shows up immediately
   // (Enter → it's in the list) instead of after the network round-trip.
   // Personal Elements (owner_id set) live in the "My Elements" hook, not the
-  // explorer cache, so we only optimistically insert Domain/Object Elements.
+  // explorer cache, so we only optimistically insert Object Elements.
   const isExplorerScoped = !element.owner_id;
   const tempId = `temp-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
   let rollback: (() => void) | null = null;
@@ -337,7 +337,7 @@ export async function deleteElements(ids: readonly string[]): Promise<void> {
  *
  * Every surface that opens a detail view so far reached it from a list that
  * had already loaded the row. The Inbox has only an id: a notification names
- * an Element that may sit in a Domain the reader never opened. Returns null
+ * an Element that may sit in an Object the reader never opened. Returns null
  * when the row is gone or RLS hides it — a notification can outlive its
  * subject, and the caller has to say so rather than render an empty shell.
  */

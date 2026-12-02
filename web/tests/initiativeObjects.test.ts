@@ -52,14 +52,13 @@ describe('assembleStrategies', () => {
 
   it('ignores a stale scope.object_ids even when it disagrees with the junction', () => {
     const out = assembleStrategies(
-      [strategy('s1', { domain_ids: ['d1'], object_ids: ['o-stale', 'o1'] })],
+      [strategy('s1', { display: {}, object_ids: ['o-stale', 'o1'] })],
       [link('s1', 'o1')],
       [],
     );
     expect(out[0].objectIds).toEqual(['o1']);
-    // The rest of scope rides through untouched — domain_ids is a separate
-    // concern, and the stale key is neither read nor scrubbed here.
-    expect(out[0].scope).toEqual({ domain_ids: ['d1'], object_ids: ['o-stale', 'o1'] });
+    // The rest of scope rides through untouched, and the stale key is neither read nor scrubbed here.
+    expect(out[0].scope).toEqual({ display: {}, object_ids: ['o-stale', 'o1'] });
   });
 
   it('gives a Portfolio with no links an empty set, not one read from scope', () => {

@@ -7,7 +7,7 @@ describe('An Element opened from ⌘K', () => {
   const opened: NavigationState = { objectId: 'obj', elementId: 'el', elementReturn: back };
 
   it('stays open on its own screen and is forgotten on any other', () => {
-    expect(navigationForView(opened, 'domain-elements')).toBe(opened);
+    expect(navigationForView(opened, 'element')).toBe(opened);
     expect(navigationForView(opened, 'note')).toMatchObject({ elementId: null, elementReturn: null, objectId: 'obj' });
     // Settings and the Clay screen come back to it.
     expect(navigationForView(opened, 'settings')).toBe(opened);

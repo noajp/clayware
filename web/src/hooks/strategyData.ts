@@ -42,7 +42,7 @@ import { useActivitySpaces } from '@/Function/space/data';
 import { showsInSpace } from '@/Function/strategy/initiativeAccess';
 
 // ============================================
-// Portfolio: aggregate elements across multiple Domains and/or Objects
+// Portfolio: aggregate elements across multiple Objects
 // Pulls everything via the multi-homing junctions so a multi-homed Element
 // only shows up once even if multiple selected Objects own it.
 // ============================================
@@ -131,7 +131,7 @@ export async function fetchStrategyElements(objectIds: readonly string[]): Promi
 }
 
 // ============================================
-// Portfolio — cross-Domain Object groupings
+// Portfolio — Object groupings
 // ============================================
 
 // Shared query: the Portfolio shell unmounts/remounts on every visit (tab
@@ -235,11 +235,7 @@ export async function deleteStrategy(id: string): Promise<void> {
   // RLS lets only the creator delete, and a refused delete matches no rows
   // rather than erroring — ask for the ids so the refusal is visible.
   const { data, error } = await supabase.from('strategies').delete().eq('id', id).select('id');
-  if (error) {
-    // domain_approaches.strategy_id is ON DELETE RESTRICT.
-    if (error.code === '23503') throw new Error('An approach still points at this Portfolio — remove it first.');
-    throw error;
-  }
+  if (error) throw error;
   if (!data?.length) throw new Error("Only the Portfolio's owner can delete it.");
   invalidateStrategies();
 }
@@ -262,7 +258,7 @@ export async function setStrategyObjects(strategyId: string, objectIds: string[]
     if (error) throw error;
   }
   if (toRemove.length > 0) {
-    // A link RLS refuses to drop (a Domain viewer's) matches no row; say so
+    // A link RLS refuses to drop (an Object viewer's) matches no row; say so
     // rather than let the page show it gone until the next refetch.
     const { data: dropped, error } = await supabase.from('strategy_objects').delete()
       .eq('strategy_id', strategyId).in('object_id', toRemove).select('object_id');
@@ -639,7 +635,7 @@ export async function deleteIntent(id: string): Promise<void> {
   if (error) throw error
 }
 
-// Bindings — Intent ↔ Domain/Object/Element with relationship_type ────
+// Bindings — Intent ↔ Object/Element/Phase with relationship_type ────
 
 export async function addIntentBinding(input: IntentBindingInsert): Promise<IntentBinding> {
   const { data, error } = await supabase

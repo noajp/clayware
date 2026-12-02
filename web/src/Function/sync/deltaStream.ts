@@ -58,7 +58,7 @@ const WORKSPACE_TABLES = [
   'custom_column_values', 'custom_columns', 'custom_column_placements',
   'element_comments', 'element_reactions', 'element_edges', 'element_activity',
   'objects', 'workers', 'worker_availability',
-  'domain_members', 'object_members', 'activity_space_members', 'object_domains',
+  'object_members', 'activity_space_members',
   'membership_invitations', 'boards', 'board_placements', 'widgets', 'widget_documents', 'tables', 'table_columns', 'table_rows', 'table_cells',
   'strategies', 'strategy_objects', 'strategy_children', 'strategy_comments',
   'phases',
@@ -168,13 +168,13 @@ export function applyWorkspaceDelta(qc: QueryClient, ctx: DeltaContext, d: Delta
   const row = d.new as Record<string, unknown>;
   const id = (d.type === 'DELETE' ? d.old.id : row.id) as string | undefined;
 
-  if (['elements', 'element_assignees', 'element_objects', 'objects', 'object_domains',
-    'workers', 'domain_members', 'object_members', 'activity_space_members'].includes(d.table)) {
+  if (['elements', 'element_assignees', 'element_objects', 'objects',
+    'workers', 'object_members', 'activity_space_members'].includes(d.table)) {
     invalidateSoon(qc, ['team-roster']);
   }
   // What the viewer may do where, and who is on an Object.
-  if (['domain_members', 'object_members', 'activity_space_members'].includes(d.table)) {
-    for (const key of ['my-object-roles', 'my-domain-roles', 'my-space-roles', 'object-people']) invalidateSoon(qc, [key]);
+  if (['object_members', 'activity_space_members'].includes(d.table)) {
+    for (const key of ['my-object-roles', 'my-space-roles', 'object-people']) invalidateSoon(qc, [key]);
   }
   // Someone's upload, new version or trash: every list of files and every
   // pinned file reads again (a version is a new row, so no row to patch).
@@ -187,7 +187,7 @@ export function applyWorkspaceDelta(qc: QueryClient, ctx: DeltaContext, d: Delta
     invalidateSoon(qc, ['attachment']);
   }
   // Who can be assigned follows memberships (list_assignable_workers).
-  if (['domain_members', 'object_members', 'activity_space_members', 'object_domains'].includes(d.table)) {
+  if (['object_members', 'activity_space_members'].includes(d.table)) {
     invalidateSoon(qc, ['workers']);
   }
   if (['elements', 'element_assignees', 'element_objects'].includes(d.table)) {
@@ -197,7 +197,7 @@ export function applyWorkspaceDelta(qc: QueryClient, ctx: DeltaContext, d: Delta
 
   if (['elements', 'element_assignees', 'element_objects', 'element_edges', 'objects',
     'workers', 'worker_availability', 'strategies', 'strategy_objects',
-    'strategy_children', 'object_domains'].includes(d.table)) {
+    'strategy_children'].includes(d.table)) {
     invalidateSoon(qc, ['decisionLab']);
   }
 
@@ -207,7 +207,7 @@ export function applyWorkspaceDelta(qc: QueryClient, ctx: DeltaContext, d: Delta
   }
 
   if (['elements', 'element_assignees', 'element_objects', 'element_edges', 'objects',
-    'workers', 'object_domains', 'activity_space_members', 'domain_members', 'object_members'].includes(d.table)) {
+    'workers', 'activity_space_members', 'object_members'].includes(d.table)) {
     invalidateSoon(qc, ['nowWork']);
     invalidateSoon(qc, ['coordination-element']);
   }
@@ -420,10 +420,8 @@ export function applyWorkspaceDelta(qc: QueryClient, ctx: DeltaContext, d: Delta
       invalidateSoon(qc, ['worker-availability']);
       return;
 
-    case 'domain_members':
     case 'object_members':
     case 'activity_space_members':
-    case 'object_domains':
       invalidateSoon(qc, ['my-space-ids']);
       invalidateSoon(qc, ['explorer']);
       return;

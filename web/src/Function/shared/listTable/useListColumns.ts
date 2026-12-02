@@ -21,7 +21,7 @@ export type ColumnEntity = 'element' | 'object';
 //   - widths:  Record<ColumnId,number> per-column pixel width
 //   - sort:    ColumnSort | null       active sort applied to elements
 //
-// All four are scoped by `storageKey` so the Domain Elements view and a
+// All four are scoped by `storageKey` so My Elements and a
 // per-Object Elements tab remember their own choices independently.
 //
 // State lives in a module-level shared store keyed by `storageKey`. Calling

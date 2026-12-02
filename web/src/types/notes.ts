@@ -13,14 +13,13 @@ export interface NoteNode {
   color?: string;
   parentId: string | null;
   /** Optional Object link. When set on a file/folder, bullet →
-   *  Element conversion pre-selects the linked Object (and its
-   *  Domain) instead of falling back to the Individual Domain. */
+   *  Element conversion pre-selects the linked Object. */
   linkedObjectId?: string | null;
   /** auth user id of the creator — the Profile page lists a person's own notes. */
   createdBy?: string;
   /** Last change, ISO — the Note list's Recent orders by it. */
   updatedAt?: string;
-  /** A notebook's Artifacts folder: whoever sees that folder (a Domain's or
+  /** A notebook's Artifacts folder: whoever sees that folder (the Space's or
    *  an Object's people) sees the notebook. Null keeps it its creator's. */
   folderId?: string | null;
 }

@@ -1,10 +1,8 @@
-import { Tiers, Box, Component, MessageCircle, Files } from '@/ui/icons';
+import { Box, Component, MessageCircle, Files } from '@/ui/icons';
 
 /**
- * Canonical concept → glyph mapping for the Execution layer's three units.
+ * Canonical concept → glyph mapping for the Execution layer's units.
  *
- *   Domain  → Tiers         (layers in line, narrowing downward — the
- *                            broad top-level area holding narrower ones)
  *   Object  → Box           (the mid-level structural unit)
  *   Element → Component     (the smallest executable unit)
  *   Message → MessageCircle (anything someone said: a comment, a
@@ -20,12 +18,12 @@ import { Tiers, Box, Component, MessageCircle, Files } from '@/ui/icons';
  * empty states — imports its glyph from here, so the mapping can never drift
  * between two places. Change a concept's icon once, here.
  *
- * All three share one signature (size / strokeWidth / className) so they're
+ * They share one signature (size / strokeWidth / className) so they're
  * drop-in interchangeable wherever a concept mark is rendered.
  */
 type ConceptIconProps = { size?: number; strokeWidth?: number; className?: string };
 
-const makeConceptIcon = (Glyph: typeof Tiers, displayName: string) => {
+const makeConceptIcon = (Glyph: typeof Box, displayName: string) => {
   const ConceptIcon = ({ size = 16, strokeWidth = 2, className }: ConceptIconProps) => (
     <Glyph size={size} strokeWidth={strokeWidth} className={className} />
   );
@@ -33,7 +31,6 @@ const makeConceptIcon = (Glyph: typeof Tiers, displayName: string) => {
   return ConceptIcon;
 };
 
-export const DomainIcon = makeConceptIcon(Tiers, 'DomainIcon');
 export const ObjectIcon = makeConceptIcon(Box, 'ObjectIcon');
 export const ElementIcon = makeConceptIcon(Component, 'ElementIcon');
 

@@ -12,7 +12,7 @@ import {
 
 // =============================================================
 // A section of a concept's page that holds things added to it — a Vision's
-// Artifacts and Portfolios, a Portfolio's Artifacts, Portfolios, Domains &
+// Artifacts and Portfolios, a Portfolio's Artifacts, Portfolios and
 // Objects. One shape for all of them:
 //
 //   Title ▶ 3                              [display] + …

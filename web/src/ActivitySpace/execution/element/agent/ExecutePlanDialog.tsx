@@ -279,7 +279,6 @@ export interface ObjectExecuteTarget {
   /** The Object's quotable prefix (its display_id read through
    *  displayIdOf, or its raw prefix), where the host knows it. */
   prefixLabel?: string | null;
-  /** Where the Object sits, where the host knows the Domain's name. */
   manifest: ObjectManifestInput;
 }
 
@@ -439,7 +438,6 @@ export function ExecutePlanDialog({ target, element, open, onOpenChange, onFinis
   element?: ElementWithDetails | null;
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  /** The Domain the run belongs to; defaults to the active Domain. */
   /** A run finishing while the popup is open refreshes the host's board. */
   onFinished?: () => void;
 }) {

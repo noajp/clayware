@@ -125,7 +125,7 @@ export function MainContent({ activeActivity, navigation, onNavigate, onViewChan
             </div>
           )}
 
-          {activeActivity === 'domain-elements' && navigation.elementId && (
+          {activeActivity === 'element' && navigation.elementId && (
             <div className="flex-1 flex flex-col overflow-hidden bg-card">
               <ElementScreen
                 elementId={navigation.elementId}
@@ -137,7 +137,7 @@ export function MainContent({ activeActivity, navigation, onNavigate, onViewChan
                   // link, it goes to the Element's Object.
                   const back = navigation.elementReturn;
                   onNavigate({ elementId: null, elementReturn: null });
-                  if (!back || back.view === 'domain-elements') {
+                  if (!back || back.view === 'element') {
                     onViewChange?.(objectId ? 'objects' : 'vision');
                     if (objectId) onNavigate({ objectId });
                     return;

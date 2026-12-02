@@ -55,7 +55,7 @@ const AREA_DESCRIPTIONS: Record<string, string> = {
   harnesses: 'How AI carries out a kind of work: the goal, the steps, where it stops and asks, the shape of the result and the connectors it uses.',
   connectors: 'The outside services AI can use when it works in this Space.',
   automation: 'The work that runs by itself — open one to see and change its flow.',
-  domain: 'Workers (human or AI) that can be assigned to Elements.',
+  workers: 'Workers (human or AI) that can be assigned to Elements.',
   api: 'Let other AI tools and scripts read and update this Space as you, within your permissions.',
   assets: 'A local app or AI adds one line to its backend and announces itself here. It is recognized when an owner accepts it; from then on what it does is recorded in this Space.',
 };
@@ -88,7 +88,7 @@ export function SettingsView() {
       case 'automation': return <AutomationSettings />;
       case 'workspace': return <ActivitySpaceSettings />;
       case 'members': return <MemberSettings />;
-      case 'domain': return <TeamSettings />;
+      case 'workers': return <TeamSettings />;
       case 'api': return <ClaywareConnectPanel />;
       case 'assets': return <AssetRelayPanel />;
       case 'plans': return <PlanSettings />;

@@ -104,7 +104,7 @@ export function ObjectDetailView({ object, onNavigate, onRefresh, tabTypeOverrid
   // Saved Element shapes for QuickAdd's Template pill (Settings > Elements >
   // Templates). Empty when the Space has none — the popup hides the pill.
   const { templates: elementTemplates } = useElementTemplates(object.activity_space_id);
-  const { data: domainPhases } = usePhases(object.domain_id ?? null);
+  const { data: phases } = usePhases(object.activity_space_id ?? null);
   const { data: objectMilestones } = useObjectMilestones([object.id]);
   // Workers for the QuickAdd popup's Assignee pill — those this Object's work
   // can go to.
@@ -130,7 +130,7 @@ export function ObjectDetailView({ object, onNavigate, onRefresh, tabTypeOverrid
     return Array.from(s).sort();
   }, [object.elements]);
 
-  // Element detail view state. Notifies the Domain shell so it can hide
+  // Element detail view state. Notifies the page's shell so it can hide
   // its breadcrumb + TabBar while the detail panel is open.
   // An Element asked for from elsewhere (a file found in Files or ⌘K) opens
   // with the page when it is one of this Object's.
@@ -143,7 +143,7 @@ export function ObjectDetailView({ object, onNavigate, onRefresh, tabTypeOverrid
     setDetailElementIdRaw(id);
     onElementDetailChange?.(id !== null);
   };
-  // The Domain shell remounts this component (via key) on Object change, so
+  // The page's shell remounts this component (via key) on Object change, so
   // a mount-only effect is enough to set the parent flag for the new Object.
   useEffect(() => {
     onElementDetailChange?.(requestedOnOpen !== null);
@@ -245,7 +245,7 @@ export function ObjectDetailView({ object, onNavigate, onRefresh, tabTypeOverrid
   }, [object.id, tabs]);
 
   const internalActiveTab = tabs.find(t => t.id === activeTabId);
-  // When the Domain shell drives the active tab, synthesize a stand-in tab so
+  // When the page's shell drives the active tab, synthesize a stand-in tab so
   // the per-tab content rendering below keeps working unchanged.
   const activeTab = tabTypeOverride
     ? (tabs.find(t => t.tab_type === tabTypeOverride)
@@ -322,7 +322,7 @@ export function ObjectDetailView({ object, onNavigate, onRefresh, tabTypeOverrid
   }, [hideActionBar, openQuickAddElement]);
 
   // Bulk-select rows (checkbox / Shift-range / Cmd-click) — shared hook so
-  // the behaviour matches the Domain Elements + My Elements lists.
+  // the behaviour matches My Elements.
   const { selectedRowIds, handleRowSelect, clearSelection, selectOnly } = useElementSelection();
 
   // Section "+" — every section belongs to this Object, so `object_id` is
@@ -459,7 +459,7 @@ export function ObjectDetailView({ object, onNavigate, onRefresh, tabTypeOverrid
 
   // Custom (Property) columns — fetch + CRUD + the "+" picker all live in the
   // shared controller. Scoped to this Object so its columns tag this Object's
-  // Elements. The same hook powers My Elements / Domain Elements with a
+  // Elements. The same hook powers My Elements with a
   // different scope, keeping the picker and column behaviour identical.
   const columns = useCustomColumns(
     { kind: 'object', objectId: object.id },
@@ -499,7 +499,7 @@ export function ObjectDetailView({ object, onNavigate, onRefresh, tabTypeOverrid
     <div className="flex-1 flex flex-col overflow-hidden">
       {/* Tab Bar + Content */}
       <div className="flex-1 flex flex-col overflow-hidden">
-          {/* Tab Bar — hidden when a Domain-level shell drives the tabs. */}
+          {/* Tab Bar — hidden when the page's shell drives the tabs. */}
           {!hideTabBar && (
             <TabBar
               tabs={tabs}
@@ -521,7 +521,7 @@ export function ObjectDetailView({ object, onNavigate, onRefresh, tabTypeOverrid
 
       {/* Tab Content */}
       <div className="flex-1 flex overflow-hidden">
-        {/* Elements tab — flat 2-level model: Domain > Object > Elements.
+        {/* Elements tab — flat 2-level model: Object > Elements.
             Body lives in the shared ObjectElementsView so the markup +
             filter/grouping match the sidebar Elements view exactly. */}
         {showElementsTab && (
@@ -584,7 +584,7 @@ export function ObjectDetailView({ object, onNavigate, onRefresh, tabTypeOverrid
               elements={filteredElements}
               sections={filteredSections}
               onRefresh={onRefresh}
-              phases={domainPhases}
+              phases={phases}
               milestones={objectMilestones}
               onAddMilestone={async ({ label, date }) => {
                 await createObjectMilestone({ object_id: object.id, label, date });

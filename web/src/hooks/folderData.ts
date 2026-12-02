@@ -6,8 +6,8 @@ import { translate } from '@/Function/i18n/I18nProvider';
 import { useActiveSpaceId } from '@/Function/space/activeSpaceStore';
 
 // Folders. Each app has its own: Artifacts' folders nest without limit (one
-// tree per Space) and hold files, notebooks and slide decks; Table's are a
-// Domain's, one level deep, and hold Tables. Every member of the Space sees
+// tree per Space) and hold files, notebooks and slide decks; Table's are one
+// level deep, and hold Tables. Every member of the Space sees
 // and arranges them. A folder is deleted only once nothing live is in it, and
 // then hidden rather than erased: files of it in the trash still belong to it
 // (restoring one brings the folder back), and its Tables show out of any
@@ -15,10 +15,10 @@ import { useActiveSpaceId } from '@/Function/space/activeSpaceStore';
 
 /** Which app a folder belongs to. */
 export type FolderApp = 'files' | 'tables';
-/** Who sees an Artifacts folder: the Space, a Domain's people, an Object's, or only its owner. */
-export type FolderScope = 'space' | 'domain' | 'object' | 'my';
+/** Who sees an Artifacts folder: the Space, an Object's people, or only its owner. */
+export type FolderScope = 'space' | 'object' | 'my';
 export interface Folder {
-  id: string; activity_space_id: string; domain_id: string | null; parent_id: string | null; app: FolderApp; name: string; position: number;
+  id: string; activity_space_id: string; parent_id: string | null; app: FolderApp; name: string; position: number;
   scope: FolderScope; object_id: string | null; owner_id: string | null;
   /** A tab's hidden top folder: what sits "at the top" of the tab is in it. */
   is_root: boolean;
@@ -33,7 +33,7 @@ export function useFolders(app: FolderApp) {
     queryKey: key(spaceId, app),
     enabled: !!spaceId,
     queryFn: async (): Promise<Folder[]> => {
-      const { data, error } = await supabase.from('folders').select('id, activity_space_id, domain_id, parent_id, app, name, position, scope, object_id, owner_id, is_root')
+      const { data, error } = await supabase.from('folders').select('id, activity_space_id, parent_id, app, name, position, scope, object_id, owner_id, is_root')
         .eq('activity_space_id', spaceId!).eq('app', app).is('deleted_at', null).order('position').order('name');
       if (error) throw error;
       return (data ?? []) as Folder[];
@@ -58,7 +58,7 @@ export function useFolderActions(app: FolderApp, parentId: string | null = null)
       if (!spaceId) throw new Error(translate('Choose a Space first.'));
       const last = (qc.getQueryData<Folder[]>(key(spaceId, app)) ?? []).reduce((m, f) => Math.max(m, f.position), 0);
       const { data, error } = await supabase.from('folders').insert({ activity_space_id: spaceId, parent_id: parentId, app, name: name.trim().slice(0, 200), position: last + 1 })
-        .select('id, activity_space_id, domain_id, parent_id, app, name, position, scope, object_id, owner_id, is_root').single();
+        .select('id, activity_space_id, parent_id, app, name, position, scope, object_id, owner_id, is_root').single();
       if (error || !data) throw error ?? new Error('Could not create the folder.');
       return data as Folder;
     },

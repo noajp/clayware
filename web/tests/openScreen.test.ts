@@ -28,6 +28,8 @@ describe('the open screen a reload comes back to', () => {
   });
 
   it('forgets a Back target that is not a view', () => {
+    expect(openScreenFrom({ view: 'strategy', navigation: { elementReturn: { view: 'gone' } } }, isView)?.navigation.elementReturn).toBeNull();
+    expect(openScreenFrom({ view: 'strategy', navigation: { elementReturn: { view: 'inbox' } } }, isView)?.navigation.elementReturn).toEqual({ view: 'inbox' });
     expect(openScreenFrom({ view: 'settings', navigation: { objectId: 'o1' }, settingsReturn: 'gone' }, isView)?.settingsReturn).toBeNull();
   });
 });

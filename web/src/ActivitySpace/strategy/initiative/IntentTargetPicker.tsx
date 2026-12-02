@@ -33,8 +33,7 @@ import { MenuShell, MenuSectionLabel, MENU_ROW, MENU_SEPARATOR } from '@/Functio
 // already in the codebase.
 // =============================================================
 
-/** The kinds a binding surface offers. `intent_bindings.target_type` also takes
- *  `domain`; nothing writes one, so nothing here offers one. */
+/** The kinds a binding surface offers. */
 export type PickerTargetType = 'object' | 'element' | 'worker' | 'phase';
 
 export interface PickerTarget {

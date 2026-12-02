@@ -13,7 +13,7 @@ const ICON_BUTTON = 'inline-flex h-7 w-7 items-center justify-center rounded-md 
 
 /**
  * The one quiet row under a concept page's description — the same on a
- * Vision, a Portfolio, a Domain, an Object and an Element: react (the
+ * Vision, a Portfolio, an Object and an Element: react (the
  * smile), the "…" of other things to add (a Document, a Slide), then the
  * reactions given; under it, the files already attached. A page passes only
  * what differs: its reactions, whose files to list, and the "…" items.

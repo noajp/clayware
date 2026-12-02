@@ -314,7 +314,6 @@ export type Database = {
           continuation_token: string | null
           cost_usd: number
           created_at: string
-          domain_id: string | null
           element_id: string | null
           strategy_id: string | null
           error: string | null
@@ -350,7 +349,6 @@ export type Database = {
           continuation_token?: string | null
           cost_usd?: number
           created_at?: string
-          domain_id?: string | null
           element_id?: string | null
           strategy_id?: string | null
           error?: string | null
@@ -386,7 +384,6 @@ export type Database = {
           continuation_token?: string | null
           cost_usd?: number
           created_at?: string
-          domain_id?: string | null
           element_id?: string | null
           strategy_id?: string | null
           error?: string | null
@@ -415,13 +412,6 @@ export type Database = {
           worker_id?: string | null
         }
         Relationships: [
-          {
-            foreignKeyName: "agent_runs_domain_id_fkey"
-            columns: ["domain_id"]
-            isOneToOne: false
-            referencedRelation: "domains"
-            referencedColumns: ["id"]
-          },
           {
             foreignKeyName: "agent_runs_element_id_fkey"
             columns: ["element_id"]
@@ -538,203 +528,6 @@ export type Database = {
             columns: ["folder_id"]
             isOneToOne: false
             referencedRelation: "ai_folders"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      approach_assessments: {
-        Row: {
-          approach_id: string
-          author_id: string
-          condition_id: string
-          created_at: string
-          evidence_source: string
-          id: string
-          observation: string
-          observed_on: string
-          plan_revision: number
-          reasoning: string
-          result: string
-        }
-        Insert: {
-          approach_id: string
-          author_id?: string
-          condition_id: string
-          created_at?: string
-          evidence_source: string
-          id?: string
-          observation: string
-          observed_on: string
-          plan_revision: number
-          reasoning: string
-          result: string
-        }
-        Update: {
-          approach_id?: string
-          author_id?: string
-          condition_id?: string
-          created_at?: string
-          evidence_source?: string
-          id?: string
-          observation?: string
-          observed_on?: string
-          plan_revision?: number
-          reasoning?: string
-          result?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "approach_assessments_approach_id_fkey"
-            columns: ["approach_id"]
-            isOneToOne: false
-            referencedRelation: "domain_approaches"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "approach_assessments_condition_id_approach_id_fkey"
-            columns: ["condition_id", "approach_id"]
-            isOneToOne: false
-            referencedRelation: "approach_conditions"
-            referencedColumns: ["id", "approach_id"]
-          },
-        ]
-      }
-      approach_conditions: {
-        Row: {
-          approach_id: string
-          created_at: string
-          id: string
-          kind: string
-          required: boolean
-          review_date: string | null
-          success_criteria: string
-          title: string
-        }
-        Insert: {
-          approach_id: string
-          created_at?: string
-          id?: string
-          kind: string
-          required?: boolean
-          review_date?: string | null
-          success_criteria: string
-          title: string
-        }
-        Update: {
-          approach_id?: string
-          created_at?: string
-          id?: string
-          kind?: string
-          required?: boolean
-          review_date?: string | null
-          success_criteria?: string
-          title?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "approach_conditions_approach_id_fkey"
-            columns: ["approach_id"]
-            isOneToOne: false
-            referencedRelation: "domain_approaches"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      approach_contributions: {
-        Row: {
-          approach_id: string
-          condition_id: string
-          id: string
-          object_id: string
-          rationale: string
-          role: string
-          sequence_note: string
-        }
-        Insert: {
-          approach_id: string
-          condition_id: string
-          id?: string
-          object_id: string
-          rationale: string
-          role: string
-          sequence_note?: string
-        }
-        Update: {
-          approach_id?: string
-          condition_id?: string
-          id?: string
-          object_id?: string
-          rationale?: string
-          role?: string
-          sequence_note?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "approach_contributions_approach_id_fkey"
-            columns: ["approach_id"]
-            isOneToOne: false
-            referencedRelation: "domain_approaches"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "approach_contributions_condition_id_approach_id_fkey"
-            columns: ["condition_id", "approach_id"]
-            isOneToOne: false
-            referencedRelation: "approach_conditions"
-            referencedColumns: ["id", "approach_id"]
-          },
-          {
-            foreignKeyName: "approach_contributions_object_id_fkey"
-            columns: ["object_id"]
-            isOneToOne: false
-            referencedRelation: "objects"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      approach_reviews: {
-        Row: {
-          action: string
-          approach_id: string
-          author_id: string
-          changes: string
-          created_at: string
-          expected_revision: number
-          id: string
-          next_review_date: string | null
-          reasoning: string
-          snapshot: Json
-        }
-        Insert: {
-          action: string
-          approach_id: string
-          author_id?: string
-          changes?: string
-          created_at?: string
-          expected_revision: number
-          id?: string
-          next_review_date?: string | null
-          reasoning: string
-          snapshot?: Json
-        }
-        Update: {
-          action?: string
-          approach_id?: string
-          author_id?: string
-          changes?: string
-          created_at?: string
-          expected_revision?: number
-          id?: string
-          next_review_date?: string | null
-          reasoning?: string
-          snapshot?: Json
-        }
-        Relationships: [
-          {
-            foreignKeyName: "approach_reviews_approach_id_fkey"
-            columns: ["approach_id"]
-            isOneToOne: false
-            referencedRelation: "domain_approaches"
             referencedColumns: ["id"]
           },
         ]
@@ -1095,7 +888,6 @@ export type Database = {
           added_by: string | null
           created_at: string
           deck_id: string | null
-          domain_id: string | null
           element_id: string | null
           file_id: string | null
           id: string
@@ -1108,7 +900,6 @@ export type Database = {
           added_by?: string | null
           created_at?: string
           deck_id?: string | null
-          domain_id?: string | null
           element_id?: string | null
           file_id?: string | null
           id?: string
@@ -1121,7 +912,6 @@ export type Database = {
           added_by?: string | null
           created_at?: string
           deck_id?: string | null
-          domain_id?: string | null
           element_id?: string | null
           file_id?: string | null
           id?: string
@@ -2285,7 +2075,6 @@ export type Database = {
           activity_space_id: string | null
           column_type: string
           created_at: string | null
-          domain_id: string | null
           id: string
           is_visible: boolean | null
           name: string
@@ -2300,7 +2089,6 @@ export type Database = {
           activity_space_id?: string | null
           column_type: string
           created_at?: string | null
-          domain_id?: string | null
           id?: string
           is_visible?: boolean | null
           name: string
@@ -2315,7 +2103,6 @@ export type Database = {
           activity_space_id?: string | null
           column_type?: string
           created_at?: string | null
-          domain_id?: string | null
           id?: string
           is_visible?: boolean | null
           name?: string
@@ -2332,13 +2119,6 @@ export type Database = {
             columns: ["activity_space_id"]
             isOneToOne: false
             referencedRelation: "activity_spaces"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "custom_columns_domain_id_fkey"
-            columns: ["domain_id"]
-            isOneToOne: false
-            referencedRelation: "domains"
             referencedColumns: ["id"]
           },
           {
@@ -2765,194 +2545,6 @@ export type Database = {
         }
         Relationships: []
       }
-      domain_approaches: {
-        Row: {
-          assumptions: string
-          created_at: string
-          created_by: string
-          domain_id: string
-          expected_change: string
-          hypothesis: string
-          id: string
-          measure_id: string | null
-          plan_revision: number
-          review_date: string | null
-          review_trigger: string
-          revision: number
-          strategy_id: string
-          title: string
-          updated_at: string
-        }
-        Insert: {
-          assumptions?: string
-          created_at?: string
-          created_by?: string
-          domain_id: string
-          expected_change: string
-          hypothesis: string
-          id?: string
-          measure_id?: string | null
-          plan_revision?: number
-          review_date?: string | null
-          review_trigger?: string
-          revision?: number
-          strategy_id: string
-          title: string
-          updated_at?: string
-        }
-        Update: {
-          assumptions?: string
-          created_at?: string
-          created_by?: string
-          domain_id?: string
-          expected_change?: string
-          hypothesis?: string
-          id?: string
-          measure_id?: string | null
-          plan_revision?: number
-          review_date?: string | null
-          review_trigger?: string
-          revision?: number
-          strategy_id?: string
-          title?: string
-          updated_at?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "domain_approaches_domain_id_fkey"
-            columns: ["domain_id"]
-            isOneToOne: false
-            referencedRelation: "domains"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "domain_approaches_measure_id_fkey"
-            columns: ["measure_id"]
-            isOneToOne: false
-            referencedRelation: "intents"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "domain_approaches_strategy_id_fkey"
-            columns: ["strategy_id"]
-            isOneToOne: false
-            referencedRelation: "strategies"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      domain_members: {
-        Row: {
-          created_at: string
-          domain_id: string
-          id: string
-          role: string
-          user_id: string
-        }
-        Insert: {
-          created_at?: string
-          domain_id: string
-          id?: string
-          role?: string
-          user_id: string
-        }
-        Update: {
-          created_at?: string
-          domain_id?: string
-          id?: string
-          role?: string
-          user_id?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "domain_members_domain_id_fkey"
-            columns: ["domain_id"]
-            isOneToOne: false
-            referencedRelation: "domains"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      domains: {
-        Row: {
-          activity_space_id: string | null
-          ai_config: Json | null
-          color: string | null
-          created_at: string
-          description: string | null
-          element_type_icons: Json
-          element_types: Json
-          icon: string | null
-          id: string
-          identifier: string | null
-          label_colors: Json
-          name: string
-          note: string | null
-          object_type_icons: Json
-          object_types: string[]
-          order_index: number | null
-          phase_defaults: Json
-          privacy: string | null
-          risk_thresholds: Json
-          updated_at: string
-          user_id: string | null
-        }
-        Insert: {
-          activity_space_id?: string | null
-          ai_config?: Json | null
-          color?: string | null
-          created_at?: string
-          description?: string | null
-          element_type_icons?: Json
-          element_types?: Json
-          icon?: string | null
-          id?: string
-          identifier?: string | null
-          label_colors?: Json
-          name: string
-          note?: string | null
-          object_type_icons?: Json
-          object_types?: string[]
-          order_index?: number | null
-          phase_defaults?: Json
-          privacy?: string | null
-          risk_thresholds?: Json
-          updated_at?: string
-          user_id?: string | null
-        }
-        Update: {
-          activity_space_id?: string | null
-          ai_config?: Json | null
-          color?: string | null
-          created_at?: string
-          description?: string | null
-          element_type_icons?: Json
-          element_types?: Json
-          icon?: string | null
-          id?: string
-          identifier?: string | null
-          label_colors?: Json
-          name?: string
-          note?: string | null
-          object_type_icons?: Json
-          object_types?: string[]
-          order_index?: number | null
-          phase_defaults?: Json
-          privacy?: string | null
-          risk_thresholds?: Json
-          updated_at?: string
-          user_id?: string | null
-        }
-        Relationships: [
-          {
-            foreignKeyName: "domains_activity_space_id_fkey"
-            columns: ["activity_space_id"]
-            isOneToOne: false
-            referencedRelation: "activity_spaces"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
       element_activity: {
         Row: {
           actor_id: string | null
@@ -3308,7 +2900,6 @@ export type Database = {
         Row: {
           comment_id: string | null
           created_at: string
-          domain_id: string | null
           element_id: string | null
           emoji: string
           id: string
@@ -3320,7 +2911,6 @@ export type Database = {
         Insert: {
           comment_id?: string | null
           created_at?: string
-          domain_id?: string | null
           element_id?: string | null
           emoji: string
           id?: string
@@ -3332,7 +2922,6 @@ export type Database = {
         Update: {
           comment_id?: string | null
           created_at?: string
-          domain_id?: string | null
           element_id?: string | null
           emoji?: string
           id?: string
@@ -3378,7 +2967,6 @@ export type Database = {
           assignee_worker_ids: Json
           created_at: string
           description: string | null
-          domain_id: string | null
           estimated_hours: number | null
           id: string
           labels: Json
@@ -3394,7 +2982,6 @@ export type Database = {
           assignee_worker_ids?: Json
           created_at?: string
           description?: string | null
-          domain_id?: string | null
           estimated_hours?: number | null
           id?: string
           labels?: Json
@@ -3410,7 +2997,6 @@ export type Database = {
           assignee_worker_ids?: Json
           created_at?: string
           description?: string | null
-          domain_id?: string | null
           estimated_hours?: number | null
           id?: string
           labels?: Json
@@ -3427,13 +3013,6 @@ export type Database = {
             columns: ["activity_space_id"]
             isOneToOne: false
             referencedRelation: "activity_spaces"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "element_templates_domain_id_fkey"
-            columns: ["domain_id"]
-            isOneToOne: false
-            referencedRelation: "domains"
             referencedColumns: ["id"]
           },
         ]
@@ -3601,7 +3180,6 @@ export type Database = {
           created_at: string
           created_by: string | null
           deleted_at: string | null
-          domain_id: string | null
           id: string
           is_root: boolean
           name: string
@@ -3617,7 +3195,6 @@ export type Database = {
           created_at?: string
           created_by?: string | null
           deleted_at?: string | null
-          domain_id?: string | null
           id?: string
           is_root?: boolean
           name: string
@@ -3633,7 +3210,6 @@ export type Database = {
           created_at?: string
           created_by?: string | null
           deleted_at?: string | null
-          domain_id?: string | null
           id?: string
           is_root?: boolean
           name?: string
@@ -3649,13 +3225,6 @@ export type Database = {
             columns: ["activity_space_id"]
             isOneToOne: false
             referencedRelation: "activity_spaces"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "folders_domain_id_fkey"
-            columns: ["domain_id"]
-            isOneToOne: false
-            referencedRelation: "domains"
             referencedColumns: ["id"]
           },
         ]
@@ -4518,7 +4087,6 @@ export type Database = {
         Row: {
           activity_space_id: string | null
           created_at: string
-          domain_id: string | null
           id: string
           invited_by: string | null
           invitee_id: string
@@ -4532,7 +4100,6 @@ export type Database = {
         Insert: {
           activity_space_id?: string | null
           created_at?: string
-          domain_id?: string | null
           id?: string
           invited_by?: string | null
           invitee_id: string
@@ -4546,7 +4113,6 @@ export type Database = {
         Update: {
           activity_space_id?: string | null
           created_at?: string
-          domain_id?: string | null
           id?: string
           invited_by?: string | null
           invitee_id?: string
@@ -4566,13 +4132,6 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
-            foreignKeyName: "membership_invitations_domain_id_fkey"
-            columns: ["domain_id"]
-            isOneToOne: false
-            referencedRelation: "domains"
-            referencedColumns: ["id"]
-          },
-          {
             foreignKeyName: "membership_invitations_object_id_fkey"
             columns: ["object_id"]
             isOneToOne: false
@@ -4587,7 +4146,6 @@ export type Database = {
           body: string
           created_at: string
           created_by: string | null
-          domain_id: string | null
           edited_by: string | null
           element_id: string | null
           expires_at: string | null
@@ -4619,7 +4177,6 @@ export type Database = {
           body?: string
           created_at?: string
           created_by?: string | null
-          domain_id?: string | null
           edited_by?: string | null
           element_id?: string | null
           expires_at?: string | null
@@ -4650,7 +4207,6 @@ export type Database = {
           body?: string
           created_at?: string
           created_by?: string | null
-          domain_id?: string | null
           edited_by?: string | null
           element_id?: string | null
           expires_at?: string | null
@@ -5079,42 +4635,6 @@ export type Database = {
           },
         ]
       }
-      object_domains: {
-        Row: {
-          domain_id: string
-          is_primary: boolean
-          object_id: string
-          order_index: number | null
-        }
-        Insert: {
-          domain_id: string
-          is_primary?: boolean
-          object_id: string
-          order_index?: number | null
-        }
-        Update: {
-          domain_id?: string
-          is_primary?: boolean
-          object_id?: string
-          order_index?: number | null
-        }
-        Relationships: [
-          {
-            foreignKeyName: "object_domains_domain_id_fkey"
-            columns: ["domain_id"]
-            isOneToOne: false
-            referencedRelation: "domains"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "object_domains_object_id_fkey"
-            columns: ["object_id"]
-            isOneToOne: false
-            referencedRelation: "objects"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
       object_members: {
         Row: {
           created_at: string
@@ -5321,7 +4841,6 @@ export type Database = {
           created_at: string | null
           description: string | null
           display_id: string | null
-          domain_id: string | null
           due_date: string | null
           id: string
           lead_id: string | null
@@ -5347,7 +4866,6 @@ export type Database = {
           created_at?: string | null
           description?: string | null
           display_id?: string | null
-          domain_id?: string | null
           due_date?: string | null
           id?: string
           lead_id?: string | null
@@ -5373,7 +4891,6 @@ export type Database = {
           created_at?: string | null
           description?: string | null
           display_id?: string | null
-          domain_id?: string | null
           due_date?: string | null
           id?: string
           lead_id?: string | null
@@ -5396,13 +4913,6 @@ export type Database = {
             columns: ["activity_space_id"]
             isOneToOne: false
             referencedRelation: "activity_spaces"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "objects_domain_id_fkey"
-            columns: ["domain_id"]
-            isOneToOne: false
-            referencedRelation: "domains"
             referencedColumns: ["id"]
           },
           {
@@ -5560,10 +5070,10 @@ export type Database = {
       }
       phases: {
         Row: {
+          activity_space_id: string | null
           closed_at: string | null
           closing_note: string | null
           created_at: string
-          domain_id: string
           end_date: string | null
           id: string
           name: string
@@ -5573,10 +5083,10 @@ export type Database = {
           updated_at: string
         }
         Insert: {
+          activity_space_id?: string | null
           closed_at?: string | null
           closing_note?: string | null
           created_at?: string
-          domain_id: string
           end_date?: string | null
           id?: string
           name: string
@@ -5586,10 +5096,10 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          activity_space_id?: string | null
           closed_at?: string | null
           closing_note?: string | null
           created_at?: string
-          domain_id?: string
           end_date?: string | null
           id?: string
           name?: string
@@ -5598,15 +5108,7 @@ export type Database = {
           status?: string
           updated_at?: string
         }
-        Relationships: [
-          {
-            foreignKeyName: "phases_domain_id_fkey"
-            columns: ["domain_id"]
-            isOneToOne: false
-            referencedRelation: "domains"
-            referencedColumns: ["id"]
-          },
-        ]
+        Relationships: []
       }
       planning_constraints: {
         Row: {
@@ -6505,39 +6007,6 @@ export type Database = {
           },
         ]
       }
-      strategy_domains: {
-        Row: {
-          created_at: string
-          domain_id: string
-          strategy_id: string
-        }
-        Insert: {
-          created_at?: string
-          domain_id: string
-          strategy_id: string
-        }
-        Update: {
-          created_at?: string
-          domain_id?: string
-          strategy_id?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "strategy_domains_domain_id_fkey"
-            columns: ["domain_id"]
-            isOneToOne: false
-            referencedRelation: "domains"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "strategy_domains_strategy_id_fkey"
-            columns: ["strategy_id"]
-            isOneToOne: false
-            referencedRelation: "strategies"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
       strategy_objects: {
         Row: {
           created_at: string
@@ -7013,7 +6482,6 @@ export type Database = {
           created_at: string
           created_by: string
           description: string | null
-          domain_id: string | null
           folder_id: string | null
           icon: string | null
           id: string
@@ -7029,7 +6497,6 @@ export type Database = {
           created_at?: string
           created_by: string
           description?: string | null
-          domain_id?: string | null
           folder_id?: string | null
           icon?: string | null
           id?: string
@@ -7045,7 +6512,6 @@ export type Database = {
           created_at?: string
           created_by?: string
           description?: string | null
-          domain_id?: string | null
           folder_id?: string | null
           icon?: string | null
           id?: string
@@ -7056,13 +6522,6 @@ export type Database = {
           updated_at?: string
         }
         Relationships: [
-          {
-            foreignKeyName: "tables_domain_id_fkey"
-            columns: ["domain_id"]
-            isOneToOne: false
-            referencedRelation: "domains"
-            referencedColumns: ["id"]
-          },
           {
             foreignKeyName: "tables_folder_id_fkey"
             columns: ["folder_id"]
@@ -7758,7 +7217,6 @@ export type Database = {
           activity_space_id: string
           created_at: string
           created_by: string | null
-          domain_id: string | null
           id: string
           minutes_per_item: number | null
           name: string
@@ -7772,7 +7230,6 @@ export type Database = {
           activity_space_id: string
           created_at?: string
           created_by?: string | null
-          domain_id?: string | null
           id?: string
           minutes_per_item?: number | null
           name: string
@@ -7786,7 +7243,6 @@ export type Database = {
           activity_space_id?: string
           created_at?: string
           created_by?: string | null
-          domain_id?: string | null
           id?: string
           minutes_per_item?: number | null
           name?: string
@@ -7802,13 +7258,6 @@ export type Database = {
             columns: ["activity_space_id"]
             isOneToOne: false
             referencedRelation: "activity_spaces"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "workflow_deployments_domain_id_fkey"
-            columns: ["domain_id"]
-            isOneToOne: false
-            referencedRelation: "domains"
             referencedColumns: ["id"]
           },
           {
@@ -8180,10 +7629,6 @@ export type Database = {
       }
       board_presence_allowed: { Args: { p_topic: string }; Returns: boolean }
       automation_tick_ok: { Args: { p_token: string }; Returns: boolean }
-      can_edit_domain_approaches: {
-        Args: { p_domain_id: string }
-        Returns: boolean
-      }
       cancel_invite: { Args: { p_invitation: string }; Returns: undefined }
       check_in_element: {
         Args: {
@@ -8253,15 +7698,6 @@ export type Database = {
         Args: { p_ask_id: string }
         Returns: undefined
       }
-      edit_approach_plan_item: {
-        Args: {
-          p_id: string
-          p_kind: string
-          p_patch: Json
-          p_revision: number
-        }
-        Returns: undefined
-      }
       element_lease_ttl: { Args: never; Returns: string }
       element_space: { Args: { p_element_id: string }; Returns: string }
       ensure_board: {
@@ -8287,7 +7723,7 @@ export type Database = {
         }[]
       }
       get_explorer_data: {
-        Args: { p_domain_id?: string; p_object_id?: string }
+        Args: { p_object_id?: string }
         Returns: Json
       }
       get_integration_oauth_client_secret: {
@@ -8305,19 +7741,9 @@ export type Database = {
       get_my_elements: { Args: never; Returns: Json }
       get_now_work: { Args: { p_space_id: string }; Returns: Json }
       get_space_explorer_data: { Args: { p_space_id: string }; Returns: Json }
-      get_space_guest_domain_members: {
-        Args: { p_space_id: string }
-        Returns: {
-          domain_id: string
-          domain_name: string
-          domain_role: string
-          user_id: string
-        }[]
-      }
       import_existing_work: {
         Args: {
           p_batch_id: string
-          p_domain_id: string
           p_object_id: string
           p_project_name: string
           p_rows: Json
@@ -8351,7 +7777,6 @@ export type Database = {
       is_delegated_request: { Args: never; Returns: boolean }
       list_assignable_workers: {
         Args: {
-          p_domain_id?: string
           p_element_id?: string
           p_include_inactive?: boolean
           p_space_id?: string
@@ -8430,10 +7855,6 @@ export type Database = {
           when: string
         }[]
       }
-      merge_domain_label_colors: {
-        Args: { p_domain_id: string; p_remove: string[]; p_set: Json }
-        Returns: Json
-      }
       merge_space_setting: {
         Args: {
           p_key: string
@@ -8499,7 +7920,6 @@ export type Database = {
           created_at: string | null
           description: string | null
           display_id: string | null
-          domain_id: string | null
           due_date: string | null
           id: string
           lead_id: string | null
@@ -8570,7 +7990,6 @@ export type Database = {
       search_attachments: {
         Args: { p_limit?: number; p_query: string; p_space: string }
         Returns: {
-          domain_id: string
           element_id: string
           element_display_id: string
           element_object_id: string
@@ -8596,7 +8015,6 @@ export type Database = {
           body: string
           created_at: string
           created_by: string | null
-          domain_id: string | null
           element_id: string | null
           gist: string
           id: string
@@ -8619,10 +8037,6 @@ export type Database = {
       set_catalog_exception_enabled: {
         Args: { p_enabled: boolean; p_item_id: string; p_space_id: string }
         Returns: boolean
-      }
-      set_domain_member_role: {
-        Args: { p_domain: string; p_role: string; p_user: string }
-        Returns: string
       }
       set_element_dependency: {
         Args: {
@@ -8703,7 +8117,6 @@ export type Database = {
         Returns: {
           created_at: string
           deleted_at: string
-          domain_id: string
           element_id: string
           element_display_id: string
           element_object_id: string
@@ -8779,7 +8192,6 @@ export type Database = {
         Args: { p_element: string }
         Returns: boolean
       }
-      user_can_read_domain: { Args: { _domain_id: string }; Returns: boolean }
       user_can_read_element: { Args: { _element_id: string }; Returns: boolean }
       user_can_read_object: { Args: { _object_id: string }; Returns: boolean }
       user_can_read_strategy: {
@@ -8798,7 +8210,6 @@ export type Database = {
         Args: { _deployment_id: string }
         Returns: boolean
       }
-      user_can_see_domain: { Args: { _domain_id: string }; Returns: boolean }
       user_can_see_element: { Args: { _element_id: string }; Returns: boolean }
       user_can_see_note: { Args: { _note_id: string }; Returns: boolean }
       user_can_see_object: { Args: { _object_id: string }; Returns: boolean }
@@ -8810,15 +8221,10 @@ export type Database = {
         Args: { _id: string; _kind: string }
         Returns: boolean
       }
-      user_has_domain_role: {
-        Args: { _domain_id: string; _roles: string[] }
-        Returns: boolean
-      }
       user_has_object_role: {
         Args: { _object_id: string; _roles: string[] }
         Returns: boolean
       }
-      user_is_domain_member: { Args: { _domain_id: string }; Returns: boolean }
       user_is_object_member: { Args: { _object_id: string }; Returns: boolean }
       user_owns_intent: { Args: { p_intent_id: string }; Returns: boolean }
       widget_is_placed: { Args: { _widget_id: string }; Returns: boolean }

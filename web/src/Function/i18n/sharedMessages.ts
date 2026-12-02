@@ -85,7 +85,6 @@ const SHARED_MESSAGES: Record<string, Row> = {
 
   // Grouping buckets
   'No grouping': ['グループ化なし', '그룹 없음', 'Aucun regroupement', 'Sin agrupar'],
-  'By parent': ['親ごと', '상위 항목별', 'Par parent', 'Por elemento superior'],
   'Due — by week': ['期限 — 週ごと', '마감일 — 주별', 'Échéance — par semaine', 'Fecha límite — por semana'],
   'Due — by month': ['期限 — 月ごと', '마감일 — 월별', 'Échéance — par mois', 'Fecha límite — por mes'],
   'No status': ['ステータスなし', '상태 없음', 'Aucun statut', 'Sin estado'],
@@ -354,7 +353,6 @@ const SHARED_MESSAGES: Record<string, Row> = {
   'AI': ['AI', 'AI', 'IA', 'IA'],
   'API': ['API', 'API', 'API', 'API'],
   'Administration': ['管理', '관리', 'Administration', 'Administración'],
-  'Domains': ['Domains', 'Domains', 'Domains', 'Domains'],
   'Not in use': ['使われていません', '사용되지 않음', 'Non utilisé', 'Sin uso'],
   'An Object and a Portfolio each stand in one of these stages. Rename a status, change its icon, or add your own under a stage.': ['Object と Portfolio は、それぞれこの段階のどれかにあります。Status の名前やアイコンを変えたり、段階の下に独自の Status を足したりできます。', 'Object와 Portfolio는 각각 이 단계 중 하나에 있습니다. Status의 이름과 아이콘을 바꾸거나 단계 아래에 직접 Status를 추가할 수 있습니다.', 'Un Object et un Portfolio se trouvent chacun à l’une de ces étapes. Renommez un statut, changez son icône ou ajoutez les vôtres sous une étape.', 'Un Object y un Portfolio están cada uno en una de estas etapas. Cambia el nombre o el icono de un estado, o añade los tuyos bajo una etapa.'],
   'Add a status to {stage}': ['{stage} に Status を追加', '{stage}에 Status 추가', 'Ajouter un statut à {stage}', 'Añadir un estado a {stage}'],
@@ -444,6 +442,13 @@ const SHARED_MESSAGES: Record<string, Row> = {
   'Light (small model)': ['軽い（小さいモデル）', '가벼움(작은 모델)', 'Léger (petit modèle)', 'Ligero (modelo pequeño)'],
   'Standard': ['標準', '표준', 'Standard', 'Estándar'],
   'Heavy (large model)': ['重い（大きいモデル）', '무거움(큰 모델)', 'Lourd (grand modèle)', 'Pesado (modelo grande)'],
+  'Met': ['達成', '충족', 'Atteinte', 'Cumplida'],
+  'Not met': ['未達成', '미충족', 'Non atteinte', 'No cumplida'],
+  'Unverified': ['未検証', '미검증', 'Non vérifiée', 'Sin verificar'],
+  'Review due': ['見直しの期日です', '검토 기한', 'Revue à faire', 'Revisión pendiente'],
+  'Add condition': ['条件を追加', '조건 추가', 'Ajouter une condition', 'Añadir condición'],
+  'Review on': ['見直し日', '검토일', 'Revue le', 'Revisar el'],
+  'Decision': ['判断', '결정', 'Décision', 'Decisión'],
 };
 
 const column = (index: 0 | 1 | 2 | 3) => Object.fromEntries(Object.entries(SHARED_MESSAGES).map(([key, row]) => [key, row[index]]));

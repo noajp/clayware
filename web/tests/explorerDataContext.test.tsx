@@ -21,15 +21,15 @@ function ObjectLabel() {
 
 it('updates mounted labels when the workspace query snapshot changes', () => {
   const label = <ObjectLabel />;
-  const view = render(<ExplorerDataProvider value={snapshot('First Domain Object')}>{label}</ExplorerDataProvider>);
-  expect(screen.getByText('First Domain Object')).toBeTruthy();
+  const view = render(<ExplorerDataProvider value={snapshot('First Object')}>{label}</ExplorerDataProvider>);
+  expect(screen.getByText('First Object')).toBeTruthy();
 
-  view.rerender(<ExplorerDataProvider value={snapshot('Updated Domain Object')}>{label}</ExplorerDataProvider>);
-  expect(screen.getByText('Updated Domain Object')).toBeTruthy();
-  expect(screen.queryByText('First Domain Object')).toBeNull();
+  view.rerender(<ExplorerDataProvider value={snapshot('Updated Object')}>{label}</ExplorerDataProvider>);
+  expect(screen.getByText('Updated Object')).toBeTruthy();
+  expect(screen.queryByText('First Object')).toBeNull();
 
   view.rerender(<ExplorerDataProvider value={EMPTY_EXPLORER_DATA}>{label}</ExplorerDataProvider>);
-  expect(screen.queryByText('Updated Domain Object')).toBeNull();
+  expect(screen.queryByText('Updated Object')).toBeNull();
 });
 
 it('preserves exact snapshot identity and keeps empty or local scopes isolated from workspace updates', () => {

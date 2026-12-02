@@ -20,7 +20,7 @@ const EXPLORER_KEY = ['explorer', '__all__'] as const;
 // narrows it (hooks/useSpaceExplorer), so every Space switch is instant and
 // one cache takes every delta.
 async function fetchExplorerData(): Promise<ExplorerData> {
-  const { data, error } = await supabase.rpc('get_explorer_data', { p_domain_id: null });
+  const { data, error } = await supabase.rpc('get_explorer_data');
   if (error) throw error;
   return normalizeExplorerData(data as ExplorerData | null);
 }

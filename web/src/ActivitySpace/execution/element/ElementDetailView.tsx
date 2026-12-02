@@ -342,7 +342,7 @@ function ElementDetailBody({
   // AI agent execution — Symphony-style autonomous run for this Element.
   // (The quick-start button was removed; the run still surfaces in comments.)
   const agent = useAgentRun(element.id);
-  // Whether Claude Code's dispatcher can take this Element (its Domain).
+  // Whether Claude Code's dispatcher can take this Element (its Space).
   const claudeScope = useClaudeCodeScope(element.object_id);
   const aiWorkers = useMemo(() => allWorkers.filter((w) => w.type === 'ai_agent'), [allWorkers]);
   // Preselect the assigned AI only when it is one this Element can be handed to.
@@ -1161,7 +1161,7 @@ function ElementDetailBody({
 
 // ============================================
 // Type picker — the Element's required `type`.
-// Lists the Domain-shared types; lets the user add a new one inline.
+// Lists the Space's types; lets the user add a new one inline.
 // ============================================
 function TypePicker({
   value, options, onSelect, onCreate,

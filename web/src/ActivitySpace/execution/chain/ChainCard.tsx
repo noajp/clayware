@@ -21,7 +21,7 @@ import {
 import { STATE_LABEL, stateColor } from '@/ActivitySpace/strategy/initiative/mission/MissionPanels';
 
 // The Execution Chain's card, shared by every host of the chain — a
-// Portfolio's and a Domain's alike: the shared Element card with the
+// Portfolio's and an Object's alike: the shared Element card with the
 // chain's badge and lines, so a card reads the same wherever the
 // chain is drawn. The lines under the title are the work's own account:
 // the latest run's one line (the shared trace headline), what it

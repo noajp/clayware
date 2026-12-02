@@ -7,7 +7,7 @@ import type { NavigationState } from '@/types/navigation';
 export function shownView(view: string, navigation: Partial<NavigationState>): string {
   switch (view) {
     case 'objects': return navigation.objectId ? view : 'vision';
-    case 'domain-elements': return navigation.elementId ? view : 'vision';
+    case 'element': return navigation.elementId ? view : 'vision';
     case 'strategy': return navigation.strategyId ? view : 'vision';
     default: return view;
   }

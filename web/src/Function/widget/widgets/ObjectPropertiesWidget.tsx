@@ -1,22 +1,17 @@
 'use client';
 import { Button } from '@/ui/button';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useMemo } from 'react';
 import { Calendar, User as UserIcon, X } from '@/ui/icons';
-import type { CustomColumnWithValues } from '@/hooks/useSupabase';
 import {
-  fetchDomainCustomColumnsWithValues,
-  noticePropertyValueFailed,
-  setCustomColumnObjectValue,
   updateObject,
   useStrategies,
   useWorkerById,
   useAssignableWorkers,
 } from '@/hooks/useSupabase';
-import type { Json, Worker } from '@/types/database';
+import type { Worker } from '@/types/database';
 import { ElementTypeIcon } from '@/Frame/icons';
 import { NavStrategyIcon } from '@/Frame/sidebar/NavIcons';
-import { CustomColumnCell } from '@/Function/property/CustomColumnCell';
 import { RailRow } from '@/Function/shared/RailRow';
 import { ElementIcon } from '@/Function/shared/conceptIcons';
 import { useWorkStatuses } from '@/hooks/workStatuses';
@@ -55,7 +50,7 @@ import { ModelKeyRow } from '@/Function/team/ModelKeyRow';
 // moved, removed, and re-added — and the ability to appear on a surface that
 // did not hard-code it.
 //
-// It fetches its own Workers / Portfolios / custom columns. The host
+// It fetches its own Workers / Portfolios. The host
 // hands it the Object and the Object's Elements; everything else is this
 // widget's business, which is what stops the host contract from growing a
 // field per widget.
@@ -94,42 +89,8 @@ export function ObjectPropertiesWidget({ host }: { host: WidgetHost }) {
   // Resolved by id: a lead from outside the picker's list still shows by name.
   const leadWorker: Worker | null = useWorkerById(object?.lead_id ?? null, allWorkers);
 
-  // Custom Properties for this Object — the same columns the
-  // Object list shows, surfaced here as editable property rows. Fetched in an
-  // effect with a cancellation flag; the nowhere-filed case is derived at render
-  // rather than written into state, so nothing sets state synchronously.
-  const [fetched, setFetched] = useState<CustomColumnWithValues[]>([]);
-  const [reloadToken, setReloadToken] = useState(0);
-  const domainId = object?.domain_id ?? null;
-
-  useEffect(() => {
-    if (!domainId) return;
-    let cancelled = false;
-    void (async () => {
-      try {
-        const cols = await fetchDomainCustomColumnsWithValues(domainId);
-        if (!cancelled) setFetched(cols);
-      } catch (e) {
-        console.error('Failed to load Object properties', e);
-      }
-    })();
-    return () => { cancelled = true; };
-  }, [domainId, reloadToken]);
-
-  const customCols = domainId ? fetched : [];
-
   const objectId = object?.id;
   const onRefresh = host.onRefresh;
-
-  const handleCustomChange = useCallback(async (columnId: string, value: Json) => {
-    if (!objectId) return;
-    try {
-      await setCustomColumnObjectValue(columnId, objectId, value);
-      setReloadToken((n) => n + 1);
-    } catch (e) {
-      noticePropertyValueFailed(e);
-    }
-  }, [objectId]);
 
   // Inline field saver for the interactive rows (Type / Start date / Due date
   // / Lead). Each picker fires the same shape so the call sites stay one-line.
@@ -241,20 +202,6 @@ export function ObjectPropertiesWidget({ host }: { host: WidgetHost }) {
           </span>
         }
       />
-
-      {customCols.map((col) => (
-        <div key={col.id} className="flex items-center gap-2 px-2 min-h-8">
-          <span className="shrink-0 w-24 text-left text-[12px] text-muted-foreground">{col.name}</span>
-          <div className="flex-1 min-w-0">
-            <CustomColumnCell
-              column={col}
-              elementId={object.id}
-              value={col.values?.[object.id]?.value ?? null}
-              onChange={(v) => handleCustomChange(col.id, v)}
-            />
-          </div>
-        </div>
-      ))}
     </>
   );
 }

@@ -3,8 +3,8 @@
 import type { ReactNode } from 'react';
 
 // =============================================================
-// ContentRow — one row in a list on a concept's page (the Portfolios a
-// Domain serves, and the like).
+// ContentRow — one row in a list on a concept's page (a
+// Portfolio's Objects, and the like).
 //
 // The same row as a sidebar list, for the content area: the ROW is the hover
 // and focus target, so the name, the figures and the trailing "×" light up as

@@ -74,11 +74,9 @@ export {
   createCustomColumn,
   deleteCustomColumn,
   fetchCustomColumnsWithValues,
-  fetchDomainCustomColumnsWithValues,
   fetchElementCustomColumnsWithValues,
   isPropertyWriteRefused,
   noticePropertyValueFailed,
-  setCustomColumnObjectValue,
   setCustomColumnValue,
   updateCustomColumn,
 } from '@/Function/property/data';

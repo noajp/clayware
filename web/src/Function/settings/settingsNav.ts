@@ -81,8 +81,7 @@ export const SETTINGS_NAV: SettingsNavSection[] = [
     items: [
       { id: 'workspace', label: 'Space', holds: ['Names'], icon: Globe },
       { id: 'members', label: 'Members', icon: Users },
-      // The id is what a saved screen carries for this page.
-      { id: 'domain', label: 'Workers', holds: ['Team', 'Humans', 'Models'], icon: UserRound },
+      { id: 'workers', label: 'Workers', holds: ['Team', 'Humans', 'Models'], icon: UserRound },
       { id: 'api', label: 'API', icon: Link2 },
       { id: 'assets', label: 'Connected assets', icon: Boxes },
       { id: 'plans', label: 'Plans', holds: ['Free', 'Team', 'Enterprise', 'Billing'], icon: CreditCard },
@@ -105,6 +104,7 @@ export function isLonePage(sectionTitle: string): boolean {
  *  each opens the page that holds it. */
 const PAGE_OF_PART: Record<string, string> = {
   initiative: 'strategy',
+  domain: 'workers',
 };
 
 // ── External store: the page shown and a reveal nonce ──

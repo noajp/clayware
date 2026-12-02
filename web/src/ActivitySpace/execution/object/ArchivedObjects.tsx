@@ -8,18 +8,17 @@ import { canManageObject, type ManagedObject } from '@/Function/shared/objectArc
 import { useI18n } from '@/Function/i18n/I18nProvider';
 import { useCurrentUserId } from '@/providers/authContext';
 import { deleteArchivedObject, restoreObject } from '@/hooks/useObjectArchive';
-import { useMyDomainRoles, useMyObjectRoles, useMySpaceRoles } from '@/hooks/useMyMemberships';
+import { useMyObjectRoles, useMySpaceRoles } from '@/hooks/useMyMemberships';
 
 /** Whether the viewer manages a given Object (may archive / restore it, and
  *  say who is on it). */
 export function useManagesObject(): (object: ManagedObject) => boolean {
   const userId = useCurrentUserId();
-  const { data: domainRoles } = useMyDomainRoles(userId);
   const { data: objectRoles } = useMyObjectRoles(userId);
   const { data: spaceRoles } = useMySpaceRoles(userId);
   return useCallback(
-    (object) => !!userId && canManageObject({ domainRoles, objectRoles, spaceRoles }, object),
-    [userId, domainRoles, objectRoles, spaceRoles],
+    (object) => !!userId && canManageObject({ objectRoles, spaceRoles }, object),
+    [userId, objectRoles, spaceRoles],
   );
 }
 

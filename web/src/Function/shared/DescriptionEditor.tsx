@@ -4,7 +4,7 @@ import { useMemo, useRef, useState } from 'react';
 import { NoteEditor } from '@/Function/notebook/editor/NoteEditor';
 import { htmlToMarkdown, markdownToHtml } from '@/Function/shared/markdownHtml';
 
-// The description of anything — an Element, an Object, a Domain, an
+// The description of anything — an Element, an Object, a
 // Portfolio — written and read the same way: a short
 // Note body kept as Markdown, edited in place, with its headings, lists,
 // tables and diagrams. It saves when the focus leaves it (or at once for a

@@ -44,8 +44,7 @@ export function StrategyCommentsPanel({
    *  match against). Mirrors the delete policy so the button is only shown
    *  where the database would actually allow it. */
   strategyOwnerId: string | null;
-  /** For @mention autocomplete — every Worker in the Space, since a
-   *  Portfolio's Objects can span Domains. */
+  /** For @mention autocomplete — every Worker in the Space. */
   workers: Worker[];
 }) {
   const { t } = useI18n();

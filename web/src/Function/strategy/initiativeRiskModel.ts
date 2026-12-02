@@ -36,8 +36,7 @@ export interface RiskElement {
 export interface RiskObject {
   id: string;
   name: string;
-  /** Carried so a finding can be opened; the computation never reads it. */
-  /** This Object's Domain's own thresholds (Settings > Portfolio > Risk thresholds),
+  /** This Object's Space's own thresholds (Settings > Portfolio > Risk thresholds),
    *  already parsed by the caller. Only stallMinutes / idleHours /
    *  dueSoonDays are honoured here — they are judgements about one Object's
    *  work. concentrationThreshold measures one Worker's share of the whole
@@ -122,7 +121,7 @@ const DEFAULT_IDLE_HOURS = 24;
 const DEFAULT_DUE_SOON_DAYS = 3;
 const DEFAULT_CONCENTRATION = 0.5;
 
-/** The defaults keyed the way `domains.risk_thresholds` stores them, so the
+/** The defaults keyed the way `space_settings.risk_thresholds` stores them, so the
  *  Settings surface can show "what you get if you leave this blank" without
  *  keeping its own copy of the numbers. */
 export const RISK_THRESHOLD_DEFAULTS = {
@@ -138,7 +137,7 @@ export const RISK_THRESHOLD_DEFAULTS = {
 // push the `Date` out of range, turning every `dateKey` it produces into the
 // string "NaN-NaN-NaN" — which then compares as *greater than* any real
 // date string, so `isDueSoon`'s horizon check silently flags every open,
-// dated Element in the Domain as due soon instead of erroring.
+// dated Element in the Space as due soon instead of erroring.
 export const RISK_THRESHOLD_MAX = {
   due_soon_days: 3650,
   stall_minutes: 525_600, // 1 year
@@ -149,7 +148,7 @@ function boundedPositiveNumber(v: unknown, max: number): number | undefined {
   return typeof v === 'number' && Number.isFinite(v) && v > 0 && v <= max ? v : undefined;
 }
 
-/** Reads a Domain's stored thresholds (`domains.risk_thresholds`, jsonb —
+/** Reads a Space's stored thresholds (`space_settings.risk_thresholds`, jsonb —
  *  snake_case keys, every one optional) into the model's options. jsonb can
  *  hold anything, so a missing, non-numeric, zero, negative, or absurdly
  *  large value falls back to the default rather than poisoning a report. */
@@ -291,7 +290,7 @@ export function computeInitiativeRisk(
   // so a row can say more than its headline.
   //
   // Stalled / due-soon / idle are judged with the thresholds of the Object
-  // being assessed — its Domain's own idea of "too quiet" and "too close"
+  // being assessed — its Space's own idea of "too quiet" and "too close"
   // (Settings > Portfolio > Risk thresholds) — falling back to the Portfolio-level
   // options, then the defaults. The Portfolio totals are the union across
   // Objects: a multi-homed Element counts once, and counts if any home flags
