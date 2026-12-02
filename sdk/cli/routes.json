@@ -2,15 +2,6 @@
   "$comment": "Generated from supabase/functions/clayware-api/routes.ts by web/tests/claywareCli.test.ts. Do not edit.",
   "routes": [
     {
-      "tool": "listMyDomains",
-      "method": "GET",
-      "path": "/domains",
-      "summary": "Domains you belong to",
-      "area": "execution",
-      "required": [],
-      "params": {}
-    },
-    {
       "tool": "listObjects",
       "method": "GET",
       "path": "/objects",
@@ -18,9 +9,9 @@
       "area": "execution",
       "required": [],
       "params": {
-        "domainId": {
+        "spaceId": {
           "type": "string",
-          "description": "Domain UUID (省略可)"
+          "description": "この Space のものに絞る（Space UUID）"
         }
       }
     },
@@ -49,9 +40,9 @@
       "area": "execution",
       "required": [],
       "params": {
-        "domainId": {
+        "spaceId": {
           "type": "string",
-          "description": "Domain UUID で絞る"
+          "description": "この Space のものに絞る（Space UUID）"
         },
         "objectId": {
           "type": "string",
@@ -157,7 +148,7 @@
         },
         "type": {
           "type": "string",
-          "description": "Element type 名（Domain に既存のもの推奨）"
+          "description": "Element type 名（この Space に既存のもの推奨）"
         },
         "start_date": {
           "type": "string",
@@ -674,9 +665,9 @@
           "type": "string",
           "description": "検索クエリ"
         },
-        "domainId": {
+        "spaceId": {
           "type": "string",
-          "description": "Domain で絞り込む場合のみ"
+          "description": "この Space のものに絞る（Space UUID）"
         },
         "limit": {
           "type": "number",
@@ -688,12 +679,13 @@
       "tool": "getProgress",
       "method": "GET",
       "path": "/progress",
-      "summary": "Status breakdown for a Domain or an Object",
+      "summary": "Status breakdown for a Space or an Object",
       "area": "execution",
       "required": [],
       "params": {
-        "domainId": {
-          "type": "string"
+        "spaceId": {
+          "type": "string",
+          "description": "この Space のものに絞る（Space UUID）"
         },
         "objectId": {
           "type": "string"
@@ -708,8 +700,9 @@
       "area": "execution",
       "required": [],
       "params": {
-        "domainId": {
-          "type": "string"
+        "spaceId": {
+          "type": "string",
+          "description": "この Space のものに絞る（Space UUID）"
         },
         "objectId": {
           "type": "string"
@@ -734,11 +727,11 @@
         },
         "objectId": {
           "type": "string",
-          "description": "この Object の Domain を見られる人に絞る"
+          "description": "この Object の仕事を任せられる Worker に絞る"
         },
-        "domainId": {
+        "spaceId": {
           "type": "string",
-          "description": "この Domain を見られる人に絞る"
+          "description": "この Space の Worker に絞る（Space UUID）"
         }
       }
     },
@@ -782,16 +775,19 @@
       "tool": "createObject",
       "method": "POST",
       "path": "/objects",
-      "summary": "Create an Object in a Domain",
+      "summary": "Create an Object in a Space",
       "area": "execution",
       "required": [
-        "domainId",
         "name"
       ],
       "params": {
-        "domainId": {
+        "spaceId": {
           "type": "string",
-          "description": "Domain UUID"
+          "description": "Space UUID（省略すると、initiativeId の Space か、開いている Space）"
+        },
+        "initiativeId": {
+          "type": "string",
+          "description": "この Portfolio と同じ Space に作る（Portfolio UUID）"
         },
         "name": {
           "type": "string"
@@ -821,38 +817,11 @@
         },
         "type": {
           "type": "string",
-          "description": "Object type 名（Domain に既存のもの推奨）"
+          "description": "Object type 名（この Space に既存のもの推奨）"
         },
         "leadWorkerId": {
           "type": "string",
           "description": "Lead（担当者）の Worker UUID。null で外す"
-        }
-      }
-    },
-    {
-      "tool": "createDomain",
-      "method": "POST",
-      "path": "/domains",
-      "summary": "Create a Domain in a Space (you become its owner)",
-      "area": "execution",
-      "required": [
-        "spaceId",
-        "name"
-      ],
-      "params": {
-        "spaceId": {
-          "type": "string",
-          "description": "Space の UUID"
-        },
-        "name": {
-          "type": "string"
-        },
-        "description": {
-          "type": "string"
-        },
-        "private": {
-          "type": "boolean",
-          "description": "true ならメンバーだけが見る（既定は Space の全員）"
         }
       }
     },
@@ -1065,13 +1034,6 @@
           "type": "string",
           "description": "属する Vision の UUID（最上位に作るとき。子は親の Vision に属する）"
         },
-        "domainIds": {
-          "type": "array",
-          "items": {
-            "type": "string"
-          },
-          "description": "この筋道で動く Domain の UUID"
-        },
         "name": {
           "type": "string"
         },
@@ -1244,7 +1206,7 @@
       "params": {
         "spaceId": {
           "type": "string",
-          "description": "Space の UUID（listMyDomains の activity_space_id）"
+          "description": "Space の UUID（getMe の spaces にある activity_space_id）"
         }
       }
     },
@@ -1261,7 +1223,7 @@
       "params": {
         "spaceId": {
           "type": "string",
-          "description": "Space の UUID（listMyDomains の activity_space_id）"
+          "description": "Space の UUID（getMe の spaces にある activity_space_id）"
         },
         "name": {
           "type": "string",

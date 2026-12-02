@@ -27,7 +27,8 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { readLease } from './singleLease.mjs'
 import { readReportPost } from './reportPost.mjs'
-import { devDomainId } from './devDomain.mjs'
+import { devSpaceId, readAll } from './devSpace.mjs'
+import { isLoopElement, SCOPE_COLUMNS } from './elementScope.mjs'
 
 const REPO = join(dirname(fileURLToPath(import.meta.url)), '..', '..')
 const INITIATIVE = (() => { const i = process.argv.indexOf('--initiative'); return i === -1 ? null : process.argv[i + 1] })()
@@ -140,21 +141,20 @@ function health() {
 const MARKERS = [['▶', '着手'], ['●', '進捗'], ['⬆', 'PR'], ['✔', '完了'], ['■', 'Blocked']]
 
 async function activity() {
-  const [objects] = await Promise.all([
-    rest(`objects?domain_id=eq.${await devDomainId(URL_BASE, KEY)}&select=id,prefix`),
-  ])
-  const ids = objects.map((o) => o.id)
-  if (!ids.length) return { lines: ['- 対象 Object なし'], counts: {} }
-  const inObjects = `(${ids.join(',')})`
-
-  const [changed, comments, events, control] = await Promise.all([
-    rest(`elements?object_id=in.${inObjects}&updated_at=gte.${since}&select=display_id,title,status,priority,updated_at,created_at&order=updated_at.desc`),
-    rest(`element_comments?created_at=gte.${since}&select=content,created_at,elements!inner(display_id,object_id)&order=created_at.asc`),
+  const space = await devSpaceId(URL_BASE, KEY)
+  const [elements, comments, events, control] = await Promise.all([
+    readAll(rest, `elements?updated_at=gte.${since}&object.activity_space_id=eq.${space}`
+      + `&select=id,display_id,title,status,priority,updated_at,created_at,${SCOPE_COLUMNS}`),
+    readAll(rest, `element_comments?created_at=gte.${since}&element.object.activity_space_id=eq.${space}`
+      + `&select=id,content,created_at,element:elements!inner(${SCOPE_COLUMNS})`),
     rest(`dev_events?created_at=gte.${since}&select=kind,ref,title,created_at&order=created_at.desc`),
     rest('dev_control?id=eq.1&select=paused,max_concurrent'),
   ])
 
-  const mine = comments.filter((c) => ids.includes(c.elements?.object_id))
+  // People's own work in the Space is not the loop's to report (elementScope.mjs).
+  const changed = elements.filter((e) => isLoopElement(e, space))
+    .sort((a, b) => (a.updated_at < b.updated_at ? 1 : -1))
+  const mine = comments.filter((c) => isLoopElement(c.element, space))
   const counts = {}
   for (const [mark, label] of MARKERS) counts[label] = mine.filter((c) => c.content?.startsWith(mark)).length
 

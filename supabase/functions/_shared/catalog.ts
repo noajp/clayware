@@ -12,11 +12,12 @@ import { CONTEXT_TOOLS, CONTEXT_TOOL_NAMES, runContextTool } from "./contextTool
 import { SUSTAINMENT_READ_TOOLS, SUSTAINMENT_TOOLS, runSustainmentTool } from "./sustainmentTools.ts";
 import { CONNECTION_TOOLS, runConnectionTool } from "./connectionTools.ts";
 import { NOTE_WRITE_TOOLS, NOTE_WRITE_TOOL_NAMES, runNoteTool } from "./noteTools.ts";
-import { DOMAIN_TOOLS, ORG_TOOL_NAMES, VISION_TOOLS, runOrgTool } from "./orgTools.ts";
+import { ORG_TOOL_NAMES, VISION_TOOLS, runOrgTool } from "./orgTools.ts";
 import { AUTOMATION_READ_TOOLS, AUTOMATION_TOOL_NAMES, AUTOMATION_WRITE_TOOLS, runAutomationTool } from "./automationTools.ts";
 import { RUN_EVIDENCE_TOOLS, RUN_EVIDENCE_TOOL_NAMES, runRunEvidenceTool } from "./runEvidence.ts";
 import { schemaViolationMessage, validateArgs } from "./validateArgs.ts";
 import { bindSpaceInput } from "./spaceScope.ts";
+import { acceptedSchema } from "./unlistedArgs.ts";
 import type { RunToolDef } from "./toolLoading.ts";
 
 // Every operation Clayware's AI can perform inside Clayware, in one list, with one
@@ -40,7 +41,7 @@ export interface CatalogTool extends ToolDef {
 
 const DELETES = new Set(["deleteElement", "deleteSubelement", "deleteObject", "bulkDeleteElements", "removeIntent", "deleteInitiative", "removeDependency", "deleteSustainment"]);
 const READS = new Set([
-  "listMyDomains", "listObjects", "getObject", "listElements", "getElement", "findByText", "getProgress", "getRecentActivity", "listWorkers", "listDependencies",
+  "listObjects", "getObject", "listElements", "getElement", "findByText", "getProgress", "getRecentActivity", "listWorkers", "listDependencies",
   "listInitiatives", "getInitiative", "getInitiativeExecution", "listFiles", "searchFiles", "readFile", "listHarnesses", "readHarness",
   "recall_memory",
   ...CONTEXT_TOOLS.map((t) => t.name),
@@ -57,9 +58,8 @@ function entries(defs: ToolDef[], area: ToolArea): CatalogTool[] {
 export const CATALOG: CatalogTool[] = [
   ...entries(STRATEGY_TOOLS, "strategy"),
   ...entries(STRATEGY_WRITE_TOOLS, "strategy"),
-  // Setting up the Space's organisation: a Vision, a Domain (orgTools.ts).
+  // Setting up the Space's organisation: a Vision (orgTools.ts).
   ...entries(VISION_TOOLS, "strategy"),
-  ...entries(DOMAIN_TOOLS, "execution"),
   ...entries(MEASURE_TOOLS as ToolDef[], "strategy"),
   ...entries(BOARD_TOOLS, "execution"),
   ...entries(CONTEXT_TOOLS, "execution"),
@@ -183,9 +183,6 @@ export const ENTRY_POLICIES: Record<Entry, EntryPolicy> = {
     effects: ["read"],
     writeAreas: ["execution", "files"],
     approveAreas: ["strategy", "harness"],
-    // Making a Domain restructures the Space: never from a run, which may
-    // have started on input from outside.
-    except: ["createDomain"],
     core: [...READ_CORE.filter((n) => n !== "listHarnesses"), "createElement", "updateElement", "addElementComment", "createSubelement", "toggleSubelementComplete"],
   },
   // An AI outside Clayware (clayware-mcp) working as the person who
@@ -303,10 +300,10 @@ export async function runCatalogTool(
   // its executor (HG-3). The refusal is a fixable problem in the same
   // shape as the executor's own, and the dispatch seam files it on
   // the mechanical log as a schema violation.
-  const problems = validateArgs(tool.input_schema, input);
+  const problems = validateArgs(acceptedSchema(name, tool.input_schema), input);
   if (problems.length) return { ok: false, error: schemaViolationMessage(name, problems) };
   // A Portfolio made from a Space-bound entry stays in that Space: its
-  // Vision, parent and Domains are checked against it (strategyTools.ts).
+  // Vision and parent are checked against it (strategyTools.ts).
   if (name === "createInitiative" && spaceId && !input.spaceId) input = { ...input, spaceId };
   try {
     if (name === "campaignMeasure") return await runMeasureTool(db, input);

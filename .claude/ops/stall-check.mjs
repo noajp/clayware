@@ -27,7 +27,8 @@ import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createFaultReporter, shouldEscalate } from './faultReporter.mjs'
 import { attachLog, claimLease, noteLease } from './singleLease.mjs'
-import { devDomainId } from './devDomain.mjs'
+import { devSpaceId } from './devSpace.mjs'
+import { isLoopWork, SCOPE_COLUMNS } from './elementScope.mjs'
 
 // `--once` is a question, not a watch: it prints an answer and leaves. Holding
 // it against the running watcher would make the one command a person reaches
@@ -79,22 +80,23 @@ function loadEnv() {
 }
 
 const { url: SUPABASE_URL, key: SERVICE_KEY } = loadEnv()
-const DEV_DOMAIN = await devDomainId(SUPABASE_URL, SERVICE_KEY)
+const DEV_SPACE = await devSpaceId(SUPABASE_URL, SERVICE_KEY)
 
 // PostgREST rather than a SQL RPC: no helper function to install, and the
 // embedded comment resource gives us the last report per element in one round
 // trip.
 async function stalledElements() {
   const params = new URLSearchParams({
-    select: 'id,display_id,title,status,updated_at,objects!inner(domain_id),element_comments(created_at)',
+    select: `id,display_id,title,status,updated_at,${SCOPE_COLUMNS},element_comments(created_at)`,
     status: 'eq.in_progress',
-    'objects.domain_id': `eq.${DEV_DOMAIN}`,
+    'object.activity_space_id': `eq.${DEV_SPACE}`,
   })
   const res = await fetch(`${SUPABASE_URL}/rest/v1/elements?${params}`, {
     headers: { apikey: SERVICE_KEY, Authorization: `Bearer ${SERVICE_KEY}` },
   })
   if (!res.ok) throw new Error(`${res.status} ${await res.text()}`)
-  const rows = await res.json()
+  // The Space holds people's own work too, which nobody promised to report on.
+  const rows = (await res.json()).filter(isLoopWork)
 
   const now = Date.now()
   const cutoff = WARN_MINUTES * 60_000
@@ -125,11 +127,11 @@ async function stalledElements() {
 // status says.
 async function lapsedBlocked() {
   const params = new URLSearchParams({
-    select: 'id,display_id,title,claimed_by,claim_expires_at,objects!inner(domain_id)',
+    select: 'id,display_id,title,claimed_by,claim_expires_at,object:objects!elements_object_id_fkey!inner(activity_space_id)',
     status: 'eq.blocked',
     claimed_by: 'not.is.null',
     claim_expires_at: `lt.${new Date().toISOString()}`,
-    'objects.domain_id': `eq.${DEV_DOMAIN}`,
+    'object.activity_space_id': `eq.${DEV_SPACE}`,
   })
   const res = await fetch(`${SUPABASE_URL}/rest/v1/elements?${params}`, {
     headers: { apikey: SERVICE_KEY, Authorization: `Bearer ${SERVICE_KEY}` },

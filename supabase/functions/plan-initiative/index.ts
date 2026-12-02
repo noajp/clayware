@@ -1,8 +1,8 @@
 // plan-initiative — the Planner. Reads a Portfolio the caller can see (its
 // purpose, success conditions, assumptions, decisions, its Objects and the
-// work already under them, and the Space's Domains) and drafts how to carry
-// it out: objectives (its measures, or new ones), the Objects the work goes
-// into (its own, or new ones in a chosen Domain) and the tasks that serve
+// work already under them) and drafts how to carry it out: objectives (its
+// measures, or new ones), the Objects the work goes into (its own, or new
+// ones in the Portfolio's Space) and the tasks that serve
 // them, in order, each meant for an AI agent or a person. Nothing is written:
 // the Execution tab shows the draft, and the Portfolio's owner turns it into
 // Objects and Elements.
@@ -15,7 +15,7 @@
 // otherwise:
 //   { sources: [{ name, chars, mode: "full" | "digest" | "unread", reason? }],   (always)
 //     plan: { summary, objectives: [{ key, title, measureId? }],
-//             objects: [{ key, objectId?, name, domainId? }],
+//             objects: [{ key, objectId?, name }],
 //             tasks: [{ key, title, description, objective, object, dependsOn, assignee, weight, action, assigneeWorkerId? }] } }
 //
 // How the Portfolio is broken down follows its harness's "# 分け方": the
@@ -68,7 +68,7 @@ const SYSTEM_PROMPT = `あなたは組織の参謀です。Portfolio（戦略の
 # 原則
 - 目的と成功条件から逆算する。各タスクは、どの目標（objective）に効くかを必ず示す。
 - タスクは必ずどれか一つの Object（Element をまとめる持ち場。プロジェクトに近い）に入れる。Object は objects に並べ、タスクの object にその key を入れる。
-- 入力の「この Portfolio の Object」に合うものがあれば、それを使う（objectId にその id を入れる）。合う持ち場がないときだけ、新しい Object を足す（objectId は空、name と domainId を入れる）。domainId は入力の「Domain」の id から、その仕事を担う活動の場を選ぶ。
+- 入力の「この Portfolio の Object」に合うものがあれば、それを使う（objectId にその id を入れる）。合う持ち場がないときだけ、新しい Object を足す（objectId は空、name を入れる）。
 - Object は入れ子にしない。一つの Object には、同じ目的と担当範囲のタスクをまとめる。
 - 目標は、既存の成功条件（measure）があればそれを使う（measureId にその id を入れる）。足りなければ新しい目標を足してよい（measureId は空）。
 - タスクは実行の単位。一人（または一つの AI エージェント）が引き受けて、一つの結果を出すところまでを一つにする。結果に至る手順（調べる・下書きする・点検する）には刻まず、description に書く。12 個までを目安にし、少なくて足りるなら少なくする。
@@ -130,7 +130,6 @@ const PLAN_TOOL = {
             key: { type: "string", description: "b1, b2 … のような短い識別子" },
             objectId: { type: "string", description: "既存の Object の id。新しい Object なら省略" },
             name: { type: "string", description: "Object の名前（持ち場・プロジェクトを表す名詞）" },
-            domainId: { type: "string", description: "新しい Object を置く Domain の id" },
           },
           required: ["key", "name"],
           additionalProperties: false,
@@ -271,15 +270,12 @@ Deno.serve(async (req: Request) => {
   ]);
   const intents = (intentsRes.data ?? []) as Row[];
   const objectIds = ((linksRes.data ?? []) as { object_id: string }[]).map((l) => l.object_id);
-  const [elementsRes, objectsRes, domainsRes, definitionsRes, workersRes] = await Promise.all([
+  const [elementsRes, objectsRes, definitionsRes, workersRes] = await Promise.all([
     objectIds.length
       ? db.from("elements").select("title, status, object_id").in("object_id", objectIds).limit(200)
       : Promise.resolve({ data: [] }),
     objectIds.length
-      ? db.from("objects").select("id, name, domain_id").in("id", objectIds)
-      : Promise.resolve({ data: [] }),
-    initiative.activity_space_id
-      ? db.from("domains").select("id, name, description").eq("activity_space_id", initiative.activity_space_id).order("order_index").limit(50)
+      ? db.from("objects").select("id, name").in("id", objectIds)
       : Promise.resolve({ data: [] }),
     initiative.activity_space_id
       ? db.from("definitions").select("id, name, body").eq("activity_space_id", initiative.activity_space_id).eq("enabled", true).order("name").limit(50)
@@ -332,8 +328,6 @@ Deno.serve(async (req: Request) => {
 
   const elements = (elementsRes.data ?? []) as Row[];
   const objects = (objectsRes.data ?? []) as Row[];
-  const domains = (domainsRes.data ?? []) as Row[];
-  const domainName = new Map(domains.map((d) => [String(d.id), String(d.name ?? "")]));
 
   const line = (r: Row) => String(r.title ?? "").replace(/\s+/g, " ").slice(0, 300);
   const measures = intents.filter((i) => i.kind === "measure").map((m) =>
@@ -347,10 +341,7 @@ Deno.serve(async (req: Request) => {
   const reasonIds = new Set(intents.filter((i) => (i.kind === "assumption" && i.verdict !== "rejected") || i.kind === "decision").map((i) => String(i.id)));
   const objectName = new Map(objects.map((o) => [String(o.id), String(o.name ?? "")]));
   const existing = elements.map((e) => `- ${line(e)}（${e.status ?? "todo"}、Object: ${objectName.get(String(e.object_id)) ?? "?"}）`);
-  const objectLines = objects.map((o) =>
-    `- id: ${o.id} / ${String(o.name ?? "").slice(0, 200)}（Domain: ${domainName.get(String(o.domain_id)) ?? "?"}）`);
-  const domainLines = domains.map((d) =>
-    `- id: ${d.id} / ${String(d.name ?? "").slice(0, 100)}${d.description ? `：${String(d.description).replace(/\s+/g, " ").slice(0, 200)}` : ""}`);
+  const objectLines = objects.map((o) => `- id: ${o.id} / ${String(o.name ?? "").slice(0, 200)}`);
   // The Space's definitions, by name and what they are for (their 目的), so a
   // task that does that kind of work follows the definition written for it.
   const definitionLines = ((definitionsRes.data ?? []) as Row[]).map((d) => {
@@ -397,9 +388,6 @@ ${list(decisions)}
 
 # この Portfolio の Object
 ${list(objectLines)}
-
-# Domain（新しい Object を置ける活動の場）
-${list(domainLines)}
 
 # 定義（この Space で決めてある進め方・成果物の型）
 ${list(definitionLines)}

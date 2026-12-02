@@ -3,7 +3,7 @@ import { basisErrorText, bindBasis } from "./elementBasis.ts";
 import { linkOf, placedFilesOf } from "./recordLinks.ts";
 import { inSpace, spaceSelect, withoutSpaceJoin } from "./spaceScope.ts";
 
-// Board tools — Domain / Object / Element / Sub-element reads and writes that
+// Board tools — Object / Element / Sub-element reads and writes that
 // run with the caller's JWT, so RLS decides what each call can see and touch.
 //
 // Shared by the in-app Copilot (clayware-copilot) and the MCP server
@@ -24,7 +24,12 @@ export type ToolResult =
     /** Pictures the result carries (readFile on an image), base64. An entry that can show them passes them on. */
     images?: { mimeType: string; data: string }[];
   }
-  | { ok: false; error: string };
+  | {
+    ok: false;
+    error: string;
+    /** The caller may not do it (the API answers 403), when the words alone do not say so. */
+    refused?: true;
+  };
 
 /**
  * Who is writing. `agent` is the AI's label ("Clayware Copilot",
@@ -101,7 +106,7 @@ const OBJECT_LOOK = {
   due_date: { type: "string", description: "ISO 8601 YYYY-MM-DD。Timeline の帯の終わり。null で解除" },
   icon: { type: "string", description: "'glyph:<Name>'（Clayware のアイコン）/ 'lucide:<kebab-name>' / 絵文字。null で既定の Object アイコン" },
   color: { type: "string", description: `アイコンの色。${PALETTE_KEYS.join(" / ")} か '#rrggbb'。null で既定` },
-  type: { type: "string", description: "Object type 名（Domain に既存のもの推奨）" },
+  type: { type: "string", description: "Object type 名（この Space に既存のもの推奨）" },
   leadWorkerId: { type: "string", description: "Lead（担当者）の Worker UUID。null で外す" },
 };
 
@@ -118,13 +123,22 @@ export function objectPatch(input: Record<string, unknown>): { ok: true; patch: 
   return error ? { ok: false, error } : { ok: true, patch };
 }
 
-/** Why a Worker cannot lead an Object in this Domain, or null. The Space
- *  boundary an assignee keeps (worker_assignable) holds for a Lead too:
- *  the database's list of who can be assigned in the Domain decides. */
-async function leadRefusal(supabase: SupabaseClient, domainId: string | null, workerId: unknown): Promise<string | null> {
+/** Where an Object is, as far as who works there goes. */
+export interface ObjectPlace { domain_id: string | null; activity_space_id: string | null }
+
+/** Pure. The question list_assignable_workers is asked about an Object: who
+ *  its Domain's list gives when it is in one, else who its Space's gives. */
+export function assignableArgs(place: ObjectPlace): { p_space_id: string | null; p_domain_id: string | null; p_element_id: null } {
+  return { p_space_id: place.domain_id ? null : place.activity_space_id, p_domain_id: place.domain_id, p_element_id: null };
+}
+
+/** Why a Worker cannot lead an Object there, or null. The Space boundary an
+ *  assignee keeps (worker_assignable) holds for a Lead too: the database's
+ *  list of who can be assigned decides. */
+async function leadRefusal(supabase: SupabaseClient, place: ObjectPlace, workerId: unknown): Promise<string | null> {
   if (workerId === undefined || workerId === null) return null;
   const { data, error } = await supabase
-    .rpc("list_assignable_workers", { p_space_id: null, p_domain_id: domainId, p_element_id: null })
+    .rpc("list_assignable_workers", assignableArgs(place))
     .select("id");
   if (error) throw error;
   const rows = (Array.isArray(data) ? data : data ? [data] : []) as { id: string }[];
@@ -133,19 +147,34 @@ async function leadRefusal(supabase: SupabaseClient, domainId: string | null, wo
     : "This Worker can't lead this Object: it is in another Space or inactive. listWorkers with objectId returns who can.";
 }
 
+/** Pure. The one Space a new Object is made in: what the call names (its
+ *  Space, its Portfolio's) and the Space the entry works in have to agree.
+ *  A Domain, from a caller that still sends one, places it by itself. */
+export function newObjectSpace(
+  named: { spaceId: string | null; portfolioSpaceId: string | null; domain: { spaceId: string | null } | null },
+  entrySpaceId: string | null,
+): { ok: true; spaceId: string | null } | { ok: false; error: string } {
+  const spaces = [...new Set([named.spaceId, named.portfolioSpaceId, entrySpaceId].filter((s): s is string => !!s))];
+  if (named.domain) {
+    const at = named.domain.spaceId;
+    return spaces.some((s) => s !== at)
+      ? { ok: false, error: "domainId の Domain は別の Space のものです" }
+      : { ok: true, spaceId: at };
+  }
+  if (spaces.length > 1) return { ok: false, error: "spaceId・initiativeId・開いている Space が、別々の Space を指しています" };
+  return spaces.length
+    ? { ok: true, spaceId: spaces[0] }
+    : { ok: false, error: "どの Space に作るかを spaceId で渡してください（getMe の spaces で分かります）" };
+}
+
 export const BOARD_TOOLS: ToolDef[] = [
   {
-    name: "listMyDomains",
-    description: "ログイン中のユーザーが参加している Domain の一覧（description を含む）を返す。引数なし。",
-    input_schema: { type: "object", properties: {}, additionalProperties: false },
-  },
-  {
     name: "listObjects",
-    description: "Domain 内の Object 一覧（description を含む）。domainId を省略すると、ユーザーが参加する全 Domain のものを返す。アーカイブした Object は含まない。",
+    description: "Object 一覧（description を含む）。spaceId を省略すると、ユーザーに見える全 Space のものを返す。アーカイブした Object は含まない。",
     input_schema: {
       type: "object",
       properties: {
-        domainId: { type: "string", description: "Domain UUID (省略可)" },
+        spaceId: { type: "string", description: "この Space のものに絞る（Space UUID）" },
       },
       additionalProperties: false,
     },
@@ -166,7 +195,7 @@ export const BOARD_TOOLS: ToolDef[] = [
     input_schema: {
       type: "object",
       properties: {
-        domainId: { type: "string", description: "Domain UUID で絞る" },
+        spaceId: { type: "string", description: "この Space のものに絞る（Space UUID）" },
         objectId: { type: "string", description: "Object UUID で絞る" },
         status: {
           type: "string",
@@ -202,7 +231,7 @@ export const BOARD_TOOLS: ToolDef[] = [
       type: "object",
       properties: {
         query: { type: "string", description: "検索クエリ" },
-        domainId: { type: "string", description: "Domain で絞り込む場合のみ" },
+        spaceId: { type: "string", description: "この Space のものに絞る（Space UUID）" },
         limit: { type: "number", description: "最大件数（既定 20、最大 100）" },
       },
       required: ["query"],
@@ -211,11 +240,11 @@ export const BOARD_TOOLS: ToolDef[] = [
   },
   {
     name: "getProgress",
-    description: "スコープ内のステータス内訳・完了率・遅延件数を返す。Domain か Object どちらかでスコープ指定。",
+    description: "スコープ内のステータス内訳・完了率・遅延件数を返す。Space か Object でスコープ指定。",
     input_schema: {
       type: "object",
       properties: {
-        domainId: { type: "string" },
+        spaceId: { type: "string", description: "この Space のものに絞る（Space UUID）" },
         objectId: { type: "string" },
       },
       additionalProperties: false,
@@ -227,7 +256,7 @@ export const BOARD_TOOLS: ToolDef[] = [
     input_schema: {
       type: "object",
       properties: {
-        domainId: { type: "string" },
+        spaceId: { type: "string", description: "この Space のものに絞る（Space UUID）" },
         objectId: { type: "string" },
         limit: { type: "number", description: "既定 20、最大 50" },
       },
@@ -241,8 +270,8 @@ export const BOARD_TOOLS: ToolDef[] = [
       type: "object",
       properties: {
         elementId: { type: "string", description: "この Element に割り当てられる Worker だけ（uuid または display_id）" },
-        objectId: { type: "string", description: "この Object の Domain を見られる人に絞る" },
-        domainId: { type: "string", description: "この Domain を見られる人に絞る" },
+        objectId: { type: "string", description: "この Object の仕事を任せられる Worker に絞る" },
+        spaceId: { type: "string", description: "この Space の Worker に絞る（Space UUID）" },
       },
       additionalProperties: false,
     },
@@ -260,7 +289,7 @@ export const BOARD_TOOLS: ToolDef[] = [
         description: { type: "string" },
         status: { type: "string", enum: ["backlog", "todo", "in_progress", "review", "done", "blocked", "cancelled"] },
         priority: { type: "string", enum: ["urgent", "high", "medium", "low"] },
-        type: { type: "string", description: "Element type 名（Domain に既存のもの推奨）" },
+        type: { type: "string", description: "Element type 名（この Space に既存のもの推奨）" },
         start_date: { type: "string", description: "ISO 8601 YYYY-MM-DD。Timeline の帯の始まり" },
         due_date: { type: "string", description: "ISO 8601 YYYY-MM-DD" },
         labels: { type: "array", items: { type: "string" } },
@@ -400,17 +429,18 @@ export const BOARD_TOOLS: ToolDef[] = [
   // ── Write: Object ───────────────────────────────────────────────────────
   {
     name: "createObject",
-    description: "Domain 内に新しい Object を作成する。期間（start_date / due_date）を入れると Timeline に帯が出る。",
+    description: "Space に新しい Object を作成する。作れるのはその Space のメンバーだけ（一部の Object に招かれているだけの人は作れない）。期間（start_date / due_date）を入れると Timeline に帯が出る。Portfolio に結び付けるのは linkObjectToInitiative。",
     input_schema: {
       type: "object",
       properties: {
-        domainId: { type: "string", description: "Domain UUID" },
+        spaceId: { type: "string", description: "Space UUID（省略すると、initiativeId の Space か、開いている Space）" },
+        initiativeId: { type: "string", description: "この Portfolio と同じ Space に作る（Portfolio UUID）" },
         name: { type: "string" },
         prefix: { type: "string", description: "Element 採番用プレフィックス（任意）" },
         description: { type: "string" },
         ...OBJECT_LOOK,
       },
-      required: ["domainId", "name"],
+      required: ["name"],
       additionalProperties: false,
     },
   },
@@ -516,15 +546,15 @@ export const BOARD_TOOLS: ToolDef[] = [
   },
   {
     name: "setLabelColor",
-    description: "Domain のラベルの色を決める。決めるまでは名前から自動で色が付く。同じ Domain のその名前のラベルすべてに効く。決めた色を外すのは Settings から（このラベルの一覧も一緒に消えるため）。",
+    description: "Space のラベルの色を決める。決めるまでは名前から自動で色が付く。同じ Space のその名前のラベルすべてに効く。決めた色を外すのは Settings から（このラベルの一覧も一緒に消えるため）。",
     input_schema: {
       type: "object",
       properties: {
-        domainId: { type: "string", description: "Domain UUID" },
+        spaceId: { type: "string", description: "Space UUID（省略すると、開いている Space）" },
         label: { type: "string", description: "ラベル名" },
         color: { type: "string", enum: [...PALETTE_KEYS], description: "色" },
       },
-      required: ["domainId", "label", "color"],
+      required: ["label", "color"],
       additionalProperties: false,
     },
   },
@@ -764,25 +794,19 @@ export async function runBoardTool(
   input: Record<string, unknown>,
   actor: BoardActor,
   /** The entry's Space: listings and searches keep to it (spaceScope.ts). */
-  spaceId: string | null = null,
+  entrySpaceId: string | null = null,
 ): Promise<ToolResult> {
   try {
+    const asked = typeof input.spaceId === "string" ? input.spaceId.trim().toLowerCase() : "";
+    if (asked && !UUID_RE.test(asked)) return { ok: false, error: "spaceId must be a Space UUID" };
+    // Inside a Space the entry's is the one; a call naming another is refused
+    // before it gets here (catalog.ts). Outside one, the call may name it.
+    const spaceId = entrySpaceId ?? (asked || null);
     switch (name) {
-      case "listMyDomains": {
-        let q = supabase
-          .from("domains")
-          .select("id, name, identifier, description, activity_space_id, privacy, created_at")
-          .order("name");
-        if (spaceId) q = q.eq("activity_space_id", spaceId);
-        const { data, error } = await q;
-        if (error) throw error;
-        return { ok: true, data, meta: { rows: data?.length ?? 0 } };
-      }
-
       case "listObjects": {
         let q = supabase
           .from("objects")
-          .select(spaceSelect("object", "id, name, prefix, description, domain_id, order_index, created_at", spaceId))
+          .select(spaceSelect("object", "id, name, prefix, description, domain_id, activity_space_id, order_index, created_at", spaceId))
           .is("archived_at", null)
           .order("order_index", { ascending: true, nullsFirst: false });
         q = inSpace(q, "object", spaceId);
@@ -798,7 +822,7 @@ export async function runBoardTool(
         if (!ref) return { ok: false, error: "Object not found" };
         const { data: obj, error } = await supabase
           .from("objects")
-          .select("id, display_id, name, prefix, description, domain_id, type, icon, color, start_date, due_date, lead_id, archived_at, created_at, updated_at, lead:workers!objects_lead_id_fkey(id, name)")
+          .select("id, display_id, name, prefix, description, domain_id, activity_space_id, type, icon, color, start_date, due_date, lead_id, archived_at, created_at, updated_at, lead:workers!objects_lead_id_fkey(id, name)")
           .eq(UUID_RE.test(ref) ? "id" : "display_id", ref).maybeSingle();
         if (error) throw error;
         if (!obj) return { ok: false, error: "Object not found" };
@@ -947,7 +971,7 @@ export async function runBoardTool(
       }
 
       case "getProgress": {
-        // Scope to objectId, or to all objects in domainId, or "all visible" if neither.
+        // Scope to objectId, or to a Space's or Domain's, or "all visible" if none is named.
         let objectIds: string[] | null = null;
         if (input.objectId) objectIds = [input.objectId as string];
         else if (input.domainId) {
@@ -1008,21 +1032,16 @@ export async function runBoardTool(
           elementId = await resolveElementId(supabase, String(input.elementId));
           if (!elementId) return { ok: false, error: "Element not found" };
         }
-        let domainId = input.domainId ? String(input.domainId) : null;
-        if (!elementId && !domainId && input.objectId) {
+        let place: ObjectPlace = { domain_id: input.domainId ? String(input.domainId) : null, activity_space_id: spaceId };
+        if (!elementId && !place.domain_id && input.objectId) {
           const { data: obj } = await supabase
-            .from("objects").select("domain_id").eq("id", String(input.objectId)).maybeSingle();
+            .from("objects").select("domain_id, activity_space_id").eq("id", String(input.objectId)).maybeSingle();
           if (!obj) return { ok: false, error: "Object not found" };
-          domainId = (obj as { domain_id: string | null }).domain_id;
-          if (!domainId) {
-            const { data: od } = await supabase
-              .from("object_domains").select("domain_id").eq("object_id", String(input.objectId))
-              .order("is_primary", { ascending: false }).limit(1).maybeSingle();
-            domainId = (od as { domain_id: string } | null)?.domain_id ?? null;
-          }
+          const at = obj as ObjectPlace;
+          place = { domain_id: at.domain_id, activity_space_id: at.activity_space_id ?? spaceId };
         }
         const { data, error } = await supabase
-          .rpc("list_assignable_workers", { p_space_id: domainId || elementId ? null : spaceId, p_domain_id: domainId, p_element_id: elementId })
+          .rpc("list_assignable_workers", elementId ? { p_space_id: null, p_domain_id: null, p_element_id: elementId } : assignableArgs(place))
           .select("id, name, type, role, user_id");
         if (error) throw error;
         const rows = Array.isArray(data) ? data : data ? [data] : [];
@@ -1242,18 +1261,37 @@ export async function runBoardTool(
 
       // ── Write: Object ─────────────────────────────────────────────────
       case "createObject": {
-        const domainId = String(input.domainId ?? "");
         const name = String(input.name ?? "").trim();
-        if (!domainId) return { ok: false, error: "domainId is required" };
         if (!name) return { ok: false, error: "name is required" };
+        const domainId = input.domainId ? String(input.domainId) : null;
+        if (domainId && !UUID_RE.test(domainId)) return { ok: false, error: "domainId must be a UUID" };
+        const initiativeId = input.initiativeId ? String(input.initiativeId) : null;
+        if (initiativeId && !UUID_RE.test(initiativeId)) return { ok: false, error: "initiativeId must be a Portfolio UUID" };
         const look = objectPatch(input);
         if (!look.ok) return look;
-        const leadError = await leadRefusal(supabase, domainId, look.patch.lead_id);
+        const [domainRow, portfolioRow] = await Promise.all([
+          domainId ? supabase.from("domains").select("activity_space_id").eq("id", domainId).maybeSingle() : null,
+          initiativeId ? supabase.from("strategies").select("activity_space_id").eq("id", initiativeId).maybeSingle() : null,
+        ]);
+        if (domainRow?.error) throw domainRow.error;
+        if (portfolioRow?.error) throw portfolioRow.error;
+        if (domainRow && !domainRow.data) return { ok: false, error: "Domain not found" };
+        if (portfolioRow && !portfolioRow.data) return { ok: false, error: "Portfolio not found" };
+        const spaceOf = (row: unknown) => (row as { activity_space_id: string | null } | null | undefined)?.activity_space_id ?? null;
+        const home = newObjectSpace({
+          spaceId: asked || null,
+          portfolioSpaceId: spaceOf(portfolioRow?.data),
+          domain: domainRow ? { spaceId: spaceOf(domainRow.data) } : null,
+        }, entrySpaceId);
+        if (!home.ok) return home;
+        const place: ObjectPlace = { domain_id: domainId, activity_space_id: home.spaceId };
+        const leadError = await leadRefusal(supabase, place, look.patch.lead_id);
         if (leadError) return { ok: false, error: leadError };
-        const payload: Record<string, unknown> = { ...look.patch, domain_id: domainId, name };
+        const payload: Record<string, unknown> = { ...look.patch, ...place, name };
         const { data, error } = await supabase
           .from("objects").insert(payload)
-          .select("id, name, prefix, domain_id, start_date, due_date, icon, color, type, lead_id").single();
+          .select("id, name, prefix, domain_id, activity_space_id, start_date, due_date, icon, color, type, lead_id").single();
+        if (error?.code === "42501" && !domainId) return { ok: false, refused: true, error: "Object は自分が入っている Space にだけ作れます。一部の Object に招かれているだけの Space では作れないので、その Space のメンバーに頼んでください" };
         if (error) throw error;
         return { ok: true, data, meta: { rows: 1 } };
       }
@@ -1272,9 +1310,9 @@ export async function runBoardTool(
           if (crossed) return { ok: false, error: crossed };
         }
         if (patch.lead_id) {
-          const { data: obj } = await supabase.from("objects").select("domain_id").eq("id", id).maybeSingle();
+          const { data: obj } = await supabase.from("objects").select("domain_id, activity_space_id").eq("id", id).maybeSingle();
           if (!obj) return { ok: false, error: "Object not found" };
-          const leadError = await leadRefusal(supabase, (obj as { domain_id: string | null }).domain_id, patch.lead_id);
+          const leadError = await leadRefusal(supabase, obj as ObjectPlace, patch.lead_id);
           if (leadError) return { ok: false, error: leadError };
         }
         const { data, error } = await supabase
@@ -1379,10 +1417,11 @@ export async function runBoardTool(
       }
 
       case "setLabelColor": {
-        const domainId = String(input.domainId ?? "");
+        const domainId = input.domainId ? String(input.domainId) : "";
         const label = String(input.label ?? "").trim();
         const color = String(input.color ?? "");
-        if (!UUID_RE.test(domainId)) return { ok: false, error: "domainId must be a Domain UUID" };
+        if (domainId && !UUID_RE.test(domainId)) return { ok: false, error: "domainId must be a UUID" };
+        if (!domainId && !spaceId) return { ok: false, error: "spaceId is required" };
         if (!label) return { ok: false, error: "label is required" };
         if (!(PALETTE_KEYS as readonly string[]).includes(color)) {
           return { ok: false, error: `color must be one of ${PALETTE_KEYS.join(" / ")}` };
@@ -1391,13 +1430,40 @@ export async function runBoardTool(
         // here and one made in the app at the same time both land. It only
         // sets: a key removed from label_colors is a label removed from
         // Settings' catalogue, so clearing a colour is left to Settings.
-        const { data, error } = await supabase.rpc("merge_domain_label_colors", {
-          p_domain_id: domainId,
+        const paint = (id: string) => supabase.rpc("merge_domain_label_colors", {
+          p_domain_id: id,
           p_set: { [label]: color },
           p_remove: [],
         });
+        if (domainId) {
+          const { data, error } = await paint(domainId);
+          if (error) throw error;
+          return { ok: true, data: { domainId, label, color, labelColors: data ?? {} }, meta: { rows: 1 } };
+        }
+        // The Space's colours are kept on its Domain rows: each one the caller
+        // may change is written, as Settings does.
+        const { data: rows, error } = await supabase.from("domains").select("id").eq("activity_space_id", spaceId!);
         if (error) throw error;
-        return { ok: true, data: { domainId, label, color, labelColors: data ?? {} }, meta: { rows: 1 } };
+        const written = await Promise.all(((rows ?? []) as { id: string }[]).map((r) => paint(r.id)));
+        const saved = written.filter((w) => !w.error).length;
+        // A row the caller may not change answers "not found" (P0002); any
+        // other failure is one, and is not passed over as a refusal.
+        const failure = written.map((w) => w.error).find((e) => e && e.code !== "P0002" && e.code !== "42501");
+        if (failure) throw failure;
+        if (!saved) {
+          return written.length
+            ? { ok: false, refused: true, error: "この Space のラベルの色を変える権限がありません" }
+            : { ok: false, error: "この Space には、ラベルの色を決める設定がまだありません" };
+        }
+        const total = written.length;
+        return {
+          ok: true,
+          data: {
+            spaceId, label, color, saved, total,
+            ...(saved < total ? { note: `${total} か所のうち ${saved} か所だけ変えられました。残りは変える権限がなく、そこにある Object では前の色のままです` } : {}),
+          },
+          meta: { rows: 1 },
+        };
       }
 
       case "bulkDeleteElements": {

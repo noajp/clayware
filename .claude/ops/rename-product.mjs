@@ -73,7 +73,7 @@ console.log(`${dryRun ? '[dry-run] ' : ''}${CURRENT} → ${next}: ${hits} occurr
 for (const [from, to] of renames) console.log(`  ${from} → ${to}`)
 console.log(`
 Not changed here — do these by hand if they should follow:
-  - Domain / Space / Initiative names in the database that contain "${CURRENT}"
+  - Space / Portfolio / Object names in the database that contain "${CURRENT}"
   - the repository and its local folder name, the Vercel project, the website/ copy deck if it is published elsewhere
   - lowercase identifiers (Edge Function names, x-${CURRENT.toLowerCase()}-* headers, ${CURRENT.toUpperCase()}_* env vars, SDK file names)
 Then run: cd web && npx tsc --noEmit && npm test`)

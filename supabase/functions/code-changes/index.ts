@@ -291,7 +291,7 @@ async function merge(
   admin: SupabaseClient, userId: string, change: ChangeRow, ref: PullRef, tokens: (string | null)[], body: Record<string, unknown>,
 ): Promise<Response> {
   const method = (["merge", "squash", "rebase"] as const).find((m) => m === body.method) ?? "merge";
-  // A guest of one Domain sees the Element but does not merge into the Space's code.
+  // A guest sees the Element but does not merge into the Space's code.
   const { data: member } = change.activity_space_id
     ? await admin.from("activity_space_members").select("role").eq("activity_space_id", change.activity_space_id).eq("user_id", userId).maybeSingle()
     : { data: null };

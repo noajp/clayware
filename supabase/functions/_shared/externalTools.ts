@@ -21,15 +21,14 @@ import { MEASUREMENT_TOOLS, MEASUREMENT_TOOL_NAMES } from "./runMeasurement.ts";
 // back with their history (sustainmentLedger.ts) — and what keeps a body of
 // work organised and recorded from outside: read the comments, history and
 // dependencies of an Element; read and write Notes; make an Object, link
-// Elements that wait on each other; set up a Vision, a Domain and the
-// Portfolios under it with their intent (EXTERNAL_CATALOG_TOOLS, run as
+// Elements that wait on each other; set up a Vision and the Portfolios
+// under it with their intent (EXTERNAL_CATALOG_TOOLS, run as
 // catalog tools of the external entry). Deletes, bulk writes, moving between
 // Objects and Object edits stay in the app, where the person sees what they
 // touch.
 // A read-only personal access token reaches the reads alone.
 
 export const EXTERNAL_READ_TOOLS = [
-  "listMyDomains",
   "listObjects",
   "getObject",
   "listElements",
@@ -89,7 +88,6 @@ export const EXTERNAL_WRITE_TOOLS = [
   "createNote",
   "writeNote",
   "createVision",
-  "createDomain",
   "createInitiative",
   "updateInitiative",
   "addIntent",
@@ -101,7 +99,7 @@ export const EXTERNAL_WRITE_TOOLS = [
  *  entry, rather than through a runner of their own below. */
 export const EXTERNAL_CATALOG_TOOLS = new Set<string>([
   "getMe", "search", "listElementComments", "getElementHistory", "listDependencies", "listNotes", "readNote",
-  "createObject", "addDependency", "createNote", "writeNote", "createVision", "createDomain",
+  "createObject", "addDependency", "createNote", "writeNote", "createVision",
 ]);
 
 export type ExternalTool = (typeof EXTERNAL_READ_TOOLS)[number] | (typeof EXTERNAL_WRITE_TOOLS)[number];

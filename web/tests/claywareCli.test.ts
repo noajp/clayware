@@ -358,7 +358,7 @@ describe('the sim profile', () => {
     const fetchImpl = async () => { throw new Error('no network expected'); };
     for (const argv of [
       ['create-element', '--profile', 'sim', '--object-id', UUID, '--title', 'x'],
-      ['list-my-domains', '--profile', 'sim'],
+      ['get-me', '--profile', 'sim'],
     ]) {
       const stderr = sink();
       expect(await run(argv, { env: {}, io, fetchImpl, stdout: sink(), stderr })).toBe(EXIT.usage);

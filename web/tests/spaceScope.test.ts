@@ -55,18 +55,22 @@ describe('spaceSelect / withoutSpaceJoin', () => {
     expect(spaceSelect('element', 'id', null)).toBe('id');
     expect(spaceSelect('element', 'id', SPACE_A)).toContain('!inner');
   });
+  it('reads the Space of an Object from its own row, and never through a Domain', () => {
+    expect(spaceSelect('object', 'id', SPACE_A)).toBe('id');
+    for (const kind of ['object', 'element', 'note']) expect(spaceSelect(kind, 'id', SPACE_A)).not.toContain('domain');
+  });
   it('drops the join from the rows handed to the model', () => {
-    expect(withoutSpaceJoin([{ id: '1', space_object: { space_domain: { activity_space_id: SPACE_A } } }])).toEqual([{ id: '1' }]);
+    expect(withoutSpaceJoin([{ id: '1', space_object: { activity_space_id: SPACE_A } }])).toEqual([{ id: '1' }]);
   });
 });
 
 describe('runCatalogTool inside a Space', () => {
   it('bounds listElements to the entry Space and strips the join', async () => {
     const calls: Call[] = [];
-    const db = recordingDb(calls, [{ id: 'e1', space_object: { space_domain: { activity_space_id: SPACE_A } } }]);
+    const db = recordingDb(calls, [{ id: 'e1', space_object: { activity_space_id: SPACE_A } }]);
     const r = await runCatalogTool(db, 'listElements', {}, actor, { entry: 'panel', spaceId: SPACE_A });
     expect(r.ok).toBe(true);
-    expect(spaceFilters(calls)).toEqual([{ table: 'elements', method: 'eq', args: ['space_object.space_domain.activity_space_id', SPACE_A] }]);
+    expect(spaceFilters(calls)).toEqual([{ table: 'elements', method: 'eq', args: ['space_object.activity_space_id', SPACE_A] }]);
     expect(r.data).toEqual([{ id: 'e1' }]);
   });
 
@@ -78,11 +82,11 @@ describe('runCatalogTool inside a Space', () => {
     expect(spaceFilters(calls).every((c) => c.args[1] === SPACE_A)).toBe(true);
   });
 
-  it('bounds the Domain listing and the Notebook listing', async () => {
+  it('bounds the Object listing and the Notebook listing', async () => {
     const calls: Call[] = [];
-    await runCatalogTool(recordingDb(calls), 'listMyDomains', {}, actor, { entry: 'conversation', spaceId: SPACE_A });
+    await runCatalogTool(recordingDb(calls), 'listObjects', {}, actor, { entry: 'conversation', spaceId: SPACE_A });
     await runCatalogTool(recordingDb(calls), 'listNotes', {}, actor, { entry: 'conversation', spaceId: SPACE_A });
-    expect([...new Set(spaceFilters(calls).map((c) => c.table))]).toEqual(['domains', 'notes']);
+    expect([...new Set(spaceFilters(calls).map((c) => c.table))]).toEqual(['objects', 'notes']);
   });
 
   it('keeps Note search results to the Space’s notebooks', async () => {
@@ -98,6 +102,15 @@ describe('runCatalogTool inside a Space', () => {
     const r = await runCatalogTool(db, 'search', { query: '議事録', kinds: ['note'] }, actor, { entry: 'panel', spaceId: SPACE_A });
     expect(r.ok).toBe(true);
     expect((r.data as { id: string }[]).map((n) => n.id)).toEqual(['space-book']);
+  });
+
+  it('bounds a listing from outside to the Space the call names', async () => {
+    const calls: Call[] = [];
+    const r = await runCatalogTool(recordingDb(calls), 'listObjects', { spaceId: SPACE_B }, actor, { entry: 'external' });
+    expect(r.ok).toBe(true);
+    expect(spaceFilters(calls)).toEqual([{ table: 'objects', method: 'eq', args: ['activity_space_id', SPACE_B] }]);
+    const bad = await runCatalogTool(recordingDb(calls), 'listObjects', { spaceId: 'apl' }, actor, { entry: 'external' });
+    expect(bad.ok).toBe(false);
   });
 
   it('refuses a call naming another Space', async () => {
