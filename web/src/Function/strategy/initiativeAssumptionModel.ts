@@ -68,7 +68,6 @@ export interface WatchInput {
   /** Where to go to look at it. Elements have no route of their own, so the
    *  Object they live in is the destination. */
   objectId: string | null;
-  domainId: string | null;
 }
 
 export interface Watch extends WatchInput {

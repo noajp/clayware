@@ -13,9 +13,9 @@ import { IslandColumns } from '@/Function/shared/MainIsland';
 
 /** "New folder", for a page's header: the quick-create card makes one,
  *  and it opens. */
-export function NewFolderButton({ app, domainId, onOpen }: { app: FolderApp; domainId: string | null; onOpen: (folderId: string) => void }) {
+export function NewFolderButton({ app, onOpen }: { app: FolderApp; onOpen: (folderId: string) => void }) {
   const { t } = useI18n();
-  const { create } = useFolderActions(app, domainId);
+  const { create } = useFolderActions(app);
   const folderCard = useQuickCreateCard({
     icon: <FolderIcon size={12} />, contextLabel: t('New folder'), ariaLabel: t('Quick add folder'),
     namePlaceholder: t('Folder name…'), description: false,
@@ -35,18 +35,17 @@ export function NewFolderButton({ app, domainId, onOpen }: { app: FolderApp; dom
  * "…" renames or deletes it. `compact` draws only the rows (a home page's
  * section).
  */
-export function FolderList({ app, domainId, counts, onOpen, compact = false }: {
+export function FolderList({ app, counts, onOpen, compact = false }: {
   app: FolderApp;
   /** The Domain whose folders these are. */
-  domainId: string | null;
   /** How many things each folder holds. */
   counts: Map<string, number>;
   onOpen: (folderId: string) => void;
   compact?: boolean;
 }) {
   const { t } = useI18n();
-  const { data: folders, loading } = useFolders(app, domainId);
-  const { rename, remove } = useFolderActions(app, domainId);
+  const { data: folders, loading } = useFolders(app);
+  const { rename, remove } = useFolderActions(app);
 
   const rows = folders.map((f) => (
     <div key={f.id} className="group/folder flex h-9 items-center gap-3 rounded-md px-[18px] hover:bg-foreground/[0.05]">
@@ -93,11 +92,11 @@ export function FolderList({ app, domainId, counts, onOpen, compact = false }: {
 
 /** The items of a "Move to" menu: every other folder of the Domain (and,
  *  where an item may sit in none, out of its folder). */
-export function MoveToFolderItems({ app, domainId, current, onMove, allowNone = false }: {
-  app: FolderApp; domainId: string | null; current: string | null; onMove: (folderId: string | null) => void; allowNone?: boolean;
+export function MoveToFolderItems({ app, current, onMove, allowNone = false }: {
+  app: FolderApp; current: string | null; onMove: (folderId: string | null) => void; allowNone?: boolean;
 }) {
   const { t } = useI18n();
-  const { data: folders } = useFolders(app, domainId);
+  const { data: folders } = useFolders(app);
   // Artifacts' folders: only those of the same place (moving a file to
   // another tab would change who sees it), never a tab's hidden root.
   const here = folders.find((f) => f.id === current);

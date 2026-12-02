@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildTeamRoster, mergeTeamDomainMembers, parseCapacityDraft, type TeamRosterSource } from '@/Function/team/teamRoster';
+import { buildTeamRoster, parseCapacityDraft, type TeamRosterSource } from '@/Function/team/teamRoster';
 import type { Worker } from '@/types/database';
 
 function worker(id: string, overrides: Partial<Worker> = {}): Worker {
@@ -13,47 +13,24 @@ function worker(id: string, overrides: Partial<Worker> = {}): Worker {
 
 function source(overrides: Partial<TeamRosterSource> = {}): TeamRosterSource {
   return {
-    workers: [], spaceMembers: [], domainMembers: [], domains: [{ id: 'domain', name: 'Operations' }],
-    objects: [{ id: 'object', domain_id: 'domain' }], objectDomains: [], elements: [], assignees: [],
+    workers: [], spaceMembers: [], guests: [],
+    objects: [{ id: 'object' }], elements: [], assignees: [],
     ...overrides,
   };
 }
 
-describe('Team Domain membership merge', () => {
-  it('drops out-of-scope membership from either reader', () => {
-    expect(mergeTeamDomainMembers(['domain'], [
-      { user_id: 'hidden', domain_id: 'hidden-domain', role: 'owner' },
-    ], [
-      { user_id: 'guest', domain_id: 'domain', domain_role: 'member' },
-      { user_id: 'foreign', domain_id: 'other-space-domain', domain_role: 'owner' },
-    ])).toEqual([{ user_id: 'guest', domain_id: 'domain', role: 'member' }]);
-  });
-
-  it('refuses conflicting role snapshots before they can grant management authority', () => {
-    expect(() => mergeTeamDomainMembers(['domain'], [
-      { user_id: 'guest', domain_id: 'domain', role: 'owner' },
-    ], [{ user_id: 'guest', domain_id: 'domain', domain_role: 'member' }])).toThrow('changed while reading');
-  });
-
-  it('rejects an unknown role instead of inferring membership authority', () => {
-    expect(() => mergeTeamDomainMembers(['domain'], [], [
-      { user_id: 'guest', domain_id: 'domain', domain_role: 'unknown' },
-    ])).toThrow('membership role');
-  });
-});
-
 describe('Team roster identity and permissions', () => {
-  it('includes idle Space members and Domain guests without borrowing globally visible Workers', () => {
+  it('includes idle Space members and guests without borrowing globally visible Workers', () => {
     const entries = buildTeamRoster(source({
       workers: [worker('idle', { user_id: 'member' }), worker('guest', { user_id: 'guest' }),
         worker('foreign'), worker('global-ai', { type: 'ai_agent' })],
       spaceMembers: [{ user_id: 'member', role: 'member' }],
-      domainMembers: [{ user_id: 'guest', domain_id: 'domain', role: 'member' }],
+      guests: [{ user_id: 'guest' }, { user_id: 'guest' }],
     }), 'viewer');
     expect(entries.map((entry) => entry.worker.id)).toEqual(['guest', 'idle']);
     expect(entries.every((entry) => entry.isMember)).toBe(true);
     expect(entries.find((entry) => entry.worker.id === 'idle')?.activeElements).toEqual([]);
-    expect(entries.find((entry) => entry.worker.id === 'guest')?.domainNames).toEqual(['Operations']);
+    expect(entries.map((entry) => entry.membership)).toEqual(['Guest access', 'Space member']);
     expect(entries.every((entry) => !entry.canManage)).toBe(true);
   });
 
@@ -65,37 +42,27 @@ describe('Team roster identity and permissions', () => {
     expect(entries.map((entry) => entry.worker.id)).toEqual(['local-object']);
   });
 
-  it('uses Object multi-homing to authorize the owner of the local Domain', () => {
-    const entries = buildTeamRoster(source({
-      workers: [worker('object-agent', { type: 'ai_agent', object_id: 'linked' })],
-      objects: [{ id: 'linked', domain_id: 'elsewhere' }],
-      objectDomains: [{ object_id: 'linked', domain_id: 'domain' }],
-      domainMembers: [{ user_id: 'owner', domain_id: 'domain', role: 'owner' }],
-    }), 'owner');
-    expect(entries[0]).toMatchObject({ canManage: true, isMember: false, domainNames: ['Operations'], membership: 'Object Worker' });
-  });
-
   it('does not turn an assignment into authority over a Worker from elsewhere', () => {
     const entries = buildTeamRoster(source({
       workers: [worker('outside-agent', { type: 'ai_agent', object_id: 'outside' })],
       spaceMembers: [{ user_id: 'owner', role: 'owner' }],
-      domainMembers: [{ user_id: 'owner', domain_id: 'domain', role: 'owner' }],
       elements: [{ id: 'element', title: 'Assigned work', display_id: null, status: 'todo', due_date: null, object_id: 'object', start_date: null, created_at: null, updated_at: null }],
       assignees: [{ element_id: 'element', worker_id: 'outside-agent' }],
     }), 'owner');
     expect(entries[0]).toMatchObject({ canManage: false, isMember: false, membership: 'Assigned Worker' });
   });
 
-  it('allows self, Space owner, and owner of a matching Domain, with no unrelated owner privilege', () => {
+  it('allows self and the Space’s owners, for its members, guests and Objects’ Workers', () => {
     const rows = source({
-      workers: [worker('member-worker', { user_id: 'member' })],
+      workers: [worker('member-worker', { user_id: 'member' }), worker('guest-worker', { user_id: 'guest' }), worker('object-agent', { type: 'ai_agent', object_id: 'object' })],
       spaceMembers: [{ user_id: 'space-owner', role: 'owner' }, { user_id: 'member', role: 'member' }],
-      domainMembers: [{ user_id: 'member', domain_id: 'domain', role: 'member' },
-        { user_id: 'domain-owner', domain_id: 'domain', role: 'owner' },
-        { user_id: 'other-owner', domain_id: 'outside', role: 'owner' }],
+      guests: [{ user_id: 'guest' }],
     });
-    for (const userId of ['member', 'space-owner', 'domain-owner']) expect(buildTeamRoster(rows, userId)[0].canManage).toBe(true);
-    expect(buildTeamRoster(rows, 'other-owner')[0].canManage).toBe(false);
+    const managed = (userId: string) => buildTeamRoster(rows, userId).filter((entry) => entry.canManage).map((entry) => entry.worker.id);
+    expect(managed('space-owner')).toEqual(['guest-worker', 'member-worker', 'object-agent']);
+    expect(managed('member')).toEqual(['member-worker']);
+    expect(managed('guest')).toEqual(['guest-worker']);
+    expect(managed('someone')).toEqual([]);
   });
 
   it('deduplicates Workers and assignments, excludes closed work, and orders dated work first', () => {

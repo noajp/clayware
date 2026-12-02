@@ -77,7 +77,7 @@ function DraftCard({ element, object }: { element: FleetElement; object: FleetOb
 }
 
 
-export function MissionExecutionPanel({ ctx, objects, details, domains, aiWorkers, people, ensureRoot, orientation, via, onOpenObject }: {
+export function MissionExecutionPanel({ ctx, objects, details, aiWorkers, people, ensureRoot, orientation, via, onOpenObject }: {
   ctx: MissionContext;
   /** The board's orientation, from the page's tabs-row toggle. */
   orientation: BoardOrientation;
@@ -85,8 +85,6 @@ export function MissionExecutionPanel({ ctx, objects, details, domains, aiWorker
   details: ReadonlyMap<string, ElementWithDetails>;
   /** The Portfolio's Objects, in order. */
   objects: FleetObjectRow[];
-  /** The Space's Domains — where a new Object can go. */
-  domains: { id: string; name: string }[];
   aiWorkers: Worker[];
   /** The Space's people — whom the Planner may give a person's task to. */
   people: Worker[];
@@ -94,8 +92,8 @@ export function MissionExecutionPanel({ ctx, objects, details, domains, aiWorker
   ensureRoot: () => Promise<string>;
   /** Objects a Portfolio under this one holds, by id, with that Portfolio. */
   via?: ReadonlyMap<string, { id: string; name: string }>;
-  /** Open one of the board's Objects (the Domain, when the board knows it). */
-  onOpenObject?: (objectId: string, domainId?: string | null) => void;
+  /** Open one of the board's Objects. */
+  onOpenObject?: (objectId: string) => void;
 }) {
   const { t } = useI18n();
   const { openCreate } = useWorkspaceActions();
@@ -117,10 +115,8 @@ export function MissionExecutionPanel({ ctx, objects, details, domains, aiWorker
   // the Object, the dialog does the rest.
   const [executeTarget, setExecuteTarget] = useState<ExecuteTarget | null>(null);
   const [fallbackObjectId, setFallbackObjectId] = useState('');
-  const [fallbackDomainId, setFallbackDomainId] = useState('');
   const aiWorker = aiWorkerId || aiWorkers[0]?.id || '';
   const placeIn = fallbackObjectId || objects[0]?.id || '';
-  const newObjectsIn = fallbackDomainId || objects.find((o) => o.domain_id)?.domain_id || domains[0]?.id || '';
   const personName = useMemo(() => new Map(people.map((w) => [w.id, w.name])), [people]);
 
   const current = useMemo(() => buildFleet({
@@ -151,7 +147,6 @@ export function MissionExecutionPanel({ ctx, objects, details, domains, aiWorker
       setQuestions(null);
       const next = normalizePlan(reply.plan, new Set(ctx.measures.map((m) => m.id)), {
         objects: new Map(objects.map((o) => [o.id, o.name])),
-        domainIds: new Set(domains.map((d) => d.id)),
         definitionIds: new Set(definitions.data.filter((d) => d.enabled).map((d) => d.id)),
         workerIds: new Set(personName.keys()),
       });
@@ -214,7 +209,7 @@ export function MissionExecutionPanel({ ctx, objects, details, domains, aiWorker
       const dispatch = runsInClaudeCode(worker?.ai_config);
       const result = await applyInitiativePlan({
         initiativeId: ctx.initiativeId, spaceId: ctx.spaceId,
-        fallbackObjectId: placeIn || null, fallbackDomainId: newObjectsIn || null, rootIntentId,
+        fallbackObjectId: placeIn || null, rootIntentId,
         aiWorkerId: aiWorker || null, objectives: draft.objectives, objects: draft.objects, tasks: draft.tasks, dispatch,
       });
       // Claude Code work is handed over on creation; the rest an AI starts now.
@@ -275,13 +270,11 @@ export function MissionExecutionPanel({ ctx, objects, details, domains, aiWorker
   // already reads: the Portfolio's written Elements of the Object, every
   // written Element as the blocker lookup's upstreams, the mission's
   // edges and runs, and the same waiting map the cards' chips read.
-  // The Domain's name is this host's to know, from its Domains list.
   const objectTargetFor = (objectId: string): ObjectExecuteTarget | null => {
     const object = objects.find((x) => x.id === objectId);
     if (!object) return null;
     return {
       id: object.id, name: object.name, icon: object.icon ?? null, color: object.color ?? null,
-      domainName: object.domain_id ? domains.find((d) => d.id === object.domain_id)?.name ?? null : null,
       manifest: {
         elements: ctx.elements.filter((e) => e.object_id === objectId),
         upstreams: ctx.elements, edges: ctx.mission.edges, runs: ctx.mission.runs, waiting: reasonMap,
@@ -311,9 +304,8 @@ export function MissionExecutionPanel({ ctx, objects, details, domains, aiWorker
   const draftTasks = draft?.tasks.length ?? 0;
   const draftNewObjects = draft?.objects.filter((o) => !o.objectId).length ?? 0;
   const unplaced = fleet.some((o) => o.key === UNPLACED);
-  const domainless = draft?.objects.some((o) => !o.objectId && !o.domainId) ?? false;
   const startNow = draft ? startableTasks(draft).length : 0;
-  const canApply = (!unplaced || !!placeIn) && (!domainless || !!newObjectsIn);
+  const canApply = !unplaced || !!placeIn;
 
   return (
     // A column of its own: the controls, strip and index take their
@@ -393,13 +385,6 @@ export function MissionExecutionPanel({ ctx, objects, details, domains, aiWorker
                     {t('Unplaced work goes to')}
                     <OptionMenu label={t('Unplaced work goes to')} value={placeIn} onChange={setFallbackObjectId}
                       options={objects.length === 0 ? [{ value: '', label: t('No Objects yet') }] : objects.map((o) => ({ value: o.id, label: o.name }))} />
-                  </span>
-                )}
-                {domainless && (
-                  <span className="flex items-center gap-0.5 text-muted-foreground">
-                    {t('New Objects go to')}
-                    <OptionMenu label={t('New Objects go to')} value={newObjectsIn} onChange={setFallbackDomainId}
-                      options={domains.map((d) => ({ value: d.id, label: d.name }))} />
                   </span>
                 )}
                 <div className="ml-auto flex items-center gap-1.5">

@@ -50,7 +50,7 @@ export function StrategyGapPanel({ strategyId, strategyName, strategyUpdatedAt, 
   ownObjectIds: readonly string[];
   /** For an Object held by a Portfolio under this one: that Portfolio. */
   via: ReadonlyMap<string, { id: string; name: string }>;
-  onOpenObject?: (objectId: string, domainId: string | null) => void;
+  onOpenObject?: (objectId: string) => void;
 }) {
   const { t } = useI18n();
   const intent = useInitiativeIntentContext();
@@ -77,11 +77,11 @@ export function StrategyGapPanel({ strategyId, strategyName, strategyUpdatedAt, 
     const el = elementById.get(id);
     const obj = el?.object_id ? objectOf.get(el.object_id) : undefined;
     requestElementDetail(id);
-    if (obj) onOpenObject?.(obj.id, obj.domain_id ?? null);
+    if (obj) onOpenObject?.(obj.id);
   };
   const openObject = (id: string) => {
     const obj = objectOf.get(id);
-    if (obj) onOpenObject?.(obj.id, obj.domain_id ?? null);
+    if (obj) onOpenObject?.(obj.id);
   };
 
   // The range map: each open Element's standing, each Object's, and the

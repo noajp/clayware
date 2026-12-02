@@ -42,15 +42,14 @@ export interface DeepLinkTarget {
   placed?: boolean;
 }
 
-/** The screen for a found thing: an Element opens over its Domain's
- *  Elements (as from ⌘K), an Object as its page, a Portfolio in Portfolio. */
+/** The screen for a found thing: an Element opens on its own screen (as from
+ *  ⌘K), an Object as its page, a Portfolio in Portfolio. */
 export function deepLinkScreen(
   link: Exclude<DeepLink, { kind: 'inbox' }>,
-  found: { objectId?: string | null; domainId?: string | null },
+  found: { objectId?: string | null },
 ): Pick<DeepLinkTarget, 'view' | 'nav'> {
-  const domain = found.objectId && found.domainId ? { objectDomainId: found.domainId } : {};
-  if (link.kind === 'element') return { view: 'domain-elements', nav: { elementId: link.id, objectId: found.objectId ?? null, ...domain } };
-  if (link.kind === 'object') return { view: 'objects', nav: { objectId: link.id, ...domain } };
+  if (link.kind === 'element') return { view: 'domain-elements', nav: { elementId: link.id, objectId: found.objectId ?? null } };
+  if (link.kind === 'object') return { view: 'objects', nav: { objectId: link.id } };
   return { view: 'strategy', nav: { strategyId: link.id } };
 }
 

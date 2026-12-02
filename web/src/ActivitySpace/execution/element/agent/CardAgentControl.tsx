@@ -2,7 +2,6 @@
 
 import { useEffect, useRef } from 'react';
 import { useAgentRun } from '@/hooks/useSupabase';
-import { getActiveDomainId } from '@/Function/space/domainsStore';
 import { StartAgentButton } from './StartAgentButton';
 
 interface CardAgentControlProps {
@@ -35,7 +34,7 @@ export function CardAgentControl({ elementId, onFinished }: CardAgentControlProp
       run={run}
       isActive={isActive}
       starting={starting}
-      onStart={() => start({ domainId: getActiveDomainId(), triggeredFrom: 'board' })}
+      onStart={() => start({ triggeredFrom: 'board' })}
       onCancel={cancel}
       compact
     />

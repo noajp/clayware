@@ -171,8 +171,7 @@ export function PersonPanel({ entry, skills, objectNames, skillSuggestions, capa
   const [error, setError] = useState<string | null>(null);
   const { worker, activeElements } = entry;
   const typeLabel = worker.type === 'ai_agent' ? t('AI agent') : worker.type === 'robot' ? t('Robot') : null;
-  // Someone let in to part of the Space without being a member of it is a guest.
-  const context = t(entry.membership === 'Domain member' ? 'Guest access' : entry.membership);
+  const context = t(entry.membership);
   const today = toDateOnlyString(new Date());
   const mine = skills.data.skills.filter((skill) => skill.worker_id === worker.id)
     .sort((a, b) => b.level - a.level || a.name.localeCompare(b.name));

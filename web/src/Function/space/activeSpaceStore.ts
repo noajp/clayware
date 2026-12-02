@@ -3,9 +3,8 @@
 import { useSyncExternalStore } from 'react';
 
 // Active ActivitySpace — the top-level org context (company / enterprise) the
-// user is currently in. Mirrors domainsStore: localStorage + a CustomEvent so
-// the shell and the Domain list react to a space switch. The active Domain is
-// resolved *within* the active space.
+// user is currently in: localStorage + a CustomEvent so the shell reacts to a
+// Space switch.
 const ACTIVE_KEY = 'clayware:active-space';
 const ACTIVE_SPACE_CHANGE_EVENT = 'clayware:active-space-change';
 export function getActiveSpaceId(): string | null {

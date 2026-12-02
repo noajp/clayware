@@ -23,10 +23,10 @@ const mustStep = (step: HistoryStep | null): HistoryStep => {
 
 describe('what counts as a different screen', () => {
   it('keys on the view and the deep selections', () => {
-    const base = screen('objects', { objectId: 'o1', objectDomainId: 'd1' });
-    expect(routeKeyOf(base)).toBe(routeKeyOf(screen('objects', { objectId: 'o1', objectDomainId: 'd1' })));
-    expect(routeKeyOf(base)).not.toBe(routeKeyOf(screen('objects', { objectId: 'o2', objectDomainId: 'd1' })));
-    expect(routeKeyOf(base)).not.toBe(routeKeyOf(screen('strategy', { objectId: 'o1', objectDomainId: 'd1' })));
+    const base = screen('objects', { objectId: 'o1' });
+    expect(routeKeyOf(base)).toBe(routeKeyOf(screen('objects', { objectId: 'o1' })));
+    expect(routeKeyOf(base)).not.toBe(routeKeyOf(screen('objects', { objectId: 'o2' })));
+    expect(routeKeyOf(base)).not.toBe(routeKeyOf(screen('strategy', { objectId: 'o1' })));
     expect(routeKeyOf(screen('files', { files: { tab: 'space', fileId: 'f1' } })))
       .not.toBe(routeKeyOf(screen('files', { files: { tab: 'space', fileId: 'f2' } })));
   });
@@ -41,7 +41,7 @@ describe('what counts as a different screen', () => {
   it('ignores one-shot requests, return addresses and in-surface browsing', () => {
     const base = screen('objects', { objectId: 'o1' });
     expect(routeKeyOf({ ...base, navigation: { ...base.navigation, strategyCreate: true } })).toBe(routeKeyOf(base));
-    expect(routeKeyOf({ ...base, navigation: { ...base.navigation, elementReturn: { view: 'note', objectId: null, objectDomainId: null, domainId: null } } })).toBe(routeKeyOf(base));
+    expect(routeKeyOf({ ...base, navigation: { ...base.navigation, elementReturn: { view: 'note', objectId: null } } })).toBe(routeKeyOf(base));
     expect(routeKeyOf(screen('note', { noteId: 'n1', noteFolderId: 'f9', noteSectionId: 's9' })))
       .toBe(routeKeyOf(screen('note', { noteId: 'n1', noteFolderId: 'f1', noteSectionId: 's1' })));
     expect(routeKeyOf(screen('tables', { tableBrowse: { view: 'folders', folderId: 'f1' } })))
@@ -52,7 +52,7 @@ describe('what counts as a different screen', () => {
 describe('recording where the person has been', () => {
   it('pushes the screen left, and pops it back', () => {
     const list = screen('vision');
-    const object = screen('objects', { objectId: 'o1', objectDomainId: 'd1' });
+    const object = screen('objects', { objectId: 'o1' });
     const stack = recordNavigation([], list, object);
     expect(stack).toEqual([list]);
     expect(popBack(stack)).toEqual({ screen: list, stack: [] });
@@ -118,7 +118,7 @@ describe('closes pop instead of pushing', () => {
     const list = screen('note', { noteId: 'n1' });
     // The open merges into the one navigation bag, so the Note route is
     // still in it while the Element is open; the close only clears.
-    const detail = screen('domain-elements', { elementId: 'e1', objectId: 'o1', objectDomainId: 'd1', noteId: 'n1' });
+    const detail = screen('domain-elements', { elementId: 'e1', objectId: 'o1', noteId: 'n1' });
     const opened = recordNavigation([], list, detail);
     expect(opened).toEqual([list]);
     // The detail's Back clears the Element (and with it the Object route)
@@ -130,22 +130,22 @@ describe('closes pop instead of pushing', () => {
   it('a close that lands somewhere else still records where it came from', () => {
     const list = screen('vision');
     const strategy = screen('strategy', { strategyId: 's1' });
-    const detail = screen('domain-elements', { elementId: 'e1', objectId: 'o1', objectDomainId: 'd1' });
+    const detail = screen('domain-elements', { elementId: 'e1', objectId: 'o1' });
     const stack = recordNavigation(recordNavigation([], list, strategy), strategy, detail);
     // Closing the detail returns to the Object page, not the stack's top:
     // the detail screen is pushed, so Back can still revisit it.
-    const closed = recordNavigation(stack, detail, screen('objects', { objectId: 'o1', objectDomainId: 'd1' }));
+    const closed = recordNavigation(stack, detail, screen('objects', { objectId: 'o1' }));
     expect(closed).toEqual([list, strategy, detail]);
   });
 
   it('a fresh navigation is not mistaken for a close, even back to a screen on the stack', () => {
     const inbox = screen('inbox');
-    const object = screen('objects', { objectId: 'o1', objectDomainId: 'd1' });
-    const strategy = screen('strategy', { strategyId: 's1', objectId: 'o1', objectDomainId: 'd1' });
+    const object = screen('objects', { objectId: 'o1' });
+    const strategy = screen('strategy', { strategyId: 's1', objectId: 'o1' });
     // The navigation is one bag: the Object route is still in it while the
     // Portfolio is open, and still in it when the Object is opened again —
     // nothing is cleared, so this is a fresh go and pushes.
-    const objectAgain = screen('objects', { objectId: 'o1', objectDomainId: 'd1', strategyId: 's1' });
+    const objectAgain = screen('objects', { objectId: 'o1', strategyId: 's1' });
     let stack = recordNavigation([], inbox, object);
     stack = recordNavigation(stack, object, strategy);
     expect(recordNavigation(stack, strategy, objectAgain)).toEqual([inbox, object, strategy]);
@@ -155,7 +155,7 @@ describe('closes pop instead of pushing', () => {
 describe('going forward again', () => {
   const inbox = screen('inbox');
   const list = screen('vision');
-  const object = screen('objects', { objectId: 'o1', objectDomainId: 'd1' });
+  const object = screen('objects', { objectId: 'o1' });
 
   it('a step back can be undone: the round trip restores both screens and both stacks', () => {
     const back = mustStep(stepBack(object, [inbox, list], []));

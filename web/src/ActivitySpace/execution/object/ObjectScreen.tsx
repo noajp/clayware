@@ -20,9 +20,8 @@ import { ObjectActionsMenu } from '@/ActivitySpace/execution/object/ObjectAction
 import { ArchivedObjectBanner } from '@/ActivitySpace/execution/object/ArchivedObjects';
 import { isViewOnly } from '@/ActivitySpace/execution/object/objectAccess';
 import { portfolioOfObject } from '@/ActivitySpace/strategy/initiative/initiativeTree';
-import { useDomainRole } from '@/hooks/domainData';
 import { useStrategiesInSpace } from '@/hooks/strategyData';
-import { useMyObjectMemberships } from '@/hooks/useMyMemberships';
+import { useMyDomainRoles, useMyObjectRoles, useMySpaceRoles } from '@/hooks/useMyMemberships';
 import { useObjectById } from '@/hooks/useObjectArchive';
 import { useSpaceTypes } from '@/hooks/useSpaceTypes';
 import { fetchCustomColumnsWithValues } from '@/hooks/useSupabase';
@@ -128,9 +127,10 @@ function ObjectPage({ object, openedFromId, onNavigate, onRefresh, onViewChange,
 }) {
   const { t } = useI18n();
   const userId = useCurrentUserId();
-  const domainRole = useDomainRole(object.domain_id ?? null);
-  const { data: myObjectMemberships } = useMyObjectMemberships(userId);
-  const { elementTypes } = useSpaceTypes(object.domain_id);
+  const { data: objectRoles } = useMyObjectRoles(userId);
+  const { data: domainRoles } = useMyDomainRoles(userId);
+  const { data: spaceRoles } = useMySpaceRoles(userId);
+  const { elementTypes } = useSpaceTypes(object.activity_space_id);
   const path = useObjectPath(object.id, openedFromId, onOpenHere ?? openInApp);
 
   const { data: fields } = useQuery({
@@ -185,7 +185,7 @@ function ObjectPage({ object, openedFromId, onNavigate, onRefresh, onViewChange,
   const [controls, setControls] = useState<ListControlsState>(() => loadState('object-elements'));
   useEffect(() => { saveState('object-elements', controls); }, [controls]);
 
-  const viewOnly = isViewOnly(domainRole.data, myObjectMemberships, object.id);
+  const viewOnly = isViewOnly(object, { objectRoles, domainRoles, spaceRoles });
   // The create button owns an empty Elements tab, so its bar hides; the tabs stay.
   const empty = activeType === 'elements' && (object.elements ?? []).length === 0;
   const headerActions = (

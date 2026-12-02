@@ -57,33 +57,9 @@ export function ascNullsLast(a: string | number | null, b: string | number | nul
   return a < b ? -1 : 1;
 }
 
-export async function fetchStrategyElements(opts: {
-  domainIds: string[];
-  objectIds: string[];   // explicitly selected Objects (in addition to whole-domain selection)
-}): Promise<{ elements: ElementWithDetails[]; objects: ClaywareObject[] }> {
-  const { domainIds, objectIds: explicitObjectIds } = opts;
-  if (domainIds.length === 0 && explicitObjectIds.length === 0) {
-    return { elements: [], objects: [] };
-  }
-
-  // 1. Resolve the full Object scope:
-  //    domainIds → all Objects linked to those domains via object_domains (or legacy domain_id)
-  //    + explicitly chosen Objects
-  const objectScope = new Set<string>(explicitObjectIds);
-
-  if (domainIds.length > 0) {
-    const [linkedRows, legacyObjects] = await Promise.all([
-      selectIn(domainIds, chunk =>
-        supabase.from('object_domains').select('object_id').in('domain_id', chunk),
-      ),
-      selectIn(domainIds, chunk =>
-        supabase.from('objects').select('id').in('domain_id', chunk),
-      ),
-    ]);
-    for (const r of linkedRows) objectScope.add(r.object_id as string);
-    for (const r of legacyObjects) objectScope.add(r.id as string);
-  }
-
+/** The Elements of the Objects named, and the Objects themselves. */
+export async function fetchStrategyElements(objectIds: readonly string[]): Promise<{ elements: ElementWithDetails[]; objects: ClaywareObject[] }> {
+  const objectScope = new Set(objectIds);
   if (objectScope.size === 0) return { elements: [], objects: [] };
 
   // Archived Objects leave the scope, and with them the Elements that live

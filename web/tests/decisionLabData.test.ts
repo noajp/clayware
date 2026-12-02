@@ -93,13 +93,11 @@ describe('Space-scoped Decision Lab data', () => {
         { id: 'scope-link', strategy_id: 'grandchild', object_id: 'scope' },
         { id: 'foreign-scope-link', strategy_id: 'initiative', object_id: 'foreign' },
       ],
-      domains: [{ id: 'domain', activity_space_id: 'space' }, { id: 'other-domain', activity_space_id: 'other-space' }],
       objects: [
-        { id: 'scope', name: 'Launch', domain_id: 'domain' },
-        { id: 'shared', name: 'Other commitment', domain_id: null },
-        { id: 'foreign', name: 'Foreign work', domain_id: 'other-domain' },
+        { id: 'scope', name: 'Launch', activity_space_id: 'space' },
+        { id: 'shared', name: 'Other commitment', activity_space_id: 'space' },
+        { id: 'foreign', name: 'Foreign work', activity_space_id: 'other-space' },
       ],
-      object_domains: [{ object_id: 'shared', domain_id: 'domain' }],
       elements: [
         { id: 'first', object_id: 'scope', status: null, direction: null },
         { id: 'multi', object_id: 'scope', status: 'todo', direction: null },
@@ -124,7 +122,7 @@ describe('Space-scoped Decision Lab data', () => {
         { id: 'reference', from_element: 'commitment', to_element: 'multi', edge_type: 'references' },
       ],
       activity_space_members: [{ activity_space_id: 'space', user_id: 'person' }, { activity_space_id: 'space', user_id: 'idle-person' }],
-      domain_members: [{ domain_id: 'domain', user_id: 'guest' }],
+      object_members: [{ id: 'on1', object_id: 'shared', user_id: 'guest' }, { id: 'on2', object_id: 'foreign', user_id: 'stranger' }],
       workers: [
         { id: 'worker', object_id: null, user_id: 'person' },
         { id: 'idle', object_id: null, user_id: 'idle-person' },

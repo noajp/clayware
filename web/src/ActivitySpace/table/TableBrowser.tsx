@@ -60,7 +60,7 @@ export function TableBrowser({ tables, browse, onBrowse, onOpenTable, onRefresh,
           <Button type="button" variant="ghost" size="icon-xs" aria-label={t('Move to')} title={t('Move to')} className="opacity-0 focus-visible:opacity-100 group-hover/table:opacity-100 data-[state=open]:opacity-100"><FolderInput size={13} /></Button>
         </DropdownMenuTrigger>
         <MenuShell as="dropdown" align="end">
-          <MoveToFolderItems app="tables" domainId={null} current={tb.folder_id} allowNone onMove={(id) => {
+          <MoveToFolderItems app="tables" current={tb.folder_id} allowNone onMove={(id) => {
             void updateDataTable(tb.id, { folder_id: id }).then(onRefresh).catch((e) => void appDialog.alert(formatError(e)));
           }} />
         </MenuShell>
@@ -99,11 +99,11 @@ export function TableBrowser({ tables, browse, onBrowse, onOpenTable, onRefresh,
   }
   return listPage(
     [{ id: 'all', label: t('All Tables') }], recent, t('No Tables yet.'),
-    <div className="flex items-center gap-1.5"><NewFolderButton app="tables" domainId={null} onOpen={openFolder} />{newTable}</div>,
+    <div className="flex items-center gap-1.5"><NewFolderButton app="tables" onOpen={openFolder} />{newTable}</div>,
     folders.length > 0 && (
       <div className="px-3 pt-2.5">
         <p className="px-[18px] py-1 text-[13px] text-muted-foreground">{t('Folders')}</p>
-        <FolderList app="tables" domainId={null} counts={counts} onOpen={openFolder} compact />
+        <FolderList app="tables" counts={counts} onOpen={openFolder} compact />
       </div>
     ),
   );

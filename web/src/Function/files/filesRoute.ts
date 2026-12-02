@@ -10,7 +10,6 @@ export interface FilesRoute {
   /** Whose artifacts: the Space's (the default), an Object's, or yours. */
   tab?: ArtifactTab;
   /** Kept for window tabs saved with it; Artifacts does not read it. */
-  domainId?: string | null;
   /** The Object open in the Objects tab. */
   objectId?: string | null;
   /** The open folder; the top of the tree without one. */

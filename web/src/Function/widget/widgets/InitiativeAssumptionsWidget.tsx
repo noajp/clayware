@@ -13,7 +13,7 @@ export function InitiativeAssumptionsWidget({ host }: { host: WidgetHost }) {
   return (
     <InitiativeAssumptions
       initiative={initiative}
-      onOpenObject={(objectId, domainId) => host.onNavigate?.({ objectId, domainId })}
+      onOpenObject={(objectId) => host.onNavigate?.({ objectId })}
     />
   );
 }

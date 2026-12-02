@@ -13,12 +13,9 @@ import { SustainmentList } from './sidebar/SustainmentList';
 import { railSectionOf, type RailSection } from '@/Frame/railSections';
 import { useWorkspaceActions } from '@/Frame/WorkspaceActionsContext';
 
-import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { ArrowLeft, Compass, Plus, FilePlus, FolderPlus, FileUp } from '@/ui/icons';
 import { ObjectIcon } from '@/Frame/icons';
-import { useDomains } from '@/hooks/useSupabase';
-import { useSustainmentDomains } from '@/hooks/useSustainmentDomains';
-import { getActiveDomainId, setActiveDomainId, ACTIVE_DOMAIN_CHANGE_EVENT } from '@/Function/space/domainsStore';
 
 import { railModeOf } from '@/Frame/railApps';
 import type { RailMode } from '@/Frame/railApps';
@@ -89,12 +86,6 @@ export function AppSidebar({
 }: AppSidebarProps) {
   const { openCreate } = useWorkspaceActions();
   const { t } = useI18n();
-  const { guestDomains } = useDomains();
-  const { data: visibleDomains } = useSustainmentDomains();
-  const domains = useMemo(() => [...visibleDomains].sort((a, b) => (a.order_index ?? 0) - (b.order_index ?? 0)), [visibleDomains]);
-  const [activeDomainId, setActiveDomainIdState] = useState<string>(
-    () => getActiveDomainId() ?? domains[0]?.id ?? ''
-  );
   const [createMenuOpen, setCreateMenuOpen] = useState(false);
   const [createMenuPos, setCreateMenuPos] = useState({ top: 0, left: 0 });
   const createBtnRef = useRef<HTMLButtonElement>(null);
@@ -231,37 +222,6 @@ export function AppSidebar({
     window.addEventListener('pointerup', onUp);
   };
 
-  // Objects filed in one of these are the Space's, or ones the viewer was
-  // invited to from outside it.
-  const treeDomainIds = useMemo(() => new Set([...domains, ...guestDomains].map((d) => d.id)), [domains, guestDomains]);
-
-  // The handler is declared outside the effect so the state it sets belongs to
-  // an event, which is what it is — a Domain chosen on another surface.
-  const onActiveDomainChanged = useCallback((e: Event) => {
-    const id = (e as CustomEvent<string>).detail;
-    if (id) setActiveDomainIdState(id);
-  }, []);
-  useEffect(() => {
-    window.addEventListener(ACTIVE_DOMAIN_CHANGE_EVENT, onActiveDomainChanged as EventListener);
-    return () => window.removeEventListener(ACTIVE_DOMAIN_CHANGE_EVENT, onActiveDomainChanged as EventListener);
-  }, [onActiveDomainChanged]);
-
-  // First-time / signed-in-fresh users start on the Individual Domain (it is
-  // sorted to the top of `domains` by useDomains). The choice is made while
-  // rendering so the list never paints with nothing selected.
-  if (!activeDomainId && domains[0]) {
-    setActiveDomainIdState(domains[0].id);
-  }
-  // The choice also has to reach the shared store, which every other surface
-  // reads. It cannot ride the render above: React throws away a render that
-  // sets state during it, and effects are only queued from the render that
-  // commits — so an effect keyed on that transient value would never run at
-  // all. Keyed on the settled Domain instead, and silent when the store
-  // already agrees, which is the case whenever the user picked it themselves.
-  useEffect(() => {
-    if (activeDomainId && getActiveDomainId() !== activeDomainId) setActiveDomainId(activeDomainId);
-  }, [activeDomainId]);
-
   // The section heading's buttons: Discover, and the "+" that creates what
   // the open screen is about.
   const sectionActions = (
@@ -337,27 +297,25 @@ export function AppSidebar({
             activeId={followPickOpen ? followPick!.id : null} onOpen={(f) => {
             // A Vision has its own row below; that one lights.
             if (f.kind === 'vision') { onOpen('vision', { visionId: f.id, strategyId: null }); return; }
-            if (f.kind === 'domain') return;
             if (f.kind !== 'element') setFollowPick({ kind: f.kind, id: f.id });
             if (f.kind === 'strategy') {
               onOpen('strategy', { strategyId: f.id, visionId: allStrategies.find((st) => st.id === f.id)?.vision_id ?? null });
               return;
             }
-            if (f.domainId) setActiveDomainId(f.domainId);
             if (f.kind === 'element' && !f.objectId) { if (onOpenItem) onOpenItem('domain-elements', { elementId: f.id }); else onOpen('domain-elements', { elementId: f.id }); return; }
             if (f.kind === 'element') requestElementDetail(f.id); else requestObjectPage();
-            const nav = { objectId: f.objectId, objectDomainId: f.domainId ?? undefined };
+            const nav = { objectId: f.objectId };
             if (onOpenItem) onOpenItem('objects', nav);
             else onOpen('objects', nav);
           }} />
-          <ActivityList open={openItem} domainIds={treeDomainIds} actions={sectionActions}
+          <ActivityList open={openItem} actions={sectionActions}
             onOpenVision={(id) => { setFollowPick(null); onOpen('vision', { visionId: id, strategyId: null }); }}
             onOpenPortfolio={(id, visionId) => { setFollowPick(null); onOpen('strategy', { strategyId: id, visionId }); }}
-            onOpenObject={(id, domainId, from) => {
+            onOpenObject={(id, from) => {
               setFollowPick(null);
               requestObjectPage();
               // The Portfolio it hangs under goes along, so its path names the same.
-              onOpen('objects', { objectId: id, objectDomainId: domainId ?? undefined, strategyId: from?.strategyId ?? null, ...(from ? { visionId: from.visionId } : {}) });
+              onOpen('objects', { objectId: id, strategyId: from?.strategyId ?? null, ...(from ? { visionId: from.visionId } : {}) });
             }}
             onCreateVision={() => openCreate('vision')} />
           </>}

@@ -32,7 +32,6 @@ export interface StarterPortfolioGroup {
 }
 
 export interface StarterContent {
-  domain: { name: string; identifier: string; description: string };
   objects: StarterObject[];
   /** What the Space aims for. */
   vision: { name: string; description: string };
@@ -40,11 +39,6 @@ export interface StarterContent {
 }
 
 const ja: StarterContent = {
-  domain: {
-    name: '初期設定',
-    identifier: 'SETUP',
-    description: 'Clayware の設定と使い方を、実際の Object と Element で確かめるための場所です。終わったら削除してかまいません。',
-  },
   objects: [
     {
       key: 'concepts',
@@ -129,11 +123,6 @@ const ja: StarterContent = {
 };
 
 const en: StarterContent = {
-  domain: {
-    name: 'Getting started',
-    identifier: 'SETUP',
-    description: 'A place for trying out Clayware\'s setup and concepts with real Objects and Elements. Delete it once you are done.',
-  },
   objects: [
     {
       key: 'concepts',
@@ -218,11 +207,6 @@ const en: StarterContent = {
 };
 
 const ko: StarterContent = {
-  "domain": {
-    "name": "시작하기",
-    "identifier": "SETUP",
-    "description": "Clayware의 설정과 사용법을 실제 Object와 Element로 확인하는 곳입니다. 끝나면 삭제해도 됩니다."
-  },
   "objects": [
     {
       "key": "concepts",
@@ -400,11 +384,6 @@ const ko: StarterContent = {
 };
 
 const fr: StarterContent = {
-  "domain": {
-    "name": "Prise en main",
-    "identifier": "SETUP",
-    "description": "Un espace pour découvrir la configuration et les concepts d’Clayware avec de vrais Objects et Elements. Supprimez-le une fois terminé."
-  },
   "objects": [
     {
       "key": "concepts",
@@ -582,11 +561,6 @@ const fr: StarterContent = {
 };
 
 const es: StarterContent = {
-  "domain": {
-    "name": "Primeros pasos",
-    "identifier": "SETUP",
-    "description": "Un lugar para probar la configuración y los conceptos de Clayware con Objects y Elements reales. Elimínalo cuando termines."
-  },
   "objects": [
     {
       "key": "concepts",

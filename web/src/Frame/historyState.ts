@@ -28,7 +28,6 @@ function routePartsOf(screen: ScreenSnapshot): (string | null)[] {
   return [
     shownView(screen.view, n),
     n.objectId ?? null,
-    n.objectDomainId ?? null,
     n.elementId ?? null,
     n.strategyId ?? null,
     n.tableId ?? null,
@@ -41,7 +40,6 @@ function routePartsOf(screen: ScreenSnapshot): (string | null)[] {
     n.sustainmentFunctionId ?? null,
     n.files?.view ?? null,
     n.files?.tab ?? null,
-    n.files?.domainId ?? null,
     n.files?.objectId ?? null,
     n.files?.folderId ?? null,
     n.files?.fileId ?? null,

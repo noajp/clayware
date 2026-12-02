@@ -46,9 +46,7 @@ import {
   isElementSaveRefused,
   notifyAboutElement,
   useAgentRun,
-  useDomains,
   fetchObjectLabels,
-  setDomainLabelColor,
   toggleReaction,
 } from '@/hooks/useSupabase';
 import {
@@ -68,7 +66,8 @@ import { liveLease, holderLabel, formatRemaining } from '@/Function/shared/eleme
 import { useNow } from '@/Function/shared/useNow';
 import { clearUnsavedDraft, pendingDraft, readUnsavedDraft, stashUnsavedDraft } from '@/Function/shared/element/unsavedDraft';
 import { Fingerprint, Copy, Bot, Play } from '@/ui/icons';
-import { labelColor, labelColorKey, domainLabelNames, useLabelColors, setLabelColorLocal, hydrateLabelColors } from '@/Function/shared/labelColor';
+import { labelColor, labelColorKey, spaceLabelNames, useLabelColors, setLabelColorLocal } from '@/Function/shared/labelColor';
+import { setSpaceLabelColor, useSpaceSettings } from '@/hooks/spaceSettingsData';
 import { LabelPaletteRows } from '@/Function/shared/LabelPaletteRows';
 import { MenuShell } from '@/Function/shared/menu';
 import { RailCard } from '@/Function/shared/RailCard';
@@ -113,7 +112,6 @@ import { LinkedNoteEmbed } from '@/ActivitySpace/artifacts/notebook/LinkedNoteEm
 import { ActivityFeed } from './ActivityFeed';
 import { logActivity, useElementActivityLog, invalidateElementActivity, mergeActivity, type ActivityKind } from '@/hooks/elementActivity';
 import { useAuthContext } from '@/providers/AuthProvider';
-import { getActiveDomainId } from '@/Function/space/domainsStore';
 import { formatElementDate, parseDateOnly, toDateOnlyString } from '@/Function/shared/dateUtils';
 import { TypeMark, useTypeIcons } from '@/Function/shared/elementTypeIcon';
 
@@ -286,16 +284,9 @@ function ElementDetailBody({
   const { customColumns, reload: reloadCustomColumns } = useElementCustomColumns(element.id, element.object_id);
 
   // The Space's Element types — the option list for the required `type`.
-  const { data: explorer } = useObjects(null);
-  const { elementTypes, addElementType } = useSpaceTypes(explorer.objects.find((o) => o.id === element.object_id)?.domain_id);
-  const { data: domains } = useDomains();
-  const [domainId] = useState<string | null>(() => getActiveDomainId());
-  // Feed the Domain's Label colour catalogue into the shared store so chips +
-  // pickers render the picked colours.
-  useEffect(() => {
-    const d = domains.find((x) => x.id === domainId);
-    if (d) hydrateLabelColors(d.id, d.label_colors);
-  }, [domains, domainId]);
+  const { data: explorer } = useObjects();
+  const homeObject = explorer.objects.find((o) => o.id === element.object_id);
+  const { elementTypes, addElementType } = useSpaceTypes(homeObject?.activity_space_id);
 
   const handleTypeChange = async (newType: string | null) => {
     try {
@@ -680,7 +671,7 @@ function ElementDetailBody({
             defaultWorkerId={rerunWorkerId(agent.run?.worker_id)}
             defaultPrompt={previousPrompt}
             busy={agentBusy} starting={agent.starting} error={agent.error ?? null}
-            onStart={({ workerId, prompt, planMode }) => agent.start({ workerId, prompt, planMode, triggeredFrom: 'detail', domainId })}
+            onStart={({ workerId, prompt, planMode }) => agent.start({ workerId, prompt, planMode, triggeredFrom: 'detail' })}
             onViewRun={() => setDelegateOpen(false)}
             onStarted={() => setDelegateOpen(false)} />
         </DialogContent>
@@ -975,14 +966,14 @@ function ElementDetailBody({
             <RailCard
               title={t('Label')}
               action={
-                <LabelAddButton labels={element.labels ?? []} onChange={handleLabelsChange} objectId={element.object_id} />
+                <LabelAddButton labels={element.labels ?? []} onChange={handleLabelsChange} objectId={element.object_id} spaceId={homeObject?.activity_space_id ?? null} />
               }
             >
               {(element.labels?.length ?? 0) === 0 ? (
                 <div className="px-2 h-8 flex items-center text-[13px] text-muted-foreground">{t('No labels')}</div>
               ) : (
                 <div className="px-2 py-1.5">
-                  <LabelEditor labels={element.labels ?? []} />
+                  <LabelEditor labels={element.labels ?? []} spaceId={homeObject?.activity_space_id ?? null} />
                 </div>
               )}
             </RailCard>
@@ -1077,7 +1068,7 @@ function ElementDetailBody({
 
           <AgentRunPanel
             agent={agent}
-            onRunAgain={() => void agent.start({ workerId: rerunWorkerId(agent.run?.worker_id), triggeredFrom: 'detail', domainId })}
+            onRunAgain={() => void agent.start({ workerId: rerunWorkerId(agent.run?.worker_id), triggeredFrom: 'detail' })}
           />
           {checkInOpen && <CheckInDialog element={element} onClose={() => setCheckInOpen(false)}
             onSaved={() => { setCheckInOpen(false); onRefresh?.(); }} />}
@@ -1154,7 +1145,7 @@ function ElementDetailBody({
                     return 'failed';
                   }
                 }
-                return agent.start({ mode: 'reply', prompt, replyTo: commentId, workerId: id, triggeredFrom: 'comment', domainId });
+                return agent.start({ mode: 'reply', prompt, replyTo: commentId, workerId: id, triggeredFrom: 'comment' });
               }}
             />
           </div>
@@ -1283,9 +1274,11 @@ function TypePicker({
 // Chips with remove + a free-text input to add.
 // ============================================
 function LabelEditor({
-  labels,
+  labels, spaceId,
 }: {
   labels: string[];
+  /** The Space the Element is of, whose colours its labels wear. */
+  spaceId: string | null;
 }) {
   useLabelColors(); // re-render when a colour is picked
   if (labels.length === 0) return null;
@@ -1295,45 +1288,49 @@ function LabelEditor({
     // 5px otherwise).
     <div className="flex flex-wrap gap-1 -ml-[5px]">
       {labels.map((label) => (
-        <EditableLabelChip key={label} label={label} />
+        <EditableLabelChip key={label} label={label} spaceId={spaceId} />
       ))}
     </div>
   );
 }
 
 // A label chip whose coloured Tag mark opens a colour picker
-// ("Pick a color for label"). Colours are Domain-wide.
-function EditableLabelChip({ label }: { label: string }) {
+// ("Pick a color for label"). Colours are the Space's; who may not change
+// them sees the mark alone.
+function EditableLabelChip({ label, spaceId: of }: { label: string; spaceId: string | null }) {
   const { t } = useI18n();
   const [open, setOpen] = useState(false);
+  const { spaceId, canEdit } = useSpaceSettings(of);
   const pick = async (colorKey: string) => {
     setOpen(false);
-    const domainId = getActiveDomainId();
-    if (!domainId) return;
-    const previous = labelColorKey(label, domainId);
-    setLabelColorLocal(domainId, label, colorKey); // optimistic
+    if (!spaceId) return;
+    const previous = labelColorKey(label, spaceId);
+    setLabelColorLocal(spaceId, label, colorKey); // optimistic
     try {
-      await setDomainLabelColor(domainId, label, colorKey);
+      await setSpaceLabelColor(spaceId, label, colorKey);
     } catch (e) {
-      if (previous) setLabelColorLocal(domainId, label, previous);
+      if (previous) setLabelColorLocal(spaceId, label, previous);
       noticeElementSaveFailed(e);
     }
   };
+  const mark = <Tag size={10} style={{ color: labelColor(label, spaceId) }} />;
   return (
     <span
       className="inline-flex items-center gap-1 shrink-0 max-w-[140px] px-2 py-0.5 rounded-full text-[11px] font-medium text-foreground/90 bg-muted/60 ring-1 ring-border/60"
       title={label}
     >
+      {!canEdit ? <span className="shrink-0 inline-flex items-center justify-center">{mark}</span> : (
       <Popover open={open} onOpenChange={setOpen}>
         <PopoverTrigger asChild>
           <button type="button" aria-label={t('Label color')} className="shrink-0 inline-flex items-center justify-center rounded hover:bg-muted/60 transition-colors">
-            <Tag size={10} style={{ color: labelColor(label) }} />
+            {mark}
           </button>
         </PopoverTrigger>
         <MenuShell align="start">
-          <LabelPaletteRows selected={labelColorKey(label) ?? null} onPick={pick} />
+          <LabelPaletteRows selected={labelColorKey(label, spaceId) ?? null} onPick={pick} />
         </MenuShell>
       </Popover>
+      )}
       <span className="truncate">{label}</span>
     </span>
   );
@@ -1341,17 +1338,19 @@ function EditableLabelChip({ label }: { label: string }) {
 
 // "+" button at the right of the Label row — opens a Linear-style picker. It
 // suggests every label the Object's Elements already carry plus every label
-// the Domain holds a colour for (toggle to assign / unassign), and lets you
-// create a new one. A label belongs to the Domain: its colour is stored in
-// domains.label_colors, and Settings › Labels manages it there.
+// the Space holds a colour for (toggle to assign / unassign), and lets you
+// create a new one. A label's colour is the Space's (Settings › Labels); who
+// may not change that creates the label without picking one.
 function LabelAddButton({
-  labels, onChange, objectId,
+  labels, onChange, objectId, spaceId: of,
 }: {
   labels: string[];
   onChange: (labels: string[]) => void;
   objectId?: string | null;
+  spaceId: string | null;
 }) {
   const { t } = useI18n();
+  const { spaceId, canEdit } = useSpaceSettings(of);
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState('');
   const [pool, setPool] = useState<string[]>([]);
@@ -1366,10 +1365,10 @@ function LabelAddButton({
 
   // Settings › Labels can create a label before any Element carries it; it has
   // to be pickable from here or that creation is moot. Re-renders when the
-  // Domain's catalogue changes.
+  // Space's catalogue changes.
   useLabelColors();
   const candidates = [...pool];
-  for (const name of domainLabelNames()) {
+  for (const name of spaceLabelNames(spaceId)) {
     if (!candidates.some((l) => l.toLowerCase() === name.toLowerCase())) candidates.push(name);
   }
   candidates.sort((a, b) => a.localeCompare(b));
@@ -1387,23 +1386,26 @@ function LabelAddButton({
     else onChange([...labels, label]);
   };
 
-  // Step 2 — colour chosen: assign the label + persist its colour on the
-  // Domain, then return to the list.
+  const assignNew = (name: string) => {
+    if (!isAssigned(name)) onChange([...labels, name]);
+    setPool((p) => (p.some((l) => l.toLowerCase() === name.toLowerCase()) ? p : [...p, name]));
+    reset();
+  };
+
+  // Step 2 — colour chosen: assign the label + keep its colour in the
+  // Space, then return to the list.
   const commitColor = (colorKey: string) => {
     if (!pending) return;
     const name = pending;
-    if (!isAssigned(name)) onChange([...labels, name]);
-    setPool((p) => (p.some((l) => l.toLowerCase() === name.toLowerCase()) ? p : [...p, name]));
-    const domainId = getActiveDomainId();
-    if (domainId) {
-      const previous = labelColorKey(name, domainId);
-      setLabelColorLocal(domainId, name, colorKey); // optimistic
-      setDomainLabelColor(domainId, name, colorKey).catch((e) => {
-        if (previous) setLabelColorLocal(domainId, name, previous);
+    if (spaceId) {
+      const previous = labelColorKey(name, spaceId);
+      setLabelColorLocal(spaceId, name, colorKey); // optimistic
+      setSpaceLabelColor(spaceId, name, colorKey).catch((e) => {
+        if (previous) setLabelColorLocal(spaceId, name, previous);
         noticeElementSaveFailed(e);
       });
     }
-    reset();
+    assignNew(name);
   };
 
   return (
@@ -1459,7 +1461,7 @@ function LabelAddButton({
                   onClick={() => toggle(l)}
                   className="w-full flex items-center gap-2 px-2 py-1 rounded-md hover:bg-muted/40 text-[13px] text-left"
                 >
-                  <Tag size={12} className="shrink-0" style={{ color: labelColor(l) }} />
+                  <Tag size={12} className="shrink-0" style={{ color: labelColor(l, spaceId) }} />
                   <span className="truncate flex-1">{l}</span>
                   {isAssigned(l) && <MenuCheck />}
                 </button>
@@ -1467,7 +1469,7 @@ function LabelAddButton({
               {q && !exactExists && (
                 <button
                   type="button"
-                  onClick={() => setPending(draft.trim())}
+                  onClick={() => (canEdit ? setPending(draft.trim()) : assignNew(draft.trim()))}
                   className="w-full flex items-center gap-2 px-2 py-1 rounded-md hover:bg-muted/40 text-[13px] text-left text-muted-foreground"
                 >
                   <Plus size={12} className="shrink-0" />

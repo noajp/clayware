@@ -7,7 +7,7 @@ import { Input } from '@/ui/input';
 import { OptionMenu } from '@/Function/shared/OptionMenu';
 import { formatRelative, formatDateTime } from '@/Function/shared/dateUtils';
 import { useI18n } from '@/Function/i18n/I18nProvider';
-import { useObjects } from '@/Function/sync/explorerData';
+import { useOwnSpaceExplorer } from '@/hooks/useSpaceExplorer';
 import { describeCron, parseCron, nextCronRun } from '@/AIP/automation/cron';
 import { useDefinitions } from '@/hooks/definitionData';
 import {
@@ -76,7 +76,7 @@ export function AutomationsSection({ spaceId, creating, onCreatingChange, builde
   const { t } = useI18n();
   const automations = useAutomations(spaceId);
   const harnesses = useDefinitions(spaceId);
-  const { data: explorer } = useObjects(null);
+  const { data: explorer } = useOwnSpaceExplorer();
   const objects = explorer.objects;
   const [error, setError] = useState<string | null>(null);
   const [token, setToken] = useState<{ id: string; value: string } | null>(null);

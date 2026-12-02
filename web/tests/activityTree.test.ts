@@ -5,20 +5,22 @@ import { activityTree, litRow, objectRowKey, portfolioRowKey, rowsOf, visionRowK
 
 const p = (id: string, over: Partial<{ vision_id: string | null; parentIds: string[]; objectIds: string[]; order_index: number }> = {}) =>
   ({ id, name: id, vision_id: 'v1', parentIds: [] as string[], objectIds: [] as string[], ...over });
-const o = (id: string, over: Record<string, unknown> = {}) => ({ id, name: id, domain_id: 'd1', ...over });
+const o = (id: string, over: Record<string, unknown> = {}) => ({ id, name: id, activity_space_id: 's1', ...over });
 const V = [{ id: 'v1' }, { id: 'v2' }];
 
 describe('which Objects the Space has', () => {
-  const domains = new Set(['d1', 'guest']);
-  it('reads the Object’s own Space, else its Domain’s', () => {
-    expect(objectInSpace(o('a'), 's1', domains)).toBe(true);
-    expect(objectInSpace(o('a', { domain_id: 'other' }), 's1', domains)).toBe(false);
-    expect(objectInSpace(o('a', { domain_id: null, activity_space_id: 's1' }), 's1', domains)).toBe(true);
-    expect(objectInSpace(o('a', { domain_id: null, activity_space_id: 's2' }), 's1', domains)).toBe(false);
-    expect(objectInSpace(o('a', { domain_id: null }), 's1', domains)).toBe(false);
+  const mine = new Set(['s1', 's2']);
+  it('reads the Object’s own Space', () => {
+    expect(objectInSpace(o('a'), 's1', mine)).toBe(true);
+    expect(objectInSpace(o('a', { activity_space_id: 's2' }), 's1', mine)).toBe(false);
   });
-  it('keeps an Object of a Domain the viewer was invited to from another Space', () => {
-    expect(objectInSpace(o('a', { domain_id: 'guest', activity_space_id: 's9' }), 's1', domains)).toBe(true);
+  it('keeps one the viewer was invited to from a Space they are not a member of', () => {
+    expect(objectInSpace(o('a', { activity_space_id: 's9' }), 's1', mine)).toBe(true);
+    expect(objectInSpace(o('a', { activity_space_id: null }), 's1', mine)).toBe(true);
+  });
+  it('takes nothing for an invitation before the viewer’s Spaces are known', () => {
+    expect(objectInSpace(o('a', { activity_space_id: 's9' }), 's1', null)).toBe(false);
+    expect(objectInSpace(o('a'), 's1', null)).toBe(true);
   });
 });
 
@@ -44,8 +46,8 @@ describe('the Activity tree', () => {
     expect(tree.visions[0].portfolios.length).toBeGreaterThan(0);
     expect(tree.rest).toEqual([]);
   });
-  it('shows a held Object wherever it is filed, and lists alone only the Space’s own', () => {
-    const tree = activityTree(V, [p('a', { objectIds: ['x'] })], [o('x', { domain_id: 'hidden' }), o('y', { domain_id: 'hidden' }), o('z')], (x) => x.domain_id === 'd1');
+  it('shows a held Object whichever Space it is of, and lists alone only the Space’s own', () => {
+    const tree = activityTree(V, [p('a', { objectIds: ['x'] })], [o('x', { activity_space_id: 's2' }), o('y', { activity_space_id: 's2' }), o('z')], (x) => x.activity_space_id === 's1');
     expect(tree.visions[0].portfolios[0].objects.map((x) => x.id)).toEqual(['x']);
     expect(tree.rest.map((x) => x.id)).toEqual(['z']);
   });

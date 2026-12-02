@@ -8,7 +8,6 @@ import { useI18n } from '@/Function/i18n/I18nProvider';
 import { useAuthContext } from '@/providers/AuthProvider';
 import { formatAge } from '@/Function/shared/dateUtils';
 import { formatDisplayName, getCachedDisplayNames } from '@/Function/settings/preferencesStore';
-import { getActiveDomainId } from '@/Function/space/domainsStore';
 import { isAgentRunOpen, useAgentRun } from '@/AIP/ai/agentData';
 import {
   buildFileTree, changeSize, iteratePrompt, matchFile, readGuide, readIntentCheck, reviewState, splitPath, treeOrder,
@@ -256,7 +255,7 @@ function CodeReviewScreen({ change: given, inDialog = false }: { change: CodeCha
               working={agentWorking}
               starting={agent.starting}
               error={agent.error}
-              onStart={() => agent.start({ prompt, domainId: getActiveDomainId(), triggeredFrom: 'detail' })}
+              onStart={() => agent.start({ prompt, triggeredFrom: 'detail' })}
             />
           )}
           {change.state === 'open' && (

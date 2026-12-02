@@ -58,10 +58,7 @@ export function usePromotionObjectNames(spaceId: string | null) {
     queryKey: ['promotion-object-names', spaceId] as const,
     enabled: !!spaceId,
     queryFn: async (): Promise<Map<string, string>> => {
-      const { data: doms } = await supabase.from('domains').select('id').eq('activity_space_id', spaceId!);
-      const ids = ((doms ?? []) as { id: string }[]).map((d) => d.id);
-      if (!ids.length) return new Map();
-      const { data } = await supabase.from('objects').select('id, name').in('domain_id', ids).is('archived_at', null);
+      const { data } = await supabase.from('objects').select('id, name').eq('activity_space_id', spaceId!).is('archived_at', null);
       return new Map(((data ?? []) as { id: string; name: string }[]).map((o) => [o.id, o.name]));
     },
     staleTime: 30_000,

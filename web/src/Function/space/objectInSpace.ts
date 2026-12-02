@@ -1,7 +1,9 @@
-/** Whether an Object is the open Space's: filed in one of the Domains given
- *  (the Space's, and those the viewer was invited to from outside), or
- *  naming the Space itself. */
-export function objectInSpace(o: { domain_id?: string | null; activity_space_id?: string | null }, spaceId: string | null, domainIds: ReadonlySet<string>): boolean {
-  if (o.domain_id && domainIds.has(o.domain_id)) return true;
-  return !!o.activity_space_id && o.activity_space_id === spaceId;
+/** Whether an Object is shown in the open Space: its own, or one the viewer
+ *  was invited to from outside — of a Space they are not a member of. Until
+ *  their Spaces are known (null), only its own. */
+export function objectInSpace(
+  o: { activity_space_id?: string | null }, spaceId: string | null, mySpaceIds: ReadonlySet<string> | null,
+): boolean {
+  if (o.activity_space_id) return o.activity_space_id === spaceId || (!!mySpaceIds && !mySpaceIds.has(o.activity_space_id));
+  return !!mySpaceIds;
 }

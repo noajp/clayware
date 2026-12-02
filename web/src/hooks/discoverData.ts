@@ -14,8 +14,8 @@ export async function fetchDiscoverable(userId: string, spaceId: string): Promis
   const [mine, all] = await Promise.all([
     supabase.from('object_members').select('object_id').eq('user_id', userId),
     // Archived Objects are not offered to join.
-    onlyActiveObjects(supabase.from('objects').select('id, name, home:domains!objects_domain_id_fkey!inner(activity_space_id)'))
-      .eq('home.activity_space_id', spaceId).order('created_at'),
+    onlyActiveObjects(supabase.from('objects').select('id, name'))
+      .eq('activity_space_id', spaceId).order('created_at'),
   ]);
   for (const r of [mine, all]) if (r.error) throw r.error;
   const joined = new Set((mine.data ?? []).map((r) => r.object_id as string));

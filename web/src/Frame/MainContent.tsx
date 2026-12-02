@@ -4,7 +4,6 @@ import { ClaywareCopilotPanel } from '@/AIP/ai/ClaywareCopilotPanel';
 import type { CopilotSubject } from '@/AIP/ai/useClaywareCopilot';
 import dynamic from 'next/dynamic';
 import type { NavigationState } from '@/types/navigation';
-import { setActiveDomainId } from '@/Function/space/domainsStore';
 import { useState } from 'react';
 
 // Every view is split into its own chunk and fetched only when the user
@@ -47,7 +46,6 @@ interface MainContentProps {
   onRefresh?: () => void;
   pendingNewNote?: number;
   onNewNoteHandled?: () => void;
-  activeDomainId?: string | null;
   /** The AI screen's shrink button: back to the pop-up. */
   onMinimizeAi?: () => void;
   /** The AI screen's subject — the same one the pop-up carries (the
@@ -55,7 +53,7 @@ interface MainContentProps {
   aiSubject?: CopilotSubject;
 }
 
-export function MainContent({ activeActivity, navigation, onNavigate, onViewChange, onOpenHere, onOpenSettings, onRefresh, pendingNewNote, onNewNoteHandled, activeDomainId, onMinimizeAi, aiSubject }: MainContentProps) {
+export function MainContent({ activeActivity, navigation, onNavigate, onViewChange, onOpenHere, onOpenSettings, onRefresh, pendingNewNote, onNewNoteHandled, onMinimizeAi, aiSubject }: MainContentProps) {
   const notebookVisible = activeActivity === 'note';
   // The notebook stays mounted once opened (it keeps its editor state while
   // hidden), but it is not loaded until the user first opens it.
@@ -86,7 +84,7 @@ export function MainContent({ activeActivity, navigation, onNavigate, onViewChan
 
           {(activeActivity === 'calendar' || activeActivity === 'schedule') && (
             <div className="flex-1 flex flex-col overflow-hidden bg-card">
-              <MyCalendarView initialScope={activeActivity === 'schedule' ? 'space' : 'mine'} onNavigate={onNavigate} onViewChange={onViewChange} activeDomainId={activeDomainId} activeObjectId={navigation.objectId} />
+              <MyCalendarView initialScope={activeActivity === 'schedule' ? 'space' : 'mine'} onNavigate={onNavigate} onViewChange={onViewChange} />
             </div>
           )}
 
@@ -119,9 +117,8 @@ export function MainContent({ activeActivity, navigation, onNavigate, onViewChan
                 onOpenVision={(visionId) => { onNavigate({ strategyId: null, visionId }); onViewChange?.('vision'); }}
                 activeStrategyId={navigation.strategyId}
                 onSelectStrategy={(id) => onNavigate({ strategyId: id })}
-                onOpenObject={(objectId, domainId) => {
-                  if (domainId) setActiveDomainId(domainId);
-                  onNavigate({ objectId, objectDomainId: domainId ?? undefined });
+                onOpenObject={(objectId) => {
+                  onNavigate({ objectId });
                   onViewChange?.('objects');
                 }}
               />
@@ -146,12 +143,7 @@ export function MainContent({ activeActivity, navigation, onNavigate, onViewChan
                     return;
                   }
                   onNavigate({ strategyId: back.strategyId ?? null, visionId: back.visionId ?? null });
-                  if (back.objectId && back.objectDomainId) {
-                    onNavigate({ objectId: back.objectId, objectDomainId: back.objectDomainId });
-                  } else {
-                    if (back.domainId && back.domainId !== activeDomainId) setActiveDomainId(back.domainId);
-                    onNavigate({ objectId: back.objectId });
-                  }
+                  onNavigate({ objectId: back.objectId });
                   onViewChange?.(back.view);
                 }}
               />

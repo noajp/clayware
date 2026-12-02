@@ -8,8 +8,8 @@ import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '
 import { useI18n } from '@/Function/i18n/I18nProvider';
 import { openInApp } from '@/Function/shared/appNavigation';
 import { startElementRun } from '@/AIP/ai/agentData';
-import { createElement, useObjects } from '@/hooks/useSupabase';
-import { useSustainmentDomains } from '@/hooks/useSustainmentDomains';
+import { createElement } from '@/hooks/useSupabase';
+import { useOwnSpaceExplorer } from '@/hooks/useSpaceExplorer';
 import { setElementDefinition, type Definition } from '@/hooks/definitionData';
 
 // Try a definition once: what to work on and where it lives. It becomes an
@@ -19,19 +19,14 @@ import { setElementDefinition, type Definition } from '@/hooks/definitionData';
 
 export function TryDefinition({ definition, onClose }: { definition: Definition; onClose: () => void }) {
   const { t } = useI18n();
-  const { data: explorer } = useObjects(null);
-  const { data: homes } = useSustainmentDomains();
+  const { data: explorer } = useOwnSpaceExplorer();
   const [task, setTask] = useState('');
   const [objectId, setObjectId] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   // The open Space's Objects, by name.
-  const objects = useMemo(() => {
-    const here = new Set(homes.map((d) => d.id));
-    return (explorer?.objects ?? []).filter((o) => o.domain_id && here.has(o.domain_id))
-      .sort((a, b) => a.name.localeCompare(b.name));
-  }, [explorer?.objects, homes]);
+  const objects = useMemo(() => [...explorer.objects].sort((a, b) => a.name.localeCompare(b.name)), [explorer.objects]);
 
   const run = async () => {
     const lines = task.trim().split('\n');
@@ -41,11 +36,10 @@ export function TryDefinition({ definition, onClose }: { definition: Definition;
     try {
       const element = await createElement({ title, description: lines.slice(1).join('\n').trim() || null, object_id: objectId, status: 'todo' });
       await setElementDefinition(element.id, definition.id);
-      const domainId = objects.find((o) => o.id === objectId)?.domain_id ?? null;
-      const outcome = await startElementRun(element.id, domainId);
+      const outcome = await startElementRun(element.id);
       if (outcome === 'failed') throw new Error(t('The Element was made, but its AI could not start. Open it and start the run there.'));
       onClose();
-      openInApp('domain-elements', { elementId: element.id, objectId, ...(domainId ? { objectDomainId: domainId } : {}) });
+      openInApp('domain-elements', { elementId: element.id, objectId });
     } catch (e) {
       setError(formatError(e));
       setBusy(false);

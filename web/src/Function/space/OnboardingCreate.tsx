@@ -9,7 +9,6 @@ import { useI18n } from '@/Function/i18n/I18nProvider';
  * Full-screen first-run onboarding card (Linear "Create a workspace" shape).
  * Reused for the two empty states that otherwise dead-ended new users:
  *   - 0 ActivitySpaces → create your Space
- *   - a Space with 0 Domains → create your first Domain
  * One name field + a primary CTA; submit on Enter or click.
  */
 export function OnboardingCreate({

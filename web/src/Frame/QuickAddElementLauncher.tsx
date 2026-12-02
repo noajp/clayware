@@ -21,8 +21,8 @@ import { parseDateOnly } from '@/Function/shared/dateUtils';
 // Object context (Home, Notes, …) targets this Object again.
 const LAST_OBJECT_KEY = 'clayware.quickAddElement.lastObjectId';
 
-// Mirrors the clayware:create-object / clayware:create-domain / clayware:create-space
-// convention (ObjectsView.tsx, domainsStore.ts, activeSpaceStore.ts) — lets
+// Mirrors the clayware:create-object / clayware:create-space
+// convention (activeSpaceStore.ts) — lets
 // an external caller (⌘K's Create group) raise this popup without a prop or
 // a real keypress.
 export const CREATE_ELEMENT_EVENT = 'clayware:create-element';
@@ -53,7 +53,6 @@ function hasOpenOverlay(): boolean {
 }
 
 interface QuickAddElementLauncherProps {
-  activeDomainId: string;
   /** Object the visible screen is scoped to (Object detail open in the
    *  active tab), or null when the screen has no Object context. */
   contextObjectId: string | null;
@@ -68,7 +67,6 @@ interface QuickAddElementLauncherProps {
  * can always re-point it (incl. My Elements).
  */
 export function QuickAddElementLauncher({
-  activeDomainId,
   contextObjectId,
   onRefresh,
 }: QuickAddElementLauncherProps) {
@@ -132,19 +130,19 @@ export function QuickAddElementLauncher({
     return () => window.removeEventListener(CREATE_ELEMENT_EVENT, handler);
   }, [openQuickAdd]);
 
-  // Fetch the active Domain's workers when the popup opens (lazy — keeps the
+  // Fetch the Space's workers when the popup opens (lazy — keeps the
   // first paint cheap; same pattern as the Object quick-add popup).
   useEffect(() => {
     if (!open) return;
-    fetchAllWorkers(activeDomainId || null)
+    fetchAllWorkers()
       .then(setWorkers)
       .catch((e) => console.error('Failed to load workers for Element popup', e));
-  }, [open, activeDomainId]);
+  }, [open]);
 
   // The Space's Element types for the Type pill.
   const { elementTypes } = useSpaceTypes();
 
-  // Known labels — distinct values across the Domain's Elements (same
+  // Known labels — distinct values across the Space's Elements (same
   // derivation as the list surfaces).
   const availableLabels = useMemo<string[]>(() => {
     if (!explorerData) return [];
@@ -172,9 +170,8 @@ export function QuickAddElementLauncher({
   );
 
   // The chip names the Object the popup opened on. With none, it stays the
-  // generic "New Element": the Domain's name there read as "this lands in the
-  // Domain", but an Element with no Object is saved to My Elements, which the
-  // Save to pill shows.
+  // generic "New Element": one with no Object is saved to My Elements, which
+  // the Save to pill shows.
   const contextLabel = defaultObjectId
     ? objectOptions.find((o) => o.id === defaultObjectId)?.name
     : undefined;
@@ -190,7 +187,7 @@ export function QuickAddElementLauncher({
       if (first && !first.personal && first.objectId) writeLastObjectId(first.objectId);
       return landed;
     } finally {
-      // The Calendar and My Elements read react-query caches, not the Domain
+      // The Calendar and My Elements read react-query caches, not the
       // refetch below — drop them so a just-added Element shows at once.
       const qc = getQueryClient();
       void qc.invalidateQueries({ queryKey: ['my-elements'] });

@@ -13,23 +13,6 @@ export function inSpace(s: { activity_space_id?: string | null }, spaceId: strin
   return s.activity_space_id ? s.activity_space_id === spaceId : fallback();
 }
 
-/** Portfolios that belong on this Space's pages: those whose Space it is.
- *  One without a Space reaches it through its Objects' Domains — an Object
- *  in one of the Space's Domains counts, and so does having no Object yet
- *  (nothing places it elsewhere). */
-export function initiativesInSpace<T extends InitiativeMember>(
-  initiatives: T[],
-  objectDomain: Map<string, string | null>,
-  spaceDomainIds: Set<string>,
-  spaceId: string | null = null,
-): T[] {
-  return initiatives.filter((s) => inSpace(s, spaceId, () =>
-    s.objectIds.length === 0 || s.objectIds.some((oid) => {
-      const d = objectDomain.get(oid);
-      return !!d && spaceDomainIds.has(d);
-    })));
-}
-
 export interface InitiativeNode<T> {
   initiative: T;
   depth: number;

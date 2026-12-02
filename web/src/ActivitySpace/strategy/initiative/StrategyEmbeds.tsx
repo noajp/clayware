@@ -98,7 +98,7 @@ function ObjectsGantt({ objects, onChanged, zoom }: { objects: ClaywareObjectWit
 export function useStrategyEmbeds({ elements, objects, onOpenObject, onChanged, timelineZoom = 'quarter' }: {
   elements: ElementWithDetails[];
   objects: ClaywareObjectWithChildren[];
-  onOpenObject?: (objectId: string, domainId: string | null) => void;
+  onOpenObject?: (objectId: string) => void;
   onChanged: () => void;
   /** The scale its Timeline block opens at: a top Portfolio's by quarter, one under another by month. */
   timelineZoom?: ZoomLevel;
@@ -108,7 +108,7 @@ export function useStrategyEmbeds({ elements, objects, onOpenObject, onChanged, 
     const openElement = (el: ElementWithDetails) => {
       const object = objects.find((o) => o.id === el.object_id);
       requestElementDetail(el.id);
-      if (object) onOpenObject?.(object.id, object.domain_id ?? null);
+      if (object) onOpenObject?.(object.id);
     };
     const render: EmbedHost['render'] = (spec, block): ReactNode => {
       switch (spec.view) {

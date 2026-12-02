@@ -66,31 +66,28 @@ const KNOWN_OBJECT_TAB_TYPES: ReadonlySet<string> = new Set([
   'resource', 'note', 'flow',
 ]);
 
-export function ObjectDetailView({ object, onNavigate, onRefresh, tabTypeOverride, hideTabBar, hideActionBar, onElementDetailChange, domainName, onViewTypeChange, elementsControls, onViewChange }: {
+export function ObjectDetailView({ object, onNavigate, onRefresh, tabTypeOverride, hideTabBar, hideActionBar, onElementDetailChange, onViewTypeChange, elementsControls, onViewChange }: {
   object: ClaywareObjectWithChildren;
   onNavigate: (nav: Partial<NavigationState>) => void;
   // refetch may be async; allowing Promise here lets inline-add awaits the
   // refresh so the typed text stays visible until the new row appears.
   onRefresh?: () => void | Promise<void>;
-  /** When set, the Object's content is driven by this tab type (Domain-level
+  /** When set, the Object's content is driven by this tab type (the page's
    *  tab control) instead of the Object's own tab state. */
   tabTypeOverride?: ObjectTabType;
-  /** When true, the internal TabBar is not rendered (tabs are at the
-   *  Domain level above this component). */
+  /** When true, the internal TabBar is not rendered (the page above this
+   *  component has the tabs). */
   hideTabBar?: boolean;
   /** When true, the action bar (レポート / + / LayoutGrid) is not rendered.
-   *  Used by the Domain shell to hand the pane fully over to an empty state. */
+   *  Used by the page to hand the pane fully over to an empty state. */
   hideActionBar?: boolean;
-  /** Notifies the parent (Domain shell) when the Element-detail panel
-   *  opens/closes so the Domain-level breadcrumb + TabBar can be hidden. */
+  /** Notifies the page when the Element-detail panel opens/closes so its
+   *  path + TabBar can be hidden. */
   onElementDetailChange?: (open: boolean) => void;
-  /** Active Domain name — passed to ElementDetailView so the breadcrumb
-   *  can render the full route (Domain › Object › Element). */
-  domainName?: string | null;
-  /** When DomainView owns the visible tab bar, this asks that shell to
+  /** When the page owns the visible tab bar, this asks that shell to
    *  add/select another view type instead of mutating hidden Object tabs. */
   onViewTypeChange?: (type: ObjectTabType) => void;
-  /** Filter / Display state for the Elements tab — owned by DomainView
+  /** Filter / Display state for the Elements tab — owned by the page
    *  so its TabBar rightSlot can render the matching ListControls UI.
    *  Filters this Object's direct Elements (not the descendant rollup). */
   elementsControls?: ListControlsState;
@@ -102,21 +99,21 @@ export function ObjectDetailView({ object, onNavigate, onRefresh, tabTypeOverrid
   const explorerData = useExplorerData();
 
   // The Space's Element types — option list for the Elements tab's `type` column.
-  const { elementTypes, addElementType, removeElementType } = useSpaceTypes(object.domain_id);
+  const { elementTypes, addElementType, removeElementType } = useSpaceTypes(object.activity_space_id);
 
   // Saved Element shapes for QuickAdd's Template pill (Settings > Elements >
   // Templates). Empty when the Space has none — the popup hides the pill.
-  const { templates: elementTemplates } = useElementTemplates(object.domain_id);
+  const { templates: elementTemplates } = useElementTemplates(object.activity_space_id);
   const { data: domainPhases } = usePhases(object.domain_id ?? null);
   const { data: objectMilestones } = useObjectMilestones([object.id]);
-  // Workers for the QuickAdd popup's Assignee pill — the ones assignable in
-  // this Space. Fetched once per Domain.
+  // Workers for the QuickAdd popup's Assignee pill — those this Object's work
+  // can go to.
   const [popupWorkers, setPopupWorkers] = useState<Worker[]>([]);
   useEffect(() => {
-    fetchAllWorkers(object.domain_id ?? null)
+    fetchAllWorkers({ id: object.id, activity_space_id: object.activity_space_id })
       .then(setPopupWorkers)
       .catch((e) => console.error('Failed to load workers for QuickAdd', e));
-  }, [object.domain_id]);
+  }, [object.id, object.activity_space_id]);
 
   // A template keeps only the assignees that are on that list.
   const quickAddTemplates = useMemo<QuickAddTemplate[]>(
@@ -600,7 +597,7 @@ export function ObjectDetailView({ object, onNavigate, onRefresh, tabTypeOverrid
         {/* Board: this Object's Elements in their Status columns. */}
         {activeTab?.tab_type === 'flow' && (
           <div className="flex-1 overflow-hidden bg-card">
-            <ElementsBoard elements={filteredElements} objects={[object]} domainId={object.domain_id ?? null} canEdit nameObjects={false}
+            <ElementsBoard elements={filteredElements} objects={[object]} canEdit nameObjects={false}
               onRefresh={onRefresh} onOpenElement={(id) => setDetailElementId(id)} />
           </div>
         )}
@@ -624,7 +621,7 @@ export function ObjectDetailView({ object, onNavigate, onRefresh, tabTypeOverrid
             the Resource tab). */}
         {(activeTab?.tab_type === 'workers' || activeTab?.tab_type === 'resource') && (
           <div className="flex min-h-0 flex-1 flex-col overflow-y-auto bg-card">
-            <ObjectMembersPanel objectId={object.id} domainId={object.domain_id} />
+            <ObjectMembersPanel object={object} />
             <div className="min-h-[360px] flex-1 border-t border-border/60">
               <ResourceView
                 scopeOverride={{ objectIds: [object.id] }}

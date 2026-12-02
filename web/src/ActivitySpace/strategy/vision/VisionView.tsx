@@ -45,7 +45,7 @@ export function VisionView({ visionId, onOpenPortfolio, onAddPortfolio }: {
   const role = vision ? roles.get(vision.id) : undefined;
   const canEdit = role === 'owner' || role === 'admin';
   const canWork = canEdit || role === 'member';
-  const { data: explorer } = useObjects(null);
+  const { data: explorer } = useObjects();
   const objects = explorer.objects;
   const byUser = useWorkersByUser();
   const sectionItems = useSectionItems('vision', [

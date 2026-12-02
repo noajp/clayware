@@ -21,9 +21,7 @@ import { useEffect, useState } from 'react';
 // just in the tab that changed it.
 
 // Not exported — every reader goes through usePreference below, so nothing
-// outside this module needs the event name itself (unlike domainsStore.ts's
-// DOMAINS_CHANGED_EVENT, which useSupabase.ts's useDomains also listens for
-// directly). Export it if that changes.
+// outside this module needs the event name itself.
 const PREFERENCES_CHANGED_EVENT = 'clayware:preferences-changed';
 
 function notifyPreferencesChanged() {

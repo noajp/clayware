@@ -2,11 +2,10 @@
 
 import { useSyncExternalStore } from 'react';
 
-// The Workload surface's view state — the zoom, the Domains shown and
-// whether the plan is open — kept outside the chart so it survives a remount,
-// the same module-store shape as the Calendar's. The zoom is kept in
-// localStorage because it is a preference; the Domain choice is kept for the
-// page, scoped to the Space it was made in.
+// The Workload surface's view state — the zoom and whether the plan is open —
+// kept outside the chart so it survives a remount, the same module-store shape
+// as the Calendar's. The zoom is kept in localStorage because it is a
+// preference.
 
 export type WorkloadRange = '2w' | 'month' | 'quarter';
 
@@ -19,7 +18,6 @@ export const WORKLOAD_RANGES: Record<WorkloadRange, { days: number; past: number
 type State = {
   range: WorkloadRange;
   anchor: number;
-  domains: { contextKey: string; ids: string[] | null };
   planOpen: boolean;
 };
 
@@ -40,12 +38,12 @@ const listeners = new Set<() => void>();
 
 function get(): State {
   if (state === null) {
-    state = { range: readRange(), anchor: 0, domains: { contextKey: '', ids: null }, planOpen: false };
+    state = { range: readRange(), anchor: 0, planOpen: false };
   }
   return state;
 }
 
-const SERVER: State = { range: 'month', anchor: 0, domains: { contextKey: '', ids: null }, planOpen: false };
+const SERVER: State = { range: 'month', anchor: 0, planOpen: false };
 
 function set(patch: Partial<State>) {
   state = { ...get(), ...patch };
@@ -73,16 +71,6 @@ export function setWorkloadRange(range: WorkloadRange) {
 
 export function shiftWorkloadAnchor(by: number | null) {
   set({ anchor: by === null ? 0 : get().anchor + by });
-}
-
-/** The Domain filter chosen in this Space; null follows every Domain. */
-export function useWorkloadDomainChoice(contextKey: string): string[] | null {
-  const { domains } = useWorkloadState();
-  return domains.contextKey === contextKey ? domains.ids : null;
-}
-
-export function setWorkloadDomainChoice(contextKey: string, ids: string[] | null) {
-  set({ domains: { contextKey, ids } });
 }
 
 export function useWorkloadPlanOpen(): boolean {

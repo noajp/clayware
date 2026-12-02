@@ -169,7 +169,7 @@ export function QuickAddElementPopup({
   // into the submit payload for the caller to apply post-create.
   const [estimatedHours, setEstimatedHours] = useState<number | null>(null);
   const [templateId, setTemplateId] = useState<string | null>(null);
-  useLabelColors(); // re-render when the Domain colour catalogue hydrates
+  useLabelColors(); // re-render when the colour catalogue hydrates
   // Single-menu open state — opening any pill closes the others (Linear's
   // exclusive popover behaviour). Without this, Radix can keep adjacent
   // dropdowns open at the same time inside the same popup container.

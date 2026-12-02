@@ -1,12 +1,13 @@
 'use client';
 
 import { useQuery } from '@tanstack/react-query';
+import { isNotThereYet } from '@/Function/settings/spaceCatalog';
 import { supabase } from '@/lib/supabase';
 import { handoffBlock, type HandoffBlock } from '@/Function/team/claudeCodeHandoff';
 
-// Whether Claude Code can take an Element: the Space of the development
-// Domain the dispatcher works from (dev_control.domain_id) against the Space
-// of the Element's Object.
+// Whether Claude Code can take an Element: the development Space the
+// dispatcher works from (dev_control) against the Space of the Element's
+// Object.
 
 export interface ClaudeCodeScope {
   block: HandoffBlock | null;
@@ -15,16 +16,25 @@ export interface ClaudeCodeScope {
   loading: boolean;
 }
 
+async function devSpaceId(): Promise<string | null> {
+  const { data, error } = await supabase.from('dev_control').select('activity_space_id').eq('id', 1).maybeSingle();
+  if (!error) return data?.activity_space_id ?? null;
+  if (!isNotThereYet(error)) throw error;
+  // Until the database has the column: the Space of its Domain.
+  const before = await supabase.from('dev_control').select('domain:domains(activity_space_id)').eq('id', 1).maybeSingle();
+  if (before.error) throw before.error;
+  return (before.data as { domain: { activity_space_id: string | null } | null } | null)?.domain?.activity_space_id ?? null;
+}
+
 export function useClaudeCodeScope(objectId: string | null): ClaudeCodeScope {
   const dev = useQuery({
     queryKey: ['dev-control-space'],
     staleTime: 5 * 60_000,
     queryFn: async () => {
-      const { data, error } = await supabase.from('dev_control')
-        .select('domain:domains(activity_space_id, space:activity_spaces(name))').eq('id', 1).maybeSingle();
-      if (error) throw error;
-      const row = data as { domain: { activity_space_id: string; space: { name: string } | null } | null } | null;
-      return { id: row?.domain?.activity_space_id ?? null, name: row?.domain?.space?.name ?? null };
+      const id = await devSpaceId();
+      const space = id ? await supabase.from('activity_spaces').select('name').eq('id', id).maybeSingle() : null;
+      if (space?.error) throw space.error;
+      return { id, name: space?.data?.name ?? null };
     },
   });
   const own = useQuery({
@@ -33,9 +43,9 @@ export function useClaudeCodeScope(objectId: string | null): ClaudeCodeScope {
     staleTime: 60_000,
     queryFn: async () => {
       const { data, error } = await supabase.from('objects')
-        .select('domain:domains!objects_domain_id_fkey(activity_space_id)').eq('id', objectId!).maybeSingle();
+        .select('activity_space_id').eq('id', objectId!).maybeSingle();
       if (error) throw error;
-      return (data as { domain: { activity_space_id: string } | null } | null)?.domain?.activity_space_id ?? null;
+      return data?.activity_space_id ?? null;
     },
   });
   const loading = dev.isPending || (!!objectId && own.isPending);

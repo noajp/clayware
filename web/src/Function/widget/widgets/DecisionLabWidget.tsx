@@ -72,7 +72,7 @@ function DecisionLabSession({ host, query }: { host: WidgetHost; query: ReturnTy
   }
 
   const close = () => setOpenId(null);
-  const navigate = (objectId: string, domainId?: string | null) => { close(); host.onNavigate?.({ objectId, domainId }); };
+  const navigate = (objectId: string) => { close(); host.onNavigate?.({ objectId }); };
 
   return <>
     {query.error && data.readAt && <p role="alert" className="mb-2 text-sm text-[var(--status-danger)]">{t('Could not refresh the plan. This comparison uses the last complete reading.')}</p>}
@@ -97,7 +97,7 @@ function DecisionLabSession({ host, query }: { host: WidgetHost; query: ReturnTy
           objectPath={selectedObject ? [{ id: selectedObject.id, name: selectedObject.name }] : []}
           onBack={close} onNavigateRoot={close}
           onRefresh={() => { void refresh().catch(() => undefined); host.onRefresh?.(); }}
-          onNavigateObject={(id) => navigate(id, data?.objects.find((object) => object.id === id)?.domain_id)}
+          onNavigateObject={navigate}
           onOpenStrategy={(strategyId) => { close(); host.onNavigate?.({ strategyId }); }} /> : <div className="space-y-2 p-4">
             <p className="text-sm">{t('This Element is no longer available.')}</p><Button variant="ghost" size="sm" onClick={close}>{t('Back to comparison')}</Button>
           </div>}

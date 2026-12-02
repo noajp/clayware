@@ -43,7 +43,7 @@ export function InitiativeRiskView({
   busFactor?: InitiativeBusFactor | null;
   loading?: boolean;
   error?: Error | null;
-  onOpenObject?: (objectId: string, domainId: string | null) => void;
+  onOpenObject?: (objectId: string) => void;
 }) {
   const { t } = useI18n();
   return (
@@ -205,7 +205,7 @@ function Findings({
   onOpenObject,
 }: {
   risks: ObjectRisk[];
-  onOpenObject?: (objectId: string, domainId: string | null) => void;
+  onOpenObject?: (objectId: string) => void;
 }) {
   const { t, locale } = useI18n();
   if (risks.length === 0) {
@@ -223,7 +223,7 @@ function Findings({
           key={risk.object.id}
           type="button"
           disabled={!onOpenObject}
-          onClick={() => onOpenObject?.(risk.object.id, risk.object.domainId ?? null)}
+          onClick={() => onOpenObject?.(risk.object.id)}
           className="flex items-center gap-2 px-2 py-1 min-h-8 rounded-md text-left transition-colors hover:bg-muted/40 focus-visible:bg-muted/40 disabled:pointer-events-none"
         >
           <ObjectIcon size={13} className="text-muted-foreground shrink-0" />

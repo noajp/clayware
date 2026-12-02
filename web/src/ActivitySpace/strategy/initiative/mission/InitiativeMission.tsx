@@ -2,7 +2,7 @@
 
 import { useMemo } from 'react';
 import { useInitiativeMission } from '@/hooks/initiativeMissionData';
-import { useDomains, useWorkers } from '@/hooks/useSupabase';
+import { useWorkers } from '@/hooks/useSupabase';
 import { useNowMinute } from '@/Function/shared/useNow';
 import { useInitiativeIntentContext } from '../InitiativeIntent';
 import type { MissionContext } from './MissionPanels';
@@ -24,10 +24,10 @@ export function InitiativeMission({ initiativeId, initiativeName, spaceId, objec
   onDefinitionChange: (id: string | null) => Promise<void>;
   spaceId: string | null;
   /** The Portfolio's Objects with their Elements. */
-  objects: { id: string; name: string; domain_id: string | null; icon?: string | null; color?: string | null; elements?: ElementWithDetails[] }[];
+  objects: { id: string; name: string; icon?: string | null; color?: string | null; elements?: ElementWithDetails[] }[];
   /** Elements or measures were written: the page re-reads its Objects. */
   onChanged: () => void;
-  onOpenObject?: (objectId: string, domainId: string | null) => void;
+  onOpenObject?: (objectId: string) => void;
   /** The board's orientation, from the page's tabs-row toggle. */
   orientation: BoardOrientation;
   /** Objects that came from a Portfolio under this one, by id: the
@@ -36,7 +36,6 @@ export function InitiativeMission({ initiativeId, initiativeName, spaceId, objec
 }) {
   const intent = useInitiativeIntentContext();
   const { data: workers } = useWorkers();
-  const { data: domains } = useDomains();
   // Ticks, so a lease that lapses while the tab is open stops reading as running.
   const now = useNowMinute(true);
   const elements = useMemo<MissionElementRow[]>(() => {
@@ -68,15 +67,14 @@ export function InitiativeMission({ initiativeId, initiativeName, spaceId, objec
     refetch: () => { void mission.refetch(); intent?.refetch(); onChanged(); },
     onOpenElement: (elementId) => {
       const object = objects.find((o) => (o.elements ?? []).some((e) => e.id === elementId));
-      if (object) onOpenObject?.(object.id, object.domain_id);
+      if (object) onOpenObject?.(object.id);
     },
   };
 
   return (
       <MissionExecutionPanel ctx={ctx} details={details} orientation={orientation} via={via}
-        onOpenObject={(id, domainId) => onOpenObject?.(id, domainId ?? objects.find((o) => o.id === id)?.domain_id ?? null)}
-        objects={objects.map((o) => ({ id: o.id, name: o.name, domain_id: o.domain_id, icon: o.icon ?? null, color: o.color ?? null }))}
-        domains={domains.filter((d) => !spaceId || d.activity_space_id === spaceId).map((d) => ({ id: d.id, name: d.name }))}
+        onOpenObject={onOpenObject}
+        objects={objects.map((o) => ({ id: o.id, name: o.name, icon: o.icon ?? null, color: o.color ?? null }))}
         aiWorkers={workers.filter((w) => w.type === 'ai_agent' && w.status !== 'inactive')}
         people={workers.filter((w) => w.type === 'human' && w.status !== 'inactive')}
         ensureRoot={intent?.ensureRoot ?? (() => Promise.reject(new Error('no intent')))} />

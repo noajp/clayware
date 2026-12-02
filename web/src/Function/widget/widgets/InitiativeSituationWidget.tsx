@@ -15,7 +15,7 @@ import type { WidgetHost } from '../types';
  */
 export function InitiativeSituationWidget({ host }: { host: WidgetHost }) {
   const { data: strategies } = useStrategies();
-  const { data: explorer } = useObjects(null);
+  const { data: explorer } = useObjects();
 
   const objectIds = useMemo(
     () => strategies.find((s) => s.id === host.subject.id)?.objectIds ?? [],

@@ -46,7 +46,7 @@ export interface MissionWorker { name?: string | null; type?: Worker['type'] | n
  *  whether a Claude Code Worker holds it and whether a session's lease on
  *  it is live at `now`. `objectId` is the Object the caller reads the
  *  Element under — its home Object, or the Object a Portfolio groups it
- *  in. Shared by the Portfolio's mission and a Domain's chain, so both
+ *  in. Shared by the Portfolio's mission and an Object's board, so both
  *  read an Element the same way. */
 export function missionElementRow(e: ElementWithDetails, objectId: string | null, now: number): MissionElementRow {
   const doer = (e.assignees ?? []).find((a) => a.role !== 'reviewer' && a.worker)?.worker;
@@ -208,7 +208,6 @@ export interface FleetObject {
   key: string;
   objectId: string | null;
   name: string;
-  domainId: string | null;
   /** The Object's own icon and colour, when it has them. */
   icon?: string | null;
   color?: string | null;
@@ -222,7 +221,7 @@ export interface FleetObject {
   costUsd: number;
 }
 
-export interface FleetObjectRow { id: string; name: string; domain_id: string | null; icon?: string | null; color?: string | null }
+export interface FleetObjectRow { id: string; name: string; icon?: string | null; color?: string | null }
 
 const roundCost = (n: number) => Math.round(n * 100) / 100;
 
@@ -343,7 +342,7 @@ export function buildFleet(input: {
 }): FleetObject[] {
   const ctx = fleetCardContext(input);
   return input.objects.map((o) => withTally({
-    key: o.id, objectId: o.id, name: o.name, domainId: o.domain_id, icon: o.icon ?? null, color: o.color ?? null, draft: false,
+    key: o.id, objectId: o.id, name: o.name, icon: o.icon ?? null, color: o.color ?? null, draft: false,
     elements: orderFleetCards(input.elements.filter((e) => e.object_id === o.id).map((e) => fleetCard(ctx, e))),
   }));
 }
@@ -384,10 +383,10 @@ export function draftFleet(
   for (const o of draft.objects) {
     const key = columnOf.get(o.key)!;
     if (!key.startsWith('b:') || out.some((x) => x.key === key)) continue;
-    out.push(withTally({ key, objectId: null, name: o.name, domainId: o.domainId, draft: true, elements: added.get(key) ?? [] }));
+    out.push(withTally({ key, objectId: null, name: o.name, draft: true, elements: added.get(key) ?? [] }));
   }
   if (added.has(UNPLACED)) {
-    out.push(withTally({ key: UNPLACED, objectId: null, name: '', domainId: null, draft: true, elements: added.get(UNPLACED)! }));
+    out.push(withTally({ key: UNPLACED, objectId: null, name: '', draft: true, elements: added.get(UNPLACED)! }));
   }
   return out;
 }
@@ -634,8 +633,6 @@ export interface PlanObject {
   /** One of the Portfolio's Objects; null for a new one. */
   objectId: string | null;
   name: string;
-  /** Where a new Object goes; null when the Planner named no Domain the Space has. */
-  domainId: string | null;
 }
 
 export interface PlanTask {
@@ -667,13 +664,13 @@ const text = (v: unknown, max: number) => (typeof v === 'string' ? v.trim().slic
 
 /** Pure. The Planner's answer as the screen may use it: keys unique, every
  *  reference pointing at something in the draft, measure ids only ones this
- *  Portfolio has, Object ids only its Objects, Domain ids only the Space's,
+ *  Portfolio has, Object ids only its Objects,
  *  a person's id only on a person's task and only one of the Space's people,
  *  dependencies without cycles. Anything else is dropped. */
 export function normalizePlan(
   raw: unknown,
   measureIds: ReadonlySet<string>,
-  known: { objects?: ReadonlyMap<string, string>; domainIds?: ReadonlySet<string>; definitionIds?: ReadonlySet<string>; workerIds?: ReadonlySet<string> } = {},
+  known: { objects?: ReadonlyMap<string, string>; definitionIds?: ReadonlySet<string>; workerIds?: ReadonlySet<string> } = {},
 ): PlanDraft {
   const r = raw && typeof raw === 'object' ? raw as Record<string, unknown> : {};
   const objectives: PlanObjective[] = [];
@@ -699,14 +696,13 @@ export function normalizePlan(
       const first = objects.find((b) => b.objectId === objectId);
       if (first) { objectKey.set(key, first.key); continue; }
       objectKey.set(key, key);
-      objects.push({ key, objectId, name: known.objects!.get(objectId)!, domainId: null });
+      objects.push({ key, objectId, name: known.objects!.get(objectId)! });
       continue;
     }
     const name = text(x.name, 200);
     if (!name) continue;
-    const domainId = typeof x.domainId === 'string' && known.domainIds?.has(x.domainId) ? x.domainId : null;
     objectKey.set(key, key);
-    objects.push({ key, objectId: null, name, domainId });
+    objects.push({ key, objectId: null, name });
   }
   const tasks: PlanTask[] = [];
   const taskKeys = new Set<string>();
@@ -793,7 +789,7 @@ export function moveDraftTask(draft: PlanDraft, taskKey: string, to: { objectId:
     else {
       let key = `x${objects.length + 1}`;
       while (objects.some((o) => o.key === key)) key = `${key}_`;
-      objects = [...objects, { key, objectId: to.objectId, name: to.name ?? '', domainId: null }];
+      objects = [...objects, { key, objectId: to.objectId, name: to.name ?? '' }];
       target = key;
     }
   }

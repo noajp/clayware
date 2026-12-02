@@ -44,7 +44,7 @@ export function EffortFlowWidget({ host, params, setParams }: WidgetProps) {
   // Object and Portfolio buckets are uuids; the names come from the explorer,
   // not from `element.objects`, which the type documents as populated only on
   // the views that need it.
-  const { data: explorer } = useObjects(null);
+  const { data: explorer } = useObjects();
 
   const ctx = useMemo<DimensionContext>(() => {
     const objectNames = new Map(explorer.objects.map((o) => [o.id, o.name]));

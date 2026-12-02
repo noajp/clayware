@@ -13,7 +13,6 @@ import { useElementSize } from '@/Function/office/officeViewParts';
 import { openAttachmentOwner } from '@/Function/shared/attachments/openOwner';
 import { formatAge } from '@/Function/shared/dateUtils';
 import { useActiveSpaceId } from '@/Function/space/activeSpaceStore';
-import { setActiveDomainId } from '@/Function/space/domainsStore';
 import { TRASH_DAYS, indexSpaceFiles, ownerOf, searchAttachments, textSearchCaptionOf, trashDaysLeft, useAttachmentActions, useAttachmentTextStatus, useSpaceAttachments, type AttachmentOwnerKind, type SpaceFile } from '@/hooks/attachmentData';
 import { appDialog } from '@/Function/shared/appDialogStore';
 import { useQuickCreateCard } from '@/Function/shared/QuickCreatePopup';
@@ -28,8 +27,7 @@ import { IslandColumns, MainIsland, type IslandCrumb } from '@/Function/shared/M
 import { DropdownMenu, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/ui/dropdown-menu';
 import { MenuSectionLabel, MenuShell } from '@/Function/shared/menu';
 import { ARTIFACT_DECKS_KEY, createArtifactFolder, ensureArtifactRoot, useNotebooksAndDecks, type ArtifactPlace } from '@/hooks/artifactData';
-import { useSustainmentDomains } from '@/hooks/useSustainmentDomains';
-import { useObjects } from '@/Function/sync/explorerData';
+import { useOwnSpaceExplorer } from '@/hooks/useSpaceExplorer';
 import { useCurrentUserId } from '@/providers/authContext';
 import { ObjectIcon } from '@/Function/shared/conceptIcons';
 import { ItemIcon } from '@/Function/shared/itemIcon/ItemIcon';
@@ -79,13 +77,8 @@ function ArtifactsBrowser({ navigation, onNavigate, onViewChange }: {
   const { data: files, loading: filesLoading } = useSpaceAttachments(spaceId);
   const { data: folders } = useFolders('files');
   const { notebooks, decks, loading: othersLoading } = useNotebooksAndDecks(spaceId);
-  const domains = useSustainmentDomains().data;
-  const allObjects = useObjects().data.objects;
   // This Space's Objects.
-  const objects = useMemo(() => {
-    const mine = new Set(domains.map((d) => d.id));
-    return allObjects.filter((o) => o.domain_id && mine.has(o.domain_id));
-  }, [allObjects, domains]);
+  const objects = useOwnSpaceExplorer().data.objects;
   const workers = useWorkers().data;
   const { openCreate } = useWorkspaceActions();
   const qc = useQueryClient();
@@ -164,9 +157,8 @@ function ArtifactsBrowser({ navigation, onNavigate, onViewChange }: {
 
   // Whose a row is, in Objects across: the Object's mark and name, which
   // opens its own page.
-  const openObjectPage = (id: string, domainId: string | null) => {
-    if (domainId) setActiveDomainId(domainId);
-    onNavigate({ objectId: id, objectDomainId: domainId ?? undefined });
+  const openObjectPage = (id: string) => {
+    onNavigate({ objectId: id });
     onViewChange?.('objects');
   };
   const folderById = useMemo(() => new Map(folders.map((f) => [f.id, f])), [folders]);
@@ -174,7 +166,7 @@ function ArtifactsBrowser({ navigation, onNavigate, onViewChange }: {
     if (!across) return undefined;
     const holder = folderIdOf ? folderById.get(folderIdOf) : undefined;
     const o = objects.find((x) => x.id === (holder?.object_id ?? objectId));
-    return o ? <WhereCell icon={<ItemIcon icon={o.icon} color={o.color} size={12} fallback={<ObjectIcon size={12} />} />} name={o.name} onOpen={() => openObjectPage(o.id, o.domain_id ?? null)} /> : null;
+    return o ? <WhereCell icon={<ItemIcon icon={o.icon} color={o.color} size={12} fallback={<ObjectIcon size={12} />} />} name={o.name} onOpen={() => openObjectPage(o.id)} /> : null;
   };
   const total = shownFolders.length + shownNotebooks.length + shownDecks.length + shownFiles.length;
 
@@ -456,7 +448,7 @@ function FilePane({ file, who, onClose }: { file: SpaceFile; who: string; onClos
               <Button type="button" variant="ghost" size="icon-xs" aria-label={t('Move to')} title={t('Move to')}><FolderInput size={13} /></Button>
             </DropdownMenuTrigger>
             <MenuShell as="dropdown" align="end">
-              <MoveToFolderItems app="files" domainId={file.domain_id} current={file.folder_id} onMove={(id) => { if (id) void moveFileToFolder(file, id).catch((e) => void appDialog.alert(formatError(e))); }} />
+              <MoveToFolderItems app="files" current={file.folder_id} onMove={(id) => { if (id) void moveFileToFolder(file, id).catch((e) => void appDialog.alert(formatError(e))); }} />
             </MenuShell>
           </DropdownMenu>
         )}

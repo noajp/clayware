@@ -40,7 +40,7 @@ import {
   elementsDueInSpan,
   hoursPerDay,
 } from '@/Function/shared/assignmentLoad';
-import { useWorkloadData } from '@/hooks/useWorkloadData';
+import { useWorkloadData, type WorkloadScope } from '@/hooks/useWorkloadData';
 import {
   summarizeWorkload,
   workloadBar,
@@ -87,7 +87,7 @@ const MAX_DISPLAY_HOURS = 16;  // y-axis max (clip overflow)
 
 export interface ResourceViewProps {
   /** Override the scope. When omitted, the view covers the whole Space. */
-  scopeOverride?: { domainIds?: string[]; objectIds?: string[] };
+  scopeOverride?: WorkloadScope;
   /** Hide the title (use when embedded in another shell that owns it).
    *  The zoom, the date controls and the plan stay. */
   hideHeader?: boolean;

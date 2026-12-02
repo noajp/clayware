@@ -158,7 +158,6 @@ export function useMeasureLabels(ids: readonly string[]): Map<string, { title: s
 // `existing: true`, so the caller can say so rather than drop the request.
 interface StartOptions {
   elementId: string;
-  domainId?: string | null;
   triggeredFrom?: 'board' | 'detail' | 'comment';
   workerId?: string | null;
   mode?: AgentRunMode;
@@ -192,7 +191,6 @@ async function startAgentRun(opts: StartOptions, retried = false): Promise<{ run
     .from('agent_runs')
     .insert({
       element_id: opts.elementId,
-      domain_id: opts.domainId ?? null,
       worker_id: opts.workerId ?? null,
       triggered_from: opts.triggeredFrom ?? null,
       triggered_by: userId ?? null,
@@ -228,9 +226,9 @@ export type AgentStartOutcome = 'started' | 'busy' | 'failed';
 
 /** Starts an Element's run from outside its page (a Portfolio's Execute
  *  tab): 'busy' when it already has an open run. */
-export async function startElementRun(elementId: string, domainId?: string | null): Promise<AgentStartOutcome> {
+export async function startElementRun(elementId: string): Promise<AgentStartOutcome> {
   try {
-    const { existing } = await startAgentRun({ elementId, domainId: domainId ?? null, triggeredFrom: 'board' });
+    const { existing } = await startAgentRun({ elementId, triggeredFrom: 'board' });
     return existing ? 'busy' : 'started';
   } catch {
     return 'failed';
@@ -720,7 +718,6 @@ export function useAgentRun(
 
   const start = useCallback(
     async (startOpts?: {
-      domainId?: string | null;
       triggeredFrom?: 'board' | 'detail' | 'comment';
       workerId?: string | null;
       mode?: AgentRunMode;

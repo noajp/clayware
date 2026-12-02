@@ -244,13 +244,11 @@ export function CommandPalette({ returnTo, onNavigate, onViewChange, onOpenItem,
                   // `ELE_MED-001` keeps its own row rather than every row whose
                   // title happens to share a word with it.
                   value={`element-${r.displayId ?? ''} ${r.title}`}
-                  // Opens the Element itself over its Domain's Elements,
-                  // switching to that Domain first; Back returns here.
+                  // Opens the Element itself; Back returns here.
                   onSelect={() => handleItem('domain-elements', {
                     elementId: r.id,
                     elementReturn: returnTo,
                     objectId: r.objectId ?? null,
-                    ...(r.objectId && r.domainId ? { objectDomainId: r.domainId } : {}),
                   })}
                 >
                   <Icon />
@@ -283,7 +281,7 @@ export function CommandPalette({ returnTo, onNavigate, onViewChange, onOpenItem,
                   <CommandItem
                     key={`object-${r.id}`}
                     value={`object-${r.title}`}
-                    onSelect={() => handleItem('objects', r.domainId ? { objectId: r.id, objectDomainId: r.domainId } : { objectId: r.id })}
+                    onSelect={() => handleItem('objects', { objectId: r.id })}
                   >
                     <Icon />
                     <div className="flex-1 min-w-0">

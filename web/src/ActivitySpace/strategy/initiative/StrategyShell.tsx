@@ -68,7 +68,7 @@ import { canEditInitiative } from '@/Function/strategy/initiativeAccess';
 import { useSpaceRole } from '@/Function/space/data';
 import { canEditObject } from '@/ActivitySpace/execution/object/objectAccess';
 import { useMyObjectMemberships } from '@/hooks/useMyMemberships';
-import { useVisibleDomains } from '@/hooks/useVisibleDomains';
+import { useMySpaceIds } from '@/Function/space/mySpaces';
 import { objectInSpace } from '@/Function/space/objectInSpace';
 import {
   useBoard,
@@ -164,7 +164,7 @@ export function StrategyShell({
   /** Jump to an Object's page. Objects can span Domains, so the caller also
    *  gets the Object's domain_id to switch the active Domain context before
    *  navigating. */
-  onOpenObject?: (objectId: string, domainId: string | null) => void;
+  onOpenObject?: (objectId: string) => void;
 }) {
   const { t } = useI18n();
   const { data: strategies, loading, refetch: refetchStrategies } = useStrategies();
@@ -194,27 +194,26 @@ export function StrategyShell({
 }
 
 function useAllObjects(): { objects: ClaywareObjectWithChildren[]; refetch: () => Promise<void> } {
-  const { data: explorer, refetch } = useObjects(null);
+  const { data: explorer, refetch } = useObjects();
 
   const objects = explorer.objects;
 
   return { objects, refetch };
 }
 
-// Group the flat Object list by Domain — shared between the create dialog
-// and the detail view's Object-scope picker.
+// The Objects to choose from — shared between the create dialog and the
+// detail view's Object-scope picker.
 function useObjectPicker(query: string) {
   const spaceId = useActiveSpaceId();
-  const { domains } = useVisibleDomains();
+  const mySpaceIds = useMySpaceIds();
   const { objects: allObjects } = useAllObjects();
 
   // Only this Space's Objects: a Portfolio bundles work from its own Space.
   const filtered = useMemo(() => {
-    const ids = new Set(domains.map((d) => d.id));
     const q = query.trim().toLowerCase();
-    return allObjects.filter((o) => objectInSpace(o, spaceId, ids)
+    return allObjects.filter((o) => objectInSpace(o, spaceId, mySpaceIds)
       && (!q || o.name.toLowerCase().includes(q)));
-  }, [allObjects, domains, spaceId, query]);
+  }, [allObjects, mySpaceIds, spaceId, query]);
 
   return filtered;
 }
@@ -281,7 +280,7 @@ function StrategyDetailView({
   /** Drill into a nested child Portfolio (stays inside StrategyShell). */
   onOpenStrategy: (id: string) => void;
   onSaved: () => void;
-  onOpenObject?: (objectId: string, domainId: string | null) => void;
+  onOpenObject?: (objectId: string) => void;
 }) {
   const { t } = useI18n();
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set(strategy.objectIds));
@@ -405,7 +404,7 @@ function StrategyDetailView({
       elements: initiativeElements,
       onRefresh: onSaved,
       onNavigate: (nav) => {
-        if (nav.objectId) onOpenObject?.(nav.objectId, nav.domainId ?? null);
+        if (nav.objectId) onOpenObject?.(nav.objectId);
       },
     }),
     [strategy.id, initiativeElements, onSaved, onOpenObject],
@@ -991,7 +990,7 @@ function StrategyDetailView({
                     return (
                       <div
                         key={id}
-                        onClick={() => onOpenObject?.(obj.id, obj.domain_id ?? null)}
+                        onClick={() => onOpenObject?.(obj.id)}
                         // min-h locks the row against the Lead avatar's async
                         // image swap (Fallback initial -> loaded photo mounts a
                         // fraction of a px taller and visibly nudged the row).
@@ -999,7 +998,7 @@ function StrategyDetailView({
                       >
                         <ItemIcon icon={obj.icon} color={obj.color} size={16} className="text-muted-foreground" fallback={<ObjectIcon size={16} />} />
                         {onOpenObject
-                          ? <button type="button" onClick={(e) => { e.stopPropagation(); onOpenObject(obj.id, obj.domain_id ?? null); }} className="text-[13px] font-medium text-foreground truncate flex-1 min-w-0 text-left">{obj.name}</button>
+                          ? <button type="button" onClick={(e) => { e.stopPropagation(); onOpenObject(obj.id); }} className="text-[13px] font-medium text-foreground truncate flex-1 min-w-0 text-left">{obj.name}</button>
                           : <span className="text-[13px] font-medium text-foreground truncate flex-1 min-w-0">{obj.name}</span>}
                         {/* The cells already draw read-only when handed no handler;
                             membership decides whether they get one. */}

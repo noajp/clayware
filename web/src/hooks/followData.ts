@@ -15,25 +15,23 @@ import { useActiveSpaceId } from '@/Function/space/activeSpaceStore';
 // Object's), and the list shows the open Space's only: following in one
 // company's Space never surfaces in another's, and comes back on return.
 
-export type FollowKind = 'vision' | 'strategy' | 'domain' | 'object' | 'element';
+export type FollowKind = 'vision' | 'strategy' | 'object' | 'element';
 export interface Followed {
   kind: FollowKind;
   id: string;
   label: string;
   /** The Object it opens in (itself for an Object, its home for an Element;
-   *  null for a Vision, a Portfolio or a Domain). */
+   *  null for a Vision or a Portfolio). */
   objectId: string | null;
-  domainId: string | null;
   status: string | null;
   /** The Space it lives in. */
   spaceId: string | null;
 }
 
 /** Pure. What is followed in the open Space. Before a Space is known,
- *  nothing: never another Space's records for a moment. A followed Domain
- *  stays in the data and is not listed: no screen opens one. */
+ *  nothing: never another Space's records for a moment. */
 export function followsInSpace(follows: readonly Followed[], spaceId: string | null): Followed[] {
-  return spaceId ? follows.filter((f) => f.spaceId === spaceId && f.kind !== 'domain') : [];
+  return spaceId ? follows.filter((f) => f.spaceId === spaceId) : [];
 }
 
 const KEY = (userId: string | null) => ['follows', userId] as const;
@@ -54,35 +52,30 @@ function useAllFollows() {
     enabled: !!userId,
     queryFn: async (): Promise<Followed[]> => {
       const { data: pins, error } = await supabase.from('home_pins').select('entity_type, entity_id, created_at')
-        .in('entity_type', ['vision', 'strategy', 'domain', 'object', 'element']).order('created_at');
+        .in('entity_type', ['vision', 'strategy', 'object', 'element']).order('created_at');
       if (error) throw error;
       // One round trip after the pins, not three in a row: an Element brings
-      // its Object's Domain with it, so the Objects read is only the
+      // its Object's Space with it, so the Objects read is only the
       // followed Objects, and all three run at once.
       const idsOf = (kind: FollowKind) => (pins ?? []).filter((p) => p.entity_type === kind).map((p) => p.entity_id as string);
       const elementIds = idsOf('element');
       const objectIds = idsOf('object');
       const strategyIds = idsOf('strategy');
-      const domainIds = idsOf('domain');
       const visionIds = idsOf('vision');
       const [
         { data: elementRows, error: elementsError },
         { data: objects, error: objectsError },
         { data: strategies, error: strategiesError },
-        { data: domains, error: domainsError },
         { data: visions, error: visionsError },
       ] = await Promise.all([
         elementIds.length
-          ? supabase.from('elements').select('id, title, status, object_id, object:objects!elements_object_id_fkey(domain_id, domain:domains!objects_domain_id_fkey(activity_space_id))').in('id', elementIds)
+          ? supabase.from('elements').select('id, title, status, object_id, object:objects!elements_object_id_fkey(activity_space_id)').in('id', elementIds)
           : Promise.resolve({ data: [], error: null }),
         objectIds.length
-          ? supabase.from('objects').select('id, name, domain_id, domain:domains!objects_domain_id_fkey(activity_space_id)').in('id', objectIds)
+          ? supabase.from('objects').select('id, name, activity_space_id').in('id', objectIds)
           : Promise.resolve({ data: [], error: null }),
         strategyIds.length
           ? supabase.from('strategies').select('id, name, activity_space_id').in('id', strategyIds)
-          : Promise.resolve({ data: [], error: null }),
-        domainIds.length
-          ? supabase.from('domains').select('id, name, activity_space_id').in('id', domainIds)
           : Promise.resolve({ data: [], error: null }),
         visionIds.length
           ? supabase.from('visions').select('id, name, activity_space_id').in('id', visionIds)
@@ -91,36 +84,29 @@ function useAllFollows() {
       if (elementsError) throw elementsError;
       if (objectsError) throw objectsError;
       if (strategiesError) throw strategiesError;
-      if (domainsError) throw domainsError;
       if (visionsError) throw visionsError;
-      const domainById = new Map((domains ?? []).map((d) => [d.id as string, d]));
       const visionById = new Map((visions ?? []).map((v) => [v.id as string, v]));
-      type DomainSpace = { activity_space_id: string | null };
-      type ObjectHome = { domain_id: string | null; domain: DomainSpace | DomainSpace[] | null };
+      type ObjectHome = { activity_space_id: string | null };
       const one = <T,>(v: T | T[] | null | undefined): T | null => (Array.isArray(v) ? v[0] ?? null : v ?? null);
       const elements = (elementRows ?? []) as unknown as Array<{ id: string; title: string; status: string | null; object_id: string | null; object: ObjectHome | ObjectHome[] | null }>;
-      const domainOfElement = (e: (typeof elements)[number]) => one(e.object)?.domain_id ?? null;
-      const spaceOfElement = (e: (typeof elements)[number]) => one(one(e.object)?.domain)?.activity_space_id ?? null;
+      const spaceOfElement = (e: (typeof elements)[number]) => one(e.object)?.activity_space_id ?? null;
       const strategyById = new Map((strategies ?? []).map((st) => [st.id as string, st]));
-      const objectById = new Map(((objects ?? []) as unknown as Array<{ id: string; name: string; domain_id: string | null; domain: DomainSpace | DomainSpace[] | null }>).map((o) => [o.id, o]));
+      const objectById = new Map((objects ?? []).map((o) => [o.id, o]));
       const elementById = new Map(elements.map((e) => [e.id, e]));
       const out: Followed[] = [];
       for (const p of pins ?? []) {
         if (p.entity_type === 'vision') {
           const v = visionById.get(p.entity_id as string);
-          if (v) out.push({ kind: 'vision', id: v.id as string, label: v.name as string, objectId: null, domainId: null, status: null, spaceId: (v.activity_space_id as string | null) ?? null });
-        } else if (p.entity_type === 'domain') {
-          const d = domainById.get(p.entity_id as string);
-          if (d) out.push({ kind: 'domain', id: d.id as string, label: d.name as string, objectId: null, domainId: d.id as string, status: null, spaceId: (d.activity_space_id as string | null) ?? null });
+          if (v) out.push({ kind: 'vision', id: v.id as string, label: v.name as string, objectId: null, status: null, spaceId: (v.activity_space_id as string | null) ?? null });
         } else if (p.entity_type === 'strategy') {
           const st = strategyById.get(p.entity_id as string);
-          if (st) out.push({ kind: 'strategy', id: st.id as string, label: st.name as string, objectId: null, domainId: null, status: null, spaceId: (st.activity_space_id as string | null) ?? null });
+          if (st) out.push({ kind: 'strategy', id: st.id as string, label: st.name as string, objectId: null, status: null, spaceId: (st.activity_space_id as string | null) ?? null });
         } else if (p.entity_type === 'object') {
           const o = objectById.get(p.entity_id as string);
-          if (o) out.push({ kind: 'object', id: o.id, label: o.name, objectId: o.id, domainId: o.domain_id ?? null, status: null, spaceId: one(o.domain)?.activity_space_id ?? null });
+          if (o) out.push({ kind: 'object', id: o.id, label: o.name, objectId: o.id, status: null, spaceId: o.activity_space_id ?? null });
         } else {
           const e = elementById.get(p.entity_id as string);
-          if (e) out.push({ kind: 'element', id: e.id, label: e.title, objectId: e.object_id ?? null, domainId: domainOfElement(e), status: e.status ?? null, spaceId: spaceOfElement(e) });
+          if (e) out.push({ kind: 'element', id: e.id, label: e.title, objectId: e.object_id ?? null, status: e.status ?? null, spaceId: spaceOfElement(e) });
         }
       }
       return out;
