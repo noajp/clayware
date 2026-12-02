@@ -4,7 +4,7 @@ Element: {{display_id}} — {{title}} (id {{element_id}})
 
 You write one simulation's scenario and hand it to the reviewer. You do not build it: building is the builder's Element, after the review passes.
 
-Read first: `vessel/README.md` (the loop's rules and roles: follow them), `vessel/loop.json` (the ids of the loop's Domains, Objects, Workers, Portfolios and Notes), `vessel/catalog.md`, `PRODUCT.md` §9, and `.claude/skills/clayware/SKILL.md` (branches, review, merge, stopping).
+Read first: `vessel/README.md` (the loop's rules and roles: follow them), `vessel/loop.json` (the ids of the loop's Objects, Workers, Portfolios and Notes), `vessel/catalog.md`, `PRODUCT.md` §9, and `.claude/skills/clayware/SKILL.md` (branches, review, merge, stopping).
 
 All work on the board goes through the CLI as `node sdk/cli/clayware.mjs --profile dev <command>` (call it `cw` below; `cw help <command>` shows a command's options). Use `--session $LOOP_HOLDER` on claim, progress and outcome. Today and later days: `node -e "console.log(new Date(Date.now()+N*864e5).toISOString().slice(0,10))"`.
 

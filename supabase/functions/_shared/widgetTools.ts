@@ -13,12 +13,12 @@ const boardSelect = 'id,surface,subject_kind,subject_id,space_id,dismissed_defau
 export const WIDGET_TOOLS = [
   {
     name: 'tableData',
-    description: 'CRUD user-managed Table data and structure under the signed-in user permissions. entity: table/column/row/cell. list is paginated (offset, limit max 100); follow nextOffset until null. get requires id, except cells use rowId+columnId. Columns/rows require tableId for list/create. Cells list requires rowId; create/update sets value, delete clears it. patch uses database snake_case fields: table name/description/domain_id/icon/color/status/order_index; column name/type/options/order_index; row order_index; cell value. Column types text/number/date/select/checkbox. Never fabricate operational data; create only user-requested data. Read existing structure before mutations.',
+    description: 'CRUD user-managed Table data and structure under the signed-in user permissions. entity: table/column/row/cell. list is paginated (offset, limit max 100); follow nextOffset until null. get requires id, except cells use rowId+columnId. Columns/rows require tableId for list/create. Cells list requires rowId; create/update sets value, delete clears it. patch uses database snake_case fields: table name/description/icon/color/status/order_index, and activity_space_id (the Space it is for) on create; column name/type/options/order_index; row order_index; cell value. Column types text/number/date/select/checkbox. Never fabricate operational data; create only user-requested data. Read existing structure before mutations.',
     input_schema: { type: 'object', properties: { action: {type:'string', enum:actions}, entity:{type:'string',enum:['table','column','row','cell']}, id:{type:'string'}, tableId:{type:'string'}, rowId:{type:'string'}, columnId:{type:'string'}, patch:objectSchema, offset:{type:'integer',minimum:0}, limit:{type:'integer',minimum:1,maximum:100} }, required:['action','entity'], additionalProperties:false },
   },
   {
     name: 'widgetBoard',
-    description: 'Read and edit widget boards under the signed-in user permissions. A board belongs to a subject and is the same for everyone who can see that subject; a widget is its own record, placed on a board, visible to whoever can see where it was created. boardKey: home:me or home:<Space UUID> (personal), campaign:<Initiative UUID>, object-overview:<UUID>, object-summary:<UUID>, domain-overview:<UUID>, element-detail:<UUID>. list: boards that have been edited, paginated. get (boardKey): board with placements {id, widget_id, zone, position, size, default_id, widget:{id,kind,params,revision}}; widget null means it was placed from somewhere you cannot see; board null means nobody has edited it and it shows the surface defaults. create (boardKey, kind, zone, optional size and params): a new widget at the end of the zone. update (widgetId): params are merged into the saved ones; zone, size and position move it and need boardKey; a widget you cannot see can be reordered within its zone but not moved to another. delete (boardKey, widgetId): takes it off the board; a widget you cannot see cannot be taken off. Off its last board a widget is deleted, together with anything it holds (a generated app and what people entered into it), for everyone — say so and get a go-ahead from the user before deleting one. Read before writing and change only what was asked.',
+    description: 'Read and edit widget boards under the signed-in user permissions. A board belongs to a subject and is the same for everyone who can see that subject; a widget is its own record, placed on a board, visible to whoever can see where it was created. boardKey: home:me or home:<Space UUID> (personal), campaign:<Initiative UUID>, object-overview:<UUID>, object-summary:<UUID>, element-detail:<UUID>. list: boards that have been edited, paginated. get (boardKey): board with placements {id, widget_id, zone, position, size, default_id, widget:{id,kind,params,revision}}; widget null means it was placed from somewhere you cannot see; board null means nobody has edited it and it shows the surface defaults. create (boardKey, kind, zone, optional size and params): a new widget at the end of the zone. update (widgetId): params are merged into the saved ones; zone, size and position move it and need boardKey; a widget you cannot see can be reordered within its zone but not moved to another. delete (boardKey, widgetId): takes it off the board; a widget you cannot see cannot be taken off. Off its last board a widget is deleted, together with anything it holds (a generated app and what people entered into it), for everyone — say so and get a go-ahead from the user before deleting one. Read before writing and change only what was asked.',
     input_schema: { type:'object',properties:{action:{type:'string',enum:actions},boardKey:{type:'string'},widgetId:{type:'string'},kind:{type:'string'},zone:{type:'string',enum:zones},size:{type:'string',enum:sizes},position:{type:'number'},params:objectSchema,offset:{type:'integer',minimum:0},limit:{type:'integer',minimum:1,maximum:100}},required:['action'],additionalProperties:false },
   },
 ];
@@ -36,13 +36,13 @@ function integer(value: unknown, min: number, max = Number.MAX_SAFE_INTEGER): nu
 }
 export function validateTablePatch(entity: string, raw: unknown, creating: boolean): Record<string, unknown> {
   const patch = record(raw);
-  const fields: Record<string,string[]> = {table:['name','description','domain_id','icon','color','status','order_index'],column:['name','type','options','order_index'],row:['order_index'],cell:['value']};
+  const fields: Record<string,string[]> = {table:['name','description','domain_id','icon','color','status','order_index',...(creating ? ['activity_space_id'] : [])],column:['name','type','options','order_index'],row:['order_index'],cell:['value']};
   if (!Object.hasOwn(fields,entity) || Object.keys(patch).some(k => !fields[entity].includes(k))) throw new Error('Unsupported patch field');
   if (!creating && !Object.keys(patch).length) throw new Error('Empty patch');
   if ((creating && ['table','column'].includes(entity)) || 'name' in patch) {
     if (typeof patch.name !== 'string' || !patch.name.trim() || patch.name.length > 500) throw new Error('Name is required (max 500 characters)');
   }
-  if ('domain_id' in patch && patch.domain_id !== null) uuid(patch.domain_id);
+  for (const key of ['domain_id','activity_space_id']) if (key in patch && patch[key] !== null) uuid(patch[key]);
   for (const key of ['description','icon','color']) if (key in patch && patch[key] !== null && typeof patch[key] !== 'string') throw new Error(`Invalid ${key}`);
   if ('status' in patch && !['active','archived'].includes(String(patch.status))) throw new Error('Invalid table status');
   if ((creating && entity === 'column') || 'type' in patch) if (!columnTypes.includes(String(patch.type))) throw new Error('Invalid column type');
@@ -104,23 +104,25 @@ async function findBoard(db: SupabaseClient, key: unknown) {
   query = target.spaceId ? query.eq('space_id',target.spaceId) : query.is('space_id',null);
   return {target, board: await result(query.maybeSingle()) as Record<string,unknown>|null};
 }
-/** The Tables of a Space: those placed in its Domains, Portfolios or
- *  Artifacts folders (a Table carries no Space column of its own), and the
- *  person's own unplaced Tables — the ones the Table view makes, which RLS
- *  shows to their maker alone, so no other company's rows come with them.
- *  The ids are read as the person, so RLS still decides what is seen. */
-async function spaceTableFilter(db: SupabaseClient, spaceId: string): Promise<string | null> {
+/** The Tables of a Space: those that say so, those placed in its Domains,
+ *  Portfolios or Artifacts folders, and the person's own unplaced Tables —
+ *  the ones the Table view makes, which RLS shows to their maker alone, so no
+ *  other company's rows come with them. The ids are read as the person, so
+ *  RLS still decides what is seen. */
+async function spaceTableFilter(db: SupabaseClient, spaceId: string): Promise<string> {
   const ids = async (relation: string) => {
     const { data, error } = await db.from(relation).select('id').eq('activity_space_id', spaceId);
     if (error) throw error;
     return ((data ?? []) as { id: string }[]).map((r) => r.id);
   };
   const [domains, strategies, folders] = await Promise.all([ids('domains'), ids('strategies'), ids('folders')]);
-  const parts = [['domain_id', domains], ['strategy_id', strategies], ['folder_id', folders]]
+  const placed = [['domain_id', domains], ['strategy_id', strategies], ['folder_id', folders]]
     .filter(([, list]) => list.length).map(([col, list]) => `${col}.in.(${(list as string[]).join(',')})`);
+  // A Table that says another Space is that one's, wherever else it is placed.
+  const parts = [`activity_space_id.eq.${spaceId}`, ...placed.map((p) => `and(activity_space_id.is.null,${p})`)];
   const { data: auth } = await db.auth.getUser();
-  if (auth?.user?.id) parts.push(`and(domain_id.is.null,strategy_id.is.null,folder_id.is.null,created_by.eq.${auth.user.id})`);
-  return parts.length ? parts.join(',') : null;
+  if (auth?.user?.id) parts.push(`and(activity_space_id.is.null,domain_id.is.null,strategy_id.is.null,folder_id.is.null,created_by.eq.${auth.user.id})`);
+  return parts.join(',');
 }
 
 type BoardRow = {id:string;subject_kind:string;subject_id:string;space_id:string|null};
@@ -153,7 +155,7 @@ async function boardsInSpace(db: SupabaseClient, spaceId: string, rows: BoardRow
 /**
  * One Table or widget-board call as the person. `spaceId`, when the entry
  * works inside a Space (spaceScope.ts), bounds the listing of Tables and
- * boards to that Space and makes a new Table one of its Domains' — a person in two
+ * boards to that Space and makes a new Table that Space's — a person in two
  * companies' Spaces may see both, but Clay working in one keeps to it. A
  * Table named by its id is read as RLS allows.
  */
@@ -230,9 +232,7 @@ export async function runWidgetTool(db: SupabaseClient, name: string, input: Rec
   if (action === 'list') {
     let query = db.from(relation).select('*',{count:'exact'});
     if (entity === 'table' && spaceId) {
-      const inSpace = await spaceTableFilter(db, spaceId);
-      if (!inSpace) return {ok:true,data:{items:[],nextOffset:null,total:0}};
-      query = query.or(inSpace);
+      query = query.or(await spaceTableFilter(db, spaceId));
     }
     if (entity === 'column' || entity === 'row') query = query.eq('table_id',uuid(input.tableId));
     if (entity === 'cell') query = query.eq('row_id',uuid(input.rowId));
@@ -257,12 +257,18 @@ export async function runWidgetTool(db: SupabaseClient, name: string, input: Rec
     const patch = validateTablePatch(entity,input.patch ?? {},true);
     if (entity !== 'table') patch.table_id = uuid(input.tableId);
     else {
+      const named = patch.activity_space_id;
       if (spaceId) {
-        // Inside a Space a new Table is one of its Domains': without one
-        // it would belong to no Space and show up nowhere.
-        if (typeof patch.domain_id !== 'string') throw new Error('この Space の Domain を patch.domain_id に指定してください（Table は Domain に置きます）');
-        const {data:domain} = await db.from('domains').select('id').eq('id',patch.domain_id).eq('activity_space_id',spaceId).maybeSingle();
-        if (!domain) throw new Error('patch.domain_id はこの Space の Domain にしてください');
+        // Inside a Space a new Table is the Space's, whatever the call leaves out.
+        if (typeof named === 'string' && named.toLowerCase() !== spaceId) throw new Error('この会話は開いている Space の中で動いています。ほかの Space に Table は作れません。');
+        patch.activity_space_id = spaceId;
+        if (typeof patch.domain_id === 'string') {
+          const {data:domain} = await db.from('domains').select('id').eq('id',patch.domain_id).eq('activity_space_id',spaceId).maybeSingle();
+          if (!domain) throw new Error('patch.domain_id は別の Space のものです');
+        }
+      } else if (typeof named === 'string') {
+        const {data:space} = await db.from('activity_spaces').select('id').eq('id',named).maybeSingle();
+        if (!space) throw new Error('patch.activity_space_id の Space が見つかりません');
       }
       const {data,error} = await db.auth.getUser();
       if (error || !data.user) throw new Error('Not signed in');

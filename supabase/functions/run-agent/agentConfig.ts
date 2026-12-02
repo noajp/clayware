@@ -1,11 +1,12 @@
-// How a run is configured. Pure: index.ts loads the Worker and the Domain,
-// this file decides whether the run may go on and with what model, turn
-// limit and instructions.
+// How a run is configured. Pure: index.ts loads the Worker and the settings of
+// the place the Element is in, this file decides whether the run may go on and
+// with what model, turn limit and instructions.
 //
-// The Domain sets the frame for every Element in it: it can switch agents
-// off, and its instructions apply to whichever agent works there. Within
-// that frame the Worker's own settings win (model, turn limit), and its
-// instructions come after the Domain's.
+// The place sets the frame for every Element in it: it can switch agents off,
+// and its instructions apply to whichever agent works there. It is the
+// Object's Domain row, or for an Object in none its Space's rows read as one
+// (placeConfigOf). Within that frame the Worker's own settings win (model,
+// turn limit), and its instructions come after the place's.
 //
 // A Worker may run on another provider: ai_config.provider names a model
 // integration of its Space and ai_model the model there. Without one the run
@@ -13,7 +14,7 @@
 // provider's model and has no provider set does not run, rather than quietly
 // running on Claude under that name.
 //
-// With no model named on the Worker or the Domain, the Element's weight picks
+// With no model named on the Worker or the place, the Element's weight picks
 // one by cost: light work on the small model, heavy on the large one. A run
 // already under way keeps the Claude model it started on: its thinking is
 // bound to that model, and a changed setting applies from the next run.
@@ -38,7 +39,7 @@ export const MAX_AGENT_TURNS = 200;
 export const DEFAULT_MAX_TOTAL_TURNS = 60;
 
 export interface WorkerConfigRow { name: string | null; ai_config: unknown; ai_model: string | null }
-export interface DomainConfigRow { name: string | null; ai_config: unknown }
+export interface PlaceConfigRow { name: string | null; ai_config: unknown }
 
 export interface ResolvedAgentConfig {
   /** Why the run may not go on; null when it may. */
@@ -56,8 +57,8 @@ export interface ResolvedAgentConfig {
   maxTotalTurns: number;
   /** The Worker's own instructions. */
   instructions: string | null;
-  /** The Domain's instructions, for every agent working in it. */
-  domainInstructions: string | null;
+  /** The place's instructions, for every agent working in it. */
+  placeInstructions: string | null;
   /** The weight that picked the model; null when a setting named it. */
   routedBy: AiWeight | null;
 }
@@ -84,15 +85,27 @@ function claudeNamed(model: string): boolean {
   return /claude|anthropic/i.test(model);
 }
 
-export function resolveAgentConfig(worker: WorkerConfigRow | null, domain: DomainConfigRow | null, weight: unknown = null, startedOn: string | null = null): ResolvedAgentConfig {
+/** Pure. The settings of a Space's rows, in the order given, read as one: each
+ *  setting from the first row that has it. */
+export function placeConfigOf(rows: readonly PlaceConfigRow[]): PlaceConfigRow | null {
+  if (!rows.length) return null;
+  const merged: Record<string, unknown> = {};
+  for (const row of rows) {
+    for (const [key, value] of Object.entries(record(row.ai_config))) {
+      if (value !== null && value !== undefined && merged[key] === undefined) merged[key] = value;
+    }
+  }
+  return { name: null, ai_config: merged };
+}
+
+export function resolveAgentConfig(worker: WorkerConfigRow | null, place: PlaceConfigRow | null, weight: unknown = null, startedOn: string | null = null): ResolvedAgentConfig {
   const w = record(worker?.ai_config);
-  const d = record(domain?.ai_config);
-  const domainLabel = text(domain?.name) ? `「${text(domain?.name)}」` : "";
+  const d = record(place?.ai_config);
   const agentName = text(worker?.name) ?? "Clayware Agent";
   const providerId = text(w.provider);
   const workerModel = text(worker?.ai_model);
   let disabledReason = d.enabled === false
-    ? `この Domain${domainLabel}ではエージェントの実行が無効になっています。Domain の設定（AI エージェント）で有効にすると実行できます。`
+    ? "この Object ではエージェントの実行が無効になっています。"
     : null;
 
   let model: string;
@@ -132,7 +145,7 @@ export function resolveAgentConfig(worker: WorkerConfigRow | null, domain: Domai
     modelLabel,
     maxTotalTurns: turns(w.max_turns) ?? turns(d.max_turns) ?? DEFAULT_MAX_TOTAL_TURNS,
     instructions: text(w.instructions),
-    domainInstructions: text(d.instructions),
+    placeInstructions: text(d.instructions),
     routedBy,
   };
 }

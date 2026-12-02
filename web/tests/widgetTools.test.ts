@@ -122,12 +122,13 @@ describe('tableData inside a Space', () => {
   const DOMAIN = '22222222-2222-4222-8222-222222222222';
   /** A fake client: the Space's domains/strategies/folders, and the tables query it records. */
   function fake(own: Record<string, string[]>) {
-    const calls: { relation: string; or?: string }[] = [];
+    const calls: { relation: string; or?: string; insert?: Record<string, unknown> }[] = [];
     const chain = (relation: string) => {
       const q: Record<string, unknown> = {};
-      const call: { relation: string; or?: string } = { relation };
+      const call: { relation: string; or?: string; insert?: Record<string, unknown> } = { relation };
       calls.push(call);
-      for (const m of ['select', 'order', 'range', 'insert', 'single']) q[m] = () => q;
+      for (const m of ['select', 'order', 'range', 'single']) q[m] = () => q;
+      q.insert = (row: Record<string, unknown>) => { call.insert = row; return q; };
       q.eq = () => q;
       q.or = (f: string) => { call.or = f; return q; };
       q.maybeSingle = () => Promise.resolve({ data: (own.domains ?? []).length ? { id: DOMAIN } : null, error: null });
@@ -139,28 +140,42 @@ describe('tableData inside a Space', () => {
     return { calls, db: { from: chain, auth: { getUser: () => Promise.resolve({ data: { user: { id: 'u' } }, error: null }) } } };
   }
 
-  it('lists only the Tables placed in the Space’s Domains, Portfolios or folders', async () => {
+  it('lists the Tables that say the Space, and those placed in its Portfolios, folders or Domains', async () => {
     const { db, calls } = fake({ domains: [DOMAIN], strategies: ['s1'], folders: [] });
     await runWidgetTool(db as never, 'tableData', { action: 'list', entity: 'table' }, SPACE);
-    expect(calls.find((c) => c.relation === 'tables')?.or).toBe(`domain_id.in.(${DOMAIN}),strategy_id.in.(s1),and(domain_id.is.null,strategy_id.is.null,folder_id.is.null,created_by.eq.u)`);
+    expect(calls.find((c) => c.relation === 'tables')?.or).toBe(
+      `activity_space_id.eq.${SPACE},and(activity_space_id.is.null,domain_id.in.(${DOMAIN})),and(activity_space_id.is.null,strategy_id.in.(s1)),`
+      + 'and(activity_space_id.is.null,domain_id.is.null,strategy_id.is.null,folder_id.is.null,created_by.eq.u)');
   });
 
   it('still lists the person’s own unplaced Tables (the Table view makes them), and is unbounded outside a Space', async () => {
     const empty = fake({});
     await runWidgetTool(empty.db as never, 'tableData', { action: 'list', entity: 'table' }, SPACE);
-    expect(empty.calls.find((c) => c.relation === 'tables')?.or).toBe('and(domain_id.is.null,strategy_id.is.null,folder_id.is.null,created_by.eq.u)');
+    expect(empty.calls.find((c) => c.relation === 'tables')?.or).toBe(
+      `activity_space_id.eq.${SPACE},and(activity_space_id.is.null,domain_id.is.null,strategy_id.is.null,folder_id.is.null,created_by.eq.u)`);
     const outside = fake({ domains: [DOMAIN] });
     await runWidgetTool(outside.db as never, 'tableData', { action: 'list', entity: 'table' });
     expect(outside.calls.find((c) => c.relation === 'tables')?.or).toBeUndefined();
   });
 
-  it('makes a new Table one of the Space’s Domains', async () => {
-    const { db } = fake({ domains: [DOMAIN] });
-    await expect(runWidgetTool(db as never, 'tableData', { action: 'create', entity: 'table', patch: { name: '顧客' } }, SPACE))
-      .rejects.toThrow('patch.domain_id');
+  it('makes a new Table the Space’s, with no Domain named', async () => {
+    const { db, calls } = fake({});
+    await runWidgetTool(db as never, 'tableData', { action: 'create', entity: 'table', patch: { name: '顧客' } }, SPACE);
+    expect(calls.find((c) => c.insert)?.insert).toEqual({ name: '顧客', activity_space_id: SPACE, created_by: 'u' });
+  });
+
+  it('refuses a new Table placed in another Space, by its Domain or by name', async () => {
     const none = fake({});
     await expect(runWidgetTool(none.db as never, 'tableData', { action: 'create', entity: 'table', patch: { name: '顧客', domain_id: DOMAIN } }, SPACE))
-      .rejects.toThrow('この Space の Domain');
+      .rejects.toThrow('別の Space');
+    await expect(runWidgetTool(none.db as never, 'tableData', { action: 'create', entity: 'table', patch: { name: '顧客', activity_space_id: DOMAIN } }, SPACE))
+      .rejects.toThrow('ほかの Space');
+    expect(none.calls.some((c) => c.insert)).toBe(false);
+  });
+
+  it('does not move a Table to another Space by an update', () => {
+    expect(() => validateTablePatch('table', { activity_space_id: SPACE }, false)).toThrow('Unsupported patch field');
+    expect(validateTablePatch('table', { name: 'a', activity_space_id: SPACE }, true)).toMatchObject({ activity_space_id: SPACE });
   });
 });
 
@@ -202,8 +217,8 @@ describe('widgetBoard list inside a Space', () => {
     expect(res.data.items.map((b: { id: string }) => b.id)).toEqual(['b-home', 'b-home-any', 'b-dom', 'b-camp', 'b-obj', 'b-el']);
     expect(res.data.total).toBe(6);
     expect(seen.domains.eq).toContainEqual(['activity_space_id', SPACE]);
-    expect(seen.objects.eq).toContainEqual(['space_domain.activity_space_id', SPACE]);
-    expect(seen.elements.eq).toContainEqual(['space_object.space_domain.activity_space_id', SPACE]);
+    expect(seen.objects.eq).toContainEqual(['activity_space_id', SPACE]);
+    expect(seen.elements.eq).toContainEqual(['space_object.activity_space_id', SPACE]);
   });
 
   it('pages over the kept boards, and is unbounded outside a Space', async () => {

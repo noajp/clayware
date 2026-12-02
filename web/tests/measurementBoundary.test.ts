@@ -131,7 +131,7 @@ const MEMBER = { userId: 'member-1' };
 
 function seedWorld() {
   const userDb = fakeDb({
-    objects: [{ id: 'obj-tc', prefix: 'TC', domain: { activity_space_id: 'space-1' } }],
+    objects: [{ id: 'obj-tc', prefix: 'TC', domain_id: null, activity_space_id: 'space-1' }],
     elements: [{ id: 'el-tc1', object_id: 'obj-tc', display_id: 'ELE_TC-001' }],
     activity_space_members: [
       { activity_space_id: 'space-1', user_id: 'owner-1', role: 'owner' },

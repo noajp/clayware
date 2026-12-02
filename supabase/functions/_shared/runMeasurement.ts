@@ -69,9 +69,8 @@ async function caseSpace(
   const objectId = (el as { object_id?: string } | null)?.object_id;
   if (!objectId) return { spaceId: null };
   const { data: obj } = await db.from("objects")
-    .select("domain:domains!objects_domain_id_fkey(activity_space_id)").eq("id", objectId).maybeSingle();
-  const domain = (obj as { domain?: { activity_space_id?: string | null } | null } | null)?.domain;
-  return { spaceId: domain?.activity_space_id ?? null };
+    .select("activity_space_id").eq("id", objectId).maybeSingle();
+  return { spaceId: (obj as { activity_space_id?: string | null } | null)?.activity_space_id ?? null };
 }
 
 async function isSpaceOwner(db: SupabaseClient, spaceId: string, userId: string | null): Promise<boolean> {

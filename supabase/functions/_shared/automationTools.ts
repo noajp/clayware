@@ -181,9 +181,8 @@ export async function runAutomationTool(db: SupabaseClient, name: string, input:
       if ("error" in schedule) return { ok: false, error: schedule.error };
 
       // Where its work lands: an Object of this Space, as the person sees it.
-      const { data: obj } = await db.from("objects").select("id, domain:domains!objects_domain_id_fkey(activity_space_id)").eq("id", objectId).maybeSingle();
-      const objSpace = (obj as { domain?: { activity_space_id?: string } | null } | null)?.domain?.activity_space_id;
-      if (!obj || objSpace !== spaceId) return { ok: false, error: "objectId はこの Space の Object にしてください" };
+      const { data: obj } = await db.from("objects").select("id, activity_space_id").eq("id", objectId).maybeSingle();
+      if (!obj || (obj as { activity_space_id?: string | null }).activity_space_id !== spaceId) return { ok: false, error: "objectId はこの Space の Object にしてください" };
 
       const definitionId = typeof input.definitionId === "string" && input.definitionId.trim() ? input.definitionId.trim() : null;
       const steps = typeof input.steps === "string" ? input.steps.trim() : "";

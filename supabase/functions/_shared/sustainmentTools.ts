@@ -63,7 +63,7 @@ export const SUSTAINMENT_READ_TOOLS: ToolDef[] = [
     description: "Space の Sustainment（会社ごとに作る業務アプリ。経理・CRM など）を order_index 順に返す。各 Sustainment に、機能（請求・経費など）の id・名前・状態（draft / published）の一覧 functions と、総数 function_count・公開済みの数 published_count を付ける。",
     input_schema: {
       type: "object",
-      properties: { spaceId: { type: "string", description: "Space の UUID（listMyDomains の activity_space_id）" } },
+      properties: { spaceId: { type: "string", description: "Space の UUID（getMe の spaces にある activity_space_id）" } },
       required: ["spaceId"],
       additionalProperties: false,
     },
@@ -88,7 +88,7 @@ export const SUSTAINMENT_WRITE_TOOLS: ToolDef[] = [
     input_schema: {
       type: "object",
       properties: {
-        spaceId: { type: "string", description: "Space の UUID（listMyDomains の activity_space_id）" },
+        spaceId: { type: "string", description: "Space の UUID（getMe の spaces にある activity_space_id）" },
         name: { type: "string", description: "名前（例：経理）" },
         icon: { type: "string", description: "'glyph:<Name>' / 'lucide:<kebab-name>' / 絵文字（省略可）" },
         description: { type: "string", description: "何のためのものか（1〜2 文、省略可）" },

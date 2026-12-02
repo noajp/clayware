@@ -96,7 +96,7 @@ import {
   signInTarget, siteCredentialRowForOrigin, supersedePendingSiteRequests, type SignInTarget, type SitePair,
 } from "../_shared/signIn.ts";
 import { matchPendingCapabilities } from "../_shared/pendingCapability.ts";
-import { resolveAgentConfig, type DomainConfigRow, type WorkerConfigRow } from "./agentConfig.ts";
+import { placeConfigOf, resolveAgentConfig, type PlaceConfigRow, type WorkerConfigRow } from "./agentConfig.ts";
 import { alignVerdictScoring, readVerdict, VERDICT_SCHEMA, VERIFY_SYSTEM, verifyPrompt } from "./verify.ts";
 import { delegationOf, readyDownstream, type AdvanceCandidate } from "./advance.ts";
 import { resolveDefinition, type DefinitionCandidate } from "../_shared/definitionResolution.ts";
@@ -218,7 +218,7 @@ import { credentialAnomalySignals, type CredentialUseFact } from "../_shared/cre
 import { calibrationCandidateSignals, type CalibrationCandidateFact } from "../_shared/verifierCalibration.ts";
 import {
   CHAIN_POLICY, chainClaimMatches, chainDepthFor, chainDenyRefusal, chainFactFor, chainScopeMalformed, deriveChildScope, deriveScopeFromDefinition,
-  loadDerivationIntegrations, parseChainScope, rootChainScope, strategyIdForObject, type ChainScope, type DerivationIntegration,
+  childSpaceOf, loadDerivationIntegrations, parseChainScope, rootChainScope, strategyIdForObject, type ChainScope, type DerivationIntegration, type ObjectHome,
 } from "../_shared/chainScope.ts";
 import { chainClaimOf, mintChainJwt } from "../_shared/delegatedAuth.ts";
 import { constraintDraftSignals, constraintOfferCandidate, constraintOfferText, definitionConstraintBlock, effectiveDefinitionText, strategyConstraintSection, type ActiveConstraintFact } from "../_shared/constraintDrafts.ts";
@@ -913,25 +913,29 @@ async function execute(a: ExecArgs): Promise<void> {
     const { data: w } = await userDb.from("workers").select("name, ai_config, ai_model").eq("id", workerId).maybeSingle();
     worker = (w as WorkerConfigRow | null) ?? null;
   }
-  // The Domain's settings frame every run on its Elements. They are read
-  // from the Element's own Domain (not the run's client-supplied domain_id)
+  // The settings of the Element's place frame every run on it. They are read
+  // from the Element's own Object (not the run's client-supplied domain_id)
   // with the service role, so a switch-off holds whatever the starter's
   // role lets them read.
-  let domain: DomainConfigRow | null = null;
+  let place: PlaceConfigRow | null = null;
   let weight: unknown = null;
   {
     const { data: el } = await admin.from("elements").select("object_id, ai_weight").eq("id", run.element_id).maybeSingle();
     weight = el?.ai_weight ?? null;
     if (el?.object_id) {
-      const { data: obj } = await admin.from("objects").select("domain_id").eq("id", el.object_id).maybeSingle();
+      const { data: obj } = await admin.from("objects").select("domain_id, activity_space_id").eq("id", el.object_id).maybeSingle();
       if (obj?.domain_id) {
         const { data: d } = await admin.from("domains").select("name, ai_config").eq("id", obj.domain_id).maybeSingle();
-        domain = (d as DomainConfigRow | null) ?? null;
+        place = (d as PlaceConfigRow | null) ?? null;
+      } else if (obj?.activity_space_id) {
+        const { data: ds } = await admin.from("domains").select("name, ai_config").eq("activity_space_id", obj.activity_space_id)
+          .order("order_index", { ascending: true, nullsFirst: true }).order("created_at", { ascending: true }).order("id", { ascending: true });
+        place = placeConfigOf((ds ?? []) as PlaceConfigRow[]);
       }
     }
   }
-  const config = resolveAgentConfig(worker, domain, weight, run.transcript?.messages?.length ? run.model : null);
-  const { agentName, model, instructions, domainInstructions } = config;
+  const config = resolveAgentConfig(worker, place, weight, run.transcript?.messages?.length ? run.model : null);
+  const { agentName, model, instructions, placeInstructions } = config;
   // The definition the work follows: the Element's own, else its Portfolio's.
   // A disabled harness in the way is skipped, and the run says so.
   const loadedDefinition = await loadDefinition(userDb, run.element_id);
@@ -3393,7 +3397,7 @@ async function execute(a: ExecArgs): Promise<void> {
   // Another provider gets the plain Messages API: no betas, no cache marks.
   const cache = external ? {} : { cache_control: { type: "ephemeral" as const } };
   const index = external ? "" : catalogIndex(tools);
-  const system = [{ type: "text" as const, text: [systemPrompt({ name: agentName, instructions, domainInstructions }), index].filter(Boolean).join("\n\n"), ...cache }];
+  const system = [{ type: "text" as const, text: [systemPrompt({ name: agentName, instructions, placeInstructions }), index].filter(Boolean).join("\n\n"), ...cache }];
   const toolParams = toolParamsFor(tools, cache, external);
   const serverTools = [...webTools(model), ...(needsToolSearch(tools) ? [TOOL_SEARCH] : [])];
 
@@ -5551,12 +5555,9 @@ async function draft(a: ExecArgs, said: string): Promise<void> {
   }
 }
 
-/** The Space's Objects a binding may choose from (through its Domains). */
+/** The Space's Objects a binding may choose from. */
 async function spaceObjects(admin: SupabaseClient, spaceId: string): Promise<{ id: string; name: string }[]> {
-  const { data: doms } = await admin.from("domains").select("id").eq("activity_space_id", spaceId);
-  const domainIds = ((doms ?? []) as { id: string }[]).map((d) => d.id);
-  if (!domainIds.length) return [];
-  const { data } = await admin.from("objects").select("id, name").in("domain_id", domainIds).is("archived_at", null).order("name");
+  const { data } = await admin.from("objects").select("id, name").eq("activity_space_id", spaceId).is("archived_at", null).order("name");
   return (data ?? []) as { id: string; name: string }[];
 }
 
@@ -6284,8 +6285,8 @@ async function readHeartbeatSignals(userDb: SupabaseClient, spaceId: string): Pr
 
   // ── Work itself waiting for a person's review ──
   const reviewing = await guard(
-    userDb.from("elements").select("id, title, updated_at, objects!inner(domains!inner(activity_space_id))")
-      .eq("status", "review").eq("objects.domains.activity_space_id", spaceId)
+    userDb.from("elements").select("id, title, updated_at, space_object:objects!elements_object_id_fkey!inner(activity_space_id)")
+      .eq("status", "review").eq("space_object.activity_space_id", spaceId)
       .order("updated_at", { ascending: true }).limit(20),
     [],
   );
@@ -7990,7 +7991,7 @@ async function advanceFrom(
   if (downIds.length === 0) return { started: [], skipped: [], startedLines: [], capped: [] };
   const [{ data: inEdges }, { data: els }, { data: assignees }, { data: open }] = await Promise.all([
     userDb.from("element_edges").select("from_element, to_element").in("to_element", downIds).eq("edge_type", "depends_on"),
-    userDb.from("elements").select("id, status, title, description, object_id, objects(domain_id)").in("id", downIds),
+    userDb.from("elements").select("id, status, title, description, object_id, home:objects!elements_object_id_fkey(domain_id, activity_space_id)").in("id", downIds),
     userDb.from("element_assignees").select("element_id, role, workers(type, ai_config)").in("element_id", downIds),
     admin.from("agent_runs").select("element_id").in("element_id", downIds).in("status", OPEN_RUN),
   ]);
@@ -8003,7 +8004,7 @@ async function advanceFrom(
     && r.workers?.type === "ai_agent"
     && !(r.workers.ai_config && typeof r.workers.ai_config === "object" && (r.workers.ai_config as Record<string, unknown>).runner === "claude-code"));
   const busy = new Set(((open ?? []) as { element_id: string }[]).map((r) => r.element_id));
-  type ElementRow = { id: string; status: string | null; title: string; description: string | null; object_id: string | null; objects: { domain_id: string | null } | null };
+  type ElementRow = { id: string; status: string | null; title: string; description: string | null; object_id: string | null; home: ObjectHome | null };
   const rows = (els ?? []) as unknown as ElementRow[];
 
   // The standing record behind the unit-return rule: the Element's
@@ -8066,15 +8067,6 @@ async function advanceFrom(
     const row0 = (last ?? [])[0] as { id: string; chain_scope?: unknown; activity_space_id: string | null; triggered_by: string | null } | undefined;
     if (row0) parent = { id: row0.id, scope: parseChainScope(row0.chain_scope), spaceId: row0.activity_space_id, triggeredBy: row0.triggered_by };
   }
-  const spaceByDomain = new Map<string, string | null>();
-  const spaceFor = async (domainId: string | null): Promise<string | null> => {
-    if (!domainId) return parent?.spaceId ?? null;
-    if (!spaceByDomain.has(domainId)) {
-      const { data: d } = await admin.from("domains").select("activity_space_id").eq("id", domainId).maybeSingle();
-      spaceByDomain.set(domainId, (d as { activity_space_id?: string | null } | null)?.activity_space_id ?? null);
-    }
-    return spaceByDomain.get(domainId) ?? null;
-  };
   const derivationBySpace = new Map<string, DerivationIntegration[]>();
   const derivationFor = async (spaceId: string): Promise<DerivationIntegration[]> => {
     if (!derivationBySpace.has(spaceId)) {
@@ -8088,14 +8080,14 @@ async function advanceFrom(
   const capped: { elementId: string; title: string }[] = [];
   for (const id of ready) {
     const el = rows.find((e) => e.id === id);
-    const domainId = el?.objects?.domain_id ?? null;
+    const domainId = el?.home?.domain_id ?? null;
     // The child's scope, minted here from settled records: capped
     // children are not created (their Element stays ready — the
     // same resting place an expired drive leaves today — and the
     // cap surfaces below say why).
     let scope: ChainScope | null = null;
     let scopedInsertId: string | null = null;
-    const spaceId = await spaceFor(domainId);
+    const spaceId = childSpaceOf(el?.home ?? null, parent?.spaceId ?? null);
     if (spaceId) {
       if (parent && chainDepthFor({ parent: parent.scope, hasParentRun: true }).capped) {
         capped.push({ elementId: id, title: el?.title ?? id });

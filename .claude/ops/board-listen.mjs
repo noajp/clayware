@@ -16,7 +16,7 @@
 // element_comments carries a second board's worth of traffic once another
 // team's is on the same database, and the same naming rule decides what of it
 // is ours: FEEDBACK for a foreign Element's comment that names the agent,
-// COMMENT for anything on the dev Domain's own. See elementScope.mjs.
+// COMMENT for anything on the dev Space's own. See elementScope.mjs.
 //
 // Deliberately dependency-free — it speaks the Phoenix wire protocol over node's
 // built-in WebSocket rather than pulling @supabase/supabase-js into an ops
@@ -39,7 +39,7 @@ import { fileURLToPath } from 'node:url'
 import { createFaultReporter } from './faultReporter.mjs'
 import { AGENT_MENTION, classifyElementComment, isOurElement, resolveElementName } from './elementScope.mjs'
 import { attachLog, claimLease, noteLease } from './singleLease.mjs'
-import { devDomainId } from './devDomain.mjs'
+import { devSpaceId } from './devSpace.mjs'
 
 // Before anything else — before reading a key, before opening a socket. A
 // second listener that got as far as connecting would deliver every board
@@ -59,10 +59,10 @@ if (HOOK) attachLog('board-listen')
 
 const REPO = join(dirname(fileURLToPath(import.meta.url)), '..', '..')
 
-// The dev Domain, read from dev_control at start. Everything the self-build loop
-// cares about hangs off it; anything on another domain is the user's real work
+// The dev Space, read from dev_control at start. Everything the self-build loop
+// cares about hangs off it; anything in another Space is the user's real work
 // and none of our business.
-let DEV_DOMAIN = null
+let DEV_SPACE = null
 
 // Our own comments echo back off the stream. Waking the loop for its own
 // writes is how you build a machine that talks to itself forever.
@@ -127,7 +127,7 @@ async function rest(path) {
   return res.json()
 }
 
-// Which objects belong to the dev Domain, and the last known state of every
+// Which objects belong to the dev Space, and the last known state of every
 // element on it.
 //
 // The state cache is not an optimisation, it is the only way to know what
@@ -158,7 +158,7 @@ function snapshot(row) {
 }
 
 async function refreshObjects() {
-  const objects = await rest(`objects?domain_id=eq.${DEV_DOMAIN}&select=id`)
+  const objects = await rest(`objects?activity_space_id=eq.${DEV_SPACE}&select=id`)
   objectIds.clear()
   for (const o of objects) objectIds.add(o.id)
   foreignObjectIds.clear()
@@ -166,11 +166,11 @@ async function refreshObjects() {
 
 // Objects we have already established are somebody else's.
 //
-// The subscription cannot filter by domain — an element's domain is reached
+// The subscription cannot filter by Space — an element's Space is reached
 // through its object — so every element change in the user's real work arrives
 // here too. Without this, each one misses the objectIds set and triggers a
 // refresh that by definition cannot contain it, so editing twenty tasks in
-// another domain costs twenty pointless round trips and a bulk update costs one
+// another Space costs twenty pointless round trips and a bulk update costs one
 // per row, forever, because the refresh never converges.
 const foreignObjectIds = new Set()
 
@@ -207,7 +207,7 @@ async function seedElements() {
 // that is genuinely gone, or whose row the service role cannot read, should
 // not cost one round trip per comment, forever — but not the same mechanism.
 // Those two clear themselves on every refresh, because re-listing "every
-// Object in the dev Domain" or "every Strategy" is one cheap, bounded query.
+// Object in the dev Space" or "every Strategy" is one cheap, bounded query.
 // There is no equally cheap way to re-derive "every foreign Element anyone
 // has ever commented on", so these two grow instead of resetting: unbounded
 // in principle, but bounded in practice by how many distinct foreign Elements
@@ -254,12 +254,11 @@ function nameOf(elementId) {
 
 // Initiatives, by id: their name, and whether they are the loop's business.
 //
-// `strategies` has no domain column — a Initiative reaches Execution through
-// strategy_objects — so scope is "holds at least one the dev Domain object".
+// A Portfolio reaches Execution through strategy_objects, so scope is "holds at least one Object of the dev Space".
 // Unlike elementState this may be re-read at any time: nothing is diffed
 // against it, it only resolves an id to something a person can read.
 //
-// The scope flags go stale if an Object joins the dev Domain mid-session and is
+// The scope flags go stale if an Object joins the dev Space mid-session and is
 // then attached to a Initiative — that Initiative's chatter stays unreported until
 // a restart. Left alone because orders are unaffected: an order is reported
 // whatever the scope says, so the stale half is the half that only ever costs
@@ -309,7 +308,7 @@ function formatElement(type, rec) {
   }
 
   if (!rec || !objectIds.has(rec.object_id)) {
-    // An Element that just left the dev Domain's scope — re-homed to a foreign
+    // An Element that just left the dev Space's scope — re-homed to a foreign
     // Object's object_id — must not keep answering isOurElement forever off a
     // stale snapshot. Left uncleared, every future comment on it would keep
     // reporting as our own COMMENT regardless of mention: the exact leak
@@ -523,7 +522,7 @@ function connect() {
     const rec = data.record && Object.keys(data.record).length ? data.record : data.old_record
 
     // An object we do not recognise usually means a new one was added to the
-    // domain while we were connected. Only the object set is re-read — the
+    // Space while we were connected. Only the object set is re-read — the
     // element snapshots must survive, or the change we are holding loses the
     // `before` it needs to be diffed against.
     if (data.table === 'elements' && rec?.object_id && !objectIds.has(rec.object_id)) {
@@ -599,7 +598,7 @@ function noteState() {
 // ── Start ────────────────────────────────────────────────────────────────────
 
 try {
-  DEV_DOMAIN = await devDomainId(SUPABASE_URL, SERVICE_KEY)
+  DEV_SPACE = await devSpaceId(SUPABASE_URL, SERVICE_KEY)
   await refreshObjects()
   await seedElements()
   await refreshStrategies()

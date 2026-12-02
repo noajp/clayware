@@ -7,10 +7,10 @@ Clayware を Clayware で開発するための規約。普段のセッション�
 
 ## 前提
 
-- 開発の仕事は、開発 Domain（`dev_control.domain_id`）の Object にある Element として管理する。外部の TODO リストを作らない
+- 開発の仕事は、開発の Space（`dev_control.activity_space_id`）の Object にある Element として管理する。外部の TODO リストを作らない
 - ユーザーの判断が要るものは、Object「Decisions — 判断」に Element として作る
 - アプリ内の AI（`clayware-copilot` / `run-agent` など）はこの開発では使わない。API の費用がかかるため
-- ID（Worker・Domain・Object）はこのファイルに書かず、毎回 DB から引く
+- ID（Worker・Space・Object）はこのファイルに書かず、毎回 DB から引く
 
 ## 流れ
 
@@ -44,13 +44,13 @@ order by (e.phase_id is not null) desc,
 
 ## 器を育てるループ
 
-Sustainment を会社ごとの業務アプリの器に育てる仕事は、人を待たずに回る。シナリオ係が架空の会社の業務を書き（`simulate`）、レビュー係が確かめ（`sim-review`）、組み立て係が器だけで組み立てて（`build`）、組み立てられなかった所を欠け（`vessel`）として起票して直す。係はそれぞれ Worker で、Element は Domain「シミュレーション」「組み立て」「器の改修」の Object に `dispatch` 付きで入り、依存で受け渡され、dispatcher が拾う。規則は [vessel/README.md](../../../vessel/README.md)、id は `vessel/loop.json`、板の読み書きは `node sdk/cli/clayware.mjs --profile dev`。
+Sustainment を会社ごとの業務アプリの器に育てる仕事は、人を待たずに回る。シナリオ係が架空の会社の業務を書き（`simulate`）、レビュー係が確かめ（`sim-review`）、組み立て係が器だけで組み立てて（`build`）、組み立てられなかった所を欠け（`vessel`）として起票して直す。係はそれぞれ Worker で、Element は `vessel/loop.json` の Object に `dispatch` 付きで入り、依存で受け渡され、dispatcher が拾う。規則は [vessel/README.md](../../../vessel/README.md)、id は `vessel/loop.json`、板の読み書きは `node sdk/cli/clayware.mjs --profile dev`。
 
 ## Clayware から渡された仕事（dispatcher）
 
 人が Element を Claude Code に渡すと、その Element に `dispatch` ラベルが付く（Portfolio のページで分解案を承認したとき、Execution の「Hand to Claude Code」）。primary checkout で `cd web && npm run dispatch` を動かしておくと、`.claude/ops/dispatch.mjs` が1分ごとに次の Element を探し、1件ずつ新しい worktree（`.claude/worktrees/agent-<display_id>`）で headless の Claude Code を起動する。
 
-- 開発 Domain（`dev_control.domain_id`）にあり、`dispatch` ラベル付き、`todo` か `in_progress`
+- 開発の Space（`dev_control.activity_space_id`）にあり、`dispatch` ラベル付き、`todo` か `in_progress`
 - 担当に `ai_config.runner = 'claude-code'` の Worker がいる
 - lease を誰も持っていない（期限切れを含む）
 - 同時に動かすのは `dev_control.max_concurrent` 件まで。`paused` の間は起動しない
@@ -88,7 +88,7 @@ Portfolio のコメントで `@Claude` を含むものだけが依頼。それ�
 
 - Element を SQL で作るときは `element_objects` と `element_assignees` を両方書く。`display_id` はトリガが付け直すので、`insert ... returning id` を CTE で受けてその id で関連を張る。display_id で引き直さない
 - 同じ文の CTE やトリガで入れた行は外から見えない。確認の SELECT は別に打つ
-- Domain を SQL で作ったら `domain_members`（owner）も書く。ないとどこにも表示されない
+- Object を SQL で作るときは `activity_space_id` を書く。ないとどこにも表示されない。触る人を `object_members`（owner）に入れる
 - RLS の判定関数を新しく作るときは、API に露出しない `alcon_internal` スキーマに置き、`authenticated` に EXECUTE を grant する。public の既存の判定関数は移さず、EXECUTE も revoke しない（RLS が動かなくなる）
 - 既存のテーブルに触る migration は `to_regclass` で囲む。PR のプレビュー用ブランチは、基になるスキーマのない空の DB に migrations を流すため。本番への適用は、main にマージした後に CI（`deploy-functions.yml` の Apply migrations）が、本番の履歴にまだない migration（`.github/migrations-since` の版以降）を関数より先に当てる。失敗したらファイルを直して main に入れれば、次の回で当たる。新しい migration の版は `.github/migrations-since` 以降にする（それより前の版を足すと PR の CI が止める）。`begin` / `commit`、`concurrently`、`vacuum` を含む migration は CI が断るので、手で（ファイルと同じ名前で）当てると、次の回から飛ばされる。無人のセッションは migration を当てる道具を探さず、PR のレビューと CI を通してマージまで進める。ファイル名は `<14 桁の版>_<小文字の名前>.sql`。手で当てるとき（MCP の `apply_migration`）は名前をファイルの `<名前>` と同じにすると、CI はそれを飛ばす
 
@@ -116,14 +116,14 @@ Portfolio のコメントで `@Claude` を含むものだけが依頼。それ�
 
 着手できる Element がないときに行う（`clayware-scout` エージェントに任せてよい）。仕事を探すのではなく、架空の組織と案件を Clayware で実際に回し、使いにくかった所を次に作るものにする。案件は [PRODUCT.md](../../../PRODUCT.md) の「仕事が回る形」に沿って選ぶ。問い合わせ対応・営業・採用・改善活動のように、ビジネスで毎日起きる仕事を上からと下からの両方で回し、「次に作るもの」の欠けが実際にどう効くかを確かめる。
 
-- Clayware に実データで作る。Domain 1、Phase 数個、Object 4〜6、Element 8〜16、架空の Worker。description に `【架空】` と書く。このデータは消さない
+- Clayware に実データで作る。Portfolio 1、Object 4〜6、Element 8〜16、架空の Worker。description に `【架空】` と書く。このデータは消さない
 - Portfolio の description に「崩れたら困る前提」を書き、途中でそれを崩す。順調な計画からは何も見つからない
 - 1回の流れ：前回直した所をもう一度試す → 1日か1週分進める → 画面を実際に見て数える → 「なぜ〜なのか」の形で問う → 既存のコードを読んでから直し方を考える → Element を作る
 - 問いの基準は製品自身の説明（[CLAUDE.md](../../CLAUDE.md) の概念モデルと [PRODUCT.md](../../../PRODUCT.md)）。説明と実装が食い違う所を探す
 - 作る Element の description は `## 観察`（数字を入れる）/ `## 疑問` / `## 既にあるもの` / `## 仮説`（最小の案を含める）/ `## 受け入れ条件`
 - 直った所を試すときは PR の説明を読まず、元の観察だけで確かめる。結果は `◎ 解消` / `○ 部分的` / `△ 未解消` / `＋ 別の問題` を一行の根拠つきでコメントする
 - 毎回 Portfolio に状況を、終わりにふりかえりを1本書き、次はそのふりかえりが挙げた問題の種類を狙う
-- 続きから始めるときは、description に `【架空】` を含む最新の Domain と、その Portfolio の最後のコメントを読む
+- 続きから始めるときは、description に `【架空】` を含む最新の Portfolio と、その最後のコメントを読む
 
 ## 補助スクリプト（`.claude/ops/`）
 
@@ -131,8 +131,8 @@ Portfolio のコメントで `@Claude` を含むものだけが依頼。それ�
 
 | スクリプト | 役割 |
 |---|---|
-| `board-listen.mjs` | 開発 Domain の変化を realtime で受けてログに書く。通知が欲しいセッションは `tail -n0 -F $TMPDIR/dev-loop-*-board-listen.log` を Monitor で見る。他の worktree が動かしているものを止めない |
-| `stall-check.mjs` | `in_progress` のまま25分コメントがない Element を `STALLED` と出す。`--once` で一度だけ確認 |
+| `board-listen.mjs` | 開発の Space の変化を realtime で受けてログに書く。通知が欲しいセッションは `tail -n0 -F $TMPDIR/dev-loop-*-board-listen.log` を Monitor で見る。他の worktree が動かしているものを止めない |
+| `stall-check.mjs` | AI に割り当てたか、誰かが押さえていて、`in_progress` のまま25分コメントがない Element を `STALLED` と出す。`--once` で一度だけ確認 |
 | `lease.mjs` | Element を作業中として押さえる・コメントする・離す（`elements.claimed_by` / `branch` / `claim_expires_at`）。`whoami` で自分の名前。同じフォルダ名の checkout が2つあるときは `LOOP_HOLDER` で名前を固定する |
 | `loop-report.mjs` | 直近24時間の動きとスクリプトの状態。`--post <file> --author <名前> --initiative <Portfolio 名>` でコメントとして投稿 |
 | `git-sync.mjs` | `npm run sync` の本体。マージ済みのブランチと worktree の掃除 |

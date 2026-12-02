@@ -12,15 +12,14 @@
 
 | メソッド | パス | 内容 | 入力 |
 |---|---|---|---|
-| GET | `/domains` | 参加している Domain | — |
-| GET | `/objects` | Object（アーカイブ済みは除く。説明を含む） | `domainId` |
+| GET | `/objects` | Object（アーカイブ済みは除く。説明を含む） | `spaceId` |
 | GET | `/objects/{id}` | Object の詳細（説明・期間・Lead・結び付いた Portfolio・Element のステータス別件数） | — |
-| GET | `/elements` | Element の一覧（既定 50 件、最大 200） | `domainId` `objectId` `status` `priority` `dueWithinDays` `overdueOnly` `limit` |
+| GET | `/elements` | Element の一覧（既定 50 件、最大 200） | `spaceId` `objectId` `status` `priority` `dueWithinDays` `overdueOnly` `limit` |
 | GET | `/elements/{id}` | Element の詳細（Sub-element・ラベル・担当・直近のコメント） | — |
-| GET | `/search` | タイトル・説明の部分一致 | `query`（必須） `domainId` `limit` |
-| GET | `/progress` | ステータスの内訳・完了率・遅延 | `domainId` か `objectId` |
-| GET | `/activity` | 最近の Element の変更 | `domainId` `objectId` `limit` |
-| GET | `/workers` | 担当にできる Worker | `elementId` `objectId` `domainId` |
+| GET | `/search` | タイトル・説明の部分一致 | `query`（必須） `spaceId` `limit` |
+| GET | `/progress` | ステータスの内訳・完了率・遅延 | `spaceId` か `objectId` |
+| GET | `/activity` | 最近の Element の変更 | `spaceId` `objectId` `limit` |
+| GET | `/workers` | 担当にできる Worker | `elementId` `objectId` `spaceId` |
 | GET | `/initiatives` | 見える Portfolio | `parentId` `status` |
 | GET | `/initiatives/{id}` | Portfolio の意図と、実行する Object | — |
 | GET | `/sustainments` | Space の Sustainment と、その機能の id・名前・状態 | `spaceId`（必須） |
@@ -46,11 +45,10 @@
 | GET | `/elements/{id}/history` | 変更の経緯 | `limit` `offset` |
 | GET | `/dependencies` | Element か Object が待っている相手と、待たれている相手 | `target`（`element / object`）`id`（必須） |
 | POST | `/dependencies` | 一方がもう一方を待つ依存を足す（201） | `target`（`element / object`）`waitingId` `blockerId`（必須） `kind` |
-| POST | `/objects` | Domain に Object を作る（201） | `domainId` `name`（必須） `description` `start_date` `due_date` ほか |
-| POST | `/domains` | Space に Domain を作る（201）。作った人が owner になる | `spaceId` `name`（必須） `description` `private` |
+| POST | `/objects` | Space に Object を作る（201）。Space は `spaceId` か、`initiativeId` の Portfolio の Space | `name`（必須） `spaceId` `initiativeId` `description` `start_date` `due_date` ほか |
 | POST | `/visions` | Space に Vision を作る（201） | `spaceId` `name`（必須） `description` |
 | GET | `/initiatives/{id}/execution` | Portfolio の実行の様子（Object と Element のステータス） | — |
-| POST | `/initiatives` | Portfolio を作る（201）。最上位は `visionId` の Vision に属し、`parentId` なら子になる | `name`（必須） `visionId` `parentId` `spaceId` `description` `domainIds` |
+| POST | `/initiatives` | Portfolio を作る（201）。最上位は `visionId` の Vision に属し、`parentId` なら子になる | `name`（必須） `visionId` `parentId` `spaceId` `description` |
 | PATCH | `/initiatives/{id}` | Portfolio の名前・目的・段階を変える | `name` `description` ほか |
 | POST | `/initiatives/{id}/objects` | Object を Portfolio に結び付ける（その Object の Element が Portfolio の意図を根拠にできる） | `objectId`（必須） |
 | POST | `/initiatives/{id}/intents` | 成功条件・前提・意思決定を足す（201） | `kind` `title`（必須） `note` `targetValue` `unit` `direction` `horizon` |
@@ -64,7 +62,7 @@
 
 Sub-element は、親の Element（`parent_id`）を持つ普通の Element で、親と同じ Object に入る。`/elements/{id}` の `subElements` に並び、それ自体も Element として読み書きできる。
 
-削除、一括変更、Object 間の移動、Object の編集はできない（MCP からはできる）。Object・Domain・Vision・Portfolio を新しく作ることはできる。見える範囲と書ける範囲は、アプリでの本人の権限（RLS）と同じ。担当にできるのは Element と同じ Space の Worker だけ。読み取りのみのトークンは GET だけが通る。着手・報告の4経路の振る舞いは [mcp.md](mcp.md) の「Element を進めるとき」と同じ。
+削除、一括変更、Object 間の移動、Object の編集はできない（MCP からはできる）。Object・Vision・Portfolio を新しく作ることはできる。見える範囲と書ける範囲は、アプリでの本人の権限（RLS）と同じ。担当にできるのは Element と同じ Space の Worker だけ。読み取りのみのトークンは GET だけが通る。着手・報告の4経路の振る舞いは [mcp.md](mcp.md) の「Element を進めるとき」と同じ。
 
 ## 応答
 
