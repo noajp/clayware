@@ -27,11 +27,9 @@ describe('onlyActiveObjects', () => {
 
 describe('canManageObject', () => {
   const mine = {
-    userId: 'me',
     domainRoles: new Map([['d-own', 'owner'], ['d-admin', 'admin'], ['d-member', 'member']]),
     objectRoles: new Map([['o-own', 'owner'], ['o-member', 'member'], ['o-viewer', 'viewer']]),
     spaceRoles: new Map([['s-own', 'owner'], ['s-member', 'member']]),
-    workerIds: new Set(['my-worker']),
   };
   const free = (id: string, over: Record<string, unknown> = {}) => ({ id, domain_id: null, activity_space_id: 's-member', ...over });
 
@@ -49,13 +47,8 @@ describe('canManageObject', () => {
     expect(canManageObject(mine, free('x', { activity_space_id: 's-own' }))).toBe(true);
   });
 
-  it('is its lead and who made it, while they work in it', () => {
-    expect(canManageObject(mine, free('x', { lead_id: 'my-worker' }))).toBe(true);
-    expect(canManageObject(mine, free('x', { user_id: 'me' }))).toBe(true);
-    expect(canManageObject(mine, free('x', { lead_id: 'other', user_id: 'other' }))).toBe(false);
-    expect(canManageObject(mine, free('x', { lead_id: 'my-worker', activity_space_id: 's-left' }))).toBe(false);
-    expect(canManageObject(mine, free('o-member', { lead_id: 'my-worker', activity_space_id: 's-left' }))).toBe(true);
-    expect(canManageObject(mine, free('o-viewer', { user_id: 'me', activity_space_id: 's-left' }))).toBe(false);
+  it('is not its lead, nor who made it', () => {
+    expect(canManageObject(mine, free('x', { lead_id: 'my-worker', user_id: 'me' }))).toBe(false);
   });
 
   it('treats what is still loading as allowed', () => {

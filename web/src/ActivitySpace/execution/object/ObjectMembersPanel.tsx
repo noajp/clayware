@@ -21,7 +21,8 @@ import { useManagesObject } from './ArchivedObjects';
 // migration to introduce the tab type). Lists who is on it. The people who
 // manage it invite (a member of the Space or anyone else; they join when they
 // accept, ADR 0029), say whether a guest works in it or only looks on, and
-// take people off. Anyone takes themselves off.
+// take people off. Anyone takes themselves off. Someone who reaches it through
+// the Domain it is still in is listed, with nothing to change here.
 
 const ROLE_LABEL: Record<string, string> = { owner: 'Owner', admin: 'Admin', member: 'Member', viewer: 'View only' };
 const GUEST_ROLES = { 'Can edit': 'member', 'View only': 'viewer' } as const;
@@ -52,7 +53,7 @@ export function ObjectMembersPanel({ object }: { object: ManagedObject }) {
   };
   const remove = async (person: ObjectPerson) => {
     if (!await appDialog.confirm(person.userId === userId ? t('Leave this Object?') : t('Remove this member from the Object?'))) return;
-    await run(person, () => removeObjectPerson(object, person));
+    await run(person, () => removeObjectPerson(object.id, person.userId));
   };
 
   return (
@@ -87,6 +88,9 @@ export function ObjectMembersPanel({ object }: { object: ManagedObject }) {
             )}
             {people.map((person) => {
               const self = person.userId === userId;
+              const onIt = person.via === 'object';
+              // Someone who only looks on stays changeable after joining the Space.
+              const roleChoice = person.guest || person.role === 'viewer';
               return (
                 <div key={person.userId} className="flex items-center gap-3 rounded-md px-2 py-2 transition-colors hover:bg-muted/40">
                   <WorkerAvatar worker={{ name: person.name ?? t('Member'), avatar_url: person.avatarUrl }} size={32} className="ring-border/70" />
@@ -99,16 +103,16 @@ export function ObjectMembersPanel({ object }: { object: ManagedObject }) {
                       {person.guest ? t('Guest access') : t(ROLE_LABEL[person.role] ?? person.role)}
                     </div>
                   </div>
-                  {person.guest && (manages && !self && (person.role === 'member' || person.role === 'viewer') ? (
+                  {roleChoice && (manages && onIt && !self && (person.role === 'member' || person.role === 'viewer') ? (
                     <SelectControl value={guestRole(person.role)} options={Object.keys(GUEST_ROLES)} disabled={busyId !== null}
                       onChange={(label) => {
                         const role = GUEST_ROLES[label as keyof typeof GUEST_ROLES];
-                        if (role !== person.role) void run(person, () => setObjectPersonRole(object, person, role));
+                        if (role !== person.role) void run(person, () => setObjectPersonRole(object.id, person.userId, role));
                       }} />
                   ) : (
                     <span className="text-[12px] text-muted-foreground">{t(guestRole(person.role))}</span>
                   ))}
-                  {self ? (
+                  {onIt && (self ? (
                     <Button type="button" variant="ghost" size="xs" disabled={busyId !== null} onClick={() => void remove(person)}>
                       {t('Leave Object')}
                     </Button>
@@ -117,7 +121,7 @@ export function ObjectMembersPanel({ object }: { object: ManagedObject }) {
                       title={t('Remove member')} aria-label={t('Remove member')}>
                       <UserMinus size={14} />
                     </Button>
-                  )}
+                  ))}
                 </div>
               );
             })}

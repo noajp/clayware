@@ -46,20 +46,6 @@ export function useMySpaceRoles(userId: string | null) {
   });
 }
 
-/** The viewer's own Workers, whom an Object may name as its lead. */
-export function useMyWorkerIds(userId: string | null) {
-  return useQuery({
-    queryKey: ['my-worker-ids', userId],
-    enabled: !!userId,
-    staleTime: 5 * 60_000,
-    queryFn: async (): Promise<ReadonlySet<string>> => {
-      const { data, error } = await supabase.from('workers').select('id').eq('user_id', userId!);
-      if (error) throw error;
-      return new Set((data ?? []).map((r) => r.id));
-    },
-  });
-}
-
 /** For an Object still in a Domain: the viewer's role in it. */
 export function useMyDomainRoles(userId: string | null) {
   return useQuery({

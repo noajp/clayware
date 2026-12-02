@@ -23,37 +23,29 @@ export interface ManagedObject {
   id: string;
   activity_space_id?: string | null;
   domain_id?: string | null;
-  user_id?: string | null;
-  lead_id?: string | null;
 }
 
 /** What the viewer is, read once. An undefined part is still loading. */
 export interface MyStanding {
-  userId: string;
   objectRoles?: ReadonlyMap<string, string>;
   domainRoles?: ReadonlyMap<string, string>;
   spaceRoles?: ReadonlyMap<string, string>;
-  workerIds?: ReadonlySet<string>;
 }
 
 /**
  * Whether the viewer manages this Object (archives, restores, invites, changes
  * its members' roles) — the same answer as alcon_internal.user_manages_object:
- * its owners and admins, its Space's owners, and its lead and who made it while
- * they work in it; for one still in a Domain, that Domain's owners and admins.
+ * its owners and admins and its Space's owners; for one still in a Domain, that
+ * Domain's owners and admins. Its lead decides approvals, and nothing here.
  * What is still loading counts as allowed, like the other access rules: the
  * write is checked by the database either way.
  */
 export function canManageObject(mine: MyStanding, object: ManagedObject): boolean {
   const manages = (role: string | undefined) => role === 'owner' || role === 'admin';
   if (object.domain_id) return mine.domainRoles === undefined || manages(mine.domainRoles.get(object.domain_id));
-  const { objectRoles, spaceRoles, workerIds } = mine;
-  if (!objectRoles || !spaceRoles || !workerIds) return true;
-  const role = objectRoles.get(object.id);
-  const spaceRole = object.activity_space_id ? spaceRoles.get(object.activity_space_id) : undefined;
-  if (manages(role) || spaceRole === 'owner') return true;
-  const worksInIt = !!spaceRole || (!!role && role !== 'viewer');
-  return worksInIt && (object.user_id === mine.userId || (!!object.lead_id && workerIds.has(object.lead_id)));
+  const { objectRoles, spaceRoles } = mine;
+  if (!objectRoles || !spaceRoles) return true;
+  return manages(objectRoles.get(object.id)) || (!!object.activity_space_id && spaceRoles.get(object.activity_space_id) === 'owner');
 }
 
 /**

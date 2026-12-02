@@ -37,7 +37,6 @@ export {
   deleteObject,
   deleteObjectTab,
   fetchObjectLabels,
-  moveObject,
   renameObjectPrefix,
   reorderObjects,
   reorderObjectTabs,

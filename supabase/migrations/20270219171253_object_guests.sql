@@ -1,5 +1,5 @@
 -- An invitation to an Object is enough to work in it or to look on, and the
--- people who manage an Object are the same wherever it is asked.
+-- who only looks on changes nothing.
 --
 -- 1. An Object has viewers: object_members.role gains 'viewer', for someone
 --    outside its Space (or the private Domain it is in), who reads everything
@@ -16,13 +16,19 @@
 --    (in no Domain) or its Domain's. Its last owner stays one.
 -- 4. get_space_guest_object_members: who reaches an Object of the Space
 --    without being a member of it.
--- 5. An Object in no Domain is managed, beside its owners and admins and its
---    Space's owners, by its lead and by who made it, as long as they work in
---    it. Anyone who works in an Object can set its lead, so making oneself
---    the lead is for who manages it already.
+-- 5. The lead of an Object in no Domain decides its approvals and is told of
+--    its work, as a member of its Space. Its members, archive and deletion
+--    stay with its owners and admins and the Space's owners: anyone who works
+--    in an Object can set its lead.
 -- 6. list_object_workers: the Workers an Object's work can go to. Asking the
 --    Space (list_assignable_workers) also names the guests of its other
 --    Objects and Domains, who do not see this one.
+-- 7. What was written by whoever could read is written by whoever works
+--    there, for an Object's viewers and a Domain's alike: files on an Object,
+--    an Element or a Portfolio, with their words and their bytes; a
+--    Portfolio's runs, comments and boards. user_can_see_strategy, which only
+--    writes ask, answers that for a Portfolio: the members of its Space, and
+--    who works in an Object of it.
 --
 -- Guarded: preview branches replay this on an empty database.
 
@@ -33,6 +39,12 @@ begin
      or to_regclass('public.object_domains') is null or to_regclass('public.activity_space_members') is null
      or to_regclass('public.membership_invitations') is null or to_regclass('public.notifications') is null
      or to_regclass('public.workers') is null or to_regclass('public.profiles') is null
+     or to_regclass('public.attachments') is null or to_regclass('public.attachment_texts') is null
+     or to_regclass('public.agent_runs') is null or to_regclass('public.strategies') is null
+     or to_regclass('public.strategy_objects') is null or to_regclass('public.element_objects') is null
+     or to_regprocedure('public.attachment_version_prunable(uuid)') is null
+     or to_regprocedure('public.user_can_see_artifact_folder(uuid)') is null
+     or to_regprocedure('alcon_internal.object_owners_to_notify(uuid)') is null
      or to_regprocedure('alcon_internal.my_space_ids()') is null
      or to_regprocedure('alcon_internal.user_manages_scope_as(uuid, text, uuid)') is null
      or to_regprocedure('alcon_internal.user_can_list_worker(uuid)') is null
@@ -404,52 +416,171 @@ begin
   execute 'revoke all on function public.list_object_workers(uuid) from public, anon';
   execute 'grant execute on function public.list_object_workers(uuid) to authenticated, service_role';
 
-  -- 5.
+  -- 5. Every branch but the lead's as it was.
   execute $sql$
-    create or replace function alcon_internal.user_manages_scope_as(p_user uuid, p_scope text, p_scope_id uuid)
-    returns boolean language sql stable security definer set search_path = '' as $f$
-      select p_user is not null and p_scope_id is not null and case p_scope
-        when 'space' then exists (
-          select 1 from public.activity_space_members m
-           where m.activity_space_id = p_scope_id and m.user_id = p_user and m.role = 'owner')
-        when 'domain' then exists (
-          select 1 from public.domain_members dm
-           where dm.domain_id = p_scope_id and dm.user_id = p_user and dm.role in ('owner', 'admin'))
-        when 'object' then exists (
-          select 1 from public.objects o
-            join public.domain_members dm on dm.domain_id = o.domain_id
-           where o.id = p_scope_id and dm.user_id = p_user and dm.role in ('owner', 'admin'))
-          or exists (
-          select 1 from public.objects o
-           where o.id = p_scope_id and o.domain_id is null
-             and (exists (select 1 from public.object_members om
-                           where om.object_id = o.id and om.user_id = p_user and om.role in ('owner', 'admin'))
-                  or exists (select 1 from public.activity_space_members m
-                              where m.activity_space_id = o.activity_space_id and m.user_id = p_user and m.role = 'owner')
-                  or ((o.user_id = p_user
-                       or exists (select 1 from public.workers w where w.id = o.lead_id and w.user_id = p_user))
-                      and alcon_internal.user_can_see_object_as(o.id, p_user))))
-        else false
-      end
+    create or replace function public.user_can_manage_approval(p_element uuid)
+    returns boolean language sql stable security definer set search_path = public as $f$
+    with home as (
+      select e.object_id from public.elements e where e.id = p_element and e.object_id is not null
+      union
+      select eo.object_id from public.element_objects eo join public.elements e on e.id = eo.element_id
+       where e.id = p_element and e.object_id is null and e.owner_id is null
+    ),
+    domains as (
+      select o.domain_id from home h join public.objects o on o.id = h.object_id where o.domain_id is not null
+      union
+      select od.domain_id from home h join public.object_domains od on od.object_id = h.object_id
+    ),
+    -- In no Domain: the Object's own managers, and its lead.
+    free as (
+      select o.id as object_id, o.lead_id, o.activity_space_id
+        from home h join public.objects o on o.id = h.object_id where o.domain_id is null
+    )
+    select auth.uid() is not null and public.user_can_see_element(p_element) and case
+      when exists (select 1 from free f where alcon_internal.user_manages_scope_as(auth.uid(), 'object', f.object_id))
+        then true
+      when exists (select 1 from free f
+                     join public.workers w on w.id = f.lead_id and w.user_id = auth.uid()
+                     join public.activity_space_members m on m.activity_space_id = f.activity_space_id and m.user_id = auth.uid())
+        then true
+      when exists (select 1 from domains)
+        then exists (select 1 from domains d where public.user_has_domain_role(d.domain_id, array['owner', 'admin']))
+      when exists (select 1 from home)
+        then exists (select 1 from home h join public.objects o on o.id = h.object_id where o.user_id = auth.uid())
+      else exists (select 1 from public.elements e where e.id = p_element and e.owner_id = auth.uid())
+    end;
+    $f$
+  $sql$;
+  execute $sql$
+    create or replace function alcon_internal.object_owners_to_notify(p_object uuid)
+    returns setof uuid language sql stable security definer set search_path = '' as $f$
+      with o as (
+        select id, domain_id, lead_id, activity_space_id from public.objects where id = p_object
+      ), own as (
+        select om.user_id from o join public.object_members om on om.object_id = o.id
+         where o.domain_id is null and om.role in ('owner', 'admin')
+        union
+        select w.user_id from o join public.workers w on w.id = o.lead_id
+          join public.activity_space_members m on m.activity_space_id = o.activity_space_id and m.user_id = w.user_id
+         where o.domain_id is null
+      )
+      select d.user_id from o join public.domains d on d.id = o.domain_id where d.user_id is not null
+      union
+      select user_id from own
+      union
+      select m.user_id from o join public.activity_space_members m on m.activity_space_id = o.activity_space_id
+       where o.domain_id is null and m.role = 'owner' and not exists (select 1 from own)
     $f$
   $sql$;
 
+  -- 7.
   execute $sql$
-    create or replace function alcon_internal.objects_lead_guard()
-    returns trigger language plpgsql security definer set search_path = '' as $f$
-    begin
-      if new.domain_id is null and auth.uid() is not null
-         and new.lead_id is distinct from old.lead_id
-         and exists (select 1 from public.workers w where w.id = new.lead_id and w.user_id = auth.uid())
-         and not alcon_internal.user_manages_scope_as(auth.uid(), 'object', old.id) then
-        raise exception 'Only people who manage this Object can make themselves its lead' using errcode = '42501';
-      end if;
-      return new;
-    end
+    create or replace function public.user_can_see_strategy(_strategy_id uuid)
+    returns boolean language sql stable security definer set search_path = public as $f$
+      select
+        exists (select 1 from public.strategies s
+                 where s.id = _strategy_id
+                   and (s.created_by = auth.uid()
+                        or (s.activity_space_id is not null
+                            and public.is_activity_space_member(s.activity_space_id))))
+        or exists (select 1 from public.strategy_objects so
+                    where so.strategy_id = _strategy_id
+                      and public.user_can_see_object(so.object_id));
     $f$
   $sql$;
-  execute 'revoke all on function alcon_internal.objects_lead_guard() from public';
-  execute 'drop trigger if exists objects_lead_guard on public.objects';
-  execute 'create trigger objects_lead_guard before update of lead_id on public.objects
-    for each row execute function alcon_internal.objects_lead_guard()';
+  -- Whether a file's holder is one the caller works in. A folder is read and
+  -- changed by the same people (folders_visible).
+  execute $sql$
+    create or replace function alcon_internal.user_works_on_file_of(p_element uuid, p_object uuid, p_strategy uuid, p_folder uuid)
+    returns boolean language sql stable security definer set search_path = '' as $f$
+      select auth.uid() is not null and (
+        (p_element is not null and public.user_can_see_element(p_element))
+        or (p_object is not null and public.user_can_see_object(p_object))
+        or (p_strategy is not null and public.user_can_see_strategy(p_strategy))
+        or (p_folder is not null and public.user_can_see_artifact_folder(p_folder)))
+    $f$
+  $sql$;
+  execute $sql$
+    create or replace function alcon_internal.user_works_on_file(p_attachment uuid)
+    returns boolean language sql stable security definer set search_path = '' as $f$
+      select exists (select 1 from public.attachments a
+                      where a.id = p_attachment
+                        and alcon_internal.user_works_on_file_of(a.element_id, a.object_id, a.strategy_id, a.folder_id))
+    $f$
+  $sql$;
+  -- The holder in a stored file's path ("<kind>/<id>/…"), as text.
+  execute $sql$
+    create or replace function alcon_internal.user_works_on_file_at(p_kind text, p_owner text)
+    returns boolean language sql stable security definer set search_path = '' as $f$
+      select auth.uid() is not null and coalesce(case p_kind
+        when 'element' then exists (select 1 from public.elements x where x.id::text = p_owner and public.user_can_see_element(x.id))
+        when 'object' then exists (select 1 from public.objects x where x.id::text = p_owner and public.user_can_see_object(x.id))
+        when 'strategy' then exists (select 1 from public.strategies x where x.id::text = p_owner and public.user_can_see_strategy(x.id))
+        else true
+      end, false)
+    $f$
+  $sql$;
+  execute 'revoke all on function alcon_internal.user_works_on_file_of(uuid, uuid, uuid, uuid) from public, anon';
+  execute 'revoke all on function alcon_internal.user_works_on_file(uuid) from public, anon';
+  execute 'revoke all on function alcon_internal.user_works_on_file_at(text, text) from public, anon';
+  execute 'grant execute on function alcon_internal.user_works_on_file_of(uuid, uuid, uuid, uuid) to authenticated, service_role';
+  execute 'grant execute on function alcon_internal.user_works_on_file(uuid) to authenticated, service_role';
+  execute 'grant execute on function alcon_internal.user_works_on_file_at(text, text) to authenticated, service_role';
+
+  execute 'drop policy if exists attachments_insert on public.attachments';
+  execute 'create policy attachments_insert on public.attachments for insert to authenticated
+    with check (uploaded_by = (select auth.uid())
+                and alcon_internal.user_works_on_file_of(element_id, object_id, strategy_id, folder_id))';
+  execute 'drop policy if exists attachments_update on public.attachments';
+  execute 'create policy attachments_update on public.attachments for update to authenticated
+    using (alcon_internal.user_works_on_file_of(element_id, object_id, strategy_id, folder_id))
+    with check (alcon_internal.user_works_on_file_of(element_id, object_id, strategy_id, folder_id)
+                and (deleted_by is null or deleted_by = (select auth.uid())))';
+  execute 'drop policy if exists attachments_delete on public.attachments';
+  execute $p$create policy attachments_delete on public.attachments for delete to authenticated
+    using (alcon_internal.user_works_on_file_of(element_id, object_id, strategy_id, folder_id)
+           and (deleted_at < now() - interval '30 days' or public.attachment_version_prunable(id)))$p$;
+
+  execute 'drop policy if exists "attachment texts visible" on public.attachment_texts';
+  execute 'drop policy if exists attachment_texts_select on public.attachment_texts';
+  execute 'create policy attachment_texts_select on public.attachment_texts for select to authenticated
+    using (exists (select 1 from public.attachments a where a.id = attachment_texts.attachment_id))';
+  execute 'drop policy if exists attachment_texts_insert on public.attachment_texts';
+  execute 'create policy attachment_texts_insert on public.attachment_texts for insert to authenticated
+    with check (alcon_internal.user_works_on_file(attachment_id))';
+  execute 'drop policy if exists attachment_texts_update on public.attachment_texts';
+  execute 'create policy attachment_texts_update on public.attachment_texts for update to authenticated
+    using (alcon_internal.user_works_on_file(attachment_id)) with check (alcon_internal.user_works_on_file(attachment_id))';
+  execute 'drop policy if exists attachment_texts_delete on public.attachment_texts';
+  execute 'create policy attachment_texts_delete on public.attachment_texts for delete to authenticated
+    using (alcon_internal.user_works_on_file(attachment_id))';
+
+  if to_regclass('storage.objects') is not null then
+    execute 'drop policy if exists "attachments storage insert" on storage.objects';
+    execute $p$create policy "attachments storage insert" on storage.objects for insert to authenticated
+      with check (bucket_id = 'element-files' and owner = (select auth.uid())
+        and public.attachment_owner_visible((storage.foldername(name))[1], (storage.foldername(name))[2])
+        and alcon_internal.user_works_on_file_at((storage.foldername(name))[1], (storage.foldername(name))[2]))$p$;
+    execute 'drop policy if exists "attachments storage delete" on storage.objects';
+    execute $p$create policy "attachments storage delete" on storage.objects for delete to authenticated
+      using (bucket_id = 'element-files' and (owner = (select auth.uid())
+        or exists (select 1 from public.attachments a where a.path = objects.name
+          and alcon_internal.user_works_on_file_of(a.element_id, a.object_id, a.strategy_id, a.folder_id)
+          and (a.deleted_at < now() - interval '30 days' or public.attachment_version_prunable(a.id)))))$p$;
+  end if;
+
+  -- A Portfolio's run: whoever works on it. The rest as it was.
+  execute 'drop policy if exists agent_runs_insert on public.agent_runs';
+  execute $p$create policy agent_runs_insert on public.agent_runs for insert
+    with check (triggered_by = (select auth.uid()) and (
+      (element_id is not null and public.user_can_see_element(element_id)
+        and (worker_id is null or public.worker_assignable(worker_id, element_id)))
+      or (element_id is null and strategy_id is not null and worker_id is null
+        and public.user_can_see_strategy(strategy_id))
+      or (element_id is null and strategy_id is null and ai_session_id is not null and worker_id is null
+        and exists (select 1 from public.ai_sessions s where s.id = agent_runs.ai_session_id and s.user_id = (select auth.uid())))
+      or (element_id is null and strategy_id is null and ai_session_id is null and integration_draft_id is not null and worker_id is null
+        and exists (select 1 from public.integration_drafts d where d.id = agent_runs.integration_draft_id and d.created_by = (select auth.uid())))
+      or (element_id is null and strategy_id is null and ai_session_id is null and integration_draft_id is null and promotion_draft_id is not null and worker_id is null
+        and exists (select 1 from public.promotion_drafts d where d.id = agent_runs.promotion_draft_id and d.created_by = (select auth.uid())))))$p$;
 end $mig$;

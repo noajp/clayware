@@ -62,7 +62,7 @@ do $$
 declare
   v_invite uuid;
 begin
-  perform t.equal(pg_temp.who_can(format('select public.invite_member(''object'', %L, %L, ''viewer'')', t.id('f_open'), t.id('other_member'))), 'lead object_owner space_owner', 'who invites a viewer');
+  perform t.equal(pg_temp.who_can(format('select public.invite_member(''object'', %L, %L, ''viewer'')', t.id('f_open'), t.id('other_member'))), 'object_owner space_owner', 'who invites a viewer');
   perform t.equal(t.try('object_owner', format('select public.invite_member(''object'', %L, %L, ''viewer'')', t.id('f_open'), t.id('domain_member'))), 'error 22023', 'not a member of the Space');
   perform t.equal(t.try('space_owner', format('select public.invite_member(''space'', %L, %L, ''viewer'')', t.id('s1'), t.id('other_member'))), 'error 22023', 'nor to the Space');
   perform t.equal(t.try('object_owner', format('select public.invite_member(''object'', %L, %L, ''admin'')', t.id('f_open'), t.id('other_member'))), 'error 22023', 'nor as anything else');
@@ -79,7 +79,7 @@ begin
 end $$;
 
 -- The role is changed by who manages it; ownership by an owner.
-select t.equal(pg_temp.who_can(pg_temp.set_role('f_open', 'guest_object', 'viewer')), 'lead object_owner space_owner', 'who makes a guest a viewer');
+select t.equal(pg_temp.who_can(pg_temp.set_role('f_open', 'guest_object', 'viewer')), 'object_owner space_owner', 'who makes a guest a viewer');
 select t.equal(t.try('object_owner', pg_temp.set_role('f_open', 'outsider', 'member'), pg_temp.role_of('f_open', 'outsider')), 'member', 'who lets a viewer work in it');
 select t.equal(pg_temp.who_can(pg_temp.set_role('f_open', 'space_member', 'owner')), 'object_owner space_owner', 'who makes an owner');
 select t.equal(t.try('object_owner', pg_temp.set_role('f_open', 'space_member', 'viewer')), 'error 22023', 'no one of the Space is made a viewer');
@@ -91,7 +91,7 @@ select t.equal(pg_temp.who_can(pg_temp.set_role('o_open', 'guest_object', 'viewe
 select t.equal(pg_temp.who_can(pg_temp.set_role('o_open', 'guest_object', 'owner')), 'domain_owner', 'ownership there: its owners');
 
 -- Removed by the same people, and each leaves on their own.
-select t.equal(pg_temp.who_can(format('delete from public.object_members where object_id = %L and user_id = %L', t.id('f_open'), t.id('outsider'))), 'lead object_owner outsider space_owner', 'who takes a viewer off it');
+select t.equal(pg_temp.who_can(format('delete from public.object_members where object_id = %L and user_id = %L', t.id('f_open'), t.id('outsider'))), 'object_owner outsider space_owner', 'who takes a viewer off it');
 select t.equal(t.try('outsider', format('delete from public.object_members where object_id = %L and user_id = %L', t.id('f_open'), t.id('outsider')),
                      format('select alcon_internal.user_can_read_object_as(%L, %L)::text', t.id('f_open'), t.id('outsider'))), 'false', 'and then it is closed to them');
 select t.equal(t.try('object_owner', format('delete from public.object_members where object_id = %L and user_id = %L', t.id('f_open'), t.id('object_owner'))), 'error 23514', 'the last owner does not leave');
@@ -102,31 +102,28 @@ select t.equal(t.ask('space_member', format('select string_agg(t.n(user_id) || '
 select t.equal(t.ask('guest_object', format('select count(*)::text from public.get_space_guest_object_members(%L)', t.id('s1'))), '0', 'not to a guest');
 select t.equal(t.ask('anon', format('select count(*)::text from public.get_space_guest_object_members(%L)', t.id('s1'))), 'error 42501', 'nor signed out');
 
--- Managed by its lead and who made it, while they work in it.
-select t.equal(pg_temp.who(format('select alcon_internal.user_manages_object(%L)::text', t.id('f_open'))), 'lead object_owner space_owner', 'its owner, its lead, the Space''s owner');
-select t.equal(pg_temp.who(format('select alcon_internal.user_manages_object(%L)::text', t.id('f_made'))), 'space_member space_owner', 'who made it');
-select t.equal(pg_temp.who_can(format('select public.archive_object(%L)', t.id('f_made'))), 'space_member space_owner', 'who archives it');
+-- Managed by its owners and admins and the Space's owners: not by its lead,
+-- nor by who made it once they are not its owner.
+select t.equal(pg_temp.who(format('select alcon_internal.user_manages_object(%L)::text', t.id('f_open'))), 'object_owner space_owner', 'who manages it');
+select t.equal(pg_temp.who(format('select alcon_internal.user_manages_object(%L)::text', t.id('f_made'))), 'space_owner', 'who made it does not');
+select t.equal(pg_temp.who_can(format('select public.archive_object(%L)', t.id('f_open'))), 'object_owner space_owner', 'who archives it');
+select t.equal(t.try('lead', format('delete from public.objects where id = %L', t.id('f_open'))), '0', 'its lead does not delete it');
+-- Its lead decides its approvals and is told, as a member of the Space.
+insert into public.elements (id, title, object_id, status, is_approval) values (t.id('fe_approval'), 'Free approval', t.id('f_open'), 'todo', true);
 do $$
 declare
-  -- As the writer: their Worker is looked up by the server, who may read it.
-  v_mine text := 'update public.objects set lead_id = %L where id = %L';
-  v_worker uuid;
-  v_who text;
+  v_told text := format('select string_agg(t.n(u), '' '' order by t.n(u)) from alcon_internal.object_owners_to_notify(%L) u', t.id('f_open'));
 begin
-  delete from public.activity_space_members where activity_space_id = t.id('s1') and user_id in (t.id('lead'), t.id('space_member'));
-  perform t.equal(pg_temp.who(format('select alcon_internal.user_manages_object(%L)::text', t.id('f_open'))), 'object_owner space_owner', 'not a lead who left the Space');
-  perform t.equal(pg_temp.who(format('select alcon_internal.user_manages_object(%L)::text', t.id('f_made'))), 'space_owner', 'nor who made it and left');
-  insert into public.activity_space_members (activity_space_id, user_id, role) values (t.id('s1'), t.id('lead'), 'member'), (t.id('s1'), t.id('space_member'), 'member');
-  -- Making oneself the lead is for who manages it.
-  foreach v_who in array array['space_member', 'guest_object', 'object_owner'] loop
-    select id into v_worker from public.workers where user_id = t.id(v_who) and object_id is null limit 1;
-    perform t.equal(t.try(v_who, format(v_mine, v_worker, t.id('f_open'))), case v_who when 'object_owner' then '1' else 'error 42501' end, v_who || ' makes itself the lead');
-  end loop;
-  select id into v_worker from public.workers where user_id = t.id('both_spaces') and object_id is null limit 1;
-  perform t.equal(t.try('space_member', format(v_mine, v_worker, t.id('f_open'))), '1', 'a member names someone else');
-  select id into v_worker from public.workers where user_id = t.id('guest_object') and object_id is null limit 1;
-  perform t.equal(t.try('guest_object', format(v_mine, v_worker, t.id('o_open'))), '1', 'in a Domain, as before');
+  perform t.equal(pg_temp.who(format('select public.user_can_manage_approval(%L)::text', t.id('fe_approval'))), 'lead object_owner space_owner', 'who manages its approvals');
+  perform t.equal(t.ask('server', v_told), 'lead object_owner', 'who is told');
+  delete from public.activity_space_members where activity_space_id = t.id('s1') and user_id = t.id('lead');
+  insert into public.object_members (object_id, user_id, role) values (t.id('f_open'), t.id('lead'), 'member');
+  perform t.equal(pg_temp.who(format('select public.user_can_manage_approval(%L)::text', t.id('fe_approval'))), 'object_owner space_owner', 'not a lead who is a guest');
+  perform t.equal(t.ask('server', v_told), 'object_owner', 'nor is one told');
+  delete from public.object_members where object_id = t.id('f_open') and user_id = t.id('lead');
+  insert into public.activity_space_members (activity_space_id, user_id, role) values (t.id('s1'), t.id('lead'), 'member');
 end $$;
+select t.equal(pg_temp.who(format('select public.user_can_manage_approval(%L)::text', t.id('e_approval'))), 'domain_admin domain_owner', 'in a Domain, as before: not its lead');
 -- A Domain's Object is managed as before.
 select t.equal(pg_temp.who(format('select alcon_internal.user_manages_object(%L)::text', t.id('o_open'))), 'domain_admin domain_owner', 'in a Domain');
 

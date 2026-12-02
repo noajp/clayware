@@ -8,7 +8,9 @@ import { useCurrentUserId } from '@/providers/authContext';
 
 // The Spaces the signed-in person belongs to. An Object of any other Space
 // that they can see is one they were invited to: it shows in every Space of
-// theirs, and an invitation to it opens nothing else.
+// theirs. An invitation to an Object also lets them read the Portfolios that
+// hold it and its Space's settings (types, label colours), and nothing else of
+// that Space.
 
 export const SPACE_IDS_QUERY_KEY = ['my-space-ids'] as const;
 

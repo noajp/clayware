@@ -130,17 +130,24 @@ export function QuickAddElementLauncher({
     return () => window.removeEventListener(CREATE_ELEMENT_EVENT, handler);
   }, [openQuickAdd]);
 
-  // Fetch the Space's workers when the popup opens (lazy — keeps the
-  // first paint cheap; same pattern as the Object quick-add popup).
+  // The Object it saves to decides who can be assigned and which types there
+  // are: one the viewer was invited to is of another Space. With none, the
+  // Space's.
+  const [targetId, setTargetId] = useState<string | null>(null);
+  const target = explorerData?.objects.find((o) => o.id === targetId);
+  const targetSpaceId = target?.activity_space_id ?? null;
+  const targetObjectId = target?.id ?? null;
+  // Fetched when the popup opens (lazy — keeps the first paint cheap).
   useEffect(() => {
     if (!open) return;
-    fetchAllWorkers()
-      .then(setWorkers)
+    let current = true;
+    fetchAllWorkers(targetObjectId ? { id: targetObjectId, activity_space_id: targetSpaceId } : undefined)
+      .then((found) => { if (current) setWorkers(found); })
       .catch((e) => console.error('Failed to load workers for Element popup', e));
-  }, [open]);
+    return () => { current = false; };
+  }, [open, targetObjectId, targetSpaceId]);
 
-  // The Space's Element types for the Type pill.
-  const { elementTypes } = useSpaceTypes();
+  const { elementTypes } = useSpaceTypes(targetSpaceId);
 
   // Known labels — distinct values across the Space's Elements (same
   // derivation as the list surfaces).
@@ -158,7 +165,7 @@ export function QuickAddElementLauncher({
 
   // The Space's saved templates, so C and ⌘K offer the same Template pill
   // as an Object's own quick-add.
-  const { templates: elementTemplates } = useElementTemplates();
+  const { templates: elementTemplates } = useElementTemplates(targetSpaceId);
   const quickAddTemplates = useMemo(
     () => toQuickAddTemplates(elementTemplates, workers),
     [elementTemplates, workers],
@@ -212,6 +219,7 @@ export function QuickAddElementLauncher({
       templates={quickAddTemplates}
       defaultObjectId={defaultObjectId}
       canSaveToPersonal
+      onTargetChange={setTargetId}
     />
   );
 }

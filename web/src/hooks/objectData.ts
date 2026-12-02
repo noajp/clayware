@@ -205,42 +205,6 @@ export async function reorderObjects(updates: { id: string; order_index: number 
 }
 
 // ============================================
-// Reorder Functions (for drag and drop)
-// ============================================
-
-// Move an object to a new position. Object nesting is gone — there's no
-// "new parent" anymore. The 2nd argument is kept (always null) for callers
-// that haven't been updated yet; it's ignored.
-export async function moveObject(
-  objectId: string,
-  _newParentId: string | null,
-  newIndex: number
-): Promise<void> {
-  void _newParentId;
-  // Siblings are the Objects of the same Space — numbering every Object the
-  // viewer can see would rewrite other Spaces' order too.
-  const self = await fetchObjectSpace(objectId);
-  if (!self?.activity_space_id) return;
-  const { data: siblings, error } = await supabase
-    .from('objects')
-    .select('id, order_index')
-    .eq('activity_space_id', self.activity_space_id)
-    .order('order_index');
-  if (error) throw error;
-
-  const ordered = (siblings || []).filter(s => s.id !== objectId);
-  ordered.splice(newIndex, 0, { id: objectId, order_index: newIndex });
-
-  // Write only the rows whose number changes.
-  const changed = ordered
-    .map((s, i) => ({ id: s.id, order_index: i, before: s.order_index }))
-    .filter(s => s.id === objectId || s.before !== s.order_index);
-  throwOnFailedWrites(await Promise.all(changed.map(s =>
-    supabase.from('objects').update({ order_index: s.order_index }).eq('id', s.id).select('id')
-  )), 'moveObject');
-}
-
-// ============================================
 // Object Tabs - Chrome-like tabs for Objects
 // ============================================
 

@@ -17,9 +17,9 @@
 //                                         why it could not be posted
 //   { action: "merge", changeId, method } merge the pull request on GitHub
 //
-// Who may: anyone who can see the Element — checked with the person's JWT
-// (RLS) before the service role reads the Space's GitHub credential or
-// writes code_changes. Merging also takes membership of the Space. The
+// Who may: anyone who reads the Element reads its diff; anyone who works on
+// it does the rest — checked with the person's JWT (RLS) before the service
+// role reads the Space's GitHub credential or writes code_changes. Merging also takes membership of the Space. The
 // credential is the Space's GitHub integration (Settings › Customize); a
 // public repository reads without one, but nothing is written without one —
 // and what is written goes as that token's GitHub account, so each post says
@@ -96,6 +96,7 @@ Deno.serve(async (req: Request) => {
   const row = change as ChangeRow;
   const ref: PullRef = { repo: row.repo, number: row.number };
   const tokens = await githubTokens(admin, row.activity_space_id);
+  if (["guide", "check", "merge"].includes(action) && !(await worksOn(userDb, row.element_id))) return json(VIEW_ONLY, 403);
 
   if (action === "diff") {
     try {
@@ -173,14 +174,25 @@ Deno.serve(async (req: Request) => {
   return json({ error: "unknown action" }, 400);
 });
 
+const VIEW_ONLY = { error: "You can view this Element but not change it.", code: "view_only" };
+
+/** Whether the caller works on the Element, rather than only looking on (a
+ *  viewer of its Object or Domain): asked with their JWT before the service
+ *  role writes anything for them. */
+async function worksOn(userDb: SupabaseClient, elementId: string): Promise<boolean> {
+  const { data, error } = await userDb.rpc("user_can_see_element", { _element_id: elementId });
+  return !error && data === true;
+}
+
 async function link(userDb: SupabaseClient, admin: SupabaseClient, userId: string, body: Record<string, unknown>): Promise<Response> {
   const elementId = typeof body.elementId === "string" ? body.elementId : "";
   const ref = parsePullUrl(typeof body.url === "string" ? body.url : "");
   if (!elementId) return json({ error: "elementId is required" }, 400);
   if (!ref) return json({ error: "Paste a GitHub pull request URL (https://github.com/owner/repo/pull/123).", code: "bad_url" }, 400);
-  // RLS: the caller sees the Element.
+  // RLS: the caller reads the Element; linking a change to it is work on it.
   const { data: el } = await userDb.from("elements").select("id").eq("id", elementId).maybeSingle();
   if (!el) return json({ error: "Element not found" }, 404);
+  if (!(await worksOn(userDb, elementId))) return json(VIEW_ONLY, 403);
   const { data: spaceId } = await admin.rpc("element_space", { p_element_id: elementId });
   try {
     const tokens = await githubTokens(admin, (spaceId as string | null) ?? null);

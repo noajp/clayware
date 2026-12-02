@@ -88,14 +88,14 @@ interface QuickAddElementPopupProps {
    *  rich fields (description / status / …) are copied into every entry so
    *  the caller can persist them on every created Element. */
   onSubmit: (inputs: NewElementInput[]) => void | number | QuickAddResult | Promise<void | number | QuickAddResult>;
-  /** Domain-shared Element types for the Type pill (`domains.element_types`).
+  /** The Space's Element types for the Type pill.
    *  Empty array hides the pill. */
   types?: string[];
   /** Worker list for the Assignee pill picker. Empty array hides the pill. */
   workers?: { id: string; name: string; avatar_url?: string | null }[];
   /** Object list for the Object pill picker. Empty array hides the pill. */
   objects?: { id: string; name: string }[];
-  /** Known labels for the Labels pill picker (Domain-shared catalogue). */
+  /** Known labels for the Labels pill picker. */
   availableLabels?: string[];
   /** Saved shapes for the Template pill (Settings > Elements > Templates).
    *  Empty array (the default) hides the pill — a Domain with no templates
@@ -122,6 +122,9 @@ interface QuickAddElementPopupProps {
    *  the Element with owner_id = me + object_id = null. Hidden by default
    *  (e.g. inside an Object detail page where personal makes no sense). */
   canSaveToPersonal?: boolean;
+  /** Told of the Object it saves to (null: none), so the caller can offer
+   *  that Object's Workers and types. */
+  onTargetChange?: (objectId: string | null) => void;
 }
 
 
@@ -154,6 +157,7 @@ export function QuickAddElementPopup({
   defaultLabels,
   initialText = '',
   canSaveToPersonal = false,
+  onTargetChange,
 }: QuickAddElementPopupProps) {
   const { t } = useI18n();
   const typeIcons = useTypeIcons('element');
@@ -185,6 +189,14 @@ export function QuickAddElementPopup({
   const [failed, setFailed] = useState(false);
   const taRef = useRef<HTMLTextAreaElement | null>(null);
   const descRef = useRef<HTMLTextAreaElement | null>(null);
+
+  const targetObjectId = objectId === PERSONAL_SCOPE_ID ? null : objectId;
+  useEffect(() => {
+    if (open) onTargetChange?.(targetObjectId);
+  }, [open, targetObjectId, onTargetChange]);
+  // Where the list follows the Object, one picked for another Object counts
+  // only if this one offers them too.
+  const pickedIds = Array.from(assigneeIds).filter((id) => !onTargetChange || workers.some((w) => w.id === id));
 
   // Reset to the caller's defaults + focus whenever the popup opens. Deps are
   // [open, defaultObjectId] — deliberately NOT onClose: the host hands us a
@@ -320,7 +332,7 @@ export function QuickAddElementPopup({
         type,
         status,
         priority,
-        assigneeWorkerIds: Array.from(assigneeIds),
+        assigneeWorkerIds: pickedIds,
         objectId: isPersonal ? null : objectId,
         labels: Array.from(labels),
         personal: isPersonal,
@@ -364,7 +376,7 @@ export function QuickAddElementPopup({
   // moment the person re-points it.
   const chipLabel = showObjectPillEarly && objectOpt ? objectOpt.name : contextLabel;
   const chipKind = showObjectPillEarly && objectOpt ? (savesToPersonal ? 'personal' : 'object') : contextKind;
-  const assigneeCount = assigneeIds.size;
+  const assigneeCount = pickedIds.length;
   const labelCount = labels.size;
   const showObjectPill = showObjectPillEarly;
 
@@ -454,7 +466,7 @@ export function QuickAddElementPopup({
             </DropdownMenu>
           )}
 
-          {/* Type — Domain-shared catalogue (TASK / Feature / Fix / …).
+          {/* Type — the Space's catalogue (TASK / Feature / Fix / …).
               Iconless on purpose: Type is structural, not a label/tag, so the
               previous lucide Tag icon misread as "this is a Label". */}
           {types.length > 0 && (
@@ -542,7 +554,7 @@ export function QuickAddElementPopup({
                     {assigneeCount === 0
                       ? t('Assignee')
                       : assigneeCount === 1
-                      ? workers.find((w) => w.id === Array.from(assigneeIds)[0])?.name ?? t('1 assignee')
+                      ? workers.find((w) => w.id === pickedIds[0])?.name ?? t('1 assignee')
                       : t('{n} assignees', { n: assigneeCount })}
                   </span>
                   <ChevronDown size={10} className="opacity-60" />

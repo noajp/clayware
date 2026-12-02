@@ -96,7 +96,7 @@ export function ElementApprovalMenu({ element, onRefresh, openSignal = 0 }: Prop
 
   const [error, setError] = useState<string | null>(null);
   // Who decides is the server's rule (user_can_decide_approval): the reviewers
-  // when there are any, otherwise the Domain's owners and admins — never the
+  // when there are any, otherwise who manages the Object's approvals — never the
   // person doing the work. Asked again whenever the Element changes.
   // null while asking; the answer belongs to the Element and people it was asked for.
   const [rights, setRights] = useState<{ key: string; decide: boolean; manage: boolean } | null>(null);

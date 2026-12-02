@@ -87,7 +87,7 @@ begin
         or alcon_internal.user_can_see_object_as(o.id, p.id)::text is distinct from t.ask(p.name, format('select public.user_can_see_object(%L)::text', o.id))
         or alcon_internal.user_can_read_object_as(o.id, p.id)::text is distinct from t.ask(p.name, format('select public.user_can_read_object(%L)::text', o.id))), 'the helpers agree');
 end $$;
-select t.equal(pg_temp.who(format('select (count(*) = 3)::text from public.object_members where object_id = %L', t.id('f_open'))), 'guest_object lead object_owner space_member space_owner', 'who is shown its members');
+select t.equal(pg_temp.who(format('select (count(*) = 3)::text from public.object_members where object_id = %L', t.id('f_open'))), 'guest_object object_owner space_member space_owner', 'who is shown its members');
 -- Objects in Domains are not opened by any of it.
 select t.equal(pg_temp.who(format('select public.user_can_read_object(%L)::text', t.id('o_private'))), 'domain_owner guest_private', 'who reads a private Domain''s Object');
 select t.equal(pg_temp.who(format('select public.user_can_see_object(%L)::text', t.id('o_nolead'))),
@@ -122,14 +122,14 @@ begin
   delete from public.domain_members where (domain_id, user_id) in ((t.id('d_other'), t.id('object_owner')), (t.id('d_other'), t.id('space_owner')), (t.id('d_open'), t.id('object_owner')));
 end $$;
 
--- Managed by its owners and admins, its lead and the Space's owners.
-select t.equal(pg_temp.who(format('select alcon_internal.user_manages_object(%L)::text', t.id('f_open'))), 'lead object_owner space_owner', 'who manages it');
+-- Managed by its owners and admins and the Space's owners; its lead decides its approvals.
+select t.equal(pg_temp.who(format('select alcon_internal.user_manages_object(%L)::text', t.id('f_open'))), 'object_owner space_owner', 'who manages it');
 select t.equal(pg_temp.who(format('select alcon_internal.user_manages_object(%L)::text', t.id('f_bare'))), 'space_owner', 'who manages one without members');
 select t.equal(pg_temp.who(format('select alcon_internal.user_manages_object(%L)::text', t.id('f_none'))), null, 'who manages one in no Space');
-select t.equal(pg_temp.who_can(format('select public.archive_object(%L)', t.id('f_open'))), 'lead object_owner space_owner', 'who archives it');
-select t.equal(pg_temp.who_can(format('delete from public.objects where id = %L', t.id('f_open'))), 'lead object_owner space_owner', 'who deletes it');
-select t.equal(pg_temp.who_can(format('select public.invite_member(''object'', %L, %L)', t.id('f_open'), t.id('other_member'))), 'lead object_owner space_owner', 'who invites to it');
-select t.equal(pg_temp.who_can(format('delete from public.object_members where object_id = %L and user_id = %L', t.id('f_open'), t.id('guest_object'))), 'guest_object lead object_owner space_owner', 'who removes a member');
+select t.equal(pg_temp.who_can(format('select public.archive_object(%L)', t.id('f_open'))), 'object_owner space_owner', 'who archives it');
+select t.equal(pg_temp.who_can(format('delete from public.objects where id = %L', t.id('f_open'))), 'object_owner space_owner', 'who deletes it');
+select t.equal(pg_temp.who_can(format('select public.invite_member(''object'', %L, %L)', t.id('f_open'), t.id('other_member'))), 'object_owner space_owner', 'who invites to it');
+select t.equal(pg_temp.who_can(format('delete from public.object_members where object_id = %L and user_id = %L', t.id('f_open'), t.id('guest_object'))), 'guest_object object_owner space_owner', 'who removes a member');
 select t.equal(t.try('space_owner', format('delete from public.object_members where object_id = %L and user_id = %L', t.id('f_open'), t.id('object_owner')),
                      format('select t.n(user_id) from public.object_members where object_id = %L and role = ''owner''', t.id('f_open'))), 'space_owner', 'a Space owner who removes the last owner takes over');
 select t.equal(pg_temp.who(format('select public.user_can_manage_approval(%L)::text', t.id('fe_approval'))), 'lead object_owner space_owner', 'who manages its approvals');

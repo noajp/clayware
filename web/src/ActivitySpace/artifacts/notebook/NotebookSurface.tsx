@@ -5,7 +5,6 @@ import type { NavigationState } from '@/types/navigation';
 import {
   createElement as createElementRow,
   createObject as createObjectRow,
-  moveObject,
 } from '@/hooks/useSupabase';
 import { useNotes, useNoteContent } from '@/hooks/useNotesDb';
 import { FilesPane } from '@/ActivitySpace/artifacts/notebook/FilesPane';
@@ -186,7 +185,6 @@ export function NotebookSurface({ visible, navigation, onNavigate, onViewChange,
     elements: ObjectDraftElement[];
   }) => {
     const created = await createObjectRow({ name: input.name, description: input.description, color: input.color });
-    try { await moveObject(created.id, null, 0); } catch (err) { console.error('Failed to move Object to top', err); }
     for (const el of input.elements) {
       try {
         await createElementRow({ title: el.title, object_id: created.id, description: el.description, priority: el.priority ?? 'medium' });

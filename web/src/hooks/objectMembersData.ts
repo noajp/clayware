@@ -27,7 +27,8 @@ export interface ObjectPerson {
   role: string;
   /** Someone outside the Space. */
   guest: boolean;
-  /** How they reach it: a member of it, or of the Domain it is still in. */
+  /** How they reach it: a member of it, or a guest of the Domain it is still
+   *  in, whose access covers more than this Object and is not changed here. */
   via: 'object' | 'domain';
 }
 
@@ -101,34 +102,30 @@ export function useObjectPeople(object: ObjectScope) {
 
 async function changed(objectId: string): Promise<void> {
   const qc = getQueryClient();
-  for (const queryKey of [['my-object-roles'], ['my-domain-roles'], ['workers'], ['team-roster'], ['explorer'], ['archived-objects'], SPACE_IDS_QUERY_KEY]) {
+  for (const queryKey of [['my-object-roles'], ['workers'], ['team-roster'], ['explorer'], ['archived-objects'], SPACE_IDS_QUERY_KEY]) {
     void qc.invalidateQueries({ queryKey });
   }
   await qc.invalidateQueries({ queryKey: peopleKey(objectId) });
 }
 
-/** Whether someone works in it ('member') or only looks on ('viewer'). */
-export async function setObjectPersonRole(object: ObjectScope, person: Pick<ObjectPerson, 'userId' | 'via'>, role: Extract<ObjectMemberRole, 'member' | 'viewer'>): Promise<void> {
-  const { error } = person.via === 'domain'
-    ? await supabase.rpc('set_domain_member_role', { p_domain: object.domain_id!, p_user: person.userId, p_role: role })
-    : await supabase.rpc('set_object_member_role', { p_object: object.id, p_user: person.userId, p_role: role });
+/** Whether a member of it works in it ('member') or only looks on ('viewer'). */
+export async function setObjectPersonRole(objectId: string, userId: string, role: Extract<ObjectMemberRole, 'member' | 'viewer'>): Promise<void> {
+  const { error } = await supabase.rpc('set_object_member_role', { p_object: objectId, p_user: userId, p_role: role });
   if (error) {
     if (error.code === '42501') throw new Error(translate('Only people who manage this Object can change that.'));
     throw new Error(isNotThereYet(error) || error.code === '22023'
       ? translate('The role could not be changed. Try again.')
       : membershipErrorMessage(error, translate('The role could not be changed. Try again.')));
   }
-  await changed(object.id);
+  await changed(objectId);
 }
 
 /** Takes someone off the Object, or oneself. A refused delete matches no
  *  rows; the last owner stays unless someone who manages it removes them. */
-export async function removeObjectPerson(object: ObjectScope, person: Pick<ObjectPerson, 'userId' | 'via'>): Promise<void> {
-  const { data, error } = person.via === 'domain'
-    ? await supabase.from('domain_members').delete().eq('domain_id', object.domain_id!).eq('user_id', person.userId).select('id')
-    : await supabase.from('object_members').delete().eq('object_id', object.id).eq('user_id', person.userId).select('id');
+export async function removeObjectPerson(objectId: string, userId: string): Promise<void> {
+  const { data, error } = await supabase.from('object_members').delete().eq('object_id', objectId).eq('user_id', userId).select('id');
   const refused = translate('The member could not be removed. Try again.');
   if (error) throw new Error(membershipErrorMessage(error, refused));
   if (!data.length) throw new Error(refused);
-  await changed(object.id);
+  await changed(objectId);
 }
