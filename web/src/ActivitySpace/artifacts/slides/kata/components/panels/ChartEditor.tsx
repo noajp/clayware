@@ -57,7 +57,7 @@ export function ChartEditor({ slide }: { slide: Slide }) {
           </label>
         </div>
         <div className="flex flex-col gap-1">
-          <div className="grid gap-1.5 text-[11px] text-k-ink-3" style={{ gridTemplateColumns: `minmax(0,1.4fr) repeat(${seriesCount}, minmax(0,1fr)) 24px 24px` }}>
+          <div className="grid items-center gap-1.5 text-[11px] text-k-ink-3" style={{ gridTemplateColumns: `minmax(0,1.4fr) repeat(${seriesCount}, minmax(0,1fr)) 24px 24px` }}>
             <span>{c.kind === "scatter" ? tx("点の名前", "Point") : tx("項目", "Item")}</span>
             {Array.from({ length: seriesCount }, (_, si) => (
               <Input
@@ -69,7 +69,7 @@ export function ChartEditor({ slide }: { slide: Slide }) {
                 className="h-7 px-1.5 text-[11px]"
               />
             ))}
-            <span title={tx("立たせる", "Highlight")}>★</span>
+            <span className="text-center" title={tx("立たせる", "Highlight")}>★</span>
             <span />
           </div>
           {c.categories.map((cat, i) => (
@@ -90,10 +90,10 @@ export function ChartEditor({ slide }: { slide: Slide }) {
                     const v = parseNumber(e.target.value) ?? 0;
                     set((x) => ({ ...x, series: x.series.map((s, j) => (j === si ? { ...s, values: s.values.map((old, k) => (k === i ? v : old)) } : s)) }));
                   }}
-                  className="h-7 px-2 text-right font-mono text-[12px]"
+                  className="h-7 px-2 text-right tabular-nums text-[12px]"
                 />
               ))}
-              <input type="radio" name={`hl-${slide.id}`} checked={c.highlight === i} onChange={() => set((x) => ({ ...x, highlight: i }))} aria-label={tx("この項目を立たせる", "Highlight this item")} className="h-4 w-4 accent-[var(--accent-default)]" />
+              <input type="radio" name={`hl-${slide.id}`} checked={c.highlight === i} onChange={() => set((x) => ({ ...x, highlight: i }))} aria-label={tx("この項目を立たせる", "Highlight this item")} className="mx-auto h-4 w-4 accent-[var(--accent-default)]" />
               <button
                 type="button"
                 aria-label={tx("この行を消す", "Remove row")}
