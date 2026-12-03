@@ -54,6 +54,9 @@ const REA_KINDS = ['party', 'resource', 'place', 'document', 'commitment', 'fact
  *  the company's own options, `ref` a record of another type. */
 const FIELD_TYPES = ['text', 'number', 'money', 'quantity', 'date', 'datetime', 'boolean', 'choice', 'ref'] as const;
 
+/** How a text field is shown and taken on the screens. */
+export const FIELD_FORMATS = ['multiline', 'email', 'phone', 'url'] as const;
+
 /** The cycles a rule's value can repeat over (a budget per month). */
 const NORM_PERIODS = ['day', 'week', 'month', 'quarter', 'year'] as const;
 
@@ -75,6 +78,10 @@ export interface FieldDef {
   options?: string[];
   /** A ref field's type key. */
   ref?: string;
+  /** How the screens show and take a text field (FIELD_FORMATS): several
+   *  lines, a mail address, a phone number, a web address. Nothing else
+   *  reads it. */
+  format?: string;
 }
 
 export interface TypeDef {
@@ -82,6 +89,9 @@ export interface TypeDef {
   label?: string;
   /** One of REA_KINDS; anything else is reported by the check. */
   kind: string;
+  /** The field the screens call a record by: its first text field when not
+   *  given (typeTitle in screens.ts). */
+  title?: string;
   fields: FieldDef[];
 }
 
@@ -520,6 +530,55 @@ export interface SubjectLink {
   on: Record<string, string>;
 }
 
+/** How a screen lays its records out: a table, columns of cards by one
+ *  field, or a month. */
+export const SCREEN_LAYOUTS = ['table', 'board', 'calendar'] as const;
+
+/** A condition a screen or a figure lists records by: the field holds one
+ *  of the values (a choice, true/false, text as stored). */
+export interface ScreenFilter { field: string; is: string[] }
+
+/** A figure over a screen's records: how many, or the sum of a field. */
+export interface ScreenMetric {
+  key: string;
+  label?: string;
+  /** A money, quantity or number field; the records are counted without it. */
+  sum?: string;
+  filter?: ScreenFilter[];
+}
+
+/** One screen of the function as people use it (PRODUCT.md §9.8): the
+ *  records of a type, or a view's rows, laid out by the vessel's parts.
+ *  The definition says what to show; the parts are the vessel's, the same
+ *  for every company. A type or view no screen names is still opened, on a
+ *  screen made from its definition (screens.ts screensOf). */
+export interface ScreenDef {
+  key: string;
+  label?: string;
+  /** An icon as items have them (`lucide:receipt`). */
+  icon?: string;
+  /** Exactly one of `type` (its records) and `view` (its rows). */
+  type?: string;
+  view?: string;
+  /** One of SCREEN_LAYOUTS; a table when not given. */
+  layout?: string;
+  /** The type's fields, or the view's columns, shown, in order. */
+  columns?: string[];
+  /** A board's columns: a choice, reference or true/false field. */
+  group?: string;
+  /** A calendar's day: a date field. */
+  date?: string;
+  order?: ViewOrder[];
+  filter?: ScreenFilter[];
+  metrics?: ScreenMetric[];
+  /** The columns added up at a table's foot. When not given, a type's are
+   *  worked out (screens.ts defaultTotals) and a view has none: the sum of
+   *  a price or a rate means nothing, and only the company knows which. */
+  totals?: string[];
+  /** A view's column → the name people read. */
+  labels?: Record<string, string>;
+}
+
 export interface FunctionDefinition {
   contract: typeof DEFINITION_CONTRACT;
   /** Who uses it and why. */
@@ -535,6 +594,7 @@ export interface FunctionDefinition {
   views: ViewDef[];
   closings: ClosingDef[];
   subjects: SubjectDef[];
+  screens: ScreenDef[];
 }
 
 export type FunctionStatus = 'draft' | 'published';
@@ -548,7 +608,7 @@ export function emptySections(): Record<DefinitionSection, string[]> {
 }
 
 export function emptyDefinition(intent = ''): FunctionDefinition {
-  return { contract: DEFINITION_CONTRACT, intent, sections: emptySections(), types: [], norms: [], intakes: [], approvals: [], norm_approvals: [], matches: [], allocations: [], views: [], closings: [], subjects: [] };
+  return { contract: DEFINITION_CONTRACT, intent, sections: emptySections(), types: [], norms: [], intakes: [], approvals: [], norm_approvals: [], matches: [], allocations: [], views: [], closings: [], subjects: [], screens: [] };
 }
 
 const lines = (value: unknown): string[] => (Array.isArray(value)
@@ -585,6 +645,7 @@ function readField(row: Record<string, unknown>, key: string): FieldDef {
     currency: text(row.currency), unit: text(row.unit), ref: text(row.ref),
     options: Array.isArray(row.options) ? lines(row.options) : undefined,
     units: Array.isArray(row.units) ? lines(row.units) : undefined,
+    format: text(row.format),
   });
 }
 
@@ -612,7 +673,7 @@ const storedUnit = (f: FieldDef, raw: unknown): string | null =>
   quantityUnit(f, raw && typeof raw === 'object' ? (raw as Record<string, unknown>).unit : undefined);
 
 function readType(row: Record<string, unknown>, key: string): TypeDef {
-  return optional({ key, label: text(row.label), kind: text(row.kind) ?? '', fields: keyed(row.fields, readField) });
+  return optional({ key, label: text(row.label), kind: text(row.kind) ?? '', title: text(row.title), fields: keyed(row.fields, readField) });
 }
 
 /** A number written as a number is kept only while it is exact: past
@@ -859,6 +920,34 @@ function readSubject(row: Record<string, unknown>, key: string): SubjectDef {
   });
 }
 
+function readScreenFilters(raw: unknown): ScreenFilter[] | undefined {
+  if (raw === undefined || raw === null) return undefined;
+  // Something that is not a condition reads as one on no field, so the
+  // check reports it instead of the screen quietly listing everything.
+  if (!Array.isArray(raw)) return [{ field: '', is: [] }];
+  return raw.map((one) => {
+    const o = record(one) ?? {};
+    const is = Array.isArray(o.is) ? o.is : o.is === undefined ? [] : [o.is];
+    return { field: text(o.field) ?? '', is: is.map((v) => (typeof v === 'string' ? v : String(v))) };
+  });
+}
+
+function readScreen(row: Record<string, unknown>, key: string): ScreenDef {
+  const labels: Record<string, string> = {};
+  for (const [name, label] of Object.entries(record(row.labels) ?? {})) {
+    if (name.trim() && typeof label === 'string' && label.trim()) labels[name.trim()] = label.trim();
+  }
+  return optional({
+    key, label: text(row.label), icon: text(row.icon), type: text(row.type), view: text(row.view), layout: text(row.layout),
+    columns: Array.isArray(row.columns) ? lines(row.columns) : undefined,
+    group: text(row.group), date: text(row.date), order: readViewOrder(row.order), filter: readScreenFilters(row.filter),
+    metrics: row.metrics === undefined || row.metrics === null ? undefined
+      : keyed(row.metrics, (m, k): ScreenMetric => optional({ key: k, label: text(m.label), sum: text(m.sum), filter: readScreenFilters(m.filter) })),
+    totals: Array.isArray(row.totals) ? lines(row.totals) : undefined,
+    labels: Object.keys(labels).length ? labels : undefined,
+  });
+}
+
 /** Pure. Five cron fields, each `*`, numbers, ranges, lists and steps. Which
  *  times they name is the scheduler's to work out. */
 const CRON_FIELD = /^(\*|\d{1,2}(-\d{1,2})?)(\/\d{1,2})?(,(\*|\d{1,2}(-\d{1,2})?)(\/\d{1,2})?)*$/;
@@ -926,6 +1015,7 @@ export function readDefinition(raw: unknown): FunctionDefinition {
     views: keyed(obj.views, readView),
     closings: keyed(obj.closings, readClosing),
     subjects: keyed(obj.subjects, readSubject),
+    screens: keyed(obj.screens, readScreen),
   };
 }
 
@@ -1089,9 +1179,15 @@ export function definitionErrors(def: FunctionDefinition): DefinitionGap[] {
         const dupe = options.find((o, i) => options.indexOf(o) !== i);
         if (dupe) add('Field “{type}.{field}” lists “{option}” twice.', { ...values, option: dupe });
       }
+      if (f.format !== undefined && !(f.type === 'text' && (FIELD_FORMATS as readonly string[]).includes(f.format))) {
+        add('Field “{type}.{field}” is shown as “{format}”; only text takes a format, one of {formats}.', { ...values, format: f.format, formats: FIELD_FORMATS.join(', ') });
+      }
       if (f.type === 'ref' && !(f.ref && types.has(f.ref))) {
         add('Field “{type}.{field}” refers to “{ref}”, which is not a type.', { ...values, ref: f.ref ?? '' });
       }
+    }
+    if (type.title !== undefined && !seen.has(type.title)) {
+      add('Type “{type}” is called by “{field}”, which is not one of its fields.', { type: type.key, field: type.title });
     }
   }
 
@@ -1786,7 +1882,78 @@ export function definitionErrors(def: FunctionDefinition): DefinitionGap[] {
     });
   }
 
+  screenGaps(def, types, add);
   return gaps;
+}
+
+/** The check of the screens: each shows one type's records or one view's
+ *  rows, by fields they have. */
+function screenGaps(def: FunctionDefinition, types: Map<string, TypeDef>, add: (message: string, values: Record<string, string | number>) => void): void {
+  const keys = new Set<string>();
+  for (const screen of def.screens) {
+    const at = { screen: screen.key };
+    if (!isIdentifier(screen.key)) add(`The name of screen “{screen}” must use ${IDENT_RULE}.`, at);
+    if (keys.has(screen.key)) add('Two screens are named “{screen}”.', at);
+    keys.add(screen.key);
+    const layout = screen.layout ?? 'table';
+    if (!(SCREEN_LAYOUTS as readonly string[]).includes(layout)) {
+      add('Screen “{screen}” is laid out as “{layout}”, which is not one of {layouts}.', { ...at, layout, layouts: SCREEN_LAYOUTS.join(', ') });
+    }
+    if ((screen.type === undefined) === (screen.view === undefined)) {
+      add('Screen “{screen}” shows the records of one type or the rows of one view; give it one of them.', at);
+      continue;
+    }
+    if (screen.view !== undefined) {
+      const view = def.views.find((v) => v.key === screen.view);
+      if (!view) { add('Screen “{screen}” shows view “{view}”, which is not defined.', { ...at, view: screen.view }); continue; }
+      for (const c of [...(screen.columns ?? []), ...(screen.totals ?? [])]) {
+        if (!(c in view.columns)) add('Screen “{screen}” shows “{column}”, which is not a column of view {view}.', { ...at, column: c, view: view.key });
+      }
+      // A view already lists, orders and counts as it says itself.
+      if (layout !== 'table') add('Screen “{screen}” shows a view, which is laid out as a table.', at);
+      if (screen.filter?.length || screen.metrics?.length || screen.order?.length || screen.group !== undefined || screen.date !== undefined) {
+        add('Screen “{screen}” shows a view; write its conditions and order in the view.', at);
+      }
+      continue;
+    }
+    const type = types.get(screen.type!);
+    if (!type) { add('Screen “{screen}” shows “{type}”, which is not a type.', { ...at, type: screen.type! }); continue; }
+    const field = (key: string) => type.fields.find((f) => f.key === key);
+    const missing = (key: string) => add('Screen “{screen}” uses “{field}”, which is not a field of {type}.', { ...at, field: key, type: type.key });
+    for (const c of screen.columns ?? []) if (!field(c)) missing(c);
+    for (const c of screen.totals ?? []) {
+      const of = field(c);
+      if (!of) missing(c);
+      else if (!['money', 'quantity', 'number'].includes(of.type)) add('Screen “{screen}” adds up “{field}”, which is not an amount or a number.', { ...at, field: c });
+    }
+    for (const o of screen.order ?? []) if (!field(o.column)) missing(o.column);
+    if (layout === 'board') {
+      const g = screen.group === undefined ? undefined : field(screen.group);
+      if (!g || !['choice', 'ref', 'boolean'].includes(g.type)) add('Screen “{screen}” is a board and needs a choice, reference or yes/no field to make its columns (group).', at);
+    } else if (screen.group !== undefined) {
+      const g = field(screen.group);
+      if (!g) missing(screen.group);
+    }
+    if (layout === 'calendar') {
+      const d = screen.date === undefined ? undefined : field(screen.date);
+      if (!d || !['date', 'datetime'].includes(d.type)) add('Screen “{screen}” is a calendar and needs a date field (date).', at);
+    } else if (screen.date !== undefined && !field(screen.date)) missing(screen.date);
+    const filters = [...(screen.filter ?? []), ...(screen.metrics ?? []).flatMap((m) => m.filter ?? [])];
+    for (const f of filters) {
+      const of = field(f.field);
+      if (!of) { missing(f.field); continue; }
+      if (!f.is.length) add('Screen “{screen}” lists by “{field}” and needs the values it may hold (is).', { ...at, field: f.field });
+      if (of.type === 'choice') {
+        for (const v of f.is) if (!(of.options ?? []).includes(v)) add('Screen “{screen}” lists by “{value}”, which is not a choice of “{field}”.', { ...at, value: v, field: f.field });
+      }
+    }
+    for (const m of screen.metrics ?? []) {
+      if (m.sum === undefined) continue;
+      const of = field(m.sum);
+      if (!of) missing(m.sum);
+      else if (!['money', 'quantity', 'number'].includes(of.type)) add('Screen “{screen}” adds up “{field}”, which is not an amount or a number.', { ...at, field: m.sum });
+    }
+  }
 }
 
 /** Two quantity fields can hold amounts in the same unit; whether two
@@ -1947,6 +2114,7 @@ export function publishGaps(def: FunctionDefinition): DefinitionGap[] {
   if (def.sections.things.length + def.types.length - events === 0) gaps.push({ message: 'Add at least one thing it keeps track of.' });
   const happens = def.sections.commitments.length + def.sections.facts.length + events;
   if (happens === 0) gaps.push({ message: 'Add at least one commitment or fact.' });
+  if (def.types.length === 0) gaps.push({ message: 'Add at least one type of record with its fields. Without one the function has no screens.' });
   return [...gaps, ...definitionErrors(def)];
 }
 

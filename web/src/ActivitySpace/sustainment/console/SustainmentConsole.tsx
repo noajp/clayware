@@ -11,6 +11,7 @@ import { useSustainmentFunctions } from '@/hooks/useSustainmentFunctions';
 import { useSustainments } from '@/hooks/useSustainments';
 import type { Sustainment, SustainmentFunction } from '@/types/database';
 import { FunctionStatusMark } from '../FunctionPage';
+import { screensOf } from '@/Function/sustainment/screens';
 import { whoLine } from '../FunctionRecords';
 import { NewFunctionFlow, NewSustainmentFlow } from './ConsoleFlows';
 import { IntakeEditor } from './IntakeEditor';
@@ -24,7 +25,7 @@ import { IntakeEditor } from './IntakeEditor';
 // useSustainmentFunctions): the same RPC, the same draft-only update over
 // the row as it was read, the same checks before publishing.
 
-type Part = 'functions' | 'types' | 'norms' | 'intakes' | 'approvals';
+type Part = 'functions' | 'types' | 'screens' | 'norms' | 'intakes' | 'approvals';
 const COMING = ['Matches', 'Operations', 'Projections', 'Closing', 'History and provenance', 'Permissions'] as const;
 
 /** An intake open in its editor: `key` null while it is being added;
@@ -61,11 +62,12 @@ export function SustainmentConsole({ sustainmentId, startAdding = false, onStart
   const making = !failed && (mode.kind === 'new-sustainment' || (!sustainment && !loading));
   const defs: FnDef[] = functions.data.map((fn) => ({ fn, def: readDefinition(fn.definition) }));
   const count = (p: Part) => p === 'functions' ? defs.length
-    : defs.reduce((n, d) => n + (p === 'types' ? d.def.types.length : p === 'norms' ? d.def.norms.length
+    : defs.reduce((n, d) => n + (p === 'types' ? d.def.types.length : p === 'screens' ? screensOf(d.def).length : p === 'norms' ? d.def.norms.length
       : p === 'intakes' ? d.def.intakes.length : d.def.approvals.length), 0);
   const parts: { id: Part; label: string }[] = [
     { id: 'functions', label: t('Functions') },
     { id: 'types', label: t('Types') },
+    { id: 'screens', label: t('Screens') },
     { id: 'norms', label: t('Rules') },
     { id: 'intakes', label: t('Intakes') },
     { id: 'approvals', label: t('Approvals') },
@@ -239,6 +241,7 @@ function FunctionsPart({ defs, onOpen, onAdd }: { defs: FnDef[]; onOpen: (fn: Su
 
 const PART_TEXT: Record<Exclude<Part, 'functions'>, { title: string; hint: string; empty: string }> = {
   types: { title: 'Types', hint: 'The kinds of records the functions keep, and their fields', empty: 'No types defined yet.' },
+  screens: { title: 'Screens', hint: 'The lists, boards, calendars and reports people use', empty: 'No screens yet: they come with the types.' },
   norms: { title: 'Rules', hint: 'Calculations, checks and conditions the records must keep', empty: 'No rules defined yet.' },
   intakes: { title: 'Intakes', hint: 'Where records come in from, and what starts each one', empty: 'No intakes defined yet.' },
   approvals: { title: 'Approvals', hint: 'Who confirms each kind of record, step by step', empty: 'No approvals defined yet.' },
@@ -260,6 +263,9 @@ function DefinitionsPart({ part, defs, onOpen, onEditIntake }: {
   const rows = defs.flatMap(({ fn, def }) => {
     const typeLabel = (key: string) => def.types.find((x) => x.key === key)?.label || key;
     if (part === 'types') return def.types.map((x) => ({ fn, key: x.key, name: x.label || x.key, detail: `${x.kind} · ${x.fields.map((f) => f.label || f.key).join(', ')}` }));
+    if (part === 'screens') return screensOf(def).map((x) => ({ fn, key: x.key, name: x.label, detail: [
+      x.view ? t('Report') : x.layout === 'board' ? t('Board view') : x.layout === 'calendar' ? t('Calendar view') : t('Table view'),
+      x.columns.map((c) => x.type?.fields.find((f) => f.key === c)?.label || x.labels[c] || c).join(', ')].filter(Boolean).join(' · ') }));
     if (part === 'norms') return def.norms.map((x) => ({ fn, key: x.key, name: x.label || x.key, detail: [x.on ? typeLabel(x.on) : null, x.expr ?? null].filter(Boolean).join(' · ') }));
     if (part === 'intakes') return def.intakes.map((x) => ({ fn, key: x.key, name: x.label || x.key,
       detail: [typeLabel(x.type), x.reads === 'file' ? t('Reads a file') : t('Reads rows'), x.trigger ? (TRIGGER_LABEL[x.trigger.on] ? t(TRIGGER_LABEL[x.trigger.on]) : t('Starts on {on}', { on: x.trigger.on })) : null].filter(Boolean).join(' · ') }));

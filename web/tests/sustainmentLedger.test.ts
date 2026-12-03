@@ -216,6 +216,19 @@ describe('the ledger’s tools (S001)', () => {
     expect(records).toHaveLength(0);
   });
 
+  it('records what a person writes on the app’s own screens as theirs, checked as every write is', async () => {
+    const { db } = fakeKernel();
+    const me = { ...actor, agent: 'Clayware (API)', person: true };
+    const as = (name: string, input: Row) => tools.runSustainmentTool(db, name, input, me);
+    const written = await as('assertSustainmentRecord', { functionId: FN, typeKey: 'card_line', fields: { shop: 'Shop Z', category: 'food' } });
+    expect(written).toMatchObject({ ok: true });
+    expect(await as('assertSustainmentRecord', { functionId: FN, typeKey: 'card_line', fields: { category: 'travel' } })).toMatchObject({ ok: false });
+    expect(await as('correctSustainmentRecord', { id: written.data.ids[0], fields: { shop: 'Shop Y' } })).toMatchObject({ ok: true });
+    const views = (await run(db, 'listSustainmentRecords', { functionId: FN })).data.records;
+    expect(views.map((v: Row) => v.source)).toEqual(['person', 'person']);
+    expect(views[0].reversed).toMatchObject({ source: 'person', by: ME });
+  });
+
   it('C4: an AI’s category stays a claim until a person confirms it, with who and when', async () => {
     const { db } = fakeKernel();
     await run(db, 'ingestSustainmentRecords', { functionId: FN, intake: 'card_csv', csv: CSV });

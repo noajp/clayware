@@ -1,34 +1,45 @@
 'use client';
 
+import { useState } from 'react';
 import { Button } from '@/ui/button';
-import { HoverGroup, ListItem } from '@/ui/list-item';
-import { Box, Plus } from '@/ui/icons';
+import { SlidersHorizontal } from '@/ui/icons';
 import { useI18n } from '@/Function/i18n/I18nProvider';
-import { MainIsland } from '@/Function/shared/MainIsland';
-import { DetailPage, PageHead, PageSection } from '@/Function/shared/PageHead';
+import { MainIsland, type IslandCrumb } from '@/Function/shared/MainIsland';
 import { ItemIcon } from '@/Function/shared/itemIcon/ItemIcon';
-import { readDefinition } from '@/Function/sustainment/definition';
+import { ScreenIcon } from '@/Function/sustainment/ScreenIcon';
+import { screenOfType, type Screen } from '@/Function/sustainment/screens';
+import type { TypeDef } from '@/Function/sustainment/definition';
 import { useSustainmentFunctions } from '@/hooks/useSustainmentFunctions';
 import { useSustainments } from '@/hooks/useSustainments';
-import type { Sustainment } from '@/types/database';
-import { FunctionPage, FunctionStatusMark } from './FunctionPage';
+import type { Sustainment, SustainmentFunction } from '@/types/database';
+import { EMPTY_LIST, listed, ScreenActions, ScreenPage, type ListState } from './app/ScreenPage';
+import { RecordPage } from './app/RecordPage';
+import { SustainmentHome } from './app/SustainmentHome';
+import { useFunctionApp } from './app/useFunctionApp';
+import { ViewPage } from './app/ViewPage';
+import { FunctionPage } from './FunctionPage';
 
-// A Sustainment's screen, opened from its button on the ModeRail. Its own
-// page says what it is for and lists its functions (billing, expenses …),
-// each a draft or published; a function opens on its own page, where its
-// definition is read and edited. Functions are added in the Sustainment
-// console, opened on that Sustainment.
+// A Sustainment as the application its company uses, opened from its button
+// on the ModeRail: its home, the screens of its functions (a list, a board,
+// a calendar, a report), a record's own page, and each function's
+// definition. Which screens there are and what they show comes from the
+// definitions; functions are added in the Sustainment console.
+
+/** A place inside a Sustainment: its home, a function's screen or
+ *  definition, or a record. */
+export interface SustainmentPlace { functionId: string | null; screen?: string | null; recordId?: string | null }
 
 /** No icon: the name's first letter, sized to the icon's box. */
 function Initial({ sustainment, size }: { sustainment: Sustainment; size: number }) {
   return <span className="font-semibold leading-none" style={{ fontSize: Math.round(size * 0.8) }}>{Array.from(sustainment.name.trim())[0] ?? ''}</span>;
 }
 
-export function SustainmentView({ sustainmentId, functionId, onOpenFunction, onAddFunction }: {
+export function SustainmentView({ sustainmentId, functionId, screen, recordId, onGo, onAddFunction }: {
   sustainmentId: string | null;
-  /** The function shown, or null for the Sustainment's own page. */
   functionId: string | null;
-  onOpenFunction: (id: string | null) => void;
+  screen: string | null;
+  recordId: string | null;
+  onGo: (place: SustainmentPlace) => void;
   /** Open the console on adding a function to this Sustainment. */
   onAddFunction: () => void;
 }) {
@@ -52,20 +63,18 @@ export function SustainmentView({ sustainmentId, functionId, onOpenFunction, onA
 
   const fn = functionId ? functions.data.find((f) => f.id === functionId) ?? null : null;
   const icon = (size: number) => <ItemIcon icon={sustainment.icon} size={size} fallback={<Initial sustainment={sustainment} size={size} />} />;
-  const home = { id: sustainment.id, label: sustainment.name, icon: icon(14) };
+  const home: IslandCrumb = { id: sustainment.id, label: sustainment.name, icon: icon(14) };
 
   if (fn) {
     return (
-      <MainIsland crumbs={[
-        { ...home, onClick: () => onOpenFunction(null) },
-        { id: fn.id, label: fn.name, icon: <ItemIcon icon={fn.icon} size={14} fallback={<Box size={14} />} /> },
-      ]}>
-        <div className="flex-1 overflow-auto">
-          <FunctionPage key={fn.id} fn={fn}
+      <FunctionScreens key={fn.id} fn={fn} screenKey={screen} recordId={recordId}
+        crumbs={[{ ...home, onClick: () => onGo({ functionId: null }) }]}
+        onGo={(to, record) => onGo({ functionId: fn.id, screen: to, recordId: record })}
+        definition={
+          <FunctionPage fn={fn} onOpenScreen={(key) => onGo({ functionId: fn.id, screen: key })}
             onUpdate={async (patch) => { await functions.updateFunction({ id: fn.id, patch }); }}
-            onRemove={async () => { await functions.removeFunction(fn.id); onOpenFunction(null); }} />
-        </div>
-      </MainIsland>
+            onRemove={async () => { await functions.removeFunction(fn.id); onGo({ functionId: null }); }} />
+        } />
     );
   }
 
@@ -73,52 +82,82 @@ export function SustainmentView({ sustainmentId, functionId, onOpenFunction, onA
   const save = (patch: Partial<Pick<Sustainment, 'name' | 'description'>>) => updateSustainment({ id: sustainment.id, patch })
     .catch((e) => { throw new Error(t(e instanceof Error ? e.message : "Couldn't save")); });
 
-  const addButton = (
-    <Button type="button" variant="ghost" size="sm" onClick={onAddFunction}>
-      <Plus size={14} />{t('Add function')}
-    </Button>
-  );
-
   return (
     <MainIsland crumbs={[home]}>
       <div className="flex-1 overflow-auto">
-        <DetailPage head={
-          <PageHead icon={icon(20)} title={sustainment.name} description={sustainment.description ?? ''} canEdit
-            titleLabel={t('Sustainment name')} titlePlaceholder={t('Sustainment name')}
-            descriptionLabel={t('What it is for')}
-            descriptionPlaceholder={t('What this Sustainment keeps right for the company')}
-            onSaveTitle={(name) => save({ name })}
-            onSaveDescription={(description) => save({ description: description || null })} />
-        }>
-          <PageSection title={t('Functions')} action={functions.data.length > 0 ? addButton : undefined}>
-            {functions.error ? (
-              <p role="alert" className="text-[13px] text-[var(--status-danger)]">{t('Could not load the functions. Try again.')}</p>
-            ) : functions.loading ? null : functions.data.length === 0 ? (
-              <div className="flex flex-col items-start gap-3 py-1">
-                <p className="max-w-[52ch] text-[13px] leading-[20px] text-muted-foreground">
-                  {t('A function is one job this Sustainment does, such as invoicing or expenses. Start from a template and change what differs for your company.')}
-                </p>
-                <Button type="button" variant="primary" size="sm" onClick={onAddFunction}>
-                  <Plus size={14} />{t('Add function')}
-                </Button>
-              </div>
-            ) : (
-              <HoverGroup className="-mx-2">
-                {functions.data.map((f) => (
-                  <ListItem key={f.id} onClick={() => onOpenFunction(f.id)} className="py-1.5"
-                    leading={<ItemIcon icon={f.icon} size={16} fallback={<Box size={16} />} />}
-                    title={f.name} description={readDefinition(f.definition).intent || undefined}
-                    trailing={
-                      <span className="inline-flex items-center gap-1.5 text-[12px] text-muted-foreground">
-                        <FunctionStatusMark status={f.status} />{f.status === 'published' ? t('Published') : t('Draft')}
-                      </span>
-                    } />
-                ))}
-              </HoverGroup>
-            )}
-          </PageSection>
-        </DetailPage>
+        <SustainmentHome sustainment={sustainment} icon={icon(20)} functions={functions.data} loading={functions.loading} error={functions.error}
+          onSave={save} onGo={onGo} onAddFunction={onAddFunction} />
       </div>
+    </MainIsland>
+  );
+}
+
+/** One function's pages. What is looked for on each list is kept here, so
+ *  going into a record and back leaves the list as it was. */
+function FunctionScreens({ fn, screenKey, recordId, crumbs, definition, onGo }: {
+  fn: SustainmentFunction;
+  screenKey: string | null;
+  recordId: string | null;
+  crumbs: IslandCrumb[];
+  definition: React.ReactNode;
+  onGo: (screen: string | null, recordId?: string | null) => void;
+}) {
+  const { t } = useI18n();
+  const app = useFunctionApp(fn);
+  const [lists, setLists] = useState<Record<string, ListState>>({});
+  const [creating, setCreating] = useState(false);
+  const draft = fn.status === 'draft';
+  const defined = { id: `${fn.id}:definition`, label: t('Setup'), icon: <SlidersHorizontal size={14} /> };
+  const inFunction: IslandCrumb = { id: fn.id, label: fn.name, onClick: () => onGo('definition') };
+
+  const asked = app.screens.find((s) => s.key === screenKey) ?? null;
+  // A draft opens on its definition, a published function on its first screen.
+  const atDefinition = screenKey === 'definition' || app.screens.length === 0 || (!recordId && !asked && draft);
+  const setupButton = <Button type="button" variant="ghost" size="icon-sm" aria-label={t('Setup of {name}', { name: fn.name })} title={t('Setup of {name}', { name: fn.name })} onClick={() => onGo('definition')}><SlidersHorizontal size={14} /></Button>;
+
+  if (recordId && screenKey !== 'definition') {
+    const record = app.standing(recordId) && app.views.find((v) => v.id === recordId)?.proposes ? app.views.find((v) => v.id === recordId)! : app.standing(recordId);
+    const home = asked ?? screenOfType(app.screens, record?.type ?? null);
+    const list = home?.type ? lists[home.key] ?? EMPTY_LIST : EMPTY_LIST;
+    const siblings = home?.type && record?.type === home.type.key ? listed(app, home as Screen & { type: TypeDef }, list).map((r) => r.id) : [];
+    return (
+      <MainIsland crumbs={[...crumbs,
+        ...(home ? [{ id: home.key, label: home.label, icon: <ScreenIcon screen={home} size={14} />, onClick: () => onGo(home.key) }] : [inFunction]),
+        { id: recordId, label: record ? app.nameOf(record) || t('Record') : t('Record') }]}>
+        {record
+          ? <RecordPage key={record.id} app={app} record={record} siblings={siblings}
+              onOpen={(id) => {
+                // A record of another kind opens under its own list.
+                const type = app.views.find((v) => v.id === id)?.type ?? record.type;
+                onGo(type === home?.type?.key ? home?.key ?? null : screenOfType(app.screens, type)?.key ?? null, id);
+              }} />
+          : <p className="px-[30px] py-8 text-[13px] text-muted-foreground max-md:px-4">{app.ledger.loading ? t('Loading…') : t('This record is no longer available.')}</p>}
+      </MainIsland>
+    );
+  }
+
+  if (atDefinition) {
+    return (
+      <MainIsland crumbs={[...crumbs, { id: fn.id, label: fn.name }, defined]}>
+        <div className="flex-1 overflow-auto">{definition}</div>
+      </MainIsland>
+    );
+  }
+
+  const screen = asked ?? app.screens[0];
+  const path = [...crumbs, { id: screen.key, label: screen.label, icon: <ScreenIcon screen={screen} size={14} /> }];
+  if (screen.view) {
+    return (
+      <MainIsland crumbs={path} actions={setupButton}>
+        <ViewPage key={screen.key} app={app} screen={screen} onOpen={(id) => onGo(screenOfType(app.screens, app.standing(id)?.type ?? null)?.key ?? null, id)} />
+      </MainIsland>
+    );
+  }
+  const typed = screen as Screen & { type: TypeDef };
+  return (
+    <MainIsland crumbs={path} actions={<>{setupButton}<ScreenActions app={app} type={typed.type} onNew={() => setCreating(true)} /></>}>
+      <ScreenPage key={screen.key} app={app} screen={typed} state={lists[screen.key] ?? EMPTY_LIST} creating={creating} onCreating={setCreating}
+        onState={(next) => setLists((l) => ({ ...l, [screen.key]: next }))} onOpen={(id) => onGo(screen.key, id)} />
     </MainIsland>
   );
 }

@@ -1992,6 +1992,8 @@ const outstandingText = (o: Outstanding) => `- ${o.type} ${o.id}（${o.day}）�
 // not choose what it is recorded as; a person's own confirmation is made
 // by that person (source `person`), outside these tools.
 const AS_AI = "ai" as const;
+/** Whose record a write is: a person's, written on the app's own screens, or an AI's. */
+const sourceOf = (actor?: BoardActor): RecordSource => (actor?.person ? "person" : AS_AI);
 const FUNCTION_ID = { type: "string", description: "公開済みの機能の UUID（listSustainments の functions[].id）" };
 
 const ALLOCATION_HINT = "型に配分（定義書の allocations）があれば、台帳が主張を区分の行に分け、元の記録の evidence.allocations（配分・使った規範の版・行ごとの項目と行の型の規範の結果）に残す。行の額の合計は元の額と 1 単位も違わない（合わなければ断る）。行は元の記録の一部で、元の記録と一緒に確認の流れを通り、確定し、打ち消される。射影・規範・合計からは、行は行の型の記録（id は <記録の id>:<配分>:<何行目>）として読める。";
@@ -2615,7 +2617,7 @@ async function runLedgerToolOnce(db: SupabaseClient, name: string, input: Record
         const proposal = await confirmed;
         if (refuses(ruled)) return { ok: false, error: refusalOf(ruled) };
         const record: NewRecord = {
-          action: "assert", source: AS_AI, type_key: type.key, fields: ruled.fields, occurred_on: occurred,
+          action: "assert", source: sourceOf(actor), type_key: type.key, fields: ruled.fields, occurred_on: occurred,
           ...claimExtras(ruled),
         };
         if (restates !== undefined) record.target_id = restates;
@@ -2631,7 +2633,7 @@ async function runLedgerToolOnce(db: SupabaseClient, name: string, input: Record
         if (!target) return { ok: false, error: NOT_FOUND };
         const note = noteArg(input.note);
         const done = await appendRecords(db, target.function_id, [{
-          action: name === "confirmSustainmentRecord" ? "confirm" : "reverse", source: AS_AI, target_id: target.id,
+          action: name === "confirmSustainmentRecord" ? "confirm" : "reverse", source: sourceOf(actor), target_id: target.id,
           ...(note ? { note } : {}),
         }], actor);
         // A step refused: say which steps this claim goes through, and why.
@@ -2675,13 +2677,13 @@ async function runLedgerToolOnce(db: SupabaseClient, name: string, input: Record
         if (refuses(ruled)) return { ok: false, error: refusalOf(ruled) };
         const note = noteArg(input.note);
         const claim: NewRecord = {
-          action: "assert", source: AS_AI, type_key: target.type_key, fields: ruled.fields, target_id: target.id,
+          action: "assert", source: sourceOf(actor), type_key: target.type_key, fields: ruled.fields, target_id: target.id,
           occurred_on: day, ...(note ? { note } : {}), ...claimExtras(ruled),
         };
         return proposed(withRules(await appendRecords(db, target.function_id, proposal ? [claim] : [
           // Marked as a correction's: not a rejection, since the new claim
           // waits in the approval in turn (20270211090000 checks it follows).
-          { action: "reverse", source: AS_AI, target_id: target.id, evidence: { corrects: true }, ...(note ? { note } : {}) },
+          { action: "reverse", source: sourceOf(actor), target_id: target.id, evidence: { corrects: true }, ...(note ? { note } : {}) },
           claim,
         ], actor, ruled.after), ruled), proposal ? target.id : undefined);
       }

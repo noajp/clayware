@@ -91,16 +91,17 @@ export function MainContent({ activeActivity, navigation, onNavigate, onViewChan
           {activeActivity === 'sustainment' && (
             <SustainmentView sustainmentId={navigation.sustainmentId ?? null}
               functionId={navigation.sustainmentFunctionId ?? null}
-              onOpenFunction={(id) => onNavigate({ sustainmentFunctionId: id })}
-              onAddFunction={() => { onNavigate({ sustainmentFunctionId: null, sustainmentAddFunction: true }); onViewChange?.('sustainment-console'); }} />
+              screen={navigation.sustainmentScreen ?? null} recordId={navigation.sustainmentRecordId ?? null}
+              onGo={(place) => onNavigate({ sustainmentFunctionId: place.functionId, sustainmentScreen: place.screen ?? null, sustainmentRecordId: place.recordId ?? null })}
+              onAddFunction={() => { onNavigate({ sustainmentFunctionId: null, sustainmentScreen: null, sustainmentRecordId: null, sustainmentAddFunction: true }); onViewChange?.('sustainment-console'); }} />
           )}
 
           {activeActivity === 'sustainment-console' && (
             <SustainmentConsole key={navigation.sustainmentId ?? 'new'} sustainmentId={navigation.sustainmentId ?? null}
               startAdding={!!navigation.sustainmentAddFunction}
               onStarted={() => onNavigate({ sustainmentAddFunction: false })}
-              onSelectSustainment={(id) => onNavigate({ sustainmentId: id, sustainmentFunctionId: null, sustainmentAddFunction: false })}
-              onOpenFunction={(sid, fid) => { onNavigate({ sustainmentId: sid, sustainmentFunctionId: fid, sustainmentAddFunction: false }); onViewChange?.('sustainment'); }} />
+              onSelectSustainment={(id) => onNavigate({ sustainmentId: id, sustainmentFunctionId: null, sustainmentScreen: null, sustainmentRecordId: null, sustainmentAddFunction: false })}
+              onOpenFunction={(sid, fid) => { onNavigate({ sustainmentId: sid, sustainmentFunctionId: fid, sustainmentScreen: 'definition', sustainmentRecordId: null, sustainmentAddFunction: false }); onViewChange?.('sustainment'); }} />
           )}
 
           {activeActivity === 'vision' && (

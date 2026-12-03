@@ -1,4 +1,7 @@
-import { DEFINITION_CONTRACT, DEFINITION_SECTIONS, emptySections, type DefinitionSection, type FunctionDefinition } from './definition';
+import {
+  emptyDefinition, type ApprovalDef, type DefinitionSection, type FieldDef, type FunctionDefinition, type MatchDef, type NormDef,
+  type ScreenDef, type ScreenFilter, type TypeDef, type ViewDef,
+} from './definition';
 
 // =============================================================
 // Business templates (業務の型, PRODUCT.md §9.4): the starting definitions
@@ -7,11 +10,23 @@ import { DEFINITION_CONTRACT, DEFINITION_SECTIONS, emptySections, type Definitio
 // for it. Picking copies the text into the Space, in the person's language;
 // the copy is the company's own from then on.
 //
+// A template is a working application as it stands: the records with their
+// fields, who confirms them, and the screens people use. Records that refer
+// to one another are in one function, since a reference points at a record
+// of its own function.
+//
 // Written in English and Japanese; the other languages get the English.
 // =============================================================
 
 type Text = { en: string; ja: string };
 type Lines = Partial<Record<DefinitionSection, Text[]>>;
+
+type FieldTemplate = Omit<FieldDef, 'label' | 'options'> & { label: Text; options?: Text[] };
+type TypeTemplate = Omit<TypeDef, 'label' | 'fields'> & { label: Text; fields: FieldTemplate[] };
+type FilterTemplate = { field: string; is: Text[] };
+type ScreenTemplate = Omit<ScreenDef, 'label' | 'filter' | 'metrics' | 'labels'> & {
+  label: Text; filter?: FilterTemplate[]; metrics?: { key: string; label: Text; sum?: string; filter?: FilterTemplate[] }[]; labels?: Record<string, Text>;
+};
 
 export interface FunctionTemplate {
   key: string;
@@ -19,6 +34,12 @@ export interface FunctionTemplate {
   name: Text;
   intent: Text;
   sections: Lines;
+  types: TypeTemplate[];
+  screens: ScreenTemplate[];
+  approvals?: (Omit<ApprovalDef, 'label' | 'steps'> & { label: Text; steps: (Omit<ApprovalDef['steps'][number], 'label'> & { label: Text })[] })[];
+  norms?: (Omit<NormDef, 'label'> & { label: Text })[];
+  matches?: (Omit<MatchDef, 'label'> & { label: Text })[];
+  views?: (Omit<ViewDef, 'label'> & { label: Text })[];
 }
 
 export interface BusinessTemplate {
@@ -31,6 +52,14 @@ export interface BusinessTemplate {
 }
 
 const T = (en: string, ja: string): Text => ({ en, ja });
+/** A field: its key, its type, its name, and what else its type takes. */
+const F = (key: string, type: string, en: string, ja: string, more: Partial<Omit<FieldTemplate, 'key' | 'type' | 'label'>> = {}): FieldTemplate => ({ key, type, label: T(en, ja), ...more });
+const notes = (): FieldTemplate => F('notes', 'text', 'Notes', 'メモ', { format: 'multiline' });
+
+const STAGE = { lead: T('Lead', '見込み'), proposal: T('Proposal', '提案'), negotiation: T('Negotiation', '交渉'), won: T('Won', '受注'), lost: T('Lost', '失注') };
+const OPEN_STAGES = [STAGE.lead, STAGE.proposal, STAGE.negotiation];
+const ASK = { open: T('Open', '未対応'), doing: T('In progress', '対応中'), waiting: T('Waiting for the customer', '回答待ち'), closed: T('Closed', '完了') };
+const PRIORITY = { urgent: T('Urgent', '緊急'), normal: T('Normal', '通常'), low: T('Low', '低') };
 
 const CRM: BusinessTemplate = {
   key: 'crm', icon: 'lucide:handshake',
@@ -40,50 +69,56 @@ const CRM: BusinessTemplate = {
   functions: [
     {
       key: 'crm.accounts', icon: 'lucide:building-2',
-      name: T('Accounts and contacts', '取引先と担当者'),
-      intent: T('Sales and support keep one record per customer company and the people they deal with.',
-        '営業とサポートが、取引先の会社ごとに一つの記録と、やり取りする担当者を持つ。'),
+      name: T('Customers and deals', '顧客と商談'),
+      intent: T('Sales and support keep one record per customer company, its contacts, every deal and every inquiry, and see what to do next.',
+        '営業とサポートが、取引先ごとに担当者・商談・問い合わせを一つの記録に持ち、次にすることが分かる。'),
       sections: {
-        things: [T('Account — company name, industry, address, owner in our team', '取引先 — 社名・業種・所在地・自社の担当'),
-          T('Contact — name, role, email, phone, which account', '担当者 — 氏名・役職・メール・電話・所属する取引先')],
-        facts: [T('Contact made — date, channel, who, summary', '接触 — 日付・手段・誰が・要点')],
         norms: [T('One account per company; merging two is a proposal until someone confirms it', '会社ごとに取引先は一つ。二つをまとめるのは、人が確かめるまで提案のまま')],
-        intake: [T('Business cards and email signatures', '名刺とメールの署名')],
+        time: [T('A deal with no next step for 14 days is flagged', '次の一手が 14 日ない商談は知らせる'),
+          T('Reply to inquiries within 1 business day; urgent within 2 hours', '問い合わせは 1 営業日以内に回答。緊急は 2 時間以内')],
+        intake: [T('Business cards, email signatures, contact form, support email', '名刺・メールの署名・問い合わせフォーム・サポート用メール')],
       },
-    },
-    {
-      key: 'crm.deals', icon: 'lucide:briefcase',
-      name: T('Deals', '商談'),
-      intent: T('Sales tracks each deal from first contact to signed order, with the expected amount and date.',
-        '営業が商談を最初の接触から受注まで追い、見込みの金額と時期を持つ。'),
-      sections: {
-        things: [T('Deal — account, stage, owner', '商談 — 取引先・段階・担当')],
-        commitments: [T('Expected order — amount, expected close date, confidence', '受注見込み — 金額・受注予定日・確度'),
-          T('Next step — what, by when', '次の一手 — 何を・いつまでに')],
-        facts: [T('Order received — date, amount', '受注 — 日付・金額'), T('Lost — date, reason', '失注 — 日付・理由')],
-        matches: [T('Order received fulfils the expected order', '受注が受注見込みを果たす')],
-        norms: [T('Stages: Lead → Proposal → Negotiation → Won / Lost', '段階：見込み → 提案 → 交渉 → 受注／失注')],
-        time: [T('A deal with no next step for 14 days is flagged', '次の一手が 14 日ない商談は知らせる')],
-        approvals: [T('Discounts over 10% need the sales manager', '10% を超える値引きは営業責任者の承認')],
-      },
-    },
-    {
-      key: 'crm.inquiries', icon: 'lucide:message-square',
-      name: T('Inquiries', '問い合わせ対応'),
-      intent: T('Support answers every inquiry within the promised time and keeps what was asked and answered.',
-        'サポートがすべての問い合わせに約束した時間内で答え、聞かれたことと答えたことを残す。'),
-      sections: {
-        things: [T('Inquiry — from whom, account, topic, priority', '問い合わせ — 誰から・取引先・内容・優先度')],
-        commitments: [T('Reply due — by when', '回答期限 — いつまでに')],
-        facts: [T('Reply sent — date, by whom', '回答 — 日付・誰が'), T('Closed — date, outcome', '完了 — 日付・結果')],
-        matches: [T('Reply sent fulfils reply due', '回答が回答期限を果たす')],
-        time: [T('Reply within 1 business day; urgent within 2 hours', '1 営業日以内に回答。緊急は 2 時間以内')],
-        intake: [T('Contact form, support email', '問い合わせフォーム、サポート用メール')],
-        approvals: [T('Refunds and promises of new features go to a person', '返金と新機能の約束は人が判断する')],
-      },
+      types: [
+        { key: 'deal', kind: 'commitment', label: T('Deal', '商談'), title: 'name', fields: [
+          F('name', 'text', 'Deal name', '商談名'), F('account', 'ref', 'Account', '取引先', { ref: 'account' }),
+          F('stage', 'choice', 'Stage', '段階', { options: Object.values(STAGE) }), F('amount', 'money', 'Expected amount', '見込み金額'),
+          F('close_on', 'date', 'Expected close', '受注予定日'), F('owner', 'text', 'Owner', '担当'),
+          F('next_step', 'text', 'Next step', '次の一手'), F('next_on', 'date', 'Next step by', '次の一手の期日'), notes()] },
+        { key: 'account', kind: 'party', label: T('Account', '取引先'), title: 'name', fields: [
+          F('name', 'text', 'Company name', '社名'), F('industry', 'text', 'Industry', '業種'), F('owner', 'text', 'Owner', '担当'),
+          F('phone', 'text', 'Phone', '電話', { format: 'phone' }), F('website', 'text', 'Website', 'ウェブサイト', { format: 'url' }),
+          F('address', 'text', 'Address', '所在地'), notes()] },
+        { key: 'contact', kind: 'party', label: T('Contact', '担当者'), title: 'name', fields: [
+          F('name', 'text', 'Name', '氏名'), F('account', 'ref', 'Account', '取引先', { ref: 'account' }), F('role', 'text', 'Role', '役職'),
+          F('email', 'text', 'Email', 'メール', { format: 'email' }), F('phone', 'text', 'Phone', '電話', { format: 'phone' }), notes()] },
+        { key: 'inquiry', kind: 'commitment', label: T('Inquiry', '問い合わせ'), title: 'subject', fields: [
+          F('subject', 'text', 'Subject', '件名'), F('account', 'ref', 'Account', '取引先', { ref: 'account' }), F('contact', 'ref', 'Contact', '担当者', { ref: 'contact' }),
+          F('status', 'choice', 'Status', '状態', { options: Object.values(ASK) }), F('priority', 'choice', 'Priority', '優先度', { options: Object.values(PRIORITY) }),
+          F('received_on', 'date', 'Received', '受付日'), F('due_on', 'date', 'Reply by', '回答期限'), F('owner', 'text', 'Owner', '担当'),
+          F('question', 'text', 'Question', '内容', { format: 'multiline' }), F('answer', 'text', 'Answer', '回答', { format: 'multiline' })] },
+        { key: 'activity', kind: 'fact', label: T('Contact made', '接触の記録'), title: 'summary', fields: [
+          F('summary', 'text', 'Summary', '要点'), F('on', 'date', 'Date', '日付'),
+          F('channel', 'choice', 'Channel', '手段', { options: [T('Meeting', '訪問・面談'), T('Call', '電話'), T('Email', 'メール'), T('Online', 'オンライン')] }),
+          F('account', 'ref', 'Account', '取引先', { ref: 'account' }), F('deal', 'ref', 'Deal', '商談', { ref: 'deal' }), F('who', 'text', 'By', '記録した人'), notes()] },
+      ],
+      screens: [
+        { key: 'deals', type: 'deal', label: T('Deals', '商談'), icon: 'lucide:briefcase', layout: 'board', group: 'stage', date: 'close_on', columns: ['account', 'stage', 'amount', 'close_on', 'owner', 'next_step', 'next_on'],
+          metrics: [
+            { key: 'open_count', label: T('Open deals', '進行中の商談'), filter: [{ field: 'stage', is: OPEN_STAGES }] },
+            { key: 'open_amount', label: T('Open pipeline', '進行中の見込み金額'), sum: 'amount', filter: [{ field: 'stage', is: OPEN_STAGES }] },
+            { key: 'won_amount', label: T('Won', '受注した金額'), sum: 'amount', filter: [{ field: 'stage', is: [STAGE.won] }] }] },
+        { key: 'accounts', type: 'account', label: T('Accounts', '取引先'), icon: 'lucide:building-2', columns: ['industry', 'owner', 'phone', 'website', 'address'], order: [{ column: 'name' }] },
+        { key: 'contacts', type: 'contact', label: T('Contacts', '担当者'), columns: ['account', 'role', 'email', 'phone'], order: [{ column: 'name' }] },
+        { key: 'inquiries', type: 'inquiry', label: T('Inquiries', '問い合わせ'), icon: 'lucide:message-square', group: 'status', date: 'due_on', columns: ['account', 'status', 'priority', 'due_on', 'owner', 'received_on'], order: [{ column: 'status' }, { column: 'due_on' }],
+          metrics: [{ key: 'unanswered', label: T('Inquiries to answer', '未完了の問い合わせ'), filter: [{ field: 'status', is: [ASK.open, ASK.doing, ASK.waiting] }] }] },
+        { key: 'activities', type: 'activity', label: T('Contacts made', '接触の記録'), icon: 'lucide:phone', date: 'on', columns: ['on', 'channel', 'account', 'deal', 'who'] },
+      ],
     },
   ],
 };
+
+const BILL = { draft: T('To send', '発行前'), sent: T('Sent', '送付済み'), paid: T('Paid', '入金済み'), void: T('Void', '取り消し') };
+const COST = [T('Travel', '旅費交通費'), T('Meals', '会議・飲食費'), T('Supplies', '消耗品費'), T('Communication', '通信費'), T('Other', 'その他')];
 
 const ACCOUNTING: BusinessTemplate = {
   key: 'accounting', icon: 'lucide:receipt',
@@ -93,19 +128,47 @@ const ACCOUNTING: BusinessTemplate = {
   functions: [
     {
       key: 'accounting.invoicing', icon: 'lucide:file-text',
-      name: T('Invoicing', '請求'),
-      intent: T('Accounting sends every customer a correct invoice on the closing day and knows what is still unpaid.',
-        '経理が締め日にすべての取引先へ正しい請求書を出し、未入金を把握する。'),
+      name: T('Invoicing and payments', '請求と入金'),
+      intent: T('Accounting sends every customer a correct invoice, matches each deposit to the invoices it pays and knows what is still unpaid.',
+        '経理がすべての取引先へ正しい請求書を出し、入金を請求に消し込み、未入金を把握する。'),
       sections: {
-        things: [T('Customer — billing address, payment terms', '取引先 — 請求先・支払条件'), T('Invoice — number, issue date, lines, total, tax', '請求書 — 番号・発行日・明細・合計・税')],
-        commitments: [T('Payment due — amount, due date', '入金予定 — 金額・支払期日')],
-        facts: [T('Delivery or work done — date, quantity, unit price', '納品・作業 — 日付・数量・単価'), T('Invoice sent — date, to whom', '請求書の送付 — 日付・送付先')],
-        matches: [T('Each invoice line comes from a delivery', '請求の明細は納品から来る')],
-        norms: [T('Tax: standard 10%, reduced 8%; round down per invoice', '税：標準 10%・軽減 8%、請求書ごとに切り捨て'),
-          T('Qualified invoice: our registration number on every invoice', '適格請求書：登録番号をすべての請求書に記載')],
-        time: [T('Close on the 20th, invoice by the 25th, due end of next month', '20 日締め、25 日までに発行、翌月末払い')],
-        approvals: [T('Invoices over ¥1,000,000 are checked by the accounting lead before sending', '100 万円を超える請求書は送付前に経理責任者が確認')],
+        norms: [T('The total is the amount plus tax', '合計は税抜の金額と税の和')],
+        time: [T('Close on the 20th, invoice by the 25th, due end of next month', '20 日締め、25 日までに発行、翌月末払い'),
+          T('Overdue after the due date: reminder on day 3, call on day 10', '期日を過ぎたら 3 日目に催促メール、10 日目に電話')],
+        intake: [T('Bank statement (CSV) every morning', '毎朝の銀行明細（CSV）')],
       },
+      types: [
+        { key: 'invoice', kind: 'commitment', label: T('Invoice', '請求書'), title: 'number', fields: [
+          F('number', 'text', 'Invoice number', '請求番号'), F('customer', 'ref', 'Customer', '取引先', { ref: 'customer' }), F('subject', 'text', 'Subject', '件名'),
+          F('status', 'choice', 'Status', '状態', { options: Object.values(BILL) }), F('issued_on', 'date', 'Issued', '発行日'), F('due_on', 'date', 'Due', '支払期日'),
+          F('amount', 'money', 'Amount before tax', '税抜の金額'), F('tax', 'money', 'Tax', '税'), F('total', 'money', 'Total', '合計'), F('lines', 'text', 'Lines', '明細', { format: 'multiline' }), notes()] },
+        { key: 'deposit', kind: 'fact', label: T('Deposit', '入金'), title: 'payer', fields: [
+          F('payer', 'text', 'Payer name', '振込名義'), F('on', 'date', 'Date', '入金日'), F('amount', 'money', 'Amount', '金額'),
+          F('customer', 'ref', 'Customer', '取引先', { ref: 'customer' }), notes()] },
+        { key: 'application', kind: 'fact', label: T('Payment match', '消し込み'), title: 'memo', fields: [
+          F('memo', 'text', 'What is matched', '内容'), F('invoice', 'ref', 'Invoice', '請求書', { ref: 'invoice' }), F('deposit', 'ref', 'Deposit', '入金', { ref: 'deposit' }),
+          F('amount', 'money', 'Amount matched', '消し込む金額')] },
+        { key: 'customer', kind: 'party', label: T('Customer', '取引先'), title: 'name', fields: [
+          F('name', 'text', 'Customer name', '取引先名'), F('address', 'text', 'Billing address', '請求先の住所'), F('email', 'text', 'Email', 'メール', { format: 'email' }),
+          F('terms', 'text', 'Payment terms', '支払条件'), F('payer_name', 'text', 'Payer name', '振込名義'), notes()] },
+      ],
+      norms: [{ key: 'invoice_total', label: T('Total with tax', '税込の合計'), on: 'invoice', derive: 'total', expr: 'amount + tax', version: 1 }],
+      matches: [{ key: 'payment', label: T('Payments', '入金の消し込み'), type: 'application', amount: 'amount', commitment: { field: 'invoice', amount: 'total' }, fact: { field: 'deposit', amount: 'amount' } }],
+      views: [{ key: 'receivables', label: T('Unpaid invoices', '未入金の請求'), type: 'invoice',
+        columns: { number: 'number', customer: 'customer.name', due_on: 'due_on', total: 'total', left: 'total - sum(application.filter(a, a.invoice.number == number).map(a, a.amount))', overdue: 'as_of > due_on' },
+        where: 'status != "VOID" && total - sum(application.filter(a, a.invoice.number == number).map(a, a.amount)) > 0', order: [{ column: 'due_on' }] }],
+      screens: [
+        { key: 'invoices', type: 'invoice', label: T('Invoices', '請求書'), icon: 'lucide:file-text', group: 'status', date: 'due_on', columns: ['customer', 'subject', 'status', 'issued_on', 'due_on', 'total'],
+          metrics: [
+            { key: 'to_send', label: T('To send', '発行前の請求'), filter: [{ field: 'status', is: [BILL.draft] }] },
+            { key: 'awaiting', label: T('Sent and unpaid', '送付済み・未入金'), sum: 'total', filter: [{ field: 'status', is: [BILL.sent] }] },
+            { key: 'paid', label: T('Paid', '入金済み'), sum: 'total', filter: [{ field: 'status', is: [BILL.paid] }] }] },
+        { key: 'deposits', type: 'deposit', label: T('Deposits', '入金'), icon: 'lucide:wallet', date: 'on', columns: ['on', 'amount', 'customer'] },
+        { key: 'applications', type: 'application', label: T('Payment matches', '消し込み'), icon: 'lucide:arrow-left-right', columns: ['invoice', 'deposit', 'amount'] },
+        { key: 'customers', type: 'customer', label: T('Customers', '取引先'), columns: ['email', 'terms', 'payer_name', 'address'], order: [{ column: 'name' }] },
+        { key: 'unpaid', view: 'receivables', label: T('Unpaid invoices', '未入金の請求'), columns: ['number', 'customer', 'due_on', 'overdue', 'total', 'left'], totals: ['total', 'left'], labels: {
+          number: T('Invoice number', '請求番号'), customer: T('Customer', '取引先'), due_on: T('Due', '支払期日'), total: T('Total', '合計'), left: T('Left to pay', '残り'), overdue: T('Overdue', '期日超過') } },
+      ],
     },
     {
       key: 'accounting.expenses', icon: 'lucide:wallet',
@@ -113,34 +176,31 @@ const ACCOUNTING: BusinessTemplate = {
       intent: T('Members claim what they paid for the company; accounting checks the receipt and pays it back.',
         'メンバーが会社のために払ったものを申請し、経理が領収書を確かめて払い戻す。'),
       sections: {
-        things: [T('Claim — who, date, purpose, amount, category', '申請 — 誰が・日付・用途・金額・科目'), T('Receipt — image or PDF', '領収書 — 画像または PDF')],
-        commitments: [T('Reimbursement — amount, pay date', '払い戻し — 金額・支払日')],
-        facts: [T('Paid by the member — date, amount, shop', '立替 — 日付・金額・店'), T('Reimbursed — date, amount', '払い戻し済み — 日付・金額')],
-        matches: [T('Each claim has its receipt', '申請ごとに領収書がある')],
-        norms: [T('Meals with customers up to ¥5,000 per person', '取引先との会食は 1 人 5,000 円まで'), T('Claims older than 3 months are not accepted', '3 か月より前の立替は受け付けない')],
+        norms: [T('Each claim has its receipt', '申請ごとに領収書がある'), T('Claims older than 3 months are not accepted', '3 か月より前の立替は受け付けない')],
         time: [T('Claims close at month end; paid on the 10th', '月末締め、翌 10 日払い')],
         intake: [T('Receipt photos sent by chat or email', 'チャットやメールで送られた領収書の写真')],
-        approvals: [T('The member’s manager, then accounting', '本人の上長、次に経理')],
       },
-    },
-    {
-      key: 'accounting.matching', icon: 'lucide:arrow-left-right',
-      name: T('Payment matching', '入金消込'),
-      intent: T('Accounting matches each bank deposit to the invoices it pays and chases what is overdue.',
-        '経理が入金を対応する請求に結び付け、期日を過ぎたものを催促する。'),
-      sections: {
-        things: [T('Bank account', '銀行口座')],
-        commitments: [T('Payment due — from invoicing', '入金予定 — 請求から')],
-        facts: [T('Deposit — date, amount, payer name', '入金 — 日付・金額・振込名義')],
-        matches: [T('One deposit can pay several invoices, or part of one', '入金 1 件で複数の請求、または一部を消し込める')],
-        norms: [T('Bank fee differences up to ¥880 are written off as fees', '880 円までの差額は振込手数料として処理')],
-        time: [T('Overdue after the due date: reminder on day 3, call on day 10', '期日を過ぎたら 3 日目に催促メール、10 日目に電話')],
-        intake: [T('Bank statement (CSV) every morning', '毎朝の銀行明細（CSV）')],
-        approvals: [T('Writing off an unpaid balance needs the accounting lead', '未回収の償却は経理責任者の承認')],
-      },
+      types: [
+        { key: 'claim', kind: 'document', label: T('Expense claim', '経費の申請'), title: 'purpose', fields: [
+          F('purpose', 'text', 'What for', '用途'), F('member', 'text', 'Claimed by', '申請者'), F('paid_on', 'date', 'Paid on', '支払日'),
+          F('category', 'choice', 'Category', '科目', { options: COST }), F('amount', 'money', 'Amount', '金額'), F('shop', 'text', 'Shop', '支払先'),
+          F('payment', 'choice', 'Paid with', '支払方法', { options: [T('Own money', '立替'), T('Company card', '会社のカード')] }), notes()] },
+        { key: 'reimbursement', kind: 'fact', label: T('Reimbursement', '払い戻し'), title: 'title', fields: [
+          F('title', 'text', 'What was paid back', '内容'), F('claim', 'ref', 'Claim', '申請', { ref: 'claim' }), F('paid_on', 'date', 'Paid back on', '払い戻し日'), F('amount', 'money', 'Amount', '金額')] },
+      ],
+      approvals: [{ key: 'claim_check', label: T('Expense claims', '経費の申請'), type: 'claim', steps: [{ label: T('Accounting', '経理の確認'), role: 'owner' }] }],
+      screens: [
+        { key: 'claims', type: 'claim', label: T('Expense claims', '経費の申請'), icon: 'lucide:wallet', group: 'category', date: 'paid_on', columns: ['member', 'paid_on', 'category', 'amount', 'shop', 'payment'],
+          metrics: [{ key: 'count', label: T('Claims', '申請の件数') }, { key: 'total', label: T('Claimed', '申請の合計'), sum: 'amount' }] },
+        { key: 'reimbursements', type: 'reimbursement', label: T('Reimbursements', '払い戻し'), columns: ['claim', 'paid_on', 'amount'],
+          metrics: [{ key: 'paid', label: T('Paid back', '払い戻した合計'), sum: 'amount' }] },
+      ],
     },
   ],
 };
+
+const STEP = { todo: T('To do', '未着手'), doing: T('In progress', '進行中'), done: T('Done', '完了') };
+const LEAVE = [T('Paid leave', '有給休暇'), T('Sick leave', '病気休暇'), T('Special leave', '特別休暇'), T('Unpaid', '欠勤')];
 
 const HR: BusinessTemplate = {
   key: 'hr', icon: 'lucide:users',
@@ -150,35 +210,42 @@ const HR: BusinessTemplate = {
   functions: [
     {
       key: 'hr.attendance', icon: 'lucide:clock',
-      name: T('Attendance', '勤怠'),
-      intent: T('Members record their working hours; managers check overtime and leave before payroll closes.',
-        'メンバーが勤務時間を記録し、上長が給与の締め前に残業と休暇を確かめる。'),
+      name: T('Members and attendance', 'メンバーと勤怠'),
+      intent: T('Members record their working hours and leave; managers check them before payroll closes, and HR gets joining and leaving done on time.',
+        'メンバーが勤務と休暇を記録し、上長が給与の締め前に確かめ、人事が入退社の手続きを期限までに済ませる。'),
       sections: {
-        things: [T('Member — contract type, standard hours', 'メンバー — 雇用形態・所定労働時間')],
-        commitments: [T('Shift or planned leave', '予定の勤務・休暇')],
-        facts: [T('Clock in / out — date, time', '出勤・退勤 — 日付・時刻'), T('Leave taken — date, kind', '休暇の取得 — 日付・種類')],
-        matches: [T('Each day worked matches a shift or is overtime', '勤務した日は予定の勤務か残業のどちらか')],
-        norms: [T('Overtime limit: 45 hours a month', '残業の上限：月 45 時間'), T('Five days of paid leave a year must be taken', '年 5 日の有給休暇を取らせる')],
+        norms: [T('Overtime limit: 45 hours a month', '残業の上限：月 45 時間')],
         time: [T('Close on the last day of the month', '月末締め')],
-        approvals: [T('Overtime and leave by the member’s manager', '残業と休暇は本人の上長が承認')],
       },
-    },
-    {
-      key: 'hr.onboarding', icon: 'lucide:user-plus',
-      name: T('Joining and leaving', '入社・退社の手続き'),
-      intent: T('HR makes sure every new and leaving member gets the same steps done, on time.',
-        '人事が、入社・退社するすべての人に同じ手続きを期限までに済ませる。'),
-      sections: {
-        things: [T('Member — start or end date, role, unit', 'メンバー — 入社日または退社日・役割・所属')],
-        commitments: [T('Checklist — contract, accounts, equipment, insurance filing', '手続きの一覧 — 契約・アカウント・貸与品・保険の届け出')],
-        facts: [T('Step done — date, by whom', '手続きの完了 — 日付・誰が')],
-        matches: [T('Each step done ticks the checklist', '完了した手続きが一覧を埋める')],
-        time: [T('Social insurance filed within 5 days of joining', '社会保険は入社から 5 日以内に届け出')],
-        approvals: [T('Contract terms by the unit lead and HR', '契約条件は所属長と人事が承認')],
-      },
+      types: [
+        { key: 'workday', kind: 'fact', label: T('Workday', '勤務'), title: 'title', fields: [
+          F('title', 'text', 'What was worked on', '業務の内容'), F('member', 'ref', 'Member', 'メンバー', { ref: 'member' }), F('on', 'date', 'Date', '日付'),
+          F('start_at', 'datetime', 'Start', '出勤'), F('end_at', 'datetime', 'End', '退勤'), F('hours', 'quantity', 'Hours worked', '労働時間', { unit: 'h' }), F('overtime', 'quantity', 'Overtime', '残業', { unit: 'h' }), notes()] },
+        { key: 'leave', kind: 'commitment', label: T('Leave request', '休暇の申請'), title: 'reason', fields: [
+          F('reason', 'text', 'Reason', '理由'), F('member', 'ref', 'Member', 'メンバー', { ref: 'member' }), F('kind', 'choice', 'Kind', '種類', { options: LEAVE }),
+          F('from_on', 'date', 'From', '開始日'), F('to_on', 'date', 'To', '終了日'), F('days', 'quantity', 'Days', '日数', { unit: 'day' })] },
+        { key: 'procedure', kind: 'commitment', label: T('Procedure', '入退社の手続き'), title: 'name', fields: [
+          F('name', 'text', 'Step', '手続き'), F('member', 'ref', 'Member', 'メンバー', { ref: 'member' }), F('kind', 'choice', 'For', '区分', { options: [T('Joining', '入社'), T('Leaving', '退社')] }),
+          F('status', 'choice', 'Status', '状態', { options: Object.values(STEP) }), F('due_on', 'date', 'Due', '期限'), F('owner', 'text', 'Owner', '担当'), notes()] },
+        { key: 'member', kind: 'party', label: T('Member', 'メンバー'), title: 'name', fields: [
+          F('name', 'text', 'Name', '氏名'), F('unit', 'text', 'Unit', '所属'), F('role', 'text', 'Role', '役職'),
+          F('contract', 'choice', 'Contract', '雇用形態', { options: [T('Full time', '正社員'), T('Fixed term', '契約社員'), T('Part time', 'パート・アルバイト')] }),
+          F('joined_on', 'date', 'Joined', '入社日'), F('left_on', 'date', 'Left', '退社日'), F('email', 'text', 'Email', 'メール', { format: 'email' }), notes()] },
+      ],
+      approvals: [{ key: 'leave_check', label: T('Leave requests', '休暇の申請'), type: 'leave', steps: [{ label: T('Manager', '上長の承認'), role: 'owner' }] }],
+      screens: [
+        { key: 'workdays', type: 'workday', label: T('Attendance', '勤怠'), icon: 'lucide:clock', date: 'on', columns: ['member', 'on', 'start_at', 'end_at', 'hours', 'overtime'],
+          metrics: [{ key: 'hours', label: T('Hours worked', '労働時間の合計'), sum: 'hours' }, { key: 'overtime', label: T('Overtime', '残業の合計'), sum: 'overtime' }] },
+        { key: 'leaves', type: 'leave', label: T('Leave', '休暇'), icon: 'lucide:calendar-days', layout: 'calendar', date: 'from_on', group: 'kind', columns: ['member', 'kind', 'from_on', 'to_on', 'days'] },
+        { key: 'procedures', type: 'procedure', label: T('Joining and leaving', '入社・退社の手続き'), icon: 'lucide:user-plus', layout: 'board', group: 'status', date: 'due_on', columns: ['member', 'kind', 'status', 'due_on', 'owner'],
+          metrics: [{ key: 'open', label: T('Steps left', '残っている手続き'), filter: [{ field: 'status', is: [STEP.todo, STEP.doing] }] }] },
+        { key: 'members', type: 'member', label: T('Members', 'メンバー'), columns: ['unit', 'role', 'contract', 'joined_on', 'email'], order: [{ column: 'name' }] },
+      ],
     },
   ],
 };
+
+const ORDER = { draft: T('To order', '発注前'), ordered: T('Ordered', '発注済み'), part: T('Part received', '一部入荷'), received: T('Received', '入荷済み'), cancelled: T('Cancelled', '取り消し') };
 
 const INVENTORY: BusinessTemplate = {
   key: 'inventory', icon: 'lucide:package',
@@ -188,30 +255,46 @@ const INVENTORY: BusinessTemplate = {
   functions: [
     {
       key: 'inventory.orders', icon: 'lucide:shopping-cart',
-      name: T('Purchase orders', '発注'),
-      intent: T('Purchasing orders from suppliers, checks what arrives and passes the supplier’s invoice to accounting.',
-        '購買が仕入先へ発注し、届いたものを確かめ、仕入先の請求書を経理へ回す。'),
+      name: T('Orders and stock', '発注と在庫'),
+      intent: T('Purchasing orders from suppliers and checks what arrives; the warehouse knows the stock of every item and corrects it with a count.',
+        '購買が仕入先へ発注して入荷を確かめ、倉庫がすべての品目の在庫を把握し、棚卸で正す。'),
       sections: {
-        things: [T('Supplier — terms, lead time', '仕入先 — 取引条件・納期'), T('Item — code, unit, unit price', '品目 — 品番・単位・単価')],
-        commitments: [T('Purchase order — items, quantity, delivery date', '発注 — 品目・数量・納期')],
-        facts: [T('Goods received — date, quantity', '入荷 — 日付・数量'), T('Supplier invoice — date, amount', '仕入先の請求 — 日付・金額')],
-        matches: [T('Order, receipt and invoice agree (three-way match)', '発注・入荷・請求が一致する（三点照合）')],
-        approvals: [T('Orders over ¥300,000 need the purchasing lead', '30 万円を超える発注は購買責任者の承認')],
-        intake: [T('Supplier invoices and delivery notes by email', 'メールで届く仕入先の請求書と納品書')],
-      },
-    },
-    {
-      key: 'inventory.stock', icon: 'lucide:boxes',
-      name: T('Stock and stocktake', '在庫と棚卸'),
-      intent: T('The warehouse knows the stock of every item and corrects it with a count each month.',
-        '倉庫がすべての品目の在庫を把握し、毎月の棚卸で正す。'),
-      sections: {
-        things: [T('Item', '品目'), T('Location — warehouse, shelf', '保管場所 — 倉庫・棚')],
-        facts: [T('Stock in / out — date, quantity, why', '入庫・出庫 — 日付・数量・理由'), T('Count — date, quantity counted', '棚卸 — 日付・数えた数量')],
         norms: [T('Reorder when stock falls below the safety level', '安全在庫を下回ったら発注する')],
         time: [T('Count on the last business day of the month', '月末の最終営業日に棚卸')],
-        approvals: [T('Differences over 2% after a count are checked by the warehouse lead', '棚卸の差異が 2% を超えたら倉庫責任者が確認')],
+        intake: [T('Supplier invoices and delivery notes by email', 'メールで届く仕入先の請求書と納品書')],
       },
+      types: [
+        { key: 'order', kind: 'commitment', label: T('Purchase order', '発注'), title: 'number', fields: [
+          F('number', 'text', 'Order number', '発注番号'), F('supplier', 'ref', 'Supplier', '仕入先', { ref: 'supplier' }), F('item', 'ref', 'Item', '品目', { ref: 'item' }),
+          F('quantity', 'number', 'Quantity', '数量'), F('price', 'money', 'Unit price', '単価'), F('total', 'money', 'Total', '合計'),
+          F('status', 'choice', 'Status', '状態', { options: Object.values(ORDER) }), F('ordered_on', 'date', 'Ordered', '発注日'), F('due_on', 'date', 'Delivery date', '納期'), notes()] },
+        { key: 'receipt', kind: 'fact', label: T('Goods received', '入荷'), title: 'note_number', fields: [
+          F('note_number', 'text', 'Delivery note', '納品書番号'), F('order', 'ref', 'Purchase order', '発注', { ref: 'order' }), F('item', 'ref', 'Item', '品目', { ref: 'item' }),
+          F('quantity', 'number', 'Quantity', '数量'), F('on', 'date', 'Received on', '入荷日'), notes()] },
+        { key: 'movement', kind: 'fact', label: T('Stock movement', '入出庫'), title: 'reason', fields: [
+          F('reason', 'text', 'Reason', '理由'), F('item', 'ref', 'Item', '品目', { ref: 'item' }), F('kind', 'choice', 'In or out', '区分', { options: [T('In', '入庫'), T('Out', '出庫')] }),
+          F('quantity', 'number', 'Quantity', '数量'), F('on', 'date', 'Date', '日付')] },
+        { key: 'count', kind: 'fact', label: T('Stock count', '棚卸'), title: 'place', fields: [
+          F('place', 'text', 'Place', '保管場所'), F('item', 'ref', 'Item', '品目', { ref: 'item' }), F('quantity', 'number', 'Counted', '数えた数'), F('on', 'date', 'Counted on', '棚卸日'), F('who', 'text', 'Counted by', '数えた人'), notes()] },
+        { key: 'item', kind: 'resource', label: T('Item', '品目'), title: 'name', fields: [
+          F('name', 'text', 'Item name', '品名'), F('code', 'text', 'Code', '品番'), F('supplier', 'ref', 'Supplier', '仕入先', { ref: 'supplier' }), F('unit', 'text', 'Unit', '単位'),
+          F('price', 'money', 'Unit price', '単価'), F('safety', 'number', 'Safety level', '安全在庫'), notes()] },
+        { key: 'supplier', kind: 'party', label: T('Supplier', '仕入先'), title: 'name', fields: [
+          F('name', 'text', 'Supplier name', '仕入先名'), F('terms', 'text', 'Terms', '取引条件'), F('lead_days', 'number', 'Lead time in days', '納期（日）'),
+          F('email', 'text', 'Email', 'メール', { format: 'email' }), F('phone', 'text', 'Phone', '電話', { format: 'phone' }), notes()] },
+      ],
+      norms: [{ key: 'order_total', label: T('Order total', '発注の合計'), on: 'order', derive: 'total', expr: 'price * quantity', version: 1 }],
+      screens: [
+        { key: 'orders', type: 'order', label: T('Purchase orders', '発注'), icon: 'lucide:shopping-cart', group: 'status', date: 'due_on', columns: ['supplier', 'item', 'quantity', 'total', 'status', 'due_on'],
+          metrics: [
+            { key: 'to_order', label: T('To order', '発注前'), filter: [{ field: 'status', is: [ORDER.draft] }] },
+            { key: 'on_order', label: T('On order', '入荷待ちの金額'), sum: 'total', filter: [{ field: 'status', is: [ORDER.ordered, ORDER.part] }] }] },
+        { key: 'receipts', type: 'receipt', label: T('Goods received', '入荷'), icon: 'lucide:package-check', date: 'on', columns: ['order', 'item', 'quantity', 'on'] },
+        { key: 'movements', type: 'movement', label: T('Stock movements', '入出庫'), icon: 'lucide:arrow-left-right', date: 'on', columns: ['item', 'kind', 'quantity', 'on'] },
+        { key: 'counts', type: 'count', label: T('Stock counts', '棚卸'), icon: 'lucide:clipboard-check', date: 'on', columns: ['item', 'quantity', 'on', 'who'] },
+        { key: 'items', type: 'item', label: T('Items', '品目'), icon: 'lucide:boxes', columns: ['code', 'supplier', 'unit', 'price', 'safety'], order: [{ column: 'name' }] },
+        { key: 'suppliers', type: 'supplier', label: T('Suppliers', '仕入先'), columns: ['terms', 'lead_days', 'email', 'phone'], order: [{ column: 'name' }] },
+      ],
     },
   ],
 };
@@ -224,10 +307,31 @@ export function say(text: Text, locale: string): string {
   return locale === 'ja' ? text.ja : text.en;
 }
 
+/** The template a function started from, while Clayware still hands it out. */
+export function templateOf(key: string | null): FunctionTemplate | null {
+  return key === null ? null : BUSINESS_TEMPLATES.flatMap((b) => b.functions).find((f) => f.key === key) ?? null;
+}
+
 /** The definition a function template starts a function with, in the
  *  person's language. */
 export function definitionFromTemplate(tpl: FunctionTemplate, locale: string): FunctionDefinition {
-  const sections = emptySections();
-  for (const s of DEFINITION_SECTIONS) sections[s] = (tpl.sections[s] ?? []).map((line) => say(line, locale));
-  return { contract: DEFINITION_CONTRACT, intent: say(tpl.intent, locale), sections, types: [], norms: [], intakes: [], approvals: [], norm_approvals: [], matches: [], allocations: [], views: [], closings: [], subjects: [] };
+  const tr = (text: Text) => say(text, locale);
+  const filters = (list: FilterTemplate[] | undefined): ScreenFilter[] | undefined => list?.map((f) => ({ field: f.field, is: f.is.map(tr) }));
+  const def = emptyDefinition(tr(tpl.intent));
+  for (const [section, lines] of Object.entries(tpl.sections)) def.sections[section as DefinitionSection] = lines.map(tr);
+  def.types = tpl.types.map((type) => ({
+    ...type, label: tr(type.label),
+    fields: type.fields.map(({ options, ...f }) => ({ ...f, label: tr(f.label), ...(options ? { options: options.map(tr) } : {}) })),
+  }));
+  def.norms = (tpl.norms ?? []).map((n) => ({ ...n, label: tr(n.label) }));
+  def.matches = (tpl.matches ?? []).map((m) => ({ ...m, label: tr(m.label) }));
+  def.views = (tpl.views ?? []).map((v) => ({ ...v, label: tr(v.label), ...(v.where ? { where: v.where.replaceAll('"VOID"', JSON.stringify(tr(BILL.void))) } : {}) }));
+  def.approvals = (tpl.approvals ?? []).map((a) => ({ ...a, label: tr(a.label), steps: a.steps.map((st) => ({ ...st, label: tr(st.label) })) }));
+  def.screens = tpl.screens.map(({ filter, metrics, labels, ...s }) => ({
+    ...s, label: tr(s.label),
+    ...(filter ? { filter: filters(filter) } : {}),
+    ...(metrics ? { metrics: metrics.map(({ filter: of, ...m }) => ({ ...m, label: tr(m.label), ...(of ? { filter: filters(of) } : {}) })) } : {}),
+    ...(labels ? { labels: Object.fromEntries(Object.entries(labels).map(([k, v]) => [k, tr(v)])) } : {}),
+  }));
+  return def;
 }

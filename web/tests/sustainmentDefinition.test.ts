@@ -36,10 +36,13 @@ describe('withSection', () => {
 
 describe('publishGaps', () => {
   it('asks for an intent, a thing, and a commitment or fact', () => {
-    expect(publishGaps(emptyDefinition())).toHaveLength(3);
+    expect(publishGaps(emptyDefinition())).toHaveLength(4);
     const def = withSection(withSection(emptyDefinition('Bill customers'), 'things', ['Invoice']), 'facts', ['Invoice sent']);
-    expect(publishGaps(def)).toEqual([]);
-    expect(publishGaps(withSection(emptyDefinition('x'), 'things', ['Invoice']))).toEqual([{ message: 'Add at least one commitment or fact.' }]);
+    expect(publishGaps({ ...def, types: [{ key: 'sent', kind: 'fact', fields: [] }] })).toEqual([]);
+  });
+  it('asks for a type of record: lines alone give no screens', () => {
+    const def = withSection(withSection(emptyDefinition('Bill customers'), 'things', ['Invoice']), 'facts', ['Invoice sent']);
+    expect(publishGaps(def).map((g) => g.message)).toEqual(['Add at least one type of record with its fields. Without one the function has no screens.']);
   });
   it('counts typed things, commitments and facts as well as lines', () => {
     const def = readDefinition({ intent: 'x', types: [{ key: 'payee', kind: 'party', fields: [] }, { key: 'paid', kind: 'fact', fields: [] }] });

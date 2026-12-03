@@ -1348,6 +1348,13 @@
           },
           "description": "対象（履歴を横断して読む単位。器が読む）。省略可"
         },
+        "screens": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          },
+          "description": "画面（使う人が開く一覧・ボード・カレンダー。器が描く）。省略可だが、業務アプリとして使うものには書く"
+        },
         "definition": {
           "type": "object",
           "description": "定義書を入れ子で渡す別形（getSustainmentFunction の返り値の形）。中身を展開して受け取る。トップレベルと両方ある場合はトップレベルが優先"
@@ -1469,6 +1476,13 @@
             "type": "object"
           },
           "description": "対象の一覧を丸ごと置き換える"
+        },
+        "screens": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          },
+          "description": "画面の一覧を丸ごと置き換える"
         },
         "definition": {
           "type": "object",

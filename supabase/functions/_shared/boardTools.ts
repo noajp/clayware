@@ -40,6 +40,9 @@ export type ToolResult =
 export interface BoardActor {
   agent: string;
   userId: string | null;
+  /** A person at the app's own screens, not an AI or a script acting for
+   *  them: only clayware-api says so, for a signed-in session (never a token). */
+  person?: boolean;
 }
 
 /** The verbs an Element can ask for (elements.action); the first four only a
