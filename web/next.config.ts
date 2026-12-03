@@ -12,6 +12,13 @@ const nextConfig: NextConfig = {
       { source: '/homepage/:page', destination: '/homepage/:page.html' },
     ];
   },
+  // A link kept elsewhere to a page that is no longer there.
+  async redirects() {
+    return [
+      { source: '/homepage/strategy', destination: '/homepage/product', permanent: true },
+      { source: '/homepage/ja/strategy', destination: '/homepage/ja/product', permanent: true },
+    ];
+  },
   async headers() {
     // srcdoc apps still render, but cannot navigate their frame to an external
     // URL carrying private inputs. Inner CSP also blocks subresource requests.
