@@ -3,10 +3,10 @@
 import { formatError } from '@/Function/shared/formatError';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { ChevronRight, ExternalLink, Search } from '@/ui/icons';
+import { ExternalLink, Search } from '@/ui/icons';
 import { Button } from '@/ui/button';
 import { Input } from '@/ui/input';
-import { CARD_FLAT, CARD_HOVER, FONT, SETTINGS_ISLAND } from '@/shared/designTokens';
+import { SETTINGS_ISLAND } from '@/shared/designTokens';
 import { cn } from '@/lib/utils';
 import { useI18n } from '@/Function/i18n/I18nProvider';
 import { useCurrentUserId } from '@/providers/authContext';
@@ -20,7 +20,7 @@ import {
 import { useIntegrationOAuthStatus, useIntegrations, useIsSpaceOwner } from './data';
 import { useSpaceApprovalMode } from './approvalModeData';
 import { APPROVAL_MODE_LABELS } from './approvalModeModel';
-import { ServiceCard, type ServiceCardTone } from './ServiceCard';
+import { ServiceGroup, ServiceRow, type ServiceRowTone } from './ServiceRow';
 import { setActiveSettingsSection } from '@/Function/settings/settingsNav';
 import { createDraft, useIntegrationDrafts } from './draftData';
 import { DRAFT_STATUS_LABELS, reconcileDraftWeb } from './draftModel';
@@ -32,30 +32,29 @@ import { attentionItems, type AttentionItem } from './connectorsAttention';
 import { dismissConnectionAsk, useConnectionAsks } from './connectionAskData';
 import { Textarea } from '@/ui/textarea';
 import type { IntegrationDraft } from '@/types/database';
-import { IntegrationIcon } from './IntegrationDetailDialog';
 import { ConnectDialogHost, openedForIntegration, openedForPreset, openedForRegistryEntry, type OpenedConnection } from './ConnectDialogHost';
 import { setOAuthOutcome, useOAuthOutcome } from './oauthReturn';
 import { AdminConsentNotice } from './AdminConsentNotice';
 import { RegistrySection } from '@/AIP/harness/RegistrySection';
 import type { DirectoryEntry } from '@/hooks/customizeData';
 
-// Settings › AI › Connectors: the outside services the Space's AI can use.
-// The first screen answers "what do we have, what needs me, what can we
-// add": a search box, what needs attention (connectorsAttention.ts: a
-// draft whose AI is asking or waiting for review, a connection ask with
-// the work waiting on it, a connection or site login that stopped
-// working), the Space's connections and site logins,
-// and the catalog by purpose. Ways to add something new — custom
-// connections, a website login, the public directory, drafting by AI — sit
-// under "Other ways to connect", which a search with no built-in match
-// leads to. Members see everything read-only; only owners can connect or
-// change.
+// Settings › AI › Connectors: the outside services the Space's AI can use, as
+// one list read from the top: a search box, what needs attention
+// (connectorsAttention.ts: a draft whose AI is asking or waiting for review, a
+// connection ask with the work waiting on it, a site login that stopped
+// working), what is connected — one that stopped working first, with why — then what can be connected, by purpose,
+// each row ending in what pressing it does. Ways to add something that is not
+// listed — a custom connection, a website login, the public directory, drafting
+// by AI — come last, under "Other ways to connect". A row opens the connection
+// as its own page, in place of the list. Members see everything read-only;
+// only owners can connect or change.
 
 const DOCS_URL = 'https://github.com/noajp/clayware/blob/main/docs/mcp.md';
 
-const STATUS_TONES: Record<IntegrationStatus, ServiceCardTone> = {
-  connected: 'success',
-  reachable: 'muted',
+// What a connection's row says about itself; one that works says nothing.
+const STATUS_TONES: Record<IntegrationStatus, ServiceRowTone | null> = {
+  connected: null,
+  reachable: null,
   'not-tested': 'muted',
   off: 'muted',
   'action-needed': 'danger',
@@ -109,8 +108,8 @@ export function ConnectorsSettings() {
   const [directoryQuery, setDirectoryQuery] = useState('');
   useEffect(() => { const id = setTimeout(() => setDirectoryQuery(q), 400); return () => clearTimeout(id); }, [q]);
 
-  // Top-level connector view tabs ('connected' | 'catalog' | 'other') and draft prefill.
-  const [activeSection, setActiveSection] = useState<'connected' | 'catalog' | 'other'>('connected');
+  // What is open under "Other ways to connect", and the draft's prefill.
+  const [otherOpen, setOtherOpen] = useState<'directory' | 'draft' | null>(null);
   const [draftPrefill, setDraftPrefill] = useState<{ name: string; at: number } | null>(null);
   const draftRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -118,7 +117,7 @@ export function ConnectorsSettings() {
   }, [draftPrefill]);
   const askAiFor = (name: string) => {
     setQuery('');
-    setActiveSection('other');
+    setOtherOpen('draft');
     setDraftPrefill((prev) => ({ name, at: (prev?.at ?? 0) + 1 }));
   };
 
@@ -137,6 +136,13 @@ export function ConnectorsSettings() {
     () => attentionItems({ drafts, integrations, siteLogins, asks, isOwner, userId }),
     [drafts, integrations, siteLogins, asks, isOwner, userId],
   );
+  // A connection that stopped working says so on its own row, under Connected.
+  const strip = attention.filter((item) => item.kind !== 'connection');
+  const broken = new Map(attention.flatMap((item) => (item.kind === 'connection' ? [[item.id, item.reason] as const] : [])));
+  const connectedSorted = [...connectedRows].sort((a, b) => Number(broken.has(b.id)) - Number(broken.has(a.id)));
+  // A draft that ended because the service turned out to have a route already
+  // is not a connection anyone is waiting for.
+  const shownDrafts = drafts.filter((d) => d.status !== 'rerouted' && d.status !== 'superseded');
   const openAttention = (item: AttentionItem) => {
     if (item.kind === 'draft-question' || item.kind === 'draft-review') { setOpenedDraftId(item.id); return; }
     if (item.kind === 'site-login') {
@@ -186,26 +192,45 @@ export function ConnectorsSettings() {
   const connectedEndpoints = useMemo(() => new Set(integrations.map((i) => i.endpoint)), [integrations]);
   const addFromRegistry = (e: DirectoryEntry) => setOpened(openedForRegistryEntry(e));
 
-  const connectionCard = (i: Integration) => {
+  const connectionRow = (i: Integration) => {
     const preset = presetById(i.preset);
     const status = integrationStatus(i);
+    const tone = STATUS_TONES[status];
+    const reason = broken.get(i.id);
     const last = readLastTest(i.last_test);
+    const detail = [
+      i.external_account ?? (preset && !preset.custom ? t(preset.description) : hostOf(i.endpoint)),
+      toolsUndeclared(i) ? t(TOOLS_UNDECLARED_LABEL) : last?.toolCount != null ? t('{count} tools', { count: last.toolCount }) : null,
+    ].filter(Boolean).join(' · ');
     return (
-      <ServiceCard key={i.id} name={i.name} icon={i.icon ?? preset?.icon ?? null}
-        description={preset && !preset.custom ? t(preset.description) : hostOf(i.endpoint)}
-        badge={{ label: t(INTEGRATION_STATUS_LABELS[status]), tone: STATUS_TONES[status] }}
-        footnote={toolsUndeclared(i) ? t(TOOLS_UNDECLARED_LABEL) : last?.toolCount != null ? t('{count} tools', { count: last.toolCount }) : null}
-        onOpen={() => openIntegration(i)} />
+      <ServiceRow key={i.id} name={i.name} icon={i.icon ?? preset?.icon ?? null} detail={detail}
+        status={tone ? { label: t(reason ?? INTEGRATION_STATUS_LABELS[status]), tone } : null}
+        action={t('View')} onOpen={() => openIntegration(i)} />
     );
   };
-  const presetCard = ({ preset, state }: { preset: IntegrationPreset; state: CatalogCardState }) => (
-    <ServiceCard key={preset.id} name={t(preset.name)} icon={preset.icon} description={t(preset.description)}
-      badge={state === 'setup-needed' ? { label: t('Needs setup'), tone: 'warning' } : null}
-      onOpen={() => openPreset(preset)} />
+  const presetRow = ({ preset, state }: { preset: IntegrationPreset; state: CatalogCardState }) => (
+    <ServiceRow key={preset.id} name={t(preset.name)} icon={preset.icon} detail={t(preset.description)}
+      status={state === 'setup-needed' ? { label: t('Needs setup'), tone: 'warning' } : null}
+      action={t(!isOwner || state === 'setup-needed' ? 'View' : preset.custom ? 'Set up' : 'Connect')} onOpen={() => openPreset(preset)} />
   );
 
+  // A connection opens in place of the list, with a way back.
+  if (opened && spaceId) {
+    return (
+      <ConnectDialogHost
+        page
+        spaceId={spaceId}
+        opened={opened}
+        integrations={integrations}
+        canEdit={isOwner}
+        onClose={() => setOpened(null)}
+        onCreated={(created) => setOpened({ preset: opened.preset, integration: created })}
+      />
+    );
+  }
+
   return (
-    <div className="space-y-8">
+    <div className="space-y-6">
       {oauthOutcome && (
         <div role="status" className={cn('flex items-start justify-between gap-3 rounded-md px-3 py-2 text-[12px] text-foreground',
           oauthOutcome.status === 'ok' ? 'bg-[var(--status-success-subtle)]'
@@ -255,10 +280,10 @@ export function ConnectorsSettings() {
           {nothingMatched ? (
             <p className="text-[13px] text-muted-foreground">{t('Nothing built in matches “{query}”.', { query: q })}</p>
           ) : (
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              {matchedConnections.map(connectionCard)}
-              {matchedPresets.map(presetCard)}
-            </div>
+            <>
+              {matchedConnections.length > 0 && <ServiceGroup title={t('Connected')}>{matchedConnections.map(connectionRow)}</ServiceGroup>}
+              {matchedPresets.length > 0 && <ServiceGroup title={t('Add a service')}>{matchedPresets.map(presetRow)}</ServiceGroup>}
+            </>
           )}
           {isOwner && (
             <div className="flex flex-wrap items-center gap-2 text-[12px] text-muted-foreground">
@@ -275,14 +300,14 @@ export function ConnectorsSettings() {
         </section>
       ) : (
         <>
-          {attention.length > 0 && (
-            <section className="space-y-3">
-              <h2 className={`${FONT.lg} text-foreground`}>{t('Needs your attention')}</h2>
+          {strip.length > 0 && (
+            <section>
+              <h2 className="mb-1.5 px-1 text-[12px] font-medium text-muted-foreground">{t('Needs your attention')}</h2>
               {dismissError && (
                 <p role="alert" className="rounded-md bg-[var(--status-danger-subtle)] px-3 py-2 text-[12px] text-foreground">{dismissError}</p>
               )}
-              <div className={`${SETTINGS_ISLAND} px-5 py-1.5`}>
-                {attention.map((item) => (
+              <div className={`${SETTINGS_ISLAND} divide-y divide-[var(--border-subtle)] overflow-hidden`}>
+                {strip.map((item) => (
                   <AttentionRow key={`${item.kind}:${item.id}`} name={item.name} icon={item.icon} reason={t(item.reason)} tone={item.tone}
                     detail={item.kind === 'connection-ask' ? item.waitingFor ?? null : null}
                     onOpen={() => openAttention(item)}
@@ -292,149 +317,70 @@ export function ConnectorsSettings() {
             </section>
           )}
 
-          <div role="tablist" aria-label={t('Connectors sections')} className="flex flex-wrap items-center gap-1.5">
-            <Button
-              type="button"
-              shape="tab"
-              role="tab"
-              aria-selected={activeSection === 'connected'}
-              variant={activeSection === 'connected' ? 'secondary' : 'ghost'}
-              size="sm"
-              onClick={() => setActiveSection('connected')}
-            >
-              {t('Connected')}
-              {(connectedRows.length + siteLogins.length) > 0 && (
-                <span className="text-[11px] tabular-nums text-muted-foreground">{connectedRows.length + siteLogins.length}</span>
-              )}
-            </Button>
-            <Button
-              type="button"
-              shape="tab"
-              role="tab"
-              aria-selected={activeSection === 'catalog'}
-              variant={activeSection === 'catalog' ? 'secondary' : 'ghost'}
-              size="sm"
-              onClick={() => setActiveSection('catalog')}
-            >
-              {t('Catalog')}
-            </Button>
-            <Button
-              type="button"
-              shape="tab"
-              role="tab"
-              aria-selected={activeSection === 'other'}
-              variant={activeSection === 'other' ? 'secondary' : 'ghost'}
-              size="sm"
-              onClick={() => setActiveSection('other')}
-            >
-              {t('Other ways')}
-              {drafts.length > 0 && (
-                <span className="text-[11px] tabular-nums text-muted-foreground">{drafts.length}</span>
-              )}
-            </Button>
-          </div>
+          {error ? (
+            <p role="alert" className="text-[13px] text-[var(--status-danger)]">{t("Couldn't load integrations: {error}", { error: error.message })}</p>
+          ) : loading ? (
+            <p className="text-[13px] text-muted-foreground">{t('Loading…')}</p>
+          ) : connectedRows.length > 0 && (
+            <ServiceGroup title={t('Connected')} note={t('Services this Space is connected to. Open one to see what AI may do with it.')}>
+              {connectedSorted.map(connectionRow)}
+            </ServiceGroup>
+          )}
 
-          {activeSection === 'connected' && (
-            <div className="space-y-8">
-              <section className="space-y-3">
-                <div>
-                  <h2 className={`${FONT.lg} text-foreground`}>{t('Connected')}</h2>
-                  <p className="mt-0.5 text-[12px] text-muted-foreground">{t('Services this Space is connected to. Open one to see what AI may do with it.')}</p>
-                </div>
-                {error ? (
-                  <p className="text-[13px] text-[var(--status-danger)]">{t("Couldn't load integrations: {error}", { error: error.message })}</p>
-                ) : loading ? (
-                  <p className="text-[13px] text-muted-foreground">{t('Loading…')}</p>
-                ) : connectedRows.length === 0 ? (
-                  <div className="flex flex-col items-start gap-3">
-                    <p className="text-[13px] text-muted-foreground">{t('Nothing is connected to this Space yet.')}</p>
-                    {categories.length > 0 && (
-                      <Button type="button" variant="primary" size="sm" onClick={() => setActiveSection('catalog')}>
-                        {t('Browse catalog')}
-                      </Button>
-                    )}
-                  </div>
-                ) : (
-                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                    {connectedRows.map(connectionCard)}
+          <SiteCredentialsSection credentials={siteLogins} loading={siteLoginsQuery.loading} error={siteLoginsQuery.error}
+            isOwner={isOwner} ownerKnown={ownerRole !== null} onOpen={setSiteLoginOpened} />
+
+          {categories.map((group) => (
+            <ServiceGroup key={group.category} title={t(CATEGORY_LABELS[group.category])}>
+              {group.cards.map(presetRow)}
+            </ServiceGroup>
+          ))}
+
+          {shownDrafts.length > 0 && (
+            <ServiceGroup title={t('Drafted connections')}>
+              {shownDrafts.map((d) => (
+                <ServiceRow key={d.id} name={d.name} icon={null} detail={d.endpoint ?? t('No definition yet')}
+                  status={{ label: t(DRAFT_STATUS_LABELS[d.status]), tone: d.status === 'awaiting_review' ? 'warning' : 'muted' }}
+                  onOpen={() => setOpenedDraftId(d.id)} />
+              ))}
+            </ServiceGroup>
+          )}
+
+          <ServiceGroup title={t('Other ways to connect')}>
+            {customPresets.map((preset) => presetRow({ preset, state: 'ready' }))}
+            {isOwner && (
+              <ServiceRow name={t('Website sign-in')} icon={null} detail={t('For a website with no API: Clay signs in with a login you save.')}
+                action={t('Set up')} onOpen={() => setSiteLoginOpened('new')} />
+            )}
+            <div>
+              <ServiceRow name={t('Public directory')} icon={null} detail={t('Other services that offer a connection for AI. Anyone can list one there, so add only ones you trust.')}
+                expanded={otherOpen === 'directory'} onOpen={() => setOtherOpen(otherOpen === 'directory' ? null : 'directory')} />
+              {otherOpen === 'directory' && (
+                <div className="px-4 pb-4 pt-2"><RegistrySection heading={false} connectedEndpoints={connectedEndpoints} canAdd={isOwner} onAdd={addFromRegistry} /></div>
+              )}
+            </div>
+            {spaceId && (
+              <div ref={draftRef} className="scroll-mt-6">
+                <ServiceRow name={t('Have the AI draft it')} icon={null} detail={t('For a service with a public API that is not listed here. An owner reviews it before it connects.')}
+                  expanded={otherOpen === 'draft'} onOpen={() => setOtherOpen(otherOpen === 'draft' ? null : 'draft')} />
+                {otherOpen === 'draft' && (
+                  <div className="px-4 pb-4 pt-2">
+                    <DraftCreateSection
+                      key={draftPrefill?.at ?? 0}
+                      initialName={draftPrefill?.name ?? ''}
+                      spaceId={spaceId}
+                      integrations={integrations}
+                      drafts={drafts}
+                      onCreated={(draft) => { void draftsQuery.refetch(); setOpenedDraftId(draft.id); }}
+                      onOpenDraft={(draft) => setOpenedDraftId(draft.id)}
+                    />
                   </div>
                 )}
-              </section>
-
-              <SiteCredentialsSection credentials={siteLogins} loading={siteLoginsQuery.loading} error={siteLoginsQuery.error}
-                isOwner={isOwner} ownerKnown={ownerRole !== null} onOpen={setSiteLoginOpened} />
-            </div>
-          )}
-
-          {activeSection === 'catalog' && categories.length > 0 && (
-            <section className="space-y-5">
-              <h2 className={`${FONT.lg} text-foreground`}>{t('Add a service')}</h2>
-              {categories.map((group) => (
-                <div key={group.category} className="space-y-3">
-                  <h3 className={FONT.label}>{t(CATEGORY_LABELS[group.category])}</h3>
-                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                    {group.cards.map(presetCard)}
-                  </div>
-                </div>
-              ))}
-            </section>
-          )}
-
-          {activeSection === 'other' && (
-            <div className="space-y-8">
-              <div>
-                <h2 className={`${FONT.lg} text-foreground`}>{t('Other ways to connect')}</h2>
-                <p className="mt-0.5 text-[12px] text-muted-foreground">
-                  {t('Your own API or MCP server, a website login, the public directory, and connections the AI drafts for you.')}
-                </p>
               </div>
-              {(customPresets.length > 0 || isOwner) && (
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                  {customPresets.map((preset) => presetCard({ preset, state: 'ready' }))}
-                  {isOwner && <WebsiteSignInCard onOpen={() => setSiteLoginOpened('new')} />}
-                </div>
-              )}
+            )}
+          </ServiceGroup>
 
-              {drafts.length > 0 && (
-                <section className="space-y-3">
-                  <h2 className={`${FONT.lg} text-foreground`}>{t('Drafted connections')}</h2>
-                  <div>
-                    {drafts.map((d) => (
-                      <button key={d.id} type="button" onClick={() => setOpenedDraftId(d.id)}
-                        className="-mx-2 flex w-[calc(100%+16px)] items-center gap-3 rounded-md px-2 py-2 text-left outline-none transition-colors hover:bg-[var(--surface-strong)] focus-visible:bg-[var(--surface-strong)]">
-                        <div className="min-w-0 flex-1">
-                          <div className="truncate text-[13px] font-medium text-foreground">{d.name}</div>
-                          <div className="truncate text-[12px] text-muted-foreground">{d.endpoint ?? t('No definition yet')}</div>
-                        </div>
-                        <span className={cn('inline-flex shrink-0 items-center text-[11px]',
-                          d.status === 'awaiting_review' ? 'text-[var(--status-warning)]' : d.status === 'active' ? 'text-[var(--status-success)]' : 'text-muted-foreground')}>
-                          {t(DRAFT_STATUS_LABELS[d.status])}
-                        </span>
-                      </button>
-                    ))}
-                  </div>
-                </section>
-              )}
-
-              <RegistrySection connectedEndpoints={connectedEndpoints} canAdd={isOwner} onAdd={addFromRegistry} />
-
-              {spaceId && (
-                <div ref={draftRef} className="scroll-mt-6">
-                  <DraftCreateSection
-                    key={draftPrefill?.at ?? 0}
-                    initialName={draftPrefill?.name ?? ''}
-                    spaceId={spaceId}
-                    integrations={integrations}
-                    drafts={drafts}
-                    onCreated={(draft) => { void draftsQuery.refetch(); setOpenedDraftId(draft.id); }}
-                    onOpenDraft={(draft) => setOpenedDraftId(draft.id)}
-                  />
-                </div>
-              )}
-
-              {spaceId && <ApprovalModePointerRow spaceId={spaceId} />}
-            </div>
-          )}
+          {spaceId && <ApprovalModePointerRow spaceId={spaceId} />}
         </>
       )}
 
@@ -459,17 +405,6 @@ export function ConnectorsSettings() {
           onChanged={() => { void draftsQuery.refetch(); void refetchIntegrations(); }}
         />
       )}
-
-      {opened && spaceId && (
-        <ConnectDialogHost
-          spaceId={spaceId}
-          opened={opened}
-          integrations={integrations}
-          canEdit={isOwner}
-          onClose={() => setOpened(null)}
-          onCreated={(created) => setOpened({ preset: opened.preset, integration: created })}
-        />
-      )}
     </div>
   );
 }
@@ -483,31 +418,11 @@ function AttentionRow({ name, icon, reason, detail, tone, onOpen, onDismiss }: {
   onDismiss?: () => void;
 }) {
   const { t } = useI18n();
-  const body = (
-    <>
-      <IntegrationIcon name={name} icon={icon} size={24} />
-      <div className="min-w-0 flex-1">
-        <div className="truncate text-[13px] font-medium text-foreground">{name}</div>
-        <div className={cn('truncate text-[12px]', tone === 'danger' ? 'text-[var(--status-danger)]' : 'text-[var(--status-warning)]')}>{reason}</div>
-        {detail && <div className="truncate text-[12px] text-muted-foreground">{detail}</div>}
-      </div>
-      <ChevronRight size={14} aria-hidden="true" className="shrink-0 text-muted-foreground" />
-    </>
-  );
-  if (!onDismiss) {
-    return (
-      <button type="button" onClick={onOpen}
-        className="-mx-2 flex w-[calc(100%+16px)] items-center gap-3 rounded-md px-2 py-2 text-left outline-none transition-colors hover:bg-[var(--surface-strong)] focus-visible:bg-[var(--surface-strong)]">
-        {body}
-      </button>
-    );
-  }
+  const row = <ServiceRow name={name} icon={icon} detail={detail} status={{ label: reason, tone }} onOpen={onOpen} />;
+  if (!onDismiss) return row;
   return (
-    <div className="-mx-2 flex w-[calc(100%+16px)] items-center gap-1 rounded-md px-2 py-0.5">
-      <button type="button" onClick={onOpen}
-        className="flex min-w-0 flex-1 items-center gap-3 rounded-md px-0 py-1.5 text-left outline-none transition-colors hover:bg-[var(--surface-strong)] focus-visible:bg-[var(--surface-strong)]">
-        {body}
-      </button>
+    <div className="flex items-center pr-3">
+      <div className="min-w-0 flex-1">{row}</div>
       <Button variant="ghost" size="xs" onClick={onDismiss}>{t('Dismiss')}</Button>
     </div>
   );
@@ -529,24 +444,6 @@ function ApprovalModePointerRow({ spaceId }: { spaceId: string }) {
         {t('Change in Space settings')}
       </button>
     </div>
-  );
-}
-
-/** The website sign-in entry (secure login's browser route): not a
- *  preset — it opens the Site logins section's add dialog, the one
- *  route to a site credential. Shown to owners, like that section's
- *  own add button. */
-function WebsiteSignInCard({ onOpen }: { onOpen: () => void }) {
-  const { t } = useI18n();
-  return (
-    <button type="button" onClick={onOpen}
-      className={cn(CARD_FLAT, CARD_HOVER, 'flex min-h-[132px] flex-col gap-3 p-4 text-left outline-none focus-visible:bg-[var(--surface-strong)]')}>
-      <IntegrationIcon name={t('Website sign-in')} icon={null} size={32} />
-      <div className="min-w-0">
-        <div className="text-[13px] font-semibold text-foreground">{t('Website sign-in')}</div>
-        <p className="mt-1 line-clamp-2 text-[12px] text-muted-foreground">{t('For a website with no API: Clay signs in with a login you save.')}</p>
-      </div>
-    </button>
   );
 }
 
@@ -599,12 +496,9 @@ function DraftCreateSection({ spaceId, integrations, drafts, initialName, onCrea
 
   return (
     <section className="space-y-3">
-      <div>
-        <h2 className={`${FONT.lg} text-foreground`}>{t('Have the AI draft it')}</h2>
-        <p className="mt-1 max-w-xl text-[12px] text-muted-foreground">
-          {t('For a service with a public API that is not in the catalog: the AI reads the official documentation, drafts the connection definition and tests it. An owner reviews and activates it — nothing connects on its own.')}
-        </p>
-      </div>
+      <p className="max-w-xl text-[12px] text-muted-foreground">
+        {t('For a service with a public API that is not in the catalog: the AI reads the official documentation, drafts the connection definition and tests it. An owner reviews and activates it — nothing connects on its own.')}
+      </p>
       <div className="grid max-w-xl gap-2">
         <Input value={name} onChange={(e) => setName(e.target.value)} placeholder={t('Service name')}
           aria-label={t('Service name')} className="h-8 text-[13px] md:text-[13px]" />
