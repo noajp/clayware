@@ -10,7 +10,7 @@ import {
 import { ElementIcon } from '@/Function/shared/conceptIcons';
 import { useEscapeLayer } from '@/Function/shared/keyboard';
 import { useI18n } from '@/Function/i18n/I18nProvider';
-import { MENU_DEFAULT_WIDTH, MENU_ROW, MENU_SECTION_LABEL, MENU_SEPARATOR, MENU_SURFACE } from '@/ui/menu-styles';
+import { MENU_DEFAULT_WIDTH, MENU_ROW, MENU_SECTION_LABEL, MENU_SEPARATOR, MENU_SURFACE, POPUP_SURFACE } from '@/ui/menu-styles';
 import { MenuIcon, type MenuIconName } from '@/ui/icons/MenuIcon';
 import type { Align, BlockTag, ListKind } from './commands';
 
@@ -36,7 +36,7 @@ export function FloatingToolbar({ x, y, markdownOnly, onMark, onAlign, onList, o
   const left = Math.max(8, Math.min(window.innerWidth - width - 8, x - width / 2));
   const top = Math.max(8, y - 40);
   return createPortal(
-    <div className={`${MENU_SURFACE} fixed flex items-center gap-0.5`}
+    <div className={`${POPUP_SURFACE} fixed flex items-center gap-0.5 p-1`}
       style={{ left, top, width }}
       onMouseDown={(e) => e.preventDefault() /* keep the selection */}>
       <TbStyleDropdown onBlock={onBlock} />

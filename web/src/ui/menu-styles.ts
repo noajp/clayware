@@ -9,9 +9,12 @@
 // value carries that value's mark instead (a Status, a priority, a person, a
 // colour), and a check at its end while it is the one picked.
 
-/** The surface, minus its width and how tall it may grow. */
-export const MENU_SURFACE =
-  'gloss-overlay text-popover-foreground z-50 overflow-x-hidden overflow-y-auto rounded-[10px] border p-1 text-[13px]';
+/** The surface alone, for what is not a list of rows: a toolbar, a small form.
+ *  It sets its own padding, and whether it clips what is inside. */
+export const POPUP_SURFACE = 'gloss-overlay text-popover-foreground z-50 rounded-[10px] border text-[13px]';
+
+/** A menu's surface, minus its width and how tall it may grow. */
+export const MENU_SURFACE = `${POPUP_SURFACE} overflow-x-hidden overflow-y-auto p-1`;
 
 /** Every menu is this wide; a list whose rows carry a second detail may ask for w-72. */
 export const MENU_DEFAULT_WIDTH = 'w-56';

@@ -284,7 +284,7 @@ export function AiSidebar({ onOpen }: { onOpen: () => void }) {
         >
           <PanelGroup
             title={t('Conversations')}
-            open={q ? true : !closed.has(RECENT)}
+            open={searching ? true : !closed.has(RECENT)}
             onToggle={() => toggle(RECENT)}
             actions={<>
               <PanelGroupButton label={t('Search conversations')} pressed={searching} onClick={() => { setSearching((v) => !v); setQuery(''); }}><Search size={14} /></PanelGroupButton>

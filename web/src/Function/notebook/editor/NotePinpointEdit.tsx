@@ -7,7 +7,7 @@ import { useI18n } from '@/Function/i18n/I18nProvider';
 import { useEscapeLayer } from '@/Function/shared/keyboard';
 import { editNoteSelection, type SelectionEditResult } from '@/hooks/noteAi';
 import { formatError } from '@/Function/shared/formatError';
-import { MENU_SURFACE } from '@/ui/menu-styles';
+import { POPUP_SURFACE } from '@/ui/menu-styles';
 
 interface NotePinpointEditProps {
   x: number;
@@ -109,7 +109,7 @@ export function NotePinpointEdit({
       <div
         role="dialog"
         aria-label={t('Pinpoint AI edit')}
-        className={`${MENU_SURFACE} fixed p-2.5`}
+        className={`${POPUP_SURFACE} fixed p-2.5`}
         style={{ left, top, width }}
       >
         <div className="flex items-center gap-1.5 rounded-md bg-[var(--surface-muted)] px-2 py-1.5">

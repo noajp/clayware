@@ -221,12 +221,12 @@ export function IntakeEditor({ defs, functionId, intakeKey, onSave, onStatus, on
           <Group title={t('What it reads')}>
             <Row label={t('Name')} htmlFor="intake-label">
               <Input id="intake-label" value={form.label} onChange={(e) => set('label', e.target.value)}
-                placeholder={t('e.g. Residence certificates by mail')} className="text-[15px] leading-6 md:text-[13px]" />
+                placeholder={t('e.g. Residence certificates by mail')} />
             </Row>
             <Row label={t('Key')} htmlFor="intake-key" hint={isNew ? t('Letters, digits and _; the tools and the CLI use it') : undefined}>
               {isNew ? (
                 <Input ref={keyInput} id="intake-key" value={form.key} onChange={(e) => set('key', e.target.value)}
-                  placeholder="residence_mail" spellCheck={false} autoComplete="off" className="font-mono text-[15px] leading-6 md:text-[13px]" />
+                  placeholder="residence_mail" spellCheck={false} autoComplete="off" className="font-mono" />
               ) : <span className="flex h-8 items-center font-mono text-[13px] text-foreground">{intakeKey}</span>}
             </Row>
             <Choices legend={t('Reads')} name="intake-reads" value={form.reads} onChange={(v) => set('reads', v)} options={[
@@ -265,7 +265,7 @@ export function IntakeEditor({ defs, functionId, intakeKey, onSave, onStatus, on
                       <span role="cell" className="min-w-0">
                         <Input value={column} aria-label={t('{field}: where it is read from', { field: f.label || f.key })}
                           onChange={(e) => set('columns', { ...form.columns, [f.key]: e.target.value })}
-                          placeholder={t('Not read')} className="text-[15px] leading-6 md:text-[13px]" />
+                          placeholder={t('Not read')} />
                       </span>
                       {!file && (
                         <span role="cell" className="flex justify-center">
@@ -295,7 +295,7 @@ export function IntakeEditor({ defs, functionId, intakeKey, onSave, onStatus, on
           <Group title={t('How values are written')}>
             <Row label={t('Currency')} htmlFor="intake-currency" hint={t('For amounts that do not fix one')}>
               <Input id="intake-currency" value={form.currency} onChange={(e) => set('currency', e.target.value)}
-                placeholder="JPY" maxLength={3} spellCheck={false} autoComplete="off" className="w-24 font-mono text-[15px] leading-6 md:text-[13px]" />
+                placeholder="JPY" maxLength={3} spellCheck={false} autoComplete="off" className="w-24 font-mono" />
             </Row>
             <Row label={t('Decimal mark')} htmlFor="intake-decimal">
               <Select id="intake-decimal" value={form.decimal} onChange={(v) => set('decimal', v)} className="w-56">
@@ -305,7 +305,7 @@ export function IntakeEditor({ defs, functionId, intakeKey, onSave, onStatus, on
             </Row>
             <Row label={t('Date format')} htmlFor="intake-date" hint={t('Year, month, day when empty')}>
               <Input id="intake-date" value={form.dateFormat} onChange={(e) => set('dateFormat', e.target.value)}
-                placeholder="dd.MM.yyyy" spellCheck={false} autoComplete="off" className="w-40 font-mono text-[15px] leading-6 md:text-[13px]" />
+                placeholder="dd.MM.yyyy" spellCheck={false} autoComplete="off" className="w-40 font-mono" />
             </Row>
           </Group>
 
@@ -319,11 +319,11 @@ export function IntakeEditor({ defs, functionId, intakeKey, onSave, onStatus, on
             {form.start === 'mail' && <>
               <Row label={t('From')} htmlFor="intake-from" hint={t('An address, or the part after @')}>
                 <Input id="intake-from" value={form.from} onChange={(e) => set('from', e.target.value)}
-                  placeholder="city.example.jp" type="text" inputMode="email" spellCheck={false} autoComplete="off" className="text-[15px] leading-6 md:text-[13px]" />
+                  placeholder="city.example.jp" type="text" inputMode="email" spellCheck={false} autoComplete="off" />
               </Row>
               <Row label={t('Subject contains')} htmlFor="intake-subject">
                 <Input id="intake-subject" value={form.subject} onChange={(e) => set('subject', e.target.value)}
-                  placeholder={t('e.g. Residence certificate')} className="text-[15px] leading-6 md:text-[13px]" />
+                  placeholder={t('e.g. Residence certificate')} />
               </Row>
               <Row label={t('Reads from the mail')} htmlFor="intake-part">
                 <Select id="intake-part" value={form.attachment} onChange={(v) => set('attachment', v)}>
@@ -337,21 +337,21 @@ export function IntakeEditor({ defs, functionId, intakeKey, onSave, onStatus, on
               </Row>
               <Row label={t('Looks every')} htmlFor="intake-every" hint={t('Minutes, 5 to 1440; 15 when empty')}>
                 <Input id="intake-every" value={form.every} onChange={(e) => set('every', e.target.value)}
-                  placeholder="15" inputMode="numeric" className="w-24 text-[15px] leading-6 md:text-[13px]" />
+                  placeholder="15" inputMode="numeric" className="w-24" />
               </Row>
             </>}
             {form.start === 'schedule' && <>
               <Row label={t('When')} htmlFor="intake-cron" hint={t('Five cron fields: minute hour day month weekday')}>
                 <Input id="intake-cron" value={form.cron} onChange={(e) => set('cron', e.target.value)}
-                  placeholder="0 9 * * 1-5" spellCheck={false} autoComplete="off" className="w-48 font-mono text-[15px] leading-6 md:text-[13px]" />
+                  placeholder="0 9 * * 1-5" spellCheck={false} autoComplete="off" className="w-48 font-mono" />
               </Row>
               <Row label={t('Time zone')} htmlFor="intake-zone" hint={t('UTC when empty')}>
                 <Input id="intake-zone" value={form.timezone} onChange={(e) => set('timezone', e.target.value)}
-                  placeholder="Asia/Tokyo" spellCheck={false} autoComplete="off" className="w-48 font-mono text-[15px] leading-6 md:text-[13px]" />
+                  placeholder="Asia/Tokyo" spellCheck={false} autoComplete="off" className="w-48 font-mono" />
               </Row>
               <Row label={t('Fetches from')} htmlFor="intake-url">
                 <Input id="intake-url" value={form.url} onChange={(e) => set('url', e.target.value)}
-                  placeholder="https://example.com/export.csv" type="url" spellCheck={false} autoComplete="off" className="font-mono text-[15px] leading-6 md:text-[13px]" />
+                  placeholder="https://example.com/export.csv" type="url" spellCheck={false} autoComplete="off" className="font-mono" />
               </Row>
             </>}
             {form.start === 'webhook' && draft && (

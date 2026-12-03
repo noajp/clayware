@@ -53,8 +53,8 @@ export function PanelGroup({ title, open, onToggle, menu, actions, children }: {
   children: ReactNode;
 }) {
   return (
-    <div className="group/srow mt-3.5">
-      <div className="mb-1 flex h-6 items-center gap-1 pr-1">
+    <div className="mt-3.5">
+      <div className="group/srow mb-1 flex h-6 items-center gap-1 pr-1">
         <button type="button" onClick={onToggle} aria-expanded={open}
           className="flex h-6 min-w-0 items-center gap-1.5 rounded-md px-2 text-[12px] font-medium text-muted-foreground transition-colors hover:text-foreground">
           <span className="truncate">{title}</span>

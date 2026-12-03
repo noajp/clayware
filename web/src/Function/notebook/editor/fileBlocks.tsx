@@ -5,7 +5,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Search } from '@/ui/icons';
 import { useI18n } from '@/Function/i18n/I18nProvider';
 import { FileTypeIcon } from '@/Function/office/fileTypeIcon';
-import { MENU_ROW, MENU_SEPARATOR, MENU_SURFACE } from '@/ui/menu-styles';
+import { MENU_ROW, MENU_SEPARATOR, POPUP_SURFACE } from '@/ui/menu-styles';
 import { MenuIcon } from '@/ui/icons/MenuIcon';
 import { attachmentSource, useAttachment, useSpaceAttachments, type SpaceFile } from '@/hooks/attachmentData';
 
@@ -74,7 +74,7 @@ export function ArtifactPicker({ spaceId, x, y, onPick, onUpload, onClose }: {
     return () => document.removeEventListener('mousedown', away);
   }, [onClose]);
   return (
-    <div data-artifact-picker className={`${MENU_SURFACE} fixed w-80 p-0`} style={{ left: x, top: y }}>
+    <div data-artifact-picker className={`${POPUP_SURFACE} fixed w-80 overflow-hidden`} style={{ left: x, top: y }}>
       <div className="flex items-center gap-2 border-b border-border/60 px-3 py-2 text-muted-foreground">
         <Search size={14} />
         <input autoFocus value={query} aria-label={t('Search files')} placeholder={t('Search files')}

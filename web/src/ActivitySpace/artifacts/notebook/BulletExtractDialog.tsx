@@ -9,7 +9,7 @@ import { createElement as createElementRow } from '@/hooks/useSupabase';
 import { useI18n } from '@/Function/i18n/I18nProvider';
 import { Button } from '@/ui/button';
 import { useSpaceExplorer } from '@/hooks/useSpaceExplorer';
-import { MENU_SURFACE } from '@/ui/menu-styles';
+import { POPUP_SURFACE } from '@/ui/menu-styles';
 
 interface BulletExtractDialogProps {
   /** Bullet/check item texts the user selected. */
@@ -102,7 +102,7 @@ export function BulletExtractDialog({
     <>
       <div className="fixed inset-0 z-40" onClick={onClose} />
       <div
-        className={`${MENU_SURFACE} fixed flex flex-col p-0`}
+        className={`${POPUP_SURFACE} fixed flex flex-col overflow-hidden`}
         style={{ left, top, width, maxHeight }}
         onClick={(e) => e.stopPropagation()}
       >

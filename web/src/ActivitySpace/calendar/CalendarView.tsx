@@ -5,7 +5,7 @@ import { toDateOnlyString as fmtDateOnly, dayNumberOf, shiftDateOnly, isSameDay,
 import { useState, useMemo, useEffect, useRef, useSyncExternalStore } from 'react';
 import { CalendarPlus, ChevronLeft, ChevronRight, ChevronDown, ChevronUp, Plus, X } from '@/ui/icons';
 import { Button } from '@/ui/button';
-import { MENU_ROW, MENU_SURFACE } from '@/ui/menu-styles';
+import { MENU_ROW, POPUP_SURFACE } from '@/ui/menu-styles';
 import { ObjectIcon } from '@/Function/shared/conceptIcons';
 import type { CalendarEvent } from '@/hooks/calendarEventData';
 import { useEscapeLayer } from '@/Function/shared/keyboard';
@@ -700,7 +700,7 @@ export function CalendarView({ elements: sourceElements, objects, onObjectClick,
         <>
           <div className="fixed inset-0 z-40" onClick={() => setDayPicker(null)} />
           <div
-            className={`${MENU_SURFACE} fixed w-64 p-2`}
+            className={`${POPUP_SURFACE} fixed w-64 p-2`}
             style={{
               left: Math.max(8, Math.min(dayPicker.x, window.innerWidth - 272)),
               top: Math.max(8, Math.min(dayPicker.y, window.innerHeight - 300)),

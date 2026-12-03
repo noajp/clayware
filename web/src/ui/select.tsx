@@ -10,7 +10,7 @@ function Select({ className, size = "md", children, ...props }: Omit<React.Compo
   return (
     <span data-slot="select" className={cn("relative inline-flex min-w-0 items-center", className)}>
       <select
-        className={cn(FIELD.base, "w-full min-w-0 cursor-pointer appearance-none truncate pl-2 pr-7 text-foreground outline-none", size === "sm" ? "h-7 text-[12px]" : "h-8 text-[13px] max-md:text-[16px]")}
+        className={cn(FIELD.base, "w-full min-w-0 cursor-pointer appearance-none truncate pl-2 pr-7 text-foreground outline-none", size === "sm" ? "h-7 text-[12px]" : "h-8 text-[13px]")}
         {...props}
       >
         {children}
