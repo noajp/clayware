@@ -55,7 +55,7 @@ export function ViewPage({ app, screen, onOpen }: { app: FunctionApp; screen: Sc
               : <Input value={given[p.key] ?? ''} inputMode={p.type === 'number' ? 'decimal' : undefined} onChange={(e) => setGiven((g) => ({ ...g, [p.key]: e.target.value }))} />}
           </label>
         ))}
-        {view.export && <Button type="button" variant="secondary" size="md" className="ml-auto" disabled={!ready || rows.length === 0} onClick={() => void save()}><Download size={14} />{t('Download as CSV')}</Button>}
+        {view.export && ready && rows.length > 0 && <Button type="button" variant="secondary" size="md" className="ml-auto" onClick={() => void save()}><Download size={14} />{t('Download as CSV')}</Button>}
       </div>
       <div className="min-h-0 flex-1 overflow-auto">
         {!published ? <Message>{t('Publish this function to start keeping records.')}</Message>

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { Button } from '@/ui/button';
 import { SlidersHorizontal } from '@/ui/icons';
 import { useI18n } from '@/Function/i18n/I18nProvider';
@@ -13,9 +13,10 @@ import { useSustainmentFunctions } from '@/hooks/useSustainmentFunctions';
 import { useSustainments } from '@/hooks/useSustainments';
 import type { Sustainment, SustainmentFunction } from '@/types/database';
 import { EMPTY_LIST, listed, ScreenActions, ScreenPage, type ListState } from './app/ScreenPage';
+import { RecordForm } from './app/RecordForm';
 import { RecordPage } from './app/RecordPage';
 import { SustainmentHome } from './app/SustainmentHome';
-import { useFunctionApp } from './app/useFunctionApp';
+import { useFunctionApp, type AppView } from './app/useFunctionApp';
 import { ViewPage } from './app/ViewPage';
 import { FunctionPage } from './FunctionPage';
 
@@ -105,7 +106,13 @@ function FunctionScreens({ fn, screenKey, recordId, crumbs, definition, onGo }: 
   const { t } = useI18n();
   const app = useFunctionApp(fn);
   const [lists, setLists] = useState<Record<string, ListState>>({});
-  const [creating, setCreating] = useState(false);
+  const scroll = useRef<Record<string, number>>({});
+  const scrollOf = useCallback((key: string) => scroll.current[key] ?? 0, []);
+  const onScrolled = useCallback((key: string, top: number) => { scroll.current[key] = top; }, []);
+  // A record being written, on the page it was started from: going to
+  // another page leaves it there, and coming back finds it as it was.
+  const here = `${screenKey ?? ''}|${recordId ?? ''}`;
+  const [writing, setWriting] = useState<{ at: string; type: TypeDef; record?: AppView; preset?: Record<string, unknown> } | null>(null);
   const draft = fn.status === 'draft';
   const defined = { id: `${fn.id}:definition`, label: t('Setup'), icon: <SlidersHorizontal size={14} /> };
   const inFunction: IslandCrumb = { id: fn.id, label: fn.name, onClick: () => onGo('definition') };
@@ -114,6 +121,18 @@ function FunctionScreens({ fn, screenKey, recordId, crumbs, definition, onGo }: 
   // A draft opens on its definition, a published function on its first screen.
   const atDefinition = screenKey === 'definition' || app.screens.length === 0 || (!recordId && !asked && draft);
   const setupButton = <Button type="button" variant="ghost" size="icon-sm" aria-label={t('Setup of {name}', { name: fn.name })} title={t('Setup of {name}', { name: fn.name })} onClick={() => onGo('definition')}><SlidersHorizontal size={14} /></Button>;
+
+  if (writing && writing.at === here && !draft) {
+    const back = () => setWriting(null);
+    const home = asked ?? screenOfType(app.screens, writing.type.key) ?? app.screens[0];
+    return (
+      <MainIsland crumbs={[...crumbs, { id: home.key, label: home.label, icon: <ScreenIcon screen={home} size={14} />, onClick: back },
+        { id: 'writing', label: writing.record ? t('Edit {type}', { type: writing.type.label || writing.type.key }) : t('New {type}', { type: writing.type.label || writing.type.key }) }]}>
+        <RecordForm key={`${writing.type.key}:${writing.record?.id ?? 'new'}`} app={app} type={writing.type} record={writing.record} preset={writing.preset} onClose={back}
+          onSaved={(id) => { back(); if (writing.record && id) onGo(screenKey, id); }} />
+      </MainIsland>
+    );
+  }
 
   if (recordId && screenKey !== 'definition') {
     const record = app.standing(recordId) && app.views.find((v) => v.id === recordId)?.proposes ? app.views.find((v) => v.id === recordId)! : app.standing(recordId);
@@ -126,6 +145,8 @@ function FunctionScreens({ fn, screenKey, recordId, crumbs, definition, onGo }: 
         { id: recordId, label: record ? app.nameOf(record) || t('Record') : t('Record') }]}>
         {record
           ? <RecordPage key={record.id} app={app} record={record} siblings={siblings}
+              onEdit={() => { const type = app.def.types.find((x) => x.key === record.type); if (type) setWriting({ at: here, type, record }); }}
+              onAdd={(type, preset) => setWriting({ at: here, type, preset })}
               onOpen={(id) => {
                 // A record of another kind opens under its own list.
                 const type = app.views.find((v) => v.id === id)?.type ?? record.type;
@@ -154,9 +175,10 @@ function FunctionScreens({ fn, screenKey, recordId, crumbs, definition, onGo }: 
     );
   }
   const typed = screen as Screen & { type: TypeDef };
+  const write = () => setWriting({ at: here, type: typed.type, preset: Object.fromEntries(screen.filter.filter((f) => f.is.length === 1).map((f) => [f.field, f.is[0]])) });
   return (
-    <MainIsland crumbs={path} actions={<>{setupButton}<ScreenActions app={app} type={typed.type} onNew={() => setCreating(true)} /></>}>
-      <ScreenPage key={screen.key} app={app} screen={typed} state={lists[screen.key] ?? EMPTY_LIST} creating={creating} onCreating={setCreating}
+    <MainIsland crumbs={path} actions={<>{setupButton}<ScreenActions app={app} type={typed.type} onNew={write} /></>}>
+      <ScreenPage key={screen.key} app={app} screen={typed} state={lists[screen.key] ?? EMPTY_LIST} onNew={write} scrollOf={scrollOf} onScrolled={onScrolled}
         onState={(next) => setLists((l) => ({ ...l, [screen.key]: next }))} onOpen={(id) => onGo(screen.key, id)} />
     </MainIsland>
   );

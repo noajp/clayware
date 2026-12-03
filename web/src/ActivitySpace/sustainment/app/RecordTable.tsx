@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { Button } from '@/ui/button';
+import { Checkbox } from '@/ui/checkbox';
 import { ArrowDown, ArrowUp } from '@/ui/icons';
 import { useI18n } from '@/Function/i18n/I18nProvider';
 import type { FieldDef, TypeDef, ViewOrder } from '@/Function/sustainment/definition';
@@ -23,7 +24,7 @@ const NAME_WIDTH = 220;
 const NAME_WIDTH_IN_SECTION = 176;
 const SELECT_WIDTH = 34;
 /** Rows drawn before asking for more. */
-const PAGE = 200;
+const PAGE = 100;
 
 export function RecordTable({ app, type, columns, records, order, onOrder, onOpen, selected, onSelect, totals, empty, inset = true }: {
   app: FunctionApp;
@@ -87,8 +88,7 @@ export function RecordTable({ app, type, columns, records, order, onOrder, onOpe
           <tr className="h-9 text-left text-[12px] text-muted-foreground">
             {picking && (
               <th scope="col" className={`border-b border-[var(--border-default)] bg-card font-normal ${edge}`}>
-                <input type="checkbox" aria-label={t('Select all')} checked={all} className="size-4"
-                  onChange={() => onSelect(all ? new Set() : new Set(records.map((r) => r.id)))} />
+                <label className="flex h-9 cursor-pointer items-center"><Checkbox aria-label={t('Select all')} checked={all} onChange={() => onSelect(all ? new Set() : new Set(records.map((r) => r.id)))} /></label>
               </th>
             )}
             <th scope="col" aria-sort={title ? ariaSort(title.key) : undefined}
@@ -113,9 +113,12 @@ export function RecordTable({ app, type, columns, records, order, onOrder, onOpe
               <tr key={r.id} className="group h-10 cursor-pointer" aria-selected={picking ? on : undefined} onClick={() => onOpen(r.id)}>
                 {picking && (
                   <td className={`${ground} ${line} ${edge}`} onClick={(e) => e.stopPropagation()}>
-                    <input type="checkbox" aria-label={t('Select {name}', { name: app.nameOf(r) })} checked={on}
-                      className={`size-4 transition-opacity focus-visible:opacity-100 group-hover:opacity-100 max-md:opacity-100 ${selected.size ? '' : 'opacity-40'}`}
+                    {/* The whole cell is the box's: a near miss does not open the record. */}
+                    <label className="flex h-10 cursor-pointer items-center">
+                    <Checkbox aria-label={t('Select {name}', { name: app.nameOf(r) })} checked={on}
+                      className={`transition-opacity focus-visible:opacity-100 group-hover:opacity-100 max-md:opacity-100 ${selected.size ? '' : 'opacity-40'}`}
                       onChange={() => { const next = new Set(selected); if (on) next.delete(r.id); else next.add(r.id); onSelect(next); }} />
+                    </label>
                   </td>
                 )}
                 <td className={`sticky left-0 z-10 pr-3 ${ground} ${line} ${picking ? '' : edge}`}>

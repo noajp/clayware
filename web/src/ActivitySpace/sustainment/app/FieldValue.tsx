@@ -27,7 +27,7 @@ export function FieldValue({ field, value, words, onOpenRef, dash = false }: {
   if (field.type === 'ref' && onOpenRef && typeof value === 'string') {
     return (
       <button type="button" onClick={(e) => { e.stopPropagation(); onOpenRef(value); }}
-        className="max-w-full truncate rounded-sm text-left text-[var(--accent-text)] outline-none hover:underline focus-visible:underline">
+        className="max-w-full truncate rounded-sm text-left text-[var(--accent-text)] underline decoration-[var(--accent-text)]/40 underline-offset-2 outline-none hover:decoration-[var(--accent-text)]">
         {text}
       </button>
     );
@@ -37,7 +37,7 @@ export function FieldValue({ field, value, words, onOpenRef, dash = false }: {
   if (href) {
     return (
       <a href={href} target={field.format === 'url' ? '_blank' : undefined} rel="noreferrer" onClick={(e) => e.stopPropagation()}
-        className="truncate text-[var(--accent-text)] outline-none hover:underline focus-visible:underline">
+        className="truncate text-[var(--accent-text)] underline decoration-[var(--accent-text)]/40 underline-offset-2 outline-none hover:decoration-[var(--accent-text)]">
         {text}
       </a>
     );

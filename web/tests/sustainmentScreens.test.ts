@@ -134,8 +134,8 @@ describe('how values read', () => {
   it('writes money, quantities and yes/no as people do, exactly', () => {
     expect(valueText({ type: 'money' }, { amount: '1234567', currency: 'JPY' }, w)).toBe('¥1,234,567');
     const usd = (amount: string) => valueText({ type: 'money' }, { amount, currency: 'USD' }, w);
-    expect(['1234.5', '0.125', '12345678901234567890'].map(usd)).toEqual(['$1,234.50', '$0.125', '12345678901234567890 USD']);
-    expect(valueText({ type: 'quantity' }, { amount: '1200', unit: 'kg' }, w)).toBe('1,200 kg');
+    expect(['1234.5', '0.125', '12345678901234567890'].map(usd)).toEqual(['$1,234.50', '$0.125', '12345678901234567890\u00a0USD']);
+    expect(valueText({ type: 'quantity' }, { amount: '1200', unit: 'kg' }, w)).toBe('1,200\u00a0kg');
     expect(valueText({ type: 'boolean' }, false, w)).toBe('No');
     expect(valueText({ type: 'text' }, undefined, w)).toBe('');
   });
@@ -231,6 +231,13 @@ describe('a form', () => {
     expect(draftOf(f, stored, '').text).toBe('2026-12-03T09:30');
     const when = { key: 'shift', kind: 'fact', fields: [{ key: 'name', type: 'text' }, f] };
     expect(readForm(when, { name: { text: 'x', unit: '' }, at: { text: '2026-12-03T09:30', unit: '' } }, new Set()).fields.at).toBe(stored);
+  });
+  it('reads a day as people type one, and refuses one that does not exist', () => {
+    const typed = (text: string) => readForm(t, { no: { text: 'x', unit: '' }, due: { text, unit: '' } }, new Set());
+    expect(['2026-12-03', '2026/12/3', '20261203', '２０２６／１２／３', '2026年12月3日'].map((d) => typed(d).fields.due)).toEqual(Array(5).fill('2026-12-03'));
+    for (const bad of ['2026-02-30', '12/3', 'tomorrow', '2026-13-01']) expect(Object.keys(typed(bad).problems), bad).toEqual(['due']);
+    const when = { key: 'shift', kind: 'fact', fields: [{ key: 'name', type: 'text' }, { key: 'at', type: 'datetime' }] };
+    expect(readForm(when, { name: { text: 'x', unit: '' }, at: { text: '2026/12/3T', unit: '' } }, new Set()).problems.at).toBe('Enter the time too.');
   });
   it('opens an amount in its own currency, else the one its records are in most', () => {
     expect(usualUnit({ key: 'x', type: 'money', currency: 'EUR' }, [], 'USD')).toBe('EUR');

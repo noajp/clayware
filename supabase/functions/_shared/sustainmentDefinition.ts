@@ -82,6 +82,9 @@ export interface FieldDef {
    *  lines, a mail address, a phone number, a web address. Nothing else
    *  reads it. */
   format?: string;
+  /** What to write, shown under the field's name where it is written: its
+   *  form, an example, where to find it. */
+  help?: string;
 }
 
 export interface TypeDef {
@@ -645,7 +648,7 @@ function readField(row: Record<string, unknown>, key: string): FieldDef {
     currency: text(row.currency), unit: text(row.unit), ref: text(row.ref),
     options: Array.isArray(row.options) ? lines(row.options) : undefined,
     units: Array.isArray(row.units) ? lines(row.units) : undefined,
-    format: text(row.format),
+    format: text(row.format), help: text(row.help),
   });
 }
 

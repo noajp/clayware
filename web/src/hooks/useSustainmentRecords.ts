@@ -118,6 +118,7 @@ export function useSustainmentRecords(functionId: string | null, enabled = true)
     rows: on ? query.data ?? EMPTY : EMPTY,
     loading: on && query.isLoading,
     error: query.error,
+    reload: () => { void query.refetch(); },
     confirm: (id: string) => act.mutateAsync({ action: 'confirm', id }),
     cancel: (id: string, note?: string) => act.mutateAsync({ action: 'reverse', id, note }),
     busy: act.isPending,

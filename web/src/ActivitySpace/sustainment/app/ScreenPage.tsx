@@ -1,7 +1,8 @@
 'use client';
 
-import { useDeferredValue, useRef, useState } from 'react';
+import { useDeferredValue, useLayoutEffect, useRef, useState } from 'react';
 import { Button } from '@/ui/button';
+import { Checkbox } from '@/ui/checkbox';
 import { Input } from '@/ui/input';
 import { CalendarDays, Check, Columns3, Download, ListFilter, Plus, Search, Table2, Upload, X } from '@/ui/icons';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/ui/dropdown-menu';
@@ -15,7 +16,6 @@ import {
 import { awaitsJudgment, refusalKey } from '../FunctionRecords';
 import { RecordBoard } from './RecordBoard';
 import { RecordCalendar } from './RecordCalendar';
-import { RecordForm } from './RecordForm';
 import { RecordTable } from './RecordTable';
 import { downloadText } from './downloadText';
 import { confirmsItself, type AppView, type FunctionApp } from './useFunctionApp';
@@ -91,14 +91,16 @@ export function ScreenActions({ app, type, onNew }: { app: FunctionApp; type: Ty
   );
 }
 
-export function ScreenPage({ app, screen, state, onState, onOpen, creating, onCreating }: {
+export function ScreenPage({ app, screen, state, onState, onOpen, onNew, scrollOf, onScrolled }: {
   app: FunctionApp;
   screen: Screen & { type: TypeDef };
   state: ListState;
   onState: (next: ListState) => void;
   onOpen: (id: string) => void;
-  creating: boolean;
-  onCreating: (on: boolean) => void;
+  onNew: () => void;
+  /** How far down the list was, kept while the person is in a record. */
+  scrollOf: (key: string) => number;
+  onScrolled: (key: string, top: number) => void;
 }) {
   const { t } = useI18n();
   const { type } = screen;
@@ -107,12 +109,18 @@ export function ScreenPage({ app, screen, state, onState, onOpen, creating, onCr
   const [busy, setBusy] = useState(false);
   const set = (patch: Partial<ListState>) => { setSelected(new Set()); onState({ ...state, ...patch }); };
   const published = app.fn.status === 'published';
+  const scroller = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => { if (scroller.current) scroller.current.scrollTop = scrollOf(screen.key); }, [scrollOf, screen.key]);
+  // A card stands in the column it was moved to at once, and goes back if the ledger refuses.
+  const [moved, setMoved] = useState<ReadonlyMap<string, unknown>>(new Map());
   const onScreen = (pool: readonly AppView[]) => pool.filter((r) => r.type === type.key && matchesFilters(r, screen.filter));
   const total = onScreen(app.records);
   const waiting = onScreen(app.waiting);
   // The last one confirmed leaves nothing to show on its tab.
   const tab = state.tab === 'waiting' && waiting.length === 0 ? 'all' : state.tab;
-  const rows = listed(app, screen, { ...state, tab }, query);
+  const kept = listed(app, screen, { ...state, tab }, query);
+  const rows = moved.size && screen.groupBy
+    ? kept.map((r) => (moved.has(r.id) ? { ...r, fields: { ...r.fields, [screen.groupBy!]: moved.get(r.id) } } : r)) : kept;
   const layouts = ([
     { id: 'table', label: t('Table view'), icon: Table2, on: true },
     { id: 'board', label: t('Board view'), icon: Columns3, on: screen.groupBy !== null },
@@ -140,9 +148,12 @@ export function ScreenPage({ app, screen, state, onState, onOpen, creating, onCr
   };
   const move = async (record: AppView, value: string) => {
     if (!groupField) return;
+    const next = groupField.type === 'boolean' ? value === 'true' : value;
+    setMoved((m) => new Map(m).set(record.id, next));
     try {
-      await app.ledger.write({ id: record.id, typeKey: type.key, fields: { [groupField.key]: groupField.type === 'boolean' ? value === 'true' : value }, confirm: true });
-    } catch (e) { notifyError(e, t("Couldn't save")); }
+      await app.ledger.write({ id: record.id, typeKey: type.key, fields: { [groupField.key]: next }, confirm: true });
+    } catch (e) { notifyError(e, t('“{name}” was not moved', { name: app.nameOf(record) })); }
+    setMoved((m) => { const left = new Map(m); left.delete(record.id); return left; });
   };
   const save = (records: readonly AppView[]) => downloadText(`${screen.label}.csv`, recordsCsv(type, [...new Set([titleField(type)?.key ?? '', ...screen.columns])].filter(Boolean), records, app.words));
 
@@ -159,7 +170,7 @@ export function ScreenPage({ app, screen, state, onState, onOpen, creating, onCr
             <span className="block text-[13px] font-medium text-foreground">{t('No records yet.')}</span>
             <span className="block">{app.def.intakes.some((i) => i.type === type.key) ? t('Add the first one, or take them in from a file.') : t('Add the first one to start.')}</span>
           </span>
-          <Button type="button" variant="secondary" size="sm" onClick={() => onCreating(true)}><Plus size={14} />{t('New {type}', { type: type.label || type.key })}</Button>
+          <Button type="button" variant="secondary" size="sm" onClick={onNew}><Plus size={14} />{t('New {type}', { type: type.label || type.key })}</Button>
         </span>
       );
 
@@ -181,9 +192,9 @@ export function ScreenPage({ app, screen, state, onState, onOpen, creating, onCr
         </dl>
       )}
       <div className="flex shrink-0 flex-wrap items-center gap-x-1.5 gap-y-2 px-[22px] py-2.5 max-md:px-2">
-        <div role="tablist" aria-label={t('Records shown')} className="flex items-center gap-1">
+        <div role="group" aria-label={t('Records shown')} className="flex items-center gap-1">
           {([['all', t('All'), total.length], ['waiting', t('To confirm'), waiting.length]] as const).filter(([id, , n]) => id === 'all' || n > 0).map(([id, label, n]) => (
-            <Button key={id} type="button" shape="tab" role="tab" aria-selected={tab === id} variant={tab === id ? 'secondary' : 'ghost'} onClick={() => set({ tab: id })}>
+            <Button key={id} type="button" shape="tab" aria-pressed={tab === id} variant={tab === id ? 'secondary' : 'ghost'} onClick={() => set({ tab: id })}>
               {`${label} ${n}`}
             </Button>
           ))}
@@ -204,7 +215,7 @@ export function ScreenPage({ app, screen, state, onState, onOpen, creating, onCr
           <label className="relative w-[200px] max-md:min-w-0 max-md:flex-1">
             <span className="sr-only">{t('Search {screen}', { screen: screen.label })}</span>
             <Search size={14} className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground" />
-            <Input value={state.query} onChange={(e) => set({ query: e.target.value })} placeholder={t('Search')} className="h-7 pl-8 text-[12px]" />
+            <Input value={state.query} onChange={(e) => set({ query: e.target.value })} placeholder={t('Search…')} type="search" name="q" autoComplete="off" spellCheck={false} className="h-7 pl-8 text-[12px] max-md:h-11 max-md:text-[16px]" />
           </label>
           <FilterButton app={app} type={type} records={total} filters={state.filters} onChange={(filters) => set({ filters })} />
           {layouts.length > 1 && (
@@ -215,10 +226,10 @@ export function ScreenPage({ app, screen, state, onState, onOpen, creating, onCr
               ))}
             </div>
           )}
-          <Button type="button" variant="ghost" size="icon-sm" aria-label={t('Download as CSV')} title={t('Download as CSV')} disabled={rows.length === 0} onClick={() => save(rows)}><Download size={14} /></Button>
+          {rows.length > 0 && <Button type="button" variant="ghost" size="icon-sm" aria-label={t('Download as CSV')} title={t('Download as CSV')} onClick={() => save(rows)}><Download size={14} /></Button>}
         </div>
       </div>
-      {app.ledger.error && <p role="alert" className="px-[30px] pb-2 text-[13px] text-[var(--status-danger-text)] max-md:px-4">{t('Could not load the records. Try again.')}</p>}
+      {app.ledger.error && <p role="alert" className="px-[30px] pb-2 text-[13px] text-[var(--status-danger-text)] max-md:px-4">{t('Could not load the records.')}<Button type="button" variant="secondary" size="sm" className="ml-3" onClick={app.ledger.reload}>{t('Try again')}</Button></p>}
 
       {layout === 'board' && groupField && rows.length > 0 ? (
         <RecordBoard app={app} type={type} field={groupField} columns={columns} records={rows} onOpen={onOpen}
@@ -226,7 +237,7 @@ export function ScreenPage({ app, screen, state, onState, onOpen, creating, onCr
       ) : layout === 'calendar' && screen.date && rows.length > 0 ? (
         <RecordCalendar app={app} date={screen.date} records={rows} onOpen={onOpen} />
       ) : (
-        <div className="min-h-0 flex-1 overflow-auto">
+        <div ref={scroller} className="min-h-0 flex-1 overflow-auto overscroll-contain" onScroll={(e) => { onScrolled(screen.key, e.currentTarget.scrollTop); }}>
           <RecordTable app={app} type={type} columns={columns} records={rows} order={state.order ?? screen.order} onOrder={(order) => set({ order })}
             onOpen={onOpen} totals={screen.totals} selected={published ? selected : undefined} onSelect={published ? setSelected : undefined} empty={empty} />
         </div>
@@ -241,11 +252,6 @@ export function ScreenPage({ app, screen, state, onState, onOpen, creating, onCr
           <Button type="button" variant="secondary" size="sm" onClick={() => save(picked)}><Download size={14} />{t('Download')}</Button>
           <Button type="button" variant="ghost" size="sm" onClick={() => setSelected(new Set())}>{t('Clear')}</Button>
         </div>
-      )}
-      {creating && published && (
-        <RecordForm app={app} type={type} onClose={() => onCreating(false)}
-          preset={Object.fromEntries(screen.filter.filter((f) => f.is.length === 1).map((f) => [f.field, f.is[0]]))}
-          onSaved={() => onCreating(false)} />
       )}
     </div>
   );
@@ -282,8 +288,8 @@ function FilterButton({ app, type, records, filters, onChange }: {
             <fieldset key={f.key} className="py-1">
               <legend className="px-2 pb-0.5 text-[12px] font-medium text-muted-foreground">{f.label || f.key}</legend>
               {values.map((v) => (
-                <label key={v.value} className="flex h-8 cursor-pointer items-center gap-2 rounded-md px-2 text-[13px] hover:bg-[var(--surface-strong)]">
-                  <input type="checkbox" checked={on.includes(v.value!)} onChange={() => toggle(f.key, v.value!)} className="size-3.5 accent-[var(--accent-default)]" />
+                <label key={v.value} className="flex h-8 cursor-pointer items-center gap-2 rounded-md px-2 text-[13px] hover:bg-[var(--surface-strong)] max-md:h-11">
+                  <Checkbox checked={on.includes(v.value!)} onChange={() => toggle(f.key, v.value!)} />
                   <span className="min-w-0 flex-1 truncate">{v.label}</span>
                   <span className="text-[12px] tabular-nums text-muted-foreground">{v.records.length}</span>
                 </label>

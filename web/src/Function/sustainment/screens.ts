@@ -172,7 +172,7 @@ function formatNumber(amount: string, locale: string): string {
 
 /** Pure. An amount with its currency as the locale writes it. */
 function formatMoney(amount: string, currency: string, locale: string): string {
-  if (!isDecimal(amount) || amount.replace(/\D/g, '').length > 15) return `${amount} ${currency}`;
+  if (!isDecimal(amount) || amount.replace(/\D/g, '').length > 15) return `${amount}\u00a0${currency}`;
   try {
     const usual = new Intl.NumberFormat(locale, { style: 'currency', currency });
     const places = Math.max(decimals(amount), usual.resolvedOptions().minimumFractionDigits ?? 0);
@@ -181,14 +181,15 @@ function formatMoney(amount: string, currency: string, locale: string): string {
       // Some locales write a full-width sign, which does not line up with the digits.
     }).format(Number(amount)).replace('￥', '¥');
   } catch {
-    return `${formatNumber(amount, locale)} ${currency}`;
+    return `${formatNumber(amount, locale)}\u00a0${currency}`;
   }
 }
 
 /** Pure. An amount, with its currency or unit, as text. */
 export function formatAmount(v: { amount: string; currency?: string; unit?: string }, locale: string): string {
   if (v.currency) return formatMoney(v.amount, v.currency, locale);
-  return [formatNumber(v.amount, locale), v.unit].filter(Boolean).join(' ');
+  // The unit stays on the number's line.
+  return [formatNumber(v.amount, locale), v.unit].filter(Boolean).join('\u00a0');
 }
 
 const amountIn = (value: unknown): { amount: string; currency?: string; unit?: string } | null => {
@@ -461,6 +462,19 @@ function typedAmount(text: string): string | null {
   return plain.startsWith('-') && /[1-9]/.test(body) ? `-${body}` : body;
 }
 
+/** Pure. A day as people type one (`2026/12/3`, `20261203`, full-width
+ *  digits, `2026年12月3日`), year first, as yyyy-MM-dd; null when it names no
+ *  day of the calendar. */
+export function typedDay(text: string): string | null {
+  const plain = text.normalize('NFKC').trim();
+  const m = /^(\d{4})[-/.年\s]\s*(\d{1,2})[-/.月\s]\s*(\d{1,2})日?$/.exec(plain) ?? /^(\d{4})(\d{2})(\d{2})$/.exec(plain);
+  if (!m) return null;
+  const [y, mo, d] = [Number(m[1]), Number(m[2]), Number(m[3])];
+  const at = new Date(Date.UTC(y, mo - 1, d));
+  if (at.getUTCFullYear() !== y || at.getUTCMonth() !== mo - 1 || at.getUTCDate() !== d) return null;
+  return `${m[1]}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+}
+
 /** Pure. A form's field as the ledger holds it, or why it cannot be (a
  *  message the page translates). Nothing written is no value. */
 function valueOfDraft(field: FieldDef, draft: FieldDraft): { value: unknown } | { problem: string } {
@@ -484,13 +498,19 @@ function valueOfDraft(field: FieldDef, draft: FieldDraft): { value: unknown } | 
       return amount === null ? { problem: 'Enter a number.' } : { value: amount };
     }
     case 'boolean': return { value: text === 'true' };
-    case 'date': return DAY.test(text) ? { value: text } : { problem: 'Pick a date.' };
+    case 'date': {
+      const day = typedDay(text);
+      return day ? { value: day } : { problem: 'Enter a day that exists, year first, such as 2026-12-31.' };
+    }
     case 'datetime': {
-      const at = new Date(text);
-      return Number.isNaN(at.getTime()) ? { problem: 'Pick a date and time.' } : { value: at.toISOString() };
+      const [typed, time = ''] = text.split('T');
+      const day = typedDay(typed);
+      if (!day) return { problem: 'Enter a day that exists, year first, such as 2026-12-31.' };
+      if (!/^\d{2}:\d{2}$/.test(time)) return { problem: 'Enter the time too.' };
+      return { value: new Date(`${day}T${time}`).toISOString() };
     }
     case 'text':
-      if (field.format === 'email' && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(text.trim())) return { problem: 'Enter a mail address, such as name@example.com.' };
+      if (field.format === 'email' && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(text.trim())) return { problem: 'Enter the whole mail address, such as name@example.com.' };
       return { value: text.trim() };
     default: return { value: text };
   }
@@ -507,7 +527,7 @@ export function readForm(type: TypeDef, drafts: Readonly<Record<string, FieldDra
     const read = valueOfDraft(f, drafts[f.key] ?? { text: '', unit: '' });
     if ('problem' in read) { problems[f.key] = read.problem; continue; }
     if (read.value !== undefined) fields[f.key] = read.value;
-    else if (f.key === title?.key) problems[f.key] = 'This is what the record is called by. Fill it in.';
+    else if (f.key === title?.key) problems[f.key] = 'Fill this in: the record is listed by it.';
   }
   return { fields, problems };
 }

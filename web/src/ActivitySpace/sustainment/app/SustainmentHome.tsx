@@ -119,7 +119,7 @@ function FunctionSummary({ fn, named, onGo }: { fn: SustainmentFunction; named: 
           </button>
         ))}
       </nav>
-      {app.ledger.error ? <p role="alert" className="text-[13px] text-[var(--status-danger-text)]">{t('Could not load the records. Try again.')}</p> : (
+      {app.ledger.error ? <p role="alert" className="text-[13px] text-[var(--status-danger-text)]">{t('Could not load the records.')}<Button type="button" variant="secondary" size="sm" className="ml-3" onClick={app.ledger.reload}>{t('Try again')}</Button></p> : (
         <div className="grid grid-cols-1 gap-x-10 gap-y-6 lg:grid-cols-2">
           <PageSection title={t('To confirm')} action={app.waiting.length > ROWS && waitingScreen ? (
             <span className="text-[12px] tabular-nums text-muted-foreground">{t('{count} in all', { count: String(app.waiting.length) })}</span>

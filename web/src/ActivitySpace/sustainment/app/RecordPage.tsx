@@ -14,7 +14,6 @@ import {
 } from '../FunctionRecords';
 import { formatDateTime } from '@/Function/shared/dateUtils';
 import { FieldValue } from './FieldValue';
-import { RecordForm } from './RecordForm';
 import { RecordTable } from './RecordTable';
 import type { AppView, FunctionApp } from './useFunctionApp';
 
@@ -27,12 +26,15 @@ import type { AppView, FunctionApp } from './useFunctionApp';
 /** The most related records listed before the rest are left to their screen. */
 const RELATED_ROWS = 8;
 
-export function RecordPage({ app, record, siblings, onOpen }: {
+export function RecordPage({ app, record, siblings, onOpen, onEdit, onAdd }: {
   app: FunctionApp;
   record: AppView;
   /** The list it was opened from, for going to the one before and after. */
   siblings: readonly string[];
   onOpen: (id: string) => void;
+  onEdit: () => void;
+  /** Write a record of another type that points at this one. */
+  onAdd: (type: TypeDef, preset: Record<string, unknown>) => void;
 }) {
   const { t } = useI18n();
   const { def, words } = app;
@@ -41,8 +43,6 @@ export function RecordPage({ app, record, siblings, onOpen }: {
   const published = app.fn.status === 'published';
   const open = published && awaitsJudgment(record);
   const approval = approvalProgress(def, record);
-  const [editing, setEditing] = useState(false);
-  const [adding, setAdding] = useState<{ type: TypeDef; preset: Record<string, unknown> } | null>(null);
   const [cancelling, setCancelling] = useState(false);
   const [note, setNote] = useState('');
   const [failure, setFailure] = useState<string | null>(null);
@@ -76,7 +76,7 @@ export function RecordPage({ app, record, siblings, onOpen }: {
       <div className={PAGE_FRAME}>
         <div className="flex flex-wrap items-start gap-x-4 gap-y-3">
           <div className="min-w-0 flex-1 basis-full md:basis-0">
-            <h1 className="break-words text-2xl font-semibold leading-tight tracking-[-0.012em] text-foreground">{name}</h1>
+            <h1 className="text-balance break-words text-2xl font-semibold leading-tight tracking-[-0.012em] text-foreground">{name}</h1>
             <p className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-[13px] text-muted-foreground">
               <span className="inline-flex items-center gap-1.5 font-medium text-foreground"><StageMark stage={record.stage} />{t(STAGE_WORD[record.stage])}</span>
               <span>{type.label || type.key}</span>
@@ -87,12 +87,12 @@ export function RecordPage({ app, record, siblings, onOpen }: {
           <div className="flex min-w-0 flex-wrap items-center gap-1.5">
             {siblings.length > 1 && at >= 0 && (
               <span className="mr-1 flex items-center">
-                <Button type="button" variant="ghost" size="icon-sm" aria-label={t('Previous record')} disabled={at === 0} onClick={() => onOpen(siblings[at - 1])}><ChevronUp size={14} /></Button>
-                <Button type="button" variant="ghost" size="icon-sm" aria-label={t('Next record')} disabled={at === siblings.length - 1} onClick={() => onOpen(siblings[at + 1])}><ChevronDown size={14} /></Button>
+                {at > 0 && <Button type="button" variant="ghost" size="icon-sm" aria-label={t('Previous record')} title={t('Previous record')} onClick={() => onOpen(siblings[at - 1])}><ChevronUp size={14} /></Button>}
+                {at < siblings.length - 1 && <Button type="button" variant="ghost" size="icon-sm" aria-label={t('Next record')} title={t('Next record')} onClick={() => onOpen(siblings[at + 1])}><ChevronDown size={14} /></Button>}
               </span>
             )}
             {cancellable && !cancelling && <Button type="button" variant="ghost" size="sm" className="text-muted-foreground" disabled={app.ledger.busy} onClick={() => setCancelling(true)}>{t('Cancel it…')}</Button>}
-            {editable && <Button type="button" variant="secondary" size="sm" onClick={() => setEditing(true)}><Pencil size={14} />{t('Edit')}</Button>}
+            {editable && <Button type="button" variant="secondary" size="sm" onClick={onEdit}><Pencil size={14} />{t('Edit')}</Button>}
             {open && (
               <Button type="button" variant="primary" size="sm" disabled={app.ledger.busy} onClick={() => void run(() => app.ledger.confirm(record.id))}>
                 {approval && approval.total > 1 && approval.at ? t('Confirm step {n} of {total}', { n: String(approval.at), total: String(approval.total) }) : t('Confirm it')}
@@ -163,7 +163,7 @@ export function RecordPage({ app, record, siblings, onOpen }: {
                     <>
                       <span className="mr-1 text-[12px] tabular-nums text-muted-foreground">{records.length}</span>
                       {published && record.current && (
-                        <Button type="button" variant="ghost" size="sm" onClick={() => setAdding({ type: other, preset: { [field.key]: record.id } })}><Plus size={14} />{t('Add')}</Button>
+                        <Button type="button" variant="ghost" size="sm" onClick={() => onAdd(other, { [field.key]: record.id })}><Plus size={14} />{t('Add')}</Button>
                       )}
                     </>
                   )}>
@@ -184,12 +184,6 @@ export function RecordPage({ app, record, siblings, onOpen }: {
           </aside>
         </div>
       </div>
-      {editing && known && (
-        <RecordForm app={app} type={type} record={record} onClose={() => setEditing(false)} onSaved={(id) => { setEditing(false); if (id) onOpen(id); }} />
-      )}
-      {adding && (
-        <RecordForm app={app} type={adding.type} preset={adding.preset} onClose={() => setAdding(null)} onSaved={() => setAdding(null)} />
-      )}
     </div>
   );
 }
