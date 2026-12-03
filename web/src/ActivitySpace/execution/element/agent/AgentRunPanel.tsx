@@ -75,7 +75,7 @@ function OutputItem({ output }: { output: AgentOutput }) {
       <div className="flex items-center gap-2 rounded-md px-1 py-1 transition-colors hover:bg-muted/40">
         <button type="button" aria-expanded={open} onClick={() => setOpen((o) => !o)} className="flex min-w-0 flex-1 items-center gap-2 text-left">
           <DisclosureTriangle open={open} className="text-muted-foreground" />
-          <FileText size={13} className="shrink-0 text-muted-foreground" />
+          <FileText size={14} className="shrink-0 text-muted-foreground" />
           <span className="truncate text-[13px] text-foreground">{output.title}</span>
           <span className="shrink-0 text-[11px] text-muted-foreground">{output.format}</span>
         </button>

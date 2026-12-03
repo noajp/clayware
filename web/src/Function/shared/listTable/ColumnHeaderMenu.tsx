@@ -3,7 +3,7 @@
 import { FieldVisibility } from '@/Function/property/FieldVisibility';
 import { Button } from '@/ui/button';
 import { useRef, useState } from 'react';
-import { ArrowLeft, ArrowRight, Pencil, ArrowDown, ArrowUp, EyeOff, FieldSwitches, Plus, X } from '@/ui/icons';
+import { ArrowDown, ArrowUp, FieldSwitches, Plus } from '@/ui/icons';
 import { useSortable } from '@dnd-kit/sortable';
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuItem, MenuCheck } from '@/ui/dropdown-menu';
 import { MenuShell, MENU_ROW, MENU_SEPARATOR } from '@/Function/shared/menu';
@@ -12,6 +12,7 @@ import { type ColumnId, type ColumnSort, type DataColumn } from '@/Function/shar
 import { HEADER_DRAG_PREFIX } from './shared';
 import { useI18n } from '@/Function/i18n/I18nProvider';
 import { fieldDisplayLabel } from '@/Function/property/fieldModel';
+import { MenuIcon } from '@/ui/icons/MenuIcon';
 
 // A data column's header, as in Asana: the name is a button that opens the
 // column's menu (sort, move, edit, hide), and the whole cell is what you
@@ -81,26 +82,27 @@ export function ColumnHeader({
         </DropdownMenuTrigger>
         <MenuShell as="dropdown" align={column.align === 'end' ? 'end' : 'start'} onCloseAutoFocus={(e) => e.preventDefault()}>
           <DropdownMenuItem onSelect={() => onSort('asc')}>
-            <ArrowUp size={14} />
+            <MenuIcon name="sortAsc" />
             <span className="flex-1">{t('Sort ascending')}</span>
             {sort === 'asc' && <MenuCheck />}
           </DropdownMenuItem>
           <DropdownMenuItem onSelect={() => onSort('desc')}>
-            <ArrowDown size={14} />
+            <MenuIcon name="sortDesc" />
             <span className="flex-1">{t('Sort descending')}</span>
             {sort === 'desc' && <MenuCheck />}
           </DropdownMenuItem>
           {sort && (
             <DropdownMenuItem onSelect={() => onSort(null)}>
-              <X size={14} />{t('Clear sort')}
+              <MenuIcon name="clear" />
+              {t('Clear sort')}
             </DropdownMenuItem>
           )}
           <div className={MENU_SEPARATOR} />
-          <DropdownMenuItem disabled={!onMoveLeft} onSelect={onMoveLeft}><ArrowLeft size={14} />{t('Move left')}</DropdownMenuItem>
-          <DropdownMenuItem disabled={!onMoveRight} onSelect={onMoveRight}><ArrowRight size={14} />{t('Move right')}</DropdownMenuItem>
+          <DropdownMenuItem disabled={!onMoveLeft} onSelect={onMoveLeft}><MenuIcon name="left" />{t('Move left')}</DropdownMenuItem>
+          <DropdownMenuItem disabled={!onMoveRight} onSelect={onMoveRight}><MenuIcon name="right" />{t('Move right')}</DropdownMenuItem>
           {(onEdit || onHide) && <div className={MENU_SEPARATOR} />}
-          {onEdit && <DropdownMenuItem onSelect={onEdit}><Pencil size={14} />{t('Edit field')}</DropdownMenuItem>}
-          {onHide && <DropdownMenuItem onSelect={onHide}><EyeOff size={14} />{t('Hide column')}</DropdownMenuItem>}
+          {onEdit && <DropdownMenuItem onSelect={onEdit}><MenuIcon name="edit" />{t('Edit field')}</DropdownMenuItem>}
+          {onHide && <DropdownMenuItem onSelect={onHide}><MenuIcon name="hide" />{t('Hide column')}</DropdownMenuItem>}
         </MenuShell>
       </DropdownMenu>
       {dropEdge && (

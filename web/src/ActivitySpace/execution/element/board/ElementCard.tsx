@@ -27,6 +27,7 @@ import { ItemIcon } from '@/Function/shared/itemIcon/ItemIcon';
 import { ObjectIcon } from '@/Function/shared/conceptIcons';
 import { NavStrategyIcon } from '@/Frame/sidebar/NavIcons';
 import { BOARD_CARD, CardDescription, Chip } from './BoardColumn';
+import { MenuIcon } from '@/ui/icons/MenuIcon';
 
 // The Element card: every Execution Chain draws the same one.
 // Top to bottom: the headline — the title on one line, and the priority
@@ -282,13 +283,13 @@ export function ElementCard({ element, onRefresh, onOpen, badge, object, extra, 
                   <button type="button" onPointerDown={stop} onClick={stop}
                     title={priority ? t(PRIORITY[priority]?.label ?? priority) : t('Priority')}
                     aria-label={priority ? t(PRIORITY[priority]?.label ?? priority) : t('Priority')}
-                    className="inline-flex shrink-0 items-center justify-center rounded-md p-0.5 transition-colors hover:bg-muted">
+                    className="inline-flex shrink-0 items-center justify-center rounded-md p-0.5 transition-colors hover:bg-[var(--surface-strong)]">
                     <PriorityMark priority={priority} />
                   </button>
                 </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="min-w-[140px]" onPointerDown={stop}>
+                <DropdownMenuContent align="end" onPointerDown={stop}>
                   {PRIORITY_ORDER.map((p) => (
-                    <DropdownMenuItem key={p} onClick={() => savePriority(p)} className="gap-2 text-[13px]">
+                    <DropdownMenuItem key={p} onClick={() => savePriority(p)}>
                       <PriorityMark priority={p} />
                       <span className="flex-1">{t(PRIORITY[p as keyof typeof PRIORITY]?.label ?? p)}</span>
                       {priority === p && <MenuCheck />}
@@ -297,7 +298,8 @@ export function ElementCard({ element, onRefresh, onOpen, badge, object, extra, 
                   {priority && (
                     <>
                       <DropdownMenuSeparator />
-                      <DropdownMenuItem onClick={() => savePriority(null)} className="text-[12px] text-muted-foreground">
+                      <DropdownMenuItem onClick={() => savePriority(null)}>
+                        <MenuIcon name="clear" />
                         {t('Clear')}
                       </DropdownMenuItem>
                     </>
@@ -316,12 +318,12 @@ export function ElementCard({ element, onRefresh, onOpen, badge, object, extra, 
                     Portfolio under it that this work came by. */}
                 {object?.via && (
                   <Chip title={object.via} className="max-w-full">
-                    <NavStrategyIcon size={11} className="shrink-0" />
+                    <NavStrategyIcon size={12} className="shrink-0" />
                     <span className="truncate">{object.via}</span>
                   </Chip>
                 )}
                 {object && <Chip title={object.name} className="max-w-full">
-                  <ItemIcon icon={object.icon ?? null} color={object.color ?? null} size={11} fallback={<ObjectIcon size={11} />} />
+                  <ItemIcon icon={object.icon ?? null} color={object.color ?? null} size={12} fallback={<ObjectIcon size={12} />} />
                   <span className="truncate">{object.name}</span>
                   {object.isNew && <span className="shrink-0 text-muted-foreground/70">· {t('new')}</span>}
                   {/* The Object's execute segment (PR2, §3.5): a trailing
@@ -338,7 +340,7 @@ export function ElementCard({ element, onRefresh, onOpen, badge, object, extra, 
                         '-mr-0.5 ml-0.5 flex shrink-0 items-center border-l border-border/60 pl-1 transition-opacity hover:text-foreground',
                         railRevealed ? 'opacity-100' : 'opacity-0 group-hover/card:opacity-100 group-focus-within/card:opacity-100 [@media(hover:none)]:opacity-100',
                       )}>
-                      <ThickArrowRight size={11} />
+                      <ThickArrowRight size={12} />
                     </button>
                   )}
                 </Chip>}
@@ -465,7 +467,7 @@ export function ElementCard({ element, onRefresh, onOpen, badge, object, extra, 
           }}
           className="absolute right-0 top-0 z-10 hidden h-full w-7 items-center justify-center bg-primary text-primary-foreground [@media(hover:none)]:flex"
         >
-          <ThickArrowRight size={17} />
+          <ThickArrowRight size={16} />
         </button>
       )}
     </div>

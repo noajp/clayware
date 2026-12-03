@@ -1,7 +1,7 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import { Pencil, Plus, Trash2 } from '@/ui/icons';
+import { Plus } from '@/ui/icons';
 import type { NoteNode } from '@/types/notes';
 import { RenameInput } from '@/Function/shared/RenameInput';
 import { useI18n } from '@/Function/i18n/I18nProvider';
@@ -12,6 +12,7 @@ import {
   ContextMenuItem,
   ContextMenuSeparator,
 } from '@/ui/context-menu';
+import { MenuIcon } from '@/ui/icons/MenuIcon';
 
 interface FilesPaneProps {
   /** Header context — the active Section's name, or the Folder's while it
@@ -63,7 +64,7 @@ export function FilesPane({
           beside this list. */}
       <div className="flex-1 overflow-y-auto pb-2 pt-2">
         {!title && (
-          <div className="px-3 py-6 text-center text-[11px] leading-relaxed text-muted-foreground/60">{t('Select a notebook to see its pages')}</div>
+          <div className="px-3 py-6 text-center text-[11px] leading-relaxed text-muted-foreground/70">{t('Select a notebook to see its pages')}</div>
         )}
         {sortedFiles.map((file) => {
           const selected = file.id === selectedFileId;
@@ -71,7 +72,7 @@ export function FilesPane({
             <div
               className={[
                 'group flex w-full items-center gap-2 px-3 py-1.5 text-[12px] font-semibold transition-colors min-w-0',
-                selected ? 'bg-accent text-foreground' : 'text-muted-foreground hover:bg-muted/50 hover:text-foreground',
+                selected ? 'bg-accent text-foreground' : 'text-muted-foreground hover:bg-muted/40 hover:text-foreground',
               ].join(' ')}
             >
               {renaming === file.id ? (
@@ -92,12 +93,12 @@ export function FilesPane({
           return (
             <ContextMenu key={file.id}>
               <ContextMenuTrigger asChild>{row}</ContextMenuTrigger>
-              <ContextMenuContent className="min-w-[170px]" onCloseAutoFocus={(e) => e.preventDefault()}>
-                {onRenameNode && <ContextMenuItem onSelect={() => startRename(file.id)}><Pencil /> {t('Rename')}</ContextMenuItem>}
+              <ContextMenuContent onCloseAutoFocus={(e) => e.preventDefault()}>
+                {onRenameNode && <ContextMenuItem onSelect={() => startRename(file.id)}><MenuIcon name="rename" />{t('Rename')}</ContextMenuItem>}
                 {onDeleteFile && (
                   <>
                     {onRenameNode && <ContextMenuSeparator />}
-                    <ContextMenuItem variant="destructive" onSelect={() => onDeleteFile(file.id)}><Trash2 /> {t('Delete page')}</ContextMenuItem>
+                    <ContextMenuItem onSelect={() => onDeleteFile(file.id)}><MenuIcon name="delete" />{t('Delete page')}</ContextMenuItem>
                   </>
                 )}
               </ContextMenuContent>
@@ -108,7 +109,7 @@ export function FilesPane({
           <button
             type="button"
             onClick={onAddFile}
-            className="mt-1 flex w-full items-center gap-2 px-3 py-1.5 text-left text-[12px] font-semibold text-muted-foreground transition-colors hover:bg-muted/50 hover:text-foreground"
+            className="mt-1 flex w-full items-center gap-2 px-3 py-1.5 text-left text-[12px] font-semibold text-muted-foreground transition-colors hover:bg-muted/40 hover:text-foreground"
           >
             <Plus size={14} strokeWidth={2.5} className="shrink-0" /> {t('New page')}
           </button>

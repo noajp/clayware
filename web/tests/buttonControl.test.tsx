@@ -133,15 +133,26 @@ describe('Button renders the CONTROL geometry', () => {
     }
   });
 
-  it('gives every size the same radius', () => {
-    const radii = new Set<string>();
-    for (const size of [...SIZES, 'icon-xs', 'icon-sm', 'icon-md'] as const) {
-      renderButton({ size })
-        .filter((c) => /^rounded/.test(c))
-        .forEach((c) => radii.add(c));
-      cleanup();
-    }
-    expect([...radii]).toEqual([CONTROL.actionRadius]);
+  it('is a capsule with words and a square without, at every size', () => {
+    const radiiOf = (sizes: readonly ('xs' | 'sm' | 'md' | 'icon-xs' | 'icon-sm' | 'icon-md')[], variant: 'secondary' | 'primary' | 'ghost') => {
+      const radii = new Set<string>();
+      for (const size of sizes) {
+        renderButton({ size, variant }).filter((c) => /^rounded/.test(c)).forEach((c) => radii.add(c));
+        cleanup();
+      }
+      return [...radii];
+    };
+    expect(radiiOf(SIZES, 'secondary')).toEqual(['rounded-full']);
+    expect(radiiOf(SIZES, 'ghost')).toEqual(['rounded-full']);
+    expect(radiiOf(SIZES, 'primary')).toEqual(['rounded-full']);
+    expect(radiiOf(['icon-xs', 'icon-sm', 'icon-md'], 'secondary')).toEqual([CONTROL.actionRadius]);
+  });
+
+  it('leaves the padding a caller sets on one side alone', () => {
+    // A tab with a close button inside its right end: the name must not run under it.
+    const classes = renderButton({ shape: 'tab', className: 'pl-3 pr-7' });
+    expect(classes).toContain('pr-7');
+    expect(classes).toContain('pl-3');
   });
 
   it('offers four tiers and no fifth', () => {

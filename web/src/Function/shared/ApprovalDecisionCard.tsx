@@ -94,7 +94,7 @@ export function ApprovalDecisionCard({ action, canDecide, deciding, onDecide, su
     <div className={surface === 'chat' ? 'rounded-lg border border-border bg-card p-2.5 animate-fade-in' : undefined}>
       {/* Header: the action as a sentence, where it goes, the deadline. */}
       <div className="flex items-start gap-2 px-1 pt-1">
-        <Hand size={15} className="mt-0.5 shrink-0 text-[var(--accent-default)]" />
+        <Hand size={16} className="mt-0.5 shrink-0 text-[var(--accent-default)]" />
         <div className="min-w-0 flex-1">
           <div className="text-[13px] font-medium text-foreground">{headline}</div>
           <div className="text-[12px] text-muted-foreground">
@@ -118,7 +118,7 @@ export function ApprovalDecisionCard({ action, canDecide, deciding, onDecide, su
           )}
         </div>
         {pending && surface === 'chat' && (
-          <span className="shrink-0 rounded border border-border px-1.5 py-0.5 text-[10.5px] text-muted-foreground">{t('Awaiting approval')}</span>
+          <span className="shrink-0 rounded border border-border px-1.5 py-0.5 text-[11px] text-muted-foreground">{t('Awaiting approval')}</span>
         )}
       </div>
 
@@ -174,7 +174,7 @@ export function ApprovalDecisionCard({ action, canDecide, deciding, onDecide, su
           <div className="mt-2 flex items-center justify-end gap-1.5">
             <Button variant="secondary" size="sm" disabled={busy} onClick={() => decide(false)}>{t('Deny')}</Button>
             <Button variant="primary" size="sm" disabled={busy} onClick={() => decide(true)}>
-              {busy ? <Loader2 size={13} className="animate-spin" /> : <Check size={13} />}
+              {busy ? <Loader2 size={14} className="animate-spin" /> : <Check size={14} />}
               {t('Approve and run')}
             </Button>
           </div>
@@ -213,7 +213,7 @@ export function ApprovalDecisionCard({ action, canDecide, deciding, onDecide, su
             const Icon = r.ok ? Check : AlertCircle;
             return (
               <li key={i} className={`flex min-w-0 items-start gap-1.5 text-[12px] ${r.ok ? 'text-muted-foreground' : 'text-[var(--status-danger)]'}`}>
-                <Icon size={11} className="mt-0.5 shrink-0" />
+                <Icon size={12} className="mt-0.5 shrink-0" />
                 <span className="min-w-0">
                   {row && <span className="font-medium">{row.integration} · {row.operation} — </span>}
                   <span className="break-words">{r.content.slice(0, 160)}</span>
@@ -246,10 +246,10 @@ function CallSection({ row, t, showTitle, rawOpen, onToggleRaw, isPlan }: {
     <div className="rounded-md bg-muted/50 px-2 py-1.5">
       {showTitle && (
         <div className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5">
-          <span className="text-[12.5px] font-medium text-foreground">{row.title}</span>
-          <span className="text-[10.5px] text-muted-foreground">{row.effect === 'read' ? t('read') : t('write')}</span>
+          <span className="text-[13px] font-medium text-foreground">{row.title}</span>
+          <span className="text-[11px] text-muted-foreground">{row.effect === 'read' ? t('read') : t('write')}</span>
           {row.critical && (
-            <span className="rounded border border-[var(--status-danger)]/40 px-1 py-px text-[10.5px] text-[var(--status-danger)]">
+            <span className="rounded border border-[var(--status-danger)]/40 px-1 py-px text-[11px] text-[var(--status-danger)]">
               {criticalChip}
             </span>
           )}
@@ -257,7 +257,7 @@ function CallSection({ row, t, showTitle, rawOpen, onToggleRaw, isPlan }: {
       )}
       {!showTitle && row.critical && (
         <div className="flex">
-          <span className="rounded border border-[var(--status-danger)]/40 px-1 py-px text-[10.5px] text-[var(--status-danger)]">
+          <span className="rounded border border-[var(--status-danger)]/40 px-1 py-px text-[11px] text-[var(--status-danger)]">
             {criticalChip}
           </span>
         </div>
@@ -276,10 +276,10 @@ function CallSection({ row, t, showTitle, rawOpen, onToggleRaw, isPlan }: {
         <pre className="mt-1.5 max-h-48 overflow-auto whitespace-pre-wrap break-words rounded-md bg-background/60 p-2 text-[12px] leading-relaxed text-foreground/90">{row.preview}</pre>
       )}
       {row.more > 0 && (
-        <div className="mt-1 text-[11.5px] text-muted-foreground">{t('+{n} more fields in the raw input', { n: row.more })}</div>
+        <div className="mt-1 text-[12px] text-muted-foreground">{t('+{n} more fields in the raw input', { n: row.more })}</div>
       )}
       {row.askReason && row.askReason !== 'critical' && (
-        <div className="mt-1 text-[11.5px] text-muted-foreground">{t(WHY_ASKED[row.askReason])}</div>
+        <div className="mt-1 text-[12px] text-muted-foreground">{t(WHY_ASKED[row.askReason])}</div>
       )}
       <button type="button" onClick={onToggleRaw} aria-expanded={rawOpen}
         className="mt-1 flex items-center gap-1 rounded text-[11px] text-muted-foreground transition-colors hover:text-foreground">
@@ -288,9 +288,9 @@ function CallSection({ row, t, showTitle, rawOpen, onToggleRaw, isPlan }: {
       </button>
       {rawOpen && (
         <div className="mt-1">
-          {row.detail && <div className="mb-1 break-all font-mono text-[10.5px] text-muted-foreground">{row.detail}</div>}
+          {row.detail && <div className="mb-1 break-all font-mono text-[11px] text-muted-foreground">{row.detail}</div>}
           {row.destination !== row.integration && (
-            <div className="mb-1 break-all font-mono text-[10.5px] text-muted-foreground">{row.destination}</div>
+            <div className="mb-1 break-all font-mono text-[11px] text-muted-foreground">{row.destination}</div>
           )}
           <pre className="max-h-60 overflow-auto rounded-md bg-background/60 p-2 font-mono text-[11px] leading-relaxed">{JSON.stringify(row.raw, null, 2)}</pre>
         </div>

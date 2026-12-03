@@ -103,7 +103,6 @@ export function AssigneeMenuContent({
             <DropdownMenuItem
               key={w.id}
               onClick={() => (existing ? onRemove(existing.id) : onAdd(w.id))}
-              className="gap-2 text-[13px]"
             >
               <WorkerAvatar worker={w} size={20} />
               <span className="flex-1 truncate">{w.name}</span>
@@ -130,8 +129,7 @@ export function AssigneeMenuContent({
             return (
               <DropdownMenuItem
                 key={a.id}
-                onClick={() => onRemove(a.id)}
-                className="flex items-center gap-2 text-[12px]"
+                onClick={() => onRemove(a.id)} className="flex items-center"
               >
                 <WorkerAvatar worker={a.worker} size={20} />
                 <span className="flex-1 truncate">{a.worker?.name}</span>
@@ -151,8 +149,7 @@ export function AssigneeMenuContent({
         available.map((w) => keyMissing(w) ? <ModelKeyRow key={w.id} worker={w} avatarSize={20} /> : (
           <DropdownMenuItem
             key={w.id}
-            onClick={() => onAdd(w.id)}
-            className="flex items-center gap-2 text-[12px]"
+            onClick={() => onAdd(w.id)} className="flex items-center"
           >
             <WorkerAvatar worker={w} size={20} />
             <span className="flex-1 truncate">{w.name}</span>
@@ -304,7 +301,7 @@ function AiPresetItems({ workers, onAdd }: { workers: AssignableWorker[]; onAdd:
       <DropdownMenuSeparator />
       <div className="px-2 pb-0.5 pt-1 text-[11px] text-muted-foreground">{t('AI agents')}</div>
       {missing.map((p) => (
-        <DropdownMenuItem key={p.provider} onClick={() => void add(p)} className="flex items-center gap-2 text-[12px]">
+        <DropdownMenuItem key={p.provider} onClick={() => void add(p)} className="flex items-center">
           <WorkerAvatar worker={{ name: p.name, type: 'ai_agent', ai_model: p.model }} size={20} />
           <span className="flex-1 truncate">{p.name}</span>
         </DropdownMenuItem>

@@ -61,7 +61,7 @@ export function MilestoneDiamond({ left, top, label, date, onClick, className }:
       {label && (
         <span
           className={cn(
-            'pointer-events-none whitespace-nowrap rounded-[5px] border px-1.5 py-0.5 text-[10.5px] font-medium leading-none shadow-[var(--shadow-card)] transition-colors',
+            'pointer-events-none whitespace-nowrap rounded-md border px-1.5 py-0.5 text-[10.5px] font-medium leading-none shadow-[var(--shadow-card)] transition-colors',
             hovered
               ? 'border-[var(--accent-default)] bg-popover text-foreground z-30'
               : 'border-[var(--border-default)] bg-card text-foreground/90',

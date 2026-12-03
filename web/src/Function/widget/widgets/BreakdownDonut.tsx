@@ -20,7 +20,7 @@ function ChartTooltip({
   return (
     <div className="rounded-lg border border-border/60 bg-popover px-3 py-2 shadow-lg">
       <p className="text-[11px] text-muted-foreground">{d.name}</p>
-      <p className="text-lg font-semibold tabular-nums text-foreground">
+      <p className="text-[18px] leading-7 font-semibold tabular-nums text-foreground">
         {d.value}
       </p>
     </div>

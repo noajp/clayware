@@ -67,7 +67,7 @@ function Card({ id, data, selected }: NodeProps<CardNode>) {
       <div className="px-3.5 py-3.5">
         {draft !== null ? (
           <input
-            className="nodrag w-full rounded border border-[var(--border-strong)] bg-[var(--surface-strong)] px-1.5 text-[14px] font-medium leading-[22px] text-foreground outline-none"
+            className="nodrag w-full rounded border border-[var(--border-strong)] bg-[var(--surface-strong)] px-1.5 text-[13px] font-medium leading-[22px] text-foreground outline-none"
             value={draft} autoFocus aria-label={t('Rename')}
             onChange={(e) => setDraft(e.target.value)}
             onBlur={commit}
@@ -78,7 +78,7 @@ function Card({ id, data, selected }: NodeProps<CardNode>) {
             }}
           />
         ) : (
-          <p className={cn('line-clamp-2 text-[14px] font-medium leading-[22px]', data.label ? 'text-foreground' : 'text-muted-foreground')}>
+          <p className={cn('line-clamp-2 text-[13px] font-medium leading-[22px]', data.label ? 'text-foreground' : 'text-muted-foreground')}>
             {data.label || t('Double-click to name it')}
           </p>
         )}

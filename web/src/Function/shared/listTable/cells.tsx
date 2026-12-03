@@ -39,6 +39,7 @@ import { useI18n } from '@/Function/i18n/I18nProvider';
 import { fieldDisplayLabel } from '@/Function/property/fieldModel';
 import { EntityChip, TagBadge } from '@/Function/shared/EntityChip';
 import { PRIORITY } from '@/shared/designTokens';
+import { MenuIcon } from '@/ui/icons/MenuIcon';
 
 const PRIORITY_LABELS: Record<string, string> = Object.fromEntries(Object.entries(PRIORITY).map(([key, value]) => [key, value.label]));
 
@@ -112,10 +113,10 @@ function TabStrip({ children }: { children: ReactNode }) {
         {children}
       </div>
       {edge.left && (
-        <button type="button" aria-label={t('Previous')} className={`${ARROW} left-0`} onClick={() => move(-160)}><ChevronLeft size={13} /></button>
+        <button type="button" aria-label={t('Previous')} className={`${ARROW} left-0`} onClick={() => move(-160)}><ChevronLeft size={14} /></button>
       )}
       {edge.right && (
-        <button type="button" aria-label={t('Next')} className={`${ARROW} right-0`} onClick={() => move(160)}><ChevronRight size={13} /></button>
+        <button type="button" aria-label={t('Next')} className={`${ARROW} right-0`} onClick={() => move(160)}><ChevronRight size={14} /></button>
       )}
     </div>
   );
@@ -154,7 +155,7 @@ export function TypeCell({
       disabled={!canEdit}
       className={`${CELL_TRIGGER_BASE} ${current ? '' : CELL_TRIGGER_EMPTY}`}
     >
-      {current ? <><TypeMark type={current} icons={icons} size={13} kind={kind} /><CellText>{current}</CellText></> : <EmptyCellMark />}
+      {current ? <><TypeMark type={current} icons={icons} size={14} kind={kind} /><CellText>{current}</CellText></> : <EmptyCellMark />}
     </button>
   );
   // Read-only (no editor) when there's nothing to pick and no way to add.
@@ -191,7 +192,7 @@ export function TypeCell({
     if (canCreate) adopt(q);
   };
   const canManage = !!onRemoveType && types.length > 0;
-  const ROW = 'group/row flex h-8 w-full min-w-0 items-center gap-2.5 rounded-md px-2 text-left text-[13px] text-foreground transition-colors hover:bg-muted/60';
+  const ROW = 'group/row flex h-8 w-full min-w-0 items-center gap-2.5 rounded-md px-2 text-left text-[13px] text-foreground transition-colors hover:bg-muted/40';
   const LABEL = 'px-2 pb-1 pt-2 text-[11px] font-medium text-muted-foreground';
 
   return (
@@ -219,7 +220,7 @@ export function TypeCell({
                 <div className={LABEL}>{tr('Types')}</div>
                 {canManage && (
                   <button type="button" onClick={() => setEditing((v) => !v)}
-                    className="mr-1 rounded-md px-1.5 py-0.5 text-[11px] text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground">
+                    className="mr-1 rounded-md px-1.5 py-0.5 text-[11px] text-muted-foreground transition-colors hover:bg-muted/40 hover:text-foreground">
                     {editing ? tr('Done') : tr('Edit')}
                   </button>
                 )}
@@ -234,7 +235,7 @@ export function TypeCell({
                   {editing && types.includes(name) && (
                     <button type="button" onClick={() => void onRemoveType?.(name)}
                       title={tr('Delete “{name}”', { name })} aria-label={tr('Delete “{name}”', { name })}
-                      className="mr-1 shrink-0 rounded-md p-1 text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground">
+                      className="mr-1 shrink-0 rounded-md p-1 text-muted-foreground transition-colors hover:bg-[var(--surface-strong)] hover:text-foreground">
                       <X size={12} />
                     </button>
                   )}
@@ -269,7 +270,7 @@ export function TypeCell({
                     {TYPE_PRESETS.map((p, i) => (
                       <button key={p.label} type="button" onClick={() => setPresetTab(i)} aria-pressed={presetTab === i}
                         className={`shrink-0 whitespace-nowrap rounded-full px-2.5 py-1 text-[12px] transition-colors ${
-                          presetTab === i ? 'bg-muted text-foreground' : 'text-muted-foreground hover:bg-muted/60 hover:text-foreground'
+                          presetTab === i ? 'bg-muted text-foreground' : 'text-muted-foreground hover:bg-muted/40 hover:text-foreground'
                         }`}>
                         {tr(p.label)}
                       </button>
@@ -280,7 +281,7 @@ export function TypeCell({
               <div className="flex flex-wrap gap-1.5 px-2 pb-1.5">
                 {suggestions.map((name) => (
                   <button key={name} type="button" onClick={() => adopt(name)}
-                    className="inline-flex h-7 items-center gap-1.5 rounded-full border border-border bg-transparent px-2.5 text-[12px] text-foreground transition-colors hover:border-muted-foreground/40 hover:bg-muted/60">
+                    className="inline-flex h-7 items-center gap-1.5 rounded-full border border-border bg-transparent px-2.5 text-[12px] text-foreground transition-colors hover:border-muted-foreground/40 hover:bg-[var(--surface-strong)]">
                     <TypeMark type={name} icons={icons} kind={kind} size={12} />
                     <span>{name}</span>
                   </button>
@@ -824,7 +825,7 @@ export function LeadCell({
           <div className="px-2 py-1.5 text-[12px] text-muted-foreground">{t('No Workers')}</div>
         )}
         {workers.map((w) => (
-          <DropdownMenuItem key={w.id} onClick={() => onObjectUpdate(obj.id, { lead_id: w.id })} className="gap-2">
+          <DropdownMenuItem key={w.id} onClick={() => onObjectUpdate(obj.id, { lead_id: w.id })}>
             <WorkerAvatar worker={w} size={16} />
             <span className="flex-1 truncate">{w.name}</span>
             <ReachHint worker={w} />
@@ -834,7 +835,8 @@ export function LeadCell({
         {!empty && (
           <>
             <DropdownMenuSeparator />
-            <DropdownMenuItem onClick={() => onObjectUpdate(obj.id, { lead_id: null })} className="h-6 py-0 text-muted-foreground">
+            <DropdownMenuItem onClick={() => onObjectUpdate(obj.id, { lead_id: null })}>
+              <MenuIcon name="clear" />
               {t('Clear')}
             </DropdownMenuItem>
           </>

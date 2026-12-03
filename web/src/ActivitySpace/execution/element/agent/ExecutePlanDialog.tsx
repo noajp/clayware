@@ -52,10 +52,10 @@ function PlanCallRow({ call, index }: { call: PlanPopupCall; index: number }) {
     )}>
       <div className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5">
         <span className="shrink-0 text-[12px] text-muted-foreground">{index + 1}.</span>
-        <span className="text-[12.5px] font-medium text-foreground">{call.title}</span>
-        <span className="text-[10.5px] text-muted-foreground">{call.integration}</span>
+        <span className="text-[13px] font-medium text-foreground">{call.title}</span>
+        <span className="text-[11px] text-muted-foreground">{call.integration}</span>
         {call.critical && (
-          <span className="rounded border border-[var(--status-danger)]/40 px-1 py-px text-[10.5px] text-[var(--status-danger)]">
+          <span className="rounded border border-[var(--status-danger)]/40 px-1 py-px text-[11px] text-[var(--status-danger)]">
             {t('Critical · {class}', { class: t(CRITICAL_CLASS_LABELS[call.critical]) })}
           </span>
         )}
@@ -73,9 +73,9 @@ function PlanCallRow({ call, index }: { call: PlanPopupCall; index: number }) {
       {call.preview && (
         <pre className="mt-1.5 max-h-48 overflow-auto whitespace-pre-wrap break-words rounded-md bg-background/60 p-2 text-[12px] leading-relaxed text-foreground/90">{call.preview}</pre>
       )}
-      {call.expectedNote && <p className="mt-1 text-[11.5px] text-muted-foreground">{call.expectedNote}</p>}
-      {call.deniedNote && <p className="mt-1 text-[11.5px] text-[var(--status-danger)]">{call.deniedNote}</p>}
-      {call.problem && <p className="mt-1 text-[11.5px] text-muted-foreground">{call.problem}</p>}
+      {call.expectedNote && <p className="mt-1 text-[12px] text-muted-foreground">{call.expectedNote}</p>}
+      {call.deniedNote && <p className="mt-1 text-[12px] text-[var(--status-danger)]">{call.deniedNote}</p>}
+      {call.problem && <p className="mt-1 text-[12px] text-muted-foreground">{call.problem}</p>}
     </div>
   );
 }
@@ -389,7 +389,7 @@ function ObjectExecuteBody({ target, onRequestClose, registerCloseAction, onFini
             const displayId = displayIdOf(row.element);
             return (
               <div key={row.element.id} className="flex min-w-0 items-baseline gap-2 rounded-md bg-muted/50 px-2 py-1.5">
-                <span className="min-w-0 flex-1 truncate text-[12.5px] font-medium text-foreground" title={row.element.title}>
+                <span className="min-w-0 flex-1 truncate text-[13px] font-medium text-foreground" title={row.element.title}>
                   {row.element.title}
                 </span>
                 {displayId && <span className="shrink-0 text-[11px] text-muted-foreground">{displayId}</span>}

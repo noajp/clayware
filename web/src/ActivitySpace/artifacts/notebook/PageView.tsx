@@ -393,7 +393,7 @@ export function PageView({
               title={filesPaneOpen ? t('Hide page list') : t('Show page list')}
               aria-label={filesPaneOpen ? t('Hide page list') : t('Show page list')}
               className="flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-[var(--surface-strong)] hover:text-foreground">
-              <PanelLeft size={15} />
+              <PanelLeft size={16} />
             </button>
           )}
         </div>
@@ -418,7 +418,7 @@ export function PageView({
               aria-label={t('Close')}
               className="inline-flex size-4 shrink-0 items-center justify-center rounded-full opacity-70 hover:opacity-100"
             >
-              <X size={11} />
+              <X size={12} />
             </button>
           </div>
         </div>

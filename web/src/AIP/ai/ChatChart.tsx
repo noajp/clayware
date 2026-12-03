@@ -39,7 +39,7 @@ const TOOLTIP = {
 } as const;
 
 const TOOLBAR_BUTTON =
-  'flex h-6 w-6 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground';
+  'flex h-6 w-6 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-[var(--surface-strong)] hover:text-foreground';
 
 export default function ChatChart({ spec, colors, onColorsChange, interactive }: {
   spec: ChartSpec;
@@ -74,7 +74,7 @@ export default function ChatChart({ spec, colors, onColorsChange, interactive }:
               <button type="button" title={t('Download chart')} aria-label={t('Download chart')}
                 className={TOOLBAR_BUTTON}
                 onClick={() => { if (figureRef.current) void exportChartPng(figureRef.current, spec, colors, palette); }}>
-                <Download size={13} />
+                <Download size={14} />
               </button>
             </div>
           )}
@@ -158,7 +158,7 @@ function ChartColorMenu({ spec, colors, palette, onColorsChange }: {
     <Popover open={open} onOpenChange={(v) => { setOpen(v); if (!v) setSlotKey(null); }}>
       <PopoverTrigger asChild>
         <button type="button" title={t('Chart colors')} aria-label={t('Chart colors')} className={TOOLBAR_BUTTON}>
-          <Palette size={13} />
+          <Palette size={14} />
         </button>
       </PopoverTrigger>
       <PopoverContent align="end" className="w-60 p-1.5">
@@ -208,7 +208,7 @@ function SlotPalette({ slot, override, onBack, onPick }: {
   return (
     <div>
       <button type="button" onClick={onBack} className={`${MENU_ROW} text-muted-foreground`}>
-        <ChevronLeft size={13} className="shrink-0" />
+        <ChevronLeft size={14} className="shrink-0" />
         <span className="truncate">{slot.label}</span>
       </button>
       <div className="my-1 border-t border-border/60" />
@@ -231,7 +231,7 @@ function SlotPalette({ slot, override, onBack, onPick }: {
           // design-lint-ignore — <input type="color"> takes only #rrggbb; black is its empty value
           value={custom ?? '#000000'}
           onChange={(e) => onPick(e.target.value)}
-          className="h-6 w-9 shrink-0 cursor-pointer rounded border border-border bg-transparent p-0" />
+          className="h-6 w-9 shrink-0 cursor-pointer rounded-md border border-border bg-transparent p-0" />
       </label>
       {override && (
         <>

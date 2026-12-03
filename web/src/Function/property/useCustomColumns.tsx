@@ -54,7 +54,7 @@ export function useCustomColumns(scope: ColumnScope | null, options: { colStorag
     openAddColumn: () => { if (objectId) setEditor({ objectId }); },
     openEditColumn: (column: CustomColumnWithValues) => { if (objectId && column.object_id === objectId) setEditor({ objectId, column }); },
     addColumnModal: <>
-      {((failure && failure.objectId === objectId) || query.isError) && <div role="alert" className="fixed bottom-4 right-4 z-[100] rounded-lg bg-popover border border-border p-4 text-sm text-foreground flex items-center gap-3">
+      {((failure && failure.objectId === objectId) || query.isError) && <div role="alert" className="fixed bottom-4 right-4 z-[100] rounded-lg bg-popover border border-border p-4 text-[13px] leading-5 text-foreground flex items-center gap-3">
         {failure ? t('Field value was not saved.') : t('Fields could not be loaded.')}
         <Button type="button" variant="secondary" size="sm" disabled={retrying} onClick={async () => {
           setRetrying(true);

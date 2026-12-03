@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { DisclosureTriangle } from '@/Function/shared/DisclosureTriangle';
-import { Bot, Pin, Trash2 } from '@/ui/icons';
+import { Bot, Pin } from '@/ui/icons';
 import { useI18n } from '@/Function/i18n/I18nProvider';
 import { agentMention, foldAgentRuns, plainFirstLine } from './agent/commentAgent';
 import { WorkerAvatar } from '@/Function/shared/WorkerAvatar';
@@ -361,7 +361,7 @@ export function ElementCommentsPanel({ elementId, workers, onCountChange, focusC
                                 key={emoji}
                                 type="button"
                                 onClick={() => { onReact(c.id, emoji); close(); }}
-                                className="w-6 h-6 flex items-center justify-center hover:bg-[var(--surface-strong)] rounded text-[13px]"
+                                className="w-6 h-6 flex items-center justify-center hover:bg-[var(--surface-strong)] rounded-md text-[13px]"
                               >
                                 {emoji}
                               </button>
@@ -369,17 +369,16 @@ export function ElementCommentsPanel({ elementId, workers, onCountChange, focusC
                           </div>
                           <div className={CommentMenuSeparator} />
                           <CommentMenuItem
-                            icon={<Pin size={12} />}
+                            icon={c.is_pinned ? 'unpin' : 'pin'}
                             label={c.is_pinned ? t('Unpin') : t('Pin')}
                             onClick={() => { onTogglePin(c); close(); }}
                           />
                           {/* Only a comment's author may delete it (RLS). */}
                           {!!user?.id && c.author_id === user.id && (
                             <CommentMenuItem
-                              icon={<Trash2 size={12} />}
+                              icon="delete"
                               label={t('Delete')}
                               onClick={() => { onDelete(c.id); close(); }}
-                              destructive
                             />
                           )}
                         </>
@@ -460,7 +459,7 @@ export function ElementCommentsPanel({ elementId, workers, onCountChange, focusC
               >
                 {c.worker ? <WorkerAvatar worker={c.worker} size={24} className="shrink-0" /> : (
                   <div className="w-6 h-6 rounded-full bg-primary/10 text-[11px] font-medium text-primary flex items-center justify-center shrink-0">
-                    {c.kind === 'agent' ? <Bot size={13} /> : c.label.charAt(0)}
+                    {c.kind === 'agent' ? <Bot size={14} /> : c.label.charAt(0)}
                   </div>
                 )}
                 <div className="flex-1 min-w-0">

@@ -3,7 +3,7 @@
 import { Dialog, DialogContent, DialogTitle } from '@/ui/dialog';
 import { useWorkspaceActions } from '@/Frame/WorkspaceActionsContext';
 import { useEffect, useRef, useState } from 'react';
-import { FileDown, FileText, Plus, Rows3, Columns3 } from '@/ui/icons';
+import { Plus } from '@/ui/icons';
 import { writeWorkbook, XLSX_MIME } from '@/Function/office/xlsxWriter';
 import { sheetFromTable } from '@/Function/office/tableToSheet';
 import { downloadBytes } from '@/Function/office/downloadFile';
@@ -28,6 +28,9 @@ import {
 
 import { TableBrowser } from './TableBrowser';
 import type { NavigationState } from '@/types/navigation';
+import { MenuIcon } from '@/ui/icons/MenuIcon';
+import { Select } from '@/ui/select';
+import { Checkbox } from '@/ui/checkbox';
 
 type TableSource = ReturnType<typeof useTableData>;
 interface TableViewProps {
@@ -81,7 +84,7 @@ function TableSurface({ activeTableId, onSelectTable, browse, onBrowse }: TableV
           { id: 'table', label: activeTable.name },
         ] : [{ id: 'table', label: t('Table') }]}
         actions={<>
-        {source.saving && <span role="status" className="text-xs text-muted-foreground">{t('Saving…')}</span>}
+        {source.saving && <span role="status" className="text-[12px] leading-4 text-muted-foreground">{t('Saving…')}</span>}
         {activeTable && (
           <DropdownMenu>
             <ButtonAppearanceProvider appearance="navigation">
@@ -92,15 +95,15 @@ function TableSurface({ activeTableId, onSelectTable, browse, onBrowse }: TableV
               </DropdownMenuTrigger>
             </ButtonAppearanceProvider>
             <DropdownMenuContent align="end" className={MENU_WIDTH.standard}>
-              <DropdownMenuItem onSelect={() => void handleInsertRow()}><Rows3 size={14} />{t('Insert row')}</DropdownMenuItem>
-              <DropdownMenuItem onSelect={() => setInsertColumnOpen(true)}><Columns3 size={14} />{t('Insert column')}</DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => void handleInsertRow()}><MenuIcon name="insertRow" />{t('Insert row')}</DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => setInsertColumnOpen(true)}><MenuIcon name="insertColumn" />{t('Insert column')}</DropdownMenuItem>
               <DropdownMenuSeparator />
-              <DropdownMenuItem onSelect={() => setImportCsvOpen(true)}><FileText size={14} />{t('Import data from CSV')}</DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => setImportCsvOpen(true)}><MenuIcon name="import" />{t('Import data from CSV')}</DropdownMenuItem>
               <DropdownMenuItem onSelect={() => {
                 const d = source.data;
                 if (!d) return;
                 void writeWorkbook([sheetFromTable(d.table.name, d.columns, d.rows, d.cellsByRow)]).then((bytes) => downloadBytes(bytes, `${d.table.name}.xlsx`, XLSX_MIME));
-              }}><FileDown size={14} />{t('Export to Excel')}</DropdownMenuItem>
+              }}><MenuIcon name="export" />{t('Export to Excel')}</DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
         )}
@@ -111,7 +114,7 @@ function TableSurface({ activeTableId, onSelectTable, browse, onBrowse }: TableV
         {activeTable ? (
           <TableDetailView table={activeTable} source={source} />
         ) : loading ? (
-          <div role="status" className="h-full flex items-center justify-center text-xs text-muted-foreground">{t('Loading…')}</div>
+          <div role="status" className="h-full flex items-center justify-center text-[12px] leading-4 text-muted-foreground">{t('Loading…')}</div>
         ) : listError ? null : tables.length === 0 ? (
           <TablesEmptyState onCreate={() => setNewOpen(true)} />
         ) : (
@@ -146,7 +149,7 @@ function errorMessage(error: unknown, fallback: string): string {
 
 function TableError({ message, onRetry }: { message: string; onRetry: () => void }) {
   const { t } = useI18n();
-  return <div role="alert" className="flex items-center gap-2 px-4 py-2 text-xs text-destructive">
+  return <div role="alert" className="flex items-center gap-2 px-4 py-2 text-[12px] leading-4 text-destructive">
     <span className="flex-1">{message}</span><Button variant="ghost" size="xs" onClick={onRetry}>{t('Retry')}</Button>
   </div>;
 }
@@ -181,7 +184,7 @@ function TableDetailView({ table, source }: { table: DataTable; source: TableSou
 
   if (!source.data) {
     return source.error ? <TableError message={t('Could not load this Table.')} onRetry={retry} /> : (
-      <div role="status" className="h-full flex items-center justify-center text-xs text-muted-foreground">{t('Loading…')}</div>
+      <div role="status" className="h-full flex items-center justify-center text-[12px] leading-4 text-muted-foreground">{t('Loading…')}</div>
     );
   }
   if (columns.length === 0) {
@@ -262,13 +265,13 @@ function TableDetailView({ table, source }: { table: DataTable; source: TableSou
               type="button"
               disabled={clampedPage === 1}
               onClick={() => setPage((p) => Math.max(1, p - 1))}
-              className="h-6 px-2 rounded-md tabular-nums text-muted-foreground hover:text-foreground hover:bg-muted/40 disabled:opacity-40 disabled:hover:bg-transparent transition-colors"
+              className="h-6 px-2 rounded-md tabular-nums text-muted-foreground hover:text-foreground hover:bg-[var(--surface-strong)] disabled:opacity-40 disabled:hover:bg-transparent transition-colors"
             >
               {t('Previous')}
             </button>
             {pagePillRange(clampedPage, pageCount).map((n, i) =>
               n === '…' ? (
-                <span key={`gap-${i}`} className="px-1 text-muted-foreground/60 select-none">…</span>
+                <span key={`gap-${i}`} className="px-1 text-muted-foreground/70 select-none">…</span>
               ) : (
                 <button
                   key={n}
@@ -289,22 +292,21 @@ function TableDetailView({ table, source }: { table: DataTable; source: TableSou
               type="button"
               disabled={clampedPage === pageCount}
               onClick={() => setPage((p) => Math.min(pageCount, p + 1))}
-              className="h-6 px-2 rounded-md tabular-nums text-muted-foreground hover:text-foreground hover:bg-muted/40 disabled:opacity-40 disabled:hover:bg-transparent transition-colors"
+              className="h-6 px-2 rounded-md tabular-nums text-muted-foreground hover:text-foreground hover:bg-[var(--surface-strong)] disabled:opacity-40 disabled:hover:bg-transparent transition-colors"
             >
               {t('Next')}
             </button>
           </div>
           <label className="inline-flex items-center gap-1.5">
             <span>{t('Rows per page')}</span>
-            <select
+            <Select size="sm"
               value={pageSize}
               onChange={(e) => { setPageSize(Number(e.target.value)); setPage(1); }}
-              className="h-6 bg-card border border-border/60 rounded-md px-1.5 text-[11px] text-foreground tabular-nums cursor-pointer hover:bg-muted/40"
             >
               {PAGE_SIZE_OPTIONS.map((n) => (
                 <option key={n} value={n}>{n}</option>
               ))}
-            </select>
+            </Select>
           </label>
         </div>
       )}
@@ -377,9 +379,8 @@ function EditableCell({ column, value, disabled, onSave }: {
   return (
     <td className="px-1 align-middle border-b border-r border-[var(--border-subtle)] last:border-r-0" style={{ height: ROW_HEIGHT_PX }} aria-busy={!!pending}>
       {column.type === 'checkbox' ? (
-        <input type="checkbox" aria-label={column.name} checked={displayed === true}
-          disabled={disabled || !!pending} onChange={() => void commit(displayed !== true)}
-          className="mx-2 size-4 cursor-pointer accent-[var(--accent-default)] disabled:opacity-50" />
+        <Checkbox aria-label={column.name} checked={displayed === true}
+          disabled={disabled || !!pending} onChange={() => void commit(displayed !== true)} className="mx-2" />
       ) : editing ? (
         <input ref={inputRef} type={column.type === 'number' ? 'number' : column.type === 'date' ? 'date' : 'text'}
           aria-label={column.name} value={draft} onChange={(event) => setDraft(event.target.value)}
@@ -390,7 +391,7 @@ function EditableCell({ column, value, disabled, onSave }: {
               editingRef.current = false; setEditing(false);
             }
           }}
-          className="min-w-0 w-full h-8 bg-muted/40 px-2 text-xs text-foreground" />
+          className="min-w-0 w-full h-8 bg-muted/40 px-2 text-[12px] leading-4 text-foreground" />
       ) : (
         <Button variant="ghost" size="sm" align="start" className="min-w-0 w-full font-normal"
           aria-label={t('Edit {column}: {value}', { column: column.name, value: formatCell(displayed) || t('Empty') })}
@@ -399,7 +400,7 @@ function EditableCell({ column, value, disabled, onSave }: {
           {pending && <span className="sr-only">{t('Saving…')}</span>}
         </Button>
       )}
-      {failure && <div role="alert" className="flex items-center gap-1 px-2 py-1 text-xs text-destructive">
+      {failure && <div role="alert" className="flex items-center gap-1 px-2 py-1 text-[12px] leading-4 text-destructive">
         <span>{failure.message}</span>
         {'value' in failure && <Button variant="ghost" size="xs" disabled={disabled} onClick={() => void commit(failure.value ?? null)}>{t('Retry')}</Button>}
       </div>}
@@ -457,7 +458,7 @@ function InsertColumnDialog({
               value={name}
               onChange={(e) => setName(e.target.value)}
               aria-label={t('Name')} placeholder={t('e.g. Phone')}
-              className="w-full bg-card rounded-md px-3 py-2 text-[13px] text-foreground placeholder:text-muted-foreground/60 border-none"
+              className="w-full bg-card rounded-md px-3 py-2 text-[13px] text-foreground placeholder:text-muted-foreground/70 border-none"
               onKeyDown={(e) => {
                 if (isCommitEnter(e) && name.trim() && !saving) {
                   e.preventDefault();
@@ -468,18 +469,17 @@ function InsertColumnDialog({
           </div>
           <div className="space-y-1">
             <div className="text-[11px] font-medium text-muted-foreground">{t('Type')}</div>
-            <select
+            <Select className="w-full"
               aria-label={t('Type')}
               value={type}
               onChange={(e) => setType(e.target.value as DataTableColumnType)}
-              className="w-full bg-card rounded-md px-3 py-2 text-[13px] text-foreground border-none"
             >
               <option value="text">{t('Text')}</option>
               <option value="number">{t('Number')}</option>
               <option value="date">{t('Date')}</option>
               <option value="select">{t('Single select')}</option>
               <option value="checkbox">{t('Checkbox')}</option>
-            </select>
+            </Select>
           </div>
           {err && <div className="text-[12px] text-destructive">{err}</div>}
         </div>

@@ -254,7 +254,7 @@ export function CommandPalette({ returnTo, onNavigate, onViewChange, onOpenItem,
                   <Icon />
                   <div className="flex-1 min-w-0 flex items-baseline gap-2">
                     {r.displayId && (
-                      <span className="shrink-0 text-[12px] tabular-nums text-muted-foreground/60">
+                      <span className="shrink-0 text-[12px] tabular-nums text-muted-foreground/70">
                         {r.displayId}
                       </span>
                     )}

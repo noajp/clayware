@@ -17,6 +17,8 @@ import type { MemoryKind, MemoryLayer, PromotionDraft } from '@/types/database';
 import { createPromotionDraft, usePromotionObjectNames } from '@/AIP/harness/promotionData';
 import { PromotionDraftDialog } from '@/AIP/harness/PromotionDrafts';
 import { useDefinitions } from '@/hooks/definitionData';
+import { Select } from '@/ui/select';
+import { Checkbox } from '@/ui/checkbox';
 
 // Memory, where a person controls it (Memory PR4): the auto-capture
 // toggle, the kept memories themselves — read, corrected, pinned,
@@ -119,22 +121,21 @@ function MemoryView({ state, userId, isSpaceOwner, captureEditable, onToggleCapt
             className={`px-2 py-1 text-[12px] rounded-md transition-colors ${layer === l ? 'bg-muted/70 text-foreground' : 'text-muted-foreground hover:text-foreground hover:bg-muted/40'}`}
           >{l === 'all' ? t('All memories') : l === 'durable' ? t('Durable') : t('Episodes')}</button>
         ))}
-        <select
+        <Select size="sm"
           value={kind} onChange={(e) => setKind(e.target.value as MemoryKind | 'all')}
-          className={`px-2 py-1 text-[12px] ${FIELD.base} bg-transparent text-foreground`}
           aria-label={t('Kind')}
         >
           <option value="all">{t('All kinds')}</option>
           <option value="event">{t('Event')}</option>
           <option value="procedure">{t('Procedure')}</option>
           <option value="fact">{t('Fact')}</option>
-        </select>
+        </Select>
         <input
           value={query} onChange={(e) => setQuery(e.target.value)} aria-label={t('Search memories')} placeholder={t('Search memories')}
           className={`w-48 px-2 py-1 text-[12px] ${FIELD.base} bg-transparent text-foreground`}
         />
         <label className="flex items-center gap-1.5 text-[12px] text-muted-foreground">
-          <input type="checkbox" checked={showHistory} onChange={(e) => setShowHistory(e.target.checked)} />
+          <Checkbox checked={showHistory} onChange={(e) => setShowHistory(e.target.checked)} />
           {t('Show history')}
         </label>
       </div>
@@ -220,14 +221,13 @@ function MemoryView({ state, userId, isSpaceOwner, captureEditable, onToggleCapt
                   {shareSpaces && shareSpaces.length > 0 && (
                     <div className="mt-2 flex flex-wrap items-center gap-1.5">
                       <span className="text-[12px] text-muted-foreground">{t('Share to a Space')}</span>
-                      <select
+                      <Select size="sm"
                         value={shareSpaceId} onChange={(e) => setShareSpaceId(e.target.value)}
-                        className={`px-2 py-1 text-[12px] ${FIELD.base} bg-transparent text-foreground`}
                         aria-label={t('Share to a Space')}
                       >
                         <option value="">—</option>
                         {shareSpaces.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-                      </select>
+                      </Select>
                       <Button
                         variant="ghost" disabled={busy || !shareSpaceId}
                         onClick={() => void act(async () => {

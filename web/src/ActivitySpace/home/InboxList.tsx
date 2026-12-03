@@ -5,7 +5,7 @@ import { Panel, PanelBody, PanelHeader } from '@/Function/shared/PanelLayout';
 import { cn } from '@/lib/utils';
 
 import { useMemo, useState } from 'react';
-import { Archive, Check, CheckCheck, Inbox, ListFilter, MoreHorizontal } from '@/ui/icons';
+import { CheckCheck, Inbox, ListFilter, MoreHorizontal } from '@/ui/icons';
 import type { Notification } from '@/hooks/useSupabase';
 import { notificationKindMeta } from '@/Function/shared/notificationKinds';
 import { questionTicketIdsOf, splitInbox } from '@/Function/shared/inboxModel';
@@ -19,6 +19,7 @@ import { selectInboxRequest, useInbox } from './useInbox';
 import { useAuthContext } from '@/providers/AuthProvider';
 import { useClayRequests } from '@/hooks/clayRequestData';
 import type { ClayRequest } from '@/AIP/ai/clayRequestModel';
+import { MenuIcon } from '@/ui/icons/MenuIcon';
 
 interface InboxListProps {
   onNavigate?: (nav: Partial<NavigationState>) => void;
@@ -81,8 +82,8 @@ export function InboxList({ onNavigate, onViewChange, onOpen }: InboxListProps) 
     <Panel label={t('Notifications')}>
       {/* The title row stays; the list scrolls under it. */}
       <PanelHeader title={t('Inbox')} count={inbox.unreadCount} actions={<>
-        <Button variant="ghost" size="icon-xs" disabled={inbox.unreadCount === 0} onClick={() => void inbox.markAllRead()} title={t('Mark all read')} aria-label={t('Mark all read')}><CheckCheck size={13} /></Button>
-        <Button variant={inbox.unreadOnly ? 'secondary' : 'ghost'} size="icon-xs" aria-pressed={inbox.unreadOnly} onClick={() => { inbox.setUnreadOnly(!inbox.unreadOnly); setRenderLimit(RENDER_PAGE_SIZE); }} title={t('Unread only')} aria-label={t('Unread only')}><ListFilter size={13} /></Button>
+        <Button variant="ghost" size="icon-xs" disabled={inbox.unreadCount === 0} onClick={() => void inbox.markAllRead()} title={t('Mark all read')} aria-label={t('Mark all read')}><CheckCheck size={14} /></Button>
+        <Button variant={inbox.unreadOnly ? 'secondary' : 'ghost'} size="icon-xs" aria-pressed={inbox.unreadOnly} onClick={() => { inbox.setUnreadOnly(!inbox.unreadOnly); setRenderLimit(RENDER_PAGE_SIZE); }} title={t('Unread only')} aria-label={t('Unread only')}><ListFilter size={14} /></Button>
       </>} />
       <PanelBody>
       {inbox.loading ? <p role="status" className="py-8 text-center text-[12px] text-muted-foreground">{t('Loading…')}</p>
@@ -144,12 +145,12 @@ function InboxRow({ notification: n, selected, locale, actionRequired, onSelect,
     <ContextMenu>
     <ContextMenuTrigger asChild>
     <li className={cn(
-      'group/row flex items-start gap-0.5 rounded-[7px] pr-1 transition-colors',
+      'group/row flex items-start gap-0.5 rounded-md pr-1 transition-colors',
       selected ? 'bg-sidebar-accent shadow-[inset_0_0_0_1px_var(--border-subtle)]' : 'hover:bg-sidebar-accent/55 focus-within:bg-sidebar-accent/55',
       actionRequired && !selected && 'bg-[var(--accent-subtle)]/35',
     )}>
       <button type="button" onClick={() => onSelect(n)} aria-current={selected ? 'true' : undefined}
-        className="flex min-w-0 flex-1 items-start gap-2.5 rounded-[7px] py-2 pl-2 text-left focus-visible:bg-sidebar-accent">
+        className="flex min-w-0 flex-1 items-start gap-2.5 rounded-md py-2 pl-2 text-left focus-visible:bg-sidebar-accent">
         <span className="relative mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-muted text-[11px] font-medium text-muted-foreground" aria-hidden="true">
           {n.actor_name?.trim().slice(0, 2) || <Inbox size={14} />}
           <span className={cn('absolute -bottom-1 -right-1 rounded-full bg-card p-0.5', meta.color)}><Icon size={10} /></span>
@@ -160,7 +161,7 @@ function InboxRow({ notification: n, selected, locale, actionRequired, onSelect,
           {/* What it is about, then what happened and who, then the detail. */}
           <span className="flex items-start gap-2">
             <span className={`min-w-0 flex-1 line-clamp-2 break-words text-[13px] leading-[18px] ${n.is_read ? 'text-muted-foreground' : 'font-medium text-foreground'}`}>{text.subject}</span>
-            <time dateTime={n.created_at} title={new Date(n.created_at).toLocaleString(locale)} className="mt-px shrink-0 text-[10px] tabular-nums text-muted-foreground">{relativeTime(n.created_at, locale, t)}</time>
+            <time dateTime={n.created_at} title={new Date(n.created_at).toLocaleString(locale)} className="mt-px shrink-0 text-[11px] tabular-nums text-muted-foreground">{relativeTime(n.created_at, locale, t)}</time>
             {!n.is_read && <span aria-label={t('Unread')} className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--accent-default)]" />}
           </span>
           <span className="mt-0.5 block truncate text-[11px] text-muted-foreground">
@@ -175,15 +176,15 @@ function InboxRow({ notification: n, selected, locale, actionRequired, onSelect,
         <DropdownMenuTrigger asChild><Button size="icon-xs" variant="ghost" className="mt-2 opacity-0 group-hover/row:opacity-100 focus-visible:opacity-100 data-[state=open]:opacity-100" aria-label={t('Notification actions')}><MoreHorizontal size={14} /></Button></DropdownMenuTrigger>
         </ButtonAppearanceProvider>
         <DropdownMenuContent align="end">
-          <DropdownMenuItem onClick={() => void onToggleRead(n)} className="gap-2"><Check size={14} />{t(n.is_read ? 'Mark as unread' : 'Mark as read')}</DropdownMenuItem>
-          <DropdownMenuItem onClick={() => void onArchive(n)} className="gap-2"><Archive size={14} />{t('Archive')}</DropdownMenuItem>
+          <DropdownMenuItem onClick={() => void onToggleRead(n)}><MenuIcon name={n.is_read ? 'markUnread' : 'markRead'} />{t(n.is_read ? 'Mark as unread' : 'Mark as read')}</DropdownMenuItem>
+          <DropdownMenuItem onClick={() => void onArchive(n)}><MenuIcon name="archive" />{t('Archive')}</DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
     </li>
     </ContextMenuTrigger>
     <ContextMenuContent>
-      <ContextMenuItem onSelect={() => void onToggleRead(n)}><Check />{t(n.is_read ? 'Mark as unread' : 'Mark as read')}</ContextMenuItem>
-      <ContextMenuItem onSelect={() => void onArchive(n)}><Archive />{t('Archive')}</ContextMenuItem>
+      <ContextMenuItem onSelect={() => void onToggleRead(n)}><MenuIcon name={n.is_read ? 'markUnread' : 'markRead'} />{t(n.is_read ? 'Mark as unread' : 'Mark as read')}</ContextMenuItem>
+      <ContextMenuItem onSelect={() => void onArchive(n)}><MenuIcon name="archive" />{t('Archive')}</ContextMenuItem>
     </ContextMenuContent>
     </ContextMenu>
   );
@@ -197,17 +198,17 @@ function RequestRow({ request: r, selected, locale, onSelect }: {
   const waiting = r.state === 'waiting';
   return (
     <li className={cn(
-      'rounded-[7px] transition-colors',
+      'rounded-md transition-colors',
       selected ? 'bg-sidebar-accent shadow-[inset_0_0_0_1px_var(--border-subtle)]' : 'hover:bg-sidebar-accent/55 focus-within:bg-sidebar-accent/55',
       waiting && !selected && 'bg-[var(--accent-subtle)]/35',
     )}>
       <button type="button" onClick={onSelect} aria-current={selected ? 'true' : undefined}
-        className="flex w-full min-w-0 items-start gap-2.5 rounded-[7px] py-2 pl-2 pr-2 text-left focus-visible:bg-sidebar-accent">
+        className="flex w-full min-w-0 items-start gap-2.5 rounded-md py-2 pl-2 pr-2 text-left focus-visible:bg-sidebar-accent">
         <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-muted text-[11px] font-medium text-muted-foreground" aria-hidden="true">Cl</span>
         <span className="min-w-0 flex-1">
           <span className="flex items-start gap-2">
             <span className="min-w-0 flex-1 line-clamp-2 break-words text-[13px] leading-[18px] text-foreground">{r.asked}</span>
-            <time dateTime={r.updatedAt} title={new Date(r.updatedAt).toLocaleString(locale)} className="mt-px shrink-0 text-[10px] tabular-nums text-muted-foreground">{relativeTime(r.updatedAt, locale, t)}</time>
+            <time dateTime={r.updatedAt} title={new Date(r.updatedAt).toLocaleString(locale)} className="mt-px shrink-0 text-[11px] tabular-nums text-muted-foreground">{relativeTime(r.updatedAt, locale, t)}</time>
           </span>
           <span className={cn('mt-0.5 block truncate text-[11px]',
             waiting ? 'font-medium text-[var(--element-status-review-text)]' : r.state === 'failed' ? 'text-[var(--status-danger)]' : 'text-muted-foreground')}>

@@ -29,7 +29,7 @@ export function ChatElementList({ items }: { items: ElementListItem[] }) {
               <ElementProgressMark status={item.status as ElementStatus} size={14} />
             </span>
             <span className="min-w-0 flex-1 truncate text-[13px] text-foreground" title={item.title}>{item.title}</span>
-            {item.due && <span className="shrink-0 text-[11.5px] tabular-nums text-muted-foreground">{item.due}</span>}
+            {item.due && <span className="shrink-0 text-[12px] tabular-nums text-muted-foreground">{item.due}</span>}
             {people.length > 0 && <WorkerAvatarStack workers={people} size={20} />}
           </div>
         );

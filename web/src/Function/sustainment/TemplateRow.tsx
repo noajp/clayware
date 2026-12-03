@@ -11,7 +11,7 @@ export function TemplateRow({ icon, title, detail, selected = false, onClick }: 
 }) {
   return (
     <button type="button" onClick={onClick} aria-pressed={selected}
-      className={`group flex w-full items-center gap-3 rounded-[var(--radius-sm)] px-2 py-2 text-left outline-none transition-colors hover:bg-[var(--surface-strong)] focus-visible:bg-[var(--surface-strong)] ${selected ? 'bg-[var(--surface-strong)]' : ''}`}>
+      className={`group flex w-full items-center gap-3 rounded-md px-2 py-2 text-left outline-none transition-colors hover:bg-[var(--surface-strong)] focus-visible:bg-[var(--surface-strong)] ${selected ? 'bg-[var(--surface-strong)]' : ''}`}>
       <span className="flex size-8 shrink-0 items-center justify-center rounded-md border border-[var(--border-subtle)] text-muted-foreground">
         {icon}
       </span>

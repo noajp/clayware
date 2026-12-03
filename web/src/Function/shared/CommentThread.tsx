@@ -13,6 +13,7 @@ import { MarkdownLite } from './MarkdownLite';
 import { useI18n } from '@/Function/i18n/I18nProvider';
 import { formatAge } from '@/Function/shared/dateUtils';
 import { splitMentions } from './mentions';
+import { MenuIcon, type MenuIconName } from '@/ui/icons/MenuIcon';
 
 // =============================================================
 // The parts every comment thread is made of.
@@ -168,7 +169,7 @@ export function CommentMenu({
             open ? 'opacity-100 text-foreground' : 'opacity-0 group-hover:opacity-100 focus-visible:opacity-100'
           }`}
         >
-          <MoreHorizontal size={12} />
+          <MoreHorizontal size={14} />
         </button>
       </DropdownMenuTrigger>
       <MenuShell as="dropdown" align={align}>
@@ -183,24 +184,21 @@ export function CommentMenu({
 export const CommentMenuSeparator = MENU_SEPARATOR;
 
 /** One row inside a {@link CommentMenu} — a thin wrapper over the shared
- *  `DropdownMenuItem` so it inherits the app's one menu-row look (correct
- *  hover color in every theme, destructive icon tinting) and closes on
+ *  `DropdownMenuItem`, so it looks like every other menu row and closes on
  *  select without the caller managing that itself. */
 export function CommentMenuItem({
   icon,
   label,
   onClick,
-  destructive,
 }: {
-  icon: React.ReactNode;
+  icon: MenuIconName;
   label: string;
   onClick: () => void;
-  destructive?: boolean;
 }) {
   const { t } = useI18n();
   return (
-    <DropdownMenuItem variant={destructive ? 'destructive' : 'default'} onClick={onClick} className="gap-2">
-      {icon}
+    <DropdownMenuItem onClick={onClick}>
+      <MenuIcon name={icon} />
       {t(label)}
     </DropdownMenuItem>
   );
@@ -262,7 +260,7 @@ export function CommentComposer({
           placeholder={t(placeholder)}
           aria-label={t('Comment')}
           rows={1}
-          className="max-h-40 min-h-[24px] flex-1 resize-none overflow-hidden bg-transparent px-1.5 py-1 text-[12.5px] leading-[1.5] text-foreground outline-none placeholder:text-muted-foreground/70 no-focus-ring"
+          className="max-h-40 min-h-[24px] flex-1 resize-none overflow-hidden bg-transparent px-1.5 py-1 text-[13px] leading-[1.5] text-foreground outline-none placeholder:text-muted-foreground/70 no-focus-ring"
           style={{ fontWeight: 400 }}
           onKeyDown={(e) => {
             onKeyDown?.(e);
@@ -288,7 +286,7 @@ export function CommentComposer({
           <Button size="xs" type="button" variant="primary" onClick={onSubmit}
             disabled={!value.trim() || submitting} title={t('Send')} aria-label={t('Send')}
             className={sendOptions?.length ? 'rounded-l-md rounded-r-none px-2' : 'rounded-md px-2'}>
-            <SendIcon size={13} />
+            <SendIcon size={14} />
           </Button>
           {sendOptions?.length ? (
             <DropdownMenu>
@@ -303,7 +301,7 @@ export function CommentComposer({
               </DropdownMenuTrigger>
               <MenuShell as="dropdown" align="end">
                 {sendOptions.map((o) => (
-                  <DropdownMenuItem key={o.label} onSelect={o.onSelect} className="py-1.5 text-[13px]">{o.label}</DropdownMenuItem>
+                  <DropdownMenuItem key={o.label} onSelect={o.onSelect}>{o.label}</DropdownMenuItem>
                 ))}
               </MenuShell>
             </DropdownMenu>

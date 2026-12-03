@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { BookMarked, ChevronRight, Copy, FilePlus, FileText, Folder as FolderIcon, FolderInput, Palette, Pencil, Trash2 } from '@/ui/icons';
+import { BookMarked, ChevronRight, FileText, Palette } from '@/ui/icons';
 import { useI18n } from '@/Function/i18n/I18nProvider';
 import { appDialog } from '@/Function/shared/appDialogStore';
 import { SidebarRow, SidebarSectionLabel } from '@/Function/shared/SidebarRow';
@@ -17,6 +17,7 @@ import { SkillsDialog } from './kata/components/shell/SkillsDialog';
 import { fromKataJson } from './kata/model/kataFile';
 import { tx } from './kata/i18n';
 import { slidesReady, useSlidesSync } from './sync';
+import { MenuIcon } from '@/ui/icons/MenuIcon';
 
 /** Opens a .kata.json file as a new deck, in the open deck's folder or the first one. */
 async function openDeckFile(file: File) {
@@ -117,8 +118,8 @@ export function SlidesSidebar({ onOpen }: { onOpen: () => void }) {
       <SidebarSectionLabel>{t('Slides')}</SidebarSectionLabel>
       {/* The tools first; the folders come last, nothing below them. */}
       <div className="mt-1 flex flex-col">
-        <SidebarRow icon={<BookMarked size={15} />} label={t('My skills')} meta={skillCount} onClick={() => setSkillsOpen(true)} />
-        <SidebarRow icon={<Palette size={15} />} label={t('Look library')} onClick={() => { st().setPanel('design'); onOpen(); }} />
+        <SidebarRow icon={<BookMarked size={16} />} label={t('My skills')} meta={skillCount} onClick={() => setSkillsOpen(true)} />
+        <SidebarRow icon={<Palette size={16} />} label={t('Look library')} onClick={() => { st().setPanel('design'); onOpen(); }} />
       </div>
       <div className="mt-3 flex flex-col">
         {ready && folders.map((folder) => {
@@ -128,16 +129,16 @@ export function SlidesSidebar({ onOpen }: { onOpen: () => void }) {
               <ContextMenu>
                 <ContextMenuTrigger asChild>
                   <SidebarRow
-                    icon={<ChevronRight size={13} className={`transition-transform ${folder.open ? 'rotate-90' : ''}`} />}
+                    icon={<ChevronRight size={14} className={`transition-transform ${folder.open ? 'rotate-90' : ''}`} />}
                     meta={inside.length || undefined}>
                     {nameOrInput(folder.id, folder.name, (v) => st().renameFolder(folder.id, v), () => st().toggleFolder(folder.id), 'text-[12px] font-semibold')}
                   </SidebarRow>
                 </ContextMenuTrigger>
-                <ContextMenuContent className="min-w-[180px]" onCloseAutoFocus={(e) => e.preventDefault()}>
-                  <ContextMenuItem onSelect={() => { const id = st().createFile(folder.id); onOpen(); startRename(id); }}><FilePlus /> {t('New deck')}</ContextMenuItem>
-                  <ContextMenuItem onSelect={() => startRename(folder.id)}><Pencil /> {t('Rename')}</ContextMenuItem>
+                <ContextMenuContent onCloseAutoFocus={(e) => e.preventDefault()}>
+                  <ContextMenuItem onSelect={() => { const id = st().createFile(folder.id); onOpen(); startRename(id); }}><MenuIcon name="slide" />{t('New deck')}</ContextMenuItem>
+                  <ContextMenuItem onSelect={() => startRename(folder.id)}><MenuIcon name="rename" />{t('Rename')}</ContextMenuItem>
                   <ContextMenuSeparator />
-                  <ContextMenuItem variant="destructive" onSelect={() => void deleteFolder(folder.id, folder.name, inside.length)}><Trash2 /> {t('Delete folder')}</ContextMenuItem>
+                  <ContextMenuItem onSelect={() => void deleteFolder(folder.id, folder.name, inside.length)}><MenuIcon name="delete" />{t('Delete folder')}</ContextMenuItem>
                 </ContextMenuContent>
               </ContextMenu>
               {folder.open && inside.map((file) => (
@@ -147,21 +148,21 @@ export function SlidesSidebar({ onOpen }: { onOpen: () => void }) {
                       {nameOrInput(file.id, file.name, (v) => st().renameFile(file.id, v), () => openDeck(file.id), 'text-[12px] font-semibold')}
                     </SidebarRow>
                   </ContextMenuTrigger>
-                  <ContextMenuContent className="min-w-[180px]" onCloseAutoFocus={(e) => e.preventDefault()}>
-                    <ContextMenuItem onSelect={() => startRename(file.id)}><Pencil /> {t('Rename')}</ContextMenuItem>
-                    <ContextMenuItem onSelect={() => st().duplicateFile(file.id)}><Copy /> {t('Duplicate')}</ContextMenuItem>
+                  <ContextMenuContent onCloseAutoFocus={(e) => e.preventDefault()}>
+                    <ContextMenuItem onSelect={() => startRename(file.id)}><MenuIcon name="rename" />{t('Rename')}</ContextMenuItem>
+                    <ContextMenuItem onSelect={() => st().duplicateFile(file.id)}><MenuIcon name="duplicate" />{t('Duplicate')}</ContextMenuItem>
                     {folders.length > 1 && (
                       <ContextMenuSub>
-                        <ContextMenuSubTrigger><FolderInput /> {t('Move to')}</ContextMenuSubTrigger>
-                        <ContextMenuSubContent className="min-w-[160px]">
+                        <ContextMenuSubTrigger><MenuIcon name="move" />{t('Move to')}</ContextMenuSubTrigger>
+                        <ContextMenuSubContent>
                           {folders.filter((f) => f.id !== folder.id).map((f) => (
-                            <ContextMenuItem key={f.id} onSelect={() => st().moveFile(file.id, f.id)}><FolderIcon /> {f.name}</ContextMenuItem>
+                            <ContextMenuItem key={f.id} onSelect={() => st().moveFile(file.id, f.id)}>{f.name}</ContextMenuItem>
                           ))}
                         </ContextMenuSubContent>
                       </ContextMenuSub>
                     )}
                     <ContextMenuSeparator />
-                    <ContextMenuItem variant="destructive" onSelect={() => void deleteDeck(file.id, file.name)}><Trash2 /> {t('Delete deck')}</ContextMenuItem>
+                    <ContextMenuItem onSelect={() => void deleteDeck(file.id, file.name)}><MenuIcon name="delete" />{t('Delete deck')}</ContextMenuItem>
                   </ContextMenuContent>
                 </ContextMenu>
               ))}

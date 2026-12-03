@@ -46,6 +46,8 @@ import {
 } from '@/ActivitySpace/strategy/initiative/IntentTargetPicker';
 import type { InitiativeIntentState } from '@/hooks/useInitiativeIntent';
 import { WidgetHeaderAction } from '@/Function/widget';
+import { MenuIcon } from '@/ui/icons/MenuIcon';
+import { Select } from '@/ui/select';
 
 // =============================================================
 // InitiativeDecisions — where the choice gets written down.
@@ -462,9 +464,9 @@ export function InitiativeDecisions({
               setReviewing(null);
               setFailure(null);
             }}
-            className="flex items-center justify-center size-5 rounded-full text-muted-foreground hover:text-foreground hover:bg-muted/40 disabled:opacity-40 disabled:pointer-events-none transition-colors"
+            className="flex items-center justify-center size-5 rounded-full text-muted-foreground hover:text-foreground hover:bg-[var(--surface-strong)] disabled:opacity-40 disabled:pointer-events-none transition-colors"
           >
-            <Plus size={13} />
+            <Plus size={14} />
           </button>
         </div>
       </WidgetHeaderAction>
@@ -763,8 +765,7 @@ function DecisionRow({
             {DECISION_STATUSES.map((status) => (
               <DropdownMenuItem
                 key={status}
-                onClick={() => onStatus(status)}
-                className="justify-between"
+                onClick={() => onStatus(status)} className="justify-between"
               >
                 <span className="flex items-center gap-2">
                   <span
@@ -782,8 +783,8 @@ function DecisionRow({
             <div className={MENU_SEPARATOR} />
             <DropdownMenuItem
               onClick={onDelete}
-              className="text-[var(--status-danger)] focus:text-[var(--status-danger)]"
             >
+              <MenuIcon name="delete" />
               {t('Delete decision')}
             </DropdownMenuItem>
           </MenuShell>
@@ -951,17 +952,16 @@ function ReviewComposer({
       {draft.outcome === 'reversed' && siblings.length > 0 && (
         <label className="flex items-center gap-2 text-[12px] text-muted-foreground">
           {t('Replaced by')}
-          <select
+          <Select size="sm" className="flex-1 min-w-0"
             value={draft.supersededBy ?? ''}
             onChange={(e) => onDraft({ supersededBy: e.target.value || null })}
             aria-label={t('The decision taken in place of {title}', { title: decisionTitle })}
-            className={`${FIELD} flex-1 min-w-0 text-[12px]`}
           >
             <option value="">{t('Not recorded')}</option>
             {siblings.map((s) => (
               <option key={s.id} value={s.id}>{s.title}</option>
             ))}
-          </select>
+          </Select>
         </label>
       )}
       <div className="flex items-center gap-2">
@@ -1119,7 +1119,7 @@ function statusVar(status: DecisionStatus): string {
  *  is reaching for it. The hover feedback is the ground. */
 function reviewTone(decision: Decision): string {
   if (!isDueForReview(decision)) {
-    return 'text-muted-foreground/60 hover:text-muted-foreground';
+    return 'text-muted-foreground/70 hover:text-muted-foreground';
   }
   return decision.review === 'overdue'
     ? 'text-[var(--status-danger)] hover:text-[var(--status-danger)]'

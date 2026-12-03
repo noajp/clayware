@@ -13,6 +13,7 @@ import { changeSpaceTypes, mergeSpaceSetting, useSpaceSettings } from '@/hooks/s
 import { SettingsIsland } from './SettingsControls';
 import { SpaceSettingsState } from './SpaceSettingsState';
 import { settingsErrorMessage, spaceTypes, typeIconNames, type SpaceType, type TypeKind } from './spaceCatalog';
+import { MenuIcon } from '@/ui/icons/MenuIcon';
 
 // Settings › Elements › Types and Settings › Objects › Types: the types the
 // Space adds, each with its icon, as one list. The plain Element and Object
@@ -49,7 +50,7 @@ export function TypeSettings({ kind }: { kind: TypeKind }) {
     await run((id) => changeSpaceTypes(id, kind, { remove: type.name }));
   };
   const ROW = 'flex h-10 items-center gap-2.5 border-b border-[var(--border-subtle)] last:border-b-0';
-  const MARK = 'flex size-7 shrink-0 items-center justify-center rounded-[6px] border border-[var(--border-subtle)] bg-[var(--surface-muted)]';
+  const MARK = 'flex size-7 shrink-0 items-center justify-center rounded-md border border-[var(--border-subtle)] bg-[var(--surface-muted)]';
 
   return (
     <div className="space-y-6">
@@ -65,7 +66,7 @@ export function TypeSettings({ kind }: { kind: TypeKind }) {
             <div className={ROW}>
               <span className={`${MARK} text-muted-foreground`}>{typeFallbackIcon(kind, 14)}</span>
               <span className="text-[13px] font-medium text-foreground">{kind === 'object' ? t('Object') : t('Element')}</span>
-              <span className="rounded-[4px] bg-[var(--surface-muted)] px-1.5 py-0.5 text-[11px] text-muted-foreground">{t('(default)')}</span>
+              <span className="rounded-sm bg-[var(--surface-muted)] px-1.5 py-0.5 text-[11px] text-muted-foreground">{t('(default)')}</span>
             </div>
             {types.map((type) => (
               <div key={type.name} className={ROW}>
@@ -85,8 +86,9 @@ export function TypeSettings({ kind }: { kind: TypeKind }) {
                     <DropdownMenuTrigger asChild>
                       <Button variant="ghost" size="icon-xs" disabled={busy} aria-label={t('Actions for {name}', { name: type.name })}><MoreHorizontal size={14} /></Button>
                     </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end" className="min-w-[160px]">
-                      <DropdownMenuItem className="text-[13px] text-[var(--status-danger)]" onSelect={() => void remove(type)}>
+                    <DropdownMenuContent align="end">
+                      <DropdownMenuItem onSelect={() => void remove(type)}>
+                        <MenuIcon name="delete" />
                         {t('Delete')}
                       </DropdownMenuItem>
                     </DropdownMenuContent>
@@ -103,7 +105,7 @@ export function TypeSettings({ kind }: { kind: TypeKind }) {
                     else if (e.key === 'Escape') { setCreating(false); setDraft(''); }
                   }}
                   onBlur={create}
-                  className="h-8 w-full rounded-md bg-muted/50 px-2.5 text-[13px] text-foreground placeholder:text-muted-foreground/60" />
+                  className="h-8 w-full rounded-md bg-muted/50 px-2.5 text-[13px] text-foreground placeholder:text-muted-foreground/70" />
               </div>
             ) : (
               <div className="flex h-11 items-center">

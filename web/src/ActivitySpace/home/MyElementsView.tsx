@@ -6,7 +6,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useQuery, useQueryClient, keepPreviousData } from '@tanstack/react-query';
-import { MoreHorizontal, Plus, Trash2 } from '@/ui/icons';
+import { MoreHorizontal, Plus } from '@/ui/icons';
 import { useI18n } from '@/Function/i18n/I18nProvider';
 import { useSpaceTypes } from '@/hooks/useSpaceTypes';
 import { fetchMyElements, type MyElementsData } from '@/hooks/myElementsData';
@@ -34,7 +34,7 @@ import { QuickAddElementPopup, type NewElementInput } from '@/ActivitySpace/exec
 import { ElementsList } from '@/ActivitySpace/execution/element/ElementsList';
 import type { ColumnId, DataColumn } from '@/Function/shared/listTable/useListColumns';
 import { ELEMENT_DEFAULT_VISIBLE } from '@/Function/shared/listConfig';
-import { Button, ButtonAppearanceProvider } from '@/ui/button';
+import { Button } from '@/ui/button';
 import type { NavigationState } from '@/types/navigation';
 import { pushUndo } from '@/Function/shared/element/bulkUndo';
 import {
@@ -44,6 +44,7 @@ import {
   DEFAULT_STATE,
   type ListControlsState,
 } from '@/Function/shared/listControls';
+import { MenuIcon } from '@/ui/icons/MenuIcon';
 
 interface MyElementsViewProps {
   embedded?: boolean;
@@ -322,7 +323,6 @@ export function MyElementsView({ onRefresh, onNavigate, onViewChange, embedded =
           <span className="hidden sm:inline">{t('New Element')}</span>
         </Button>
         {userId && (
-          <ButtonAppearanceProvider appearance="navigation">
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button variant="ghost" size="icon-sm" aria-label={t('More options')} title={t('More options')}>
@@ -331,12 +331,11 @@ export function MyElementsView({ onRefresh, onNavigate, onViewChange, embedded =
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
                 <DropdownMenuItem onSelect={() => setDeletedOpen(true)}>
-                  <Trash2 size={14} />
+                  <MenuIcon name="history" />
                   {t('Deleted Elements')}
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
-          </ButtonAppearanceProvider>
         )}
         {deletedOpen && userId && (
           <DeletedElementsDialog mine={userId} onClose={() => setDeletedOpen(false)} onRestored={() => { void fetchMine(); void onRefresh?.(); }} />
@@ -345,7 +344,7 @@ export function MyElementsView({ onRefresh, onNavigate, onViewChange, embedded =
       <>
         <PageHeader
           title={!embedded ? t('My Elements') : undefined}
-          icon={!embedded ? <ElementIcon size={15} /> : undefined}
+          icon={!embedded ? <ElementIcon size={16} /> : undefined}
           count={embedded ? t('{n} Elements', { n: elements.length }) : elements.length}
           controls={
             <ListControls
@@ -367,7 +366,6 @@ export function MyElementsView({ onRefresh, onNavigate, onViewChange, embedded =
             </Button>
           }
           more={userId ? (
-            <ButtonAppearanceProvider appearance="navigation">
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <Button variant="ghost" size="icon-sm" aria-label={t('More options')} title={t('More options')}>
@@ -376,12 +374,11 @@ export function MyElementsView({ onRefresh, onNavigate, onViewChange, embedded =
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end">
                   <DropdownMenuItem onSelect={() => setDeletedOpen(true)}>
-                    <Trash2 size={14} />
+                    <MenuIcon name="history" />
                     {t('Deleted Elements')}
                   </DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>
-            </ButtonAppearanceProvider>
           ) : undefined}
         />
         {deletedOpen && userId && (

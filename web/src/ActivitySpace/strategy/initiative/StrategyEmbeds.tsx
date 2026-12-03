@@ -47,7 +47,7 @@ function ElementList({ elements, onOpen }: { elements: ElementWithDetails[]; onO
     <ul className="divide-y divide-border/50 rounded-md border border-border/60">
       {elements.map((el) => (
         <li key={el.id}>
-          <button type="button" onClick={() => onOpen(el)} className="flex w-full items-center gap-2.5 px-3 py-1.5 text-left hover:bg-foreground/[0.04]">
+          <button type="button" onClick={() => onOpen(el)} className="flex w-full items-center gap-2.5 px-3 py-1.5 text-left hover:bg-muted/40">
             <ElementProgressMark size={14} status={el.status} progress={getElementProgress(el)} />
             {el.display_id && <span className="shrink-0 text-[12px] tabular-nums text-muted-foreground">{el.display_id}</span>}
             <span className="min-w-0 flex-1 truncate text-[13px] text-foreground">{el.title}</span>
@@ -121,9 +121,9 @@ export function useStrategyEmbeds({ elements, objects, onOpenObject, onChanged, 
     };
     return {
       views: [
-        { id: 'frame-assumption', group: 'Frame', label: t('Hypothesis'), hint: t('Something to find out'), keywords: 'hypothesis assumption premise kasetsu', icon: <Lightbulb size={15} />, insert: draftFrameSpec('assumption') },
-        { id: 'frame-measure', group: 'Frame', label: t('Success condition'), hint: t('What must be reached'), keywords: 'success condition measure goal kpi', icon: <Target size={15} />, insert: draftFrameSpec('measure') },
-        { id: 'frame-decision', group: 'Frame', label: t('Decided'), hint: t('A choice made'), keywords: 'decision decided choice', icon: <Flag size={15} />, insert: draftFrameSpec('decision') },
+        { id: 'frame-assumption', group: 'Frame', label: t('Hypothesis'), hint: t('Something to find out'), keywords: 'hypothesis assumption premise kasetsu', icon: <Lightbulb size={16} />, insert: draftFrameSpec('assumption') },
+        { id: 'frame-measure', group: 'Frame', label: t('Success condition'), hint: t('What must be reached'), keywords: 'success condition measure goal kpi', icon: <Target size={16} />, insert: draftFrameSpec('measure') },
+        { id: 'frame-decision', group: 'Frame', label: t('Decided'), hint: t('A choice made'), keywords: 'decision decided choice', icon: <Flag size={16} />, insert: draftFrameSpec('decision') },
         { id: 'progress', label: t('Progress'), hint: t('How far its Elements have come'), icon: <ElementProgressMark size={14} status="in_progress" progress={50} muted /> },
         { id: 'elements', label: t('Elements'), hint: t('Every Element under its Objects'), icon: <ElementIcon size={14} /> },
         { id: 'gantt', label: t('Timeline'), hint: t('Its Objects on a timeline'), icon: <GanttChart size={14} /> },

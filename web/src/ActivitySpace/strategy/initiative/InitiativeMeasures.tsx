@@ -18,7 +18,7 @@ import type {
 import { useMeasureReadings } from "@/hooks/useMeasureReadings";
 import { Button, ButtonAppearanceProvider } from "@/ui/button";
 import { useI18n } from "@/Function/i18n/I18nProvider";
-import { MenuShell, MENU_ROW } from "@/Function/shared/menu";
+import { MenuShell } from "@/Function/shared/menu";
 import {
   DropdownMenu,
   DropdownMenuItem,
@@ -40,6 +40,7 @@ import {
 } from "@/ActivitySpace/strategy/initiative/initiativeMeasureModel";
 import type { InitiativeIntentState } from "@/hooks/useInitiativeIntent";
 import { WidgetHeaderAction } from "@/Function/widget";
+import { MenuIcon } from '@/ui/icons/MenuIcon';
 
 /** Conditions and readings are editable Intent data shared by Measures, OKR and Gap. */
 export function InitiativeMeasures({
@@ -266,7 +267,7 @@ function InitiativeMeasuresContent({
     <div className="flex items-center gap-2">
       {tally.total > 0 && (
         <span
-          className={`text-xs tabular-nums ${tallyTone(tally.missed, tally.met, tally.total)}`}
+          className={`text-[12px] leading-4 tabular-nums ${tallyTone(tally.missed, tally.met, tally.total)}`}
         >
           {t("{met}/{total} met", { met: tally.met, total: tally.total })}
         </span>
@@ -290,30 +291,30 @@ function InitiativeMeasuresContent({
     <>
       {inlineHeader ? (
         <div className="flex items-center justify-between py-2">
-          <span className="text-sm font-medium">{t("Conditions")}</span>
+          <span className="text-[13px] leading-5 font-medium">{t("Conditions")}</span>
           {header}
         </div>
       ) : (
         <WidgetHeaderAction>{header}</WidgetHeaderAction>
       )}
       {failure && (
-        <p role="alert" className="py-1 text-xs text-[var(--status-danger)]">
+        <p role="alert" className="py-1 text-[12px] leading-4 text-[var(--status-danger)]">
           {failure}
         </p>
       )}
       {error ? (
-        <p role="alert" className="py-1 text-xs text-[var(--status-danger)]">
+        <p role="alert" className="py-1 text-[12px] leading-4 text-[var(--status-danger)]">
           {t("Could not read this Portfolio's conditions.")}
           <Button variant="ghost" size="xs" onClick={refetch}>
             {t("Retry")}
           </Button>
         </p>
       ) : !data ? (
-        <p role="status" className="py-1 text-xs text-muted-foreground">
+        <p role="status" className="py-1 text-[12px] leading-4 text-muted-foreground">
           {t("Loading conditions…")}
         </p>
       ) : measures.length === 0 ? (
-        <p className="py-1 text-xs text-muted-foreground">
+        <p className="py-1 text-[12px] leading-4 text-muted-foreground">
           {t("Add a condition with a target, unit and reading to track this Portfolio's success.")}
         </p>
       ) : (
@@ -343,7 +344,7 @@ function InitiativeMeasuresContent({
             }
           }}
         >
-          <p className="text-sm">{t("Delete “{title}” and its reading?", { title: deleting.title })}</p>
+          <p className="text-[13px] leading-5">{t("Delete “{title}” and its reading?", { title: deleting.title })}</p>
           <div className="flex gap-2">
             <Button
               variant="danger"
@@ -394,7 +395,7 @@ function InitiativeMeasuresContent({
 }
 
 const FIELD =
-  "w-full min-w-0 h-8 bg-transparent text-foreground rounded-sm px-2 text-sm hover:bg-muted/40 focus:bg-[var(--surface-strong)] disabled:opacity-50";
+  "w-full min-w-0 h-8 bg-transparent text-foreground rounded-sm px-2 text-[13px] leading-5 hover:bg-muted/40 focus:bg-[var(--surface-strong)] disabled:opacity-50";
 
 function MeasureRow({
   measure,
@@ -425,7 +426,7 @@ function MeasureRow({
           style={{ background: stateVar(measure.state) }}
           aria-hidden
         />
-        <span className="min-w-0 flex-1 break-words text-sm font-medium text-foreground">
+        <span className="min-w-0 flex-1 break-words text-[13px] leading-5 font-medium text-foreground">
           {measure.title}
         </span>
         {!measure.met && (
@@ -453,21 +454,21 @@ function MeasureRow({
               aria-label={t("Options for {title}", { title: measure.title })}
               className={reveal}
             >
-              <MoreHorizontal size={12} />
+              <MoreHorizontal size={14} />
             </Button>
           </DropdownMenuTrigger>
           <MenuShell as="dropdown" width="standard" align="end">
             <DropdownMenuItem
               onSelect={onDelete}
-              className={`${MENU_ROW} text-[var(--status-danger)]`}
             >
+              <MenuIcon name="delete" />
               {t("Delete condition")}
             </DropdownMenuItem>
           </MenuShell>
         </DropdownMenu>
         </ButtonAppearanceProvider>
       </div>
-      <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 pl-4 text-xs">
+      <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 pl-4 text-[12px] leading-4">
         <span className="flex min-w-0 flex-wrap items-center gap-1">
           <span className="text-muted-foreground">{t("Reading")}</span>
           <ReadingField
@@ -490,7 +491,7 @@ function MeasureRow({
           {t("Target")} <span className="tabular-nums">{required ?? "—"}</span>
         </span>
       </div>
-      <div className="mt-1 flex flex-wrap items-center gap-x-2 pl-4 text-xs text-muted-foreground">
+      <div className="mt-1 flex flex-wrap items-center gap-x-2 pl-4 text-[12px] leading-4 text-muted-foreground">
         <span>
           {measure.state === "unstated"
             ? t("Set a target and direction to evaluate this condition.")
@@ -522,7 +523,7 @@ function ReadingHistory({ measure }: { measure: Measure }) {
   const { data, error, isPending, refetch } = useMeasureReadings(measure.id, true);
   if (error)
     return (
-      <p role="alert" className="mt-1 pl-4 text-xs text-[var(--status-danger)]">
+      <p role="alert" className="mt-1 pl-4 text-[12px] leading-4 text-[var(--status-danger)]">
         {t("Could not read the reading history.")}
         <Button variant="ghost" size="xs" onClick={() => void refetch()}>
           {t("Retry")}
@@ -531,18 +532,18 @@ function ReadingHistory({ measure }: { measure: Measure }) {
     );
   if (isPending)
     return (
-      <p role="status" className="mt-1 pl-4 text-xs text-muted-foreground">
+      <p role="status" className="mt-1 pl-4 text-[12px] leading-4 text-muted-foreground">
         {t("Loading readings…")}
       </p>
     );
   if (data.length === 0)
     return (
-      <p className="mt-1 pl-4 text-xs text-muted-foreground">
+      <p className="mt-1 pl-4 text-[12px] leading-4 text-muted-foreground">
         {t("No readings recorded yet.")}
       </p>
     );
   return (
-    <ol className="mt-1 flex flex-col gap-1 pl-4 text-xs">
+    <ol className="mt-1 flex flex-col gap-1 pl-4 text-[12px] leading-4">
       {data.map((reading) => (
         <li key={reading.id} className="flex flex-wrap items-baseline gap-x-2">
           <span className="tabular-nums text-muted-foreground">
@@ -661,15 +662,15 @@ function ReadingField({
           void commit();
         }}
         style={{ width: `${Math.max(10, (draft ?? stored).length + 2)}ch` }}
-        className="h-8 max-w-full rounded-sm bg-transparent px-2 text-right text-sm tabular-nums text-foreground hover:bg-[var(--surface-raised)] focus:bg-[var(--surface-strong)] disabled:opacity-50"
+        className="h-8 max-w-full rounded-sm bg-transparent px-2 text-right text-[13px] leading-5 tabular-nums text-foreground hover:bg-[var(--surface-raised)] focus:bg-[var(--surface-strong)] disabled:opacity-50"
       />
       {saving && (
-        <span role="status" className="text-xs text-muted-foreground">
+        <span role="status" className="text-[12px] leading-4 text-muted-foreground">
           {t("Saving…")}
         </span>
       )}
       {failure && (
-        <span role="alert" className="text-xs text-[var(--status-danger)]">
+        <span role="alert" className="text-[12px] leading-4 text-[var(--status-danger)]">
           {failure}
           <Button
             variant="ghost"
@@ -737,10 +738,10 @@ function Composer({
         }
       }}
     >
-      <p className="text-sm font-medium">
+      <p className="text-[13px] leading-5 font-medium">
         {editing ? t("Edit condition") : t("Add condition")}
       </p>
-      <label className="block text-xs text-muted-foreground">
+      <label className="block text-[12px] leading-4 text-muted-foreground">
         {t("Condition")}
         <textarea
           ref={titleRef}
@@ -754,7 +755,7 @@ function Composer({
         />
       </label>
       <div className="flex flex-wrap items-center gap-2">
-        <span className="text-xs text-muted-foreground">{t("Direction")}</span>
+        <span className="text-[12px] leading-4 text-muted-foreground">{t("Direction")}</span>
         {MEASURE_DIRECTIONS.map((d) => (
           <Button
             key={d}
@@ -770,7 +771,7 @@ function Composer({
         ))}
       </div>
       <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-        <label className="min-w-0 text-xs text-muted-foreground">
+        <label className="min-w-0 text-[12px] leading-4 text-muted-foreground">
           {t("Target")}
           <input
             value={target}
@@ -782,7 +783,7 @@ function Composer({
             className={`${FIELD} tabular-nums`}
           />
         </label>
-        <label className="min-w-0 text-xs text-muted-foreground">
+        <label className="min-w-0 text-[12px] leading-4 text-muted-foreground">
           {t("Unit")}
           <input
             value={unit}
@@ -794,7 +795,7 @@ function Composer({
           />
         </label>
       </div>
-      <label className="block text-xs text-muted-foreground">
+      <label className="block text-[12px] leading-4 text-muted-foreground">
         {t("Reading")}
         <input
           value={reading}
@@ -808,7 +809,7 @@ function Composer({
         />
       </label>
       {(!targetResult.ok || !readingResult.ok) && (
-        <p role="alert" className="text-xs text-[var(--status-danger)]">
+        <p role="alert" className="text-[12px] leading-4 text-[var(--status-danger)]">
           {t("Use finite numbers for the target and reading.")}
         </p>
       )}

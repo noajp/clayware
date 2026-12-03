@@ -46,7 +46,7 @@ export function LinkedNoteEmbed({
   return (
     <div>
       <div className="flex items-center gap-2 h-8">
-        <FileText size={13} className="text-muted-foreground shrink-0" />
+        <FileText size={14} className="text-muted-foreground shrink-0" />
         <span className="text-[12px] font-semibold text-foreground truncate flex-1 min-w-0">
           {name || t('Untitled note')}
         </span>

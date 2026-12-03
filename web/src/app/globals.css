@@ -565,8 +565,8 @@ textarea.quick-create-title {
 ::-webkit-scrollbar-thumb:hover { background: var(--border-strong); }
 /* The sidebar scrolls without a bar: a permanent rail beside the navigation
    is chrome the list does not need — the wheel and trackpad still scroll it. */
-.app-sidebar * { scrollbar-width: none; }
-.app-sidebar *::-webkit-scrollbar { display: none; }
+.app-sidebar *, .no-scrollbar { scrollbar-width: none; }
+.app-sidebar *::-webkit-scrollbar, .no-scrollbar::-webkit-scrollbar { display: none; }
 
 /* ---- Focus rings ----
  * No rings and no frames. Keyboard focus tints the control, the way a
@@ -918,6 +918,16 @@ button, a, input, select, textarea {
 .text-xl   { font-size: calc(1.25rem  * var(--fs)); }
 .text-2xl  { font-size: calc(1.5rem   * var(--fs)); }
 .text-3xl  { font-size: calc(1.875rem * var(--fs)); }
+
+/* On a phone every form field is 16px: below that, iOS zooms the page in when
+   one is touched. Unlayered and after the steps above, so it wins over them. */
+@media (max-width: 767px) and (pointer: coarse) {
+  [data-slot='input'],
+  [data-slot='textarea'],
+  [data-slot='select'] select {
+    font-size: max(16px, calc(13px * var(--fs)));
+  }
+}
 
 /* Menu rows are body size, not form size. `ui/dropdown-menu.tsx` gives every
    item `text-sm` (14px = FONT.md, the form/button step), which put Radix rows a

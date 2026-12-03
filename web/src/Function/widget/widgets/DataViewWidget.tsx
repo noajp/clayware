@@ -16,8 +16,9 @@ import {
   DropdownMenu,
   DropdownMenuItem,
   DropdownMenuTrigger,
+  MenuCheck,
 } from "@/ui/dropdown-menu";
-import { MenuShell, MENU_ROW } from "@/Function/shared/menu";
+import { MenuShell } from "@/Function/shared/menu";
 import { useDataTables, useStrategyTables } from "@/hooks/tableData";
 import { useTableData } from "@/hooks/useTableData";
 import type { DataTableColumn, DataTableColumnType } from "@/types/database";
@@ -31,9 +32,10 @@ import {
   normalizeDataViewParams,
   parseCell,
 } from "./dataViewModel";
+import { Checkbox } from '@/ui/checkbox';
 
 const INPUT =
-  "h-8 min-w-0 w-full rounded-sm bg-transparent px-2 text-sm hover:bg-muted/40 focus:bg-muted/60 disabled:opacity-50";
+  "h-8 min-w-0 w-full rounded-sm bg-transparent px-2 text-[13px] leading-5 hover:bg-muted/40 focus:bg-muted/60 disabled:opacity-50";
 const COLUMN_TYPE_LABEL: Record<string, string> = {
   text: "Text",
   number: "Number",
@@ -103,12 +105,11 @@ function Choice({
             .filter((o) => o.label.toLowerCase().includes(search.toLowerCase()))
             .map((o) => (
               <DropdownMenuItem
-                className={MENU_ROW}
                 key={o.id}
                 onSelect={() => onChange(o.id)}
               >
                 <span className="flex-1 truncate">{o.label}</span>
-                {o.id === value && <span>✓</span>}
+                {o.id === value && <MenuCheck />}
               </DropdownMenuItem>
             ))}
         </div>
@@ -175,12 +176,12 @@ function EditValue({
         }}
       />
       {saving && (
-        <span className="px-2 text-xs text-muted-foreground" role="status">
+        <span className="px-2 text-[12px] leading-4 text-muted-foreground" role="status">
           {t("Saving…")}
         </span>
       )}
       {error && (
-        <div className="px-2 text-xs text-destructive" role="alert">
+        <div className="px-2 text-[12px] leading-4 text-destructive" role="alert">
           {error}
           <Button variant="ghost" size="xs" onClick={() => void save()}>
             {t("Retry")}
@@ -251,9 +252,8 @@ export function DataViewWidget({ host, params: rawParams, setParams }: WidgetPro
     const value = data?.cellsByRow[rowId]?.[column.id];
     if (column.type === "checkbox")
       return (
-        <label className="flex h-8 items-center gap-2 px-2 text-sm">
-          <input
-            type="checkbox"
+        <label className="flex h-8 items-center gap-2 px-2 text-[13px] leading-5">
+          <Checkbox
             aria-label={column.name}
             checked={value === true}
             disabled={saving}
@@ -337,10 +337,10 @@ export function DataViewWidget({ host, params: rawParams, setParams }: WidgetPro
               }}
             />
             {tables.loading && (
-              <p className="text-xs text-muted-foreground">{t("Loading tables…")}</p>
+              <p className="text-[12px] leading-4 text-muted-foreground">{t("Loading tables…")}</p>
             )}
             {tables.error && (
-              <p role="alert" className="text-sm text-destructive">
+              <p role="alert" className="text-[13px] leading-5 text-destructive">
                 {t("Could not load tables.")}
                 <Button
                   variant="ghost"
@@ -388,7 +388,7 @@ export function DataViewWidget({ host, params: rawParams, setParams }: WidgetPro
             </form>
             {data && (
               <>
-                <p className="px-2 text-xs text-muted-foreground">{t("Widget title")}</p>
+                <p className="px-2 text-[12px] leading-4 text-muted-foreground">{t("Widget title")}</p>
                 <EditValue
                   value={params.title ?? ""}
                   label={t("Widget title")}
@@ -434,10 +434,9 @@ export function DataViewWidget({ host, params: rawParams, setParams }: WidgetPro
                   {data.columns.map((c) => (
                     <label
                       key={c.id}
-                      className="flex items-center gap-2 text-xs"
+                      className="flex items-center gap-2 text-[12px] leading-4"
                     >
-                      <input
-                        type="checkbox"
+                      <Checkbox
                         checked={columns.some((column) => column.id === c.id)}
                         onChange={(e) => {
                           const checked = e.target.checked;
@@ -485,12 +484,12 @@ export function DataViewWidget({ host, params: rawParams, setParams }: WidgetPro
           </div>
         )}
         {source.loading && (
-          <p className="text-sm text-muted-foreground" role="status">
+          <p className="text-[13px] leading-5 text-muted-foreground" role="status">
             {t("Loading data…")}
           </p>
         )}
         {source.error && (
-          <div role="alert" className="text-sm text-destructive">
+          <div role="alert" className="text-[13px] leading-5 text-destructive">
             {t("Could not load this table.")}
             <Button
               variant="ghost"
@@ -519,12 +518,12 @@ export function DataViewWidget({ host, params: rawParams, setParams }: WidgetPro
           </div>
         )}
         {!tableId && !follows && (
-          <p className="text-sm text-muted-foreground">
+          <p className="text-[13px] leading-5 text-muted-foreground">
             {t("Choose a table or create one. Add your own columns and rows, then display the same data as a table, cards, or chart.")}
           </p>
         )}
         {tableId && !source.loading && !source.error && !data && (
-          <p className="text-sm text-muted-foreground">
+          <p className="text-[13px] leading-5 text-muted-foreground">
             {t("This table is unavailable. Choose another table in Configure.")}
           </p>
         )}
@@ -541,14 +540,14 @@ export function DataViewWidget({ host, params: rawParams, setParams }: WidgetPro
               </Button>
             )}
             {!data.rows.length && (
-              <p className="text-sm text-muted-foreground">
+              <p className="text-[13px] leading-5 text-muted-foreground">
                 {t("No rows yet. Add columns and rows in the data editor.")}
               </p>
             )}
             {showEditor && (
               <>
                 <div className="overflow-x-auto">
-                  <table className="w-full text-sm">
+                  <table className="w-full text-[13px] leading-5">
                     <thead>
                       <tr>
                         {columns.map((column) => (
@@ -580,7 +579,7 @@ export function DataViewWidget({ host, params: rawParams, setParams }: WidgetPro
                                 <Trash2 size={12} />
                               </Button>
                             </div>
-                            <span className="px-2 text-xs font-normal text-muted-foreground">
+                            <span className="px-2 text-[12px] leading-4 font-normal text-muted-foreground">
                               {t(COLUMN_TYPE_LABEL[column.type] ?? column.type)}
                             </span>
                           </th>
@@ -621,7 +620,7 @@ export function DataViewWidget({ host, params: rawParams, setParams }: WidgetPro
                   </table>
                 </div>
                 {!columns.length && (
-                  <p className="text-xs text-muted-foreground">
+                  <p className="text-[12px] leading-4 text-muted-foreground">
                     {t("Add a column or select visible columns in Configure.")}
                   </p>
                 )}
@@ -684,7 +683,7 @@ export function DataViewWidget({ host, params: rawParams, setParams }: WidgetPro
                 ).map((group) => (
                   <section key={group.key} className="space-y-2">
                     {group.label && (
-                      <h3 className="text-sm font-medium">
+                      <h3 className="text-[13px] leading-5 font-medium">
                         {group.label}{" "}
                         <span className="text-muted-foreground">
                           {group.rows.length}
@@ -695,7 +694,7 @@ export function DataViewWidget({ host, params: rawParams, setParams }: WidgetPro
                       {group.rows.map((row) => (
                         <article key={row.id} className="py-1">
                           {params.labelColumnId && (
-                            <h4 className="mb-2 break-words text-sm font-medium">
+                            <h4 className="mb-2 break-words text-[13px] leading-5 font-medium">
                               {displayCell(
                                 data.cellsByRow[row.id]?.[params.labelColumnId],
                               ) || t("Untitled")}
@@ -706,10 +705,10 @@ export function DataViewWidget({ host, params: rawParams, setParams }: WidgetPro
                               .filter((c) => c.id !== params.labelColumnId)
                               .map((column) => (
                                 <div key={column.id}>
-                                  <dt className="text-xs text-muted-foreground">
+                                  <dt className="text-[12px] leading-4 text-muted-foreground">
                                     {column.name}
                                   </dt>
-                                  <dd className="whitespace-pre-wrap break-words text-sm">
+                                  <dd className="whitespace-pre-wrap break-words text-[13px] leading-5">
                                     {displayCell(
                                       data.cellsByRow[row.id]?.[column.id],
                                     ) || "—"}
@@ -741,7 +740,7 @@ export function DataViewWidget({ host, params: rawParams, setParams }: WidgetPro
         )}
         {confirm && (
           <div role="alert" className="space-y-2">
-            <p className="text-sm">{confirm.label}</p>
+            <p className="text-[13px] leading-5">{confirm.label}</p>
             <div className="flex gap-2">
               <Button
                 variant="danger"
@@ -768,12 +767,12 @@ export function DataViewWidget({ host, params: rawParams, setParams }: WidgetPro
           </div>
         )}
         {saving && (
-          <p role="status" className="text-xs text-muted-foreground">
+          <p role="status" className="text-[12px] leading-4 text-muted-foreground">
             {t("Saving…")}
           </p>
         )}
         {error && (
-          <p role="alert" className="text-sm text-destructive">
+          <p role="alert" className="text-[13px] leading-5 text-destructive">
             {t("{error} Try the action again.", { error })}
           </p>
         )}
@@ -791,13 +790,13 @@ function DataBars({
   const { t } = useI18n();
   if (!valueLabel)
     return (
-      <p className="text-sm text-muted-foreground">
+      <p className="text-[13px] leading-5 text-muted-foreground">
         {t("Choose a numeric value column in Configure.")}
       </p>
     );
   if (!rows.length)
     return (
-      <p className="text-sm text-muted-foreground">
+      <p className="text-[13px] leading-5 text-muted-foreground">
         {t("No numeric readings in {name} yet. Empty and invalid readings are excluded.", { name: valueLabel })}
       </p>
     );

@@ -13,6 +13,7 @@ import type { CodeDiffFile, GithubLineComment } from '@/hooks/codeChangeData';
 import { useHighlighter } from './useHighlighter';
 import type { CodeChangeComment } from '@/types/database';
 import { LineCounts, Pill } from './codeChangeLabels';
+import { Checkbox } from '@/ui/checkbox';
 
 // One changed file in the review screen: its header, its hunks in unified or
 // split layout, and the line comments under the lines they were left on —
@@ -177,7 +178,7 @@ export const DiffFileView = forwardRef<HTMLDivElement, Props>(function DiffFileV
   };
 
   /** The line-number cell, with the comment button that appears on hover. */
-  const gutter = (label: ReactNode, anchor: LineAnchor | null, tone = 'text-muted-foreground/60') => (
+  const gutter = (label: ReactNode, anchor: LineAnchor | null, tone = 'text-muted-foreground/70') => (
     <span className={`relative w-12 shrink-0 select-none pr-3 text-right tabular-nums ${tone}`}>
       {label}
       {anchor && (
@@ -185,7 +186,7 @@ export const DiffFileView = forwardRef<HTMLDivElement, Props>(function DiffFileV
           type="button"
           onClick={() => setComposing(anchor)}
           aria-label={t('Comment on this line')}
-          className="absolute left-1 top-0.5 hidden size-4 items-center justify-center rounded bg-[var(--accent-default)] text-white group-hover/line:flex"
+          className="absolute left-1 top-0.5 hidden size-4 items-center justify-center rounded-md bg-[var(--accent-default)] text-white group-hover/line:flex"
         >
           <MessageSquarePlus size={10} />
         </button>
@@ -194,7 +195,7 @@ export const DiffFileView = forwardRef<HTMLDivElement, Props>(function DiffFileV
   );
   /** Deleted lines show a dash where a new line would show its number. */
   const numberOf = (l: DiffLine) => (l.kind === 'del' ? '−' : l.newNo ?? '');
-  const numberTone = (l: DiffLine) => (l.kind === 'del' ? 'text-[var(--status-danger)]' : l.kind === 'add' ? 'text-[var(--status-success)]' : 'text-muted-foreground/60');
+  const numberTone = (l: DiffLine) => (l.kind === 'del' ? 'text-[var(--status-danger)]' : l.kind === 'add' ? 'text-[var(--status-success)]' : 'text-muted-foreground/70');
 
   const gapRow = (n: number, key: string) => n > 0 && (
     <div key={key} className="flex h-7 items-center gap-2 bg-[var(--surface-raised)] px-3 font-sans text-[11px] text-muted-foreground">
@@ -222,7 +223,7 @@ export const DiffFileView = forwardRef<HTMLDivElement, Props>(function DiffFileV
         {comments.length > 0 && <span className="text-[11px] text-muted-foreground">{t('{n} comments', { n: comments.length })}</span>}
         <LineCounts additions={file.additions} deletions={file.deletions} />
         <label className="ml-1 inline-flex shrink-0 cursor-pointer items-center gap-1.5 text-[12px] text-muted-foreground hover:text-foreground">
-          <input type="checkbox" checked={reviewed} onChange={() => onToggleReviewed()} className="size-3.5 accent-[var(--accent-default)]" />
+          <Checkbox checked={reviewed} onChange={() => onToggleReviewed()} />
           {t('Reviewed')}
         </label>
       </div>
@@ -304,13 +305,13 @@ function LineComment({ comment, mine, onResolve, onDelete, onRetry, showLine }: 
           <span className="text-[11px] text-muted-foreground">{formatAge(comment.created_at, true)}</span>
           {showLine && <span className="font-mono text-[11px] text-muted-foreground">L{comment.line}</span>}
           {comment.resolved && <span className="text-[11px] text-muted-foreground">{t('Resolved')}</span>}
-          {external && <span className="inline-flex items-center gap-1 text-[11px] text-muted-foreground"><Github size={11} />{t('On GitHub')}</span>}
+          {external && <span className="inline-flex items-center gap-1 text-[11px] text-muted-foreground"><Github size={12} />{t('On GitHub')}</span>}
           {!external && comment.github_comment_id != null && (
-            <span className="text-muted-foreground" title={t('Posted to GitHub')}><Github size={11} /></span>
+            <span className="text-muted-foreground" title={t('Posted to GitHub')}><Github size={12} /></span>
           )}
           {!external && comment.github_error && (
             <span className="inline-flex items-center gap-1 text-[11px] text-[var(--status-warning)]" title={comment.github_error}>
-              <AlertTriangle size={11} />{t('Not on GitHub')}
+              <AlertTriangle size={12} />{t('Not on GitHub')}
               {mine && onRetry && (
                 <button type="button" onClick={() => onRetry(comment.id)} className="inline-flex items-center gap-0.5 text-[var(--accent-hover)] hover:underline">
                   <RefreshCw size={10} />{t('Retry')}

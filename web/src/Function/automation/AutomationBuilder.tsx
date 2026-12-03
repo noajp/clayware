@@ -3,7 +3,7 @@
 import { useMemo, useState } from 'react';
 import { Button } from '@/ui/button';
 import { Input } from '@/ui/input';
-import { ChevronLeft, MoreHorizontal, Trash2 } from '@/ui/icons';
+import { ChevronLeft, MoreHorizontal } from '@/ui/icons';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/ui/dropdown-menu';
 import { OptionMenu } from '@/Function/shared/OptionMenu';
 import { Switch } from '@/Function/settings/SettingsControls';
@@ -44,6 +44,7 @@ import { WorkflowCanvas } from './WorkflowCanvas';
 import { ViewTabs } from '@/Function/shared/ViewTabs';
 import { decideAgentActionById, usePendingAgentAction } from '@/AIP/ai/agentData';
 import { useIsSpaceOwner } from '@/AIP/connectors/data';
+import { MenuIcon } from '@/ui/icons/MenuIcon';
 
 // The Automation builder shell (Automation builder design §4.2, PR1):
 // one automation open as Input → Clay → Output. The side zones are
@@ -217,7 +218,7 @@ export function AutomationBuilder({ a, spaceId, harnesses, objects, sources, tok
         </button>
         <span className="flex min-w-0 items-center gap-2">
           <NavAutomationIcon size={16} />
-          <span className="truncate text-[14px] font-medium text-foreground">{a.name}</span>
+          <span className="truncate text-[13px] font-medium text-foreground">{a.name}</span>
         </span>
         <span className="flex items-center gap-1.5 text-[12px] text-muted-foreground">
           <span aria-hidden className={`size-2 rounded-full ${a.enabled ? 'bg-[var(--status-success)]' : 'bg-muted-foreground/40'}`} />
@@ -237,9 +238,8 @@ export function AutomationBuilder({ a, spaceId, harnesses, objects, sources, tok
                 <MoreHorizontal size={14} />
               </Button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="min-w-[160px]">
+            <DropdownMenuContent align="end">
               <DropdownMenuItem
-                variant="destructive"
                 onSelect={() => {
                   void (async () => {
                     if (!(await appDialog.confirm(t('Delete the automation "{name}"? This cannot be undone.', { name: a.name })))) return;
@@ -247,7 +247,7 @@ export function AutomationBuilder({ a, spaceId, harnesses, objects, sources, tok
                   })();
                 }}
               >
-                <Trash2 size={13} />
+                <MenuIcon name="delete" />
                 {t('Delete')}
               </DropdownMenuItem>
             </DropdownMenuContent>
@@ -612,11 +612,11 @@ function RecentStarts({ automationId, spaceId, onOpenElement }: { automationId: 
               {runWaitingOnApproval(e.run_status) && (e.run_id ? (
                 <button type="button" aria-expanded={openRunId === e.run_id}
                   onClick={() => setOpenRunId((o) => (o === e.run_id ? null : e.run_id))}
-                  className="shrink-0 rounded-[5px] border border-[var(--border-default)] px-1.5 py-0.5 text-[11px] font-medium text-[var(--status-warning)] hover:bg-[var(--surface-strong)]">
+                  className="shrink-0 rounded-md border border-[var(--border-default)] px-1.5 py-0.5 text-[11px] font-medium text-[var(--status-warning)] hover:bg-[var(--surface-strong)]">
                   {t('Waiting for approval')}
                 </button>
               ) : (
-                <span className="shrink-0 rounded-[5px] border border-[var(--border-default)] px-1.5 py-0.5 text-[11px] font-medium text-[var(--status-warning)]">
+                <span className="shrink-0 rounded-md border border-[var(--border-default)] px-1.5 py-0.5 text-[11px] font-medium text-[var(--status-warning)]">
                   {t('Waiting for approval')}
                 </span>
               ))}

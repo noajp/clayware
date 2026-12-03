@@ -83,13 +83,13 @@ export function AgentModelDialog({ worker, spaceId, onClose, onSaved }: {
                     <ChevronDown size={12} aria-hidden="true" className="opacity-60" />
                   </Button>
                 </DropdownMenuTrigger>
-                <DropdownMenuContent align="start" className="min-w-[200px]">
-                  <DropdownMenuItem onSelect={() => setDraft({ ...draft, providerId: null })} className="gap-2 text-[12px]">
+                <DropdownMenuContent align="start">
+                  <DropdownMenuItem onSelect={() => setDraft({ ...draft, providerId: null })}>
                     <span className="flex-1">{t('Anthropic (Clayware default)')}</span>
                     {!draft.providerId && <MenuCheck />}
                   </DropdownMenuItem>
                   {providers.map((p) => (
-                    <DropdownMenuItem key={p.id} onSelect={() => setDraft({ ...draft, providerId: p.id })} className="gap-2 text-[12px]">
+                    <DropdownMenuItem key={p.id} onSelect={() => setDraft({ ...draft, providerId: p.id })}>
                       <span className="flex-1">{p.name}{p.enabled ? '' : ` (${t('Off')})`}</span>
                       {draft.providerId === p.id && <MenuCheck />}
                     </DropdownMenuItem>

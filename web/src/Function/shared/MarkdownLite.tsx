@@ -61,7 +61,7 @@ function ListNode({ b }: { b: ListBlock }) {
 function BlockNode({ b }: { b: Block }) {
   switch (b.t) {
     case 'h': {
-      const cls = b.level === 1 ? 'text-[15px] font-semibold' : b.level === 2 ? 'text-[14px] font-semibold' : 'text-[13px] font-semibold';
+      const cls = b.level === 1 ? 'text-[15px] font-semibold' : b.level === 2 ? 'text-[13px] font-semibold' : 'text-[13px] font-semibold';
       return <div className={`${cls} text-foreground mt-3 first:mt-0`}><InlineNodes nodes={b.c} /></div>;
     }
     case 'p': return <p className="whitespace-pre-wrap"><InlineNodes nodes={b.c} /></p>;

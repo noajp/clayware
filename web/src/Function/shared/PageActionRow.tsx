@@ -9,7 +9,7 @@ import { ReactionChips, ReactionPicker } from '@/Function/shared/ReactionControl
 import { useI18n } from '@/Function/i18n/I18nProvider';
 import type { AttachmentOwner, Attachment } from '@/hooks/attachmentData';
 
-const ICON_BUTTON = 'inline-flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground data-[state=open]:bg-muted data-[state=open]:text-foreground';
+const ICON_BUTTON = 'inline-flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-[var(--surface-strong)] hover:text-foreground data-[state=open]:bg-[var(--surface-strong)] data-[state=open]:text-foreground';
 
 /**
  * The one quiet row under a concept page's description — the same on a
@@ -49,10 +49,10 @@ export function PageActionRow({
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <button type="button" title={t('More')} aria-label={t('More')} className={ICON_BUTTON}>
-                    <MoreHorizontal size={15} />
+                    <MoreHorizontal size={14} />
                   </button>
                 </DropdownMenuTrigger>
-                <DropdownMenuContent align="start" className="min-w-[200px]">{moreItems}</DropdownMenuContent>
+                <DropdownMenuContent align="start">{moreItems}</DropdownMenuContent>
               </DropdownMenu>
               {moreAnchor}
             </div>
@@ -66,6 +66,3 @@ export function PageActionRow({
     </div>
   );
 }
-
-/** A "…" item of the row: an icon and a name, the size every page uses. */
-export const PAGE_MORE_ITEM = 'gap-2.5 py-1.5 text-[13px]';

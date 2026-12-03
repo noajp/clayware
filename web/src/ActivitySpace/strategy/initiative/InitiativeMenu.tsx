@@ -1,7 +1,6 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import { FolderInput, Trash2 } from '@/ui/icons';
 import { useI18n } from '@/Function/i18n/I18nProvider';
 import { appDialog } from '@/Function/shared/appDialogStore';
 import { ActionsButton, type ActionItem } from '@/Function/shared/ActionMenus';
@@ -51,8 +50,8 @@ function useInitiativeActions(initiative: InitiativeRef, opts: { onDelete?: () =
   };
 
   const items: ActionItem[] = canEdit ? [
-    { key: 'move', label: t('Move to…'), icon: <FolderInput size={14} />, onSelect: () => setMoving(true) },
-    { key: 'delete', label: t('Delete'), icon: <Trash2 size={14} />, destructive: true, separatorBefore: true, onSelect: opts.onDelete ?? (() => void remove()) },
+    { key: 'move', label: t('Move to…'), icon: 'move', onSelect: () => setMoving(true) },
+    { key: 'delete', label: t('Delete'), icon: 'delete', separatorBefore: true, onSelect: opts.onDelete ?? (() => void remove()) },
   ] : [];
 
   const picker = moving

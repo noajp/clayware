@@ -3,7 +3,6 @@
 import { appDialog } from '@/Function/shared/appDialogStore';
 
 import { useCallback, useMemo } from 'react';
-import { Bot, ShieldCheck, Waypoints } from '@/ui/icons';
 import { DropdownMenuItem } from '@/ui/dropdown-menu';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -19,6 +18,7 @@ import { EntityActionsMenu, type ActionTarget } from '@/Function/shared/EntityAc
 import { useI18n } from '@/Function/i18n/I18nProvider';
 import { fetchElementMoveTargets, fetchElementObjectIds } from '@/hooks/elementData';
 import { useActiveSpaceId } from '@/Function/space/activeSpaceStore';
+import { MenuIcon } from '@/ui/icons/MenuIcon';
 
 /**
  * "⋯" menu for an Element, wired to the breadcrumb in ElementDetailView.
@@ -148,18 +148,21 @@ export function ElementActionsMenu({
       onDelete={del}
     >
       {onAddDependency && (
-        <DropdownMenuItem onSelect={() => setTimeout(onAddDependency, 0)} className="gap-2.5 py-1.5 text-[13px]">
-          <Waypoints size={15} className="text-muted-foreground" /> {t('Add dependency')}
+        <DropdownMenuItem onSelect={() => setTimeout(onAddDependency, 0)}>
+          <MenuIcon name="dependency" />
+          {t('Add dependency')}
         </DropdownMenuItem>
       )}
       {onOpenApproval && (
-        <DropdownMenuItem onSelect={() => setTimeout(onOpenApproval, 0)} className="gap-2.5 py-1.5 text-[13px]">
-          <ShieldCheck size={15} className="text-muted-foreground" /> {t('Approval')}
+        <DropdownMenuItem onSelect={() => setTimeout(onOpenApproval, 0)}>
+          <MenuIcon name="approve" />
+          {t('Approval')}
         </DropdownMenuItem>
       )}
       {onDelegateToAi && (
-        <DropdownMenuItem onSelect={onDelegateToAi} className="gap-2.5 py-1.5 text-[13px]">
-          <Bot size={15} className="text-muted-foreground" /> {t('Delegate to AI…')}
+        <DropdownMenuItem onSelect={onDelegateToAi}>
+          <MenuIcon name="clay" />
+          {t('Delegate to AI…')}
         </DropdownMenuItem>
       )}
       {extra}

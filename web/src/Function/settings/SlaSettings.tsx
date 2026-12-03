@@ -198,7 +198,7 @@ function ThresholdInput({
             e.currentTarget.blur();
           }
         }}
-        className="w-20 px-2 py-1 rounded-md bg-muted/40 focus:bg-muted/70 text-[12px] text-foreground text-right tabular-nums placeholder:text-muted-foreground/60 outline-none transition-colors disabled:opacity-50"
+        className="w-20 px-2 py-1 rounded-md bg-muted/40 focus:bg-muted/70 text-[12px] text-foreground text-right tabular-nums placeholder:text-muted-foreground/70 outline-none transition-colors disabled:opacity-50"
       />
       <span className="text-[11px] text-muted-foreground w-10">{unit}</span>
     </div>

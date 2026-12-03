@@ -18,11 +18,11 @@ export function SlidesView() {
   const spaceId = useActiveSpaceId();
   const { ready, error } = useSlidesSync(spaceId);
   useNewDeckRequest(ready);
-  if (!spaceId) return <p className="p-6 text-sm text-muted-foreground">{t('Open a Space to work on its decks.')}</p>;
+  if (!spaceId) return <p className="p-6 text-[13px] leading-5 text-muted-foreground">{t('Open a Space to work on its decks.')}</p>;
   return (
     <div className="relative flex h-full min-h-0 flex-col overflow-auto bg-background">
-      {error && <p role="alert" className="shrink-0 px-4 py-2 text-xs text-destructive">{error}</p>}
-      {ready ? <div className="min-h-0 flex-1"><AppShell /></div> : <p className="p-6 text-sm text-muted-foreground">{t('Loading decks…')}</p>}
+      {error && <p role="alert" className="shrink-0 px-4 py-2 text-[12px] leading-4 text-destructive">{error}</p>}
+      {ready ? <div className="min-h-0 flex-1"><AppShell /></div> : <p className="p-6 text-[13px] leading-5 text-muted-foreground">{t('Loading decks…')}</p>}
     </div>
   );
 }

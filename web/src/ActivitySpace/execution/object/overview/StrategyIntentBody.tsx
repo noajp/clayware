@@ -100,7 +100,7 @@ export function StrategyIntentBody({
                           key={j}
                           className="flex gap-1.5 text-[11px] leading-5 text-foreground/80"
                         >
-                          <span aria-hidden className="shrink-0 text-muted-foreground/60">
+                          <span aria-hidden className="shrink-0 text-muted-foreground/70">
                             •
                           </span>
                           <span className="min-w-0 line-clamp-2 break-words">{item}</span>

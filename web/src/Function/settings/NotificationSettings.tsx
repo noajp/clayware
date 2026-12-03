@@ -39,7 +39,7 @@ export function NotificationSettings() {
           return (
             <ToggleRow
               key={kind}
-              icon={<Icon size={13} />}
+              icon={<Icon size={14} />}
               label={t(meta.label)}
               desc={KIND_HINT[kind] ? t(KIND_HINT[kind]!) : undefined}
               value={isEnabled}

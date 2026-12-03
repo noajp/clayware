@@ -80,7 +80,7 @@ export function InboxView({ onNavigate, onViewChange }: InboxViewProps) {
         {/* The title is the list's, beside: this side keeps only the line. */}
         <div className="gloss-bar h-12 flex-shrink-0" />
         <div className="flex flex-1 flex-col items-center justify-center gap-2.5 text-muted-foreground select-none">
-          <span className="flex size-10 items-center justify-center rounded-[10px] border border-[var(--border-subtle)] bg-[var(--surface-muted)]/70 text-muted-foreground/80">
+          <span className="flex size-10 items-center justify-center rounded-[10px] border border-[var(--border-subtle)] bg-[var(--surface-muted)]/70 text-muted-foreground">
             <Inbox size={18} />
           </span>
           <p className="text-[13px]">{t('No notification selected')}</p>
@@ -103,7 +103,7 @@ export function InboxView({ onNavigate, onViewChange }: InboxViewProps) {
           {/* On a phone the list is not beside the reader: this leads back to it. */}
           <Button variant="ghost" size="icon-sm" className="md:hidden" onClick={() => selectInboxNotification(null)}
             title={t('Back to Inbox')} aria-label={t('Back to Inbox')}>
-            <ArrowLeft size={15} />
+            <ArrowLeft size={16} />
           </Button>
           <span className="min-w-0 flex-1 truncate text-[13px] text-muted-foreground">
             {selected.actor_name && <span className="font-medium text-foreground">{selected.actor_name}</span>}

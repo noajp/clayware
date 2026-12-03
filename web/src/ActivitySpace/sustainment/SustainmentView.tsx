@@ -5,7 +5,7 @@ import { HoverGroup, ListItem } from '@/ui/list-item';
 import { Box, Plus } from '@/ui/icons';
 import { useI18n } from '@/Function/i18n/I18nProvider';
 import { MainIsland } from '@/Function/shared/MainIsland';
-import { DetailPage, PageHead, PageSection } from '@/Function/shared/PageHead';
+import { DetailPage, PageHead, PageSection, SectionButton } from '@/Function/shared/PageHead';
 import { ItemIcon } from '@/Function/shared/itemIcon/ItemIcon';
 import { readDefinition } from '@/Function/sustainment/definition';
 import { useSustainmentFunctions } from '@/hooks/useSustainmentFunctions';
@@ -41,7 +41,7 @@ export function SustainmentView({ sustainmentId, functionId, onOpenFunction, onA
     if (loading) return null;
     return (
       <MainIsland crumbs={[{ id: 'sustainment', label: t('Sustainment') }]}>
-        <p className="px-8 py-8 text-[14px] text-muted-foreground">
+        <p className="px-8 py-8 text-[13px] text-muted-foreground">
           {error
             ? t('Could not load this Sustainment. Try again.')
             : t('This Sustainment was not found. It may have been deleted, or it belongs to another Space.')}
@@ -74,9 +74,7 @@ export function SustainmentView({ sustainmentId, functionId, onOpenFunction, onA
     .catch((e) => { throw new Error(t(e instanceof Error ? e.message : "Couldn't save")); });
 
   const addButton = (
-    <Button type="button" variant="ghost" size="sm" onClick={onAddFunction}>
-      <Plus size={14} />{t('Add function')}
-    </Button>
+    <SectionButton label={t('Add function')} onClick={onAddFunction}><Plus size={14} /></SectionButton>
   );
 
   return (

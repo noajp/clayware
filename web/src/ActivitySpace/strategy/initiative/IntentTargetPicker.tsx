@@ -98,7 +98,7 @@ export function BoundTarget({
   const Icon = GLYPH[type];
   return (
     <span className="group/target inline-flex items-center gap-1 h-6 max-w-full min-w-0">
-      <Icon size={11} className="text-muted-foreground shrink-0" />
+      <Icon size={12} className="text-muted-foreground shrink-0" />
       <button
         type="button"
         disabled={!onOpen}
@@ -124,7 +124,7 @@ export function BoundTarget({
           onClick={onRemove}
           className="flex size-4 shrink-0 items-center justify-center rounded text-muted-foreground opacity-0 outline-none transition-opacity hover:text-foreground focus-visible:opacity-100 group-hover/target:opacity-100"
         >
-          <X size={11} />
+          <X size={12} />
         </button>
       )}
     </span>
@@ -211,7 +211,7 @@ export function IntentTargetPicker({
         onClick={() => choose(target)}
         className={`${MENU_ROW} ${at === cursor ? 'bg-[var(--surface-strong)]' : ''}`}
       >
-        <Icon size={13} className="text-muted-foreground shrink-0" />
+        <Icon size={14} className="text-muted-foreground shrink-0" />
         <span className="truncate min-w-0 flex-1">{target.label}</span>
         {target.hint && (
           <span className="text-[11px] text-muted-foreground shrink-0 tabular-nums">
@@ -254,12 +254,12 @@ export function IntentTargetPicker({
           onKeyDown={onKeyDown}
           placeholder={t('Search this Portfolio')}
           aria-label={t('Search this Portfolio')}
-          className="w-full h-9 px-2 bg-transparent border-none text-[13px] text-foreground placeholder:text-muted-foreground/60"
+          className="w-full h-9 px-2 bg-transparent border-none text-[13px] text-foreground placeholder:text-muted-foreground/70"
         />
         <div className={`${MENU_SEPARATOR} mx-0`} />
         <div ref={listRef} className="max-h-48 overflow-y-auto p-1">
           {ordered.length === 0 ? (
-            <p className="px-2 py-1.5 text-[12px] text-muted-foreground/60">
+            <p className="px-2 py-1.5 text-[12px] text-muted-foreground/70">
               {targets.length === 0 ? empty : t('Nothing matches.')}
             </p>
           ) : (

@@ -7,6 +7,7 @@ import { useEscapeLayer } from '@/Function/shared/keyboard';
 import { draftObjectFromBrief, type ObjectDraft, type ObjectDraftElement } from '@/hooks/objectDraft';
 import type { Brief } from '@/types/notes';
 import { useI18n } from '@/Function/i18n/I18nProvider';
+import { Checkbox } from '@/ui/checkbox';
 
 interface ObjectDraftDialogProps {
   brief: Brief;
@@ -189,15 +190,13 @@ export function ObjectDraftDialog({ brief, initialDraft, onDraftReady, onClose, 
                         key={i}
                         className="group flex items-start gap-2 py-1.5"
                       >
-                        <input
-                          type="checkbox"
+                        <Checkbox
                           checked={el.include}
                           onChange={() =>
                             setElements((prev) =>
                               prev.map((e, j) => (j === i ? { ...e, include: !e.include } : e))
                             )
-                          }
-                          className="mt-1 shrink-0 accent-foreground"
+                          } className="mt-1"
                         />
                         <div className="flex-1 min-w-0">
                           <div className="text-[13px] text-foreground/90 leading-[1.45] break-words">
@@ -209,7 +208,7 @@ export function ObjectDraftDialog({ brief, initialDraft, onDraftReady, onClose, 
                             </div>
                           )}
                           {el.priority && el.priority !== 'medium' && (
-                            <div className="text-[10px] text-muted-foreground/80 mt-0.5 tabular-nums">
+                            <div className="text-[11px] text-muted-foreground mt-0.5 tabular-nums">
                               {t('Priority: {priority}', { priority: t(PRIORITY_LABEL[el.priority] ?? el.priority) })}
                             </div>
                           )}

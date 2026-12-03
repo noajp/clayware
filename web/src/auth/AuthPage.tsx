@@ -70,13 +70,13 @@ export function AuthPage() {
                 <polyline points="20 6 9 17 4 12"/>
               </svg>
             </div>
-            <h2 className="text-lg font-semibold text-foreground mb-2">{t('Check your email')}</h2>
-            <p className="text-sm text-muted-foreground mb-6">
+            <h2 className="text-[18px] leading-7 font-semibold text-foreground mb-2">{t('Check your email')}</h2>
+            <p className="text-[13px] leading-5 text-muted-foreground mb-6">
               {t('We sent a confirmation link to {email}', { email })}
             </p>
             <button
               onClick={() => { setSignUpSuccess(false); setMode('signin'); }}
-              className="text-sm text-muted-foreground hover:text-foreground transition-colors"
+              className="text-[13px] leading-5 text-muted-foreground hover:text-foreground transition-colors"
             >
               {t('Back to sign in')}
             </button>
@@ -92,10 +92,10 @@ export function AuthPage() {
       <div className="w-full max-w-sm">
         {/* Card */}
         <div className="bg-card rounded-lg border border-border/40 shadow-[var(--shadow-island)] p-8">
-          <h1 className="text-lg font-semibold text-foreground mb-1">
+          <h1 className="text-[18px] leading-7 font-semibold text-foreground mb-1">
             {t(mode === 'signin' ? 'Welcome back' : 'Create an account')}
           </h1>
-          <p className="text-sm text-muted-foreground mb-6">
+          <p className="text-[13px] leading-5 text-muted-foreground mb-6">
             {t(mode === 'signin' ? 'Sign in to your Activity Space' : 'Get started with Clayware')}
           </p>
 
@@ -152,11 +152,11 @@ export function AuthPage() {
             </div>
 
             {resetSent && !error && (
-              <p role="status" className="text-sm text-muted-foreground">{t('Reset email sent. Check your inbox.')}</p>
+              <p role="status" className="text-[13px] leading-5 text-muted-foreground">{t('Reset email sent. Check your inbox.')}</p>
             )}
             {error && (
               <div id={ids.error} role="alert" className="rounded-md border border-[var(--status-danger)]/35 bg-[var(--status-danger-subtle)] px-3 py-2">
-                <p className="text-[12.5px] text-[var(--status-danger)]">{error}</p>
+                <p className="text-[13px] text-[var(--status-danger)]">{error}</p>
               </div>
             )}
 
@@ -176,12 +176,12 @@ export function AuthPage() {
           </form>
 
           <div className="mt-6 text-center">
-            <span className="text-sm text-muted-foreground">
+            <span className="text-[13px] leading-5 text-muted-foreground">
               {t(mode === 'signin' ? "Don't have an account? " : 'Already have an account? ')}
             </span>
             <button
               onClick={() => { setMode(mode === 'signin' ? 'signup' : 'signin'); setError(null); }}
-              className="text-sm font-medium text-foreground hover:underline"
+              className="text-[13px] leading-5 font-medium text-foreground hover:underline"
             >
               {t(mode === 'signin' ? 'Sign up' : 'Sign in')}
             </button>

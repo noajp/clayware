@@ -56,7 +56,7 @@ export function CopilotMessageView({ message, streaming, onRetry, onEdit, onDeci
       <div className="group flex flex-col items-end gap-1 animate-fade-in">
         {message.attachments?.length ? <AttachmentChips files={message.attachments} /> : null}
         {message.content && (
-          <div className="max-w-[82%] whitespace-pre-wrap break-words rounded-[16px] rounded-br-[4px] bg-[var(--surface-muted)] px-4 py-2.5 text-[13.5px] leading-[1.6] text-foreground">
+          <div className="max-w-[82%] whitespace-pre-wrap break-words rounded-[16px] rounded-br-[4px] bg-[var(--surface-muted)] px-4 py-2.5 text-[13px] leading-[1.6] text-foreground">
             {message.content}
           </div>
         )}
@@ -207,7 +207,7 @@ function ApprovalCard({ approval, onDecide, canRemember }: {
 function ActionButton({ label, onClick, children }: { label: string; onClick: () => void; children: React.ReactNode }) {
   return (
     <button type="button" onClick={onClick} title={label} aria-label={label}
-      className="flex h-6 w-6 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground">
+      className="flex h-6 w-6 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-[var(--surface-strong)] hover:text-foreground">
       {children}
     </button>
   );
@@ -268,13 +268,13 @@ export function AttachmentChips({ files, onRemove, align = 'end' }: { files: Cop
   return (
     <div className={`flex max-w-full flex-wrap gap-1 ${align === 'start' ? 'justify-start' : 'justify-end'}`}>
       {files.map((f, i) => (
-        <span key={`${f.name}-${i}`} className="inline-flex max-w-[220px] items-center gap-1.5 rounded-md border border-border/60 bg-muted/40 py-0.5 pl-1.5 pr-1 text-[11.5px] text-foreground animate-scale-in">
+        <span key={`${f.name}-${i}`} className="inline-flex max-w-[220px] items-center gap-1.5 rounded-md border border-border/60 bg-muted/40 py-0.5 pl-1.5 pr-1 text-[12px] text-foreground animate-scale-in">
           <FileText size={12} className="shrink-0 text-muted-foreground" />
           <span className="truncate" title={f.name}>{f.name}</span>
           {onRemove && (
             <button type="button" onClick={() => onRemove(i)} aria-label={t('Remove {name}', { name: f.name })}
               className="flex size-4 shrink-0 items-center justify-center rounded text-muted-foreground transition-colors hover:bg-[var(--surface-strong)] hover:text-foreground">
-              <X size={11} />
+              <X size={12} />
             </button>
           )}
         </span>

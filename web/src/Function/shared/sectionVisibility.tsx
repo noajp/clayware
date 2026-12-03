@@ -1,9 +1,9 @@
 'use client';
 
 import { useMemo, useSyncExternalStore } from 'react';
-import { Check } from '@/ui/icons';
 import type { ActionItem } from '@/Function/shared/ActionMenus';
-import { DropdownMenuItem, DropdownMenuSeparator } from '@/ui/dropdown-menu';
+import { DropdownMenuItem, DropdownMenuSeparator, MenuCheck } from '@/ui/dropdown-menu';
+import { MenuIcon } from '@/ui/icons/MenuIcon';
 
 // Which sections of a concept's page this person has hidden — a Vision's
 // Artifacts, a Portfolio's Objects… Hidden from a section's own
@@ -51,7 +51,8 @@ export function useSectionItems(page: string, sections: readonly { id: string; l
   return sections.map((s, i) => ({
     key: `section-${s.id}`,
     label: s.label,
-    icon: <span className="flex size-3.5 items-center justify-center">{!isHidden(s.id) && <Check size={14} />}</span>,
+    icon: isHidden(s.id) ? 'hide' : 'show',
+    checked: !isHidden(s.id),
     onSelect: () => toggle(s.id),
     separatorBefore: i === 0,
   }));
@@ -65,8 +66,10 @@ export function SectionMenuItems({ page, sections }: { page: string; sections: r
     <>
       <DropdownMenuSeparator />
       {sections.map((s) => (
-        <DropdownMenuItem key={s.id} onSelect={(e) => { e.preventDefault(); toggle(s.id); }} className="gap-2.5 py-1.5 text-[13px]">
-          <span className="flex size-[15px] items-center justify-center">{!isHidden(s.id) && <Check size={14} />}</span>{s.label}
+        <DropdownMenuItem key={s.id} onSelect={(e) => { e.preventDefault(); toggle(s.id); }}>
+          <MenuIcon name={isHidden(s.id) ? 'hide' : 'show'} />
+          <span className="flex-1 truncate">{s.label}</span>
+          {!isHidden(s.id) && <MenuCheck />}
         </DropdownMenuItem>
       ))}
     </>

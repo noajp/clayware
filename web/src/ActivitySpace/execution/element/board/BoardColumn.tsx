@@ -24,7 +24,7 @@ export function Chip({ children, className, style, title }: {
 }) {
   return (
     <span title={title} style={style}
-      className={cn('inline-flex h-5 min-w-0 shrink-0 items-center gap-1 rounded-[5px] border border-[var(--border-subtle)] bg-[var(--surface-muted)] px-1.5 text-[11px] leading-none tabular-nums text-[var(--text-secondary)]', className)}>
+      className={cn('inline-flex h-5 min-w-0 shrink-0 items-center gap-1 rounded-md border border-[var(--border-subtle)] bg-[var(--surface-muted)] px-1.5 text-[11px] leading-none tabular-nums text-[var(--text-secondary)]', className)}>
       {children}
     </span>
   );
@@ -64,7 +64,7 @@ export function CardMeta({ icon, children, title }: { icon?: React.ReactNode; ch
 export function CardDescription({ html }: { html: string | null | undefined }) {
   const text = useMemo(() => (html ? extractPlainText(html).replace(/\s+/g, ' ').trim() : ''), [html]);
   if (!text) return null;
-  return <p className="mt-1 line-clamp-2 text-[12.5px] leading-[18px] text-muted-foreground">{text}</p>;
+  return <p className="mt-1 line-clamp-2 text-[13px] leading-[18px] text-muted-foreground">{text}</p>;
 }
 
 /** The group's header: mark, name, and how many — the count as plain text. */
@@ -117,7 +117,7 @@ export function WaitingChip({ reason }: { reason: WaitingReason }) {
   return (
     <Chip className="mt-px border-transparent" title={reason.detail ?? undefined}
       style={{ color: tone, background: `color-mix(in srgb, ${tone} 14%, transparent)` }}>
-      <Hand size={11} className="shrink-0" />{reasonLabel(reason, t)}
+      <Hand size={12} className="shrink-0" />{reasonLabel(reason, t)}
     </Chip>
   );
 }

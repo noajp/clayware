@@ -90,7 +90,7 @@ export function WorkerAvatar({ worker, size = 20, className, title }: WorkerAvat
           <AiMark provider={provider} size={Math.round(size * 0.68)} />
         </AvatarFallback>
       ) : (
-        <AvatarFallback className="bg-muted text-foreground/70 text-[10px] font-semibold">
+        <AvatarFallback className="bg-muted text-foreground/70 font-semibold" style={{ fontSize: Math.max(10, Math.round(size * 0.42)) }}>
           {initial}
         </AvatarFallback>
       )}

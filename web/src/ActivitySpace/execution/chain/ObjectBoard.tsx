@@ -23,6 +23,7 @@ import { ExecutionChain, emptyChain } from './ExecutionChain';
 import { objectStatusOf } from './objectStatus';
 import { useModelKeyCheck } from '@/Function/team/useModelKeyCheck';
 import { ModelKeyRow } from '@/Function/team/ModelKeyRow';
+import { MenuIcon } from '@/ui/icons/MenuIcon';
 
 // A Board of Objects: each Object a card, in the Status column its
 // Elements put it in (objectStatusOf). A
@@ -129,7 +130,7 @@ function ObjectCard({ object: o, lead, workers, from, total, done, onOpen }: {
       <span className="flex min-w-0 items-center gap-2">
         <ItemIcon icon={o.icon ?? null} color={o.color ?? null} size={14} fallback={<ObjectIcon size={14} />} />
         <button type="button" onClick={(e) => { e.stopPropagation(); onOpen?.(o.id); }}
-          className="min-w-0 flex-1 truncate text-left text-[13.5px] font-medium leading-5 text-foreground">{o.name}</button>
+          className="min-w-0 flex-1 truncate text-left text-[13px] font-medium leading-5 text-foreground">{o.name}</button>
       </span>
       <CardDescription html={o.description} />
       {o.type && <span className="mt-2 flex min-w-0"><Chip className="max-w-full"><span className="truncate">{o.type}</span></Chip></span>}
@@ -147,9 +148,9 @@ function ObjectCard({ object: o, lead, workers, from, total, done, onOpen }: {
               )}
             </button>
           </DropdownMenuTrigger>
-          <DropdownMenuContent align="start" className="max-h-[260px] min-w-[200px] overflow-y-auto" onClick={stop}>
+          <DropdownMenuContent align="start" className="max-h-[260px] overflow-y-auto" onClick={stop}>
             {workers.map((w) => leadId !== w.id && keyMissing(w) ? <ModelKeyRow key={w.id} worker={w} /> : (
-              <DropdownMenuItem key={w.id} onSelect={() => { void save({ lead_id: w.id }); }} className="gap-2 text-[12px]">
+              <DropdownMenuItem key={w.id} onSelect={() => { void save({ lead_id: w.id }); }}>
                 <WorkerAvatar worker={w} size={16} />
                 <span className="flex-1 truncate">{w.name}</span>
                 {leadId === w.id && <MenuCheck />}
@@ -158,7 +159,7 @@ function ObjectCard({ object: o, lead, workers, from, total, done, onOpen }: {
             {leadId && (
               <>
                 <DropdownMenuSeparator />
-                <DropdownMenuItem onSelect={() => { void save({ lead_id: null }); }} className="text-[12px] text-muted-foreground">{t('Clear')}</DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => { void save({ lead_id: null }); }}><MenuIcon name="clear" />{t('Clear')}</DropdownMenuItem>
               </>
             )}
           </DropdownMenuContent>

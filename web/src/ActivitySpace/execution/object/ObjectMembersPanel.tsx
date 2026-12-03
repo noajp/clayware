@@ -77,7 +77,7 @@ export function ObjectMembersPanel({ object }: { object: ManagedObject }) {
         {query.error && <p role="alert" className="mb-3 text-[12px] text-[var(--status-danger)]">{t('Could not load. Reload the page to try again.')}</p>}
 
         {query.isPending ? (
-          <div className="py-8 text-center text-xs text-muted-foreground">{t('Loading…')}</div>
+          <div className="py-8 text-center text-[12px] leading-4 text-muted-foreground">{t('Loading…')}</div>
         ) : (
           <div>
             {people.length === 0 && (

@@ -101,7 +101,7 @@ export function IntentPanel({ change, onCheck, checking, checkError, onOpenFile 
               {check.at && <span className="text-[11px] text-muted-foreground">{formatAge(check.at, true)}</span>}
               {stale && (
                 <span className="inline-flex items-center gap-1 text-[11px] text-[var(--status-warning)]">
-                  <AlertTriangle size={11} />{t('New commits since this check')}
+                  <AlertTriangle size={12} />{t('New commits since this check')}
                 </span>
               )}
             </div>
@@ -224,10 +224,10 @@ function TeamVerdicts({ change }: { change: CodeChange }) {
               <div className="flex items-center gap-2">
                 <span className="font-medium text-foreground">{r.reviewer_name ?? t('Unknown')}</span>
                 <span className="text-[11px] text-muted-foreground">{formatAge(r.created_at, true)}</span>
-                {r.github_review_id != null && <span className="text-muted-foreground" title={t('Posted to GitHub')}><Github size={11} /></span>}
+                {r.github_review_id != null && <span className="text-muted-foreground" title={t('Posted to GitHub')}><Github size={12} /></span>}
                 {r.github_error && (
                   <span className="inline-flex items-center gap-1 text-[11px] text-[var(--status-warning)]" title={r.github_error}>
-                    <AlertTriangle size={11} />{t('Not on GitHub')}
+                    <AlertTriangle size={12} />{t('Not on GitHub')}
                     {r.reviewer_id === user?.id && (
                       <button type="button" onClick={() => retry.mutate({ reviewId: r.id })} disabled={retry.isPending}
                         className="inline-flex items-center gap-0.5 text-[var(--accent-hover)] hover:underline">

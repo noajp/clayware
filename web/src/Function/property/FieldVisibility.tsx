@@ -20,7 +20,7 @@ export function FieldVisibility({ columns, isVisible, onToggle, onEdit }: {
   const labelOf = (c: DataColumn) => fieldDisplayLabel(t, c);
   const matching = columns.filter((c) => labelOf(c).toLocaleLowerCase().includes(search.toLocaleLowerCase()));
   return <ButtonAppearanceProvider appearance="navigation"><div className="space-y-2">
-    <input aria-label={t('Find fields')} placeholder={t('Find fields…')} value={search} onChange={(e) => setSearch(e.target.value)} className="w-full h-8 bg-transparent px-2 text-sm focus:bg-muted rounded-md" />
+    <input aria-label={t('Find fields')} placeholder={t('Find fields…')} value={search} onChange={(e) => setSearch(e.target.value)} className="w-full h-8 bg-transparent px-2 text-[13px] leading-5 focus:bg-muted rounded-md" />
     {(['builtin', 'custom'] as const).map((kind) => {
       const fields = matching.filter((c) => c.kind === kind);
       if (!fields.length) return null;
@@ -36,6 +36,6 @@ export function FieldVisibility({ columns, isVisible, onToggle, onEdit }: {
         </div>)}
       </div>;
     })}
-    {!matching.length && <p className="px-2 py-3 text-sm text-muted-foreground">{t('No fields found')}</p>}
+    {!matching.length && <p className="px-2 py-3 text-[13px] leading-5 text-muted-foreground">{t('No fields found')}</p>}
   </div></ButtonAppearanceProvider>;
 }

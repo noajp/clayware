@@ -75,7 +75,7 @@ export function SpaceSwitcher() {
     }
   };
 
-  const menuItem = 'w-full flex items-center gap-2.5 px-2 py-1.5 rounded-[5px] text-[13px] text-left transition-colors';
+  const menuItem = 'w-full flex items-center gap-2.5 px-2 py-1.5 rounded-md text-[13px] text-left transition-colors';
 
   return (
     <Popover open={open} onOpenChange={(o) => { setOpen(o); if (!o) reset(); }}>
@@ -83,13 +83,13 @@ export function SpaceSwitcher() {
         <button
           type="button"
           aria-label={t('Switch Space')}
-          className="group/space flex h-9 w-full items-center gap-2 rounded-[6px] border border-[var(--border-subtle)] bg-[var(--surface-well)] px-2 text-left transition-colors hover:border-[var(--border-default)]"
+          className="group/space flex h-9 w-full items-center gap-2 rounded-md border border-[var(--border-subtle)] bg-[var(--surface-well)] px-2 text-left transition-colors hover:border-[var(--border-default)]"
         >
           <SpaceMark space={active} size={20} />
           <span className="min-w-0 flex-1 truncate text-[13px] font-medium text-foreground">
             {active?.name ?? t('Space')}
           </span>
-          <ChevronsUpDown size={13} className="shrink-0 text-muted-foreground/70 transition-colors group-hover/space:text-foreground" />
+          <ChevronsUpDown size={14} className="shrink-0 text-muted-foreground/70 transition-colors group-hover/space:text-foreground" />
         </button>
       </PopoverTrigger>
       <PopoverContent align="start" aria-label={t('Switch Space')} className="w-[var(--radix-popover-trigger-width)] min-w-56 p-1">

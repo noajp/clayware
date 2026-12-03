@@ -217,7 +217,7 @@ export function ActivitySpaceSettings() {
   ) : logoValue ? (
     <img src={logoValue} alt="" className="block w-10 h-10 rounded-lg object-cover" />
   ) : (
-    <span className="w-10 h-10 rounded-lg bg-primary/15 text-primary text-[16px] font-bold flex items-center justify-center">
+    <span className="w-10 h-10 rounded-lg bg-primary/15 text-primary text-[15px] font-bold flex items-center justify-center">
       {initial}
     </span>
   );
@@ -239,7 +239,7 @@ export function ActivitySpaceSettings() {
                   onClick={() => fileRef.current?.click()}
                   className="flex items-center gap-1.5 px-2 py-1 text-[12px] text-muted-foreground hover:text-foreground hover:bg-muted/40 rounded-md transition-colors"
                 >
-                  <ImageIcon size={13} /> {t('Upload image')}
+                  <ImageIcon size={14} /> {t('Upload image')}
                 </button>
                 <button
                   type="button"
@@ -261,7 +261,7 @@ export function ActivitySpaceSettings() {
                       key={e}
                       type="button"
                       onClick={() => handleEmojiSelect(e)}
-                      className="w-7 h-7 flex items-center justify-center rounded hover:bg-muted/40 text-[16px] transition-colors"
+                      className="w-7 h-7 flex items-center justify-center rounded-md hover:bg-[var(--surface-strong)] text-[15px] transition-colors"
                     >
                       {e}
                     </button>
@@ -301,8 +301,8 @@ export function ActivitySpaceSettings() {
             </p>
           </div>
           {isOwner && (
-            <Button variant="ghost" onClick={() => setShowInvite(true)}>
-              <UserPlus size={12} />
+            <Button variant="secondary" onClick={() => setShowInvite(true)}>
+              <UserPlus size={14} />
               {t('Invite to Space')}
             </Button>
           )}
@@ -337,7 +337,7 @@ export function ActivitySpaceSettings() {
                       title={t('Remove from Space')}
                       aria-label={t('Remove from Space')}
                     >
-                      <Trash2 size={13} />
+                      <Trash2 size={14} />
                     </button>
                   )}
                 </div>

@@ -78,7 +78,7 @@ function BarButton({
           onClick={onClick}
           disabled={disabled}
           aria-label={label}
-          className={`flex items-center justify-center size-7 rounded-[6px] transition-colors disabled:opacity-40 ${
+          className={`flex items-center justify-center size-7 rounded-md transition-colors disabled:opacity-40 ${
             danger
               ? 'text-[var(--status-danger)] hover:text-[var(--status-danger)] hover:bg-[var(--status-danger)]/10'
               : active
@@ -203,20 +203,19 @@ export function BulkActionBar({
                       type="button"
                       disabled={busy}
                       aria-label={t('Set status')}
-                      className="flex items-center justify-center size-7 rounded-[6px] text-foreground/80 hover:text-foreground hover:bg-[var(--surface-strong)] transition-colors disabled:opacity-40"
+                      className="flex items-center justify-center size-7 rounded-md text-foreground/80 hover:text-foreground hover:bg-[var(--surface-strong)] transition-colors disabled:opacity-40"
                     >
-                      <CircleDashed size={15} />
+                      <CircleDashed size={16} />
                     </button>
                   </DropdownMenuTrigger>
                 </TooltipTrigger>
                 <TooltipContent sideOffset={6}>{t('Set status')}</TooltipContent>
               </Tooltip>
-              <DropdownMenuContent align="start" side="top" sideOffset={8} className="min-w-[180px]">
+              <DropdownMenuContent align="start" side="top" sideOffset={8}>
                 {STATUS_OPTIONS.map((o) => (
                   <DropdownMenuItem
                     key={o.value}
                     onSelect={() => onSetStatus(o.value)}
-                    className="gap-2 text-[13px]"
                   >
                     <ElementProgressMark status={o.value} size={14} />
                     <span>{t(o.label)}</span>
@@ -235,7 +234,7 @@ export function BulkActionBar({
                       type="button"
                       disabled={busy}
                       aria-label={t('Set priority')}
-                      className="flex items-center justify-center size-7 rounded-[6px] text-foreground/80 hover:text-foreground hover:bg-[var(--surface-strong)] transition-colors disabled:opacity-40"
+                      className="flex items-center justify-center size-7 rounded-md text-foreground/80 hover:text-foreground hover:bg-[var(--surface-strong)] transition-colors disabled:opacity-40"
                     >
                       <PriorityMark priority="high" />
                     </button>
@@ -243,18 +242,17 @@ export function BulkActionBar({
                 </TooltipTrigger>
                 <TooltipContent sideOffset={6}>{t('Set priority')}</TooltipContent>
               </Tooltip>
-              <DropdownMenuContent align="start" side="top" sideOffset={8} className="min-w-[160px]">
+              <DropdownMenuContent align="start" side="top" sideOffset={8}>
                 {PRIORITY_OPTIONS.map((o) => (
                   <DropdownMenuItem
                     key={o.value}
                     onSelect={() => onSetPriority(o.value)}
-                    className="gap-2 text-[13px]"
                   >
                     <span className="flex w-5 items-center justify-center"><PriorityMark priority={o.value} /></span>
                     <span>{t(o.label)}</span>
                   </DropdownMenuItem>
                 ))}
-                <DropdownMenuItem onSelect={() => onSetPriority(null)} className="gap-2 text-[13px]">
+                <DropdownMenuItem onSelect={() => onSetPriority(null)}>
                   <span className="flex w-5 items-center justify-center"><PriorityMark priority={null} /></span>
                   <span className="text-muted-foreground">{t('No priority')}</span>
                 </DropdownMenuItem>
@@ -271,9 +269,9 @@ export function BulkActionBar({
                       type="button"
                       disabled={busy}
                       aria-label={t('Set due date')}
-                      className="flex items-center justify-center size-7 rounded-[6px] text-foreground/80 hover:text-foreground hover:bg-[var(--surface-strong)] transition-colors disabled:opacity-40"
+                      className="flex items-center justify-center size-7 rounded-md text-foreground/80 hover:text-foreground hover:bg-[var(--surface-strong)] transition-colors disabled:opacity-40"
                     >
-                      <CalendarIcon size={15} />
+                      <CalendarIcon size={16} />
                     </button>
                   </PopoverTrigger>
                 </TooltipTrigger>
@@ -306,15 +304,15 @@ export function BulkActionBar({
                       type="button"
                       disabled={busy}
                       aria-label={t('Set assignee')}
-                      className="flex items-center justify-center size-7 rounded-[6px] text-foreground/80 hover:text-foreground hover:bg-[var(--surface-strong)] transition-colors disabled:opacity-40"
+                      className="flex items-center justify-center size-7 rounded-md text-foreground/80 hover:text-foreground hover:bg-[var(--surface-strong)] transition-colors disabled:opacity-40"
                     >
-                      <UserRound size={15} />
+                      <UserRound size={16} />
                     </button>
                   </DropdownMenuTrigger>
                 </TooltipTrigger>
                 <TooltipContent sideOffset={6}>{t('Set assignee')}</TooltipContent>
               </Tooltip>
-              <DropdownMenuContent align="start" side="top" sideOffset={8} className="w-[240px]">
+              <DropdownMenuContent align="start" side="top" sideOffset={8}>
                 <input
                   autoFocus
                   aria-label={t('Find a person')}
@@ -346,7 +344,6 @@ export function BulkActionBar({
                             setNoticeState({ text: e instanceof Error ? e.message : t('Could not set the assignee.'), count });
                           }
                         })()}
-                        className="gap-2 text-[13px]"
                       >
                         <span className="min-w-0 flex-1 truncate">{o.name}</span>
                         {o.hint && <span className="text-[11px] text-muted-foreground">{o.hint}</span>}
@@ -360,7 +357,7 @@ export function BulkActionBar({
           <span className="w-px h-5 bg-border/60 mx-0.5" />
 
           <BarButton
-            icon={<Copy size={15} />}
+            icon={<Copy size={16} />}
             label={t('Duplicate')}
             onClick={wrap(onDuplicate)}
             disabled={busy}
@@ -368,7 +365,7 @@ export function BulkActionBar({
 
           {onMove && (
             <BarButton
-              icon={<CornerUpRight size={15} />}
+              icon={<CornerUpRight size={16} />}
               label={t('Move to another Object')}
               onClick={() => setOverlay(picker === 'move' ? null : { kind: 'picker', mode: 'move' })}
               disabled={busy}
@@ -378,7 +375,7 @@ export function BulkActionBar({
 
           {onAddToObject && (
             <BarButton
-              icon={<Link2 size={15} />}
+              icon={<Link2 size={16} />}
               label={t('Add to another Object (multi-home)')}
               onClick={() => setOverlay(picker === 'add' ? null : { kind: 'picker', mode: 'add' })}
               disabled={busy}
@@ -389,7 +386,7 @@ export function BulkActionBar({
           <span className="w-px h-4 bg-border/60 mx-1" />
 
           <BarButton
-            icon={<Trash2 size={15} />}
+            icon={<Trash2 size={16} />}
             label={t('Delete')}
             onClick={() => setOverlay(confirmDelete ? null : { kind: 'confirmDelete' })}
             disabled={busy}
@@ -401,7 +398,7 @@ export function BulkActionBar({
 
           {/* Borderless ✕ at the far right — same "deselect all" intent as Esc. */}
           <BarButton
-            icon={<X size={15} />}
+            icon={<X size={16} />}
             label={t('Clear selection (Esc)')}
             onClick={onClear}
           />
@@ -413,7 +410,7 @@ export function BulkActionBar({
             ref={popoverRef}
             className="absolute left-1/2 -translate-x-1/2 bottom-full mb-2 w-[280px] max-h-[320px] overflow-y-auto rounded-lg bg-popover shadow-2xl ring-1 ring-border/40 py-1"
           >
-            <div className="px-3 py-1.5 text-[10px] font-medium text-muted-foreground">
+            <div className="px-3 py-1.5 text-[11px] font-medium text-muted-foreground">
               {picker === 'move' ? t('Move to Object') : t('Add to Object (multi-home)')}
             </div>
             {visibleObjects.length === 0 ? (

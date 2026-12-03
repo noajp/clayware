@@ -109,14 +109,14 @@ export function NotePicker({
     >
       {/* Search input */}
       <div className="flex items-center gap-2 px-3 py-2 border-b border-border/60">
-        <Search size={13} className="text-muted-foreground shrink-0" />
+        <Search size={14} className="text-muted-foreground shrink-0" />
         <input
           ref={inputRef}
           type="text"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           placeholder={t('Search or name a new note…')}
-          className="flex-1 text-[12px] bg-transparent border-none outline-none placeholder:text-muted-foreground/60"
+          className="flex-1 text-[12px] bg-transparent border-none outline-none placeholder:text-muted-foreground/70"
         />
         {query && (
           <button
@@ -137,7 +137,7 @@ export function NotePicker({
         disabled={creating}
         className="w-full flex items-center gap-2 px-3 py-2 text-[12px] text-foreground hover:bg-[var(--surface-strong)] disabled:opacity-50 transition-colors border-b border-border/40"
       >
-        <Plus size={13} className="text-muted-foreground" />
+        <Plus size={14} className="text-muted-foreground" />
         <span className="font-medium">
           {query.trim() ? t('New note: "{name}"', { name: query.trim() }) : t('New note')}
         </span>
@@ -161,7 +161,7 @@ export function NotePicker({
               onClick={() => onPick(note.id, { isNew: false, name: note.name })}
               className="w-full flex items-center gap-2 px-3 py-1.5 text-[12px] text-foreground hover:bg-[var(--surface-strong)] transition-colors text-left"
             >
-              <FileText size={13} className="text-muted-foreground shrink-0" />
+              <FileText size={14} className="text-muted-foreground shrink-0" />
               <span className="truncate flex-1 min-w-0">{note.name || t('Untitled')}</span>
             </button>
           ))}

@@ -6,7 +6,7 @@ import React, { useState, useMemo, useRef, useEffect, useCallback, type ReactNod
 import type { ElementWithDetails } from '@/hooks/useSupabase';
 import type { ClaywareObjectWithChildren, Phase, ObjectMilestone } from '@/types/database';
 import { updateElement } from '@/hooks/useSupabase';
-import { CalendarDays, ChevronDown, Flag, Plus, X, ZoomIn, ZoomOut } from '@/ui/icons';
+import { CalendarDays, ChevronDown, Flag, Plus, ZoomIn, ZoomOut } from '@/ui/icons';
 import { Button } from '@/ui/button';
 import { Input } from '@/ui/input';
 import { Popover, PopoverContent, PopoverTrigger } from '@/ui/popover';
@@ -26,6 +26,7 @@ import { DEPENDENCY_KINDS, asDependencyKind, endsOfKind, kindOfEnds, type BarEnd
 import { addElementDependency, removeElementDependency, setElementDependencyKind } from '@/hooks/elementDependencyData';
 import { outlook, warmthGradient, warnsAboutTime } from '@/Function/shared/pace';
 import { useI18n } from '@/Function/i18n/I18nProvider';
+import { MenuIcon } from '@/ui/icons/MenuIcon';
 
 /** Pre-grouped band (e.g. a list's per-Object
  *  sections). When provided it wins over the legacy `object`-tree grouping. */
@@ -657,24 +658,24 @@ export function GanttView({
 
   // Out, the scale, in, and back to today — one quiet group.
   const scaleControl = (
-    <div className="flex h-7 items-center rounded-md bg-muted/50 p-0.5">
+    <div className="flex h-7 items-center gap-0.5">
       <button type="button" onClick={() => zoomBy(1 / ZOOM_STEP)} disabled={zoomScale <= ZOOM_MIN + 1e-6}
         title={t('Zoom out')} aria-label={t('Zoom out')}
-        className="inline-flex size-6 items-center justify-center rounded text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:pointer-events-none disabled:opacity-40">
+        className="inline-flex size-6 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-[var(--surface-strong)] hover:text-foreground disabled:pointer-events-none disabled:opacity-40">
         <ZoomOut size={14} />
       </button>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <button type="button" title={t('Scale')}
-            className="inline-flex h-6 min-w-[72px] items-center justify-center gap-1 rounded px-2 text-[12px] font-medium text-foreground transition-colors hover:bg-muted">
+            className="inline-flex h-6 min-w-[72px] items-center justify-center gap-1 rounded-full px-2.5 text-[12px] font-medium text-foreground transition-colors hover:bg-[var(--surface-strong)]">
             {t(ZOOM_LABEL[zoom])}
             {Math.abs(zoomScale - 1) > 1e-6 && <span className="tabular-nums text-muted-foreground">{Math.round(zoomScale * 100)}%</span>}
             <ChevronDown size={12} className="text-muted-foreground" />
           </button>
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="min-w-[160px]">
+        <DropdownMenuContent align="end">
           {(['day', 'week', 'month', 'quarter'] as ZoomLevel[]).map((z) => (
-            <DropdownMenuItem key={z} className="gap-2 text-[13px]" onSelect={() => { setZoom(z); setZoomScale(1); }}>
+            <DropdownMenuItem key={z} onSelect={() => { setZoom(z); setZoomScale(1); }}>
               <span className="flex-1">{t(ZOOM_LABEL[z])}</span>
               {zoom === z && <MenuCheck />}
             </DropdownMenuItem>
@@ -682,20 +683,20 @@ export function GanttView({
           {Math.abs(zoomScale - 1) > 1e-6 && (
             <>
               <DropdownMenuSeparator />
-              <DropdownMenuItem className="text-[13px]" onSelect={() => setZoomScale(1)}>{t('Reset zoom')}</DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => setZoomScale(1)}><MenuIcon name="reset" />{t('Reset zoom')}</DropdownMenuItem>
             </>
           )}
         </DropdownMenuContent>
       </DropdownMenu>
       <button type="button" onClick={() => zoomBy(ZOOM_STEP)} disabled={zoomScale >= ZOOM_MAX - 1e-6}
         title={t('Zoom in')} aria-label={t('Zoom in')}
-        className="inline-flex size-6 items-center justify-center rounded text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:pointer-events-none disabled:opacity-40">
+        className="inline-flex size-6 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-[var(--surface-strong)] hover:text-foreground disabled:pointer-events-none disabled:opacity-40">
         <ZoomIn size={14} />
       </button>
       <span aria-hidden className="mx-0.5 h-4 w-px bg-border" />
       <button type="button" onClick={() => scrollToToday(true)} title={t('Today')}
-        className="inline-flex h-6 items-center gap-1.5 rounded px-2 text-[12px] font-medium text-foreground transition-colors hover:bg-muted">
-        <CalendarDays size={13} className="text-muted-foreground" />
+        className="inline-flex h-6 items-center gap-1.5 rounded-full px-2.5 text-[12px] font-medium text-foreground transition-colors hover:bg-[var(--surface-strong)]">
+        <CalendarDays size={14} className="text-muted-foreground" />
         {t('Today')}
       </button>
       {onAddMilestone && (
@@ -710,7 +711,7 @@ export function GanttView({
           }}>
             <PopoverTrigger asChild>
               <button type="button" title={t('Add milestone')}
-                className="inline-flex h-6 items-center gap-1 rounded px-2 text-[12px] font-medium text-foreground transition-colors hover:bg-muted">
+                className="inline-flex h-6 items-center gap-1 rounded-md px-2 text-[12px] font-medium text-foreground transition-colors hover:bg-[var(--surface-strong)]">
                 <Flag size={12} className="text-muted-foreground" />
                 <span>{t('Milestone')}</span>
               </button>
@@ -737,7 +738,7 @@ export function GanttView({
                   onChange={(e) => setMilestoneLabel(e.target.value)}
                   placeholder={t('Milestone name')}
                   aria-label={t('Milestone name')}
-                  className="h-8 text-[12.5px]"
+                  className="h-8 text-[13px]"
                   autoFocus
                 />
                 <DateField
@@ -770,7 +771,7 @@ export function GanttView({
           one (the same row as the tabs); otherwise in a strip of its own. */}
       {controlSlot ? createPortal(scaleControl, controlSlot) : (
         <div className="sticky top-0 z-30 flex items-center gap-3 border-b border-border bg-card px-4 py-2">
-          {object?.name && <span className="min-w-0 truncate text-xs text-muted-foreground">{object.name}</span>}
+          {object?.name && <span className="min-w-0 truncate text-[12px] leading-4 text-muted-foreground">{object.name}</span>}
           <div className="ml-auto">{scaleControl}</div>
         </div>
       )}
@@ -807,7 +808,7 @@ export function GanttView({
                   {name && (
                     <button
                       onClick={() => toggleSection(key)}
-                      className="w-full flex items-center gap-1.5 px-2.5 h-8 text-left bg-foreground/[0.025] hover:bg-foreground/[0.05] transition-colors group"
+                      className="w-full flex items-center gap-1.5 px-2.5 h-8 text-left bg-foreground/[0.025] hover:bg-muted/40 transition-colors group"
                       title={isCollapsed ? t('Expand') : t('Collapse')}
                     >
                       <span className="w-3.5 h-3.5 flex items-center justify-center text-muted-foreground shrink-0">
@@ -834,7 +835,7 @@ export function GanttView({
                           if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); activateElement(element); }
                         }}
                         className={`flex items-center gap-2 px-3 cursor-pointer transition-colors outline-none focus-visible:bg-muted/30 ${
-                          selectedElement === element.id ? 'bg-primary/10' : 'hover:bg-muted/30'
+                          selectedElement === element.id ? 'bg-primary/10' : 'hover:bg-muted/40'
                         }`}
                         style={{ height: ROW_H }}
                       >
@@ -845,7 +846,7 @@ export function GanttView({
                             <ElementProgressMark status={element.status} progress={getElementProgress(element)} size={14} />
                           </span>
                         )}
-                        <span className={`${objectRows ? 'text-[13px] font-medium' : 'text-xs'} truncate flex-1 ${isDone ? 'text-muted-foreground' : 'text-foreground'}`}>
+                        <span className={`${objectRows ? 'text-[13px] font-medium' : 'text-[12px] leading-4'} truncate flex-1 ${isDone ? 'text-muted-foreground' : 'text-foreground'}`}>
                           {element.title}
                         </span>
                         <span className="text-[10px] text-muted-foreground/70 tabular-nums shrink-0">
@@ -1099,7 +1100,7 @@ export function GanttView({
                       return (
                         <div key={element.id} className="pointer-events-none absolute" style={{ left: 0, width: timelineWidth, top: top + OBJECT_TITLE_TOP }}>
                           <span className="sticky left-3 inline-flex max-w-[320px] items-center gap-1.5 text-[13px] font-medium text-muted-foreground">
-                            <span className="flex shrink-0"><ItemIcon icon={element.icon ?? null} color={element.color ?? null} size={13} fallback={<ObjectIcon size={13} />} /></span>
+                            <span className="flex shrink-0"><ItemIcon icon={element.icon ?? null} color={element.color ?? null} size={14} fallback={<ObjectIcon size={14} />} /></span>
                             <span className="truncate">{element.title}</span>
                             <span className="shrink-0 text-[11px] font-normal text-muted-foreground/70">{t('No dates')}</span>
                           </span>
@@ -1185,12 +1186,12 @@ export function GanttView({
                       // name sticks to the pane's left edge inside it.
                       <div className="pointer-events-none absolute" style={{ left: barPos.left, width: Math.max(barWidth, 280), top: top + OBJECT_TITLE_TOP }}>
                         <span className="sticky left-3 inline-flex max-w-full items-center gap-1.5 text-[13px] font-semibold text-foreground">
-                          <span className="flex shrink-0 text-muted-foreground"><ItemIcon icon={element.icon ?? null} color={element.color ?? null} size={13} fallback={<ObjectIcon size={13} />} /></span>
+                          <span className="flex shrink-0 text-muted-foreground"><ItemIcon icon={element.icon ?? null} color={element.color ?? null} size={14} fallback={<ObjectIcon size={14} />} /></span>
                           <span className="truncate">{element.title}</span>
                           {assignedWorkers.length > 0 && <WorkerAvatarStack workers={assignedWorkers} max={2} size={16} itemClassName="border-card" />}
                           {pct > 0 && (
                             <span
-                              className="inline-flex h-[18px] shrink-0 items-center rounded-[5px] px-1.5 text-[10.5px] font-semibold tabular-nums"
+                              className="inline-flex h-[18px] shrink-0 items-center rounded-md px-1.5 text-[10.5px] font-semibold tabular-nums"
                               style={{
                                 color: isDone ? 'var(--status-success)' : barColor,
                                 backgroundColor: `color-mix(in oklab, ${isDone ? 'var(--status-success)' : barColor} 15%, transparent)`,
@@ -1248,7 +1249,7 @@ export function GanttView({
                             >
                               <span className="size-1 rounded-full" style={{ backgroundColor: tone }} />
                             </span>
-                            <span className="mt-2 inline-flex max-w-[140px] items-center gap-1 whitespace-nowrap rounded-[5px] border border-[var(--border-default)] bg-card px-1.5 py-0.5 text-[10.5px] font-medium leading-none text-foreground shadow-[var(--shadow-card)]">
+                            <span className="mt-2 inline-flex max-w-[140px] items-center gap-1 whitespace-nowrap rounded-md border border-[var(--border-default)] bg-card px-1.5 py-0.5 text-[10.5px] font-medium leading-none text-foreground shadow-[var(--shadow-card)]">
                               <span className="truncate">{m.label || t('Milestone')}</span>
                               <span className="shrink-0 tabular-nums text-muted-foreground">{shortDate}</span>
                             </span>
@@ -1443,7 +1444,7 @@ export function GanttView({
                         <span className="h-px w-1.5" style={{ backgroundColor: g.stroke }} />
                       </button>
                     </DropdownMenuTrigger>
-                    <DropdownMenuContent align="start" className="min-w-[240px]">
+                    <DropdownMenuContent align="start" className="w-72">
                       <div className="flex items-center gap-2 px-2 py-1.5 text-[13px] text-foreground">
                         <ItemIcon icon={source?.icon ?? null} color={source?.color ?? null} size={14} fallback={<ObjectIcon size={14} />} />
                         <span className="min-w-0 truncate">{source?.title}</span>
@@ -1456,7 +1457,7 @@ export function GanttView({
                       {link.conflict && <div className="px-2 py-1 text-[12px] text-[var(--status-danger)]">{t('Dates overlap')}</div>}
                       <DropdownMenuSeparator />
                       {DEPENDENCY_KINDS.map((kind) => (
-                        <DropdownMenuItem key={kind} className="gap-2 text-[13px]" disabled={!onLinkKindChange}
+                        <DropdownMenuItem key={kind} disabled={!onLinkKindChange}
                           onSelect={() => { if ((link.kind ?? 'fs') !== kind) onLinkKindChange?.(link, kind); }}>
                           <span className="w-6 shrink-0 font-mono text-[11px] text-muted-foreground">{kind.toUpperCase()}</span>
                           <span className="flex-1">{t(DEPENDENCY_KIND_LABEL[kind])}</span>
@@ -1466,8 +1467,9 @@ export function GanttView({
                       {onLinkRemove && (
                         <>
                           <DropdownMenuSeparator />
-                          <DropdownMenuItem className="gap-2 text-[13px]" onSelect={() => onLinkRemove(link)}>
-                            <X size={14} />{t('Remove dependency')}
+                          <DropdownMenuItem onSelect={() => onLinkRemove(link)}>
+                            <MenuIcon name="unlink" />
+                            {t('Remove dependency')}
                           </DropdownMenuItem>
                         </>
                       )}
@@ -1486,7 +1488,7 @@ export function GanttView({
           className="fixed z-50 pointer-events-none px-3 py-2 rounded-lg shadow-lg border border-border bg-popover text-popover-foreground"
           style={{ left: tooltip.x + 12, top: tooltip.y - 10, maxWidth: 260 }}
         >
-          <div className="text-xs font-semibold truncate mb-1">{tooltip.element.title}</div>
+          <div className="text-[12px] leading-4 font-semibold truncate mb-1">{tooltip.element.title}</div>
           <div className="flex items-center gap-2 text-[11px] text-muted-foreground">
             <span
               className="inline-block w-2 h-2 rounded-full"

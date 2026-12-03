@@ -246,7 +246,7 @@ export function RecordTable({ type, views, intakes, selectedId, onSelect, empty,
             const selected = v.id === selectedId;
             return (
               <tr key={v.id} aria-selected={selected}
-                className={`h-9 cursor-pointer border-b border-[var(--border-subtle)] transition-colors ${selected ? 'bg-[var(--accent-default)]/15 dark:bg-[var(--accent-default)]/20' : 'hover:bg-foreground/[0.06]'}`}
+                className={`h-9 cursor-pointer border-b border-[var(--border-subtle)] transition-colors ${selected ? 'bg-[var(--accent-default)]/15 dark:bg-[var(--accent-default)]/20' : 'hover:bg-muted/40'}`}
                 onClick={() => onSelect(v.id)}>
                 <td className="pl-1"><StageMark stage={v.stage} /></td>
                 <td className="truncate pr-3">
@@ -300,11 +300,11 @@ export function RecordPanel({ view, rows, def, busy, onConfirm, onCancel, onClos
   const history = historyOf(rows, view.id);
 
   return (
-    <section aria-label={t('Record')} className={bare ? 'text-[13px]' : 'rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-raised)] p-4 text-[13px]'}>
+    <section aria-label={t('Record')} className={bare ? 'text-[13px]' : 'rounded-lg border border-[var(--border-default)] bg-[var(--surface-raised)] p-4 text-[13px]'}>
       <div className="flex items-start gap-2">
         <span className="mt-0.5 shrink-0"><StageMark stage={view.stage} /></span>
         <div className="min-w-0 flex-1">
-          <h2 className="truncate text-[14px] font-semibold text-foreground">{recordTitle(type, view, t)}</h2>
+          <h2 className="truncate text-[13px] font-semibold text-foreground">{recordTitle(type, view, t)}</h2>
           <p className="break-words text-[12px] text-muted-foreground">{t(STAGE_WORD[view.stage])} · {originLine(view, def.intakes, t)}</p>
         </div>
         {onClose && <Button type="button" variant="ghost" size="icon-sm" className="shrink-0" aria-label={t('Close')} onClick={onClose}><X size={14} /></Button>}
@@ -329,7 +329,7 @@ export function RecordPanel({ view, rows, def, busy, onConfirm, onCancel, onClos
         <p className="mt-2 text-muted-foreground">{t('Read from “{file}”', { file: view.evidence.file.name })}</p>
       )}
       {(view.evidence?.unsure ?? []).length > 0 && (
-        <div className="mt-2 rounded-[var(--radius-sm)] border border-[var(--border-default)] px-2.5 py-2">
+        <div className="mt-2 rounded-md border border-[var(--border-default)] px-2.5 py-2">
           <p className="font-medium text-foreground">{t('Check these against the file')}</p>
           <ul className="mt-1 list-disc pl-4 text-muted-foreground">
             {view.evidence!.unsure!.map((u) => {

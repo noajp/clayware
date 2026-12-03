@@ -125,7 +125,7 @@ export function FunctionPage({ fn, onUpdate, onRemove }: {
         />
       }>
       {(gaps.length > 0 || failure) && (
-        <div role="alert" className="rounded-[var(--radius-sm)] border border-[var(--border-default)] px-3 py-2 text-[13px] text-[var(--status-danger)]">
+        <div role="alert" className="rounded-md border border-[var(--border-default)] px-3 py-2 text-[13px] text-[var(--status-danger)]">
           {failure ?? (
             <>
               <p className="font-medium">{t('Not published yet. It still needs:')}</p>

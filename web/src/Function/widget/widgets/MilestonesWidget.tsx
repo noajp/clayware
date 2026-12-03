@@ -7,7 +7,7 @@ import { milestoneProgress } from '@/Function/shared/milestoneProgress';
 import type { ElementWithDetails } from '@/hooks/useSupabase';
 import { Button } from '@/ui/button';
 import { Input } from '@/ui/input';
-import { DropdownMenu, DropdownMenuItem, DropdownMenuTrigger } from '@/ui/dropdown-menu';
+import { DropdownMenu, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuSeparator } from '@/ui/dropdown-menu';
 import { MenuShell } from '@/Function/shared/menu';
 import { DateField } from '@/Function/shared/date';
 import { daysUntil, parseDateOnly, toDateOnlyString } from '@/Function/shared/dateUtils';
@@ -21,6 +21,7 @@ import {
 import type { ObjectMilestone } from '@/types/database';
 import { WidgetHeaderAction, useWidgetEmpty, useWidgetMeta } from '../WidgetFrame';
 import type { WidgetProps } from '../types';
+import { MenuIcon } from '@/ui/icons/MenuIcon';
 
 /** The Objects a board's milestones come from: the Object itself, or — on a
  *  Home or Portfolio board — the Objects its Elements sit in. */
@@ -110,8 +111,8 @@ export function MilestoneList({ ids, names, objectId, editable, adding, onAdding
 
   return (
     <div className="space-y-4 max-h-[360px] overflow-y-auto">
-      {error && <p role="alert" className="text-xs text-destructive">{error}</p>}
-      {loadError && <p role="alert" className="text-xs text-destructive">{t('Could not load milestones.')}</p>}
+      {error && <p role="alert" className="text-[12px] leading-4 text-destructive">{error}</p>}
+      {loadError && <p role="alert" className="text-[12px] leading-4 text-destructive">{t('Could not load milestones.')}</p>}
       {adding && objectId && (
         <MilestoneComposer
           onCancel={() => setAdding(false)}
@@ -170,8 +171,9 @@ export function MilestoneList({ ids, names, objectId, editable, adding, onAdding
                         </Button>
                       </DropdownMenuTrigger>
                       <MenuShell as="dropdown" align="end">
-                        <DropdownMenuItem onSelect={() => setRenaming(m.id)}>{t('Rename')}</DropdownMenuItem>
-                        <DropdownMenuItem onSelect={() => run(() => deleteObjectMilestone(m))}>{t('Delete')}</DropdownMenuItem>
+                        <DropdownMenuItem onSelect={() => setRenaming(m.id)}><MenuIcon name="rename" />{t('Rename')}</DropdownMenuItem>
+                        <DropdownMenuSeparator />
+                        <DropdownMenuItem onSelect={() => run(() => deleteObjectMilestone(m))}><MenuIcon name="delete" />{t('Delete')}</DropdownMenuItem>
                       </MenuShell>
                     </DropdownMenu>
                   )}

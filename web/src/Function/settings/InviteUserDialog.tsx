@@ -103,13 +103,13 @@ export function InviteUserDialog({
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between px-5 py-4 border-b border-border">
-          <h3 className="text-[14px] font-semibold text-foreground">
+          <h3 className="text-[13px] font-semibold text-foreground">
             {t(to.scope === 'object' ? 'Invite to Object' : 'Invite to Space')}
           </h3>
           <button
             type="button"
             onClick={onClose}
-            className="p-1 text-muted-foreground hover:text-foreground hover:bg-[var(--surface-strong)] rounded transition-colors"
+            className="p-1 text-muted-foreground hover:text-foreground hover:bg-[var(--surface-strong)] rounded-md transition-colors"
             aria-label={t('Close')}
           >
             <X size={14} />
@@ -145,9 +145,9 @@ export function InviteUserDialog({
 
         <div className="max-h-[320px] overflow-y-auto mt-3">
           {loading && results === found ? (
-            <div className="px-5 py-8 text-center text-xs text-muted-foreground">{t('Searching…')}</div>
+            <div className="px-5 py-8 text-center text-[12px] leading-4 text-muted-foreground">{t('Searching…')}</div>
           ) : results.length === 0 ? (
-            <div className="px-5 py-8 text-center text-xs text-muted-foreground">
+            <div className="px-5 py-8 text-center text-[12px] leading-4 text-muted-foreground">
               {t(query.trim() ? 'No users matched.' : 'Start typing to search users.')}
             </div>
           ) : (
@@ -161,7 +161,7 @@ export function InviteUserDialog({
                   type="button"
                   disabled={isMember || isInvited || isBusy}
                   onClick={() => handleInvite(p)}
-                  className="w-full flex items-center gap-3 px-5 py-2.5 hover:bg-muted/30 disabled:opacity-50 disabled:cursor-not-allowed text-left transition-colors"
+                  className="w-full flex items-center gap-3 px-5 py-2.5 hover:bg-muted/40 disabled:opacity-50 disabled:cursor-not-allowed text-left transition-colors"
                 >
                   <WorkerAvatar
                     worker={{ name: p.display_name, avatar_url: p.avatar_url }}

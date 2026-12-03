@@ -3,9 +3,11 @@
 import { useMemo, useState } from 'react';
 import { MoreHorizontal, Network, Plus, Users } from '@/ui/icons';
 import { useI18n } from '@/Function/i18n/I18nProvider';
-import { SidebarRow, SidebarRowAction, SidebarSectionLabel } from '@/Function/shared/SidebarRow';
+import { SidebarRow, SidebarRowAction } from '@/Function/shared/SidebarRow';
+import { SidebarFold } from '@/Function/shared/SidebarFold';
 import { DisclosureTriangle } from '@/Function/shared/DisclosureTriangle';
 import { WorkerAvatar } from '@/Function/shared/WorkerAvatar';
+import { MORE_BUTTON } from '@/Function/shared/ActionMenus';
 import { appDialog } from '@/Function/shared/appDialogStore';
 import { useQuickCreateCard } from '@/Function/shared/QuickCreatePopup';
 import { DropdownMenu, DropdownMenuItem, DropdownMenuTrigger } from '@/ui/dropdown-menu';
@@ -17,6 +19,7 @@ import { useOrgUnitActions, useOrgUnits, type OrgUnit } from '@/hooks/orgUnitDat
 import { useTeamRoster } from '@/hooks/useTeamRoster';
 import type { Worker } from '@/types/database';
 import type { NavigationState } from '@/types/navigation';
+import { MenuIcon } from '@/ui/icons/MenuIcon';
 
 /**
  * The Team place in the sidebar: the organisation as people report in it.
@@ -67,27 +70,26 @@ export function TeamList({ navigation, onOpen }: {
         meta={workers.size || null} onClick={() => onOpen({ workerId: null, unitId: null })} />
 
       {(units.length > 0 || canArrange) && (
-        <SidebarSectionLabel className="mt-5 justify-between pr-1">
-          <span>{t('Units')}</span>
-          {canArrange && (
-            <SidebarRowAction label={t('New unit')} onClick={() => void newUnit(null)}><Plus size={13} /></SidebarRowAction>
+        <SidebarFold id="team-units" label={t('Units')} actions={canArrange && (
+          <SidebarRowAction label={t('New unit')} onClick={() => void newUnit(null)}><Plus size={14} /></SidebarRowAction>
+        )}>
+          {childUnits(units, null).map((u) => (
+            <UnitBranch key={u.id} unit={u} units={units} unitFocus={unitFocus} workerFocus={workerFocus} canArrange={canArrange}
+              membersOf={(id) => byName(members.filter((m) => m.unit_id === id).map((m) => m.worker_id))}
+              person={person} onOpen={(id) => onOpen({ unitId: id, workerId: null })} onNew={(id) => void newUnit(id)} />
+          ))}
+          {units.length === 0 && canArrange && (
+            <SidebarRow size="sm" icon={<Plus size={14} />} label={t('Add a unit — a team, a department, a CoE')}
+              onClick={() => void newUnit(null)} />
           )}
-        </SidebarSectionLabel>
-      )}
-      {childUnits(units, null).map((u) => (
-        <UnitBranch key={u.id} unit={u} units={units} unitFocus={unitFocus} workerFocus={workerFocus} canArrange={canArrange}
-          membersOf={(id) => byName(members.filter((m) => m.unit_id === id).map((m) => m.worker_id))}
-          person={person} onOpen={(id) => onOpen({ unitId: id, workerId: null })} onNew={(id) => void newUnit(id)} />
-      ))}
-      {units.length === 0 && canArrange && (
-        <SidebarRow size="sm" icon={<Plus size={14} />} label={t('Add a unit — a team, a department, a CoE')}
-          onClick={() => void newUnit(null)} />
+        </SidebarFold>
       )}
 
-      {unplaced.length > 0 && <>
-        <SidebarSectionLabel>{units.length > 0 ? t('Not in a unit') : t('People')}</SidebarSectionLabel>
-        {unplaced.map((id) => person(id, null))}
-      </>}
+      {unplaced.length > 0 && (
+        <SidebarFold id="team-people" label={units.length > 0 ? t('Not in a unit') : t('People')}>
+          {unplaced.map((id) => person(id, null))}
+        </SidebarFold>
+      )}
     </div>
   );
 }
@@ -115,19 +117,19 @@ function UnitBranch({ unit, units, unitFocus, workerFocus, canArrange, membersOf
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <button type="button" aria-label={t('Unit actions')} title={t('Unit actions')}
-                  className="flex size-6 items-center justify-center rounded text-muted-foreground hover:text-foreground"><MoreHorizontal size={14} /></button>
+                  className={MORE_BUTTON}><MoreHorizontal size={14} /></button>
               </DropdownMenuTrigger>
               <MenuShell as="dropdown" align="start">
-                <DropdownMenuItem onSelect={() => onNew(unit.id)}>{t('New unit inside')}</DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => onNew(unit.id)}><MenuIcon name="add" />{t('New unit inside')}</DropdownMenuItem>
                 <DropdownMenuItem onSelect={async () => {
                   const name = (await appDialog.prompt(t('Unit name'), unit.name))?.trim();
                   if (name && name !== unit.name) update.mutate({ id: unit.id, patch: { name } });
-                }}>{t('Rename')}</DropdownMenuItem>
+                }}><MenuIcon name="rename" />{t('Rename')}</DropdownMenuItem>
                 <div className={MENU_SEPARATOR} />
                 <DropdownMenuItem onSelect={async () => {
                   if (!await appDialog.confirm(t('Delete the unit “{name}”? Its members stay in the Space.', { name: unit.name }))) return;
                   remove.mutate(unit.id);
-                }}>{t('Delete')}</DropdownMenuItem>
+                }}><MenuIcon name="delete" />{t('Delete')}</DropdownMenuItem>
               </MenuShell>
             </DropdownMenu>
           )}

@@ -2,8 +2,8 @@
 
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useQueryClient, type QueryClient } from '@tanstack/react-query';
-import { Check, MoreHorizontal, Trash2 } from '@/ui/icons';
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/ui/dropdown-menu';
+import { MoreHorizontal } from '@/ui/icons';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, MenuCheck } from '@/ui/dropdown-menu';
 import { Popover, PopoverContent, PopoverTrigger } from '@/ui/popover';
 import { Input } from '@/ui/input';
 import { Button } from '@/ui/button';
@@ -20,6 +20,7 @@ import {
   FRAME_KINDS, boundFrameSpec, draftFrameSpec, elementsOn, frameRef, isFrameKind, labelColumnEm, measureStanding,
   placedFrameIds, unplacedFrameRows, type FrameKind,
 } from './frameLineModel';
+import { MenuIcon } from '@/ui/icons/MenuIcon';
 
 // =============================================================
 // A line of a Portfolio's frame, as it stands in the description: what kind it
@@ -177,7 +178,7 @@ const VERDICT_LABEL = (verdict: IntentVerdict | null) => (verdict === 'supported
 const VERDICT_TONE = (verdict: IntentVerdict | null) =>
   (verdict === 'supported' ? 'text-[var(--status-success-text)]' : verdict === 'rejected' ? 'text-[var(--status-danger-text)]' : 'text-muted-foreground');
 
-const TAIL_BUTTON = 'rounded px-1 outline-none transition-colors hover:bg-muted focus-visible:bg-muted';
+const TAIL_BUTTON = 'rounded px-1 outline-none transition-colors hover:bg-muted/40 focus-visible:bg-muted/40';
 
 /** The verdict on a hypothesis, picked on its line. */
 function VerdictControl({ row, canEdit, onPick }: { row: Intent; canEdit: boolean; onPick: (verdict: IntentVerdict | null) => void }) {
@@ -191,8 +192,9 @@ function VerdictControl({ row, canEdit, onPick }: { row: Intent; canEdit: boolea
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
         {VERDICTS.map((verdict) => (
-          <DropdownMenuItem key={verdict ?? 'none'} onSelect={() => onPick(verdict)} className="gap-2.5 py-1.5 text-[13px]">
-            <Check size={14} className={verdict === row.verdict ? '' : 'invisible'} />{t(VERDICT_LABEL(verdict))}
+          <DropdownMenuItem key={verdict ?? 'none'} onSelect={() => onPick(verdict)}>
+            <span className="flex-1">{t(VERDICT_LABEL(verdict))}</span>
+            {verdict === row.verdict && <MenuCheck />}
           </DropdownMenuItem>
         ))}
       </DropdownMenuContent>
@@ -273,7 +275,7 @@ function StandingControl({ row, canEdit, onSave }: { row: Intent; canEdit: boole
           <div className="flex gap-1" role="radiogroup" aria-label={t('Which way counts')}>
             {MEASURE_DIRECTIONS.map((d) => (
               <button key={d} type="button" role="radio" aria-checked={direction === d} onClick={() => setDirection(d)}
-                className={`flex-1 rounded-md px-2 py-1 text-[12px] outline-none transition-colors focus-visible:bg-muted ${direction === d ? 'bg-muted text-foreground' : 'text-muted-foreground hover:bg-muted/60'}`}>
+                className={`flex-1 rounded-md px-2 py-1 text-[12px] outline-none transition-colors focus-visible:bg-muted ${direction === d ? 'bg-muted text-foreground' : 'text-muted-foreground hover:bg-muted/40'}`}>
                 {directionLabel(d)}
               </button>
             ))}
@@ -363,18 +365,19 @@ function RowLine({ row, kind, block }: { row: Intent; kind: FrameKind; block?: E
         {reversed && <span>{t('Reversed')}</span>}
         {kind === 'measure' && <StandingControl row={row} canEdit={intent.canEdit} onSave={(values) => change(values, 'manual')} />}
         {kind === 'assumption' && <VerdictControl row={row} canEdit={intent.canEdit} onPick={(verdict) => void change({ verdict })} />}
-        <span className={count === 0 ? 'text-muted-foreground/60' : undefined}>{t('{n} Elements', { n: count })}</span>
+        <span className={count === 0 ? 'text-muted-foreground/70' : undefined}>{t('{n} Elements', { n: count })}</span>
         {intent.canEdit && (
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <button type="button" title={t('More')} aria-label={t('More')}
-                className="flex size-5 items-center justify-center rounded text-muted-foreground opacity-0 outline-none transition-opacity hover:bg-muted hover:text-foreground focus-visible:bg-muted focus-visible:text-foreground focus-visible:opacity-100 group-hover/line:opacity-100 data-[state=open]:opacity-100">
+                className="flex size-5 items-center justify-center rounded-md text-muted-foreground opacity-0 outline-none transition-opacity hover:bg-[var(--surface-strong)] hover:text-foreground focus-visible:bg-[var(--surface-strong)] focus-visible:text-foreground focus-visible:opacity-100 group-hover/line:opacity-100 data-[state=open]:opacity-100">
                 <MoreHorizontal size={14} />
               </button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
-              <DropdownMenuItem onSelect={() => void remove()} className="gap-2.5 py-1.5 text-[13px]">
-                <Trash2 size={15} />{t('Delete')}
+              <DropdownMenuItem onSelect={() => void remove()}>
+                <MenuIcon name="delete" />
+                {t('Delete')}
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>

@@ -99,7 +99,7 @@ function AppShellSkeleton() {
           </div>
           <div className="flex-1 p-4">
             <div className="flex flex-col gap-2.5 animate-pulse">
-              <div className="h-5 w-40 rounded bg-muted/50 mb-2" />
+              <div className="h-5 w-40 rounded-md bg-muted/50 mb-2" />
               {Array.from({ length: 8 }).map((_, i) => (
                 <div key={i} className="flex items-center gap-3">
                   <div className="h-4 w-4 rounded-full bg-muted/50 shrink-0" />
@@ -229,9 +229,9 @@ function AppContent() {
     return (
       <div className="h-dvh flex items-center justify-center bg-background">
         <div className="text-center p-6 rounded-lg bg-card border border-border max-w-sm">
-          <div className="text-destructive text-sm font-medium mb-2">{t('Connection Error')}</div>
-          <div className="text-muted-foreground text-xs mb-4">{spacesError.message}</div>
-          <button onClick={() => refetchSpaces()} className="px-3 py-1.5 bg-muted hover:bg-[var(--surface-strong)] text-foreground rounded text-xs transition-colors">
+          <div className="text-destructive text-[13px] leading-5 font-medium mb-2">{t('Connection Error')}</div>
+          <div className="text-muted-foreground text-[12px] leading-4 mb-4">{spacesError.message}</div>
+          <button onClick={() => refetchSpaces()} className="px-3 py-1.5 bg-muted hover:bg-[var(--surface-strong)] text-foreground rounded text-[12px] leading-4 transition-colors">
             {t('Try Again')}
           </button>
         </div>
@@ -800,9 +800,9 @@ function WorkspaceContent({
     return (
       <div className="h-dvh flex items-center justify-center bg-background">
         <div className="text-center p-6 rounded-lg bg-card border border-border max-w-sm">
-          <div className="text-destructive text-sm font-medium mb-2">{t('Connection Error')}</div>
-          <div className="text-muted-foreground text-xs mb-4">{error.message}</div>
-          <button onClick={() => refetch()} className="px-3 py-1.5 bg-muted hover:bg-[var(--surface-strong)] text-foreground rounded text-xs transition-colors">
+          <div className="text-destructive text-[13px] leading-5 font-medium mb-2">{t('Connection Error')}</div>
+          <div className="text-muted-foreground text-[12px] leading-4 mb-4">{error.message}</div>
+          <button onClick={() => refetch()} className="px-3 py-1.5 bg-muted hover:bg-[var(--surface-strong)] text-foreground rounded text-[12px] leading-4 transition-colors">
             {t('Try Again')}
           </button>
         </div>

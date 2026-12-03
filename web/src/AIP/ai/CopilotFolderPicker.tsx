@@ -36,7 +36,7 @@ export function CopilotFolderPicker() {
 
   const q = query.trim().toLowerCase();
   const shown = q ? library.folders.filter((f) => f.name.toLowerCase().includes(q)) : library.folders;
-  const row = 'flex h-8 w-full items-center gap-2 rounded-[6px] px-2 text-left text-[13px] text-foreground transition-colors hover:bg-[var(--surface-strong)]';
+  const row = 'flex h-8 w-full items-center gap-2 rounded-md px-2 text-left text-[13px] text-foreground transition-colors hover:bg-[var(--surface-strong)]';
 
   return (
     <Popover open={open} onOpenChange={(o) => { setOpen(o); if (!o) setQuery(''); }}>
@@ -44,11 +44,11 @@ export function CopilotFolderPicker() {
         <button
           type="button"
           aria-label={t('Folder: {name}', { name: current?.name ?? t('No folder') })}
-          className="inline-flex h-7 max-w-full items-center gap-1.5 rounded-full px-2.5 text-[12.5px] text-foreground/85 transition-colors hover:bg-[var(--surface-strong)] data-[state=open]:bg-[var(--surface-strong)]"
+          className="inline-flex h-7 max-w-full items-center gap-1.5 rounded-full px-2.5 text-[13px] text-foreground/85 transition-colors hover:bg-[var(--surface-strong)] data-[state=open]:bg-[var(--surface-strong)]"
         >
           {current
-            ? <FolderIcon size={13} className="shrink-0 text-[var(--accent-text)]" />
-            : <FolderX size={13} className="shrink-0 text-muted-foreground" />}
+            ? <FolderIcon size={14} className="shrink-0 text-[var(--accent-text)]" />
+            : <FolderX size={14} className="shrink-0 text-muted-foreground" />}
           <span className="min-w-0 truncate">{current?.name ?? t('No folder')}</span>
           <ChevronDown size={12} className="shrink-0 text-muted-foreground" />
         </button>
@@ -57,14 +57,14 @@ export function CopilotFolderPicker() {
         {library.folders.length > 0 && (
           <>
             <div className="relative mb-1">
-              <Search size={13} className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground/75" />
+              <Search size={14} className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground/70" />
               <input
                 autoFocus
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder={t('Search folders')}
                 aria-label={t('Search folders')}
-                className="h-8 w-full rounded-[6px] bg-transparent pl-7 pr-2 text-[13px] text-foreground placeholder:text-muted-foreground/65"
+                className="h-8 w-full rounded-md bg-transparent pl-7 pr-2 text-[13px] text-foreground placeholder:text-muted-foreground/70"
               />
             </div>
             <div className="mb-1 border-t border-border/60" />

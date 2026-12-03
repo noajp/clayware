@@ -308,7 +308,7 @@ function WorkerRow({
         title={t('Remove')}
         aria-label={t('Remove')}
       >
-        <Trash2 size={13} />
+        <Trash2 size={14} />
       </button>}
     </div>
   );
@@ -367,11 +367,11 @@ function AddMemberDialog({
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
       <div className="w-full max-w-md bg-card rounded-lg border border-border shadow-xl">
         <div className="flex items-center justify-between px-5 py-4 border-b border-border">
-          <h3 className="text-[14px] font-semibold text-foreground">{t('Add team member')}</h3>
+          <h3 className="text-[13px] font-semibold text-foreground">{t('Add team member')}</h3>
           <button
             onClick={onClose}
             aria-label={t('Close')}
-            className="p-1 text-muted-foreground hover:text-foreground hover:bg-[var(--surface-strong)] rounded transition-colors"
+            className="p-1 text-muted-foreground hover:text-foreground hover:bg-[var(--surface-strong)] rounded-md transition-colors"
           >
             <X size={14} />
           </button>

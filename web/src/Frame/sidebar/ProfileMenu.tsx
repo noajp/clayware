@@ -1,6 +1,7 @@
 'use client';
 
 import { useRef, type KeyboardEvent, type ReactNode } from 'react';
+import { MENU_ROW, MENU_SURFACE } from '@/ui/menu-styles';
 
 // The account card the sidebar's foot opens: who is signed in, then the
 // places that are this person's own and the account's actions, as quiet
@@ -54,24 +55,24 @@ export function ProfileMenu({ name, email, avatar, items, onOpenProfile }: {
   );
 
   return (
-    <div className="w-[260px] rounded-[10px] bg-popover p-1 text-[13px] text-foreground shadow-[var(--shadow-island)] ring-[0.5px] ring-border">
+    <div className={`${MENU_SURFACE} w-[260px] text-foreground`}>
       {onOpenProfile ? (
         <button type="button" onClick={onOpenProfile}
-          className="-mx-1 -mt-1 mb-1 flex w-[calc(100%+8px)] items-center gap-2.5 rounded-t-[10px] border-b-[0.5px] border-border px-3 pb-2.5 pt-2 text-left transition-colors hover:bg-muted/50">
+          className="-mx-1 -mt-1 mb-1 flex w-[calc(100%+8px)] items-center gap-2.5 rounded-t-[10px] border-b border-border/60 px-3 pb-2.5 pt-2 text-left transition-colors hover:bg-muted/40">
           {header}
         </button>
       ) : (
-        <div className="-mx-1 -mt-1 mb-1 flex items-center gap-2.5 border-b-[0.5px] border-border px-3 pb-2.5 pt-2">{header}</div>
+        <div className="-mx-1 -mt-1 mb-1 flex items-center gap-2.5 border-b border-border/60 px-3 pb-2.5 pt-2">{header}</div>
       )}
       <div ref={listRef} role="menu" aria-label={shownName || email} onKeyDown={onKey} className="grid grid-cols-[minmax(0,1fr)]">
         {items.map((item) => (
-          <div key={item.id} className={item.separated ? '-mx-1 mt-1 border-t-[0.5px] border-border px-1 pt-1' : undefined}>
+          <div key={item.id} className={item.separated ? '-mx-1 mt-1 border-t border-border/60 px-1 pt-1' : undefined}>
             <button type="button" role="menuitem" onClick={item.onSelect}
-              className="group flex h-8 w-full items-center gap-2.5 rounded-md px-2 text-left text-foreground transition-colors duration-150 hover:bg-muted/60 hover:duration-75 focus-visible:bg-muted/60 active:bg-muted">
-              <span className="grid size-4 shrink-0 place-items-center text-muted-foreground transition-colors group-hover:text-foreground group-focus-visible:text-foreground">{item.icon}</span>
+              className={`${MENU_ROW} focus-visible:bg-[var(--surface-strong)]`}>
+              <span className="grid size-[15px] shrink-0 place-items-center text-foreground/75">{item.icon}</span>
               <span className="min-w-0 flex-1 truncate" title={item.label}>{item.label}</span>
               {item.badge && (
-                <span className="max-w-[50%] shrink-0 truncate rounded-[5px] bg-muted px-1.5 text-[11px] font-medium leading-[18px] text-muted-foreground">{item.badge}</span>
+                <span className="max-w-[50%] shrink-0 truncate rounded-md bg-muted px-1.5 text-[11px] font-medium leading-[18px] text-muted-foreground">{item.badge}</span>
               )}
             </button>
           </div>

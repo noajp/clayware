@@ -9,6 +9,7 @@ import { createElement as createElementRow } from '@/hooks/useSupabase';
 import { useI18n } from '@/Function/i18n/I18nProvider';
 import { Button } from '@/ui/button';
 import { useSpaceExplorer } from '@/hooks/useSpaceExplorer';
+import { POPUP_SURFACE } from '@/ui/menu-styles';
 
 interface BulletExtractDialogProps {
   /** Bullet/check item texts the user selected. */
@@ -101,7 +102,7 @@ export function BulletExtractDialog({
     <>
       <div className="fixed inset-0 z-40" onClick={onClose} />
       <div
-        className="fixed z-50 bg-popover border border-border rounded-lg shadow-2xl overflow-hidden flex flex-col"
+        className={`${POPUP_SURFACE} fixed flex flex-col overflow-hidden`}
         style={{ left, top, width, maxHeight }}
         onClick={(e) => e.stopPropagation()}
       >
@@ -118,7 +119,7 @@ export function BulletExtractDialog({
         </div>
 
         <div className="px-3 py-2.5 border-b border-border/60">
-          <div className="text-[10px] text-muted-foreground/80 mb-1.5">
+          <div className="text-[11px] text-muted-foreground mb-1.5">
             {t('Create in')}
           </div>
           <ObjectScopeSelect
@@ -156,7 +157,7 @@ export function BulletExtractDialog({
                     : 'border border-muted-foreground/40 hover:border-foreground/60'
                 }`}
               >
-                {picked[i] && <Check size={11} strokeWidth={3} className="text-white" />}
+                {picked[i] && <Check size={12} strokeWidth={3} className="text-white" />}
               </button>
               {/* Element marker — same atom icon used in List rows */}
               <ElementIcon className="size-3.5 shrink-0 text-muted-foreground/70" />

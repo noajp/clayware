@@ -7,7 +7,7 @@ import { isOverdue } from '@/Function/shared/dateUtils';
 
 export function ObjectProgressWidget({ explorerData }: { explorerData: ExplorerData }) {
   const { t } = useI18n();
-  if (explorerData.objects.length === 0) return <p className="py-1 text-sm text-muted-foreground">{t('No Objects yet.')}</p>;
+  if (explorerData.objects.length === 0) return <p className="py-1 text-[13px] leading-5 text-muted-foreground">{t('No Objects yet.')}</p>;
   return (
     <div className="space-y-3">
       {explorerData.objects.map(obj => {

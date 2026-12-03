@@ -1,7 +1,10 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
-import { ChevronDown, FileDown, FileJson, Play, Presentation } from '@/ui/icons';
+import { useCallback, useRef, useState } from "react";
+import { ChevronDown, Play } from '@/ui/icons';
+import { Button } from '@/ui/button';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/ui/dropdown-menu';
+import { MenuIcon } from '@/ui/icons/MenuIcon';
 import { useKata } from "@/ActivitySpace/artifacts/slides/kata/store/useKata";
 import { useDeckView } from "@/ActivitySpace/artifacts/slides/kata/components/useDeckView";
 import { exportPptx } from "@/ActivitySpace/artifacts/slides/kata/export/pptx";
@@ -57,14 +60,10 @@ export function Header() {
       </div>
       {view ? (
         <div className="flex items-center gap-1">
-          <button
-            type="button"
-            onClick={() => setPresenting(true)}
-            className="inline-flex h-7 items-center gap-1.5 rounded-md px-2.5 text-[12px] font-medium text-k-ink-2 hover:bg-k-hover hover:text-k-ink"
-          >
-            <Play size={12} strokeWidth={2.2} />
+          <Button variant="ghost" size="sm" onClick={() => setPresenting(true)}>
+            <Play size={14} />
             {tx("発表", "Present")}
-          </button>
+          </Button>
           <ExportMenu />
         </div>
       ) : null}
@@ -74,92 +73,49 @@ export function Header() {
 }
 
 function ExportMenu() {
-  const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const view = useDeckView();
-  const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!open) return;
-    const onDown = (e: MouseEvent) => {
-      if (!ref.current?.contains(e.target as Node)) setOpen(false);
-    };
-    window.addEventListener("mousedown", onDown);
-    return () => window.removeEventListener("mousedown", onDown);
-  }, [open]);
   if (!view) return null;
+
+  const exportPowerPoint = async () => {
+    setBusy(true);
+    try {
+      await exportPptx(view.deck, view.tokens, view.roles, view.file.name);
+      useKata.getState().notify(tx("「{name}.pptx」を書き出しました", "Exported “{name}.pptx”", { name: view.file.name }));
+    } finally {
+      setBusy(false);
+    }
+  };
+  // 資料をそのまま渡せるファイルにする（Kata で開ける）。画像は中身ごと入れる
+  const exportDeckFile = async () => {
+    const blob = new Blob([toKataJson(view.file.name, await inlineDeck(view.deck), view.file.mix)], { type: "application/json" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = `${view.file.name || "deck"}.kata.json`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  };
+
   return (
-    <div ref={ref} className="relative">
-      <button
-        type="button"
-        aria-haspopup="menu"
-        aria-expanded={open}
-        onClick={() => setOpen((o) => !o)}
-        className="inline-flex h-7 items-center gap-1 rounded-md bg-k-primary px-2.5 text-[12px] font-medium text-k-on-primary hover:opacity-90"
-      >
-        {busy ? tx("書き出し中…", "Exporting…") : tx("書き出す", "Export")}
-        <ChevronDown size={12} />
-      </button>
-      {open ? (
-        <div role="menu" className="anim-in absolute right-0 top-10 z-50 w-64 rounded-lg border border-k-line bg-k-panel p-1.5 shadow-[var(--shadow-pop)]">
-          <button
-            role="menuitem"
-            type="button"
-            className="flex w-full items-start gap-3 rounded-lg px-3 py-2.5 text-left hover:bg-k-hover"
-            onClick={async () => {
-              setOpen(false);
-              setBusy(true);
-              try {
-                await exportPptx(view.deck, view.tokens, view.roles, view.file.name);
-                useKata.getState().notify(tx("「{name}.pptx」を書き出しました", "Exported “{name}.pptx”", { name: view.file.name }));
-              } finally {
-                setBusy(false);
-              }
-            }}
-          >
-            <Presentation size={16} className="mt-0.5 text-k-ink-2" />
-            <span className="flex flex-col">
-              <span className="text-[13px] font-medium">{tx("PowerPoint（.pptx）", "PowerPoint (.pptx)")}</span>
-              <span className="text-[11px] text-k-ink-3">{tx("文字を編集できる形で書き出す", "Export with editable text")}</span>
-            </span>
-          </button>
-          <button
-            role="menuitem"
-            type="button"
-            className="flex w-full items-start gap-3 rounded-lg px-3 py-2.5 text-left hover:bg-k-hover"
-            onClick={() => {
-              setOpen(false);
-              useKata.getState().printDeck();
-            }}
-          >
-            <FileDown size={16} className="mt-0.5 text-k-ink-2" />
-            <span className="flex flex-col">
-              <span className="text-[13px] font-medium">PDF</span>
-              <span className="text-[11px] text-k-ink-3">{tx("印刷画面で「PDF に保存」を選ぶ（⌘P）", "Choose “Save as PDF” in the print dialog (⌘P)")}</span>
-            </span>
-          </button>
-          <button
-            role="menuitem"
-            type="button"
-            className="flex w-full items-start gap-3 rounded-lg px-3 py-2.5 text-left hover:bg-k-hover"
-            onClick={async () => {
-              setOpen(false);
-              // 資料をそのまま渡せるファイルにする（Kata で開ける）。画像は中身ごと入れる
-              const blob = new Blob([toKataJson(view.file.name, await inlineDeck(view.deck), view.file.mix)], { type: "application/json" });
-              const a = document.createElement("a");
-              a.href = URL.createObjectURL(blob);
-              a.download = `${view.file.name || "deck"}.kata.json`;
-              a.click();
-              setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-            }}
-          >
-            <FileJson size={16} className="mt-0.5 text-k-ink-2" />
-            <span className="flex flex-col">
-              <span className="text-[13px] font-medium">{tx("資料ファイル（.kata.json）", "Deck file (.kata.json)")}</span>
-              <span className="text-[11px] text-k-ink-3">{tx("ほかの人の Slides でそのまま開ける", "Opens as-is in Slides")}</span>
-            </span>
-          </button>
-        </div>
-      ) : null}
-    </div>
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button variant="primary" size="sm">
+          {busy ? tx("書き出し中…", "Exporting…") : tx("書き出す", "Export")}
+          <ChevronDown size={12} />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end">
+        <DropdownMenuItem onSelect={() => void exportPowerPoint()}>
+          <MenuIcon name="slide" />{tx("PowerPoint（.pptx）", "PowerPoint (.pptx)")}
+        </DropdownMenuItem>
+        {/* After the menu has closed, so the print dialog does not hold it open. */}
+        <DropdownMenuItem onSelect={() => setTimeout(() => useKata.getState().printDeck(), 0)}>
+          <MenuIcon name="export" />PDF
+        </DropdownMenuItem>
+        <DropdownMenuItem onSelect={() => void exportDeckFile()}>
+          <MenuIcon name="document" />{tx("資料ファイル（.kata.json）", "Deck file (.kata.json)")}
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }

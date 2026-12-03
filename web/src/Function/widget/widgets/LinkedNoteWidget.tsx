@@ -49,7 +49,7 @@ export function LinkedNoteWidget({ host }: { host: WidgetHost }) {
     <div className="relative">
       <ButtonAppearanceProvider appearance="inline">
         <Button type="button" variant="ghost" onClick={() => setPickerOpen(true)} align="start">
-          <Plus size={13} />{t('Link a Note')}
+          <Plus size={14} />{t('Link a Note')}
         </Button>
       </ButtonAppearanceProvider>
       <NotePicker
