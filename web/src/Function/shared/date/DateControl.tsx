@@ -129,7 +129,7 @@ export function DatePopover({
               onChange(null);
               setOpen(false);
             }}
-            className="w-full rounded-none rounded-b-xl border-t border-border/60"
+            className="w-full rounded-none rounded-b-[10px] border-t border-border/60"
           >
             {t('Clear')}
           </Button>

@@ -19,6 +19,7 @@ import { updateSlide } from "@/ActivitySpace/artifacts/slides/kata/model/deck";
 import { sectionText } from "@/ActivitySpace/artifacts/slides/kata/model/planner";
 import { FileText } from '@/ui/icons';
 import { tx, roleLabel } from "@/ActivitySpace/artifacts/slides/kata/i18n";
+import { Popover, PopoverContent, PopoverTrigger } from '@/ui/popover';
 import { POPUP_SURFACE } from '@/ui/menu-styles';
 
 function useSize<T extends HTMLElement>() {
@@ -319,41 +320,25 @@ function ItemControls() {
 }
 
 function FindingsChip({ findings }: { findings: Finding[] }) {
-  const [open, setOpen] = useState(false);
-  const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!open) return;
-    const onDown = (e: MouseEvent) => {
-      if (!ref.current?.contains(e.target as Node)) setOpen(false);
-    };
-    window.addEventListener("mousedown", onDown);
-    return () => window.removeEventListener("mousedown", onDown);
-  }, [open]);
   return (
-    <div ref={ref} className="relative">
-      <button
-        type="button"
-        aria-expanded={open}
-        onClick={() => setOpen((o) => !o)}
-        className="flex items-center gap-1.5 rounded-full bg-k-danger-tint px-2.5 py-0.5 font-medium text-k-danger"
-      >
-        <span className="h-1.5 w-1.5 rounded-full bg-k-danger" />
-        {tx("赤入れ", "Review")} {findings.length}
-      </button>
-      {open ? (
-        <div className={`${POPUP_SURFACE} absolute left-0 top-8 w-80 p-3`}>
-          <div className="mb-2 text-[11px] font-medium text-k-danger">{tx("赤入れ", "Review")}</div>
-          <ul className="flex flex-col gap-2">
-            {findings.map((f, i) => (
-              <li key={i} className="flex gap-2 text-[12px] leading-relaxed">
-                <span className="mt-0.5 shrink-0 rounded bg-k-danger-tint px-1.5 text-[11px] font-semibold text-k-danger">{f.kind}</span>
-                <span className="text-k-ink">{f.text}</span>
-              </li>
-            ))}
-          </ul>
-        </div>
-      ) : null}
-    </div>
+    <Popover>
+      <PopoverTrigger asChild>
+        <button type="button" className="flex items-center gap-1.5 rounded-full bg-k-danger-tint px-2.5 py-0.5 font-medium text-k-danger">
+          <span className="h-1.5 w-1.5 rounded-full bg-k-danger" />
+          {tx("赤入れ", "Review")} {findings.length}
+        </button>
+      </PopoverTrigger>
+      <PopoverContent align="start" className="w-80 p-3">
+        <ul aria-label={tx("赤入れ", "Review")} className="flex flex-col gap-2">
+          {findings.map((f, i) => (
+            <li key={i} className="flex gap-2 text-[12px] leading-relaxed">
+              <span className="mt-0.5 shrink-0 self-start rounded-md bg-k-danger-tint px-1.5 text-[11px] font-semibold text-k-danger">{f.kind}</span>
+              <span className="text-k-ink">{f.text}</span>
+            </li>
+          ))}
+        </ul>
+      </PopoverContent>
+    </Popover>
   );
 }
 

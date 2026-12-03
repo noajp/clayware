@@ -139,7 +139,7 @@ export function SlidesSidebar({ onOpen }: { onOpen: () => void }) {
         <SidebarRow size="sm" icon={<Palette size={16} />} label={t('Look library')} onClick={() => { st().setPanel('design'); onOpen(); }} />
       </SidebarFold>
       {ready && folders.length > 0 && (
-        <SidebarFold id="slides-folders" label={t('Folders')}>
+        <SidebarFold id="slides-folders" label={t('Folders')} reveal={renaming !== null}>
           {folders.map((folder) => {
             const inside = files.filter((f) => f.folderId === folder.id);
             const actions: ActionItem[] = [

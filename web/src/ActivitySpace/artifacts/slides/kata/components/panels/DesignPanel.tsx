@@ -72,6 +72,7 @@ export function DesignPanel() {
   const [importError, setImportError] = useState("");
   const [mixOpen, setMixOpen] = useState<boolean | null>(null);
   const imgRef = useRef<HTMLInputElement>(null);
+  const toEditor = useRef(false);
   // 見本の上から離れたら、仮の見せ方をやめる（パネルを閉じたときも）
   useEffect(() => () => setPreview(null), [setPreview]);
   if (!view) return null;
@@ -132,13 +133,18 @@ export function DesignPanel() {
                 <MoreHorizontal size={14} />
               </button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
+            <DropdownMenuContent
+              align="end"
+              // The menu leaves after its closing motion; by then the editor it
+              // opened holds focus, and must keep it.
+              onCloseAutoFocus={(e) => { if (toEditor.current) { e.preventDefault(); toEditor.current = false; } }}
+            >
               <DropdownMenuItem
                 onSelect={() => {
                   const id = saveLook(tx("ミックス {n}", "Mix {n}", { n: custom.length + 1 }), tokens, "mine");
                   useKata.getState().notify(tx("今のデザインをマイ世界観に保存しました", "Saved the current design to My looks"));
-                  // After the menu has closed and given focus back, so the editor keeps it.
-                  setTimeout(() => setEditing(id), 0);
+                  toEditor.current = true;
+                  setEditing(id);
                 }}
               >
                 <MenuIcon name="save" />{tx("今のデザインを保存", "Save current design")}

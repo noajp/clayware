@@ -48,7 +48,7 @@ export const CELL_TRIGGER_BASE =
   // a list table raises them to 14px through --cell-text.
   'inline-flex items-center max-w-full [font-size:calc(var(--cell-text,13px)*var(--fs))] font-normal leading-5 text-foreground hover:bg-muted/40 px-2 py-1 rounded-md transition-colors cursor-pointer truncate disabled:cursor-default disabled:pointer-events-none disabled:hover:bg-transparent';
 export const CELL_TRIGGER_EMPTY = 'text-muted-foreground';
-export const CELL_POPOVER_RADIUS = 'rounded-lg';
+export const CELL_POPOVER_RADIUS = 'rounded-[10px]';
 
 /**
  * The single, shared truncating label for any cell value. CELL_TRIGGER_BASE is
