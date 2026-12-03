@@ -19,6 +19,7 @@ import type { CodeChange, CodeChangeComment, Json } from '@/types/database';
 import { CodeChangeStateIcon, LineCounts, StatePill } from './codeChangeLabels';
 import { DiffFileView, type DiffLayout, type LineAnchor } from './DiffFileView';
 import { IntentPanel } from './IntentPanel';
+import { Select } from '@/ui/select';
 
 // The review screen for one code change: files on the left, the diff in the
 // middle, and on the right what the change was meant to do — the Element and
@@ -490,10 +491,9 @@ function MergeControl({ base, teamNeedsChanges, merging, error, onMerge }: {
   return (
     <div className="flex shrink-0 items-center gap-1.5">
       {error && <span className="max-w-56 truncate text-[11px] text-[var(--status-danger)]" title={error}>{error}</span>}
-      <select value={method} onChange={(e) => choose(e.target.value as MergeMethod)} aria-label={t('Merge method')}
-        className="h-6 rounded-md bg-[var(--surface-strong)] px-1.5 text-[12px] text-foreground outline-none">
+      <Select size="sm" value={method} onChange={(e) => choose(e.target.value as MergeMethod)} aria-label={t('Merge method')}>
         {(['merge', 'squash', 'rebase'] as const).map((m) => <option key={m} value={m}>{label[m]}</option>)}
-      </select>
+      </Select>
       <Button variant="primary" size="xs" disabled={merging} onClick={() => setConfirming(true)}>
         <GitMerge size={12} />{merging ? t('Merging…') : t('Merge')}
       </Button>

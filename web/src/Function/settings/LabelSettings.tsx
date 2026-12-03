@@ -202,7 +202,7 @@ function LabelRow({
               aria-label={t('Actions for {name}', { name: entry.name })}
               disabled={busy || !loaded}
             >
-              <MoreHorizontal size={CONTROL.icon.xs} />
+              <MoreHorizontal size={14} />
             </Button>
           </DropdownMenuTrigger>
           <MenuShell

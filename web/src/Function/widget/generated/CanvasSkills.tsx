@@ -7,6 +7,7 @@ import { useI18n } from '@/Function/i18n/I18nProvider';
 import { useActiveSpaceId } from '@/Function/space/activeSpaceStore';
 import { useCanvasSkills } from '@/hooks/canvasSkillData';
 import { KNOWN_LIBRARIES, SkillImportError, resolveSkillImport, type SkillDraft } from './skills';
+import { Checkbox } from '@/ui/checkbox';
 
 /**
  * The Space's canvas skills: what is imported, and importing more by
@@ -63,7 +64,7 @@ export function CanvasSkillsDialog({ open, onOpenChange }: { open: boolean; onOp
               {found.map((d, i) => (
                 <li key={i}>
                   <label className={`flex cursor-pointer items-center gap-2 rounded px-1 py-1 text-[13px] hover:bg-muted/40 ${isNew(d) ? '' : 'opacity-50'}`}>
-                    <input type="checkbox" disabled={!isNew(d)} checked={picked.has(i)}
+                    <Checkbox disabled={!isNew(d)} checked={picked.has(i)}
                       onChange={() => setPicked((prev) => { const next = new Set(prev); if (next.has(i)) next.delete(i); else next.add(i); return next; })} />
                     <span className="min-w-0 flex-1 truncate">{d.name}</span>
                   </label>

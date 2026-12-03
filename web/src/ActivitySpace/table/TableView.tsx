@@ -29,6 +29,8 @@ import {
 import { TableBrowser } from './TableBrowser';
 import type { NavigationState } from '@/types/navigation';
 import { MenuIcon } from '@/ui/icons/MenuIcon';
+import { Select } from '@/ui/select';
+import { Checkbox } from '@/ui/checkbox';
 
 type TableSource = ReturnType<typeof useTableData>;
 interface TableViewProps {
@@ -297,15 +299,14 @@ function TableDetailView({ table, source }: { table: DataTable; source: TableSou
           </div>
           <label className="inline-flex items-center gap-1.5">
             <span>{t('Rows per page')}</span>
-            <select
+            <Select size="sm"
               value={pageSize}
               onChange={(e) => { setPageSize(Number(e.target.value)); setPage(1); }}
-              className="h-6 bg-card border border-border/60 rounded-md px-1.5 text-[11px] text-foreground tabular-nums cursor-pointer hover:bg-[var(--surface-strong)]"
             >
               {PAGE_SIZE_OPTIONS.map((n) => (
                 <option key={n} value={n}>{n}</option>
               ))}
-            </select>
+            </Select>
           </label>
         </div>
       )}
@@ -378,9 +379,8 @@ function EditableCell({ column, value, disabled, onSave }: {
   return (
     <td className="px-1 align-middle border-b border-r border-[var(--border-subtle)] last:border-r-0" style={{ height: ROW_HEIGHT_PX }} aria-busy={!!pending}>
       {column.type === 'checkbox' ? (
-        <input type="checkbox" aria-label={column.name} checked={displayed === true}
-          disabled={disabled || !!pending} onChange={() => void commit(displayed !== true)}
-          className="mx-2 size-4 cursor-pointer accent-[var(--accent-default)] disabled:opacity-50" />
+        <Checkbox aria-label={column.name} checked={displayed === true}
+          disabled={disabled || !!pending} onChange={() => void commit(displayed !== true)} className="mx-2" />
       ) : editing ? (
         <input ref={inputRef} type={column.type === 'number' ? 'number' : column.type === 'date' ? 'date' : 'text'}
           aria-label={column.name} value={draft} onChange={(event) => setDraft(event.target.value)}
@@ -469,18 +469,17 @@ function InsertColumnDialog({
           </div>
           <div className="space-y-1">
             <div className="text-[11px] font-medium text-muted-foreground">{t('Type')}</div>
-            <select
+            <Select className="w-full"
               aria-label={t('Type')}
               value={type}
               onChange={(e) => setType(e.target.value as DataTableColumnType)}
-              className="w-full bg-card rounded-md px-3 py-2 text-[13px] text-foreground border-none"
             >
               <option value="text">{t('Text')}</option>
               <option value="number">{t('Number')}</option>
               <option value="date">{t('Date')}</option>
               <option value="select">{t('Single select')}</option>
               <option value="checkbox">{t('Checkbox')}</option>
-            </select>
+            </Select>
           </div>
           {err && <div className="text-[12px] text-destructive">{err}</div>}
         </div>

@@ -121,7 +121,7 @@ export function ConceptSection({
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <button type="button" aria-label={t('{name} actions', { name: title })} title={t('More')} className={HEADER_BUTTON}>
-                <MoreHorizontal size={16} />
+                <MoreHorizontal size={14} />
               </button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">

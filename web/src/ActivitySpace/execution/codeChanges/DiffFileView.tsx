@@ -13,6 +13,7 @@ import type { CodeDiffFile, GithubLineComment } from '@/hooks/codeChangeData';
 import { useHighlighter } from './useHighlighter';
 import type { CodeChangeComment } from '@/types/database';
 import { LineCounts, Pill } from './codeChangeLabels';
+import { Checkbox } from '@/ui/checkbox';
 
 // One changed file in the review screen: its header, its hunks in unified or
 // split layout, and the line comments under the lines they were left on —
@@ -222,7 +223,7 @@ export const DiffFileView = forwardRef<HTMLDivElement, Props>(function DiffFileV
         {comments.length > 0 && <span className="text-[11px] text-muted-foreground">{t('{n} comments', { n: comments.length })}</span>}
         <LineCounts additions={file.additions} deletions={file.deletions} />
         <label className="ml-1 inline-flex shrink-0 cursor-pointer items-center gap-1.5 text-[12px] text-muted-foreground hover:text-foreground">
-          <input type="checkbox" checked={reviewed} onChange={() => onToggleReviewed()} className="size-3.5 accent-[var(--accent-default)]" />
+          <Checkbox checked={reviewed} onChange={() => onToggleReviewed()} />
           {t('Reviewed')}
         </label>
       </div>

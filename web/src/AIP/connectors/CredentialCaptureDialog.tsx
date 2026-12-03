@@ -14,6 +14,7 @@ import {
   declineCredentialRequest, saveSiteCredential, saveTokenCredential, stashCredentialOnce, testCapturedIntegration,
   useCredentialRequest,
 } from './credentialRequestData';
+import { Checkbox } from '@/ui/checkbox';
 
 // The capture dialog (secure-login PR2): the conversation's front
 // door for a credential, in the shape of the owner's reference — a
@@ -160,8 +161,8 @@ export function CredentialCaptureDialog({ spaceId, request, label, canEdit, onCl
           </Field>
 
           <label className="flex cursor-pointer items-center gap-2 text-[13px] text-foreground">
-            <input type="checkbox" checked={save} onChange={(e) => setSave(e.target.checked)}
-              disabled={!canEdit || busy} className="h-4 w-4 shrink-0 accent-[var(--accent)]" />
+            <Checkbox checked={save} onChange={(e) => setSave(e.target.checked)}
+              disabled={!canEdit || busy} />
             {t('Save to the secure credentials store')}
           </label>
           {!save && (

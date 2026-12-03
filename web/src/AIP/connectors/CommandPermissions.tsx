@@ -2,7 +2,6 @@
 
 import { formatError } from '@/Function/shared/formatError';
 import { useState } from 'react';
-import { cn } from '@/lib/utils';
 import { useI18n } from '@/Function/i18n/I18nProvider';
 import type { Integration, Json } from '@/types/database';
 import {
@@ -14,6 +13,7 @@ import { useIntegrationActions } from './data';
 import { useSpaceAutonomy, setAutonomyPin } from './autonomyData';
 import { autonomyLineFor, laneOfManifestCommand, pinChoicesFor, AUTONOMY_INCIDENT_WORDS, type AutonomyLine } from './autonomyModel';
 import type { AutonomyGrant, CommandTrackRecord } from '@/types/database';
+import { Select } from '@/ui/select';
 
 // What agents may do with an MCP connection, command by command. The
 // commands come from the server's own tool list (the connection test writes
@@ -185,11 +185,11 @@ export function CommandPermissions({ integration, spaceId, readOnly }: { integra
                 )}
                 {c.description && <span className="line-clamp-1 text-[11px] text-muted-foreground">{c.description}</span>}
               </span>
-              <select value={effective} disabled={readOnly || actions.update.isPending} onChange={(e) => set(c.name, e.target.value as Permission)}
+              <Select size="sm" value={effective} disabled={readOnly || actions.update.isPending} onChange={(e) => set(c.name, e.target.value as Permission)}
                 aria-label={t('Permission for {name}', { name: c.name })}
-                className={cn('rounded border border-border/60 bg-transparent px-1 py-0.5 text-[12px]', effective === 'deny' ? 'text-[var(--status-danger)]' : 'text-foreground')}>
+                style={effective === 'deny' ? { color: 'var(--status-danger-text)' } : undefined}>
                 {(['allow', 'ask', 'deny'] as const).map((p) => <option key={p} value={p}>{t(LABEL[p])}</option>)}
-              </select>
+              </Select>
             </div>
             <CommandRules rules={c.rules} disabled={readOnly || actions.update.isPending} onChange={(rules) => setRules(c.name, rules)} />
             {c.effect === 'write' && (
@@ -253,10 +253,9 @@ function CommandRules({ rules, disabled, onChange }: { rules: Rule[]; disabled: 
           <input value={pattern} onChange={(e) => setPattern(e.target.value)} placeholder={t('value (* matches anything)')} aria-label={t('Value')}
             className="w-40 rounded border border-border/60 bg-transparent px-1 py-0.5" />
           <span>→</span>
-          <select value={permission} onChange={(e) => setPermission(e.target.value as Permission)} aria-label={t('Permission')}
-            className="rounded border border-border/60 bg-transparent px-1 py-0.5">
+          <Select size="sm" value={permission} onChange={(e) => setPermission(e.target.value as Permission)} aria-label={t('Permission')}>
             {(['allow', 'ask', 'deny'] as const).map((p) => <option key={p} value={p}>{t(LABEL[p])}</option>)}
-          </select>
+          </Select>
           <button type="submit" disabled={!fieldOk || !pattern.trim()} className="rounded px-1.5 py-0.5 text-foreground hover:bg-muted/40 disabled:opacity-50">{t('Add')}</button>
           <button type="button" onClick={() => setAdding(false)} className="rounded px-1.5 py-0.5 text-muted-foreground hover:bg-muted/40">{t('Cancel')}</button>
         </form>

@@ -10,14 +10,14 @@ import { displayIdOf } from '@/Function/shared/element/displayId';
 import { assignmentHistory, evidenceCandidates, SKILL_LEVELS, skillKey, skillLevelLabel } from '@/Function/team/people';
 import type { TeamElement, TeamRosterEntry } from '@/Function/team/teamRoster';
 import type { useWorkerSkills } from '@/hooks/useWorkerSkills';
-import { FIELD, FONT, STATUS } from '@/shared/designTokens';
+import { FONT, STATUS } from '@/shared/designTokens';
 import { Button } from '@/ui/button';
 import { Input } from '@/ui/input';
 import type { WorkerSkill, WorkerSkillLevel } from '@/types/database';
+import { Select } from '@/ui/select';
 
 type Skills = ReturnType<typeof useWorkerSkills>;
 
-const SELECT = `${FIELD.base} ${FONT.sm} h-7 px-2 bg-transparent`;
 
 function ElementLine({ element, onOpenElement, trailing, note }: {
   element: TeamElement;
@@ -87,10 +87,10 @@ function SkillRow({ skill, entry, evidenceIds, skills, onOpenElement, onError }:
     <div className="flex flex-wrap items-center gap-2 py-2">
       <span className={`${FONT.base} font-medium text-foreground flex-1 min-w-32 truncate`}>{skill.name}</span>
       {entry.canManage
-        ? <select aria-label={t('Level of {name}', { name: skill.name })} className={SELECT} value={skill.level} disabled={busy}
+        ? <Select size="sm" aria-label={t('Level of {name}', { name: skill.name })} value={skill.level} disabled={busy}
           onChange={(event) => { void run(() => skills.setLevel(skill.id, Number(event.target.value) as WorkerSkillLevel)); }}>
           {SKILL_LEVELS.map((row) => <option key={row.level} value={row.level}>{t(row.label)}</option>)}
-        </select>
+        </Select>
         : <span className={`${FONT.sm} text-muted-foreground px-2`}>{t(skillLevelLabel(skill.level))}</span>}
       <Button variant="ghost" size="sm" aria-expanded={open} aria-controls={listId} onClick={() => setOpen((value) => !value)}>
         <DisclosureTriangle open={open} />
@@ -118,10 +118,10 @@ function SkillRow({ skill, entry, evidenceIds, skills, onOpenElement, onError }:
           event.preventDefault();
           if (pick) void run(async () => { await skills.addEvidence(skill.id, pick); setPick(''); });
         }}>
-          <select aria-label={t('Done Element to link as evidence')} className={`${SELECT} flex-1 min-w-48`} value={pick} disabled={busy} onChange={(event) => setPick(event.target.value)}>
+          <Select size="sm" className="flex-1 min-w-48" aria-label={t('Done Element to link as evidence')} value={pick} disabled={busy} onChange={(event) => setPick(event.target.value)}>
             <option value="">{t('Choose a done Element…')}</option>
             {candidates.map((element) => <option key={element.id} value={element.id}>{[displayIdOf(element), element.title].filter(Boolean).join(' ')}</option>)}
-          </select>
+          </Select>
           <Button type="submit" size="sm" disabled={busy || !pick}>{t('Link evidence')}</Button>
         </form>
         : <p className={`${FONT.sm} text-muted-foreground`}>{t('No other done Elements assigned to them in this Space.')}</p>)}
@@ -151,9 +151,9 @@ function AddSkill({ workerId, skills, suggestions, onError }: {
     <Input aria-label={t('Skill name')} placeholder={t('Add a skill, e.g. React or Triage')} list={listId} value={name} disabled={busy}
       maxLength={60} className="h-7 flex-1 min-w-48" onChange={(event) => setName(event.target.value)} />
     <datalist id={listId}>{suggestions.map((value) => <option key={value} value={value} />)}</datalist>
-    <select aria-label={t('Level')} className={SELECT} value={level} disabled={busy} onChange={(event) => setLevel(Number(event.target.value) as WorkerSkillLevel)}>
+    <Select size="sm" aria-label={t('Level')} value={level} disabled={busy} onChange={(event) => setLevel(Number(event.target.value) as WorkerSkillLevel)}>
       {SKILL_LEVELS.map((row) => <option key={row.level} value={row.level}>{t(row.label)}</option>)}
-    </select>
+    </Select>
     <Button type="submit" size="sm" disabled={busy || !name.trim()}>{t('Add skill')}</Button>
   </form>;
 }

@@ -49,7 +49,7 @@ export function PageActionRow({
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <button type="button" title={t('More')} aria-label={t('More')} className={ICON_BUTTON}>
-                    <MoreHorizontal size={16} />
+                    <MoreHorizontal size={14} />
                   </button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="start">{moreItems}</DropdownMenuContent>

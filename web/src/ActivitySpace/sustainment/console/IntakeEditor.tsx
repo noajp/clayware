@@ -4,7 +4,6 @@ import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } fr
 import { Button } from '@/ui/button';
 import { Input } from '@/ui/input';
 import { ArrowLeft, Check, Copy } from '@/ui/icons';
-import { FIELD } from '@/shared/designTokens';
 import { cn } from '@/lib/utils';
 import { useI18n } from '@/Function/i18n/I18nProvider';
 import { ConfirmDialog } from '@/Function/shared/ConfirmDialog';
@@ -16,6 +15,8 @@ import { formToIntake, intakeToForm, sameIntake, withIntake, withoutIntake, type
 import { useSustainmentIntakeTrigger, webhookAddress, type IntakeSeen } from '@/hooks/useSustainmentIntakeTrigger';
 import type { SustainmentFunction } from '@/types/database';
 import { FunctionStatusMark } from '../FunctionPage';
+import { Select as SelectBox } from '@/ui/select';
+import { Checkbox } from '@/ui/checkbox';
 
 // One intake of a function, edited in the console (PRODUCT.md §9.8): where
 // its records come in from (rows with columns, or a file the Sustainment's
@@ -269,10 +270,9 @@ export function IntakeEditor({ defs, functionId, intakeKey, onSave, onStatus, on
                       {!file && (
                         <span role="cell" className="flex justify-center">
                           <label className="flex size-11 cursor-pointer items-center justify-center rounded-sm hover:bg-[var(--surface-strong)] md:size-8">
-                            <input type="checkbox" checked={form.rowKey.includes(f.key)} disabled={!column.trim()}
+                            <Checkbox checked={form.rowKey.includes(f.key)} disabled={!column.trim()}
                               aria-label={t('{field} tells rows apart', { field: f.label || f.key })}
-                              onChange={(e) => set('rowKey', e.target.checked ? [...form.rowKey, f.key] : form.rowKey.filter((k) => k !== f.key))}
-                              className="size-4 accent-[var(--accent-default)]" />
+                              onChange={(e) => set('rowKey', e.target.checked ? [...form.rowKey, f.key] : form.rowKey.filter((k) => k !== f.key))} />
                           </label>
                         </span>
                       )}
@@ -430,10 +430,9 @@ function Row({ label, htmlFor, hint, className, children }: { label: string; htm
 
 function Select({ id, value, onChange, disabled, className, children }: { id: string; value: string; onChange: (value: string) => void; disabled?: boolean; className?: string; children: ReactNode }) {
   return (
-    <select id={id} value={value} disabled={disabled} onChange={(e) => onChange(e.target.value)}
-      className={cn(FIELD.base, 'h-8 w-full max-w-md px-2 text-[15px] leading-6 text-foreground outline-none md:text-[13px]', className)}>
+    <SelectBox className={cn('w-full max-w-md', className)} id={id} value={value} disabled={disabled} onChange={(e) => onChange(e.target.value)}>
       {children}
-    </select>
+    </SelectBox>
   );
 }
 

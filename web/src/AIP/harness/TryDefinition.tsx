@@ -11,6 +11,7 @@ import { startElementRun } from '@/AIP/ai/agentData';
 import { createElement } from '@/hooks/useSupabase';
 import { useOwnSpaceExplorer } from '@/hooks/useSpaceExplorer';
 import { setElementDefinition, type Definition } from '@/hooks/definitionData';
+import { Select } from '@/ui/select';
 
 // Try a definition once: what to work on and where it lives. It becomes an
 // ordinary Element under the chosen Object, following the definition, and
@@ -54,11 +55,10 @@ export function TryDefinition({ definition, onClose }: { definition: Definition;
           <p className="text-[12px] text-muted-foreground">{t('Runs once as an Element under the Object you choose. The AI follows this harness, and the result stays on that Element.')}</p>
           <Textarea autoFocus value={task} onChange={(e) => setTask(e.target.value)} rows={4} disabled={busy}
             placeholder={t('What should it work on? The first line becomes the Element’s title.')} className="text-[13px]" />
-          <select value={objectId} onChange={(e) => setObjectId(e.target.value)} disabled={busy} aria-label={t('Object')}
-            className="h-8 w-full rounded-md border border-border/60 bg-transparent px-2 text-[13px] text-foreground">
+          <Select className="w-full" value={objectId} onChange={(e) => setObjectId(e.target.value)} disabled={busy} aria-label={t('Object')}>
             <option value="">{t('Choose an Object…')}</option>
             {objects.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
-          </select>
+          </Select>
           {error && <p className="text-[12px] text-[var(--status-danger)]">{error}</p>}
         </div>
         <DialogFooter>

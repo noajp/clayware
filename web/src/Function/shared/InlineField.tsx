@@ -2,6 +2,7 @@
 
 import * as React from 'react';
 import { cn } from '@/lib/utils';
+import { Select } from '@/ui/select';
 
 // =============================================================
 // InlineField — light, calm form primitives (Linear × Asana).
@@ -21,7 +22,6 @@ const INLINE_FIELD_CLASS = [
 ].join(' ');
 
 const INLINE_INPUT_CLASS = `${INLINE_FIELD_CLASS} h-8 px-2.5`;
-const INLINE_SELECT_CLASS = `${INLINE_FIELD_CLASS} h-8 px-2.5`;
 const INLINE_TEXTAREA_CLASS = `${INLINE_FIELD_CLASS} px-2.5 py-2 leading-[1.45] resize-y`;
 
 export function InlineField({
@@ -63,8 +63,8 @@ export function InlineInput({ className, ...props }: React.ComponentProps<'input
   return <input className={cn(INLINE_INPUT_CLASS, className)} {...props} />;
 }
 
-export function InlineSelect({ className, ...props }: React.ComponentProps<'select'>) {
-  return <select className={cn(INLINE_SELECT_CLASS, className)} {...props} />;
+export function InlineSelect({ className, ...props }: React.ComponentProps<typeof Select>) {
+  return <Select className={cn('w-full', className)} {...props} />;
 }
 
 export function InlineTextarea({ className, ...props }: React.ComponentProps<'textarea'>) {

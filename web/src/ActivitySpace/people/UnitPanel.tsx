@@ -9,8 +9,8 @@ import { useActiveSpaceId } from '@/Function/space/activeSpaceStore';
 import { useSpaceRole } from '@/Function/space/data';
 import { useOrgUnitActions, useOrgUnits } from '@/hooks/orgUnitData';
 import { useTeamRoster } from '@/hooks/useTeamRoster';
+import { Select } from '@/ui/select';
 
-const SELECT = `${FONT.sm} h-7 rounded-md bg-transparent px-2 text-foreground hover:bg-[var(--surface-strong)] focus:bg-[var(--surface-raised)]`;
 
 /**
  * A unit's page under its members' load: who leads it, the units inside it,
@@ -48,11 +48,11 @@ export function UnitPanel({ unitId, onOpenUnit, onOpenWorker }: {
       <section className="space-y-1.5">
         <h3 className={`${FONT.sm} font-medium text-foreground`}>{t('Lead')}</h3>
         {canArrange ? (
-          <select aria-label={t('Lead')} className={SELECT} value={unit.lead_worker_id ?? ''}
+          <Select size="sm" aria-label={t('Lead')} value={unit.lead_worker_id ?? ''}
             onChange={(e) => update.mutate({ id: unit.id, patch: { lead_worker_id: e.target.value || null } })}>
             <option value="">{t('No lead')}</option>
             {[...workers].sort((a, b) => a.name.localeCompare(b.name)).map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}
-          </select>
+          </Select>
         ) : <p className={`${FONT.sm} text-muted-foreground`}>{lead?.name ?? t('No lead')}</p>}
       </section>
 
@@ -78,11 +78,11 @@ export function UnitPanel({ unitId, onOpenUnit, onOpenWorker }: {
           <span className="text-[12px] tabular-nums text-muted-foreground">{direct.length}</span>
           <span className="flex-1" />
           {canArrange && outside.length > 0 && (
-            <select aria-label={t('Add a member')} className={SELECT} value=""
+            <Select size="sm" aria-label={t('Add a member')} value=""
               onChange={(e) => { if (e.target.value) addMember.mutate({ unitId: unit.id, workerId: e.target.value }); }}>
               <option value="">{t('Add a member…')}</option>
               {outside.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}
-            </select>
+            </Select>
           )}
         </div>
         {direct.length === 0 ? (

@@ -9,6 +9,7 @@ import type { ClaywareObject } from '@/types/database';
 import { compareDecisionLab, type DecisionLabInput, type DecisionLabComparison, type DecisionLabScenario } from './decisionLabModel';
 import { displayIdOf } from '@/Function/shared/element/displayId';
 import { useI18n } from '@/Function/i18n/I18nProvider';
+import { Select } from '@/ui/select';
 
 type Plan = 'focus' | 'defer' | 'reassign';
 const PLAN_LABEL: Record<Plan, string> = { focus: 'Focus first', defer: 'Start 7 days later', reassign: 'Change assignee' };
@@ -107,10 +108,10 @@ export function DecisionLab({ input, objects, refreshing, canRecord = true, onRe
 
   if (!target) return <div className="space-y-2 py-2">
     <p role="status" className="text-[13px] leading-5">{t('The selected Element is no longer active in this Portfolio. Choose an Element to compare.')}</p>
-    <select aria-label={t('Choose another Element')} value="" onChange={(event) => { setSelectedId(event.target.value); resetResult(); }} className="h-8 w-full rounded-md border-0 bg-muted/40 px-2 text-[13px] leading-5 focus:bg-muted/60">
+    <Select className="w-full" aria-label={t('Choose another Element')} value="" onChange={(event) => { setSelectedId(event.target.value); resetResult(); }}>
       <option value="" disabled>{t('Choose an Element…')}</option>
       {candidates.map((element) => <option key={element.id} value={element.id}>{element.title}</option>)}
-    </select>
+    </Select>
   </div>;
 
   return (
@@ -131,17 +132,17 @@ export function DecisionLab({ input, objects, refreshing, canRecord = true, onRe
           <div className="min-w-0 space-y-1">
             <label htmlFor="decision-lab-search" className="text-[12px] leading-4 text-muted-foreground">{t('Explore an Element')}</label>
             <input id="decision-lab-search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder={t('Find an Element…')} className="h-8 w-full rounded-md border-0 bg-muted/40 px-2 text-[13px] leading-5 placeholder:text-muted-foreground focus:bg-muted/60" />
-            <select aria-label={t('Element to simulate')} value={target.id} onChange={(event) => { setSelectedId(event.target.value); resetResult(); }} className="h-8 w-full rounded-md border-0 bg-muted/40 px-2 text-[13px] leading-5 focus:bg-muted/60">
+            <Select className="w-full" aria-label={t('Element to simulate')} value={target.id} onChange={(event) => { setSelectedId(event.target.value); resetResult(); }}>
               {!visibleCandidates.some((element) => element.id === target.id) && <option value={target.id}>{target.title}</option>}
               {visibleCandidates.map((element) => <option key={element.id} value={element.id}>{displayIdOf(element) ? `${displayIdOf(element)} · ` : ''}{element.title}</option>)}
-            </select>
+            </Select>
             {query && !visibleCandidates.length && <p className="text-[12px] leading-4 text-muted-foreground">{t('No matches. The current selection is retained.')}</p>}
           </div>
           <div className="space-y-1">
             <label htmlFor="decision-lab-week" className="text-[12px] leading-4 text-muted-foreground">{t('Human working days')}</label>
-            <select id="decision-lab-week" value={workweek} onChange={(event) => { setWorkweek(event.target.value as 'weekdays' | 'everyday'); resetResult(); }} className="h-8 w-full rounded-md border-0 bg-muted/40 px-2 text-[13px] leading-5 focus:bg-muted/60">
+            <Select className="w-full" id="decision-lab-week" value={workweek} onChange={(event) => { setWorkweek(event.target.value as 'weekdays' | 'everyday'); resetResult(); }}>
               <option value="weekdays">{t('Monday–Friday')}</option><option value="everyday">{t('Every day')}</option>
-            </select>
+            </Select>
             <p className="text-[12px] leading-4 text-muted-foreground">{t('From {from} · up to {to}. AI and robots use daily capacity.', { from: dateLabel(input.today, t), to: dateLabel(result.horizonEnd, t) })}</p>
           </div>
         </div>
@@ -168,10 +169,10 @@ export function DecisionLab({ input, objects, refreshing, canRecord = true, onRe
 
         {plan === 'reassign' && <div className="space-y-1">
           <label htmlFor="decision-lab-worker" className="text-[12px] leading-4 text-muted-foreground">{t('Try one Worker in place of the current assignment')}</label>
-          <select id="decision-lab-worker" value={replacementId} onChange={(event) => { setWorkerId(event.target.value); resetResult(); }} className="h-8 w-full rounded-md border-0 bg-muted/40 px-2 text-[13px] leading-5 focus:bg-muted/60">
+          <Select className="w-full" id="decision-lab-worker" value={replacementId} onChange={(event) => { setWorkerId(event.target.value); resetResult(); }}>
             {!replacementId && <option value="">{t('No available Worker')}</option>}
             {availableWorkers.map((worker) => <option key={worker.id} value={worker.id}>{worker.name}</option>)}
-          </select>
+          </Select>
           <p className="text-[12px] leading-4 text-muted-foreground">{t('Capacity is checked across their visible work. Skills and permission to take over still need your judgment.')}</p>
         </div>}
         {plan === 'focus' && <p className="text-[12px] leading-4 text-muted-foreground">{t('Reserve capacity for this Element and its prerequisites first. Existing start dates and dependencies still apply.')}</p>}

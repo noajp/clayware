@@ -47,6 +47,7 @@ import {
 import type { InitiativeIntentState } from '@/hooks/useInitiativeIntent';
 import { WidgetHeaderAction } from '@/Function/widget';
 import { MenuIcon } from '@/ui/icons/MenuIcon';
+import { Select } from '@/ui/select';
 
 // =============================================================
 // InitiativeDecisions — where the choice gets written down.
@@ -951,17 +952,16 @@ function ReviewComposer({
       {draft.outcome === 'reversed' && siblings.length > 0 && (
         <label className="flex items-center gap-2 text-[12px] text-muted-foreground">
           {t('Replaced by')}
-          <select
+          <Select size="sm" className="flex-1 min-w-0"
             value={draft.supersededBy ?? ''}
             onChange={(e) => onDraft({ supersededBy: e.target.value || null })}
             aria-label={t('The decision taken in place of {title}', { title: decisionTitle })}
-            className={`${FIELD} flex-1 min-w-0 text-[12px]`}
           >
             <option value="">{t('Not recorded')}</option>
             {siblings.map((s) => (
               <option key={s.id} value={s.id}>{s.title}</option>
             ))}
-          </select>
+          </Select>
         </label>
       )}
       <div className="flex items-center gap-2">

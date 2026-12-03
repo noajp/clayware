@@ -169,7 +169,7 @@ export function CommentMenu({
             open ? 'opacity-100 text-foreground' : 'opacity-0 group-hover:opacity-100 focus-visible:opacity-100'
           }`}
         >
-          <MoreHorizontal size={12} />
+          <MoreHorizontal size={14} />
         </button>
       </DropdownMenuTrigger>
       <MenuShell as="dropdown" align={align}>

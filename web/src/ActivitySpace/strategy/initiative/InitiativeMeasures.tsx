@@ -454,7 +454,7 @@ function MeasureRow({
               aria-label={t("Options for {title}", { title: measure.title })}
               className={reveal}
             >
-              <MoreHorizontal size={12} />
+              <MoreHorizontal size={14} />
             </Button>
           </DropdownMenuTrigger>
           <MenuShell as="dropdown" width="standard" align="end">

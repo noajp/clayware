@@ -22,6 +22,7 @@ import { Popover, PopoverAnchor, PopoverTrigger, PopoverContent } from '@/ui/pop
 import { useI18n } from '@/Function/i18n/I18nProvider';
 import { formatAge } from '@/Function/shared/dateUtils';
 import { fetchApprovalRights } from '@/hooks/elementData';
+import { Select } from '@/ui/select';
 
 /** Records one decision and tells the people working on it. Shared by the
  *  approval menu and the banner a decider sees at the top of the Element. */
@@ -235,11 +236,10 @@ export function ElementApprovalMenu({ element, onRefresh, openSignal = 0 }: Prop
                   </span>
                 ))}
                 {canManage && candidates.length > 0 && (
-                  <select aria-label={t('Add a reviewer')} value="" onChange={(e) => { if (e.target.value) void addReviewer(e.target.value); }}
-                    className="h-6 rounded-md bg-muted/30 px-1 text-[12px] text-muted-foreground outline-none hover:bg-muted/40 focus:bg-muted/60">
+                  <Select size="sm" aria-label={t('Add a reviewer')} value="" onChange={(e) => { if (e.target.value) void addReviewer(e.target.value); }}>
                     <option value="">{t('+ Reviewer')}</option>
                     {candidates.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}
-                  </select>
+                  </Select>
                 )}
               </div>
             </div>

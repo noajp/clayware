@@ -8,6 +8,7 @@ import { answerQuestionTicket, fetchQuestionTicketById, useQuestionTicket } from
 import { questionTicketView } from '@/Function/shared/questionTicketModel';
 import { Button } from '@/ui/button';
 import { Textarea } from '@/ui/textarea';
+import { Checkbox } from '@/ui/checkbox';
 
 // A run's question, answered where the notification landed: the
 // Inbox (B12). The question leads; what decision turns on it and
@@ -181,7 +182,7 @@ export function QuestionTicketInboxCard({ ticketId, onAnswered, nextWaiting, onW
           </div>
           {view.standingTopic && (
             <label className={`flex items-start gap-2 ${FONT.sm} text-muted-foreground`}>
-              <input type="checkbox" checked={keep} disabled={working} onChange={(e) => setKeep(e.target.checked)} className="mt-0.5" />
+              <Checkbox checked={keep} disabled={working} onChange={(e) => setKeep(e.target.checked)} className="mt-0.5" />
               <span>{t('Use this answer from now on, so it is not asked again ({topic}). A rule already kept for this topic stays as it is.', { topic: view.standingTopic })}</span>
             </label>
           )}

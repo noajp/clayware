@@ -32,6 +32,7 @@ import {
   normalizeDataViewParams,
   parseCell,
 } from "./dataViewModel";
+import { Checkbox } from '@/ui/checkbox';
 
 const INPUT =
   "h-8 min-w-0 w-full rounded-sm bg-transparent px-2 text-[13px] leading-5 hover:bg-muted/40 focus:bg-muted/60 disabled:opacity-50";
@@ -252,8 +253,7 @@ export function DataViewWidget({ host, params: rawParams, setParams }: WidgetPro
     if (column.type === "checkbox")
       return (
         <label className="flex h-8 items-center gap-2 px-2 text-[13px] leading-5">
-          <input
-            type="checkbox"
+          <Checkbox
             aria-label={column.name}
             checked={value === true}
             disabled={saving}
@@ -436,8 +436,7 @@ export function DataViewWidget({ host, params: rawParams, setParams }: WidgetPro
                       key={c.id}
                       className="flex items-center gap-2 text-[12px] leading-4"
                     >
-                      <input
-                        type="checkbox"
+                      <Checkbox
                         checked={columns.some((column) => column.id === c.id)}
                         onChange={(e) => {
                           const checked = e.target.checked;

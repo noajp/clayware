@@ -5,6 +5,7 @@ import { Button } from '@/ui/button';
 import { Upload } from '@/ui/icons';
 import { useI18n } from '@/Function/i18n/I18nProvider';
 import type { IntakeDef } from '@/Function/sustainment/definition';
+import { Select } from '@/ui/select';
 
 // Hands a file that arrived (a PDF, a picture) to one of the function's
 // file intakes: the Sustainment's own AI reads it into one claim, on the
@@ -36,10 +37,9 @@ export function ReadFileControl({ intakes, reading, onRead }: {
     <div className="flex items-center gap-2">
       {failure && <span role="alert" className="max-w-[360px] truncate text-[12px] text-[var(--status-danger)]" title={failure}>{failure}</span>}
       {intakes.length > 1 && (
-        <select aria-label={t('Intake that reads it')} value={intake} onChange={(e) => setIntake(e.target.value)}
-          className="h-7 rounded-md border border-[var(--border-default)] bg-transparent px-2 text-[12px] text-foreground">
+        <Select size="sm" aria-label={t('Intake that reads it')} value={intake} onChange={(e) => setIntake(e.target.value)}>
           {intakes.map((i) => <option key={i.key} value={i.key}>{i.label || i.key}</option>)}
-        </select>
+        </Select>
       )}
       <input ref={input} type="file" className="hidden" accept="application/pdf,image/*,.txt,.eml"
         aria-label={t('File to read')} onChange={(e) => void pick(e.target.files?.[0])} />
