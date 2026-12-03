@@ -747,11 +747,11 @@ export function CalendarView({ elements: sourceElements, objects, onObjectClick,
       {/* Color Picker Modal */}
       {showColorPicker && selectedElement && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50"
+          className="fixed inset-0 z-50 flex items-center justify-center"
           onClick={() => setShowColorPicker(false)}
         >
           <div
-            className="bg-card rounded-lg shadow-xl p-4 w-[280px]"
+            className="gloss-overlay gloss-dialog rounded-lg p-4 w-[280px]"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between mb-3">

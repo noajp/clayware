@@ -46,8 +46,8 @@ export function DeletedElementsDialog({ objectId, objectName, mine, onClose, onR
 
   return (
     <Dialog open onOpenChange={(open) => { if (!open) onClose(); }}>
-      <DialogContent className="max-w-lg">
-        <DialogHeader>
+      <DialogContent>
+        <DialogHeader className="max-sm:px-7 sm:pr-7">
           <DialogTitle>{objectName ? t('Deleted from {name}', { name: objectName }) : t('Deleted Elements')}</DialogTitle>
         </DialogHeader>
         <p className="text-[12px] text-muted-foreground">{t('Deleted Elements are kept with their history. Restoring brings the same Element back, with its people, comments and history. One whose Object no longer exists comes back as your own Element.')}</p>

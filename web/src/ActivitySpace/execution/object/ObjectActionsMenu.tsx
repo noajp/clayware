@@ -59,10 +59,10 @@ export function ObjectActionsMenu({
     if (!await appDialog.confirm(
       `Delete "${object.name}"? Its Elements that live only here are deleted too. This can't be undone.`,
     )) return;
+    // The page closes before the Object leaves the lists it is drawn from.
+    onDeleted?.();
     try {
       await deleteObject(object.id);
-      onDeleted?.();
-      await onRefresh?.();
     } catch (e) {
       console.error('Delete Object failed', e);
       if (e instanceof Error && e.message) await appDialog.alert(e.message);
@@ -75,12 +75,12 @@ export function ObjectActionsMenu({
     try {
       if (archived) {
         await restoreObject(object.id);
+        await onRefresh?.();
       } else {
         if (!await appDialog.confirm(t('Archive "{name}"? It leaves lists and pickers, and its Elements leave My Elements. Its data stays, and it can be restored from the Archived list.', { name: object.name }))) return;
-        await archiveObject(object.id);
         onDeleted?.();
+        await archiveObject(object.id);
       }
-      await onRefresh?.();
     } catch (e) {
       console.error('Archive Object failed', e);
       if (e instanceof Error && e.message) await appDialog.alert(e.message);

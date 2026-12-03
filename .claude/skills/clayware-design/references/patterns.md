@@ -78,4 +78,4 @@ Urgent（赤）/ High（橙）/ Medium / Low（灰の濃淡）/ 未設定。`PRI
 ## 面と島
 
 - 画面は `--surface-bg` の上に `--surface-raised` の島を置く。カードは `designTokens.ts` の `CARD` / `CARD_FLAT` を使う
-- メニューやダイアログは `--surface-overlay` と `--shadow-overlay`
+- メニューは `--surface-overlay` と `--shadow-overlay`。ダイアログは `gloss-overlay gloss-dialog`（`--surface-dialog` と `--shadow-dialog`）で、後ろの画面を暗くもぼかしもしない

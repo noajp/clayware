@@ -104,13 +104,13 @@ export function ObjectDraftDialog({ brief, initialDraft, onDraftReady, onClose, 
 
   return (
     <div
-      className="fixed inset-0 z-[60] flex items-center justify-center bg-black/50 backdrop-blur-sm p-6"
+      className="fixed inset-0 z-[60] flex items-center justify-center p-6"
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
     >
       <div
-        className="relative w-full max-w-xl bg-card border border-border rounded-lg shadow-2xl flex flex-col max-h-[88vh] overflow-hidden"
+        className="relative w-full max-w-xl gloss-overlay gloss-dialog rounded-lg flex flex-col max-h-[88vh] overflow-hidden"
         onMouseDown={(e) => e.stopPropagation()}
       >
         {/* Close */}

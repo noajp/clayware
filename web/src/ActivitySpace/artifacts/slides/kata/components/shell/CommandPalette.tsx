@@ -101,8 +101,8 @@ function PaletteBody({ onClose }: { onClose: () => void }) {
 
   let lastGroup = "";
   return createPortal(
-    <div className="fixed inset-0 z-[95] flex items-start justify-center bg-black/45 pt-[14vh]" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div ref={trapRef} tabIndex={-1} role="dialog" aria-modal="true" aria-label={tx("コマンド", "Commands")} className="anim-in w-[560px] overflow-hidden gloss-overlay rounded-[10px] border bg-k-panel">
+    <div className="fixed inset-0 z-[95] flex items-start justify-center pt-[14vh]" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+      <div ref={trapRef} tabIndex={-1} role="dialog" aria-modal="true" aria-label={tx("コマンド", "Commands")} className="anim-in w-[560px] overflow-hidden gloss-overlay gloss-dialog rounded-[10px] border bg-k-panel">
         <div className="flex items-center gap-3 border-b border-k-line px-4">
           <Search size={16} className="text-k-ink-3" />
           <input

@@ -1,6 +1,6 @@
 'use client';
 
-import { elementStatusInExplorer, type ExplorerData } from '@/Function/sync/explorerPatch';
+import { elementStatusInExplorer, removeObjectFromExplorer, type ExplorerData } from '@/Function/sync/explorerPatch';
 import { getQueryClient } from '@/lib/queryClient';
 
 
@@ -67,4 +67,12 @@ export function applyOptimisticExplorerPatch(
       qc.setQueryData(key, data);
     }
   };
+}
+
+/** Take an Object out of every cached list before its delete or archive is
+ *  written. A read already under way would put it back, so it is cancelled
+ *  first: the caller invalidates ['explorer'] when its write has settled. */
+export async function hideObjectFromLists(id: string): Promise<() => void> {
+  await getQueryClient().cancelQueries({ queryKey: EXPLORER_QUERY_PREFIX });
+  return applyOptimisticExplorerPatch((data) => removeObjectFromExplorer(data, id));
 }

@@ -339,3 +339,10 @@ export function reorderObjectsInExplorer(data: ExplorerData, updates: OrderUpdat
   if (!touched) return data;
   return { ...data, objects: [...next].sort(byOrder) };
 }
+
+/** Drop an Object, with its list of Elements. An Element that also lives in
+ *  another Object stays in that one's list. Same `data` when it is not here. */
+export function removeObjectFromExplorer(data: ExplorerData, id: string): ExplorerData {
+  if (!data.objects.some((o) => o.id === id)) return data;
+  return { ...data, objects: data.objects.filter((o) => o.id !== id) };
+}
