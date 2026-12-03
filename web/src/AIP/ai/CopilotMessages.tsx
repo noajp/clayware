@@ -284,10 +284,10 @@ export function AttachmentChips({ files, onRemove, align = 'end' }: { files: Cop
 }
 
 /**
- * The AI's work, as the trace under one line: "Thinking…" while the turn
- * runs, with each call appearing as it starts; once the answer begins the
- * line folds ("Thought for 6s"), so the answer is the thing to read. A step
- * opens to its card, with the arguments and what came back.
+ * The AI's work, as a chain of steps: "Thinking…" while the turn runs, with
+ * each call appearing as it starts; once the answer begins the chain folds to
+ * its title, so the answer is the thing to read. A step opens to its card,
+ * with the arguments and what came back.
  */
 function ToolSteps({ events, live, answered }: { events: ToolEvent[]; live: boolean; answered: boolean }) {
   const { t } = useI18n();
@@ -302,6 +302,8 @@ function ToolSteps({ events, live, answered }: { events: ToolEvent[]; live: bool
           key: String(i),
           primary: c.verb ? t(c.verb) : c.name,
           secondary: c.subject,
+          icon: <ToolKindIcon kind={c.kind} />,
+          count: typeof c.result?.rows === 'number' ? t('{n} rows', { n: c.result.rows }) : undefined,
           status,
           detail: (
             <ToolCallCard name={c.name} icon={<ToolKindIcon kind={c.kind} />}

@@ -732,6 +732,16 @@ button, a, input, select, textarea {
   animation: shimmer 2s linear infinite;
 }
 
+/* The AI's chain of steps (ThinkingTrace): a step's icon lands, its words are
+   written in, and the icon of the step under way beats. */
+@keyframes cot-land  { from { opacity: 0; transform: scale(0.4); } to { opacity: 1; transform: scale(1); } }
+@keyframes cot-write { from { opacity: 0; clip-path: inset(0 100% 0 0); } to { opacity: 1; clip-path: inset(0 -4px 0 0); } }
+@keyframes cot-beat  { 0%, 100% { scale: 1; } 50% { scale: 1.1; } }
+.cot-land  { animation: cot-land 440ms cubic-bezier(0.34, 1.56, 0.64, 1) both; }
+.cot-write { animation: cot-write 560ms 120ms cubic-bezier(0.33, 1, 0.68, 1) both; }
+.cot-beat  { animation: cot-beat 2.2s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .cot-beat { animation: none; } }
+
 /* A word of an answer still arriving: it resolves out of blur as it lands. */
 @keyframes word-in { from { opacity: 0; filter: blur(6px); } to { opacity: 1; filter: blur(0); } }
 .word-in { animation: word-in 600ms cubic-bezier(0.22, 1, 0.36, 1) both; }

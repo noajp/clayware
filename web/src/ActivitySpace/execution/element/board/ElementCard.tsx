@@ -49,20 +49,8 @@ import { MenuIcon } from '@/ui/icons/MenuIcon';
 const TITLE_MAX_LINES = 1;
 const TITLE_LINE_HEIGHT = 22;
 
-// The execute rail's geometry (card hover-execute design, D7): one
-// number family — a 112px rail (w-28), armed from the card's right 28px
-// edge zone, and peeked as a 28px tab where there is no hover.
-const EXECUTE_RAIL_EDGE_PX = 28;
-
-/** Pure. Whether a pointer x sits inside the card's right edge zone. */
-export function isExecuteEdgeZone(clientX: number, cardRight: number): boolean {
-  return clientX >= cardRight - EXECUTE_RAIL_EDGE_PX;
-}
-
-/** The rail's arrow, thick on purpose (owner addendum, 2026-11-10): a
- *  heavy stroke, not the hairline action glyph. Exported so every
- *  execute affordance — the rail, the Object chip segments on the
- *  Chain and in the Cascade — carries the same glyph, never a redraw. */
+/** The execute arrow, thick on purpose: a heavy stroke, not the hairline
+ *  action glyph. */
 function ThickArrowRight({ size }: { size: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor"
@@ -85,16 +73,12 @@ interface ElementCardProps {
   object?: { id?: string; name: string; icon?: string | null; color?: string | null; isNew?: boolean; via?: string } | null;
   /** Lines between the title and the footer, for what the host adds. */
   extra?: React.ReactNode;
-  /** The hover-execute rail's press (card hover-execute, PR1): the host
-   *  opens its ExecutePlanDialog for this Element. A host that passes
-   *  nothing renders the card exactly as before — no rail, no tab. */
+  /** The Run button's press: the host opens its ExecutePlanDialog for this
+   *  Element. Without it the button starts the run itself. */
   onExecute?: (element: ElementWithDetails) => void;
-  /** The Object chip's execute segment press (card hover-execute, PR2):
-   *  the host opens its ExecutePlanDialog for the Object the chip
-   *  names. Rendered only when the chip's Object carries an id and the
-   *  host passes this — a pill cannot slide, so the affordance is a
-   *  trailing segment on the chip (§3.5), never a second meaning for
-   *  the chip's body. */
+  /** The Object chip's execute segment press: the host opens its
+   *  ExecutePlanDialog for the Object the chip names. Rendered only when
+   *  the chip's Object carries an id and the host passes this. */
   onExecuteObject?: (objectId: string) => void;
 }
 
@@ -173,37 +157,13 @@ export function ElementCard({ element, onRefresh, onOpen, badge, object, extra, 
   };
   const stop = (e: React.SyntheticEvent) => e.stopPropagation();
 
-  // The execute rail (card hover-execute, PR1): armed when the pointer
-  // reaches the card's right edge zone, then held while the pointer
-  // stays on the card, so pushing to the edge and clicking the rail
-  // that slides in under the cursor is one gesture. A drag collapses
-  // and suppresses it — the drag image is always the resting card.
-  // Touch has no hover: a 28px tab peeks instead, its first tap reveals
-  // the full rail without activating, its second activates. A closed
-  // Element has nothing left for an AI to do (the footer's own rule),
-  // so it grows no rail.
-  const canExecute = !!onExecute && element.status !== 'done' && element.status !== 'cancelled';
-  const [armed, setArmed] = useState(false);
-  const [touchRevealed, setTouchRevealed] = useState(false);
-  const [draggingCard, setDraggingCard] = useState(false);
-  const railRevealed = canExecute && !draggingCard && (armed || touchRevealed);
-
   return (
     <div
       draggable={!editingTitle}
       onDragStart={(e) => {
         e.dataTransfer.setData('text/id', element.id);
         draggingRef.current = false;
-        setArmed(false);
-        setTouchRevealed(false);
-        setDraggingCard(true);
       }}
-      onDragEnd={() => setDraggingCard(false)}
-      onPointerMove={(e) => {
-        if (!canExecute || e.pointerType === 'touch') return;
-        if (isExecuteEdgeZone(e.clientX, e.currentTarget.getBoundingClientRect().right)) setArmed(true);
-      }}
-      onPointerLeave={() => { setArmed(false); setTouchRevealed(false); }}
       // A new press starts clean: the drag flag used to stick after a
       // text-select in the title (mousemove without a dragstart), swallowing
       // every later click on the card.
@@ -227,18 +187,7 @@ export function ElementCard({ element, onRefresh, onOpen, badge, object, extra, 
       }}
       className={`group/card relative cursor-grab overflow-hidden active:cursor-grabbing ${BOARD_CARD}`}
     >
-      {/* The track: the card's content in a full-width cell, the execute
-          rail in a 112px cell after it, clipped by the root. Revealed,
-          the track slides left by exactly the rail's width and the rail
-          lands flush at the card's right edge, full height — the card's
-          box never resizes. Keyboard: the track also slides on
-          focus-within, so tabbing to the rail reveals it first. */}
-      <div className={cn(
-        'flex motion-safe:transition-transform motion-safe:duration-200 motion-safe:ease-out',
-        railRevealed ? '-translate-x-28' : 'translate-x-0',
-        canExecute && 'group-focus-within/card:-translate-x-28',
-      )}>
-      <div className="w-full shrink-0 p-3">
+      <div className="p-3">
         {/* The headline: the title on one line, and the priority at the
             row's right end. No Status on the card — the column it stands
             in says where the work stands. */}
@@ -326,20 +275,15 @@ export function ElementCard({ element, onRefresh, onOpen, badge, object, extra, 
                   <ItemIcon icon={object.icon ?? null} color={object.color ?? null} size={12} fallback={<ObjectIcon size={12} />} />
                   <span className="truncate">{object.name}</span>
                   {object.isNew && <span className="shrink-0 text-muted-foreground/70">· {t('new')}</span>}
-                  {/* The Object's execute segment (PR2, §3.5): a trailing
-                      segment on the chip, apart from its body — the chip
-                      still only names the Object. It follows the rail's
-                      reveal discipline without the slide: shown while
-                      the card is armed, hovered or focused within, and
-                      always where there is no hover. */}
+                  {/* The Object's execute segment: apart from the chip's body —
+                      the chip still only names the Object. Shown while the
+                      card is hovered or focused within, and always where
+                      there is no hover. */}
                   {object.id && onExecuteObject && (
                     <button type="button" aria-label={t('Execute Object')} title={t('Execute Object')}
                       onPointerDown={stop}
                       onClick={(e) => { stop(e); onExecuteObject(object.id!); }}
-                      className={cn(
-                        '-mr-0.5 ml-0.5 flex shrink-0 items-center border-l border-border/60 pl-1 transition-opacity hover:text-foreground',
-                        railRevealed ? 'opacity-100' : 'opacity-0 group-hover/card:opacity-100 group-focus-within/card:opacity-100 [@media(hover:none)]:opacity-100',
-                      )}>
+                      className="-mr-0.5 ml-0.5 flex shrink-0 items-center border-l border-border/60 pl-1 opacity-0 transition-opacity hover:text-foreground group-hover/card:opacity-100 group-focus-within/card:opacity-100 [@media(hover:none)]:opacity-100">
                       <ThickArrowRight size={12} />
                     </button>
                   )}
@@ -430,7 +374,7 @@ export function ElementCard({ element, onRefresh, onOpen, badge, object, extra, 
             </Popover>
             {/* A closed Element has nothing left for an AI to do. */}
             {element.status !== 'done' && element.status !== 'cancelled' && (
-              <CardAgentControl elementId={element.id} onFinished={onRefresh} />
+              <CardAgentControl elementId={element.id} onStart={onExecute ? () => onExecute(element) : undefined} onFinished={onRefresh} />
             )}
           </div>
           <div className="flex shrink-0 items-center gap-2.5 text-[12px] text-muted-foreground">
@@ -439,38 +383,6 @@ export function ElementCard({ element, onRefresh, onOpen, badge, object, extra, 
           </div>
         </div>
       </div>
-      {canExecute && (
-        <button
-          type="button"
-          aria-label={t('Execute Element')}
-          onPointerDown={stop}
-          onClick={(e) => { stop(e); onExecute?.(element); }}
-          className="flex w-28 shrink-0 flex-col items-center justify-center gap-1.5 bg-primary text-primary-foreground transition-colors hover:bg-primary/90"
-        >
-          <ThickArrowRight size={26} />
-          <span className="text-center text-[11px] font-medium leading-tight">{t('Execute Element')}</span>
-        </button>
-      )}
-      </div>
-      {/* Touch (no hover): the rail's first 28px as an always-visible
-          tab at the right edge. The first tap reveals the full rail
-          without activating; the second tap activates. */}
-      {canExecute && (
-        <button
-          type="button"
-          aria-label={t('Execute Element')}
-          onPointerDown={stop}
-          onClick={(e) => {
-            stop(e);
-            if (!touchRevealed) setTouchRevealed(true);
-            else onExecute?.(element);
-          }}
-          className="absolute right-0 top-0 z-10 hidden h-full w-7 items-center justify-center bg-primary text-primary-foreground [@media(hover:none)]:flex"
-        >
-          <ThickArrowRight size={16} />
-        </button>
-      )}
     </div>
   );
 }
-
