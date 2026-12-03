@@ -2,11 +2,12 @@
 
 import { QUICK_CREATE } from '@/shared/designTokens';
 import { quickCreatePillClass as pillClass } from '@/Function/shared/QuickCreatePopup';
-import { Button } from '@/ui/button';
+import { QuickCreateField, QuickCreateFrame } from '@/Function/shared/QuickCreateFrame';
+import { ArtifactsPill, PortfoliosPill } from '@/ActivitySpace/strategy/createPills';
 
 import { useEffect, useRef, useState } from 'react';
-import { useEscapeLayer } from '@/Function/shared/keyboard';
-import { CalendarIcon, ChevronDown, User as UserIcon, X } from '@/ui/icons';
+import { isCommitEnter, isSubmitChord, useEscapeLayer } from '@/Function/shared/keyboard';
+import { CalendarIcon, ChevronDown, User as UserIcon } from '@/ui/icons';
 import { WorkerAvatar, type WorkerAvatarSubject } from '@/Function/shared/WorkerAvatar';
 import { ObjectIcon as BoxIcon } from '@/Function/shared/conceptIcons';
 import { DatePopover } from '@/Function/shared/date';
@@ -30,6 +31,10 @@ export interface NewObjectInput {
   type?: string | null;
   leadWorkerId?: string | null;
   dueDate?: string | null;       // 'YYYY-MM-DD'
+  /** The Portfolios it goes in. */
+  portfolioIds?: string[];
+  /** The Artifacts placed on it, as `artifactKey`s. */
+  artifactKeys?: string[];
 }
 
 interface QuickAddObjectPopupProps {
@@ -45,13 +50,13 @@ interface QuickAddObjectPopupProps {
   keyMissing?: (worker: WorkerAvatarSubject) => boolean;
   /** Object-type catalog (the Space's) for the Type pill. */
   types?: string[];
+  /** The Portfolio it was asked for from. */
+  defaultPortfolioId?: string | null;
 }
 
 /**
- * Object equivalent of QuickAddElementPopup. Single-Object popup (no
- * multi-paste — an Object's identity matters too much for batch creation).
- * Linear-style: rounded card lifted on a thin border at the bottom of the
- * viewport, no dimmer behind.
+ * A new Object's create card: one Object at a time (no multi-paste — an
+ * Object's identity matters too much for batch creation).
  */
 const NO_KEY_MISSING = () => false;
 
@@ -64,6 +69,7 @@ export function QuickAddObjectPopup({
   workers = [],
   keyMissing = NO_KEY_MISSING,
   types = [],
+  defaultPortfolioId = null,
 }: QuickAddObjectPopupProps) {
   const { t } = useI18n();
   const [name, setName] = useState('');
@@ -71,6 +77,8 @@ export function QuickAddObjectPopup({
   const [type, setType] = useState<string | null>(null);
   const [leadId, setLeadId] = useState<string | null>(null);
   const [dueDate, setDueDate] = useState<string | null>(null);
+  const [portfolioIds, setPortfolioIds] = useState<Set<string>>(new Set());
+  const [artifactKeys, setArtifactKeys] = useState<Set<string>>(new Set());
   const [busy, setBusy] = useState(false);
   const busyRef = useRef(false);
   const [error, setError] = useState<string | null>(null);
@@ -84,7 +92,6 @@ export function QuickAddObjectPopup({
     onOpenChange: (next: boolean) => setOpenMenu(next ? id : null),
   });
   const taRef = useRef<HTMLTextAreaElement | null>(null);
-  const descRef = useRef<HTMLTextAreaElement | null>(null);
 
   useEffect(() => {
     if (!open) return;
@@ -93,25 +100,16 @@ export function QuickAddObjectPopup({
     setType(null);
     setLeadId(null);
     setDueDate(null);
+    setPortfolioIds(new Set(defaultPortfolioId ? [defaultPortfolioId] : []));
+    setArtifactKeys(new Set());
     setError(null);
     const t = setTimeout(() => taRef.current?.focus(), 10);
     return () => clearTimeout(t);
-  }, [open]);
+  }, [open, defaultPortfolioId]);
 
   // Close on Esc — as a layer, so a picker opened from inside the popup takes
   // the key first and the popup gets the next one.
   useEscapeLayer(open, onClose);
-
-  useEffect(() => {
-    const ta = taRef.current; if (!ta) return;
-    ta.style.height = 'auto';
-    ta.style.height = `${Math.min(ta.scrollHeight, 120)}px`;
-  }, [name]);
-  useEffect(() => {
-    const ta = descRef.current; if (!ta) return;
-    ta.style.height = 'auto';
-    ta.style.height = `${Math.min(Math.max(ta.scrollHeight, QUICK_CREATE.descriptionMinHeight), 240)}px`;
-  }, [description]);
 
   const trimmedName = name.trim();
   const canSubmit = trimmedName.length > 0 && !busy;
@@ -130,6 +128,8 @@ export function QuickAddObjectPopup({
         type,
         leadWorkerId: leadId,
         dueDate,
+        portfolioIds: [...portfolioIds],
+        artifactKeys: [...artifactKeys],
       });
       onClose();
     } catch (e) {
@@ -144,63 +144,21 @@ export function QuickAddObjectPopup({
   const leadWorker = leadId ? workers.find((w) => w.id === leadId) ?? null : null;
 
   return (
-    <div className="fixed inset-x-0 bottom-6 z-50 flex justify-center px-4 pointer-events-none">
-      <div
-        className={QUICK_CREATE.panel}
-        role="dialog"
-        aria-label={t('Quick add Object')}
-      >
-        {/* Header */}
-        <div className={QUICK_CREATE.header}>
-          <span className={QUICK_CREATE.context}>
-            <BoxIcon size={12} />
-            <span className="truncate max-w-[200px]">{contextLabel ?? t('New Object')}</span>
-          </span>
-          <div className="flex-1" />
-          <button
-            onClick={onClose}
-            className="p-1 rounded-md text-muted-foreground hover:text-foreground hover:bg-[var(--surface-strong)] transition-colors"
-            aria-label={t('Close')}
-          >
-            <X size={14} />
-          </button>
-        </div>
-
-        {/* Name */}
-        <textarea
-          ref={taRef}
-          value={name}
-          onChange={(e) => setName(e.target.value)}
+    <QuickCreateFrame ariaLabel={t('Quick add Object')} icon={<BoxIcon size={12} />} title={contextLabel ?? t('New Object')}
+      error={error} footer={hint} submitLabel={busy ? t('Creating…') : t('Create')} submitDisabled={!canSubmit}
+      onSubmit={() => void handleSubmit()} onClose={onClose}>
+        <QuickCreateField kind="title" inputRef={taRef} value={name} onChange={setName}
+          label={t('Object name')} placeholder={t('Object name…')}
           onKeyDown={(e) => {
-            if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
-              e.preventDefault();
-              handleSubmit();
-            }
-          }}
-          placeholder={t('Object name…')}
-          aria-label={t('Object name')}
-          rows={1}
-          className={QUICK_CREATE.title}
-        />
-
-        {/* Description — compact at rest, grows with the content. */}
-        <textarea
-          ref={descRef}
-          value={description}
-          onChange={(e) => setDescription(e.target.value)}
+            if (isCommitEnter(e) || isSubmitChord(e)) { e.preventDefault(); void handleSubmit(); }
+          }} />
+        <QuickCreateField kind="description" value={description} onChange={setDescription}
+          label={t('Description')} placeholder={t('Add description…')}
           onKeyDown={(e) => {
-            if ((e.metaKey || e.ctrlKey) && e.key === 'Enter' && !e.nativeEvent.isComposing) {
-              e.preventDefault();
-              void handleSubmit();
-            }
-          }}
-          placeholder={t('Add description…')}
-          aria-label={t('Description')}
-          rows={2}
-          className={QUICK_CREATE.description}
-        />
+            if (isSubmitChord(e)) { e.preventDefault(); void handleSubmit(); }
+          }} />
 
-        {/* Pill row — Type / Lead / Due date */}
+        {/* Pill row — Type / Lead / Due date / Portfolios / Artifacts */}
         <div className={QUICK_CREATE.properties}>
           {/* Type — only when the Space has Object types.
               Iconless on purpose: Type is structural, not a label/tag, so the
@@ -269,22 +227,9 @@ export function QuickAddObjectPopup({
               <ChevronDown size={10} className="opacity-60" />
             </button>
           </DatePopover>
-
+          <PortfoliosPill selected={portfolioIds} onChange={setPortfolioIds} />
+          <ArtifactsPill selected={artifactKeys} onChange={setArtifactKeys} />
         </div>
-
-        {error && <p role="alert" className="pt-2 text-[12px] leading-4 text-destructive">{error}</p>}
-
-        <div className={QUICK_CREATE.footer}>
-          {hint && <span className="mr-auto min-w-0 text-[11px] text-muted-foreground">{hint}</span>}
-          <span className="hidden items-center gap-1 text-[11px] text-muted-foreground/70 sm:inline-flex">
-            <kbd className="kbd-key">⌘↵</kbd>
-          </span>
-          <Button variant="primary" onClick={handleSubmit} disabled={!canSubmit}>
-            {busy ? t('Creating…') : t('Create')}
-          </Button>
-        </div>
-      </div>
-    </div>
+    </QuickCreateFrame>
   );
 }
-

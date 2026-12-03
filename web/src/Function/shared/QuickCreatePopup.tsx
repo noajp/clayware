@@ -1,10 +1,8 @@
 'use client';
 
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { createPortal } from 'react-dom';
-import { X } from '@/ui/icons';
 import { QUICK_CREATE } from '@/shared/designTokens';
-import { Button } from '@/ui/button';
+import { QuickCreateField, QuickCreateFrame } from '@/Function/shared/QuickCreateFrame';
 import { useI18n } from '@/Function/i18n/I18nProvider';
 import { isCommitEnter, isSubmitChord, useEscapeLayer } from '@/Function/shared/keyboard';
 
@@ -37,12 +35,8 @@ interface QuickCreatePopupProps {
 }
 
 /**
- * The one shape every quick-create surface shares — the card lifted at the
- * bottom of the viewport with a context label, a big name field, an optional
- * description, a row of property pills and a Create button. Objects and
- * Elements set the pattern (QuickAddObjectPopup / QuickAddElementPopup); the
- * Notebook, Portfolio and Table popups are built on this so a "+" anywhere
- * opens the same kind of surface. Linear-style: no dimmer behind.
+ * The create card of a thing with a name and a description (a Portfolio, a
+ * Vision, a Notebook, a Table, …), on the frame every create card shares.
  */
 export function QuickCreatePopup({
   open,
@@ -67,7 +61,6 @@ export function QuickCreatePopup({
   const busyRef = useRef(false);
   const [error, setError] = useState<string | null>(null);
   const nameRef = useRef<HTMLTextAreaElement | null>(null);
-  const descRef = useRef<HTMLTextAreaElement | null>(null);
   // Every opening starts blank. Reset during render on the open edge (the
   // "adjust state from a prop" pattern) rather than in an effect, so the
   // blank fields never paint once with the previous text.
@@ -86,17 +79,6 @@ export function QuickCreatePopup({
   // Close on Esc — as a layer, so a picker opened from inside the popup takes
   // the key first and the popup gets the next one.
   useEscapeLayer(open, onClose);
-
-  useEffect(() => {
-    const ta = nameRef.current; if (!ta) return;
-    ta.style.height = 'auto';
-    ta.style.height = `${Math.min(ta.scrollHeight, 120)}px`;
-  }, [name]);
-  useEffect(() => {
-    const ta = descRef.current; if (!ta) return;
-    ta.style.height = 'auto';
-    ta.style.height = `${Math.min(Math.max(ta.scrollHeight, QUICK_CREATE.descriptionMinHeight), 240)}px`;
-  }, [desc]);
 
   const trimmedName = name.trim();
   const canSubmit = trimmedName.length > 0 && !busy;
@@ -121,97 +103,47 @@ export function QuickCreatePopup({
   };
 
   return (
-    <div className="fixed inset-x-0 bottom-6 z-50 flex justify-center px-4 pointer-events-none">
-      <div className={QUICK_CREATE.panel} role="dialog" aria-label={tr(ariaLabel)}>
-        <div className={QUICK_CREATE.header}>
-          <span className={QUICK_CREATE.context}>
-            {icon}
-            <span className="truncate max-w-[200px]">{tr(contextLabel)}</span>
-          </span>
-          <div className="flex-1" />
-          <button
-            onClick={onClose}
-            className="p-1 rounded-md text-muted-foreground hover:text-foreground hover:bg-[var(--surface-strong)] transition-colors"
-            aria-label={tr('Close')}
-          >
-            <X size={14} />
-          </button>
-        </div>
-
-        <textarea
-          ref={nameRef}
-          value={name}
-          onChange={(e) => setName(e.target.value)}
+    <QuickCreateFrame ariaLabel={tr(ariaLabel)} icon={icon} title={tr(contextLabel)} error={error} footer={hint && tr(hint)}
+      submitLabel={busy ? tr('Creating…') : tr(submitLabel)} submitDisabled={!canSubmit} onSubmit={() => void handleSubmit()} onClose={onClose}>
+      <QuickCreateField kind="title" inputRef={nameRef} value={name} onChange={setName}
+        label={tr(nameAriaLabel ?? namePlaceholder)} placeholder={tr(namePlaceholder)}
+        onKeyDown={(e) => {
+          // Enter creates (IME-safe via the shared helper), Shift+Enter wraps a long name.
+          if (isCommitEnter(e) || isSubmitChord(e)) { e.preventDefault(); void handleSubmit(); }
+        }} />
+      {description && (
+        <QuickCreateField kind="description" value={desc} onChange={setDesc}
+          label={tr('Description')} placeholder={tr(descriptionPlaceholder)}
           onKeyDown={(e) => {
-            // The name is the one single-line field: Enter creates (IME-safe
-            // via the shared helper), Shift+Enter still wraps a long name.
-            if (isCommitEnter(e) || isSubmitChord(e)) {
-              e.preventDefault();
-              void handleSubmit();
-            }
-          }}
-          placeholder={tr(namePlaceholder)}
-          aria-label={tr(nameAriaLabel ?? namePlaceholder)}
-          rows={1}
-          className={QUICK_CREATE.title}
-        />
-
-        {description && (
-          <textarea
-            ref={descRef}
-            value={desc}
-            onChange={(e) => setDesc(e.target.value)}
-            onKeyDown={(e) => {
-              // Multi-line: Enter is a newline, ⌘/Ctrl+Enter creates.
-              if (isSubmitChord(e)) {
-                e.preventDefault();
-                void handleSubmit();
-              }
-            }}
-            placeholder={tr(descriptionPlaceholder)}
-            aria-label={tr('Description')}
-            rows={2}
-            className={QUICK_CREATE.description}
-          />
-        )}
-
-        {children && <div className={QUICK_CREATE.properties}>{children}</div>}
-
-        {error && <p role="alert" className="pt-2 text-[12px] leading-4 text-destructive">{error}</p>}
-
-        <div className={QUICK_CREATE.footer}>
-          {hint && <span className="mr-auto min-w-0 text-[12px] text-muted-foreground">{tr(hint)}</span>}
-          <Button variant="primary" onClick={() => void handleSubmit()} disabled={!canSubmit}>
-            {busy ? tr('Creating…') : tr(submitLabel)}
-            {!busy && <kbd className="ml-1 inline-flex h-[16px] items-center justify-center rounded border border-white/30 px-1 text-[10px] font-medium leading-none opacity-85">⌘↵</kbd>}
-          </Button>
-        </div>
-      </div>
-    </div>
+            // Multi-line: Enter is a newline, ⌘/Ctrl+Enter creates.
+            if (isSubmitChord(e)) { e.preventDefault(); void handleSubmit(); }
+          }} />
+      )}
+      {children && <div className={QUICK_CREATE.properties}>{children}</div>}
+    </QuickCreateFrame>
   );
 }
 
 /**
  * The card opened from a menu or a list (a new unit, a new folder): `open`
  * shows it with what it is for (the parent unit, …), `card` is the card to
- * render. It is drawn at the top of the page, so a sidebar's clipping and
- * transform never reach it.
+ * render.
  */
 export function useQuickCreateCard<A = void>({ onSubmit, ...card }: Omit<QuickCreatePopupProps, 'open' | 'onClose' | 'onSubmit'> & {
   onSubmit: (input: QuickCreateInput, arg: A) => void | Promise<void>;
 }) {
   const [pending, setPending] = useState<{ arg: A } | null>(null);
-  const node = pending && typeof document !== 'undefined'
-    ? createPortal(<QuickCreatePopup {...card} open onClose={() => setPending(null)} onSubmit={(input) => onSubmit(input, pending.arg)} />, document.body)
+  const node = pending
+    ? <QuickCreatePopup {...card} open onClose={() => setPending(null)} onSubmit={(input) => onSubmit(input, pending.arg)} />
     : null;
   return { open: (arg: A) => setPending({ arg }), card: node };
 }
 
-/** The property-chip look every quick-create surface shares (sharp 6px Linear /
- *  Raycast corners, calm border, crisp active highlight). */
+/** The property-chip look every quick-create surface shares (a capsule,
+ *  calm border, crisp active highlight). */
 export function quickCreatePillClass(active: boolean): string {
   return [
-    'inline-flex items-center gap-1.5 h-7 px-2 rounded-md text-[12px] font-medium transition-colors border',
+    'inline-flex items-center gap-1.5 h-7 px-2.5 rounded-full text-[12px] font-medium transition-colors border',
     active
       ? 'bg-[var(--surface-strong)] border-[var(--border-default)] text-foreground hover:bg-[var(--surface-strong)]'
       : 'bg-[var(--surface-muted)]/70 border-[var(--border-subtle)] text-muted-foreground hover:border-[var(--border-default)] hover:bg-[var(--surface-strong)]/60 hover:text-foreground',

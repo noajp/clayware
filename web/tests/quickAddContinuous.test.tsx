@@ -164,7 +164,7 @@ describe('QuickAdd continuous create', () => {
 
     await vi.waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1));
     expect(getToasts()).toHaveLength(0);
-    await vi.waitFor(() => expect(screen.getByRole('status').textContent).toContain('Could not create it'));
+    await vi.waitFor(() => expect(screen.getByRole('alert').textContent).toContain('Could not create it'));
     expect(title.value).toBe('this one will not land');
     expect(onClose).not.toHaveBeenCalled();
   });
