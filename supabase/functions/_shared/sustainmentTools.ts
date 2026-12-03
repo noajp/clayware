@@ -4,6 +4,7 @@ import {
   DEFINITION_CONTRACT, DEFINITION_SECTIONS, SECTION_META, gapText, nextOrder, publishGaps, readDefinition, statusPatch, withSection,
   type DefinitionGap, type DefinitionSection, type FunctionDefinition, type FunctionStatus,
 } from "./sustainmentDefinition.ts";
+import { DESIGN_TOOLS, DESIGN_TOOL_NAMES, runDesignTool } from "./sustainmentDesign.ts";
 import { LEDGER_READ_TOOLS, LEDGER_TOOL_NAMES, LEDGER_WRITE_TOOLS, runLedgerTool } from "./sustainmentLedger.ts";
 import { SCHEMA_VIOLATION_PREFIX } from "./runEvents.ts";
 import { READING_TOOLS, READING_TOOL_NAMES, runReadingTool } from "./sustainmentReading.ts";
@@ -80,6 +81,7 @@ export const SUSTAINMENT_READ_TOOLS: ToolDef[] = [
       additionalProperties: false,
     },
   },
+  ...DESIGN_TOOLS,
   ...LEDGER_READ_TOOLS,
 ];
 
@@ -132,7 +134,7 @@ export const SUSTAINMENT_WRITE_TOOLS: ToolDef[] = [
   },
   {
     name: "createSustainmentFunction",
-    description: `Sustainment に機能（請求・経費など）を下書きとして足す。定義書の intent・sections・types・norms・intakes・approvals・matches・allocations・views・closings・subjects・screens を一緒に渡せる。定義書はトップレベルに平らに渡すのが正形（getSustainmentFunction の返り値は definition に入れ子だが、書き込みはその中身を展開する）。definition に入れ子で渡しても中身を展開して受け取る。${SECTIONS_HINT}${TYPED_HINT}`,
+    description: `Sustainment に機能（請求・経費など）を下書きとして足す。先に getSustainmentDesignGuide を一度読み、その決まりで types と screens を組む。定義書の intent・sections・types・norms・intakes・approvals・matches・allocations・views・closings・subjects・screens を一緒に渡せる。定義書はトップレベルに平らに渡すのが正形（getSustainmentFunction の返り値は definition に入れ子だが、書き込みはその中身を展開する）。definition に入れ子で渡しても中身を展開して受け取る。${SECTIONS_HINT}${TYPED_HINT}`,
     input_schema: {
       type: "object",
       properties: {
@@ -519,6 +521,7 @@ async function callerId(db: SupabaseClient, actor?: BoardActor): Promise<string>
 export async function runSustainmentTool(db: SupabaseClient, name: string, input: Record<string, unknown>, actor?: BoardActor): Promise<ToolResult> {
   // The ledger of a published function: its records, taken in, stated,
   // confirmed, reversed and corrected (sustainmentLedger.ts).
+  if (DESIGN_TOOL_NAMES.has(name)) return runDesignTool();
   if (LEDGER_TOOL_NAMES.has(name)) return await runLedgerTool(db, name, input, actor);
   // A file that arrived, read by the Sustainment's own AI into one claim
   // (sustainmentReading.ts).
