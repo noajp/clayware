@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, type ReactNode } from 'react';
-import { EyeOff, MoreHorizontal, Plus, SlidersHorizontal } from '@/ui/icons';
+import { MoreHorizontal, Plus, SlidersHorizontal } from '@/ui/icons';
 import { useHiddenSections } from '@/Function/shared/sectionVisibility';
 import { DisclosureTriangle } from '@/Function/shared/DisclosureTriangle';
 import { useI18n } from '@/Function/i18n/I18nProvider';
@@ -9,6 +9,7 @@ import { FONT } from '@/shared/designTokens';
 import {
   DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger,
 } from '@/ui/dropdown-menu';
+import { MenuIcon } from '@/ui/icons/MenuIcon';
 
 // =============================================================
 // A section of a concept's page that holds things added to it — a Vision's
@@ -80,7 +81,7 @@ export function ConceptSection({
   const addTrigger = (button: ReactNode) => addMenu ? (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>{button}</DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="min-w-[200px]">{addMenu}</DropdownMenuContent>
+      <DropdownMenuContent align="end">{addMenu}</DropdownMenuContent>
     </DropdownMenu>
   ) : button;
 
@@ -101,10 +102,10 @@ export function ConceptSection({
                   <SlidersHorizontal size={14} />
                 </button>
               </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="min-w-[180px]">
-                <DropdownMenuLabel className="text-[11px] font-normal text-muted-foreground">{t('Show')}</DropdownMenuLabel>
+              <DropdownMenuContent align="end">
+                <DropdownMenuLabel>{t('Show')}</DropdownMenuLabel>
                 {columns.map((c) => (
-                  <DropdownMenuCheckboxItem key={c.key} checked={!hidden.has(c.key)} className="text-[13px]"
+                  <DropdownMenuCheckboxItem key={c.key} checked={!hidden.has(c.key)}
                     onCheckedChange={() => toggle(c.key)} onSelect={(e) => e.preventDefault()}>
                     {c.label}
                   </DropdownMenuCheckboxItem>
@@ -123,9 +124,10 @@ export function ConceptSection({
                 <MoreHorizontal size={15} />
               </button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="min-w-[180px]">
-              <DropdownMenuItem onSelect={() => visibility.toggle(id)} className="gap-2.5 text-[13px]">
-                <EyeOff size={14} />{t('Hide section')}
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem onSelect={() => visibility.toggle(id)}>
+                <MenuIcon name="hide" />
+                {t('Hide section')}
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>

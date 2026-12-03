@@ -39,6 +39,7 @@ import { useI18n } from '@/Function/i18n/I18nProvider';
 import { fieldDisplayLabel } from '@/Function/property/fieldModel';
 import { EntityChip, TagBadge } from '@/Function/shared/EntityChip';
 import { PRIORITY } from '@/shared/designTokens';
+import { MenuIcon } from '@/ui/icons/MenuIcon';
 
 const PRIORITY_LABELS: Record<string, string> = Object.fromEntries(Object.entries(PRIORITY).map(([key, value]) => [key, value.label]));
 
@@ -824,7 +825,7 @@ export function LeadCell({
           <div className="px-2 py-1.5 text-[12px] text-muted-foreground">{t('No Workers')}</div>
         )}
         {workers.map((w) => (
-          <DropdownMenuItem key={w.id} onClick={() => onObjectUpdate(obj.id, { lead_id: w.id })} className="gap-2">
+          <DropdownMenuItem key={w.id} onClick={() => onObjectUpdate(obj.id, { lead_id: w.id })}>
             <WorkerAvatar worker={w} size={16} />
             <span className="flex-1 truncate">{w.name}</span>
             <ReachHint worker={w} />
@@ -834,7 +835,8 @@ export function LeadCell({
         {!empty && (
           <>
             <DropdownMenuSeparator />
-            <DropdownMenuItem onClick={() => onObjectUpdate(obj.id, { lead_id: null })} className="h-6 py-0 text-muted-foreground">
+            <DropdownMenuItem onClick={() => onObjectUpdate(obj.id, { lead_id: null })}>
+              <MenuIcon name="clear" />
               {t('Clear')}
             </DropdownMenuItem>
           </>

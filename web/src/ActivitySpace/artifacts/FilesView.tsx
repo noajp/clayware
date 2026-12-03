@@ -3,7 +3,7 @@
 import { formatError } from '@/Function/shared/formatError';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowUpRight, Folder as FolderIcon, FolderInput, Loader2, MoreHorizontal, Plus, RotateCcw, Search, Trash2, Upload, X } from '@/ui/icons';
+import { ArrowUpRight, Folder as FolderIcon, FolderInput, Loader2, MoreHorizontal, Plus, RotateCcw, Search, Trash2, X } from '@/ui/icons';
 import { Button } from '@/ui/button';
 import { ViewTabs } from '@/Function/shared/ViewTabs';
 import { useI18n } from '@/Function/i18n/I18nProvider';
@@ -36,6 +36,7 @@ import { NavNoteIcon, NavSlidesIcon } from '@/Frame/sidebar/NavIcons';
 import { createDeckInFolder, openDeck } from '@/ActivitySpace/artifacts/slides/artifactDecks';
 import { setNextNotebookFolder } from '@/ActivitySpace/artifacts/notebook/notebookActions';
 import { artifactTabOf, type ArtifactTab, type FilesRoute } from '@/Function/files/filesRoute';
+import { MenuIcon } from '@/ui/icons/MenuIcon';
 
 const OWNER_LABEL: Record<AttachmentOwnerKind, string> = {
   element: 'Element', object: 'Object', strategy: 'Portfolio', folder: 'Folder',
@@ -257,18 +258,18 @@ function ArtifactsBrowser({ navigation, onNavigate, onViewChange }: {
           <MenuShell as="dropdown" align="end">
             <MenuSectionLabel>{t('Choose where first')}</MenuSectionLabel>
             {objects.map((x) => (
-              <DropdownMenuItem key={x.id} onSelect={() => go({ tab, objectId: x.id })} className="gap-2.5 text-[13px]">
+              <DropdownMenuItem key={x.id} onSelect={() => go({ tab, objectId: x.id })}>
                 <ItemIcon icon={x.icon} color={x.color} size={14} fallback={<ObjectIcon size={14} />} />{x.name}
               </DropdownMenuItem>
             ))}
           </MenuShell>
         ) : (
         <MenuShell as="dropdown" align="end">
-          <DropdownMenuItem onSelect={newFolder} className="gap-2.5 text-[13px]"><FolderIcon size={14} />{t('New folder')}</DropdownMenuItem>
-          <DropdownMenuItem onSelect={() => uploadInput.current?.click()} className="gap-2.5 text-[13px]"><Upload size={14} />{t('Upload files')}</DropdownMenuItem>
+          <DropdownMenuItem onSelect={newFolder}><MenuIcon name="newFolder" />{t('New folder')}</DropdownMenuItem>
+          <DropdownMenuItem onSelect={() => uploadInput.current?.click()}><MenuIcon name="upload" />{t('Upload files')}</DropdownMenuItem>
           <DropdownMenuSeparator />
-          <DropdownMenuItem onSelect={() => void newNotebook()} className="gap-2.5 text-[13px]"><NavNoteIcon size={14} />{t('Notebook')}</DropdownMenuItem>
-          <DropdownMenuItem onSelect={() => void newDeck()} className="gap-2.5 text-[13px]"><NavSlidesIcon size={14} />{t('Slide')}</DropdownMenuItem>
+          <DropdownMenuItem onSelect={() => void newNotebook()}><MenuIcon name="notebook" />{t('Notebook')}</DropdownMenuItem>
+          <DropdownMenuItem onSelect={() => void newDeck()}><MenuIcon name="slide" />{t('Slide')}</DropdownMenuItem>
         </MenuShell>
         )}
       </DropdownMenu>
@@ -372,13 +373,14 @@ function FolderRow({ folder, where, onOpen }: { folder: Folder; where?: React.Re
           </button>
         </DropdownMenuTrigger>
         <MenuShell as="dropdown" align="end">
-          <DropdownMenuItem className="text-[13px]" onSelect={() => void appDialog.prompt(t('Folder name'), folder.name).then((name) => {
+          <DropdownMenuItem onSelect={() => void appDialog.prompt(t('Folder name'), folder.name).then((name) => {
             if (name?.trim() && name.trim() !== folder.name) rename.mutate({ id: folder.id, name }, { onError: fail });
-          })}>{t('Rename')}</DropdownMenuItem>
-          <DropdownMenuItem className="text-[13px] text-[var(--status-danger)]" onSelect={() => void (async () => {
+          })}><MenuIcon name="rename" />{t('Rename')}</DropdownMenuItem>
+          <DropdownMenuSeparator />
+          <DropdownMenuItem onSelect={() => void (async () => {
             if (!(await appDialog.confirm(t('Delete the folder "{name}"? This cannot be undone.', { name: folder.name })))) return;
             remove.mutate(folder.id, { onError: fail });
-          })()}>{t('Delete')}</DropdownMenuItem>
+          })()}><MenuIcon name="delete" />{t('Delete')}</DropdownMenuItem>
         </MenuShell>
       </DropdownMenu>
     </div>

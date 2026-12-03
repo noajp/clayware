@@ -5,6 +5,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSepara
 import { useI18n } from '@/Function/i18n/I18nProvider';
 import { cn } from '@/lib/utils';
 import { ELEMENT_ACTIONS, isHumanAction, type ElementAction } from './elementActionKinds';
+import { MenuIcon } from '@/ui/icons/MenuIcon';
 
 // What an Element asks someone to do, as a verb with an icon — the single
 // table of verb → glyph. Status says how far it got; the action says what
@@ -67,7 +68,7 @@ export function ActionPicker({ value, onChange, disabled, trigger }: {
   const { t } = useI18n();
   const stop = (e: React.SyntheticEvent) => e.stopPropagation();
   const row = (a: ElementAction) => (
-    <DropdownMenuItem key={a} onSelect={() => { if (a !== value) onChange(a); }} className="gap-2.5 py-1.5 text-[13px]">
+    <DropdownMenuItem key={a} onSelect={() => { if (a !== value) onChange(a); }}>
       <ActionIcon action={a} size={15} />
       <span className="flex-1">{t(ACTION_LABEL[a])}</span>
       {a === value && <MenuCheck />}
@@ -81,14 +82,14 @@ export function ActionPicker({ value, onChange, disabled, trigger }: {
           {value ? <ActionTag action={value} className="text-[13px]" /> : <span className="text-muted-foreground">{t('Set action')}</span>}
         </button>}
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="start" className="min-w-[200px]" onClick={stop}>
+      <DropdownMenuContent align="start" onClick={stop}>
         {ELEMENT_ACTIONS.filter(isHumanAction).map(row)}
         <DropdownMenuSeparator />
         {ELEMENT_ACTIONS.filter((a) => !isHumanAction(a)).map(row)}
         {value && (
           <>
             <DropdownMenuSeparator />
-            <DropdownMenuItem onSelect={() => onChange(null)} className="py-1.5 text-[13px] text-muted-foreground">{t('Clear')}</DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => onChange(null)}><MenuIcon name="clear" />{t('Clear')}</DropdownMenuItem>
           </>
         )}
       </DropdownMenuContent>

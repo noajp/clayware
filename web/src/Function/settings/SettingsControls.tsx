@@ -219,9 +219,9 @@ export function SelectControl({
           <ChevronDown size={12} className="opacity-60" />
         </button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="min-w-[160px]">
+      <DropdownMenuContent align="end">
         {options.map((opt) => (
-          <DropdownMenuItem key={opt} onSelect={() => onChange(opt)} className="gap-2 text-[12.5px]">
+          <DropdownMenuItem key={opt} onSelect={() => onChange(opt)}>
             <span className="flex-1">{t(opt)}</span>
             {value === opt && <MenuCheck />}
           </DropdownMenuItem>

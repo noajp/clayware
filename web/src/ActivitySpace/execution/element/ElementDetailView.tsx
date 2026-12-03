@@ -4,7 +4,7 @@ import { IslandHeader } from '@/Function/shared/MainIsland';
 import { runsInClaudeCode } from '@/Function/team/agentModel';
 import { handOverLabels } from '@/ActivitySpace/strategy/initiative/mission/missionModel';
 import { markElementCommentsRead } from '@/hooks/notificationData';
-import { PageActionRow, PAGE_MORE_ITEM } from '@/Function/shared/PageActionRow';
+import { PageActionRow } from '@/Function/shared/PageActionRow';
 import { AiWorkingMark } from '@/Function/shared/element/AiWorkingMark';
 import { useQuery } from '@tanstack/react-query';
 import { useCurrentUserId } from '@/providers/authContext';
@@ -99,13 +99,11 @@ import { ElementCommentsPanel } from './ElementCommentsPanel';
 import { ElementApprovalMenu } from './ElementApprovalMenu';
 import { ApprovalRequestBanner } from './ApprovalRequestBanner';
 import { ElementActionsMenu } from './ElementActionsMenu';
-import { FileText } from '@/ui/icons';
 import { ACTION_LABEL, ActionIcon, ActionPicker } from '@/Function/shared/elementAction';
 import { isElementAction, type ElementAction } from '@/Function/shared/elementActionKinds';
 import { FileImportActions, canImport } from './FileImportActions';
 import { requestNewDeck } from '@/ActivitySpace/artifacts/slides/newDeckRequest';
 import { openInApp } from '@/Function/shared/appNavigation';
-import { NavSlidesIcon } from '@/Frame/sidebar/NavIcons';
 import { useEscapeLayer } from '@/Function/shared/keyboard';
 import { NotePicker } from '@/ActivitySpace/artifacts/notebook/NotePicker';
 import { LinkedNoteEmbed } from '@/ActivitySpace/artifacts/notebook/LinkedNoteEmbed';
@@ -114,6 +112,7 @@ import { logActivity, useElementActivityLog, invalidateElementActivity, mergeAct
 import { useAuthContext } from '@/providers/AuthProvider';
 import { formatElementDate, parseDateOnly, toDateOnlyString } from '@/Function/shared/dateUtils';
 import { TypeMark, useTypeIcons } from '@/Function/shared/elementTypeIcon';
+import { MenuIcon } from '@/ui/icons/MenuIcon';
 
 interface ElementDetailViewProps {
   /** A notification reader stacks supplementary properties below the activity. */
@@ -780,9 +779,9 @@ function ElementDetailBody({
                     />
                   </button>
                 </DropdownMenuTrigger>
-                <DropdownMenuContent align="start" className="w-36">
+                <DropdownMenuContent align="start">
                   {priorityOptions.map(opt => (
-                    <DropdownMenuItem key={opt.priority} onClick={() => handlePriorityChange(opt.priority)} className="gap-2">
+                    <DropdownMenuItem key={opt.priority} onClick={() => handlePriorityChange(opt.priority)}>
                       <span className="flex w-5 items-center justify-center">
                         <PriorityMark priority={opt.priority} />
                       </span>
@@ -1002,7 +1001,7 @@ function ElementDetailBody({
               <DropdownMenu>
                 <DropdownMenuTrigger asChild><button type="button" className={TITLE_CHIP}><span className="flex shrink-0 scale-[0.8]"><PriorityMark priority={element.priority} /></span>{t(currentPriority.label)}</button></DropdownMenuTrigger>
                 <DropdownMenuContent align="start">
-                  {priorityOptions.map(opt => <DropdownMenuItem key={opt.priority} onClick={() => handlePriorityChange(opt.priority)} className="gap-2"><PriorityMark priority={opt.priority} />{t(opt.label)}</DropdownMenuItem>)}
+                  {priorityOptions.map(opt => <DropdownMenuItem key={opt.priority} onClick={() => handlePriorityChange(opt.priority)}><PriorityMark priority={opt.priority} />{t(opt.label)}</DropdownMenuItem>)}
                 </DropdownMenuContent>
               </DropdownMenu>
             </div>}
@@ -1043,12 +1042,14 @@ function ElementDetailBody({
             attachmentActions={(f) => (canImport(f.name) ? <FileImportActions file={f} /> : undefined)}
             moreItems={<>
               {!element.note_id && (
-                <DropdownMenuItem onSelect={() => setTimeout(() => setNotePickerOpen(true), 0)} className={PAGE_MORE_ITEM}>
-                  <FileText size={15} className="text-muted-foreground" />{t('Document')}
+                <DropdownMenuItem onSelect={() => setTimeout(() => setNotePickerOpen(true), 0)}>
+                  <MenuIcon name="document" />
+                  {t('Document')}
                 </DropdownMenuItem>
               )}
-              <DropdownMenuItem onSelect={() => { requestNewDeck(element.title); openInApp('slides'); }} className={PAGE_MORE_ITEM}>
-                <NavSlidesIcon size={15} />{t('Slide')}
+              <DropdownMenuItem onSelect={() => { requestNewDeck(element.title); openInApp('slides'); }}>
+                <MenuIcon name="slide" />
+                {t('Slide')}
               </DropdownMenuItem>
             </>}
             moreAnchor={<NotePicker open={notePickerOpen} onClose={() => setNotePickerOpen(false)} onPick={handlePickNote}

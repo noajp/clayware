@@ -1,9 +1,9 @@
 'use client';
 
 import { useCallback, useState, type ReactNode } from 'react';
-import { ChevronRight, MoreHorizontal } from '@/ui/icons';
-import { Button, ButtonAppearanceProvider } from '@/ui/button';
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/ui/dropdown-menu';
+import { ButtonAppearanceProvider } from '@/ui/button';
+import { ActionsButton, MORE_BUTTON, type ActionItem } from '@/Function/shared/ActionMenus';
+import { DisclosureTriangle } from '@/Function/shared/DisclosureTriangle';
 import { SidebarReveal } from '@/Function/shared/SidebarReveal';
 
 // The list a screen keeps inside its main island (Inbox, AI, Note): a title
@@ -34,52 +34,53 @@ export function PanelHeader({ title, count, actions }: { title?: string; count?:
   );
 }
 
-/** What scrolls under the header. */
+/** What scrolls under the header: without a bar, as every sidebar does. */
 export function PanelBody({ children }: { children: ReactNode }) {
-  return <div className="min-h-0 flex-1 overflow-y-auto px-1.5 pb-3 pt-1.5">{children}</div>;
+  return <div className="no-scrollbar min-h-0 flex-1 overflow-y-auto px-1.5 pb-3 pt-1.5">{children}</div>;
 }
 
-/** A group in the body: its name (a fold toggle), its own buttons at the
- *  right ("+" to add to it), and, on hover, its "…". */
+/** A group in the body, headed as a sidebar's sections are: its name (a fold
+ *  toggle), its own buttons at the right ("+" to add to it), and, on hover,
+ *  its "…". */
 export function PanelGroup({ title, open, onToggle, menu, actions, children }: {
   title: string;
   open: boolean;
   onToggle: () => void;
   /** The group's "…" items. */
-  menu?: { label: string; onSelect: () => void }[];
-  /** Buttons that stay in the heading's right end. */
+  menu?: ActionItem[];
+  /** Buttons that stay in the heading's right end (PanelGroupButton). */
   actions?: ReactNode;
   children: ReactNode;
 }) {
   return (
-    <div className="mt-3">
-      <div className="group/panel-group flex h-7 items-center gap-1 pl-2 pr-1">
+    <div className="group/srow mt-3.5">
+      <div className="mb-1 flex h-6 items-center gap-1 pr-1">
         <button type="button" onClick={onToggle} aria-expanded={open}
-          className="flex h-7 min-w-0 items-center gap-1 rounded-md text-[12px] font-medium text-muted-foreground transition-colors hover:text-foreground">
+          className="flex h-6 min-w-0 items-center gap-1.5 rounded-[5px] px-2 text-[11.5px] font-medium text-muted-foreground/85 transition-colors hover:text-foreground">
           <span className="truncate">{title}</span>
-          <ChevronRight size={11} className={`shrink-0 transition-transform ${open ? 'rotate-90' : ''}`} />
+          <DisclosureTriangle open={open} />
         </button>
-        <div className="flex-1" />
-        {actions && <div className="flex shrink-0 items-center gap-0.5">{actions}</div>}
-        {menu && menu.length > 0 && (
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button variant="ghost" size="icon-xs" aria-label={title}
-                className="opacity-0 group-hover/panel-group:opacity-100 focus-visible:opacity-100 data-[state=open]:opacity-100">
-                <MoreHorizontal size={14} />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="min-w-[180px]">
-              {menu.map((item) => (
-                <DropdownMenuItem key={item.label} onSelect={item.onSelect} className="text-[13px]">{item.label}</DropdownMenuItem>
-              ))}
-            </DropdownMenuContent>
-          </DropdownMenu>
-        )}
+        <div className="ml-auto flex shrink-0 items-center gap-0.5">
+          {actions}
+          {menu && <ActionsButton onRow align="end" items={menu} label={title} />}
+        </div>
       </div>
-      {open && <div className="flex flex-col">{children}</div>}
+      {open && <div className="space-y-0.5">{children}</div>}
     </div>
   );
+}
+
+/** A button in a group's heading: "+", a magnifier. */
+export function PanelGroupButton({ label, onClick, pressed, children }: { label: string; onClick: () => void; pressed?: boolean; children: ReactNode }) {
+  return (
+    <button type="button" onClick={onClick} title={label} aria-label={label} aria-pressed={pressed}
+      className={`${MORE_BUTTON} ${pressed ? 'bg-[var(--surface-strong)] text-foreground' : ''}`}>{children}</button>
+  );
+}
+
+/** What a group says in place of rows. */
+export function PanelNote({ children }: { children: ReactNode }) {
+  return <p className="px-2 py-1 text-[12px] text-muted-foreground/75">{children}</p>;
 }
 
 /** The ids a person pinned in one list, kept in this browser. */

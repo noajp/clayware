@@ -6,7 +6,7 @@ import React, { useState, useMemo, useRef, useEffect, useCallback, type ReactNod
 import type { ElementWithDetails } from '@/hooks/useSupabase';
 import type { ClaywareObjectWithChildren, Phase, ObjectMilestone } from '@/types/database';
 import { updateElement } from '@/hooks/useSupabase';
-import { CalendarDays, ChevronDown, Flag, Plus, X, ZoomIn, ZoomOut } from '@/ui/icons';
+import { CalendarDays, ChevronDown, Flag, Plus, ZoomIn, ZoomOut } from '@/ui/icons';
 import { Button } from '@/ui/button';
 import { Input } from '@/ui/input';
 import { Popover, PopoverContent, PopoverTrigger } from '@/ui/popover';
@@ -26,6 +26,7 @@ import { DEPENDENCY_KINDS, asDependencyKind, endsOfKind, kindOfEnds, type BarEnd
 import { addElementDependency, removeElementDependency, setElementDependencyKind } from '@/hooks/elementDependencyData';
 import { outlook, warmthGradient, warnsAboutTime } from '@/Function/shared/pace';
 import { useI18n } from '@/Function/i18n/I18nProvider';
+import { MenuIcon } from '@/ui/icons/MenuIcon';
 
 /** Pre-grouped band (e.g. a list's per-Object
  *  sections). When provided it wins over the legacy `object`-tree grouping. */
@@ -672,9 +673,9 @@ export function GanttView({
             <ChevronDown size={12} className="text-muted-foreground" />
           </button>
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="min-w-[160px]">
+        <DropdownMenuContent align="end">
           {(['day', 'week', 'month', 'quarter'] as ZoomLevel[]).map((z) => (
-            <DropdownMenuItem key={z} className="gap-2 text-[13px]" onSelect={() => { setZoom(z); setZoomScale(1); }}>
+            <DropdownMenuItem key={z} onSelect={() => { setZoom(z); setZoomScale(1); }}>
               <span className="flex-1">{t(ZOOM_LABEL[z])}</span>
               {zoom === z && <MenuCheck />}
             </DropdownMenuItem>
@@ -682,7 +683,7 @@ export function GanttView({
           {Math.abs(zoomScale - 1) > 1e-6 && (
             <>
               <DropdownMenuSeparator />
-              <DropdownMenuItem className="text-[13px]" onSelect={() => setZoomScale(1)}>{t('Reset zoom')}</DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => setZoomScale(1)}><MenuIcon name="reset" />{t('Reset zoom')}</DropdownMenuItem>
             </>
           )}
         </DropdownMenuContent>
@@ -1443,7 +1444,7 @@ export function GanttView({
                         <span className="h-px w-1.5" style={{ backgroundColor: g.stroke }} />
                       </button>
                     </DropdownMenuTrigger>
-                    <DropdownMenuContent align="start" className="min-w-[240px]">
+                    <DropdownMenuContent align="start" className="w-72">
                       <div className="flex items-center gap-2 px-2 py-1.5 text-[13px] text-foreground">
                         <ItemIcon icon={source?.icon ?? null} color={source?.color ?? null} size={14} fallback={<ObjectIcon size={14} />} />
                         <span className="min-w-0 truncate">{source?.title}</span>
@@ -1456,7 +1457,7 @@ export function GanttView({
                       {link.conflict && <div className="px-2 py-1 text-[12px] text-[var(--status-danger)]">{t('Dates overlap')}</div>}
                       <DropdownMenuSeparator />
                       {DEPENDENCY_KINDS.map((kind) => (
-                        <DropdownMenuItem key={kind} className="gap-2 text-[13px]" disabled={!onLinkKindChange}
+                        <DropdownMenuItem key={kind} disabled={!onLinkKindChange}
                           onSelect={() => { if ((link.kind ?? 'fs') !== kind) onLinkKindChange?.(link, kind); }}>
                           <span className="w-6 shrink-0 font-mono text-[11px] text-muted-foreground">{kind.toUpperCase()}</span>
                           <span className="flex-1">{t(DEPENDENCY_KIND_LABEL[kind])}</span>
@@ -1466,8 +1467,9 @@ export function GanttView({
                       {onLinkRemove && (
                         <>
                           <DropdownMenuSeparator />
-                          <DropdownMenuItem className="gap-2 text-[13px]" onSelect={() => onLinkRemove(link)}>
-                            <X size={14} />{t('Remove dependency')}
+                          <DropdownMenuItem onSelect={() => onLinkRemove(link)}>
+                            <MenuIcon name="unlink" />
+                            {t('Remove dependency')}
                           </DropdownMenuItem>
                         </>
                       )}

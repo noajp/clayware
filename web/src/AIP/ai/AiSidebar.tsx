@@ -1,50 +1,25 @@
 'use client';
 
 import { useState, type DragEvent } from 'react';
-import {
-  ChevronRight,
-  Folder as FolderIcon,
-  FolderInput,
-  FolderPlus,
-  MessageCircle,
-  MoreHorizontal,
-  Pencil,
-  Pin,
-  Plus,
-  Search,
-  SquarePen,
-  Trash2,
-} from '@/ui/icons';
-import { Button } from '@/ui/button';
+import { Folder as FolderIcon, Plus, Search } from '@/ui/icons';
 import { useI18n } from '@/Function/i18n/I18nProvider';
+import { ActionsButton, ActionsContextMenu, type ActionItem } from '@/Function/shared/ActionMenus';
 import { appDialog } from '@/Function/shared/appDialogStore';
-import { SidebarRow } from '@/Function/shared/SidebarRow';
-import { Panel, PanelBody, PanelGroup, PanelSearch, usePinned } from '@/Function/shared/PanelLayout';
+import { DisclosureTriangle } from '@/Function/shared/DisclosureTriangle';
+import { SidebarRow, SidebarRowAction } from '@/Function/shared/SidebarRow';
+import { Panel, PanelBody, PanelGroup, PanelGroupButton, PanelNote, PanelSearch, usePinned } from '@/Function/shared/PanelLayout';
 import { useCopilotConversation } from '@/AIP/ai/CopilotProvider';
 import type { AiSessionSummary } from '@/hooks/useAiConversations';
 import { RenameInput } from '@/Function/shared/RenameInput';
-import { formatAge } from '@/Function/shared/dateUtils';
-import {
-  ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuSeparator, ContextMenuSub, ContextMenuSubContent,
-  ContextMenuSubTrigger, ContextMenuTrigger,
-} from '@/ui/context-menu';
-import {
-  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubContent,
-  DropdownMenuSubTrigger, DropdownMenuTrigger,
-} from '@/ui/dropdown-menu';
 
 const PINNED = 'pinned';
 const FOLDERS = 'folders';
 const RECENT = 'recent';
 const DRAG_SESSION_TYPE = 'application/x-clayware-ai-session';
 
-/**
- * The AI screen's 2-layer conversation library:
- * - Layer 1: Folders (collapsible containers with folder icon, quiet count,
- *   direct "+" to start a chat inside, and drop target for filing chats).
- * - Layer 2: Conversations (files), nested along a crisp tree rail under their
- *   folder or listed under Pinned / Recent, draggable between folders and Recent.
- */
+/** Clay's conversations: the Main chat, what is pinned, folders with the
+ *  conversations in them, and the rest, newest first. A conversation is
+ *  dragged into a folder, or out of one. */
 export function AiSidebar({ onOpen }: { onOpen: () => void }) {
   const { t } = useI18n();
   const { library, sessionId, draftFolderId, openSession, newConversation, mainId, openMain } = useCopilotConversation();
@@ -59,10 +34,6 @@ export function AiSidebar({ onOpen }: { onOpen: () => void }) {
   const [query, setQuery] = useState('');
   const [draggedSessionId, setDraggedSessionId] = useState<string | null>(null);
   const [dropTarget, setDropTarget] = useState<string | null>(null);
-
-  // Radix hands focus back to the trigger as the menu closes; renaming after
-  // that lets the field keep it.
-  const startRename = (id: string) => { window.setTimeout(() => setRenaming(id), 0); };
 
   const startChat = (folderId: string | null = null) => {
     if (folderId) {
@@ -86,7 +57,7 @@ export function AiSidebar({ onOpen }: { onOpen: () => void }) {
       return next;
     });
     const id = await library.createFolder(t('New folder'));
-    if (id) startRename(id);
+    if (id) setRenaming(id);
   };
   const toggle = (id: string) => setClosed((prev) => {
     const next = new Set(prev);
@@ -151,99 +122,52 @@ export function AiSidebar({ onOpen }: { onOpen: () => void }) {
     />
   );
 
-  const sessionRow = (session: AiSessionSummary, nested: boolean) => {
+  const sessionActions = (session: AiSessionSummary): ActionItem[] => {
+    const places: ActionItem[] = [
+      ...folders.filter((f) => f.id !== session.folder_id)
+        .map((f) => ({ key: f.id, label: f.name, icon: 'folder' as const, onSelect: () => void library.moveSession(session.id, f.id) })),
+      ...(session.folder_id ? [{ key: 'none', label: t('No folder'), icon: 'moveOut' as const, onSelect: () => void library.moveSession(session.id, null) }] : []),
+    ];
+    return [
+      { key: 'pin', label: t(pins.isPinned(session.id) ? 'Unpin' : 'Pin'), icon: pins.isPinned(session.id) ? 'unpin' : 'pin', onSelect: () => pins.toggle(session.id) },
+      { key: 'rename', label: t('Rename'), icon: 'rename', onSelect: () => setRenaming(session.id) },
+      ...(places.length > 0 ? [{ key: 'move', label: t('Move to'), icon: 'move' as const, items: places }] : []),
+      { key: 'delete', label: t('Delete'), icon: 'delete', separatorBefore: true, onSelect: () => void deleteSession(session) },
+    ];
+  };
+
+  const sessionRow = (session: AiSessionSummary) => {
     const isActive = session.id === sessionId;
-    const isDragging = draggedSessionId === session.id;
     const isRenaming = renaming === session.id;
-    const age = session.updated_at ? formatAge(new Date(session.updated_at), true) : null;
     const title = session.title || t('Untitled');
+    const actions = sessionActions(session);
     return (
-      <ContextMenu key={session.id}>
-        <ContextMenuTrigger asChild>
-          <SidebarRow
-            active={isActive}
-            size={nested ? 'sm' : 'md'}
-            draggable={!isRenaming}
-            onDragStart={(e) => handleDragStart(e, session.id)}
-            onDragEnd={handleDragEnd}
-            className={isDragging ? 'opacity-45' : undefined}
-            actions={
-              <div className="relative flex items-center">
-                {age && (
-                  <span className="pr-1 text-[11px] tabular-nums text-muted-foreground/55 transition-opacity group-hover/srow:opacity-0 group-focus-within/srow:opacity-0 group-has-[[data-state=open]]/srow:opacity-0">
-                    {age}
-                  </span>
-                )}
-                <DropdownMenu>
-                  <DropdownMenuTrigger asChild>
-                    <button
-                      type="button"
-                      onClick={(e) => e.stopPropagation()}
-                      aria-label={t('More options')}
-                      className="absolute right-0 flex size-5 items-center justify-center rounded-[5px] text-muted-foreground opacity-0 transition-opacity hover:bg-[var(--surface-strong)] hover:text-foreground group-hover/srow:opacity-100 focus-visible:opacity-100 data-[state=open]:opacity-100"
-                    >
-                      <MoreHorizontal size={13} />
-                    </button>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="end" className="min-w-[180px]" onCloseAutoFocus={(e) => e.preventDefault()}>
-                    <DropdownMenuItem onSelect={() => pins.toggle(session.id)}><Pin /> {t(pins.isPinned(session.id) ? 'Unpin' : 'Pin')}</DropdownMenuItem>
-                    <DropdownMenuItem onSelect={() => startRename(session.id)}><Pencil /> {t('Rename')}</DropdownMenuItem>
-                    {folders.length > 0 && (
-                      <DropdownMenuSub>
-                        <DropdownMenuSubTrigger><FolderInput /> {t('Move to')}</DropdownMenuSubTrigger>
-                        <DropdownMenuSubContent className="min-w-[160px]">
-                          {folders.filter((f) => f.id !== session.folder_id).map((f) => (
-                            <DropdownMenuItem key={f.id} onSelect={() => void library.moveSession(session.id, f.id)}><FolderIcon /> {f.name}</DropdownMenuItem>
-                          ))}
-                          {session.folder_id && (
-                            <DropdownMenuItem onSelect={() => void library.moveSession(session.id, null)}>{t('No folder')}</DropdownMenuItem>
-                          )}
-                        </DropdownMenuSubContent>
-                      </DropdownMenuSub>
-                    )}
-                    <DropdownMenuSeparator />
-                    <DropdownMenuItem variant="destructive" onSelect={() => void deleteSession(session)}><Trash2 /> {t('Delete conversation')}</DropdownMenuItem>
-                  </DropdownMenuContent>
-                </DropdownMenu>
-              </div>
-            }
-          >
-            {isRenaming ? (
-              renameInput(title, (v) => void library.renameSession(session.id, v))
-            ) : (
-              <button
-                type="button"
-                onClick={() => open(session.id)}
-                onDoubleClick={() => startRename(session.id)}
-                title={title}
-                aria-current={isActive ? 'page' : undefined}
-                className="flex h-full min-w-0 flex-1 items-center text-left outline-none"
-              >
-                <span className="min-w-0 flex-1 truncate">{title}</span>
-              </button>
-            )}
-          </SidebarRow>
-        </ContextMenuTrigger>
-        <ContextMenuContent className="min-w-[180px]" onCloseAutoFocus={(e) => e.preventDefault()}>
-          <ContextMenuItem onSelect={() => pins.toggle(session.id)}><Pin /> {t(pins.isPinned(session.id) ? 'Unpin' : 'Pin')}</ContextMenuItem>
-          <ContextMenuItem onSelect={() => startRename(session.id)}><Pencil /> {t('Rename')}</ContextMenuItem>
-          {folders.length > 0 && (
-            <ContextMenuSub>
-              <ContextMenuSubTrigger><FolderInput /> {t('Move to')}</ContextMenuSubTrigger>
-              <ContextMenuSubContent className="min-w-[160px]">
-                {folders.filter((f) => f.id !== session.folder_id).map((f) => (
-                  <ContextMenuItem key={f.id} onSelect={() => void library.moveSession(session.id, f.id)}><FolderIcon /> {f.name}</ContextMenuItem>
-                ))}
-                {session.folder_id && (
-                  <ContextMenuItem onSelect={() => void library.moveSession(session.id, null)}>{t('No folder')}</ContextMenuItem>
-                )}
-              </ContextMenuSubContent>
-            </ContextMenuSub>
+      <ActionsContextMenu key={session.id} items={actions}>
+        <SidebarRow
+          active={isActive}
+          size="sm"
+          draggable={!isRenaming}
+          onDragStart={(e) => handleDragStart(e, session.id)}
+          onDragEnd={handleDragEnd}
+          className={draggedSessionId === session.id ? 'opacity-45' : undefined}
+          actions={<ActionsButton onRow align="end" items={actions} label={t('More options')} />}
+        >
+          {isRenaming ? (
+            renameInput(title, (v) => void library.renameSession(session.id, v))
+          ) : (
+            <button
+              type="button"
+              onClick={() => open(session.id)}
+              onDoubleClick={() => setRenaming(session.id)}
+              title={title}
+              aria-current={isActive ? 'page' : undefined}
+              className="flex h-full min-w-0 flex-1 items-center text-left outline-none"
+            >
+              <span className="min-w-0 flex-1 truncate">{title}</span>
+            </button>
           )}
-          <ContextMenuSeparator />
-          <ContextMenuItem variant="destructive" onSelect={() => void deleteSession(session)}><Trash2 /> {t('Delete conversation')}</ContextMenuItem>
-        </ContextMenuContent>
-      </ContextMenu>
+        </SidebarRow>
+      </ActionsContextMenu>
     );
   };
 
@@ -254,7 +178,6 @@ export function AiSidebar({ onOpen }: { onOpen: () => void }) {
   // The rest by time, newest first: the conversations in no folder.
   const recent = shown.filter((s) => !s.folder_id && !pins.isPinned(s.id))
     .sort((a, b) => b.updated_at.localeCompare(a.updated_at));
-  const groupIds = [...folders.map((f) => f.id), RECENT];
   const foldersSectionOpen = q ? true : !closed.has(FOLDERS);
 
   return (
@@ -264,7 +187,7 @@ export function AiSidebar({ onOpen }: { onOpen: () => void }) {
             conversation that always stays. */}
         <SidebarRow
           active={mainId !== null && sessionId === mainId}
-          icon={<MessageCircle size={15} />}
+          size="sm"
           label={t('Main chat')}
           onClick={openMainChat}
         />
@@ -275,153 +198,79 @@ export function AiSidebar({ onOpen }: { onOpen: () => void }) {
             title={t('Pinned')}
             open={!closed.has(PINNED)}
             onToggle={() => toggle(PINNED)}
-            menu={[
-              { label: t('New folder'), onSelect: () => void addFolder() },
-              { label: t('Collapse others'), onSelect: () => setClosed(new Set(groupIds)) },
-            ]}
           >
-            {pinnedSessions.map((s) => sessionRow(s, false))}
+            {pinnedSessions.map(sessionRow)}
           </PanelGroup>
         )}
 
-        {/* Layer 1 + Layer 2: Folders with nested conversation trees. The
-            heading stays even with no folder: it holds the way to make one. */}
+        {/* Folders with the conversations in them. The heading stays even with
+            no folder: it holds the way to make one. */}
         <PanelGroup
           title={t('Folders')}
           open={foldersSectionOpen}
           onToggle={() => toggle(FOLDERS)}
-          actions={
-            <Button variant="ghost" size="icon-xs" onClick={() => void addFolder()} title={t('New folder')} aria-label={t('New folder')}
-              className="text-muted-foreground hover:text-foreground">
-              <FolderPlus size={14} />
-            </Button>
-          }
+          actions={<PanelGroupButton label={t('New folder')} onClick={() => void addFolder()}><Plus size={14} /></PanelGroupButton>}
         >
-              <div className="flex flex-col gap-0.5">
-                {folders.map((folder) => {
-                  const inside = shown.filter((s) => s.folder_id === folder.id && !pins.isPinned(s.id));
-                  const hasDraft = sessionId === null && draftFolderId === folder.id;
-                  const containsActive = hasDraft || inside.some((s) => s.id === sessionId);
-                  const isOpen = q ? true : !closed.has(folder.id);
-                  const isDropOver = dropTarget === folder.id;
-                  return (
-                    <div
-                      key={folder.id}
-                      onDragOver={(e) => handleDragOverTarget(e, folder.id)}
-                      onDragLeave={() => { if (dropTarget === folder.id) setDropTarget(null); }}
-                      onDrop={(e) => handleDropOnTarget(e, folder.id)}
-                      className={`rounded-[7px] transition-colors ${isDropOver ? 'bg-[var(--accent-subtle)]' : ''}`}
-                    >
-                      <ContextMenu>
-                        <ContextMenuTrigger asChild>
-                          <SidebarRow
-                            size="md"
-                            className={containsActive && !isOpen ? 'text-foreground' : undefined}
-                            actions={
-                              <div className="flex items-center gap-0.5">
-                                {inside.length > 0 && (
-                                  <span className="px-1 text-[11px] tabular-nums text-muted-foreground/60 transition-opacity group-hover/srow:hidden group-focus-within/srow:hidden group-has-[[data-state=open]]/srow:hidden">
-                                    {inside.length}
-                                  </span>
-                                )}
-                                <button
-                                  type="button"
-                                  onClick={(e) => { e.stopPropagation(); startChat(folder.id); }}
-                                  title={t('New chat in folder')}
-                                  aria-label={t('New chat in folder')}
-                                  className="hidden size-5 items-center justify-center rounded-[5px] text-muted-foreground transition-colors hover:bg-[var(--surface-strong)] hover:text-foreground group-hover/srow:flex group-focus-within/srow:flex group-has-[[data-state=open]]/srow:flex"
-                                >
-                                  <Plus size={12} />
-                                </button>
-                                <DropdownMenu>
-                                  <DropdownMenuTrigger asChild>
-                                    <button
-                                      type="button"
-                                      onClick={(e) => e.stopPropagation()}
-                                      aria-label={t('More options')}
-                                      className="hidden size-5 items-center justify-center rounded-[5px] text-muted-foreground transition-colors hover:bg-[var(--surface-strong)] hover:text-foreground group-hover/srow:flex group-focus-within/srow:flex data-[state=open]:flex"
-                                    >
-                                      <MoreHorizontal size={13} />
-                                    </button>
-                                  </DropdownMenuTrigger>
-                                  <DropdownMenuContent align="end" className="min-w-[180px]" onCloseAutoFocus={(e) => e.preventDefault()}>
-                                    <DropdownMenuItem onSelect={() => startChat(folder.id)}><SquarePen /> {t('New chat')}</DropdownMenuItem>
-                                    <DropdownMenuItem onSelect={() => startRename(folder.id)}><Pencil /> {t('Rename')}</DropdownMenuItem>
-                                    <DropdownMenuSeparator />
-                                    <DropdownMenuItem variant="destructive" onSelect={() => void deleteFolder(folder.id, folder.name, inside.length)}><Trash2 /> {t('Delete folder')}</DropdownMenuItem>
-                                  </DropdownMenuContent>
-                                </DropdownMenu>
-                              </div>
-                            }
-                          >
-                            {renaming === folder.id ? (
-                              <>
-                                <FolderIcon size={14} className="shrink-0 text-foreground/75" />
-                                {renameInput(folder.name, (v) => void library.renameFolder(folder.id, v))}
-                              </>
-                            ) : (
-                              <button
-                                type="button"
-                                onClick={() => toggle(folder.id)}
-                                onDoubleClick={() => startRename(folder.id)}
-                                aria-expanded={isOpen}
-                                title={folder.name}
-                                className="flex h-full min-w-0 flex-1 items-center gap-1.5 text-left outline-none"
-                              >
-                                <FolderIcon
-                                  size={14}
-                                  className={`shrink-0 transition-colors ${
-                                    isDropOver || containsActive
-                                      ? 'text-[var(--accent-text)]'
-                                      : isOpen
-                                        ? 'text-foreground/75'
-                                        : 'text-muted-foreground/80'
-                                  }`}
-                                />
-                                <span className="min-w-0 truncate">{folder.name}</span>
-                                <ChevronRight
-                                  size={11}
-                                  aria-hidden
-                                  className={`shrink-0 text-muted-foreground/75 transition-transform duration-150 ${isOpen ? 'rotate-90' : ''}`}
-                                />
-                              </button>
-                            )}
-                          </SidebarRow>
-                        </ContextMenuTrigger>
-                        <ContextMenuContent className="min-w-[180px]" onCloseAutoFocus={(e) => e.preventDefault()}>
-                          <ContextMenuItem onSelect={() => startChat(folder.id)}><SquarePen /> {t('New chat')}</ContextMenuItem>
-                          <ContextMenuItem onSelect={() => startRename(folder.id)}><Pencil /> {t('Rename')}</ContextMenuItem>
-                          <ContextMenuSeparator />
-                          <ContextMenuItem variant="destructive" onSelect={() => void deleteFolder(folder.id, folder.name, inside.length)}><Trash2 /> {t('Delete folder')}</ContextMenuItem>
-                        </ContextMenuContent>
-                      </ContextMenu>
+          {folders.map((folder) => {
+            const inside = shown.filter((s) => s.folder_id === folder.id && !pins.isPinned(s.id));
+            const hasDraft = sessionId === null && draftFolderId === folder.id;
+            const containsActive = hasDraft || inside.some((s) => s.id === sessionId);
+            const isOpen = q ? true : !closed.has(folder.id);
+            const isRenaming = renaming === folder.id;
+            const actions: ActionItem[] = [
+              { key: 'new', label: t('New chat'), icon: 'newChat', onSelect: () => startChat(folder.id) },
+              { key: 'rename', label: t('Rename'), icon: 'rename', onSelect: () => setRenaming(folder.id) },
+              { key: 'delete', label: t('Delete'), icon: 'delete', separatorBefore: true, onSelect: () => void deleteFolder(folder.id, folder.name, inside.length) },
+            ];
+            return (
+              <div
+                key={folder.id}
+                onDragOver={(e) => handleDragOverTarget(e, folder.id)}
+                onDragLeave={() => { if (dropTarget === folder.id) setDropTarget(null); }}
+                onDrop={(e) => handleDropOnTarget(e, folder.id)}
+                className={`rounded-[7px] transition-colors ${dropTarget === folder.id ? 'bg-[var(--accent-subtle)]' : ''}`}
+              >
+                <ActionsContextMenu items={actions}>
+                  <SidebarRow
+                    size="sm"
+                    icon={<FolderIcon size={14} />}
+                    className={containsActive && !isOpen ? 'text-foreground' : undefined}
+                    actions={<>
+                      <ActionsButton onRow align="end" items={actions} label={t('More options')} />
+                      <SidebarRowAction label={t(isOpen ? 'Collapse {name}' : 'Expand {name}', { name: folder.name })} aria-expanded={isOpen} onClick={() => toggle(folder.id)}>
+                        <DisclosureTriangle open={isOpen} />
+                      </SidebarRowAction>
+                    </>}
+                  >
+                    {isRenaming ? (
+                      renameInput(folder.name, (v) => void library.renameFolder(folder.id, v))
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => toggle(folder.id)}
+                        onDoubleClick={() => setRenaming(folder.id)}
+                        aria-expanded={isOpen}
+                        title={folder.name}
+                        className="flex h-full min-w-0 flex-1 items-center text-left outline-none"
+                      >
+                        <span className="min-w-0 flex-1 truncate">{folder.name}</span>
+                      </button>
+                    )}
+                  </SidebarRow>
+                </ActionsContextMenu>
 
-                      {isOpen && (
-                        <div className="ml-[15px] mt-0.5 flex flex-col gap-0.5 border-l border-[var(--border-subtle)] pl-1">
-                          {hasDraft && (
-                            <SidebarRow
-                              active
-                              size="sm"
-                              label={t('New conversation')}
-                            />
-                          )}
-                          {inside.map((s) => sessionRow(s, true))}
-                          {inside.length === 0 && !hasDraft && !q && (
-                            <button
-                              type="button"
-                              onClick={() => startChat(folder.id)}
-                              className="flex h-[28px] items-center gap-1.5 rounded-[6px] px-2 text-left text-[12px] text-muted-foreground/65 transition-colors hover:bg-sidebar-accent/50 hover:text-foreground"
-                            >
-                              <Plus size={12} className="shrink-0" />
-                              <span className="truncate">{t('Start a chat…')}</span>
-                            </button>
-                          )}
-                        </div>
-                      )}
-                    </div>
-                  );
-                })}
+                {isOpen && (
+                  <div className="ml-[15px] mt-0.5 space-y-0.5 border-l border-[var(--border-subtle)] pl-1.5">
+                    {hasDraft && <SidebarRow active size="sm" label={t('New conversation')} />}
+                    {inside.map(sessionRow)}
+                    {inside.length === 0 && !hasDraft && !q && (
+                      <SidebarRow size="sm" icon={<Plus size={14} />} label={t('Start a chat…')} onClick={() => startChat(folder.id)} />
+                    )}
+                  </div>
+                )}
               </div>
+            );
+          })}
         </PanelGroup>
 
         {/* The conversations in no folder, newest first — also a drop target
@@ -438,42 +287,19 @@ export function AiSidebar({ onOpen }: { onOpen: () => void }) {
             open={q ? true : !closed.has(RECENT)}
             onToggle={() => toggle(RECENT)}
             actions={<>
-              <Button
-                variant={searching ? 'secondary' : 'ghost'}
-                size="icon-xs"
-                aria-pressed={searching}
-                onClick={() => { setSearching((v) => !v); setQuery(''); }}
-                title={t('Search conversations')}
-                aria-label={t('Search conversations')}
-                className="text-muted-foreground hover:text-foreground"
-              >
-                <Search size={13} />
-              </Button>
-              <Button variant="ghost" size="icon-xs" onClick={() => startChat()} title={t('New conversation')} aria-label={t('New conversation')}
-                className="text-muted-foreground hover:text-foreground">
-                <Plus size={14} />
-              </Button>
+              <PanelGroupButton label={t('Search conversations')} pressed={searching} onClick={() => { setSearching((v) => !v); setQuery(''); }}><Search size={14} /></PanelGroupButton>
+              <PanelGroupButton label={t('New conversation')} onClick={() => startChat()}><Plus size={14} /></PanelGroupButton>
             </>}
           >
-            {searching && (
-              <div className="px-0.5 pb-1">
-                <PanelSearch value={query} onChange={setQuery} placeholder={t('Search conversations')} />
-              </div>
-            )}
-            {recent.map((s) => sessionRow(s, false))}
-            {recent.length === 0 && draggedSessionId !== null && (
-              <div className="px-2.5 py-2 text-[12px] text-muted-foreground/75">{t('Move to Recent')}</div>
-            )}
-            {!q && sessions.length === 0 && (
-              <p className="px-2.5 py-2 text-[12px] text-muted-foreground/75">{t('No conversations yet')}</p>
-            )}
+            {searching && <PanelSearch value={query} onChange={setQuery} placeholder={t('Search conversations')} />}
+            {recent.map(sessionRow)}
+            {recent.length === 0 && draggedSessionId !== null && <PanelNote>{t('Move to Recent')}</PanelNote>}
+            {!q && sessions.length === 0 && <PanelNote>{t('No conversations yet')}</PanelNote>}
           </PanelGroup>
         </div>
 
-        {q && shown.length === 0 && (
-          <p className="px-2.5 py-6 text-center text-[12px] text-muted-foreground">{t('No results.')}</p>
-        )}
-        {library.error && <p role="alert" className="px-2.5 pt-2 text-[12px] text-[var(--status-danger)]">{library.error}</p>}
+        {q && shown.length === 0 && <PanelNote>{t('No results.')}</PanelNote>}
+        {library.error && <p role="alert" className="px-2 pt-2 text-[12px] text-[var(--status-danger)]">{library.error}</p>}
       </PanelBody>
     </Panel>
   );

@@ -11,6 +11,7 @@ import { DesignFrame } from '../design/DesignFrame';
 import { designDocument, designHandoff, type DesignSource } from '../design/model';
 import { WidgetHeaderAction, useWidgetMeta } from '../WidgetFrame';
 import type { WidgetProps } from '../types';
+import { MenuIcon } from '@/ui/icons/MenuIcon';
 
 function download(design: DesignSource) {
   const blob = new Blob([designDocument(design, window.location.origin)], { type: 'text/html' });
@@ -72,9 +73,9 @@ export function DesignWidget({ host, instanceId }: WidgetProps) {
       {store.current && <DropdownMenu>
         <DropdownMenuTrigger asChild><Button variant="ghost" size="icon-sm" aria-label={t('Design actions')}><MoreHorizontal size={14} /></Button></DropdownMenuTrigger>
         <MenuShell as="dropdown" align="end">
-          <DropdownMenuItem onSelect={() => { void navigator.clipboard.writeText(designHandoff(store.current!)).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1500); }); }}>{t('Copy HTML and CSS')}</DropdownMenuItem>
-          <DropdownMenuItem onSelect={() => download(store.current!)}>{t('Download as HTML')}</DropdownMenuItem>
-          {store.previous && <DropdownMenuItem disabled={locked} onSelect={() => void run(() => store.restore())}>{t('Bring back the previous design')}</DropdownMenuItem>}
+          <DropdownMenuItem onSelect={() => { void navigator.clipboard.writeText(designHandoff(store.current!)).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1500); }); }}><MenuIcon name="copy" />{t('Copy HTML and CSS')}</DropdownMenuItem>
+          <DropdownMenuItem onSelect={() => download(store.current!)}><MenuIcon name="download" />{t('Download as HTML')}</DropdownMenuItem>
+          {store.previous && <DropdownMenuItem disabled={locked} onSelect={() => void run(() => store.restore())}><MenuIcon name="reset" />{t('Bring back the previous design')}</DropdownMenuItem>}
         </MenuShell>
       </DropdownMenu>}
     </WidgetHeaderAction>

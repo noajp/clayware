@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { MoreHorizontal, Plus } from '@/ui/icons';
 import { Button } from '@/ui/button';
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/ui/dropdown-menu';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuSeparator } from '@/ui/dropdown-menu';
 import { useI18n } from '@/Function/i18n/I18nProvider';
 import { useActiveSpaceId } from '@/Function/space/activeSpaceStore';
 import { ItemIconButton } from '@/Function/shared/itemIcon/IconPicker';
@@ -12,6 +12,7 @@ import { useStatusName } from '@/Function/shared/StatusLook';
 import { ElementProgressMark } from '@/Function/shared/ElementProgressMark';
 import type { ElementStatus } from '@/types/database';
 import { createWorkStatus, deleteWorkStatus, saveWorkStatusLook, useElementStatusCounts, useWorkStatusCounts, useWorkStatuses } from '@/hooks/workStatuses';
+import { MenuIcon } from '@/ui/icons/MenuIcon';
 
 // Settings › Statuses: the seven stages an Element (scope 'element') or an
 // Object and a Portfolio (scope 'work') go through, each with its own status
@@ -111,10 +112,11 @@ export function StatusSettings({ scope }: { scope: StatusScope }) {
                           <MoreHorizontal size={14} />
                         </Button>
                       </DropdownMenuTrigger>
-                      <DropdownMenuContent align="end" className="min-w-[180px]">
-                        <DropdownMenuItem className="text-[13px]" onSelect={() => setRenaming(keyOf(status))}>{t('Rename')}</DropdownMenuItem>
-                        <DropdownMenuItem className={`text-[13px] ${status.builtin ? '' : 'text-[var(--status-danger)]'}`}
-                          onSelect={() => run(() => deleteWorkStatus(spaceId, status.rowId!))}>
+                      <DropdownMenuContent align="end">
+                        <DropdownMenuItem onSelect={() => setRenaming(keyOf(status))}><MenuIcon name="rename" />{t('Rename')}</DropdownMenuItem>
+                        <DropdownMenuSeparator />
+                        <DropdownMenuItem onSelect={() => run(() => deleteWorkStatus(spaceId, status.rowId!))}>
+                          <MenuIcon name={status.builtin ? 'reset' : 'delete'} />
                           {status.builtin ? t('Reset to default') : t('Delete')}
                         </DropdownMenuItem>
                       </DropdownMenuContent>

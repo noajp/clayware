@@ -477,7 +477,7 @@ function FilterPanel({
               setFilter({ ...DEFAULT_FILTER });
               setQuery('');
             }}
-            className={`${MENU_ROW} justify-center text-destructive hover:bg-destructive/10`}
+            className={MENU_ROW}
           >
             {t('Clear filters')}
           </button>

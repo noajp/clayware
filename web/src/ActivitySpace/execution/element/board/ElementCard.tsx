@@ -27,6 +27,7 @@ import { ItemIcon } from '@/Function/shared/itemIcon/ItemIcon';
 import { ObjectIcon } from '@/Function/shared/conceptIcons';
 import { NavStrategyIcon } from '@/Frame/sidebar/NavIcons';
 import { BOARD_CARD, CardDescription, Chip } from './BoardColumn';
+import { MenuIcon } from '@/ui/icons/MenuIcon';
 
 // The Element card: every Execution Chain draws the same one.
 // Top to bottom: the headline — the title on one line, and the priority
@@ -286,9 +287,9 @@ export function ElementCard({ element, onRefresh, onOpen, badge, object, extra, 
                     <PriorityMark priority={priority} />
                   </button>
                 </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="min-w-[140px]" onPointerDown={stop}>
+                <DropdownMenuContent align="end" onPointerDown={stop}>
                   {PRIORITY_ORDER.map((p) => (
-                    <DropdownMenuItem key={p} onClick={() => savePriority(p)} className="gap-2 text-[13px]">
+                    <DropdownMenuItem key={p} onClick={() => savePriority(p)}>
                       <PriorityMark priority={p} />
                       <span className="flex-1">{t(PRIORITY[p as keyof typeof PRIORITY]?.label ?? p)}</span>
                       {priority === p && <MenuCheck />}
@@ -297,7 +298,8 @@ export function ElementCard({ element, onRefresh, onOpen, badge, object, extra, 
                   {priority && (
                     <>
                       <DropdownMenuSeparator />
-                      <DropdownMenuItem onClick={() => savePriority(null)} className="text-[12px] text-muted-foreground">
+                      <DropdownMenuItem onClick={() => savePriority(null)}>
+                        <MenuIcon name="clear" />
                         {t('Clear')}
                       </DropdownMenuItem>
                     </>

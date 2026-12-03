@@ -1,7 +1,7 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import { Pencil, Plus, Trash2 } from '@/ui/icons';
+import { Plus } from '@/ui/icons';
 import type { NoteNode } from '@/types/notes';
 import { RenameInput } from '@/Function/shared/RenameInput';
 import { useI18n } from '@/Function/i18n/I18nProvider';
@@ -12,6 +12,7 @@ import {
   ContextMenuItem,
   ContextMenuSeparator,
 } from '@/ui/context-menu';
+import { MenuIcon } from '@/ui/icons/MenuIcon';
 
 interface FilesPaneProps {
   /** Header context — the active Section's name, or the Folder's while it
@@ -92,12 +93,12 @@ export function FilesPane({
           return (
             <ContextMenu key={file.id}>
               <ContextMenuTrigger asChild>{row}</ContextMenuTrigger>
-              <ContextMenuContent className="min-w-[170px]" onCloseAutoFocus={(e) => e.preventDefault()}>
-                {onRenameNode && <ContextMenuItem onSelect={() => startRename(file.id)}><Pencil /> {t('Rename')}</ContextMenuItem>}
+              <ContextMenuContent onCloseAutoFocus={(e) => e.preventDefault()}>
+                {onRenameNode && <ContextMenuItem onSelect={() => startRename(file.id)}><MenuIcon name="rename" />{t('Rename')}</ContextMenuItem>}
                 {onDeleteFile && (
                   <>
                     {onRenameNode && <ContextMenuSeparator />}
-                    <ContextMenuItem variant="destructive" onSelect={() => onDeleteFile(file.id)}><Trash2 /> {t('Delete page')}</ContextMenuItem>
+                    <ContextMenuItem onSelect={() => onDeleteFile(file.id)}><MenuIcon name="delete" />{t('Delete page')}</ContextMenuItem>
                   </>
                 )}
               </ContextMenuContent>

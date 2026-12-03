@@ -52,7 +52,7 @@ export function PageActionRow({
                     <MoreHorizontal size={15} />
                   </button>
                 </DropdownMenuTrigger>
-                <DropdownMenuContent align="start" className="min-w-[200px]">{moreItems}</DropdownMenuContent>
+                <DropdownMenuContent align="start">{moreItems}</DropdownMenuContent>
               </DropdownMenu>
               {moreAnchor}
             </div>
@@ -66,6 +66,3 @@ export function PageActionRow({
     </div>
   );
 }
-
-/** A "…" item of the row: an icon and a name, the size every page uses. */
-export const PAGE_MORE_ITEM = 'gap-2.5 py-1.5 text-[13px]';

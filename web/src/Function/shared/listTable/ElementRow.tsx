@@ -2,8 +2,7 @@
 
 import { ItemIcon } from '@/Function/shared/itemIcon/ItemIcon';
 import { memo, useState } from 'react';
-import { Grip, Lock, Trash2 } from '@/ui/icons';
-import { BUILTIN_COLUMN_ICONS } from '@/Function/property/columnTypes';
+import { Lock } from '@/ui/icons';
 import type { CustomColumnWithValues, ElementWithDetails, Worker } from '@/hooks/useSupabase';
 import { scheduleElementDetailPrefetch, cancelElementDetailPrefetch } from '@/hooks/elementDetailQueries';
 import { deleteElement, addElementAssignee, removeElementAssignee, fetchAssignableWorkers, noticeAssignmentFailed } from '@/hooks/useSupabase';
@@ -31,6 +30,7 @@ import { toDateOnlyString } from '@/Function/shared/dateUtils';
 import { useI18n } from '@/Function/i18n/I18nProvider';
 import { isOverdue } from '@/Function/shared/dateUtils';
 import { MenuCheck } from '@/ui/dropdown-menu';
+import { MenuIcon } from '@/ui/icons/MenuIcon';
 
 // Memoised element row. All props are reference-stable across the common
 // re-render trigger (an element field edit changes only that element's `el`
@@ -277,17 +277,16 @@ export const ElementRow = memo(function ElementRow({
     </tr>
       </ContextMenuTrigger>
       {canUpdate && (
-      <ContextMenuContent className="min-w-[200px]">
+      <ContextMenuContent>
         <ContextMenuSub {...subProps('status')}>
-          <ContextMenuSubTrigger className="gap-2" onPointerEnter={() => setOpenSub('status')}>
-            {BUILTIN_COLUMN_ICONS.status}
+          <ContextMenuSubTrigger onPointerEnter={() => setOpenSub('status')}>
+            <MenuIcon name="status" />
             {t('Status')}
           </ContextMenuSubTrigger>
-          <ContextMenuSubContent className="min-w-[170px]">
+          <ContextMenuSubContent>
             {STATUS_OPTIONS.map((o) => (
               <ContextMenuItem
                 key={o.value ?? 'none'}
-                className="gap-2"
                 onClick={() => onElementUpdate(el.id, { status: o.value })}
               >
                 <ElementProgressMark status={o.value} size={14} />
@@ -298,15 +297,14 @@ export const ElementRow = memo(function ElementRow({
           </ContextMenuSubContent>
         </ContextMenuSub>
         <ContextMenuSub {...subProps('priority')}>
-          <ContextMenuSubTrigger className="gap-2" onPointerEnter={() => setOpenSub('priority')}>
-            {BUILTIN_COLUMN_ICONS.priority}
+          <ContextMenuSubTrigger onPointerEnter={() => setOpenSub('priority')}>
+            <MenuIcon name="priority" />
             {t('Priority')}
           </ContextMenuSubTrigger>
-          <ContextMenuSubContent className="min-w-[150px]">
+          <ContextMenuSubContent>
             {PRIORITY_OPTIONS.map((o) => (
               <ContextMenuItem
                 key={o.value}
-                className="gap-2"
                 onClick={() => onElementUpdate(el.id, { priority: o.value as ElementWithDetails['priority'] })}
               >
                 <PriorityMark priority={o.value} />
@@ -325,15 +323,14 @@ export const ElementRow = memo(function ElementRow({
           />
         )}
         <ContextMenuSub {...subProps('due')}>
-          <ContextMenuSubTrigger className="gap-2" onPointerEnter={() => setOpenSub('due')}>
-            {BUILTIN_COLUMN_ICONS.due_date}
+          <ContextMenuSubTrigger onPointerEnter={() => setOpenSub('due')}>
+            <MenuIcon name="due" />
             {t('Due date')}
           </ContextMenuSubTrigger>
-          <ContextMenuSubContent className="min-w-[160px]">
+          <ContextMenuSubContent>
             {dueDatePresets(locale).map((p) => (
               <ContextMenuItem
                 key={p.label}
-                className="gap-2"
                 onClick={() => onElementUpdate(el.id, { due_date: p.value })}
               >
                 <span className="flex-1">{t(p.label)}</span>
@@ -344,9 +341,9 @@ export const ElementRow = memo(function ElementRow({
               <>
                 <ContextMenuSeparator />
                 <ContextMenuItem
-                  className="text-muted-foreground"
                   onClick={() => onElementUpdate(el.id, { due_date: null })}
                 >
+                  <MenuIcon name="clear" />
                   {t('Clear')}
                 </ContextMenuItem>
               </>
@@ -355,11 +352,11 @@ export const ElementRow = memo(function ElementRow({
         </ContextMenuSub>
         {allCustomColumns.length > 0 && (
           <ContextMenuSub {...subProps('more')}>
-            <ContextMenuSubTrigger className="gap-2" onPointerEnter={() => setOpenSub('more')}>
-              <Grip className="size-4" />
+            <ContextMenuSubTrigger onPointerEnter={() => setOpenSub('more')}>
+              <MenuIcon name="properties" />
               {t('More properties')}
             </ContextMenuSubTrigger>
-            <ContextMenuSubContent className="min-w-[190px] max-h-80 overflow-auto">
+            <ContextMenuSubContent className="max-h-80 overflow-auto">
               {allCustomColumns.map((col) => (
                 <PropertyContextSub
                   key={col.id}
@@ -378,7 +375,6 @@ export const ElementRow = memo(function ElementRow({
         )}
         <ContextMenuSeparator />
         <ContextMenuItem
-          className="gap-2 text-[var(--status-danger)] focus:text-[var(--status-danger)]"
           onPointerEnter={() => setOpenSub(null)}
           onClick={() => { void (async () => {
             // Asked first, as the bulk delete is: the row and what hangs off it
@@ -388,7 +384,8 @@ export const ElementRow = memo(function ElementRow({
             catch (e) { notifyError(e, t('Could not delete the Element.')); }
           })(); }}
         >
-          <Trash2 className="size-3.5" /> {t('Delete')}
+          <MenuIcon name="delete" />
+          {t('Delete')}
         </ContextMenuItem>
       </ContextMenuContent>
       )}
@@ -450,21 +447,19 @@ function AssigneeContextSub({
   return (
     <ContextMenuSub open={open} onOpenChange={onOpenChange}>
       <ContextMenuSubTrigger
-        className="gap-2"
         onPointerEnter={() => { load(); onTriggerEnter(); }}
         onFocus={load}
       >
-        {BUILTIN_COLUMN_ICONS.assignees}
+        <MenuIcon name="assignee" />
         {t('Assignee')}
       </ContextMenuSubTrigger>
-      <ContextMenuSubContent className="min-w-[190px] max-h-72 overflow-auto">
+      <ContextMenuSubContent className="max-h-72 overflow-auto">
         {workers.length === 0 ? (
           <div className="px-2 py-1.5 text-[12px] text-muted-foreground">{t('Loading…')}</div>
         ) : (
           workers.map((w) => (
             <ContextMenuItem
               key={w.id}
-              className="gap-2"
               onSelect={(e) => { e.preventDefault(); void toggle(w.id); }}
             >
               <WorkerAvatar worker={w} size={16} />
@@ -503,11 +498,10 @@ function PropertyContextSub({
     return (
       <ContextMenuSub open={subOpen} onOpenChange={onSubOpenChange}>
         <ContextMenuSubTrigger onPointerEnter={onTriggerEnter}>{col.name}</ContextMenuSubTrigger>
-        <ContextMenuSubContent className="min-w-[160px]">
+        <ContextMenuSubContent>
           {options.map((opt) => (
             <ContextMenuItem
               key={opt.value}
-              className="gap-2"
               onClick={() => void onChange(opt.value)}
             >
               <span className="flex-1">{opt.value}</span>
@@ -515,7 +509,8 @@ function PropertyContextSub({
             </ContextMenuItem>
           ))}
           {current && (
-            <ContextMenuItem className="text-muted-foreground" onClick={() => void onChange(null)}>
+            <ContextMenuItem onClick={() => void onChange(null)}>
+              <MenuIcon name="clear" />
               {t('Clear')}
             </ContextMenuItem>
           )}
@@ -532,11 +527,10 @@ function PropertyContextSub({
     return (
       <ContextMenuSub open={subOpen} onOpenChange={onSubOpenChange}>
         <ContextMenuSubTrigger onPointerEnter={onTriggerEnter}>{col.name}</ContextMenuSubTrigger>
-        <ContextMenuSubContent className="min-w-[160px]">
+        <ContextMenuSubContent>
           {options.map((opt) => (
             <ContextMenuItem
               key={opt.value}
-              className="gap-2"
               onSelect={(e) => { e.preventDefault(); void toggle(opt.value); }}
             >
               <span className="flex-1">{opt.value}</span>
@@ -552,7 +546,6 @@ function PropertyContextSub({
     const checked = !!raw;
     return (
       <ContextMenuItem
-        className="gap-2"
         onPointerEnter={onFlatEnter}
         onSelect={(e) => { e.preventDefault(); void onChange(!checked); }}
       >
@@ -566,7 +559,7 @@ function PropertyContextSub({
     ? t('Empty')
     : typeof raw === 'object' ? '…' : String(raw);
   return (
-    <ContextMenuItem className="gap-2" onPointerEnter={onFlatEnter} onClick={onOpenDetail}>
+    <ContextMenuItem onPointerEnter={onFlatEnter} onClick={onOpenDetail}>
       <span className="flex-1 truncate">{col.name}</span>
       <span className={`text-[11px] truncate max-w-[110px] ${raw == null || raw === '' ? 'text-muted-foreground/50' : 'text-muted-foreground'}`}>
         {display}

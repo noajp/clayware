@@ -565,8 +565,8 @@ textarea.quick-create-title {
 ::-webkit-scrollbar-thumb:hover { background: var(--border-strong); }
 /* The sidebar scrolls without a bar: a permanent rail beside the navigation
    is chrome the list does not need — the wheel and trackpad still scroll it. */
-.app-sidebar * { scrollbar-width: none; }
-.app-sidebar *::-webkit-scrollbar { display: none; }
+.app-sidebar *, .no-scrollbar { scrollbar-width: none; }
+.app-sidebar *::-webkit-scrollbar, .no-scrollbar::-webkit-scrollbar { display: none; }
 
 /* ---- Focus rings ----
  * No rings and no frames. Keyboard focus tints the control, the way a

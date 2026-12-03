@@ -1,7 +1,7 @@
 'use client';
 
 import { useMemo, useState, type ReactNode } from 'react';
-import { Diff, History, Loader2, RotateCcw, Trash2 } from '@/ui/icons';
+import { History, Loader2, RotateCcw, Trash2 } from '@/ui/icons';
 import { Button } from '@/ui/button';
 import { useI18n } from '@/Function/i18n/I18nProvider';
 import { appDialog } from '@/Function/shared/appDialogStore';
@@ -128,7 +128,7 @@ export function AttachmentPreview({ file, owner, actions, height }: { file: Atta
         {['xlsx', 'docx', 'pptx'].includes(officeKindOf(file.name) ?? '') && <>
           <div className={MENU_SEPARATOR} />
           <DropdownMenuItem disabled={!before} onSelect={() => setComparing((c) => !c)}>
-            <Diff size={13} /><span className="flex-1">{t('Show changes from the version before')}</span>{comparing && canCompare && <MenuCheck />}
+            <span className="flex-1">{t('Show changes from the version before')}</span>{comparing && canCompare && <MenuCheck />}
           </DropdownMenuItem>
         </>}
       </MenuShell>

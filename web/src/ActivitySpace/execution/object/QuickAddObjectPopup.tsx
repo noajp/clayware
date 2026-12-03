@@ -21,6 +21,7 @@ import {
   MenuCheck,
 } from '@/ui/dropdown-menu';
 import { ModelKeyRow } from '@/Function/team/ModelKeyRow';
+import { MenuIcon } from '@/ui/icons/MenuIcon';
 
 // One Object, with its initial fields.
 export interface NewObjectInput {
@@ -212,10 +213,10 @@ export function QuickAddObjectPopup({
                   <ChevronDown size={10} className="opacity-60" />
                 </button>
               </DropdownMenuTrigger>
-              <DropdownMenuContent align="start" className="min-w-[180px]">
-                <DropdownMenuLabel className="text-[10px] text-muted-foreground/70">{t('Type')}</DropdownMenuLabel>
+              <DropdownMenuContent align="start">
+                <DropdownMenuLabel>{t('Type')}</DropdownMenuLabel>
                 {types.map((t) => (
-                  <DropdownMenuItem key={t} onSelect={() => setType(t)} className="gap-2 text-[12px]">
+                  <DropdownMenuItem key={t} onSelect={() => setType(t)}>
                     <span className="flex-1 truncate">{t}</span>
                     {type === t && <MenuCheck />}
                   </DropdownMenuItem>
@@ -223,7 +224,7 @@ export function QuickAddObjectPopup({
                 {type && (
                   <>
                     <DropdownMenuSeparator />
-                    <DropdownMenuItem onSelect={() => setType(null)} className="text-[12px] text-muted-foreground">{t('Clear')}</DropdownMenuItem>
+                    <DropdownMenuItem onSelect={() => setType(null)}><MenuIcon name="clear" />{t('Clear')}</DropdownMenuItem>
                   </>
                 )}
               </DropdownMenuContent>
@@ -240,10 +241,10 @@ export function QuickAddObjectPopup({
                   <ChevronDown size={10} className="opacity-60" />
                 </button>
               </DropdownMenuTrigger>
-              <DropdownMenuContent align="start" className="min-w-[220px] max-h-[260px] overflow-y-auto">
-                <DropdownMenuLabel className="text-[10px] text-muted-foreground/70">{t('Object lead')}</DropdownMenuLabel>
+              <DropdownMenuContent align="start" className="max-h-[260px] overflow-y-auto">
+                <DropdownMenuLabel>{t('Object lead')}</DropdownMenuLabel>
                 {workers.map((w) => leadId !== w.id && keyMissing(w) ? <ModelKeyRow key={w.id} worker={w} /> : (
-                  <DropdownMenuItem key={w.id} onSelect={() => setLeadId(w.id)} className="gap-2 text-[12px]">
+                  <DropdownMenuItem key={w.id} onSelect={() => setLeadId(w.id)}>
                     <WorkerAvatar worker={w} size={16} />
                     <span className="flex-1 truncate">{w.name}</span>
                     {leadId === w.id && <MenuCheck />}
@@ -252,7 +253,7 @@ export function QuickAddObjectPopup({
                 {leadWorker && (
                   <>
                     <DropdownMenuSeparator />
-                    <DropdownMenuItem onSelect={() => setLeadId(null)} className="text-[12px] text-muted-foreground">{t('Clear')}</DropdownMenuItem>
+                    <DropdownMenuItem onSelect={() => setLeadId(null)}><MenuIcon name="clear" />{t('Clear')}</DropdownMenuItem>
                   </>
                 )}
               </DropdownMenuContent>

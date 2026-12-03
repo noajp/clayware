@@ -6,7 +6,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useQuery, useQueryClient, keepPreviousData } from '@tanstack/react-query';
-import { MoreHorizontal, Plus, Trash2 } from '@/ui/icons';
+import { MoreHorizontal, Plus } from '@/ui/icons';
 import { useI18n } from '@/Function/i18n/I18nProvider';
 import { useSpaceTypes } from '@/hooks/useSpaceTypes';
 import { fetchMyElements, type MyElementsData } from '@/hooks/myElementsData';
@@ -44,6 +44,7 @@ import {
   DEFAULT_STATE,
   type ListControlsState,
 } from '@/Function/shared/listControls';
+import { MenuIcon } from '@/ui/icons/MenuIcon';
 
 interface MyElementsViewProps {
   embedded?: boolean;
@@ -331,7 +332,7 @@ export function MyElementsView({ onRefresh, onNavigate, onViewChange, embedded =
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
                 <DropdownMenuItem onSelect={() => setDeletedOpen(true)}>
-                  <Trash2 size={14} />
+                  <MenuIcon name="history" />
                   {t('Deleted Elements')}
                 </DropdownMenuItem>
               </DropdownMenuContent>
@@ -376,7 +377,7 @@ export function MyElementsView({ onRefresh, onNavigate, onViewChange, embedded =
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end">
                   <DropdownMenuItem onSelect={() => setDeletedOpen(true)}>
-                    <Trash2 size={14} />
+                    <MenuIcon name="history" />
                     {t('Deleted Elements')}
                   </DropdownMenuItem>
                 </DropdownMenuContent>

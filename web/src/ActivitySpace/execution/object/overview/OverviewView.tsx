@@ -11,10 +11,9 @@ import { toggleReaction, updateObject, useWorkers } from '@/hooks/useSupabase';
 import { useObjectReactions } from '@/hooks/commentData';
 import { useAuthContext } from '@/providers/AuthProvider';
 import { Button } from '@/ui/button';
-import { FileText, Plus } from '@/ui/icons';
+import { Plus } from '@/ui/icons';
 import { DropdownMenuItem } from '@/ui/dropdown-menu';
-import { PageActionRow, PAGE_MORE_ITEM } from '@/Function/shared/PageActionRow';
-import { NavSlidesIcon } from '@/Frame/sidebar/NavIcons';
+import { PageActionRow } from '@/Function/shared/PageActionRow';
 import { requestNewDeck } from '@/ActivitySpace/artifacts/slides/newDeckRequest';
 import { openInApp } from '@/Function/shared/appNavigation';
 import { NotePicker } from '@/ActivitySpace/artifacts/notebook/NotePicker';
@@ -34,6 +33,7 @@ import {
   type WidgetHost,
   type Zone,
 } from '@/Function/widget';
+import { MenuIcon } from '@/ui/icons/MenuIcon';
 
 /** The rail beside; the document column is fixed, as on an Element's page.
  *  Nothing sits under the name, so there is no band. */
@@ -136,12 +136,14 @@ export function OverviewView({
                 filesOf={{ kind: 'object', id: object.id }}
                 moreItems={<>
                   {!object.note_id && (
-                    <DropdownMenuItem onSelect={() => setTimeout(() => setNotePickerOpen(true), 0)} className={PAGE_MORE_ITEM}>
-                      <FileText size={15} className="text-muted-foreground" />{t('Document')}
+                    <DropdownMenuItem onSelect={() => setTimeout(() => setNotePickerOpen(true), 0)}>
+                      <MenuIcon name="document" />
+                      {t('Document')}
                     </DropdownMenuItem>
                   )}
-                  <DropdownMenuItem onSelect={() => { requestNewDeck(object.name); openInApp('slides'); }} className={PAGE_MORE_ITEM}>
-                    <NavSlidesIcon size={15} />{t('Slide')}
+                  <DropdownMenuItem onSelect={() => { requestNewDeck(object.name); openInApp('slides'); }}>
+                    <MenuIcon name="slide" />
+                    {t('Slide')}
                   </DropdownMenuItem>
                 </>}
                 moreAnchor={<NotePicker open={notePickerOpen} onClose={() => setNotePickerOpen(false)}

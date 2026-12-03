@@ -40,6 +40,7 @@ import {
 } from '@/ActivitySpace/strategy/initiative/IntentTargetPicker';
 import type { InitiativeIntentState } from '@/hooks/useInitiativeIntent';
 import { WidgetHeaderAction } from '@/Function/widget';
+import { MenuIcon } from '@/ui/icons/MenuIcon';
 
 // =============================================================
 // InitiativeAssumptions — what the plan is standing on.
@@ -494,8 +495,8 @@ function AssumptionRow({
           <MenuShell as="dropdown" align="end">
             <DropdownMenuItem
               onClick={onDelete}
-              className="text-[var(--status-danger)] focus:text-[var(--status-danger)]"
             >
+              <MenuIcon name="delete" />
               {t('Delete assumption')}
             </DropdownMenuItem>
           </MenuShell>

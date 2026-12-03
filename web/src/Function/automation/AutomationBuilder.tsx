@@ -3,7 +3,7 @@
 import { useMemo, useState } from 'react';
 import { Button } from '@/ui/button';
 import { Input } from '@/ui/input';
-import { ChevronLeft, MoreHorizontal, Trash2 } from '@/ui/icons';
+import { ChevronLeft, MoreHorizontal } from '@/ui/icons';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/ui/dropdown-menu';
 import { OptionMenu } from '@/Function/shared/OptionMenu';
 import { Switch } from '@/Function/settings/SettingsControls';
@@ -44,6 +44,7 @@ import { WorkflowCanvas } from './WorkflowCanvas';
 import { ViewTabs } from '@/Function/shared/ViewTabs';
 import { decideAgentActionById, usePendingAgentAction } from '@/AIP/ai/agentData';
 import { useIsSpaceOwner } from '@/AIP/connectors/data';
+import { MenuIcon } from '@/ui/icons/MenuIcon';
 
 // The Automation builder shell (Automation builder design §4.2, PR1):
 // one automation open as Input → Clay → Output. The side zones are
@@ -237,9 +238,8 @@ export function AutomationBuilder({ a, spaceId, harnesses, objects, sources, tok
                 <MoreHorizontal size={14} />
               </Button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="min-w-[160px]">
+            <DropdownMenuContent align="end">
               <DropdownMenuItem
-                variant="destructive"
                 onSelect={() => {
                   void (async () => {
                     if (!(await appDialog.confirm(t('Delete the automation "{name}"? This cannot be undone.', { name: a.name })))) return;
@@ -247,7 +247,7 @@ export function AutomationBuilder({ a, spaceId, harnesses, objects, sources, tok
                   })();
                 }}
               >
-                <Trash2 size={13} />
+                <MenuIcon name="delete" />
                 {t('Delete')}
               </DropdownMenuItem>
             </DropdownMenuContent>

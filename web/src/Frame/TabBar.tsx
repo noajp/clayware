@@ -4,13 +4,14 @@ import { DndContext, PointerSensor, KeyboardSensor, useSensor, useSensors, close
 import { SortableContext, useSortable, horizontalListSortingStrategy, sortableKeyboardCoordinates, arrayMove } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { constrainTabDrag } from './tabDrag';
-import { Plus, List, Calendar, Users, BarChart3, GanttChart, ClipboardList, Trash2, FileText, Columns3, X } from '@/ui/icons';
+import { Plus, List, Calendar, Users, BarChart3, GanttChart, ClipboardList, FileText, Columns3, X } from '@/ui/icons';
 import { Button, ButtonAppearanceProvider } from '@/ui/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/ui/dropdown-menu';
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuTrigger } from '@/ui/context-menu';
 import { useI18n } from '@/Function/i18n/I18nProvider';
 import { CollapsingTabs } from '@/Function/shared/CollapsingTabs';
 import type { ObjectTab, ObjectTabType } from '@/types/database';
+import { MenuIcon } from '@/ui/icons/MenuIcon';
 
 interface TabBarProps {
   tabs: ObjectTab[];
@@ -115,13 +116,13 @@ export function TabBar({ tabs, activeTabId, onTabSelect, onTabClose, onTabCreate
                 </Button>
               </DropdownMenuTrigger>
             </ButtonAppearanceProvider>
-            <DropdownMenuContent align="start" className="min-w-[150px]">
+            <DropdownMenuContent align="start">
               {visibleCreateOptions.map((type) => {
                 const meta = OBJECT_TAB_META[type];
                 const OptionIcon = meta.Icon;
                 return (
-                  <DropdownMenuItem key={type} onSelect={() => handleCreate(type)} className="gap-2 whitespace-nowrap">
-                    <span className="text-muted-foreground"><OptionIcon size={14} /></span>
+                  <DropdownMenuItem key={type} onSelect={() => handleCreate(type)}>
+                    <span className="text-foreground/75"><OptionIcon size={15} /></span>
                     {t(createTitle?.(type) ?? meta.title)}
                   </DropdownMenuItem>
                 );
@@ -179,13 +180,14 @@ function SortableViewTab({ tab, active, sortable, closable, onSelect, onClose }:
           )}
         </div>
       </ContextMenuTrigger>
-      <ContextMenuContent className="min-w-[160px]">
+      <ContextMenuContent>
         {closable ? (
-          <ContextMenuItem variant="destructive" onSelect={onClose} className="gap-2">
-            <Trash2 size={14} />{t('Delete tab')}
+          <ContextMenuItem onSelect={onClose}>
+            <MenuIcon name="delete" />
+            {t('Delete tab')}
           </ContextMenuItem>
         ) : (
-          <div className="px-3 py-2 text-[12px] text-muted-foreground">{t('The List tab cannot be deleted')}</div>
+          <div className="px-2 py-1.5 text-[12px] text-muted-foreground">{t('The List tab cannot be deleted')}</div>
         )}
       </ContextMenuContent>
     </ContextMenu>

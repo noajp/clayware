@@ -1,7 +1,7 @@
 'use client';
 
-import { Check, ChevronDown } from '@/ui/icons';
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/ui/dropdown-menu';
+import { ChevronDown } from '@/ui/icons';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, MenuCheck } from '@/ui/dropdown-menu';
 import { cn } from '@/lib/utils';
 
 export interface OptionMenuItem<T extends string> {
@@ -34,14 +34,14 @@ export function OptionMenu<T extends string>({ value, options, onChange, disable
           {!disabled && <ChevronDown size={12} className="shrink-0 text-muted-foreground" />}
         </button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="start" className="min-w-[200px] max-w-[320px]" onClick={stop}>
+      <DropdownMenuContent align="start" onClick={stop}>
         {options.map((o) => (
-          <DropdownMenuItem key={o.value} onSelect={() => { if (o.value !== value) onChange(o.value); }} className="items-start gap-2 py-1.5 text-[13px]">
+          <DropdownMenuItem key={o.value} onSelect={() => { if (o.value !== value) onChange(o.value); }} className="items-start">
             <span className="min-w-0 flex-1">
               <span className="block truncate">{o.label}</span>
               {o.hint && <span className="block text-[11px] leading-4 text-muted-foreground">{o.hint}</span>}
             </span>
-            <Check size={13} className={o.value === value ? 'mt-0.5 shrink-0' : 'invisible mt-0.5 shrink-0'} />
+            {o.value === value && <MenuCheck className="mt-0.5" />}
           </DropdownMenuItem>
         ))}
       </DropdownMenuContent>

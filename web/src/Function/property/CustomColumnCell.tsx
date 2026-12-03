@@ -22,6 +22,7 @@ import {
   DropdownMenuTrigger,
   MenuCheck,
 } from '@/ui/dropdown-menu';
+import { MenuIcon } from '@/ui/icons/MenuIcon';
 
 interface CustomColumnCellProps {
   column: CustomColumnWithValues;
@@ -190,7 +191,7 @@ function CustomColumnCellBody({
           else onChange(opt.value);
         }}><span className="size-2 rounded-full" style={{ backgroundColor: opt.color ?? 'var(--text-secondary)' }} /><span className="flex-1">{optionLabel(opt)}</span>{selected.includes(opt.value) && <MenuCheck />}</DropdownMenuItem>)}
         {options.every((opt) => opt.archived) && <p className="p-2 text-sm text-muted-foreground">{t('No active options')}</p>}
-        {!!selected.length && <DropdownMenuItem onSelect={() => onChange(multiple ? [] : null)}>{t('Clear')}</DropdownMenuItem>}
+        {!!selected.length && <DropdownMenuItem onSelect={() => onChange(multiple ? [] : null)}><MenuIcon name="clear" />{t('Clear')}</DropdownMenuItem>}
       </MenuShell>
     </DropdownMenu>);
   }

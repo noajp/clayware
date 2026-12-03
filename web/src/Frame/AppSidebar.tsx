@@ -14,7 +14,7 @@ import { railSectionOf, type RailSection } from '@/Frame/railSections';
 import { useWorkspaceActions } from '@/Frame/WorkspaceActionsContext';
 
 import React, { useState, useEffect, useRef } from 'react';
-import { ArrowLeft, Compass, Plus, FilePlus, FolderPlus, FileUp } from '@/ui/icons';
+import { ArrowLeft, Compass, Plus } from '@/ui/icons';
 import { ObjectIcon } from '@/Frame/icons';
 
 import { railModeOf } from '@/Frame/railApps';
@@ -26,6 +26,8 @@ import { createDeckHere, createFolderHere, pickDeckFile } from '@/ActivitySpace/
 import { useSlidesReady } from '@/ActivitySpace/artifacts/slides/sync';
 import type { NavigationState } from '@/types/navigation';
 import { useI18n } from '@/Function/i18n/I18nProvider';
+import { MENU_DEFAULT_WIDTH, MENU_ROW, MENU_SURFACE } from '@/ui/menu-styles';
+import { MenuIcon } from '@/ui/icons/MenuIcon';
 
 export type { NavigationState };
 
@@ -344,30 +346,27 @@ export function AppSidebar({
             role="menu"
             aria-label={t(createLabel ?? 'Create new')}
             onKeyDown={onCreateMenuKey}
-            className="gloss-overlay fixed z-50 w-60 overflow-hidden rounded-[10px] p-1 text-popover-foreground"
+            className={`${MENU_SURFACE} ${MENU_DEFAULT_WIDTH} fixed`}
             style={{ top: createMenuPos.top, left: createMenuPos.left }}
           >
             {railMode === 'slides' ? (
               <>
                 {/* Slides: a deck in the open deck's folder, a folder, or a deck from a file. */}
                 <CreateMenuItem
-                  icon={<FilePlus size={16} />}
+                  icon={<MenuIcon name="slide" />}
                   label={t('New deck')}
-                  desc={t('In the open deck’s folder, or the first one')}
                   disabled={!slidesReady}
                   onClick={() => { setCreateMenuOpen(false); createDeckHere(); onViewChange('slides'); }}
                 />
                 <CreateMenuItem
-                  icon={<FolderPlus size={16} />}
+                  icon={<MenuIcon name="newFolder" />}
                   label={t('New folder')}
-                  desc={t('A place to keep decks together')}
                   disabled={!slidesReady}
                   onClick={() => { setCreateMenuOpen(false); createFolderHere(); }}
                 />
                 <CreateMenuItem
-                  icon={<FileUp size={16} />}
+                  icon={<MenuIcon name="import" />}
                   label={t('Open a deck file')}
-                  desc={t('A .kata.json file, as a new deck')}
                   disabled={!slidesReady}
                   onClick={() => { setCreateMenuOpen(false); pickDeckFile(); onViewChange('slides'); }}
                 />
@@ -375,21 +374,18 @@ export function AppSidebar({
             ) : (
               <>
                 <CreateMenuItem
-                  icon={<NavStrategyModeIcon size={16} />}
+                  icon={<NavStrategyModeIcon size={15} />}
                   label={t('Vision')}
-                  desc={t('What the Space aims to become')}
                   onClick={() => { setCreateMenuOpen(false); openCreate('vision'); }}
                 />
                 <CreateMenuItem
-                  icon={<NavStrategyIcon size={16} />}
+                  icon={<NavStrategyIcon size={15} />}
                   label={t('Portfolio')}
-                  desc={t('A way to get there')}
                   onClick={() => { setCreateMenuOpen(false); onNavigate({ strategyCreate: true }); }}
                 />
                 <CreateMenuItem
-                  icon={<ObjectIcon size={14} />}
+                  icon={<ObjectIcon size={15} />}
                   label={t('Object')}
-                  desc={t('Holds the Elements of one piece of work')}
                   onClick={() => { setCreateMenuOpen(false); onCreateNew?.('object'); }}
                 />
               </>
@@ -402,24 +398,14 @@ export function AppSidebar({
   );
 }
 
-function CreateMenuItem({ icon, label, desc, onClick, disabled = false }: {
-  icon: React.ReactNode; label: string; desc: string; onClick: () => void; disabled?: boolean;
+function CreateMenuItem({ icon, label, onClick, disabled = false }: {
+  icon: React.ReactNode; label: string; onClick: () => void; disabled?: boolean;
 }) {
   return (
-    <button
-      type="button"
-      role="menuitem"
-      onClick={onClick}
-      disabled={disabled}
-      className="group/citem flex w-full items-center gap-2.5 rounded-[6px] px-2 py-1.5 text-left transition-colors hover:bg-[var(--surface-strong)] focus-visible:bg-[var(--surface-strong)] disabled:opacity-50 disabled:hover:bg-transparent"
-    >
-      <span className="flex size-7 shrink-0 items-center justify-center rounded-[6px] border border-[var(--border-subtle)] bg-[var(--surface-muted)] text-muted-foreground transition-colors group-hover/citem:text-foreground">
-        {icon}
-      </span>
-      <span className="min-w-0 flex-1">
-        <span className="block text-[13px] font-medium leading-tight text-foreground">{label}</span>
-        <span className="mt-0.5 block truncate text-[11px] text-muted-foreground">{desc}</span>
-      </span>
+    <button type="button" role="menuitem" onClick={onClick} disabled={disabled}
+      className={`${MENU_ROW} focus-visible:bg-[var(--surface-strong)] disabled:opacity-50 disabled:hover:bg-transparent`}>
+      <span className="flex size-[15px] shrink-0 items-center justify-center text-foreground/75">{icon}</span>
+      <span className="min-w-0 flex-1 truncate">{label}</span>
     </button>
   );
 }

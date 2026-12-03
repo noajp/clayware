@@ -3,7 +3,7 @@
 import { Dialog, DialogContent, DialogTitle } from '@/ui/dialog';
 import { useWorkspaceActions } from '@/Frame/WorkspaceActionsContext';
 import { useEffect, useRef, useState } from 'react';
-import { FileDown, FileText, Plus, Rows3, Columns3 } from '@/ui/icons';
+import { Plus } from '@/ui/icons';
 import { writeWorkbook, XLSX_MIME } from '@/Function/office/xlsxWriter';
 import { sheetFromTable } from '@/Function/office/tableToSheet';
 import { downloadBytes } from '@/Function/office/downloadFile';
@@ -28,6 +28,7 @@ import {
 
 import { TableBrowser } from './TableBrowser';
 import type { NavigationState } from '@/types/navigation';
+import { MenuIcon } from '@/ui/icons/MenuIcon';
 
 type TableSource = ReturnType<typeof useTableData>;
 interface TableViewProps {
@@ -92,15 +93,15 @@ function TableSurface({ activeTableId, onSelectTable, browse, onBrowse }: TableV
               </DropdownMenuTrigger>
             </ButtonAppearanceProvider>
             <DropdownMenuContent align="end" className={MENU_WIDTH.standard}>
-              <DropdownMenuItem onSelect={() => void handleInsertRow()}><Rows3 size={14} />{t('Insert row')}</DropdownMenuItem>
-              <DropdownMenuItem onSelect={() => setInsertColumnOpen(true)}><Columns3 size={14} />{t('Insert column')}</DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => void handleInsertRow()}><MenuIcon name="insertRow" />{t('Insert row')}</DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => setInsertColumnOpen(true)}><MenuIcon name="insertColumn" />{t('Insert column')}</DropdownMenuItem>
               <DropdownMenuSeparator />
-              <DropdownMenuItem onSelect={() => setImportCsvOpen(true)}><FileText size={14} />{t('Import data from CSV')}</DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => setImportCsvOpen(true)}><MenuIcon name="import" />{t('Import data from CSV')}</DropdownMenuItem>
               <DropdownMenuItem onSelect={() => {
                 const d = source.data;
                 if (!d) return;
                 void writeWorkbook([sheetFromTable(d.table.name, d.columns, d.rows, d.cellsByRow)]).then((bytes) => downloadBytes(bytes, `${d.table.name}.xlsx`, XLSX_MIME));
-              }}><FileDown size={14} />{t('Export to Excel')}</DropdownMenuItem>
+              }}><MenuIcon name="export" />{t('Export to Excel')}</DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
         )}

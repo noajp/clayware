@@ -4,8 +4,8 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { ChevronDown, ChevronLeft, ChevronRight, Maximize2, X } from '@/ui/icons';
 import { Button } from '@/ui/button';
-import { DropdownMenu, DropdownMenuItem, DropdownMenuTrigger } from '@/ui/dropdown-menu';
-import { MenuShell, MENU_ROW } from '@/Function/shared/menu';
+import { DropdownMenu, DropdownMenuItem, DropdownMenuTrigger, MenuCheck } from '@/ui/dropdown-menu';
+import { MenuShell } from '@/Function/shared/menu';
 import { useActiveSpaceId } from '@/Function/space/activeSpaceStore';
 import { SlideScaler, SlideView } from '@/ActivitySpace/artifacts/slides/kata/components/slides/SlideView';
 import { deckLang, effectiveRoles, setSlidePath, updateSlide } from '@/ActivitySpace/artifacts/slides/kata/model/deck';
@@ -33,8 +33,8 @@ function DeckChoice({ value, onChange, disabled }: { value: string | null; onCha
       <MenuShell as="dropdown" width="standard" align="start">
         {!files.length && <p className="px-2 py-1.5 text-xs text-muted-foreground">{t('No decks yet. Create one in Slides.')}</p>}
         {files.map((deck) => (
-          <DropdownMenuItem key={deck.id} className={MENU_ROW} onSelect={() => onChange(deck.id)}>
-            <span className="flex-1 truncate">{deck.name}</span>{deck.id === value && <span>✓</span>}
+          <DropdownMenuItem key={deck.id} onSelect={() => onChange(deck.id)}>
+            <span className="flex-1 truncate">{deck.name}</span>{deck.id === value && <MenuCheck />}
           </DropdownMenuItem>
         ))}
       </MenuShell>

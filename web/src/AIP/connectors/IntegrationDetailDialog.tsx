@@ -456,9 +456,9 @@ export function IntegrationDetailDialog({ spaceId, preset, integration, canEdit,
                       <ChevronDown size={12} aria-hidden="true" className="opacity-60" />
                     </Button>
                   </DropdownMenuTrigger>
-                  <DropdownMenuContent align="start" className="min-w-[160px]">
+                  <DropdownMenuContent align="start">
                     {(Object.keys(CUSTOM_AUTH_LABELS) as (keyof typeof CUSTOM_AUTH_LABELS)[]).map((k) => (
-                      <DropdownMenuItem key={k} onSelect={() => setAuth(k)} className="gap-2 text-[12px]">
+                      <DropdownMenuItem key={k} onSelect={() => setAuth(k)}>
                         <span className="flex-1">{t(CUSTOM_AUTH_LABELS[k])}</span>
                         {auth === k && <MenuCheck />}
                       </DropdownMenuItem>
@@ -577,9 +577,9 @@ export function IntegrationDetailDialog({ spaceId, preset, integration, canEdit,
                       <ChevronDown size={12} aria-hidden="true" className="opacity-60" />
                     </Button>
                   </DropdownMenuTrigger>
-                  <DropdownMenuContent align="start" className="min-w-[200px]">
+                  <DropdownMenuContent align="start">
                     {(['approve_each', 'full_delegation'] as const).map((v) => (
-                      <DropdownMenuItem key={v} onSelect={() => setDelegation(v)} className="gap-2 text-[12px]">
+                      <DropdownMenuItem key={v} onSelect={() => setDelegation(v)}>
                         <span className="flex-1">{t(DELEGATION_LABELS[v])}</span>
                         {delegation === v && <MenuCheck />}
                       </DropdownMenuItem>
@@ -792,9 +792,9 @@ function OwnOAuthFields(p: {
               <ChevronDown size={12} aria-hidden="true" className="opacity-60" />
             </Button>
           </DropdownMenuTrigger>
-          <DropdownMenuContent align="start" className="min-w-[240px]">
+          <DropdownMenuContent align="start" className="w-72">
             {(Object.keys(TOKEN_AUTH_LABELS) as TokenAuthMethod[]).map((k) => (
-              <DropdownMenuItem key={k} onSelect={() => set({ tokenAuth: k })} className="gap-2 text-[12px]">
+              <DropdownMenuItem key={k} onSelect={() => set({ tokenAuth: k })}>
                 <span className="flex-1">{t(TOKEN_AUTH_LABELS[k])}</span>
                 {form.tokenAuth === k && <MenuCheck />}
               </DropdownMenuItem>

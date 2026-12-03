@@ -46,6 +46,7 @@ import {
 } from '@/ActivitySpace/strategy/initiative/IntentTargetPicker';
 import type { InitiativeIntentState } from '@/hooks/useInitiativeIntent';
 import { WidgetHeaderAction } from '@/Function/widget';
+import { MenuIcon } from '@/ui/icons/MenuIcon';
 
 // =============================================================
 // InitiativeDecisions — where the choice gets written down.
@@ -763,8 +764,7 @@ function DecisionRow({
             {DECISION_STATUSES.map((status) => (
               <DropdownMenuItem
                 key={status}
-                onClick={() => onStatus(status)}
-                className="justify-between"
+                onClick={() => onStatus(status)} className="justify-between"
               >
                 <span className="flex items-center gap-2">
                   <span
@@ -782,8 +782,8 @@ function DecisionRow({
             <div className={MENU_SEPARATOR} />
             <DropdownMenuItem
               onClick={onDelete}
-              className="text-[var(--status-danger)] focus:text-[var(--status-danger)]"
             >
+              <MenuIcon name="delete" />
               {t('Delete decision')}
             </DropdownMenuItem>
           </MenuShell>

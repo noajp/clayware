@@ -39,6 +39,7 @@ import { clearInstallSession, saveInstallSession, takeInstallSession } from './i
 import { RegistrySection } from './RegistrySection';
 import { PromotionsSection } from './PromotionDrafts';
 import { TryDefinition } from './TryDefinition';
+import { MenuIcon } from '@/ui/icons/MenuIcon';
 
 // Settings › AI › Harnesses: how a kind of work is carried out by AI — the
 // goal, the steps or loop, where it stops, the result's shape, the
@@ -359,7 +360,8 @@ export function HarnessesPanel() {
                     {needs.length === 0 && relation.kind === 'update-available' && item && (
                       <Button size="xs" variant="secondary" disabled={busy !== null}
                         onClick={() => setReviewing({ definition: d, item })}>
-                        {t('Update v{from} → v{to}', { from: relation.installedVersion, to: relation.catalogVersion })}
+                        <MenuIcon name="update" />
+                              {t('Update v{from} → v{to}', { from: relation.installedVersion, to: relation.catalogVersion })}
                       </Button>
                     )}
                     <Switch
@@ -374,24 +376,27 @@ export function HarnessesPanel() {
                           <MoreHorizontal size={14} />
                         </Button>
                       </DropdownMenuTrigger>
-                      <DropdownMenuContent align="end" className="min-w-[180px]">
-                        <DropdownMenuItem onSelect={() => setEditing(d)}>{t('Edit')}</DropdownMenuItem>
+                      <DropdownMenuContent align="end">
+                        <DropdownMenuItem onSelect={() => setEditing(d)}><MenuIcon name="edit" />{t('Edit')}</DropdownMenuItem>
                         {d.enabled && (
-                          <DropdownMenuItem onSelect={() => setTrying(d)}>{t('Try')}</DropdownMenuItem>
+                          <DropdownMenuItem onSelect={() => setTrying(d)}><MenuIcon name="try" />{t('Try')}</DropdownMenuItem>
                         )}
                         {relation.kind === 'update-available' && item && needs.length > 0 && (
                           <DropdownMenuItem onSelect={() => setReviewing({ definition: d, item })}>
-                            {t('Update v{from} → v{to}', { from: relation.installedVersion, to: relation.catalogVersion })}
+                            <MenuIcon name="update" />
+                              {t('Update v{from} → v{to}', { from: relation.installedVersion, to: relation.catalogVersion })}
                           </DropdownMenuItem>
                         )}
                         {relation.kind === 'legacy-unknown' && item && (
                           <DropdownMenuItem onSelect={() => setReviewing({ definition: d, item })}>
+                            <MenuIcon name="review" />
                             {t('Review catalog version')}
                           </DropdownMenuItem>
                         )}
                         {isOwner && d.enabled && (
                           <DropdownMenuItem onSelect={() => void act(d.id, () => fallback.set(isDefault ? null : d.id))}>
-                            {isDefault ? t('Stop using as default') : t('Make default')}
+                            <MenuIcon name={isDefault ? 'unstar' : 'star'} />
+                          {isDefault ? t('Stop using as default') : t('Make default')}
                           </DropdownMenuItem>
                         )}
                       </DropdownMenuContent>

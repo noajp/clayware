@@ -2,8 +2,8 @@
 
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useQueryClient, type QueryClient } from '@tanstack/react-query';
-import { Check, MoreHorizontal, Trash2 } from '@/ui/icons';
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/ui/dropdown-menu';
+import { MoreHorizontal } from '@/ui/icons';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, MenuCheck } from '@/ui/dropdown-menu';
 import { Popover, PopoverContent, PopoverTrigger } from '@/ui/popover';
 import { Input } from '@/ui/input';
 import { Button } from '@/ui/button';
@@ -20,6 +20,7 @@ import {
   FRAME_KINDS, boundFrameSpec, draftFrameSpec, elementsOn, frameRef, isFrameKind, labelColumnEm, measureStanding,
   placedFrameIds, unplacedFrameRows, type FrameKind,
 } from './frameLineModel';
+import { MenuIcon } from '@/ui/icons/MenuIcon';
 
 // =============================================================
 // A line of a Portfolio's frame, as it stands in the description: what kind it
@@ -191,8 +192,9 @@ function VerdictControl({ row, canEdit, onPick }: { row: Intent; canEdit: boolea
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
         {VERDICTS.map((verdict) => (
-          <DropdownMenuItem key={verdict ?? 'none'} onSelect={() => onPick(verdict)} className="gap-2.5 py-1.5 text-[13px]">
-            <Check size={14} className={verdict === row.verdict ? '' : 'invisible'} />{t(VERDICT_LABEL(verdict))}
+          <DropdownMenuItem key={verdict ?? 'none'} onSelect={() => onPick(verdict)}>
+            <span className="flex-1">{t(VERDICT_LABEL(verdict))}</span>
+            {verdict === row.verdict && <MenuCheck />}
           </DropdownMenuItem>
         ))}
       </DropdownMenuContent>
@@ -373,8 +375,9 @@ function RowLine({ row, kind, block }: { row: Intent; kind: FrameKind; block?: E
               </button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
-              <DropdownMenuItem onSelect={() => void remove()} className="gap-2.5 py-1.5 text-[13px]">
-                <Trash2 size={15} />{t('Delete')}
+              <DropdownMenuItem onSelect={() => void remove()}>
+                <MenuIcon name="delete" />
+                {t('Delete')}
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>

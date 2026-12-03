@@ -211,12 +211,11 @@ export function BulkActionBar({
                 </TooltipTrigger>
                 <TooltipContent sideOffset={6}>{t('Set status')}</TooltipContent>
               </Tooltip>
-              <DropdownMenuContent align="start" side="top" sideOffset={8} className="min-w-[180px]">
+              <DropdownMenuContent align="start" side="top" sideOffset={8}>
                 {STATUS_OPTIONS.map((o) => (
                   <DropdownMenuItem
                     key={o.value}
                     onSelect={() => onSetStatus(o.value)}
-                    className="gap-2 text-[13px]"
                   >
                     <ElementProgressMark status={o.value} size={14} />
                     <span>{t(o.label)}</span>
@@ -243,18 +242,17 @@ export function BulkActionBar({
                 </TooltipTrigger>
                 <TooltipContent sideOffset={6}>{t('Set priority')}</TooltipContent>
               </Tooltip>
-              <DropdownMenuContent align="start" side="top" sideOffset={8} className="min-w-[160px]">
+              <DropdownMenuContent align="start" side="top" sideOffset={8}>
                 {PRIORITY_OPTIONS.map((o) => (
                   <DropdownMenuItem
                     key={o.value}
                     onSelect={() => onSetPriority(o.value)}
-                    className="gap-2 text-[13px]"
                   >
                     <span className="flex w-5 items-center justify-center"><PriorityMark priority={o.value} /></span>
                     <span>{t(o.label)}</span>
                   </DropdownMenuItem>
                 ))}
-                <DropdownMenuItem onSelect={() => onSetPriority(null)} className="gap-2 text-[13px]">
+                <DropdownMenuItem onSelect={() => onSetPriority(null)}>
                   <span className="flex w-5 items-center justify-center"><PriorityMark priority={null} /></span>
                   <span className="text-muted-foreground">{t('No priority')}</span>
                 </DropdownMenuItem>
@@ -314,7 +312,7 @@ export function BulkActionBar({
                 </TooltipTrigger>
                 <TooltipContent sideOffset={6}>{t('Set assignee')}</TooltipContent>
               </Tooltip>
-              <DropdownMenuContent align="start" side="top" sideOffset={8} className="w-[240px]">
+              <DropdownMenuContent align="start" side="top" sideOffset={8}>
                 <input
                   autoFocus
                   aria-label={t('Find a person')}
@@ -346,7 +344,6 @@ export function BulkActionBar({
                             setNoticeState({ text: e instanceof Error ? e.message : t('Could not set the assignee.'), count });
                           }
                         })()}
-                        className="gap-2 text-[13px]"
                       >
                         <span className="min-w-0 flex-1 truncate">{o.name}</span>
                         {o.hint && <span className="text-[11px] text-muted-foreground">{o.hint}</span>}

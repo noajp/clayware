@@ -1,7 +1,7 @@
 'use client';
 
 import type { ReactNode } from 'react';
-import { MoreHorizontal, Copy, Trash2, ArrowRightLeft, GitBranch } from '@/ui/icons';
+import { MoreHorizontal } from '@/ui/icons';
 import {
   DropdownMenu,
   DropdownMenuTrigger,
@@ -14,6 +14,7 @@ import {
   MenuCheck,
 } from '@/ui/dropdown-menu';
 import { useI18n } from '@/Function/i18n/I18nProvider';
+import { MenuIcon } from '@/ui/icons/MenuIcon';
 
 export interface ActionTarget {
   id: string;
@@ -82,22 +83,24 @@ export function EntityActionsMenu({
           <MoreHorizontal size={14} />
         </button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="start" className="min-w-[208px]">
-        <DropdownMenuItem onClick={onDuplicate} className="gap-2 py-1.5 text-[13px]">
-          <Copy size={14} className="text-muted-foreground" /> {tr('Duplicate')}
+      <DropdownMenuContent align="start">
+        <DropdownMenuItem onClick={onDuplicate}>
+          <MenuIcon name="duplicate" />
+          {tr('Duplicate')}
         </DropdownMenuItem>
 
         {/* Move — re-parent to a different primary */}
         {onMove && <DropdownMenuSub>
-          <DropdownMenuSubTrigger className="gap-2 py-1.5 text-[13px]">
-            <ArrowRightLeft size={14} className="text-muted-foreground" /> {tr(moveLabel)}
+          <DropdownMenuSubTrigger>
+            <MenuIcon name="move" />
+            {tr(moveLabel)}
           </DropdownMenuSubTrigger>
-          <DropdownMenuSubContent className="min-w-[208px] max-h-[320px] overflow-auto">
+          <DropdownMenuSubContent className="max-h-[320px] overflow-auto">
             {moveTargets.length === 0 ? (
               <div className="px-2 py-1.5 text-[12px] text-muted-foreground/70">{tr(targetEmptyLabel)}</div>
             ) : (
               moveTargets.map((t) => (
-                <DropdownMenuItem key={t.id} onClick={() => onMove(t.id)} className="gap-2 py-1.5 text-[13px]">
+                <DropdownMenuItem key={t.id} onClick={() => onMove(t.id)}>
                   <span className="truncate">{t.name}</span>
                 </DropdownMenuItem>
               ))
@@ -107,10 +110,11 @@ export function EntityActionsMenu({
 
         {/* Multi-home — toggle secondary memberships; menu stays open */}
         {onToggleMultiHome && <DropdownMenuSub>
-          <DropdownMenuSubTrigger className="gap-2 py-1.5 text-[13px]">
-            <GitBranch size={14} className="text-muted-foreground" /> {tr(multiHomeLabel)}
+          <DropdownMenuSubTrigger>
+            <MenuIcon name="multiHome" />
+            {tr(multiHomeLabel)}
           </DropdownMenuSubTrigger>
-          <DropdownMenuSubContent className="min-w-[208px] max-h-[320px] overflow-auto">
+          <DropdownMenuSubContent className="max-h-[320px] overflow-auto">
             {targets.length === 0 ? (
               <div className="px-2 py-1.5 text-[12px] text-muted-foreground/70">{tr(targetEmptyLabel)}</div>
             ) : (
@@ -125,13 +129,10 @@ export function EntityActionsMenu({
                       e.preventDefault(); // keep the submenu open for multiple toggles
                       if (!isPrimary) onToggleMultiHome(t.id, isMember);
                     }}
-                    className="gap-2.5 py-1.5 text-[13px]"
                   >
-                    <span className="w-3.5 shrink-0 flex items-center justify-center">
-                      {isMember && <MenuCheck />}
-                    </span>
                     <span className="truncate flex-1">{t.name}</span>
-                    {isPrimary && <span className="text-[10px] text-muted-foreground/70 shrink-0">{tr('primary')}</span>}
+                    {isPrimary && <span className="text-[11px] text-muted-foreground/70 shrink-0">{tr('primary')}</span>}
+                    {isMember && <MenuCheck />}
                   </DropdownMenuItem>
                 );
               })
@@ -149,9 +150,9 @@ export function EntityActionsMenu({
         <DropdownMenuSeparator />
         <DropdownMenuItem
           onClick={onDelete}
-          className="gap-2.5 py-1.5 text-[13px] text-destructive focus:text-destructive"
         >
-          <Trash2 size={15} /> {tr('Delete')}
+          <MenuIcon name="delete" />
+          {tr('Delete')}
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>

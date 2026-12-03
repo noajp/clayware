@@ -190,9 +190,9 @@ export function AddElementMenu({ status, objects, onAdd }: {
           <Plus className="h-3.5 w-3.5" />
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="min-w-[160px]">
+      <DropdownMenuContent align="end">
         {objects.map((o) => (
-          <DropdownMenuItem key={o.id} onClick={() => onAdd(status, o.id)} className="gap-2 text-[13px]">
+          <DropdownMenuItem key={o.id} onClick={() => onAdd(status, o.id)}>
             <ItemIcon icon={o.icon ?? null} color={o.color ?? null} size={12} fallback={<ObjectIcon size={12} />} />
             <span className="truncate">{o.name}</span>
           </DropdownMenuItem>

@@ -16,8 +16,9 @@ import {
   DropdownMenu,
   DropdownMenuItem,
   DropdownMenuTrigger,
+  MenuCheck,
 } from "@/ui/dropdown-menu";
-import { MenuShell, MENU_ROW } from "@/Function/shared/menu";
+import { MenuShell } from "@/Function/shared/menu";
 import { useDataTables, useStrategyTables } from "@/hooks/tableData";
 import { useTableData } from "@/hooks/useTableData";
 import type { DataTableColumn, DataTableColumnType } from "@/types/database";
@@ -103,12 +104,11 @@ function Choice({
             .filter((o) => o.label.toLowerCase().includes(search.toLowerCase()))
             .map((o) => (
               <DropdownMenuItem
-                className={MENU_ROW}
                 key={o.id}
                 onSelect={() => onChange(o.id)}
               >
                 <span className="flex-1 truncate">{o.label}</span>
-                {o.id === value && <span>✓</span>}
+                {o.id === value && <MenuCheck />}
               </DropdownMenuItem>
             ))}
         </div>

@@ -9,16 +9,16 @@ import { appDialog } from '@/Function/shared/appDialogStore';
 import { useVisions } from '@/hooks/visionData';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ChevronDown, FileText, MessageCircle, Plus, Search, X } from '@/ui/icons';
+import { ChevronDown, Search, X } from '@/ui/icons';
 import { NotePicker } from '@/ActivitySpace/artifacts/notebook/NotePicker';
 import { LinkedNoteEmbed } from '@/ActivitySpace/artifacts/notebook/LinkedNoteEmbed';
 import { EmbedHostContext } from '@/Function/notebook/editor/embedBlocks';
 import { useStrategyEmbeds } from './StrategyEmbeds';
 import { UnplacedFrameLines } from './StrategyFrameLine';
-import { PageActionRow, PAGE_MORE_ITEM } from '@/Function/shared/PageActionRow';
+import { PageActionRow } from '@/Function/shared/PageActionRow';
 import { requestNewDeck } from '@/ActivitySpace/artifacts/slides/newDeckRequest';
 import { openInApp } from '@/Function/shared/appNavigation';
-import { NavSlidesIcon, NavStrategyIcon } from '@/Frame/sidebar/NavIcons';
+import { NavStrategyIcon } from '@/Frame/sidebar/NavIcons';
 import { DetailPage, PageHead, PageSection, PAGE_FRAME } from '@/Function/shared/PageHead';
 import { ItemIconButton, useItemLook } from '@/Function/shared/itemIcon/IconPicker';
 import { ItemIcon } from '@/Function/shared/itemIcon/ItemIcon';
@@ -94,6 +94,7 @@ import { useSpaceTypes } from '@/hooks/useSpaceTypes';
 import { useI18n } from '@/Function/i18n/I18nProvider';
 import { useActiveSpaceId } from '@/Function/space/activeSpaceStore';
 import { descendantObjects, siblingOrder } from './initiativeTree';
+import { MenuIcon } from '@/ui/icons/MenuIcon';
 
 /** The Overview's board: a band under the name, the document column, and
  *  the island beside it. */
@@ -810,21 +811,25 @@ function StrategyDetailView({
           <PageActionRow reactions={reactions} userId={userId} onReact={(e) => void reactWith(e)}
             filesOf={{ kind: 'strategy', id: strategy.id }}
             moreItems={<>
-              <DropdownMenuItem onSelect={() => setTalking(true)} className={PAGE_MORE_ITEM}>
-                <MessageCircle size={15} />{t('Talk it through')}
+              <DropdownMenuItem onSelect={() => setTalking(true)}>
+                <MenuIcon name="talk" />
+                {t('Talk it through')}
               </DropdownMenuItem>
               {canEdit && (
-                <DropdownMenuItem onSelect={() => setTimeout(() => setChildPickerOpen(true), 0)} className={PAGE_MORE_ITEM}>
-                  <NavStrategyIcon size={15} />{t('Add existing Portfolio')}
+                <DropdownMenuItem onSelect={() => setTimeout(() => setChildPickerOpen(true), 0)}>
+                  <MenuIcon name="addExisting" />
+                  {t('Add existing Portfolio')}
                 </DropdownMenuItem>
               )}
               {canEdit && !strategy.note_id && (
-                <DropdownMenuItem onSelect={() => setTimeout(() => setNotePickerOpen(true), 0)} className={PAGE_MORE_ITEM}>
-                  <FileText size={15} className="text-muted-foreground" />{t('Document')}
+                <DropdownMenuItem onSelect={() => setTimeout(() => setNotePickerOpen(true), 0)}>
+                  <MenuIcon name="document" />
+                  {t('Document')}
                 </DropdownMenuItem>
               )}
-              <DropdownMenuItem onSelect={() => { requestNewDeck(strategy.name); openInApp('slides'); }} className={PAGE_MORE_ITEM}>
-                <NavSlidesIcon size={15} />{t('Slide')}
+              <DropdownMenuItem onSelect={() => { requestNewDeck(strategy.name); openInApp('slides'); }}>
+                <MenuIcon name="slide" />
+                {t('Slide')}
               </DropdownMenuItem>
             </>}
             moreAnchor={<NotePicker open={notePickerOpen} onClose={() => setNotePickerOpen(false)}
@@ -862,11 +867,13 @@ function StrategyDetailView({
                 columns={[{ key: 'progress', label: t('Progress') }, { key: 'owner', label: t('Owner') }]}
                 addLabel={t('Add Portfolio')}
                 addMenu={canEdit ? <>
-                  <DropdownMenuItem onSelect={() => setTimeout(() => void newChildPortfolio(), 0)} className={PAGE_MORE_ITEM}>
-                    <Plus size={15} />{t('New Portfolio')}
+                  <DropdownMenuItem onSelect={() => setTimeout(() => void newChildPortfolio(), 0)}>
+                    <MenuIcon name="add" />
+                    {t('New Portfolio')}
                   </DropdownMenuItem>
-                  <DropdownMenuItem onSelect={() => setTimeout(() => setChildPickerOpen(true), 0)} className={PAGE_MORE_ITEM}>
-                    <Search size={15} />{t('Add existing Portfolio')}
+                  <DropdownMenuItem onSelect={() => setTimeout(() => setChildPickerOpen(true), 0)}>
+                    <MenuIcon name="addExisting" />
+                    {t('Add existing Portfolio')}
                   </DropdownMenuItem>
                 </> : undefined}
                 addAnchor={childPickerOpen ? <>
@@ -913,11 +920,13 @@ function StrategyDetailView({
                 columns={[{ key: 'type', label: t('Type') }, { key: 'due', label: t('Due date') }, { key: 'lead', label: t('Lead') }, { key: 'progress', label: t('Progress') }]}
                 addLabel={t('Add Object')}
                 addMenu={canEdit ? <>
-                  <DropdownMenuItem onSelect={() => setPickerMode('search')} className={PAGE_MORE_ITEM}>
-                    <ObjectIcon size={15} />{t('Add Object')}
+                  <DropdownMenuItem onSelect={() => setPickerMode('search')}>
+                    <MenuIcon name="addExisting" />
+                    {t('Add Object')}
                   </DropdownMenuItem>
-                  <DropdownMenuItem onSelect={() => setPickerMode('create')} className={PAGE_MORE_ITEM}>
-                    <Plus size={15} />{t('Create Object')}
+                  <DropdownMenuItem onSelect={() => setPickerMode('create')}>
+                    <MenuIcon name="add" />
+                    {t('Create Object')}
                   </DropdownMenuItem>
                 </> : undefined}
                 addAnchor={pickerMode !== 'closed' ? <div className="mb-2">

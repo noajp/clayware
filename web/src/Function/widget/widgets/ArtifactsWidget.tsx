@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { FileUp, Files, Loader2, Settings2 } from '@/ui/icons';
+import { Loader2, Settings2 } from '@/ui/icons';
 import { Button, ButtonAppearanceProvider } from '@/ui/button';
 import { DropdownMenu, DropdownMenuItem, DropdownMenuTrigger, MenuCheck } from '@/ui/dropdown-menu';
 import { MenuShell, MenuSectionLabel, MENU_SEPARATOR } from '@/Function/shared/menu';
@@ -17,6 +17,7 @@ import { AttachButton } from '@/Function/shared/attachments/AttachButton';
 import { FileImportActions, canImport } from '@/ActivitySpace/execution/element/FileImportActions';
 import { WidgetHeaderAction, useWidgetMeta } from '../WidgetFrame';
 import type { WidgetProps } from '../types';
+import { MenuIcon } from '@/ui/icons/MenuIcon';
 
 /** What the widget shows of its file. */
 export type FileWidgetShow = 'file' | 'chart' | 'value';
@@ -202,7 +203,8 @@ function FileWidgetMenu({ file, show, params, candidates, listsAll, onChange }: 
         </>}
         <div className={MENU_SEPARATOR} />
         <DropdownMenuItem onSelect={() => onChange({ fileId: null })}>
-          {listsAll ? <><Files size={13} />{t('Show every artifact')}</> : <><FileUp size={13} />{t('Choose another file')}</>}
+          <MenuIcon name={listsAll ? 'show' : 'import'} />
+          {t(listsAll ? 'Show every artifact' : 'Choose another file')}
         </DropdownMenuItem>
       </MenuShell>
     </DropdownMenu>

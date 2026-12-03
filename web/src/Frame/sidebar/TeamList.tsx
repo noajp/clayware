@@ -17,6 +17,7 @@ import { useOrgUnitActions, useOrgUnits, type OrgUnit } from '@/hooks/orgUnitDat
 import { useTeamRoster } from '@/hooks/useTeamRoster';
 import type { Worker } from '@/types/database';
 import type { NavigationState } from '@/types/navigation';
+import { MenuIcon } from '@/ui/icons/MenuIcon';
 
 /**
  * The Team place in the sidebar: the organisation as people report in it.
@@ -118,16 +119,16 @@ function UnitBranch({ unit, units, unitFocus, workerFocus, canArrange, membersOf
                   className="flex size-6 items-center justify-center rounded text-muted-foreground hover:text-foreground"><MoreHorizontal size={14} /></button>
               </DropdownMenuTrigger>
               <MenuShell as="dropdown" align="start">
-                <DropdownMenuItem onSelect={() => onNew(unit.id)}>{t('New unit inside')}</DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => onNew(unit.id)}><MenuIcon name="add" />{t('New unit inside')}</DropdownMenuItem>
                 <DropdownMenuItem onSelect={async () => {
                   const name = (await appDialog.prompt(t('Unit name'), unit.name))?.trim();
                   if (name && name !== unit.name) update.mutate({ id: unit.id, patch: { name } });
-                }}>{t('Rename')}</DropdownMenuItem>
+                }}><MenuIcon name="rename" />{t('Rename')}</DropdownMenuItem>
                 <div className={MENU_SEPARATOR} />
                 <DropdownMenuItem onSelect={async () => {
                   if (!await appDialog.confirm(t('Delete the unit “{name}”? Its members stay in the Space.', { name: unit.name }))) return;
                   remove.mutate(unit.id);
-                }}>{t('Delete')}</DropdownMenuItem>
+                }}><MenuIcon name="delete" />{t('Delete')}</DropdownMenuItem>
               </MenuShell>
             </DropdownMenu>
           )}

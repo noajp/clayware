@@ -1,7 +1,7 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import { FilePlus, Pencil, Plus, Trash2 } from '@/ui/icons';
+import { Plus } from '@/ui/icons';
 import { useNotes } from '@/hooks/useNotesDb';
 import { useI18n } from '@/Function/i18n/I18nProvider';
 import { appDialog } from '@/Function/shared/appDialogStore';
@@ -22,6 +22,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/ui/popover';
 import { Button } from '@/ui/button';
 import { LABEL_PALETTE, paletteHex } from '@/Function/shared/labelColor';
 import { FIELD } from '@/shared/designTokens';
+import { MenuIcon } from '@/ui/icons/MenuIcon';
 
 // An open notebook's Sections, as the column left of its pages: picking
 // one decides which pages the list beside it shows, and the highlighted row
@@ -132,11 +133,11 @@ export function SectionsPane({
                     )}
                   </SidebarRow>
                 </ContextMenuTrigger>
-                <ContextMenuContent className="min-w-[180px]" onCloseAutoFocus={(e) => e.preventDefault()}>
-                  <ContextMenuItem onSelect={() => void addPage(section.id)}><FilePlus /> {t('New page')}</ContextMenuItem>
-                  <ContextMenuItem onSelect={() => startRename(section.id)}><Pencil /> {t('Rename')}</ContextMenuItem>
+                <ContextMenuContent onCloseAutoFocus={(e) => e.preventDefault()}>
+                  <ContextMenuItem onSelect={() => void addPage(section.id)}><MenuIcon name="newPage" />{t('New page')}</ContextMenuItem>
+                  <ContextMenuItem onSelect={() => startRename(section.id)}><MenuIcon name="rename" />{t('Rename')}</ContextMenuItem>
                   <ContextMenuSeparator />
-                  <ContextMenuItem variant="destructive" onSelect={() => void deleteSection(section)}><Trash2 /> {t('Delete section')}</ContextMenuItem>
+                  <ContextMenuItem onSelect={() => void deleteSection(section)}><MenuIcon name="delete" />{t('Delete section')}</ContextMenuItem>
                 </ContextMenuContent>
               </ContextMenu>
             );

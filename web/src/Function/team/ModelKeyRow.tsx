@@ -14,7 +14,7 @@ import { openModelKeySettings } from '@/Function/settings/settingsNav';
 export function ModelKeyRow({ worker, avatarSize = 16 }: { worker: WorkerAvatarSubject & { id: string }; avatarSize?: number }) {
   const { t } = useI18n();
   return (
-    <DropdownMenuItem onSelect={() => openModelKeySettings()} className="gap-2 text-[12px] text-muted-foreground"
+    <DropdownMenuItem onSelect={() => openModelKeySettings()}
       title={t('{name} needs an API key before it can take work. Set it in Settings › Connectors.', { name: worker.name ?? '' })}>
       <span className="opacity-50"><WorkerAvatar worker={worker} size={avatarSize} /></span>
       <span className="flex-1 truncate">{worker.name}</span>

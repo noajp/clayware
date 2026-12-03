@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { DisclosureTriangle } from '@/Function/shared/DisclosureTriangle';
-import { Bot, Pin, Trash2 } from '@/ui/icons';
+import { Bot, Pin } from '@/ui/icons';
 import { useI18n } from '@/Function/i18n/I18nProvider';
 import { agentMention, foldAgentRuns, plainFirstLine } from './agent/commentAgent';
 import { WorkerAvatar } from '@/Function/shared/WorkerAvatar';
@@ -369,17 +369,16 @@ export function ElementCommentsPanel({ elementId, workers, onCountChange, focusC
                           </div>
                           <div className={CommentMenuSeparator} />
                           <CommentMenuItem
-                            icon={<Pin size={12} />}
+                            icon={c.is_pinned ? 'unpin' : 'pin'}
                             label={c.is_pinned ? t('Unpin') : t('Pin')}
                             onClick={() => { onTogglePin(c); close(); }}
                           />
                           {/* Only a comment's author may delete it (RLS). */}
                           {!!user?.id && c.author_id === user.id && (
                             <CommentMenuItem
-                              icon={<Trash2 size={12} />}
+                              icon="delete"
                               label={t('Delete')}
                               onClick={() => { onDelete(c.id); close(); }}
-                              destructive
                             />
                           )}
                         </>

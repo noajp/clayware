@@ -22,6 +22,7 @@ import { SettingRow, SettingsIsland } from './SettingsControls';
 import { SpaceSettingsState } from './SpaceSettingsState';
 import { settingsErrorMessage, spaceTypes, type SpaceSettings } from './spaceCatalog';
 import { useI18n } from '@/Function/i18n/I18nProvider';
+import { MenuIcon } from '@/ui/icons/MenuIcon';
 
 // Settings > Elements > Templates (el_QLT-029). A saved Element shape of the
 // Space, pickable from QuickAddElementPopup so a new Element can start from
@@ -68,11 +69,11 @@ export function ElementTemplateSettings() {
                       </Button>
                     </DropdownMenuTrigger>
                     <MenuShell as="dropdown" align="end">
-                      <DropdownMenuItem onSelect={() => setEditing(tpl)}>{t('Edit')}</DropdownMenuItem>
+                      <DropdownMenuItem onSelect={() => setEditing(tpl)}><MenuIcon name="edit" />{t('Edit')}</DropdownMenuItem>
                       <DropdownMenuItem
                         onSelect={() => void handleDelete(tpl)}
-                        className="text-[var(--status-danger)] focus:text-[var(--status-danger)]"
                       >
+                        <MenuIcon name="delete" />
                         {t('Delete')}
                       </DropdownMenuItem>
                     </MenuShell>

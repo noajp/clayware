@@ -5,7 +5,7 @@ import { Panel, PanelBody, PanelHeader } from '@/Function/shared/PanelLayout';
 import { cn } from '@/lib/utils';
 
 import { useMemo, useState } from 'react';
-import { Archive, Check, CheckCheck, Inbox, ListFilter, MoreHorizontal } from '@/ui/icons';
+import { CheckCheck, Inbox, ListFilter, MoreHorizontal } from '@/ui/icons';
 import type { Notification } from '@/hooks/useSupabase';
 import { notificationKindMeta } from '@/Function/shared/notificationKinds';
 import { questionTicketIdsOf, splitInbox } from '@/Function/shared/inboxModel';
@@ -19,6 +19,7 @@ import { selectInboxRequest, useInbox } from './useInbox';
 import { useAuthContext } from '@/providers/AuthProvider';
 import { useClayRequests } from '@/hooks/clayRequestData';
 import type { ClayRequest } from '@/AIP/ai/clayRequestModel';
+import { MenuIcon } from '@/ui/icons/MenuIcon';
 
 interface InboxListProps {
   onNavigate?: (nav: Partial<NavigationState>) => void;
@@ -175,15 +176,15 @@ function InboxRow({ notification: n, selected, locale, actionRequired, onSelect,
         <DropdownMenuTrigger asChild><Button size="icon-xs" variant="ghost" className="mt-2 opacity-0 group-hover/row:opacity-100 focus-visible:opacity-100 data-[state=open]:opacity-100" aria-label={t('Notification actions')}><MoreHorizontal size={14} /></Button></DropdownMenuTrigger>
         </ButtonAppearanceProvider>
         <DropdownMenuContent align="end">
-          <DropdownMenuItem onClick={() => void onToggleRead(n)} className="gap-2"><Check size={14} />{t(n.is_read ? 'Mark as unread' : 'Mark as read')}</DropdownMenuItem>
-          <DropdownMenuItem onClick={() => void onArchive(n)} className="gap-2"><Archive size={14} />{t('Archive')}</DropdownMenuItem>
+          <DropdownMenuItem onClick={() => void onToggleRead(n)}><MenuIcon name={n.is_read ? 'markUnread' : 'markRead'} />{t(n.is_read ? 'Mark as unread' : 'Mark as read')}</DropdownMenuItem>
+          <DropdownMenuItem onClick={() => void onArchive(n)}><MenuIcon name="archive" />{t('Archive')}</DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
     </li>
     </ContextMenuTrigger>
     <ContextMenuContent>
-      <ContextMenuItem onSelect={() => void onToggleRead(n)}><Check />{t(n.is_read ? 'Mark as unread' : 'Mark as read')}</ContextMenuItem>
-      <ContextMenuItem onSelect={() => void onArchive(n)}><Archive />{t('Archive')}</ContextMenuItem>
+      <ContextMenuItem onSelect={() => void onToggleRead(n)}><MenuIcon name={n.is_read ? 'markUnread' : 'markRead'} />{t(n.is_read ? 'Mark as unread' : 'Mark as read')}</ContextMenuItem>
+      <ContextMenuItem onSelect={() => void onArchive(n)}><MenuIcon name="archive" />{t('Archive')}</ContextMenuItem>
     </ContextMenuContent>
     </ContextMenu>
   );

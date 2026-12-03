@@ -18,7 +18,7 @@ import type {
 import { useMeasureReadings } from "@/hooks/useMeasureReadings";
 import { Button, ButtonAppearanceProvider } from "@/ui/button";
 import { useI18n } from "@/Function/i18n/I18nProvider";
-import { MenuShell, MENU_ROW } from "@/Function/shared/menu";
+import { MenuShell } from "@/Function/shared/menu";
 import {
   DropdownMenu,
   DropdownMenuItem,
@@ -40,6 +40,7 @@ import {
 } from "@/ActivitySpace/strategy/initiative/initiativeMeasureModel";
 import type { InitiativeIntentState } from "@/hooks/useInitiativeIntent";
 import { WidgetHeaderAction } from "@/Function/widget";
+import { MenuIcon } from '@/ui/icons/MenuIcon';
 
 /** Conditions and readings are editable Intent data shared by Measures, OKR and Gap. */
 export function InitiativeMeasures({
@@ -459,8 +460,8 @@ function MeasureRow({
           <MenuShell as="dropdown" width="standard" align="end">
             <DropdownMenuItem
               onSelect={onDelete}
-              className={`${MENU_ROW} text-[var(--status-danger)]`}
             >
+              <MenuIcon name="delete" />
               {t("Delete condition")}
             </DropdownMenuItem>
           </MenuShell>

@@ -9,6 +9,7 @@ import { DropdownMenu, DropdownMenuItem, DropdownMenuTrigger } from '@/ui/dropdo
 import { MenuShell, MenuSectionLabel, MENU_SEPARATOR } from '@/Function/shared/menu';
 import { useFolderActions, useFolders, type Folder, type FolderApp } from '@/hooks/folderData';
 import { IslandColumns } from '@/Function/shared/MainIsland';
+import { MenuIcon } from '@/ui/icons/MenuIcon';
 
 
 /** "New folder", for a page's header: the quick-create card makes one,
@@ -61,12 +62,12 @@ export function FolderList({ app, counts, onOpen, compact = false }: {
           <DropdownMenuItem onSelect={async () => {
             const name = (await appDialog.prompt(t('Folder name'), f.name))?.trim();
             if (name && name !== f.name) rename.mutate({ id: f.id, name });
-          }}>{t('Rename')}</DropdownMenuItem>
+          }}><MenuIcon name="rename" />{t('Rename')}</DropdownMenuItem>
           <div className={MENU_SEPARATOR} />
           <DropdownMenuItem onSelect={async () => {
             if (!await appDialog.confirm(t('Delete the folder “{name}”?', { name: f.name }))) return;
             remove.mutate(f.id);
-          }}>{t('Delete')}</DropdownMenuItem>
+          }}><MenuIcon name="delete" />{t('Delete')}</DropdownMenuItem>
         </MenuShell>
       </DropdownMenu>
     </div>
@@ -112,8 +113,8 @@ export function MoveToFolderItems({ app, current, onMove, allowNone = false }: {
   };
   return <>
     <MenuSectionLabel>{t('Move to')}</MenuSectionLabel>
-    {others.map((f) => <DropdownMenuItem key={f.id} onSelect={() => onMove(f.id)}><FolderIcon size={13} />{label(f)}</DropdownMenuItem>)}
-    {allowNone && current && <DropdownMenuItem onSelect={() => onMove(null)}>{t('Out of the folder')}</DropdownMenuItem>}
+    {others.map((f) => <DropdownMenuItem key={f.id} onSelect={() => onMove(f.id)}>{label(f)}</DropdownMenuItem>)}
+    {allowNone && current && <DropdownMenuItem onSelect={() => onMove(null)}><MenuIcon name="moveOut" />{t('Out of the folder')}</DropdownMenuItem>}
     {!others.length && !(allowNone && current) && <div className="px-2 py-1.5 text-[12px] text-muted-foreground">{t('No other folders.')}</div>}
   </>;
 }

@@ -13,6 +13,7 @@ import { changeSpaceTypes, mergeSpaceSetting, useSpaceSettings } from '@/hooks/s
 import { SettingsIsland } from './SettingsControls';
 import { SpaceSettingsState } from './SpaceSettingsState';
 import { settingsErrorMessage, spaceTypes, typeIconNames, type SpaceType, type TypeKind } from './spaceCatalog';
+import { MenuIcon } from '@/ui/icons/MenuIcon';
 
 // Settings › Elements › Types and Settings › Objects › Types: the types the
 // Space adds, each with its icon, as one list. The plain Element and Object
@@ -85,8 +86,9 @@ export function TypeSettings({ kind }: { kind: TypeKind }) {
                     <DropdownMenuTrigger asChild>
                       <Button variant="ghost" size="icon-xs" disabled={busy} aria-label={t('Actions for {name}', { name: type.name })}><MoreHorizontal size={14} /></Button>
                     </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end" className="min-w-[160px]">
-                      <DropdownMenuItem className="text-[13px] text-[var(--status-danger)]" onSelect={() => void remove(type)}>
+                    <DropdownMenuContent align="end">
+                      <DropdownMenuItem onSelect={() => void remove(type)}>
+                        <MenuIcon name="delete" />
                         {t('Delete')}
                       </DropdownMenuItem>
                     </DropdownMenuContent>

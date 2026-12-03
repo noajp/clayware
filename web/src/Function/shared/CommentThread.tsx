@@ -13,6 +13,7 @@ import { MarkdownLite } from './MarkdownLite';
 import { useI18n } from '@/Function/i18n/I18nProvider';
 import { formatAge } from '@/Function/shared/dateUtils';
 import { splitMentions } from './mentions';
+import { MenuIcon, type MenuIconName } from '@/ui/icons/MenuIcon';
 
 // =============================================================
 // The parts every comment thread is made of.
@@ -183,24 +184,21 @@ export function CommentMenu({
 export const CommentMenuSeparator = MENU_SEPARATOR;
 
 /** One row inside a {@link CommentMenu} — a thin wrapper over the shared
- *  `DropdownMenuItem` so it inherits the app's one menu-row look (correct
- *  hover color in every theme, destructive icon tinting) and closes on
+ *  `DropdownMenuItem`, so it looks like every other menu row and closes on
  *  select without the caller managing that itself. */
 export function CommentMenuItem({
   icon,
   label,
   onClick,
-  destructive,
 }: {
-  icon: React.ReactNode;
+  icon: MenuIconName;
   label: string;
   onClick: () => void;
-  destructive?: boolean;
 }) {
   const { t } = useI18n();
   return (
-    <DropdownMenuItem variant={destructive ? 'destructive' : 'default'} onClick={onClick} className="gap-2">
-      {icon}
+    <DropdownMenuItem onClick={onClick}>
+      <MenuIcon name={icon} />
       {t(label)}
     </DropdownMenuItem>
   );
@@ -303,7 +301,7 @@ export function CommentComposer({
               </DropdownMenuTrigger>
               <MenuShell as="dropdown" align="end">
                 {sendOptions.map((o) => (
-                  <DropdownMenuItem key={o.label} onSelect={o.onSelect} className="py-1.5 text-[13px]">{o.label}</DropdownMenuItem>
+                  <DropdownMenuItem key={o.label} onSelect={o.onSelect}>{o.label}</DropdownMenuItem>
                 ))}
               </MenuShell>
             </DropdownMenu>
