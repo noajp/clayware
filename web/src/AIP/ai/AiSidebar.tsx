@@ -255,25 +255,18 @@ export function AiSidebar({ onOpen }: { onOpen: () => void }) {
   const recent = shown.filter((s) => !s.folder_id && !pins.isPinned(s.id))
     .sort((a, b) => b.updated_at.localeCompare(a.updated_at));
   const groupIds = [...folders.map((f) => f.id), RECENT];
-  const onFreshRootChat = sessionId === null && draftFolderId === null;
   const foldersSectionOpen = q ? true : !closed.has(FOLDERS);
 
   return (
     <Panel label={t('Clay')}>
       <PanelBody>
         {/* No title row: the list starts with the Main chat, the one
-            conversation that always stays, then the way to a new one. */}
+            conversation that always stays. */}
         <SidebarRow
           active={mainId !== null && sessionId === mainId}
           icon={<MessageCircle size={15} />}
           label={t('Main chat')}
           onClick={openMainChat}
-        />
-        <SidebarRow
-          active={onFreshRootChat}
-          icon={<Plus size={15} />}
-          label={t('New conversation')}
-          onClick={() => startChat()}
         />
 
         {/* Pinned exists once something is pinned: an empty group is a heading about nothing. */}
