@@ -22,7 +22,7 @@ export function AuthPage() {
   const [passwordShown, setPasswordShown] = useState(false);
   const [signUpSuccess, setSignUpSuccess] = useState(false);
   const [resetSent, setResetSent] = useState(false);
-  const ids = { name: useId(), email: useId(), password: useId(), error: useId() };
+  const ids = { name: useId(), email: useId(), password: useId(), hint: useId(), error: useId() };
 
   // Supabase's English sentences, for the failures a person can act on.
   const readableAuthError = (message: string): string => {
@@ -96,14 +96,14 @@ export function AuthPage() {
         {!signin && (
           <InlineField label={t('Name')} htmlFor={ids.name}>
             <InlineInput id={ids.name} autoComplete="name" type="text" value={displayName}
-              onChange={(e) => setDisplayName(e.target.value)} placeholder={t('Your name')} className="h-10 px-3" />
+              onChange={(e) => setDisplayName(e.target.value)} className="h-10 px-3" />
           </InlineField>
         )}
 
         <InlineField label={t('Email')} htmlFor={ids.email}>
           <InlineInput id={ids.email} autoComplete="email" type="email" value={email} required
             aria-describedby={error ? ids.error : undefined} aria-invalid={error ? true : undefined}
-            onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" className="h-10 px-3" />
+            onChange={(e) => setEmail(e.target.value)} className="h-10 px-3" />
         </InlineField>
 
         <div className="space-y-1.5">
@@ -118,15 +118,15 @@ export function AuthPage() {
           <div className="relative">
             <InlineInput id={ids.password} autoComplete={signin ? 'current-password' : 'new-password'}
               type={passwordShown ? 'text' : 'password'} value={password} required minLength={signin ? undefined : 6}
-              aria-describedby={error ? ids.error : undefined} aria-invalid={error ? true : undefined}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder={signin ? undefined : t('At least 6 characters')} className="h-10 pl-3 pr-10" />
+              aria-describedby={[signin ? null : ids.hint, error ? ids.error : null].filter(Boolean).join(' ') || undefined} aria-invalid={error ? true : undefined}
+              onChange={(e) => setPassword(e.target.value)} className="h-10 pl-3 pr-10" />
             <button type="button" aria-label={shownLabel} title={shownLabel} aria-pressed={passwordShown}
               onClick={() => setPasswordShown(!passwordShown)}
               className="absolute right-1 top-1 grid size-8 place-items-center rounded-md text-muted-foreground transition-colors hover:text-foreground">
               {passwordShown ? <EyeOff size={16} /> : <Eye size={16} />}
             </button>
           </div>
+          {!signin && <p id={ids.hint} className="text-[12px] leading-4 text-muted-foreground">{t('At least 6 characters')}</p>}
         </div>
 
         {resetSent && !error && (
