@@ -173,6 +173,8 @@
   --shadow-button: none;
   --surface-well: color-mix(in srgb, var(--surface-rail) 72%, transparent);
   --shadow-overlay: 0 4px 16px -2px rgba(15, 17, 22, 0.12), 0 1px 3px rgba(15, 17, 22, 0.06);
+  /* A dialog stands over the page without dimming it: its shadow alone sets it apart. */
+  --shadow-dialog: 0 24px 64px -8px rgba(15, 17, 22, 0.28), 0 4px 16px rgba(15, 17, 22, 0.1);
 
 
   /* ---- Structural overlays ----
@@ -283,6 +285,7 @@
   --shadow-card: none;
   --surface-well: color-mix(in srgb, var(--surface-rail) 45%, transparent);
   --shadow-overlay: 0 8px 24px -4px rgba(0, 0, 0, 0.45), 0 2px 6px rgba(0, 0, 0, 0.28);
+  --shadow-dialog: 0 24px 72px -4px rgba(0, 0, 0, 0.7), 0 4px 16px rgba(0, 0, 0, 0.4);
 
 
   /* ---- Border — Dark ---- */

@@ -1,7 +1,8 @@
 'use client';
 
 import { suggestObjectPrefix } from '@/Function/shared/objectPrefix';
-import { applyOptimisticExplorerPatch } from '@/Function/sync/explorerCache';
+import { newHomes } from '@/Function/shared/objectDelete';
+import { applyOptimisticExplorerPatch, hideObjectFromLists } from '@/Function/sync/explorerCache';
 import { reorderObjectsInExplorer } from '@/Function/sync/explorerPatch';
 import { translate } from '@/Function/i18n/I18nProvider';
 import { throwOnFailedWrites } from './writeResults';
@@ -46,21 +47,22 @@ export async function createObject(obj: {
   const spaceId = obj.activity_space_id ?? getActiveSpaceId();
   if (!spaceId) throw new Error(translate(CREATE_REFUSED));
 
-  // Last in the Space.
-  const { data: existing } = await supabase
-    .from('objects')
-    .select('order_index')
-    .eq('activity_space_id', spaceId)
-    .order('order_index', { ascending: false, nullsFirst: false })
-    .limit(1);
-  const maxOrder = existing?.[0]?.order_index ?? -1;
-
   // The DB trigger that backfills prefix mangles CJK names ("TF-MED — 医療"
   // → "T—医" → el_T—医-001), so compute an ASCII prefix client-side — the
   // trigger keeps an explicitly provided one. If the sibling prefixes can't
   // be read the suggestion would be unvalidated, which is worse than a
   // mangled one, so leave prefix off and let the trigger decide.
-  const prefix = await suggestPrefix(obj.name, spaceId);
+  const [{ data: existing }, prefix] = await Promise.all([
+    supabase
+      .from('objects')
+      .select('order_index')
+      .eq('activity_space_id', spaceId)
+      .order('order_index', { ascending: false, nullsFirst: false })
+      .limit(1),
+    suggestPrefix(obj.name, spaceId),
+  ]);
+  // Last in the Space.
+  const maxOrder = existing?.[0]?.order_index ?? -1;
 
   // Insert without RETURNING, then read the row back by an id chosen here:
   // the AFTER INSERT trigger that enrols the creator as owner runs after the
@@ -142,43 +144,43 @@ export async function fetchObjectSpace(objectId: string): Promise<{ activity_spa
   return data;
 }
 
-export async function deleteObject(id: string): Promise<void> {
-  // Detach Elements that this Object owns. Multi-homed Elements (registered
-  // in another Object via element_objects) just lose this link — moving to
-  // another home first when this is their primary one, since the primary row
-  // cannot be deleted on its own; sole-parent Elements get hard-deleted along
-  // with the Object.
-  const { data: elementRelations, error: relationsError } = await supabase
+// Ids per request: a uuid list travels in the URL.
+const ID_CHUNK = 100;
+
+/** Writes an Object's delete. The database does the rest in the same
+ *  statement: Elements homed here go with it (each kept as a deleted Element,
+ *  which can be restored), and Elements only linked here lose the link. */
+export async function writeObjectDelete(id: string): Promise<void> {
+  // An Element homed here that another Object also lists moves there first:
+  // the delete would take it along.
+  const { data: homed, error: homedError } = await supabase
     .from('element_objects')
-    .select('element_id, is_primary')
-    .eq('object_id', id);
-  if (relationsError) throw relationsError;
+    .select('element_id')
+    .eq('object_id', id)
+    .eq('is_primary', true);
+  if (homedError) throw homedError;
 
-  if (elementRelations && elementRelations.length > 0) {
-    for (const rel of elementRelations) {
-      const { data: otherObjects } = await supabase
-        .from('element_objects')
-        .select('object_id')
-        .eq('element_id', rel.element_id)
-        .neq('object_id', id);
-
-      // A refused or failed step stops the delete: going on would cascade
-      // the Object away with Elements that were meant to stay elsewhere.
-      if (otherObjects && otherObjects.length > 0) {
-        const { data: detached, error: detachError } = rel.is_primary
-          ? await supabase.from('elements').update({ object_id: otherObjects[0].object_id }).eq('id', rel.element_id).select('id')
-          : await supabase.from('element_objects').delete().eq('element_id', rel.element_id).eq('object_id', id).select('id');
-        if (detachError) throw detachError;
-        if (!detached?.length) throw new Error(translate(DELETE_REFUSED));
-      } else {
-        const { error: deleteError } = await supabase.from('elements').delete().eq('id', rel.element_id);
-        if (deleteError) throw deleteError;
-      }
+  const elementIds = (homed ?? []).map((r) => r.element_id);
+  const reads = await Promise.all(chunksOf(elementIds).map((part) => supabase
+    .from('element_objects')
+    .select('element_id, object_id')
+    .in('element_id', part)
+    .neq('object_id', id)));
+  const otherLinks = reads.flatMap(({ data, error }) => {
+    if (error) throw error;
+    return data ?? [];
+  });
+  // A refused or failed move stops the delete.
+  for (const [target, ids] of newHomes(otherLinks)) {
+    for (const part of chunksOf(ids)) {
+      const { data: moved, error } = await supabase.from('elements').update({ object_id: target }).in('id', part).select('id');
+      if (error) throw error;
+      if (moved.length !== part.length) throw new Error(translate(DELETE_REFUSED));
     }
   }
 
-  // Delete the object itself. A delete RLS refuses matches no rows rather
-  // than erroring; ask for the row so a refusal is visible.
+  // A delete RLS refuses matches no rows rather than erroring; ask for the
+  // row so a refusal is visible.
   const { data: gone, error } = await supabase
     .from('objects')
     .delete()
@@ -187,6 +189,34 @@ export async function deleteObject(id: string): Promise<void> {
 
   if (error) throw error;
   if (!gone?.length) throw new Error(translate(DELETE_REFUSED));
+}
+
+function chunksOf(ids: readonly string[]): string[][] {
+  const out: string[][] = [];
+  for (let i = 0; i < ids.length; i += ID_CHUNK) out.push(ids.slice(i, i + ID_CHUNK));
+  return out;
+}
+
+/** Every read that shows an Object or its Elements, once it is gone. */
+export function refreshAfterObjectLeft(): void {
+  const qc = getQueryClient();
+  for (const key of ['explorer', 'archived-objects', 'my-elements', 'nowWork', 'action-targets', 'strategies']) {
+    void qc.invalidateQueries({ queryKey: [key] });
+  }
+}
+
+/** Deletes an Object. It leaves the lists at once and comes back if the
+ *  delete is refused or fails. */
+export async function deleteObject(id: string): Promise<void> {
+  const putBack = await hideObjectFromLists(id);
+  try {
+    await writeObjectDelete(id);
+  } catch (e) {
+    putBack();
+    throw e;
+  } finally {
+    refreshAfterObjectLeft();
+  }
 }
 
 // Mirror reorderElements: bulk-update objects.order_index with an

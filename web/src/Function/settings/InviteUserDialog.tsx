@@ -95,11 +95,11 @@ export function InviteUserDialog({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-6"
+      className="fixed inset-0 z-50 flex items-center justify-center p-6"
       onClick={onClose}
     >
       <div
-        className="w-full max-w-md bg-card rounded-lg border border-border shadow-xl overflow-hidden"
+        className="w-full max-w-md gloss-overlay rounded-lg shadow-[var(--shadow-dialog)] overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between px-5 py-4 border-b border-border">

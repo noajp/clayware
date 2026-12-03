@@ -1,8 +1,8 @@
 'use client';
 
 import { translate } from '@/Function/i18n/I18nProvider';
+import { hideObjectFromLists } from '@/Function/sync/explorerCache';
 import { normalizeExplorerData, type ExplorerData } from '@/Function/sync/explorerPatch';
-import { getQueryClient } from '@/lib/queryClient';
 import { supabase } from '@/lib/supabase';
 import { useCurrentUserId } from '@/providers/authContext';
 import { useMySpaceIds } from '@/Function/space/mySpaces';
@@ -10,7 +10,7 @@ import { objectInSpace } from '@/Function/space/objectInSpace';
 import type { ClaywareObject } from '@/types/database';
 import { useQuery } from '@tanstack/react-query';
 import { useMemo } from 'react';
-import { deleteObject } from './objectData';
+import { refreshAfterObjectLeft, writeObjectDelete } from './objectData';
 
 // Archive / restore an Object, and the reads that still reach an archived
 // one: the Space's "Archived" list and the Object opened by id. Rules live
@@ -23,35 +23,27 @@ const RESTORE_FAILED = 'The Object could not be restored. Try again.';
 
 export type ArchivedObject = Pick<ClaywareObject, 'id' | 'name' | 'color' | 'activity_space_id' | 'archived_at' | 'archived_by'>;
 
-function refreshAfterArchive(): void {
-  const qc = getQueryClient();
-  // Every explorer cache (the lists, the Object opened by id) and the
-  // reads that drop archived work.
-  void qc.invalidateQueries({ queryKey: ['explorer'] });
-  void qc.invalidateQueries({ queryKey: ['archived-objects'] });
-  void qc.invalidateQueries({ queryKey: ['my-elements'] });
-  void qc.invalidateQueries({ queryKey: ['nowWork'] });
-  void qc.invalidateQueries({ queryKey: ['action-targets'] });
-}
-
+/** Archives an Object. It leaves the lists at once and comes back if refused. */
 export async function archiveObject(objectId: string): Promise<void> {
+  const putBack = await hideObjectFromLists(objectId);
   const { error } = await supabase.rpc('archive_object', { p_object: objectId });
+  if (error) putBack();
+  refreshAfterObjectLeft();
   if (error?.code === '42501') throw new Error(translate(ARCHIVE_REFUSED));
   if (error) throw new Error(translate(ARCHIVE_FAILED));
-  refreshAfterArchive();
 }
 
 export async function restoreObject(objectId: string): Promise<void> {
   const { error } = await supabase.rpc('restore_object', { p_object: objectId });
   if (error?.code === '42501') throw new Error(translate(ARCHIVE_REFUSED));
   if (error) throw new Error(translate(RESTORE_FAILED));
-  refreshAfterArchive();
+  refreshAfterObjectLeft();
 }
 
 /** Deletes an archived Object for good, from the Archived list. */
 export async function deleteArchivedObject(objectId: string): Promise<void> {
-  await deleteObject(objectId);
-  refreshAfterArchive();
+  await writeObjectDelete(objectId);
+  refreshAfterObjectLeft();
 }
 
 /** Every archived Object the viewer can see, newest first. */

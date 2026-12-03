@@ -68,8 +68,8 @@ export function LookEditor({ lookId, onClose: close }: { lookId: string; onClose
   const inUse = view.file.mix.selected.includes(look.id);
 
   return createPortal(
-    <div className="fixed inset-0 z-[90] flex items-center justify-center bg-black/45 p-6" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div ref={trapRef} tabIndex={-1} role="dialog" aria-modal="true" aria-label={tx("世界観を編集", "Edit look")} className="anim-in flex max-h-[90vh] w-[880px] overflow-hidden gloss-overlay rounded-[10px] border bg-k-panel">
+    <div className="fixed inset-0 z-[90] flex items-center justify-center p-6" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+      <div ref={trapRef} tabIndex={-1} role="dialog" aria-modal="true" aria-label={tx("世界観を編集", "Edit look")} className="anim-in flex max-h-[90vh] w-[880px] overflow-hidden gloss-overlay shadow-[var(--shadow-dialog)] rounded-[10px] border bg-k-panel">
         <div className="flex flex-1 flex-col gap-4 bg-k-stage p-6">
           <div className="text-[11px] font-medium text-k-ink-3">{tx("{n}枚目", "Slide {n}", { n: view.index + 1 })}</div>
           <div className="overflow-hidden rounded-md shadow-[var(--shadow-slide)]">
