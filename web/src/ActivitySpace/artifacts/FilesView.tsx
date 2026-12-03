@@ -3,7 +3,7 @@
 import { formatError } from '@/Function/shared/formatError';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowUpRight, Folder as FolderIcon, FolderInput, Loader2, MoreHorizontal, Plus, RotateCcw, Search, Trash2, X } from '@/ui/icons';
+import { ArrowUpRight, Folder as FolderIcon, FolderInput, Layers, Loader2, MoreHorizontal, Plus, RotateCcw, Search, Trash2, User, X } from '@/ui/icons';
 import { Button } from '@/ui/button';
 import { ViewTabs } from '@/Function/shared/ViewTabs';
 import { useI18n } from '@/Function/i18n/I18nProvider';
@@ -60,8 +60,8 @@ export function FilesView({ navigation, onNavigate, onViewChange }: {
   return <ArtifactsBrowser navigation={navigation} onNavigate={onNavigate} onViewChange={onViewChange} />;
 }
 
-const TABS: { id: ArtifactTab; label: string }[] = [
-  { id: 'space', label: 'Space' }, { id: 'object', label: 'Objects' }, { id: 'my', label: 'My' },
+const TABS: { id: ArtifactTab; label: string; icon: React.ComponentType<{ size?: number }> }[] = [
+  { id: 'space', label: 'Space', icon: Layers }, { id: 'object', label: 'Objects', icon: ObjectIcon }, { id: 'my', label: 'My', icon: User },
 ];
 
 function ArtifactsBrowser({ navigation, onNavigate, onViewChange }: {

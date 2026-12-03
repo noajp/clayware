@@ -161,7 +161,7 @@ function SortableViewTab({ tab, active, sortable, closable, onSelect, onClose }:
             {...attributes} {...listeners} aria-pressed={active} onClick={onSelect}
             className={[
               sortable ? 'touch-none' : '',
-              closable && active ? 'pr-7' : '',
+              closable && active ? 'pl-3 pr-7' : '',
             ].filter(Boolean).join(' ') || undefined}>
             <span className={active ? 'text-foreground' : 'text-muted-foreground'}><TabIcon size={14} /></span>
             {t(tab.title)}
@@ -173,7 +173,7 @@ function SortableViewTab({ tab, active, sortable, closable, onSelect, onClose }:
               onClick={(e) => { e.stopPropagation(); onClose(); }}
               aria-label={t('Delete tab')}
               title={t('Delete tab')}
-              className="absolute right-1.5 inline-flex size-4 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-foreground/10 hover:text-foreground"
+              className="absolute right-2 inline-flex size-4 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-foreground/10 hover:text-foreground"
             >
               <X size={12} />
             </button>

@@ -9,7 +9,7 @@ import { appDialog } from '@/Function/shared/appDialogStore';
 import { useVisions } from '@/hooks/visionData';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ChevronDown, Search, X } from '@/ui/icons';
+import { BarChart3, ChevronDown, ClipboardList, Columns3, Search, X } from '@/ui/icons';
 import { NotePicker } from '@/ActivitySpace/artifacts/notebook/NotePicker';
 import { LinkedNoteEmbed } from '@/ActivitySpace/artifacts/notebook/LinkedNoteEmbed';
 import { EmbedHostContext } from '@/Function/notebook/editor/embedBlocks';
@@ -103,10 +103,10 @@ const BOARD_ZONES: Zone[] = ['band', 'main', 'rail'];
 /** A Portfolio's views: what it is, and how its work — its own and its
  *  descendants' — is going. */
 type StrategyTab = 'overview' | 'chain' | 'evaluation';
-const STRATEGY_TABS: readonly { id: StrategyTab; label: string }[] = [
-  { id: 'overview', label: 'Overview' },
-  { id: 'chain', label: 'Board' },
-  { id: 'evaluation', label: 'Evaluation' },
+const STRATEGY_TABS: readonly { id: StrategyTab; label: string; icon: React.ComponentType<{ size?: number }> }[] = [
+  { id: 'overview', label: 'Overview', icon: ClipboardList },
+  { id: 'chain', label: 'Board', icon: Columns3 },
+  { id: 'evaluation', label: 'Evaluation', icon: BarChart3 },
 ];
 
 /** Each Portfolio remembers its own open tab, like an Object does — a
