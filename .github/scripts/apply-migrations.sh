@@ -56,9 +56,11 @@ if [ -n "$twice" ]; then
 fi
 
 api="https://api.supabase.com/v1/projects/${PROJECT_REF:-}/database/query"
+# The SQL goes through pipes: as one argument of a command, it could be no
+# longer than 128 KB on Linux (printf is the shell's own, and has no limit).
 query() {
   local out
-  if ! out=$(jq -n --arg q "$1" '{query: $q}' | curl -sS --fail-with-body -X POST "$api" \
+  if ! out=$(printf '%s' "$1" | jq -Rs '{query: .}' | curl -sS --fail-with-body -X POST "$api" \
       -H "Authorization: Bearer ${SUPABASE_ACCESS_TOKEN:?SUPABASE_ACCESS_TOKEN is not set}" \
       -H 'Content-Type: application/json' --data-binary @-); then
     echo "$out" >&2

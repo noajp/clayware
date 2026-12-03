@@ -32,9 +32,9 @@
 #   7. <name>.sessions.sh, if any: what two sessions at once leave (`together`)
 # A file that finds something otherwise raises.
 # empty_database applies the migrations after the baseline to a database
-# without the product's tables, as a preview branch replays them. The three
-# suites with a schema of their own (coordination_core, domain_approaches,
-# import_existing_work) follow.
+# without the product's tables, as a preview branch replays them. The two
+# suites with a schema of their own (coordination_core, import_existing_work)
+# follow.
 #
 # To take the baseline again, see baseline/extract.sql; the suites whose
 # `from` is not after the new baseline have done their work and go with it.
@@ -74,7 +74,7 @@ if [ -n "${TEST_PGHOST:-}" ]; then
   export PGHOST="$TEST_PGHOST" PGPORT="${TEST_PGPORT:-5432}" PGUSER="${TEST_PGUSER:-postgres}"
   if [ -n "${TEST_PGPASSWORD:-}" ]; then export PGPASSWORD="$TEST_PGPASSWORD"; fi
   others=$(psql -qXAt -d postgres -c "select string_agg(datname, ' ') from pg_database
-    where not datistemplate and datname <> 'postgres' and datname !~ '^(clayware_test_|alcon_(coordination|approach|import)_test$)'")
+    where not datistemplate and datname <> 'postgres' and datname !~ '^(clayware_test_|alcon_(coordination|import)_test$)'")
   if [ -n "$others" ]; then echo "The server at $PGHOST holds other databases ($others): not a disposable one"; exit 1; fi
 else
   for c in initdb pg_ctl psql; do command -v $c >/dev/null || { echo "$c not found: install PostgreSQL 14 or later"; exit 1; }; done
@@ -199,7 +199,6 @@ if is_wanted coordination_core; then
   check coordination_core own_schema alcon_coordination_test "$here/coordination_core_fixture.sql" \
     "$migrations"/20260906155350_coordination_core.sql "$migrations"/20260906164631_check_in_http_conflict.sql "$here/coordination_core.sql"
 fi
-if is_wanted domain_approaches; then check domain_approaches own_schema alcon_approach_test "$here/domain_approaches.sql"; fi
 if is_wanted import_existing_work; then check import_existing_work own_schema alcon_import_test "$here/import_existing_work.sql"; fi
 
 echo

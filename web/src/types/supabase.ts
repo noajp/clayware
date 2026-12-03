@@ -5070,7 +5070,7 @@ export type Database = {
       }
       phases: {
         Row: {
-          activity_space_id: string | null
+          activity_space_id: string
           closed_at: string | null
           closing_note: string | null
           created_at: string
@@ -5083,7 +5083,7 @@ export type Database = {
           updated_at: string
         }
         Insert: {
-          activity_space_id?: string | null
+          activity_space_id: string
           closed_at?: string | null
           closing_note?: string | null
           created_at?: string
@@ -5096,7 +5096,7 @@ export type Database = {
           updated_at?: string
         }
         Update: {
-          activity_space_id?: string | null
+          activity_space_id?: string
           closed_at?: string | null
           closing_note?: string | null
           created_at?: string
