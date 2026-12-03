@@ -5,11 +5,12 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { supabase } from '@/lib/supabase';
 import { translate } from '@/Function/i18n/I18nProvider';
 import {
-  decideAgentActionById, fetchAgentActionById, fetchAgentRunStatus, fetchAgentRunSteps,
+  decideAgentActionById, fetchAgentActionById, fetchAgentRunState, fetchAgentRunSteps,
   fetchOpenCopilotRun, insertCopilotRun, retireCopilotRun, sendCopilotMessage,
   type CopilotRunRef,
 } from './agentData';
 import { liveTurnFromSteps } from './copilotSteps';
+import { runStopOf, type RunStop } from './runStop';
 
 // ──────────────────────────────────────────────────────────────────────────
 // Shape of a Copilot conversation turn.
@@ -289,6 +290,8 @@ export function useClaywareCopilot(options: CopilotHookOptions = {}) {
   const [messages, setMessages] = useState<CopilotMessage[]>([]);
   const [streaming, setStreaming] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  /** Why the latest question went unanswered, until the next send. */
+  const [stop, setStop] = useState<RunStop | null>(null);
   const optionsRef = useRef(options);
   useEffect(() => { optionsRef.current = options; });
   /** The shown conversation, readable outside render — a chart-color
@@ -322,6 +325,7 @@ export function useClaywareCopilot(options: CopilotHookOptions = {}) {
     ownSessionRef.current = null;
     setMessages([]);
     setError(null);
+    setStop(null);
     setStreaming(false);
   }, []);
 
@@ -331,6 +335,7 @@ export function useClaywareCopilot(options: CopilotHookOptions = {}) {
     runIdRef.current = null;
     setMessages(kept.map((m) => ({ ...m, done: true })));
     setError(null);
+    setStop(null);
     setStreaming(false);
   }, []);
 
@@ -417,6 +422,7 @@ export function useClaywareCopilot(options: CopilotHookOptions = {}) {
     if ((!trimmed && files.length === 0) || streaming) return;
 
     setError(null);
+    setStop(null);
     // A cut-back still retiring its run settles first: the send must
     // not land on the run being retired.
     await rewriteRef.current;
@@ -482,42 +488,65 @@ export function useClaywareCopilot(options: CopilotHookOptions = {}) {
     // the answer growing; the tool steps are its work), and when the
     // run rests, the kept conversation — the server's record — is
     // what shows.
-    let finalStatus: string | null = null;
+    let rest: Awaited<ReturnType<typeof fetchAgentRunState>> = null;
+    let live: ReturnType<typeof liveTurnFromSteps> | null = null;
     for (let i = 0; i < FOLLOW_MAX_POLLS; i++) {
       await sleep(FOLLOW_EVERY_MS);
       if (followGenRef.current !== gen) return;
-      const status = await fetchAgentRunStatus(run.id).catch(() => null);
+      const state = await fetchAgentRunState(run.id).catch(() => null);
       if (followGenRef.current !== gen) return;
-      if (status && status !== 'running' && status !== 'queued') { finalStatus = status; break; }
+      if (state && state.status !== 'running' && state.status !== 'queued') { rest = state; break; }
       const steps = await fetchAgentRunSteps(run.id).catch(() => null);
       if (followGenRef.current !== gen || !steps) continue;
-      const live = liveTurnFromSteps(steps);
+      const turn = liveTurnFromSteps(steps);
+      live = turn;
       setMessages((prev) => {
         const next = prev.slice();
         const last = next[next.length - 1];
         if (last && last.role === 'assistant' && !last.done) {
           next[next.length - 1] = {
-            ...last, content: live.content, toolEvents: live.toolEvents,
-            ...(live.connections.length ? { connections: live.connections } : {}),
-            ...(live.credentials.length ? { credentials: live.credentials } : {}),
+            ...last, content: turn.content, toolEvents: turn.toolEvents,
+            ...(turn.connections.length ? { connections: turn.connections } : {}),
+            ...(turn.credentials.length ? { credentials: turn.credentials } : {}),
           };
         }
         return next;
       });
     }
     if (followGenRef.current !== gen) return;
-    if (finalStatus === 'cancelled') {
-      // Stopped by its person: the kept conversation now carries the
-      // turn, marked stopped — prefer the server's record, so the
-      // panel and the record agree about what the stopped turn
-      // contains (its words may include a final stretch the panel
-      // never polled). The local settle is only the fallback.
-      if (!(await reloadKept(sessionId))) settleLast();
-    } else if (!(await reloadKept(sessionId))) {
-      settleLast();
+    // The server's record is what shows, a turn its person stopped
+    // included: its words may hold a final stretch the panel never
+    // polled. The local settle is only the fallback.
+    const reloaded = await reloadKept(sessionId);
+    if (!reloaded) settleLast();
+    // Another conversation was opened meanwhile: the rest is not its.
+    if (sessionIdNow() !== sessionId) return;
+    const stopped = runStopOf(rest);
+    if (stopped) {
+      // A turn an error stopped is in no record: what it had done so far
+      // stays in view above the reason.
+      const partial = live;
+      if (reloaded && partial && (partial.content || partial.toolEvents.length)) {
+        setMessages((prev) => (prev[prev.length - 1]?.role === 'user'
+          ? [...prev, settle({ role: 'assistant', content: partial.content, toolEvents: partial.toolEvents, at: Date.now() })]
+          : prev));
+      }
+      runIdRef.current = run.id;
+      setStop(stopped);
     }
     if (followGenRef.current === gen) setStreaming(false);
-  }, [streaming, ensureSessionId, reloadKept, settleLast]);
+  }, [streaming, ensureSessionId, reloadKept, settleLast, sessionIdNow]);
+
+  /** Reads whether an opened conversation's last turn was stopped by an
+   *  error, so the reason is there when it is opened again. */
+  const readStop = useCallback(async (sessionId: string) => {
+    const gen = followGenRef.current;
+    const run = await fetchOpenCopilotRun(sessionId).catch(() => null);
+    const stopped = runStopOf(run);
+    if (!run || !stopped || followGenRef.current !== gen || sessionIdNow() !== sessionId) return;
+    runIdRef.current = run.id;
+    setStop(stopped);
+  }, [sessionIdNow]);
 
   /**
    * The person's decision on an approval card.
@@ -561,11 +590,13 @@ export function useClaywareCopilot(options: CopilotHookOptions = {}) {
       }
       // The resume runs in the background; follow the run to its rest,
       // then let the kept conversation speak for the outcome.
+      let rest: Awaited<ReturnType<typeof fetchAgentRunState>> = null;
       for (let i = 0; i < 90; i++) {
         await sleep(2000);
-        const status = await fetchAgentRunStatus(approval.runId).catch(() => null);
-        if (status && status !== 'running') break;
+        rest = await fetchAgentRunState(approval.runId).catch(() => null);
+        if (rest && rest.status !== 'running') break;
       }
+      const stopped = runStopOf(rest);
       const reloaded = await (optionsRef.current.reloadSession?.().catch(() => false) ?? Promise.resolve(false));
       if (!reloaded) {
         const action = await fetchAgentActionById(approval.actionId).catch(() => null);
@@ -574,6 +605,7 @@ export function useClaywareCopilot(options: CopilotHookOptions = {}) {
         else if (action?.status === 'rejected') patch('denied');
         else if (action?.status === 'expired') patch('expired');
       }
+      if (stopped) setStop(stopped);
       return;
     }
 
@@ -653,5 +685,5 @@ export function useClaywareCopilot(options: CopilotHookOptions = {}) {
     void send(question.content, { ...opts, attachments: (question.attachments ?? []).filter((a) => a.data) });
   }, [messages, streaming, cutBack, send]);
 
-  return { messages, streaming, error, send, cancel, detach, reset, load, truncate, retry, decideApproval, setChartColors };
+  return { messages, streaming, error, stop, readStop, send, cancel, detach, reset, load, truncate, retry, decideApproval, setChartColors };
 }

@@ -105,7 +105,7 @@ export function CopilotProvider({ children }: { children: ReactNode }) {
   });
   const spaceId = useActiveSpaceId();
   const library = useAiConversations(spaceId);
-  const { messages, streaming, reset, load } = conversation;
+  const { messages, streaming, reset, load, readStop } = conversation;
   const { saveSession, loadMessages, fileSession } = library;
   useEffect(() => { loadRef.current = load; }, [load]);
   useEffect(() => { loadMessagesRef.current = loadMessages; }, [loadMessages]);
@@ -124,7 +124,8 @@ export function CopilotProvider({ children }: { children: ReactNode }) {
     // A kept conversation is already filed; its saves never move it.
     setDraftFolderId(null);
     adoptSession(id);
-  }, [loadMessages, load, setDraftFolderId, adoptSession]);
+    void readStop(id);
+  }, [loadMessages, load, readStop, setDraftFolderId, adoptSession]);
 
   // The Main chat: one per person and Space, fixed at the top of the list.
   const mainId = library.sessions.find((s) => s.is_main)?.id ?? null;
@@ -219,7 +220,7 @@ export function useCopilotStreaming(): boolean {
 export function useClayMood(): ClayMood {
   const ctx = useContext(CopilotContext);
   const streaming = ctx?.streaming ?? false;
-  const error = ctx?.error ?? null;
+  const error = ctx?.error ?? ctx?.stop ?? null;
   const messages = ctx?.messages;
 
   const [celebrating, setCelebrating] = useState(false);
