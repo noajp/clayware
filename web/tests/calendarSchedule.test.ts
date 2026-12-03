@@ -16,13 +16,13 @@ describe('calendar scope', () => {
     expect(scope.elements.map(e => e.id)).toEqual(['a1', 'shared', 'b1']);
     expect(scope.objects).toEqual([]);
   });
-  it('shows only checked Objects and their Elements, and restores Domain scope when unchecked', () => {
+  it('shows only checked Objects and their Elements, and restores the whole scope when unchecked', () => {
     const scope = selectCalendarScope(explorers, ['b']);
     expect(scope.objects.map(o => o.id)).toEqual(['b']);
     expect(scope.elements.map(e => e.id)).toEqual(['b1', 'shared']);
     expect(selectCalendarScope(explorers, []).elements).toHaveLength(3);
   });
-  it('does not broaden an inaccessible Object selection to the whole Domain', () => {
+  it('does not broaden an inaccessible Object selection to everything', () => {
     expect(selectCalendarScope(explorers, ['missing']).elements).toEqual([]);
   });
   it('keeps Object and Element event identity and navigation targets distinct', () => {

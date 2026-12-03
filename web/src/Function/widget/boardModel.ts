@@ -30,7 +30,6 @@ export const SURFACE_SUBJECT: Record<string, SubjectKind> = {
   home: 'me',
   'object-overview': 'object',
   'object-summary': 'object',
-  'domain-overview': 'domain',
   campaign: 'initiative',
   'element-detail': 'element',
 };

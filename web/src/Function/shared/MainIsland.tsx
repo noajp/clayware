@@ -7,7 +7,7 @@ import type { FollowKind } from '@/hooks/followData';
 
 // The main island — the pane right of the sidebar — drawn the same way in
 // every app (Execution, Audit, Files, Table): a 48px PageHeader naming where
-// you are as a path (Domain › Folders › a folder), the page's controls/verbs at
+// you are as a path (Artifacts › a folder), the page's controls/verbs at
 // its right, then the page. A list page puts its column heads right under it.
 
 export interface IslandCrumb {
@@ -22,8 +22,8 @@ export interface IslandCrumb {
 
 /** The header: the path, how many things the page lists, its verbs.
  *
- *  A concept's own page (Vision, Portfolio, Domain, Object, Element) names
- *  its place from the top down — Vision › Portfolio…, Domain › Object ›
+ *  A concept's own page (Vision, Portfolio, Object, Element) names
+ *  its place from the top down — Vision › Portfolio… › Object ›
  *  Element — and puts the same two controls right after its own name: the
  *  "⋯" of what can be done to it (`menu`), then the check that follows it
  *  (`follow`). */

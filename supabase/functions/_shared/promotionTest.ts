@@ -146,9 +146,9 @@ export async function launchPromotionRehearsal(args: {
   if (!requesterId) return { error: "起草した人が分かりません。" };
   const workerId = await aiWorkerOf(admin, draft.activity_space_id);
   if (!workerId) return { error: "この Space に、Clayware で動く AI Worker がいません。" };
-  const { data: obj } = await userDb.from("objects").select("id, domain_id").eq("id", pkg.binding.objectId).maybeSingle();
+  const { data: obj } = await userDb.from("objects").select("id").eq("id", pkg.binding.objectId).maybeSingle();
   if (!obj) return { error: "置き場の Object が見つからないか、起草した人からは見られません。" };
-  const object = obj as { id: string; domain_id: string | null };
+  const object = obj as { id: string };
 
   const today = new Date().toISOString().slice(0, 10);
   const title = `【試走】${renderTemplate(pkg.binding.titleTemplate || pkg.name, today)}`.slice(0, 200);
@@ -166,7 +166,7 @@ export async function launchPromotionRehearsal(args: {
   if (asError) return { error: `AI Worker を割り当てられませんでした: ${asError.message}` };
   const { data: run, error: runError } = await userDb.from("agent_runs")
     .insert({
-      element_id: elementId, domain_id: object.domain_id, worker_id: workerId,
+      element_id: elementId, worker_id: workerId,
       triggered_from: "promotion", triggered_by: requesterId, status: "queued", mode: "execute",
       rehearsal: true,
       transcript: { messages: [], turns: 0, nudges: 0, rehearsalDefinition: { name: pkg.name, body: pkg.body } },

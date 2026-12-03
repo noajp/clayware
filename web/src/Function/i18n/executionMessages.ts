@@ -1,6 +1,6 @@
 // Execution detail and list strings (Element detail, Elements list, Board,
 // Gantt, Custom view, intake, Object detail), one row per message:
-// [ja, ko, fr, es]. Concept names (Domain, Object, Element, Sub-element,
+// [ja, ko, fr, es]. Concept names (Object, Element, Sub-element,
 // Worker…) stay English in every language.
 type Row = [ja: string, ko: string, fr: string, es: string];
 
@@ -461,7 +461,7 @@ const EXECUTION_MESSAGES: Record<string, Row> = {
   'Failed to save — try again.': ['保存できませんでした。もう一度お試しください。', '저장하지 못했습니다. 다시 시도하세요.', 'Échec de l’enregistrement — réessayez.', 'No se pudo guardar; inténtalo de nuevo.'],
   'Changes new Elements’ ids from here on ({from} → {to}). Existing Elements keep their current ids.': ['これから作る Element の ID を変更します（{from} → {to}）。既存の Element の ID はそのままです。', '앞으로 만드는 Element의 ID를 바꿉니다 ({from} → {to}). 기존 Element의 ID는 그대로입니다.', 'Modifie les identifiants des nouveaux Elements à partir de maintenant ({from} → {to}). Les Elements existants gardent leur identifiant.', 'Cambia los identificadores de los nuevos Elements a partir de ahora ({from} → {to}). Los Elements existentes conservan el suyo.'],
   'Changes new Elements’ ids from here on. Existing Elements keep their current ids.': ['これから作る Element の ID を変更します。既存の Element の ID はそのままです。', '앞으로 만드는 Element의 ID를 바꿉니다. 기존 Element의 ID는 그대로입니다.', 'Modifie les identifiants des nouveaux Elements à partir de maintenant. Les Elements existants gardent leur identifiant.', 'Cambia los identificadores de los nuevos Elements a partir de ahora. Los Elements existentes conservan el suyo.'],
-  // Domain Flow board — the columns an Element moves through
+  // Flow board — the columns an Element moves through
   'To do': ['案', '할 일', 'À faire', 'Por hacer'],
   'Waiting on you': ['判断待ち', '판단 대기', 'En attente de vous', 'Esperando tu decisión'],
   'Waiting: approval': ['承認待ち', '승인 대기', 'En attente : approbation', 'Esperando: aprobación'],

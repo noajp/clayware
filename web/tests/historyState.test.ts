@@ -118,7 +118,7 @@ describe('closes pop instead of pushing', () => {
     const list = screen('note', { noteId: 'n1' });
     // The open merges into the one navigation bag, so the Note route is
     // still in it while the Element is open; the close only clears.
-    const detail = screen('domain-elements', { elementId: 'e1', objectId: 'o1', noteId: 'n1' });
+    const detail = screen('element', { elementId: 'e1', objectId: 'o1', noteId: 'n1' });
     const opened = recordNavigation([], list, detail);
     expect(opened).toEqual([list]);
     // The detail's Back clears the Element (and with it the Object route)
@@ -130,7 +130,7 @@ describe('closes pop instead of pushing', () => {
   it('a close that lands somewhere else still records where it came from', () => {
     const list = screen('vision');
     const strategy = screen('strategy', { strategyId: 's1' });
-    const detail = screen('domain-elements', { elementId: 'e1', objectId: 'o1' });
+    const detail = screen('element', { elementId: 'e1', objectId: 'o1' });
     const stack = recordNavigation(recordNavigation([], list, strategy), strategy, detail);
     // Closing the detail returns to the Object page, not the stack's top:
     // the detail screen is pushed, so Back can still revisit it.

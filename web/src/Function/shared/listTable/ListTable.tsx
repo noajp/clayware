@@ -112,13 +112,12 @@ interface ListTableProps {
   onAddObject?: () => void;
   /** When set, renders a `+` button on the right of every section header
    *  (and the legacy "Add Element" footer row). The section is passed so
-   *  callers can route the add to the right Object (or Domain-direct for
-   *  the synthetic `__domain__` section). */
+   *  callers can route the add to the right Object. */
   onAddElement?: (section?: ListSection) => void;
   /** Hide the section header row entirely (still groups items underneath). */
   hideSectionHeaders?: boolean;
   /** localStorage key for the element column visibility set. Distinct keys
-   *  let Domain root and per-Object views remember their own column choice. */
+   *  let My Elements and per-Object views remember their own column choice. */
   colStorageKey?: string;
   /** User-defined columns (custom Properties) — Notion-style. When passed, they render
    *  to the right of the built-in columns and stay in sync with the
@@ -134,21 +133,18 @@ interface ListTableProps {
    *  visibility ('element' Type/Due/Assignee vs 'object' Type/Due/Lead/
    *  Progress/Elements). Defaults to 'element'. */
   entity?: ColumnEntity;
-  /** Domain-shared Element types — option list for the always-on `type`
+  /** The Space's Element types — option list for the always-on `type`
    *  column. When non-empty and onElementUpdate is set, the cell is an
    *  editable dropdown; otherwise it renders read-only. */
   elementTypes?: string[];
-  /** Add a brand-new Element type to the Domain catalogue (from the Type
+  /** Add a brand-new Element type to the Space's list (from the Type
    *  cell's chip-grid "+"). When omitted, the "+" is hidden. */
   onAddType?: (name: string) => void | Promise<void>;
-  /** Remove an Element type from the Domain catalogue (TypeCell edit mode's
+  /** Remove an Element type from the Space's list (TypeCell edit mode's
    *  per-chip "×"). When omitted, the footer Edit toggle is hidden. */
   onRemoveType?: (name: string) => void | Promise<void>;
   /** Save a custom-column value for an Element. Required when customColumns is set. */
   onCustomColumnValueChange?: (columnId: string, elementId: string, value: Json) => void | Promise<void>;
-  /** Save a custom-column value for an Object. Required when the Domain
-   *  Object list passes Domain-scoped customColumns. */
-  onObjectCustomColumnValueChange?: (columnId: string, objectId: string, value: Json) => void | Promise<void>;
   /** Open the Add-Column modal from the column header's "+" button. When
    *  set, clicking "+" triggers this instead of the built-in toggle menu. */
   onEditColumn?: (column: CustomColumnWithValues) => void;
@@ -188,8 +184,8 @@ interface ListTableProps {
 
 /**
  * Unified ListView used wherever Objects / Elements are listed at any
- * hierarchy level. The markup is shared so the Domain Object list and the
- * per-Object item list look identical — column header, optional section
+ * hierarchy level. The markup is shared so every list looks
+ * identical — column header, optional section
  * header (bold name + count + collapse chevron), Object rows (grip + name),
  * optional Element rows (priority/status/due in extra columns), and inline
  * "Add" footers.
@@ -210,7 +206,6 @@ export function ListTable({
   onAddType,
   onRemoveType,
   onCustomColumnValueChange,
-  onObjectCustomColumnValueChange,
   onAddColumn,
   onEditColumn,
   onElementUpdate,
@@ -394,7 +389,7 @@ export function ListTable({
   const totalDataColumns = 2 /* title + signals */ + visibleColumns.length;
   // Reserve a trailing "+ add column" slot whenever the parent wires up
   // either an element list (anyElements) or a column-creation handler
-  // (onAddColumn — used by the Domain Object list).
+  // (onAddColumn).
   const hasTrailingCol = !!colStorageKey;
 
   // Resolve the dragged row's data for the floating overlay card.
@@ -1018,7 +1013,6 @@ export function ListTable({
                         onRowSelect={stableObjectRowSelect}
                         onObjectUpdate={onObjectUpdate}
                         objectWorkers={objectWorkers}
-                        onObjectCustomColumnValueChange={onObjectCustomColumnValueChange}
                       />
                       );
                     })}

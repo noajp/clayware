@@ -11,7 +11,7 @@ import { fingerprintOf, memoryOf, topicKeyOf, type Memory } from '@/Function/set
 // person's client, so what the screen may do is exactly what the
 // policies allow, no more.
 
-const ROW_COLS = 'id, layer, kind, status, scope, activity_space_id, user_id, title, gist, body, topic_key, fingerprint, element_id, domain_id, strategy_id, integration_name, origin, created_by, edited_by, source_run_id, source_session_id, supersedes_id, pinned, use_count, last_used_at, expires_at, created_at, updated_at';
+const ROW_COLS = 'id, layer, kind, status, scope, activity_space_id, user_id, title, gist, body, topic_key, fingerprint, element_id, strategy_id, integration_name, origin, created_by, edited_by, source_run_id, source_session_id, supersedes_id, pinned, use_count, last_used_at, expires_at, created_at, updated_at';
 
 const spaceKey = (spaceId: string | null) => ['space-memories', spaceId] as const;
 const personalKey = (userId: string | null) => ['personal-memories', userId] as const;
@@ -152,7 +152,7 @@ export async function shareMemoryToSpace(m: Memory, spaceId: string, userId: str
     activity_space_id: spaceId, user_id: userId,
     title: m.title, gist: m.gist, body: m.body, topic_key: m.topic_key,
     fingerprint: fingerprintOf(m, 'space', spaceId, userId),
-    element_id: m.element_id, domain_id: m.domain_id, strategy_id: m.strategy_id, integration_name: m.integration_name,
+    element_id: m.element_id, strategy_id: m.strategy_id, integration_name: m.integration_name,
     origin: 'person', created_by: userId,
     expires_at: m.layer === 'episode' ? m.expires_at : null,
   });

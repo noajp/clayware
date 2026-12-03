@@ -108,12 +108,6 @@ const AUDIT_MESSAGES: Record<string, Row> = {
   'Kept': ['残すもの', '남기는 것', 'Conservé', 'Se guarda'],
   'Document numbers only': ['書類の番号だけ', '문서 번호만', 'Numéros des documents seulement', 'Solo números de documento'],
   'How Audit works': ['Audit のしくみ', 'Audit의 작동 방식', 'Comment fonctionne Audit', 'Cómo funciona Audit'],
-  'A workflow is registered: which work, in which Domain, by which agent, with which permissions.': [
-    'ワークフローを登録する：どの業務を、どの Domain で、どのエージェントが、どの権限で行うか。',
-    '워크플로를 등록합니다: 어떤 업무를, 어느 Domain에서, 어떤 에이전트가, 어떤 권한으로 하는지.',
-    'Un workflow est enregistré : quel travail, dans quel Domain, par quel agent, avec quelles autorisations.',
-    'Se registra un flujo: qué trabajo, en qué Domain, con qué agente y con qué permisos.',
-  ],
   'Every time the agent touches a system, the gateway records what it did — never the document itself.': [
     'エージェントがシステムに触れるたびに、ゲートウェイが何をしたかを記録する。書類そのものは残さない。',
     '에이전트가 시스템에 접근할 때마다 게이트웨이가 무엇을 했는지 기록합니다. 문서 자체는 남기지 않습니다.',

@@ -37,7 +37,6 @@ export function NewFolderButton({ app, onOpen }: { app: FolderApp; onOpen: (fold
  */
 export function FolderList({ app, counts, onOpen, compact = false }: {
   app: FolderApp;
-  /** The Domain whose folders these are. */
   /** How many things each folder holds. */
   counts: Map<string, number>;
   onOpen: (folderId: string) => void;
@@ -90,7 +89,7 @@ export function FolderList({ app, counts, onOpen, compact = false }: {
   );
 }
 
-/** The items of a "Move to" menu: every other folder of the Domain (and,
+/** The items of a "Move to" menu: every other folder of the app (and,
  *  where an item may sit in none, out of its folder). */
 export function MoveToFolderItems({ app, current, onMove, allowNone = false }: {
   app: FolderApp; current: string | null; onMove: (folderId: string | null) => void; allowNone?: boolean;
@@ -100,7 +99,7 @@ export function MoveToFolderItems({ app, current, onMove, allowNone = false }: {
   // Artifacts' folders: only those of the same place (moving a file to
   // another tab would change who sees it), never a tab's hidden root.
   const here = folders.find((f) => f.id === current);
-  const samePlace = (f: Folder) => !here || app !== 'files' || (f.scope === here.scope && f.domain_id === here.domain_id
+  const samePlace = (f: Folder) => !here || app !== 'files' || (f.scope === here.scope
     && f.object_id === here.object_id && f.owner_id === here.owner_id);
   const others = folders.filter((f) => f.id !== current && !f.is_root && samePlace(f));
   // Artifacts' folders nest: each is named by its path.

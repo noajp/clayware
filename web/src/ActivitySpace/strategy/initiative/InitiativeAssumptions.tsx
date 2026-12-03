@@ -73,8 +73,7 @@ import { WidgetHeaderAction } from '@/Function/widget';
  *  is the same sentence. */
 const FALSIFIES = 'tests' as const;
 
-/** The target kinds this surface writes: Elements and Workers. A
- *  `domain` binding is legal in the table and never written here. */
+/** The target kinds this surface writes: Elements and Workers. */
 const WATCHABLE = new Set(['element', 'worker']);
 
 export function InitiativeAssumptions({

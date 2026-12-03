@@ -4,7 +4,6 @@ import { agentToolDefs, runAgentTool, type AgentToolDef } from "../_shared/exter
 import type { CallerAccess } from "../_shared/callerAuth.ts";
 import type { CallerNotifier } from "../_shared/agentReportTools.ts";
 import { catalogTool } from "../_shared/catalog.ts";
-import { acceptedSchema } from "../_shared/unlistedArgs.ts";
 import {
   MEASUREMENT_TOOL_NAMES, recordMeasuredCall, recordMeasurementBadToken,
   runMeasurementTool, verifyMeasurementToken,
@@ -118,7 +117,7 @@ export function mcpHost(
       const result = await run();
       await recordMeasuredCall(
         admin, { id: mRow.id, activity_space_id: mRow.activity_space_id },
-        { name, args, schema: acceptedSchema(name, catalogTool(name)?.input_schema) },
+        { name, args, schema: catalogTool(name)?.input_schema },
         { ok: result.ok, ...(result.ok ? {} : { error: result.error }) },
         Date.now() - started,
       ).catch(() => {});

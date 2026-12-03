@@ -97,8 +97,8 @@ export interface ObjectManifestInput {
   edges: readonly ManifestEdgeRow[];
   runs: readonly ManifestRunRow[];
   /** Each Element's waiting-on-a-person reading, keyed by Element id —
-   *  the map the cards' chips read (waitingReasonsByElement / the
-   *  Domain chain's per-card map). */
+   *  the map the cards' chips read (waitingReasonsByElement / a
+   *  board's per-card map). */
   waiting?: ReadonlyMap<string, ManifestWaiting | null>;
 }
 

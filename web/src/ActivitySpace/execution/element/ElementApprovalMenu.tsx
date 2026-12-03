@@ -217,7 +217,7 @@ export function ElementApprovalMenu({ element, onRefresh, openSignal = 0 }: Prop
               )}
             </div>
 
-            {/* Who decides: the reviewers, or else the Domain's owners and admins. */}
+            {/* Who decides: the reviewers, or else who manages its Object. */}
             <div className="space-y-1 px-1">
               <p className="text-[11px] text-muted-foreground">
                 {reviewers.length

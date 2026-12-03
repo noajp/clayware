@@ -2,35 +2,13 @@ import type { ListControlsState } from '@/Function/shared/listControls/types'
 import type { SpaceNouns } from '@/Function/i18n/spaceNouns'
 
 // The schema itself is generated (./supabase.ts) and narrowed in ./db.ts;
-// the types here are the domain views of those rows the app works with.
+// the types here are the views of those rows the app works with.
 import type { Json } from './supabase'
 export type { Json }
 
 // =====================================================
 // 3-Layer Structure: Objects → Elements (an Element may sit under another as its Sub-element)
 // =====================================================
-
-// =====================================================
-// Domain - top-level container (replaces localStorage "System")
-// =====================================================
-
-// Per-Domain AI agent configuration, stored in domains.ai_config (jsonb).
-// The Anthropic API key itself is NOT here — it stays a server-side Edge
-// Function secret (ANTHROPIC_API_KEY). This only holds behaviour config,
-// edited from the Domain's "API Settings" screen.
-export interface DomainAIConfig {
-  enabled?: boolean        // master switch for agent execution in this Domain
-  model?: string           // an AGENT_MODELS key (Function/domain/domainAgentConfig.ts)
-  instructions?: string    // instructions for every agent in this Domain, before the Worker's own
-  max_turns?: number       // turns a run may take in all (5–200, default 60); an AI Worker's own limit wins
-}
-
-/** How a new Phase's dates are seeded. Every
- *  key optional; absent = the create dialog starts with empty dates. */
-export interface DomainPhaseDefaults {
-  length_days?: number            // a new Phase spans this many days (end_date inclusive)
-  start?: 'today' | 'after_last'  // where it starts: today, or the day after the Domain's last Phase
-}
 
 // The Space's thresholds for the Portfolio risk cross-section
 // (space_settings.risk_thresholds). Every key optional; absent = the default
@@ -41,84 +19,14 @@ export interface RiskThresholds {
   idle_hours?: number      // hours of silence before an Object with unstarted work is idle (default 24)
 }
 
-// Domain visibility within its owning ActivitySpace.
-//   'workspace' — every Space member can see it (org-public)
-//   'private'   — only explicit domain_members can see it
-export type DomainPrivacy = 'workspace' | 'private'
-
-export interface Domain {
-  id: string
-  name: string
-  identifier: string | null  // short code e.g. "CLAYWARE"
-  description: string | null
-  color: string | null
-  icon: string | null  // emoji or uploaded image URL; null = the built-in DomainIcon silhouette
-  privacy: DomainPrivacy | null  // 'workspace' = visible to all Space members; 'private' = domain_members only
-  order_index: number | null
-  created_at: string | null
-  updated_at: string | null
-  user_id: string | null
-  activity_space_id: string | null  // owning ActivitySpace (company / enterprise)
-  ai_config: DomainAIConfig | null
-  element_types: string[]       // Element (Task層) の型カタログ (Task / Human ...)
-  /** Type name → its icon ('glyph:…', 'lucide:…' or an emoji). A name with no entry shows the Element mark. */
-  element_type_icons?: Record<string, string>
-  /** The same, for Object types. */
-  object_type_icons?: Record<string, string>
-  /** The Domain page's Note tab: shared Markdown. */
-  note?: string | null
-  object_types: string[]        // Object (Project層) の型カタログ (Project / Portfolio ...) — element_types とは別レイヤー
-  label_colors: Record<string, string>  // Label 名 → パレットキー (e.g. {"Bug":"red"})。色は Domain 共通
-  risk_thresholds: RiskThresholds // Settings > Portfolio > Risk thresholds。未設定は {}（DB 既定）
-  phase_defaults: DomainPhaseDefaults   // 新しい Phase の日付の初期値。未設定は {}（DB 既定）
-}
-
-export interface DomainInsert {
-  id?: string
-  name: string
-  identifier?: string | null
-  description?: string | null
-  color?: string | null
-  icon?: string | null
-  privacy?: DomainPrivacy | null
-  order_index?: number | null
-  user_id?: string | null
-  activity_space_id?: string | null
-  ai_config?: DomainAIConfig | null
-  element_types?: string[]
-  object_types?: string[]
-  label_colors?: Record<string, string>
-  risk_thresholds?: RiskThresholds
-  phase_defaults?: DomainPhaseDefaults
-}
-
-export interface DomainUpdate {
-  name?: string
-  note?: string | null
-  identifier?: string | null
-  description?: string | null
-  color?: string | null
-  icon?: string | null
-  privacy?: DomainPrivacy | null
-  order_index?: number | null
-  activity_space_id?: string | null
-  ai_config?: DomainAIConfig | null
-  element_types?: string[]
-  object_types?: string[]
-  label_colors?: Record<string, string>
-  risk_thresholds?: RiskThresholds
-  phase_defaults?: DomainPhaseDefaults
-}
-
 // A saved Element shape (Settings > Elements > Templates, el_QLT-029),
-// of the Space (one still naming a Domain is a copy the Space's replaced).
+// of the Space.
 // QuickAddElementPopup applies one by seeding its existing pill state
 // (type/status/priority/labels/assignees/description); estimated_hours has
 // no pill and is applied directly to the created Element(s) instead.
 export interface ElementTemplate {
   id: string
   activity_space_id?: string | null
-  domain_id: string | null
   name: string
   type: string | null
   status: ElementStatus | null
@@ -158,8 +66,8 @@ export interface ElementTemplateUpdate {
 }
 
 // =====================================================
-// ActivitySpace — top-level org container (company / enterprise) above Domain.
-// Hierarchy: ActivitySpace > Domain > Object > Element.
+// ActivitySpace — top-level org container (company / enterprise).
+// Hierarchy: ActivitySpace > Object > Element.
 // =====================================================
 export interface ActivitySpace {
   id: string
@@ -227,7 +135,7 @@ export interface ActivitySpaceMember {
 // Two layers: 'episode' (auto-written after work, unreviewed, 90-day
 // life) and 'durable' (promoted, curated). The audit stays the sealed
 // whole record; a memory is the editable layer above it, always
-// linked back to its source run or session. Domain view of the
+// linked back to its source run or session. The view of the
 // memories row (migration 20261129090000); the engine's twin of these
 // judgements is supabase/functions/_shared/memoryStore.ts.
 // =====================================================
@@ -251,7 +159,6 @@ export interface Memory {
   topic_key: string | null
   fingerprint: string | null
   element_id: string | null
-  domain_id: string | null
   strategy_id: string | null
   integration_name: string | null
   origin: MemoryOrigin
@@ -270,33 +177,14 @@ export interface Memory {
 
 // =====================================================
 // Membership junctions — the boundary model.
-// A user belongs at three altitudes: Space (org), Domain, Object.
-// Visibility cascades: a Space member sees 'workspace' Domains; a
-// domain_member who is NOT a Space member is a Guest (sees only that
-// Domain). object_members are typically a subset of domain_members,
-// but also allow Object-only guests. A row is an active membership: an
-// invitation becomes one only when the invitee accepts it.
+// A user belongs at two altitudes: Space (org) and Object. A Space member
+// sees its Objects; an object_member who is NOT a Space member is a Guest
+// (sees only that Object). A row is an active membership: an invitation
+// becomes one only when the invitee accepts it.
 // =====================================================
 export type MemberRole = 'owner' | 'admin' | 'member'
-// A Domain and an Object also have viewers: they read everything in it and
-// change nothing.
-export type DomainMemberRole = MemberRole | 'viewer'
+// An Object also has viewers: they read everything in it and change nothing.
 export type ObjectMemberRole = MemberRole | 'viewer'
-
-export interface DomainMember {
-  id: string
-  domain_id: string
-  user_id: string
-  role: DomainMemberRole
-  created_at: string | null
-}
-
-export interface DomainMemberInsert {
-  id?: string
-  domain_id: string
-  user_id: string
-  role?: DomainMemberRole
-}
 
 export interface ObjectMember {
   id: string
@@ -313,43 +201,27 @@ export interface ObjectMemberInsert {
   role?: ObjectMemberRole
 }
 
-// An invitation to a Space, Domain or Object (exactly one is set). It grants
+// An invitation to a Space or an Object (exactly one is set). It grants
 // nothing until the invitee accepts it through respond_to_invite; written
 // only by the invite_member / respond_to_invite / cancel_invite RPCs.
-export type InvitationScope = 'space' | 'domain' | 'object'
+export type InvitationScope = 'space' | 'object'
 export type InvitationStatus = 'pending' | 'accepted' | 'declined' | 'canceled'
 export type InvitationRole = 'member' | 'viewer'
 
 export interface MembershipInvitation {
   id: string
   activity_space_id: string | null
-  domain_id: string | null
   object_id: string | null
   invitee_id: string
   invited_by: string | null
-  /** 'viewer' only for a Domain invitation. */
+  /** 'viewer' only for an Object invitation. */
   role: InvitationRole
-  /** The Space / Domain / Object name when the invitation was sent. */
+  /** The Space / Object name when the invitation was sent. */
   scope_name: string
   inviter_name: string | null
   status: InvitationStatus
   created_at: string
   responded_at: string | null
-}
-
-// object_domains junction: Object multi-homes across Domains
-export interface ObjectDomain {
-  object_id: string
-  domain_id: string
-  is_primary: boolean
-  order_index: number | null
-}
-
-export interface ObjectDomainInsert {
-  object_id: string
-  domain_id: string
-  is_primary?: boolean
-  order_index?: number
 }
 
 // =====================================================
@@ -373,7 +245,6 @@ export interface ClaywareObject {
   updated_at: string | null
   system_id: string | null         // legacy text ID (kept for data migration)
   activity_space_id?: string | null // 属する Space
-  domain_id: string | null         // UUID FK → domains.id。ないものは Space のもの
   user_id?: string | null          // 作った人 (auth.users.id)。サーバーが刻む
   type: string | null              // ユーザー定義の型。Space の Object の種類から選ぶ
   start_date: string | null        // 'YYYY-MM-DD' — Gantt 開始日 (due_date とペア、ドラッグで予定化)
@@ -395,7 +266,6 @@ export interface ClaywareObjectInsert {
   created_at?: string | null
   updated_at?: string | null
   system_id?: string | null
-  domain_id?: string | null
   type?: string | null
   start_date?: string | null
   due_date?: string | null
@@ -414,7 +284,6 @@ export interface ClaywareObjectUpdate {
   created_at?: string | null
   updated_at?: string | null
   system_id?: string | null
-  domain_id?: string | null
   type?: string | null
   start_date?: string | null
   due_date?: string | null
@@ -492,8 +361,7 @@ export function normalizeDirection(raw: unknown): ElementDirection | null {
 }
 
 // Element - 最小作業単位
-// object_id は nullable — Object 配下の Element と Domain 直下の Element の
-// 両方を許す (前者: per-Object UI で生成 / 後者: サイドバー Elements で生成)。
+// object_id は nullable — 個人所有の Element (owner_id) は Object を持たないことがある。
 /** How heavy an Element's work is for an AI (supabase/functions/run-agent/agentConfig.ts). */
 export type AiWeight = 'light' | 'standard' | 'heavy'
 
@@ -516,7 +384,7 @@ export interface Element {
   description: string | null
   type: string | null             // ユーザー定義の型 (Task / Human ...)。Space の Element の種類から選ぶ
   labels: string[] | null              // 自由文字列ラベル（任意・複数可、型なし）
-  owner_id: string | null         // auth.users.id。NOT NULL なら "My Elements" の個人所有 Element。Domain クエリは除外する。
+  owner_id: string | null         // auth.users.id。NOT NULL なら "My Elements" の個人所有 Element。Object の一覧は除外する。
   display_id: string | null       // e.g. "ELE_PH1-001"
   seq_number: number | null
   status: 'backlog' | 'todo' | 'in_progress' | 'review' | 'done' | 'blocked' | 'cancelled' | null
@@ -879,7 +747,7 @@ export interface ObjectTabUpdate {
 // Extended Types with Relations
 // =====================================================
 
-// An Object with its Elements. Objects live directly under a Domain.
+// An Object with its Elements. Objects live directly under a Space.
 export interface ClaywareObjectWithChildren extends ClaywareObject {
   elements?: ElementWithDetails[]
   parentIds?: string[];
@@ -964,18 +832,16 @@ export interface CustomColumnOptions {
 
 // A column definition is owned by exactly one scope (DB CHECK constraint):
 //   object_id         → local column: tags that Object's Elements only
-//   domain_id         → tags Objects in the Domain Object list (separate axis)
 //   activity_space_id → Space library column ("global field"): can be placed
 //                       on many Element lists via custom_column_placements
 //   owner_user_id     → personal column: private to its owner (RLS-enforced),
 //                       shown on their My Elements
 // Where a column APPEARS is a separate concern — see CustomColumnPlacement.
-// Values always key by the Element (or Object for domain columns), so a
-// multi-homed Element shows the same value from every list, Asana-style.
+// Values always key by the Element, so a multi-homed Element shows the same
+// value from every list, Asana-style.
 export interface CustomColumn {
   id: string
   object_id: string | null
-  domain_id: string | null
   activity_space_id: string | null
   owner_user_id: string | null
   name: string
@@ -991,7 +857,6 @@ export interface CustomColumn {
 export interface CustomColumnInsert {
   id?: string
   object_id?: string | null
-  domain_id?: string | null
   activity_space_id?: string | null
   owner_user_id?: string | null
   name: string
@@ -1030,7 +895,6 @@ export interface CustomColumnPlacementInsert {
 export interface CustomColumnUpdate {
   id?: string
   object_id?: string | null
-  domain_id?: string | null
   activity_space_id?: string | null
   owner_user_id?: string | null
   name?: string
@@ -1043,9 +907,7 @@ export interface CustomColumnUpdate {
   updated_at?: string | null
 }
 
-// Values target either an Element (column scoped by object_id on
-// custom_columns) or an Object (column scoped by domain_id). Exactly one
-// of element_id / object_id is set.
+// A value targets an Element.
 export interface CustomColumnValue {
   id: string
   column_id: string
@@ -1149,7 +1011,6 @@ export interface ElementReaction {
   comment_id: string | null
   strategy_id: string | null
   object_id: string | null
-  domain_id?: string | null
   vision_id?: string | null
   user_id: string
   emoji: string
@@ -1157,7 +1018,6 @@ export interface ElementReaction {
 }
 
 export interface ElementReactionInsert {
-  domain_id?: string | null
   vision_id?: string | null
   element_id?: string | null
   comment_id?: string | null
@@ -1378,7 +1238,6 @@ export interface AgentRun {
   ai_session_id: string | null
   /** The connection draft a drafting run (G4) belongs to; null for every other run. */
   integration_draft_id?: string | null
-  domain_id: string | null
   worker_id: string | null
   status: AgentRunStatus
   model: string | null
@@ -1406,7 +1265,6 @@ export interface AgentRun {
 export interface AgentRunInsert {
   id?: string
   element_id: string
-  domain_id?: string | null
   worker_id?: string | null
   status?: AgentRunStatus
   model?: string | null
@@ -2130,13 +1988,13 @@ export interface AgentOutput {
 }
 
 // =====================================================
-// Portfolio — cross-Domain Object groupings (Linear Portfolio-style)
+// Portfolio — Object groupings (Linear Portfolio-style)
 //
 // The set of Objects a Portfolio bundles lives in the strategy_objects
 // junction and nowhere else (ADR 0017). Portfolios can also nest other
 // Portfolios as children via the strategy_children junction
 // (multi-parent allowed), forming a DAG for layered view composition.
-// scope (jsonb) carries the Domain hint and an optional saved view
+// scope (jsonb) carries an optional saved view
 // (filter + display) so a Portfolio can ship with its own list-controls
 // preset. It does not carry Object ids — a row whose jsonb still has a
 // key listing Objects is historical and is never read.
@@ -2145,7 +2003,6 @@ export interface AgentOutput {
 export type StrategyStatus = 'active' | 'paused' | 'completed' | 'archived'
 
 export interface StrategyScope {
-  domain_ids?: string[]
   filter?: ListControlsState['filter']
   display?: ListControlsState['display']
 }
@@ -2155,9 +2012,8 @@ export interface StrategyScope {
  *  starts the AI Elements it unblocks, stopping at a person's Element. */
 export type StrategyDelegation = 'manual' | 'auto'
 
-/** The top of Portfolio, as a Domain is the top of Execution: not nested; it
- *  holds Portfolios (strategies), and has members and a privacy as a
- *  Domain does. */
+/** The top of Portfolio: not nested; it holds Portfolios (strategies), and has
+ *  members and a privacy. */
 export interface Vision {
   id: string
   activity_space_id: string
@@ -2354,7 +2210,7 @@ export interface StrategyWithObjects extends Strategy {
 
 // =====================================================
 // Phase — Linear-Cycle-style time-boxed period, scoped to
-// one Domain. Objects / Elements point at their Phase via
+// one Space. Objects / Elements point at their Phase via
 // a nullable phase_id FK (at most one Phase per row).
 // =====================================================
 
@@ -2366,7 +2222,7 @@ export type PhaseStatus = 'planned' | 'active' | 'complete'
 
 export interface Phase {
   id: string
-  domain_id: string
+  activity_space_id: string | null
   name: string
   start_date: string | null  // 'YYYY-MM-DD'
   end_date: string | null    // 'YYYY-MM-DD'
@@ -2381,7 +2237,7 @@ export interface Phase {
 
 export interface PhaseInsert {
   id?: string
-  domain_id: string
+  activity_space_id: string
   name: string
   start_date?: string | null
   end_date?: string | null
@@ -2511,10 +2367,10 @@ export interface IntentUpdate {
   order_index?: number
 }
 
-// Semantic edge from an Intent to a Domain/Object/Element.
+// Semantic edge from an Intent to an Object/Element/Phase.
 // relationship_type captures *why* the binding exists (Popper's
 // falsifiability requires this — a bare tag isn't enough).
-export type IntentBindingTarget = 'domain' | 'object' | 'element' | 'phase' | 'worker'
+export type IntentBindingTarget = 'object' | 'element' | 'phase' | 'worker'
 export type IntentRelationship =
   | 'evidences'       // target supports the intent's hypothesis
   | 'measures'        // target operationalizes a dimension
@@ -2729,7 +2585,6 @@ export interface DataTable {
   id: string
   /** The Space it is of. */
   activity_space_id?: string | null
-  domain_id: string | null
   name: string
   description: string | null
   icon: string | null
@@ -2745,7 +2600,6 @@ export interface DataTable {
 
 export interface DataTableInsert {
   id?: string
-  domain_id?: string | null
   name: string
   description?: string | null
   icon?: string | null
@@ -2756,7 +2610,6 @@ export interface DataTableInsert {
 }
 
 export interface DataTableUpdate {
-  domain_id?: string | null
   folder_id?: string | null
   name?: string
   description?: string | null

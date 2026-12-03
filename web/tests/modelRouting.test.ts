@@ -8,22 +8,22 @@ const plain = { name: 'Claude', ai_config: null, ai_model: null };
 
 describe('model by weight', () => {
   it('picks the model by the Element\'s weight when nothing names one', () => {
-    expect(cfg.resolveAgentConfig(plain, null, 'light')).toMatchObject({ model: 'claude-haiku-5-5', routedBy: 'light' });
-    expect(cfg.resolveAgentConfig(plain, null, 'heavy')).toMatchObject({ model: 'claude-opus-5-5', routedBy: 'heavy' });
-    expect(cfg.resolveAgentConfig(plain, null, 'standard')).toMatchObject({ model: 'claude-sonnet-5-5', routedBy: 'standard' });
-    expect(cfg.resolveAgentConfig(plain, null, null)).toMatchObject({ model: 'claude-sonnet-5-5', routedBy: null });
-    expect(cfg.resolveAgentConfig(plain, null, 'huge')).toMatchObject({ model: 'claude-sonnet-5-5', routedBy: null });
+    expect(cfg.resolveAgentConfig(plain, 'light')).toMatchObject({ model: 'claude-haiku-5-5', routedBy: 'light' });
+    expect(cfg.resolveAgentConfig(plain, 'heavy')).toMatchObject({ model: 'claude-opus-5-5', routedBy: 'heavy' });
+    expect(cfg.resolveAgentConfig(plain, 'standard')).toMatchObject({ model: 'claude-sonnet-5-5', routedBy: 'standard' });
+    expect(cfg.resolveAgentConfig(plain, null)).toMatchObject({ model: 'claude-sonnet-5-5', routedBy: null });
+    expect(cfg.resolveAgentConfig(plain, 'huge')).toMatchObject({ model: 'claude-sonnet-5-5', routedBy: null });
   });
 
-  it('lets a model named on the Worker or the Domain win over the weight', () => {
-    expect(cfg.resolveAgentConfig({ ...plain, ai_model: 'claude-sonnet-5-5' }, null, 'light')).toMatchObject({ model: 'claude-sonnet-5-5', routedBy: null });
-    expect(cfg.resolveAgentConfig(plain, { name: 'D', ai_config: { model: 'claude-opus-5-5' } }, 'light')).toMatchObject({ model: 'claude-opus-5-5', routedBy: null });
+  it('lets a model named on the Worker win over the weight', () => {
+    expect(cfg.resolveAgentConfig({ ...plain, ai_model: 'claude-sonnet-5-5' }, 'light')).toMatchObject({ model: 'claude-sonnet-5-5', routedBy: null });
+    expect(cfg.resolveAgentConfig({ ...plain, ai_config: { model: 'claude-opus-5-5' } }, 'light')).toMatchObject({ model: 'claude-opus-5-5', routedBy: null });
   });
 
   it('keeps a run under way on the model it started on', () => {
-    expect(cfg.resolveAgentConfig(plain, null, 'light', 'claude-sonnet-5-5')).toMatchObject({ model: 'claude-sonnet-5-5', routedBy: null });
-    expect(cfg.resolveAgentConfig(plain, null, 'light', 'claude-haiku-5-5')).toMatchObject({ model: 'claude-haiku-5-5', routedBy: 'light' });
-    expect(cfg.resolveAgentConfig(plain, null, 'light', 'gpt-x')).toMatchObject({ model: 'claude-haiku-5-5' });
+    expect(cfg.resolveAgentConfig(plain, 'light', 'claude-sonnet-5-5')).toMatchObject({ model: 'claude-sonnet-5-5', routedBy: null });
+    expect(cfg.resolveAgentConfig(plain, 'light', 'claude-haiku-5-5')).toMatchObject({ model: 'claude-haiku-5-5', routedBy: 'light' });
+    expect(cfg.resolveAgentConfig(plain, 'light', 'gpt-x')).toMatchObject({ model: 'claude-haiku-5-5' });
   });
 
   it('reads the weight the Planner gives a task, and nothing else', () => {

@@ -1,4 +1,5 @@
 import { supabase } from '@/lib/supabase';
+import { isNotThereYet } from '@/Function/settings/spaceCatalog';
 import { readAllIn, readAllPages } from './readAllPages';
 import type { ClaywareObject, Element, Strategy, Intent, IntentBinding, Phase } from '@/types/database';
 
@@ -10,8 +11,8 @@ export interface AppContextSnapshot {
   initiatives: Pick<Strategy, 'id' | 'name' | 'description' | 'status'>[];
   intents: Pick<Intent, 'id' | 'strategy_id' | 'parent_intent_id' | 'kind' | 'title' | 'subtitle' | 'status' | 'target_value' | 'actual_value' | 'unit' | 'direction' | 'measured_at' | 'horizon' | 'superseded_by_intent_id'>[];
   bindings: Pick<IntentBinding, 'intent_id' | 'target_type' | 'target_id' | 'relationship_type'>[];
-  /** Kept for apps written against it: empty for an Object in no Domain. */
-  domains: { id: string; name: string }[];
+  /** Always empty: apps already written read it. */
+  domains: never[];
   phases: Pick<Phase, 'id' | 'name' | 'start_date' | 'end_date'>[];
 }
 /** No caller-supplied entity IDs: the host closes over the placement. Every read
@@ -22,7 +23,7 @@ export async function readGeneratedAppContext(objectId: string, expectedUserId: 
     if (error || !expectedUserId || data.user?.id !== expectedUserId) throw new Error('Sign in again before reading Object data.');
   };
   await checkUser();
-  const objectResult = await supabase.from('objects').select('id,name,description,start_date,due_date,domain_id,phase_id').eq('id', objectId).single();
+  const objectResult = await supabase.from('objects').select('id,name,description,start_date,due_date,phase_id').eq('id', objectId).single();
   if (objectResult.error || !objectResult.data) throw new Error('Object unavailable or access denied.');
   const object = objectResult.data;
   const [primary, homes, strategyLinks] = await Promise.all([
@@ -38,11 +39,9 @@ export async function readGeneratedAppContext(objectId: string, expectedUserId: 
     (ids, from, to) => supabase.from('intents').select('id,strategy_id,parent_intent_id,kind,title,subtitle,status,target_value,actual_value,unit,direction,measured_at,horizon,superseded_by_intent_id', { count: 'exact' }).in('id', ids).order('id').range(from, to), r => r.id);
   const initiatives = await readAllIn<AppContextSnapshot['initiatives'][number]>('Portfolios', [...strategyLinks.map(r => r.strategy_id), ...directIntents.map(i => i.strategy_id)],
     (ids, from, to) => supabase.from('strategies').select('id,name,description,status', { count: 'exact' }).in('id', ids).order('id').range(from, to), r => r.id);
-  const [intents, domains, phases] = await Promise.all([
+  const [intents, phases] = await Promise.all([
     readAllIn<AppContextSnapshot['intents'][number]>('Portfolio intents', initiatives.map(i => i.id),
       (ids, from, to) => supabase.from('intents').select('id,strategy_id,parent_intent_id,kind,title,subtitle,status,target_value,actual_value,unit,direction,measured_at,horizon,superseded_by_intent_id', { count: 'exact' }).in('strategy_id', ids).order('id').range(from, to), r => r.id),
-    readAllIn<AppContextSnapshot['domains'][number]>('Domains', object.domain_id ? [object.domain_id] : [],
-      (ids, from, to) => supabase.from('domains').select('id,name', { count: 'exact' }).in('id', ids).order('id').range(from, to), r => r.id),
     readAllIn<AppContextSnapshot['phases'][number]>('Phases', [...elements.flatMap(e => e.phase_id ? [e.phase_id] : []), ...(object.phase_id ? [object.phase_id] : [])],
       (ids, from, to) => supabase.from('phases').select('id,name,start_date,end_date', { count: 'exact' }).in('id', ids).order('id').range(from, to), r => r.id),
   ]);
@@ -54,7 +53,7 @@ export async function readGeneratedAppContext(objectId: string, expectedUserId: 
   const intentIds = new Set(intents.map(i => i.id));
   const result: AppContextSnapshot = { version: 1, fetchedAt: new Date().toISOString(),
     object: { id: object.id, name: object.name, description: object.description, start_date: object.start_date, due_date: object.due_date },
-    elements, initiatives, intents, domains, phases,
+    elements, initiatives, intents, domains: [], phases,
     bindings: bindings.filter(b => intentIds.has(b.intent_id)).map(({ intent_id, target_type, target_id, relationship_type }) => ({ intent_id, target_type, target_id, relationship_type })),
   };
   if (new TextEncoder().encode(JSON.stringify(result)).length > 1_000_000) throw new Error('Object data is too large for this app. No partial summary was returned.');
@@ -68,16 +67,16 @@ export async function readGeneratedAppContext(objectId: string, expectedUserId: 
 export interface SpaceContextSnapshot {
   version: 1;
   fetchedAt: string;
-  /** Kept for canvases written against it. */
-  domains: { id: string; name: string }[];
-  objects: { id: string; name: string; description: string | null; domain_id: string | null; type: string | null; start_date: string | null; due_date: string | null; lead_id: string | null }[];
+  /** Always empty: canvases already written read it. */
+  domains: never[];
+  objects: { id: string; name: string; description: string | null; type: string | null; start_date: string | null; due_date: string | null; lead_id: string | null }[];
   elements: { id: string; display_id: string | null; title: string; status: string | null; priority: string | null; progress: number | null; start_date: string | null; due_date: string | null; object_id: string | null; type: string | null; labels: unknown; is_approval: boolean | null; phase_id: string | null; estimated_hours: number | null; actual_hours: number | null; created_at: string | null; updated_at: string | null }[];
   assignees: { element_id: string; worker_id: string }[];
   workers: { id: string; name: string; type: string | null; role: string | null }[];
   strategies: { id: string; name: string; description: string | null; status: string | null }[];
   strategyObjects: { strategy_id: string; object_id: string }[];
   intents: AppContextSnapshot['intents'];
-  phases: { id: string; domain_id: string | null; name: string; start_date: string | null; end_date: string | null; status: string | null }[];
+  phases: { id: string; name: string; start_date: string | null; end_date: string | null; status: string | null }[];
   dependencies: { blocker_object_id: string; blocked_object_id: string }[];
 }
 
@@ -85,17 +84,18 @@ export interface SpaceContextSnapshot {
 export async function readSpaceContext(spaceId: string, expectedUserId: string): Promise<SpaceContextSnapshot> {
   const { data: auth, error: authError } = await supabase.auth.getUser();
   if (authError || !expectedUserId || auth.user?.id !== expectedUserId) throw new Error('Sign in again before reading Space data.');
-  const [domains, workers, strategies] = await Promise.all([
-    readAllPages<SpaceContextSnapshot['domains'][number]>('Domains', (from, to) => supabase.from('domains').select('id,name', { count: 'exact' }).eq('activity_space_id', spaceId).order('id').range(from, to), r => r.id),
+  const [workers, strategies] = await Promise.all([
     readAllPages<SpaceContextSnapshot['workers'][number]>('Workers', (from, to) => supabase.from('workers').select('id,name,type,role', { count: 'exact' }).eq('activity_space_id', spaceId).order('id').range(from, to), r => r.id),
     readAllPages<SpaceContextSnapshot['strategies'][number]>('Portfolios', (from, to) => supabase.from('strategies').select('id,name,description,status', { count: 'exact' }).eq('activity_space_id', spaceId).order('id').range(from, to), r => r.id),
   ]);
-  const domainIds = domains.map(d => d.id);
   const [objects, phases] = await Promise.all([
     readAllPages<SpaceContextSnapshot['objects'][number]>('Objects',
-      (from, to) => supabase.from('objects').select('id,name,description,domain_id,type,start_date,due_date,lead_id', { count: 'exact' }).eq('activity_space_id', spaceId).is('archived_at', null).order('id').range(from, to), r => r.id),
-    readAllIn<SpaceContextSnapshot['phases'][number]>('Phases', domainIds,
-      (ids, from, to) => supabase.from('phases').select('id,domain_id,name,start_date,end_date,status', { count: 'exact' }).in('domain_id', ids).order('id').range(from, to), r => r.id),
+      (from, to) => supabase.from('objects').select('id,name,description,type,start_date,due_date,lead_id', { count: 'exact' }).eq('activity_space_id', spaceId).is('archived_at', null).order('id').range(from, to), r => r.id),
+    readAllPages<SpaceContextSnapshot['phases'][number]>('Phases', async (from, to) => {
+      const read = await supabase.from('phases').select('id,name,start_date,end_date,status', { count: 'exact' }).eq('activity_space_id', spaceId).order('id').range(from, to);
+      // Until the database has the column: none.
+      return read.error && isNotThereYet(read.error) ? { data: [], count: 0, error: null } : read;
+    }, r => r.id),
   ]);
   const objectIds = objects.map(o => o.id);
   const strategyIds = strategies.map(s => s.id);
@@ -112,7 +112,7 @@ export async function readSpaceContext(spaceId: string, expectedUserId: string):
   const assignees = await readAllIn<SpaceContextSnapshot['assignees'][number] & { id: string }>('Assignees', elements.map(e => e.id),
     (ids, from, to) => supabase.from('element_assignees').select('id,element_id,worker_id', { count: 'exact' }).in('element_id', ids).order('id').range(from, to), r => r.id);
   const result: SpaceContextSnapshot = {
-    version: 1, fetchedAt: new Date().toISOString(), domains, objects, elements, workers, strategies, intents, phases,
+    version: 1, fetchedAt: new Date().toISOString(), domains: [], objects, elements, workers, strategies, intents, phases,
     assignees: assignees.map(({ element_id, worker_id }) => ({ element_id, worker_id })),
     strategyObjects: strategyObjects.map(({ strategy_id, object_id }) => ({ strategy_id, object_id })),
     dependencies: dependencies.map(({ blocker_object_id, blocked_object_id }) => ({ blocker_object_id, blocked_object_id })),

@@ -25,7 +25,7 @@ import {
 import type { Phase, PhaseStatus } from '@/types/database';
 
 const phase = (over: Partial<Phase> & { id: string }): Phase => ({
-  domain_id: 'd1',
+  activity_space_id: 's1',
   name: over.id,
   start_date: null,
   end_date: null,

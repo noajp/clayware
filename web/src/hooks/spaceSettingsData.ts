@@ -3,7 +3,7 @@
 import { useEffect } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { hydrateLabelColors } from '@/Function/shared/labelColor';
-import { EMPTY_SPACE_SETTINGS, isNotThereYet, settingsOfDomains, type SpaceSettings, type TypeKind } from '@/Function/settings/spaceCatalog';
+import { EMPTY_SPACE_SETTINGS, type SpaceSettings, type TypeKind } from '@/Function/settings/spaceCatalog';
 import { useActiveSpaceId } from '@/Function/space/activeSpaceStore';
 import { useSpaceRoleQuery } from '@/Function/space/data';
 import { getQueryClient } from '@/lib/queryClient';
@@ -19,12 +19,8 @@ const COLUMNS = 'element_types, object_types, element_type_icons, object_type_ic
 
 export async function fetchSpaceSettings(spaceId: string): Promise<SpaceSettings> {
   const { data, error } = await supabase.from('space_settings').select(COLUMNS).eq('activity_space_id', spaceId).maybeSingle();
-  if (!error) return data ?? EMPTY_SPACE_SETTINGS;
-  if (!isNotThereYet(error)) throw error;
-  // Until the database has the row: what the Space's Domains hold.
-  const before = await supabase.from('domains').select(`id, order_index, created_at, ${COLUMNS}`).eq('activity_space_id', spaceId);
-  if (before.error) throw before.error;
-  return settingsOfDomains(before.data ?? []);
+  if (error) throw error;
+  return data ?? EMPTY_SPACE_SETTINGS;
 }
 
 /** A Space's settings (the open one's unless another is named), and whether

@@ -60,7 +60,7 @@ async function inChunks<T>(ids: string[], read: (chunk: string[]) => PromiseLike
 type MissionRunRaw = Omit<MissionRun, 'verdict' | 'proposed_readings'> & { verdict: unknown; proposed_readings: unknown };
 
 /** The runs and depends_on edges of a set of Elements — the rows both
- *  chains read, a Portfolio's mission and a Domain's alike. */
+ *  chains read, a Portfolio's mission and an Object's alike. */
 async function fetchRunsAndEdges(elementIds: string[]): Promise<{ runs: MissionRun[]; edges: MissionEdge[] }> {
   if (elementIds.length === 0) return { runs: [], edges: [] };
   const [rawRuns, edges] = await Promise.all([
@@ -117,7 +117,7 @@ export function useInitiativeMission(initiativeId: string, elementIds: string[],
 const EMPTY_CHAIN_ROWS: { runs: MissionRun[]; edges: MissionEdge[] } = { runs: [], edges: [] };
 
 /** The runs and dependency edges of any set of Elements, with no Portfolio
- *  around them — what a Domain's Execution Chain reads. Re-read every 5s
+ *  around them — what an Object's Execution Chain reads. Re-read every 5s
  *  while any run is working. */
 export function useElementChainRows(elementIds: string[]) {
   const key = ['element-chain-rows', [...elementIds].sort().join(',')];

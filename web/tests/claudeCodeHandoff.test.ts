@@ -12,10 +12,10 @@ describe('handoffBlock', () => {
     expect(handoffBlock({ elementSpaceId: 'other', devSpaceId: 'clayware' })).toBe('outside-dev-space');
     expect(handoffBlock({ elementSpaceId: null, devSpaceId: 'clayware' })).toBe('outside-dev-space');
   });
-  it('blocks when no development Domain is set', () => {
+  it('blocks when no development Space is set', () => {
     expect(handoffBlock({ elementSpaceId: 'clayware', devSpaceId: null })).toBe('no-dev-space');
   });
-  it('lets any Element of the development Space through, whatever its Domain', () => {
+  it('lets any Element of the development Space through', () => {
     expect(handoffBlock({ elementSpaceId: 'clayware', devSpaceId: 'clayware' })).toBeNull();
   });
 });

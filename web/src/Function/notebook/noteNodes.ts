@@ -38,19 +38,10 @@ export interface NotebookRow {
   changed: string | null;
 }
 
-/** Which notebooks a list shows: one's own (the Note screen) or those placed
- *  in any of a Domain's Artifacts folders (the Domain's Note tab). */
-export type NotebookShelf = { mine: string | null } | { folderIds: ReadonlySet<string> };
-
-function onShelf(book: NoteNode, shelf: NotebookShelf): boolean {
-  if ('folderIds' in shelf) return !!book.folderId && shelf.folderIds.has(book.folderId);
-  // Before the user is known, the list is everything loaded (all one's own).
-  return shelf.mine === null || book.createdBy === shelf.mine;
-}
-
-/** The notebooks on a shelf, by name, each with its counts. Pages count
- *  whether they sit in a section or directly in the notebook. */
-export function notebookRows(nodes: NoteNode[], shelf: NotebookShelf): NotebookRow[] {
+/** One's own notebooks, by name, each with its counts. Pages count whether
+ *  they sit in a section or directly in the notebook. Before the user is known
+ *  (`mine` null), the list is everything loaded (all one's own). */
+export function notebookRows(nodes: NoteNode[], { mine }: { mine: string | null }): NotebookRow[] {
   const children = new Map<string, NoteNode[]>();
   for (const n of nodes) {
     if (!n.parentId) continue;
@@ -58,7 +49,7 @@ export function notebookRows(nodes: NoteNode[], shelf: NotebookShelf): NotebookR
     if (list) list.push(n); else children.set(n.parentId, [n]);
   }
   return nodes
-    .filter((n) => n.type === 'folder' && !n.parentId && onShelf(n, shelf))
+    .filter((n) => n.type === 'folder' && !n.parentId && (mine === null || n.createdBy === mine))
     .map((book) => {
       const under = children.get(book.id) ?? [];
       const sections = under.filter((n) => n.type === 'section');

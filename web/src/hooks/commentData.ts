@@ -74,7 +74,7 @@ const CARRY_OVER_REASONS_QUERY_PREFIX = ['carry-over-reasons'] as const;
  *  the element id *set* a given Phase view happens to be showing, which the
  *  writer (PhaseCloseDialog) has no way to predict — so this invalidates
  *  every such query rather than one, the same blunt-but-correct approach
- *  `invalidateDomains`/`invalidatePhases` already use for their own lists. */
+ *  `invalidatePhases` already uses for its own list. */
 export function invalidateCarryOverReasons(): void {
   void getQueryClient().invalidateQueries({ queryKey: CARRY_OVER_REASONS_QUERY_PREFIX });
 }
@@ -273,13 +273,12 @@ export async function toggleReaction(params: {
   commentId?: string | null;
   strategyId?: string | null;
   objectId?: string | null;
-  domainId?: string | null;
   visionId?: string | null;
 }): Promise<'added' | 'removed'> {
-  const { userId, emoji, elementId, commentId, strategyId, objectId, domainId, visionId } = params;
+  const { userId, emoji, elementId, commentId, strategyId, objectId, visionId } = params;
   let q = supabase.from('element_reactions').select('id').eq('user_id', userId).eq('emoji', emoji);
   q = elementId ? q.eq('element_id', elementId) : strategyId ? q.eq('strategy_id', strategyId)
-    : objectId ? q.eq('object_id', objectId) : domainId ? q.eq('domain_id', domainId)
+    : objectId ? q.eq('object_id', objectId)
     : visionId ? q.eq('vision_id', visionId) : q.eq('comment_id', commentId!);
   const { data: existing } = await q.maybeSingle();
   if (existing) {
@@ -293,7 +292,6 @@ export async function toggleReaction(params: {
     comment_id: commentId ?? null,
     strategy_id: strategyId ?? null,
     object_id: objectId ?? null,
-    domain_id: domainId ?? null,
     vision_id: visionId ?? null,
   });
   return 'added';

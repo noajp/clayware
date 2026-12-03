@@ -17,7 +17,6 @@ import { AUTOMATION_READ_TOOLS, AUTOMATION_TOOL_NAMES, AUTOMATION_WRITE_TOOLS, r
 import { RUN_EVIDENCE_TOOLS, RUN_EVIDENCE_TOOL_NAMES, runRunEvidenceTool } from "./runEvidence.ts";
 import { schemaViolationMessage, validateArgs } from "./validateArgs.ts";
 import { bindSpaceInput } from "./spaceScope.ts";
-import { acceptedSchema } from "./unlistedArgs.ts";
 import type { RunToolDef } from "./toolLoading.ts";
 
 // Every operation Clayware's AI can perform inside Clayware, in one list, with one
@@ -300,7 +299,7 @@ export async function runCatalogTool(
   // its executor (HG-3). The refusal is a fixable problem in the same
   // shape as the executor's own, and the dispatch seam files it on
   // the mechanical log as a schema violation.
-  const problems = validateArgs(acceptedSchema(name, tool.input_schema), input);
+  const problems = validateArgs(tool.input_schema, input);
   if (problems.length) return { ok: false, error: schemaViolationMessage(name, problems) };
   // A Portfolio made from a Space-bound entry stays in that Space: its
   // Vision and parent are checked against it (strategyTools.ts).

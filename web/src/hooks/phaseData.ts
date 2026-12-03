@@ -10,27 +10,32 @@ import type { ClaywareObject, Element, ElementUpdate, Intent, Phase, PhaseInsert
 import { useQuery } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { onlyActiveObjects } from '@/Function/shared/objectArchive';
+import { isNotThereYet } from '@/Function/settings/spaceCatalog';
 
 
 // ============================================
 // Phase — Linear-Cycle-style time-boxed periods
 // ============================================
 //
-// Domain-scoped (mirrors Linear's per-team cycles). Objects / Elements join a
+// Space-scoped (mirrors Linear's cycles). Objects / Elements join a
 // Phase through their own phase_id column — assignment is just
 // updateObject/updateElement({ phase_id }), no junction table.
 
 const PHASES_QUERY_PREFIX = ['phases'] as const;
 
-async function fetchPhases(domainId: string): Promise<Phase[]> {
-  const { data: rows, error } = await supabase
+/** The Phases of these Spaces, earliest first and the undated last. */
+export async function fetchSpacePhases(spaceIds: string[]): Promise<Phase[]> {
+  if (spaceIds.length === 0) return [];
+  const { data, error } = await supabase
     .from('phases')
     .select('*')
-    .eq('domain_id', domainId)
+    .in('activity_space_id', spaceIds)
     .order('start_date', { ascending: true, nullsFirst: false })
     .order('created_at', { ascending: true });
+  // Until the database has the column: none.
+  if (error && isNotThereYet(error)) return [];
   if (error) throw error;
-  return (rows || []) as Phase[];
+  return data as Phase[];
 }
 
 function invalidatePhases() {
@@ -39,15 +44,15 @@ function invalidatePhases() {
 
 const EMPTY_PHASES: Phase[] = [];
 
-export function usePhases(domainId: string | null) {
+export function usePhases(spaceId: string | null) {
   const query = useQuery({
-    queryKey: [...PHASES_QUERY_PREFIX, domainId],
-    queryFn: () => fetchPhases(domainId!),
-    enabled: !!domainId,
+    queryKey: [...PHASES_QUERY_PREFIX, spaceId],
+    queryFn: () => fetchSpacePhases([spaceId!]),
+    enabled: !!spaceId,
   });
   return {
     data: query.data ?? EMPTY_PHASES,
-    loading: !!domainId && query.isPending,
+    loading: !!spaceId && query.isPending,
     error: (query.error as Error | null) ?? null,
     refetch: invalidatePhases,
   };
@@ -244,23 +249,23 @@ export type PhaseCandidateElement = Pick<
   'id' | 'title' | 'status' | 'due_date' | 'phase_id' | 'object_id' | 'carried_over_count'
 >;
 
-// Every Object and Element of a Domain with just the fields the Phase surface
+// Every Object and Element of a Space with just the fields the Phase surface
 // needs — membership rows for each Phase plus candidates for its "+" pickers.
-// Elements come via their home Object (domain-direct Elements aren't listed).
-export async function fetchPhaseCandidates(domainId: string): Promise<{
+// Elements come via their home Object.
+export async function fetchPhaseCandidates(spaceId: string): Promise<{
   objects: Pick<ClaywareObject, 'id' | 'name' | 'type' | 'due_date' | 'phase_id'>[];
   elements: PhaseCandidateElement[];
 }> {
   const { data: objects, error: oErr } = await onlyActiveObjects(supabase
     .from('objects')
     .select('id, name, type, due_date, phase_id')
-    .eq('domain_id', domainId))
+    .eq('activity_space_id', spaceId))
     .order('order_index', { ascending: true, nullsFirst: false });
   if (oErr) throw oErr;
   const objectIds = (objects || []).map((o) => o.id);
   if (objectIds.length === 0) return { objects: [], elements: [] };
   // order_index joins the select so the chunks can be reordered back into one
-  // Domain-wide sequence; the Phase surface reads the other fields.
+  // Space-wide sequence; the Phase surface reads the other fields.
   const elements = await selectIn(
     objectIds,
     chunk =>

@@ -31,7 +31,7 @@ export const MODE_META: Record<RailMode, ModeMeta> = {
   inbox:     { label: 'Inbox',     icon: NavInboxIcon, defaultView: 'inbox', views: ['inbox'] },
   // Activity: the Visions, their Portfolios, the Objects and the Elements.
   workspace: { label: 'Activity', icon: NavActivityIcon, defaultView: 'vision',
-    views: ['vision', 'strategy', 'objects', 'domain-elements'] },
+    views: ['vision', 'strategy', 'objects', 'element'] },
   notebook:  { label: 'Notebook',  icon: NavNoteIcon, defaultView: 'note', views: ['note'] },
   tables:    { label: 'Table',     icon: NavTableIcon, defaultView: 'tables', views: ['tables'] },
   files:     { label: 'Artifacts', icon: NavFilesIcon, defaultView: 'files', views: ['files'] },
@@ -48,6 +48,5 @@ export function railModeOf(view: string): RailMode | null {
     MODE_META[mode].views.some(id => id === view)) ?? null;
 }
 
-/** The tools the command palette offers. None today: who is in what is a
- *  Domain's Members tab, not a screen of its own. */
+/** The tools the command palette offers. None today. */
 export const TOOL_MODES: RailMode[] = [];

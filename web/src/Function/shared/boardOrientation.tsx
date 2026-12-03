@@ -8,7 +8,7 @@ import { useI18n } from '@/Function/i18n/I18nProvider';
 // A board's orientation, one preference for every board: the groups
 // stand as columns and the cards stack down (vertical), or the groups
 // lie as rows and the cards flow sideways (horizontal). Whichever board
-// a person turns — a Portfolio's Execution Chain, a Domain's, the
+// a person turns — a Portfolio's Execution Chain, an Object's, the
 // Cascade down — every board follows, so the choice is kept once, in
 // localStorage, rather than per surface.
 

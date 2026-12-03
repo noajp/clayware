@@ -96,7 +96,7 @@ import {
   signInTarget, siteCredentialRowForOrigin, supersedePendingSiteRequests, type SignInTarget, type SitePair,
 } from "../_shared/signIn.ts";
 import { matchPendingCapabilities } from "../_shared/pendingCapability.ts";
-import { resolveAgentConfig, type PlaceConfigRow, type WorkerConfigRow } from "./agentConfig.ts";
+import { resolveAgentConfig, type WorkerConfigRow } from "./agentConfig.ts";
 import { alignVerdictScoring, readVerdict, VERDICT_SCHEMA, VERIFY_SYSTEM, verifyPrompt } from "./verify.ts";
 import { delegationOf, readyDownstream, type AdvanceCandidate } from "./advance.ts";
 import { resolveDefinition, type DefinitionCandidate } from "../_shared/definitionResolution.ts";
@@ -220,7 +220,6 @@ import {
   CHAIN_POLICY, chainClaimMatches, chainDepthFor, chainDenyRefusal, chainFactFor, chainScopeMalformed, deriveChildScope, deriveScopeFromDefinition,
   childSpaceOf, loadDerivationIntegrations, parseChainScope, rootChainScope, strategyIdForObject, type ChainScope, type DerivationIntegration, type ObjectHome,
 } from "../_shared/chainScope.ts";
-import { acceptedSchema } from "../_shared/unlistedArgs.ts";
 import { chainClaimOf, mintChainJwt } from "../_shared/delegatedAuth.ts";
 import { constraintDraftSignals, constraintOfferCandidate, constraintOfferText, definitionConstraintBlock, effectiveDefinitionText, strategyConstraintSection, type ActiveConstraintFact } from "../_shared/constraintDrafts.ts";
 import { recordIntegrationAuthFailure, recordIntegrationUse } from "../_shared/credentialUseAudit.ts";
@@ -338,7 +337,7 @@ type Transcript = {
   test?: TranscriptTestState & { escalation?: string | null };
 };
 type Run = {
-  id: string; element_id: string; strategy_id: string | null; ai_session_id: string | null; integration_draft_id: string | null; promotion_draft_id: string | null; domain_id: string | null; worker_id: string | null; status: string;
+  id: string; element_id: string; strategy_id: string | null; ai_session_id: string | null; integration_draft_id: string | null; promotion_draft_id: string | null; worker_id: string | null; status: string;
   mode: string; prompt: string | null; reply_to: string | null; triggered_by: string | null;
   /** The one-line word the run last rested or ended on. */
   summary: string | null;
@@ -914,25 +913,9 @@ async function execute(a: ExecArgs): Promise<void> {
     const { data: w } = await userDb.from("workers").select("name, ai_config, ai_model").eq("id", workerId).maybeSingle();
     worker = (w as WorkerConfigRow | null) ?? null;
   }
-  // The settings of the Element's place frame every run on it. They are read
-  // from the Element's own Object (not the run's client-supplied domain_id)
-  // with the service role, so a switch-off holds whatever the starter's
-  // role lets them read.
-  let place: PlaceConfigRow | null = null;
-  let weight: unknown = null;
-  {
-    const { data: el } = await admin.from("elements").select("object_id, ai_weight").eq("id", run.element_id).maybeSingle();
-    weight = el?.ai_weight ?? null;
-    if (el?.object_id) {
-      const { data: obj } = await admin.from("objects").select("domain_id").eq("id", el.object_id).maybeSingle();
-      if (obj?.domain_id) {
-        const { data: d } = await admin.from("domains").select("name, ai_config").eq("id", obj.domain_id).maybeSingle();
-        place = (d as PlaceConfigRow | null) ?? null;
-      }
-    }
-  }
-  const config = resolveAgentConfig(worker, place, weight, run.transcript?.messages?.length ? run.model : null);
-  const { agentName, model, instructions, placeInstructions } = config;
+  const { data: weighed } = await admin.from("elements").select("ai_weight").eq("id", run.element_id).maybeSingle();
+  const config = resolveAgentConfig(worker, weighed?.ai_weight ?? null, run.transcript?.messages?.length ? run.model : null);
+  const { agentName, model, instructions } = config;
   // The definition the work follows: the Element's own, else its Portfolio's.
   // A disabled harness in the way is skipped, and the run says so.
   const loadedDefinition = await loadDefinition(userDb, run.element_id);
@@ -1028,7 +1011,7 @@ async function execute(a: ExecArgs): Promise<void> {
   // The Portfolio the Element serves: its Tables are where the run keeps what it found.
   const served = await strategyOfElement(userDb, run.element_id);
   const recordScope: RecordScope | null = served
-    ? { strategyId: served.strategyId, domainId: served.domainId, elementId: run.element_id, runId: run.id, userId: user.id, agentName }
+    ? { strategyId: served.strategyId, elementId: run.element_id, runId: run.id, userId: user.id, agentName }
     : null;
 
   // ── Budget ──────────────────────────────────────────────────────────────
@@ -2646,7 +2629,7 @@ async function execute(a: ExecArgs): Promise<void> {
         call: external ? null : { client: modelClient, model, recordUsage },
         budgetOk: spentBefore + usage.cost < budget && usage.cost < runCap,
         sourceRunId: run.id, sourceSessionId: null,
-        links: { elementId: run.element_id, domainId: run.domain_id, strategyId: recordScope?.strategyId ?? null },
+        links: { elementId: run.element_id, strategyId: recordScope?.strategyId ?? null },
         noteKept: async (titles) => { await addStep(admin, run.id, "memory", `記憶に残しました: ${titles.join("、")}`); },
       });
     }
@@ -3215,7 +3198,7 @@ async function execute(a: ExecArgs): Promise<void> {
     admin, runId: run.id, userId: user.id,
     addStep: (type, title, detail) => addStep(admin, run.id, type, title, detail),
     saveTranscript, executeApproved: (call) => executeCall(call, true),
-    events: makeRunEventSink(admin, run, (name) => acceptedSchema(name, catalogTool(name)?.input_schema)),
+    events: makeRunEventSink(admin, run, (name) => catalogTool(name)?.input_schema),
     // Graduated autonomy (B7): a rejection revokes the rejected
     // commands' earned grants in the same flow that records it, so
     // the next call to the command asks again.
@@ -3394,7 +3377,7 @@ async function execute(a: ExecArgs): Promise<void> {
   // Another provider gets the plain Messages API: no betas, no cache marks.
   const cache = external ? {} : { cache_control: { type: "ephemeral" as const } };
   const index = external ? "" : catalogIndex(tools);
-  const system = [{ type: "text" as const, text: [systemPrompt({ name: agentName, instructions, placeInstructions }), index].filter(Boolean).join("\n\n"), ...cache }];
+  const system = [{ type: "text" as const, text: [systemPrompt({ name: agentName, instructions }), index].filter(Boolean).join("\n\n"), ...cache }];
   const toolParams = toolParamsFor(tools, cache, external);
   const serverTools = [...webTools(model), ...(needsToolSearch(tools) ? [TOOL_SEARCH] : [])];
 
@@ -4241,7 +4224,7 @@ async function execute(a: ExecArgs): Promise<void> {
   }
 
   const outcome = await runLoop(state, {
-    events: makeRunEventSink(admin, run, (name) => acceptedSchema(name, catalogTool(name)?.input_schema)),
+    events: makeRunEventSink(admin, run, (name) => catalogTool(name)?.input_schema),
     callModel: async (messages) => {
       if (external) {
         // deno-lint-ignore no-explicit-any
@@ -4841,7 +4824,7 @@ async function converse(a: ExecArgs, said: string): Promise<void> {
   const { run, admin, userDb, user } = a;
   const strategyId = run.strategy_id!;
 
-  const config = resolveAgentConfig(null, null, null, run.transcript?.messages?.length ? run.model : null);
+  const config = resolveAgentConfig(null, null, run.transcript?.messages?.length ? run.model : null);
   const { agentName, model } = config;
   if (!a.anthropicKey) { await failRun(admin, run, "ANTHROPIC_API_KEY が設定されていません。"); return; }
   const modelClient = new Anthropic({ apiKey: a.anthropicKey });
@@ -5019,7 +5002,7 @@ async function converse(a: ExecArgs, said: string): Promise<void> {
   const sliceSignal = () => AbortSignal.timeout(Math.max(deadline - Date.now(), 1));
 
   const outcome = await runLoop(state, {
-    events: makeRunEventSink(admin, run, (name) => acceptedSchema(name, catalogTool(name)?.input_schema)),
+    events: makeRunEventSink(admin, run, (name) => catalogTool(name)?.input_schema),
     callModel: async (messages) => {
       // deno-lint-ignore no-explicit-any
       const res: any = await modelClient.beta.messages.create({
@@ -5247,7 +5230,7 @@ async function draft(a: ExecArgs, said: string): Promise<void> {
     d.draft_run_id = run.id;
   }
 
-  const config = resolveAgentConfig(null, null, null, run.transcript?.messages?.length ? run.model : null);
+  const config = resolveAgentConfig(null, null, run.transcript?.messages?.length ? run.model : null);
   const { agentName, model } = config;
   if (!a.anthropicKey) { await failRun(admin, run, "ANTHROPIC_API_KEY が設定されていません。"); return; }
   const modelClient = new Anthropic({ apiKey: a.anthropicKey });
@@ -5463,7 +5446,7 @@ async function draft(a: ExecArgs, said: string): Promise<void> {
   const sliceSignal = () => AbortSignal.timeout(Math.max(deadline - Date.now(), 1));
 
   const outcome = await runLoop(state, {
-    events: makeRunEventSink(admin, run, (name) => acceptedSchema(name, catalogTool(name)?.input_schema)),
+    events: makeRunEventSink(admin, run, (name) => catalogTool(name)?.input_schema),
     callModel: async (messages) => {
       // deno-lint-ignore no-explicit-any
       const res: any = await modelClient.beta.messages.create({
@@ -5668,7 +5651,7 @@ async function promote(a: ExecArgs, said: string): Promise<void> {
     d.draft_run_id = run.id;
   }
 
-  const config = resolveAgentConfig(null, null, null, run.transcript?.messages?.length ? run.model : null);
+  const config = resolveAgentConfig(null, null, run.transcript?.messages?.length ? run.model : null);
   const { agentName, model } = config;
   if (!a.anthropicKey) { await failRun(admin, run, "ANTHROPIC_API_KEY が設定されていません。"); return; }
   const modelClient = new Anthropic({ apiKey: a.anthropicKey });
@@ -6005,7 +5988,7 @@ async function promote(a: ExecArgs, said: string): Promise<void> {
   const sliceSignal = () => AbortSignal.timeout(Math.max(deadline - Date.now(), 1));
 
   const outcome = await runLoop(state, {
-    events: makeRunEventSink(admin, run, (name) => acceptedSchema(name, catalogTool(name)?.input_schema)),
+    events: makeRunEventSink(admin, run, (name) => catalogTool(name)?.input_schema),
     callModel: async (messages) => {
       // deno-lint-ignore no-explicit-any
       const res: any = await modelClient.beta.messages.create({
@@ -6567,7 +6550,7 @@ async function heartbeat(a: ExecArgs): Promise<void> {
 
   // ── Speech (the model's, and nothing else): pick from the snapshot ─
   const worker = await loadHeartbeatWorker(admin, run);
-  const config = resolveAgentConfig(worker, null, null, run.model);
+  const config = resolveAgentConfig(worker, null, run.model);
   const { agentName, model } = config;
   const inspectionOnly = async (reason: string) => {
     await addStep(admin, run.id, "status", "点検のみで終えます", reason);
@@ -6646,7 +6629,7 @@ async function heartbeat(a: ExecArgs): Promise<void> {
   const sliceSignal = () => AbortSignal.timeout(Math.max(deadline - Date.now(), 1));
 
   const outcome = await runLoop(state, {
-    events: makeRunEventSink(admin, run, (name) => acceptedSchema(name, catalogTool(name)?.input_schema)),
+    events: makeRunEventSink(admin, run, (name) => catalogTool(name)?.input_schema),
     callModel: async (messages) => {
       // deno-lint-ignore no-explicit-any
       const res: any = await modelClient.beta.messages.create({
@@ -6978,7 +6961,7 @@ async function chat(a: ExecArgs, said: string): Promise<void> {
   const decisionOutcome = await applyDecision(state, pending, a.body.decision, {
     admin, runId: run.id, userId: user.id, addStep: bound,
     saveTranscript, executeApproved: execute,
-    events: makeRunEventSink(admin, run, (name) => acceptedSchema(name, catalogTool(name)?.input_schema)),
+    events: makeRunEventSink(admin, run, (name) => catalogTool(name)?.input_schema),
     // Graduated autonomy (B7): a rejection revokes the rejected
     // commands' earned grants in the same flow that records it, so
     // the next call to the command asks again.
@@ -7178,7 +7161,7 @@ async function chat(a: ExecArgs, said: string): Promise<void> {
   // check sends back leaves no trace on the live display.
   let lastReplyIdx: number | null = null;
   const outcome = await runLoop(state, {
-    events: makeRunEventSink(admin, run, (name) => acceptedSchema(name, catalogTool(name)?.input_schema)),
+    events: makeRunEventSink(admin, run, (name) => catalogTool(name)?.input_schema),
     // One model call, streamed: the answer grows in a draft step (S2) —
     // throttled writes the panel's live display reads — and folds into
     // the call's reply step when the call lands, so the trace keeps the
@@ -7895,7 +7878,7 @@ async function decidePlan(a: ExecArgs): Promise<void> {
   const planScope = parseChainScope(run.chain_scope);
   let applyScope: ChainScope | null = planScope ? { ...planScope, parentRunId: run.id } : null;
   let inserted = await (applyScope ? admin : userDb).from("agent_runs").insert({
-    element_id: run.element_id, domain_id: run.domain_id, worker_id: run.worker_id,
+    element_id: run.element_id, worker_id: run.worker_id,
     triggered_from: "plan", triggered_by: user.id, status: "queued", mode: run.mode,
     prompt: run.prompt,
     ...(applyScope ? { id: crypto.randomUUID(), chain_scope: applyScope } : {}),
@@ -7907,7 +7890,7 @@ async function decidePlan(a: ExecArgs): Promise<void> {
     console.error("run-agent: apply run scope insert failed; starting unscoped", inserted.error?.message);
     applyScope = null;
     inserted = await userDb.from("agent_runs").insert({
-      element_id: run.element_id, domain_id: run.domain_id, worker_id: run.worker_id,
+      element_id: run.element_id, worker_id: run.worker_id,
       triggered_from: "plan", triggered_by: user.id, status: "queued", mode: run.mode,
       prompt: run.prompt,
     }).select("id").single();
@@ -7988,7 +7971,7 @@ async function advanceFrom(
   if (downIds.length === 0) return { started: [], skipped: [], startedLines: [], capped: [] };
   const [{ data: inEdges }, { data: els }, { data: assignees }, { data: open }] = await Promise.all([
     userDb.from("element_edges").select("from_element, to_element").in("to_element", downIds).eq("edge_type", "depends_on"),
-    userDb.from("elements").select("id, status, title, description, object_id, home:objects!elements_object_id_fkey(domain_id, activity_space_id)").in("id", downIds),
+    userDb.from("elements").select("id, status, title, description, object_id, home:objects!elements_object_id_fkey(activity_space_id)").in("id", downIds),
     userDb.from("element_assignees").select("element_id, role, workers(type, ai_config)").in("element_id", downIds),
     admin.from("agent_runs").select("element_id").in("element_id", downIds).in("status", OPEN_RUN),
   ]);
@@ -8077,7 +8060,6 @@ async function advanceFrom(
   const capped: { elementId: string; title: string }[] = [];
   for (const id of ready) {
     const el = rows.find((e) => e.id === id);
-    const domainId = el?.home?.domain_id ?? null;
     // The child's scope, minted here from settled records: capped
     // children are not created (their Element stays ready — the
     // same resting place an expired drive leaves today — and the
@@ -8106,7 +8088,7 @@ async function advanceFrom(
       scopedInsertId = childRunId;
     }
     const insertRow = {
-      element_id: id, domain_id: domainId, triggered_from: "board", triggered_by: user.id, status: "queued", mode: "execute",
+      element_id: id, triggered_from: "board", triggered_by: user.id, status: "queued", mode: "execute",
       ...(scope ? { id: scopedInsertId!, chain_scope: scope } : {}),
     };
     let inserted = await (scope ? admin : userDb).from("agent_runs").insert(insertRow).select("id").single();
@@ -8117,7 +8099,7 @@ async function advanceFrom(
       console.error("run-agent: chain scope insert failed; starting unscoped", inserted.error?.message);
       scope = null;
       inserted = await userDb.from("agent_runs").insert({
-        element_id: id, domain_id: domainId, triggered_from: "board", triggered_by: user.id, status: "queued", mode: "execute",
+        element_id: id, triggered_from: "board", triggered_by: user.id, status: "queued", mode: "execute",
       }).select("id").single();
     }
     const { data: next, error } = inserted;

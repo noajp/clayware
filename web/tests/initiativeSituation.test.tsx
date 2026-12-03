@@ -44,7 +44,7 @@ const { InitiativeSituation } = await import('@/ActivitySpace/strategy/initiativ
 const NOW = '2026-09-14T09:00:00'; // Monday
 
 function phase(id: string, start: string, end: string) {
-  return { id, name: `Phase ${id}`, domain_id: 'dom-1', start_date: start, end_date: end, created_at: null, updated_at: null };
+  return { id, name: `Phase ${id}`, activity_space_id: 's1', start_date: start, end_date: end, created_at: null, updated_at: null };
 }
 
 function element(id: string, status: string, phaseId: string | null) {

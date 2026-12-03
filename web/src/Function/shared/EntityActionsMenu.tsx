@@ -25,9 +25,9 @@ export interface ActionTarget {
  * Element or Object). Presentational + behavioural-by-prop so the Element and
  * Object detail views share one menu: Duplicate / Move / Multi-home / Delete.
  *
- * - Move    → re-parents the entity (new primary Object / Domain). Lists every
+ * - Move    → re-parents the entity (new primary Object). Lists every
  *             target except the current primary.
- * - Multi-home → toggles secondary memberships (element_objects / object_domains).
+ * - Multi-home → toggles secondary memberships (element_objects).
  *             The current primary is shown but locked (you can't un-home the
  *             primary here — use Move). Stays open across toggles.
  */

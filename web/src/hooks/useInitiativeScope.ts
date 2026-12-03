@@ -2,9 +2,8 @@
 
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/lib/supabase';
-import { selectIn } from '@/hooks/chunkedIn';
 import { fetchStrategyElements } from '@/hooks/useSupabase';
-import type { Phase } from '@/types/database';
+import { fetchSpacePhases } from '@/hooks/phaseData';
 import { displayIdOf } from '@/Function/shared/element/displayId';
 
 // =============================================================
@@ -18,7 +17,7 @@ import { displayIdOf } from '@/Function/shared/element/displayId';
 // `fetchStrategyElements` path the risk surface already walks.
 //
 // Phases come with the Objects rather than beside them. A Phase belongs to a
-// Domain, so the ones a Portfolio can name are the ones in the Domains its
+// Space, so the ones a Portfolio can name are the ones of the Spaces its
 // Objects live in — the same reach, arrived at one hop later.
 //
 // Only the Portfolio's own scope is offered. A decision can in principle move
@@ -52,7 +51,6 @@ export interface ScopeElement {
 export interface ScopePhase {
   id: string;
   name: string;
-  domainId: string;
   /** `yyyy-MM-dd`, or null while the box has no dates yet. */
   startDate: string | null;
   endDate: string | null;
@@ -104,25 +102,10 @@ async function loadInitiativeScope(initiativeId: string): Promise<InitiativeScop
     };
   });
 
-  // A Phase is one of the Domain its Objects are in; an Object in none has none.
-  const domainIds = [...new Set(objects.flatMap((o) => o.domain_id ?? []))];
-  const phaseRows = await selectIn<
-    Pick<Phase, 'id' | 'domain_id' | 'name' | 'start_date' | 'end_date'>
-  >(
-    domainIds,
-    (chunk) => supabase
-      .from('phases')
-      .select('id, domain_id, name, start_date, end_date')
-      .in('domain_id', chunk)
-      .order('start_date', { ascending: true, nullsFirst: false }),
-    // Chunking splits the ORDER BY, and a picker that reshuffles between
-    // openings makes the reader re-find the row they were reaching for.
-    { compare: (a, b) => (a.start_date ?? '').localeCompare(b.start_date ?? '') },
-  );
-  const scopePhases: ScopePhase[] = phaseRows.map((p) => ({
+  const spaceIds = [...new Set(objects.flatMap((o) => o.activity_space_id ?? []))];
+  const scopePhases: ScopePhase[] = (await fetchSpacePhases(spaceIds)).map((p) => ({
     id: p.id,
     name: p.name,
-    domainId: p.domain_id,
     startDate: p.start_date,
     endDate: p.end_date,
   }));

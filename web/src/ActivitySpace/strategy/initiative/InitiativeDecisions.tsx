@@ -562,12 +562,12 @@ interface Landing {
   hint: string | null;
   /** Where clicking it goes. Null when the target has left the Portfolio's
    *  scope, when it is an Element with no Object in scope, or when it is a
-   *  Phase — the Phase surface is Domain-scoped and has no route to one box. */
+   *  Phase — a Phase has no page to open. */
   objectId: string | null;
 }
 
 /** The period a Phase covers, short enough to sit at the end of a picker row.
- *  Two Phases in one Domain can share a name across quarters; the dates are
+ *  Two Phases in one Space can share a name across quarters; the dates are
  *  what tell them apart. */
 function phaseHint(start: string | null, end: string | null): string | null {
   const from = formatElementDate(fromDateOnlyString(start));
@@ -623,7 +623,7 @@ function toLanding(
         }
       : { ...base, type: 'phase', label: translate('Phase outside this Portfolio') };
   }
-  // A Domain or Worker binding — nothing on this surface writes either, but the
+  // A Worker binding — nothing on this surface writes either, but the
   // table takes them and the assumptions section writes Workers. Shown as
   // unopenable rather than dropped.
   return { ...base, type: 'object', label: translate('Bound elsewhere') };

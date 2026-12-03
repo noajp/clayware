@@ -138,7 +138,7 @@ export function useAuth() {
   const signOut = async () => {
     // Wipe the in-memory + IndexedDB-persisted query cache BEFORE Supabase
     // tears down the session, so the next user (or anonymous viewer) on
-    // this browser can never see the previous user's domains, members,
+    // this browser can never see the previous user's Objects, members,
     // assignee photos, etc. — even for a frame. Unsaved Element drafts go too.
     await clearQueryCache();
     dropOtherUnsavedDrafts(null);
@@ -155,12 +155,11 @@ export function useAuth() {
       .eq('id', state.user.id);
     if (error) throw error;
     // Mirror display_name + avatar_url onto the user's worker row(s) so
-    // assignee chips, mention pickers, TeamSettings, etc. across all Domains
+    // assignee chips, mention pickers, TeamSettings, etc. across all Spaces
     // immediately reflect the rename. Originally only avatar synced (so
     // workers could have a context-specific name), but in practice that
     // led to "Already a member" + a stale seed name showing up — the
-    // friction outweighed the flexibility. Per-Domain display-name overrides
-    // can be reintroduced as a separate field later if needed.
+    // friction outweighed the flexibility.
     const workerPatch: { name?: string; avatar_url?: string | null; updated_at: string } = {
       updated_at: new Date().toISOString(),
     };

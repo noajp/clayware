@@ -79,7 +79,7 @@ export interface CaptureArgs {
   budgetOk: boolean;
   sourceRunId: string | null;
   sourceSessionId: string | null;
-  links: { elementId?: string | null; domainId?: string | null; strategyId?: string | null };
+  links: { elementId?: string | null; strategyId?: string | null };
   /** The driver's step writer, so the keeping is on the run's record. */
   noteKept?: (titles: string[]) => Promise<void>;
 }

@@ -53,7 +53,6 @@ describe('suggestObjectPrefix', () => {
   });
 
   it('honours a caller-supplied cap', () => {
-    // Domain identifiers allow six, which is why the cap is a parameter.
     expect(suggestObjectPrefix('Marketing', [], 6)).toBe('MARKET');
     expect(suggestObjectPrefix('a b c d e f', [], 6)).toBe('ABCDEF');
   });

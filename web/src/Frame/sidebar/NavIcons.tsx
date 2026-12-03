@@ -15,14 +15,15 @@ import {
   AiGraph,
   Zap,
   Stone,
+  Tiers,
 } from '@/ui/icons';
-import { DomainIcon, ObjectIcon, ElementIcon, FilesIcon } from '@/Function/shared/conceptIcons';
+import { ObjectIcon, ElementIcon, FilesIcon } from '@/Function/shared/conceptIcons';
 
 // ── Nav / tab / item icons ───────────────────────────────────────────────
 // Clayware's own glyphs (ui/icons): solid shapes on a 16-unit grid, the same
 // family as every other icon in the app.
 //
-// The Execution units (Domain / Object / Element) don't redeclare their glyph
+// The Execution units (Object / Element) don't redeclare their glyph
 // here — they re-export the canonical concept icons from conceptIcons.tsx so
 // the concept↔icon pairing lives in exactly one place.
 export const NavHomeIcon = ({ size = 20 }: { size?: number }) => <House size={size} strokeWidth={2} />;
@@ -34,7 +35,10 @@ export const NavMyTasksIcon = ElementIcon;
 export const NavInboxIcon = ({ size = 20 }: { size?: number }) => <Bell size={size} strokeWidth={2} />;
 export const NavCalendarIcon = ({ size = 20 }: { size?: number }) => <Calendar size={size} strokeWidth={2} />;
 export const NavNoteIcon = ({ size = 20 }: { size?: number }) => <BookOpen size={size} strokeWidth={2} />;
-export const NavDomainIcon = DomainIcon;
+// A Sustainment's mark: layers in line, narrowing downward.
+export const NavSustainmentIcon = ({ size = 16, className }: { size?: number; className?: string }) => (
+  <Tiers size={size} strokeWidth={2} className={className} />
+);
 // Activity — the work, from the Visions down to the Elements.
 export const NavActivityIcon = ({ size = 20 }: { size?: number }) => <Stone size={size} />;
 // A Portfolio's mark: the guiding star — what it aims for.

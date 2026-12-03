@@ -25,8 +25,8 @@ import { useModelKeyCheck } from '@/Function/team/useModelKeyCheck';
 import { ModelKeyRow } from '@/Function/team/ModelKeyRow';
 
 // A Board of Objects: each Object a card, in the Status column its
-// Elements put it in (objectStatusOf). The Domain's Board and a
-// Portfolio's draw it — one level above an Object's own Board, whose
+// Elements put it in (objectStatusOf). A
+// Portfolio's Board draws it — one level above an Object's own Board, whose
 // cards are its Elements. An Object's column is read, not set, so the
 // cards do not drag: moving an Object is moving its work. A new Object
 // has no work yet, so the "+" stands on Backlog, where it lands; it opens

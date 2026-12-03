@@ -31,6 +31,9 @@ export function openScreenFrom(raw: unknown, isView: (view: string) => boolean):
   const { strategyCreate: _once, sustainmentAddFunction: _add, ...navigation } = nav;
   void _once;
   void _add;
+  // Back from an Element goes to a view the shell has, or to its Object.
+  const back = str(obj(navigation.elementReturn)?.view);
+  if (back && !isView(back)) navigation.elementReturn = null;
   const settingsReturn = str(x.settingsReturn);
   const s = obj(x.settings);
   const section = str(s?.section);

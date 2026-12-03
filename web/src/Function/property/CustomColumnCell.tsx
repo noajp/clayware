@@ -197,10 +197,8 @@ function CustomColumnCellBody({
 
   // ── Person (Assignee) ────────────────────────────────────────────────
   if (column.column_type === 'person') {
-    // A Domain column tags Objects (`elementId` is then the Object's id); every
-    // other column holds an Element value.
     return <PersonCell value={value} onChange={onChange} renderWithLabel={renderWithLabel} columnLabel={column.name}
-      elementId={column.domain_id ? null : elementId} />;
+      elementId={elementId} />;
   }
 
   // ── Progress ─────────────────────────────────────────────────────────
@@ -240,13 +238,12 @@ function PersonCell({
   onChange: (v: Json) => void;
   renderWithLabel: (c: React.ReactNode) => React.ReactNode;
   columnLabel: string;
-  elementId: string | null;
+  elementId: string;
 }) {
   const { t } = useI18n();
   const [open, setOpen] = useState(false);
   const { data: spaceWorkers } = useWorkers();
-  const { data: elementWorkers, loading } = useAssignableWorkers({ elementId }, !!elementId && open);
-  const workers = elementId ? elementWorkers : spaceWorkers;
+  const { data: workers, loading } = useAssignableWorkers({ elementId }, open);
   const currentId = typeof value === 'string' ? value : '';
   const current = useWorkerById(currentId || null, spaceWorkers);
 
@@ -264,7 +261,7 @@ function PersonCell({
       </PopoverTrigger>
       <PopoverContent align="start" className="w-56 p-1 rounded-lg">
         <div className="max-h-64 overflow-auto">
-          {workers.length === 0 && !(elementId && loading) && (
+          {workers.length === 0 && !loading && (
             <div className="px-2 py-1.5 text-[12px] text-muted-foreground">
               {t('No Workers yet')}
             </div>

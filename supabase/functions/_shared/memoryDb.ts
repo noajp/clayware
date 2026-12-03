@@ -17,7 +17,7 @@ import {
 import { memorySection, pickBodies, type RankedMemory } from "./memoryRetrieve.ts";
 import { promotionOfferCandidate, promotionOfferText } from "./promotion.ts";
 
-const ROW_COLS = "id, layer, kind, status, scope, activity_space_id, user_id, title, gist, body, topic_key, fingerprint, element_id, domain_id, strategy_id, integration_name, origin, created_by, edited_by, source_run_id, source_session_id, supersedes_id, pinned, use_count, last_used_at, expires_at, created_at, updated_at, promotion_offered_at";
+const ROW_COLS = "id, layer, kind, status, scope, activity_space_id, user_id, title, gist, body, topic_key, fingerprint, element_id, strategy_id, integration_name, origin, created_by, edited_by, source_run_id, source_session_id, supersedes_id, pinned, use_count, last_used_at, expires_at, created_at, updated_at, promotion_offered_at";
 
 /**
  * Whether automatic capture stands for a scope: the Space's toggle
@@ -183,7 +183,7 @@ export async function writeDistilledEpisodes(
     scope: MemoryScope; spaceId: string | null; userId: string;
     candidates: readonly (MemoryCandidate & { topicKey: string | null })[];
     sourceRunId: string | null; sourceSessionId: string | null;
-    links: { elementId?: string | null; domainId?: string | null; strategyId?: string | null };
+    links: { elementId?: string | null; strategyId?: string | null };
   },
 ): Promise<number> {
   if (!args.candidates.length) return 0;
@@ -198,7 +198,6 @@ export async function writeDistilledEpisodes(
     const candidate: MemoryCandidate = {
       ...c,
       elementId: c.elementId ?? args.links.elementId ?? null,
-      domainId: c.domainId ?? args.links.domainId ?? null,
       strategyId: c.strategyId ?? args.links.strategyId ?? null,
     };
     if (decideEpisodeWrite(candidate, args.scope, args.spaceId, args.userId, rows).action === "drop-duplicate") continue;
@@ -209,7 +208,7 @@ export async function writeDistilledEpisodes(
       title: candidate.title, gist: candidate.gist, body: candidate.body,
       topic_key: c.topicKey,
       fingerprint: fingerprintOf(candidate, args.scope, args.spaceId, args.userId),
-      element_id: candidate.elementId ?? null, domain_id: candidate.domainId ?? null,
+      element_id: candidate.elementId ?? null,
       strategy_id: candidate.strategyId ?? null, integration_name: candidate.integrationName ?? null,
       origin: "clay", created_by: null,
       source_run_id: args.sourceRunId, source_session_id: args.sourceSessionId,

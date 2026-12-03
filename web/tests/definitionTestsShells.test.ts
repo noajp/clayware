@@ -115,7 +115,7 @@ function world() {
     ],
     agent_run_steps: [],
     definition_tests: [],
-    objects: [{ id: 'obj-1', domain_id: 'dom-1' }],
+    objects: [{ id: 'obj-1' }],
     workers: [{ id: 'w-1', name: 'Claude', type: 'ai_agent', status: 'active', ai_config: {}, activity_space_id: SPACE }],
     element_assignees: [],
     notifications: [],

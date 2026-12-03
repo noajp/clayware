@@ -282,7 +282,7 @@ Deno.serve(async (req: Request) => {
       : Promise.resolve({ data: [] }),
     // The Space's people a task may go to, as the assignee pickers list them.
     initiative.activity_space_id
-      ? db.rpc("list_assignable_workers", { p_space_id: initiative.activity_space_id, p_domain_id: null, p_element_id: null })
+      ? db.rpc("list_assignable_workers", { p_space_id: initiative.activity_space_id, p_element_id: null })
       : Promise.resolve({ data: [] }),
   ]);
   // The harness the Portfolio is worked by: its own, else the Space's

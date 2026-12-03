@@ -15,7 +15,7 @@ import { FONT } from '@/shared/designTokens';
 //     …inline actions, then <PageSection>s…
 //   </div>
 //
-// Domain and Portfolio are built this way, so moving between them
+// Vision and Portfolio are built this way, so moving between them
 // (and into an Element) never changes where the title sits or how wide the
 // page is. A section is a small muted heading and flat rows — no box.
 // =============================================================
@@ -49,7 +49,7 @@ const PAGE_TITLE = 'text-2xl leading-tight tracking-[-0.012em] text-foreground';
 const PAGE_TITLE_WEIGHT = { fontWeight: 600 } as const;
 
 /**
- * Every concept page's body — Vision, Portfolio, Domain, Object, Element —
+ * Every concept page's body — Vision, Portfolio, Object, Element —
  * one structure, so no page builds its own:
  *
  *   head      icon, title, description (PageHead; Element passes its own)

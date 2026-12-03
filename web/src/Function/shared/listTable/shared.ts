@@ -52,7 +52,7 @@ export interface ListSection {
    *  ObjectIcon for "Elements grouped by Object" sections). */
   icon?: React.ReactNode;
   /** Optional small label rendered after the count, faded out (e.g.
-   *  "no parent Object" on the Domain-direct elements band). */
+   *  "no parent Object"). */
   subtitle?: string;
   objects: ClaywareObjectWithChildren[];
   elements?: ElementWithDetails[];

@@ -1128,9 +1128,9 @@ objectId = (srcEl as { object_id?: string | null} | null)?.object_id?? null;
 }
 }
 if (!objectId) return { ok: false, reason: "source_element_gone"};
-const { data: obj} = await userDb.from("objects").select("id, domain_id").eq("id", objectId).maybeSingle();
+const { data: obj} = await userDb.from("objects").select("id").eq("id", objectId).maybeSingle();
 if (!obj) return { ok: false, reason: "source_element_gone"};
-const object = obj as { id: string; domain_id: string | null};
+const object = obj as { id: string};
 const workerId = await aiWorkerOf(admin, test.activity_space_id);
 if (!workerId) return { ok: false, reason: "no_ai_worker"};
 
@@ -1149,7 +1149,7 @@ const { error: asError} = await userDb.from("element_assignees")
 if (asError) return { ok: false, reason: "assign_failed", detail: asError.message};
 const { data: run, error: runError} = await userDb.from("agent_runs")
 .insert({
-element_id: elementId, domain_id: object.domain_id, worker_id: workerId,
+element_id: elementId, worker_id: workerId,
 triggered_from: "definition-test", triggered_by: userId, status: "queued", mode: "execute",
 rehearsal: true,
 transcript: {

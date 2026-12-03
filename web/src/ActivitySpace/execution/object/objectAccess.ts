@@ -20,17 +20,13 @@ export function canEditObject(memberships: ReadonlySet<string> | undefined, obje
 /**
  * A viewer reads everything in an Object and changes nothing there: someone
  * invited to look on, who reaches it no other way (its Space's members work in
- * it), or a viewer of the Domain it is in. Unknown (still loading) is not
- * view-only, by the same rule as above: RLS refuses the write either way.
+ * it). Unknown (still loading) is not view-only, by the same rule as above:
+ * RLS refuses the write either way.
  */
 export function isViewOnly(
-  object: { id: string; activity_space_id?: string | null; domain_id?: string | null },
-  mine: { objectRoles?: ReadonlyMap<string, string>; domainRoles?: ReadonlyMap<string, string>; spaceRoles?: ReadonlyMap<string, string> },
+  object: { id: string; activity_space_id?: string | null },
+  mine: { objectRoles?: ReadonlyMap<string, string>; spaceRoles?: ReadonlyMap<string, string> },
 ): boolean {
-  const role = mine.objectRoles?.get(object.id);
-  if (role && role !== 'viewer') return false;
-  const domainRole = object.domain_id ? mine.domainRoles?.get(object.domain_id) : undefined;
-  if (domainRole) return domainRole === 'viewer';
-  if (role !== 'viewer') return false;
-  return !!object.domain_id || !mine.spaceRoles?.has(object.activity_space_id ?? '');
+  if (mine.objectRoles?.get(object.id) !== 'viewer') return false;
+  return !mine.spaceRoles?.has(object.activity_space_id ?? '');
 }

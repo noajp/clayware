@@ -7,7 +7,7 @@ import { useI18n } from '@/Function/i18n/I18nProvider';
 import { appDialog } from '@/Function/shared/appDialogStore';
 import { useFollow, type FollowKind } from '@/hooks/followData';
 
-/** The star beside a concept page's "…" (Vision, Portfolio, Domain, Object,
+/** The star beside a concept page's "…" (Vision, Portfolio, Object,
  *  Element): follow it (it joins Following in the sidebar), or stop. Filled
  *  while followed. */
 export function FollowButton({ kind, id }: { kind: FollowKind; id: string }) {

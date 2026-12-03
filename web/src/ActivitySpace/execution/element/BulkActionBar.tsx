@@ -23,7 +23,7 @@ import { useI18n } from '@/Function/i18n/I18nProvider';
 
 interface BulkActionBarProps {
   count: number;
-  /** Objects offered in the move / multi-home picker (current Domain). */
+  /** Objects offered in the move / multi-home picker (current Space). */
   pickerObjects: ClaywareObjectWithChildren[];
   /** Optionally exclude an Object from the picker (the current Object). */
   excludeObjectId?: string | null;

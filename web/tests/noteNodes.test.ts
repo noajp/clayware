@@ -19,7 +19,7 @@ describe('notebookRows', () => {
     node('s1', 'section', 'mine'),
     node('p1', 'file', 's1', { updatedAt: '2026-11-05T00:00:00Z' }),
     node('loose', 'file', 'mine'),
-    node('dom', 'folder', null, { createdBy: 'x', folderId: 'f-dom', name: 'Domain book' }),
+    node('dom', 'folder', null, { createdBy: 'x', folderId: 'f-dom', name: 'Shared book' }),
     node('other', 'folder', null, { createdBy: 'x', folderId: 'f-elsewhere' }),
   ];
 
@@ -29,14 +29,8 @@ describe('notebookRows', () => {
     ]);
   });
 
-  it('lists a Domain’s notebooks by the folders they sit in, whoever made them', () => {
-    const rows = notebookRows(nodes, { folderIds: new Set(['f-dom']) });
-    expect(rows.map((r) => r.book.id)).toEqual(['dom']);
-    expect(rows[0]).toMatchObject({ sections: 0, pages: 0, changed: null });
-  });
-
   it('lists everything loaded before the user is known', () => {
-    expect(notebookRows(nodes, { mine: null }).map((r) => r.book.id)).toEqual(['dom', 'mine', 'other']);
+    expect(notebookRows(nodes, { mine: null }).map((r) => r.book.id)).toEqual(['mine', 'other', 'dom']);
   });
 });
 

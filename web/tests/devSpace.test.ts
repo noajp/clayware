@@ -18,15 +18,12 @@ function board(control: Record<string, unknown> | null) {
 }
 
 describe('devSpace', () => {
-  it('is the Space dev_control names, read without a Domain', async () => {
-    const b = board({ paused: true, activity_space_id: SPACE, domain_id: 'd' });
-    expect(await devSpace(b.get)).toEqual({ control: { paused: true, activity_space_id: SPACE, domain_id: 'd' }, space: SPACE });
+  it('is the Space dev_control names', async () => {
+    const b = board({ paused: true, activity_space_id: SPACE });
+    expect(await devSpace(b.get)).toEqual({ control: { paused: true, activity_space_id: SPACE }, space: SPACE });
     expect(b.asked).toEqual(['dev_control']);
   });
-  it('is its Domain’s while the row says no Space', async () => {
-    expect((await devSpace(board({ domain_id: 'd' }).get)).space).toBe(SPACE);
-  });
-  it('is none when the row says neither, or is not there', async () => {
+  it('is none when the row says none, or is not there', async () => {
     expect((await devSpace(board({ paused: false }).get)).space).toBeNull();
     expect(await devSpace(board(null).get)).toEqual({ control: null, space: null });
   });

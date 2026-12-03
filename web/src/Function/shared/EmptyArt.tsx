@@ -3,12 +3,12 @@
 import type { ReactNode } from 'react';
 
 // Line drawings for an empty list, one per concept, all built from the same
-// rounded isometric blocks: a Domain is a stack of layers, Objects a cluster
-// of blocks, Elements tiles on a grid; a Portfolio a path to an outcome, Phases segments laid end to end. Drawn in the text color; each block is filled
+// rounded isometric blocks: Objects are a cluster of blocks, Elements tiles on
+// a grid; a Portfolio a path to an outcome, Phases segments laid end to end. Drawn in the text color; each block is filled
 // with the pane's own background so blocks in front hide the lines behind
 // them.
 
-export type EmptyArtKind = 'domain' | 'objects' | 'elements' | 'initiative' | 'phase';
+export type EmptyArtKind = 'objects' | 'elements' | 'initiative' | 'phase';
 
 const COS = Math.cos(Math.PI / 6);
 const R = 1.6;
@@ -61,19 +61,6 @@ function Box({ x, y, w, d, h }: { x: number; y: number; w: number; d: number; h:
 /** Screen position of iso grid cell (a, b) at level c, cell size s. */
 function cell(a: number, b: number, c: number, s: number, ox: number, oy: number) {
   return { x: ox + (a - b) * COS * s, y: oy + (a + b) * s / 2 - c * s };
-}
-
-function DomainArt() {
-  // Three layers stacked flush, bottom first.
-  return (
-    <>
-      {[0, 1, 2].map((n) => (
-        <g key={n}>
-          <Box x={48} y={73 - n * 10} w={34} d={34} h={10} />
-        </g>
-      ))}
-    </>
-  );
 }
 
 function ObjectsArt() {
@@ -151,7 +138,6 @@ function PhaseArt() {
 }
 
 const ART: Record<EmptyArtKind, () => ReactNode> = {
-  domain: DomainArt,
   objects: ObjectsArt,
   elements: ElementsArt,
   initiative: InitiativeArt,

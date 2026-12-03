@@ -33,7 +33,7 @@ import { useI18n } from '@/Function/i18n/I18nProvider';
 // side effect of a connect action).
 //
 // The database also requires (workers RLS, ADR 0028) that the Worker is a
-// human Object Worker, that the caller owns the Object's Space or Domain, and
+// human Object Worker, that the caller owns the Object's Space, and
 // that the picked account belongs to that Space; anything else comes back as
 // 42501. A Space's unlinked roster Worker is never offered: the account's own
 // human Worker already exists, so the index above would always refuse it.

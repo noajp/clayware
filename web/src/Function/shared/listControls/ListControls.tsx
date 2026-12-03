@@ -76,7 +76,7 @@ export interface DisplayPropertiesAPI<TPropKey extends string> {
 interface ListControlsProps {
   state: ListControlsState;
   onChange: (next: ListControlsState) => void;
-  /** Element `type` options (from the active Domain catalogue). */
+  /** Element `type` options (the Space's). */
   typeOptions?: string[];
   /** Free-form labels currently present in the visible Elements; powers
    *  the Labels multi-select. Computed by the caller from the dataset. */
@@ -85,16 +85,14 @@ interface ListControlsProps {
   workerOptions?: Worker[];
   /** Specific-Object filter options. Empty / undefined hides the section. */
   objectOptions?: { id: string; name: string }[];
-  /** Disable / hide owner-only toggle (e.g. Domain Elements view doesn't
+  /** Disable / hide owner-only toggle (e.g. an Object's list doesn't
    *  surface personal Elements at all). */
   showOwnerFilter?: boolean;
   /** Display-properties toggles. Passed straight through to the panel. */
   displayProperties?: DisplayPropertiesAPI<string>;
   /** Reset both filter + display back to defaults. */
   onReset?: () => void;
-  /** Label for the `groupBy='none'` pill. Defaults to "No grouping" but
-   *  the Domain Elements view passes "By parent" since 'none' there
-   *  preserves the natural Domain → Object header structure. */
+  /** Label for the `groupBy='none'` pill. Defaults to "No grouping". */
   groupNoneLabel?: string;
   /** Connects Display Ordering to this view's data columns. Stays in lock-step with the column header's
    *  arrow via the shared useListColumns store. Same key the list passes
@@ -513,7 +511,7 @@ function DisplayPanel({
   showClosedWindow?: boolean;
 }) {
   const { t } = useI18n();
-  const orderingColumns = useListColumns(propertiesStorageKey, propertiesCustom ?? EMPTY_CUSTOM, { entity: propertiesStorageKey === 'domain' ? 'object' : 'element' });
+  const orderingColumns = useListColumns(propertiesStorageKey, propertiesCustom ?? EMPTY_CUSTOM);
   // If the current grouping isn't an offered option (e.g. 'object' inside a
   // single-Object view where it's hidden), display it as 'No grouping' so the
   // select never shows a dangling value. The underlying list already renders
@@ -703,7 +701,7 @@ function PropertiesSection({
   onAddColumn?: () => void;
 }) {
   const { t } = useI18n();
-  const cols = useListColumns(storageKey, customColumns, { entity: storageKey === 'domain' ? 'object' : 'element' });
+  const cols = useListColumns(storageKey, customColumns);
   return (
     <>
       <div className={MENU_SEPARATOR} />
@@ -776,7 +774,7 @@ function OrderingControl({ storageKey, customColumns, display, setDisplay }: {
   setDisplay: (patch: Partial<ListDisplay>) => void;
 }) {
   const { t } = useI18n();
-  const cols = useListColumns(storageKey, customColumns, { entity: storageKey === 'domain' ? 'object' : 'element' });
+  const cols = useListColumns(storageKey, customColumns);
   const legacyId = ORDER_COLUMN[display.orderBy];
   const legacyDirection = display.orderBy === 'priority' ? (display.orderDir === 'asc' ? 'desc' : 'asc') : display.orderDir;
   const active = cols.sort ?? (legacyId ? { id: legacyId, direction: legacyDirection } : null);

@@ -12,7 +12,7 @@ export interface ClaudeCodeSubject {
   title: string;
   /** Rich text or plain; tags are dropped. */
   description?: string | null;
-  /** Where it sits, outermost first — Domain, Object. */
+  /** Where it sits, outermost first. */
   path?: string[];
 }
 

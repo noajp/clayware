@@ -4,7 +4,6 @@ import { ItemIcon } from '@/Function/shared/itemIcon/ItemIcon';
 import { memo } from 'react';
 import type { ClaywareObjectWithChildren, Worker } from '@/hooks/useSupabase';
 import { useSortable } from '@dnd-kit/sortable';
-import type { Json } from '@/types/database';
 import { ObjectIcon } from '@/Frame/icons';
 import { type DataColumn } from '@/Function/shared/listTable/useListColumns';
 import { OBJECT_DRAG_PREFIX, DROP_LINE_CLASS, DROP_LINE_SQUARE, dropLineVar, ROW_ROUND_BASE, ROW_ROUND_TO_LAST, LEAD_CELL, LEAD_CELL_HOVER, LEAD_CELL_SELECTED, selectionSquareClass, selectionSquareClassToLast } from './shared';
@@ -31,7 +30,6 @@ interface ObjectRowProps {
   onRowSelect: (id: string, mode: 'single' | 'range' | 'replace') => void;
   onObjectUpdate?: (objectId: string, updates: { type?: string | null; due_date?: string | null; lead_id?: string | null }) => void | Promise<void>;
   objectWorkers: Worker[];
-  onObjectCustomColumnValueChange?: (columnId: string, objectId: string, value: Json) => void | Promise<void>;
   /** The row's place among all the list's rows, when only some are drawn. */
   ariaRowIndex?: number;
 }
@@ -39,7 +37,7 @@ interface ObjectRowProps {
 export const ObjectRow = memo(function ObjectRow({
   obj, isSelected, hasSelectionRef, visibleColumns, hasTrailingCol,
   elementTypes, canRowSelect, onAddType, onRemoveType, dropEdge, selPrev, selNext, onSelectObject, onRowSelect,
-  onObjectUpdate, objectWorkers, onObjectCustomColumnValueChange, ariaRowIndex,
+  onObjectUpdate, objectWorkers, ariaRowIndex,
 }: ObjectRowProps) {
   const dragId = OBJECT_DRAG_PREFIX + obj.id;
   // No sortable transform — rows stay static; the DragOverlay card and blue
@@ -127,7 +125,6 @@ export const ObjectRow = memo(function ObjectRow({
           objectWorkers={objectWorkers}
           onAddType={onAddType}
           onRemoveType={onRemoveType}
-          onObjectCustomColumnValueChange={onObjectCustomColumnValueChange}
         />
       ))}
       {hasTrailingCol && (

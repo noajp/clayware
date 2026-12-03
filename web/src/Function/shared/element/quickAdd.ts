@@ -1,7 +1,7 @@
 // What the Element quick-add popup hands back, turned into rows.
 //
-// Five surfaces raise the same popup (C anywhere / ⌘K, an Object's Elements,
-// the Domain's Elements, My Elements). Each used to carry its own copy of the
+// Several surfaces raise the same popup (C anywhere / ⌘K, an Object's Elements,
+// My Elements). Each used to carry its own copy of the
 // create loop, and the copies drifted: the global C launcher dropped the
 // labels and estimate the person had picked, My Elements dropped the estimate,
 // and only two of them offered templates. One loop here, so a field the popup
@@ -105,7 +105,7 @@ export async function createQuickAddElements(inputs: readonly QuickAddInput[], c
   return { count: created.length, created };
 }
 
-/** The Domain's saved templates as the popup's Template pill reads them. A
+/** The Space's saved templates as the popup's Template pill reads them. A
  *  template keeps only the assignees the surface can actually assign. */
 export function toQuickAddTemplates(templates: readonly ElementTemplate[], assignable: readonly { id: string }[]) {
   return templates.map((t) => ({

@@ -1,12 +1,10 @@
 'use client';
 
-import { selectIn } from '@/hooks/chunkedIn';
 import { getQueryClient } from '@/lib/queryClient';
 import { supabase } from '@/lib/supabase';
 import { translate } from '@/Function/i18n/I18nProvider';
 import type { ElementTemplate, ElementTemplateInsert, ElementTemplateUpdate } from '@/types/database';
 import { useQuery } from '@tanstack/react-query';
-import { byDomainOrder, isNotThereYet, mergeTemplates } from '@/Function/settings/spaceCatalog';
 import { useActiveSpaceId } from '@/Function/space/activeSpaceStore';
 
 
@@ -23,7 +21,6 @@ function parseElementTemplate(row: Record<string, unknown>): ElementTemplate {
   return {
     id: row.id as string,
     activity_space_id: (row.activity_space_id as string | null | undefined) ?? null,
-    domain_id: (row.domain_id as string | null) ?? null,
     name: row.name as string,
     type: (row.type as string | null) ?? null,
     status: (row.status as ElementTemplate['status']) ?? null,
@@ -45,14 +42,8 @@ async function fetchElementTemplates(spaceId: string): Promise<ElementTemplate[]
     .eq('activity_space_id', spaceId)
     .order('order_index')
     .order('name');
-  if (!error) return ((data ?? []) as Record<string, unknown>[]).map(parseElementTemplate);
-  if (!isNotThereYet(error)) throw error;
-  // Until the database has the column: those the Space's Domains hold.
-  const domains = await supabase.from('domains').select('id, order_index, created_at').eq('activity_space_id', spaceId);
-  if (domains.error) throw domains.error;
-  const ids = [...domains.data].sort(byDomainOrder).map((d) => d.id);
-  const rows = await selectIn(ids, (chunk) => supabase.from('element_templates').select('*').in('domain_id', chunk));
-  return mergeTemplates((rows as Record<string, unknown>[]).map(parseElementTemplate), ids);
+  if (error) throw error;
+  return ((data ?? []) as Record<string, unknown>[]).map(parseElementTemplate);
 }
 
 // A Settings-page edit reaches every mounted reader (a QuickAdd popup that

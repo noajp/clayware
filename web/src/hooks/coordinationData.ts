@@ -9,7 +9,7 @@ import type { Element, ElementComment, ElementEdge, ElementStatus, ElementWithDe
 export interface NowWorkData {
   elements: ElementWithDetails[];
   workers: Worker[];
-  objects: { id: string; name: string; domain_id: string | null }[];
+  objects: { id: string; name: string }[];
   edges: ElementEdge[];
   readAt: string;
 }

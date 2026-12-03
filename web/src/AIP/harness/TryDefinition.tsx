@@ -39,7 +39,7 @@ export function TryDefinition({ definition, onClose }: { definition: Definition;
       const outcome = await startElementRun(element.id);
       if (outcome === 'failed') throw new Error(t('The Element was made, but its AI could not start. Open it and start the run there.'));
       onClose();
-      openInApp('domain-elements', { elementId: element.id, objectId });
+      openInApp('element', { elementId: element.id, objectId });
     } catch (e) {
       setError(formatError(e));
       setBusy(false);

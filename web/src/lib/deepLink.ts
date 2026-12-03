@@ -48,7 +48,7 @@ export function deepLinkScreen(
   link: Exclude<DeepLink, { kind: 'inbox' }>,
   found: { objectId?: string | null },
 ): Pick<DeepLinkTarget, 'view' | 'nav'> {
-  if (link.kind === 'element') return { view: 'domain-elements', nav: { elementId: link.id, objectId: found.objectId ?? null } };
+  if (link.kind === 'element') return { view: 'element', nav: { elementId: link.id, objectId: found.objectId ?? null } };
   if (link.kind === 'object') return { view: 'objects', nav: { objectId: link.id } };
   return { view: 'strategy', nav: { strategyId: link.id } };
 }

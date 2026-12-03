@@ -28,7 +28,7 @@ interface TabBarProps {
    *  addTab handler would silently ignore. */
   createOptions?: ObjectTabType[];
   /** The "+" menu's name for a type, when the host names it its own way
-   *  (the list is Objects on a Domain, Elements on an Object). */
+   *  (the list is Elements on an Object). */
   createTitle?: (type: ObjectTabType) => string;
   /** Optional predicate overriding whether a tab can be closed. Defaults to
    *  `tab.tab_type !== 'elements'`. */
@@ -56,8 +56,7 @@ const OBJECT_TAB_META: Record<ObjectTabType, TabMeta> = {
 };
 
 // Order of the "+" create-tab menu. 'summary' is structural (auto-created,
-// not user-addable); 'elements' is the list (Objects on a Domain, Elements
-// on an Object); 'resource' is Team ('workers') now;
+// not user-addable); 'elements' is the list; 'resource' is Team ('workers') now;
 // 'note' is omitted because its UX flow
 // (open NotePicker → persist note_id → render embed) isn't wired here yet —
 // the type stays in the union for the Element detail's Note link.

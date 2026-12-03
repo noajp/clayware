@@ -3,11 +3,11 @@
 import type { ComponentProps, ReactNode, Ref } from 'react';
 
 // =============================================================
-// SidebarRow — the one row every sidebar list is made of (Domains, Portfolio,
+// SidebarRow — the one row every sidebar list is made of (Visions, Portfolio,
 // Notebook, Tables, Audit, Settings).
 //
 // The ROW is the hover and selection target, not the button inside it. A row
-// with trailing controls (a Domain's chevron and "…") therefore lights up as
+// with trailing controls (a Portfolio's chevron and "…") therefore lights up as
 // one piece, edge to edge; the controls paint no ground of their own and only
 // brighten their glyph. Keyboard focus on anything in the row grounds the row
 // the same way hover does — globals.css draws no focus ring.
