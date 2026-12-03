@@ -16,6 +16,7 @@ import {
   Minimize2,
   Paperclip,
   Plus,
+  RotateCcw,
   Square,
   X,
 } from '@/ui/icons';
@@ -162,6 +163,7 @@ export function ClaywareCopilotPanel({ open, onOpenChange, subject = null, varia
     messages,
     streaming,
     error,
+    stop,
     send,
     cancel,
     newConversation,
@@ -563,6 +565,18 @@ export function ClaywareCopilotPanel({ open, onOpenChange, subject = null, varia
                   <div role="alert" className="flex items-start gap-2 rounded-[10px] border border-[var(--status-danger)]/25 bg-[var(--status-danger-subtle)] px-3.5 py-2.5 text-[13px] text-[var(--status-danger)]">
                     <AlertCircle size={14} className="mt-0.5 shrink-0" />
                     <span className="min-w-0 flex-1">{error}</span>
+                  </div>
+                )}
+                {stop && !streaming && (
+                  <div role="alert" className="flex items-start gap-2 rounded-[10px] border border-[var(--status-danger)]/25 bg-[var(--status-danger-subtle)] px-3.5 py-2.5 text-[13px] leading-5">
+                    <AlertCircle size={14} aria-hidden="true" className="mt-[3px] shrink-0 text-[var(--status-danger)]" />
+                    <div className="min-w-0 flex-1">
+                      <p className="font-medium text-[var(--status-danger)]">{t(stop.title)}</p>
+                      <p className="break-words text-foreground/85">{t(stop.body)}</p>
+                    </div>
+                    <Button type="button" variant="secondary" size="xs" className="shrink-0" onClick={() => retry({ context: contextNow() })}>
+                      <RotateCcw size={12} aria-hidden="true" />{t('Try again')}
+                    </Button>
                   </div>
                 )}
               </div>

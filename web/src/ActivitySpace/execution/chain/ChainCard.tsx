@@ -143,11 +143,11 @@ export function ChainCard({ element, object, detail, busy = false, reason = null
   /** Open another Element (a blocker line names it). */
   onOpenElement?: (elementId: string) => void;
   onHandOver?: () => void;
-  /** The card's execute rail press: the host opens its one
-   *  ExecutePlanDialog for the Element (card hover-execute, PR1). */
+  /** The card's Run button: the host opens its one ExecutePlanDialog for
+   *  the Element. */
   onExecute?: (element: ElementWithDetails) => void;
   /** The Object chip's execute segment press: the host opens its one
-   *  ExecutePlanDialog for the Object (card hover-execute, PR2). */
+   *  ExecutePlanDialog for the Object. */
   onExecuteObject?: (objectId: string) => void;
 }) {
   return (

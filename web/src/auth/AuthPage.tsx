@@ -6,8 +6,9 @@ import { InlineField, InlineInput } from '@/Function/shared/InlineField';
 import { useId, useState } from 'react';
 import { supabase } from '@/lib/supabase';
 import { useAuthContext } from '@/providers/AuthProvider';
-import { LanguageSelect } from '@/Function/i18n/LanguageSelect';
 import { useI18n } from '@/Function/i18n/I18nProvider';
+import { Check, Eye, EyeOff } from '@/ui/icons';
+import { AuthShell } from './AuthShell';
 
 export function AuthPage() {
   const { t } = useI18n();
@@ -18,9 +19,10 @@ export function AuthPage() {
   const [displayName, setDisplayName] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [passwordShown, setPasswordShown] = useState(false);
   const [signUpSuccess, setSignUpSuccess] = useState(false);
   const [resetSent, setResetSent] = useState(false);
-  const ids = { name: useId(), email: useId(), password: useId(), error: useId() };
+  const ids = { name: useId(), email: useId(), password: useId(), hint: useId(), error: useId() };
 
   // Supabase's English sentences, for the failures a person can act on.
   const readableAuthError = (message: string): string => {
@@ -59,135 +61,92 @@ export function AuthPage() {
 
   if (signUpSuccess) {
     return (
-      <main className="relative min-h-screen flex items-center justify-center bg-[var(--content-bg)]">
-        <div className="absolute right-4 top-4"><LanguageSelect /></div>
-        <div className="w-full max-w-sm">
-          {/* A message, not a form: no card around it. The mark is the app's
-              one accent — matte blue with a white check. */}
-          <div className="p-8 text-center">
-            <div className="w-12 h-12 mx-auto mb-4 rounded-full bg-[var(--accent-default)] flex items-center justify-center">
-              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="var(--primary-foreground)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                <polyline points="20 6 9 17 4 12"/>
-              </svg>
-            </div>
-            <h2 className="text-[18px] leading-7 font-semibold text-foreground mb-2">{t('Check your email')}</h2>
-            <p className="text-[13px] leading-5 text-muted-foreground mb-6">
-              {t('We sent a confirmation link to {email}', { email })}
-            </p>
-            <button
-              onClick={() => { setSignUpSuccess(false); setMode('signin'); }}
-              className="text-[13px] leading-5 text-muted-foreground hover:text-foreground transition-colors"
-            >
-              {t('Back to sign in')}
-            </button>
-          </div>
+      <AuthShell>
+        <div className="mb-5 grid size-11 place-items-center rounded-full bg-[var(--accent-default)] text-[var(--primary-foreground)]">
+          <Check size={22} strokeWidth={2.5} aria-hidden="true" />
         </div>
-      </main>
+        <h1 className="mb-2 text-[24px] font-semibold leading-8 text-foreground">{t('Check your email')}</h1>
+        <p className="mb-6 text-[13px] leading-5 text-muted-foreground">
+          {t('We sent a confirmation link to {email}', { email })}
+        </p>
+        <Button variant="secondary" size="lg" className="w-full" onClick={() => { setSignUpSuccess(false); setMode('signin'); }}>
+          {t('Back to sign in')}
+        </Button>
+      </AuthShell>
     );
   }
 
+  const signin = mode === 'signin';
+  const shownLabel = t(passwordShown ? 'Hide password' : 'Show password');
   return (
-    <main className="relative min-h-screen flex items-center justify-center bg-[var(--content-bg)]">
-      <div className="absolute right-4 top-4"><LanguageSelect /></div>
-      <div className="w-full max-w-sm">
-        {/* Card */}
-        <div className="bg-card rounded-lg border border-border/40 shadow-[var(--shadow-island)] p-8">
-          <h1 className="text-[18px] leading-7 font-semibold text-foreground mb-1">
-            {t(mode === 'signin' ? 'Welcome back' : 'Create an account')}
-          </h1>
-          <p className="text-[13px] leading-5 text-muted-foreground mb-6">
-            {t(mode === 'signin' ? 'Sign in to your Activity Space' : 'Get started with Clayware')}
-          </p>
+    <AuthShell>
+      <h1 className="text-[24px] font-semibold leading-8 text-foreground">
+        {t(signin ? 'Sign in to Clayware' : 'Create an account')}
+      </h1>
+      <p className="mb-7 mt-1 text-[13px] leading-5 text-muted-foreground">
+        {t(signin ? "Don't have an account? " : 'Already have an account? ')}
+        <button type="button"
+          onClick={() => { setMode(signin ? 'signup' : 'signin'); setError(null); setResetSent(false); }}
+          className="font-medium text-foreground underline decoration-[var(--border-strong)] underline-offset-4 transition-colors hover:decoration-current">
+          {t(signin ? 'Sign up' : 'Sign in')}
+        </button>
+      </p>
 
-          <form onSubmit={handleSubmit} className="space-y-3.5">
-            {mode === 'signup' && (
-              <InlineField label={t('Name')} htmlFor={ids.name}>
-                <InlineInput
-                  id={ids.name}
-                  autoComplete="name"
-                  type="text"
-                  value={displayName}
-                  onChange={(e) => setDisplayName(e.target.value)}
-                  placeholder={t('Your name')}
-                  className="h-9"
-                />
-              </InlineField>
+      <form onSubmit={handleSubmit} className="space-y-4">
+        {!signin && (
+          <InlineField label={t('Name')} htmlFor={ids.name}>
+            <InlineInput id={ids.name} autoComplete="name" type="text" value={displayName}
+              onChange={(e) => setDisplayName(e.target.value)} className="h-10 px-3" />
+          </InlineField>
+        )}
+
+        <InlineField label={t('Email')} htmlFor={ids.email}>
+          <InlineInput id={ids.email} autoComplete="email" type="email" value={email} required
+            aria-describedby={error ? ids.error : undefined} aria-invalid={error ? true : undefined}
+            onChange={(e) => setEmail(e.target.value)} className="h-10 px-3" />
+        </InlineField>
+
+        <div className="space-y-1.5">
+          <div className="flex items-baseline justify-between gap-3">
+            <label htmlFor={ids.password} className="block text-[12px] font-medium text-[var(--text-tertiary)]">{t('Password')}</label>
+            {signin && (
+              <button type="button" onClick={() => void sendReset()} className="text-[12px] text-muted-foreground transition-colors hover:text-foreground hover:underline">
+                {t('Forgot password?')}
+              </button>
             )}
-
-            <InlineField label={t('Email')} htmlFor={ids.email}>
-              <InlineInput
-                id={ids.email}
-                autoComplete="email"
-                aria-describedby={error ? ids.error : undefined}
-                type="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="you@example.com"
-                required
-                className="h-9"
-              />
-            </InlineField>
-
-            <div className="space-y-1">
-              <div className="flex items-baseline justify-between">
-                <label htmlFor={ids.password} className="block text-[12px] font-medium text-foreground">{t('Password')}</label>
-                {mode === 'signin' && (
-                  <button type="button" onClick={() => void sendReset()} className="text-[12px] text-muted-foreground hover:text-foreground hover:underline">
-                    {t('Forgot password?')}
-                  </button>
-                )}
-              </div>
-              <InlineInput
-                id={ids.password}
-                autoComplete={mode === 'signin' ? 'current-password' : 'new-password'}
-                aria-describedby={error ? ids.error : undefined}
-                type="password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder={mode === 'signup' ? t('At least 6 characters') : undefined}
-                required
-                minLength={mode === 'signup' ? 6 : undefined}
-                className="h-9"
-              />
-            </div>
-
-            {resetSent && !error && (
-              <p role="status" className="text-[13px] leading-5 text-muted-foreground">{t('Reset email sent. Check your inbox.')}</p>
-            )}
-            {error && (
-              <div id={ids.error} role="alert" className="rounded-md border border-[var(--status-danger)]/35 bg-[var(--status-danger-subtle)] px-3 py-2">
-                <p className="text-[13px] text-[var(--status-danger)]">{error}</p>
-              </div>
-            )}
-
-            <Button variant="primary" size="lg" className="w-full"
-              type="submit"
-              disabled={loading}
-            >
-              {loading ? (
-                <span className="flex items-center justify-center gap-2">
-                  <div className="w-4 h-4 border-2 border-background/30 border-t-background rounded-full animate-spin" />
-                  {t(mode === 'signin' ? 'Signing in...' : 'Creating account...')}
-                </span>
-              ) : (
-                t(mode === 'signin' ? 'Sign in' : 'Create account')
-              )}
-            </Button>
-          </form>
-
-          <div className="mt-6 text-center">
-            <span className="text-[13px] leading-5 text-muted-foreground">
-              {t(mode === 'signin' ? "Don't have an account? " : 'Already have an account? ')}
-            </span>
-            <button
-              onClick={() => { setMode(mode === 'signin' ? 'signup' : 'signin'); setError(null); }}
-              className="text-[13px] leading-5 font-medium text-foreground hover:underline"
-            >
-              {t(mode === 'signin' ? 'Sign up' : 'Sign in')}
+          </div>
+          <div className="relative">
+            <InlineInput id={ids.password} autoComplete={signin ? 'current-password' : 'new-password'}
+              type={passwordShown ? 'text' : 'password'} value={password} required minLength={signin ? undefined : 6}
+              aria-describedby={[signin ? null : ids.hint, error ? ids.error : null].filter(Boolean).join(' ') || undefined} aria-invalid={error ? true : undefined}
+              onChange={(e) => setPassword(e.target.value)} className="h-10 pl-3 pr-10" />
+            <button type="button" aria-label={shownLabel} title={shownLabel} aria-pressed={passwordShown}
+              onClick={() => setPasswordShown(!passwordShown)}
+              className="absolute right-1 top-1 grid size-8 place-items-center rounded-md text-muted-foreground transition-colors hover:text-foreground">
+              {passwordShown ? <EyeOff size={16} /> : <Eye size={16} />}
             </button>
           </div>
+          {!signin && <p id={ids.hint} className="text-[12px] leading-4 text-muted-foreground">{t('At least 6 characters')}</p>}
         </div>
-      </div>
-    </main>
+
+        {resetSent && !error && (
+          <p role="status" className="text-[13px] leading-5 text-muted-foreground">{t('Reset email sent. Check your inbox.')}</p>
+        )}
+        {error && (
+          <div id={ids.error} role="alert" className="rounded-md border border-[var(--status-danger)]/35 bg-[var(--status-danger-subtle)] px-3 py-2">
+            <p className="text-[13px] text-[var(--status-danger)]">{error}</p>
+          </div>
+        )}
+
+        <Button variant="primary" size="lg" className="h-10 w-full" type="submit" disabled={loading}>
+          {loading ? (
+            <span className="flex items-center justify-center gap-2">
+              <span aria-hidden="true" className="size-4 animate-spin rounded-full border-2 border-[var(--primary-foreground)]/30 border-t-[var(--primary-foreground)]" />
+              {t(signin ? 'Signing in...' : 'Creating account...')}
+            </span>
+          ) : t(signin ? 'Sign in' : 'Create account')}
+        </Button>
+      </form>
+    </AuthShell>
   );
 }

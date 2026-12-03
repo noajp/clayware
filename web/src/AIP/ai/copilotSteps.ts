@@ -1,3 +1,4 @@
+import { isStopStep } from './runStop';
 import type { CopilotConnectionProposal, CopilotCredentialAsk, CreatedEntity, ToolEvent } from './useClaywareCopilot';
 
 // A Copilot turn in progress, read from its run's steps — the live
@@ -126,7 +127,7 @@ export function liveTurnFromSteps(steps: readonly CopilotStepRow[]): { content: 
       if (text) segments.push(text);
     } else if (step.type === 'draft') {
       draft = step.detail ?? '';
-    } else if (TOOL_STEP_TYPES.has(step.type)) {
+    } else if (TOOL_STEP_TYPES.has(step.type) && !isStopStep(step)) {
       let input: Record<string, unknown> | undefined;
       let rows: number | undefined;
       let error: string | undefined;
