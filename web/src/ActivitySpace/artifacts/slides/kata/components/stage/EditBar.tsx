@@ -1,27 +1,20 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import clsx from "clsx";
 import {
   AlignCenter,
   AlignLeft,
   AlignRight,
-  ArrowRight,
   Bold,
-  BringToFront,
-  Circle,
-  Copy,
-  ImagePlus,
   Italic,
   Minus,
   MoreHorizontal,
   Plus,
   RotateCcw,
-  SendToBack,
   Slash,
   Square,
-  Trash2,
   Type,
   Underline,
 } from '@/ui/icons';
@@ -45,6 +38,9 @@ import {
 } from "@/ActivitySpace/artifacts/slides/kata/model/objects";
 import type { ColorRef, FontRef, LookTokens, ObjectKind, SlideObject, TextStyle } from "@/ActivitySpace/artifacts/slides/kata/model/types";
 import { tx } from "@/ActivitySpace/artifacts/slides/kata/i18n";
+import { MENU_ROW, MENU_SEPARATOR, POPUP_SURFACE } from '@/ui/menu-styles';
+import { MenuIcon, type MenuIconName } from '@/ui/icons/MenuIcon';
+import { MenuCheck } from '@/ui/dropdown-menu';
 
 // 書式のボタンは押しても文字から焦点を外さない（選んだ文字のまま書式を変えられるように）
 const keep = (e: React.MouseEvent) => {
@@ -104,13 +100,13 @@ function Popover({ label, button, children }: { label: string; button: ReactNode
           // ツールバーは横にはみ出す分を隠すので、開いた中身は body に出して画面の中に収める
           if (r) setPos({ top: r.bottom + 6, left: Math.max(12, Math.min(r.left, window.innerWidth - 300)) });
         }}
-        className={clsx("flex h-7 shrink-0 items-center gap-1 rounded-md px-1.5 text-[12px] text-k-ink-2 hover:bg-k-hover hover:text-k-ink", pos && "bg-k-hover text-k-ink")}
+        className={clsx("flex h-7 shrink-0 items-center gap-1 rounded-full px-2 text-[12px] text-k-ink-2 hover:bg-k-hover hover:text-k-ink", pos && "bg-k-hover text-k-ink")}
       >
         {button}
       </button>
       {pos
         ? createPortal(
-            <div ref={popRef} data-formatbar="true" onMouseDown={keep} style={{ top: pos.top, left: pos.left }} className="anim-in fixed z-[85] min-w-[180px] rounded-lg border border-k-line bg-k-panel p-2 shadow-[var(--shadow-pop)]">
+            <div ref={popRef} data-formatbar="true" onMouseDown={keep} style={{ top: pos.top, left: pos.left, zIndex: 85 }} className={`${POPUP_SURFACE} fixed min-w-[180px] p-1`}>
               {children(close)}
             </div>,
             document.body,
@@ -145,7 +141,7 @@ function ColorPicker({ label, value, tokens, onPick, allowNone = true, icon }: {
     >
       {(close) => (
         <div className="flex flex-col gap-1">
-          <div className="px-1 pb-1 font-mono text-[10px] tracking-[0.08em] text-k-ink-3">{label.toUpperCase()}</div>
+          <div className="px-1 pb-1 text-[11px] font-medium text-k-ink-3">{label}</div>
           <div className="grid grid-cols-3 gap-1">
             {refs.map((c) => (
               <button
@@ -195,10 +191,11 @@ function FontPicker({ value, onPick }: { value: FontRef | undefined; onPick: (f:
                 onPick(f);
                 close();
               }}
-              className={clsx("rounded-md px-2 py-1.5 text-left text-[13px] hover:bg-k-hover", value === f && "bg-k-chosen")}
+              className={MENU_ROW}
               style={{ fontFamily: f === "serif" ? "var(--font-noto-serif), serif" : f === "mono" ? "var(--font-plex-mono), monospace" : f === "sans" ? "var(--font-inter), sans-serif" : undefined }}
             >
-              {f ? fontLabel(f) : tx("型のまま", "Layout default")}
+              <span className="flex-1">{f ? fontLabel(f) : tx("型のまま", "Layout default")}</span>
+              {value === f && <MenuCheck />}
             </button>
           ))}
         </div>
@@ -258,7 +255,7 @@ function TextControls({ style, size, tokens, onPatch }: { style: TextStyle; size
           </div>
         )}
       </Popover>
-      <ColorPicker label={tx("文字の色", "Text color")} value={style.color} tokens={tokens} allowNone={false} icon={<Type size={13} />} onPick={(c) => onPatch({ color: c })} />
+      <ColorPicker label={tx("文字の色", "Text color")} value={style.color} tokens={tokens} allowNone={false} icon={<Type size={14} />} onPick={(c) => onPatch({ color: c })} />
     </>
   );
 }
@@ -279,7 +276,7 @@ export function TextFormatBar() {
       <TextControls style={style} size={size} tokens={view.tokens} onPatch={patch} />
       <Sep />
       <Btn label={tx("書式を戻す", "Reset format")} disabled={!slide.styles?.[focus.key]} onClick={() => editDeck((d) => updateSlide(d, slide.id, (s) => setTextStyle(s, focus.key, null)))}>
-        <RotateCcw size={13} />
+        <RotateCcw size={14} />
       </Btn>
     </div>
   );
@@ -300,8 +297,8 @@ export function ObjectFormatBar() {
   const hasText = o.kind === "text" || o.kind === "rect" || o.kind === "ellipse";
   return (
     <div data-formatbar="true" role="toolbar" aria-label={tx("図形の書式", "Shape format")} className="anim-in flex items-center gap-0.5">
-      {!line && o.kind !== "image" ? <ColorPicker label={tx("塗り", "Fill")} value={o.fill} tokens={tokens} icon={<Square size={13} />} onPick={(c) => set((x) => ({ ...x, fill: c }))} /> : null}
-      <ColorPicker label={tx("線の色", "Line color")} value={o.stroke} tokens={tokens} allowNone={!line} icon={<Slash size={13} />} onPick={(c) => set((x) => ({ ...x, stroke: c, strokeWidth: x.strokeWidth || 2 }))} />
+      {!line && o.kind !== "image" ? <ColorPicker label={tx("塗り", "Fill")} value={o.fill} tokens={tokens} icon={<Square size={14} />} onPick={(c) => set((x) => ({ ...x, fill: c }))} /> : null}
+      <ColorPicker label={tx("線の色", "Line color")} value={o.stroke} tokens={tokens} allowNone={!line} icon={<Slash size={14} />} onPick={(c) => set((x) => ({ ...x, stroke: c, strokeWidth: x.strokeWidth || 2 }))} />
       {o.stroke !== "none" ? (
         <>
       <div className="flex h-7 items-center rounded-md border border-k-line-strong bg-k-panel" title={tx("線の太さ", "Line width")}>
@@ -344,16 +341,16 @@ export function ObjectFormatBar() {
         </>
       ) : null}
       <Sep />
-      <Popover label={tx("その他", "More")} button={<MoreHorizontal size={15} />}>
+      <Popover label={tx("その他", "More")} button={<MoreHorizontal size={16} />}>
         {(close) => (
           <div className="flex min-w-[200px] flex-col">
-            {[
-              { label: tx("一番手前へ", "Bring to front"), icon: <BringToFront size={14} />, run: () => editDeck((d) => updateSlide(d, slide.id, (s) => reorderObject(s, o.id, "front"))) },
-              { label: tx("文字の後ろへ", "Send behind text"), icon: <SendToBack size={14} />, run: () => editDeck((d) => updateSlide(d, slide.id, (s) => reorderObject(s, o.id, "back"))) },
+            {([
+              { label: tx("一番手前へ", "Bring to front"), icon: "front", run: () => editDeck((d) => updateSlide(d, slide.id, (s) => reorderObject(s, o.id, "front"))) },
+              { label: tx("文字の後ろへ", "Send behind text"), icon: "back", run: () => editDeck((d) => updateSlide(d, slide.id, (s) => reorderObject(s, o.id, "back"))) },
               {
                 label: tx("複製", "Duplicate"),
                 kbd: "⌘D",
-                icon: <Copy size={14} />,
+                icon: "duplicate",
                 run: () => {
                   let nid: string | null = null;
                   editDeck((d) =>
@@ -369,29 +366,30 @@ export function ObjectFormatBar() {
               {
                 label: tx("消す", "Delete"),
                 kbd: "Del",
-                icon: <Trash2 size={14} />,
+                icon: "delete",
                 run: () => {
                   editDeck((d) => updateSlide(d, slide.id, (s) => removeObject(s, o.id)));
                   select(null);
                 },
+                separator: true,
               },
-            ].map((it) => (
+            ] as { label: string; icon: MenuIconName; run: () => void; kbd?: string; separator?: boolean }[]).map((it) => (
+              <Fragment key={it.label}>
+              {it.separator ? <div className={MENU_SEPARATOR} /> : null}
               <button
-                key={it.label}
                 type="button"
                 onMouseDown={keep}
                 onClick={() => {
                   it.run();
                   close();
                 }}
-                className="flex items-center justify-between gap-3 rounded-md px-2 py-1.5 text-left text-[13px] text-k-ink-2 hover:bg-k-hover hover:text-k-ink"
+                className={MENU_ROW}
               >
-                <span className="flex items-center gap-2.5">
-                  {it.icon}
-                  {it.label}
-                </span>
-                {it.kbd ? <kbd className="font-mono text-[10px] text-k-ink-3">{it.kbd}</kbd> : null}
+                <MenuIcon name={it.icon} />
+                <span className="flex-1">{it.label}</span>
+                {it.kbd ? <kbd className="font-mono text-[11px] text-k-ink-3">{it.kbd}</kbd> : null}
               </button>
+              </Fragment>
             ))}
           </div>
         )}
@@ -424,12 +422,12 @@ export function InsertMenu({ onNewPage }: { onNewPage: () => void }) {
     if (kind === "text") st.setEditing(o.id);
     else st.select(o.id);
   };
-  const items: { kind: ObjectKind; label: string; icon: ReactNode }[] = [
-    { kind: "text", label: tx("文字", "Text"), icon: <Type size={14} /> },
-    { kind: "rect", label: tx("四角", "Rectangle"), icon: <Square size={14} /> },
-    { kind: "ellipse", label: tx("丸", "Ellipse"), icon: <Circle size={14} /> },
-    { kind: "line", label: tx("線", "Line"), icon: <Minus size={14} /> },
-    { kind: "arrow", label: tx("矢印", "Arrow"), icon: <ArrowRight size={14} /> },
+  const items: { kind: ObjectKind; label: string; icon: MenuIconName }[] = [
+    { kind: "text", label: tx("文字", "Text"), icon: "text" },
+    { kind: "rect", label: tx("四角", "Rectangle"), icon: "rect" },
+    { kind: "ellipse", label: tx("丸", "Ellipse"), icon: "ellipse" },
+    { kind: "line", label: tx("線", "Line"), icon: "line" },
+    { kind: "arrow", label: tx("矢印", "Arrow"), icon: "right" },
   ];
   return (
     <>
@@ -444,9 +442,9 @@ export function InsertMenu({ onNewPage }: { onNewPage: () => void }) {
                   put(it.kind);
                   close();
                 }}
-                className="flex items-center gap-2.5 rounded-md px-2 py-1.5 text-left text-[13px] text-k-ink-2 hover:bg-k-hover hover:text-k-ink"
+                className={MENU_ROW}
               >
-                {it.icon}
+                <MenuIcon name={it.icon} />
                 {it.label}
               </button>
             ))}
@@ -456,25 +454,23 @@ export function InsertMenu({ onNewPage }: { onNewPage: () => void }) {
                 fileRef.current?.click();
                 close();
               }}
-              className="flex items-center gap-2.5 rounded-md px-2 py-1.5 text-left text-[13px] text-k-ink-2 hover:bg-k-hover hover:text-k-ink"
+              className={MENU_ROW}
             >
-              <ImagePlus size={14} />
+              <MenuIcon name="image" />
               {tx("画像…", "Image…")}
             </button>
-            <div className="my-1 h-px bg-k-line" />
+            <div className={MENU_SEPARATOR} />
             <button
               type="button"
               onClick={() => {
                 onNewPage();
                 close();
               }}
-              className="flex items-center justify-between gap-2.5 rounded-md px-2 py-1.5 text-left text-[13px] text-k-ink-2 hover:bg-k-hover hover:text-k-ink"
+              className={MENU_ROW}
             >
-              <span className="flex items-center gap-2.5">
-                <Plus size={14} />
-                {tx("新しいページ", "New page")}
-              </span>
-              <kbd className="font-mono text-[10px] text-k-ink-3">N</kbd>
+              <MenuIcon name="add" />
+              <span className="flex-1">{tx("新しいページ", "New page")}</span>
+              <kbd className="font-mono text-[11px] text-k-ink-3">N</kbd>
             </button>
           </div>
         )}

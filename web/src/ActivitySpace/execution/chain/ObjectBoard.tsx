@@ -172,7 +172,7 @@ function ObjectCard({ object: o, lead, workers, from, total, done, onOpen }: {
               <CardMeta icon={<Calendar size={12} />}>{due ? formatElementDate(due) : t('Date')}</CardMeta>
             </button>
           </PopoverTrigger>
-          <PopoverContent className="w-auto rounded-lg p-0" align="start" onClick={stop}>
+          <PopoverContent className="w-auto rounded-[10px] p-0" align="start" onClick={stop}>
             <CalendarPicker mode="single" selected={due ?? undefined} autoFocus weekStartsOn={weekStartsOn}
               onSelect={(d) => { void save({ due_date: d ? toDateOnlyString(d) : null }); setDateOpen(false); }} />
           </PopoverContent>

@@ -9,6 +9,11 @@ import { Plus, Trash2, X } from '@/ui/icons';
 import { useKata } from "@/ActivitySpace/artifacts/slides/kata/store/useKata";
 import { applyTerms } from "@/ActivitySpace/artifacts/slides/kata/model/skill";
 import { tx } from "@/ActivitySpace/artifacts/slides/kata/i18n";
+import { MORE_BUTTON } from '@/Function/shared/ActionMenus';
+import { Button } from '@/ui/button';
+import { Input } from '@/ui/input';
+import { Checkbox } from '@/ui/checkbox';
+import { Textarea } from '@/ui/textarea';
 
 /** マイ・スキル：用語の統一・使わない言葉・タイトルの字数を自分で決める */
 export function SkillsDialog({ onClose: close }: { onClose: () => void }) {
@@ -42,10 +47,10 @@ export function SkillsDialog({ onClose: close }: { onClose: () => void }) {
   }, [close]);
 
   return createPortal(
-    <div className="fixed inset-0 z-[90] flex items-center justify-center bg-black/25 p-6" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div ref={trapRef} tabIndex={-1} role="dialog" aria-modal="true" aria-label={tx("マイ・スキル", "My skills")} className="anim-in flex h-[560px] w-[820px] overflow-hidden rounded-lg bg-k-panel shadow-[var(--shadow-pop)]">
+    <div className="fixed inset-0 z-[90] flex items-center justify-center bg-black/45 p-6" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+      <div ref={trapRef} tabIndex={-1} role="dialog" aria-modal="true" aria-label={tx("マイ・スキル", "My skills")} className="anim-in flex h-[560px] w-[820px] overflow-hidden gloss-overlay rounded-[10px] border bg-k-panel">
         <aside className="flex w-[230px] shrink-0 flex-col gap-1 border-r border-k-line bg-k-panel-2 p-3">
-          <div className="px-2 pb-2 pt-1 font-mono text-[10px] tracking-[0.1em] text-k-ink-3">MY SKILLS</div>
+          <div className="px-2 pb-2 pt-1 text-[11px] font-medium text-k-ink-3">{tx("マイ・スキル", "My skills")}</div>
           {skills.map((k) => (
             <button
               key={k.id}
@@ -64,20 +69,16 @@ export function SkillsDialog({ onClose: close }: { onClose: () => void }) {
               </span>
             </button>
           ))}
-          <button
-            type="button"
-            onClick={() => setSel(addSkill())}
-            className="mt-1 flex h-9 items-center justify-center gap-1.5 rounded-lg border border-dashed border-k-line-strong text-[12px] text-k-ink-2 hover:border-k-ink-3 hover:text-k-ink"
-          >
-            <Plus size={13} /> {tx("新しいスキル", "New skill")}
-          </button>
+          <Button variant="ghost" align="start" className="mt-1" onClick={() => setSel(addSkill())}>
+            <Plus size={14} />{tx("新しいスキル", "New skill")}
+          </Button>
           <p className="mt-auto px-2 text-[11px] leading-relaxed text-k-ink-3">{tx("決めた規則は、赤入れとチャットでの組み立ての両方に効きます。", "Your rules apply to both reviews and chat-built slides.")}</p>
         </aside>
 
         <div className="flex min-w-0 flex-1 flex-col">
           <div className="flex h-12 items-center justify-between border-b border-k-line px-5">
             <span className="text-[13px] font-semibold">{tx("マイ・スキル", "My skills")}</span>
-            <button type="button" aria-label={tx("閉じる", "Close")} onClick={onClose} className="rounded-md p-1 text-k-ink-3 hover:bg-k-hover hover:text-k-ink">
+            <button type="button" aria-label={tx("閉じる", "Close")} onClick={onClose} className={MORE_BUTTON}>
               <X size={16} />
             </button>
           </div>
@@ -86,60 +87,58 @@ export function SkillsDialog({ onClose: close }: { onClose: () => void }) {
               <div className="flex items-end gap-3">
                 <label className="flex flex-1 flex-col gap-1.5">
                   <span className="text-[12px] font-semibold">{tx("名前", "Name")}</span>
-                  <input defaultValue={skill.name} onBlur={(e) => updateSkill(skill.id, { name: e.target.value.trim() || skill.name })} className="h-9 rounded-lg border border-k-line-strong px-3 text-[13px]" />
+                  <Input defaultValue={skill.name} onBlur={(e) => updateSkill(skill.id, { name: e.target.value.trim() || skill.name })} />
                 </label>
-                <label className="flex h-9 items-center gap-2 text-[12px]">
-                  <input type="checkbox" checked={skill.enabled} onChange={(e) => updateSkill(skill.id, { enabled: e.target.checked })} className="h-4 w-4 accent-k-ink" />
+                <label className="flex h-8 items-center gap-2 text-[12px]">
+                  <Checkbox checked={skill.enabled} onChange={(e) => updateSkill(skill.id, { enabled: e.target.checked })} />
                   {tx("使う", "Enabled")}
                 </label>
               </div>
 
               <section className="flex flex-col gap-2">
                 <div className="flex items-baseline justify-between">
-                  <h4 className="text-[12px] font-semibold">{tx("用語をそろえる", "Consistent terms")}</h4>
+                  <h4 className="text-[13px] font-semibold">{tx("用語をそろえる", "Consistent terms")}</h4>
                   <span className="text-[11px] text-k-ink-3">{tx("左の言葉を見つけたら、右に直すよう指摘します", "Flags the left term and suggests the right one")}</span>
                 </div>
                 {skill.terms.map((t, i) => (
                   <div key={`${skill.id}-${i}-${t.from}-${t.to}`} className="grid grid-cols-[minmax(0,1fr)_20px_minmax(0,1fr)_28px] items-center gap-2">
-                    <input
+                    <Input
                       aria-label={tx("使わない書き方", "Term to avoid")}
                       defaultValue={t.from}
                       placeholder={tx("例：法人向け", "e.g. B2B")}
                       onBlur={(e) => updateSkill(skill.id, { terms: skill.terms.map((x, j) => (j === i ? { ...x, from: e.target.value.trim() } : x)) })}
-                      className="h-8 rounded-md border border-k-line-strong px-2 text-[13px]"
                     />
                     <span className="text-center text-k-ink-3">→</span>
-                    <input
+                    <Input
                       aria-label={tx("そろえる書き方", "Preferred term")}
                       defaultValue={t.to}
                       placeholder={tx("例：企業向け", "e.g. for businesses")}
                       onBlur={(e) => updateSkill(skill.id, { terms: skill.terms.map((x, j) => (j === i ? { ...x, to: e.target.value.trim() } : x)) })}
-                      className="h-8 rounded-md border border-k-line-strong px-2 text-[13px] font-medium"
                     />
-                    <button type="button" aria-label={tx("この用語を外す", "Remove term")} onClick={() => updateSkill(skill.id, { terms: skill.terms.filter((_, j) => j !== i) })} className="flex h-7 w-7 items-center justify-center rounded-md text-k-ink-3 hover:bg-k-hover hover:text-k-danger">
-                      <Trash2 size={13} />
+                    <button type="button" aria-label={tx("この用語を外す", "Remove term")} onClick={() => updateSkill(skill.id, { terms: skill.terms.filter((_, j) => j !== i) })} className="flex h-7 w-7 items-center justify-center rounded-md text-k-ink-3 hover:bg-k-hover hover:text-k-ink">
+                      <Trash2 size={14} />
                     </button>
                   </div>
                 ))}
-                <button type="button" onClick={() => updateSkill(skill.id, { terms: [...skill.terms, { from: "", to: "" }] })} className="flex h-8 w-fit items-center gap-1.5 rounded-md px-2 text-[12px] text-k-ink-2 hover:bg-k-hover hover:text-k-ink">
-                  <Plus size={13} /> {tx("用語を足す", "Add term")}
-                </button>
+                <Button variant="ghost" className="w-fit" onClick={() => updateSkill(skill.id, { terms: [...skill.terms, { from: "", to: "" }] })}>
+                  <Plus size={14} />{tx("用語を足す", "Add term")}
+                </Button>
               </section>
 
               <section className="flex flex-col gap-2">
-                <h4 className="text-[12px] font-semibold">{tx("使わない言葉", "Banned words")}</h4>
-                <textarea
+                <h4 className="text-[13px] font-semibold">{tx("使わない言葉", "Banned words")}</h4>
+                <Textarea
                   defaultValue={skill.banned.join("、")}
                   placeholder={tx("読点か改行で区切る（例：御社、させていただく）", "Separate with commas or new lines (e.g. synergy, leverage)")}
                   rows={2}
                   onBlur={(e) => updateSkill(skill.id, { banned: e.target.value.split(/[、,\n]/).map((x) => x.trim()).filter(Boolean) })}
-                  className="resize-none rounded-lg border border-k-line-strong px-3 py-2 text-[13px] leading-relaxed"
+                  className="resize-none"
                 />
               </section>
 
               <section className="flex items-center justify-between gap-3">
-                <h4 className="text-[12px] font-semibold">{tx("タイトルの上限字数", "Max title length")}</h4>
-                <input
+                <h4 className="text-[13px] font-semibold">{tx("タイトルの上限字数", "Max title length")}</h4>
+                <Input
                   key={`max-${skill.id}-${skill.maxTitle ?? "none"}`}
                   type="number"
                   min={10}
@@ -148,18 +147,19 @@ export function SkillsDialog({ onClose: close }: { onClose: () => void }) {
                   placeholder="60"
                   aria-label={tx("タイトルの上限字数", "Max title length")}
                   onBlur={(e) => updateSkill(skill.id, { maxTitle: e.target.value ? Math.max(10, Number(e.target.value)) : null })}
-                  className="h-8 w-24 rounded-md border border-k-line-strong px-2 text-right text-[13px]"
+                  className="w-24 text-right"
                 />
               </section>
 
               <div className="mt-auto flex items-center justify-between gap-3 border-t border-k-line pt-4">
-                <button type="button" onClick={() => deleteSkill(skill.id)} className="flex items-center gap-1.5 text-[12px] text-k-ink-3 hover:text-k-danger">
-                  <Trash2 size={13} /> {tx("このスキルを削除", "Delete skill")}
-                </button>
+                <Button variant="ghost" onClick={() => deleteSkill(skill.id)}>
+                  <Trash2 size={14} />{tx("このスキルを削除", "Delete skill")}
+                </Button>
                 <span className="flex items-center gap-3">
                   {note ? <span className="text-[12px] text-k-ink-2">{note}</span> : null}
-                  <button
-                    type="button"
+                  <Button
+                    variant="primary"
+                    size="md"
                     disabled={!hasFile}
                     onClick={() => {
                       let n = 0;
@@ -170,10 +170,9 @@ export function SkillsDialog({ onClose: close }: { onClose: () => void }) {
                       });
                       setNote(n ? (n === 1 ? tx("{n} か所そろえました（⌘Z で戻せます）", "Fixed {n} place (⌘Z to undo)", { n }) : tx("{n} か所そろえました（⌘Z で戻せます）", "Fixed {n} places (⌘Z to undo)", { n })) : tx("直すところはありません", "Nothing to fix"));
                     }}
-                    className="h-9 rounded-lg bg-k-primary px-4 text-[12px] font-medium text-k-on-primary disabled:opacity-30"
                   >
                     {tx("開いている資料の用語をそろえる", "Apply terms to open deck")}
-                  </button>
+                  </Button>
                 </span>
               </div>
             </div>

@@ -101,8 +101,8 @@ function PaletteBody({ onClose }: { onClose: () => void }) {
 
   let lastGroup = "";
   return createPortal(
-    <div className="fixed inset-0 z-[95] flex items-start justify-center bg-black/25 pt-[14vh]" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div ref={trapRef} tabIndex={-1} role="dialog" aria-modal="true" aria-label={tx("コマンド", "Commands")} className="anim-in w-[560px] overflow-hidden rounded-lg border border-k-line bg-k-panel shadow-[var(--shadow-pop)]">
+    <div className="fixed inset-0 z-[95] flex items-start justify-center bg-black/45 pt-[14vh]" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+      <div ref={trapRef} tabIndex={-1} role="dialog" aria-modal="true" aria-label={tx("コマンド", "Commands")} className="anim-in w-[560px] overflow-hidden gloss-overlay rounded-[10px] border bg-k-panel">
         <div className="flex items-center gap-3 border-b border-k-line px-4">
           <Search size={16} className="text-k-ink-3" />
           <input
@@ -130,9 +130,9 @@ function PaletteBody({ onClose }: { onClose: () => void }) {
             }}
             placeholder={tx("やりたいことを入力（例：比較、発表、書き出し）", "Type an action (e.g. compare, present, export)")}
             aria-label={tx("コマンドを探す", "Search commands")}
-            className="h-12 flex-1 bg-transparent text-[14px] placeholder:text-k-ink-3"
+            className="h-12 flex-1 bg-transparent text-[13px] placeholder:text-k-ink-3"
           />
-          <kbd className="rounded border border-k-line px-1.5 py-0.5 font-mono text-[10px] text-k-ink-3">esc</kbd>
+          <kbd className="rounded border border-k-line px-1.5 py-0.5 font-mono text-[11px] text-k-ink-3">esc</kbd>
         </div>
         <div ref={listRef} role="listbox" aria-label={tx("コマンド", "Commands")} className="scroll-thin max-h-[52vh] overflow-y-auto p-1.5">
           {shown.length === 0 ? <div className="px-3 py-8 text-center text-[13px] text-k-ink-3">{tx("見つかりません", "No results")}</div> : null}
@@ -141,7 +141,7 @@ function PaletteBody({ onClose }: { onClose: () => void }) {
             lastGroup = c.group;
             return (
               <div key={c.id}>
-                {head ? <div className="px-3 pb-1 pt-2.5 font-mono text-[10px] tracking-[0.08em] text-k-ink-3">{head}</div> : null}
+                {head ? <div className="px-3 pb-1 pt-2.5 text-[11px] font-medium text-k-ink-3">{head}</div> : null}
                 <button
                   type="button"
                   role="option"

@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import clsx from "clsx";
-import { ChevronDown, Minus, PanelLeftClose, PanelLeftOpen, Plus } from '@/ui/icons';
+import { ChevronRight, Minus, PanelLeftClose, PanelLeftOpen, Plus } from '@/ui/icons';
 import { InsertMenu, ObjectFormatBar, TextFormatBar } from "./EditBar";
 import { useKata } from "@/ActivitySpace/artifacts/slides/kata/store/useKata";
 import { useDeckView } from "@/ActivitySpace/artifacts/slides/kata/components/useDeckView";
@@ -19,6 +19,8 @@ import { updateSlide } from "@/ActivitySpace/artifacts/slides/kata/model/deck";
 import { sectionText } from "@/ActivitySpace/artifacts/slides/kata/model/planner";
 import { FileText } from '@/ui/icons';
 import { tx, roleLabel } from "@/ActivitySpace/artifacts/slides/kata/i18n";
+import { Popover, PopoverContent, PopoverTrigger } from '@/ui/popover';
+import { POPUP_SURFACE } from '@/ui/menu-styles';
 
 function useSize<T extends HTMLElement>() {
   const ref = useRef<T>(null);
@@ -81,7 +83,7 @@ export function Stage() {
         <div className="flex min-w-0 flex-1 items-center gap-2.5 overflow-hidden text-[12px]">
           {!filmstripOpen ? (
             <IconButton label={tx("ページ一覧を開く", "Show pages")} onClick={() => setFilmstrip(true)}>
-              <PanelLeftOpen size={15} />
+              <PanelLeftOpen size={16} />
             </IconButton>
           ) : null}
           <span className="font-mono text-k-ink-3" title={tx("↑ ↓ でページを送る", "↑ ↓ to move between slides")}>
@@ -101,9 +103,9 @@ export function Stage() {
                 }}
                 className="flex items-center gap-1.5 rounded-full border border-k-line-strong px-2.5 py-0.5 hover:border-k-ink-3"
               >
-                <span className="text-[10px] text-k-ink-3">{tx("型", "Layout")}</span>
+                <span className="text-[11px] text-k-ink-3">{tx("型", "Layout")}</span>
                 <span className="font-medium text-k-ink-2">{LAYOUT_BY_ID[slide.layout].name}</span>
-                <ChevronDown size={11} className="text-k-ink-3" />
+                <ChevronRight size={12} className="text-k-ink-3" />
               </button>
               {findings.length ? <FindingsChip findings={findings} /> : null}
               {slide.source && deck.sourceDoc ? (
@@ -132,7 +134,7 @@ export function Stage() {
           </div>
         ) : null}
         {box.w > 0 ? (
-          <div key={slide.id} className="anim-in shrink-0 rounded-[6px] shadow-[var(--shadow-slide)]" style={{ overflow: "hidden" }}>
+          <div key={slide.id} className="anim-in shrink-0 rounded-md shadow-[var(--shadow-slide)]" style={{ overflow: "hidden" }}>
             <SlideScaler width={width}>
               <SlideView
                 slide={slide}
@@ -171,9 +173,9 @@ function Filmstrip({ onClose }: { onClose: () => void }) {
   return (
     <aside aria-label={tx("ページ一覧", "Pages")} className="flex w-[176px] shrink-0 flex-col border-r border-k-line">
       <div className="flex h-9 shrink-0 items-center justify-between pl-4 pr-1.5">
-        <span className="font-mono text-[10px] tracking-[0.08em] text-k-ink-3">PAGES {String(deck.slides.length).padStart(2, "0")}</span>
+        <span className="text-[11px] font-medium text-k-ink-3">{tx("ページ", "Pages")} {deck.slides.length}</span>
         <IconButton label={tx("ページ一覧を閉じる", "Hide pages")} onClick={onClose}>
-          <PanelLeftClose size={15} />
+          <PanelLeftClose size={16} />
         </IconButton>
       </div>
       <div ref={listRef} className="scroll-thin flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto px-3 pb-4 pt-1">
@@ -216,7 +218,7 @@ function Filmstrip({ onClose }: { onClose: () => void }) {
             className={clsx("anim-in group flex shrink-0 items-start gap-2 text-left", drag === i && "opacity-40")}
           >
             <span className="flex w-5 shrink-0 flex-col items-end pt-0.5">
-              <span className={clsx("font-mono text-[10px]", i === view.index ? "text-k-ink" : "text-k-ink-3")}>{String(i + 1).padStart(2, "0")}</span>
+              <span className={clsx("font-mono text-[11px]", i === view.index ? "text-k-ink" : "text-k-ink-3")}>{String(i + 1).padStart(2, "0")}</span>
             </span>
             <span className="flex min-w-0 flex-col gap-1">
               <span
@@ -230,7 +232,7 @@ function Filmstrip({ onClose }: { onClose: () => void }) {
                   <SlideView slide={s} index={i} role={roles[i]} tokens={tokens} lang={view.lang} />
                 </SlideScaler>
               </span>
-              <span className="truncate text-[10px] text-k-ink-3">{roles[i] ? roleLabel(roles[i]) : roles[i]}</span>
+              <span className="truncate text-[11px] text-k-ink-3">{roles[i] ? roleLabel(roles[i]) : roles[i]}</span>
             </span>
           </button>
         ))}
@@ -244,7 +246,7 @@ function Filmstrip({ onClose }: { onClose: () => void }) {
           title={tx("ページを足す（N）", "New page (N)")}
           className="ml-7 flex h-[70px] w-[124px] shrink-0 items-center justify-center gap-1 rounded-[4px] border border-dashed border-k-line-strong text-[11px] text-k-ink-3 hover:border-k-ink-3 hover:text-k-ink-2"
         >
-          <Plus size={13} /> {tx("ページ", "Page")}
+          <Plus size={14} /> {tx("ページ", "Page")}
         </button>
       </div>
     </aside>
@@ -272,7 +274,7 @@ function ItemControls() {
             aria-pressed={mtx.highlight === i}
             title={name}
             onClick={() => editDeck((dk) => updateSlide(dk, slide.id, (x) => setHighlight(x, i)))}
-            className={clsx("h-5 rounded px-1 text-[10px]", mtx.highlight === i ? "bg-k-primary text-k-check" : "text-k-ink-2 hover:bg-k-hover")}
+            className={clsx("h-5 rounded-md px-1 text-[11px]", mtx.highlight === i ? "bg-k-primary text-k-check" : "text-k-ink-2 hover:bg-k-hover")}
           >
             {name}
           </button>
@@ -306,7 +308,7 @@ function ItemControls() {
               aria-pressed={cmp.highlight === i}
               title={col || tx("{n}列目", "Column {n}", { n: i + 1 })}
               onClick={() => editDeck((dk) => updateSlide(dk, slide.id, (x) => setHighlight(x, i)))}
-              className={clsx("h-5 min-w-5 rounded px-1 font-mono text-[10px]", cmp.highlight === i ? "bg-k-primary text-k-check" : "text-k-ink-2 hover:bg-k-hover")}
+              className={clsx("h-5 min-w-5 rounded-md px-1 font-mono text-[11px]", cmp.highlight === i ? "bg-k-primary text-k-check" : "text-k-ink-2 hover:bg-k-hover")}
             >
               {"ABCD"[i]}
             </button>
@@ -318,41 +320,25 @@ function ItemControls() {
 }
 
 function FindingsChip({ findings }: { findings: Finding[] }) {
-  const [open, setOpen] = useState(false);
-  const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!open) return;
-    const onDown = (e: MouseEvent) => {
-      if (!ref.current?.contains(e.target as Node)) setOpen(false);
-    };
-    window.addEventListener("mousedown", onDown);
-    return () => window.removeEventListener("mousedown", onDown);
-  }, [open]);
   return (
-    <div ref={ref} className="relative">
-      <button
-        type="button"
-        aria-expanded={open}
-        onClick={() => setOpen((o) => !o)}
-        className="flex items-center gap-1.5 rounded-full bg-k-danger-tint px-2.5 py-0.5 font-medium text-k-danger"
-      >
-        <span className="h-1.5 w-1.5 rounded-full bg-k-danger" />
-        {tx("赤入れ", "Review")} {findings.length}
-      </button>
-      {open ? (
-        <div className="anim-in absolute left-0 top-8 z-40 w-80 rounded-lg border border-k-line bg-k-panel p-3 shadow-[var(--shadow-pop)]">
-          <div className="mb-2 font-mono text-[10px] tracking-[0.08em] text-k-danger">REVIEW</div>
-          <ul className="flex flex-col gap-2">
-            {findings.map((f, i) => (
-              <li key={i} className="flex gap-2 text-[12px] leading-relaxed">
-                <span className="mt-0.5 shrink-0 rounded bg-k-danger-tint px-1.5 text-[10px] font-semibold text-k-danger">{f.kind}</span>
-                <span className="text-k-ink">{f.text}</span>
-              </li>
-            ))}
-          </ul>
-        </div>
-      ) : null}
-    </div>
+    <Popover>
+      <PopoverTrigger asChild>
+        <button type="button" className="flex items-center gap-1.5 rounded-full bg-k-danger-tint px-2.5 py-0.5 font-medium text-k-danger">
+          <span className="h-1.5 w-1.5 rounded-full bg-k-danger" />
+          {tx("赤入れ", "Review")} {findings.length}
+        </button>
+      </PopoverTrigger>
+      <PopoverContent align="start" className="w-80 p-3">
+        <ul aria-label={tx("赤入れ", "Review")} className="flex flex-col gap-2">
+          {findings.map((f, i) => (
+            <li key={i} className="flex gap-2 text-[12px] leading-relaxed">
+              <span className="mt-0.5 shrink-0 self-start rounded-md bg-k-danger-tint px-1.5 text-[11px] font-semibold text-k-danger">{f.kind}</span>
+              <span className="text-k-ink">{f.text}</span>
+            </li>
+          ))}
+        </ul>
+      </PopoverContent>
+    </Popover>
   );
 }
 
@@ -395,9 +381,9 @@ function SourceChip({ source, doc, nth }: { source: string; doc: { name: string;
       </button>
       {pos
         ? createPortal(
-            <div ref={popRef} role="dialog" aria-label={tx("出どころ", "Source")} style={{ top: pos.top, left: pos.left, width: pos.width }} className="anim-in fixed z-[80] rounded-lg border border-k-line bg-k-panel p-4 shadow-[var(--shadow-pop)]">
+            <div ref={popRef} role="dialog" aria-label={tx("出どころ", "Source")} style={{ top: pos.top, left: pos.left, width: pos.width, zIndex: 80 }} className={`${POPUP_SURFACE} fixed p-4`}>
               <div className="mb-2 flex items-baseline justify-between gap-3">
-                <span className="truncate font-mono text-[10px] tracking-[0.08em] text-k-ink-3">SOURCE — {doc.name}</span>
+                <span className="truncate text-[11px] font-medium text-k-ink-3">{doc.name}</span>
                 <span className="shrink-0 truncate text-[11px] font-medium text-k-ink-2">{label}</span>
               </div>
               <pre className="scroll-thin max-h-72 overflow-y-auto whitespace-pre-wrap font-sans text-[12px] leading-[1.8] text-k-ink">{body}</pre>

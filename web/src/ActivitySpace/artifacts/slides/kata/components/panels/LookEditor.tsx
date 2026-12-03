@@ -13,6 +13,9 @@ import { FONT_CHOICES, deriveTokens } from "@/ActivitySpace/artifacts/slides/kat
 import { mixWarnings } from "@/ActivitySpace/artifacts/slides/kata/theme/mix";
 import type { LookTokens } from "@/ActivitySpace/artifacts/slides/kata/model/types";
 import { tx } from "@/ActivitySpace/artifacts/slides/kata/i18n";
+import { MORE_BUTTON } from '@/Function/shared/ActionMenus';
+import { Button } from '@/ui/button';
+import { Input } from '@/ui/input';
 
 const shapes = () => [
   { r: 0, name: tx("角", "Square") },
@@ -65,10 +68,10 @@ export function LookEditor({ lookId, onClose: close }: { lookId: string; onClose
   const inUse = view.file.mix.selected.includes(look.id);
 
   return createPortal(
-    <div className="fixed inset-0 z-[90] flex items-center justify-center bg-black/25 p-6" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div ref={trapRef} tabIndex={-1} role="dialog" aria-modal="true" aria-label={tx("世界観を編集", "Edit look")} className="anim-in flex max-h-[90vh] w-[880px] overflow-hidden rounded-lg bg-k-panel shadow-[var(--shadow-pop)]">
+    <div className="fixed inset-0 z-[90] flex items-center justify-center bg-black/45 p-6" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+      <div ref={trapRef} tabIndex={-1} role="dialog" aria-modal="true" aria-label={tx("世界観を編集", "Edit look")} className="anim-in flex max-h-[90vh] w-[880px] overflow-hidden gloss-overlay rounded-[10px] border bg-k-panel">
         <div className="flex flex-1 flex-col gap-4 bg-k-stage p-6">
-          <div className="font-mono text-[10px] tracking-[0.1em] text-k-ink-3">PREVIEW — {String(view.index + 1).padStart(2, "0")}</div>
+          <div className="text-[11px] font-medium text-k-ink-3">{tx("{n}枚目", "Slide {n}", { n: view.index + 1 })}</div>
           <div className="overflow-hidden rounded-md shadow-[var(--shadow-slide)]">
             <SlideScaler width={480}>
               <SlideView slide={view.slide} index={view.index} role={view.roles[view.index]} tokens={t} lang={view.lang} />
@@ -85,9 +88,9 @@ export function LookEditor({ lookId, onClose: close }: { lookId: string; onClose
           )}
           <div className="mt-auto flex items-center gap-2">
             {!inUse ? (
-              <button type="button" onClick={() => toggleLook(look.id)} className="h-9 rounded-lg bg-k-primary px-4 text-[12px] font-medium text-k-on-primary">
+              <Button variant="primary" size="md" onClick={() => toggleLook(look.id)}>
                 {tx("この資料のミックスに加える", "Add to this deck's mix")}
-              </button>
+              </Button>
             ) : (
               <span className="text-[12px] text-k-ink-2">{tx("この資料のミックスに入っています", "In this deck's mix")}</span>
             )}
@@ -95,23 +98,23 @@ export function LookEditor({ lookId, onClose: close }: { lookId: string; onClose
         </div>
         <div className="scroll-thin flex w-[340px] shrink-0 flex-col gap-5 overflow-y-auto p-5">
           <div className="flex items-center justify-between">
-            <span className="font-mono text-[10px] tracking-[0.1em] text-k-ink-3">{look.source === "import" ? "IMPORTED LOOK" : "MY LOOK"}</span>
-            <button type="button" aria-label={tx("閉じる", "Close")} onClick={onClose} className="rounded-md p-1 text-k-ink-3 hover:bg-k-hover hover:text-k-ink">
+            <span className="text-[13px] font-semibold">{tx("世界観を編集", "Edit look")}</span>
+            <button type="button" aria-label={tx("閉じる", "Close")} onClick={onClose} className={MORE_BUTTON}>
               <X size={16} />
             </button>
           </div>
           <label className="flex flex-col gap-1.5">
             <span className="text-[12px] font-semibold">{tx("名前", "Name")}</span>
-            <input defaultValue={look.name} onBlur={(e) => updateLook(look.id, { name: e.target.value })} className="h-9 rounded-lg border border-k-line-strong px-3 text-[13px]" />
+            <Input defaultValue={look.name} onBlur={(e) => updateLook(look.id, { name: e.target.value })} />
           </label>
 
           <section className="flex flex-col gap-2.5">
-            <h4 className="text-[12px] font-semibold">{tx("地と文字", "Ground & ink")}</h4>
+            <h4 className="text-[13px] font-semibold">{tx("地と文字", "Ground & ink")}</h4>
             <ColorField label={tx("地", "Background")} value={t.ground.bg} onChange={(v) => set((x) => ({ ...x, ground: { ...x.ground, bg: v } }))} />
             <ColorField label={tx("文字", "Text")} value={t.ground.ink} onChange={(v) => set((x) => ({ ...x, ground: { ...x.ground, ink: v } }))} />
           </section>
           <section className="flex flex-col gap-2.5">
-            <h4 className="text-[12px] font-semibold">{tx("書体", "Type")}</h4>
+            <h4 className="text-[13px] font-semibold">{tx("書体", "Type")}</h4>
             <div className="grid grid-cols-3 gap-1.5">
               {FONT_CHOICES.map((f) => (
                 <button
@@ -128,16 +131,16 @@ export function LookEditor({ lookId, onClose: close }: { lookId: string; onClose
             </div>
           </section>
           <section className="flex flex-col gap-2.5">
-            <h4 className="text-[12px] font-semibold">{tx("強調色", "Accent")}</h4>
+            <h4 className="text-[13px] font-semibold">{tx("強調色", "Accent")}</h4>
             <ColorField label={tx("強調", "Accent")} value={t.accent.accent} onChange={(v) => set((x) => ({ ...x, accent: { ...x.accent, accent: v } }))} />
           </section>
           <section className="flex flex-col gap-2.5">
-            <h4 className="text-[12px] font-semibold">{tx("数字", "Numbers")}</h4>
+            <h4 className="text-[13px] font-semibold">{tx("数字", "Numbers")}</h4>
             <ColorField label={tx("数字の地", "Number fill")} value={t.number.block} onChange={(v) => set((x) => ({ ...x, number: { ...x.number, block: v } }))} />
             <ColorField label={tx("数字", "Number")} value={t.number.num} onChange={(v) => set((x) => ({ ...x, number: { ...x.number, num: v } }))} />
           </section>
           <section className="flex flex-col gap-2.5">
-            <h4 className="text-[12px] font-semibold">{tx("形", "Shape")}</h4>
+            <h4 className="text-[13px] font-semibold">{tx("形", "Shape")}</h4>
             <div className="grid grid-cols-4 gap-1.5">
               {shapes().map((sh) => (
                 <button
@@ -145,7 +148,7 @@ export function LookEditor({ lookId, onClose: close }: { lookId: string; onClose
                   type="button"
                   aria-pressed={t.shape.radius === sh.r}
                   onClick={() => set((x) => ({ ...x, shape: { radius: sh.r } }))}
-                  className={clsx("flex h-12 flex-col items-center justify-center gap-1 rounded-lg border text-[10px]", t.shape.radius === sh.r ? "border-k-ink bg-k-chosen" : "border-k-line hover:border-k-ink-3")}
+                  className={clsx("flex h-12 flex-col items-center justify-center gap-1 rounded-lg border text-[11px]", t.shape.radius === sh.r ? "border-k-ink bg-k-chosen" : "border-k-line hover:border-k-ink-3")}
                 >
                   <span className="h-4 w-6 border-[1.5px] border-k-ink" style={{ borderRadius: Math.min(sh.r, 8) }} />
                   {sh.name}
@@ -159,25 +162,25 @@ export function LookEditor({ lookId, onClose: close }: { lookId: string; onClose
               <div className="flex items-center justify-between gap-2 rounded-lg bg-k-danger-tint px-3 py-2 text-[12px] text-k-danger">
                 <span>{tx("この世界観を削除しますか", "Delete this look?")}</span>
                 <span className="flex gap-1">
-                  <button
-                    type="button"
+                  <Button
+                    variant="danger"
+                    size="xs"
                     onClick={() => {
                       deleteLook(look.id);
                       onClose();
                     }}
-                    className="rounded-md bg-k-danger px-2 py-0.5 font-medium text-k-on-danger"
                   >
                     {tx("削除", "Delete")}
-                  </button>
-                  <button type="button" onClick={() => setConfirm(false)} className="rounded-md px-2 py-0.5 text-k-ink-2 hover:bg-k-panel">
+                  </Button>
+                  <Button variant="ghost" size="xs" onClick={() => setConfirm(false)}>
                     {tx("やめる", "Cancel")}
-                  </button>
+                  </Button>
                 </span>
               </div>
             ) : (
-              <button type="button" onClick={() => setConfirm(true)} className="flex items-center gap-1.5 text-[12px] text-k-ink-3 hover:text-k-danger">
-                <Trash2 size={13} /> {tx("この世界観を削除", "Delete this look")}
-              </button>
+              <Button variant="ghost" onClick={() => setConfirm(true)}>
+                <Trash2 size={14} />{tx("この世界観を削除", "Delete this look")}
+              </Button>
             )}
           </div>
         </div>

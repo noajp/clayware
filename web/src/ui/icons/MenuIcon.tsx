@@ -1,10 +1,10 @@
 'use client';
 
 import {
-  Archive, ArchiveRestore, ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Box, Calendar, Check, CircleDot, Columns3, Copy, Download,
-  Eye, EyeOff, FileDown, FilePlus, FileText, FileUp, Folder, FolderInput, FolderMinus, FolderPlus, GitBranch, Hash, History, Link,
-  ListChecks, Mail, MailOpen, MessageSquareText, NotebookText, Paperclip, Pencil, Pin, PinOff, Play, Plus, Presentation, RefreshCw, RotateCcw,
-  Rows3, Search, Settings2, Shapes, ShieldCheck, SignalHigh, SlidersHorizontal, SquarePen, Star, StarOff, TableCellsMerge, TableCellsSplit, Tag, Trash2, Unlink, Unplug, Upload,
+  Archive, ArchiveRestore, ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Box, BringToFront, Calendar, Check, Circle, CircleDot, Columns3, Copy, Download,
+  Eye, EyeOff, FileDown, FilePlus, FileText, FileUp, Folder, FolderInput, FolderMinus, FolderPlus, GitBranch, Hash, History, Image, Link,
+  ListChecks, Mail, MailOpen, MessageSquareText, Minus, NotebookText, Paperclip, Pencil, Pin, PinOff, Play, Plus, Presentation, RefreshCw, RotateCcw,
+  Rows3, Save, Search, SendToBack, Settings2, Shapes, ShieldCheck, SignalHigh, SlidersHorizontal, Square, SquarePen, Star, StarOff, TableCellsMerge, TableCellsSplit, Tag, Trash2, Type, Unlink, Unplug, Upload,
   User, UserMinus, Waypoints, X, type LucideIcon,
 } from 'lucide-react';
 import { Bot } from './glyphs';
@@ -14,6 +14,7 @@ import { Bot } from './glyphs';
 // column of names. (The app's own solid marks are for things — a row, a tab.)
 
 const ICONS = {
+  back: SendToBack, ellipse: Circle, front: BringToFront, image: Image, line: Minus, rect: Square, save: Save, text: Type,
   add: Plus, addExisting: Search, approve: ShieldCheck, archive: Archive, assignee: User, attach: Paperclip, check: Check, clear: X,
   copy: Copy, delete: Trash2, dependency: Waypoints, disconnect: Unplug, document: FileText, download: Download, due: Calendar,
   duplicate: Copy, edit: Pencil, export: FileDown, folder: Folder, hide: EyeOff, history: History, import: FileUp, insertColumn: Columns3,

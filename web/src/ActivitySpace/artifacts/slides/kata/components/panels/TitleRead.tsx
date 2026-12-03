@@ -10,6 +10,7 @@ import { useKata } from "@/ActivitySpace/artifacts/slides/kata/store/useKata";
 import { STORYLINE_BY_ID } from "@/ActivitySpace/artifacts/slides/kata/model/storyline";
 import { reviewSlide } from "@/ActivitySpace/artifacts/slides/kata/model/review";
 import { tx, roleLabel } from "@/ActivitySpace/artifacts/slides/kata/i18n";
+import { MORE_BUTTON } from '@/Function/shared/ActionMenus';
 
 /** タイトルだけを順に読む。1本の話になっているか、主張が言い切れているかを確かめる */
 export function TitleRead() {
@@ -34,12 +35,12 @@ export function TitleRead() {
       <div className="mx-auto flex max-w-[860px] flex-col gap-8 px-8 py-14">
         <div className="flex items-start justify-between">
           <div className="flex flex-col gap-2">
-            <span className="font-mono text-[11px] tracking-[0.1em] text-k-ink-3">STORYLINE — {STORYLINE_BY_ID[deck.storyline].name}</span>
+            <span className="text-[11px] font-medium text-k-ink-3">{STORYLINE_BY_ID[deck.storyline].name}</span>
             <h2 className="text-[26px] font-bold tracking-[-0.01em]">{tx("タイトルだけで、話が通るか", "Does the story hold with titles alone?")}</h2>
             <p className="text-[13px] text-k-ink-2">{tx("各ページの主張を順に読みます。押すと、そのページに移ります。", "Read each slide’s message in order. Click one to jump to it.")}</p>
           </div>
-          <button type="button" aria-label={tx("閉じる", "Close")} onClick={() => setOpen(false)} className="rounded-lg p-2 text-k-ink-3 hover:bg-k-hover hover:text-k-ink">
-            <X size={18} />
+          <button type="button" aria-label={tx("閉じる", "Close")} onClick={() => setOpen(false)} className={MORE_BUTTON}>
+            <X size={16} />
           </button>
         </div>
         <ol className="flex flex-col">
@@ -48,7 +49,7 @@ export function TitleRead() {
             const weak = !s.title.trim() || reviewSlide(s).some((f) => f.kind === "語尾");
             return (
               <li key={s.id} className="flex flex-col">
-                {head ? <div className="mt-6 pb-2 font-mono text-[11px] tracking-[0.08em] text-k-ink-3 first:mt-0">{roleLabel(head)}</div> : null}
+                {head ? <div className="mt-6 pb-2 text-[11px] font-medium text-k-ink-3 first:mt-0">{roleLabel(head)}</div> : null}
                 <button
                   type="button"
                   onClick={() => {
@@ -59,7 +60,7 @@ export function TitleRead() {
                 >
                   <span className="font-mono text-[12px] text-k-ink-3">{String(i + 1).padStart(2, "0")}</span>
                   <span className={weak ? "text-[18px] leading-relaxed text-k-danger" : "text-[18px] font-medium leading-relaxed text-k-ink"}>{s.title || tx("（タイトル未入力）", "(No title)")}</span>
-                  {weak ? <span className="rounded bg-k-danger-tint px-1.5 py-0.5 text-[10px] font-semibold text-k-danger">{tx("言い切れていない", "Not assertive")}</span> : <span />}
+                  {weak ? <span className="rounded bg-k-danger-tint px-1.5 py-0.5 text-[11px] font-semibold text-k-danger">{tx("言い切れていない", "Not assertive")}</span> : <span />}
                 </button>
               </li>
             );

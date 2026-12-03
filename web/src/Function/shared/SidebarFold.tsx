@@ -9,9 +9,10 @@ const read = (key: string, byDefault: boolean) => { try { const kept = window.lo
  *  Activity ▾"): the heading names it and folds it; open by default unless the
  *  section says otherwise, and each remembers whether it was folded. The heading's right end holds
  *  the section's own buttons ("+" to add to it). */
-export function SidebarFold({ id, label, actions, defaultOpen = true, children }: { id: string; label: string; actions?: ReactNode; defaultOpen?: boolean; children: ReactNode }) {
+export function SidebarFold({ id, label, actions, defaultOpen = true, reveal = false, children }: { id: string; label: string; actions?: ReactNode; defaultOpen?: boolean; /** Opens it while true: what is inside is being named. */ reveal?: boolean; children: ReactNode }) {
   const key = `clayware:sidebar-fold:${id}`;
   const [open, setOpen] = useState(() => typeof window === 'undefined' ? defaultOpen : read(key, defaultOpen));
+  if (reveal && !open) setOpen(true);
   const toggle = () => setOpen((o) => {
     try { window.localStorage.setItem(key, o ? '0' : '1'); } catch { /* the choice lasts this visit */ }
     return !o;

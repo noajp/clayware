@@ -6,7 +6,7 @@ import React, { useState, useMemo, useRef, useEffect, useCallback, type ReactNod
 import type { ElementWithDetails } from '@/hooks/useSupabase';
 import type { ClaywareObjectWithChildren, Phase, ObjectMilestone } from '@/types/database';
 import { updateElement } from '@/hooks/useSupabase';
-import { CalendarDays, ChevronDown, Flag, Plus, ZoomIn, ZoomOut } from '@/ui/icons';
+import { CalendarDays, ChevronDown, Plus, ZoomIn, ZoomOut } from '@/ui/icons';
 import { Button } from '@/ui/button';
 import { Input } from '@/ui/input';
 import { Popover, PopoverContent, PopoverTrigger } from '@/ui/popover';
@@ -27,6 +27,7 @@ import { addElementDependency, removeElementDependency, setElementDependencyKind
 import { outlook, warmthGradient, warnsAboutTime } from '@/Function/shared/pace';
 import { useI18n } from '@/Function/i18n/I18nProvider';
 import { MenuIcon } from '@/ui/icons/MenuIcon';
+import { POPUP_SURFACE } from '@/ui/menu-styles';
 
 /** Pre-grouped band (e.g. a list's per-Object
  *  sections). When provided it wins over the legacy `object`-tree grouping. */
@@ -666,12 +667,11 @@ export function GanttView({
       </button>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <button type="button" title={t('Scale')}
-            className="inline-flex h-6 min-w-[72px] items-center justify-center gap-1 rounded-full px-2.5 text-[12px] font-medium text-foreground transition-colors hover:bg-[var(--surface-strong)]">
+          <Button variant="ghost" size="xs" title={t('Scale')} className="min-w-[72px] text-muted-foreground hover:text-foreground">
             {t(ZOOM_LABEL[zoom])}
             {Math.abs(zoomScale - 1) > 1e-6 && <span className="tabular-nums text-muted-foreground">{Math.round(zoomScale * 100)}%</span>}
             <ChevronDown size={12} className="text-muted-foreground" />
-          </button>
+          </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
           {(['day', 'week', 'month', 'quarter'] as ZoomLevel[]).map((z) => (
@@ -694,11 +694,10 @@ export function GanttView({
         <ZoomIn size={14} />
       </button>
       <span aria-hidden className="mx-0.5 h-4 w-px bg-border" />
-      <button type="button" onClick={() => scrollToToday(true)} title={t('Today')}
-        className="inline-flex h-6 items-center gap-1.5 rounded-full px-2.5 text-[12px] font-medium text-foreground transition-colors hover:bg-[var(--surface-strong)]">
-        <CalendarDays size={14} className="text-muted-foreground" />
+      <Button variant="ghost" size="xs" onClick={() => scrollToToday(true)} title={t('Today')} className="text-muted-foreground hover:text-foreground">
+        <CalendarDays size={14} />
         {t('Today')}
-      </button>
+      </Button>
       {onAddMilestone && (
         <>
           <span aria-hidden className="mx-0.5 h-4 w-px bg-border" />
@@ -710,11 +709,10 @@ export function GanttView({
             }
           }}>
             <PopoverTrigger asChild>
-              <button type="button" title={t('Add milestone')}
-                className="inline-flex h-6 items-center gap-1 rounded-md px-2 text-[12px] font-medium text-foreground transition-colors hover:bg-[var(--surface-strong)]">
-                <Flag size={12} className="text-muted-foreground" />
-                <span>{t('Milestone')}</span>
-              </button>
+              <Button variant="ghost" size="xs" title={t('Add milestone')} className="text-muted-foreground hover:text-foreground">
+                <Plus size={14} />
+                {t('Milestone')}
+              </Button>
             </PopoverTrigger>
             <PopoverContent align="end" className="w-[260px] p-3">
               <form
@@ -1485,7 +1483,7 @@ export function GanttView({
       {/* Tooltip */}
       {tooltip && !dragging && (
         <div
-          className="fixed z-50 pointer-events-none px-3 py-2 rounded-lg shadow-lg border border-border bg-popover text-popover-foreground"
+          className={`${POPUP_SURFACE} pointer-events-none fixed px-3 py-2`}
           style={{ left: tooltip.x + 12, top: tooltip.y - 10, maxWidth: 260 }}
         >
           <div className="text-[12px] leading-4 font-semibold truncate mb-1">{tooltip.element.title}</div>

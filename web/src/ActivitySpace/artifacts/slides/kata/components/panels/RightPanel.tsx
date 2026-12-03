@@ -1,10 +1,10 @@
 "use client";
 
-import clsx from "clsx";
 import { useKata } from "@/ActivitySpace/artifacts/slides/kata/store/useKata";
 import { DesignPanel } from "./DesignPanel";
 import { LogicPanel } from "./LogicPanel";
 import { tx } from "@/ActivitySpace/artifacts/slides/kata/i18n";
+import { Button } from '@/ui/button';
 
 // The inspector beside the canvas, as in a design tool: two views of the open
 // deck — its look and its structure — on one surface divided from the canvas
@@ -23,19 +23,9 @@ export function RightPanel() {
     <aside className="flex w-[320px] shrink-0 flex-col overflow-hidden border-l border-k-line bg-k-panel">
       <div role="tablist" aria-label={tx("インスペクタ", "Inspector")} className="flex h-10 shrink-0 items-center gap-1 border-b border-k-line px-2">
         {tabs.map((tab) => (
-          <button
-            key={tab.id}
-            type="button"
-            role="tab"
-            aria-selected={shown === tab.id}
-            onClick={() => setPanel(tab.id)}
-            className={clsx(
-              "h-7 rounded-md px-2.5 text-[12px] font-medium transition-colors",
-              shown === tab.id ? "bg-k-hover text-k-ink" : "text-k-ink-3 hover:text-k-ink",
-            )}
-          >
+          <Button key={tab.id} size="xs" shape="tab" variant={shown === tab.id ? "secondary" : "ghost"} role="tab" aria-selected={shown === tab.id} onClick={() => setPanel(tab.id)}>
             {tab.label}
-          </button>
+          </Button>
         ))}
       </div>
       <div className="flex min-h-0 flex-1 flex-col">

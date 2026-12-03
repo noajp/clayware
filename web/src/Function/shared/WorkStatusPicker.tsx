@@ -35,7 +35,7 @@ export function WorkStatusPicker({ scope, rows, stage, statusId, progress = 0, o
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>{children}</PopoverTrigger>
-      <PopoverContent align="start" sideOffset={6} className="w-60 rounded-lg p-1" onClick={(e) => e.stopPropagation()}>
+      <PopoverContent align="start" sideOffset={6} className="w-60 rounded-[10px] p-1" onClick={(e) => e.stopPropagation()}>
         <StatusMenu
           groups={statusesByStage(scope, rows)}
           isCurrent={(row) => current.stage === row.stage && current.id === row.id}
