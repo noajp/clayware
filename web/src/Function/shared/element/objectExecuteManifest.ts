@@ -125,7 +125,7 @@ const GROUP_ORDER: Record<ManifestDisposition['kind'], number> = {
  *  rule ever to loosen, a start would still never jump ahead of an
  *  Element it names as its predecessor. A cycle, which the dependency
  *  writer refuses, falls back to the given order. Exported for its
- *  tests, on the isExecuteEdgeZone precedent. */
+ *  tests. */
 export function startableDependencyOrder(
   startable: readonly ManifestElementRow[],
   edges: readonly DependencyEdgeRow[],

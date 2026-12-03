@@ -302,14 +302,14 @@ export async function fetchAgentActionById(actionId: string): Promise<AgentActio
 }
 
 /** A run's status, for following a decision's resume to its rest. */
-export async function fetchAgentRunStatus(runId: string): Promise<AgentRunStatus | null> {
+export async function fetchAgentRunState(runId: string): Promise<{ status: AgentRunStatus; error: string | null } | null> {
   const { data, error } = await supabase
     .from('agent_runs')
-    .select('status')
+    .select('status, error')
     .eq('id', runId)
     .maybeSingle();
   if (error) throw error;
-  return (data?.status as AgentRunStatus) ?? null;
+  return data ? { status: data.status as AgentRunStatus, error: data.error } : null;
 }
 
 /** Decide a Copilot approval through the engine, by id and shown hash. */
@@ -339,13 +339,13 @@ export async function decideAgentActionById(opts: {
 
 const COPILOT_RUN_OPEN_STATUSES: AgentRunStatus[] = ['queued', 'running', 'awaiting_approval', 'paused', 'awaiting_input'];
 
-export interface CopilotRunRef { id: string; status: AgentRunStatus }
+export interface CopilotRunRef { id: string; status: AgentRunStatus; error?: string | null }
 
 /** The session's open chat run, if it has one. */
 export async function fetchOpenCopilotRun(sessionId: string): Promise<CopilotRunRef | null> {
   const { data, error } = await supabase
     .from('agent_runs')
-    .select('id, status')
+    .select('id, status, error')
     .eq('ai_session_id', sessionId)
     .in('status', COPILOT_RUN_OPEN_STATUSES)
     .order('created_at', { ascending: false })
