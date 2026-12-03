@@ -5,6 +5,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type Ref 
 import { isCancelKey, isCommitEnter, isSubmitChord } from '@/Function/shared/keyboard';
 import { useI18n } from '@/Function/i18n/I18nProvider';
 import { FONT } from '@/shared/designTokens';
+import { MORE_BUTTON } from '@/Function/shared/ActionMenus';
 
 // =============================================================
 // The shape of a concept's own page — the one Element detail has: a title,
@@ -221,6 +222,11 @@ export function PageHead({
 /** A section of a concept's page: a heading and what is under it, held
  *  together by spacing rather than a box (the same heading as a widget's).
  *  `action` is the heading's own verb ("+ Add") and sits at its right. */
+/** A button at a section heading's right end: "+" to add to it. */
+export function SectionButton({ label, onClick, children }: { label: string; onClick: () => void; children: ReactNode }) {
+  return <button type="button" aria-label={label} title={label} onClick={onClick} className={MORE_BUTTON}>{children}</button>;
+}
+
 export function PageSection({ title, action, children, className = '' }: {
   title: string; action?: ReactNode; children: ReactNode; className?: string;
 }) {

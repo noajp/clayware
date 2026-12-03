@@ -754,7 +754,7 @@ function ConstraintsSection({ spaceId, isOwner, bodiesById }: {
   };
   return (
     <div className="space-y-2">
-      <h3 className="text-[13px] font-medium text-foreground">{t('Learned constraints')}</h3>
+      <h3 className="text-[13px] font-semibold text-foreground">{t('Learned constraints')}</h3>
       <p className="text-[11px] tabular-nums text-muted-foreground">
         {t('{proposed} drafted · {activated} active · {established} established · {ineffective} not helping', {
           proposed: kpi.proposed, activated: kpi.active, established: kpi.established, ineffective: kpi.ineffective,

@@ -7,7 +7,7 @@ import {
   ChevronDown,
   Plus,
   X,
-  Search, CircleDashed, Flag, Tag, UserRound, Box, CalendarDays, Shapes, SlidersHorizontal, ArrowDownWideNarrow, ArrowUpNarrowWide, RotateCcw, Play,
+  Search, SlidersHorizontal, ArrowDownWideNarrow, ArrowUpNarrowWide,
 } from '@/ui/icons';
 import {
   DropdownMenu, DropdownMenuTrigger, DropdownMenuItem,
@@ -39,7 +39,8 @@ import {
   MenuShell, MenuSectionLabel, MENU_ROW, MENU_SEPARATOR,
 } from '@/Function/shared/menu';
 import { DueDateFilter } from '@/Function/shared/date';
-import { Button, ButtonAppearanceProvider } from '@/ui/button';
+import { Button } from '@/ui/button';
+import { MenuIcon, type MenuIconName } from '@/ui/icons/MenuIcon';
 import { CONTROL, PRIORITY_ORDER, STATUS_ORDER } from '@/shared/designTokens';
 import type { Worker } from '@/types/database';
 import {
@@ -202,7 +203,6 @@ export function ListControls({
       <Popover open={filterOpen} onOpenChange={setFilterOpen}>
         {/* Linear-style labeled Filter trigger: icon + crisp label on sm+,
             tinted when a filter is active so active state is unmistakable. */}
-        <ButtonAppearanceProvider appearance="navigation">
         <PopoverTrigger asChild>
           <Button
             type="button"
@@ -220,7 +220,6 @@ export function ListControls({
             )}
           </Button>
         </PopoverTrigger>
-        </ButtonAppearanceProvider>
         <MenuShell align="end" width="wide">
           <FilterPanel
             filter={state.filter}
@@ -236,7 +235,6 @@ export function ListControls({
 
       {/* Display */}
       <Popover open={displayOpen} onOpenChange={setDisplayOpen}>
-        <ButtonAppearanceProvider appearance="navigation">
         <PopoverTrigger asChild>
           <Button
             type="button"
@@ -250,7 +248,6 @@ export function ListControls({
             <span className="hidden sm:inline">{t('Display')}</span>
           </Button>
         </PopoverTrigger>
-        </ButtonAppearanceProvider>
         <MenuShell align="end" width="wide">
           <DisplayPanel
             display={state.display}
@@ -320,7 +317,7 @@ function FilterPanel({
         </div>
       </div>
 
-      <Submenu icon={<CircleDashed size={16} />} label="Status" count={filter.status?.length ?? 0}>
+      <Submenu icon="status" label="Status" count={filter.status?.length ?? 0}>
         {STATUS_ORDER.map((s) => {
           const checked = (filter.status ?? []).includes(s);
           return (
@@ -338,7 +335,7 @@ function FilterPanel({
         })}
       </Submenu>
 
-      <Submenu icon={<Flag size={16} />} label="Priority" count={filter.priority?.length ?? 0}>
+      <Submenu icon="priority" label="Priority" count={filter.priority?.length ?? 0}>
         {PRIORITY_ORDER.map((p) => {
           const checked = (filter.priority ?? []).includes(p);
           return (
@@ -357,7 +354,7 @@ function FilterPanel({
       </Submenu>
 
       {typeOptions && typeOptions.length > 0 && (
-        <Submenu icon={<Shapes size={16} />} label="Type" count={filter.types?.length ?? 0}>
+        <Submenu icon="type" label="Type" count={filter.types?.length ?? 0}>
           {typeOptions.map((type) => {
             const checked = (filter.types ?? []).includes(type);
             return (
@@ -377,7 +374,7 @@ function FilterPanel({
       )}
 
       {labelOptions && labelOptions.length > 0 && (
-        <Submenu icon={<Tag size={16} />} label="Labels" count={filter.labels?.length ?? 0}>
+        <Submenu icon="label" label="Labels" count={filter.labels?.length ?? 0}>
           {labelOptions.map((l) => {
             const checked = (filter.labels ?? []).includes(l);
             return (
@@ -397,7 +394,7 @@ function FilterPanel({
       )}
 
       {workerOptions && workerOptions.length > 0 && (
-        <Submenu icon={<UserRound size={16} />} label="Assignee" count={filter.assigneeWorkerIds?.length ?? 0}>
+        <Submenu icon="assignee" label="Assignee" count={filter.assigneeWorkerIds?.length ?? 0}>
           {workerOptions.map((w) => {
             const checked = (filter.assigneeWorkerIds ?? []).includes(w.id);
             return (
@@ -417,7 +414,7 @@ function FilterPanel({
       )}
 
       {objectOptions && objectOptions.length > 0 && (
-        <Submenu icon={<Box size={16} />} label="Object" count={filter.objectIds?.length ?? 0}>
+        <Submenu icon="object" label="Object" count={filter.objectIds?.length ?? 0}>
           {objectOptions.map((o) => {
             const checked = (filter.objectIds ?? []).includes(o.id);
             return (
@@ -437,7 +434,7 @@ function FilterPanel({
       )}
 
       <div className={MENU_SEPARATOR} />
-      <Submenu icon={<CalendarDays size={16} />} label="Due date" count={filter.dueFrom || filter.dueTo ? 1 : 0}>
+      <Submenu icon="due" label="Due date" count={filter.dueFrom || filter.dueTo ? 1 : 0}>
       <DueDateFilter
         value={{ from: filter.dueFrom ?? null, to: filter.dueTo ?? null }}
         onChange={(next) => setFilter({ dueFrom: next.from, dueTo: next.to })}
@@ -451,7 +448,7 @@ function FilterPanel({
         className={`${MENU_ROW} justify-between`}
         title={t('Hide Elements still waiting on an unfinished dependency')}
       >
-        <Play size={16} className="text-muted-foreground" /><span className="flex-1">{t('Ready to start')}</span>
+        <MenuIcon name="try" /><span className="flex-1">{t('Ready to start')}</span>
         {filter.readyOnly && <MenuCheck />}
       </button>
 
@@ -462,7 +459,7 @@ function FilterPanel({
           aria-pressed={Boolean(filter.ownerOnly)}
           className={`${MENU_ROW} justify-between`}
         >
-          <UserRound size={16} className="text-muted-foreground" /><span className="flex-1">{t('Owned by me only')}</span>
+          <MenuIcon name="assignee" /><span className="flex-1">{t('Owned by me only')}</span>
           {filter.ownerOnly && <MenuCheck />}
         </button>
       )}
@@ -479,7 +476,7 @@ function FilterPanel({
             }}
             className={MENU_ROW}
           >
-            {t('Clear filters')}
+            <MenuIcon name="clear" />{t('Clear filters')}
           </button>
         </>
       )}
@@ -573,9 +570,9 @@ function DisplayPanel({
           <button
             type="button"
             onClick={() => { orderingColumns.setSort(null); onReset(); }}
-            className={`${MENU_ROW} !min-h-7 !text-[12px] text-muted-foreground hover:text-foreground`}
+            className={MENU_ROW}
           >
-            <RotateCcw size={12} />{t('Reset to defaults')}
+            <MenuIcon name="reset" />{t('Reset to defaults')}
           </button>
         </>
       )}
@@ -728,7 +725,7 @@ function PropertiesSection({
 // -- Tiny primitives ------------------------------------------------------
 
 function Submenu({ label, count, children, icon }: {
-  label: string; count: number; children: React.ReactNode; icon: React.ReactNode;
+  label: string; count: number; children: React.ReactNode; icon: MenuIconName;
 }) {
   const [open, setOpen] = useState(false);
   const { t } = useI18n();
@@ -736,7 +733,7 @@ function Submenu({ label, count, children, icon }: {
     <PopoverTrigger asChild>
       <button type="button" className={`${MENU_ROW} justify-between`}
         onKeyDown={(event) => { if (event.key === 'ArrowRight') { event.preventDefault(); setOpen(true); } }}>
-        <span className="flex items-center gap-2.5"><span className="text-muted-foreground">{icon}</span>{t(label)}</span>
+        <span className="flex items-center gap-2.5"><MenuIcon name={icon} />{t(label)}</span>
         <span className="flex items-center gap-2">{count > 0 && <span className="text-[12px] leading-4 text-muted-foreground">{count}</span>}<ChevronRight size={12} className="text-muted-foreground" /></span>
       </button>
     </PopoverTrigger>

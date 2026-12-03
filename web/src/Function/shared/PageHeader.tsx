@@ -81,7 +81,7 @@ export function PageHeader({
                     last ? 'min-w-0 text-[13px] font-semibold text-foreground' : `shrink-0 text-[13px] font-medium text-muted-foreground max-md:max-w-24 max-md:min-w-0 max-md:shrink ${phoneHidden}`
                   }`}
                 >
-                  {c.icon && <span className="text-muted-foreground">{c.icon}</span>}
+                  {c.icon && <span className="inline-flex text-muted-foreground">{c.icon}</span>}
                   <span className="truncate">{c.label}</span>
                 </span>
               )}

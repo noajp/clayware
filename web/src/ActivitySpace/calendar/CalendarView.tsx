@@ -4,7 +4,8 @@ import { CalendarMonthPicker } from './CalendarPickers';
 import { toDateOnlyString as fmtDateOnly, dayNumberOf, shiftDateOnly, isSameDay, isOverdue as isDueDayPast } from '@/Function/shared/dateUtils';
 import { useState, useMemo, useEffect, useRef, useSyncExternalStore } from 'react';
 import { CalendarPlus, ChevronLeft, ChevronRight, ChevronDown, ChevronUp, Plus, X } from '@/ui/icons';
-import { Button, ButtonAppearanceProvider } from '@/ui/button';
+import { Button } from '@/ui/button';
+import { MENU_ROW, MENU_SURFACE } from '@/ui/menu-styles';
 import { ObjectIcon } from '@/Function/shared/conceptIcons';
 import type { CalendarEvent } from '@/hooks/calendarEventData';
 import { useEscapeLayer } from '@/Function/shared/keyboard';
@@ -362,42 +363,29 @@ export function CalendarView({ elements: sourceElements, objects, onObjectClick,
       )}
       <div className="flex flex-wrap items-center gap-2 border-b border-[var(--border-subtle)] bg-card px-4 py-2 max-md:px-3">
         {/* Compact grouped date navigation (< | Today | >) */}
-        <div className="inline-flex items-center rounded-md border border-[var(--border-subtle)] bg-[var(--surface-muted)] p-0.5">
-          <ButtonAppearanceProvider appearance="navigation">
+        <div className="inline-flex items-center gap-0.5">
             <Button size="icon-xs" variant="ghost" onClick={goToPrevious} aria-label={t('Previous period')}>
               <ChevronLeft size={14} />
             </Button>
-            <Button size="xs" variant="ghost" onClick={goToToday} className="px-2 font-medium text-foreground">
+            <Button size="xs" variant="ghost" onClick={goToToday}>
               {t('Today')}
             </Button>
             <Button size="icon-xs" variant="ghost" onClick={goToNext} aria-label={t('Next period')}>
               <ChevronRight size={14} />
             </Button>
-          </ButtonAppearanceProvider>
         </div>
         {/* On a phone the period gets a line of its own above the controls. */}
         <h2 className="min-w-0 flex-1 max-md:order-first max-md:basis-full">
           <CalendarMonthPicker title={headerTitle} value={currentDate} onPick={setCurrentDate} />
         </h2>
         {/* 1-click segmented view switcher (Week | Month) */}
-        <div role="tablist" aria-label={t('Calendar view')} className="max-md:hidden inline-flex items-center rounded-md border border-[var(--border-subtle)] bg-[var(--surface-muted)] p-0.5">
+        <div role="tablist" aria-label={t('Calendar view')} className="max-md:hidden inline-flex items-center gap-1">
           {(['week', 'month'] as const).map((m) => {
             const active = mode === m;
             return (
-              <button
-                key={m}
-                type="button"
-                role="tab"
-                aria-selected={active}
-                onClick={() => setMode(m)}
-                className={`h-6 rounded-[4px] px-2.5 text-[12px] font-medium transition-colors ${
-                  active
-                    ? 'bg-card text-foreground shadow-[var(--shadow-card)]'
-                    : 'text-muted-foreground hover:text-foreground'
-                }`}
-              >
+              <Button key={m} size="xs" shape="tab" variant={active ? 'secondary' : 'ghost'} role="tab" aria-selected={active} onClick={() => setMode(m)}>
                 {t({ week: 'Week', month: 'Month' }[m])}
-              </button>
+              </Button>
             );
           })}
         </div>
@@ -712,7 +700,7 @@ export function CalendarView({ elements: sourceElements, objects, onObjectClick,
         <>
           <div className="fixed inset-0 z-40" onClick={() => setDayPicker(null)} />
           <div
-            className="fixed z-50 w-64 rounded-lg border border-border bg-popover text-popover-foreground shadow-md p-2"
+            className={`${MENU_SURFACE} fixed w-64 p-2`}
             style={{
               left: Math.max(8, Math.min(dayPicker.x, window.innerWidth - 272)),
               top: Math.max(8, Math.min(dayPicker.y, window.innerHeight - 300)),
@@ -741,7 +729,7 @@ export function CalendarView({ elements: sourceElements, objects, onObjectClick,
                   <button
                     key={el.id}
                     onClick={() => void scheduleOn(el, dayPicker.date)}
-                    className="w-full text-left px-1.5 py-1.5 text-[12px] leading-4 rounded-md hover:bg-[var(--surface-strong)] transition-colors duration-150 flex items-center gap-2 min-w-0"
+                    className={`${MENU_ROW} min-w-0`}
                   >
                     <span
                       className="w-2 h-2 rounded-full flex-shrink-0"

@@ -301,8 +301,8 @@ export function ActivitySpaceSettings() {
             </p>
           </div>
           {isOwner && (
-            <Button variant="ghost" onClick={() => setShowInvite(true)}>
-              <UserPlus size={12} />
+            <Button variant="secondary" onClick={() => setShowInvite(true)}>
+              <UserPlus size={14} />
               {t('Invite to Space')}
             </Button>
           )}

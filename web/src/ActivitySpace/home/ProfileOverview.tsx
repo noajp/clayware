@@ -37,7 +37,7 @@ function Row({ el, right, onOpen }: { el: ElementWithDetails; right?: React.Reac
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <section className="space-y-1">
-      <h2 className="text-[13px] font-medium text-foreground">{title}</h2>
+      <h2 className="text-[13px] font-semibold text-foreground">{title}</h2>
       {children}
     </section>
   );

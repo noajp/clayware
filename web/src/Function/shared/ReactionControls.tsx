@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { Smile } from '@/ui/icons';
 import { useI18n } from '@/Function/i18n/I18nProvider';
 import { useEscapeLayer } from '@/Function/shared/keyboard';
+import { MENU_SURFACE } from '@/ui/menu-styles';
 
 const QUICK_EMOJI = ['👍', '🎉', '❤️', '👀', '🚀', '✅'];
 
@@ -25,7 +26,7 @@ export function ReactionPicker({ onToggle }: { onToggle: (emoji: string) => void
         {open && (
           <>
             <div className="fixed inset-0 z-40" onClick={() => setOpen(false)} />
-            <div className="absolute left-0 top-full z-50 mt-1 flex gap-0.5 rounded-md border border-border bg-popover p-1 shadow-lg">
+            <div className={`${MENU_SURFACE} absolute left-0 top-full mt-1 flex gap-0.5`}>
               {QUICK_EMOJI.map((e) => (
                 <button key={e} type="button" onClick={() => pick(e)} className="h-7 w-7 rounded-md text-[15px] leading-6 hover:bg-[var(--surface-strong)]">{e}</button>
               ))}

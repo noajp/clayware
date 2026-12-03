@@ -18,7 +18,7 @@ import {
   type WorkerAvailabilityKind,
 } from '@/hooks/useSupabase';
 import { CONTROL, FONT, SEMANTIC_COLORS, STATUS } from '@/shared/designTokens';
-import { Button, ButtonAppearanceProvider } from '@/ui/button';
+import { Button } from '@/ui/button';
 import { Popover, PopoverTrigger } from '@/ui/popover';
 import { MenuSectionLabel, MenuShell, MENU_SEPARATOR } from '@/Function/shared/menu';
 import { DateField } from '@/Function/shared/date/DateControl';
@@ -26,7 +26,7 @@ import { formatElementDate, fromDateOnlyString, toDateOnlyString } from '@/Funct
 import { useI18n } from '@/Function/i18n/I18nProvider';
 import { isOpenStatus } from '@/Function/shared/completion';
 import { unreachableMarkProps } from '@/Function/shared/workerReach';
-import { UnreachableAvatarTooltip } from '@/Function/shared/WorkerAvatar';
+import { UnreachableAvatarTooltip, WorkerAvatar } from '@/Function/shared/WorkerAvatar';
 import {
   DEFAULT_CAPACITY_PER_DAY,
   awayDayCount,
@@ -441,13 +441,12 @@ function Header({
         ))}
       </div>
 
-      <ButtonAppearanceProvider appearance="navigation">
         <div className="flex items-center gap-0.5">
           <Button type="button" variant="ghost" size="icon-xs" onClick={() => shiftWorkloadAnchor(-step)}
             title={t('Earlier')} aria-label={t('Earlier')}>
             <ChevronLeft size={CONTROL.icon.xs} />
           </Button>
-          <Button type="button" variant={anchor === 0 ? 'secondary' : 'ghost'} size="xs" onClick={() => shiftWorkloadAnchor(null)}>
+          <Button type="button" shape="tab" variant={anchor === 0 ? 'secondary' : 'ghost'} size="xs" onClick={() => shiftWorkloadAnchor(null)}>
             {t('Today')}
           </Button>
           <Button type="button" variant="ghost" size="icon-xs" onClick={() => shiftWorkloadAnchor(step)}
@@ -455,7 +454,6 @@ function Header({
             <ChevronRight size={CONTROL.icon.xs} />
           </Button>
         </div>
-      </ButtonAppearanceProvider>
 
       {canPlan && (
         <Button type="button" size="xs" variant={planOpen ? 'secondary' : 'ghost'} aria-pressed={planOpen}
@@ -1474,29 +1472,14 @@ function ElementSubEmpty({ totalW }: { totalW: number }) {
 // =============================================================
 // Worker avatar + bits
 // =============================================================
-// Deliberately NOT the shared WorkerAvatar: resource rows color the circle by
-// worker type (human / ai_agent / robot) and use 2-letter initials at 32px.
-// It does share WorkerAvatar's no-account mark, so a Worker whose load is
-// being planned here and whose chip is elsewhere carries the same ring.
+// The Worker as they are shown everywhere, in a box the keyboard reaches while
+// it carries the no-account mark, so the reason can be read.
 function ResourceWorkerAvatar({ worker }: { worker: Worker }) {
-  const initials = (worker.name || '?').slice(0, 2).toUpperCase();
   const mark = unreachableMarkProps(worker, worker.name);
-  const bg =
-    worker.type === 'ai_agent'
-      ? 'bg-[var(--accent-default)] text-primary-foreground'
-      : worker.type === 'robot'
-        ? 'bg-[var(--surface-raised)] text-[var(--text-tertiary)]'
-        : 'bg-muted text-foreground';
   return (
     <UnreachableAvatarTooltip worker={worker} name={worker.name}>
-      <div
-        className={`w-8 h-8 rounded-full ${bg} flex items-center justify-center text-[11px] font-semibold flex-shrink-0 ${mark.ringClass}`}
-        title={mark.title}
-        tabIndex={mark.tabIndex}
-        aria-label={mark.ariaLabel}
-        data-unreachable={mark.unreachable}
-      >
-        {initials}
+      <div className="flex shrink-0 rounded-full" tabIndex={mark.tabIndex} aria-label={mark.ariaLabel}>
+        <WorkerAvatar worker={worker} size={32} />
       </div>
     </UnreachableAvatarTooltip>
   );

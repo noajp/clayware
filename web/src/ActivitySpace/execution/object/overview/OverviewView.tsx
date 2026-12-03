@@ -10,7 +10,6 @@ import type { ElementWithDetails, ClaywareObjectWithChildren } from '@/hooks/use
 import { toggleReaction, updateObject, useWorkers } from '@/hooks/useSupabase';
 import { useObjectReactions } from '@/hooks/commentData';
 import { useAuthContext } from '@/providers/AuthProvider';
-import { Button } from '@/ui/button';
 import { Plus } from '@/ui/icons';
 import { DropdownMenuItem } from '@/ui/dropdown-menu';
 import { PageActionRow } from '@/Function/shared/PageActionRow';
@@ -21,7 +20,7 @@ import { LinkedNoteEmbed } from '@/ActivitySpace/artifacts/notebook/LinkedNoteEm
 import { MilestoneList } from '@/Function/widget/widgets/MilestonesWidget';
 import { ObjectCommentsPanel } from '../ObjectCommentsPanel';
 import { ObjectIcon } from '@/Frame/icons';
-import { DetailPage, PageHead, PageSection } from '@/Function/shared/PageHead';
+import { DetailPage, PageHead, PageSection, SectionButton } from '@/Function/shared/PageHead';
 import { ArtifactsSection } from '@/ActivitySpace/strategy/ArtifactsSection';
 import { ItemIconButton, useItemLook } from '@/Function/shared/itemIcon/IconPicker';
 import { useI18n } from '@/Function/i18n/I18nProvider';
@@ -158,9 +157,7 @@ export function OverviewView({
               {board.layout.main.some((w) => w.type === 'generated-app') && <WidgetZone zone="main" only={CANVAS_ONLY} />}
 
               <PageSection title={t('Milestones')} action={
-                <Button variant="ghost" size="icon-xs" aria-label={t('Add milestone')} onClick={() => setAddingMilestone(true)}>
-                  <Plus size={14} />
-                </Button>
+                <SectionButton label={t('Add milestone')} onClick={() => setAddingMilestone(true)}><Plus size={14} /></SectionButton>
               }>
                 <MilestoneList ids={milestoneIds} names={milestoneNames} objectId={object.id} editable
                   adding={addingMilestone} onAddingChange={setAddingMilestone} elements={elements} />

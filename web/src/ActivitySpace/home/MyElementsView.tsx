@@ -34,7 +34,7 @@ import { QuickAddElementPopup, type NewElementInput } from '@/ActivitySpace/exec
 import { ElementsList } from '@/ActivitySpace/execution/element/ElementsList';
 import type { ColumnId, DataColumn } from '@/Function/shared/listTable/useListColumns';
 import { ELEMENT_DEFAULT_VISIBLE } from '@/Function/shared/listConfig';
-import { Button, ButtonAppearanceProvider } from '@/ui/button';
+import { Button } from '@/ui/button';
 import type { NavigationState } from '@/types/navigation';
 import { pushUndo } from '@/Function/shared/element/bulkUndo';
 import {
@@ -323,7 +323,6 @@ export function MyElementsView({ onRefresh, onNavigate, onViewChange, embedded =
           <span className="hidden sm:inline">{t('New Element')}</span>
         </Button>
         {userId && (
-          <ButtonAppearanceProvider appearance="navigation">
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button variant="ghost" size="icon-sm" aria-label={t('More options')} title={t('More options')}>
@@ -337,7 +336,6 @@ export function MyElementsView({ onRefresh, onNavigate, onViewChange, embedded =
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
-          </ButtonAppearanceProvider>
         )}
         {deletedOpen && userId && (
           <DeletedElementsDialog mine={userId} onClose={() => setDeletedOpen(false)} onRestored={() => { void fetchMine(); void onRefresh?.(); }} />
@@ -368,7 +366,6 @@ export function MyElementsView({ onRefresh, onNavigate, onViewChange, embedded =
             </Button>
           }
           more={userId ? (
-            <ButtonAppearanceProvider appearance="navigation">
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <Button variant="ghost" size="icon-sm" aria-label={t('More options')} title={t('More options')}>
@@ -382,7 +379,6 @@ export function MyElementsView({ onRefresh, onNavigate, onViewChange, embedded =
                   </DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>
-            </ButtonAppearanceProvider>
           ) : undefined}
         />
         {deletedOpen && userId && (

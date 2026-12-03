@@ -2,9 +2,11 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Search, Upload } from '@/ui/icons';
+import { Search } from '@/ui/icons';
 import { useI18n } from '@/Function/i18n/I18nProvider';
 import { FileTypeIcon } from '@/Function/office/fileTypeIcon';
+import { MENU_ROW, MENU_SEPARATOR, MENU_SURFACE } from '@/ui/menu-styles';
+import { MenuIcon } from '@/ui/icons/MenuIcon';
 import { attachmentSource, useAttachment, useSpaceAttachments, type SpaceFile } from '@/hooks/attachmentData';
 
 // A file placed in the text: an ```clayware block whose view is `file` and whose
@@ -72,7 +74,7 @@ export function ArtifactPicker({ spaceId, x, y, onPick, onUpload, onClose }: {
     return () => document.removeEventListener('mousedown', away);
   }, [onClose]);
   return (
-    <div data-artifact-picker className="fixed z-50 w-80 overflow-hidden rounded-lg border border-border bg-popover shadow-xl" style={{ left: x, top: y }}>
+    <div data-artifact-picker className={`${MENU_SURFACE} fixed w-80 p-0`} style={{ left: x, top: y }}>
       <div className="flex items-center gap-2 border-b border-border/60 px-3 py-2 text-muted-foreground">
         <Search size={14} />
         <input autoFocus value={query} aria-label={t('Search files')} placeholder={t('Search files')}
@@ -86,16 +88,16 @@ export function ArtifactPicker({ spaceId, x, y, onPick, onUpload, onClose }: {
           }}
           className="no-focus-ring min-w-0 flex-1 border-0 bg-transparent p-0 text-[13px] text-foreground placeholder:text-muted-foreground/70" />
       </div>
-      <div role="listbox" className="max-h-64 overflow-y-auto py-1">
+      <div role="listbox" className="max-h-64 overflow-y-auto p-1">
         <button type="button" onClick={onUpload}
-          className="flex w-full items-center gap-2.5 px-3 py-1.5 text-left text-[13px] text-foreground hover:bg-muted/40">
-          <Upload size={16} className="shrink-0 text-muted-foreground" />{t('Upload from this computer')}
+          className={MENU_ROW}>
+          <MenuIcon name="upload" />{t('Upload from this computer')}
         </button>
-        {found.length > 0 && <div className="my-1 border-t border-border/50" />}
+        {found.length > 0 && <div className={MENU_SEPARATOR} />}
         {found.map((f, i) => (
           <button key={f.id} type="button" role="option" aria-selected={i === index}
             onMouseEnter={() => setIndex(i)} onClick={() => onPick(f)}
-            className={`flex w-full items-center gap-2.5 px-3 py-1.5 text-left ${i === index ? 'bg-muted' : ''}`}>
+            className={`${MENU_ROW} ${i === index ? 'bg-[var(--surface-strong)]' : ''}`}>
             <FileTypeIcon name={f.name} mime={f.mime_type} size={16} />
             <span className="min-w-0 flex-1 truncate text-[13px] text-foreground">{f.name}</span>
             {f.owner_label && <span className="max-w-[90px] shrink-0 truncate text-[11px] text-muted-foreground">{f.owner_label}</span>}

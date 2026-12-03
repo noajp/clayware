@@ -38,7 +38,7 @@ export function HeartbeatInboxCard({ runId, title, body }: {
       </section>
       {runId && (
         <div>
-          <h2 className="text-[13px] font-medium text-foreground">{t('The wake’s record')}</h2>
+          <h2 className="text-[13px] font-semibold text-foreground">{t('The wake’s record')}</h2>
           <div className="mt-2">
             <WakeSteps runId={runId} />
           </div>

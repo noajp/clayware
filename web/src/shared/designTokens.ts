@@ -86,7 +86,7 @@ export const CONTROL = {
   /** Icon-only controls are the square of the same step. */
   square: { xs: 'size-6', sm: 'size-7', md: 'size-8', lg: 'size-11' },
   /** Horizontal padding. Vertical padding is never used — height is declared. */
-  padX: { xs: 'px-2', sm: 'px-2.5', md: 'px-3', lg: 'px-4' },
+  padX: { xs: 'px-2.5', sm: 'px-3', md: 'px-3.5', lg: 'px-4' },
   /** Gap between icon and label (minimum 6px so small icons never crowd text). */
   gap: { xs: 'gap-1.5', sm: 'gap-1.5', md: 'gap-1.5', lg: 'gap-2' },
   /** Label type. 12px = FONT.sm, 13px = FONT.base (unified across controls). */

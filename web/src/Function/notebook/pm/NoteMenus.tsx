@@ -10,6 +10,8 @@ import {
 import { ElementIcon } from '@/Function/shared/conceptIcons';
 import { useEscapeLayer } from '@/Function/shared/keyboard';
 import { useI18n } from '@/Function/i18n/I18nProvider';
+import { MENU_DEFAULT_WIDTH, MENU_ROW, MENU_SECTION_LABEL, MENU_SEPARATOR, MENU_SURFACE } from '@/ui/menu-styles';
+import { MenuIcon, type MenuIconName } from '@/ui/icons/MenuIcon';
 import type { Align, BlockTag, ListKind } from './commands';
 
 // The Note editor's menus: the toolbar over selected text, "/", a table
@@ -34,7 +36,7 @@ export function FloatingToolbar({ x, y, markdownOnly, onMark, onAlign, onList, o
   const left = Math.max(8, Math.min(window.innerWidth - width - 8, x - width / 2));
   const top = Math.max(8, y - 40);
   return createPortal(
-    <div className="fixed z-50 flex items-center gap-0.5 rounded-lg border border-border bg-popover px-1 py-1 shadow-lg"
+    <div className={`${MENU_SURFACE} fixed flex items-center gap-0.5`}
       style={{ left, top, width }}
       onMouseDown={(e) => e.preventDefault() /* keep the selection */}>
       <TbStyleDropdown onBlock={onBlock} />
@@ -65,7 +67,7 @@ function TbBtn({ icon: Icon, title, onClick }: { icon: React.ComponentType<{ siz
   const { t } = useI18n();
   return (
     <button type="button" title={t(title)} aria-label={t(title)} onClick={onClick}
-      className="inline-flex h-7 w-7 items-center justify-center rounded text-foreground/80 hover:bg-accent hover:text-foreground">
+      className="inline-flex h-7 w-7 items-center justify-center rounded-md text-foreground/70 hover:bg-[var(--surface-strong)] hover:text-foreground">
       <Icon size={14} />
     </button>
   );
@@ -100,10 +102,10 @@ function TbStyleDropdown({ onBlock }: { onBlock: (tag: BlockTag) => void }) {
         <ChevronDown size={11} />
       </button>
       {open && (
-        <div className="absolute left-0 top-full mt-1 min-w-[160px] rounded-lg border border-border bg-popover py-1 shadow-xl">
+        <div className={`${MENU_SURFACE} absolute left-0 top-full mt-1 min-w-[160px]`}>
           {STYLE_OPTIONS.map((opt) => (
             <button key={opt.tag} type="button" onClick={() => { onBlock(opt.tag); setOpen(false); }}
-              className={`flex w-full items-center px-3 py-1.5 text-foreground transition-colors hover:bg-accent ${opt.className}`}>
+              className={`${MENU_ROW} ${opt.className}`}>
               {t(opt.label)}
             </button>
           ))}
@@ -144,20 +146,20 @@ export function SlashMenu({ x, y, query, items, index, onHover, onPick, onClose 
     <>
       <div className="fixed inset-0 z-40" onMouseDown={(e) => { e.preventDefault(); onClose(); }} />
       <div role="listbox" aria-label={t('Insert a block')}
-        className="fixed z-50 w-64 overflow-y-auto rounded-lg border border-border bg-popover py-1 shadow-xl"
+        className={`${MENU_SURFACE} fixed w-64`}
         style={{ left: Math.min(x, window.innerWidth - 272), top, maxHeight: SLASH_MENU_HEIGHT }}
         onMouseDown={(e) => e.preventDefault()}>
-        {query && <p className="px-3 pb-1 pt-0.5 text-[11.5px] text-muted-foreground">/{query}</p>}
+        {query && <p className="px-2 pb-1 pt-0.5 text-[11px] text-muted-foreground">/{query}</p>}
         {items.map((item, i) => (
           <div key={item.id}>
             {!query && item.group !== items[i - 1]?.group && (
-              <p className={`px-3 pb-1 text-[11px] font-medium text-muted-foreground ${i ? 'mt-1 border-t border-border/50 pt-2' : 'pt-1'}`}>{t(item.group)}</p>
+              <p className={`${MENU_SECTION_LABEL} ${i ? '-mx-1 mt-1 border-t border-border/60 px-3 pt-2' : ''}`}>{t(item.group)}</p>
             )}
             <button type="button" role="option" aria-selected={i === index}
               ref={i === index ? (node) => node?.scrollIntoView({ block: 'nearest' }) : undefined}
               onMouseEnter={() => { if (i !== index) onHover(i); }}
               onClick={() => onPick(item)}
-              className={`flex w-full items-center gap-2.5 px-3 py-1.5 text-left ${i === index ? 'bg-muted' : ''}`}>
+              className={`${MENU_ROW} ${i === index ? 'bg-[var(--surface-strong)]' : ''}`}>
               <span className="flex size-5 shrink-0 items-center justify-center text-muted-foreground">{item.icon}</span>
               <span className="min-w-0 flex-1">
                 <span className="block text-[13px] text-foreground">{item.translated ? item.label : t(item.label)}</span>
@@ -166,7 +168,7 @@ export function SlashMenu({ x, y, query, items, index, onHover, onPick, onClose 
             </button>
           </div>
         ))}
-        {!items.length && <p className="px-3 py-2 text-[12px] text-muted-foreground">{t('Nothing matches.')}</p>}
+        {!items.length && <p className="px-2 py-2 text-[12px] text-muted-foreground">{t('Nothing matches.')}</p>}
       </div>
     </>,
     document.body,
@@ -187,42 +189,41 @@ export function TableContextMenu({ x, y, canMerge, canSplit, onAction, onClose }
     document.addEventListener('mousedown', onDown);
     return () => document.removeEventListener('mousedown', onDown);
   }, [onClose]);
-  const left = Math.min(x, window.innerWidth - 200);
+  const left = Math.min(x, window.innerWidth - 232);
   const top = Math.min(y, window.innerHeight - 320);
   return createPortal(
-    <div data-table-menu className="fixed z-50 w-max min-w-[180px] rounded-lg border border-border bg-popover py-1 shadow-xl"
+    <div data-table-menu className={`${MENU_SURFACE} ${MENU_DEFAULT_WIDTH} fixed`}
       style={{ left, top }} onMouseDown={(e) => e.preventDefault()}>
       {(canMerge || canSplit) && <>
-        {canMerge && <TblMenuItem label="Merge cells" onSelect={() => onAction('merge')} />}
-        {canSplit && <TblMenuItem label="Split cell" onSelect={() => onAction('split')} />}
+        {canMerge && <TblMenuItem icon="merge" label="Merge cells" onSelect={() => onAction('merge')} />}
+        {canSplit && <TblMenuItem icon="split" label="Split cell" onSelect={() => onAction('split')} />}
         <TblDivider />
       </>}
-      <TblMenuItem label="Move row up" onSelect={() => onAction('row-up')} />
-      <TblMenuItem label="Move row down" onSelect={() => onAction('row-down')} />
-      <TblMenuItem label="Move column left" onSelect={() => onAction('col-left')} />
-      <TblMenuItem label="Move column right" onSelect={() => onAction('col-right')} />
+      <TblMenuItem icon="up" label="Move row up" onSelect={() => onAction('row-up')} />
+      <TblMenuItem icon="down" label="Move row down" onSelect={() => onAction('row-down')} />
+      <TblMenuItem icon="left" label="Move column left" onSelect={() => onAction('col-left')} />
+      <TblMenuItem icon="right" label="Move column right" onSelect={() => onAction('col-right')} />
       <TblDivider />
-      <TblMenuItem label="Delete row" danger onSelect={() => onAction('delete-row')} />
-      <TblMenuItem label="Delete column" danger onSelect={() => onAction('delete-col')} />
-      <TblMenuItem label="Delete table" danger onSelect={() => onAction('delete-table')} />
+      <TblMenuItem icon="delete" label="Delete row" onSelect={() => onAction('delete-row')} />
+      <TblMenuItem icon="delete" label="Delete column" onSelect={() => onAction('delete-col')} />
+      <TblMenuItem icon="delete" label="Delete table" onSelect={() => onAction('delete-table')} />
     </div>,
     document.body,
   );
 }
 
-function TblMenuItem({ label, onSelect, danger }: { label: string; onSelect: () => void; danger?: boolean }) {
+function TblMenuItem({ icon, label, onSelect }: { icon: MenuIconName; label: string; onSelect: () => void }) {
   const { t } = useI18n();
   return (
-    <button type="button" onClick={onSelect}
-      className={['w-full rounded px-2.5 py-1 text-left text-[12px] transition-colors',
-        danger ? 'text-[var(--status-danger)] hover:bg-[var(--status-danger)]/10' : 'text-foreground/80 hover:bg-accent hover:text-foreground'].join(' ')}>
+    <button type="button" onClick={onSelect} className={MENU_ROW}>
+      <MenuIcon name={icon} />
       {t(label)}
     </button>
   );
 }
 
 function TblDivider() {
-  return <div className="my-1 h-px bg-border" />;
+  return <div className={MENU_SEPARATOR} />;
 }
 
 // ── "+" beside a table ───────────────────────────────────────────────────

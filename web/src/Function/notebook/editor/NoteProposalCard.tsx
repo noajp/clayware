@@ -6,6 +6,7 @@ import { Check, CheckCheck, ChevronLeft, ChevronRight, Sparkles, X } from '@/ui/
 import { useI18n } from '@/Function/i18n/I18nProvider';
 import type { NoteProposalKind } from '@/hooks/noteAi';
 import type { ResolvedProposal } from '../noteAiModel';
+import { MENU_SURFACE } from '@/ui/menu-styles';
 
 interface NoteProposalCardProps {
   proposals: ResolvedProposal[];
@@ -90,7 +91,7 @@ export function NoteProposalCard({
       role="region"
       aria-label={t('AI revision proposals')}
       onMouseDown={(e) => e.preventDefault()}
-      className="fixed z-40 rounded-lg border border-border bg-[var(--surface-overlay)] p-2.5 shadow-[var(--shadow-overlay)]"
+      className={`${MENU_SURFACE} fixed p-2.5`}
       style={{ left, top, width: cardWidth }}
     >
       {/* Header: kind badge, reason, pagination */}

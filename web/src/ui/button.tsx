@@ -127,7 +127,6 @@ function Button({
   const resolvedAlign = size?.startsWith('icon-') ? 'center' : align;
   const Comp = asChild ? Slot : "button"
   const worded = !size?.startsWith('icon-') && !multiline;
-  const ownPadding = /(^|\s)p[xlr]-/.test(className ?? '');
 
   return (
     <Comp
@@ -139,8 +138,6 @@ function Button({
         // A button with words is a capsule, whatever it does — flat, no bevel — so
         // two side by side are one shape. Icon-only ones stay square, except a filled one.
         ((appearance === 'control' && worded) || variant === 'primary' || variant === 'danger') && !/(^|\s)rounded-/.test(className ?? '') && 'rounded-full',
-        // Room for the round ends, unless the caller sets its own.
-        worded && size !== 'xs' && !ownPadding && (variant === 'primary' || variant === 'danger' ? 'px-3.5' : appearance === 'control' && 'px-3'),
         appearance === 'control' && shape === 'tab' && variant === 'ghost' && 'border-transparent hover:border-transparent bg-transparent text-[var(--text-secondary)] hover:bg-[var(--surface-strong)] hover:text-[var(--text-primary)]',
         appearance === 'control' && shape === 'tab' && variant === 'secondary' && 'bg-[var(--surface-strong)] border-transparent hover:border-transparent text-[var(--text-primary)] hover:bg-[var(--surface-strong)]',
         appearance !== 'control' && shape !== 'tab' && 'rounded-[var(--control-action-radius)] border-transparent hover:border-transparent aria-pressed:border-transparent aria-selected:border-transparent',

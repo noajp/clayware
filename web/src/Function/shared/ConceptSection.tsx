@@ -3,6 +3,7 @@
 import { useState, type ReactNode } from 'react';
 import { MoreHorizontal, Plus, SlidersHorizontal } from '@/ui/icons';
 import { useHiddenSections } from '@/Function/shared/sectionVisibility';
+import { MORE_BUTTON } from '@/Function/shared/ActionMenus';
 import { DisclosureTriangle } from '@/Function/shared/DisclosureTriangle';
 import { useI18n } from '@/Function/i18n/I18nProvider';
 import { FONT } from '@/shared/designTokens';
@@ -36,8 +37,6 @@ function readHidden(id: string, fallback: readonly string[]): Set<string> {
   } catch { /* private window */ }
   return new Set(fallback);
 }
-
-const HEADER_BUTTON = 'inline-flex size-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-[var(--surface-strong)] hover:text-foreground data-[state=open]:bg-[var(--surface-strong)] data-[state=open]:text-foreground';
 
 export function ConceptSection({
   page, id, title, count, columns = [], defaultHidden = [], addLabel, onAdd, addMenu, addAnchor, empty, children,
@@ -98,7 +97,7 @@ export function ConceptSection({
           {columns.length > 0 && !empty && (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <button type="button" aria-label={t('Display')} title={t('Display')} className={HEADER_BUTTON}>
+                <button type="button" aria-label={t('Display')} title={t('Display')} className={MORE_BUTTON}>
                   <SlidersHorizontal size={14} />
                 </button>
               </DropdownMenuTrigger>
@@ -114,13 +113,13 @@ export function ConceptSection({
             </DropdownMenu>
           )}
           {canAdd && addTrigger(
-            <button type="button" aria-label={addLabel} title={addLabel} onClick={onAdd} className={HEADER_BUTTON}>
-              <Plus size={16} />
+            <button type="button" aria-label={addLabel} title={addLabel} onClick={onAdd} className={MORE_BUTTON}>
+              <Plus size={14} />
             </button>,
           )}
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <button type="button" aria-label={t('{name} actions', { name: title })} title={t('More')} className={HEADER_BUTTON}>
+              <button type="button" aria-label={t('{name} actions', { name: title })} title={t('More')} className={MORE_BUTTON}>
                 <MoreHorizontal size={14} />
               </button>
             </DropdownMenuTrigger>

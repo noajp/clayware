@@ -658,7 +658,7 @@ export function GanttView({
 
   // Out, the scale, in, and back to today — one quiet group.
   const scaleControl = (
-    <div className="flex h-7 items-center rounded-md bg-muted/50 p-0.5">
+    <div className="flex h-7 items-center gap-0.5">
       <button type="button" onClick={() => zoomBy(1 / ZOOM_STEP)} disabled={zoomScale <= ZOOM_MIN + 1e-6}
         title={t('Zoom out')} aria-label={t('Zoom out')}
         className="inline-flex size-6 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-[var(--surface-strong)] hover:text-foreground disabled:pointer-events-none disabled:opacity-40">
@@ -667,7 +667,7 @@ export function GanttView({
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <button type="button" title={t('Scale')}
-            className="inline-flex h-6 min-w-[72px] items-center justify-center gap-1 rounded-md px-2 text-[12px] font-medium text-foreground transition-colors hover:bg-[var(--surface-strong)]">
+            className="inline-flex h-6 min-w-[72px] items-center justify-center gap-1 rounded-full px-2.5 text-[12px] font-medium text-foreground transition-colors hover:bg-[var(--surface-strong)]">
             {t(ZOOM_LABEL[zoom])}
             {Math.abs(zoomScale - 1) > 1e-6 && <span className="tabular-nums text-muted-foreground">{Math.round(zoomScale * 100)}%</span>}
             <ChevronDown size={12} className="text-muted-foreground" />
@@ -695,7 +695,7 @@ export function GanttView({
       </button>
       <span aria-hidden className="mx-0.5 h-4 w-px bg-border" />
       <button type="button" onClick={() => scrollToToday(true)} title={t('Today')}
-        className="inline-flex h-6 items-center gap-1.5 rounded-md px-2 text-[12px] font-medium text-foreground transition-colors hover:bg-[var(--surface-strong)]">
+        className="inline-flex h-6 items-center gap-1.5 rounded-full px-2.5 text-[12px] font-medium text-foreground transition-colors hover:bg-[var(--surface-strong)]">
         <CalendarDays size={14} className="text-muted-foreground" />
         {t('Today')}
       </button>
