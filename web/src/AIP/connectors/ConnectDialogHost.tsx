@@ -37,6 +37,8 @@ export function openedForRegistryEntry(entry: DirectoryEntry): OpenedConnection 
 export function ConnectDialogHost(props: {
   spaceId: string; opened: OpenedConnection; integrations: Integration[];
   canEdit: boolean; onClose: () => void; onCreated: (created: Integration) => void;
+  /** As a page in place of its host's list, instead of a dialog. */
+  page?: boolean;
 }) {
   const { opened, integrations } = props;
   // Keep the open dialog on the live row (test results, optimistic edits);
@@ -53,6 +55,7 @@ export function ConnectDialogHost(props: {
       initial={opened.initial}
       onClose={props.onClose}
       onCreated={props.onCreated}
+      page={props.page}
     />
   );
 }

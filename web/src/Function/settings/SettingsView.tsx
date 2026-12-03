@@ -122,8 +122,9 @@ function AreaShell({
   const Icon = item.icon;
   const title = t(item.title ?? item.label);
   return (
-    <section data-settings-area={item.id} aria-label={title}>
-      <div className="mb-6">
+    <section data-settings-area={item.id} aria-label={title} className="group/area">
+      {/* A page opened inside this one (a connection) brings its own heading. */}
+      <div className="mb-6 group-has-[[data-settings-subpage]]/area:hidden">
         {/* Settings has no title bar: on a phone, or with the sidebar closed,
             the way back to the sidebar sits above the page's name. */}
         <div className="mb-3 empty:hidden"><SidebarReveal /></div>

@@ -14,7 +14,7 @@ import { IntegrationIcon } from '@/AIP/connectors/IntegrationDetailDialog';
 // Adding opens the usual connection dialog; once connected, the connection
 // test lists its tools and turns them into the commands agents may use.
 
-export function RegistrySection({ connectedEndpoints, canAdd, onAdd, initialQuery, title, note, searchable = true }: {
+export function RegistrySection({ connectedEndpoints, canAdd, onAdd, initialQuery, title, note, searchable = true, heading = true }: {
   connectedEndpoints: Set<string>;
   canAdd: boolean;
   onAdd: (entry: DirectoryEntry) => void;
@@ -25,6 +25,8 @@ export function RegistrySection({ connectedEndpoints, canAdd, onAdd, initialQuer
   note?: string;
   /** False when the caller's own search box drives `initialQuery`. */
   searchable?: boolean;
+  /** False when the caller already names it. */
+  heading?: boolean;
 }) {
   const { t } = useI18n();
   const [input, setInput] = useState(initialQuery ?? '');
@@ -34,10 +36,10 @@ export function RegistrySection({ connectedEndpoints, canAdd, onAdd, initialQuer
 
   return (
     <section className="space-y-3">
-      <div>
+      {heading && <div>
         <h2 className={`${FONT.lg} text-foreground`}>{t(title ?? 'From the MCP Registry')}</h2>
         <p className="mt-1 text-[12px] text-muted-foreground">{t(note ?? 'Servers listed in the public MCP Registry that run remotely. Anyone can list a server there, so add only ones you trust.')}</p>
-      </div>
+      </div>}
       {searchable && <div className="relative">
         <Search size={14} aria-hidden="true" className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground" />
         <Input value={input} onChange={(e) => setInput(e.target.value)} placeholder={t('Search the registry…')} aria-label={t('Search the registry…')}

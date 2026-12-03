@@ -1,8 +1,7 @@
 'use client';
 
-import { FONT } from '@/shared/designTokens';
-import { cn } from '@/lib/utils';
 import { useI18n } from '@/Function/i18n/I18nProvider';
+import { ServiceGroup, ServiceRow } from './ServiceRow';
 import { readLastTest, testOutcomeLabel } from './catalog';
 import type { SiteCredentialRow } from './siteCredentialData';
 import { SITE_CREDENTIAL_STATUS_LABELS, siteCredentialStatus } from './siteCredentialModel';
@@ -29,29 +28,14 @@ export function SiteCredentialsSection({ credentials, loading, error, isOwner, o
   if (!error && !loading && credentials.length === 0) return null;
   if (!error && loading) return null;
 
+  if (error) return <p role="alert" className="text-[12px] text-[var(--status-danger)]">{t("Couldn't load site logins: {error}", { error: error.message })}</p>;
   return (
-    <section className="space-y-3">
-      <div>
-        <h2 className={`${FONT.lg} text-foreground`}>{t('Site logins')}</h2>
-        <p className="mt-1 max-w-xl text-[12px] text-muted-foreground">
-          {t('Sign-ins for websites that have no connection. The saved username and password are used only on that site, and the password is never shown back.')}
-        </p>
-      </div>
-
-      {ownerKnown && !isOwner && (
-        <p className="text-[12px] text-muted-foreground">{t('Only Space owners can save or change site logins. You can see which sites have one.')}</p>
-      )}
-
-      {error ? (
-        <p className="text-[12px] text-[var(--status-danger)]">{t("Couldn't load site logins: {error}", { error: error.message })}</p>
-      ) : (
-        <div>
-          {credentials.map((c) => (
-            <SiteCredentialRowView key={c.id} credential={c} onOpen={() => onOpen(c)} />
-          ))}
-        </div>
-      )}
-    </section>
+    <ServiceGroup title={t('Site logins')}
+      note={ownerKnown && !isOwner
+        ? t('Only Space owners can save or change site logins. You can see which sites have one.')
+        : t('Sign-ins for websites that have no connection. The saved username and password are used only on that site, and the password is never shown back.')}>
+      {credentials.map((c) => <SiteCredentialRowView key={c.id} credential={c} onOpen={() => onOpen(c)} />)}
+    </ServiceGroup>
   );
 }
 
@@ -68,19 +52,13 @@ function SiteCredentialRowView({ credential, onOpen }: { credential: SiteCredent
       : null,
   ].filter(Boolean).join(' · ');
   return (
-    <button type="button" onClick={onOpen}
-      className="-mx-2 flex w-[calc(100%+16px)] items-center gap-3 rounded-md px-2 py-2 text-left outline-none transition-colors hover:bg-[var(--surface-strong)] focus-visible:bg-[var(--surface-strong)]">
-      <div className="min-w-0 flex-1">
-        <div className="truncate font-mono text-[13px] font-medium text-foreground">{credential.origin}</div>
-        {meta && <div className="truncate text-[12px] text-muted-foreground">{meta}</div>}
-      </div>
-      <span className="inline-flex shrink-0 items-center gap-1.5 text-[11px] text-muted-foreground">
-        <span aria-hidden="true" className={cn('h-1.5 w-1.5 rounded-full',
-          status === 'saved' ? 'bg-[var(--status-success)]'
-            : status === 'action-needed' ? 'bg-[var(--status-danger)]'
-            : 'bg-[var(--text-muted)]')} />
-        {t(SITE_CREDENTIAL_STATUS_LABELS[status])}
-      </span>
-    </button>
+    <ServiceRow name={siteName(credential.origin)} icon={null} detail={meta || null}
+      status={status === 'saved' ? null : { label: t(SITE_CREDENTIAL_STATUS_LABELS[status]), tone: status === 'action-needed' ? 'danger' : 'muted' }}
+      action={t('View')} onOpen={onOpen} />
   );
+}
+
+/** The site's host; its whole origin when that is not a URL. */
+function siteName(origin: string): string {
+  try { return new URL(origin).host; } catch { return origin; }
 }

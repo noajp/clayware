@@ -1,11 +1,12 @@
 'use client';
 
-import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { ChevronDown, ExternalLink } from '@/ui/icons';
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { ChevronDown, ChevronLeft, ExternalLink } from '@/ui/icons';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/ui/dialog';
 import { Button } from '@/ui/button';
 import { Input } from '@/ui/input';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, MenuCheck } from '@/ui/dropdown-menu';
+import { FONT, SETTINGS_ISLAND } from '@/shared/designTokens';
 import { cn } from '@/lib/utils';
 import { appDialog } from '@/Function/shared/appDialogStore';
 import { formatError } from '@/Function/shared/formatError';
@@ -20,7 +21,7 @@ import {
 import { useIntegrationActions, useIntegrationOAuthStatus } from './data';
 import { CopyField } from './CopyField';
 import { supabaseProjectUrl } from '@/lib/supabase';
-import { CommandPermissions } from './CommandPermissions';
+import { CommandPermissions, hasCommands } from './CommandPermissions';
 import { useActiveDraftForIntegration } from './draftData';
 import { draftPermissionHashWeb, draftStructureHashWeb } from './draftModel';
 
@@ -156,7 +157,11 @@ function SourceChip({ source }: { source: IntegrationSource }) {
   );
 }
 
-export function IntegrationDetailDialog({ spaceId, preset, integration, canEdit, onClose, onCreated, initial }: {
+/** Settings › Connectors shows a connection as its own page, each part an
+ *  island; every other surface opens it as a dialog. */
+const PageContext = createContext(false);
+
+export function IntegrationDetailDialog({ spaceId, preset, integration, canEdit, onClose, onCreated, initial, page = false }: {
   spaceId: string;
   preset: IntegrationPreset;
   integration: Integration | null;
@@ -165,6 +170,8 @@ export function IntegrationDetailDialog({ spaceId, preset, integration, canEdit,
   canEdit: boolean;
   onClose: () => void;
   onCreated: (created: Integration) => void;
+  /** In place of the list, with a way back, instead of over the page. */
+  page?: boolean;
 }) {
   const { t, locale } = useI18n();
   const actions = useIntegrationActions(spaceId);
@@ -371,53 +378,40 @@ export function IntegrationDetailDialog({ spaceId, preset, integration, canEdit,
     } catch (e) { setError(t(formatError(e))); }
   };
 
-  return (
-    <Dialog open onOpenChange={(next) => { if (!next) onClose(); }}>
-      <DialogContent className="max-h-[calc(100dvh-48px)] overflow-y-auto sm:max-w-lg">
-        {/* The first screen answers what this is and how it connects: who
-            made it, where its docs are, and — for a service that connects
-            by signing in — the one button that does it all. A connection
-            that takes a pasted credential, or a custom one, is a form, so
-            its Connect stays under the form. */}
-        <DialogHeader>
-          <div className="flex items-start gap-3">
-            <IntegrationIcon name={integration?.name ?? preset.name} icon={integration?.icon ?? preset.icon} size={40} />
-            <div className="min-w-0 flex-1">
-              <DialogTitle className="truncate">{integration?.name ?? t(preset.name)}</DialogTitle>
-              <DialogDescription className="mt-1 text-[12px]">{t(preset.description)}</DialogDescription>
-              <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[11px] text-muted-foreground">
-                <SourceChip source={preset.source} />
-                {!preset.custom && <span>{t('Built by {name}', { name: t(preset.builtBy) })}</span>}
-                {!preset.custom && <span aria-hidden="true">·</span>}
-                <span>{t(KIND_LABELS[preset.kind])}</span>
-                {preset.docsUrl && (
-                  <>
-                    <span aria-hidden="true">·</span>
-                    <a href={preset.docsUrl} target="_blank" rel="noreferrer"
-                      className="inline-flex items-center gap-1 underline-offset-2 transition-colors hover:text-foreground hover:underline">
-                      {t('Docs')}
-                      <ExternalLink size={12} aria-hidden="true" />
-                    </a>
-                  </>
-                )}
-              </div>
-            </div>
-          </div>
-          {canEdit && isNew && !preset.custom && (oauth || unavailable) && (
-            <div className="pt-3">
-              {unavailable ? (
-                <Button variant="primary" size="sm" disabled>{t('Connect')}</Button>
-              ) : oauthStatus === false ? (
-                <Button variant="primary" size="sm" disabled>{t('Needs setup')}</Button>
-              ) : (
-                <Button variant="primary" size="sm" onClick={connect} disabled={busy || !oauthReady}>
-                  {actions.create.isPending || actions.signIn.isPending ? t(copy.opening) : t(copy.signIn)}
-                </Button>
-              )}
-            </div>
-          )}
-        </DialogHeader>
+  const title = integration?.name ?? t(preset.name);
+  const about = (
+    <div className={cn('mt-2 flex flex-wrap items-center gap-1.5 text-[11px] text-muted-foreground', page && 'justify-center')}>
+      <SourceChip source={preset.source} />
+      {!preset.custom && <span>{t('Built by {name}', { name: t(preset.builtBy) })}</span>}
+      {!preset.custom && <span aria-hidden="true">·</span>}
+      <span>{t(KIND_LABELS[preset.kind])}</span>
+      {preset.docsUrl && (
+        <>
+          <span aria-hidden="true">·</span>
+          <a href={preset.docsUrl} target="_blank" rel="noreferrer"
+            className="inline-flex items-center gap-1 underline-offset-2 transition-colors hover:text-foreground hover:underline">
+            {t('Docs')}
+            <ExternalLink size={12} aria-hidden="true" />
+          </a>
+        </>
+      )}
+    </div>
+  );
+  // A service that connects by signing in has one button that does it all.
+  const signInButton = canEdit && isNew && !preset.custom && (oauth || unavailable) && (
+    unavailable ? (
+      <Button variant="primary" size="sm" disabled>{t('Connect')}</Button>
+    ) : oauthStatus === false ? (
+      <Button variant="primary" size="sm" disabled>{t('Needs setup')}</Button>
+    ) : (
+      <Button variant="primary" size="sm" onClick={connect} disabled={busy || !oauthReady}>
+        {actions.create.isPending || actions.signIn.isPending ? t(copy.opening) : t(copy.signIn)}
+      </Button>
+    )
+  );
 
+  const body = (
+    <>
         {unavailable && (
           <p className="rounded-md bg-[var(--status-warning-subtle)] px-3 py-2 text-[12px] text-foreground">{t(unavailable)}</p>
         )}
@@ -430,7 +424,7 @@ export function IntegrationDetailDialog({ spaceId, preset, integration, canEdit,
           </p>
         )}
 
-        <div className="space-y-4">
+        <div className={page ? 'space-y-6' : 'space-y-4'}>
           {preset.custom && (
             <Field label={t('Name')}>
               <Input value={name} onChange={(e) => setName(e.target.value)} disabled={readOnly} placeholder={preset.kind === 'mcp' ? t('My MCP server') : isModel ? t('My model provider') : t('My API')} className="h-8 text-[13px] md:text-[13px]" />
@@ -493,11 +487,14 @@ export function IntegrationDetailDialog({ spaceId, preset, integration, canEdit,
                       {oauthAccount ? t('Connected as {account}', { account: oauthAccount }) : t('Connected')}
                     </span>
                     {canEdit && (
-                      <Button variant="ghost" size="xs" onClick={reconnect} disabled={busy || !oauthReady}>
+                      <Button variant={lastTest && !lastTest.ok ? 'primary' : 'ghost'} size="xs" onClick={reconnect} disabled={busy || !oauthReady}>
                         {actions.signIn.isPending ? t(copy.opening) : t('Reconnect')}
                       </Button>
                     )}
                   </div>
+                  {lastTest && !lastTest.ok && (
+                    <p className="text-[12px] text-[var(--status-danger)]">{t(testOutcomeLabel(lastTest.code))}</p>
+                  )}
                   {oauthAccount && (
                     <p className="text-[12px] text-muted-foreground">{t(copy.actsAs, { account: oauthAccount })}</p>
                   )}
@@ -558,11 +555,17 @@ export function IntegrationDetailDialog({ spaceId, preset, integration, canEdit,
             </p>
           )}
 
+          {/* What agents may do here, from the manifest — an MCP server's own
+              tool list, or the commands a connection was made with. */}
+          {integration && (integration.kind === 'mcp' || hasCommands(integration.manifest)) && (
+            <CommandPermissions integration={integration} spaceId={spaceId} readOnly={readOnly} />
+          )}
+
           {/* On/off and delegation are a connection's settings: a new one
               starts on, asking before every write, and both appear once it
               exists — so a first look reads what it is → the one button →
               what will be asked. */}
-          {integration && <div className="-my-1">
+          {integration && <div className={page ? `${SETTINGS_ISLAND} px-5` : '-my-1'}>
             <ToggleRow flush label={t('Enabled')} desc={isModel ? t('When off, AI agents on this connection do not run.') : t('When off, agents do not see this connection.')} value={enabled}
               disabled={readOnly} onChange={(v) => setLive({ enabled: v })} />
           </div>}
@@ -588,12 +591,6 @@ export function IntegrationDetailDialog({ spaceId, preset, integration, canEdit,
                 </DropdownMenu>
                 <p className="text-[12px] text-muted-foreground">{t(DELEGATION_DESCRIPTIONS[delegation])}</p>
               </div>
-            </Field>
-          )}
-
-          {integration && integration.kind === 'mcp' && (
-            <Field label={t('Commands')}>
-              <CommandPermissions integration={integration} spaceId={spaceId} readOnly={readOnly} />
             </Field>
           )}
 
@@ -639,14 +636,15 @@ export function IntegrationDetailDialog({ spaceId, preset, integration, canEdit,
         </div>
 
         {error && <p role="alert" className="text-[12px] text-[var(--status-danger)]">{error}</p>}
-
-        {canEdit && !unavailable && (
-          <DialogFooter className="items-center sm:justify-between">
+    </>
+  );
+  const footer = canEdit && !unavailable && (
+          <>
             {integration ? (
               <Button variant="danger" size="sm" onClick={disconnect} disabled={busy}>{t('Disconnect')}</Button>
             ) : <span />}
             <div className="flex gap-2">
-              <Button variant="ghost" size="sm" onClick={onClose}>{isNew ? t('Cancel') : t('Close')}</Button>
+              {!page && <Button variant="ghost" size="sm" onClick={onClose}>{isNew ? t('Cancel') : t('Close')}</Button>}
               {isNew && (preset.custom || !oauth) ? (
                 <Button variant="primary" size="sm" onClick={connect} disabled={busy || (oauth && !oauthReady)}>
                   {actions.create.isPending || actions.signIn.isPending ? t('Connecting…') : t('Connect')}
@@ -655,8 +653,45 @@ export function IntegrationDetailDialog({ spaceId, preset, integration, canEdit,
                 <Button variant="primary" size="sm" onClick={saveCustom} disabled={busy}>{t('Save')}</Button>
               ) : null}
             </div>
-          </DialogFooter>
-        )}
+          </>
+  );
+
+  if (page) {
+    return (
+      <PageContext.Provider value>
+        <div data-settings-subpage="" className="space-y-6">
+          <Button variant="ghost" size="sm" onClick={onClose} className="-ml-2">
+            <ChevronLeft size={14} aria-hidden="true" />{t('Connectors')}
+          </Button>
+          <header className="flex flex-col items-center px-4 text-center">
+            <IntegrationIcon name={title} icon={integration?.icon ?? preset.icon} size={56} />
+            <h1 className={`${FONT['2xl']} mt-3 text-foreground`}>{title}</h1>
+            <p className="mt-1 max-w-md text-[13px] leading-5 text-muted-foreground">{t(preset.description)}</p>
+            {about}
+            {signInButton && <div className="pt-4">{signInButton}</div>}
+          </header>
+          {body}
+          {footer && <div className="flex items-center justify-between gap-2">{footer}</div>}
+        </div>
+      </PageContext.Provider>
+    );
+  }
+  return (
+    <Dialog open onOpenChange={(next) => { if (!next) onClose(); }}>
+      <DialogContent className="max-h-[calc(100dvh-48px)] overflow-y-auto sm:max-w-lg">
+        <DialogHeader>
+          <div className="flex items-start gap-3">
+            <IntegrationIcon name={title} icon={integration?.icon ?? preset.icon} size={40} />
+            <div className="min-w-0 flex-1">
+              <DialogTitle className="truncate">{title}</DialogTitle>
+              <DialogDescription className="mt-1 text-[12px]">{t(preset.description)}</DialogDescription>
+              {about}
+            </div>
+          </div>
+          {signInButton && <div className="pt-3">{signInButton}</div>}
+        </DialogHeader>
+        {body}
+        {footer && <DialogFooter className="items-center sm:justify-between">{footer}</DialogFooter>}
       </DialogContent>
     </Dialog>
   );
@@ -859,10 +894,11 @@ function OwnOAuthFields(p: {
 }
 
 function Field({ label, children }: { label: string; children: ReactNode }) {
+  const page = useContext(PageContext);
   return (
     <div>
-      <div className="mb-1.5 text-[12px] font-medium text-muted-foreground">{label}</div>
-      {children}
+      <div className={cn('mb-1.5 text-[12px] font-medium text-muted-foreground', page && 'px-1')}>{label}</div>
+      {page ? <div className={`${SETTINGS_ISLAND} px-5 py-3.5`}>{children}</div> : children}
     </div>
   );
 }

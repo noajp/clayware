@@ -14,11 +14,17 @@ import { useSpaceAutonomy, setAutonomyPin } from './autonomyData';
 import { autonomyLineFor, laneOfManifestCommand, pinChoicesFor, AUTONOMY_INCIDENT_WORDS, type AutonomyLine } from './autonomyModel';
 import type { AutonomyGrant, CommandTrackRecord } from '@/types/database';
 import { Select } from '@/ui/select';
+import { ChevronDown } from '@/ui/icons';
+import { SETTINGS_ISLAND } from '@/shared/designTokens';
+import { cn } from '@/lib/utils';
+import { commandLabel } from './commandLabel';
 
-// What agents may do with an MCP connection, command by command. The
-// commands come from the server's own tool list (the connection test writes
-// them into the integration's manifest); a person only chooses, per command,
-// whether agents may use it freely, must ask first, or may not use it at all.
+// What agents may do with a connection, command by command, in two groups:
+// what it reads and what it changes. The commands come from its manifest (an
+// MCP server's own tool list, or what the connection was made with); a person
+// only chooses, per command, whether agents may use it freely, must ask
+// first, or may not use it at all. The rest of a command — its own name, what
+// it does, its conditions and standing — opens under its row.
 // A command can also carry conditions on its arguments ("repo is Clayware →
 // allowed", "to is *@example.com → allowed, otherwise not allowed"): the
 // first that matches decides, under any delegation. Approving with "Don’t ask
@@ -97,6 +103,14 @@ function readCommands(manifest: Json | null): { commands: Command[]; defaults: R
   return { commands, defaults };
 }
 
+/** Whether a connection's manifest lists anything agents can do. */
+export function hasCommands(manifest: Json | null): boolean {
+  return readCommands(manifest).commands.length > 0;
+}
+
+/** Rows of a group shown before "Show all". */
+const GROUP_ROWS = 8;
+
 export function CommandPermissions({ integration, spaceId, readOnly }: { integration: Integration; spaceId: string; readOnly: boolean }) {
   const { t } = useI18n();
   const actions = useIntegrationActions(spaceId);
@@ -120,7 +134,6 @@ export function CommandPermissions({ integration, spaceId, readOnly }: { integra
       .finally(() => setPinBusy(null));
   };
   const [error, setError] = useState<string | null>(null);
-  const [showAll, setShowAll] = useState(false);
   const { commands, defaults } = readCommands(integration.manifest);
   if (commands.length === 0) {
     return <p className="text-[12px] text-muted-foreground">{t('Run the connection test to list what agents can do here.')}</p>;
@@ -138,82 +151,108 @@ export function CommandPermissions({ integration, spaceId, readOnly }: { integra
   const set = (name: string, permission: Permission) => write(name, (c) => ({ ...c, permission }));
   const setRules = (name: string, rules: Rule[]) => write(name, (c) => ({ ...c, rules }));
 
-  // Commands with conditions first, then writes, then reads.
-  const rank = (c: Command) => (c.rules.length ? 0 : c.effect === 'write' ? 1 : 2);
-  const sorted = [...commands].sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name));
-  const shown = showAll ? sorted : sorted.slice(0, 12);
-  const writes = commands.filter((c) => c.effect === 'write').length;
   const anyCritical = commands.some((c) => criticalClassOfManifestCommand(c) !== null);
+  // Commands with conditions first: they are what a person set by hand.
+  const group = (effect: Command['effect']) => commands.filter((c) => c.effect === effect)
+    .sort((a, b) => Number(b.rules.length > 0) - Number(a.rules.length > 0) || a.name.localeCompare(b.name));
+  const row = (c: Command) => {
+    const effective = c.permission ?? defaults[c.effect];
+    const critical = criticalClassOfManifestCommand(c);
+    // A critical row already carries its "Always asks" chip; the
+    // outcome chip stays off it (under Free action the section's
+    // policy line, not a second chip, says what the mode does).
+    const chip = critical ? null : outcomeChipText(effectiveOutcome(
+      { permission: effective, effect: c.effect, hasRules: c.rules.length > 0, critical },
+      { delegation: integration.delegation, mode },
+    ));
+    return (
+      <CommandRow key={c.name} command={c} label={commandLabel(c.name, integration)}
+        chip={critical ? t('Always asks · {class}', { class: t(CRITICAL_CLASS_LABELS[critical]) }) : chip ? t(chip) : null}
+        control={(
+          <Select size="sm" value={effective} disabled={readOnly || actions.update.isPending} onChange={(e) => set(c.name, e.target.value as Permission)}
+            aria-label={t('Permission for {name}', { name: commandLabel(c.name, integration) })}
+            style={effective === 'deny' ? { color: 'var(--status-danger-text)' } : undefined}>
+            {(['allow', 'ask', 'deny'] as const).map((p) => <option key={p} value={p}>{t(LABEL[p])}</option>)}
+          </Select>
+        )}>
+        <CommandRules rules={c.rules} disabled={readOnly || actions.update.isPending} onChange={(rules) => setRules(c.name, rules)} />
+        {c.effect === 'write' && (
+          <CommandAutonomy
+            grant={autonomy.grants.get(`${integration.id}:${c.name}`) ?? null}
+            record={autonomy.records.get(`${integration.id}:${c.name}`) ?? null}
+            lane={laneOfManifestCommand(c)}
+            critical={critical !== null}
+            readOnly={readOnly}
+            busy={pinBusy === c.name}
+            onPin={(level) => pin(c.name, level)}
+          />
+        )}
+      </CommandRow>
+    );
+  };
   return (
-    <div className="w-full min-w-0 space-y-2 overflow-hidden">
-      <p className="text-[12px] text-muted-foreground">
-        {t('{reads} read and {writes} write commands.', { reads: commands.length - writes, writes })}
-      </p>
-      {/* One policy line, computed from the delegation and the Space's
-          mode by the same mirror the rows use — never a stack of
-          warnings that can tell a different story than the rows. */}
-      <p className="text-[12px] text-muted-foreground">{t(policyLineFor(integration.delegation, mode))}</p>
-      {anyCritical && (
-        <p className="text-[12px] text-muted-foreground">{t('Critical operations (send / money / delete / contract) always ask. Full delegation, “Allowed”, and conditions do not lift them, and they cannot be remembered.')}</p>
-      )}
-      <ul className="min-w-0 divide-y divide-[var(--border-default)]">
-        {shown.map((c) => {
-          const effective = c.permission ?? defaults[c.effect];
-          const critical = criticalClassOfManifestCommand(c);
-          // A critical row already carries its "Always asks" chip; the
-          // outcome chip stays off it (under Free action the section's
-          // policy line, not a second chip, says what the mode does).
-          const chip = critical ? null : outcomeChipText(effectiveOutcome(
-            { permission: effective, effect: c.effect, hasRules: c.rules.length > 0, critical },
-            { delegation: integration.delegation, mode },
-          ));
-          return (
-            <li key={c.name} className="min-w-0 py-1.5 text-[12px]">
-            <div className="flex min-w-0 items-center gap-2">
-              <span className="min-w-0 flex-1 overflow-hidden">
-                <span className="font-mono text-foreground">{c.name}</span>
-                <span className="ml-2 text-muted-foreground">{c.effect === 'read' ? t('read') : t('write')}</span>
-                {critical && (
-                  <span className="ml-2 rounded-full border border-[var(--border-default)] px-1.5 text-[11px] text-[var(--status-warning)]">
-                    {t('Always asks · {class}', { class: t(CRITICAL_CLASS_LABELS[critical]) })}
-                  </span>
-                )}
-                {chip && (
-                  <span className="ml-2 rounded-full border border-[var(--border-default)] px-1.5 text-[11px] text-[var(--status-warning)]">
-                    {t(chip)}
-                  </span>
-                )}
-                {c.description && <span className="line-clamp-1 text-[11px] text-muted-foreground">{c.description}</span>}
-              </span>
-              <Select size="sm" value={effective} disabled={readOnly || actions.update.isPending} onChange={(e) => set(c.name, e.target.value as Permission)}
-                aria-label={t('Permission for {name}', { name: c.name })}
-                style={effective === 'deny' ? { color: 'var(--status-danger-text)' } : undefined}>
-                {(['allow', 'ask', 'deny'] as const).map((p) => <option key={p} value={p}>{t(LABEL[p])}</option>)}
-              </Select>
-            </div>
-            <CommandRules rules={c.rules} disabled={readOnly || actions.update.isPending} onChange={(rules) => setRules(c.name, rules)} />
-            {c.effect === 'write' && (
-              <CommandAutonomy
-                grant={autonomy.grants.get(`${integration.id}:${c.name}`) ?? null}
-                record={autonomy.records.get(`${integration.id}:${c.name}`) ?? null}
-                lane={laneOfManifestCommand(c)}
-                critical={critical !== null}
-                readOnly={readOnly}
-                busy={pinBusy === c.name}
-                onPin={(level) => pin(c.name, level)}
-              />
-            )}
-            </li>
-          );
-        })}
+    <div className="w-full min-w-0 space-y-6">
+      <CommandGroup title={t('Read permissions')} rows={group('read').map(row)} />
+      <CommandGroup title={t('Write and delete permissions')} rows={group('write').map(row)}
+        note={<>
+          {/* One policy line, computed from the delegation and the Space's
+              mode by the same mirror the rows use — never a stack of
+              warnings that can tell a different story than the rows. */}
+          {t(policyLineFor(integration.delegation, mode))}
+          {anyCritical && <> {t('Critical operations (send / money / delete / contract) always ask. Full delegation, “Allowed”, and conditions do not lift them, and they cannot be remembered.')}</>}
+        </>} />
+      {error && <p role="alert" className="text-[12px] text-[var(--status-danger)]">{error}</p>}
+    </div>
+  );
+}
+
+function CommandGroup({ title, rows, note }: { title: string; rows: React.ReactNode[]; note?: React.ReactNode }) {
+  const { t } = useI18n();
+  const [showAll, setShowAll] = useState(false);
+  if (rows.length === 0) return null;
+  return (
+    <section className="min-w-0">
+      <h3 className="mb-1.5 px-1 text-[12px] font-medium text-muted-foreground">{title}</h3>
+      {note && <p className="-mt-0.5 mb-2 px-1 text-[12px] leading-4 text-muted-foreground">{note}</p>}
+      <ul className={`${SETTINGS_ISLAND} min-w-0 divide-y divide-[var(--border-subtle)] px-5`}>
+        {showAll ? rows : rows.slice(0, GROUP_ROWS)}
       </ul>
-      {sorted.length > 12 && (
-        <button type="button" onClick={() => setShowAll((v) => !v)} className="text-[12px] text-muted-foreground hover:text-foreground">
-          {showAll ? t('Show fewer') : t('Show all {count}', { count: sorted.length })}
+      {rows.length > GROUP_ROWS && (
+        <button type="button" aria-expanded={showAll} onClick={() => setShowAll((v) => !v)} className="mt-1.5 px-1 text-[12px] text-muted-foreground hover:text-foreground">
+          {showAll ? t('Show fewer') : t('Show all {count}', { count: rows.length })}
         </button>
       )}
-      {error && <p className="text-[12px] text-[var(--status-danger)]">{error}</p>}
-    </div>
+    </section>
+  );
+}
+
+/** One command: what it does in words and the person's choice; the rest
+ *  opens under it. */
+function CommandRow({ command: c, label, chip, control, children }: {
+  command: Command; label: string; chip: string | null; control: React.ReactNode; children: React.ReactNode;
+}) {
+  const { t } = useI18n();
+  const [open, setOpen] = useState(false);
+  return (
+    <li className="min-w-0 py-2">
+      <div className="flex min-w-0 items-center gap-3">
+        <button type="button" aria-expanded={open} onClick={() => setOpen(!open)}
+          className="-ml-1.5 flex min-h-7 min-w-0 flex-1 items-center gap-1.5 rounded-md px-1.5 text-left text-[13px] text-foreground transition-colors hover:bg-[var(--surface-strong)]">
+          <span className="min-w-0 truncate">{label}</span>
+          <ChevronDown size={12} aria-hidden="true" className={cn('shrink-0 text-muted-foreground transition-transform', open && 'rotate-180')} />
+          {c.rules.length > 0 && <span className="shrink-0 text-[11px] text-muted-foreground">{t('{n} conditions', { n: c.rules.length })}</span>}
+        </button>
+        {control}
+      </div>
+      {chip && <p className="mt-0.5 text-[11px] leading-4 text-[var(--status-warning)]">{chip}</p>}
+      {open && (
+        <div className="space-y-1 pb-1 pt-1 text-[12px] text-muted-foreground">
+          {c.description && <p className="leading-4">{c.description}</p>}
+          <p className="font-mono text-[11px]">{c.name}</p>
+          <div className="-ml-3">{children}</div>
+        </div>
+      )}
+    </li>
   );
 }
 
