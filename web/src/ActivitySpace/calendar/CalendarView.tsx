@@ -751,7 +751,7 @@ export function CalendarView({ elements: sourceElements, objects, onObjectClick,
           onClick={() => setShowColorPicker(false)}
         >
           <div
-            className="gloss-overlay rounded-lg shadow-[var(--shadow-dialog)] p-4 w-[280px]"
+            className="gloss-overlay gloss-dialog rounded-lg p-4 w-[280px]"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between mb-3">

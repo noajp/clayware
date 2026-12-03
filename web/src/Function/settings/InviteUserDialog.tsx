@@ -99,7 +99,7 @@ export function InviteUserDialog({
       onClick={onClose}
     >
       <div
-        className="w-full max-w-md gloss-overlay rounded-lg shadow-[var(--shadow-dialog)] overflow-hidden"
+        className="w-full max-w-md gloss-overlay gloss-dialog rounded-lg overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between px-5 py-4 border-b border-border">

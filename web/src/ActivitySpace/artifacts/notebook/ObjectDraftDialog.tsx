@@ -110,7 +110,7 @@ export function ObjectDraftDialog({ brief, initialDraft, onDraftReady, onClose, 
       }}
     >
       <div
-        className="relative w-full max-w-xl gloss-overlay rounded-lg shadow-[var(--shadow-dialog)] flex flex-col max-h-[88vh] overflow-hidden"
+        className="relative w-full max-w-xl gloss-overlay gloss-dialog rounded-lg flex flex-col max-h-[88vh] overflow-hidden"
         onMouseDown={(e) => e.stopPropagation()}
       >
         {/* Close */}

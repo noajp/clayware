@@ -48,7 +48,7 @@ export function SkillsDialog({ onClose: close }: { onClose: () => void }) {
 
   return createPortal(
     <div className="fixed inset-0 z-[90] flex items-center justify-center p-6" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div ref={trapRef} tabIndex={-1} role="dialog" aria-modal="true" aria-label={tx("マイ・スキル", "My skills")} className="anim-in flex h-[560px] w-[820px] overflow-hidden gloss-overlay shadow-[var(--shadow-dialog)] rounded-[10px] border bg-k-panel">
+      <div ref={trapRef} tabIndex={-1} role="dialog" aria-modal="true" aria-label={tx("マイ・スキル", "My skills")} className="anim-in flex h-[560px] w-[820px] overflow-hidden gloss-overlay gloss-dialog rounded-[10px] border bg-k-panel">
         <aside className="flex w-[230px] shrink-0 flex-col gap-1 border-r border-k-line bg-k-panel-2 p-3">
           <div className="px-2 pb-2 pt-1 text-[11px] font-medium text-k-ink-3">{tx("マイ・スキル", "My skills")}</div>
           {skills.map((k) => (
