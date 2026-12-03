@@ -232,7 +232,7 @@ function ContextMenuShortcut({
     <span
       data-slot="context-menu-shortcut"
       className={cn(
-        "text-muted-foreground ml-auto text-xs tracking-widest",
+        "text-muted-foreground ml-auto text-[12px] leading-4 tracking-widest",
         className
       )}
       {...props}

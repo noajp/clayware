@@ -37,7 +37,7 @@ function readHidden(id: string, fallback: readonly string[]): Set<string> {
   return new Set(fallback);
 }
 
-const HEADER_BUTTON = 'inline-flex size-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground data-[state=open]:bg-muted data-[state=open]:text-foreground';
+const HEADER_BUTTON = 'inline-flex size-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-[var(--surface-strong)] hover:text-foreground data-[state=open]:bg-[var(--surface-strong)] data-[state=open]:text-foreground';
 
 export function ConceptSection({
   page, id, title, count, columns = [], defaultHidden = [], addLabel, onAdd, addMenu, addAnchor, empty, children,
@@ -115,13 +115,13 @@ export function ConceptSection({
           )}
           {canAdd && addTrigger(
             <button type="button" aria-label={addLabel} title={addLabel} onClick={onAdd} className={HEADER_BUTTON}>
-              <Plus size={15} />
+              <Plus size={16} />
             </button>,
           )}
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <button type="button" aria-label={t('{name} actions', { name: title })} title={t('More')} className={HEADER_BUTTON}>
-                <MoreHorizontal size={15} />
+                <MoreHorizontal size={16} />
               </button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">

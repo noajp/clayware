@@ -31,10 +31,10 @@ const later = (fn?: () => void) => () => { if (fn) setTimeout(fn, 0); };
 
 /** The button that opens a "…" menu, wherever one stands: on a row, beside a
  *  page's title, in a heading. */
-export const MORE_BUTTON = 'inline-flex size-6 shrink-0 items-center justify-center rounded-[5px] text-muted-foreground outline-none transition-colors hover:bg-[var(--surface-strong)] hover:text-foreground focus-visible:text-foreground data-[state=open]:bg-[var(--surface-strong)] data-[state=open]:text-foreground';
+export const MORE_BUTTON = 'inline-flex size-6 shrink-0 items-center justify-center rounded-md text-muted-foreground outline-none transition-colors hover:bg-[var(--surface-strong)] hover:text-foreground focus-visible:text-foreground data-[state=open]:bg-[var(--surface-strong)] data-[state=open]:text-foreground';
 
 /** On a row: hidden until the row is hovered, focused or its menu is open. The row is a `group/srow`. */
-export const MORE_BUTTON_ON_ROW = `${MORE_BUTTON} opacity-0 focus-visible:opacity-100 group-hover/srow:opacity-100 data-[state=open]:opacity-100 pointer-coarse:opacity-100`;
+const MORE_BUTTON_ON_ROW = `${MORE_BUTTON} opacity-0 focus-visible:opacity-100 group-hover/srow:opacity-100 data-[state=open]:opacity-100 pointer-coarse:opacity-100`;
 
 type Parts = {
   Item: typeof DropdownMenuItem | typeof ContextMenuItem;

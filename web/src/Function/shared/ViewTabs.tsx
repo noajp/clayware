@@ -25,7 +25,7 @@ export function ViewTabs<T extends string>({ tabs, active, onSelect, label, acti
         return (
           <Button key={v.id} type="button" shape="tab" role="tab" aria-selected={isActive}
             variant={isActive ? 'secondary' : 'ghost'} onClick={() => onSelect(v.id)}>
-            {Icon && <span className={isActive ? 'text-foreground' : 'text-muted-foreground'}><Icon size={13} /></span>}
+            {Icon && <span className={isActive ? 'text-foreground' : 'text-muted-foreground'}><Icon size={14} /></span>}
             {t(v.label)}
           </Button>
         );

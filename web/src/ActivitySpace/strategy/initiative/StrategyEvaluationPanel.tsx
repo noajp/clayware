@@ -360,7 +360,7 @@ function ObjectRow({ object: o, open, onToggle, openElement, onToggleElement, op
         className="flex w-full items-center gap-2 text-left">
         <span className="min-w-0 flex-1 truncate text-[13px] font-medium text-foreground">{o.name}</span>
         {o.finishes === 0 ? (
-          <span className="shrink-0 text-[11px] text-muted-foreground/60">—</span>
+          <span className="shrink-0 text-[11px] text-muted-foreground/70">—</span>
         ) : (
           <span className="shrink-0 text-[11px] tabular-nums text-muted-foreground">
             {t('{n} finishes', { n: o.finishes })}

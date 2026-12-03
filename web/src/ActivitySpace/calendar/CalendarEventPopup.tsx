@@ -93,7 +93,7 @@ export function CalendarEventPopup({ initial, event, elements, onSave, onDelete,
           </span>
           <div className="flex-1" />
           <button type="button" onClick={onClose} aria-label={t('Close')}
-            className="rounded-md p-1 text-muted-foreground transition-colors hover:bg-muted/40 hover:text-foreground">
+            className="rounded-md p-1 text-muted-foreground transition-colors hover:bg-[var(--surface-strong)] hover:text-foreground">
             <X size={14} />
           </button>
         </div>
@@ -110,7 +110,7 @@ export function CalendarEventPopup({ initial, event, elements, onSave, onDelete,
             <input type="time" step={900} value={draft.startTime} aria-label={t('Start time')}
               onChange={(e) => set({ startTime: e.target.value })} className={timeClass} />
           )}
-          <ArrowRight size={13} className="text-muted-foreground" />
+          <ArrowRight size={14} className="text-muted-foreground" />
           <DateField value={draft.endDate} variant="secondary" clearable={false} aria-label="End date"
             onChange={(next) => { if (next) set({ endDate: next }); }} />
           {!draft.allDay && (
@@ -131,19 +131,19 @@ export function CalendarEventPopup({ initial, event, elements, onSave, onDelete,
             const el = byId.get(id);
             return (
               <span key={id} className={chipClass}>
-                <ElementIcon size={11} className="shrink-0 text-muted-foreground" />
+                <ElementIcon size={12} className="shrink-0 text-muted-foreground" />
                 {onOpenElement && event ? (
                   <button type="button" className="min-w-0 truncate hover:underline" onClick={() => onOpenElement(id)}>{el?.title ?? t('An Element')}</button>
                 ) : <span className="min-w-0 truncate">{el?.title ?? t('An Element')}</span>}
                 <button type="button" aria-label={t('Remove')} className="text-muted-foreground hover:text-foreground"
                   onClick={() => set({ elementIds: draft.elementIds.filter((x) => x !== id) })}>
-                  <X size={11} />
+                  <X size={12} />
                 </button>
               </span>
             );
           })}
           <span className={`${chipClass} w-56`}>
-            <ElementIcon size={11} className="shrink-0 text-muted-foreground" />
+            <ElementIcon size={12} className="shrink-0 text-muted-foreground" />
             <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t('Add related Elements')}
               aria-label={t('Related Elements')} className="min-w-0 flex-1 bg-transparent text-[12px] text-foreground placeholder:text-muted-foreground" />
           </span>
@@ -153,7 +153,7 @@ export function CalendarEventPopup({ initial, event, elements, onSave, onDelete,
             {matches.map((e) => (
               <button key={e.id} type="button"
                 onClick={() => { set({ elementIds: [...draft.elementIds, e.id] }); setQuery(''); }}
-                className="flex w-full min-w-0 items-center gap-2 px-2.5 py-1.5 text-left text-[13px] hover:bg-muted/50">
+                className="flex w-full min-w-0 items-center gap-2 px-2.5 py-1.5 text-left text-[13px] hover:bg-muted/40">
                 <ElementIcon size={12} className="shrink-0" />
                 {e.display_id && <span className="shrink-0 text-[11px] text-muted-foreground">{e.display_id}</span>}
                 <span className="min-w-0 truncate">{e.title}</span>

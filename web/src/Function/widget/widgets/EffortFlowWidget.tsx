@@ -166,7 +166,7 @@ export function EffortFlowWidget({ host, params, setParams }: WidgetProps) {
               onClick={() => open_(node)}
               title={`${node.label} · ${Math.round(node.value * 10) / 10}`}
               className={`pointer-events-auto absolute max-w-[28%] truncate text-left text-[10px] leading-none ${
-                isFoldedNode(node) ? 'text-muted-foreground/60' : 'text-muted-foreground'
+                isFoldedNode(node) ? 'text-muted-foreground/70' : 'text-muted-foreground'
               } ${openable(node) ? 'hover:text-foreground hover:underline' : 'cursor-default'}`}
               style={{
                 left: `calc(${colX(node.column) * 100 + NODE_W}% + ${LABEL_GAP}px)`,

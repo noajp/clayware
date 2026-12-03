@@ -71,7 +71,7 @@ export function TeamList({ navigation, onOpen }: {
         <SidebarSectionLabel className="mt-5 justify-between pr-1">
           <span>{t('Units')}</span>
           {canArrange && (
-            <SidebarRowAction label={t('New unit')} onClick={() => void newUnit(null)}><Plus size={13} /></SidebarRowAction>
+            <SidebarRowAction label={t('New unit')} onClick={() => void newUnit(null)}><Plus size={14} /></SidebarRowAction>
           )}
         </SidebarSectionLabel>
       )}
@@ -116,7 +116,7 @@ function UnitBranch({ unit, units, unitFocus, workerFocus, canArrange, membersOf
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <button type="button" aria-label={t('Unit actions')} title={t('Unit actions')}
-                  className="flex size-6 items-center justify-center rounded text-muted-foreground hover:text-foreground"><MoreHorizontal size={14} /></button>
+                  className="flex size-6 items-center justify-center rounded-md text-muted-foreground hover:text-foreground"><MoreHorizontal size={14} /></button>
               </DropdownMenuTrigger>
               <MenuShell as="dropdown" align="start">
                 <DropdownMenuItem onSelect={() => onNew(unit.id)}><MenuIcon name="add" />{t('New unit inside')}</DropdownMenuItem>

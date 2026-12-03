@@ -55,22 +55,22 @@ export function DiscoverModal({ open, onOpenChange }: DiscoverModalProps) {
     <Dialog open={open} onOpenChange={(next) => { if (!next) setJoinFailed(false); onOpenChange(next); }}>
       <DialogContent className="max-w-md p-0 overflow-hidden">
         <DialogHeader className="px-4 py-3 border-b border-border">
-          <DialogTitle className="text-sm font-semibold">{t('Discover')}</DialogTitle>
+          <DialogTitle className="text-[13px] leading-5 font-semibold">{t('Discover')}</DialogTitle>
         </DialogHeader>
         {joinFailed && <p role="alert" className="px-4 pt-2 text-[12px] text-[var(--status-danger)]">{t('Could not join. You may not have access to it.')}</p>}
         <div className="max-h-[420px] overflow-y-auto py-1">
           {found.isError ? (
-            <div role="alert" className="flex items-center justify-center gap-2 p-6 text-xs text-muted-foreground">
+            <div role="alert" className="flex items-center justify-center gap-2 p-6 text-[12px] leading-4 text-muted-foreground">
               {t('Could not load what you can join. Try again.')}
               <Button variant="secondary" size="xs" onClick={() => void found.refetch()}>{t('Retry')}</Button>
             </div>
           ) : found.isLoading ? (
-            <div role="status" className="p-6 text-center text-xs text-muted-foreground">{t('Loading…')}</div>
+            <div role="status" className="p-6 text-center text-[12px] leading-4 text-muted-foreground">{t('Loading…')}</div>
           ) : objects.length === 0 ? (
-            <div className="p-6 text-center text-xs text-muted-foreground">{t('No Objects to join.')}</div>
+            <div className="p-6 text-center text-[12px] leading-4 text-muted-foreground">{t('No Objects to join.')}</div>
           ) : (
             objects.map((o) => (
-              <div key={o.id} className="flex min-h-9 items-center gap-2.5 px-4 py-1 hover:bg-foreground/[0.05]">
+              <div key={o.id} className="flex min-h-9 items-center gap-2.5 px-4 py-1 hover:bg-muted/40">
                 <ObjectIcon size={14} className="shrink-0 text-muted-foreground" />
                 <span className="min-w-0 flex-1 truncate text-[13px] text-foreground" title={o.name}>{o.name}</span>
                 <Button variant="secondary" size="xs" disabled={joining !== null} aria-label={t('Join {name}', { name: o.name })}

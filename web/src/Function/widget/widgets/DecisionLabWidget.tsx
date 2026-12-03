@@ -15,7 +15,7 @@ import { Dialog, DialogContent, DialogTitle } from '@/ui/dialog';
 import type { WidgetHost } from '../types';
 
 const ElementDetailView = dynamic(() => import('@/ActivitySpace/execution/element/ElementDetailView').then((module) => module.ElementDetailView), {
-  loading: () => <p className="p-4 text-sm text-muted-foreground">{translate('Loading Element…')}</p>,
+  loading: () => <p className="p-4 text-[13px] leading-5 text-muted-foreground">{translate('Loading Element…')}</p>,
 });
 
 export function DecisionLabWidget({ host }: { host: WidgetHost }) {
@@ -75,18 +75,18 @@ function DecisionLabSession({ host, query }: { host: WidgetHost; query: ReturnTy
   const navigate = (objectId: string) => { close(); host.onNavigate?.({ objectId }); };
 
   return <>
-    {query.error && data.readAt && <p role="alert" className="mb-2 text-sm text-[var(--status-danger)]">{t('Could not refresh the plan. This comparison uses the last complete reading.')}</p>}
-    {!query.enabled ? <p className="py-2 text-sm text-muted-foreground">{t('Select an Activity Space and sign in to compare its work.')}</p> : query.error && !data.readAt ? <div className="space-y-2 py-2">
-      <p role="alert" className="text-sm text-[var(--status-danger)]">{t('Could not read the complete plan. No comparison is shown.')}</p>
+    {query.error && data.readAt && <p role="alert" className="mb-2 text-[13px] leading-5 text-[var(--status-danger)]">{t('Could not refresh the plan. This comparison uses the last complete reading.')}</p>}
+    {!query.enabled ? <p className="py-2 text-[13px] leading-5 text-muted-foreground">{t('Select an Activity Space and sign in to compare its work.')}</p> : query.error && !data.readAt ? <div className="space-y-2 py-2">
+      <p role="alert" className="text-[13px] leading-5 text-[var(--status-danger)]">{t('Could not read the complete plan. No comparison is shown.')}</p>
       <Button variant="secondary" size="sm" onClick={() => { void refresh().catch(() => undefined); }} disabled={refreshing}>{t('Retry')}</Button>
-    </div> : query.loading || !input || !data ? <p className="py-2 text-sm text-muted-foreground">{t('Reading shared work and capacity…')}</p> :
+    </div> : query.loading || !input || !data ? <p className="py-2 text-[13px] leading-5 text-muted-foreground">{t('Reading shared work and capacity…')}</p> :
       <DecisionLab input={input} objects={data.objects} canRecord={query.canRecord} refreshing={refreshing || query.refreshing} onRefresh={refresh} onOpenElement={setOpenId} onRecord={record} />}
 
     {records.length > 0 && <div className="mt-4 space-y-2 border-t border-[var(--border-subtle)] pt-3">
-      <p className="text-sm font-medium">{t('Recorded plans')}</p>
-      {records.map((saved) => <details key={saved.id} className="text-sm">
-        <summary className="cursor-pointer rounded-md py-1 focus-visible:bg-muted">{saved.title}</summary>
-        <p className="mt-2 whitespace-pre-wrap break-words rounded-md bg-muted/30 p-3 text-xs text-muted-foreground">{saved.subtitle}</p>
+      <p className="text-[13px] leading-5 font-medium">{t('Recorded plans')}</p>
+      {records.map((saved) => <details key={saved.id} className="text-[13px] leading-5">
+        <summary className="cursor-pointer rounded-md py-1 focus-visible:bg-muted/40">{saved.title}</summary>
+        <p className="mt-2 whitespace-pre-wrap break-words rounded-md bg-muted/30 p-3 text-[12px] leading-4 text-muted-foreground">{saved.subtitle}</p>
       </details>)}
     </div>}
 
@@ -99,7 +99,7 @@ function DecisionLabSession({ host, query }: { host: WidgetHost; query: ReturnTy
           onRefresh={() => { void refresh().catch(() => undefined); host.onRefresh?.(); }}
           onNavigateObject={navigate}
           onOpenStrategy={(strategyId) => { close(); host.onNavigate?.({ strategyId }); }} /> : <div className="space-y-2 p-4">
-            <p className="text-sm">{t('This Element is no longer available.')}</p><Button variant="ghost" size="sm" onClick={close}>{t('Back to comparison')}</Button>
+            <p className="text-[13px] leading-5">{t('This Element is no longer available.')}</p><Button variant="ghost" size="sm" onClick={close}>{t('Back to comparison')}</Button>
           </div>}
       </DialogContent>
     </Dialog>

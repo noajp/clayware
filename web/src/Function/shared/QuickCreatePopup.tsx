@@ -131,7 +131,7 @@ export function QuickCreatePopup({
           <div className="flex-1" />
           <button
             onClick={onClose}
-            className="p-1 rounded-md text-muted-foreground hover:text-foreground hover:bg-muted/40 transition-colors"
+            className="p-1 rounded-md text-muted-foreground hover:text-foreground hover:bg-[var(--surface-strong)] transition-colors"
             aria-label={tr('Close')}
           >
             <X size={14} />
@@ -177,10 +177,10 @@ export function QuickCreatePopup({
 
         {children && <div className={QUICK_CREATE.properties}>{children}</div>}
 
-        {error && <p role="alert" className="pt-2 text-xs text-destructive">{error}</p>}
+        {error && <p role="alert" className="pt-2 text-[12px] leading-4 text-destructive">{error}</p>}
 
         <div className={QUICK_CREATE.footer}>
-          {hint && <span className="mr-auto min-w-0 text-[11.5px] text-muted-foreground">{tr(hint)}</span>}
+          {hint && <span className="mr-auto min-w-0 text-[12px] text-muted-foreground">{tr(hint)}</span>}
           <Button variant="primary" onClick={() => void handleSubmit()} disabled={!canSubmit}>
             {busy ? tr('Creating…') : tr(submitLabel)}
             {!busy && <kbd className="ml-1 inline-flex h-[16px] items-center justify-center rounded border border-white/30 px-1 text-[10px] font-medium leading-none opacity-85">⌘↵</kbd>}
@@ -211,7 +211,7 @@ export function useQuickCreateCard<A = void>({ onSubmit, ...card }: Omit<QuickCr
  *  Raycast corners, calm border, crisp active highlight). */
 export function quickCreatePillClass(active: boolean): string {
   return [
-    'inline-flex items-center gap-1.5 h-7 px-2 rounded-[6px] text-[12px] font-medium transition-colors border',
+    'inline-flex items-center gap-1.5 h-7 px-2 rounded-md text-[12px] font-medium transition-colors border',
     active
       ? 'bg-[var(--surface-strong)] border-[var(--border-default)] text-foreground hover:bg-[var(--surface-strong)]'
       : 'bg-[var(--surface-muted)]/70 border-[var(--border-subtle)] text-muted-foreground hover:border-[var(--border-default)] hover:bg-[var(--surface-strong)]/60 hover:text-foreground',

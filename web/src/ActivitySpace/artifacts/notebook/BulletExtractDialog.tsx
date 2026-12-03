@@ -118,7 +118,7 @@ export function BulletExtractDialog({
         </div>
 
         <div className="px-3 py-2.5 border-b border-border/60">
-          <div className="text-[10px] text-muted-foreground/80 mb-1.5">
+          <div className="text-[11px] text-muted-foreground mb-1.5">
             {t('Create in')}
           </div>
           <ObjectScopeSelect
@@ -156,7 +156,7 @@ export function BulletExtractDialog({
                     : 'border border-muted-foreground/40 hover:border-foreground/60'
                 }`}
               >
-                {picked[i] && <Check size={11} strokeWidth={3} className="text-white" />}
+                {picked[i] && <Check size={12} strokeWidth={3} className="text-white" />}
               </button>
               {/* Element marker — same atom icon used in List rows */}
               <ElementIcon className="size-3.5 shrink-0 text-muted-foreground/70" />

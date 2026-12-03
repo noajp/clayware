@@ -260,7 +260,7 @@ export function CommentComposer({
           placeholder={t(placeholder)}
           aria-label={t('Comment')}
           rows={1}
-          className="max-h-40 min-h-[24px] flex-1 resize-none overflow-hidden bg-transparent px-1.5 py-1 text-[12.5px] leading-[1.5] text-foreground outline-none placeholder:text-muted-foreground/70 no-focus-ring"
+          className="max-h-40 min-h-[24px] flex-1 resize-none overflow-hidden bg-transparent px-1.5 py-1 text-[13px] leading-[1.5] text-foreground outline-none placeholder:text-muted-foreground/70 no-focus-ring"
           style={{ fontWeight: 400 }}
           onKeyDown={(e) => {
             onKeyDown?.(e);
@@ -286,7 +286,7 @@ export function CommentComposer({
           <Button size="xs" type="button" variant="primary" onClick={onSubmit}
             disabled={!value.trim() || submitting} title={t('Send')} aria-label={t('Send')}
             className={sendOptions?.length ? 'rounded-l-md rounded-r-none px-2' : 'rounded-md px-2'}>
-            <SendIcon size={13} />
+            <SendIcon size={14} />
           </Button>
           {sendOptions?.length ? (
             <DropdownMenu>

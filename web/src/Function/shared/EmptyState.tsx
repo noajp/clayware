@@ -35,10 +35,10 @@ export function EmptyState({ art, title, description, cta, shortcut, onCta, seco
       <div className="w-full max-w-[380px]">
         <div className="mb-6"><EmptyArt kind={art} /></div>
         <div>
-          <h2 className="mb-2 text-[16px] font-semibold text-foreground">{t(title)}</h2>
+          <h2 className="mb-2 text-[15px] font-semibold text-foreground">{t(title)}</h2>
         </div>
         <div>
-          <p className="text-[14px] leading-[22px] text-muted-foreground">{tr(description)}</p>
+          <p className="text-[13px] leading-[22px] text-muted-foreground">{tr(description)}</p>
         </div>
         {cta && onCta && (
           <div className="mt-6 flex flex-wrap items-center gap-2">

@@ -104,7 +104,7 @@ export function WidgetPicker({
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           placeholder={t('Find a widget…')}
-          className="w-full px-2 py-1 text-[13px] bg-muted/40 rounded-md border-none placeholder:text-muted-foreground/60"
+          className="w-full px-2 py-1 text-[13px] bg-muted/40 rounded-md border-none placeholder:text-muted-foreground/70"
         />
         <div className={MENU_SEPARATOR} />
 
@@ -123,7 +123,7 @@ export function WidgetPicker({
               <button
                 key={def.type}
                 type="button"
-                className="flex w-full flex-col items-start gap-0.5 rounded-md px-2 py-1.5 text-left transition-colors hover:bg-muted/50 focus-visible:bg-muted/50"
+                className="flex w-full flex-col items-start gap-0.5 rounded-md px-2 py-1.5 text-left transition-colors hover:bg-muted/40 focus-visible:bg-muted/40"
                 onClick={() => {
                   onAdd(zone, def.type);
                   setOpen(false);

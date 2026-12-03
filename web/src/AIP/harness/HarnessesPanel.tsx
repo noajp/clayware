@@ -332,19 +332,19 @@ export function HarnessesPanel() {
                         <div className="flex min-w-0 flex-wrap items-center gap-2">
                           <span className={cn('truncate text-[13px] font-medium', d.enabled ? 'text-foreground' : 'text-muted-foreground')}>{d.name}</span>
                           {isDefault && (
-                            <span className="shrink-0 rounded-[4px] bg-[var(--accent-subtle)] px-1.5 py-px text-[11px] font-medium text-[var(--accent-text)]">
+                            <span className="shrink-0 rounded-sm bg-[var(--accent-subtle)] px-1.5 py-px text-[11px] font-medium text-[var(--accent-text)]">
                               {t('Default')}
                             </span>
                           )}
                           {metaParts.length > 0 && (
-                            <span className="truncate text-[11.5px] text-muted-foreground/80">
+                            <span className="truncate text-[12px] text-muted-foreground">
                               {metaParts.join(' · ')}
                             </span>
                           )}
                         </div>
                         <div className="truncate text-[12px] text-muted-foreground">{firstLine(d.body)}</div>
                         {needs.length > 0 && (
-                          <div className="text-[11.5px] text-[var(--status-warning)]">
+                          <div className="text-[12px] text-[var(--status-warning)]">
                             {t('Needs: {names}', { names: needs.map((n) => n.name).join(', ') })}
                           </div>
                         )}
@@ -559,7 +559,7 @@ function ConnectorChips({ names, connected }: { names: string[]; connected: stri
     <div className="flex flex-wrap items-center gap-1">
       <span className="text-[11px] text-muted-foreground">{t('Uses')}</span>
       {names.map((n) => (
-        <span key={n} className={cn('rounded-[5px] border border-[var(--border-default)] px-1.5 py-0.5 text-[11px]',
+        <span key={n} className={cn('rounded-md border border-[var(--border-default)] px-1.5 py-0.5 text-[11px]',
           have.has(n.toLowerCase().replace(/\s+/g, '')) ? 'text-[var(--text-secondary)]' : 'text-muted-foreground')}>
           {n}
         </span>
@@ -575,7 +575,7 @@ function CheckSummary({ diagnostics }: { diagnostics: Diagnostic[] }) {
   const warnings = diagnostics.filter((d) => d.severity === 'warning').length;
   if (!errors && !warnings) return null;
   return (
-    <span className={cn('shrink-0 text-[11.5px] font-medium tabular-nums', errors ? 'text-[var(--status-danger)]' : 'text-[var(--status-warning)]')}>
+    <span className={cn('shrink-0 text-[12px] font-medium tabular-nums', errors ? 'text-[var(--status-danger)]' : 'text-[var(--status-warning)]')}>
       {errors ? t('Problems: {count}', { count: errors }) : t('Warnings: {count}', { count: warnings })}
     </span>
   );

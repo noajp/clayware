@@ -234,12 +234,12 @@ function ArtifactsBrowser({ navigation, onNavigate, onViewChange }: {
     ...path.map((f, i) => ({ id: f.id, label: f.name, onClick: i < path.length - 1 ? () => here({ folderId: f.id }) : undefined })),
   ];
 
-  const iconBtn = 'flex size-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:opacity-40';
+  const iconBtn = 'flex size-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-[var(--surface-strong)] hover:text-foreground disabled:opacity-40';
   return (
     <MainIsland crumbs={crumbs} actions={<>
       {folderCard.card}
       {searching ? (
-        <label className="flex h-7 w-56 items-center gap-1.5 rounded-md bg-muted/50 px-2 text-[12.5px] focus-within:bg-muted">
+        <label className="flex h-7 w-56 items-center gap-1.5 rounded-md bg-muted/50 px-2 text-[13px] focus-within:bg-muted">
           <Search size={12} className="shrink-0 text-muted-foreground" />
           <input autoFocus value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t('Search names and contents')} aria-label={t('Search artifacts')}
             onKeyDown={(e) => { if (e.key === 'Escape') { setQuery(''); setSearching(false); } }}
@@ -251,7 +251,7 @@ function ArtifactsBrowser({ navigation, onNavigate, onViewChange }: {
       )}
       <DropdownMenu>
         <DropdownMenuTrigger asChild disabled={!spaceId}>
-          <button type="button" className={iconBtn} disabled={!spaceId} title={t('Add')} aria-label={t('Add')}><Plus size={15} /></button>
+          <button type="button" className={iconBtn} disabled={!spaceId} title={t('Add')} aria-label={t('Add')}><Plus size={16} /></button>
         </DropdownMenuTrigger>
         {across ? (
           // Across Objects, first say whose: that one opens.
@@ -298,21 +298,21 @@ function ArtifactsBrowser({ navigation, onNavigate, onViewChange }: {
                 <FolderRow key={f.id} folder={f} where={whereOf(f.id)} onOpen={() => go({ tab: artifactTabOf(f.scope), objectId: f.object_id, folderId: f.id })} />
               ))}
               {shownNotebooks.map((n) => (
-                <ItemRow key={n.id} compact={!!open} where={whereOf(n.folder_id)} icon={<NavNoteIcon size={15} />} name={n.name} kind={t('Notebook')} updated={n.updated_at} onOpen={() => openNotebook(n.id)} />
+                <ItemRow key={n.id} compact={!!open} where={whereOf(n.folder_id)} icon={<NavNoteIcon size={16} />} name={n.name} kind={t('Notebook')} updated={n.updated_at} onOpen={() => openNotebook(n.id)} />
               ))}
               {shownDecks.map((d) => (
-                <ItemRow key={d.id} compact={!!open} where={whereOf(d.artifact_folder_id)} icon={<NavSlidesIcon size={15} />} name={d.name} kind={t('Slide')} updated={d.updated_at} onOpen={() => openSlides(d.id)} />
+                <ItemRow key={d.id} compact={!!open} where={whereOf(d.artifact_folder_id)} icon={<NavSlidesIcon size={16} />} name={d.name} kind={t('Slide')} updated={d.updated_at} onOpen={() => openSlides(d.id)} />
               ))}
               {shownFiles.map((f) => {
                 const owner = ownerOf(f);
                 const active = open?.id === f.id;
                 return (
                   <button key={f.id} type="button" onClick={() => select(active ? null : f)} aria-pressed={active}
-                    className={`flex min-h-9 w-full items-center gap-3 rounded-md px-[18px] py-1.5 text-left transition-colors ${active ? 'bg-foreground/[0.08]' : 'hover:bg-foreground/[0.05]'}`}>
+                    className={`flex min-h-9 w-full items-center gap-3 rounded-md px-[18px] py-1.5 text-left transition-colors ${active ? 'bg-foreground/[0.08]' : 'hover:bg-muted/40'}`}>
                     <span className="min-w-0 flex-1">
                       <span className="flex items-center gap-2">
                         <FileTypeIcon name={f.name} mime={f.mime_type} />
-                        <span className="truncate text-[13.5px] text-foreground" title={f.name}>{nameOf(f)}</span>
+                        <span className="truncate text-[13px] text-foreground" title={f.name}>{nameOf(f)}</span>
                         {f.versions > 1 && <span className="shrink-0 text-[11px] tabular-nums text-muted-foreground">v{f.versions}</span>}
                       </span>
                       {settled && snippets.get(f.id) && (
@@ -321,11 +321,11 @@ function ArtifactsBrowser({ navigation, onNavigate, onViewChange }: {
                     </span>
                     {across && <span className="w-40 shrink-0" onClick={(e) => e.stopPropagation()}>{whereOf(f.folder_id, f.object_id ?? f.element_object_id)}</span>}
                     {!open && (
-                      <span className="hidden w-36 shrink-0 truncate text-[12.5px] text-muted-foreground md:block">
+                      <span className="hidden w-36 shrink-0 truncate text-[13px] text-muted-foreground md:block">
                         {owner.kind === 'folder' ? t('File') : <><span className="text-muted-foreground/70">{t(OWNER_LABEL[owner.kind])} · </span>{f.owner_label ?? '—'}</>}
                       </span>
                     )}
-                    {!open && <span className="hidden w-24 shrink-0 truncate text-[12.5px] text-muted-foreground lg:block">{who(f)}</span>}
+                    {!open && <span className="hidden w-24 shrink-0 truncate text-[13px] text-muted-foreground lg:block">{who(f)}</span>}
                     <span className="w-16 shrink-0 text-right text-[12px] tabular-nums text-muted-foreground">{formatAge(f.created_at, true)}</span>
                   </button>
                 );
@@ -334,7 +334,7 @@ function ArtifactsBrowser({ navigation, onNavigate, onViewChange }: {
           {/* The trash, from the top of the Space tab. */}
           {tab === 'space' && atTop && !q && (
             <button type="button" onClick={() => go({ view: 'trash' })}
-              className="mt-2 flex h-9 w-full items-center gap-2 rounded-md px-[18px] text-left text-[13px] text-muted-foreground hover:bg-foreground/[0.05] hover:text-foreground">
+              className="mt-2 flex h-9 w-full items-center gap-2 rounded-md px-[18px] text-left text-[13px] text-muted-foreground hover:bg-[var(--surface-strong)] hover:text-foreground">
               <Trash2 size={14} />{t('Deleted')}
             </button>
           )}
@@ -360,15 +360,15 @@ function FolderRow({ folder, where, onOpen }: { folder: Folder; where?: React.Re
   const { rename, remove } = useFolderActions('files');
   const fail = (e: unknown) => void appDialog.alert(formatError(e));
   return (
-    <div className="group/row flex h-9 items-center gap-3 rounded-md px-[18px] hover:bg-foreground/[0.05]">
+    <div className="group/row flex h-9 items-center gap-3 rounded-md px-[18px] hover:bg-muted/40">
       <button type="button" onClick={onOpen} className="flex min-w-0 flex-1 items-center gap-2 text-left">
-        <FolderIcon size={15} className="shrink-0 text-muted-foreground" />
-        <span className="truncate text-[13.5px] text-foreground">{folder.name}</span>
+        <FolderIcon size={16} className="shrink-0 text-muted-foreground" />
+        <span className="truncate text-[13px] text-foreground">{folder.name}</span>
       </button>
       {where !== undefined && <span className="w-40 shrink-0">{where}</span>}
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <button type="button" aria-label={t('More')} className="flex size-6 items-center justify-center rounded-md text-muted-foreground opacity-0 transition-opacity focus-visible:opacity-100 hover:bg-muted group-hover/row:opacity-100 data-[state=open]:opacity-100">
+          <button type="button" aria-label={t('More')} className="flex size-6 items-center justify-center rounded-md text-muted-foreground opacity-0 transition-opacity focus-visible:opacity-100 hover:bg-[var(--surface-strong)] group-hover/row:opacity-100 data-[state=open]:opacity-100">
             <MoreHorizontal size={14} />
           </button>
         </DropdownMenuTrigger>
@@ -394,7 +394,7 @@ function WhereCell({ icon, name, onOpen }: { icon: React.ReactNode; name: string
     // A span, not a button: it sits inside a row that is itself a button.
     <span role="link" tabIndex={0} onClick={(e) => { e.stopPropagation(); onOpen(); }}
       onKeyDown={(e) => { if (e.key === 'Enter') { e.stopPropagation(); onOpen(); } }} title={name}
-      className="inline-flex h-[22px] cursor-pointer min-w-0 max-w-full items-center gap-1.5 rounded-[5px] px-1.5 text-[12px] font-normal text-[var(--text-secondary)] transition-colors hover:bg-[var(--surface-strong)] hover:text-foreground">
+      className="inline-flex h-[22px] cursor-pointer min-w-0 max-w-full items-center gap-1.5 rounded-md px-1.5 text-[12px] font-normal text-[var(--text-secondary)] transition-colors hover:bg-[var(--surface-strong)] hover:text-foreground">
       <span className="shrink-0">{icon}</span>
       <span className="truncate">{name}</span>
     </span>
@@ -404,13 +404,13 @@ function WhereCell({ icon, name, onOpen }: { icon: React.ReactNode; name: string
 /** A notebook or a deck in the list: opens in its editor. */
 function ItemRow({ icon, name, kind, updated, where, compact, onOpen }: { icon: React.ReactNode; name: string; kind: string; updated: string; where?: React.ReactNode; compact?: boolean; onOpen: () => void }) {
   return (
-    <button type="button" onClick={onOpen} className="flex h-9 w-full items-center gap-3 rounded-md px-[18px] text-left hover:bg-foreground/[0.05]">
+    <button type="button" onClick={onOpen} className="flex h-9 w-full items-center gap-3 rounded-md px-[18px] text-left hover:bg-muted/40">
       <span className="flex min-w-0 flex-1 items-center gap-2">
         <span className="shrink-0 text-muted-foreground">{icon}</span>
-        <span className="truncate text-[13.5px] text-foreground">{name}</span>
+        <span className="truncate text-[13px] text-foreground">{name}</span>
       </span>
       {where !== undefined && <span className="w-40 shrink-0" onClick={(e) => e.stopPropagation()}>{where}</span>}
-      {!compact && <span className="hidden w-36 shrink-0 truncate text-[12.5px] text-muted-foreground md:block">{kind}</span>}
+      {!compact && <span className="hidden w-36 shrink-0 truncate text-[13px] text-muted-foreground md:block">{kind}</span>}
       {!compact && <span className="hidden w-24 shrink-0 lg:block" />}
       <span className="w-16 shrink-0 text-right text-[12px] tabular-nums text-muted-foreground">{formatAge(updated, true)}</span>
     </button>
@@ -435,7 +435,7 @@ function FilePane({ file, who, onClose }: { file: SpaceFile; who: string; onClos
       <div className="flex shrink-0 items-start gap-2 px-4 pb-2 pt-4">
         <FileTypeIcon name={file.name} mime={file.mime_type} />
         <div className="min-w-0 flex-1">
-          <div className="truncate text-[14px] font-medium text-foreground" title={file.name}>{file.name}</div>
+          <div className="truncate text-[13px] font-medium text-foreground" title={file.name}>{file.name}</div>
           <button type="button" onClick={() => openAttachmentOwner(file)} title={t('Open where it is attached')}
             className="group/owner mt-0.5 flex max-w-full items-center gap-1 text-[12px] text-muted-foreground hover:text-foreground">
             <span className="truncate">{where}</span>
@@ -447,7 +447,7 @@ function FilePane({ file, who, onClose }: { file: SpaceFile; who: string; onClos
         {file.folder_id && (
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button type="button" variant="ghost" size="icon-xs" aria-label={t('Move to')} title={t('Move to')}><FolderInput size={13} /></Button>
+              <Button type="button" variant="ghost" size="icon-xs" aria-label={t('Move to')} title={t('Move to')}><FolderInput size={14} /></Button>
             </DropdownMenuTrigger>
             <MenuShell as="dropdown" align="end">
               <MoveToFolderItems app="files" current={file.folder_id} onMove={(id) => { if (id) void moveFileToFolder(file, id).catch((e) => void appDialog.alert(formatError(e))); }} />
@@ -455,7 +455,7 @@ function FilePane({ file, who, onClose }: { file: SpaceFile; who: string; onClos
           </DropdownMenu>
         )}
         <Button type="button" variant="ghost" size="icon-xs" aria-label={t('Remove {name}', { name: file.name })} title={t('Remove {name}', { name: file.name })}
-          onClick={() => void trash().then((done) => { if (done) onClose(); })}><Trash2 size={13} /></Button>
+          onClick={() => void trash().then((done) => { if (done) onClose(); })}><Trash2 size={14} /></Button>
         <Button type="button" variant="ghost" size="icon-xs" aria-label={t('Close')} title={t('Close')} onClick={onClose}><X size={14} /></Button>
       </div>
       <div ref={ref} className="min-h-0 flex-1 px-4 pb-4">
@@ -497,12 +497,12 @@ function TrashRow({ file }: { file: SpaceFile }) {
   const owner = ownerOf(file);
   const { restore } = useAttachmentActions(owner);
   return (
-    <div className="flex h-9 items-center gap-3 rounded-md px-[18px] hover:bg-foreground/[0.05]">
+    <div className="flex h-9 items-center gap-3 rounded-md px-[18px] hover:bg-muted/40">
       <span className="flex min-w-0 flex-1 items-center gap-2">
         <span className="opacity-60"><FileTypeIcon name={file.name} mime={file.mime_type} /></span>
-        <span className="truncate text-[13.5px] text-muted-foreground" title={file.name}>{nameOf(file)}</span>
+        <span className="truncate text-[13px] text-muted-foreground" title={file.name}>{nameOf(file)}</span>
       </span>
-      <span className="hidden w-56 shrink-0 truncate text-[12.5px] text-muted-foreground md:block">
+      <span className="hidden w-56 shrink-0 truncate text-[13px] text-muted-foreground md:block">
         <span className="text-muted-foreground/70">{t(OWNER_LABEL[owner.kind])} · </span>{file.owner_label ?? '—'}
       </span>
       <span className="w-24 shrink-0 text-right text-[12px] tabular-nums text-muted-foreground">{t('{n} days left', { n: trashDaysLeft(file.deleted_at!) })}</span>

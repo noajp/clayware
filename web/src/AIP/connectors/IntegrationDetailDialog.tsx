@@ -396,7 +396,7 @@ export function IntegrationDetailDialog({ spaceId, preset, integration, canEdit,
                     <a href={preset.docsUrl} target="_blank" rel="noreferrer"
                       className="inline-flex items-center gap-1 underline-offset-2 transition-colors hover:text-foreground hover:underline">
                       {t('Docs')}
-                      <ExternalLink size={11} aria-hidden="true" />
+                      <ExternalLink size={12} aria-hidden="true" />
                     </a>
                   </>
                 )}

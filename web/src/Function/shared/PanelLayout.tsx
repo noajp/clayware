@@ -24,7 +24,7 @@ export function PanelHeader({ title, count, actions }: { title?: string; count?:
       <SidebarReveal />
       {title && <h2 className="text-[13px] font-semibold text-foreground">{title}</h2>}
       {count ? (
-        <span className="inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-[5px] bg-[var(--surface-muted)] px-1.5 text-[11px] font-medium tabular-nums text-muted-foreground">
+        <span className="inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-md bg-[var(--surface-muted)] px-1.5 text-[11px] font-medium tabular-nums text-muted-foreground">
           {count}
         </span>
       ) : null}
@@ -56,7 +56,7 @@ export function PanelGroup({ title, open, onToggle, menu, actions, children }: {
     <div className="group/srow mt-3.5">
       <div className="mb-1 flex h-6 items-center gap-1 pr-1">
         <button type="button" onClick={onToggle} aria-expanded={open}
-          className="flex h-6 min-w-0 items-center gap-1.5 rounded-[5px] px-2 text-[11.5px] font-medium text-muted-foreground/85 transition-colors hover:text-foreground">
+          className="flex h-6 min-w-0 items-center gap-1.5 rounded-md px-2 text-[12px] font-medium text-muted-foreground transition-colors hover:text-foreground">
           <span className="truncate">{title}</span>
           <DisclosureTriangle open={open} />
         </button>
@@ -80,7 +80,7 @@ export function PanelGroupButton({ label, onClick, pressed, children }: { label:
 
 /** What a group says in place of rows. */
 export function PanelNote({ children }: { children: ReactNode }) {
-  return <p className="px-2 py-1 text-[12px] text-muted-foreground/75">{children}</p>;
+  return <p className="px-2 py-1 text-[12px] text-muted-foreground/70">{children}</p>;
 }
 
 /** The ids a person pinned in one list, kept in this browser. */

@@ -249,7 +249,7 @@ function TemplateDialog({
                       key={name}
                       type="button"
                       onClick={() => toggleLabel(name)}
-                      className={`inline-flex items-center gap-1.5 rounded-[5px] px-2 py-1 text-[12px] transition-colors ${
+                      className={`inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-[12px] transition-colors ${
                         on ? 'bg-[var(--accent-subtle)] text-foreground' : 'bg-[var(--surface-muted)] text-muted-foreground hover:text-foreground'
                       }`}
                     >

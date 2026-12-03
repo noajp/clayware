@@ -125,7 +125,7 @@ export function ProfileView({ onNavigate, onViewChange, onOpenSettings }: Props)
             {myNotes.map(note => (
               <li key={note.id}>
                 <button type="button" onClick={() => openNote(note.id)}
-                  className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-[13px] text-foreground transition-colors hover:bg-muted/50">
+                  className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-[13px] text-foreground transition-colors hover:bg-muted/40">
                   <FileText size={16} className="shrink-0 text-muted-foreground" /><span className="truncate">{note.name || t('Untitled')}</span>
                 </button>
               </li>

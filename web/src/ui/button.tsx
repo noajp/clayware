@@ -47,7 +47,7 @@ const buttonVariants = cva(
          * The toolbar default. Transparent and unframed at rest; the hover ground is
          * `--surface-strong` for the reason MenuShell documents — in the light
          * themes `--accent` and the surface it sits on are the same colour, so
-         * `hover:bg-accent` paints nothing.
+         * `hover:bg-muted/40` paints nothing.
          */
         ghost:
           "border-transparent hover:border-transparent bg-transparent text-[var(--text-primary)] hover:bg-[var(--surface-strong)]",

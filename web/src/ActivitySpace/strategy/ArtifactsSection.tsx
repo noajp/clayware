@@ -24,9 +24,9 @@ import {
 /** The icon an artifact shows everywhere: a file by its type, a notebook,
  *  a slide deck. */
 function ArtifactIcon({ kind, name, mime }: { kind: ArtifactKind; name: string; mime: string | null }) {
-  if (kind === 'notebook') return <NavNoteIcon size={15} />;
-  if (kind === 'deck') return <NavSlidesIcon size={15} />;
-  return <FileTypeIcon name={name} mime={mime} size={15} />;
+  if (kind === 'notebook') return <NavNoteIcon size={16} />;
+  if (kind === 'deck') return <NavSlidesIcon size={16} />;
+  return <FileTypeIcon name={name} mime={mime} size={16} />;
 }
 
 /** Opens an artifact where it lives: a file in Files (its latest version), a

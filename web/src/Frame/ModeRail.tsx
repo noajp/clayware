@@ -133,7 +133,7 @@ function SustainmentButton({ sustainment, on, onOpen }: { sustainment: Sustainme
       aria-current={on ? 'page' : undefined} className={`${CELL} ${cellTone(on)}`}>
       {/* No icon (or one this build cannot draw): the name's first letter. */}
       <ItemIcon icon={sustainment.icon} size={18}
-        fallback={<span className="text-[14px] font-semibold leading-none">{initial}</span>} />
+        fallback={<span className="text-[13px] font-semibold leading-none">{initial}</span>} />
     </button>
   );
 }

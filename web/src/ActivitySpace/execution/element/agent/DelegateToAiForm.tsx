@@ -87,7 +87,7 @@ export function DelegateToAiForm({
         hint={aiWorkers.length > 1 ? (
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button variant="ghost" size="xs">{t('Agent')}: {chosen?.name ?? '—'}<ChevronDown size={11} /></Button>
+              <Button variant="ghost" size="xs">{t('Agent')}: {chosen?.name ?? '—'}<ChevronDown size={12} /></Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="start">
               {aiWorkers.map((w) => (
@@ -98,7 +98,7 @@ export function DelegateToAiForm({
         ) : chosen ? <span>{t('Agent')}: {chosen.name}</span> : null}
         action={
           <Button variant="primary" size="sm" disabled={starting || busy} onClick={() => void run()}>
-            {starting && <Loader2 size={13} className="animate-spin" />}{t('Run')}
+            {starting && <Loader2 size={14} className="animate-spin" />}{t('Run')}
           </Button>
         }
       />

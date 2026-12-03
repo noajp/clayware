@@ -209,7 +209,7 @@ export function ObjectDraftDialog({ brief, initialDraft, onDraftReady, onClose, 
                             </div>
                           )}
                           {el.priority && el.priority !== 'medium' && (
-                            <div className="text-[10px] text-muted-foreground/80 mt-0.5 tabular-nums">
+                            <div className="text-[11px] text-muted-foreground mt-0.5 tabular-nums">
                               {t('Priority: {priority}', { priority: t(PRIORITY_LABEL[el.priority] ?? el.priority) })}
                             </div>
                           )}

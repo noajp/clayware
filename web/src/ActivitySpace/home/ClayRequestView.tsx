@@ -46,7 +46,7 @@ export function ClayRequestView({ request, onChanged, onViewChange }: {
       </header>
       <div className="min-h-0 flex-1 overflow-auto">
         <article className="mx-auto w-full max-w-3xl px-8 py-10 max-md:px-4 max-md:py-6">
-          <section className="rounded-[12px] border border-[var(--border-default)] bg-[var(--surface-muted)]/40">
+          <section className="rounded-[10px] border border-[var(--border-default)] bg-[var(--surface-muted)]/40">
             <div className="px-6 py-5">
               <p className="text-[12px] text-muted-foreground">{t('You')}</p>
               <p className="mt-2 whitespace-pre-wrap break-words text-[15px] leading-7 text-foreground">{request.asked}</p>
@@ -58,7 +58,7 @@ export function ClayRequestView({ request, onChanged, onViewChange }: {
                 {request.state === 'working' && (
                   <li className="flex gap-3">
                     <Loader2 size={18} className="mt-0.5 shrink-0 animate-spin text-[var(--accent-default)]" aria-hidden="true" />
-                    <span className="text-[14px] font-medium text-foreground">{t('Working on it…')}</span>
+                    <span className="text-[13px] font-medium text-foreground">{t('Working on it…')}</span>
                   </li>
                 )}
                 {request.lines.length === 0 && request.state !== 'working' && (
@@ -69,7 +69,7 @@ export function ClayRequestView({ request, onChanged, onViewChange }: {
                 // The box hangs out by its padding and border, so its clock
                 // sits in the same column as the icons above it.
                 <div className="-mx-[13px] mt-5 rounded-[10px] border border-[var(--element-status-review)] px-3 py-3">
-                  <p className="flex items-center gap-3 text-[14px] font-medium text-[var(--element-status-review-text)]">
+                  <p className="flex items-center gap-3 text-[13px] font-medium text-[var(--element-status-review-text)]">
                     <Clock size={18} className="shrink-0" aria-hidden="true" />{t('Waiting on you')}
                   </p>
                   <div className="mt-3 space-y-4 pl-[30px]">
@@ -82,7 +82,7 @@ export function ClayRequestView({ request, onChanged, onViewChange }: {
               {request.reply && (
                 <div className="mt-5">
                   <p className="text-[12px] text-muted-foreground">{t('Clay’s answer')}</p>
-                  <p className="mt-1.5 line-clamp-[12] whitespace-pre-wrap break-words text-[14px] leading-6 text-foreground/90">{plainReply(request.reply)}</p>
+                  <p className="mt-1.5 line-clamp-[12] whitespace-pre-wrap break-words text-[13px] leading-6 text-foreground/90">{plainReply(request.reply)}</p>
                 </div>
               )}
             </div>
@@ -108,7 +108,7 @@ function Line({ line, say }: { line: ClayLine; say: (text: ClayText) => string }
       <Icon size={18} aria-hidden="true"
         className={failed ? 'mt-0.5 shrink-0 text-[var(--status-danger)]' : 'mt-0.5 shrink-0 text-[var(--accent-default)]'} />
       <span className="min-w-0">
-        <span className="block text-[14px] font-medium text-foreground">{say(lineTitle(line))}</span>
+        <span className="block text-[13px] font-medium text-foreground">{say(lineTitle(line))}</span>
         {detail && <span className="mt-0.5 block break-words text-[13px] text-muted-foreground">{detail}</span>}
       </span>
     </li>

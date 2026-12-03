@@ -167,7 +167,7 @@ function NewSection({ onCreate }: { onCreate: (name: string, color: string | nul
   return (
     <Popover open={open} onOpenChange={(o) => { setOpen(o); if (!o) { setName(''); setColor(null); } }}>
       <PopoverTrigger asChild>
-        <SidebarRow icon={<Plus size={15} />} label={t('New section')} active={open} onClick={() => setOpen(true)} />
+        <SidebarRow icon={<Plus size={16} />} label={t('New section')} active={open} onClick={() => setOpen(true)} />
       </PopoverTrigger>
       <PopoverContent align="start" className="w-[260px] space-y-3 p-3">
         <input autoFocus value={name} onChange={(e) => setName(e.target.value)}

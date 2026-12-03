@@ -32,7 +32,7 @@ export function SustainmentList({ sustainmentId, functionId, onOpen }: {
           fallback={<span className="text-[12px] font-semibold leading-none">{initial}</span>} />} />
       <SidebarSectionLabel>{t('Functions')}</SidebarSectionLabel>
       {functions.length === 0
-        ? <p className="px-2.5 text-[12px] leading-[18px] text-muted-foreground/80">{t('No functions yet')}</p>
+        ? <p className="px-2.5 text-[12px] leading-[18px] text-muted-foreground">{t('No functions yet')}</p>
         : functions.map((f) => (
           <SidebarRow key={f.id} size="sm" active={functionId === f.id} label={f.name} onClick={() => onOpen(f.id)}
             icon={<ItemIcon icon={f.icon} size={16} fallback={<Box size={16} />} />}

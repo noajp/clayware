@@ -165,7 +165,7 @@ export function ProfileSettings() {
             disabled={uploading}
             title={t('Click to upload a new photo')}
             aria-label={t('Click to upload a new photo')}
-            className="w-14 h-14 rounded-full bg-muted flex items-center justify-center text-foreground/70 font-semibold text-[16px] overflow-hidden ring-1 ring-border/70 hover:ring-foreground/40 transition-shadow disabled:opacity-60 shrink-0"
+            className="w-14 h-14 rounded-full bg-muted flex items-center justify-center text-foreground/70 font-semibold text-[15px] overflow-hidden ring-1 ring-border/70 hover:ring-foreground/40 transition-shadow disabled:opacity-60 shrink-0"
           >
             {avatarUrl ? (
               // eslint-disable-next-line @next/next/no-img-element
@@ -182,7 +182,7 @@ export function ProfileSettings() {
             className="hidden"
           />
           <div className="min-w-0 flex-1">
-            <div className="text-[14px] font-medium text-foreground truncate">
+            <div className="text-[13px] font-medium text-foreground truncate">
               {displayName || profile?.display_name || user?.email?.split('@')[0] || t('You')}
             </div>
             <div className="text-[12px] text-muted-foreground truncate">{user?.email}</div>

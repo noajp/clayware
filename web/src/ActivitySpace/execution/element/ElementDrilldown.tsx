@@ -70,7 +70,7 @@ function Drilldown({ label, children, onNavigate, onViewChange, onDetailChange }
             } : undefined}
           />
       ) : (
-        <div className="flex flex-1 flex-col items-center justify-center gap-3 text-sm text-muted-foreground">
+        <div className="flex flex-1 flex-col items-center justify-center gap-3 text-[13px] leading-5 text-muted-foreground">
           <p role={query.error ? 'alert' : 'status'}>{query.isPending ? t('Opening Element…') : t('This Element could not be loaded.')}</p>
           {!query.isPending && <Button size="sm" onClick={() => void query.refetch()}>{t('Retry')}</Button>}
           <Button size="sm" onClick={back}>{t('Back to {label}', { label })}</Button>

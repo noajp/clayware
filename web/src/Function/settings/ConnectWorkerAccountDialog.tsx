@@ -121,7 +121,7 @@ export function ConnectWorkerAccountDialog({
       >
         <div className="flex items-center justify-between px-5 py-4 border-b border-border">
           <div>
-            <h3 className="text-[14px] font-semibold text-foreground">{t('Connect to an account')}</h3>
+            <h3 className="text-[13px] font-semibold text-foreground">{t('Connect to an account')}</h3>
             <p className="text-[12px] text-muted-foreground mt-0.5">
               {t('{name} has no account — assignments and notifications don’t reach them.', { name: worker.name })}
             </p>
@@ -129,7 +129,7 @@ export function ConnectWorkerAccountDialog({
           <button
             type="button"
             onClick={onClose}
-            className="p-1 text-muted-foreground hover:text-foreground hover:bg-[var(--surface-strong)] rounded transition-colors shrink-0"
+            className="p-1 text-muted-foreground hover:text-foreground hover:bg-[var(--surface-strong)] rounded-md transition-colors shrink-0"
             aria-label={t('Close')}
           >
             <X size={14} />
@@ -156,9 +156,9 @@ export function ConnectWorkerAccountDialog({
 
         <div className="max-h-[320px] overflow-y-auto mt-3">
           {loading ? (
-            <div className="px-5 py-8 text-center text-xs text-muted-foreground">{t('Searching…')}</div>
+            <div className="px-5 py-8 text-center text-[12px] leading-4 text-muted-foreground">{t('Searching…')}</div>
           ) : results.length === 0 ? (
-            <div className="px-5 py-8 text-center text-xs text-muted-foreground">
+            <div className="px-5 py-8 text-center text-[12px] leading-4 text-muted-foreground">
               {t(query.trim() ? 'No users matched.' : 'Start typing to search users.')}
             </div>
           ) : (
@@ -175,7 +175,7 @@ export function ConnectWorkerAccountDialog({
                   // update racing the first.
                   disabled={busyId !== null}
                   onClick={() => handleConnect(p)}
-                  className="w-full flex items-center gap-3 px-5 py-2.5 hover:bg-muted/30 disabled:opacity-50 disabled:cursor-not-allowed text-left transition-colors"
+                  className="w-full flex items-center gap-3 px-5 py-2.5 hover:bg-muted/40 disabled:opacity-50 disabled:cursor-not-allowed text-left transition-colors"
                 >
                   <WorkerAvatar
                     worker={{ name: p.display_name, avatar_url: p.avatar_url }}

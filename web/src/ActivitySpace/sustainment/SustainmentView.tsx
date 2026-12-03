@@ -41,7 +41,7 @@ export function SustainmentView({ sustainmentId, functionId, onOpenFunction, onA
     if (loading) return null;
     return (
       <MainIsland crumbs={[{ id: 'sustainment', label: t('Sustainment') }]}>
-        <p className="px-8 py-8 text-[14px] text-muted-foreground">
+        <p className="px-8 py-8 text-[13px] text-muted-foreground">
           {error
             ? t('Could not load this Sustainment. Try again.')
             : t('This Sustainment was not found. It may have been deleted, or it belongs to another Space.')}

@@ -206,7 +206,7 @@ export const ElementRow = memo(function ElementRow({
       <td className="sticky left-13 z-10 bg-card pl-3.5 pr-0 py-2 min-w-0 max-w-0">
         <div className="list-row-inner flex items-center min-w-0 min-h-[1.875rem]">
           {el.icon && <ItemIcon icon={el.icon} color={el.color} size={14} className="mr-1.5" />}
-          <span className="list-row-title text-[13.5px] font-medium truncate flex-1 min-w-0 text-foreground">{el.title}</span>
+          <span className="list-row-title text-[13px] font-medium truncate flex-1 min-w-0 text-foreground">{el.title}</span>
         </div>
       </td>
       {/* Signals: who holds it, comments, what it waits on, labels. One
@@ -221,14 +221,14 @@ export const ElementRow = memo(function ElementRow({
           {/* First, so it is the last thing a narrow column cuts: the work
               is stopped until this person answers. */}
           {needsAnswer && (
-            <span className="inline-flex h-[20px] shrink-0 items-center rounded-[5px] bg-[var(--status-info-subtle)] px-1.5 text-[11.5px] font-medium text-[var(--status-info)]"
+            <span className="inline-flex h-[20px] shrink-0 items-center rounded-md bg-[var(--status-info-subtle)] px-1.5 text-[12px] font-medium text-[var(--status-info)]"
               title={t('A question about this Element is waiting for your answer, in the Inbox.')}>
               {t('Needs you')}
             </span>
           )}
           {!showsActivityColumn && unreadComments && (
             <span className="relative flex size-3.5 shrink-0 items-center justify-center text-muted-foreground/70" title={t('New comments')}>
-              <MessageIcon size={13} />
+              <MessageIcon size={14} />
               <UnreadDot className="-right-1 -top-1" />
             </span>
           )}
@@ -236,7 +236,7 @@ export const ElementRow = memo(function ElementRow({
             // Waiting on an unfinished dependency — the same quiet register:
             // a row that cannot be started is not an error.
             <span
-              className="shrink-0 flex items-center gap-1.5 text-[11.5px] text-muted-foreground/75"
+              className="shrink-0 flex items-center gap-1.5 text-[12px] text-muted-foreground/70"
               title={t('Waiting on {list}', { list: blockers.map(describeBlocker).join(', ') })}
               aria-label={blockers.length === 1 ? t('Waiting on 1 unfinished Element') : t('Waiting on {n} unfinished Elements', { n: blockers.length })}
             >

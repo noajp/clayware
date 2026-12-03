@@ -174,11 +174,11 @@ export function StrategyConversation({ strategyId, spaceId, strategyDefinitionId
           // the Copilot panel's pattern (Square, the same word) — not
           // a Send that merely sits disabled.
           <Button type="button" variant="ghost" size="xs" onClick={() => void talk.stop()} title={t('Stop')} aria-label={t('Stop')} className="mb-0.5">
-            <Square size={13} />
+            <Square size={14} />
           </Button>
         ) : (
           <Button type="submit" variant="primary" size="xs" disabled={!input.trim()} aria-label={t('Send')} className="mb-0.5 rounded-md px-2">
-            <SendIcon size={13} />
+            <SendIcon size={14} />
           </Button>
         )}
       </form>
@@ -269,7 +269,7 @@ function PlanHandOff({ guidance, onPlan }: { guidance: string; onPlan: (guidance
   const { t } = useI18n();
   return (
     <div className="ai-surface flex flex-wrap items-center gap-3 px-3.5 py-2.5">
-      <ListChecks size={15} className="shrink-0 text-[var(--accent-default)]" />
+      <ListChecks size={16} className="shrink-0 text-[var(--accent-default)]" />
       <div className="min-w-0 flex-1">
         <p className="text-[13px] font-medium text-foreground">{t('Ready to break this down into Objects and Elements')}</p>
         {guidance && <p className="mt-0.5 line-clamp-2 text-[12px] text-muted-foreground">{guidance}</p>}
@@ -360,7 +360,7 @@ function StartRunsCard({ item, elementStatus, runStatuses, spaceId, missingByEle
   return (
     <div className="space-y-2">
       <div className="ai-surface flex flex-wrap items-center gap-3 px-3.5 py-2.5">
-        <Play size={15} className="shrink-0 text-[var(--accent-default)]" />
+        <Play size={16} className="shrink-0 text-[var(--accent-default)]" />
         <div className="min-w-0 flex-1">
           <p className="text-[13px] font-medium text-foreground">{t('Start {n} ready actions with AI', { n: proposal.elementIds.length })}</p>
           {proposal.titles.length > 0 && <p className="mt-0.5 line-clamp-2 text-[12px] text-muted-foreground">{proposal.titles.join(', ')}</p>}
@@ -434,7 +434,7 @@ function AnswerCard({ item, onAnswered }: { item: WorkItem; onAnswered: () => vo
   };
   return (
     <div className="flex flex-wrap items-center gap-3 rounded-lg border border-border/60 px-3 py-2.5">
-      <MessageSquare size={15} className="shrink-0 text-muted-foreground" />
+      <MessageSquare size={16} className="shrink-0 text-muted-foreground" />
       <div className="min-w-0 flex-1">
         <p className="text-[13px] text-foreground">{proposal.elementTitle}</p>
         {proposal.question && <p className="mt-0.5 line-clamp-2 text-[12px] text-muted-foreground">{proposal.question}</p>}
@@ -484,7 +484,7 @@ function PlanCard({ objects, onPlan }: { objects: { id: string; name: string; el
           {shown.map((g) => (
             <div key={g.id}>
               <div className="flex h-6 items-center gap-2 text-[11px] text-muted-foreground">
-                <span className="inline-flex w-4 shrink-0 justify-center"><ObjectIcon size={11} /></span>
+                <span className="inline-flex w-4 shrink-0 justify-center"><ObjectIcon size={12} /></span>
                 <span className="truncate">{g.name}</span>
               </div>
               <ul>

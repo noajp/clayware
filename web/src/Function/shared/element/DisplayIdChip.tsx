@@ -51,8 +51,8 @@ export function DisplayIdChip({
     <span
       dir="rtl"
       title={id}
-      className={`shrink-0 tabular-nums text-muted-foreground/60 ${
-        size === 'xs' ? 'text-xs' : 'text-[13px]'
+      className={`shrink-0 tabular-nums text-muted-foreground/70 ${
+        size === 'xs' ? 'text-[12px] leading-4' : 'text-[13px]'
       } ${FIT}`}
     >
       {id}

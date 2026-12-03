@@ -15,7 +15,7 @@ import type { WidgetHost } from '../types';
 import { displayIdOf } from '@/Function/shared/element/displayId';
 
 const ElementDetailView = dynamic(() => import('@/ActivitySpace/execution/element/ElementDetailView').then((m) => m.ElementDetailView), {
-  loading: () => <p className="p-4 text-sm text-muted-foreground">{translate('Loading Element…')}</p>,
+  loading: () => <p className="p-4 text-[13px] leading-5 text-muted-foreground">{translate('Loading Element…')}</p>,
 });
 
 /** Risk and load are calculated from the Elements edited through this same surface. */
@@ -56,13 +56,13 @@ export function InitiativeRiskWidget({ host }: { host: WidgetHost }) {
       {error && <Button variant="ghost" size="sm" onClick={refresh}>{t('Retry')}</Button>}
       {editing && (
         <div className="mt-4 space-y-2">
-          <p className="text-xs text-muted-foreground">
+          <p className="text-[12px] leading-4 text-muted-foreground">
             {t('Open an Element to change its assignees, dates, or status. Manage Elements in an Object to add or remove work.')}
           </p>
           {/* The Objects as quiet links, not outlined buttons: opening one is
               navigation, not an action on this page. */}
           {objects.length > 0 && (
-            <div className="-mx-1.5 flex flex-wrap items-center gap-x-0.5 text-xs text-muted-foreground">
+            <div className="-mx-1.5 flex flex-wrap items-center gap-x-0.5 text-[12px] leading-4 text-muted-foreground">
               {objects.map((object) => (
                 <button key={object.id} type="button" disabled={!host.onNavigate}
                   onClick={() => openObject(object.id)}
@@ -74,7 +74,7 @@ export function InitiativeRiskWidget({ host }: { host: WidgetHost }) {
           )}
           <input aria-label={t('Find source Elements')} placeholder={t('Find an Element…')} value={search}
             onChange={(event) => setSearch(event.target.value)}
-            className="h-8 w-full rounded-md bg-muted/40 px-2 text-sm focus:bg-muted/60" />
+            className="h-8 w-full rounded-md bg-muted/40 px-2 text-[13px] leading-5 focus:bg-muted/60" />
           <div className="-mx-2 max-h-80 overflow-y-auto">
             {visible.map((element) => {
               const due = parseDateOnly(element.due_date);
@@ -93,7 +93,7 @@ export function InitiativeRiskWidget({ host }: { host: WidgetHost }) {
               );
             })}
             {!loading && !error && visible.length === 0 && (
-              <p className="py-2 text-sm text-muted-foreground">
+              <p className="py-2 text-[13px] leading-5 text-muted-foreground">
                 {elements.length ? t('No matching Elements.') : objects.length ? t('No Elements yet. Open an Object above to add work.') : t('Link an Object to this Portfolio to add and manage its Elements.')}
               </p>
             )}
@@ -111,7 +111,7 @@ export function InitiativeRiskWidget({ host }: { host: WidgetHost }) {
               onOpenStrategy={(strategyId) => { close(); host.onNavigate?.({ strategyId }); }} />
           ) : (
             <div className="space-y-2 p-4">
-              <p className="text-sm">{t('This Element is no longer available in this Portfolio.')}</p>
+              <p className="text-[13px] leading-5">{t('This Element is no longer available in this Portfolio.')}</p>
               <Button variant="ghost" size="sm" onClick={close}>{t('Back to Portfolio')}</Button>
             </div>
           )}

@@ -31,7 +31,7 @@ function DeckChoice({ value, onChange, disabled }: { value: string | null; onCha
         </Button>
       </DropdownMenuTrigger>
       <MenuShell as="dropdown" width="standard" align="start">
-        {!files.length && <p className="px-2 py-1.5 text-xs text-muted-foreground">{t('No decks yet. Create one in Slides.')}</p>}
+        {!files.length && <p className="px-2 py-1.5 text-[12px] leading-4 text-muted-foreground">{t('No decks yet. Create one in Slides.')}</p>}
         {files.map((deck) => (
           <DropdownMenuItem key={deck.id} onSelect={() => onChange(deck.id)}>
             <span className="flex-1 truncate">{deck.name}</span>{deck.id === value && <MenuCheck />}
@@ -49,7 +49,7 @@ function FullScreenEditor({ deckId, onClose }: { deckId: string; onClose: () => 
   return createPortal(
     <div role="dialog" aria-modal="true" aria-label={t('Deck editor')} className="fixed inset-0 z-[100] flex flex-col bg-background">
       <div className="flex h-9 shrink-0 items-center justify-end px-3">
-        <Button variant="ghost" size="sm" onClick={onClose}><X size={13} />{t('Close')}</Button>
+        <Button variant="ghost" size="sm" onClick={onClose}><X size={14} />{t('Close')}</Button>
       </div>
       <div className="min-h-0 flex-1 overflow-auto"><AppShell /></div>
     </div>,
@@ -94,12 +94,12 @@ export function DeckWidget({ params, setParams, host }: WidgetProps) {
   return (
     <div className="space-y-2">
       <WidgetHeaderAction>
-        {file && <Button variant="ghost" size="sm" disabled={!editable} onClick={() => setFull(true)}><Maximize2 size={13} />{t('Open full screen')}</Button>}
+        {file && <Button variant="ghost" size="sm" disabled={!editable} onClick={() => setFull(true)}><Maximize2 size={14} />{t('Open full screen')}</Button>}
       </WidgetHeaderAction>
       <DeckChoice value={deckId} disabled={!editable || !ready} onChange={(id) => { setIndex(0); setParams({ deckId: id }); }} />
-      {error && <p role="alert" className="text-xs text-destructive">{error}</p>}
-      {deckId && !ready && <p className="text-xs text-muted-foreground">{t('Loading deck…')}</p>}
-      {deckId && ready && !file && <p className="text-xs text-muted-foreground">{t('This deck is not available. It may have been deleted, or it belongs to another Space.')}</p>}
+      {error && <p role="alert" className="text-[12px] leading-4 text-destructive">{error}</p>}
+      {deckId && !ready && <p className="text-[12px] leading-4 text-muted-foreground">{t('Loading deck…')}</p>}
+      {deckId && ready && !file && <p className="text-[12px] leading-4 text-muted-foreground">{t('This deck is not available. It may have been deleted, or it belongs to another Space.')}</p>}
       {file && view && slide && (
         <>
           <div ref={box} className="kata-root overflow-hidden rounded-md">
@@ -112,9 +112,9 @@ export function DeckWidget({ params, setParams, host }: WidgetProps) {
             </SlideScaler>
           </div>
           <div className="flex items-center justify-between">
-            <Button variant="ghost" size="sm" disabled={page === 0} onClick={() => setIndex(page - 1)} aria-label={t('Previous page')}><ChevronLeft size={13} /></Button>
-            <span className="text-xs text-muted-foreground">{page + 1} / {pages}</span>
-            <Button variant="ghost" size="sm" disabled={page >= pages - 1} onClick={() => setIndex(page + 1)} aria-label={t('Next page')}><ChevronRight size={13} /></Button>
+            <Button variant="ghost" size="sm" disabled={page === 0} onClick={() => setIndex(page - 1)} aria-label={t('Previous page')}><ChevronLeft size={14} /></Button>
+            <span className="text-[12px] leading-4 text-muted-foreground">{page + 1} / {pages}</span>
+            <Button variant="ghost" size="sm" disabled={page >= pages - 1} onClick={() => setIndex(page + 1)} aria-label={t('Next page')}><ChevronRight size={14} /></Button>
           </div>
         </>
       )}

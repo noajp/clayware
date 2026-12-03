@@ -232,7 +232,7 @@ export function AppSidebar({
         <Button variant="ghost" size="icon-xs" type="button" onClick={onSearch}
           title={t('Discover')} aria-label={t('Discover')}
           className="text-muted-foreground hover:text-foreground">
-          <Compass size={13} />
+          <Compass size={14} />
         </Button>
       )}
       {createLabel && (
@@ -374,17 +374,17 @@ export function AppSidebar({
             ) : (
               <>
                 <CreateMenuItem
-                  icon={<NavStrategyModeIcon size={15} />}
+                  icon={<NavStrategyModeIcon size={16} />}
                   label={t('Vision')}
                   onClick={() => { setCreateMenuOpen(false); openCreate('vision'); }}
                 />
                 <CreateMenuItem
-                  icon={<NavStrategyIcon size={15} />}
+                  icon={<NavStrategyIcon size={16} />}
                   label={t('Portfolio')}
                   onClick={() => { setCreateMenuOpen(false); onNavigate({ strategyCreate: true }); }}
                 />
                 <CreateMenuItem
-                  icon={<ObjectIcon size={15} />}
+                  icon={<ObjectIcon size={16} />}
                   label={t('Object')}
                   onClick={() => { setCreateMenuOpen(false); onCreateNew?.('object'); }}
                 />

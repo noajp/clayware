@@ -56,14 +56,14 @@ export function SettingRow({
     <div className={`flex flex-wrap items-center justify-between gap-x-6 gap-y-2 py-3 ${flush ? '' : 'px-5 max-md:px-4'}`}>
       <div className="flex min-w-0 max-w-xl flex-1 basis-48 items-start gap-2.5">
         {icon && (
-          <span className="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-[5px] border border-[var(--border-subtle)] bg-[var(--surface-muted)] text-muted-foreground">
+          <span className="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-md border border-[var(--border-subtle)] bg-[var(--surface-muted)] text-muted-foreground">
             {icon}
           </span>
         )}
         <div className="min-w-0">
           <div className="text-[13px] font-medium text-foreground">{label}</div>
           {desc && <div className="mt-0.5 text-[12px] leading-snug text-muted-foreground">{desc}</div>}
-          {caption && <div className="mt-1 text-[11px] text-muted-foreground/80">{caption}</div>}
+          {caption && <div className="mt-1 text-[11px] text-muted-foreground">{caption}</div>}
         </div>
       </div>
       <div className="max-w-full shrink-0">{children}</div>
@@ -82,7 +82,7 @@ export function SettingField({
     <div className={flush ? '' : 'px-5 py-3.5'}>
       <label htmlFor={htmlFor} className="mb-1.5 block text-[12px] font-medium text-[var(--text-tertiary)]">{label}</label>
       {children}
-      {hint && <div className="mt-1.5 text-[11.5px] text-muted-foreground">{hint}</div>}
+      {hint && <div className="mt-1.5 text-[12px] text-muted-foreground">{hint}</div>}
     </div>
   );
 }

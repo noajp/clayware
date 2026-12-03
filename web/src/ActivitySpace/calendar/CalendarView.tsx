@@ -355,14 +355,14 @@ export function CalendarView({ elements: sourceElements, objects, onObjectClick,
       {dragError && (
         // A move that did not land has to say so: the chip springs back to
         // where it was, which on its own looks like the drag was never taken.
-        <p role="alert" className="flex items-center gap-2 px-4 py-2 text-sm text-destructive">
+        <p role="alert" className="flex items-center gap-2 px-4 py-2 text-[13px] leading-5 text-destructive">
           {dragError}
           <Button size="xs" variant="ghost" onClick={() => setDragError(null)}>{t('Dismiss')}</Button>
         </p>
       )}
       <div className="flex flex-wrap items-center gap-2 border-b border-[var(--border-subtle)] bg-card px-4 py-2 max-md:px-3">
         {/* Compact grouped date navigation (< | Today | >) */}
-        <div className="inline-flex items-center rounded-[6px] border border-[var(--border-subtle)] bg-[var(--surface-muted)] p-0.5">
+        <div className="inline-flex items-center rounded-md border border-[var(--border-subtle)] bg-[var(--surface-muted)] p-0.5">
           <ButtonAppearanceProvider appearance="navigation">
             <Button size="icon-xs" variant="ghost" onClick={goToPrevious} aria-label={t('Previous period')}>
               <ChevronLeft size={14} />
@@ -380,7 +380,7 @@ export function CalendarView({ elements: sourceElements, objects, onObjectClick,
           <CalendarMonthPicker title={headerTitle} value={currentDate} onPick={setCurrentDate} />
         </h2>
         {/* 1-click segmented view switcher (Week | Month) */}
-        <div role="tablist" aria-label={t('Calendar view')} className="max-md:hidden inline-flex items-center rounded-[6px] border border-[var(--border-subtle)] bg-[var(--surface-muted)] p-0.5">
+        <div role="tablist" aria-label={t('Calendar view')} className="max-md:hidden inline-flex items-center rounded-md border border-[var(--border-subtle)] bg-[var(--surface-muted)] p-0.5">
           {(['week', 'month'] as const).map((m) => {
             const active = mode === m;
             return (
@@ -404,7 +404,7 @@ export function CalendarView({ elements: sourceElements, objects, onObjectClick,
         {onCreateEvent && (
           // On a phone New event sits under the picked day instead.
           <Button size="sm" variant="primary" className="max-md:hidden" onClick={() => onCreateEvent({ date: fmtDateOnly(currentDate), startMinutes: null })}>
-            <Plus size={13} />{t('New event')}
+            <Plus size={14} />{t('New event')}
           </Button>
         )}
 
@@ -476,7 +476,7 @@ export function CalendarView({ elements: sourceElements, objects, onObjectClick,
                           ? 'bg-muted/20'
                           : isWeekend
                           ? 'bg-muted/10 hover:bg-muted/30'
-                          : 'hover:bg-muted/30'
+                          : 'hover:bg-muted/40'
                       }
                     `}
                   >
@@ -500,9 +500,9 @@ export function CalendarView({ elements: sourceElements, objects, onObjectClick,
                         onClick={openPicker}
                         title={t('Schedule an Element on this day')}
                         aria-label={t('Schedule an Element on {date}', { date: day.date.toLocaleDateString(locale, { month: 'short', day: 'numeric' }) })}
-                        className="flex h-5 w-5 items-center justify-center rounded text-muted-foreground opacity-0 transition-opacity hover:bg-muted/40 hover:text-foreground group-hover:opacity-100 focus-visible:opacity-100 max-md:hidden"
+                        className="flex h-5 w-5 items-center justify-center rounded-md text-muted-foreground opacity-0 transition-opacity hover:bg-[var(--surface-strong)] hover:text-foreground group-hover:opacity-100 focus-visible:opacity-100 max-md:hidden"
                       >
-                        <CalendarPlus size={13} />
+                        <CalendarPlus size={14} />
                       </button>
                     </div>
                     {/* Room for the bands drawn over this row */}
@@ -517,14 +517,14 @@ export function CalendarView({ elements: sourceElements, objects, onObjectClick,
                         <PopoverTrigger asChild>
                           <button
                             onClick={(e) => e.stopPropagation()}
-                            className="self-start text-[10px] text-muted-foreground hover:text-foreground px-1.5 py-0.5 rounded-md hover:bg-muted transition-colors duration-150 cursor-pointer font-medium"
+                            className="self-start text-[10px] text-muted-foreground hover:text-foreground px-1.5 py-0.5 rounded-md hover:bg-[var(--surface-strong)] transition-colors duration-150 cursor-pointer font-medium"
                           >
                             {t('+{n} more', { n: hidden })}
                           </button>
                         </PopoverTrigger>
                         <PopoverContent className="w-72 p-3" align="start">
                           <div className="mb-2.5 pb-2 border-b border-border/60">
-                            <div className="text-sm font-semibold tracking-tight">
+                            <div className="text-[13px] leading-5 font-semibold tracking-tight">
                               {day.date.toLocaleDateString(locale, {
                                 month: 'short',
                                 day: 'numeric',
@@ -564,13 +564,13 @@ export function CalendarView({ elements: sourceElements, objects, onObjectClick,
                                     setSelectedElement(element);
                                     setShowColorPicker(Boolean(element.element));
                                   }}
-                                  className="w-full text-left px-2 py-1.5 text-xs rounded-md hover:bg-muted transition-colors duration-150"
+                                  className="w-full text-left px-2 py-1.5 text-[12px] leading-4 rounded-md hover:bg-[var(--surface-strong)] transition-colors duration-150"
                                 >
                                   <div className="flex items-center gap-2 min-w-0">
                                     {/* Work wears the Status mark it has everywhere; an event, its fill. */}
                                     {element.event
                                       ? <span className="w-2 h-2 rounded-full flex-shrink-0" style={{ backgroundColor: 'var(--accent-default)' }} />
-                                      : <ElementProgressMark status={statusKey as ElementStatus} size={13} />}
+                                      : <ElementProgressMark status={statusKey as ElementStatus} size={14} />}
                                     <span
                                       className={`truncate flex-1 ${
                                         element.status === 'done' ? 'opacity-60' : ''
@@ -724,15 +724,15 @@ export function CalendarView({ elements: sourceElements, objects, onObjectClick,
               </span>
               <button
                 onClick={() => setDayPicker(null)}
-                className="text-muted-foreground hover:text-foreground p-0.5 rounded-md hover:bg-muted/40 transition-colors"
+                className="text-muted-foreground hover:text-foreground p-0.5 rounded-md hover:bg-[var(--surface-strong)] transition-colors"
                 aria-label={t('Close')}
               >
-                <X size={13} />
+                <X size={14} />
               </button>
             </div>
             {unscheduled.length === 0 ? (
               <div className="px-1 py-3 text-[11px] text-muted-foreground flex items-center gap-1.5">
-                <CalendarPlus size={13} className="shrink-0" />
+                <CalendarPlus size={14} className="shrink-0" />
                 {t('Every Element already has a due date.')}
               </div>
             ) : (
@@ -741,7 +741,7 @@ export function CalendarView({ elements: sourceElements, objects, onObjectClick,
                   <button
                     key={el.id}
                     onClick={() => void scheduleOn(el, dayPicker.date)}
-                    className="w-full text-left px-1.5 py-1.5 text-xs rounded-md hover:bg-muted transition-colors duration-150 flex items-center gap-2 min-w-0"
+                    className="w-full text-left px-1.5 py-1.5 text-[12px] leading-4 rounded-md hover:bg-[var(--surface-strong)] transition-colors duration-150 flex items-center gap-2 min-w-0"
                   >
                     <span
                       className="w-2 h-2 rounded-full flex-shrink-0"
@@ -767,7 +767,7 @@ export function CalendarView({ elements: sourceElements, objects, onObjectClick,
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between mb-3">
-              <h3 className="font-medium text-sm">{t('Change color')}</h3>
+              <h3 className="font-medium text-[13px] leading-5">{t('Change color')}</h3>
               <button
                 onClick={() => setShowColorPicker(false)}
                 className="text-muted-foreground hover:text-foreground"
@@ -776,7 +776,7 @@ export function CalendarView({ elements: sourceElements, objects, onObjectClick,
                 <X size={16} />
               </button>
             </div>
-            <p className="text-xs text-muted-foreground mb-3 truncate">{selectedElement.title}</p>
+            <p className="text-[12px] leading-4 text-muted-foreground mb-3 truncate">{selectedElement.title}</p>
             <div className="grid grid-cols-5 gap-2">
               {COLOR_PALETTE.map(color => (
                 <button
@@ -792,7 +792,7 @@ export function CalendarView({ elements: sourceElements, objects, onObjectClick,
             </div>
             <button
               onClick={() => handleColorChange(null)}
-              className="w-full mt-3 px-3 py-2 text-xs text-muted-foreground hover:bg-muted rounded transition-colors"
+              className="w-full mt-3 px-3 py-2 text-[12px] leading-4 text-muted-foreground hover:bg-muted/40 rounded transition-colors"
             >
               {t('Reset to default (status-based)')}
             </button>
@@ -972,7 +972,7 @@ function TimeGridView({
                   type="button"
                   onClick={() => setAllDayExpanded((v) => !v)}
                   title={allDayExpanded ? t('Collapse') : t('Show {n} more', { n: hiddenCount })}
-                  className="inline-flex items-center gap-0.5 rounded-[4px] bg-[var(--surface-muted)] px-1 py-0.5 text-[10px] font-medium tabular-nums text-foreground/80 transition-colors hover:bg-[var(--surface-strong)] hover:text-foreground"
+                  className="inline-flex items-center gap-0.5 rounded-sm bg-[var(--surface-muted)] px-1 py-0.5 text-[10px] font-medium tabular-nums text-foreground/80 transition-colors hover:bg-[var(--surface-strong)] hover:text-foreground"
                 >
                   {allDayExpanded ? <ChevronUp size={10} /> : <>+{hiddenCount}<ChevronDown size={10} /></>}
                 </button>
@@ -1016,7 +1016,7 @@ function TimeGridView({
                       {!span.continuesBefore && (
                         el.event
                           ? <span className="size-1.5 shrink-0 rounded-full bg-current opacity-85" />
-                          : <ElementProgressMark status={(el.status || 'todo') as ElementStatus} size={11} />
+                          : <ElementProgressMark status={(el.status || 'todo') as ElementStatus} size={12} />
                       )}
                       <span className="text-[11px] font-medium leading-tight truncate flex-1">
                         {el.title}
@@ -1094,7 +1094,7 @@ function TimeGridView({
                   const { start, end } = pickRange(pick);
                   return (
                     <div
-                      className="pointer-events-none absolute left-0.5 right-0.5 z-20 rounded-[5px] border border-[var(--accent-default)] bg-[var(--accent-subtle)] px-1.5 py-0.5 text-[11px] font-medium tabular-nums text-foreground"
+                      className="pointer-events-none absolute left-0.5 right-0.5 z-20 rounded-md border border-[var(--accent-default)] bg-[var(--accent-subtle)] px-1.5 py-0.5 text-[11px] font-medium tabular-nums text-foreground"
                       style={{ top: ((start - gridStartMin) / 60) * HOUR_HEIGHT, height: ((end - start) / 60) * HOUR_HEIGHT }}
                     >
                       {formatTimeShort(start)} – {formatTimeShort(end)}
@@ -1105,7 +1105,7 @@ function TimeGridView({
                 {/* The half hour under the pointer: where a click makes an event */}
                 {!pick && hoverSlot?.col === colIdx && (
                   <div
-                    className="pointer-events-none absolute left-0.5 right-0.5 flex items-center rounded-[5px] border border-[var(--accent-default)]/55 bg-[var(--accent-subtle)]/40 px-1.5 text-[10px] font-medium tabular-nums text-[var(--accent-default)]"
+                    className="pointer-events-none absolute left-0.5 right-0.5 flex items-center rounded-md border border-[var(--accent-default)]/55 bg-[var(--accent-subtle)]/40 px-1.5 text-[10px] font-medium tabular-nums text-[var(--accent-default)]"
                     style={{ top: ((hoverSlot.minutes - gridStartMin) / 60) * HOUR_HEIGHT, height: HOUR_HEIGHT / 2 }}
                   >
                     {formatTimeShort(hoverSlot.minutes)}
@@ -1216,8 +1216,8 @@ function PhoneDayList({ date, entries, onOpen, onCreateEvent, onSchedule }: {
                 {entry.event
                   ? <span className="size-2 shrink-0 rounded-full bg-[var(--accent-default)]" />
                   : entry.object
-                    ? <ObjectIcon size={13} className="shrink-0 text-muted-foreground" />
-                    : <ElementProgressMark status={(entry.status || 'todo') as ElementStatus} size={13} />}
+                    ? <ObjectIcon size={14} className="shrink-0 text-muted-foreground" />
+                    : <ElementProgressMark status={(entry.status || 'todo') as ElementStatus} size={14} />}
                 <span className={`min-w-0 flex-1 truncate text-[13px] font-medium text-foreground ${entry.status === 'done' ? 'opacity-60' : ''}`}>{entry.title}</span>
               </button>
             </li>

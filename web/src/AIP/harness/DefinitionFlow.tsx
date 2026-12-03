@@ -74,7 +74,7 @@ const KIND_CHIP: Record<FlowNodeKind, string> = {
   stop: 'bg-[var(--status-danger-subtle)] text-[var(--status-danger)]',
 };
 
-const STEP_BUTTON = 'rounded p-1 text-muted-foreground transition-colors hover:bg-[var(--surface-strong)] hover:text-foreground disabled:pointer-events-none disabled:opacity-35';
+const STEP_BUTTON = 'rounded-md p-1 text-muted-foreground transition-colors hover:bg-[var(--surface-strong)] hover:text-foreground disabled:pointer-events-none disabled:opacity-35';
 
 /** One flow card: the kind chip, then the definition's own line as
  *  the summary, then the rest of that block as detail. A conditional
@@ -120,7 +120,7 @@ function FlowCard({ data }: NodeProps<Node<{ node: FlowNode; edit?: StepEditCont
       </div>
       {editing && edit && session ? (
         <input
-          className="nodrag mt-1.5 w-full rounded border border-[var(--border-strong)] bg-[var(--surface-strong)] px-1.5 py-1 text-[12px] font-medium text-foreground outline-none"
+          className="nodrag mt-1.5 w-full rounded-md border border-[var(--border-strong)] bg-[var(--surface-strong)] px-1.5 py-1 text-[12px] font-medium text-foreground outline-none"
           value={session.text}
           autoFocus
           aria-label={t('Edit step')}
@@ -146,30 +146,30 @@ function FlowCard({ data }: NodeProps<Node<{ node: FlowNode; edit?: StepEditCont
             <>
               <button type="button" className={STEP_BUTTON} title={t('Save')} aria-label={t('Save')}
                 onClick={confirmEdit}>
-                <Check size={13} />
+                <Check size={14} />
               </button>
               <button type="button" className={STEP_BUTTON} title={t('Cancel')} aria-label={t('Cancel')}
                 onClick={() => setSession(null)}>
-                <X size={13} />
+                <X size={14} />
               </button>
             </>
           ) : (
             <>
               <button type="button" className={STEP_BUTTON} title={t('Move step up')} aria-label={t('Move step up')}
                 disabled={!edit.canMoveUp} onClick={() => edit.onMoveStep(edit.index, -1)}>
-                <ChevronUp size={13} />
+                <ChevronUp size={14} />
               </button>
               <button type="button" className={STEP_BUTTON} title={t('Move step down')} aria-label={t('Move step down')}
                 disabled={!edit.canMoveDown} onClick={() => edit.onMoveStep(edit.index, 1)}>
-                <ChevronDown size={13} />
+                <ChevronDown size={14} />
               </button>
               <button type="button" className={STEP_BUTTON} title={t('Edit step')} aria-label={t('Edit step')}
                 onClick={() => setSession({ title: node.title, text: node.title })}>
-                <Pencil size={13} />
+                <Pencil size={14} />
               </button>
               <button type="button" className={cn(STEP_BUTTON, 'hover:text-[var(--status-danger)]')} title={t('Delete step')} aria-label={t('Delete step')}
                 onClick={() => edit.onDeleteStep(edit.index)}>
-                <Trash2 size={13} />
+                <Trash2 size={14} />
               </button>
             </>
           )}

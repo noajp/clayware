@@ -58,11 +58,11 @@ export function AttachmentList({ owner, actions, empty = null }: {
             const isOpen = versions.some((v) => open.has(v.id));
             return (
               <div key={f.id} className="group/file">
-                <div className="flex min-h-[2.125rem] items-center gap-2 rounded-lg px-2 py-1 hover:bg-foreground/[0.06]">
+                <div className="flex min-h-[2.125rem] items-center gap-2 rounded-lg px-2 py-1 hover:bg-muted/40">
                   <FileTypeIcon name={f.name} mime={f.mime_type} />
                   <button type="button" onClick={() => toggle(f.id)} aria-expanded={isOpen} className="flex min-w-0 items-center gap-2 text-left">
-                    <span className="truncate text-[14px] font-medium text-foreground" title={f.name}>{title}</span>
-                    {versions.length > 1 && <span className="shrink-0 text-[11.5px] tabular-nums text-muted-foreground">v{versions.length}</span>}
+                    <span className="truncate text-[13px] font-medium text-foreground" title={f.name}>{title}</span>
+                    {versions.length > 1 && <span className="shrink-0 text-[12px] tabular-nums text-muted-foreground">v{versions.length}</span>}
                     <DisclosureTriangle open={isOpen} className="shrink-0 text-muted-foreground" />
                   </button>
                   <span className="flex-1" />
@@ -74,7 +74,7 @@ export function AttachmentList({ owner, actions, empty = null }: {
                       if (!await appDialog.confirm(t('Move “{name}” to the trash? It can be restored for {days} days.', { name: f.name, days: TRASH_DAYS }))) return;
                       fileActions.remove.mutate(f);
                     }}
-                    className="flex size-6 shrink-0 items-center justify-center rounded-md text-muted-foreground opacity-0 transition-opacity hover:bg-muted/50 hover:text-[var(--status-danger)] group-hover/file:opacity-100">
+                    className="flex size-6 shrink-0 items-center justify-center rounded-md text-muted-foreground opacity-0 transition-opacity hover:bg-[var(--surface-strong)] hover:text-[var(--status-danger)] group-hover/file:opacity-100">
                     <Trash2 size={12} />
                   </button>
                 </div>
@@ -113,7 +113,7 @@ export function AttachmentPreview({ file, owner, actions, height }: { file: Atta
   const history = versions.length > 1 && (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button type="button" variant="ghost" size="icon-xs" aria-label={t('Version history')} title={t('Version history')}><History size={13} /></Button>
+        <Button type="button" variant="ghost" size="icon-xs" aria-label={t('Version history')} title={t('Version history')}><History size={14} /></Button>
       </DropdownMenuTrigger>
       <MenuShell as="dropdown" align="end" width="wide">
         <MenuSectionLabel>{t('Version history')}</MenuSectionLabel>
@@ -121,7 +121,7 @@ export function AttachmentPreview({ file, owner, actions, height }: { file: Atta
           <DropdownMenuItem key={v.id} onSelect={() => setPickedId(v.id === file.id ? null : v.id)}>
             <span className="w-7 shrink-0 tabular-nums text-muted-foreground">v{number(v)}</span>
             <span className="min-w-0 flex-1 truncate">{who(v)}</span>
-            <span className="shrink-0 text-[11.5px] text-muted-foreground">{formatAge(v.created_at, true)}</span>
+            <span className="shrink-0 text-[12px] text-muted-foreground">{formatAge(v.created_at, true)}</span>
             {v.id === shown.id && <MenuCheck />}
           </DropdownMenuItem>
         ))}
@@ -137,8 +137,8 @@ export function AttachmentPreview({ file, owner, actions, height }: { file: Atta
 
   return <>
     {picked && (
-      <div className="mt-1 flex flex-wrap items-center gap-2 rounded-md bg-muted/50 px-2.5 py-1.5 text-[12.5px]">
-        <History size={13} className="text-muted-foreground" />
+      <div className="mt-1 flex flex-wrap items-center gap-2 rounded-md bg-muted/50 px-2.5 py-1.5 text-[13px]">
+        <History size={14} className="text-muted-foreground" />
         <span className="min-w-0 flex-1">
           {t('Version {n} of {total}, saved by {name} {age}', { n: number(picked), total: versions.length, name: who(picked), age: formatAge(picked.created_at, true) })}
         </span>

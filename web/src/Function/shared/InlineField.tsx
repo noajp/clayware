@@ -15,7 +15,7 @@ const INLINE_FIELD_CLASS = [
   'w-full rounded-[var(--control-field-radius)]',
   'bg-[var(--surface-muted)] border border-[var(--border-subtle)]',
   'hover:border-[var(--border-default)] focus:bg-[var(--accent-subtle)]',
-  'text-[13px] text-foreground placeholder:text-muted-foreground/65',
+  'text-[13px] text-foreground placeholder:text-muted-foreground/70',
   'transition-[background-color,border-color,color] outline-none',
   'disabled:cursor-not-allowed disabled:opacity-50',
 ].join(' ');
@@ -46,12 +46,12 @@ export function InlineField({
       </span>
       {children}
       {hint && !error && (
-        <span className="block text-[11.5px] leading-4 text-muted-foreground">
+        <span className="block text-[12px] leading-4 text-muted-foreground">
           {hint}
         </span>
       )}
       {error && (
-        <span role="alert" className="block text-[11.5px] leading-4 text-[var(--status-danger)]">
+        <span role="alert" className="block text-[12px] leading-4 text-[var(--status-danger)]">
           {error}
         </span>
       )}

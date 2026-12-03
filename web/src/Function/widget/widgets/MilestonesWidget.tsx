@@ -111,8 +111,8 @@ export function MilestoneList({ ids, names, objectId, editable, adding, onAdding
 
   return (
     <div className="space-y-4 max-h-[360px] overflow-y-auto">
-      {error && <p role="alert" className="text-xs text-destructive">{error}</p>}
-      {loadError && <p role="alert" className="text-xs text-destructive">{t('Could not load milestones.')}</p>}
+      {error && <p role="alert" className="text-[12px] leading-4 text-destructive">{error}</p>}
+      {loadError && <p role="alert" className="text-[12px] leading-4 text-destructive">{t('Could not load milestones.')}</p>}
       {adding && objectId && (
         <MilestoneComposer
           onCancel={() => setAdding(false)}

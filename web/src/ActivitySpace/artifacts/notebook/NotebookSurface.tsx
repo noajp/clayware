@@ -224,7 +224,7 @@ export function NotebookSurface({ visible, navigation, onNavigate, onViewChange,
               { id: 'note', label: t('Note'), onClick: () => onNavigate({ noteFolderId: null, noteSectionId: null, noteId: null }) },
               ...(resolvedFolderId ? [{
                 id: 'book', label: folderDisplayName(nodes, resolvedFolderId),
-                icon: <ItemIcon icon={nodes.find((n) => n.id === resolvedFolderId)?.icon ?? null} color={null} size={13} fallback={<NavNoteIcon size={13} />} />,
+                icon: <ItemIcon icon={nodes.find((n) => n.id === resolvedFolderId)?.icon ?? null} color={null} size={14} fallback={<NavNoteIcon size={14} />} />,
                 onClick: activeSectionName ? () => onNavigate({ noteFolderId: resolvedFolderId, noteSectionId: null, noteId: null }) : undefined,
               }] : []),
               ...(activeSectionName ? [{ id: 'section', label: activeSectionName }] : []),
@@ -287,7 +287,7 @@ export function NotebookSurface({ visible, navigation, onNavigate, onViewChange,
                   onToggleFilesPane={() => setFilesPaneOpen((v) => !v)}
                 />
               ) : selectedFile ? (
-                !contentError && <div role="status" className="flex-1 flex items-center justify-center text-sm text-muted-foreground">{t('Loading Note…')}</div>
+                !contentError && <div role="status" className="flex-1 flex items-center justify-center text-[13px] leading-5 text-muted-foreground">{t('Loading Note…')}</div>
               ) : (
                 <div className="flex-1 flex items-center justify-center text-center px-8 py-12">
                   <p className="text-[13px] text-muted-foreground">{t('Select a page to start writing.')}</p>

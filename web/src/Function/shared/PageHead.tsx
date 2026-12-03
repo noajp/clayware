@@ -25,7 +25,7 @@ import { FONT } from '@/shared/designTokens';
  *  fills the frame, so it sits in its middle and all of it can be pressed. */
 function PageIcon({ children }: { children: ReactNode }) {
   return (
-    <span className="mb-3 inline-flex size-9 items-center justify-center rounded-[8px] border border-[var(--border-subtle)] bg-[var(--surface-muted)]/70 text-foreground/80 [&>button]:m-0 [&>button]:size-full [&>button]:rounded-[7px]">
+    <span className="mb-3 inline-flex size-9 items-center justify-center rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-muted)]/70 text-foreground/80 [&>button]:m-0 [&>button]:size-full [&>button]:rounded-[7px]">
       {children}
     </span>
   );

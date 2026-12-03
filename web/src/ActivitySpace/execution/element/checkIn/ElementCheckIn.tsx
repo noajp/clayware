@@ -257,7 +257,7 @@ function CheckInSession({ element, onSaved, onCancel, userId }: ElementCheckInPr
               className={cn(FONT.base, selectedStatus ? 'text-foreground' : 'text-muted-foreground')}>
               {selectedStatus && <ElementProgressMark status={selectedStatus} size={14} />}
               {selectedStatus ? t(STATUS[selectedStatus].label) : t('Not set')}
-              <ChevronDown size={13} className="text-muted-foreground" />
+              <ChevronDown size={14} className="text-muted-foreground" />
             </Button>
           </DropdownMenuTrigger>
           <MenuShell as="dropdown" align="start">

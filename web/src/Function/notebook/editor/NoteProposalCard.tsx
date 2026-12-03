@@ -96,10 +96,10 @@ export function NoteProposalCard({
       {/* Header: kind badge, reason, pagination */}
       <div className="flex items-center gap-1.5">
         <span className="inline-flex items-center gap-1 rounded-full bg-[var(--accent-subtle)] px-2 py-0.5 text-[11px] font-medium text-[var(--accent-text)]">
-          <Sparkles size={11} />
+          <Sparkles size={12} />
           {t(KIND_LABEL[current.kind])}
         </span>
-        <span className="min-w-0 flex-1 truncate text-[11.5px] text-muted-foreground">
+        <span className="min-w-0 flex-1 truncate text-[12px] text-muted-foreground">
           {current.reason}
         </span>
         {proposals.length > 1 && (
@@ -109,7 +109,7 @@ export function NoteProposalCard({
               onClick={prev}
               title={t('Previous proposal')}
               aria-label={t('Previous proposal')}
-              className="inline-flex size-5 items-center justify-center rounded hover:bg-[var(--surface-strong)] hover:text-foreground"
+              className="inline-flex size-5 items-center justify-center rounded-md hover:bg-[var(--surface-strong)] hover:text-foreground"
             >
               <ChevronLeft size={12} />
             </button>
@@ -121,7 +121,7 @@ export function NoteProposalCard({
               onClick={next}
               title={t('Next proposal')}
               aria-label={t('Next proposal')}
-              className="inline-flex size-5 items-center justify-center rounded hover:bg-[var(--surface-strong)] hover:text-foreground"
+              className="inline-flex size-5 items-center justify-center rounded-md hover:bg-[var(--surface-strong)] hover:text-foreground"
             >
               <ChevronRight size={12} />
             </button>
@@ -132,14 +132,14 @@ export function NoteProposalCard({
           onClick={onCloseAll}
           title={t('Dismiss all proposals')}
           aria-label={t('Dismiss all proposals')}
-          className="inline-flex size-5 shrink-0 items-center justify-center rounded text-muted-foreground hover:bg-[var(--surface-strong)] hover:text-foreground"
+          className="inline-flex size-5 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-[var(--surface-strong)] hover:text-foreground"
         >
           <X size={12} />
         </button>
       </div>
 
       {/* Inline Diff Preview */}
-      <div className="mt-2 max-h-36 space-y-1 overflow-y-auto rounded-md border border-border/70 bg-card p-2 text-[12.5px] leading-[1.5]">
+      <div className="mt-2 max-h-36 space-y-1 overflow-y-auto rounded-md border border-border/70 bg-card p-2 text-[13px] leading-[1.5]">
         {current.kind !== 'missing' && (
           <div className="rounded bg-[var(--status-danger-subtle)] px-1.5 py-0.5 text-[var(--status-danger-text)] line-through decoration-current/60">
             {current.originalText}
@@ -156,7 +156,7 @@ export function NoteProposalCard({
           <button
             type="button"
             onClick={onAcceptAll}
-            className="inline-flex h-7 items-center gap-1 rounded-md px-2 text-[11.5px] text-muted-foreground transition-colors hover:bg-[var(--surface-strong)] hover:text-foreground"
+            className="inline-flex h-7 items-center gap-1 rounded-md px-2 text-[12px] text-muted-foreground transition-colors hover:bg-[var(--surface-strong)] hover:text-foreground"
           >
             <CheckCheck size={12} />
             {t('Apply all')}
@@ -168,7 +168,7 @@ export function NoteProposalCard({
           <button
             type="button"
             onClick={() => onDismiss(current.id)}
-            className="inline-flex h-7 items-center gap-1 rounded-md px-2 text-[11.5px] text-muted-foreground transition-colors hover:bg-[var(--surface-strong)] hover:text-foreground"
+            className="inline-flex h-7 items-center gap-1 rounded-md px-2 text-[12px] text-muted-foreground transition-colors hover:bg-[var(--surface-strong)] hover:text-foreground"
           >
             {t('Skip')}
             <kbd className="rounded bg-[var(--surface-muted)] px-1 text-[10px]">Esc</kbd>
@@ -176,7 +176,7 @@ export function NoteProposalCard({
           <button
             type="button"
             onClick={() => onAccept(current.id)}
-            className="inline-flex h-7 items-center gap-1 rounded-md bg-[var(--accent-default)] px-2.5 text-[11.5px] font-medium text-primary-foreground transition-colors hover:bg-[var(--accent-hover)]"
+            className="inline-flex h-7 items-center gap-1 rounded-md bg-[var(--accent-default)] px-2.5 text-[12px] font-medium text-primary-foreground transition-colors hover:bg-[var(--accent-hover)]"
           >
             <Check size={12} />
             {t('Apply')}

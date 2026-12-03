@@ -130,7 +130,7 @@ function ObjectCard({ object: o, lead, workers, from, total, done, onOpen }: {
       <span className="flex min-w-0 items-center gap-2">
         <ItemIcon icon={o.icon ?? null} color={o.color ?? null} size={14} fallback={<ObjectIcon size={14} />} />
         <button type="button" onClick={(e) => { e.stopPropagation(); onOpen?.(o.id); }}
-          className="min-w-0 flex-1 truncate text-left text-[13.5px] font-medium leading-5 text-foreground">{o.name}</button>
+          className="min-w-0 flex-1 truncate text-left text-[13px] font-medium leading-5 text-foreground">{o.name}</button>
       </span>
       <CardDescription html={o.description} />
       {o.type && <span className="mt-2 flex min-w-0"><Chip className="max-w-full"><span className="truncate">{o.type}</span></Chip></span>}

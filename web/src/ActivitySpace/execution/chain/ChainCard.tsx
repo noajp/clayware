@@ -32,10 +32,10 @@ import { STATE_LABEL, stateColor } from '@/ActivitySpace/strategy/initiative/mis
 function StateIcon({ state }: { state: ActionState }) {
   switch (state) {
     case 'running': return <span className="h-2.5 w-2.5 animate-spin rounded-full border-[1.5px] border-current border-t-transparent" />;
-    case 'done': return <Check size={11} strokeWidth={2.5} />;
-    case 'failed': case 'blocked': return <AlertTriangle size={11} />;
-    case 'waiting': return <Hand size={11} />;
-    case 'cancelled': return <Pause size={11} />;
+    case 'done': return <Check size={12} strokeWidth={2.5} />;
+    case 'failed': case 'blocked': return <AlertTriangle size={12} />;
+    case 'waiting': return <Hand size={12} />;
+    case 'cancelled': return <Pause size={12} />;
     default: return <span className="h-1.5 w-1.5 rounded-full bg-current" />;
   }
 }

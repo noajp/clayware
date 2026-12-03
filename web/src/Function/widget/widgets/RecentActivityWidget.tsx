@@ -79,7 +79,7 @@ export function RecentActivityWidget({ elements }: Props) {
   }, [elements]);
 
   if (activities.length === 0) {
-    return <p className="py-1 text-sm text-muted-foreground">{t('No recent activity.')}</p>;
+    return <p className="py-1 text-[13px] leading-5 text-muted-foreground">{t('No recent activity.')}</p>;
   }
 
   // One line per Element: what happened, which Element, then its status and

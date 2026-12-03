@@ -285,9 +285,9 @@ export function InitiativeAssumptions({
               setComposing(true);
               setFailure(null);
             }}
-            className="flex items-center justify-center size-6 rounded-[6px] text-muted-foreground hover:text-foreground hover:bg-[var(--surface-strong)] disabled:opacity-40 disabled:pointer-events-none transition-colors"
+            className="flex items-center justify-center size-6 rounded-md text-muted-foreground hover:text-foreground hover:bg-[var(--surface-strong)] disabled:opacity-40 disabled:pointer-events-none transition-colors"
           >
-            <Plus size={13} />
+            <Plus size={14} />
           </button>
         </div>
       </WidgetHeaderAction>

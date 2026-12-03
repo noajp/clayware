@@ -10,7 +10,7 @@ import { useSpaceRole } from '@/Function/space/data';
 import { useOrgUnitActions, useOrgUnits } from '@/hooks/orgUnitData';
 import { useTeamRoster } from '@/hooks/useTeamRoster';
 
-const SELECT = `${FONT.sm} h-7 rounded-md bg-transparent px-2 text-foreground hover:bg-muted/40 focus:bg-[var(--surface-raised)]`;
+const SELECT = `${FONT.sm} h-7 rounded-md bg-transparent px-2 text-foreground hover:bg-[var(--surface-strong)] focus:bg-[var(--surface-raised)]`;
 
 /**
  * A unit's page under its members' load: who leads it, the units inside it,
@@ -100,8 +100,8 @@ export function UnitPanel({ unitId, onOpenUnit, onOpenWorker }: {
                 {canArrange && (
                   <button type="button" aria-label={t('Remove {name} from the unit', { name: w!.name })} title={t('Remove from the unit')}
                     onClick={() => removeMember.mutate({ unitId: unit.id, workerId: w!.id })}
-                    className="flex size-6 items-center justify-center rounded text-muted-foreground opacity-0 hover:text-foreground focus-visible:opacity-100 group-hover/member:opacity-100">
-                    <X size={13} />
+                    className="flex size-6 items-center justify-center rounded-md text-muted-foreground opacity-0 hover:text-foreground focus-visible:opacity-100 group-hover/member:opacity-100">
+                    <X size={14} />
                   </button>
                 )}
               </div>
@@ -126,7 +126,7 @@ export function WorkerUnits({ workerId, onOpenUnit }: { workerId: string; onOpen
         : mine.map((u) => (
           <button key={u.id} type="button" onClick={() => onOpenUnit(u.id)}
             className="flex h-6 items-center gap-1 rounded-full bg-[var(--surface-strong)] px-2 text-[12px] text-foreground hover:bg-muted">
-            <Network size={11} className="text-muted-foreground" />{u.name}
+            <Network size={12} className="text-muted-foreground" />{u.name}
           </button>
         ))}
     </div>

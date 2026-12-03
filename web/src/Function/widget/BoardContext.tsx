@@ -218,7 +218,7 @@ export function WidgetSurface({
           and goes would shove everything under it (the rail's islands
           jumped as the board arrived). Only a failure is shown. */}
       {board.error ? (
-        <div role="alert" className="flex items-center gap-2 px-3 py-2 text-xs text-muted-foreground">
+        <div role="alert" className="flex items-center gap-2 px-3 py-2 text-[12px] leading-4 text-muted-foreground">
           {board.error}
           <Button variant="ghost" size="sm" onClick={board.retry}>{t('Reload')}</Button>
         </div>

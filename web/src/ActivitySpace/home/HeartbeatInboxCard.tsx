@@ -19,15 +19,15 @@ export function HeartbeatInboxCard({ runId, title, body }: {
   return (
     <div className="space-y-6">
       <section className="ai-surface p-5">
-        <div className="mb-2 flex items-center gap-1.5 text-[11.5px] font-medium text-[var(--accent-default)]">
-          <AiGraph size={13} />
+        <div className="mb-2 flex items-center gap-1.5 text-[12px] font-medium text-[var(--accent-default)]">
+          <AiGraph size={14} />
           <span>{t('Agent')}</span>
         </div>
         <h1 className="text-[20px] font-semibold tracking-[-0.015em] text-foreground">{title}</h1>
         {body && (() => {
           const readable = readableBody(body, t);
           return readable ? (
-            <div className="mt-4 text-[13.5px] leading-relaxed text-foreground/95">
+            <div className="mt-4 text-[13px] leading-relaxed text-foreground/95">
               <MarkdownLite text={readable} />
             </div>
           ) : null;

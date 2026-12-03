@@ -148,7 +148,7 @@ function SortableWidget({
           isDragging={isDragging}
           onLongPress={() => setArranging(true)}
         >
-          <p className="text-xs text-muted-foreground">{t('You don’t have access to this widget.')}</p>
+          <p className="text-[12px] leading-4 text-muted-foreground">{t('You don’t have access to this widget.')}</p>
         </WidgetFrame>
       </div>
     );

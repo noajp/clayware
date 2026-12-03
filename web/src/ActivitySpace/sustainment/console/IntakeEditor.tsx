@@ -167,7 +167,7 @@ export function IntakeEditor({ defs, functionId, intakeKey, onSave, onStatus, on
     <section aria-label={title} className="max-w-3xl">
       <button type="button" onClick={() => (dirty ? setConfirm('leave') : onBack())}
         className="-ml-1 mb-2 inline-flex h-8 items-center gap-1 rounded-sm px-1 text-[12px] text-muted-foreground outline-none hover:text-foreground focus-visible:bg-[var(--surface-strong)]">
-        <ArrowLeft size={13} />{t('Intakes')}
+        <ArrowLeft size={14} />{t('Intakes')}
       </button>
       <div className="mb-4 flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
         <div className="min-w-0">
@@ -175,7 +175,7 @@ export function IntakeEditor({ defs, functionId, intakeKey, onSave, onStatus, on
           <p className="flex items-center gap-1.5 text-[12px] text-muted-foreground">
             <button type="button" onClick={() => onOpenFunction(fn)}
               className="inline-flex h-7 items-center gap-1 rounded-sm text-foreground outline-none hover:underline focus-visible:bg-[var(--surface-strong)]">
-              <FunctionStatusMark status={fn.status} size={13} />{fn.name}
+              <FunctionStatusMark status={fn.status} size={14} />{fn.name}
             </button>
             <span>· {draft ? t('Draft') : t('Published')}</span>
           </p>
@@ -220,12 +220,12 @@ export function IntakeEditor({ defs, functionId, intakeKey, onSave, onStatus, on
           <Group title={t('What it reads')}>
             <Row label={t('Name')} htmlFor="intake-label">
               <Input id="intake-label" value={form.label} onChange={(e) => set('label', e.target.value)}
-                placeholder={t('e.g. Residence certificates by mail')} className="text-base md:text-[13px]" />
+                placeholder={t('e.g. Residence certificates by mail')} className="text-[15px] leading-6 md:text-[13px]" />
             </Row>
             <Row label={t('Key')} htmlFor="intake-key" hint={isNew ? t('Letters, digits and _; the tools and the CLI use it') : undefined}>
               {isNew ? (
                 <Input ref={keyInput} id="intake-key" value={form.key} onChange={(e) => set('key', e.target.value)}
-                  placeholder="residence_mail" spellCheck={false} autoComplete="off" className="font-mono text-base md:text-[13px]" />
+                  placeholder="residence_mail" spellCheck={false} autoComplete="off" className="font-mono text-[15px] leading-6 md:text-[13px]" />
               ) : <span className="flex h-8 items-center font-mono text-[13px] text-foreground">{intakeKey}</span>}
             </Row>
             <Choices legend={t('Reads')} name="intake-reads" value={form.reads} onChange={(v) => set('reads', v)} options={[
@@ -264,7 +264,7 @@ export function IntakeEditor({ defs, functionId, intakeKey, onSave, onStatus, on
                       <span role="cell" className="min-w-0">
                         <Input value={column} aria-label={t('{field}: where it is read from', { field: f.label || f.key })}
                           onChange={(e) => set('columns', { ...form.columns, [f.key]: e.target.value })}
-                          placeholder={t('Not read')} className="text-base md:text-[13px]" />
+                          placeholder={t('Not read')} className="text-[15px] leading-6 md:text-[13px]" />
                       </span>
                       {!file && (
                         <span role="cell" className="flex justify-center">
@@ -295,7 +295,7 @@ export function IntakeEditor({ defs, functionId, intakeKey, onSave, onStatus, on
           <Group title={t('How values are written')}>
             <Row label={t('Currency')} htmlFor="intake-currency" hint={t('For amounts that do not fix one')}>
               <Input id="intake-currency" value={form.currency} onChange={(e) => set('currency', e.target.value)}
-                placeholder="JPY" maxLength={3} spellCheck={false} autoComplete="off" className="w-24 font-mono text-base md:text-[13px]" />
+                placeholder="JPY" maxLength={3} spellCheck={false} autoComplete="off" className="w-24 font-mono text-[15px] leading-6 md:text-[13px]" />
             </Row>
             <Row label={t('Decimal mark')} htmlFor="intake-decimal">
               <Select id="intake-decimal" value={form.decimal} onChange={(v) => set('decimal', v)} className="w-56">
@@ -305,7 +305,7 @@ export function IntakeEditor({ defs, functionId, intakeKey, onSave, onStatus, on
             </Row>
             <Row label={t('Date format')} htmlFor="intake-date" hint={t('Year, month, day when empty')}>
               <Input id="intake-date" value={form.dateFormat} onChange={(e) => set('dateFormat', e.target.value)}
-                placeholder="dd.MM.yyyy" spellCheck={false} autoComplete="off" className="w-40 font-mono text-base md:text-[13px]" />
+                placeholder="dd.MM.yyyy" spellCheck={false} autoComplete="off" className="w-40 font-mono text-[15px] leading-6 md:text-[13px]" />
             </Row>
           </Group>
 
@@ -319,11 +319,11 @@ export function IntakeEditor({ defs, functionId, intakeKey, onSave, onStatus, on
             {form.start === 'mail' && <>
               <Row label={t('From')} htmlFor="intake-from" hint={t('An address, or the part after @')}>
                 <Input id="intake-from" value={form.from} onChange={(e) => set('from', e.target.value)}
-                  placeholder="city.example.jp" type="text" inputMode="email" spellCheck={false} autoComplete="off" className="text-base md:text-[13px]" />
+                  placeholder="city.example.jp" type="text" inputMode="email" spellCheck={false} autoComplete="off" className="text-[15px] leading-6 md:text-[13px]" />
               </Row>
               <Row label={t('Subject contains')} htmlFor="intake-subject">
                 <Input id="intake-subject" value={form.subject} onChange={(e) => set('subject', e.target.value)}
-                  placeholder={t('e.g. Residence certificate')} className="text-base md:text-[13px]" />
+                  placeholder={t('e.g. Residence certificate')} className="text-[15px] leading-6 md:text-[13px]" />
               </Row>
               <Row label={t('Reads from the mail')} htmlFor="intake-part">
                 <Select id="intake-part" value={form.attachment} onChange={(v) => set('attachment', v)}>
@@ -337,21 +337,21 @@ export function IntakeEditor({ defs, functionId, intakeKey, onSave, onStatus, on
               </Row>
               <Row label={t('Looks every')} htmlFor="intake-every" hint={t('Minutes, 5 to 1440; 15 when empty')}>
                 <Input id="intake-every" value={form.every} onChange={(e) => set('every', e.target.value)}
-                  placeholder="15" inputMode="numeric" className="w-24 text-base md:text-[13px]" />
+                  placeholder="15" inputMode="numeric" className="w-24 text-[15px] leading-6 md:text-[13px]" />
               </Row>
             </>}
             {form.start === 'schedule' && <>
               <Row label={t('When')} htmlFor="intake-cron" hint={t('Five cron fields: minute hour day month weekday')}>
                 <Input id="intake-cron" value={form.cron} onChange={(e) => set('cron', e.target.value)}
-                  placeholder="0 9 * * 1-5" spellCheck={false} autoComplete="off" className="w-48 font-mono text-base md:text-[13px]" />
+                  placeholder="0 9 * * 1-5" spellCheck={false} autoComplete="off" className="w-48 font-mono text-[15px] leading-6 md:text-[13px]" />
               </Row>
               <Row label={t('Time zone')} htmlFor="intake-zone" hint={t('UTC when empty')}>
                 <Input id="intake-zone" value={form.timezone} onChange={(e) => set('timezone', e.target.value)}
-                  placeholder="Asia/Tokyo" spellCheck={false} autoComplete="off" className="w-48 font-mono text-base md:text-[13px]" />
+                  placeholder="Asia/Tokyo" spellCheck={false} autoComplete="off" className="w-48 font-mono text-[15px] leading-6 md:text-[13px]" />
               </Row>
               <Row label={t('Fetches from')} htmlFor="intake-url">
                 <Input id="intake-url" value={form.url} onChange={(e) => set('url', e.target.value)}
-                  placeholder="https://example.com/export.csv" type="url" spellCheck={false} autoComplete="off" className="font-mono text-base md:text-[13px]" />
+                  placeholder="https://example.com/export.csv" type="url" spellCheck={false} autoComplete="off" className="font-mono text-[15px] leading-6 md:text-[13px]" />
               </Row>
             </>}
             {form.start === 'webhook' && draft && (
@@ -431,7 +431,7 @@ function Row({ label, htmlFor, hint, className, children }: { label: string; htm
 function Select({ id, value, onChange, disabled, className, children }: { id: string; value: string; onChange: (value: string) => void; disabled?: boolean; className?: string; children: ReactNode }) {
   return (
     <select id={id} value={value} disabled={disabled} onChange={(e) => onChange(e.target.value)}
-      className={cn(FIELD.base, 'h-8 w-full max-w-md px-2 text-base text-foreground outline-none md:text-[13px]', className)}>
+      className={cn(FIELD.base, 'h-8 w-full max-w-md px-2 text-[15px] leading-6 text-foreground outline-none md:text-[13px]', className)}>
       {children}
     </select>
   );
@@ -450,7 +450,7 @@ function Choices<V extends string>({ legend, name, value, onChange, options }: {
       <legend className="float-left text-[13px] text-foreground md:pt-1.5">{legend}</legend>
       <div className="flex min-w-0 flex-col gap-0.5 md:col-start-2">
         {options.map((o) => (
-          <label key={o.value} className="-mx-2 flex cursor-pointer items-start gap-2 rounded-[var(--radius-sm)] px-2 py-1.5 hover:bg-[var(--surface-strong)] has-[:focus-visible]:bg-[var(--surface-strong)]">
+          <label key={o.value} className="-mx-2 flex cursor-pointer items-start gap-2 rounded-md px-2 py-1.5 hover:bg-[var(--surface-strong)] has-[:focus-visible]:bg-[var(--surface-strong)]">
             <input type="radio" name={name} value={o.value} checked={value === o.value} onChange={() => onChange(o.value)}
               className="mt-0.5 size-4 shrink-0 accent-[var(--accent-default)]" />
             <span className="min-w-0">
@@ -610,7 +610,7 @@ function CopyLine({ value, label }: { value: string; label: string }) {
   const [copied, setCopied] = useState(false);
   return (
     <div className="flex min-w-0 items-center gap-1">
-      <code className="min-w-0 flex-1 truncate rounded-[var(--radius-sm)] bg-[var(--surface-muted)] px-2 py-1 font-mono text-[12px] text-foreground" title={value}>{value}</code>
+      <code className="min-w-0 flex-1 truncate rounded-md bg-[var(--surface-muted)] px-2 py-1 font-mono text-[12px] text-foreground" title={value}>{value}</code>
       <button type="button" aria-label={label} title={label}
         onClick={() => { void navigator.clipboard?.writeText(value).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1500); }); }}
         className="flex size-8 shrink-0 items-center justify-center rounded-sm text-muted-foreground outline-none hover:bg-[var(--surface-strong)] hover:text-foreground focus-visible:bg-[var(--surface-strong)]">

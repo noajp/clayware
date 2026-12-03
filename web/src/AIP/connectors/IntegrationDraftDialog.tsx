@@ -423,7 +423,7 @@ function CommandGroup({ title, rows, t }: {
           <li key={c.name} className="flex items-baseline gap-2 py-1.5">
             <span className="font-mono text-[12px] text-foreground">{c.name}</span>
             {c.critical && (
-              <span className="inline-flex h-4 shrink-0 items-center rounded-full bg-[var(--status-danger-subtle)] px-1.5 text-[10px] font-medium text-[var(--status-danger)]">
+              <span className="inline-flex h-4 shrink-0 items-center rounded-full bg-[var(--status-danger-subtle)] px-1.5 text-[11px] font-medium text-[var(--status-danger)]">
                 {t(CRITICAL_CLASS_LABELS[c.critical])}
               </span>
             )}

@@ -131,7 +131,7 @@ export function AppRuntime({ source, state, objectId, objectName, preview, readO
   }, [document, preview, source.usesObjectData, source.usesSpaceData, sendTheme, pushState, pushIfMoved]);
   return <div className="space-y-2">
     <iframe ref={frame} title={`${preview ? 'Preview: ' : ''}${source.title}`} srcDoc={document.html} onLoad={() => sendTheme('start')} sandbox="allow-scripts" referrerPolicy="no-referrer" style={{ height }} className="w-full rounded-md border-0 bg-background" />
-    <p role="status" className="text-xs text-muted-foreground">{status}</p>
-    {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+    <p role="status" className="text-[12px] leading-4 text-muted-foreground">{status}</p>
+    {error && <p role="alert" className="text-[13px] leading-5 text-destructive">{error}</p>}
   </div>;
 }

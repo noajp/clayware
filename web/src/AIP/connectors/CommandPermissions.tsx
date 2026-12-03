@@ -240,7 +240,7 @@ function CommandRules({ rules, disabled, onChange }: { rules: Rule[]; disabled: 
           </span>
           {!disabled && (
             <button type="button" onClick={() => onChange(rules.filter((_, j) => j !== i))} aria-label={t('Remove condition')}
-              className="rounded px-1 text-muted-foreground hover:bg-muted/50 hover:text-foreground">×</button>
+              className="rounded px-1 text-muted-foreground hover:bg-muted/40 hover:text-foreground">×</button>
           )}
         </div>
       ))}
@@ -257,8 +257,8 @@ function CommandRules({ rules, disabled, onChange }: { rules: Rule[]; disabled: 
             className="rounded border border-border/60 bg-transparent px-1 py-0.5">
             {(['allow', 'ask', 'deny'] as const).map((p) => <option key={p} value={p}>{t(LABEL[p])}</option>)}
           </select>
-          <button type="submit" disabled={!fieldOk || !pattern.trim()} className="rounded px-1.5 py-0.5 text-foreground hover:bg-muted/50 disabled:opacity-50">{t('Add')}</button>
-          <button type="button" onClick={() => setAdding(false)} className="rounded px-1.5 py-0.5 text-muted-foreground hover:bg-muted/50">{t('Cancel')}</button>
+          <button type="submit" disabled={!fieldOk || !pattern.trim()} className="rounded px-1.5 py-0.5 text-foreground hover:bg-muted/40 disabled:opacity-50">{t('Add')}</button>
+          <button type="button" onClick={() => setAdding(false)} className="rounded px-1.5 py-0.5 text-muted-foreground hover:bg-muted/40">{t('Cancel')}</button>
         </form>
       ) : (
         <button type="button" onClick={() => setAdding(true)} className="text-[11px] text-muted-foreground hover:text-foreground">+ {t('Condition')}</button>
@@ -300,7 +300,7 @@ function CommandAutonomy({ grant, record, lane, critical, readOnly, busy, onPin 
       {!readOnly && choices.map((choice) => (
         <button key={choice} type="button" disabled={busy}
           onClick={() => onPin(choice === 'unpin' ? null : choice)}
-          className="rounded px-1 text-muted-foreground hover:bg-muted/50 hover:text-foreground disabled:opacity-50">
+          className="rounded px-1 text-muted-foreground hover:bg-muted/40 hover:text-foreground disabled:opacity-50">
           {choice === 'unpin' ? t('Unpin') : choice === 'ask' ? t('Pin: asks first') : t('Pin: runs without asking')}
         </button>
       ))}

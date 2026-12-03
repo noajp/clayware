@@ -24,9 +24,9 @@ function Row({ el, right, onOpen }: { el: ElementWithDetails; right?: React.Reac
   return (
     <li>
       <button type="button" onClick={() => onOpen(el)}
-        className="flex w-full items-center gap-2.5 rounded-md px-2 py-1.5 text-left transition-colors hover:bg-foreground/[0.04]">
+        className="flex w-full items-center gap-2.5 rounded-md px-2 py-1.5 text-left transition-colors hover:bg-muted/40">
         <ElementProgressMark size={14} status={el.status} progress={getElementProgress(el)} />
-        {action && <ActionIcon action={action} size={13} />}
+        {action && <ActionIcon action={action} size={14} />}
         <span className="min-w-0 flex-1 truncate text-[13px] text-foreground">{el.title}</span>
         {right && <span className="shrink-0 text-[12px] tabular-nums text-muted-foreground">{right}</span>}
       </button>

@@ -48,7 +48,7 @@ export function BoardOrientationToggle({ orientation, onChange, className }: {
     return (
       <button type="button" aria-pressed={active} title={label} aria-label={label}
         onClick={() => onChange(value)}
-        className={cn('inline-flex h-6 w-6 items-center justify-center rounded',
+        className={cn('inline-flex h-6 w-6 items-center justify-center rounded-md',
           active ? 'bg-muted text-foreground' : 'text-muted-foreground hover:text-foreground')}>
         <Icon size={14} />
       </button>

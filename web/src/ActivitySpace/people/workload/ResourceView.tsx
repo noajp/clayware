@@ -676,7 +676,7 @@ function WorkerRow({
 
   return (
     <div
-      className="flex items-stretch border-b border-border/30 hover:bg-muted/5"
+      className="flex items-stretch border-b border-border/30 hover:bg-muted/40"
       style={{ height: ROW_H }}
     >
       {/* Sticky left meta column — the name area toggles, the calendar button
@@ -862,7 +862,7 @@ function UnassignedRow({
   const unscheduled = elements.filter(element => !elementSpan(element)).length;
   return (
     <div
-      className="flex items-stretch border-b border-border/30 hover:bg-muted/5"
+      className="flex items-stretch border-b border-border/30 hover:bg-muted/40"
       style={{ height: ROW_H }}
     >
       <Button
@@ -1282,7 +1282,7 @@ function AvailabilityMenu({
             value={note}
             onChange={(e) => setNote(e.target.value)}
             aria-label={t('Add a note…')} placeholder={t('Add a note…')}
-            className="w-full rounded-md border-none bg-muted/40 px-2 py-1 text-[13px] placeholder:text-muted-foreground/60"
+            className="w-full rounded-md border-none bg-muted/40 px-2 py-1 text-[13px] placeholder:text-muted-foreground/70"
           />
         </div>
 

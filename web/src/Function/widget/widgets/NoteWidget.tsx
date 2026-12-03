@@ -24,14 +24,14 @@ export function NoteWidget({ params, setParams, host }: WidgetProps) {
   useWidgetMeta(note.data?.name ?? t('Note'));
   const editable = !host.readOnly;
 
-  if (noteId && note.isPending) return <p className="py-1 text-sm text-muted-foreground">{t('Loading note…')}</p>;
+  if (noteId && note.isPending) return <p className="py-1 text-[13px] leading-5 text-muted-foreground">{t('Loading note…')}</p>;
   if (noteId && note.data) {
     return <LinkedNoteEmbed noteId={noteId} editable={editable} onUnlink={editable ? () => setParams({ noteId: null }) : undefined} />;
   }
   return (
     <div className="relative space-y-1">
       {noteId && (
-        <p className="py-1 text-sm text-muted-foreground">
+        <p className="py-1 text-[13px] leading-5 text-muted-foreground">
           {note.isError ? t('This note could not be loaded.') : t('This note is private to its author, or it was deleted.')}
         </p>
       )}
@@ -39,7 +39,7 @@ export function NoteWidget({ params, setParams, host }: WidgetProps) {
       {!noteId && (
         <ButtonAppearanceProvider appearance="inline">
           <Button type="button" variant="ghost" disabled={!editable} onClick={() => setPicking(true)} align="start">
-            <Plus size={13} />{t('Choose a note')}
+            <Plus size={14} />{t('Choose a note')}
           </Button>
         </ButtonAppearanceProvider>
       )}

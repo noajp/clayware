@@ -160,9 +160,9 @@ function AutomationListRow({ a, objects, onOpen }: {
   return (
     <li className="border-b border-border/50">
       <button type="button" onClick={onOpen}
-        className="group flex w-full items-center gap-3 px-6 py-2.5 text-left transition-colors hover:bg-muted/30">
+        className="group flex w-full items-center gap-3 px-6 py-2.5 text-left transition-colors hover:bg-muted/40">
         <span className="flex size-7 shrink-0 items-center justify-center rounded-md bg-muted/40 text-muted-foreground">
-          <NavAutomationIcon size={15} />
+          <NavAutomationIcon size={16} />
         </span>
         <span className="min-w-0 flex-1">
           <span className="block truncate text-[13px] font-medium text-foreground">{a.name}</span>

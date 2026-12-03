@@ -29,7 +29,7 @@ export function OptionMenu<T extends string>({ value, options, onChange, disable
     <DropdownMenu>
       <DropdownMenuTrigger asChild disabled={disabled}>
         <button type="button" aria-label={label} onPointerDown={stop} onClick={stop}
-          className={cn('inline-flex h-6 min-w-0 max-w-full items-center gap-1 rounded-md px-1.5 text-[12px] text-foreground transition-colors hover:bg-muted/60 disabled:pointer-events-none disabled:text-muted-foreground data-[state=open]:bg-muted/60', className)}>
+          className={cn('inline-flex h-6 min-w-0 max-w-full items-center gap-1 rounded-md px-1.5 text-[12px] text-foreground transition-colors hover:bg-[var(--surface-strong)] disabled:pointer-events-none disabled:text-muted-foreground data-[state=open]:bg-[var(--surface-strong)]', className)}>
           <span className="truncate">{current?.label ?? '—'}</span>
           {!disabled && <ChevronDown size={12} className="shrink-0 text-muted-foreground" />}
         </button>

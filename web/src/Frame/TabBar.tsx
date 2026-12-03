@@ -122,7 +122,7 @@ export function TabBar({ tabs, activeTabId, onTabSelect, onTabClose, onTabCreate
                 const OptionIcon = meta.Icon;
                 return (
                   <DropdownMenuItem key={type} onSelect={() => handleCreate(type)}>
-                    <span className="text-foreground/75"><OptionIcon size={15} /></span>
+                    <span className="text-foreground/75"><OptionIcon size={16} /></span>
                     {t(createTitle?.(type) ?? meta.title)}
                   </DropdownMenuItem>
                 );
@@ -163,7 +163,7 @@ function SortableViewTab({ tab, active, sortable, closable, onSelect, onClose }:
               sortable ? 'touch-none' : '',
               closable && active ? 'pr-7' : '',
             ].filter(Boolean).join(' ') || undefined}>
-            <span className={active ? 'text-foreground' : 'text-muted-foreground'}><TabIcon size={13} /></span>
+            <span className={active ? 'text-foreground' : 'text-muted-foreground'}><TabIcon size={14} /></span>
             {t(tab.title)}
           </Button>
           {closable && active && (
@@ -175,7 +175,7 @@ function SortableViewTab({ tab, active, sortable, closable, onSelect, onClose }:
               title={t('Delete tab')}
               className="absolute right-1.5 inline-flex size-4 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-foreground/10 hover:text-foreground"
             >
-              <X size={11} />
+              <X size={12} />
             </button>
           )}
         </div>

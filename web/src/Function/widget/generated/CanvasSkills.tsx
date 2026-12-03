@@ -45,16 +45,16 @@ export function CanvasSkillsDialog({ open, onOpenChange }: { open: boolean; onOp
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-xl">
         <DialogHeader><DialogTitle>{t('Canvas skills')}</DialogTitle></DialogHeader>
-        <p className="text-[12.5px] leading-relaxed text-muted-foreground">{t('What canvases in this Space can draw with: libraries they load, and skill documents AI follows when it draws.')}</p>
+        <p className="text-[13px] leading-relaxed text-muted-foreground">{t('What canvases in this Space can draw with: libraries they load, and skill documents AI follows when it draws.')}</p>
 
         <form className="flex items-start gap-2" onSubmit={(e) => { e.preventDefault(); if (input.trim() && !busy) void run(input); }}>
           <textarea value={input} onChange={(e) => setInput(e.target.value)} rows={input.includes('\n') ? 6 : 1} disabled={busy}
             placeholder={t('Paste a GitHub address, a library name or a skill document')}
             onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing && !input.includes('\n')) { e.preventDefault(); if (input.trim() && !busy) void run(input); } }}
-            className="no-focus-ring min-h-8 flex-1 resize-none rounded-md bg-muted/40 px-2.5 py-1.5 text-[13px] text-foreground placeholder:text-muted-foreground/60 focus:bg-muted/70" />
+            className="no-focus-ring min-h-8 flex-1 resize-none rounded-md bg-muted/40 px-2.5 py-1.5 text-[13px] text-foreground placeholder:text-muted-foreground/70 focus:bg-muted/70" />
           <Button type="submit" variant="primary" size="sm" disabled={busy || !input.trim()}>{busy ? t('Working…') : t('Import')}</Button>
         </form>
-        {error && <p role="alert" className="text-[12.5px] text-[var(--status-danger)]">{error}</p>}
+        {error && <p role="alert" className="text-[13px] text-[var(--status-danger)]">{error}</p>}
 
         {found && (
           <div className="rounded-md border border-border/60 p-2">
@@ -62,7 +62,7 @@ export function CanvasSkillsDialog({ open, onOpenChange }: { open: boolean; onOp
             <ul className="max-h-48 overflow-y-auto">
               {found.map((d, i) => (
                 <li key={i}>
-                  <label className={`flex cursor-pointer items-center gap-2 rounded px-1 py-1 text-[13px] hover:bg-muted/50 ${isNew(d) ? '' : 'opacity-50'}`}>
+                  <label className={`flex cursor-pointer items-center gap-2 rounded px-1 py-1 text-[13px] hover:bg-muted/40 ${isNew(d) ? '' : 'opacity-50'}`}>
                     <input type="checkbox" disabled={!isNew(d)} checked={picked.has(i)}
                       onChange={() => setPicked((prev) => { const next = new Set(prev); if (next.has(i)) next.delete(i); else next.add(i); return next; })} />
                     <span className="min-w-0 flex-1 truncate">{d.name}</span>
@@ -89,13 +89,13 @@ export function CanvasSkillsDialog({ open, onOpenChange }: { open: boolean; onOp
         <ul className="max-h-64 overflow-y-auto border-t border-border/60 pt-2">
           {skills.map((s) => (
             <li key={s.id} className="group flex h-9 items-center gap-2.5 text-[13px]">
-              <span className="w-16 shrink-0 text-[11.5px] text-muted-foreground">{s.kind === 'library' ? t('Library') : t('Guide')}</span>
+              <span className="w-16 shrink-0 text-[12px] text-muted-foreground">{s.kind === 'library' ? t('Library') : t('Guide')}</span>
               <span className="min-w-0 flex-1 truncate text-foreground" title={s.url ?? undefined}>{s.name}</span>
               <Button variant="ghost" size="icon-xs" aria-label={t('Remove {name}', { name: s.name })} title={t('Remove')}
-                className="opacity-0 group-hover:opacity-100 focus-visible:opacity-100" onClick={() => remove.mutate(s.id)}><Trash2 size={13} /></Button>
+                className="opacity-0 group-hover:opacity-100 focus-visible:opacity-100" onClick={() => remove.mutate(s.id)}><Trash2 size={14} /></Button>
             </li>
           ))}
-          {!skills.length && <li className="py-3 text-[12.5px] text-muted-foreground">{t('Nothing imported yet.')}</li>}
+          {!skills.length && <li className="py-3 text-[13px] text-muted-foreground">{t('Nothing imported yet.')}</li>}
         </ul>
       </DialogContent>
     </Dialog>

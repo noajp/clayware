@@ -95,10 +95,10 @@ export function StatusSettings({ scope }: { scope: StatusScope }) {
                           const name = e.currentTarget.value.trim();
                           if (name && name !== nameOf(status)) save(status, { name });
                         }}
-                        className="h-7 w-full rounded-md bg-muted/50 px-2 text-[14px] text-foreground" />
+                        className="h-7 w-full rounded-md bg-muted/50 px-2 text-[13px] text-foreground" />
                     ) : (
                       <button type="button" onClick={() => setRenaming(keyOf(status))}
-                        className="block max-w-full truncate text-left text-[14px] text-foreground">{nameOf(status)}</button>
+                        className="block max-w-full truncate text-left text-[13px] text-foreground">{nameOf(status)}</button>
                     )}
                     <p className="truncate text-[12px] text-muted-foreground">{countText(status)}</p>
                   </div>
@@ -137,7 +137,7 @@ export function StatusSettings({ scope }: { scope: StatusScope }) {
                       setAdding(null); setDraft('');
                       if (name) run(() => createWorkStatus(spaceId, scope, group.stage, name));
                     }}
-                    className="h-8 w-full rounded-md bg-muted/50 px-2.5 text-[13px] text-foreground placeholder:text-muted-foreground/60" />
+                    className="h-8 w-full rounded-md bg-muted/50 px-2.5 text-[13px] text-foreground placeholder:text-muted-foreground/70" />
                 </div>
               )}
             </div>

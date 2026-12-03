@@ -56,16 +56,16 @@ export function ApprovalRequestBanner({ element, onRefresh }: { element: Element
   return (
     <div role="region" aria-label={t('Your decision is needed')}
       className="mb-5 flex flex-wrap items-center gap-2 rounded-lg border border-border bg-muted/40 px-3 py-2">
-      <ShieldCheck size={15} className="text-[var(--status-warning)]" />
+      <ShieldCheck size={16} className="text-[var(--status-warning)]" />
       <span className="mr-auto text-[13px] font-medium">{t('Your decision is needed')}</span>
       <Button variant="primary" size="sm" className="gap-1.5" disabled={busy} onClick={() => void decide('approved')}>
-        <Check size={13} /> {t('Approve')}
+        <Check size={14} /> {t('Approve')}
       </Button>
       <Button variant="secondary" size="sm" className="gap-1.5" disabled={busy} onClick={() => void decide('changes_requested')}>
-        <AlertCircle size={13} /> {t('Request changes')}
+        <AlertCircle size={14} /> {t('Request changes')}
       </Button>
       <Button variant="ghost" size="sm" className="gap-1.5 text-[var(--status-danger)]" disabled={busy} onClick={() => void decide('rejected')}>
-        <X size={13} /> {t('Reject')}
+        <X size={14} /> {t('Reject')}
       </Button>
       {error && <p role="alert" className="w-full text-[11px] text-[var(--status-danger)]">{error}</p>}
     </div>

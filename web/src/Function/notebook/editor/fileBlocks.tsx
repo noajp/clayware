@@ -45,7 +45,7 @@ export function FileBlock({ id }: { id: string }) {
       className="flex h-11 w-full items-center gap-2.5 rounded-md border border-border/60 bg-muted/30 px-3 text-left transition-colors hover:bg-muted/60">
       <FileTypeIcon name={file.name} mime={file.mime_type} size={16} />
       <span className="min-w-0 flex-1 truncate text-[13px] text-foreground">{file.name}</span>
-      <span className="shrink-0 text-[11.5px] tabular-nums text-muted-foreground">{sizeText(file.size)}</span>
+      <span className="shrink-0 text-[12px] tabular-nums text-muted-foreground">{sizeText(file.size)}</span>
     </button>
   );
 }
@@ -74,7 +74,7 @@ export function ArtifactPicker({ spaceId, x, y, onPick, onUpload, onClose }: {
   return (
     <div data-artifact-picker className="fixed z-50 w-80 overflow-hidden rounded-lg border border-border bg-popover shadow-xl" style={{ left: x, top: y }}>
       <div className="flex items-center gap-2 border-b border-border/60 px-3 py-2 text-muted-foreground">
-        <Search size={13} />
+        <Search size={14} />
         <input autoFocus value={query} aria-label={t('Search files')} placeholder={t('Search files')}
           onChange={(e) => { setQuery(e.target.value); setIndex(0); }}
           onKeyDown={(e) => {
@@ -84,19 +84,19 @@ export function ArtifactPicker({ spaceId, x, y, onPick, onUpload, onClose }: {
             else if (e.key === 'ArrowUp') { e.preventDefault(); setIndex((i) => Math.max(i - 1, 0)); }
             else if (e.key === 'Enter') { e.preventDefault(); const f = found[index]; if (f) onPick(f); }
           }}
-          className="no-focus-ring min-w-0 flex-1 border-0 bg-transparent p-0 text-[13px] text-foreground placeholder:text-muted-foreground/60" />
+          className="no-focus-ring min-w-0 flex-1 border-0 bg-transparent p-0 text-[13px] text-foreground placeholder:text-muted-foreground/70" />
       </div>
       <div role="listbox" className="max-h-64 overflow-y-auto py-1">
         <button type="button" onClick={onUpload}
-          className="flex w-full items-center gap-2.5 px-3 py-1.5 text-left text-[13px] text-foreground hover:bg-muted">
-          <Upload size={15} className="shrink-0 text-muted-foreground" />{t('Upload from this computer')}
+          className="flex w-full items-center gap-2.5 px-3 py-1.5 text-left text-[13px] text-foreground hover:bg-muted/40">
+          <Upload size={16} className="shrink-0 text-muted-foreground" />{t('Upload from this computer')}
         </button>
         {found.length > 0 && <div className="my-1 border-t border-border/50" />}
         {found.map((f, i) => (
           <button key={f.id} type="button" role="option" aria-selected={i === index}
             onMouseEnter={() => setIndex(i)} onClick={() => onPick(f)}
             className={`flex w-full items-center gap-2.5 px-3 py-1.5 text-left ${i === index ? 'bg-muted' : ''}`}>
-            <FileTypeIcon name={f.name} mime={f.mime_type} size={15} />
+            <FileTypeIcon name={f.name} mime={f.mime_type} size={16} />
             <span className="min-w-0 flex-1 truncate text-[13px] text-foreground">{f.name}</span>
             {f.owner_label && <span className="max-w-[90px] shrink-0 truncate text-[11px] text-muted-foreground">{f.owner_label}</span>}
           </button>

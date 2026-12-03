@@ -346,7 +346,7 @@ export function MyElementsView({ onRefresh, onNavigate, onViewChange, embedded =
       <>
         <PageHeader
           title={!embedded ? t('My Elements') : undefined}
-          icon={!embedded ? <ElementIcon size={15} /> : undefined}
+          icon={!embedded ? <ElementIcon size={16} /> : undefined}
           count={embedded ? t('{n} Elements', { n: elements.length }) : elements.length}
           controls={
             <ListControls

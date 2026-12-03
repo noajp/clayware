@@ -79,7 +79,7 @@ export function NotebookList({ onOpenBook }: {
               return (
                 <ContextMenu key={book.id}>
                   <ContextMenuTrigger asChild disabled={!own}>
-                    <tr className="group/nb cursor-pointer transition-colors hover:bg-foreground/[0.04]" onClick={() => { if (renaming !== book.id) onOpenBook(book.id); }}>
+                    <tr className="group/nb cursor-pointer transition-colors hover:bg-muted/40" onClick={() => { if (renaming !== book.id) onOpenBook(book.id); }}>
                       <td className="px-[30px] py-2.5">
                         <span className="flex min-w-0 items-center gap-3">
                           {/* The notebook's own icon; a click on it changes it (and does not open the notebook). */}

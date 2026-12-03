@@ -361,7 +361,7 @@ export function ElementCommentsPanel({ elementId, workers, onCountChange, focusC
                                 key={emoji}
                                 type="button"
                                 onClick={() => { onReact(c.id, emoji); close(); }}
-                                className="w-6 h-6 flex items-center justify-center hover:bg-[var(--surface-strong)] rounded text-[13px]"
+                                className="w-6 h-6 flex items-center justify-center hover:bg-[var(--surface-strong)] rounded-md text-[13px]"
                               >
                                 {emoji}
                               </button>
@@ -459,7 +459,7 @@ export function ElementCommentsPanel({ elementId, workers, onCountChange, focusC
               >
                 {c.worker ? <WorkerAvatar worker={c.worker} size={24} className="shrink-0" /> : (
                   <div className="w-6 h-6 rounded-full bg-primary/10 text-[11px] font-medium text-primary flex items-center justify-center shrink-0">
-                    {c.kind === 'agent' ? <Bot size={13} /> : c.label.charAt(0)}
+                    {c.kind === 'agent' ? <Bot size={14} /> : c.label.charAt(0)}
                   </div>
                 )}
                 <div className="flex-1 min-w-0">

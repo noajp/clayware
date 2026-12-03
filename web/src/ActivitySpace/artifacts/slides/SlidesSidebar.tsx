@@ -118,8 +118,8 @@ export function SlidesSidebar({ onOpen }: { onOpen: () => void }) {
       <SidebarSectionLabel>{t('Slides')}</SidebarSectionLabel>
       {/* The tools first; the folders come last, nothing below them. */}
       <div className="mt-1 flex flex-col">
-        <SidebarRow icon={<BookMarked size={15} />} label={t('My skills')} meta={skillCount} onClick={() => setSkillsOpen(true)} />
-        <SidebarRow icon={<Palette size={15} />} label={t('Look library')} onClick={() => { st().setPanel('design'); onOpen(); }} />
+        <SidebarRow icon={<BookMarked size={16} />} label={t('My skills')} meta={skillCount} onClick={() => setSkillsOpen(true)} />
+        <SidebarRow icon={<Palette size={16} />} label={t('Look library')} onClick={() => { st().setPanel('design'); onOpen(); }} />
       </div>
       <div className="mt-3 flex flex-col">
         {ready && folders.map((folder) => {
@@ -129,7 +129,7 @@ export function SlidesSidebar({ onOpen }: { onOpen: () => void }) {
               <ContextMenu>
                 <ContextMenuTrigger asChild>
                   <SidebarRow
-                    icon={<ChevronRight size={13} className={`transition-transform ${folder.open ? 'rotate-90' : ''}`} />}
+                    icon={<ChevronRight size={14} className={`transition-transform ${folder.open ? 'rotate-90' : ''}`} />}
                     meta={inside.length || undefined}>
                     {nameOrInput(folder.id, folder.name, (v) => st().renameFolder(folder.id, v), () => st().toggleFolder(folder.id), 'text-[12px] font-semibold')}
                   </SidebarRow>

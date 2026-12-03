@@ -53,7 +53,7 @@ export function FoldSectionAddRow({ icon, placeholder, onAdd }: {
           else if (e.key === 'Escape') { e.preventDefault(); setValue(''); e.currentTarget.blur(); }
         }}
         placeholder={placeholder} aria-label={placeholder}
-        className="min-w-0 flex-1 bg-transparent text-[14px] text-foreground outline-none placeholder:text-muted-foreground/60" />
+        className="min-w-0 flex-1 bg-transparent text-[13px] text-foreground outline-none placeholder:text-muted-foreground/70" />
     </div>
   );
 }

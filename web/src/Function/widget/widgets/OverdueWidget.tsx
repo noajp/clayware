@@ -26,11 +26,11 @@ function ElementRow({ el }: { el: ElementWithDetails }) {
 export function OverdueWidget({ elements }: { elements: ElementWithDetails[] }) {
   const { t } = useI18n();
   const { overdueElements } = useDashboardData(elements);
-  if (overdueElements.length === 0) return <p className="py-1 text-sm text-muted-foreground">{t('No overdue Elements.')}</p>;
+  if (overdueElements.length === 0) return <p className="py-1 text-[13px] leading-5 text-muted-foreground">{t('No overdue Elements.')}</p>;
   return (
     <div className="max-h-[300px] overflow-y-auto -mx-2">
       {overdueElements.slice(0, 10).map(el => <ElementRow key={el.id} el={el} />)}
-      {overdueElements.length > 10 && <p className="px-2 pt-1 text-xs text-muted-foreground">{t('+{n} more', { n: overdueElements.length - 10 })}</p>}
+      {overdueElements.length > 10 && <p className="px-2 pt-1 text-[12px] leading-4 text-muted-foreground">{t('+{n} more', { n: overdueElements.length - 10 })}</p>}
     </div>
   );
 }

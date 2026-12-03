@@ -48,10 +48,10 @@ export function FolderList({ app, counts, onOpen, compact = false }: {
   const { rename, remove } = useFolderActions(app);
 
   const rows = folders.map((f) => (
-    <div key={f.id} className="group/folder flex h-9 items-center gap-3 rounded-md px-[18px] hover:bg-foreground/[0.05]">
+    <div key={f.id} className="group/folder flex h-9 items-center gap-3 rounded-md px-[18px] hover:bg-muted/40">
       <button type="button" onClick={() => onOpen(f.id)} className="flex min-w-0 flex-1 items-center gap-2 text-left">
-        <FolderIcon size={15} className="shrink-0 text-muted-foreground" />
-        <span className="truncate text-[13.5px] text-foreground">{f.name}</span>
+        <FolderIcon size={16} className="shrink-0 text-muted-foreground" />
+        <span className="truncate text-[13px] text-foreground">{f.name}</span>
       </button>
       <span className="w-20 shrink-0 text-right text-[12px] tabular-nums text-muted-foreground">{counts.get(f.id) ?? 0}</span>
       <DropdownMenu>

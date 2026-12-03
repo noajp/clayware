@@ -90,7 +90,7 @@ function SubElementRow({ sub, workers, onOpen, onChanged }: {
         <DropdownMenuContent align="start" onClick={stop}>
           {STATUS_ORDER.map((s) => (
             <DropdownMenuItem key={s} onSelect={() => { if (s !== status) void save({ status: s }); }}>
-              <ElementProgressMark status={s} size={15} />
+              <ElementProgressMark status={s} size={16} />
               <span className="flex-1">{t(STATUS[s].label)}</span>
               {s === status && <MenuCheck />}
             </DropdownMenuItem>
@@ -107,7 +107,7 @@ function SubElementRow({ sub, workers, onOpen, onChanged }: {
         <DatePopover value={sub.due_date ?? null} onChange={(d) => void save({ due_date: d })} align="end">
           <button type="button" aria-label={t('Due date')}
             className={`flex h-6 items-center gap-1 rounded-md px-1.5 text-[12px] tabular-nums transition-colors hover:bg-muted/50 ${
-              sub.due_date ? 'text-muted-foreground' : 'text-transparent group-hover:text-muted-foreground/60'}`}>
+              sub.due_date ? 'text-muted-foreground' : 'text-transparent group-hover:text-muted-foreground/70'}`}>
             <CalendarIcon size={12} />
             {sub.due_date ? formatDateShort(sub.due_date, locale) : null}
           </button>
@@ -118,8 +118,8 @@ function SubElementRow({ sub, workers, onOpen, onChanged }: {
         <DropdownMenuTrigger asChild>
           <button type="button" onClick={stop} aria-label={t('Assignee')}
             className={`flex size-6 shrink-0 items-center justify-center rounded-full transition-colors hover:bg-muted/50 ${
-              assignee ? '' : 'text-transparent group-hover:text-muted-foreground/60'}`}>
-            {assignee ? <WorkerAvatar worker={assignee} size={18} /> : <UserRound size={13} />}
+              assignee ? '' : 'text-transparent group-hover:text-muted-foreground/70'}`}>
+            {assignee ? <WorkerAvatar worker={assignee} size={18} /> : <UserRound size={14} />}
           </button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="max-h-[320px] overflow-auto" onClick={stop}>

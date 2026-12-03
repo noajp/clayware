@@ -228,7 +228,7 @@ export function AiSidebar({ onOpen }: { onOpen: () => void }) {
                 onDragOver={(e) => handleDragOverTarget(e, folder.id)}
                 onDragLeave={() => { if (dropTarget === folder.id) setDropTarget(null); }}
                 onDrop={(e) => handleDropOnTarget(e, folder.id)}
-                className={`rounded-[7px] transition-colors ${dropTarget === folder.id ? 'bg-[var(--accent-subtle)]' : ''}`}
+                className={`rounded-md transition-colors ${dropTarget === folder.id ? 'bg-[var(--accent-subtle)]' : ''}`}
               >
                 <ActionsContextMenu items={actions}>
                   <SidebarRow

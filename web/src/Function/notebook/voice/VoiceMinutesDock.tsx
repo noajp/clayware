@@ -121,7 +121,7 @@ export function VoiceMinutesDock({
         {drawerOpen && (
           <div className="border-b border-border/70 px-3 py-2.5">
             <div className="mb-1.5 flex items-center justify-between gap-2">
-              <span className="text-[11.5px] font-medium text-muted-foreground">
+              <span className="text-[12px] font-medium text-muted-foreground">
                 {t('Raw transcript')} ({segments.length})
               </span>
               {segments.length > 0 && (
@@ -130,7 +130,7 @@ export function VoiceMinutesDock({
                   onClick={copyTranscript}
                   className="inline-flex h-7 items-center gap-1 rounded-md px-2 text-[11px] text-muted-foreground transition-colors hover:bg-[var(--surface-strong)] hover:text-foreground"
                 >
-                  {copied ? <Check size={11} /> : <Copy size={11} />}
+                  {copied ? <Check size={12} /> : <Copy size={12} />}
                   {copied ? t('Copied') : t('Copy')}
                 </button>
               )}
@@ -144,7 +144,7 @@ export function VoiceMinutesDock({
                 <>
                   {segments.map((seg) => (
                     <div key={seg.id} className="flex items-baseline gap-2">
-                      <span className="shrink-0 font-mono text-[10.5px] tabular-nums text-muted-foreground">
+                      <span className="shrink-0 font-mono text-[11px] tabular-nums text-muted-foreground">
                         {formatTime(seg.timestamp)}
                       </span>
                       <span className="text-foreground/90">{seg.text}</span>
@@ -152,7 +152,7 @@ export function VoiceMinutesDock({
                   ))}
                   {interimText && (
                     <div className="flex items-baseline gap-2 text-muted-foreground italic">
-                      <span className="shrink-0 font-mono text-[10.5px]">…</span>
+                      <span className="shrink-0 font-mono text-[11px]">…</span>
                       <span>{interimText}</span>
                     </div>
                   )}
@@ -177,7 +177,7 @@ export function VoiceMinutesDock({
                 type="button"
                 disabled={!manualInput.trim()}
                 onClick={submitManual}
-                className="inline-flex h-7 shrink-0 items-center rounded-md bg-[var(--surface-strong)] px-2.5 text-[11.5px] font-medium text-foreground transition-colors hover:bg-[var(--accent-subtle)] hover:text-[var(--accent-text)] disabled:opacity-40"
+                className="inline-flex h-7 shrink-0 items-center rounded-md bg-[var(--surface-strong)] px-2.5 text-[12px] font-medium text-foreground transition-colors hover:bg-[var(--accent-subtle)] hover:text-[var(--accent-text)] disabled:opacity-40"
               >
                 {t('Add')}
               </button>
@@ -187,7 +187,7 @@ export function VoiceMinutesDock({
 
         {/* Notice / error strip */}
         {(errorMessage || silenceMessage || notice) && (
-          <div className="border-b border-border/60 px-3 py-1.5 text-[11.5px] [overflow-wrap:anywhere]">
+          <div className="border-b border-border/60 px-3 py-1.5 text-[12px] [overflow-wrap:anywhere]">
             {errorMessage || silenceMessage ? (
               <span className="text-[var(--status-danger-text)]">{errorMessage || silenceMessage}</span>
             ) : (
@@ -214,10 +214,10 @@ export function VoiceMinutesDock({
                       : 'bg-muted-foreground/50',
               ].join(' ')}
             />
-            <span className="shrink-0 font-mono text-[11.5px] tabular-nums text-muted-foreground">
+            <span className="shrink-0 font-mono text-[12px] tabular-nums text-muted-foreground">
               {formatElapsed(elapsedSec)}
             </span>
-            <span className="min-w-0 flex-1 truncate text-[12.5px] text-foreground/90">
+            <span className="min-w-0 flex-1 truncate text-[13px] text-foreground/90">
               {structuring ? (
                 <span className="inline-flex items-center gap-1.5 text-[var(--accent-text)]">
                   <Loader2 size={12} className="animate-spin" />
@@ -249,7 +249,7 @@ export function VoiceMinutesDock({
                     onClick={onPause}
                     title={t('Pause')}
                     aria-label={t('Pause')}
-                    className="inline-flex h-7 items-center gap-1 rounded-md bg-[var(--surface-muted)] px-2 text-[11.5px] text-foreground transition-colors hover:bg-[var(--surface-strong)]"
+                    className="inline-flex h-7 items-center gap-1 rounded-md bg-[var(--surface-muted)] px-2 text-[12px] text-foreground transition-colors hover:bg-[var(--surface-strong)]"
                   >
                     <Pause size={12} />
                     <span className="hidden sm:inline">{t('Pause')}</span>
@@ -260,7 +260,7 @@ export function VoiceMinutesDock({
                     onClick={onResume}
                     title={t('Resume')}
                     aria-label={t('Resume')}
-                    className="inline-flex h-7 items-center gap-1 rounded-md bg-[var(--accent-default)] px-2 text-[11.5px] font-medium text-primary-foreground transition-colors hover:bg-[var(--accent-hover)]"
+                    className="inline-flex h-7 items-center gap-1 rounded-md bg-[var(--accent-default)] px-2 text-[12px] font-medium text-primary-foreground transition-colors hover:bg-[var(--accent-hover)]"
                   >
                     <Play size={12} />
                     <span className="hidden sm:inline">{t('Resume')}</span>
@@ -271,7 +271,7 @@ export function VoiceMinutesDock({
                     onClick={onStart}
                     title={t('Start recording')}
                     aria-label={t('Start recording')}
-                    className="inline-flex h-7 items-center gap-1 rounded-md bg-[var(--status-danger)] px-2.5 text-[11.5px] font-medium text-primary-foreground transition-opacity hover:opacity-90"
+                    className="inline-flex h-7 items-center gap-1 rounded-md bg-[var(--status-danger)] px-2.5 text-[12px] font-medium text-primary-foreground transition-opacity hover:opacity-90"
                   >
                     <Mic size={12} />
                     <span>{t('Record')}</span>
@@ -284,7 +284,7 @@ export function VoiceMinutesDock({
                     onClick={onStop}
                     title={t('Stop and organize')}
                     aria-label={t('Stop and organize')}
-                    className="inline-flex h-7 items-center gap-1 rounded-md bg-[var(--status-danger-subtle)] px-2 text-[11.5px] font-medium text-[var(--status-danger-text)] transition-colors hover:bg-[var(--status-danger)] hover:text-primary-foreground"
+                    className="inline-flex h-7 items-center gap-1 rounded-md bg-[var(--status-danger-subtle)] px-2 text-[12px] font-medium text-[var(--status-danger-text)] transition-colors hover:bg-[var(--status-danger)] hover:text-primary-foreground"
                   >
                     <Square size={10} />
                     <span className="hidden sm:inline">{t('Stop')}</span>
@@ -299,9 +299,9 @@ export function VoiceMinutesDock({
               disabled={structuring || unprocessedChars === 0}
               onClick={onStructureNow}
               title={t('Organize transcript into minutes now')}
-              className="inline-flex h-7 items-center gap-1 rounded-md border border-border bg-card px-2 text-[11.5px] text-foreground transition-colors hover:bg-[var(--surface-strong)] disabled:opacity-40"
+              className="inline-flex h-7 items-center gap-1 rounded-md border border-border bg-card px-2 text-[12px] text-foreground transition-colors hover:bg-[var(--surface-strong)] disabled:opacity-40"
             >
-              {structuring ? <Loader2 size={11} className="animate-spin" /> : null}
+              {structuring ? <Loader2 size={12} className="animate-spin" /> : null}
               <span>{t('Organize now')}</span>
               {unprocessedChars > 0 && !structuring && (
                 <span className="inline-block size-1.5 rounded-full bg-[var(--accent-default)]" />
@@ -314,7 +314,7 @@ export function VoiceMinutesDock({
               onClick={() => setDrawerOpen((v) => !v)}
               aria-expanded={drawerOpen}
               title={t('Toggle raw transcript')}
-              className="inline-flex h-7 items-center gap-1 rounded-md px-1.5 text-[11.5px] tabular-nums text-muted-foreground transition-colors hover:bg-[var(--surface-strong)] hover:text-foreground"
+              className="inline-flex h-7 items-center gap-1 rounded-md px-1.5 text-[12px] tabular-nums text-muted-foreground transition-colors hover:bg-[var(--surface-strong)] hover:text-foreground"
             >
               <span>{segments.length}</span>
               {drawerOpen ? <ChevronDown size={12} /> : <ChevronUp size={12} />}
@@ -329,7 +329,7 @@ export function VoiceMinutesDock({
                 aria-label={t('Close voice panel')}
                 className="inline-flex size-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-[var(--surface-strong)] hover:text-foreground"
               >
-                <X size={13} />
+                <X size={14} />
               </button>
             )}
           </div>

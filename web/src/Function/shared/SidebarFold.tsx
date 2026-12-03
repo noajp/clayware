@@ -20,7 +20,7 @@ export function SidebarFold({ id, label, actions, defaultOpen = true, children }
     <div className="mt-3.5 first:mt-1">
       <div className="mb-1 flex h-6 items-center gap-1 pr-1">
         <button type="button" onClick={toggle} aria-expanded={open}
-          className="flex h-6 min-w-0 items-center gap-1.5 rounded-[5px] px-2 text-[11.5px] font-medium text-muted-foreground/85 transition-colors hover:text-foreground">
+          className="flex h-6 min-w-0 items-center gap-1.5 rounded-md px-2 text-[12px] font-medium text-muted-foreground transition-colors hover:text-foreground">
           <span className="truncate">{label}</span>
           <DisclosureTriangle open={open} />
         </button>

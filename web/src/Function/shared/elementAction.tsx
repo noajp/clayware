@@ -69,7 +69,7 @@ export function ActionPicker({ value, onChange, disabled, trigger }: {
   const stop = (e: React.SyntheticEvent) => e.stopPropagation();
   const row = (a: ElementAction) => (
     <DropdownMenuItem key={a} onSelect={() => { if (a !== value) onChange(a); }}>
-      <ActionIcon action={a} size={15} />
+      <ActionIcon action={a} size={16} />
       <span className="flex-1">{t(ACTION_LABEL[a])}</span>
       {a === value && <MenuCheck />}
     </DropdownMenuItem>
@@ -78,7 +78,7 @@ export function ActionPicker({ value, onChange, disabled, trigger }: {
     <DropdownMenu>
       <DropdownMenuTrigger asChild disabled={disabled}>
         {trigger ?? <button type="button" onPointerDown={stop} onClick={stop} aria-label={t('Action')}
-          className="inline-flex h-6 items-center rounded-md px-1 text-[13px] transition-colors hover:bg-muted/60 disabled:pointer-events-none data-[state=open]:bg-muted/60">
+          className="inline-flex h-6 items-center rounded-md px-1 text-[13px] transition-colors hover:bg-[var(--surface-strong)] disabled:pointer-events-none data-[state=open]:bg-[var(--surface-strong)]">
           {value ? <ActionTag action={value} className="text-[13px]" /> : <span className="text-muted-foreground">{t('Set action')}</span>}
         </button>}
       </DropdownMenuTrigger>

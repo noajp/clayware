@@ -112,7 +112,7 @@ export function NotePinpointEdit({
         style={{ left, top, width }}
       >
         <div className="flex items-center gap-1.5 rounded-md bg-[var(--surface-muted)] px-2 py-1.5">
-          <Sparkles size={13} className="shrink-0 text-[var(--accent-default)]" />
+          <Sparkles size={14} className="shrink-0 text-[var(--accent-default)]" />
           <input
             ref={inputRef}
             type="text"
@@ -125,10 +125,10 @@ export function NotePinpointEdit({
               }
             }}
             placeholder={t('Ask AI to adjust this selection…')}
-            className="no-focus-ring min-w-0 flex-1 bg-transparent text-[12.5px] text-foreground placeholder:text-muted-foreground outline-none"
+            className="no-focus-ring min-w-0 flex-1 bg-transparent text-[13px] text-foreground placeholder:text-muted-foreground outline-none"
           />
           {loading ? (
-            <Loader2 size={13} className="shrink-0 animate-spin text-muted-foreground" />
+            <Loader2 size={14} className="shrink-0 animate-spin text-muted-foreground" />
           ) : (
             <button
               type="button"
@@ -136,9 +136,9 @@ export function NotePinpointEdit({
               onClick={() => void runEdit(instruction)}
               title={t('Run')}
               aria-label={t('Run')}
-              className="inline-flex size-6 shrink-0 items-center justify-center rounded text-muted-foreground transition-colors hover:bg-[var(--surface-strong)] hover:text-foreground disabled:opacity-40"
+              className="inline-flex size-6 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-[var(--surface-strong)] hover:text-foreground disabled:opacity-40"
             >
-              <CornerDownLeft size={13} />
+              <CornerDownLeft size={14} />
             </button>
           )}
           <button
@@ -146,9 +146,9 @@ export function NotePinpointEdit({
             onClick={onClose}
             title={t('Close')}
             aria-label={t('Close')}
-            className="inline-flex size-6 shrink-0 items-center justify-center rounded text-muted-foreground transition-colors hover:bg-[var(--surface-strong)] hover:text-foreground"
+            className="inline-flex size-6 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-[var(--surface-strong)] hover:text-foreground"
           >
-            <X size={13} />
+            <X size={14} />
           </button>
         </div>
 
@@ -164,7 +164,7 @@ export function NotePinpointEdit({
                   setInstruction(t(preset.label));
                   void runEdit(preset.instruction);
                 }}
-                className="rounded-full border border-border bg-card px-2.5 py-0.5 text-[11.5px] text-foreground/85 transition-colors hover:bg-[var(--surface-strong)] hover:text-foreground disabled:opacity-50"
+                className="rounded-full border border-border bg-card px-2.5 py-0.5 text-[12px] text-foreground/85 transition-colors hover:bg-[var(--surface-strong)] hover:text-foreground disabled:opacity-50"
               >
                 {t(preset.label)}
               </button>
@@ -173,7 +173,7 @@ export function NotePinpointEdit({
         )}
 
         {error && (
-          <p className="mt-2 rounded-md bg-[var(--status-danger-subtle)] px-2 py-1.5 text-[11.5px] text-[var(--status-danger-text)]">
+          <p className="mt-2 rounded-md bg-[var(--status-danger-subtle)] px-2 py-1.5 text-[12px] text-[var(--status-danger-text)]">
             {error}
           </p>
         )}
@@ -183,7 +183,7 @@ export function NotePinpointEdit({
             {result.reason && (
               <p className="text-[11px] text-muted-foreground">{result.reason}</p>
             )}
-            <div className="max-h-40 space-y-1.5 overflow-y-auto rounded-md border border-border/70 bg-card p-2 text-[12.5px] leading-[1.5]">
+            <div className="max-h-40 space-y-1.5 overflow-y-auto rounded-md border border-border/70 bg-card p-2 text-[13px] leading-[1.5]">
               <div className="rounded bg-[var(--status-danger-subtle)] px-1.5 py-1 text-[var(--status-danger-text)] line-through decoration-current/60">
                 {selectedText}
               </div>
@@ -196,7 +196,7 @@ export function NotePinpointEdit({
                 type="button"
                 disabled={loading}
                 onClick={() => void runEdit(instruction || QUICK_PRESETS[0].instruction)}
-                className="inline-flex h-7 items-center gap-1 rounded-md px-2 text-[11.5px] text-muted-foreground transition-colors hover:bg-[var(--surface-strong)] hover:text-foreground"
+                className="inline-flex h-7 items-center gap-1 rounded-md px-2 text-[12px] text-muted-foreground transition-colors hover:bg-[var(--surface-strong)] hover:text-foreground"
               >
                 <RotateCcw size={12} />
                 {t('Retry')}
@@ -204,14 +204,14 @@ export function NotePinpointEdit({
               <button
                 type="button"
                 onClick={onClose}
-                className="inline-flex h-7 items-center rounded-md px-2 text-[11.5px] text-muted-foreground transition-colors hover:bg-[var(--surface-strong)] hover:text-foreground"
+                className="inline-flex h-7 items-center rounded-md px-2 text-[12px] text-muted-foreground transition-colors hover:bg-[var(--surface-strong)] hover:text-foreground"
               >
                 {t('Cancel')}
               </button>
               <button
                 type="button"
                 onClick={() => onApply(result)}
-                className="inline-flex h-7 items-center gap-1 rounded-md bg-[var(--accent-default)] px-2.5 text-[11.5px] font-medium text-primary-foreground transition-colors hover:bg-[var(--accent-hover)]"
+                className="inline-flex h-7 items-center gap-1 rounded-md bg-[var(--accent-default)] px-2.5 text-[12px] font-medium text-primary-foreground transition-colors hover:bg-[var(--accent-hover)]"
               >
                 <Check size={12} />
                 {t('Apply')}

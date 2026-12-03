@@ -52,7 +52,7 @@ export function SectionLines({ label, lines, readOnly, onChange }: {
   return (
     <div className="grid gap-0.5">
       {drafts.map((line, i) => (
-        <div key={i} className="group/line -mx-1.5 flex items-start gap-2 rounded-[var(--radius-sm)] px-1.5 focus-within:bg-[var(--surface-strong)] hover:bg-[var(--surface-strong)]">
+        <div key={i} className="group/line -mx-1.5 flex items-start gap-2 rounded-md px-1.5 focus-within:bg-[var(--surface-strong)] hover:bg-[var(--surface-strong)]">
           <span aria-hidden className="mt-3 size-1 shrink-0 rounded-full bg-[var(--text-tertiary)]" />
           <WrapField value={line} label={`${label} ${i + 1}`}
             onChange={(text) => setDrafts((prev) => prev.map((l, j) => (j === i ? text : l)))}
@@ -60,13 +60,13 @@ export function SectionLines({ label, lines, readOnly, onChange }: {
             onCancel={() => setDrafts([...lines])} />
           <button type="button" aria-label={t('Remove “{line}”', { line })} title={t('Remove')}
             onClick={() => commit(drafts.filter((_, j) => j !== i))}
-            className="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-[5px] text-muted-foreground opacity-0 outline-none transition-opacity hover:text-foreground focus-visible:opacity-100 group-focus-within/line:opacity-100 group-hover/line:opacity-100">
-            <X size={13} />
+            className="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-md text-muted-foreground opacity-0 outline-none transition-opacity hover:text-foreground focus-visible:opacity-100 group-focus-within/line:opacity-100 group-hover/line:opacity-100">
+            <X size={14} />
           </button>
         </div>
       ))}
       {adding ? (
-        <div className="-mx-1.5 flex items-start gap-2 rounded-[var(--radius-sm)] bg-[var(--surface-strong)] px-1.5">
+        <div className="-mx-1.5 flex items-start gap-2 rounded-md bg-[var(--surface-strong)] px-1.5">
           <span aria-hidden className="mt-3 size-1 shrink-0 rounded-full bg-[var(--text-tertiary)]" />
           <WrapField autoFocus value={fresh} label={t('New line in {section}', { section: label })}
             onChange={setFresh} onCommit={() => commitFresh(false)} onEnter={() => commitFresh(true)}
@@ -74,8 +74,8 @@ export function SectionLines({ label, lines, readOnly, onChange }: {
         </div>
       ) : (
         <button type="button" onClick={() => setAdding(true)}
-          className="-mx-1.5 flex h-7 w-fit items-center gap-1.5 rounded-[var(--radius-sm)] px-1.5 text-[12px] text-muted-foreground outline-none transition-colors hover:bg-[var(--surface-strong)] hover:text-foreground focus-visible:bg-[var(--surface-strong)] focus-visible:text-foreground">
-          <Plus size={13} />{t('Add a line')}
+          className="-mx-1.5 flex h-7 w-fit items-center gap-1.5 rounded-md px-1.5 text-[12px] text-muted-foreground outline-none transition-colors hover:bg-[var(--surface-strong)] hover:text-foreground focus-visible:bg-[var(--surface-strong)] focus-visible:text-foreground">
+          <Plus size={14} />{t('Add a line')}
         </button>
       )}
     </div>

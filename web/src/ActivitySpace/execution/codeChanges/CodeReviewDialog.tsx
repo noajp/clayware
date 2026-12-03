@@ -240,7 +240,7 @@ function CodeReviewScreen({ change: given, inDialog = false }: { change: CodeCha
         {/* Header */}
         <div className={`flex min-h-12 shrink-0 items-center gap-3 border-b border-[var(--border-default)] px-4 ${inDialog ? 'pr-12' : ''}`}>
           <CodeChangeStateIcon state={change.state} size={16} />
-          <Title className="min-w-0 truncate text-[14px] font-medium">{change.title || `${change.repo}#${change.number}`}</Title>
+          <Title className="min-w-0 truncate text-[13px] font-medium">{change.title || `${change.repo}#${change.number}`}</Title>
           <StatePill state={change.state} />
           <span className="shrink-0 font-mono text-[11px] text-muted-foreground">{change.repo}#{change.number}</span>
           {change.head_ref && (
@@ -304,7 +304,7 @@ function CodeReviewScreen({ change: given, inDialog = false }: { change: CodeCha
             <div className="sticky top-0 z-20 flex h-10 items-center gap-2 border-b border-[var(--border-default)] bg-background px-3">
               <Button variant="ghost" size="icon-xs" onClick={() => togglePanel('files', showFiles)} aria-pressed={showFiles}
                 aria-label={showFiles ? t('Hide files') : t('Show files')} title={showFiles ? t('Hide files') : t('Show files')}>
-                <PanelLeft size={13} />
+                <PanelLeft size={14} />
               </Button>
               <Segmented
                 label={t('Review mode')}
@@ -331,7 +331,7 @@ function CodeReviewScreen({ change: given, inDialog = false }: { change: CodeCha
               </Button>
               <Button variant="ghost" size="icon-xs" onClick={() => togglePanel('intent', showIntent)} aria-pressed={showIntent}
                 aria-label={showIntent ? t('Hide intent') : t('Show intent')} title={showIntent ? t('Hide intent') : t('Show intent')}>
-                <PanelRight size={13} />
+                <PanelRight size={14} />
               </Button>
             </div>
             <div className="space-y-3 p-4">
@@ -346,7 +346,7 @@ function CodeReviewScreen({ change: given, inDialog = false }: { change: CodeCha
                       <ListOrdered size={12} />
                       <span className="font-mono">{String(step + 1).padStart(2, '0')} / {String(guide.sections.length).padStart(2, '0')}</span>
                       {guide.at && <span>· {t('Guide written {age}', { age: formatAge(guide.at, true) })}</span>}
-                      {guideStale && <span className="inline-flex items-center gap-1 text-[var(--status-warning)]"><AlertTriangle size={11} />{t('New commits since this guide')}</span>}
+                      {guideStale && <span className="inline-flex items-center gap-1 text-[var(--status-warning)]"><AlertTriangle size={12} />{t('New commits since this guide')}</span>}
                       <div className="flex-1" />
                       <Button variant="ghost" size="xs" onClick={writeGuide} disabled={actions.guide.isPending}>
                         <Sparkles size={12} />{actions.guide.isPending ? t('Writing…') : t('Rewrite')}

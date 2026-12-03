@@ -19,7 +19,7 @@ export function ModelKeyRow({ worker, avatarSize = 16 }: { worker: WorkerAvatarS
       <span className="opacity-50"><WorkerAvatar worker={worker} size={avatarSize} /></span>
       <span className="flex-1 truncate">{worker.name}</span>
       <span className="inline-flex shrink-0 items-center gap-1 text-[11px]">
-        <KeyRound size={11} />{t('Set API key')}
+        <KeyRound size={12} />{t('Set API key')}
       </span>
     </DropdownMenuItem>
   );

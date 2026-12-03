@@ -77,7 +77,7 @@ export function EntityActionsMenu({
           type="button"
           aria-label={tr(ariaLabel)}
           title={tr(ariaLabel)}
-          className="shrink-0 inline-flex items-center justify-center w-6 h-6 rounded-[5px] text-muted-foreground hover:text-foreground hover:bg-[var(--surface-strong)] transition-colors"
+          className="shrink-0 inline-flex items-center justify-center w-6 h-6 rounded-md text-muted-foreground hover:text-foreground hover:bg-[var(--surface-strong)] transition-colors"
         >
           {/* Centered cleanly inside the 48px header. */}
           <MoreHorizontal size={14} />

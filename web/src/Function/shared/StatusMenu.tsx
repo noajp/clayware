@@ -27,7 +27,7 @@ export function StatusMenu({ groups, isCurrent, onPick, progressOf, extra }: {
   const nameOf = useStatusName();
   return (
     <>
-      <div className="px-2 py-1.5 text-[11.5px] text-muted-foreground">{t('Change status…')}</div>
+      <div className="px-2 py-1.5 text-[12px] text-muted-foreground">{t('Change status…')}</div>
       <div className="mx-1 mb-1 h-px bg-border" />
       {groups.map((group) => (
         <Fragment key={group.stage}>
@@ -53,14 +53,14 @@ export function StatusMenu({ groups, isCurrent, onPick, progressOf, extra }: {
                 }}
                 className={cn(
                   'flex w-full cursor-pointer select-none items-center gap-2 rounded-md px-2 py-1.5 text-[13px] transition-colors',
-                  current ? 'bg-accent/60 font-medium text-foreground' : 'text-foreground hover:bg-accent/40 focus-visible:bg-accent/40',
+                  current ? 'bg-accent/60 font-medium text-foreground' : 'text-foreground hover:bg-muted/40 focus-visible:bg-muted/40',
                 )}
               >
                 <span className="flex h-[18px] w-[18px] shrink-0 items-center justify-center">
-                  <StatusLook status={row} progress={row.stage === 'in_progress' ? progressOf(row) : 0} size={17} />
+                  <StatusLook status={row} progress={row.stage === 'in_progress' ? progressOf(row) : 0} size={16} />
                 </span>
                 <span className="min-w-0 flex-1 truncate text-left">{nameOf(row)}</span>
-                {more ?? (current && <Check size={13} className="text-foreground/80" />)}
+                {more ?? (current && <Check size={14} className="text-foreground/80" />)}
               </div>
             );
           })}

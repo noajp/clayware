@@ -48,16 +48,16 @@ export function TableBrowser({ tables, browse, onBrowse, onOpenTable, onRefresh,
   ) : null;
 
   const rows = (list: DataTableWithRowCount[]) => list.map((tb) => (
-    <div key={tb.id} className="group/table flex h-9 items-center gap-3 rounded-md px-[18px] hover:bg-foreground/[0.05]">
+    <div key={tb.id} className="group/table flex h-9 items-center gap-3 rounded-md px-[18px] hover:bg-muted/40">
       <button type="button" onClick={() => onOpenTable(tb.id)} className="flex min-w-0 flex-1 items-center gap-2 text-left">
-        <NavTableIcon size={15} />
-        <span className="truncate text-[13.5px] text-foreground">{tb.name}</span>
+        <NavTableIcon size={16} />
+        <span className="truncate text-[13px] text-foreground">{tb.name}</span>
       </button>
       <span className="w-20 shrink-0 text-right text-[12px] tabular-nums text-muted-foreground">{t('{n} rows', { n: tb.rowCount })}</span>
       <span className="w-20 shrink-0 text-right text-[12px] tabular-nums text-muted-foreground">{formatAge(tb.updated_at, true)}</span>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <Button type="button" variant="ghost" size="icon-xs" aria-label={t('Move to')} title={t('Move to')} className="opacity-0 focus-visible:opacity-100 group-hover/table:opacity-100 data-[state=open]:opacity-100"><FolderInput size={13} /></Button>
+          <Button type="button" variant="ghost" size="icon-xs" aria-label={t('Move to')} title={t('Move to')} className="opacity-0 focus-visible:opacity-100 group-hover/table:opacity-100 data-[state=open]:opacity-100"><FolderInput size={14} /></Button>
         </DropdownMenuTrigger>
         <MenuShell as="dropdown" align="end">
           <MoveToFolderItems app="tables" current={tb.folder_id} allowNone onMove={(id) => {

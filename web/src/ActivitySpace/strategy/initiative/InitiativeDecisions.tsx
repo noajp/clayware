@@ -463,9 +463,9 @@ export function InitiativeDecisions({
               setReviewing(null);
               setFailure(null);
             }}
-            className="flex items-center justify-center size-5 rounded-full text-muted-foreground hover:text-foreground hover:bg-muted/40 disabled:opacity-40 disabled:pointer-events-none transition-colors"
+            className="flex items-center justify-center size-5 rounded-full text-muted-foreground hover:text-foreground hover:bg-[var(--surface-strong)] disabled:opacity-40 disabled:pointer-events-none transition-colors"
           >
-            <Plus size={13} />
+            <Plus size={14} />
           </button>
         </div>
       </WidgetHeaderAction>
@@ -1119,7 +1119,7 @@ function statusVar(status: DecisionStatus): string {
  *  is reaching for it. The hover feedback is the ground. */
 function reviewTone(decision: Decision): string {
   if (!isDueForReview(decision)) {
-    return 'text-muted-foreground/60 hover:text-muted-foreground';
+    return 'text-muted-foreground/70 hover:text-muted-foreground';
   }
   return decision.review === 'overdue'
     ? 'text-[var(--status-danger)] hover:text-[var(--status-danger)]'

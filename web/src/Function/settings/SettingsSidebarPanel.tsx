@@ -46,20 +46,20 @@ export function SettingsSidebarPanel() {
       </div>
       <div className="pb-2.5">
         <div className="relative">
-          <Search size={13} className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground/75" />
+          <Search size={14} className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground/70" />
           <input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder={t('Search settings…')}
             aria-label={t('Search settings…')}
-            className="h-[30px] w-full rounded-[6px] border border-[var(--border-subtle)] bg-[var(--surface-well)] pl-7 pr-7 text-[12.5px] text-foreground placeholder:text-muted-foreground/65 transition-colors hover:border-[var(--border-default)] focus:bg-[var(--accent-subtle)]"
+            className="h-[30px] w-full rounded-md border border-[var(--border-subtle)] bg-[var(--surface-well)] pl-7 pr-7 text-[13px] text-foreground placeholder:text-muted-foreground/70 transition-colors hover:border-[var(--border-default)] focus:bg-[var(--accent-subtle)]"
           />
           {query && (
             <button
               type="button"
               onClick={() => setQuery('')}
               aria-label={t('Clear')}
-              className="absolute right-1.5 top-1/2 flex size-5 -translate-y-1/2 items-center justify-center rounded text-muted-foreground transition-colors hover:text-foreground"
+              className="absolute right-1.5 top-1/2 flex size-5 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground transition-colors hover:text-foreground"
             >
               <X size={12} />
             </button>
@@ -79,7 +79,7 @@ export function SettingsSidebarPanel() {
                 <SidebarRow
                   key={item.id}
                   active={active === item.id}
-                  icon={<Icon size={15} />}
+                  icon={<Icon size={16} />}
                   label={t(item.label)}
                   onClick={() => setActiveSettingsSection(item.id)}
                 />

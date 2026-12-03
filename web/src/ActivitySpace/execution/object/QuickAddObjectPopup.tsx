@@ -159,7 +159,7 @@ export function QuickAddObjectPopup({
           <div className="flex-1" />
           <button
             onClick={onClose}
-            className="p-1 rounded-md text-muted-foreground hover:text-foreground hover:bg-muted/40 transition-colors"
+            className="p-1 rounded-md text-muted-foreground hover:text-foreground hover:bg-[var(--surface-strong)] transition-colors"
             aria-label={t('Close')}
           >
             <X size={14} />
@@ -272,7 +272,7 @@ export function QuickAddObjectPopup({
 
         </div>
 
-        {error && <p role="alert" className="pt-2 text-xs text-destructive">{error}</p>}
+        {error && <p role="alert" className="pt-2 text-[12px] leading-4 text-destructive">{error}</p>}
 
         <div className={QUICK_CREATE.footer}>
           {hint && <span className="mr-auto min-w-0 text-[11px] text-muted-foreground">{hint}</span>}

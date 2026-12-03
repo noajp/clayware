@@ -52,20 +52,20 @@ export function ArtifactsWidget({ params, setParams, host }: WidgetProps) {
     return <>
       {editable && (
         <WidgetHeaderAction>
-          <AttachButton owner={owner} size={13}
-            className="flex size-6 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:opacity-50" />
+          <AttachButton owner={owner} size={14}
+            className="flex size-6 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-[var(--surface-strong)] hover:text-foreground disabled:opacity-50" />
           {candidates.data.length > 0 && <PinMenu files={candidates.data} onPick={(f) => setParams({ fileId: f.id, show: 'file' })} />}
         </WidgetHeaderAction>
       )}
       <AttachmentList owner={owner} actions={(f) => (canImport(f.name) ? <FileImportActions file={f} /> : undefined)}
-        empty={<p className="py-1 text-sm text-muted-foreground">{t('No artifacts yet. Attach a proposal, an analysis or minutes with the paperclip.')}</p>} />
+        empty={<p className="py-1 text-[13px] leading-5 text-muted-foreground">{t('No artifacts yet. Attach a proposal, an analysis or minutes with the paperclip.')}</p>} />
     </>;
   }
   if (!fileId) {
     return <FilePicker files={candidates.data} loading={candidates.loading} disabled={!editable} onPick={(f) => setParams({ fileId: f.id, show: 'file' })} />;
   }
   if (file.isPending) return <Spinner />;
-  if (!file.data) return <p className="py-1 text-sm text-muted-foreground">{t('This file was removed, or you cannot see what it is attached to.')}</p>;
+  if (!file.data) return <p className="py-1 text-[13px] leading-5 text-muted-foreground">{t('This file was removed, or you cannot see what it is attached to.')}</p>;
 
   return (
     <>
@@ -106,7 +106,7 @@ function FileChart({ file, index }: { file: Attachment; index: number }) {
   const charts = useMemo(() => chartsOf(read.data), [read.data]);
   if (read.isPending) return <Spinner />;
   const chart = charts[index] ?? charts[0];
-  if (!chart) return <p className="py-1 text-sm text-muted-foreground">{t('This file has no chart.')}</p>;
+  if (!chart) return <p className="py-1 text-[13px] leading-5 text-muted-foreground">{t('This file has no chart.')}</p>;
   return <div className="h-72"><SheetChartView chart={chart.chart} framed={false} /></div>;
 }
 
@@ -126,12 +126,12 @@ function FileValue({ file, sheet, cell, label }: { file: Attachment; sheet: stri
   const ws = read.data?.workbook?.find((s) => s.name === sheet) ?? read.data?.workbook?.[0];
   const at = cellAt(cell);
   const value = ws && at ? ws.rows[at[0]]?.cells[at[1]] : null;
-  if (!ws) return <p className="py-1 text-sm text-muted-foreground">{t('Only a workbook has cells to show.')}</p>;
+  if (!ws) return <p className="py-1 text-[13px] leading-5 text-muted-foreground">{t('Only a workbook has cells to show.')}</p>;
   return (
     <div className="py-1">
       <div className="text-[12px] text-muted-foreground">{label || `${ws.name}!${cell.toUpperCase()}`}</div>
       <div className="text-[28px] font-semibold tabular-nums leading-tight text-foreground">{value?.text || '—'}</div>
-      <div className="mt-1 flex items-center gap-1.5 text-[11.5px] text-muted-foreground"><FileTypeIcon name={file.name} mime={file.mime_type} size={12} />{file.name}</div>
+      <div className="mt-1 flex items-center gap-1.5 text-[12px] text-muted-foreground"><FileTypeIcon name={file.name} mime={file.mime_type} size={12} />{file.name}</div>
     </div>
   );
 }
@@ -139,14 +139,14 @@ function FileValue({ file, sheet, cell, label }: { file: Attachment; sheet: stri
 function FilePicker({ files, loading, disabled, onPick }: { files: Attachment[]; loading: boolean; disabled: boolean; onPick: (f: Attachment) => void }) {
   const { t } = useI18n();
   if (loading) return <Spinner />;
-  if (!files.length) return <p className="py-1 text-sm text-muted-foreground">{t('No artifacts here yet.')}</p>;
+  if (!files.length) return <p className="py-1 text-[13px] leading-5 text-muted-foreground">{t('No artifacts here yet.')}</p>;
   return (
     <div className="space-y-0.5">
       <p className="pb-1 text-[12px] text-muted-foreground">{t('Choose a file to show')}</p>
       <ButtonAppearanceProvider appearance="inline">
         {files.slice(0, 30).map((f) => (
           <Button key={f.id} type="button" variant="ghost" align="start" disabled={disabled} onClick={() => onPick(f)} className="w-full">
-            <FileTypeIcon name={f.name} mime={f.mime_type} size={13} /><span className="truncate">{f.name}</span>
+            <FileTypeIcon name={f.name} mime={f.mime_type} size={14} /><span className="truncate">{f.name}</span>
           </Button>
         ))}
       </ButtonAppearanceProvider>
@@ -173,7 +173,7 @@ function FileWidgetMenu({ file, show, params, candidates, listsAll, onChange }: 
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button type="button" variant="ghost" size="icon-xs" aria-label={t('Artifacts settings')} title={t('Artifacts settings')}><Settings2 size={13} /></Button>
+        <Button type="button" variant="ghost" size="icon-xs" aria-label={t('Artifacts settings')} title={t('Artifacts settings')}><Settings2 size={14} /></Button>
       </DropdownMenuTrigger>
       <MenuShell as="dropdown" align="end" width="wide">
         <MenuSectionLabel>{t('Show')}</MenuSectionLabel>
@@ -217,13 +217,13 @@ function PinMenu({ files, onPick }: { files: Attachment[]; onPick: (f: Attachmen
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button type="button" variant="ghost" size="icon-xs" aria-label={t('Show one artifact')} title={t('Show one artifact')}><Settings2 size={13} /></Button>
+        <Button type="button" variant="ghost" size="icon-xs" aria-label={t('Show one artifact')} title={t('Show one artifact')}><Settings2 size={14} /></Button>
       </DropdownMenuTrigger>
       <MenuShell as="dropdown" align="end" width="wide">
         <MenuSectionLabel>{t('Show one artifact')}</MenuSectionLabel>
         {files.slice(0, 20).map((f) => (
           <DropdownMenuItem key={f.id} onSelect={() => onPick(f)}>
-            <FileTypeIcon name={f.name} mime={f.mime_type} size={13} /><span className="flex-1 truncate">{f.name}</span>
+            <FileTypeIcon name={f.name} mime={f.mime_type} size={14} /><span className="flex-1 truncate">{f.name}</span>
           </DropdownMenuItem>
         ))}
       </MenuShell>

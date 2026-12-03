@@ -58,7 +58,7 @@ export function ProfileMenu({ name, email, avatar, items, onOpenProfile }: {
     <div className={`${MENU_SURFACE} w-[260px] text-foreground`}>
       {onOpenProfile ? (
         <button type="button" onClick={onOpenProfile}
-          className="-mx-1 -mt-1 mb-1 flex w-[calc(100%+8px)] items-center gap-2.5 rounded-t-[10px] border-b border-border/60 px-3 pb-2.5 pt-2 text-left transition-colors hover:bg-muted/50">
+          className="-mx-1 -mt-1 mb-1 flex w-[calc(100%+8px)] items-center gap-2.5 rounded-t-[10px] border-b border-border/60 px-3 pb-2.5 pt-2 text-left transition-colors hover:bg-muted/40">
           {header}
         </button>
       ) : (
@@ -72,7 +72,7 @@ export function ProfileMenu({ name, email, avatar, items, onOpenProfile }: {
               <span className="grid size-[15px] shrink-0 place-items-center text-foreground/75">{item.icon}</span>
               <span className="min-w-0 flex-1 truncate" title={item.label}>{item.label}</span>
               {item.badge && (
-                <span className="max-w-[50%] shrink-0 truncate rounded-[5px] bg-muted px-1.5 text-[11px] font-medium leading-[18px] text-muted-foreground">{item.badge}</span>
+                <span className="max-w-[50%] shrink-0 truncate rounded-md bg-muted px-1.5 text-[11px] font-medium leading-[18px] text-muted-foreground">{item.badge}</span>
               )}
             </button>
           </div>

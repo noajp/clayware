@@ -142,7 +142,7 @@ interface ElementDetailViewProps {
 
 /** Dependencies can be followed from every detail host, including Inbox and Calendar. */
 /** A chip under the title, in the Label chips' form (listTable LabelChip). */
-const TITLE_CHIP = 'inline-flex h-[22px] items-center gap-1.5 rounded-full border border-[var(--border-default)] px-2 text-[12px] text-[var(--text-secondary)] transition-colors hover:bg-muted/50 hover:text-foreground data-[state=open]:bg-muted/50';
+const TITLE_CHIP = 'inline-flex h-[22px] items-center gap-1.5 rounded-full border border-[var(--border-default)] px-2 text-[12px] text-[var(--text-secondary)] transition-colors hover:bg-muted/40 hover:text-foreground data-[state=open]:bg-muted/40';
 
 export function ElementDetailView(props: ElementDetailViewProps) {
   const userId = useCurrentUserId();
@@ -632,7 +632,7 @@ function ElementDetailBody({
           and itself, with its "⋯" (duplicate / move / multi-home / delete)
           and follow star. */}
       <IslandHeader crumbs={[
-        { id: 'back', label: <ChevronLeft size={13} />, title: t('Back'), onClick: onNavigateRoot },
+        { id: 'back', label: <ChevronLeft size={14} />, title: t('Back'), onClick: onNavigateRoot },
         ...(objectPath ?? []).map((seg) => ({ id: seg.id, label: seg.name, onClick: onNavigateObject ? () => onNavigateObject(seg.id) : undefined })),
         { id: element.id, label: element.title },
       ]}
@@ -904,7 +904,7 @@ function ElementDetailBody({
                           onClick={() => copyBranch(lease.branch!)}
                           title={branchCopied ? t('Copied') : t('Copy {value}', { value: lease.branch })}
                           aria-label={branchCopied ? t('Branch copied') : t('Copy branch {branch}', { branch: lease.branch })}
-                          className="flex items-center gap-1 min-w-0 self-start rounded px-1 -mx-1 text-muted-foreground hover:text-foreground hover:bg-muted/60 focus-visible:bg-muted/60 transition-colors"
+                          className="flex items-center gap-1 min-w-0 self-start rounded px-1 -mx-1 text-muted-foreground hover:text-foreground hover:bg-muted/40 focus-visible:bg-muted/40 transition-colors"
                         >
                           <span className="truncate tabular-nums">{lease.branch}</span>
                           {branchCopied ? <Check className="size-3 shrink-0" /> : <Copy className="size-3 shrink-0" />}
@@ -996,7 +996,7 @@ function ElementDetailBody({
             {layout === 'reader' && <div className="mb-5 flex flex-wrap items-center gap-2">
               {/* Status and Priority as chips, in the Label chips' own form. */}
               <StatusPicker element={element} onChanged={handleStatusChange} trigger={
-                <button type="button" className={TITLE_CHIP}><ElementStatusMark status={element.status} statusId={element.status_id} progress={getElementProgress(element, customColumns)} size={11} />{statusName(element)}</button>
+                <button type="button" className={TITLE_CHIP}><ElementStatusMark status={element.status} statusId={element.status_id} progress={getElementProgress(element, customColumns)} size={12} />{statusName(element)}</button>
               } />
               <DropdownMenu>
                 <DropdownMenuTrigger asChild><button type="button" className={TITLE_CHIP}><span className="flex shrink-0 scale-[0.8]"><PriorityMark priority={element.priority} /></span>{t(currentPriority.label)}</button></DropdownMenuTrigger>
@@ -1088,14 +1088,14 @@ function ElementDetailBody({
               <div>
                 {edges.outgoing.map(edge => (
                   <div key={edge.id} className="flex h-8 items-center gap-2.5 px-2 text-[13px]">
-                    <Link2 size={13} className="shrink-0 text-muted-foreground" />
+                    <Link2 size={14} className="shrink-0 text-muted-foreground" />
                     <span className="truncate font-medium text-foreground">{edge.related_element?.title || t('Unknown')}</span>
                     <span className="shrink-0 text-[12px] text-muted-foreground">{edge.edge_type.replace('_', ' ')}</span>
                   </div>
                 ))}
                 {edges.incoming.map(edge => (
                   <div key={edge.id} className="flex h-8 items-center gap-2.5 px-2 text-[13px]">
-                    <Link2 size={13} className="shrink-0 text-muted-foreground" />
+                    <Link2 size={14} className="shrink-0 text-muted-foreground" />
                     <span className="truncate font-medium text-foreground">{edge.related_element?.title || t('Unknown')}</span>
                     <span className="shrink-0 text-[12px] text-muted-foreground">{t('{relation} this', { relation: edge.edge_type.replace('_', ' ') })}</span>
                   </div>
@@ -1220,7 +1220,7 @@ function TypePicker({
           onChange={(e) => setDraft(e.target.value)}
           onKeyDown={(e) => { if (e.key === 'Enter' && canCreate) create(); }}
           placeholder={t('Search or add type…')}
-          className="w-full px-2 py-1.5 mb-1 text-[13px] bg-muted/50 rounded-md placeholder:text-muted-foreground/60 border-none"
+          className="w-full px-2 py-1.5 mb-1 text-[13px] bg-muted/50 rounded-md placeholder:text-muted-foreground/70 border-none"
           autoFocus
         />
         <div className="max-h-52 overflow-y-auto">
@@ -1229,7 +1229,7 @@ function TypePicker({
               key={opt}
               type="button"
               onClick={() => pick(opt)}
-              className="w-full flex items-center gap-2 px-2 py-1.5 text-[13px] text-foreground/90 rounded-md hover:bg-muted/60 text-left transition-colors"
+              className="w-full flex items-center gap-2 px-2 py-1.5 text-[13px] text-foreground/90 rounded-md hover:bg-muted/40 text-left transition-colors"
             >
               <TypeMark type={opt} icons={typeIcons} size={14} />
               <span className="flex-1 truncate">{opt}</span>
@@ -1241,7 +1241,7 @@ function TypePicker({
               type="button"
               onClick={create}
               disabled={busy}
-              className="w-full flex items-center gap-2 px-2 py-1.5 text-[13px] text-foreground/90 rounded-md hover:bg-muted/60 text-left transition-colors disabled:opacity-50"
+              className="w-full flex items-center gap-2 px-2 py-1.5 text-[13px] text-foreground/90 rounded-md hover:bg-muted/40 text-left transition-colors disabled:opacity-50"
             >
               <Plus className="size-3.5 text-muted-foreground shrink-0" />
               <span className="truncate">{t('Add “{name}”', { name: normalized })}</span>
@@ -1259,7 +1259,7 @@ function TypePicker({
             <button
               type="button"
               onClick={() => pick(null)}
-              className="w-full px-2 py-1.5 text-[12px] text-muted-foreground rounded-md hover:bg-muted/60 text-left transition-colors"
+              className="w-full px-2 py-1.5 text-[12px] text-muted-foreground rounded-md hover:bg-muted/40 text-left transition-colors"
             >
               {t('Clear type')}
             </button>
@@ -1323,7 +1323,7 @@ function EditableLabelChip({ label, spaceId: of }: { label: string; spaceId: str
       {!canEdit ? <span className="shrink-0 inline-flex items-center justify-center">{mark}</span> : (
       <Popover open={open} onOpenChange={setOpen}>
         <PopoverTrigger asChild>
-          <button type="button" aria-label={t('Label color')} className="shrink-0 inline-flex items-center justify-center rounded hover:bg-muted/60 transition-colors">
+          <button type="button" aria-label={t('Label color')} className="shrink-0 inline-flex items-center justify-center rounded hover:bg-muted/40 transition-colors">
             {mark}
           </button>
         </PopoverTrigger>
@@ -1418,9 +1418,9 @@ function LabelAddButton({
         <button
           type="button"
           aria-label={t('Add label')}
-          className="shrink-0 inline-flex items-center justify-center w-5 h-5 rounded-md text-muted-foreground hover:bg-muted/40 hover:text-foreground transition-colors"
+          className="shrink-0 inline-flex items-center justify-center w-5 h-5 rounded-md text-muted-foreground hover:bg-[var(--surface-strong)] hover:text-foreground transition-colors"
         >
-          <Plus size={13} strokeWidth={2.5} />
+          <Plus size={14} strokeWidth={2.5} />
         </button>
       </PopoverTrigger>
       <PopoverContent align="end" className="w-60 p-1.5">
@@ -1431,10 +1431,10 @@ function LabelAddButton({
               <button
                 type="button"
                 onClick={() => setPending(null)}
-                className="shrink-0 inline-flex items-center justify-center w-5 h-5 rounded-md text-muted-foreground hover:bg-muted/40 hover:text-foreground"
+                className="shrink-0 inline-flex items-center justify-center w-5 h-5 rounded-md text-muted-foreground hover:bg-[var(--surface-strong)] hover:text-foreground"
                 aria-label={t('Back')}
               >
-                <ChevronLeft size={13} />
+                <ChevronLeft size={14} />
               </button>
               <span className="text-[12px] text-muted-foreground truncate">
                 {t('Pick a colour')} · <span className="text-foreground/80">{pending}</span>
@@ -1451,7 +1451,7 @@ function LabelAddButton({
               value={draft}
               onChange={(e) => setDraft(e.target.value)}
               placeholder={t('Add labels…')}
-              className="w-full px-2 py-1 text-[13px] bg-muted/40 rounded-md placeholder:text-muted-foreground/60 border-none"
+              className="w-full px-2 py-1 text-[13px] bg-muted/40 rounded-md placeholder:text-muted-foreground/70 border-none"
               autoFocus
             />
             <div className="mt-1 max-h-56 overflow-auto">
@@ -1479,7 +1479,7 @@ function LabelAddButton({
                 </button>
               )}
               {suggestions.length === 0 && !q && (
-                <div className="px-2 py-1.5 text-[12px] text-muted-foreground/60">{t('No labels yet')}</div>
+                <div className="px-2 py-1.5 text-[12px] text-muted-foreground/70">{t('No labels yet')}</div>
               )}
             </div>
           </>

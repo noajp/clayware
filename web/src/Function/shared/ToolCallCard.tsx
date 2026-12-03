@@ -65,7 +65,7 @@ export function ToolCallCard({
 
   return (
     <div data-status={status} className={cn(
-      'min-w-0 rounded-[var(--radius-md)] bg-card text-[13px] leading-5 text-foreground',
+      'min-w-0 rounded-lg bg-card text-[13px] leading-5 text-foreground',
       'shadow-[0_0_0_0.5px_var(--border-subtle),var(--shadow-1)]',
       className,
     )}>
@@ -74,7 +74,7 @@ export function ToolCallCard({
         onClick={() => { setAutoOpened(false); setOpen(!open); }}
         className={cn(
           'group/head flex min-h-[34px] w-full items-center gap-2 px-2.5 text-left transition-colors hover:bg-[var(--surface-strong)]/60',
-          open ? 'rounded-t-[var(--radius-md)]' : 'rounded-[var(--radius-md)]',
+          open ? 'rounded-t-[var(--radius-md)]' : 'rounded-lg',
           'focus-visible:bg-[var(--surface-strong)]/60',
         )}>
         <span className="grid size-4 shrink-0 place-items-center text-muted-foreground [&>svg]:size-4" aria-hidden="true">
@@ -109,14 +109,14 @@ export function ToolCallCard({
         <div className="min-h-0 overflow-hidden">
           <div className="grid gap-3.5 border-t border-[var(--border-subtle)] px-3.5 pb-3.5 pt-3">
             {status === 'error' && (
-              <div className="flex min-h-11 items-center gap-2 rounded-[var(--radius-sm)] bg-[var(--status-danger-subtle)] py-2 pl-3 pr-2">
+              <div className="flex min-h-11 items-center gap-2 rounded-md bg-[var(--status-danger-subtle)] py-2 pl-3 pr-2">
                 <AlertCircle size={16} className="mt-0.5 shrink-0 self-start text-[var(--status-danger)]" aria-hidden="true" />
                 <p dir="auto" className="max-h-[200px] min-w-0 flex-1 overflow-y-auto whitespace-pre-line break-words text-[13px] text-[var(--status-danger)]">
                   {error ?? t('The tool call failed.')}
                 </p>
                 {onRetry && (
                   <button type="button" onClick={onRetry}
-                    className="inline-flex h-7 shrink-0 items-center gap-1.5 rounded-[var(--radius-xs)] bg-card pl-1.5 pr-2.5 text-[13px] font-medium shadow-[0_0_0_0.5px_var(--border-subtle)] hover:bg-muted/40">
+                    className="inline-flex h-7 shrink-0 items-center gap-1.5 rounded-sm bg-card pl-1.5 pr-2.5 text-[13px] font-medium shadow-[0_0_0_0.5px_var(--border-subtle)] hover:bg-[var(--surface-strong)]">
                     <RotateCcw size={14} className="text-muted-foreground" aria-hidden="true" />
                     {t('Retry')}
                   </button>
@@ -176,7 +176,7 @@ function CodeSection({ label, value, cap }: { label: string; value: unknown; cap
       <pre ref={pre}
         style={capped ? { maxHeight: full ? Math.min(height, OPEN_MAX) : cap } : undefined}
         className={cn(
-          'relative m-0 whitespace-pre-wrap break-words rounded-[var(--radius-sm)] bg-muted px-3 py-2.5 font-mono text-[12px] leading-5 text-muted-foreground',
+          'relative m-0 whitespace-pre-wrap break-words rounded-md bg-muted px-3 py-2.5 font-mono text-[12px] leading-5 text-muted-foreground',
           'shadow-[inset_0_0_0_0.5px_var(--border-subtle)] transition-[max-height] duration-500 [overflow-wrap:anywhere] [tab-size:2]',
           capped && full && height > OPEN_MAX ? 'overflow-y-auto overscroll-contain' : 'overflow-hidden',
           // The fade that says a capped block goes on.
@@ -220,7 +220,7 @@ function CopyButton({ text }: { text: string }) {
     <button type="button" aria-label={label} title={label}
       onClick={() => { void navigator.clipboard.writeText(text).then(() => setCopied(true), () => undefined); }}
       className={cn(
-        'grid size-7 place-items-center rounded-[var(--radius-xs)] bg-card shadow-[0_0_0_0.5px_var(--border-subtle)] transition-colors hover:bg-muted/40',
+        'grid size-7 place-items-center rounded-sm bg-card shadow-[0_0_0_0.5px_var(--border-subtle)] transition-colors hover:bg-[var(--surface-strong)]',
         copied ? 'text-[var(--accent-default)]' : 'text-muted-foreground hover:text-foreground',
       )}>
       {copied ? <Check size={14} className="animate-fade-in" /> : <Copy size={14} />}

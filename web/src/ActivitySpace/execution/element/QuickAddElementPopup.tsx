@@ -403,7 +403,7 @@ export function QuickAddElementPopup({
           <div className="flex-1" />
           <button
             onClick={onClose}
-            className="p-1 rounded-md text-muted-foreground hover:text-foreground hover:bg-muted/40 transition-colors"
+            className="p-1 rounded-md text-muted-foreground hover:text-foreground hover:bg-[var(--surface-strong)] transition-colors"
             aria-label={t('Close')}
           >
             <X size={14} />
@@ -449,7 +449,7 @@ export function QuickAddElementPopup({
             <DropdownMenu {...menuProps('template')}>
               <DropdownMenuTrigger asChild>
                 <button type="button" className={pillClass(!!templateId)}>
-                  <LayoutTemplate size={11} />
+                  <LayoutTemplate size={12} />
                   <span>{templates.find((t) => t.id === templateId)?.name ?? t('Template')}</span>
                   <ChevronDown size={10} className="opacity-60" />
                 </button>
@@ -482,7 +482,7 @@ export function QuickAddElementPopup({
                 <DropdownMenuLabel>{t('Type')}</DropdownMenuLabel>
                 {types.map((t) => (
                   <DropdownMenuItem key={t} onSelect={() => setType(t)}>
-                    <TypeMark type={t} icons={typeIcons} size={13} />
+                    <TypeMark type={t} icons={typeIcons} size={14} />
                     <span className="flex-1 truncate">{t}</span>
                     {type === t && <MenuCheck />}
                   </DropdownMenuItem>
@@ -502,7 +502,7 @@ export function QuickAddElementPopup({
           <DropdownMenu {...menuProps('status')}>
             <DropdownMenuTrigger asChild>
               <button type="button" className={pillClass(!!statusOpt)}>
-                <ElementProgressMark status={status} size={13} />
+                <ElementProgressMark status={status} size={14} />
                 <span>{statusOpt ? t(statusOpt.label) : t('Status')}</span>
                 <ChevronDown size={10} className="opacity-60" />
               </button>
@@ -511,7 +511,7 @@ export function QuickAddElementPopup({
               <DropdownMenuLabel>{t('Status')}</DropdownMenuLabel>
               {STATUS_OPTIONS.map((s) => (
                 <DropdownMenuItem key={s.value} onSelect={() => setStatus(s.value)}>
-                  <ElementProgressMark status={s.value} size={13} />
+                  <ElementProgressMark status={s.value} size={14} />
                   <span className="flex-1">{t(s.label)}</span>
                   {status === s.value && <MenuCheck />}
                 </DropdownMenuItem>
