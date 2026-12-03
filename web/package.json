@@ -25,7 +25,8 @@
   },
   "overrides": {
     "react": "19.2.0",
-    "react-dom": "19.2.0"
+    "react-dom": "19.2.0",
+    "@radix-ui/react-dismissable-layer": "1.1.12"
   },
   "dependencies": {
     "@dnd-kit/core": "^6.3.1",
