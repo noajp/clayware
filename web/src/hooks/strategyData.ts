@@ -240,48 +240,22 @@ export async function deleteStrategy(id: string): Promise<void> {
   invalidateStrategies();
 }
 
-/** Makes a Portfolio's Objects exactly `objectIds`, writing only the
- *  difference: links to add first, then links to drop — so a failure part
- *  way leaves extra links rather than none (the old delete-all-then-insert
- *  lost every link when the insert failed). */
-export async function setStrategyObjects(strategyId: string, objectIds: string[]): Promise<void> {
-  const { data: current, error: readErr } = await supabase
-    .from('strategy_objects')
-    .select('object_id')
-    .eq('strategy_id', strategyId);
-  if (readErr) throw readErr;
-  const { toAdd, toRemove } = diffLinks((current ?? []).map((r) => r.object_id as string), objectIds);
-  if (toAdd.length > 0) {
-    const rows = toAdd.map((object_id) => ({ strategy_id: strategyId, object_id }));
-    const { error } = await supabase.from('strategy_objects')
-      .upsert(rows, { onConflict: 'strategy_id,object_id', ignoreDuplicates: true });
-    if (error) throw error;
-  }
-  if (toRemove.length > 0) {
-    // A link RLS refuses to drop (an Object viewer's) matches no row; say so
-    // rather than let the page show it gone until the next refetch.
-    const { data: dropped, error } = await supabase.from('strategy_objects').delete()
-      .eq('strategy_id', strategyId).in('object_id', toRemove).select('object_id');
-    if (error) throw error;
-    if ((dropped?.length ?? 0) < toRemove.length) throw new Error(translate('Some Objects could not be unlinked from this Portfolio.'));
-  }
-}
-
-/** The links to add and to drop to turn `current` into `next`. */
-export function diffLinks(current: readonly string[], next: readonly string[]): { toAdd: string[]; toRemove: string[] } {
-  const have = new Set(current);
-  const want = new Set(next);
-  return {
-    toAdd: [...want].filter((id) => !have.has(id)),
-    toRemove: [...have].filter((id) => !want.has(id)),
-  };
-}
-
 /** Adds one Object to a Portfolio (a link that already exists is kept). */
 export async function linkObjectToStrategy(strategyId: string, objectId: string): Promise<void> {
   const { error } = await supabase.from('strategy_objects')
     .upsert({ strategy_id: strategyId, object_id: objectId }, { onConflict: 'strategy_id,object_id', ignoreDuplicates: true });
   if (error) throw error;
+  invalidateStrategies();
+}
+
+/** Takes one Object out of a Portfolio. */
+export async function unlinkObjectFromStrategy(strategyId: string, objectId: string): Promise<void> {
+  // A link RLS refuses to drop (an Object viewer's) matches no row; say so
+  // rather than let the page show it gone until the next refetch.
+  const { data, error } = await supabase.from('strategy_objects').delete()
+    .eq('strategy_id', strategyId).eq('object_id', objectId).select('object_id');
+  if (error) throw error;
+  if (!data?.length) throw new Error(translate('Some Objects could not be unlinked from this Portfolio.'));
   invalidateStrategies();
 }
 

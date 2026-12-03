@@ -8,6 +8,7 @@ import { useI18n } from '@/Function/i18n/I18nProvider';
 import { appDialog } from '@/Function/shared/appDialogStore';
 import { ElementIcon } from '@/Function/shared/conceptIcons';
 import { FIELD, QUICK_CREATE } from '@/shared/designTokens';
+import { QuickCreateFrame } from '@/Function/shared/QuickCreateFrame';
 import { useEscapeLayer } from '@/Function/shared/keyboard';
 import { DateField } from '@/Function/shared/date/DateControl';
 import type { CalendarEvent } from '@/hooks/calendarEventData';
@@ -84,20 +85,14 @@ export function CalendarEventPopup({ initial, event, elements, onSave, onDelete,
   const timeClass = `${FIELD.base} h-7 rounded-full bg-muted/30 px-2.5 text-[12px] tabular-nums text-foreground`;
 
   return (
-    <div className="pointer-events-none fixed inset-x-0 bottom-6 z-50 flex justify-center px-4">
-      <div className={QUICK_CREATE.panel} role="dialog" aria-label={event ? t('Edit event') : t('New event')}>
-        <div className={QUICK_CREATE.header}>
-          <span className={QUICK_CREATE.context}>
-            <Calendar size={12} />
-            <span>{event ? t('Edit event') : t('New event')}</span>
-          </span>
-          <div className="flex-1" />
-          <button type="button" onClick={onClose} aria-label={t('Close')}
-            className="rounded-md p-1 text-muted-foreground transition-colors hover:bg-[var(--surface-strong)] hover:text-foreground">
-            <X size={14} />
-          </button>
-        </div>
-
+    <QuickCreateFrame ariaLabel={event ? t('Edit event') : t('New event')} icon={<Calendar size={12} />} title={event ? t('Edit event') : t('New event')}
+      error={error} submitLabel={event ? t('Save') : t('Create')} submitDisabled={busy || problem !== null}
+      footer={onDelete && (
+        <Button variant="ghost" size="sm" className="text-[var(--status-danger)]" onClick={() => void remove()} disabled={busy}>
+          {t('Delete')}
+        </Button>
+      )}
+      onSubmit={() => void save()} onClose={onClose}>
         <input autoFocus value={draft.title} onChange={(e) => set({ title: e.target.value })}
           onKeyDown={(e) => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) { e.preventDefault(); void save(); } }}
           placeholder={t('Add title')} aria-label={t('Event title')} className={QUICK_CREATE.title} />
@@ -162,19 +157,6 @@ export function CalendarEventPopup({ initial, event, elements, onSave, onDelete,
           </div>
         )}
 
-        {error && <p role="alert" className="mt-2 text-[12px] text-[var(--status-danger)]">{error}</p>}
-
-        <div className={QUICK_CREATE.footer}>
-          {onDelete && (
-            <Button variant="ghost" size="sm" className="mr-auto text-[var(--status-danger)]" onClick={() => void remove()} disabled={busy}>
-              {t('Delete')}
-            </Button>
-          )}
-          <Button variant="primary" onClick={() => void save()} disabled={busy || problem !== null}>
-            {event ? t('Save') : t('Create')}
-          </Button>
-        </div>
-      </div>
-    </div>
+    </QuickCreateFrame>
   );
 }

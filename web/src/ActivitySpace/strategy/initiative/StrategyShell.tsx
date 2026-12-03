@@ -1,15 +1,12 @@
 'use client';
 
-import { formatError } from '@/Function/shared/formatError';
-
 import { IslandHeader } from '@/Function/shared/MainIsland';
 import { ViewTabs } from '@/Function/shared/ViewTabs';
 import { BoardOrientationToggle, useBoardOrientation } from '@/Function/shared/boardOrientation';
-import { appDialog } from '@/Function/shared/appDialogStore';
 import { useVisions } from '@/hooks/visionData';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { BarChart3, ChevronDown, ClipboardList, Columns3, Search, X } from '@/ui/icons';
+import { BarChart3, ClipboardList, Columns3, X } from '@/ui/icons';
 import { NotePicker } from '@/ActivitySpace/artifacts/notebook/NotePicker';
 import { LinkedNoteEmbed } from '@/ActivitySpace/artifacts/notebook/LinkedNoteEmbed';
 import { EmbedHostContext } from '@/Function/notebook/editor/embedBlocks';
@@ -25,11 +22,8 @@ import { ItemIcon } from '@/Function/shared/itemIcon/ItemIcon';
 import { InitiativeActionsButton } from './InitiativeMenu';
 import { ContentRowAction } from '@/Function/shared/ContentRow';
 import { Button } from '@/ui/button';
-import { QuickCreatePopup, quickCreatePillClass } from '@/Function/shared/QuickCreatePopup';
-import { Popover, PopoverTrigger } from '@/ui/popover';
-import { Command, CommandInput, CommandList, CommandEmpty, CommandGroup, CommandItem } from '@/ui/command';
-import { MenuShell } from '@/Function/shared/menu';
-import { isCancelKey, isCommitEnter, useEscapeLayer } from '@/Function/shared/keyboard';
+import { QuickCreatePopup } from '@/Function/shared/QuickCreatePopup';
+import { useEscapeLayer } from '@/Function/shared/keyboard';
 import { ConfirmDialog } from '@/Function/shared/ConfirmDialog';
 import {
   addStrategyChild,
@@ -37,7 +31,8 @@ import {
   createStrategy,
   fetchAllWorkers,
   removeStrategyChild,
-  setStrategyObjects,
+  linkObjectToStrategy,
+  unlinkObjectFromStrategy,
   updateObject,
   updateStrategy,
   toggleReaction,
@@ -45,7 +40,6 @@ import {
   deleteStrategy,
   useObjects,
   useStrategies,
-  type ClaywareObject,
   type ClaywareObjectWithChildren,
   type StrategyWithObjects,
   type Worker,
@@ -83,7 +77,6 @@ import {
 import { DueDateCell, LeadCell, TypeCell } from '@/Function/shared/listTable/cells';
 import {
   DropdownMenuItem,
-  MenuCheck,
 } from '@/ui/dropdown-menu';
 import { ConceptSection } from '@/Function/shared/ConceptSection';
 import { useSectionItems } from '@/Function/shared/sectionVisibility';
@@ -94,6 +87,14 @@ import { useSpaceTypes } from '@/hooks/useSpaceTypes';
 import { useI18n } from '@/Function/i18n/I18nProvider';
 import { useActiveSpaceId } from '@/Function/space/activeSpaceStore';
 import { descendantObjects, siblingOrder } from './initiativeTree';
+import { AddPanel } from '../AddPanel';
+import { ArtifactsPill, PortfoliosPill } from '../createPills';
+import { QuickCreatePick } from '@/Function/shared/QuickCreatePick';
+import { addToNew, placeNewObject } from '@/hooks/newWork';
+import { placeArtifacts } from '@/hooks/artifactLinkData';
+import { useOptimisticMembers } from './optimisticMembers';
+import { QuickAddObjectPopup, type NewObjectInput } from '@/ActivitySpace/execution/object/QuickAddObjectPopup';
+import { useModelKeyCheck } from '@/Function/team/useModelKeyCheck';
 import { MenuIcon } from '@/ui/icons/MenuIcon';
 
 /** The Overview's board: a band under the name, the document column, and
@@ -217,45 +218,6 @@ function useObjectPicker(query: string) {
   return filtered;
 }
 
-function ObjectPickerList({
-  objects,
-  selectedIds,
-  onToggle,
-}: {
-  objects: ClaywareObject[];
-  selectedIds: Set<string>;
-  onToggle: (id: string) => void;
-}) {
-  const { t } = useI18n();
-  if (objects.length === 0) {
-    return <div className="px-3 py-3 text-[12px] text-muted-foreground">{t('No Objects match.')}</div>;
-  }
-  return objects.map((o) => {
-    const checked = selectedIds.has(o.id);
-    return (
-      <button
-        type="button"
-        key={o.id}
-        role="checkbox"
-        aria-checked={checked}
-        onClick={() => onToggle(o.id)}
-        className="w-full flex items-center gap-2 px-3 py-1.5 text-[12px] hover:bg-[var(--surface-strong)] text-left"
-      >
-        <span
-          aria-hidden
-          className={`w-3.5 h-3.5 rounded-sm border flex items-center justify-center ${
-            checked ? 'bg-primary border-primary' : 'border-border'
-          }`}
-        >
-          {checked && <span className="text-[9px] text-primary-foreground leading-none">✓</span>}
-        </span>
-        <ItemIcon icon={o.icon} color={o.color} size={12} fallback={<ObjectIcon size={12} />} />
-        <span className="flex-1 truncate text-foreground">{o.name}</span>
-      </button>
-    );
-  });
-}
-
 // =============================================================
 // Portfolio detail page — full-width title/description/Object-scope
 // editor. Mirrors ElementDetailView's header + seamless title/description
@@ -282,19 +244,12 @@ function StrategyDetailView({
   onOpenObject?: (objectId: string) => void;
 }) {
   const { t } = useI18n();
-  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set(strategy.objectIds));
-  const [query, setQuery] = useState('');
-  // Objects section starts collapsed to the selected chips — "+" reveals
-  // either the search picker or a quick inline create form.
-  const [pickerMode, setPickerMode] = useState<'closed' | 'search' | 'create'>('closed');
-  const [newObjectName, setNewObjectName] = useState('');
-  const [creatingObject, setCreatingObject] = useState(false);
-  // Nested Portfolios — "+" offers picking an
-  // existing top-level-or-unrelated Portfolio or creating a fresh one, both
-  // immediately nested via strategy_children.
-  const [childPickerOpen, setChildPickerOpen] = useState(false);
-  const [childQuery, setChildQuery] = useState('');
-  const [linkingChildId, setLinkingChildId] = useState<string | null>(null);
+  const objectMembers = useOptimisticMembers(strategy.id, strategy.objectIds);
+  const selectedIds = useMemo(() => new Set(objectMembers.ids), [objectMembers.ids]);
+  // The card a section's "+" opens, and the create card it leads to.
+  const [panel, setPanel] = useState<'objects' | 'portfolios' | null>(null);
+  const [creating, setCreating] = useState<'object' | 'portfolio' | null>(null);
+  const [panelError, setPanelError] = useState<string | null>(null);
 
   // Esc leaves the page for the root list — one level back. Anything
   // opened on top of the page (a picker's field, the create dialog) takes the
@@ -319,15 +274,11 @@ function StrategyDetailView({
 
   useEffect(() => {
     setSaveError(null);
-    setSelectedIds(new Set(strategy.objectIds));
   }, [strategy.id, strategy.name, strategy.description, strategy.objectIds]);
 
-  // Only collapse the Objects picker on an actual Portfolio switch — not on
-  // every objectIds refetch triggered by toggling a selection.
-  useEffect(() => {
-    setPickerMode('closed');
-  }, [strategy.id]);
-
+  // Another Portfolio opens without the cards of the last one.
+  const [cardsFor, setCardsFor] = useState(strategy.id);
+  if (cardsFor !== strategy.id) { setCardsFor(strategy.id); setPanel(null); setCreating(null); setPanelError(null); }
 
   // The description as it reads right now, typing included: which lines of
   // the frame it places is asked of this, so a line just placed is not also
@@ -408,7 +359,7 @@ function StrategyDetailView({
     }),
     [strategy.id, initiativeElements, onSaved, onOpenObject],
   );
-  const pickable = useObjectPicker(query);
+  const pickable = useObjectPicker('');
   const missionProps = {
     initiativeId: strategy.id,
     initiativeName: strategy.name,
@@ -448,13 +399,15 @@ function StrategyDetailView({
     onSaved();
   };
 
-  const childStrategies = useMemo(
-    // In the order the Portfolio list shows them.
-    () => allStrategies.filter((s) => s.parentIds.includes(strategy.id)).sort(siblingOrder),
+  const savedChildIds = useMemo(
+    () => allStrategies.filter((s) => s.parentIds.includes(strategy.id)).map((s) => s.id),
     [allStrategies, strategy.id],
   );
+  const childMembers = useOptimisticMembers(strategy.id, savedChildIds);
+  // In the order the Portfolio list shows them.
+  const childStrategies = allStrategies.filter((s) => childMembers.ids.includes(s.id)).sort(siblingOrder);
   // This Portfolio + everything above it in the DAG — excluded from the
-  // "existing Portfolio" picker so a pick can't wire an obvious cycle back up
+  // "Add Portfolios" card so a pick can't wire an obvious cycle back up
   // the chain. (The DB only rejects a literal self-reference.)
   const ancestorIds = useMemo(() => {
     const byId = new Map(allStrategies.map((s) => [s.id, s] as const));
@@ -493,67 +446,29 @@ function StrategyDetailView({
     { id: 'portfolio-portfolios', label: t('Portfolios') },
     { id: 'portfolio-domains-objects', label: t('Objects') },
   ]);
-  const newChildPortfolio = async () => {
-    const name = (await appDialog.prompt(t('Portfolio name'), ''))?.trim();
-    if (name) await createChild(name);
-  };
-  const childCandidates = useMemo(() => {
-    const existingChildIds = new Set(childStrategies.map((c) => c.id));
-    const q = childQuery.trim().toLowerCase();
-    // strategy_children's INSERT policy needs the caller to be able to edit
-    // the child as well as the parent, so a colleague's Portfolio — readable
-    // Space-wide — is offered only to an owner of its Space.
-    return allStrategies.filter((s) =>
-      !ancestorIds.has(s.id) &&
-      !existingChildIds.has(s.id) &&
-      canEditInitiative(userId, s.created_by, ownsItsSpace && s.activity_space_id === strategy.activity_space_id) &&
-      (q === '' || s.name.toLowerCase().includes(q)));
-  }, [allStrategies, ancestorIds, childStrategies, childQuery, userId, ownsItsSpace, strategy.activity_space_id]);
+  // What the "Add Portfolios" card lists. strategy_children's INSERT policy
+  // needs the caller to be able to edit the child as well as the parent, so a
+  // colleague's Portfolio — readable Space-wide — is offered only to an owner
+  // of its Space; one already in here is listed whoever owns it.
+  const childCandidates = allStrategies.filter((s) => !ancestorIds.has(s.id) && (savedChildIds.includes(s.id)
+    || (s.activity_space_id === strategy.activity_space_id && canEditInitiative(userId, s.created_by, ownsItsSpace))));
 
-  const linkChild = async (childId: string) => {
+  const toggleChild = async (childId: string) => {
     if (!canEdit) return;
-    setLinkingChildId(childId);
+    const want = !childMembers.ids.includes(childId);
+    setPanelError(null);
     try {
-      await addStrategyChild(strategy.id, childId);
-      setSaveError(null);
-      onSaved();
-      setChildPickerOpen(false);
-      setChildQuery('');
-    } catch (e) {
-      console.error('Failed to nest Portfolio:', e);
-      setSaveError(t('Could not nest that Portfolio'));
-    } finally {
-      setLinkingChildId(null);
-    }
-  };
-
-  const unlinkChild = async (childId: string) => {
-    if (!canEdit) return;
-    try {
-      await removeStrategyChild(strategy.id, childId);
-      setSaveError(null);
-      onSaved();
-    } catch (e) {
-      console.error('Failed to un-nest Portfolio:', e);
-      setSaveError(t('Could not remove that Portfolio'));
-    }
-  };
-
-  // A Sub Portfolio typed into the section's last line: made in this Space
-  // and put under this one.
-  const createChild = async (name: string) => {
-    if (!canEdit) return;
-    try {
-      const created = await createStrategy({ name, activity_space_id: strategy.activity_space_id });
-      await addStrategyChild(strategy.id, created.id);
+      await childMembers.change(childId, want, () => (want ? addStrategyChild : removeStrategyChild)(strategy.id, childId));
       setSaveError(null);
     } catch (e) {
-      console.error('Failed to add Sub Portfolio:', e);
-      setSaveError(t('Could not add the Sub Portfolio'));
+      console.error('Failed to change Sub Portfolios:', e);
+      reportMemberError(t(want ? 'Could not nest that Portfolio' : 'Could not remove that Portfolio'));
     } finally {
       onSaved();
     }
   };
+  // Said on the open card, which covers the page's own line; else on the page.
+  const reportMemberError = (message: string) => (panel ? setPanelError(message) : setSaveError(message));
 
   // Reactions on this Portfolio, as an Element has them.
   const { reactions, refresh: refreshReactions } = useStrategyReactions(strategy.id);
@@ -571,6 +486,7 @@ function StrategyDetailView({
   // Lead picker options — every Worker in the Space, since a Portfolio's
   // Objects can be several.
   const [workers, setWorkers] = useState<Worker[]>([]);
+  const keyMissing = useModelKeyCheck();
   useEffect(() => {
     fetchAllWorkers().then(setWorkers).catch((e) => console.error('Failed to load workers', e));
   }, []);
@@ -650,55 +566,58 @@ function StrategyDetailView({
 
   const toggleObject = async (id: string) => {
     if (!canEdit) return;
-    const previous = selectedIds;
-    const next = new Set(selectedIds);
-    if (next.has(id)) next.delete(id);
-    else next.add(id);
-    setSelectedIds(next);
+    const want = !selectedIds.has(id);
+    setPanelError(null);
     try {
-      await setStrategyObjects(strategy.id, Array.from(next));
+      await objectMembers.change(id, want, () => (want ? linkObjectToStrategy : unlinkObjectFromStrategy)(strategy.id, id));
       setSaveError(null);
       onSaved();
     } catch (e) {
       console.error('Failed to update Portfolio Objects:', e);
-      setSelectedIds(previous);
-      setSaveError(t('Could not change the Objects'));
+      reportMemberError(t('Could not change the Objects'));
     }
   };
 
-  const closePicker = () => {
-    setPickerMode('closed');
-    setQuery('');
-    setNewObjectName('');
+  const openPanel = (which: 'objects' | 'portfolios') => { setPanelError(null); setPanel(which); };
+  // The other Portfolios that hold each Object, named on its row.
+  const otherHolders = (objectId: string) => {
+    const names = allStrategies.filter((s) => s.id !== strategy.id && s.objectIds.includes(objectId)).map((s) => s.name);
+    return names.length === 0 ? undefined : names.length === 1 ? names[0] : `${names[0]} +${names.length - 1}`;
   };
 
-  // Both pickers are row-lists: clicking a candidate keeps the picker open
-  // (multi-select) and moves focus onto that row's button, off the search
-  // input the review-day handler was — the input's own onKeyDown never sees
-  // the next Escape. A layer keyed to the open state catches it either way.
-  useEscapeLayer(pickerMode !== 'closed', closePicker);
-  useEscapeLayer(childPickerOpen, () => { setChildPickerOpen(false); setChildQuery(''); });
-
-  const handleCreateObject = async () => {
-    const trimmed = newObjectName.trim();
-    if (!trimmed || creatingObject) return;
-    setCreatingObject(true);
-    try {
-      const created = await createObject({ name: trimmed });
-      await toggleObject(created.id);
-      closePicker();
-    } catch (e) {
-      console.error('create Object failed:', e);
-      void appDialog.alert(formatError(e));
-    } finally {
-      setCreatingObject(false);
-    }
+  const createObjectHere = async (input: NewObjectInput) => {
+    const created = await createObject({
+      name: input.name, description: input.description ?? null, type: input.type ?? null,
+      lead_id: input.leadWorkerId ?? null, due_date: input.dueDate ?? null,
+      activity_space_id: strategy.activity_space_id,
+    });
+    await placeNewObject(created.id, input);
+    void refetchObjects();
+    onSaved();
   };
 
-  // The Objects "+" menu — from the section heading once the section has
-  // content, and from its inline "+ verb" while it has none.
   return (
     <>
+    {panel === 'objects' && (
+      <AddPanel title={t('Add Objects')} searchLabel={t('Search Objects…')} emptyLabel={t('No Objects match.')} create={{ label: t('New Object'), onCreate: () => { setPanel(null); setCreating('object'); } }}
+        items={pickable.map((o) => ({ id: o.id, name: o.name, meta: otherHolders(o.id),
+          icon: <ItemIcon icon={o.icon} color={o.color} size={16} fallback={<ObjectIcon size={16} />} /> }))}
+        selectedIds={selectedIds} error={panelError} onToggle={(id) => void toggleObject(id)}
+        onClose={() => setPanel(null)} />
+    )}
+    {panel === 'portfolios' && (
+      <AddPanel title={t('Add Portfolios')} searchLabel={t('Search Portfolios…')} emptyLabel={t('No Portfolios match.')} create={{ label: t('New Portfolio'), onCreate: () => { setPanel(null); setCreating('portfolio'); } }}
+        items={childCandidates.map((p) => ({ id: p.id, name: p.name,
+          meta: p.objectIds.length === 0 ? undefined : p.objectIds.length === 1 ? t('1 Object') : t('{n} Objects', { n: p.objectIds.length }),
+          icon: <ItemIcon icon={p.icon} size={16} fallback={<NavStrategyIcon size={16} />} /> }))}
+        selectedIds={new Set(childMembers.ids)} error={panelError} onToggle={(id) => void toggleChild(id)}
+        onClose={() => setPanel(null)} />
+    )}
+    {creating === 'portfolio' && (
+      <StrategyCreateDialog parent={strategy} onClose={() => setCreating(null)} onCreated={() => { setCreating(null); onSaved(); }} />
+    )}
+    <QuickAddObjectPopup open={creating === 'object'} onClose={() => setCreating(null)} contextLabel={strategy.name}
+      defaultPortfolioId={strategy.id} workers={workers} keyMissing={keyMissing} types={objectTypes} onSubmit={createObjectHere} />
     <ConfirmDialog
       open={confirmingDelete}
       title={t('Delete "{name}"?', { name: strategy.name })}
@@ -816,9 +735,9 @@ function StrategyDetailView({
                 {t('Talk it through')}
               </DropdownMenuItem>
               {canEdit && (
-                <DropdownMenuItem onSelect={() => setTimeout(() => setChildPickerOpen(true), 0)}>
+                <DropdownMenuItem onSelect={() => setTimeout(() => openPanel('portfolios'), 0)}>
                   <MenuIcon name="addExisting" />
-                  {t('Add existing Portfolio')}
+                  {t('Add Portfolios')}
                 </DropdownMenuItem>
               )}
               {canEdit && !strategy.note_id && (
@@ -865,51 +784,14 @@ function StrategyDetailView({
               {/* The Portfolios inside this one: each row opens its own page. */}
               <ConceptSection page="portfolio" id="portfolio-portfolios" title={t('Portfolios')} count={childStrategies.length}
                 columns={[{ key: 'progress', label: t('Progress') }, { key: 'owner', label: t('Owner') }]}
-                addLabel={t('Add Portfolio')}
-                addMenu={canEdit ? <>
-                  <DropdownMenuItem onSelect={() => setTimeout(() => void newChildPortfolio(), 0)}>
-                    <MenuIcon name="add" />
-                    {t('New Portfolio')}
-                  </DropdownMenuItem>
-                  <DropdownMenuItem onSelect={() => setTimeout(() => setChildPickerOpen(true), 0)}>
-                    <MenuIcon name="addExisting" />
-                    {t('Add existing Portfolio')}
-                  </DropdownMenuItem>
-                </> : undefined}
-                addAnchor={childPickerOpen ? <>
-                {childPickerOpen && (
-                  <div className="mt-1 px-2">
-                    <div className="mb-1 flex items-center gap-2 rounded-md bg-muted/30 px-2 py-1.5">
-                      <Search size={12} className="text-muted-foreground" />
-                      <input value={childQuery} onChange={(e) => setChildQuery(e.target.value)}
-                        aria-label={t('Search Portfolios…')} placeholder={t('Search Portfolios…')} className="flex-1 bg-transparent text-[13px] outline-none" autoFocus />
-                      <button type="button" onClick={() => { setChildPickerOpen(false); setChildQuery(''); }}
-                        aria-label={t('Close')} className="text-muted-foreground hover:text-foreground">
-                        <X size={12} />
-                      </button>
-                    </div>
-                    <div className="max-h-72 overflow-auto">
-                      {childCandidates.length === 0 && (
-                        <div className="px-3 py-3 text-[12px] text-muted-foreground">{t('No Portfolios match.')}</div>
-                      )}
-                      {childCandidates.map((c) => (
-                        <button type="button" key={c.id} disabled={linkingChildId === c.id} onClick={() => linkChild(c.id)}
-                          className="flex w-full items-center gap-2 rounded-md px-3 py-1.5 text-left text-[12px] hover:bg-muted/40 disabled:opacity-50">
-                          <NavStrategyIcon size={12} />
-                          <span className="flex-1 truncate text-foreground">{c.name}</span>
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                )}
-                </> : undefined}
+                addLabel={t('Add Portfolios')} onAdd={canEdit ? () => openPanel('portfolios') : undefined}
                 empty={childStrategies.length === 0}>
                 {(shows) => childStrategies.map((child) => (
                   <PortfolioRow key={child.id} portfolio={child} objects={allObjects} shows={shows}
                     owner={child.created_by ? byUser.get(child.created_by) : undefined}
                     onOpen={() => onOpenStrategy(child.id)}
                     actions={canEdit ? (
-                      <ContentRowAction label={t('Remove {name} from this Portfolio', { name: child.name })} onClick={() => void unlinkChild(child.id)}>
+                      <ContentRowAction label={t('Remove {name} from this Portfolio', { name: child.name })} onClick={() => void toggleChild(child.id)}>
                         <X size={12} />
                       </ContentRowAction>
                     ) : undefined} />
@@ -918,73 +800,7 @@ function StrategyDetailView({
               {/* The Objects that carry it; each opens its own page, "+" adds one. */}
               <ConceptSection page="portfolio" id="portfolio-domains-objects" title={t('Objects')} count={selectedIds.size}
                 columns={[{ key: 'type', label: t('Type') }, { key: 'due', label: t('Due date') }, { key: 'lead', label: t('Lead') }, { key: 'progress', label: t('Progress') }]}
-                addLabel={t('Add Object')}
-                addMenu={canEdit ? <>
-                  <DropdownMenuItem onSelect={() => setPickerMode('search')}>
-                    <MenuIcon name="addExisting" />
-                    {t('Add Object')}
-                  </DropdownMenuItem>
-                  <DropdownMenuItem onSelect={() => setPickerMode('create')}>
-                    <MenuIcon name="add" />
-                    {t('Create Object')}
-                  </DropdownMenuItem>
-                </> : undefined}
-                addAnchor={pickerMode !== 'closed' ? <div className="mb-2">
-              {pickerMode === 'search' && (
-                <>
-                  <div className="flex items-center gap-2 bg-muted/30 rounded-md px-2 py-1.5 mb-1">
-                    <Search size={12} className="text-muted-foreground" />
-                    <input
-                      value={query}
-                      onChange={(e) => setQuery(e.target.value)}
-                      aria-label={t('Search Objects…')} placeholder={t('Search Objects…')}
-                      className="flex-1 bg-transparent text-[13px] outline-none"
-                      autoFocus
-                    />
-                    <button
-                      type="button"
-                      onClick={closePicker}
-                      aria-label={t('Close')}
-                      className="text-muted-foreground hover:text-foreground"
-                    >
-                      <X size={12} />
-                    </button>
-                  </div>
-                  <div className="max-h-[420px] overflow-auto">
-                    <ObjectPickerList objects={pickable} selectedIds={selectedIds} onToggle={toggleObject} />
-                  </div>
-                </>
-              )}
-
-              {pickerMode === 'create' && (
-                <div className="space-y-2 py-1">
-                  <input
-                    value={newObjectName}
-                    onChange={(e) => setNewObjectName(e.target.value)}
-                    aria-label={t('Object name')} placeholder={t('Object name')}
-                    autoFocus
-                    onKeyDown={(e) => {
-                      if (isCommitEnter(e)) {
-                        e.preventDefault();
-                        handleCreateObject();
-                      } else if (isCancelKey(e)) {
-                        e.preventDefault();
-                        closePicker();
-                      }
-                    }}
-                    className="w-full rounded-md bg-transparent px-2 py-1.5 text-[13px] outline-none transition-colors focus:bg-muted/30"
-                  />
-                  <div className="flex items-center justify-end gap-2">
-                    <Button variant="ghost" size="sm" onClick={closePicker}>
-                      {t('Cancel')}
-                    </Button>
-                    <Button variant="primary" size="sm" disabled={!newObjectName.trim() || creatingObject} onClick={handleCreateObject}>
-                      {t('Create')}
-                    </Button>
-                  </div>
-                </div>
-              )}
-                </div> : undefined}
+                addLabel={t('Add Objects')} onAdd={canEdit ? () => openPanel('objects') : undefined}
                 empty={selectedIds.size === 0}>
                 {(shows) => <>
                   {Array.from(selectedIds).map((id) => {
@@ -1060,70 +876,65 @@ function StrategyDetailView({
 // =============================================================
 export function StrategyCreateDialog({
   visionId,
+  parent,
   onClose,
   onCreated,
 }: {
-  /** The Vision it is made in; left out, the Space's first. */
+  /** The Vision it is made in; left out, the parent's, else the Space's first. */
   visionId?: string;
+  /** The Portfolio it is made inside. */
+  parent?: StrategyWithObjects;
   onClose: () => void;
   onCreated: (id: string) => void;
 }) {
   const { t } = useI18n();
   const { data: visions } = useVisions();
-  const vision = visions.find((v) => v.id === visionId) ?? visions[0];
-  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
-  const [query, setQuery] = useState('');
-  const pickable = useObjectPicker(query);
-  const selectedCount = selectedIds.size;
-  const toggleObject = (id: string) => {
-    setSelectedIds((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
-  };
+  const { data: portfolios } = useStrategies();
+  const vision = visions.find((v) => v.id === (visionId ?? parent?.vision_id)) ?? (parent ? undefined : visions[0]);
+  const [objectIds, setObjectIds] = useState<Set<string>>(new Set());
+  const [portfolioIds, setPortfolioIds] = useState<Set<string>>(new Set());
+  const [artifactKeys, setArtifactKeys] = useState<Set<string>>(new Set());
+  const pickable = useObjectPicker('');
+  // The Portfolio it goes in, and those that one is in, cannot also go in it.
+  const above = useMemo(() => {
+    const byId = new Map(portfolios.map((p) => [p.id, p]));
+    const seen = new Set<string>();
+    const walk = (id: string) => { if (!seen.has(id)) { seen.add(id); byId.get(id)?.parentIds.forEach(walk); } };
+    if (parent) walk(parent.id);
+    return seen;
+  }, [portfolios, parent]);
 
-  // The same quick-create card Objects and Elements use: name, description
-  // and one pill for the Objects the Portfolio bundles. Objects can be
-  // chosen or left for later — the detail page has the same picker.
+  // The same card Objects and Elements use: name, description, and a pill for
+  // each thing a Portfolio holds. All of it can be left for later — the page
+  // adds the same things.
   return (
     <QuickCreatePopup
       open
       icon={<NavStrategyIcon size={12} />}
-      contextLabel={t('New Portfolio')}
+      contextLabel={parent ? parent.name : t('New Portfolio')}
       ariaLabel={t('Quick add Portfolio')}
       namePlaceholder={t('Portfolio name…')}
       onClose={onClose}
       onSubmit={async ({ name, description }) => {
-        const created = await createStrategy({ name, description, ...(vision ? { vision_id: vision.id } : {}) }, Array.from(selectedIds));
+        const created = await createStrategy({
+          name, description,
+          ...(vision ? { vision_id: vision.id } : {}),
+          ...(parent ? { activity_space_id: parent.activity_space_id } : {}),
+        }, [...objectIds]);
+        await addToNew(
+          ...(parent ? [addStrategyChild(parent.id, created.id)] : []),
+          ...[...portfolioIds].map((id) => addStrategyChild(created.id, id)),
+          placeArtifacts({ kind: 'strategy', id: created.id }, [...artifactKeys]),
+        );
         onCreated(created.id);
       }}
     >
-      <Popover>
-        <PopoverTrigger asChild>
-          <button type="button" className={quickCreatePillClass(selectedCount > 0)} aria-label={t('Objects')}>
-            <ObjectIcon size={12} />
-            <span>{selectedCount === 0 ? t('Objects') : selectedCount === 1 ? t('1 Object') : t('{n} Objects', { n: selectedCount })}</span>
-            <ChevronDown size={10} className="opacity-60" />
-          </button>
-        </PopoverTrigger>
-        <MenuShell width="wide" align="start">
-          <Command shouldFilter={false}>
-            <CommandInput value={query} onValueChange={setQuery} placeholder={t('Search Objects…')} />
-            <CommandList>
-              <CommandEmpty>{t('No Objects match.')}</CommandEmpty>
-              <CommandGroup>
-                {pickable.map((o) => (
-                  <CommandItem key={o.id} value={`${o.name} ${o.id}`} onSelect={() => toggleObject(o.id)}>
-                    <ObjectIcon size={12} /><span className="flex-1 truncate">{o.name}</span>{selectedIds.has(o.id) && <MenuCheck />}
-                  </CommandItem>
-                ))}
-              </CommandGroup>
-            </CommandList>
-          </Command>
-        </MenuShell>
-      </Popover>
+      <QuickCreatePick icon={<ObjectIcon size={12} />} label={t('Objects')} countLabel={(n) => t('{n} Objects', { n })}
+        searchLabel={t('Search Objects…')} emptyLabel={t('No Objects match.')}
+        choices={pickable.map((o) => ({ id: o.id, name: o.name, icon: <ItemIcon icon={o.icon} color={o.color} size={14} fallback={<ObjectIcon size={14} />} /> }))}
+        selected={objectIds} onChange={setObjectIds} />
+      <PortfoliosPill selected={portfolioIds} except={above} onChange={setPortfolioIds} />
+      <ArtifactsPill selected={artifactKeys} onChange={setArtifactKeys} />
     </QuickCreatePopup>
   );
 }

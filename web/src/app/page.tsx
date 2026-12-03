@@ -22,7 +22,8 @@ import { navigationAfterSpaceChange, navigationForView } from '@/Frame/navigatio
 import type { NavigationState } from '@/types/navigation';
 import { createObject, createActivitySpace, useActivitySpaces, fetchAllWorkers, type Worker } from '@/hooks/useSupabase';
 import { QuickAddObjectPopup } from '@/ActivitySpace/execution/object/QuickAddObjectPopup';
-import { linkObjectToStrategy } from '@/hooks/strategyData';
+import { addToNew, placeNewObject } from '@/hooks/newWork';
+import { placeArtifacts } from '@/hooks/artifactLinkData';
 import { QuickAddNotebookPopup } from '@/ActivitySpace/artifacts/notebook/QuickAddNotebookPopup';
 import { QuickAddVisionPopup } from '@/ActivitySpace/strategy/vision/QuickAddVisionPopup';
 import { createVision } from '@/hooks/visionData';
@@ -952,8 +953,9 @@ function WorkspaceContent({
       <QuickAddVisionPopup
         open={visionPopupOpen}
         onClose={() => setVisionPopupOpen(false)}
-        onSubmit={async ({ name, description }) => {
+        onSubmit={async ({ name, description, artifactKeys }) => {
           const vision = await createVision(name, description);
+          await addToNew(placeArtifacts({ kind: 'vision', id: vision.id }, artifactKeys));
           setActiveNavigation({ visionId: vision.id, strategyId: null });
           setActiveView('vision');
         }}
@@ -965,6 +967,7 @@ function WorkspaceContent({
         keyMissing={keyMissing}
         types={objectTypes}
         contextLabel={objectPopupContext?.strategy?.name}
+        defaultPortfolioId={objectPopupContext?.strategy?.id}
         onSubmit={async (input) => {
           const created = await createObject({
             activity_space_id: activeSpaceId,
@@ -974,7 +977,7 @@ function WorkspaceContent({
             lead_id: input.leadWorkerId ?? null,
             due_date: input.dueDate ?? null,
           });
-          if (objectPopupContext?.strategy) await linkObjectToStrategy(objectPopupContext.strategy.id, created.id);
+          await placeNewObject(created.id, input);
           handleObjectCreated(created.id);
         }}
       />

@@ -12,15 +12,17 @@ export function Toaster() {
   const { t } = useI18n();
   const toasts = useSyncExternalStore(subscribeToasts, getToasts, getServerToasts);
   useEffect(() => () => clearToasts(), []);
-  // A quick-create card sits bottom-centre and stays open after a create, so
-  // the "created" toast would land on its Create button. While one is open the
-  // stack rises to just above it.
+  // A quick-create card may stay open after a create: where the "created"
+  // toast would land on it, the stack rises to just above the card.
   const stackRef = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const stack = stackRef.current;
     if (!stack || toasts.length === 0) return;
     const panel = document.querySelector('.quick-create-panel');
-    stack.style.bottom = panel ? `${window.innerHeight - panel.getBoundingClientRect().top + 8}px` : '';
+    stack.style.bottom = '';
+    const card = panel?.getBoundingClientRect();
+    const at = stack.getBoundingClientRect();
+    if (card && card.bottom > at.top && card.right > at.left) stack.style.bottom = `${window.innerHeight - card.top + 8}px`;
   }, [toasts]);
   return (
     <div

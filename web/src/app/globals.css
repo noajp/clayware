@@ -176,7 +176,7 @@
   /* A dialog stands over the page without dimming it: its shadow sets it apart.
      A step below a menu, so grey text on it keeps 4.5:1. */
   --surface-dialog: color-mix(in oklab, var(--surface-overlay), var(--surface-raised) 25%);
-  --shadow-dialog: 0 24px 64px -8px rgba(15, 17, 22, 0.28), 0 4px 16px rgba(15, 17, 22, 0.1);
+  --shadow-dialog: 0 12px 36px -8px rgba(15, 17, 22, 0.16), 0 2px 8px rgba(15, 17, 22, 0.06);
 
 
   /* ---- Structural overlays ----
@@ -287,7 +287,7 @@
   --shadow-card: none;
   --surface-well: color-mix(in srgb, var(--surface-rail) 45%, transparent);
   --shadow-overlay: 0 8px 24px -4px rgba(0, 0, 0, 0.45), 0 2px 6px rgba(0, 0, 0, 0.28);
-  --shadow-dialog: 0 24px 72px -4px rgba(0, 0, 0, 0.7), 0 4px 16px rgba(0, 0, 0, 0.4);
+  --shadow-dialog: 0 12px 36px -8px rgba(0, 0, 0, 0.4), 0 2px 8px rgba(0, 0, 0, 0.2);
 
 
   /* ---- Border — Dark ---- */

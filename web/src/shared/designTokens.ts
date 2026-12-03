@@ -205,10 +205,12 @@ export const CONTROL_WELL = 'bg-foreground/[0.06]';
 export const CONTROL_WELL_HOVER = 'hover:bg-foreground/[0.1]';
 /** Shared geometry for Object and Element quick creation. */
 export const QUICK_CREATE = {
+  // The middle of the window, a little above it; the page behind stays usable.
+  overlay: 'fixed inset-0 z-50 flex items-center justify-center px-4 py-6 pb-[12dvh] pointer-events-none',
   // `quick-create-panel` lets the Toaster lift its stack clear of an open card.
-  panel: 'quick-create-panel pointer-events-auto w-full max-w-[740px] max-h-[calc(100dvh-48px)] overflow-y-auto rounded-[10px] gloss-overlay p-4',
+  panel: 'quick-create-panel pointer-events-auto w-full max-w-[640px] max-h-full overflow-y-auto rounded-[10px] gloss-overlay gloss-dialog p-4',
   header: 'flex items-center gap-2 mb-2.5',
-  context: 'inline-flex min-w-0 items-center gap-1.5 rounded-md bg-[var(--surface-muted)] px-2 py-0.5 text-[12px] font-medium text-muted-foreground',
+  context: 'inline-flex min-w-0 items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--surface-muted)] px-2.5 py-0.5 text-[12px] font-medium text-muted-foreground',
   title: 'quick-create-title block w-full bg-transparent px-0 py-1 text-[17px] leading-snug tracking-[-0.01em] text-foreground placeholder:text-muted-foreground/70 resize-none',
   description: 'block w-full bg-transparent px-0 py-1 text-[13px] leading-relaxed text-foreground/85 placeholder:text-muted-foreground/50 resize-none',
   properties: 'flex flex-wrap items-center gap-1.5 pt-2.5',

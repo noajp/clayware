@@ -2,12 +2,12 @@
 
 import { QUICK_CREATE } from '@/shared/designTokens';
 import { quickCreatePillClass as pillClass } from '@/Function/shared/QuickCreatePopup';
-import { Button } from '@/ui/button';
+import { QuickCreateField, QuickCreateFrame } from '@/Function/shared/QuickCreateFrame';
 
 import { STATUS_OPTIONS, PRIORITY_OPTIONS } from '@/shared/designTokens';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useEscapeLayer } from '@/Function/shared/keyboard';
-import { ChevronDown, LayoutTemplate, Tag as TagIcon, User as UserIcon, X } from '@/ui/icons';
+import { isCommitEnter, isSubmitChord, useEscapeLayer } from '@/Function/shared/keyboard';
+import { ChevronDown, LayoutTemplate, Tag as TagIcon, User as UserIcon } from '@/ui/icons';
 import { openInApp } from '@/Function/shared/appNavigation';
 import { notifySuccess } from '@/Function/shared/toastStore';
 import { requestElementDetail } from '@/Function/shared/element/elementDetailRequest';
@@ -130,8 +130,7 @@ interface QuickAddElementPopupProps {
 
 
 /**
- * Floating bottom-center popup for adding one or many Elements with rich
- * defaults (Linear's "New issue" pattern). Title textarea accepts multi-line
+ * The create card for one or many Elements with rich defaults. Title textarea accepts multi-line
  * paste — each non-empty line becomes its own Element, all of them sharing
  * the description + Status / Priority / Assignee / Object / Labels chosen in
  * the pill row.
@@ -189,7 +188,6 @@ export function QuickAddElementPopup({
   // A create that landed says so in a toast (see `announceCreated`).
   const [failed, setFailed] = useState(false);
   const taRef = useRef<HTMLTextAreaElement | null>(null);
-  const descRef = useRef<HTMLTextAreaElement | null>(null);
 
   const targetObjectId = objectId === PERSONAL_SCOPE_ID ? null : objectId;
   useEffect(() => {
@@ -231,20 +229,6 @@ export function QuickAddElementPopup({
   // the key first and the popup gets the next one. Kept apart from the focus
   // effect above so its onClose dependency doesn't disturb it.
   useEscapeLayer(open, onClose);
-
-  // Auto-grow the textareas up to a max height.
-  useEffect(() => {
-    const ta = taRef.current;
-    if (!ta) return;
-    ta.style.height = 'auto';
-    ta.style.height = `${Math.min(ta.scrollHeight, 180)}px`;
-  }, [text]);
-  useEffect(() => {
-    const ta = descRef.current;
-    if (!ta) return;
-    ta.style.height = 'auto';
-    ta.style.height = `${Math.min(Math.max(ta.scrollHeight, QUICK_CREATE.descriptionMinHeight), 240)}px`;
-  }, [description]);
 
   const titles = useMemo(
     () => text.split('\n').map((s) => s.trim()).filter(Boolean),
@@ -382,62 +366,28 @@ export function QuickAddElementPopup({
   const showObjectPill = showObjectPillEarly;
 
   return (
-    <div className="fixed inset-x-0 bottom-6 z-50 flex justify-center px-4 pointer-events-none">
-      <div
-        className={QUICK_CREATE.panel}
-        role="dialog"
-        aria-label={t('Quick add Element')}
-      >
-        {/* Header — context chip + close */}
-        <div className={QUICK_CREATE.header}>
-          <span className={QUICK_CREATE.context}>
-            {!chipLabel ? <ElementIcon size={12} />
-              : chipKind === 'object' ? <BoxIcon size={12} />
-              : chipKind === 'personal' ? <NavMyTasksIcon size={12} />
-              : <ElementIcon size={12} />}
-            <span className="truncate max-w-[200px]">{chipLabel ?? t('New Element')}</span>
-          </span>
-          {titles.length > 1 && (
-            <span className="text-[11px] text-muted-foreground">{t('{n} Elements', { n: titles.length })}</span>
-          )}
-          <div className="flex-1" />
-          <button
-            onClick={onClose}
-            className="p-1 rounded-md text-muted-foreground hover:text-foreground hover:bg-[var(--surface-strong)] transition-colors"
-            aria-label={t('Close')}
-          >
-            <X size={14} />
-          </button>
-        </div>
-
+    <QuickCreateFrame ariaLabel={t('Quick add Element')} title={chipLabel ?? t('New Element')}
+      icon={!chipLabel ? <ElementIcon size={12} />
+        : chipKind === 'object' ? <BoxIcon size={12} />
+        : chipKind === 'personal' ? <NavMyTasksIcon size={12} />
+        : <ElementIcon size={12} />}
+      aside={titles.length > 1 && <span className="text-[11px] text-muted-foreground">{t('{n} Elements', { n: titles.length })}</span>}
+      error={failed ? t('Could not create it. Please try again.') : null} footer={hint}
+      submitLabel={busy ? t('Creating…') : titles.length > 1 ? t('Create {n}', { n: titles.length }) : t('Create')} submitDisabled={!canSubmit}
+      onSubmit={() => void handleSubmit(false)} onClose={onClose}>
         {/* Title — multi-line paste creates multiple Elements */}
-        <textarea
-          ref={taRef}
-          autoFocus
-          value={text}
-          onChange={(e) => setText(e.target.value)}
+        <QuickCreateField kind="title" inputRef={taRef} autoFocus value={text} onChange={setText}
+          label={t('Element title')} placeholder={t('Element title…')}
           onKeyDown={(e) => {
-            if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
-              e.preventDefault();
-              handleSubmit(e.metaKey || e.ctrlKey);
-            }
-          }}
-          placeholder={t('Element title…')}
-          aria-label={t('Element title')}
-          rows={1}
-          className={QUICK_CREATE.title}
-        />
-
-        {/* Description — compact at rest, grows with the content. */}
-        <textarea
-          ref={descRef}
-          value={description}
-          onChange={(e) => setDescription(e.target.value)}
-          placeholder={t('Add description…')}
-          aria-label={t('Description')}
-          rows={2}
-          className={QUICK_CREATE.description}
-        />
+            // Enter creates and stays for the next one; ⌘/Ctrl+Enter creates and closes.
+            if (isSubmitChord(e)) { e.preventDefault(); void handleSubmit(true); }
+            else if (isCommitEnter(e)) { e.preventDefault(); void handleSubmit(false); }
+          }} />
+        <QuickCreateField kind="description" value={description} onChange={setDescription}
+          label={t('Description')} placeholder={t('Add description…')}
+          onKeyDown={(e) => {
+            if (isSubmitChord(e)) { e.preventDefault(); void handleSubmit(true); }
+          }} />
 
         {/* Pill row — Template / Type / Status / Priority / Assignee / Save to / Labels */}
         <div className={QUICK_CREATE.properties}>
@@ -656,26 +606,9 @@ export function QuickAddElementPopup({
           )}
         </div>
 
-        <div className={QUICK_CREATE.footer}>
-          {/* Polite live region, present from the start so a screen reader
-              hears a failure as it appears. */}
-          <div role="status" aria-live="polite" className="mr-auto flex min-w-0 items-center gap-2 text-[12px]">
-            {failed ? (
-              <span className="min-w-0 truncate text-[var(--status-danger)]">{t('Could not create it. Please try again.')}</span>
-            ) : hint ? (
-              <span className="text-[11px] text-muted-foreground">{hint}</span>
-            ) : null}
-          </div>
-          <Button variant="primary" onClick={() => handleSubmit(false)} disabled={!canSubmit}>
-            {titles.length > 1 ? t('Create {n}', { n: titles.length }) : t('Create')}
-          </Button>
-        </div>
-      </div>
-    </div>
+    </QuickCreateFrame>
   );
 }
-
-// Tailwind for pill triggers — semibold + brighter text, soft-fill at rest.
 
 function toggleSet<T>(setter: React.Dispatch<React.SetStateAction<Set<T>>>, value: T) {
   setter((prev) => {

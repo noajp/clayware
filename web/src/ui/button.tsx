@@ -52,18 +52,13 @@ const buttonVariants = cva(
         ghost:
           "border-transparent hover:border-transparent bg-transparent text-[var(--text-primary)] hover:bg-[var(--surface-strong)]",
         /**
-         * Destructive. Tinted at rest, solid red on hover (Primer).
-         *
-         * The resting tint is not decoration. Rendered in Chrome against the
-         * compiled bundle, a fully transparent `danger` next to a filled
-         * `secondary` inverted the dialog: in the delete confirmation, "Cancel"
-         * read as the button and "Delete" read as a link. A destructive CTA
-         * must not be the lightest thing in its own dialog, so it carries the
-         * same weight as `secondary` and lets colour — not fill — say what it
-         * does.
+         * Destructive: solid red, so the button that cannot be undone is the
+         * one that stands out where it is confirmed. In a row of a list (xs)
+         * it is tinted at rest and solid on hover, so a column of them does
+         * not shout.
          */
         danger:
-          "border-transparent hover:border-transparent bg-[var(--status-danger-subtle)] text-[var(--status-danger)] hover:bg-[var(--status-danger)] hover:text-white",
+          "border-transparent hover:border-transparent bg-[var(--status-danger)] text-white hover:bg-[color-mix(in_oklab,var(--status-danger),black_14%)]",
       },
       size: {
         xs: [CONTROL.height.xs, CONTROL.padX.xs, CONTROL.gap.xs, CONTROL.text.xs].join(" "),
@@ -82,6 +77,10 @@ const buttonVariants = cva(
         start: "justify-start",
       },
     },
+    compoundVariants: [{
+      variant: "danger", size: "xs",
+      className: "bg-[var(--status-danger-subtle)] text-[var(--status-danger)] hover:bg-[var(--status-danger)] hover:text-white",
+    }],
     defaultVariants: {
       shape: "action",
       multiline: false,

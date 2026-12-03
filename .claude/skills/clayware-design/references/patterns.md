@@ -79,3 +79,5 @@ Urgent（赤）/ High（橙）/ Medium / Low（灰の濃淡）/ 未設定。`PRI
 
 - 画面は `--surface-bg` の上に `--surface-raised` の島を置く。カードは `designTokens.ts` の `CARD` / `CARD_FLAT` を使う
 - メニューは `--surface-overlay` と `--shadow-overlay`。ダイアログは `gloss-overlay gloss-dialog`（`--surface-dialog` と `--shadow-dialog`）で、後ろの画面を暗くもぼかしもしない
+- 作成カードはどれも `QuickCreateFrame`（題名・説明・項目の札・作成）で、画面の中央の少し上に出す。項目の札と検索欄の枠は錠剤形
+- 既にあるものを足すときは追加カード（`AddPanel`）。チェックで足し外しし、その場で保存する。行の高さと名前の太さは一覧（`ListTable`）と同じ

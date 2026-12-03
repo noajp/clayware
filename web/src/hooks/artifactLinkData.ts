@@ -1,7 +1,9 @@
 'use client';
 
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
+import { getQueryClient } from '@/lib/queryClient';
 import { supabase } from '@/lib/supabase';
+import { translate } from '@/Function/i18n/I18nProvider';
 import { latestVersions } from '@/Function/shared/fileVersions';
 
 // Artifacts placed on a Vision, a Portfolio, an Object or an Element (artifact_links): a file, a
@@ -28,6 +30,9 @@ export interface ArtifactChoice { kind: ArtifactKind; id: string; name: string; 
 
 const SUBJECT_COLUMN = { vision: 'vision_id', strategy: 'strategy_id', object: 'object_id', element: 'element_id' } as const;
 const ARTIFACT_COLUMN = { file: 'file_id', notebook: 'note_id', deck: 'deck_id' } as const;
+/** One artifact, whichever kind, as one id. */
+export const artifactKey = (a: { kind: ArtifactKind; id: string }) => `${a.kind}:${a.id}`;
+
 const key = (s: ArtifactSubject) => ['artifact-links', s.kind, s.id] as const;
 
 interface LinkRow {
@@ -49,8 +54,36 @@ export function linkedArtifactsOf(rows: readonly LinkRow[]): LinkedArtifact[] {
   return out;
 }
 
+/** Places Artifacts (`artifactKey`s) on a subject. */
+export async function placeArtifacts(subject: ArtifactSubject, keys: readonly string[]): Promise<void> {
+  if (keys.length === 0) return;
+  const { error } = await supabase.from('artifact_links').insert(keys.map((k) => ({ ...subjectOf(subject), ...artifactOf(k) })));
+  await getQueryClient().invalidateQueries({ queryKey: key(subject) });
+  if (error) throw error;
+}
+
+/** Takes one Artifact (`artifactKey`) off a subject. */
+export async function takeArtifactOff(subject: ArtifactSubject, artifact: string): Promise<void> {
+  const at = artifact.indexOf(':');
+  const { data, error } = await supabase.from('artifact_links').delete()
+    .eq(SUBJECT_COLUMN[subject.kind], subject.id)
+    .eq(ARTIFACT_COLUMN[artifact.slice(0, at) as ArtifactKind], artifact.slice(at + 1)).select('id');
+  await getQueryClient().invalidateQueries({ queryKey: key(subject) });
+  if (error) throw error;
+  // A refused delete matches no rows rather than erroring.
+  if (!data?.length) throw new Error(translate('It could not be taken off.'));
+}
+
+type LinkInsert = Partial<Record<(typeof SUBJECT_COLUMN)[ArtifactSubject['kind']] | (typeof ARTIFACT_COLUMN)[ArtifactKind], string>>;
+const subjectOf = (s: ArtifactSubject): LinkInsert => ({ [SUBJECT_COLUMN[s.kind]]: s.id });
+
+/** Pure. The column that holds an `artifactKey`, with its id. */
+function artifactOf(k: string): LinkInsert {
+  const at = k.indexOf(':');
+  return { [ARTIFACT_COLUMN[k.slice(0, at) as ArtifactKind]]: k.slice(at + 1) };
+}
+
 export function useArtifactLinks(subject: ArtifactSubject) {
-  const qc = useQueryClient();
   const query = useQuery({
     queryKey: key(subject),
     queryFn: async (): Promise<LinkedArtifact[]> => {
@@ -61,23 +94,10 @@ export function useArtifactLinks(subject: ArtifactSubject) {
       return linkedArtifactsOf((data ?? []) as unknown as LinkRow[]);
     },
   });
-  const add = useMutation({
-    mutationFn: async (a: { kind: ArtifactKind; id: string }) => {
-      const { error } = await supabase.from('artifact_links')
-        .insert({ [SUBJECT_COLUMN[subject.kind]]: subject.id, [ARTIFACT_COLUMN[a.kind]]: a.id });
-      if (error) throw error;
-    },
-    onSettled: () => { void qc.invalidateQueries({ queryKey: key(subject) }); },
-  });
-  const remove = useMutation({
-    mutationFn: async (linkId: string) => {
-      const { error } = await supabase.from('artifact_links').delete().eq('id', linkId);
-      if (error) throw error;
-    },
-    onSettled: () => { void qc.invalidateQueries({ queryKey: key(subject) }); },
-  });
-  return { artifacts: query.data ?? [], loading: query.isPending, error: query.error, add, remove };
+  return { artifacts: query.data ?? NO_ARTIFACTS };
 }
+
+const NO_ARTIFACTS: LinkedArtifact[] = [];
 
 /** What can be placed: the Space's Artifacts files (latest versions), the
  *  notebooks this person can see and the Space's decks — newest first. */
