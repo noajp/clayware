@@ -24,7 +24,7 @@ export function SustainmentReviewInboxCard({ notificationId, isRead, recordId, t
   isRead: boolean;
   recordId: string;
   title: string;
-  onOpenFunction: (sustainmentId: string, functionId: string) => void;
+  onOpenFunction: (sustainmentId: string, functionId: string, recordId: string) => void;
 }) {
   const { t } = useI18n();
   const { home, loading, error } = useSustainmentRecordHome(recordId);
@@ -54,14 +54,14 @@ export function SustainmentReviewInboxCard({ notificationId, isRead, recordId, t
       </div>
       {view && def && fn ? (
         <>
-          <RecordPanel bare view={view} rows={records.rows} def={def} busy={records.busy}
+          <RecordPanel view={view} rows={records.rows} def={def} busy={records.busy}
             onConfirm={() => after(records.confirm(view.id))} onCancel={(note) => after(records.cancel(view.id, note))} />
           <div>
             <Button type="button" variant="secondary" size="sm" onClick={() => {
               // The function lives in its own Space: open that Space first,
               // as the Inbox holds notices from every Space.
               if (home && home.activity_space_id !== getActiveSpaceId()) setActiveSpaceId(home.activity_space_id);
-              onOpenFunction(fn.sustainment_id, fn.id);
+              onOpenFunction(fn.sustainment_id, fn.id, view.id);
             }}>
               {t('Open {name}', { name: fn.name })}
             </Button>

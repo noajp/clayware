@@ -88,6 +88,10 @@ Deno.serve(async (req: Request) => {
   const actor = {
     agent: apiActorLabel(client, caller.via === "pat" ? caller.label : null, caller.via === "oauth" ? caller.label : null),
     userId: caller.userId,
+    // The app's own screens call with the person's session; a token or an
+    // OAuth client is an outside program. What a person writes into a
+    // Sustainment's ledger is recorded as theirs.
+    person: caller.via === "session" && client === "Clayware",
   };
   const result = await runExternalTool(caller.db, plan.call.tool, plan.call.args, actor, caller.access, callerNotifier(caller.userId));
   const { status, body } = toResponse(result, plan.call.successStatus);

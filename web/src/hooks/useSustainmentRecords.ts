@@ -1,6 +1,6 @@
 'use client';
 
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { isMissingTable } from '@/hooks/useSustainments';
 import type { LedgerRow } from '@/Function/sustainment/ledger';
 import { supabase, supabaseProjectUrl } from '@/lib/supabase';
@@ -75,22 +75,41 @@ export function useSustainmentRecords(functionId: string | null, enabled = true)
       if (!functionId) throw new Error('No function is open.');
       if (file.size > MAX_FILE_BYTES) throw new Error('The file is too large to read here (3 MB at most).');
       const base64 = await fileBase64(file);
-      // Only the session and the body: the API answers the headers it lists
-      // for its outside callers (clayware-api's CORS), not every header
-      // functions.invoke adds.
-      const { data: auth } = await supabase.auth.getSession();
-      const token = auth.session?.access_token;
-      if (!token) throw new Error('Sign in again to read a file.');
-      const res = await fetch(`${supabaseProjectUrl}/functions/v1/clayware-api/sustainment-functions/${functionId}/intake-file`, {
-        method: 'POST',
-        // Named, so the record and the next step's notice say the app read
-        // it ("Clayware (API)"), as its confirm and cancel do.
-        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json', 'X-Clayware-Client': 'Clayware' },
-        body: JSON.stringify({ intake, base64, name: file.name, ...(file.type ? { mimeType: file.type } : {}) }),
+      return await callApi('POST', `/sustainment-functions/${functionId}/intake-file`,
+        { intake, base64, name: file.name, ...(file.type ? { mimeType: file.type } : {}) }) as { id?: string | null } | null;
+    },
+    onSettled: () => qc.invalidateQueries({ queryKey: key }),
+  });
+
+  // What a person writes on the screens goes through the route the tools
+  // take (assertSustainmentRecord, correctSustainmentRecord), so the rules
+  // fill and check it, references and matches are checked, and what may not
+  // go in is refused, wherever it was written. A record nobody has to
+  // approve is confirmed with it: the person who writes it stands behind it.
+  const write = useMutation({
+    meta: { silent: true },
+    mutationFn: async ({ id, typeKey, fields, note, confirm }: RecordWrite) => {
+      if (!functionId) throw new Error('No function is open.');
+      const body = { ...(id ? {} : { typeKey }), fields, ...(note?.trim() ? { note: note.trim() } : {}) };
+      const done = await callApi('POST', id ? `/sustainment-records/${id}/correct` : `/sustainment-functions/${functionId}/records`, body) as { ids?: string[] } | null;
+      // A correction may go in as two records, the reversal and the new claim.
+      const written = done?.ids?.[done.ids.length - 1] ?? null;
+      if (!confirm || !written) return { id: written, left: null };
+      const { error } = await supabase.rpc('append_sustainment_records', {
+        p_function_id: functionId, p_records: [{ action: 'confirm', target_id: written, source: 'person' }] as unknown as Json, p_agent: 'Clayware',
       });
-      const body = (await res.json().catch(() => null)) as { data?: { id?: string | null }; error?: { message?: string } } | null;
-      if (!res.ok) throw new Error(body?.error?.message ?? `HTTP ${res.status}`);
-      return body?.data ?? null;
+      // It is in the ledger either way: a refused confirmation leaves it waiting.
+      return { id: written, left: error ?? null };
+    },
+    onSettled: () => qc.invalidateQueries({ queryKey: key }),
+  });
+
+  const ingest = useMutation({
+    meta: { silent: true },
+    mutationFn: async ({ intake, file }: { intake: string; file: File }) => {
+      if (!functionId) throw new Error('No function is open.');
+      if (file.size > MAX_FILE_BYTES) throw new Error('The file is too large to read here (3 MB at most).');
+      return await callApi('POST', `/sustainment-functions/${functionId}/intake`, { intake, csv: await file.text(), note: file.name }) as { inserted?: number; skipped?: number } | null;
     },
     onSettled: () => qc.invalidateQueries({ queryKey: key }),
   });
@@ -99,12 +118,85 @@ export function useSustainmentRecords(functionId: string | null, enabled = true)
     rows: on ? query.data ?? EMPTY : EMPTY,
     loading: on && query.isLoading,
     error: query.error,
+    reload: () => { void query.refetch(); },
     confirm: (id: string) => act.mutateAsync({ action: 'confirm', id }),
     cancel: (id: string, note?: string) => act.mutateAsync({ action: 'reverse', id, note }),
     busy: act.isPending,
     readFile: (intake: string, file: File) => read.mutateAsync({ intake, file }),
     reading: read.isPending,
+    write: (input: RecordWrite) => write.mutateAsync(input),
+    writing: write.isPending,
+    ingest: (intake: string, file: File) => ingest.mutateAsync({ intake, file }),
+    ingesting: ingest.isPending,
   };
+}
+
+/** A record written on the screens: a new one of a type, or (with `id`) what
+ *  a correction changes, null for a field cleared. */
+export interface RecordWrite {
+  id?: string;
+  typeKey: string;
+  fields: Record<string, unknown>;
+  note?: string;
+  /** Confirm it too: its type has no approval to wait for. */
+  confirm: boolean;
+}
+
+/** A view's rows as the ledger works them out for a day. */
+export interface SustainmentProjection {
+  day: string;
+  rows: { id: string; stage: string; columns: Record<string, unknown>; unevaluated?: Record<string, string> }[];
+  sums: Record<string, { amount: string; currency?: string; unit?: string }[]>;
+  undecided: { id: string; reason: string }[];
+}
+
+/** One view of a published function, worked out by the same route the tools
+ *  read it through. `version` is the ledger's last record on screen, so a
+ *  record that comes in works it out again. */
+export function useSustainmentProjection(functionId: string | null, view: string | null, opts: { day: string; params: Record<string, string>; version: number; enabled?: boolean }) {
+  const userId = useCurrentUserId();
+  const on = Boolean(userId && functionId && view && (opts.enabled ?? true));
+  const query = useQuery({
+    queryKey: ['sustainment-projection', userId, functionId, view, opts.day, opts.params, opts.version],
+    enabled: on,
+    staleTime: 60_000,
+    placeholderData: keepPreviousData,
+    queryFn: async ({ signal }) => {
+      const q = new URLSearchParams({ view: view!, day: opts.day });
+      if (Object.keys(opts.params).length) q.set('params', JSON.stringify(opts.params));
+      const data = await callApi('GET', `/sustainment-functions/${functionId}/projection?${q}`, undefined, signal) as { view?: SustainmentProjection } | null;
+      return data?.view ?? null;
+    },
+  });
+  return { data: on ? query.data ?? null : null, loading: on && query.isLoading, error: query.error };
+}
+
+/** A view as its export writes it. */
+export async function readSustainmentExport(functionId: string, view: string, day: string, params: Record<string, string>): Promise<string> {
+  const q = new URLSearchParams({ view, day, format: 'csv' });
+  if (Object.keys(params).length) q.set('params', JSON.stringify(params));
+  const data = await callApi('GET', `/sustainment-functions/${functionId}/projection?${q}`) as { csv?: string } | null;
+  return data?.csv ?? '';
+}
+
+/** The API the tools are served from (clayware-api), as the signed-in person. */
+async function callApi(method: 'GET' | 'POST', path: string, body?: unknown, signal?: AbortSignal): Promise<unknown> {
+  // Only the session and the body: the API answers the headers it lists for
+  // its outside callers (clayware-api's CORS), not every header
+  // functions.invoke adds.
+  const { data: auth } = await supabase.auth.getSession();
+  const token = auth.session?.access_token;
+  if (!token) throw new Error('Sign in again to go on.');
+  const res = await fetch(`${supabaseProjectUrl}/functions/v1/clayware-api${path}`, {
+    method,
+    // Named, so the record says the app's own screens wrote it.
+    headers: { Authorization: `Bearer ${token}`, 'X-Clayware-Client': 'Clayware', ...(body === undefined ? {} : { 'Content-Type': 'application/json' }) },
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    signal,
+  });
+  const answer = (await res.json().catch(() => null)) as { data?: unknown; error?: { message?: string } } | null;
+  if (!res.ok) throw new Error(answer?.error?.message ?? `HTTP ${res.status}`);
+  return answer?.data ?? null;
 }
 
 /** A request body of base64 grows by a third; the function gateway takes

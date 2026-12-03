@@ -45,6 +45,11 @@ export interface NavigationState {
   /** The function of that Sustainment the screen shows (a
    *  `sustainment_functions` row id). null = the Sustainment's own page. */
   sustainmentFunctionId?: string | null;
+  /** The function's screen shown (a screen's key, screens.ts), or
+   *  'definition'. null = the function's first screen. */
+  sustainmentScreen?: string | null;
+  /** The record open on that screen. null = the screen itself. */
+  sustainmentRecordId?: string | null;
   /** The Sustainment console opens on adding a function to that
    *  Sustainment (its page's "Add function"), rather than on its parts. */
   sustainmentAddFunction?: boolean;

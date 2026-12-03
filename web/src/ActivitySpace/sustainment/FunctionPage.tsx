@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { Button } from '@/ui/button';
 import { Textarea } from '@/ui/textarea';
 import { Box } from '@/ui/icons';
@@ -10,30 +10,22 @@ import { ElementProgressMark } from '@/Function/shared/ElementProgressMark';
 import { DetailPage, PageHead } from '@/Function/shared/PageHead';
 import { formatElementDate } from '@/Function/shared/dateUtils';
 import { ItemIcon } from '@/Function/shared/itemIcon/ItemIcon';
-import { ViewTabs } from '@/Function/shared/ViewTabs';
-import { claimViews } from '@/Function/sustainment/ledger';
-import { useSustainmentRecords } from '@/hooks/useSustainmentRecords';
+import { screensOf, titleField } from '@/Function/sustainment/screens';
+import { definitionFromTemplate, templateOf } from '@/Function/sustainment/businessTemplates';
 import {
   DEFINITION_SECTIONS, SECTION_META, publishGaps, readDefinition, withSection, type DefinitionGap, type DefinitionSection, type FunctionStatus,
 } from '@/Function/sustainment/definition';
 import type { FunctionPatch } from '@/hooks/useSustainmentFunctions';
 import type { SustainmentFunction } from '@/types/database';
-import { ReadFileControl } from './ReadFileControl';
-import { awaitsJudgment, RecordPanel, RecordTable, typeForRecord, whoLine, type RecordView } from './FunctionRecords';
+import { whoLine } from './FunctionRecords';
 import { SectionLines } from './SectionLines';
 
-// One function's page: its name and what it is for, then three tabs. To
-// confirm and Ledger are the function at work — the claims waiting for a
-// person, and what stands — drawn from the definition's types, so the page
-// is a working screen the moment the function is published (a draft shows
-// the same tables, empty, with what publishing starts). Definition is how
-// it works, section by section in the order work flows through it: where
-// records come in, what they are, the rules, the dates, who confirms. A
-// draft is edited in place. Publishing checks that the definition says
-// enough, and a published function is read-only until it is taken back to
-// a draft.
-
-type Tab = 'confirm' | 'ledger' | 'definition';
+// A function's definition: what it is for and how it works, section by
+// section in the order work flows through it — where records come in, what
+// they are, the rules, the dates, who confirms — with what it keeps and the
+// screens people get. A draft is edited in place. Publishing checks that the
+// definition says enough, and a published function is read-only until it is
+// taken back to a draft. Its screens are its own pages (app/).
 
 /** The definition's sections in the order work flows through them. */
 const WORK_ORDER: DefinitionSection[] = ['intake', 'things', 'facts', 'commitments', 'matches', 'norms', 'time', 'approvals'];
@@ -43,13 +35,15 @@ export function FunctionStatusMark({ status, size = 14 }: { status: FunctionStat
   return <ElementProgressMark status={status === 'published' ? 'done' : 'backlog'} progress={status === 'published' ? 100 : 0} size={size} />;
 }
 
-export function FunctionPage({ fn, onUpdate, onRemove }: {
+export function FunctionPage({ fn, onUpdate, onRemove, onOpenScreen }: {
   fn: SustainmentFunction;
   onUpdate: (patch: FunctionPatch) => Promise<void>;
   /** Removes it; the page then goes back to the Sustainment. */
   onRemove: () => Promise<void>;
+  /** Open one of its screens. */
+  onOpenScreen: (key: string) => void;
 }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const def = readDefinition(fn.definition);
   const draft = fn.status === 'draft';
   const [gaps, setGaps] = useState<DefinitionGap[]>([]);
@@ -57,17 +51,8 @@ export function FunctionPage({ fn, onUpdate, onRemove }: {
   const [failure, setFailure] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [differences, setDifferences] = useState(fn.differences ?? '');
-  const records = useSustainmentRecords(fn.id, !draft);
-  const views: RecordView[] = useMemo(() => claimViews(records.rows) as RecordView[], [records.rows]);
-  const waiting = views.filter(awaitsJudgment);
-  const standing = views.filter((v) => v.current && v.stage !== 'reversed');
-  const [tab, setTab] = useState<Tab | null>(null);
-  // Until a tab is chosen: a draft opens on its definition, a published
-  // function on what waits for a person — always, so the page does not
-  // jump to another tab when its records arrive.
-  const shown: Tab = tab ?? (draft ? 'definition' : 'confirm');
-  const [selectedId, setSelectedId] = useState<string | null>(null);
-  const selected = selectedId ? views.find((v) => v.id === selectedId) ?? null : null;
+  const screens = screensOf(def);
+  const template = draft && def.types.length === 0 ? templateOf(fn.template_key) : null;
   const [seenDifferences, setSeenDifferences] = useState(fn.differences ?? '');
   if ((fn.differences ?? '') !== seenDifferences) {
     setSeenDifferences(fn.differences ?? '');
@@ -91,11 +76,6 @@ export function FunctionPage({ fn, onUpdate, onRemove }: {
 
   return (
     <DetailPage
-      rail={selected && shown !== 'definition' ? (
-        <RecordPanel key={selected.id} view={selected} rows={records.rows} def={def} busy={records.busy}
-          onConfirm={() => records.confirm(selected.id)} onCancel={(note) => records.cancel(selected.id, note)}
-          onClose={() => setSelectedId(null)} />
-      ) : undefined}
       head={
         <PageHead
           icon={<ItemIcon icon={fn.icon} size={20} fallback={<Box size={20} />} />}
@@ -135,53 +115,40 @@ export function FunctionPage({ fn, onUpdate, onRemove }: {
         </div>
       )}
 
-      <div className="-ml-[19px]">
-        <ViewTabs<Tab> label={t('Views of this function')} active={shown} onSelect={(id) => { setTab(id); setSelectedId(null); }}
-          tabs={[
-            { id: 'confirm', label: waiting.length ? t('To confirm · {count}', { count: waiting.length }) : t('To confirm') },
-            { id: 'ledger', label: t('Ledger') },
-            { id: 'definition', label: t('Definition') },
-          ]}
-          actions={!draft && shown !== 'definition' && def.intakes.some((i) => i.reads === 'file') ? (
-            <ReadFileControl intakes={def.intakes.filter((i) => i.reads === 'file')} reading={records.reading}
-              onRead={async (intake, file) => {
-                const done = await records.readFile(intake, file);
-                setTab('confirm');
-                if (done?.id) setSelectedId(done.id);
-              }} />
-          ) : undefined} />
-      </div>
-
-      {shown !== 'definition' && (
-        <div className="flex flex-col gap-6">
-          {records.error && <p role="alert" className="text-[13px] text-[var(--status-danger)]">{t('Could not load the records. Try again.')}</p>}
-          {def.types.length === 0 && <p className="text-[13px] text-muted-foreground">{t('This function keeps no types yet. Add them to its definition.')}</p>}
-          {[
-            ...def.types,
-            // Records of a type taken out of the definition stay in view.
-            ...[...new Set(views.map((v) => v.type).filter((k) => !def.types.some((x) => x.key === k)))]
-              .map((k) => typeForRecord(def.types, k, views.find((v) => v.type === k)?.fields)),
-          ].map((type) => {
-            const rows = (shown === 'confirm' ? waiting : standing).filter((v) => v.type === type.key);
-            const intake = def.intakes.find((i) => i.type === type.key);
-            const empty = draft
-              ? t('Publish this function to start keeping records.')
-              : shown === 'confirm'
-                ? t('Nothing waits for you to confirm.')
-                : intake ? t('No records yet. They come in through “{intake}”.', { intake: intake.label || intake.key }) : t('No records yet.');
-            return (
-              <section key={type.key} aria-label={type.label || type.key} className="min-w-0">
-                {(def.types.length > 1 || !def.types.includes(type)) && <h2 className="mb-1 text-[13px] font-semibold text-foreground">{type.label || type.key}</h2>}
-                <RecordTable type={type} views={rows} intakes={def.intakes} selectedId={selectedId}
-                  onSelect={(id) => setSelectedId(id === selectedId ? null : id)} empty={records.loading ? t('Loading…') : empty}
-                  narrow={!!selected} />
-              </section>
-            );
-          })}
-        </div>
+      {template && (
+        <section aria-label={t('Records and screens')} className="rounded-[var(--radius-md)] border border-[var(--border-default)] px-4 py-3">
+          <p className="text-[13px] font-medium text-foreground">{t('This function has no records or screens yet.')}</p>
+          <p className="mt-0.5 text-[13px] leading-[20px] text-muted-foreground">{t('Its template has them: the fields of each record, the lists and boards people use. Lines you wrote here stay.')}</p>
+          <Button type="button" variant="primary" size="sm" className="mt-3" disabled={busy}
+            onClick={() => void run(async () => {
+              const from = definitionFromTemplate(template, locale);
+              await onUpdate({ definition: { ...from, intent: def.intent || from.intent, sections: def.sections } });
+            })}>
+            {t('Add records and screens from the template')}
+          </Button>
+        </section>
       )}
 
-      {shown === 'definition' && <>
+      {def.types.length > 0 && (
+        <section aria-label={t('Records and screens')}>
+          <SectionHeading label={t('Records and screens')} hint={t('What it keeps, and how people open it')} />
+          <ul className="divide-y divide-[var(--border-subtle)] border-y border-[var(--border-subtle)]">
+            {screens.map((s) => (
+              <li key={s.key}>
+                <button type="button" onClick={() => onOpenScreen(s.key)}
+                  className="grid w-full grid-cols-[minmax(0,180px)_88px_minmax(0,1fr)] items-baseline gap-x-4 px-2 py-2 text-left text-[13px] outline-none transition-colors hover:bg-[var(--surface-strong)] focus-visible:bg-[var(--surface-strong)]">
+                  <span className="truncate font-medium text-foreground">{s.label}</span>
+                  <span className="truncate text-muted-foreground">{s.view ? t('Report') : s.layout === 'board' ? t('Board view') : s.layout === 'calendar' ? t('Calendar view') : t('Table view')}</span>
+                  <span className="truncate text-muted-foreground">
+                    {s.type ? [titleField(s.type), ...s.type.fields.filter((f) => f.key !== titleField(s.type!)?.key)].map((f) => f?.label || f?.key).join(', ') : s.columns.map((c) => s.labels[c] ?? c).join(', ')}
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
       {/* Only a function that started from a template has something to differ from. */}
       {((draft && fn.template_key) || differences.trim()) && (
         <section aria-label={t('What differs for your company')}>
@@ -240,7 +207,6 @@ export function FunctionPage({ fn, onUpdate, onRemove }: {
           </section>
         )}
       </div>
-      </>}
 
       <ConfirmDialog open={confirmDelete} title={t('Delete “{name}”?', { name: fn.name })}
         description={t('Its definition is removed for everyone in this Space. This cannot be undone.')}

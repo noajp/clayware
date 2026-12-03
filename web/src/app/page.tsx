@@ -509,12 +509,12 @@ function WorkspaceContent({
   };
   // A Sustainment's rail button opens its page in this tab, as a place does.
   const handleOpenSustainment = (id: string) => {
-    setActiveNavigation({ sustainmentId: id, sustainmentFunctionId: null });
+    setActiveNavigation({ sustainmentId: id, sustainmentFunctionId: null, sustainmentScreen: null, sustainmentRecordId: null });
     setActiveView('sustainment');
   };
   // The rail's "+" opens the console on making a new Sustainment.
   const handleCreateSustainment = () => {
-    setActiveNavigation({ sustainmentId: null, sustainmentFunctionId: null, sustainmentAddFunction: false });
+    setActiveNavigation({ sustainmentId: null, sustainmentFunctionId: null, sustainmentScreen: null, sustainmentRecordId: null, sustainmentAddFunction: false });
     setActiveView('sustainment-console');
   };
 

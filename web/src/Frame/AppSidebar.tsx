@@ -62,7 +62,7 @@ const SIDEBAR_CLOSE_PULL = 72;
 
 // The sidebar lists what the ModeRail's place holds: Activity (what this
 // person follows, then the Visions with their Portfolios and Objects) or
-// Team (the units and who is in them); a Sustainment lists its functions. A
+// Team (the units and who is in them); a Sustainment lists its screens. A
 // screen under none of them (Settings, a tool) keeps the place last chosen.
 
 const SIDEBAR_MIN_WIDTH = 220;
@@ -283,8 +283,8 @@ export function AppSidebar({
           <>
           {activeView === 'sustainment' && (
             <SustainmentList sustainmentId={navigation.sustainmentId ?? null}
-              functionId={navigation.sustainmentFunctionId ?? null}
-              onOpen={(id) => onNavigate({ sustainmentFunctionId: id })} />
+              functionId={navigation.sustainmentFunctionId ?? null} screen={navigation.sustainmentScreen ?? null}
+              onGo={(place) => onNavigate({ sustainmentFunctionId: place.functionId, sustainmentScreen: place.screen ?? null, sustainmentRecordId: null })} />
           )}
 
           {activeView !== 'sustainment' && section === 'team' && (

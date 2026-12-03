@@ -179,8 +179,8 @@ export function InboxView({ onNavigate, onViewChange }: InboxViewProps) {
         <article className="mx-auto w-full max-w-3xl overflow-auto px-8 py-10 max-md:px-4 max-md:py-6">
           <SustainmentReviewInboxCard key={selected.sustainment_record_id} notificationId={selected.id} isRead={!!selected.is_read}
             recordId={selected.sustainment_record_id} title={selected.title}
-            onOpenFunction={(sustainmentId, functionId) => {
-              onNavigate?.({ sustainmentId, sustainmentFunctionId: functionId });
+            onOpenFunction={(sustainmentId, functionId, recordId) => {
+              onNavigate?.({ sustainmentId, sustainmentFunctionId: functionId, sustainmentScreen: null, sustainmentRecordId: recordId });
               onViewChange?.('sustainment');
             }} />
         </article>

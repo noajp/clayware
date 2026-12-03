@@ -1,22 +1,20 @@
 'use client';
 
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Button } from '@/ui/button';
 import { Textarea } from '@/ui/textarea';
-import { X } from '@/ui/icons';
 import { useI18n } from '@/Function/i18n/I18nProvider';
 import { ElementProgressMark } from '@/Function/shared/ElementProgressMark';
-import { formatCalendarDay, formatElementDate } from '@/Function/shared/dateUtils';
-import type { FieldDef, FunctionDefinition, IntakeDef, TypeDef } from '@/Function/sustainment/definition';
-import { historyOf, type LedgerRow, type Stage } from '@/Function/sustainment/ledger';
+import { formatCalendarDay, formatDateTime, formatElementDate } from '@/Function/shared/dateUtils';
+import type { FunctionDefinition, IntakeDef, TypeDef } from '@/Function/sustainment/definition';
+import { claimViews, historyOf, type LedgerRow, type Stage } from '@/Function/sustainment/ledger';
+import { recordName, standingIndex, valueText, withRefs, type ValueWords } from '@/Function/sustainment/screens';
 
-// A published function as people use it: the claims waiting to be
-// confirmed, the ledger of what stands, and one record's detail — its
-// values, where it came from, its history — with the two things a person
-// does to a claim: confirm it, or cancel it. Every column, label and empty
-// state comes from the function's definition (its types, fields and
-// intakes), so any function, of any company, opens as a working screen the
-// moment it is published, with nothing built for it.
+// A claim on its own, as the Inbox shows it: its values, where it came from,
+// its approval and its history, with the two things a person does to it —
+// confirm it, or cancel it. What its parts say (its stage, its origin, who
+// confirms each step) is said here for the function's screens too
+// (app/RecordPage.tsx).
 
 export type RecordView = {
   id: string; type: string | null; fields: Record<string, unknown>; stage: Stage; current: boolean;
@@ -89,26 +87,9 @@ export function needsCheck(view: Pick<RecordView, 'evidence'>): boolean {
   return !!view.evidence?.needs_check || (view.evidence?.unsure ?? []).length > 0;
 }
 
-/** Pure. How a field's value reads in a cell: money and quantities with
- *  their currency or unit, yes / no, a list joined, nothing as an empty cell. */
-function readValue(field: FieldDef | undefined, value: unknown, t: (s: string) => string): string {
-  if (value === null || value === undefined || value === '') return '';
-  if (typeof value === 'boolean') return value ? t('Yes') : t('No');
-  if (typeof value === 'object') {
-    const v = value as { amount?: unknown; currency?: unknown; unit?: unknown };
-    if (v.amount !== undefined) return [v.amount, v.currency ?? v.unit].filter((x) => x !== undefined && x !== null).join(' ');
-    if (Array.isArray(value)) return value.map(String).join(', ');
-    return JSON.stringify(value);
-  }
-  if (field?.type === 'date') return formatCalendarDay(String(value)) ?? String(value);
-  if (field?.type === 'datetime') return formatElementDate(String(value)) ?? String(value);
-  return String(value);
-}
-
-
 /** The mark a record's stage takes: a claim waits for a person (In Review),
  *  a confirmed record is done, a cancelled one is cancelled. */
-function StageMark({ stage, size = 14 }: { stage: Stage; size?: number }) {
+export function StageMark({ stage, size = 14 }: { stage: Stage; size?: number }) {
   return stage === 'confirmed'
     ? <ElementProgressMark status="done" progress={100} size={size} />
     : stage === 'reversed'
@@ -116,17 +97,10 @@ function StageMark({ stage, size = 14 }: { stage: Stage; size?: number }) {
       : <ElementProgressMark status="review" progress={0} size={size} />;
 }
 
-const STAGE_WORD: Record<Stage, string> = { claim: 'To confirm', confirmed: 'Confirmed', reversed: 'Cancelled' };
-
-/** Pure. The record's own name: its first field's value, else its type. */
-function recordTitle(type: TypeDef | undefined, view: RecordView, t: (s: string) => string): string {
-  const first = type?.fields[0];
-  const text = first ? readValue(first, view.fields[first.key], t) : '';
-  return text || type?.label || type?.key || t('Record');
-}
+export const STAGE_WORD: Record<Stage, string> = { claim: 'To confirm', confirmed: 'Confirmed', reversed: 'Cancelled' };
 
 /** Pure. Where a record came from, in one line. */
-function originLine(view: Pick<RecordView, 'source' | 'intake' | 'agent'>, intakes: IntakeDef[], t: (s: string, v?: Record<string, string>) => string): string {
+export function originLine(view: Pick<RecordView, 'source' | 'intake' | 'agent'>, intakes: IntakeDef[], t: (s: string, v?: Record<string, string>) => string): string {
   if (view.source === 'intake') {
     const intake = intakes.find((i) => i.key === view.intake);
     return t('Came in through “{intake}”', { intake: intake?.label || view.intake || '' });
@@ -167,7 +141,6 @@ export function typeForRecord(types: TypeDef[], key: string | null, sample: Reco
   return { key: key ?? '', label: key ?? '', kind: '', fields: Object.keys(sample ?? {}).map((k) => ({ key: k, type: 'text' })) };
 }
 
-/** Pure. Who confirmed or cancelled a record, in one line. */
 /** Pure. Who confirms an approval step, in a few words. */
 export function whoLine(l: Pick<StepLine, 'role' | 'workers' | 'ai'>, t: (s: string, v?: Record<string, string>) => string): string {
   // The ledger lets the role's members and the named people both confirm.
@@ -180,7 +153,7 @@ export function whoLine(l: Pick<StepLine, 'role' | 'workers' | 'ai'>, t: (s: str
 }
 
 /** A claim whose reading left fields for a person to check. */
-function CheckChip() {
+export function CheckChip() {
   const { t } = useI18n();
   return (
     <span className="ml-2 inline-flex h-[18px] items-center rounded-full border border-[var(--element-status-review)] px-1.5 align-middle text-[11px] text-[var(--element-status-review-text)]">
@@ -189,103 +162,27 @@ function CheckChip() {
   );
 }
 
-function actorLine(source: LedgerRow['source'], agent: string | null, t: (s: string, v?: Record<string, string>) => string): string {
+/** Pure. Who confirmed or cancelled a record, in one line. */
+export function actorLine(source: LedgerRow['source'], agent: string | null, t: (s: string, v?: Record<string, string>) => string): string {
   if (source === 'person') return t('By a person');
   return agent ? t('By {agent}', { agent }) : t('By AI');
 }
 
-/** The most columns a table opens with besides its name: past these, a
- *  record's other values are in its detail. */
-const MAX_COLUMNS = 5;
-const NARROW_COLUMNS = 3;
-/** Every column's width: the list tables' pitch (listTable/columnWidths). */
-const PITCH = 104;
-const MARK_WIDTH = 28;
-/** The least the name column is ever given. */
-const NAME_MIN = 200;
-
-export function RecordTable({ type, views, intakes, selectedId, onSelect, empty, narrow = false }: {
-  type: TypeDef;
-  views: RecordView[];
-  intakes: IntakeDef[];
-  selectedId: string | null;
-  onSelect: (id: string) => void;
-  /** What the table says when it has no rows. */
-  empty: string;
-  /** A record's detail is open beside the table: fewer columns, since the
-   *  detail shows every value. */
-  narrow?: boolean;
-}) {
-  const { t } = useI18n();
-  const [name, ...rest] = type.fields;
-  const columns = rest.slice(0, narrow ? NARROW_COLUMNS : MAX_COLUMNS);
-  return (
-    <div className="min-w-0 overflow-x-auto">
-      {/* The name keeps at least NAME_MIN; past that the other columns
-          scroll sideways rather than squeeze it out. */}
-      <table className="w-full table-fixed border-collapse text-[13px]"
-        style={{ minWidth: MARK_WIDTH + NAME_MIN + (columns.length + 1) * PITCH }}>
-        <colgroup>
-          <col style={{ width: MARK_WIDTH }} />
-          <col />
-          {columns.map((c) => <col key={c.key} style={{ width: PITCH }} />)}
-          <col style={{ width: PITCH }} />
-        </colgroup>
-        <thead>
-          <tr className="h-8 border-b border-[var(--border-default)] text-left text-[12px] font-normal text-muted-foreground">
-            <th scope="col"><span className="sr-only">{t('Stage')}</span></th>
-            <th scope="col" className="truncate pr-3 font-normal">{name?.label || name?.key || type.label || type.key}</th>
-            {columns.map((c) => <th key={c.key} scope="col" className="truncate pr-3 font-normal">{c.label || c.key}</th>)}
-            <th scope="col" className="truncate font-normal">{t('Recorded')}</th>
-          </tr>
-        </thead>
-        <tbody>
-          {views.length === 0 ? (
-            <tr><td colSpan={columns.length + 3} className="py-6 text-center text-muted-foreground">{empty}</td></tr>
-          ) : views.map((v) => {
-            const selected = v.id === selectedId;
-            return (
-              <tr key={v.id} aria-selected={selected}
-                className={`h-9 cursor-pointer border-b border-[var(--border-subtle)] transition-colors ${selected ? 'bg-[var(--accent-default)]/15 dark:bg-[var(--accent-default)]/20' : 'hover:bg-muted/40'}`}
-                onClick={() => onSelect(v.id)}>
-                <td className="pl-1"><StageMark stage={v.stage} /></td>
-                <td className="truncate pr-3">
-                  <button type="button" className="block h-9 w-full truncate text-left text-foreground focus-visible:outline-none focus-visible:underline"
-                    onClick={(e) => { e.stopPropagation(); onSelect(v.id); }}
-                    title={originLine(v, intakes, t)}>
-                    {recordTitle(type, v, t)}
-                    {v.stage === 'claim' && needsCheck(v) && <CheckChip />}
-                  </button>
-                </td>
-                {columns.map((c) => (
-                  <td key={c.key} className="truncate pr-3 text-foreground">{readValue(c, v.fields[c.key], t)}</td>
-                ))}
-                <td className="truncate text-muted-foreground">{formatElementDate(v.recordedAt) ?? ''}</td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
-    </div>
-  );
-}
-
 const ACTION_WORD: Record<LedgerRow['action'], string> = { assert: 'Recorded', confirm: 'Confirmed', reverse: 'Cancelled' };
 
-export function RecordPanel({ view, rows, def, busy, onConfirm, onCancel, onClose, bare = false }: {
+export function RecordPanel({ view, rows, def, busy, onConfirm, onCancel }: {
   view: RecordView;
   rows: LedgerRow[];
   def: FunctionDefinition;
   busy: boolean;
   onConfirm: () => Promise<void>;
   onCancel: (note: string) => Promise<void>;
-  /** Absent where the panel is the page (the Inbox), not a side column. */
-  onClose?: () => void;
-  /** Drawn without its own frame, inside a page that has one. */
-  bare?: boolean;
 }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const type = typeForRecord(def.types, view.type, view.fields);
+  const words: ValueWords = useMemo(() => withRefs(def, standingIndex(claimViews(rows)), {
+    locale, yes: t('Yes'), no: t('No'), day: (d) => formatCalendarDay(d) ?? d, time: (d) => formatDateTime(d) || d,
+  }), [def, rows, locale, t]);
   const [cancelling, setCancelling] = useState(false);
   const [note, setNote] = useState('');
   const [failure, setFailure] = useState<string | null>(null);
@@ -300,21 +197,20 @@ export function RecordPanel({ view, rows, def, busy, onConfirm, onCancel, onClos
   const history = historyOf(rows, view.id);
 
   return (
-    <section aria-label={t('Record')} className={bare ? 'text-[13px]' : 'rounded-lg border border-[var(--border-default)] bg-[var(--surface-raised)] p-4 text-[13px]'}>
+    <section aria-label={t('Record')} className="text-[13px]">
       <div className="flex items-start gap-2">
         <span className="mt-0.5 shrink-0"><StageMark stage={view.stage} /></span>
         <div className="min-w-0 flex-1">
-          <h2 className="truncate text-[13px] font-semibold text-foreground">{recordTitle(type, view, t)}</h2>
+          <h2 className="truncate text-[13px] font-semibold text-foreground">{(def.types.includes(type) && recordName(def, view, words)) || type.label || type.key || t('Record')}</h2>
           <p className="break-words text-[12px] text-muted-foreground">{t(STAGE_WORD[view.stage])} · {originLine(view, def.intakes, t)}</p>
         </div>
-        {onClose && <Button type="button" variant="ghost" size="icon-sm" className="shrink-0" aria-label={t('Close')} onClick={onClose}><X size={14} /></Button>}
       </div>
 
       <dl className="mt-3 grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-x-3 gap-y-1.5">
         {(type?.fields ?? []).map((f) => (
           <div key={f.key} className="contents">
             <dt className="truncate text-muted-foreground">{f.label || f.key}</dt>
-            <dd className="break-words text-foreground">{readValue(f, view.fields[f.key], t) || <span className="text-muted-foreground">—</span>}</dd>
+            <dd className="break-words text-foreground">{valueText(f, view.fields[f.key], words) || <span className="text-muted-foreground">—</span>}</dd>
           </div>
         ))}
         {/* The day it happened, unless one of its own date fields already says it. */}

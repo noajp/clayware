@@ -43,6 +43,7 @@ import { CELL_POPOVER_RADIUS } from '@/Function/property/CustomColumnCell';
 import { CONTROL, type ControlSize } from '@/shared/designTokens';
 import { MENU_ROW, MENU_SEPARATOR } from '@/Function/shared/menu';
 import {
+  formatCalendarDay,
   formatElementDate,
   fromDateOnlyString,
   toDateOnlyString,
@@ -73,6 +74,9 @@ interface DateFieldProps {
   disabled?: boolean;
   align?: 'start' | 'center' | 'end';
   className?: string;
+  /** Shows the year too, where a day is read across years (a record's date). */
+  withYear?: boolean;
+  id?: string;
   'aria-label'?: string;
 }
 
@@ -161,16 +165,19 @@ export function DateField({
   disabled,
   align = 'start',
   className,
+  withYear = false,
+  id,
   'aria-label': ariaLabel,
 }: DateFieldProps) {
   // Callers pass English; translate here (a no-op when already translated).
   const { t } = useI18n();
   const selected = fromDateOnlyString(value) ?? undefined;
-  const label = value ? formatElementDate(selected, 'short') ?? t(placeholder) : t(placeholder);
+  const label = value ? (withYear ? formatCalendarDay(value) : formatElementDate(selected, 'short')) ?? t(placeholder) : t(placeholder);
 
   return (
     <DatePopover value={value} onChange={onChange} clearable={clearable} align={align}>
       <Button
+        id={id}
         type="button"
         variant={variant}
         size={size}
