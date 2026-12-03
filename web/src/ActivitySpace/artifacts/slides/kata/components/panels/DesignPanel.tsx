@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import clsx from "clsx";
-import { ImagePlus, Lock, MoreHorizontal, Pencil, Save, Shuffle } from '@/ui/icons';
+import { Lock, MoreHorizontal, Pencil, Shuffle } from '@/ui/icons';
 import { useKata } from "@/ActivitySpace/artifacts/slides/kata/store/useKata";
 import { useDeckView } from "@/ActivitySpace/artifacts/slides/kata/components/useDeckView";
 import { LOOKS } from "@/ActivitySpace/artifacts/slides/kata/theme/looks";
@@ -14,6 +14,9 @@ import { DisclosureTriangle } from "@/Function/shared/DisclosureTriangle";
 import { MIX_ELEMENTS, assignSources, mixTokens, mixWarnings } from "@/ActivitySpace/artifacts/slides/kata/theme/mix";
 import type { Look, MixElement } from "@/ActivitySpace/artifacts/slides/kata/model/types";
 import { tx } from "@/ActivitySpace/artifacts/slides/kata/i18n";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/ui/dropdown-menu';
+import { MenuIcon } from '@/ui/icons/MenuIcon';
+import { MORE_BUTTON } from '@/Function/shared/ActionMenus';
 
 function Swatch({ look, el }: { look: Look; el: MixElement }) {
   const t = look.tokens;
@@ -48,7 +51,7 @@ type View = NonNullable<ReturnType<typeof useDeckView>>;
 /** その世界観で、いま開いているページを描いた見本。選ぶ前に仕上がりが見える */
 function LookThumb({ look, view }: { look: Look; view: View }) {
   return (
-    <SlideScaler width={THUMB_W} className="rounded-[6px] shadow-[0_0_0_1px_var(--k-line)]">
+    <SlideScaler width={THUMB_W} className="rounded-md shadow-[0_0_0_1px_var(--k-line)]">
       <SlideView slide={view.slide} index={view.index} role={view.roles[view.index]} tokens={look.tokens} lang={view.lang} />
     </SlideScaler>
   );
@@ -67,25 +70,10 @@ export function DesignPanel() {
   const saveLook = useKata((s) => s.saveLook);
   const [editing, setEditing] = useState<string | null>(null);
   const [importError, setImportError] = useState("");
-  const [menu, setMenu] = useState(false);
   const [mixOpen, setMixOpen] = useState<boolean | null>(null);
   const imgRef = useRef<HTMLInputElement>(null);
-  const menuRef = useRef<HTMLDivElement>(null);
   // 見本の上から離れたら、仮の見せ方をやめる（パネルを閉じたときも）
   useEffect(() => () => setPreview(null), [setPreview]);
-  useEffect(() => {
-    if (!menu) return;
-    const onDown = (e: MouseEvent) => {
-      if (!menuRef.current?.contains(e.target as Node)) setMenu(false);
-    };
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setMenu(false);
-    window.addEventListener("mousedown", onDown);
-    window.addEventListener("keydown", onKey);
-    return () => {
-      window.removeEventListener("mousedown", onDown);
-      window.removeEventListener("keydown", onKey);
-    };
-  }, [menu]);
   if (!view) return null;
   const { file, looks } = view;
   const mix = file.mix;
@@ -132,48 +120,34 @@ export function DesignPanel() {
   const warnings = mixWarnings(tokens);
   const mixed = mix.selected.length > 1;
   const showMix = mixOpen ?? mixed;
-  const menuItem = "flex h-8 w-full items-center gap-2 rounded-md px-2 text-left text-[12px] text-k-ink-2 hover:bg-k-hover hover:text-k-ink";
 
   return (
     <div className="scroll-thin flex min-h-0 flex-1 flex-col overflow-y-auto">
       <div className="sticky top-0 z-20 flex h-10 shrink-0 items-center justify-between bg-k-panel pl-4 pr-2">
-        <h3 className="text-[12px] font-semibold">{tx("世界観", "Looks")}</h3>
-        <div ref={menuRef} className="relative">
-          <button
-            type="button"
-            aria-label={tx("その他", "More")}
-            aria-expanded={menu}
-            onClick={() => setMenu((m) => !m)}
-            className={clsx("flex h-7 w-7 items-center justify-center rounded-md text-k-ink-3 hover:bg-k-hover hover:text-k-ink", menu && "bg-k-hover text-k-ink")}
-          >
-            <MoreHorizontal size={15} />
-          </button>
-          {menu ? (
-            <div className="anim-in absolute right-0 top-8 z-30 w-[220px] rounded-lg border border-k-line bg-k-panel p-1.5 shadow-[var(--shadow-pop)]">
-              <button
-                type="button"
-                className={menuItem}
-                onClick={() => {
-                  setMenu(false);
+        <h3 className="text-[13px] font-semibold">{tx("世界観", "Looks")}</h3>
+        <div>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <button type="button" aria-label={tx("その他", "More")} title={tx("その他", "More")} className={MORE_BUTTON}>
+                <MoreHorizontal size={14} />
+              </button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem
+                onSelect={() => {
                   const id = saveLook(tx("ミックス {n}", "Mix {n}", { n: custom.length + 1 }), tokens, "mine");
                   useKata.getState().notify(tx("今のデザインをマイ世界観に保存しました", "Saved the current design to My looks"));
-                  setEditing(id);
+                  // After the menu has closed and given focus back, so the editor keeps it.
+                  setTimeout(() => setEditing(id), 0);
                 }}
               >
-                <Save size={14} /> {tx("今のデザインを保存", "Save current design")}
-              </button>
-              <button
-                type="button"
-                className={menuItem}
-                onClick={() => {
-                  setMenu(false);
-                  imgRef.current?.click();
-                }}
-              >
-                <ImagePlus size={14} /> {tx("画像・PPTX から作る", "Create from image / PPTX")}
-              </button>
-            </div>
-          ) : null}
+                <MenuIcon name="save" />{tx("今のデザインを保存", "Save current design")}
+              </DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => imgRef.current?.click()}>
+                <MenuIcon name="image" />{tx("画像・PPTX から作る", "Create from image / PPTX")}
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
           <input
             ref={imgRef}
             type="file"
@@ -211,15 +185,15 @@ export function DesignPanel() {
               >
                 <span
                   className={clsx(
-                    "block rounded-[8px] p-[3px] transition-shadow",
+                    "block rounded-lg p-[3px] transition-shadow",
                     on ? "shadow-[0_0_0_2px_var(--k-lime)]" : "group-hover:shadow-[0_0_0_2px_var(--k-line-strong)]",
                   )}
                 >
                   <LookThumb look={look} view={view} />
                 </span>
                 <span className="flex items-center gap-1.5 px-1">
-                  <span className={clsx("truncate text-[11.5px]", on ? "font-semibold text-k-ink" : "text-k-ink-2")}>{look.name}</span>
-                  {look.source !== "official" ? <span className="shrink-0 text-[10px] text-k-ink-3">{look.source === "import" ? tx("取り込み", "Imported") : tx("マイ", "Mine")}</span> : null}
+                  <span className={clsx("truncate text-[12px]", on ? "font-semibold text-k-ink" : "text-k-ink-2")}>{look.name}</span>
+                  {look.source !== "official" ? <span className="shrink-0 text-[11px] text-k-ink-3">{look.source === "import" ? tx("取り込み", "Imported") : tx("マイ", "Mine")}</span> : null}
                 </span>
               </button>
               {mine ? (
@@ -250,9 +224,9 @@ export function DesignPanel() {
               onClick={remix}
               aria-label={tx("おまかせで混ぜ直す", "Remix automatically")}
               title={tx("おまかせで混ぜ直す", "Remix automatically")}
-              className="flex h-7 w-7 items-center justify-center rounded-md text-k-ink-3 hover:bg-k-hover hover:text-k-ink"
+              className={MORE_BUTTON}
             >
-              <Shuffle size={13} />
+              <Shuffle size={14} />
             </button>
           ) : null}
         </div>
@@ -263,9 +237,9 @@ export function DesignPanel() {
                 const pinned = !!mix.pins[el.key] && mix.selected.includes(mix.pins[el.key]!);
                 return (
                   <div key={el.key} className="grid grid-cols-[72px_minmax(0,1fr)] items-center gap-2 py-1.5">
-                    <span className="flex items-center gap-1 text-[11.5px] text-k-ink-2">
+                    <span className="flex items-center gap-1 text-[12px] text-k-ink-2">
                       {el.label}
-                      {pinned ? <Lock size={9} className="text-k-ink-3" aria-label={tx("固定", "Locked")} /> : null}
+                      {pinned ? <Lock size={12} className="text-k-ink-3" aria-label={tx("固定", "Locked")} /> : null}
                     </span>
                     <div className="flex flex-wrap gap-1">
                       {mix.selected.map((id) => {
@@ -280,7 +254,7 @@ export function DesignPanel() {
                             aria-label={tx("{label}：{name}", "{label}: {name}", { label: el.label, name: look.name })}
                             title={look.name}
                             onClick={() => pinElement(el.key, pinned && active ? null : id)}
-                            className={clsx("flex rounded-[6px] p-[2px] transition-shadow", active ? "shadow-[0_0_0_1.5px_var(--k-lime)]" : "opacity-60 hover:opacity-100")}
+                            className={clsx("flex rounded-md p-[2px] transition-shadow", active ? "shadow-[0_0_0_1.5px_var(--k-lime)]" : "opacity-60 hover:opacity-100")}
                           >
                             <Swatch look={look} el={el.key} />
                           </button>

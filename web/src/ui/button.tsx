@@ -140,7 +140,7 @@ function Button({
         ((appearance === 'control' && worded) || variant === 'primary' || variant === 'danger') && !/(^|\s)rounded-/.test(className ?? '') && 'rounded-full',
         appearance === 'control' && shape === 'tab' && variant === 'ghost' && 'border-transparent hover:border-transparent bg-transparent text-[var(--text-secondary)] hover:bg-[var(--surface-strong)] hover:text-[var(--text-primary)]',
         appearance === 'control' && shape === 'tab' && variant === 'secondary' && 'bg-[var(--surface-strong)] border-transparent hover:border-transparent text-[var(--text-primary)] hover:bg-[var(--surface-strong)]',
-        appearance !== 'control' && shape !== 'tab' && 'rounded-[var(--control-action-radius)] border-transparent hover:border-transparent aria-pressed:border-transparent aria-selected:border-transparent',
+        appearance !== 'control' && shape !== 'tab' && variant !== 'primary' && variant !== 'danger' && 'rounded-[var(--control-action-radius)] border-transparent hover:border-transparent aria-pressed:border-transparent aria-selected:border-transparent',
         appearance !== 'control' && shape === 'tab' && 'border-transparent hover:border-transparent aria-pressed:border-transparent aria-selected:border-transparent',
         appearance === 'inline' && variant === 'ghost' && 'text-[var(--text-tertiary)] hover:text-[var(--text-primary)] font-normal'
       )}

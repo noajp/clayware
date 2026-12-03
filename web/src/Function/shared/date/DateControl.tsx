@@ -139,6 +139,9 @@ export function DatePopover({
   );
 }
 
+/** On a form it is a field among fields: their frame, not a button's capsule. */
+const FIELD_LOOK = 'rounded-[var(--control-field-radius)] border-[var(--border-subtle)] bg-[var(--surface-muted)] hover:bg-[var(--surface-strong)]';
+
 /**
  * A trigger that shows the chosen day and opens the app's calendar.
  *
@@ -174,7 +177,7 @@ export function DateField({
         align="start"
         disabled={disabled}
         aria-label={t(ariaLabel ?? placeholder)}
-        className={cn('font-normal', block && 'w-full', !value && 'text-[var(--text-tertiary)]', className)}
+        className={cn('font-normal', variant === 'secondary' && FIELD_LOOK, block && 'w-full', !value && 'text-[var(--text-tertiary)]', className)}
       >
         <CalendarIcon size={CONTROL.icon[size]} className="shrink-0" />
         <span className="truncate">{label}</span>

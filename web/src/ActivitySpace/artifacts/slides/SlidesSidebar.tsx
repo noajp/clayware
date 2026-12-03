@@ -2,22 +2,21 @@
 
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { BookMarked, ChevronRight, FileText, Palette } from '@/ui/icons';
+import { BookMarked, Folder as FolderIcon, Palette } from '@/ui/icons';
 import { useI18n } from '@/Function/i18n/I18nProvider';
 import { appDialog } from '@/Function/shared/appDialogStore';
-import { SidebarRow, SidebarSectionLabel } from '@/Function/shared/SidebarRow';
+import { SidebarRow, SidebarRowAction } from '@/Function/shared/SidebarRow';
 import { useActiveSpaceId } from '@/Function/space/activeSpaceStore';
 import { RenameInput } from '@/Function/shared/RenameInput';
-import {
-  ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuSeparator, ContextMenuSub, ContextMenuSubContent,
-  ContextMenuSubTrigger, ContextMenuTrigger,
-} from '@/ui/context-menu';
+import { ActionsButton, ActionsContextMenu, type ActionItem } from '@/Function/shared/ActionMenus';
+import { DisclosureTriangle } from '@/Function/shared/DisclosureTriangle';
+import { ButtonAppearanceProvider } from '@/ui/button';
+import { SidebarFold } from '@/Function/shared/SidebarFold';
 import { useKata } from './kata/store/useKata';
 import { SkillsDialog } from './kata/components/shell/SkillsDialog';
 import { fromKataJson } from './kata/model/kataFile';
 import { tx } from './kata/i18n';
 import { slidesReady, useSlidesSync } from './sync';
-import { MenuIcon } from '@/ui/icons/MenuIcon';
 
 /** Opens a .kata.json file as a new deck, in the open deck's folder or the first one. */
 async function openDeckFile(file: File) {
@@ -100,12 +99,12 @@ export function SlidesSidebar({ onOpen }: { onOpen: () => void }) {
   const deleteDeck = async (id: string, name: string) => {
     if (await appDialog.confirm(t('Delete the deck "{name}"? This cannot be undone.', { name }))) st().deleteFile(id);
   };
-  const nameOrInput = (id: string, name: string, commit: (v: string) => void, onClick: () => void, className: string) => renaming === id ? (
+  const nameOrInput = (id: string, name: string, commit: (v: string) => void, onClick: () => void) => renaming === id ? (
     <RenameInput
       initial={name}
       onCommit={(v) => { if (v && v !== name) commit(v); setRenaming(null); }}
       onCancel={() => setRenaming(null)}
-      className={`min-w-0 flex-1 bg-transparent ${className} text-foreground`}
+      className="min-w-0 flex-1 bg-transparent text-foreground"
     />
   ) : (
     <button type="button" onClick={onClick} onDoubleClick={() => startRename(id)} title={name} className="h-full min-w-0 flex-1 truncate text-left outline-none">
@@ -113,66 +112,68 @@ export function SlidesSidebar({ onOpen }: { onOpen: () => void }) {
     </button>
   );
 
+  const deckRow = (file: (typeof files)[number]) => {
+    const places: ActionItem[] = folders.filter((f) => f.id !== file.folderId)
+      .map((f) => ({ key: f.id, label: f.name, icon: 'folder', onSelect: () => st().moveFile(file.id, f.id) }));
+    const actions: ActionItem[] = [
+      { key: 'rename', label: t('Rename'), icon: 'rename', onSelect: () => startRename(file.id) },
+      { key: 'duplicate', label: t('Duplicate'), icon: 'duplicate', onSelect: () => st().duplicateFile(file.id) },
+      ...(places.length > 0 ? [{ key: 'move', label: t('Move to'), icon: 'move' as const, items: places }] : []),
+      { key: 'delete', label: t('Delete deck'), icon: 'delete', separatorBefore: true, onSelect: () => void deleteDeck(file.id, file.name) },
+    ];
+    return (
+      <ActionsContextMenu key={file.id} items={actions}>
+        <SidebarRow size="sm" active={file.id === activeFileId}
+          actions={<ActionsButton onRow align="end" items={actions} label={t('More options')} />}>
+          {nameOrInput(file.id, file.name, (v) => st().renameFile(file.id, v), () => openDeck(file.id))}
+        </SidebarRow>
+      </ActionsContextMenu>
+    );
+  };
+
   return (
     <div className="mt-1">
-      <SidebarSectionLabel>{t('Slides')}</SidebarSectionLabel>
       {/* The tools first; the folders come last, nothing below them. */}
-      <div className="mt-1 flex flex-col">
-        <SidebarRow icon={<BookMarked size={16} />} label={t('My skills')} meta={skillCount} onClick={() => setSkillsOpen(true)} />
-        <SidebarRow icon={<Palette size={16} />} label={t('Look library')} onClick={() => { st().setPanel('design'); onOpen(); }} />
-      </div>
-      <div className="mt-3 flex flex-col">
-        {ready && folders.map((folder) => {
-          const inside = files.filter((f) => f.folderId === folder.id);
-          return (
-            <div key={folder.id} className="mt-2.5 first:mt-0">
-              <ContextMenu>
-                <ContextMenuTrigger asChild>
-                  <SidebarRow
-                    icon={<ChevronRight size={14} className={`transition-transform ${folder.open ? 'rotate-90' : ''}`} />}
-                    meta={inside.length || undefined}>
-                    {nameOrInput(folder.id, folder.name, (v) => st().renameFolder(folder.id, v), () => st().toggleFolder(folder.id), 'text-[12px] font-semibold')}
+      <SidebarFold id="slides-tools" label={t('Slides')}>
+        <SidebarRow size="sm" icon={<BookMarked size={16} />} label={t('My skills')} meta={skillCount || null} onClick={() => setSkillsOpen(true)} />
+        <SidebarRow size="sm" icon={<Palette size={16} />} label={t('Look library')} onClick={() => { st().setPanel('design'); onOpen(); }} />
+      </SidebarFold>
+      {ready && folders.length > 0 && (
+        <SidebarFold id="slides-folders" label={t('Folders')}>
+          {folders.map((folder) => {
+            const inside = files.filter((f) => f.folderId === folder.id);
+            const actions: ActionItem[] = [
+              { key: 'new', label: t('New deck'), icon: 'slide', onSelect: () => { const id = st().createFile(folder.id); onOpen(); startRename(id); } },
+              { key: 'rename', label: t('Rename'), icon: 'rename', onSelect: () => startRename(folder.id) },
+              { key: 'delete', label: t('Delete folder'), icon: 'delete', separatorBefore: true, onSelect: () => void deleteFolder(folder.id, folder.name, inside.length) },
+            ];
+            return (
+              <div key={folder.id}>
+                <ActionsContextMenu items={actions}>
+                  <SidebarRow size="sm" icon={<FolderIcon size={14} />}
+                    actions={<>
+                      <ActionsButton onRow align="end" items={actions} label={t('More options')} />
+                      <SidebarRowAction label={t(folder.open ? 'Collapse {name}' : 'Expand {name}', { name: folder.name })} aria-expanded={folder.open} onClick={() => st().toggleFolder(folder.id)}>
+                        <DisclosureTriangle open={folder.open} />
+                      </SidebarRowAction>
+                    </>}>
+                    {nameOrInput(folder.id, folder.name, (v) => st().renameFolder(folder.id, v), () => st().toggleFolder(folder.id))}
                   </SidebarRow>
-                </ContextMenuTrigger>
-                <ContextMenuContent onCloseAutoFocus={(e) => e.preventDefault()}>
-                  <ContextMenuItem onSelect={() => { const id = st().createFile(folder.id); onOpen(); startRename(id); }}><MenuIcon name="slide" />{t('New deck')}</ContextMenuItem>
-                  <ContextMenuItem onSelect={() => startRename(folder.id)}><MenuIcon name="rename" />{t('Rename')}</ContextMenuItem>
-                  <ContextMenuSeparator />
-                  <ContextMenuItem onSelect={() => void deleteFolder(folder.id, folder.name, inside.length)}><MenuIcon name="delete" />{t('Delete folder')}</ContextMenuItem>
-                </ContextMenuContent>
-              </ContextMenu>
-              {folder.open && inside.map((file) => (
-                <ContextMenu key={file.id}>
-                  <ContextMenuTrigger asChild>
-                    <SidebarRow active={file.id === activeFileId} icon={<FileText size={14} />} meta={file.deck.slides.length} className="pl-3">
-                      {nameOrInput(file.id, file.name, (v) => st().renameFile(file.id, v), () => openDeck(file.id), 'text-[12px] font-semibold')}
-                    </SidebarRow>
-                  </ContextMenuTrigger>
-                  <ContextMenuContent onCloseAutoFocus={(e) => e.preventDefault()}>
-                    <ContextMenuItem onSelect={() => startRename(file.id)}><MenuIcon name="rename" />{t('Rename')}</ContextMenuItem>
-                    <ContextMenuItem onSelect={() => st().duplicateFile(file.id)}><MenuIcon name="duplicate" />{t('Duplicate')}</ContextMenuItem>
-                    {folders.length > 1 && (
-                      <ContextMenuSub>
-                        <ContextMenuSubTrigger><MenuIcon name="move" />{t('Move to')}</ContextMenuSubTrigger>
-                        <ContextMenuSubContent>
-                          {folders.filter((f) => f.id !== folder.id).map((f) => (
-                            <ContextMenuItem key={f.id} onSelect={() => st().moveFile(file.id, f.id)}>{f.name}</ContextMenuItem>
-                          ))}
-                        </ContextMenuSubContent>
-                      </ContextMenuSub>
-                    )}
-                    <ContextMenuSeparator />
-                    <ContextMenuItem onSelect={() => void deleteDeck(file.id, file.name)}><MenuIcon name="delete" />{t('Delete deck')}</ContextMenuItem>
-                  </ContextMenuContent>
-                </ContextMenu>
-              ))}
-            </div>
-          );
-        })}
-      </div>
+                </ActionsContextMenu>
+                {folder.open && inside.length > 0 && (
+                  <div className="ml-[15px] mt-0.5 space-y-0.5 border-l border-[var(--border-subtle)] pl-1.5">
+                    {inside.map(deckRow)}
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </SidebarFold>
+      )}
 
       {/* The dialog is the editor's own, drawn with its tokens. */}
-      {skillsOpen && createPortal(<div className="kata-root"><SkillsDialog onClose={() => setSkillsOpen(false)} /></div>, document.body)}
+      {skillsOpen && createPortal(
+        <ButtonAppearanceProvider appearance="control"><div className="kata-root"><SkillsDialog onClose={() => setSkillsOpen(false)} /></div></ButtonAppearanceProvider>, document.body)}
     </div>
   );
 }

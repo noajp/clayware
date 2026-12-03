@@ -44,9 +44,9 @@ export function Shortcuts() {
   }, [open, setOpen]);
   if (!open) return null;
   return createPortal(
-    <div className="fixed inset-0 z-[94] flex items-center justify-center bg-black/25" onMouseDown={(e) => e.target === e.currentTarget && setOpen(false)}>
-      <div ref={trapRef} tabIndex={-1} role="dialog" aria-modal="true" aria-label={tx("ショートカット", "Shortcuts")} className="anim-in w-[440px] rounded-lg border border-k-line bg-k-panel p-6 shadow-[var(--shadow-pop)]">
-        <div className="mb-4 font-mono text-[10px] tracking-[0.1em] text-k-ink-3">SHORTCUTS</div>
+    <div className="fixed inset-0 z-[94] flex items-center justify-center bg-black/45" onMouseDown={(e) => e.target === e.currentTarget && setOpen(false)}>
+      <div ref={trapRef} tabIndex={-1} role="dialog" aria-modal="true" aria-label={tx("ショートカット", "Shortcuts")} className="anim-in w-[440px] gloss-overlay rounded-[10px] border p-6 bg-k-panel">
+        <div className="mb-4 text-[13px] font-semibold text-k-ink">{tx("ショートカット", "Shortcuts")}</div>
         <dl className="flex flex-col">
           {keys().map(([k, v]) => (
             <div key={k + v} className="flex items-center justify-between border-t border-k-line py-2.5 text-[13px] first:border-0">

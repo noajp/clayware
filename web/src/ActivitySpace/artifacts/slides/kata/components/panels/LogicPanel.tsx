@@ -12,6 +12,8 @@ import { insertSlide, setRole } from "@/ActivitySpace/artifacts/slides/kata/mode
 import { newId } from "@/ActivitySpace/artifacts/slides/kata/model/id";
 import type { LayoutId } from "@/ActivitySpace/artifacts/slides/kata/model/types";
 import { tx, roleLabel } from "@/ActivitySpace/artifacts/slides/kata/i18n";
+import { Button } from '@/ui/button';
+import { Select } from '@/ui/select';
 
 function LayoutGlyph({ id }: { id: LayoutId }) {
   const b = "bg-k-ink/80";
@@ -151,23 +153,16 @@ export function LogicPanel() {
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="px-4 pt-3">
-        <div role="tablist" aria-label={tx("論理構成", "Structure")} className="grid grid-cols-2 rounded-lg bg-k-seg p-0.5">
+        <div role="tablist" aria-label={tx("論理構成", "Structure")} className="flex items-center gap-1">
           {(
             [
               ["deck", tx("全体の構成", "Whole deck")],
               ["page", tx("このページ（{n}）", "This page ({n})", { n: String(view.index + 1).padStart(2, "0") })],
             ] as const
           ).map(([id, label]) => (
-            <button
-              key={id}
-              role="tab"
-              type="button"
-              aria-selected={tab === id}
-              onClick={() => setTab(id)}
-              className={clsx("h-7 rounded-md text-[12px] font-medium transition-colors", tab === id ? "bg-k-panel text-k-ink shadow-sm" : "text-k-ink-3 hover:text-k-ink-2")}
-            >
+            <Button key={id} size="xs" shape="tab" variant={tab === id ? "secondary" : "ghost"} role="tab" aria-selected={tab === id} onClick={() => setTab(id)}>
               {label}
-            </button>
+            </Button>
           ))}
         </div>
       </div>
@@ -193,7 +188,7 @@ function DeckTab() {
   return (
     <div className="scroll-thin flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-4 pb-4 pt-4">
       <section>
-        <h3 className="mb-2 text-[12px] font-semibold">{tx("資料の使い方", "How it will be used")}</h3>
+        <h3 className="mb-2 text-[13px] font-semibold">{tx("資料の使い方", "How it will be used")}</h3>
         <div role="radiogroup" aria-label={tx("資料の使い方", "How it will be used")} className="grid grid-cols-2 gap-2">
           {(
             [
@@ -212,7 +207,7 @@ function DeckTab() {
                 className={clsx("flex flex-col gap-1 rounded-lg p-2.5 text-left", on ? "bg-k-chosen ring-2 ring-k-ink" : "ring-1 ring-k-line hover:ring-k-ink-3")}
               >
                 <span className="text-[12px] font-semibold">{name}</span>
-                <span className="text-[10px] leading-snug text-k-ink-3">{desc}</span>
+                <span className="text-[11px] leading-snug text-k-ink-3">{desc}</span>
               </button>
             );
           })}
@@ -220,7 +215,7 @@ function DeckTab() {
       </section>
 
       <section>
-        <h3 className="mb-2 text-[12px] font-semibold">{tx("語る順番の型", "Storyline")}</h3>
+        <h3 className="mb-2 text-[13px] font-semibold">{tx("語る順番の型", "Storyline")}</h3>
         <div className="grid grid-cols-2 gap-2">
           {STORYLINES.map((s) => {
             const on = deck.storyline === s.id;
@@ -237,7 +232,7 @@ function DeckTab() {
                 className={clsx("flex flex-col gap-2 rounded-lg p-2.5 text-left", on ? "bg-k-chosen ring-2 ring-k-ink" : "ring-1 ring-k-line hover:ring-k-ink-3")}
               >
                 <span className="text-[12px] font-semibold leading-tight">{s.name}</span>
-                <span className="flex flex-wrap items-center gap-1 text-[10px] text-k-ink-2">
+                <span className="flex flex-wrap items-center gap-1 text-[11px] text-k-ink-2">
                   {s.roles.slice(1, -1).map((r, i) => (
                     <span key={r} className="flex items-center gap-1">
                       {i > 0 ? <span className="text-k-ink-3">→</span> : null}
@@ -245,8 +240,8 @@ function DeckTab() {
                     </span>
                   ))}
                 </span>
-                <span className="text-[10px] text-k-ink-3">{s.desc}</span>
-                {s.basis ? <span className="font-mono text-[9px] text-k-ink-3/80">{s.basis}</span> : null}
+                <span className="text-[11px] text-k-ink-3">{s.desc}</span>
+                {s.basis ? <span className="text-[11px] text-k-ink-3/70">{s.basis}</span> : null}
               </button>
             );
           })}
@@ -254,16 +249,12 @@ function DeckTab() {
       </section>
 
       <section>
-        <button
-          type="button"
-          onClick={() => useKata.getState().setTitleRead(true)}
-          className="mb-3 flex h-9 w-full items-center justify-center gap-2 rounded-lg border border-k-line-strong text-[12px] font-medium text-k-ink-2 hover:border-k-ink-3 hover:text-k-ink"
-        >
+        <Button className="mb-3" onClick={() => useKata.getState().setTitleRead(true)}>
           {tx("タイトルだけで通し読みする", "Read through titles only")}
-        </button>
+        </Button>
         <div className="mb-2 flex items-baseline justify-between">
-          <h3 className="text-[12px] font-semibold">{tx("ページの並びと役割", "Page order and roles")}</h3>
-          <span className="text-[10px] text-k-ink-3">{tx("ドラッグ／Alt + ↑↓ で並べ替え", "Drag or Alt + ↑↓ to reorder")}</span>
+          <h3 className="text-[13px] font-semibold">{tx("ページの並びと役割", "Page order and roles")}</h3>
+          <span className="text-[11px] text-k-ink-3">{tx("ドラッグ／Alt + ↑↓ で並べ替え", "Drag or Alt + ↑↓ to reorder")}</span>
         </div>
         <ol className="flex flex-col">
           {deck.slides.map((s, i) => (
@@ -296,13 +287,14 @@ function DeckTab() {
               )}
             >
               <GripVertical size={12} className="cursor-grab text-k-ink-3" aria-hidden="true" />
-              <span className="font-mono text-[10px] text-k-ink-3">{String(i + 1).padStart(2, "0")}</span>
-              <select
+              <span className="font-mono text-[11px] text-k-ink-3">{String(i + 1).padStart(2, "0")}</span>
+              <Select
                 aria-label={tx("{n}枚目の役割", "Role of slide {n}", { n: i + 1 })}
                 title={s.role ? tx("手で決めた役割", "Role set by hand") : tx("語る順番の型から自動で決めた役割", "Role set automatically from the storyline")}
                 value={s.role ?? ""}
                 onChange={(e) => editDeck((d) => setRole(d, s.id, e.target.value || undefined))}
-                className={clsx("h-6 w-full rounded-md border px-1 text-[11px]", s.role ? "border-k-ink bg-k-panel font-semibold" : "border-k-line bg-k-panel-2 text-k-ink-2")}
+                size="sm"
+                className="w-full"
               >
                 <option value="">{s.role ? tx("自動に戻す（{role}）", "Reset to auto ({role})", { role: roleLabel(auto[i]) }) : roleLabel(auto[i])}</option>
                 {options.map((o) => (
@@ -310,7 +302,7 @@ function DeckTab() {
                     {roleLabel(o)}
                   </option>
                 ))}
-              </select>
+              </Select>
               <button
                 type="button"
                 onClick={() => setCurrent(i)}
@@ -327,22 +319,22 @@ function DeckTab() {
               >
                 {s.title || <span className="text-k-ink-3">{tx("（タイトル未入力）", "(Untitled)")}</span>}
               </button>
-              <button type="button" aria-label={tx("{n}枚目を削除", "Delete slide {n}", { n: i + 1 })} onClick={() => deleteSlide(i)} className="flex h-6 w-6 items-center justify-center rounded-md text-k-ink-3 opacity-0 transition-opacity hover:bg-k-panel hover:text-k-danger focus:opacity-100 group-hover:opacity-100">
+              <button type="button" aria-label={tx("{n}枚目を削除", "Delete slide {n}", { n: i + 1 })} onClick={() => deleteSlide(i)} className="flex h-6 w-6 items-center justify-center rounded-md text-k-ink-3 opacity-0 transition-opacity hover:bg-k-hover hover:text-k-ink focus:opacity-100 group-hover:opacity-100">
                 <Trash2 size={12} />
               </button>
             </li>
           ))}
         </ol>
-        <button
-          type="button"
+        <Button
+          variant="ghost"
+          className="mt-2"
           onClick={() => {
             editDeck((d) => insertSlide(d, index, { id: newId("s"), title: "", layout: "statement", content: { statement: { lead: "", figure: "" } } }));
             setCurrent(index + 1);
           }}
-          className="mt-2 flex h-8 w-full items-center justify-center gap-1.5 rounded-lg border border-dashed border-k-line-strong text-[12px] text-k-ink-2 hover:border-k-ink-3 hover:text-k-ink"
         >
-          <Plus size={13} /> {tx("選んでいるページの後ろに1枚足す", "Add a slide after the selected page")}
-        </button>
+          <Plus size={14} />{tx("選んでいるページの後ろに1枚足す", "Add a slide after the selected page")}
+        </Button>
       </section>
     </div>
   );
@@ -359,14 +351,15 @@ function PageTab() {
   return (
     <div className="scroll-thin flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-4 pb-4 pt-4">
       <section className="rounded-lg bg-k-panel-2 p-3 ring-1 ring-k-line">
-        <div className="mb-1 font-mono text-[10px] tracking-[0.08em] text-k-ink-3">{String(index + 1).padStart(2, "0")} — {tx("タイトル（主張）", "Title (claim)")}</div>
+        <div className="mb-1 text-[11px] font-medium text-k-ink-3">{String(index + 1).padStart(2, "0")} — {tx("タイトル（主張）", "Title (claim)")}</div>
         <p className="text-[13px] font-medium leading-relaxed">{slide.title || tx("（タイトル未入力）", "(Untitled)")}</p>
         <label className="mt-3 flex items-center justify-between gap-3 text-[12px]">
           <span className="text-k-ink-2">{tx("このページの役割", "Role of this page")}</span>
-          <select
+          <Select
             value={slide.role ?? ""}
             onChange={(e) => editDeck((d) => setRole(d, slide.id, e.target.value || undefined))}
-            className="h-7 rounded-md border border-k-line-strong bg-k-panel px-2 text-[12px]"
+            size="sm"
+            className="max-w-[160px]"
           >
             <option value="">{slide.role ? tx("自動に戻す（{role}）", "Reset to auto ({role})", { role: roleLabel(auto[index]) }) : tx("自動：{role}", "Auto: {role}", { role: roleLabel(auto[index]) })}</option>
             {options.map((o) => (
@@ -374,13 +367,13 @@ function PageTab() {
                 {roleLabel(o)}
               </option>
             ))}
-          </select>
+          </Select>
         </label>
       </section>
 
       {slide.layout === "chart" ? <ChartEditor slide={slide} /> : null}
       <section>
-        <h3 className="mb-1 text-[12px] font-semibold">{tx("ページの中の論理", "Logic within the page")}</h3>
+        <h3 className="mb-1 text-[13px] font-semibold">{tx("ページの中の論理", "Logic within the page")}</h3>
         <p className="mb-3 text-[11px] leading-relaxed text-k-ink-3">{tx("主張はそのままで、中身の並べ方だけを組み替えます。前の型で書いた中身は残るので、戻せば元通りです。", "Keeps the claim and rearranges only the content. What you wrote in the previous layout is kept, so switching back restores it.")}</p>
         <div className="flex flex-col gap-1.5">
           {LAYOUTS.filter((l) => l.logic || l.id === slide.layout || (special && (l.id === "cover" || l.id === "closing"))).map((l) => {
@@ -397,7 +390,7 @@ function PageTab() {
                 <span className="flex flex-col gap-0.5">
                   <span className="text-[13px] font-semibold">{l.name}</span>
                   <span className="text-[11px] text-k-ink-3">{l.desc}</span>
-                  {l.basis ? <span className="font-mono text-[9px] tracking-[0.02em] text-k-ink-3/80">{l.basis}</span> : null}
+                  {l.basis ? <span className="text-[11px] text-k-ink-3/70">{l.basis}</span> : null}
                 </span>
               </button>
             );

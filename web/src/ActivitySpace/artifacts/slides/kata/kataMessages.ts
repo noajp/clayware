@@ -295,6 +295,7 @@ const KATA_MESSAGES: Record<string, Row> = {
   "Structuring the argument": ["論点と順番を組み立て中", "논점과 순서를 구성하는 중", "Construction de l’argumentaire", "Estructurando el argumento"],
   "Pages": ["ページ一覧", "페이지 목록", "Pages", "Páginas"],
   "Hide pages": ["ページ一覧を閉じる", "페이지 목록 숨기기", "Masquer les pages", "Ocultar páginas"],
+  "Slide {n}": ["{n}枚目", "슬라이드 {n}", "Diapositive {n}", "Diapositiva {n}"],
   "Slide {n}: {title}": ["{n}枚目：{title}", "슬라이드 {n}: {title}", "Diapositive {n} : {title}", "Diapositiva {n}: {title}"],
   "New page (N)": ["ページを足す（N）", "새 페이지(N)", "Nouvelle page (N)", "Nueva página (N)"],
   "Page": ["ページ", "페이지", "Page", "Página"],
