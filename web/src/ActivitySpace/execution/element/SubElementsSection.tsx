@@ -14,6 +14,7 @@ import {
   useAssignableWorkers, useSubElements, type SubElement, type Worker,
 } from '@/hooks/useSupabase';
 import type { Element } from '@/types/database';
+import { MenuIcon } from '@/ui/icons/MenuIcon';
 
 // An Element's Sub-elements — Elements with it as their parent, each with a
 // page of its own (the row opens it). A row reads like an Elements list row:
@@ -86,10 +87,10 @@ function SubElementRow({ sub, workers, onOpen, onChanged }: {
             <ElementProgressMark status={status} size={16} />
           </button>
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="start" className="min-w-[180px]" onClick={stop}>
+        <DropdownMenuContent align="start" onClick={stop}>
           {STATUS_ORDER.map((s) => (
-            <DropdownMenuItem key={s} onSelect={() => { if (s !== status) void save({ status: s }); }} className="gap-2.5 py-1.5 text-[13px]">
-              <ElementProgressMark status={s} size={15} />
+            <DropdownMenuItem key={s} onSelect={() => { if (s !== status) void save({ status: s }); }}>
+              <ElementProgressMark status={s} size={16} />
               <span className="flex-1">{t(STATUS[s].label)}</span>
               {s === status && <MenuCheck />}
             </DropdownMenuItem>
@@ -106,7 +107,7 @@ function SubElementRow({ sub, workers, onOpen, onChanged }: {
         <DatePopover value={sub.due_date ?? null} onChange={(d) => void save({ due_date: d })} align="end">
           <button type="button" aria-label={t('Due date')}
             className={`flex h-6 items-center gap-1 rounded-md px-1.5 text-[12px] tabular-nums transition-colors hover:bg-muted/50 ${
-              sub.due_date ? 'text-muted-foreground' : 'text-transparent group-hover:text-muted-foreground/60'}`}>
+              sub.due_date ? 'text-muted-foreground' : 'text-transparent group-hover:text-muted-foreground/70'}`}>
             <CalendarIcon size={12} />
             {sub.due_date ? formatDateShort(sub.due_date, locale) : null}
           </button>
@@ -117,13 +118,13 @@ function SubElementRow({ sub, workers, onOpen, onChanged }: {
         <DropdownMenuTrigger asChild>
           <button type="button" onClick={stop} aria-label={t('Assignee')}
             className={`flex size-6 shrink-0 items-center justify-center rounded-full transition-colors hover:bg-muted/50 ${
-              assignee ? '' : 'text-transparent group-hover:text-muted-foreground/60'}`}>
-            {assignee ? <WorkerAvatar worker={assignee} size={18} /> : <UserRound size={13} />}
+              assignee ? '' : 'text-transparent group-hover:text-muted-foreground/70'}`}>
+            {assignee ? <WorkerAvatar worker={assignee} size={18} /> : <UserRound size={14} />}
           </button>
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="max-h-[320px] min-w-[200px] overflow-auto" onClick={stop}>
+        <DropdownMenuContent align="end" className="max-h-[320px] overflow-auto" onClick={stop}>
           {workers.map((w) => (
-            <DropdownMenuItem key={w.id} onSelect={() => { if (w.id !== assignee?.id) void assign(w); }} className="gap-2.5 py-1.5 text-[13px]">
+            <DropdownMenuItem key={w.id} onSelect={() => { if (w.id !== assignee?.id) void assign(w); }}>
               <WorkerAvatar worker={w} size={18} />
               <span className="flex-1 truncate">{w.name}</span>
               {w.id === assignee?.id && <MenuCheck />}
@@ -132,7 +133,8 @@ function SubElementRow({ sub, workers, onOpen, onChanged }: {
           {lead && (
             <>
               <DropdownMenuSeparator />
-              <DropdownMenuItem onSelect={() => void assign(null)} className="py-1.5 text-[13px] text-muted-foreground">
+              <DropdownMenuItem onSelect={() => void assign(null)}>
+                <MenuIcon name="unassign" />
                 {t('Unassign')}
               </DropdownMenuItem>
             </>

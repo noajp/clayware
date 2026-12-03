@@ -15,7 +15,7 @@ export function ClayControls({ disabled }: { disabled?: boolean }) {
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <button type="button" disabled={disabled} aria-label={t('Clay settings')}
-          className="flex h-7 items-center gap-1.5 rounded-md px-1.5 text-[12px] text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:opacity-50">
+          className="flex h-7 items-center gap-1.5 rounded-md px-1.5 text-[12px] text-muted-foreground transition-colors hover:bg-[var(--surface-strong)] hover:text-foreground disabled:opacity-50">
           <span className="font-medium text-foreground">Clay</span>
           <span>{t(effort.label)}</span>
           <ChevronDown size={12} />

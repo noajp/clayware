@@ -22,6 +22,7 @@ import {
   DropdownMenuTrigger,
   MenuCheck,
 } from '@/ui/dropdown-menu';
+import { MenuIcon } from '@/ui/icons/MenuIcon';
 
 interface CustomColumnCellProps {
   column: CustomColumnWithValues;
@@ -45,7 +46,7 @@ export const CELL_TRIGGER_BASE =
   // target of its own, so the wrapper's `title` (the reason it is locked)
   // is what the browser shows on hover in every engine. Values read 13px;
   // a list table raises them to 14px through --cell-text.
-  'inline-flex items-center max-w-full [font-size:calc(var(--cell-text,13px)*var(--fs))] font-normal leading-5 text-foreground hover:bg-muted px-2 py-1 rounded-md transition-colors cursor-pointer truncate disabled:cursor-default disabled:pointer-events-none disabled:hover:bg-transparent';
+  'inline-flex items-center max-w-full [font-size:calc(var(--cell-text,13px)*var(--fs))] font-normal leading-5 text-foreground hover:bg-muted/40 px-2 py-1 rounded-md transition-colors cursor-pointer truncate disabled:cursor-default disabled:pointer-events-none disabled:hover:bg-transparent';
 export const CELL_TRIGGER_EMPTY = 'text-muted-foreground';
 export const CELL_POPOVER_RADIUS = 'rounded-lg';
 
@@ -141,7 +142,7 @@ function CustomColumnCellBody({
             : 'border-muted-foreground/30 hover:border-muted-foreground'
         }`}
       >
-        {checked && <Check size={11} strokeWidth={3} />}
+        {checked && <Check size={12} strokeWidth={3} />}
       </button>,
     );
   }
@@ -157,7 +158,7 @@ function CustomColumnCellBody({
             type="button"
             className={`${TRIGGER_BASE} gap-1 ${dateString ? '' : TRIGGER_EMPTY}`}
           >
-            {dateString ? <><CalendarIcon size={11} className="opacity-60" />{formatDate(dateString, locale)}</> : <EmptyCellMark />}
+            {dateString ? <><CalendarIcon size={12} className="opacity-60" />{formatDate(dateString, locale)}</> : <EmptyCellMark />}
           </button>
         </PopoverTrigger>
         <PopoverContent className="w-auto p-0 rounded-lg" align="start">
@@ -189,8 +190,8 @@ function CustomColumnCellBody({
           if (multiple) { e.preventDefault(); onChange(selected.includes(opt.value) ? selected.filter((v) => v !== opt.value) : [...selected, opt.value]); }
           else onChange(opt.value);
         }}><span className="size-2 rounded-full" style={{ backgroundColor: opt.color ?? 'var(--text-secondary)' }} /><span className="flex-1">{optionLabel(opt)}</span>{selected.includes(opt.value) && <MenuCheck />}</DropdownMenuItem>)}
-        {options.every((opt) => opt.archived) && <p className="p-2 text-sm text-muted-foreground">{t('No active options')}</p>}
-        {!!selected.length && <DropdownMenuItem onSelect={() => onChange(multiple ? [] : null)}>{t('Clear')}</DropdownMenuItem>}
+        {options.every((opt) => opt.archived) && <p className="p-2 text-[13px] leading-5 text-muted-foreground">{t('No active options')}</p>}
+        {!!selected.length && <DropdownMenuItem onSelect={() => onChange(multiple ? [] : null)}><MenuIcon name="clear" />{t('Clear')}</DropdownMenuItem>}
       </MenuShell>
     </DropdownMenu>);
   }
@@ -273,7 +274,7 @@ function PersonCell({
                 key={w.id}
                 type="button"
                 onClick={() => onChange(w.id)}
-                className="w-full flex items-center gap-2 px-2 py-1.5 rounded-md hover:bg-muted text-left text-[13px] font-normal"
+                className="w-full flex items-center gap-2 px-2 py-1.5 rounded-md hover:bg-[var(--surface-strong)] text-left text-[13px] font-normal"
               >
                 <WorkerAvatar worker={w} size={20} />
                 <span className="flex-1 truncate">{w.name}</span>
@@ -286,7 +287,7 @@ function PersonCell({
             <button
               type="button"
               onClick={() => onChange(null)}
-              className="w-full px-2 py-1.5 mt-1 rounded-md hover:bg-muted text-left text-[12px] text-muted-foreground"
+              className="w-full px-2 py-1.5 mt-1 rounded-md hover:bg-[var(--surface-strong)] text-left text-[12px] text-muted-foreground"
             >
               {t('Clear')}
             </button>

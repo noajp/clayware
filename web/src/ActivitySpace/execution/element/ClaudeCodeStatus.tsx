@@ -41,9 +41,9 @@ export function ClaudeCodeStatus({ element, scope }: { element: ElementWithDetai
     : claudeCodeBlockMessage(scope, t)
       ?? (!hasClaudeCodeAssignee ? t('No Claude Code Worker is assigned to it.') : t('Claude Code takes only To Do or In Progress Elements.'));
   const row = {
-    waiting: { glyph: <Clock size={15} className="text-muted-foreground" />, line: t('Waiting for Claude Code to pick it up'), word: t('Waiting'), tone: 'text-muted-foreground' },
-    working: { glyph: <Loader2 size={15} className="animate-spin text-[var(--accent-default)]" />, line: t('Claude Code is working on it'), word: t('Working'), tone: 'text-[var(--accent-default)]' },
-    stuck: { glyph: <AlertTriangle size={15} className="text-[var(--status-danger)]" />, line: t('Handed to Claude Code, but it will not be picked up'), word: t('Not picked up'), tone: 'text-[var(--status-danger)]' },
+    waiting: { glyph: <Clock size={16} className="text-muted-foreground" />, line: t('Waiting for Claude Code to pick it up'), word: t('Waiting'), tone: 'text-muted-foreground' },
+    working: { glyph: <Loader2 size={16} className="animate-spin text-[var(--accent-default)]" />, line: t('Claude Code is working on it'), word: t('Working'), tone: 'text-[var(--accent-default)]' },
+    stuck: { glyph: <AlertTriangle size={16} className="text-[var(--status-danger)]" />, line: t('Handed to Claude Code, but it will not be picked up'), word: t('Not picked up'), tone: 'text-[var(--status-danger)]' },
   }[state];
 
   return (

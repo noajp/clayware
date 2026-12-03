@@ -25,7 +25,6 @@ import {
   createObjectMilestone,
   createObjectTab,
   deleteObjectTab,
-  deleteObject,
 } from '@/hooks/useSupabase';
 import type { ObjectTabType } from '@/types/database';
 import type { NavigationState } from '@/types/navigation';
@@ -42,11 +41,8 @@ import { ElementDetailView } from '@/ActivitySpace/execution/element/ElementDeta
 import { QuickAddElementPopup, type NewElementInput, type QuickAddTemplate } from '@/ActivitySpace/execution/element/QuickAddElementPopup';
 import { BulkActionBar } from '@/ActivitySpace/execution/element/BulkActionBar';
 import { pushUndo } from '@/Function/shared/element/bulkUndo';
-import { Button } from '@/ui/button';
 import { useSpaceTypes } from '@/hooks/useSpaceTypes';
 import { useI18n } from '@/Function/i18n/I18nProvider';
-import { Dialog, DialogContent, DialogTitle } from '@/ui/dialog';
-import { Trash2 } from '@/ui/icons';
 import { ObjectMembersPanel } from '@/ActivitySpace/execution/object/ObjectMembersPanel';
 import { ELEMENT_DETAIL_EVENT, clearElementDetail, pendingElementDetail } from '@/Function/shared/element/elementDetailRequest';
 import { ObjectElementsView } from '@/ActivitySpace/execution/object/ObjectElementsView';
@@ -166,25 +162,6 @@ export function ObjectDetailView({ object, onNavigate, onRefresh, tabTypeOverrid
   }, [onElementDetailChange]);
 
   // Breadcrumb right-click delete
-  const [breadcrumbCtx, setBreadcrumbCtx] = useState<{ id: string; name: string; x: number; y: number } | null>(null);
-  const [deleteTarget, setDeleteTarget] = useState<{ id: string; name: string } | null>(null);
-  const [isDeleting, setIsDeleting] = useState(false);
-
-  const handleDeleteObjectConfirm = async () => {
-    if (!deleteTarget) return;
-    setIsDeleting(true);
-    try {
-      await deleteObject(deleteTarget.id);
-      // Navigate to parent or root when the deleted object is current or an ancestor
-      onNavigate({ objectId: null });
-      onRefresh?.();
-    } catch (err) {
-      console.error('Failed to delete object:', err);
-    } finally {
-      setIsDeleting(false);
-      setDeleteTarget(null);
-    }
-  };
 
   // Tabs state
   const { tabs, loading: tabsLoading, refetch: refetchTabs } = useObjectTabs(object.id);
@@ -445,7 +422,6 @@ export function ObjectDetailView({ object, onNavigate, onRefresh, tabTypeOverrid
   // popovers take the key first while they are open.
   useEscapeLayer(selectedRowIds.size > 0, clearSelection);
   // Esc closes the breadcrumb's context menu, and only that.
-  useEscapeLayer(breadcrumbCtx !== null, () => setBreadcrumbCtx(null));
 
   // Single-sheet model: every element on the Object shows up in the list.
   const allElements = object.elements || [];
@@ -678,43 +654,6 @@ export function ObjectDetailView({ object, onNavigate, onRefresh, tabTypeOverrid
         assigneeOptions={assigneeOptions}
         onClear={clearSelection}
       />
-
-      {/* Breadcrumb right-click context menu */}
-      {breadcrumbCtx && (
-        <>
-          <div className="fixed inset-0 z-40" onClick={() => setBreadcrumbCtx(null)} onContextMenu={(e) => { e.preventDefault(); setBreadcrumbCtx(null); }} />
-          <div
-            className="fixed bg-popover border border-border rounded-lg shadow-lg py-1 z-50 min-w-[160px]"
-            style={{ left: breadcrumbCtx.x, top: breadcrumbCtx.y }}
-            onClick={(e) => e.stopPropagation()}
-          >
-            <button
-              type="button"
-              className="w-full flex items-center gap-2 px-3 py-1.5 text-[13px] text-left text-destructive hover:bg-[var(--surface-strong)] cursor-pointer"
-              onClick={() => { setDeleteTarget({ id: breadcrumbCtx.id, name: breadcrumbCtx.name }); setBreadcrumbCtx(null); }}
-            >
-              <Trash2 size={12} />
-              {t('Delete')}
-            </button>
-          </div>
-        </>
-      )}
-
-      {/* Delete confirmation dialog */}
-      <Dialog open={!!deleteTarget} onOpenChange={(open) => { if (!open) setDeleteTarget(null); }}>
-        <DialogContent className="sm:max-w-[340px] p-6" showCloseButton={false}>
-          <div className="text-center">
-            <DialogTitle className="text-[15px] font-semibold mb-1">{t('Delete “{name}”?', { name: deleteTarget?.name ?? '' })}</DialogTitle>
-            <p className="text-[13px] text-muted-foreground mb-5">{t('This action cannot be undone.')}</p>
-            <div className="flex flex-col gap-2">
-              <Button variant="danger" size="md" onClick={handleDeleteObjectConfirm} disabled={isDeleting} className="w-full">
-                {isDeleting ? t('Deleting…') : t('Delete')}
-              </Button>
-              <Button variant="secondary" size="md" onClick={() => setDeleteTarget(null)} disabled={isDeleting} className="w-full">{t('Cancel')}</Button>
-            </div>
-          </div>
-        </DialogContent>
-      </Dialog>
       </div>
     </div>
   );

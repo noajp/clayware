@@ -26,11 +26,11 @@ function ElementRow({ el }: { el: ElementWithDetails }) {
 export function UpcomingWidget({ elements }: { elements: ElementWithDetails[] }) {
   const { t } = useI18n();
   const { upcomingElements } = useDashboardData(elements);
-  if (upcomingElements.length === 0) return <p className="py-1 text-sm text-muted-foreground">{t('Nothing due this week.')}</p>;
+  if (upcomingElements.length === 0) return <p className="py-1 text-[13px] leading-5 text-muted-foreground">{t('Nothing due this week.')}</p>;
   return (
     <div className="max-h-[300px] overflow-y-auto -mx-2">
       {upcomingElements.slice(0, 10).map(el => <ElementRow key={el.id} el={el} />)}
-      {upcomingElements.length > 10 && <p className="px-2 pt-1 text-xs text-muted-foreground">{t('+{n} more', { n: upcomingElements.length - 10 })}</p>}
+      {upcomingElements.length > 10 && <p className="px-2 pt-1 text-[12px] leading-4 text-muted-foreground">{t('+{n} more', { n: upcomingElements.length - 10 })}</p>}
     </div>
   );
 }

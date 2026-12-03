@@ -7,6 +7,7 @@ import { TextComposer } from '@/ui/text-composer';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/ui/dropdown-menu';
 import { useI18n } from '@/Function/i18n/I18nProvider';
 import type { AgentStartOutcome, Worker } from '@/hooks/useSupabase';
+import { Checkbox } from '@/ui/checkbox';
 
 // Handing an Element to the in-app agent (Claude): an optional note and,
 // when the Space has more than one AI Worker, which one. The AI Worker
@@ -87,7 +88,7 @@ export function DelegateToAiForm({
         hint={aiWorkers.length > 1 ? (
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button variant="ghost" size="xs">{t('Agent')}: {chosen?.name ?? '—'}<ChevronDown size={11} /></Button>
+              <Button variant="ghost" size="xs">{t('Agent')}: {chosen?.name ?? '—'}<ChevronDown size={12} /></Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="start">
               {aiWorkers.map((w) => (
@@ -98,7 +99,7 @@ export function DelegateToAiForm({
         ) : chosen ? <span>{t('Agent')}: {chosen.name}</span> : null}
         action={
           <Button variant="primary" size="sm" disabled={starting || busy} onClick={() => void run()}>
-            {starting && <Loader2 size={13} className="animate-spin" />}{t('Run')}
+            {starting && <Loader2 size={14} className="animate-spin" />}{t('Run')}
           </Button>
         }
       />
@@ -106,12 +107,10 @@ export function DelegateToAiForm({
           with its consequence in plain words — nothing is written until
           the whole plan is approved. */}
       <label className="mt-2 flex items-start gap-2 text-[12px] text-muted-foreground">
-        <input
-          type="checkbox"
+        <Checkbox
           checked={planMode}
           disabled={starting || busy}
-          onChange={(e) => setPlanMode(e.target.checked)}
-          className="mt-0.5 accent-primary"
+          onChange={(e) => setPlanMode(e.target.checked)} className="mt-0.5"
         />
         <span>
           {t('Plan first')}

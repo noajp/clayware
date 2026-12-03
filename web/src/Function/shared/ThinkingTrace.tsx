@@ -77,7 +77,7 @@ export function ThinkingTrace({ working, steps = [], className }: {
               const open = openStep === step.key;
               return (
                 <div key={step.key} className="min-w-0">
-                  <ListItem inline className="animate-slide-up text-[12.5px]"
+                  <ListItem inline className="animate-slide-up text-[13px]"
                     leading={<StepMark status={step.status} />}
                     title={step.primary} description={step.secondary}
                     expanded={step.detail != null ? open : undefined}
@@ -97,8 +97,8 @@ function StepMark({ status }: { status: ThinkingStep['status'] }) {
   if (status === 'running') {
     return <span aria-hidden="true" className="size-3 shrink-0 animate-spin rounded-full border-[1.5px] border-[var(--border-default)] border-t-muted-foreground" />;
   }
-  if (status === 'error') return <AlertCircle size={13} aria-hidden="true" className="shrink-0 text-[var(--status-danger)]" />;
-  return <Check size={13} strokeWidth={2.5} aria-hidden="true" className="shrink-0 text-muted-foreground/70" />;
+  if (status === 'error') return <AlertCircle size={14} aria-hidden="true" className="shrink-0 text-[var(--status-danger)]" />;
+  return <Check size={14} strokeWidth={2.5} aria-hidden="true" className="shrink-0 text-muted-foreground/70" />;
 }
 
 /** Whole seconds a stretch of work took, once it is over. Null while it runs,

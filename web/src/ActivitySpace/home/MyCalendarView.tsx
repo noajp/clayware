@@ -87,8 +87,8 @@ function CalendarSurface({ onNavigate, onViewChange, initialScope = 'mine' }: My
           </>
         }
       />
-      {error && <div role="alert" className="px-4 py-2 text-sm text-destructive">{t('Could not load the calendar.')} <Button size="xs" variant="ghost" onClick={() => { void fetchMine(); }}>{t('Retry')}</Button></div>}
-      {loading && <div role="status" className="px-4 py-2 text-sm text-muted-foreground">{t('Loading schedules…')}</div>}
+      {error && <div role="alert" className="px-4 py-2 text-[13px] leading-5 text-destructive">{t('Could not load the calendar.')} <Button size="xs" variant="ghost" onClick={() => { void fetchMine(); }}>{t('Retry')}</Button></div>}
+      {loading && <div role="status" className="px-4 py-2 text-[13px] leading-5 text-muted-foreground">{t('Loading schedules…')}</div>}
       <div className="flex-1 min-h-0 overflow-hidden" aria-busy={loading}>
         <CalendarView objects={selection.mine ? [] : scoped.objects} onObjectClick={object => {
           onNavigate?.({ objectId: object.id });

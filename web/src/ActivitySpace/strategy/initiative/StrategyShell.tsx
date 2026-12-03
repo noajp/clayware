@@ -9,16 +9,16 @@ import { appDialog } from '@/Function/shared/appDialogStore';
 import { useVisions } from '@/hooks/visionData';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ChevronDown, FileText, MessageCircle, Plus, Search, X } from '@/ui/icons';
+import { BarChart3, ChevronDown, ClipboardList, Columns3, Search, X } from '@/ui/icons';
 import { NotePicker } from '@/ActivitySpace/artifacts/notebook/NotePicker';
 import { LinkedNoteEmbed } from '@/ActivitySpace/artifacts/notebook/LinkedNoteEmbed';
 import { EmbedHostContext } from '@/Function/notebook/editor/embedBlocks';
 import { useStrategyEmbeds } from './StrategyEmbeds';
 import { UnplacedFrameLines } from './StrategyFrameLine';
-import { PageActionRow, PAGE_MORE_ITEM } from '@/Function/shared/PageActionRow';
+import { PageActionRow } from '@/Function/shared/PageActionRow';
 import { requestNewDeck } from '@/ActivitySpace/artifacts/slides/newDeckRequest';
 import { openInApp } from '@/Function/shared/appNavigation';
-import { NavSlidesIcon, NavStrategyIcon } from '@/Frame/sidebar/NavIcons';
+import { NavStrategyIcon } from '@/Frame/sidebar/NavIcons';
 import { DetailPage, PageHead, PageSection, PAGE_FRAME } from '@/Function/shared/PageHead';
 import { ItemIconButton, useItemLook } from '@/Function/shared/itemIcon/IconPicker';
 import { ItemIcon } from '@/Function/shared/itemIcon/ItemIcon';
@@ -94,6 +94,7 @@ import { useSpaceTypes } from '@/hooks/useSpaceTypes';
 import { useI18n } from '@/Function/i18n/I18nProvider';
 import { useActiveSpaceId } from '@/Function/space/activeSpaceStore';
 import { descendantObjects, siblingOrder } from './initiativeTree';
+import { MenuIcon } from '@/ui/icons/MenuIcon';
 
 /** The Overview's board: a band under the name, the document column, and
  *  the island beside it. */
@@ -102,10 +103,10 @@ const BOARD_ZONES: Zone[] = ['band', 'main', 'rail'];
 /** A Portfolio's views: what it is, and how its work — its own and its
  *  descendants' — is going. */
 type StrategyTab = 'overview' | 'chain' | 'evaluation';
-const STRATEGY_TABS: readonly { id: StrategyTab; label: string }[] = [
-  { id: 'overview', label: 'Overview' },
-  { id: 'chain', label: 'Board' },
-  { id: 'evaluation', label: 'Evaluation' },
+const STRATEGY_TABS: readonly { id: StrategyTab; label: string; icon: React.ComponentType<{ size?: number }> }[] = [
+  { id: 'overview', label: 'Overview', icon: ClipboardList },
+  { id: 'chain', label: 'Board', icon: Columns3 },
+  { id: 'evaluation', label: 'Evaluation', icon: BarChart3 },
 ];
 
 /** Each Portfolio remembers its own open tab, like an Object does — a
@@ -729,7 +730,7 @@ function StrategyDetailView({
         actions={
           <>
             {(deleteError || saveError) && (
-              <span role="alert" className="truncate text-[11.5px] font-medium text-[var(--status-danger)]">
+              <span role="alert" className="truncate text-[12px] font-medium text-[var(--status-danger)]">
                 {deleteError ?? t('{error} — change reverted', { error: saveError ?? '' })}
               </span>
             )}
@@ -765,7 +766,7 @@ function StrategyDetailView({
               <div className="mb-6">
                 <PageSection title={t('Talk it through')} action={
                   <Button variant="ghost" size="icon-xs" aria-label={t('Close')} className="text-muted-foreground" onClick={() => setTalking(false)}>
-                    <X size={13} />
+                    <X size={14} />
                   </Button>
                 }>
                   <StrategyConversation strategyId={strategy.id} spaceId={strategy.activity_space_id ?? null} strategyDefinitionId={strategy.definition_id ?? null}
@@ -810,21 +811,25 @@ function StrategyDetailView({
           <PageActionRow reactions={reactions} userId={userId} onReact={(e) => void reactWith(e)}
             filesOf={{ kind: 'strategy', id: strategy.id }}
             moreItems={<>
-              <DropdownMenuItem onSelect={() => setTalking(true)} className={PAGE_MORE_ITEM}>
-                <MessageCircle size={15} />{t('Talk it through')}
+              <DropdownMenuItem onSelect={() => setTalking(true)}>
+                <MenuIcon name="talk" />
+                {t('Talk it through')}
               </DropdownMenuItem>
               {canEdit && (
-                <DropdownMenuItem onSelect={() => setTimeout(() => setChildPickerOpen(true), 0)} className={PAGE_MORE_ITEM}>
-                  <NavStrategyIcon size={15} />{t('Add existing Portfolio')}
+                <DropdownMenuItem onSelect={() => setTimeout(() => setChildPickerOpen(true), 0)}>
+                  <MenuIcon name="addExisting" />
+                  {t('Add existing Portfolio')}
                 </DropdownMenuItem>
               )}
               {canEdit && !strategy.note_id && (
-                <DropdownMenuItem onSelect={() => setTimeout(() => setNotePickerOpen(true), 0)} className={PAGE_MORE_ITEM}>
-                  <FileText size={15} className="text-muted-foreground" />{t('Document')}
+                <DropdownMenuItem onSelect={() => setTimeout(() => setNotePickerOpen(true), 0)}>
+                  <MenuIcon name="document" />
+                  {t('Document')}
                 </DropdownMenuItem>
               )}
-              <DropdownMenuItem onSelect={() => { requestNewDeck(strategy.name); openInApp('slides'); }} className={PAGE_MORE_ITEM}>
-                <NavSlidesIcon size={15} />{t('Slide')}
+              <DropdownMenuItem onSelect={() => { requestNewDeck(strategy.name); openInApp('slides'); }}>
+                <MenuIcon name="slide" />
+                {t('Slide')}
               </DropdownMenuItem>
             </>}
             moreAnchor={<NotePicker open={notePickerOpen} onClose={() => setNotePickerOpen(false)}
@@ -840,7 +845,7 @@ function StrategyDetailView({
             <div ref={talkRef}>
             <PageSection title={t('Talk it through')} action={
               <Button variant="ghost" size="icon-xs" aria-label={t('Close')} className="text-muted-foreground" onClick={() => setTalking(false)}>
-                <X size={13} />
+                <X size={14} />
               </Button>
             }>
               <StrategyConversation strategyId={strategy.id} spaceId={strategy.activity_space_id ?? null} strategyDefinitionId={strategy.definition_id ?? null}
@@ -862,11 +867,13 @@ function StrategyDetailView({
                 columns={[{ key: 'progress', label: t('Progress') }, { key: 'owner', label: t('Owner') }]}
                 addLabel={t('Add Portfolio')}
                 addMenu={canEdit ? <>
-                  <DropdownMenuItem onSelect={() => setTimeout(() => void newChildPortfolio(), 0)} className={PAGE_MORE_ITEM}>
-                    <Plus size={15} />{t('New Portfolio')}
+                  <DropdownMenuItem onSelect={() => setTimeout(() => void newChildPortfolio(), 0)}>
+                    <MenuIcon name="add" />
+                    {t('New Portfolio')}
                   </DropdownMenuItem>
-                  <DropdownMenuItem onSelect={() => setTimeout(() => setChildPickerOpen(true), 0)} className={PAGE_MORE_ITEM}>
-                    <Search size={15} />{t('Add existing Portfolio')}
+                  <DropdownMenuItem onSelect={() => setTimeout(() => setChildPickerOpen(true), 0)}>
+                    <MenuIcon name="addExisting" />
+                    {t('Add existing Portfolio')}
                   </DropdownMenuItem>
                 </> : undefined}
                 addAnchor={childPickerOpen ? <>
@@ -888,7 +895,7 @@ function StrategyDetailView({
                       {childCandidates.map((c) => (
                         <button type="button" key={c.id} disabled={linkingChildId === c.id} onClick={() => linkChild(c.id)}
                           className="flex w-full items-center gap-2 rounded-md px-3 py-1.5 text-left text-[12px] hover:bg-muted/40 disabled:opacity-50">
-                          <NavStrategyIcon size={11} />
+                          <NavStrategyIcon size={12} />
                           <span className="flex-1 truncate text-foreground">{c.name}</span>
                         </button>
                       ))}
@@ -913,11 +920,13 @@ function StrategyDetailView({
                 columns={[{ key: 'type', label: t('Type') }, { key: 'due', label: t('Due date') }, { key: 'lead', label: t('Lead') }, { key: 'progress', label: t('Progress') }]}
                 addLabel={t('Add Object')}
                 addMenu={canEdit ? <>
-                  <DropdownMenuItem onSelect={() => setPickerMode('search')} className={PAGE_MORE_ITEM}>
-                    <ObjectIcon size={15} />{t('Add Object')}
+                  <DropdownMenuItem onSelect={() => setPickerMode('search')}>
+                    <MenuIcon name="addExisting" />
+                    {t('Add Object')}
                   </DropdownMenuItem>
-                  <DropdownMenuItem onSelect={() => setPickerMode('create')} className={PAGE_MORE_ITEM}>
-                    <Plus size={15} />{t('Create Object')}
+                  <DropdownMenuItem onSelect={() => setPickerMode('create')}>
+                    <MenuIcon name="add" />
+                    {t('Create Object')}
                   </DropdownMenuItem>
                 </> : undefined}
                 addAnchor={pickerMode !== 'closed' ? <div className="mb-2">
@@ -1017,7 +1026,7 @@ function StrategyDetailView({
                         </div>}
                         {shows('progress') && <div className="w-24 shrink-0 flex items-center gap-1.5">
                           <ProgressBelt value={progress} className="flex-1" />
-                          <span className="text-[10px] text-muted-foreground w-7 text-right tabular-nums shrink-0">{progress}%</span>
+                          <span className="text-[11px] text-muted-foreground w-7 text-right tabular-nums shrink-0">{progress}%</span>
                         </div>}
                       </div>
                     );

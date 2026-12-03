@@ -127,7 +127,7 @@ export function SustainmentConsole({ sustainmentId, startAdding = false, onStart
               return (
                 <button key={p.id} type="button" disabled={making || !sustainment} aria-current={on ? 'page' : undefined}
                   onClick={() => { setMode({ kind: 'view' }); setPart(p.id); }}
-                  className={`flex h-10 shrink-0 items-center justify-between gap-3 rounded-[var(--radius-sm)] md:h-8 px-2 text-left text-[13px] outline-none transition-colors focus-visible:bg-[var(--surface-strong)] disabled:cursor-default disabled:opacity-50 ${on
+                  className={`flex h-10 shrink-0 items-center justify-between gap-3 rounded-md md:h-8 px-2 text-left text-[13px] outline-none transition-colors focus-visible:bg-[var(--surface-strong)] disabled:cursor-default disabled:opacity-50 ${on
                     ? 'bg-[var(--surface-strong)] font-medium text-foreground' : 'text-muted-foreground enabled:hover:bg-[var(--surface-strong)] enabled:hover:text-foreground'}`}>
                   <span>{p.label}</span>
                   {!making && sustainment && <span className="tabular-nums text-[12px] text-muted-foreground">{count(p.id)}</span>}
@@ -165,11 +165,11 @@ function SustainmentBar({ sustainments, current, making, defs, onPick, onNew, on
       <div role="group" aria-label={t('Sustainments')} className="flex gap-1.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {sustainments.map((s) => (
           <button key={s.id} type="button" className={pill(current?.id === s.id)} aria-pressed={current?.id === s.id} onClick={() => onPick(s.id)}>
-            <ItemIcon icon={s.icon} size={13} fallback={<Box size={13} />} />{s.name}
+            <ItemIcon icon={s.icon} size={14} fallback={<Box size={14} />} />{s.name}
           </button>
         ))}
         <button type="button" className={pill(making)} aria-pressed={making} onClick={onNew}>
-          <Plus size={13} />{t('New Sustainment')}
+          <Plus size={14} />{t('New Sustainment')}
         </button>
       </div>
       {current && (
@@ -208,7 +208,7 @@ function FunctionsPart({ defs, onOpen, onAdd }: { defs: FnDef[]; onOpen: (fn: Su
   return (
     <section aria-label={t('Functions')} className="max-w-4xl">
       <PartHead title={t('Functions')} hint={t('Each function is one job: invoicing, expenses. It is made as a draft and published once it is checked.')}
-        action={<Button type="button" variant="secondary" size="sm" onClick={onAdd}><Plus size={13} />{t('Add a function')}</Button>} />
+        action={<Button type="button" variant="secondary" size="sm" onClick={onAdd}><Plus size={14} />{t('Add a function')}</Button>} />
       {defs.length === 0 ? (
         <p className="text-[13px] text-muted-foreground">{t('No functions yet. Start one from a business template or blank.')}</p>
       ) : (
@@ -279,7 +279,7 @@ function DefinitionsPart({ part, defs, onOpen, onEditIntake }: {
           // A new intake goes into a draft when there is one.
           <Button type="button" variant="secondary" size="sm"
             onClick={() => onEditIntake((defs.find((d) => d.fn.status === 'draft') ?? defs[0]).fn.id, null)}>
-            <Plus size={13} />{t('Add an intake')}
+            <Plus size={14} />{t('Add an intake')}
           </Button>
         ) : undefined} />
       {rows.length === 0 ? (

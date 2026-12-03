@@ -201,7 +201,7 @@ export function RecordPanel({ view, rows, def, busy, onConfirm, onCancel }: {
       <div className="flex items-start gap-2">
         <span className="mt-0.5 shrink-0"><StageMark stage={view.stage} /></span>
         <div className="min-w-0 flex-1">
-          <h2 className="truncate text-[14px] font-semibold text-foreground">{(def.types.includes(type) && recordName(def, view, words)) || type.label || type.key || t('Record')}</h2>
+          <h2 className="truncate text-[13px] font-semibold text-foreground">{(def.types.includes(type) && recordName(def, view, words)) || type.label || type.key || t('Record')}</h2>
           <p className="break-words text-[12px] text-muted-foreground">{t(STAGE_WORD[view.stage])} · {originLine(view, def.intakes, t)}</p>
         </div>
       </div>
@@ -225,7 +225,7 @@ export function RecordPanel({ view, rows, def, busy, onConfirm, onCancel }: {
         <p className="mt-2 text-muted-foreground">{t('Read from “{file}”', { file: view.evidence.file.name })}</p>
       )}
       {(view.evidence?.unsure ?? []).length > 0 && (
-        <div className="mt-2 rounded-[var(--radius-sm)] border border-[var(--border-default)] px-2.5 py-2">
+        <div className="mt-2 rounded-md border border-[var(--border-default)] px-2.5 py-2">
           <p className="font-medium text-foreground">{t('Check these against the file')}</p>
           <ul className="mt-1 list-disc pl-4 text-muted-foreground">
             {view.evidence!.unsure!.map((u) => {

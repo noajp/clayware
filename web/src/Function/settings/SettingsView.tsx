@@ -128,7 +128,7 @@ function AreaShell({
             the way back to the sidebar sits above the page's name. */}
         <div className="mb-3 empty:hidden"><SidebarReveal /></div>
         <div className="flex items-center gap-2.5">
-          <span className="flex size-8 shrink-0 items-center justify-center rounded-[8px] border border-[var(--border-subtle)] bg-[var(--surface-muted)]/80 text-foreground/85">
+          <span className="flex size-8 shrink-0 items-center justify-center rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-muted)]/80 text-foreground/85">
             <Icon size={16} />
           </span>
           <h1 className="text-[22px] font-semibold tracking-tight text-foreground">{title}</h1>
@@ -256,7 +256,7 @@ function PreferencesPanel() {
                 >
                   <span
                     aria-hidden="true"
-                    className="relative flex h-9 w-full items-end justify-end overflow-hidden rounded-[4px] border border-[var(--border-subtle)] p-1"
+                    className="relative flex h-9 w-full items-end justify-end overflow-hidden rounded-sm border border-[var(--border-subtle)] p-1"
                     style={
                       opt.split
                         ? { background: `linear-gradient(135deg, ${opt.split[0]} 50%, ${opt.split[1]} 50%)` }

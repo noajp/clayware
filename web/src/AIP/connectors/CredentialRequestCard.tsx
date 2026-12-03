@@ -52,7 +52,7 @@ export function CredentialRequestCard({ spaceId, requestId, label, onContinue }:
   if (!request) {
     return (
       <div className="flex items-center gap-3 rounded-lg border border-border/60 px-3 py-2.5">
-        <KeyRound size={15} className="shrink-0 text-muted-foreground" />
+        <KeyRound size={16} className="shrink-0 text-muted-foreground" />
         <p className="flex-1 text-[13px] text-muted-foreground">{t('A credential is needed for {name}', { name: subject })}</p>
       </div>
     );
@@ -62,7 +62,7 @@ export function CredentialRequestCard({ spaceId, requestId, label, onContinue }:
   if (stateLabel) {
     return (
       <div className="flex items-center gap-3 rounded-lg border border-border/60 px-3 py-2.5">
-        <KeyRound size={15} className="shrink-0 text-muted-foreground" />
+        <KeyRound size={16} className="shrink-0 text-muted-foreground" />
         <p className="flex-1 text-[13px] text-muted-foreground">
           {t('{name}: {state}', { name: subject, state: t(stateLabel) })}
         </p>
@@ -77,7 +77,7 @@ export function CredentialRequestCard({ spaceId, requestId, label, onContinue }:
 
   return (
     <div className="flex flex-wrap items-center gap-3 rounded-lg border border-border/60 px-3 py-2.5">
-      <KeyRound size={15} className="shrink-0 text-muted-foreground" />
+      <KeyRound size={16} className="shrink-0 text-muted-foreground" />
       <div className="min-w-0 flex-1">
         <p className="text-[13px] text-foreground">{t('A credential is needed for {name}', { name: subject })}</p>
         {waitingFor && (

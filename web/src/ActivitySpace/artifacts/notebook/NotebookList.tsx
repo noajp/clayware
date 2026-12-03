@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useMemo, useState } from 'react';
-import { MoreHorizontal, Pencil, Plus, Trash2 } from '@/ui/icons';
+import { MoreHorizontal, Plus } from '@/ui/icons';
 import { Button, ButtonAppearanceProvider } from '@/ui/button';
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuSeparator, ContextMenuTrigger } from '@/ui/context-menu';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/ui/dropdown-menu';
@@ -16,6 +16,7 @@ import { notebookRows } from '@/Function/notebook/noteNodes';
 import { useNotes } from '@/hooks/useNotesDb';
 import { useCurrentUserId } from '@/providers/authContext';
 import type { NoteNode } from '@/types/notes';
+import { MenuIcon } from '@/ui/icons/MenuIcon';
 
 // A list of notebooks: each with how many sections and pages it holds and
 // when it last changed. A notebook opens into its sections and their pages.
@@ -78,7 +79,7 @@ export function NotebookList({ onOpenBook }: {
               return (
                 <ContextMenu key={book.id}>
                   <ContextMenuTrigger asChild disabled={!own}>
-                    <tr className="group/nb cursor-pointer transition-colors hover:bg-foreground/[0.04]" onClick={() => { if (renaming !== book.id) onOpenBook(book.id); }}>
+                    <tr className="group/nb cursor-pointer transition-colors hover:bg-muted/40" onClick={() => { if (renaming !== book.id) onOpenBook(book.id); }}>
                       <td className="px-[30px] py-2.5">
                         <span className="flex min-w-0 items-center gap-3">
                           {/* The notebook's own icon; a click on it changes it (and does not open the notebook). */}
@@ -113,20 +114,20 @@ export function NotebookList({ onOpenBook }: {
                                 </Button>
                               </DropdownMenuTrigger>
                             </ButtonAppearanceProvider>
-                            <DropdownMenuContent align="end" className="min-w-[180px]" onCloseAutoFocus={(e) => e.preventDefault()}>
-                              <DropdownMenuItem onSelect={() => window.setTimeout(() => setRenaming(book.id), 0)}><Pencil /> {t('Rename')}</DropdownMenuItem>
+                            <DropdownMenuContent align="end" onCloseAutoFocus={(e) => e.preventDefault()}>
+                              <DropdownMenuItem onSelect={() => window.setTimeout(() => setRenaming(book.id), 0)}><MenuIcon name="rename" />{t('Rename')}</DropdownMenuItem>
                               <DropdownMenuSeparator />
-                              <DropdownMenuItem variant="destructive" onSelect={() => void removeBook(book, sections, pages)}><Trash2 /> {t('Delete notebook')}</DropdownMenuItem>
+                              <DropdownMenuItem onSelect={() => void removeBook(book, sections, pages)}><MenuIcon name="delete" />{t('Delete notebook')}</DropdownMenuItem>
                             </DropdownMenuContent>
                           </DropdownMenu>
                         )}
                       </td>
                     </tr>
                   </ContextMenuTrigger>
-                  <ContextMenuContent className="min-w-[180px]" onCloseAutoFocus={(e) => e.preventDefault()}>
-                    <ContextMenuItem onSelect={() => window.setTimeout(() => setRenaming(book.id), 0)}><Pencil /> {t('Rename')}</ContextMenuItem>
+                  <ContextMenuContent onCloseAutoFocus={(e) => e.preventDefault()}>
+                    <ContextMenuItem onSelect={() => window.setTimeout(() => setRenaming(book.id), 0)}><MenuIcon name="rename" />{t('Rename')}</ContextMenuItem>
                     <ContextMenuSeparator />
-                    <ContextMenuItem variant="destructive" onSelect={() => void removeBook(book, sections, pages)}><Trash2 /> {t('Delete notebook')}</ContextMenuItem>
+                    <ContextMenuItem onSelect={() => void removeBook(book, sections, pages)}><MenuIcon name="delete" />{t('Delete notebook')}</ContextMenuItem>
                   </ContextMenuContent>
                 </ContextMenu>
               );

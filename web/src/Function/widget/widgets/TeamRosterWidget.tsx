@@ -54,7 +54,7 @@ export function TeamRosterWidget({ elements }: Props) {
   }, [elements]);
 
   if (members.length === 0) {
-    return <p className="py-1 text-sm text-muted-foreground">{t('No one is assigned yet.')}</p>;
+    return <p className="py-1 text-[13px] leading-5 text-muted-foreground">{t('No one is assigned yet.')}</p>;
   }
 
   // Flat rows: the Worker's own avatar, name and role, then done / total as

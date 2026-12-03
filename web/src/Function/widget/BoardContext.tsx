@@ -12,7 +12,7 @@ import {
   type DragEndEvent,
 } from '@dnd-kit/core';
 import { Button } from '@/ui/button';
-import { Blocks, ChartPie, Sparkles } from '@/ui/icons';
+import { Blocks, ChartPie } from '@/ui/icons';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/ui/dropdown-menu';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/ui/tooltip';
 import { CANVAS_STARTS, type CanvasStartKind } from './generated/canvasStarts';
@@ -22,6 +22,7 @@ import { BoardPresence } from './BoardPresence';
 import { useWidgetActionSlot } from './WidgetActionSlot';
 import type { Board } from './useBoard';
 import { ZONES, type WidgetHost, type Zone } from './types';
+import { MenuIcon } from '@/ui/icons/MenuIcon';
 
 /** The widget a canvas is: an app AI writes, run in isolation. */
 const CANVAS_TYPE = 'generated-app';
@@ -47,13 +48,14 @@ function CanvasStartMenu({ kind, disabled, onPick }: { kind: CanvasStartKind; di
         </TooltipTrigger>
         <TooltipContent>{t(label)}</TooltipContent>
       </Tooltip>
-      <DropdownMenuContent align="end" className="min-w-44">
+      <DropdownMenuContent align="end">
         {CANVAS_STARTS.filter((s) => s.kind === kind).map((s) => (
-          <DropdownMenuItem key={s.id} onSelect={() => onPick(s.id)} className="py-1.5 text-[13px]">{t(s.label)}</DropdownMenuItem>
+          <DropdownMenuItem key={s.id} onSelect={() => onPick(s.id)}>{t(s.label)}</DropdownMenuItem>
         ))}
         <DropdownMenuSeparator />
-        <DropdownMenuItem onSelect={() => onPick(null)} className="gap-2 py-1.5 text-[13px]">
-          <Sparkles size={14} />{t('Ask Clay…')}
+        <DropdownMenuItem onSelect={() => onPick(null)}>
+          <MenuIcon name="clay" />
+          {t('Ask Clay…')}
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
@@ -216,7 +218,7 @@ export function WidgetSurface({
           and goes would shove everything under it (the rail's islands
           jumped as the board arrived). Only a failure is shown. */}
       {board.error ? (
-        <div role="alert" className="flex items-center gap-2 px-3 py-2 text-xs text-muted-foreground">
+        <div role="alert" className="flex items-center gap-2 px-3 py-2 text-[12px] leading-4 text-muted-foreground">
           {board.error}
           <Button variant="ghost" size="sm" onClick={board.retry}>{t('Reload')}</Button>
         </div>

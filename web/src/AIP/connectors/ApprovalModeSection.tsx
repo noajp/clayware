@@ -86,7 +86,7 @@ export function ApprovalModeSection({ spaceId, isOwner }: { spaceId: string; isO
             onClick={() => setHistoryOpen((v) => !v)}
             className="flex items-center gap-1.5 text-[13px] font-medium text-foreground"
           >
-            {historyOpen ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
+            {historyOpen ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
             {t('Approval mode history')}
           </button>
           {historyOpen && (

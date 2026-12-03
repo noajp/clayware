@@ -17,7 +17,7 @@ export function CredentialChatHint({ requestIds }: { requestIds: readonly string
   const pending = useAnyCredentialRequestPending(requestIds);
   if (!pending) return null;
   return (
-    <p className="flex items-center gap-1.5 px-1 pb-1.5 text-[11.5px] text-muted-foreground">
+    <p className="flex items-center gap-1.5 px-1 pb-1.5 text-[12px] text-muted-foreground">
       <KeyRound size={12} className="shrink-0" />
       {t('Enter passwords through the card — not in this chat.')}
     </p>

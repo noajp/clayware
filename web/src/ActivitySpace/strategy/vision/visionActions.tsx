@@ -1,6 +1,5 @@
 'use client';
 
-import { Pencil, Trash2 } from '@/ui/icons';
 import { useI18n } from '@/Function/i18n/I18nProvider';
 import type { ActionItem } from '@/Function/shared/ActionMenus';
 import { appDialog } from '@/Function/shared/appDialogStore';
@@ -14,14 +13,14 @@ export function useVisionActions(vision: { id: string; name: string } | null, ro
   const { t } = useI18n();
   if (!vision || (role !== 'owner' && role !== 'admin')) return [];
   const items: ActionItem[] = [{
-    key: 'rename', label: t('Rename'), icon: <Pencil size={14} />,
+    key: 'rename', label: t('Rename'), icon: 'rename',
     onSelect: async () => {
       const name = (await appDialog.prompt(t('Vision name'), vision.name))?.trim();
       if (name && name !== vision.name) updateVision(vision.id, { name }).catch((e) => void appDialog.alert(formatError(e)));
     },
   }];
   if (role === 'owner') items.push({
-    key: 'delete', label: t('Delete'), icon: <Trash2 size={14} />, destructive: true, separatorBefore: true,
+    key: 'delete', label: t('Delete'), icon: 'delete', separatorBefore: true,
     onSelect: async () => {
       if (!await appDialog.confirm(t('Delete “{name}”? This can’t be undone.', { name: vision.name }))) return;
       deleteVision(vision.id)

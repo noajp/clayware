@@ -73,7 +73,7 @@ export function ScreenActions({ app, type, onNew }: { app: FunctionApp; type: Ty
     input.current.click();
   };
   // On a phone the header keeps its icons and gives the width to the path.
-  const label = <><Upload size={13} /><span className="max-md:sr-only">{busy ? t('Reading…') : t('Import')}</span></>;
+  const label = <><Upload size={14} /><span className="max-md:sr-only">{busy ? t('Reading…') : t('Import')}</span></>;
   return (
     <>
       <input ref={input} type="file" className="hidden" aria-label={t('File to read')} onChange={(e) => void take(e.target.files?.[0])} />
@@ -156,10 +156,10 @@ export function ScreenPage({ app, screen, state, onState, onOpen, creating, onCr
       ) : (
         <span className="flex flex-col items-start gap-3">
           <span>
-            <span className="block text-[14px] font-medium text-foreground">{t('No records yet.')}</span>
+            <span className="block text-[13px] font-medium text-foreground">{t('No records yet.')}</span>
             <span className="block">{app.def.intakes.some((i) => i.type === type.key) ? t('Add the first one, or take them in from a file.') : t('Add the first one to start.')}</span>
           </span>
-          <Button type="button" variant="secondary" size="sm" onClick={() => onCreating(true)}><Plus size={13} />{t('New {type}', { type: type.label || type.key })}</Button>
+          <Button type="button" variant="secondary" size="sm" onClick={() => onCreating(true)}><Plus size={14} />{t('New {type}', { type: type.label || type.key })}</Button>
         </span>
       );
 
@@ -203,7 +203,7 @@ export function ScreenPage({ app, screen, state, onState, onOpen, creating, onCr
         <div className="ml-auto flex items-center gap-1 max-md:ml-0 max-md:w-full">
           <label className="relative w-[200px] max-md:min-w-0 max-md:flex-1">
             <span className="sr-only">{t('Search {screen}', { screen: screen.label })}</span>
-            <Search size={13} className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground" />
+            <Search size={14} className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground" />
             <Input value={state.query} onChange={(e) => set({ query: e.target.value })} placeholder={t('Search')} className="h-7 pl-8 text-[12px]" />
           </label>
           <FilterButton app={app} type={type} records={total} filters={state.filters} onChange={(filters) => set({ filters })} />
@@ -236,9 +236,9 @@ export function ScreenPage({ app, screen, state, onState, onOpen, creating, onCr
         <div role="toolbar" aria-label={t('Selected records')} className="flex shrink-0 items-center gap-2 border-t border-[var(--border-default)] px-[30px] py-2 max-md:px-4">
           <span className="text-[13px] tabular-nums text-foreground">{t('{count} selected', { count: String(picked.length) })}</span>
           {confirmable.length > 0 && (
-            <Button type="button" variant="primary" size="sm" disabled={busy} onClick={() => void confirmAll()}><Check size={13} />{t('Confirm {count}', { count: String(confirmable.length) })}</Button>
+            <Button type="button" variant="primary" size="sm" disabled={busy} onClick={() => void confirmAll()}><Check size={14} />{t('Confirm {count}', { count: String(confirmable.length) })}</Button>
           )}
-          <Button type="button" variant="secondary" size="sm" onClick={() => save(picked)}><Download size={13} />{t('Download')}</Button>
+          <Button type="button" variant="secondary" size="sm" onClick={() => save(picked)}><Download size={14} />{t('Download')}</Button>
           <Button type="button" variant="ghost" size="sm" onClick={() => setSelected(new Set())}>{t('Clear')}</Button>
         </div>
       )}
@@ -271,7 +271,7 @@ function FilterButton({ app, type, records, filters, onChange }: {
   return (
     <Popover>
       <PopoverTrigger asChild>
-        <Button type="button" variant={filters.length ? 'secondary' : 'ghost'} size="sm"><ListFilter size={13} />{t('Filter')}</Button>
+        <Button type="button" variant={filters.length ? 'secondary' : 'ghost'} size="sm"><ListFilter size={14} />{t('Filter')}</Button>
       </PopoverTrigger>
       <PopoverContent align="end" className="max-h-[420px] w-[260px] overflow-y-auto p-2">
         {fields.map((f) => {

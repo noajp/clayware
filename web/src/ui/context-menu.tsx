@@ -2,9 +2,10 @@
 
 import * as React from "react"
 import * as ContextMenuPrimitive from "@radix-ui/react-context-menu"
-import { CheckIcon, CircleIcon, PlayIcon } from '@/ui/icons'
+import { CheckIcon, CircleIcon, ChevronRightIcon } from '@/ui/icons'
 
 import { anchoredOverlayMotion, cn } from "@/lib/utils"
+import { MENU_DEFAULT_WIDTH, MENU_ITEM, MENU_SECTION_LABEL, MENU_SEPARATOR, MENU_SURFACE } from "@/ui/menu-styles"
 
 function ContextMenu({
   ...props
@@ -66,14 +67,13 @@ function ContextMenuSubTrigger({
       data-slot="context-menu-sub-trigger"
       data-inset={inset}
       className={cn(
-        "focus:bg-[var(--surface-strong)] focus:text-foreground data-[state=open]:bg-[var(--surface-strong)] data-[state=open]:text-foreground [&_svg:not([class*='text-'])]:text-muted-foreground flex cursor-default items-center gap-2 rounded-[5px] px-2 py-1.5 text-[13px] outline-hidden select-none data-[inset]:pl-8 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-3.5",
+        cn(MENU_ITEM, "data-[inset]:pl-8"),
         className
       )}
       {...props}
     >
       {children}
-      {/* A small filled ▶ says "opens a submenu", quieter than a chevron. */}
-      <PlayIcon className="ml-auto !size-2 fill-current" strokeWidth={0} />
+      <ChevronRightIcon className="ml-auto size-3.5" />
     </ContextMenuPrimitive.SubTrigger>
   )
 }
@@ -90,7 +90,8 @@ function ContextMenuSubContent({
         sideOffset={sideOffset}
         className={cn(
           anchoredOverlayMotion,
-          "gloss-overlay text-popover-foreground z-50 max-h-(--radix-context-menu-content-available-height) min-w-[8rem] origin-(--radix-context-menu-content-transform-origin) overflow-x-hidden overflow-y-auto rounded-lg border p-1",
+          MENU_SURFACE, MENU_DEFAULT_WIDTH,
+          "max-h-(--radix-context-menu-content-available-height) origin-(--radix-context-menu-content-transform-origin)",
           className
         )}
         {...props}
@@ -109,7 +110,8 @@ function ContextMenuContent({
         data-slot="context-menu-content"
         className={cn(
           anchoredOverlayMotion,
-          "gloss-overlay text-popover-foreground z-50 max-h-(--radix-context-menu-content-available-height) min-w-[8rem] origin-(--radix-context-menu-content-transform-origin) overflow-x-hidden overflow-y-auto rounded-lg border p-1",
+          MENU_SURFACE, MENU_DEFAULT_WIDTH,
+          "max-h-(--radix-context-menu-content-available-height) origin-(--radix-context-menu-content-transform-origin)",
           className
         )}
         {...props}
@@ -121,19 +123,17 @@ function ContextMenuContent({
 function ContextMenuItem({
   className,
   inset,
-  variant = "default",
   ...props
 }: React.ComponentProps<typeof ContextMenuPrimitive.Item> & {
   inset?: boolean
-  variant?: "default" | "destructive"
 }) {
   return (
     <ContextMenuPrimitive.Item
       data-slot="context-menu-item"
       data-inset={inset}
-      data-variant={variant}
       className={cn(
-        "focus:bg-[var(--surface-strong)] focus:text-foreground data-[variant=destructive]:text-destructive data-[variant=destructive]:focus:bg-destructive/10 dark:data-[variant=destructive]:focus:bg-destructive/20 data-[variant=destructive]:focus:text-destructive data-[variant=destructive]:*:[svg]:!text-destructive [&_svg:not([class*='text-'])]:text-muted-foreground relative flex cursor-default items-center gap-2 rounded-[5px] px-2 py-1.5 text-[13px] outline-hidden select-none data-[disabled]:pointer-events-none data-[disabled]:opacity-50 data-[inset]:pl-8 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-3.5",
+        MENU_ITEM,
+        "data-[inset]:pl-8",
         className
       )}
       {...props}
@@ -151,7 +151,7 @@ function ContextMenuCheckboxItem({
     <ContextMenuPrimitive.CheckboxItem
       data-slot="context-menu-checkbox-item"
       className={cn(
-        "focus:bg-[var(--surface-strong)] focus:text-foreground relative flex cursor-default items-center gap-2 rounded-[5px] py-1.5 pr-2 pl-8 text-[13px] outline-hidden select-none data-[disabled]:pointer-events-none data-[disabled]:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-3.5",
+        cn(MENU_ITEM, "pl-8"),
         className
       )}
       checked={checked}
@@ -176,7 +176,7 @@ function ContextMenuRadioItem({
     <ContextMenuPrimitive.RadioItem
       data-slot="context-menu-radio-item"
       className={cn(
-        "focus:bg-[var(--surface-strong)] focus:text-foreground relative flex cursor-default items-center gap-2 rounded-[5px] py-1.5 pr-2 pl-8 text-[13px] outline-hidden select-none data-[disabled]:pointer-events-none data-[disabled]:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-3.5",
+        cn(MENU_ITEM, "pl-8"),
         className
       )}
       {...props}
@@ -203,7 +203,7 @@ function ContextMenuLabel({
       data-slot="context-menu-label"
       data-inset={inset}
       className={cn(
-        "text-foreground px-2 py-1.5 text-sm font-medium data-[inset]:pl-8",
+        MENU_SECTION_LABEL, "data-[inset]:pl-8",
         className
       )}
       {...props}
@@ -218,7 +218,7 @@ function ContextMenuSeparator({
   return (
     <ContextMenuPrimitive.Separator
       data-slot="context-menu-separator"
-      className={cn("bg-border -mx-1 my-1 h-px", className)}
+      className={cn(MENU_SEPARATOR, className)}
       {...props}
     />
   )
@@ -232,7 +232,7 @@ function ContextMenuShortcut({
     <span
       data-slot="context-menu-shortcut"
       className={cn(
-        "text-muted-foreground ml-auto text-xs tracking-widest",
+        "text-muted-foreground ml-auto text-[12px] leading-4 tracking-widest",
         className
       )}
       {...props}

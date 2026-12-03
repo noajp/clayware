@@ -72,7 +72,7 @@ export function ObjectFieldDialog({ column, onClose, onSave, onDelete, onDuplica
                 <InlineTextarea aria-label={t('Field description')} rows={2} value={draft.options.description ?? ''} onChange={(e) => patchOptions({ description: e.target.value })} placeholder={t('Explain what this field tracks')} />
               </InlineField>
               <FieldTypePicker value={draft.type} locked={!!column} onChange={(type) => setDraft({ ...draft, type })} />
-              {column && <p className="text-xs text-muted-foreground">{t('The type is fixed to preserve existing values.')}</p>}
+              {column && <p className="text-[12px] leading-4 text-muted-foreground">{t('The type is fixed to preserve existing values.')}</p>}
               {CHOICE_TYPES.includes(draft.type) && <div className="space-y-2">
                 <p className="text-[12px] font-medium text-[var(--text-tertiary)]">{t('Options')}</p>
                 {choices.map((choice, index) => <div key={choice.value} className="flex items-center gap-1.5">
@@ -85,7 +85,7 @@ export function ObjectFieldDialog({ column, onClose, onSave, onDelete, onDuplica
                   <Button type="button" variant="ghost" size="xs" onClick={() => updateChoice(index, { archived: !choice.archived })}>{choice.archived ? t('Restore') : t('Retire')}</Button>
                 </div>)}
                 <Button type="button" variant="secondary" size="sm" onClick={() => patchOptions({ options: [...choices, { value: crypto.randomUUID(), label: '', color: FIELD_COLORS[0] }] })}><Plus size={14} />{t('Add option')}</Button>
-                <p className="text-[11.5px] text-muted-foreground">{t('Retired options remain on existing Elements but cannot be newly selected.')}</p>
+                <p className="text-[12px] text-muted-foreground">{t('Retired options remain on existing Elements but cannot be newly selected.')}</p>
               </div>}
               {['number', 'budget'].includes(draft.type) && <div className="space-y-3">
                 <InlineField label={t('Format')}>
@@ -100,7 +100,7 @@ export function ObjectFieldDialog({ column, onClose, onSave, onDelete, onDuplica
               </div>}
             </>}
           </fieldset>
-          {error && <p role="alert" className="text-[12.5px] text-destructive pb-3">{error}</p>}
+          {error && <p role="alert" className="text-[13px] text-destructive pb-3">{error}</p>}
           <DialogFooter>
             {column && !deleting && <div className="flex flex-1 gap-1"><Button type="button" variant="ghost" size="icon-sm" aria-label={t('Delete field')} disabled={busy} onClick={() => setDeleting(true)}><Trash2 size={14} /></Button><Button type="button" variant="ghost" size="sm" disabled={busy} onClick={() => { if (onDuplicate) void run(onDuplicate); }}>{t('Duplicate')}</Button></div>}
             <Button type="button" variant="secondary" size="sm" disabled={busy} onClick={() => deleting ? setDeleting(false) : onClose()}>{t('Cancel')}</Button>
@@ -123,7 +123,7 @@ function FieldTypePicker({ value, locked, onChange }: {
   const { t } = useI18n();
   const kinds = COLUMN_TYPES.filter((type) => locked ? type.type === value : SUPPORTED.includes(type.type) || type.type === value);
   return (
-    <div className="space-y-2 text-sm">
+    <div className="space-y-2 text-[13px] leading-5">
       <p id="field-type-label">{t('Field type')}</p>
       <div role="radiogroup" aria-labelledby="field-type-label" className="grid grid-cols-2 gap-1.5 sm:grid-cols-3">
         {kinds.map((type) => {
@@ -132,11 +132,11 @@ function FieldTypePicker({ value, locked, onChange }: {
             <button key={type.type} type="button" role="radio" aria-checked={chosen} disabled={locked}
               onClick={() => onChange(type.type)}
               className={`relative flex h-10 min-w-0 items-center gap-2 rounded-md border px-2.5 text-left text-[13px] transition-colors disabled:cursor-default ${
-                chosen ? 'border-foreground/40 bg-muted text-foreground font-medium' : 'border-border text-foreground hover:bg-muted/60'
+                chosen ? 'border-foreground/40 bg-muted text-foreground font-medium' : 'border-border text-foreground hover:bg-muted/40'
               }`}>
               <span className={`flex shrink-0 ${chosen ? 'text-foreground' : 'text-muted-foreground'}`}>{type.icon}</span>
               <span className="min-w-0 flex-1 truncate">{t(type.label)}</span>
-              {chosen && !locked && <Check size={13} className="shrink-0" />}
+              {chosen && !locked && <Check size={14} className="shrink-0" />}
             </button>
           );
         })}

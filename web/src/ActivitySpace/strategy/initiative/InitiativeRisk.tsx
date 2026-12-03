@@ -226,7 +226,7 @@ function Findings({
           onClick={() => onOpenObject?.(risk.object.id)}
           className="flex items-center gap-2 px-2 py-1 min-h-8 rounded-md text-left transition-colors hover:bg-muted/40 focus-visible:bg-muted/40 disabled:pointer-events-none"
         >
-          <ObjectIcon size={13} className="text-muted-foreground shrink-0" />
+          <ObjectIcon size={14} className="text-muted-foreground shrink-0" />
           <span className="text-[13px] font-medium text-foreground truncate min-w-0">
             {risk.object.name}
           </span>

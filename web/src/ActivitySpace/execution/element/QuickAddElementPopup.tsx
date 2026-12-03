@@ -32,6 +32,7 @@ import {
   DropdownMenuLabel,
   MenuCheck,
 } from '@/ui/dropdown-menu';
+import { MenuIcon } from '@/ui/icons/MenuIcon';
 
 // Sentinel used in the Object pill for the "My Elements (personal)" entry.
 // Callers receive `personal: true` in the submit payload and translate that
@@ -402,7 +403,7 @@ export function QuickAddElementPopup({
           <div className="flex-1" />
           <button
             onClick={onClose}
-            className="p-1 rounded-md text-muted-foreground hover:text-foreground hover:bg-muted/40 transition-colors"
+            className="p-1 rounded-md text-muted-foreground hover:text-foreground hover:bg-[var(--surface-strong)] transition-colors"
             aria-label={t('Close')}
           >
             <X size={14} />
@@ -448,15 +449,15 @@ export function QuickAddElementPopup({
             <DropdownMenu {...menuProps('template')}>
               <DropdownMenuTrigger asChild>
                 <button type="button" className={pillClass(!!templateId)}>
-                  <LayoutTemplate size={11} />
+                  <LayoutTemplate size={12} />
                   <span>{templates.find((t) => t.id === templateId)?.name ?? t('Template')}</span>
                   <ChevronDown size={10} className="opacity-60" />
                 </button>
               </DropdownMenuTrigger>
-              <DropdownMenuContent align="start" className="rounded-lg min-w-[180px]">
-                <DropdownMenuLabel className="text-[10px] text-muted-foreground/70">{t('Template')}</DropdownMenuLabel>
+              <DropdownMenuContent align="start">
+                <DropdownMenuLabel>{t('Template')}</DropdownMenuLabel>
                 {templates.map((t) => (
-                  <DropdownMenuItem key={t.id} onSelect={() => applyTemplate(t)} className="gap-2 text-[12px]">
+                  <DropdownMenuItem key={t.id} onSelect={() => applyTemplate(t)}>
                     <span className="flex-1 truncate">{t.name}</span>
                     {templateId === t.id && <MenuCheck />}
                   </DropdownMenuItem>
@@ -477,11 +478,11 @@ export function QuickAddElementPopup({
                   <ChevronDown size={10} className="opacity-60" />
                 </button>
               </DropdownMenuTrigger>
-              <DropdownMenuContent align="start" className="rounded-lg min-w-[180px]">
-                <DropdownMenuLabel className="text-[10px] text-muted-foreground/70">{t('Type')}</DropdownMenuLabel>
+              <DropdownMenuContent align="start">
+                <DropdownMenuLabel>{t('Type')}</DropdownMenuLabel>
                 {types.map((t) => (
-                  <DropdownMenuItem key={t} onSelect={() => setType(t)} className="gap-2 text-[12px]">
-                    <TypeMark type={t} icons={typeIcons} size={13} />
+                  <DropdownMenuItem key={t} onSelect={() => setType(t)}>
+                    <TypeMark type={t} icons={typeIcons} size={14} />
                     <span className="flex-1 truncate">{t}</span>
                     {type === t && <MenuCheck />}
                   </DropdownMenuItem>
@@ -489,7 +490,7 @@ export function QuickAddElementPopup({
                 {type && (
                   <>
                     <DropdownMenuSeparator />
-                    <DropdownMenuItem onSelect={() => setType(null)} className="text-[12px] text-muted-foreground">{t('Clear')}</DropdownMenuItem>
+                    <DropdownMenuItem onSelect={() => setType(null)}><MenuIcon name="clear" />{t('Clear')}</DropdownMenuItem>
                   </>
                 )}
               </DropdownMenuContent>
@@ -501,16 +502,16 @@ export function QuickAddElementPopup({
           <DropdownMenu {...menuProps('status')}>
             <DropdownMenuTrigger asChild>
               <button type="button" className={pillClass(!!statusOpt)}>
-                <ElementProgressMark status={status} size={13} />
+                <ElementProgressMark status={status} size={14} />
                 <span>{statusOpt ? t(statusOpt.label) : t('Status')}</span>
                 <ChevronDown size={10} className="opacity-60" />
               </button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="start" className="rounded-lg min-w-[180px]">
-              <DropdownMenuLabel className="text-[10px] text-muted-foreground/70">{t('Status')}</DropdownMenuLabel>
+            <DropdownMenuContent align="start">
+              <DropdownMenuLabel>{t('Status')}</DropdownMenuLabel>
               {STATUS_OPTIONS.map((s) => (
-                <DropdownMenuItem key={s.value} onSelect={() => setStatus(s.value)} className="gap-2 text-[12px]">
-                  <ElementProgressMark status={s.value} size={13} />
+                <DropdownMenuItem key={s.value} onSelect={() => setStatus(s.value)}>
+                  <ElementProgressMark status={s.value} size={14} />
                   <span className="flex-1">{t(s.label)}</span>
                   {status === s.value && <MenuCheck />}
                 </DropdownMenuItem>
@@ -518,7 +519,7 @@ export function QuickAddElementPopup({
               {status && (
                 <>
                   <DropdownMenuSeparator />
-                  <DropdownMenuItem onSelect={() => setStatus(null)} className="text-[12px] text-muted-foreground">{t('Clear')}</DropdownMenuItem>
+                  <DropdownMenuItem onSelect={() => setStatus(null)}><MenuIcon name="clear" />{t('Clear')}</DropdownMenuItem>
                 </>
               )}
             </DropdownMenuContent>
@@ -559,15 +560,14 @@ export function QuickAddElementPopup({
                   <ChevronDown size={10} className="opacity-60" />
                 </button>
               </DropdownMenuTrigger>
-              <DropdownMenuContent align="start" className="rounded-lg min-w-[220px] max-h-[260px] overflow-y-auto">
-                <DropdownMenuLabel className="text-[10px] text-muted-foreground/70">{t('Assignee')}</DropdownMenuLabel>
+              <DropdownMenuContent align="start" className="max-h-[260px] overflow-y-auto">
+                <DropdownMenuLabel>{t('Assignee')}</DropdownMenuLabel>
                 {workers.map((w) => {
                   const on = assigneeIds.has(w.id);
                   return (
                     <DropdownMenuItem
                       key={w.id}
                       onSelect={(e) => { e.preventDefault(); toggleSet(setAssigneeIds, w.id); }}
-                      className="gap-2 text-[12px]"
                     >
                       <WorkerAvatar worker={w} size={16} />
                       <span className="flex-1 truncate">{w.name}</span>
@@ -579,7 +579,7 @@ export function QuickAddElementPopup({
                 {assigneeCount > 0 && (
                   <>
                     <DropdownMenuSeparator />
-                    <DropdownMenuItem onSelect={() => setAssigneeIds(new Set())} className="text-[12px] text-muted-foreground">{t('Clear')}</DropdownMenuItem>
+                    <DropdownMenuItem onSelect={() => setAssigneeIds(new Set())}><MenuIcon name="clear" />{t('Clear')}</DropdownMenuItem>
                   </>
                 )}
               </DropdownMenuContent>
@@ -599,12 +599,11 @@ export function QuickAddElementPopup({
                   <ChevronDown size={10} className="opacity-60" />
                 </button>
               </DropdownMenuTrigger>
-              <DropdownMenuContent align="start" className="rounded-lg min-w-[240px] max-h-[260px] overflow-y-auto">
-                <DropdownMenuLabel className="text-[10px] text-muted-foreground/70">{t('Save to')}</DropdownMenuLabel>
+              <DropdownMenuContent align="start" className="w-72 max-h-[260px] overflow-y-auto">
+                <DropdownMenuLabel>{t('Save to')}</DropdownMenuLabel>
                 {canSaveToPersonal && (
                   <>
-                    <DropdownMenuItem onSelect={() => setObjectId(PERSONAL_SCOPE_ID)} className="gap-2 text-[12px]">
-                      <NavMyTasksIcon size={12} />
+                    <DropdownMenuItem onSelect={() => setObjectId(PERSONAL_SCOPE_ID)}>
                       <span className="flex-1 truncate">{t('My Elements (personal)')}</span>
                       {isPersonalChoice && <MenuCheck />}
                     </DropdownMenuItem>
@@ -612,8 +611,7 @@ export function QuickAddElementPopup({
                   </>
                 )}
                 {objects.map((o) => (
-                  <DropdownMenuItem key={o.id} onSelect={() => setObjectId(o.id)} className="gap-2 text-[12px]">
-                    <BoxIcon size={12} className="text-muted-foreground" />
+                  <DropdownMenuItem key={o.id} onSelect={() => setObjectId(o.id)}>
                     <span className="flex-1 truncate">{o.name}</span>
                     {objectId === o.id && <MenuCheck />}
                   </DropdownMenuItem>
@@ -632,17 +630,16 @@ export function QuickAddElementPopup({
                   <ChevronDown size={10} className="opacity-60" />
                 </button>
               </DropdownMenuTrigger>
-              <DropdownMenuContent align="start" className="rounded-lg min-w-[220px] max-h-[260px] overflow-y-auto">
-                <DropdownMenuLabel className="text-[10px] text-muted-foreground/70">{t('Labels')}</DropdownMenuLabel>
+              <DropdownMenuContent align="start" className="max-h-[260px] overflow-y-auto">
+                <DropdownMenuLabel>{t('Labels')}</DropdownMenuLabel>
                 {availableLabels.map((l) => {
                   const on = labels.has(l);
                   return (
                     <DropdownMenuItem
                       key={l}
                       onSelect={(e) => { e.preventDefault(); toggleSet(setLabels, l); }}
-                      className="gap-2 text-[12px]"
                     >
-                      <TagIcon size={12} className="shrink-0" style={{ color: labelColor(l) }} />
+                      <TagIcon size={14} className="shrink-0" style={{ color: labelColor(l) }} />
                       <span className="flex-1 truncate">{l}</span>
                       {on && <MenuCheck />}
                     </DropdownMenuItem>
@@ -651,7 +648,7 @@ export function QuickAddElementPopup({
                 {labelCount > 0 && (
                   <>
                     <DropdownMenuSeparator />
-                    <DropdownMenuItem onSelect={() => setLabels(new Set())} className="text-[12px] text-muted-foreground">{t('Clear')}</DropdownMenuItem>
+                    <DropdownMenuItem onSelect={() => setLabels(new Set())}><MenuIcon name="clear" />{t('Clear')}</DropdownMenuItem>
                   </>
                 )}
               </DropdownMenuContent>

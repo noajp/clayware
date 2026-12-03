@@ -4,8 +4,7 @@ import { useMemo } from 'react';
 import { ActionsButton } from '@/Function/shared/ActionMenus';
 import { useVisionActions } from './visionActions';
 import { DropdownMenuItem } from '@/ui/dropdown-menu';
-import { PageActionRow, PAGE_MORE_ITEM } from '@/Function/shared/PageActionRow';
-import { NavSlidesIcon } from '@/Frame/sidebar/NavIcons';
+import { PageActionRow } from '@/Function/shared/PageActionRow';
 import { requestNewDeck } from '@/ActivitySpace/artifacts/slides/newDeckRequest';
 import { openInApp } from '@/Function/shared/appNavigation';
 import { toggleReaction, useVisionReactions } from '@/hooks/commentData';
@@ -27,6 +26,7 @@ import { EmptyState } from '@/Function/shared/EmptyState';
 import { useStrategiesInSpace } from '@/hooks/strategyData';
 import { siblingOrder } from '../initiative/initiativeTree';
 import { updateVision, useMyVisionRoles, useVisions } from '@/hooks/visionData';
+import { MenuIcon } from '@/ui/icons/MenuIcon';
 
 /** A Vision's own page: its name and what it
  *  aims for, then the Portfolios it holds (the top ones; each opens its own
@@ -94,8 +94,9 @@ export function VisionView({ visionId, onOpenPortfolio, onAddPortfolio }: {
         } actions={
           <PageActionRow reactions={reactions} userId={userId} onReact={(e) => void reactWith(e)} filesOf={null}
             moreItems={
-              <DropdownMenuItem onSelect={() => { requestNewDeck(vision.name); openInApp('slides'); }} className={PAGE_MORE_ITEM}>
-                <NavSlidesIcon size={15} />{t('Slide')}
+              <DropdownMenuItem onSelect={() => { requestNewDeck(vision.name); openInApp('slides'); }}>
+                <MenuIcon name="slide" />
+                {t('Slide')}
               </DropdownMenuItem>
             } />
         }>

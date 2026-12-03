@@ -107,7 +107,7 @@ function DependencyEditor({ elementId, spaceId, onOpenElement, onChanged, openSi
           {(['incoming', 'outgoing'] as const).map((direction) => {
             const matching = edges.filter((edge) => direction === 'incoming' ? edge.to_element === elementId : edge.from_element === elementId);
             const choose = () => { setRelation(direction); setSearch(''); setOpen(true); };
-            return <div key={direction} className="flex min-h-8 items-start gap-2 rounded-md px-2 py-1.5 transition-colors hover:bg-muted/50">
+            return <div key={direction} className="flex min-h-8 items-start gap-2 rounded-md px-2 py-1.5 transition-colors hover:bg-muted/40">
               <span className="w-24 shrink-0 text-[12px] leading-5 text-muted-foreground">{direction === 'incoming' ? t('Waits for') : t('Unblocks')}</span>
               <div className="min-w-0 flex-1">
                 {matching.map((edge) => {
@@ -120,14 +120,14 @@ function DependencyEditor({ elementId, spaceId, onOpenElement, onChanged, openSi
                     </button>
                     {!pending && <button type="button" aria-label={t('Remove dependency with {name}', { name: target?.title ?? '' })}
                       onClick={() => { void save(edge.from_element, edge.to_element, true); }}
-                      className="flex size-5 shrink-0 items-center justify-center rounded text-muted-foreground opacity-0 hover:text-foreground focus-visible:opacity-100 group-hover/dep:opacity-100">
+                      className="flex size-5 shrink-0 items-center justify-center rounded-md text-muted-foreground opacity-0 hover:text-foreground focus-visible:opacity-100 group-hover/dep:opacity-100">
                       <X className="size-3" />
                     </button>}
                   </div>;
                 })}
                 <button type="button" onClick={choose} disabled={pending}
                   className={`flex items-center gap-1 leading-5 text-muted-foreground hover:text-foreground ${matching.length ? 'text-[12px]' : 'text-[13px]'}`}>
-                  {matching.length > 0 && <Plus size={11} strokeWidth={2.5} />}{t('Add')}
+                  {matching.length > 0 && <Plus size={12} strokeWidth={2.5} />}{t('Add')}
                 </button>
               </div>
             </div>;

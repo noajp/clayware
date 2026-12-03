@@ -68,7 +68,7 @@ export function ArchivedObjectBanner({
   const when = object.archived_at ? new Date(object.archived_at).toLocaleDateString(locale) : null;
   return (
     <div className="flex items-center gap-3 border-b border-border/60 bg-muted/30 px-4 py-2 text-[12px] text-muted-foreground">
-      <Archive size={13} className="shrink-0" />
+      <Archive size={14} className="shrink-0" />
       <span className="min-w-0 flex-1 truncate">
         {when
           ? t('This Object was archived on {date}. It is hidden from lists and pickers.', { date: when })

@@ -3,7 +3,6 @@
 import { appDialog } from '@/Function/shared/appDialogStore';
 
 import { useState } from 'react';
-import { Archive, ArchiveRestore, History, Pencil } from '@/ui/icons';
 import {
   createObject,
   deleteObject,
@@ -17,6 +16,7 @@ import { useI18n } from '@/Function/i18n/I18nProvider';
 import { isArchivedObject } from '@/Function/shared/objectArchive';
 import { archiveObject, restoreObject } from '@/hooks/useObjectArchive';
 import { useManagesObject } from './ArchivedObjects';
+import { MenuIcon } from '@/ui/icons/MenuIcon';
 
 /**
  * "⋯" menu for an Object, wired next to the Object name in the hierarchy
@@ -94,17 +94,18 @@ export function ObjectActionsMenu({
         onDuplicate={duplicate}
         onDelete={del}
       >
-        <DropdownMenuItem onClick={() => setRenameOpen(true)} className="gap-2 py-1.5 text-[13px]">
-          <Pencil size={14} className="text-muted-foreground" /> {t('Rename ID prefix')}
+        <DropdownMenuItem onClick={() => setRenameOpen(true)}>
+          <MenuIcon name="prefix" />
+          {t('Rename ID prefix')}
         </DropdownMenuItem>
-        <DropdownMenuItem onClick={() => setDeletedOpen(true)} className="gap-2 py-1.5 text-[13px]">
-          <History size={14} className="text-muted-foreground" /> {t('Deleted Elements')}
+        <DropdownMenuItem onClick={() => setDeletedOpen(true)}>
+          <MenuIcon name="history" />
+          {t('Deleted Elements')}
         </DropdownMenuItem>
         {managesObject(object) && (
-          <DropdownMenuItem onClick={() => { void toggleArchive(); }} className="gap-2 py-1.5 text-[13px]">
-            {archived
-              ? <><ArchiveRestore size={14} className="text-muted-foreground" /> {t('Restore')}</>
-              : <><Archive size={14} className="text-muted-foreground" /> {t('Archive')}</>}
+          <DropdownMenuItem onClick={() => { void toggleArchive(); }}>
+            <MenuIcon name={archived ? 'restore' : 'archive'} />
+            {t(archived ? 'Restore' : 'Archive')}
           </DropdownMenuItem>
         )}
         {extra}

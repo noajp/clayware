@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { Smile } from '@/ui/icons';
 import { useI18n } from '@/Function/i18n/I18nProvider';
 import { useEscapeLayer } from '@/Function/shared/keyboard';
+import { MENU_SURFACE } from '@/ui/menu-styles';
 
 const QUICK_EMOJI = ['👍', '🎉', '❤️', '👀', '🚀', '✅'];
 
@@ -18,16 +19,16 @@ export function ReactionPicker({ onToggle }: { onToggle: (emoji: string) => void
   return (
       <div className="relative">
         <button type="button" onClick={() => setOpen((o) => !o)}
-          className="inline-flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+          className="inline-flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-[var(--surface-strong)] hover:text-foreground"
           title={t('Add reaction')} aria-label={t('Add reaction')}>
-          <Smile size={15} />
+          <Smile size={16} />
         </button>
         {open && (
           <>
             <div className="fixed inset-0 z-40" onClick={() => setOpen(false)} />
-            <div className="absolute left-0 top-full z-50 mt-1 flex gap-0.5 rounded-md border border-border bg-popover p-1 shadow-lg">
+            <div className={`${MENU_SURFACE} absolute left-0 top-full mt-1 flex gap-0.5`}>
               {QUICK_EMOJI.map((e) => (
-                <button key={e} type="button" onClick={() => pick(e)} className="h-7 w-7 rounded-[5px] text-base hover:bg-[var(--surface-strong)]">{e}</button>
+                <button key={e} type="button" onClick={() => pick(e)} className="h-7 w-7 rounded-md text-[15px] leading-6 hover:bg-[var(--surface-strong)]">{e}</button>
               ))}
             </div>
           </>
@@ -51,7 +52,7 @@ export function ReactionChips({ reactions, userId, onToggle }: {
       {[...counts.entries()].map(([emoji, n]) => (
         <button key={emoji} type="button" onClick={() => onToggle(emoji)}
           className={`inline-flex h-7 items-center gap-1 rounded-full px-1.5 text-[11px] transition-colors ${
-            mine.has(emoji) ? 'bg-primary/15 text-foreground' : 'text-foreground/80 hover:bg-muted'}`}>
+            mine.has(emoji) ? 'bg-primary/15 text-foreground' : 'text-foreground/80 hover:bg-muted/40'}`}>
           <span>{emoji}</span>
           <span className="tabular-nums">{n}</span>
         </button>

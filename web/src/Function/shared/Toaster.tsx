@@ -41,7 +41,7 @@ export function Toaster() {
             <p className={`${FONT.base} font-medium`}>{toast.message}</p>
             {toast.detail && (
               <p className={`${FONT.sm} mt-1 flex min-w-0 items-center gap-1.5 break-words ${toast.kind === 'success' ? 'text-foreground' : 'text-muted-foreground'}`}>
-                {toast.elementStatus !== undefined && <ElementProgressMark status={toast.elementStatus ?? null} size={13} />}
+                {toast.elementStatus !== undefined && <ElementProgressMark status={toast.elementStatus ?? null} size={14} />}
                 <span className="min-w-0 truncate">{toast.detail}</span>
               </p>
             )}

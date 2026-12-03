@@ -61,11 +61,11 @@ export function ClaywareFilePicker({ disabled, onPick }: { disabled?: boolean; o
           className="mb-1 h-8 w-full rounded-md bg-muted/50 px-2 text-[13px] outline-none focus:bg-muted" />
         {error && <p role="alert" className="px-1.5 py-1 text-[12px] text-[var(--status-danger)]">{error}</p>}
         <div className="max-h-72 overflow-y-auto">
-          {loading ? <p className="px-1.5 py-2 text-[12.5px] text-muted-foreground">{t('Loading…')}</p>
-            : !shown.length ? <p className="px-1.5 py-2 text-[12.5px] text-muted-foreground">{t('No files match.')}</p>
+          {loading ? <p className="px-1.5 py-2 text-[13px] text-muted-foreground">{t('Loading…')}</p>
+            : !shown.length ? <p className="px-1.5 py-2 text-[13px] text-muted-foreground">{t('No files match.')}</p>
             : shown.map((f) => (
               <button key={f.id} type="button" disabled={!!reading} onClick={() => void pick(f)}
-                className="flex w-full items-center gap-2 rounded-md px-1.5 py-1 text-left hover:bg-foreground/[0.06] disabled:opacity-60">
+                className="flex w-full items-center gap-2 rounded-md px-1.5 py-1 text-left hover:bg-muted/40 disabled:opacity-60">
                 {reading === f.id ? <Loader2 size={14} className="animate-spin" /> : <FileTypeIcon name={f.name} mime={f.mime_type} size={14} />}
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-[13px]">{f.name}</span>

@@ -57,7 +57,7 @@ function ImportDocToNote({ file }: { file: Attachment }) {
   };
   return (
     <Button type="button" variant="ghost" size="icon-xs" aria-label={t('Import into Notebook')} title={t('Import into Notebook')} disabled={busy} onClick={() => void importDoc()}>
-      {busy ? <Loader2 size={13} className="animate-spin" /> : <NotebookText size={13} />}
+      {busy ? <Loader2 size={14} className="animate-spin" /> : <NotebookText size={14} />}
     </Button>
   );
 }
@@ -112,7 +112,7 @@ function ImportDeckToSlides({ file }: { file: Attachment }) {
   };
   return (
     <Button type="button" variant="ghost" size="icon-xs" aria-label={t('Import into Slides')} title={t('Import into Slides')} disabled={busy} onClick={() => void importDeck()}>
-      {busy ? <Loader2 size={13} className="animate-spin" /> : <Presentation size={13} />}
+      {busy ? <Loader2 size={14} className="animate-spin" /> : <Presentation size={14} />}
     </Button>
   );
 }
@@ -143,12 +143,12 @@ function ImportSheetToTable({ file }: { file: Attachment }) {
     <DropdownMenu onOpenChange={(open) => { if (open && !sheets) void read().then((r) => setSheets(r.workbook?.map((s) => s.name) ?? [])); }}>
       <DropdownMenuTrigger asChild>
         <Button type="button" variant="ghost" size="icon-xs" aria-label={t('Import into Table')} title={t('Import into Table')} disabled={busy}>
-          {busy ? <Loader2 size={13} className="animate-spin" /> : <Table2 size={13} />}
+          {busy ? <Loader2 size={14} className="animate-spin" /> : <Table2 size={14} />}
         </Button>
       </DropdownMenuTrigger>
       <MenuShell as="dropdown" align="end">
         <MenuSectionLabel>{t('Import a sheet into Table')}</MenuSectionLabel>
-        {!sheets ? <div className="px-2 py-1.5 text-[13px] text-muted-foreground"><Loader2 size={13} className="inline animate-spin" /></div>
+        {!sheets ? <div className="px-2 py-1.5 text-[13px] text-muted-foreground"><Loader2 size={14} className="inline animate-spin" /></div>
           : sheets.map((name) => <DropdownMenuItem key={name} onSelect={() => void importSheet(name)}>{name}</DropdownMenuItem>)}
       </MenuShell>
     </DropdownMenu>

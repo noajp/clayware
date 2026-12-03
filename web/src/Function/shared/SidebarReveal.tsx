@@ -19,8 +19,8 @@ export function SidebarReveal() {
   if (!hidden) return null;
   return (
     <button type="button" onClick={show} title={`${t('Show sidebar')} (⌘\\)`} aria-label={t('Show sidebar')}
-      className="-ml-1 mr-1 flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground">
-      <PanelLeft size={15} />
+      className="-ml-1 mr-1 flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-[var(--surface-strong)] hover:text-foreground">
+      <PanelLeft size={16} />
     </button>
   );
 }

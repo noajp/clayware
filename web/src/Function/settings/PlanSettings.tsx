@@ -116,7 +116,7 @@ export function PlanSettings() {
 function Cell({ value }: { value: string | false }) {
   const { t } = useI18n();
   if (value !== false) return <>{value}</>;
-  return <><Minus size={14} aria-hidden className="inline-block align-middle text-muted-foreground/60" /><span className="sr-only">{t('Not included')}</span></>;
+  return <><Minus size={14} aria-hidden className="inline-block align-middle text-muted-foreground/70" /><span className="sr-only">{t('Not included')}</span></>;
 }
 
 function Row({ label, cells, plan }: { label: string; cells: Record<SpacePlan, string | false>; plan: SpacePlan | null }) {

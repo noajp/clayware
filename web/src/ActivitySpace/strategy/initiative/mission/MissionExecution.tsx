@@ -60,7 +60,7 @@ function DraftCard({ element, object }: { element: FleetElement; object: FleetOb
       </div>
       <div className="mt-1.5 flex min-w-0 flex-wrap items-center gap-1">
         <Chip title={object.name} className="max-w-full">
-          <ItemIcon icon={object.icon ?? null} color={object.color ?? null} size={11} fallback={<ObjectIcon size={11} />} />
+          <ItemIcon icon={object.icon ?? null} color={object.color ?? null} size={12} fallback={<ObjectIcon size={12} />} />
           <span className="truncate">{object.name}</span>
           {object.draft && <span className="shrink-0 text-muted-foreground/70">· {t('new')}</span>}
         </Chip>
@@ -69,7 +69,7 @@ function DraftCard({ element, object }: { element: FleetElement; object: FleetOb
       <div className="mt-2 flex items-center justify-end gap-1.5 text-[12px] text-muted-foreground">
         {element.assignee === 'human' ? <span className="truncate">{element.assigneeName ?? t('A person')}</span> : t('AI')}
         <span className="inline-flex h-5 w-5 items-center justify-center rounded-full border border-dashed border-border">
-          <ElementIcon size={11} />
+          <ElementIcon size={12} />
         </span>
       </div>
     </div>

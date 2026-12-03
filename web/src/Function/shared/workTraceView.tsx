@@ -29,11 +29,11 @@ const STATUS_TONE: Record<AgentRunStatus, string> = {
 };
 
 function TraceStatusGlyph({ status }: { status: AgentRunStatus }) {
-  if (status === 'queued' || status === 'running') return <Loader2 size={15} className="animate-spin text-[var(--accent-default)]" />;
-  if (status === 'awaiting_approval') return <Hand size={15} className="text-[var(--accent-default)]" />;
-  if (status === 'paused' || status === 'cancelled') return <Pause size={15} className="text-muted-foreground" />;
-  if (status === 'failed') return <AlertCircle size={15} className="text-[var(--status-danger)]" />;
-  return <CheckCircle2 size={15} className="text-foreground" />;
+  if (status === 'queued' || status === 'running') return <Loader2 size={16} className="animate-spin text-[var(--accent-default)]" />;
+  if (status === 'awaiting_approval') return <Hand size={16} className="text-[var(--accent-default)]" />;
+  if (status === 'paused' || status === 'cancelled') return <Pause size={16} className="text-muted-foreground" />;
+  if (status === 'failed') return <AlertCircle size={16} className="text-[var(--status-danger)]" />;
+  return <CheckCircle2 size={16} className="text-foreground" />;
 }
 
 /**
@@ -78,10 +78,10 @@ function TraceStepRow({ step }: { step: TraceStep }) {
         className={cn('flex w-full min-w-0 items-center gap-2 rounded-md px-1 py-1 text-left text-[12px]', hasDetail && 'hover:bg-muted/40')}
       >
         {step.tone === 'error'
-          ? <AlertCircle size={13} strokeWidth={2} className="shrink-0 text-[var(--status-danger)]" />
+          ? <AlertCircle size={14} strokeWidth={2} className="shrink-0 text-[var(--status-danger)]" />
           : step.tone === 'note'
-            ? <CircleDot size={13} strokeWidth={2} className="shrink-0 text-muted-foreground" />
-            : <Check size={13} strokeWidth={2} className="shrink-0 text-muted-foreground" />}
+            ? <CircleDot size={14} strokeWidth={2} className="shrink-0 text-muted-foreground" />
+            : <Check size={14} strokeWidth={2} className="shrink-0 text-muted-foreground" />}
         <span className="shrink-0 text-foreground/90">{t(step.label)}</span>
         {step.chip && <TraceChip>{step.chip}</TraceChip>}
         {hasDetail && <DisclosureTriangle open={open} className="ml-auto text-muted-foreground" />}
@@ -136,7 +136,7 @@ function TraceVerdict({ verdict }: { verdict: RunVerdict }) {
   if (verdict.result === 'pass') {
     return (
       <div className="mt-1 flex items-center gap-2 text-[12px]">
-        <ShieldCheck size={13} className="shrink-0 text-muted-foreground" />
+        <ShieldCheck size={14} className="shrink-0 text-muted-foreground" />
         <span className="text-foreground/90">{t('Verifier: passed')}</span>
         {verdict.revisions > 0 && <span className="text-muted-foreground">{t('after {n} revisions', { n: verdict.revisions })}</span>}
       </div>
@@ -146,7 +146,7 @@ function TraceVerdict({ verdict }: { verdict: RunVerdict }) {
     return (
       <div className="mt-1 text-[12px]">
         <div className="flex items-center gap-2">
-          <ShieldCheck size={13} className="shrink-0 text-[var(--status-danger)]" />
+          <ShieldCheck size={14} className="shrink-0 text-[var(--status-danger)]" />
           <span className="text-foreground/90">{t('Verifier: not passed — the run ended after the revision limit')}</span>
         </div>
         {verdict.gaps.length > 0 && (
@@ -159,7 +159,7 @@ function TraceVerdict({ verdict }: { verdict: RunVerdict }) {
   }
   return (
     <div className="mt-1 flex items-center gap-2 text-[12px]">
-      <ShieldCheck size={13} className="shrink-0 text-muted-foreground" />
+      <ShieldCheck size={14} className="shrink-0 text-muted-foreground" />
       <span className="text-foreground/90">{t('Not verified')}</span>
       {verdict.reason && VERDICT_UNCHECKED_REASON[verdict.reason] && (
         <span className="text-muted-foreground">{t(VERDICT_UNCHECKED_REASON[verdict.reason])}</span>
@@ -188,10 +188,10 @@ export function TraceCompletion({ trace }: { trace: RunTrace }) {
   return (
     <div className="mt-1 px-1">
       <div className="flex items-center gap-2 text-[12px]">
-        {c.status === 'Complete' ? <CheckCircle2 size={13} className="shrink-0 text-foreground" />
-          : c.status === 'Failed' ? <AlertCircle size={13} className="shrink-0 text-[var(--status-danger)]" />
-          : c.status === 'Stopped for review' ? <Hand size={13} className="shrink-0 text-[var(--accent-default)]" />
-          : <Pause size={13} className="shrink-0 text-muted-foreground" />}
+        {c.status === 'Complete' ? <CheckCircle2 size={14} className="shrink-0 text-foreground" />
+          : c.status === 'Failed' ? <AlertCircle size={14} className="shrink-0 text-[var(--status-danger)]" />
+          : c.status === 'Stopped for review' ? <Hand size={14} className="shrink-0 text-[var(--accent-default)]" />
+          : <Pause size={14} className="shrink-0 text-muted-foreground" />}
         <span className="text-foreground/90">{t(c.status)}</span>
         {c.durationMs !== null && <span className="text-muted-foreground">{formatDuration(c.durationMs)}</span>}
       </div>

@@ -81,7 +81,7 @@ export function PageHeader({
                     last ? 'min-w-0 text-[13px] font-semibold text-foreground' : `shrink-0 text-[13px] font-medium text-muted-foreground max-md:max-w-24 max-md:min-w-0 max-md:shrink ${phoneHidden}`
                   }`}
                 >
-                  {c.icon && <span className="text-muted-foreground">{c.icon}</span>}
+                  {c.icon && <span className="inline-flex text-muted-foreground">{c.icon}</span>}
                   <span className="truncate">{c.label}</span>
                 </span>
               )}
@@ -89,7 +89,7 @@ export function PageHeader({
           );
         })}
         {count !== undefined && count !== null && count !== false && (
-          <span className="ml-0.5 inline-flex h-[18px] min-w-[18px] shrink-0 items-center justify-center rounded-[5px] bg-[var(--surface-muted)] px-1.5 text-[11px] font-medium tabular-nums text-muted-foreground">
+          <span className="ml-0.5 inline-flex h-[18px] min-w-[18px] shrink-0 items-center justify-center rounded-md bg-[var(--surface-muted)] px-1.5 text-[11px] font-medium tabular-nums text-muted-foreground">
             {count}
           </span>
         )}

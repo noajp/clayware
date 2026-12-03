@@ -1,7 +1,6 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import { Trash2 } from '@/ui/icons';
 import {
   CommentAvatar,
   CommentEntry,
@@ -172,10 +171,9 @@ export function StrategyCommentsPanel({
                     <CommentMenu align="end">
                       {(close) => (
                         <CommentMenuItem
-                          icon={<Trash2 size={12} />}
+                          icon="delete"
                           label={t('Delete')}
                           onClick={() => { onDelete(c.id); close(); }}
-                          destructive
                         />
                       )}
                     </CommentMenu>

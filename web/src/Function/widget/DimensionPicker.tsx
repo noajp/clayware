@@ -1,8 +1,8 @@
 'use client';
 
 import { ChevronDown } from '@/ui/icons';
-import { DropdownMenu, DropdownMenuTrigger, DropdownMenuItem } from '@/ui/dropdown-menu';
-import { MenuShell, MenuSectionLabel, MENU_ROW, MENU_SEPARATOR } from '@/Function/shared/menu';
+import { DropdownMenu, DropdownMenuTrigger, DropdownMenuItem, MenuCheck } from '@/ui/dropdown-menu';
+import { MenuShell, MenuSectionLabel, MENU_SEPARATOR } from '@/Function/shared/menu';
 import { Button } from '@/ui/button';
 import { DIMENSIONS, DIMENSION_LABEL, type Dimension } from '@/Function/shared/dimensions';
 import { WidgetHeaderAction } from './WidgetFrame';
@@ -50,11 +50,10 @@ export function DimensionPicker({
           {DIMENSIONS.map((d) => (
             <DropdownMenuItem
               key={d}
-              className={MENU_ROW}
               onSelect={() => onChange({ dimension: d })}
             >
               <span className="flex-1">{DIMENSION_LABEL[d]}</span>
-              {d === value && <span className="text-[11px] text-muted-foreground">✓</span>}
+              {d === value && <MenuCheck />}
             </DropdownMenuItem>
           ))}
 
@@ -65,11 +64,10 @@ export function DimensionPicker({
               {SHAPES.map((s) => (
                 <DropdownMenuItem
                   key={s.id}
-                  className={MENU_ROW}
                   onSelect={() => onChange({ shape: s.id })}
                 >
                   <span className="flex-1">{s.label}</span>
-                  {s.id === shape && <span className="text-[11px] text-muted-foreground">✓</span>}
+                  {s.id === shape && <MenuCheck />}
                 </DropdownMenuItem>
               ))}
             </>

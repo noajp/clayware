@@ -2,7 +2,7 @@
 
 import { useMemo, useState, type ReactNode } from 'react';
 import type React from 'react';
-import { MoreHorizontal, Plus } from '@/ui/icons';
+import { Plus } from '@/ui/icons';
 import { NavStrategyIcon, NavStrategyModeIcon } from '@/Frame/sidebar/NavIcons';
 import { ObjectIcon } from '@/Function/shared/conceptIcons';
 import { useI18n } from '@/Function/i18n/I18nProvider';
@@ -10,11 +10,10 @@ import { DisclosureTriangle } from '@/Function/shared/DisclosureTriangle';
 import { ItemIcon } from '@/Function/shared/itemIcon/ItemIcon';
 import { SidebarFold } from '@/Function/shared/SidebarFold';
 import { SidebarRow, SidebarRowAction } from '@/Function/shared/SidebarRow';
+import { ActionsButton } from '@/Function/shared/ActionMenus';
+import { useVisionActions } from '@/ActivitySpace/strategy/vision/visionActions';
 import { appDialog } from '@/Function/shared/appDialogStore';
-import { formatError } from '@/Function/shared/formatError';
-import { DropdownMenu, DropdownMenuItem, DropdownMenuTrigger } from '@/ui/dropdown-menu';
-import { MenuShell, MENU_SEPARATOR } from '@/Function/shared/menu';
-import { deleteVision, updateVision, useMyVisionRoles, useVisions } from '@/hooks/visionData';
+import { useMyVisionRoles, useVisions } from '@/hooks/visionData';
 import { placeStrategy, useStrategiesInSpace } from '@/hooks/strategyData';
 import { useObjects } from '@/hooks/useSupabase';
 import { useArchivedObjects } from '@/hooks/useObjectArchive';
@@ -120,7 +119,7 @@ export function ActivityList({ open, onOpenVision, onOpenPortfolio, onOpenObject
   const objectRow = (o: ClaywareObjectWithChildren, under: Branch | null) => {
     const key = objectRowKey(under?.key ?? null, o.id);
     return (
-      <SidebarRow key={key} size="sm" active={litKey === key} icon={<ItemIcon icon={o.icon} size={15} fallback={<ObjectIcon size={15} />} />}
+      <SidebarRow key={key} size="sm" active={litKey === key} icon={<ItemIcon icon={o.icon} size={16} fallback={<ObjectIcon size={16} />} />}
         label={o.name} title={o.name} onClick={() => pick(key, () => onOpenObject(o.id,
           under ? { strategyId: under.portfolio.id, visionId: under.portfolio.vision_id ?? null } : null))} />
     );
@@ -174,7 +173,7 @@ export function ActivityList({ open, onOpenVision, onOpenPortfolio, onOpenObject
     const p = b.portfolio;
     return (
       <div key={key}>
-        <SidebarRow {...dragProps(b, group)} size="sm" active={litKey === key} icon={<ItemIcon icon={p.icon} size={15} fallback={<NavStrategyIcon size={15} />} />}
+        <SidebarRow {...dragProps(b, group)} size="sm" active={litKey === key} icon={<ItemIcon icon={p.icon} size={16} fallback={<NavStrategyIcon size={16} />} />}
           label={p.name} title={p.name} onClick={() => pick(key, () => onOpenPortfolio(p.id, p.vision_id ?? null))}
           actions={foldButton(key, p.name, expanded, has)} />
         {expanded && <Nested indent={depth < MAX_INDENT_DEPTH}>
@@ -223,7 +222,7 @@ export function ActivityList({ open, onOpenVision, onOpenPortfolio, onOpenObject
         <SidebarFold id="activity-archived" label={t('Archived')} defaultOpen={false}>
           {archived.map((o) => {
             const key = objectRowKey(null, o.id);
-            return <SidebarRow key={o.id} size="sm" active={open?.kind === 'object' && open.id === o.id} icon={<ObjectIcon size={15} />}
+            return <SidebarRow key={o.id} size="sm" active={open?.kind === 'object' && open.id === o.id} icon={<ObjectIcon size={16} />}
               label={o.name} title={o.name} onClick={() => pick(key, () => onOpenObject(o.id, null))} />;
           })}
         </SidebarFold>
@@ -239,29 +238,6 @@ function Nested({ indent, children }: { indent: boolean; children: ReactNode }) 
 
 function VisionMenu({ vision, role }: { vision: Vision; role: string | undefined }) {
   const { t } = useI18n();
-  if (role !== 'owner' && role !== 'admin') return null;
-  const label = t('{name} settings', { name: vision.name });
-  return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <button type="button" aria-label={label} title={label}
-          className="flex size-6 items-center justify-center rounded-[5px] text-muted-foreground opacity-0 outline-none transition-opacity hover:text-foreground focus-visible:opacity-100 group-hover/srow:opacity-100 data-[state=open]:opacity-100 pointer-coarse:opacity-100">
-          <MoreHorizontal size={13} />
-        </button>
-      </DropdownMenuTrigger>
-      <MenuShell as="dropdown" align="start">
-        <DropdownMenuItem onSelect={async () => {
-          const name = (await appDialog.prompt(t('Vision name'), vision.name))?.trim();
-          if (name && name !== vision.name) updateVision(vision.id, { name }).catch((e) => void appDialog.alert(formatError(e)));
-        }}>{t('Rename')}</DropdownMenuItem>
-        {role === 'owner' && <>
-          <div className={MENU_SEPARATOR} />
-          <DropdownMenuItem onSelect={async () => {
-            if (!await appDialog.confirm(t('Delete “{name}”? This can’t be undone.', { name: vision.name }))) return;
-            deleteVision(vision.id).catch(() => void appDialog.alert(t('A Vision that still holds Portfolios can’t be deleted. Move or delete them first.')));
-          }}>{t('Delete')}</DropdownMenuItem>
-        </>}
-      </MenuShell>
-    </DropdownMenu>
-  );
+  const items = useVisionActions(vision, role);
+  return <ActionsButton onRow items={items} label={t('{name} settings', { name: vision.name })} />;
 }

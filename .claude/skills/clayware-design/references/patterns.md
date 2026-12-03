@@ -27,6 +27,20 @@ Urgent（赤）/ High（橙）/ Medium / Low（灰の濃淡）/ 未設定。`PRI
 - 概念には決まったアイコンがある：Vision＝CompassRose、Portfolio＝GuidingStar、Object＝Box、Element＝Component（`Function/shared/conceptIcons.tsx` の `ObjectIcon` などを使い、グリフを直接選ばない）
 - Lucide の名前で書き出してあるので、新しく使うときもまず `ui/icons` から探す
 
+## メニューとポップアップ — `ui/menu-styles.ts`・`ui/icons/MenuIcon.tsx`・`Function/shared/ActionMenus.tsx`
+
+- 面・幅・行・区切り線は `menu-styles.ts` だけから取る。`dropdown-menu`・`context-menu`・`MenuShell` がこれで描く。手書きのポップアップも `MENU_SURFACE` と `MENU_ROW` を使う
+- 動作の行は「細い線のアイコン＋名前」。一つの動作に一つのアイコン（`MenuIcon`）で、どのメニューでも同じ。削除も色を変えず、上の区切り線で分ける
+- 値を選ぶ行は、アイコンの代わりに値の印（状態・優先度・人・色）を出し、選んでいる行の末尾にチェックを付ける
+- 「…」は `ActionsButton`、右クリックは `ActionsContextMenu`。見出しの右端の「＋」は `SectionButton` / `PanelGroupButton`（どれも `MORE_BUTTON` の形）
+
+## ボタン・入力・見出し
+
+- 言葉のあるボタンとタブは錠剤形、アイコンだけのボタンは角丸の四角（`ui/button.tsx`）。選ぶ欄は `ui/select`、チェック欄は `ui/checkbox`
+- 文字は 11 / 12 / 13 / 15 / 18 以上、アイコンは 12 / 14 / 16、角丸は 4 / 6 / 8 / 10 の段から選ぶ
+- サイドバーの見出しは `SidebarFold`、画面の中の一覧は `PanelGroup`、ページの節は `PageSection` / `ConceptSection` を使い、手で組まない
+- 人と AI の顔は `WorkerAvatar` だけで描く
+
 ## 一覧の表 — `Function/shared/listTable/`
 
 - 列はすべて同じ幅 104px（`PITCH`）で開く。これが最小でもある。見出しが等間隔に並ぶのが目的

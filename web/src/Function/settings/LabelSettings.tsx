@@ -28,6 +28,7 @@ import {
   normalizeLabelName,
   type LabelEntry,
 } from './labelCatalog';
+import { MenuIcon } from '@/ui/icons/MenuIcon';
 
 // Settings › Elements › Labels: one list for the Space. It is the union of
 // what Elements carry and what the colour maps know, so a label created here
@@ -201,7 +202,7 @@ function LabelRow({
               aria-label={t('Actions for {name}', { name: entry.name })}
               disabled={busy || !loaded}
             >
-              <MoreHorizontal size={CONTROL.icon.xs} />
+              <MoreHorizontal size={14} />
             </Button>
           </DropdownMenuTrigger>
           <MenuShell
@@ -221,12 +222,13 @@ function LabelRow({
                 setEditing(true);
               }}
             >
+              <MenuIcon name="rename" />
               {t('Rename')}
             </DropdownMenuItem>
             <DropdownMenuItem
               onSelect={onDelete}
-              className="text-[var(--status-danger)] focus:text-[var(--status-danger)]"
             >
+              <MenuIcon name="delete" />
               {t('Delete')}
             </DropdownMenuItem>
           </MenuShell>

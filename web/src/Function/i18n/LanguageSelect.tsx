@@ -27,9 +27,9 @@ export function LanguageSelect({ compact = false, field = false }: { compact?: b
           <ChevronDown size={12} className="opacity-60" />
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="min-w-[150px]">
+      <DropdownMenuContent align="end">
         {SUPPORTED_LOCALES.map((option) => (
-          <DropdownMenuItem key={option} onSelect={() => setLocale(option)} className="gap-2 text-[12px]">
+          <DropdownMenuItem key={option} onSelect={() => setLocale(option)}>
             <span className="flex-1" lang={option}>{LOCALE_NAMES[option]}</span>
             {locale === option && <MenuCheck />}
           </DropdownMenuItem>

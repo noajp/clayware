@@ -87,7 +87,7 @@ export function RecordTable({ app, type, columns, records, order, onOrder, onOpe
           <tr className="h-9 text-left text-[12px] text-muted-foreground">
             {picking && (
               <th scope="col" className={`border-b border-[var(--border-default)] bg-card font-normal ${edge}`}>
-                <input type="checkbox" aria-label={t('Select all')} checked={all} className="size-3.5 align-middle accent-[var(--accent-default)]"
+                <input type="checkbox" aria-label={t('Select all')} checked={all} className="size-4"
                   onChange={() => onSelect(all ? new Set() : new Set(records.map((r) => r.id)))} />
               </th>
             )}
@@ -114,7 +114,7 @@ export function RecordTable({ app, type, columns, records, order, onOrder, onOpe
                 {picking && (
                   <td className={`${ground} ${line} ${edge}`} onClick={(e) => e.stopPropagation()}>
                     <input type="checkbox" aria-label={t('Select {name}', { name: app.nameOf(r) })} checked={on}
-                      className={`size-3.5 align-middle accent-[var(--accent-default)] transition-opacity focus-visible:opacity-100 group-hover:opacity-100 max-md:opacity-100 ${selected.size ? '' : 'opacity-40'}`}
+                      className={`size-4 transition-opacity focus-visible:opacity-100 group-hover:opacity-100 max-md:opacity-100 ${selected.size ? '' : 'opacity-40'}`}
                       onChange={() => { const next = new Set(selected); if (on) next.delete(r.id); else next.add(r.id); onSelect(next); }} />
                   </td>
                 )}

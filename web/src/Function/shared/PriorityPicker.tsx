@@ -50,7 +50,6 @@ export function PriorityPicker({
           <DropdownMenuItem
             key={opt.value}
             onSelect={() => onChange(opt.value)}
-            className="text-[13px] gap-2 rounded-md"
           >
             <span className="flex w-5 items-center justify-center">
               <PriorityMark priority={opt.value} />
@@ -61,7 +60,6 @@ export function PriorityPicker({
         ))}
         <DropdownMenuItem
           onSelect={() => onChange(null)}
-          className="text-[13px] gap-2 rounded-md"
         >
           <span className="flex w-5 items-center justify-center">
             <PriorityMark priority={null} />

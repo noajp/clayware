@@ -151,7 +151,7 @@ export function WorkloadPlanPanel({
           </div>
         ) : groups.map((g) => (
           <section key={g.issue} className="mb-2">
-            <h3 className="flex h-7 items-center px-2 text-[12px] font-medium text-muted-foreground/80">
+            <h3 className="flex h-7 items-center px-2 text-[12px] font-medium text-muted-foreground">
               {t(ISSUE_LABEL[g.issue])} <span className="ml-1.5 tabular-nums">{g.items.length}</span>
             </h3>
             <ul className="space-y-1">
@@ -244,7 +244,7 @@ function ProposalCard({ proposal: p, element, name, prerequisites, applying, loc
         {element?.title ?? t('Element')}
       </button>
       <div className="mt-0.5 flex items-start gap-1.5">
-        <Icon size={13} className={`mt-[1px] flex-shrink-0 ${warn ? 'text-[var(--status-warning)]' : 'text-muted-foreground'}`} aria-hidden="true" />
+        <Icon size={14} className={`mt-[1px] flex-shrink-0 ${warn ? 'text-[var(--status-warning)]' : 'text-muted-foreground'}`} aria-hidden="true" />
         <span className="min-w-0 flex-1 text-[13px] font-medium leading-snug text-foreground">{headline}</span>
       </div>
       {detail && <p className={`mt-0.5 pl-[19px] text-[11px] leading-snug ${warn ? 'text-[var(--status-warning)]' : 'text-muted-foreground'}`}>{detail}</p>}

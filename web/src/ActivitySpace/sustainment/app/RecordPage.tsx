@@ -92,7 +92,7 @@ export function RecordPage({ app, record, siblings, onOpen }: {
               </span>
             )}
             {cancellable && !cancelling && <Button type="button" variant="ghost" size="sm" className="text-muted-foreground" disabled={app.ledger.busy} onClick={() => setCancelling(true)}>{t('Cancel it…')}</Button>}
-            {editable && <Button type="button" variant="secondary" size="sm" onClick={() => setEditing(true)}><Pencil size={13} />{t('Edit')}</Button>}
+            {editable && <Button type="button" variant="secondary" size="sm" onClick={() => setEditing(true)}><Pencil size={14} />{t('Edit')}</Button>}
             {open && (
               <Button type="button" variant="primary" size="sm" disabled={app.ledger.busy} onClick={() => void run(() => app.ledger.confirm(record.id))}>
                 {approval && approval.total > 1 && approval.at ? t('Confirm step {n} of {total}', { n: String(approval.at), total: String(approval.total) }) : t('Confirm it')}
@@ -103,7 +103,7 @@ export function RecordPage({ app, record, siblings, onOpen }: {
 
         {failure && <p role="alert" className="mt-3 text-[13px] text-[var(--status-danger-text)]">{failure}</p>}
         {cancelling && (
-          <div className="mt-4 max-w-xl rounded-[var(--radius-md)] border border-[var(--border-default)] p-3">
+          <div className="mt-4 max-w-xl rounded-lg border border-[var(--border-default)] p-3">
             <Textarea rows={2} value={note} autoFocus onChange={(e) => setNote(e.target.value)}
               aria-label={t('Why it is cancelled')} placeholder={t('Why it is cancelled (kept with the record)')} />
             <div className="mt-2 flex gap-2">
@@ -163,7 +163,7 @@ export function RecordPage({ app, record, siblings, onOpen }: {
                     <>
                       <span className="mr-1 text-[12px] tabular-nums text-muted-foreground">{records.length}</span>
                       {published && record.current && (
-                        <Button type="button" variant="ghost" size="sm" onClick={() => setAdding({ type: other, preset: { [field.key]: record.id } })}><Plus size={13} />{t('Add')}</Button>
+                        <Button type="button" variant="ghost" size="sm" onClick={() => setAdding({ type: other, preset: { [field.key]: record.id } })}><Plus size={14} />{t('Add')}</Button>
                       )}
                     </>
                   )}>
@@ -195,7 +195,7 @@ export function RecordPage({ app, record, siblings, onOpen }: {
 }
 
 function Notice({ children }: { children: React.ReactNode }) {
-  return <p className="mt-4 rounded-[var(--radius-sm)] border border-[var(--element-status-review)]/50 px-3 py-2 text-[13px] leading-[20px] text-foreground">{children}</p>;
+  return <p className="mt-4 rounded-md border border-[var(--element-status-review)]/50 px-3 py-2 text-[13px] leading-[20px] text-foreground">{children}</p>;
 }
 
 function NoticeLink({ onClick, children }: { onClick: () => void; children: React.ReactNode }) {
@@ -206,7 +206,7 @@ function Figure({ label, children }: { label: string; children: React.ReactNode 
   return (
     <div className="min-w-[136px] max-w-[320px] px-4 py-3">
       <dt className="truncate text-[12px] text-muted-foreground">{label}</dt>
-      <dd className="mt-1 truncate text-[16px] font-semibold tabular-nums leading-[22px] text-foreground">{children}</dd>
+      <dd className="mt-1 truncate text-[15px] font-semibold tabular-nums leading-[22px] text-foreground">{children}</dd>
     </div>
   );
 }

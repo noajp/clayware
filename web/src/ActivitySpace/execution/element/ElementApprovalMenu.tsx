@@ -22,6 +22,7 @@ import { Popover, PopoverAnchor, PopoverTrigger, PopoverContent } from '@/ui/pop
 import { useI18n } from '@/Function/i18n/I18nProvider';
 import { formatAge } from '@/Function/shared/dateUtils';
 import { fetchApprovalRights } from '@/hooks/elementData';
+import { Select } from '@/ui/select';
 
 /** Records one decision and tells the people working on it. Shared by the
  *  approval menu and the banner a decider sees at the top of the Element. */
@@ -178,9 +179,9 @@ export function ElementApprovalMenu({ element, onRefresh, openSignal = 0 }: Prop
             type="button"
             title={t('Approval — {state}', { state: t(stateMeta[current].label) })}
             aria-label={t('Approval')}
-            className="inline-flex items-center justify-center w-7 h-7 text-muted-foreground hover:text-foreground hover:bg-muted rounded-md transition-colors"
+            className="inline-flex items-center justify-center w-7 h-7 text-muted-foreground hover:text-foreground hover:bg-[var(--surface-strong)] rounded-md transition-colors"
           >
-            <ShieldCheck size={15} className={stateMeta[current].color} />
+            <ShieldCheck size={16} className={stateMeta[current].color} />
           </button>
         </PopoverTrigger>
       ) : <PopoverAnchor asChild><span aria-hidden className="inline-block h-7 w-0" /></PopoverAnchor>}
@@ -192,9 +193,9 @@ export function ElementApprovalMenu({ element, onRefresh, openSignal = 0 }: Prop
           <button
             onClick={toggleApproval}
             disabled={busy}
-            className="w-full flex items-center gap-2 px-2 py-1.5 rounded-md hover:bg-muted/40 text-[13px] text-left disabled:opacity-50 transition-colors"
+            className="w-full flex items-center gap-2 px-2 py-1.5 rounded-md hover:bg-[var(--surface-strong)] text-[13px] text-left disabled:opacity-50 transition-colors"
           >
-            <ShieldCheck size={13} className="text-muted-foreground" />
+            <ShieldCheck size={14} className="text-muted-foreground" />
             {t('Enable approval workflow')}
           </button>
         ) : (
@@ -202,7 +203,7 @@ export function ElementApprovalMenu({ element, onRefresh, openSignal = 0 }: Prop
             {/* Current state + disable */}
             <div className="flex items-center justify-between px-1">
               <span className={`flex items-center gap-1.5 text-[12px] font-medium ${stateMeta[current].color}`}>
-                <StateIcon size={13} />
+                <StateIcon size={14} />
                 {t(stateMeta[current].label)}
               </span>
               {canManage && (
@@ -230,16 +231,15 @@ export function ElementApprovalMenu({ element, onRefresh, openSignal = 0 }: Prop
                     {r.worker?.name ?? t('Reviewer')}
                     {canManage && (
                       <button type="button" aria-label={t('Remove reviewer {name}', { name: r.worker?.name ?? '' })} disabled={r.id.startsWith('temp-')} onClick={() => void removeReviewer(r.id)}
-                        className="flex size-5 items-center justify-center rounded-sm text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-40"><X size={11} /></button>
+                        className="flex size-5 items-center justify-center rounded-sm text-muted-foreground hover:bg-[var(--surface-strong)] hover:text-foreground disabled:opacity-40"><X size={12} /></button>
                     )}
                   </span>
                 ))}
                 {canManage && candidates.length > 0 && (
-                  <select aria-label={t('Add a reviewer')} value="" onChange={(e) => { if (e.target.value) void addReviewer(e.target.value); }}
-                    className="h-6 rounded-md bg-muted/30 px-1 text-[12px] text-muted-foreground outline-none hover:bg-muted/40 focus:bg-muted/60">
+                  <Select size="sm" aria-label={t('Add a reviewer')} value="" onChange={(e) => { if (e.target.value) void addReviewer(e.target.value); }}>
                     <option value="">{t('+ Reviewer')}</option>
                     {candidates.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}
-                  </select>
+                  </Select>
                 )}
               </div>
             </div>
@@ -268,13 +268,13 @@ export function ElementApprovalMenu({ element, onRefresh, openSignal = 0 }: Prop
                   primary button; asking for changes and rejecting sit beside it. */}
               <div className="flex flex-wrap items-center gap-1.5">
                 <Button variant="primary" size="sm" className="gap-1.5" onClick={() => decide('approved')} disabled={busy || !canDecide}>
-                  <Check size={13} /> {t('Approve')}
+                  <Check size={14} /> {t('Approve')}
                 </Button>
                 <Button variant="secondary" size="sm" className="gap-1.5" onClick={() => decide('changes_requested')} disabled={busy || !canDecide}>
-                  <AlertCircle size={13} /> {t('Request changes')}
+                  <AlertCircle size={14} /> {t('Request changes')}
                 </Button>
                 <Button variant="ghost" size="sm" className="gap-1.5 text-[var(--status-danger)]" onClick={() => decide('rejected')} disabled={busy || !canDecide}>
-                  <X size={13} /> {t('Reject')}
+                  <X size={14} /> {t('Reject')}
                 </Button>
               </div>
             </>)}
@@ -292,14 +292,14 @@ export function ElementApprovalMenu({ element, onRefresh, openSignal = 0 }: Prop
                   const I = m.icon;
                   return (
                     <div key={a.id} className="flex items-start gap-2 text-[12px] px-1">
-                      <I size={11} className={`${m.color} mt-0.5 shrink-0`} />
+                      <I size={12} className={`${m.color} mt-0.5 shrink-0`} />
                       <div className="flex-1 min-w-0">
                         <div className="flex items-center gap-1">
                           <span className="font-medium text-foreground truncate">{a.approver_name || t('Unknown')}</span>
                           <span className="text-muted-foreground">{t(m.label)}</span>
-                          <span className="ml-auto text-[10px] text-muted-foreground">{formatAge(a.decided_at)}</span>
+                          <span className="ml-auto text-[11px] text-muted-foreground">{formatAge(a.decided_at)}</span>
                         </div>
-                        {a.note && <div className="text-muted-foreground/80 italic">{a.note}</div>}
+                        {a.note && <div className="text-muted-foreground italic">{a.note}</div>}
                       </div>
                     </div>
                   );

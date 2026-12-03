@@ -6,6 +6,7 @@ import { StrategyIntentBody } from '@/ActivitySpace/execution/object/overview/St
 import { useI18n } from '@/Function/i18n/I18nProvider';
 import { formatError } from '@/Function/shared/formatError';
 import type { WidgetHost } from '../types';
+import { Select } from '@/ui/select';
 
 /**
  * Portfolio intent — the strategic "why" behind this Object, excerpted from
@@ -66,12 +67,11 @@ function NoInitiative({ objectId }: { objectId: string }) {
     <div className="space-y-2 px-2 py-1.5">
       <p className="text-[12px] text-muted-foreground">{t('This Object contributes to no Portfolio yet.')}</p>
       {strategies.length > 0 && (
-        <select aria-label={t('Link to a Portfolio')} value="" disabled={busy}
-          onChange={(e) => void link(e.target.value)}
-          className="h-7 w-full rounded-md bg-muted/30 px-1.5 text-[12px] text-foreground outline-none hover:bg-muted/40 focus:bg-muted/60 disabled:opacity-50">
+        <Select size="sm" className="w-full" aria-label={t('Link to a Portfolio')} value="" disabled={busy}
+          onChange={(e) => void link(e.target.value)}>
           <option value="">{t('Link to a Portfolio…')}</option>
           {strategies.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-        </select>
+        </Select>
       )}
       {error && <p role="alert" className="text-[11px] text-[var(--status-danger)]">{error}</p>}
     </div>

@@ -8,6 +8,7 @@ import { answerQuestionTicket, fetchQuestionTicketById, useQuestionTicket } from
 import { questionTicketView } from '@/Function/shared/questionTicketModel';
 import { Button } from '@/ui/button';
 import { Textarea } from '@/ui/textarea';
+import { Checkbox } from '@/ui/checkbox';
 
 // A run's question, answered where the notification landed: the
 // Inbox (B12). The question leads; what decision turns on it and
@@ -86,14 +87,14 @@ export function QuestionTicketInboxCard({ ticketId, onAnswered, nextWaiting, onW
   return (
     <div className="space-y-6">
       <section className="ai-surface p-5">
-        <div className="mb-2 flex items-center gap-1.5 text-[11.5px] font-medium text-[var(--accent-default)]">
-          <AiGraph size={13} />
+        <div className="mb-2 flex items-center gap-1.5 text-[12px] font-medium text-[var(--accent-default)]">
+          <AiGraph size={14} />
           <span>{t('Agent')}</span>
         </div>
         <h1 className="text-[20px] font-semibold tracking-[-0.015em] text-foreground">{view.question}</h1>
         <p className={`mt-2 ${FONT.sm} ${statusTone}`}>{statusLine}</p>
         {view.decision && (
-          <p className="mt-4 whitespace-pre-wrap text-[13.5px] leading-relaxed text-foreground/90">{view.decision}</p>
+          <p className="mt-4 whitespace-pre-wrap text-[13px] leading-relaxed text-foreground/90">{view.decision}</p>
         )}
         {view.links.length > 0 && (
           <ul className="mt-3 space-y-1">
@@ -118,8 +119,8 @@ export function QuestionTicketInboxCard({ ticketId, onAnswered, nextWaiting, onW
 
       {view.status === 'answered' && view.answer && (
         <div>
-          <h2 className="text-[12.5px] font-medium text-muted-foreground">{t('Your answer')}</h2>
-          <p className="mt-1 whitespace-pre-wrap text-[13.5px] leading-relaxed text-foreground/95">{view.answer}</p>
+          <h2 className="text-[13px] font-medium text-muted-foreground">{t('Your answer')}</h2>
+          <p className="mt-1 whitespace-pre-wrap text-[13px] leading-relaxed text-foreground/95">{view.answer}</p>
         </div>
       )}
 
@@ -174,14 +175,14 @@ export function QuestionTicketInboxCard({ ticketId, onAnswered, nextWaiting, onW
               <Button variant="primary" size="sm" disabled={working || !freeText.trim()} onClick={() => void answer({ text: freeText })}>
                 {t('Send answer')}
               </Button>
-              <span className="text-[11px] text-muted-foreground/75">
+              <span className="text-[11px] text-muted-foreground/70">
                 <kbd className="kbd-key">⌘↵</kbd>
               </span>
             </div>
           </div>
           {view.standingTopic && (
             <label className={`flex items-start gap-2 ${FONT.sm} text-muted-foreground`}>
-              <input type="checkbox" checked={keep} disabled={working} onChange={(e) => setKeep(e.target.checked)} className="mt-0.5" />
+              <Checkbox checked={keep} disabled={working} onChange={(e) => setKeep(e.target.checked)} className="mt-0.5" />
               <span>{t('Use this answer from now on, so it is not asked again ({topic}). A rule already kept for this topic stays as it is.', { topic: view.standingTopic })}</span>
             </label>
           )}

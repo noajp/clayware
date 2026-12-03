@@ -95,7 +95,7 @@ export function PromotionsSection({ spaceId, isOwner, definitions, onChanged, op
   if (!spaceId || (drafts.data.length === 0 && !drafts.loading)) return null;
   return (
     <div className="space-y-2">
-      <h3 className="text-[13px] font-medium text-foreground">{t('Promotion drafts')}</h3>
+      <h3 className="text-[13px] font-semibold text-foreground">{t('Promotion drafts')}</h3>
       <div>
         {drafts.data.map((d) => {
           const target = d.activated_definition_id

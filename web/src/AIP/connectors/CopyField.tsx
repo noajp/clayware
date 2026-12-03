@@ -41,7 +41,7 @@ export function CopyButton({ value, label }: { value: string; label: string }) {
   };
   return (
     <Button variant="secondary" size="sm" onClick={copy} className="self-start">
-      {copied ? <Check size={13} /> : <Copy size={13} />}{copied ? t('Copied') : label}
+      {copied ? <Check size={14} /> : <Copy size={14} />}{copied ? t('Copied') : label}
     </Button>
   );
 }

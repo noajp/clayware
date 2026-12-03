@@ -409,14 +409,14 @@ export function ClaywareCopilotPanel({ open, onOpenChange, subject = null, varia
         </div>
         <div className="flex items-center gap-2">
           {page && !streaming && input.trim().length > 0 && (
-            <span className="hidden items-center gap-1 text-[11px] text-muted-foreground/65 sm:inline-flex">
+            <span className="hidden items-center gap-1 text-[11px] text-muted-foreground/70 sm:inline-flex">
               <kbd className="kbd-key">↵</kbd>
               <span>{t('Send')}</span>
             </span>
           )}
           {streaming ? (
             <Button size="xs" type="button" onClick={cancel} title={t('Stop')} aria-label={t('Stop')} variant="secondary" shape="tab" className="px-2.5">
-              <Square size={11} />
+              <Square size={12} />
               <span>{t('Stop')}</span>
             </Button>
           ) : (
@@ -428,7 +428,7 @@ export function ClaywareCopilotPanel({ open, onOpenChange, subject = null, varia
               className={`flex ${page ? 'size-8' : 'size-7'} items-center justify-center rounded-full transition-colors ${
                 canSend
                   ? 'bg-[var(--accent-default)] text-primary-foreground hover:bg-[var(--accent-hover)]'
-                  : 'bg-[var(--surface-strong)] text-muted-foreground/60 cursor-not-allowed'
+                  : 'bg-[var(--surface-strong)] text-muted-foreground/70 cursor-not-allowed'
               }`}
             >
               <ArrowUp size={page ? 16 : 15} />
@@ -436,7 +436,7 @@ export function ClaywareCopilotPanel({ open, onOpenChange, subject = null, varia
           )}
         </div>
       </div>
-      {fileError && <span role="alert" className="truncate px-4 pb-2.5 text-[11.5px] text-[var(--status-danger)]" title={fileError}>{fileError}</span>}
+      {fileError && <span role="alert" className="truncate px-4 pb-2.5 text-[12px] text-[var(--status-danger)]" title={fileError}>{fileError}</span>}
       </div>
     </form>
   );
@@ -463,17 +463,17 @@ export function ClaywareCopilotPanel({ open, onOpenChange, subject = null, varia
             {activeFolder && (
               <>
                 <span className="inline-flex max-w-36 shrink-0 items-center gap-1 truncate text-muted-foreground">
-                  <FolderIcon size={13} className="shrink-0" />
+                  <FolderIcon size={14} className="shrink-0" />
                   <span className="truncate">{activeFolder.name}</span>
                 </span>
-                <span aria-hidden className="text-muted-foreground/45">/</span>
+                <span aria-hidden className="text-muted-foreground/50">/</span>
               </>
             )}
             <span className="truncate font-medium text-foreground">{activeSessionTitle || t('New conversation')}</span>
           </div>
         ) : null}
         {subject?.kind === 'slides' && (
-          <span className="inline-flex h-5 items-center rounded-[5px] bg-[var(--surface-muted)] px-1.5 text-[11px] font-medium text-muted-foreground">
+          <span className="inline-flex h-5 items-center rounded-md bg-[var(--surface-muted)] px-1.5 text-[11px] font-medium text-muted-foreground">
             {t('Slides')}
           </span>
         )}
@@ -483,7 +483,7 @@ export function ClaywareCopilotPanel({ open, onOpenChange, subject = null, varia
         {subject?.kind !== 'slides' && messages.length > 0 && (
           <Button size="xs" type="button" variant="ghost" onClick={() => newConversation()} title={t('Start a new conversation')}
             aria-label={t('New conversation')} className="max-md:size-7 max-md:px-0">
-            <Plus size={13} />
+            <Plus size={14} />
             {/* On a phone the title needs the room: the button keeps its + only. */}
             <span className="max-md:hidden">{t('New conversation')}</span>
           </Button>
@@ -560,7 +560,7 @@ export function ClaywareCopilotPanel({ open, onOpenChange, subject = null, varia
                     onDecideApproval={!streaming && m.role === 'assistant' ? (a, approve, opts) => void decideApproval(a, approve, opts) : undefined} />
                 ))}
                 {error && (
-                  <div role="alert" className="flex items-start gap-2 rounded-[10px] border border-[var(--status-danger)]/25 bg-[var(--status-danger-subtle)] px-3.5 py-2.5 text-[12.5px] text-[var(--status-danger)]">
+                  <div role="alert" className="flex items-start gap-2 rounded-[10px] border border-[var(--status-danger)]/25 bg-[var(--status-danger-subtle)] px-3.5 py-2.5 text-[13px] text-[var(--status-danger)]">
                     <AlertCircle size={14} className="mt-0.5 shrink-0" />
                     <span className="min-w-0 flex-1">{error}</span>
                   </div>
@@ -589,9 +589,9 @@ export function ClaywareCopilotPanel({ open, onOpenChange, subject = null, varia
                       type="button"
                       onClick={() => send(t(prompt), { context: contextNow() })}
                       title={t(prompt)}
-                      className="inline-flex h-8 items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--surface-well)] px-3 text-[12.5px] font-normal text-foreground/85 transition-colors hover:border-[var(--border-default)] hover:bg-[var(--surface-muted)] hover:text-foreground"
+                      className="inline-flex h-8 items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--surface-well)] px-3 text-[13px] font-normal text-foreground/85 transition-colors hover:border-[var(--border-default)] hover:bg-[var(--surface-muted)] hover:text-foreground"
                     >
-                      <StarterIcon size={13} className="shrink-0 text-muted-foreground" />
+                      <StarterIcon size={14} className="shrink-0 text-muted-foreground" />
                       <span>{t(label)}</span>
                     </button>
                   ))}

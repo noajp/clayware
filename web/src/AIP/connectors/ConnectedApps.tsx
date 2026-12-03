@@ -9,6 +9,7 @@ import { useI18n } from '@/Function/i18n/I18nProvider';
 import { FONT, SETTINGS_ISLAND } from '@/shared/designTokens';
 import type { ConnectedApp, OAuthAccess } from '@/AIP/connectors/oauth/connectedApps';
 import { useConnectedAppActions, useConnectedApps } from '@/AIP/connectors/oauth/oauthData';
+import { MenuIcon } from '@/ui/icons/MenuIcon';
 
 // Settings › API: the apps connected over OAuth
 // (claude.ai, ChatGPT, …; ADR 0034). Each row says what the app may do and
@@ -72,8 +73,9 @@ export function ConnectedApps() {
                   <MoreHorizontal size={14} />
                 </Button>
               </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="min-w-[160px]">
-                <DropdownMenuItem variant="destructive" onSelect={() => void confirmDisconnect(app)}>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem onSelect={() => void confirmDisconnect(app)}>
+                  <MenuIcon name="disconnect" />
                   {t('Disconnect')}
                 </DropdownMenuItem>
               </DropdownMenuContent>

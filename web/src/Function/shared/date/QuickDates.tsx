@@ -17,7 +17,7 @@ export function QuickDates({ weekStartsOn, current, onPick }: {
     <div className="flex flex-wrap gap-1 border-b border-border/60 p-2">
       {quickDates(new Date(), weekStartsOn).map((q) => (
         <button key={q.key} type="button" onClick={() => onPick(q.value)}
-          className={`h-6 rounded-md px-2 text-[12px] transition-colors hover:bg-muted/60 hover:text-foreground ${q.value === current ? 'bg-muted/60 text-foreground' : 'text-muted-foreground'}`}>
+          className={`h-6 rounded-md px-2 text-[12px] transition-colors hover:bg-[var(--surface-strong)] hover:text-foreground ${q.value === current ? 'bg-muted/60 text-foreground' : 'text-muted-foreground'}`}>
           {t(q.label)}
         </button>
       ))}

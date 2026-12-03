@@ -21,7 +21,6 @@ import { NotebookList } from './NotebookList';
 import { SectionsPane } from './SectionsPane';
 import { IslandHeader } from '@/Function/shared/MainIsland';
 import { ActionsButton, type ActionItem } from '@/Function/shared/ActionMenus';
-import { FileDown, FilePlus, Trash2 } from '@/ui/icons';
 import { DOCX_MIME, writeDocx } from '@/Function/office/docxWriter';
 import { downloadBytes } from '@/Function/office/downloadFile';
 import { ItemIcon } from '@/Function/shared/itemIcon/ItemIcon';
@@ -199,13 +198,13 @@ export function NotebookSurface({ visible, navigation, onNavigate, onViewChange,
 
   // The "⋯" beside the path: what can be done with the page open here.
   const pageItems: ActionItem[] = [
-    ...(filesParentId ? [{ key: 'new-page', label: t('New page'), icon: <FilePlus size={14} />, onSelect: () => void handleAddFile() }] : []),
+    ...(filesParentId ? [{ key: 'new-page', label: t('New page'), icon: 'newPage' as const, onSelect: () => void handleAddFile() }] : []),
     ...(selectedFile && !contentLoading ? [
-      { key: 'export-word', label: t('Export to Word'), icon: <FileDown size={14} />, onSelect: () => {
+      { key: 'export-word', label: t('Export to Word'), icon: 'export' as const, onSelect: () => {
         const name = selectedFile.name || t('Untitled');
         void writeDocx(html, name).then((bytes) => downloadBytes(bytes, `${name}.docx`, DOCX_MIME));
       } },
-      { key: 'delete-page', label: t('Delete page'), icon: <Trash2 size={14} />, destructive: true, separatorBefore: true, onSelect: () => void handleDeleteFile(selectedFile.id) },
+      { key: 'delete-page', label: t('Delete page'), icon: 'delete' as const, separatorBefore: true, onSelect: () => void handleDeleteFile(selectedFile.id) },
     ] : []),
   ];
 
@@ -225,7 +224,7 @@ export function NotebookSurface({ visible, navigation, onNavigate, onViewChange,
               { id: 'note', label: t('Note'), onClick: () => onNavigate({ noteFolderId: null, noteSectionId: null, noteId: null }) },
               ...(resolvedFolderId ? [{
                 id: 'book', label: folderDisplayName(nodes, resolvedFolderId),
-                icon: <ItemIcon icon={nodes.find((n) => n.id === resolvedFolderId)?.icon ?? null} color={null} size={13} fallback={<NavNoteIcon size={13} />} />,
+                icon: <ItemIcon icon={nodes.find((n) => n.id === resolvedFolderId)?.icon ?? null} color={null} size={14} fallback={<NavNoteIcon size={14} />} />,
                 onClick: activeSectionName ? () => onNavigate({ noteFolderId: resolvedFolderId, noteSectionId: null, noteId: null }) : undefined,
               }] : []),
               ...(activeSectionName ? [{ id: 'section', label: activeSectionName }] : []),
@@ -288,7 +287,7 @@ export function NotebookSurface({ visible, navigation, onNavigate, onViewChange,
                   onToggleFilesPane={() => setFilesPaneOpen((v) => !v)}
                 />
               ) : selectedFile ? (
-                !contentError && <div role="status" className="flex-1 flex items-center justify-center text-sm text-muted-foreground">{t('Loading Note…')}</div>
+                !contentError && <div role="status" className="flex-1 flex items-center justify-center text-[13px] leading-5 text-muted-foreground">{t('Loading Note…')}</div>
               ) : (
                 <div className="flex-1 flex items-center justify-center text-center px-8 py-12">
                   <p className="text-[13px] text-muted-foreground">{t('Select a page to start writing.')}</p>

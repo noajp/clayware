@@ -48,7 +48,7 @@ export function RecordCalendar({ app, date, records, onOpen }: {
   return (
     <div className="flex min-h-0 flex-1 flex-col px-[30px] pb-4 max-md:px-4">
       <div className="flex h-10 items-center gap-1">
-        <h2 className="mr-2 text-[14px] font-semibold text-foreground">{new Intl.DateTimeFormat(locale, { year: 'numeric', month: 'long' }).format(month)}</h2>
+        <h2 className="mr-2 text-[15px] font-semibold text-foreground">{new Intl.DateTimeFormat(locale, { year: 'numeric', month: 'long' }).format(month)}</h2>
         <Button type="button" variant="ghost" size="icon-sm" aria-label={t('Previous month')} onClick={() => step(-1)}><ChevronLeft size={14} /></Button>
         <Button type="button" variant="ghost" size="icon-sm" aria-label={t('Next month')} onClick={() => step(1)}><ChevronRight size={14} /></Button>
         <Button type="button" variant="ghost" size="sm" onClick={() => { const now = new Date(); setMonth(new Date(now.getFullYear(), now.getMonth(), 1)); }}>{t('Today')}</Button>
@@ -73,7 +73,7 @@ export function RecordCalendar({ app, date, records, onOpen }: {
                   {shown.map((r) => (
                     <li key={r.id}>
                       <button type="button" onClick={() => onOpen(r.id)} title={app.nameOf(r)}
-                        className="flex h-6 w-full items-center gap-1.5 rounded-[5px] bg-[var(--accent-subtle)] px-1.5 text-left text-[12px] text-foreground outline-none hover:bg-[var(--surface-strong)] focus-visible:bg-[var(--surface-strong)]">
+                        className="flex h-6 w-full items-center gap-1.5 rounded-[4px] bg-[var(--accent-subtle)] px-1.5 text-left text-[12px] text-foreground outline-none hover:bg-[var(--surface-strong)] focus-visible:bg-[var(--surface-strong)]">
                         {r.stage !== 'confirmed' && <StageMark stage={r.stage} size={12} />}
                         <span className="truncate">{app.nameOf(r)}</span>
                       </button>

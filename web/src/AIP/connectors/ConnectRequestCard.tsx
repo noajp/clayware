@@ -64,7 +64,7 @@ export function ConnectRequestCard({ spaceId, needs, waitingFor, onContinue }: {
   if (missing.length === 0) {
     return (
       <div className="flex items-center gap-3 rounded-lg border border-border/60 px-3 py-2.5">
-        <Plug size={15} className="shrink-0 text-muted-foreground" />
+        <Plug size={16} className="shrink-0 text-muted-foreground" />
         <p className="flex-1 text-[13px] text-muted-foreground">{t('{names} is connected', { names: names.join('、') })}</p>
         {onContinue && (
           <Button size="sm" variant="primary" onClick={onContinue}>
@@ -106,7 +106,7 @@ export function ConnectRequestCard({ spaceId, needs, waitingFor, onContinue }: {
   };
   return (
     <div className="flex flex-wrap items-center gap-3 rounded-lg border border-border/60 px-3 py-2.5">
-      <Plug size={15} className="shrink-0 text-muted-foreground" />
+      <Plug size={16} className="shrink-0 text-muted-foreground" />
       <div className="min-w-0 flex-1">
         {unconnectedNames.length > 0 && <p className="text-[13px] text-foreground">{t('Not connected: {names}', { names: unconnectedNames.join('、') })}</p>}
         {reauthNames.length > 0 && <p className="text-[13px] text-foreground">{t('Sign-in expired: {names}', { names: reauthNames.join('、') })}</p>}

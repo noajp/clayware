@@ -11,6 +11,7 @@ import { DesignFrame } from '../design/DesignFrame';
 import { designDocument, designHandoff, type DesignSource } from '../design/model';
 import { WidgetHeaderAction, useWidgetMeta } from '../WidgetFrame';
 import type { WidgetProps } from '../types';
+import { MenuIcon } from '@/ui/icons/MenuIcon';
 
 function download(design: DesignSource) {
   const blob = new Blob([designDocument(design, window.location.origin)], { type: 'text/html' });
@@ -62,7 +63,7 @@ export function DesignWidget({ host, instanceId }: WidgetProps) {
     finally { setBusy(false); }
   }
 
-  if (store.loading) return <p className="text-sm text-muted-foreground">{t('Loading the design…')}</p>;
+  if (store.loading) return <p className="text-[13px] leading-5 text-muted-foreground">{t('Loading the design…')}</p>;
   const locked = busy || !!host.readOnly || !!store.error;
   const showComposer = editing || !store.current || !!store.draft;
 
@@ -72,24 +73,24 @@ export function DesignWidget({ host, instanceId }: WidgetProps) {
       {store.current && <DropdownMenu>
         <DropdownMenuTrigger asChild><Button variant="ghost" size="icon-sm" aria-label={t('Design actions')}><MoreHorizontal size={14} /></Button></DropdownMenuTrigger>
         <MenuShell as="dropdown" align="end">
-          <DropdownMenuItem onSelect={() => { void navigator.clipboard.writeText(designHandoff(store.current!)).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1500); }); }}>{t('Copy HTML and CSS')}</DropdownMenuItem>
-          <DropdownMenuItem onSelect={() => download(store.current!)}>{t('Download as HTML')}</DropdownMenuItem>
-          {store.previous && <DropdownMenuItem disabled={locked} onSelect={() => void run(() => store.restore())}>{t('Bring back the previous design')}</DropdownMenuItem>}
+          <DropdownMenuItem onSelect={() => { void navigator.clipboard.writeText(designHandoff(store.current!)).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1500); }); }}><MenuIcon name="copy" />{t('Copy HTML and CSS')}</DropdownMenuItem>
+          <DropdownMenuItem onSelect={() => download(store.current!)}><MenuIcon name="download" />{t('Download as HTML')}</DropdownMenuItem>
+          {store.previous && <DropdownMenuItem disabled={locked} onSelect={() => void run(() => store.restore())}><MenuIcon name="reset" />{t('Bring back the previous design')}</DropdownMenuItem>}
         </MenuShell>
       </DropdownMenu>}
     </WidgetHeaderAction>
 
     {shown && <DesignFrame design={shown} label={store.draft ? t('Preview: {title}', { title: shown.title }) : shown.title} />}
-    {copied && <p role="status" className="text-xs text-muted-foreground">{t('Copied.')}</p>}
+    {copied && <p role="status" className="text-[12px] leading-4 text-muted-foreground">{t('Copied.')}</p>}
 
     {store.draft && <div className="flex flex-wrap items-center gap-2">
-      <p className="mr-auto text-xs text-muted-foreground">{t('Preview · only you see this until you use it. It then replaces the design for everyone.')}</p>
+      <p className="mr-auto text-[12px] leading-4 text-muted-foreground">{t('Preview · only you see this until you use it. It then replaces the design for everyone.')}</p>
       <Button variant="primary" size="sm" disabled={locked} onClick={() => void run(async () => { await store.adopt(); setEditing(false); setPrompt(''); lastSaved.current = ''; })}>{t('Use this design')}</Button>
       <Button variant="ghost" size="sm" disabled={locked} onClick={() => void run(() => store.discard())}>{t('Discard preview')}</Button>
     </div>}
 
     {showComposer && !host.readOnly && <form onSubmit={e => { e.preventDefault(); void run(() => store.generate(prompt)); }}>
-      {!shown && <p className="mb-2 text-sm text-muted-foreground">{t('Describe a screen, a card, a slide visual or a diagram. AI draws it in HTML and SVG at a fixed size; you can revise it by describing what to change.')}</p>}
+      {!shown && <p className="mb-2 text-[13px] leading-5 text-muted-foreground">{t('Describe a screen, a card, a slide visual or a diagram. AI draws it in HTML and SVG at a fixed size; you can revise it by describing what to change.')}</p>}
       <TextComposer aria-label={t('Describe the design')} rows={3} maxLength={8000} value={prompt} disabled={locked} onChange={e => setPrompt(e.target.value)}
         placeholder={shown ? t('Example: Make the headline larger, move the price under it, and use the accent colour for the button.') : t('Example: A 1200 × 800 pricing section with three plans, the middle one highlighted.')}
         hint={t('Uses AI when you generate')}
@@ -97,10 +98,10 @@ export function DesignWidget({ host, instanceId }: WidgetProps) {
       />
     </form>}
 
-    {(error || store.error) && <div role="alert" className="space-y-1 text-sm text-destructive">
+    {(error || store.error) && <div role="alert" className="space-y-1 text-[13px] leading-5 text-destructive">
       <p>{error ?? store.error}</p>
       <Button variant="ghost" size="sm" disabled={busy} onClick={() => void run(async () => { const result = await store.reload(); if (result.error) throw result.error; })}>{t('Reload saved design')}</Button>
     </div>}
-    {host.readOnly && !shown && <p className="text-sm text-muted-foreground">{t('No design yet.')}</p>}
+    {host.readOnly && !shown && <p className="text-[13px] leading-5 text-muted-foreground">{t('No design yet.')}</p>}
   </div>;
 }

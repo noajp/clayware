@@ -39,6 +39,7 @@ import { clearInstallSession, saveInstallSession, takeInstallSession } from './i
 import { RegistrySection } from './RegistrySection';
 import { PromotionsSection } from './PromotionDrafts';
 import { TryDefinition } from './TryDefinition';
+import { MenuIcon } from '@/ui/icons/MenuIcon';
 
 // Settings › AI › Harnesses: how a kind of work is carried out by AI — the
 // goal, the steps or loop, where it stops, the result's shape, the
@@ -331,19 +332,19 @@ export function HarnessesPanel() {
                         <div className="flex min-w-0 flex-wrap items-center gap-2">
                           <span className={cn('truncate text-[13px] font-medium', d.enabled ? 'text-foreground' : 'text-muted-foreground')}>{d.name}</span>
                           {isDefault && (
-                            <span className="shrink-0 rounded-[4px] bg-[var(--accent-subtle)] px-1.5 py-px text-[11px] font-medium text-[var(--accent-text)]">
+                            <span className="shrink-0 rounded-sm bg-[var(--accent-subtle)] px-1.5 py-px text-[11px] font-medium text-[var(--accent-text)]">
                               {t('Default')}
                             </span>
                           )}
                           {metaParts.length > 0 && (
-                            <span className="truncate text-[11.5px] text-muted-foreground/80">
+                            <span className="truncate text-[12px] text-muted-foreground">
                               {metaParts.join(' · ')}
                             </span>
                           )}
                         </div>
                         <div className="truncate text-[12px] text-muted-foreground">{firstLine(d.body)}</div>
                         {needs.length > 0 && (
-                          <div className="text-[11.5px] text-[var(--status-warning)]">
+                          <div className="text-[12px] text-[var(--status-warning)]">
                             {t('Needs: {names}', { names: needs.map((n) => n.name).join(', ') })}
                           </div>
                         )}
@@ -359,7 +360,8 @@ export function HarnessesPanel() {
                     {needs.length === 0 && relation.kind === 'update-available' && item && (
                       <Button size="xs" variant="secondary" disabled={busy !== null}
                         onClick={() => setReviewing({ definition: d, item })}>
-                        {t('Update v{from} → v{to}', { from: relation.installedVersion, to: relation.catalogVersion })}
+                        <MenuIcon name="update" />
+                              {t('Update v{from} → v{to}', { from: relation.installedVersion, to: relation.catalogVersion })}
                       </Button>
                     )}
                     <Switch
@@ -374,24 +376,27 @@ export function HarnessesPanel() {
                           <MoreHorizontal size={14} />
                         </Button>
                       </DropdownMenuTrigger>
-                      <DropdownMenuContent align="end" className="min-w-[180px]">
-                        <DropdownMenuItem onSelect={() => setEditing(d)}>{t('Edit')}</DropdownMenuItem>
+                      <DropdownMenuContent align="end">
+                        <DropdownMenuItem onSelect={() => setEditing(d)}><MenuIcon name="edit" />{t('Edit')}</DropdownMenuItem>
                         {d.enabled && (
-                          <DropdownMenuItem onSelect={() => setTrying(d)}>{t('Try')}</DropdownMenuItem>
+                          <DropdownMenuItem onSelect={() => setTrying(d)}><MenuIcon name="try" />{t('Try')}</DropdownMenuItem>
                         )}
                         {relation.kind === 'update-available' && item && needs.length > 0 && (
                           <DropdownMenuItem onSelect={() => setReviewing({ definition: d, item })}>
-                            {t('Update v{from} → v{to}', { from: relation.installedVersion, to: relation.catalogVersion })}
+                            <MenuIcon name="update" />
+                              {t('Update v{from} → v{to}', { from: relation.installedVersion, to: relation.catalogVersion })}
                           </DropdownMenuItem>
                         )}
                         {relation.kind === 'legacy-unknown' && item && (
                           <DropdownMenuItem onSelect={() => setReviewing({ definition: d, item })}>
+                            <MenuIcon name="review" />
                             {t('Review catalog version')}
                           </DropdownMenuItem>
                         )}
                         {isOwner && d.enabled && (
                           <DropdownMenuItem onSelect={() => void act(d.id, () => fallback.set(isDefault ? null : d.id))}>
-                            {isDefault ? t('Stop using as default') : t('Make default')}
+                            <MenuIcon name={isDefault ? 'unstar' : 'star'} />
+                          {isDefault ? t('Stop using as default') : t('Make default')}
                           </DropdownMenuItem>
                         )}
                       </DropdownMenuContent>
@@ -554,7 +559,7 @@ function ConnectorChips({ names, connected }: { names: string[]; connected: stri
     <div className="flex flex-wrap items-center gap-1">
       <span className="text-[11px] text-muted-foreground">{t('Uses')}</span>
       {names.map((n) => (
-        <span key={n} className={cn('rounded-[5px] border border-[var(--border-default)] px-1.5 py-0.5 text-[11px]',
+        <span key={n} className={cn('rounded-md border border-[var(--border-default)] px-1.5 py-0.5 text-[11px]',
           have.has(n.toLowerCase().replace(/\s+/g, '')) ? 'text-[var(--text-secondary)]' : 'text-muted-foreground')}>
           {n}
         </span>
@@ -570,7 +575,7 @@ function CheckSummary({ diagnostics }: { diagnostics: Diagnostic[] }) {
   const warnings = diagnostics.filter((d) => d.severity === 'warning').length;
   if (!errors && !warnings) return null;
   return (
-    <span className={cn('shrink-0 text-[11.5px] font-medium tabular-nums', errors ? 'text-[var(--status-danger)]' : 'text-[var(--status-warning)]')}>
+    <span className={cn('shrink-0 text-[12px] font-medium tabular-nums', errors ? 'text-[var(--status-danger)]' : 'text-[var(--status-warning)]')}>
       {errors ? t('Problems: {count}', { count: errors }) : t('Warnings: {count}', { count: warnings })}
     </span>
   );
@@ -749,7 +754,7 @@ function ConstraintsSection({ spaceId, isOwner, bodiesById }: {
   };
   return (
     <div className="space-y-2">
-      <h3 className="text-[13px] font-medium text-foreground">{t('Learned constraints')}</h3>
+      <h3 className="text-[13px] font-semibold text-foreground">{t('Learned constraints')}</h3>
       <p className="text-[11px] tabular-nums text-muted-foreground">
         {t('{proposed} drafted · {activated} active · {established} established · {ineffective} not helping', {
           proposed: kpi.proposed, activated: kpi.active, established: kpi.established, ineffective: kpi.ineffective,

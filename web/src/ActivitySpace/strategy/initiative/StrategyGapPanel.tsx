@@ -231,7 +231,7 @@ export function StrategyGapPanel({ strategyId, strategyName, strategyUpdatedAt, 
                 {report.unanchored.length > UNANCHORED_SHOWN && (
                   <li>
                     <button type="button" onClick={() => setShowAllUnanchored((v) => !v)}
-                      className="w-full px-3 py-1.5 text-left text-[12px] text-muted-foreground hover:bg-foreground/[0.04] hover:text-foreground">
+                      className="w-full px-3 py-1.5 text-left text-[12px] text-muted-foreground hover:bg-muted/40 hover:text-foreground">
                       {showAllUnanchored ? t('Show fewer') : t('Show {n} more', { n: report.unanchored.length - UNANCHORED_SHOWN })}
                     </button>
                   </li>
@@ -260,7 +260,7 @@ function GapGroup({ title, count, danger = false, children }: { title: string; c
 function ElementRow({ element, fallbackTitle, note, onOpen }: { element?: ElementWithDetails; fallbackTitle: string; note?: string; onOpen: () => void }) {
   return (
     <li>
-      <button type="button" onClick={onOpen} className="flex w-full items-start gap-2.5 px-3 py-1.5 text-left hover:bg-foreground/[0.04]">
+      <button type="button" onClick={onOpen} className="flex w-full items-start gap-2.5 px-3 py-1.5 text-left hover:bg-muted/40">
         <span className="mt-[3px] shrink-0">
           {element ? <ElementProgressMark size={14} status={element.status} progress={getElementProgress(element)} /> : <ElementIcon size={14} />}
         </span>
@@ -297,7 +297,7 @@ function FindingRow({ finding, element, onOpen }: { finding: GapFinding; element
   return (
     <li>
       {onOpen ? (
-        <button type="button" onClick={onOpen} className="flex w-full items-start gap-2.5 px-3 py-2 text-left hover:bg-foreground/[0.04]">{body}</button>
+        <button type="button" onClick={onOpen} className="flex w-full items-start gap-2.5 px-3 py-2 text-left hover:bg-muted/40">{body}</button>
       ) : (
         <div className="flex items-start gap-2.5 px-3 py-2">{body}</div>
       )}

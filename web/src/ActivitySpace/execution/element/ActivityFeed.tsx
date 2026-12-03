@@ -28,7 +28,7 @@ const RECENT_POINTS = 8;
 function MarkDot({ mark, count, color }: { mark: Mark; count?: number; color: string }) {
   if (mark === 'fold') {
     return (
-      <span className="flex size-[18px] items-center justify-center rounded-full border bg-card text-[10px] tabular-nums text-muted-foreground"
+      <span className="flex size-[18px] items-center justify-center rounded-full border bg-card text-[11px] tabular-nums text-muted-foreground"
         style={{ borderColor: color }}>
         {count}
       </span>
@@ -96,7 +96,7 @@ export function ActivityFeed({ entries, compact = false }: { entries: Entry[]; c
     );
   }
   const textCls = compact ? 'text-[12px]' : 'text-[13px]';
-  const timeCls = `shrink-0 pl-2 tabular-nums text-muted-foreground ${compact ? 'text-[11px]' : 'text-[11.5px]'}`;
+  const timeCls = `shrink-0 pl-2 tabular-nums text-muted-foreground ${compact ? 'text-[11px]' : 'text-[12px]'}`;
   const say = (e: Entry) => {
     const change = e.kind === 'status' ? readStatusChange(e.detail) : null;
     return change ? `${change[0] === '—' ? '—' : statusLabel(change[0])} → ${statusLabel(change[1])}` : readableDetail(e.detail);

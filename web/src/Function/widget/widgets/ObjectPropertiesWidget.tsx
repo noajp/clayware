@@ -2,7 +2,7 @@
 import { Button } from '@/ui/button';
 
 import { useCallback, useMemo } from 'react';
-import { Calendar, User as UserIcon, X } from '@/ui/icons';
+import { Calendar, User as UserIcon } from '@/ui/icons';
 import {
   updateObject,
   useStrategies,
@@ -40,6 +40,7 @@ import { useI18n } from '@/Function/i18n/I18nProvider';
 import { parseDateOnly, toDateOnlyString, isOverdue } from '@/Function/shared/dateUtils';
 import { useModelKeyCheck } from '@/Function/team/useModelKeyCheck';
 import { ModelKeyRow } from '@/Function/team/ModelKeyRow';
+import { MenuIcon } from '@/ui/icons/MenuIcon';
 
 // =============================================================
 // Properties — the Object's typed metadata, as a rail island.
@@ -235,14 +236,14 @@ function TypePickerRow({
           />
         </button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="start" className="min-w-[180px]">
+      <DropdownMenuContent align="start">
         {options.length === 0 && (
           <div className="px-2 py-1.5 text-[12px] text-muted-foreground italic">
             {t('No types defined yet.')}
           </div>
         )}
         {options.map((option) => (
-          <DropdownMenuItem key={option} onClick={() => onChange(option)} className="gap-2">
+          <DropdownMenuItem key={option} onClick={() => onChange(option)}>
             <ElementTypeIcon size={12} />
             <span className="flex-1 truncate">{option}</span>
             {currentType === option && <MenuCheck />}
@@ -251,8 +252,8 @@ function TypePickerRow({
         {currentType && (
           <>
             <DropdownMenuSeparator />
-            <DropdownMenuItem onClick={() => onChange(null)} className="text-muted-foreground gap-2">
-              <X size={12} />
+            <DropdownMenuItem onClick={() => onChange(null)}>
+              <MenuIcon name="clear" />
               {t('Clear')}
             </DropdownMenuItem>
           </>
@@ -354,12 +355,12 @@ function LeadPickerRow({
           />
         </button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="start" className="min-w-[200px]">
+      <DropdownMenuContent align="start">
         {workers.length === 0 && (
           <div className="px-2 py-1.5 text-[12px] text-muted-foreground italic">{t('No Workers')}</div>
         )}
         {workers.map((w) => lead?.id !== w.id && keyMissing(w) ? <ModelKeyRow key={w.id} worker={w} /> : (
-          <DropdownMenuItem key={w.id} onClick={() => onChange(w.id)} className="gap-2">
+          <DropdownMenuItem key={w.id} onClick={() => onChange(w.id)}>
             <WorkerAvatar worker={w} size={16} />
             <span className="flex-1 truncate">{w.name}</span>
             <ReachHint worker={w} />
@@ -369,8 +370,8 @@ function LeadPickerRow({
         {lead && (
           <>
             <DropdownMenuSeparator />
-            <DropdownMenuItem onClick={() => onChange(null)} className="text-muted-foreground gap-2">
-              <X size={12} />
+            <DropdownMenuItem onClick={() => onChange(null)}>
+              <MenuIcon name="clear" />
               {t('Clear')}
             </DropdownMenuItem>
           </>

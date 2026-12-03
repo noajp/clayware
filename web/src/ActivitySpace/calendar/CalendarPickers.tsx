@@ -71,11 +71,11 @@ export function CalendarPeoplePicker() {
             return (
               <li key={worker.id}>
                 <button type="button" role="switch" aria-checked={on} onClick={() => setCalendarWorkerHidden(worker.id, on)}
-                  className={`flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-[12px] transition-colors hover:bg-foreground/[0.06] ${on ? 'text-foreground' : 'text-muted-foreground'}`}>
+                  className={`flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-[12px] transition-colors hover:bg-muted/40 ${on ? 'text-foreground' : 'text-muted-foreground'}`}>
                   <WorkerAvatar worker={worker} size={18} className={on ? undefined : 'opacity-50'} />
                   <span className="min-w-0 flex-1 truncate">{worker.name}</span>
                   <span className={`flex h-4 w-4 items-center justify-center rounded border ${on ? 'border-[var(--accent-default)] bg-[var(--accent-default)] text-primary-foreground' : 'border-[var(--border-strong)]'}`}>
-                    {on && <Check size={11} />}
+                    {on && <Check size={12} />}
                   </span>
                 </button>
               </li>
@@ -111,7 +111,7 @@ export function CalendarMonthPicker({ title, value, onPick }: {
   return (
     <Popover open={open} onOpenChange={(next) => { setOpen(next); if (!next) setBrowsed(null); }}>
       <PopoverTrigger asChild>
-        <Button variant="ghost" size="sm" aria-label={t('Choose a date')} className="text-base font-semibold">
+        <Button variant="ghost" size="sm" aria-label={t('Choose a date')} className="text-[15px] leading-6 font-semibold">
           {title}<ChevronDown size={12} className="opacity-60" />
         </Button>
       </PopoverTrigger>
@@ -136,8 +136,8 @@ export function CalendarMonthPicker({ title, value, onPick }: {
                 className={`mx-auto flex h-7 w-7 items-center justify-center rounded-full text-[12px] leading-none tabular-nums transition-colors ${
                   isToday ? 'bg-[var(--accent-default)] font-semibold text-primary-foreground'
                   : selected ? 'bg-foreground/[0.1] font-medium text-foreground'
-                  : inMonth ? 'text-foreground hover:bg-foreground/[0.06]'
-                  : 'text-muted-foreground hover:bg-foreground/[0.06]'
+                  : inMonth ? 'text-foreground hover:bg-muted/40'
+                  : 'text-muted-foreground hover:bg-muted/40'
                 }`}>
                 {parseDateOnly(date)!.getDate()}
               </button>

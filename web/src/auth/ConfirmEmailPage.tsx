@@ -46,8 +46,8 @@ export function ConfirmEmailPage() {
       <main className="w-full max-w-sm p-8 text-center" aria-live="polite">
         {status === 'failed' ? (
           <div role="alert">
-            <h1 className="text-lg font-semibold text-foreground mb-2">{t('This link no longer works')}</h1>
-            <p className="text-sm text-muted-foreground mb-6">
+            <h1 className="text-[18px] leading-7 font-semibold text-foreground mb-2">{t('This link no longer works')}</h1>
+            <p className="text-[13px] leading-5 text-muted-foreground mb-6">
               {t('Confirmation links work once and expire after a while. If you already confirmed your email, sign in. Otherwise, sign up again to get a new link.')}
             </p>
             <Button variant="primary" size="lg" className="w-full" onClick={() => window.location.assign('/login')}>
@@ -65,10 +65,10 @@ export function ConfirmEmailPage() {
                 <div className="w-5 h-5 border-2 border-[var(--primary-foreground)]/30 border-t-[var(--primary-foreground)] rounded-full animate-spin" aria-hidden="true" />
               )}
             </div>
-            <h1 className="text-lg font-semibold text-foreground mb-2">
+            <h1 className="text-[18px] leading-7 font-semibold text-foreground mb-2">
               {t(status === 'confirmed' ? 'Email confirmed' : 'Confirming your email…')}
             </h1>
-            <p className="text-sm text-muted-foreground">
+            <p className="text-[13px] leading-5 text-muted-foreground">
               {t(status === 'confirmed' ? 'Opening Clayware…' : 'This takes a moment.')}
             </p>
           </>

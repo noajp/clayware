@@ -54,7 +54,7 @@ function CardShell({ onOpen, muted, children }: {
   return (
     <button type="button" onClick={onOpen} className={`group/created ${face} ${CARD_HOVER}`}>
       {children}
-      <ChevronRight size={13} className="shrink-0 text-muted-foreground/50 transition-transform group-hover/created:translate-x-0.5 group-hover/created:text-foreground" />
+      <ChevronRight size={14} className="shrink-0 text-muted-foreground/50 transition-transform group-hover/created:translate-x-0.5 group-hover/created:text-foreground" />
     </button>
   );
 }
@@ -72,14 +72,14 @@ function ElementCreatedCard({ entity }: { entity: CreatedEntity }) {
         elementId: entity.id,
         ...(objectId ? { objectId } : {}),
       })}>
-      <ElementIcon size={15} className="shrink-0 text-muted-foreground" />
+      <ElementIcon size={16} className="shrink-0 text-muted-foreground" />
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="flex min-w-0 items-center gap-1.5">
           <span className="min-w-0 truncate text-[13px] text-foreground">{element?.title ?? entity.title}</span>
           <DisplayIdChip id={element?.display_id ?? entity.displayId} size="xs" />
         </span>
-        <span className="mt-0.5 flex min-w-0 items-center gap-1.5 text-[11.5px] text-muted-foreground">
-          {status && <ElementProgressMark status={status as ElementStatus} progress={element?.progress ?? 0} size={13} />}
+        <span className="mt-0.5 flex min-w-0 items-center gap-1.5 text-[12px] text-muted-foreground">
+          {status && <ElementProgressMark status={status as ElementStatus} progress={element?.progress ?? 0} size={14} />}
           {status && <span className="shrink-0">{statusLabel(status)}</span>}
           {object?.name && <span className="min-w-0 truncate">· {object.name}</span>}
           {gone && <span className="shrink-0">{t('Deleted')}</span>}
@@ -96,10 +96,10 @@ function ObjectCreatedCard({ entity }: { entity: CreatedEntity }) {
   return (
     <CardShell muted={gone}
       onOpen={gone ? undefined : () => openInApp('objects', { objectId: entity.id })}>
-      <ObjectIcon size={15} className="shrink-0 text-muted-foreground" />
+      <ObjectIcon size={16} className="shrink-0 text-muted-foreground" />
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="min-w-0 truncate text-[13px] text-foreground">{object?.name ?? entity.title}</span>
-        <span className="mt-0.5 flex items-center gap-1.5 text-[11.5px] text-muted-foreground">
+        <span className="mt-0.5 flex items-center gap-1.5 text-[12px] text-muted-foreground">
           <span>{t('Object')}</span>
           {object?.prefix && (
             <>
@@ -124,11 +124,11 @@ function StrategyCreatedCard({ entity }: { entity: CreatedEntity }) {
     <CardShell muted={gone}
       onOpen={gone ? undefined : () => openInApp('strategy', { strategyId: entity.id })}>
       {Glyph && (
-        <span className="shrink-0 text-muted-foreground"><Glyph size={15} /></span>
+        <span className="shrink-0 text-muted-foreground"><Glyph size={16} /></span>
       )}
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="min-w-0 truncate text-[13px] text-foreground">{live?.name ?? entity.title}</span>
-        <span className="mt-0.5 flex items-center gap-1.5 text-[11.5px] text-muted-foreground">
+        <span className="mt-0.5 flex items-center gap-1.5 text-[12px] text-muted-foreground">
           <span>{t('Portfolio')}</span>
           {gone && <span>· {t('Deleted')}</span>}
         </span>
@@ -175,10 +175,10 @@ function PullRequestCreatedCard({ entity }: { entity: CreatedEntity }) {
   return (
     <CardShell muted={gone}
       onOpen={gone || !url ? undefined : () => window.open(url, '_blank', 'noopener,noreferrer')}>
-      <StateIcon size={15} className={`shrink-0 ${meta?.color ?? 'text-muted-foreground'}`} />
+      <StateIcon size={16} className={`shrink-0 ${meta?.color ?? 'text-muted-foreground'}`} />
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="min-w-0 truncate text-[13px] text-foreground">{change?.title ?? entity.title}</span>
-        <span className="mt-0.5 flex min-w-0 items-center gap-1.5 text-[11.5px] text-muted-foreground">
+        <span className="mt-0.5 flex min-w-0 items-center gap-1.5 text-[12px] text-muted-foreground">
           {repo && (
             <span className="min-w-0 truncate">{repo}{number ? ` #${number}` : ''}</span>
           )}

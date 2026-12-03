@@ -23,7 +23,7 @@ function AppDialog({ request }: { request: AppDialogRequest }) {
       <DialogTitle className="text-[15px] font-semibold">{request.kind === 'alert' ? t('Notice') : request.kind === 'prompt' ? t('Enter value') : t('Confirm action')}</DialogTitle>
       <DialogDescription className="whitespace-pre-wrap text-[13px] text-muted-foreground">{t(request.message)}</DialogDescription>
       <form className="space-y-4" onSubmit={event => { event.preventDefault(); if (request.kind !== 'confirm') accept(); }}>
-        {request.kind === 'prompt' && <input ref={input} aria-label={t(request.message)} defaultValue={request.initialValue} className="w-full rounded-md border-0 bg-muted/40 px-3 py-2 text-sm focus:bg-muted/60" />}
+        {request.kind === 'prompt' && <input ref={input} aria-label={t(request.message)} defaultValue={request.initialValue} className="w-full rounded-md border-0 bg-muted/40 px-3 py-2 text-[13px] leading-5 focus:bg-muted/60" />}
         <div className="flex justify-end gap-2">
           {request.kind !== 'alert' && <Button id={`app-dialog-cancel-${request.id}`} type="button" variant="secondary" onClick={cancel}>{t('Cancel')}</Button>}
           <Button type="button" variant={request.kind === 'confirm' ? 'danger' : 'primary'} onClick={accept}>{request.kind === 'confirm' ? t('Confirm') : t('OK')}</Button>

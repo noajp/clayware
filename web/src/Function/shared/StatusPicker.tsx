@@ -133,7 +133,7 @@ export function StatusPicker({ element, size = 16, progress: progressOverride, t
             type="button"
             onClick={(e) => e.stopPropagation()}
             onMouseDown={(e) => e.stopPropagation()}
-            className="flex size-5 items-center justify-center rounded-full transition-colors hover:bg-muted/40"
+            className="flex size-5 items-center justify-center rounded-full transition-colors hover:bg-[var(--surface-strong)]"
             aria-label={t('Change status')}
           >
             <ElementStatusMark
@@ -191,18 +191,18 @@ export function StatusPicker({ element, size = 16, progress: progressOverride, t
                     commitProgress((e.target as HTMLInputElement).value);
                   }
                 }}
-                className="w-8 rounded text-[11.5px] tabular-nums bg-transparent text-right outline-none transition-colors hover:bg-muted/40 focus:bg-muted/40 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                className="w-8 rounded text-[12px] tabular-nums bg-transparent text-right outline-none transition-colors hover:bg-muted/40 focus:bg-muted/40 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
               />
-              <span className="text-[11.5px] text-muted-foreground ml-0.5">%</span>
+              <span className="text-[12px] text-muted-foreground ml-0.5">%</span>
               <span className="ml-1 flex flex-col">
                 <button type="button" aria-label={t('Increase progress')} tabIndex={-1}
                   onClick={() => { void commitProgress(String(stepProgress(parseInt(progressDraft, 10) || 0, 1))); }}
-                  className="flex h-2.5 w-4 items-center justify-center rounded-sm text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground">
+                  className="flex h-2.5 w-4 items-center justify-center rounded-sm text-muted-foreground transition-colors hover:bg-muted/40 hover:text-foreground">
                   <ChevronUp size={10} strokeWidth={2.5} />
                 </button>
                 <button type="button" aria-label={t('Decrease progress')} tabIndex={-1}
                   onClick={() => { void commitProgress(String(stepProgress(parseInt(progressDraft, 10) || 0, -1))); }}
-                  className="flex h-2.5 w-4 items-center justify-center rounded-sm text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground">
+                  className="flex h-2.5 w-4 items-center justify-center rounded-sm text-muted-foreground transition-colors hover:bg-muted/40 hover:text-foreground">
                   <ChevronDown size={10} strokeWidth={2.5} />
                 </button>
               </span>

@@ -47,7 +47,7 @@ const buttonVariants = cva(
          * The toolbar default. Transparent and unframed at rest; the hover ground is
          * `--surface-strong` for the reason MenuShell documents — in the light
          * themes `--accent` and the surface it sits on are the same colour, so
-         * `hover:bg-accent` paints nothing.
+         * `hover:bg-muted/40` paints nothing.
          */
         ghost:
           "border-transparent hover:border-transparent bg-transparent text-[var(--text-primary)] hover:bg-[var(--surface-strong)]",
@@ -126,6 +126,7 @@ function Button({
   const appearance = React.useContext(ButtonAppearance);
   const resolvedAlign = size?.startsWith('icon-') ? 'center' : align;
   const Comp = asChild ? Slot : "button"
+  const worded = !size?.startsWith('icon-') && !multiline;
 
   return (
     <Comp
@@ -134,11 +135,9 @@ function Button({
       data-size={size}
       data-shape={shape}
       className={cn(buttonVariants({ variant, size, align: resolvedAlign, shape, multiline, className }),
-        // Capsule / terminal-shaped (端子型) primary & danger CTAs — flat, zero bevel.
-        (variant === 'primary' || variant === 'danger') && !/(^|\s)rounded-/.test(className ?? '') && 'rounded-full',
-        (variant === 'primary' || variant === 'danger') && !size?.startsWith('icon-') && !/(^|\s)px-/.test(className ?? '') && 'px-3.5',
-        // Flat capsule view tabs under headers: borderless at rest, matte fill when selected.
-        appearance === 'control' && shape === 'tab' && !size?.startsWith('icon-') && !/(^|\s)px-/.test(className ?? '') && 'px-3',
+        // A button with words is a capsule, whatever it does — flat, no bevel — so
+        // two side by side are one shape. Icon-only ones stay square, except a filled one.
+        ((appearance === 'control' && worded) || variant === 'primary' || variant === 'danger') && !/(^|\s)rounded-/.test(className ?? '') && 'rounded-full',
         appearance === 'control' && shape === 'tab' && variant === 'ghost' && 'border-transparent hover:border-transparent bg-transparent text-[var(--text-secondary)] hover:bg-[var(--surface-strong)] hover:text-[var(--text-primary)]',
         appearance === 'control' && shape === 'tab' && variant === 'secondary' && 'bg-[var(--surface-strong)] border-transparent hover:border-transparent text-[var(--text-primary)] hover:bg-[var(--surface-strong)]',
         appearance !== 'control' && shape !== 'tab' && 'rounded-[var(--control-action-radius)] border-transparent hover:border-transparent aria-pressed:border-transparent aria-selected:border-transparent',

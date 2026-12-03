@@ -954,7 +954,7 @@ export function ListTable({
                           <span className="text-[15px] font-medium text-foreground min-w-0 truncate">
                             {section.name}
                           </span>
-                          <span className="text-muted-foreground/60 font-normal tabular-nums text-[15px] ml-2">
+                          <span className="text-muted-foreground/70 font-normal tabular-nums text-[15px] ml-2">
                             {itemCount}
                           </span>
                         </span>
@@ -970,7 +970,7 @@ export function ListTable({
                           <button
                             type="button"
                             onClick={(e) => { e.stopPropagation(); onAddElement(section); }}
-                            className="relative z-10 inline-flex items-center justify-center w-6 h-6 rounded-md text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
+                            className="relative z-10 inline-flex items-center justify-center w-6 h-6 rounded-md text-muted-foreground hover:text-foreground hover:bg-[var(--surface-strong)] transition-colors"
                             title={t('Add Element to {name}', { name: section.name })}
                             aria-label={t('Add Element to {name}', { name: section.name })}
                           >
@@ -1070,7 +1070,7 @@ export function ListTable({
                     </td>
                     <td colSpan={totalDataColumns + (hasTrailingCol ? 1 : 0)} className="bg-card pl-3.5 pr-0.5 py-2 min-w-0">
                       <div className="sticky left-[66px] flex w-fit items-center min-w-0 min-h-[1.875rem] text-muted-foreground">
-                        <span className="text-[14px] group-hover:text-foreground transition-colors">
+                        <span className="text-[13px] group-hover:text-foreground transition-colors">
                           {t('Add Object')}
                         </span>
                       </div>

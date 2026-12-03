@@ -62,7 +62,7 @@ export function AccountSettings() {
 
         <SettingRow label={t('User ID')} desc={t('Used by integrations and the Supabase Edge.')}>
           <div className="flex items-center gap-1.5">
-            <span className="rounded-[5px] bg-[var(--surface-muted)] px-2 py-1 font-mono text-[11px] text-muted-foreground select-all">
+            <span className="rounded-md bg-[var(--surface-muted)] px-2 py-1 font-mono text-[11px] text-muted-foreground select-all">
               {user?.id ?? '—'}
             </span>
             {user?.id && (
