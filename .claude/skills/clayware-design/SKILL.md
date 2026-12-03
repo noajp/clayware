@@ -38,6 +38,10 @@ Clayware の画面を作るときの決まり。値の正本はコードにあ�
 - **Clay** — レールの一番上の入口だけは Clay のキャラクター（王冠の幽霊。`ClayAvatar` が `public/clay/clay.glb` を 3D で描く。窓や枠で囲まない。3D を描けないときは同じ構図の静止画）で示し、その横に Space のロゴを並べない。AI を示すアイコン（AI に委ねる、AI のコメント、AI の Worker など）は、ロボットではなくドット絵の Clay（`Bot` アイコンが `public/clay/pixel-16.svg` / `pixel-24.svg` を出す。色は Clay 自身の色のまま）。モデル名（Claude など）を横に出さない。性能は Most capable / Advanced / Standard / Fast と書く
 - **一覧の表**・**進み具合の帯**・**マイルストーンの菱形**・**履歴の線** — 形と寸法は [references/patterns.md](references/patterns.md)
 
+### Sustainment の業務アプリ
+
+画面の構成・種類・部品・状態の示し方・入力・機能の組み方は [references/sustainment.md](references/sustainment.md)。`web/src/ActivitySpace/sustainment/` と業務の型に触るとき、定義書を組むときは必ず読む。
+
 ### 文言
 
 - 比喩を使わず、何ができるかをそのまま書く。実装されていることだけを書く

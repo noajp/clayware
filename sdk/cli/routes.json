@@ -1211,6 +1211,15 @@
       }
     },
     {
+      "tool": "getSustainmentDesignGuide",
+      "method": "GET",
+      "path": "/sustainment-design",
+      "summary": "How to put a function together so its screens are an application people can use: read before writing a definition",
+      "area": "sustainment",
+      "required": [],
+      "params": {}
+    },
+    {
       "tool": "createSustainment",
       "method": "POST",
       "path": "/sustainments",

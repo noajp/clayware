@@ -66,6 +66,7 @@ export const ROUTES: readonly Route[] = [
   { method: "POST", path: "/initiatives/{id}/intents", tool: "addIntent", idArg: "initiativeId", idIsUuid: true, creates: true, summary: "Add a success condition, assumption or decision to an Initiative" },
   { method: "PATCH", path: "/intents/{id}", tool: "updateIntent", idArg: "id", idIsUuid: true, summary: "Update an Initiative's intent (initiativeId in the body), e.g. a success condition's actual value" },
   { method: "GET", path: "/sustainments", tool: "listSustainments", summary: "Sustainments (a company's business apps) with their functions" },
+  { method: "GET", path: "/sustainment-design", tool: "getSustainmentDesignGuide", summary: "How to put a function together so its screens are an application people can use: read before writing a definition" },
   { method: "POST", path: "/sustainments", tool: "createSustainment", creates: true, summary: "Create a Sustainment" },
   { method: "POST", path: "/sustainments/{id}/functions", tool: "createSustainmentFunction", idArg: "sustainmentId", idIsUuid: true, creates: true, summary: "Add a function to a Sustainment, as a draft with its definition document" },
   { method: "GET", path: "/sustainment-functions/{id}", tool: "getSustainmentFunction", idArg: "id", idIsUuid: true, summary: "One function with its definition document and what publishing still needs" },

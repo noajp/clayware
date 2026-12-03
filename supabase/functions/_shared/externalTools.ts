@@ -45,6 +45,7 @@ export const EXTERNAL_READ_TOOLS = [
   "getSustainmentRecordHistory",
   "getSustainmentSubjectHistory",
   "getSustainmentProjection",
+  "getSustainmentDesignGuide",
   "listSustainmentClosings",
   "getMe",
   "search",
