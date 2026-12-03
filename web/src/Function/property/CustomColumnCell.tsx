@@ -161,7 +161,7 @@ function CustomColumnCellBody({
             {dateString ? <><CalendarIcon size={12} className="opacity-60" />{formatDate(dateString, locale)}</> : <EmptyCellMark />}
           </button>
         </PopoverTrigger>
-        <PopoverContent className="w-auto p-0 rounded-lg" align="start">
+        <PopoverContent className="w-auto p-0 rounded-[10px]" align="start">
           <Calendar
             mode="single"
             selected={selected}
@@ -260,7 +260,7 @@ function PersonCell({
           <CellText>{current ? current.name : <EmptyCellMark />}</CellText>
         </button>
       </PopoverTrigger>
-      <PopoverContent align="start" className="w-56 p-1 rounded-lg">
+      <PopoverContent align="start" className="w-56 p-1 rounded-[10px]">
         <div className="max-h-64 overflow-auto">
           {workers.length === 0 && !loading && (
             <div className="px-2 py-1.5 text-[12px] text-muted-foreground">
@@ -335,7 +335,7 @@ function TextCell({
           <CellText>{display || <EmptyCellMark />}</CellText>
         </button>
       </PopoverTrigger>
-      <PopoverContent align="start" className="w-72 p-2 rounded-lg">
+      <PopoverContent align="start" className="w-72 p-2 rounded-[10px]">
         <textarea
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
@@ -480,7 +480,7 @@ function ProgressCell({
           <span className="tabular-nums">{current ?? 0}%</span>
         </button>
       </PopoverTrigger>
-      <PopoverContent align="start" className="w-56 p-3 rounded-lg">
+      <PopoverContent align="start" className="w-56 p-3 rounded-[10px]">
         <div className="flex items-center justify-between pb-2">
           <span className="text-[12px] font-medium text-muted-foreground">{t('Progress')}</span>
           <div className="flex items-center gap-1">

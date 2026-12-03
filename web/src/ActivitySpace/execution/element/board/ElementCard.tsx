@@ -418,7 +418,7 @@ export function ElementCard({ element, onRefresh, onOpen, badge, object, extra, 
                   {dueDate ? formatElementDate(dueDate) : t('Date')}
                 </button>
               </PopoverTrigger>
-              <PopoverContent className="w-auto p-0 rounded-lg" align="start" onPointerDown={stop}>
+              <PopoverContent className="w-auto p-0 rounded-[10px]" align="start" onPointerDown={stop}>
                 <CalendarPicker
                   mode="single"
                   selected={dueDate ?? undefined}

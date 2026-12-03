@@ -277,7 +277,7 @@ export function BulkActionBar({
                 </TooltipTrigger>
                 <TooltipContent sideOffset={6}>{t('Set due date')}</TooltipContent>
               </Tooltip>
-              <PopoverContent align="start" side="top" sideOffset={8} className="w-auto p-0 rounded-lg">
+              <PopoverContent align="start" side="top" sideOffset={8} className="w-auto p-0 rounded-[10px]">
                 <Calendar
                   mode="single"
                   onSelect={(d) => onSetDueDate(d ? toDateOnlyString(d) : null)}

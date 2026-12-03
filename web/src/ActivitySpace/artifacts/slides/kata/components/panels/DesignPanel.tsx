@@ -144,7 +144,8 @@ export function DesignPanel() {
                   const id = saveLook(tx("ミックス {n}", "Mix {n}", { n: custom.length + 1 }), tokens, "mine");
                   useKata.getState().notify(tx("今のデザインをマイ世界観に保存しました", "Saved the current design to My looks"));
                   toEditor.current = true;
-                  setEditing(id);
+                  // Once the menu no longer traps focus, so the editor can take it.
+                  setTimeout(() => setEditing(id), 0);
                 }}
               >
                 <MenuIcon name="save" />{tx("今のデザインを保存", "Save current design")}
