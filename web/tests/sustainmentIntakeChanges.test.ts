@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
-const ledger = await import(new URL('../../supabase/functions/_shared/sustainmentLedger.ts', import.meta.url).pathname);
-const def = await import(new URL('../../supabase/functions/_shared/sustainmentDefinition.ts', import.meta.url).pathname);
-const tools = await import(new URL('../../supabase/functions/_shared/sustainmentTools.ts', import.meta.url).pathname);
+const ledger = await import(new URL('../../supabase/functions/_shared/sustainment/sustainmentLedger.ts', import.meta.url).pathname);
+const def = await import(new URL('../../supabase/functions/_shared/sustainment/sustainmentDefinition.ts', import.meta.url).pathname);
+const tools = await import(new URL('../../supabase/functions/_shared/sustainment/sustainmentTools.ts', import.meta.url).pathname);
 
 // S005 C6: a usage export sent again with three rows corrected. The column
 // names and the unit are the company's values.

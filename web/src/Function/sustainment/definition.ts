@@ -21,8 +21,8 @@
 //
 // Pure: the hooks store this in `sustainment_functions.definition`, the
 // page reads it back through `readDefinition`. The API and MCP entry
-// (supabase/functions/_shared/sustainmentTools.ts) checks the same shape
-// through supabase/functions/_shared/sustainmentDefinition.ts, which is
+// (supabase/functions/_shared/sustainment/sustainmentTools.ts) checks the same shape
+// through supabase/functions/_shared/sustainment/sustainmentDefinition.ts, which is
 // this file byte for byte (a test keeps them equal): change this one and
 // copy it over. It imports nothing, so the copy runs on Deno as it is.
 // =============================================================
@@ -193,7 +193,7 @@ const TRIGGER_KINDS = ['mail', 'webhook', 'schedule'] as const;
  *  attachments, or its text when it has none. */
 const MAIL_PARTS = ['pdf', 'image', 'text', 'any', 'body'] as const;
 /** How often a mail trigger looks, in minutes; the scheduler
- *  (supabase/functions/_shared/sustainmentTriggers.ts) looks every 15 when
+ *  (supabase/functions/_shared/sustainment/sustainmentTriggers.ts) looks every 15 when
  *  the definition does not say. */
 const MAIL_EVERY = { min: 5, max: 1440 } as const;
 
@@ -1132,7 +1132,7 @@ const IDENT_RULE = 'letters, digits and _, starting with a letter';
 /** A day's written form split into its tokens — yyyy, MM, M, dd, d, and
  *  anything that is not a letter between them — or null unless it uses
  *  each of year, month and day once. The ledger's intake reads days with
- *  the same tokens (supabase/functions/_shared/sustainmentLedger.ts). */
+ *  the same tokens (supabase/functions/_shared/sustainment/sustainmentLedger.ts). */
 function dateFormatTokens(format: string): string[] | null {
   const tokens = format.match(/yyyy|MM?|dd?|[^A-Za-z]/g) ?? [];
   if (tokens.join('') !== format) return null;

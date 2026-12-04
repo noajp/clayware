@@ -9,7 +9,7 @@ import { SUSTAINMENT_TRANSLATIONS } from '@/Function/i18n/sustainmentMessages';
 // supabase/migrations/…_sustainment_correction_proposals.sql): until the
 // proposal is confirmed the confirmed record stays what the ledger says, and
 // a step's condition reads whether the claim is such a correction.
-const ledger = await import(new URL('../../supabase/functions/_shared/sustainmentLedger.ts', import.meta.url).pathname);
+const ledger = await import(new URL('../../supabase/functions/_shared/sustainment/sustainmentLedger.ts', import.meta.url).pathname);
 
 const FN = '6f1d2c3b-4a59-4e68-8d7c-1b2a3f4e5d6c';
 const S1104 = '0b7a6c5d-4e3f-4a2b-9c1d-0e9f8a7b6c51';

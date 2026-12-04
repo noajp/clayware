@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { definitionErrors, evaluateNorms, readDefinition, rulesReadRecords } from '@/Function/sustainment/definition';
 
-const ledger = await import(new URL('../../supabase/functions/_shared/sustainmentLedger.ts', import.meta.url).pathname);
+const ledger = await import(new URL('../../supabase/functions/_shared/sustainment/sustainmentLedger.ts', import.meta.url).pathname);
 
 // Vessel S002 (a design office in Japan, invoices to receipts), C2: an
 // invoice claimed with only its net amount gets its consumption tax, its

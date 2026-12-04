@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 // Deno dependencies belong to the Edge runtime, not the web compiler graph.
-const defs = await import(new URL('../../supabase/functions/_shared/sustainmentDefinition.ts', import.meta.url).pathname);
+const defs = await import(new URL('../../supabase/functions/_shared/sustainment/sustainmentDefinition.ts', import.meta.url).pathname);
 
 // The calendar in the vessel's expressions (ELE_GAP-051): a day some months
 // or years on, and a day's year, month, day of the month and day of the

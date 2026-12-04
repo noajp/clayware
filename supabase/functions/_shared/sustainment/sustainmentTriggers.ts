@@ -1,9 +1,9 @@
 import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { errorMessage, type BoardActor, type ToolDef, type ToolResult } from "./boardTools.ts";
-import { nextCronRun } from "./cron.ts";
-import { toBase64 } from "./fileTools.ts";
-import { GOOGLE_GMAIL_ENDPOINT } from "./googleOAuth.ts";
-import { isAuthFailure, isSafeEndpoint, resolveCredential, resolvesToPublic, type IntegrationRow } from "./integrationClient.ts";
+import { errorMessage, type BoardActor, type ToolDef, type ToolResult } from "../boardTools.ts";
+import { nextCronRun } from "../cron.ts";
+import { toBase64 } from "../fileTools.ts";
+import { GOOGLE_GMAIL_ENDPOINT } from "../googleOAuth.ts";
+import { isAuthFailure, isSafeEndpoint, resolveCredential, resolvesToPublic, type IntegrationRow } from "../integrationClient.ts";
 import { readDefinition, type IntakeDef, type IntakeTrigger } from "./sustainmentDefinition.ts";
 import { runLedgerTool } from "./sustainmentLedger.ts";
 import { MAX_FILE_BYTES, MAX_TEXT_CHARS, fileKind, fromBase64, runReadingTool, sha256Hex, type FileKind, type ReadingDeps } from "./sustainmentReading.ts";

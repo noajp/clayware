@@ -1,6 +1,6 @@
 // The Sustainment ledger read back for the app: which claims stand, which
 // were confirmed or cancelled, and each record's history. A copy of the
-// reading half of supabase/functions/_shared/sustainmentLedger.ts (types,
+// reading half of supabase/functions/_shared/sustainment/sustainmentLedger.ts (types,
 // claimViews, historyOf), so the screen and the tools read one ledger the
 // same way; web/tests/sustainmentLedgerScreen.test.ts checks the two agree.
 

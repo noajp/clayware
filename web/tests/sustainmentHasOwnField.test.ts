@@ -9,7 +9,7 @@ import { SUSTAINMENT_TRANSLATIONS } from '@/Function/i18n/sustainmentMessages';
 // be worked out. `has(field)` asks whether the record's own field holds a
 // value, as `has(x.field)` asks of another record, so a rule can say what
 // an empty field stands for.
-const shared = await import(new URL('../../supabase/functions/_shared/sustainmentDefinition.ts', import.meta.url).pathname);
+const shared = await import(new URL('../../supabase/functions/_shared/sustainment/sustainmentDefinition.ts', import.meta.url).pathname);
 
 // S006: the fund of a donation is the company's: KITCHEN → KIT, empty or
 // GENERAL → GEN, any other code waits for the treasurer.

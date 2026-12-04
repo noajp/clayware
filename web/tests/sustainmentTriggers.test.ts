@@ -2,12 +2,12 @@ import { describe, expect, it } from 'vitest';
 import { definitionErrors as webDefinitionErrors, readDefinition as webReadDefinition } from '@/Function/sustainment/definition';
 import { SUSTAINMENT_TRANSLATIONS } from '@/Function/i18n/sustainmentMessages';
 // Deno dependencies belong to the Edge runtime, not the web compiler graph.
-const triggers = await import(new URL('../../supabase/functions/_shared/sustainmentTriggers.ts', import.meta.url).pathname);
-const def = await import(new URL('../../supabase/functions/_shared/sustainmentDefinition.ts', import.meta.url).pathname);
+const triggers = await import(new URL('../../supabase/functions/_shared/sustainment/sustainmentTriggers.ts', import.meta.url).pathname);
+const def = await import(new URL('../../supabase/functions/_shared/sustainment/sustainmentDefinition.ts', import.meta.url).pathname);
 const catalog = await import(new URL('../../supabase/functions/_shared/catalog.ts', import.meta.url).pathname);
 const external = await import(new URL('../../supabase/functions/_shared/externalTools.ts', import.meta.url).pathname);
 const routes = await import(new URL('../../supabase/functions/clayware-api/routes.ts', import.meta.url).pathname);
-const reading = await import(new URL('../../supabase/functions/_shared/sustainmentReading.ts', import.meta.url).pathname);
+const reading = await import(new URL('../../supabase/functions/_shared/sustainment/sustainmentReading.ts', import.meta.url).pathname);
 
 type Row = Record<string, unknown>;
 

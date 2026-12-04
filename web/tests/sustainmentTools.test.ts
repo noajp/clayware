@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 // Deno dependencies belong to the Edge runtime, not the web compiler graph.
-const tools = await import(new URL('../../supabase/functions/_shared/sustainmentTools.ts', import.meta.url).pathname);
+const tools = await import(new URL('../../supabase/functions/_shared/sustainment/sustainmentTools.ts', import.meta.url).pathname);
 const catalog = await import(new URL('../../supabase/functions/_shared/catalog.ts', import.meta.url).pathname);
 const external = await import(new URL('../../supabase/functions/_shared/externalTools.ts', import.meta.url).pathname);
 const routes = await import(new URL('../../supabase/functions/clayware-api/routes.ts', import.meta.url).pathname);
@@ -110,7 +110,7 @@ const run = (db: unknown, name: string, input: Row) => tools.runSustainmentTool(
 describe('the definition the entry checks', () => {
   it('is the page\'s definition.ts, byte for byte', async () => {
     const { readFileSync } = await import('node:fs');
-    const fn = readFileSync(new URL('../../supabase/functions/_shared/sustainmentDefinition.ts', import.meta.url), 'utf8');
+    const fn = readFileSync(new URL('../../supabase/functions/_shared/sustainment/sustainmentDefinition.ts', import.meta.url), 'utf8');
     const web = readFileSync(new URL('../src/Function/sustainment/definition.ts', import.meta.url), 'utf8');
     expect(fn).toBe(web);
   });

@@ -6,7 +6,7 @@ import type { CallerAccess } from "./callerAuth.ts";
 import { CATALOG, catalogTool, effectOfCall, offeredIn, runCatalogTool, type ToolEffect } from "./catalog.ts";
 import { WIDGET_TOOLS, runWidgetTool } from "./widgetTools.ts";
 import { GUIDE_TOOL, runGuideTool, steeredDescription, steerRefusal } from "./claywareGuide.ts";
-import { SUSTAINMENT_TOOLS, SUSTAINMENT_TOOL_NAMES, runSustainmentTool } from "./sustainmentTools.ts";
+import { SUSTAINMENT_TOOLS, SUSTAINMENT_TOOL_NAMES, runSustainmentTool } from "./sustainment/sustainmentTools.ts";
 import { MEASUREMENT_TOOLS, MEASUREMENT_TOOL_NAMES } from "./runMeasurement.ts";
 
 // What a caller outside the app may do — through MCP (clayware-mcp) or REST

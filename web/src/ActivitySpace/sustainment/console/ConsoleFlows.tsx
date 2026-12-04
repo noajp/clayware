@@ -22,7 +22,7 @@ import type { Sustainment, SustainmentFunction } from '@/types/database';
 // checks say about it, then create. A function is created as a draft:
 // nothing runs on it, and what it still needs before it can be published
 // is shown here, from the same checks the tools and publishing use
-// (definition.ts, the pair of _shared/sustainmentDefinition.ts).
+// (definition.ts, the pair of _shared/sustainment/sustainmentDefinition.ts).
 
 type Step = 'input' | 'check';
 

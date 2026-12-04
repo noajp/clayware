@@ -70,7 +70,7 @@ async function fetchTrigger(functionId: string, intakeKey: string, signal?: Abor
 }
 
 /** The address an intake's webhook is called at (the pair of
- *  _shared/sustainmentTriggers.ts webhookUrl). */
+ *  _shared/sustainment/sustainmentTriggers.ts webhookUrl). */
 export function webhookAddress(triggerId: string): string {
   return `${supabaseProjectUrl.replace(/\/+$/, '')}/functions/v1/automations?intake=${triggerId}`;
 }

@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { errorMessage, type BoardActor, type ToolDef, type ToolResult } from "./boardTools.ts";
-import { costOf, type AgentModel, type ModelUsage } from "./aiPricing.ts";
-import { MAX_IMAGE_BYTES, toBase64 } from "./fileTools.ts";
+import { errorMessage, type BoardActor, type ToolDef, type ToolResult } from "../boardTools.ts";
+import { costOf, type AgentModel, type ModelUsage } from "../aiPricing.ts";
+import { MAX_IMAGE_BYTES, toBase64 } from "../fileTools.ts";
 import type { FieldDef, IntakeDef, TypeDef } from "./sustainmentDefinition.ts";
 import { appendRecords, brokenText, claimExtras, MOVED, readCell, readPublished, rulesForClaim, type NewRecord } from "./sustainmentLedger.ts";
 

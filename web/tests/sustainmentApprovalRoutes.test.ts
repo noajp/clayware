@@ -5,8 +5,8 @@ import { SUSTAINMENT_TRANSLATIONS } from '@/Function/i18n/sustainmentMessages';
 // Steps chosen by a claim's content (ELE_GAP-023): a step of an approval may
 // carry a condition, and a claim goes through only the steps whose
 // condition holds for it (supabase/migrations/…_sustainment_approval_routes.sql).
-const ledger = await import(new URL('../../supabase/functions/_shared/sustainmentLedger.ts', import.meta.url).pathname);
-const tools = await import(new URL('../../supabase/functions/_shared/sustainmentTools.ts', import.meta.url).pathname);
+const ledger = await import(new URL('../../supabase/functions/_shared/sustainment/sustainmentLedger.ts', import.meta.url).pathname);
+const tools = await import(new URL('../../supabase/functions/_shared/sustainment/sustainmentTools.ts', import.meta.url).pathname);
 
 // S002: who settles a deposit's client depends on whether the payer's name
 // is a client's alias (accounting) or not (the owner); a shortfall beyond

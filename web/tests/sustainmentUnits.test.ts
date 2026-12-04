@@ -1,9 +1,9 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 // Deno dependencies belong to the Edge runtime, not the web compiler graph.
-const ledger = await import(new URL('../../supabase/functions/_shared/sustainmentLedger.ts', import.meta.url).pathname);
-const def = await import(new URL('../../supabase/functions/_shared/sustainmentDefinition.ts', import.meta.url).pathname);
-const reading = await import(new URL('../../supabase/functions/_shared/sustainmentReading.ts', import.meta.url).pathname);
+const ledger = await import(new URL('../../supabase/functions/_shared/sustainment/sustainmentLedger.ts', import.meta.url).pathname);
+const def = await import(new URL('../../supabase/functions/_shared/sustainment/sustainmentDefinition.ts', import.meta.url).pathname);
+const reading = await import(new URL('../../supabase/functions/_shared/sustainment/sustainmentReading.ts', import.meta.url).pathname);
 
 // S003 (a German parts maker): bar stock comes in kg, plating and tools in
 // pieces (Stk), and an order line, a receipt and an invoice line each hold

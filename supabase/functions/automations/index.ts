@@ -71,7 +71,7 @@ import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supa
 import { nextCronRun } from "../_shared/cron.ts";
 import { inQuietHours, nextHeartbeatAt, quietAdjusted, quietHoursOf } from "../_shared/heartbeatSchedule.ts";
 import { sessionFor } from "../_shared/actAs.ts";
-import { intakeWebhook, runIntakeTriggers, type TriggerDeps } from "../_shared/sustainmentTriggers.ts";
+import { intakeWebhook, runIntakeTriggers, type TriggerDeps } from "../_shared/sustainment/sustainmentTriggers.ts";
 import { checkHarness, parseDefinition } from "../_shared/definition.ts";
 import { receivedTitle, renderReceived } from "../_shared/receivedContent.ts";
 import { usableDefinition } from "../_shared/definitionResolution.ts";

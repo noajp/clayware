@@ -10,8 +10,8 @@ import { NOTIFICATION_KINDS } from '@/Function/shared/notificationKinds';
 // The confirming flow (ELE_GAP-014): a definition's approvals say who
 // confirms a type's claims, in which steps; the ledger holds it and asks
 // each step's people in the Inbox (supabase/migrations/…_sustainment_approvals.sql).
-const ledger = await import(new URL('../../supabase/functions/_shared/sustainmentLedger.ts', import.meta.url).pathname);
-const tools = await import(new URL('../../supabase/functions/_shared/sustainmentTools.ts', import.meta.url).pathname);
+const ledger = await import(new URL('../../supabase/functions/_shared/sustainment/sustainmentLedger.ts', import.meta.url).pathname);
+const tools = await import(new URL('../../supabase/functions/_shared/sustainment/sustainmentTools.ts', import.meta.url).pathname);
 
 const MANAGER = '0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d';
 const HR = '1b2c3d4e-5f6a-4b7c-9d8e-0f1a2b3c4d5e';
