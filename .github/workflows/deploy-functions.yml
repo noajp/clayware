@@ -147,13 +147,55 @@ jobs:
             exit 1
           fi
 
-      # clayware-api は GET / をトークンなしで答える。ゲートウェイの JWT 検査が
-      # 残っていると 401 になり、PAT と OAuth での呼び出しがすべて断られる。
+      # デプロイ後の疎通確認（UND-10）:
+      # - clayware-api: GET / が 200（ゲートウェイ JWT 検査が残っていると 401）
+      # - run-agent: SUPABASE_ANON_KEY があれば POST {ping:true} が 200 & key_configured:true、無ければ OPTIONS 非 5xx
+      # - automations / clayware-mcp: OPTIONS 非 5xx
       - name: Smoke test
-        if: contains(format(' {0} ', steps.pick.outputs.names), ' clayware-api ')
+        if: >-
+          contains(format(' {0} ', steps.pick.outputs.names), ' clayware-api ') ||
+          contains(format(' {0} ', steps.pick.outputs.names), ' run-agent ') ||
+          contains(format(' {0} ', steps.pick.outputs.names), ' automations ') ||
+          contains(format(' {0} ', steps.pick.outputs.names), ' clayware-mcp ')
+        env:
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+          DEPLOYED: " ${{ steps.pick.outputs.names }} "
         run: |
-          code=$(curl -s -o /dev/null -w '%{http_code}' "https://$PROJECT_REF.supabase.co/functions/v1/clayware-api/")
-          if [ "$code" != "200" ]; then
-            echo "::error::clayware-api の GET / が $code を返しました（200 のはず）"
-            exit 1
+          set -euo pipefail
+          base="https://$PROJECT_REF.supabase.co/functions/v1"
+          if [[ "$DEPLOYED" == *" clayware-api "* ]]; then
+            code=$(curl -s -o /dev/null -w '%{http_code}' "$base/clayware-api/")
+            if [ "$code" != "200" ]; then
+              echo "::error::clayware-api の GET / が $code を返しました（200 のはず）"
+              exit 1
+            fi
           fi
+          if [[ "$DEPLOYED" == *" run-agent "* ]]; then
+            if [ -n "${SUPABASE_ANON_KEY:-}" ]; then
+              resp=$(curl -s -w '\n%{http_code}' -X POST "$base/run-agent" \
+                -H "Authorization: Bearer $SUPABASE_ANON_KEY" \
+                -H "Content-Type: application/json" \
+                -d '{"ping":true}')
+              code=$(echo "$resp" | tail -n1)
+              body=$(echo "$resp" | sed '$d')
+              if [ "$code" != "200" ] || ! echo "$body" | grep -q '"key_configured":true'; then
+                echo "::error::run-agent ping failed (status=$code, body=$body)"
+                exit 1
+              fi
+            else
+              code=$(curl -s -o /dev/null -w '%{http_code}' -X OPTIONS "$base/run-agent")
+              if [ "$code" -ge 500 ] || [ "$code" = "000" ]; then
+                echo "::error::run-agent の OPTIONS が $code を返しました"
+                exit 1
+              fi
+            fi
+          fi
+          for fn in automations clayware-mcp; do
+            if [[ "$DEPLOYED" == *" $fn "* ]]; then
+              code=$(curl -s -o /dev/null -w '%{http_code}' -X OPTIONS "$base/$fn")
+              if [ "$code" -ge 500 ] || [ "$code" = "000" ]; then
+                echo "::error::$fn の OPTIONS が $code を返しました"
+                exit 1
+              fi
+            fi
+          done

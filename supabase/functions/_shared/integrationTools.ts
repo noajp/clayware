@@ -624,11 +624,16 @@ export function oauthRowOpens(
 
 /** Pure. The row's own failed check, for its line in the chat's list —
  *  read from the row itself, so two connections sharing a name each say
- *  their own state. */
-export function lastCheckOf(row: { last_test?: unknown }): { lastCheckFailed?: string } {
-  if (!lastTestNeedsReauth(row.last_test)) return {};
-  const code = (row.last_test as { code?: unknown }).code;
-  return { lastCheckFailed: typeof code === "string" && code ? code : "failed" };
+ *  their own state. Treats unfinished OAuth (secret_id === null) as oauth_required (CM-03). */
+export function lastCheckOf(row: { last_test?: unknown; auth_type?: string | null; secret_id?: string | null }): { lastCheckFailed?: string } {
+  if (lastTestNeedsReauth(row.last_test)) {
+    const code = (row.last_test as { code?: unknown }).code;
+    return { lastCheckFailed: typeof code === "string" && code ? code : "failed" };
+  }
+  if (row.auth_type === "oauth" && row.secret_id === null) {
+    return { lastCheckFailed: "oauth_required" };
+  }
+  return {};
 }
 
 /**
@@ -668,9 +673,9 @@ export async function buildSpaceIntegrationTools(args: {
   const usable: IntegrationUsable[] = [];
   const down: IntegrationDown[] = [];
   const { data: rows } = await userDb.from("integrations")
-    .select("id, preset, kind, name, description, endpoint, auth_type, auth_header, delegation, enabled, manifest, guide, updated_at, oauth_config, last_test")
+    .select("id, preset, kind, name, description, endpoint, auth_type, auth_header, secret_id, delegation, enabled, manifest, guide, updated_at, oauth_config, last_test")
     .eq("activity_space_id", spaceId).eq("enabled", true).in("kind", ["mcp", "http"]).order("created_at");
-  const list = (rows ?? []) as (IntegrationRow & { enabled: boolean; manifest: unknown; guide: string | null; updated_at?: string | null; last_test?: { ok?: boolean; code?: string } | null })[];
+  const list = (rows ?? []) as (IntegrationRow & { enabled: boolean; secret_id?: string | null; manifest: unknown; guide: string | null; updated_at?: string | null; last_test?: { ok?: boolean; code?: string } | null })[];
   const cachedPlans = await loadToolPlans(admin, list.map((r) => r.id));
   for (const row of list) {
     if (!isSafeEndpoint(row.endpoint)) continue;

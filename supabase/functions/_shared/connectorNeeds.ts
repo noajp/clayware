@@ -24,12 +24,23 @@ export interface ConnectorRowLike {
   enabled: boolean;
   /** The row's latest connection test (integrations.last_test), when read. */
   last_test?: unknown;
+  /** Auth type ('oauth' | 'bearer' | 'api_key' | 'none'), when read (CM-03). */
+  auth_type?: string | null;
+  /** Vault secret id (null means OAuth sign-in never finished; undefined means unselected). */
+  secret_id?: string | null;
 }
 
 /** The names one connection answers to: what the Space named it, and its preset's id and name. */
 function aliasesOf(row: ConnectorRowLike): string[] {
   return [row.name, row.preset ?? "", CONNECTOR_PRESET_NAMES[row.preset ?? ""] ?? ""].filter(Boolean);
 }
+
+/** OAuth-specific failure codes that a generic `auth_failed` runtime write must never overwrite (CM-03). */
+export const PRESERVED_OAUTH_FAILURE_CODES = new Set([
+  "oauth_expired",
+  "oauth_required",
+  "oauth_scope_missing",
+]);
 
 /**
  * Pure. A connection's latest test, read as a state: the sign-in was
@@ -43,7 +54,36 @@ function aliasesOf(row: ConnectorRowLike): string[] {
 export function lastTestNeedsReauth(lastTest: unknown): boolean {
   if (!lastTest || typeof lastTest !== "object") return false;
   const t = lastTest as { ok?: unknown; code?: unknown };
-  return t.ok === false || t.code === "auth_failed" || t.code === "oauth_expired" || t.code === "oauth_required";
+  return t.ok === false || t.code === "auth_failed" || t.code === "oauth_expired" || t.code === "oauth_required" || t.code === "oauth_scope_missing";
+}
+
+/**
+ * Pure. Whether a connector row requires (re-)authentication (CM-03):
+ * matches the web's `signInUnfinished` rule (an OAuth row whose `secret_id`
+ * is explicitly `null`) in addition to a failed `last_test`.
+ */
+export function rowNeedsReauth(row: Pick<ConnectorRowLike, "auth_type" | "secret_id" | "last_test">): boolean {
+  if (lastTestNeedsReauth(row.last_test)) return true;
+  return row.auth_type === "oauth" && row.secret_id === null;
+}
+
+/**
+ * Pure. Builds the `last_test` patch for a runtime credential refusal without
+ * clobbering a more specific OAuth failure code (`oauth_expired` / `oauth_required` /
+ * `oauth_scope_missing`) already recorded on the row (CM-03).
+ */
+export function failedTestPatch(
+  currentLastTest: unknown,
+  detail: string,
+  nowIso = new Date().toISOString(),
+): { ok: false; at: string; code: string; detail: string } {
+  const existingCode = currentLastTest && typeof currentLastTest === "object"
+    ? (currentLastTest as { code?: unknown }).code
+    : undefined;
+  const code = typeof existingCode === "string" && PRESERVED_OAUTH_FAILURE_CODES.has(existingCode)
+    ? existingCode
+    : "auth_failed";
+  return { ok: false, at: nowIso, code, detail: detail.slice(0, 300) };
 }
 
 export type ConnectorNeedKind = "missing" | "reauth";
@@ -81,7 +121,7 @@ export function connectorNeeds(
     seen.add(key);
     const matching = byKey.get(key) ?? [];
     if (!matching.length) out.push({ name, kind: "missing" });
-    else if (matching.every((r) => lastTestNeedsReauth(r.last_test))) out.push({ name, kind: "reauth" });
+    else if (matching.every((r) => rowNeedsReauth(r))) out.push({ name, kind: "reauth" });
   }
   return out;
 }

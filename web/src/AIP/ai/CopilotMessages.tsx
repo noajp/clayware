@@ -140,7 +140,7 @@ function ConnectProposalCard({ spaceId, proposal, onContinue }: {
   }, [integrations.data, proposal.names]);
   return (
     <ConnectRequestCard spaceId={spaceId} needs={needs} waitingFor={proposal.waitingFor || null}
-      onContinue={onContinue} />
+      onContinue={onContinue} oauthReturn={{ kind: 'ai' }} />
   );
 }
 

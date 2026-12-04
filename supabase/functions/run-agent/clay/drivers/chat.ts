@@ -1064,7 +1064,7 @@ export async function loadConversationContext(userDb: SupabaseClient, run: Run, 
     // not a connection; neither is one whose latest test failed — its
     // sign-in is gone, so the conversation names it as a need too).
     run.activity_space_id
-      ? userDb.from("integrations").select("name, preset, enabled, last_test").eq("activity_space_id", run.activity_space_id).in("kind", ["mcp", "http"])
+      ? userDb.from("integrations").select("name, preset, enabled, auth_type, secret_id, last_test").eq("activity_space_id", run.activity_space_id).in("kind", ["mcp", "http"])
       : Promise.resolve({ data: [] }),
   ]);
   // The harness the Portfolio is worked by: its own, else the Space's

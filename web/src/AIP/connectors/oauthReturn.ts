@@ -52,7 +52,12 @@ export function stripOAuthReturn(href: string): string {
 
 /** sessionStorage: the Settings page a sign-in was started from, when it is not Connectors (a harness install returns to Harnesses). */
 const OAUTH_RETURN_SETTINGS_PAGE_KEY = 'clayware.integrationOAuth.returnPage';
+const OAUTH_RETURN_DESTINATION_KEY = 'clayware.integrationOAuth.returnDestination';
 const RETURN_PAGES = new Set(['harnesses', 'connectors']);
+
+export type OAuthReturnDestination =
+  | { kind: 'settings'; page?: 'harnesses' | 'connectors' }
+  | { kind: 'ai' };
 
 export function saveOAuthReturnSettingsPage(page: string): void {
   try { sessionStorage.setItem(OAUTH_RETURN_SETTINGS_PAGE_KEY, page); } catch { /* storage unavailable */ }
@@ -64,6 +69,31 @@ export function takeOAuthReturnSettingsPage(): string | null {
     const page = sessionStorage.getItem(OAUTH_RETURN_SETTINGS_PAGE_KEY);
     sessionStorage.removeItem(OAUTH_RETURN_SETTINGS_PAGE_KEY);
     return page && RETURN_PAGES.has(page) ? page : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Records where an OAuth sign-in started (e.g. Copilot chat) so the app returns directly there (CM-03). */
+export function saveOAuthReturnDestination(dest: OAuthReturnDestination): void {
+  try { sessionStorage.setItem(OAUTH_RETURN_DESTINATION_KEY, JSON.stringify(dest)); } catch { /* storage unavailable */ }
+}
+
+/** Reads and clears the saved OAuth return destination, if any (CM-03). */
+export function takeOAuthReturnDestination(): OAuthReturnDestination | null {
+  try {
+    const raw = sessionStorage.getItem(OAUTH_RETURN_DESTINATION_KEY);
+    sessionStorage.removeItem(OAUTH_RETURN_DESTINATION_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as { kind?: unknown; page?: unknown };
+    if (parsed?.kind === 'ai') return { kind: 'ai' };
+    if (parsed?.kind === 'settings') {
+      const page = typeof parsed.page === 'string' && RETURN_PAGES.has(parsed.page)
+        ? (parsed.page as 'harnesses' | 'connectors')
+        : undefined;
+      return { kind: 'settings', ...(page ? { page } : {}) };
+    }
+    return null;
   } catch {
     return null;
   }
