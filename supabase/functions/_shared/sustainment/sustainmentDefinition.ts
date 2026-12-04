@@ -1,0 +1,2680 @@
+// =============================================================
+// A Sustainment function's definition document, contract `sustainment/v0`
+// (PRODUCT.md §9.4): what the function is for, and what it keeps, in the
+// resources–events–agents vocabulary of §9.3.
+//
+// Two layers. Each section is a list of short lines a person can read and
+// edit (notes). Beside them, `types`, `norms`, `intakes` and `approvals`
+// hold what the kernel reads as values: the kinds of record the function
+// keeps with the company's own fields, the rules over them (an expression or
+// a value, with the days it is in effect and its version), where records
+// come in from (a source's columns read into a type's fields, and which of
+// them tell one row from another), and who confirms a type's claims, in
+// which steps, each step for the claims its condition holds for (the
+// ledger lets only them confirm, and asks them in the Inbox). Amounts carry their currency and
+// quantities their unit (principle 7); the names, categories, rates and
+// thresholds are the company's values, never the vessel's words.
+//
+// `definitionErrors` is the check a definition passes before it can be
+// published: names, field types, references, the expressions' syntax and
+// what each intake reads.
+//
+// Pure: the hooks store this in `sustainment_functions.definition`, the
+// page reads it back through `readDefinition`. The API and MCP entry
+// (supabase/functions/_shared/sustainment/sustainmentTools.ts) checks the same shape
+// through supabase/functions/_shared/sustainment/sustainmentDefinition.ts, which is
+// this file byte for byte (a test keeps them equal): change this one and
+// copy it over. It imports nothing, so the copy runs on Deno as it is.
+// =============================================================
+
+export const DEFINITION_CONTRACT = 'sustainment/v0' as const;
+
+/** The sections, in the order the page shows them. */
+export const DEFINITION_SECTIONS = ['things', 'commitments', 'facts', 'matches', 'norms', 'time', 'intake', 'approvals'] as const;
+export type DefinitionSection = typeof DEFINITION_SECTIONS[number];
+
+/** Each section's name and the question it answers, in English; the page
+ *  translates them. */
+export const SECTION_META: Record<DefinitionSection, { label: string; hint: string }> = {
+  things: { label: 'Things', hint: 'Parties, resources, places and documents it keeps track of' },
+  commitments: { label: 'Commitments', hint: 'What is expected to happen: orders, contracts, budgets' },
+  facts: { label: 'Facts', hint: 'What actually happened, with the day it happened' },
+  matches: { label: 'Matches', hint: 'Which facts fulfil which commitments' },
+  norms: { label: 'Rules', hint: 'Calculations, checks and conditions to keep' },
+  time: { label: 'Dates', hint: 'Deadlines, closing days and cycles' },
+  intake: { label: 'Intake', hint: 'Where records come in from: email, PDF, statements' },
+  approvals: { label: 'Approvals', hint: 'Who confirms what, and in which order' },
+};
+
+/** What a type is in §9.3: one of the things, a commitment, or a fact. */
+const REA_KINDS = ['party', 'resource', 'place', 'document', 'commitment', 'fact'] as const;
+
+/** The kinds of value a company's field can hold. `money` is an amount
+ *  with its currency, `quantity` an amount with its unit, `choice` one of
+ *  the company's own options, `ref` a record of another type. */
+const FIELD_TYPES = ['text', 'number', 'money', 'quantity', 'date', 'datetime', 'boolean', 'choice', 'ref'] as const;
+
+/** The cycles a rule's value can repeat over (a budget per month). */
+const NORM_PERIODS = ['day', 'week', 'month', 'quarter', 'year'] as const;
+
+export interface FieldDef {
+  /** The name expressions use: letters, digits and `_`. */
+  key: string;
+  /** The name people read, in the company's language. */
+  label?: string;
+  /** One of FIELD_TYPES; anything else is reported by the check. */
+  type: string;
+  /** A money field held in one currency only (ISO 4217, e.g. `EUR`). */
+  currency?: string;
+  /** A quantity field's unit. */
+  unit?: string;
+  /** A choice field's options. */
+  options?: string[];
+  /** A ref field's type key. */
+  ref?: string;
+}
+
+export interface TypeDef {
+  key: string;
+  label?: string;
+  /** One of REA_KINDS; anything else is reported by the check. */
+  kind: string;
+  fields: FieldDef[];
+}
+
+/** Amounts are decimal strings, so no amount is rounded on its way in. */
+export interface Money { amount: string; currency: string }
+export interface Quantity { amount: string; unit: string }
+export interface Decimal { amount: string }
+export type NormValue = Money | Quantity | Decimal | string | boolean;
+
+export interface NormDef {
+  key: string;
+  label?: string;
+  /** The type it is checked on; its fields are then names in `expr`. */
+  on?: string;
+  /** A CEL expression (§9.4). On a type, without `derive`, it is a check:
+   *  true when a record keeps the rule. */
+  expr?: string;
+  /** A field of the `on` type the expression's value goes into: the ledger
+   *  fills it on a claim that leaves it out, and reports a claim that gives
+   *  another value as not keeping the rule. */
+  derive?: string;
+  /** A claim that does not keep the rule is refused, not taken in and
+   *  reported. */
+  refuse?: boolean;
+  /** A value the rule holds: a budget, a rate, a threshold. */
+  value?: NormValue;
+  /** The value holds per this period. */
+  per?: string;
+  /** First and last day in effect (`yyyy-MM-dd`, both included). Open
+   *  when missing. */
+  valid_from?: string;
+  valid_to?: string;
+  /** Versions of one rule share its key and do not overlap in time. */
+  version: number;
+}
+
+/** What an intake reads: rows with named columns (a CSV, an export), or
+ *  one file that arrived (a PDF, a picture, a mail's text), which the
+ *  Sustainment's own AI reads into one claim. */
+const INTAKE_READS = ['rows', 'file'] as const;
+
+/** Where records come in from (a statement, an export, a document that
+ *  arrived), read as values: each row of the source, or each file, becomes
+ *  a claim of one type. What the columns or the document's items are
+ *  called, how amounts and days are written, and the currency are the
+ *  company's; the kernel only reads them. */
+export interface IntakeDef {
+  key: string;
+  label?: string;
+  /** One of INTAKE_READS; `rows` when missing. Anything else is reported
+   *  by the check. */
+  reads?: string;
+  /** The type each row or file becomes. */
+  type: string;
+  /** Field key → the source's column that holds it; for a file, what the
+   *  document calls the item (the words printed beside it). */
+  columns: Record<string, string>;
+  /** The fields that tell one row of the source from another, so the same
+   *  row coming in twice is kept once. Every field it reads when missing.
+   *  A file is told apart by its own content, so a file intake has none. */
+  row_key?: string[];
+  /** The field holding the day it happened (a date or datetime field). */
+  occurred?: string;
+  /** The currency of money fields that do not fix one (ISO 4217). */
+  currency?: string;
+  /** The decimal mark amounts are written with: `.` (the default) or `,`. */
+  decimal?: string;
+  /** How days are written, from yyyy, MM / M, dd / d and separators, e.g.
+   *  `dd.MM.yyyy`. Year, month, day in that order when missing. */
+  date_format?: string;
+  /** What starts the intake without anyone sending it in. Absent: records
+   *  come in only when someone (a person, Clay) hands them over. */
+  trigger?: IntakeTrigger;
+}
+
+/** The kinds of trigger: a mail that arrives in the Space's connected
+ *  mailbox, a call to the intake's own webhook, or a time to fetch a file
+ *  from an address. Which mailbox, sender, subject or address is the
+ *  company's; the kernel only knows the kinds. */
+const TRIGGER_KINDS = ['mail', 'webhook', 'schedule'] as const;
+/** What a mail trigger reads from a mail: one kind of attachment, any
+ *  attachment it can read, or the mail's own text. Absent: its
+ *  attachments, or its text when it has none. */
+const MAIL_PARTS = ['pdf', 'image', 'text', 'any', 'body'] as const;
+/** How often a mail trigger looks, in minutes; the scheduler
+ *  (supabase/functions/_shared/sustainment/sustainmentTriggers.ts) looks every 15 when
+ *  the definition does not say. */
+const MAIL_EVERY = { min: 5, max: 1440 } as const;
+
+export interface IntakeTrigger {
+  /** One of TRIGGER_KINDS; anything else is reported by the check. */
+  on: string;
+  /** mail: the sender's address, or the part after `@`. */
+  from?: string;
+  /** mail: words the subject contains. */
+  subject?: string;
+  /** mail: one of MAIL_PARTS. */
+  attachment?: string;
+  /** mail: minutes between looks (MAIL_EVERY). */
+  every?: number;
+  /** schedule: when to fetch, as five cron fields (minute hour day month weekday). */
+  cron?: string;
+  /** schedule: the IANA time zone the cron is read in; UTC when missing. */
+  timezone?: string;
+  /** schedule: the https address the file is fetched from. */
+  url?: string;
+}
+
+/** Who may confirm a step, besides named Workers: the Space's owners, or
+ *  any member of it. */
+const APPROVAL_ROLES = ['owner', 'member'] as const;
+/** A claim goes through at most this many steps. */
+const MAX_APPROVAL_STEPS = 8;
+const WORKER_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** One step of an approval: who may confirm the claim at this point. */
+export interface ApprovalStep {
+  /** What the step is called (the team's word for it). */
+  label?: string;
+  /** One of APPROVAL_ROLES: the Space's members with that role. */
+  role?: string;
+  /** Workers (people with an account) who may confirm it, by id. */
+  workers?: string[];
+  /** Clay, working for someone the step names, may confirm it, when the
+   *  claim keeps the rules and it is sure; what it does not confirm waits
+   *  on the people above. */
+  ai?: boolean;
+  /** A CEL expression over the type's fields, the rules and the types
+   *  (as a rule on the type reads them): the step is gone through only by
+   *  a claim it is true of. A step without one is gone through by every
+   *  claim. The thresholds and who decides are the company's values; the
+   *  vessel keeps only the shape (approvalRoute). */
+  when?: string;
+}
+
+/** Who confirms the claims of one type, in which order (PRODUCT.md §9.2,
+ *  §9.4 approvals). A claim of the type is confirmed once the last step it
+ *  goes through is; steps with a condition (`when`) are gone through only
+ *  by the claims it holds for. The ledger refuses a confirmation from
+ *  anyone the step does not name, and each step's people see the claim
+ *  waiting in their Inbox. A type with no approval is confirmed once, by
+ *  any member. */
+export interface ApprovalDef {
+  key: string;
+  label?: string;
+  /** The type whose claims it confirms. */
+  type: string;
+  steps: ApprovalStep[];
+}
+
+/** One side of a match: the match type's reference to a record of the side,
+ *  and the field of that record holding its whole amount. */
+export interface MatchSide {
+  /** A ref field of the match type. */
+  field: string;
+  /** A money or quantity field of the type that field refers to. */
+  amount: string;
+}
+
+/** How records of one type tie what was expected (an invoice, an order, a
+ *  schedule's instalment) to what happened (a payment, a delivery, a
+ *  timesheet), each for part of an amount, many to many (PRODUCT.md §9.4
+ *  matches). The matches are claims of `type` like any other, so they are
+ *  confirmed, reversed and corrected as any claim is; the ledger refuses
+ *  one that would settle more than a side's amount (matchProblems) and
+ *  reads what is left of each side from them (projectMatches). */
+export interface MatchDef {
+  key: string;
+  label?: string;
+  /** The type whose records are the matches. One match per type. */
+  type: string;
+  /** The match type's money or quantity field: how much a match settles. */
+  amount: string;
+  /** The expected side. */
+  commitment: MatchSide;
+  /** The side that happened. A match may leave one side out (a shortfall
+   *  written off against the expected side alone), never both. */
+  fact: MatchSide;
+}
+
+/** The names a view's expressions have besides the type's fields, the
+ *  rules and the types: the day the view is read for (`yyyy-MM-dd`), and
+ *  the record's stage (`claim` or `confirmed`). */
+export const VIEW_NAMES = ['as_of', 'stage'] as const;
+
+/** What the ledger works out of a type's current records for a day
+ *  (PRODUCT.md §9.3, §9.4 projections): worked out again each time it is
+ *  read, from the ledger as it stands, never stored (viewRows). What is
+ *  left of an order, when a discount ends, what to pay: the expressions and
+ *  their names are the company's; the kernel only evaluates them. */
+export interface ViewDef {
+  key: string;
+  label?: string;
+  /** The type whose current records it reads. */
+  type: string;
+  /** Column name → a CEL expression over the record, read as a rule on the
+   *  type reads it, with VIEW_NAMES besides. */
+  columns: Record<string, string>;
+  /** A CEL expression: only the records it is true of are listed. */
+  where?: string;
+}
+
+export interface FunctionDefinition {
+  contract: typeof DEFINITION_CONTRACT;
+  /** Who uses it and why. */
+  intent: string;
+  sections: Record<DefinitionSection, string[]>;
+  types: TypeDef[];
+  norms: NormDef[];
+  intakes: IntakeDef[];
+  approvals: ApprovalDef[];
+  matches: MatchDef[];
+  views: ViewDef[];
+}
+
+export type FunctionStatus = 'draft' | 'published';
+
+/** Something that keeps a definition from being published, as an English
+ *  message with `{placeholders}` the page translates and fills. */
+export interface DefinitionGap { message: string; values?: Record<string, string | number> }
+
+export function emptySections(): Record<DefinitionSection, string[]> {
+  return Object.fromEntries(DEFINITION_SECTIONS.map((s) => [s, []])) as unknown as Record<DefinitionSection, string[]>;
+}
+
+export function emptyDefinition(intent = ''): FunctionDefinition {
+  return { contract: DEFINITION_CONTRACT, intent, sections: emptySections(), types: [], norms: [], intakes: [], approvals: [], matches: [], views: [] };
+}
+
+const lines = (value: unknown): string[] => (Array.isArray(value)
+  ? value.filter((v): v is string => typeof v === 'string').map((v) => v.trim()).filter(Boolean)
+  : []);
+
+const record = (value: unknown): Record<string, unknown> | null =>
+  value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : null;
+
+const text = (value: unknown): string | undefined => {
+  if (typeof value !== 'string') return undefined;
+  const trimmed = value.trim();
+  return trimmed || undefined;
+};
+
+/** Rows of objects with a key; anything else is dropped. */
+function keyed<T>(value: unknown, read: (row: Record<string, unknown>, key: string) => T): T[] {
+  if (!Array.isArray(value)) return [];
+  const out: T[] = [];
+  for (const raw of value) {
+    const row = record(raw);
+    const key = row ? text(row.key) : undefined;
+    if (row && key) out.push(read(row, key));
+  }
+  return out;
+}
+
+const optional = <T extends object>(obj: T): T =>
+  Object.fromEntries(Object.entries(obj).filter(([, v]) => v !== undefined)) as T;
+
+function readField(row: Record<string, unknown>, key: string): FieldDef {
+  return optional({
+    key, label: text(row.label), type: text(row.type) ?? '',
+    currency: text(row.currency), unit: text(row.unit), ref: text(row.ref),
+    options: Array.isArray(row.options) ? lines(row.options) : undefined,
+  });
+}
+
+function readType(row: Record<string, unknown>, key: string): TypeDef {
+  return optional({ key, label: text(row.label), kind: text(row.kind) ?? '', fields: keyed(row.fields, readField) });
+}
+
+/** A number written as a number is kept only while it is exact: past
+ *  2^53 it may already have been rounded on its way in, so it reads as no
+ *  number and the check asks for it as text. */
+const exact = (n: number): string => (Number.isFinite(n) && Math.abs(n) <= Number.MAX_SAFE_INTEGER ? String(n) : '');
+
+function readValue(raw: unknown): NormValue | undefined {
+  if (typeof raw === 'string' || typeof raw === 'boolean') return raw;
+  if (typeof raw === 'number') return { amount: exact(raw) };
+  const obj = record(raw);
+  if (!obj) return undefined;
+  const amount = typeof obj.amount === 'number' ? exact(obj.amount)
+    : typeof obj.amount === 'string' ? obj.amount.trim() : undefined;
+  if (amount === undefined) return undefined;
+  // A currency or unit that is not text is kept as an empty one, so the
+  // check reports it instead of the amount quietly losing it.
+  if (obj.currency !== undefined) return { amount, currency: typeof obj.currency === 'string' ? obj.currency.trim() : '' };
+  if (obj.unit !== undefined) return { amount, unit: typeof obj.unit === 'string' ? obj.unit.trim() : '' };
+  return { amount };
+}
+
+function readNorm(row: Record<string, unknown>, key: string): NormDef {
+  return optional({
+    key, label: text(row.label), on: text(row.on), expr: text(row.expr), derive: text(row.derive),
+    // Only a plain true refuses; anything else takes the claim in and reports it.
+    refuse: row.refuse === true ? true : undefined,
+    value: readValue(row.value), per: text(row.per), valid_from: text(row.valid_from), valid_to: text(row.valid_to),
+    // A version that is not a number reads as 0, which the check reports.
+    version: row.version === undefined ? 1 : typeof row.version === 'number' ? row.version : 0,
+  });
+}
+
+function readIntake(row: Record<string, unknown>, key: string): IntakeDef {
+  const columns: Record<string, string> = {};
+  // A column that is not text is kept as an empty one, so the check
+  // reports it instead of the field quietly losing its column.
+  for (const [field, column] of Object.entries(record(row.columns) ?? {})) {
+    if (field.trim()) columns[field.trim()] = typeof column === 'string' ? column.trim() : '';
+  }
+  return optional({
+    key, label: text(row.label), reads: text(row.reads), type: text(row.type) ?? '', columns,
+    row_key: Array.isArray(row.row_key) ? lines(row.row_key) : undefined,
+    occurred: text(row.occurred), currency: text(row.currency), decimal: text(row.decimal), date_format: text(row.date_format),
+    trigger: readTrigger(row.trigger),
+  });
+}
+
+function readTrigger(raw: unknown): IntakeTrigger | undefined {
+  const row = record(raw);
+  if (!row) return undefined;
+  return optional({
+    // A trigger with no kind is kept as an empty one, so the check reports it.
+    on: text(row.on) ?? '',
+    from: text(row.from), subject: text(row.subject), attachment: text(row.attachment),
+    // Minutes that are not a number read as 0, which the check reports.
+    every: row.every === undefined ? undefined : typeof row.every === 'number' ? row.every : 0,
+    cron: text(row.cron), timezone: text(row.timezone), url: text(row.url),
+  });
+}
+
+function readApproval(row: Record<string, unknown>, key: string): ApprovalDef {
+  const steps: ApprovalStep[] = [];
+  // A step that is not an object is kept as an empty one, so the check
+  // reports it instead of the approval quietly losing a step.
+  for (const raw of Array.isArray(row.steps) ? row.steps : []) {
+    const step = record(raw) ?? {};
+    steps.push(optional({
+      label: text(step.label), role: text(step.role),
+      // Ids in lower case, as the database writes a uuid as text.
+      workers: Array.isArray(step.workers) ? lines(step.workers).map((w) => w.toLowerCase()) : undefined,
+      // Only a plain true lets Clay confirm; anything else leaves it to people.
+      ai: step.ai === true ? true : undefined,
+      when: text(step.when),
+    }));
+  }
+  return optional({ key, label: text(row.label), type: text(row.type) ?? '', steps });
+}
+
+function readMatchSide(raw: unknown): MatchSide {
+  // A side that is not an object is kept as an empty one, so the check
+  // reports it.
+  const row = record(raw) ?? {};
+  return { field: text(row.field) ?? '', amount: text(row.amount) ?? '' };
+}
+
+function readMatch(row: Record<string, unknown>, key: string): MatchDef {
+  return optional({
+    key, label: text(row.label), type: text(row.type) ?? '', amount: text(row.amount) ?? '',
+    commitment: readMatchSide(row.commitment), fact: readMatchSide(row.fact),
+  });
+}
+
+function readView(row: Record<string, unknown>, key: string): ViewDef {
+  const columns: Record<string, string> = {};
+  // An expression that is not text is kept as an empty one, so the check
+  // reports it instead of the column quietly going.
+  for (const [name, expr] of Object.entries(record(row.columns) ?? {})) {
+    if (name.trim()) columns[name.trim()] = typeof expr === 'string' ? expr.trim() : '';
+  }
+  return optional({ key, label: text(row.label), type: text(row.type) ?? '', columns, where: text(row.where) });
+}
+
+/** Pure. Five cron fields, each `*`, numbers, ranges, lists and steps. Which
+ *  times they name is the scheduler's to work out. */
+const CRON_FIELD = /^(\*|\d{1,2}(-\d{1,2})?)(\/\d{1,2})?(,(\*|\d{1,2}(-\d{1,2})?)(\/\d{1,2})?)*$/;
+function cronReadable(cron: string): boolean {
+  const fields = cron.trim().split(/\s+/);
+  return fields.length === 5 && fields.every((f) => CRON_FIELD.test(f));
+}
+
+const MAIL_ADDRESS = /^([^\s@]+@)?[^\s@]+\.[^\s@]+$/;
+
+/** The check of an intake's trigger, as messages with `{intake}`. */
+function triggerGaps(intake: IntakeDef, add: (message: string, values: Record<string, string | number>) => void): void {
+  const t = intake.trigger;
+  if (!t) return;
+  const at = { intake: intake.key };
+  if (!(TRIGGER_KINDS as readonly string[]).includes(t.on)) {
+    add('Intake “{intake}” is started by “{on}”, which is not one of mail, webhook or schedule.', { ...at, on: t.on });
+    return;
+  }
+  const others: Record<string, (keyof IntakeTrigger)[]> = {
+    mail: ['cron', 'timezone', 'url'], webhook: ['from', 'subject', 'attachment', 'every', 'cron', 'timezone', 'url'], schedule: ['from', 'subject', 'attachment', 'every'],
+  };
+  for (const key of others[t.on]) {
+    if (t[key] !== undefined) add('Intake “{intake}” is started by {on}, which takes no “{key}”.', { ...at, on: t.on, key });
+  }
+  if (t.on === 'mail') {
+    if (intake.reads !== 'file') add('Intake “{intake}” is started by mail, so it must read a file (reads: file).', at);
+    if (t.from === undefined && t.subject === undefined) add('Intake “{intake}” is started by mail and needs a sender or subject words, so it does not take in every mail.', at);
+    if (t.from !== undefined && !MAIL_ADDRESS.test(t.from)) add('Intake “{intake}” is started by mail from “{from}”, which is not an address or a domain.', { ...at, from: t.from });
+    if (t.subject !== undefined && /["()]/.test(t.subject)) add('Intake “{intake}” is started by mail whose subject words have quotes or brackets; leave them out.', at);
+    if (t.attachment !== undefined && !(MAIL_PARTS as readonly string[]).includes(t.attachment)) {
+      add('Intake “{intake}” reads “{part}” of a mail, which is not one of pdf, image, text, any or body.', { ...at, part: t.attachment });
+    }
+    if (t.every !== undefined && !(Number.isInteger(t.every) && t.every >= MAIL_EVERY.min && t.every <= MAIL_EVERY.max)) {
+      add('Intake “{intake}” looks for mail every {every} minutes; use a whole number from 5 to 1440.', { ...at, every: t.every });
+    }
+  }
+  if (t.on === 'schedule') {
+    if (t.cron === undefined || !cronReadable(t.cron)) add('Intake “{intake}” is started on a schedule and needs five cron fields (minute hour day month weekday).', at);
+    if (t.url === undefined || !/^https:\/\/[^\s/]+\.[^\s/]+/.test(t.url)) add('Intake “{intake}” is started on a schedule and needs the https address to fetch from.', at);
+    if (t.timezone !== undefined && !/^[A-Za-z_]+(\/[A-Za-z0-9_+-]+)*$/.test(t.timezone)) add('Intake “{intake}” has a time zone “{zone}” that is not an IANA name.', { ...at, zone: t.timezone });
+  }
+}
+
+/** Reads a stored definition. Anything missing or malformed reads as empty,
+ *  so a row written by an older or broken client still opens. A typed row
+ *  without a key is dropped; a row with a key is kept as written, so the
+ *  check can say what is wrong with it. */
+export function readDefinition(raw: unknown): FunctionDefinition {
+  const obj = record(raw) ?? {};
+  const rawSections = record(obj.sections) ?? {};
+  const sections = emptySections();
+  for (const s of DEFINITION_SECTIONS) sections[s] = lines(rawSections[s]);
+  return {
+    contract: DEFINITION_CONTRACT,
+    intent: typeof obj.intent === 'string' ? obj.intent : '',
+    sections,
+    types: keyed(obj.types, readType),
+    norms: keyed(obj.norms, readNorm),
+    intakes: keyed(obj.intakes, readIntake),
+    approvals: keyed(obj.approvals, readApproval),
+    matches: keyed(obj.matches, readMatch),
+    views: keyed(obj.views, readView),
+  };
+}
+
+/** The definition with one section's lines replaced, blank lines dropped. */
+export function withSection(def: FunctionDefinition, section: DefinitionSection, next: readonly string[]): FunctionDefinition {
+  return { ...def, sections: { ...def.sections, [section]: lines([...next]) } };
+}
+
+/** The rule in effect on a day (`yyyy-MM-dd`): of the versions with this
+ *  key, the one whose days include it. */
+export function normOn(def: FunctionDefinition, key: string, day: string): NormDef | null {
+  const at = dayOf(day);
+  if (at == null) return null;
+  return def.norms.find((n) => n.key === key && span(n).from <= at && at <= span(n).to) ?? null;
+}
+
+const span = (n: NormDef) => ({
+  from: n.valid_from ? dayOf(n.valid_from) ?? -Infinity : -Infinity,
+  to: n.valid_to ? dayOf(n.valid_to) ?? Infinity : Infinity,
+});
+
+// --- the check ----------------------------------------------------------
+
+/** Functions an expression can call on its own, CEL's and the aggregates
+ *  §9.4 adds. */
+const FUNCTIONS = new Set([
+  'size', 'int', 'uint', 'double', 'string', 'bool', 'timestamp', 'duration', 'dyn', 'type', 'matches', 'has',
+  'sum', 'count', 'min', 'max', 'avg', 'abs', 'round', 'floor', 'ceil',
+  // Calendar days (yyyy-MM-dd): a day some days on, and the days from one day to another.
+  'addDays', 'daysBetween',
+]);
+/** Functions called on a value (`x.contains(y)`). */
+const METHODS = new Set([
+  'size', 'contains', 'startsWith', 'endsWith', 'matches',
+  'getFullYear', 'getMonth', 'getDayOfMonth', 'getDate', 'getDayOfWeek', 'getDayOfYear',
+  'getHours', 'getMinutes', 'getSeconds', 'getMilliseconds',
+]);
+/** CEL's macros: the first argument names each item of the list. */
+const MACROS = new Set(['all', 'exists', 'exists_one', 'filter', 'map']);
+
+/** What a name in an expression stands for. */
+type Binding =
+  | { k: 'collection'; type: TypeDef }
+  | { k: 'record'; type: TypeDef }
+  | { k: 'norm'; key: string }
+  | { k: 'value' };
+
+const VALUE: Binding = { k: 'value' };
+const DECIMAL = /^-?\d+(\.\d+)?$/;
+const CURRENCY = /^[A-Z]{3}$/;
+
+const IDENT_RULE = 'letters, digits and _, starting with a letter';
+
+/** A day's written form split into its tokens — yyyy, MM, M, dd, d, and
+ *  anything that is not a letter between them — or null unless it uses
+ *  each of year, month and day once. The ledger's intake reads days with
+ *  the same tokens (supabase/functions/_shared/sustainment/sustainmentLedger.ts). */
+function dateFormatTokens(format: string): string[] | null {
+  const tokens = format.match(/yyyy|MM?|dd?|[^A-Za-z]/g) ?? [];
+  if (tokens.join('') !== format) return null;
+  const count = (re: RegExp) => tokens.filter((t) => re.test(t)).length;
+  return count(/^yyyy$/) === 1 && count(/^MM?$/) === 1 && count(/^dd?$/) === 1 ? tokens : null;
+}
+
+/** Everything that keeps the typed part of a definition from being read by
+ *  the kernel. Empty when it can be published. */
+export function definitionErrors(def: FunctionDefinition): DefinitionGap[] {
+  const gaps: DefinitionGap[] = [];
+  const add = (message: string, values: Record<string, string | number>) => gaps.push({ message, values });
+  const types = new Map<string, TypeDef>();
+
+  for (const type of def.types) {
+    if (!isIdentifier(type.key)) add(`The name of type “{type}” must use ${IDENT_RULE}.`, { type: type.key });
+    if (types.has(type.key)) add('Two types are named “{type}”.', { type: type.key });
+    else types.set(type.key, type);
+    if (!(REA_KINDS as readonly string[]).includes(type.kind)) {
+      add('Type “{type}” must be one of: {kinds}.', { type: type.key, kinds: REA_KINDS.join(', ') });
+    }
+  }
+
+  for (const type of def.types) {
+    const seen = new Set<string>();
+    for (const f of type.fields) {
+      const values = { type: type.key, field: f.key };
+      if (!isIdentifier(f.key)) add(`The name of field “{type}.{field}” must use ${IDENT_RULE}.`, values);
+      if (seen.has(f.key)) add('Type “{type}” has two fields named “{field}”.', values);
+      seen.add(f.key);
+      if (!(FIELD_TYPES as readonly string[]).includes(f.type)) {
+        add('Field “{type}.{field}” must be one of: {fieldTypes}.', { ...values, fieldTypes: FIELD_TYPES.join(', ') });
+      }
+      if (f.type === 'money' && f.currency !== undefined && !CURRENCY.test(f.currency)) {
+        add('Field “{type}.{field}” has a currency that is not a three-letter code.', values);
+      }
+      if (f.type === 'quantity' && !f.unit) add('Field “{type}.{field}” is a quantity and needs a unit.', values);
+      if (f.type === 'choice') {
+        const options = f.options ?? [];
+        if (options.length === 0) add('Field “{type}.{field}” needs at least one choice.', values);
+        const dupe = options.find((o, i) => options.indexOf(o) !== i);
+        if (dupe) add('Field “{type}.{field}” lists “{option}” twice.', { ...values, option: dupe });
+      }
+      if (f.type === 'ref' && !(f.ref && types.has(f.ref))) {
+        add('Field “{type}.{field}” refers to “{ref}”, which is not a type.', { ...values, ref: f.ref ?? '' });
+      }
+    }
+  }
+
+  const normKeys = new Set(def.norms.map((n) => n.key));
+  const versions = new Map<string, NormDef[]>();
+  const refersTo = new Map<string, Set<string>>();
+  /** `type.field` → the rule that fills it. */
+  const derivedBy = new Map<string, string>();
+  /** Rule → the fields of its type its expression names. */
+  const fieldsUsed = new Map<string, { type: string; names: Set<string> }>();
+
+  for (const norm of def.norms) {
+    const rule = norm.key;
+    if (!isIdentifier(rule)) add(`The name of rule “{rule}” must use ${IDENT_RULE}.`, { rule });
+    if (types.has(rule)) add('Rule “{rule}” has the same name as a type.', { rule });
+    if (!Number.isInteger(norm.version) || norm.version < 1) add('Rule “{rule}” needs a version that is a whole number from 1.', { rule });
+    const same = versions.get(rule) ?? [];
+    if (same.some((n) => n.version === norm.version)) add('Rule “{rule}” has two versions numbered {version}.', { rule, version: norm.version });
+    same.push(norm);
+    versions.set(rule, same);
+
+    if (norm.expr === undefined && norm.value === undefined) add('Rule “{rule}” needs an expression or a value.', { rule });
+    const v = norm.value;
+    if (v !== undefined && typeof v === 'object') {
+      if (!DECIMAL.test(v.amount)) add('Rule “{rule}” has an amount that is not a number.', { rule });
+      if ('currency' in v && !CURRENCY.test(v.currency)) add('Rule “{rule}” has a currency that is not a three-letter code.', { rule });
+      if ('unit' in v && !v.unit) add('Rule “{rule}” has a quantity without a unit.', { rule });
+    }
+    if (norm.per !== undefined && !(NORM_PERIODS as readonly string[]).includes(norm.per)) {
+      add('Rule “{rule}” must repeat per one of: {periods}.', { rule, periods: NORM_PERIODS.join(', ') });
+    }
+    const from = norm.valid_from === undefined ? null : dayOf(norm.valid_from);
+    const to = norm.valid_to === undefined ? null : dayOf(norm.valid_to);
+    if (norm.valid_from !== undefined && from == null) add('Rule “{rule}” starts on a day that is not a calendar day (yyyy-MM-dd).', { rule });
+    if (norm.valid_to !== undefined && to == null) add('Rule “{rule}” ends on a day that is not a calendar day (yyyy-MM-dd).', { rule });
+    if (from != null && to != null && to < from) add('Rule “{rule}” ends before it starts.', { rule });
+
+    const on = norm.on === undefined ? undefined : types.get(norm.on);
+    if (norm.on !== undefined && !on) add('Rule “{rule}” is checked on “{on}”, which is not a type.', { rule, on: norm.on });
+    if (norm.refuse && norm.on === undefined) add('Rule “{rule}” refuses claims, so it needs the type it is checked on (on).', { rule });
+    if (norm.derive !== undefined) {
+      const field = on?.fields.find((f) => f.key === norm.derive);
+      if (norm.on === undefined || norm.expr === undefined) {
+        add('Rule “{rule}” fills “{field}”, so it needs the type it is checked on (on) and an expression.', { rule, field: norm.derive });
+      } else if (on && !field) {
+        add('Rule “{rule}” fills “{field}”, which is not a field of {type}.', { rule, field: norm.derive, type: on.key });
+      } else if (field?.type === 'ref') {
+        add('Rule “{rule}” fills “{field}”, a reference, which a rule cannot work out.', { rule, field: norm.derive });
+      }
+      if (on) {
+        const slot = `${on.key}.${norm.derive}`;
+        const other = derivedBy.get(slot);
+        if (other !== undefined && other !== rule) add('Rules “{a}” and “{b}” both fill “{field}”.', { a: other, b: rule, field: slot });
+        else derivedBy.set(slot, rule);
+      }
+    }
+
+    if (norm.expr !== undefined) {
+      const parsed = parseExpression(norm.expr);
+      if (!parsed.ok) {
+        add('The expression of rule “{rule}” cannot be read at character {at}: {error}', { rule, at: parsed.at + 1, error: parsed.error });
+        continue;
+      }
+      const scope = new Map<string, Binding>();
+      for (const t of types.values()) scope.set(t.key, { k: 'collection', type: t });
+      for (const key of normKeys) if (!types.has(key)) scope.set(key, { k: 'norm', key });
+      if (on) for (const f of on.fields) scope.set(f.key, fieldBinding(f, types));
+      const used = new Set<string>();
+      try {
+        checkExpr(parsed.expr, scope, types, used, (message, values) => add(message, { rule, ...values }));
+      } catch (e) {
+        // A long chain such as `a + a + …` is deep without nesting; the
+        // check says so rather than failing the save that reads it.
+        if (!(e instanceof RangeError)) throw e;
+        add('The expression of rule “{rule}” is too long a chain to check; split it into rules.', { rule });
+      }
+      const edges = refersTo.get(rule) ?? new Set<string>();
+      for (const u of used) edges.add(u);
+      refersTo.set(rule, edges);
+      if (on) fieldsUsed.set(rule, { type: on.key, names: identNames(parsed.expr) });
+    }
+  }
+
+  // A rule that reads a field another rule fills waits on that rule, so a
+  // circle through filled fields never finishes either.
+  for (const [rule, { type, names }] of fieldsUsed) {
+    for (const name of names) {
+      const filler = derivedBy.get(`${type}.${name}`);
+      if (filler !== undefined) refersTo.set(rule, (refersTo.get(rule) ?? new Set<string>()).add(filler));
+    }
+  }
+
+  for (const [rule, same] of versions) {
+    const sorted = [...same].sort((a, b) => span(a).from - span(b).from);
+    for (let i = 1; i < sorted.length; i++) {
+      if (span(sorted[i]).from <= span(sorted[i - 1]).to) {
+        add('Versions {a} and {b} of rule “{rule}” are in effect on the same days.', { rule, a: sorted[i - 1].version, b: sorted[i].version });
+      }
+    }
+  }
+
+  const circle = findCircle(refersTo);
+  if (circle) add('Rules {rules} refer to each other in a circle, so they never finish.', { rules: circle.join(' → ') });
+
+  const intakeKeys = new Set<string>();
+  for (const intake of def.intakes) {
+    const at = { intake: intake.key };
+    if (!isIdentifier(intake.key)) add(`The name of intake “{intake}” must use ${IDENT_RULE}.`, at);
+    if (intakeKeys.has(intake.key)) add('Two intakes are named “{intake}”.', at);
+    intakeKeys.add(intake.key);
+    if (intake.reads !== undefined && !(INTAKE_READS as readonly string[]).includes(intake.reads)) {
+      add('Intake “{intake}” reads “{reads}”, which is not one of rows or file.', { ...at, reads: intake.reads });
+    }
+    const readsFile = intake.reads === 'file';
+    if (readsFile && intake.row_key !== undefined) {
+      add('Intake “{intake}” reads a file, which is told apart by its own content; leave out row_key.', at);
+    }
+    if (intake.currency !== undefined && !CURRENCY.test(intake.currency)) add('Intake “{intake}” has a currency that is not a three-letter code.', at);
+    if (intake.decimal !== undefined && intake.decimal !== '.' && intake.decimal !== ',') {
+      add('Intake “{intake}” must write amounts with “.” or “,” as the decimal mark.', at);
+    }
+    if (intake.date_format !== undefined && !dateFormatTokens(intake.date_format)) {
+      add('Intake “{intake}” has a date format that does not use each of yyyy, MM and dd once.', at);
+    }
+    triggerGaps(intake, add);
+    const type = types.get(intake.type);
+    if (!type) {
+      add('Intake “{intake}” reads into “{type}”, which is not a type.', { ...at, type: intake.type });
+      continue;
+    }
+    const read = Object.keys(intake.columns);
+    if (read.length === 0) add('Intake “{intake}” needs at least one column to read.', at);
+    for (const key of read) {
+      const field = type.fields.find((f) => f.key === key);
+      const values = { ...at, type: type.key, field: key };
+      if (!field) {
+        add('Intake “{intake}” reads into “{field}”, which is not a field of {type}.', values);
+        continue;
+      }
+      if (!intake.columns[key]) add('Intake “{intake}” reads “{field}” from no column.', values);
+      if (field.type === 'money' && field.currency === undefined && intake.currency === undefined) {
+        add('Intake “{intake}” reads an amount into “{field}” and needs a currency for it.', values);
+      }
+    }
+    if (!readsFile && intake.row_key !== undefined && intake.row_key.length === 0) add('Intake “{intake}” needs at least one field to tell rows apart.', at);
+    for (const key of readsFile ? [] : intake.row_key ?? []) {
+      if (!read.includes(key)) add('Intake “{intake}” tells rows apart by “{field}”, which it does not read.', { ...at, field: key });
+    }
+    if (intake.occurred !== undefined) {
+      const field = type.fields.find((f) => f.key === intake.occurred);
+      if (!field || !read.includes(field.key) || (field.type !== 'date' && field.type !== 'datetime')) {
+        add('Intake “{intake}” takes the day it happened from “{field}”, which is not a date it reads.', { ...at, field: intake.occurred });
+      }
+    }
+  }
+
+  const approvalKeys = new Set<string>();
+  const approvedTypes = new Set<string>();
+  for (const approval of def.approvals) {
+    const at = { approval: approval.key };
+    if (!isIdentifier(approval.key)) add(`The name of approval “{approval}” must use ${IDENT_RULE}.`, at);
+    if (approvalKeys.has(approval.key)) add('Two approvals are named “{approval}”.', at);
+    approvalKeys.add(approval.key);
+    if (!types.has(approval.type)) add('Approval “{approval}” confirms “{type}”, which is not a type.', { ...at, type: approval.type });
+    else if (approvedTypes.has(approval.type)) add('Two approvals confirm type “{type}”; give it one, with its steps in order.', { type: approval.type });
+    approvedTypes.add(approval.type);
+    if (approval.steps.length === 0) add('Approval “{approval}” needs at least one step.', at);
+    if (approval.steps.length > MAX_APPROVAL_STEPS) add('Approval “{approval}” has more than {max} steps.', { ...at, max: MAX_APPROVAL_STEPS });
+    // One person confirms one step of a claim, so two steps left to the
+    // same one person could never both be confirmed.
+    const soleOf = new Map<string, number>();
+    approval.steps.forEach((step, i) => {
+      const sole = step.role === undefined && step.workers?.length === 1 ? step.workers[0] : undefined;
+      if (sole === undefined) return;
+      const first = soleOf.get(sole);
+      if (first !== undefined) add('Steps {a} and {b} of approval “{approval}” leave it to the same one person, who confirms only one step.', { ...at, a: first, b: i + 1 });
+      else soleOf.set(sole, i + 1);
+    });
+    approval.steps.forEach((step, i) => {
+      const values = { ...at, step: i + 1 };
+      if (step.role !== undefined && !(APPROVAL_ROLES as readonly string[]).includes(step.role)) {
+        add('Step {step} of approval “{approval}” is for “{role}”, which is not owner or member.', { ...values, role: step.role });
+      }
+      if (step.role === undefined && !step.workers?.length) {
+        add('Step {step} of approval “{approval}” names nobody to confirm it: give it a role or Workers.', values);
+      }
+      for (const worker of step.workers ?? []) {
+        if (!WORKER_ID.test(worker)) add('Step {step} of approval “{approval}” names “{worker}”, which is not a Worker id.', { ...values, worker });
+      }
+      if (step.when !== undefined) {
+        // Checked as a rule on the type is: its syntax, and that each name
+        // is a field of the type, a rule or a type. The messages are the
+        // rule's, said of the step.
+        const said = (message: string, v: Record<string, string | number>) =>
+          add(message.replace('The expression of rule “{rule}”', 'The condition of step {step} of approval “{approval}”')
+            .replace('Rule “{rule}”', 'The condition of step {step} of approval “{approval}”'), { ...values, ...v });
+        const parsed = parseExpression(step.when);
+        if (!parsed.ok) {
+          said('The expression of rule “{rule}” cannot be read at character {at}: {error}', { at: parsed.at + 1, error: parsed.error });
+          return;
+        }
+        const scope = new Map<string, Binding>();
+        for (const t of types.values()) scope.set(t.key, { k: 'collection', type: t });
+        for (const key of normKeys) if (!types.has(key)) scope.set(key, { k: 'norm', key });
+        const on = types.get(approval.type);
+        if (on) for (const f of on.fields) scope.set(f.key, fieldBinding(f, types));
+        try {
+          checkExpr(parsed.expr, scope, types, new Set<string>(), said);
+        } catch (e) {
+          if (!(e instanceof RangeError)) throw e;
+          said('The expression of rule “{rule}” is too long a chain to check; split it into rules.', {});
+        }
+      }
+    });
+  }
+
+  const matchKeys = new Set<string>();
+  const matchedTypes = new Set<string>();
+  for (const match of def.matches) {
+    const at = { match: match.key };
+    if (!isIdentifier(match.key)) add(`The name of match “{match}” must use ${IDENT_RULE}.`, at);
+    if (matchKeys.has(match.key)) add('Two matches are named “{match}”.', at);
+    matchKeys.add(match.key);
+    const type = types.get(match.type);
+    if (!type) {
+      add('Match “{match}” keeps its matches in “{type}”, which is not a type.', { ...at, type: match.type });
+      continue;
+    }
+    if (matchedTypes.has(type.key)) add('Two matches keep their matches in type “{type}”; give each match its own type.', { type: type.key });
+    matchedTypes.add(type.key);
+    const amount = type.fields.find((f) => f.key === match.amount);
+    const amountOk = !!amount && (amount.type === 'money' || amount.type === 'quantity');
+    if (!amountOk) {
+      add('Match “{match}” takes the matched amount from “{field}”, which is not a money or quantity field of {type}.', { ...at, field: match.amount, type: type.key });
+    }
+    if (match.commitment.field && match.commitment.field === match.fact.field) {
+      add('Match “{match}” uses “{field}” for both sides.', { ...at, field: match.fact.field });
+    }
+    for (const side of ['commitment', 'fact'] as const) {
+      const s = match[side];
+      const values = { ...at, side, field: s.field, type: type.key };
+      const ref = type.fields.find((f) => f.key === s.field);
+      if (!ref || ref.type !== 'ref') {
+        add('Match “{match}” finds its {side} through “{field}”, which is not a reference field of {type}.', values);
+        continue;
+      }
+      const target = ref.ref ? types.get(ref.ref) : undefined;
+      if (!target) continue;
+      if (target.key === type.key) add('Match “{match}” has its {side} in its own type {type}.', values);
+      const whole = target.fields.find((f) => f.key === s.amount);
+      if (!whole || (whole.type !== 'money' && whole.type !== 'quantity')) {
+        add('Match “{match}” reads the {side}’s amount from “{amount}”, which is not a money or quantity field of {target}.', { ...values, amount: s.amount, target: target.key });
+        continue;
+      }
+      if (amount && amountOk && (whole.type !== amount.type
+        || (whole.type === 'money' && whole.currency !== undefined && amount.currency !== undefined && whole.currency !== amount.currency)
+        || (whole.type === 'quantity' && whole.unit !== amount.unit))) {
+        add('Match “{match}” matches {type}.{field} against {target}.{amount}, which are not the same kind of amount.', { ...values, field: amount.key, amount: whole.key, target: target.key });
+      }
+    }
+  }
+
+  const viewKeys = new Set<string>();
+  for (const view of def.views) {
+    const at = { view: view.key };
+    if (!isIdentifier(view.key)) add(`The name of view “{view}” must use ${IDENT_RULE}.`, at);
+    if (viewKeys.has(view.key)) add('Two views are named “{view}”.', at);
+    viewKeys.add(view.key);
+    const type = types.get(view.type);
+    if (!type) {
+      add('View “{view}” reads “{type}”, which is not a type.', { ...at, type: view.type });
+      continue;
+    }
+    for (const name of VIEW_NAMES) {
+      if (type.fields.some((f) => f.key === name)) add('View “{view}” uses “{name}” for its own value, and {type} has a field of that name; rename the field.', { ...at, name, type: type.key });
+    }
+    const scope = new Map<string, Binding>();
+    for (const t of types.values()) scope.set(t.key, { k: 'collection', type: t });
+    for (const key of normKeys) if (!types.has(key)) scope.set(key, { k: 'norm', key });
+    for (const f of type.fields) scope.set(f.key, fieldBinding(f, types));
+    for (const name of VIEW_NAMES) scope.set(name, VALUE);
+    // Checked as a rule on the type is; the messages are the rule's, said of the part.
+    const check = (src: string, part: string, values: Record<string, string | number>) => {
+      const said = (message: string, v: Record<string, string | number>) =>
+        add(message.replace('The expression of rule “{rule}”', part).replace('Rule “{rule}”', part), { ...at, ...values, ...v });
+      const parsed = parseExpression(src);
+      if (!parsed.ok) {
+        said('The expression of rule “{rule}” cannot be read at character {at}: {error}', { at: parsed.at + 1, error: parsed.error });
+        return;
+      }
+      try {
+        checkExpr(parsed.expr, scope, types, new Set<string>(), said);
+      } catch (e) {
+        if (!(e instanceof RangeError)) throw e;
+        said('The expression of rule “{rule}” is too long a chain to check; split it into rules.', {});
+      }
+    };
+    const columns = Object.entries(view.columns);
+    if (columns.length === 0) add('View “{view}” needs at least one column.', at);
+    for (const [column, expr] of columns) {
+      if (!isIdentifier(column)) add(`The name of column “{column}” of view “{view}” must use ${IDENT_RULE}.`, { ...at, column });
+      if (!expr) add('Column “{column}” of view “{view}” has no expression.', { ...at, column });
+      else check(expr, 'Column “{column}” of view “{view}”', { column });
+    }
+    if (view.where !== undefined) check(view.where, 'The condition of view “{view}”', {});
+  }
+
+  return gaps;
+}
+
+function fieldBinding(f: FieldDef, types: Map<string, TypeDef>): Binding {
+  const target = f.type === 'ref' && f.ref ? types.get(f.ref) : undefined;
+  return target ? { k: 'record', type: target } : VALUE;
+}
+
+/** Walks an expression, reporting names it cannot resolve. Collects the
+ *  rules it uses into `used`. */
+function checkExpr(
+  expr: Expr, scope: Map<string, Binding>, types: Map<string, TypeDef>, used: Set<string>,
+  report: (message: string, values: Record<string, string | number>) => void,
+): Binding {
+  const walk = (e: Expr, s: Map<string, Binding> = scope): Binding => checkExpr(e, s, types, used, report);
+  switch (expr.k) {
+    case 'lit':
+      return VALUE;
+    case 'ident': {
+      const b = scope.get(expr.name);
+      if (!b) {
+        report('Rule “{rule}” uses “{name}”, which is not a type, a field or a rule.', { name: expr.name });
+        return VALUE;
+      }
+      if (b.k === 'norm') used.add(b.key);
+      return b;
+    }
+    case 'select': {
+      const owner = walk(expr.operand);
+      if (owner.k !== 'collection' && owner.k !== 'record') return VALUE;
+      const f = owner.type.fields.find((x) => x.key === expr.field);
+      if (!f) {
+        report('Rule “{rule}” uses “{type}.{field}”, which is not a field of {type}.', { type: owner.type.key, field: expr.field });
+        return VALUE;
+      }
+      return fieldBinding(f, types);
+    }
+    case 'call': {
+      if (expr.target && MACROS.has(expr.fn)) {
+        const list = walk(expr.target);
+        const [item, ...rest] = expr.args;
+        if (!item || item.k !== 'ident' || rest.length === 0) {
+          report('Rule “{rule}” calls “{fn}” without a name for each item and a condition.', { fn: expr.fn });
+          return VALUE;
+        }
+        const inner = new Map(scope);
+        inner.set(item.name, list.k === 'collection' ? { k: 'record', type: list.type } : VALUE);
+        for (const a of rest) walk(a, inner);
+        return expr.fn === 'filter' && list.k === 'collection' ? list : VALUE;
+      }
+      if (!(expr.target ? METHODS : FUNCTIONS).has(expr.fn)) {
+        report('Rule “{rule}” calls “{fn}”, which is not a function rules can use.', { fn: expr.fn });
+      }
+      if (expr.target) walk(expr.target);
+      for (const a of expr.args) walk(a);
+      return VALUE;
+    }
+    case 'index': {
+      // One item of a type's records is a record of that type, so the
+      // fields read from it are checked too.
+      const list = walk(expr.operand);
+      walk(expr.index);
+      return list.k === 'collection' ? { k: 'record', type: list.type } : VALUE;
+    }
+    case 'list':
+      for (const item of expr.items) walk(item);
+      return VALUE;
+    case 'map':
+      for (const { key, value } of expr.entries) { walk(key); walk(value); }
+      return VALUE;
+    case 'unary':
+      walk(expr.operand);
+      return VALUE;
+    case 'binary':
+      walk(expr.left);
+      walk(expr.right);
+      return VALUE;
+    case 'cond':
+      walk(expr.test);
+      walk(expr.then);
+      walk(expr.otherwise);
+      return VALUE;
+  }
+}
+
+/** One circle of rules that use each other, if there is one. */
+function findCircle(edges: Map<string, Set<string>>): string[] | null {
+  const state = new Map<string, 'open' | 'done'>();
+  const path: string[] = [];
+  const visit = (node: string): string[] | null => {
+    if (state.get(node) === 'done') return null;
+    if (state.get(node) === 'open') return [...path.slice(path.indexOf(node)), node];
+    state.set(node, 'open');
+    path.push(node);
+    for (const next of edges.get(node) ?? []) {
+      const found = visit(next);
+      if (found) return found;
+    }
+    path.pop();
+    state.set(node, 'done');
+    return null;
+  };
+  for (const node of edges.keys()) {
+    const found = visit(node);
+    if (found) return found;
+  }
+  return null;
+}
+
+/** What still has to be done before a function can be published: an
+ *  intent, something it keeps, something that happens to it, and a typed
+ *  part the kernel can read. */
+export function publishGaps(def: FunctionDefinition): DefinitionGap[] {
+  const gaps: DefinitionGap[] = [];
+  if (!def.intent.trim()) gaps.push({ message: 'Write what this function is for.' });
+  const events = def.types.filter((t) => t.kind === 'commitment' || t.kind === 'fact').length;
+  if (def.sections.things.length + def.types.length - events === 0) gaps.push({ message: 'Add at least one thing it keeps track of.' });
+  const happens = def.sections.commitments.length + def.sections.facts.length + events;
+  if (happens === 0) gaps.push({ message: 'Add at least one commitment or fact.' });
+  return [...gaps, ...definitionErrors(def)];
+}
+
+/** A gap as one English sentence, its placeholders filled. */
+export function gapText(gap: DefinitionGap): string {
+  return gap.message.replace(/\{(\w+)\}/g, (all, name: string) => (gap.values && name in gap.values ? String(gap.values[name]) : all));
+}
+
+/** The order_index that puts a new row after the last one. */
+export function nextOrder(rows: readonly { order_index: number | null }[]): number {
+  let last = 0;
+  for (const r of rows) if (r.order_index != null && r.order_index > last) last = r.order_index;
+  return last + 1;
+}
+
+/** A status change as the row stores it: publishing stamps the time, going
+ *  back to a draft clears it. */
+export function statusPatch(status: FunctionStatus, now = new Date()): { status: FunctionStatus; published_at: string | null } {
+  return { status, published_at: status === 'published' ? now.toISOString() : null };
+}
+
+/** A calendar day (`yyyy-MM-dd`) as a whole number of days, or null when
+ *  it is not one. Read as UTC, so no time zone can move it. */
+function dayOf(value: string): number | null {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;
+  const time = Date.parse(`${value}T00:00:00Z`);
+  return Number.isFinite(time) && new Date(time).toISOString().slice(0, 10) === value ? time / 86_400_000 : null;
+}
+
+// --- expressions ----------------------------------------------------------
+//
+// Reads a rule's expression (PRODUCT.md §9.4: expressions are CEL). This is
+// the parser: it turns the text into a tree, or says where it stops making
+// sense, so a definition can be checked when it is saved. The tree is
+// evaluated against a record further down (`evaluateNorms`).
+//
+// The grammar is CEL's (cel-spec, langdef.md) without bytes, raw and
+// triple-quoted strings, which a rule does not need. An expression is kept
+// to a size a machine can check (principle 8): a length and a nesting limit.
+
+export type Expr =
+  | { k: 'lit'; value: string | number | boolean | null; at: number }
+  | { k: 'ident'; name: string; at: number }
+  | { k: 'select'; operand: Expr; field: string; at: number }
+  | { k: 'call'; target: Expr | null; fn: string; args: Expr[]; at: number }
+  | { k: 'index'; operand: Expr; index: Expr; at: number }
+  | { k: 'list'; items: Expr[]; at: number }
+  | { k: 'map'; entries: { key: Expr; value: Expr }[]; at: number }
+  | { k: 'unary'; op: '!' | '-'; operand: Expr; at: number }
+  | { k: 'binary'; op: string; left: Expr; right: Expr; at: number }
+  | { k: 'cond'; test: Expr; then: Expr; otherwise: Expr; at: number };
+
+export type ParseResult = { ok: true; expr: Expr } | { ok: false; error: string; at: number };
+
+const MAX_EXPRESSION_LENGTH = 2000;
+const MAX_EXPRESSION_DEPTH = 32;
+
+/** Words CEL keeps for itself: never a name. */
+const RESERVED_WORDS = new Set([
+  'true', 'false', 'null', 'in', 'as', 'break', 'const', 'continue', 'else', 'for', 'function', 'if',
+  'import', 'let', 'loop', 'package', 'namespace', 'return', 'var', 'void', 'while',
+]);
+
+const IDENT = /^[A-Za-z_][A-Za-z0-9_]*$/;
+
+/** A name an expression can use: a CEL identifier that is not reserved. */
+function isIdentifier(name: string): boolean {
+  return IDENT.test(name) && !RESERVED_WORDS.has(name);
+}
+
+type Token =
+  | { t: 'num'; value: number; at: number }
+  | { t: 'str'; value: string; at: number }
+  | { t: 'ident'; value: string; at: number }
+  | { t: 'op'; value: string; at: number }
+  | { t: 'end'; at: number };
+
+class Stop extends Error {
+  constructor(message: string, readonly at: number) { super(message); }
+}
+
+const OPERATORS = ['&&', '||', '==', '!=', '<=', '>=', '<', '>', '+', '-', '*', '/', '%', '!', '?', ':', '.', ',', '(', ')', '[', ']', '{', '}'];
+const ESCAPES: Record<string, string> = { n: '\n', r: '\r', t: '\t', '\\': '\\', "'": "'", '"': '"', '`': '`', '?': '?', a: '\x07', b: '\b', f: '\f', v: '\v' };
+
+function tokenize(src: string): Token[] {
+  const out: Token[] = [];
+  let i = 0;
+  while (i < src.length) {
+    const c = src[i];
+    if (/\s/.test(c)) { i++; continue; }
+    if (c === '/' && src[i + 1] === '/') { while (i < src.length && src[i] !== '\n') i++; continue; }
+    const at = i;
+    if (/[0-9]/.test(c) || (c === '.' && /[0-9]/.test(src[i + 1] ?? ''))) {
+      const hex = /^0[xX][0-9a-fA-F]+[uU]?/.exec(src.slice(i));
+      if (hex) { out.push({ t: 'num', value: parseInt(hex[0].replace(/[uU]$/, ''), 16), at }); i += hex[0].length; continue; }
+      const m = /^(?:[0-9]+(?:\.[0-9]+)?(?:[eE][+-]?[0-9]+)?|\.[0-9]+(?:[eE][+-]?[0-9]+)?)[uU]?/.exec(src.slice(i))!;
+      out.push({ t: 'num', value: Number(m[0].replace(/[uU]$/, '')), at });
+      i += m[0].length;
+      continue;
+    }
+    if (c === '"' || c === "'") {
+      let value = '';
+      i++;
+      for (;;) {
+        if (i >= src.length || src[i] === '\n') throw new Stop('A text value is not closed.', at);
+        const ch = src[i];
+        if (ch === c) { i++; break; }
+        if (ch === '\\') {
+          const next = src[i + 1];
+          if (next === 'u' || next === 'x') {
+            const len = next === 'u' ? 4 : 2;
+            const code = src.slice(i + 2, i + 2 + len);
+            if (!new RegExp(`^[0-9a-fA-F]{${len}}$`).test(code)) throw new Stop('An escape in a text value is not valid.', i);
+            value += String.fromCharCode(parseInt(code, 16));
+            i += 2 + len;
+            continue;
+          }
+          if (next === undefined || !(next in ESCAPES)) throw new Stop('An escape in a text value is not valid.', i);
+          value += ESCAPES[next];
+          i += 2;
+          continue;
+        }
+        value += ch;
+        i++;
+      }
+      out.push({ t: 'str', value, at });
+      continue;
+    }
+    if (/[A-Za-z_]/.test(c)) {
+      const m = /^[A-Za-z_][A-Za-z0-9_]*/.exec(src.slice(i))!;
+      out.push({ t: 'ident', value: m[0], at });
+      i += m[0].length;
+      continue;
+    }
+    const op = OPERATORS.find((o) => src.startsWith(o, i));
+    if (!op) throw new Stop(`“${c}” cannot be used here.`, at);
+    out.push({ t: 'op', value: op, at });
+    i += op.length;
+  }
+  out.push({ t: 'end', at: src.length });
+  return out;
+}
+
+class Parser {
+  private i = 0;
+  private depth = 0;
+  constructor(private readonly tokens: Token[]) {}
+
+  private peek(): Token { return this.tokens[this.i]; }
+  private isOp(value: string): boolean { const t = this.peek(); return t.t === 'op' && t.value === value; }
+  private isWord(value: string): boolean { const t = this.peek(); return t.t === 'ident' && t.value === value; }
+  private take(): Token { return this.tokens[this.i++]; }
+  private expect(value: string): void {
+    if (!this.isOp(value)) throw new Stop(`“${value}” is missing.`, this.peek().at);
+    this.i++;
+  }
+
+  parse(): Expr {
+    const expr = this.expr();
+    const rest = this.peek();
+    if (rest.t !== 'end') throw new Stop('The expression continues after it should have ended.', rest.at);
+    return expr;
+  }
+
+  private expr(): Expr {
+    if (++this.depth > MAX_EXPRESSION_DEPTH) throw new Stop(`The expression nests more than ${MAX_EXPRESSION_DEPTH} levels.`, this.peek().at);
+    try {
+      const test = this.or();
+      if (!this.isOp('?')) return test;
+      this.i++;
+      const then = this.or();
+      this.expect(':');
+      return { k: 'cond', test, then, otherwise: this.expr(), at: test.at };
+    } finally {
+      this.depth--;
+    }
+  }
+
+  private binaryLevel(next: () => Expr, ops: readonly string[], words: readonly string[] = []): Expr {
+    let left = next();
+    for (;;) {
+      const t = this.peek();
+      const op = t.t === 'op' && ops.includes(t.value) ? t.value : t.t === 'ident' && words.includes(t.value) ? t.value : null;
+      if (!op) return left;
+      this.i++;
+      left = { k: 'binary', op, left, right: next(), at: t.at };
+    }
+  }
+
+  private or = (): Expr => this.binaryLevel(this.and, ['||']);
+  private and = (): Expr => this.binaryLevel(this.relation, ['&&']);
+  private relation = (): Expr => this.binaryLevel(this.addition, ['<', '<=', '>', '>=', '==', '!='], ['in']);
+  private addition = (): Expr => this.binaryLevel(this.multiplication, ['+', '-']);
+  private multiplication = (): Expr => this.binaryLevel(this.unary, ['*', '/', '%']);
+
+  private unary = (): Expr => {
+    const t = this.peek();
+    if (t.t === 'op' && (t.value === '!' || t.value === '-')) {
+      // Each `!` or `-` is a level too, so a long run of them stays within
+      // the nesting limit the check can walk.
+      if (++this.depth > MAX_EXPRESSION_DEPTH) throw new Stop(`The expression nests more than ${MAX_EXPRESSION_DEPTH} levels.`, t.at);
+      this.i++;
+      try {
+        return { k: 'unary', op: t.value, operand: this.unary(), at: t.at };
+      } finally {
+        this.depth--;
+      }
+    }
+    return this.member();
+  };
+
+  private member(): Expr {
+    let expr = this.primary();
+    for (;;) {
+      if (this.isOp('.')) {
+        this.i++;
+        const name = this.take();
+        if (name.t !== 'ident') throw new Stop('A name is missing after “.”.', name.at);
+        if (RESERVED_WORDS.has(name.value)) throw new Stop(`“${name.value}” is a reserved word.`, name.at);
+        if (this.isOp('(')) expr = { k: 'call', target: expr, fn: name.value, args: this.args(')'), at: name.at };
+        else expr = { k: 'select', operand: expr, field: name.value, at: name.at };
+      } else if (this.isOp('[')) {
+        const at = this.take().at;
+        const index = this.expr();
+        this.expect(']');
+        expr = { k: 'index', operand: expr, index, at };
+      } else {
+        return expr;
+      }
+    }
+  }
+
+  /** A comma-separated list after an opening bracket, a trailing comma allowed. */
+  private args(close: string): Expr[] {
+    this.i++;
+    const items: Expr[] = [];
+    while (!this.isOp(close)) {
+      items.push(this.expr());
+      if (!this.isOp(',')) break;
+      this.i++;
+    }
+    this.expect(close);
+    return items;
+  }
+
+  private primary(): Expr {
+    const t = this.peek();
+    if (t.t === 'num') { this.i++; return { k: 'lit', value: t.value, at: t.at }; }
+    if (t.t === 'str') { this.i++; return { k: 'lit', value: t.value, at: t.at }; }
+    if (t.t === 'ident') {
+      this.i++;
+      if (t.value === 'true' || t.value === 'false') return { k: 'lit', value: t.value === 'true', at: t.at };
+      if (t.value === 'null') return { k: 'lit', value: null, at: t.at };
+      if (RESERVED_WORDS.has(t.value)) throw new Stop(`“${t.value}” is a reserved word.`, t.at);
+      if (this.isOp('(')) return { k: 'call', target: null, fn: t.value, args: this.args(')'), at: t.at };
+      return { k: 'ident', name: t.value, at: t.at };
+    }
+    if (t.t === 'op' && t.value === '(') {
+      this.i++;
+      const inner = this.expr();
+      this.expect(')');
+      return inner;
+    }
+    if (t.t === 'op' && t.value === '[') return { k: 'list', items: this.args(']'), at: t.at };
+    if (t.t === 'op' && t.value === '{') {
+      this.i++;
+      const entries: { key: Expr; value: Expr }[] = [];
+      while (!this.isOp('}')) {
+        const key = this.expr();
+        this.expect(':');
+        entries.push({ key, value: this.expr() });
+        if (!this.isOp(',')) break;
+        this.i++;
+      }
+      this.expect('}');
+      return { k: 'map', entries, at: t.at };
+    }
+    if (t.t === 'end') throw new Stop('The expression ends too early.', t.at);
+    if (this.isWord('in')) throw new Stop('“in” needs a value on its left.', t.at);
+    throw new Stop(`“${t.t === 'op' ? t.value : ''}” cannot start a value.`, t.at);
+  }
+}
+
+/** Parses one expression. A failure says why and at which character. */
+export function parseExpression(src: string): ParseResult {
+  if (!src.trim()) return { ok: false, error: 'The expression is empty.', at: 0 };
+  if (src.length > MAX_EXPRESSION_LENGTH) return { ok: false, error: `The expression is longer than ${MAX_EXPRESSION_LENGTH} characters.`, at: MAX_EXPRESSION_LENGTH };
+  try {
+    return { ok: true, expr: new Parser(tokenize(src)).parse() };
+  } catch (e) {
+    if (e instanceof Stop) return { ok: false, error: e.message, at: e.at };
+    throw e;
+  }
+}
+
+/** Every name an expression reads (fields, rules, types, macro items). */
+function identNames(expr: Expr, out = new Set<string>()): Set<string> {
+  switch (expr.k) {
+    case 'ident': out.add(expr.name); break;
+    case 'select': identNames(expr.operand, out); break;
+    case 'call': if (expr.target) identNames(expr.target, out); for (const a of expr.args) identNames(a, out); break;
+    case 'index': identNames(expr.operand, out); identNames(expr.index, out); break;
+    case 'list': for (const i of expr.items) identNames(i, out); break;
+    case 'map': for (const { key, value } of expr.entries) { identNames(key, out); identNames(value, out); } break;
+    case 'unary': identNames(expr.operand, out); break;
+    case 'binary': identNames(expr.left, out); identNames(expr.right, out); break;
+    case 'cond': identNames(expr.test, out); identNames(expr.then, out); identNames(expr.otherwise, out); break;
+    default: break;
+  }
+  return out;
+}
+
+// --- evaluation -----------------------------------------------------------
+//
+// Applies a definition's rules to one record (PRODUCT.md §9.4: rules and
+// calculations). A rule on the record's type either fills a field from its
+// expression (`derive`) or checks that the record keeps it; the version used
+// is the one in effect on the record's day. Amounts are decimals held
+// exactly (digits and a scale), so `net * 0.1021` is the exact product and
+// rounding happens only where the expression says (floor, ceil, round).
+// Amounts in different currencies or units are never added or compared.
+// What the evaluation cannot work out (a field the record leaves empty, a
+// record a reference points at that cannot be read) leaves the rule
+// unevaluated with the reason, never kept or broken.
+
+/** A decimal: n × 10^-s. */
+interface Dec { n: bigint; s: number }
+
+/** A value inside an evaluation. */
+type Val =
+  | null | boolean | string
+  | { t: 'num'; d: Dec }
+  | { t: 'money'; d: Dec; currency: string }
+  | { t: 'qty'; d: Dec; unit: string }
+  | { t: 'list'; items: Val[] }
+  | { t: 'map'; entries: Map<string, Val> }
+  | { t: 'record'; type: TypeDef; fields: Record<string, unknown>; id?: string }
+  | { t: 'collection'; type: TypeDef };
+
+/** Something the evaluation cannot work out, in English. */
+class Unevaluated extends Error {}
+
+const BIG = { zero: BigInt(0), one: BigInt(1), two: BigInt(2), ten: BigInt(10) };
+/** Places a division keeps. */
+const DIVISION_PLACES = 20;
+/** Digits a value may grow to before the evaluation gives up on it. */
+const MAX_DIGITS = 80;
+/** How deep rules may call rules and records may point at records. */
+const MAX_EVAL_DEPTH = 16;
+
+const pow10 = (k: number): bigint => BIG.ten ** BigInt(k);
+
+function decOf(text: string): Dec | null {
+  const m = /^(-?)(\d+)(?:\.(\d+))?(?:[eE]([+-]?\d+))?$/.exec(text.trim());
+  if (!m) return null;
+  const frac = m[3] ?? '';
+  const shift = frac.length - Number(m[4] ?? 0);
+  if (Math.abs(shift) > MAX_DIGITS) return null;
+  const n = BigInt(m[2] + frac);
+  const d = shift < 0 ? { n: n * pow10(-shift), s: 0 } : { n, s: shift };
+  try {
+    return tidy({ n: m[1] ? -d.n : d.n, s: d.s });
+  } catch {
+    return null;
+  }
+}
+
+/** Trailing zeros dropped, so equal values have one form. */
+function tidy(d: Dec): Dec {
+  let { n, s } = d;
+  while (s > 0 && n % BIG.ten === BIG.zero) { n /= BIG.ten; s--; }
+  if ((n < BIG.zero ? -n : n).toString().length > MAX_DIGITS) throw new Unevaluated(`A value grew past ${MAX_DIGITS} digits.`);
+  return { n, s };
+}
+
+function decText(d: Dec): string {
+  const neg = d.n < BIG.zero;
+  const digits = (neg ? -d.n : d.n).toString().padStart(d.s + 1, '0');
+  const whole = d.s ? `${digits.slice(0, -d.s)}.${digits.slice(-d.s)}` : digits;
+  return neg ? `-${whole}` : whole;
+}
+
+const scaled = (d: Dec, s: number): bigint => d.n * pow10(s - d.s);
+const decAdd = (a: Dec, b: Dec): Dec => { const s = Math.max(a.s, b.s); return tidy({ n: scaled(a, s) + scaled(b, s), s }); };
+const decNeg = (a: Dec): Dec => ({ n: -a.n, s: a.s });
+const decMul = (a: Dec, b: Dec): Dec => tidy({ n: a.n * b.n, s: a.s + b.s });
+function decDiv(a: Dec, b: Dec): Dec {
+  if (b.n === BIG.zero) throw new Unevaluated('The expression divides by zero.');
+  // a / b to DIVISION_PLACES, cut toward zero.
+  return tidy({ n: (a.n * pow10(DIVISION_PLACES + b.s)) / (b.n * pow10(a.s)), s: DIVISION_PLACES });
+}
+function decCmp(a: Dec, b: Dec): number {
+  const s = Math.max(a.s, b.s);
+  const x = scaled(a, s), y = scaled(b, s);
+  return x < y ? -1 : x > y ? 1 : 0;
+}
+/** To `places` decimal places (negative: tens, hundreds…). */
+function decRound(a: Dec, places: number, how: 'floor' | 'ceil' | 'round' | 'trunc'): Dec {
+  if (places >= a.s) return a;
+  const factor = pow10(a.s - places);
+  let q = a.n / factor;
+  const r = a.n - q * factor;
+  if (r !== BIG.zero) {
+    if (how === 'floor' && a.n < BIG.zero) q -= BIG.one;
+    if (how === 'ceil' && a.n > BIG.zero) q += BIG.one;
+    // Half away from zero.
+    if (how === 'round' && (r < BIG.zero ? -r : r) * BIG.two >= factor) q += a.n < BIG.zero ? -BIG.one : BIG.one;
+  }
+  return places >= 0 ? tidy({ n: q, s: places }) : tidy({ n: q * pow10(-places), s: 0 });
+}
+
+type Numeric = Extract<Val, { d: Dec }>;
+const isNumeric = (v: Val): v is Numeric => typeof v === 'object' && v !== null && 'd' in v;
+const num = (d: Dec): Val => ({ t: 'num', d });
+const whole = (n: number): Val => num({ n: BigInt(n), s: 0 });
+const isKind = <K extends string>(v: Val, t: K): v is Extract<Val, { t: K }> => typeof v === 'object' && v !== null && v.t === t;
+
+function describe(v: Val): string {
+  if (v === null) return 'null';
+  if (typeof v === 'boolean') return 'a true/false value';
+  if (typeof v === 'string') return 'text';
+  switch (v.t) {
+    case 'num': return 'a number';
+    case 'money': return `an amount in ${v.currency}`;
+    case 'qty': return `a quantity in ${v.unit}`;
+    case 'list': return 'a list';
+    case 'map': return 'a map';
+    case 'record': return `a record of ${v.type.key}`;
+    case 'collection': return `the records of ${v.type.key}`;
+  }
+}
+
+/** The same kind of number with another amount. */
+function like(v: Numeric, d: Dec): Numeric {
+  return v.t === 'money' ? { t: 'money', d, currency: v.currency } : v.t === 'qty' ? { t: 'qty', d, unit: v.unit } : { t: 'num', d };
+}
+
+/** Two numbers made comparable: a plain number takes the other's currency
+ *  or unit (`max(net - threshold, 0)`); two amounts must share theirs. */
+function pair(a: Val, b: Val, op: string): [Numeric, Numeric] {
+  if (!isNumeric(a) || !isNumeric(b)) throw new Unevaluated(`“${op}” cannot take ${describe(a)} and ${describe(b)}.`);
+  if (a.t === 'num' && b.t !== 'num') return [like(b, a.d), b];
+  if (b.t === 'num' && a.t !== 'num') return [a, like(a, b.d)];
+  if (a.t === 'money' && b.t === 'money' && a.currency !== b.currency) throw new Unevaluated(`“${op}” cannot take amounts in ${a.currency} and ${b.currency}.`);
+  if (a.t === 'qty' && b.t === 'qty' && a.unit !== b.unit) throw new Unevaluated(`“${op}” cannot take quantities in ${a.unit} and ${b.unit}.`);
+  if (a.t !== b.t) throw new Unevaluated(`“${op}” cannot take ${describe(a)} and ${describe(b)}.`);
+  return [a, b];
+}
+
+function arithmetic(op: string, a: Val, b: Val): Val {
+  if (op === '+' && typeof a === 'string' && typeof b === 'string') return a + b;
+  if (op === '+' && isKind(a, 'list') && isKind(b, 'list')) return { t: 'list', items: [...a.items, ...b.items] };
+  if (!isNumeric(a) || !isNumeric(b)) throw new Unevaluated(`“${op}” cannot take ${describe(a)} and ${describe(b)}.`);
+  switch (op) {
+    case '+':
+    case '-': {
+      // Adding a plain number to an amount would give it a currency it never
+      // had, except zero, which is what the sum of no amounts is.
+      const zero = (v: Numeric) => v.t === 'num' && v.d.n === BIG.zero;
+      if ((a.t === 'num') !== (b.t === 'num') && !zero(a) && !zero(b)) throw new Unevaluated(`“${op}” cannot take ${describe(a)} and ${describe(b)}.`);
+      const [x, y] = pair(a, b, op);
+      return like(x, decAdd(x.d, op === '+' ? y.d : decNeg(y.d)));
+    }
+    case '*':
+      if (a.t !== 'num' && b.t !== 'num') throw new Unevaluated(`“*” cannot multiply ${describe(a)} by ${describe(b)}.`);
+      return like(a.t === 'num' ? b : a, decMul(a.d, b.d));
+    case '/': {
+      if (b.t === 'num') return like(a, decDiv(a.d, b.d));
+      if (a.t === 'num') throw new Unevaluated(`“/” cannot divide a number by ${describe(b)}.`);
+      const [x, y] = pair(a, b, op);
+      return num(decDiv(x.d, y.d));
+    }
+    case '%': {
+      if (a.t !== 'num' || b.t !== 'num') throw new Unevaluated(`“%” takes numbers, not ${describe(a)} and ${describe(b)}.`);
+      // CEL's: the remainder has the sign of the left side.
+      const q = decRound(decDiv(a.d, b.d), 0, 'trunc');
+      return num(decAdd(a.d, decNeg(decMul(q, b.d))));
+    }
+  }
+  throw new Unevaluated(`“${op}” is not an operator.`);
+}
+
+function equal(a: Val, b: Val): boolean {
+  if (isNumeric(a) && isNumeric(b)) { const [x, y] = pair(a, b, '=='); return decCmp(x.d, y.d) === 0; }
+  if (a === null || b === null || typeof a !== 'object' || typeof b !== 'object') return a === b;
+  if (a.t === 'list' && b.t === 'list') return a.items.length === b.items.length && a.items.every((x, i) => equal(x, b.items[i]));
+  if (a.t === 'map' && b.t === 'map') return a.entries.size === b.entries.size && [...a.entries].every(([k, x]) => b.entries.has(k) && equal(x, b.entries.get(k)!));
+  if (a.t === 'record' && b.t === 'record') return a.id !== undefined && a.id === b.id;
+  return false;
+}
+
+function compare(op: string, a: Val, b: Val): boolean {
+  let c: number;
+  if (typeof a === 'string' && typeof b === 'string') c = a < b ? -1 : a > b ? 1 : 0;
+  else { const [x, y] = pair(a, b, op); c = decCmp(x.d, y.d); }
+  return op === '<' ? c < 0 : op === '<=' ? c <= 0 : op === '>' ? c > 0 : c >= 0;
+}
+
+const truth = (v: Val, what: string): boolean => {
+  if (typeof v !== 'boolean') throw new Unevaluated(`${what} must be true or false, not ${describe(v)}.`);
+  return v;
+};
+
+/** How far `addDays` may move a day: a hundred years either way, so the
+ *  day it gives is still written yyyy-MM-dd. */
+const MAX_DAYS = 36_600;
+
+/** A calendar day (`yyyy-MM-dd`) as a whole number of days, or why it is not one. */
+function calendarDay(v: Val, fn: string): number {
+  const day = typeof v === 'string' ? dayOf(v) : null;
+  if (day == null) throw new Unevaluated(`“${fn}” takes days written yyyy-MM-dd, not ${typeof v === 'string' ? JSON.stringify(v) : describe(v)}.`);
+  return day;
+}
+
+/** A whole number of days written yyyy-MM-dd (UTC). */
+const dayText = (day: number): string => new Date(day * 86_400_000).toISOString().slice(0, 10);
+
+/** A rule's value as the evaluation holds it. */
+function fromNormValue(v: NormValue): Val {
+  if (typeof v === 'string' || typeof v === 'boolean') return v;
+  const d = decOf(v.amount);
+  if (!d) throw new Unevaluated(`The amount “${v.amount}” is not a number.`);
+  if ('currency' in v) return { t: 'money', d, currency: v.currency };
+  if ('unit' in v) return { t: 'qty', d, unit: v.unit };
+  return num(d);
+}
+
+/** What the record a rule is applied to, and the ledger around it, offer. */
+export interface NormContext {
+  /** The day the record is about (`yyyy-MM-dd`): each rule's version is the one in effect on it. */
+  day: string;
+  /** The record a reference points at, by id; null when there is none. */
+  record?: (id: string) => { type: string; id: string; fields: Record<string, unknown> } | null;
+  /** The current records of a type, for rules that read a whole type. */
+  records?: (type: string) => { id: string; fields: Record<string, unknown> }[];
+}
+
+interface Scope {
+  /** The type whose fields are names here. */
+  type: TypeDef | null;
+  fields: Record<string, unknown>;
+  /** Names a macro gave to each item. */
+  names: Map<string, Val>;
+}
+
+class Evaluator {
+  private depth = 0;
+  constructor(private readonly def: FunctionDefinition, private readonly ctx: NormContext) {}
+
+  scope(type: TypeDef | null, fields: Record<string, unknown>): Scope {
+    return { type, fields, names: new Map() };
+  }
+
+  private enter<T>(what: string, run: () => T): T {
+    if (++this.depth > MAX_EVAL_DEPTH) throw new Unevaluated(`${what} too deeply.`);
+    try {
+      return run();
+    } finally {
+      this.depth--;
+    }
+  }
+
+  /** A field of a record as the evaluation holds it. */
+  private field(type: TypeDef, fields: Record<string, unknown>, key: string): Val {
+    const f = type.fields.find((x) => x.key === key);
+    if (!f) throw new Unevaluated(`“${key}” is not a field of ${type.key}.`);
+    const raw = fields[key];
+    if (raw === undefined || raw === null || raw === '') throw new Unevaluated(`The record of ${type.key} has no “${key}”.`);
+    const amount = (x: unknown): Dec => {
+      const d = typeof x === 'string' || typeof x === 'number' ? decOf(String(x)) : null;
+      if (!d) throw new Unevaluated(`“${key}” holds ${JSON.stringify(x)}, which is not a number.`);
+      return d;
+    };
+    const obj = typeof raw === 'object' ? raw as Record<string, unknown> : null;
+    switch (f.type) {
+      case 'money':
+        if (!obj || typeof obj.currency !== 'string') throw new Unevaluated(`“${key}” is not an amount with a currency.`);
+        return { t: 'money', d: amount(obj.amount), currency: obj.currency };
+      case 'quantity':
+        return { t: 'qty', d: amount(obj ? obj.amount : raw), unit: f.unit ?? '' };
+      case 'number':
+        return num(amount(raw));
+      case 'boolean':
+        if (typeof raw !== 'boolean') throw new Unevaluated(`“${key}” is not true or false.`);
+        return raw;
+      case 'ref': {
+        const id = String(raw);
+        const target = this.ctx.record?.(id) ?? null;
+        if (!target) throw new Unevaluated(`“${key}” points at ${id}, a record that cannot be read.`);
+        const want = this.def.types.find((t) => t.key === f.ref);
+        if (!want || target.type !== want.key) throw new Unevaluated(`“${key}” points at a record of ${target.type}, not of ${f.ref ?? 'its type'}.`);
+        return { t: 'record', type: want, fields: target.fields, id: target.id };
+      }
+      default:
+        return typeof raw === 'string' ? raw : JSON.stringify(raw);
+    }
+  }
+
+  /** The value of a rule named in an expression, on the record's day. */
+  private norm(key: string, scope: Scope): Val {
+    const n = normOn(this.def, key, this.ctx.day);
+    if (!n) throw new Unevaluated(`Rule “${key}” has no version in effect on ${this.ctx.day}.`);
+    if (n.value !== undefined) return fromNormValue(n.value);
+    if (n.expr === undefined) throw new Unevaluated(`Rule “${key}” has neither a value nor an expression.`);
+    const parsed = parseExpression(n.expr);
+    if (!parsed.ok) throw new Unevaluated(`The expression of rule “${key}” cannot be read.`);
+    // A rule on the record's own type reads its fields; any other, only rules and types.
+    const inner = n.on === undefined || n.on === scope.type?.key ? { ...scope, names: new Map<string, Val>() } : this.scope(null, {});
+    return this.enter('Rules use each other', () => this.eval(parsed.expr, inner));
+  }
+
+  private lookup(name: string, scope: Scope): Val {
+    const named = scope.names.get(name);
+    if (named !== undefined || scope.names.has(name)) return named as Val;
+    if (scope.type?.fields.some((f) => f.key === name)) return this.field(scope.type, scope.fields, name);
+    if (this.def.norms.some((n) => n.key === name)) return this.norm(name, scope);
+    const t = this.def.types.find((x) => x.key === name);
+    if (t) return { t: 'collection', type: t };
+    throw new Unevaluated(`“${name}” is not a field, a rule or a type.`);
+  }
+
+  private items(v: Val, what: string): Val[] {
+    if (isKind(v, 'list')) return v.items;
+    if (isKind(v, 'collection')) {
+      if (!this.ctx.records) throw new Unevaluated(`The records of ${v.type.key} cannot be read here.`);
+      const type = v.type;
+      return this.ctx.records(type.key).map((r): Val => ({ t: 'record', type, fields: r.fields, id: r.id }));
+    }
+    throw new Unevaluated(`${what} needs a list, not ${describe(v)}.`);
+  }
+
+  private places(args: Expr[], scope: Scope, fn: string): number {
+    if (args.length < 2) return 0;
+    const p = this.eval(args[1], scope);
+    if (!isKind(p, 'num') || p.d.s !== 0 || p.d.n < BigInt(-12) || p.d.n > BigInt(20)) {
+      throw new Unevaluated(`The places of “${fn}” must be a whole number from -12 to 20.`);
+    }
+    return Number(p.d.n);
+  }
+
+  private extreme(values: Val[], fn: 'min' | 'max'): Val {
+    if (!values.length) throw new Unevaluated(`“${fn}” of nothing has no value.`);
+    if (values.every((v) => typeof v === 'string')) {
+      return (values as string[]).reduce((a, b) => ((fn === 'min' ? b < a : b > a) ? b : a));
+    }
+    let best = values[0];
+    if (!isNumeric(best)) throw new Unevaluated(`“${fn}” takes numbers or amounts, not ${describe(best)}.`);
+    for (const v of values.slice(1)) {
+      const [a, b] = pair(best, v, fn);
+      const c = decCmp(b.d, a.d);
+      // Both sides now carry the amount's currency, so a plain number that
+      // wins does not lose it (`max(net - threshold, 0)` stays an amount).
+      best = (fn === 'min' ? c < 0 : c > 0) ? b : a;
+    }
+    return best;
+  }
+
+  private sum(list: Val[]): Val {
+    return list.reduce((acc: Val, v) => (acc === null ? v : arithmetic('+', acc, v)), null) ?? whole(0);
+  }
+
+  private size(v: Val): Val {
+    if (typeof v === 'string') return whole([...v].length);
+    if (isKind(v, 'map')) return whole(v.entries.size);
+    return whole(this.items(v, '“size”').length);
+  }
+
+  private call(expr: Extract<Expr, { k: 'call' }>, scope: Scope): Val {
+    const { fn, args } = expr;
+    if (expr.target && MACROS.has(fn)) {
+      const list = this.items(this.eval(expr.target, scope), `“${fn}”`);
+      const [item, ...rest] = args;
+      if (!item || item.k !== 'ident' || rest.length === 0) throw new Unevaluated(`“${fn}” needs a name for each item and a condition.`);
+      const at = (v: Val): Scope => ({ ...scope, names: new Map(scope.names).set(item.name, v) });
+      const test = (v: Val) => truth(this.eval(rest[0], at(v)), `The condition of “${fn}”`);
+      switch (fn) {
+        case 'all': return list.every(test);
+        case 'exists': return list.some(test);
+        case 'exists_one': return list.filter(test).length === 1;
+        case 'filter': return { t: 'list', items: list.filter(test) };
+        default:
+          return { t: 'list', items: (rest.length > 1 ? list.filter(test) : list).map((v) => this.eval(rest[rest.length - 1], at(v))) };
+      }
+    }
+    if (expr.target) {
+      const self = this.eval(expr.target, scope);
+      if (fn === 'size') return this.size(self);
+      if (typeof self === 'string' && (fn === 'contains' || fn === 'startsWith' || fn === 'endsWith') && args.length === 1) {
+        const a = this.eval(args[0], scope);
+        if (typeof a !== 'string') throw new Unevaluated(`“${fn}” takes text.`);
+        return fn === 'contains' ? self.includes(a) : fn === 'startsWith' ? self.startsWith(a) : self.endsWith(a);
+      }
+      throw new Unevaluated(`“${fn}” on ${describe(self)} is not worked out by the ledger yet.`);
+    }
+    if (fn === 'has') {
+      const [a] = args;
+      if (!a || a.k !== 'select') throw new Unevaluated('“has” takes a field, such as has(x.field).');
+      const owner = this.eval(a.operand, scope);
+      if (isKind(owner, 'record')) {
+        const v = owner.fields[a.field];
+        return v !== undefined && v !== null && v !== '';
+      }
+      if (isKind(owner, 'map')) return owner.entries.has(a.field);
+      throw new Unevaluated(`“has” cannot look into ${describe(owner)}.`);
+    }
+    if (args.length < 1) throw new Unevaluated(`“${fn}” needs a value.`);
+    const first = () => this.eval(args[0], scope);
+    switch (fn) {
+      case 'dyn':
+        return first();
+      case 'floor':
+      case 'ceil':
+      case 'round': {
+        const v = first();
+        if (!isNumeric(v)) throw new Unevaluated(`“${fn}” takes a number or an amount, not ${describe(v)}.`);
+        return like(v, decRound(v.d, this.places(args, scope, fn), fn));
+      }
+      case 'abs': {
+        const v = first();
+        if (!isNumeric(v)) throw new Unevaluated(`“abs” takes a number or an amount, not ${describe(v)}.`);
+        return like(v, v.d.n < BIG.zero ? decNeg(v.d) : v.d);
+      }
+      case 'min':
+      case 'max': {
+        const vs = args.map((a) => this.eval(a, scope));
+        return this.extreme(vs.length === 1 ? this.items(vs[0], `“${fn}”`) : vs, fn);
+      }
+      case 'sum':
+        return this.sum(this.items(first(), '“sum”'));
+      case 'count':
+        return whole(this.items(first(), '“count”').length);
+      case 'avg': {
+        const list = this.items(first(), '“avg”');
+        if (!list.length) throw new Unevaluated('“avg” of nothing has no value.');
+        return arithmetic('/', this.sum(list), whole(list.length));
+      }
+      case 'size':
+        return this.size(first());
+      case 'int':
+      case 'double': {
+        const v = first();
+        const d = typeof v === 'string' ? decOf(v) : isNumeric(v) ? v.d : null;
+        if (!d) throw new Unevaluated(`“${fn}” cannot read ${describe(v)}.`);
+        return num(fn === 'int' ? decRound(d, 0, 'trunc') : d);
+      }
+      case 'string': {
+        const v = first();
+        if (typeof v === 'string') return v;
+        if (typeof v === 'boolean') return String(v);
+        if (isNumeric(v)) return decText(v.d);
+        throw new Unevaluated(`“string” cannot write ${describe(v)}.`);
+      }
+      case 'bool': {
+        const v = first();
+        if (typeof v === 'boolean') return v;
+        if (v === 'true' || v === 'false') return v === 'true';
+        throw new Unevaluated(`“bool” cannot read ${describe(v)}.`);
+      }
+      case 'addDays': {
+        if (args.length !== 2) throw new Unevaluated('“addDays” takes a day and a number of days.');
+        const day = calendarDay(first(), fn);
+        const n = this.eval(args[1], scope);
+        if (!isKind(n, 'num') || n.d.s !== 0 || n.d.n < BigInt(-MAX_DAYS) || n.d.n > BigInt(MAX_DAYS)) {
+          throw new Unevaluated(`The days of “addDays” must be a whole number from -${MAX_DAYS} to ${MAX_DAYS}.`);
+        }
+        const out = dayText(day + Number(n.d.n));
+        if (dayOf(out) == null) throw new Unevaluated('“addDays” goes past the days yyyy-MM-dd can write.');
+        return out;
+      }
+      case 'daysBetween': {
+        if (args.length !== 2) throw new Unevaluated('“daysBetween” takes two days.');
+        const from = calendarDay(first(), fn);
+        return whole(calendarDay(this.eval(args[1], scope), fn) - from);
+      }
+    }
+    throw new Unevaluated(`“${fn}” is not worked out by the ledger yet.`);
+  }
+
+  eval(expr: Expr, scope: Scope): Val {
+    switch (expr.k) {
+      case 'lit': {
+        if (typeof expr.value !== 'number') return expr.value;
+        const d = decOf(String(expr.value));
+        if (!d) throw new Unevaluated(`${expr.value} is not a number the ledger can hold.`);
+        return num(d);
+      }
+      case 'ident':
+        return this.lookup(expr.name, scope);
+      case 'select': {
+        const owner = this.eval(expr.operand, scope);
+        if (isKind(owner, 'record')) {
+          const type = owner.type;
+          return this.enter('References point at each other', () => this.field(type, owner.fields, expr.field));
+        }
+        if (isKind(owner, 'map')) {
+          if (!owner.entries.has(expr.field)) throw new Unevaluated(`The map has no “${expr.field}”.`);
+          return owner.entries.get(expr.field)!;
+        }
+        // An amount's parts, as the stored form names them.
+        if (isNumeric(owner) && expr.field === 'amount') return num(owner.d);
+        if (isKind(owner, 'money') && expr.field === 'currency') return owner.currency;
+        if (isKind(owner, 'qty') && expr.field === 'unit') return owner.unit;
+        throw new Unevaluated(`“.${expr.field}” cannot be read from ${describe(owner)}.`);
+      }
+      case 'call':
+        return this.call(expr, scope);
+      case 'index': {
+        const owner = this.eval(expr.operand, scope);
+        const index = this.eval(expr.index, scope);
+        if (isKind(owner, 'map')) {
+          if (typeof index !== 'string' || !owner.entries.has(index)) throw new Unevaluated(`The map has no “${String(index)}”.`);
+          return owner.entries.get(index)!;
+        }
+        const list = this.items(owner, 'An index');
+        if (!isKind(index, 'num') || index.d.s !== 0) throw new Unevaluated('An index must be a whole number.');
+        const i = Number(index.d.n);
+        if (i < 0 || i >= list.length) throw new Unevaluated(`Item ${i} is past the end of the list.`);
+        return list[i];
+      }
+      case 'list':
+        return { t: 'list', items: expr.items.map((i) => this.eval(i, scope)) };
+      case 'map': {
+        const entries = new Map<string, Val>();
+        for (const { key, value } of expr.entries) {
+          const k = this.eval(key, scope);
+          if (typeof k !== 'string') throw new Unevaluated('A map key must be text.');
+          entries.set(k, this.eval(value, scope));
+        }
+        return { t: 'map', entries };
+      }
+      case 'unary': {
+        const v = this.eval(expr.operand, scope);
+        if (expr.op === '!') return !truth(v, '“!”');
+        if (!isNumeric(v)) throw new Unevaluated(`“-” cannot take ${describe(v)}.`);
+        return like(v, decNeg(v.d));
+      }
+      case 'cond':
+        return truth(this.eval(expr.test, scope), 'The test of “? :”') ? this.eval(expr.then, scope) : this.eval(expr.otherwise, scope);
+      case 'binary': {
+        const { op } = expr;
+        if (op === '&&' || op === '||') {
+          // CEL's: a side that settles it wins even when the other cannot be worked out.
+          const settles = op === '||';
+          let left: boolean | Unevaluated;
+          try {
+            left = truth(this.eval(expr.left, scope), `The left of “${op}”`);
+          } catch (e) {
+            if (!(e instanceof Unevaluated)) throw e;
+            left = e;
+          }
+          if (left === settles) return settles;
+          const right = truth(this.eval(expr.right, scope), `The right of “${op}”`);
+          if (right === settles) return settles;
+          if (left instanceof Unevaluated) throw left;
+          return !settles;
+        }
+        const a = this.eval(expr.left, scope);
+        const b = this.eval(expr.right, scope);
+        switch (op) {
+          case '==': return equal(a, b);
+          case '!=': return !equal(a, b);
+          case '<': case '<=': case '>': case '>=': return compare(op, a, b);
+          case 'in':
+            if (isKind(b, 'map')) {
+              if (typeof a !== 'string') throw new Unevaluated('“in” a map takes text on its left.');
+              return b.entries.has(a);
+            }
+            return this.items(b, '“in”').some((x) => equal(a, x));
+          default: return arithmetic(op, a, b);
+        }
+      }
+    }
+  }
+}
+
+/** A value written as a field of `field`'s type, or why it cannot be. */
+function toField(field: FieldDef, v: Val): unknown {
+  const bad = () => new Unevaluated(`The value is ${describe(v)}, which “${field.key}” (${field.type}) cannot hold.`);
+  switch (field.type) {
+    case 'money': {
+      if (!isNumeric(v) || v.t === 'qty') throw bad();
+      const currency = v.t === 'money' ? v.currency : field.currency;
+      if (!currency) throw new Unevaluated(`The value is a plain number, and “${field.key}” has no currency of its own to give it.`);
+      if (field.currency && currency !== field.currency) throw new Unevaluated(`The value is in ${currency}, and “${field.key}” holds ${field.currency}.`);
+      return { amount: decText(v.d), currency };
+    }
+    case 'quantity':
+      if (!isNumeric(v) || v.t === 'money' || (v.t === 'qty' && v.unit !== field.unit)) throw bad();
+      return { amount: decText(v.d), unit: field.unit ?? '' };
+    case 'number':
+      if (!isKind(v, 'num')) throw bad();
+      return decText(v.d);
+    case 'boolean':
+      if (typeof v !== 'boolean') throw bad();
+      return v;
+    case 'date':
+      if (typeof v !== 'string' || dayOf(v) == null) throw bad();
+      return v;
+    case 'choice':
+      if (typeof v !== 'string' || !(field.options ?? []).includes(v)) throw bad();
+      return v;
+    default:
+      if (typeof v !== 'string') throw bad();
+      return v;
+  }
+}
+
+/** Two stored values of one field are the same value (`30000` and `30000.00` are). */
+function sameStored(field: FieldDef, a: unknown, b: unknown): boolean {
+  const part = (x: unknown, k: string) => (x && typeof x === 'object' ? (x as Record<string, unknown>)[k] : undefined);
+  if (field.type === 'money' || field.type === 'quantity' || field.type === 'number') {
+    const amountOf = (x: unknown) => (field.type === 'number' ? x : part(x, 'amount'));
+    const x = decOf(String(amountOf(a) ?? '')), y = decOf(String(amountOf(b) ?? ''));
+    return !!x && !!y && decCmp(x, y) === 0 && (field.type !== 'money' || part(a, 'currency') === part(b, 'currency'));
+  }
+  return JSON.stringify(a) === JSON.stringify(b);
+}
+
+/** What one rule made of one record. */
+export interface NormOutcome {
+  rule: string;
+  version: number;
+  label?: string;
+  /** The field a rule that fills one fills. */
+  field?: string;
+  /** derived: it filled the field. kept / broken: the record keeps the rule
+   *  or does not. unevaluated: it could not be worked out (`reason`). */
+  status: 'derived' | 'kept' | 'broken' | 'unevaluated';
+  /** What the rule gives the field, as stored. */
+  value?: unknown;
+  /** What the record gave the field instead, when the rule gives another. */
+  given?: unknown;
+  /** A broken rule that refuses the claim. */
+  refuse?: boolean;
+  reason?: string;
+}
+
+export interface NormEvaluation {
+  day: string;
+  /** The record's fields with what the rules filled. */
+  fields: Record<string, unknown>;
+  outcomes: NormOutcome[];
+}
+
+/** The rules on `typeKey` in effect on `day`, one version per key. */
+function rulesOn(def: FunctionDefinition, typeKey: string, day: string): NormDef[] {
+  const keys = [...new Set(def.norms.filter((n) => n.on === typeKey && n.expr !== undefined).map((n) => n.key))];
+  return keys.map((k) => normOn(def, k, day)).filter((n): n is NormDef => !!n && n.on === typeKey && n.expr !== undefined);
+}
+
+/** Pure. Whether applying the rules on `typeKey` may read other records (a
+ *  reference's fields, or a whole type), so the ledger knows to read them. */
+export function rulesReadRecords(def: FunctionDefinition, typeKey: string): boolean {
+  const type = def.types.find((t) => t.key === typeKey);
+  if (!type) return false;
+  return namesReadRecords(def, type, [], def.norms.filter((n) => n.on === typeKey).map((n) => n.key));
+}
+
+/** Pure. Whether working out which steps of its approval a claim of
+ *  `typeKey` goes through may read other records (approvalRoute). */
+function conditionsReadRecords(def: FunctionDefinition, typeKey: string): boolean {
+  const type = def.types.find((t) => t.key === typeKey);
+  const approval = approvalOf(def, typeKey);
+  if (!type || !approval) return false;
+  const names: string[] = [];
+  for (const step of approval.steps) {
+    const parsed = step.when === undefined ? null : parseExpression(step.when);
+    if (parsed?.ok) names.push(...identNames(parsed.expr));
+  }
+  return namesReadRecords(def, type, names, []);
+}
+
+/** Whether these names, or the rules they and `rules` name, read a
+ *  reference of `type` or a whole type. */
+function namesReadRecords(def: FunctionDefinition, type: TypeDef, names: readonly string[], rules: readonly string[]): boolean {
+  const refs = new Set(type.fields.filter((f) => f.type === 'ref').map((f) => f.key));
+  const typeKeys = new Set(def.types.map((t) => t.key));
+  const queue = [...rules];
+  for (const name of names) {
+    if (typeKeys.has(name) || refs.has(name)) return true;
+    if (def.norms.some((x) => x.key === name)) queue.push(name);
+  }
+  // Rules named from these rules count too, whatever type they are on.
+  const seen = new Set<string>();
+  while (queue.length) {
+    const key = queue.pop()!;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    for (const n of def.norms.filter((x) => x.key === key && x.expr !== undefined)) {
+      const parsed = parseExpression(n.expr!);
+      if (!parsed.ok) continue;
+      for (const name of identNames(parsed.expr)) {
+        if (typeKeys.has(name) || refs.has(name)) return true;
+        if (def.norms.some((x) => x.key === name)) queue.push(name);
+      }
+    }
+  }
+  return false;
+}
+
+/**
+ * Pure. Applies the rules on a record's type, each in the version in effect
+ * on `ctx.day`. Rules that fill a field run first, each after the rules
+ * whose fields it reads; a field the record already gives is kept and
+ * checked against the rule's value instead. Then the checks run on the
+ * filled record.
+ */
+export function evaluateNorms(def: FunctionDefinition, typeKey: string, given: Record<string, unknown>, ctx: NormContext): NormEvaluation {
+  const type = def.types.find((t) => t.key === typeKey);
+  const fields: Record<string, unknown> = { ...given };
+  const outcomes: NormOutcome[] = [];
+  if (!type || dayOf(ctx.day) == null) return { day: ctx.day, fields, outcomes };
+  const rules = rulesOn(def, typeKey, ctx.day);
+  const fillers = rules.filter((n) => n.derive !== undefined && type.fields.some((f) => f.key === n.derive && f.type !== 'ref'));
+  const checks = rules.filter((n) => n.derive === undefined);
+  const base = (n: NormDef): Pick<NormOutcome, 'rule' | 'version' | 'label'> => ({ rule: n.key, version: n.version, ...(n.label ? { label: n.label } : {}) });
+  const parsed = new Map(rules.map((n) => [n.key, parseExpression(n.expr!)]));
+
+  // Fillers in the order their fields are needed: each pass runs those that
+  // read no field a filler still to run fills, directly or through a rule
+  // they name (`total = gross`, `gross = net + tax`).
+  const namesOf = (expr: string | undefined) => {
+    const p = expr === undefined ? null : parseExpression(expr);
+    return p?.ok ? identNames(p.expr) : new Set<string>();
+  };
+  const reads = new Map(fillers.map((n) => {
+    const all = namesOf(n.expr);
+    for (const queue = [...all]; queue.length; ) {
+      const named = normOn(def, queue.pop()!, ctx.day);
+      if (!named || named.value !== undefined) continue;
+      for (const name of namesOf(named.expr)) if (!all.has(name)) { all.add(name); queue.push(name); }
+    }
+    return [n.key, all];
+  }));
+  const order: NormDef[] = [];
+  for (let left = [...fillers]; left.length; ) {
+    const ready = left.filter((n) => !left.some((o) => o !== n && reads.get(n.key)!.has(o.derive!)));
+    // A circle cannot be published; should one come in anyway, run the rest as they are.
+    const take = ready.length ? ready : left;
+    order.push(...take);
+    left = left.filter((n) => !take.includes(n));
+  }
+
+  const run = (n: NormDef, outcome: (value: Val) => NormOutcome) => {
+    const p = parsed.get(n.key)!;
+    try {
+      if (!p.ok) throw new Unevaluated('The expression cannot be read.');
+      const ev = new Evaluator(def, ctx);
+      outcomes.push(outcome(ev.eval(p.expr, ev.scope(type, fields))));
+    } catch (e) {
+      if (!(e instanceof Unevaluated || e instanceof RangeError)) throw e;
+      outcomes.push({
+        ...base(n), ...(n.derive !== undefined ? { field: n.derive } : {}), status: 'unevaluated',
+        reason: e instanceof Unevaluated ? e.message : 'The expression is too deep to work out.',
+      });
+    }
+  };
+
+  for (const n of order) {
+    const field = type.fields.find((f) => f.key === n.derive)!;
+    run(n, (v) => {
+      const value = toField(field, v);
+      const had = fields[field.key];
+      if (had === undefined || had === null || had === '') {
+        fields[field.key] = value;
+        return { ...base(n), field: field.key, status: 'derived', value };
+      }
+      if (sameStored(field, had, value)) return { ...base(n), field: field.key, status: 'kept', value };
+      return { ...base(n), field: field.key, status: 'broken', value, given: had, ...(n.refuse ? { refuse: true } : {}) };
+    });
+  }
+  for (const n of checks) {
+    run(n, (v) => {
+      const kept = truth(v, 'A rule that fills no field');
+      return { ...base(n), status: kept ? 'kept' : 'broken', ...(!kept && n.refuse ? { refuse: true } : {}) };
+    });
+  }
+  return { day: ctx.day, fields, outcomes };
+}
+
+/** The approval of a type, as the ledger reads it: the first with steps. */
+export function approvalOf(def: FunctionDefinition, typeKey: string): ApprovalDef | null {
+  return def.approvals.find((a) => a.type === typeKey && a.steps.length > 0) ?? null;
+}
+
+/** How one step's condition came out for a claim. */
+export interface RouteStep {
+  /** The step's number in the approval, from 1. */
+  step: number;
+  label?: string;
+  when: string;
+  /** true: the condition holds; false: it does not; null: it could not be
+   *  worked out (`reason`), and the step is gone through. */
+  holds: boolean | null;
+  reason?: string;
+}
+
+/** Which steps of its type's approval a claim goes through. */
+export interface ApprovalRoute {
+  approval: string;
+  /** The steps' numbers, from 1, in order. */
+  steps: number[];
+  /** Each conditional step and how its condition came out. */
+  conditions: RouteStep[];
+  /** No step's condition held, so the claim goes through every step. */
+  every?: true;
+}
+
+/**
+ * Pure. Which steps of its type's approval a claim with these fields (as
+ * the rules filled them) goes through, the conditions read as a rule on
+ * the type reads its expression, on `ctx.day`. A step without a condition
+ * is always gone through. A condition that cannot be worked out keeps its
+ * step: more people look, never fewer. A claim no step is left for goes
+ * through every step. Null when the type has no approval or no step has a
+ * condition: then every claim goes through every step, which is what the
+ * ledger does with a claim that carries no route.
+ */
+export function approvalRoute(def: FunctionDefinition, typeKey: string, fields: Record<string, unknown>, ctx: NormContext): ApprovalRoute | null {
+  const approval = approvalOf(def, typeKey);
+  const type = def.types.find((t) => t.key === typeKey);
+  if (!approval || !type || !approval.steps.some((s) => s.when !== undefined)) return null;
+  const steps: number[] = [];
+  const conditions: RouteStep[] = [];
+  approval.steps.forEach((s, i) => {
+    if (s.when === undefined) {
+      steps.push(i + 1);
+      return;
+    }
+    const at = { step: i + 1, ...(s.label ? { label: s.label } : {}), when: s.when };
+    try {
+      const parsed = parseExpression(s.when);
+      if (!parsed.ok) throw new Unevaluated('The condition cannot be read.');
+      if (dayOf(ctx.day) == null) throw new Unevaluated(`${ctx.day} is not a calendar day.`);
+      const ev = new Evaluator(def, ctx);
+      const holds = truth(ev.eval(parsed.expr, ev.scope(type, fields)), 'The condition of a step');
+      conditions.push({ ...at, holds });
+      if (holds) steps.push(i + 1);
+    } catch (e) {
+      if (!(e instanceof Unevaluated || e instanceof RangeError)) throw e;
+      conditions.push({ ...at, holds: null, reason: e instanceof Unevaluated ? e.message : 'The condition is too deep to work out.' });
+      steps.push(i + 1);
+    }
+  });
+  if (steps.length === 0) {
+    return { approval: approval.key, steps: approval.steps.map((_, i) => i + 1), conditions, every: true };
+  }
+  return { approval: approval.key, steps, conditions };
+}
+
+// --- references, matches and what is left ------------------------------
+//
+// What the ledger checks a claim against before it is taken in, and what it
+// reads back from its current records: a reference must point at a record
+// of its type that the ledger now stands by; a match must point at one side
+// at least and may not settle more than a side's amount; and each side's
+// amount less what its matches settle is what is left of it. Pure, over the
+// lookup the rules read the ledger through (NormContext), so the page can
+// show the same values the tools return.
+
+/** What the ledger offers these functions: the standing record a reference
+ *  points at, and the current records of a type. */
+export type RecordLookup = Required<Pick<NormContext, 'record' | 'records'>>;
+
+/** An amount as records hold it: money with its currency, a quantity with
+ *  its unit, or a plain number. */
+export type AmountValue = { amount: string; currency: string } | { amount: string; unit: string } | { amount: string };
+
+type SideName = 'commitment' | 'fact';
+
+/** Why a claim cannot be taken in, for the ledger to say in its words. */
+export type ClaimProblem =
+  | { k: 'ref_missing'; field: string; id: string; want: string }
+  | { k: 'ref_type'; field: string; id: string; want: string; got: string }
+  | { k: 'match_empty'; match: string; fields: [string, string] }
+  | { k: 'match_amount'; match: string; field: string }
+  | { k: 'match_side_amount'; match: string; side: SideName; id: string; field: string }
+  | { k: 'match_unit'; match: string; side: SideName; id: string; field: string }
+  | { k: 'match_over'; match: string; side: SideName; id: string; whole: AmountValue; matched: AmountValue; given: AmountValue }
+  | { k: 'side_amount'; match: string; side: SideName; id: string; field: string; matched: AmountValue }
+  | { k: 'side_under'; match: string; side: SideName; id: string; field: string; whole: AmountValue | null; matched: AmountValue; given: AmountValue };
+
+interface Amt { d: Dec; kind: 'money' | 'quantity' | 'number'; unit: string }
+
+/** A field's value as an amount, or null when it holds none. */
+function amountIn(f: FieldDef | undefined, raw: unknown): Amt | null {
+  if (!f || raw === undefined || raw === null) return null;
+  const obj = typeof raw === 'object' ? raw as Record<string, unknown> : null;
+  const read = (x: unknown) => (typeof x === 'string' || typeof x === 'number' ? decOf(String(x)) : null);
+  if (f.type === 'money') {
+    const d = obj ? read(obj.amount) : null;
+    return d && obj && typeof obj.currency === 'string' ? { d, kind: 'money', unit: obj.currency } : null;
+  }
+  if (f.type === 'quantity') {
+    const d = read(obj ? obj.amount : raw);
+    return d ? { d, kind: 'quantity', unit: f.unit ?? '' } : null;
+  }
+  if (f.type === 'number') {
+    const d = read(raw);
+    return d ? { d, kind: 'number', unit: '' } : null;
+  }
+  return null;
+}
+
+function amountValue(a: Amt): AmountValue {
+  const amount = decText(a.d);
+  return a.kind === 'money' ? { amount, currency: a.unit } : a.kind === 'quantity' ? { amount, unit: a.unit } : { amount };
+}
+
+const sameUnit = (a: Amt, b: Amt) => a.kind === b.kind && a.unit === b.unit;
+const ZERO: Dec = { n: BIG.zero, s: 0 };
+const given = (fields: Record<string, unknown>, key: string) => fields[key] !== undefined && fields[key] !== null && fields[key] !== '';
+
+/** The type a match's side refers to. */
+function sideType(def: FunctionDefinition, match: MatchDef, side: SideName): TypeDef | undefined {
+  const ref = def.types.find((t) => t.key === match.type)?.fields.find((f) => f.key === match[side].field)?.ref;
+  return ref ? def.types.find((t) => t.key === ref) : undefined;
+}
+
+/** Pure. Whether checking a claim of `typeKey` reads other records: its
+ *  references, a match's sides and other matches, or a rule that reads
+ *  them — so the ledger knows to read its rows. */
+export function claimReadsRecords(def: FunctionDefinition, typeKey: string): boolean {
+  const type = def.types.find((t) => t.key === typeKey);
+  if (!type) return false;
+  return type.fields.some((f) => f.type === 'ref') || def.matches.some((m) => m.type === typeKey) || rulesReadRecords(def, typeKey)
+    || conditionsReadRecords(def, typeKey);
+}
+
+/** Pure. Each reference a claim gives that does not point at a record of
+ *  its type the ledger now stands by: one reversed and not corrected, or
+ *  never there, does not count. */
+export function referenceProblems(def: FunctionDefinition, typeKey: string, fields: Record<string, unknown>, lookup: Pick<RecordLookup, 'record'>): ClaimProblem[] {
+  const type = def.types.find((t) => t.key === typeKey);
+  if (!type) return [];
+  const out: ClaimProblem[] = [];
+  for (const f of type.fields) {
+    if (f.type !== 'ref' || !given(fields, f.key)) continue;
+    const id = String(fields[f.key]);
+    const want = f.ref ?? '';
+    const target = lookup.record(id);
+    if (!target) out.push({ k: 'ref_missing', field: f.key, id, want });
+    else if (target.type !== want) out.push({ k: 'ref_type', field: f.key, id, want, got: target.type });
+  }
+  return out;
+}
+
+/** The standing id a match's side points at, or null. */
+function sideOf(lookup: Pick<RecordLookup, 'record'>, fields: Record<string, unknown>, side: MatchSide): string | null {
+  return given(fields, side.field) ? lookup.record(String(fields[side.field]))?.id ?? null : null;
+}
+
+/**
+ * Pure. Why a claim of a match type cannot be taken in: it points at
+ * neither side, its amount is not above zero, a side it points at has no
+ * amount or one of another currency or unit, or what the side's other
+ * current matches settle and this one would come to more than the side's
+ * amount. The lookup is the ledger as the claim is about to see it, so a
+ * correction's own original is not counted (the ledger's lookupAround).
+ * References that point nowhere are referenceProblems'.
+ */
+export function matchProblems(def: FunctionDefinition, typeKey: string, fields: Record<string, unknown>, lookup: RecordLookup): ClaimProblem[] {
+  const match = def.matches.find((m) => m.type === typeKey);
+  const type = def.types.find((t) => t.key === typeKey);
+  if (!match || !type) return [];
+  if (!given(fields, match.commitment.field) && !given(fields, match.fact.field)) {
+    return [{ k: 'match_empty', match: match.key, fields: [match.commitment.field, match.fact.field] }];
+  }
+  const amountField = type.fields.find((f) => f.key === match.amount);
+  const amount = amountIn(amountField, fields[match.amount]);
+  if (!amount || decCmp(amount.d, ZERO) <= 0) return [{ k: 'match_amount', match: match.key, field: match.amount }];
+  const out: ClaimProblem[] = [];
+  const others = lookup.records(typeKey);
+  for (const sideName of ['commitment', 'fact'] as const) {
+    const side = match[sideName];
+    const id = sideOf(lookup, fields, side);
+    if (!id) continue;
+    const target = lookup.record(id)!;
+    const whole = amountIn(def.types.find((t) => t.key === target.type)?.fields.find((f) => f.key === side.amount), target.fields[side.amount]);
+    if (!whole) { out.push({ k: 'match_side_amount', match: match.key, side: sideName, id, field: side.amount }); continue; }
+    if (!sameUnit(whole, amount)) { out.push({ k: 'match_unit', match: match.key, side: sideName, id, field: side.amount }); continue; }
+    let matched = ZERO;
+    for (const o of others) {
+      if (sideOf(lookup, o.fields, side) !== id) continue;
+      const a = amountIn(amountField, o.fields[match.amount]);
+      if (a && sameUnit(a, whole)) matched = decAdd(matched, a.d);
+    }
+    if (decCmp(decAdd(matched, amount.d), whole.d) > 0) {
+      out.push({
+        k: 'match_over', match: match.key, side: sideName, id,
+        whole: amountValue(whole), matched: amountValue({ ...whole, d: matched }), given: amountValue(amount),
+      });
+    }
+  }
+  return out;
+}
+
+/** Pure. Whether records of `typeKey` are a side some match settles. */
+export function isMatchSide(def: FunctionDefinition, typeKey: string): boolean {
+  return def.matches.some((m) => sideType(def, m, 'commitment')?.key === typeKey || sideType(def, m, 'fact')?.key === typeKey);
+}
+
+/**
+ * Pure. Why a claim restating a record that is a side of a match (a
+ * correction, a draft restated) cannot be taken in: the current matches
+ * settle the record it restates (`restates`, followed to the record the
+ * ledger stands by), and the claim's amount for that side is missing, of
+ * another currency or unit, or below what they settle. The lookup is the
+ * ledger as the claim is about to see it; the matches still point at the
+ * record being restated, and will point at the claim once it is in.
+ */
+export function sideProblems(def: FunctionDefinition, typeKey: string, fields: Record<string, unknown>, lookup: RecordLookup, restates: string): ClaimProblem[] {
+  const standing = lookup.record(restates);
+  if (!standing) return [];
+  const out: ClaimProblem[] = [];
+  for (const match of def.matches) {
+    const amountField = def.types.find((t) => t.key === match.type)?.fields.find((f) => f.key === match.amount);
+    for (const sideName of ['commitment', 'fact'] as const) {
+      if (sideType(def, match, sideName)?.key !== typeKey) continue;
+      const side = match[sideName];
+      const wholeField = def.types.find((t) => t.key === typeKey)?.fields.find((f) => f.key === side.amount);
+      const settled: Amt[] = [];
+      for (const o of lookup.records(match.type)) {
+        if (sideOf(lookup, o.fields, side) !== standing.id) continue;
+        const a = amountIn(amountField, o.fields[match.amount]);
+        if (a) settled.push(a);
+      }
+      if (!settled.length) continue;
+      const amount = amountIn(wholeField, fields[side.amount]);
+      const before = amountIn(wholeField, standing.fields[side.amount]);
+      // What the matches settle in the claim's unit (or, without an amount,
+      // in the first match's), and whether any settles in another.
+      const unit = amount ?? settled[0];
+      const matched = settled.filter((a) => sameUnit(a, unit)).reduce((s, a) => decAdd(s, a.d), ZERO);
+      const matchedValue = amountValue({ ...unit, d: matched });
+      if (!amount) { out.push({ k: 'side_amount', match: match.key, side: sideName, id: standing.id, field: side.amount, matched: matchedValue }); continue; }
+      if (settled.some((a) => !sameUnit(a, amount))) { out.push({ k: 'match_unit', match: match.key, side: sideName, id: standing.id, field: side.amount }); continue; }
+      if (decCmp(matched, amount.d) > 0) {
+        out.push({
+          k: 'side_under', match: match.key, side: sideName, id: standing.id, field: side.amount,
+          whole: before && sameUnit(before, amount) ? amountValue(before) : null, matched: matchedValue, given: amountValue(amount),
+        });
+      }
+    }
+  }
+  return out;
+}
+
+/** One record of a side with its whole amount, what its matches settle and
+ *  what is left of it. */
+export interface SideStanding {
+  id: string;
+  fields: Record<string, unknown>;
+  /** Null when the record holds no amount in its field. */
+  whole: AmountValue | null;
+  matched: AmountValue | null;
+  left: AmountValue | null;
+  /** The current matches that settle it. */
+  matches: string[];
+}
+
+export interface MatchProjection {
+  match: string;
+  label?: string;
+  type: string;
+  /** The current records of the expected side, in ledger order. */
+  commitments: SideStanding[];
+  facts: SideStanding[];
+  /** What is left over all records of each side, one amount per currency or unit. */
+  left: { commitments: AmountValue[]; facts: AmountValue[] };
+  /** Current matches that settle nothing: a side they point at no longer
+   *  stands (reversed without a correction), or they hold no amount. */
+  unresolved: string[];
+}
+
+function sumsOf(items: Amt[]): AmountValue[] {
+  const by = new Map<string, Amt>();
+  for (const a of items) {
+    const k = `${a.kind}\u0000${a.unit}`;
+    const had = by.get(k);
+    by.set(k, had ? { ...had, d: decAdd(had.d, a.d) } : a);
+  }
+  return [...by.values()].map(amountValue);
+}
+
+/** projectMatches with what is left of each record kept as an amount. */
+function standings(def: FunctionDefinition, lookup: RecordLookup, match: MatchDef) {
+  const type = def.types.find((t) => t.key === match.type);
+  const amountField = type?.fields.find((f) => f.key === match.amount);
+  const per = { commitment: new Map<string, { sum: Dec; unit: Amt; ids: string[] }>(), fact: new Map<string, { sum: Dec; unit: Amt; ids: string[] }>() };
+  const unresolved: string[] = [];
+  for (const m of type ? lookup.records(type.key) : []) {
+    const a = amountIn(amountField, m.fields[match.amount]);
+    const ids = { commitment: sideOf(lookup, m.fields, match.commitment), fact: sideOf(lookup, m.fields, match.fact) };
+    const gone = (['commitment', 'fact'] as const).some((s) => given(m.fields, match[s].field) && !ids[s]);
+    if (gone || !a) { unresolved.push(m.id); continue; }
+    for (const s of ['commitment', 'fact'] as const) {
+      const id = ids[s];
+      if (!id) continue;
+      const cur = per[s].get(id);
+      if (cur && !sameUnit(cur.unit, a)) continue;
+      per[s].set(id, { sum: decAdd(cur?.sum ?? ZERO, a.d), unit: a, ids: [...(cur?.ids ?? []), m.id] });
+    }
+  }
+  const side = (s: SideName) => {
+    const t = sideType(def, match, s);
+    const wholeField = t?.fields.find((f) => f.key === match[s].amount);
+    return (t ? lookup.records(t.key) : []).map((r) => {
+      const whole = amountIn(wholeField, r.fields[match[s].amount]);
+      const got = per[s].get(r.id);
+      const matched = whole ? { ...whole, d: got && sameUnit(got.unit, whole) ? got.sum : ZERO } : got ? { ...got.unit, d: got.sum } : null;
+      const left = whole && matched ? { ...whole, d: decAdd(whole.d, decNeg(matched.d)) } : null;
+      return { id: r.id, fields: r.fields, whole, matched, left, matches: got?.ids ?? [] };
+    });
+  };
+  return { commitments: side('commitment'), facts: side('fact'), unresolved };
+}
+
+/**
+ * Pure. For each match the definition declares (or only the one named),
+ * every current record of each side with what is left of it: its amount
+ * less what the current matches pointing at it settle. A match counts only
+ * while every side it points at stands; one whose side was reversed is
+ * listed as unresolved.
+ */
+export function projectMatches(def: FunctionDefinition, lookup: RecordLookup, only?: string): MatchProjection[] {
+  const shown = (a: Amt | null) => (a ? amountValue(a) : null);
+  return def.matches.filter((m) => only === undefined || m.key === only).map((match) => {
+    const s = standings(def, lookup, match);
+    const out = (rows: typeof s.commitments): SideStanding[] => rows.map((r) => ({
+      id: r.id, fields: r.fields, whole: shown(r.whole), matched: shown(r.matched), left: shown(r.left), matches: r.matches,
+    }));
+    const lefts = (rows: typeof s.commitments) => sumsOf(rows.map((r) => r.left).filter((a): a is Amt => !!a));
+    return optional({
+      match: match.key, label: match.label, type: match.type, commitments: out(s.commitments), facts: out(s.facts),
+      left: { commitments: lefts(s.commitments), facts: lefts(s.facts) }, unresolved: s.unresolved,
+    });
+  });
+}
+
+/** One group of a total: the values it is grouped by, how many records,
+ *  and the sum, one amount per currency or unit. */
+export interface TotalGroup { by: Record<string, unknown>; count: number; sum: AmountValue[] }
+
+/**
+ * Pure. The current records of `type`, grouped by `by` and summed over
+ * `sum`. `sum` is a money, quantity or number field of the type, or
+ * `$left`: what is left of each record as a side of a match. Each of `by`
+ * is a field; a reference may go on to a field of the record it points at
+ * (`client.name`), and a date or datetime may end in `.year` or `.month`
+ * (`issued_on.year` → `2026`, `.month` → `2026-11`). A reference groups by
+ * the standing record's id, or by what it holds when it points at none.
+ * Throws, in English, on a name that is not
+ * there.
+ */
+export function totalsOf(def: FunctionDefinition, lookup: RecordLookup, opts: { type: string; sum: string; by?: string[] }): TotalGroup[] {
+  const type = def.types.find((t) => t.key === opts.type);
+  if (!type) throw new Error(`“${opts.type}” is not a type.`);
+  let leftOf: Map<string, Amt | null> | null = null;
+  let sumField: FieldDef | undefined;
+  if (opts.sum === '$left') {
+    leftOf = new Map();
+    for (const match of def.matches) {
+      const s = standings(def, lookup, match);
+      if (sideType(def, match, 'commitment')?.key === type.key) for (const r of s.commitments) leftOf.set(r.id, r.left);
+      if (sideType(def, match, 'fact')?.key === type.key) for (const r of s.facts) leftOf.set(r.id, r.left);
+    }
+    if (!def.matches.some((m) => sideType(def, m, 'commitment')?.key === type.key || sideType(def, m, 'fact')?.key === type.key)) {
+      throw new Error(`${type.key} is no side of a match, so nothing is left of it.`);
+    }
+  } else {
+    sumField = type.fields.find((f) => f.key === opts.sum);
+    if (!sumField || !['money', 'quantity', 'number'].includes(sumField.type)) throw new Error(`“${opts.sum}” is not a money, quantity or number field of ${type.key}.`);
+  }
+  const paths = (opts.by ?? []).map((path) => {
+    const parts = path.split('.');
+    let t: TypeDef | undefined = type;
+    const steps: { field: FieldDef; part?: 'year' | 'month' }[] = [];
+    for (let i = 0; i < parts.length; i++) {
+      const f: FieldDef | undefined = t?.fields.find((x) => x.key === parts[i]);
+      if (!f) throw new Error(`“${path}” is not a field of ${opts.type}.`);
+      const next = parts[i + 1];
+      if ((f.type === 'date' || f.type === 'datetime') && (next === 'year' || next === 'month') && i + 2 === parts.length) {
+        steps.push({ field: f, part: next });
+        break;
+      }
+      if (next !== undefined && f.type !== 'ref') throw new Error(`“${path}” goes on past ${f.key}, which is not a reference.`);
+      steps.push({ field: f });
+      t = f.type === 'ref' ? def.types.find((x) => x.key === f.ref) : undefined;
+    }
+    return { path, steps };
+  });
+  const groups = new Map<string, { by: Record<string, unknown>; count: number; amounts: Amt[] }>();
+  for (const r of lookup.records(type.key)) {
+    const by: Record<string, unknown> = {};
+    for (const { path, steps } of paths) {
+      let fields: Record<string, unknown> | null = r.fields;
+      let value: unknown = null;
+      for (const { field, part } of steps) {
+        const raw: unknown = fields?.[field.key];
+        if (raw === undefined || raw === null || raw === '') { value = null; break; }
+        if (part) { value = String(raw).slice(0, part === 'year' ? 4 : 7); break; }
+        if (field.type !== 'ref') { value = raw; continue; }
+        const target = lookup.record(String(raw));
+        // A reference the ledger cannot follow (a name kept from before
+        // references were checked) groups by what it says, not with every
+        // other such record under null.
+        value = target ? target.id : raw;
+        fields = target?.fields ?? null;
+        if (!target) break;
+      }
+      by[path] = value;
+    }
+    const key = JSON.stringify(paths.map((p) => by[p.path]));
+    const g = groups.get(key) ?? { by, count: 0, amounts: [] };
+    g.count++;
+    const a = leftOf ? leftOf.get(r.id) ?? null : amountIn(sumField, r.fields[opts.sum]);
+    if (a) g.amounts.push(a);
+    groups.set(key, g);
+  }
+  return [...groups.values()].map((g) => ({ by: g.by, count: g.count, sum: sumsOf(g.amounts) }));
+}
+
+// --- views ------------------------------------------------------------------
+//
+// What a view (ViewDef) lists for a day: each current record of its type the
+// condition holds for, with each column worked out, read from the records as
+// the ledger hands them over (the ledger works out each record's rules again
+// against itself as it stands before it does: sustainmentLedger.ts).
+
+/** A record a view reads: its fields and its stage. */
+export interface ViewRecord { id: string; fields: Record<string, unknown>; stage: string }
+
+/** One record a view lists. */
+export interface ViewRow {
+  id: string;
+  stage: string;
+  /** Column → its value as records hold values (money with its currency,
+   *  a number as a decimal string, a day as yyyy-MM-dd); null when it could
+   *  not be worked out. */
+  columns: Record<string, unknown>;
+  /** Column → why it could not be worked out. */
+  unevaluated?: Record<string, string>;
+}
+
+export interface ViewResult {
+  view: string;
+  label?: string;
+  type: string;
+  /** The day the view is read for: `as_of` in its expressions, and the day
+   *  whose versions of the rules it names are used. */
+  day: string;
+  rows: ViewRow[];
+  /** Column → the sum of its amounts over the rows, one per currency or
+   *  unit; only columns that hold amounts or numbers. */
+  sums: Record<string, AmountValue[]>;
+  /** Records whose condition could not be worked out, and why: neither
+   *  listed nor dropped without a word. */
+  undecided: { id: string; reason: string }[];
+}
+
+/** A value as records hold it, or why a column cannot hold it. */
+function viewValue(v: Val): unknown {
+  if (v === null || typeof v !== 'object') return v;
+  switch (v.t) {
+    case 'num': return decText(v.d);
+    case 'money': return { amount: decText(v.d), currency: v.currency };
+    case 'qty': return { amount: decText(v.d), unit: v.unit };
+    case 'list': return v.items.map(viewValue);
+    case 'map': return Object.fromEntries([...v.entries].map(([k, x]) => [k, viewValue(x)]));
+    case 'record': return v.id ?? null;
+    case 'collection': throw new Unevaluated(`A column cannot hold all the records of ${v.type.key}; sum, count or filter them.`);
+  }
+}
+
+/**
+ * Pure. The rows of view `key` for `ctx.day`: each of `records` (the current
+ * records of the view's type) its condition holds for, in the order given,
+ * with each column worked out as a rule on the type is — references and
+ * whole types read through `ctx` — plus `as_of` (ctx.day) and `stage`. A
+ * column that cannot be worked out is null with the reason; a record whose
+ * condition cannot be is listed under `undecided`. Throws, in English, on a
+ * view or type that is not there.
+ */
+export function viewRows(def: FunctionDefinition, key: string, records: readonly ViewRecord[], ctx: NormContext): ViewResult {
+  const view = def.views.find((v) => v.key === key);
+  if (!view) throw new Error(`“${key}” is not a view.`);
+  const type = def.types.find((t) => t.key === view.type);
+  if (!type) throw new Error(`View “${key}” reads “${view.type}”, which is not a type.`);
+  if (dayOf(ctx.day) == null) throw new Error(`${ctx.day} is not a calendar day (yyyy-MM-dd).`);
+  const read = (src: string) => {
+    const p = parseExpression(src);
+    if (!p.ok) throw new Unevaluated('The expression cannot be read.');
+    return p.expr;
+  };
+  const reason = (e: unknown): string => {
+    if (e instanceof Unevaluated) return e.message;
+    if (e instanceof RangeError) return 'The expression is too deep to work out.';
+    throw e;
+  };
+  const rows: ViewRow[] = [];
+  const undecided: { id: string; reason: string }[] = [];
+  const amounts = new Map<string, Amt[]>();
+  for (const r of records) {
+    const ev = new Evaluator(def, ctx);
+    const scope = ev.scope(type, r.fields);
+    scope.names.set('as_of', ctx.day);
+    scope.names.set('stage', r.stage);
+    if (view.where !== undefined) {
+      try {
+        if (!truth(ev.eval(read(view.where), scope), 'The condition of a view')) continue;
+      } catch (e) {
+        undecided.push({ id: r.id, reason: reason(e) });
+        continue;
+      }
+    }
+    const columns: Record<string, unknown> = {};
+    const unevaluated: Record<string, string> = {};
+    for (const [name, src] of Object.entries(view.columns)) {
+      try {
+        const v = ev.eval(read(src), scope);
+        columns[name] = viewValue(v);
+        if (isNumeric(v)) {
+          const kind = v.t === 'money' ? 'money' : v.t === 'qty' ? 'quantity' : 'number';
+          const unit = v.t === 'money' ? v.currency : v.t === 'qty' ? v.unit : '';
+          amounts.set(name, [...(amounts.get(name) ?? []), { d: v.d, kind, unit }]);
+        }
+      } catch (e) {
+        columns[name] = null;
+        unevaluated[name] = reason(e);
+      }
+    }
+    rows.push({ id: r.id, stage: r.stage, columns, ...(Object.keys(unevaluated).length ? { unevaluated } : {}) });
+  }
+  const sums = Object.fromEntries([...amounts].map(([name, list]) => [name, sumsOf(list)]));
+  return optional({ view: view.key, label: view.label, type: type.key, day: ctx.day, rows, sums, undecided });
+}

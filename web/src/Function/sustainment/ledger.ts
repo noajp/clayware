@@ -1,6 +1,6 @@
 // The Sustainment ledger read back for the app: which claims stand, which
 // were confirmed or cancelled, and each record's history. A copy of the
-// reading half of supabase/functions/_shared/sustainmentLedger.ts (types,
+// reading half of supabase/functions/_shared/sustainment/sustainmentLedger.ts (types,
 // claimViews, historyOf), so the screen and the tools read one ledger the
 // same way; web/tests/sustainmentLedgerScreen.test.ts checks the two agree.
 
@@ -27,23 +27,7 @@ export interface LedgerRow {
   route?: number[] | null;
 }
 
-/** A step's judgment against a claim waiting in its approval, as the kernel
- *  keeps it on the reversal (20270211090000). */
-export interface Rejection { approval: string; step: number; at: number; of: number; label?: string }
-
-/** Who a cancellation of a confirmed claim was made as, when its type's
- *  approval limits who cancels one (20270218090000). */
-export interface Cancellation { approval: string; label?: string }
-
-const actOf = (r: LedgerRow) => {
-  const evidence = r.evidence as { rejection?: Rejection; reversal?: Cancellation } | null | undefined;
-  const rejection = evidence?.rejection;
-  const reversal = evidence?.reversal;
-  return {
-    id: r.id, at: r.recorded_at, by: r.recorded_by, source: r.source, agent: r.agent, note: r.note,
-    ...(rejection ? { rejection } : {}), ...(reversal ? { reversal } : {}),
-  };
-};
+const actOf = (r: LedgerRow) => ({ id: r.id, at: r.recorded_at, by: r.recorded_by, source: r.source, agent: r.agent, note: r.note });
 
 /**
  * Pure. Each claim with what the records that point at it say: confirmed
@@ -59,13 +43,6 @@ const actOf = (r: LedgerRow) => {
  * stale, while the correction's new record, recorded after the reversal,
  * is not. So a row, an AI's draft over it and a correction of either leave
  * exactly one current claim.
- *
- * A claim restating a confirmed record is a proposal (the kernel marks it,
- * evidence.proposes; 20270215090000): until its own last step is confirmed
- * it leaves the confirmed record current and is not current itself, and
- * `proposes` names the record it would correct while that still stands.
- * Confirming it reverses the original (that reversal's evidence.accepts
- * names it), and from then on it is the line's current claim.
  */
 export function claimViews(rows: readonly LedgerRow[]) {
   const confirm = new Map<string, LedgerRow>();
@@ -81,10 +58,6 @@ export function claimViews(rows: readonly LedgerRow[]) {
     } else if (r.action === 'reverse') reverse.set(r.target_id, r);
     else restated.set(r.target_id, [...(restated.get(r.target_id) ?? []), r]);
   }
-  /** A proposal not (yet) confirmed: it leaves the record it restates standing. */
-  const unaccepted = (r: LedgerRow) => (r.evidence as { proposes?: unknown } | null | undefined)?.proposes === true && !confirm.has(r.id);
-  /** The claim comes after its target's reversal: recorded after it, or the proposal that reversal accepts. */
-  const follows = (r: LedgerRow, rev: LedgerRow) => r.seq > rev.seq || (rev.evidence as { accepts?: unknown } | null | undefined)?.accepts === r.id;
   /** Not left behind by a reversal above it. */
   const upMemo = new Map<string, boolean>();
   const validUp = (r: LedgerRow, depth = 0): boolean => {
@@ -93,7 +66,7 @@ export function claimViews(rows: readonly LedgerRow[]) {
     if (hit !== undefined) return hit;
     const t = byId.get(r.target_id);
     const rev = t ? reverse.get(t.id) : undefined;
-    const ok = !t ? true : (!rev || follows(r, rev)) && validUp(t, depth + 1);
+    const ok = !t ? true : (!rev || r.seq > rev.seq) && validUp(t, depth + 1);
     upMemo.set(r.id, ok);
     return ok;
   };
@@ -103,7 +76,7 @@ export function claimViews(rows: readonly LedgerRow[]) {
     const hit = downMemo.get(r.id);
     if (hit !== undefined) return hit;
     const rev = reverse.get(r.id);
-    const ok = !rev || (depth <= rows.length && (restated.get(r.id) ?? []).some((y) => !unaccepted(y) && follows(y, rev) && carriesOn(y, depth + 1)));
+    const ok = !rev || (depth <= rows.length && (restated.get(r.id) ?? []).some((y) => y.seq > rev.seq && carriesOn(y, depth + 1)));
     downMemo.set(r.id, ok);
     return ok;
   };
@@ -112,13 +85,9 @@ export function claimViews(rows: readonly LedgerRow[]) {
     const x = reverse.get(r.id);
     const by = restated.get(r.id) ?? [];
     const stage: Stage = x ? 'reversed' : c ? 'confirmed' : 'claim';
-    const pending = unaccepted(r);
-    const original = pending && r.target_id ? byId.get(r.target_id) : undefined;
     return {
       id: r.id, seq: r.seq, type: r.type_key, kind: r.kind, fields: r.fields ?? {}, stage,
-      current: !x && !pending && validUp(r) && !by.some((b) => !unaccepted(b) && carriesOn(b)),
-      /** While it waits: the confirmed record this proposal would correct, still standing. */
-      proposes: !x && original && !reverse.has(original.id) ? original.id : null,
+      current: !x && validUp(r) && !by.some((b) => carriesOn(b)),
       source: r.source, intake: r.intake_key, rowKey: r.row_key, occurredOn: r.occurred_on,
       recordedAt: r.recorded_at, recordedBy: r.recorded_by, agent: r.agent, note: r.note,
       evidence: r.evidence ?? null,

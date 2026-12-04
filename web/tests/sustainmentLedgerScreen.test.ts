@@ -4,9 +4,9 @@ import { approvalProgress, needsCheck, refusalKey, typeForRecord, whoLine } from
 import type { FunctionDefinition } from '@/Function/sustainment/definition';
 
 // The screen reads the ledger with a copy of the tools' reading half
-// (supabase/functions/_shared/sustainmentLedger.ts). The two must agree, or
+// (supabase/functions/_shared/sustainment/sustainmentLedger.ts). The two must agree, or
 // the screen and Clay would see different claims standing.
-const fn = await import(new URL('../../supabase/functions/_shared/sustainmentLedger.ts', import.meta.url).pathname);
+const fn = await import(new URL('../../supabase/functions/_shared/sustainment/sustainmentLedger.ts', import.meta.url).pathname);
 
 let seq = 0;
 const row = (over: Partial<LedgerRow>): LedgerRow => ({

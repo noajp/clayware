@@ -2,12 +2,12 @@ import { describe, expect, it } from 'vitest';
 import { definitionErrors as webDefinitionErrors, readDefinition as webReadDefinition } from '@/Function/sustainment/definition';
 import { SUSTAINMENT_TRANSLATIONS } from '@/Function/i18n/sustainmentMessages';
 // Deno dependencies belong to the Edge runtime, not the web compiler graph.
-const triggers = await import(new URL('../../supabase/functions/_shared/sustainmentTriggers.ts', import.meta.url).pathname);
-const def = await import(new URL('../../supabase/functions/_shared/sustainmentDefinition.ts', import.meta.url).pathname);
+const triggers = await import(new URL('../../supabase/functions/_shared/sustainment/sustainmentTriggers.ts', import.meta.url).pathname);
+const def = await import(new URL('../../supabase/functions/_shared/sustainment/sustainmentDefinition.ts', import.meta.url).pathname);
 const catalog = await import(new URL('../../supabase/functions/_shared/catalog.ts', import.meta.url).pathname);
 const external = await import(new URL('../../supabase/functions/_shared/externalTools.ts', import.meta.url).pathname);
 const routes = await import(new URL('../../supabase/functions/clayware-api/routes.ts', import.meta.url).pathname);
-const reading = await import(new URL('../../supabase/functions/_shared/sustainmentReading.ts', import.meta.url).pathname);
+const reading = await import(new URL('../../supabase/functions/_shared/sustainment/sustainmentReading.ts', import.meta.url).pathname);
 
 type Row = Record<string, unknown>;
 
@@ -189,7 +189,6 @@ function fakeSupabase(tables: Record<string, Row[]>, rpcs: Record<string, (args:
     let conflict: string[] = [];
     let head = false;
     let limit: number | null = null;
-    let skip = 0;
     const filters: ((r: Row) => boolean)[] = [];
     const exec = () => {
       if (op === 'insert') { for (const r of [payload].flat()) t.push({ ...r }); return { data: null, error: null }; }
@@ -202,7 +201,7 @@ function fakeSupabase(tables: Record<string, Row[]>, rpcs: Record<string, (args:
       }
       const hits = t.filter((r) => filters.every((f) => f(r)));
       if (op === 'update') { for (const r of hits) Object.assign(r, payload); return { data: structuredClone(hits), error: null }; }
-      const rows = limit === null ? hits.slice(skip) : hits.slice(skip, skip + limit);
+      const rows = limit === null ? hits : hits.slice(0, limit);
       return head ? { data: null, count: rows.length, error: null } : { data: structuredClone(rows), error: null };
     };
     const q: Record<string, unknown> = {
@@ -217,7 +216,6 @@ function fakeSupabase(tables: Record<string, Row[]>, rpcs: Record<string, (args:
       gte: (k: string, v: string) => { filters.push((r) => r[k] != null && String(r[k]) >= v); return q; },
       order: () => q,
       limit: (n: number) => { limit = n; return q; },
-      range: (a: number, b: number) => { skip = a; limit = b - a + 1; return q; },
       maybeSingle: async () => { const r = exec(); return { data: Array.isArray(r.data) ? r.data[0] ?? null : r.data, error: null }; },
       then: (ok: (v: unknown) => unknown, ko: (e: unknown) => unknown) => Promise.resolve(exec()).then(ok, ko),
     };
