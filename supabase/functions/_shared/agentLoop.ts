@@ -65,12 +65,25 @@ export interface FinishPayload {
  */
 export type ToolKind = "internal" | "board" | "read" | "write" | "finish" | "question";
 
+export const STOP_NOT_RUN_MESSAGE = "停止されたため実行していません。";
+
+const INTERRUPTED_MARKER_RE = /\s*This part of the response was interrupted before it finished\.\s*/g;
+
+/** Pure. Strips Anthropic's synthetic interruption marker from partial assistant text (CUX-02). */
+export function stripInterruptedMarker(text: string): string {
+  return text.replace(INTERRUPTED_MARKER_RE, "").trim();
+}
+
 export interface ModelTurn {
   content: Block[];
   stop_reason: string | null;
   usage: ModelUsage;
   /** Optional response metadata (model, id, stop_details, diagnostics) for run_events. */
   meta?: UsageMeta;
+  /** True when the driver aborted the in-flight model call because the run was cancelled (G6 / CUX-02). */
+  aborted?: true;
+  /** Partial assistant words already streamed before abort, for display only (never pushed to messages). */
+  partialText?: string;
 }
 
 export interface ExecResult {
@@ -295,7 +308,7 @@ export type LoopOutcome =
   | { kind: "yield" }
   | { kind: "limit" }
   | { kind: "budget" }
-  | { kind: "cancelled" }
+  | { kind: "cancelled"; partialText?: string }
   | { kind: "giveup"; failureClass: string; detail: string }
   | { kind: "refusal"; detail: string; category?: string | null };
 
@@ -360,6 +373,16 @@ export async function runLoop(state: LoopState, deps: LoopDeps, limits: LoopLimi
       throw e;
     }
     state.sliceAborts = 0;
+    // G6 / CUX-02: when the driver aborted the model call on user cancel,
+    // record any partial input usage and exit without appending half-finished
+    // assistant blocks to state.messages.
+    if (turn.aborted) {
+      if (turn.usage && Object.keys(turn.usage).length > 0) {
+        await deps.onUsage(turn.usage, turn.meta);
+      }
+      const partial = turn.partialText ? stripInterruptedMarker(turn.partialText) : "";
+      return { kind: "cancelled", ...(partial ? { partialText: partial } : {}) };
+    }
     state.turns++;
     turnsThisCall++;
     await deps.onUsage(turn.usage, turn.meta);
@@ -426,6 +449,20 @@ export async function runLoop(state: LoopState, deps: LoopDeps, limits: LoopLimi
       state.messages.push({ role: "user", content: orderResults(calls, results) });
       await deps.afterTurn?.();
       continue;
+    }
+
+    // G6 / CUX-02: re-check cancelled immediately after callModel returned
+    // tool_use blocks. Never run any tool after the person pressed Stop;
+    // pair every tool_use with an is_error tool_result (append-only).
+    if (await deps.cancelled()) {
+      const results: ToolResult[] = [];
+      for (const c of calls) {
+        await deps.events?.toolCall(c);
+        await deps.events?.toolResult(c, { isError: true, content: STOP_NOT_RUN_MESSAGE });
+        results.push({ type: "tool_result", tool_use_id: c.id, content: STOP_NOT_RUN_MESSAGE, is_error: true });
+      }
+      state.messages.push({ role: "user", content: orderResults(calls, results) });
+      return { kind: "cancelled" };
     }
 
     // The arguments are checked against each tool's own definition

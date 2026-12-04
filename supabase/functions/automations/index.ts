@@ -553,12 +553,28 @@ async function tick(env: Env): Promise<Record<string, number>> {
     if (claimed && next) { await fire(env, a, "schedule", null); fired += 1; }
   }
 
-  // Automation runs that stopped for a session or were never handed over.
+  // Stale queued runs whose initial hand-off failed (D3c / UND-10), plus
+  // unscoped automation runs paused for a session expiry. Scoped runs resume
+  // on chain JWT; runs inside an active drive engagement are driven by driveEngine.
   const stuckBefore = new Date(now.getTime() - QUEUED_STUCK_MS).toISOString();
-  const { data: stopped } = await env.admin.from("agent_runs").select("id, status, error, triggered_by, created_at")
-    .eq("triggered_from", "automation").or(`and(status.eq.paused,error.like.${SESSION_PAUSED}*),and(status.eq.queued,created_at.lt.${stuckBefore})`)
-    .limit(10);
-  for (const r of stopped ?? []) {
+  const [{ data: pausedAuto }, { data: staleQueued }, { data: activeDrives }] = await Promise.all([
+    env.admin.from("agent_runs").select("id, status, error, triggered_by, element_id, chain_scope, created_at")
+      .eq("triggered_from", "automation").eq("status", "paused").like("error", `${SESSION_PAUSED}%`).is("chain_scope", null)
+      .limit(10),
+    env.admin.from("agent_runs").select("id, status, error, triggered_by, element_id, chain_scope, created_at")
+      .in("triggered_from", ["automation", "clay", "copilot", "drive"]).eq("status", "queued").lt("created_at", stuckBefore)
+      .limit(10),
+    env.admin.from("drive_engagements").select("root_element_id").eq("status", "active").limit(100),
+  ]);
+  const driveRoots = new Set(((activeDrives ?? []) as { root_element_id?: string | null }[]).map((d) => d.root_element_id).filter(Boolean));
+  const seenPickup = new Set<string>();
+  const stopped = [...(pausedAuto ?? []), ...(staleQueued ?? [])].filter((r) => {
+    if (seenPickup.has(r.id)) return false;
+    seenPickup.add(r.id);
+    if (r.status === "paused" && r.element_id && driveRoots.has(r.element_id)) return false;
+    return true;
+  });
+  for (const r of stopped) {
     if (!r.triggered_by) continue;
     try {
       const owner = await sessionFor(env.admin, env.url, env.anonKey, r.triggered_by);

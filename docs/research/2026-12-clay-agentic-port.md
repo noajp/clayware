@@ -63,10 +63,10 @@ Claude（Messages API・Managed Agents・Claude Code・Agent SDK）の Agentic �
 | 11 | [`tools-03-result-size-discipline`](2026-12-clay-agentic-port/tools.md#tools-03-result-size-discipline) | tools | P0 | M | needs_change | 道具の結果の大きさの規律（送る前に大きさを決め、後から切らない。一覧は limit と続きの印を返す） | 済（Wave 2.4） |
 | 12 | [`tools-05-frozen-toolset-and-tool-addition`](2026-12-clay-agentic-port/tools.md#tools-05-frozen-toolset-and-tool-addition) | tools | P1 | L | needs_change | 会話途中の道具の増減（tool_addition / tool_removal）と、「tools は最初に宣言し、エントリを書き換えない」規… | 済（Wave 2.1 + 2.4） |
 | 13 | [`tools-15-tool-result-images-append-only`](2026-12-clay-agentic-port/tools.md#tools-15-tool-result-images-append-only) | tools | P2 | M | needs_change | 履歴を書き換えない画像の扱い（画像は tool_result の中に置き、バイトが変わらない参照で持つ。Files API の file_i… | 済（Wave 2.4） |
-| 14 | [`D3`](2026-12-clay-agentic-port/delegation.md#d3) | delegation | P1 | S | needs_change | （土台の修理）休んでいる run を開いた run として扱う。人の動詞の門をエンジンに置く | 未着手 |
-| 15 | [`CUX-01`](2026-12-clay-agentic-port/chat-ux.md#cux-01) | chat-ux | P0 | S | sound | セッションへの再接続（裏で走っているターンに戻る） | 未着手 |
-| 16 | [`CUX-02`](2026-12-clay-agentic-port/chat-ux.md#cux-02) | chat-ux | P0 | M | needs_change | Stop / interrupt（押した時点で本当に止まる） | 未着手 |
-| 17 | [`G6-stop-semantics`](2026-12-clay-agentic-port/governance.md#g6-stop-semantics) | governance | P1 | S | needs_change | interrupt（user.interrupt: 待ち行列を飛び越えて止める。エージェントは止まるだけ）と、止めたあと未実行の道具を実行し… | 未着手 |
+| 14 | [`D3`](2026-12-clay-agentic-port/delegation.md#d3) | delegation | P1 | S | needs_change | （土台の修理）休んでいる run を開いた run として扱う。人の動詞の門をエンジンに置く | 済（Wave 2.5） |
+| 15 | [`CUX-01`](2026-12-clay-agentic-port/chat-ux.md#cux-01) | chat-ux | P0 | S | sound | セッションへの再接続（裏で走っているターンに戻る） | 済（Wave 2.5） |
+| 16 | [`CUX-02`](2026-12-clay-agentic-port/chat-ux.md#cux-02) | chat-ux | P0 | M | needs_change | Stop / interrupt（押した時点で本当に止まる） | 済（Wave 2.5） |
+| 17 | [`G6-stop-semantics`](2026-12-clay-agentic-port/governance.md#g6-stop-semantics) | governance | P1 | S | needs_change | interrupt（user.interrupt: 待ち行列を飛び越えて止める。エージェントは止まるだけ）と、止めたあと未実行の道具を実行し… | 済（Wave 2.5） |
 | 18 | [`UND-10`](2026-12-clay-agentic-port/underused.md#und-10) | underused | P0 | S | needs_change | （基盤）デプロイの確認と起動失敗の扱い | 未着手 |
 | 19 | [`UND-04`](2026-12-clay-agentic-port/underused.md#und-04) | underused | P0 | S | needs_change | モデル移行と単価の整合（model-migration / models） | 未着手 |
 | 20 | [`UND-12`](2026-12-clay-agentic-port/underused.md#und-12) | underused | P1 | M | needs_change | Messages API の共通の呼び方（構造化出力・refusal・fallbacks・計量） | 未着手 |

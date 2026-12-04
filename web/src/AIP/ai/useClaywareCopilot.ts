@@ -276,6 +276,15 @@ const FOLLOW_EVERY_MS = 1500;
 /** Following a turn gives up after this long and settles what it has;
  *  the turn itself goes on server-side either way. */
 const FOLLOW_MAX_POLLS = 600;
+/** Maximum time the client waits for the server to finish saving the stopped
+ *  assistant message after Stop is clicked (CUX-02). */
+const STOP_WAIT_MS = 10_000;
+const STOP_POLL_MS = 500;
+
+/** Pure. Whether opening a session with this open run should attach to its live stream (CUX-01). */
+export function shouldAttachOpenRun(run: { status?: string | null } | null | undefined): boolean {
+  return !!run && (run.status === 'queued' || run.status === 'running');
+}
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -289,6 +298,8 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 export function useClaywareCopilot(options: CopilotHookOptions = {}) {
   const [messages, setMessages] = useState<CopilotMessage[]>([]);
   const [streaming, setStreaming] = useState(false);
+  /** True while waiting for a Stop click to settle on the server (CUX-02). */
+  const [stopping, setStopping] = useState(false);
   const [error, setError] = useState<string | null>(null);
   /** Why the latest question went unanswered, until the next send. */
   const [stop, setStop] = useState<RunStop | null>(null);
@@ -309,6 +320,9 @@ export function useClaywareCopilot(options: CopilotHookOptions = {}) {
   /** A cut-back's retiring of the old run, awaited by the next send so
    *  it cannot land on the run being retired. */
   const rewriteRef = useRef<Promise<void>>(Promise.resolve());
+  /** A Stop click's settle wait, awaited by the next send so a new question
+   *  never races the server's stoppedAssistantMessage write (CUX-02). */
+  const stoppingRef = useRef<Promise<void>>(Promise.resolve());
 
   const settleLast = useCallback(() => {
     setMessages((prev) => {
@@ -327,6 +341,7 @@ export function useClaywareCopilot(options: CopilotHookOptions = {}) {
     setError(null);
     setStop(null);
     setStreaming(false);
+    setStopping(false);
   }, []);
 
   /** Shows a kept conversation, to go on from where it stopped. */
@@ -337,24 +352,15 @@ export function useClaywareCopilot(options: CopilotHookOptions = {}) {
     setError(null);
     setStop(null);
     setStreaming(false);
+    setStopping(false);
   }, []);
-
-  /** Stops the turn on the server: its run is cancelled, and the engine
-   *  stops at its next turn boundary. (Closing a view does not call
-   *  this — a turn goes on without its window.) */
-  const cancel = useCallback(() => {
-    followGenRef.current++;
-    const runId = runIdRef.current;
-    if (runId) void retireCopilotRun(runId).catch(() => undefined);
-    setStreaming(false);
-    settleLast();
-  }, [settleLast]);
 
   /** Stops following the turn without stopping it — a view going away.
    *  The turn finishes on the server and lands in the kept conversation. */
   const detach = useCallback(() => {
     followGenRef.current++;
     setStreaming(false);
+    setStopping(false);
   }, []);
 
   const sessionIdNow = useCallback(() => optionsRef.current.getSessionId?.() ?? ownSessionRef.current, []);
@@ -392,6 +398,87 @@ export function useClaywareCopilot(options: CopilotHookOptions = {}) {
     return true;
   }, [load]);
 
+  /** Stops the turn on the server and waits up to 10s for the engine to
+   *  persist its stoppedAssistantMessage before unlocking the next send (CUX-02). */
+  const cancel = useCallback(() => {
+    const gen = ++followGenRef.current;
+    const runId = runIdRef.current;
+    const sessionId = sessionIdNow();
+    if (!runId) {
+      setStreaming(false);
+      settleLast();
+      return;
+    }
+    setStopping(true);
+    const wait = (async () => {
+      await retireCopilotRun(runId).catch(() => undefined);
+      const deadline = Date.now() + STOP_WAIT_MS;
+      while (Date.now() < deadline && followGenRef.current === gen) {
+        const state = await fetchAgentRunState(runId).catch(() => null);
+        if (state && state.status !== 'running' && state.status !== 'queued') {
+          // Give the driver a brief moment to land its final session message write.
+          await sleep(STOP_POLL_MS);
+          break;
+        }
+        await sleep(STOP_POLL_MS);
+      }
+      if (followGenRef.current !== gen) return;
+      const reloaded = await reloadKept(sessionId);
+      if (!reloaded) settleLast();
+      if (followGenRef.current === gen) {
+        setStopping(false);
+        setStreaming(false);
+      }
+    })();
+    stoppingRef.current = wait;
+  }, [sessionIdNow, reloadKept, settleLast]);
+
+  /** Follows a running or queued run until it rests, updating the live
+   *  assistant bubble from its steps and reloading the kept record on rest (CUX-01). */
+  const follow = useCallback(async (runId: string, sessionId: string, gen: number) => {
+    let rest: Awaited<ReturnType<typeof fetchAgentRunState>> = null;
+    let live: ReturnType<typeof liveTurnFromSteps> | null = null;
+    for (let i = 0; i < FOLLOW_MAX_POLLS; i++) {
+      await sleep(FOLLOW_EVERY_MS);
+      if (followGenRef.current !== gen) return;
+      const state = await fetchAgentRunState(runId).catch(() => null);
+      if (followGenRef.current !== gen) return;
+      if (state && state.status !== 'running' && state.status !== 'queued') { rest = state; break; }
+      const steps = await fetchAgentRunSteps(runId).catch(() => null);
+      if (followGenRef.current !== gen || !steps) continue;
+      const turn = liveTurnFromSteps(steps);
+      live = turn;
+      setMessages((prev) => {
+        const next = prev.slice();
+        const last = next[next.length - 1];
+        if (last && last.role === 'assistant' && !last.done) {
+          next[next.length - 1] = {
+            ...last, content: turn.content, toolEvents: turn.toolEvents,
+            ...(turn.connections.length ? { connections: turn.connections } : {}),
+            ...(turn.credentials.length ? { credentials: turn.credentials } : {}),
+          };
+        }
+        return next;
+      });
+    }
+    if (followGenRef.current !== gen) return;
+    const reloaded = await reloadKept(sessionId);
+    if (!reloaded) settleLast();
+    if (sessionIdNow() !== sessionId) return;
+    const stopped = runStopOf(rest);
+    if (stopped) {
+      const partial = live;
+      if (reloaded && partial && (partial.content || partial.toolEvents.length)) {
+        setMessages((prev) => (prev[prev.length - 1]?.role === 'user'
+          ? [...prev, settle({ role: 'assistant', content: partial.content, toolEvents: partial.toolEvents, at: Date.now() })]
+          : prev));
+      }
+      runIdRef.current = runId;
+      setStop(stopped);
+    }
+    if (followGenRef.current === gen) setStreaming(false);
+  }, [reloadKept, settleLast, sessionIdNow]);
+
   /**
    * Cuts the conversation back to `kept` — for an edit or a retry. The
    * display and the kept record are cut together, and the session's
@@ -419,13 +506,14 @@ export function useClaywareCopilot(options: CopilotHookOptions = {}) {
   const send = useCallback(async (text: string, opts: SendOptions = {}) => {
     const trimmed = text.trim();
     const files = opts.attachments ?? [];
-    if ((!trimmed && files.length === 0) || streaming) return;
+    if ((!trimmed && files.length === 0) || streaming || stopping) return;
 
     setError(null);
     setStop(null);
-    // A cut-back still retiring its run settles first: the send must
-    // not land on the run being retired.
+    // A cut-back or Stop still retiring its run settles first: the send must
+    // not land on the run being retired or race stoppedAssistantMessage.
     await rewriteRef.current;
+    await stoppingRef.current;
 
     // The session and its open run come first: a conversation waiting
     // on an approval, or one another window is driving, refuses here —
@@ -484,69 +572,43 @@ export function useClaywareCopilot(options: CopilotHookOptions = {}) {
       return;
     }
 
-    // Follow the run: its steps draw the live turn (the draft step is
-    // the answer growing; the tool steps are its work), and when the
-    // run rests, the kept conversation — the server's record — is
-    // what shows.
-    let rest: Awaited<ReturnType<typeof fetchAgentRunState>> = null;
-    let live: ReturnType<typeof liveTurnFromSteps> | null = null;
-    for (let i = 0; i < FOLLOW_MAX_POLLS; i++) {
-      await sleep(FOLLOW_EVERY_MS);
-      if (followGenRef.current !== gen) return;
-      const state = await fetchAgentRunState(run.id).catch(() => null);
-      if (followGenRef.current !== gen) return;
-      if (state && state.status !== 'running' && state.status !== 'queued') { rest = state; break; }
-      const steps = await fetchAgentRunSteps(run.id).catch(() => null);
-      if (followGenRef.current !== gen || !steps) continue;
-      const turn = liveTurnFromSteps(steps);
-      live = turn;
+    // Follow the run: its steps draw the live turn, and when the run rests,
+    // the kept conversation — the server's record — is what shows.
+    await follow(run.id, sessionId, gen);
+  }, [streaming, stopping, ensureSessionId, follow]);
+
+  /** Attaches to an opened conversation's open run: resumes following if it is
+   *  actively queued/running in the background (CUX-01), else restores any error
+   *  stop banner for the session. */
+  const attach = useCallback(async (sessionId: string) => {
+    const gen = ++followGenRef.current;
+    const run = await fetchOpenCopilotRun(sessionId).catch(() => null);
+    if (!run || followGenRef.current !== gen || sessionIdNow() !== sessionId) return;
+    if (shouldAttachOpenRun(run)) {
+      runIdRef.current = run.id;
+      setError(null);
+      setStop(null);
+      setStreaming(true);
       setMessages((prev) => {
-        const next = prev.slice();
-        const last = next[next.length - 1];
-        if (last && last.role === 'assistant' && !last.done) {
-          next[next.length - 1] = {
-            ...last, content: turn.content, toolEvents: turn.toolEvents,
-            ...(turn.connections.length ? { connections: turn.connections } : {}),
-            ...(turn.credentials.length ? { credentials: turn.credentials } : {}),
-          };
-        }
-        return next;
+        const last = prev[prev.length - 1];
+        if (last && last.role === 'assistant' && !last.done) return prev;
+        return [...prev, { role: 'assistant', content: '', toolEvents: [], done: false, at: Date.now() }];
       });
+      await follow(run.id, sessionId, gen);
+      return;
     }
-    if (followGenRef.current !== gen) return;
-    // The server's record is what shows, a turn its person stopped
-    // included: its words may hold a final stretch the panel never
-    // polled. The local settle is only the fallback.
-    const reloaded = await reloadKept(sessionId);
-    if (!reloaded) settleLast();
-    // Another conversation was opened meanwhile: the rest is not its.
-    if (sessionIdNow() !== sessionId) return;
-    const stopped = runStopOf(rest);
+    const stopped = runStopOf(run);
     if (stopped) {
-      // A turn an error stopped is in no record: what it had done so far
-      // stays in view above the reason.
-      const partial = live;
-      if (reloaded && partial && (partial.content || partial.toolEvents.length)) {
-        setMessages((prev) => (prev[prev.length - 1]?.role === 'user'
-          ? [...prev, settle({ role: 'assistant', content: partial.content, toolEvents: partial.toolEvents, at: Date.now() })]
-          : prev));
-      }
       runIdRef.current = run.id;
       setStop(stopped);
     }
-    if (followGenRef.current === gen) setStreaming(false);
-  }, [streaming, ensureSessionId, reloadKept, settleLast, sessionIdNow]);
+  }, [sessionIdNow, follow]);
 
   /** Reads whether an opened conversation's last turn was stopped by an
    *  error, so the reason is there when it is opened again. */
   const readStop = useCallback(async (sessionId: string) => {
-    const gen = followGenRef.current;
-    const run = await fetchOpenCopilotRun(sessionId).catch(() => null);
-    const stopped = runStopOf(run);
-    if (!run || !stopped || followGenRef.current !== gen || sessionIdNow() !== sessionId) return;
-    runIdRef.current = run.id;
-    setStop(stopped);
-  }, [sessionIdNow]);
+    await attach(sessionId);
+  }, [attach]);
 
   /**
    * The person's decision on an approval card.
@@ -685,5 +747,5 @@ export function useClaywareCopilot(options: CopilotHookOptions = {}) {
     void send(question.content, { ...opts, attachments: (question.attachments ?? []).filter((a) => a.data) });
   }, [messages, streaming, cutBack, send]);
 
-  return { messages, streaming, error, stop, readStop, send, cancel, detach, reset, load, truncate, retry, decideApproval, setChartColors };
+  return { messages, streaming, stopping, error, stop, readStop, attach, send, cancel, detach, reset, load, truncate, retry, decideApproval, setChartColors };
 }

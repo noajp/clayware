@@ -31,7 +31,7 @@ import { liftOf } from "../../../_shared/approvalPolicy.ts";
 import { revokeAutonomyForIncident } from "../../../_shared/autonomy.ts";
 import { displaysUnderMode, recordPolicyApproval, settlePolicyApproval } from "../../../_shared/policyApproval.ts";
 import { parseDefinition } from "../../../_shared/definition.ts";
-import { runLoop, type Block, type LoopState, type ToolCall } from "../../../_shared/agentLoop.ts";
+import { runLoop, stripInterruptedMarker, type Block, type LoopState, type ToolCall } from "../../../_shared/agentLoop.ts";
 import { applyDecision, makeRememberApproval, restorePendingApproval, type SavedPending } from "../../decision.ts";
 import {
   externalizePendingImages, externalizeTranscriptImages, hydratePendingImages, hydrateTranscriptImages,
@@ -405,10 +405,16 @@ export async function chat(a: ExecArgs, said: string): Promise<void> {
     pendingActionId = (act?.id as string | undefined) ?? null;
   }
 
+  const isCancelled = async () => {
+    const { data } = await admin.from("agent_runs").select("status").eq("id", run.id).maybeSingle();
+    return data?.status === "cancelled";
+  };
+
   const rememberApproval = makeRememberApproval({ userDb, tools: turn.toolset?.tools ?? new Map(), addStep: bound });
   const decisionOutcome = await applyDecision(state, pending, a.body.decision, {
     admin, runId: run.id, userId: user.id, addStep: bound,
     saveTranscript, executeApproved: execute,
+    cancelled: isCancelled,
     events: makeRunEventSink(admin, run, (name) => catalogTool(name)?.input_schema),
     // Graduated autonomy (B7): a rejection revokes the rejected
     // commands' earned grants in the same flow that records it, so
@@ -668,6 +674,18 @@ export async function chat(a: ExecArgs, said: string): Promise<void> {
         }
         return out;
       };
+      const stopController = new AbortController();
+      let stopPollInFlight = false;
+      let lastStopCheckAt = Date.now();
+      const pollCancel = () => {
+        if (stopController.signal.aborted || stopPollInFlight) return;
+        stopPollInFlight = true;
+        lastStopCheckAt = Date.now();
+        void isCancelled().then((stopped) => {
+          if (stopped) stopController.abort();
+        }).catch(() => {}).finally(() => { stopPollInFlight = false; });
+      };
+      const stopTimer = setInterval(pollCancel, 1000);
       const open = () => {
         const wireMsgs = callState.noSystemMessages ? foldSystemToUser(messages) : messages;
         const req = buildChatRequest({
@@ -679,15 +697,32 @@ export async function chat(a: ExecArgs, said: string): Promise<void> {
           containerId,
           callState,
         });
+        const signal = AbortSignal.any([
+          AbortSignal.timeout(Math.max(deadline - Date.now(), 1)),
+          stopController.signal,
+        ]);
         // deno-lint-ignore no-explicit-any
-        return modelClient.beta.messages.stream(req as any, { signal: AbortSignal.timeout(Math.max(deadline - Date.now(), 1)) });
+        return modelClient.beta.messages.stream(req as any, { signal });
       };
+      let draftIdx: number | null = null;
+      lastReplyIdx = null;
+      let shown = "";
       let stream = open();
+      try {
       let iter = stream[Symbol.asyncIterator]();
       let first: IteratorResult<unknown>;
       try {
         first = await iter.next();
       } catch (e) {
+        if (stopController.signal.aborted) {
+          // deno-lint-ignore no-explicit-any
+          const partialUsage = (stream.currentMessage as any)?.usage ?? {};
+          return {
+            content: [], stop_reason: "end_turn", usage: partialUsage,
+            meta: { model: runModel, stopReason: "aborted" },
+            aborted: true as const, partialText: stripInterruptedMarker(shown),
+          };
+        }
         const rawErr = errorMessage(e);
         const classified = classifyChatError(rawErr);
         let retried = false;
@@ -745,9 +780,6 @@ export async function chat(a: ExecArgs, said: string): Promise<void> {
           toolEvents.push({ name: line, result: { ok: true } });
         }
       };
-      let draftIdx: number | null = null;
-      lastReplyIdx = null;
-      let shown = "";
       let flushedAt = 0;
       let flushedLength = 0;
       // The sandbox's id and stream diagnostics arrive on message_start / message_delta.
@@ -756,6 +788,8 @@ export async function chat(a: ExecArgs, said: string): Promise<void> {
       let streamedTransforms: { count: number; firstPath?: string | null; reason?: string | null } | null = null;
       try {
       for await (const ev of events()) {
+        if (Date.now() - lastStopCheckAt >= 1000) pollCancel();
+        if (stopController.signal.aborted) break;
         // deno-lint-ignore no-explicit-any
         const e = ev as any;
         streamedContainer = streamContainerId(e) ?? streamedContainer;
@@ -778,12 +812,23 @@ export async function chat(a: ExecArgs, said: string): Promise<void> {
         shown += e.delta.text as string;
         const now = Date.now();
         if (!draftDue(flushedAt, flushedLength, now, shown.length)) continue;
-        if (draftIdx === null) draftIdx = await addStep(admin, run.id, "draft", "応答を書いています", shown);
-        else await updateStep(admin, run.id, draftIdx, "応答を書いています", shown);
+        const displayShown = stripInterruptedMarker(shown);
+        if (draftIdx === null) draftIdx = await addStep(admin, run.id, "draft", "応答を書いています", displayShown);
+        else await updateStep(admin, run.id, draftIdx, "応答を書いています", displayShown);
         flushedAt = now;
         flushedLength = shown.length;
       }
       } catch (e) {
+        if (stopController.signal.aborted) {
+          if (draftIdx !== null) await deleteStep(admin, run.id, draftIdx).catch(() => {});
+          // deno-lint-ignore no-explicit-any
+          const partialUsage = (stream.currentMessage as any)?.usage ?? {};
+          return {
+            content: [], stop_reason: "end_turn", usage: partialUsage,
+            meta: { model: runModel, stopReason: "aborted" },
+            aborted: true as const, partialText: stripInterruptedMarker(shown),
+          };
+        }
         // A call cut off mid-stream (the slice deadline, a dropped
         // connection) leaves no half-written draft on the live display:
         // record input usage already billed at message_start if available.
@@ -795,6 +840,16 @@ export async function chat(a: ExecArgs, said: string): Promise<void> {
         }
         throw e;
       }
+      if (stopController.signal.aborted) {
+        if (draftIdx !== null) await deleteStep(admin, run.id, draftIdx).catch(() => {});
+        // deno-lint-ignore no-explicit-any
+        const partialUsage = (stream.currentMessage as any)?.usage ?? {};
+        return {
+          content: [], stop_reason: "end_turn", usage: partialUsage,
+          meta: { model: runModel, stopReason: "aborted" },
+          aborted: true as const, partialText: stripInterruptedMarker(shown),
+        };
+      }
       if (streamedContainer) containerId = streamedContainer;
       const final = await stream.finalMessage();
       // deno-lint-ignore no-explicit-any
@@ -804,7 +859,9 @@ export async function chat(a: ExecArgs, said: string): Promise<void> {
       if (typeof usedContainer === "string") containerId = usedContainer;
       if (typeof final.id === "string") callState.lastMessageId = final.id;
       const blocks = (final.content ?? []) as unknown as { type: string; text?: string }[];
-      const words = blocks.filter((b) => b.type === "text" && b.text?.trim()).map((b) => b.text!.trim()).join("\n\n");
+      const words = stripInterruptedMarker(
+        blocks.filter((b) => b.type === "text" && b.text?.trim()).map((b) => b.text!.trim()).join("\n\n"),
+      );
       if (draftIdx !== null) {
         if (words && final.stop_reason !== "refusal") {
           await updateStep(admin, run.id, draftIdx, words.split("\n")[0].slice(0, 200), words, "reply");
@@ -820,6 +877,9 @@ export async function chat(a: ExecArgs, said: string): Promise<void> {
       });
       // deno-lint-ignore no-explicit-any
       return { content: final.content as any, stop_reason: final.stop_reason, usage: final.usage, meta };
+      } finally {
+        clearInterval(stopTimer);
+      }
     },
     kindOf: turn.kindOf,
     needsApproval: turn.needsApproval,
@@ -847,10 +907,7 @@ export async function chat(a: ExecArgs, said: string): Promise<void> {
       return replyRevisionMessage(gaps);
     },
     budgetExceeded: () => budgetStop() !== null,
-    cancelled: async () => {
-      const { data } = await admin.from("agent_runs").select("status").eq("id", run.id).maybeSingle();
-      return data?.status === "cancelled";
-    },
+    cancelled: isCancelled,
   }, { maxTurnsThisCall: MAX_TURNS_PER_SLICE, maxTotalTurns: messageStartTurns + CHAT_TURNS_PER_MESSAGE, deadline, minCallMs: CHAT_CALL_RESERVE_MS });
 
   // The turn's tool steps all land before the run rests.
@@ -935,7 +992,7 @@ export async function chat(a: ExecArgs, said: string): Promise<void> {
       await flushLifted();
       await saveTranscript();
       await updateCopilotSessionMessages(admin, sessionId, (messages) => [...messages,
-        stoppedAssistantMessage({ text: lastWords(), toolEvents, connections: connectProposals, credentials: credentialAsks })]);
+        stoppedAssistantMessage({ text: outcome.partialText || lastWords(), toolEvents, connections: connectProposals, credentials: credentialAsks })]);
       await bound("status", "停止しました");
       return;
     }

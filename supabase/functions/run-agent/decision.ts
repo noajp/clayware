@@ -9,7 +9,7 @@
 
 import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
 import {
-  appendDecisionResults, canonicalCalls,
+  appendDecisionResults, canonicalCalls, STOP_NOT_RUN_MESSAGE,
   type FinishPayload, type LoopEventSink, type LoopState, type PendingApproval, type ToolCall, type ToolResult,
 } from "../_shared/agentLoop.ts";
 import { recordRunEvent } from "../_shared/runEvents.ts";
@@ -120,6 +120,8 @@ export interface DecisionDeps {
   scheduleContinuation(): Promise<void>;
   /** The slice's deadline; the batch yields at it rather than dying mid-call. */
   deadline: number;
+  /** Optional cancel check before each approved call in a batch (G6). */
+  cancelled?(): Promise<boolean>;
 }
 
 export interface DecisionOutcome {
@@ -127,6 +129,8 @@ export interface DecisionOutcome {
   pending: SavedPending | undefined;
   /** The batch outlived the slice; a continuation carries it. Stop here. */
   continued: boolean;
+  /** True when the person stopped the run mid-batch (G6). */
+  stopped?: boolean;
   /** Set when a decision was applied: how its batch ended. */
   decided?: { approved: boolean; results: ToolResult[] };
 }
@@ -186,8 +190,21 @@ export async function applyDecision(
     // earned it, instead of a batch standing or falling as one blob.
     const perCall: { id: string; ok: boolean; verify?: VerifyCheck }[] = [...(current.perCall ?? [])];
     const done = new Set(results.map((r) => r.tool_use_id));
+    let stoppedMidBatch = false;
     for (const call of current.calls) {
       if (done.has(call.id)) continue;
+      if (deps.cancelled && await deps.cancelled()) {
+        stoppedMidBatch = true;
+        for (const rem of current.calls) {
+          if (done.has(rem.id)) continue;
+          done.add(rem.id);
+          await deps.events?.toolCall(rem);
+          await deps.events?.toolResult(rem, { isError: true, content: STOP_NOT_RUN_MESSAGE });
+          results.push({ type: "tool_result", tool_use_id: rem.id, content: STOP_NOT_RUN_MESSAGE, is_error: true });
+          perCall.push({ id: rem.id, ok: false });
+        }
+        break;
+      }
       if (Date.now() >= deps.deadline) {
         const carried = { ...current, results, perCall };
         await deps.saveTranscript(carried);
@@ -200,14 +217,17 @@ export async function applyDecision(
       await deps.events?.toolResult(call, { isError: !!r.is_error, content: r.content });
       results.push({ type: "tool_result", tool_use_id: call.id, content: r.content, ...(r.is_error ? { is_error: true } : {}) });
       perCall.push({ id: call.id, ok: !r.is_error, ...(r.verify ? { verify: r.verify } : {}) });
+      done.add(call.id);
       await deps.saveTranscript({ ...current, results });
     }
     const failed = results.filter((r) => r.is_error).length;
-    await admin.from("agent_actions").update({ status: failed === current.calls.length ? "failed" : "executed", result: { failed, total: current.calls.length, perCall } })
-      .eq("run_id", runId).eq("status", "approved");
+    await admin.from("agent_actions").update({
+      status: failed === current.calls.length ? "failed" : "executed",
+      result: { failed, total: current.calls.length, perCall, ...(stoppedMidBatch ? { stopped: true } : {}) },
+    }).eq("run_id", runId).eq("status", "approved");
     appendDecisionResults(state, current, results);
     await deps.saveTranscript();
-    return { pending: undefined, continued: false, decided: { approved: true, results } };
+    return { pending: undefined, continued: false, ...(stoppedMidBatch ? { stopped: true } : {}), decided: { approved: true, results } };
   }
 
   return { pending: current, continued: false };

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { shouldAttachOpenRun } from '@/AIP/ai/useClaywareCopilot';
 
 // The Copilot session's shared pieces: the kept conversation's shapes
 // (copilotSession.ts, pure) and the decision path Clay's chat driver
@@ -259,5 +260,39 @@ describe('applyDecision (shared by execute and the Copilot resume)', () => {
     const out = await decision.applyDecision(state, p, undefined, h.deps);
     expect(out).toEqual({ pending: p, continued: false });
     expect(h.updates).toHaveLength(0);
+  });
+
+  it('stops mid-batch when cancelled() flips true before the second approved call (G6)', async () => {
+    const h = harness({ id: 'a1', status: 'pending' });
+    const { calls, state } = pendingTurn();
+    const ran: string[] = [];
+    let checks = 0;
+    const out = await decision.applyDecision(state, { calls, partial: [], approved: true, results: [] }, undefined, {
+      ...h.deps,
+      cancelled: async () => ++checks >= 2,
+      executeApproved: async (c: { id: string }) => { ran.push(c.id); return { content: `ok ${c.id}` }; },
+    });
+    expect(ran).toEqual(['c1']);
+    expect(out.stopped).toBe(true);
+    expect(out.pending).toBeUndefined();
+    const results = out.decided?.results ?? [];
+    expect(results).toHaveLength(2);
+    expect(results[0].is_error).toBeUndefined();
+    expect(results[1].is_error).toBe(true);
+    expect(results[1].content).toContain('停止');
+    const actionUpdate = h.updates.find((u) => u.table === 'agent_actions');
+    expect(actionUpdate?.patch.result).toMatchObject({ stopped: true });
+  });
+});
+
+describe('shouldAttachOpenRun (CUX-01)', () => {
+  it('attaches only to queued or running open runs', () => {
+    expect(shouldAttachOpenRun({ status: 'queued' })).toBe(true);
+    expect(shouldAttachOpenRun({ status: 'running' })).toBe(true);
+    for (const status of ['awaiting_approval', 'awaiting_input', 'paused', 'completed', 'cancelled', 'failed', null]) {
+      expect(shouldAttachOpenRun({ status }), String(status)).toBe(false);
+    }
+    expect(shouldAttachOpenRun(null)).toBe(false);
+    expect(shouldAttachOpenRun(undefined)).toBe(false);
   });
 });

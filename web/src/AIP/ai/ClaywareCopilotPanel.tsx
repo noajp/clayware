@@ -162,6 +162,7 @@ export function ClaywareCopilotPanel({ open, onOpenChange, subject = null, varia
   const {
     messages,
     streaming,
+    stopping,
     error,
     stop,
     send,
@@ -340,7 +341,7 @@ export function ClaywareCopilotPanel({ open, onOpenChange, subject = null, varia
   const isEmpty = messages.length === 0 && !error;
   // Readable measure for the conversation stream and composer.
   const column = page ? 'mx-auto w-full max-w-[720px]' : 'w-full';
-  const canSend = !noClay && (input.trim().length > 0 || files.length > 0);
+  const canSend = !noClay && !stopping && (input.trim().length > 0 || files.length > 0);
   const claySize = CLAY_SIZE[page ? 'page' : 'floating'][isEmpty ? 'empty' : 'chat'];
   const starters = page ? QUICK_STARTERS : QUICK_STARTERS.slice(0, 3);
 
@@ -416,10 +417,20 @@ export function ClaywareCopilotPanel({ open, onOpenChange, subject = null, varia
               <span>{t('Send')}</span>
             </span>
           )}
-          {streaming ? (
-            <Button size="xs" type="button" onClick={cancel} title={t('Stop')} aria-label={t('Stop')} variant="secondary" shape="tab" className="px-2.5">
+          {streaming || stopping ? (
+            <Button
+              size="xs"
+              type="button"
+              onClick={cancel}
+              disabled={stopping}
+              title={stopping ? t('Stopping…') : t('Stop')}
+              aria-label={stopping ? t('Stopping…') : t('Stop')}
+              variant="secondary"
+              shape="tab"
+              className="px-2.5"
+            >
               <Square size={12} />
-              <span>{t('Stop')}</span>
+              <span>{stopping ? t('Stopping…') : t('Stop')}</span>
             </Button>
           ) : (
             <button

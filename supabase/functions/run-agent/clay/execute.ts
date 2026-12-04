@@ -12,7 +12,7 @@ import { callRunModel } from "./modelRequest.ts";
 import { makeUsageRecorder, responseUsageMeta } from "./usage.ts";
 import { type ApprovalFacts, type ApprovalVerdict, approvalVerdict, liftOf, verdictWithAutonomy } from "../../_shared/approvalPolicy.ts";
 import { grantFactFor, loadAutonomyGrantFacts, revokeAutonomyForIncident } from "../../_shared/autonomy.ts";
-import { type BoardActor, type ToolDef, errorMessage, resolveElementIdTraced, runBoardTool } from "../../_shared/boardTools.ts";
+import { type BoardActor, type ToolDef, errorMessage, isHumanElementAction, resolveElementIdTraced, runBoardTool } from "../../_shared/boardTools.ts";
 import { type BreakerTrip, evaluateBreakers, loadBreakerCounts, recordIntegrationCall, targetKeyOf } from "../../_shared/breakers.ts";
 import { catalogDenyRefusal, catalogIndex, catalogOperation, catalogTool, decideCall, effectOfCall, isCatalogTool, mayNeedApproval, runCatalogTool } from "../../_shared/catalog.ts";
 import { chainDenyRefusal, chainFactFor, chainScopeMalformed, parseChainScope } from "../../_shared/chainScope.ts";
@@ -123,7 +123,7 @@ export async function execute(a: ExecArgs): Promise<void> {
     const { data: w } = await userDb.from("workers").select("name, ai_config, ai_model").eq("id", workerId).maybeSingle();
     worker = (w as WorkerConfigRow | null) ?? null;
   }
-  const { data: weighed } = await admin.from("elements").select("ai_weight").eq("id", run.element_id).maybeSingle();
+  const { data: weighed } = await admin.from("elements").select("ai_weight, action").eq("id", run.element_id).maybeSingle();
   const config = resolveAgentConfig(worker, weighed?.ai_weight ?? null, run.transcript?.messages?.length ? run.model : null);
   const { agentName, model, instructions } = config;
   // The definition the work follows: the Element's own, else its Portfolio's.
@@ -158,6 +158,17 @@ export async function execute(a: ExecArgs): Promise<void> {
     await failRun(admin, run, reason);
   };
   if (config.disabledReason) { await refuse(config.disabledReason); return; }
+  // D3b: refuse executing human-verb Elements (judge / decide / approve / answer)
+  // in plain execute mode (reply mode and approved-plan application are allowed).
+  if (
+    run.mode === "execute"
+    && !run.plan_mode
+    && !readRunPlan(run.transcript?.approvedPlan)
+    && isHumanElementAction((weighed as { action?: unknown } | null)?.action)
+  ) {
+    await refuse("この Element は人の判断・承認が必要な仕事のため、AI は実行できません。");
+    return;
+  }
   // The harness is checked before it runs: an error means the engine cannot
   // run it as written (no goal; a loop with no stop the engine can judge).
   // Only the context-free errors gate here — the "connector not connected"
@@ -2424,11 +2435,17 @@ export async function execute(a: ExecArgs): Promise<void> {
     addStep: (type, title, detail) => addStep(admin, run.id, type, title, detail),
   });
 
+  const isCancelled = async () => {
+    const { data } = await admin.from("agent_runs").select("status").eq("id", run.id).maybeSingle();
+    return data?.status === "cancelled";
+  };
+
   // ── A decision answers the paused turn first (decision.ts) ─────────────
   const decisionOutcome = await applyDecision(state, pending, a.body.decision, {
     admin, runId: run.id, userId: user.id,
     addStep: (type, title, detail) => addStep(admin, run.id, type, title, detail),
     saveTranscript, executeApproved: (call) => executeCall(call, true),
+    cancelled: isCancelled,
     events: makeRunEventSink(admin, run, (name) => catalogTool(name)?.input_schema),
     // Graduated autonomy (B7): a rejection revokes the rejected
     // commands' earned grants in the same flow that records it, so
@@ -3466,35 +3483,54 @@ export async function execute(a: ExecArgs): Promise<void> {
       return isCatalogTool(name) ? "full" : "missing";
     }),
     callModel: async (messages) => {
-      const { turn, raw: res, snapshot: nextSnap } = await callRunModel({
-        client: modelClient,
-        model,
-        snapshot: requestSnapshot!,
-        toolParams,
-        messages,
-        signal: sliceSignal(),
-        external,
-        containerId,
-        lastMessageId,
-        includeDiagnostics: !external && !!engineSnapshot.features.cache_diagnostics,
-        onBaselineFallback: async (fallback, reason) => {
-          requestSnapshot = fallback;
-          await addStep(admin, run.id, "status", "拡張した呼び出しが断られたため、基本の呼び出しで続けます", reason);
-        },
-        onContainerReset: () => { containerId = undefined; },
-        onAppliedEdits: async (cleared) => {
-          await addStep(admin, run.id, "status", `古い道具の結果を ${cleared} 件片付けました`);
-        },
-        onResponseIds: ({ messageId, containerId: nextContainer }) => {
-          if (messageId) lastMessageId = messageId;
-          if (nextContainer) containerId = nextContainer;
-        },
-      });
-      requestSnapshot = nextSnap;
-      if (!external) {
-        for (const line of webSteps(res.content ?? [])) await addStep(admin, run.id, "action", line);
+      const stopController = new AbortController();
+      let stopPollInFlight = false;
+      const stopTimer = setInterval(() => {
+        if (stopController.signal.aborted || stopPollInFlight) return;
+        stopPollInFlight = true;
+        void isCancelled().then((stopped) => {
+          if (stopped) stopController.abort();
+        }).catch(() => {}).finally(() => { stopPollInFlight = false; });
+      }, 1000);
+      try {
+        const signal = AbortSignal.any([sliceSignal(), stopController.signal]);
+        const { turn, raw: res, snapshot: nextSnap } = await callRunModel({
+          client: modelClient,
+          model,
+          snapshot: requestSnapshot!,
+          toolParams,
+          messages,
+          signal,
+          external,
+          containerId,
+          lastMessageId,
+          includeDiagnostics: !external && !!engineSnapshot.features.cache_diagnostics,
+          onBaselineFallback: async (fallback, reason) => {
+            requestSnapshot = fallback;
+            await addStep(admin, run.id, "status", "拡張した呼び出しが断られたため、基本の呼び出しで続けます", reason);
+          },
+          onContainerReset: () => { containerId = undefined; },
+          onAppliedEdits: async (cleared) => {
+            await addStep(admin, run.id, "status", `古い道具の結果を ${cleared} 件片付けました`);
+          },
+          onResponseIds: ({ messageId, containerId: nextContainer }) => {
+            if (messageId) lastMessageId = messageId;
+            if (nextContainer) containerId = nextContainer;
+          },
+        });
+        requestSnapshot = nextSnap;
+        if (!external) {
+          for (const line of webSteps(res.content ?? [])) await addStep(admin, run.id, "action", line);
+        }
+        return turn;
+      } catch (e) {
+        if (stopController.signal.aborted) {
+          return { content: [], stop_reason: "end_turn", usage: {}, aborted: true as const };
+        }
+        throw e;
+      } finally {
+        clearInterval(stopTimer);
       }
-      return turn;
     },
     kindOf,
     breakerHold,

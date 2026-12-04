@@ -50,6 +50,11 @@ export interface BoardActor {
  *  person carries. Same table as web Function/shared/elementActionKinds.ts. */
 export const ELEMENT_ACTIONS = ["judge", "decide", "approve", "answer", "plan", "research", "create", "execute", "verify", "report", "send", "delegate", "monitor"] as const;
 export const HUMAN_ELEMENT_ACTIONS = ["judge", "decide", "approve", "answer"] as const;
+
+/** Pure. True when an Element's action verb is reserved for a human (D3b). */
+export function isHumanElementAction(action: unknown): boolean {
+  return typeof action === "string" && (HUMAN_ELEMENT_ACTIONS as readonly string[]).includes(action);
+}
 const ACTION_SCHEMA = {
   type: "string",
   enum: [...ELEMENT_ACTIONS],

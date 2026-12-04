@@ -105,27 +105,30 @@ export function CopilotProvider({ children }: { children: ReactNode }) {
   });
   const spaceId = useActiveSpaceId();
   const library = useAiConversations(spaceId);
-  const { messages, streaming, reset, load, readStop } = conversation;
+  const { messages, streaming, reset, load, attach, detach } = conversation;
   const { saveSession, loadMessages, fileSession } = library;
   useEffect(() => { loadRef.current = load; }, [load]);
   useEffect(() => { loadMessagesRef.current = loadMessages; }, [loadMessages]);
   useEffect(() => { saveSessionRef.current = saveSession; }, [saveSession]);
+  useEffect(() => () => detach(), [detach]);
 
   const newConversation = useCallback((folderId: string | null = null) => {
+    detach();
     reset();
     setDraftFolderId(folderId);
     adoptSession(null);
-  }, [reset, setDraftFolderId, adoptSession]);
+  }, [detach, reset, setDraftFolderId, adoptSession]);
 
   const openSession = useCallback(async (id: string) => {
+    detach();
     const kept = await loadMessages(id);
     if (!kept) return;
     load(kept as CopilotMessage[]);
     // A kept conversation is already filed; its saves never move it.
     setDraftFolderId(null);
     adoptSession(id);
-    void readStop(id);
-  }, [loadMessages, load, readStop, setDraftFolderId, adoptSession]);
+    void attach(id);
+  }, [detach, loadMessages, load, attach, setDraftFolderId, adoptSession]);
 
   // The Main chat: one per person and Space, fixed at the top of the list.
   const mainId = library.sessions.find((s) => s.is_main)?.id ?? null;
