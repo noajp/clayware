@@ -23,6 +23,7 @@ export const BATCH_TOOLS: ToolDef[] = [{
       objectId: { type: "string", description: "親 Object UUID（必須）" },
       elements: {
         type: "array",
+        description: "作成する Element の配列（最大 50 件、各項目は title 必須）",
         maxItems: MAX_ROWS,
         items: {
           type: "object",

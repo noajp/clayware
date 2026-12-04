@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { errorMessage, quoteFilterValue, resolveElementId, type BoardActor, type ToolDef, type ToolResult } from "./boardTools.ts";
+import { pageOf, READ_CHARS } from "./fileTools.ts";
 import { htmlToMarkdown } from "./readableText.ts";
 import { linkOf, placedFilesOf } from "./recordLinks.ts";
 import { inSpace, spaceSelect } from "./spaceScope.ts";
@@ -105,10 +106,13 @@ export const CONTEXT_TOOLS: ToolDef[] = [
   },
   {
     name: "readNote",
-    description: "Note の Page を Markdown で読む。本文に置かれたファイル（画像など）は placedFiles に並び、readFile で読める。Notebook や Section を渡すと、その中の一覧を返す。",
+    description: "Note の Page を Markdown で読む。本文に置かれたファイル（画像など）は placedFiles に並び、readFile で読める。長い本文は nextOffset で続きを offset に渡して読む。Notebook や Section を渡すと、その中の一覧を返す。",
     input_schema: {
       type: "object",
-      properties: { id: { type: "string", description: "Note の UUID" } },
+      properties: {
+        id: { type: "string", description: "Note の UUID" },
+        offset: { type: "integer", minimum: 0, description: "前の答えの nextOffset（続きから読む開始文字位置）" },
+      },
       required: ["id"],
       additionalProperties: false,
     },
@@ -162,6 +166,7 @@ export async function runContextTool(
   actor: BoardActor,
   /** The entry's Space: the search and the Note listings keep to it. */
   spaceId: string | null = null,
+  readChars: number = READ_CHARS,
 ): Promise<ToolResult> {
   try {
     switch (name) {
@@ -289,9 +294,19 @@ export async function runContextTool(
         if (kind !== "page") return { ok: true, data: { ...note, kind, children: await noteChildren(db, id) } };
         const { data: content } = await db.from("note_contents").select("html, updated_at").eq("note_id", id).maybeSingle();
         const markdown = htmlToMarkdown((content as { html?: string } | null)?.html ?? "");
+        const offset = offsetOf(input.offset);
+        const page = pageOf(markdown, offset, readChars);
         return {
           ok: true,
-          data: { ...note, kind, markdown, placedFiles: await placedFilesOf(db, markdown), contentUpdatedAt: (content as { updated_at?: string } | null)?.updated_at ?? null },
+          data: {
+            ...note,
+            kind,
+            nextOffset: page.nextOffset,
+            total: page.total,
+            markdown: page.text,
+            placedFiles: await placedFilesOf(db, markdown),
+            contentUpdatedAt: (content as { updated_at?: string } | null)?.updated_at ?? null,
+          },
         };
       }
     }

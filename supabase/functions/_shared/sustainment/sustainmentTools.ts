@@ -123,9 +123,9 @@ export const SUSTAINMENT_WRITE_TOOLS: ToolDef[] = [
       type: "object",
       properties: {
         id: { type: "string", description: "Sustainment UUID" },
-        name: { type: "string" },
-        icon: { type: "string" },
-        description: { type: "string" },
+        name: { type: "string", description: "新しい Sustainment 名" },
+        icon: { type: "string", description: "新しいアイコン（'glyph:<Name>' / 'lucide:<kebab-name>' / 絵文字）" },
+        description: { type: "string", description: "新しい説明" },
         orderIndex: { type: "number", description: "並び順。指定しなければ変えない" },
       },
       required: ["id"],
@@ -167,9 +167,9 @@ export const SUSTAINMENT_WRITE_TOOLS: ToolDef[] = [
       type: "object",
       properties: {
         id: { type: "string", description: "機能の UUID" },
-        name: { type: "string" },
+        name: { type: "string", description: "新しい機能の名前" },
         differences: { type: "string", description: "空文字で消す" },
-        intent: { type: "string" },
+        intent: { type: "string", description: "誰が何のために使うか" },
         sections: sectionsSchema,
         types: typedSchema("型の一覧を丸ごと置き換える"),
         norms: typedSchema("規範の一覧を丸ごと置き換える"),
@@ -195,7 +195,7 @@ export const SUSTAINMENT_WRITE_TOOLS: ToolDef[] = [
       type: "object",
       properties: {
         id: { type: "string", description: "機能の UUID" },
-        status: { type: "string", enum: ["published", "draft"] },
+        status: { type: "string", enum: ["published", "draft"], description: "公開するなら published、下書きに戻すなら draft" },
       },
       required: ["id", "status"],
       additionalProperties: false,

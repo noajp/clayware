@@ -179,7 +179,7 @@ export const BOARD_TOOLS: ToolDef[] = [
   },
   {
     name: "listElements",
-    description: "Element を任意条件で一覧。既定 50 件、order_index asc。続きは答えの nextOffset を offset に渡す（meta.nextOffset が null なら終わり）。自分の担当は assigneeWorkerId に \"me\"。",
+    description: "Element を任意条件で一覧。既定 50 件、order_index asc。答えは { items, nextOffset, total }。続きは nextOffset を offset に渡す（null なら終わり）。自分の担当は assigneeWorkerId に \"me\"。",
     input_schema: {
       type: "object",
       properties: {
@@ -188,8 +188,9 @@ export const BOARD_TOOLS: ToolDef[] = [
         status: {
           type: "string",
           enum: ["backlog", "todo", "in_progress", "review", "done", "blocked", "cancelled"],
+          description: "ステータスで絞る",
         },
-        priority: { type: "string", enum: ["urgent", "high", "medium", "low"] },
+        priority: { type: "string", enum: ["urgent", "high", "medium", "low"], description: "優先度で絞る" },
         dueWithinDays: { type: "number", description: "今日から N 日以内に due のものに絞る" },
         overdueOnly: { type: "boolean", description: "true なら未完で due 過ぎたものだけ" },
         assigneeWorkerId: { type: "string", description: "この Worker が担当の Element だけ。\"me\" で接続している本人" },
@@ -197,7 +198,7 @@ export const BOARD_TOOLS: ToolDef[] = [
         parentId: { type: "string", description: "この Element の Sub-element だけ（UUID または display_id）。\"none\" で親を持たない Element だけ" },
         updatedSince: { type: "string", description: "この日時（ISO 8601）以降に更新されたものだけ" },
         limit: { type: "number", description: "最大件数（既定 50、最大 200）" },
-        offset: { type: "number", description: "前の答えの meta.nextOffset" },
+        offset: { type: "number", description: "前の答えの nextOffset" },
       },
       additionalProperties: false,
     },
@@ -233,7 +234,7 @@ export const BOARD_TOOLS: ToolDef[] = [
       type: "object",
       properties: {
         spaceId: { type: "string", description: "この Space のものに絞る（Space UUID）" },
-        objectId: { type: "string" },
+        objectId: { type: "string", description: "この Object のものに絞る（Object UUID）" },
       },
       additionalProperties: false,
     },
@@ -245,7 +246,7 @@ export const BOARD_TOOLS: ToolDef[] = [
       type: "object",
       properties: {
         spaceId: { type: "string", description: "この Space のものに絞る（Space UUID）" },
-        objectId: { type: "string" },
+        objectId: { type: "string", description: "この Object のものに絞る（Object UUID）" },
         limit: { type: "number", description: "既定 20、最大 50" },
       },
       additionalProperties: false,
@@ -274,13 +275,13 @@ export const BOARD_TOOLS: ToolDef[] = [
       properties: {
         objectId: { type: "string", description: "親 Object UUID（必須）" },
         title: { type: "string", description: "Element タイトル（必須）" },
-        description: { type: "string" },
-        status: { type: "string", enum: ["backlog", "todo", "in_progress", "review", "done", "blocked", "cancelled"] },
-        priority: { type: "string", enum: ["urgent", "high", "medium", "low"] },
+        description: { type: "string", description: "Element の詳細説明（Markdown 可）" },
+        status: { type: "string", enum: ["backlog", "todo", "in_progress", "review", "done", "blocked", "cancelled"], description: "初期ステータス（既定 backlog）" },
+        priority: { type: "string", enum: ["urgent", "high", "medium", "low"], description: "優先度" },
         type: { type: "string", description: "Element type 名（この Space に既存のもの推奨）" },
         start_date: { type: "string", description: "ISO 8601 YYYY-MM-DD。Timeline の帯の始まり" },
         due_date: { type: "string", description: "ISO 8601 YYYY-MM-DD" },
-        labels: { type: "array", items: { type: "string" } },
+        labels: { type: "array", items: { type: "string" }, description: "付けるラベル名の配列" },
         action: ACTION_SCHEMA,
         assigneeWorkerIds: { type: "array", items: { type: "string" }, description: "初期アサインの worker id 群" },
         basisIntentIds: { type: "array", items: { type: "string" }, description: "この Element が何のためにあるか：根拠にする Portfolio の成功条件・前提・意思決定の intent id（getInitiative で読んだもの）。Portfolio が変わったとき、影響を受ける Element を見つけるのに使う" },
@@ -296,16 +297,16 @@ export const BOARD_TOOLS: ToolDef[] = [
       type: "object",
       properties: {
         id: { type: "string", description: "Element id (UUID または ELE-NNN)" },
-        title: { type: "string" },
-        description: { type: "string" },
-        status: { type: "string", enum: ["backlog", "todo", "in_progress", "review", "done", "blocked", "cancelled"] },
-        priority: { type: "string", enum: ["urgent", "high", "medium", "low"] },
-        type: { type: "string" },
+        title: { type: "string", description: "新しいタイトル" },
+        description: { type: "string", description: "新しい説明（Markdown 可）" },
+        status: { type: "string", enum: ["backlog", "todo", "in_progress", "review", "done", "blocked", "cancelled"], description: "新しいステータス" },
+        priority: { type: "string", enum: ["urgent", "high", "medium", "low"], description: "新しい優先度" },
+        type: { type: "string", description: "Element type 名" },
         start_date: { type: "string", description: "ISO 8601 YYYY-MM-DD。Timeline の帯の始まり。null で解除" },
         due_date: { type: "string", description: "ISO 8601 YYYY-MM-DD。null で解除" },
-        estimated_hours: { type: "number" },
+        estimated_hours: { type: "number", description: "見積もり工数（時間）" },
         progress: { type: "number", description: "進み具合（0〜100）。Timeline の帯に塗られる。done にすると 100、todo / backlog に戻すと消える" },
-        labels: { type: "array", items: { type: "string" } },
+        labels: { type: "array", items: { type: "string" }, description: "ラベル名の配列（完全置き換え）" },
         action: ACTION_SCHEMA,
         handoff: HANDOFF_PROPERTY,
       },
@@ -371,7 +372,7 @@ export const BOARD_TOOLS: ToolDef[] = [
       type: "object",
       properties: {
         elementId: { type: "string", description: "親 Element id" },
-        title: { type: "string" },
+        title: { type: "string", description: "Sub-element のタイトル" },
       },
       required: ["elementId", "title"],
       additionalProperties: false,
@@ -392,12 +393,12 @@ export const BOARD_TOOLS: ToolDef[] = [
   },
   {
     name: "updateSubelement",
-    description: "Sub-element のタイトル / 完了状態を更新。",
+    description: "Sub-element のタイトルや完了状態（done / todo）を更新するときに使う。",
     input_schema: {
       type: "object",
       properties: {
         id: { type: "string", description: "Sub-element の Element UUID" },
-        title: { type: "string" },
+        title: { type: "string", description: "新しいタイトル" },
         isCompleted: { type: "boolean", description: "true で status done、false で todo" },
       },
       required: ["id"],
@@ -406,7 +407,7 @@ export const BOARD_TOOLS: ToolDef[] = [
   },
   {
     name: "deleteSubelement",
-    description: "Sub-element を削除。",
+    description: "不要になった Sub-element を削除するときに使う。破壊的なので対象を確かめてから呼ぶ。",
     input_schema: {
       type: "object",
       properties: { id: { type: "string", description: "Sub-element の Element UUID" } },
@@ -424,9 +425,9 @@ export const BOARD_TOOLS: ToolDef[] = [
       properties: {
         spaceId: { type: "string", description: "Space UUID（省略すると、initiativeId の Space か、開いている Space）" },
         initiativeId: { type: "string", description: "この Portfolio と同じ Space に作る（Portfolio UUID）" },
-        name: { type: "string" },
+        name: { type: "string", description: "Object の名前" },
         prefix: { type: "string", description: "Element 採番用プレフィックス（任意）" },
-        description: { type: "string" },
+        description: { type: "string", description: "Object の説明" },
         ...OBJECT_LOOK,
       },
       required: ["name"],
@@ -440,9 +441,9 @@ export const BOARD_TOOLS: ToolDef[] = [
       type: "object",
       properties: {
         id: { type: "string", description: "Object UUID" },
-        name: { type: "string" },
-        prefix: { type: "string" },
-        description: { type: "string" },
+        name: { type: "string", description: "新しい名前" },
+        prefix: { type: "string", description: "新しい Element 採番プレフィックス" },
+        description: { type: "string", description: "新しい説明" },
         ...OBJECT_LOOK,
       },
       required: ["id"],
@@ -476,7 +477,7 @@ export const BOARD_TOOLS: ToolDef[] = [
   },
   {
     name: "removeElementAssignee",
-    description: "Element から Worker のアサインを解除。",
+    description: "Element から Worker のアサイン（担当）を解除するときに使う。担当変更や外しに使う。",
     input_schema: {
       type: "object",
       properties: {
@@ -494,7 +495,7 @@ export const BOARD_TOOLS: ToolDef[] = [
       type: "object",
       properties: {
         id: { type: "string", description: "Element id" },
-        labels: { type: "array", items: { type: "string" } },
+        labels: { type: "array", items: { type: "string" }, description: "設定するラベル名の配列" },
       },
       required: ["id", "labels"],
       additionalProperties: false,
@@ -502,7 +503,7 @@ export const BOARD_TOOLS: ToolDef[] = [
   },
   {
     name: "addElementComment",
-    description: "Element にコメントを投稿する。",
+    description: "Element にコメントを投稿する。進捗報告・確認メモ・作業結果の共有を Element に残すときに使う。",
     input_schema: {
       type: "object",
       properties: {
@@ -522,12 +523,12 @@ export const BOARD_TOOLS: ToolDef[] = [
       type: "object",
       properties: {
         ids: { type: "array", items: { type: "string" }, description: "Element id 配列 (UUID / ELE-NNN 混在可)" },
-        status: { type: "string", enum: ["backlog", "todo", "in_progress", "review", "done", "blocked", "cancelled"] },
-        priority: { type: "string", enum: ["urgent", "high", "medium", "low"] },
-        type: { type: "string" },
-        start_date: { type: "string" },
-        due_date: { type: "string" },
-        labels: { type: "array", items: { type: "string" } },
+        status: { type: "string", enum: ["backlog", "todo", "in_progress", "review", "done", "blocked", "cancelled"], description: "一括設定するステータス" },
+        priority: { type: "string", enum: ["urgent", "high", "medium", "low"], description: "一括設定する優先度" },
+        type: { type: "string", description: "一括設定する Element type 名" },
+        start_date: { type: "string", description: "一括設定する開始日（ISO 8601 YYYY-MM-DD）" },
+        due_date: { type: "string", description: "一括設定する期限日（ISO 8601 YYYY-MM-DD）" },
+        labels: { type: "array", items: { type: "string" }, description: "一括置き換えするラベル名の配列" },
         handoff: HANDOFF_PROPERTY,
       },
       required: ["ids"],
@@ -903,10 +904,10 @@ export async function runBoardTool(
         q = inSpace(q, "element", spaceId);
         if (input.assigneeWorkerId) {
           const workerIds = await assigneeWorkerIds(supabase, String(input.assigneeWorkerId), actor);
-          if (!workerIds.length) return { ok: true, data: [], meta: { rows: 0, nextOffset: null, total: 0 } };
+          if (!workerIds.length) return { ok: true, data: { items: [], nextOffset: null, total: 0 }, meta: { rows: 0, nextOffset: null, total: 0 } };
           const { data: rows } = await supabase.from("element_assignees").select("element_id").in("worker_id", workerIds);
           const ids = [...new Set(((rows ?? []) as { element_id: string }[]).map((r) => r.element_id))];
-          if (!ids.length) return { ok: true, data: [], meta: { rows: 0, nextOffset: null, total: 0 } };
+          if (!ids.length) return { ok: true, data: { items: [], nextOffset: null, total: 0 }, meta: { rows: 0, nextOffset: null, total: 0 } };
           q = q.in("id", ids);
         }
         if (input.label) q = q.contains("labels", JSON.stringify([String(input.label)]));
@@ -936,10 +937,11 @@ export async function runBoardTool(
         }
         const { data: found, error, count } = await q;
         if (error) throw error;
-        const data = withoutSpaceJoin(found);
-        const rows = data.length;
+        const items = withoutSpaceJoin(found);
+        const rows = items.length;
         const total = count ?? null;
-        return { ok: true, data, meta: { rows, nextOffset: total !== null && offset + rows < total ? offset + rows : null, total } };
+        const nextOffset = total !== null && offset + rows < total ? offset + rows : null;
+        return { ok: true, data: { items, nextOffset, total }, meta: { rows, nextOffset, total } };
       }
 
       case "getElement": {

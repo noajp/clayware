@@ -177,7 +177,11 @@ import {
 } from "../_shared/failurePolicy.ts";
 import { isFailureClass, type FailureClass } from "../_shared/definition.ts";
 import { applyDecision, makeRememberApproval, restorePendingApproval, type SavedPending } from "./decision.ts";
-import { stripPendingImages, stripToolResultImages, toolResultText, type ToolImage } from "../_shared/toolResultImages.ts";
+import {
+  externalizeTranscriptImages, hydrateTranscriptImages, supabaseImageStore,
+  toolResultText, type ToolImage,
+} from "../_shared/toolResultImages.ts";
+import { fitToolResult, resultCapFor } from "../_shared/toolResultFit.ts";
 import { buildCopilotTurn, foldCopilotContext, type CopilotContextLike, type CopilotTurn, type GeneratedFileSource } from "../_shared/copilotTurn.ts";
 import type { ChatAnnounced } from "../_shared/chatContext.ts";
 import type { ChatCallState } from "../_shared/chatRequest.ts";
@@ -760,11 +764,14 @@ async function converse(a: ExecArgs, said: string): Promise<void> {
   const { budget, spentBefore } = await loadRunBudget(admin, run, user.id);
   const { usage, recordUsage } = makeUsageRecorder({ admin, run, defaultModel: model, defaultPrice: config.price });
 
+  const imageStore = supabaseImageStore(admin);
+  const imageScope = run.activity_space_id ?? run.triggered_by ?? run.id;
   // ── State: the conversation so far, and the person's new message ────────
   const tools: RunToolDef[] = run.transcript?.tools?.length ? run.transcript.tools : conversationTools();
   let state: LoopState;
   if (run.transcript?.messages?.length) {
-    state = { messages: run.transcript.messages, turns: run.transcript.turns ?? 0, nudges: 0, revisions: 0 };
+    const hydrated = await hydrateTranscriptImages(run.transcript.messages, imageStore);
+    state = { messages: hydrated, turns: run.transcript.turns ?? 0, nudges: 0, revisions: 0 };
     if (said) state.messages.push({ role: "user", content: said });
   } else {
     const ctx = await loadConversationContext(userDb, run, strategyId, user.id);
@@ -799,8 +806,9 @@ async function converse(a: ExecArgs, said: string): Promise<void> {
   let requestSnapshot: RunRequestSnapshot | undefined = run.transcript?.request;
   let lastMessageId: string | null = run.transcript?.lastMessageId ?? null;
   const saveTranscript = async () => {
+    const persisted = await externalizeTranscriptImages(state.messages, imageStore, imageScope);
     const transcript: Transcript = {
-      messages: stripToolResultImages(state.messages), turns: state.turns, nudges: 0, revisions: 0, turnBudget, tools,
+      messages: persisted, turns: state.turns, nudges: 0, revisions: 0, turnBudget, tools,
       ...(requestSnapshot ? { request: requestSnapshot } : {}),
       ...(lastMessageId ? { lastMessageId } : {}),
     };
@@ -906,7 +914,7 @@ async function converse(a: ExecArgs, said: string): Promise<void> {
     if (call.name === "recall_memory" && r.ok) await noteMemoryUse(admin, run.id, usedIdsOf(r.data));
     // A promotion the person just asked for starts drafting now (PR5).
     if (call.name === "start_promotion" && r.ok) startPromotionRunFromTool(a, r.data);
-    return r.ok ? { content: JSON.stringify(r.data).slice(0, 20_000), ...(r.images?.length ? { images: r.images } : {}) } : { content: r.error, is_error: true };
+    return r.ok ? { content: fitToolResult(r.data, resultCapFor("conversation")), ...(r.images?.length ? { images: r.images } : {}) } : { content: r.error, is_error: true };
   };
 
   const cache = { cache_control: { type: "ephemeral" as const } };

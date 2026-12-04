@@ -15,7 +15,7 @@ export const HARNESS_TOOLS: ToolDef[] = [
     description: "Space のハーネス（仕事のやり方の定義）の一覧。名前と目的の 1 行だけを返す。official は Clayware の公式カタログから入れたもの、spaceDefault はその Space の既定。いまの仕事に合うものがあれば readHarness で本文を読み、それに従う。spaceId を省くと見られる全 Space のもの。",
     input_schema: {
       type: "object",
-      properties: { spaceId: { type: "string" } },
+      properties: { spaceId: { type: "string", description: "この Space のハーネスに絞る（Space UUID）" } },
       additionalProperties: false,
     },
   },
@@ -24,7 +24,7 @@ export const HARNESS_TOOLS: ToolDef[] = [
     description: "ハーネスの本文（Markdown）と、エンジンがどう読むか（reads / missing）を返す。",
     input_schema: {
       type: "object",
-      properties: { id: { type: "string" } },
+      properties: { id: { type: "string", description: "ハーネスの UUID（listHarnesses の id）" } },
       required: ["id"],
       additionalProperties: false,
     },
