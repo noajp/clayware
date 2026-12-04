@@ -9,12 +9,15 @@
 
 import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
 import type { BoardActor } from "./boardTools.ts";
-import { catalogIndex, isCatalogTool, runCatalogTool, toolsFor } from "./catalog.ts";
+import { catalogIndex, catalogTool, effectOfCall, isCatalogTool, runCatalogTool, toolsFor } from "./catalog.ts";
 import { TOOL_SEARCH, toolArgsGate, toolParamsFor } from "./toolLoading.ts";
 import {
-  parseStartRequests, START_RUNS_TOOL, startElementRuns, startOutcomeText,
+  AWAIT_RUNS_TOOL, childRunSettled, parseAwaitRequest, parseFanoutCreate, parseStartRequests,
+  START_RUNS_TOOL, startElementRuns, startFanoutWorkflow, startOutcomeText,
   startRunsNeedsApproval, STOP_RUNS_TOOL, stopDelegatedRuns, type DelegationDeps,
 } from "./delegationTools.ts";
+import { EXPLORE_TOOL } from "./subLoop.ts";
+import { runRunEvidenceTool } from "./runEvidence.ts";
 import { CODE_EXECUTION_TOOL, webTools } from "./webTools.ts";
 import { fileOwnerOf, saveFile } from "./fileTools.ts";
 import { DEFAULT_AGENT_MODEL } from "./aiPricing.ts";
@@ -201,7 +204,13 @@ export interface CopilotTurn {
   grantOf(call: ToolCall): { lane: 1 | 2; clean: number } | null;
   /** An integration call's verify read-back (B2) rides on its result;
    *  a picture a catalog tool read (readFile on an image) rides as images. */
-  execute(call: ToolCall): Promise<{ content: string; is_error?: boolean; verify?: VerifyCheck; images?: ToolImage[] }>;
+  execute(call: ToolCall): Promise<{
+    content: string;
+    is_error?: boolean;
+    verify?: VerifyCheck;
+    images?: ToolImage[];
+    awaiting?: { runIds: string[]; timeoutMinutes: number; backlog?: string[] };
+  }>;
 }
 
 /**
@@ -270,6 +279,14 @@ export async function buildCopilotTurn(args: {
   /** How this turn starts Element runs for the person (startElementRuns);
    *  without it the tool is not offered. The chat driver's alone. */
   delegation?: DelegationDeps;
+  /** Optional read-only explore sub-loop runner (D7). */
+  explore?: {
+    run(question: string, scope?: string | null): Promise<{ report: string; turns: number; costUsd: number }>;
+  };
+  /** True when the turn was resumed automatically with no human present (D4 children wakeup):
+   *  locks external writes, catalog deletes, startElementRuns, and updateInitiative behind
+   *  explicit approval regardless of PERMISSION_ZERO / free / delegation / track-record. */
+  unattended?: boolean;
   /** Frozen tool names that are no longer live in this slice; execute refuses
    *  them immediately ("今は使えません") before approval or catalog dispatch. */
   unavailableTools?: ReadonlySet<string>;
@@ -296,7 +313,14 @@ export async function buildCopilotTurn(args: {
   // removed or re-tested mid-conversation would rewrite it — the prompt
   // cache lost and every earlier thinking block invalidated. Their index
   // lines name their arguments instead (integrationIndexLines).
-  const tools = [...catalogTools, PROPOSE_CONNECTION_TOOL, ...(args.generatedFiles ? [SAVE_GENERATED_FILE_TOOL] : []), ...(args.delegation ? [START_RUNS_TOOL, STOP_RUNS_TOOL] : []), ...(toolset?.defs ?? [])];
+  const tools = [
+    ...catalogTools,
+    PROPOSE_CONNECTION_TOOL,
+    ...(args.generatedFiles ? [SAVE_GENERATED_FILE_TOOL] : []),
+    ...(args.delegation ? [START_RUNS_TOOL, STOP_RUNS_TOOL, AWAIT_RUNS_TOOL] : []),
+    ...(args.explore ? [EXPLORE_TOOL] : []),
+    ...(toolset?.defs ?? []),
+  ];
   const cache = { cache_control: { type: "ephemeral" as const } };
   // Web search and fetch ride beside the tool search: Anthropic runs them
   // inside the model call, so they read the outside world and write
@@ -351,6 +375,7 @@ export async function buildCopilotTurn(args: {
   });
 
   const unavailable = args.unavailableTools;
+  const unattended = !!args.unattended;
   let delegatedCountThisTurn = 0;
 
   return {
@@ -369,21 +394,43 @@ export async function buildCopilotTurn(args: {
       const it = toolset?.tools.get(call.name);
       return it ? grantFactFor(autonomyGrants, it.integration.id, it.command?.name) : null;
     },
-    // Integration tools, startElementRuns (D1), and updateInitiative (D9) go
-    // through the write/needsApproval seam; frozen unavailable tools stay "board"
-    // so execute() refuses them immediately without entering approval.
+    // Integration tools, startElementRuns (D1/D5), updateInitiative (D9), and
+    // under unattended wakeup (D4) catalog deletes go through write/needsApproval;
+    // awaitRuns goes through the "await" seam.
     kindOf: (name) => {
       if (unavailable?.has(name)) return "board";
+      if (name === AWAIT_RUNS_TOOL.name && args.delegation) return "await";
       if (toolset?.tools.has(name)) return "write";
       if (name === START_RUNS_TOOL.name && args.delegation) return "write";
       if (name === "updateInitiative") return "write";
+      if (unattended) {
+        const meta = catalogTool(name);
+        if (meta && meta.effect === "delete") return "write";
+      }
       return "board";
     },
     needsApproval: (call) => {
       if (unavailable?.has(call.name)) return false;
-      // D1: >=4 delegated runs, ask mode, or >3 cumulative runs in one turn bypasses PERMISSION_ZERO.
+      // D4: unattended resume turn locks external writes, catalog deletes, startElementRuns,
+      // and delegation=auto behind explicit approval (bypasses PERMISSION_ZERO / free / grants).
+      if (unattended) {
+        if (call.name === START_RUNS_TOOL.name && args.delegation) return true;
+        if (call.name === "updateInitiative" && call.input?.delegation === "auto") return true;
+        const meta = catalogTool(call.name);
+        if (meta && effectOfCall(meta, call.input) === "delete") return true;
+        const it = toolset?.tools.get(call.name);
+        if (it) {
+          const isWrite = it.command ? it.command.effect !== "read" : !it.remote?.readOnly;
+          if (isWrite) return true;
+        }
+        return false;
+      }
+      // D1 / D5: >=4 delegated runs, fan-out create >=4, ask mode, or >3 cumulative runs bypasses PERMISSION_ZERO.
       if (call.name === START_RUNS_TOOL.name && args.delegation) {
-        const count = Array.isArray(call.input?.runs) ? call.input.runs.length : 0;
+        const createItems = Array.isArray((call.input?.create as { items?: unknown } | undefined)?.items)
+          ? ((call.input.create as { items: unknown[] }).items.length)
+          : 0;
+        const count = createItems || (Array.isArray(call.input?.runs) ? call.input.runs.length : 0);
         return startRunsNeedsApproval({
           requestCount: count,
           approvalMode,
@@ -397,7 +444,13 @@ export async function buildCopilotTurn(args: {
       }
       return verdictOf(call)?.final === "ask";
     },
-    execute: async (call): Promise<{ content: string; is_error?: boolean; verify?: VerifyCheck; images?: ToolImage[] }> => {
+    execute: async (call): Promise<{
+      content: string;
+      is_error?: boolean;
+      verify?: VerifyCheck;
+      images?: ToolImage[];
+      awaiting?: { runIds: string[]; timeoutMinutes: number; backlog?: string[] };
+    }> => {
       if (unavailable?.has(call.name)) {
         const error = `道具「${call.name}」は今は使えません。`;
         events?.onToolResult?.({ name: call.name, ok: false, error });
@@ -484,6 +537,30 @@ export async function buildCopilotTurn(args: {
       // reaches the driver on the events channel as a proposal, and the
       // driver turns it into a card — the tool itself records nothing.
       if (call.name === START_RUNS_TOOL.name && args.delegation) {
+        // D5: dynamic fan-out workflow (`create` creates up to 20 Sub-elements/Elements, starts first 5)
+        const fanout = parseFanoutCreate(call.input);
+        if (fanout) {
+          if ("error" in fanout) {
+            events?.onToolResult?.({ name: call.name, ok: false, error: fanout.error });
+            return { content: JSON.stringify({ error: fanout.error }), is_error: true };
+          }
+          const res = await startFanoutWorkflow(args.delegation, fanout.create);
+          delegatedCountThisTurn += res.outcome.started.length;
+          const ok = res.outcome.started.length > 0 || res.outcome.busy.length > 0;
+          const created: CreatedEntity[] = res.outcome.started.map((s) => ({ kind: "element", id: s.elementId, title: s.title }));
+          events?.onToolResult?.({
+            name: call.name, ok, rows: res.outcome.started.length,
+            ...(created.length ? { created } : {}),
+            ...(ok ? {} : { error: res.outcome.refused.map((r) => r.reason).join(" / ").slice(0, 300) }),
+          });
+          return {
+            content: startOutcomeText(res.outcome, {
+              backlogElementIds: res.backlogElementIds,
+              parentElementId: res.parentElementId,
+            }),
+            ...(ok ? {} : { is_error: true }),
+          };
+        }
         const parsed = parseStartRequests(call.input);
         if ("error" in parsed) {
           events?.onToolResult?.({ name: call.name, ok: false, error: parsed.error });
@@ -499,6 +576,59 @@ export async function buildCopilotTurn(args: {
           ...(ok ? {} : { error: outcome.refused.map((r) => r.reason).join(" / ").slice(0, 300) }),
         });
         return { content: startOutcomeText(outcome), ...(ok ? {} : { is_error: true }) };
+      }
+      if (call.name === AWAIT_RUNS_TOOL.name && args.delegation) {
+        const parsed = parseAwaitRequest(call.input);
+        if ("error" in parsed) {
+          events?.onToolResult?.({ name: call.name, ok: false, error: parsed.error });
+          return { content: JSON.stringify({ error: parsed.error }), is_error: true };
+        }
+        // Check current statuses: if every run is already settled, return reports right away without resting!
+        const { data: rows } = await userDb
+          .from("agent_runs")
+          .select("id, status")
+          .in("id", parsed.runIds);
+        const statuses = new Map(((rows ?? []) as { id: string; status: string }[]).map((r) => [r.id, r.status]));
+        const allSettled = parsed.runIds.every((id) => {
+          const st = statuses.get(id);
+          return !st || childRunSettled(st);
+        });
+        if (allSettled) {
+          const reports = await Promise.all(
+            parsed.runIds.map(async (runId) => {
+              const r = await runRunEvidenceTool(userDb, "getRunReport", { runId }, actor);
+              return { runId, ...(r.ok ? { report: r.data } : { error: r.error }) };
+            }),
+          );
+          events?.onToolResult?.({ name: call.name, ok: true, rows: reports.length });
+          return { content: fitToolResult({ settled: true, reports }, resultCapFor("panel")) };
+        }
+        events?.onToolResult?.({ name: call.name, ok: true, rows: parsed.runIds.length });
+        return {
+          content: JSON.stringify({ waiting: true, runIds: parsed.runIds, timeoutMinutes: parsed.timeoutMinutes }),
+          awaiting: {
+            runIds: parsed.runIds,
+            timeoutMinutes: parsed.timeoutMinutes,
+            ...(parsed.backlogElementIds.length ? { backlog: parsed.backlogElementIds } : {}),
+          },
+        };
+      }
+      if (call.name === EXPLORE_TOOL.name && args.explore) {
+        const question = typeof call.input?.question === "string" ? call.input.question.trim() : "";
+        if (!question) {
+          events?.onToolResult?.({ name: call.name, ok: false, error: "question を渡してください" });
+          return { content: JSON.stringify({ error: "question を渡してください" }), is_error: true };
+        }
+        const scope = typeof call.input?.scope === "string" && call.input.scope.trim() ? call.input.scope.trim() : null;
+        try {
+          const res = await args.explore.run(question, scope);
+          events?.onToolResult?.({ name: call.name, ok: true, rows: res.turns });
+          return { content: fitToolResult({ report: res.report, turns: res.turns }, resultCapFor("panel")) };
+        } catch (e) {
+          const error = e instanceof Error ? e.message : String(e);
+          events?.onToolResult?.({ name: call.name, ok: false, error: error.slice(0, 300) });
+          return { content: JSON.stringify({ error }), is_error: true };
+        }
       }
       if (call.name === STOP_RUNS_TOOL.name && args.delegation) {
         const res = await stopDelegatedRuns(userDb, args.delegation.parentRunId ?? null, call.input?.runIds);
@@ -582,7 +712,7 @@ export async function buildCopilotTurn(args: {
         });
         return { content: CONNECTION_PROPOSED_REPLY };
       }
-      const r = await runCatalogTool(userDb, call.name, call.input, actor, { entry: "panel", spaceId: ctx.spaceId ?? null });
+      const r = await runCatalogTool(userDb, call.name, call.input, actor, { entry: "panel", spaceId: ctx.spaceId ?? null, runId: args.runId ?? null });
       const created = r.ok ? createdOf(call.name, r.data) : undefined;
       events?.onToolResult?.({
         name: call.name, ok: r.ok, rows: r.ok ? r.meta?.rows : undefined, error: r.ok ? undefined : r.error,

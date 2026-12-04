@@ -630,6 +630,10 @@ export async function heartbeat(a: ExecArgs): Promise<void> {
   await saveTranscript(state, notified);
   const toldSummary = `${notified.length}件を通知`;
   switch (outcome.kind) {
+    case "children":
+    case "deferred":
+      await admin.from("agent_runs").update({ status: "failed", finished_at: new Date().toISOString(), error: "このドライバでは子タスク待機・繰越を使えません。" }).eq("id", run.id);
+      return;
     case "finished":
       if (!notified.length && outcome.finish.message) {
         await addStep(admin, run.id, "thought", "通知しないと判断しました", outcome.finish.message.slice(0, 2000));

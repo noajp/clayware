@@ -153,7 +153,9 @@ function AutomationListRow({ a, objects, onOpen }: {
   const objectName = objects.find((o) => o.id === a.object_id)?.name ?? t('Unknown Object');
   const when = a.kind === 'schedule' ? describeCron(a.cron ?? '') : t('When an outside service posts');
   const status = automationStatusOf(a);
-  const statusText = status.kind === 'off' ? t('Off')
+  const runOnceDone = !!(a as { run_once?: boolean }).run_once && !a.enabled && a.last_status === 'started';
+  const statusText = runOnceDone ? t('One-time · Done')
+    : status.kind === 'off' ? t('Off')
     : status.kind === 'failed' ? <span className="text-[var(--status-danger)]">{t('Last start failed')}</span>
     : status.kind === 'next' ? t('Next {when}', { when: formatDateTime(status.at, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) })
     : status.kind === 'last' ? t('Last {when}', { when: formatRelative(status.at) }) : '';

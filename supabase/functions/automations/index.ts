@@ -97,6 +97,9 @@ import { deliverNotificationEmails } from "../_shared/notificationEmail.ts";
 import { closeMeasuredRun } from "../_shared/runMeasurement.ts";
 import { deriveScopeFromDefinition, loadDerivationIntegrations, rootChainScope, strategyIdForObject } from "../_shared/chainScope.ts";
 import { askJson } from "../_shared/modelCall.ts";
+import { allChildrenSettledOrExpired } from "../_shared/delegationTools.ts";
+import { OPEN_RUN_STATUSES } from "../_shared/runStatus.ts";
+import { aiWorkerOf } from "../_shared/spaceWorkers.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -130,6 +133,10 @@ interface Automation {
    *  Element is titled and described by them, rendered for the day. */
   title_template?: string | null;
   description_template?: string | null;
+  /** D11: one-shot schedule fields. */
+  run_once?: boolean;
+  target_element_id?: string | null;
+  created_from_run_id?: string | null;
 }
 
 interface Env { url: string; anonKey: string; admin: SupabaseClient }
@@ -225,12 +232,7 @@ function stamp(at: Date, timeZone: string): string {
 }
 
 /** The Space's AI Worker that runs in Clayware (not one handed to Claude Code). */
-async function aiWorkerOf(admin: SupabaseClient, spaceId: string): Promise<string | null> {
-  const { data } = await admin.from("workers").select("id, name, ai_config")
-    .eq("activity_space_id", spaceId).eq("type", "ai_agent").eq("status", "active");
-  const inClayware = (data ?? []).filter((w) => (w.ai_config as Record<string, unknown> | null)?.runner !== "claude-code");
-  return (inClayware.find((w) => w.name === "Claude") ?? inClayware[0])?.id ?? null;
-}
+// aiWorkerOf is shared via _shared/spaceWorkers.ts (D5).
 
 async function startRun(env: Env, jwt: string, runId: string, extra: Record<string, unknown> = {}): Promise<void> {
   const res = await fetch(`${env.url}/functions/v1/run-agent`, {
@@ -299,12 +301,31 @@ async function fire(env: Env, a: Automation, source: "schedule" | "webhook" | "m
       ? `${renderTemplate(a.description_template)}${workflowText}${input}`
       : `自動化「${a.name}」が${how}起動しました。${def ? `ハーネス「${def.name}」に従って進めてください。` : ""}${workflowText}${input}`;
 
-    const { data: el, error: elError } = await owner.db.from("elements")
-      .insert({ title, description, object_id: obj.id, status: "todo", priority: "medium", labels: ["automation"], definition_id: def?.id ?? null })
-      .select("id").single();
-    if (elError || !el) return await fail(`Element を作れませんでした: ${elError?.message ?? "unknown"}`);
-    const { error: asError } = await owner.db.from("element_assignees").insert({ element_id: el.id, worker_id: workerId, role: "assignee" });
-    if (asError) return await fail(`AI Worker を割り当てられませんでした: ${asError.message}`);
+    // D11: when target_element_id is set, run that existing Element directly instead of creating a new one.
+    let targetElId: string;
+    if (a.target_element_id) {
+      const { data: existingEl } = await owner.db.from("elements").select("id").eq("id", a.target_element_id).maybeSingle();
+      if (!existingEl) return await fail("対象の Element が見つかりません");
+      const { count: openCount } = await env.admin.from("agent_runs")
+        .select("id", { count: "exact", head: true })
+        .eq("element_id", a.target_element_id)
+        .in("status", [...OPEN_RUN_STATUSES]);
+      if ((openCount ?? 0) > 0) {
+        await env.admin.from("automation_events").update({ status: "skipped", element_id: a.target_element_id, error: "skipped: busy" }).eq("id", eventId);
+        await env.admin.from("automations").update({ last_fired_at: now.toISOString(), last_status: "skipped", last_error: "対象の Element で実行中のためスキップしました" }).eq("id", a.id);
+        return { eventId, elementId: a.target_element_id };
+      }
+      targetElId = a.target_element_id;
+    } else {
+      const { data: el, error: elError } = await owner.db.from("elements")
+        .insert({ title, description, object_id: obj.id, status: "todo", priority: "medium", labels: ["automation"], definition_id: def?.id ?? null })
+        .select("id").single();
+      if (elError || !el) return await fail(`Element を作れませんでした: ${elError?.message ?? "unknown"}`);
+      const { error: asError } = await owner.db.from("element_assignees").insert({ element_id: el.id, worker_id: workerId, role: "assignee" });
+      if (asError) return await fail(`AI Worker を割り当てられませんでした: ${asError.message}`);
+      targetElId = el.id;
+    }
+    const el = { id: targetElId };
     // B10 (D4): a fired run is born scoped. The automation's harness
     // is the standing permission a person set — nobody is present at
     // a schedule's fire to widen it — so the run's chain scope is
@@ -529,6 +550,14 @@ async function tick(env: Env): Promise<Record<string, number>> {
     .eq("enabled", true).eq("kind", "schedule").lte("next_run_at", now.toISOString())
     .order("next_run_at").limit(SCHEDULES_PER_TICK);
   for (const a of (due ?? []) as Automation[]) {
+    // D11: one-shot schedules clear next_run_at and disable BEFORE firing (never advance to next year).
+    if (a.run_once) {
+      const { data: claimed } = await env.admin.from("automations")
+        .update({ next_run_at: null, enabled: false })
+        .eq("id", a.id).eq("next_run_at", a.next_run_at!).select("id").maybeSingle();
+      if (claimed) { await fire(env, a, "schedule", null); fired += 1; }
+      continue;
+    }
     let next: Date | null = null;
     try { next = nextCronRun(a.cron ?? "", now, a.timezone); } catch { /* fall through: disable below */ }
     // Claim this firing: only the tick that moves next_run_at fires it.
@@ -536,6 +565,43 @@ async function tick(env: Env): Promise<Record<string, number>> {
       .update(next ? { next_run_at: next.toISOString() } : { next_run_at: null, enabled: false, last_status: "failed", last_error: "cron 式を読めないため止めました。" })
       .eq("id", a.id).eq("next_run_at", a.next_run_at!).select("id").maybeSingle();
     if (claimed && next) { await fire(env, a, "schedule", null); fired += 1; }
+  }
+
+  // D4: wake chat runs resting in `awaiting_runs` once all awaited child runs
+  // have settled or the wait deadline has passed (up to 10 per tick).
+  try {
+    const { data: awaitingChatRuns } = await env.admin
+      .from("agent_runs")
+      .select("id, triggered_by, transcript")
+      .eq("status", "awaiting_runs")
+      .order("updated_at", { ascending: true })
+      .limit(10);
+    for (const r of (awaitingChatRuns ?? []) as {
+      id: string;
+      triggered_by: string | null;
+      transcript?: { children?: { waits?: { runIds?: string[] }[]; deadlineAt?: string } } | null;
+    }[]) {
+      if (!r.triggered_by) continue;
+      const ch = r.transcript?.children;
+      const waitedIds = [...new Set((ch?.waits ?? []).flatMap((w) => w.runIds ?? []))];
+      if (!waitedIds.length) continue;
+      const { data: childRows } = await env.admin
+        .from("agent_runs")
+        .select("id, status")
+        .in("id", waitedIds);
+      const statusMap = new Map(((childRows ?? []) as { id: string; status: string }[]).map((c) => [c.id, c.status]));
+      const { ready } = allChildrenSettledOrExpired(statusMap, waitedIds, ch?.deadlineAt ?? "", now.getTime());
+      if (!ready) continue;
+      try {
+        const owner = await sessionFor(env.admin, env.url, env.anonKey, r.triggered_by);
+        await startRun(env, owner.jwt, r.id, { children: true });
+        resumed += 1;
+      } catch (e) {
+        console.error("automations: could not wake awaiting_runs", r.id, e instanceof Error ? e.message : e);
+      }
+    }
+  } catch (e) {
+    console.error("automations: awaiting_runs scan failed", e instanceof Error ? e.message : e);
   }
 
   // Stale queued runs whose initial hand-off failed (D3c / UND-10), plus

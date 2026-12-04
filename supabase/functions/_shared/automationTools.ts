@@ -16,7 +16,41 @@ import { connectorMatches, rowNeedsReauth } from "./connectorNeeds.ts";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /** The tightest schedule a chat may set. */
 export const MIN_INTERVAL_MS = 15 * 60 * 1000;
-const COLUMNS = "id, name, enabled, kind, cron, timezone, definition_id, object_id, next_run_at, last_fired_at, last_status, last_error";
+const COLUMNS = "id, name, enabled, kind, cron, timezone, definition_id, object_id, run_once, target_element_id, created_from_run_id, next_run_at, last_fired_at, last_status, last_error";
+
+export const MAX_RUN_ONCE_HORIZON_MS = 365 * 24 * 60 * 60 * 1000;
+
+/**
+ * Pure. Validates a one-shot `runAt` ISO timestamp (future, within 1 year) and
+ * converts it into a 5-field cron expression (`min hour day month *`) in `timezone` (D11).
+ */
+export function cronFromRunAt(
+  runAt: unknown,
+  timezone: string,
+  now = new Date(),
+): { cron: string; target: Date; reads: string } | { error: string } {
+  if (typeof runAt !== "string" || !runAt.trim()) return { error: "runAt は ISO 8601 の日時で渡してください（例: 2026-12-10T09:00:00+09:00）" };
+  const ms = Date.parse(runAt.trim());
+  if (!Number.isFinite(ms)) return { error: `runAt の日時を読めません: ${runAt}` };
+  if (ms <= now.getTime() + 30_000) return { error: "runAt には現在より未来の日時を指定してください" };
+  if (ms > now.getTime() + MAX_RUN_ONCE_HORIZON_MS) return { error: "一回きりの予定（runAt）は 1 年以内の日時のみ指定できます" };
+  const target = new Date(ms);
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone: timezone,
+    month: "numeric",
+    day: "numeric",
+    hour: "numeric",
+    minute: "numeric",
+    hour12: false,
+  }).formatToParts(target);
+  const get = (type: string) => Number(parts.find((p) => p.type === type)?.value ?? "0");
+  const minute = get("minute");
+  const hour = get("hour") % 24;
+  const day = get("day");
+  const month = get("month");
+  const cron = `${minute} ${hour} ${day} ${month} *`;
+  return { cron, target, reads: `一回きり（${month}/${day} ${String(hour).padStart(2, "0")}:${String(minute).padStart(2, "0")}）` };
+}
 
 export const AUTOMATION_READ_TOOLS: ToolDef[] = [
   {
@@ -34,20 +68,22 @@ export const AUTOMATION_READ_TOOLS: ToolDef[] = [
 export const AUTOMATION_WRITE_TOOLS: ToolDef[] = [
   {
     name: "scheduleWork",
-    description: "決まった時刻に繰り返し行う仕事を予定する（毎朝・毎週月曜・毎月1日など）。その時刻になると、Object に Element を作って AI が実行する。実行は予定した人の権限で動く。何をするかは、ハーネス（definitionId。仕事のやり方。連携を使う仕事ならハーネスの「使うコネクタ」に書く）か、手順（steps。箇条書きの文章）で渡す。手順だけのときに connectors に連携の名前を並べると、実行はその連携だけに絞られる（並べなければ Space の連携すべてが対象で、送信などは承認で止まる）。cron は 5 項目（分 時 日 月 曜日）。断られたとき、頼まれた時刻や間隔を自分で変えて作り直さず、人に聞く。答えに connectorWarnings があれば、予定はできているが、その連携は直すまで使えない。必ずそのまま人に伝え、直し方を示す。",
+    description: "決まった時刻に繰り返し行う仕事（cron）または一回きりの予定（runAt、1 年以内の未来の ISO 日時）を予定する。その時刻になると Object に Element を作って AI が実行する（elementId を渡すと新しく作らずその Element を実行する）。実行は予定した人の権限で動く。何をするかは、ハーネス（definitionId）か手順（steps）で渡す。手順だけのときに connectors に連携の名前を並べると、実行はその連携だけに絞られる。cron は 5 項目（分 時 日 月 曜日）。断られたとき、頼まれた時刻や間隔を自分で変えて作り直さず、人に聞く。答えに connectorWarnings があれば、必ずそのまま人に伝える。",
     input_schema: {
       type: "object",
       properties: {
         spaceId: { type: "string", description: "Space の UUID" },
         name: { type: "string", description: "自動化の名前（例: 週次の売上報告）" },
         objectId: { type: "string", description: "起動のたびに Element を作る Object の UUID" },
-        cron: { type: "string", description: "5 項目の cron（例: 毎週月曜 9:00 は \"0 9 * * 1\"、毎朝 8:30 は \"30 8 * * *\"）" },
+        cron: { type: "string", description: "繰り返しの 5 項目 cron（例: \"0 9 * * 1\"）。runAt を使う場合は省略可" },
+        runAt: { type: "string", description: "一回きりの実行日時（ISO 8601、今から 1 年以内の未来。指定すると 1 回実行して自動停止する）" },
+        elementId: { type: "string", description: "既存の Element をそのまま実行したい場合の Element UUID（任意。指定時は新規 Element を作らない）" },
         timezone: { type: "string", description: "IANA の時間帯（既定 Asia/Tokyo）" },
         definitionId: { type: "string", description: "従うハーネスの UUID（listHarnesses / createHarness）" },
         steps: { type: "string", description: "ハーネスを使わないときの手順（Markdown の箇条書き）" },
         connectors: { type: "array", items: { type: "string" }, description: "手順で使う連携の名前。並べると実行はこの連携だけに絞られる（例: [\"Gmail\"]）" },
       },
-      required: ["spaceId", "name", "objectId", "cron"],
+      required: ["spaceId", "name", "objectId"],
       additionalProperties: false,
     },
   },
@@ -154,7 +190,13 @@ export function checkedSchedule(cron: unknown, timezone: string, now: Date): { c
 const localTime = (d: Date, tz: string) =>
   new Intl.DateTimeFormat("ja-JP", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit", weekday: "short", hour: "2-digit", minute: "2-digit" }).format(d);
 
-export async function runAutomationTool(db: SupabaseClient, name: string, input: Record<string, unknown>, userId: string): Promise<ToolResult> {
+export async function runAutomationTool(
+  db: SupabaseClient,
+  name: string,
+  input: Record<string, unknown>,
+  userId: string,
+  createdFromRunId?: string | null,
+): Promise<ToolResult> {
   try {
     if (name === "listAutomations") {
       const spaceId = String(input.spaceId ?? "");
@@ -177,17 +219,47 @@ export async function runAutomationTool(db: SupabaseClient, name: string, input:
       if (!label) return { ok: false, error: "name を渡してください" };
       const timezone = validTimeZone(input.timezone);
       if (!timezone) return { ok: false, error: `timezone を読めません: ${String(input.timezone)}（例: Asia/Tokyo）` };
-      const schedule = checkedSchedule(input.cron, timezone, new Date());
-      if ("error" in schedule) return { ok: false, error: schedule.error };
+
+      // D11: one-shot `runAt` (ISO timestamp within 1 year) OR recurring 5-field `cron`.
+      const hasRunAt = input.runAt !== undefined && input.runAt !== null && String(input.runAt).trim() !== "";
+      const now = new Date();
+      let cronExpr: string;
+      let nextRunAt: Date;
+      let reads: string;
+      let runOnce = false;
+      if (hasRunAt) {
+        const oneShot = cronFromRunAt(input.runAt, timezone, now);
+        if ("error" in oneShot) return { ok: false, error: oneShot.error };
+        cronExpr = oneShot.cron;
+        nextRunAt = oneShot.target;
+        reads = oneShot.reads;
+        runOnce = true;
+      } else {
+        const schedule = checkedSchedule(input.cron, timezone, now);
+        if ("error" in schedule) return { ok: false, error: schedule.error };
+        cronExpr = schedule.cron;
+        nextRunAt = schedule.next;
+        reads = schedule.reads;
+      }
 
       // Where its work lands: an Object of this Space, as the person sees it.
       const { data: obj } = await db.from("objects").select("id, activity_space_id").eq("id", objectId).maybeSingle();
       if (!obj || (obj as { activity_space_id?: string | null }).activity_space_id !== spaceId) return { ok: false, error: "objectId はこの Space の Object にしてください" };
 
+      // D11: optional target_element_id (fire runs that existing Element directly instead of creating a new one).
+      const targetElementId = typeof input.elementId === "string" && input.elementId.trim() ? input.elementId.trim() : null;
+      if (targetElementId) {
+        if (!UUID.test(targetElementId)) return { ok: false, error: "elementId は UUID で渡してください" };
+        const { data: el } = await db.from("elements").select("id, activity_space_id").eq("id", targetElementId).maybeSingle();
+        if (!el || (el as { activity_space_id?: string | null }).activity_space_id !== spaceId) {
+          return { ok: false, error: "elementId はこの Space の Element にしてください" };
+        }
+      }
+
       const definitionId = typeof input.definitionId === "string" && input.definitionId.trim() ? input.definitionId.trim() : null;
       const steps = typeof input.steps === "string" ? input.steps.trim() : "";
       const connectors = Array.isArray(input.connectors) ? input.connectors.map((c) => String(c ?? "")) : [];
-      if (!definitionId && !steps) return { ok: false, error: "definitionId（従うハーネス）か steps（手順）のどちらかを渡してください" };
+      if (!definitionId && !steps && !targetElementId) return { ok: false, error: "definitionId（従うハーネス）か steps（手順）または elementId を渡してください" };
       // The connectors a firing will use: the harness's, as the tick reads
       // them (automations/index.ts), or those named with the steps.
       let harnessConnectors: string[] = [];
@@ -203,9 +275,12 @@ export async function runAutomationTool(db: SupabaseClient, name: string, input:
 
       const { data, error } = await db.from("automations").insert({
         activity_space_id: spaceId, name: label, enabled: true, kind: "schedule",
-        cron: schedule.cron, timezone, object_id: objectId, definition_id: definitionId,
+        cron: cronExpr, timezone, object_id: objectId, definition_id: definitionId,
         workflow: steps ? workflowOf(steps, connectors) : "", owner_id: userId,
-        next_run_at: schedule.next.toISOString(),
+        next_run_at: nextRunAt.toISOString(),
+        run_once: runOnce,
+        ...(targetElementId ? { target_element_id: targetElementId } : {}),
+        ...(createdFromRunId && UUID.test(createdFromRunId) ? { created_from_run_id: createdFromRunId } : {}),
       }).select(COLUMNS).single();
       if (error) throw error;
       // Read back the way a firing reads them (definition.ts), so a name
@@ -219,7 +294,8 @@ export async function runAutomationTool(db: SupabaseClient, name: string, input:
       return {
         ok: true,
         data: {
-          ...data, reads: schedule.reads, nextRunLocal: localTime(schedule.next, timezone), runsAs: "予定した人の権限",
+          ...data, reads, nextRunLocal: localTime(nextRunAt, timezone), runsAs: "予定した人の権限",
+          ...(runOnce ? { runOnce: true } : {}),
           ...(warnings.length ? { connectorWarnings: warnings } : {}),
         },
       };
