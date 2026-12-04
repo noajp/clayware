@@ -223,13 +223,6 @@ function PreferencesPanel() {
           options={['⌘+Enter', 'Enter']}
           onChange={(v) => savePreference('send_comment_shortcut', v as UserPreferences['send_comment_shortcut'])}
         />
-        <SegmentedRow
-          label={t("Clay's tone")}
-          desc={t('How Clay talks to you. What Clay writes into Elements and comments keeps the usual written style.')}
-          value={preferences.clay_tone === 'casual' ? 'Casual' : 'Polite'}
-          options={['Polite', 'Casual']}
-          onChange={(v) => savePreference('clay_tone', v === 'Casual' ? 'casual' : 'polite')}
-        />
       </SettingsIsland>
 
       <SettingsIsland title={t('Interface and theme')}>
