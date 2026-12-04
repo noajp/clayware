@@ -189,7 +189,7 @@ export const ElementRow = memo(function ElementRow({
                 <button
                   type="button"
                   title={t('Status: {value}', { value: statusName(el) })}
-                  className="flex size-4 items-center justify-center rounded-md transition-colors hover:bg-muted/40"
+                  className="flex size-4 items-center justify-center rounded-md transition hover:bg-muted/40 hover:brightness-125"
                 >
                   <ElementStatusMark status={el.status} statusId={el.status_id} progress={getElementProgress(el, allCustomColumns)} size={16} />
                 </button>
