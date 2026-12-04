@@ -107,8 +107,11 @@ export function dropLineVar(edge: 'before' | 'after' | undefined): string | unde
 export const ROW_ROUND_BASE = '[&>td:nth-last-child(2)]:rounded-r-lg';
 
 /** The lead cell's share of the row highlight (see ROW_ROUND_BASE). Behind
- *  the mark (-z), so the mark stays crisp. */
-export const LEAD_CELL = "before:pointer-events-none before:absolute before:inset-y-0 before:left-5 before:right-0 before:-z-10 before:rounded-l-lg before:transition-colors before:content-['']";
+ *  the mark (-z), so the mark stays crisp. No colour transition anywhere in
+ *  the pill: the sticky cells' tint is a background-image (untransitionable),
+ *  so a fade on the other cells made the pill arrive in pieces — the whole
+ *  pill now switches in one frame. */
+export const LEAD_CELL = "before:pointer-events-none before:absolute before:inset-y-0 before:left-5 before:right-0 before:-z-10 before:rounded-l-lg before:content-['']";
 export const LEAD_CELL_HOVER = 'group-hover:before:bg-foreground/[0.06]';
 export const LEAD_CELL_SELECTED = 'before:bg-[var(--accent-default)]/15 dark:before:bg-[var(--accent-default)]/20 group-hover:before:bg-[var(--accent-default)]/20 dark:group-hover:before:bg-[var(--accent-default)]/25';
 

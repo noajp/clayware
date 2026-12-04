@@ -1060,7 +1060,7 @@ export function ListTable({
                 {!isCollapsed && windowed && spacer(itemCount - range[1], false)}
                 {!isCollapsed && onAddObject && (
                   <tr
-                    className={`group cursor-pointer [&>td]:transition-colors ${ROW_ROUND_BASE} [&:hover>td:not(.sticky):not(:last-child)]:bg-foreground/[0.06] ${STICKY_TINT_HOVER}`}
+                    className={`group cursor-pointer ${ROW_ROUND_BASE} [&:hover>td:not(.sticky):not(:last-child)]:bg-foreground/[0.06] ${STICKY_TINT_HOVER}`}
                     onClick={onAddObject}
                   >
                     <td className={`sticky left-0 z-10 bg-card w-13 pl-7.5 pr-1.5 py-2 ${LEAD_CELL} ${LEAD_CELL_HOVER}`}>

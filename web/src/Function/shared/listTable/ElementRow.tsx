@@ -156,7 +156,7 @@ export const ElementRow = memo(function ElementRow({
       // click opens onto cached data (dwell-gated: a sweep warms nothing).
       onMouseEnter={() => scheduleElementDetailPrefetch(el)}
       onMouseLeave={cancelElementDetailPrefetch}
-      className={`group cursor-pointer select-none leading-[1.4] [&>td]:transition-colors ${ROW_ROUND_BASE} ${isSelected ? selectionSquareClass(selPrev, selNext) : ''} ${DROP_LINE_CLASS} ${dropEdge ? DROP_LINE_SQUARE : ''} ${
+      className={`group cursor-pointer select-none leading-[1.4] ${ROW_ROUND_BASE} ${isSelected ? selectionSquareClass(selPrev, selNext) : ''} ${DROP_LINE_CLASS} ${dropEdge ? DROP_LINE_SQUARE : ''} ${
         isSelected
           ? `[&>td:not(.sticky):not(:last-child)]:bg-[var(--accent-default)]/15 dark:[&>td:not(.sticky):not(:last-child)]:bg-[var(--accent-default)]/20 [&:hover>td:not(.sticky):not(:last-child)]:bg-[var(--accent-default)]/20 dark:[&:hover>td:not(.sticky):not(:last-child)]:bg-[var(--accent-default)]/25 ${STICKY_TINT_SELECTED}`
           : `[&:hover>td:not(.sticky):not(:last-child)]:bg-foreground/[0.06] ${STICKY_TINT_HOVER}`
