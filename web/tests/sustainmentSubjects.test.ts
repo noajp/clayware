@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 // Deno dependencies belong to the Edge runtime, not the web compiler graph.
-const ledger = await import(new URL('../../supabase/functions/_shared/sustainmentLedger.ts', import.meta.url).pathname);
-const defs = await import(new URL('../../supabase/functions/_shared/sustainmentDefinition.ts', import.meta.url).pathname);
-const tools = await import(new URL('../../supabase/functions/_shared/sustainmentTools.ts', import.meta.url).pathname);
+const ledger = await import(new URL('../../supabase/functions/_shared/sustainment/sustainmentLedger.ts', import.meta.url).pathname);
+const defs = await import(new URL('../../supabase/functions/_shared/sustainment/sustainmentDefinition.ts', import.meta.url).pathname);
+const tools = await import(new URL('../../supabase/functions/_shared/sustainment/sustainmentTools.ts', import.meta.url).pathname);
 
 // A subject's history (ELE_GAP-052), on a progress claim shaped like
 // S010's: the claim is drafted and corrected, served, a payment schedule

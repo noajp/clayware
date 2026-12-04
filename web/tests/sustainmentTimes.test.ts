@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-const def = await import(new URL('../../supabase/functions/_shared/sustainmentDefinition.ts', import.meta.url).pathname);
+const def = await import(new URL('../../supabase/functions/_shared/sustainment/sustainmentDefinition.ts', import.meta.url).pathname);
 
 // Vessel S004 (a 200-person BPO in India, attendance), C1, C2 and C5: the
 // matching window, the grace for lateness, the hours worked and the overtime

@@ -135,7 +135,9 @@ export function readingSchema(intake: IntakeDef): Record<string, unknown> {
 function valueRule(field: FieldDef, intake: IntakeDef): string {
   switch (field.type) {
     case "money": return `金額。数字と小数点だけ（桁区切り・通貨記号なし。負は先頭に -）。通貨は ${field.currency ?? intake.currency ?? "定義書の通貨"}`;
-    case "quantity": return `数量。数字と小数点だけ${field.unit ? `（単位 ${field.unit}）` : ""}`;
+    case "quantity": return field.unit
+      ? `数量。数字と小数点だけ（単位 ${field.unit}）`
+      : `数量と単位を空白で区切って（例「12.5 ${field.units?.[0] ?? ""}」）。単位は次のどれか一つをそのまま：${(field.units ?? []).join(" / ")}`;
     case "number": return "数。数字と小数点だけ";
     case "date": return "日付。yyyy-MM-dd（元号や他の暦で書かれていれば西暦に直す）";
     case "datetime": return "日時。ISO 8601（例 2026-11-29T10:30:00+09:00）";
@@ -391,7 +393,7 @@ export async function runReadingTool(
     const { data: budget, error: budgetError } = await db.rpc("sustainment_ai_budget", { p_space_id: fn.spaceId });
     if (budgetError) {
       if ((budgetError as { code?: string }).code === "42501") {
-        return { ok: false, error: "ファイルを AI で読めるのは、この Space のメンバー（viewer を除く）だけです。Domain だけのメンバーは読めません" };
+        return { ok: false, error: "ファイルを AI で読めるのは、この Space のメンバー（viewer を除く）だけです。Space の外から招かれた人は読めません" };
       }
       throw budgetError;
     }

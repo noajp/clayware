@@ -12,12 +12,15 @@ import { CONTEXT_TOOLS, CONTEXT_TOOL_NAMES, runContextTool } from "./contextTool
 import { SUSTAINMENT_READ_TOOLS, SUSTAINMENT_TOOLS, runSustainmentTool } from "./sustainment/sustainmentTools.ts";
 import { CONNECTION_TOOLS, runConnectionTool } from "./connectionTools.ts";
 import { NOTE_WRITE_TOOLS, NOTE_WRITE_TOOL_NAMES, runNoteTool } from "./noteTools.ts";
-import { DOMAIN_TOOLS, ORG_TOOL_NAMES, VISION_TOOLS, runOrgTool } from "./orgTools.ts";
+import { ORG_TOOL_NAMES, VISION_TOOLS, runOrgTool } from "./orgTools.ts";
+import { AUTOMATION_READ_TOOLS, AUTOMATION_TOOL_NAMES, AUTOMATION_WRITE_TOOLS, runAutomationTool } from "./automationTools.ts";
+import { RUN_EVIDENCE_TOOLS, RUN_EVIDENCE_TOOL_NAMES, runRunEvidenceTool } from "./runEvidence.ts";
+import { schemaViolationMessage, validateArgs } from "./validateArgs.ts";
 import { bindSpaceInput } from "./spaceScope.ts";
 import type { RunToolDef } from "./toolLoading.ts";
 
 // Every operation Clayware's AI can perform inside Clayware, in one list, with one
-// executor. Each entry — the AI panel, a conversation on a Strategy, an
+// executor. Each entry — the AI panel, a conversation on a Portfolio, an
 // Element's run (automations start those) — takes its tools from here through
 // its policy (ENTRY_POLICIES): the entries differ in the context they give
 // and the permission they grant, never in which code does the work. A tool
@@ -26,7 +29,7 @@ import type { RunToolDef } from "./toolLoading.ts";
 // Every call runs with the caller's JWT, so RLS decides what each call may
 // see and change, exactly as for that person in the app.
 
-export type ToolArea = "strategy" | "execution" | "table" | "board" | "files" | "harness" | "memory" | "sustainment" | "connection";
+export type ToolArea = "strategy" | "execution" | "table" | "board" | "files" | "harness" | "memory" | "sustainment" | "connection" | "automation";
 /** read: changes nothing. write: creates or changes. delete: removes. */
 export type ToolEffect = "read" | "write" | "delete";
 
@@ -37,12 +40,14 @@ export interface CatalogTool extends ToolDef {
 
 const DELETES = new Set(["deleteElement", "deleteSubelement", "deleteObject", "bulkDeleteElements", "removeIntent", "deleteInitiative", "removeDependency", "deleteSustainment"]);
 const READS = new Set([
-  "listMyDomains", "listObjects", "getObject", "listElements", "getElement", "findByText", "getProgress", "getRecentActivity", "listWorkers", "listDependencies",
+  "listObjects", "getObject", "listElements", "getElement", "findByText", "getProgress", "getRecentActivity", "listWorkers", "listDependencies",
   "listInitiatives", "getInitiative", "getInitiativeExecution", "listFiles", "searchFiles", "readFile", "listHarnesses", "readHarness",
   "recall_memory",
   ...CONTEXT_TOOLS.map((t) => t.name),
   ...SUSTAINMENT_READ_TOOLS.map((t) => t.name),
+  ...RUN_EVIDENCE_TOOLS.map((t) => t.name),
   "listConnections", "listConnectionDrafts",
+  "listAutomations",
 ]);
 
 function entries(defs: ToolDef[], area: ToolArea): CatalogTool[] {
@@ -52,9 +57,8 @@ function entries(defs: ToolDef[], area: ToolArea): CatalogTool[] {
 export const CATALOG: CatalogTool[] = [
   ...entries(STRATEGY_TOOLS, "strategy"),
   ...entries(STRATEGY_WRITE_TOOLS, "strategy"),
-  // Setting up the Space's organisation: a Vision, a Domain (orgTools.ts).
+  // Setting up the Space's organisation: a Vision (orgTools.ts).
   ...entries(VISION_TOOLS, "strategy"),
-  ...entries(DOMAIN_TOOLS, "execution"),
   ...entries(MEASURE_TOOLS as ToolDef[], "strategy"),
   ...entries(BOARD_TOOLS, "execution"),
   ...entries(CONTEXT_TOOLS, "execution"),
@@ -67,12 +71,12 @@ export const CATALOG: CatalogTool[] = [
   ...entries(HARNESS_WRITE_TOOLS, "harness"),
   // Memory: recall reads in every entry; remember writes durable at a
   // person's word, so it is offered where a conversation can carry
-  // that word (the panel, a Strategy conversation) — never to an
+  // that word (the panel, a Portfolio conversation) — never to an
   // Element's run, whose learning enters as episodes at its finish.
   ...entries(MEMORY_TOOLS, "memory"),
   // Sustainments (a Space's own apps) and their functions' definition
   // documents. Reading them is open to every entry; making and changing
-  // them is the panel's and an outside agent's reach — a run or a Strategy
+  // them is the panel's and an outside agent's reach — a run or a Portfolio
   // conversation does not restructure the Space's apps while it works.
   ...entries(SUSTAINMENT_TOOLS, "sustainment"),
   // Connections: a Space's links to outside services. Reading them is
@@ -84,7 +88,23 @@ export const CATALOG: CatalogTool[] = [
   // follows the same rule, for the same reason; activating a draft
   // is no tool's reach at all — it stays the owner's RPC.
   ...entries(CONNECTION_TOOLS, "connection"),
+  // The mechanical log's read surface (P-22): runs and their evidence,
+  // the same shape from every entry — reads, so every entry that may
+  // read may ask what a run did and what a case's runs show.
+  ...entries(RUN_EVIDENCE_TOOLS as ToolDef[], "execution"),
+  // Schedules (automationTools.ts): reading them is open to every entry;
+  // making and changing one is the panel's and an outside agent's reach —
+  // a person asked for recurring work there. A run or a Portfolio
+  // conversation does not set work going on its own clock.
+  ...entries(AUTOMATION_READ_TOOLS, "automation"),
+  ...entries(AUTOMATION_WRITE_TOOLS, "automation"),
   ...entries((WIDGET_TOOLS as ToolDef[]).filter((t) => t.name === "widgetBoard"), "board"),
+  // Tables: the Space's records of the outside world (customers,
+  // candidates, inquiries). Reading them is open to every entry;
+  // changing them is the panel's and an outside agent's reach — a run
+  // writes its records through its own save_records, a conversation
+  // settles intent, not data.
+  ...entries((WIDGET_TOOLS as ToolDef[]).filter((t) => t.name === "tableData"), "table"),
 ];
 
 const BY_NAME = new Map(CATALOG.map((t) => [t.name, t]));
@@ -142,8 +162,8 @@ export const ENTRY_POLICIES: Record<Entry, EntryPolicy> = {
     effects: ["read", "write", "delete"],
     core: [...READ_CORE, "createInitiative", "createElements", "updateElement", "writeFile", "createDocument"],
   },
-  // A conversation settles a Strategy's intent: it reads anything and writes
-  // the Strategy's record and files. Breaking it down into Objects and
+  // A conversation settles a Portfolio's intent: it reads anything and writes
+  // the Portfolio's record and files. Breaking it down into Objects and
   // Elements is the Planner's (hand_to_planner).
   conversation: {
     effects: ["read"],
@@ -153,7 +173,7 @@ export const ENTRY_POLICIES: Record<Entry, EntryPolicy> = {
   },
   // An Element's run (started by a person or an automation, possibly on
   // input from outside): it reads anything and does the work on the board
-  // and in files. A change to a Strategy — the purpose, the success
+  // and in files. A change to a Portfolio — the purpose, the success
   // conditions the verifier checks, the harness the run follows (its own
   // or the Space's) — waits for the person's approval. It never removes
   // anything, and Tables and boards it changes only through its own
@@ -162,9 +182,6 @@ export const ENTRY_POLICIES: Record<Entry, EntryPolicy> = {
     effects: ["read"],
     writeAreas: ["execution", "files"],
     approveAreas: ["strategy", "harness"],
-    // Making a Domain restructures the Space: never from a run, which may
-    // have started on input from outside.
-    except: ["createDomain"],
     core: [...READ_CORE.filter((n) => n !== "listHarnesses"), "createElement", "updateElement", "addElementComment", "createSubelement", "toggleSubelementComplete"],
   },
   // An AI outside Clayware (clayware-mcp) working as the person who
@@ -232,7 +249,7 @@ export function summaryOf(description: string): string {
 export function catalogIndex(tools: (RunToolDef & { area?: ToolArea })[]): string {
   const deferred = tools.filter((t) => t.defer);
   if (!deferred.length) return "";
-  const label: Record<ToolArea, string> = { strategy: "Strategy", execution: "Execution", table: "Table", board: "ボード", files: "ファイル", harness: "ハーネス", memory: "記憶", sustainment: "Sustainment", connection: "接続" };
+  const label: Record<ToolArea, string> = { strategy: "Portfolio", execution: "Execution", table: "Table", board: "ボード", files: "ファイル", harness: "ハーネス", memory: "記憶", sustainment: "Sustainment", connection: "接続", automation: "予定" };
   const groups = new Map<string, string[]>();
   for (const t of deferred) {
     const g = t.area ? label[t.area] : "その他";
@@ -276,18 +293,31 @@ export async function runCatalogTool(
   const bound = bindSpaceInput(input, { takesSpaceId: "spaceId" in props, read: tool.effect === "read", spaceId });
   if (!bound.ok) return { ok: false, error: bound.error };
   input = bound.input;
+  // The declared schema is checked here, at the one executor every
+  // entry shares, after the policy decision and the Space binding —
+  // a call whose arguments break the tool's own schema never reaches
+  // its executor (HG-3). The refusal is a fixable problem in the same
+  // shape as the executor's own, and the dispatch seam files it on
+  // the mechanical log as a schema violation.
+  const problems = validateArgs(tool.input_schema, input);
+  if (problems.length) return { ok: false, error: schemaViolationMessage(name, problems) };
   // A Portfolio made from a Space-bound entry stays in that Space: its
-  // Vision, parent and Domains are checked against it (strategyTools.ts).
+  // Vision and parent are checked against it (strategyTools.ts).
   if (name === "createInitiative" && spaceId && !input.spaceId) input = { ...input, spaceId };
   try {
     if (name === "campaignMeasure") return await runMeasureTool(db, input);
+    if (RUN_EVIDENCE_TOOL_NAMES.has(name)) return await runRunEvidenceTool(db, name, input, actor);
     if (name === "createElements") return await runBatchTool(db, input, actor);
     if (DEPENDENCY_TOOL_NAMES.has(name)) return await runDependencyTool(db, name, input);
     if (CONTEXT_TOOL_NAMES.has(name)) return await runContextTool(db, name, input, actor, spaceId);
     if (NOTE_WRITE_TOOL_NAMES.has(name)) return await runNoteTool(db, name, input, actor.userId);
     if (ORG_TOOL_NAMES.has(name)) return await runOrgTool(db, name, input, actor.userId);
+    if (AUTOMATION_TOOL_NAMES.has(name)) {
+      if (!actor.userId) return { ok: false, error: "予定は、サインインした人として作ります" };
+      return await runAutomationTool(db, name, input, actor.userId);
+    }
     if (tool.area === "memory") return await runMemoryTool(db, name, input, actor, spaceId);
-    if (name === "tableData" || name === "widgetBoard") return await runWidgetTool(db, name, input);
+    if (name === "tableData" || name === "widgetBoard") return await runWidgetTool(db, name, input, spaceId);
     switch (tool.area) {
       case "strategy":
         return tool.effect === "read" ? await runStrategyTool(db, name, input) : await runStrategyWriteTool(db, name, input);

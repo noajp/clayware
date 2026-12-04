@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { definitionErrors, gapText, readDefinition } from '@/Function/sustainment/definition';
 import { claimViews, type LedgerRow } from '@/Function/sustainment/ledger';
@@ -154,7 +154,11 @@ describe('the Inbox', () => {
   });
 
   it('lets the database store every kind the app knows', () => {
-    const sql = readFileSync(new URL('../../supabase/migrations/20270206090000_sustainment_approvals.sql', import.meta.url), 'utf8');
+    // The constraint as the latest migration that redefines it leaves it.
+    const dir = new URL('../../supabase/migrations/', import.meta.url);
+    const latest = readdirSync(dir).filter((f) => f.endsWith('.sql')).sort()
+      .filter((f) => readFileSync(new URL(f, dir), 'utf8').includes('add constraint notifications_kind_check')).pop()!;
+    const sql = readFileSync(new URL(latest, dir), 'utf8');
     const constraint = sql.slice(sql.indexOf('add constraint notifications_kind_check'), sql.indexOf(']::text[]'));
     const stored = [...constraint.matchAll(/''([a-z_]+)''/g)].map((m) => m[1]);
     expect([...stored].sort()).toEqual([...NOTIFICATION_KINDS].sort());

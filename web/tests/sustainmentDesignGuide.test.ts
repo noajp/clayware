@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { BUSINESS_TEMPLATES, definitionFromTemplate } from '@/Function/sustainment/businessTemplates';
 
-const design = await import(new URL('../../supabase/functions/_shared/sustainmentDesign.ts', import.meta.url).pathname);
-const tools = await import(new URL('../../supabase/functions/_shared/sustainmentTools.ts', import.meta.url).pathname);
-const defs = await import(new URL('../../supabase/functions/_shared/sustainmentDefinition.ts', import.meta.url).pathname);
+const design = await import(new URL('../../supabase/functions/_shared/sustainment/sustainmentDesign.ts', import.meta.url).pathname);
+const tools = await import(new URL('../../supabase/functions/_shared/sustainment/sustainmentTools.ts', import.meta.url).pathname);
+const defs = await import(new URL('../../supabase/functions/_shared/sustainment/sustainmentDefinition.ts', import.meta.url).pathname);
 
 // The rules a definition is put together by: read by every caller that
 // writes one, and kept by the templates Clayware itself hands out.

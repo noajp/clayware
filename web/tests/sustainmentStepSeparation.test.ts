@@ -7,8 +7,8 @@ import { SUSTAINMENT_TRANSLATIONS } from '@/Function/i18n/sustainmentMessages';
 // Separating who states a claim from who approves it (ELE_GAP-045,
 // supabase/migrations/…_sustainment_step_separation.sql): a step with
 // not_by: ["claimant"] is not confirmed by whoever recorded the claim.
-const ledger = await import(new URL('../../supabase/functions/_shared/sustainmentLedger.ts', import.meta.url).pathname);
-const tools = await import(new URL('../../supabase/functions/_shared/sustainmentTools.ts', import.meta.url).pathname);
+const ledger = await import(new URL('../../supabase/functions/_shared/sustainment/sustainmentLedger.ts', import.meta.url).pathname);
+const tools = await import(new URL('../../supabase/functions/_shared/sustainment/sustainmentTools.ts', import.meta.url).pathname);
 
 const DIRECTOR = '2c3d4e5f-6a7b-4c8d-9e0f-1a2b3c4d5e6f';
 const DIRECTOR_2 = '3d4e5f6a-7b8c-4d9e-8f0a-2b3c4d5e6f7a';

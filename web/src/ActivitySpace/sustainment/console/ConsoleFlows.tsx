@@ -8,7 +8,7 @@ import { Box, Check, Plus } from '@/ui/icons';
 import { useI18n } from '@/Function/i18n/I18nProvider';
 import { IconPicker } from '@/Function/shared/itemIcon/IconPicker';
 import { ItemIcon } from '@/Function/shared/itemIcon/ItemIcon';
-import { NavDomainIcon } from '@/Frame/sidebar/NavIcons';
+import { NavSustainmentIcon } from '@/Frame/sidebar/NavIcons';
 import { TemplateRow } from '@/Function/sustainment/TemplateRow';
 import {
   BUSINESS_TEMPLATES, definitionFromTemplate, say, type BusinessTemplate, type FunctionTemplate,
@@ -180,7 +180,7 @@ export function NewSustainmentFlow({ onCreate, onCreated, onCancel }: {
           <div className="flex items-end gap-2">
             <div>
               <div className="mb-1.5 text-[12px] font-medium text-muted-foreground">{t('Icon')}</div>
-              <IconPicker value={{ icon, color: null }} onChange={(next) => setIcon(next.icon)} defaultIcon={<NavDomainIcon size={16} />}>
+              <IconPicker value={{ icon, color: null }} onChange={(next) => setIcon(next.icon)} defaultIcon={<NavSustainmentIcon size={16} />}>
                 <button type="button" aria-label={t('Change icon')} title={t('Change icon')}
                   className="flex size-8 items-center justify-center rounded-md border border-[var(--border-subtle)] text-muted-foreground transition-colors hover:bg-[var(--surface-strong)] hover:text-foreground">
                   {icon ? <ItemIcon icon={icon} size={16} /> : <span aria-hidden className="text-[13px] font-semibold">{name.trim().charAt(0) || '·'}</span>}
@@ -207,10 +207,10 @@ export function NewSustainmentFlow({ onCreate, onCreated, onCancel }: {
                   return (
                     <button key={f.key} type="button" role="checkbox" aria-checked={on}
                       onClick={() => setPicked((prev) => { const next = new Set(prev); if (next.has(f.key)) next.delete(f.key); else next.add(f.key); return next; })}
-                      className="flex w-full items-start gap-2.5 rounded-[var(--radius-sm)] px-2 py-1.5 text-left outline-none transition-colors hover:bg-[var(--surface-strong)] focus-visible:bg-[var(--surface-strong)]">
+                      className="flex w-full items-start gap-2.5 rounded-md px-2 py-1.5 text-left outline-none transition-colors hover:bg-[var(--surface-strong)] focus-visible:bg-[var(--surface-strong)]">
                       <span aria-hidden className={`mt-[3px] flex size-3.5 shrink-0 items-center justify-center rounded-[4px] border ${on
                         ? 'border-transparent bg-[var(--accent-default)] text-white' : 'border-[var(--border-strong)]'}`}>
-                        {on && <Check size={11} />}
+                        {on && <Check size={12} />}
                       </span>
                       <span className="min-w-0">
                         <span className="block text-[13px] font-medium text-foreground">{say(f.name, locale)}</span>

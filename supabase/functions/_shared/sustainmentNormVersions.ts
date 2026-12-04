@@ -3,7 +3,7 @@ import { errorMessage, type BoardActor, type ToolDef, type ToolResult } from "./
 import {
   gapText, normApprovalOf, publishGaps, readDefinition, withNormVersion,
   type FunctionDefinition, type NormApprovalDef, type NormDef,
-} from "./sustainmentDefinition.ts";
+} from "./sustainment/sustainmentDefinition.ts";
 
 // A rule's new version, proposed and approved while its function stays
 // published (PRODUCT.md §9.4: norms, permissions, history). The definition

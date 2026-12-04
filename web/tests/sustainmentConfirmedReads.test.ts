@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
 // Deno dependencies belong to the Edge runtime, not the web compiler graph.
-const ledger = await import(new URL('../../supabase/functions/_shared/sustainmentLedger.ts', import.meta.url).pathname);
-const defs = await import(new URL('../../supabase/functions/_shared/sustainmentDefinition.ts', import.meta.url).pathname);
+const ledger = await import(new URL('../../supabase/functions/_shared/sustainment/sustainmentLedger.ts', import.meta.url).pathname);
+const defs = await import(new URL('../../supabase/functions/_shared/sustainment/sustainmentDefinition.ts', import.meta.url).pathname);
 
 // S005 (a 25-person SaaS in the US): a credit and a usage record go
 // through approvals, and the views and rules that read them count only

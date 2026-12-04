@@ -128,6 +128,33 @@ describe('the definition the entry checks', () => {
   });
 });
 
+describe('the nested definition form (DEF-P1-001)', () => {
+  it('flattens the read-back shape, flat keys win, unknown inner keys are refused by name', () => {
+    expect(tools.flattenDefinitionArg({ id: 'x' })).toEqual({ id: 'x' });
+    expect(tools.flattenDefinitionArg({ id: 'x', definition: { intent: 'a', types: [{ key: 't' }] } }))
+      .toEqual({ id: 'x', intent: 'a', types: [{ key: 't' }] });
+    expect(tools.flattenDefinitionArg({ id: 'x', intent: 'flat', definition: { intent: 'nested' } }).intent).toBe('flat');
+    expect(() => tools.flattenDefinitionArg({ definition: { bogus: 1 } })).toThrow(/bogus/);
+    expect(() => tools.flattenDefinitionArg({ definition: 'x' })).toThrow(/オブジェクト/);
+  });
+
+  it('create and update accept the nested form and land its content; an empty nested form is a schema violation, not an unclassed error', async () => {
+    const tables: Tables = { sustainments: [], sustainment_functions: [] };
+    const db = fakeDb(tables);
+    const sus = await run(db, 'createSustainment', { spaceId: SPACE, name: '経費' });
+    const created = await run(db, 'createSustainmentFunction', { sustainmentId: sus.data.id, name: '経費メモ', definition: { intent: '経費を記録する' } });
+    expect(created.ok).toBe(true);
+    expect(created.data.definition.intent).toBe('経費を記録する');
+    const updated = await run(db, 'updateSustainmentFunction', { id: created.data.id, definition: { intent: '経費を締める', types: [{ key: 'expense', kind: 'fact', fields: [{ key: 'amount', type: 'money' }] }] } });
+    expect(updated.ok).toBe(true);
+    expect(updated.data.definition.intent).toBe('経費を締める');
+    expect(updated.data.definition.types).toHaveLength(1);
+    const empty = await run(db, 'updateSustainmentFunction', { id: created.data.id, definition: {} });
+    expect(empty.ok).toBe(false);
+    expect(empty.error).toMatch(/^引数の形式が正しくありません/);
+  });
+});
+
 describe('writing a definition and reading it back, without a browser', () => {
   it('creates a Sustainment and a function, writes the draft, publishes it, and reads the same back', async () => {
     const tables: Tables = { sustainments: [], sustainment_functions: [] };
@@ -149,7 +176,9 @@ describe('writing a definition and reading it back, without a browser', () => {
     expect(early.error).toMatch(/公開していません/);
 
     const sections = { things: ['区分：食費・住居・光熱'], commitments: ['区分ごとの月の予算'], facts: ['支出（日付・金額・区分）'] };
-    const written = await run(db, 'updateSustainmentFunction', { id: created.data.id, intent: '世帯が月の予算を守る', sections });
+    const types = [{ key: 'spend', label: '支出', kind: 'fact', title: 'shop', fields: [{ key: 'shop', type: 'text', label: '店' }, { key: 'memo', type: 'text', format: 'multiline' }, { key: 'amount', type: 'money' }] }];
+    const screens = [{ key: 'spends', type: 'spend', label: '支出', columns: ['amount'], metrics: [{ key: 'total', sum: 'amount' }] }];
+    const written = await run(db, 'updateSustainmentFunction', { id: created.data.id, intent: '世帯が月の予算を守る', sections, types, screens });
     expect(written).toMatchObject({ ok: true, data: { publishGaps: [] } });
 
     const published = await run(db, 'setSustainmentFunctionStatus', { id: created.data.id, status: 'published' });
@@ -160,7 +189,7 @@ describe('writing a definition and reading it back, without a browser', () => {
     expect(back.data.definition).toEqual({
       contract: 'sustainment/v0', intent: '世帯が月の予算を守る',
       sections: { ...{ things: [], commitments: [], facts: [], matches: [], norms: [], time: [], intake: [], approvals: [] }, ...sections },
-      types: [], norms: [], intakes: [], approvals: [], matches: [], views: [],
+      types, norms: [], intakes: [], approvals: [], norm_approvals: [], matches: [], allocations: [], views: [], closings: [], subjects: [], screens,
     });
 
     const list = await run(db, 'listSustainments', { spaceId: SPACE });
@@ -269,7 +298,7 @@ describe('a change that lands between the read and the write', () => {
   const draft = (): Tables => ({
     sustainments: [{ id: SUS, activity_space_id: SPACE, name: '家計' }],
     sustainment_functions: [{ id: FN, activity_space_id: SPACE, sustainment_id: SUS, name: '予算', status: 'draft', updated_at: 't0',
-      definition: { intent: '予算を守る', sections: { things: ['区分'], commitments: ['予算'] } }, created_by: ME }],
+      definition: { intent: '予算を守る', sections: { things: ['区分'], commitments: ['予算'] }, types: [{ key: 'budget', kind: 'commitment', fields: [{ key: 'name', type: 'text' }] }] }, created_by: ME }],
   });
 
   it('does not overwrite another session\'s sections', async () => {
@@ -333,7 +362,7 @@ describe('the boundary stays RLS\'s', () => {
       canUpdate: (_t, r) => r.status === 'draft' || isOwnerOrMaker(r),
       checkUpdate: (_t, next) => next.status === 'draft' || isOwnerOrMaker(next),
     });
-    expect(await run(db, 'updateSustainmentFunction', { id: FN, intent: '請求を出す', sections: { things: ['請求書'], commitments: ['支払期日'] } })).toMatchObject({ ok: true });
+    expect(await run(db, 'updateSustainmentFunction', { id: FN, intent: '請求を出す', sections: { things: ['請求書'], commitments: ['支払期日'] }, types: [{ key: 'invoice', kind: 'commitment', fields: [{ key: 'number', type: 'text' }] }] })).toMatchObject({ ok: true });
     const publish = await run(db, 'setSustainmentFunctionStatus', { id: FN, status: 'published' });
     expect(publish).toEqual({ ok: false, error: tools.NOT_ALLOWED });
     expect(routes.errorForToolFailure(publish.error).status).toBe(403);
@@ -369,7 +398,7 @@ describe('the entries that offer it', () => {
       .toMatchObject({ ok: false, error: { status: 403 } });
   });
 
-  it('lets an Element run and a Strategy conversation read Sustainments, not write them', () => {
+  it('lets an Element run and a Portfolio conversation read Sustainments, not write them', () => {
     for (const entry of ['element', 'conversation']) {
       const d = (n: string) => catalog.decideCall(entry, catalog.catalogTool(n), {});
       expect(d('listSustainments')).toBe('allow');

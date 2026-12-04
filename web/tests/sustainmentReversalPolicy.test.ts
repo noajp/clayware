@@ -9,8 +9,8 @@ import { SUSTAINMENT_TRANSLATIONS } from '@/Function/i18n/sustainmentMessages';
 // supabase/migrations/…_sustainment_reversal_policy.sql): an approval's
 // `reversal` names them, says whether Clay may and whether a reason is
 // needed; the ledger refuses anyone else and keeps who it was done as.
-const ledger = await import(new URL('../../supabase/functions/_shared/sustainmentLedger.ts', import.meta.url).pathname);
-const tools = await import(new URL('../../supabase/functions/_shared/sustainmentTools.ts', import.meta.url).pathname);
+const ledger = await import(new URL('../../supabase/functions/_shared/sustainment/sustainmentLedger.ts', import.meta.url).pathname);
+const tools = await import(new URL('../../supabase/functions/_shared/sustainment/sustainmentTools.ts', import.meta.url).pathname);
 
 const LEAD = '4e5f6a7b-8c9d-4e0f-9a1b-3c4d5e6f7a8b';
 

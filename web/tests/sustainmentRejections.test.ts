@@ -7,7 +7,7 @@ import { SUSTAINMENT_TRANSLATIONS } from '@/Function/i18n/sustainmentMessages';
 // Rejecting a claim waiting in its approval is that step's judgment
 // (ELE_GAP-037, supabase/migrations/…_sustainment_rejections.sql): only the
 // step's people make it, with a reason, and the record keeps which step.
-const ledger = await import(new URL('../../supabase/functions/_shared/sustainmentLedger.ts', import.meta.url).pathname);
+const ledger = await import(new URL('../../supabase/functions/_shared/sustainment/sustainmentLedger.ts', import.meta.url).pathname);
 
 const FN = '6f1d2c3b-4a59-4e68-8d7c-1b2a3f4e5d6c';
 const CLAIM = '0b7a6c5d-4e3f-4a2b-9c1d-0e9f8a7b6c5d';

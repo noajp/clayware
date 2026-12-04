@@ -83,6 +83,9 @@ import { loadPromotionDraft, transitionPromotionDraft } from "../_shared/promoti
 import { settlePromotionRehearsal } from "../_shared/promotionTest.ts";
 import { DEFINITION_TEST_COLUMNS, settleDefinitionTest, type DefinitionTestRow } from "../_shared/definitionTests.ts";
 import { collectOutcomes } from "../_shared/outcomeCollector.ts";
+import { aggregateFailureModes } from "../_shared/failureModes.ts";
+import { runDriveEngine } from "../_shared/driveEngine.ts";
+import { runConnectionRetests } from "../_shared/connectionRetest.ts";
 import { evaluateCalibration } from "../_shared/verifierCalibration.ts";
 import { evaluateAutonomy } from "../_shared/autonomy.ts";
 import { deriveConstraintDrafts, evaluateConstraintEffects, type ConstraintCluster } from "../_shared/constraintDrafts.ts";
@@ -91,6 +94,7 @@ import { claimExpiredQuestionTickets, settleRunBlockedByQuestions, type Question
 import { reapWorkspaces } from "../_shared/workspaceLifecycle.ts";
 import { routeCodingEvents } from "../_shared/codingIteration.ts";
 import { deliverNotificationEmails } from "../_shared/notificationEmail.ts";
+import { closeMeasuredRun } from "../_shared/runMeasurement.ts";
 import { deriveScopeFromDefinition, loadDerivationIntegrations, rootChainScope, strategyIdForObject } from "../_shared/chainScope.ts";
 
 const corsHeaders = {
@@ -284,7 +288,7 @@ async function fire(env: Env, a: Automation, source: "schedule" | "webhook" | "m
     }
     const steps = parseDefinition(a.workflow ?? "").sections.procedure.trim();
     if (!def && !steps) return await fail("ワークフローの手順が書かれていません。");
-    const { data: obj } = await owner.db.from("objects").select("id, domain_id").eq("id", a.object_id).maybeSingle();
+    const { data: obj } = await owner.db.from("objects").select("id").eq("id", a.object_id).maybeSingle();
     if (!obj) return await fail("置き場所の Object が見つからないか、作った人が見られません。");
     const workerId = await aiWorkerOf(env.admin, a.activity_space_id);
     if (!workerId) return await fail("この Space に、Clayware で動く AI Worker がいません。");
@@ -327,14 +331,16 @@ async function fire(env: Env, a: Automation, source: "schedule" | "webhook" | "m
     const firedScope = rootChainScope({
       runId: firedRunId,
       derived: deriveScopeFromDefinition({
-        connectors: def ? parseDefinition(def.body ?? "").connectors : [],
+        // Without a harness the automation's own workflow is the standing
+        // permission its owner set: its connectors section counts the same.
+        connectors: parseDefinition(def ? def.body ?? "" : a.workflow ?? "").connectors,
         integrations: await loadDerivationIntegrations(env.admin, a.activity_space_id).catch(() => []),
         strategyId: null,
       }),
       strategyId: await strategyIdForObject(env.admin, obj.id),
     });
     let runRes = await env.admin.from("agent_runs")
-      .insert({ id: firedRunId, element_id: el.id, domain_id: obj.domain_id, worker_id: workerId, triggered_from: "automation", triggered_by: a.owner_id, status: "queued", mode: "execute", chain_scope: firedScope })
+      .insert({ id: firedRunId, element_id: el.id, worker_id: workerId, triggered_from: "automation", triggered_by: a.owner_id, status: "queued", mode: "execute", chain_scope: firedScope })
       .select("id").single();
     if (runRes.error || !runRes.data) {
       // A database whose chain_scope column has not landed yet (the
@@ -342,7 +348,7 @@ async function fire(env: Env, a: Automation, source: "schedule" | "webhook" | "m
       // unscoped — pre-B10 behaviour — rather than not starting.
       console.error("automations: chain scope insert failed; starting unscoped", runRes.error?.message);
       runRes = await owner.db.from("agent_runs")
-        .insert({ element_id: el.id, domain_id: obj.domain_id, worker_id: workerId, triggered_from: "automation", triggered_by: a.owner_id, status: "queued", mode: "execute" })
+        .insert({ element_id: el.id, worker_id: workerId, triggered_from: "automation", triggered_by: a.owner_id, status: "queued", mode: "execute" })
         .select("id").single();
     }
     const { data: run, error: runError } = runRes;
@@ -374,14 +380,17 @@ async function expireCopilotApproval(env: Env, actionId: string, runId: string):
   const { data: claimed } = await env.admin.from("agent_actions").update({ status: "expired" })
     .eq("id", actionId).eq("status", "pending").select("id").maybeSingle();
   if (!claimed) return false;
-  const transcript = run.transcript as { messages?: Msg[]; turns?: number; nudges?: number; pending?: PendingApproval } | null;
+  const transcript = run.transcript as { messages?: Msg[]; turns?: number; nudges?: number; pending?: PendingApproval; context?: unknown; container?: unknown } | null;
   if (transcript?.pending) {
     const state: LoopState = {
       messages: transcript.messages ?? [], turns: transcript.turns ?? 0,
       nudges: transcript.nudges ?? 0, revisions: 0,
     };
     appendDecisionResults(state, transcript.pending, expiredApprovalResults(transcript.pending.calls));
-    const clean = JSON.parse(JSON.stringify({ messages: state.messages, turns: state.turns, nudges: state.nudges }).replace(/\\u0000/g, ""));
+    // The chat's kept context and code execution container ride on, so the
+    // next message resumes in the same place.
+    const kept = { ...(transcript.context ? { context: transcript.context } : {}), ...(transcript.container ? { container: transcript.container } : {}) };
+    const clean = JSON.parse(JSON.stringify({ ...kept, messages: state.messages, turns: state.turns, nudges: state.nudges }).replace(/\\u0000/g, ""));
     await env.admin.from("agent_runs").update({ transcript: clean }).eq("id", runId);
   }
   await env.admin.from("agent_runs").update({ status: "paused", summary: "承認の期限が切れました" })
@@ -722,6 +731,66 @@ async function tick(env: Env): Promise<Record<string, number>> {
   } catch (e) {
     console.error("automations: outcome collection failed", e instanceof Error ? e.message : e);
   }
+  // Failure modes (P-29 Stage 0): aggregate the failure records the
+  // system already seals — run_events failures, sealed failure_detail,
+  // closed drafts' failure_class, credential test_failed, definition
+  // test fails — into failure_modes, appending failure_mode_opened /
+  // failure_mode_regressed to growth_events. Cursor-based and
+  // idempotent; it changes no behavior — the modes are the queue
+  // later stages (and people) work from.
+  // Continuous drive (P-36): the state-driven dispatch loop. While the
+  // ledger holds unfinished work — paused runs whose reports died, and
+  // handoff successors (P-35) waiting with no run — the drive starts
+  // the next item mechanically, one per Space per tick, and records
+  // its own state per Space (running / exhausted / stopped). It never
+  // stops silently: exhaustion and caps are ledger facts.
+  let drivePicked = 0, driveResumed = 0, driveCapped = 0, driveExhausted = 0;
+  try {
+    const driven = await runDriveEngine(env.admin, now, {
+      sessionFor: (userId: string) => sessionFor(env.admin, env.url, env.anonKey, userId),
+      startRun: (jwt: string, runId: string, extra?: Record<string, unknown>) => startRun(env, jwt, runId, extra),
+      aiWorkerOf: (spaceId: string) => aiWorkerOf(env.admin, spaceId),
+    });
+    drivePicked = driven.picked; driveResumed = driven.resumed; driveCapped = driven.capped; driveExhausted = driven.exhausted;
+  } catch (e) {
+    console.error("automations: drive engine failed", e instanceof Error ? e.message : e);
+  }
+  // Connection retest (P-05): secret-based mcp/http connections whose
+  // last_test aged past the Space's interval are re-tested through
+  // integration-test with the owner's session, so a rotten connection
+  // is found by the system before a person depends on it.
+  let retestsStarted = 0, retestsFailed = 0;
+  try {
+    const retested = await runConnectionRetests(env.admin, now, {
+      sessionFor: (userId: string) => sessionFor(env.admin, env.url, env.anonKey, userId),
+      callTest: async (jwt: string, integrationId: string) => {
+        const res = await fetch(`${env.url}/functions/v1/integration-test`, {
+          method: "POST",
+          headers: { Authorization: `Bearer ${jwt}`, apikey: env.anonKey, "content-type": "application/json" },
+          body: JSON.stringify({ integrationId }),
+        });
+        if (!res.ok) throw new Error(`integration-test ${res.status}: ${(await res.text()).slice(0, 200)}`);
+      },
+      spaceOwner: async (spaceId: string) => {
+        const { data } = await env.admin.from("activity_space_members")
+          .select("user_id").eq("activity_space_id", spaceId).eq("role", "owner").limit(1).maybeSingle();
+        return (data as { user_id?: string } | null)?.user_id ?? null;
+      },
+    });
+    retestsStarted = retested.started; retestsFailed = retested.failed;
+  } catch (e) {
+    console.error("automations: connection retest failed", e instanceof Error ? e.message : e);
+  }
+  let failureOccurrences = 0, failureModesTouched = 0, failureModesOpened = 0, failureModesRegressed = 0;
+  try {
+    const aggregated = await aggregateFailureModes(env.admin, now);
+    failureOccurrences = aggregated.occurrences;
+    failureModesTouched = aggregated.modesTouched;
+    failureModesOpened = aggregated.opened;
+    failureModesRegressed = aggregated.regressed;
+  } catch (e) {
+    console.error("automations: failure mode aggregation failed", e instanceof Error ? e.message : e);
+  }
   // Verifier calibration (B5): over the outcomes the collector keeps,
   // pair each checked verdict with its human signal per definition;
   // where the disagreement is systematic, open (or refresh) a
@@ -808,6 +877,60 @@ async function tick(env: Env): Promise<Record<string, number>> {
   } catch (e) {
     console.error("automations: coding event routing failed", e instanceof Error ? e.message : e);
   }
+  // The mechanical log's housekeeping (P-22): three sweeps over
+  // run_events and its measurement runs. Each is wrapped so a
+  // database without the migration yet (no table, no columns) skips
+  // the whole section quietly — the log's absence is the heartbeat
+  // signal's story to tell, not the tick's failure.
+  let logEventsSwept = 0, measurementRunsClosed = 0, logDegradedRuns = 0;
+  try {
+    // Retention: past a Space's own window, its events are deleted.
+    // A Space's setting is read from its row; Spaces are swept a
+    // page at a time so one tick never spends itself on the log.
+    const { data: logSpaces } = await env.admin.from("activity_spaces")
+      .select("id, log_retention_days").order("id").limit(50);
+    for (const s of (logSpaces ?? []) as { id: string; log_retention_days?: number }[]) {
+      const days = typeof s.log_retention_days === "number" ? s.log_retention_days : 90;
+      const cutoff = new Date(now.getTime() - days * 24 * 3600_000).toISOString();
+      const { count } = await env.admin.from("run_events")
+        .select("id", { count: "exact", head: true })
+        .eq("activity_space_id", s.id).lt("at", cutoff);
+      if (count) {
+        await env.admin.from("run_events").delete().eq("activity_space_id", s.id).lt("at", cutoff);
+        logEventsSwept += count;
+      }
+    }
+    // Measurement runs left open past thirty minutes close as
+    // timeouts — the close stands on the record as its evidence.
+    const measureCutoff = new Date(now.getTime() - 30 * 60_000).toISOString();
+    const { data: staleMeasures } = await env.admin.from("agent_runs")
+      .select("id, activity_space_id, element_id, started_at, cost_usd")
+      .eq("mode", "measure").eq("status", "running").lt("started_at", measureCutoff).limit(20);
+    for (const r of (staleMeasures ?? []) as { id: string; activity_space_id: string | null; element_id: string | null; started_at: string | null; cost_usd: number | null }[]) {
+      await closeMeasuredRun(env.admin, r, "timeout");
+      measurementRunsClosed += 1;
+    }
+    // The writer's health, cross-checked mechanically: runs that
+    // finished in the last hour but left no events at all. A nonzero
+    // count is the log_write_degraded condition — surfaced here in
+    // the tick's own return and in the console, and raised to the
+    // Space by the heartbeat signal of the same name.
+    const hourAgo = new Date(now.getTime() - 3600_000).toISOString();
+    const { data: finishedRuns } = await env.admin.from("agent_runs")
+      .select("id").not("finished_at", "is", null).gte("finished_at", hourAgo)
+      .in("status", ["completed", "failed", "awaiting_review"]).limit(100);
+    for (const r of (finishedRuns ?? []) as { id: string }[]) {
+      const { count } = await env.admin.from("run_events")
+        .select("id", { count: "exact", head: true }).eq("run_id", r.id);
+      if (!count) logDegradedRuns += 1;
+    }
+    if (logDegradedRuns) {
+      console.error(`automations: log_write_degraded — ${logDegradedRuns} finished run(s) with no events in the last hour`);
+    }
+  } catch (e) {
+    console.error("automations: run-event housekeeping failed", e instanceof Error ? e.message : e);
+  }
+
   // Heartbeats whose wake is due. The tick's arrival is stamped on
   // every enabled Space first: the pg_cron registration is per
   // environment, and this stamp is how the settings screen can say
@@ -860,7 +983,7 @@ async function tick(env: Env): Promise<Record<string, number>> {
   } catch (e) {
     console.error("automations: intake triggers failed", e instanceof Error ? e.message : e);
   }
-  return { emailsSent, emailsFailed, emailsSkipped, fired, scheduled, resumed, expired, draftsExpired, episodesExpired, promotionsSettled, promotionsExpired, definitionTestsSettled, outcomesInserted, outcomesSignalled, outcomeRollups, calibrationRows, calibrationOpened, calibrationRefreshed, constraintsDrafted, constraintEffectsEvaluated, autonomyRecords, autonomyPromoted, autonomyDemoted, credentialRequestsExpired, credentialStashesExpired, questionTicketsExpired, questionRunsBlocked, workspacesExpired, workspacesRunEnded, devEventsScanned, devEventsSynced, devCiRecorded, amendRunsStarted, devEventsNoted, amendExhausted, heartbeats, heartbeatsDeferred, heartbeatsDisabled, intakeLooks, intakeMails, intakeFetched, intakeFailed };
+  return { emailsSent, emailsFailed, emailsSkipped, fired, scheduled, resumed, expired, draftsExpired, episodesExpired, promotionsSettled, promotionsExpired, definitionTestsSettled, outcomesInserted, outcomesSignalled, outcomeRollups, drivePicked, driveResumed, driveCapped, driveExhausted, retestsStarted, retestsFailed, failureOccurrences, failureModesTouched, failureModesOpened, failureModesRegressed, calibrationRows, calibrationOpened, calibrationRefreshed, constraintsDrafted, constraintEffectsEvaluated, autonomyRecords, autonomyPromoted, autonomyDemoted, credentialRequestsExpired, credentialStashesExpired, questionTicketsExpired, questionRunsBlocked, workspacesExpired, workspacesRunEnded, devEventsScanned, devEventsSynced, devCiRecorded, amendRunsStarted, devEventsNoted, amendExhausted, logEventsSwept, measurementRunsClosed, logDegradedRuns, heartbeats, heartbeatsDeferred, heartbeatsDisabled, intakeLooks, intakeMails, intakeFetched, intakeFailed };
 }
 
 /** What the intake triggers run with: this function's clients, acting as each trigger's owner. */
