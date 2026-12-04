@@ -161,6 +161,31 @@ async function listRuns(db: SupabaseClient, args: Record<string, unknown>): Prom
 
 const EVENT_CAP = 500;
 
+/** Pure. Cache hit totals computed from a run's `usage` events (EVO-02). */
+export function usageTotalsFromEvents(events: Record<string, unknown>[]): {
+  cache_read: number;
+  cache_write: number;
+  cache_read_share: number | null;
+} {
+  let input = 0;
+  let cacheRead = 0;
+  let cacheWrite = 0;
+  for (const e of events) {
+    if (e.kind !== "usage") continue;
+    const payload = e.payload as { usage_delta?: Record<string, unknown> } | null | undefined;
+    const d = payload?.usage_delta;
+    if (!d || typeof d !== "object") continue;
+    if (typeof d.input === "number" && d.input > 0) input += d.input;
+    if (typeof d.cache_read === "number" && d.cache_read > 0) cacheRead += d.cache_read;
+    if (typeof d.cache_write === "number" && d.cache_write > 0) cacheWrite += d.cache_write;
+  }
+  return {
+    cache_read: cacheRead,
+    cache_write: cacheWrite,
+    cache_read_share: input > 0 ? Math.round((cacheRead / input) * 10_000) / 10_000 : null,
+  };
+}
+
 async function getRunEvidence(db: SupabaseClient, args: Record<string, unknown>, actor: BoardActor): Promise<ToolResult> {
   const runId = typeof args.run_id === "string" ? args.run_id : "";
   if (!runId) return { ok: false, error: "run_id が必要です" };
@@ -182,6 +207,7 @@ async function getRunEvidence(db: SupabaseClient, args: Record<string, unknown>,
   const kept = truncated ? eventRows.slice(0, EVENT_CAP) : eventRows;
   const toolCalls = kept.filter((e) => e.kind === "tool_call").length;
   const failures = kept.filter((e) => e.kind === "failure").length;
+  const cacheTotals = usageTotalsFromEvents(kept);
   return {
     ok: true,
     data: {
@@ -191,7 +217,7 @@ async function getRunEvidence(db: SupabaseClient, args: Record<string, unknown>,
       events: kept,
       ...(truncated ? { events_truncated: true } : {}),
       actions: (actions ?? []) as Record<string, unknown>[],
-      totals: { tool_calls: toolCalls, failures, cost_usd: run.cost_usd },
+      totals: { tool_calls: toolCalls, failures, cost_usd: run.cost_usd, ...cacheTotals },
     },
   };
 }

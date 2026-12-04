@@ -3,7 +3,7 @@
 
 import { type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
 import Anthropic from "npm:@anthropic-ai/sdk@0.110.0";
-import { costAt, type ModelUsage, usageDelta } from "../../../_shared/aiPricing.ts";
+import { makeUsageRecorder, responseUsageMeta } from "../usage.ts";
 import { toolParamsFor, type RunToolDef } from "../../../_shared/toolLoading.ts";
 import { catalogTool } from "../../../_shared/catalog.ts";
 import { makeRunEventSink, recordRunEvent } from "../../../_shared/runEvents.ts";
@@ -523,19 +523,7 @@ export async function heartbeat(a: ExecArgs): Promise<void> {
   await admin.from("agent_runs").update({ model }).eq("id", run.id);
 
   const { budget, spentBefore } = await loadRunBudget(admin, run, user.id);
-  let usage = { input: run.input_tokens, output: run.output_tokens, cost: Number(run.cost_usd || 0) };
-  const recordUsage = async (u: ModelUsage) => {
-    usage = {
-      input: usage.input + (u.input_tokens ?? 0) + (u.cache_creation_input_tokens ?? 0) + (u.cache_read_input_tokens ?? 0),
-      output: usage.output + (u.output_tokens ?? 0),
-      cost: Math.round((usage.cost + costAt(config.price, u)) * 1_000_000) / 1_000_000,
-    };
-    await admin.from("agent_runs").update({ input_tokens: usage.input, output_tokens: usage.output, cost_usd: usage.cost }).eq("id", run.id);
-    // The usage lands on the mechanical log as it lands on the
-    // run (P-22): the delta this response carried, priced the
-    // same way the run's own total just was.
-    void recordRunEvent(admin, { runId: run.id, spaceId: run.activity_space_id, kind: "usage", payload: { usage_delta: usageDelta(u, config.price) } });
-  };
+  const { usage, recordUsage } = makeUsageRecorder({ admin, run, defaultModel: model, defaultPrice: config.price });
 
   const bySignalId = new Map(snap.candidates.map((c) => [c.signalId, c]));
   let notified: string[] = [];
@@ -602,12 +590,18 @@ export async function heartbeat(a: ExecArgs): Promise<void> {
       const blocks = (res.content ?? []) as { type: string; text?: string }[];
       const words = blocks.filter((b) => b.type === "text" && b.text?.trim()).map((b) => b.text!.trim()).join("\n\n");
       if (words && blocks.some((b) => b.type === "tool_use")) await addStep(admin, run.id, "thought", words.split("\n")[0].slice(0, 200), words);
-      return { content: res.content, stop_reason: res.stop_reason, usage: res.usage };
+      return { content: res.content, stop_reason: res.stop_reason, usage: res.usage, meta: responseUsageMeta(res, { model }) };
     },
     kindOf: () => "internal",
     needsApproval: () => false,
     execute: (call) => executeCall(call),
     onUsage: recordUsage,
+    onSliceAbort: ({ sliceAborts, gaveUp }) => {
+      void recordRunEvent(admin, {
+        runId: run.id, spaceId: run.activity_space_id, kind: "failure",
+        errorClass: "timeout", payload: { phase: "slice_abort", attempt: sliceAborts, gave_up: gaveUp },
+      });
+    },
     afterTurn: () => saveTranscript(state, notified),
     budgetExceeded: () => spentBefore + usage.cost >= budget
       || usage.cost >= MAX_HEARTBEAT_WAKE_COST_USD

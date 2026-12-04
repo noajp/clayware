@@ -30,6 +30,10 @@ const KNOWN: { line: string; stop: RunStop }[] = [
     line: 'AI の利用が一時的に上限に達したため、止まっています',
     stop: { title: 'The AI reached its usage limit for now', body: 'Wait a little, then try again.' },
   },
+  {
+    line: '応答に時間がかかりすぎたため、一時停止しています',
+    stop: { title: 'The response took too long', body: 'Resume from where it paused, or split the request into smaller parts.' },
+  },
 ];
 
 const UNKNOWN_LINE = 'エラーで一時停止しました';

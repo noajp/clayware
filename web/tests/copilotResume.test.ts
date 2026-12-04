@@ -18,9 +18,13 @@ describe("copilot turn assembly (Clay's chat driver)", () => {
       supabaseUrl: null, actor: { agent: 'Clayware Copilot', userId: 'u1' },
     });
     expect(turn.toolset).toBeNull();
+    // Static prefix is frozen in system[0] alone; per-turn context lives in contextBlock
+    // (sent as a mid-conversation role:'system' message, chat-prefix-freeze / CUX-00).
+    expect(turn.system).toHaveLength(1);
     expect(turn.system[0].text).toContain('Clayware');
-    expect(turn.system[1].text).toContain('現在のビュー: ボード');
-    expect(turn.system[1].text).toContain('ユーザーの業務日付: 2026-11-08');
+    expect(turn.system[0].text).not.toContain('現在のビュー: ボード');
+    expect(turn.contextBlock).toContain('現在のビュー: ボード');
+    expect(turn.contextBlock).toContain('ユーザーの業務日付: 2026-11-08');
     expect(turn.toolParams.length).toBeGreaterThan(0);
     // Without an integration toolset nothing needs approval and every
     // tool is the board's own kind.

@@ -179,6 +179,9 @@ import { isFailureClass, type FailureClass } from "../_shared/definition.ts";
 import { applyDecision, makeRememberApproval, restorePendingApproval, type SavedPending } from "./decision.ts";
 import { stripPendingImages, stripToolResultImages, toolResultText, type ToolImage } from "../_shared/toolResultImages.ts";
 import { buildCopilotTurn, foldCopilotContext, type CopilotContextLike, type CopilotTurn, type GeneratedFileSource } from "../_shared/copilotTurn.ts";
+import type { ChatAnnounced } from "../_shared/chatContext.ts";
+import type { ChatCallState } from "../_shared/chatRequest.ts";
+import { makeUsageRecorder, responseUsageMeta } from "./clay/usage.ts";
 import { COPILOT_AGENT_NAME, persistCopilotApproval, updateCopilotSessionMessages } from "../_shared/copilotAnchor.ts";
 import {
   parseClayTone, REVISION_MARK, replyRevisionMessage, replyShapeGaps, revisedSinceLastMessage, spokenText,
@@ -279,14 +282,28 @@ export type SavedQuestion = PendingApproval & { tickets: { callId: string; ticke
 
 export type Transcript = {
   messages: Msg[]; turns: number; nudges: number;
+  /** Byte-stable JSON serialization of `messages` so PostgreSQL jsonb key
+   *  reordering never alters wire bytes across slices (chat-wire-stable). */
+  messagesJson?: string;
   /** Times the verifier sent a finish back. */
   revisions?: number;
   /** Model calls in a row the slice deadline cut off (LoopState.sliceAborts). */
   sliceAborts?: number;
   /** Turns the run may take in all; grows when its starter resumes it. */
   turnBudget?: number;
+  /** The static system prompt frozen at the first slice (chat-prefix-freeze). */
+  system?: string;
+  /** SHA-256 fingerprint of the frozen system + tools prefix. */
+  frozenAt?: string;
+  /** Toolset schema version frozen at conversation start (CUX-00). */
+  toolsetVersion?: number;
+  /** What per-turn dynamic context has already been announced via role:'system'. */
+  announced?: ChatAnnounced;
+  /** Per-conversation call state: required betas, 400-disabled features, lastMessageId. */
+  call?: ChatCallState;
   /** The tool definitions frozen at the first slice, so later slices send the same prefix. */
-  tools?: RunToolDef[];
+  // deno-lint-ignore no-explicit-any
+  tools?: (RunToolDef | any)[];
   pending?: SavedPending;
   /** A question rest (B12): the ask_question calls awaiting a person's
    *  answer, rested in awaiting_input until the last of them lands. */
@@ -299,6 +316,10 @@ export type Transcript = {
   /** A chat run's cost when its person's current message began, carried
    *  until the next message: the cap judges the message (chatBudget.ts). */
   messageStartCost?: number;
+  /** A chat run's turn count when its person's current message began (chat-slice-deadline). */
+  messageStartTurns?: number;
+  /** Continuations consumed by the current chat message (reset on each new user message). */
+  messageContinuations?: number;
   /** A heartbeat run's digest memory: what its wake told, so the next
    *  wake does not tell it again (dedup reads the last completed
    *  wake's, in _shared/heartbeatSnapshot.ts). */
@@ -728,7 +749,7 @@ async function converse(a: ExecArgs, said: string): Promise<void> {
 
   // ── Budget (as for an Element's run; budget.ts holds the one formula) ──
   const { budget, spentBefore } = await loadRunBudget(admin, run, user.id);
-  let usage = { input: run.input_tokens, output: run.output_tokens, cost: Number(run.cost_usd || 0) };
+  const { usage, recordUsage } = makeUsageRecorder({ admin, run, defaultModel: model, defaultPrice: config.price });
 
   // ── State: the conversation so far, and the person's new message ────────
   const tools: RunToolDef[] = run.transcript?.tools?.length ? run.transcript.tools : conversationTools();
@@ -873,19 +894,6 @@ async function converse(a: ExecArgs, said: string): Promise<void> {
     return r.ok ? { content: JSON.stringify(r.data).slice(0, 20_000), ...(r.images?.length ? { images: r.images } : {}) } : { content: r.error, is_error: true };
   };
 
-  const recordUsage = async (u: ModelUsage) => {
-    usage = {
-      input: usage.input + (u.input_tokens ?? 0) + (u.cache_creation_input_tokens ?? 0) + (u.cache_read_input_tokens ?? 0),
-      output: usage.output + (u.output_tokens ?? 0),
-      cost: Math.round((usage.cost + costAt(config.price, u)) * 1_000_000) / 1_000_000,
-    };
-    await admin.from("agent_runs").update({ input_tokens: usage.input, output_tokens: usage.output, cost_usd: usage.cost }).eq("id", run.id);
-    // The usage lands on the mechanical log as it lands on the
-    // run (P-22): the delta this response carried, priced the
-    // same way the run's own total just was.
-    void recordRunEvent(admin, { runId: run.id, spaceId: run.activity_space_id, kind: "usage", payload: { usage_delta: usageDelta(u, config.price) } });
-  };
-
   const cache = { cache_control: { type: "ephemeral" as const } };
   const index = catalogIndex(tools);
   const system = [{ type: "text" as const, text: [conversationSystemPrompt(agentName), index].filter(Boolean).join("\n\n"), ...cache }];
@@ -918,12 +926,18 @@ async function converse(a: ExecArgs, said: string): Promise<void> {
       const words = blocks.filter((b) => b.type === "text" && b.text?.trim()).map((b) => b.text!.trim()).join("\n\n");
       if (words && blocks.some((b) => b.type === "tool_use")) await addStep(admin, run.id, "reply", words.split("\n")[0].slice(0, 200), words);
       for (const line of webSteps(res.content ?? [])) await addStep(admin, run.id, "action", line);
-      return { content: res.content, stop_reason: res.stop_reason, usage: res.usage };
+      return { content: res.content, stop_reason: res.stop_reason, usage: res.usage, meta: responseUsageMeta(res, { model }) };
     },
     kindOf: conversationKindOf,
     needsApproval: () => false,
     execute: (call) => executeCall(call),
     onUsage: recordUsage,
+    onSliceAbort: ({ sliceAborts, gaveUp }) => {
+      void recordRunEvent(admin, {
+        runId: run.id, spaceId: run.activity_space_id, kind: "failure",
+        errorClass: "timeout", payload: { phase: "slice_abort", attempt: sliceAborts, gave_up: gaveUp },
+      });
+    },
     afterTurn: () => saveTranscript(),
     // The conversation calls Anthropic, which takes pictures.
     acceptsImages: true,
@@ -932,7 +946,7 @@ async function converse(a: ExecArgs, said: string): Promise<void> {
       const { data } = await admin.from("agent_runs").select("status").eq("id", run.id).maybeSingle();
       return data?.status === "cancelled";
     },
-  }, { maxTurnsThisCall: MAX_TURNS_PER_SLICE, maxTotalTurns: turnBudget, deadline });
+  }, { maxTurnsThisCall: MAX_TURNS_PER_SLICE, maxTotalTurns: turnBudget, deadline, minCallMs: CHAT_CALL_RESERVE_MS });
 
   await saveTranscript();
   const wait = async (summary: string, error: string | null = null, status = "awaiting_input") => {

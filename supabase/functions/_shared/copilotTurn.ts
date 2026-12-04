@@ -152,6 +152,15 @@ export interface CopilotTurnEvents {
 
 export interface CopilotTurn {
   system: { type: "text"; text: string; cache_control?: { type: "ephemeral" } }[];
+  /** Static, Space-independent system text (COPILOT_SYSTEM_PROMPT + catalog index)
+   *  frozen at the first slice of a conversation (chat-prefix-freeze). */
+  staticSystem: string;
+  /** Per-turn dynamic context block (view, date, tone, memories), sent via a
+   *  mid-conversation role:'system' message rather than system[1]. */
+  contextBlock: string;
+  /** Current Space's integration prompt section and index lines, for delta announcements. */
+  connectorsSection: string;
+  connectorsIndex: string;
   /** Tool parameters for the model call (the tool search first). */
   // deno-lint-ignore no-explicit-any
   toolParams: any[];
@@ -256,6 +265,9 @@ export async function buildCopilotTurn(args: {
   /** How this turn starts Element runs for the person (startElementRuns);
    *  without it the tool is not offered. The chat driver's alone. */
   delegation?: DelegationDeps;
+  /** Frozen tool names that are no longer live in this slice; execute refuses
+   *  them immediately ("今は使えません") before approval or catalog dispatch. */
+  unavailableTools?: ReadonlySet<string>;
 }): Promise<CopilotTurn> {
   const { userDb, admin, context: ctx, actor, events } = args;
   const approvalMode: ApprovalMode = args.approvalMode ?? "auto";
@@ -290,14 +302,14 @@ export async function buildCopilotTurn(args: {
   const web = webTools(args.model ?? DEFAULT_AGENT_MODEL);
   const withCode = web.some((t) => t.type === "web_search_20260209");
   const toolParams = [...web, ...(withCode ? [CODE_EXECUTION_TOOL] : []), TOOL_SEARCH, ...toolParamsFor(tools, cache, false)];
-  const index = [catalogIndex(catalogTools), toolset ? integrationIndexLines(toolset) : ""].filter(Boolean).join("\n");
+  const staticSystem = [COPILOT_SYSTEM_PROMPT, catalogIndex(catalogTools)].filter(Boolean).join("\n\n");
+  const connectorsSection = toolset ? integrationPromptSection(toolset) : "";
+  const connectorsIndex = toolset ? integrationIndexLines(toolset) : "";
+  const contextBlock = `# 現在の文脈\n${copilotContextHint(ctx)}\n（明示されない限りこのスコープを優先してください）\n\n${claySpeakingStyle(args.tone ?? DEFAULT_CLAY_TONE)}${args.memories ? `\n\n${args.memories}` : ""}`;
+  // system[0] carries ONLY the static, Space-independent prompt + catalog index
+  // so every Space and turn shares one prefix (chat-prefix-freeze / CUX-00).
   const system: CopilotTurn["system"] = [
-    {
-      type: "text" as const,
-      text: [COPILOT_SYSTEM_PROMPT, toolset ? integrationPromptSection(toolset) : "", index].filter(Boolean).join("\n\n"),
-      ...cache,
-    },
-    { type: "text" as const, text: `# 現在の文脈\n${copilotContextHint(ctx)}\n（明示されない限りこのスコープを優先してください）\n\n${claySpeakingStyle(args.tone ?? DEFAULT_CLAY_TONE)}${args.memories ? `\n\n${args.memories}` : ""}` },
+    { type: "text" as const, text: staticSystem, ...cache },
   ];
 
   // The turn's verdicts, computed once per call and shared by the gate,
@@ -333,8 +345,14 @@ export async function buildCopilotTurn(args: {
     return isCatalogTool(name) ? "full" : "missing";
   });
 
+  const unavailable = args.unavailableTools;
+
   return {
     system,
+    staticSystem,
+    contextBlock,
+    connectorsSection,
+    connectorsIndex,
     toolParams,
     toolset,
     argumentsProblem,
@@ -346,11 +364,17 @@ export async function buildCopilotTurn(args: {
       return it ? grantFactFor(autonomyGrants, it.integration.id, it.command?.name) : null;
     },
     // An integration tool is an external write for the loop: the approval
-    // policy then decides per call, exactly as in a run. Clayware's own tools
-    // stay "board" — the panel's catalog policy decides them, as before.
-    kindOf: (name) => (toolset?.tools.has(name) ? "write" : "board"),
-    needsApproval: (call) => verdictOf(call)?.final === "ask",
+    // policy then decides per call, exactly as in a run. A frozen tool that
+    // is no longer live stays "board" so execute() refuses it immediately
+    // without entering the approval gate (chat-prefix-freeze).
+    kindOf: (name) => (unavailable?.has(name) ? "board" : toolset?.tools.has(name) ? "write" : "board"),
+    needsApproval: (call) => (unavailable?.has(call.name) ? false : verdictOf(call)?.final === "ask"),
     execute: async (call): Promise<{ content: string; is_error?: boolean; verify?: VerifyCheck; images?: ToolImage[] }> => {
+      if (unavailable?.has(call.name)) {
+        const error = `道具「${call.name}」は今は使えません。`;
+        events?.onToolResult?.({ name: call.name, ok: false, error });
+        return { content: JSON.stringify({ error }), is_error: true };
+      }
       const it = toolset?.tools.get(call.name);
       if (it) {
         // A deny verdict is refused here, by the policy itself, before

@@ -6,12 +6,18 @@
 // unchanged, and every tool_use gets exactly one tool_result in the single
 // user message that follows it.
 
-import type { ModelUsage } from "./aiPricing.ts";
+import type { ModelUsage, UsageMeta } from "./aiPricing.ts";
+import { HARNESS_CONTINUE_MARK } from "./clayVoice.ts";
 import type { CompensationSummary, FinishClaim } from "./finishClaims.ts";
 import { toolResultContent, type ToolImage, type ToolResultBlock } from "./toolResultImages.ts";
 
 export type Block = { type: string; id?: string; name?: string; input?: unknown; text?: string; [k: string]: unknown };
-export type Msg = { role: "user" | "assistant"; content: string | Block[] };
+export type Msg = {
+  role: "user" | "assistant" | "system";
+  content: string | Block[];
+  clear_at?: string;
+  output_config?: Record<string, unknown>;
+};
 
 export interface ToolCall { id: string; name: string; input: Record<string, unknown> }
 /** A tool_result's content is text, or text then pictures (toolResultImages.ts). */
@@ -63,6 +69,8 @@ export interface ModelTurn {
   content: Block[];
   stop_reason: string | null;
   usage: ModelUsage;
+  /** Optional response metadata (model, id, stop_details, diagnostics) for run_events. */
+  meta?: UsageMeta;
 }
 
 export interface ExecResult {
@@ -136,8 +144,10 @@ export interface LoopDeps {
    */
   giveUp?(): { failureClass: string; detail: string } | null;
   execute(call: ToolCall): Promise<ExecResult>;
-  /** Called with every response's usage; record cost here. */
-  onUsage(usage: ModelUsage): Promise<void>;
+  /** Called with every response's usage and optional metadata; record cost here. */
+  onUsage(usage: ModelUsage, meta?: UsageMeta): Promise<void>;
+  /** Called when the slice deadline cuts off a model call (EVO-01). */
+  onSliceAbort?(info: { sliceAborts: number; gaveUp: boolean }): Promise<void> | void;
   budgetExceeded(): boolean;
   cancelled(): Promise<boolean>;
   /** After every completed turn (its tool results appended): persist progress. */
@@ -217,6 +227,8 @@ export interface LoopLimits {
    *  starting a call the deadline would cut off (whose output would be
    *  paid for and thrown away). Absent: calls start until the deadline. */
   minCallMs?: number;
+  /** Optional clock override for deterministic tests; defaults to Date.now. */
+  now?: () => number;
 }
 
 export interface LoopState {
@@ -281,7 +293,7 @@ export type LoopOutcome =
   | { kind: "budget" }
   | { kind: "cancelled" }
   | { kind: "giveup"; failureClass: string; detail: string }
-  | { kind: "refusal"; detail: string };
+  | { kind: "refusal"; detail: string; category?: string | null };
 
 export function toolCalls(content: Block[]): ToolCall[] {
   return content
@@ -307,6 +319,7 @@ export function orderResults(calls: ToolCall[], results: ToolResult[]): ToolResu
 }
 
 export async function runLoop(state: LoopState, deps: LoopDeps, limits: LoopLimits): Promise<LoopOutcome> {
+  const clock = limits.now ?? Date.now;
   let turnsThisCall = 0;
   let replyChecked = false;
   while (true) {
@@ -318,10 +331,10 @@ export async function runLoop(state: LoopState, deps: LoopDeps, limits: LoopLimi
     if (giveUp) return { kind: "giveup", failureClass: giveUp.failureClass, detail: giveUp.detail };
     if (deps.budgetExceeded()) return { kind: "budget" };
     if (state.turns >= limits.maxTotalTurns) return { kind: "limit" };
-    if (turnsThisCall >= limits.maxTurnsThisCall || Date.now() >= limits.deadline) return { kind: "yield" };
+    if (turnsThisCall >= limits.maxTurnsThisCall || clock() >= limits.deadline) return { kind: "yield" };
     // The first turn of a slice always runs, so a slice can never hand
     // on without progress; later turns need room for a whole call.
-    if (turnsThisCall > 0 && limits.minCallMs && Date.now() >= limits.deadline - limits.minCallMs) return { kind: "yield" };
+    if (turnsThisCall > 0 && limits.minCallMs && clock() >= limits.deadline - limits.minCallMs) return { kind: "yield" };
 
     let turn: ModelTurn;
     try {
@@ -331,20 +344,29 @@ export async function runLoop(state: LoopState, deps: LoopDeps, limits: LoopLimi
       // nothing of it was appended, so the transcript is as it was and
       // the continuation makes the same call afresh. Twice in a row
       // means no slice can hold it, and the error goes to the driver.
-      if (isSliceAbort(e, limits.deadline, Date.now()) && (state.sliceAborts ?? 0) < MAX_SLICE_ABORTS) {
-        state.sliceAborts = (state.sliceAborts ?? 0) + 1;
-        return { kind: "yield" };
+      if (isSliceAbort(e, limits.deadline, clock())) {
+        const nextAborts = (state.sliceAborts ?? 0) + 1;
+        const gaveUp = (state.sliceAborts ?? 0) >= MAX_SLICE_ABORTS;
+        await deps.onSliceAbort?.({ sliceAborts: nextAborts, gaveUp });
+        if (!gaveUp) {
+          state.sliceAborts = nextAborts;
+          return { kind: "yield" };
+        }
       }
       throw e;
     }
     state.sliceAborts = 0;
     state.turns++;
     turnsThisCall++;
-    await deps.onUsage(turn.usage);
+    await deps.onUsage(turn.usage, turn.meta);
     state.messages.push({ role: "assistant", content: turn.content });
 
     if (turn.stop_reason === "refusal") {
-      return { kind: "refusal", detail: textOf(turn.content) || "The model declined this request." };
+      return {
+        kind: "refusal",
+        detail: textOf(turn.content) || "The model declined this request.",
+        ...(turn.meta?.stopDetailsCategory ? { category: turn.meta.stopDetailsCategory } : {}),
+      };
     }
 
     const calls = toolCalls(turn.content);
@@ -356,7 +378,7 @@ export async function runLoop(state: LoopState, deps: LoopDeps, limits: LoopLimi
     }
     if (calls.length === 0) {
       if (turn.stop_reason === "max_tokens") {
-        state.messages.push({ role: "user", content: "出力が上限で途中まで切れました。続きを、小さく分けて進めてください。" });
+        state.messages.push({ role: "user", content: `${HARNESS_CONTINUE_MARK}出力が上限で途中まで切れました。続きを、小さく分けて進めてください。` });
         continue;
       }
       // A plain answer with no tool call is the end of the run: there is no
@@ -366,7 +388,7 @@ export async function runLoop(state: LoopState, deps: LoopDeps, limits: LoopLimi
       // run in this call (budget, turn limits, the slice's deadline),
       // the reply stands as it is.
       const roomForRevision = !deps.budgetExceeded() && state.turns < limits.maxTotalTurns
-        && turnsThisCall < limits.maxTurnsThisCall && Date.now() < limits.deadline;
+        && turnsThisCall < limits.maxTurnsThisCall && clock() < limits.deadline;
       if (text && deps.replyCheck && !replyChecked && roomForRevision) {
         replyChecked = true;
         const correction = await deps.replyCheck(text);

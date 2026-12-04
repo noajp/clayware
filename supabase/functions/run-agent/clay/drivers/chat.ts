@@ -5,7 +5,15 @@ import { type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
 import Anthropic from "npm:@anthropic-ai/sdk@0.110.0";
 import { errorMessage } from "../../../_shared/boardTools.ts";
 import { runStrategyTool } from "../../../_shared/strategyTools.ts";
-import { DEFAULT_AGENT_MODEL, costOf, type ModelUsage, usageDelta, AGENT_MODELS } from "../../../_shared/aiPricing.ts";
+import { DEFAULT_AGENT_MODEL, isAgentModel, AGENT_MODELS } from "../../../_shared/aiPricing.ts";
+import {
+  appendTurnSystemMessage, buildTurnContextDelta, CHAT_TOOLSET_VERSION, deserializeMessagesWire,
+  mergeFrozenTools, serializeMessagesWire, shouldRetireFrozenRun, stripNulText, type ChatAnnounced,
+} from "../../../_shared/chatContext.ts";
+import {
+  buildChatRequest, chatRefusalNote, classifyChatError, extractStreamDiagnostics, type ChatCallState,
+} from "../../../_shared/chatRequest.ts";
+import { makeUsageRecorder, responseUsageMeta } from "../usage.ts";
 import { conversationFileIds, streamContainerId } from "../../../_shared/webTools.ts";
 import { approvalSummary, webSteps } from "../../agentTools.ts";
 import { approvalDisplayForCall, type ApprovalDisplay } from "../../../_shared/integrationTools.ts";
@@ -46,7 +54,7 @@ import { captureMemories, captureScopeOf, landingWorthDistilling, loadStepTitles
 import { loadMemoryContext } from "../../../_shared/memoryDb.ts";
 import { requestContent } from "../../../_shared/attachments.ts";
 import {
-  CHAT_CALL_RESERVE_MS, MAX_RUN_COST_USD, MAX_TURNS_PER_SLICE, SLICE_MS, addStep, deleteStep, execute, json, loadActiveConstraints,
+  CHAT_CALL_RESERVE_MS, MAX_CONTINUATIONS, MAX_RUN_COST_USD, MAX_TURNS_PER_SLICE, SLICE_MS, addStep, deleteStep, execute, json, loadActiveConstraints,
   loadSpaceApprovalMode, noteMemoryUse, sha256, startPromotionRunFromTool, stepBase, stepNext, updateStep, usedIdsOf,
 } from "../../index.ts";
 import type { ExecArgs, Run, Transcript } from "../../index.ts";
@@ -123,8 +131,12 @@ export async function chat(a: ExecArgs, said: string): Promise<void> {
   const deadline = Date.now() + SLICE_MS;
   const isMessage = a.body.message !== undefined;
 
+  // If an idle run was frozen on an older toolsetVersion and a fresh message
+  // arrives with no pending approval, reset its frozen prefix and re-seed from
+  // the kept session messages so new core tools take effect cleanly (CUX-00).
+  const retiredPrefix = isMessage && !run.transcript?.pending && shouldRetireFrozenRun(run.transcript?.toolsetVersion);
   const state: LoopState = {
-    messages: run.transcript?.messages ?? [],
+    messages: retiredPrefix ? [] : deserializeMessagesWire(run.transcript),
     turns: run.transcript?.turns ?? 0,
     nudges: run.transcript?.nudges ?? 0,
     revisions: 0,
@@ -134,6 +146,17 @@ export async function chat(a: ExecArgs, said: string): Promise<void> {
   let pending = run.transcript?.pending as SavedPending | undefined;
   const hadWork = !!pending;
   const startCost = chatStartCost(a.body, run);
+  const runModel = isAgentModel(run.model) ? run.model : DEFAULT_AGENT_MODEL;
+  const messageStartTurns = isMessage ? state.turns : (run.transcript?.messageStartTurns ?? state.turns);
+  let messageContinuations = isMessage ? 0 : (run.transcript?.messageContinuations ?? 0);
+  let announced: ChatAnnounced = retiredPrefix ? {} : (run.transcript?.announced ?? {});
+  const callState: ChatCallState = retiredPrefix
+    ? { requiredBetas: [], disabled: [] }
+    : {
+      ...(run.transcript?.call ?? {}),
+      requiredBetas: [...(run.transcript?.call?.requiredBetas ?? [])],
+      disabled: [...(run.transcript?.call?.disabled ?? [])],
+    };
 
   // The context this turn runs under: the newest the client sent with
   // its message, else the one the transcript kept, else the run's Space.
@@ -170,10 +193,9 @@ export async function chat(a: ExecArgs, said: string): Promise<void> {
   const stepLater = (type: string, title: string, detail?: string | null) => {
     stepChain = stepChain.then(() => bound(type, title, detail));
   };
-  // Memory (PR3): what past work taught, relevant to where the person
-  // is and what they just said. The turn's context block carries it
-  // (never the cached prompt); the bodies count as uses of the run.
-  const mem = await loadMemoryContext(userDb, {
+  // Memory (PR3): loaded ONLY at a fresh user message entry (chat-prefix-freeze),
+  // never re-queried on approval decisions or continuations where `said` is empty.
+  const mem = !isMessage ? null : await loadMemoryContext(userDb, {
     query: said,
     spaceId: context.spaceId ?? run.activity_space_id, elementId: context.elementId ?? null,
   }, admin).catch(() => null);
@@ -182,8 +204,14 @@ export async function chat(a: ExecArgs, said: string): Promise<void> {
   // them (an unread row is the default tone).
   const { data: prefs } = await userDb.from("user_preferences").select("clay_tone").eq("user_id", user.id).maybeSingle()
     .then((r) => r, () => ({ data: null }));
+  const turnTone = effectiveTone(parseClayTone((prefs as { clay_tone?: unknown } | null)?.clay_tone), said);
+  // Pre-compute frozen tool unavailability before assembling the turn executor,
+  // then refine once live toolParams are assembled.
+  const unavailableTools = new Set<string>();
   const turn: CopilotTurn = await buildCopilotTurn({
     userDb, admin, context, supabaseUrl: a.supabaseUrl, approvalMode: turnMode, runId: run.id,
+    model: runModel,
+    unavailableTools,
     // Files the code execution sandbox made, fetched by id with the
     // engine's key — Clay keeps them as Clayware files (saveGeneratedFile).
     // Only a file this conversation's own sandbox made: its id is in the
@@ -203,7 +231,7 @@ export async function chat(a: ExecArgs, said: string): Promise<void> {
         return !!res && res.ok;
       },
     },
-    tone: effectiveTone(parseClayTone((prefs as { clay_tone?: unknown } | null)?.clay_tone), said),
+    tone: turnTone,
     ...(mem ? { memories: mem.text } : {}),
     actor: { agent: COPILOT_AGENT_NAME, userId: user.id },
     events: {
@@ -253,12 +281,30 @@ export async function chat(a: ExecArgs, said: string): Promise<void> {
       },
     },
   });
+  // Freeze static system + tool definitions on the first call of a conversation
+  // (chat-prefix-freeze / CUX-00). Later slices keep the exact same prefix and
+  // append newly appeared tools as deferred; removed tools are refused before
+  // kindOf/approval via `unavailableTools`.
+  const frozenSystem = !retiredPrefix && typeof run.transcript?.system === "string" && run.transcript.system.length > 0
+    ? run.transcript.system
+    : turn.staticSystem;
+  const mergedTools = mergeFrozenTools(retiredPrefix ? null : run.transcript?.tools, turn.toolParams);
+  for (const name of mergedTools.unavailableNames) unavailableTools.add(name);
+  const frozenTools = mergedTools.toolParams;
+  const frozenAt = (!retiredPrefix && run.transcript?.frozenAt)
+    ? run.transcript.frozenAt
+    : await sha256(`${frozenSystem}\n${JSON.stringify(frozenTools)}`);
+  const toolsetVersion = retiredPrefix ? CHAT_TOOLSET_VERSION : (run.transcript?.toolsetVersion ?? CHAT_TOOLSET_VERSION);
+
   // This turn's tool work — the landing capture's threshold counts it.
   let toolCallsThisTurn = 0;
   const execute = async (call: ToolCall) => {
     toolCallsThisTurn += 1;
     callInputs.push({ name: call.name, input: call.input });
-    const r = await turn.execute(call);
+    const raw = await turn.execute(call);
+    // Strip NUL bytes at ingestion time so saveTranscript never rewrites
+    // wire bytes after sending (chat-wire-stable).
+    const r = { ...raw, content: stripNulText(raw.content) };
     // A recall's bodies count as uses of those memories (PR3): the
     // answer's JSON carries the ids its bodies came from.
     if (call.name === "recall_memory" && !r.is_error) {
@@ -275,16 +321,28 @@ export async function chat(a: ExecArgs, said: string): Promise<void> {
   const displaysFor = (calls: ToolCall[]) => displaysUnderMode(calls.map((c) => approvalDisplayForCall(turn.toolset?.tools ?? new Map(), c)), turnMode);
 
   // What every transcript the chat writes keeps beside its messages.
-  const carried = () => ({ context, messageStartCost: startCost, ...(containerId ? { container: containerId } : {}) });
+  const carried = () => ({ context, messageStartCost: startCost,
+    messageStartTurns,
+    messageContinuations,
+    system: frozenSystem,
+    tools: frozenTools,
+    frozenAt,
+    toolsetVersion,
+    announced,
+    call: callState,
+    ...(containerId ? { container: containerId } : {}),
+  });
   const saveTranscript = async (p: SavedPending | undefined = pending) => {
+    const persisted = stripToolResultImages(state.messages);
     const transcript: Transcript = {
-      messages: stripToolResultImages(state.messages), turns: state.turns, nudges: state.nudges, revisions: 0,
+      messages: persisted,
+      messagesJson: serializeMessagesWire(persisted),
+      turns: state.turns, nudges: state.nudges, revisions: 0,
       ...(state.sliceAborts ? { sliceAborts: state.sliceAborts } : {}),
       ...carried(),
       ...(p ? { pending: stripPendingImages(p) } : {}),
     };
-    const clean = JSON.parse(JSON.stringify(transcript).replace(/\\u0000/g, ""));
-    const { error } = await admin.from("agent_runs").update({ transcript: clean }).eq("id", run.id);
+    const { error } = await admin.from("agent_runs").update({ transcript }).eq("id", run.id);
     if (error) throw new Error(`経過を保存できませんでした: ${error.message}`);
   };
 
@@ -403,6 +461,23 @@ export async function chat(a: ExecArgs, said: string): Promise<void> {
       return;
     }
     state.messages.push({ role: "user", content: userContent });
+    // Append only the dynamic context that changed since the last announcement
+    // as a mid-conversation role:'system' message right after the user message
+    // (chat-prefix-freeze / CUX-00).
+    const delta = buildTurnContextDelta({
+      context,
+      tone: turnTone,
+      connectorsSection: turn.connectorsSection,
+      connectorsIndex: turn.connectorsIndex,
+      memoriesText: mem?.text,
+      memoryIndexIds: mem?.indexRows.map((r) => r.id),
+      memoryBodyIds: mem?.usedIds,
+      announced,
+    });
+    announced = delta.nextAnnounced;
+    if (delta.deltaText) {
+      state.messages = appendTurnSystemMessage(state.messages, delta.deltaText, !!callState.noSystemMessages);
+    }
     await updateCopilotSessionMessages(admin, sessionId, (messages) => [...messages,
       { role: "user", content: said, at: Date.now(), ...(files.length ? { attachments: files } : {}) }]);
     await bound("message", (said.split("\n")[0] || files[0]?.name || "（ファイル）").slice(0, 200), said || null);
@@ -441,19 +516,9 @@ export async function chat(a: ExecArgs, said: string): Promise<void> {
   // ── Budget: the session's spend counts toward its Space's month, or
   // its person's own when the session has no Space (budget.ts). ─────────
   const { budget, spentBefore } = await loadRunBudget(admin, run, user.id);
-  let usage = { input: run.input_tokens, output: run.output_tokens, cost: Number(run.cost_usd || 0) };
-  const recordUsage = async (u: ModelUsage) => {
-    usage = {
-      input: usage.input + (u.input_tokens ?? 0) + (u.cache_creation_input_tokens ?? 0) + (u.cache_read_input_tokens ?? 0),
-      output: usage.output + (u.output_tokens ?? 0),
-      cost: Math.round((usage.cost + costOf(DEFAULT_AGENT_MODEL, u)) * 1_000_000) / 1_000_000,
-    };
-    await admin.from("agent_runs").update({ input_tokens: usage.input, output_tokens: usage.output, cost_usd: usage.cost }).eq("id", run.id);
-    // The usage lands on the mechanical log as it lands on the
-    // run (P-22): the delta this response carried, priced the
-    // same way the run's own total just was.
-    void recordRunEvent(admin, { runId: run.id, spaceId: run.activity_space_id, kind: "usage", payload: { usage_delta: usageDelta(u, AGENT_MODELS[DEFAULT_AGENT_MODEL]) } });
-  };
+  const { usage, recordUsage } = makeUsageRecorder({
+    admin, run, defaultModel: runModel, defaultPrice: AGENT_MODELS[runModel],
+  });
 
   // The month over the whole conversation, the per-run cap over this message.
   const budgetStop = () => chatBudgetStop({ budget, spentBefore, runCost: usage.cost, startCost, messageCap: MAX_RUN_COST_USD });
@@ -543,27 +608,81 @@ export async function chat(a: ExecArgs, said: string): Promise<void> {
     // words, never the draft's fragments. A call that said nothing, or
     // was refused, leaves no step behind.
     callModel: async (messages) => {
-      // The sandbox the conversation computed in so far is passed back, so
-      // its files and state carry over; one that has expired is refused by
-      // the API, and the call is made again in a new one.
-      const open = () => modelClient.messages.stream({
-        model: DEFAULT_AGENT_MODEL,
-        max_tokens: 16000,
-        system: turn.system,
+      // Build the beta streaming request with frozen prefix, top-level +
+      // previous-turn cache breakpoints, adaptive thinking, medium effort,
+      // and diagnostics (chat-request-v2 + chat-prefix-freeze + Stage A).
+      const foldSystemToUser = (msgs: typeof messages) => {
+        const out: typeof messages = [];
+        for (const m of msgs) {
+          if (m.role !== "system") { out.push(m); continue; }
+          const text = typeof m.content === "string"
+            ? m.content
+            : Array.isArray(m.content)
+            ? m.content.filter((b) => b.type === "text" && typeof b.text === "string").map((b) => b.text).join("\n")
+            : "";
+          if (!text) continue;
+          const prev = out[out.length - 1];
+          if (prev && prev.role === "user") {
+            const blocks = typeof prev.content === "string"
+              ? [{ type: "text", text: prev.content }]
+              : Array.isArray(prev.content) ? prev.content.slice() : [];
+            out[out.length - 1] = { ...prev, content: [...blocks, { type: "text", text }] };
+          } else {
+            out.push({ role: "user", content: [{ type: "text", text }] });
+          }
+        }
+        return out;
+      };
+      const open = () => {
+        const wireMsgs = callState.noSystemMessages ? foldSystemToUser(messages) : messages;
+        const req = buildChatRequest({
+          model: runModel,
+          maxTokens: 16000,
+          systemText: frozenSystem,
+          tools: frozenTools,
+          messages: wireMsgs,
+          containerId,
+          callState,
+        });
         // deno-lint-ignore no-explicit-any
-        tools: turn.toolParams as any,
-        // deno-lint-ignore no-explicit-any
-        messages: messages as any,
-        ...(containerId ? { container: containerId } : {}),
-      }, { signal: AbortSignal.timeout(Math.max(deadline - Date.now(), 1)) });
+        return modelClient.beta.messages.stream(req as any, { signal: AbortSignal.timeout(Math.max(deadline - Date.now(), 1)) });
+      };
       let stream = open();
       let iter = stream[Symbol.asyncIterator]();
       let first: IteratorResult<unknown>;
       try {
         first = await iter.next();
       } catch (e) {
-        if (!containerId || !/container/i.test(errorMessage(e))) throw e;
-        containerId = undefined;
+        const rawErr = errorMessage(e);
+        const classified = classifyChatError(rawErr);
+        let retried = false;
+        if (classified.kind === "container" && containerId) {
+          containerId = undefined;
+          retried = true;
+        } else if (classified.kind === "system_role" && !callState.noSystemMessages) {
+          callState.noSystemMessages = true;
+          void recordRunEvent(admin, {
+            runId: run.id, spaceId: run.activity_space_id, kind: "failure",
+            errorClass: "provider", payload: { phase: "request_downgrade", feature: "system_role" },
+          });
+          retried = true;
+        } else if (classified.kind === "thinking_binding" && !callState.thinkingDrop) {
+          callState.thinkingDrop = true;
+          void recordRunEvent(admin, {
+            runId: run.id, spaceId: run.activity_space_id, kind: "failure",
+            errorClass: "provider", payload: { phase: "thinking_binding_fallback", mode: "drop_block" },
+          });
+          retried = true;
+        } else if (classified.kind === "feature_rejected" && !(callState.disabled ?? []).includes(classified.feature)) {
+          callState.disabled = [...(callState.disabled ?? []), classified.feature];
+          void recordRunEvent(admin, {
+            runId: run.id, spaceId: run.activity_space_id, kind: "failure",
+            errorClass: "provider", payload: { phase: "request_downgrade", feature: classified.feature },
+          });
+          await bound("status", "拡張した呼び出しが断られたため、該当機能を外して続けます", rawErr.slice(0, 500));
+          retried = true;
+        }
+        if (!retried) throw e;
         stream = open();
         iter = stream[Symbol.asyncIterator]();
         first = await iter.next();
@@ -596,15 +715,18 @@ export async function chat(a: ExecArgs, said: string): Promise<void> {
       let shown = "";
       let flushedAt = 0;
       let flushedLength = 0;
-      // The sandbox's id arrives on the stream's events (message_start /
-      // message_delta); the accumulated final message may not carry it, so
-      // it is taken as it passes (streamContainerId).
+      // The sandbox's id and stream diagnostics arrive on message_start / message_delta.
       let streamedContainer: string | null = null;
+      let streamedCacheMiss: string | null = null;
+      let streamedTransforms: { count: number; firstPath?: string | null; reason?: string | null } | null = null;
       try {
       for await (const ev of events()) {
         // deno-lint-ignore no-explicit-any
         const e = ev as any;
         streamedContainer = streamContainerId(e) ?? streamedContainer;
+        const diag = extractStreamDiagnostics(e);
+        if (diag.cacheMissReason) streamedCacheMiss = diag.cacheMissReason;
+        if (diag.inputTransformations) streamedTransforms = diag.inputTransformations;
         // Anthropic's server-side steps (web search, page fetch, their
         // filtering code, tool search) run inside this call: each lands as
         // a step the moment its block closes — under the display line the
@@ -629,8 +751,13 @@ export async function chat(a: ExecArgs, said: string): Promise<void> {
       } catch (e) {
         // A call cut off mid-stream (the slice deadline, a dropped
         // connection) leaves no half-written draft on the live display:
-        // the loop hands the turn on or the driver settles the error.
+        // record input usage already billed at message_start if available.
         if (draftIdx !== null) await deleteStep(admin, run.id, draftIdx).catch(() => {});
+        // deno-lint-ignore no-explicit-any
+        const partialUsage = (stream.currentMessage as any)?.usage;
+        if (partialUsage) {
+          await recordUsage(partialUsage, { model: runModel, stopReason: "aborted" }).catch(() => {});
+        }
         throw e;
       }
       if (streamedContainer) containerId = streamedContainer;
@@ -640,6 +767,7 @@ export async function chat(a: ExecArgs, said: string): Promise<void> {
       // deno-lint-ignore no-explicit-any
       const usedContainer = (final as any).container?.id;
       if (typeof usedContainer === "string") containerId = usedContainer;
+      if (typeof final.id === "string") callState.lastMessageId = final.id;
       const blocks = (final.content ?? []) as unknown as { type: string; text?: string }[];
       const words = blocks.filter((b) => b.type === "text" && b.text?.trim()).map((b) => b.text!.trim()).join("\n\n");
       if (draftIdx !== null) {
@@ -650,13 +778,24 @@ export async function chat(a: ExecArgs, said: string): Promise<void> {
       } else if (words && final.stop_reason !== "refusal") {
         lastReplyIdx = await addStep(admin, run.id, "reply", words.split("\n")[0].slice(0, 200), words);
       }
+      const meta = responseUsageMeta(final, {
+        model: runModel,
+        cacheMissReason: streamedCacheMiss,
+        inputTransformations: streamedTransforms,
+      });
       // deno-lint-ignore no-explicit-any
-      return { content: final.content as any, stop_reason: final.stop_reason, usage: final.usage };
+      return { content: final.content as any, stop_reason: final.stop_reason, usage: final.usage, meta };
     },
     kindOf: turn.kindOf,
     needsApproval: turn.needsApproval,
     execute: loopExecute,
     onUsage: recordUsage,
+    onSliceAbort: ({ sliceAborts, gaveUp }) => {
+      void recordRunEvent(admin, {
+        runId: run.id, spaceId: run.activity_space_id, kind: "failure",
+        errorClass: "timeout", payload: { phase: "slice_abort", attempt: sliceAborts, gave_up: gaveUp },
+      });
+    },
     afterTurn: async () => { await flushLifted(); await saveTranscript(); },
     // The panel calls Anthropic, which takes pictures.
     acceptsImages: true,
@@ -677,7 +816,7 @@ export async function chat(a: ExecArgs, said: string): Promise<void> {
       const { data } = await admin.from("agent_runs").select("status").eq("id", run.id).maybeSingle();
       return data?.status === "cancelled";
     },
-  }, { maxTurnsThisCall: MAX_TURNS_PER_SLICE, maxTotalTurns: state.turns + CHAT_TURNS_PER_MESSAGE, deadline, minCallMs: CHAT_CALL_RESERVE_MS });
+  }, { maxTurnsThisCall: MAX_TURNS_PER_SLICE, maxTotalTurns: messageStartTurns + CHAT_TURNS_PER_MESSAGE, deadline, minCallMs: CHAT_CALL_RESERVE_MS });
 
   // The turn's tool steps all land before the run rests.
   await stepChain;
@@ -705,7 +844,7 @@ export async function chat(a: ExecArgs, said: string): Promise<void> {
             verdictGaps: [], integrationNames: [],
             subjectTitle: null, subjectDescription: null, personSaid: said || null,
           },
-          call: { client: modelClient, model: DEFAULT_AGENT_MODEL, recordUsage },
+          call: { client: modelClient, model: runModel, recordUsage },
           budgetOk: budgetStop() === null,
           sourceRunId: run.id, sourceSessionId: sessionId,
           links: { elementId: context.elementId ?? null, strategyId: context.strategyId ?? null },
@@ -733,10 +872,22 @@ export async function chat(a: ExecArgs, said: string): Promise<void> {
       await bound("approval", "承認待ち", persisted.summary);
       return;
     }
-    case "yield":
+    case "yield": {
+      if (messageContinuations >= MAX_CONTINUATIONS) {
+        await flushLifted();
+        await saveTranscript();
+        const note = "1 回の発言での継続回数の上限に達したため、ここで止めました。チャットで話しかけると続けられます。";
+        await updateCopilotSessionMessages(admin, sessionId, (messages) => [...messages,
+          resumedAssistantMessage({ text: note, toolEvents, connections: connectProposals, credentials: credentialAsks })]);
+        await rest("awaiting_input", note);
+        await notifyDone(note);
+        return;
+      }
+      messageContinuations += 1;
       await saveTranscript();
       await scheduleContinuation();
       return;
+    }
     case "cancelled": {
       // A person's stop: the turn is kept, marked stopped — its words
       // and steps as they stood when the stop landed — so the record
@@ -762,7 +913,7 @@ export async function chat(a: ExecArgs, said: string): Promise<void> {
           budget, spentBefore, messageCap: MAX_RUN_COST_USD, inSpace: !!run.activity_space_id,
           runCreatedAt: run.created_at, monthStart: budgetMonthStart(),
         })
-        : outcome.kind === "refusal" ? "モデルがこの依頼を断ったため、続きは止まりました。"
+        : outcome.kind === "refusal" ? chatRefusalNote(outcome.category)
         : "作業の上限に達したため、続きは止まりました。チャットで話しかけると続けられます。";
       await updateCopilotSessionMessages(admin, sessionId, (messages) => [...messages,
         resumedAssistantMessage({ text: note, toolEvents, connections: connectProposals, credentials: credentialAsks })]);

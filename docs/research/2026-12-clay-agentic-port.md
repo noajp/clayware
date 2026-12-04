@@ -50,10 +50,10 @@ Claude（Messages API・Managed Agents・Claude Code・Agent SDK）の Agentic �
 
 | 順 | 項目 | 群 | 優先 | 規模 | 判定 | Claude の機能 | 状態 |
 |---|---|---|---|---|---|---|---|
-| 1 | [`chat-prefix-freeze`](2026-12-clay-agentic-port/chat-call.md#chat-prefix-freeze) | chat-call | P0 | L | needs_change | 接頭辞を変えない会話（system と tools の凍結、会話途中の role:'system' メッセージ）。prompt cachin… | 未着手 |
-| 2 | [`CUX-00`](2026-12-clay-agentic-port/chat-ux.md#cux-00) | chat-ux | P0 | M | needs_change | セッション中は tools と system を変えない（prompt cache と preserved thinking の前提） | 未着手 |
-| 3 | [`chat-request-v2`](2026-12-clay-agentic-port/chat-call.md#chat-request-v2) | chat-call | P0 | M | needs_change | 会話履歴の prompt caching（トップレベルの自動 cache_control と、前回の末尾への明示の読み出し点）、effort… | 未着手 |
-| 4 | [`chat-wire-stable`](2026-12-clay-agentic-port/chat-call.md#chat-wire-stable) | chat-call | P1 | S | needs_change | 送った文字列をそのまま送り直す（履歴の直列化を安定させる） | 未着手 |
+| 1 | [`chat-prefix-freeze`](2026-12-clay-agentic-port/chat-call.md#chat-prefix-freeze) | chat-call | P0 | L | needs_change | 接頭辞を変えない会話（system と tools の凍結、会話途中の role:'system' メッセージ）。prompt cachin… | 済（Wave 2.1） |
+| 2 | [`CUX-00`](2026-12-clay-agentic-port/chat-ux.md#cux-00) | chat-ux | P0 | M | needs_change | セッション中は tools と system を変えない（prompt cache と preserved thinking の前提） | 済（Wave 2.1） |
+| 3 | [`chat-request-v2`](2026-12-clay-agentic-port/chat-call.md#chat-request-v2) | chat-call | P0 | M | needs_change | 会話履歴の prompt caching（トップレベルの自動 cache_control と、前回の末尾への明示の読み出し点）、effort… | 済（Wave 2.1） |
+| 4 | [`chat-wire-stable`](2026-12-clay-agentic-port/chat-call.md#chat-wire-stable) | chat-call | P1 | S | needs_change | 送った文字列をそのまま送り直す（履歴の直列化を安定させる） | 済（Wave 2.1） |
 | 5 | [`memory-turn-block-append-only`](2026-12-clay-agentic-port/memory-skills.md#memory-turn-block-append-only) | memory-skills | P0 | M | needs_change | Claude Code の MEMORY.md 索引(常に見える1行ずつの索引、本文は必要時に読む)を、プロンプトキャッシュと preser… | 未着手 |
 | 6 | [`EVO-03`](2026-12-clay-agentic-port/evals-observability.md#evo-03) | evals-observability | P0 | M | needs_change | prompt cache の接頭辞の安定と preserved thinking（append-only）の回帰検査。資料の prefix_… | 未着手 |
 | 7 | [`EVO-04`](2026-12-clay-agentic-port/evals-observability.md#evo-04) | evals-observability | P0 | M | needs_change | 安全な段階適用（機能を会話の途中で切り替えない）。ベータ機能が 400 で断られたときの退避 | 未着手 |
@@ -76,11 +76,11 @@ Claude（Messages API・Managed Agents・Claude Code・Agent SDK）の Agentic �
 | 24 | [`memory-tools-core-scope`](2026-12-clay-agentic-port/memory-skills.md#memory-tools-core-scope) | memory-skills | P0 | S | needs_change | memory tool の「いつでも読める・書ける」(/memories を常に view / create できる)。Claude Cod… | 未着手 |
 | 25 | [`memory-capture-repair`](2026-12-clay-agentic-port/memory-skills.md#memory-capture-repair) | memory-skills | P0 | S | needs_change | Claude Code の auto-memory のうち「仕事の後に自動で残す」側。Clay の蒸留(finish / 着地)が実際に動く… | 未着手 |
 | 26 | [`harness-index-in-context`](2026-12-clay-agentic-port/memory-skills.md#harness-index-in-context) | memory-skills | P0 | M | needs_change | Agent Skills の progressive disclosure(説明は常に文脈、本文は必要時に読む)と、説明による自動選択。PR… | 未着手 |
-| 27 | [`EVO-01`](2026-12-clay-agentic-port/evals-observability.md#evo-01) | evals-observability | P0 | S | needs_change | 信頼性：時間切れを失敗にしない（Claude Code / Agent SDK は途中で切れても続きから進む）。スライス期限による中断を『続… | 一部済（#1217）。isSliceAbort・minCallMs（実行 45 … |
-| 28 | [`chat-slice-deadline`](2026-12-clay-agentic-port/chat-call.md#chat-slice-deadline) | chat-call | P0 | M | needs_change | ストリームと続き（continuation）の設計。110 秒のスライスの中でモデル呼び出しを安全に区切る | 一部済（EVO-01 と同じ）。残り: 会話の 24 ターン上限が区切りごとに戻… |
+| 27 | [`EVO-01`](2026-12-clay-agentic-port/evals-observability.md#evo-01) | evals-observability | P0 | S | needs_change | 信頼性：時間切れを失敗にしない（Claude Code / Agent SDK は途中で切れても続きから進む）。スライス期限による中断を『続… | 済（Wave 2.1。残り: verifier 締切は run-slice-guard） |
+| 28 | [`chat-slice-deadline`](2026-12-clay-agentic-port/chat-call.md#chat-slice-deadline) | chat-call | P0 | M | needs_change | ストリームと続き（continuation）の設計。110 秒のスライスの中でモデル呼び出しを安全に区切る | 済（Wave 2.1） |
 | 29 | [`run-slice-guard`](2026-12-clay-agentic-port/run-call.md#run-slice-guard) | run-call | P0 | S | needs_change | 長い応答でリクエストが時間切れにならないための扱い（Claude 側の推奨はストリーミング。Edge Function の 110 秒の枠で… | 一部済（EVO-01 と同じ）。残り: verifier の呼び出しが同じ締切で… |
-| 30 | [`EVO-02`](2026-12-clay-agentic-port/evals-observability.md#evo-02) | evals-observability | P0 | S | needs_change | コストとキャッシュの計測（usage.cache_read_input_tokens / cache_creation_input_toke… | 一部済（#1217）。usageDelta で run_events の usa… |
-| 31 | [`pricing-usage-ledger`](2026-12-clay-agentic-port/chat-call.md#pricing-usage-ledger) | chat-call | P0 | S | needs_change | 料金表の修正と usage の内訳記録（キャッシュ書き込みの TTL 別、usage.iterations） | 一部済（#1217）。Sonnet 5.5 の cacheRead=0.1。残り… |
+| 30 | [`EVO-02`](2026-12-clay-agentic-port/evals-observability.md#evo-02) | evals-observability | P0 | S | needs_change | コストとキャッシュの計測（usage.cache_read_input_tokens / cache_creation_input_toke… | 済（Wave 2.1） |
+| 31 | [`pricing-usage-ledger`](2026-12-clay-agentic-port/chat-call.md#pricing-usage-ledger) | chat-call | P0 | S | needs_change | 料金表の修正と usage の内訳記録（キャッシュ書き込みの TTL 別、usage.iterations） | 済（Wave 2.1） |
 
 ### 第 3 波 — 分業と自律（任せる・待つ・聞く・続ける）
 
