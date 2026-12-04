@@ -313,10 +313,16 @@ export async function runDriveEngine(
         try {
           await deps.startRun(session.jwt, (runRow as { id: string }).id);
         } catch (e) {
-          await admin.from("agent_runs").update({
-            status: "failed", error: e instanceof Error ? e.message.slice(0, 300) : String(e).slice(0, 300),
-            finished_at: now.toISOString(),
-          }).eq("id", (runRow as { id: string }).id).eq("status", "queued");
+          // UND-10: keep the run queued on transient dispatch failure so the
+          // tick's queued pickup retries it (up to DRIVE_ATTEMPT_CAP); only
+          // mark failed when this attempt already exhausted the cap.
+          const errText = e instanceof Error ? e.message.slice(0, 300) : String(e).slice(0, 300);
+          const attempts = s.driveRuns + 1;
+          await admin.from("agent_runs").update(
+            attempts >= DRIVE_ATTEMPT_CAP
+              ? { status: "failed", error: errText, finished_at: now.toISOString(), drive_attempts: attempts, last_drive_at: now.toISOString() }
+              : { error: `drive dispatch retry pending: ${errText}`.slice(0, 300), drive_attempts: attempts, last_drive_at: now.toISOString() },
+          ).eq("id", (runRow as { id: string }).id).eq("status", "queued");
           continue;
         }
         result.picked += 1; acted = true;

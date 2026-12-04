@@ -2,7 +2,7 @@ import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { errorMessage, type ToolDef, type ToolResult } from "./boardTools.ts";
 import { describeCron, nextCronRun, parseCron } from "./cron.ts";
 import { parseDefinition } from "./definition.ts";
-import { connectorMatches, lastTestNeedsReauth } from "./connectorNeeds.ts";
+import { connectorMatches, rowNeedsReauth } from "./connectorNeeds.ts";
 
 // Scheduling work: the Space's schedule automations, made and changed the
 // way the Automation screen makes them, under the same RLS — a member makes
@@ -95,7 +95,7 @@ export function workflowOf(steps: string, connectors: string[]): string {
 /** The connection codes a person fixes by connecting again. */
 const RECONNECT_CODES = new Set(["auth_failed", "oauth_expired", "oauth_required", "oauth_scope_missing"]);
 
-export interface ConnectorRow { name: string; preset?: string | null; enabled?: boolean | null; last_test?: { ok?: boolean; code?: string } | null }
+export interface ConnectorRow { name: string; preset?: string | null; enabled?: boolean | null; auth_type?: string | null; secret_id?: string | null; last_test?: { ok?: boolean; code?: string } | null }
 
 /**
  * Pure. What stands between a schedule and the connectors its work names,
@@ -113,8 +113,8 @@ export function connectorWarnings(names: readonly string[], rows: readonly Conne
     if (!matched.length) { out.push(`「${name}」はこの Space に接続されていません。接続するまで、実行はこの連携を使えません。`); continue; }
     if (matched.every((r) => r.enabled === false)) { out.push(`「${name}」の接続は無効になっています。有効にするまで、実行はこの連携を使えません。`); continue; }
     const live = matched.filter((r) => r.enabled !== false);
-    if (live.every((r) => lastTestNeedsReauth(r.last_test))) {
-      const code = live[0].last_test?.code ?? "";
+    if (live.every((r) => rowNeedsReauth(r))) {
+      const code = live[0].last_test?.code ?? (live[0].auth_type === "oauth" && live[0].secret_id === null ? "oauth_required" : "");
       out.push(RECONNECT_CODES.has(code)
         ? `「${name}」のサインインが切れています（${code}）。最初の実行までに、設定の連携から接続し直してもらう必要があります。`
         : `「${name}」の接続の確認が失敗しています（${code || "理由不明"}）。最初の実行までに、設定の連携で接続を確かめてもらう必要があります。`);
@@ -213,7 +213,7 @@ export async function runAutomationTool(db: SupabaseClient, name: string, input:
       const named = definitionId ? harnessConnectors : parseDefinition(workflowOf(steps, connectors)).connectors;
       let warnings: string[] = [];
       if (named.length) {
-        const { data: rows } = await db.from("integrations").select("name, preset, enabled, last_test").eq("activity_space_id", spaceId);
+        const { data: rows } = await db.from("integrations").select("name, preset, enabled, auth_type, secret_id, last_test").eq("activity_space_id", spaceId);
         warnings = connectorWarnings(named, (rows ?? []) as ConnectorRow[]);
       }
       return {

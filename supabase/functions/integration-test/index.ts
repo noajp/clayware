@@ -90,18 +90,18 @@ const VERIFY: Record<string, { path: string; okWhen: (status: number, body: stri
   slack: { path: "auth.test", okWhen: (status, body) => status === 200 && /"ok"\s*:\s*true/.test(body) },
 };
 
-/** A model provider: one token from its Messages API. The key goes in both
- *  headers providers use for it (x-api-key, Authorization). */
+/** A model provider: probe GET /v1/models (UND-04 — avoids hardcoding a
+ *  model id that may be retired, and costs zero output tokens). The key
+ *  goes in both headers providers use for it (x-api-key, Authorization). */
 async function runModelTest(row: IntegrationRow, secret: string | null, at: string): Promise<LastTest> {
   const ctl = new AbortController();
   const timer = setTimeout(() => ctl.abort(), 20_000);
-  const res = await fetch(`${row.endpoint.replace(/\/+$/, "")}/v1/messages`, {
-    method: "POST",
+  const res = await fetch(`${row.endpoint.replace(/\/+$/, "")}/v1/models`, {
+    method: "GET",
     headers: {
-      "content-type": "application/json", "anthropic-version": "2023-06-01",
+      accept: "application/json", "anthropic-version": "2023-06-01",
       ...(secret ? { "x-api-key": secret, Authorization: `Bearer ${secret}` } : {}),
     },
-    body: JSON.stringify({ model: "claude-sonnet-4-5", max_tokens: 1, messages: [{ role: "user", content: "ping" }] }),
     signal: ctl.signal, redirect: "manual",
   }).finally(() => clearTimeout(timer));
   const body = await readCapped(res, 100_000);

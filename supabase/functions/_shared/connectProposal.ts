@@ -60,10 +60,10 @@ export async function resolveConnectionProposal(
   }
   const { data: rows } = spaceId
     ? await db.from("integrations")
-      .select("name, preset, enabled, last_test")
+      .select("name, preset, enabled, auth_type, secret_id, last_test")
       .eq("activity_space_id", spaceId)
       .in("kind", ["mcp", "http"])
-    : { data: [] as { name: string; preset: string | null; enabled: boolean; last_test: unknown }[] };
+    : { data: [] as { name: string; preset: string | null; enabled: boolean; auth_type?: string | null; secret_id?: string | null; last_test: unknown }[] };
   const needs = connectorNeeds(asked, rows ?? []);
   if (!needs.length) return { kind: "already", asked };
   return { kind: "proposed", names: needs.map((n) => n.name), waitingFor };

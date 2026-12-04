@@ -14,6 +14,8 @@ import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { clayAllowed, callerClient, PLAN_REFUSAL } from "../_shared/plan.ts";
 import { costOf, type AgentModel, type ModelUsage } from "../_shared/aiPricing.ts";
+import { loadMonthlyBudget } from "../_shared/budget.ts";
+import { strictJsonSchema } from "../_shared/modelCall.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -23,9 +25,6 @@ const corsHeaders = {
 
 const FAST_MODEL: AgentModel = "claude-haiku-5-5";
 const SMART_MODEL: AgentModel = "claude-sonnet-5-5";
-
-/** A person's own monthly budget where the Note is in no Space (as run-agent has it). */
-const USER_MONTHLY_BUDGET_USD = 20;
 
 const BUDGET_REFUSAL = {
   error: "This month's AI budget is used up. The Space's owner can raise it in Settings.",
@@ -100,22 +99,8 @@ function langInstruction(language?: string): string {
   return "自然で簡潔な日本語で出力してください（原文が英語中心なら英語に合わせる）。";
 }
 
-/** A schema as structured output takes it: every object closed, every field
- *  required, and no array length limits (the handlers trim the lists). */
-function strictSchema(schema: unknown): unknown {
-  if (Array.isArray(schema)) return schema.map(strictSchema);
-  if (!schema || typeof schema !== "object") return schema;
-  const out: Record<string, unknown> = {};
-  for (const [key, value] of Object.entries(schema as Record<string, unknown>)) {
-    if (key === "maxItems" || key === "minItems") continue;
-    out[key] = strictSchema(value);
-  }
-  if (out.type === "object" && out.properties && typeof out.properties === "object") {
-    out.additionalProperties = false;
-    out.required = Object.keys(out.properties as Record<string, unknown>);
-  }
-  return out;
-}
+/** A schema as structured output takes it: delegated to _shared/modelCall.ts. */
+const strictSchema = strictJsonSchema;
 
 async function callClaudeTool<T>(args: {
   apiKey: string;
@@ -589,36 +574,10 @@ async function handleEdit(apiKey: string, spend: Spend, body: RequestBody) {
 
 const isUuid = (v: unknown): v is string => typeof v === "string" && /^[0-9a-f-]{36}$/i.test(v);
 
-function monthStartIso(): string {
-  const d = new Date();
-  d.setUTCDate(1);
-  d.setUTCHours(0, 0, 0, 0);
-  return d.toISOString();
-}
-
-/** Whether the month's AI budget still has room: the Space's, counted with its
- *  agent runs; or, for a Note in no Space, the person's own. */
+/** Whether the month's AI budget still has room (UND-12 shared _shared/budget.ts). */
 async function budgetLeft(admin: SupabaseClient, spaceId: string | null, userId: string): Promise<boolean> {
-  const since = monthStartIso();
-  let budget = USER_MONTHLY_BUDGET_USD;
-  let runs = admin.from("agent_runs").select("cost_usd").gte("created_at", since);
-  let notes = admin.from("note_ai_usage").select("cost_usd").gte("created_at", since);
-  // What the Sustainment's AI spent reading files: always a Space's.
-  let readings: PromiseLike<{ data: { cost_usd: number | string | null }[] | null }> = Promise.resolve({ data: [] });
-  if (spaceId) {
-    const { data: space } = await admin.from("activity_spaces").select("ai_monthly_budget_usd").eq("id", spaceId).maybeSingle();
-    budget = Number((space as { ai_monthly_budget_usd?: number | string | null } | null)?.ai_monthly_budget_usd ?? USER_MONTHLY_BUDGET_USD);
-    runs = runs.eq("activity_space_id", spaceId);
-    notes = notes.eq("activity_space_id", spaceId);
-    readings = admin.from("sustainment_ai_usage").select("cost_usd").eq("activity_space_id", spaceId).gte("created_at", since);
-  } else {
-    runs = runs.is("activity_space_id", null).eq("triggered_by", userId);
-    notes = notes.is("activity_space_id", null).eq("user_id", userId);
-  }
-  const [{ data: runRows }, { data: noteRows }, { data: readingRows }] = await Promise.all([runs, notes, readings]);
-  const spent = [...(runRows ?? []), ...(noteRows ?? []), ...(readingRows ?? [])]
-    .reduce((sum: number, r: { cost_usd: number | string | null }) => sum + Number(r.cost_usd || 0), 0);
-  return spent < budget;
+  const snap = await loadMonthlyBudget(admin, { spaceId, userId });
+  return snap.spent < snap.budget;
 }
 
 // ── Entrypoint ─────────────────────────────────────────────────────────────

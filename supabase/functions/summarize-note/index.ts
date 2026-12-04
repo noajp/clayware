@@ -11,7 +11,9 @@
 // Uses Claude tool_use for schema-guaranteed JSON output.
 
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { clayAllowed, callerClient, PLAN_REFUSAL } from "../_shared/plan.ts";
+import { askJson, BUDGET_REFUSAL_PAYLOAD, BudgetSpentError, ModelCallError } from "../_shared/modelCall.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -115,17 +117,7 @@ const tool = {
   },
 };
 
-interface AnthropicContentBlock {
-  type: string;
-  text?: string;
-  id?: string;
-  name?: string;
-  input?: StructuredOutput;
-}
-interface AnthropicResponse {
-  content?: AnthropicContentBlock[];
-  stop_reason?: string;
-}
+const isUuid = (v: unknown): v is string => typeof v === "string" && /^[0-9a-f-]{36}$/i.test(v);
 
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") {
@@ -133,7 +125,7 @@ Deno.serve(async (req: Request) => {
   }
 
   try {
-    const body = (await req.json()) as RequestBody;
+    const body = (await req.json()) as RequestBody & { spaceId?: unknown };
     const title = (body.title ?? "").trim();
     const plainText = (body.plainText ?? "").trim();
 
@@ -143,47 +135,41 @@ Deno.serve(async (req: Request) => {
 
     const caller = await callerClient(req);
     if (!caller) return jsonResponse({ error: "Sign in to use AI." }, 401);
-    if (!(await clayAllowed(caller, (body as { spaceId?: unknown }).spaceId))) return jsonResponse(PLAN_REFUSAL, 403);
+    if (!(await clayAllowed(caller, body.spaceId))) return jsonResponse(PLAN_REFUSAL, 403);
 
     const anthropicKey = Deno.env.get("ANTHROPIC_API_KEY");
     if (!anthropicKey) {
       return jsonResponse({ error: "ANTHROPIC_API_KEY not configured" }, 500);
     }
 
+    const supabaseUrl = Deno.env.get("SUPABASE_URL");
+    const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+    const admin = supabaseUrl && serviceKey
+      ? createClient(supabaseUrl, serviceKey, { auth: { persistSession: false } })
+      : null;
+    const spaceId = isUuid(body.spaceId) ? body.spaceId : null;
+    let userId: string | null = null;
+    if (admin) {
+      const token = (req.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, "");
+      const { data: who } = await admin.auth.getUser(token);
+      userId = who?.user?.id ?? null;
+    }
+
     const userPrompt = `タイトル: ${title || "(未定)"}\n\n本文:\n${plainText || "(本文なし)"}`;
 
-    const response = await fetch("https://api.anthropic.com/v1/messages", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "x-api-key": anthropicKey,
-        "anthropic-version": "2023-06-01",
-      },
-      body: JSON.stringify({
-        model: "claude-haiku-4-5-20251001",
-        max_tokens: 2048,
-        system: SYSTEM_PROMPT,
-        tools: [tool],
-        tool_choice: { type: "tool", name: "emit_brief_recap" },
-        messages: [{ role: "user", content: userPrompt }],
-      }),
+    const { data: output } = await askJson<StructuredOutput>({
+      apiKey: anthropicKey,
+      model: "claude-haiku-5-5",
+      maxTokens: 2048,
+      system: SYSTEM_PROMPT,
+      schemaDescription: tool.description,
+      schema: tool.input_schema,
+      user: userPrompt,
+      admin,
+      spaceId,
+      userId,
+      mode: "summarize",
     });
-
-    if (!response.ok) {
-      const errorText = await response.text();
-      console.error("Anthropic API error", response.status, errorText);
-      return jsonResponse({ error: `Anthropic API error: ${errorText}` }, 502);
-    }
-
-    const result = (await response.json()) as AnthropicResponse;
-    const toolBlock = result.content?.find(
-      (b) => b.type === "tool_use" && b.name === "emit_brief_recap"
-    );
-    const output = toolBlock?.input;
-    if (!output || typeof output !== "object") {
-      console.error("No structured tool output", JSON.stringify(result));
-      return jsonResponse({ error: "No structured output returned" }, 502);
-    }
 
     // Normalise nulls to undefined to simplify client rendering.
     const normalised: StructuredOutput = {
@@ -210,6 +196,8 @@ Deno.serve(async (req: Request) => {
 
     return jsonResponse(normalised);
   } catch (err) {
+    if (err instanceof BudgetSpentError) return jsonResponse(BUDGET_REFUSAL_PAYLOAD, 402);
+    if (err instanceof ModelCallError) return jsonResponse({ error: err.message }, err.status);
     console.error("Unhandled error", err);
     return jsonResponse({ error: (err as Error).message }, 500);
   }

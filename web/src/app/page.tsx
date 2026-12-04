@@ -3,6 +3,7 @@
 import { ExplorerDataProvider } from '@/Function/shared/ExplorerDataContext';
 
 import { useCallback, useState, useEffect, useMemo, useRef } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { WorkspaceActionsProvider, type CreateObjectContext } from '@/Frame/WorkspaceActionsContext';
 import { AppSidebar } from '@/Frame/AppSidebar';
 import { ModePanel } from '@/Frame/ModePanel';
@@ -38,7 +39,7 @@ import { setActiveSettingsSection, useActiveSettingsSection } from '@/Function/s
 import { readOpenScreen, writeOpenScreen, type OpenScreen } from '@/Frame/openScreen';
 import { VIEW_REGISTRY } from '@/Frame/viewRegistry';
 import { useSpaceNounsSync } from '@/hooks/spaceNouns';
-import { completeOAuthReturn, readOAuthReturn, stripOAuthReturn, takeOAuthReturnSettingsPage } from '@/AIP/connectors/oauthReturn';
+import { completeOAuthReturn, readOAuthReturn, stripOAuthReturn, takeOAuthReturnDestination, takeOAuthReturnSettingsPage } from '@/AIP/connectors/oauthReturn';
 import { finishIntegrationOAuth } from '@/AIP/connectors/data';
 import { useWorkspaceDeltaStream } from '@/Function/sync/deltaStream';
 import { useI18n } from '@/Function/i18n/I18nProvider';
@@ -598,23 +599,23 @@ function WorkspaceContent({
     setSettingsReturnView(activeTab.activeView);
     setActiveView('settings');
   };
+  const queryClient = useQueryClient();
   // Back from an integration sign-in (integration-oauth): drop the parameters
   // from the URL, confirm the sign-in as this person (POST /finish — nothing
-  // is stored before that) and open the Settings page it started from to
-  // show the outcome.
+  // is stored before that) and open the screen it started from (Settings or
+  // Copilot chat for CM-03) while refreshing cached integration state (CM-02).
   useEffect(() => {
     const result = readOAuthReturn(window.location.search);
     if (!result) return;
     window.history.replaceState(window.history.state, '', stripOAuthReturn(window.location.href));
-    // Settings' Back then returns to the view the app launched on. A sign-in
-    // started from Harnesses (a harness install) returns there.
-    setActiveSettingsSection(takeOAuthReturnSettingsPage() ?? 'connectors');
-    // The reload usually restored that screen already; a fresh tab opens it
-    // once the sign-in is confirmed.
+    const dest = takeOAuthReturnDestination();
+    const settingsPage = dest?.kind === 'settings' ? (dest.page ?? 'connectors') : (takeOAuthReturnSettingsPage() ?? 'connectors');
+    if (dest?.kind !== 'ai') setActiveSettingsSection(settingsPage);
     void completeOAuthReturn(result, finishIntegrationOAuth).finally(() => {
-      setTabs(prev => prev.map(t => (t.id === activeTabId ? { ...t, activeView: 'settings' } : t)));
+      void queryClient.invalidateQueries({ queryKey: ['integrations'] });
+      setTabs(prev => prev.map(t => (t.id === activeTabId ? { ...t, activeView: dest?.kind === 'ai' ? 'ai' : 'settings' } : t)));
     });
-  }, [activeTabId]);
+  }, [activeTabId, queryClient]);
   const handleCloseSettings = () => {
     const back = settingsReturnView ?? initialTab.activeView;
     setActiveView(back && back !== 'settings' ? back : 'inbox');

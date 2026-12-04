@@ -25,6 +25,7 @@ import {
   integrationPromptSection, manifestDenyRefusal, type SpaceIntegrationTools,
 } from "./integrationTools.ts";
 import { CONNECTION_PROPOSED_REPLY, PROPOSE_CONNECTION_TOOL, resolveConnectionProposal } from "./connectProposal.ts";
+import { failedTestPatch } from "./connectorNeeds.ts";
 import { createdOf, type CreatedEntity } from "./createdEntities.ts";
 import { createCredentialRequestsForNames, notifyCredentialRequestOwners } from "./credentialRequests.ts";
 import { recordWriteCompensation } from "./compensation.ts";
@@ -403,7 +404,7 @@ export async function buildCopilotTurn(args: {
             // exact one — the dialog words it as "sign in again" — so it is
             // kept rather than flattened to auth_failed.
             await admin.from("integrations")
-              .update({ last_test: { ok: false, at: new Date().toISOString(), code: "auth_failed", detail: text.slice(0, 300) } })
+              .update({ last_test: failedTestPatch((it.integration as { last_test?: unknown }).last_test, text) })
               .eq("id", it.integration.id)
               .or("last_test.is.null,last_test->>code.not.in.(oauth_expired,oauth_required,oauth_scope_missing)")
               .then(() => {}, () => {});

@@ -470,6 +470,22 @@ Deno.serve(async (req: Request) => {
       external_account: pending.account,
       last_test: { ok: true, at: new Date().toISOString(), code: "connected", detail: "" },
     }).eq("id", integrationId);
+    // CM-02: immediately run integration-test (forwarding the caller's JWT)
+    // so MCP manifest tools and OAuth scopes are verified right on return.
+    // Non-fatal: the token is already stored, so /finish still returns ok.
+    const authHeader = req.headers.get("Authorization");
+    if (authHeader) {
+      await fetch(`${supabaseUrl}/functions/v1/integration-test`, {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          Authorization: authHeader,
+          ...(anonKey ? { apikey: anonKey } : {}),
+        },
+        body: JSON.stringify({ integrationId }),
+        signal: AbortSignal.timeout(20_000),
+      }).then((r) => r.body?.cancel()).catch(() => null);
+    }
     return json({ ok: true, integrationId });
   }
 

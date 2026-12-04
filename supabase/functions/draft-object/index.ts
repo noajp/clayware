@@ -14,7 +14,9 @@
 // }
 
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { clayAllowed, callerClient, PLAN_REFUSAL } from "../_shared/plan.ts";
+import { askJson, BUDGET_REFUSAL_PAYLOAD, BudgetSpentError, ModelCallError } from "../_shared/modelCall.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -98,15 +100,7 @@ const tool = {
   },
 };
 
-interface AnthropicContentBlock {
-  type: string;
-  text?: string;
-  name?: string;
-  input?: DraftOutput;
-}
-interface AnthropicResponse {
-  content?: AnthropicContentBlock[];
-}
+const isUuid = (v: unknown): v is string => typeof v === "string" && /^[0-9a-f-]{36}$/i.test(v);
 
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") {
@@ -114,7 +108,7 @@ Deno.serve(async (req: Request) => {
   }
 
   try {
-    const body = (await req.json()) as RequestBody;
+    const body = (await req.json()) as RequestBody & { spaceId?: unknown };
     const title = (body.title ?? "").trim();
     if (!title) {
       return jsonResponse({ error: "title is required" }, 400);
@@ -122,11 +116,24 @@ Deno.serve(async (req: Request) => {
 
     const caller = await callerClient(req);
     if (!caller) return jsonResponse({ error: "Sign in to use AI." }, 401);
-    if (!(await clayAllowed(caller, (body as { spaceId?: unknown }).spaceId))) return jsonResponse(PLAN_REFUSAL, 403);
+    if (!(await clayAllowed(caller, body.spaceId))) return jsonResponse(PLAN_REFUSAL, 403);
 
     const anthropicKey = Deno.env.get("ANTHROPIC_API_KEY");
     if (!anthropicKey) {
       return jsonResponse({ error: "ANTHROPIC_API_KEY not configured" }, 500);
+    }
+
+    const supabaseUrl = Deno.env.get("SUPABASE_URL");
+    const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+    const admin = supabaseUrl && serviceKey
+      ? createClient(supabaseUrl, serviceKey, { auth: { persistSession: false } })
+      : null;
+    const spaceId = isUuid(body.spaceId) ? body.spaceId : null;
+    let userId: string | null = null;
+    if (admin) {
+      const token = (req.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, "");
+      const { data: who } = await admin.auth.getUser(token);
+      userId = who?.user?.id ?? null;
     }
 
     const parts: string[] = [`タイトル: ${title}`];
@@ -155,40 +162,20 @@ Deno.serve(async (req: Request) => {
     }
     const userPrompt = parts.join("\n\n");
 
-    const response = await fetch("https://api.anthropic.com/v1/messages", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "x-api-key": anthropicKey,
-        "anthropic-version": "2023-06-01",
-      },
-      body: JSON.stringify({
-        model: "claude-haiku-4-5-20251001",
-        // 8192 fits ~60 elements with room for name/description/color
-        // before the tool_use stream gets truncated.
-        max_tokens: 8192,
-        system: SYSTEM_PROMPT,
-        tools: [tool],
-        tool_choice: { type: "tool", name: "emit_object_draft" },
-        messages: [{ role: "user", content: userPrompt }],
-      }),
+    const { data: output } = await askJson<DraftOutput>({
+      apiKey: anthropicKey,
+      model: "claude-haiku-5-5",
+      // 8192 fits ~60 elements with room for name/description/color
+      maxTokens: 8192,
+      system: SYSTEM_PROMPT,
+      schemaDescription: tool.description,
+      schema: tool.input_schema,
+      user: userPrompt,
+      admin,
+      spaceId,
+      userId,
+      mode: "draft_object",
     });
-
-    if (!response.ok) {
-      const errorText = await response.text();
-      console.error("Anthropic API error", response.status, errorText);
-      return jsonResponse({ error: `Anthropic API error: ${errorText}` }, 502);
-    }
-
-    const result = (await response.json()) as AnthropicResponse;
-    const toolBlock = result.content?.find(
-      (b) => b.type === "tool_use" && b.name === "emit_object_draft"
-    );
-    const output = toolBlock?.input;
-    if (!output || typeof output !== "object") {
-      console.error("No tool output", JSON.stringify(result));
-      return jsonResponse({ error: "No draft returned" }, 502);
-    }
 
     return jsonResponse({
       name: output.name ?? "",
@@ -201,6 +188,8 @@ Deno.serve(async (req: Request) => {
       })),
     });
   } catch (err) {
+    if (err instanceof BudgetSpentError) return jsonResponse(BUDGET_REFUSAL_PAYLOAD, 402);
+    if (err instanceof ModelCallError) return jsonResponse({ error: err.message }, err.status);
     console.error("Unhandled error", err);
     return jsonResponse({ error: (err as Error).message }, 500);
   }

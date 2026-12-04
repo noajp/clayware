@@ -67,11 +67,11 @@ Claude（Messages API・Managed Agents・Claude Code・Agent SDK）の Agentic �
 | 15 | [`CUX-01`](2026-12-clay-agentic-port/chat-ux.md#cux-01) | chat-ux | P0 | S | sound | セッションへの再接続（裏で走っているターンに戻る） | 済（Wave 2.5） |
 | 16 | [`CUX-02`](2026-12-clay-agentic-port/chat-ux.md#cux-02) | chat-ux | P0 | M | needs_change | Stop / interrupt（押した時点で本当に止まる） | 済（Wave 2.5） |
 | 17 | [`G6-stop-semantics`](2026-12-clay-agentic-port/governance.md#g6-stop-semantics) | governance | P1 | S | needs_change | interrupt（user.interrupt: 待ち行列を飛び越えて止める。エージェントは止まるだけ）と、止めたあと未実行の道具を実行し… | 済（Wave 2.5） |
-| 18 | [`UND-10`](2026-12-clay-agentic-port/underused.md#und-10) | underused | P0 | S | needs_change | （基盤）デプロイの確認と起動失敗の扱い | 未着手 |
-| 19 | [`UND-04`](2026-12-clay-agentic-port/underused.md#und-04) | underused | P0 | S | needs_change | モデル移行と単価の整合（model-migration / models） | 未着手 |
-| 20 | [`UND-12`](2026-12-clay-agentic-port/underused.md#und-12) | underused | P1 | M | needs_change | Messages API の共通の呼び方（構造化出力・refusal・fallbacks・計量） | 未着手 |
-| 21 | [`CM-02`](2026-12-clay-agentic-port/connectors-mcp.md#cm-02) | connectors-mcp | P0 | S | needs_change | MCP サーバへのサインイン直後に道具が使える（Claude のコネクタは認可が済むと道具一覧が出る） | 未着手 |
-| 22 | [`CM-03`](2026-12-clay-agentic-port/connectors-mcp.md#cm-03) | connectors-mcp | P0 | M | needs_change | コネクタの状態を正直に示し、再接続したら元の会話に戻る（Claude の『Connect』→ 認可 → 同じ会話で続行） | 未着手 |
+| 18 | [`UND-10`](2026-12-clay-agentic-port/underused.md#und-10) | underused | P0 | S | needs_change | （基盤）デプロイの確認と起動失敗の扱い | 済（Wave 2.7） |
+| 19 | [`UND-04`](2026-12-clay-agentic-port/underused.md#und-04) | underused | P0 | S | needs_change | モデル移行と単価の整合（model-migration / models） | 済（Wave 2.7） |
+| 20 | [`UND-12`](2026-12-clay-agentic-port/underused.md#und-12) | underused | P1 | M | needs_change | Messages API の共通の呼び方（構造化出力・refusal・fallbacks・計量） | 済（Wave 2.7） |
+| 21 | [`CM-02`](2026-12-clay-agentic-port/connectors-mcp.md#cm-02) | connectors-mcp | P0 | S | needs_change | MCP サーバへのサインイン直後に道具が使える（Claude のコネクタは認可が済むと道具一覧が出る） | 済（Wave 2.7） |
+| 22 | [`CM-03`](2026-12-clay-agentic-port/connectors-mcp.md#cm-03) | connectors-mcp | P0 | M | needs_change | コネクタの状態を正直に示し、再接続したら元の会話に戻る（Claude の『Connect』→ 認可 → 同じ会話で続行） | 済（Wave 2.7） |
 | 23 | [`CM-04`](2026-12-clay-agentic-port/connectors-mcp.md#cm-04) | connectors-mcp | P1 | M | needs_change | 会話の途中でコネクタが増減しても履歴を書き換えない（MCP の tools list_changed、Claude Code の『後から接続… | 済（Wave 2.1 + 2.4） |
 | 24 | [`memory-tools-core-scope`](2026-12-clay-agentic-port/memory-skills.md#memory-tools-core-scope) | memory-skills | P0 | S | needs_change | memory tool の「いつでも読める・書ける」(/memories を常に view / create できる)。Claude Cod… | 済（Wave 2.6） |
 | 25 | [`memory-capture-repair`](2026-12-clay-agentic-port/memory-skills.md#memory-capture-repair) | memory-skills | P0 | S | needs_change | Claude Code の auto-memory のうち「仕事の後に自動で残す」側。Clay の蒸留(finish / 着地)が実際に動く… | 済（Wave 2.6） |

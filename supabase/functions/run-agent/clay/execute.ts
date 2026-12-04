@@ -22,6 +22,7 @@ import { type ChangeSet, type CodingTarget, type ShellCallRecord, type TestEvide
 import { type PublishCommand, amendCommitMessage, branchNameForRun, composeAmend, composePublish, parsePatchFiles, publishCommandKind, publishCriticalReason, publishIsCritical, pullRequestBody, pullRequestTitle } from "../../_shared/codingPublish.ts";
 import { COMPENSATION_REASONS, type CompensationPassOutcome, type CompensationReportData, compensationReportHasContent, compensationReportText, compensationSummaryOf, loadCompensationReport, mergeCompensationBatchOutcome, recordCompensationExecution, recordWriteCompensation, runCompensationPass, settleWriteCompensation } from "../../_shared/compensation.ts";
 import { type Manifest, offeredCommands, parseManifest, requestFor } from "../../_shared/connectorManifest.ts";
+import { failedTestPatch } from "../../_shared/connectorNeeds.ts";
 import { effectiveDefinitionText } from "../../_shared/constraintDrafts.ts";
 import { type CorrectionEnvelope, type CorrectionSource, correctionEnvelopeOf, elementInputsCanonical, formatCorrectionEnvelope, parseCorrectionHistory } from "../../_shared/correctionEnvelope.ts";
 import { pullRequestCreatedOf } from "../../_shared/createdEntities.ts";
@@ -448,7 +449,10 @@ export async function execute(a: ExecArgs): Promise<void> {
               const message = errorMessage(refreshError);
               await addStep(admin, run.id, "error", `連携「${row.name}」の道具一覧を更新できませんでした`, `前回取得した一覧で続けます: ${message}`);
               if (isAuthFailure(message)) {
-                await admin.from("integrations").update({ last_test: { ok: false, at: new Date().toISOString(), code: "auth_failed", detail: message.slice(0, 300) } }).eq("id", row.id);
+                await admin.from("integrations")
+                  .update({ last_test: failedTestPatch((row as { last_test?: unknown }).last_test, message) })
+                  .eq("id", row.id)
+                  .or("last_test.is.null,last_test->>code.not.in.(oauth_expired,oauth_required,oauth_scope_missing)");
                 await noteCredentialNeed(row as unknown as CaptureIntegrationRow, { ok: false, code: "auth_failed" });
                 await recordIntegrationAuthFailure(admin, { spaceId: auditUse.spaceId, integrationId: row.id });
               }
@@ -495,7 +499,10 @@ export async function execute(a: ExecArgs): Promise<void> {
         // A refused credential is the connection's state, not this run's:
         // the connector shows it, so a person knows to sign in again.
         if (isAuthFailure(message)) {
-          await admin.from("integrations").update({ last_test: { ok: false, at: new Date().toISOString(), code: "auth_failed", detail: message.slice(0, 300) } }).eq("id", row.id);
+          await admin.from("integrations")
+            .update({ last_test: failedTestPatch((row as { last_test?: unknown }).last_test, message) })
+            .eq("id", row.id)
+            .or("last_test.is.null,last_test->>code.not.in.(oauth_expired,oauth_required,oauth_scope_missing)");
           await noteCredentialNeed(row as unknown as CaptureIntegrationRow, { ok: false, code: "auth_failed" });
           await recordIntegrationAuthFailure(admin, { spaceId: auditUse.spaceId, integrationId: row.id });
         }
@@ -1074,7 +1081,10 @@ export async function execute(a: ExecArgs): Promise<void> {
       // failure (B14) is none of this: it is a recorded past fact
       // about the source run, not the connection's current state —
       // acting on it would raise a live password ask out of a test.
-      await admin.from("integrations").update({ last_test: { ok: false, at: new Date().toISOString(), code: "auth_failed", detail: r.text.slice(0, 300) } }).eq("id", it.integration.id);
+      await admin.from("integrations")
+        .update({ last_test: failedTestPatch((it.integration as { last_test?: unknown }).last_test, r.text) })
+        .eq("id", it.integration.id)
+        .or("last_test.is.null,last_test->>code.not.in.(oauth_expired,oauth_required,oauth_scope_missing)");
       await noteCredentialNeed(it.integration as unknown as CaptureIntegrationRow, { ok: false, code: "auth_failed" });
       if (run.activity_space_id) {
         await recordIntegrationAuthFailure(admin, { spaceId: run.activity_space_id, integrationId: it.integration.id });

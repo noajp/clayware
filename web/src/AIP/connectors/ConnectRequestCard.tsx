@@ -11,6 +11,7 @@ import { useIntegrations, useIsSpaceOwner } from './data';
 import { createDraft, useIntegrationDrafts } from './draftData';
 import { openDraftForName } from './draftModel';
 import { IntegrationDraftDialog } from './IntegrationDraftDialog';
+import { saveOAuthReturnDestination, type OAuthReturnDestination } from './oauthReturn';
 
 // The ask to connect, shown where work was delegated: it names what is
 // not connected and the work waiting on it, and its button opens the
@@ -32,7 +33,7 @@ import { IntegrationDraftDialog } from './IntegrationDraftDialog';
 // the work that waited.
 const foldName = (s: string) => s.trim().toLowerCase().replace(/\s+/g, '');
 
-export function ConnectRequestCard({ spaceId, needs, waitingFor, onContinue }: {
+export function ConnectRequestCard({ spaceId, needs, waitingFor, onContinue, oauthReturn }: {
   spaceId: string | null;
   /** The connectors asked for, with the preset each name resolves to (installFlow's ConnectorNeed). */
   needs: readonly ConnectorNeed[];
@@ -44,6 +45,8 @@ export function ConnectRequestCard({ spaceId, needs, waitingFor, onContinue }: {
    *  connecting also happens for other reasons and a silent resume
    *  could act on a stale ask. */
   onContinue?: () => void;
+  /** Where OAuth redirect should return after completing sign-in (CM-03). */
+  oauthReturn?: OAuthReturnDestination;
 }) {
   const { t } = useI18n();
   const integrations = useIntegrations(spaceId);
@@ -122,12 +125,18 @@ export function ConnectRequestCard({ spaceId, needs, waitingFor, onContinue }: {
         {startError && <p className="mt-0.5 text-[12px] text-[var(--status-danger)]">{startError}</p>}
       </div>
       {isOwner === true && next.kind === 'reauth' && (existingForNext || next.preset) && (
-        <Button size="sm" variant="primary" onClick={() => setOpened(existingForNext ? openedForIntegration(existingForNext) : openedForPreset(next.preset!, integrations.data))}>
+        <Button size="sm" variant="primary" onClick={() => {
+          if (oauthReturn) saveOAuthReturnDestination(oauthReturn);
+          setOpened(existingForNext ? openedForIntegration(existingForNext) : openedForPreset(next.preset!, integrations.data));
+        }}>
           {t('Reconnect {name}', { name: next.name })}
         </Button>
       )}
       {isOwner === true && next.kind === 'missing' && next.preset && (
-        <Button size="sm" variant="primary" onClick={() => setOpened(openedForPreset(next.preset!, integrations.data))}>
+        <Button size="sm" variant="primary" onClick={() => {
+          if (oauthReturn) saveOAuthReturnDestination(oauthReturn);
+          setOpened(openedForPreset(next.preset!, integrations.data));
+        }}>
           {t('Connect {name}', { name: next.name })}
         </Button>
       )}
