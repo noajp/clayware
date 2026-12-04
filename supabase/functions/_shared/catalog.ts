@@ -207,6 +207,10 @@ export const ENTRY_POLICIES: Record<Entry, EntryPolicy> = {
 
 /** Pure. What the entry does with one call. */
 export function decideCall(entry: Entry, tool: CatalogTool, input: Record<string, unknown>): Decision {
+  // D9: toggling Portfolio delegation is panel/external only — never allowed from conversation or element runs.
+  if (tool.name === "updateInitiative" && input?.delegation !== undefined && (entry === "conversation" || entry === "element")) {
+    return "deny";
+  }
   const p = ENTRY_POLICIES[entry];
   if (p.except?.includes(tool.name)) return "deny";
   if (p.also?.includes(tool.name)) return "allow";

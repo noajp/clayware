@@ -30,7 +30,7 @@ import { CREDENTIAL_REQUEST_STEP, type CaptureIntegrationRow, createRunnerWallCr
 import { recordIntegrationAuthFailure, recordIntegrationUse } from "../../_shared/credentialUseAudit.ts";
 import { type FailureClass, type ParsedDefinition, checkHarness, checkOutput, checksDue, definitionPrompt, freshnessTableOf, isFailureClass, loopStop, parseDefinition } from "../../_shared/definition.ts";
 import { DEFINITION_TEST_COLUMNS, type DefinitionTestRow, ReplayTransport, parseFixture, parseTranscriptTest } from "../../_shared/definitionTests.ts";
-import { type CallFailureClass, ESCALATE_TARGET_LABEL, FAILURE_RETRYABLE_CLASSES, FAILURE_RETRY_BACKOFF_MS, type InstalledExceptionEntry, POLICY_LAYER_LABEL, type ResolvedFailurePolicy, classifyCallFailure, classifySettledFailure, failureDetailOf, failurePolicySource, narrowEntriesByExceptions, parseExceptionEntry, resolveFailurePolicy, sealFailureDetail } from "../../_shared/failurePolicy.ts";
+import { type CallFailureClass, ESCALATE_TARGET_LABEL, FAILURE_RETRYABLE_CLASSES, FAILURE_RETRY_BACKOFF_MS, type InstalledExceptionEntry, POLICY_LAYER_LABEL, type ResolvedFailurePolicy, classifyCallFailure, classifySettledFailure, failureDetailOf, failurePolicySource, maxRevisionsOf, narrowEntriesByExceptions, parseExceptionEntry, resolveFailurePolicy, sealFailureDetail } from "../../_shared/failurePolicy.ts";
 import { type ClaimCheck, checkFinishClaims, normalizeClaims, normalizeUnconfirmed } from "../../_shared/finishClaims.ts";
 import { type GithubPull, type PullRef, fetchPull, githubTokens, pullUrlsIn, upsertCodeChange, withGithubToken } from "../../_shared/github.ts";
 import { isGithubOAuthRow } from "../../_shared/githubOAuth.ts";
@@ -820,7 +820,14 @@ export async function execute(a: ExecArgs): Promise<void> {
     const key = opts?.noChain ? `${call.id} (compensation)` : call.id;
     let v = verdicts.get(key);
     if (!v) {
-      v = verdictWithAutonomy(factsForCall(call, opts), mode);
+      const facts = factsForCall(call, opts);
+      // D1: chain_scope fence applies even when PERMISSION_ZERO is enabled —
+      // an out-of-scope delegated run call is always denied before approvalPolicy.
+      if (facts.chain && !facts.chain.inScope) {
+        v = { base: "deny", final: "deny", lift: null };
+      } else {
+        v = verdictWithAutonomy(facts, mode);
+      }
       verdicts.set(key, v);
     }
     return v;
@@ -2687,6 +2694,9 @@ export async function execute(a: ExecArgs): Promise<void> {
     return elementTitleCache ?? "Element";
   };
 
+  // D12: revision cap follows the definition's `revisions_exhausted` retry row (1..5, default 2).
+  const runMaxRevisions = maxRevisionsOf(parsedAll, failureEntries);
+
   // The return the agent receives is the correction envelope (B3):
   // unit, verdict, reason, evidence, scope — assembled here, kept in
   // `corrections` for the record, and formatted as the message.
@@ -2698,6 +2708,7 @@ export async function execute(a: ExecArgs): Promise<void> {
       reason: verdict.gaps,
       evidence: returnProvenance,
       attempt: revision,
+      maxAttempts: runMaxRevisions + 1,
     });
     corrections.push(envelope);
     return formatCorrectionEnvelope(envelope);
@@ -3755,7 +3766,7 @@ export async function execute(a: ExecArgs): Promise<void> {
       const { data } = await admin.from("agent_runs").select("status").eq("id", run.id).maybeSingle();
       return data?.status === "cancelled";
     },
-  }, { maxTurnsThisCall: MAX_TURNS_PER_SLICE, maxTotalTurns: turnBudget, deadline, minCallMs: RUN_CALL_RESERVE_MS, minVerifyMs: 30_000 });
+  }, { maxTurnsThisCall: MAX_TURNS_PER_SLICE, maxTotalTurns: turnBudget, deadline, minCallMs: RUN_CALL_RESERVE_MS, minVerifyMs: 30_000, maxRevisions: runMaxRevisions });
 
   // ── Outcome ─────────────────────────────────────────────────────────────
   switch (outcome.kind) {

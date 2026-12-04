@@ -244,6 +244,8 @@ export interface LoopLimits {
    *  on a completed finish (run-slice-guard). With less time left, finish
    *  is deferred cleanly to the next slice rather than skipping verification. */
   minVerifyMs?: number;
+  /** Maximum verification send-backs before a completed finish stands (D12; default MAX_REVISIONS = 2). */
+  maxRevisions?: number;
   /** Optional clock override for deterministic tests; defaults to Date.now. */
   now?: () => number;
 }
@@ -579,7 +581,8 @@ export async function runLoop(state: LoopState, deps: LoopDeps, limits: LoopLimi
       // sent back on the mechanical findings alone — the verifier is not
       // consulted for that finish. Only a mechanically sound finish is
       // read by the second reader, for the semantic remainder.
-      if (r.finish?.outcome === "completed" && (state.revisions ?? 0) < MAX_REVISIONS && (deps.mechanicalCheck || deps.verify)) {
+      const maxRevisions = limits.maxRevisions ?? MAX_REVISIONS;
+      if (r.finish?.outcome === "completed" && (state.revisions ?? 0) < maxRevisions && (deps.mechanicalCheck || deps.verify)) {
         let verdict: Verdict | null = null;
         const mechanical = await deps.mechanicalCheck?.(r.finish);
         if (mechanical && mechanical.gaps.length) verdict = { pass: false, gaps: mechanical.gaps };
