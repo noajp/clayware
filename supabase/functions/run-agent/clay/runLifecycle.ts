@@ -159,9 +159,9 @@ export async function noteMemoryUse(
 ): Promise<void> {
   if (!ids.length) return;
   try {
-    const { recorded, promoted } = await recordMemoryUses(admin, runId, ids);
-    if (recorded) await step("memory", `記憶を参照しました（${recorded} 件）`);
-    if (promoted.length) await step("memory", `よく使う記憶を durable に昇格しました: ${promoted.join("、")}`);
+    const { recorded, promoted, promotedTitles } = await recordMemoryUses(admin, runId, ids);
+    if (recorded.length > 0) await step("memory", `記憶を参照しました（${recorded.length} 件）`);
+    if (promoted.length > 0) await step("memory", `よく使う記憶を durable に昇格しました: ${(promotedTitles.length ? promotedTitles : promoted).join("、")}`);
   } catch (e) {
     console.error("run-agent: memory use recording failed", e instanceof Error ? e.message : e);
   }

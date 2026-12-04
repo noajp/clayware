@@ -240,7 +240,7 @@ import { constraintDraftSignals, constraintOfferCandidate, constraintOfferText, 
 import { recordIntegrationAuthFailure, recordIntegrationUse } from "../_shared/credentialUseAudit.ts";
 import { budgetMonthStart, loadRunBudget, USER_MONTHLY_BUDGET_USD } from "./budget.ts";
 import { chatBudgetNote, chatBudgetStop, chatStartCost } from "./chatBudget.ts";
-import { captureMemories, captureScopeOf, landingWorthDistilling, loadStepTitles } from "./memoryCapture.ts";
+import { captureMemories, captureScopeOf, DISTILL_MODEL, landingWorthDistilling, loadTurnSteps, turnStepsSinceLastMessage, turnToolCount } from "./memoryCapture.ts";
 import { loadMemoryContext, recordMemoryUses } from "../_shared/memoryDb.ts";
 import { requestContent, type Attachment } from "../_shared/attachments.ts";
 
@@ -305,6 +305,10 @@ export type Transcript = {
   frozenAt?: string;
   /** Toolset schema version frozen at conversation start (CUX-00). */
   toolsetVersion?: number;
+  /** Context-injection shape marker (2 = append-only <clay-memory> user block + role:'system' deltas). */
+  contextShape?: number;
+  /** Self-selected harness id read via readHarness during an unbound Element run (harness-index-in-context). */
+  readHarnessId?: string | null;
   /** What per-turn dynamic context has already been announced via role:'system'. */
   announced?: ChatAnnounced;
   /** Per-conversation call state: required betas, 400-disabled features, lastMessageId. */
@@ -782,7 +786,7 @@ async function converse(a: ExecArgs, said: string): Promise<void> {
     // entry, so retrieval switches off in one place.
     const mem = await loadMemoryContext(userDb, {
       query: [ctx.strategy.name, said].join(" "),
-      spaceId: run.activity_space_id, elementId: null,
+      spaceId: run.activity_space_id, elementId: null, includePersonal: false,
     }, admin).catch(() => null);
     if (mem) {
       ctx.memories = mem.text;
@@ -988,31 +992,31 @@ async function converse(a: ExecArgs, said: string): Promise<void> {
       .eq("id", run.id).eq("status", "running");
   };
   switch (outcome.kind) {
-    case "finished":
-      await wait(outcome.finish.summary);
+    case "finished": {
       await addStep(admin, run.id, "reply", outcome.finish.summary, outcome.finish.message);
-      // Memory: a landed turn that did real tool work is distilled the
-      // same way a run's finish is — scope follows the conversation's
-      // own boundary (its Space, or the person when it has none).
-      if (landingWorthDistilling(toolCallsThisTurn)) {
-        const { data: strategy } = await userDb.from("strategies").select("name").eq("id", strategyId).maybeSingle();
-        await captureMemories({
-          admin, userId: user.id,
-          scope: captureScopeOf(run.activity_space_id), spaceId: run.activity_space_id,
-          material: {
-            finishSummary: outcome.finish.summary, finishMessage: outcome.finish.message,
-            stepTitles: await loadStepTitles(admin, run.id),
-            verdictGaps: [], integrationNames: [],
-            subjectTitle: strategy?.name ?? null, subjectDescription: null, personSaid: said || null,
-          },
-          call: { client: modelClient, model, recordUsage },
-          budgetOk: spentBefore + usage.cost < budget && usage.cost < MAX_RUN_COST_USD,
-          sourceRunId: run.id, sourceSessionId: null,
-          links: { strategyId },
-          noteKept: async (titles) => { await addStep(admin, run.id, "memory", `記憶に残しました: ${titles.join("、")}`); },
-        });
-      }
+      // Memory (memory-capture-repair): distill synchronously before wait() using Haiku 5.5.
+      const turnSteps = await loadTurnSteps(admin, run.id);
+      const turnTools = turnToolCount(turnSteps);
+      const { data: strategy } = await userDb.from("strategies").select("name").eq("id", strategyId).maybeSingle();
+      await captureMemories({
+        admin, userId: user.id,
+        scope: captureScopeOf(run.activity_space_id), spaceId: run.activity_space_id,
+        material: {
+          finishSummary: outcome.finish.summary, finishMessage: outcome.finish.message,
+          stepTitles: turnStepsSinceLastMessage(turnSteps).map((s) => s.title),
+          verdictGaps: [], integrationNames: [],
+          subjectTitle: strategy?.name ?? null, subjectDescription: null, personSaid: said || null,
+        },
+        call: { client: modelClient, model: DISTILL_MODEL, recordUsage },
+        budgetOk: spentBefore + usage.cost < budget && usage.cost < MAX_RUN_COST_USD,
+        thresholdOk: landingWorthDistilling(turnTools),
+        sourceRunId: run.id, sourceSessionId: null,
+        links: { strategyId },
+        noteKept: async (titles) => { await addStep(admin, run.id, "memory", `記憶に残しました: ${titles.join("、")}`); },
+      });
+      await wait(outcome.finish.summary);
       return;
+    }
     case "yield": {
       // The answer is still being worked out: the next slice carries on.
       const token = crypto.randomUUID();

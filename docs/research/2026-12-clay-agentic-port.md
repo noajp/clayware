@@ -54,7 +54,7 @@ Claude（Messages API・Managed Agents・Claude Code・Agent SDK）の Agentic �
 | 2 | [`CUX-00`](2026-12-clay-agentic-port/chat-ux.md#cux-00) | chat-ux | P0 | M | needs_change | セッション中は tools と system を変えない（prompt cache と preserved thinking の前提） | 済（Wave 2.1） |
 | 3 | [`chat-request-v2`](2026-12-clay-agentic-port/chat-call.md#chat-request-v2) | chat-call | P0 | M | needs_change | 会話履歴の prompt caching（トップレベルの自動 cache_control と、前回の末尾への明示の読み出し点）、effort… | 済（Wave 2.1） |
 | 4 | [`chat-wire-stable`](2026-12-clay-agentic-port/chat-call.md#chat-wire-stable) | chat-call | P1 | S | needs_change | 送った文字列をそのまま送り直す（履歴の直列化を安定させる） | 済（Wave 2.1） |
-| 5 | [`memory-turn-block-append-only`](2026-12-clay-agentic-port/memory-skills.md#memory-turn-block-append-only) | memory-skills | P0 | M | needs_change | Claude Code の MEMORY.md 索引(常に見える1行ずつの索引、本文は必要時に読む)を、プロンプトキャッシュと preser… | 未着手 |
+| 5 | [`memory-turn-block-append-only`](2026-12-clay-agentic-port/memory-skills.md#memory-turn-block-append-only) | memory-skills | P0 | M | needs_change | Claude Code の MEMORY.md 索引(常に見える1行ずつの索引、本文は必要時に読む)を、プロンプトキャッシュと preser… | 済（Wave 2.6） |
 | 6 | [`EVO-03`](2026-12-clay-agentic-port/evals-observability.md#evo-03) | evals-observability | P0 | M | needs_change | prompt cache の接頭辞の安定と preserved thinking（append-only）の回帰検査。資料の prefix_… | 済（Wave 2.2） |
 | 7 | [`EVO-04`](2026-12-clay-agentic-port/evals-observability.md#evo-04) | evals-observability | P0 | M | needs_change | 安全な段階適用（機能を会話の途中で切り替えない）。ベータ機能が 400 で断られたときの退避 | 済（Wave 2.2） |
 | 8 | [`EVO-09`](2026-12-clay-agentic-port/evals-observability.md#evo-09) | evals-observability | P1 | S | needs_change | 本番での append-only とキャッシュの実測（thinking block-binding の報告、cache diagnostic… | 済（Wave 2.2） |
@@ -73,9 +73,9 @@ Claude（Messages API・Managed Agents・Claude Code・Agent SDK）の Agentic �
 | 21 | [`CM-02`](2026-12-clay-agentic-port/connectors-mcp.md#cm-02) | connectors-mcp | P0 | S | needs_change | MCP サーバへのサインイン直後に道具が使える（Claude のコネクタは認可が済むと道具一覧が出る） | 未着手 |
 | 22 | [`CM-03`](2026-12-clay-agentic-port/connectors-mcp.md#cm-03) | connectors-mcp | P0 | M | needs_change | コネクタの状態を正直に示し、再接続したら元の会話に戻る（Claude の『Connect』→ 認可 → 同じ会話で続行） | 未着手 |
 | 23 | [`CM-04`](2026-12-clay-agentic-port/connectors-mcp.md#cm-04) | connectors-mcp | P1 | M | needs_change | 会話の途中でコネクタが増減しても履歴を書き換えない（MCP の tools list_changed、Claude Code の『後から接続… | 済（Wave 2.1 + 2.4） |
-| 24 | [`memory-tools-core-scope`](2026-12-clay-agentic-port/memory-skills.md#memory-tools-core-scope) | memory-skills | P0 | S | needs_change | memory tool の「いつでも読める・書ける」(/memories を常に view / create できる)。Claude Cod… | 未着手 |
-| 25 | [`memory-capture-repair`](2026-12-clay-agentic-port/memory-skills.md#memory-capture-repair) | memory-skills | P0 | S | needs_change | Claude Code の auto-memory のうち「仕事の後に自動で残す」側。Clay の蒸留(finish / 着地)が実際に動く… | 未着手 |
-| 26 | [`harness-index-in-context`](2026-12-clay-agentic-port/memory-skills.md#harness-index-in-context) | memory-skills | P0 | M | needs_change | Agent Skills の progressive disclosure(説明は常に文脈、本文は必要時に読む)と、説明による自動選択。PR… | 未着手 |
+| 24 | [`memory-tools-core-scope`](2026-12-clay-agentic-port/memory-skills.md#memory-tools-core-scope) | memory-skills | P0 | S | needs_change | memory tool の「いつでも読める・書ける」(/memories を常に view / create できる)。Claude Cod… | 済（Wave 2.6） |
+| 25 | [`memory-capture-repair`](2026-12-clay-agentic-port/memory-skills.md#memory-capture-repair) | memory-skills | P0 | S | needs_change | Claude Code の auto-memory のうち「仕事の後に自動で残す」側。Clay の蒸留(finish / 着地)が実際に動く… | 済（Wave 2.6） |
+| 26 | [`harness-index-in-context`](2026-12-clay-agentic-port/memory-skills.md#harness-index-in-context) | memory-skills | P0 | M | needs_change | Agent Skills の progressive disclosure(説明は常に文脈、本文は必要時に読む)と、説明による自動選択。PR… | 済（Wave 2.6） |
 | 27 | [`EVO-01`](2026-12-clay-agentic-port/evals-observability.md#evo-01) | evals-observability | P0 | S | needs_change | 信頼性：時間切れを失敗にしない（Claude Code / Agent SDK は途中で切れても続きから進む）。スライス期限による中断を『続… | 済（Wave 2.1 + 2.3） |
 | 28 | [`chat-slice-deadline`](2026-12-clay-agentic-port/chat-call.md#chat-slice-deadline) | chat-call | P0 | M | needs_change | ストリームと続き（continuation）の設計。110 秒のスライスの中でモデル呼び出しを安全に区切る | 済（Wave 2.1） |
 | 29 | [`run-slice-guard`](2026-12-clay-agentic-port/run-call.md#run-slice-guard) | run-call | P0 | S | needs_change | 長い応答でリクエストが時間切れにならないための扱い（Claude 側の推奨はストリーミング。Edge Function の 110 秒の枠で… | 済（Wave 2.3） |

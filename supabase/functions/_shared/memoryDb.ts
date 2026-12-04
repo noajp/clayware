@@ -48,6 +48,27 @@ export interface MemoryContextLoad {
   /** Bodies picked for this work: search hits + the Element's own
    *  recent episodes. */
   bodies: MemoryRow[];
+  /** Optional conversational promotion offer text when a durable procedure entered. */
+  offerText?: string | null;
+}
+
+/** Pure. Decides how the durable index and search results are scoped to a Space
+ *  and whether personal memories are included (memory-tools-core-scope):
+ *  panel chats include personal memories; Space-shared Element runs and
+ *  Portfolio conversations exclude personal memories so private notes never
+ *  leak into shared run records. */
+export function memoryIndexFilterOf(args: { spaceId: string | null; includePersonal?: boolean }): {
+  mode: "all" | "space_only" | "space_and_personal";
+  spaceId: string | null;
+  filterPersonalFromSearch: boolean;
+} {
+  if (!args.spaceId) {
+    return { mode: "all", spaceId: null, filterPersonalFromSearch: false };
+  }
+  if (args.includePersonal) {
+    return { mode: "space_and_personal", spaceId: args.spaceId, filterPersonalFromSearch: false };
+  }
+  return { mode: "space_only", spaceId: args.spaceId, filterPersonalFromSearch: true };
 }
 
 /**
@@ -60,14 +81,19 @@ export interface MemoryContextLoad {
  */
 export async function loadMemoryContext(
   db: SupabaseClient,
-  args: { query: string; spaceId: string | null; elementId: string | null },
+  args: { query: string; spaceId: string | null; elementId: string | null; includePersonal?: boolean },
   admin?: SupabaseClient,
 ): Promise<MemoryContextLoad> {
+  const filter = memoryIndexFilterOf({ spaceId: args.spaceId, includePersonal: args.includePersonal });
   const indexQuery = db.from("memories").select(ROW_COLS)
     .eq("layer", "durable").eq("status", "active")
     .order("pinned", { ascending: false }).order("use_count", { ascending: false })
     .order("created_at", { ascending: false }).limit(200);
-  const scoped = args.spaceId ? indexQuery.eq("activity_space_id", args.spaceId) : indexQuery;
+  const scoped = filter.mode === "space_and_personal" && filter.spaceId
+    ? indexQuery.or(`activity_space_id.eq.${filter.spaceId},scope.eq.personal`)
+    : filter.mode === "space_only" && filter.spaceId
+    ? indexQuery.eq("activity_space_id", filter.spaceId).eq("scope", "space")
+    : indexQuery;
   const [{ data: indexData }, { data: searchData }, { data: episodeData }] = await Promise.all([
     scoped,
     args.query.trim()
@@ -80,19 +106,15 @@ export async function loadMemoryContext(
       : Promise.resolve({ data: [] as unknown[] }),
   ]);
   const indexRows = (indexData ?? []) as unknown as MemoryRow[];
-  const ranked = (searchData ?? []) as unknown as RankedMemory[];
+  const rawRanked = (searchData ?? []) as unknown as RankedMemory[];
+  const ranked = filter.filterPersonalFromSearch
+    ? rawRanked.filter((m) => m.scope !== "personal")
+    : rawRanked;
   const episodes = (episodeData ?? []) as unknown as MemoryRow[];
   const bodies = pickBodies(ranked, episodes, args.elementId);
   const section = memorySection(indexRows, bodies);
   let text = section.text;
-  // The promotion path's conversational offer (condition 5, decision
-  // 9): when a durable procedure's body actually enters a conversation,
-  // the offer to make it standing may ride the section — once per
-  // memory, ever. The stamp is the engine's bookkeeping, so it goes
-  // through the service role when the caller provides it; without one,
-  // no offer is made (an offer that cannot be marked is not made at
-  // all — under-offer rather than nag). A memory already promoted is
-  // stamped silently: the question is settled.
+  let offerText: string | null = null;
   if (admin) {
     try {
       const candidate = promotionOfferCandidate(bodies);
@@ -102,11 +124,14 @@ export async function loadMemoryContext(
         await admin.from("memories")
           .update({ promotion_offered_at: new Date().toISOString() })
           .eq("id", candidate.id).is("promotion_offered_at", null);
-        if (!(promoted ?? []).length) text = `${text}\n\n${promotionOfferText(candidate)}`;
+        if (!(promoted ?? []).length) {
+          offerText = promotionOfferText(candidate);
+          text = `${text}\n\n${offerText}`;
+        }
       }
     } catch { /* the offer is a courtesy; retrieval never fails for it */ }
   }
-  return { text, usedIds: section.usedIds, indexRows, bodies };
+  return { text, usedIds: section.usedIds, indexRows, bodies, offerText };
 }
 
 /**
@@ -120,9 +145,10 @@ export async function loadMemoryContext(
  */
 export async function recordMemoryUses(
   admin: SupabaseClient, runId: string, memoryIds: readonly string[],
-): Promise<{ recorded: string[]; promoted: string[] }> {
+): Promise<{ recorded: string[]; promoted: string[]; promotedTitles: string[] }> {
   const recorded: string[] = [];
   const promoted: string[] = [];
+  const promotedTitles: string[] = [];
   for (const id of [...new Set(memoryIds)]) {
     try {
       const { data: use, error } = await admin.from("memory_uses")
@@ -139,10 +165,11 @@ export async function recordMemoryUses(
       if (promotionDue({ ...m, use_count: nextCount })) {
         await promoteMemory(admin, { ...m, use_count: nextCount });
         promoted.push(id);
+        promotedTitles.push(m.title || id);
       }
     } catch { /* best-effort bookkeeping */ }
   }
-  return { recorded, promoted };
+  return { recorded, promoted, promotedTitles };
 }
 
 /**

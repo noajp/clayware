@@ -39,7 +39,7 @@ export interface CatalogTool extends ToolDef {
   effect: ToolEffect;
 }
 
-const DELETES = new Set(["deleteElement", "deleteSubelement", "deleteObject", "bulkDeleteElements", "removeIntent", "deleteInitiative", "removeDependency", "deleteSustainment"]);
+const DELETES = new Set(["deleteElement", "deleteSubelement", "deleteObject", "bulkDeleteElements", "removeIntent", "deleteInitiative", "removeDependency", "deleteSustainment", "forget_memory"]);
 const READS = new Set([
   "listObjects", "getObject", "listElements", "getElement", "findByText", "getProgress", "getRecentActivity", "listWorkers", "listDependencies",
   "listInitiatives", "getInitiative", "getInitiativeExecution", "listFiles", "searchFiles", "readFile", "listHarnesses", "readHarness",
@@ -167,7 +167,7 @@ export const ENTRY_POLICIES: Record<Entry, EntryPolicy> = {
     // behind the search.
     core: [...READ_CORE, "createInitiative", "createElements", "updateElement", "writeFile", "createDocument",
       "addElementComment", "listElementComments", "addElementAssignee", "listWorkers", "createObject", "updateObject",
-      "listConnections", "getRecentActivity", "search", "recall_memory", "getRunReport"],
+      "listConnections", "getRecentActivity", "search", "recall_memory", "remember", "readHarness", "getRunReport"],
   },
   // A conversation settles a Portfolio's intent: it reads anything and writes
   // the Portfolio's record and files. Breaking it down into Objects and
@@ -176,7 +176,7 @@ export const ENTRY_POLICIES: Record<Entry, EntryPolicy> = {
     effects: ["read"],
     writeAreas: ["strategy", "files", "memory", "connection"],
     also: ["removeIntent"],
-    core: [...READ_CORE, "getInitiativeExecution", "updateInitiative", "createInitiative", "addIntent", "updateIntent", "removeIntent", "writeInitiativeDefinition", "readHarness"],
+    core: [...READ_CORE, "getInitiativeExecution", "updateInitiative", "createInitiative", "addIntent", "updateIntent", "removeIntent", "writeInitiativeDefinition", "readHarness", "recall_memory", "remember"],
   },
   // An Element's run (started by a person or an automation, possibly on
   // input from outside): it reads anything and does the work on the board
@@ -189,8 +189,8 @@ export const ENTRY_POLICIES: Record<Entry, EntryPolicy> = {
     effects: ["read"],
     writeAreas: ["execution", "files"],
     approveAreas: ["strategy", "harness"],
-    core: [...READ_CORE.filter((n) => n !== "listHarnesses"), "createElement", "updateElement", "addElementComment", "createSubelement", "toggleSubelementComplete",
-      "listElementComments", "search"],
+    core: [...READ_CORE, "createElement", "updateElement", "addElementComment", "createSubelement", "toggleSubelementComplete",
+      "listElementComments", "search", "recall_memory", "readHarness"],
   },
   // An AI outside Clayware (clayware-mcp) working as the person who
   // connected it: the panel's reach, with the outside model as the brain

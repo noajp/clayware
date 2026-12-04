@@ -3,18 +3,20 @@
 // sealed finish, a conversation turn's landing — with everything the
 // distillation may see and a recordUsage to charge it to the run.
 // Everything in here is best-effort by construction: capture never
-// throws, never blocks the finish it rides on, and silently does
-// nothing when the toggle is off, the model is another provider's
-// (the small auxiliary calls are Anthropic-shaped, as the verifier's
-// is), or the budget is spent — memory is the layer above the record,
-// never a condition of it.
+// throws, never blocks the finish it rides on, and logs every attempt
+// (including skip reason, candidate count, written count, stop_reason)
+// onto run_events so 0-episode turns are mechanically observable.
 
 import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
 import type Anthropic from "npm:@anthropic-ai/sdk@0.110.0";
-import type { ModelUsage } from "../_shared/aiPricing.ts";
+import type { ModelUsage, UsageMeta } from "../_shared/aiPricing.ts";
 import { DISTILL_SCHEMA, DISTILL_SYSTEM, distillPrompt, readDistilledCandidates, type DistillMaterial } from "../_shared/memoryDistill.ts";
 import { captureEnabled, writeDistilledEpisodes } from "../_shared/memoryDb.ts";
 import type { MemoryScope } from "../_shared/memoryStore.ts";
+import { recordRunEvent } from "../_shared/runEvents.ts";
+
+/** Default fast model for episode distillation (memory-capture-repair). */
+export const DISTILL_MODEL = "claude-haiku-5-5" as const;
 
 /** Pure. Whose memory a run's work becomes: its Space's when it has
  *  one, its person's when it does not. A conversation's scope follows
@@ -32,42 +34,83 @@ export function landingWorthDistilling(toolCallsThisTurn: number): boolean {
   return toolCallsThisTurn >= LANDING_TOOL_THRESHOLD;
 }
 
+export interface StepSummaryRow {
+  type: string;
+  title: string;
+}
+
+const TOOL_STEP_TYPES = new Set(["action", "write", "error"]);
+
+/** Pure. Extracts the steps belonging to the current conversation turn
+ *  (strictly after the last `message` step, or all steps if none). */
+export function turnStepsSinceLastMessage<T extends StepSummaryRow>(steps: readonly T[]): T[] {
+  let lastMessageIdx = -1;
+  for (let i = steps.length - 1; i >= 0; i--) {
+    if (steps[i].type === "message") {
+      lastMessageIdx = i;
+      break;
+    }
+  }
+  return lastMessageIdx >= 0 ? steps.slice(lastMessageIdx + 1) : [...steps];
+}
+
+/** Pure. Counts substantive tool steps (action / write / error, including
+ *  server tools such as web_search and code_execution) in the current turn. */
+export function turnToolCount(steps: readonly StepSummaryRow[]): number {
+  return turnStepsSinceLastMessage(steps).filter((s) => TOOL_STEP_TYPES.has(s.type)).length;
+}
+
+/** Loads the latest `limit` steps of a run in chronological order (type + title only). */
+export async function loadTurnSteps(admin: SupabaseClient, runId: string, limit = 60): Promise<StepSummaryRow[]> {
+  const { data } = await admin.from("agent_run_steps")
+    .select("type, title").eq("run_id", runId).order("idx", { ascending: false }).limit(limit);
+  return ((data ?? []) as StepSummaryRow[]).reverse();
+}
+
 /** Step titles of a run, in order — the only part of the steps a
  *  distillation may ever see. */
 export async function loadStepTitles(admin: SupabaseClient, runId: string, limit = 60): Promise<string[]> {
-  const { data } = await admin.from("agent_run_steps")
-    .select("title").eq("run_id", runId).order("idx", { ascending: true }).limit(limit);
-  return ((data ?? []) as { title: string }[]).map((s) => s.title);
+  const steps = await loadTurnSteps(admin, runId, limit);
+  return turnStepsSinceLastMessage(steps).map((s) => s.title);
 }
 
 export interface DistillCall {
   client: Anthropic;
-  model: string;
-  recordUsage: (u: ModelUsage) => Promise<void>;
+  model?: string;
+  recordUsage: (u: ModelUsage, meta?: UsageMeta) => Promise<void>;
   signal?: AbortSignal;
 }
 
+export interface DistillResult {
+  candidates: ReturnType<typeof readDistilledCandidates>;
+  stopReason: string | null;
+}
+
 /**
- * One distillation: the model reads the digest at low effort and
- * answers in the schema; the candidates come back validated (capped,
- * scrubbed, cleared of instruction shapes) by memoryDistill. Any
- * failure — unreadable answer included — is zero candidates.
+ * One distillation: Haiku 5.5 with thinking disabled reads the digest at low
+ * effort and answers in the schema; the candidates come back validated
+ * (capped, scrubbed, cleared of instruction shapes) by memoryDistill.
  */
-export async function distillOnce(call: DistillCall, material: DistillMaterial) {
+export async function distillOnce(call: DistillCall, material: DistillMaterial): Promise<DistillResult> {
+  const model = call.model || DISTILL_MODEL;
   // deno-lint-ignore no-explicit-any
   const res: any = await call.client.messages.create({
-    model: call.model,
-    max_tokens: 2000,
+    model,
+    max_tokens: 4000,
+    thinking: { type: "disabled" },
     system: DISTILL_SYSTEM,
     messages: [{ role: "user", content: distillPrompt(material) }],
     output_config: { effort: "low", format: { type: "json_schema", schema: DISTILL_SCHEMA } },
   // deno-lint-ignore no-explicit-any
   } as any, call.signal ? { signal: call.signal } : undefined);
-  await call.recordUsage((res.usage ?? {}) as ModelUsage);
+  const stopReason = typeof res.stop_reason === "string" ? res.stop_reason : null;
+  await call.recordUsage((res.usage ?? {}) as ModelUsage, { model, stopReason });
   const text = ((res.content ?? []) as { type: string; text?: string }[])
     .find((b) => b.type === "text")?.text ?? "";
-  return readDistilledCandidates(text);
+  return { candidates: readDistilledCandidates(text), stopReason };
 }
+
+export type CaptureSkipReason = "threshold" | "no_call" | "budget" | "toggle";
 
 export interface CaptureArgs {
   admin: SupabaseClient;
@@ -77,6 +120,8 @@ export interface CaptureArgs {
   material: DistillMaterial;
   call: DistillCall | null; // null: no Anthropic-shaped call available
   budgetOk: boolean;
+  /** Optional pre-checked threshold flag (when false, logs skipped='threshold'). */
+  thresholdOk?: boolean;
   sourceRunId: string | null;
   sourceSessionId: string | null;
   links: { elementId?: string | null; strategyId?: string | null };
@@ -84,21 +129,52 @@ export interface CaptureArgs {
   noteKept?: (titles: string[]) => Promise<void>;
 }
 
+async function logDistillAttempt(
+  args: Pick<CaptureArgs, "admin" | "sourceRunId" | "spaceId">,
+  payload: { skipped?: CaptureSkipReason; candidates: number; written: number; stop_reason: string | null },
+): Promise<void> {
+  if (!args.sourceRunId) return;
+  await recordRunEvent(args.admin, {
+    runId: args.sourceRunId,
+    spaceId: args.spaceId,
+    kind: "usage",
+    payload: { purpose: "memory_distill", ...payload },
+  }).catch(() => {});
+}
+
 /**
- * The one capture path every driver shares: toggle, budget and model
- * gates, then distill and write episodes through the store's dedupe.
- * Returns how many memories were kept. Never throws.
+ * The one capture path every driver shares: threshold, model, budget and toggle
+ * gates, then distill and write episodes through the store's dedupe. Logs every
+ * attempt to run_events with purpose='memory_distill'. Never throws.
  */
 export async function captureMemories(args: CaptureArgs): Promise<number> {
   try {
-    if (!args.call || !args.budgetOk) return 0;
-    if (!(await captureEnabled(args.admin, args.scope, args.spaceId, args.userId))) return 0;
-    const candidates = await distillOnce(args.call, args.material);
-    if (!candidates.length) return 0;
+    if (args.thresholdOk === false) {
+      await logDistillAttempt(args, { skipped: "threshold", candidates: 0, written: 0, stop_reason: null });
+      return 0;
+    }
+    if (!args.call) {
+      await logDistillAttempt(args, { skipped: "no_call", candidates: 0, written: 0, stop_reason: null });
+      return 0;
+    }
+    if (!args.budgetOk) {
+      await logDistillAttempt(args, { skipped: "budget", candidates: 0, written: 0, stop_reason: null });
+      return 0;
+    }
+    if (!(await captureEnabled(args.admin, args.scope, args.spaceId, args.userId))) {
+      await logDistillAttempt(args, { skipped: "toggle", candidates: 0, written: 0, stop_reason: null });
+      return 0;
+    }
+    const { candidates, stopReason } = await distillOnce(args.call, args.material);
+    if (!candidates.length) {
+      await logDistillAttempt(args, { candidates: 0, written: 0, stop_reason: stopReason });
+      return 0;
+    }
     const written = await writeDistilledEpisodes(args.admin, {
       scope: args.scope, spaceId: args.spaceId, userId: args.userId, candidates,
       sourceRunId: args.sourceRunId, sourceSessionId: args.sourceSessionId, links: args.links,
     });
+    await logDistillAttempt(args, { candidates: candidates.length, written, stop_reason: stopReason });
     if (written > 0 && args.noteKept) {
       await args.noteKept(candidates.slice(0, written).map((c) => c.title)).catch(() => {});
     }

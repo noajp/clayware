@@ -477,9 +477,31 @@ async function resolveRunDefinitions(
       strategies.set(s.id, { definition_id: s.definition_id });
     }
   }
+  const spaceIds = [...new Set(runs.map((r) => r.activity_space_id).filter((x): x is string => !!x))];
+  const spaceDefaults = new Map<string, string>();
+  if (spaceIds.length) {
+    try {
+      const { data } = await admin.from("activity_spaces").select("id, default_definition_id").in("id", spaceIds).not("default_definition_id", "is", null);
+      for (const sp of (data ?? []) as { id: string; default_definition_id: string | null }[]) {
+        if (sp.default_definition_id) spaceDefaults.set(sp.id, sp.default_definition_id);
+      }
+    } catch { /* optional fallback when activity_spaces is absent */ }
+  }
+  const readHarnesses = new Map<string, string>();
+  const runIdsForRead = runs.filter((r) => !r.rehearsal && r.element_id).map((r) => r.id);
+  if (runIdsForRead.length) {
+    try {
+      const { data } = await admin.from("agent_runs").select("id, read_harness_id:transcript->>readHarnessId").in("id", runIdsForRead);
+      for (const r of (data ?? []) as { id: string; read_harness_id?: string | null }[]) {
+        if (typeof r.read_harness_id === "string" && r.read_harness_id) readHarnesses.set(r.id, r.read_harness_id);
+      }
+    } catch { /* optional fallback when transcript column is absent */ }
+  }
   const definitionIds = [...new Set([
     ...[...elements.values()].map((e) => e.definition_id),
     ...[...strategies.values()].map((s) => s.definition_id),
+    ...spaceDefaults.values(),
+    ...readHarnesses.values(),
   ].filter((x): x is string => !!x))];
   const definitions = new Map<string, DefinitionRow>();
   if (definitionIds.length) {
@@ -505,6 +527,10 @@ async function resolveRunDefinitions(
           const defId = strategies.get(sid)?.definition_id ?? null;
           if (defId && defId !== ownId) candidates.push(candidateOf(defId));
         }
+        const spaceDefId = run.activity_space_id ? (spaceDefaults.get(run.activity_space_id) ?? null) : null;
+        if (spaceDefId && spaceDefId !== ownId) candidates.push(candidateOf(spaceDefId));
+        const readDefId = readHarnesses.get(run.id) ?? null;
+        if (readDefId) candidates.push(candidateOf(readDefId));
         resolved = resolveDefinition(candidates).id;
       }
     } else if (run.strategy_id) {
