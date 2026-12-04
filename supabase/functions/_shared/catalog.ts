@@ -15,7 +15,7 @@ import { NOTE_WRITE_TOOLS, NOTE_WRITE_TOOL_NAMES, runNoteTool } from "./noteTool
 import { ORG_TOOL_NAMES, VISION_TOOLS, runOrgTool } from "./orgTools.ts";
 import { AUTOMATION_READ_TOOLS, AUTOMATION_TOOL_NAMES, AUTOMATION_WRITE_TOOLS, runAutomationTool } from "./automationTools.ts";
 import { RUN_EVIDENCE_TOOLS, RUN_EVIDENCE_TOOL_NAMES, runRunEvidenceTool } from "./runEvidence.ts";
-import { schemaViolationMessage, validateArgs } from "./validateArgs.ts";
+import { schemaHint, schemaViolationMessage, signatureOf, validateArgs } from "./validateArgs.ts";
 import { bindSpaceInput } from "./spaceScope.ts";
 import type { RunToolDef } from "./toolLoading.ts";
 
@@ -160,7 +160,13 @@ export const ENTRY_POLICIES: Record<Entry, EntryPolicy> = {
   // The AI panel: the person at the keyboard asked, and confirms deletes in the chat.
   panel: {
     effects: ["read", "write", "delete"],
-    core: [...READ_CORE, "createInitiative", "createElements", "updateElement", "writeFile", "createDocument"],
+    // The core is what the panel's conversations actually call (the run
+    // records' counts): a tool used in most conversations is loaded up
+    // front, so its call carries its real argument names; the rest wait
+    // behind the search.
+    core: [...READ_CORE, "createInitiative", "createElements", "updateElement", "writeFile", "createDocument",
+      "addElementComment", "listElementComments", "addElementAssignee", "listWorkers", "createObject", "updateObject",
+      "listConnections", "getRecentActivity", "search", "recall_memory", "getRunReport"],
   },
   // A conversation settles a Portfolio's intent: it reads anything and writes
   // the Portfolio's record and files. Breaking it down into Objects and
@@ -182,7 +188,8 @@ export const ENTRY_POLICIES: Record<Entry, EntryPolicy> = {
     effects: ["read"],
     writeAreas: ["execution", "files"],
     approveAreas: ["strategy", "harness"],
-    core: [...READ_CORE.filter((n) => n !== "listHarnesses"), "createElement", "updateElement", "addElementComment", "createSubelement", "toggleSubelementComplete"],
+    core: [...READ_CORE.filter((n) => n !== "listHarnesses"), "createElement", "updateElement", "addElementComment", "createSubelement", "toggleSubelementComplete",
+      "listElementComments", "search"],
   },
   // An AI outside Clayware (clayware-mcp) working as the person who
   // connected it: the panel's reach, with the outside model as the brain
@@ -243,9 +250,13 @@ export function summaryOf(description: string): string {
   return (m ? m[1] : description.trim()).slice(0, 120);
 }
 
-/** Pure. The names and one-line descriptions of the deferred tools, for the
- *  system prompt: the model knows what exists and loads a tool by searching
- *  for its name. */
+/** The line every deferred-tool index opens with: what the parentheses
+ *  are, and that a wrong guess is answered with the definition. */
+export const INDEX_HEAD = "括弧の中は引数の名前（? は省略できる）。ここにない名前を推測しない。型や選択肢が要るときは道具の検索で名前を探すと定義が読み込まれる。引数が違えば、答えにその道具の定義が返る。";
+
+/** Pure. The names, argument names and one-line descriptions of the
+ *  deferred tools, for the system prompt: the model knows what exists and
+ *  how to call it, and loads the full definition by searching its name. */
 export function catalogIndex(tools: (RunToolDef & { area?: ToolArea })[]): string {
   const deferred = tools.filter((t) => t.defer);
   if (!deferred.length) return "";
@@ -253,9 +264,9 @@ export function catalogIndex(tools: (RunToolDef & { area?: ToolArea })[]): strin
   const groups = new Map<string, string[]>();
   for (const t of deferred) {
     const g = t.area ? label[t.area] : "その他";
-    groups.set(g, [...(groups.get(g) ?? []), `- ${t.name}: ${summaryOf(t.description)}`]);
+    groups.set(g, [...(groups.get(g) ?? []), `- ${signatureOf(t.name, t.input_schema)}: ${summaryOf(t.description)}`]);
   }
-  return `# ほかに使える道具（使うときは道具の検索で名前を探すと読み込まれる）\n${[...groups].map(([g, lines]) => `## ${g}\n${lines.join("\n")}`).join("\n")}`;
+  return `# ほかに使える道具\n${INDEX_HEAD}\n${[...groups].map(([g, lines]) => `## ${g}\n${lines.join("\n")}`).join("\n")}`;
 }
 
 // ── Executor ────────────────────────────────────────────────────────────────
@@ -300,7 +311,7 @@ export async function runCatalogTool(
   // shape as the executor's own, and the dispatch seam files it on
   // the mechanical log as a schema violation.
   const problems = validateArgs(tool.input_schema, input);
-  if (problems.length) return { ok: false, error: schemaViolationMessage(name, problems) };
+  if (problems.length) return { ok: false, error: schemaViolationMessage(name, problems, schemaHint(name, tool.input_schema)) };
   // A Portfolio made from a Space-bound entry stays in that Space: its
   // Vision and parent are checked against it (strategyTools.ts).
   if (name === "createInitiative" && spaceId && !input.spaceId) input = { ...input, spaceId };

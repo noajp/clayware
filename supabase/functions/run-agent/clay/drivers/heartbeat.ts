@@ -3,7 +3,7 @@
 
 import { type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
 import Anthropic from "npm:@anthropic-ai/sdk@0.110.0";
-import { costAt, type ModelUsage } from "../../../_shared/aiPricing.ts";
+import { costAt, type ModelUsage, usageDelta } from "../../../_shared/aiPricing.ts";
 import { toolParamsFor, type RunToolDef } from "../../../_shared/toolLoading.ts";
 import { catalogTool } from "../../../_shared/catalog.ts";
 import { makeRunEventSink, recordRunEvent } from "../../../_shared/runEvents.ts";
@@ -534,7 +534,7 @@ export async function heartbeat(a: ExecArgs): Promise<void> {
     // The usage lands on the mechanical log as it lands on the
     // run (P-22): the delta this response carried, priced the
     // same way the run's own total just was.
-    void recordRunEvent(admin, { runId: run.id, spaceId: run.activity_space_id, kind: "usage", payload: { usage_delta: { input: (u.input_tokens ?? 0) + (u.cache_creation_input_tokens ?? 0) + (u.cache_read_input_tokens ?? 0), output: u.output_tokens ?? 0, cost_usd: costAt(config.price, u) } } });
+    void recordRunEvent(admin, { runId: run.id, spaceId: run.activity_space_id, kind: "usage", payload: { usage_delta: usageDelta(u, config.price) } });
   };
 
   const bySignalId = new Map(snap.candidates.map((c) => [c.signalId, c]));

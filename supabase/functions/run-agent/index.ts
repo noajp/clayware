@@ -64,7 +64,7 @@ import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supa
 import Anthropic from "npm:@anthropic-ai/sdk@0.110.0";
 import { resolveElementIdTraced, runBoardTool, updateElementById, errorMessage, type BoardActor, type ToolDef } from "../_shared/boardTools.ts";
 import { runStrategyTool } from "../_shared/strategyTools.ts";
-import { AGENT_MODELS, DEFAULT_AGENT_MODEL, costAt, costOf, type ModelUsage } from "../_shared/aiPricing.ts";
+import { AGENT_MODELS, DEFAULT_AGENT_MODEL, costAt, costOf, type ModelUsage, usageDelta } from "../_shared/aiPricing.ts";
 import {
   McpSession, HTTP_REQUEST_SCHEMA, isAuthFailure, isCredentialRefusal, isSafeEndpoint, pointsAtClayware, resolveCredential, type IntegrationRow,
 } from "../_shared/integrationClient.ts";
@@ -72,7 +72,7 @@ import { isGoogleDriveRow } from "../_shared/googleOAuth.ts";
 import { fetchPull, githubTokens, pullUrlsIn, upsertCodeChange, withGithubToken, type GithubPull, type PullRef } from "../_shared/github.ts";
 import { DRIVE_TOOLS } from "../_shared/googleDrive.ts";
 import { readRecords, saveRecords, strategyOfElement, type RecordScope } from "./recordStore.ts";
-import { TOOL_SEARCH, needsToolSearch, toolParamsFor, withDeferral, type RunToolDef } from "../_shared/toolLoading.ts";
+import { TOOL_SEARCH, needsToolSearch, toolParamsFor, withDeferral, type RunToolDef, toolArgsGate } from "../_shared/toolLoading.ts";
 import { conversationFileIds } from "../_shared/webTools.ts";
 import { ROUND_TOOL, approvalSummary, baseAgentTools, baseKindOf, integrationPrefix, INTEGRATION_SEPARATOR, uniqueToolName, webSteps, webTools } from "./agentTools.ts";
 import {
@@ -242,6 +242,10 @@ const corsHeaders = {
 export const MAX_TURNS_PER_SLICE = 14;
 export const SLICE_MS = 110_000;          // stay well inside the platform's wall clock
 export const MAX_CONTINUATIONS = 30;
+/** The least time left in a slice for a model call to start (LoopLimits.minCallMs):
+ *  a run's call is non-streaming with up to 16k output tokens; a chat's streams. */
+export const RUN_CALL_RESERVE_MS = 45_000;
+export const CHAT_CALL_RESERVE_MS = 30_000;
 export const MAX_TOOLS = 120;
 export const WEIGHT_LABEL = { light: "軽い", standard: "標準", heavy: "重い" } as const;
 /** No single run may spend more than this, whatever the budget left. */
@@ -277,6 +281,8 @@ export type Transcript = {
   messages: Msg[]; turns: number; nudges: number;
   /** Times the verifier sent a finish back. */
   revisions?: number;
+  /** Model calls in a row the slice deadline cut off (LoopState.sliceAborts). */
+  sliceAborts?: number;
   /** Turns the run may take in all; grows when its starter resumes it. */
   turnBudget?: number;
   /** The tool definitions frozen at the first slice, so later slices send the same prefix. */
@@ -877,7 +883,7 @@ async function converse(a: ExecArgs, said: string): Promise<void> {
     // The usage lands on the mechanical log as it lands on the
     // run (P-22): the delta this response carried, priced the
     // same way the run's own total just was.
-    void recordRunEvent(admin, { runId: run.id, spaceId: run.activity_space_id, kind: "usage", payload: { usage_delta: { input: (u.input_tokens ?? 0) + (u.cache_creation_input_tokens ?? 0) + (u.cache_read_input_tokens ?? 0), output: u.output_tokens ?? 0, cost_usd: costAt(config.price, u) } } });
+    void recordRunEvent(admin, { runId: run.id, spaceId: run.activity_space_id, kind: "usage", payload: { usage_delta: usageDelta(u, config.price) } });
   };
 
   const cache = { cache_control: { type: "ephemeral" as const } };
@@ -892,6 +898,7 @@ async function converse(a: ExecArgs, said: string): Promise<void> {
 
   const outcome = await runLoop(state, {
     events: makeRunEventSink(admin, run, (name) => catalogTool(name)?.input_schema),
+    argumentsProblem: toolArgsGate(tools, (name) => (isCatalogTool(name) ? "full" : "missing")),
     callModel: async (messages) => {
       // deno-lint-ignore no-explicit-any
       const res: any = await modelClient.beta.messages.create({

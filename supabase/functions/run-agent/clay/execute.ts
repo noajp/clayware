@@ -6,7 +6,7 @@
 // declarations only, and every import is used inside function bodies).
 
 import { type FinishPayload, type LoopState, type ToolCall, type ToolKind, type ToolResult, type Verdict, appendDecisionResults, canonicalCalls, runLoop } from "../../_shared/agentLoop.ts";
-import { type ModelUsage, costAt } from "../../_shared/aiPricing.ts";
+import { type ModelUsage, costAt, usageDelta } from "../../_shared/aiPricing.ts";
 import { type ApprovalFacts, type ApprovalVerdict, approvalVerdict, liftOf, verdictWithAutonomy } from "../../_shared/approvalPolicy.ts";
 import { grantFactFor, loadAutonomyGrantFacts, revokeAutonomyForIncident } from "../../_shared/autonomy.ts";
 import { type BoardActor, type ToolDef, errorMessage, resolveElementIdTraced, runBoardTool } from "../../_shared/boardTools.ts";
@@ -45,7 +45,7 @@ import { type ErrorClass, makeRunEventSink, recordRunEvent, summarizeArgs } from
 import { type RunVerdict, type VerdictInputs, buildRunVerdict } from "../../_shared/runVerdict.ts";
 import { SIGN_IN_TOOL, type SignInTarget, type SitePair, annotateOnceUseRun, hasSignInUse, loginWallOf, onceRequestForOrigin, pairFromTakeRow, parseSitePair, recordSignInUse, setSiteCredentialLastTest, signInDisplayFor, signInNeedsAsk, signInOutcomeOf, signInStepTitle, signInTarget, siteCredentialRowForOrigin, supersedePendingSiteRequests } from "../../_shared/signIn.ts";
 import { runStrategyTool } from "../../_shared/strategyTools.ts";
-import { type RunToolDef, TOOL_SEARCH, needsToolSearch, toolParamsFor, withDeferral } from "../../_shared/toolLoading.ts";
+import { type RunToolDef, TOOL_SEARCH, needsToolSearch, toolArgsGate, toolParamsFor, withDeferral } from "../../_shared/toolLoading.ts";
 import { type ToolImage, stripPendingImages, stripToolResultImages, toolResultText } from "../../_shared/toolResultImages.ts";
 import { type VerifyCheck, type VerifyTally, emptyVerifyTally, tallyVerify, verifyDiffText } from "../../_shared/verifyReads.ts";
 import { closeRunWorkspace, ensureManagedWorkspace, loadLatestWorkspace, loadLiveWorkspace, markWorkspaceReady, recordStandingBinding } from "../../_shared/workspaceLifecycle.ts";
@@ -61,7 +61,7 @@ import { type RecordScope, readRecords, saveRecords, strategyOfElement } from ".
 import { MACHINE_TOOLS, RUNNER_ONLINE_MS, RUNNER_TOOLS, type RunnerRow, isMachineTool, isRunnerTool, machineResultText, passwordFieldOf, pickRunner, runnerOperation, runnerResultText, runnerStep, signInResultText } from "../runnerTools.ts";
 import { VERDICT_SCHEMA, VERIFY_SYSTEM, alignVerdictScoring, readVerdict, verifyPrompt } from "../verify.ts";
 import Anthropic from "npm:@anthropic-ai/sdk@0.110.0";
-import { type ExecArgs, MAX_CONTINUATIONS, MAX_DEFINED_RUN_COST_USD, MAX_RUN_COST_USD, MAX_TOOLS, MAX_TURNS_PER_SLICE, SLICE_MS, type SavedQuestion, type Transcript, WEIGHT_LABEL, addStep, chainDriveJwt, decidePlan, downIntegration, failRun, finishRun, isGithubRow, loadActiveConstraints, loadBoundMeasures, loadContext, loadDefinition, noteMemoryUse, sha256, stepBase, stepNext, usedIdsOf } from "../index.ts";
+import { type ExecArgs, MAX_CONTINUATIONS, RUN_CALL_RESERVE_MS, MAX_DEFINED_RUN_COST_USD, MAX_RUN_COST_USD, MAX_TOOLS, MAX_TURNS_PER_SLICE, SLICE_MS, type SavedQuestion, type Transcript, WEIGHT_LABEL, addStep, chainDriveJwt, decidePlan, downIntegration, failRun, finishRun, isGithubRow, loadActiveConstraints, loadBoundMeasures, loadContext, loadDefinition, noteMemoryUse, sha256, stepBase, stepNext, usedIdsOf } from "../index.ts";
 export async function execute(a: ExecArgs): Promise<void> {
   // Another invocation may have written steps since this isolate last ran.
   stepBase.delete(a.run.id);
@@ -2177,7 +2177,7 @@ export async function execute(a: ExecArgs): Promise<void> {
   // publish interrupted instead of resuming the loop.
   const standingPublish = pending?.publish;
   if (run.transcript?.messages?.length) {
-    state = { messages: run.transcript.messages, turns: run.transcript.turns ?? 0, nudges: run.transcript.nudges ?? 0, revisions: run.transcript.revisions ?? 0 };
+    state = { messages: run.transcript.messages, turns: run.transcript.turns ?? 0, nudges: run.transcript.nudges ?? 0, revisions: run.transcript.revisions ?? 0, sliceAborts: run.transcript.sliceAborts ?? 0 };
     turnBudget = run.transcript.turnBudget ?? maxTotalTurns;
     // Resuming grants a fresh allowance on top of the turns already taken.
     if (a.body.resume) turnBudget = state.turns + maxTotalTurns;
@@ -2233,6 +2233,7 @@ export async function execute(a: ExecArgs): Promise<void> {
   const saveTranscript = async (p?: SavedPending) => {
     const transcript: Transcript = {
       messages: stripToolResultImages(state.messages), turns: state.turns, nudges: state.nudges, revisions: state.revisions ?? 0, turnBudget, tools,
+      ...(state.sliceAborts ? { sliceAborts: state.sliceAborts } : {}),
       ...(p ? { pending: stripPendingImages(p) } : {}),
       ...(question ? { question } : {}),
       ...(corrections.length ? { corrections } : {}),
@@ -2594,7 +2595,7 @@ export async function execute(a: ExecArgs): Promise<void> {
     // The usage lands on the mechanical log as it lands on the
     // run (P-22): the delta this response carried, priced the
     // same way the run's own total just was.
-    void recordRunEvent(admin, { runId: run.id, spaceId: run.activity_space_id, kind: "usage", payload: { usage_delta: { input: (u.input_tokens ?? 0) + (u.cache_creation_input_tokens ?? 0) + (u.cache_read_input_tokens ?? 0), output: u.output_tokens ?? 0, cost_usd: costAt(config.price, u) } } });
+    void recordRunEvent(admin, { runId: run.id, spaceId: run.activity_space_id, kind: "usage", payload: { usage_delta: usageDelta(u, config.price) } });
   };
 
   // The verdict record's raw material (runVerdict.ts): the last check the
@@ -3428,6 +3429,16 @@ export async function execute(a: ExecArgs): Promise<void> {
 
   const outcome = await runLoop(state, {
     events: makeRunEventSink(admin, run, (name) => catalogTool(name)?.input_schema),
+    // Every tool the run offers is held to its own definition before it
+    // runs (toolArgsGate): the catalog's and a connection's declared
+    // commands whole, a remote MCP server's schema to its required and
+    // declared names, the run's own tools (finish, ask_question …) to
+    // their required arguments — their executors read leniently.
+    argumentsProblem: toolArgsGate(tools, (name) => {
+      const it = integrationTools.get(name);
+      if (it) return !it.drive && it.remote ? "required" : "full";
+      return isCatalogTool(name) ? "full" : "missing";
+    }),
     callModel: async (messages) => {
       if (external) {
         // deno-lint-ignore no-explicit-any
@@ -3665,7 +3676,7 @@ export async function execute(a: ExecArgs): Promise<void> {
       const { data } = await admin.from("agent_runs").select("status").eq("id", run.id).maybeSingle();
       return data?.status === "cancelled";
     },
-  }, { maxTurnsThisCall: MAX_TURNS_PER_SLICE, maxTotalTurns: turnBudget, deadline });
+  }, { maxTurnsThisCall: MAX_TURNS_PER_SLICE, maxTotalTurns: turnBudget, deadline, minCallMs: RUN_CALL_RESERVE_MS });
 
   // ── Outcome ─────────────────────────────────────────────────────────────
   switch (outcome.kind) {

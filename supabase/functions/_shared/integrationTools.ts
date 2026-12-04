@@ -49,7 +49,8 @@ import { loadToolPlans, planCacheState, planFingerprint, saveToolPlan } from "./
 import { takeStashedCredentialForIntegration } from "./credentialRequests.ts";
 import { recordIntegrationUse } from "./credentialUseAudit.ts";
 import { DRIVE_TOOLS, driveOperationLabel, runDriveTool } from "./googleDrive.ts";
-import { catalogOperation, catalogTool, decideCall, isCatalogTool, summaryOf } from "./catalog.ts";
+import { catalogOperation, catalogTool, decideCall, INDEX_HEAD, isCatalogTool, summaryOf } from "./catalog.ts";
+import { signatureOf } from "./validateArgs.ts";
 // The one matching rule lives with the names it folds; re-exported for the
 // callers that import it from here.
 export { connectorMatches };
@@ -823,13 +824,14 @@ export function integrationPromptSection(toolset: Pick<SpaceIntegrationTools, "u
 }
 
 /** Pure. The deferred-tool index for integration tools, grouped by
- *  integration, in the catalog index's shape. */
+ *  integration, in the catalog index's shape: each line names the
+ *  tool's arguments, so a call made from the index alone names them. */
 export function integrationIndexLines(toolset: Pick<SpaceIntegrationTools, "defs" | "tools">): string {
   if (!toolset.defs.length) return "";
   const groups = new Map<string, string[]>();
   for (const d of toolset.defs) {
     const g = toolset.tools.get(d.name)?.integration.name ?? "連携";
-    groups.set(g, [...(groups.get(g) ?? []), `- ${d.name}: ${summaryOf(d.description)}`]);
+    groups.set(g, [...(groups.get(g) ?? []), `- ${signatureOf(d.name, d.input_schema)}: ${summaryOf(d.description)}`]);
   }
-  return `# ほかに使える道具（連携）\n${[...groups].map(([g, lines]) => `## ${g}\n${lines.join("\n")}`).join("\n")}`;
+  return `# ほかに使える道具（連携）\n${INDEX_HEAD}\n${[...groups].map(([g, lines]) => `## ${g}\n${lines.join("\n")}`).join("\n")}`;
 }

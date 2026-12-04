@@ -56,7 +56,9 @@ export function errorClassOf(text: string | null | undefined): ErrorClass {
   if (/api key|apiキー|unauthorized|\b401\b|\b403\b|invalid.*key|認証.*(失敗|エラー)/.test(t)) return "key";
   if (/rate.?limit|too many requests|\b429\b|レート/.test(t)) return "rate_limit";
   if (/overloaded|\b529\b|capacity/.test(t)) return "overloaded";
-  if (/timeout|timed out|deadline|時間切れ|タイムアウト/.test(t)) return "timeout";
+  // "Request was aborted." is the SDK's word for a call its signal cut
+  // off — the slice deadline's (agentLoop.isSliceAbort): a timeout.
+  if (/timeout|timed out|deadline|aborted|時間切れ|タイムアウト/.test(t)) return "timeout";
   if (/denied|拒否|not available to this connection|read-only/.test(t)) return "denied_by_policy";
   if (/\b5\d\d\b|provider|overloaded_error|api_error|connection error|fetch failed/.test(t)) return "provider";
   return "unknown";

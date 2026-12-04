@@ -3,10 +3,10 @@
 
 import Anthropic from "npm:@anthropic-ai/sdk@0.110.0";
 import { errorMessage } from "../../../_shared/boardTools.ts";
-import { costAt, type ModelUsage } from "../../../_shared/aiPricing.ts";
-import { toolParamsFor, type RunToolDef } from "../../../_shared/toolLoading.ts";
+import { costAt, type ModelUsage, usageDelta } from "../../../_shared/aiPricing.ts";
+import { toolParamsFor, type RunToolDef, toolArgsGate } from "../../../_shared/toolLoading.ts";
 import { webSteps, webTools } from "../../agentTools.ts";
-import { catalogTool } from "../../../_shared/catalog.ts";
+import { catalogTool, isCatalogTool } from "../../../_shared/catalog.ts";
 import { makeRunEventSink, recordRunEvent } from "../../../_shared/runEvents.ts";
 import { CONNECTOR_PRESET_NAMES, foldConnectorName } from "../../../_shared/connectorNeeds.ts";
 import { resolveAgentConfig } from "../../agentConfig.ts";
@@ -359,7 +359,7 @@ export async function draft(a: ExecArgs, said: string): Promise<void> {
     // The usage lands on the mechanical log as it lands on the
     // run (P-22): the delta this response carried, priced the
     // same way the run's own total just was.
-    void recordRunEvent(admin, { runId: run.id, spaceId: run.activity_space_id, kind: "usage", payload: { usage_delta: { input: (u.input_tokens ?? 0) + (u.cache_creation_input_tokens ?? 0) + (u.cache_read_input_tokens ?? 0), output: u.output_tokens ?? 0, cost_usd: costAt(config.price, u) } } });
+    void recordRunEvent(admin, { runId: run.id, spaceId: run.activity_space_id, kind: "usage", payload: { usage_delta: usageDelta(u, config.price) } });
   };
 
   const cache = { cache_control: { type: "ephemeral" as const } };
@@ -371,6 +371,7 @@ export async function draft(a: ExecArgs, said: string): Promise<void> {
 
   const outcome = await runLoop(state, {
     events: makeRunEventSink(admin, run, (name) => catalogTool(name)?.input_schema),
+    argumentsProblem: toolArgsGate(tools, (name) => (isCatalogTool(name) ? "full" : "missing")),
     callModel: async (messages) => {
       // deno-lint-ignore no-explicit-any
       const res: any = await modelClient.beta.messages.create({

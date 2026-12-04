@@ -9,8 +9,9 @@
 
 import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
 import type { BoardActor } from "./boardTools.ts";
-import { catalogIndex, runCatalogTool, toolsFor } from "./catalog.ts";
-import { TOOL_SEARCH, toolParamsFor } from "./toolLoading.ts";
+import { catalogIndex, isCatalogTool, runCatalogTool, toolsFor } from "./catalog.ts";
+import { TOOL_SEARCH, toolArgsGate, toolParamsFor } from "./toolLoading.ts";
+import { parseStartRequests, START_RUNS_TOOL, startElementRuns, startOutcomeText, type DelegationDeps } from "./delegationTools.ts";
 import { CODE_EXECUTION_TOOL, webTools } from "./webTools.ts";
 import { fileOwnerOf, saveFile } from "./fileTools.ts";
 import { DEFAULT_AGENT_MODEL } from "./aiPricing.ts";
@@ -49,6 +50,7 @@ ${CLAY_WORK_CONTRACT}
 # できること
 - Portfolio: 一覧・詳細、作成（Vision の下は visionId、Vision が決まらないときは spaceId、入れ子は parentId を渡して createInitiative）、目的の書き換え、成功条件・前提・意思決定の追加と修正、仕事の進め方（定義）の記入、削除。
 - Object・Element・Sub-element の読み書き、担当・ラベル・コメント、一括更新。2 件以上の Element は createElements を 1 回で。
+- 仕事を任せる（サブエージェント）: 時間のかかる調査・作成、並べて進められる複数の仕事、Element として記録に残したい仕事は、startElementRuns で Clayware の AI 実行に任せる。任せた実行はそれぞれ自分の文脈で動き、経過と完了報告と成果物を Element に残す。任せたら待たずに、何を任せたかを伝えて会話を進め、結果や進み具合は getRunReport で読む。必要なら先に Element を作ってから任せる（説明に完了の条件を書く）。長く続く多段の仕事は、根の Element を任せたうえで engageDrive で後続の自動の進行を付ける。
 - ファイル: Element・Object・Portfolio に添付されたファイルの一覧（listFiles）、検索（searchFiles。名前だけでなく、取り出した中身の言葉や、付いているものの名前でも探せる）、読み取り（readFile。画像ファイルは画像のまま見られる）、書き込み（writeFile。同じ名前は新しい版になる）。Word（.docx）・PowerPoint（.pptx）・Excel（.xlsx）の資料は createDocument で本物のファイルとして作り、Element・Object・Portfolio・Artifacts のフォルダに置く（人はそこから開いてダウンロードする）。置き場所を決めてから作り、返事にはファイル名と置いた場所を書く。「どこにあるか」「何が書いてあるか」でファイルを探すときは searchFiles を使う。
 - ハーネス: Space の仕事のやり方（listHarnesses / readHarness）。依頼に合うものがあれば読んで従う。
 - 予定（scheduleWork / listAutomations / updateAutomation）: 「毎朝」「毎週月曜に」「毎月1日に」のような繰り返しの仕事を予定する。時刻が来ると Object に Element を作って AI が実行する（予定した人の権限で動く）。何をするかは、合うハーネスがあれば definitionId で、なければ steps（手順）で渡す。連携を使う仕事は connectors に連携の名前を並べ、実行をその連携だけに絞る（並べなければ Space の連携すべてが対象になる）。作ったら、次に動く日時（nextRunLocal）と置き場所の Object を返事に書く。止めたいと言われたら updateAutomation で enabled を false にする。
@@ -159,6 +161,9 @@ export interface CopilotTurn {
   approvalMode: ApprovalMode;
   kindOf(name: string): ToolKind;
   needsApproval(call: ToolCall): boolean;
+  /** The loop's argument gate over every tool this turn offers
+   *  (LoopDeps.argumentsProblem). */
+  argumentsProblem(call: ToolCall): string | null;
   /** The policy's answer for one integration call: the verdict the floors
    *  give (base) and the verdict under the turn's mode (final). Null for
    *  Clayware's own tools, which the catalog's entry policy governs alone.
@@ -248,6 +253,9 @@ export async function buildCopilotTurn(args: {
   /** Where files the code execution sandbox made are downloaded from;
    *  without it saveGeneratedFile is not offered. */
   generatedFiles?: GeneratedFileSource;
+  /** How this turn starts Element runs for the person (startElementRuns);
+   *  without it the tool is not offered. The chat driver's alone. */
+  delegation?: DelegationDeps;
 }): Promise<CopilotTurn> {
   const { userDb, admin, context: ctx, actor, events } = args;
   const approvalMode: ApprovalMode = args.approvalMode ?? "auto";
@@ -266,7 +274,12 @@ export async function buildCopilotTurn(args: {
   // (a connection ask must never wait behind a tool search), and gated by
   // nothing — it writes nothing; connecting stays the person's act.
   const catalogTools = toolsFor("panel");
-  const tools = [...catalogTools, PROPOSE_CONNECTION_TOOL, ...(args.generatedFiles ? [SAVE_GENERATED_FILE_TOOL] : []), ...(toolset?.defs ?? [])];
+  // Connection tools stay deferred however few they are: a loaded
+  // definition is part of the request's prefix, and a connection added,
+  // removed or re-tested mid-conversation would rewrite it — the prompt
+  // cache lost and every earlier thinking block invalidated. Their index
+  // lines name their arguments instead (integrationIndexLines).
+  const tools = [...catalogTools, PROPOSE_CONNECTION_TOOL, ...(args.generatedFiles ? [SAVE_GENERATED_FILE_TOOL] : []), ...(args.delegation ? [START_RUNS_TOOL] : []), ...(toolset?.defs ?? [])];
   const cache = { cache_control: { type: "ephemeral" as const } };
   // Web search and fetch ride beside the tool search: Anthropic runs them
   // inside the model call, so they read the outside world and write
@@ -309,10 +322,22 @@ export async function buildCopilotTurn(args: {
     return v ? { base: v.base, final: v.final, lift: v.lift === "track-record" ? "track-record" : null } : null;
   };
 
+  // The catalog's schemas and a connection's declared commands are the
+  // engine's own: held whole. A remote MCP server's schema is held to its
+  // required and declared names only (its types can disagree with what the
+  // server accepts). The driver's own tools only to their required
+  // arguments — their executors read leniently on purpose.
+  const argumentsProblem = toolArgsGate(tools, (name) => {
+    const it = toolset?.tools.get(name);
+    if (it) return !it.drive && it.remote ? "required" : "full";
+    return isCatalogTool(name) ? "full" : "missing";
+  });
+
   return {
     system,
     toolParams,
     toolset,
+    argumentsProblem,
     approvalMode,
     verdictOf,
     liftOf: (call) => entryOf(call)?.lift ?? null,
@@ -405,6 +430,20 @@ export async function buildCopilotTurn(args: {
       // one the Portfolio conversation's handler calls): the outcome
       // reaches the driver on the events channel as a proposal, and the
       // driver turns it into a card — the tool itself records nothing.
+      if (call.name === START_RUNS_TOOL.name && args.delegation) {
+        const parsed = parseStartRequests(call.input);
+        if ("error" in parsed) {
+          events?.onToolResult?.({ name: call.name, ok: false, error: parsed.error });
+          return { content: JSON.stringify({ error: parsed.error }), is_error: true };
+        }
+        const outcome = await startElementRuns(args.delegation, parsed.requests);
+        const ok = outcome.started.length > 0 || outcome.busy.length > 0;
+        events?.onToolResult?.({
+          name: call.name, ok, rows: outcome.started.length,
+          ...(ok ? {} : { error: outcome.refused.map((r) => r.reason).join(" / ").slice(0, 300) }),
+        });
+        return { content: startOutcomeText(outcome), ...(ok ? {} : { is_error: true }) };
+      }
       if (call.name === SAVE_GENERATED_FILE_TOOL.name && args.generatedFiles) {
         const fail = (error: string) => {
           events?.onToolResult?.({ name: call.name, ok: false, error });

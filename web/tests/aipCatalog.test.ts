@@ -99,11 +99,12 @@ describe('the tool catalog', () => {
     }
   });
 
-  it('lists the deferred tools by name and one line, grouped by area', () => {
+  it('lists the deferred tools by name, argument names and one line, grouped by area', () => {
     const tools = catalog.toolsFor('panel');
     const index: string = catalog.catalogIndex(tools);
-    expect(index).toContain('- deleteInitiative: ');
-    expect(index).not.toContain('- listFiles: '); // loaded already
+    expect(index).toContain('- deleteInitiative(id): ');
+    expect(index).toContain(catalog.INDEX_HEAD);
+    expect(index).not.toContain('- listFiles('); // loaded already
     expect(catalog.catalogIndex(tools.filter((t: T) => !t.defer))).toBe('');
     expect(catalog.summaryOf('一つ目の文。二つ目の文。')).toBe('一つ目の文。');
   });

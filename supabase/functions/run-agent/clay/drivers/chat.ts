@@ -5,8 +5,8 @@ import { type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
 import Anthropic from "npm:@anthropic-ai/sdk@0.110.0";
 import { errorMessage } from "../../../_shared/boardTools.ts";
 import { runStrategyTool } from "../../../_shared/strategyTools.ts";
-import { DEFAULT_AGENT_MODEL, costOf, type ModelUsage } from "../../../_shared/aiPricing.ts";
-import { conversationFileIds } from "../../../_shared/webTools.ts";
+import { DEFAULT_AGENT_MODEL, costOf, type ModelUsage, usageDelta, AGENT_MODELS } from "../../../_shared/aiPricing.ts";
+import { conversationFileIds, streamContainerId } from "../../../_shared/webTools.ts";
 import { approvalSummary, webSteps } from "../../agentTools.ts";
 import { approvalDisplayForCall, type ApprovalDisplay } from "../../../_shared/integrationTools.ts";
 import { catalogTool } from "../../../_shared/catalog.ts";
@@ -46,7 +46,7 @@ import { captureMemories, captureScopeOf, landingWorthDistilling, loadStepTitles
 import { loadMemoryContext } from "../../../_shared/memoryDb.ts";
 import { requestContent } from "../../../_shared/attachments.ts";
 import {
-  MAX_RUN_COST_USD, MAX_TURNS_PER_SLICE, SLICE_MS, addStep, deleteStep, execute, json, loadActiveConstraints,
+  CHAT_CALL_RESERVE_MS, MAX_RUN_COST_USD, MAX_TURNS_PER_SLICE, SLICE_MS, addStep, deleteStep, execute, json, loadActiveConstraints,
   loadSpaceApprovalMode, noteMemoryUse, sha256, startPromotionRunFromTool, stepBase, stepNext, updateStep, usedIdsOf,
 } from "../../index.ts";
 import type { ExecArgs, Run, Transcript } from "../../index.ts";
@@ -128,6 +128,7 @@ export async function chat(a: ExecArgs, said: string): Promise<void> {
     turns: run.transcript?.turns ?? 0,
     nudges: run.transcript?.nudges ?? 0,
     revisions: 0,
+    sliceAborts: run.transcript?.sliceAborts ?? 0,
   };
   let containerId: string | undefined = run.transcript?.container;
   let pending = run.transcript?.pending as SavedPending | undefined;
@@ -188,6 +189,20 @@ export async function chat(a: ExecArgs, said: string): Promise<void> {
     // Only a file this conversation's own sandbox made: its id is in the
     // turn's code execution results — the key is shared, the files are not.
     ...(a.anthropicKey ? { generatedFiles: generatedFileSource(new Anthropic({ apiKey: a.anthropicKey }), () => conversationFileIds(state.messages)) } : {}),
+    // Clay hands work to Element runs (startElementRuns) the way the
+    // person's own click does: the row is theirs, and the engine is
+    // driven with their session.
+    delegation: {
+      db: userDb, userId: user.id,
+      startEngine: async (runId) => {
+        const res = await fetch(`${a.supabaseUrl}/functions/v1/run-agent`, {
+          method: "POST",
+          headers: { "content-type": "application/json", Authorization: `Bearer ${a.jwt}` },
+          body: JSON.stringify({ runId }),
+        }).catch(() => null);
+        return !!res && res.ok;
+      },
+    },
     tone: parseClayTone((prefs as { clay_tone?: unknown } | null)?.clay_tone),
     ...(mem ? { memories: mem.text } : {}),
     actor: { agent: COPILOT_AGENT_NAME, userId: user.id },
@@ -264,6 +279,7 @@ export async function chat(a: ExecArgs, said: string): Promise<void> {
   const saveTranscript = async (p: SavedPending | undefined = pending) => {
     const transcript: Transcript = {
       messages: stripToolResultImages(state.messages), turns: state.turns, nudges: state.nudges, revisions: 0,
+      ...(state.sliceAborts ? { sliceAborts: state.sliceAborts } : {}),
       ...carried(),
       ...(p ? { pending: stripPendingImages(p) } : {}),
     };
@@ -436,7 +452,7 @@ export async function chat(a: ExecArgs, said: string): Promise<void> {
     // The usage lands on the mechanical log as it lands on the
     // run (P-22): the delta this response carried, priced the
     // same way the run's own total just was.
-    void recordRunEvent(admin, { runId: run.id, spaceId: run.activity_space_id, kind: "usage", payload: { usage_delta: { input: (u.input_tokens ?? 0) + (u.cache_creation_input_tokens ?? 0) + (u.cache_read_input_tokens ?? 0), output: u.output_tokens ?? 0, cost_usd: costOf(DEFAULT_AGENT_MODEL, u) } } });
+    void recordRunEvent(admin, { runId: run.id, spaceId: run.activity_space_id, kind: "usage", payload: { usage_delta: usageDelta(u, AGENT_MODELS[DEFAULT_AGENT_MODEL]) } });
   };
 
   // The month over the whole conversation, the per-run cap over this message.
@@ -520,6 +536,7 @@ export async function chat(a: ExecArgs, said: string): Promise<void> {
   let lastReplyIdx: number | null = null;
   const outcome = await runLoop(state, {
     events: makeRunEventSink(admin, run, (name) => catalogTool(name)?.input_schema),
+    argumentsProblem: turn.argumentsProblem,
     // One model call, streamed: the answer grows in a draft step (S2) —
     // throttled writes the panel's live display reads — and folds into
     // the call's reply step when the call lands, so the trace keeps the
@@ -579,9 +596,15 @@ export async function chat(a: ExecArgs, said: string): Promise<void> {
       let shown = "";
       let flushedAt = 0;
       let flushedLength = 0;
+      // The sandbox's id arrives on the stream's events (message_start /
+      // message_delta); the accumulated final message may not carry it, so
+      // it is taken as it passes (streamContainerId).
+      let streamedContainer: string | null = null;
+      try {
       for await (const ev of events()) {
         // deno-lint-ignore no-explicit-any
         const e = ev as any;
+        streamedContainer = streamContainerId(e) ?? streamedContainer;
         // Anthropic's server-side steps (web search, page fetch, their
         // filtering code, tool search) run inside this call: each lands as
         // a step the moment its block closes — under the display line the
@@ -603,6 +626,14 @@ export async function chat(a: ExecArgs, said: string): Promise<void> {
         flushedAt = now;
         flushedLength = shown.length;
       }
+      } catch (e) {
+        // A call cut off mid-stream (the slice deadline, a dropped
+        // connection) leaves no half-written draft on the live display:
+        // the loop hands the turn on or the driver settles the error.
+        if (draftIdx !== null) await deleteStep(admin, run.id, draftIdx).catch(() => {});
+        throw e;
+      }
+      if (streamedContainer) containerId = streamedContainer;
       const final = await stream.finalMessage();
       // deno-lint-ignore no-explicit-any
       for (const block of (final.content ?? []) as any[]) if (block?.type === "server_tool_use") await recordServerStep(block);
@@ -646,7 +677,7 @@ export async function chat(a: ExecArgs, said: string): Promise<void> {
       const { data } = await admin.from("agent_runs").select("status").eq("id", run.id).maybeSingle();
       return data?.status === "cancelled";
     },
-  }, { maxTurnsThisCall: MAX_TURNS_PER_SLICE, maxTotalTurns: state.turns + CHAT_TURNS_PER_MESSAGE, deadline });
+  }, { maxTurnsThisCall: MAX_TURNS_PER_SLICE, maxTotalTurns: state.turns + CHAT_TURNS_PER_MESSAGE, deadline, minCallMs: CHAT_CALL_RESERVE_MS });
 
   // The turn's tool steps all land before the run rests.
   await stepChain;
