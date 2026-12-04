@@ -125,7 +125,7 @@ export function OverviewView({
       <WidgetSurface board={board} host={host} zones={SURFACE_ZONES}>
         <DetailPage rail={<WidgetZone zone="rail" />} head={
               <PageHead key={object.id}
-                icon={<ItemIconButton value={look} onChange={changeLook} defaultIcon={<ObjectIcon size={18} />} />}
+                icon={<ItemIconButton value={look} onChange={changeLook} defaultIcon={<ObjectIcon size={22} />} />}
                 title={object.name} description={object.description ?? ''} canEdit
                 titleLabel={t('Object name')} titlePlaceholder={t('Object name')}
                 descriptionLabel={t('Description')} descriptionPlaceholder={t('Describe this Object…')}
