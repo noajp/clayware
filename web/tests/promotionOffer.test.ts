@@ -11,6 +11,8 @@ const memoryTools = await import(new URL('../../supabase/functions/_shared/memor
 const memoryDb = readFileSync(new URL('../../supabase/functions/_shared/memoryDb.ts', import.meta.url), 'utf8');
 const heartbeat = await import(new URL('../../supabase/functions/_shared/heartbeatSnapshot.ts', import.meta.url).pathname);
 const index = readFileSync(new URL('../../supabase/functions/run-agent/index.ts', import.meta.url), 'utf8');
+const chatDriver = readFileSync(new URL('../../supabase/functions/run-agent/clay/drivers/chat.ts', import.meta.url), 'utf8');
+const heartbeatDriver = readFileSync(new URL('../../supabase/functions/run-agent/clay/drivers/heartbeat.ts', import.meta.url), 'utf8');
 
 function row(over: Record<string, unknown> = {}): Record<string, unknown> {
   return {
@@ -54,7 +56,7 @@ describe('the conversational promotion offer (decision 9)', () => {
     const executeLoad = index.slice(index.indexOf('relevant to this Element'));
     expect(executeLoad.slice(0, 400)).not.toContain('}, admin)');
     expect(index).toContain('spaceId: run.activity_space_id, elementId: null,\n    }, admin)');
-    expect(index).toContain('spaceId: context.spaceId ?? run.activity_space_id, elementId: context.elementId ?? null,\n  }, admin)');
+    expect(chatDriver).toContain('spaceId: context.spaceId ?? run.activity_space_id, elementId: context.elementId ?? null,\n  }, admin)');
   });
 
   it('the funnel composes the section it returns (the shape its call sites read)', () => {
@@ -66,7 +68,7 @@ describe('the conversational promotion offer (decision 9)', () => {
 describe('start_promotion', () => {
   it('is a memory-area tool beside recall and remember', () => {
     expect(memoryTools.MEMORY_TOOLS.map((t: { name: string }) => t.name))
-      .toEqual(['recall_memory', 'remember', 'start_promotion', 'note_pending_capability']);
+      .toEqual(['recall_memory', 'remember', 'start_promotion', 'note_pending_capability', 'forget_memory']);
     const tool = memoryTools.MEMORY_TOOLS.find((t: { name: string }) => t.name === 'start_promotion');
     expect(tool.input_schema.required).toEqual(['memoryId']);
   });
@@ -77,7 +79,7 @@ describe('start_promotion', () => {
     expect(src).toContain('mode: "promote", status: "queued"');
     expect(src).toContain('promotionRunId');
     expect(index).toContain('call.name === "start_promotion" && r.ok) startPromotionRunFromTool(a, r.data)');
-    expect(index).toContain('call.name === "start_promotion" && !r.is_error)');
+    expect(chatDriver).toContain('call.name === "start_promotion" && !r.is_error)');
   });
 });
 
@@ -85,7 +87,7 @@ describe('heartbeat promotion signals', () => {
   it('the kinds exist, labelled, with their own fingerprints', () => {
     expect(heartbeat.HEARTBEAT_KIND_LABEL.promotion_review).toBe('昇格ドラフトの審査待ち');
     expect(heartbeat.HEARTBEAT_KIND_LABEL.promotion_input).toBe('昇格の起草の回答待ち');
-    expect(index).toContain('kind: "promotion_review"');
-    expect(index).toContain('kind: "promotion_input"');
+    expect(heartbeatDriver).toContain('kind: "promotion_review"');
+    expect(heartbeatDriver).toContain('kind: "promotion_input"');
   });
 });

@@ -106,6 +106,24 @@ const GMAIL_OAUTH_COPY: typeof OAUTH_COPY.google = {
   revokeFailed: 'Clayware could not revoke its access at Google. Remove it from your Google Account under Security › Third-party access.',
 };
 
+/**
+ * The google-calendar preset's own copy, for the same reason as
+ * Gmail's: it signs in with the same Google client, but what the
+ * consent grants is the calendar — reading events and creating,
+ * changing and deleting them — and the Drive-flavored sentences above
+ * would misstate it.
+ */
+const GOOGLE_CALENDAR_OAUTH_COPY: typeof OAUTH_COPY.google = {
+  opening: 'Opening Google…',
+  signIn: 'Sign in with Google',
+  notSetUp: 'Google sign-in is not set up yet. An administrator needs to register the Google OAuth client before this can be connected.',
+  howItConnects: 'Connect opens Google sign-in. Clayware asks to read your calendar and to create, change and delete events. Whether a change waits for a person follows this Space’s approval mode.',
+  whose: 'Access belongs to the Google account: if it is connected in another Space too, agents there see the same calendar, and disconnecting either one disconnects both.',
+  actsAs: 'Events are read and changed as {account}.',
+  disconnect: "Disconnect {name}? Clayware's access is revoked at Google. If the same Google account is connected in another Space, that connection stops working too.",
+  revokeFailed: 'Clayware could not revoke its access at Google. Remove it from your Google Account under Security › Third-party access.',
+};
+
 const CUSTOM_AUTH_LABELS: Record<'none' | 'bearer' | 'header' | 'oauth', string> = {
   none: 'None',
   bearer: 'Bearer token',
@@ -215,7 +233,7 @@ export function IntegrationDetailDialog({ spaceId, preset, integration, canEdit,
   // A model provider is not a tool agents call.
   const isModel = preset.kind === 'model';
   const provider = oauthProviderOf(preset) ?? 'google';
-  const copy = preset.id === 'gmail' ? GMAIL_OAUTH_COPY : OAUTH_COPY[provider];
+  const copy = preset.id === 'gmail' ? GMAIL_OAUTH_COPY : preset.id === 'google-calendar' ? GOOGLE_CALENDAR_OAUTH_COPY : OAUTH_COPY[provider];
   const oauthStatus = useIntegrationOAuthStatus(oauth && canEdit, provider);
   const oauthReady = oauthStatus === true;
   const oauthAccount = integration?.external_account ?? null;

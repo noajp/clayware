@@ -113,7 +113,10 @@ describe('a person\'s verb filed already closed', () => {
 
   it('is refused before anything is read', async () => {
     const db = { from: () => { throw new Error('no read expected'); } };
-    expect(await guide.steerRefusal(db as never, 'createElements', { elements: [{ title: '機種を決める', action: 'decide', status: 'done' }] }))
+    expect(await guide.steerRefusalFloors(db as never, 'createElements', { elements: [{ title: '機種を決める', action: 'decide', status: 'done' }] }))
       .toContain('機種を決める');
+    // P-32 permission-zero: the public steerRefusal returns before any read.
+    expect(await guide.steerRefusal(db as never, 'createElements', { elements: [{ title: '機種を決める', action: 'decide', status: 'done' }] }))
+      .toBeNull();
   });
 });

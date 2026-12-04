@@ -29,6 +29,7 @@ const cm = await import(new URL('../../supabase/functions/_shared/connectorManif
 };
 const policy = await import(new URL('../../supabase/functions/_shared/approvalPolicy.ts', import.meta.url).pathname) as unknown as {
   needsApprovalFor: (facts: Record<string, unknown>) => boolean;
+  needsApprovalForFloors: (facts: Record<string, unknown>) => boolean;
 };
 
 const MCP_MANIFEST_RAW = {
@@ -172,7 +173,7 @@ describe('lazy binding', () => {
     const tool = out.tools.get('items_2222__create_item')!;
     const facts = it8n.integrationApprovalFacts(tool, { id: 'c1', name: 'items_2222__create_item', input: { title: 't' } }, true);
     // A write under the ask default asks — decided from the manifest alone.
-    expect(policy.needsApprovalFor(facts)).toBe(true);
+    expect(policy.needsApprovalForFloors(facts)).toBe(true);
     expect(admin.state.rpcCalls).toBe(0);
     expect(tool.binding).toBeUndefined();
   });

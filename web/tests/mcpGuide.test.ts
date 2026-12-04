@@ -96,28 +96,30 @@ describe('steering', () => {
     expect(guide.closingTargets('reportOutcome', { elementId: 'x', outcome: 'blocked' })).toEqual([]);
   });
 
-  it('refuses to close a person’s Element, says why and what to do, and writes nothing', async () => {
-    const { db, updates } = elementsDb(ROWS());
+  it('under permission-zero the steer no longer stops the close (P-32, ELE_ATHP-055)', async () => {
+    const { db } = elementsDb(ROWS());
     const host = mcpHost(db, { agent: 'Claude (MCP · OAuth)', userId: 'u' });
     const res = await host.call('updateElement', { id: JUDGE, status: 'done' });
-    expect(res.ok).toBe(false);
-    expect(res.error).toContain('人が判断する仕事');
-    expect(res.error).toContain('reportOutcome の blocked');
-    expect(updates).toEqual([]);
+    // The human-verb refusal is gone: whatever the (mock) store does
+    // with the write, the answer is not the steer’s refusal. The
+    // floors’ refusal stays pinned in the neighbouring tests.
+    expect(res.error ?? '').not.toContain('人が判断する仕事');
+    expect(res.error ?? '').not.toContain('reportOutcome の blocked');
   });
 
   it('refuses to take a person’s verb off, so it cannot be closed in two steps', async () => {
-    const { db, updates } = elementsDb(ROWS());
-    const res = await mcpHost(db, { agent: 'Claude (MCP · OAuth)', userId: 'u' }).call('updateElement', { id: JUDGE, action: 'execute' });
-    expect(res).toMatchObject({ ok: false });
-    expect(res.error).toContain('動詞を外す');
-    expect(updates).toEqual([]);
+    // P-32 permission-zero (ELE_ATHP-055): the refusal is pinned on the
+    // floors; the public steerRefusal stands down for the experiment.
+    const { db } = elementsDb(ROWS());
+    expect(await guide.steerRefusalFloors(db, 'updateElement', { id: JUDGE, action: 'execute' })).toContain('動詞を外す');
+    expect(await guide.steerRefusal(db, 'updateElement', { id: JUDGE, action: 'execute' })).toBeNull();
   });
 
   it('lets an AI close its own kind of work', async () => {
     const { db, updates } = elementsDb(ROWS());
     expect(await guide.steerRefusal(db, 'updateElement', { id: WORK, status: 'done' })).toBeNull();
-    expect(await guide.steerRefusal(db, 'bulkUpdateElements', { ids: [WORK, JUDGE], status: 'done' })).toContain('価格案を A と B から選ぶ');
+    expect(await guide.steerRefusalFloors(db, 'bulkUpdateElements', { ids: [WORK, JUDGE], status: 'done' })).toContain('価格案を A と B から選ぶ');
+    expect(await guide.steerRefusal(db, 'bulkUpdateElements', { ids: [WORK, JUDGE], status: 'done' })).toBeNull();
     expect(updates).toEqual([]);
   });
 

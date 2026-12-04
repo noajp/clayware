@@ -9,7 +9,8 @@ import { describe, expect, it } from 'vitest';
 // travels the one credential path (github.ts' token plumbing) with
 // no credential ever entering the box. Pinned on source, the repo's
 // convention for Edge I/O (workspaceWiring.test.ts is the model).
-const runAgent = readFileSync(new URL('../../supabase/functions/run-agent/index.ts', import.meta.url), 'utf8');
+const runAgent = readFileSync(new URL('../../supabase/functions/run-agent/index.ts', import.meta.url), 'utf8')
+  + readFileSync(new URL('../../supabase/functions/run-agent/clay/execute.ts', import.meta.url), 'utf8');
 const agentLoop = readFileSync(new URL('../../supabase/functions/_shared/agentLoop.ts', import.meta.url), 'utf8');
 const delivery = readFileSync(new URL('../../supabase/functions/_shared/codingDelivery.ts', import.meta.url), 'utf8');
 

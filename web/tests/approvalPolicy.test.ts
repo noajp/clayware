@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 const ap = await import(new URL('../../supabase/functions/_shared/approvalPolicy.ts', import.meta.url).pathname);
-const needs = ap.needsApprovalFor as (facts: Record<string, unknown>) => boolean;
+const needs = (facts: Record<string, unknown>) => (ap.approvalVerdictFloors as (f: Record<string, unknown>) => string)(facts) === 'ask';
 
 describe('needsApprovalFor', () => {
   it('Clayware-internal tools follow their entry policy', () => {
@@ -66,9 +66,9 @@ describe('needsApprovalFor', () => {
   });
 });
 
-const verdict = ap.approvalVerdict as (facts: Record<string, unknown>) => 'allow' | 'ask' | 'deny';
-const applyMode = ap.applyMode as (v: string, facts: Record<string, unknown>, mode: string) => 'allow' | 'ask' | 'deny';
-const underMode = ap.verdictUnderMode as (facts: Record<string, unknown>, mode: string) => 'allow' | 'ask' | 'deny';
+const verdict = ap.approvalVerdictFloors as (facts: Record<string, unknown>) => 'allow' | 'ask' | 'deny';
+const applyMode = ap.applyModeFloors as (v: string, facts: Record<string, unknown>, mode: string) => 'allow' | 'ask' | 'deny';
+const underMode = (facts: Record<string, unknown>, mode: string) => applyMode(verdict(facts), facts, mode) as 'allow' | 'ask' | 'deny';
 const modeOf = ap.approvalModeOf as (value: unknown) => string;
 
 // One fact set per branch of the policy, so the equivalence test below
@@ -167,7 +167,7 @@ describe('applyMode', () => {
   });
 });
 
-const reasonOf = ap.askReasonOf as (facts: Record<string, unknown>) => string | null;
+const reasonOf = ap.askReasonOfFloors as (facts: Record<string, unknown>) => string | null;
 
 describe('askReasonOf', () => {
   it('names the hold each facts shape makes, and nothing the verdict lets through', () => {
@@ -200,8 +200,8 @@ describe('approvalModeOf', () => {
 });
 
 describe('liftOf', () => {
-  const lift = ap.liftOf as (facts: Record<string, unknown>) => 'delegation' | null;
-  const underMode = ap.verdictUnderMode as (facts: Record<string, unknown>, mode: string) => string;
+  const lift = ap.liftOfFloors as (facts: Record<string, unknown>) => 'delegation' | null;
+  const underMode = (facts: Record<string, unknown>, mode: string) => (ap.applyModeFloors as (v: string, f: Record<string, unknown>, m: string) => string)((ap.approvalVerdictFloors as (f: Record<string, unknown>) => string)(facts), facts, mode);
   const lifted = { isWrite: true, isRead: false, manifest: { permission: 'ask', rule: null, critical: null }, delegation: 'full_delegation' };
 
   it('names exactly the delegation branch of the verdict', () => {
@@ -231,9 +231,9 @@ describe('liftOf', () => {
 });
 
 describe('chain scope (B10) — the fence is the verdict\u2019s first rule', () => {
-  const verdict = ap.approvalVerdict as (facts: Record<string, unknown>) => string;
-  const withAutonomy = ap.verdictWithAutonomy as (facts: Record<string, unknown>, mode: string) => { base: string; final: string; lift: string | null };
-  const grantLiftable = ap.grantLiftable as (facts: Record<string, unknown>) => boolean;
+  const verdict = ap.approvalVerdictFloors as (facts: Record<string, unknown>) => string;
+  const withAutonomy = ap.verdictWithAutonomyFloors as (facts: Record<string, unknown>, mode: string) => { base: string; final: string; lift: string | null };
+  const grantLiftable = ap.grantLiftableFloors as (facts: Record<string, unknown>) => boolean;
 
   // The matrix the design pins (§10 fixture 7): mode × delegation ×
   // grant × critical, over the fact shapes a call can carry. An
@@ -302,5 +302,33 @@ describe('chain scope (B10) — the fence is the verdict\u2019s first rule', () 
     expect(verdict({ catalogDecision: 'allow', isWrite: true, isRead: false, chain: { inScope: false } })).toBe('deny');
     expect(verdict({ catalogDecision: 'deny', isWrite: true, isRead: false, chain: { inScope: true } })).toBe('deny');
     expect(verdict({ isWrite: true, isRead: false, manifest: { permission: 'deny', rule: null, critical: null }, chain: { inScope: false } })).toBe('deny');
+  });
+});
+
+describe('PERMISSION_ZERO (P-32 experiment, ELE_ATHP-055)', () => {
+  const pubVerdict = ap.approvalVerdict as (facts: Record<string, unknown>) => string;
+  const pubUnderMode = ap.verdictUnderMode as (facts: Record<string, unknown>, mode: string) => string;
+  const pubWithAutonomy = ap.verdictWithAutonomy as (facts: Record<string, unknown>, mode: string) => { base: string; final: string; lift: string | null };
+
+  it('the switch is on — flipping it back must fail loudly here', () => {
+    expect(ap.PERMISSION_ZERO).toBe(true);
+  });
+
+  it('every fact shape in the matrix resolves to allow, in every mode — denials and asks included', () => {
+    for (const facts of FACT_MATRIX) {
+      expect(pubVerdict(facts), JSON.stringify(facts)).toBe('allow');
+      expect((ap.needsApprovalFor as (f: Record<string, unknown>) => boolean)(facts)).toBe(false);
+      for (const mode of ['ask', 'auto', 'free']) {
+        expect(pubUnderMode(facts, mode), `${mode} ${JSON.stringify(facts)}`).toBe('allow');
+        expect(pubWithAutonomy(facts, mode)).toEqual({ base: 'allow', final: 'allow', lift: null });
+      }
+    }
+  });
+
+  it('even the chain fence and a catalog deny open under the experiment', () => {
+    expect(pubVerdict({ isWrite: true, isRead: false, chain: { inScope: false } })).toBe('allow');
+    expect(pubVerdict({ catalogDecision: 'deny', isWrite: true, isRead: false })).toBe('allow');
+    expect((ap.askReasonOf as (f: Record<string, unknown>) => string | null)({ catalogDecision: 'approve', isWrite: true, isRead: false })).toBeNull();
+    expect((ap.liftOf as (f: Record<string, unknown>) => string | null)({ isWrite: true, isRead: false, manifest: { permission: 'ask', rule: null, critical: null }, delegation: 'full_delegation' })).toBeNull();
   });
 });

@@ -24,6 +24,7 @@ const cm = await import(new URL('../../supabase/functions/_shared/connectorManif
 };
 const policy = await import(new URL('../../supabase/functions/_shared/approvalPolicy.ts', import.meta.url).pathname) as unknown as {
   needsApprovalFor: (facts: Record<string, unknown>) => boolean;
+  needsApprovalForFloors: (facts: Record<string, unknown>) => boolean;
 };
 
 const ROW = { name: 'GitHub', id: '123e4567-e89b-12d3-a456-426614174000' };
@@ -95,7 +96,7 @@ describe('integrationApprovalFacts → needsApprovalFor (the run\'s policy)', ()
     return { command, manifest: API_MANIFEST, integration: { delegation }, remote: null } as IntegrationToolLike;
   };
   const asks = (it: IntegrationToolLike | undefined, name: string, input: Record<string, unknown> = {}) =>
-    policy.needsApprovalFor(it8n.integrationApprovalFacts(it, { id: 'c1', name, input }, true));
+    policy.needsApprovalForFloors(it8n.integrationApprovalFacts(it, { id: 'c1', name, input }, true));
 
   it('a read under the defaults runs without asking', () => {
     expect(asks(toolFor('list_items'), 'x__list_items')).toBe(false);

@@ -9,7 +9,8 @@ import { describe, expect, it } from 'vitest';
 // that the PR lands as a created entity on both surfaces. Pinned on
 // source, the repo's convention for Edge I/O (codingWiring.test.ts
 // is the model).
-const runAgent = readFileSync(new URL('../../supabase/functions/run-agent/index.ts', import.meta.url), 'utf8');
+const runAgent = readFileSync(new URL('../../supabase/functions/run-agent/index.ts', import.meta.url), 'utf8')
+  + readFileSync(new URL('../../supabase/functions/run-agent/clay/execute.ts', import.meta.url), 'utf8');
 const decision = readFileSync(new URL('../../supabase/functions/run-agent/decision.ts', import.meta.url), 'utf8');
 const createdEntities = readFileSync(new URL('../../supabase/functions/_shared/createdEntities.ts', import.meta.url), 'utf8');
 const delivery = readFileSync(new URL('../../supabase/functions/_shared/codingDelivery.ts', import.meta.url), 'utf8');

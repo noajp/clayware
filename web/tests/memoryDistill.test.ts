@@ -79,3 +79,49 @@ describe('readDistilledCandidates', () => {
     expect(distill.readDistilledCandidates(answer([]))).toEqual([]);
   });
 });
+
+describe('DISTILL_SCHEMA stays inside the structured-outputs subset', () => {
+  // Anthropic's structured outputs compile only a subset of JSON
+  // Schema: array bounds (maxItems, minItems beyond 0–1), string
+  // lengths and numeric bounds are unsupported and the API rejects
+  // the whole request. DISTILL_SCHEMA carried maxItems: 2 from the
+  // feature's first commit (2026-11-08) until P-29 Stage 0 — every
+  // distillation call failed, capture swallowed it silently, and
+  // zero episodes were ever written. This pins the schema to the
+  // supported subset so the failure cannot come back unnoticed.
+  const UNSUPPORTED = [
+    'maxItems', 'maxLength', 'minLength', 'minimum', 'maximum',
+    'exclusiveMinimum', 'exclusiveMaximum', 'multipleOf',
+  ];
+  const walk = (node: unknown, path: string, problems: string[]) => {
+    if (Array.isArray(node)) {
+      node.forEach((v, i) => walk(v, `${path}[${i}]`, problems));
+      return;
+    }
+    if (!node || typeof node !== 'object') return;
+    const rec = node as Record<string, unknown>;
+    for (const key of UNSUPPORTED) {
+      if (key in rec) problems.push(`${path}.${key}`);
+    }
+    if ('minItems' in rec && rec.minItems !== 0 && rec.minItems !== 1) {
+      problems.push(`${path}.minItems=${String(rec.minItems)}`);
+    }
+    if (rec.type === 'object' && rec.additionalProperties !== false) {
+      problems.push(`${path}.additionalProperties`);
+    }
+    for (const [k, v] of Object.entries(rec)) walk(v, `${path}.${k}`, problems);
+  };
+
+  it('uses no keyword the grammar compiler rejects', () => {
+    const problems: string[] = [];
+    walk(distill.DISTILL_SCHEMA, 'schema', problems);
+    expect(problems).toEqual([]);
+  });
+
+  it('the 0–2 candidate cap is enforced in code instead (readDistilledCandidates slices)', () => {
+    const many = [1, 2, 3].map((n) => ({
+      kind: 'fact', title: `候補${n}`, gist: `要点${n}`, body: `本文${n}。`, topic: null,
+    }));
+    expect(distill.readDistilledCandidates(JSON.stringify({ candidates: many }))).toHaveLength(2);
+  });
+});

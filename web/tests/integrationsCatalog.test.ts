@@ -6,6 +6,7 @@ import {
   type ConnectionMethod, type IntegrationDraft, type OAuthProvider,
 } from '@/AIP/connectors/catalog';
 import { GMAIL_MANIFEST } from '@/AIP/connectors/gmailManifest';
+import { GOOGLE_CALENDAR_MANIFEST } from '@/AIP/connectors/googleCalendarManifest';
 
 import { existsSync } from 'node:fs';
 
@@ -41,6 +42,10 @@ describe('integration presets', () => {
     expect(presetById('gmail')!.unavailableReason).toBeUndefined();
     expect(signsInWithOAuth(presetById('gmail')!)).toBe(true);
     expect(oauthProviderOf(presetById('gmail')!)).toBe('google');
+    expect(presetById('google-calendar')).toMatchObject({ kind: 'http', endpoint: 'https://www.googleapis.com/calendar/v3', auth: 'oauth', category: 'communication' });
+    expect(presetById('google-calendar')!.unavailableReason).toBeUndefined();
+    expect(signsInWithOAuth(presetById('google-calendar')!)).toBe(true);
+    expect(oauthProviderOf(presetById('google-calendar')!)).toBe('google');
     expect(signsInWithOAuth(presetById('linear')!)).toBe(false);
     expect(presetById('nope')).toBeNull();
   });
@@ -51,6 +56,9 @@ describe('bundled manifests', () => {
     const gmail = buildIntegrationRow(presetById('gmail')!, SPACE, draft);
     expect(gmail.ok).toBe(true);
     if (gmail.ok) expect(gmail.row.manifest).toEqual(GMAIL_MANIFEST);
+    const calendar = buildIntegrationRow(presetById('google-calendar')!, SPACE, draft);
+    expect(calendar.ok).toBe(true);
+    if (calendar.ok) expect(calendar.row.manifest).toEqual(GOOGLE_CALENDAR_MANIFEST);
     for (const id of ['google-drive', 'github', 'linear']) {
       const built = buildIntegrationRow(presetById(id)!, SPACE, draft);
       expect(built.ok).toBe(true);
@@ -70,6 +78,7 @@ describe('connectionMethodOf', () => {
     asana: 'token',
     'google-drive': 'sign-in',
     gmail: 'sign-in',
+    'google-calendar': 'sign-in',
     github: 'sign-in',
     'microsoft-365': 'sign-in',
     slack: 'token',
@@ -94,7 +103,7 @@ describe('catalogGroups', () => {
 
   it('groups the whole catalog by method, in order, all ready', () => {
     expect(ids(catalogGroups(INTEGRATION_PRESETS, NONE_INSTALLED, CONFIGURED))).toEqual([
-      { method: 'sign-in', ids: ['google-drive', 'gmail', 'github', 'microsoft-365'], states: ['ready', 'ready', 'ready', 'ready'] },
+      { method: 'sign-in', ids: ['google-drive', 'gmail', 'google-calendar', 'github', 'microsoft-365'], states: ['ready', 'ready', 'ready', 'ready', 'ready'] },
       { method: 'token', ids: ['linear', 'asana', 'slack', 'deepseek', 'kimi'], states: ['ready', 'ready', 'ready', 'ready', 'ready'] },
       { method: 'custom', ids: ['custom-mcp', 'custom-http', 'custom-model'], states: ['ready', 'ready', 'ready'] },
     ]);
@@ -103,7 +112,7 @@ describe('catalogGroups', () => {
   it('fed only the business presets, yields exactly the design groups', () => {
     const business = INTEGRATION_PRESETS.filter((p) => p.kind !== 'model');
     expect(ids(catalogGroups(business, NONE_INSTALLED, CONFIGURED))).toEqual([
-      { method: 'sign-in', ids: ['google-drive', 'gmail', 'github', 'microsoft-365'], states: ['ready', 'ready', 'ready', 'ready'] },
+      { method: 'sign-in', ids: ['google-drive', 'gmail', 'google-calendar', 'github', 'microsoft-365'], states: ['ready', 'ready', 'ready', 'ready', 'ready'] },
       { method: 'token', ids: ['linear', 'asana', 'slack'], states: ['ready', 'ready', 'ready'] },
       { method: 'custom', ids: ['custom-mcp', 'custom-http'], states: ['ready', 'ready'] },
     ]);
@@ -115,6 +124,7 @@ describe('catalogGroups', () => {
     expect(signIn.cards.map((c) => [c.preset.id, c.state])).toEqual([
       ['google-drive', 'setup-needed'],
       ['gmail', 'setup-needed'],
+      ['google-calendar', 'setup-needed'],
       ['github', 'ready'],
       ['microsoft-365', 'setup-needed'],
     ]);
@@ -128,7 +138,7 @@ describe('catalogGroups', () => {
   it('excludes installed presets and omits a group they empty', () => {
     const installed = new Set(['google-drive', 'linear', 'asana', 'slack', 'deepseek', 'kimi']);
     expect(ids(catalogGroups(INTEGRATION_PRESETS, installed, CONFIGURED))).toEqual([
-      { method: 'sign-in', ids: ['gmail', 'github', 'microsoft-365'], states: ['ready', 'ready', 'ready'] },
+      { method: 'sign-in', ids: ['gmail', 'google-calendar', 'github', 'microsoft-365'], states: ['ready', 'ready', 'ready', 'ready'] },
       { method: 'custom', ids: ['custom-mcp', 'custom-http', 'custom-model'], states: ['ready', 'ready', 'ready'] },
     ]);
   });
@@ -338,7 +348,7 @@ describe('catalogByCategory', () => {
 
   it('groups the built-in services by purpose, in order, leaving out models and custom connections', () => {
     expect(shape(catalogByCategory(INTEGRATION_PRESETS, new Set(), CONFIGURED))).toEqual([
-      { category: 'communication', ids: ['gmail', 'microsoft-365', 'slack'] },
+      { category: 'communication', ids: ['gmail', 'google-calendar', 'microsoft-365', 'slack'] },
       { category: 'files', ids: ['google-drive'] },
       { category: 'project', ids: ['linear', 'asana'] },
       { category: 'development', ids: ['github'] },
@@ -347,7 +357,7 @@ describe('catalogByCategory', () => {
 
   it('leaves out what the Space already has and drops a section that empties', () => {
     expect(shape(catalogByCategory(INTEGRATION_PRESETS, new Set(['google-drive', 'slack', 'custom-mcp']), CONFIGURED))).toEqual([
-      { category: 'communication', ids: ['gmail', 'microsoft-365'] },
+      { category: 'communication', ids: ['gmail', 'google-calendar', 'microsoft-365'] },
       { category: 'project', ids: ['linear', 'asana'] },
       { category: 'development', ids: ['github'] },
     ]);
