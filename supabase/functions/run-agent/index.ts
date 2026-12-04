@@ -694,7 +694,7 @@ Deno.serve(async (req: Request) => {
   const work = (driver === "converse" ? converse(args, said) : driver === "chat" ? chat(args, said) : driver === "draft" ? draft(args, said) : driver === "promote" ? promote(args, said) : driver === "heartbeat" ? heartbeat(args) : execute(args))
     .catch(async (e) => {
       console.error("run-agent error", e);
-      await pauseOnError(admin, run, errorMessage(e));
+      await pauseOnError(admin, run, e instanceof Error && e.stack ? `${errorMessage(e)}\n${e.stack.slice(0, 1500)}` : errorMessage(e));
     });
   // Answer now; the run continues in the background.
   // deno-lint-ignore no-explicit-any

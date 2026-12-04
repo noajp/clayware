@@ -44,7 +44,7 @@ import {
   COPILOT_AGENT_NAME, persistCopilotApproval, updateCopilotSessionMessages,
 } from "../../../_shared/copilotAnchor.ts";
 import {
-  effectiveTone, parseClayTone, REVISION_MARK, replyRevisionMessage, replyShapeGaps, revisedSinceLastMessage, spokenText,
+  conversationTone, REVISION_MARK, replyRevisionMessage, replyShapeGaps, revisedSinceLastMessage, spokenText,
 } from "../../../_shared/clayVoice.ts";
 import {
   copilotApprovalExpiresAt, resumedAssistantMessage, seedMessagesFromPanel, stoppedAssistantMessage, toolStepDetail,
@@ -221,11 +221,10 @@ export async function chat(a: ExecArgs, said: string): Promise<void> {
   if (memTurn && memTurn.usedIds.length > 0) {
     await noteMemoryUse(admin, run.id, memTurn.usedIds, (type, title) => bound(type, title));
   }
-  // How Clay talks to this person: their own Preferences row, read as
-  // them (an unread row is the default tone).
-  const { data: prefs } = await userDb.from("user_preferences").select("clay_tone").eq("user_id", user.id).maybeSingle()
-    .then((r) => r, () => ({ data: null }));
-  const turnTone = effectiveTone(parseClayTone((prefs as { clay_tone?: unknown } | null)?.clay_tone), said);
+  // How Clay talks to this person: no setting — the tone is read off
+  // the conversation itself, the person's own words (newest signal
+  // first), the way Muse matches whoever it is talking to.
+  const turnTone = conversationTone(state.messages, said);
   // Pre-compute frozen tool unavailability before assembling the turn executor,
   // then refine once live toolParams are assembled.
   const unavailableTools = new Set<string>();
