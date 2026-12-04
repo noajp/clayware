@@ -12,6 +12,10 @@ const runAgent = readFileSync(
   new URL('../../supabase/functions/run-agent/index.ts', import.meta.url).pathname, 'utf8',
 ) + readFileSync(
   new URL('../../supabase/functions/run-agent/clay/execute.ts', import.meta.url).pathname, 'utf8',
+) + readFileSync(
+  new URL('../../supabase/functions/run-agent/clay/runLifecycle.ts', import.meta.url).pathname, 'utf8',
+) + readFileSync(
+  new URL('../../supabase/functions/run-agent/clay/contextLoad.ts', import.meta.url).pathname, 'utf8',
 );
 const automations = readFileSync(
   new URL('../../supabase/functions/automations/index.ts', import.meta.url).pathname, 'utf8',

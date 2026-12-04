@@ -365,7 +365,7 @@ describe('the chain claim — construction and matching (carriage, never truth)'
 // re-mint — the lifecycle a scoped run actually lives.
 describe('the mint and the carriage — driver wiring (source pins)', () => {
   const read = (rel: string) => require('node:fs').readFileSync(new URL(rel, import.meta.url), 'utf8') as string;
-  const runAgent = read('../../supabase/functions/run-agent/index.ts') + read('../../supabase/functions/run-agent/clay/execute.ts');
+  const runAgent = read('../../supabase/functions/run-agent/index.ts') + read('../../supabase/functions/run-agent/clay/execute.ts') + read('../../supabase/functions/run-agent/clay/runLifecycle.ts') + read('../../supabase/functions/run-agent/clay/contextLoad.ts');
   const automations = read('../../supabase/functions/automations/index.ts');
 
   it('advanceFrom mints from the parent row, the child definition and the Space rows — and drives under a chain token', () => {
@@ -437,7 +437,7 @@ describe('the mint and the carriage — driver wiring (source pins)', () => {
 // as with the mint above.
 describe('enforcement — driver wiring (source pins)', () => {
   const read = (rel: string) => require('node:fs').readFileSync(new URL(rel, import.meta.url), 'utf8') as string;
-  const runAgent = read('../../supabase/functions/run-agent/index.ts') + read('../../supabase/functions/run-agent/clay/execute.ts');
+  const runAgent = read('../../supabase/functions/run-agent/index.ts') + read('../../supabase/functions/run-agent/clay/execute.ts') + read('../../supabase/functions/run-agent/clay/runLifecycle.ts') + read('../../supabase/functions/run-agent/clay/contextLoad.ts');
   const planMode = read('../../supabase/functions/_shared/planMode.ts');
 
   it('factsForCall composes the chain fact from the ROW scope for every integration call', () => {
