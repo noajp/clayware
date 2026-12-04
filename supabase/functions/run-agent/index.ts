@@ -267,7 +267,7 @@ export async function sha256(text: string): Promise<string> {
  *  pending's shape — the unanswered calls, the turn's other results —
  *  plus the ticket each call filed. The answers themselves live on
  *  the ticket rows; the transcript carries only the turn's shape. */
-type SavedQuestion = PendingApproval & { tickets: { callId: string; ticketId: string }[] };
+export type SavedQuestion = PendingApproval & { tickets: { callId: string; ticketId: string }[] };
 
 export type Transcript = {
   messages: Msg[]; turns: number; nudges: number;
@@ -1163,6 +1163,8 @@ import { promote } from "./clay/drivers/promote.ts";
 import { heartbeat } from "./clay/drivers/heartbeat.ts";
 import { chat, conversationStepDetail, loadConversationContext } from "./clay/drivers/chat.ts";
 import { execute } from "./clay/execute.ts";
+// ドライバ群（clay/drivers/）は index.ts 経由で execute を引くため再輸出する。
+export { execute };
 
 
 export async function finishRun(a: ExecArgs, run: Run, agentName: string, finish: FinishPayload, status?: "paused", verdict?: RunVerdict | null, bound?: readonly BoundMeasure[]): Promise<boolean> {
