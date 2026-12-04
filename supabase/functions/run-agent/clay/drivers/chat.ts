@@ -13,6 +13,7 @@ import {
 import {
   buildChatRequest, chatRefusalNote, classifyChatError, extractStreamDiagnostics, type ChatCallState,
 } from "../../../_shared/chatRequest.ts";
+import { resolveEngineFeatures, resolveSpaceChannel } from "../../../_shared/engineFeatures.ts";
 import { makeUsageRecorder, responseUsageMeta } from "../usage.ts";
 import { conversationFileIds, streamContainerId } from "../../../_shared/webTools.ts";
 import { approvalSummary, webSteps } from "../../agentTools.ts";
@@ -320,6 +321,10 @@ export async function chat(a: ExecArgs, said: string): Promise<void> {
   };
   const displaysFor = (calls: ToolCall[]) => displaysUnderMode(calls.map((c) => approvalDisplayForCall(turn.toolset?.tools ?? new Map(), c)), turnMode);
 
+  const engineChannel = !retiredPrefix && run.transcript?.engine
+    ? run.transcript.engine.channel
+    : await resolveSpaceChannel(admin, context.spaceId ?? run.activity_space_id);
+  const engineSnapshot = resolveEngineFeatures(engineChannel, retiredPrefix ? null : run.transcript?.engine);
   // What every transcript the chat writes keeps beside its messages.
   const carried = () => ({ context, messageStartCost: startCost,
     messageStartTurns,
@@ -330,6 +335,7 @@ export async function chat(a: ExecArgs, said: string): Promise<void> {
     toolsetVersion,
     announced,
     call: callState,
+    engine: engineSnapshot,
     ...(containerId ? { container: containerId } : {}),
   });
   const saveTranscript = async (p: SavedPending | undefined = pending) => {

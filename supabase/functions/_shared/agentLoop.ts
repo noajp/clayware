@@ -227,6 +227,10 @@ export interface LoopLimits {
    *  starting a call the deadline would cut off (whose output would be
    *  paid for and thrown away). Absent: calls start until the deadline. */
   minCallMs?: number;
+  /** The least time left in a slice required before invoking deps.verify
+   *  on a completed finish (run-slice-guard). With less time left, finish
+   *  is deferred cleanly to the next slice rather than skipping verification. */
+  minVerifyMs?: number;
   /** Optional clock override for deterministic tests; defaults to Date.now. */
   now?: () => number;
 }
@@ -542,7 +546,34 @@ export async function runLoop(state: LoopState, deps: LoopDeps, limits: LoopLimi
         let verdict: Verdict | null = null;
         const mechanical = await deps.mechanicalCheck?.(r.finish);
         if (mechanical && mechanical.gaps.length) verdict = { pass: false, gaps: mechanical.gaps };
-        else if (deps.verify) verdict = await deps.verify(r.finish);
+        else if (deps.verify) {
+          // run-slice-guard: never let a tight slice deadline silently skip
+          // verification. If too little time remains (or verify itself hits the
+          // slice deadline), answer finish with a retryable tool_result so
+          // messages stay append-only and yield cleanly to the next slice.
+          const deferVerify = async () => {
+            results.push({
+              type: "tool_result",
+              tool_use_id: finishCall.id,
+              is_error: true,
+              content: "スライスの残り時間が足りないため、完了検証を次のスライスへ引き継ぎます。同じ内容で finish をもう一度呼んでください。",
+            });
+            state.messages.push({ role: "user", content: orderResults(calls, results) });
+            await deps.afterTurn?.();
+            return { kind: "yield" as const };
+          };
+          if (limits.minVerifyMs && clock() >= limits.deadline - limits.minVerifyMs) {
+            return await deferVerify();
+          }
+          try {
+            verdict = await deps.verify(r.finish);
+          } catch (e) {
+            if (isSliceAbort(e, limits.deadline, clock())) {
+              return await deferVerify();
+            }
+            throw e;
+          }
+        }
         if (verdict && !verdict.pass) {
           state.revisions = (state.revisions ?? 0) + 1;
           const content = (await deps.revisionMessage?.(verdict, state.revisions)) ?? revisionRequest(verdict);

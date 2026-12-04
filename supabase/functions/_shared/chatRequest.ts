@@ -318,3 +318,28 @@ export function chatRefusalNote(category?: string | null): string {
       return "モデルがこの依頼を断ったため、続きは止まりました。目的や条件を言い換えてお試しください。";
   }
 }
+
+/** Pure. Builds a zero-cost `messages.countTokens` audit payload with strict
+ *  preserved-thinking block-binding verification (`prefix_mismatch_behavior: 'error'`)
+ *  so offline / tick audits can detect history rewrites without billing generation tokens (EVO-09). */
+export function buildCountTokensAuditRequest(args: {
+  model: string;
+  systemText: string;
+  // deno-lint-ignore no-explicit-any
+  tools: any[];
+  messages: Msg[];
+  requiredBetas?: string[];
+}) {
+  const betas = [...new Set([...(args.requiredBetas ?? []), THINKING_BINDING_BETA])];
+  return {
+    model: args.model,
+    system: [{ type: "text" as const, text: args.systemText }],
+    tools: stripToolCacheBreakpoints(args.tools),
+    messages: normalizeMessagesForWire(args.messages),
+    thinking: {
+      type: "adaptive" as const,
+      block_binding: { prefix_mismatch_behavior: "error" as const },
+    },
+    betas,
+  };
+}

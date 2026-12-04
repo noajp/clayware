@@ -3,7 +3,9 @@
 
 import { type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
 import Anthropic from "npm:@anthropic-ai/sdk@0.110.0";
-import { makeUsageRecorder, responseUsageMeta } from "../usage.ts";
+import { createRunRequestSnapshot, type RunRequestSnapshot } from "../../../_shared/runRequest.ts";
+import { callRunModel } from "../modelRequest.ts";
+import { makeUsageRecorder } from "../usage.ts";
 import { toolParamsFor, type RunToolDef } from "../../../_shared/toolLoading.ts";
 import { catalogTool } from "../../../_shared/catalog.ts";
 import { makeRunEventSink, recordRunEvent } from "../../../_shared/runEvents.ts";
@@ -567,30 +569,42 @@ export async function heartbeat(a: ExecArgs): Promise<void> {
   ].join("\n");
   const state: LoopState = { messages: [{ role: "user", content: opening }], turns: 0, nudges: 0, revisions: 0 };
   const cache = { cache_control: { type: "ephemeral" as const } };
-  const system = [{ type: "text" as const, text: heartbeatSystemPrompt(agentName), ...cache }];
   const toolParams = toolParamsFor([NOTIFY_DIGEST_TOOL], cache, false);
+  let requestSnapshot: RunRequestSnapshot = run.transcript?.request ?? createRunRequestSnapshot({
+    model,
+    systemText: heartbeatSystemPrompt(agentName),
+    effort: "low",
+    enableContextEditing: false,
+    maxTokens: 4000,
+    envFeatures: Deno.env.get("CLAY_RUN_FEATURES"),
+  });
+  let lastMessageId: string | null = run.transcript?.lastMessageId ?? null;
   const deadline = Date.now() + SLICE_MS;
   const sliceSignal = () => AbortSignal.timeout(Math.max(deadline - Date.now(), 1));
 
   const outcome = await runLoop(state, {
     events: makeRunEventSink(admin, run, (name) => catalogTool(name)?.input_schema),
     callModel: async (messages) => {
-      // deno-lint-ignore no-explicit-any
-      const res: any = await modelClient.beta.messages.create({
+      const { turn, raw: res, snapshot: nextSnap } = await callRunModel({
+        client: modelClient,
         model,
-        max_tokens: 4000,
-        system,
-        // deno-lint-ignore no-explicit-any
-        tools: toolParams as any,
-        // deno-lint-ignore no-explicit-any
-        messages: messages as any,
-        output_config: { effort: "low" },
-      // deno-lint-ignore no-explicit-any
-      } as any, { signal: sliceSignal() });
+        snapshot: requestSnapshot,
+        toolParams,
+        messages,
+        signal: sliceSignal(),
+        lastMessageId,
+        includeDiagnostics: true,
+        onBaselineFallback: async (fallback, reason) => {
+          requestSnapshot = fallback;
+          await addStep(admin, run.id, "status", "拡張した呼び出しが断られたため、基本の呼び出しで続けます", reason);
+        },
+        onResponseIds: ({ messageId }) => { if (messageId) lastMessageId = messageId; },
+      });
+      requestSnapshot = nextSnap;
       const blocks = (res.content ?? []) as { type: string; text?: string }[];
       const words = blocks.filter((b) => b.type === "text" && b.text?.trim()).map((b) => b.text!.trim()).join("\n\n");
       if (words && blocks.some((b) => b.type === "tool_use")) await addStep(admin, run.id, "thought", words.split("\n")[0].slice(0, 200), words);
-      return { content: res.content, stop_reason: res.stop_reason, usage: res.usage, meta: responseUsageMeta(res, { model }) };
+      return turn;
     },
     kindOf: () => "internal",
     needsApproval: () => false,

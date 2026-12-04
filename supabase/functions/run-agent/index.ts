@@ -181,7 +181,10 @@ import { stripPendingImages, stripToolResultImages, toolResultText, type ToolIma
 import { buildCopilotTurn, foldCopilotContext, type CopilotContextLike, type CopilotTurn, type GeneratedFileSource } from "../_shared/copilotTurn.ts";
 import type { ChatAnnounced } from "../_shared/chatContext.ts";
 import type { ChatCallState } from "../_shared/chatRequest.ts";
-import { makeUsageRecorder, responseUsageMeta } from "./clay/usage.ts";
+import type { EngineFeatureSnapshot } from "../_shared/engineFeatures.ts";
+import { createRunRequestSnapshot, type RunRequestSnapshot } from "../_shared/runRequest.ts";
+import { callRunModel } from "./clay/modelRequest.ts";
+import { makeUsageRecorder } from "./clay/usage.ts";
 import { COPILOT_AGENT_NAME, persistCopilotApproval, updateCopilotSessionMessages } from "../_shared/copilotAnchor.ts";
 import {
   parseClayTone, REVISION_MARK, replyRevisionMessage, replyShapeGaps, revisedSinceLastMessage, spokenText,
@@ -301,6 +304,12 @@ export type Transcript = {
   announced?: ChatAnnounced;
   /** Per-conversation call state: required betas, 400-disabled features, lastMessageId. */
   call?: ChatCallState;
+  /** Frozen request snapshot for non-chat drivers (run-request-freeze). */
+  request?: RunRequestSnapshot;
+  /** Per-run feature rollout snapshot (EVO-04: never flipped mid-run). */
+  engine?: EngineFeatureSnapshot;
+  /** Previous response id for cache diagnostics across slices (run-tail-cache / EVO-09). */
+  lastMessageId?: string | null;
   /** The tool definitions frozen at the first slice, so later slices send the same prefix. */
   // deno-lint-ignore no-explicit-any
   tools?: (RunToolDef | any)[];
@@ -787,8 +796,14 @@ async function converse(a: ExecArgs, said: string): Promise<void> {
   const turnBudget = state.turns + config.maxTotalTurns;
   if (said) await addStep(admin, run.id, "message", said.split("\n")[0].slice(0, 200), said);
 
+  let requestSnapshot: RunRequestSnapshot | undefined = run.transcript?.request;
+  let lastMessageId: string | null = run.transcript?.lastMessageId ?? null;
   const saveTranscript = async () => {
-    const transcript: Transcript = { messages: stripToolResultImages(state.messages), turns: state.turns, nudges: 0, revisions: 0, turnBudget, tools };
+    const transcript: Transcript = {
+      messages: stripToolResultImages(state.messages), turns: state.turns, nudges: 0, revisions: 0, turnBudget, tools,
+      ...(requestSnapshot ? { request: requestSnapshot } : {}),
+      ...(lastMessageId ? { lastMessageId } : {}),
+    };
     const clean = JSON.parse(JSON.stringify(transcript).replace(/\\u0000/g, ""));
     const { error } = await admin.from("agent_runs").update({ transcript: clean }).eq("id", run.id);
     if (error) throw new Error(`経過を保存できませんでした: ${error.message}`);
@@ -896,9 +911,16 @@ async function converse(a: ExecArgs, said: string): Promise<void> {
 
   const cache = { cache_control: { type: "ephemeral" as const } };
   const index = catalogIndex(tools);
-  const system = [{ type: "text" as const, text: [conversationSystemPrompt(agentName), index].filter(Boolean).join("\n\n"), ...cache }];
   const toolParams = toolParamsFor(tools, cache, false);
   const serverTools = [...webTools(model), ...(needsToolSearch(tools) ? [TOOL_SEARCH] : [])];
+  requestSnapshot = requestSnapshot ?? createRunRequestSnapshot({
+    model,
+    systemText: [conversationSystemPrompt(agentName), index].filter(Boolean).join("\n\n"),
+    serverTools,
+    effort: "low",
+    enableContextEditing: false,
+    envFeatures: Deno.env.get("CLAY_RUN_FEATURES"),
+  });
   const deadline = Date.now() + SLICE_MS;
   // The same slice bound as execute(): a hung call aborts at the deadline
   // and the run pauses, resumable, instead of dying with the invocation.
@@ -908,25 +930,28 @@ async function converse(a: ExecArgs, said: string): Promise<void> {
     events: makeRunEventSink(admin, run, (name) => catalogTool(name)?.input_schema),
     argumentsProblem: toolArgsGate(tools, (name) => (isCatalogTool(name) ? "full" : "missing")),
     callModel: async (messages) => {
-      // deno-lint-ignore no-explicit-any
-      const res: any = await modelClient.beta.messages.create({
+      const { turn, raw: res, snapshot: nextSnap } = await callRunModel({
+        client: modelClient,
         model,
-        max_tokens: 16000,
-        system,
-        // deno-lint-ignore no-explicit-any
-        tools: [...serverTools, ...toolParams] as any,
-        // deno-lint-ignore no-explicit-any
-        messages: messages as any,
-        // A conversation is answered while the person waits.
-        output_config: { effort: "low" },
-      // deno-lint-ignore no-explicit-any
-      } as any, { signal: sliceSignal() });
+        snapshot: requestSnapshot!,
+        toolParams,
+        messages,
+        signal: sliceSignal(),
+        lastMessageId,
+        includeDiagnostics: true,
+        onBaselineFallback: async (fallback, reason) => {
+          requestSnapshot = fallback;
+          await addStep(admin, run.id, "status", "拡張した呼び出しが断られたため、基本の呼び出しで続けます", reason);
+        },
+        onResponseIds: ({ messageId }) => { if (messageId) lastMessageId = messageId; },
+      });
+      requestSnapshot = nextSnap;
       // Words said on the way, before the tools they lead into, are part of the conversation.
       const blocks = (res.content ?? []) as { type: string; text?: string }[];
       const words = blocks.filter((b) => b.type === "text" && b.text?.trim()).map((b) => b.text!.trim()).join("\n\n");
       if (words && blocks.some((b) => b.type === "tool_use")) await addStep(admin, run.id, "reply", words.split("\n")[0].slice(0, 200), words);
       for (const line of webSteps(res.content ?? [])) await addStep(admin, run.id, "action", line);
-      return { content: res.content, stop_reason: res.stop_reason, usage: res.usage, meta: responseUsageMeta(res, { model }) };
+      return turn;
     },
     kindOf: conversationKindOf,
     needsApproval: () => false,

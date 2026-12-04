@@ -5,7 +5,10 @@
 // declaration-only circular import: this module's top level is
 // declarations only, and every import is used inside function bodies).
 
-import { type FinishPayload, type LoopState, type ToolCall, type ToolKind, type ToolResult, type Verdict, appendDecisionResults, canonicalCalls, runLoop } from "../../_shared/agentLoop.ts";
+import { type FinishPayload, type LoopState, type ToolCall, type ToolKind, type ToolResult, type Verdict, appendDecisionResults, canonicalCalls, isSliceAbort, runLoop } from "../../_shared/agentLoop.ts";
+import { resolveEngineFeatures, resolveSpaceChannel } from "../../_shared/engineFeatures.ts";
+import { createRunRequestSnapshot, type RunRequestSnapshot } from "../../_shared/runRequest.ts";
+import { callRunModel } from "./modelRequest.ts";
 import { makeUsageRecorder, responseUsageMeta } from "./usage.ts";
 import { type ApprovalFacts, type ApprovalVerdict, approvalVerdict, liftOf, verdictWithAutonomy } from "../../_shared/approvalPolicy.ts";
 import { grantFactFor, loadAutonomyGrantFacts, revokeAutonomyForIncident } from "../../_shared/autonomy.ts";
@@ -2230,9 +2233,22 @@ export async function execute(a: ExecArgs): Promise<void> {
   // read by the settle's failure record — the run's own number.
   let failureRetriesTotal = run.transcript?.failureRetries ?? 0;
 
+  // Per-run feature rollout snapshot (EVO-04) and frozen request snapshot (run-request-freeze).
+  const engineChannel = run.transcript?.engine
+    ? run.transcript.engine.channel
+    : await resolveSpaceChannel(admin, run.activity_space_id);
+  const engineSnapshot = resolveEngineFeatures(engineChannel, run.transcript?.engine);
+  let requestSnapshot: RunRequestSnapshot | undefined = run.transcript?.request;
+  let lastMessageId: string | null = run.transcript?.lastMessageId ?? null;
+  let containerId: string | undefined = run.transcript?.container;
+
   const saveTranscript = async (p?: SavedPending) => {
     const transcript: Transcript = {
       messages: stripToolResultImages(state.messages), turns: state.turns, nudges: state.nudges, revisions: state.revisions ?? 0, turnBudget, tools,
+      engine: engineSnapshot,
+      ...(requestSnapshot ? { request: requestSnapshot } : {}),
+      ...(lastMessageId ? { lastMessageId } : {}),
+      ...(containerId ? { container: containerId } : {}),
       ...(state.sliceAborts ? { sliceAborts: state.sliceAborts } : {}),
       ...(p ? { pending: stripPendingImages(p) } : {}),
       ...(question ? { question } : {}),
@@ -2581,9 +2597,18 @@ export async function execute(a: ExecArgs): Promise<void> {
   // Another provider gets the plain Messages API: no betas, no cache marks.
   const cache = external ? {} : { cache_control: { type: "ephemeral" as const } };
   const index = external ? "" : catalogIndex(tools);
-  const system = [{ type: "text" as const, text: [systemPrompt({ name: agentName, instructions }), index].filter(Boolean).join("\n\n"), ...cache }];
   const toolParams = toolParamsFor(tools, cache, external);
   const serverTools = [...webTools(model), ...(needsToolSearch(tools) ? [TOOL_SEARCH] : [])];
+  requestSnapshot = requestSnapshot ?? createRunRequestSnapshot({
+    model,
+    systemText: [systemPrompt({ name: agentName, instructions }), index].filter(Boolean).join("\n\n"),
+    serverTools: external ? [] : serverTools,
+    effort: "medium",
+    enableContextEditing: !external,
+    maxTokens: external ? 8192 : 16000,
+    external,
+    envFeatures: Deno.env.get("CLAY_RUN_FEATURES"),
+  });
 
   // The verdict record's raw material (runVerdict.ts): the last check the
   // verifier made, kept so the terminal finishRun can seal it onto the run.
@@ -2716,6 +2741,9 @@ export async function execute(a: ExecArgs): Promise<void> {
       }
       return verdict;
     } catch (e) {
+      // run-slice-guard: let slice-deadline aborts propagate so agentLoop
+      // defers verification to the next slice instead of skipping it.
+      if (isSliceAbort(e, deadline, Date.now())) throw e;
       console.error("run-agent: verify failed", errorMessage(e));
       return null;
     }
@@ -3427,48 +3455,35 @@ export async function execute(a: ExecArgs): Promise<void> {
       return isCatalogTool(name) ? "full" : "missing";
     }),
     callModel: async (messages) => {
-      if (external) {
-        // deno-lint-ignore no-explicit-any
-        const res: any = await modelClient.messages.create({
-          model,
-          max_tokens: 8192,
-          system,
-          // deno-lint-ignore no-explicit-any
-          tools: toolParams as any,
-          // deno-lint-ignore no-explicit-any
-          messages: messages as any,
-        }, { signal: sliceSignal() });
-        return { content: res.content, stop_reason: res.stop_reason, usage: res.usage, meta: responseUsageMeta(res, { model }) };
-      }
-      // deno-lint-ignore no-explicit-any
-      const res: any = await modelClient.beta.messages.create({
+      const { turn, raw: res, snapshot: nextSnap } = await callRunModel({
+        client: modelClient,
         model,
-        max_tokens: 16000,
-        system,
-        // deno-lint-ignore no-explicit-any
-        // The web tools go first so the cache mark stays on the last of ours.
-        // deno-lint-ignore no-explicit-any
-        tools: [...serverTools, ...toolParams] as any,
-        // deno-lint-ignore no-explicit-any
-        messages: messages as any,
-        // Medium thinking: these are working steps, not hard reasoning, and
-        // the default (high on Sonnet) made every turn slow.
-        output_config: { effort: "medium" },
-        betas: ["context-management-2025-06-27"],
-        // Old board results may be cleared to save room, never the web's:
-        // with them cleared the agent searched and fetched the same pages
-        // again until it ran out of uses. Nor a tool search's: it is what
-        // loaded the tools the run goes on calling.
-        context_management: { edits: [{
-          type: "clear_tool_uses_20250919",
-          trigger: { type: "input_tokens", value: 150_000 },
-          keep: { type: "tool_uses", value: 6 },
-          exclude_tools: ["web_search", "web_fetch", TOOL_SEARCH.name],
-        }] },
-      // deno-lint-ignore no-explicit-any
-      } as any, { signal: sliceSignal() });
-      for (const line of webSteps(res.content ?? [])) await addStep(admin, run.id, "action", line);
-      return { content: res.content, stop_reason: res.stop_reason, usage: res.usage, meta: responseUsageMeta(res, { model }) };
+        snapshot: requestSnapshot!,
+        toolParams,
+        messages,
+        signal: sliceSignal(),
+        external,
+        containerId,
+        lastMessageId,
+        includeDiagnostics: !external && !!engineSnapshot.features.cache_diagnostics,
+        onBaselineFallback: async (fallback, reason) => {
+          requestSnapshot = fallback;
+          await addStep(admin, run.id, "status", "拡張した呼び出しが断られたため、基本の呼び出しで続けます", reason);
+        },
+        onContainerReset: () => { containerId = undefined; },
+        onAppliedEdits: async (cleared) => {
+          await addStep(admin, run.id, "status", `古い道具の結果を ${cleared} 件片付けました`);
+        },
+        onResponseIds: ({ messageId, containerId: nextContainer }) => {
+          if (messageId) lastMessageId = messageId;
+          if (nextContainer) containerId = nextContainer;
+        },
+      });
+      requestSnapshot = nextSnap;
+      if (!external) {
+        for (const line of webSteps(res.content ?? [])) await addStep(admin, run.id, "action", line);
+      }
+      return turn;
     },
     kindOf,
     breakerHold,
@@ -3669,7 +3684,7 @@ export async function execute(a: ExecArgs): Promise<void> {
       const { data } = await admin.from("agent_runs").select("status").eq("id", run.id).maybeSingle();
       return data?.status === "cancelled";
     },
-  }, { maxTurnsThisCall: MAX_TURNS_PER_SLICE, maxTotalTurns: turnBudget, deadline, minCallMs: RUN_CALL_RESERVE_MS });
+  }, { maxTurnsThisCall: MAX_TURNS_PER_SLICE, maxTotalTurns: turnBudget, deadline, minCallMs: RUN_CALL_RESERVE_MS, minVerifyMs: 30_000 });
 
   // ── Outcome ─────────────────────────────────────────────────────────────
   switch (outcome.kind) {
