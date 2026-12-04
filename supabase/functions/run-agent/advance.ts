@@ -26,6 +26,8 @@ export interface AdvanceCandidate {
    * no standing pass (every caller before the rule read it this way).
    */
   standingPass?: boolean;
+  /** Element's action verb is reserved for a human (judge / decide / approve / answer; D3b). */
+  humanVerb?: boolean;
 }
 
 /**
@@ -51,7 +53,7 @@ export function readyDownstream(input: {
   for (const e of input.edges) {
     if (e.from_element !== input.doneId) continue;
     const c = byId.get(e.to_element);
-    if (!c || !c.ai || c.openRun || c.standingPass) continue;
+    if (!c || !c.ai || c.openRun || c.standingPass || c.humanVerb) continue;
     if (!["todo", "backlog", null].includes(c.status)) continue;
     const prereqs = input.edges.filter((x) => x.to_element === c.id).map((x) => x.from_element);
     if (prereqs.every(settled)) next.add(c.id);

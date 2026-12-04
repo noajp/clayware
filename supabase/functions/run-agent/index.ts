@@ -62,7 +62,8 @@ import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { clayAllowed, PLAN_REFUSAL, PLAN_REFUSAL_JA } from "../_shared/plan.ts";
 import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
 import Anthropic from "npm:@anthropic-ai/sdk@0.110.0";
-import { resolveElementIdTraced, runBoardTool, updateElementById, errorMessage, type BoardActor, type ToolDef } from "../_shared/boardTools.ts";
+import { isHumanElementAction, resolveElementIdTraced, runBoardTool, updateElementById, errorMessage, type BoardActor, type ToolDef } from "../_shared/boardTools.ts";
+import { OPEN_RUN_STATUSES } from "../_shared/runStatus.ts";
 import { runStrategyTool } from "../_shared/strategyTools.ts";
 import { AGENT_MODELS, DEFAULT_AGENT_MODEL, costAt, costOf, type ModelUsage, usageDelta } from "../_shared/aiPricing.ts";
 import {
@@ -1072,7 +1073,7 @@ export interface BoundMeasureInfo extends BoundMeasure {
 }
 
 
-const OPEN_RUN = ["queued", "running", "awaiting_approval", "paused"];
+const OPEN_RUN = [...OPEN_RUN_STATUSES];
 
 /**
  * B8: a person's decision on a sealed plan. serve() has already verified
@@ -1226,7 +1227,7 @@ export async function advanceFrom(
   if (downIds.length === 0) return { started: [], skipped: [], startedLines: [], capped: [] };
   const [{ data: inEdges }, { data: els }, { data: assignees }, { data: open }] = await Promise.all([
     userDb.from("element_edges").select("from_element, to_element").in("to_element", downIds).eq("edge_type", "depends_on"),
-    userDb.from("elements").select("id, status, title, description, object_id, home:objects!elements_object_id_fkey(activity_space_id)").in("id", downIds),
+    userDb.from("elements").select("id, status, title, description, object_id, action, home:objects!elements_object_id_fkey(activity_space_id)").in("id", downIds),
     userDb.from("element_assignees").select("element_id, role, workers(type, ai_config)").in("element_id", downIds),
     admin.from("agent_runs").select("element_id").in("element_id", downIds).in("status", OPEN_RUN),
   ]);
@@ -1239,7 +1240,7 @@ export async function advanceFrom(
     && r.workers?.type === "ai_agent"
     && !(r.workers.ai_config && typeof r.workers.ai_config === "object" && (r.workers.ai_config as Record<string, unknown>).runner === "claude-code"));
   const busy = new Set(((open ?? []) as { element_id: string }[]).map((r) => r.element_id));
-  type ElementRow = { id: string; status: string | null; title: string; description: string | null; object_id: string | null; home: ObjectHome | null };
+  type ElementRow = { id: string; status: string | null; title: string; description: string | null; object_id: string | null; action?: string | null; home: ObjectHome | null };
   const rows = (els ?? []) as unknown as ElementRow[];
 
   // The standing record behind the unit-return rule: the Element's
@@ -1271,7 +1272,7 @@ export async function advanceFrom(
   for (const e of rows) standing.set(e.id, await standingPassOf(e));
 
   const candidates: AdvanceCandidate[] = rows.map((e) => ({
-    id: e.id, status: e.status, ai: isAi(e.id), openRun: busy.has(e.id), standingPass: standing.get(e.id) ?? false,
+    id: e.id, status: e.status, ai: isAi(e.id), openRun: busy.has(e.id), standingPass: standing.get(e.id) ?? false, humanVerb: isHumanElementAction(e.action),
   }));
   const allEdges = [...((out ?? []) as { from_element: string; to_element: string }[]), ...edges];
   const ready = readyDownstream({ doneId, edges: allEdges, candidates, statusOf });

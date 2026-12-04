@@ -21,7 +21,7 @@ import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 export const DRIVE_ATTEMPT_CAP = 3;
 export const DRIVE_CAP_GRACE_MS = 10 * 60_000;
-const OPEN_RUN_STATUSES = ["queued", "running", "paused", "awaiting_input", "awaiting_approval"];
+import { OPEN_RUN_STATUSES } from "./runStatus.ts";
 
 export interface PausedRunRow {
   id: string;

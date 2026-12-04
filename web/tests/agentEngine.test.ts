@@ -800,3 +800,60 @@ describe('pricing and prompts', () => {
     expect(msg).toContain('エリア: 三鷹〜立川');
   });
 });
+
+describe('stop / interrupt semantics (CUX-02 + G6)', () => {
+  it('executes zero tools and appends is_error tool_results when cancelled flips right after callModel returns tool_use', async () => {
+    const state = { messages: [{ role: 'user', content: '消して' }], turns: 0, nudges: 0 };
+    let executed = 0;
+    let cancelChecks = 0;
+    const outcome = await loop.runLoop(state, {
+      callModel: async () => ({
+        content: [
+          { type: 'tool_use', id: 'tu1', name: 'deleteElement', input: { id: 'e1' } },
+          { type: 'tool_use', id: 'tu2', name: 'deleteElement', input: { id: 'e2' } },
+        ],
+        stop_reason: 'tool_use',
+        usage: { input_tokens: 10, output_tokens: 5 },
+      }),
+      kindOf: () => 'board',
+      needsApproval: () => false,
+      execute: async () => { executed += 1; return { content: 'ok' }; },
+      onUsage: async () => {},
+      budgetExceeded: () => false,
+      cancelled: async () => ++cancelChecks >= 2,
+    }, { maxTurnsThisCall: 5, maxTotalTurns: 10, deadline: Date.now() + 60_000 });
+
+    expect(outcome).toEqual({ kind: 'cancelled' });
+    expect(executed).toBe(0);
+    // Assistant message + paired user message with is_error tool_results for every tool_use
+    expect(state.messages).toHaveLength(3);
+    const results = state.messages[2].content as unknown as { type: string; tool_use_id: string; is_error?: boolean; content: string }[];
+    expect(results.map((r) => r.tool_use_id)).toEqual(['tu1', 'tu2']);
+    expect(results.every((r) => r.is_error === true && r.content.includes('停止'))).toBe(true);
+  });
+
+  it('does not append partial assistant blocks on aborted model call and strips Anthropic interruption marker', async () => {
+    const state = { messages: [{ role: 'user', content: '教えて' }], turns: 0, nudges: 0 };
+    const usages: unknown[] = [];
+    const outcome = await loop.runLoop(state, {
+      callModel: async () => ({
+        content: [],
+        stop_reason: 'end_turn',
+        usage: { input_tokens: 120 },
+        aborted: true,
+        partialText: '途中までの回答です。This part of the response was interrupted before it finished.',
+      }),
+      kindOf: () => 'board',
+      needsApproval: () => false,
+      execute: async () => ({ content: 'ok' }),
+      onUsage: async (u: unknown) => { usages.push(u); },
+      budgetExceeded: () => false,
+      cancelled: async () => false,
+    }, { maxTurnsThisCall: 5, maxTotalTurns: 10, deadline: Date.now() + 60_000 });
+
+    expect(outcome).toEqual({ kind: 'cancelled', partialText: '途中までの回答です。' });
+    expect(state.messages).toHaveLength(1);
+    expect(state.turns).toBe(0);
+    expect(usages).toEqual([{ input_tokens: 120 }]);
+  });
+});

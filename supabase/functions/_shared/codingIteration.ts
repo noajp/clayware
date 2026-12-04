@@ -46,7 +46,7 @@ export const ITERATION_EVENT_KINDS = ["ci_failed", "ci_passed", "pr_opened", "pr
 
 /** Run statuses that mean a follow-up is already in flight: a second
  *  amend on the same PR would race the first one's branch. */
-const OPEN_RUN_STATUSES = ["queued", "running", "paused", "awaiting_input", "awaiting_approval"];
+import { OPEN_RUN_STATUSES } from "./runStatus.ts";
 
 // ── Events, read liberally ─────────────────────────────────────────
 

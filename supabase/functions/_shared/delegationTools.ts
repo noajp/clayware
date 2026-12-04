@@ -22,7 +22,8 @@ export const MAX_RUNS_PER_CALL = 5;
 /** The statuses that hold an Element: a run in one of them is its open
  *  run, and a second is not started beside it. awaiting_input is a run
  *  resting on a person's answer — still the Element's run. */
-export const OPEN_RUN_STATUSES = ["queued", "running", "awaiting_approval", "paused", "awaiting_input"] as const;
+import { OPEN_RUN_STATUSES } from "./runStatus.ts";
+export { OPEN_RUN_STATUSES };
 
 export const START_RUNS_TOOL: ToolDef = {
   name: "startElementRuns",

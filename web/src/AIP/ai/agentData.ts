@@ -30,8 +30,9 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 // report comment. agent_run_steps is the live "Workpad"; the hook below polls
 // it while a run is working.
 
-/** A run that is still this Element's run: one at a time. */
-const AGENT_RUN_OPEN_STATUSES: AgentRunStatus[] = ['queued', 'running', 'awaiting_approval', 'paused'];
+/** A run that is still this Element's run: one at a time.
+ *  Kept in exact order with supabase/functions/_shared/runStatus.ts OPEN_RUN_STATUSES (D3a). */
+export const AGENT_RUN_OPEN_STATUSES: AgentRunStatus[] = ['queued', 'running', 'awaiting_approval', 'paused', 'awaiting_input'];
 /** A run whose Workpad is moving. */
 const AGENT_RUN_WORKING_STATUSES: AgentRunStatus[] = ['queued', 'running'];
 
