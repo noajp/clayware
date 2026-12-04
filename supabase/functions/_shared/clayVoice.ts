@@ -69,6 +69,33 @@ export function detectRegister(text: string): ClayTone | null {
  *  message wins, because how they are talking now is a better signal
  *  than a preference they set once; the stored tone is the fallback
  *  for messages that carry no register. */
+/** The tone a conversation runs in, read off the person's own words —
+ * the newest user message that carries a register wins, then older
+ * ones; no stored setting is consulted (there is none: like Muse,
+ * Clay matches the person in front of it). No signal anywhere reads
+ * as the natural, unstiff register. */
+export function conversationTone(
+  messages: readonly { role: string; content: unknown }[],
+  latest?: string,
+): ClayTone {
+  if (latest) {
+    const r = detectRegister(latest);
+    if (r) return r;
+  }
+  for (let i = messages.length - 1; i >= 0; i--) {
+    const m = messages[i];
+    if (m.role !== "user") continue;
+    const text = typeof m.content === "string"
+      ? m.content
+      : Array.isArray(m.content)
+        ? m.content.map((b) => (b && typeof b === "object" && "text" in b ? String((b as { text?: unknown }).text ?? "") : "")).join(" ")
+        : "";
+    const r = detectRegister(text);
+    if (r) return r;
+  }
+  return "casual";
+}
+
 export function effectiveTone(stored: ClayTone, latestMessage: string): ClayTone {
   return detectRegister(latestMessage) ?? stored;
 }
