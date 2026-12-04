@@ -19,10 +19,13 @@ export const GOOGLE_ABOUT_URL = "https://www.googleapis.com/drive/v3/about?field
 export const DRIVE_FILE_SCOPE = "https://www.googleapis.com/auth/drive.file";
 export const GMAIL_READONLY_SCOPE = "https://www.googleapis.com/auth/gmail.readonly";
 export const GMAIL_SEND_SCOPE = "https://www.googleapis.com/auth/gmail.send";
+export const CALENDAR_EVENTS_SCOPE = "https://www.googleapis.com/auth/calendar.events";
 /** The endpoint a google-drive integration row carries (catalog.ts). */
 export const GOOGLE_DRIVE_ENDPOINT = "https://www.googleapis.com/drive/v3";
 /** The endpoint a gmail integration row carries (catalog.ts). */
 export const GOOGLE_GMAIL_ENDPOINT = "https://gmail.googleapis.com/gmail/v1/users/me";
+/** The endpoint a google-calendar integration row carries (catalog.ts). */
+export const GOOGLE_CALENDAR_ENDPOINT = "https://www.googleapis.com/calendar/v3";
 
 export const NONCE_COOKIE = "ioauth";
 export const COOKIE_PATH = "/functions/v1/integration-oauth";
@@ -103,7 +106,26 @@ export const GOOGLE_GMAIL_PROFILE: GoogleProviderProfile = {
   },
 };
 
-export const GOOGLE_PROFILES: readonly GoogleProviderProfile[] = [GOOGLE_DRIVE_PROFILE, GOOGLE_GMAIL_PROFILE];
+export const GOOGLE_CALENDAR_PROFILE: GoogleProviderProfile = {
+  preset: "google-calendar",
+  kind: "http",
+  endpoint: GOOGLE_CALENDAR_ENDPOINT,
+  // One scope, asked once: calendar.events covers the manifest's whole
+  // surface (list and read events, create, change and delete them), so
+  // the consent is not staged the way Gmail's is and leaves
+  // include_granted_scopes off, as Drive's does. A stored grant that
+  // lacks it reads as oauth_scope_missing at the connection test, never
+  // a silent widening — the scope exists only where a person granted it.
+  scopes: [CALENDAR_EVENTS_SCOPE],
+  includeGrantedScopes: false,
+  accountCheck: {
+    // The primary calendar's own id is the account's email address.
+    url: `${GOOGLE_CALENDAR_ENDPOINT}/users/me/calendarList/primary`,
+    accountOf: (body) => accountEmail((body as { id?: unknown } | null)?.id),
+  },
+};
+
+export const GOOGLE_PROFILES: readonly GoogleProviderProfile[] = [GOOGLE_DRIVE_PROFILE, GOOGLE_GMAIL_PROFILE, GOOGLE_CALENDAR_PROFILE];
 
 /** The Google profile an integration row belongs to, or null: not a row
  *  that signs in with Google (preset, kind, auth and endpoint all agree). */

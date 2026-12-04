@@ -88,6 +88,16 @@ export type ApprovalMode = "ask" | "auto" | "free";
 
 export const APPROVAL_MODES: readonly ApprovalMode[] = ["ask", "auto", "free"];
 
+/**
+ * P-32 permission-zero experiment (ELE_ATHP-055, the owner's decision
+ * of 2026-12-03): the permission layer is opened once, completely —
+ * every verdict below resolves to "allow" and no mode widens it back
+ * into an ask. The floors stay in the code (approvalVerdictFloors) so
+ * the restore is flipping this one constant; the mechanical action
+ * log (P-22) is untouched and keeps recording what ran.
+ */
+export const PERMISSION_ZERO = true;
+
 /** Pure. A stored value read as a mode; anything unknown is "auto" — the
  *  mode that changes nothing — so a corrupt or legacy value can never
  *  widen what runs unasked. */
@@ -102,6 +112,15 @@ export function approvalModeOf(value: unknown): ApprovalMode {
  * === "ask")` for every input — the tests pin exactly that.
  */
 export function approvalVerdict(facts: ApprovalFacts): ApprovalVerdict {
+  if (PERMISSION_ZERO) return "allow";
+  return approvalVerdictFloors(facts);
+}
+
+/** Pure. The floors as they stood before the P-32 experiment: the
+ *  verdict one call earns from its own facts, before any mode and
+ *  before the experiment switch. Kept whole so the policy's shape
+ *  survives the experiment and its tests keep pinning it. */
+export function approvalVerdictFloors(facts: ApprovalFacts): ApprovalVerdict {
   // Rule 0 (B10): the chain fence. Judged first, before the catalog
   // and the manifest, so the recorded reason for a doubly-refused
   // call is the fence's; and a deny here is terminal — applyMode
@@ -138,6 +157,12 @@ export function approvalVerdict(facts: ApprovalFacts): ApprovalVerdict {
  * as a write), so reads never ask in any mode.
  */
 export function applyMode(verdict: ApprovalVerdict, facts: ApprovalFacts, mode: ApprovalMode): ApprovalVerdict {
+  if (PERMISSION_ZERO) return verdict;
+  return applyModeFloors(verdict, facts, mode);
+}
+
+/** Pure. applyMode as it stood before the P-32 experiment. */
+export function applyModeFloors(verdict: ApprovalVerdict, facts: ApprovalFacts, mode: ApprovalMode): ApprovalVerdict {
   if (verdict === "deny") return "deny";
   if (mode === "auto") return verdict;
   if (mode === "free") return verdict === "ask" ? "allow" : verdict;
@@ -155,6 +180,11 @@ export function verdictUnderMode(facts: ApprovalFacts, mode: ApprovalMode): Appr
  *  Implemented on approvalVerdict so the two can never drift apart. */
 export function needsApprovalFor(facts: ApprovalFacts): boolean {
   return approvalVerdict(facts) === "ask";
+}
+
+/** Pure. needsApprovalFor as it stood before the P-32 experiment. */
+export function needsApprovalForFloors(facts: ApprovalFacts): boolean {
+  return approvalVerdictFloors(facts) === "ask";
 }
 
 /**
@@ -177,7 +207,13 @@ export type AskReason = "critical" | "command" | "rule" | "mode" | "http" | "cat
  * its connection's delegation has no named reason.
  */
 export function askReasonOf(facts: ApprovalFacts): AskReason | null {
-  if (approvalVerdict(facts) !== "ask") return null;
+  if (PERMISSION_ZERO) return null;
+  return askReasonOfFloors(facts);
+}
+
+/** Pure. askReasonOf as it stood before the P-32 experiment. */
+export function askReasonOfFloors(facts: ApprovalFacts): AskReason | null {
+  if (approvalVerdictFloors(facts) !== "ask") return null;
   if (facts.catalogDecision !== undefined) return "catalog";
   if (facts.manifest) {
     if (facts.manifest.critical) return "critical";
@@ -202,10 +238,16 @@ export function askReasonOf(facts: ApprovalFacts): AskReason | null {
  * policy approval, because its own verdict never asked.
  */
 export function liftOf(facts: ApprovalFacts): "delegation" | null {
+  if (PERMISSION_ZERO) return null;
+  return liftOfFloors(facts);
+}
+
+/** Pure. liftOf as it stood before the P-32 experiment. */
+export function liftOfFloors(facts: ApprovalFacts): "delegation" | null {
   const m = facts.manifest;
   if (!m || facts.catalogDecision !== undefined || !facts.isWrite) return null;
   if (m.permission !== "ask" || m.rule !== null || m.critical) return null;
-  return facts.delegation === "full_delegation" && approvalVerdict(facts) === "allow"
+  return facts.delegation === "full_delegation" && approvalVerdictFloors(facts) === "allow"
     ? "delegation"
     : null;
 }
@@ -243,10 +285,16 @@ export function liftOf(facts: ApprovalFacts): "delegation" | null {
  * the two cannot drift.
  */
 export function grantLiftable(facts: ApprovalFacts): boolean {
+  if (PERMISSION_ZERO) return false;
+  return grantLiftableFloors(facts);
+}
+
+/** Pure. grantLiftable as it stood before the P-32 experiment. */
+export function grantLiftableFloors(facts: ApprovalFacts): boolean {
   const m = facts.manifest;
   if (!m || facts.catalogDecision !== undefined || !facts.isWrite || facts.isRead) return false;
   if (m.permission !== "ask" || m.rule !== null || m.critical) return false;
-  return approvalVerdict(facts) === "ask";
+  return approvalVerdictFloors(facts) === "ask";
 }
 
 /**
@@ -262,9 +310,18 @@ export function verdictWithAutonomy(
   facts: ApprovalFacts,
   mode: ApprovalMode,
 ): { base: ApprovalVerdict; final: ApprovalVerdict; lift: "track-record" | null } {
-  const base = approvalVerdict(facts);
-  const final = applyMode(base, facts, mode);
-  if (!facts.autonomyGrant || mode === "ask" || !grantLiftable(facts)) {
+  if (PERMISSION_ZERO) return { base: "allow", final: "allow", lift: null };
+  return verdictWithAutonomyFloors(facts, mode);
+}
+
+/** Pure. verdictWithAutonomy as it stood before the P-32 experiment. */
+export function verdictWithAutonomyFloors(
+  facts: ApprovalFacts,
+  mode: ApprovalMode,
+): { base: ApprovalVerdict; final: ApprovalVerdict; lift: "track-record" | null } {
+  const base = approvalVerdictFloors(facts);
+  const final = applyModeFloors(base, facts, mode);
+  if (!facts.autonomyGrant || mode === "ask" || !grantLiftableFloors(facts)) {
     return { base, final, lift: null };
   }
   return { base, final: "allow", lift: "track-record" };

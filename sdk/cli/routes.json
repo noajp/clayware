@@ -300,6 +300,10 @@
             "monitor"
           ],
           "description": "求める行動。judge（選択肢を量る）/ decide（決めて確定させる）/ approve（承認）/ answer（人にしか分からないことを答える）は人だけ。ほかは AI もできる"
+        },
+        "handoff": {
+          "type": "object",
+          "description": "後継への引き継ぎ（必須）。仕事は後継なしに終われない。next に後継 Element の id か、新規作成する後継の定義 {create:{title,...}} を入れ、startOrder（開始命令）と context（伝達事項）を必ず添える。プログラム全体の本当の終端だけは next:null と terminalReason（終端の理由）で宣言できる。"
         }
       }
     },
@@ -507,7 +511,8 @@
         "elementId",
         "outcome",
         "summary",
-        "message"
+        "message",
+        "handoff"
       ],
       "params": {
         "elementId": {
@@ -533,6 +538,10 @@
         "session": {
           "type": "string",
           "description": "claimElement で渡した session"
+        },
+        "handoff": {
+          "type": "object",
+          "description": "後継への引き継ぎ（必須）。仕事は後継なしに終われない。next に後継 Element の id か、新規作成する後継の定義 {create:{title,...}} を入れ、startOrder（開始命令）と context（伝達事項）を必ず添える。プログラム全体の本当の終端だけは next:null と terminalReason（終端の理由）で宣言できる。"
         }
       }
     },

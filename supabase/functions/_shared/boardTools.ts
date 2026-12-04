@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { basisErrorText, bindBasis } from "./elementBasis.ts";
+import { beginHandoff, completeHandoff, HANDOFF_PROPERTY, parseHandoff } from "./handoff.ts";
 import { linkOf, placedFilesOf } from "./recordLinks.ts";
 import { inSpace, spaceSelect, withoutSpaceJoin } from "./spaceScope.ts";
 
@@ -290,7 +291,7 @@ export const BOARD_TOOLS: ToolDef[] = [
   },
   {
     name: "updateElement",
-    description: "Element を更新する。指定したフィールドだけ patch。status を done にすると progress=100 に正規化される。",
+    description: "Element を更新する。指定したフィールドだけ patch。status を done にすると progress=100 に正規化される。status を done / cancelled（終端）へ移すときは handoff（後継への引き継ぎ）が必須 — 後継なしには閉じられない。",
     input_schema: {
       type: "object",
       properties: {
@@ -306,6 +307,7 @@ export const BOARD_TOOLS: ToolDef[] = [
         progress: { type: "number", description: "進み具合（0〜100）。Timeline の帯に塗られる。done にすると 100、todo / backlog に戻すと消える" },
         labels: { type: "array", items: { type: "string" } },
         action: ACTION_SCHEMA,
+        handoff: HANDOFF_PROPERTY,
       },
       required: ["id"],
       additionalProperties: false,
@@ -515,7 +517,7 @@ export const BOARD_TOOLS: ToolDef[] = [
   // ── Write: Bulk ─────────────────────────────────────────────────────────
   {
     name: "bulkUpdateElements",
-    description: "複数 Element を同じ patch で一括更新（status / priority / type / start_date / due_date / labels）。",
+    description: "複数 Element を同じ patch で一括更新（status / priority / type / start_date / due_date / labels）。status を done / cancelled（終端）へ移すときは handoff（後継への引き継ぎ）が必須で、各 Element に同じ引き継ぎが記録される。",
     input_schema: {
       type: "object",
       properties: {
@@ -526,6 +528,7 @@ export const BOARD_TOOLS: ToolDef[] = [
         start_date: { type: "string" },
         due_date: { type: "string" },
         labels: { type: "array", items: { type: "string" } },
+        handoff: HANDOFF_PROPERTY,
       },
       required: ["ids"],
       additionalProperties: false,
@@ -554,6 +557,33 @@ export const BOARD_TOOLS: ToolDef[] = [
         ids: { type: "array", items: { type: "string" }, description: "Element id 配列 (UUID / ELE-NNN 混在可)" },
       },
       required: ["ids"],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "engageDrive",
+    description: "長時間タスクに駆動エンジン（P-36）を関与させる。渡された仕事が多段階・長時間・並行ラインを要する規模なら、その Element を根として engageDrive を呼ぶ。以後、そのタスクの生存期間中だけ、後継チェーンの開始・停止した run の再派遣・自動復帰が機構で回る。短い通常タスクには呼ばない。台帳が尽きるか根が終端に達すれば engagement は自動で終わり、記録が残る。",
+    input_schema: {
+      type: "object",
+      properties: {
+        elementId: { type: "string", description: "長時間タスクの根にする Element id" },
+        reason: { type: "string", description: "なぜ長時間駆動が要るか（任意）" },
+      },
+      required: ["elementId"],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "stopDrive",
+    description: "関与中の駆動 engagement を人が止める。理由は必須で、台帳に残る。",
+    input_schema: {
+      type: "object",
+      properties: {
+        engagementId: { type: "string", description: "drive engagement id" },
+        elementId: { type: "string", description: "根 Element id（engagementId の代わり）" },
+        reason: { type: "string", description: "止める理由" },
+      },
+      required: ["reason"],
       additionalProperties: false,
     },
   },
@@ -773,6 +803,33 @@ export async function addElementCommentById(
     .select("id, content, author_name, created_at").single();
   if (error) throw error;
   return { ok: true, data, meta: { rows: 1 } };
+}
+
+/**
+ * P-35: the fixed close order for a terminal transition (status -> done /
+ * cancelled) through the board tools — the same mechanism reportOutcome
+ * enforces on the reporting path. Parses the handoff, records it and
+ * starts the successor; the caller applies its own close only when this
+ * returns ok, and marks the handoff closed afterwards.
+ */
+export async function handoffForClose(
+  supabase: SupabaseClient,
+  actor: BoardActor,
+  id: string,
+  rawHandoff: unknown,
+): Promise<{ ok: true; handoffId: string | null } | { ok: false; error: string }> {
+  const parsed = parseHandoff(rawHandoff);
+  if (!parsed.ok) return { ok: false, error: parsed.error };
+  const { data: elRow } = await supabase.from("elements").select("object_id, display_id, title").eq("id", id).maybeSingle();
+  const el = elRow as { object_id?: string | null; display_id?: string | null; title?: string | null } | null;
+  const user = (actor.userId ?? "anon").replace(/[^A-Za-z0-9._-]/g, "").slice(0, 8) || "anon";
+  const holder = `${actor.agent}@${user}`;
+  try {
+    const began = await beginHandoff(supabase, actor, holder, { id, object_id: el?.object_id ?? null, display_id: el?.display_id, title: el?.title }, parsed.handoff);
+    return { ok: true, handoffId: began.handoffId };
+  } catch (e) {
+    return { ok: false, error: `handoff failed, the close did not happen: ${errorMessage(e)}` };
+  }
 }
 
 export async function runBoardTool(
@@ -1063,6 +1120,14 @@ export async function runBoardTool(
       case "updateElement": {
         const id = await resolveElementId(supabase, String(input.id ?? ""));
         if (!id) return { ok: false, error: "Element not found" };
+        const target = typeof input.status === "string" ? input.status : "";
+        if (target === "done" || target === "cancelled") {
+          const gate = await handoffForClose(supabase, actor, id, input.handoff);
+          if (!gate.ok) return gate;
+          const result = await updateElementById(supabase, id, input, actor);
+          if (result.ok) await completeHandoff(supabase, gate.handoffId);
+          return result;
+        }
         return await updateElementById(supabase, id, input, actor);
       }
 
@@ -1354,6 +1419,27 @@ export async function runBoardTool(
         const crossed = await storedSpanCrossed(supabase, resolved, patch);
         if (crossed) return { ok: false, error: crossed };
         const normalized = normalizeStatusPatch(patch);
+        // P-35: a bulk move to a terminal status closes each Element, so
+        // each one goes through the handoff gate with the batch's
+        // handoff. A gate failure stops the batch at that Element; the
+        // ones already closed stay closed (partial progress, reported).
+        if (patch.status === "done" || patch.status === "cancelled") {
+          const closedRows: unknown[] = [];
+          for (const rid of resolved) {
+            const gate = await handoffForClose(supabase, actor, rid, input.handoff);
+            if (!gate.ok) {
+              return { ok: false, error: `${gate.error} (bulk close stopped: ${closedRows.length} of ${resolved.length} already closed)` };
+            }
+            const { data, error } = await supabase
+              .from("elements").update(normalized).eq("id", rid)
+              .select("id, display_id, status, priority");
+            if (error) throw error;
+            for (const row of data ?? []) await audit(supabase, actor, row.id, describePatch(patch));
+            closedRows.push(...(data ?? []));
+            await completeHandoff(supabase, gate.handoffId);
+          }
+          return { ok: true, data: { updated: closedRows.length, patch: normalized, items: closedRows }, meta: { rows: closedRows.length } };
+        }
         const { data, error } = await supabase
           .from("elements").update(normalized).in("id", resolved)
           .select("id, display_id, status, priority");
@@ -1394,6 +1480,45 @@ export async function runBoardTool(
         const { error } = await supabase.from("elements").delete().in("id", resolved);
         if (error) throw error;
         return { ok: true, data: { deleted: resolved.length, ids: resolved }, meta: { rows: resolved.length } };
+      }
+
+      case "engageDrive": {
+        const id = await resolveElementId(supabase, String(input.elementId ?? ""));
+        if (!id) return { ok: false, error: "Element not found" };
+        const { data: el } = await supabase.from("elements").select("object_id").eq("id", id).maybeSingle();
+        const objectId = (el as { object_id?: string | null } | null)?.object_id;
+        if (!objectId) return { ok: false, error: "the Element has no Object, so its Space cannot be determined" };
+        const { data: obj } = await supabase.from("objects").select("activity_space_id").eq("id", objectId).maybeSingle();
+        const spaceId = (obj as { activity_space_id?: string | null } | null)?.activity_space_id;
+        if (!spaceId) return { ok: false, error: "the Element's Object has no Space" };
+        const { data: existing } = await supabase.from("drive_engagements")
+          .select("id").eq("root_element_id", id).eq("state", "active").limit(1).maybeSingle();
+        if (existing) return { ok: true, data: { engagementId: (existing as { id: string }).id, already: true }, meta: { rows: 0 } };
+        const { data, error } = await supabase.from("drive_engagements")
+          .insert({ activity_space_id: spaceId, root_element_id: id, started_by: actor.userId })
+          .select("id").single();
+        if (error) throw error;
+        return { ok: true, data: { engagementId: (data as { id: string }).id, rootElementId: id }, meta: { rows: 1 } };
+      }
+
+      case "stopDrive": {
+        const reason = String(input.reason ?? "").trim();
+        if (!reason) return { ok: false, error: "reason is required: a human stop is recorded with its reason" };
+        let engagementId = String(input.engagementId ?? "").trim();
+        if (!engagementId && input.elementId) {
+          const rid = await resolveElementId(supabase, String(input.elementId));
+          if (!rid) return { ok: false, error: "Element not found" };
+          const { data: eng } = await supabase.from("drive_engagements")
+            .select("id").eq("root_element_id", rid).eq("state", "active").limit(1).maybeSingle();
+          engagementId = (eng as { id?: string } | null)?.id ?? "";
+        }
+        if (!engagementId) return { ok: false, error: "engagementId or elementId (with an active engagement) is required" };
+        const { data, error } = await supabase.from("drive_engagements")
+          .update({ state: "stopped", end_reason: reason, ended_at: new Date().toISOString() })
+          .eq("id", engagementId).eq("state", "active").select("id").maybeSingle();
+        if (error) throw error;
+        if (!data) return { ok: false, error: "no active engagement with that id" };
+        return { ok: true, data: { engagementId, stopped: true }, meta: { rows: 1 } };
       }
 
       default:

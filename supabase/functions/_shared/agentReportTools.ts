@@ -3,6 +3,7 @@ import {
   addElementCommentById, errorMessage, resolveElementIdTraced, runBoardTool, updateElementById,
   type BoardActor, type ResolveStage, type ToolDef, type ToolResult,
 } from "./boardTools.ts";
+import { beginHandoff, completeHandoff, HANDOFF_PROPERTY, parseHandoff } from "./handoff.ts";
 
 // How an agent outside the app (Claude Code over MCP, a script over REST)
 // reports on an Element it works: take it (the lease), say how it is going,
@@ -68,7 +69,8 @@ export const AGENT_REPORT_TOOLS: ToolDef[] = [
     name: "reportOutcome",
     description:
       "作業を締めくくる報告。outcome: completed（達成。Element はレビュー待ちへ）/ partial（一部だけ。ステータスは変えない）/ blocked（権限を超える判断や資格情報が要る。Element はブロック中へ）。" +
-      "message には何をしたか・根拠・残り・人に判断してほしいことを具体的に書く。コメントとして残り、担当者に通知される。lease は返す。",
+      "message には何をしたか・根拠・残り・人に判断してほしいことを具体的に書く。コメントとして残り、担当者に通知される。lease は返す。" +
+      "handoff（後継への引き継ぎ）が必須: 後継なしには締められない。引き継ぎが台帳に記録され、後継が開始されてから、この報告が締まる。",
     input_schema: {
       type: "object",
       properties: {
@@ -77,8 +79,9 @@ export const AGENT_REPORT_TOOLS: ToolDef[] = [
         summary: { type: "string", description: "1 行の要約" },
         message: { type: "string", description: "報告本文（Markdown）。blocked なら人に確認したいこと" },
         session: { type: "string", description: "claimElement で渡した session" },
+        handoff: HANDOFF_PROPERTY,
       },
-      required: ["elementId", "outcome", "summary", "message"],
+      required: ["elementId", "outcome", "summary", "message", "handoff"],
       additionalProperties: false,
     },
   },
@@ -285,10 +288,28 @@ export async function runAgentReportTool(
         if (!summary) return { ok: false, error: "summary is required" };
         const message = str(input.message);
 
-        // The status moves first, so the comment's notification lands on an
+        // P-35: no completion without a successor. The handoff is parsed
+        // before anything moves; a missing or malformed one refuses the
+        // close itself (the dispatch layer's schema already requires the
+        // argument — this is the semantic half).
+        const parsed = parseHandoff(input.handoff);
+        if (!parsed.ok) return { ok: false, error: parsed.error };
+
+        const { data: elRow } = await supabase.from("elements").select("status, display_id, title, object_id").eq("id", id).maybeSingle();
+        const el = elRow as { status?: string | null; display_id?: string | null; title?: string | null; object_id?: string | null } | null;
+
+        // The fixed close order: (a) record the handoff, (b) start the
+        // successor — and only then (c) this report closes. A failure in
+        // beginHandoff aborts the close with the Element untouched.
+        let began;
+        try {
+          began = await beginHandoff(supabase, actor, holder, { id, object_id: el?.object_id ?? null, display_id: el?.display_id, title: el?.title }, parsed.handoff);
+        } catch (e) {
+          return { ok: false, error: `handoff failed, the close did not happen: ${errorMessage(e)}` };
+        }
+
+        // The status moves before the comment, so the comment's notification lands on an
         // Element that already shows where the work went.
-        const { data: elRow } = await supabase.from("elements").select("status, display_id, title").eq("id", id).maybeSingle();
-        const el = elRow as { status?: string | null; display_id?: string | null; title?: string | null } | null;
         const next = outcomeStatus(outcome, el?.status ?? null);
         if (next) {
           const moved = boundId
@@ -302,12 +323,13 @@ export async function runAgentReportTool(
           : await runBoardTool(supabase, "addElementComment", { elementId: id, body: commentBody }, actor);
         if (!posted.ok) return posted;
         const released = await releaseIfHeld(supabase, id, holder);
+        await completeHandoff(supabase, began.handoffId);
         // A failed notification does not undo a report that already landed.
         if (notify) {
           await notify(outcomeNotice(actor.agent, outcome, { id, display_id: el?.display_id, title: el?.title }, summary))
             .catch((e) => console.error("caller notification failed:", errorMessage(e)));
         }
-        return { ok: true, data: { comment: posted.data, status: next, released }, meta: { rows: 1 } };
+        return { ok: true, data: { comment: posted.data, status: next, released, handoff: { id: began.handoffId, successorId: began.successorId } }, meta: { rows: 1 } };
       }
     }
     return { ok: false, error: `Unknown tool: ${name}` };

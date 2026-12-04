@@ -94,7 +94,22 @@ export const NOTE_PENDING_CAPABILITY_TOOL: ToolDef = {
   },
 };
 
-export const MEMORY_TOOLS: ToolDef[] = [RECALL_TOOL, REMEMBER_TOOL, START_PROMOTION_TOOL, NOTE_PENDING_CAPABILITY_TOOL];
+export const FORGET_TOOL: ToolDef = {
+  name: "forget_memory",
+  description:
+    "人が「忘れて」と頼んだ記憶を忘れる。その記憶と、それを置き換えてきた後継（supersede の子孫）までを一括で忘却する — 本文・見出し・索引の一行は消去され、行は forgotten として残る（何を・いつ忘れたかという台帳の事実だけが残り、内容は戻らない）。忘れた記憶は recall に二度と出ない。人の明示の頼みがあるときにだけ使う。",
+  input_schema: {
+    type: "object",
+    properties: {
+      memoryId: { type: "string", description: "忘れる記憶の id（索引の [id: …] を使う）" },
+      reason: { type: "string", description: "忘れる理由（任意。台帳の文脈として呼び出し側の記録に残る）" },
+    },
+    required: ["memoryId"],
+    additionalProperties: false,
+  },
+};
+
+export const MEMORY_TOOLS: ToolDef[] = [RECALL_TOOL, REMEMBER_TOOL, START_PROMOTION_TOOL, NOTE_PENDING_CAPABILITY_TOOL, FORGET_TOOL];
 
 interface MemoryToolRow {
   id: string; title: string; gist: string; body: string; kind: string; layer: string;
@@ -116,6 +131,7 @@ export async function runMemoryTool(
   try {
     if (name === RECALL_TOOL.name) return await recall(db, input, spaceId);
     if (name === REMEMBER_TOOL.name) return await remember(db, input, actor);
+    if (name === FORGET_TOOL.name) return await forget(db, input);
     if (name === NOTE_PENDING_CAPABILITY_TOOL.name) return await notePendingCapability(db, input, actor);
     if (name === START_PROMOTION_TOOL.name) return await startPromotion(db, input, actor);
     return { ok: false, error: `Unknown tool: ${name}` };
@@ -153,6 +169,49 @@ async function recall(db: SupabaseClient, input: Record<string, unknown>, spaceI
     },
     meta: { rows: rows.length },
   };
+}
+
+/**
+ * Forgetting (A5): the target memory and its supersede descendants
+ * are scrubbed and tombstoned in one operation — content (title /
+ * gist / body), the topic slot and the fingerprint are erased, and
+ * the rows stay as status 'forgotten', the ledger fact that a memory
+ * existed and was forgotten on instruction. Recall reads only
+ * 'active', so a forgotten line never surfaces again; memory_uses
+ * rows are kept, pointing at the tombstone (the audit of its use is
+ * a fact about the past, not content). Runs with the caller's JWT:
+ * a memory the caller cannot see cannot be forgotten by them.
+ */
+async function forget(db: SupabaseClient, input: Record<string, unknown>): Promise<ToolResult> {
+  const id = typeof input.memoryId === "string" && input.memoryId.trim() ? input.memoryId.trim() : null;
+  if (!id) return { ok: false, error: "memoryId が必要です。" };
+  const { data: target, error } = await db.from("memories")
+    .select("id, status").eq("id", id).maybeSingle();
+  if (error) return { ok: false, error: error.message };
+  if (!target) return { ok: false, error: "その記憶は見つかりませんでした。" };
+  if ((target as { status: string }).status === "forgotten") {
+    return { ok: true, data: { forgotten: 0, already: true, ids: [] }, meta: { rows: 0 } };
+  }
+  // The descendant line: rows that supersede this one, recursively.
+  const ids: string[] = [id];
+  let frontier: string[] = [id];
+  for (let round = 0; round < 10 && frontier.length; round++) {
+    const { data: kids } = await db.from("memories")
+      .select("id").in("supersedes_id", frontier).neq("status", "forgotten");
+    const next = ((kids ?? []) as { id: string }[]).map((k) => k.id).filter((k) => !ids.includes(k));
+    ids.push(...next);
+    frontier = next;
+  }
+  const nowIso = new Date().toISOString();
+  const { data: updated, error: upError } = await db.from("memories")
+    .update({
+      status: "forgotten", title: "（忘却済み）", gist: "", body: "",
+      topic_key: null, fingerprint: null, pinned: false, updated_at: nowIso,
+    })
+    .in("id", ids).select("id");
+  if (upError) return { ok: false, error: upError.message };
+  const count = (updated ?? []).length;
+  return { ok: true, data: { forgotten: count, ids }, meta: { rows: count } };
 }
 
 /** Where a durable memory is kept: a Space's shared memory, or one

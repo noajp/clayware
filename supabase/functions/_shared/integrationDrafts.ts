@@ -8,8 +8,18 @@
 
 import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
 import {
-  canDraftTransition, type DraftCandidate, type DraftDrop, type DraftStatus,
+  canDraftTransition, type DraftCandidate, type DraftCloseClass, type DraftDrop,
+  type DraftFailureClass, type DraftStatus,
 } from "./connectorDraft.ts";
+
+/** One change_events entry — the shape the drift trigger
+ *  (integration_drafts_note_change) writes and the web reader joins
+ *  on: {at, by, fields}. Every writer keeps this exact shape. */
+export interface DraftChangeEvent {
+  at: string;
+  by: string | null;
+  fields: string[];
+}
 
 export interface DraftRow {
   id: string;
@@ -38,6 +48,7 @@ export interface DraftRow {
   activated_integration_id: string | null;
   draft_run_id: string | null;
   failure_class: string | null;
+  change_events: DraftChangeEvent[];
   awaiting_question: string | null;
   expires_at: string | null;
   created_by: string | null;
@@ -49,7 +60,7 @@ const DRAFT_COLUMNS =
   "id, activity_space_id, name, name_key, kind, status, request_context, endpoint, auth_type, auth_header, oauth_config, " +
   "manifest, guide, test_inputs, sources, test_results, required_commands, dropped_commands, tested_hash, " +
   "tested_content, materialized_integration_id, target_integration_id, activated_integration_id, draft_run_id, " +
-  "failure_class, awaiting_question, expires_at, created_by, created_at, updated_at";
+  "failure_class, change_events, awaiting_question, expires_at, created_by, created_at, updated_at";
 
 export async function loadDraft(admin: SupabaseClient, draftId: string): Promise<DraftRow | null> {
   const { data } = await admin.from("integration_drafts").select(DRAFT_COLUMNS).eq("id", draftId).maybeSingle();
@@ -68,6 +79,29 @@ export async function transitionDraft(
     .select("id").maybeSingle();
   if (data) draft.status = to;
   return !!data;
+}
+
+/**
+ * Close a draft with its reason sealed (DEF-P1-008, P-29 Stage 0):
+ * the close class lands in failure_class and the close is appended to
+ * change_events in the drift log's own shape, so why a draft ended is
+ * a mechanical record on the row — readable by the failure_modes
+ * aggregation — and never only prose in a run summary. The move still
+ * goes through the state machine: a close it refuses (the draft
+ * already failed a test round, whose sealed class is the real one)
+ * writes nothing and the earlier class stands.
+ */
+export async function closeDraft(
+  admin: SupabaseClient, draft: DraftRow, to: DraftStatus,
+  failureClass: DraftCloseClass | DraftFailureClass,
+): Promise<boolean> {
+  const event: DraftChangeEvent = {
+    at: new Date().toISOString(), by: null, fields: ["failure_class", "status"],
+  };
+  return transitionDraft(admin, draft, to, {
+    failure_class: failureClass,
+    change_events: [...(draft.change_events ?? []), event],
+  });
 }
 
 /** Write a validated candidate onto the draft (drafting only — a tested

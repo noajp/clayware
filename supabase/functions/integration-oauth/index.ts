@@ -1,5 +1,5 @@
 // integration-oauth — a Space owner connects a service by signing in with its
-// provider (ADR 0035): Google (google-drive, gmail), GitHub, Microsoft
+// provider (ADR 0035): Google (google-drive, gmail, google-calendar), GitHub, Microsoft
 // (microsoft-365). Deployed with --no-verify-jwt: /go and /callback are
 // browser navigations without a Supabase JWT; /start, /finish, /revoke and
 // /admin-consent check the caller's JWT themselves. The provider is the
