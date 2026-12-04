@@ -54,12 +54,22 @@ export const DISTILL_SYSTEM = `あなたは Clayware の仕事の記録から「
 - topic: durable 化したときに「同じ事実は1つ」を保つための話題名（例: 「X 連携の一覧 API の上限」）。単一の事実に絞れない候補は null。
 - candidates は最大2件。なければ空配列を返す。`;
 
+/** The response schema for the distillation call. Kept inside the
+ *  subset Anthropic's structured outputs actually compile: array
+ *  bounds (maxItems, minItems beyond 0–1), string lengths and
+ *  numeric bounds are unsupported there and make the API reject the
+ *  request — this schema carried `maxItems: 2` from the feature's
+ *  first commit (2026-11-08) until P-29 Stage 0, so every
+ *  distillation call failed and captureMemories' silent best-effort
+ *  contract swallowed it: zero episodes were ever written. The 0–2
+ *  cap is enforced where it can be — DISTILL_SYSTEM's wording and
+ *  readDistilledCandidates' slice. memoryDistill.test.ts pins this
+ *  schema to the supported subset so it cannot regress silently. */
 export const DISTILL_SCHEMA = {
   type: "object",
   properties: {
     candidates: {
       type: "array",
-      maxItems: 2,
       items: {
         type: "object",
         properties: {

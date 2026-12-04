@@ -48,8 +48,8 @@ describe("effectiveOutcome — the web mirror against the engine", () => {
           for (const mode of MODES) {
             for (const effect of EFFECTS) {
               const facts = { ...factsFor(permission, critical, delegation), isRead: effect === "read" };
-              const base = engine.approvalVerdict(facts);
-              const final = engine.applyMode(base, facts, mode);
+              const base = engine.approvalVerdictFloors(facts);
+              const final = engine.applyModeFloors(base, facts, mode);
               const outcome = effectiveOutcome(
                 { permission, effect, hasRules: false, critical },
                 { delegation, mode },
@@ -98,8 +98,8 @@ describe("effectiveOutcome — the web mirror against the engine", () => {
     // And the engine really does vary with the rule the call matches:
     const allowRule = { isWrite: true, isRead: false, manifest: { permission: "allow" as const, rule: 0, critical: null }, delegation: "approve_each" as const };
     const askRule = { isWrite: true, isRead: false, manifest: { permission: "ask" as const, rule: 0, critical: null }, delegation: "approve_each" as const };
-    expect(engine.approvalVerdict(allowRule)).toBe("allow");
-    expect(engine.approvalVerdict(askRule)).toBe("ask");
+    expect(engine.approvalVerdictFloors(allowRule)).toBe("allow");
+    expect(engine.approvalVerdictFloors(askRule)).toBe("ask");
     // Deny and critical outrank rules on both sides.
     expect(effectiveOutcome(
       { permission: "deny", effect: "write", hasRules: true, critical: null },
@@ -109,12 +109,12 @@ describe("effectiveOutcome — the web mirror against the engine", () => {
       { permission: "allow", effect: "write", hasRules: true, critical: "send" },
       { delegation: "full_delegation", mode: "auto" },
     )).toEqual({ kind: "asks", why: "critical" });
-    expect(engine.approvalVerdict({ isWrite: true, isRead: false, manifest: { permission: "allow", rule: 0, critical: "send" }, delegation: "full_delegation" })).toBe("ask");
+    expect(engine.approvalVerdictFloors({ isWrite: true, isRead: false, manifest: { permission: "allow", rule: 0, critical: "send" }, delegation: "full_delegation" })).toBe("ask");
     // The one lift of the critical floor: the free mode composes over
     // any ask (applyMode has no critical exception), recording it as a
     // policy approval — the mirror must say so too, rules or not.
     const criticalFacts = { isWrite: true, isRead: false, manifest: { permission: "ask" as const, rule: null, critical: "send" as const }, delegation: "approve_each" as const };
-    expect(engine.applyMode(engine.approvalVerdict(criticalFacts), criticalFacts, "free")).toBe("allow");
+    expect(engine.applyModeFloors(engine.approvalVerdictFloors(criticalFacts), criticalFacts, "free")).toBe("allow");
     expect(effectiveOutcome(
       { permission: "ask", effect: "write", hasRules: false, critical: "send" },
       { delegation: "approve_each", mode: "free" },

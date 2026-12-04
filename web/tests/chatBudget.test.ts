@@ -7,8 +7,8 @@ import { describe, expect, it } from 'vitest';
 const chatBudget = await import(new URL('../../supabase/functions/run-agent/chatBudget.ts', import.meta.url).pathname);
 const budgetMod = await import(new URL('../../supabase/functions/run-agent/budget.ts', import.meta.url).pathname);
 const anchorMod = await import(new URL('../../supabase/functions/_shared/copilotAnchor.ts', import.meta.url).pathname);
-const runAgent = readFileSync(new URL('../../supabase/functions/run-agent/index.ts', import.meta.url), 'utf8');
-const chatDriver = runAgent.slice(runAgent.indexOf('async function chat(a: ExecArgs'));
+const chatSource = readFileSync(new URL('../../supabase/functions/run-agent/clay/drivers/chat.ts', import.meta.url), 'utf8');
+const chatDriver = chatSource.slice(chatSource.indexOf('async function chat(a: ExecArgs'));
 
 const at = (over: Record<string, number>) => chatBudget.chatBudgetStop({
   budget: 20, spentBefore: 0, runCost: 0, startCost: 0, messageCap: 5, ...over,

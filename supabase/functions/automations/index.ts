@@ -83,6 +83,9 @@ import { loadPromotionDraft, transitionPromotionDraft } from "../_shared/promoti
 import { settlePromotionRehearsal } from "../_shared/promotionTest.ts";
 import { DEFINITION_TEST_COLUMNS, settleDefinitionTest, type DefinitionTestRow } from "../_shared/definitionTests.ts";
 import { collectOutcomes } from "../_shared/outcomeCollector.ts";
+import { aggregateFailureModes } from "../_shared/failureModes.ts";
+import { runDriveEngine } from "../_shared/driveEngine.ts";
+import { runConnectionRetests } from "../_shared/connectionRetest.ts";
 import { evaluateCalibration } from "../_shared/verifierCalibration.ts";
 import { evaluateAutonomy } from "../_shared/autonomy.ts";
 import { deriveConstraintDrafts, evaluateConstraintEffects, type ConstraintCluster } from "../_shared/constraintDrafts.ts";
@@ -728,6 +731,66 @@ async function tick(env: Env): Promise<Record<string, number>> {
   } catch (e) {
     console.error("automations: outcome collection failed", e instanceof Error ? e.message : e);
   }
+  // Failure modes (P-29 Stage 0): aggregate the failure records the
+  // system already seals — run_events failures, sealed failure_detail,
+  // closed drafts' failure_class, credential test_failed, definition
+  // test fails — into failure_modes, appending failure_mode_opened /
+  // failure_mode_regressed to growth_events. Cursor-based and
+  // idempotent; it changes no behavior — the modes are the queue
+  // later stages (and people) work from.
+  // Continuous drive (P-36): the state-driven dispatch loop. While the
+  // ledger holds unfinished work — paused runs whose reports died, and
+  // handoff successors (P-35) waiting with no run — the drive starts
+  // the next item mechanically, one per Space per tick, and records
+  // its own state per Space (running / exhausted / stopped). It never
+  // stops silently: exhaustion and caps are ledger facts.
+  let drivePicked = 0, driveResumed = 0, driveCapped = 0, driveExhausted = 0;
+  try {
+    const driven = await runDriveEngine(env.admin, now, {
+      sessionFor: (userId: string) => sessionFor(env.admin, env.url, env.anonKey, userId),
+      startRun: (jwt: string, runId: string, extra?: Record<string, unknown>) => startRun(env, jwt, runId, extra),
+      aiWorkerOf: (spaceId: string) => aiWorkerOf(env.admin, spaceId),
+    });
+    drivePicked = driven.picked; driveResumed = driven.resumed; driveCapped = driven.capped; driveExhausted = driven.exhausted;
+  } catch (e) {
+    console.error("automations: drive engine failed", e instanceof Error ? e.message : e);
+  }
+  // Connection retest (P-05): secret-based mcp/http connections whose
+  // last_test aged past the Space's interval are re-tested through
+  // integration-test with the owner's session, so a rotten connection
+  // is found by the system before a person depends on it.
+  let retestsStarted = 0, retestsFailed = 0;
+  try {
+    const retested = await runConnectionRetests(env.admin, now, {
+      sessionFor: (userId: string) => sessionFor(env.admin, env.url, env.anonKey, userId),
+      callTest: async (jwt: string, integrationId: string) => {
+        const res = await fetch(`${env.url}/functions/v1/integration-test`, {
+          method: "POST",
+          headers: { Authorization: `Bearer ${jwt}`, apikey: env.anonKey, "content-type": "application/json" },
+          body: JSON.stringify({ integrationId }),
+        });
+        if (!res.ok) throw new Error(`integration-test ${res.status}: ${(await res.text()).slice(0, 200)}`);
+      },
+      spaceOwner: async (spaceId: string) => {
+        const { data } = await env.admin.from("activity_space_members")
+          .select("user_id").eq("activity_space_id", spaceId).eq("role", "owner").limit(1).maybeSingle();
+        return (data as { user_id?: string } | null)?.user_id ?? null;
+      },
+    });
+    retestsStarted = retested.started; retestsFailed = retested.failed;
+  } catch (e) {
+    console.error("automations: connection retest failed", e instanceof Error ? e.message : e);
+  }
+  let failureOccurrences = 0, failureModesTouched = 0, failureModesOpened = 0, failureModesRegressed = 0;
+  try {
+    const aggregated = await aggregateFailureModes(env.admin, now);
+    failureOccurrences = aggregated.occurrences;
+    failureModesTouched = aggregated.modesTouched;
+    failureModesOpened = aggregated.opened;
+    failureModesRegressed = aggregated.regressed;
+  } catch (e) {
+    console.error("automations: failure mode aggregation failed", e instanceof Error ? e.message : e);
+  }
   // Verifier calibration (B5): over the outcomes the collector keeps,
   // pair each checked verdict with its human signal per definition;
   // where the disagreement is systematic, open (or refresh) a
@@ -920,7 +983,7 @@ async function tick(env: Env): Promise<Record<string, number>> {
   } catch (e) {
     console.error("automations: intake triggers failed", e instanceof Error ? e.message : e);
   }
-  return { emailsSent, emailsFailed, emailsSkipped, fired, scheduled, resumed, expired, draftsExpired, episodesExpired, promotionsSettled, promotionsExpired, definitionTestsSettled, outcomesInserted, outcomesSignalled, outcomeRollups, calibrationRows, calibrationOpened, calibrationRefreshed, constraintsDrafted, constraintEffectsEvaluated, autonomyRecords, autonomyPromoted, autonomyDemoted, credentialRequestsExpired, credentialStashesExpired, questionTicketsExpired, questionRunsBlocked, workspacesExpired, workspacesRunEnded, devEventsScanned, devEventsSynced, devCiRecorded, amendRunsStarted, devEventsNoted, amendExhausted, logEventsSwept, measurementRunsClosed, logDegradedRuns, heartbeats, heartbeatsDeferred, heartbeatsDisabled, intakeLooks, intakeMails, intakeFetched, intakeFailed };
+  return { emailsSent, emailsFailed, emailsSkipped, fired, scheduled, resumed, expired, draftsExpired, episodesExpired, promotionsSettled, promotionsExpired, definitionTestsSettled, outcomesInserted, outcomesSignalled, outcomeRollups, drivePicked, driveResumed, driveCapped, driveExhausted, retestsStarted, retestsFailed, failureOccurrences, failureModesTouched, failureModesOpened, failureModesRegressed, calibrationRows, calibrationOpened, calibrationRefreshed, constraintsDrafted, constraintEffectsEvaluated, autonomyRecords, autonomyPromoted, autonomyDemoted, credentialRequestsExpired, credentialStashesExpired, questionTicketsExpired, questionRunsBlocked, workspacesExpired, workspacesRunEnded, devEventsScanned, devEventsSynced, devCiRecorded, amendRunsStarted, devEventsNoted, amendExhausted, logEventsSwept, measurementRunsClosed, logDegradedRuns, heartbeats, heartbeatsDeferred, heartbeatsDisabled, intakeLooks, intakeMails, intakeFetched, intakeFailed };
 }
 
 /** What the intake triggers run with: this function's clients, acting as each trigger's owner. */

@@ -523,6 +523,34 @@ export function primaryFailureClass(classes: readonly (DraftFailureClass | null 
   return FAILURE_CLASS_ORDER.find((c) => present.has(c)) ?? null;
 }
 
+// ── Close outcomes: the reroute / give-up vocabulary ───────────────────
+//
+// A draft can also end without a test ever running: the pre-flight
+// reconcile finds the service already connected (or a preset /
+// registry entry that covers it), a sibling draft wins the join, or
+// the drafting run itself gives up. Those closes seal one of these
+// classes into failure_class, so the reason a draft ended lives on
+// the draft row in a fixed vocabulary — never only as prose in the
+// run's summary (DEF-P1-008: reroutes used to leave failure_class
+// null and the reason nowhere structured, which made "why did this
+// end" unanswerable and kept the failure out of every aggregate).
+// The failure_modes aggregation (P-29) reads these alongside the
+// test-round classes above.
+
+export type DraftCloseClass =
+  | "already_connected" | "preset_available" | "registry_hit"
+  | "superseded" | "rerouted" | "abandoned";
+
+export const DRAFT_CLOSE_CLASSES: readonly DraftCloseClass[] = [
+  "already_connected", "preset_available", "registry_hit",
+  "superseded", "rerouted", "abandoned",
+];
+
+/** Pure. Whether a string names a close class. */
+export function isDraftCloseClass(value: unknown): value is DraftCloseClass {
+  return typeof value === "string" && (DRAFT_CLOSE_CLASSES as readonly string[]).includes(value);
+}
+
 /**
  * Pure. One executed read's outcome as a failure class, or null when it
  * answered. Guard refusals (the endpoint checks, a path escaping its

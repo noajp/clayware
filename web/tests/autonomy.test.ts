@@ -79,37 +79,37 @@ const facts = (over: Record<string, unknown> = {}): Record<string, unknown> => (
 
 describe('grantLiftable / verdictWithAutonomy — the one ask a grant may lift', () => {
   it('lifts the command’s own ask in Auto, and only there', () => {
-    expect(pol.grantLiftable(facts())).toBe(true);
-    expect(pol.verdictWithAutonomy(facts(), 'auto')).toEqual({ base: 'ask', final: 'allow', lift: 'track-record' });
-    expect(pol.verdictWithAutonomy(facts(), 'ask')).toEqual({ base: 'ask', final: 'ask', lift: null });
+    expect(pol.grantLiftableFloors(facts())).toBe(true);
+    expect(pol.verdictWithAutonomyFloors(facts(), 'auto')).toEqual({ base: 'ask', final: 'allow', lift: 'track-record' });
+    expect(pol.verdictWithAutonomyFloors(facts(), 'ask')).toEqual({ base: 'ask', final: 'ask', lift: null });
   });
 
   it('in Free the grant changes only the record’s attribution', () => {
-    expect(pol.verdictWithAutonomy(facts(), 'free')).toEqual({ base: 'ask', final: 'allow', lift: 'track-record' });
-    expect(pol.verdictWithAutonomy(facts({ autonomyGrant: null }), 'free')).toEqual({ base: 'ask', final: 'allow', lift: null });
+    expect(pol.verdictWithAutonomyFloors(facts(), 'free')).toEqual({ base: 'ask', final: 'allow', lift: 'track-record' });
+    expect(pol.verdictWithAutonomyFloors(facts({ autonomyGrant: null }), 'free')).toEqual({ base: 'ask', final: 'allow', lift: null });
   });
 
   it('never lifts what delegation already lifts — that ask is the delegation’s', () => {
     const delegated = facts({ delegation: 'full_delegation' });
     expect(pol.approvalVerdict(delegated)).toBe('allow');
-    expect(pol.grantLiftable(delegated)).toBe(false);
-    expect(pol.verdictWithAutonomy(delegated, 'auto')).toEqual({ base: 'allow', final: 'allow', lift: null });
+    expect(pol.grantLiftableFloors(delegated)).toBe(false);
+    expect(pol.verdictWithAutonomyFloors(delegated, 'auto')).toEqual({ base: 'allow', final: 'allow', lift: null });
   });
 
   it('never lifts a rule-bound ask, an allowed command, or a read', () => {
-    expect(pol.grantLiftable(facts({ manifest: { permission: 'ask', rule: 0, critical: null } }))).toBe(false);
-    expect(pol.grantLiftable(facts({ manifest: { permission: 'allow', rule: null, critical: null } }))).toBe(false);
-    expect(pol.grantLiftable(facts({ isRead: true, isWrite: false }))).toBe(false);
-    expect(pol.grantLiftable(facts({ catalogDecision: 'approve' }))).toBe(false);
+    expect(pol.grantLiftableFloors(facts({ manifest: { permission: 'ask', rule: 0, critical: null } }))).toBe(false);
+    expect(pol.grantLiftableFloors(facts({ manifest: { permission: 'allow', rule: null, critical: null } }))).toBe(false);
+    expect(pol.grantLiftableFloors(facts({ isRead: true, isWrite: false }))).toBe(false);
+    expect(pol.grantLiftableFloors(facts({ catalogDecision: 'approve' }))).toBe(false);
   });
 
   it('a granted critical command still asks in every mode — the floor is its own derivation', () => {
     const critical = facts({ manifest: { permission: 'ask', rule: null, critical: 'delete' } });
-    expect(pol.grantLiftable(critical)).toBe(false);
+    expect(pol.grantLiftableFloors(critical)).toBe(false);
     for (const mode of ['auto', 'free'] as const) {
-      expect(pol.verdictWithAutonomy(critical, mode).lift).toBeNull();
+      expect(pol.verdictWithAutonomyFloors(critical, mode).lift).toBeNull();
     }
-    expect(pol.verdictWithAutonomy(critical, 'auto').final).toBe('ask');
+    expect(pol.verdictWithAutonomyFloors(critical, 'auto').final).toBe('ask');
   });
 
   it('property: over the whole policy matrix, a grant moves a verdict only where the design allows', () => {
@@ -126,10 +126,10 @@ describe('grantLiftable / verdictWithAutonomy — the one ask a grant may lift',
                   manifest: { permission, rule, critical },
                   delegation, autonomyGrant: grant,
                 };
-                const plain = pol.applyMode(pol.approvalVerdict(f), f, mode);
-                const composed = pol.verdictWithAutonomy(f, mode);
+                const plain = pol.applyModeFloors(pol.approvalVerdictFloors(f), f, mode);
+                const composed = pol.verdictWithAutonomyFloors(f, mode);
                 // The base never moves; the floors never move.
-                expect(composed.base).toBe(pol.approvalVerdict(f));
+                expect(composed.base).toBe(pol.approvalVerdictFloors(f));
                 if (composed.final !== plain) {
                   // The only permitted movement: Auto lifting a
                   // grant-liftable ask, attributed to the record.
@@ -137,10 +137,10 @@ describe('grantLiftable / verdictWithAutonomy — the one ask a grant may lift',
                   expect(plain).toBe('ask');
                   expect(composed.final).toBe('allow');
                   expect(composed.lift).toBe('track-record');
-                  expect(pol.grantLiftable(f)).toBe(true);
+                  expect(pol.grantLiftableFloors(f)).toBe(true);
                 }
                 if (composed.lift === 'track-record') {
-                  expect(pol.grantLiftable(f)).toBe(true);
+                  expect(pol.grantLiftableFloors(f)).toBe(true);
                   expect(mode).not.toBe('ask');
                 }
                 // Deny and critical are unreachable by promotion.

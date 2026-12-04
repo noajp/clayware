@@ -195,10 +195,18 @@ describe('board tools', () => {
 
   it('records an update on the Activity rail and normalises progress with status', async () => {
     const { db, writes } = fakeDb({ elements: [{ id: UUID, display_id: 'ELE_PLT-003', status: 'todo' }] });
-    const res = await runBoardTool(db, 'updateElement', { id: UUID, status: 'done' }, { agent: 'ChatGPT (MCP)', userId: 'user-1' });
+    const res = await runBoardTool(db, 'updateElement', { id: UUID, status: 'done', handoff: { next: null, terminalReason: 'テスト終端' } }, { agent: 'ChatGPT (MCP)', userId: 'user-1' });
     expect(res.ok).toBe(true);
     expect(writes.find(w => w.table === 'elements')!.row).toMatchObject({ status: 'done', progress: 100 });
     expect(writes.find(w => w.table === 'element_activity')!.row).toMatchObject({ detail: 'Updated status — via ChatGPT (MCP)' });
+  });
+
+  it('P-35: refuses to move an Element to done without a handoff', async () => {
+    const { db, writes } = fakeDb({ elements: [{ id: UUID, display_id: 'ELE_PLT-003', status: 'todo' }] });
+    const res = await runBoardTool(db, 'updateElement', { id: UUID, status: 'done' }, { agent: 'ChatGPT (MCP)', userId: 'user-1' });
+    expect(res.ok).toBe(false);
+    expect(res.error).toContain('handoff is required');
+    expect(writes.some(w => w.table === 'elements')).toBe(false);
   });
 
   it('does not write to an Element the caller cannot see', async () => {

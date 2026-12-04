@@ -16,6 +16,7 @@
 import type { ApprovalMode } from './approvalModeModel';
 import type { Json } from '@/types/database';
 import { GMAIL_MANIFEST } from './gmailManifest';
+import { GOOGLE_CALENDAR_MANIFEST } from './googleCalendarManifest';
 
 export type IntegrationKind = 'mcp' | 'http' | 'model';
 export type IntegrationAuthType = 'none' | 'bearer' | 'header' | 'oauth';
@@ -81,6 +82,13 @@ export const INTEGRATION_PRESETS: readonly IntegrationPreset[] = [
     credentialLabel: 'Google account', category: 'communication', source: 'official', builtBy: 'Google', featured: false, custom: false,
     docsUrl: 'https://developers.google.com/gmail/api',
     bundledManifest: GMAIL_MANIFEST,
+  },
+  {
+    id: 'google-calendar', name: 'Google Calendar', icon: '/integrations/google-calendar.svg', kind: 'http', endpoint: 'https://www.googleapis.com/calendar/v3', auth: 'oauth',
+    description: 'Let the AI read your calendar and create, change and delete events. Whether a change waits for a person follows this Space’s approval mode.',
+    credentialLabel: 'Google account', category: 'communication', source: 'official', builtBy: 'Google', featured: false, custom: false,
+    docsUrl: 'https://developers.google.com/calendar/api',
+    bundledManifest: GOOGLE_CALENDAR_MANIFEST,
   },
   {
     id: 'github', name: 'GitHub', icon: '/integrations/github.svg', kind: 'mcp', endpoint: 'https://api.githubcopilot.com/mcp/', auth: 'oauth',
@@ -176,6 +184,7 @@ export const OAUTH_PROVIDERS = Object.keys(OAUTH_PROVIDER_NAMES) as OAuthProvide
 const OAUTH_PRESET_PROVIDERS: Readonly<Record<string, OAuthProvider>> = {
   'google-drive': 'google',
   gmail: 'google',
+  'google-calendar': 'google',
   github: 'github',
   'microsoft-365': 'microsoft',
 };

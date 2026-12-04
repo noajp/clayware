@@ -15,8 +15,12 @@ import type { McpTool, ToolHost } from "./protocol.ts";
 // MCP's hints. A read-only connection is offered the reads alone (and the
 // action tools for their reads), and runAgentTool refuses its writes.
 
-// Writes that land the same state when repeated.
-const IDEMPOTENT = new Set([
+// Writes that land the same state when repeated. Exported so a test
+// can pin the two sets against the catalog they annotate
+// (tests/toolCatalogSingularity.test.ts): a name that stops being a
+// tool, or a read that lands in either set, fails there instead of
+// drifting silently.
+export const IDEMPOTENT = new Set([
   "updateElement", "updateSubelement", "updateObject", "updateInitiative", "updateIntent",
   "addElementAssignee", "removeElementAssignee", "setElementLabels", "linkElementToObject", "unlinkElementFromObject",
   "moveElement", "writeFile", "createDocument", "writeInitiativeDefinition", "updateHarness", "claimElement", "releaseElement",
@@ -24,7 +28,7 @@ const IDEMPOTENT = new Set([
 ]);
 // Writes that overwrite what was there — a client should confirm these the
 // way it confirms a delete.
-const OVERWRITES = new Set([
+export const OVERWRITES = new Set([
   "updateElement", "updateSubelement", "updateObject", "updateInitiative", "updateIntent",
   "setElementLabels", "bulkUpdateElements", "moveElement", "writeFile", "createDocument", "writeInitiativeDefinition", "updateHarness",
   "updateSustainment", "updateSustainmentFunction",

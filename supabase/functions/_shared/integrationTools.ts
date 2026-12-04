@@ -32,7 +32,7 @@ import {
   commandSchema, canonicalAction, criticalClassForTokens, criticalClassOf, decide, offeredCommands, parseManifest, requestFor,
   type CommandPresent, type CriticalClass, type Manifest, type ManifestCommand,
 } from "./connectorManifest.ts";
-import { askReasonOf, type ApprovalFacts, type AskReason } from "./approvalPolicy.ts";
+import { askReasonOfFloors, type ApprovalFacts, type AskReason } from "./approvalPolicy.ts";
 import { overlayPresentation } from "./approvalPresentations.ts";
 import {
   McpSession, callHttp, httpIsRead, httpPseudoAction, isAuthFailure, isSafeEndpoint, pointsAtClayware, resolveCredential,
@@ -298,7 +298,10 @@ export function criticalOfTool(it: IntegrationTool | undefined): CriticalClass |
  *  command's presentation (or the overlay, or the fallback) gives it,
  *  and the reason it is being asked about. Persisted with the pending
  *  action, so every surface — and the audit's drill-down — reads exactly
- *  what was decided about. */
+ *  what was decided about. The reason is the floor policy's vocabulary
+ *  (askReasonOfFloors): a display exists only where a call can be asked
+ *  about, and it must name the reason in the policy's own words even
+ *  while the P-32 switch holds the verdict itself open. */
 export function approvalDisplayForCall(tools: Map<string, IntegrationTool>, c: ToolCall): ApprovalDisplay {
   const it = tools.get(c.name);
   if (!it) {
@@ -306,7 +309,7 @@ export function approvalDisplayForCall(tools: Map<string, IntegrationTool>, c: T
       const tool = catalogTool(c.name);
       // The Element entry's decision, as the run's own facts gather it:
       // the one entry whose calls can wait on a card built here.
-      const askReason = askReasonOf({
+      const askReason = askReasonOfFloors({
         catalogDecision: tool ? decideCall("element", tool, c.input) : "allow", isWrite: true, isRead: false,
       });
       const operation = catalogOperation(c.name, c.input);
@@ -343,7 +346,7 @@ export function approvalDisplayForCall(tools: Map<string, IntegrationTool>, c: T
     fields,
     preview: previewArg && c.input[previewArg] !== undefined && c.input[previewArg] !== null
       ? previewText(c.input[previewArg]) : null,
-    askReason: askReasonOf(integrationApprovalFacts(it, c, effect === "write")),
+    askReason: askReasonOfFloors(integrationApprovalFacts(it, c, effect === "write")),
   };
 }
 

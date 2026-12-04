@@ -49,7 +49,7 @@ describe('the provider registry', () => {
 
   it('agrees with the web catalog: every sign-in preset is a server profile of the same provider', () => {
     const signIn = INTEGRATION_PRESETS.filter(signsInWithOAuth);
-    expect(signIn.map((p) => p.id).sort()).toEqual(['github', 'gmail', 'google-drive', 'microsoft-365']);
+    expect(signIn.map((p) => p.id).sort()).toEqual(['github', 'gmail', 'google-calendar', 'google-drive', 'microsoft-365']);
     for (const p of signIn) {
       const server = reg.signInOf({ preset: p.id, kind: p.kind, auth_type: p.auth, endpoint: p.endpoint });
       expect(server, p.id).not.toBeNull();

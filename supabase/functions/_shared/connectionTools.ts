@@ -32,10 +32,11 @@ import { startIntegrationDraft } from "./draftStart.ts";
 //     (credentialRequests.ts) is issued for it. The value is entered
 //     on the capture surface alone; this tool never sees one.
 //
-// A caller who is not the Space's owner gets the judgement and
-// nothing else — rows are the owner's to write (RLS says so too).
-// A name no preset knows builds nothing and answers needsDraft: the
-// drafting route is where unknown services are made.
+// Any Space member builds the row (P-32 permission-zero, ELE_ATHP-055:
+// the integrations RLS admits members, and this surface no longer
+// stops non-owners at the judgement). A name no preset knows builds
+// nothing and answers needsDraft: the drafting route is where
+// unknown services are made.
 //
 // The draft tools (P-03) are that route's door. The drafting
 // machinery — the record, its state machine, the command tests, the
@@ -77,7 +78,7 @@ export const CONNECTION_TOOLS: ToolDef[] = [
   {
     name: "proposeConnection",
     description:
-      "仕事に必要な接続を開始する。判定は内部の propose_connection と同じ中核で行い、接続済みのサービスは行を増やさず「接続済み」で収束する。呼び出し者が Space owner の場合だけ行を作る: OAuth 型はサインイン開始 URL（signInUrl）を返し、完了はアプリ内で開始者本人が行う（トークンは道具を通らない）。bearer / header 型は資格情報リクエストを発行して credentialRequestId を返し、値の入力はキャプチャ画面だけが扱う。owner でなければ判定だけを返す。プリセットに無い名前は行を作らず needsDraft: true を返す。接続を待つ結果になった名前は、頼みとして Space に記録される（connection_asks）— Settings › Connectors の確認事項に「何の仕事が待っているか」つきで立ち、接続が着地すれば自動的に消える。接続済みで収束した名前には記録されない。",
+      "仕事に必要な接続を開始する。判定は内部の propose_connection と同じ中核で行い、接続済みのサービスは行を増やさず「接続済み」で収束する。Space のメンバーなら誰でも行を作る: OAuth 型はサインイン開始 URL（signInUrl）を返し、完了はアプリ内で開始者本人が行う（トークンは道具を通らない）。bearer / header 型は資格情報リクエストを発行して credentialRequestId を返し、値の入力はキャプチャ画面だけが扱う。プリセットに無い名前は行を作らず needsDraft: true を返す。接続を待つ結果になった名前は、頼みとして Space に記録される（connection_asks）— Settings › Connectors の確認事項に「何の仕事が待っているか」つきで立ち、接続が着地すれば自動的に消える。接続済みで収束した名前には記録されない。",
     input_schema: {
       type: "object",
       properties: {
@@ -444,7 +445,6 @@ async function proposeConnection(
     : judgement.names.map((name) => ({ name, kind: "missing" as const }));
 
   const userId = await callerUserId(db, actor);
-  const owner = await isSpaceOwner(db, spaceId, userId);
 
   const results: ProposeResultItem[] = [];
   for (const need of effectiveNeeds) {
@@ -454,19 +454,6 @@ async function proposeConnection(
       // reading the service's docs and defining the connection — is
       // P-03's route, named here so the caller can hand off.
       results.push({ name: need.name, need: need.kind, status: "needsDraft", needsDraft: true });
-      continue;
-    }
-    if (!owner) {
-      // Judgement only. Making the connection is the owner's act;
-      // RLS would refuse the write anyway — say so plainly instead
-      // of failing against it.
-      results.push({
-        name: need.name,
-        need: need.kind,
-        status: "ownerRequired",
-        preset: preset.id,
-        note: "接続を作れるのは Space owner だけです。判定だけを返しました — owner に Settings › Connectors での接続を頼んでください。",
-      });
       continue;
     }
     if (!preset.endpoint) {
@@ -568,7 +555,7 @@ async function proposeConnection(
 
   // The asks (P-04): every name the work still waits on leaves its
   // record in the Space — including the results that built nothing
-  // (ownerRequired, needsDraft, needsSetup, a failed row creation),
+  // (needsDraft, needsSetup, a failed row creation),
   // which are exactly the asks that used to leave no trace. A name
   // that converged to connected never reaches this loop (the early
   // return above), and a standing ask for it needs no touch: readers

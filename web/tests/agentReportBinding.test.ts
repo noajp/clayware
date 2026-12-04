@@ -93,7 +93,7 @@ describe('the bound report path (H1: a session that cannot see the Element)', ()
   it('reportOutcome lands its status move and comment on the bound id', async () => {
     const f = blind();
     const r = await report.runAgentReportTool(f.db, 'reportOutcome',
-      { elementId: EL, outcome: 'completed', summary: 'できた', message: 'PR を作りました' },
+      { elementId: EL, outcome: 'completed', summary: 'できた', message: 'PR を作りました', handoff: { next: null, terminalReason: 'テスト終端' } },
       actor, undefined, { elementId: EL });
     expect(r.ok).toBe(true);
     expect(f.elements[0].status).toBe('review');

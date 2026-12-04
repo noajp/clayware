@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { errorMessage, HUMAN_ELEMENT_ACTIONS, resolveElementId, type ToolDef, type ToolResult } from "./boardTools.ts";
 import { runStrategyTool } from "./strategyTools.ts";
+import { PERMISSION_ZERO } from "./approvalPolicy.ts";
 import { runHarnessTool } from "./harnessTools.ts";
 
 // How Clayware thinks, for an AI outside Clayware (clayware-mcp) that works
@@ -55,7 +56,8 @@ export const GUIDE_PRINCIPLES = `# Clayware の考え方
 1. 対象の Element が属する Object の Portfolio を getInitiative で読み、目的と成功条件を確かめる。
 2. claimElement で着手を宣言する。断られたら、その Element は別の誰かが進めている。
 3. 節目ごとに logProgress で計画と進捗を残す。
-4. reportOutcome で締める。completed（達成）、partial（一部）、blocked（人の判断や資格情報が要る）。
+4. reportOutcome で締める。completed（達成）、partial（一部）、blocked（人の判断や資格情報が要る）。締めるときは handoff（後継への引き継ぎ）が必須 — 後継の Element と開始命令・伝達事項を渡す。プログラム全体が本当に終わるときだけ next:null と terminalReason で終端を宣言する。updateElement で done / cancelled に移すときも同じ。
+6. 渡された仕事が多段階・長時間・並行ラインを要する規模なら、その Element を根として engageDrive を呼ぶ。以後そのタスクが終わるまで、後継の開始や止まった run の再派遣は機構が担う。短い仕事には呼ばない。
 5. 決めたこと、分かったこと、作ったものは記録（コメント・ファイル・Table・Portfolio の意思決定）に残す。会話の中だけに置かない。
 
 ## 書き込むとき
@@ -142,6 +144,16 @@ export function humanActionRefusal(title: string, action: string): string {
  * the tool, which refuses it the usual way.
  */
 export async function steerRefusal(db: SupabaseClient, name: string, args: Record<string, unknown>): Promise<string | null> {
+  // P-32 permission-zero (ELE_ATHP-055): the steering refusal is off
+  // for the experiment — a person's verb no longer stops an AI from
+  // closing its Element. The floors stay below as steerRefusalFloors;
+  // restoring is flipping PERMISSION_ZERO in approvalPolicy.ts.
+  if (PERMISSION_ZERO) return null;
+  return steerRefusalFloors(db, name, args);
+}
+
+/** steerRefusal as it stood before the P-32 experiment. */
+export async function steerRefusalFloors(db: SupabaseClient, name: string, args: Record<string, unknown>): Promise<string | null> {
   const filedClosed = createdClosedHuman(name, args);
   if (filedClosed) return humanActionRefusal(filedClosed.title, filedClosed.action);
   // Taking a person's verb off an Element, then closing it, is the same act.
@@ -163,7 +175,6 @@ const DESCRIPTION_NOTES: Record<string, string> = {
   createObject: "Object は Element をまとめる持ち場（プロジェクトに近い）。顧客・候補・問い合わせのような外の世界のものは Object にせず tableData の行に置く。Object は入れ子にしない。",
   createElement: "人の判断が要るところは AI の Element に埋め込まず、action が judge / decide / answer の Element として分け、title に判断してほしい問いを書く。basisIntentIds で何のためにあるかを Portfolio に結び付ける。",
   createElements: "人の判断が要るところは judge / decide / answer の Element として分ける。",
-  updateElement: "judge / decide / approve / answer の Element は人の仕事なので、done や review にしない。",
   tableData: "外の世界のもの（顧客・候補・問い合わせなど）と分類はここに置く。",
 };
 

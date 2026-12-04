@@ -13,6 +13,7 @@
 // but never built into a row from a name alone.
 
 import { GMAIL_MANIFEST } from "./gmailManifest.ts";
+import { GOOGLE_CALENDAR_MANIFEST } from "./googleCalendarManifest.ts";
 import { foldConnectorName } from "./connectorNeeds.ts";
 
 export type ConnectorKind = "mcp" | "http" | "model";
@@ -53,6 +54,12 @@ export const CONNECTOR_PRESETS: readonly ConnectorPreset[] = [
     endpoint: "https://gmail.googleapis.com/gmail/v1/users/me", auth: "oauth",
     description: "Let the AI search and read your mail, reply in threads, label messages and send mail. Whether sending waits for a person follows this Space’s approval mode; it never deletes mail.",
     manifest: GMAIL_MANIFEST,
+  },
+  {
+    id: "google-calendar", name: "Google Calendar", icon: "/integrations/google-calendar.svg", kind: "http",
+    endpoint: "https://www.googleapis.com/calendar/v3", auth: "oauth",
+    description: "Let the AI read your calendar and create, change and delete events. Whether a change waits for a person follows this Space’s approval mode.",
+    manifest: GOOGLE_CALENDAR_MANIFEST,
   },
   {
     id: "github", name: "GitHub", icon: "/integrations/github.svg", kind: "mcp",

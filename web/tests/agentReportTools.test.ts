@@ -153,7 +153,7 @@ describe('runAgentReportTool', () => {
     const { db, writes } = fakeDb(tables);
     const notices: unknown[] = [];
     const notify = async (n: unknown) => { notices.push(n); };
-    const res = await runAgentReportTool(db, 'reportOutcome', { elementId: UUID, outcome: 'blocked', summary: '判断が要る', message: 'A か B か', session: 's1' }, actor, notify);
+    const res = await runAgentReportTool(db, 'reportOutcome', { elementId: UUID, outcome: 'blocked', summary: '判断が要る', message: 'A か B か', session: 's1', handoff: { next: null, terminalReason: '人の判断待ちで連鎖はここまで' } }, actor, notify);
     expect(res).toMatchObject({ ok: true, data: { status: 'blocked', released: true } });
     // The triggers skip the actor, so the connecting person is told directly.
     expect(notices).toEqual([{ actorName: actor.agent, elementId: UUID, title: `${actor.agent}: 対応が必要です`, body: 'ELE_PLT-003 — 判断が要る' }]);
@@ -166,7 +166,7 @@ describe('runAgentReportTool', () => {
   it('tells the connecting person about completed work, and keeps the report when telling fails', async () => {
     const { db, writes } = fakeDb({ elements: [{ id: UUID, display_id: 'ELE_PLT-003', title: '請求書の照合', status: 'in_progress' }] });
     const failing = async () => { throw new Error('down'); };
-    const res = await runAgentReportTool(db, 'reportOutcome', { elementId: UUID, outcome: 'completed', summary: '照合済み', message: '根拠: 120 件一致' }, actor, failing);
+    const res = await runAgentReportTool(db, 'reportOutcome', { elementId: UUID, outcome: 'completed', summary: '照合済み', message: '根拠: 120 件一致', handoff: { next: null, terminalReason: '照合は単発で後継なし' } }, actor, failing);
     expect(res).toMatchObject({ ok: true, data: { status: 'review', released: false } });
     expect(writes.some(w => w.table === 'element_comments')).toBe(true);
     expect(outcomeNotice('X (MCP)', 'completed', { id: UUID, display_id: 'ELE_PLT-003', title: '請求書の照合' }, '照合済み'))
@@ -187,6 +187,69 @@ describe('runAgentReportTool', () => {
     expect(await runAgentReportTool(db, 'claimElement', { elementId: '85c79ab0-fb76-4bf3-8a75-c5635880cb4f' }, actor))
       .toEqual({ ok: false, error: 'Element not found' });
     expect(writes).toEqual([]);
+  });
+});
+
+describe('P-35: no completion without a successor', () => {
+  it('refuses a report with no handoff, and the Element does not move', async () => {
+    const tables = { elements: [{ id: UUID, display_id: 'ELE_PLT-003', status: 'in_progress' }] };
+    const { db, writes } = fakeDb(tables);
+    const res = await runAgentReportTool(db, 'reportOutcome', { elementId: UUID, outcome: 'completed', summary: '済み', message: 'm' }, actor);
+    expect(res.ok).toBe(false);
+    expect(res.error).toContain('handoff is required');
+    expect(tables.elements[0].status).toBe('in_progress');
+    expect(writes.some(w => w.table === 'element_comments')).toBe(false);
+  });
+
+  it('refuses a terminal handoff with no terminalReason', async () => {
+    const { db } = fakeDb({ elements: [{ id: UUID, display_id: 'ELE_PLT-003', status: 'in_progress' }] });
+    const res = await runAgentReportTool(db, 'reportOutcome', { elementId: UUID, outcome: 'completed', summary: '済み', message: 'm', handoff: { next: null } }, actor);
+    expect(res.ok).toBe(false);
+    expect(res.error).toContain('terminalReason');
+  });
+
+  it('refuses a successor handoff with no startOrder', async () => {
+    const { db } = fakeDb({ elements: [{ id: UUID, display_id: 'ELE_PLT-003', status: 'in_progress', object_id: 'obj-1' }] });
+    const res = await runAgentReportTool(db, 'reportOutcome', { elementId: UUID, outcome: 'completed', summary: '済み', message: 'm', handoff: { next: { create: { title: '次' } }, context: '文脈' } }, actor);
+    expect(res.ok).toBe(false);
+    expect(res.error).toContain('startOrder');
+  });
+
+  it('records the handoff, starts the successor, and only then closes', async () => {
+    const tables = { elements: [{ id: UUID, display_id: 'ELE_PLT-003', title: '前段', status: 'in_progress', object_id: 'obj-1' }] };
+    const { db, writes, rpcs } = fakeDb(tables);
+    const res = await runAgentReportTool(db, 'reportOutcome', {
+      elementId: UUID, outcome: 'completed', summary: '済み', message: 'm', session: 's1',
+      handoff: { next: { create: { title: '後継タスク' } }, startOrder: 'まず台帳を読め', context: '前段は照合済み' },
+    }, actor);
+    expect(res.ok).toBe(true);
+    // (a) the handoff row exists and ends closed
+    const handoffWrites = writes.filter(w => w.table === 'task_handoffs');
+    expect(handoffWrites.some(w => w.op === 'insert')).toBe(true);
+    expect(handoffWrites[handoffWrites.length - 1].row).toMatchObject({ state: 'closed' });
+    // (b) the successor was created on the same Object, claimed and started
+    const successor = tables.elements.find(e => e.title === '後継タスク');
+    expect(successor).toBeTruthy();
+    expect(successor).toMatchObject({ object_id: 'obj-1', status: 'in_progress' });
+    expect(rpcs.some(r => r.fn === 'claim_element' && r.args.p_element_id === successor!.id)).toBe(true);
+    const startComment = writes.filter(w => w.table === 'element_comments').map(w => w.row).find(r => String(r.content).includes('開始命令'));
+    expect(startComment).toBeTruthy();
+    expect(String(startComment!.content)).toContain('まず台帳を読め');
+    // (c) the original closed to review
+    expect(tables.elements.find(e => e.id === UUID)!.status).toBe('review');
+    expect(res.data.handoff.successorId).toBe(successor!.id);
+  });
+
+  it('a successor that does not exist aborts the close', async () => {
+    const tables = { elements: [{ id: UUID, display_id: 'ELE_PLT-003', status: 'in_progress', object_id: 'obj-1' }] };
+    const { db } = fakeDb(tables);
+    const res = await runAgentReportTool(db, 'reportOutcome', {
+      elementId: UUID, outcome: 'completed', summary: '済み', message: 'm',
+      handoff: { next: { elementId: '00000000-0000-0000-0000-000000000000' }, startOrder: 'x', context: 'y' },
+    }, actor);
+    expect(res.ok).toBe(false);
+    expect(res.error).toContain('handoff failed');
+    expect(tables.elements[0].status).toBe('in_progress');
   });
 });
 

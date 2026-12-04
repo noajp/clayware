@@ -1,0 +1,831 @@
+// Clay's chat driver: a Copilot conversation on its session's run — moved verbatim from run-agent/index.ts (ATHP-022 Stage 1).
+// Shared run plumbing (ExecArgs, addStep, execute, …) stays in index.ts; this file imports it from there.
+
+import { type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
+import Anthropic from "npm:@anthropic-ai/sdk@0.110.0";
+import { errorMessage } from "../../../_shared/boardTools.ts";
+import { runStrategyTool } from "../../../_shared/strategyTools.ts";
+import { DEFAULT_AGENT_MODEL, costOf, type ModelUsage } from "../../../_shared/aiPricing.ts";
+import { conversationFileIds } from "../../../_shared/webTools.ts";
+import { approvalSummary, webSteps } from "../../agentTools.ts";
+import { approvalDisplayForCall, type ApprovalDisplay } from "../../../_shared/integrationTools.ts";
+import { catalogTool } from "../../../_shared/catalog.ts";
+import { makeRunEventSink, recordRunEvent, renderArgsSummary } from "../../../_shared/runEvents.ts";
+import { type ConversationContext } from "../../conversation.ts";
+import { missingConnectorNames } from "../../../_shared/connectorNeeds.ts";
+import {
+  CREDENTIAL_REQUEST_STEP, credentialRequestTitle, credentialStepDetail,
+} from "../../../_shared/credentialRequests.ts";
+import { resolveDefinition, type DefinitionCandidate } from "../../../_shared/definitionResolution.ts";
+import { liftOf } from "../../../_shared/approvalPolicy.ts";
+import { revokeAutonomyForIncident } from "../../../_shared/autonomy.ts";
+import { displaysUnderMode, recordPolicyApproval, settlePolicyApproval } from "../../../_shared/policyApproval.ts";
+import { parseDefinition } from "../../../_shared/definition.ts";
+import { runLoop, type Block, type LoopState, type ToolCall } from "../../../_shared/agentLoop.ts";
+import { applyDecision, makeRememberApproval, restorePendingApproval, type SavedPending } from "../../decision.ts";
+import { stripPendingImages, stripToolResultImages, toolResultText } from "../../../_shared/toolResultImages.ts";
+import {
+  buildCopilotTurn, foldCopilotContext, type CopilotTurn, type GeneratedFileSource,
+} from "../../../_shared/copilotTurn.ts";
+import {
+  COPILOT_AGENT_NAME, persistCopilotApproval, updateCopilotSessionMessages,
+} from "../../../_shared/copilotAnchor.ts";
+import {
+  parseClayTone, REVISION_MARK, replyRevisionMessage, replyShapeGaps, revisedSinceLastMessage, spokenText,
+} from "../../../_shared/clayVoice.ts";
+import {
+  copilotApprovalExpiresAt, resumedAssistantMessage, seedMessagesFromPanel, stoppedAssistantMessage, toolStepDetail,
+  withApprovalDecision, type PanelMessage, type PanelToolEvent,
+} from "../../../_shared/copilotSession.ts";
+import { DRAFT_OPEN_STATUSES, openDraftsForNames } from "../../../_shared/connectorDraft.ts";
+import { draftDue } from "../../draft.ts";
+import { definitionConstraintBlock, strategyConstraintSection } from "../../../_shared/constraintDrafts.ts";
+import { budgetMonthStart, loadRunBudget } from "../../budget.ts";
+import { chatBudgetNote, chatBudgetStop, chatStartCost } from "../../chatBudget.ts";
+import { captureMemories, captureScopeOf, landingWorthDistilling, loadStepTitles } from "../../memoryCapture.ts";
+import { loadMemoryContext } from "../../../_shared/memoryDb.ts";
+import { requestContent } from "../../../_shared/attachments.ts";
+import {
+  MAX_RUN_COST_USD, MAX_TURNS_PER_SLICE, SLICE_MS, addStep, deleteStep, execute, json, loadActiveConstraints,
+  loadSpaceApprovalMode, noteMemoryUse, sha256, startPromotionRunFromTool, stepBase, stepNext, updateStep, usedIdsOf,
+} from "../../index.ts";
+import type { ExecArgs, Run, Transcript } from "../../index.ts";
+
+// ── Clay's chat driver: a Copilot conversation on its session's run ────
+// serve() claimed the run (status running) for one of three entries:
+//
+//   message    the person's next words — new with the unification. Their
+//              view context and any files ride along; the words (files as
+//              document blocks, _shared/attachments.ts) join the
+//              transcript, the turn runs, and what it says is written
+//              back into the kept conversation.
+//   decision   the person decided on the approval the paused turn holds
+//              (serve()'s pre-check verified the decision against the
+//              action and the saved pending): the shared decision path
+//              (decision.ts) answers the turn, and it goes on.
+//   continue   a slice's self-POST continuation, token-bound.
+//
+// The roles are the ones fixed for the Copilot's runs: the display's
+// truth is ai_sessions.messages and this driver is its only writer; the
+// model's context is the run's transcript (seeded from the kept
+// conversation when a session's run carries none yet); the audit trail
+// is the run's steps, written as a conversation's are — the person's
+// message, each tool's step, the reply, the stops. The run rests
+// awaiting the next message ('awaiting_input', a conversation's word);
+// a budget stop rests it 'paused', as a conversation's does. The panel's
+// per-message allowance of turns is kept (24).
+const CHAT_TURNS_PER_MESSAGE = 24;
+
+/** The largest sandbox file Clay keeps (the bucket takes 50 MB). */
+const MAX_GENERATED_BYTES = 25 * 1024 * 1024;
+
+/** Files the code execution sandbox left in $OUTPUT_DIR, fetched from the
+ *  Files API. Named by the file name they were written under (newest first)
+ *  or by id — but only among this conversation's own outputs. */
+function generatedFileSource(client: Anthropic, madeHere: () => string[]): GeneratedFileSource {
+  const names = new Map<string, { filename: string; mime_type: string; size_bytes: number }>();
+  const meta = async (id: string) => {
+    if (!names.has(id)) names.set(id, await client.beta.files.retrieveMetadata(id));
+    return names.get(id)!;
+  };
+  return {
+    async download(file) {
+      const ids = madeHere();
+      const wanted = file.split(/[\\/]/).pop() ?? file;
+      let id = ids.includes(file) ? file : null;
+      if (!id) {
+        for (const candidate of [...ids].reverse()) {
+          if ((await meta(candidate)).filename.split(/[\\/]/).pop() === wanted) { id = candidate; break; }
+        }
+      }
+      if (!id) {
+        const made = await Promise.all(ids.slice(-10).map(async (i) => (await meta(i)).filename));
+        throw new Error(`${wanted} はこの会話の code_execution が $OUTPUT_DIR に書いたファイルの中にありません${made.length ? `（あるもの: ${made.join(", ")}）` : "（$OUTPUT_DIR にはまだ何も書かれていません）"}`);
+      }
+      const info = await meta(id);
+      if (info.size_bytes > MAX_GENERATED_BYTES) {
+        throw new Error(`${info.filename} は大きすぎます（${Math.round(MAX_GENERATED_BYTES / 1024 / 1024)} MB まで）`);
+      }
+      const res = await client.beta.files.download(id);
+      const bytes = new Uint8Array(await res.arrayBuffer());
+      if (bytes.byteLength > MAX_GENERATED_BYTES) throw new Error(`${info.filename} は大きすぎます`);
+      return { bytes, filename: info.filename.split(/[\\/]/).pop() ?? "", mimeType: info.mime_type || "application/octet-stream" };
+    },
+  };
+}
+
+export async function chat(a: ExecArgs, said: string): Promise<void> {
+  stepBase.delete(a.run.id);
+  stepNext.delete(a.run.id);
+  const { run, admin, userDb, user } = a;
+  const sessionId = run.ai_session_id!;
+  const bound = (type: string, title: string, detail?: string | null) => addStep(admin, run.id, type, title, detail);
+  const deadline = Date.now() + SLICE_MS;
+  const isMessage = a.body.message !== undefined;
+
+  const state: LoopState = {
+    messages: run.transcript?.messages ?? [],
+    turns: run.transcript?.turns ?? 0,
+    nudges: run.transcript?.nudges ?? 0,
+    revisions: 0,
+  };
+  let containerId: string | undefined = run.transcript?.container;
+  let pending = run.transcript?.pending as SavedPending | undefined;
+  const hadWork = !!pending;
+  const startCost = chatStartCost(a.body, run);
+
+  // The context this turn runs under: the newest the client sent with
+  // its message, else the one the transcript kept, else the run's Space.
+  const context = foldCopilotContext(run.transcript?.context, a.body.context, run.activity_space_id);
+
+  // The turn's approval mode follows the turn's context Space: the
+  // snapshot serve() took is the session's own Space, but a turn held
+  // under another Space's view runs under that Space's policy — and the
+  // run's snapshot follows the turn, so the record names the policy the
+  // latest work ran under.
+  let turnMode = a.approvalMode;
+  if (context.spaceId && context.spaceId !== run.activity_space_id) {
+    turnMode = await loadSpaceApprovalMode(admin, context.spaceId);
+    if (turnMode !== a.approvalMode) await admin.from("agent_runs").update({ approval_mode: turnMode }).eq("id", run.id);
+  }
+
+  // The turn's tools, rebuilt for this slice by the one assembly
+  // (copilotTurn.ts). Each result lands on the run as a step — the
+  // turn's audit trace, detail carrying the call's input and outcome
+  // for the panel's live display — and collects as a tool event for
+  // the kept message the turn ends in. Calls pair with their results
+  // by name, earliest first, as the panel has always paired them.
+  const toolEvents: PanelToolEvent[] = [];
+  // Connection proposals this turn makes (propose_connection): recorded
+  // as connection_request steps for the live panel, and kept with the
+  // turn's message so the card renders after the panel re-opens.
+  const connectProposals: { names: string[]; waitingFor: string }[] = [];
+  // Credential capture requests this turn's proposals created: recorded
+  // as credential_request steps and kept with the turn's message, the
+  // same two-medium discipline as the proposals themselves.
+  const credentialAsks: { requestId: string; label: string; waitingFor: string }[] = [];
+  const callInputs: { name: string; input: Record<string, unknown> }[] = [];
+  let stepChain: Promise<unknown> = Promise.resolve();
+  const stepLater = (type: string, title: string, detail?: string | null) => {
+    stepChain = stepChain.then(() => bound(type, title, detail));
+  };
+  // Memory (PR3): what past work taught, relevant to where the person
+  // is and what they just said. The turn's context block carries it
+  // (never the cached prompt); the bodies count as uses of the run.
+  const mem = await loadMemoryContext(userDb, {
+    query: said,
+    spaceId: context.spaceId ?? run.activity_space_id, elementId: context.elementId ?? null,
+  }, admin).catch(() => null);
+  if (mem) await noteMemoryUse(admin, run.id, mem.usedIds, (type, title) => bound(type, title));
+  // How Clay talks to this person: their own Preferences row, read as
+  // them (an unread row is the default tone).
+  const { data: prefs } = await userDb.from("user_preferences").select("clay_tone").eq("user_id", user.id).maybeSingle()
+    .then((r) => r, () => ({ data: null }));
+  const turn: CopilotTurn = await buildCopilotTurn({
+    userDb, admin, context, supabaseUrl: a.supabaseUrl, approvalMode: turnMode, runId: run.id,
+    // Files the code execution sandbox made, fetched by id with the
+    // engine's key — Clay keeps them as Clayware files (saveGeneratedFile).
+    // Only a file this conversation's own sandbox made: its id is in the
+    // turn's code execution results — the key is shared, the files are not.
+    ...(a.anthropicKey ? { generatedFiles: generatedFileSource(new Anthropic({ apiKey: a.anthropicKey }), () => conversationFileIds(state.messages)) } : {}),
+    tone: parseClayTone((prefs as { clay_tone?: unknown } | null)?.clay_tone),
+    ...(mem ? { memories: mem.text } : {}),
+    actor: { agent: COPILOT_AGENT_NAME, userId: user.id },
+    events: {
+      onToolResult: (r) => {
+        const at = callInputs.findIndex((c) => c.name === r.name);
+        const call = at >= 0 ? callInputs.splice(at, 1)[0] : undefined;
+        toolEvents.push({
+          name: r.name,
+          ...(call ? { input: call.input } : {}),
+          result: r.ok
+            ? { ok: true, ...(r.rows !== undefined ? { rows: r.rows } : {}) }
+            : { ok: false, ...(r.error ? { error: r.error } : {}) },
+          // What the call created rides the event into the kept message
+          // whole (the record), and into the step detail capped (the
+          // live display) — the panel draws the turn's cards from both.
+          ...(r.created?.length ? { created: r.created } : {}),
+        });
+        if (r.credentialRequests?.length) {
+          // A capture ask is recorded the same way: its own step kind,
+          // carrying the request id the card re-reads — never a value,
+          // which exists in no step, event or message by construction.
+          for (const c of r.credentialRequests) {
+            credentialAsks.push(c);
+            stepLater(CREDENTIAL_REQUEST_STEP, credentialRequestTitle(c.label),
+              credentialStepDetail({ id: c.requestId }, c.label));
+          }
+        }
+        if (r.connectionProposal) {
+          // A proposal is recorded in the conversation's own medium — a
+          // connection_request step, the shape the Portfolio conversation
+          // writes — not as a generic action step.
+          connectProposals.push(r.connectionProposal);
+          stepLater("connection_request", "接続を提案しました",
+            JSON.stringify(r.connectionProposal));
+          return;
+        }
+        stepLater(
+          r.ok ? (turn.kindOf(r.name) === "write" ? "write" : "action") : "error",
+          r.name,
+          toolStepDetail({
+            ...(call ? { input: call.input } : {}),
+            ...(r.rows !== undefined ? { rows: r.rows } : {}),
+            ...(r.error ? { error: r.error } : {}),
+            ...(r.created?.length ? { created: r.created } : {}),
+          }),
+        );
+      },
+    },
+  });
+  // This turn's tool work — the landing capture's threshold counts it.
+  let toolCallsThisTurn = 0;
+  const execute = async (call: ToolCall) => {
+    toolCallsThisTurn += 1;
+    callInputs.push({ name: call.name, input: call.input });
+    const r = await turn.execute(call);
+    // A recall's bodies count as uses of those memories (PR3): the
+    // answer's JSON carries the ids its bodies came from.
+    if (call.name === "recall_memory" && !r.is_error) {
+      try {
+        await noteMemoryUse(admin, run.id, usedIdsOf(JSON.parse(r.content)), (type, title) => bound(type, title));
+      } catch { /* a recall's bookkeeping never breaks the turn */ }
+    }
+    // A promotion the person just asked for starts drafting now (PR5).
+    if (call.name === "start_promotion" && !r.is_error) {
+      try { startPromotionRunFromTool(a, JSON.parse(r.content)); } catch { /* starting is a courtesy; the draft's screen can start it */ }
+    }
+    return r;
+  };
+  const displaysFor = (calls: ToolCall[]) => displaysUnderMode(calls.map((c) => approvalDisplayForCall(turn.toolset?.tools ?? new Map(), c)), turnMode);
+
+  // What every transcript the chat writes keeps beside its messages.
+  const carried = () => ({ context, messageStartCost: startCost, ...(containerId ? { container: containerId } : {}) });
+  const saveTranscript = async (p: SavedPending | undefined = pending) => {
+    const transcript: Transcript = {
+      messages: stripToolResultImages(state.messages), turns: state.turns, nudges: state.nudges, revisions: 0,
+      ...carried(),
+      ...(p ? { pending: stripPendingImages(p) } : {}),
+    };
+    const clean = JSON.parse(JSON.stringify(transcript).replace(/\\u0000/g, ""));
+    const { error } = await admin.from("agent_runs").update({ transcript: clean }).eq("id", run.id);
+    if (error) throw new Error(`経過を保存できませんでした: ${error.message}`);
+  };
+
+  const scheduleContinuation = async () => {
+    const token = crypto.randomUUID();
+    const { data: armed } = await admin.from("agent_runs").update({ continuation_token: token, continuation_count: run.continuation_count + 1 })
+      .eq("id", run.id).eq("status", "running").select("id").maybeSingle();
+    if (!armed) return;
+    await fetch(`${a.supabaseUrl}/functions/v1/run-agent`, {
+      method: "POST",
+      headers: { "content-type": "application/json", Authorization: `Bearer ${a.jwt}` },
+      body: JSON.stringify({ runId: run.id, continue: true, token }),
+    }).catch(() => {});
+  };
+
+  /** Rests the run until its person's next word or decision. */
+  const rest = async (status: "awaiting_input" | "paused", summary: string, error: string | null = null) => {
+    await admin.from("agent_runs").update({ status, summary: summary.slice(0, 300), error, continuation_token: null })
+      .eq("id", run.id).eq("status", "running");
+  };
+  const pause = (summary: string) => rest("paused", summary);
+
+  // A claim with nothing to answer (a stale decision): the unanswered
+  // proposal goes back to waiting, as in execute(). A message waits
+  // behind it — the claim's discipline puts the approval first.
+  if (pending && !pending.approved && !a.body.decision) {
+    await restorePendingApproval({
+      admin, runId: run.id, elementId: null, pending,
+      displays: displaysFor(pending.calls),
+      integrationId: turn.toolset?.tools.get(pending.calls[0].name)?.integration.id ?? null,
+      expiresAt: copilotApprovalExpiresAt(new Date()),
+      sha256, addStep: bound,
+    });
+    return;
+  }
+
+  // The pending's action row, for settling its card afterwards: a fresh
+  // decision names it, a batch continuation finds it by its first call.
+  let pendingActionId: string | null = a.body.decision?.actionId ?? null;
+  const decidedCalls = pending?.calls ?? [];
+  if (pending && !pendingActionId) {
+    const { data: act } = await admin.from("agent_actions").select("id")
+      .eq("run_id", run.id).eq("tool_use_id", pending.calls[0].id).maybeSingle();
+    pendingActionId = (act?.id as string | undefined) ?? null;
+  }
+
+  const rememberApproval = makeRememberApproval({ userDb, tools: turn.toolset?.tools ?? new Map(), addStep: bound });
+  const decisionOutcome = await applyDecision(state, pending, a.body.decision, {
+    admin, runId: run.id, userId: user.id, addStep: bound,
+    saveTranscript, executeApproved: execute,
+    events: makeRunEventSink(admin, run, (name) => catalogTool(name)?.input_schema),
+    // Graduated autonomy (B7): a rejection revokes the rejected
+    // commands' earned grants in the same flow that records it, so
+    // the next call to the command asks again.
+    onRejected: async (_action, calls) => {
+      const spaceId = context.spaceId ?? run.activity_space_id;
+      if (!spaceId) return;
+      const tools = turn.toolset?.tools ?? new Map();
+      const seen = new Set<string>();
+      for (const c of calls) {
+        const it = tools.get(c.name);
+        if (!it?.command) continue;
+        const key = `${it.integration.id}:${it.command.name}`;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        await revokeAutonomyForIncident(admin, {
+          spaceId, integrationId: it.integration.id, action: it.command.name,
+          kind: "rejection", runId: run.id,
+        });
+      }
+    },
+    // Under the ask mode nothing is rememberable, as in an Element's run.
+    rememberApproval: turnMode === "ask" ? undefined : rememberApproval, scheduleContinuation, deadline,
+  });
+  if (decisionOutcome.continued) return;
+  pending = decisionOutcome.pending;
+  const decided = decisionOutcome.decided;
+
+  // The decided card settles in the kept conversation before the turn goes
+  // on: its status, and what each of its calls answered.
+  if (decided && pendingActionId) {
+    const results = decided.results.map((r) => {
+      const call = decidedCalls.find((c) => c.id === r.tool_use_id);
+      return { name: call?.name ?? "tool", ok: !r.is_error, content: toolResultText(r.content).slice(0, 300) };
+    });
+    const status = !decided.approved ? "denied"
+      : decided.results.length > 0 && decided.results.every((r) => r.is_error) ? "failed" : "executed";
+    await updateCopilotSessionMessages(admin, sessionId, (messages) =>
+      withApprovalDecision(messages, pendingActionId!, { status, results }));
+  }
+
+  // ── The message entry: the person's words join the turn ───────────────
+  if (isMessage) {
+    // A session whose run carries no transcript yet is seeded from the
+    // kept conversation, so the model sees the talk as it stands.
+    if (!state.messages.length) {
+      const { data: sessionRow } = await admin.from("ai_sessions").select("messages").eq("id", sessionId).maybeSingle();
+      const kept = (Array.isArray(sessionRow?.messages) ? sessionRow.messages : []) as PanelMessage[];
+      state.messages = seedMessagesFromPanel(kept);
+    }
+    const files = (a.body.attachments ?? [])
+      .map((f) => ({ name: typeof f.name === "string" ? f.name : "", mediaType: typeof f.mediaType === "string" ? f.mediaType : "" }))
+      .filter((f) => f.name);
+    let userContent: string | Block[];
+    try {
+      userContent = requestContent({ role: "user", content: said, attachments: a.body.attachments ?? [] });
+    } catch (e) {
+      // The files cannot go to the model: the conversation hears why,
+      // with the person's words kept, and the run rests for a retry.
+      const reason = errorMessage(e);
+      await bound("error", "添付ファイルを使えませんでした", reason);
+      await updateCopilotSessionMessages(admin, sessionId, (messages) => [...messages,
+        { role: "user", content: said, ...(files.length ? { attachments: files } : {}) },
+        resumedAssistantMessage({ text: `添付ファイルを使えませんでした: ${reason}` })]);
+      await rest("awaiting_input", "添付ファイルを使えませんでした");
+      return;
+    }
+    state.messages.push({ role: "user", content: userContent });
+    await updateCopilotSessionMessages(admin, sessionId, (messages) => [...messages,
+      { role: "user", content: said, at: Date.now(), ...(files.length ? { attachments: files } : {}) }]);
+    await bound("message", (said.split("\n")[0] || files[0]?.name || "（ファイル）").slice(0, 200), said || null);
+    await saveTranscript();
+  }
+
+  // A claim with no turn in flight hands the run back to rest: no
+  // pending to answer, no decision, no message, and no token-bound
+  // continuation carrying one. The token is the evidence — a
+  // continuation only exists because a slice armed it mid-turn.
+  if (!hadWork && !isMessage && !a.body.continue) { await pause(run.summary ?? "承認待ち"); return; }
+
+  const notifyDone = async (summary: string) => {
+    if (!run.triggered_by || !decided || !pendingActionId) return;
+    await admin.from("notifications").insert({
+      recipient_id: run.triggered_by, actor_name: COPILOT_AGENT_NAME, kind: "status_change",
+      agent_action_id: pendingActionId, title: "承認の続きが終わりました", body: summary.slice(0, 300),
+    }).then(() => {}, () => {});
+  };
+
+  if (!a.anthropicKey) {
+    // Any decision above stands; only the turn cannot run. The run
+    // pauses rather than fails — failing would end the session's run
+    // and strand the transcript it carries.
+    const note = decided
+      ? "承認の結果は記録しましたが、続きを実行できませんでした（ANTHROPIC_API_KEY が設定されていません）。"
+      : "ANTHROPIC_API_KEY が設定されていないため、応答できませんでした。";
+    await updateCopilotSessionMessages(admin, sessionId, (messages) => [...messages,
+      resumedAssistantMessage({ text: note, toolEvents })]);
+    await pause("続きを実行できませんでした");
+    await notifyDone("承認の結果は記録しましたが、続きを実行できませんでした");
+    return;
+  }
+  const modelClient = new Anthropic({ apiKey: a.anthropicKey });
+
+  // ── Budget: the session's spend counts toward its Space's month, or
+  // its person's own when the session has no Space (budget.ts). ─────────
+  const { budget, spentBefore } = await loadRunBudget(admin, run, user.id);
+  let usage = { input: run.input_tokens, output: run.output_tokens, cost: Number(run.cost_usd || 0) };
+  const recordUsage = async (u: ModelUsage) => {
+    usage = {
+      input: usage.input + (u.input_tokens ?? 0) + (u.cache_creation_input_tokens ?? 0) + (u.cache_read_input_tokens ?? 0),
+      output: usage.output + (u.output_tokens ?? 0),
+      cost: Math.round((usage.cost + costOf(DEFAULT_AGENT_MODEL, u)) * 1_000_000) / 1_000_000,
+    };
+    await admin.from("agent_runs").update({ input_tokens: usage.input, output_tokens: usage.output, cost_usd: usage.cost }).eq("id", run.id);
+    // The usage lands on the mechanical log as it lands on the
+    // run (P-22): the delta this response carried, priced the
+    // same way the run's own total just was.
+    void recordRunEvent(admin, { runId: run.id, spaceId: run.activity_space_id, kind: "usage", payload: { usage_delta: { input: (u.input_tokens ?? 0) + (u.cache_creation_input_tokens ?? 0) + (u.cache_read_input_tokens ?? 0), output: u.output_tokens ?? 0, cost_usd: costOf(DEFAULT_AGENT_MODEL, u) } } });
+  };
+
+  // The month over the whole conversation, the per-run cap over this message.
+  const budgetStop = () => chatBudgetStop({ budget, spentBefore, runCost: usage.cost, startCost, messageCap: MAX_RUN_COST_USD });
+
+  // What this turn has said so far: the newest assistant words since the
+  // person's latest message, skipping a reply the shape check sent back
+  // (the assistant message right before a correction).
+  const lastWords = (): string => {
+    for (let i = state.messages.length - 1; i >= 0; i--) {
+      const m = state.messages[i];
+      if (spokenText(m) !== null) {
+        if (!spokenText(m)!.startsWith(REVISION_MARK)) return "";
+        i--;
+        continue;
+      }
+      if (m.role !== "assistant" || !Array.isArray(m.content)) continue;
+      const text = (m.content as { type: string; text?: string }[])
+        .filter((b) => b.type === "text" && b.text?.trim()).map((b) => b.text!.trim()).join("\n\n");
+      if (text) return text;
+    }
+    return "";
+  };
+
+  // Writes full delegation lifted in this turn, collected as they run
+  // and announced once when the turn's batch lands: a write that would
+  // have asked, but didn't, leaves a step saying so (the free mode's
+  // lifts leave policy approvals instead — a different record for a
+  // different lift, in loopExecute below).
+  const liftedDisplays: ApprovalDisplay[] = [];
+  const flushLifted = async () => {
+    if (!liftedDisplays.length) return;
+    const batch = liftedDisplays.splice(0, liftedDisplays.length);
+    const names = [...new Set(batch.map((d) => d.integration))];
+    await bound("approval", `確認なしで実行（全委任）: ${approvalSummary(batch)}`,
+      `${names.map((n) => `連携「${n}」`).join("、")}は全委任のため、承認を求めずに実行しました。`);
+  };
+
+  // The loop's executor: a call the free mode let through — or one an
+  // earned track-record grant let through (B7) — records its policy
+  // approval as it runs (policyApproval.ts), settled when it lands;
+  // the record's decision_source names which lift it was. The decision
+  // path above runs its approved calls through the plain executor, a
+  // person's approval already being their record.
+  const loopExecute = async (call: ToolCall) => {
+    const v = turn.verdictOf(call);
+    let policyActionId: string | null = null;
+    if (v && v.base === "ask" && (turnMode === "free" || v.lift === "track-record")) {
+      const display = approvalDisplayForCall(turn.toolset?.tools ?? new Map(), call);
+      const summary = approvalSummary([display]);
+      const byTrackRecord = v.lift === "track-record";
+      policyActionId = await recordPolicyApproval(admin, {
+        runId: run.id, elementId: null, call, display, mode: turnMode,
+        integrationId: turn.toolset?.tools.get(call.name)?.integration.id ?? null,
+        ...(byTrackRecord ? { source: "track-record" as const } : {}),
+      });
+      if (byTrackRecord) {
+        const clean = turn.grantOf(call)?.clean ?? 0;
+        await bound("approval", `実績により自動実行: ${summary}`,
+          `この操作は、これまで問題なく完了した実績（${clean} 回）により、承認を求めずに実行しました。記録はポリシー承認（実績）として残ります。`);
+      } else {
+        await bound("approval", `ポリシー承認で実行: ${summary}`, "Space の承認モード（自由行動）により、承認を求めずに実行しました。");
+        if (display.critical && run.triggered_by) {
+          await admin.from("notifications").insert({
+            recipient_id: run.triggered_by, actor_name: COPILOT_AGENT_NAME, kind: "status_change",
+            agent_action_id: policyActionId, title: "重要な操作をポリシー承認で実行しました", body: summary,
+          }).then(() => {}, () => {});
+        }
+      }
+    }
+    if (!policyActionId && v?.final === "allow" && turn.liftOf(call) === "delegation") {
+      liftedDisplays.push(approvalDisplayForCall(turn.toolset?.tools ?? new Map(), call));
+    }
+    const r = await execute(call);
+    if (policyActionId) await settlePolicyApproval(admin, policyActionId, !r.is_error, r.verify);
+    return r;
+  };
+
+  // The reply step the latest model call left, so a reply the shape
+  // check sends back leaves no trace on the live display.
+  let lastReplyIdx: number | null = null;
+  const outcome = await runLoop(state, {
+    events: makeRunEventSink(admin, run, (name) => catalogTool(name)?.input_schema),
+    // One model call, streamed: the answer grows in a draft step (S2) —
+    // throttled writes the panel's live display reads — and folds into
+    // the call's reply step when the call lands, so the trace keeps the
+    // words, never the draft's fragments. A call that said nothing, or
+    // was refused, leaves no step behind.
+    callModel: async (messages) => {
+      // The sandbox the conversation computed in so far is passed back, so
+      // its files and state carry over; one that has expired is refused by
+      // the API, and the call is made again in a new one.
+      const open = () => modelClient.messages.stream({
+        model: DEFAULT_AGENT_MODEL,
+        max_tokens: 16000,
+        system: turn.system,
+        // deno-lint-ignore no-explicit-any
+        tools: turn.toolParams as any,
+        // deno-lint-ignore no-explicit-any
+        messages: messages as any,
+        ...(containerId ? { container: containerId } : {}),
+      }, { signal: AbortSignal.timeout(Math.max(deadline - Date.now(), 1)) });
+      let stream = open();
+      let iter = stream[Symbol.asyncIterator]();
+      let first: IteratorResult<unknown>;
+      try {
+        first = await iter.next();
+      } catch (e) {
+        if (!containerId || !/container/i.test(errorMessage(e))) throw e;
+        containerId = undefined;
+        stream = open();
+        iter = stream[Symbol.asyncIterator]();
+        first = await iter.next();
+      }
+      const events = async function* () {
+        if (first.done) return;
+        yield first.value;
+        while (true) {
+          const n = await iter.next();
+          if (n.done) return;
+          yield n.value;
+        }
+      };
+      // A server-side step lands once: live when its block closes, and —
+      // when the stream had already been read past it (its snapshot gone
+      // by the time the loop caught up) — from the final message.
+      const recorded = new Set<string>();
+      // deno-lint-ignore no-explicit-any
+      const recordServerStep = async (block: any) => {
+        const id = typeof block?.id === "string" ? block.id : null;
+        if (id && recorded.has(id)) return;
+        if (id) recorded.add(id);
+        for (const line of webSteps([block])) {
+          await addStep(admin, run.id, "action", line, JSON.stringify({ input: block.input ?? {} }).slice(0, 2000));
+          toolEvents.push({ name: line, result: { ok: true } });
+        }
+      };
+      let draftIdx: number | null = null;
+      lastReplyIdx = null;
+      let shown = "";
+      let flushedAt = 0;
+      let flushedLength = 0;
+      for await (const ev of events()) {
+        // deno-lint-ignore no-explicit-any
+        const e = ev as any;
+        // Anthropic's server-side steps (web search, page fetch, their
+        // filtering code, tool search) run inside this call: each lands as
+        // a step the moment its block closes — under the display line the
+        // panel's tool cards read back (copilotToolCards.ts) — and as a
+        // tool event of the kept message, so the trace says what was
+        // looked up while the answer is still being written.
+        if (e.type === "content_block_stop") {
+          // deno-lint-ignore no-explicit-any
+          const block = (stream.currentMessage?.content as any[] | undefined)?.[e.index];
+          if (block?.type === "server_tool_use") await recordServerStep(block);
+          continue;
+        }
+        if (e.type !== "content_block_delta" || e.delta?.type !== "text_delta" || !e.delta.text) continue;
+        shown += e.delta.text as string;
+        const now = Date.now();
+        if (!draftDue(flushedAt, flushedLength, now, shown.length)) continue;
+        if (draftIdx === null) draftIdx = await addStep(admin, run.id, "draft", "応答を書いています", shown);
+        else await updateStep(admin, run.id, draftIdx, "応答を書いています", shown);
+        flushedAt = now;
+        flushedLength = shown.length;
+      }
+      const final = await stream.finalMessage();
+      // deno-lint-ignore no-explicit-any
+      for (const block of (final.content ?? []) as any[]) if (block?.type === "server_tool_use") await recordServerStep(block);
+      // deno-lint-ignore no-explicit-any
+      const usedContainer = (final as any).container?.id;
+      if (typeof usedContainer === "string") containerId = usedContainer;
+      const blocks = (final.content ?? []) as unknown as { type: string; text?: string }[];
+      const words = blocks.filter((b) => b.type === "text" && b.text?.trim()).map((b) => b.text!.trim()).join("\n\n");
+      if (draftIdx !== null) {
+        if (words && final.stop_reason !== "refusal") {
+          await updateStep(admin, run.id, draftIdx, words.split("\n")[0].slice(0, 200), words, "reply");
+          lastReplyIdx = draftIdx;
+        } else await deleteStep(admin, run.id, draftIdx);
+      } else if (words && final.stop_reason !== "refusal") {
+        lastReplyIdx = await addStep(admin, run.id, "reply", words.split("\n")[0].slice(0, 200), words);
+      }
+      // deno-lint-ignore no-explicit-any
+      return { content: final.content as any, stop_reason: final.stop_reason, usage: final.usage };
+    },
+    kindOf: turn.kindOf,
+    needsApproval: turn.needsApproval,
+    execute: loopExecute,
+    onUsage: recordUsage,
+    afterTurn: async () => { await flushLifted(); await saveTranscript(); },
+    // The panel calls Anthropic, which takes pictures.
+    acceptsImages: true,
+    // The reply contract's mechanical check (clayVoice.ts): a reply that
+    // lays out options with no recommendation goes back once, and its
+    // step is withdrawn so the person sees only the answer that stands.
+    replyCheck: async (text) => {
+      if (revisedSinceLastMessage(state.messages)) return null;
+      const gaps = replyShapeGaps(text);
+      if (gaps.length === 0) return null;
+      if (lastReplyIdx !== null) await deleteStep(admin, run.id, lastReplyIdx);
+      lastReplyIdx = null;
+      await bound("status", "返答の形を直しています", gaps.join("\n"));
+      return replyRevisionMessage(gaps);
+    },
+    budgetExceeded: () => budgetStop() !== null,
+    cancelled: async () => {
+      const { data } = await admin.from("agent_runs").select("status").eq("id", run.id).maybeSingle();
+      return data?.status === "cancelled";
+    },
+  }, { maxTurnsThisCall: MAX_TURNS_PER_SLICE, maxTotalTurns: state.turns + CHAT_TURNS_PER_MESSAGE, deadline });
+
+  // The turn's tool steps all land before the run rests.
+  await stepChain;
+  switch (outcome.kind) {
+    case "finished": {
+      await flushLifted();
+      await saveTranscript();
+      const text = outcome.finish.message || outcome.finish.summary;
+      await updateCopilotSessionMessages(admin, sessionId, (messages) => [...messages,
+        resumedAssistantMessage({ text, toolEvents, connections: connectProposals, credentials: credentialAsks })]);
+      // The answer's words are already a step: the streaming call folded
+      // its draft into the reply.
+      await rest("awaiting_input", outcome.finish.summary);
+      await notifyDone(outcome.finish.summary);
+      // Memory: a landed chat turn that did real tool work is distilled,
+      // with the session's own boundary as its scope (the view context
+      // only links the memories to what they were about).
+      if (landingWorthDistilling(toolCallsThisTurn)) {
+        await captureMemories({
+          admin, userId: user.id,
+          scope: captureScopeOf(run.activity_space_id), spaceId: run.activity_space_id,
+          material: {
+            finishSummary: outcome.finish.summary, finishMessage: text,
+            stepTitles: await loadStepTitles(admin, run.id),
+            verdictGaps: [], integrationNames: [],
+            subjectTitle: null, subjectDescription: null, personSaid: said || null,
+          },
+          call: { client: modelClient, model: DEFAULT_AGENT_MODEL, recordUsage },
+          budgetOk: budgetStop() === null,
+          sourceRunId: run.id, sourceSessionId: sessionId,
+          links: { elementId: context.elementId ?? null, strategyId: context.strategyId ?? null },
+          noteKept: async (titles) => { await bound("memory", `記憶に残しました: ${titles.join("、")}`); },
+        });
+      }
+      return;
+    }
+    case "approval": {
+      // The turn stops for approval: the same persistence as any run's
+      // stop, and a fresh card in the kept conversation.
+      await flushLifted();
+      const p = outcome.pending;
+      const persisted = await persistCopilotApproval({
+        admin, run, pending: p, messages: state.messages, turns: state.turns, nudges: state.nudges,
+        displays: displaysFor(p.calls),
+        integrationId: turn.toolset?.tools.get(p.calls[0].name)?.integration.id ?? null,
+        keep: carried(),
+      });
+      await updateCopilotSessionMessages(admin, sessionId, (messages) => [...messages,
+        resumedAssistantMessage({
+          text: lastWords(), toolEvents, connections: connectProposals, credentials: credentialAsks,
+          approval: { calls: p.calls, inputHash: persisted.inputHash, status: "pending", runId: run.id, actionId: persisted.actionId },
+        })]);
+      await bound("approval", "承認待ち", persisted.summary);
+      return;
+    }
+    case "yield":
+      await saveTranscript();
+      await scheduleContinuation();
+      return;
+    case "cancelled": {
+      // A person's stop: the turn is kept, marked stopped — its words
+      // and steps as they stood when the stop landed — so the record
+      // (and the context the next turn seeds from) says the turn
+      // happened and was stopped, instead of the person's message
+      // standing with no answer at all. Everything the turn already
+      // created stands; the kept events are its record.
+      await flushLifted();
+      await saveTranscript();
+      await updateCopilotSessionMessages(admin, sessionId, (messages) => [...messages,
+        stoppedAssistantMessage({ text: lastWords(), toolEvents, connections: connectProposals, credentials: credentialAsks })]);
+      await bound("status", "停止しました");
+      return;
+    }
+    default: {
+      // limit / budget / refusal: the turn stops here; the kept
+      // conversation says so, and the run rests for the next message —
+      // 'paused' on a budget stop, as a conversation rests.
+      await flushLifted();
+      await saveTranscript();
+      const note = outcome.kind === "budget"
+        ? chatBudgetNote(budgetStop() ?? "month", {
+          budget, spentBefore, messageCap: MAX_RUN_COST_USD, inSpace: !!run.activity_space_id,
+          runCreatedAt: run.created_at, monthStart: budgetMonthStart(),
+        })
+        : outcome.kind === "refusal" ? "モデルがこの依頼を断ったため、続きは止まりました。"
+        : "作業の上限に達したため、続きは止まりました。チャットで話しかけると続けられます。";
+      await updateCopilotSessionMessages(admin, sessionId, (messages) => [...messages,
+        resumedAssistantMessage({ text: note, toolEvents, connections: connectProposals, credentials: credentialAsks })]);
+      if (outcome.kind === "budget") {
+        await bound("error", "予算の上限に達しました", note);
+        await pause(note);
+      } else {
+        await rest("awaiting_input", note);
+      }
+      await notifyDone(note);
+      return;
+    }
+  }
+}
+
+/** Pure. What a conversation's tool call was about, for its step:
+ *  the mechanical argument summary (P-22 / HG-7) — the same shape the
+ *  log records, never the raw values, so a secret pasted into a call
+ *  cannot stand on a step here either. */
+export function conversationStepDetail(input: Record<string, unknown>): string | null {
+  return renderArgsSummary(input);
+}
+
+/** What a conversation starts from: the Portfolio as recorded, and the Space's connections. */
+export async function loadConversationContext(userDb: SupabaseClient, run: Run, strategyId: string, userId: string): Promise<ConversationContext> {
+  const r = await runStrategyTool(userDb, "getInitiative", { id: strategyId });
+  if (!r.ok) throw new Error(`Portfolio を読めませんでした: ${r.error}`);
+  const d = r.data as { id: string; name: string; description: string | null; intents: { id: string; kind: string | null; title: string; status: string | null }[]; objects: { id: string; name: string }[]; childInitiativeIds: string[] };
+  const [{ data: row }, { data: children }, { data: elements }, { data: integrations }, { data: allIntegrations }] = await Promise.all([
+    userDb.from("strategies").select("created_by, definition_id").eq("id", strategyId).maybeSingle(),
+    d.childInitiativeIds.length ? userDb.from("strategies").select("name").in("id", d.childInitiativeIds) : Promise.resolve({ data: [] }),
+    d.objects.length ? userDb.from("elements").select("title, status").in("object_id", d.objects.map((o) => o.id)).is("parent_id", null).limit(300) : Promise.resolve({ data: [] }),
+    run.activity_space_id
+      ? userDb.from("integrations").select("name, kind, delegation").eq("activity_space_id", run.activity_space_id).eq("enabled", true).in("kind", ["mcp", "http"])
+      : Promise.resolve({ data: [] }),
+    // Every row, enabled or not: what the definition names but the Space
+    // has not connected is computed against these (a switched-off row is
+    // not a connection; neither is one whose latest test failed — its
+    // sign-in is gone, so the conversation names it as a need too).
+    run.activity_space_id
+      ? userDb.from("integrations").select("name, preset, enabled, last_test").eq("activity_space_id", run.activity_space_id).in("kind", ["mcp", "http"])
+      : Promise.resolve({ data: [] }),
+  ]);
+  // The harness the Portfolio is worked by: its own, else the Space's
+  // default. A disabled one is inert — the chain falls through to the next
+  // slot, and to no harness (Clayware's built-in conversation) at the end.
+  const strategyDefId = (row as { definition_id?: string | null } | null)?.definition_id ?? null;
+  let defaultDefId: string | null = null;
+  if (run.activity_space_id) {
+    const { data: space } = await userDb.from("activity_spaces").select("default_definition_id").eq("id", run.activity_space_id).maybeSingle();
+    defaultDefId = (space as { default_definition_id?: string | null } | null)?.default_definition_id ?? null;
+  }
+  const chainIds = [...new Set([strategyDefId, defaultDefId].filter((x): x is string => !!x))];
+  let definitionId: string | null = null;
+  if (chainIds.length) {
+    const { data: rows } = await userDb.from("definitions").select("id, name, enabled").in("id", chainIds);
+    const byId = new Map(((rows ?? []) as DefinitionCandidate[]).map((r) => [r.id, r]));
+    definitionId = resolveDefinition(chainIds.map((cid) => byId.get(cid) ?? null)).id;
+  }
+  const { data: def } = definitionId ? await userDb.from("definitions").select("name, body").eq("id", definitionId).maybeSingle() : { data: null };
+  const defRow = (def as { name: string; body: string } | null) ?? null;
+  const missingConnectors = defRow
+    ? missingConnectorNames(parseDefinition(defRow.body).connectors, (allIntegrations ?? []) as { name: string; preset: string | null; enabled: boolean }[])
+    : [];
+  // The drafts already in flight for those names (G4): the conversation
+  // says where a connection stands instead of proposing it cold. Members
+  // read every draft of their Space, so the caller's client sees them.
+  let connectorDrafts: { name: string; status: string }[] = [];
+  if (missingConnectors.length && run.activity_space_id) {
+    const { data: draftRows } = await userDb.from("integration_drafts")
+      .select("id, name_key, status")
+      .eq("activity_space_id", run.activity_space_id)
+      .in("status", [...DRAFT_OPEN_STATUSES]);
+    connectorDrafts = openDraftsForNames(missingConnectors, (draftRows ?? []) as { id: string; name_key: string; status: string }[]);
+  }
+  // B6: the activated constraints land here too — the Portfolio's own
+  // as a section, and the conversation definition's as a block under
+  // its body — through the same driver-context channel Memory uses,
+  // never the cached system prompt.
+  const strategyConstraints = await loadActiveConstraints(userDb, "strategy", strategyId);
+  const defConstraints = definitionId ? await loadActiveConstraints(userDb, "definition", definitionId) : [];
+  return {
+    strategy: {
+      id: d.id, name: d.name, description: d.description, intents: d.intents, objects: d.objects,
+      children: (children ?? []) as { name: string }[],
+      elements: (elements ?? []) as { title: string; status: string | null }[],
+    },
+    canEdit: (row as { created_by?: string } | null)?.created_by === userId,
+    definition: defRow,
+    integrations: (integrations ?? []) as { name: string; kind: string; delegation: string }[],
+    missingConnectors,
+    connectorDrafts,
+    constraints: strategyConstraints.length ? strategyConstraintSection(strategyConstraints) : undefined,
+    definitionConstraints: defConstraints.length ? definitionConstraintBlock(defConstraints) : undefined,
+    today: new Date().toISOString().slice(0, 10),
+  };
+}
