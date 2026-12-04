@@ -715,7 +715,7 @@ function StrategyDetailView({
         <DetailPage rail={<WidgetZone zone="rail" />} head={<>
           <EmbedHostContext.Provider value={embeds}>
             <PageHead key={strategy.id}
-              icon={<ItemIconButton value={look} onChange={changeLook} canEdit={canEdit} defaultIcon={<NavStrategyIcon size={18} />} />}
+              icon={<ItemIconButton value={look} onChange={changeLook} canEdit={canEdit} defaultIcon={<NavStrategyIcon size={22} />} />}
               title={strategy.name} description={savingDescription ?? strategy.description ?? ''} canEdit={canEdit}
               titleLabel={t('Portfolio name')} titlePlaceholder={t('Portfolio name')}
               descriptionLabel={t('Description')} descriptionPlaceholder={t('Describe this Portfolio…')}

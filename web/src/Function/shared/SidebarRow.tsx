@@ -12,7 +12,8 @@ import type { ComponentProps, ReactNode, Ref } from 'react';
 // brighten their glyph. Keyboard focus on anything in the row grounds the row
 // the same way hover does — globals.css draws no focus ring.
 //
-// Anatomy, left to right: 16px icon slot · label (truncates) · meta (a count,
+// Anatomy, left to right: 16px icon slot (the glyph is scaled up inside
+// it; the slot and row geometry do not move) · label (truncates) · meta (a count,
 // a sum — small and muted) · actions. Every sidebar shares the geometry, so
 // names start on one edge whichever list they are in.
 // =============================================================
@@ -65,7 +66,7 @@ export function SidebarRow({
   const body = (
     <>
       {icon && (
-        <span className={`flex w-4 shrink-0 items-center justify-center transition-colors ${active ? 'text-foreground' : 'text-muted-foreground group-hover/srow:text-foreground'}`}>
+        <span className={`flex w-4 shrink-0 scale-125 items-center justify-center transition-colors ${active ? 'text-foreground' : 'text-muted-foreground group-hover/srow:text-foreground'}`}>
           {icon}
         </span>
       )}
