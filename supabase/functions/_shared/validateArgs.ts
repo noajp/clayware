@@ -93,18 +93,82 @@ function checkObject(path: string, schema: Schema, obj: Record<string, unknown>,
   }
 }
 
+/**
+ * How much of a schema a call is held to. "full" is the whole subset
+ * above. "required" checks only the top level's required keys and, when
+ * the schema closes its shape, its undeclared keys — for a schema the
+ * engine did not write (a remote MCP server's), whose declared types can
+ * disagree with what the server itself accepts, while a missing argument
+ * or a misnamed one is wrong whatever the server does. "missing" checks
+ * the top level's required keys alone — for the driver's own tools
+ * (finish, ask_question), whose executors accept extra keys on purpose
+ * and normalize what they read.
+ */
+export type ArgCheck = "full" | "required" | "missing";
+
 /** Pure. The problems with `args` under the tool's declared schema —
  *  empty when the call may run. */
-export function validateArgs(schema: unknown, args: Record<string, unknown>): string[] {
+export function validateArgs(schema: unknown, args: Record<string, unknown>, check: ArgCheck = "full"): string[] {
   if (!schema || typeof schema !== "object") return [];
   const problems: string[] = [];
+  if (check === "missing") {
+    checkObject("", { required: (schema as Schema).required }, args ?? {}, problems);
+    return problems;
+  }
+  if (check === "required") {
+    const s = schema as Schema;
+    // The property names only, with empty schemas: the closed-shape
+    // check needs the names, and nothing below the top level is judged.
+    const names = s.properties ? Object.fromEntries(Object.keys(s.properties).map((k) => [k, {} as Schema])) : undefined;
+    checkObject("", { required: s.required, properties: names, additionalProperties: s.additionalProperties }, args ?? {}, problems);
+    return problems;
+  }
   checkObject("", schema as Schema, args ?? {}, problems);
   return problems;
 }
 
+/** Pure. A tool's call shape in one line — `name(required, optional?)` —
+ *  for an index that lists a tool without loading its definition, so a
+ *  model that calls it from the index alone still names its arguments. */
+export function signatureOf(name: string, schema: unknown, max = 8): string {
+  const s = (schema && typeof schema === "object" ? schema : {}) as Schema;
+  const props = Object.keys(s.properties ?? {});
+  const required = new Set(s.required ?? []);
+  const ordered = [...props.filter((p) => required.has(p)), ...props.filter((p) => !required.has(p))];
+  const shown = ordered.slice(0, max).map((p) => (required.has(p) ? p : `${p}?`));
+  if (ordered.length > max) shown.push("…");
+  return `${name}(${shown.join(", ")})`;
+}
+
+/** The longest definition a refusal carries whole. */
+export const HINT_SCHEMA_CHARS = 3_000;
+
+/** Pure. The definition a refused call is answered with: the signature,
+ *  then the schema itself — whole when it fits, else each top-level
+ *  argument with its type, choices and description. The model that
+ *  guessed an argument name from an index line reads the real ones here
+ *  and calls again; it never has to search for the tool first. */
+export function schemaHint(name: string, schema: unknown): string {
+  if (!schema || typeof schema !== "object") return "";
+  const whole = JSON.stringify(schema);
+  if (whole.length <= HINT_SCHEMA_CHARS) return `定義: ${signatureOf(name, schema, 50)}\ninput_schema: ${whole}`;
+  const s = schema as Schema & { properties?: Record<string, Schema & { description?: string }> };
+  const required = new Set(s.required ?? []);
+  const lines = Object.entries(s.properties ?? {}).map(([key, p]) => {
+    const choices = p.enum ? ` ${p.enum.map((e) => JSON.stringify(e)).join("|")}` : "";
+    const about = p.description ? ` — ${p.description.replace(/\s+/g, " ").slice(0, 120)}` : "";
+    return `- ${key}${required.has(key) ? "（必須）" : ""}: ${p.type ?? "any"}${choices}${about}`;
+  });
+  return `定義: ${signatureOf(name, schema, 50)}\n${lines.join("\n")}`.slice(0, HINT_SCHEMA_CHARS * 2);
+}
+
 /** Pure. The refusal a schema-violating call is answered with: the
  *  fixed prefix the log's classifier files by, then the problems in
- *  words the model can act on. */
-export function schemaViolationMessage(toolName: string, problems: string[]): string {
-  return `${SCHEMA_VIOLATION_PREFIX}（${toolName}）: ${problems.join("; ")}。スキーマに合わせて直してから再試行してください。`;
+ *  words the model can act on, then — when the caller has it — the
+ *  tool's own definition to call it again by. */
+export function schemaViolationMessage(toolName: string, problems: string[], hint?: string): string {
+  const head = `${SCHEMA_VIOLATION_PREFIX}（${toolName}）: ${problems.join("; ")}。`;
+  return hint
+    ? `${head}この定義どおりに直して、もう一度呼んでください（道具の検索は要りません）。\n${hint}`
+    : `${head}スキーマに合わせて直してから再試行してください。`;
 }

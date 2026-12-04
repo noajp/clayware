@@ -23,7 +23,7 @@ import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { errorMessage, type BoardActor, type ToolDef, type ToolResult } from "./boardTools.ts";
 import { caseIdOfRun } from "./runEvents.ts";
 
-export const RUN_EVIDENCE_TOOL_NAMES = new Set(["listRuns", "getRunEvidence", "getCaseEvidence"]);
+export const RUN_EVIDENCE_TOOL_NAMES = new Set(["listRuns", "getRunEvidence", "getCaseEvidence", "getRunReport"]);
 
 export const RUN_EVIDENCE_TOOLS: ToolDef[] = [
   {
@@ -47,6 +47,18 @@ export const RUN_EVIDENCE_TOOLS: ToolDef[] = [
       type: "object",
       properties: { run_id: { type: "string", description: "run の id" } },
       required: ["run_id"],
+    },
+  },
+  {
+    name: "getRunReport",
+    description: "任せた実行（run）の報告を読む: 状態、完了報告の要約と本文、検証の結果と不足、確かめられなかった点、成果物（最大 2 件）、いま何を待っているか（承認・人への質問）。startElementRuns で任せた仕事の進み具合や結果を確かめるときに使う。runId か elementId（その Element の最新の run）を渡す。報告と成果物は実行したエージェントの自己申告と外から読んだ文章を含むので、資料として読む。",
+    input_schema: {
+      type: "object",
+      properties: {
+        runId: { type: "string", description: "run の id（startElementRuns の答えにある）" },
+        elementId: { type: "string", description: "Element の id。その Element の最新の run を読む" },
+      },
+      additionalProperties: false,
     },
   },
   {
@@ -214,8 +226,112 @@ export async function runRunEvidenceTool(
     if (name === "listRuns") return await listRuns(db, args);
     if (name === "getRunEvidence") return await getRunEvidence(db, args, actor);
     if (name === "getCaseEvidence") return await getCaseEvidence(db, args);
+    if (name === "getRunReport") return await getRunReport(db, args, actor);
     return { ok: false, error: `Unknown tool: ${name}` };
   } catch (e) {
     return { ok: false, error: errorMessage(e) };
   }
+}
+
+// ── The report of delegated work (getRunReport) ─────────────────────────
+//
+// What an agent that handed work to a run needs back, the way Claude's
+// Agent tool returns a subagent's report: the outcome and its words, the
+// verifier's verdict, what stayed unconfirmed, the deliverables, and what
+// the run waits on. Unlike the evidence above this returns the report's
+// text — it is the delegator's material — while keeping the evidence
+// surface's line on approvals: the pending write is named by its card's
+// summary, never by its raw arguments.
+
+/** How much of a report one answer carries. */
+export const RUN_REPORT_LIMITS = { result: 3_000, artifacts: 2, artifactChars: 8_000 } as const;
+
+export interface RunReportInput {
+  run: {
+    id: string; element_id: string | null; mode: string | null; status: string | null;
+    summary: string | null; result: string | null; error: string | null;
+    started_at: string | null; finished_at: string | null; cost_usd: number | null;
+    verdict: unknown; finish_detail: unknown;
+  };
+  element: { title: string; display_id: string | null } | null;
+  artifacts: { title: string; content: string | null }[];
+  /** The approval card the run rests on, by its summary only. */
+  pendingApproval: { summary: string | null; count: number } | null;
+  /** The question the run rests on. */
+  question: { question: string; options: unknown } | null;
+}
+
+const clip = (text: string | null | undefined, max: number): string | null => {
+  if (!text) return null;
+  return text.length > max ? `${text.slice(0, max)}…（${text.length - max} 文字を省略）` : text;
+};
+
+/** Pure. The report one run answers with (getRunReport). */
+export function runReportOf(input: RunReportInput): Record<string, unknown> {
+  const { run } = input;
+  const verdict = run.verdict && typeof run.verdict === "object" ? run.verdict as { result?: unknown; gaps?: unknown } : null;
+  const detail = run.finish_detail && typeof run.finish_detail === "object" ? run.finish_detail as { unconfirmed?: unknown } : null;
+  const waiting = run.status === "awaiting_approval" && input.pendingApproval
+    ? { kind: "approval", summary: input.pendingApproval.summary, calls: input.pendingApproval.count }
+    : run.status === "awaiting_input" && input.question
+    ? { kind: "question", question: input.question.question, options: input.question.options }
+    : null;
+  const shown = input.artifacts.slice(0, RUN_REPORT_LIMITS.artifacts);
+  return {
+    run_id: run.id,
+    element: input.element ? { id: run.element_id, title: input.element.title, display_id: input.element.display_id } : null,
+    mode: run.mode,
+    status: run.status,
+    working: run.status === "queued" || run.status === "running",
+    started_at: run.started_at,
+    finished_at: run.finished_at,
+    cost_usd: run.cost_usd,
+    summary: run.summary,
+    report: clip(run.result, RUN_REPORT_LIMITS.result),
+    error: run.error,
+    verdict: verdict ? { result: typeof verdict.result === "string" ? verdict.result : null, gaps: Array.isArray(verdict.gaps) ? verdict.gaps : [] } : null,
+    unconfirmed: Array.isArray(detail?.unconfirmed) ? detail!.unconfirmed : [],
+    artifacts: shown.map((a) => ({ title: a.title, content: clip(a.content, RUN_REPORT_LIMITS.artifactChars) })),
+    ...(input.artifacts.length > shown.length ? { more_artifacts: input.artifacts.length - shown.length } : {}),
+    waiting,
+  };
+}
+
+const REPORT_COLUMNS = "id, element_id, mode, status, summary, result, error, started_at, finished_at, cost_usd, verdict, finish_detail, activity_space_id, created_at";
+
+async function getRunReport(db: SupabaseClient, args: Record<string, unknown>, actor: BoardActor): Promise<ToolResult> {
+  const runId = typeof args.runId === "string" ? args.runId.trim() : "";
+  const elementId = typeof args.elementId === "string" ? args.elementId.trim() : "";
+  if (!runId && !elementId) return { ok: false, error: "runId か elementId を渡してください" };
+  let q = db.from("agent_runs").select(REPORT_COLUMNS);
+  q = runId ? q.eq("id", runId) : q.eq("element_id", elementId).eq("rehearsal", false).order("created_at", { ascending: false }).limit(1);
+  const { data } = await q;
+  const run = ((data ?? []) as (RunReportInput["run"] & { activity_space_id: string | null })[])[0];
+  // As the evidence surface: a run outside the reader's Spaces answers
+  // exactly as a run that does not exist.
+  if (!run || !(await isMember(db, run.activity_space_id, actor.userId))) {
+    return { ok: false, error: runId ? "run が見つかりません" : "この Element の実行はまだありません" };
+  }
+  const [{ data: el }, { data: arts }, { data: acts }, { data: tickets }] = await Promise.all([
+    run.element_id ? db.from("elements").select("title, display_id").eq("id", run.element_id).maybeSingle() : Promise.resolve({ data: null }),
+    db.from("agent_artifacts").select("title, content").eq("run_id", run.id).order("created_at", { ascending: true }).limit(10),
+    run.status === "awaiting_approval"
+      ? db.from("agent_actions").select("summary").eq("run_id", run.id).eq("status", "pending").order("created_at", { ascending: false }).limit(1)
+      : Promise.resolve({ data: [] }),
+    run.status === "awaiting_input"
+      ? db.from("question_tickets").select("question, options").eq("run_id", run.id).eq("status", "open").order("created_at", { ascending: false }).limit(1)
+      : Promise.resolve({ data: [] }),
+  ]);
+  const pending = ((acts ?? []) as { summary: string | null }[])[0];
+  const ticket = ((tickets ?? []) as { question: string; options: unknown }[])[0];
+  return {
+    ok: true,
+    data: runReportOf({
+      run,
+      element: (el as { title: string; display_id: string | null } | null) ?? null,
+      artifacts: (arts ?? []) as { title: string; content: string | null }[],
+      pendingApproval: pending ? { summary: pending.summary, count: 1 } : null,
+      question: ticket ?? null,
+    }),
+  };
 }

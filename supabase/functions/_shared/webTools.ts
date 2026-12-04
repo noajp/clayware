@@ -44,6 +44,20 @@ export function webSteps(content: { type: string; name?: string; input?: unknown
  *  Files a command leaves in $OUTPUT_DIR come back as file ids. */
 export const CODE_EXECUTION_TOOL = { type: "code_execution_20260521", name: "code_execution" };
 
+/** Pure. The code execution container a streamed response names, from
+ *  one stream event: message_start carries it on the message, and
+ *  message_delta on its delta. Null for every other event. The final
+ *  message the SDK accumulates is not relied on for it — a conversation
+ *  whose container id was never kept starts a new sandbox every turn
+ *  and loses the files it made. */
+export function streamContainerId(event: unknown): string | null {
+  const e = (event && typeof event === "object" ? event : {}) as { type?: unknown; message?: { container?: { id?: unknown } | null }; delta?: { container?: { id?: unknown } | null } };
+  const id = e.type === "message_start" ? e.message?.container?.id
+    : e.type === "message_delta" ? e.delta?.container?.id
+    : null;
+  return typeof id === "string" && id ? id : null;
+}
+
 /** Pure. The file ids this conversation's code execution produced, oldest
  *  first: the ids its results carry (the only files Clay may keep — the
  *  key is shared across Spaces, the files are not). */

@@ -96,6 +96,15 @@ export interface LoopEventSink {
 
 export interface LoopDeps {
   callModel(messages: Msg[]): Promise<ModelTurn>;
+  /**
+   * The refusal for a call whose arguments break its tool's own
+   * definition — the text the model receives, definition included —
+   * or null when the call may go on (toolArgsGate in toolLoading.ts
+   * builds it from the definitions the request sent). Asked once per
+   * call, before the breaker, the approval gate or the executor see
+   * it. Absent: every call goes on as before.
+   */
+  argumentsProblem?(call: ToolCall): string | null;
   /** The mechanical log's sink; absent = this loop's calls go unrecorded. */
   events?: LoopEventSink;
   kindOf(name: string): ToolKind;
@@ -203,12 +212,41 @@ export interface LoopLimits {
   maxTotalTurns: number;
   /** ms since epoch; yield once past it so the platform never cuts us off. */
   deadline: number;
+  /** The least time a model call needs: with less left before the
+   *  deadline, a slice that has already taken a turn yields instead of
+   *  starting a call the deadline would cut off (whose output would be
+   *  paid for and thrown away). Absent: calls start until the deadline. */
+  minCallMs?: number;
 }
 
 export interface LoopState {
   messages: Msg[]; turns: number; nudges: number;
   /** Times the verifier has sent a finish back. */
   revisions?: number;
+  /** Model calls in a row that the slice's own deadline cut off
+   *  (isSliceAbort). Drivers keep it with the transcript: a generation
+   *  too long for any slice must stop, not hand itself on forever. */
+  sliceAborts?: number;
+}
+
+/** How many model calls in a row the slice deadline may cut off before
+ *  the cut is an error the driver settles, rather than a hand-off. */
+export const MAX_SLICE_ABORTS = 2;
+
+/**
+ * Pure. Whether a model call failed because this invocation's own slice
+ * deadline aborted it — the call's signal is the slice's
+ * (AbortSignal.timeout up to the deadline) — rather than because the
+ * API or the network failed. Judged by the clock as well as the error,
+ * so a real failure that happens to mention an abort early in the slice
+ * is never mistaken for a hand-off.
+ */
+export function isSliceAbort(e: unknown, deadline: number, now: number): boolean {
+  if (now < deadline - 2_000) return false;
+  const err = e as { name?: unknown; message?: unknown; constructor?: { name?: unknown } } | null;
+  const name = String(err?.name ?? err?.constructor?.name ?? "");
+  const message = String(err?.message ?? e ?? "");
+  return /AbortError|TimeoutError|APIUserAbortError/.test(name) || /abort|timed? ?out/i.test(message);
 }
 
 export interface PendingApproval {
@@ -281,8 +319,25 @@ export async function runLoop(state: LoopState, deps: LoopDeps, limits: LoopLimi
     if (deps.budgetExceeded()) return { kind: "budget" };
     if (state.turns >= limits.maxTotalTurns) return { kind: "limit" };
     if (turnsThisCall >= limits.maxTurnsThisCall || Date.now() >= limits.deadline) return { kind: "yield" };
+    // The first turn of a slice always runs, so a slice can never hand
+    // on without progress; later turns need room for a whole call.
+    if (turnsThisCall > 0 && limits.minCallMs && Date.now() >= limits.deadline - limits.minCallMs) return { kind: "yield" };
 
-    const turn = await deps.callModel(state.messages);
+    let turn: ModelTurn;
+    try {
+      turn = await deps.callModel(state.messages);
+    } catch (e) {
+      // A call the slice deadline cut off is a hand-off, not a failure:
+      // nothing of it was appended, so the transcript is as it was and
+      // the continuation makes the same call afresh. Twice in a row
+      // means no slice can hold it, and the error goes to the driver.
+      if (isSliceAbort(e, limits.deadline, Date.now()) && (state.sliceAborts ?? 0) < MAX_SLICE_ABORTS) {
+        state.sliceAborts = (state.sliceAborts ?? 0) + 1;
+        return { kind: "yield" };
+      }
+      throw e;
+    }
+    state.sliceAborts = 0;
     state.turns++;
     turnsThisCall++;
     await deps.onUsage(turn.usage);
@@ -347,7 +402,26 @@ export async function runLoop(state: LoopState, deps: LoopDeps, limits: LoopLimi
       continue;
     }
 
-    const writeCalls = calls.filter((c) => deps.kindOf(c.name) === "write");
+    // The arguments are checked against each tool's own definition
+    // before anything else is decided about the call — every tool, the
+    // catalog's, a connection's, the driver's own (finish, ask_question)
+    // — so a call that misnames or omits an argument neither runs nor
+    // waits for a person or trips a breaker; its answer carries the
+    // definition, and the model calls again within the same turn budget.
+    // The index lists deferred tools by name, and a model that calls one
+    // from the index alone has never seen its schema: this is where it
+    // learns it.
+    const refused: ToolResult[] = [];
+    const valid: ToolCall[] = [];
+    for (const c of calls) {
+      const problem = deps.argumentsProblem?.(c) ?? null;
+      if (!problem) { valid.push(c); continue; }
+      await deps.events?.toolCall(c);
+      await deps.events?.toolResult(c, { isError: true, content: problem });
+      refused.push({ type: "tool_result", tool_use_id: c.id, content: problem, is_error: true });
+    }
+
+    const writeCalls = valid.filter((c) => deps.kindOf(c.name) === "write");
     // The breaker is consulted before the approval gate (§6's
     // ordering), and before anything in the turn executes: one trip
     // holds the turn's writes as a unit, including any the gate would
@@ -367,9 +441,9 @@ export async function runLoop(state: LoopState, deps: LoopDeps, limits: LoopLimi
         if (await deps.needsApproval(c)) writes.push(c);
       }
     }
-    const finishCall = calls.find((c) => deps.kindOf(c.name) === "finish");
-    const questionCalls = calls.filter((c) => deps.kindOf(c.name) === "question");
-    const immediate = calls.filter((c) => !writes.includes(c) && c !== finishCall && !questionCalls.includes(c));
+    const finishCall = valid.find((c) => deps.kindOf(c.name) === "finish");
+    const questionCalls = valid.filter((c) => deps.kindOf(c.name) === "question");
+    const immediate = valid.filter((c) => !writes.includes(c) && c !== finishCall && !questionCalls.includes(c));
 
     // The turn's other tools run at the same time; the model asked for them
     // together, so none waits on another's result.
@@ -385,6 +459,7 @@ export async function runLoop(state: LoopState, deps: LoopDeps, limits: LoopLimi
         return { type: "tool_result", tool_use_id: c.id, content, is_error: true };
       }
     }));
+    results.push(...refused);
 
     if (writes.length > 0) {
       // A run rests in exactly one wait at a time: while writes wait

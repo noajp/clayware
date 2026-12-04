@@ -7,6 +7,7 @@
 // and never invalidates the cache. Pure: index.ts and the tests share it.
 
 import type { ToolDef } from "./boardTools.ts";
+import { schemaHint, schemaViolationMessage, validateArgs, type ArgCheck } from "./validateArgs.ts";
 
 /** A tool as a run freezes it: whether it was deferred is part of the prefix. */
 export type RunToolDef = ToolDef & { defer?: boolean };
@@ -22,6 +23,27 @@ export const TOOL_SEARCH = { type: "tool_search_tool_bm25_20251119", name: "tool
 export function withDeferral(always: ToolDef[], deferrable: ToolDef[], limit = DEFER_AFTER): RunToolDef[] {
   const defer = deferrable.length > limit && always.length > 0;
   return [...always, ...deferrable.map((t) => (defer ? { ...t, defer: true } : t))];
+}
+
+/**
+ * Pure. The loop's argument gate (LoopDeps.argumentsProblem) over the
+ * definitions a request sends: a call naming a tool here is held to that
+ * tool's input_schema, and a violation is answered with the definition
+ * itself. `checkOf` names the tools held only to their required and
+ * declared argument names (a remote MCP server's own schema). A call
+ * naming no tool here passes: its executor answers it.
+ */
+export function toolArgsGate(
+  defs: readonly { name: string; input_schema: unknown }[],
+  checkOf: (name: string) => ArgCheck = () => "full",
+): (call: { name: string; input: Record<string, unknown> }) => string | null {
+  const byName = new Map(defs.map((d) => [d.name, d.input_schema]));
+  return (call) => {
+    if (!byName.has(call.name)) return null;
+    const schema = byName.get(call.name);
+    const problems = validateArgs(schema, call.input ?? {}, checkOf(call.name));
+    return problems.length ? schemaViolationMessage(call.name, problems, schemaHint(call.name, schema)) : null;
+  };
 }
 
 /** Pure. True when the run needs the tool search tool. */
