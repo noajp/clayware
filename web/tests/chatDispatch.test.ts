@@ -49,7 +49,8 @@ describe('entryForBody and the claim table', () => {
   });
 
   it('claims each entry from the statuses it has always claimed from', () => {
-    expect(dispatch.claimFor('message')).toEqual({ from: ['queued', 'awaiting_input', 'paused'] });
+    expect(dispatch.claimFor('message')).toEqual({ from: ['queued', 'awaiting_input', 'awaiting_runs', 'paused'] });
+    expect(dispatch.claimFor('children')).toEqual({ from: ['awaiting_runs'] });
     expect(dispatch.claimFor('decision')).toEqual({ from: ['awaiting_approval'] });
     expect(dispatch.claimFor('continue')).toEqual({ from: ['running'], token: true });
     expect(dispatch.claimFor('resume')).toEqual({ from: ['paused'] });

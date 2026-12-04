@@ -63,7 +63,7 @@ export interface FinishPayload {
  *   person's answer arrives as the call's tool result.
  * finish: ends the run after the turn's other tools have run.
  */
-export type ToolKind = "internal" | "board" | "read" | "write" | "finish" | "question";
+export type ToolKind = "internal" | "board" | "read" | "write" | "finish" | "question" | "await";
 
 export const STOP_NOT_RUN_MESSAGE = "停止されたため実行していません。";
 
@@ -100,6 +100,12 @@ export interface ExecResult {
    * single-message discipline as a decision's).
    */
   question?: { ticketId: string };
+  /**
+   * An awaitRuns call waiting on delegated child runs (D4): the loop
+   * rests the run in `awaiting_runs` until the child runs settle or
+   * timeout, then resumes with their reports as the call's tool_result.
+   */
+  awaiting?: { runIds: string[]; timeoutMinutes: number; backlog?: string[] };
 }
 
 /**
@@ -206,6 +212,10 @@ export interface LoopDeps {
    *  may not, so a driver says true only for the former. Absent: false
    *  — pictures are not passed and the result says so. */
   acceptsImages?: boolean;
+  /** Optional slice-carry hook (D7): when true, the call is deferred to
+   *  the next slice via SavedPending{ approved: true } (no approval card)
+   *  so it runs with a fresh 110s slice. */
+  deferToNextSlice?(call: ToolCall): boolean;
 }
 
 export interface Verdict {
@@ -306,6 +316,18 @@ export type LoopOutcome =
        *  one ticket (the ticket layer dedups) and both are answered
        *  by its one answer. */
       tickets: { callId: string; ticketId: string }[];
+    }
+  | {
+      /** Delegated child runs being awaited (D4): chat driver rests in
+       *  `awaiting_runs` and resumes when tick wakes it on settlement/timeout. */
+      kind: "children";
+      pending: PendingApproval;
+      waits: { callId: string; runIds: string[]; timeoutMinutes: number; backlog?: string[] }[];
+    }
+  | {
+      /** Calls carried cleanly to the next slice without an approval card (D7). */
+      kind: "deferred";
+      pending: PendingApproval;
     }
   | { kind: "yield" }
   | { kind: "limit" }
@@ -508,7 +530,11 @@ export async function runLoop(state: LoopState, deps: LoopDeps, limits: LoopLimi
     }
     const finishCall = valid.find((c) => deps.kindOf(c.name) === "finish");
     const questionCalls = valid.filter((c) => deps.kindOf(c.name) === "question");
-    const immediate = valid.filter((c) => !writes.includes(c) && c !== finishCall && !questionCalls.includes(c));
+    const awaitCalls = valid.filter((c) => deps.kindOf(c.name) === "await");
+    const deferredCalls = deps.deferToNextSlice
+      ? valid.filter((c) => !writes.includes(c) && c !== finishCall && !questionCalls.includes(c) && !awaitCalls.includes(c) && deps.deferToNextSlice!(c))
+      : [];
+    const immediate = valid.filter((c) => !writes.includes(c) && c !== finishCall && !questionCalls.includes(c) && !awaitCalls.includes(c) && !deferredCalls.includes(c));
 
     // The turn's other tools run at the same time; the model asked for them
     // together, so none waits on another's result.
@@ -528,11 +554,16 @@ export async function runLoop(state: LoopState, deps: LoopDeps, limits: LoopLimi
 
     if (writes.length > 0) {
       // A run rests in exactly one wait at a time: while writes wait
-      // for a decision, a question is not filed — it is answered as
-      // not yet askable, and the model asks again once the decision
-      // lands and the work it might change is known.
+      // for a decision, a question or awaitRuns is not filed — it is answered as
+      // not yet askable, and the model calls again once the decision lands.
       for (const c of questionCalls) {
         results.push({ type: "tool_result", tool_use_id: c.id, content: "承認待ちの操作があるため、質問はまだ出せません。承認の結果を受け取ってから、あらためて ask_question で質問してください。", is_error: true });
+      }
+      for (const c of awaitCalls) {
+        results.push({ type: "tool_result", tool_use_id: c.id, content: "承認待ちの操作があるため、まだ待機できません。承認の結果を受け取ってから awaitRuns を呼んでください。", is_error: true });
+      }
+      for (const c of deferredCalls) {
+        results.push({ type: "tool_result", tool_use_id: c.id, content: "承認待ちの操作があるため、調査は次のターンで実行してください。", is_error: true });
       }
       // A finish in the same turn as writes waiting for approval is
       // premature: answer it as not yet done, and stop for the person.
@@ -559,6 +590,12 @@ export async function runLoop(state: LoopState, deps: LoopDeps, limits: LoopLimi
       else results.push({ type: "tool_result", tool_use_id: c.id, content: r.content, ...(r.is_error ? { is_error: true } : {}) });
     }
     if (filed.length > 0) {
+      for (const c of awaitCalls) {
+        results.push({ type: "tool_result", tool_use_id: c.id, content: "質問への回答を待っているため、awaitRuns は回答後に呼んでください。", is_error: true });
+      }
+      for (const c of deferredCalls) {
+        results.push({ type: "tool_result", tool_use_id: c.id, content: "質問への回答を待っているため、調査は回答後に実行してください。", is_error: true });
+      }
       // A finish in the same turn as a filed question is premature in
       // the same way: the answer may change what "done" means here.
       if (finishCall) {
@@ -569,6 +606,47 @@ export async function runLoop(state: LoopState, deps: LoopDeps, limits: LoopLimi
         pending: { calls: filed.map((f) => f.call), partial: results },
         tickets: filed.map((f) => ({ callId: f.call.id, ticketId: f.ticketId })),
       };
+    }
+
+    // D7: calls deferred to a fresh 110s slice (e.g. explore when slice time is tight)
+    if (deferredCalls.length > 0) {
+      for (const c of awaitCalls) {
+        results.push({ type: "tool_result", tool_use_id: c.id, content: "調査を次のスライスへ引き継ぐため、awaitRuns はその後で呼んでください。", is_error: true });
+      }
+      if (finishCall) {
+        results.push({ type: "tool_result", tool_use_id: finishCall.id, content: "調査を実行してから完了してください。", is_error: true });
+      }
+      return { kind: "deferred", pending: { calls: deferredCalls, partial: results } };
+    }
+
+    // D4: awaitRuns calls — if all target runs are already settled, execute()
+    // returns the report immediately (no r.awaiting); otherwise the loop rests
+    // in `children` so the chat driver parks in `awaiting_runs`.
+    if (awaitCalls.length > 0) {
+      const awaited: { call: ToolCall; runIds: string[]; timeoutMinutes: number; backlog?: string[] }[] = [];
+      for (const c of awaitCalls) {
+        let r: ExecResult;
+        await deps.events?.toolCall(c);
+        try { r = await deps.execute(c); } catch (e) {
+          r = { content: `Error: ${e instanceof Error ? e.message : String(e)}`, is_error: true };
+        }
+        await deps.events?.toolResult(c, { isError: !!r.is_error, content: r.content });
+        if (r.awaiting && !r.is_error) {
+          awaited.push({ call: c, runIds: r.awaiting.runIds, timeoutMinutes: r.awaiting.timeoutMinutes, ...(r.awaiting.backlog ? { backlog: r.awaiting.backlog } : {}) });
+        } else {
+          results.push({ type: "tool_result", tool_use_id: c.id, content: r.content, ...(r.is_error ? { is_error: true } : {}) });
+        }
+      }
+      if (awaited.length > 0) {
+        if (finishCall) {
+          results.push({ type: "tool_result", tool_use_id: finishCall.id, content: "委任した実行の完了を待っているため、結果を受け取ってから完了してください。", is_error: true });
+        }
+        return {
+          kind: "children",
+          pending: { calls: awaited.map((w) => w.call), partial: results },
+          waits: awaited.map((w) => ({ callId: w.call.id, runIds: w.runIds, timeoutMinutes: w.timeoutMinutes, ...(w.backlog ? { backlog: w.backlog } : {}) })),
+        };
+      }
     }
 
     if (finishCall) {
@@ -651,10 +729,64 @@ export function revisionRequest(verdict: Verdict): string {
  * partial results plus one tool result per question call, carrying the
  * person's answer verbatim.
  */
-export function appendDecisionResults(state: LoopState, pending: PendingApproval, writeResults: ToolResult[]): void {
+export function appendDecisionResults(
+  state: LoopState,
+  pending: PendingApproval,
+  writeResults: ToolResult[],
+  trailingUserText?: string | null,
+): void {
   const last = state.messages[state.messages.length - 1];
   const calls = last && last.role === "assistant" && Array.isArray(last.content) ? toolCalls(last.content) : [];
-  state.messages.push({ role: "user", content: orderResults(calls, [...pending.partial, ...writeResults]) });
+  const ordered: Block[] = orderResults(calls, [...pending.partial, ...writeResults]);
+  if (trailingUserText?.trim()) ordered.push({ type: "text", text: trailingUserText.trim() });
+  state.messages.push({ role: "user", content: ordered });
+}
+
+/**
+ * Pure. Checks Anthropic's strict 1:1 tool_use -> tool_result invariant across
+ * an append-only transcript (D4): every assistant message containing tool_use
+ * blocks must be immediately followed by a user message containing exactly one
+ * matching tool_result for each tool_use id (unless it is the very last message
+ * while resting on a pending approval/question/children wait).
+ */
+export function transcriptWellFormed(
+  messages: readonly Msg[],
+  opts?: { allowTrailingToolUse?: boolean },
+): { ok: true } | { ok: false; reason: string } {
+  for (let i = 0; i < messages.length; i++) {
+    const m = messages[i];
+    if (m.role !== "assistant" || !Array.isArray(m.content)) continue;
+    const useIds = m.content
+      .filter((b) => b.type === "tool_use" && typeof b.id === "string" && b.id)
+      .map((b) => b.id as string);
+    if (!useIds.length) continue;
+    const next = messages[i + 1];
+    if (!next) {
+      if (opts?.allowTrailingToolUse) continue;
+      return { ok: false, reason: `assistant message #${i} has ${useIds.length} unanswered tool_use block(s)` };
+    }
+    if (next.role !== "user" || !Array.isArray(next.content)) {
+      return { ok: false, reason: `assistant tool_use at #${i} is not followed by a user tool_result message` };
+    }
+    const resultIds = new Set<string>();
+    for (const b of next.content) {
+      if (b.type === "tool_result" && typeof b.tool_use_id === "string") {
+        if (resultIds.has(b.tool_use_id)) {
+          return { ok: false, reason: `duplicate tool_result for ${b.tool_use_id} at #${i + 1}` };
+        }
+        resultIds.add(b.tool_use_id);
+      }
+    }
+    for (const id of useIds) {
+      if (!resultIds.has(id)) {
+        return { ok: false, reason: `missing tool_result for ${id} at #${i + 1}` };
+      }
+    }
+    if (resultIds.size !== useIds.length) {
+      return { ok: false, reason: `orphan tool_result at #${i + 1} (expected ${useIds.length}, got ${resultIds.size})` };
+    }
+  }
+  return { ok: true };
 }
 
 /** Pure. A stable hash input for a batch of writes, so a decision binds to exactly what was shown. */

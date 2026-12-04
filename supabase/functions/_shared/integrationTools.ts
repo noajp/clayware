@@ -306,16 +306,27 @@ export function criticalOfTool(it: IntegrationTool | undefined): CriticalClass |
 export function approvalDisplayForCall(tools: Map<string, IntegrationTool>, c: ToolCall): ApprovalDisplay {
   const it = tools.get(c.name);
   if (!it) {
-    // D1: dedicated approval display for startElementRuns (batch >=4 or ask mode).
+    // D1 / D5: dedicated approval display for startElementRuns (batch >=4, fan-out create, or ask mode).
     if (c.name === "startElementRuns") {
       const runs = Array.isArray(c.input?.runs) ? c.input.runs as Record<string, unknown>[] : [];
-      const count = runs.length;
-      const fields: { label: string; value: string }[] = runs.slice(0, 5).map((r, i) => {
-        const elId = typeof r?.elementId === "string" ? r.elementId : "(未指定)";
-        const mode = r?.mode === "reply" ? "reply" : r?.planMode ? "plan" : "execute";
-        const weight = typeof r?.weight === "string" ? ` / ${r.weight}` : "";
-        return { label: `対象 ${i + 1}`, value: `${elId} (${mode}${weight})` };
-      });
+      const createItems = Array.isArray((c.input?.create as { items?: unknown } | undefined)?.items)
+        ? ((c.input.create as { items: Record<string, unknown>[] }).items)
+        : [];
+      const count = createItems.length || runs.length;
+      const fields: { label: string; value: string }[] = createItems.length
+        ? createItems.slice(0, 5).map((item, i) => ({
+            label: `作成・実行 ${i + 1}`,
+            value: typeof item?.title === "string" ? item.title.slice(0, 80) : "(無題)",
+          }))
+        : runs.slice(0, 5).map((r, i) => {
+            const elId = typeof r?.elementId === "string" ? r.elementId : "(未指定)";
+            const mode = r?.mode === "reply" ? "reply" : r?.planMode ? "plan" : "execute";
+            const weight = typeof r?.weight === "string" ? ` / ${r.weight}` : "";
+            return { label: `対象 ${i + 1}`, value: `${elId} (${mode}${weight})` };
+          });
+      if (createItems.length > 5) {
+        fields.push({ label: "ほか", value: `残り ${createItems.length - 5} 件（同時実行は最大 5 件ずつ）` });
+      }
       fields.push({ label: "上限額の目安", value: `1 件あたり最大 $5〜$50（合計 ${count} 件）` });
       return {
         id: c.id,

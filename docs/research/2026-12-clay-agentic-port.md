@@ -87,13 +87,13 @@ Claude（Messages API・Managed Agents・Claude Code・Agent SDK）の Agentic �
 | 順 | 項目 | 群 | 優先 | 規模 | 判定 | Claude の機能 | 状態 |
 |---|---|---|---|---|---|---|---|
 | 1 | [`D1`](2026-12-clay-agentic-port/delegation.md#d1) | delegation | P0 | M | needs_change | Agent / Task ツール（別の文脈で動き、報告を返すサブエージェント）、バックグラウンドでの起動 | 済（Wave 3.1a） |
-| 2 | [`D4`](2026-12-clay-agentic-port/delegation.md#d4) | delegation | P1 | L | needs_change | バックグラウンドのタスクが終わったら通知して続きを進める。Managed Agents の「spawn はすぐ返り、報告は後の coordi… | 未着手 |
-| 3 | [`D5`](2026-12-clay-agentic-port/delegation.md#d5) | delegation | P1 | M | needs_change | 動的ワークフロー（N 件に同じ手順を配ってまとめる）、TaskCreate / TaskList / TaskUpdate（共有のタスク一覧… | 未着手 |
+| 2 | [`D4`](2026-12-clay-agentic-port/delegation.md#d4) | delegation | P1 | L | needs_change | バックグラウンドのタスクが終わったら通知して続きを進める。Managed Agents の「spawn はすぐ返り、報告は後の coordi… | 済（Wave 3.1b） |
+| 3 | [`D5`](2026-12-clay-agentic-port/delegation.md#d5) | delegation | P1 | M | needs_change | 動的ワークフロー（N 件に同じ手順を配ってまとめる）、TaskCreate / TaskList / TaskUpdate（共有のタスク一覧… | 済（Wave 3.1b） |
 | 4 | [`D6`](2026-12-clay-agentic-port/delegation.md#d6) | delegation | P1 | S | needs_change | バックグラウンド完了の通知（待っていないタスク） | 済（Wave 3.1a） |
-| 5 | [`D7`](2026-12-clay-agentic-port/delegation.md#d7) | delegation | P1 | M | needs_change | Explore サブエージェント（読むだけ・新しい文脈・報告だけを返す）。主ループと違う安いモデルに読む仕事を回す | 未着手 |
+| 5 | [`D7`](2026-12-clay-agentic-port/delegation.md#d7) | delegation | P1 | M | needs_change | Explore サブエージェント（読むだけ・新しい文脈・報告だけを返す）。主ループと違う安いモデルに読む仕事を回す | 済（Wave 3.1b） |
 | 6 | [`D8`](2026-12-clay-agentic-port/delegation.md#d8) | delegation | P1 | S | needs_change | SendMessage（前に任せた相手に追伸を送る） | 済（Wave 3.1a） |
 | 7 | [`D9`](2026-12-clay-agentic-port/delegation.md#d9) | delegation | P1 | S | needs_change | 自律の度合いの設定（permission mode）。連鎖を実際に動かす | 済（Wave 3.1a） |
-| 8 | [`D11`](2026-12-clay-agentic-port/delegation.md#d11) | delegation | P2 | S | needs_change | ScheduleWakeup / 一回きりの予定（cron に加えて） | 未着手 |
+| 8 | [`D11`](2026-12-clay-agentic-port/delegation.md#d11) | delegation | P2 | S | needs_change | ScheduleWakeup / 一回きりの予定（cron に加えて） | 済（Wave 3.1b） |
 | 9 | [`D12`](2026-12-clay-agentic-port/delegation.md#d12) | delegation | P2 | S | needs_change | Outcomes の max_iterations | 済（Wave 3.1a） |
 | 10 | [`CUX-05`](2026-12-clay-agentic-port/chat-ux.md#cux-05) | chat-ux | P1 | M | needs_change | AskUserQuestion（選択肢つきの質問カード） | 未着手 |
 | 11 | [`CUX-06`](2026-12-clay-agentic-port/chat-ux.md#cux-06) | chat-ux | P1 | M | sound | タスクリスト（TodoWrite）の固定表示 | 未着手 |

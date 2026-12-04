@@ -130,6 +130,8 @@ export interface PanelMessage {
    *  the same way: the card re-reads its request row live, so the
    *  kept form needs only the id and display data. */
   credentials?: { requestId: string; label: string; waitingFor: string }[];
+  /** Delegated child runs this message is awaiting via awaitRuns (D4). */
+  waitingRuns?: { runId: string; elementId?: string | null; title?: string | null; status?: string }[];
   [k: string]: unknown;
 }
 

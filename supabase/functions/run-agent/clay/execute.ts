@@ -3770,6 +3770,10 @@ export async function execute(a: ExecArgs): Promise<void> {
 
   // ── Outcome ─────────────────────────────────────────────────────────────
   switch (outcome.kind) {
+    case "children":
+    case "deferred":
+      await failRun(admin, run, "このドライバでは子タスク待機・繰越を使えません。");
+      return;
     case "finished": {
       await flushLifted();
       // Coding PR2: the loop ends in a patch — before the finish

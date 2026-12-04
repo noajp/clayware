@@ -19,7 +19,8 @@ import { makeUsageRecorder, responseUsageMeta } from "../usage.ts";
 import { conversationFileIds, streamContainerId } from "../../../_shared/webTools.ts";
 import { approvalSummary, webSteps } from "../../agentTools.ts";
 import { approvalDisplayForCall, type ApprovalDisplay } from "../../../_shared/integrationTools.ts";
-import { catalogTool } from "../../../_shared/catalog.ts";
+import { catalogTool, runCatalogTool } from "../../../_shared/catalog.ts";
+import { runRunEvidenceTool } from "../../../_shared/runEvidence.ts";
 import { makeRunEventSink, recordRunEvent, renderArgsSummary } from "../../../_shared/runEvents.ts";
 import { type ConversationContext } from "../../conversation.ts";
 import { missingConnectorNames } from "../../../_shared/connectorNeeds.ts";
@@ -31,7 +32,10 @@ import { liftOf } from "../../../_shared/approvalPolicy.ts";
 import { revokeAutonomyForIncident } from "../../../_shared/autonomy.ts";
 import { displaysUnderMode, recordPolicyApproval, settlePolicyApproval } from "../../../_shared/policyApproval.ts";
 import { parseDefinition } from "../../../_shared/definition.ts";
-import { runLoop, stripInterruptedMarker, type Block, type LoopState, type ToolCall } from "../../../_shared/agentLoop.ts";
+import {
+  appendDecisionResults, runLoop, stripInterruptedMarker, transcriptWellFormed,
+  type Block, type LoopState, type ToolCall, type ToolResult,
+} from "../../../_shared/agentLoop.ts";
 import { applyDecision, makeRememberApproval, restorePendingApproval, type SavedPending } from "../../decision.ts";
 import {
   externalizePendingImages, externalizeTranscriptImages, hydratePendingImages, hydrateTranscriptImages,
@@ -59,8 +63,13 @@ import { captureMemories, captureScopeOf, DISTILL_MODEL, landingWorthDistilling,
 import { loadMemoryContext } from "../../../_shared/memoryDb.ts";
 import { memoryTurnBlock } from "../../../_shared/memoryRetrieve.ts";
 import {
-  formatDelegationNotice, settledUnreportedRuns, supportsMidConversationSystem, type DelegatedRunNotice,
+  allChildrenSettledOrExpired, AWAIT_MAX_WAVES_PER_MESSAGE, formatDelegationNotice,
+  MAX_CONCURRENT_CHILDREN, OPEN_RUN_STATUSES, pickNextBacklogBatch, settledUnreportedRuns,
+  startElementRuns, supportsMidConversationSystem, type DelegatedRunNotice, type DelegationDeps,
 } from "../../../_shared/delegationTools.ts";
+import {
+  EXPLORE_MODEL, EXPLORE_SLICE_RESERVE_MS, EXPLORE_SYSTEM_PROMPT, EXPLORE_TOOL, runExploreSubLoop,
+} from "../../../_shared/subLoop.ts";
 import { requestContent } from "../../../_shared/attachments.ts";
 import {
   CHAT_CALL_RESERVE_MS, MAX_CONTINUATIONS, MAX_RUN_COST_USD, MAX_TURNS_PER_SLICE, SLICE_MS, addStep, deleteStep, execute, json, loadActiveConstraints,
@@ -158,7 +167,11 @@ export async function chat(a: ExecArgs, said: string): Promise<void> {
   let pending = run.transcript?.pending
     ? await hydratePendingImages(run.transcript.pending as SavedPending, imageStore)
     : undefined;
-  const hadWork = !!pending;
+  let savedChildren = run.transcript?.children;
+  const isChildren = !!a.body.children;
+  const unattended = isChildren;
+  let wavesSinceMessage = isMessage ? 0 : (run.transcript?.wavesSinceMessage ?? 0);
+  const hadWork = !!pending || (isChildren && !!savedChildren);
   const startCost = chatStartCost(a.body, run);
   const runModel = isAgentModel(run.model) ? run.model : DEFAULT_AGENT_MODEL;
   const messageStartTurns = isMessage ? state.turns : (run.transcript?.messageStartTurns ?? state.turns);
@@ -228,10 +241,26 @@ export async function chat(a: ExecArgs, said: string): Promise<void> {
   // Pre-compute frozen tool unavailability before assembling the turn executor,
   // then refine once live toolParams are assembled.
   const unavailableTools = new Set<string>();
+  const delegationDeps: DelegationDeps = {
+    db: userDb,
+    userId: user.id,
+    admin,
+    parentRunId: run.id,
+    actorName: COPILOT_AGENT_NAME,
+    startEngine: async (runId) => {
+      const res = await fetch(`${a.supabaseUrl}/functions/v1/run-agent`, {
+        method: "POST",
+        headers: { "content-type": "application/json", Authorization: `Bearer ${a.jwt}` },
+        body: JSON.stringify({ runId }),
+      }).catch(() => null);
+      return { ok: !!res && res.ok, status: res?.status ?? 0 };
+    },
+  };
   const turn: CopilotTurn = await buildCopilotTurn({
     userDb, admin, context, supabaseUrl: a.supabaseUrl, approvalMode: turnMode, runId: run.id,
     model: runModel,
     unavailableTools,
+    unattended,
     // Files the code execution sandbox made, fetched by id with the
     // engine's key — Clay keeps them as Clayware files (saveGeneratedFile).
     // Only a file this conversation's own sandbox made: its id is in the
@@ -240,21 +269,42 @@ export async function chat(a: ExecArgs, said: string): Promise<void> {
     // Clay hands work to Element runs (startElementRuns) the way the
     // person's own click does: the row is theirs, and the engine is
     // driven with their session.
-    delegation: {
-      db: userDb,
-      userId: user.id,
-      admin,
-      parentRunId: run.id,
-      actorName: COPILOT_AGENT_NAME,
-      startEngine: async (runId) => {
-        const res = await fetch(`${a.supabaseUrl}/functions/v1/run-agent`, {
-          method: "POST",
-          headers: { "content-type": "application/json", Authorization: `Bearer ${a.jwt}` },
-          body: JSON.stringify({ runId }),
-        }).catch(() => null);
-        return { ok: !!res && res.ok, status: res?.status ?? 0 };
+    delegation: delegationDeps,
+    ...(a.anthropicKey ? {
+      explore: {
+        run: async (question, scope) => {
+          const client = new Anthropic({ apiKey: a.anthropicKey! });
+          await bound("action", `調査: ${question.slice(0, 120)}`, scope ?? null);
+          return await runExploreSubLoop({
+            question,
+            scope,
+            deadline,
+            cancelled: isCancelled,
+            callModel: async (msgs, toolParams) => {
+              // deno-lint-ignore no-explicit-any
+              const res = await client.messages.create({
+                model: EXPLORE_MODEL,
+                max_tokens: 16000,
+                output_config: { effort: "low" },
+                system: [{ type: "text", text: EXPLORE_SYSTEM_PROMPT, cache_control: { type: "ephemeral" } }],
+                tools: toolParams,
+                messages: msgs,
+              // deno-lint-ignore no-explicit-any
+              } as any, { signal: AbortSignal.timeout(Math.max(10_000, deadline - Date.now())) });
+              // deno-lint-ignore no-explicit-any
+              return { content: res.content as any, stop_reason: res.stop_reason, usage: res.usage, meta: { model: EXPLORE_MODEL, stopReason: res.stop_reason ?? null } };
+            },
+            executeReadTool: async (call) => {
+              const r = await runCatalogTool(userDb, call.name, call.input, { agent: COPILOT_AGENT_NAME, userId: user.id }, { entry: "panel", spaceId: context.spaceId ?? null });
+              return r.ok ? { content: JSON.stringify(r.data) } : { content: JSON.stringify({ error: r.error }), is_error: true };
+            },
+            onUsage: async (u, meta) => {
+              await recordUsage(u, { ...(meta ?? {}), model: EXPLORE_MODEL });
+            },
+          });
+        },
       },
-    },
+    } : {}),
     tone: turnTone,
     actor: { agent: COPILOT_AGENT_NAME, userId: user.id },
     events: {
@@ -358,11 +408,17 @@ export async function chat(a: ExecArgs, said: string): Promise<void> {
     contextShape: CONTEXT_SHAPE_VERSION,
     announced,
     deliveredRuns,
+    wavesSinceMessage,
     call: callState,
     engine: engineSnapshot,
     ...(containerId ? { container: containerId } : {}),
   });
-  const saveTranscript = async (p: SavedPending | undefined = pending) => {
+  const saveTranscript = async (
+    p: SavedPending | undefined = pending,
+    ch: typeof savedChildren = savedChildren,
+  ) => {
+    const wf = transcriptWellFormed(state.messages, { allowTrailingToolUse: !!(p || ch) });
+    if (!wf.ok) console.warn("chat: transcript invariant warning:", wf.reason);
     const persisted = await externalizeTranscriptImages(state.messages, imageStore, imageScope);
     const persistedPending = p ? await externalizePendingImages(p, imageStore, imageScope) : undefined;
     const transcript: Transcript = {
@@ -372,6 +428,7 @@ export async function chat(a: ExecArgs, said: string): Promise<void> {
       ...(state.sliceAborts ? { sliceAborts: state.sliceAborts } : {}),
       ...carried(),
       ...(persistedPending ? { pending: persistedPending } : {}),
+      ...(ch ? { children: ch } : {}),
     };
     const { error } = await admin.from("agent_runs").update({ transcript }).eq("id", run.id);
     if (error) throw new Error(`経過を保存できませんでした: ${error.message}`);
@@ -471,6 +528,64 @@ export async function chat(a: ExecArgs, said: string): Promise<void> {
       withApprovalDecision(messages, pendingActionId!, { status, results }));
   }
 
+  // ── D4: Children wakeup entry (tick woke an `awaiting_runs` chat) ──────
+  if (isChildren) {
+    if (!savedChildren) {
+      await rest("awaiting_input", run.summary ?? "待機が完了しました");
+      return;
+    }
+    const waitedIds = [...new Set(savedChildren.waits.flatMap((w) => w.runIds))];
+    const { data: childRows } = waitedIds.length
+      ? await admin.from("agent_runs").select("id, status").in("id", waitedIds)
+      : { data: [] };
+    const statusMap = new Map(((childRows ?? []) as { id: string; status: string }[]).map((r) => [r.id, r.status]));
+    const { ready, timedOut } = allChildrenSettledOrExpired(statusMap, waitedIds, savedChildren.deadlineAt, Date.now());
+    if (!ready) {
+      await admin.from("agent_runs").update({ status: "awaiting_runs" }).eq("id", run.id).eq("status", "running");
+      return;
+    }
+    // D5: drain fan-out backlog if open children < MAX_CONCURRENT_CHILDREN
+    let nextBatchNote = "";
+    const backlog = savedChildren.backlog ?? [];
+    if (backlog.length > 0) {
+      const { count: openChildCount } = await admin
+        .from("agent_runs")
+        .select("id", { count: "exact", head: true })
+        .eq("chain_scope->>parentRunId", run.id)
+        .in("status", [...OPEN_RUN_STATUSES]);
+      const { toStart, remaining } = pickNextBacklogBatch(backlog, openChildCount ?? 0, MAX_CONCURRENT_CHILDREN);
+      if (toStart.length > 0) {
+        const started = await startElementRuns(delegationDeps, toStart.map((elementId) => ({ elementId, mode: "execute" as const })));
+        nextBatchNote = ` 待機列から新たに ${started.started.length} 件を開始しました（残り ${remaining.length} 件: ${JSON.stringify(remaining)}）。`;
+      }
+    }
+    const childResults: ToolResult[] = [];
+    for (const w of savedChildren.waits) {
+      const reports = await Promise.all(
+        w.runIds.map(async (rid) => {
+          const r = await runRunEvidenceTool(userDb, "getRunReport", { runId: rid }, { agent: COPILOT_AGENT_NAME, userId: user.id });
+          return { runId: rid, status: statusMap.get(rid) ?? "unknown", ...(r.ok ? { report: r.data } : { error: r.error }) };
+        }),
+      );
+      childResults.push({
+        type: "tool_result",
+        tool_use_id: w.callId,
+        content: JSON.stringify({
+          settled: !timedOut,
+          ...(timedOut ? { timedOut: true, note: "待機上限に達したため、現時点の状態で再開しました。" } : {}),
+          ...(nextBatchNote ? { backlogNote: nextBatchNote.trim() } : {}),
+          reports,
+        }),
+      });
+    }
+    appendDecisionResults(state, savedChildren, childResults);
+    deliveredRuns = [...new Set([...deliveredRuns, ...waitedIds])].slice(-200);
+    savedChildren = undefined;
+    wavesSinceMessage += 1;
+    await bound("status", "委任した実行の結果を受け取りました", `${waitedIds.length} 件`);
+    await saveTranscript(pending, undefined);
+  }
+
   // ── The message entry: the person's words join the turn ───────────────
   if (isMessage) {
     // A session whose run carries no transcript yet is seeded from the
@@ -505,7 +620,36 @@ export async function chat(a: ExecArgs, said: string): Promise<void> {
         ? [{ type: "text", text: userContent }, memBlock]
         : [...userContent, memBlock];
     }
-    state.messages.push({ role: "user", content: userContent });
+    // D4: if a user message interrupts an `awaiting_runs` wait, answer pending
+    // awaitRuns tool_use blocks FIRST and place the user's blocks AFTER in the
+    // same user message so tool_use -> tool_result 1:1 pairing stays intact.
+    if (savedChildren) {
+      const waitedIds = [...new Set(savedChildren.waits.flatMap((w) => w.runIds))];
+      const { data: childRows } = waitedIds.length
+        ? await admin.from("agent_runs").select("id, status").in("id", waitedIds)
+        : { data: [] };
+      const stMap = new Map(((childRows ?? []) as { id: string; status: string }[]).map((r) => [r.id, r.status]));
+      const interruptResults: ToolResult[] = savedChildren.waits.map((w) => ({
+        type: "tool_result",
+        tool_use_id: w.callId,
+        content: JSON.stringify({
+          interrupted: true,
+          note: "待機中に新しい発言があったため待機を解除しました。進み具合は getRunReport で確認できます。",
+          statuses: Object.fromEntries(w.runIds.map((rid) => [rid, stMap.get(rid) ?? "unknown"])),
+        }),
+      }));
+      const trailingBlocks: Block[] = typeof userContent === "string"
+        ? (userContent ? [{ type: "text", text: userContent }] : [])
+        : userContent;
+      appendDecisionResults(state, savedChildren, interruptResults);
+      const lastMsg = state.messages[state.messages.length - 1];
+      if (lastMsg && lastMsg.role === "user" && Array.isArray(lastMsg.content) && trailingBlocks.length) {
+        lastMsg.content = [...lastMsg.content, ...trailingBlocks];
+      }
+      savedChildren = undefined;
+    } else {
+      state.messages.push({ role: "user", content: userContent });
+    }
     // Append only the dynamic context that changed since the last announcement
     // as a mid-conversation role:'system' message right after the user message
     // (chat-prefix-freeze / CUX-00).
@@ -523,30 +667,64 @@ export async function chat(a: ExecArgs, said: string): Promise<void> {
     if (delta.deltaText) {
       state.messages = appendTurnSystemMessage(state.messages, delta.deltaText, !!callState.noSystemMessages);
     }
-    // D6: announce settled unawaited child runs started from this chat (fixed vocabulary only,
-    // never titles or free-form summaries) right after the user message.
+    // D6 + D11: announce settled unawaited child runs started from this chat
+    // (both direct startElementRuns children AND runs fired by automations created
+    // from this chat via created_from_run_id), fixed vocabulary only.
     try {
-      const { data: childRows } = await admin
-        .from("agent_runs")
-        .select("id, status, verdict, element_id, elements(display_id)")
-        .eq("chain_scope->>parentRunId", run.id)
-        .order("updated_at", { ascending: false })
-        .limit(40);
-      const candidates: DelegatedRunNotice[] = ((childRows ?? []) as {
+      const [{ data: childRows }, { data: scheduledAutos }] = await Promise.all([
+        admin
+          .from("agent_runs")
+          .select("id, status, verdict, element_id, elements(display_id)")
+          .eq("chain_scope->>parentRunId", run.id)
+          .order("updated_at", { ascending: false })
+          .limit(40),
+        admin
+          .from("automations")
+          .select("id")
+          .eq("created_from_run_id", run.id)
+          .limit(20)
+          .then((r) => r, () => ({ data: [] })),
+      ]);
+      const autoIds = ((scheduledAutos ?? []) as { id: string }[]).map((x) => x.id);
+      let autoRunRows: unknown[] = [];
+      if (autoIds.length) {
+        const { data: evRows } = await admin
+          .from("automation_events")
+          .select("run_id")
+          .in("automation_id", autoIds)
+          .not("run_id", "is", null)
+          .order("created_at", { ascending: false })
+          .limit(20)
+          .then((r) => r, () => ({ data: [] }));
+        const autoRunIds = [...new Set(((evRows ?? []) as { run_id: string | null }[]).map((e) => e.run_id).filter((x): x is string => !!x))];
+        if (autoRunIds.length) {
+          const { data: ar } = await admin
+            .from("agent_runs")
+            .select("id, status, verdict, element_id, elements(display_id)")
+            .in("id", autoRunIds);
+          autoRunRows = ar ?? [];
+        }
+      }
+      const seenChild = new Set<string>();
+      const allRows = [...(childRows ?? []), ...autoRunRows] as {
         id: string;
         status: string;
         verdict?: { result?: string } | null;
         elements?: { display_id?: string | null } | { display_id?: string | null }[] | null;
-      }[]).map((r) => {
+      }[];
+      const candidates: DelegatedRunNotice[] = [];
+      for (const r of allRows) {
+        if (seenChild.has(r.id)) continue;
+        seenChild.add(r.id);
         const el = Array.isArray(r.elements) ? r.elements[0] : r.elements;
         const vr = r.verdict?.result;
-        return {
+        candidates.push({
           runId: r.id,
           displayId: el?.display_id ?? null,
           status: r.status,
           verdictResult: vr === "pass" || vr === "fail" || vr === "unchecked" ? vr : null,
-        };
-      });
+        });
+      }
       const freshSettled = settledUnreportedRuns(candidates, deliveredRuns);
       const notice = formatDelegationNotice(freshSettled);
       if (notice) {
@@ -942,6 +1120,8 @@ export async function chat(a: ExecArgs, said: string): Promise<void> {
     },
     kindOf: turn.kindOf,
     needsApproval: turn.needsApproval,
+    // D7: defer explore to a fresh 110s slice if < 70s remain in the current slice.
+    deferToNextSlice: (call) => call.name === EXPLORE_TOOL.name && (deadline - Date.now() < EXPLORE_SLICE_RESERVE_MS),
     execute: loopExecute,
     onUsage: recordUsage,
     onSliceAbort: ({ sliceAborts, gaveUp }) => {
@@ -1003,6 +1183,68 @@ export async function chat(a: ExecArgs, said: string): Promise<void> {
       });
       await rest("awaiting_input", outcome.finish.summary);
       await notifyDone(outcome.finish.summary);
+      if (unattended && run.triggered_by) {
+        await admin.from("notifications").insert({
+          recipient_id: run.triggered_by,
+          actor_name: COPILOT_AGENT_NAME,
+          kind: "status_change",
+          title: "委任した作業の結果がまとまりました",
+          body: (outcome.finish.summary || text).slice(0, 300),
+        }).then(() => {}, () => {});
+      }
+      return;
+    }
+    case "children": {
+      await flushLifted();
+      const waitedIds = [...new Set(outcome.waits.flatMap((w) => w.runIds))];
+      if (wavesSinceMessage >= AWAIT_MAX_WAVES_PER_MESSAGE) {
+        const note = `1 回の発言での待機の上限（${AWAIT_MAX_WAVES_PER_MESSAGE} 回）に達しました。委任した実行（${waitedIds.length} 件）は裏で進んでいます。話しかければ結果を確認できます。`;
+        const abortResults: ToolResult[] = outcome.waits.map((w) => ({
+          type: "tool_result",
+          tool_use_id: w.callId,
+          is_error: true,
+          content: note,
+        }));
+        appendDecisionResults(state, outcome.pending, abortResults);
+        await saveTranscript(undefined, undefined);
+        await updateCopilotSessionMessages(admin, sessionId, (messages) => [...messages,
+          resumedAssistantMessage({ text: note, toolEvents, connections: connectProposals, credentials: credentialAsks })]);
+        await rest("awaiting_input", note);
+        return;
+      }
+      const maxMin = Math.max(...outcome.waits.map((w) => w.timeoutMinutes));
+      const deadlineAt = new Date(Date.now() + maxMin * 60_000).toISOString();
+      const backlog = [...new Set(outcome.waits.flatMap((w) => w.backlog ?? []))];
+      const ch = {
+        ...outcome.pending,
+        waits: outcome.waits,
+        deadlineAt,
+        wave: wavesSinceMessage + 1,
+        ...(backlog.length ? { backlog } : {}),
+      };
+      await saveTranscript(undefined, ch);
+      const summary = `委任した実行 ${waitedIds.length} 件を待っています`;
+      await admin.from("agent_runs").update({ status: "awaiting_runs", summary, continuation_token: null }).eq("id", run.id).eq("status", "running");
+      const { data: runInfo } = waitedIds.length
+        ? await admin.from("agent_runs").select("id, status, element_id, elements(title)").in("id", waitedIds)
+        : { data: [] };
+      const waitingRuns = ((runInfo ?? []) as { id: string; status: string; element_id: string | null; elements?: { title?: string } | { title?: string }[] | null }[]).map((r) => {
+        const el = Array.isArray(r.elements) ? r.elements[0] : r.elements;
+        return { runId: r.id, elementId: r.element_id, title: el?.title ?? null, status: r.status };
+      });
+      await updateCopilotSessionMessages(admin, sessionId, (messages) => [...messages, {
+        ...resumedAssistantMessage({ text: lastWords() || summary, toolEvents, connections: connectProposals, credentials: credentialAsks }),
+        waitingRuns,
+      }]);
+      await bound("status", summary, `上限 ${maxMin} 分`);
+      return;
+    }
+    case "deferred": {
+      // D7: carry explore cleanly into a fresh 110s slice without creating an approval card.
+      await flushLifted();
+      const carry: SavedPending = { ...outcome.pending, approved: true, results: [], perCall: [] };
+      await saveTranscript(carry, undefined);
+      await scheduleContinuation();
       return;
     }
     case "approval": {

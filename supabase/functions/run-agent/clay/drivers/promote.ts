@@ -530,6 +530,10 @@ export async function promote(a: ExecArgs, said: string): Promise<void> {
 
   await saveTranscript();
   switch (outcome.kind) {
+    case "children":
+    case "deferred":
+      await failRun(admin, run, "このドライバでは子タスク待機・繰越を使えません。");
+      return;
     case "finished": {
       if (finished?.kind === "rehearsal_started") {
         await addStep(admin, run.id, "reply", outcome.finish.summary, outcome.finish.message);

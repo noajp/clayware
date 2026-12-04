@@ -146,7 +146,13 @@ interface EngagementRow {
   id: string;
   activity_space_id: string;
   root_element_id: string;
+  started_by?: string | null;
   created_at: string;
+}
+
+/** Pure. Picks the actor who started an engagement (D5: never elevate a member's engagement to Space owner). */
+export function engagementActorOf(eng: { started_by?: string | null }, fallbackOwnerId: string | null): string | null {
+  return eng.started_by ?? fallbackOwnerId;
 }
 
 /**
@@ -165,7 +171,7 @@ export async function runDriveEngine(
   const result: DriveResult = { picked: 0, resumed: 0, capped: 0, exhausted: 0, spacesScanned: 0 };
 
   const { data: engData } = await admin.from("drive_engagements")
-    .select("id, activity_space_id, root_element_id, created_at").eq("state", "active").limit(50);
+    .select("id, activity_space_id, root_element_id, started_by, created_at").eq("state", "active").limit(50);
   const engagements = (engData ?? []) as EngagementRow[];
   if (!engagements.length) return result;
 
@@ -217,12 +223,13 @@ export async function runDriveEngine(
       .order("created_at").limit(10);
     const pausedRuns = (pausedData ?? []) as PausedRunRow[];
 
-    // (b) handoff successors inside the set, no open run, no live lease.
-    // Pending counts every in-set Element still in todo / in_progress —
-    // including ones a live lease is holding. A leased Element is work
-    // in someone's hands, not an exhausted ledger: the engagement must
-    // outlive the lease so the drive can pick the work up when it lapses.
-    const successorIds = [...new Set(edges.filter((e) => set.has(e.to)).map((e) => e.to))];
+    // (b) handoff successors AND Sub-elements of the engagement root inside the set,
+    // no open run, no live lease (D5).
+    const subElementIds = parentLinks.map((l) => l.id).filter((id) => id !== eng.root_element_id);
+    const successorIds = [...new Set([
+      ...edges.filter((e) => set.has(e.to)).map((e) => e.to),
+      ...subElementIds,
+    ])];
     let pendingCount = rootStatus === "todo" || rootStatus === "in_progress" ? 1 : 0;
     if (successorIds.length) {
       const { count } = await admin.from("elements")
@@ -298,18 +305,42 @@ export async function runDriveEngine(
         await recordState(admin, spaceId, { state: "running", last_scan_at: now.toISOString(), last_pick_element_id: run.element_id });
       } else {
         const s = c.successor;
+        // D5: run as engagement.started_by (never elevate a member's engagement to Space owner).
+        // If started_by left the Space, end the engagement cleanly and notify the Space owner.
         const ownerId = await spaceOwner(admin, spaceId);
-        if (!ownerId) continue;
+        let actorId = engagementActorOf(eng, ownerId);
+        if (eng.started_by) {
+          const { data: mem } = await admin.from("activity_space_members")
+            .select("user_id").eq("activity_space_id", spaceId).eq("user_id", eng.started_by).maybeSingle();
+          if (!mem) {
+            await admin.from("drive_engagements").update({
+              state: "ended", end_reason: "starter_left", ended_at: now.toISOString(),
+            }).eq("id", eng.id);
+            if (ownerId) {
+              await admin.from("notifications").insert({
+                recipient_id: ownerId, actor_name: "Clay (drive)", kind: "status_change",
+                element_id: eng.root_element_id,
+                title: "駆動エンジンを終了しました（開始者が Space を退出）",
+                body: "開始したメンバーが Space に所属していないため、自動駆動を終了しました。",
+              }).then(() => {}, () => {});
+            }
+            result.exhausted += 1;
+            acted = true;
+            break;
+          }
+          actorId = eng.started_by;
+        }
+        if (!actorId) continue;
         const workerId = await deps.aiWorkerOf(spaceId);
         const { data: runRow, error } = await admin.from("agent_runs")
           .insert({
-            activity_space_id: spaceId, element_id: s.elementId, triggered_by: ownerId,
+            activity_space_id: spaceId, element_id: s.elementId, triggered_by: actorId,
             triggered_from: "drive", mode: "execute", status: "queued", worker_id: workerId,
             drive_attempts: 1, last_drive_at: now.toISOString(),
           })
           .select("id").single();
         if (error || !runRow) continue;
-        const session = await deps.sessionFor(ownerId);
+        const session = await deps.sessionFor(actorId);
         try {
           await deps.startRun(session.jwt, (runRow as { id: string }).id);
         } catch (e) {

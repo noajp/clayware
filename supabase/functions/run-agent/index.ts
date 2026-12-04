@@ -198,7 +198,7 @@ import {
   copilotApprovalExpiresAt, resumedAssistantMessage, seedMessagesFromPanel, stoppedAssistantMessage, toolStepDetail, withApprovalDecision,
   type PanelMessage, type PanelToolEvent,
 } from "../_shared/copilotSession.ts";
-import { answerAllowed, claimFor, driverForRun, entryForBody, heartbeatEntryAllowed, messageAllowed } from "./dispatch.ts";
+import { answerAllowed, childrenAllowed, claimFor, driverForRun, entryForBody, heartbeatEntryAllowed, messageAllowed } from "./dispatch.ts";
 import { ASK_TOOL, FINISH_TOOL, PROPOSE_TOOL, draftKindOf, draftOpening, draftSystemPrompt, draftTools } from "./drafter.ts";
 import {
   AI_DRAFTED_PRESET, DRAFT_OPEN_STATUSES, openDraftsForNames, reconcileDraft, unaccountedDrops, validateDraftCandidate,
@@ -287,6 +287,13 @@ export async function sha256(text: string): Promise<string> {
  *  plus the ticket each call filed. The answers themselves live on
  *  the ticket rows; the transcript carries only the turn's shape. */
 export type SavedQuestion = PendingApproval & { tickets: { callId: string; ticketId: string }[] };
+/** A delegated-children rest (D4): the awaitRuns calls awaiting child run settlement. */
+export type SavedChildren = PendingApproval & {
+  waits: { callId: string; runIds: string[]; timeoutMinutes: number; backlog?: string[] }[];
+  deadlineAt: string;
+  wave: number;
+  backlog?: string[];
+};
 
 export type Transcript = {
   messages: Msg[]; turns: number; nudges: number;
@@ -326,6 +333,10 @@ export type Transcript = {
   /** A question rest (B12): the ask_question calls awaiting a person's
    *  answer, rested in awaiting_input until the last of them lands. */
   question?: SavedQuestion;
+  /** Delegated child runs being awaited (D4): rested in `awaiting_runs`. */
+  children?: SavedChildren;
+  /** Count of unattended child-wakeup waves since the last user message (D4; max 3). */
+  wavesSinceMessage?: number;
   /** A chat run's kept view context: where its person was, last told. */
   context?: CopilotContextLike;
   /** A chat run's code execution container (Anthropic's sandbox): reused
@@ -460,7 +471,7 @@ Deno.serve(async (req: Request) => {
   if (!supabaseUrl || !anonKey || !serviceKey) return json({ error: "server env not configured" }, 500);
 
   let body: {
-    runId?: string; advance?: string; ping?: boolean; resume?: boolean; continue?: boolean; token?: string; message?: string;
+    runId?: string; advance?: string; ping?: boolean; resume?: boolean; continue?: boolean; children?: boolean; token?: string; message?: string;
     decision?: { actionId?: string; approve?: boolean; inputHash?: string; note?: string; remember?: string[] };
     answer?: { ticketId?: string; option?: string; text?: string; keep?: boolean };
     context?: CopilotContextLike; attachments?: Attachment[];
@@ -635,6 +646,9 @@ Deno.serve(async (req: Request) => {
     // (the Inbox's "use this answer from now on", on by default).
     validatedAnswer = { ticketId: ticket.id, answer: v.answer, keep: body.answer?.keep !== false };
   }
+  if (entry === "children" && !childrenAllowed(driver)) {
+    return json({ error: "この実行は子タスク完了による再開を受け付けません。" }, 400);
+  }
   if (entry === "message") {
     if (!messageAllowed(driver)) return json({ error: "この実行は会話ではありません。" }, 400);
     // A message of files alone is still a message: its words are the
@@ -652,6 +666,7 @@ Deno.serve(async (req: Request) => {
       .eq("id", runId).in("status", [...claimFor("message").from]);
   } else if (entry === "decision") claim = claim.eq("status", claimFor("decision").from[0]);
   else if (entry === "answer") claim = claim.eq("status", claimFor("answer").from[0]);
+  else if (entry === "children") claim = claim.eq("status", claimFor("children").from[0]);
   else if (entry === "continue") claim = claim.eq("status", claimFor("continue").from[0]).eq("continuation_token", body.token ?? "\u0000");
   else if (entry === "resume") {
     if (run.status === "running") {
@@ -734,7 +749,7 @@ export interface ExecArgs {
    *  never a model's choice, and no tool exists that could change it. */
   approvalMode: ApprovalMode;
   body: {
-    continue?: boolean; resume?: boolean; token?: string; message?: string;
+    continue?: boolean; resume?: boolean; children?: boolean; token?: string; message?: string;
     decision?: { actionId?: string; approve?: boolean; inputHash?: string; note?: string; remember?: string[] };
     /** A chat message's view context and files (the panel's send). */
     context?: CopilotContextLike; attachments?: Attachment[];
@@ -994,6 +1009,10 @@ async function converse(a: ExecArgs, said: string): Promise<void> {
       .eq("id", run.id).eq("status", "running");
   };
   switch (outcome.kind) {
+    case "children":
+    case "deferred":
+      await failRun(admin, run, "このドライバでは子タスク待機・繰越を使えません。");
+      return;
     case "finished": {
       await addStep(admin, run.id, "reply", outcome.finish.summary, outcome.finish.message);
       // Memory (memory-capture-repair): distill synchronously before wait() using Haiku 5.5.

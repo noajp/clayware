@@ -167,6 +167,8 @@ export interface CopilotMessage {
   toolEvents?: ToolEvent[];
   /** Integration writes held for the person's decision on a card. */
   approvals?: CopilotApproval[];
+  /** Delegated child runs this message is awaiting via awaitRuns (D4). */
+  waitingRuns?: { runId: string; elementId?: string | null; title?: string | null; status?: string }[];
   /** Connection proposals made on this turn — cards the person acts on. */
   connections?: CopilotConnectionProposal[];
   /** Credential capture asks created on this turn — cards the person answers. */

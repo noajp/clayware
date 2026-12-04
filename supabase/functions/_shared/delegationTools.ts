@@ -18,11 +18,21 @@ import {
 } from "./chainScope.ts";
 import { parseDefinition } from "./definition.ts";
 import { OPEN_RUN_STATUSES } from "./runStatus.ts";
+import { aiWorkerOf } from "./spaceWorkers.ts";
 
 export { OPEN_RUN_STATUSES };
 
-/** The most runs one call may start. */
+/** The most runs one call may start directly. */
 export const MAX_RUNS_PER_CALL = 5;
+/** Maximum items in a D5 fan-out workflow (`create.items`). */
+export const MAX_FANOUT_ITEMS = 20;
+/** Maximum simultaneously running child runs for a fan-out workflow (D5). */
+export const MAX_CONCURRENT_CHILDREN = 5;
+
+/** D4 awaitRuns constants. */
+export const AWAIT_MAX_WAVES_PER_MESSAGE = 3;
+export const AWAIT_DEFAULT_TIMEOUT_MIN = 30;
+export const AWAIT_MAX_TIMEOUT_MIN = 360;
 
 /** Default / maximum run cost cap (USD) surfaced in delegation results. */
 export const DEFAULT_DELEGATED_COST_CAP_USD = 5;
@@ -83,6 +93,7 @@ export const START_RUNS_TOOL: ToolDef = {
     `1 回に ${MAX_RUNS_PER_CALL} 件まで。instruction は任せる相手への補足（Element の説明に無い条件・締め切り・出力の形）。` +
     "mode: execute は仕事を最後まで行う（既定）、reply は Element への追伸・質問にコメントで返答する（完了済みや人の動詞の Element にも送れる）。" +
     "planMode: true にすると書き込みを実行せず計画の承認待ちに止める。workerId で担当 AI Worker、weight で使うモデルの重さ（light=速い・安い、standard、heavy=難しい仕事）を指定できる。" +
+    "多数の仕事を一括作成して配る（動的ワークフロー、最大 20 件・同時 5 件）場合は runs の代わりに create（parentElementId で Sub-element を作るのを既定、独立 Element にするなら objectId）を渡す。" +
     "すでに実行中の Element は busy として返す（2 本目は始めない）。",
   input_schema: {
     type: "object",
@@ -90,6 +101,7 @@ export const START_RUNS_TOOL: ToolDef = {
       runs: {
         type: "array",
         maxItems: MAX_RUNS_PER_CALL,
+        description: "既存の Element に対して実行を始める一覧（最大 5 件）",
         items: {
           type: "object",
           properties: {
@@ -104,8 +116,63 @@ export const START_RUNS_TOOL: ToolDef = {
           additionalProperties: false,
         },
       },
+      create: {
+        type: "object",
+        description: "動的ワークフロー（D5）: 最大 20 件の Sub-element（既定: parentElementId）または Element（objectId）を作成し、最初の 5 件を即実行して残りをキューに積む",
+        properties: {
+          parentElementId: { type: "string", description: "Sub-element の親となる Element の UUID / 表示 id（既定。ボードを散らかさない）" },
+          objectId: { type: "string", description: "独立した Element として作る先の Object UUID（parentElementId が無いとき）" },
+          items: {
+            type: "array",
+            maxItems: MAX_FANOUT_ITEMS,
+            description: "作成して配る作業項目の一覧（1〜20 件）",
+            items: {
+              type: "object",
+              properties: {
+                title: { type: "string", description: "作業項目のタイトル" },
+                description: { type: "string", description: "作業の詳細・手順" },
+                doneWhen: { type: "array", items: { type: "string" }, description: "完了条件の箇条書き（検証役の採点基準になる）" },
+                definitionId: { type: "string", description: "適用するハーネスの UUID（任意）" },
+                weight: { type: "string", enum: ["light", "standard", "heavy"], description: "モデルの重さ（任意）" },
+                action: { type: "string", description: "Element の動詞（任意。人の動詞は不可）" },
+              },
+              required: ["title"],
+              additionalProperties: false,
+            },
+          },
+        },
+        required: ["items"],
+        additionalProperties: false,
+      },
     },
-    required: ["runs"],
+    additionalProperties: false,
+  },
+};
+
+export const AWAIT_RUNS_TOOL: ToolDef = {
+  name: "awaitRuns",
+  description:
+    "startElementRuns で委任した実行が完了（または承認待ち・回答待ち・失敗の区切り）に着くまで会話を待機し、揃ったら結果を受け取って続きをまとめる（D4）。" +
+    "呼んだ時点で既にすべて区切りに着いていれば待たずにすぐ報告を返す。既定の待機上限は 30 分（最大 360 分）。",
+  input_schema: {
+    type: "object",
+    properties: {
+      runIds: {
+        type: "array",
+        items: { type: "string", description: "待機する agent_runs の UUID" },
+        description: "完了を待つ run の UUID 一覧（1〜20 件）",
+      },
+      timeoutMinutes: {
+        type: "number",
+        description: `待機の上限（分。既定 ${AWAIT_DEFAULT_TIMEOUT_MIN}、最大 ${AWAIT_MAX_TIMEOUT_MIN}）`,
+      },
+      backlogElementIds: {
+        type: "array",
+        items: { type: "string", description: "同時実行枠が空き次第、続けて開始する Element UUID の一覧（D5 ファンアウト用）" },
+        description: "ファンアウトの残り Element UUID 一覧（任意）",
+      },
+    },
+    required: ["runIds"],
     additionalProperties: false,
   },
 };
@@ -618,13 +685,239 @@ export function formatDelegationNotice(runs: readonly DelegatedRunNotice[]): str
   return `委任した実行の状態: ${parts.join(", ")}${suffix}。詳細は getRunReport。`;
 }
 
+// ── D4: awaitRuns pure helpers ─────────────────────────────────────────────
+
+export interface AwaitRequest {
+  runIds: string[];
+  timeoutMinutes: number;
+  backlogElementIds: string[];
+}
+
+/** Pure. Validates and normalizes `awaitRuns` tool arguments (D4). */
+export function parseAwaitRequest(input: Record<string, unknown>): AwaitRequest | { error: string } {
+  const rawIds = Array.isArray(input.runIds) ? input.runIds : [];
+  const runIds = [...new Set(rawIds.map((x) => (typeof x === "string" ? x.trim() : "")).filter((x) => UUID_RE.test(x)))].slice(0, MAX_FANOUT_ITEMS);
+  if (!runIds.length) return { error: "runIds に待機対象の UUID を 1 件以上渡してください" };
+  const rawMin = typeof input.timeoutMinutes === "number" && Number.isFinite(input.timeoutMinutes)
+    ? Math.round(input.timeoutMinutes)
+    : AWAIT_DEFAULT_TIMEOUT_MIN;
+  const timeoutMinutes = Math.max(1, Math.min(AWAIT_MAX_TIMEOUT_MIN, rawMin));
+  const backlogElementIds = Array.isArray(input.backlogElementIds)
+    ? [...new Set(input.backlogElementIds.map((x) => (typeof x === "string" ? x.trim() : "")).filter((x) => UUID_RE.test(x)))].slice(0, MAX_FANOUT_ITEMS)
+    : [];
+  return { runIds, timeoutMinutes, backlogElementIds };
+}
+
+/** Pure. True when every awaited run has settled OR the deadline has passed (D4). */
+export function allChildrenSettledOrExpired(
+  statuses: ReadonlyMap<string, string>,
+  runIds: readonly string[],
+  deadlineAtIso: string,
+  nowMs: number,
+): { ready: boolean; timedOut: boolean } {
+  const timedOut = Number.isFinite(Date.parse(deadlineAtIso)) && nowMs >= Date.parse(deadlineAtIso);
+  const allSettled = runIds.every((id) => {
+    const st = statuses.get(id);
+    return !st || childRunSettled(st);
+  });
+  return { ready: allSettled || timedOut, timedOut: !allSettled && timedOut };
+}
+
+// ── D5: Fan-out workflow helpers ───────────────────────────────────────────
+
+export interface FanoutItem {
+  title: string;
+  description?: string;
+  doneWhen?: string[];
+  definitionId?: string;
+  weight?: "light" | "standard" | "heavy";
+  action?: string;
+}
+
+export interface FanoutCreateRequest {
+  parentElementId?: string;
+  objectId?: string;
+  items: FanoutItem[];
+}
+
+/** Pure. Appends `## 完了条件` rubric bullets onto an Element description (D5). */
+export function formatDoneWhenDescription(description: string | undefined, doneWhen: readonly string[] | undefined): string {
+  const base = (description ?? "").trim();
+  const checks = (doneWhen ?? []).map((s) => s.trim()).filter(Boolean);
+  if (!checks.length) return base;
+  const section = `## 完了条件\n${checks.map((c) => `- ${c}`).join("\n")}`;
+  return base ? `${base}\n\n${section}` : section;
+}
+
+/** Pure. Parses and validates `startElementRuns({ create: ... })` (D5). */
+export function parseFanoutCreate(input: Record<string, unknown>): { create: FanoutCreateRequest } | { error: string } | null {
+  if (!input.create || typeof input.create !== "object" || Array.isArray(input.create)) return null;
+  const c = input.create as Record<string, unknown>;
+  const parentElementId = typeof c.parentElementId === "string" && c.parentElementId.trim() ? c.parentElementId.trim() : undefined;
+  const objectId = typeof c.objectId === "string" && c.objectId.trim() ? c.objectId.trim() : undefined;
+  if (!parentElementId && !objectId) {
+    return { error: "create には parentElementId（既定: Sub-element として作る）か objectId のどちらかが要ります" };
+  }
+  if (objectId && !UUID_RE.test(objectId)) return { error: "create.objectId は UUID で渡してください" };
+  const rawItems = Array.isArray(c.items) ? c.items as Record<string, unknown>[] : [];
+  if (!rawItems.length) return { error: "create.items に 1 件以上の作業項目を渡してください" };
+  if (rawItems.length > MAX_FANOUT_ITEMS) return { error: `1 回の動的ワークフローで作れるのは ${MAX_FANOUT_ITEMS} 件までです` };
+
+  const items: FanoutItem[] = [];
+  for (const raw of rawItems) {
+    const title = typeof raw?.title === "string" ? raw.title.trim().slice(0, 200) : "";
+    if (!title) return { error: "create.items の各項目に title が必要です" };
+    const action = typeof raw.action === "string" && raw.action.trim() ? raw.action.trim() : undefined;
+    if (action && isHumanElementAction(action)) {
+      return { error: `「${title}」は人の判断の動詞（${action}）のため動的ワークフローでは配れません` };
+    }
+    const definitionId = typeof raw.definitionId === "string" && raw.definitionId.trim() ? raw.definitionId.trim() : undefined;
+    if (definitionId && !UUID_RE.test(definitionId)) return { error: `definitionId は UUID で渡してください（${title}）` };
+    const weight = raw.weight === "light" || raw.weight === "standard" || raw.weight === "heavy" ? raw.weight : undefined;
+    const doneWhen = Array.isArray(raw.doneWhen)
+      ? raw.doneWhen.filter((x): x is string => typeof x === "string" && x.trim().length > 0).map((x) => x.trim().slice(0, 300)).slice(0, 10)
+      : undefined;
+    const description = typeof raw.description === "string" ? raw.description.trim().slice(0, 4_000) : undefined;
+    items.push({
+      title,
+      ...(description ? { description } : {}),
+      ...(doneWhen?.length ? { doneWhen } : {}),
+      ...(definitionId ? { definitionId } : {}),
+      ...(weight ? { weight } : {}),
+      ...(action ? { action } : {}),
+    });
+  }
+  return { create: { ...(parentElementId ? { parentElementId } : {}), ...(objectId ? { objectId } : {}), items } };
+}
+
+/** Pure. Picks the next batch from a fan-out backlog given current open child count (D5). */
+export function pickNextBacklogBatch(
+  backlog: readonly string[],
+  openCount: number,
+  maxConcurrent = MAX_CONCURRENT_CHILDREN,
+): { toStart: string[]; remaining: string[] } {
+  const slots = Math.max(0, maxConcurrent - Math.max(0, openCount));
+  if (slots === 0 || backlog.length === 0) return { toStart: [], remaining: [...backlog] };
+  const deduped = [...new Set(backlog)];
+  return {
+    toStart: deduped.slice(0, slots),
+    remaining: deduped.slice(slots),
+  };
+}
+
+/**
+ * Executes a D5 fan-out workflow: creates Sub-elements (under `parentElementId`)
+ * or Elements (under `objectId`), assigns the Space's AI Worker, starts the first
+ * `MAX_CONCURRENT_CHILDREN` (5) immediately via `startElementRuns`, and returns the
+ * remaining `backlogElementIds` for D4 wave drain or drive engagement.
+ */
+export async function startFanoutWorkflow(
+  deps: DelegationDeps,
+  create: FanoutCreateRequest,
+): Promise<{
+  outcome: StartOutcome;
+  createdElementIds: string[];
+  backlogElementIds: string[];
+  parentElementId: string | null;
+}> {
+  let parentId: string | null = null;
+  let objectId: string | null = create.objectId ?? null;
+  let spaceId: string | null = null;
+
+  if (create.parentElementId) {
+    parentId = await resolveElementId(deps.db, create.parentElementId);
+    if (!parentId) {
+      return {
+        outcome: { started: [], busy: [], refused: [{ elementId: create.parentElementId, reason: "親 Element が見つかりません" }] },
+        createdElementIds: [],
+        backlogElementIds: [],
+        parentElementId: null,
+      };
+    }
+    const { data: parentRow } = await deps.db
+      .from("elements")
+      .select("id, object_id, activity_space_id")
+      .eq("id", parentId)
+      .maybeSingle();
+    const p = parentRow as { id: string; object_id: string | null; activity_space_id: string | null } | null;
+    if (!p) {
+      return {
+        outcome: { started: [], busy: [], refused: [{ elementId: create.parentElementId, reason: "親 Element が見つかりません" }] },
+        createdElementIds: [],
+        backlogElementIds: [],
+        parentElementId: null,
+      };
+    }
+    objectId = p.object_id ?? objectId;
+    spaceId = p.activity_space_id;
+  } else if (objectId) {
+    const { data: objRow } = await deps.db
+      .from("objects")
+      .select("id, activity_space_id")
+      .eq("id", objectId)
+      .maybeSingle();
+    spaceId = (objRow as { activity_space_id?: string | null } | null)?.activity_space_id ?? null;
+  }
+
+  const workerId = deps.admin && spaceId ? await aiWorkerOf(deps.admin, spaceId).catch(() => null) : null;
+  const createdElementIds: string[] = [];
+  const refused: { elementId: string; reason: string }[] = [];
+
+  for (const item of create.items) {
+    const desc = formatDoneWhenDescription(item.description, item.doneWhen);
+    const { data: created, error } = await deps.db
+      .from("elements")
+      .insert({
+        title: item.title,
+        description: desc || null,
+        status: "todo",
+        ...(parentId ? { parent_id: parentId } : {}),
+        ...(objectId ? { object_id: objectId } : {}),
+        ...(spaceId ? { activity_space_id: spaceId } : {}),
+        ...(item.definitionId ? { definition_id: item.definitionId } : {}),
+        ...(item.weight ? { ai_weight: item.weight } : {}),
+        ...(item.action ? { action: item.action } : {}),
+      })
+      .select("id")
+      .single();
+    if (error || !created) {
+      refused.push({ elementId: item.title, reason: `作成できませんでした: ${error?.message ?? "不明な理由"}` });
+      continue;
+    }
+    const newId = (created as { id: string }).id;
+    createdElementIds.push(newId);
+    if (workerId) {
+      await deps.db.from("element_assignees").insert({
+        element_id: newId,
+        worker_id: workerId,
+        role: "assignee",
+      }).then(() => {}, () => {});
+    }
+  }
+
+  const { toStart, remaining } = pickNextBacklogBatch(createdElementIds, 0, MAX_CONCURRENT_CHILDREN);
+  const startOutcome = toStart.length
+    ? await startElementRuns(deps, toStart.map((elementId) => ({ elementId, mode: "execute" as const })))
+    : { started: [], busy: [], refused: [] };
+  startOutcome.refused.push(...refused);
+
+  return {
+    outcome: startOutcome,
+    createdElementIds,
+    backlogElementIds: remaining,
+    parentElementId: parentId,
+  };
+}
+
 /** Pure. The tool result the model reads: what started, what was
  *  already running, what could not start — and how to read back. */
-export function startOutcomeText(o: StartOutcome): string {
+export function startOutcomeText(o: StartOutcome, extra?: { backlogElementIds?: string[]; parentElementId?: string | null }): string {
   return JSON.stringify({
     ...o,
+    ...(extra?.backlogElementIds?.length ? { backlogElementIds: extra.backlogElementIds, queuedNote: `同時実行上限（${MAX_CONCURRENT_CHILDREN} 件）のため残り ${extra.backlogElementIds.length} 件は待機列にあります。awaitRuns の backlogElementIds に渡すか、親 Element を engageDrive して進めてください。` } : {}),
+    ...(extra?.parentElementId ? { parentElementId: extra.parentElementId } : {}),
     next: o.started.length
-      ? "任せた実行は裏で進む。結果や進み具合は getRunReport（runId）で読む。止めるなら stopRuns。人には、何を任せたかと、Element の画面で経過が見えることを伝える。"
+      ? "任せた実行は裏で進む。結果や進み具合は getRunReport（runId）で読むか、揃うまで待つなら awaitRuns を使う。止めるなら stopRuns。人には、何を任せたかと Element の画面で経過が見えることを伝える。"
       : undefined,
   });
 }

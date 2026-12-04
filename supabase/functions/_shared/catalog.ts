@@ -294,7 +294,7 @@ export function catalogDenyRefusal(name: string, input: Record<string, unknown>)
  */
 export async function runCatalogTool(
   db: SupabaseClient, name: string, input: Record<string, unknown>, actor: BoardActor,
-  under: { entry: Entry; approved?: boolean; spaceId?: string | null },
+  under: { entry: Entry; approved?: boolean; spaceId?: string | null; runId?: string | null },
 ): Promise<ToolResult> {
   const tool = BY_NAME.get(name);
   if (!tool) return { ok: false, error: `Unknown tool: ${name}` };
@@ -330,7 +330,7 @@ export async function runCatalogTool(
     if (ORG_TOOL_NAMES.has(name)) return await runOrgTool(db, name, input, actor.userId);
     if (AUTOMATION_TOOL_NAMES.has(name)) {
       if (!actor.userId) return { ok: false, error: "予定は、サインインした人として作ります" };
-      return await runAutomationTool(db, name, input, actor.userId);
+      return await runAutomationTool(db, name, input, actor.userId, under.runId ?? null);
     }
     if (tool.area === "memory") return await runMemoryTool(db, name, input, actor, spaceId);
     if (name === "tableData" || name === "widgetBoard") return await runWidgetTool(db, name, input, spaceId);

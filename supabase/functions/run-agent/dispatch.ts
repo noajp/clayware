@@ -37,23 +37,27 @@ export function driverForRun(run: RunSubject): DriverKind {
 }
 
 /** The shape a request to drive a run takes. */
-export type EntryKind = "message" | "decision" | "answer" | "continue" | "resume" | "start";
+export type EntryKind = "message" | "decision" | "answer" | "children" | "continue" | "resume" | "start";
 
 /** Pure. A request's entry shape, in the order serve() has always
  *  preferred them: a message first (it is the only entry that carries
  *  new words), then a decision, then an answer to a question ticket
- *  (B12 — a person's response to a specific ask, like a decision, but
- *  bound to a ticket rather than to an approval's calls), a
- *  continuation, a resume, a plain start. */
+ *  (B12), then a children wakeup (D4), a continuation, a resume, a plain start. */
 export function entryForBody(body: {
-  message?: unknown; decision?: unknown; answer?: unknown; continue?: unknown; resume?: unknown;
+  message?: unknown; decision?: unknown; answer?: unknown; children?: unknown; continue?: unknown; resume?: unknown;
 }): EntryKind {
   if (body.message !== undefined) return "message";
   if (body.decision) return "decision";
   if (body.answer) return "answer";
+  if (body.children) return "children";
   if (body.continue) return "continue";
   if (body.resume) return "resume";
   return "start";
+}
+
+/** Pure. Child-run wakeup (`children: true`, D4) may drive only the chat driver. */
+export function childrenAllowed(driver: DriverKind): boolean {
+  return driver === "chat";
 }
 
 /** Pure. A person's words may be posted to a conversation — a Portfolio's,
@@ -100,9 +104,10 @@ export interface ClaimRule {
  */
 export function claimFor(entry: EntryKind): ClaimRule {
   switch (entry) {
-    case "message": return { from: ["queued", "awaiting_input", "paused"] };
+    case "message": return { from: ["queued", "awaiting_input", "awaiting_runs", "paused"] };
     case "decision": return { from: ["awaiting_approval"] };
     case "answer": return { from: ["awaiting_input"] };
+    case "children": return { from: ["awaiting_runs"] };
     case "continue": return { from: ["running"], token: true };
     case "resume": return { from: ["paused"] };
     case "start": return { from: ["queued"] };

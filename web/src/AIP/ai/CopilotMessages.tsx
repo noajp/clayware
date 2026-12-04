@@ -95,6 +95,18 @@ export function CopilotMessageView({ message, streaming, onRetry, onEdit, onDeci
         <CredentialRequestCard key={c.requestId} spaceId={spaceId ?? null} requestId={c.requestId} label={c.label}
           onContinue={onContinueCredential ? () => onContinueCredential(c) : undefined} />
       ))}
+      {message.waitingRuns && message.waitingRuns.length > 0 && (
+        <div className="rounded-lg border border-border/60 bg-muted/30 px-3 py-2 text-[12px] text-muted-foreground">
+          <p className="font-medium text-foreground/85">{t('Waiting on {n} delegated runs', { n: message.waitingRuns.length })}</p>
+          <ul className="mt-1 space-y-0.5">
+            {message.waitingRuns.slice(0, 6).map((w) => (
+              <li key={w.runId} className="truncate">
+                · {w.title || w.runId.slice(0, 8)}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
       {/* What the turn created, as cards — with the message's other
           card blocks, under the answer. Renders from the live events
           while streaming too, so the block grows as creations land. */}
