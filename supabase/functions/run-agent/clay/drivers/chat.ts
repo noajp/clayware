@@ -58,6 +58,9 @@ import { chatBudgetNote, chatBudgetStop, chatStartCost } from "../../chatBudget.
 import { captureMemories, captureScopeOf, DISTILL_MODEL, landingWorthDistilling, loadTurnSteps, turnStepsSinceLastMessage, turnToolCount } from "../../memoryCapture.ts";
 import { loadMemoryContext } from "../../../_shared/memoryDb.ts";
 import { memoryTurnBlock } from "../../../_shared/memoryRetrieve.ts";
+import {
+  formatDelegationNotice, settledUnreportedRuns, supportsMidConversationSystem, type DelegatedRunNotice,
+} from "../../../_shared/delegationTools.ts";
 import { requestContent } from "../../../_shared/attachments.ts";
 import {
   CHAT_CALL_RESERVE_MS, MAX_CONTINUATIONS, MAX_RUN_COST_USD, MAX_TURNS_PER_SLICE, SLICE_MS, addStep, deleteStep, execute, json, loadActiveConstraints,
@@ -161,6 +164,7 @@ export async function chat(a: ExecArgs, said: string): Promise<void> {
   const messageStartTurns = isMessage ? state.turns : (run.transcript?.messageStartTurns ?? state.turns);
   let messageContinuations = isMessage ? 0 : (run.transcript?.messageContinuations ?? 0);
   let announced: ChatAnnounced = retiredPrefix ? {} : (run.transcript?.announced ?? {});
+  let deliveredRuns: string[] = retiredPrefix ? [] : [...(run.transcript?.deliveredRuns ?? [])];
   const callState: ChatCallState = retiredPrefix
     ? { requiredBetas: [], disabled: [] }
     : {
@@ -237,14 +241,18 @@ export async function chat(a: ExecArgs, said: string): Promise<void> {
     // person's own click does: the row is theirs, and the engine is
     // driven with their session.
     delegation: {
-      db: userDb, userId: user.id,
+      db: userDb,
+      userId: user.id,
+      admin,
+      parentRunId: run.id,
+      actorName: COPILOT_AGENT_NAME,
       startEngine: async (runId) => {
         const res = await fetch(`${a.supabaseUrl}/functions/v1/run-agent`, {
           method: "POST",
           headers: { "content-type": "application/json", Authorization: `Bearer ${a.jwt}` },
           body: JSON.stringify({ runId }),
         }).catch(() => null);
-        return !!res && res.ok;
+        return { ok: !!res && res.ok, status: res?.status ?? 0 };
       },
     },
     tone: turnTone,
@@ -349,6 +357,7 @@ export async function chat(a: ExecArgs, said: string): Promise<void> {
     toolsetVersion,
     contextShape: CONTEXT_SHAPE_VERSION,
     announced,
+    deliveredRuns,
     call: callState,
     engine: engineSnapshot,
     ...(containerId ? { container: containerId } : {}),
@@ -514,6 +523,42 @@ export async function chat(a: ExecArgs, said: string): Promise<void> {
     if (delta.deltaText) {
       state.messages = appendTurnSystemMessage(state.messages, delta.deltaText, !!callState.noSystemMessages);
     }
+    // D6: announce settled unawaited child runs started from this chat (fixed vocabulary only,
+    // never titles or free-form summaries) right after the user message.
+    try {
+      const { data: childRows } = await admin
+        .from("agent_runs")
+        .select("id, status, verdict, element_id, elements(display_id)")
+        .eq("chain_scope->>parentRunId", run.id)
+        .order("updated_at", { ascending: false })
+        .limit(40);
+      const candidates: DelegatedRunNotice[] = ((childRows ?? []) as {
+        id: string;
+        status: string;
+        verdict?: { result?: string } | null;
+        elements?: { display_id?: string | null } | { display_id?: string | null }[] | null;
+      }[]).map((r) => {
+        const el = Array.isArray(r.elements) ? r.elements[0] : r.elements;
+        const vr = r.verdict?.result;
+        return {
+          runId: r.id,
+          displayId: el?.display_id ?? null,
+          status: r.status,
+          verdictResult: vr === "pass" || vr === "fail" || vr === "unchecked" ? vr : null,
+        };
+      });
+      const freshSettled = settledUnreportedRuns(candidates, deliveredRuns);
+      const notice = formatDelegationNotice(freshSettled);
+      if (notice) {
+        const useUserFallback = !!callState.noSystemMessages || !supportsMidConversationSystem(runModel);
+        state.messages = appendTurnSystemMessage(
+          state.messages,
+          useUserFallback ? `<system-reminder>\n${notice}\n</system-reminder>` : notice,
+          useUserFallback,
+        );
+        deliveredRuns = [...deliveredRuns, ...freshSettled.map((r) => r.runId)].slice(-200);
+      }
+    } catch { /* best-effort background completion notice */ }
     // Emit mid-conversation tool_addition / tool_removal when frozen tools
     // changed since the previous slice (tools-05 Part B).
     const prevRemoved = new Set(announced.removedTools ?? []);
@@ -1063,7 +1108,7 @@ export async function loadConversationContext(userDb: SupabaseClient, run: Run, 
     // not a connection; neither is one whose latest test failed — its
     // sign-in is gone, so the conversation names it as a need too).
     run.activity_space_id
-      ? userDb.from("integrations").select("name, preset, enabled, last_test").eq("activity_space_id", run.activity_space_id).in("kind", ["mcp", "http"])
+      ? userDb.from("integrations").select("name, preset, enabled, auth_type, secret_id, last_test").eq("activity_space_id", run.activity_space_id).in("kind", ["mcp", "http"])
       : Promise.resolve({ data: [] }),
   ]);
   // The harness the Portfolio is worked by: its own, else the Space's
