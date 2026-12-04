@@ -743,7 +743,10 @@ describe('pricing and prompts', () => {
     // 1M input on Sonnet 5.5 = $2; 1M output = $10; cache write 1.25x; read 0.1x.
     expect(pricing.costOf('claude-sonnet-5-5', { input_tokens: 1_000_000 })).toBe(2);
     expect(pricing.costOf('claude-sonnet-5-5', { output_tokens: 100_000 })).toBe(1);
-    expect(pricing.costOf('claude-haiku-5-5', { cache_creation_input_tokens: 1_000_000, cache_read_input_tokens: 1_000_000 })).toBe(0.135);
+    // Haiku 5.5: <=100K input at $0.10/M (50K write * 1.25 + 50K read * 0.1 = $0.00675);
+    // >100K input moves to $0.50/M tier (1M write * 1.25 + 1M read * 0.1 = $0.675).
+    expect(pricing.costOf('claude-haiku-5-5', { cache_creation_input_tokens: 50_000, cache_read_input_tokens: 50_000 })).toBe(0.00675);
+    expect(pricing.costOf('claude-haiku-5-5', { cache_creation_input_tokens: 1_000_000, cache_read_input_tokens: 1_000_000 })).toBe(0.675);
     expect(pricing.costOf('claude-sonnet-5-5', { server_tool_use: { web_search_requests: 3 } })).toBe(0.03);
     expect(pricing.costOf('claude-opus-5-5', { cache_read_input_tokens: 1_000_000 })).toBe(0.2);
     expect(pricing.costAt({ input: 0.3, output: 1.2, cacheRead: 0.3 }, { input_tokens: 1_000_000, output_tokens: 500_000 })).toBe(0.9);

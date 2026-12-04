@@ -15,7 +15,7 @@
 // run's banner and the Inbox say, not what the record keeps.
 // Pure: run-agent calls it, and the tests pin it.
 
-export type RunErrorCause = "balance" | "key" | "rate_limit" | "overloaded" | "unknown";
+export type RunErrorCause = "balance" | "key" | "rate_limit" | "overloaded" | "timeout" | "unknown";
 
 export interface RunErrorExplanation {
   cause: RunErrorCause;
@@ -73,9 +73,17 @@ export function toldOnce(cause: RunErrorCause): boolean {
 const PROVIDER_ANSWER = /^\s*(?:[45]\d{2}\b|\{\s*"type"\s*:\s*"error")/;
 
 const UNKNOWN_TITLE = "エラーで一時停止しました";
+const SLICE_TIMEOUT = /^\s*(?:Request was aborted\.?|The operation was aborted\.?|(?:AbortError|TimeoutError|APIUserAbortError)\b|The signal has been aborted|スライスの時間切れ)/i;
 
 /** Pure. What a raw run error means for the person who started it. */
 export function explainRunError(raw: string): RunErrorExplanation {
+  if (SLICE_TIMEOUT.test(raw)) {
+    return {
+      cause: "timeout",
+      title: "応答に時間がかかりすぎたため、一時停止しています",
+      body: "一度の処理時間の上限を超えました。続きから再開するか、依頼を小さく分けてお試しください。",
+    };
+  }
   const answer = PROVIDER_ANSWER.test(raw) ? raw.trim() : null;
   const hit = answer ? CAUSES.find((c) => c.test.test(answer)) : undefined;
   if (hit) return { cause: hit.cause, title: hit.title, body: hit.body };

@@ -64,15 +64,16 @@ describe('the Copilot turn’s context block', () => {
     supabaseUrl: null, actor: { agent: 'Clayware Copilot', userId: 'u1' },
   };
 
-  it('puts the memories in the uncached block, never in the cached prompt', async () => {
+  it('puts the memories in the per-turn context block, never in the cached system prompt', async () => {
     const turn = await turnMod.buildCopilotTurn({ ...args, memories: section });
-    expect(turn.system[1].text).toContain('# 記憶（これまでの仕事から残した知見）');
-    expect(turn.system[1].text).toContain('請求書は必ず税込表示で送る。');
+    expect(turn.system).toHaveLength(1);
+    expect(turn.contextBlock).toContain('# 記憶（これまでの仕事から残した知見）');
+    expect(turn.contextBlock).toContain('請求書は必ず税込表示で送る。');
     // The cached prompt names the memory tools (the catalog index) but
     // never carries a memory itself.
     expect(turn.system[0].text).not.toContain('これまでの仕事から残した知見');
     expect(turn.system[0].text).not.toContain('請求書は必ず税込表示で送る。');
     const plain = await turnMod.buildCopilotTurn(args);
-    expect(plain.system[1].text).not.toContain('これまでの仕事から残した知見');
+    expect(plain.contextBlock).not.toContain('これまでの仕事から残した知見');
   });
 });

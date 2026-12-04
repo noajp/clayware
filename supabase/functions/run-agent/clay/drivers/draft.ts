@@ -3,7 +3,7 @@
 
 import Anthropic from "npm:@anthropic-ai/sdk@0.110.0";
 import { errorMessage } from "../../../_shared/boardTools.ts";
-import { costAt, type ModelUsage, usageDelta } from "../../../_shared/aiPricing.ts";
+import { makeUsageRecorder, responseUsageMeta } from "../usage.ts";
 import { toolParamsFor, type RunToolDef, toolArgsGate } from "../../../_shared/toolLoading.ts";
 import { webSteps, webTools } from "../../agentTools.ts";
 import { catalogTool, isCatalogTool } from "../../../_shared/catalog.ts";
@@ -161,7 +161,7 @@ export async function draft(a: ExecArgs, said: string): Promise<void> {
   await admin.from("agent_runs").update({ model }).eq("id", run.id);
 
   const { budget, spentBefore } = await loadRunBudget(admin, run, user.id);
-  let usage = { input: run.input_tokens, output: run.output_tokens, cost: Number(run.cost_usd || 0) };
+  const { usage, recordUsage } = makeUsageRecorder({ admin, run, defaultModel: model, defaultPrice: config.price });
 
   const complete = async (summary: string) => {
     await admin.from("agent_runs").update({
@@ -349,19 +349,6 @@ export async function draft(a: ExecArgs, said: string): Promise<void> {
     return { content: `この起草では使えない道具です: ${call.name}`, is_error: true };
   };
 
-  const recordUsage = async (u: ModelUsage) => {
-    usage = {
-      input: usage.input + (u.input_tokens ?? 0) + (u.cache_creation_input_tokens ?? 0) + (u.cache_read_input_tokens ?? 0),
-      output: usage.output + (u.output_tokens ?? 0),
-      cost: Math.round((usage.cost + costAt(config.price, u)) * 1_000_000) / 1_000_000,
-    };
-    await admin.from("agent_runs").update({ input_tokens: usage.input, output_tokens: usage.output, cost_usd: usage.cost }).eq("id", run.id);
-    // The usage lands on the mechanical log as it lands on the
-    // run (P-22): the delta this response carried, priced the
-    // same way the run's own total just was.
-    void recordRunEvent(admin, { runId: run.id, spaceId: run.activity_space_id, kind: "usage", payload: { usage_delta: usageDelta(u, config.price) } });
-  };
-
   const cache = { cache_control: { type: "ephemeral" as const } };
   const system = [{ type: "text" as const, text: draftSystemPrompt(agentName), ...cache }];
   const toolParams = toolParamsFor(tools, cache, false);
@@ -389,12 +376,18 @@ export async function draft(a: ExecArgs, said: string): Promise<void> {
       const words = blocks.filter((b) => b.type === "text" && b.text?.trim()).map((b) => b.text!.trim()).join("\n\n");
       if (words && blocks.some((b) => b.type === "tool_use")) await addStep(admin, run.id, "reply", words.split("\n")[0].slice(0, 200), words);
       for (const line of webSteps(res.content ?? [])) await addStep(admin, run.id, "action", line);
-      return { content: res.content, stop_reason: res.stop_reason, usage: res.usage };
+      return { content: res.content, stop_reason: res.stop_reason, usage: res.usage, meta: responseUsageMeta(res, { model }) };
     },
     kindOf: draftKindOf,
     needsApproval: () => false,
     execute: (call) => executeCall(call),
     onUsage: recordUsage,
+    onSliceAbort: ({ sliceAborts, gaveUp }) => {
+      void recordRunEvent(admin, {
+        runId: run.id, spaceId: run.activity_space_id, kind: "failure",
+        errorClass: "timeout", payload: { phase: "slice_abort", attempt: sliceAborts, gave_up: gaveUp },
+      });
+    },
     afterTurn: () => saveTranscript(),
     budgetExceeded: () => spentBefore + usage.cost >= budget || usage.cost >= MAX_RUN_COST_USD,
     cancelled: async () => {

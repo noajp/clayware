@@ -12,6 +12,7 @@ const RAW = {
   key: '401 {"type":"error","error":{"type":"authentication_error","message":"invalid x-api-key"}}',
   overloaded: '529 {"type":"error","error":{"type":"overloaded_error"}}',
   rate_limit: '429 {"type":"error","error":{"type":"rate_limit_error"}}',
+  timeout: 'Request was aborted.',
 };
 
 describe('runStopOf', () => {
@@ -28,8 +29,8 @@ describe('runStopOf', () => {
   });
 
   it('shows an error it does not know as it was written', () => {
-    expect(runStopOf({ status: 'paused', error: runErrorLine('Request was aborted.') }))
-      .toEqual({ title: 'Clay stopped before answering', body: 'Request was aborted.' });
+    expect(runStopOf({ status: 'paused', error: runErrorLine('Unexpected socket hang up') }))
+      .toEqual({ title: 'Clay stopped before answering', body: 'Unexpected socket hang up' });
   });
 
   it('is null for a conversation waiting for its next message, and for one at work', () => {

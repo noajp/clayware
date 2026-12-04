@@ -98,6 +98,10 @@ const RECOMMENDATION = /推奨|おすすめ|お勧め|お薦め|オススメ|勧
  *  correction from the person's own words in a transcript. */
 export const REVISION_MARK = "（Clayware の検査）";
 
+/** The mark a harness continuation nudge carries (e.g. max_tokens split):
+ *  spokenText ignores it so it never masquerades as the person's words. */
+export const HARNESS_CONTINUE_MARK = "（Clayware の継続指示）";
+
 /** What is wrong with a reply's shape, by the contract's one mechanical
  *  rule: an empty list is a reply that may stand. */
 export function replyShapeGaps(text: string): string[] {
@@ -121,14 +125,22 @@ export function revisedSinceLastMessage(messages: { role: string; content: unkno
 }
 
 /** The words of a user message that someone said (the person, or the
- *  harness's correction): null for assistant turns and for tool results. */
+ *  harness's correction): null for assistant/system turns, tool results,
+ *  and harness continuation prompts. */
 export function spokenText(m: { role: string; content: unknown }): string | null {
   if (m.role !== "user") return null;
-  if (typeof m.content === "string") return m.content;
-  if (!Array.isArray(m.content)) return null;
-  const blocks = m.content as { type?: string; text?: string }[];
-  if (blocks.every((b) => b.type === "tool_result")) return null;
-  return blocks.filter((b) => b.type === "text").map((b) => b.text ?? "").join("\n");
+  let text: string;
+  if (typeof m.content === "string") {
+    text = m.content;
+  } else if (Array.isArray(m.content)) {
+    const blocks = m.content as { type?: string; text?: string }[];
+    if (blocks.every((b) => b.type === "tool_result")) return null;
+    text = blocks.filter((b) => b.type === "text").map((b) => b.text ?? "").join("\n");
+  } else {
+    return null;
+  }
+  if (text.startsWith(HARNESS_CONTINUE_MARK)) return null;
+  return text;
 }
 
 /** What the model is told when its reply fails the shape check: decide

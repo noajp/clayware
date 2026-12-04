@@ -6,7 +6,7 @@
 // declarations only, and every import is used inside function bodies).
 
 import { type FinishPayload, type LoopState, type ToolCall, type ToolKind, type ToolResult, type Verdict, appendDecisionResults, canonicalCalls, runLoop } from "../../_shared/agentLoop.ts";
-import { type ModelUsage, costAt, usageDelta } from "../../_shared/aiPricing.ts";
+import { makeUsageRecorder, responseUsageMeta } from "./usage.ts";
 import { type ApprovalFacts, type ApprovalVerdict, approvalVerdict, liftOf, verdictWithAutonomy } from "../../_shared/approvalPolicy.ts";
 import { grantFactFor, loadAutonomyGrantFacts, revokeAutonomyForIncident } from "../../_shared/autonomy.ts";
 import { type BoardActor, type ToolDef, errorMessage, resolveElementIdTraced, runBoardTool } from "../../_shared/boardTools.ts";
@@ -236,7 +236,7 @@ export async function execute(a: ExecArgs): Promise<void> {
   const [{ data: spentRuns }, { data: read }] = await Promise.all([spentQuery, readings]);
   const spent = [...(spentRuns ?? []), ...(read ?? [])];
   const spentBefore = spent.reduce((s: number, r: { cost_usd: number | string }) => s + Number(r.cost_usd || 0), 0);
-  let usage = { input: run.input_tokens, output: run.output_tokens, cost: Number(run.cost_usd || 0) };
+  const { usage, recordUsage } = makeUsageRecorder({ admin, run, defaultModel: model, defaultPrice: config.price });
 
   // ── Integrations (the person must be a member of the Space to list them) ─
   const integrationTools = new Map<string, IntegrationTool>();
@@ -2585,19 +2585,6 @@ export async function execute(a: ExecArgs): Promise<void> {
   const toolParams = toolParamsFor(tools, cache, external);
   const serverTools = [...webTools(model), ...(needsToolSearch(tools) ? [TOOL_SEARCH] : [])];
 
-  const recordUsage = async (u: ModelUsage) => {
-    usage = {
-      input: usage.input + (u.input_tokens ?? 0) + (u.cache_creation_input_tokens ?? 0) + (u.cache_read_input_tokens ?? 0),
-      output: usage.output + (u.output_tokens ?? 0),
-      cost: Math.round((usage.cost + costAt(config.price, u)) * 1_000_000) / 1_000_000,
-    };
-    await admin.from("agent_runs").update({ input_tokens: usage.input, output_tokens: usage.output, cost_usd: usage.cost }).eq("id", run.id);
-    // The usage lands on the mechanical log as it lands on the
-    // run (P-22): the delta this response carried, priced the
-    // same way the run's own total just was.
-    void recordRunEvent(admin, { runId: run.id, spaceId: run.activity_space_id, kind: "usage", payload: { usage_delta: usageDelta(u, config.price) } });
-  };
-
   // The verdict record's raw material (runVerdict.ts): the last check the
   // verifier made, kept so the terminal finishRun can seal it onto the run.
   // Each attempt resets it — the record describes the finish that stood, so
@@ -2709,7 +2696,7 @@ export async function execute(a: ExecArgs): Promise<void> {
         output_config: { effort: "low", format: { type: "json_schema", schema: VERDICT_SCHEMA } },
       // deno-lint-ignore no-explicit-any
       } as any, { signal: sliceSignal() });
-      await recordUsage(res.usage ?? {});
+      await recordUsage(res.usage ?? {}, responseUsageMeta(res, { model }));
       const text = (res.content ?? []).find((b: { type: string }) => b.type === "text")?.text ?? "";
       const verdict = readVerdict(text);
       if (verdict) {
@@ -3451,7 +3438,7 @@ export async function execute(a: ExecArgs): Promise<void> {
           // deno-lint-ignore no-explicit-any
           messages: messages as any,
         }, { signal: sliceSignal() });
-        return { content: res.content, stop_reason: res.stop_reason, usage: res.usage };
+        return { content: res.content, stop_reason: res.stop_reason, usage: res.usage, meta: responseUsageMeta(res, { model }) };
       }
       // deno-lint-ignore no-explicit-any
       const res: any = await modelClient.beta.messages.create({
@@ -3481,7 +3468,7 @@ export async function execute(a: ExecArgs): Promise<void> {
       // deno-lint-ignore no-explicit-any
       } as any, { signal: sliceSignal() });
       for (const line of webSteps(res.content ?? [])) await addStep(admin, run.id, "action", line);
-      return { content: res.content, stop_reason: res.stop_reason, usage: res.usage };
+      return { content: res.content, stop_reason: res.stop_reason, usage: res.usage, meta: responseUsageMeta(res, { model }) };
     },
     kindOf,
     breakerHold,
@@ -3665,6 +3652,12 @@ export async function execute(a: ExecArgs): Promise<void> {
       return r;
     },
     onUsage: recordUsage,
+    onSliceAbort: ({ sliceAborts, gaveUp }) => {
+      void recordRunEvent(admin, {
+        runId: run.id, spaceId: run.activity_space_id, kind: "failure",
+        errorClass: "timeout", payload: { phase: "slice_abort", attempt: sliceAborts, gave_up: gaveUp },
+      });
+    },
     verify: run.mode === "reply" || external || planRun ? undefined : verifyFinish,
     mechanicalCheck: run.mode === "reply" || external || planRun ? undefined : mechanicalCheck,
     revisionMessage: run.mode === "reply" || external || planRun ? undefined : revisionMessage,
