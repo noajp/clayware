@@ -5,6 +5,7 @@
 
 import type { Block, Msg } from "./agentLoop.ts";
 import type { UsageMeta } from "./aiPricing.ts";
+import { hasToolChangeBlocks, MID_CONVERSATION_TOOL_CHANGES_BETA } from "./chatContext.ts";
 
 /** Effort for multi-step chat turns (chat-request-v2). */
 export const CHAT_EFFORT = "medium" as const;
@@ -173,6 +174,9 @@ export function buildChatRequest(opts: ChatRequestOptions): BuiltChatRequest {
   }
   if (!disabled.has("thinking_binding") && !disabled.has(`beta:${THINKING_BINDING_BETA}`)) {
     betaSet.add(THINKING_BINDING_BETA);
+  }
+  if (hasToolChangeBlocks(messages)) {
+    betaSet.add(MID_CONVERSATION_TOOL_CHANGES_BETA);
   }
 
   const req: BuiltChatRequest = {

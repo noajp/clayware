@@ -49,7 +49,11 @@ import { type RunVerdict, type VerdictInputs, buildRunVerdict } from "../../_sha
 import { SIGN_IN_TOOL, type SignInTarget, type SitePair, annotateOnceUseRun, hasSignInUse, loginWallOf, onceRequestForOrigin, pairFromTakeRow, parseSitePair, recordSignInUse, setSiteCredentialLastTest, signInDisplayFor, signInNeedsAsk, signInOutcomeOf, signInStepTitle, signInTarget, siteCredentialRowForOrigin, supersedePendingSiteRequests } from "../../_shared/signIn.ts";
 import { runStrategyTool } from "../../_shared/strategyTools.ts";
 import { type RunToolDef, TOOL_SEARCH, needsToolSearch, toolArgsGate, toolParamsFor, withDeferral } from "../../_shared/toolLoading.ts";
-import { type ToolImage, stripPendingImages, stripToolResultImages, toolResultText } from "../../_shared/toolResultImages.ts";
+import {
+  type ToolImage, externalizePendingImages, externalizeTranscriptImages,
+  hydratePendingImages, hydrateTranscriptImages, supabaseImageStore, toolResultText,
+} from "../../_shared/toolResultImages.ts";
+import { fitToolResult, resultCapFor } from "../../_shared/toolResultFit.ts";
 import { type VerifyCheck, type VerifyTally, emptyVerifyTally, tallyVerify, verifyDiffText } from "../../_shared/verifyReads.ts";
 import { closeRunWorkspace, ensureManagedWorkspace, loadLatestWorkspace, loadLiveWorkspace, markWorkspaceReady, recordStandingBinding } from "../../_shared/workspaceLifecycle.ts";
 import { DEFAULT_WORKSPACE_CAPS, type MachineBindingFacts, WORKSPACE_READY_WAIT_MS, machineCallKind, provisionedRunIdOf } from "../../_shared/workspaces.ts";
@@ -1603,7 +1607,7 @@ export async function execute(a: ExecArgs): Promise<void> {
       if (call.name === "recall_memory" && r.ok) await noteMemoryUse(admin, run.id, usedIdsOf(r.data));
       // A picture the tool read (readFile on an image) rides beside the
       // text; the loop passes it on when the model takes pictures.
-      return r.ok ? { content: JSON.stringify(r.data).slice(0, 20_000), ...(r.images?.length ? { images: r.images } : {}) } : { content: r.error, is_error: true };
+      return r.ok ? { content: fitToolResult(r.data, resultCapFor("element")), ...(r.images?.length ? { images: r.images } : {}) } : { content: r.error, is_error: true };
     }
     const it = integrationTools.get(call.name);
     if (it) {
@@ -2154,9 +2158,13 @@ export async function execute(a: ExecArgs): Promise<void> {
   // run 'running' with nothing left to resume it. Aborted at the deadline
   // instead, it surfaces as an error and the run pauses, resumable.
   const sliceSignal = () => AbortSignal.timeout(Math.max(deadline - Date.now(), 1));
+  const imageStore = supabaseImageStore(admin);
+  const imageScope = run.activity_space_id ?? run.triggered_by ?? run.id;
   let state: LoopState;
   let turnBudget: number;
-  let pending: SavedPending | undefined = run.transcript?.pending;
+  let pending: SavedPending | undefined = run.transcript?.pending
+    ? await hydratePendingImages(run.transcript.pending, imageStore)
+    : undefined;
   // The question rest this run stands in, if any (B12): the paused
   // turn's unanswered ask_question calls and their tickets. It rides
   // the transcript across slices like the approval pending does, and
@@ -2180,7 +2188,8 @@ export async function execute(a: ExecArgs): Promise<void> {
   // publish interrupted instead of resuming the loop.
   const standingPublish = pending?.publish;
   if (run.transcript?.messages?.length) {
-    state = { messages: run.transcript.messages, turns: run.transcript.turns ?? 0, nudges: run.transcript.nudges ?? 0, revisions: run.transcript.revisions ?? 0, sliceAborts: run.transcript.sliceAborts ?? 0 };
+    const hydratedMessages = await hydrateTranscriptImages(run.transcript.messages, imageStore);
+    state = { messages: hydratedMessages, turns: run.transcript.turns ?? 0, nudges: run.transcript.nudges ?? 0, revisions: run.transcript.revisions ?? 0, sliceAborts: run.transcript.sliceAborts ?? 0 };
     turnBudget = run.transcript.turnBudget ?? maxTotalTurns;
     // Resuming grants a fresh allowance on top of the turns already taken.
     if (a.body.resume) turnBudget = state.turns + maxTotalTurns;
@@ -2243,14 +2252,16 @@ export async function execute(a: ExecArgs): Promise<void> {
   let containerId: string | undefined = run.transcript?.container;
 
   const saveTranscript = async (p?: SavedPending) => {
+    const persistedMessages = await externalizeTranscriptImages(state.messages, imageStore, imageScope);
+    const persistedPending = p ? await externalizePendingImages(p, imageStore, imageScope) : undefined;
     const transcript: Transcript = {
-      messages: stripToolResultImages(state.messages), turns: state.turns, nudges: state.nudges, revisions: state.revisions ?? 0, turnBudget, tools,
+      messages: persistedMessages, turns: state.turns, nudges: state.nudges, revisions: state.revisions ?? 0, turnBudget, tools,
       engine: engineSnapshot,
       ...(requestSnapshot ? { request: requestSnapshot } : {}),
       ...(lastMessageId ? { lastMessageId } : {}),
       ...(containerId ? { container: containerId } : {}),
       ...(state.sliceAborts ? { sliceAborts: state.sliceAborts } : {}),
-      ...(p ? { pending: stripPendingImages(p) } : {}),
+      ...(persistedPending ? { pending: persistedPending } : {}),
       ...(question ? { question } : {}),
       ...(corrections.length ? { corrections } : {}),
       ...(failureRetriesTotal ? { failureRetries: failureRetriesTotal } : {}),

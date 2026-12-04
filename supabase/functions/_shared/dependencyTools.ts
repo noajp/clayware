@@ -61,8 +61,8 @@ export const DEPENDENCY_TOOLS: ToolDef[] = [
       type: "object",
       properties: {
         target: TARGET,
-        blockerId: { type: "string" },
-        waitingId: { type: "string" },
+        blockerId: { type: "string", description: "先に進むほう（待たれるほう）の id" },
+        waitingId: { type: "string", description: "待つほうの id" },
       },
       required: ["target", "blockerId", "waitingId"],
       additionalProperties: false,

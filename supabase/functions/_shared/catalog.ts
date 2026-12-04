@@ -17,6 +17,7 @@ import { AUTOMATION_READ_TOOLS, AUTOMATION_TOOL_NAMES, AUTOMATION_WRITE_TOOLS, r
 import { RUN_EVIDENCE_TOOLS, RUN_EVIDENCE_TOOL_NAMES, runRunEvidenceTool } from "./runEvidence.ts";
 import { schemaHint, schemaViolationMessage, signatureOf, validateArgs } from "./validateArgs.ts";
 import { bindSpaceInput } from "./spaceScope.ts";
+import { readCharsFor } from "./toolResultFit.ts";
 import type { RunToolDef } from "./toolLoading.ts";
 
 // Every operation Clayware's AI can perform inside Clayware, in one list, with one
@@ -320,7 +321,7 @@ export async function runCatalogTool(
     if (RUN_EVIDENCE_TOOL_NAMES.has(name)) return await runRunEvidenceTool(db, name, input, actor);
     if (name === "createElements") return await runBatchTool(db, input, actor);
     if (DEPENDENCY_TOOL_NAMES.has(name)) return await runDependencyTool(db, name, input);
-    if (CONTEXT_TOOL_NAMES.has(name)) return await runContextTool(db, name, input, actor, spaceId);
+    if (CONTEXT_TOOL_NAMES.has(name)) return await runContextTool(db, name, input, actor, spaceId, readCharsFor(under.entry));
     if (NOTE_WRITE_TOOL_NAMES.has(name)) return await runNoteTool(db, name, input, actor.userId);
     if (ORG_TOOL_NAMES.has(name)) return await runOrgTool(db, name, input, actor.userId);
     if (AUTOMATION_TOOL_NAMES.has(name)) {
@@ -333,7 +334,7 @@ export async function runCatalogTool(
       case "strategy":
         return tool.effect === "read" ? await runStrategyTool(db, name, input) : await runStrategyWriteTool(db, name, input);
       case "files":
-        return await runFileTool(db, name, input, { spaceId });
+        return await runFileTool(db, name, input, { spaceId, readChars: readCharsFor(under.entry) });
       case "harness":
         return await runHarnessTool(db, name, input, actor);
       case "sustainment":

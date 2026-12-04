@@ -71,7 +71,7 @@ describe('runCatalogTool inside a Space', () => {
     const r = await runCatalogTool(db, 'listElements', {}, actor, { entry: 'panel', spaceId: SPACE_A });
     expect(r.ok).toBe(true);
     expect(spaceFilters(calls)).toEqual([{ table: 'elements', method: 'eq', args: ['space_object.activity_space_id', SPACE_A] }]);
-    expect(r.data).toEqual([{ id: 'e1' }]);
+    expect(r.data).toEqual({ items: [{ id: 'e1' }], nextOffset: null, total: 1 });
   });
 
   it('bounds every kind the search reads', async () => {

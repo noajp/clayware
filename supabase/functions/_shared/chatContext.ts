@@ -22,6 +22,7 @@ export interface ChatAnnounced {
   connectors?: string;
   memoryIndexIds?: string[];
   memoryBodyIds?: string[];
+  removedTools?: string[];
 }
 
 /** Pure. Splits context hint into location (view/space/entities) and business date
@@ -207,6 +208,107 @@ export function mergeFrozenTools(
     addedNames,
     frozenNames,
     unavailableNames,
+  };
+}
+
+/** Beta header for mid-conversation tool_addition / tool_removal blocks (tools-05 Part B). */
+export const MID_CONVERSATION_TOOL_CHANGES_BETA = "mid-conversation-tool-changes-2026-07-01";
+
+export type ToolChangeBlock =
+  | { type: "tool_addition"; tool: { type: "tool_reference"; name: string } }
+  | { type: "tool_removal"; tool: { type: "tool_reference"; name: string } };
+
+/** Pure. Builds tool_addition / tool_removal blocks for mid-conversation changes. */
+export function buildToolChangeBlocks(added: readonly string[], removed: readonly string[]): ToolChangeBlock[] {
+  const blocks: ToolChangeBlock[] = [];
+  for (const name of added) {
+    if (name) blocks.push({ type: "tool_addition", tool: { type: "tool_reference", name } });
+  }
+  for (const name of removed) {
+    if (name) blocks.push({ type: "tool_removal", tool: { type: "tool_reference", name } });
+  }
+  return blocks;
+}
+
+/** Pure. True when any message in `messages` contains a tool_addition or tool_removal block. */
+export function hasToolChangeBlocks(messages: readonly Msg[]): boolean {
+  for (const m of messages) {
+    if (m.role !== "system" || !Array.isArray(m.content)) continue;
+    for (const b of m.content) {
+      if (b && (b.type === "tool_addition" || b.type === "tool_removal")) return true;
+    }
+  }
+  return false;
+}
+
+/** Pure. True if the tail of `messages` is safe to append mid-conversation
+ *  tool_addition / tool_removal blocks (must follow a user message or a
+ *  preceding mid-conversation system message after a user message; never
+ *  immediately after an assistant turn ending in server tool / pause_turn). */
+export function canAppendToolChanges(messages: readonly Msg[]): boolean {
+  if (messages.length === 0) return false;
+  for (let i = messages.length - 1; i >= 0; i--) {
+    const m = messages[i];
+    if (m.role === "user") return true;
+    if (m.role === "system") continue;
+    return false;
+  }
+  return false;
+}
+
+/** Pure. Appends mid-conversation tool_addition / tool_removal blocks (when
+ *  beta is enabled and placement is valid) or a plain note fallback. Never
+ *  mutates `messages`. */
+export function appendToolChanges(
+  messages: Msg[],
+  opts: {
+    added: readonly string[];
+    removed: readonly string[];
+    useBetaToolChanges: boolean;
+    noSystemMessages?: boolean;
+  },
+): { messages: Msg[]; usedBeta: boolean } {
+  if (opts.added.length === 0 && opts.removed.length === 0) {
+    return { messages, usedBeta: false };
+  }
+  if (opts.useBetaToolChanges && !opts.noSystemMessages && canAppendToolChanges(messages)) {
+    const blocks = buildToolChangeBlocks(opts.added, opts.removed);
+    if (blocks.length > 0) {
+      return {
+        // deno-lint-ignore no-explicit-any
+        messages: [...messages, { role: "system", content: blocks as any }],
+        usedBeta: true,
+      };
+    }
+  }
+  // Plain text fallback when beta is off or provider rejects role:'system'.
+  const lines: string[] = [];
+  if (opts.added.length > 0) lines.push(`追加された道具: ${opts.added.join(", ")}`);
+  if (opts.removed.length > 0) lines.push(`外された道具（呼び出し不可）: ${opts.removed.join(", ")}`);
+  return {
+    messages: appendTurnSystemMessage(messages, `[道具の変化]\n${lines.join("\n")}`, !!opts.noSystemMessages),
+    usedBeta: false,
+  };
+}
+
+/** Pure. Diffs frozen vs live connector tool frames (CM-04 / tools-05). */
+export function diffConnectionFrame(
+  // deno-lint-ignore no-explicit-any
+  frozenTools: readonly any[],
+  // deno-lint-ignore no-explicit-any
+  liveTools: readonly any[],
+  prevConnectorsSection: string | undefined,
+  liveConnectorsSection: string | undefined,
+): {
+  added: string[];
+  removed: string[];
+  statusChanged: boolean;
+} {
+  const merged = mergeFrozenTools([...frozenTools], [...liveTools]);
+  return {
+    added: merged.addedNames,
+    removed: [...merged.unavailableNames],
+    statusChanged: (liveConnectorsSection ?? "").trim() !== (prevConnectorsSection ?? "").trim(),
   };
 }
 

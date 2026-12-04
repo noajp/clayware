@@ -14,12 +14,43 @@ export const WIDGET_TOOLS = [
   {
     name: 'tableData',
     description: 'CRUD user-managed Table data and structure under the signed-in user permissions. entity: table/column/row/cell. list is paginated (offset, limit max 100); follow nextOffset until null. get requires id, except cells use rowId+columnId. Columns/rows require tableId for list/create. Cells list requires rowId; create/update sets value, delete clears it. patch uses database snake_case fields: table name/description/icon/color/status/order_index, and activity_space_id (the Space it is for) on create; column name/type/options/order_index; row order_index; cell value. Column types text/number/date/select/checkbox. Never fabricate operational data; create only user-requested data. Read existing structure before mutations.',
-    input_schema: { type: 'object', properties: { action: {type:'string', enum:actions}, entity:{type:'string',enum:['table','column','row','cell']}, id:{type:'string'}, tableId:{type:'string'}, rowId:{type:'string'}, columnId:{type:'string'}, patch:objectSchema, offset:{type:'integer',minimum:0}, limit:{type:'integer',minimum:1,maximum:100} }, required:['action','entity'], additionalProperties:false },
+    input_schema: {
+      type: 'object',
+      properties: {
+        action: { type: 'string', enum: actions, description: 'Operation: list / get / create / update / delete' },
+        entity: { type: 'string', enum: ['table', 'column', 'row', 'cell'], description: 'Target entity kind' },
+        id: { type: 'string', description: 'Record UUID (for get / update / delete)' },
+        tableId: { type: 'string', description: 'Table UUID (for column / row list and create)' },
+        rowId: { type: 'string', description: 'Row UUID (for cell operations)' },
+        columnId: { type: 'string', description: 'Column UUID (for cell operations)' },
+        patch: { ...objectSchema, description: 'Snake_case fields to write' },
+        offset: { type: 'integer', minimum: 0, description: 'Pagination offset from previous nextOffset' },
+        limit: { type: 'integer', minimum: 1, maximum: 100, description: 'Page size (1..100)' },
+      },
+      required: ['action', 'entity'],
+      additionalProperties: false,
+    },
   },
   {
     name: 'widgetBoard',
     description: 'Read and edit widget boards under the signed-in user permissions. A board belongs to a subject and is the same for everyone who can see that subject; a widget is its own record, placed on a board, visible to whoever can see where it was created. boardKey: home:me or home:<Space UUID> (personal), campaign:<Initiative UUID>, object-overview:<UUID>, object-summary:<UUID>, element-detail:<UUID>. list: boards that have been edited, paginated. get (boardKey): board with placements {id, widget_id, zone, position, size, default_id, widget:{id,kind,params,revision}}; widget null means it was placed from somewhere you cannot see; board null means nobody has edited it and it shows the surface defaults. create (boardKey, kind, zone, optional size and params): a new widget at the end of the zone. update (widgetId): params are merged into the saved ones; zone, size and position move it and need boardKey; a widget you cannot see can be reordered within its zone but not moved to another. delete (boardKey, widgetId): takes it off the board; a widget you cannot see cannot be taken off. Off its last board a widget is deleted, together with anything it holds (a generated app and what people entered into it), for everyone — say so and get a go-ahead from the user before deleting one. Read before writing and change only what was asked.',
-    input_schema: { type:'object',properties:{action:{type:'string',enum:actions},boardKey:{type:'string'},widgetId:{type:'string'},kind:{type:'string'},zone:{type:'string',enum:zones},size:{type:'string',enum:sizes},position:{type:'number'},params:objectSchema,offset:{type:'integer',minimum:0},limit:{type:'integer',minimum:1,maximum:100}},required:['action'],additionalProperties:false },
+    input_schema: {
+      type: 'object',
+      properties: {
+        action: { type: 'string', enum: actions, description: 'Operation: list / get / create / update / delete' },
+        boardKey: { type: 'string', description: 'Target board key (e.g. home:me, campaign:<UUID>, object-overview:<UUID>)' },
+        widgetId: { type: 'string', description: 'Widget UUID (for update / delete)' },
+        kind: { type: 'string', description: 'Widget kind identifier (for create)' },
+        zone: { type: 'string', enum: zones, description: 'Board zone (band / main / rail)' },
+        size: { type: 'string', enum: sizes, description: 'Widget width (half / full)' },
+        position: { type: 'number', description: 'Zero-based order inside the zone' },
+        params: { ...objectSchema, description: 'Widget-specific parameters object' },
+        offset: { type: 'integer', minimum: 0, description: 'Pagination offset from previous nextOffset' },
+        limit: { type: 'integer', minimum: 1, maximum: 100, description: 'Page size (1..100)' },
+      },
+      required: ['action'],
+      additionalProperties: false,
+    },
   },
 ];
 function record(value: unknown): Record<string, unknown> {

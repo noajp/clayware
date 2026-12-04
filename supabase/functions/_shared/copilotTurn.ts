@@ -32,6 +32,7 @@ import { isCredentialRefusal } from "./integrationClient.ts";
 import { recordIntegrationAuthFailure } from "./credentialUseAudit.ts";
 import type { VerifyCheck } from "./verifyReads.ts";
 import type { ToolImage } from "./toolResultImages.ts";
+import { fitToolResult, fitToolResultJson, resultCapFor } from "./toolResultFit.ts";
 import { CLAY_WORK_CONTRACT, claySpeakingStyle, DEFAULT_CLAY_TONE, type ClayTone } from "./clayVoice.ts";
 
 export const COPILOT_SYSTEM_PROMPT = `あなたは Clay、Clayware（組織の仕事を人と AI が一緒に進める業務基盤）でチームの仕事を任される業務アシスタントです。依頼を受けて、道具で Clayware のデータを読み書きし、仕事を最後までやり遂げます。
@@ -385,7 +386,7 @@ export async function buildCopilotTurn(args: {
         if (verdictOf(call)?.final === "deny" && it.command) {
           const text = manifestDenyRefusal(it.command.name);
           events?.onToolResult?.({ name: call.name, ok: false, error: text.slice(0, 300) });
-          return { content: JSON.stringify({ error: text }).slice(0, 100_000), is_error: true };
+          return { content: fitToolResult({ error: text }, resultCapFor("panel")), is_error: true };
         }
         // A credential refused at call time is the connection's state, not
         // just this call's (the run's executor records it the same way):
@@ -441,9 +442,10 @@ export async function buildCopilotTurn(args: {
           // A verify read-back the call carried (B2) rides back with the
           // result, so a caller keeping per-call records (a run's policy
           // approvals) seals it beside the outcome.
+          const panelCap = resultCapFor("panel");
           return r.isError
-            ? { content: JSON.stringify({ error: r.text }).slice(0, 100_000), is_error: true, ...(r.verify ? { verify: r.verify } : {}) }
-            : { content: r.text.slice(0, 100_000), ...(r.verify ? { verify: r.verify } : {}) };
+            ? { content: fitToolResult({ error: r.text }, panelCap), is_error: true, ...(r.verify ? { verify: r.verify } : {}) }
+            : { content: fitToolResultJson(r.text, panelCap), ...(r.verify ? { verify: r.verify } : {}) };
         } catch (e) {
           const msg = await signInRefused(e instanceof Error ? e.message : String(e));
           events?.onToolResult?.({ name: call.name, ok: false, error: msg.slice(0, 300) });
@@ -548,7 +550,7 @@ export async function buildCopilotTurn(args: {
         ...(created ? { created } : {}),
       });
       return r.ok
-        ? { content: JSON.stringify(r.data).slice(0, 100_000), ...(r.images?.length ? { images: r.images } : {}) }
+        ? { content: fitToolResult(r.data, resultCapFor("panel")), ...(r.images?.length ? { images: r.images } : {}) }
         : { content: JSON.stringify({ error: r.error }), is_error: true };
     },
   };

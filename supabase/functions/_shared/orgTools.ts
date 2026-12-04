@@ -16,7 +16,7 @@ export const VISION_TOOLS: ToolDef[] = [
       type: "object",
       properties: {
         spaceId: { type: "string", description: "Space の UUID" },
-        name: { type: "string" },
+        name: { type: "string", description: "Vision の名前" },
         description: { type: "string", description: "目指す姿" },
       },
       required: ["spaceId", "name"],

@@ -5,7 +5,19 @@ const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{1
 export const MEASURE_TOOLS = [{
   name: 'campaignMeasure',
   description: 'Read/write Initiative success conditions used by Measures and OKR widgets in the same intents rows as human editors (kind=measure). actions: campaigns discovers visible Initiative IDs/names; list returns measures (optional strategyId); get/create/update/delete require strategyId, and get/update/delete require measure id. Lists return {items,nextOffset,total}; follow nextOffset. Create attaches to the Initiative root, creating that root if necessary. patch fields: title, subtitle, target_value, actual_value, unit, direction (at_least/at_most), measured_at (ISO timestamp), status (on_track/at_risk/off_track/done), order_index. Create requires nonempty title, finite target_value and direction. Numbers must be finite numbers or null, never numeric strings. Updating only a reading leaves all other fields intact; actual_value automatically stamps measured_at, null clears both. Omitted fields never reset. Cannot change kind, Initiative, parent, or owner. Read identifiers and existing values before writing. Never invent operational measurements.',
-  input_schema: {type:'object',properties:{action:{type:'string',enum:['campaigns','list','get','create','update','delete']},strategyId:{type:'string'},id:{type:'string'},patch:{type:'object',additionalProperties:true},offset:{type:'integer',minimum:0},limit:{type:'integer',minimum:1,maximum:100}},required:['action'],additionalProperties:false},
+  input_schema: {
+    type: 'object',
+    properties: {
+      action: { type: 'string', enum: ['campaigns', 'list', 'get', 'create', 'update', 'delete'], description: 'Operation: campaigns / list / get / create / update / delete' },
+      strategyId: { type: 'string', description: 'Initiative UUID' },
+      id: { type: 'string', description: 'Measure intent UUID (required for get / update / delete)' },
+      patch: { type: 'object', additionalProperties: true, description: 'Fields to set (title, subtitle, target_value, actual_value, unit, direction, measured_at, status, order_index)' },
+      offset: { type: 'integer', minimum: 0, description: 'Pagination offset from previous nextOffset' },
+      limit: { type: 'integer', minimum: 1, maximum: 100, description: 'Page size (1..100)' },
+    },
+    required: ['action'],
+    additionalProperties: false,
+  },
 }];
 function uuid(value: unknown): string {
   if (typeof value !== 'string' || !uuidPattern.test(value)) throw new Error('Expected a UUID');

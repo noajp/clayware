@@ -7,8 +7,9 @@ import { errorMessage } from "../../../_shared/boardTools.ts";
 import { runStrategyTool } from "../../../_shared/strategyTools.ts";
 import { DEFAULT_AGENT_MODEL, isAgentModel, AGENT_MODELS } from "../../../_shared/aiPricing.ts";
 import {
-  appendTurnSystemMessage, buildTurnContextDelta, CHAT_TOOLSET_VERSION, deserializeMessagesWire,
-  mergeFrozenTools, serializeMessagesWire, shouldRetireFrozenRun, stripNulText, type ChatAnnounced,
+  appendToolChanges, appendTurnSystemMessage, buildTurnContextDelta, CHAT_TOOLSET_VERSION,
+  deserializeMessagesWire, mergeFrozenTools, MID_CONVERSATION_TOOL_CHANGES_BETA,
+  serializeMessagesWire, shouldRetireFrozenRun, stripNulText, type ChatAnnounced,
 } from "../../../_shared/chatContext.ts";
 import {
   buildChatRequest, chatRefusalNote, classifyChatError, extractStreamDiagnostics, type ChatCallState,
@@ -32,7 +33,10 @@ import { displaysUnderMode, recordPolicyApproval, settlePolicyApproval } from ".
 import { parseDefinition } from "../../../_shared/definition.ts";
 import { runLoop, type Block, type LoopState, type ToolCall } from "../../../_shared/agentLoop.ts";
 import { applyDecision, makeRememberApproval, restorePendingApproval, type SavedPending } from "../../decision.ts";
-import { stripPendingImages, stripToolResultImages, toolResultText } from "../../../_shared/toolResultImages.ts";
+import {
+  externalizePendingImages, externalizeTranscriptImages, hydratePendingImages, hydrateTranscriptImages,
+  supabaseImageStore, toolResultText,
+} from "../../../_shared/toolResultImages.ts";
 import {
   buildCopilotTurn, foldCopilotContext, type CopilotTurn, type GeneratedFileSource,
 } from "../../../_shared/copilotTurn.ts";
@@ -136,15 +140,20 @@ export async function chat(a: ExecArgs, said: string): Promise<void> {
   // arrives with no pending approval, reset its frozen prefix and re-seed from
   // the kept session messages so new core tools take effect cleanly (CUX-00).
   const retiredPrefix = isMessage && !run.transcript?.pending && shouldRetireFrozenRun(run.transcript?.toolsetVersion);
+  const imageStore = supabaseImageStore(admin);
+  const imageScope = run.activity_space_id ?? run.triggered_by ?? run.id;
+  const loadedMessages = retiredPrefix ? [] : await hydrateTranscriptImages(deserializeMessagesWire(run.transcript), imageStore);
   const state: LoopState = {
-    messages: retiredPrefix ? [] : deserializeMessagesWire(run.transcript),
+    messages: loadedMessages,
     turns: run.transcript?.turns ?? 0,
     nudges: run.transcript?.nudges ?? 0,
     revisions: 0,
     sliceAborts: run.transcript?.sliceAborts ?? 0,
   };
   let containerId: string | undefined = run.transcript?.container;
-  let pending = run.transcript?.pending as SavedPending | undefined;
+  let pending = run.transcript?.pending
+    ? await hydratePendingImages(run.transcript.pending as SavedPending, imageStore)
+    : undefined;
   const hadWork = !!pending;
   const startCost = chatStartCost(a.body, run);
   const runModel = isAgentModel(run.model) ? run.model : DEFAULT_AGENT_MODEL;
@@ -339,14 +348,15 @@ export async function chat(a: ExecArgs, said: string): Promise<void> {
     ...(containerId ? { container: containerId } : {}),
   });
   const saveTranscript = async (p: SavedPending | undefined = pending) => {
-    const persisted = stripToolResultImages(state.messages);
+    const persisted = await externalizeTranscriptImages(state.messages, imageStore, imageScope);
+    const persistedPending = p ? await externalizePendingImages(p, imageStore, imageScope) : undefined;
     const transcript: Transcript = {
       messages: persisted,
       messagesJson: serializeMessagesWire(persisted),
       turns: state.turns, nudges: state.nudges, revisions: 0,
       ...(state.sliceAborts ? { sliceAborts: state.sliceAborts } : {}),
       ...carried(),
-      ...(p ? { pending: stripPendingImages(p) } : {}),
+      ...(persistedPending ? { pending: persistedPending } : {}),
     };
     const { error } = await admin.from("agent_runs").update({ transcript }).eq("id", run.id);
     if (error) throw new Error(`経過を保存できませんでした: ${error.message}`);
@@ -483,6 +493,25 @@ export async function chat(a: ExecArgs, said: string): Promise<void> {
     announced = delta.nextAnnounced;
     if (delta.deltaText) {
       state.messages = appendTurnSystemMessage(state.messages, delta.deltaText, !!callState.noSystemMessages);
+    }
+    // Emit mid-conversation tool_addition / tool_removal when frozen tools
+    // changed since the previous slice (tools-05 Part B).
+    const prevRemoved = new Set(announced.removedTools ?? []);
+    const newlyRemoved = [...mergedTools.unavailableNames].filter((n) => !prevRemoved.has(n));
+    if (mergedTools.addedNames.length > 0 || newlyRemoved.length > 0) {
+      const changed = appendToolChanges(state.messages, {
+        added: mergedTools.addedNames,
+        removed: newlyRemoved,
+        useBetaToolChanges: !!engineSnapshot.features.mid_conversation_tool_changes,
+        noSystemMessages: !!callState.noSystemMessages,
+      });
+      state.messages = changed.messages;
+      if (changed.usedBeta && !(callState.requiredBetas ?? []).includes(MID_CONVERSATION_TOOL_CHANGES_BETA)) {
+        callState.requiredBetas = [...(callState.requiredBetas ?? []), MID_CONVERSATION_TOOL_CHANGES_BETA];
+      }
+      if (newlyRemoved.length > 0) {
+        announced = { ...announced, removedTools: [...prevRemoved, ...newlyRemoved] };
+      }
     }
     await updateCopilotSessionMessages(admin, sessionId, (messages) => [...messages,
       { role: "user", content: said, at: Date.now(), ...(files.length ? { attachments: files } : {}) }]);
@@ -869,6 +898,8 @@ export async function chat(a: ExecArgs, said: string): Promise<void> {
         displays: displaysFor(p.calls),
         integrationId: turn.toolset?.tools.get(p.calls[0].name)?.integration.id ?? null,
         keep: carried(),
+        imageStore,
+        imageScope,
       });
       await updateCopilotSessionMessages(admin, sessionId, (messages) => [...messages,
         resumedAssistantMessage({

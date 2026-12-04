@@ -25,8 +25,8 @@ export const NOTE_WRITE_TOOLS: ToolDef[] = [
     input_schema: {
       type: "object",
       properties: {
-        kind: { type: "string", enum: [...NOTE_KINDS] },
-        name: { type: "string" },
+        kind: { type: "string", enum: [...NOTE_KINDS], description: "作る Note の種類（notebook / section / page）" },
+        name: { type: "string", description: "Note の名前" },
         parentId: { type: "string", description: "Notebook（section を作るとき）か Section（page を作るとき）の UUID" },
         objectId: { type: "string", description: "page を結び付ける Object の UUID" },
         elementId: { type: "string", description: "この page を Note にする Element（UUID か ELE-NNN）" },
@@ -43,8 +43,8 @@ export const NOTE_WRITE_TOOLS: ToolDef[] = [
       type: "object",
       properties: {
         id: { type: "string", description: "page の UUID" },
-        markdown: { type: "string" },
-        mode: { type: "string", enum: ["replace", "append"] },
+        markdown: { type: "string", description: "書き込む本文（Markdown）" },
+        mode: { type: "string", enum: ["replace", "append"], description: "replace（置き換え、既定）か append（末尾追記）" },
       },
       required: ["id", "markdown"],
       additionalProperties: false,

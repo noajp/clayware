@@ -28,7 +28,7 @@ Claude（Messages API・Managed Agents・Claude Code・Agent SDK）の Agentic �
 | 項目 | 状態 |
 |---|---|
 | `tools-01-schema-in-refusal` | 済（#1217）。runLoop の argumentsProblem で全道具を検査し、定義を添えて返す。残り: tool_reference を返す案は未採用（要確認のため）。 |
-| `tools-02-core-and-signature-index` | 一部済（#1217）。core に 10 個と getRunReport、索引を署名つきに。(c) 会話の連携道具を最初から読み込む案はレビューの指摘で取りやめ（prefix が変わるため）。(e) 説明文の点検テストは未着手。 |
+| `tools-02-core-and-signature-index` | 済（#1217 + Wave 2.4）。core 拡張・署名つき索引・全道具説明文（>=30字）および全トップレベル引数の説明文点検テスト。 |
 | `CM-01` | 済（#1217 の共通の検査で代替）。連携の索引に署名、MCP のスキーマは必須と宣言済みの名前だけ検査。 |
 | `UND-02` | 済（tools-01 / tools-02 と同じ）。 |
 | `chat-container-capture` | 済（#1217）。streamContainerId で message_start / message_delta から拾う。 |
@@ -60,9 +60,9 @@ Claude（Messages API・Managed Agents・Claude Code・Agent SDK）の Agentic �
 | 8 | [`EVO-09`](2026-12-clay-agentic-port/evals-observability.md#evo-09) | evals-observability | P1 | S | needs_change | 本番での append-only とキャッシュの実測（thinking block-binding の報告、cache diagnostic… | 済（Wave 2.2） |
 | 9 | [`run-request-freeze`](2026-12-clay-agentic-port/run-call.md#run-request-freeze) | run-call | P0 | M | needs_change | リクエストの形を 1 か所で組み立て、会話の間は prefix（system・tools）を動かさない規律。あわせて 400 が返ったときの… | 済（Wave 2.3） |
 | 10 | [`run-tail-cache`](2026-12-clay-agentic-port/run-call.md#run-tail-cache) | run-call | P0 | S | needs_change | エージェントループ向けのプロンプトキャッシュ（system の明示ブレークポイント＋会話末尾の自動キャッシュ）と、キャッシュを壊さない co… | 済（Wave 2.3） |
-| 11 | [`tools-03-result-size-discipline`](2026-12-clay-agentic-port/tools.md#tools-03-result-size-discipline) | tools | P0 | M | needs_change | 道具の結果の大きさの規律（送る前に大きさを決め、後から切らない。一覧は limit と続きの印を返す） | 未着手 |
-| 12 | [`tools-05-frozen-toolset-and-tool-addition`](2026-12-clay-agentic-port/tools.md#tools-05-frozen-toolset-and-tool-addition) | tools | P1 | L | needs_change | 会話途中の道具の増減（tool_addition / tool_removal）と、「tools は最初に宣言し、エントリを書き換えない」規… | 未着手 |
-| 13 | [`tools-15-tool-result-images-append-only`](2026-12-clay-agentic-port/tools.md#tools-15-tool-result-images-append-only) | tools | P2 | M | needs_change | 履歴を書き換えない画像の扱い（画像は tool_result の中に置き、バイトが変わらない参照で持つ。Files API の file_i… | 未着手 |
+| 11 | [`tools-03-result-size-discipline`](2026-12-clay-agentic-port/tools.md#tools-03-result-size-discipline) | tools | P0 | M | needs_change | 道具の結果の大きさの規律（送る前に大きさを決め、後から切らない。一覧は limit と続きの印を返す） | 済（Wave 2.4） |
+| 12 | [`tools-05-frozen-toolset-and-tool-addition`](2026-12-clay-agentic-port/tools.md#tools-05-frozen-toolset-and-tool-addition) | tools | P1 | L | needs_change | 会話途中の道具の増減（tool_addition / tool_removal）と、「tools は最初に宣言し、エントリを書き換えない」規… | 済（Wave 2.1 + 2.4） |
+| 13 | [`tools-15-tool-result-images-append-only`](2026-12-clay-agentic-port/tools.md#tools-15-tool-result-images-append-only) | tools | P2 | M | needs_change | 履歴を書き換えない画像の扱い（画像は tool_result の中に置き、バイトが変わらない参照で持つ。Files API の file_i… | 済（Wave 2.4） |
 | 14 | [`D3`](2026-12-clay-agentic-port/delegation.md#d3) | delegation | P1 | S | needs_change | （土台の修理）休んでいる run を開いた run として扱う。人の動詞の門をエンジンに置く | 未着手 |
 | 15 | [`CUX-01`](2026-12-clay-agentic-port/chat-ux.md#cux-01) | chat-ux | P0 | S | sound | セッションへの再接続（裏で走っているターンに戻る） | 未着手 |
 | 16 | [`CUX-02`](2026-12-clay-agentic-port/chat-ux.md#cux-02) | chat-ux | P0 | M | needs_change | Stop / interrupt（押した時点で本当に止まる） | 未着手 |
@@ -72,7 +72,7 @@ Claude（Messages API・Managed Agents・Claude Code・Agent SDK）の Agentic �
 | 20 | [`UND-12`](2026-12-clay-agentic-port/underused.md#und-12) | underused | P1 | M | needs_change | Messages API の共通の呼び方（構造化出力・refusal・fallbacks・計量） | 未着手 |
 | 21 | [`CM-02`](2026-12-clay-agentic-port/connectors-mcp.md#cm-02) | connectors-mcp | P0 | S | needs_change | MCP サーバへのサインイン直後に道具が使える（Claude のコネクタは認可が済むと道具一覧が出る） | 未着手 |
 | 22 | [`CM-03`](2026-12-clay-agentic-port/connectors-mcp.md#cm-03) | connectors-mcp | P0 | M | needs_change | コネクタの状態を正直に示し、再接続したら元の会話に戻る（Claude の『Connect』→ 認可 → 同じ会話で続行） | 未着手 |
-| 23 | [`CM-04`](2026-12-clay-agentic-port/connectors-mcp.md#cm-04) | connectors-mcp | P1 | M | needs_change | 会話の途中でコネクタが増減しても履歴を書き換えない（MCP の tools list_changed、Claude Code の『後から接続… | 未着手 |
+| 23 | [`CM-04`](2026-12-clay-agentic-port/connectors-mcp.md#cm-04) | connectors-mcp | P1 | M | needs_change | 会話の途中でコネクタが増減しても履歴を書き換えない（MCP の tools list_changed、Claude Code の『後から接続… | 済（Wave 2.1 + 2.4） |
 | 24 | [`memory-tools-core-scope`](2026-12-clay-agentic-port/memory-skills.md#memory-tools-core-scope) | memory-skills | P0 | S | needs_change | memory tool の「いつでも読める・書ける」(/memories を常に view / create できる)。Claude Cod… | 未着手 |
 | 25 | [`memory-capture-repair`](2026-12-clay-agentic-port/memory-skills.md#memory-capture-repair) | memory-skills | P0 | S | needs_change | Claude Code の auto-memory のうち「仕事の後に自動で残す」側。Clay の蒸留(finish / 着地)が実際に動く… | 未着手 |
 | 26 | [`harness-index-in-context`](2026-12-clay-agentic-port/memory-skills.md#harness-index-in-context) | memory-skills | P0 | M | needs_change | Agent Skills の progressive disclosure(説明は常に文脈、本文は必要時に読む)と、説明による自動選択。PR… | 未着手 |

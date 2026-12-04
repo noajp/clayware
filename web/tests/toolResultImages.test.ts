@@ -135,3 +135,70 @@ describe('runLoop passes pictures by acceptsImages', () => {
   });
 });
 
+describe('append-only storage externalization & hydration (tools-15)', () => {
+  const makeMemoryStore = () => {
+    const map = new Map<string, Uint8Array>();
+    return {
+      map,
+      store: {
+        put: async (path: string, bytes: Uint8Array) => { map.set(path, new Uint8Array(bytes)); return true; },
+        get: async (path: string) => map.get(path) ?? null,
+      },
+    };
+  };
+
+  it('round-trips both attached images and tool_result images to byte-identical JSON without keeping base64 in transcript', async () => {
+    const { map, store } = makeMemoryStore();
+    const img1 = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/iZk9HQAAAABJRU5ErkJggg==';
+    const img2 = 'R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
+    const original = [
+      {
+        role: 'user',
+        content: [
+          { type: 'image', source: { type: 'base64', media_type: 'image/png', data: img1 } },
+          { type: 'text', text: 'この画像を見て' },
+        ],
+      },
+      { role: 'assistant', content: [{ type: 'tool_use', id: 'tu1', name: 'readFile', input: { id: 'f1' } }] },
+      {
+        role: 'user',
+        content: [{
+          type: 'tool_result',
+          tool_use_id: 'tu1',
+          content: toolResultContent('{"name":"b.gif"}', [{ mimeType: 'image/gif', data: img2 }], true),
+        }],
+      },
+    ];
+
+    const saved = await imgs.externalizeTranscriptImages(original, store, 'space-1');
+    // No raw base64 remains in the persisted transcript
+    expect(JSON.stringify(saved)).not.toContain(img1);
+    expect(JSON.stringify(saved)).not.toContain(img2);
+    expect(map.size).toBe(2);
+    // Input was not mutated
+    expect(JSON.stringify(original)).toContain(img1);
+
+    const hydrated = await imgs.hydrateTranscriptImages(saved, store);
+    expect(JSON.stringify(hydrated)).toBe(JSON.stringify(original));
+  });
+
+  it('falls back to placeholder if stored bytes are missing or tampered', async () => {
+    const { map, store } = makeMemoryStore();
+    const original = [
+      {
+        role: 'user',
+        content: [{
+          type: 'tool_result',
+          tool_use_id: 'tu1',
+          content: toolResultContent('meta', [png], true),
+        }],
+      },
+    ];
+    const saved = await imgs.externalizeTranscriptImages(original, store, 'space-1');
+    // Corrupt the stored bytes
+    for (const k of map.keys()) map.set(k, new Uint8Array([1, 2, 3]));
+    const hydrated = await imgs.hydrateTranscriptImages(saved, store);
+    expect(JSON.stringify(hydrated)).toContain(IMAGE_PLACEHOLDER('image/png'));
+  });
+});
+

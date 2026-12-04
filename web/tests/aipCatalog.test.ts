@@ -16,6 +16,20 @@ describe('the tool catalog', () => {
     expect(new Set(all).size).toBe(all.length);
   });
 
+  it('gives every catalog tool a descriptive summary (>=30 chars) and every top-level property a description (tools-02)', () => {
+    const short: string[] = [];
+    const missingProp: string[] = [];
+    for (const t of catalog.CATALOG as { name: string; description: string; input_schema?: { properties?: Record<string, { description?: string }> } }[]) {
+      if ((t.description ?? '').length < 30) short.push(`${t.name}(${(t.description ?? '').length})`);
+      const props = t.input_schema?.properties ?? {};
+      for (const [k, v] of Object.entries(props)) {
+        if (!v?.description?.trim()) missingProp.push(`${t.name}.${k}`);
+      }
+    }
+    expect(short).toEqual([]);
+    expect(missingProp).toEqual([]);
+  });
+
   it('gives every entry what a cross-entry job needs: read a file, read and create a Portfolio', () => {
     for (const entry of ENTRIES) {
       const offered = names(catalog.toolsFor(entry));

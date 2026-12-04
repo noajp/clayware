@@ -106,4 +106,55 @@ describe('chatContext (chat-prefix-freeze + CUX-00 + chat-wire-stable)', () => {
     expect(ctxMod.shouldRetireFrozenRun(1, 1)).toBe(false);
     expect(ctxMod.shouldRetireFrozenRun(undefined, 1)).toBe(false);
   });
+
+  it('appends mid-conversation tool_addition / tool_removal blocks only when beta is enabled and placement is valid (tools-05 Part B)', async () => {
+    const chatReq = await import(new URL('../../supabase/functions/_shared/chatRequest.ts', import.meta.url).pathname);
+    const msgs = [{ role: 'user', content: '新しいツールで調べて' }];
+    const withBeta = ctxMod.appendToolChanges(msgs, {
+      added: ['slack__post'],
+      removed: ['gmail__send'],
+      useBetaToolChanges: true,
+    });
+    expect(withBeta.usedBeta).toBe(true);
+    expect(withBeta.messages).toHaveLength(2);
+    expect(withBeta.messages[1]).toEqual({
+      role: 'system',
+      content: [
+        { type: 'tool_addition', tool: { type: 'tool_reference', name: 'slack__post' } },
+        { type: 'tool_removal', tool: { type: 'tool_reference', name: 'gmail__send' } },
+      ],
+    });
+    // buildChatRequest automatically enables the mid-conversation tool changes beta.
+    const req = chatReq.buildChatRequest({
+      model: 'claude-sonnet-5-5',
+      systemText: 'sys',
+      tools: [],
+      messages: withBeta.messages,
+    });
+    expect(req.betas).toContain(ctxMod.MID_CONVERSATION_TOOL_CHANGES_BETA);
+
+    // Must not place tool_addition/tool_removal immediately after an assistant message.
+    const afterAssistant = ctxMod.appendToolChanges(
+      [{ role: 'user', content: 'hi' }, { role: 'assistant', content: [{ type: 'text', text: 'ok' }] }],
+      { added: ['slack__post'], removed: [], useBetaToolChanges: true },
+    );
+    expect(afterAssistant.usedBeta).toBe(false);
+
+    // Fallback text note when beta is off.
+    const fallback = ctxMod.appendToolChanges(msgs, {
+      added: ['slack__post'],
+      removed: ['gmail__send'],
+      useBetaToolChanges: false,
+    });
+    expect(fallback.usedBeta).toBe(false);
+    expect(JSON.stringify(fallback.messages[1])).toContain('slack__post');
+    expect(JSON.stringify(fallback.messages[1])).toContain('gmail__send');
+  });
+
+  it('diffs frozen vs live connector tool frames (CM-04)', () => {
+    const frozen = [{ name: 'gmail__search', description: 'g', input_schema: { type: 'object' } }];
+    const live = [{ name: 'slack__post', description: 's', input_schema: { type: 'object' } }];
+    const diff = ctxMod.diffConnectionFrame(frozen, live, 'Gmail: ok', 'Slack: ok');
+    expect(diff).toEqual({ added: ['slack__post'], removed: ['gmail__search'], statusChanged: true });
+  });
 });

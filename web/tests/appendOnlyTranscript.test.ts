@@ -5,6 +5,7 @@ const prefix = await import(new URL('../../supabase/functions/_shared/requestPre
 const chatReq = await import(new URL('../../supabase/functions/_shared/chatRequest.ts', import.meta.url).pathname);
 const chatCtx = await import(new URL('../../supabase/functions/_shared/chatContext.ts', import.meta.url).pathname);
 const turnMod = await import(new URL('../../supabase/functions/_shared/copilotTurn.ts', import.meta.url).pathname);
+const imgs = await import(new URL('../../supabase/functions/_shared/toolResultImages.ts', import.meta.url).pathname);
 
 describe('append-only transcript invariants (EVO-03)', () => {
   it('runLoop strictly appends messages across tool calls, max_tokens, and replyCheck', async () => {
@@ -82,5 +83,24 @@ describe('append-only transcript invariants (EVO-03)', () => {
 
     expect(prefix.bindingBreaks(req1, req2)).toEqual([]);
     expect(prefix.thinkingChainIntact(req1.messages, req2.messages)).toBe(true);
+  });
+
+  it('preserves exact byte equality across storage-externalized image round-trip (tools-15 + EVO-03)', async () => {
+    const map = new Map<string, Uint8Array>();
+    const store = {
+      put: async (path: string, bytes: Uint8Array) => { map.set(path, new Uint8Array(bytes)); return true; },
+      get: async (path: string) => map.get(path) ?? null,
+    };
+    const imgData = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/iZk9HQAAAABJRU5ErkJggg==';
+    const m1 = [
+      { role: 'user', content: [{ type: 'image', source: { type: 'base64', media_type: 'image/png', data: imgData } }, { type: 'text', text: '見て' }] },
+      { role: 'assistant', content: [{ type: 'thinking', thinking: 't', signature: 'sig' }, { type: 'text', text: '確認しました' }] },
+    ];
+    const saved = await imgs.externalizeTranscriptImages(m1, store, 'space-1');
+    const hydrated = await imgs.hydrateTranscriptImages(saved, store);
+    const req1 = { system: [{ type: 'text', text: 's' }], tools: [], messages: m1 };
+    const req2 = { system: [{ type: 'text', text: 's' }], tools: [], messages: [...hydrated, { role: 'user', content: '続き' }] };
+    expect(prefix.bindingBreaks(req1, req2)).toEqual([]);
+    expect(prefix.cacheBreaks(req1, req2)).toEqual([]);
   });
 });

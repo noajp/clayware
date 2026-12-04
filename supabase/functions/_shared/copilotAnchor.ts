@@ -6,7 +6,11 @@
 // are the service role's — the run's own bookkeeping, as for every
 // run; nothing reaches data the person could not reach themselves.
 
-import { stripToolResultImages } from "./toolResultImages.ts";
+import {
+  externalizePendingImages, externalizeTranscriptImages, stripPendingImages, stripToolResultImages,
+  supabaseImageStore, type TranscriptImageStore,
+} from "./toolResultImages.ts";
+import { serializeMessagesWire } from "./chatContext.ts";
 import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { canonicalCalls, type Msg, type PendingApproval } from "./agentLoop.ts";
 import { approvalSummary, type ApprovalDisplay } from "./integrationTools.ts";
@@ -40,14 +44,32 @@ export async function persistCopilotApproval(args: {
    *  context, its code execution container): carried through the pause,
    *  so the turn resumes where it was. */
   keep?: Record<string, unknown>;
+  /** Optional storage adapter for append-only image refs (tools-15). */
+  imageStore?: TranscriptImageStore;
+  imageScope?: string;
 }): Promise<PersistedApproval> {
   const { admin, run, pending } = args;
   const now = args.now ?? new Date();
   const summary = approvalSummary(args.displays);
   const inputHash = await sha256Hex(canonicalCalls(pending.calls));
+  const store = args.imageStore ?? (admin.storage ? supabaseImageStore(admin) : null);
+  const scope = args.imageScope ?? run.id;
+  const persistedMessages = store
+    ? await externalizeTranscriptImages(args.messages, store, scope)
+    : stripToolResultImages(args.messages);
+  const persistedPending = store
+    ? await externalizePendingImages(pending, store, scope)
+    : stripPendingImages(pending);
   // jsonb refuses NUL; tool output can carry it.
   const transcript = JSON.parse(
-    JSON.stringify({ ...(args.keep ?? {}), messages: stripToolResultImages(args.messages), turns: args.turns, nudges: args.nudges, pending }).replace(/\\u0000/g, ""),
+    JSON.stringify({
+      ...(args.keep ?? {}),
+      messages: persistedMessages,
+      messagesJson: serializeMessagesWire(persistedMessages),
+      turns: args.turns,
+      nudges: args.nudges,
+      pending: persistedPending,
+    }).replace(/\\u0000/g, ""),
   );
   const { error: tErr } = await admin.from("agent_runs").update({ transcript }).eq("id", run.id);
   if (tErr) throw new Error(`経過を保存できませんでした: ${tErr.message}`);
