@@ -133,7 +133,7 @@ export function StatusPicker({ element, size = 16, progress: progressOverride, t
             type="button"
             onClick={(e) => e.stopPropagation()}
             onMouseDown={(e) => e.stopPropagation()}
-            className="flex size-5 items-center justify-center rounded-full transition-colors hover:bg-[var(--surface-strong)]"
+            className="flex size-5 items-center justify-center rounded-full transition hover:bg-[var(--surface-strong)] hover:brightness-125"
             aria-label={t('Change status')}
           >
             <ElementStatusMark
