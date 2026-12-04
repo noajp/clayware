@@ -12,7 +12,10 @@ import { claySpeakingStyle, DEFAULT_CLAY_TONE, type ClayTone } from "./clayVoice
 import { copilotContextHint, type CopilotContextLike } from "./copilotTurn.ts";
 
 /** Bump when the core chat toolset changes in a way that warrants retiring idle runs. */
-export const CHAT_TOOLSET_VERSION = 1;
+export const CHAT_TOOLSET_VERSION = 2;
+
+/** Transcript context-injection shape version (2 = frozen system[0], <clay-memory> user block, role:'system' deltas). */
+export const CONTEXT_SHAPE_VERSION = 2;
 
 /** What dynamic context has already been announced into the conversation transcript. */
 export interface ChatAnnounced {

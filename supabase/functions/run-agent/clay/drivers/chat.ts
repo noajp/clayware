@@ -8,7 +8,7 @@ import { runStrategyTool } from "../../../_shared/strategyTools.ts";
 import { DEFAULT_AGENT_MODEL, isAgentModel, AGENT_MODELS } from "../../../_shared/aiPricing.ts";
 import {
   appendToolChanges, appendTurnSystemMessage, buildTurnContextDelta, CHAT_TOOLSET_VERSION,
-  deserializeMessagesWire, mergeFrozenTools, MID_CONVERSATION_TOOL_CHANGES_BETA,
+  CONTEXT_SHAPE_VERSION, deserializeMessagesWire, mergeFrozenTools, MID_CONVERSATION_TOOL_CHANGES_BETA,
   serializeMessagesWire, shouldRetireFrozenRun, stripNulText, type ChatAnnounced,
 } from "../../../_shared/chatContext.ts";
 import {
@@ -55,8 +55,9 @@ import { draftDue } from "../../draft.ts";
 import { definitionConstraintBlock, strategyConstraintSection } from "../../../_shared/constraintDrafts.ts";
 import { budgetMonthStart, loadRunBudget } from "../../budget.ts";
 import { chatBudgetNote, chatBudgetStop, chatStartCost } from "../../chatBudget.ts";
-import { captureMemories, captureScopeOf, landingWorthDistilling, loadStepTitles } from "../../memoryCapture.ts";
+import { captureMemories, captureScopeOf, DISTILL_MODEL, landingWorthDistilling, loadTurnSteps, turnStepsSinceLastMessage, turnToolCount } from "../../memoryCapture.ts";
 import { loadMemoryContext } from "../../../_shared/memoryDb.ts";
+import { memoryTurnBlock } from "../../../_shared/memoryRetrieve.ts";
 import { requestContent } from "../../../_shared/attachments.ts";
 import {
   CHAT_CALL_RESERVE_MS, MAX_CONTINUATIONS, MAX_RUN_COST_USD, MAX_TURNS_PER_SLICE, SLICE_MS, addStep, deleteStep, execute, json, loadActiveConstraints,
@@ -208,8 +209,14 @@ export async function chat(a: ExecArgs, said: string): Promise<void> {
   const mem = !isMessage ? null : await loadMemoryContext(userDb, {
     query: said,
     spaceId: context.spaceId ?? run.activity_space_id, elementId: context.elementId ?? null,
+    includePersonal: true,
   }, admin).catch(() => null);
-  if (mem) await noteMemoryUse(admin, run.id, mem.usedIds, (type, title) => bound(type, title));
+  const memTurn = mem
+    ? memoryTurnBlock(mem.indexRows, mem.bodies, announced.memoryIndexIds, announced.memoryBodyIds, mem.offerText)
+    : null;
+  if (memTurn && memTurn.usedIds.length > 0) {
+    await noteMemoryUse(admin, run.id, memTurn.usedIds, (type, title) => bound(type, title));
+  }
   // How Clay talks to this person: their own Preferences row, read as
   // them (an unread row is the default tone).
   const { data: prefs } = await userDb.from("user_preferences").select("clay_tone").eq("user_id", user.id).maybeSingle()
@@ -242,7 +249,6 @@ export async function chat(a: ExecArgs, said: string): Promise<void> {
       },
     },
     tone: turnTone,
-    ...(mem ? { memories: mem.text } : {}),
     actor: { agent: COPILOT_AGENT_NAME, userId: user.id },
     events: {
       onToolResult: (r) => {
@@ -342,6 +348,7 @@ export async function chat(a: ExecArgs, said: string): Promise<void> {
     tools: frozenTools,
     frozenAt,
     toolsetVersion,
+    contextShape: CONTEXT_SHAPE_VERSION,
     announced,
     call: callState,
     engine: engineSnapshot,
@@ -482,6 +489,14 @@ export async function chat(a: ExecArgs, said: string): Promise<void> {
       await rest("awaiting_input", "添付ファイルを使えませんでした");
       return;
     }
+    // Append <clay-memory> as an independent text block inside the user message
+    // (never inside role:'system' and never saved to ai_sessions.messages; memory-turn-block-append-only).
+    if (memTurn?.blockText) {
+      const memBlock: Block = { type: "text", text: memTurn.blockText };
+      userContent = typeof userContent === "string"
+        ? [{ type: "text", text: userContent }, memBlock]
+        : [...userContent, memBlock];
+    }
     state.messages.push({ role: "user", content: userContent });
     // Append only the dynamic context that changed since the last announcement
     // as a mid-conversation role:'system' message right after the user message
@@ -491,12 +506,12 @@ export async function chat(a: ExecArgs, said: string): Promise<void> {
       tone: turnTone,
       connectorsSection: turn.connectorsSection,
       connectorsIndex: turn.connectorsIndex,
-      memoriesText: mem?.text,
-      memoryIndexIds: mem?.indexRows.map((r) => r.id),
-      memoryBodyIds: mem?.usedIds,
       announced,
     });
-    announced = delta.nextAnnounced;
+    announced = {
+      ...delta.nextAnnounced,
+      ...(memTurn ? { memoryIndexIds: memTurn.nextAnnouncedIndexIds, memoryBodyIds: memTurn.nextAnnouncedBodyIds } : {}),
+    };
     if (delta.deltaText) {
       state.messages = appendTurnSystemMessage(state.messages, delta.deltaText, !!callState.noSystemMessages);
     }
@@ -919,30 +934,31 @@ export async function chat(a: ExecArgs, said: string): Promise<void> {
       const text = outcome.finish.message || outcome.finish.summary;
       await updateCopilotSessionMessages(admin, sessionId, (messages) => [...messages,
         resumedAssistantMessage({ text, toolEvents, connections: connectProposals, credentials: credentialAsks })]);
-      // The answer's words are already a step: the streaming call folded
-      // its draft into the reply.
+      // Memory (memory-capture-repair): run distillation synchronously BEFORE
+      // rest("awaiting_input") using Haiku 5.5 so recordUsage never races the
+      // user's next message, and count tools from steps since the last message
+      // step (including server tools).
+      const turnSteps = await loadTurnSteps(admin, run.id);
+      const turnTools = turnToolCount(turnSteps);
+      const currentTurnTitles = turnStepsSinceLastMessage(turnSteps).map((s) => s.title);
+      await captureMemories({
+        admin, userId: user.id,
+        scope: captureScopeOf(run.activity_space_id), spaceId: run.activity_space_id,
+        material: {
+          finishSummary: outcome.finish.summary, finishMessage: text,
+          stepTitles: currentTurnTitles,
+          verdictGaps: [], integrationNames: [],
+          subjectTitle: null, subjectDescription: null, personSaid: said || null,
+        },
+        call: { client: modelClient, model: DISTILL_MODEL, recordUsage },
+        budgetOk: budgetStop() === null,
+        thresholdOk: landingWorthDistilling(turnTools),
+        sourceRunId: run.id, sourceSessionId: sessionId,
+        links: { elementId: context.elementId ?? null, strategyId: context.strategyId ?? null },
+        noteKept: async (titles) => { await bound("memory", `記憶に残しました: ${titles.join("、")}`); },
+      });
       await rest("awaiting_input", outcome.finish.summary);
       await notifyDone(outcome.finish.summary);
-      // Memory: a landed chat turn that did real tool work is distilled,
-      // with the session's own boundary as its scope (the view context
-      // only links the memories to what they were about).
-      if (landingWorthDistilling(toolCallsThisTurn)) {
-        await captureMemories({
-          admin, userId: user.id,
-          scope: captureScopeOf(run.activity_space_id), spaceId: run.activity_space_id,
-          material: {
-            finishSummary: outcome.finish.summary, finishMessage: text,
-            stepTitles: await loadStepTitles(admin, run.id),
-            verdictGaps: [], integrationNames: [],
-            subjectTitle: null, subjectDescription: null, personSaid: said || null,
-          },
-          call: { client: modelClient, model: runModel, recordUsage },
-          budgetOk: budgetStop() === null,
-          sourceRunId: run.id, sourceSessionId: sessionId,
-          links: { elementId: context.elementId ?? null, strategyId: context.strategyId ?? null },
-          noteKept: async (titles) => { await bound("memory", `記憶に残しました: ${titles.join("、")}`); },
-        });
-      }
       return;
     }
     case "approval": {

@@ -51,6 +51,8 @@ export interface TaskContext {
    *  bodies entered, for the driver's use recording; never rendered. */
   memories?: string;
   memoryUsedIds?: string[];
+  /** Rendered Space harness index when no harness is bound (harness-index-in-context). */
+  harnessIndex?: string | null;
   today: string;
 }
 
@@ -161,6 +163,6 @@ ${down.join("\n")}
 - 既定のブランチに直接コミットしない。ブランチ \`clayware/${(el.display_id ?? el.id).toLowerCase()}\` を作り、そこにコミットして Pull Request を開く
 - PR のタイトルの先頭に「${el.display_id ?? ""}」を付ける。本文には、この Element の任務と、関連する Initiative のどの成功条件・意思決定に応える変更かを書く
 - 開いた PR は自動でこの Element の「コード変更」に紐付き、チームが差分を意図と照らして確かめる。マージはしない
-` : ""}${ctx.memories ? `\n${ctx.memories}\n` : ""}
+` : ""}${ctx.harnessIndex ? `\n# この Space のハーネス（合うものがあれば readHarness で読んで従う。無ければ使わない）\n${ctx.harnessIndex}\n` : ""}${ctx.memories ? `\n${ctx.memories}\n` : ""}
 今日の日付: ${ctx.today}`;
 }

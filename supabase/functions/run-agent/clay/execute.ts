@@ -63,7 +63,8 @@ import { artifactFileName, saveArtifactFile } from "../artifactFile.ts";
 import { USER_MONTHLY_BUDGET_USD } from "../budget.ts";
 import { type TaskContext, systemPrompt, taskMessage } from "../context.ts";
 import { type SavedPending, applyDecision, makeRememberApproval, restorePendingApproval } from "../decision.ts";
-import { captureMemories, captureScopeOf, loadStepTitles } from "../memoryCapture.ts";
+import { captureMemories, captureScopeOf, DISTILL_MODEL, loadStepTitles } from "../memoryCapture.ts";
+import { loadSpaceHarnessIndex } from "./contextLoad.ts";
 import { type RecordScope, readRecords, saveRecords, strategyOfElement } from "../recordStore.ts";
 import { MACHINE_TOOLS, RUNNER_ONLINE_MS, RUNNER_TOOLS, type RunnerRow, isMachineTool, isRunnerTool, machineResultText, passwordFieldOf, pickRunner, runnerOperation, runnerResultText, runnerStep, signInResultText } from "../runnerTools.ts";
 import { VERDICT_SCHEMA, VERIFY_SYSTEM, alignVerdictScoring, readVerdict, verifyPrompt } from "../verify.ts";
@@ -1616,6 +1617,12 @@ export async function execute(a: ExecArgs): Promise<void> {
       }
       // A recall's bodies count as uses of those memories (PR3).
       if (call.name === "recall_memory" && r.ok) await noteMemoryUse(admin, run.id, usedIdsOf(r.data));
+      // Track a self-selected harness read during an unbound run so
+      // outcomeCollector attributes run_outcomes.definition_id (harness-index-in-context).
+      if (call.name === "readHarness" && r.ok && !definition && r.data && typeof r.data === "object") {
+        const hid = (r.data as { id?: unknown }).id;
+        if (typeof hid === "string" && hid) readHarnessId = hid;
+      }
       // A picture the tool read (readFile on an image) rides beside the
       // text; the loop passes it on when the model takes pictures.
       return r.ok ? { content: fitToolResult(r.data, resultCapFor("element")), ...(r.images?.length ? { images: r.images } : {}) } : { content: r.error, is_error: true };
@@ -1847,7 +1854,7 @@ export async function execute(a: ExecArgs): Promise<void> {
           integrationNames: integrationSummary.filter((i) => !i.down).map((i) => i.name),
           subjectTitle: el?.title ?? null, subjectDescription: el?.description ?? null,
         },
-        call: external ? null : { client: modelClient, model, recordUsage },
+        call: external ? null : { client: modelClient, model: DISTILL_MODEL, recordUsage },
         budgetOk: spentBefore + usage.cost < budget && usage.cost < runCap,
         sourceRunId: run.id, sourceSessionId: null,
         links: { elementId: run.element_id, strategyId: recordScope?.strategyId ?? null },
@@ -2198,6 +2205,7 @@ export async function execute(a: ExecArgs): Promise<void> {
   // rest above: the person's decision finalizes the finish the
   // publish interrupted instead of resuming the loop.
   const standingPublish = pending?.publish;
+  let readHarnessId: string | null = run.transcript?.readHarnessId ?? null;
   if (run.transcript?.messages?.length) {
     const hydratedMessages = await hydrateTranscriptImages(run.transcript.messages, imageStore);
     state = { messages: hydratedMessages, turns: run.transcript.turns ?? 0, nudges: run.transcript.nudges ?? 0, revisions: run.transcript.revisions ?? 0, sliceAborts: run.transcript.sliceAborts ?? 0 };
@@ -2206,6 +2214,9 @@ export async function execute(a: ExecArgs): Promise<void> {
     if (a.body.resume) turnBudget = state.turns + maxTotalTurns;
   } else {
     const ctx = await loadContext(userDb, run, integrationSummary, null, boundMeasures);
+    if (!definition && run.activity_space_id) {
+      ctx.harnessIndex = await loadSpaceHarnessIndex(userDb, run.activity_space_id).catch(() => "");
+    }
     const task = taskMessage(ctx);
     // The injected bodies count as uses of those memories (PR3).
     if (ctx.memoryUsedIds?.length) await noteMemoryUse(admin, run.id, ctx.memoryUsedIds);
@@ -2222,6 +2233,8 @@ export async function execute(a: ExecArgs): Promise<void> {
     const defText = definition && parsedAll
       ? definition.scope === "element"
         ? definitionPrompt(definition.name, effectiveBody, parsedAll)
+        : definition.scope === "space"
+        ? `# Space の既定ハーネス「${definition.name}」（この Space 全体の方針。成果物の型とループはこの Element には課されない）\n${effectiveBody.slice(0, 40_000)}`
         : `# Portfolio の定義「${definition.name}」（この Portfolio 全体の方針。依頼した人が定めたもので、従う。成果物の型とループはこの Element には課されない）\n${effectiveBody.slice(0, 40_000)}`
       : null;
     const opening = defText ? `${task}\n\n${defText}` : task;
@@ -2270,6 +2283,7 @@ export async function execute(a: ExecArgs): Promise<void> {
       engine: engineSnapshot,
       ...(requestSnapshot ? { request: requestSnapshot } : {}),
       ...(lastMessageId ? { lastMessageId } : {}),
+      ...(readHarnessId ? { readHarnessId } : {}),
       ...(containerId ? { container: containerId } : {}),
       ...(state.sliceAborts ? { sliceAborts: state.sliceAborts } : {}),
       ...(persistedPending ? { pending: persistedPending } : {}),

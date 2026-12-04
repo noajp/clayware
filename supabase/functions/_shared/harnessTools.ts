@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { errorMessage, type BoardActor, type ToolDef, type ToolResult } from "./boardTools.ts";
 import { checkHarness, definitionReading, parseDefinition, type Diagnostic } from "./definition.ts";
+import { estimateTokens } from "./memoryRetrieve.ts";
 
 // Harnesses as skills: how a kind of work is carried out, readable from any
 // entry. A harness is a row of `definitions` in a Space; the AI lists them by
@@ -90,6 +91,38 @@ function textArg(v: unknown, label: string, max: number): string {
 export function harnessSummary(body: string): string {
   const goal = parseDefinition(body).sections.goal.split("\n").map((l) => l.replace(/^[-*]\s*/, "").trim()).find(Boolean);
   return (goal ?? "").slice(0, 140);
+}
+
+export const HARNESS_INDEX_MAX_LINES = 30;
+export const HARNESS_INDEX_TOKEN_BUDGET = 800;
+
+/**
+ * Pure. Renders an index of enabled harnesses for an unbound Element run's
+ * opening message (harness-index-in-context): up to 30 lines and 800 tokens.
+ * Space-default harness is ordered first and tagged with （既定）.
+ */
+export function harnessIndexLines(
+  defs: readonly { id: string; name: string; body?: string | null; summary?: string | null }[],
+  spaceDefaultId: string | null = null,
+): string {
+  if (!defs.length) return "";
+  const ordered = [...defs].sort((a, b) =>
+    Number(b.id === spaceDefaultId) - Number(a.id === spaceDefaultId)
+    || a.name.localeCompare(b.name)
+  );
+  const lines: string[] = [];
+  let tokens = 0;
+  for (const d of ordered) {
+    if (lines.length >= HARNESS_INDEX_MAX_LINES) break;
+    const summary = (d.summary ?? harnessSummary(d.body ?? "")).trim();
+    const defMark = spaceDefaultId && d.id === spaceDefaultId ? "（既定）" : "";
+    const line = `- ${d.name}${summary ? ` — ${summary}` : ""} [id: ${d.id}]${defMark}`;
+    const cost = estimateTokens(line);
+    if (lines.length > 0 && tokens + cost > HARNESS_INDEX_TOKEN_BUDGET) break;
+    tokens += cost;
+    lines.push(line);
+  }
+  return lines.join("\n");
 }
 
 export async function runHarnessTool(db: SupabaseClient, name: string, input: Record<string, unknown>, actor?: BoardActor): Promise<ToolResult> {

@@ -2,7 +2,14 @@
 // 振る舞いは移行前と同一。index.ts はここから再輸出し、既存の import 元は無変更。
 
 import { type ActiveConstraintFact, constraintOfferCandidate, constraintOfferText } from "../../_shared/constraintDrafts.ts";
-import { type DefinitionCandidate, resolveDefinition } from "../../_shared/definitionResolution.ts";
+import {
+  type DefinitionCandidate,
+  type DefinitionScope,
+  resolveDefinition,
+  resolveDefinitionWithScope,
+} from "../../_shared/definitionResolution.ts";
+export { type DefinitionScope, resolveDefinitionWithScope };
+import { harnessIndexLines } from "../../_shared/harnessTools.ts";
 import { loadMemoryContext } from "../../_shared/memoryDb.ts";
 import { type ProposedReading, parseProposedReadings, readingsDecision } from "../../_shared/readingsGate.ts";
 import { parseRunVerdict } from "../../_shared/runVerdict.ts";
@@ -135,35 +142,53 @@ export async function constraintOfferForConversation(
 }
 
 /** The definition an Element follows: its own, else the first enabled of its
- *  Portfolios'. A disabled definition is skipped as if its slot were empty;
- *  the skipped names come back so the run can say it went on without them. */
-export async function loadDefinition(userDb: SupabaseClient, elementId: string): Promise<{ definition: { id: string; name: string; body: string; scope: "element" | "strategy" } | null; skippedDisabled: string[] }> {
+ *  Portfolios', else the Space's default (as direction, like strategy).
+ *  A disabled definition is skipped as if its slot were empty. */
+export async function loadDefinition(userDb: SupabaseClient, elementId: string): Promise<{ definition: { id: string; name: string; body: string; scope: DefinitionScope } | null; skippedDisabled: string[] }> {
   const { data: el } = await userDb.from("elements").select("definition_id, object_id").eq("id", elementId).maybeSingle();
   const ownId = (el as { definition_id?: string | null } | null)?.definition_id ?? null;
-  const candidates: (DefinitionCandidate | null)[] = [];
-  if (ownId) {
-    const { data: own } = await userDb.from("definitions").select("id, name, enabled").eq("id", ownId).maybeSingle();
-    candidates.push((own as DefinitionCandidate | null) ?? null);
-  }
-  const own = candidates[0] ?? null;
-  if ((!own || !own.enabled) && el?.object_id) {
-    const { data: links } = await userDb.from("strategy_objects").select("strategy_id").eq("object_id", el.object_id);
+  const portfolioDefIds: string[] = [];
+  let spaceDefaultId: string | null = null;
+  if (el?.object_id) {
+    const [{ data: links }, { data: obj }] = await Promise.all([
+      userDb.from("strategy_objects").select("strategy_id").eq("object_id", el.object_id),
+      userDb.from("objects").select("activity_space_id").eq("id", el.object_id).maybeSingle(),
+    ]);
     const ids = ((links ?? []) as { strategy_id: string }[]).map((l) => l.strategy_id);
     if (ids.length) {
       const { data: s } = await userDb.from("strategies").select("definition_id").in("id", ids).not("definition_id", "is", null);
-      const defIds = [...new Set(((s ?? []) as { definition_id: string }[]).map((r) => r.definition_id).filter((d) => d !== ownId))];
-      if (defIds.length) {
-        const { data: rows } = await userDb.from("definitions").select("id, name, enabled").in("id", defIds);
-        const byId = new Map(((rows ?? []) as DefinitionCandidate[]).map((r) => [r.id, r]));
-        for (const defId of defIds) candidates.push(byId.get(defId) ?? null);
+      for (const r of (s ?? []) as { definition_id: string }[]) {
+        if (r.definition_id && !portfolioDefIds.includes(r.definition_id)) portfolioDefIds.push(r.definition_id);
       }
     }
+    const spaceId = (obj as { activity_space_id?: string | null } | null)?.activity_space_id ?? null;
+    if (spaceId) {
+      const { data: sp } = await userDb.from("activity_spaces").select("default_definition_id").eq("id", spaceId).maybeSingle();
+      spaceDefaultId = (sp as { default_definition_id?: string | null } | null)?.default_definition_id ?? null;
+    }
   }
-  const { id, skippedDisabled } = resolveDefinition(candidates);
-  if (!id) return { definition: null, skippedDisabled };
-  const { data: d } = await userDb.from("definitions").select("name, body").eq("id", id).maybeSingle();
-  if (!d) return { definition: null, skippedDisabled };
-  return { definition: { id, ...(d as { name: string; body: string }), scope: id === ownId ? "element" : "strategy" }, skippedDisabled };
+  const allIds = [...new Set([ownId, ...portfolioDefIds, spaceDefaultId].filter((x): x is string => !!x))];
+  const byId = new Map<string, DefinitionCandidate>();
+  if (allIds.length) {
+    const { data: rows } = await userDb.from("definitions").select("id, name, enabled").in("id", allIds);
+    for (const r of (rows ?? []) as DefinitionCandidate[]) byId.set(r.id, r);
+  }
+  const resolved = resolveDefinitionWithScope({ ownId, portfolioIds: portfolioDefIds, spaceDefaultId, byId });
+  if (!resolved.id || !resolved.scope) return { definition: null, skippedDisabled: resolved.skippedDisabled };
+  const { data: d } = await userDb.from("definitions").select("name, body").eq("id", resolved.id).maybeSingle();
+  if (!d) return { definition: null, skippedDisabled: resolved.skippedDisabled };
+  return { definition: { id: resolved.id, ...(d as { name: string; body: string }), scope: resolved.scope }, skippedDisabled: resolved.skippedDisabled };
+}
+
+/** Loads enabled harnesses in a Space for an unbound Element run's opening index. */
+export async function loadSpaceHarnessIndex(userDb: SupabaseClient, spaceId: string | null | undefined): Promise<string> {
+  if (!spaceId) return "";
+  const [{ data: defs }, { data: sp }] = await Promise.all([
+    userDb.from("definitions").select("id, name, body").eq("activity_space_id", spaceId).eq("enabled", true).order("name").limit(60),
+    userDb.from("activity_spaces").select("default_definition_id").eq("id", spaceId).maybeSingle(),
+  ]);
+  const defaultId = (sp as { default_definition_id?: string | null } | null)?.default_definition_id ?? null;
+  return harnessIndexLines((defs ?? []) as { id: string; name: string; body?: string | null }[], defaultId);
 }
 
 /** The measures a run on this Element may report readings for: those of
@@ -281,7 +306,7 @@ export async function loadContext(userDb: SupabaseClient, run: Run, integrations
   // run without memories, never a failed run.
   const mem = await loadMemoryContext(userDb, {
     query: [el.title, el.description ?? ""].join(" "),
-    spaceId: run.activity_space_id, elementId: run.element_id,
+    spaceId: run.activity_space_id, elementId: run.element_id, includePersonal: false,
   }).catch(() => null);
   if (mem) { ctx.memories = mem.text; ctx.memoryUsedIds = mem.usedIds; }
   return ctx;

@@ -55,13 +55,13 @@ describe('the conversational promotion offer (decision 9)', () => {
     // person to offer to, and an unseen offer must not burn the once.
     const executeLoad = index.slice(index.indexOf('relevant to this Element'));
     expect(executeLoad.slice(0, 400)).not.toContain('}, admin)');
-    expect(index).toContain('spaceId: run.activity_space_id, elementId: null,\n    }, admin)');
-    expect(chatDriver).toContain('spaceId: context.spaceId ?? run.activity_space_id, elementId: context.elementId ?? null,\n  }, admin)');
+    expect(index).toContain('spaceId: run.activity_space_id, elementId: null, includePersonal: false,\n    }, admin)');
+    expect(chatDriver).toContain('spaceId: context.spaceId ?? run.activity_space_id, elementId: context.elementId ?? null,\n    includePersonal: true,\n  }, admin)');
   });
 
   it('the funnel composes the section it returns (the shape its call sites read)', () => {
     expect(memoryDb).toContain('const section = memorySection(indexRows, bodies)');
-    expect(memoryDb).toContain('return { text, usedIds: section.usedIds, indexRows, bodies }');
+    expect(memoryDb).toContain('return { text, usedIds: section.usedIds, indexRows, bodies, offerText }');
   });
 });
 
