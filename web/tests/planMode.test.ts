@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
-const pm = await import(new URL('../../supabase/functions/_shared/planMode.ts', import.meta.url).pathname);
+const pm = await import(new URL('../../supabase/functions/_shared/activity/planMode.ts', import.meta.url).pathname);
 const cm = await import(new URL('../../supabase/functions/_shared/connectorManifest.ts', import.meta.url).pathname);
 const loop = await import(new URL('../../supabase/functions/_shared/agentLoop.ts', import.meta.url).pathname);
 const oauth = await import(new URL('../../supabase/functions/_shared/googleOAuth.ts', import.meta.url).pathname);
-const oc = await import(new URL('../../supabase/functions/_shared/outcomeCollector.ts', import.meta.url).pathname);
+const oc = await import(new URL('../../supabase/functions/_shared/activity/outcomeCollector.ts', import.meta.url).pathname);
 
 // Plan mode (B8): the plan record and its apply-time matching. The
 // security contract under test: coverage is decided by the canonical

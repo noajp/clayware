@@ -1,6 +1,6 @@
 // A Space's plan, as the app reads it. The plan itself is kept on the Space
 // row and moves only through the service; Clay's gate is enforced there too
-// (supabase/functions/_shared/plan.ts). What is here only says the same rules
+// (supabase/functions/_shared/activity/plan.ts). What is here only says the same rules
 // on screen, so a person learns the limit before they meet the refusal.
 
 export type SpacePlan = 'free' | 'team' | 'enterprise';

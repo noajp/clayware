@@ -1,10 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-// The draft test round (supabase/functions/_shared/draftTest.ts) against
+// The draft test round (supabase/functions/_shared/activity/draftTest.ts) against
 // an in-memory store and a stubbed fetch: reads run, writes are never
 // sent, authentication needs its negative control, and a passing round
 // freezes the tested content and puts the draft in front of the owners.
-const dt = await import(new URL('../../supabase/functions/_shared/draftTest.ts', import.meta.url).pathname);
+const dt = await import(new URL('../../supabase/functions/_shared/activity/draftTest.ts', import.meta.url).pathname);
 
 const MANIFEST = {
   version: 1,

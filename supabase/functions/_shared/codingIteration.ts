@@ -25,7 +25,7 @@
 import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { MAX_REVISIONS } from "./agentLoop.ts";
 import type { ActingSession } from "./actAs.ts";
-import { parseDefinition, type ParsedDefinition } from "./definition.ts";
+import { parseDefinition, type ParsedDefinition } from "./activity/definition.ts";
 import { deriveScopeFromDefinition, loadDerivationIntegrations, rootChainScope, strategyIdForObject } from "./chainScope.ts";
 import { fetchPull, githubTokens, upsertCodeChange, withGithubToken, type PullRef } from "./github.ts";
 

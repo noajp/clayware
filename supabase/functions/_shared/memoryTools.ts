@@ -15,14 +15,14 @@
 // "remember it differently" replaces rather than piles up.
 
 import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { errorMessage, type BoardActor, type ToolDef, type ToolResult } from "./boardTools.ts";
+import { errorMessage, type BoardActor, type ToolDef, type ToolResult } from "./activity/boardTools.ts";
 import {
   fingerprintOf, supersedeTargetFor, topicKeyOf, type MemoryCandidate, type MemoryKind, MEMORY_KINDS,
 } from "./memoryStore.ts";
 import { scrubCandidate } from "./memoryScrub.ts";
 import {
   MAX_OPEN_PROMOTION_DRAFTS_PER_REQUESTER, MAX_OPEN_PROMOTION_DRAFTS_PER_SPACE, PROMOTION_OPEN_STATUSES,
-} from "./promotion.ts";
+} from "./activity/promotion.ts";
 import { pendingCapabilityTopicKey } from "./pendingCapability.ts";
 
 export const RECALL_TOOL: ToolDef = {

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 // Deno dependencies belong to the Edge runtime, not the web compiler graph.
 const guide = await import(new URL('../../supabase/functions/_shared/claywareGuide.ts', import.meta.url).pathname);
-const board = await import(new URL('../../supabase/functions/_shared/boardTools.ts', import.meta.url).pathname);
+const board = await import(new URL('../../supabase/functions/_shared/activity/boardTools.ts', import.meta.url).pathname);
 const { mcpTools, mcpHost } = await import(new URL('../../supabase/functions/clayware-mcp/tools.ts', import.meta.url).pathname);
 const { INSTRUCTIONS } = await import(new URL('../../supabase/functions/clayware-mcp/protocol.ts', import.meta.url).pathname);
 const kinds = await import('../src/Function/shared/elementActionKinds');

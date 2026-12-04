@@ -27,7 +27,7 @@ describe('the Note Markdown copy', () => {
 });
 
 describe('Element progress from outside', async () => {
-  const board = await import(new URL('../../supabase/functions/_shared/boardTools.ts', import.meta.url).pathname);
+  const board = await import(new URL('../../supabase/functions/_shared/activity/boardTools.ts', import.meta.url).pathname);
   it('takes a whole percent 0–100, or null to clear', () => {
     expect(board.progressOf(42.4)).toEqual({ ok: true, value: 42 });
     expect(board.progressOf('70')).toEqual({ ok: true, value: 70 });

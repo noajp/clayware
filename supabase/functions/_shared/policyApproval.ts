@@ -21,7 +21,7 @@ import { canonicalCalls, type ToolCall } from "./agentLoop.ts";
 import { approvalSummary, type ApprovalDisplay } from "./integrationTools.ts";
 import { sha256Hex } from "./googleOAuth.ts";
 import type { ApprovalMode } from "./approvalPolicy.ts";
-import type { VerifyCheck } from "./verifyReads.ts";
+import type { VerifyCheck } from "./activity/verifyReads.ts";
 
 /** Who lifted the ask this record stands for: the Space's mode
  *  ("policy") or the action's earned track record ("track-record"). */

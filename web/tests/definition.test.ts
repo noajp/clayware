@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-const def = await import(new URL('../../supabase/functions/_shared/definition.ts', import.meta.url).pathname);
+const def = await import(new URL('../../supabase/functions/_shared/activity/definition.ts', import.meta.url).pathname);
 
 const ISUCON = `# 目的
 本番終了時点のスコアを最大にする
@@ -298,7 +298,7 @@ describe('input rows (Automation builder §6)', () => {
 describe('the web copy of the harness reader', () => {
   it('is the same file run-agent and the Planner use', async () => {
     const { readFileSync } = await import('node:fs');
-    const fn = readFileSync(new URL('../../supabase/functions/_shared/definition.ts', import.meta.url), 'utf8');
+    const fn = readFileSync(new URL('../../supabase/functions/_shared/activity/definition.ts', import.meta.url), 'utf8');
     const web = readFileSync(new URL('../src/AIP/harness/harnessDefinition.ts', import.meta.url), 'utf8');
     expect(web).toBe(fn);
   });

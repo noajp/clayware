@@ -4,9 +4,9 @@ import { describe, expect, it } from 'vitest';
 // who may be given its work, and which Space its runs are in.
 // Deno dependencies belong to the Edge runtime, not the web compiler graph.
 const at = (f: string) => new URL(`../../supabase/functions/${f}`, import.meta.url).pathname;
-const { newObjectSpace } = await import(at('_shared/boardTools.ts'));
+const { newObjectSpace } = await import(at('_shared/activity/boardTools.ts'));
 const { runCatalogTool } = await import(at('_shared/catalog.ts'));
-const { runStrategyWriteTool } = await import(at('_shared/strategyTools.ts'));
+const { runStrategyWriteTool } = await import(at('_shared/activity/strategyTools.ts'));
 const { planRequest, toResponse } = await import(at('clayware-api/routes.ts'));
 const { childSpaceOf } = await import(at('_shared/chainScope.ts'));
 

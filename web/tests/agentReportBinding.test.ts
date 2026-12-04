@@ -14,7 +14,7 @@ import { describe, expect, it } from 'vitest';
 const report = await import(new URL('../../supabase/functions/_shared/agentReportTools.ts', import.meta.url).pathname) as unknown as {
   runAgentReportTool: (db: unknown, name: string, input: Record<string, unknown>, actor: { agent: string; userId: string }, notify?: unknown, binding?: { elementId?: string | null; onResolveFailure?: (f: { idArg: string; stage: string; userId: string | null }) => void }) => Promise<{ ok: boolean; error?: string; data?: Record<string, unknown> }>;
 };
-const board = await import(new URL('../../supabase/functions/_shared/boardTools.ts', import.meta.url).pathname) as unknown as {
+const board = await import(new URL('../../supabase/functions/_shared/activity/boardTools.ts', import.meta.url).pathname) as unknown as {
   resolveElementIdTraced: (db: unknown, idArg: string) => Promise<{ id: string | null; stage: string }>;
 };
 

@@ -1,4 +1,4 @@
-import type { ToolDef } from "../_shared/boardTools.ts";
+import type { ToolDef } from "../_shared/activity/boardTools.ts";
 import { RECORD_TOOLS } from "./records.ts";
 import { isCatalogTool, toolsFor } from "../_shared/catalog.ts";
 import type { RunToolDef } from "../_shared/toolLoading.ts";

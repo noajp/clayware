@@ -38,12 +38,12 @@ import {
   McpSession, callHttp, httpIsRead, httpPseudoAction, isAuthFailure, isSafeEndpoint, pointsAtClayware, resolveCredential,
   type IntegrationRow, type RemoteTool,
 } from "./integrationClient.ts";
-import type { ReplayTransport } from "./definitionTests.ts";
+import type { ReplayTransport } from "./activity/definitionTests.ts";
 import { isGoogleDriveRow } from "./googleOAuth.ts";
 import { connectorMatches, lastTestNeedsReauth } from "./connectorNeeds.ts";
 import { isGithubOAuthRow } from "./githubOAuth.ts";
 import { signInOf } from "./oauthProviders.ts";
-import { runVerifyRead, verifyDiffText, type VerifyCheck } from "./verifyReads.ts";
+import { runVerifyRead, verifyDiffText, type VerifyCheck } from "./activity/verifyReads.ts";
 import { applyBodyBuilder, applyResponseTransform } from "./manifestTransforms.ts";
 import { loadToolPlans, planCacheState, planFingerprint, saveToolPlan } from "./integrationPlans.ts";
 import { takeStashedCredentialForIntegration } from "./credentialRequests.ts";

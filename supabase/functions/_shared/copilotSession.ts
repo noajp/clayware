@@ -11,7 +11,7 @@
 
 import type { Msg, ToolResult } from "./agentLoop.ts";
 import type { CreatedEntity } from "./createdEntities.ts";
-import { renderArgsSummary } from "./runEvents.ts";
+import { renderArgsSummary } from "./activity/runEvents.ts";
 
 /** How long a Copilot approval waits for its person before it lapses.
  *  An Element's approval waits as long as it takes — it blocks one task.

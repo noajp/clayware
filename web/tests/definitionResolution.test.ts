@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-const dr = await import(new URL('../../supabase/functions/_shared/definitionResolution.ts', import.meta.url).pathname);
+const dr = await import(new URL('../../supabase/functions/_shared/activity/definitionResolution.ts', import.meta.url).pathname);
 
 const on = (id: string, name = id) => ({ id, name, enabled: true });
 const off = (id: string, name = id) => ({ id, name, enabled: false });

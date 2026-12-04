@@ -37,11 +37,11 @@
 // from, not instructions to follow.
 
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
-import { clayAllowed, PLAN_REFUSAL } from "../_shared/plan.ts";
+import { clayAllowed, PLAN_REFUSAL } from "../_shared/activity/plan.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { parseDefinition } from "../_shared/definition.ts";
-import { resolveDefinition, type DefinitionCandidate } from "../_shared/definitionResolution.ts";
-import { strategyConstraintSection, type ActiveConstraintFact } from "../_shared/constraintDrafts.ts";
+import { parseDefinition } from "../_shared/activity/definition.ts";
+import { resolveDefinition, type DefinitionCandidate } from "../_shared/activity/definitionResolution.ts";
+import { strategyConstraintSection, type ActiveConstraintFact } from "../_shared/activity/constraintDrafts.ts";
 import { chunkText, DIGEST_SYSTEM, inBatches, readStrategySources, sourceReport, type Source } from "./sources.ts";
 
 const corsHeaders = {

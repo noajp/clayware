@@ -25,7 +25,7 @@
 //   class (design §7) — its publish always asks, in every mode,
 //   and approving it widens nothing.
 
-import type { CodingDeclaration } from "./definition.ts";
+import type { CodingDeclaration } from "./activity/definition.ts";
 import type { ChangeSet, CodingTarget } from "./codingLoop.ts";
 
 // ── The patch, read as files ─────────────────────────────────────────

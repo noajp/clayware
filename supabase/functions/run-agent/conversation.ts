@@ -10,7 +10,7 @@
 // into Objects and Elements stays the Planner's: the agent hands it over
 // when the person asks for a plan, and the person adopts the draft.
 
-import type { ToolDef } from "../_shared/boardTools.ts";
+import type { ToolDef } from "../_shared/activity/boardTools.ts";
 import { toolsFor } from "../_shared/catalog.ts";
 import type { RunToolDef } from "../_shared/toolLoading.ts";
 import type { ToolKind } from "../_shared/agentLoop.ts";

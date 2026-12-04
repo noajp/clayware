@@ -3,7 +3,7 @@
 // `{ message, code, details, hint }` — so the common habit of coercing a
 // caught value with String() renders a failed call as the literal text
 // "[object Object]" on the surface. This is the web twin of the engine's
-// errorMessage (_shared/boardTools.ts): an Error's message, a plain
+// errorMessage (_shared/activity/boardTools.ts): an Error's message, a plain
 // object's message when it carries one, a string as itself, and anything
 // else a human fallback sentence — never a raw object. (A
 // functions.invoke error's body is read by the caller that unwraps it —

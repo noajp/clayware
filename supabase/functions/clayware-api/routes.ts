@@ -1,4 +1,4 @@
-import type { ToolDef, ToolResult } from "../_shared/boardTools.ts";
+import type { ToolDef, ToolResult } from "../_shared/activity/boardTools.ts";
 import { sanitizeName } from "../_shared/callerName.ts";
 import {
   EXTERNAL_READ_TOOLS, EXTERNAL_WRITE_TOOLS, externalToolDefs, isReadTool, type ExternalTool,

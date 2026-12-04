@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-const gate = await import(new URL('../../supabase/functions/_shared/readingsGate.ts', import.meta.url).pathname);
+const gate = await import(new URL('../../supabase/functions/_shared/activity/readingsGate.ts', import.meta.url).pathname);
 const { validateProposals, readingsDecision, parseProposedReadings, readingsSummaryLine } = gate;
 
 const BOUND = [

@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
 // P-22: the mechanical action log's writer and summariser
-// (supabase/functions/_shared/runEvents.ts). The log's worth is
+// (supabase/functions/_shared/activity/runEvents.ts). The log's worth is
 // exactly what it refuses to hold — a raw value, a secret's length,
 // a model's words — so most of these tests are about absence: the
 // canary is placed, and the record is searched for it.
 
-const mod = await import(new URL('../../supabase/functions/_shared/runEvents.ts', import.meta.url).pathname) as unknown as {
+const mod = await import(new URL('../../supabase/functions/_shared/activity/runEvents.ts', import.meta.url).pathname) as unknown as {
   summarizeArgs: (input: Record<string, unknown>, schema?: unknown, depth?: number) => Promise<Record<string, unknown>>;
   renderArgsSummary: (input: Record<string, unknown>, schema?: unknown, depth?: number) => string;
   errorClassOf: (text: string | null | undefined) => string;

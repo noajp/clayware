@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-const sd = await import(new URL('../../supabase/functions/_shared/stateDiff.ts', import.meta.url).pathname);
+const sd = await import(new URL('../../supabase/functions/_shared/activity/stateDiff.ts', import.meta.url).pathname);
 
 // The diff primitive (B2): field equality between what a write intended
 // and what a read-back found — the whole of the check, by design.

@@ -19,7 +19,7 @@ async function sha256Hex(text: string): Promise<string> {
 }
 
 /** The definition body hash a test result binds to — the web twin
- *  of the server recipe (_shared/definitionTests.ts'
+ *  of the server recipe (_shared/activity/definitionTests.ts'
  *  definitionBodyHash, itself B6's): sha256 of the canonical
  *  { kind, body }. The agreement test pins them together. */
 export async function definitionBodyHashWeb(body: string): Promise<string> {

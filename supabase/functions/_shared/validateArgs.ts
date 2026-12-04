@@ -15,7 +15,7 @@
 // A schema using more than the subset is checked for the subset it
 // declares; unknown keywords are ignored, never guessed at.
 
-import { SCHEMA_VIOLATION_PREFIX } from "./runEvents.ts";
+import { SCHEMA_VIOLATION_PREFIX } from "./activity/runEvents.ts";
 
 type Schema = {
   type?: string;

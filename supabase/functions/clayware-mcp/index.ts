@@ -26,7 +26,7 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { authenticateCaller, MISSING_TOKEN } from "../_shared/callerAuth.ts";
 import { callerNotifier } from "../_shared/callerNotify.ts";
-import { measurementAdmin } from "../_shared/measurementClient.ts";
+import { measurementAdmin } from "../_shared/activity/measurementClient.ts";
 import { isProtectedResourcePath, protectedResourceMetadata, wwwAuthenticate } from "./oauth.ts";
 import { acceptsProtocolHeader, clientLabel, clientName, handleBody } from "./protocol.ts";
 import { mcpHost } from "./tools.ts";

@@ -1,6 +1,6 @@
 import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { actionOf, dateFieldsError, ELEMENT_ACTIONS, normalizeStatusPatch, spanError, type BoardActor, type ToolDef, type ToolResult } from "./boardTools.ts";
-import { basisErrorText, bindBasis, type BasisRefusal } from "./elementBasis.ts";
+import { actionOf, dateFieldsError, ELEMENT_ACTIONS, normalizeStatusPatch, spanError, type BoardActor, type ToolDef, type ToolResult } from "./activity/boardTools.ts";
+import { basisErrorText, bindBasis, type BasisRefusal } from "./activity/elementBasis.ts";
 
 // Several Elements under one Object in one write. Filing a list one
 // createElement at a time spent a tool call, an insert and an audit insert per

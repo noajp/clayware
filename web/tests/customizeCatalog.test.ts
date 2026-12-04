@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 
-const def = await import(new URL('../../supabase/functions/_shared/definition.ts', import.meta.url).pathname);
+const def = await import(new URL('../../supabase/functions/_shared/activity/definition.ts', import.meta.url).pathname);
 const read = (name: string) => readFileSync(new URL(`../../supabase/migrations/${name}`, import.meta.url), 'utf8');
 const sql = read('20261114090000_customize_catalog.sql') + read('20261117090000_harnesses.sql');
 

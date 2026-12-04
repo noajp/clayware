@@ -14,7 +14,7 @@
 // material reached it, and runtime values (names, amounts, dates from
 // the source run) are never baked into a definition.
 
-import type { ToolDef } from "../_shared/boardTools.ts";
+import type { ToolDef } from "../_shared/activity/boardTools.ts";
 import type { RunToolDef } from "../_shared/toolLoading.ts";
 import type { ToolKind } from "../_shared/agentLoop.ts";
 

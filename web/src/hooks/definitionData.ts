@@ -6,7 +6,7 @@ import type { AiWeight } from '@/types/database';
 
 // Harnesses (stored as `definitions`): how a kind of work is carried out by
 // AI, written once by a person and followed by the agent engine
-// (supabase/functions/_shared/definition.ts reads and checks them). A Space
+// (supabase/functions/_shared/activity/definition.ts reads and checks them). A Space
 // keeps a library and may name one as its default, which a Portfolio is
 // worked by when it names none; an Element may name its own. Members of the
 // Space read and write (RLS); the author or a Space owner deletes.

@@ -44,8 +44,8 @@ import {
   type Manifest, type ManifestCommand,
 } from "./connectorManifest.ts";
 import { integrationPrefix } from "./integrationTools.ts";
-import { windowStartOf } from "./outcomeCollector.ts";
-import type { VerifyCheck } from "./verifyReads.ts";
+import { windowStartOf } from "./activity/outcomeCollector.ts";
+import type { VerifyCheck } from "./activity/verifyReads.ts";
 
 /** The autonomy policy — the program's numbers, in one named place
  *  (design §4.2, owner-adopted defaults). They are policy, not

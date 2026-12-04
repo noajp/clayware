@@ -33,7 +33,7 @@ import Anthropic from "npm:@anthropic-ai/sdk@0.110.0";
 import type { Msg } from "../_shared/agentLoop.ts";
 import { requestContent, type Attachment } from "../_shared/attachments.ts";
 import { DEFAULT_AGENT_MODEL } from "../_shared/aiPricing.ts";
-import { clayAllowed, callerClient, PLAN_REFUSAL } from "../_shared/plan.ts";
+import { clayAllowed, callerClient, PLAN_REFUSAL } from "../_shared/activity/plan.ts";
 
 const MODEL = DEFAULT_AGENT_MODEL;
 // Room for one answer that files a batch of Elements with descriptions.

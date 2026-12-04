@@ -6,21 +6,21 @@ import Anthropic from "npm:@anthropic-ai/sdk@0.110.0";
 import { costAt, type ModelUsage } from "../../../_shared/aiPricing.ts";
 import { toolParamsFor, type RunToolDef } from "../../../_shared/toolLoading.ts";
 import { catalogTool } from "../../../_shared/catalog.ts";
-import { makeRunEventSink, recordRunEvent } from "../../../_shared/runEvents.ts";
+import { makeRunEventSink, recordRunEvent } from "../../../_shared/activity/runEvents.ts";
 import { matchPendingCapabilities } from "../../../_shared/pendingCapability.ts";
 import { resolveAgentConfig, type WorkerConfigRow } from "../../agentConfig.ts";
 import { parseManifest } from "../../../_shared/connectorManifest.ts";
 import { parseRunVerdict } from "../../../_shared/runVerdict.ts";
 import { correctionExhaustedSignals, type ExhaustedRunFact } from "../../../_shared/correctionEnvelope.ts";
-import { parseProposedReadings } from "../../../_shared/readingsGate.ts";
+import { parseProposedReadings } from "../../../_shared/activity/readingsGate.ts";
 import { runLoop, type LoopState, type ToolCall } from "../../../_shared/agentLoop.ts";
 import {
   buildHeartbeatSnapshot, carryDigestFingerprints, digestTitleFor, fingerprintOf, HEARTBEAT_KIND_LABEL,
   type HeartbeatSignal,
 } from "../../../_shared/heartbeatSnapshot.ts";
 import { credentialAnomalySignals, type CredentialUseFact } from "../../../_shared/credentialAnomalies.ts";
-import { calibrationCandidateSignals, type CalibrationCandidateFact } from "../../../_shared/verifierCalibration.ts";
-import { constraintDraftSignals } from "../../../_shared/constraintDrafts.ts";
+import { calibrationCandidateSignals, type CalibrationCandidateFact } from "../../../_shared/activity/verifierCalibration.ts";
+import { constraintDraftSignals } from "../../../_shared/activity/constraintDrafts.ts";
 import { loadRunBudget } from "../../budget.ts";
 import {
   HEARTBEAT_MAX_TURNS, MAX_HEARTBEAT_WAKE_COST_USD, SLICE_MS, addStep, execute, stepBase, stepNext,

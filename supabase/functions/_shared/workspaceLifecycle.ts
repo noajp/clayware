@@ -39,7 +39,7 @@ import {
   type CapViolation, type WorkspaceProvider, type WorkspaceRecord, type WorkspaceSpendRow,
 } from "./workspaces.ts";
 import { createSpritesProvider, spritesConfigFromEnv, type SpritesConfig } from "./spritesProvider.ts";
-import type { MachineRequirement } from "./definition.ts";
+import type { MachineRequirement } from "./activity/definition.ts";
 
 type GetEnv = (name: string) => string | undefined;
 

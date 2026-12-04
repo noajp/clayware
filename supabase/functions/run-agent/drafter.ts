@@ -11,7 +11,7 @@
 // secret, and the draft record has no column for one; the credential is
 // entered later, by the owner, on the review screen.
 
-import type { ToolDef } from "../_shared/boardTools.ts";
+import type { ToolDef } from "../_shared/activity/boardTools.ts";
 import type { RunToolDef } from "../_shared/toolLoading.ts";
 import type { ToolKind } from "../_shared/agentLoop.ts";
 

@@ -2,9 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { conversationItems, workTally } from '@/ActivitySpace/strategy/initiative/conversationModel';
 
 const OPENING_SEPARATOR = '\n---\n';
-const strategyTools = await import(new URL('../../supabase/functions/_shared/strategyTools.ts', import.meta.url).pathname);
+const strategyTools = await import(new URL('../../supabase/functions/_shared/activity/strategyTools.ts', import.meta.url).pathname);
 const conversation = await import(new URL('../../supabase/functions/run-agent/conversation.ts', import.meta.url).pathname);
-const def = await import(new URL('../../supabase/functions/_shared/definition.ts', import.meta.url).pathname);
+const def = await import(new URL('../../supabase/functions/_shared/activity/definition.ts', import.meta.url).pathname);
 
 describe('intentPatch', () => {
   const { intentPatch } = strategyTools;

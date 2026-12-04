@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { errorMessage, quoteFilterValue, resolveElementId, type BoardActor, type ToolDef, type ToolResult } from "./boardTools.ts";
+import { errorMessage, quoteFilterValue, resolveElementId, type BoardActor, type ToolDef, type ToolResult } from "./activity/boardTools.ts";
 import { htmlToMarkdown } from "./readableText.ts";
-import { linkOf, placedFilesOf } from "./recordLinks.ts";
+import { linkOf, placedFilesOf } from "./activity/recordLinks.ts";
 import { inSpace, spaceSelect } from "./spaceScope.ts";
 
 // Reads that let an AI find its way around the record the way a person does

@@ -10,16 +10,16 @@ import { describe, expect, it } from 'vitest';
 const protocol = await import(new URL('../../supabase/functions/clayware-mcp/protocol.ts', import.meta.url).pathname) as unknown as {
   measurementOf: (params: Record<string, unknown>) => { measurement?: { run_id: string; token: string }; args: Record<string, unknown> };
 };
-const measure = await import(new URL('../../supabase/functions/_shared/runMeasurement.ts', import.meta.url).pathname) as unknown as {
+const measure = await import(new URL('../../supabase/functions/_shared/activity/runMeasurement.ts', import.meta.url).pathname) as unknown as {
   beginMeasuredRun: (userDb: unknown, admin: unknown, actor: { userId: string }, args: Record<string, unknown>) => Promise<{ ok: boolean; error?: string; data?: { run_id: string; token: string; reused?: boolean } }>;
   endMeasuredRun: (userDb: unknown, admin: unknown, actor: { userId: string }, args: Record<string, unknown>) => Promise<{ ok: boolean; error?: string; data?: Record<string, unknown> }>;
   verifyMeasurementToken: (admin: unknown, runId: string, token: string) => Promise<boolean>;
   recordMeasurementBadToken: (admin: unknown, runId: string) => Promise<void>;
 };
-const evidence = await import(new URL('../../supabase/functions/_shared/runEvidence.ts', import.meta.url).pathname) as unknown as {
+const evidence = await import(new URL('../../supabase/functions/_shared/activity/runEvidence.ts', import.meta.url).pathname) as unknown as {
   runRunEvidenceTool: (db: unknown, name: string, args: Record<string, unknown>, actor: { userId: string }) => Promise<{ ok: boolean; error?: string; data?: Record<string, unknown> }>;
 };
-const eventsMod = await import(new URL('../../supabase/functions/_shared/runEvents.ts', import.meta.url).pathname) as unknown as {
+const eventsMod = await import(new URL('../../supabase/functions/_shared/activity/runEvents.ts', import.meta.url).pathname) as unknown as {
   resetRunEventSeqCache: () => void;
 };
 

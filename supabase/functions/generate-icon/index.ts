@@ -1,6 +1,6 @@
 import 'jsr:@supabase/functions-js/edge-runtime.d.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.86.2';
-import { clayAllowed, PLAN_REFUSAL } from '../_shared/plan.ts';
+import { clayAllowed, PLAN_REFUSAL } from '../_shared/activity/plan.ts';
 
 // Draws icons from words, when someone asks in the icon picker. Returns a few
 // drafts to choose from; nothing is saved here. The web app reads every

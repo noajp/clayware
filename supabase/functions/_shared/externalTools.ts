@@ -1,13 +1,13 @@
 import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { BOARD_TOOLS, errorMessage, runBoardTool, type BoardActor, type ToolDef, type ToolResult } from "./boardTools.ts";
-import { STRATEGY_TOOLS, runStrategyTool } from "./strategyTools.ts";
+import { BOARD_TOOLS, errorMessage, runBoardTool, type BoardActor, type ToolDef, type ToolResult } from "./activity/boardTools.ts";
+import { STRATEGY_TOOLS, runStrategyTool } from "./activity/strategyTools.ts";
 import { AGENT_REPORT_TOOLS, isAgentReportTool, runAgentReportTool, type CallerNotifier, type ReportBinding } from "./agentReportTools.ts";
 import type { CallerAccess } from "./callerAuth.ts";
 import { CATALOG, catalogTool, effectOfCall, offeredIn, runCatalogTool, type ToolEffect } from "./catalog.ts";
 import { WIDGET_TOOLS, runWidgetTool } from "./widgetTools.ts";
 import { GUIDE_TOOL, runGuideTool, steeredDescription, steerRefusal } from "./claywareGuide.ts";
 import { SUSTAINMENT_TOOLS, SUSTAINMENT_TOOL_NAMES, runSustainmentTool } from "./sustainment/sustainmentTools.ts";
-import { MEASUREMENT_TOOLS, MEASUREMENT_TOOL_NAMES } from "./runMeasurement.ts";
+import { MEASUREMENT_TOOLS, MEASUREMENT_TOOL_NAMES } from "./activity/runMeasurement.ts";
 
 // What a caller outside the app may do — through MCP (clayware-mcp) or REST
 // (clayware-api); both read this one list. Reads, plus the writes a person

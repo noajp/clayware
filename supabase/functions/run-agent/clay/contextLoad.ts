@@ -1,12 +1,12 @@
 // run-agent/index.ts から逐語で切り出した共通配管（Stage 3）。
 // 振る舞いは移行前と同一。index.ts はここから再輸出し、既存の import 元は無変更。
 
-import { type ActiveConstraintFact, constraintOfferCandidate, constraintOfferText } from "../../_shared/constraintDrafts.ts";
-import { type DefinitionCandidate, resolveDefinition } from "../../_shared/definitionResolution.ts";
+import { type ActiveConstraintFact, constraintOfferCandidate, constraintOfferText } from "../../_shared/activity/constraintDrafts.ts";
+import { type DefinitionCandidate, resolveDefinition } from "../../_shared/activity/definitionResolution.ts";
 import { loadMemoryContext } from "../../_shared/memoryDb.ts";
-import { type ProposedReading, parseProposedReadings, readingsDecision } from "../../_shared/readingsGate.ts";
+import { type ProposedReading, parseProposedReadings, readingsDecision } from "../../_shared/activity/readingsGate.ts";
 import { parseRunVerdict } from "../../_shared/runVerdict.ts";
-import { runStrategyTool } from "../../_shared/strategyTools.ts";
+import { runStrategyTool } from "../../_shared/activity/strategyTools.ts";
 import { delegationOf } from "../advance.ts";
 import { addStep } from "./runLifecycle.ts";
 import { type TaskContext } from "../context.ts";

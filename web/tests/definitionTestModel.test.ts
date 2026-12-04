@@ -11,7 +11,7 @@ import {
 } from '@/AIP/harness/definitionTestModel';
 import type { DefinitionTest } from '@/types/database';
 
-const dt = await import(new URL('../../supabase/functions/_shared/definitionTests.ts', import.meta.url).pathname);
+const dt = await import(new URL('../../supabase/functions/_shared/activity/definitionTests.ts', import.meta.url).pathname);
 
 const test = (over: Partial<DefinitionTest> = {}): DefinitionTest => ({
   id: 't1', definition_id: 'd1', activity_space_id: 's1', name: 'T',

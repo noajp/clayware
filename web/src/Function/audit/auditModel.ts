@@ -757,7 +757,7 @@ export interface FinishDetail {
 }
 
 /** A failed run's compensation outcome, as finish_detail keeps it (B9):
- *  the server twin lives in supabase/functions/_shared/finishClaims.ts;
+ *  the server twin lives in supabase/functions/_shared/activity/finishClaims.ts;
  *  the two parsers are pinned equal by tests/finishClaims.test.ts. */
 export interface CompensationSummary {
   compensated: number;

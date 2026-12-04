@@ -6,7 +6,7 @@
 // The runner refuses form submissions unless it was started to allow them, so
 // these tools only read: no approval is asked. Pure: index.ts does the I/O.
 
-import type { ToolDef } from "../_shared/boardTools.ts";
+import type { ToolDef } from "../_shared/activity/boardTools.ts";
 
 export const RUNNER_PREFIX = "pc_";
 

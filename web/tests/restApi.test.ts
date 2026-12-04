@@ -241,7 +241,7 @@ describe('review hardening', () => {
 
 describe('findByText filter value', () => {
   it('keeps commas, parentheses and quotes inside the value', async () => {
-    const board = await import(new URL('../../supabase/functions/_shared/boardTools.ts', import.meta.url).pathname);
+    const board = await import(new URL('../../supabase/functions/_shared/activity/boardTools.ts', import.meta.url).pathname);
     expect(board.quoteFilterValue('%a,b%')).toBe('"%a,b%"');
     expect(board.quoteFilterValue('%x),id.not.is.null,(y%')).toBe('"%x),id.not.is.null,(y%"');
     expect(board.quoteFilterValue('%say "hi" \\%%')).toBe('"%say \\"hi\\" \\\\%%"');

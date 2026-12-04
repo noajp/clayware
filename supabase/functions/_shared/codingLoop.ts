@@ -21,8 +21,8 @@
 //   file contents (§7 audit discipline). The patch itself is the one
 //   content-bearing record, saved as a run artifact by the driver.
 
-import type { CodingDeclaration } from "./definition.ts";
-import type { FinishClaim } from "./finishClaims.ts";
+import type { CodingDeclaration } from "./activity/definition.ts";
+import type { FinishClaim } from "./activity/finishClaims.ts";
 
 /** The directory inside the workspace the delivered tree lives in. */
 export const CODING_WORKDIR = "alcon-repo";

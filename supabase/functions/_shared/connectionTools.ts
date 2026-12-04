@@ -1,5 +1,5 @@
 import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
-import type { BoardActor, ToolDef, ToolResult } from "./boardTools.ts";
+import type { BoardActor, ToolDef, ToolResult } from "./activity/boardTools.ts";
 import { resolveConnectionProposal } from "./connectProposal.ts";
 import { CONNECTOR_PRESET_NAMES, connectorNeeds, foldConnectorName, type ConnectorNeed } from "./connectorNeeds.ts";
 import { buildConnectorPresetRow, connectorPresetForName } from "./connectorPresets.ts";
@@ -10,7 +10,7 @@ import {
   type ConnectionAskEntry,
   type ConnectionAskRow,
 } from "./connectionAsks.ts";
-import { startIntegrationDraft } from "./draftStart.ts";
+import { startIntegrationDraft } from "./activity/draftStart.ts";
 
 // Connection tools — reading a Space's connections, and starting one.
 //

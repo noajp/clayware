@@ -438,7 +438,7 @@ describe('the mint and the carriage — driver wiring (source pins)', () => {
 describe('enforcement — driver wiring (source pins)', () => {
   const read = (rel: string) => require('node:fs').readFileSync(new URL(rel, import.meta.url), 'utf8') as string;
   const runAgent = read('../../supabase/functions/run-agent/index.ts') + read('../../supabase/functions/run-agent/clay/execute.ts') + read('../../supabase/functions/run-agent/clay/runLifecycle.ts') + read('../../supabase/functions/run-agent/clay/contextLoad.ts');
-  const planMode = read('../../supabase/functions/_shared/planMode.ts');
+  const planMode = read('../../supabase/functions/_shared/activity/planMode.ts');
 
   it('factsForCall composes the chain fact from the ROW scope for every integration call', () => {
     expect(runAgent).toContain('const chainFact = chainFactFor(runScope, it, call);');

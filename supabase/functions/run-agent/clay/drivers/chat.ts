@@ -3,24 +3,24 @@
 
 import { type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
 import Anthropic from "npm:@anthropic-ai/sdk@0.110.0";
-import { errorMessage } from "../../../_shared/boardTools.ts";
-import { runStrategyTool } from "../../../_shared/strategyTools.ts";
+import { errorMessage } from "../../../_shared/activity/boardTools.ts";
+import { runStrategyTool } from "../../../_shared/activity/strategyTools.ts";
 import { DEFAULT_AGENT_MODEL, costOf, type ModelUsage } from "../../../_shared/aiPricing.ts";
 import { conversationFileIds } from "../../../_shared/webTools.ts";
 import { approvalSummary, webSteps } from "../../agentTools.ts";
 import { approvalDisplayForCall, type ApprovalDisplay } from "../../../_shared/integrationTools.ts";
 import { catalogTool } from "../../../_shared/catalog.ts";
-import { makeRunEventSink, recordRunEvent, renderArgsSummary } from "../../../_shared/runEvents.ts";
+import { makeRunEventSink, recordRunEvent, renderArgsSummary } from "../../../_shared/activity/runEvents.ts";
 import { type ConversationContext } from "../../conversation.ts";
 import { missingConnectorNames } from "../../../_shared/connectorNeeds.ts";
 import {
   CREDENTIAL_REQUEST_STEP, credentialRequestTitle, credentialStepDetail,
 } from "../../../_shared/credentialRequests.ts";
-import { resolveDefinition, type DefinitionCandidate } from "../../../_shared/definitionResolution.ts";
+import { resolveDefinition, type DefinitionCandidate } from "../../../_shared/activity/definitionResolution.ts";
 import { liftOf } from "../../../_shared/approvalPolicy.ts";
 import { revokeAutonomyForIncident } from "../../../_shared/autonomy.ts";
 import { displaysUnderMode, recordPolicyApproval, settlePolicyApproval } from "../../../_shared/policyApproval.ts";
-import { parseDefinition } from "../../../_shared/definition.ts";
+import { parseDefinition } from "../../../_shared/activity/definition.ts";
 import { runLoop, type Block, type LoopState, type ToolCall } from "../../../_shared/agentLoop.ts";
 import { applyDecision, makeRememberApproval, restorePendingApproval, type SavedPending } from "../../decision.ts";
 import { stripPendingImages, stripToolResultImages, toolResultText } from "../../../_shared/toolResultImages.ts";
@@ -39,7 +39,7 @@ import {
 } from "../../../_shared/copilotSession.ts";
 import { DRAFT_OPEN_STATUSES, openDraftsForNames } from "../../../_shared/connectorDraft.ts";
 import { draftDue } from "../../draft.ts";
-import { definitionConstraintBlock, strategyConstraintSection } from "../../../_shared/constraintDrafts.ts";
+import { definitionConstraintBlock, strategyConstraintSection } from "../../../_shared/activity/constraintDrafts.ts";
 import { budgetMonthStart, loadRunBudget } from "../../budget.ts";
 import { chatBudgetNote, chatBudgetStop, chatStartCost } from "../../chatBudget.ts";
 import { captureMemories, captureScopeOf, landingWorthDistilling, loadStepTitles } from "../../memoryCapture.ts";

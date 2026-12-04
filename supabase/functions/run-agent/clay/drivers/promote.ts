@@ -3,11 +3,11 @@
 
 import { type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
 import Anthropic from "npm:@anthropic-ai/sdk@0.110.0";
-import { errorMessage } from "../../../_shared/boardTools.ts";
+import { errorMessage } from "../../../_shared/activity/boardTools.ts";
 import { costAt, type ModelUsage } from "../../../_shared/aiPricing.ts";
 import { toolParamsFor, type RunToolDef } from "../../../_shared/toolLoading.ts";
 import { catalogTool } from "../../../_shared/catalog.ts";
-import { makeRunEventSink, recordRunEvent } from "../../../_shared/runEvents.ts";
+import { makeRunEventSink, recordRunEvent } from "../../../_shared/activity/runEvents.ts";
 import { resolveAgentConfig } from "../../agentConfig.ts";
 import { runLoop, type LoopState, type ToolCall } from "../../../_shared/agentLoop.ts";
 import {
@@ -16,16 +16,16 @@ import {
 } from "../../promoter.ts";
 import {
   cleanPromotionMaterial, promotionStructureHash, reconcilePromotionPackage, type PromotionPackage,
-} from "../../../_shared/promotion.ts";
-import { readRehearsalReport, summarizeRehearsalReport } from "../../../_shared/rehearsal.ts";
+} from "../../../_shared/activity/promotion.ts";
+import { readRehearsalReport, summarizeRehearsalReport } from "../../../_shared/activity/rehearsal.ts";
 import {
   applyPromotionPackage, appendPromotionEvent, askPromotionDraft, draftPackageOf, loadPromotionDraft,
   transitionPromotionDraft, type PromotionDraftRow, type PromotionMaterialSource,
-} from "../../../_shared/promotionDrafts.ts";
+} from "../../../_shared/activity/promotionDrafts.ts";
 import {
   connectedConnectorNames, evaluatePromotionPackage, freezePromotionPackage, launchPromotionRehearsal,
   settlePromotionRehearsal,
-} from "../../../_shared/promotionTest.ts";
+} from "../../../_shared/activity/promotionTest.ts";
 import { loadRunBudget } from "../../budget.ts";
 import {
   MAX_RUN_COST_USD, MAX_TURNS_PER_SLICE, SLICE_MS, addStep, execute, failRun, json, stepBase, stepNext,

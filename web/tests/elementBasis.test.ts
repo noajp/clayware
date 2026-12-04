@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-const { basisErrorText, basisIds, basisRelationship, MAX_BASIS } = await import(new URL('../../supabase/functions/_shared/elementBasis.ts', import.meta.url).pathname);
+const { basisErrorText, basisIds, basisRelationship, MAX_BASIS } = await import(new URL('../../supabase/functions/_shared/activity/elementBasis.ts', import.meta.url).pathname);
 
 describe('elementBasis', () => {
   it('serves a measure or a decision, tests a premise, and takes no other kind as a reason', () => {

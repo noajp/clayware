@@ -1,5 +1,5 @@
 import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
-import type { BoardActor } from "../_shared/boardTools.ts";
+import type { BoardActor } from "../_shared/activity/boardTools.ts";
 import { agentToolDefs, runAgentTool, type AgentToolDef } from "../_shared/externalTools.ts";
 import type { CallerAccess } from "../_shared/callerAuth.ts";
 import type { CallerNotifier } from "../_shared/agentReportTools.ts";
@@ -7,7 +7,7 @@ import { catalogTool } from "../_shared/catalog.ts";
 import {
   MEASUREMENT_TOOL_NAMES, recordMeasuredCall, recordMeasurementBadToken,
   runMeasurementTool, verifyMeasurementToken,
-} from "../_shared/runMeasurement.ts";
+} from "../_shared/activity/runMeasurement.ts";
 import type { McpTool, ToolHost } from "./protocol.ts";
 
 // The tools an external AI is offered over MCP: what Clayware's own AI
@@ -80,7 +80,7 @@ export function mcpHost(
   access: CallerAccess = "read_write",
   notify?: CallerNotifier,
   // The service-role client the measurement bookkeeping writes with,
-  // built by the entry point (_shared/measurementClient.ts, the
+  // built by the entry point (_shared/activity/measurementClient.ts, the
   // callerNotify pattern) and injected the way notify is. Null when
   // the function is not configured with the key, in which case
   // measurement calls answer honestly instead of half-working.

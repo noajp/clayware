@@ -19,7 +19,7 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { loadDraft } from "../_shared/integrationDrafts.ts";
-import { draftRounds, runDraftTestRound, settleDraftToReview } from "../_shared/draftTest.ts";
+import { draftRounds, runDraftTestRound, settleDraftToReview } from "../_shared/activity/draftTest.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",

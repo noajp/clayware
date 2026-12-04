@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
-// The rehearsal substrate's pure half (_shared/rehearsal.ts): how a
+// The rehearsal substrate's pure half (_shared/activity/rehearsal.ts): how a
 // finished rehearsal's report classifies, in the design's five
 // classes, and how the stored report reads back.
-const reh = await import(new URL('../../supabase/functions/_shared/rehearsal.ts', import.meta.url).pathname);
+const reh = await import(new URL('../../supabase/functions/_shared/activity/rehearsal.ts', import.meta.url).pathname);
 
 const report = (over: Record<string, unknown> = {}) => ({
   reads: [{ tool: 'Gmail: list', ok: true, authFailure: false }],

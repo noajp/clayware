@@ -3,7 +3,7 @@ import { describe, expect, it, vi, afterEach } from 'vitest';
 const cm = await import(new URL('../../supabase/functions/_shared/connectorManifest.ts', import.meta.url).pathname);
 const gm = await import(new URL('../../supabase/functions/_shared/gmailManifest.ts', import.meta.url).pathname);
 const mt = await import(new URL('../../supabase/functions/_shared/manifestTransforms.ts', import.meta.url).pathname);
-const vr = await import(new URL('../../supabase/functions/_shared/verifyReads.ts', import.meta.url).pathname);
+const vr = await import(new URL('../../supabase/functions/_shared/activity/verifyReads.ts', import.meta.url).pathname);
 const itools = await import(new URL('../../supabase/functions/_shared/integrationTools.ts', import.meta.url).pathname);
 
 // gmail_send v2 and gmail_modify_labels (Sim prototype P2; design §4):

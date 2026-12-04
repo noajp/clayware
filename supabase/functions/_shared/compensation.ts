@@ -39,15 +39,15 @@ import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
 import {
   type Manifest, type ManifestCommand, type Reversibility, type UndoDeclaration,
 } from "./connectorManifest.ts";
-import { stateOfResult } from "./stateDiff.ts";
+import { stateOfResult } from "./activity/stateDiff.ts";
 import { targetKeyOf } from "./breakers.ts";
 import { canonicalCalls, type ToolCall } from "./agentLoop.ts";
 import { sha256Hex } from "./googleOAuth.ts";
 import { approvalSummary, type ApprovalDisplay } from "./integrationTools.ts";
 import type { ApprovalVerdict } from "./approvalPolicy.ts";
-import type { VerifyCheck } from "./verifyReads.ts";
-import type { CompensationSummary } from "./finishClaims.ts";
-import type { CompensatePolicy } from "./definition.ts";
+import type { VerifyCheck } from "./activity/verifyReads.ts";
+import type { CompensationSummary } from "./activity/finishClaims.ts";
+import type { CompensatePolicy } from "./activity/definition.ts";
 
 // ── The policy seam ────────────────────────────────────────────────
 

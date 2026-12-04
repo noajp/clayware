@@ -1,5 +1,5 @@
 import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { errorMessage, resolveElementId, type ToolDef, type ToolResult } from "./boardTools.ts";
+import { errorMessage, resolveElementId, type ToolDef, type ToolResult } from "./activity/boardTools.ts";
 import { markdownToHtml } from "./noteMarkdown.ts";
 
 // Writing Notes: the organisation's prose record (a scenario, a review, a

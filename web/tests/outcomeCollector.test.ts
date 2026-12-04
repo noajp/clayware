@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-// Outcome records (B4): the collector (_shared/outcomeCollector.ts)
+// Outcome records (B4): the collector (_shared/activity/outcomeCollector.ts)
 // derives each finished run's outcome from sealed rows — never from
 // model text — fills the human signal once, in the design's strength
 // order, and refreshes rollups by recomputation. These tests run the
@@ -8,7 +8,7 @@ import { describe, expect, it } from 'vitest';
 // known approvals / acceptances / reopens must produce exactly the
 // hand-computed outcome rows and rollup counts, and a second pass over
 // the same world must change nothing (idempotence).
-const oc = await import(new URL('../../supabase/functions/_shared/outcomeCollector.ts', import.meta.url).pathname);
+const oc = await import(new URL('../../supabase/functions/_shared/activity/outcomeCollector.ts', import.meta.url).pathname);
 
 const NOW = new Date('2026-11-09T00:00:00.000Z');
 

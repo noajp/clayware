@@ -11,7 +11,7 @@
 // judgement; each driver renders its own step/message from it.
 
 import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
-import type { ToolDef } from "./boardTools.ts";
+import type { ToolDef } from "./activity/boardTools.ts";
 import { connectorNeeds } from "./connectorNeeds.ts";
 
 export const PROPOSE_CONNECTION_TOOL: ToolDef = {

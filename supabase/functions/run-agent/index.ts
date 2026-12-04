@@ -59,11 +59,11 @@ export { applyReadings, elementDelegation, loadActiveConstraints, loadBoundMeasu
 import { addStep, deleteStep, failRun, finishRun, nextStepIdx, noteMemoryUse, pauseOnError, stepBase, stepNext, updateStep, usedIdsOf } from "./clay/runLifecycle.ts";
 export { addStep, deleteStep, failRun, finishRun, noteMemoryUse, stepBase, stepNext, updateStep, usedIdsOf } from "./clay/runLifecycle.ts";
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
-import { clayAllowed, PLAN_REFUSAL, PLAN_REFUSAL_JA } from "../_shared/plan.ts";
+import { clayAllowed, PLAN_REFUSAL, PLAN_REFUSAL_JA } from "../_shared/activity/plan.ts";
 import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
 import Anthropic from "npm:@anthropic-ai/sdk@0.110.0";
-import { resolveElementIdTraced, runBoardTool, updateElementById, errorMessage, type BoardActor, type ToolDef } from "../_shared/boardTools.ts";
-import { runStrategyTool } from "../_shared/strategyTools.ts";
+import { resolveElementIdTraced, runBoardTool, updateElementById, errorMessage, type BoardActor, type ToolDef } from "../_shared/activity/boardTools.ts";
+import { runStrategyTool } from "../_shared/activity/strategyTools.ts";
 import { AGENT_MODELS, DEFAULT_AGENT_MODEL, costAt, costOf, type ModelUsage } from "../_shared/aiPricing.ts";
 import {
   McpSession, HTTP_REQUEST_SCHEMA, isAuthFailure, isCredentialRefusal, isSafeEndpoint, pointsAtClayware, resolveCredential, type IntegrationRow,
@@ -84,7 +84,7 @@ import { catalogDenyRefusal, catalogIndex, catalogOperation, catalogTool, decide
 import {
   caseIdOfRun, errorClassOf, loadRunLogSettings, makeRunEventSink, recordRunEvent, recordRunStarted,
   renderArgsSummary, renderRunSummary, runEventTallies, scrubbedExcerpt, summarizeArgs, type ErrorClass,
-} from "../_shared/runEvents.ts";
+} from "../_shared/activity/runEvents.ts";
 import { systemPrompt, taskMessage, type TaskContext } from "./context.ts";
 import { conversationKindOf, conversationOpening, conversationSystemPrompt, conversationTools, PLANNER_TOOL, START_TOOL, ANSWER_TOOL, CONNECT_TOOL, type ConversationContext } from "./conversation.ts";
 import { CONNECTOR_PRESET_NAMES, foldConnectorName, missingConnectorNames } from "../_shared/connectorNeeds.ts";
@@ -103,7 +103,7 @@ import { matchPendingCapabilities } from "../_shared/pendingCapability.ts";
 import { resolveAgentConfig, type WorkerConfigRow } from "./agentConfig.ts";
 import { alignVerdictScoring, readVerdict, VERDICT_SCHEMA, VERIFY_SYSTEM, verifyPrompt } from "./verify.ts";
 import { delegationOf, readyDownstream, type AdvanceCandidate } from "./advance.ts";
-import { resolveDefinition, type DefinitionCandidate } from "../_shared/definitionResolution.ts";
+import { resolveDefinition, type DefinitionCandidate } from "../_shared/activity/definitionResolution.ts";
 import { artifactFileName, saveArtifactFile } from "./artifactFile.ts";
 import { isGithubOAuthRow } from "../_shared/githubOAuth.ts";
 import { offeredCommands, parseManifest, requestFor, ruleFromCalls, withRule, type Manifest } from "../_shared/connectorManifest.ts";
@@ -119,16 +119,16 @@ import {
   capturePlanExpected, checkPlanDrift, expectedNote, matchPlanCall, planApplyNotice, planCallKey, planHashOf,
   PLAN_TASK_NOTICE, readPlanCalls, readRunPlan, recordPlanApproval, settlePlanApproval,
   type PlanCall, type PlanExpectedEffect, type RunPlan,
-} from "../_shared/planMode.ts";
+} from "../_shared/activity/planMode.ts";
 import { buildRunVerdict, parseRunVerdict, type RunVerdict, type VerdictInputs } from "../_shared/runVerdict.ts";
 import {
   correctionEnvelopeOf, correctionExhaustedSignals, elementInputsCanonical, formatCorrectionEnvelope,
   parseCorrectionHistory, standingSkipReason, type CorrectionEnvelope, type CorrectionSource, type ExhaustedRunFact,
 } from "../_shared/correctionEnvelope.ts";
-import { checkFinishClaims, finishDetailOf, normalizeClaims, normalizeUnconfirmed, type ClaimCheck } from "../_shared/finishClaims.ts";
-import { emptyVerifyTally, tallyVerify, verifyDiffText, type VerifyCheck, type VerifyTally } from "../_shared/verifyReads.ts";
-import { parseProposedReadings, readingsDecision, readingsSummaryLine, validateProposals, type BoundMeasure, type ProposedReading } from "../_shared/readingsGate.ts";
-import { checkHarness, checkOutput, checksDue, definitionPrompt, freshnessTableOf, loopStop, parseDefinition, type ParsedDefinition } from "../_shared/definition.ts";
+import { checkFinishClaims, finishDetailOf, normalizeClaims, normalizeUnconfirmed, type ClaimCheck } from "../_shared/activity/finishClaims.ts";
+import { emptyVerifyTally, tallyVerify, verifyDiffText, type VerifyCheck, type VerifyTally } from "../_shared/activity/verifyReads.ts";
+import { parseProposedReadings, readingsDecision, readingsSummaryLine, validateProposals, type BoundMeasure, type ProposedReading } from "../_shared/activity/readingsGate.ts";
+import { checkHarness, checkOutput, checksDue, definitionPrompt, freshnessTableOf, loopStop, parseDefinition, type ParsedDefinition } from "../_shared/activity/definition.ts";
 import { isMachineTool, isRunnerTool, machineResultText, MACHINE_TOOLS, passwordFieldOf, pickRunner, RUNNER_ONLINE_MS, RUNNER_TOOLS, runnerOperation, runnerResultText, runnerStep, signInResultText, type RunnerRow } from "./runnerTools.ts";
 import {
   DEFAULT_WORKSPACE_CAPS, machineCallKind, provisionedRunIdOf, WORKSPACE_READY_WAIT_MS, type MachineBindingFacts,
@@ -175,7 +175,7 @@ import {
   resolveFailurePolicy, sealFailureDetail,
   type CallFailureClass, type InstalledExceptionEntry, type ResolvedFailurePolicy,
 } from "../_shared/failurePolicy.ts";
-import { isFailureClass, type FailureClass } from "../_shared/definition.ts";
+import { isFailureClass, type FailureClass } from "../_shared/activity/definition.ts";
 import { applyDecision, makeRememberApproval, restorePendingApproval, type SavedPending } from "./decision.ts";
 import { stripPendingImages, stripToolResultImages, toolResultText, type ToolImage } from "../_shared/toolResultImages.ts";
 import { buildCopilotTurn, foldCopilotContext, type CopilotContextLike, type CopilotTurn, type GeneratedFileSource } from "../_shared/copilotTurn.ts";
@@ -195,23 +195,23 @@ import {
 } from "../_shared/connectorDraft.ts";
 import { applyCandidate, askDraft, loadDraft, transitionDraft, type DraftRow } from "../_shared/integrationDrafts.ts";
 import { FINISH_PROMOTION_TOOL, PROMOTE_ASK_TOOL, PROPOSE_PACKAGE_TOOL, promotionKindOf, promotionOpening, promotionSystemPrompt, promotionTools } from "./promoter.ts";
-import { cleanPromotionMaterial, promotionStructureHash, reconcilePromotionPackage, REHEARSAL_COST_CAP_USD, type PromotionPackage } from "../_shared/promotion.ts";
+import { cleanPromotionMaterial, promotionStructureHash, reconcilePromotionPackage, REHEARSAL_COST_CAP_USD, type PromotionPackage } from "../_shared/activity/promotion.ts";
 import {
   emptyRehearsalReport, readRehearsalReport, summarizeRehearsalReport, REHEARSAL_TASK_NOTICE,
   type RehearsalReport,
-} from "../_shared/rehearsal.ts";
+} from "../_shared/activity/rehearsal.ts";
 import {
   applyPromotionPackage, appendPromotionEvent, askPromotionDraft, draftPackageOf, loadPromotionDraft, transitionPromotionDraft,
   type PromotionDraftRow, type PromotionMaterialSource,
-} from "../_shared/promotionDrafts.ts";
-import { connectedConnectorNames, evaluatePromotionPackage, freezePromotionPackage, launchPromotionRehearsal, settlePromotionRehearsal } from "../_shared/promotionTest.ts";
+} from "../_shared/activity/promotionDrafts.ts";
+import { connectedConnectorNames, evaluatePromotionPackage, freezePromotionPackage, launchPromotionRehearsal, settlePromotionRehearsal } from "../_shared/activity/promotionTest.ts";
 import {
   DEFINITION_TEST_COLUMNS, launchDefinitionTest, parseFixture, parseTranscriptTest,
   previewDefinitionTestCapture, ReplayTransport,
   saveDefinitionTestCapture, settleDefinitionTest,
   type DefinitionTestRow, type TranscriptTestState,
-} from "../_shared/definitionTests.ts";
-import { draftRounds, materializeDraft, runDraftTestRound, summarizeRound } from "../_shared/draftTest.ts";
+} from "../_shared/activity/definitionTests.ts";
+import { draftRounds, materializeDraft, runDraftTestRound, summarizeRound } from "../_shared/activity/draftTest.ts";
 import { REGISTRY_URL, entriesOf } from "../_shared/connectorDirectory.ts";
 import { draftDue } from "./draft.ts";
 import {
@@ -219,13 +219,13 @@ import {
   HEARTBEAT_KIND_LABEL, type HeartbeatSignal,
 } from "../_shared/heartbeatSnapshot.ts";
 import { credentialAnomalySignals, type CredentialUseFact } from "../_shared/credentialAnomalies.ts";
-import { calibrationCandidateSignals, type CalibrationCandidateFact } from "../_shared/verifierCalibration.ts";
+import { calibrationCandidateSignals, type CalibrationCandidateFact } from "../_shared/activity/verifierCalibration.ts";
 import {
   CHAIN_POLICY, chainClaimMatches, chainDepthFor, chainDenyRefusal, chainFactFor, chainScopeMalformed, deriveChildScope, deriveScopeFromDefinition,
   childSpaceOf, loadDerivationIntegrations, parseChainScope, rootChainScope, strategyIdForObject, type ChainScope, type DerivationIntegration, type ObjectHome,
 } from "../_shared/chainScope.ts";
 import { chainClaimOf, mintChainJwt } from "../_shared/delegatedAuth.ts";
-import { constraintDraftSignals, constraintOfferCandidate, constraintOfferText, definitionConstraintBlock, effectiveDefinitionText, strategyConstraintSection, type ActiveConstraintFact } from "../_shared/constraintDrafts.ts";
+import { constraintDraftSignals, constraintOfferCandidate, constraintOfferText, definitionConstraintBlock, effectiveDefinitionText, strategyConstraintSection, type ActiveConstraintFact } from "../_shared/activity/constraintDrafts.ts";
 import { recordIntegrationAuthFailure, recordIntegrationUse } from "../_shared/credentialUseAudit.ts";
 import { budgetMonthStart, loadRunBudget, USER_MONTHLY_BUDGET_USD } from "./budget.ts";
 import { chatBudgetNote, chatBudgetStop, chatStartCost } from "./chatBudget.ts";

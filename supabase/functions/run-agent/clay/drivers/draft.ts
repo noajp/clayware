@@ -2,12 +2,12 @@
 // Shared run plumbing (ExecArgs, addStep, execute, …) stays in index.ts; this file imports it from there.
 
 import Anthropic from "npm:@anthropic-ai/sdk@0.110.0";
-import { errorMessage } from "../../../_shared/boardTools.ts";
+import { errorMessage } from "../../../_shared/activity/boardTools.ts";
 import { costAt, type ModelUsage } from "../../../_shared/aiPricing.ts";
 import { toolParamsFor, type RunToolDef } from "../../../_shared/toolLoading.ts";
 import { webSteps, webTools } from "../../agentTools.ts";
 import { catalogTool } from "../../../_shared/catalog.ts";
-import { makeRunEventSink, recordRunEvent } from "../../../_shared/runEvents.ts";
+import { makeRunEventSink, recordRunEvent } from "../../../_shared/activity/runEvents.ts";
 import { CONNECTOR_PRESET_NAMES, foldConnectorName } from "../../../_shared/connectorNeeds.ts";
 import { resolveAgentConfig } from "../../agentConfig.ts";
 import { runLoop, type LoopState, type ToolCall } from "../../../_shared/agentLoop.ts";
@@ -20,7 +20,7 @@ import {
 import {
   applyCandidate, askDraft, closeDraft, loadDraft, transitionDraft, type DraftRow,
 } from "../../../_shared/integrationDrafts.ts";
-import { draftRounds, materializeDraft, runDraftTestRound, summarizeRound } from "../../../_shared/draftTest.ts";
+import { draftRounds, materializeDraft, runDraftTestRound, summarizeRound } from "../../../_shared/activity/draftTest.ts";
 import { REGISTRY_URL, entriesOf } from "../../../_shared/connectorDirectory.ts";
 import { loadRunBudget } from "../../budget.ts";
 import {

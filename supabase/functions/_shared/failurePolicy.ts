@@ -24,10 +24,10 @@ import {
   isFailureClass, MAX_DECLARED_GIVE_UP, MAX_DECLARED_RETRY,
   type CompensatePolicy, type EscalateTarget, type FailureClass, type FailureRow,
   type ParsedDefinition,
-} from "./definition.ts";
+} from "./activity/definition.ts";
 import { COMPENSATION_DEFAULT, type CompensationPolicySource } from "./compensation.ts";
 import { isAuthFailure } from "./integrationClient.ts";
-import type { VerifyCheck } from "./verifyReads.ts";
+import type { VerifyCheck } from "./activity/verifyReads.ts";
 
 // ── Classification at the call ─────────────────────────────────────
 

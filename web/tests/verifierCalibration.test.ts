@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-// Verifier calibration (B5, _shared/verifierCalibration.ts): pair each
+// Verifier calibration (B5, _shared/activity/verifierCalibration.ts): pair each
 // checked verdict with its run's human signal, count the agreement per
 // definition, and open a revision candidate only where the
 // disagreement is systematic — at least 10 pairs and one direction's
@@ -8,7 +8,7 @@ import { describe, expect, it } from 'vitest';
 // pin the boundary exactly, the unchecked exclusion the design calls
 // out, the write plan's restraint (a quiet evaluation writes nothing),
 // and the evaluator shell end to end over an in-memory store.
-const cal = await import(new URL('../../supabase/functions/_shared/verifierCalibration.ts', import.meta.url).pathname);
+const cal = await import(new URL('../../supabase/functions/_shared/activity/verifierCalibration.ts', import.meta.url).pathname);
 const snap = await import(new URL('../../supabase/functions/_shared/heartbeatSnapshot.ts', import.meta.url).pathname);
 
 const NOW = new Date('2026-11-09T00:00:00.000Z');

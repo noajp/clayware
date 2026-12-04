@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
-// The promotion testing stage's pure evaluation (_shared/promotionTest.ts):
+// The promotion testing stage's pure evaluation (_shared/activity/promotionTest.ts):
 // the static gate and connector matching a package must pass before its
 // rehearsal, in the design's order — validity first, then the floor,
 // then the connections.
-const test = await import(new URL('../../supabase/functions/_shared/promotionTest.ts', import.meta.url).pathname);
+const test = await import(new URL('../../supabase/functions/_shared/activity/promotionTest.ts', import.meta.url).pathname);
 
 const BODY = [
   '# 目的', '毎朝の問い合わせを仕分けて担当に渡す。', '',

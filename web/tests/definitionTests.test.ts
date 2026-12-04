@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
-// Definition tests (B14), the pure core (_shared/definitionTests.ts):
+// Definition tests (B14), the pure core (_shared/activity/definitionTests.ts):
 // a fixture cut from a real run's transcript, the expectation derived
 // from it, and the replay transport that answers from the record.
 // The acceptance numbers refer to the design's §12.
-const dt = await import(new URL('../../supabase/functions/_shared/definitionTests.ts', import.meta.url).pathname);
+const dt = await import(new URL('../../supabase/functions/_shared/activity/definitionTests.ts', import.meta.url).pathname);
 const fp = await import(new URL('../../supabase/functions/_shared/failurePolicy.ts', import.meta.url).pathname);
-const def = await import(new URL('../../supabase/functions/_shared/definition.ts', import.meta.url).pathname);
+const def = await import(new URL('../../supabase/functions/_shared/activity/definition.ts', import.meta.url).pathname);
 const itools = await import(new URL('../../supabase/functions/_shared/integrationTools.ts', import.meta.url).pathname);
 const cmanifest = await import(new URL('../../supabase/functions/_shared/connectorManifest.ts', import.meta.url).pathname);
 

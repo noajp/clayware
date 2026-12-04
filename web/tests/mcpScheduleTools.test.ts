@@ -3,8 +3,8 @@ import { dependencyConflicts as webConflicts, DEPENDENCY_KINDS } from '@/Functio
 import { LABEL_PALETTE } from '@/Function/shared/labelColor';
 import { parseItemIcon } from '@/Function/shared/itemIcon/itemIconValue';
 // Deno dependencies belong to the Edge runtime, not the web compiler graph.
-const board = await import(new URL('../../supabase/functions/_shared/boardTools.ts', import.meta.url).pathname);
-const deps = await import(new URL('../../supabase/functions/_shared/dependencyTools.ts', import.meta.url).pathname);
+const board = await import(new URL('../../supabase/functions/_shared/activity/boardTools.ts', import.meta.url).pathname);
+const deps = await import(new URL('../../supabase/functions/_shared/activity/dependencyTools.ts', import.meta.url).pathname);
 const guide = await import(new URL('../../supabase/functions/_shared/claywareGuide.ts', import.meta.url).pathname);
 const catalog = await import(new URL('../../supabase/functions/_shared/catalog.ts', import.meta.url).pathname);
 const { runBatchTool } = await import(new URL('../../supabase/functions/_shared/batchTools.ts', import.meta.url).pathname);

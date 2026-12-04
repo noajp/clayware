@@ -2,12 +2,12 @@
 // 振る舞いは移行前と同一。index.ts はここから再輸出し、既存の import 元は無変更。
 
 import { type FinishPayload } from "../../_shared/agentLoop.ts";
-import { updateElementById, errorMessage } from "../../_shared/boardTools.ts";
-import { finishDetailOf } from "../../_shared/finishClaims.ts";
+import { updateElementById, errorMessage } from "../../_shared/activity/boardTools.ts";
+import { finishDetailOf } from "../../_shared/activity/finishClaims.ts";
 import { recordMemoryUses } from "../../_shared/memoryDb.ts";
-import { type BoundMeasure, type ProposedReading, validateProposals, readingsDecision, readingsSummaryLine } from "../../_shared/readingsGate.ts";
+import { type BoundMeasure, type ProposedReading, validateProposals, readingsDecision, readingsSummaryLine } from "../../_shared/activity/readingsGate.ts";
 import { explainRunError, runErrorLine, toldOnce, SAME_CAUSE_QUIET_MS } from "../../_shared/runErrorExplain.ts";
-import { errorClassOf, recordRunEvent, runEventTallies, caseIdOfRun, loadRunLogSettings, renderRunSummary, type ErrorClass, scrubbedExcerpt } from "../../_shared/runEvents.ts";
+import { errorClassOf, recordRunEvent, runEventTallies, caseIdOfRun, loadRunLogSettings, renderRunSummary, type ErrorClass, scrubbedExcerpt } from "../../_shared/activity/runEvents.ts";
 import { type RunVerdict } from "../../_shared/runVerdict.ts";
 import { closeRunWorkspace } from "../../_shared/workspaceLifecycle.ts";
 import { type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";

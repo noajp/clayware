@@ -14,7 +14,7 @@
 // }
 
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
-import { clayAllowed, callerClient, PLAN_REFUSAL } from "../_shared/plan.ts";
+import { clayAllowed, callerClient, PLAN_REFUSAL } from "../_shared/activity/plan.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",

@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { errorMessage, type ToolDef, type ToolResult } from "./boardTools.ts";
+import { errorMessage, type ToolDef, type ToolResult } from "./activity/boardTools.ts";
 import { describeCron, nextCronRun, parseCron } from "./cron.ts";
-import { parseDefinition } from "./definition.ts";
+import { parseDefinition } from "./activity/definition.ts";
 import { connectorMatches, lastTestNeedsReauth } from "./connectorNeeds.ts";
 
 // Scheduling work: the Space's schedule automations, made and changed the

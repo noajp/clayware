@@ -1,5 +1,5 @@
 import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { errorMessage, type ToolDef, type ToolResult } from "./boardTools.ts";
+import { errorMessage, type ToolDef, type ToolResult } from "./activity/boardTools.ts";
 import { OFFICE_MIME, sheetsText, slidesText, writeDocx, writePptx, writeXlsx, type CellValue, type OfficeFormat, type SheetInput, type SlideInput } from "./officeFiles.ts";
 
 // Files as the AI's workspace: the files attached to an Element, an Object, a

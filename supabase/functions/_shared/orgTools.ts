@@ -1,5 +1,5 @@
 import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { errorMessage, type ToolDef, type ToolResult } from "./boardTools.ts";
+import { errorMessage, type ToolDef, type ToolResult } from "./activity/boardTools.ts";
 
 // Setting up how a Space's work is organised: a Vision (what the Space aims
 // at; Portfolios hang from it, strategyTools.ts createInitiative). The same

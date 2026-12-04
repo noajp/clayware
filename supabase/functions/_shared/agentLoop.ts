@@ -7,7 +7,7 @@
 // user message that follows it.
 
 import type { ModelUsage } from "./aiPricing.ts";
-import type { CompensationSummary, FinishClaim } from "./finishClaims.ts";
+import type { CompensationSummary, FinishClaim } from "./activity/finishClaims.ts";
 import { toolResultContent, type ToolImage, type ToolResultBlock } from "./toolResultImages.ts";
 
 export type Block = { type: string; id?: string; name?: string; input?: unknown; text?: string; [k: string]: unknown };
@@ -24,7 +24,7 @@ export interface FinishPayload {
   /**
    * Readings this finish proposes for the measures of the Portfolios the
    * run serves. Copied through unvalidated; the gate
-   * (_shared/readingsGate.ts) validates them at finish time, when the
+   * (_shared/activity/readingsGate.ts) validates them at finish time, when the
    * bound set and the verdict are both known.
    */
   readings?: { measureId: string; value: number }[];

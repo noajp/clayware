@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 // Deno dependencies belong to the Edge runtime, not the web compiler graph.
-const { runStrategyWriteTool } = await import(new URL('../../supabase/functions/_shared/strategyTools.ts', import.meta.url).pathname);
+const { runStrategyWriteTool } = await import(new URL('../../supabase/functions/_shared/activity/strategyTools.ts', import.meta.url).pathname);
 const id = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa';
 
 /** A delete chain whose final select answers with `rows`. */

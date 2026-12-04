@@ -2,8 +2,8 @@ import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
 import {
   addElementCommentById, errorMessage, resolveElementIdTraced, runBoardTool, updateElementById,
   type BoardActor, type ResolveStage, type ToolDef, type ToolResult,
-} from "./boardTools.ts";
-import { beginHandoff, completeHandoff, HANDOFF_PROPERTY, parseHandoff } from "./handoff.ts";
+} from "./activity/boardTools.ts";
+import { beginHandoff, completeHandoff, HANDOFF_PROPERTY, parseHandoff } from "./activity/handoff.ts";
 
 // How an agent outside the app (Claude Code over MCP, a script over REST)
 // reports on an Element it works: take it (the lease), say how it is going,

@@ -5,7 +5,7 @@
 // the prompt and reads the answer.
 
 import type { FinishPayload, Verdict } from "../_shared/agentLoop.ts";
-import type { ClaimCheck } from "../_shared/finishClaims.ts";
+import type { ClaimCheck } from "../_shared/activity/finishClaims.ts";
 import type { VerdictCheck, VerdictDeliverable } from "../_shared/runVerdict.ts";
 
 export interface VerifyInput {

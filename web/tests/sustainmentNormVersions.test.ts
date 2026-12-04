@@ -10,7 +10,7 @@ import { NOTIFICATION_KIND_META } from '@/Function/shared/notificationKinds';
 // outside the definition until its last step, and then comes in after the
 // version before it, with who proposed and approved it.
 // Deno dependencies belong to the Edge runtime, not the web compiler graph.
-const versions = await import(new URL('../../supabase/functions/_shared/sustainmentNormVersions.ts', import.meta.url).pathname);
+const versions = await import(new URL('../../supabase/functions/_shared/sustainment/sustainmentNormVersions.ts', import.meta.url).pathname);
 const tools = await import(new URL('../../supabase/functions/_shared/sustainment/sustainmentTools.ts', import.meta.url).pathname);
 const external = await import(new URL('../../supabase/functions/_shared/externalTools.ts', import.meta.url).pathname);
 const catalog = await import(new URL('../../supabase/functions/_shared/catalog.ts', import.meta.url).pathname);

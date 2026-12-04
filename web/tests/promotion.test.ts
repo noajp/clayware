@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
-// Promotion's pure half (_shared/promotion.ts): the state machine, the
+// Promotion's pure half (_shared/activity/promotion.ts): the state machine, the
 // package and its two hashes, the reconcile, the drafting policy's gate,
 // drift, and the material hygiene — pinned before any driver uses them.
-const promo = await import(new URL('../../supabase/functions/_shared/promotion.ts', import.meta.url).pathname);
-const def = await import(new URL('../../supabase/functions/_shared/definition.ts', import.meta.url).pathname);
+const promo = await import(new URL('../../supabase/functions/_shared/activity/promotion.ts', import.meta.url).pathname);
+const def = await import(new URL('../../supabase/functions/_shared/activity/definition.ts', import.meta.url).pathname);
 
 const BODY = [
   '# 目的', '毎朝の問い合わせを仕分けて担当に渡す。', '',

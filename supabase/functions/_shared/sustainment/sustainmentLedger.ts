@@ -1,5 +1,5 @@
 import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { errorMessage, type BoardActor, type ToolDef, type ToolResult } from "../boardTools.ts";
+import { errorMessage, type BoardActor, type ToolDef, type ToolResult } from "../activity/boardTools.ts";
 import {
   allocate, allocationAddsUp, mergeReads, allocationsOf, approvalOf, approvalRoute, claimReadsRecords, evaluateNorms, isMatchSide, keptToView, matchProblems, projectMatches, quantityUnit, readDefinition, referenceProblems, rulesReadRecords,
   exportRowColumns, sameStored, sideProblems, SUBJECT_ID, totalsOf, unitColumnOf, viewCsv, viewParamProblem, viewRows,

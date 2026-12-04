@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-// Constraint drafts (B6, _shared/constraintDrafts.ts): the learning
+// Constraint drafts (B6, _shared/activity/constraintDrafts.ts): the learning
 // edge. These tests pin the design's own acceptance where code can:
 //   - a seeded cluster of 3 outcomes with the same gap signature
 //     produces exactly one draft with those outcome ids as evidence
@@ -15,9 +15,9 @@ import { describe, expect, it } from 'vitest';
 //     brief (strategyConstraintSection — the section plan-initiative
 //     injects); before activation the section is empty;
 //   - the effect rule flags, never retires.
-const cd = await import(new URL('../../supabase/functions/_shared/constraintDrafts.ts', import.meta.url).pathname);
+const cd = await import(new URL('../../supabase/functions/_shared/activity/constraintDrafts.ts', import.meta.url).pathname);
 const snap = await import(new URL('../../supabase/functions/_shared/heartbeatSnapshot.ts', import.meta.url).pathname);
-const def = await import(new URL('../../supabase/functions/_shared/definition.ts', import.meta.url).pathname);
+const def = await import(new URL('../../supabase/functions/_shared/activity/definition.ts', import.meta.url).pathname);
 
 const NOW = new Date('2026-11-09T00:00:00.000Z');
 const daysAgo = (d: number) => new Date(NOW.getTime() - d * 86_400_000).toISOString();

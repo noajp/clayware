@@ -12,7 +12,7 @@
 
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { clayAllowed, callerClient, PLAN_REFUSAL } from "../_shared/plan.ts";
+import { clayAllowed, callerClient, PLAN_REFUSAL } from "../_shared/activity/plan.ts";
 import { costOf, type AgentModel, type ModelUsage } from "../_shared/aiPricing.ts";
 
 const corsHeaders = {

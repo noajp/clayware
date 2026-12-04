@@ -8,7 +8,7 @@
 // driver: how the model is called, and what happens to the outcome.
 
 import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
-import type { BoardActor } from "./boardTools.ts";
+import type { BoardActor } from "./activity/boardTools.ts";
 import { catalogIndex, runCatalogTool, toolsFor } from "./catalog.ts";
 import { TOOL_SEARCH, toolParamsFor } from "./toolLoading.ts";
 import { CODE_EXECUTION_TOOL, webTools } from "./webTools.ts";
@@ -29,7 +29,7 @@ import { createCredentialRequestsForNames, notifyCredentialRequestOwners } from 
 import { recordWriteCompensation } from "./compensation.ts";
 import { isCredentialRefusal } from "./integrationClient.ts";
 import { recordIntegrationAuthFailure } from "./credentialUseAudit.ts";
-import type { VerifyCheck } from "./verifyReads.ts";
+import type { VerifyCheck } from "./activity/verifyReads.ts";
 import type { ToolImage } from "./toolResultImages.ts";
 import { CLAY_WORK_CONTRACT, claySpeakingStyle, DEFAULT_CLAY_TONE, type ClayTone } from "./clayVoice.ts";
 

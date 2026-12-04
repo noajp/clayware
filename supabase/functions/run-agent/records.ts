@@ -4,7 +4,7 @@
 // again in a report's prose. Pure: what to add and change is decided here;
 // recordStore.ts reads and writes the Table.
 
-import type { ToolDef } from "../_shared/boardTools.ts";
+import type { ToolDef } from "../_shared/activity/boardTools.ts";
 
 export type ColumnType = "text" | "number" | "date" | "checkbox";
 export type Cell = string | number | boolean | null;

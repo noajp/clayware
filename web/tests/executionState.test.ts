@@ -7,7 +7,7 @@ import {
 // source). Pinned to the web original over shared fixtures: the two must
 // agree, or the conversation would describe different work than the
 // Chain shows.
-const es = await import(new URL('../../supabase/functions/_shared/executionState.ts', import.meta.url).pathname);
+const es = await import(new URL('../../supabase/functions/_shared/activity/executionState.ts', import.meta.url).pathname);
 
 interface Case {
   status: string | null;

@@ -1,4 +1,4 @@
-import type { ToolDef, ToolResult } from "../boardTools.ts";
+import type { ToolDef, ToolResult } from "../activity/boardTools.ts";
 
 // How a Sustainment's function is put together so that the screens the
 // vessel draws from it are an application people can use every day. Read by

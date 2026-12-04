@@ -81,7 +81,7 @@ describe('the claim-flow body', () => {
   });
 
   it('carries what the promotion package gate demands: a numeric budget and checks', () => {
-    // promotionPackageGate (server _shared/promotion.ts) refuses a
+    // promotionPackageGate (server _shared/activity/promotion.ts) refuses a
     // package whose Stop section names no numeric budget and warns
     // without checks; the seed must clear both as written.
     expect(def.stop.budgetUsd).toBe(2);

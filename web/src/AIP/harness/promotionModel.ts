@@ -1,7 +1,7 @@
 import type { Json, PromotionBinding, PromotionDraft } from '@/types/database';
 import { parseDefinition } from './harnessDefinition';
 
-// The web twin of _shared/promotion.ts's reader-side pieces — the
+// The web twin of _shared/activity/promotion.ts's reader-side pieces — the
 // canonical JSON and the two hashes (so the review can show whether
 // what is on the draft is still what was tested, and whether an update
 // target has drifted), the binding and rehearsal-report readers, and

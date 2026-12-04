@@ -1,5 +1,5 @@
 import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { errorMessage, type BoardActor, type ToolDef, type ToolResult } from "../boardTools.ts";
+import { errorMessage, type BoardActor, type ToolDef, type ToolResult } from "../activity/boardTools.ts";
 import { nextCronRun } from "../cron.ts";
 import { toBase64 } from "../fileTools.ts";
 import { GOOGLE_GMAIL_ENDPOINT } from "../googleOAuth.ts";

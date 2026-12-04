@@ -13,7 +13,7 @@ import type { PromotionBinding, PromotionDraft, PromotionDraftEvent, PromotionDr
 
 const PROMOTION_OPEN_STATUSES: PromotionDraftStatus[] = ['drafting', 'awaiting_input', 'rehearsing', 'awaiting_review'];
 
-/** The open-draft caps (§4.10), mirroring _shared/promotion.ts. */
+/** The open-draft caps (§4.10), mirroring _shared/activity/promotion.ts. */
 const MAX_OPEN_PROMOTION_DRAFTS_PER_SPACE = 10;
 const MAX_OPEN_PROMOTION_DRAFTS_PER_REQUESTER = 5;
 

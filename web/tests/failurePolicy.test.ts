@@ -12,7 +12,7 @@ const fp = await import(
   new URL("../../supabase/functions/_shared/failurePolicy.ts", import.meta.url).pathname
 );
 const def = await import(
-  new URL("../../supabase/functions/_shared/definition.ts", import.meta.url).pathname
+  new URL("../../supabase/functions/_shared/activity/definition.ts", import.meta.url).pathname
 );
 
 const {

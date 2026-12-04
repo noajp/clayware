@@ -17,7 +17,7 @@
 
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { clayAllowed, PLAN_REFUSAL } from "../_shared/plan.ts";
+import { clayAllowed, PLAN_REFUSAL } from "../_shared/activity/plan.ts";
 import { DEFAULT_AGENT_MODEL, costOf } from "../_shared/aiPricing.ts";
 import {
   ANSWER_SCHEMA, briefOf, MAX_ELEMENTS, readAnswer, SYSTEM,

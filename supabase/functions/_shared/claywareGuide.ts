@@ -1,6 +1,6 @@
 import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { errorMessage, HUMAN_ELEMENT_ACTIONS, resolveElementId, type ToolDef, type ToolResult } from "./boardTools.ts";
-import { runStrategyTool } from "./strategyTools.ts";
+import { errorMessage, HUMAN_ELEMENT_ACTIONS, resolveElementId, type ToolDef, type ToolResult } from "./activity/boardTools.ts";
+import { runStrategyTool } from "./activity/strategyTools.ts";
 import { PERMISSION_ZERO } from "./approvalPolicy.ts";
 import { runHarnessTool } from "./harnessTools.ts";
 

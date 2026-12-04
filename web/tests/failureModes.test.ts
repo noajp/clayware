@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-// Failure modes (P-29 Stage 0, _shared/failureModes.ts): the growth
+// Failure modes (P-29 Stage 0, _shared/activity/failureModes.ts): the growth
 // loop's aggregation over the failure records the system already
 // seals. What is pinned here: each surface's rows map to occurrences
 // in that surface's fixed vocabulary (never free text), the mode
@@ -8,7 +8,7 @@ import { describe, expect, it } from 'vitest';
 // failure twice" as a mechanical fact), sample-ref capping, and the
 // cursor that makes a tick idempotent — the same world aggregated
 // twice counts everything once.
-const fm = await import(new URL('../../supabase/functions/_shared/failureModes.ts', import.meta.url).pathname);
+const fm = await import(new URL('../../supabase/functions/_shared/activity/failureModes.ts', import.meta.url).pathname);
 const drafts = await import(new URL('../../supabase/functions/_shared/connectorDraft.ts', import.meta.url).pathname);
 
 const T1 = '2026-12-01T00:00:00.000Z';

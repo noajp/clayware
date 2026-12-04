@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 const protocol = await import(new URL('../../supabase/functions/clayware-mcp/protocol.ts', import.meta.url).pathname);
 const { mcpTools, mcpHost } = await import(new URL('../../supabase/functions/clayware-mcp/tools.ts', import.meta.url).pathname);
-const board = await import(new URL('../../supabase/functions/_shared/boardTools.ts', import.meta.url).pathname);
+const board = await import(new URL('../../supabase/functions/_shared/activity/boardTools.ts', import.meta.url).pathname);
 
 const { handleBody, clientLabel, negotiateVersion, SUPPORTED_PROTOCOL_VERSIONS, RPC } = protocol;
 const { displayIdCandidates, describePatch, resolveElementId, runBoardTool, errorMessage } = board;

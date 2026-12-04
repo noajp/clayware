@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-const vr = await import(new URL('../../supabase/functions/_shared/verifyReads.ts', import.meta.url).pathname);
+const vr = await import(new URL('../../supabase/functions/_shared/activity/verifyReads.ts', import.meta.url).pathname);
 const cm = await import(new URL('../../supabase/functions/_shared/connectorManifest.ts', import.meta.url).pathname);
 const it8n = await import(new URL('../../supabase/functions/_shared/integrationTools.ts', import.meta.url).pathname);
 

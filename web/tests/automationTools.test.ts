@@ -12,7 +12,7 @@ const auto = await import(/* @vite-ignore */ SHARED + 'automationTools.ts') as u
   workflowOf: (steps: string, connectors: string[]) => string;
   connectorWarnings: (names: string[], rows: { name: string; preset?: string | null; enabled?: boolean | null; last_test?: { ok?: boolean; code?: string } | null }[]) => string[];
 };
-const def = await import(/* @vite-ignore */ SHARED + 'definition.ts') as unknown as {
+const def = await import(/* @vite-ignore */ SHARED + 'activity/definition.ts') as unknown as {
   parseDefinition: (body: string) => { sections: { procedure: string }; connectors: string[] };
 };
 const catalog = await import(/* @vite-ignore */ SHARED + 'catalog.ts') as unknown as {

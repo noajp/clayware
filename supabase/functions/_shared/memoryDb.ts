@@ -15,7 +15,7 @@ import {
   type MemoryCandidate, type MemoryRow, type MemoryScope,
 } from "./memoryStore.ts";
 import { memorySection, pickBodies, type RankedMemory } from "./memoryRetrieve.ts";
-import { promotionOfferCandidate, promotionOfferText } from "./promotion.ts";
+import { promotionOfferCandidate, promotionOfferText } from "./activity/promotion.ts";
 
 const ROW_COLS = "id, layer, kind, status, scope, activity_space_id, user_id, title, gist, body, topic_key, fingerprint, element_id, strategy_id, integration_name, origin, created_by, edited_by, source_run_id, source_session_id, supersedes_id, pinned, use_count, last_used_at, expires_at, created_at, updated_at, promotion_offered_at";
 

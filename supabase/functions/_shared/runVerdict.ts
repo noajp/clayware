@@ -43,9 +43,9 @@
 // is deliberately no numeric score; the code-computed size signal
 // lives in the Evaluation tab's model, labelled as size, beside it.
 
-import type { ClaimCheck } from "./finishClaims.ts";
+import type { ClaimCheck } from "./activity/finishClaims.ts";
 import { parseCorrectionEnvelope, type CorrectionEnvelope } from "./correctionEnvelope.ts";
-import type { VerifyTally } from "./verifyReads.ts";
+import type { VerifyTally } from "./activity/verifyReads.ts";
 
 export type RunVerdictResult = "pass" | "fail" | "unchecked";
 

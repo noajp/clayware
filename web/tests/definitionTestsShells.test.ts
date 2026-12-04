@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
-// Definition tests (B14), the DB shells (_shared/definitionTests.ts):
+// Definition tests (B14), the DB shells (_shared/activity/definitionTests.ts):
 // capture from a finished run's record, launch on the source run's
 // Object, settle onto the row — against an in-memory fake of the
 // supabase client, the repo's established pattern for _shared shells.
-const dt = await import(new URL('../../supabase/functions/_shared/definitionTests.ts', import.meta.url).pathname);
+const dt = await import(new URL('../../supabase/functions/_shared/activity/definitionTests.ts', import.meta.url).pathname);
 const it_ = await import(new URL('../../supabase/functions/_shared/integrationTools.ts', import.meta.url).pathname);
 
 type Row = Record<string, unknown>;

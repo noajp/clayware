@@ -4,7 +4,7 @@ import { parseFinishDetail as parseFinishDetailWeb } from '@/Function/audit/audi
 import { compensationMarkerOf } from '@/Function/shared/approvalCardModel';
 
 const comp = await import(new URL('../../supabase/functions/_shared/compensation.ts', import.meta.url).pathname);
-const finishClaims = await import(new URL('../../supabase/functions/_shared/finishClaims.ts', import.meta.url).pathname);
+const finishClaims = await import(new URL('../../supabase/functions/_shared/activity/finishClaims.ts', import.meta.url).pathname);
 const {
   COMPENSATION_DEFAULT, buildCompensationReport, compensationSetOf, engineCompensationPolicy,
   loadCompensationReport, recordCompensationExecution, recordWriteCompensation,
@@ -601,7 +601,7 @@ describe('compensationMarkerOf', () => {
 describe('the failure-policy seam supply (B13)', () => {
   it('a definition row’s compensate returns per class; silence is the default', async () => {
     const fp = await import(new URL('../../supabase/functions/_shared/failurePolicy.ts', import.meta.url).pathname);
-    const def = await import(new URL('../../supabase/functions/_shared/definition.ts', import.meta.url).pathname);
+    const def = await import(new URL('../../supabase/functions/_shared/activity/definition.ts', import.meta.url).pathname);
     const definition = def.parseDefinition([
       '# 失敗時の扱い',
       '- read_failed: compensate auto, escalate inbox',
@@ -616,7 +616,7 @@ describe('the failure-policy seam supply (B13)', () => {
 
   it('an installed entry speaks under the definition row, per field', async () => {
     const fp = await import(new URL('../../supabase/functions/_shared/failurePolicy.ts', import.meta.url).pathname);
-    const def = await import(new URL('../../supabase/functions/_shared/definition.ts', import.meta.url).pathname);
+    const def = await import(new URL('../../supabase/functions/_shared/activity/definition.ts', import.meta.url).pathname);
     const definition = def.parseDefinition('# 失敗時の扱い\n- read_failed: compensate auto, escalate inbox');
     const entries = [{
       id: 'exc.test', name: 'test', version: 1,

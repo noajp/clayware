@@ -10,7 +10,7 @@ const mod = await import(new URL('../../supabase/functions/_shared/validateArgs.
   validateArgs: (schema: unknown, args: Record<string, unknown>) => string[];
   schemaViolationMessage: (toolName: string, problems: string[]) => string;
 };
-const events = await import(new URL('../../supabase/functions/_shared/runEvents.ts', import.meta.url).pathname) as unknown as {
+const events = await import(new URL('../../supabase/functions/_shared/activity/runEvents.ts', import.meta.url).pathname) as unknown as {
   SCHEMA_VIOLATION_PREFIX: string;
 };
 

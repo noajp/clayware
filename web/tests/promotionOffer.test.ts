@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 // opens drafting at the person's word, and the heartbeat's two new
 // things-waiting. The pure rules are asserted on behaviour; the Deno
 // wiring on source, the repo's convention for code Vitest cannot run.
-const promotion = await import(new URL('../../supabase/functions/_shared/promotion.ts', import.meta.url).pathname);
+const promotion = await import(new URL('../../supabase/functions/_shared/activity/promotion.ts', import.meta.url).pathname);
 const memoryTools = await import(new URL('../../supabase/functions/_shared/memoryTools.ts', import.meta.url).pathname);
 const memoryDb = readFileSync(new URL('../../supabase/functions/_shared/memoryDb.ts', import.meta.url), 'utf8');
 const heartbeat = await import(new URL('../../supabase/functions/_shared/heartbeatSnapshot.ts', import.meta.url).pathname);

@@ -2,9 +2,9 @@ import { describe, expect, it } from 'vitest';
 
 // The web twin of promotion's hashes and drift (AIP/harness/
 // promotionModel.ts) must agree with the Deno originals
-// (_shared/promotion.ts): one definition of "the tested package" and
+// (_shared/activity/promotion.ts): one definition of "the tested package" and
 // of structural drift, on both sides of the wire.
-const deno = await import(new URL('../../supabase/functions/_shared/promotion.ts', import.meta.url).pathname);
+const deno = await import(new URL('../../supabase/functions/_shared/activity/promotion.ts', import.meta.url).pathname);
 const web = await import(new URL('../src/AIP/harness/promotionModel.ts', import.meta.url).pathname);
 
 const BODY = [

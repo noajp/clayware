@@ -1,15 +1,15 @@
 import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { errorMessage, type BoardActor, type ToolDef, type ToolResult } from "../boardTools.ts";
+import { errorMessage, type BoardActor, type ToolDef, type ToolResult } from "../activity/boardTools.ts";
 import {
   DEFINITION_CONTRACT, DEFINITION_SECTIONS, SECTION_META, gapText, nextOrder, publishGaps, readDefinition, statusPatch, withSection,
   type DefinitionGap, type DefinitionSection, type FunctionDefinition, type FunctionStatus,
 } from "./sustainmentDefinition.ts";
 import { DESIGN_TOOLS, DESIGN_TOOL_NAMES, runDesignTool } from "./sustainmentDesign.ts";
 import { LEDGER_READ_TOOLS, LEDGER_TOOL_NAMES, LEDGER_WRITE_TOOLS, runLedgerTool } from "./sustainmentLedger.ts";
-import { SCHEMA_VIOLATION_PREFIX } from "../runEvents.ts";
+import { SCHEMA_VIOLATION_PREFIX } from "../activity/runEvents.ts";
 import { READING_TOOLS, READING_TOOL_NAMES, runReadingTool } from "./sustainmentReading.ts";
 import { TRIGGER_TOOLS, TRIGGER_TOOL_NAMES, runTriggerTool } from "./sustainmentTriggers.ts";
-import { NORM_VERSION_TOOLS, NORM_VERSION_TOOL_NAMES, readNormProposals, runNormVersionTool } from "../sustainmentNormVersions.ts";
+import { NORM_VERSION_TOOLS, NORM_VERSION_TOOL_NAMES, readNormProposals, runNormVersionTool } from "./sustainmentNormVersions.ts";
 
 // Sustainments — the containers a Space builds for itself (the apps on its
 // ModeRail) — and their functions' definition documents (contract

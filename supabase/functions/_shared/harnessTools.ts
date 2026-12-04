@@ -1,6 +1,6 @@
 import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { errorMessage, type BoardActor, type ToolDef, type ToolResult } from "./boardTools.ts";
-import { checkHarness, definitionReading, parseDefinition, type Diagnostic } from "./definition.ts";
+import { errorMessage, type BoardActor, type ToolDef, type ToolResult } from "./activity/boardTools.ts";
+import { checkHarness, definitionReading, parseDefinition, type Diagnostic } from "./activity/definition.ts";
 
 // Harnesses as skills: how a kind of work is carried out, readable from any
 // entry. A harness is a row of `definitions` in a Space; the AI lists them by

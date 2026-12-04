@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { hasUnconfirmed as webHasUnconfirmed, parseFinishDetail as webParseFinishDetail } from '@/Function/audit/auditModel';
 
-const fc = await import(new URL('../../supabase/functions/_shared/finishClaims.ts', import.meta.url).pathname);
-const def = await import(new URL('../../supabase/functions/_shared/definition.ts', import.meta.url).pathname);
+const fc = await import(new URL('../../supabase/functions/_shared/activity/finishClaims.ts', import.meta.url).pathname);
+const def = await import(new URL('../../supabase/functions/_shared/activity/definition.ts', import.meta.url).pathname);
 
 const { checkFinishClaims, finishDetailOf, normalizeClaims, normalizeUnconfirmed, parseFinishDetail, hasUnconfirmed, RUN_RECORD_SOURCE } = fc;
 const { parseDefinition, freshnessTableOf, DEFAULT_FRESHNESS } = def;

@@ -9,7 +9,7 @@ const cd = await import(new URL('../../supabase/functions/_shared/connectorDraft
 const gm = await import(new URL('../../supabase/functions/_shared/googleCalendarManifest.ts', import.meta.url).pathname);
 const oauth = await import(new URL('../../supabase/functions/_shared/googleOAuth.ts', import.meta.url).pathname);
 const it8 = await import(new URL('../../supabase/functions/_shared/integrationTools.ts', import.meta.url).pathname);
-const vr = await import(new URL('../../supabase/functions/_shared/verifyReads.ts', import.meta.url).pathname);
+const vr = await import(new URL('../../supabase/functions/_shared/activity/verifyReads.ts', import.meta.url).pathname);
 
 // The Google Calendar manifest (GAP-06 / benchmark G2): the Calendar
 // API's resources declared in the manifest grammar and bundled with

@@ -1,4 +1,4 @@
-import type { ToolResult } from "../_shared/boardTools.ts";
+import type { ToolResult } from "../_shared/activity/boardTools.ts";
 import { sanitizeName } from "../_shared/callerName.ts";
 import { GUIDE_SUMMARY } from "../_shared/claywareGuide.ts";
 import { listResources, readResource, RESOURCE_TEMPLATES } from "./resources.ts";

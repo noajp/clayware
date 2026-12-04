@@ -12,11 +12,11 @@ import {
   appendDecisionResults, canonicalCalls,
   type FinishPayload, type LoopEventSink, type LoopState, type PendingApproval, type ToolCall, type ToolResult,
 } from "../_shared/agentLoop.ts";
-import { recordRunEvent } from "../_shared/runEvents.ts";
+import { recordRunEvent } from "../_shared/activity/runEvents.ts";
 import { approvalSummary, criticalOfTool, type ApprovalDisplay, type IntegrationTool } from "../_shared/integrationTools.ts";
 import { ruleFromCalls, withRule } from "../_shared/connectorManifest.ts";
-import { errorMessage } from "../_shared/boardTools.ts";
-import type { VerifyCheck } from "../_shared/verifyReads.ts";
+import { errorMessage } from "../_shared/activity/boardTools.ts";
+import type { VerifyCheck } from "../_shared/activity/verifyReads.ts";
 import type { RunVerdict } from "../_shared/runVerdict.ts";
 import type { CompensationReportData } from "../_shared/compensation.ts";
 import type { ResolvedFailurePolicy } from "../_shared/failurePolicy.ts";

@@ -24,7 +24,7 @@
 //   workspace, concurrent workspaces per Space, monthly spend per
 //   Space (the heartbeat-cap discipline: stop at the cap).
 
-import type { MachineRequirement } from "./definition.ts";
+import type { MachineRequirement } from "./activity/definition.ts";
 
 export type WorkspaceClass = "managed" | "standing";
 export type WorkspaceStatus = "provisioning" | "ready" | "destroyed" | "failed" | "expired";
