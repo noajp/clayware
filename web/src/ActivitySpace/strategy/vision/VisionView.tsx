@@ -13,6 +13,7 @@ import { NavStrategyModeIcon } from '@/Frame/sidebar/NavIcons';
 import { useWorkspaceActions } from '@/Frame/WorkspaceActionsContext';
 import { useI18n } from '@/Function/i18n/I18nProvider';
 import { ItemIcon } from '@/Function/shared/itemIcon/ItemIcon';
+import { ItemIconButton, useItemLook } from '@/Function/shared/itemIcon/IconPicker';
 import { IslandHeader } from '@/Function/shared/MainIsland';
 import { DetailPage, PageHead } from '@/Function/shared/PageHead';
 import { ConceptSection } from '@/Function/shared/ConceptSection';
@@ -61,6 +62,10 @@ export function VisionView({ visionId, onOpenPortfolio, onAddPortfolio }: {
     catch (e) { void appDialog.alert(formatError(e)); }
     finally { void refreshReactions(); }
   };
+  const [look, changeLook] = useItemLook(
+    { icon: vision?.icon ?? null, color: vision?.color ?? null },
+    (next) => (vision ? updateVision(vision.id, next) : Promise.resolve()),
+  );
   const { data: strategies } = useStrategiesInSpace();
   const portfolios = useMemo(() => strategies
     .filter((s) => s.vision_id === vision?.id && s.parentIds.every((p) => !strategies.some((o) => o.id === p && o.vision_id === vision?.id)))
@@ -86,7 +91,7 @@ export function VisionView({ visionId, onOpenPortfolio, onAddPortfolio }: {
         follow={{ kind: 'vision', id: vision.id }} />
       <div className="flex-1 overflow-auto">
         <DetailPage head={
-          <PageHead key={vision.id} icon={<ItemIcon icon={vision.icon} size={20} fallback={<NavStrategyModeIcon size={20} />} />} title={vision.name} description={vision.description ?? ''} canEdit={canEdit}
+          <PageHead key={vision.id} icon={<ItemIconButton value={look} onChange={changeLook} canEdit={canEdit} defaultIcon={<NavStrategyModeIcon size={22} />} />} title={vision.name} description={vision.description ?? ''} canEdit={canEdit}
             titleLabel={t('Vision name')} titlePlaceholder={t('Vision name')}
             descriptionLabel={t('Description')} descriptionPlaceholder={t('Describe this Vision…')}
             onSaveTitle={(name) => { if (name.trim() && name !== vision.name) void save({ name: name.trim() }); }}
