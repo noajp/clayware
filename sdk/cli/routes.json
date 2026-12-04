@@ -58,7 +58,8 @@
             "done",
             "blocked",
             "cancelled"
-          ]
+          ],
+          "description": "ステータスで絞る"
         },
         "priority": {
           "type": "string",
@@ -67,7 +68,8 @@
             "high",
             "medium",
             "low"
-          ]
+          ],
+          "description": "優先度で絞る"
         },
         "dueWithinDays": {
           "type": "number",
@@ -99,7 +101,7 @@
         },
         "offset": {
           "type": "number",
-          "description": "前の答えの meta.nextOffset"
+          "description": "前の答えの nextOffset"
         }
       }
     },
@@ -123,7 +125,8 @@
           "description": "Element タイトル（必須）"
         },
         "description": {
-          "type": "string"
+          "type": "string",
+          "description": "Element の詳細説明（Markdown 可）"
         },
         "status": {
           "type": "string",
@@ -135,7 +138,8 @@
             "done",
             "blocked",
             "cancelled"
-          ]
+          ],
+          "description": "初期ステータス（既定 backlog）"
         },
         "priority": {
           "type": "string",
@@ -144,7 +148,8 @@
             "high",
             "medium",
             "low"
-          ]
+          ],
+          "description": "優先度"
         },
         "type": {
           "type": "string",
@@ -162,7 +167,8 @@
           "type": "array",
           "items": {
             "type": "string"
-          }
+          },
+          "description": "付けるラベル名の配列"
         },
         "action": {
           "type": "string",
@@ -232,10 +238,12 @@
           "description": "Element id (UUID または ELE-NNN)"
         },
         "title": {
-          "type": "string"
+          "type": "string",
+          "description": "新しいタイトル"
         },
         "description": {
-          "type": "string"
+          "type": "string",
+          "description": "新しい説明（Markdown 可）"
         },
         "status": {
           "type": "string",
@@ -247,7 +255,8 @@
             "done",
             "blocked",
             "cancelled"
-          ]
+          ],
+          "description": "新しいステータス"
         },
         "priority": {
           "type": "string",
@@ -256,10 +265,12 @@
             "high",
             "medium",
             "low"
-          ]
+          ],
+          "description": "新しい優先度"
         },
         "type": {
-          "type": "string"
+          "type": "string",
+          "description": "Element type 名"
         },
         "start_date": {
           "type": "string",
@@ -270,7 +281,8 @@
           "description": "ISO 8601 YYYY-MM-DD。null で解除"
         },
         "estimated_hours": {
-          "type": "number"
+          "type": "number",
+          "description": "見積もり工数（時間）"
         },
         "progress": {
           "type": "number",
@@ -280,7 +292,8 @@
           "type": "array",
           "items": {
             "type": "string"
-          }
+          },
+          "description": "ラベル名の配列（完全置き換え）"
         },
         "action": {
           "type": "string",
@@ -371,7 +384,8 @@
           "type": "array",
           "items": {
             "type": "string"
-          }
+          },
+          "description": "設定するラベル名の配列"
         }
       }
     },
@@ -392,7 +406,8 @@
           "description": "親 Element id"
         },
         "title": {
-          "type": "string"
+          "type": "string",
+          "description": "Sub-element のタイトル"
         }
       }
     },
@@ -697,7 +712,8 @@
           "description": "この Space のものに絞る（Space UUID）"
         },
         "objectId": {
-          "type": "string"
+          "type": "string",
+          "description": "この Object のものに絞る（Object UUID）"
         }
       }
     },
@@ -714,7 +730,8 @@
           "description": "この Space のものに絞る（Space UUID）"
         },
         "objectId": {
-          "type": "string"
+          "type": "string",
+          "description": "この Object のものに絞る（Object UUID）"
         },
         "limit": {
           "type": "number",
@@ -799,14 +816,16 @@
           "description": "この Portfolio と同じ Space に作る（Portfolio UUID）"
         },
         "name": {
-          "type": "string"
+          "type": "string",
+          "description": "Object の名前"
         },
         "prefix": {
           "type": "string",
           "description": "Element 採番用プレフィックス（任意）"
         },
         "description": {
-          "type": "string"
+          "type": "string",
+          "description": "Object の説明"
         },
         "start_date": {
           "type": "string",
@@ -850,7 +869,8 @@
           "description": "Space の UUID"
         },
         "name": {
-          "type": "string"
+          "type": "string",
+          "description": "Vision の名前"
         },
         "description": {
           "type": "string",
@@ -894,6 +914,10 @@
         "id": {
           "type": "string",
           "description": "Note の UUID"
+        },
+        "offset": {
+          "type": "integer",
+          "description": "前の答えの nextOffset（続きから読む開始文字位置）"
         }
       }
     },
@@ -914,10 +938,12 @@
             "notebook",
             "section",
             "page"
-          ]
+          ],
+          "description": "作る Note の種類（notebook / section / page）"
         },
         "name": {
-          "type": "string"
+          "type": "string",
+          "description": "Note の名前"
         },
         "parentId": {
           "type": "string",
@@ -954,14 +980,16 @@
           "description": "page の UUID"
         },
         "markdown": {
-          "type": "string"
+          "type": "string",
+          "description": "書き込む本文（Markdown）"
         },
         "mode": {
           "type": "string",
           "enum": [
             "replace",
             "append"
-          ]
+          ],
+          "description": "replace（置き換え、既定）か append（末尾追記）"
         }
       }
     },
@@ -1044,7 +1072,8 @@
           "description": "属する Vision の UUID（最上位に作るとき。子は親の Vision に属する）"
         },
         "name": {
-          "type": "string"
+          "type": "string",
+          "description": "Initiative の名前"
         },
         "description": {
           "type": "string",
@@ -1068,7 +1097,8 @@
           "description": "Initiative UUID"
         },
         "name": {
-          "type": "string"
+          "type": "string",
+          "description": "新しい Initiative 名"
         },
         "description": {
           "type": "string",
@@ -1112,7 +1142,8 @@
       ],
       "params": {
         "initiativeId": {
-          "type": "string"
+          "type": "string",
+          "description": "対象 Initiative の UUID"
         },
         "kind": {
           "type": "string",
@@ -1120,26 +1151,32 @@
             "measure",
             "assumption",
             "decision"
-          ]
+          ],
+          "description": "意図の種類（measure / assumption / decision）"
         },
         "title": {
-          "type": "string"
+          "type": "string",
+          "description": "意図のタイトル"
         },
         "note": {
-          "type": "string"
+          "type": "string",
+          "description": "補足（前提の影響や捨てた選択肢など）"
         },
         "targetValue": {
-          "type": "number"
+          "type": "number",
+          "description": "成功条件（measure）の目標数値"
         },
         "unit": {
-          "type": "string"
+          "type": "string",
+          "description": "成功条件の単位（例: 件、%、円）"
         },
         "direction": {
           "type": "string",
           "enum": [
             "at_least",
             "at_most"
-          ]
+          ],
+          "description": "目標の向き（at_least 以上 / at_most 以下）"
         },
         "horizon": {
           "type": "string",
@@ -1160,17 +1197,20 @@
       ],
       "params": {
         "initiativeId": {
-          "type": "string"
+          "type": "string",
+          "description": "対象 Initiative の UUID"
         },
         "id": {
           "type": "string",
           "description": "意図の UUID（getInitiative の intents にある）"
         },
         "title": {
-          "type": "string"
+          "type": "string",
+          "description": "新しいタイトル"
         },
         "note": {
-          "type": "string"
+          "type": "string",
+          "description": "新しい補足"
         },
         "status": {
           "type": "string",
@@ -1179,23 +1219,28 @@
             "at_risk",
             "off_track",
             "done"
-          ]
+          ],
+          "description": "進行状態"
         },
         "targetValue": {
-          "type": "number"
+          "type": "number",
+          "description": "成功条件の目標数値"
         },
         "actualValue": {
-          "type": "number"
+          "type": "number",
+          "description": "成功条件の実績数値"
         },
         "unit": {
-          "type": "string"
+          "type": "string",
+          "description": "成功条件の単位"
         },
         "direction": {
           "type": "string",
           "enum": [
             "at_least",
             "at_most"
-          ]
+          ],
+          "description": "目標の向き（at_least / at_most）"
         },
         "horizon": {
           "type": "string",
@@ -1412,14 +1457,16 @@
           "description": "機能の UUID"
         },
         "name": {
-          "type": "string"
+          "type": "string",
+          "description": "新しい機能の名前"
         },
         "differences": {
           "type": "string",
           "description": "空文字で消す"
         },
         "intent": {
-          "type": "string"
+          "type": "string",
+          "description": "誰が何のために使うか"
         },
         "sections": {
           "type": "object",
@@ -1529,7 +1576,8 @@
           "enum": [
             "published",
             "draft"
-          ]
+          ],
+          "description": "公開するなら published、下書きに戻すなら draft"
         }
       }
     },
@@ -1609,7 +1657,8 @@
           "description": "言い直す主張の UUID（省略可）"
         },
         "note": {
-          "type": "string"
+          "type": "string",
+          "description": "主張の根拠・補足メモ（省略可）"
         },
         "allocations": {
           "type": "object",
@@ -1839,7 +1888,8 @@
           "description": "期間の最後の日（yyyy-MM-dd）"
         },
         "note": {
-          "type": "string"
+          "type": "string",
+          "description": "締めのメモ・補足（省略可）"
         }
       }
     },

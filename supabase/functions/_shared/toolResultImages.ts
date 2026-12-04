@@ -297,17 +297,19 @@ export async function externalizeTranscriptImages(
 /**
  * Externalizes images carried inside a pending approval's partial/results.
  */
-export async function externalizePendingImages<P extends { partial: object[]; results?: object[] }>(
+export async function externalizePendingImages<P extends { partial?: object[]; results?: object[] }>(
   p: P,
   store: TranscriptImageStore,
   scope: string,
 ): Promise<P> {
   const uploaded = new Set<string>();
-  const partial = await Promise.all(p.partial.map((x) => externalizeToolResult(x, store, scope, uploaded)));
-  const results = p.results
+  const partial = Array.isArray(p.partial)
+    ? await Promise.all(p.partial.map((x) => externalizeToolResult(x, store, scope, uploaded)))
+    : p.partial;
+  const results = Array.isArray(p.results)
     ? await Promise.all(p.results.map((x) => externalizeToolResult(x, store, scope, uploaded)))
-    : undefined;
-  return { ...p, partial, ...(results ? { results } : {}) };
+    : p.results;
+  return { ...p, ...(partial !== undefined ? { partial } : {}), ...(results !== undefined ? { results } : {}) };
 }
 
 /**
@@ -341,16 +343,18 @@ export async function hydrateTranscriptImages(
 }
 
 /** Hydrates stored image refs inside a saved pending approval. */
-export async function hydratePendingImages<P extends { partial: object[]; results?: object[] }>(
+export async function hydratePendingImages<P extends { partial?: object[]; results?: object[] }>(
   p: P,
   store: TranscriptImageStore,
 ): Promise<P> {
   const cache = new Map<string, string | null>();
-  const partial = await Promise.all(p.partial.map((x) => hydrateToolResult(x, store, cache)));
-  const results = p.results
+  const partial = Array.isArray(p.partial)
+    ? await Promise.all(p.partial.map((x) => hydrateToolResult(x, store, cache)))
+    : p.partial;
+  const results = Array.isArray(p.results)
     ? await Promise.all(p.results.map((x) => hydrateToolResult(x, store, cache)))
-    : undefined;
-  return { ...p, partial, ...(results ? { results } : {}) };
+    : p.results;
+  return { ...p, ...(partial !== undefined ? { partial } : {}), ...(results !== undefined ? { results } : {}) };
 }
 
 /** Pure. One tool_result with each image block replaced by its placeholder; the same object when it has none. */
@@ -396,11 +400,11 @@ export function stripToolResultImages(messages: Msg[]): Msg[] {
  * Pure. Legacy fallback for pending approval images when no storage adapter is
  * available.
  */
-export function stripPendingImages<P extends { partial: object[]; results?: object[] }>(p: P): P {
+export function stripPendingImages<P extends { partial?: object[]; results?: object[] }>(p: P): P {
   return {
     ...p,
-    partial: p.partial.map(withoutImages),
-    ...(p.results ? { results: p.results.map(withoutImages) } : {}),
+    ...(Array.isArray(p.partial) ? { partial: p.partial.map(withoutImages) } : {}),
+    ...(Array.isArray(p.results) ? { results: p.results.map(withoutImages) } : {}),
   };
 }
 
