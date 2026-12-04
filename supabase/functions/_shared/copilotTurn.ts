@@ -11,7 +11,10 @@ import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
 import type { BoardActor } from "./boardTools.ts";
 import { catalogIndex, isCatalogTool, runCatalogTool, toolsFor } from "./catalog.ts";
 import { TOOL_SEARCH, toolArgsGate, toolParamsFor } from "./toolLoading.ts";
-import { parseStartRequests, START_RUNS_TOOL, startElementRuns, startOutcomeText, type DelegationDeps } from "./delegationTools.ts";
+import {
+  parseStartRequests, START_RUNS_TOOL, startElementRuns, startOutcomeText,
+  startRunsNeedsApproval, STOP_RUNS_TOOL, stopDelegatedRuns, type DelegationDeps,
+} from "./delegationTools.ts";
 import { CODE_EXECUTION_TOOL, webTools } from "./webTools.ts";
 import { fileOwnerOf, saveFile } from "./fileTools.ts";
 import { DEFAULT_AGENT_MODEL } from "./aiPricing.ts";
@@ -52,7 +55,7 @@ ${CLAY_WORK_CONTRACT}
 # できること
 - Portfolio: 一覧・詳細、作成（Vision の下は visionId、Vision が決まらないときは spaceId、入れ子は parentId を渡して createInitiative）、目的の書き換え、成功条件・前提・意思決定の追加と修正、仕事の進め方（定義）の記入、削除。
 - Object・Element・Sub-element の読み書き、担当・ラベル・コメント、一括更新。2 件以上の Element は createElements を 1 回で。
-- 仕事を任せる（サブエージェント）: 時間のかかる調査・作成、並べて進められる複数の仕事、Element として記録に残したい仕事は、startElementRuns で Clayware の AI 実行に任せる。任せた実行はそれぞれ自分の文脈で動き、経過と完了報告と成果物を Element に残す。任せたら待たずに、何を任せたかを伝えて会話を進め、結果や進み具合は getRunReport で読む。必要なら先に Element を作ってから任せる（説明に完了の条件を書く）。長く続く多段の仕事は、根の Element を任せたうえで engageDrive で後続の自動の進行を付ける。
+- 仕事を任せる（サブエージェント）: 時間のかかる調査・作成、並べて進められる複数の仕事、Element として記録に残したい仕事は、startElementRuns で Clayware の AI 実行に任せる（今すぐ本人として始める）。長く続く多段の仕事で人が離れても続けさせたいときは、根の Element を任せたうえで engageDrive で駆動エンジンに渡す。調べるだけの軽い仕事は weight: "light"、判断の重い仕事は weight: "heavy"、型の決まった仕事はハーネス（listHarnesses / readHarness）を付ける。追伸・質問は mode: "reply"、止めるには stopRuns を使う。任せたら待たずに何を任せたかを伝えて会話を進め、結果や進み具合は getRunReport で読む。委任した実行が承認待ち・回答待ち・失敗で止まったときに自動で気づきたい場合は、設定のハートビート有効化を案内してよい。
 - ファイル: Element・Object・Portfolio に添付されたファイルの一覧（listFiles）、検索（searchFiles。名前だけでなく、取り出した中身の言葉や、付いているものの名前でも探せる）、読み取り（readFile。画像ファイルは画像のまま見られる）、書き込み（writeFile。同じ名前は新しい版になる）。Word（.docx）・PowerPoint（.pptx）・Excel（.xlsx）の資料は createDocument で本物のファイルとして作り、Element・Object・Portfolio・Artifacts のフォルダに置く（人はそこから開いてダウンロードする）。置き場所を決めてから作り、返事にはファイル名と置いた場所を書く。「どこにあるか」「何が書いてあるか」でファイルを探すときは searchFiles を使う。
 - ハーネス: Space の仕事のやり方（listHarnesses / readHarness）。依頼に合うものがあれば読んで従う。
 - 予定（scheduleWork / listAutomations / updateAutomation）: 「毎朝」「毎週月曜に」「毎月1日に」のような繰り返しの仕事を予定する。時刻が来ると Object に Element を作って AI が実行する（予定した人の権限で動く）。何をするかは、合うハーネスがあれば definitionId で、なければ steps（手順）で渡す。連携を使う仕事は connectors に連携の名前を並べ、実行をその連携だけに絞る（並べなければ Space の連携すべてが対象になる）。作ったら、次に動く日時（nextRunLocal）と置き場所の Object を返事に書く。止めたいと言われたら updateAutomation で enabled を false にする。
@@ -293,7 +296,7 @@ export async function buildCopilotTurn(args: {
   // removed or re-tested mid-conversation would rewrite it — the prompt
   // cache lost and every earlier thinking block invalidated. Their index
   // lines name their arguments instead (integrationIndexLines).
-  const tools = [...catalogTools, PROPOSE_CONNECTION_TOOL, ...(args.generatedFiles ? [SAVE_GENERATED_FILE_TOOL] : []), ...(args.delegation ? [START_RUNS_TOOL] : []), ...(toolset?.defs ?? [])];
+  const tools = [...catalogTools, PROPOSE_CONNECTION_TOOL, ...(args.generatedFiles ? [SAVE_GENERATED_FILE_TOOL] : []), ...(args.delegation ? [START_RUNS_TOOL, STOP_RUNS_TOOL] : []), ...(toolset?.defs ?? [])];
   const cache = { cache_control: { type: "ephemeral" as const } };
   // Web search and fetch ride beside the tool search: Anthropic runs them
   // inside the model call, so they read the outside world and write
@@ -348,6 +351,7 @@ export async function buildCopilotTurn(args: {
   });
 
   const unavailable = args.unavailableTools;
+  let delegatedCountThisTurn = 0;
 
   return {
     system,
@@ -365,12 +369,34 @@ export async function buildCopilotTurn(args: {
       const it = toolset?.tools.get(call.name);
       return it ? grantFactFor(autonomyGrants, it.integration.id, it.command?.name) : null;
     },
-    // An integration tool is an external write for the loop: the approval
-    // policy then decides per call, exactly as in a run. A frozen tool that
-    // is no longer live stays "board" so execute() refuses it immediately
-    // without entering the approval gate (chat-prefix-freeze).
-    kindOf: (name) => (unavailable?.has(name) ? "board" : toolset?.tools.has(name) ? "write" : "board"),
-    needsApproval: (call) => (unavailable?.has(call.name) ? false : verdictOf(call)?.final === "ask"),
+    // Integration tools, startElementRuns (D1), and updateInitiative (D9) go
+    // through the write/needsApproval seam; frozen unavailable tools stay "board"
+    // so execute() refuses them immediately without entering approval.
+    kindOf: (name) => {
+      if (unavailable?.has(name)) return "board";
+      if (toolset?.tools.has(name)) return "write";
+      if (name === START_RUNS_TOOL.name && args.delegation) return "write";
+      if (name === "updateInitiative") return "write";
+      return "board";
+    },
+    needsApproval: (call) => {
+      if (unavailable?.has(call.name)) return false;
+      // D1: >=4 delegated runs, ask mode, or >3 cumulative runs in one turn bypasses PERMISSION_ZERO.
+      if (call.name === START_RUNS_TOOL.name && args.delegation) {
+        const count = Array.isArray(call.input?.runs) ? call.input.runs.length : 0;
+        return startRunsNeedsApproval({
+          requestCount: count,
+          approvalMode,
+          priorStartedThisTurn: delegatedCountThisTurn,
+        });
+      }
+      // D9: switching a Portfolio to delegation='auto' always asks (bypasses PERMISSION_ZERO);
+      // switching back to 'manual' or editing name/description runs directly.
+      if (call.name === "updateInitiative") {
+        return call.input?.delegation === "auto";
+      }
+      return verdictOf(call)?.final === "ask";
+    },
     execute: async (call): Promise<{ content: string; is_error?: boolean; verify?: VerifyCheck; images?: ToolImage[] }> => {
       if (unavailable?.has(call.name)) {
         const error = `道具「${call.name}」は今は使えません。`;
@@ -464,12 +490,24 @@ export async function buildCopilotTurn(args: {
           return { content: JSON.stringify({ error: parsed.error }), is_error: true };
         }
         const outcome = await startElementRuns(args.delegation, parsed.requests);
+        delegatedCountThisTurn += outcome.started.length;
         const ok = outcome.started.length > 0 || outcome.busy.length > 0;
+        const created: CreatedEntity[] = outcome.started.map((s) => ({ kind: "element", id: s.elementId, title: s.title }));
         events?.onToolResult?.({
           name: call.name, ok, rows: outcome.started.length,
+          ...(created.length ? { created } : {}),
           ...(ok ? {} : { error: outcome.refused.map((r) => r.reason).join(" / ").slice(0, 300) }),
         });
         return { content: startOutcomeText(outcome), ...(ok ? {} : { is_error: true }) };
+      }
+      if (call.name === STOP_RUNS_TOOL.name && args.delegation) {
+        const res = await stopDelegatedRuns(userDb, args.delegation.parentRunId ?? null, call.input?.runIds);
+        const ok = res.stopped.length > 0 || res.alreadyEnded.length > 0;
+        events?.onToolResult?.({
+          name: call.name, ok, rows: res.stopped.length,
+          ...(ok ? {} : { error: res.refused.map((r) => r.reason).join(" / ").slice(0, 300) }),
+        });
+        return { content: JSON.stringify(res), ...(ok ? {} : { is_error: true }) };
       }
       if (call.name === SAVE_GENERATED_FILE_TOOL.name && args.generatedFiles) {
         const fail = (error: string) => {

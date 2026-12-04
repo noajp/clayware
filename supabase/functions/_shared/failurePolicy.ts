@@ -277,6 +277,22 @@ export function resolveFailurePolicy(args: {
 }
 
 /**
+ * Pure. Maximum verifier send-back revisions for an Element run (D12):
+ * reads the `revisions_exhausted` row from the definition/exception policy
+ * (`差し戻し枯渇: 再試行 N`, clamped 1..5); defaults to `fallback` (2) when
+ * no row overrides `retry`.
+ */
+export function maxRevisionsOf(
+  definition: ParsedDefinition | null,
+  entries: readonly InstalledExceptionEntry[] = [],
+  fallback = 2,
+): number {
+  const resolved = resolveFailurePolicy({ class: "revisions_exhausted", definition, entries });
+  if (resolved.source.retry === "default") return fallback;
+  return Math.max(1, Math.min(MAX_DECLARED_RETRY, resolved.retry));
+}
+
+/**
  * Pure. The definition's exceptions section, applied to the Space's
  * installed set (§3.4): no section → everything installed is
  * consulted; a section → only the entries it names (∩ installed) —

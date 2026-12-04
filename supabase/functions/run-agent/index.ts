@@ -338,6 +338,8 @@ export type Transcript = {
   messageStartTurns?: number;
   /** Continuations consumed by the current chat message (reset on each new user message). */
   messageContinuations?: number;
+  /** Child run ids whose settled status has already been announced to this chat (D6). */
+  deliveredRuns?: string[];
   /** A heartbeat run's digest memory: what its wake told, so the next
    *  wake does not tell it again (dedup reads the last completed
    *  wake's, in _shared/heartbeatSnapshot.ts). */

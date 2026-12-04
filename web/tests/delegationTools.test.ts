@@ -93,7 +93,8 @@ describe('startElementRuns', () => {
   it('starts a run the way a click does: queued, as the person, handed to the engine', async () => {
     const tables = { elements: [{ id: EL, title: '市場調査', display_id: 'ELE-1', status: 'todo' }], agent_runs: [] as Row[] };
     const out = await del.startElementRuns(deps(fakeDb(tables)), [{ elementId: EL, mode: 'execute', instruction: '3 社比べる', weight: 'heavy' }]);
-    expect(out.started).toEqual([{ elementId: EL, displayId: 'ELE-1', title: '市場調査', runId: 'run-1', mode: 'execute' }]);
+    expect(out.started).toHaveLength(1);
+    expect(out.started[0]).toMatchObject({ elementId: EL, displayId: 'ELE-1', title: '市場調査', runId: 'run-1', mode: 'execute', costCapUsd: 5 });
     expect(tables.agent_runs[0]).toMatchObject({ element_id: EL, triggered_from: 'clay', triggered_by: 'u1', status: 'queued', mode: 'execute', prompt: '3 社比べる' });
     expect(tables.elements[0]).toMatchObject({ ai_weight: 'heavy' });
     expect(posted).toContain('run-1');
@@ -103,7 +104,8 @@ describe('startElementRuns', () => {
     for (const status of del.OPEN_RUN_STATUSES) {
       const tables = { elements: [{ id: EL, title: 'x', display_id: null, status: 'in_progress' }], agent_runs: [{ id: 'open-1', element_id: EL, status }] as Row[] };
       const out = await del.startElementRuns(deps(fakeDb(tables)), [{ elementId: EL, mode: 'execute' }]);
-      expect(out.busy, status).toEqual([{ elementId: EL, title: 'x', runId: 'open-1', status }]);
+      expect(out.busy, status).toHaveLength(1);
+      expect(out.busy[0], status).toMatchObject({ elementId: EL, title: 'x', runId: 'open-1', status });
       expect(tables.agent_runs).toHaveLength(1);
     }
     expect(del.OPEN_RUN_STATUSES).toContain('awaiting_input');
@@ -117,12 +119,21 @@ describe('startElementRuns', () => {
     expect(replied.started).toHaveLength(1);
   });
 
-  it('closes a run the engine did not take, so it never holds the Element', async () => {
+  it('keeps transient 5xx starts queued for tick retry and cancels rejected 4xx starts', async () => {
     const tables = { elements: [{ id: EL, title: 'x', display_id: null, status: 'todo' }], agent_runs: [] as Row[] };
-    const out = await del.startElementRuns(deps(fakeDb(tables), false), [{ elementId: EL, mode: 'execute' }]);
-    expect(out.started).toEqual([]);
-    expect(out.refused).toHaveLength(1);
-    expect(tables.agent_runs[0]).toMatchObject({ status: 'cancelled' });
+    const retryOut = await del.startElementRuns(deps(fakeDb(tables), false), [{ elementId: EL, mode: 'execute' }]);
+    expect(retryOut.started).toHaveLength(1);
+    expect(retryOut.started[0]).toMatchObject({ queuedPendingRetry: true });
+    expect(tables.agent_runs[0]).toMatchObject({ status: 'queued' });
+
+    const tables4xx = { elements: [{ id: EL, title: 'x', display_id: null, status: 'todo' }], agent_runs: [] as Row[] };
+    const rejectOut = await del.startElementRuns(
+      { db: fakeDb(tables4xx), userId: 'u1', startEngine: async () => ({ ok: false, status: 403 }) },
+      [{ elementId: EL, mode: 'execute' }],
+    );
+    expect(rejectOut.started).toEqual([]);
+    expect(rejectOut.refused).toHaveLength(1);
+    expect(tables4xx.agent_runs[0]).toMatchObject({ status: 'cancelled' });
   });
 
   it('answers an Element it cannot see as refused, and a lost race as busy', async () => {

@@ -1103,6 +1103,14 @@
         "description": {
           "type": "string",
           "description": "目的"
+        },
+        "delegation": {
+          "type": "string",
+          "enum": [
+            "manual",
+            "auto"
+          ],
+          "description": "自律実行の設定（manual=完了時に確認待ち、auto=検証通過で自動完了し後続を自動開始）"
         }
       }
     },

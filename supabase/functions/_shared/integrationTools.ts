@@ -306,6 +306,52 @@ export function criticalOfTool(it: IntegrationTool | undefined): CriticalClass |
 export function approvalDisplayForCall(tools: Map<string, IntegrationTool>, c: ToolCall): ApprovalDisplay {
   const it = tools.get(c.name);
   if (!it) {
+    // D1: dedicated approval display for startElementRuns (batch >=4 or ask mode).
+    if (c.name === "startElementRuns") {
+      const runs = Array.isArray(c.input?.runs) ? c.input.runs as Record<string, unknown>[] : [];
+      const count = runs.length;
+      const fields: { label: string; value: string }[] = runs.slice(0, 5).map((r, i) => {
+        const elId = typeof r?.elementId === "string" ? r.elementId : "(未指定)";
+        const mode = r?.mode === "reply" ? "reply" : r?.planMode ? "plan" : "execute";
+        const weight = typeof r?.weight === "string" ? ` / ${r.weight}` : "";
+        return { label: `対象 ${i + 1}`, value: `${elId} (${mode}${weight})` };
+      });
+      fields.push({ label: "上限額の目安", value: `1 件あたり最大 $5〜$50（合計 ${count} 件）` });
+      return {
+        id: c.id,
+        integration: "Clayware",
+        operation: "startElementRuns",
+        destination: "Clayware",
+        detail: `${count} 件の Element 実行を開始`,
+        effect: "write",
+        critical: null,
+        rememberable: false,
+        title: `AI に ${count} 件の実行を任せる`,
+        fields,
+        preview: null,
+        askReason: null,
+      };
+    }
+    // D9: dedicated approval display for switching a Portfolio to delegation='auto'.
+    if (c.name === "updateInitiative" && c.input?.delegation === "auto") {
+      return {
+        id: c.id,
+        integration: "Clayware",
+        operation: "updateInitiative (delegation: auto)",
+        destination: "Clayware",
+        detail: "Portfolio の自律実行（auto）を有効化",
+        effect: "write",
+        critical: null,
+        rememberable: false,
+        title: "Portfolio を自律実行（auto）に切り替える",
+        fields: [
+          { label: "Portfolio ID", value: showValue(c.input.id) },
+          { label: "設定", value: "auto（検証通過で自動完了・後続を自動開始）" },
+        ],
+        preview: "この Portfolio の AI の仕事は、検証に通れば人の確認なしで完了になり、後続の Element を自動で始め、成功条件の数値も記録します。",
+        askReason: null,
+      };
+    }
     if (isCatalogTool(c.name)) {
       const tool = catalogTool(c.name);
       // The Element entry's decision, as the run's own facts gather it:

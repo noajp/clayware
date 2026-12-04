@@ -76,6 +76,8 @@ export interface CorrectionInput {
   evidence: { verifyStepIdx: number | null; artifactIds: readonly string[] };
   /** The finish attempt being returned (the loop's revision count). */
   attempt: number;
+  /** Maximum attempts allowed (maxRevisions + 1; D12). Defaults to MAX_REVISIONS + 1. */
+  maxAttempts?: number;
 }
 
 /** Pure. Assemble the envelope for one return. */
@@ -89,7 +91,7 @@ export function correctionEnvelopeOf(input: CorrectionInput): CorrectionEnvelope
     evidence: { verifyStepIdx: input.evidence.verifyStepIdx, artifactIds: [...input.evidence.artifactIds] },
     scope: correctionScope(),
     attempt: input.attempt,
-    maxAttempts: MAX_REVISIONS + 1,
+    maxAttempts: input.maxAttempts ?? (MAX_REVISIONS + 1),
   };
 }
 
