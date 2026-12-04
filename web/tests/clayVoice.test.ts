@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 const voice = await import(new URL('../../supabase/functions/_shared/clayVoice.ts', import.meta.url).pathname);
 const loop = await import(new URL('../../supabase/functions/_shared/agentLoop.ts', import.meta.url).pathname);
 
-const { replyShapeGaps, replyRevisionMessage, parseClayTone, claySpeakingStyle, revisedSinceLastMessage, REVISION_MARK, detectRegister, effectiveTone } = voice;
+const { replyShapeGaps, replyRevisionMessage, parseClayTone, claySpeakingStyle, revisedSinceLastMessage, REVISION_MARK, detectRegister, effectiveTone, conversationTone } = voice;
 const { runLoop } = loop;
 
 // The reply that started this: a menu handed back with no recommendation.
@@ -170,5 +170,24 @@ describe('loop reply check', () => {
     }, limits);
     expect(out.kind).toBe('finished');
     expect(out.finish.message).toBe(MENU_REPLY);
+  });
+});
+
+describe('conversationTone — no setting, read off the person', () => {
+  const u = (content: string) => ({ role: 'user', content });
+  const a = (content: string) => ({ role: 'assistant', content });
+
+  it('the newest signal wins: a casual latest message overrides a polite history', () => {
+    expect(conversationTone([u('お願いいたします'), a('承知しました')], 'おはよお')).toBe('casual');
+  });
+
+  it('a register-free latest message falls back to the conversation register', () => {
+    expect(conversationTone([u('これをお願いします'), a('承知しました')], 'これを')).toBe('polite');
+    expect(conversationTone([u('おはよお'), a('おはよー')], 'これを')).toBe('casual');
+  });
+
+  it('no signal anywhere reads as the natural register', () => {
+    expect(conversationTone([], 'これを')).toBe('casual');
+    expect(conversationTone([u('えぇ')])).toBe('casual');
   });
 });

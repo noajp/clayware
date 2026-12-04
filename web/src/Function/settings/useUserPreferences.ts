@@ -15,12 +15,7 @@ export interface UserPreferences {
   first_day_of_week: FirstDayOfWeek;
   convert_emoticons: boolean;
   send_comment_shortcut: SendCommentShortcut;
-  // How Clay talks to this person: polite (敬語) or casual (ためぐち).
-  // Read by the chat driver server-side; nothing here caches it.
-  clay_tone: ClayTone;
 }
-
-export type ClayTone = 'polite' | 'casual';
 
 const DEFAULTS: UserPreferences = {
   home_view: 'Inbox',
@@ -28,7 +23,6 @@ const DEFAULTS: UserPreferences = {
   first_day_of_week: 'Monday',
   convert_emoticons: true,
   send_comment_shortcut: '⌘+Enter',
-  clay_tone: 'polite',
 };
 
 // One cache setter per column, so a save/rollback can mirror only the field
@@ -40,7 +34,6 @@ const CACHE_SETTERS: { [K in keyof UserPreferences]: (v: UserPreferences[K]) => 
   first_day_of_week: setCachedFirstDayOfWeek,
   convert_emoticons: setCachedConvertEmoticons,
   send_comment_shortcut: setCachedSendCommentShortcut,
-  clay_tone: () => {},
 };
 
 function mirrorFieldToCache<K extends keyof UserPreferences>(key: K, value: UserPreferences[K]) {

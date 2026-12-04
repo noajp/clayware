@@ -69,6 +69,33 @@ export function detectRegister(text: string): ClayTone | null {
  *  message wins, because how they are talking now is a better signal
  *  than a preference they set once; the stored tone is the fallback
  *  for messages that carry no register. */
+/** The tone a conversation runs in, read off the person's own words —
+ * the newest user message that carries a register wins, then older
+ * ones; no stored setting is consulted (there is none: like Muse,
+ * Clay matches the person in front of it). No signal anywhere reads
+ * as the natural, unstiff register. */
+export function conversationTone(
+  messages: readonly { role: string; content: unknown }[],
+  latest?: string,
+): ClayTone {
+  if (latest) {
+    const r = detectRegister(latest);
+    if (r) return r;
+  }
+  for (let i = messages.length - 1; i >= 0; i--) {
+    const m = messages[i];
+    if (m.role !== "user") continue;
+    const text = typeof m.content === "string"
+      ? m.content
+      : Array.isArray(m.content)
+        ? m.content.map((b) => (b && typeof b === "object" && "text" in b ? String((b as { text?: unknown }).text ?? "") : "")).join(" ")
+        : "";
+    const r = detectRegister(text);
+    if (r) return r;
+  }
+  return "casual";
+}
+
 export function effectiveTone(stored: ClayTone, latestMessage: string): ClayTone {
   return detectRegister(latestMessage) ?? stored;
 }
@@ -98,10 +125,6 @@ const RECOMMENDATION = /推奨|おすすめ|お勧め|お薦め|オススメ|勧
  *  correction from the person's own words in a transcript. */
 export const REVISION_MARK = "（Clayware の検査）";
 
-/** The mark a harness continuation nudge carries (e.g. max_tokens split):
- *  spokenText ignores it so it never masquerades as the person's words. */
-export const HARNESS_CONTINUE_MARK = "（Clayware の継続指示）";
-
 /** What is wrong with a reply's shape, by the contract's one mechanical
  *  rule: an empty list is a reply that may stand. */
 export function replyShapeGaps(text: string): string[] {
@@ -125,22 +148,14 @@ export function revisedSinceLastMessage(messages: { role: string; content: unkno
 }
 
 /** The words of a user message that someone said (the person, or the
- *  harness's correction): null for assistant/system turns, tool results,
- *  and harness continuation prompts. */
+ *  harness's correction): null for assistant turns and for tool results. */
 export function spokenText(m: { role: string; content: unknown }): string | null {
   if (m.role !== "user") return null;
-  let text: string;
-  if (typeof m.content === "string") {
-    text = m.content;
-  } else if (Array.isArray(m.content)) {
-    const blocks = m.content as { type?: string; text?: string }[];
-    if (blocks.every((b) => b.type === "tool_result")) return null;
-    text = blocks.filter((b) => b.type === "text").map((b) => b.text ?? "").join("\n");
-  } else {
-    return null;
-  }
-  if (text.startsWith(HARNESS_CONTINUE_MARK)) return null;
-  return text;
+  if (typeof m.content === "string") return m.content;
+  if (!Array.isArray(m.content)) return null;
+  const blocks = m.content as { type?: string; text?: string }[];
+  if (blocks.every((b) => b.type === "tool_result")) return null;
+  return blocks.filter((b) => b.type === "text").map((b) => b.text ?? "").join("\n");
 }
 
 /** What the model is told when its reply fails the shape check: decide
