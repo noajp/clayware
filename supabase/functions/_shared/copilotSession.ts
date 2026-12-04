@@ -11,7 +11,10 @@
 
 import type { Msg, ToolResult } from "./agentLoop.ts";
 import type { CreatedEntity } from "./createdEntities.ts";
+import type { PlanStep } from "./planSteps.ts";
 import { renderArgsSummary } from "./runEvents.ts";
+
+export type { PlanStep };
 
 /** How long a Copilot approval waits for its person before it lapses.
  *  An Element's approval waits as long as it takes — it blocks one task.
@@ -132,7 +135,26 @@ export interface PanelMessage {
   credentials?: { requestId: string; label: string; waitingFor: string }[];
   /** Delegated child runs this message is awaiting via awaitRuns (D4). */
   waitingRuns?: { runId: string; elementId?: string | null; title?: string | null; status?: string }[];
+  /** Question tickets filed by ask_question during this turn (CUX-05). */
+  questions?: { ticketId: string }[];
+  /** Latest task plan declared via record_plan during this turn (CUX-06). */
+  plan?: PlanStep[];
+  /** Run-start proposals made via propose_run_start during this turn (CUX-08). */
+  startRequests?: { elementIds: string[]; titles: string[] }[];
   [k: string]: unknown;
+}
+
+/** Pure. Whether a completed or waiting chat turn should create a notification
+ *  in the starter's Inbox (CUX-15): long turns (>=2 slices), stops that wait on
+ *  the person (approval / question), or unattended child-completion turns. */
+export function shouldNotifyChatTurn(args: {
+  continuations: number;
+  outcomeKind: string;
+  unattended?: boolean;
+}): boolean {
+  if (args.unattended) return true;
+  if (args.outcomeKind === "approval" || args.outcomeKind === "question") return true;
+  return args.continuations >= 1;
 }
 
 /** Pure. The kept messages with one persisted approval's decision written
@@ -164,6 +186,8 @@ export function stoppedAssistantMessage(args: {
   toolEvents?: PanelToolEvent[];
   connections?: { names: string[]; waitingFor: string }[];
   credentials?: { requestId: string; label: string; waitingFor: string }[];
+  plan?: PlanStep[];
+  startRequests?: { elementIds: string[]; titles: string[] }[];
 }): PanelMessage {
   return {
     role: "assistant",
@@ -173,6 +197,8 @@ export function stoppedAssistantMessage(args: {
     ...(args.toolEvents?.length ? { toolEvents: args.toolEvents } : {}),
     ...(args.connections?.length ? { connections: args.connections } : {}),
     ...(args.credentials?.length ? { credentials: args.credentials } : {}),
+    ...(args.plan?.length ? { plan: args.plan } : {}),
+    ...(args.startRequests?.length ? { startRequests: args.startRequests } : {}),
   };
 }
 
@@ -185,6 +211,9 @@ export function resumedAssistantMessage(args: {
   approval?: PanelApproval | null;
   connections?: { names: string[]; waitingFor: string }[];
   credentials?: { requestId: string; label: string; waitingFor: string }[];
+  questions?: { ticketId: string }[];
+  plan?: PlanStep[];
+  startRequests?: { elementIds: string[]; titles: string[] }[];
 }): PanelMessage {
   return {
     role: "assistant",
@@ -194,6 +223,9 @@ export function resumedAssistantMessage(args: {
     ...(args.approval ? { approvals: [args.approval] } : {}),
     ...(args.connections?.length ? { connections: args.connections } : {}),
     ...(args.credentials?.length ? { credentials: args.credentials } : {}),
+    ...(args.questions?.length ? { questions: args.questions } : {}),
+    ...(args.plan?.length ? { plan: args.plan } : {}),
+    ...(args.startRequests?.length ? { startRequests: args.startRequests } : {}),
   };
 }
 

@@ -158,6 +158,23 @@ export interface CopilotCredentialAsk {
   waitingFor: string;
 }
 
+/** A question ticket filed by `ask_question` during a chat turn (CUX-05). */
+export interface ChatQuestionRef {
+  ticketId: string;
+}
+
+/** One step of a turn's declared task plan (`record_plan`, CUX-06). */
+export interface ChatPlanStep {
+  title: string;
+  status: 'todo' | 'in_progress' | 'done';
+}
+
+/** A run-start proposal made by `propose_run_start` during a chat turn (CUX-08). */
+export interface ChatStartProposal {
+  elementIds: string[];
+  titles: string[];
+}
+
 export interface CopilotMessage {
   role: 'user' | 'assistant';
   content: string;
@@ -169,6 +186,12 @@ export interface CopilotMessage {
   approvals?: CopilotApproval[];
   /** Delegated child runs this message is awaiting via awaitRuns (D4). */
   waitingRuns?: { runId: string; elementId?: string | null; title?: string | null; status?: string }[];
+  /** Question tickets filed on this turn (CUX-05). */
+  questions?: ChatQuestionRef[];
+  /** Latest task plan declared on this turn (CUX-06). */
+  plan?: ChatPlanStep[];
+  /** Run-start proposals made on this turn (CUX-08). */
+  startRequests?: ChatStartProposal[];
   /** Connection proposals made on this turn — cards the person acts on. */
   connections?: CopilotConnectionProposal[];
   /** Credential capture asks created on this turn — cards the person answers. */
@@ -224,12 +247,19 @@ export function copilotTitleOf(messages: readonly CopilotMessage[]): string {
  *  panel's own, not the record's. Used when the person cuts a
  *  conversation back — the one write of messages that stays theirs. */
 export function toKeptMessages(messages: readonly CopilotMessage[]): CopilotMessage[] {
-  return messages.map(({ role, content, toolEvents, attachments, approvals, connections, credentials, chartColors, stopped }) => ({
+  return messages.map(({
+    role, content, toolEvents, attachments, approvals, connections, credentials,
+    questions, plan, startRequests, waitingRuns, chartColors, stopped,
+  }) => ({
     role, content,
     ...(toolEvents?.length ? { toolEvents } : {}),
     ...(approvals?.length ? { approvals } : {}),
     ...(connections?.length ? { connections } : {}),
     ...(credentials?.length ? { credentials } : {}),
+    ...(questions?.length ? { questions } : {}),
+    ...(plan?.length ? { plan } : {}),
+    ...(startRequests?.length ? { startRequests } : {}),
+    ...(waitingRuns?.length ? { waitingRuns } : {}),
     // A stopped turn's mark is part of its record, like its words:
     // without this line the next edit/retry would silently un-stop it.
     ...(stopped ? { stopped: true } : {}),
@@ -458,6 +488,9 @@ export function useClaywareCopilot(options: CopilotHookOptions = {}) {
             ...last, content: turn.content, toolEvents: turn.toolEvents,
             ...(turn.connections.length ? { connections: turn.connections } : {}),
             ...(turn.credentials.length ? { credentials: turn.credentials } : {}),
+            ...(turn.plan?.length ? { plan: turn.plan } : {}),
+            ...(turn.questions.length ? { questions: turn.questions } : {}),
+            ...(turn.startRequests.length ? { startRequests: turn.startRequests } : {}),
           };
         }
         return next;

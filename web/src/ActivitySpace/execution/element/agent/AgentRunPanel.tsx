@@ -12,10 +12,14 @@ import { TraceCompletion, TraceHeadline, TraceStepList } from '@/Function/shared
 import { ApprovalDecisionCard } from '@/Function/shared/ApprovalDecisionCard';
 import { CredentialRequestCard } from '@/AIP/connectors/CredentialRequestCard';
 import { CreatedEntityCard } from '@/AIP/ai/CreatedEntityCard';
+import { ChatPlan } from '@/AIP/ai/ChatPlan';
+import { QuestionTicketCard } from '@/AIP/ai/QuestionTicketCard';
+import { latestPlanFromSteps } from '@/AIP/ai/copilotSteps';
 import type { CreatedEntity } from '@/AIP/ai/useClaywareCopilot';
 import type { AgentOutput } from '@/types/database';
 import type { ProposedReading } from '@/Function/audit/auditModel';
-import { useMeasureLabels } from '@/AIP/ai/agentData';
+import { useMeasureLabels, useRunOpenQuestionTickets } from '@/AIP/ai/agentData';
+import { refreshAwaitingAnswers } from '@/hooks/awaitingAnswerData';
 import type { useAgentRun } from '@/hooks/useSupabase';
 import { useIsSpaceOwner } from '@/AIP/connectors/data';
 import { useActiveSpaceId } from '@/Function/space/activeSpaceStore';
@@ -106,6 +110,8 @@ export function AgentRunPanel({ agent, onRunAgain }: { agent: Agent; onRunAgain:
   const spaceId = useActiveSpaceId();
   const isOwner = useIsSpaceOwner(spaceId) === true;
   const run = agent.run;
+  const latestPlan = useMemo(() => latestPlanFromSteps(agent.steps), [agent.steps]);
+  const openQuestionIds = useRunOpenQuestionTickets(run?.id ?? null, run?.status ?? null);
   // Credential capture asks this run raised (secure-login PR2): their
   // steps carry only the request id — the card re-reads its row live.
   // One card per request, however many slices repeated the step.
@@ -199,11 +205,27 @@ export function AgentRunPanel({ agent, onRunAgain }: { agent: Agent; onRunAgain:
           {(run.status === 'failed' || run.status === 'paused') && run.error && !trace.completion && (
             <p className="mt-1 px-1 text-[12px] text-muted-foreground">{run.error}</p>
           )}
+          {latestPlan && latestPlan.length > 0 && (
+            <div className="mt-2">
+              <ChatPlan steps={latestPlan} />
+            </div>
+          )}
           <div className="px-1">
             <TraceStepList steps={trace.steps} foldAfter={5} fromEnd />
           </div>
           <ReadingsBlock readings={run.proposed_readings ?? []} />
           <TraceCompletion trace={trace} />
+          {/* Open question tickets this run is resting on (CUX-20): answerable
+              right on the Element without leaving to Inbox. */}
+          {openQuestionIds.map((ticketId) => (
+            <div key={ticketId} className="mt-2">
+              <QuestionTicketCard
+                ticketId={ticketId}
+                variant="inline"
+                onAnswered={() => { refreshAwaitingAnswers(); }}
+              />
+            </div>
+          ))}
           {/* The one decision card (Function/shared), fed by the run's
               pending action; a standing approval is an owner's to give. */}
           {agent.pending && (

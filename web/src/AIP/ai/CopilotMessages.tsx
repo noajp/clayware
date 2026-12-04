@@ -9,7 +9,7 @@ import { useI18n } from '@/Function/i18n/I18nProvider';
 import { MarkdownLite } from '@/Function/shared/MarkdownLite';
 import { ApprovalDecisionCard } from '@/Function/shared/ApprovalDecisionCard';
 import type { AgentAction } from '@/types/database';
-import type { CopilotApproval, CopilotAttachment, CopilotConnectionProposal, CopilotCredentialAsk, CopilotMessage, ToolEvent } from './useClaywareCopilot';
+import type { ChatPlanStep, CopilotApproval, CopilotAttachment, CopilotConnectionProposal, CopilotCredentialAsk, CopilotMessage, ToolEvent } from './useClaywareCopilot';
 import { toolCardOf, type ToolCardKind } from './copilotToolCards';
 import { ToolCallCard } from '@/Function/shared/ToolCallCard';
 import { ThinkingTrace } from '@/Function/shared/ThinkingTrace';
@@ -17,6 +17,10 @@ import { splitAnswer } from './chartSpec';
 import { ChatElementList } from './ChatElementList';
 import { CHART_CARD_CLASS } from './chartColors';
 import { CreatedEntities } from './CreatedEntityCard';
+import { ChatPlan } from './ChatPlan';
+import { ChatRunCards, type ChatRunCardItem } from './ChatRunCard';
+import { QuestionTicketCard } from './QuestionTicketCard';
+import { StartRunsCard } from './StartRunsCard';
 import { ConnectRequestCard } from '@/AIP/connectors/ConnectRequestCard';
 import { CredentialRequestCard } from '@/AIP/connectors/CredentialRequestCard';
 import { missingConnectors } from '@/AIP/harness/installFlow';
@@ -28,7 +32,10 @@ const ChatChart = dynamic(() => import('./ChatChart'), { ssr: false, loading: ()
  *  bare asterisks; its work shows as steps above it. Under each turn, as in
  *  Claude's chat: copy, and on the latest exchange retry (an answer) or edit
  *  (a question); the time shows beside them. */
-export function CopilotMessageView({ message, streaming, onRetry, onEdit, onDecideApproval, canRememberApproval, spaceId, onContinueConnection, onContinueCredential, onChartColors }: {
+export function CopilotMessageView({
+  message, streaming, onRetry, onEdit, onDecideApproval, canRememberApproval, spaceId,
+  onContinueConnection, onContinueCredential, onChartColors, onQuestionAnswered, onSavePlanAsElements,
+}: {
   message: CopilotMessage;
   streaming: boolean;
   /** Present on the latest answer once it is in. */
@@ -49,8 +56,13 @@ export function CopilotMessageView({ message, streaming, onRetry, onEdit, onDeci
   onContinueConnection?: (proposal: CopilotConnectionProposal) => void;
   /** Continue the work a credential capture was waiting on (person-pressed). */
   onContinueCredential?: (ask: CopilotCredentialAsk) => void;
+  /** Called after the person answers an ask_question card in this chat (CUX-05). */
+  onQuestionAnswered?: () => void;
+  /** Called when the person clicks "Save as Elements" on a settled ChatPlan (CUX-06). */
+  onSavePlanAsElements?: (steps: readonly ChatPlanStep[]) => void;
 }) {
   const { t } = useI18n();
+  const [startedFromProposal, setStartedFromProposal] = useState<ChatRunCardItem[]>([]);
   if (message.role === 'user') {
     return (
       <div className="group flex flex-col items-end gap-1 animate-fade-in">
@@ -95,18 +107,39 @@ export function CopilotMessageView({ message, streaming, onRetry, onEdit, onDeci
         <CredentialRequestCard key={c.requestId} spaceId={spaceId ?? null} requestId={c.requestId} label={c.label}
           onContinue={onContinueCredential ? () => onContinueCredential(c) : undefined} />
       ))}
-      {message.waitingRuns && message.waitingRuns.length > 0 && (
-        <div className="rounded-lg border border-border/60 bg-muted/30 px-3 py-2 text-[12px] text-muted-foreground">
-          <p className="font-medium text-foreground/85">{t('Waiting on {n} delegated runs', { n: message.waitingRuns.length })}</p>
-          <ul className="mt-1 space-y-0.5">
-            {message.waitingRuns.slice(0, 6).map((w) => (
-              <li key={w.runId} className="truncate">
-                · {w.title || w.runId.slice(0, 8)}
-              </li>
-            ))}
-          </ul>
-        </div>
+      {message.questions?.map((q) => (
+        <QuestionTicketCard key={q.ticketId} ticketId={q.ticketId} variant="inline" onAnswered={onQuestionAnswered} />
+      ))}
+      {settled && message.plan && message.plan.length > 0 && (
+        <ChatPlan
+          steps={message.plan}
+          onSaveAsElements={onSavePlanAsElements ? () => onSavePlanAsElements(message.plan!) : undefined}
+        />
       )}
+      {message.startRequests?.map((proposal, i) => (
+        <StartRunsCard
+          key={i}
+          proposal={proposal}
+          spaceId={spaceId ?? null}
+          triggeredFrom="chat"
+          onStarted={(ids) => {
+            setStartedFromProposal((prev) => [
+              ...prev,
+              ...ids.map((id) => ({
+                elementId: id,
+                title: proposal.titles[proposal.elementIds.indexOf(id)] || null,
+              })),
+            ]);
+          }}
+        />
+      ))}
+      {(() => {
+        const waitingItems: ChatRunCardItem[] = (message.waitingRuns ?? [])
+          .filter((w): w is typeof w & { elementId: string } => typeof w.elementId === 'string' && w.elementId.length > 0)
+          .map((w) => ({ elementId: w.elementId, title: w.title }));
+        const allCards = [...waitingItems, ...startedFromProposal];
+        return allCards.length > 0 ? <ChatRunCards items={allCards} /> : null;
+      })()}
       {/* What the turn created, as cards — with the message's other
           card blocks, under the answer. Renders from the live events
           while streaming too, so the block grows as creations land. */}

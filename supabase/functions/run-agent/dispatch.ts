@@ -70,17 +70,14 @@ export function messageAllowed(driver: DriverKind): boolean {
 }
 
 /**
- * Pure. A question ticket's answer may drive only a work run (B12):
- * the ticket is an execute run's ask, filed by its ask_question tool
- * and rested in awaiting_input. Conversations take their person's
- * words as messages, and the draft flows answer through theirs —
- * the answer entry exists because a work run takes no message, and
- * an answer is not a decision: it carries no approval, binds to a
- * ticket instead of a batch's hash, and its words are delivered to
- * the model as the question call's tool result, verbatim.
+ * Pure. A question ticket's answer may drive an execute work run (B12)
+ * or a Copilot chat run (CUX-05): the ticket is filed by ask_question
+ * and rested in awaiting_input; the answer binds to the ticket and its
+ * words are delivered to the model as the question call's tool result,
+ * verbatim.
  */
 export function answerAllowed(driver: DriverKind): boolean {
-  return driver === "execute";
+  return driver === "execute" || driver === "chat";
 }
 
 export interface ClaimRule {

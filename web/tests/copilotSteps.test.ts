@@ -59,7 +59,10 @@ describe('liveTurnFromSteps', () => {
   });
 
   it('no steps yet reads as an empty turn', () => {
-    expect(liveTurnFromSteps([])).toEqual({ content: '', toolEvents: [], connections: [], credentials: [] });
+    expect(liveTurnFromSteps([])).toEqual({
+      content: '', toolEvents: [], connections: [], credentials: [],
+      plan: null, questions: [], startRequests: [],
+    });
   });
 
   it('maps credential_request steps to the turn’s capture asks', () => {

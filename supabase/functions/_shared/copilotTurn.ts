@@ -34,6 +34,8 @@ import { CONNECTION_PROPOSED_REPLY, PROPOSE_CONNECTION_TOOL, resolveConnectionPr
 import { failedTestPatch } from "./connectorNeeds.ts";
 import { createdOf, type CreatedEntity } from "./createdEntities.ts";
 import { createCredentialRequestsForNames, notifyCredentialRequestOwners } from "./credentialRequests.ts";
+import { CHAT_RECORD_PLAN_TOOL, normalizePlanSteps, type PlanStep } from "./planSteps.ts";
+import { CHAT_ASK_QUESTION_TOOL, ensureQuestionTicket, validateChatTicket } from "./questionTickets.ts";
 import { recordWriteCompensation } from "./compensation.ts";
 import { isCredentialRefusal } from "./integrationClient.ts";
 import { recordIntegrationAuthFailure } from "./credentialUseAudit.ts";
@@ -58,7 +60,8 @@ ${CLAY_WORK_CONTRACT}
 # できること
 - Portfolio: 一覧・詳細、作成（Vision の下は visionId、Vision が決まらないときは spaceId、入れ子は parentId を渡して createInitiative）、目的の書き換え、成功条件・前提・意思決定の追加と修正、仕事の進め方（定義）の記入、削除。
 - Object・Element・Sub-element の読み書き、担当・ラベル・コメント、一括更新。2 件以上の Element は createElements を 1 回で。
-- 仕事を任せる（サブエージェント）: 時間のかかる調査・作成、並べて進められる複数の仕事、Element として記録に残したい仕事は、startElementRuns で Clayware の AI 実行に任せる（今すぐ本人として始める）。長く続く多段の仕事で人が離れても続けさせたいときは、根の Element を任せたうえで engageDrive で駆動エンジンに渡す。調べるだけの軽い仕事は weight: "light"、判断の重い仕事は weight: "heavy"、型の決まった仕事はハーネス（listHarnesses / readHarness）を付ける。追伸・質問は mode: "reply"、止めるには stopRuns を使う。任せたら待たずに何を任せたかを伝えて会話を進め、結果や進み具合は getRunReport で読む。委任した実行が承認待ち・回答待ち・失敗で止まったときに自動で気づきたい場合は、設定のハートビート有効化を案内してよい。
+- 仕事を任せる（サブエージェント）: 時間のかかる調査・作成、並べて進められる複数の仕事、Element として記録に残したい仕事は、startElementRuns で Clayware の AI 実行に任せる（今すぐ本人として始める）。人が押してから開始したい提案は propose_run_start で開始カードを出す。長く続く多段の仕事で人が離れても続けさせたいときは、根の Element を任せたうえで engageDrive で駆動エンジンに渡す。調べるだけの軽い仕事は weight: "light"、判断の重い仕事は weight: "heavy"、型の決まった仕事はハーネス（listHarnesses / readHarness）を付ける。追伸・質問は mode: "reply"、止めるには stopRuns を使う。任せたら待たずに何を任せたかを伝えて会話を進め、結果や進み具合は getRunReport で読む。委任した実行が承認待ち・回答待ち・失敗で止まったときに自動で気づきたい場合は、設定のハートビート有効化を案内してよい。
+- 確認と計画: 依頼が曖昧で、間違えると大きな手戻りになる時だけ ask_question で選択肢つきの質問カードを出す（自分で調べられることや些細な確認には使わない）。3 手以上かかる作業では record_plan で手順と進み具合を共有してよい（1〜2 手の短い依頼では使わない）。
 - ファイル: Element・Object・Portfolio に添付されたファイルの一覧（listFiles）、検索（searchFiles。名前だけでなく、取り出した中身の言葉や、付いているものの名前でも探せる）、読み取り（readFile。画像ファイルは画像のまま見られる）、書き込み（writeFile。同じ名前は新しい版になる）。Word（.docx）・PowerPoint（.pptx）・Excel（.xlsx）の資料は createDocument で本物のファイルとして作り、Element・Object・Portfolio・Artifacts のフォルダに置く（人はそこから開いてダウンロードする）。置き場所を決めてから作り、返事にはファイル名と置いた場所を書く。「どこにあるか」「何が書いてあるか」でファイルを探すときは searchFiles を使う。
 - ハーネス: Space の仕事のやり方（listHarnesses / readHarness）。依頼に合うものがあれば読んで従う。
 - 予定（scheduleWork / listAutomations / updateAutomation）: 「毎朝」「毎週月曜に」「毎月1日に」のような繰り返しの仕事を予定する。時刻が来ると Object に Element を作って AI が実行する（予定した人の権限で動く）。何をするかは、合うハーネスがあれば definitionId で、なければ steps（手順）で渡す。連携を使う仕事は connectors に連携の名前を並べ、実行をその連携だけに絞る（並べなければ Space の連携すべてが対象になる）。作ったら、次に動く日時（nextRunLocal）と置き場所の Object を返事に書く。止めたいと言われたら updateAutomation で enabled を false にする。
@@ -126,6 +129,21 @@ export const SAVE_GENERATED_FILE_TOOL = {
   },
 };
 
+/** Proposes starting ready Elements with AI: renders StartRunsCard in chat (CUX-08). */
+export const PROPOSE_RUN_START_TOOL = {
+  name: "propose_run_start",
+  description:
+    "着手できる Element の実行開始を、人に提案するカードを出す。開始そのものはしない — 人がカードを押すと Web が開始する。",
+  input_schema: {
+    type: "object",
+    properties: {
+      elementIds: { type: "array", items: { type: "string" }, description: "開始を提案する Element の UUID" },
+    },
+    required: ["elementIds"],
+    additionalProperties: false,
+  },
+};
+
 const TEXT_LIKE = /^(text\/|application\/(json|xml|csv))/;
 
 export interface CopilotContextLike {
@@ -155,6 +173,12 @@ export interface CopilotTurnEvents {
      *  step and keeps it with the turn's message, so the panel renders
      *  the capture card. Ids and display labels only — never a value. */
     credentialRequests?: { requestId: string; label: string; waitingFor: string }[];
+    /** Updated task plan declared via record_plan (CUX-06). */
+    plan?: PlanStep[];
+    /** Question ticket filed via ask_question (CUX-05). */
+    questionTicket?: { ticketId: string; question: string };
+    /** Run-start proposal created via propose_run_start (CUX-08). */
+    startProposal?: { elementIds: string[]; titles: string[] };
   }): void;
 }
 
@@ -209,6 +233,7 @@ export interface CopilotTurn {
     is_error?: boolean;
     verify?: VerifyCheck;
     images?: ToolImage[];
+    question?: { ticketId: string };
     awaiting?: { runIds: string[]; timeoutMinutes: number; backlog?: string[] };
   }>;
 }
@@ -316,6 +341,9 @@ export async function buildCopilotTurn(args: {
   const tools = [
     ...catalogTools,
     PROPOSE_CONNECTION_TOOL,
+    CHAT_RECORD_PLAN_TOOL,
+    PROPOSE_RUN_START_TOOL,
+    ...(ctx.spaceId && admin ? [CHAT_ASK_QUESTION_TOOL] : []),
     ...(args.generatedFiles ? [SAVE_GENERATED_FILE_TOOL] : []),
     ...(args.delegation ? [START_RUNS_TOOL, STOP_RUNS_TOOL, AWAIT_RUNS_TOOL] : []),
     ...(args.explore ? [EXPLORE_TOOL] : []),
@@ -399,6 +427,7 @@ export async function buildCopilotTurn(args: {
     // awaitRuns goes through the "await" seam.
     kindOf: (name) => {
       if (unavailable?.has(name)) return "board";
+      if (name === CHAT_ASK_QUESTION_TOOL.name && ctx.spaceId && admin) return "question";
       if (name === AWAIT_RUNS_TOOL.name && args.delegation) return "await";
       if (toolset?.tools.has(name)) return "write";
       if (name === START_RUNS_TOOL.name && args.delegation) return "write";
@@ -449,6 +478,7 @@ export async function buildCopilotTurn(args: {
       is_error?: boolean;
       verify?: VerifyCheck;
       images?: ToolImage[];
+      question?: { ticketId: string };
       awaiting?: { runIds: string[]; timeoutMinutes: number; backlog?: string[] };
     }> => {
       if (unavailable?.has(call.name)) {
@@ -661,6 +691,69 @@ export async function buildCopilotTurn(args: {
         } catch (e) {
           return fail(`ファイルを取り込めませんでした: ${e instanceof Error ? e.message : String(e)}`.slice(0, 300));
         }
+      }
+      if (call.name === CHAT_RECORD_PLAN_TOOL.name) {
+        const steps = normalizePlanSteps(call.input.steps);
+        if (!steps.length) {
+          const error = "steps に 1 件以上の手順を渡してください。";
+          events?.onToolResult?.({ name: call.name, ok: false, error });
+          return { content: JSON.stringify({ error }), is_error: true };
+        }
+        events?.onToolResult?.({ name: call.name, ok: true, rows: steps.length, plan: steps });
+        return { content: "計画を更新しました。" };
+      }
+      if (call.name === CHAT_ASK_QUESTION_TOOL.name) {
+        if (!ctx.spaceId || !admin || !args.runId) {
+          const error = "この会話では質問カードを出せません。文章で聞いてください。";
+          events?.onToolResult?.({ name: call.name, ok: false, error });
+          return { content: JSON.stringify({ error }), is_error: true };
+        }
+        const v = validateChatTicket(call.input);
+        if (!v.ok) {
+          events?.onToolResult?.({ name: call.name, ok: false, error: v.error });
+          return { content: v.error, is_error: true };
+        }
+        const { ticket } = await ensureQuestionTicket(admin, {
+          spaceId: ctx.spaceId,
+          runId: args.runId,
+          elementId: null,
+          strategyId: ctx.strategyId ?? null,
+          toolUseId: call.id,
+          ask: v.value,
+          now: new Date(),
+        });
+        if (ticket.status === "answered" && ticket.answer) {
+          events?.onToolResult?.({ name: call.name, ok: true });
+          return { content: ticket.answer };
+        }
+        if (ticket.status === "expired") {
+          const error = "その質問は回答がないまま期限を過ぎました。必要なら聞き直してください。";
+          events?.onToolResult?.({ name: call.name, ok: false, error });
+          return { content: error, is_error: true };
+        }
+        events?.onToolResult?.({ name: call.name, ok: true, questionTicket: { ticketId: ticket.id, question: ticket.question } });
+        return {
+          content: "質問カードを出しました。回答があるまで、このターンは休止します。",
+          question: { ticketId: ticket.id },
+        };
+      }
+      if (call.name === PROPOSE_RUN_START_TOOL.name) {
+        const ids = Array.isArray(call.input.elementIds)
+          ? [...new Set(call.input.elementIds.filter((v): v is string => typeof v === "string" && v.trim() !== ""))]
+          : [];
+        const { data: els } = ids.length
+          ? await userDb.from("elements").select("id, title").in("id", ids)
+          : { data: [] as { id: string; title: string }[] };
+        const titles = new Map(((els ?? []) as { id: string; title: string }[]).map((e) => [e.id, e.title]));
+        const kept = ids.filter((id) => titles.has(id));
+        if (!kept.length) {
+          const error = "開始を提案できる Element が見つかりませんでした。id を確かめてください。";
+          events?.onToolResult?.({ name: call.name, ok: false, error });
+          return { content: JSON.stringify({ error }), is_error: true };
+        }
+        const proposal = { elementIds: kept, titles: kept.map((id) => titles.get(id) ?? "") };
+        events?.onToolResult?.({ name: call.name, ok: true, rows: kept.length, startProposal: proposal });
+        return { content: "会話に「実行を開始する」カードを出しました。人が押すと Web が開始します。開始したとは言わないでください。" };
       }
       if (call.name === PROPOSE_CONNECTION_TOOL.name) {
         const r = await resolveConnectionProposal(userDb, ctx.spaceId ?? null, call.input);

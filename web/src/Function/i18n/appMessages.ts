@@ -1504,6 +1504,10 @@ const APP_MESSAGES: Record<string, Row> = {
   '{host} is not on the same domain as {base}. Make sure the service’s own documentation names it before you sign in.': ['{host} は {base} と同じドメインにありません。サインインの前に、サービス自身のドキュメントにそのホストが書かれていることを確かめてください。', '{host}는 {base}와 같은 도메인에 있지 않습니다. 로그인하기 전에 서비스의 공식 문서에 그 호스트가 적혀 있는지 확인하세요.', '{host} n’est pas sur le même domaine que {base}. Vérifiez que la documentation du service le mentionne avant de vous connecter.', '{host} no está en el mismo dominio que {base}. Comprueba que la documentación del propio servicio lo menciona antes de iniciar sesión.'],
   'Waiting on {n} delegated runs': ['委任した {n} 件の実行を待っています', '위임된 실행 {n}건을 기다리는 중', 'En attente de {n} exécutions déléguées', 'Esperando {n} ejecuciones delegadas'],
   'One-time · Done': ['一回きり・実行済み', '1회 실행 · 완료', 'Ponctuel · Terminé', 'Una vez · Completado'],
+  'Save as Elements': ['Element として残す', 'Element로 저장', 'Enregistrer en Elements', 'Guardar como Elements'],
+  'Please save these plan steps as Elements: {steps}': ['次の計画の手順を Element として作成してください: {steps}', '다음 계획 단계를 Element로 만들어 주세요: {steps}', 'Veuillez enregistrer ces étapes du plan en tant qu’Elements : {steps}', 'Por favor guarda estos pasos del plan como Elements: {steps}'],
+  'Clay replied': ['Clay が答えました', 'Clay가 답변했습니다', 'Clay a répondu', 'Clay respondió'],
+  'Expired without an answer — ask again in chat': ['回答がないまま期限が過ぎました — チャットで聞き直してください', '답변 없이 기한이 지났습니다 — 채팅에서 다시 물어보세요', 'Expiré sans réponse — demandez à nouveau dans le chat', 'Expiró sin respuesta — pregunta de nuevo en el chat'],
 };
 
 const column = (index: 0 | 1 | 2 | 3) => Object.fromEntries(Object.entries(APP_MESSAGES).map(([key, row]) => [key, row[index]]));

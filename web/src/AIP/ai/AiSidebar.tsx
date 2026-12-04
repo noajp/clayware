@@ -136,6 +136,21 @@ export function AiSidebar({ onOpen }: { onOpen: () => void }) {
     ];
   };
 
+  const sessionDot = (id: string | null) => {
+    if (!id) return null;
+    const status = library.sessionStatus[id];
+    if (!status) return null;
+    return (
+      <span
+        aria-label={status === 'working' ? t('Working') : t('Waiting for you')}
+        title={status === 'working' ? t('Working') : t('Waiting for you')}
+        className={`mr-1.5 inline-block size-2 shrink-0 rounded-full ${
+          status === 'working' ? 'bg-[var(--accent-default)] animate-pulse' : 'bg-[var(--status-warning)]'
+        }`}
+      />
+    );
+  };
+
   const sessionRow = (session: AiSessionSummary) => {
     const isActive = session.id === sessionId;
     const isRenaming = renaming === session.id;
@@ -163,6 +178,7 @@ export function AiSidebar({ onOpen }: { onOpen: () => void }) {
               aria-current={isActive ? 'page' : undefined}
               className="flex h-full min-w-0 flex-1 items-center text-left outline-none"
             >
+              {sessionDot(session.id)}
               <span className="min-w-0 flex-1 truncate">{title}</span>
             </button>
           )}
@@ -188,9 +204,13 @@ export function AiSidebar({ onOpen }: { onOpen: () => void }) {
         <SidebarRow
           active={mainId !== null && sessionId === mainId}
           size="sm"
-          label={t('Main chat')}
           onClick={openMainChat}
-        />
+        >
+          <span className="flex min-w-0 flex-1 items-center">
+            {sessionDot(mainId)}
+            <span className="min-w-0 flex-1 truncate">{t('Main chat')}</span>
+          </span>
+        </SidebarRow>
 
         {/* Pinned exists once something is pinned: an empty group is a heading about nothing. */}
         {pinnedSessions.length > 0 && (

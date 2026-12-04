@@ -22,8 +22,9 @@ import {
 } from '@/ui/icons';
 import { ClayAvatar } from './ClayAvatar';
 import { SidebarReveal } from '@/Function/shared/SidebarReveal';
-import { buildCopilotContext, type CopilotAttachment, type CopilotContext, type CopilotSubject } from './useClaywareCopilot';
+import { buildCopilotContext, type ChatPlanStep, type CopilotAttachment, type CopilotContext, type CopilotSubject } from './useClaywareCopilot';
 import { CopilotMessageView, AttachmentChips } from './CopilotMessages';
+import { ChatPlan } from './ChatPlan';
 import { ATTACH_ACCEPT, AttachError, MAX_FILES, MAX_IMAGE_BYTES, MAX_PDF_BYTES, readAttachment } from './copilotFiles';
 import { ClaywareFilePicker } from './ClaywareFilePicker';
 import { CopilotFolderPicker } from './CopilotFolderPicker';
@@ -172,6 +173,7 @@ export function ClaywareCopilotPanel({ open, onOpenChange, subject = null, varia
     truncate,
     decideApproval,
     setChartColors,
+    attach,
     library,
     sessionId,
     draftFolderId,
@@ -317,6 +319,10 @@ export function ClaywareCopilotPanel({ open, onOpenChange, subject = null, varia
   // The capture asks this conversation carries: while one stands,
   // the composer says the password belongs in its card (PR4).
   const credentialRequestIds = messages.flatMap((m) => (m.credentials ?? []).map((c) => c.requestId));
+  // Live plan bar pinned above the composer while streaming (CUX-06).
+  const livePlan: ChatPlanStep[] | null = streaming
+    ? (messages[messages.length - 1]?.role === 'assistant' ? messages[messages.length - 1]?.plan ?? null : null)
+    : null;
 
   // Editing the latest question puts it back in the composer and starts over
   // from it.
@@ -569,6 +575,8 @@ export function ClaywareCopilotPanel({ open, onOpenChange, subject = null, varia
                     spaceId={getActiveSpaceId()}
                     onContinueConnection={!streaming && m.role === 'assistant' ? (c) => send(t('Please continue "{work}" (connected {names}).', { work: c.waitingFor, names: c.names.join(', ') }), { context: contextNow() }) : undefined}
                     onContinueCredential={!streaming && m.role === 'assistant' ? (c) => send(t('Please continue "{work}" (entered credentials for {label}).', { work: c.waitingFor || t('the pending work'), label: c.label }), { context: contextNow() }) : undefined}
+                    onQuestionAnswered={sessionId ? () => { void attach(sessionId); } : undefined}
+                    onSavePlanAsElements={!streaming && m.role === 'assistant' ? (steps) => send(t('Please save these plan steps as Elements: {steps}', { steps: steps.map((s) => s.title).join(', ') }), { context: contextNow() }) : undefined}
                     onChartColors={m.role === 'assistant' ? (chartIndex, colors) => setChartColors(i, chartIndex, colors) : undefined}
                     onDecideApproval={!streaming && m.role === 'assistant' ? (a, approve, opts) => void decideApproval(a, approve, opts) : undefined} />
                 ))}
@@ -596,6 +604,7 @@ export function ClaywareCopilotPanel({ open, onOpenChange, subject = null, varia
 
           <div className={`flex-none pt-3 ${page ? 'bg-gradient-to-t from-card via-card to-transparent px-8 pb-5' : 'px-3.5 pb-3.5'}`}>
             <div className={column}>
+              {livePlan && livePlan.length > 0 && <ChatPlan steps={livePlan} pinned />}
               <CredentialChatHint requestIds={credentialRequestIds} />
             </div>
             {noClay && (

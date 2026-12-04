@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  ChevronRight, ListChecks, MessageSquare, Play, Square,
+  ChevronRight, ListChecks, MessageSquare, Square,
 } from '@/ui/icons';
 import { Button } from '@/ui/button';
 import { cn } from '@/lib/utils';
@@ -21,10 +21,10 @@ import { ConnectRequestCard } from '@/AIP/connectors/ConnectRequestCard';
 import { CredentialRequestCard } from '@/AIP/connectors/CredentialRequestCard';
 import { CredentialChatHint } from '@/AIP/connectors/CredentialChatHint';
 import { useIntegrationDrafts } from '@/AIP/connectors/draftData';
-import { openDraftForName } from '@/AIP/connectors/draftModel';
 import { missingConnectors, missingForWork, type ConnectorNeed } from '@/AIP/harness/installFlow';
-import { answerAgentRun, startElementRun } from '@/AIP/ai/agentData';
-import type { AgentRunStatus, ElementWithDetails, IntegrationDraft, IntegrationDraftStatus } from '@/types/database';
+import { answerAgentRun } from '@/AIP/ai/agentData';
+import { StartRunsCard as SharedStartRunsCard } from '@/AIP/ai/StartRunsCard';
+import type { AgentRunStatus, ElementWithDetails, IntegrationDraft } from '@/types/database';
 import { conversationItems, traceStepFromWorkItem, workTally, type AgentSegment, type WorkItem } from './conversationModel';
 
 // =============================================================
@@ -279,33 +279,7 @@ function PlanHandOff({ guidance, onPlan }: { guidance: string; onPlan: (guidance
   );
 }
 
-/** Runs that mean an Element is already spoken for: it cannot be started. */
-const OPEN_RUN: readonly AgentRunStatus[] = ['queued', 'running', 'awaiting_input', 'awaiting_approval', 'paused', 'awaiting_review'];
-
-/** One waiting name's open AI draft (G4), in the connection card's
- *  voice: what the AI is doing with that name, or what the draft is
- *  waiting for. A status outside the open four says nothing. */
-function DraftStateNote({ name, status }: { name: string; status: IntegrationDraftStatus }) {
-  const { t } = useI18n();
-  const line = status === 'drafting' ? t('The AI is drafting the {name} connection.', { name })
-    : status === 'testing' ? t('The AI is testing the drafted {name} connection.', { name })
-    : status === 'awaiting_review' ? t('The drafted {name} connection is waiting for review.', { name })
-    : status === 'awaiting_input' ? t('The {name} draft is waiting for an answer.', { name })
-    : null;
-  if (!line) return null;
-  return <p className="mt-0.5 text-[12px] text-muted-foreground">{line}</p>;
-}
-
-/** The agent proposed starting ready work: the person presses, and the web
- *  starts — revalidating at the press, since a proposal is only as fresh
- *  as when it was made. An Element starts only while it is still open and
- *  has no open run; each start is the Execution tab's own function.
- *
- *  An Element whose harness names a connector the Space has not connected
- *  does not start: starting it would run the work without the tools it
- *  was promised, quietly. It waits on the connection instead — the card
- *  says which connector, and the connection card under it opens the
- *  dialog. Once connected, the same Start press starts what waited. */
+/** Portfolio wrapper over the shared AIP/ai/StartRunsCard (CUX-08). */
 function StartRunsCard({ item, elementStatus, runStatuses, spaceId, missingByElement, drafts }: {
   item: WorkItem;
   elementStatus: Map<string, string | null>;
@@ -314,75 +288,18 @@ function StartRunsCard({ item, elementStatus, runStatuses, spaceId, missingByEle
   missingByElement: Map<string, ConnectorNeed[]>;
   drafts: readonly IntegrationDraft[];
 }) {
-  const { t } = useI18n();
-  const [outcome, setOutcome] = useState<string | null>(null);
-  const [starting, setStarting] = useState(false);
-  const [startedIds, setStartedIds] = useState<ReadonlySet<string>>(new Set());
   const proposal = item.proposal;
   if (!proposal || proposal.kind !== 'start') return null;
-  const blocked = proposal.elementIds.filter((id) => !startedIds.has(id) && (missingByElement.get(id)?.length ?? 0) > 0);
-  const blockedNeeds = [...new Map(blocked.flatMap((id) => missingByElement.get(id) ?? []).map((n) => [n.name, n] as const)).values()];
-  // A waiting name with a connection already being drafted for it: the
-  // card says where that stands, not just that it waits. The draft is
-  // read live, so the line moves as the draft does.
-  const blockedDrafts = blockedNeeds.flatMap((n) => {
-    const draft = openDraftForName(drafts, n.name);
-    return draft ? [{ name: n.name, status: draft.status }] : [];
-  });
-  const blockedTitles = proposal.elementIds
-    .map((id, i) => (blocked.includes(id) ? proposal.titles[i] : null))
-    .filter((x): x is string => !!x);
-  const startable = proposal.elementIds.filter((id) => !startedIds.has(id) && !blocked.includes(id));
-  const press = async () => {
-    setStarting(true);
-    let started = 0;
-    let failed = 0;
-    const nowStarted = new Set(startedIds);
-    for (const id of proposal.elementIds) {
-      if (nowStarted.has(id) || blocked.includes(id)) continue;
-      const status = elementStatus.get(id);
-      const runStatus = runStatuses[id];
-      if (status === undefined || status === 'done' || status === 'cancelled' || (runStatus && OPEN_RUN.includes(runStatus))) {
-        failed += 1;
-        continue;
-      }
-      if (await startElementRun(id) === 'failed') failed += 1;
-      else { started += 1; nowStarted.add(id); }
-    }
-    setStartedIds(nowStarted);
-    setOutcome([
-      started ? t('Started {n} AI runs.', { n: started }) : '',
-      failed ? t('{n} could not start', { n: failed }) : '',
-      blocked.length ? t('{n} waiting on a connection', { n: blocked.length }) : '',
-    ].filter(Boolean).join(' '));
-    setStarting(false);
-  };
   return (
-    <div className="space-y-2">
-      <div className="ai-surface flex flex-wrap items-center gap-3 px-3.5 py-2.5">
-        <Play size={16} className="shrink-0 text-[var(--accent-default)]" />
-        <div className="min-w-0 flex-1">
-          <p className="text-[13px] font-medium text-foreground">{t('Start {n} ready actions with AI', { n: proposal.elementIds.length })}</p>
-          {proposal.titles.length > 0 && <p className="mt-0.5 line-clamp-2 text-[12px] text-muted-foreground">{proposal.titles.join(', ')}</p>}
-          {blocked.length > 0 && (
-            <p className="mt-0.5 text-[12px] text-muted-foreground">
-              {t('Waiting on a connection: {names}', { names: blockedNeeds.map((n) => n.name).join(', ') })}
-            </p>
-          )}
-          {blockedDrafts.map((d) => (
-            <DraftStateNote key={d.name} name={d.name} status={d.status} />
-          ))}
-          {outcome && <p className="mt-0.5 text-[12px] text-muted-foreground">{outcome}</p>}
-        </div>
-        {startable.length > 0 && (
-          <Button size="sm" variant="primary" disabled={starting} onClick={() => void press()}>{t('Start')}</Button>
-        )}
-      </div>
-      {blocked.length > 0 && (
-        <ConnectRequestCard spaceId={spaceId} needs={blockedNeeds}
-          waitingFor={blockedTitles.length ? blockedTitles.join(', ') : null} />
-      )}
-    </div>
+    <SharedStartRunsCard
+      proposal={proposal}
+      elementStatus={elementStatus}
+      runStatuses={runStatuses}
+      spaceId={spaceId}
+      missingByElement={missingByElement}
+      drafts={drafts}
+      triggeredFrom="board"
+    />
   );
 }
 

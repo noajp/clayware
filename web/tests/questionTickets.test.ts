@@ -274,10 +274,10 @@ describe('the answer entry (dispatch)', () => {
     expect(dispatch.claimFor('answer')).toEqual({ from: ['awaiting_input'] });
   });
 
-  it('only a work run takes an answer — conversations take messages', () => {
+  it('execute and chat runs take an answer — other drivers do not', () => {
     expect(dispatch.answerAllowed('execute')).toBe(true);
     expect(dispatch.answerAllowed('converse')).toBe(false);
-    expect(dispatch.answerAllowed('chat')).toBe(false);
+    expect(dispatch.answerAllowed('chat')).toBe(true);
     expect(dispatch.answerAllowed('draft')).toBe(false);
     expect(dispatch.answerAllowed('promote')).toBe(false);
     expect(dispatch.answerAllowed('heartbeat')).toBe(false);
