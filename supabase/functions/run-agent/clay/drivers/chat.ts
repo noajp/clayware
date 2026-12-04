@@ -8,7 +8,7 @@ import { runStrategyTool } from "../../../_shared/strategyTools.ts";
 import { DEFAULT_AGENT_MODEL, isAgentModel, AGENT_MODELS } from "../../../_shared/aiPricing.ts";
 import {
   appendToolChanges, appendTurnSystemMessage, buildTurnContextDelta, CHAT_TOOLSET_VERSION,
-  deserializeMessagesWire, mergeFrozenTools, MID_CONVERSATION_TOOL_CHANGES_BETA,
+  CONTEXT_SHAPE_VERSION, deserializeMessagesWire, mergeFrozenTools, MID_CONVERSATION_TOOL_CHANGES_BETA,
   serializeMessagesWire, shouldRetireFrozenRun, stripNulText, type ChatAnnounced,
 } from "../../../_shared/chatContext.ts";
 import {
@@ -31,7 +31,7 @@ import { liftOf } from "../../../_shared/approvalPolicy.ts";
 import { revokeAutonomyForIncident } from "../../../_shared/autonomy.ts";
 import { displaysUnderMode, recordPolicyApproval, settlePolicyApproval } from "../../../_shared/policyApproval.ts";
 import { parseDefinition } from "../../../_shared/definition.ts";
-import { runLoop, type Block, type LoopState, type ToolCall } from "../../../_shared/agentLoop.ts";
+import { runLoop, stripInterruptedMarker, type Block, type LoopState, type ToolCall } from "../../../_shared/agentLoop.ts";
 import { applyDecision, makeRememberApproval, restorePendingApproval, type SavedPending } from "../../decision.ts";
 import {
   externalizePendingImages, externalizeTranscriptImages, hydratePendingImages, hydrateTranscriptImages,
@@ -55,8 +55,9 @@ import { draftDue } from "../../draft.ts";
 import { definitionConstraintBlock, strategyConstraintSection } from "../../../_shared/constraintDrafts.ts";
 import { budgetMonthStart, loadRunBudget } from "../../budget.ts";
 import { chatBudgetNote, chatBudgetStop, chatStartCost } from "../../chatBudget.ts";
-import { captureMemories, captureScopeOf, landingWorthDistilling, loadStepTitles } from "../../memoryCapture.ts";
+import { captureMemories, captureScopeOf, DISTILL_MODEL, landingWorthDistilling, loadTurnSteps, turnStepsSinceLastMessage, turnToolCount } from "../../memoryCapture.ts";
 import { loadMemoryContext } from "../../../_shared/memoryDb.ts";
+import { memoryTurnBlock } from "../../../_shared/memoryRetrieve.ts";
 import { requestContent } from "../../../_shared/attachments.ts";
 import {
   CHAT_CALL_RESERVE_MS, MAX_CONTINUATIONS, MAX_RUN_COST_USD, MAX_TURNS_PER_SLICE, SLICE_MS, addStep, deleteStep, execute, json, loadActiveConstraints,
@@ -208,8 +209,14 @@ export async function chat(a: ExecArgs, said: string): Promise<void> {
   const mem = !isMessage ? null : await loadMemoryContext(userDb, {
     query: said,
     spaceId: context.spaceId ?? run.activity_space_id, elementId: context.elementId ?? null,
+    includePersonal: true,
   }, admin).catch(() => null);
-  if (mem) await noteMemoryUse(admin, run.id, mem.usedIds, (type, title) => bound(type, title));
+  const memTurn = mem
+    ? memoryTurnBlock(mem.indexRows, mem.bodies, announced.memoryIndexIds, announced.memoryBodyIds, mem.offerText)
+    : null;
+  if (memTurn && memTurn.usedIds.length > 0) {
+    await noteMemoryUse(admin, run.id, memTurn.usedIds, (type, title) => bound(type, title));
+  }
   // How Clay talks to this person: no setting — the tone is read off
   // the conversation itself, the person's own words (newest signal
   // first), the way Muse matches whoever it is talking to.
@@ -241,7 +248,6 @@ export async function chat(a: ExecArgs, said: string): Promise<void> {
       },
     },
     tone: turnTone,
-    ...(mem ? { memories: mem.text } : {}),
     actor: { agent: COPILOT_AGENT_NAME, userId: user.id },
     events: {
       onToolResult: (r) => {
@@ -341,6 +347,7 @@ export async function chat(a: ExecArgs, said: string): Promise<void> {
     tools: frozenTools,
     frozenAt,
     toolsetVersion,
+    contextShape: CONTEXT_SHAPE_VERSION,
     announced,
     call: callState,
     engine: engineSnapshot,
@@ -404,10 +411,16 @@ export async function chat(a: ExecArgs, said: string): Promise<void> {
     pendingActionId = (act?.id as string | undefined) ?? null;
   }
 
+  const isCancelled = async () => {
+    const { data } = await admin.from("agent_runs").select("status").eq("id", run.id).maybeSingle();
+    return data?.status === "cancelled";
+  };
+
   const rememberApproval = makeRememberApproval({ userDb, tools: turn.toolset?.tools ?? new Map(), addStep: bound });
   const decisionOutcome = await applyDecision(state, pending, a.body.decision, {
     admin, runId: run.id, userId: user.id, addStep: bound,
     saveTranscript, executeApproved: execute,
+    cancelled: isCancelled,
     events: makeRunEventSink(admin, run, (name) => catalogTool(name)?.input_schema),
     // Graduated autonomy (B7): a rejection revokes the rejected
     // commands' earned grants in the same flow that records it, so
@@ -475,6 +488,14 @@ export async function chat(a: ExecArgs, said: string): Promise<void> {
       await rest("awaiting_input", "添付ファイルを使えませんでした");
       return;
     }
+    // Append <clay-memory> as an independent text block inside the user message
+    // (never inside role:'system' and never saved to ai_sessions.messages; memory-turn-block-append-only).
+    if (memTurn?.blockText) {
+      const memBlock: Block = { type: "text", text: memTurn.blockText };
+      userContent = typeof userContent === "string"
+        ? [{ type: "text", text: userContent }, memBlock]
+        : [...userContent, memBlock];
+    }
     state.messages.push({ role: "user", content: userContent });
     // Append only the dynamic context that changed since the last announcement
     // as a mid-conversation role:'system' message right after the user message
@@ -484,12 +505,12 @@ export async function chat(a: ExecArgs, said: string): Promise<void> {
       tone: turnTone,
       connectorsSection: turn.connectorsSection,
       connectorsIndex: turn.connectorsIndex,
-      memoriesText: mem?.text,
-      memoryIndexIds: mem?.indexRows.map((r) => r.id),
-      memoryBodyIds: mem?.usedIds,
       announced,
     });
-    announced = delta.nextAnnounced;
+    announced = {
+      ...delta.nextAnnounced,
+      ...(memTurn ? { memoryIndexIds: memTurn.nextAnnouncedIndexIds, memoryBodyIds: memTurn.nextAnnouncedBodyIds } : {}),
+    };
     if (delta.deltaText) {
       state.messages = appendTurnSystemMessage(state.messages, delta.deltaText, !!callState.noSystemMessages);
     }
@@ -667,6 +688,18 @@ export async function chat(a: ExecArgs, said: string): Promise<void> {
         }
         return out;
       };
+      const stopController = new AbortController();
+      let stopPollInFlight = false;
+      let lastStopCheckAt = Date.now();
+      const pollCancel = () => {
+        if (stopController.signal.aborted || stopPollInFlight) return;
+        stopPollInFlight = true;
+        lastStopCheckAt = Date.now();
+        void isCancelled().then((stopped) => {
+          if (stopped) stopController.abort();
+        }).catch(() => {}).finally(() => { stopPollInFlight = false; });
+      };
+      const stopTimer = setInterval(pollCancel, 1000);
       const open = () => {
         const wireMsgs = callState.noSystemMessages ? foldSystemToUser(messages) : messages;
         const req = buildChatRequest({
@@ -678,15 +711,32 @@ export async function chat(a: ExecArgs, said: string): Promise<void> {
           containerId,
           callState,
         });
+        const signal = AbortSignal.any([
+          AbortSignal.timeout(Math.max(deadline - Date.now(), 1)),
+          stopController.signal,
+        ]);
         // deno-lint-ignore no-explicit-any
-        return modelClient.beta.messages.stream(req as any, { signal: AbortSignal.timeout(Math.max(deadline - Date.now(), 1)) });
+        return modelClient.beta.messages.stream(req as any, { signal });
       };
+      let draftIdx: number | null = null;
+      lastReplyIdx = null;
+      let shown = "";
       let stream = open();
+      try {
       let iter = stream[Symbol.asyncIterator]();
       let first: IteratorResult<unknown>;
       try {
         first = await iter.next();
       } catch (e) {
+        if (stopController.signal.aborted) {
+          // deno-lint-ignore no-explicit-any
+          const partialUsage = (stream.currentMessage as any)?.usage ?? {};
+          return {
+            content: [], stop_reason: "end_turn", usage: partialUsage,
+            meta: { model: runModel, stopReason: "aborted" },
+            aborted: true as const, partialText: stripInterruptedMarker(shown),
+          };
+        }
         const rawErr = errorMessage(e);
         const classified = classifyChatError(rawErr);
         let retried = false;
@@ -744,9 +794,6 @@ export async function chat(a: ExecArgs, said: string): Promise<void> {
           toolEvents.push({ name: line, result: { ok: true } });
         }
       };
-      let draftIdx: number | null = null;
-      lastReplyIdx = null;
-      let shown = "";
       let flushedAt = 0;
       let flushedLength = 0;
       // The sandbox's id and stream diagnostics arrive on message_start / message_delta.
@@ -755,6 +802,8 @@ export async function chat(a: ExecArgs, said: string): Promise<void> {
       let streamedTransforms: { count: number; firstPath?: string | null; reason?: string | null } | null = null;
       try {
       for await (const ev of events()) {
+        if (Date.now() - lastStopCheckAt >= 1000) pollCancel();
+        if (stopController.signal.aborted) break;
         // deno-lint-ignore no-explicit-any
         const e = ev as any;
         streamedContainer = streamContainerId(e) ?? streamedContainer;
@@ -777,12 +826,23 @@ export async function chat(a: ExecArgs, said: string): Promise<void> {
         shown += e.delta.text as string;
         const now = Date.now();
         if (!draftDue(flushedAt, flushedLength, now, shown.length)) continue;
-        if (draftIdx === null) draftIdx = await addStep(admin, run.id, "draft", "応答を書いています", shown);
-        else await updateStep(admin, run.id, draftIdx, "応答を書いています", shown);
+        const displayShown = stripInterruptedMarker(shown);
+        if (draftIdx === null) draftIdx = await addStep(admin, run.id, "draft", "応答を書いています", displayShown);
+        else await updateStep(admin, run.id, draftIdx, "応答を書いています", displayShown);
         flushedAt = now;
         flushedLength = shown.length;
       }
       } catch (e) {
+        if (stopController.signal.aborted) {
+          if (draftIdx !== null) await deleteStep(admin, run.id, draftIdx).catch(() => {});
+          // deno-lint-ignore no-explicit-any
+          const partialUsage = (stream.currentMessage as any)?.usage ?? {};
+          return {
+            content: [], stop_reason: "end_turn", usage: partialUsage,
+            meta: { model: runModel, stopReason: "aborted" },
+            aborted: true as const, partialText: stripInterruptedMarker(shown),
+          };
+        }
         // A call cut off mid-stream (the slice deadline, a dropped
         // connection) leaves no half-written draft on the live display:
         // record input usage already billed at message_start if available.
@@ -794,6 +854,16 @@ export async function chat(a: ExecArgs, said: string): Promise<void> {
         }
         throw e;
       }
+      if (stopController.signal.aborted) {
+        if (draftIdx !== null) await deleteStep(admin, run.id, draftIdx).catch(() => {});
+        // deno-lint-ignore no-explicit-any
+        const partialUsage = (stream.currentMessage as any)?.usage ?? {};
+        return {
+          content: [], stop_reason: "end_turn", usage: partialUsage,
+          meta: { model: runModel, stopReason: "aborted" },
+          aborted: true as const, partialText: stripInterruptedMarker(shown),
+        };
+      }
       if (streamedContainer) containerId = streamedContainer;
       const final = await stream.finalMessage();
       // deno-lint-ignore no-explicit-any
@@ -803,7 +873,9 @@ export async function chat(a: ExecArgs, said: string): Promise<void> {
       if (typeof usedContainer === "string") containerId = usedContainer;
       if (typeof final.id === "string") callState.lastMessageId = final.id;
       const blocks = (final.content ?? []) as unknown as { type: string; text?: string }[];
-      const words = blocks.filter((b) => b.type === "text" && b.text?.trim()).map((b) => b.text!.trim()).join("\n\n");
+      const words = stripInterruptedMarker(
+        blocks.filter((b) => b.type === "text" && b.text?.trim()).map((b) => b.text!.trim()).join("\n\n"),
+      );
       if (draftIdx !== null) {
         if (words && final.stop_reason !== "refusal") {
           await updateStep(admin, run.id, draftIdx, words.split("\n")[0].slice(0, 200), words, "reply");
@@ -819,6 +891,9 @@ export async function chat(a: ExecArgs, said: string): Promise<void> {
       });
       // deno-lint-ignore no-explicit-any
       return { content: final.content as any, stop_reason: final.stop_reason, usage: final.usage, meta };
+      } finally {
+        clearInterval(stopTimer);
+      }
     },
     kindOf: turn.kindOf,
     needsApproval: turn.needsApproval,
@@ -846,10 +921,7 @@ export async function chat(a: ExecArgs, said: string): Promise<void> {
       return replyRevisionMessage(gaps);
     },
     budgetExceeded: () => budgetStop() !== null,
-    cancelled: async () => {
-      const { data } = await admin.from("agent_runs").select("status").eq("id", run.id).maybeSingle();
-      return data?.status === "cancelled";
-    },
+    cancelled: isCancelled,
   }, { maxTurnsThisCall: MAX_TURNS_PER_SLICE, maxTotalTurns: messageStartTurns + CHAT_TURNS_PER_MESSAGE, deadline, minCallMs: CHAT_CALL_RESERVE_MS });
 
   // The turn's tool steps all land before the run rests.
@@ -861,30 +933,31 @@ export async function chat(a: ExecArgs, said: string): Promise<void> {
       const text = outcome.finish.message || outcome.finish.summary;
       await updateCopilotSessionMessages(admin, sessionId, (messages) => [...messages,
         resumedAssistantMessage({ text, toolEvents, connections: connectProposals, credentials: credentialAsks })]);
-      // The answer's words are already a step: the streaming call folded
-      // its draft into the reply.
+      // Memory (memory-capture-repair): run distillation synchronously BEFORE
+      // rest("awaiting_input") using Haiku 5.5 so recordUsage never races the
+      // user's next message, and count tools from steps since the last message
+      // step (including server tools).
+      const turnSteps = await loadTurnSteps(admin, run.id);
+      const turnTools = turnToolCount(turnSteps);
+      const currentTurnTitles = turnStepsSinceLastMessage(turnSteps).map((s) => s.title);
+      await captureMemories({
+        admin, userId: user.id,
+        scope: captureScopeOf(run.activity_space_id), spaceId: run.activity_space_id,
+        material: {
+          finishSummary: outcome.finish.summary, finishMessage: text,
+          stepTitles: currentTurnTitles,
+          verdictGaps: [], integrationNames: [],
+          subjectTitle: null, subjectDescription: null, personSaid: said || null,
+        },
+        call: { client: modelClient, model: DISTILL_MODEL, recordUsage },
+        budgetOk: budgetStop() === null,
+        thresholdOk: landingWorthDistilling(turnTools),
+        sourceRunId: run.id, sourceSessionId: sessionId,
+        links: { elementId: context.elementId ?? null, strategyId: context.strategyId ?? null },
+        noteKept: async (titles) => { await bound("memory", `記憶に残しました: ${titles.join("、")}`); },
+      });
       await rest("awaiting_input", outcome.finish.summary);
       await notifyDone(outcome.finish.summary);
-      // Memory: a landed chat turn that did real tool work is distilled,
-      // with the session's own boundary as its scope (the view context
-      // only links the memories to what they were about).
-      if (landingWorthDistilling(toolCallsThisTurn)) {
-        await captureMemories({
-          admin, userId: user.id,
-          scope: captureScopeOf(run.activity_space_id), spaceId: run.activity_space_id,
-          material: {
-            finishSummary: outcome.finish.summary, finishMessage: text,
-            stepTitles: await loadStepTitles(admin, run.id),
-            verdictGaps: [], integrationNames: [],
-            subjectTitle: null, subjectDescription: null, personSaid: said || null,
-          },
-          call: { client: modelClient, model: runModel, recordUsage },
-          budgetOk: budgetStop() === null,
-          sourceRunId: run.id, sourceSessionId: sessionId,
-          links: { elementId: context.elementId ?? null, strategyId: context.strategyId ?? null },
-          noteKept: async (titles) => { await bound("memory", `記憶に残しました: ${titles.join("、")}`); },
-        });
-      }
       return;
     }
     case "approval": {
@@ -934,7 +1007,7 @@ export async function chat(a: ExecArgs, said: string): Promise<void> {
       await flushLifted();
       await saveTranscript();
       await updateCopilotSessionMessages(admin, sessionId, (messages) => [...messages,
-        stoppedAssistantMessage({ text: lastWords(), toolEvents, connections: connectProposals, credentials: credentialAsks })]);
+        stoppedAssistantMessage({ text: outcome.partialText || lastWords(), toolEvents, connections: connectProposals, credentials: credentialAsks })]);
       await bound("status", "停止しました");
       return;
     }
