@@ -112,3 +112,9 @@ export function stripPendingImages<P extends { partial: object[]; results?: obje
     ...(p.results ? { results: p.results.map(withoutImages) } : {}),
   };
 }
+
+/** Pure. The exact message transformation applied when persisting a transcript
+ *  (exported as a single seam for EVO-03 append-only regression tests). */
+export function persistedMessages(messages: Msg[]): Msg[] {
+  return stripToolResultImages(messages);
+}
