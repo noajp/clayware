@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 const voice = await import(new URL('../../supabase/functions/_shared/clayVoice.ts', import.meta.url).pathname);
 const loop = await import(new URL('../../supabase/functions/_shared/agentLoop.ts', import.meta.url).pathname);
 
-const { replyShapeGaps, replyRevisionMessage, parseClayTone, claySpeakingStyle, revisedSinceLastMessage, REVISION_MARK } = voice;
+const { replyShapeGaps, replyRevisionMessage, parseClayTone, claySpeakingStyle, revisedSinceLastMessage, REVISION_MARK, detectRegister, effectiveTone } = voice;
 const { runLoop } = loop;
 
 // The reply that started this: a menu handed back with no recommendation.
@@ -93,6 +93,31 @@ describe('tone', () => {
     expect(claySpeakingStyle('casual')).toContain('ためぐち');
     expect(claySpeakingStyle('polite')).toContain('敬語');
     for (const tone of ['casual', 'polite']) expect(claySpeakingStyle(tone)).toContain('記録に残す文章');
+  });
+
+  it('reads the register of the message the person just sent', () => {
+    expect(detectRegister('おはよお')).toBe('casual');
+    expect(detectRegister('おはようございます')).toBe('polite');
+    expect(detectRegister('作業進んでる？')).toBe('casual');
+    expect(detectRegister('残り作業は？どこまで終わってるん？')).toBe('casual');
+    expect(detectRegister('やってください')).toBe('polite');
+    expect(detectRegister('お願いします')).toBe('polite');
+    expect(detectRegister('ありがとう')).toBe('casual');
+    expect(detectRegister('ありがとうございます')).toBe('polite');
+    expect(detectRegister("hey, what's the status?")).toBe('casual');
+  });
+
+  it('says nothing about register-free messages', () => {
+    expect(detectRegister('はい')).toBeNull();
+    expect(detectRegister('2026-12-04')).toBeNull();
+    expect(detectRegister('')).toBeNull();
+  });
+
+  it('lets the message register win over the stored tone', () => {
+    expect(effectiveTone('polite', 'おはよお')).toBe('casual');
+    expect(effectiveTone('casual', 'お願いします')).toBe('polite');
+    expect(effectiveTone('polite', 'はい')).toBe('polite');
+    expect(effectiveTone('casual', 'はい')).toBe('casual');
   });
 });
 

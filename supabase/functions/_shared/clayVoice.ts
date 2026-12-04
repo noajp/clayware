@@ -44,6 +44,35 @@ export function parseClayTone(value: unknown): ClayTone {
   return value === "casual" || value === "polite" ? value : DEFAULT_CLAY_TONE;
 }
 
+/** The register of the message the person just sent, read mechanically.
+ *  Explicit polite markers （です・ます・ください・ございます) say polite;
+ *  plain-form endings, casual greetings and contractions say casual;
+ *  anything else — a bare noun, a number, a one-word answer — says
+ *  nothing, and the stored tone stands. Detection is code, so the match
+ *  happens whatever the model would have chosen on its own. */
+export function detectRegister(text: string): ClayTone | null {
+  const t = text.trim();
+  if (!t) return null;
+  if (/(です|ます|ください|下さい|お願い(します|いたします)|ありがとうござい|ございます|でしょうか|いただけ|頂け|ませんか|おります|いたします)/.test(t)) {
+    return "polite";
+  }
+  if (/おはよお|おはよう(?!ござ)|ありがとう(?![ござ])|おつかれ(?![さ])/.test(t)) return "casual";
+  if (/(じゃん|だよね|だよ|だね|かもね|って感じ)/.test(t)) return "casual";
+  if (/(る|た|だ|ない|たい|れる|てる|てた|ん)[？?！!。]*$/.test(t)) return "casual";
+  if (/^(やあ|よう|おっす|ども|ういっす)/.test(t)) return "casual";
+  if (/\b(i'm|don't|can't|won't|it's|that's|what's|gonna|wanna|yeah|yep|hey)\b/i.test(t)) return "casual";
+  if (/^(dear|sincerely|please be advised|thank you for your)/i.test(t)) return "polite";
+  return null;
+}
+
+/** The tone for this reply: the register of the person's own latest
+ *  message wins, because how they are talking now is a better signal
+ *  than a preference they set once; the stored tone is the fallback
+ *  for messages that carry no register. */
+export function effectiveTone(stored: ClayTone, latestMessage: string): ClayTone {
+  return detectRegister(latestMessage) ?? stored;
+}
+
 /** The tone section of a turn's context block. Tone changes the voice
  *  of the reply to this person only — never what is said, and never
  *  the records Clay writes for the team. */

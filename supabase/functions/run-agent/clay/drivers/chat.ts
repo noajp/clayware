@@ -31,7 +31,7 @@ import {
   COPILOT_AGENT_NAME, persistCopilotApproval, updateCopilotSessionMessages,
 } from "../../../_shared/copilotAnchor.ts";
 import {
-  parseClayTone, REVISION_MARK, replyRevisionMessage, replyShapeGaps, revisedSinceLastMessage, spokenText,
+  effectiveTone, parseClayTone, REVISION_MARK, replyRevisionMessage, replyShapeGaps, revisedSinceLastMessage, spokenText,
 } from "../../../_shared/clayVoice.ts";
 import {
   copilotApprovalExpiresAt, resumedAssistantMessage, seedMessagesFromPanel, stoppedAssistantMessage, toolStepDetail,
@@ -203,7 +203,7 @@ export async function chat(a: ExecArgs, said: string): Promise<void> {
         return !!res && res.ok;
       },
     },
-    tone: parseClayTone((prefs as { clay_tone?: unknown } | null)?.clay_tone),
+    tone: effectiveTone(parseClayTone((prefs as { clay_tone?: unknown } | null)?.clay_tone), said),
     ...(mem ? { memories: mem.text } : {}),
     actor: { agent: COPILOT_AGENT_NAME, userId: user.id },
     events: {
