@@ -193,7 +193,7 @@ import { callRunModel } from "./clay/modelRequest.ts";
 import { makeUsageRecorder } from "./clay/usage.ts";
 import { COPILOT_AGENT_NAME, persistCopilotApproval, updateCopilotSessionMessages } from "../_shared/copilotAnchor.ts";
 import {
-  parseClayTone, REVISION_MARK, replyRevisionMessage, replyShapeGaps, revisedSinceLastMessage, spokenText,
+  parseClayTone, REVISION_MARK, spokenText,
 } from "../_shared/clayVoice.ts";
 import {
   copilotApprovalExpiresAt, resumedAssistantMessage, seedMessagesFromPanel, stoppedAssistantMessage, toolStepDetail, withApprovalDecision,
