@@ -37,16 +37,18 @@ describe('the tool catalog', () => {
     }
   });
 
-  it('lets the panel read and change Tables, and the other entries only read them', () => {
+  it('lets the panel read and change Tables, element write rows/cells (schema needs approval), and conversation only read them', () => {
     const table = catalog.catalogTool('tableData');
     expect(table?.area).toBe('table');
     expect(catalog.decideCall('panel', table, { action: 'create', entity: 'row' })).toBe('allow');
     expect(catalog.decideCall('panel', table, { action: 'list', entity: 'table' })).toBe('allow');
-    for (const entry of ['element', 'conversation'] as const) {
-      expect(catalog.decideCall(entry, table, { action: 'list', entity: 'row' }), entry).toBe('allow');
-      expect(catalog.decideCall(entry, table, { action: 'update', entity: 'cell' }), entry).toBe('deny');
-      expect(catalog.decideCall(entry, table, { action: 'delete', entity: 'row' }), entry).toBe('deny');
-    }
+    expect(catalog.decideCall('element', table, { action: 'list', entity: 'row' })).toBe('allow');
+    expect(catalog.decideCall('element', table, { action: 'update', entity: 'cell' })).toBe('allow');
+    expect(catalog.decideCall('element', table, { action: 'create', entity: 'table' })).toBe('approve');
+    expect(catalog.decideCall('element', table, { action: 'delete', entity: 'row' })).toBe('deny');
+    expect(catalog.decideCall('conversation', table, { action: 'list', entity: 'row' })).toBe('allow');
+    expect(catalog.decideCall('conversation', table, { action: 'update', entity: 'cell' })).toBe('deny');
+    expect(catalog.decideCall('conversation', table, { action: 'delete', entity: 'row' })).toBe('deny');
   });
 
   it('keeps each entry inside its permission', () => {

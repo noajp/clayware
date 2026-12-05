@@ -370,6 +370,16 @@ export const STRATEGY_WRITE_TOOLS: ToolDef[] = [
       required: ["initiativeId", "kind", "title"],
       additionalProperties: false,
     },
+    examples: [
+      {
+        initiativeId: "00000000-0000-0000-0000-000000000001",
+        kind: "measure",
+        title: "月次解約率を 2% 以下に抑える",
+        targetValue: 2,
+        unit: "%",
+        direction: "at_most",
+      },
+    ],
   },
   {
     name: "updateIntent",

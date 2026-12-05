@@ -19,7 +19,24 @@ export type Msg = {
   output_config?: Record<string, unknown>;
 };
 
-export interface ToolCall { id: string; name: string; input: Record<string, unknown> }
+export interface ToolCall {
+  id: string;
+  name: string;
+  input: Record<string, unknown>;
+  /** Programmatic caller metadata when invoked from code_execution (tools-11). */
+  caller?: { type: string; tool_id?: string };
+}
+
+/** Pure (tools-11). True when a tool call originated from code_execution rather than directly from the model. */
+export function isProgrammaticCaller(call: ToolCall): boolean {
+  return typeof call.caller?.type === "string" && call.caller.type.startsWith("code_execution");
+}
+
+export const PROGRAMMATIC_WRITE_REFUSAL =
+  "コード実行からは読み取りの道具だけ呼べます。書き込みや承認が必要な操作は、コードの外から直接呼んでください。";
+
+export const SERIAL_DEADLINE_REFUSAL =
+  "時間切れで実行していません。もう一度呼んでください。";
 /** A tool_result's content is text, or text then pictures (toolResultImages.ts). */
 export interface ToolResult { type: "tool_result"; tool_use_id: string; content: string | ToolResultBlock[]; is_error?: boolean; [k: string]: unknown }
 
@@ -221,6 +238,11 @@ export interface LoopDeps {
    *  the next slice via SavedPending{ approved: true } (no approval card)
    *  so it runs with a fresh 110s slice. */
   deferToNextSlice?(call: ToolCall): boolean;
+  /** Optional parallel-safety classifier (tools-07 & tools-11): returns true
+   *  for side-effect-free reads that may run concurrently via Promise.all.
+   *  Calls returning false execute sequentially in tool_use order with per-call
+   *  deadline checks, and are refused when invoked by a programmatic caller. */
+  parallelSafe?(call: ToolCall): boolean;
 }
 
 export interface Verdict {
@@ -344,11 +366,20 @@ export type LoopOutcome =
 export function toolCalls(content: Block[]): ToolCall[] {
   return content
     .filter((b) => b.type === "tool_use" && typeof b.id === "string" && typeof b.name === "string")
-    .map((b) => ({
-      id: b.id as string,
-      name: b.name as string,
-      input: b.input && typeof b.input === "object" && !Array.isArray(b.input) ? (b.input as Record<string, unknown>) : {},
-    }));
+    .map((b) => {
+      const rawCaller = b.caller && typeof b.caller === "object" && !Array.isArray(b.caller)
+        ? (b.caller as { type?: unknown; tool_id?: unknown })
+        : null;
+      const caller = rawCaller && typeof rawCaller.type === "string"
+        ? { type: rawCaller.type, ...(typeof rawCaller.tool_id === "string" ? { tool_id: rawCaller.tool_id } : {}) }
+        : undefined;
+      return {
+        id: b.id as string,
+        name: b.name as string,
+        input: b.input && typeof b.input === "object" && !Array.isArray(b.input) ? (b.input as Record<string, unknown>) : {},
+        ...(caller ? { caller } : {}),
+      };
+    });
 }
 
 function textOf(content: Block[]): string {
@@ -507,10 +538,25 @@ export async function runLoop(state: LoopState, deps: LoopDeps, limits: LoopLimi
     const valid: ToolCall[] = [];
     for (const c of calls) {
       const problem = deps.argumentsProblem?.(c) ?? null;
-      if (!problem) { valid.push(c); continue; }
-      await deps.events?.toolCall(c);
-      await deps.events?.toolResult(c, { isError: true, content: problem });
-      refused.push({ type: "tool_result", tool_use_id: c.id, content: problem, is_error: true });
+      if (problem) {
+        await deps.events?.toolCall(c);
+        await deps.events?.toolResult(c, { isError: true, content: problem });
+        refused.push({ type: "tool_result", tool_use_id: c.id, content: problem, is_error: true });
+        continue;
+      }
+      // tools-11: programmatic calls from code_execution may ONLY invoke
+      // read-only (parallelSafe) tools and must never pause for approval/question.
+      if (isProgrammaticCaller(c)) {
+        const kind = deps.kindOf(c.name);
+        const isReadOnly = deps.parallelSafe ? deps.parallelSafe(c) : kind === "read";
+        if (!isReadOnly || kind === "write" || kind === "question" || kind === "finish" || kind === "await") {
+          await deps.events?.toolCall(c);
+          await deps.events?.toolResult(c, { isError: true, content: PROGRAMMATIC_WRITE_REFUSAL });
+          refused.push({ type: "tool_result", tool_use_id: c.id, content: PROGRAMMATIC_WRITE_REFUSAL, is_error: true });
+          continue;
+        }
+      }
+      valid.push(c);
     }
 
     const writeCalls = valid.filter((c) => deps.kindOf(c.name) === "write");
@@ -547,9 +593,7 @@ export async function runLoop(state: LoopState, deps: LoopDeps, limits: LoopLimi
       await deps.beforeTools(immediate);
     }
 
-    // The turn's other tools run at the same time; the model asked for them
-    // together, so none waits on another's result.
-    const results: ToolResult[] = await Promise.all(immediate.map(async (c): Promise<ToolResult> => {
+    const runOneImmediate = async (c: ToolCall): Promise<ToolResult> => {
       await deps.events?.toolCall(c);
       try {
         const r = await deps.execute(c);
@@ -560,7 +604,30 @@ export async function runLoop(state: LoopState, deps: LoopDeps, limits: LoopLimi
         await deps.events?.toolResult(c, { isError: true, content });
         return { type: "tool_result", tool_use_id: c.id, content, is_error: true };
       }
-    }));
+    };
+
+    // tools-07: when deps.parallelSafe is supplied, run side-effect-free reads
+    // concurrently and stateful/write calls sequentially in tool_use order with
+    // per-call deadline checks so slice cuts never leave unmatched tool_use ids.
+    const results: ToolResult[] = [];
+    if (deps.parallelSafe) {
+      const parallelReads = immediate.filter((c) => deps.parallelSafe!(c));
+      const serialCalls = immediate.filter((c) => !deps.parallelSafe!(c));
+      if (parallelReads.length > 0) {
+        results.push(...(await Promise.all(parallelReads.map(runOneImmediate))));
+      }
+      for (const c of serialCalls) {
+        if (clock() >= limits.deadline) {
+          await deps.events?.toolCall(c);
+          await deps.events?.toolResult(c, { isError: true, content: SERIAL_DEADLINE_REFUSAL });
+          results.push({ type: "tool_result", tool_use_id: c.id, content: SERIAL_DEADLINE_REFUSAL, is_error: true });
+          continue;
+        }
+        results.push(await runOneImmediate(c));
+      }
+    } else {
+      results.push(...(await Promise.all(immediate.map(runOneImmediate))));
+    }
     results.push(...refused);
 
     if (writes.length > 0) {

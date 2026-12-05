@@ -1523,8 +1523,32 @@ export async function execute(a: ExecArgs): Promise<void> {
       }
       case "save_artifact": {
         const title = String(input.title ?? "").trim().slice(0, 200);
+        const generatedFile = typeof input.file === "string" ? input.file.trim() : "";
         const content = String(input.content ?? "");
         if (!title) return { content: "title が必要です。", is_error: true };
+        // tools-08c: allow saving a code_execution $OUTPUT_DIR file via save_artifact({ title, file }).
+        if (generatedFile && !content) {
+          if (external) return { content: "この実行では生成ファイルの保存は使えません。", is_error: true };
+          try {
+            const source = makeGeneratedFileSource({ client: modelClient, getMessages: () => state.messages });
+            const fetched = await source.read(generatedFile);
+            if ("error" in fetched) return { content: fetched.error, is_error: true };
+            const saved = await saveFile(
+              userDb,
+              { kind: "element", id: run.element_id },
+              fetched.name,
+              fetched.mime,
+              fetched.mime,
+              fetched.bytes,
+              "",
+            );
+            if ("error" in saved) return { content: saved.error, is_error: true };
+            await addStep(admin, run.id, "artifact", `成果物ファイルを保存: ${title} (${fetched.name})`, `${fetched.bytes.byteLength} bytes (v${saved.version})`);
+            return { content: `成果物「${title}」（ファイル ${fetched.name}）をこの Element に保存しました（id: ${saved.id}, v${saved.version}）。` };
+          } catch (e) {
+            return { content: errorMessage(e), is_error: true };
+          }
+        }
         const format = ["markdown", "html", "text", "csv", "json"].includes(String(input.format)) ? String(input.format) : "markdown";
         // The definition's output shape is checked before anything is saved.
         if (parsed?.output) {
@@ -3664,6 +3688,15 @@ export async function execute(a: ExecArgs): Promise<void> {
       }
     },
     kindOf,
+    parallelSafe: (call) => {
+      if (isCatalogTool(call.name)) {
+        const tool = catalogTool(call.name);
+        return !!tool && effectOfCall(tool, call.input) === "read";
+      }
+      const it = integrationTools.get(call.name);
+      if (it) return integrationCallIsRead(it, call);
+      return call.name === "pc_read";
+    },
     breakerHold,
     // The give-up judgement (B13): the run's failure counts against
     // the declared caps, asked at every loop head. A plan run's calls

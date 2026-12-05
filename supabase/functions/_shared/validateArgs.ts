@@ -148,10 +148,15 @@ export const HINT_SCHEMA_CHARS = 3_000;
  *  argument with its type, choices and description. The model that
  *  guessed an argument name from an index line reads the real ones here
  *  and calls again; it never has to search for the tool first. */
-export function schemaHint(name: string, schema: unknown): string {
+export function schemaHint(
+  name: string,
+  schema: unknown,
+  examples?: readonly Record<string, unknown>[],
+): string {
   if (!schema || typeof schema !== "object") return "";
+  const exampleLine = examples?.length ? `\n例: ${JSON.stringify(examples[0])}` : "";
   const whole = JSON.stringify(schema);
-  if (whole.length <= HINT_SCHEMA_CHARS) return `定義: ${signatureOf(name, schema, 50)}\ninput_schema: ${whole}`;
+  if (whole.length <= HINT_SCHEMA_CHARS) return `定義: ${signatureOf(name, schema, 50)}\ninput_schema: ${whole}${exampleLine}`;
   const s = schema as Schema & { properties?: Record<string, Schema & { description?: string }> };
   const required = new Set(s.required ?? []);
   const lines = Object.entries(s.properties ?? {}).map(([key, p]) => {
@@ -159,7 +164,7 @@ export function schemaHint(name: string, schema: unknown): string {
     const about = p.description ? ` — ${p.description.replace(/\s+/g, " ").slice(0, 120)}` : "";
     return `- ${key}${required.has(key) ? "（必須）" : ""}: ${p.type ?? "any"}${choices}${about}`;
   });
-  return `定義: ${signatureOf(name, schema, 50)}\n${lines.join("\n")}`.slice(0, HINT_SCHEMA_CHARS * 2);
+  return `定義: ${signatureOf(name, schema, 50)}\n${lines.join("\n")}${exampleLine}`.slice(0, HINT_SCHEMA_CHARS * 2);
 }
 
 /** Pure. The refusal a schema-violating call is answered with: the

@@ -133,14 +133,14 @@ Claude（Messages API・Managed Agents・Claude Code・Agent SDK）の Agentic �
 | 10 | [`run-compaction`](2026-12-clay-agentic-port/run-call.md#run-compaction) | run-call | P2 | S | needs_change | サーバー側の compaction（古い文脈を要約して続ける）。 | 完了 |
 | 11 | [`run-fallbacks`](2026-12-clay-agentic-port/run-call.md#run-fallbacks) | run-call | P2 | S | needs_change | サーバー側の fallbacks（安全分類で断られたとき、同じ呼び出しの中で別モデルが続ける）。 | 完了 |
 | 12 | [`run-task-budget`](2026-12-clay-agentic-port/run-call.md#run-task-budget) | run-call | P2 | S | needs_change | task budget（モデルが自分の残りトークンを見て配分し、切られる前にまとめる）。 | 完了 |
-| 13 | [`tools-06-edit-grep-glob`](2026-12-clay-agentic-port/tools.md#tools-06-edit-grep-glob) | tools | P1 | M | needs_change | Claude Code の Edit（一意な文字列の部分置換）/ Grep（中身の検索）/ Glob（一覧）/ Read（範囲読み） | 未着手 |
-| 14 | [`tools-07-parallel-safe-scheduling`](2026-12-clay-agentic-port/tools.md#tools-07-parallel-safe-scheduling) | tools | P1 | S | needs_change | 並列の道具呼び出しと結果の順序（読み取りは並列可、書き込みは順に。結果は 1 つの user メッセージで返す） | 未着手 |
-| 15 | [`tools-08-run-code-execution-and-tables`](2026-12-clay-agentic-port/tools.md#tools-08-run-code-execution-and-tables) | tools | P1 | M | needs_change | code execution（Anthropic 側のサンドボックス）と Files API での生成物の取り出しを、Element run… | 未着手 |
-| 16 | [`tools-09-files-into-sandbox`](2026-12-clay-agentic-port/tools.md#tools-09-files-into-sandbox) | tools | P1 | M | needs_change | Files API + code execution の container_upload（大きな表やファイルは文脈に流さず、サンドボックス… | 未着手 |
-| 17 | [`tools-10-one-capability-table`](2026-12-clay-agentic-port/tools.md#tools-10-one-capability-table) | tools | P1 | M | needs_change | どの入口のエージェントも同じ道具箱を持つ（TodoWrite 相当の計画・進捗を含む） | 未着手 |
-| 18 | [`tools-11-programmatic-tool-calling-reads`](2026-12-clay-agentic-port/tools.md#tools-11-programmatic-tool-calling-reads) | tools | P2 | M | needs_change | programmatic tool calling（コード実行のスクリプトから道具を呼び、中間結果を文脈に入れない） | 未着手 |
-| 19 | [`tools-13-tool-examples`](2026-12-clay-agentic-port/tools.md#tools-13-tool-examples) | tools | P2 | S | sound | 道具定義に呼び出し例を付ける（Tool Use Examples） | 未着手 |
-| 20 | [`tools-14-eager-input-streaming`](2026-12-clay-agentic-port/tools.md#tools-14-eager-input-streaming) | tools | P2 | S | needs_change | eager_input_streaming（大きな引数を生成しながら流す） | 未着手 |
+| 13 | [`tools-06-edit-grep-glob`](2026-12-clay-agentic-port/tools.md#tools-06-edit-grep-glob) | tools | P1 | M | needs_change | Claude Code の Edit（一意な文字列の部分置換）/ Grep（中身の検索）/ Glob（一覧）/ Read（範囲読み） | 完了 |
+| 14 | [`tools-07-parallel-safe-scheduling`](2026-12-clay-agentic-port/tools.md#tools-07-parallel-safe-scheduling) | tools | P1 | S | needs_change | 並列の道具呼び出しと結果の順序（読み取りは並列可、書き込みは順に。結果は 1 つの user メッセージで返す） | 完了 |
+| 15 | [`tools-08-run-code-execution-and-tables`](2026-12-clay-agentic-port/tools.md#tools-08-run-code-execution-and-tables) | tools | P1 | M | needs_change | code execution（Anthropic 側のサンドボックス）と Files API での生成物の取り出しを、Element run… | 完了 |
+| 16 | [`tools-09-files-into-sandbox`](2026-12-clay-agentic-port/tools.md#tools-09-files-into-sandbox) | tools | P1 | M | needs_change | Files API + code execution の container_upload（大きな表やファイルは文脈に流さず、サンドボックス… | 完了 |
+| 17 | [`tools-10-one-capability-table`](2026-12-clay-agentic-port/tools.md#tools-10-one-capability-table) | tools | P1 | M | needs_change | どの入口のエージェントも同じ道具箱を持つ（TodoWrite 相当の計画・進捗を含む） | 完了 |
+| 18 | [`tools-11-programmatic-tool-calling-reads`](2026-12-clay-agentic-port/tools.md#tools-11-programmatic-tool-calling-reads) | tools | P2 | M | needs_change | programmatic tool calling（コード実行のスクリプトから道具を呼び、中間結果を文脈に入れない） | 完了 |
+| 19 | [`tools-13-tool-examples`](2026-12-clay-agentic-port/tools.md#tools-13-tool-examples) | tools | P2 | S | sound | 道具定義に呼び出し例を付ける（Tool Use Examples） | 完了 |
+| 20 | [`tools-14-eager-input-streaming`](2026-12-clay-agentic-port/tools.md#tools-14-eager-input-streaming) | tools | P2 | S | needs_change | eager_input_streaming（大きな引数を生成しながら流す） | 完了 |
 | 21 | [`chat-thinking-binding`](2026-12-clay-agentic-port/chat-call.md#chat-thinking-binding) | chat-call | P1 | M | needs_change | preserved thinking の検査への対応（thinking-binding-controls、input_transformat… | 未着手 |
 | 22 | [`chat-media-file-ids`](2026-12-clay-agentic-port/chat-call.md#chat-media-file-ids) | chat-call | P1 | M | needs_change | Files API（画像と PDF を file_id で渡す）。履歴の画像を差し替えない | 未着手 |
 | 23 | [`chat-compaction`](2026-12-clay-agentic-port/chat-call.md#chat-compaction) | chat-call | P1 | M | needs_change | サーバー側の compaction（compact-2026-01-12、compact_20260112） | 未着手 |

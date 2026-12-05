@@ -1230,6 +1230,13 @@ export async function chat(a: ExecArgs, said: string): Promise<void> {
         // panel's tool cards read back (copilotToolCards.ts) — and as a
         // tool event of the kept message, so the trace says what was
         // looked up while the answer is still being written.
+        if (e.type === "content_block_start" && e.content_block?.type === "tool_use" && !shown && draftIdx === null) {
+          const toolName = String(e.content_block.name ?? "");
+          if (toolName) {
+            draftIdx = await addStep(admin, run.id, "draft", `${toolName} を準備しています`, null);
+          }
+          continue;
+        }
         if (e.type === "content_block_stop") {
           // deno-lint-ignore no-explicit-any
           const block = (stream.currentMessage?.content as any[] | undefined)?.[e.index];
@@ -1325,6 +1332,7 @@ export async function chat(a: ExecArgs, said: string): Promise<void> {
       }
     },
     kindOf: turn.kindOf,
+    parallelSafe: turn.parallelSafe,
     needsApproval: turn.needsApproval,
     // D7: defer explore to a fresh 110s slice if < 70s remain in the current slice.
     deferToNextSlice: (call) => call.name === EXPLORE_TOOL.name && (deadline - Date.now() < EXPLORE_SLICE_RESERVE_MS),

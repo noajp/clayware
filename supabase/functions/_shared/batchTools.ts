@@ -49,6 +49,15 @@ export const BATCH_TOOLS: ToolDef[] = [{
     required: ["objectId", "elements"],
     additionalProperties: false,
   },
+  examples: [
+    {
+      objectId: "00000000-0000-0000-0000-000000000001",
+      elements: [
+        { key: "research", title: "市場調査", status: "todo", priority: "high" },
+        { key: "report", title: "報告書を作成", status: "todo", dependsOn: ["research"] },
+      ],
+    },
+  ],
 }];
 
 /**
