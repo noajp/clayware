@@ -1,5 +1,8 @@
 import { isStopStep } from './runStop';
-import type { CopilotConnectionProposal, CopilotCredentialAsk, CreatedEntity, ToolEvent } from './useClaywareCopilot';
+import type {
+  ChatPlanStep, ChatQuestionRef, ChatStartProposal, CopilotConnectionProposal,
+  CopilotCredentialAsk, CreatedEntity, ToolEvent,
+} from './useClaywareCopilot';
 
 // A Copilot turn in progress, read from its run's steps — the live
 // display while Clay works, before the kept conversation carries the
@@ -94,16 +97,96 @@ function credentialOf(step: CopilotStepRow): CopilotCredentialAsk | null {
   }
 }
 
+const PLAN_STATUSES = new Set<ChatPlanStep['status']>(['todo', 'in_progress', 'done']);
+
+/** Pure. Parses a `'plan'` step's JSON detail into structured plan steps (CUX-06).
+ *  Invalid JSON or empty arrays return null. */
+export function planOf(detail: string | null | undefined): ChatPlanStep[] | null {
+  if (!detail) return null;
+  try {
+    const parsed = JSON.parse(detail) as { steps?: unknown };
+    if (!parsed || typeof parsed !== 'object' || !Array.isArray(parsed.steps)) return null;
+    const out: ChatPlanStep[] = [];
+    for (const raw of parsed.steps) {
+      if (!raw || typeof raw !== 'object') continue;
+      const rec = raw as { title?: unknown; status?: unknown };
+      const title = typeof rec.title === 'string' ? rec.title.trim() : '';
+      if (!title) continue;
+      const status = typeof rec.status === 'string' && PLAN_STATUSES.has(rec.status as ChatPlanStep['status'])
+        ? (rec.status as ChatPlanStep['status'])
+        : 'todo';
+      out.push({ title, status });
+    }
+    return out.length ? out : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Pure. Returns the latest valid `'plan'` step from a run's step list (CUX-06 / CUX-20). */
+export function latestPlanFromSteps(steps: readonly { type: string; detail: string | null }[]): ChatPlanStep[] | null {
+  for (let i = steps.length - 1; i >= 0; i--) {
+    if (steps[i].type !== 'plan') continue;
+    const p = planOf(steps[i].detail);
+    if (p) return p;
+  }
+  return null;
+}
+
+/** Pure. Parses a `'start_request'` step's detail into a run-start proposal (CUX-08). */
+export function startProposalOf(step: CopilotStepRow): ChatStartProposal | null {
+  try {
+    const parsed = JSON.parse(step.detail ?? '') as { elementIds?: unknown; titles?: unknown };
+    const elementIds = Array.isArray(parsed?.elementIds)
+      ? parsed.elementIds.filter((id): id is string => typeof id === 'string' && id.trim() !== '')
+      : [];
+    if (!elementIds.length) return null;
+    const rawTitles = Array.isArray(parsed?.titles) ? parsed.titles : [];
+    const titles = elementIds.map((_, i) => (typeof rawTitles[i] === 'string' ? rawTitles[i] : ''));
+    return { elementIds, titles };
+  } catch {
+    return null;
+  }
+}
+
+/** Pure. Extracts question ticket references from a `'question'` step's detail (CUX-05). */
+export function questionRefsOf(step: CopilotStepRow): ChatQuestionRef[] {
+  try {
+    const parsed = JSON.parse(step.detail ?? '') as { ticketId?: unknown; ticketIds?: unknown };
+    if (typeof parsed?.ticketId === 'string' && parsed.ticketId) return [{ ticketId: parsed.ticketId }];
+    if (Array.isArray(parsed?.ticketIds)) {
+      return parsed.ticketIds
+        .filter((id): id is string => typeof id === 'string' && id.trim() !== '')
+        .map((ticketId) => ({ ticketId }));
+    }
+    return [];
+  } catch {
+    return [];
+  }
+}
+
 /** Pure. The in-progress assistant turn a run's steps describe: the
  *  words so far (finished stretches, then the growing draft), the
- *  tool steps as the panel's tool events, and the connection proposals
- *  made so far (rendered as Connect cards). Steps before the latest
- *  'message' belong to earlier turns and are not this turn's. */
-export function liveTurnFromSteps(steps: readonly CopilotStepRow[]): { content: string; toolEvents: ToolEvent[]; connections: CopilotConnectionProposal[]; credentials: CopilotCredentialAsk[] } {
+ *  tool steps as the panel's tool events, the latest plan, any
+ *  question tickets, run-start proposals, and connection/credential asks.
+ *  Steps before the latest 'message' belong to earlier turns. */
+export function liveTurnFromSteps(steps: readonly CopilotStepRow[]): {
+  content: string;
+  toolEvents: ToolEvent[];
+  connections: CopilotConnectionProposal[];
+  credentials: CopilotCredentialAsk[];
+  plan: ChatPlanStep[] | null;
+  questions: ChatQuestionRef[];
+  startRequests: ChatStartProposal[];
+} {
   const start = steps.map((s) => s.type).lastIndexOf('message');
   const toolEvents: ToolEvent[] = [];
   const connections: CopilotConnectionProposal[] = [];
   const credentials: CopilotCredentialAsk[] = [];
+  const questions: ChatQuestionRef[] = [];
+  const seenQuestions = new Set<string>();
+  const startRequests: ChatStartProposal[] = [];
+  let plan: ChatPlanStep[] | null = null;
   const segments: string[] = [];
   let draft = '';
   for (const step of steps.slice(start + 1)) {
@@ -113,6 +196,19 @@ export function liveTurnFromSteps(steps: readonly CopilotStepRow[]): { content: 
     } else if (step.type === 'credential_request') {
       const ask = credentialOf(step);
       if (ask) credentials.push(ask);
+    } else if (step.type === 'plan') {
+      const nextPlan = planOf(step.detail);
+      if (nextPlan) plan = nextPlan;
+    } else if (step.type === 'start_request') {
+      const proposal = startProposalOf(step);
+      if (proposal) startRequests.push(proposal);
+    } else if (step.type === 'question') {
+      for (const q of questionRefsOf(step)) {
+        if (!seenQuestions.has(q.ticketId)) {
+          seenQuestions.add(q.ticketId);
+          questions.push(q);
+        }
+      }
     } else if (step.type === 'pull_request') {
       // A coding run's publish landing (coding capability PR3): the
       // step's detail is the created record alone — no call input,
@@ -156,5 +252,5 @@ export function liveTurnFromSteps(steps: readonly CopilotStepRow[]): { content: 
     }
   }
   const content = [...segments, ...(draft.trim() ? [draft] : [])].join('\n\n');
-  return { content, toolEvents, connections, credentials };
+  return { content, toolEvents, connections, credentials, plan, questions, startRequests };
 }

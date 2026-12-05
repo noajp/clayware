@@ -86,7 +86,7 @@ export async function persistCopilotApproval(args: {
   if (run.triggered_by) {
     await admin.from("notifications").insert({
       recipient_id: run.triggered_by, actor_name: COPILOT_AGENT_NAME, kind: "approval_requested",
-      agent_action_id: action.id, title: `${COPILOT_AGENT_NAME} が承認を求めています`, body: summary,
+      agent_run_id: run.id, agent_action_id: action.id, title: `${COPILOT_AGENT_NAME} が承認を求めています`, body: summary,
     }).then(() => {}, () => {});
   }
   return { actionId: action.id as string, inputHash, summary };

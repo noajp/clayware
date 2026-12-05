@@ -34,6 +34,59 @@
 // outcome records (B4) ever show abuse.
 
 import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
+import type { ToolDef } from "./boardTools.ts";
+
+/** Chat-mode `ask_question` tool (CUX-05): same ticket shape without requiring
+ *  `tried` or `standing_topic`. Only offered in a Space-backed chat. */
+export const CHAT_ASK_QUESTION_TOOL: ToolDef = {
+  name: "ask_question",
+  description:
+    "依頼が曖昧で、推測して進めると大きな手戻りになるときだけ、人に選択肢つきで確認する。呼ばれたら質問カードを出し、回答があるまでターンを休止する。簡単な質問や自分で調べられることには使わない。",
+  input_schema: {
+    type: "object",
+    properties: {
+      question: { type: "string", description: "人に決めてほしい・確認したいこと（1 つの具体的な質問）" },
+      options: {
+        type: "array",
+        minItems: 2,
+        maxItems: 5,
+        description: "選択肢で答えられる質問なら 2〜5 件。おすすめがある場合は 1 件だけ recommended: true を付ける。",
+        items: {
+          type: "object",
+          properties: {
+            label: { type: "string", description: "選択肢の文言" },
+            recommended: { type: "boolean", description: "おすすめなら true（最大 1 件）" },
+          },
+          required: ["label"],
+          additionalProperties: false,
+        },
+      },
+      context: {
+        type: "object",
+        description: "判断材料（要点のみ）",
+        properties: {
+          decision: { type: "string", description: "この回答で何が決まるか（1 行）" },
+          links: {
+            type: "array",
+            maxItems: 5,
+            items: {
+              type: "object",
+              properties: {
+                label: { type: "string", description: "資料名" },
+                url: { type: "string", description: "資料の URL（あれば）" },
+              },
+              required: ["label"],
+              additionalProperties: false,
+            },
+          },
+        },
+        additionalProperties: false,
+      },
+    },
+    required: ["question"],
+    additionalProperties: false,
+  },
+};
 
 /** The piece's numbers, in one named place. */
 export const QUESTION_POLICY = {
@@ -162,13 +215,26 @@ export type AskValidation = { ok: true; value: AskQuestion } | { ok: false; erro
  * step; nothing rests on a malformed question.
  */
 export function validateAskInput(input: Record<string, unknown>): AskValidation {
+  return validateAskCommon(input, { requireTried: true });
+}
+
+/**
+ * Pure. Validates a Copilot chat `ask_question` call (CUX-05): same question,
+ * options (2–5 distinct, max 1 recommended) and context checks, without
+ * requiring `tried` (defaults to "").
+ */
+export function validateChatTicket(input: Record<string, unknown>): AskValidation {
+  return validateAskCommon(input, { requireTried: false });
+}
+
+function validateAskCommon(input: Record<string, unknown>, opts: { requireTried: boolean }): AskValidation {
   const question = text(input.question).trim();
   if (!question) return { ok: false, error: "question が必要です。人に何を決めてほしいのか、質問そのものを書いてください。" };
   if (question.length > QUESTION_POLICY.maxQuestionChars) {
     return { ok: false, error: `question が長すぎます（${QUESTION_POLICY.maxQuestionChars} 文字まで）。要点を 1 つの質問に絞ってください。` };
   }
   const tried = text(input.tried).trim();
-  if (!tried) {
+  if (opts.requireTried && !tried) {
     return { ok: false, error: "tried が必要です。人に聞く前に自分で何を試したか（調べた記録・試した手段）を書いてください。何も試していないなら、まず自分で調べられる手段を尽くしてください。" };
   }
   if (tried.length > QUESTION_POLICY.maxTriedChars) {

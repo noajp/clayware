@@ -51,9 +51,13 @@ import {
   conversationTone, REVISION_MARK, replyRevisionMessage, replyShapeGaps, revisedSinceLastMessage, spokenText,
 } from "../../../_shared/clayVoice.ts";
 import {
-  copilotApprovalExpiresAt, resumedAssistantMessage, seedMessagesFromPanel, stoppedAssistantMessage, toolStepDetail,
-  withApprovalDecision, type PanelMessage, type PanelToolEvent,
+  copilotApprovalExpiresAt, resumedAssistantMessage, seedMessagesFromPanel, shouldNotifyChatTurn,
+  stoppedAssistantMessage, toolStepDetail, withApprovalDecision, type PanelMessage, type PanelToolEvent,
 } from "../../../_shared/copilotSession.ts";
+import { serializePlanStepDetail, type PlanStep } from "../../../_shared/planSteps.ts";
+import {
+  loadQuestionTickets, markQuestionAnswered, questionShortForm, restingSummaryFor, ticketContextOf,
+} from "../../../_shared/questionTickets.ts";
 import { DRAFT_OPEN_STATUSES, openDraftsForNames } from "../../../_shared/connectorDraft.ts";
 import { draftDue } from "../../draft.ts";
 import { definitionConstraintBlock, strategyConstraintSection } from "../../../_shared/constraintDrafts.ts";
@@ -75,7 +79,7 @@ import {
   CHAT_CALL_RESERVE_MS, MAX_CONTINUATIONS, MAX_RUN_COST_USD, MAX_TURNS_PER_SLICE, SLICE_MS, addStep, deleteStep, execute, json, loadActiveConstraints,
   loadSpaceApprovalMode, noteMemoryUse, sha256, startPromotionRunFromTool, stepBase, stepNext, updateStep, usedIdsOf,
 } from "../../index.ts";
-import type { ExecArgs, Run, Transcript } from "../../index.ts";
+import type { ExecArgs, Run, SavedQuestion, Transcript } from "../../index.ts";
 
 // ── Clay's chat driver: a Copilot conversation on its session's run ────
 // serve() claimed the run (status running) for one of three entries:
@@ -168,10 +172,12 @@ export async function chat(a: ExecArgs, said: string): Promise<void> {
     ? await hydratePendingImages(run.transcript.pending as SavedPending, imageStore)
     : undefined;
   let savedChildren = run.transcript?.children;
+  let savedQuestion: SavedQuestion | undefined = run.transcript?.question;
   const isChildren = !!a.body.children;
+  const isAnswer = !!a.answer;
   const unattended = isChildren;
   let wavesSinceMessage = isMessage ? 0 : (run.transcript?.wavesSinceMessage ?? 0);
-  const hadWork = !!pending || (isChildren && !!savedChildren);
+  const hadWork = !!pending || (isChildren && !!savedChildren) || (isAnswer && !!savedQuestion);
   const startCost = chatStartCost(a.body, run);
   const runModel = isAgentModel(run.model) ? run.model : DEFAULT_AGENT_MODEL;
   const messageStartTurns = isMessage ? state.turns : (run.transcript?.messageStartTurns ?? state.turns);
@@ -216,6 +222,8 @@ export async function chat(a: ExecArgs, said: string): Promise<void> {
   // as credential_request steps and kept with the turn's message, the
   // same two-medium discipline as the proposals themselves.
   const credentialAsks: { requestId: string; label: string; waitingFor: string }[] = [];
+  const startRequests: { elementIds: string[]; titles: string[] }[] = [];
+  let latestPlan: PlanStep[] | undefined;
   const callInputs: { name: string; input: Record<string, unknown> }[] = [];
   let stepChain: Promise<unknown> = Promise.resolve();
   const stepLater = (type: string, title: string, detail?: string | null) => {
@@ -341,6 +349,21 @@ export async function chat(a: ExecArgs, said: string): Promise<void> {
             JSON.stringify(r.connectionProposal));
           return;
         }
+        if (r.plan?.length) {
+          latestPlan = r.plan;
+          stepLater("plan", "実行計画", serializePlanStepDetail(r.plan));
+          return;
+        }
+        if (r.startProposal) {
+          startRequests.push(r.startProposal);
+          stepLater("start_request", "実行の開始を提案しました", JSON.stringify(r.startProposal));
+          return;
+        }
+        if (r.questionTicket) {
+          stepLater("question", `質問: ${questionShortForm(r.questionTicket.question)}`,
+            JSON.stringify({ ticketId: r.questionTicket.ticketId, question: r.questionTicket.question }));
+          return;
+        }
         stepLater(
           r.ok ? (turn.kindOf(r.name) === "write" ? "write" : "action") : "error",
           r.name,
@@ -416,8 +439,9 @@ export async function chat(a: ExecArgs, said: string): Promise<void> {
   const saveTranscript = async (
     p: SavedPending | undefined = pending,
     ch: typeof savedChildren = savedChildren,
+    q: SavedQuestion | undefined = savedQuestion,
   ) => {
-    const wf = transcriptWellFormed(state.messages, { allowTrailingToolUse: !!(p || ch) });
+    const wf = transcriptWellFormed(state.messages, { allowTrailingToolUse: !!(p || ch || q) });
     if (!wf.ok) console.warn("chat: transcript invariant warning:", wf.reason);
     const persisted = await externalizeTranscriptImages(state.messages, imageStore, imageScope);
     const persistedPending = p ? await externalizePendingImages(p, imageStore, imageScope) : undefined;
@@ -429,6 +453,7 @@ export async function chat(a: ExecArgs, said: string): Promise<void> {
       ...carried(),
       ...(persistedPending ? { pending: persistedPending } : {}),
       ...(ch ? { children: ch } : {}),
+      ...(q ? { question: q } : {}),
     };
     const { error } = await admin.from("agent_runs").update({ transcript }).eq("id", run.id);
     if (error) throw new Error(`経過を保存できませんでした: ${error.message}`);
@@ -528,6 +553,47 @@ export async function chat(a: ExecArgs, said: string): Promise<void> {
       withApprovalDecision(messages, pendingActionId!, { status, results }));
   }
 
+  // ── CUX-05: Question ticket answer entry ───────────────────────────────
+  if (savedQuestion && a.answer) {
+    const q = savedQuestion;
+    const ans = a.answer;
+    const marked = await markQuestionAnswered(admin, {
+      ticketId: ans.ticketId, answer: ans.answer, answeredBy: user.id, now: new Date(),
+    });
+    const tickets = await loadQuestionTickets(admin, q.tickets.map((t) => t.ticketId));
+    const byId = new Map(tickets.map((t) => [t.id, t]));
+    const expired = tickets.filter((t) => t.status === "expired");
+    if (!marked || expired.length) {
+      const expiredResults: ToolResult[] = q.calls.map((c) => {
+        const tid = q.tickets.find((x) => x.callId === c.id)?.ticketId ?? "";
+        const row = byId.get(tid);
+        return row?.status === "answered" && row.answer
+          ? { type: "tool_result", tool_use_id: c.id, content: row.answer }
+          : { type: "tool_result", tool_use_id: c.id, is_error: true, content: "質問の期限が過ぎたため回答を受け付けられませんでした。" };
+      });
+      appendDecisionResults(state, q, expiredResults);
+      savedQuestion = undefined;
+      await saveTranscript(pending, savedChildren, undefined);
+      await rest("awaiting_input", "質問の期限が過ぎました");
+      return;
+    }
+    const stillOpen = tickets.filter((t) => t.status === "open");
+    if (stillOpen.length) {
+      await saveTranscript(pending, savedChildren, q);
+      await rest("awaiting_input", restingSummaryFor(stillOpen));
+      await bound("question", "回答を受け取りました", `残りの質問（${stillOpen.length} 件）の回答を待っています。`);
+      return;
+    }
+    const answerResults: ToolResult[] = q.calls.map((c) => {
+      const tid = q.tickets.find((x) => x.callId === c.id)?.ticketId ?? "";
+      return { type: "tool_result", tool_use_id: c.id, content: byId.get(tid)?.answer ?? "" };
+    });
+    appendDecisionResults(state, q, answerResults);
+    savedQuestion = undefined;
+    await bound("question", "回答を受け取りました", "質問への回答を受けて、続きを進めます。");
+    await saveTranscript(pending, savedChildren, undefined);
+  }
+
   // ── D4: Children wakeup entry (tick woke an `awaiting_runs` chat) ──────
   if (isChildren) {
     if (!savedChildren) {
@@ -620,10 +686,32 @@ export async function chat(a: ExecArgs, said: string): Promise<void> {
         ? [{ type: "text", text: userContent }, memBlock]
         : [...userContent, memBlock];
     }
-    // D4: if a user message interrupts an `awaiting_runs` wait, answer pending
-    // awaitRuns tool_use blocks FIRST and place the user's blocks AFTER in the
-    // same user message so tool_use -> tool_result 1:1 pairing stays intact.
-    if (savedChildren) {
+    // D4 / CUX-05: if a user message arrives while resting on `awaiting_runs`
+    // or an open `ask_question`, answer the paused tool_use blocks FIRST and
+    // place the user's blocks AFTER in the same user message so tool_use ->
+    // tool_result 1:1 pairing stays intact.
+    if (savedQuestion) {
+      const fallbackText = said || "下のメッセージで回答しました";
+      for (const t of savedQuestion.tickets) {
+        await markQuestionAnswered(admin, {
+          ticketId: t.ticketId, answer: fallbackText, answeredBy: user.id, now: new Date(),
+        }).catch(() => null);
+      }
+      const qResults: ToolResult[] = savedQuestion.calls.map((c) => ({
+        type: "tool_result",
+        tool_use_id: c.id,
+        content: "下のメッセージで回答しました",
+      }));
+      const trailingBlocks: Block[] = typeof userContent === "string"
+        ? (userContent ? [{ type: "text", text: userContent }] : [])
+        : userContent;
+      appendDecisionResults(state, savedQuestion, qResults);
+      const lastMsg = state.messages[state.messages.length - 1];
+      if (lastMsg && lastMsg.role === "user" && Array.isArray(lastMsg.content) && trailingBlocks.length) {
+        lastMsg.content = [...lastMsg.content, ...trailingBlocks];
+      }
+      savedQuestion = undefined;
+    } else if (savedChildren) {
       const waitedIds = [...new Set(savedChildren.waits.flatMap((w) => w.runIds))];
       const { data: childRows } = waitedIds.length
         ? await admin.from("agent_runs").select("id, status").in("id", waitedIds)
@@ -1157,7 +1245,10 @@ export async function chat(a: ExecArgs, said: string): Promise<void> {
       await saveTranscript();
       const text = outcome.finish.message || outcome.finish.summary;
       await updateCopilotSessionMessages(admin, sessionId, (messages) => [...messages,
-        resumedAssistantMessage({ text, toolEvents, connections: connectProposals, credentials: credentialAsks })]);
+        resumedAssistantMessage({
+          text, toolEvents, connections: connectProposals, credentials: credentialAsks,
+          plan: latestPlan, startRequests,
+        })]);
       // Memory (memory-capture-repair): run distillation synchronously BEFORE
       // rest("awaiting_input") using Haiku 5.5 so recordUsage never races the
       // user's next message, and count tools from steps since the last message
@@ -1183,14 +1274,60 @@ export async function chat(a: ExecArgs, said: string): Promise<void> {
       });
       await rest("awaiting_input", outcome.finish.summary);
       await notifyDone(outcome.finish.summary);
-      if (unattended && run.triggered_by) {
+      // CUX-15: notify starter when a turn spanned >=2 slices or finished unattended
+      // (unless notifyDone already sent the approval-resumed notification).
+      if (
+        run.triggered_by &&
+        !(decided && pendingActionId) &&
+        shouldNotifyChatTurn({ continuations: messageContinuations, outcomeKind: "finished", unattended })
+      ) {
         await admin.from("notifications").insert({
           recipient_id: run.triggered_by,
           actor_name: COPILOT_AGENT_NAME,
           kind: "status_change",
-          title: "委任した作業の結果がまとまりました",
+          agent_run_id: run.id,
+          title: unattended ? "委任した作業の結果がまとまりました" : "Clay が回答しました",
           body: (outcome.finish.summary || text).slice(0, 300),
         }).then(() => {}, () => {});
+      }
+      return;
+    }
+    case "question": {
+      // CUX-05: rest the chat turn on its open question ticket(s), append the
+      // question cards to ai_sessions.messages, and notify ONLY run.triggered_by.
+      await flushLifted();
+      const q: SavedQuestion = { calls: outcome.pending.calls, partial: outcome.pending.partial, tickets: outcome.tickets };
+      savedQuestion = q;
+      await saveTranscript(undefined, undefined, q);
+      const tickets = await loadQuestionTickets(admin, q.tickets.map((t) => t.ticketId));
+      const summary = restingSummaryFor(tickets);
+      const { data: waiting } = await admin.from("agent_runs").update({ status: "awaiting_input", summary, continuation_token: null })
+        .eq("id", run.id).eq("status", "running").select("id").maybeSingle();
+      if (!waiting) return;
+      await updateCopilotSessionMessages(admin, sessionId, (messages) => [...messages,
+        resumedAssistantMessage({
+          text: lastWords(),
+          toolEvents,
+          connections: connectProposals,
+          credentials: credentialAsks,
+          questions: tickets.map((t) => ({ ticketId: t.id })),
+          plan: latestPlan,
+          startRequests,
+        })]);
+      await bound("question", `回答待ち: ${summary}`,
+        JSON.stringify({ ticketIds: tickets.map((t) => t.id), questions: tickets.map((t) => t.question) }));
+      if (run.triggered_by) {
+        for (const t of tickets) {
+          await admin.from("notifications").insert({
+            recipient_id: run.triggered_by,
+            actor_name: COPILOT_AGENT_NAME,
+            kind: "question",
+            agent_run_id: run.id,
+            question_ticket_id: t.id,
+            title: questionShortForm(t.question),
+            body: ticketContextOf(t.context).decision ?? t.question,
+          }).then(() => {}, () => {});
+        }
       }
       return;
     }
@@ -1233,7 +1370,7 @@ export async function chat(a: ExecArgs, said: string): Promise<void> {
         return { runId: r.id, elementId: r.element_id, title: el?.title ?? null, status: r.status };
       });
       await updateCopilotSessionMessages(admin, sessionId, (messages) => [...messages, {
-        ...resumedAssistantMessage({ text: lastWords() || summary, toolEvents, connections: connectProposals, credentials: credentialAsks }),
+        ...resumedAssistantMessage({ text: lastWords() || summary, toolEvents, connections: connectProposals, credentials: credentialAsks, plan: latestPlan, startRequests }),
         waitingRuns,
       }]);
       await bound("status", summary, `上限 ${maxMin} 分`);
@@ -1263,6 +1400,7 @@ export async function chat(a: ExecArgs, said: string): Promise<void> {
       await updateCopilotSessionMessages(admin, sessionId, (messages) => [...messages,
         resumedAssistantMessage({
           text: lastWords(), toolEvents, connections: connectProposals, credentials: credentialAsks,
+          plan: latestPlan, startRequests,
           approval: { calls: p.calls, inputHash: persisted.inputHash, status: "pending", runId: run.id, actionId: persisted.actionId },
         })]);
       await bound("approval", "承認待ち", persisted.summary);
@@ -1294,7 +1432,7 @@ export async function chat(a: ExecArgs, said: string): Promise<void> {
       await flushLifted();
       await saveTranscript();
       await updateCopilotSessionMessages(admin, sessionId, (messages) => [...messages,
-        stoppedAssistantMessage({ text: outcome.partialText || lastWords(), toolEvents, connections: connectProposals, credentials: credentialAsks })]);
+        stoppedAssistantMessage({ text: outcome.partialText || lastWords(), toolEvents, connections: connectProposals, credentials: credentialAsks, plan: latestPlan, startRequests })]);
       await bound("status", "停止しました");
       return;
     }

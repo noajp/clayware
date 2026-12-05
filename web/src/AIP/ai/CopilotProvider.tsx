@@ -5,6 +5,9 @@ import { copilotTitleOf, toKeptMessages, useClaywareCopilot, type CopilotMessage
 import { shouldOpenMainOnArrival, type CopilotArrivalTransition } from './copilotArrival';
 import { useAiConversations } from '@/hooks/useAiConversations';
 import { useActiveSpaceId } from '@/Function/space/activeSpaceStore';
+import { notifySuccess } from '@/Function/shared/toastStore';
+import { openInApp } from '@/Function/shared/appNavigation';
+import { translate } from '@/Function/i18n/I18nProvider';
 import type { ClayMood } from './clay3d/clayGlbEngine';
 
 // One conversation with the AI across the app: the pop-up and the AI screen
@@ -184,8 +187,25 @@ export function CopilotProvider({ children }: { children: ReactNode }) {
     if (!finished || messages.length === 0 || !sessionId) return;
     const folderId = folderForNew.current;
     setDraftFolderId(null);
-    void fileSession(sessionId, { title: copilotTitleOf(messages), folder_id: folderId });
-  }, [streaming, messages, sessionId, fileSession, setDraftFolderId]);
+    const title = copilotTitleOf(messages);
+    void fileSession(sessionId, { title, folder_id: folderId });
+    // CUX-15: when a turn finishes while the Agent screen and pop-up are both
+    // closed, surface a quiet toast with an action to open that conversation.
+    const last = messages[messages.length - 1];
+    if (!aiVisibleRef.current && last?.role === 'assistant' && !last.stopped) {
+      const sessionObj = library.sessions.find((s) => s.id === sessionId);
+      const label = sessionObj?.is_main ? translate('Main chat') : (sessionObj?.title || title || null);
+      notifySuccess(translate('Clay replied'), label, {
+        action: {
+          label: translate('Open'),
+          run: () => {
+            openOnArrival(sessionId);
+            openInApp('ai');
+          },
+        },
+      });
+    }
+  }, [streaming, messages, sessionId, fileSession, setDraftFolderId, library.sessions, openOnArrival]);
 
   return (
     <CopilotContext.Provider value={{ ...conversation, library, sessionId, draftFolderId, setDraftFolderId, openSession, mainId, openMain, openOnArrival, newConversation, arriveAtAi }}>

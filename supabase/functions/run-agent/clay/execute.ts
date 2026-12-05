@@ -41,6 +41,7 @@ import { loadToolPlans, planCacheState, planFingerprint, saveToolPlan } from "..
 import { type ApprovalDisplay, type IntegrationBinding, type IntegrationTool, type PlannedIntegrationTool, adoptPlannedTools, approvalDisplayForCall, bindingOf, connectorMatches, criticalOfTool, executeIntegrationTool, integrationApprovalFacts, integrationCallIsRead, lazyBinding, manifestDenyRefusal, oauthRowOpens, operationOf, planManifestTools, replayActionFor } from "../../_shared/integrationTools.ts";
 import { writeDurableMemory } from "../../_shared/memoryTools.ts";
 import { PLAN_TASK_NOTICE, type PlanCall, type PlanExpectedEffect, type RunPlan, capturePlanExpected, checkPlanDrift, expectedNote, matchPlanCall, planApplyNotice, planCallKey, planHashOf, readPlanCalls, readRunPlan, recordPlanApproval, settlePlanApproval } from "../../_shared/planMode.ts";
+import { normalizePlanSteps, serializePlanStepDetail } from "../../_shared/planSteps.ts";
 import { displaysUnderMode, recordPolicyApproval, settlePolicyApproval } from "../../_shared/policyApproval.ts";
 import { REHEARSAL_COST_CAP_USD } from "../../_shared/promotion.ts";
 import { ensureQuestionTicket, loadQuestionTickets, markQuestionAnswered, questionShortForm, restingSummaryFor, settleRunBlockedByQuestions, standingAnswerMemory, ticketContextOf, validateAskInput } from "../../_shared/questionTickets.ts";
@@ -1490,8 +1491,8 @@ export async function execute(a: ExecArgs): Promise<void> {
     const input = call.input;
     switch (call.name) {
       case "record_plan": {
-        const steps = Array.isArray(input.steps) ? (input.steps as unknown[]).map(String) : [];
-        await addStep(admin, run.id, "plan", "実行計画", steps.map((s, i) => `${i + 1}. ${s}`).join("\n") || "(計画なし)");
+        const steps = normalizePlanSteps(input.steps);
+        await addStep(admin, run.id, "plan", "実行計画", steps.length ? serializePlanStepDetail(steps) : "(計画なし)");
         return { content: "計画を記録しました。" };
       }
       case "log_progress":

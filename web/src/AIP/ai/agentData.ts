@@ -159,7 +159,7 @@ export function useMeasureLabels(ids: readonly string[]): Map<string, { title: s
 // `existing: true`, so the caller can say so rather than drop the request.
 interface StartOptions {
   elementId: string;
-  triggeredFrom?: 'board' | 'detail' | 'comment';
+  triggeredFrom?: 'board' | 'detail' | 'comment' | 'chat';
   workerId?: string | null;
   mode?: AgentRunMode;
   prompt?: string | null;
@@ -225,15 +225,41 @@ async function startAgentRun(opts: StartOptions, retried = false): Promise<{ run
 /** What became of a request to start a run. */
 export type AgentStartOutcome = 'started' | 'busy' | 'failed';
 
-/** Starts an Element's run from outside its page (a Portfolio's Execute
- *  tab): 'busy' when it already has an open run. */
-export async function startElementRun(elementId: string): Promise<AgentStartOutcome> {
+/** Starts an Element's run from outside its page (Portfolio or Chat):
+ *  'busy' when it already has an open run. */
+export async function startElementRun(
+  elementId: string,
+  triggeredFrom: 'board' | 'chat' = 'board',
+): Promise<AgentStartOutcome> {
   try {
-    const { existing } = await startAgentRun({ elementId, triggeredFrom: 'board' });
+    const { existing } = await startAgentRun({ elementId, triggeredFrom });
     return existing ? 'busy' : 'started';
   } catch {
     return 'failed';
   }
+}
+
+/** Reads current Element statuses and open run statuses for a batch of Element
+ *  ids, so StartRunsCard in chat can revalidate before starting (CUX-08). */
+export async function fetchElementStartStates(elementIds: readonly string[]): Promise<{
+  elementStatus: Map<string, string | null>;
+  runStatuses: Record<string, AgentRunStatus>;
+}> {
+  if (!elementIds.length) return { elementStatus: new Map(), runStatuses: {} };
+  const [{ data: els }, { data: runs }] = await Promise.all([
+    supabase.from('elements').select('id, status').in('id', [...elementIds]),
+    supabase.from('agent_runs').select('element_id, status')
+      .in('element_id', [...elementIds])
+      .in('status', AGENT_RUN_OPEN_STATUSES),
+  ]);
+  const elementStatus = new Map<string, string | null>(
+    ((els ?? []) as { id: string; status: string | null }[]).map((e) => [e.id, e.status]),
+  );
+  const runStatuses: Record<string, AgentRunStatus> = {};
+  for (const r of (runs ?? []) as { element_id: string | null; status: AgentRunStatus }[]) {
+    if (r.element_id) runStatuses[r.element_id] = r.status;
+  }
+  return { elementStatus, runStatuses };
 }
 
 /** A person closed an Element (done or cancelled): under a Portfolio set to go on by itself, the
@@ -452,6 +478,38 @@ export async function fetchQuestionTicketById(ticketId: string): Promise<Questio
     .maybeSingle();
   if (error) throw error;
   return (data as QuestionTicket) ?? null;
+}
+
+/** Open question ticket ids for one run (CUX-20 / CUX-08). */
+async function fetchOpenQuestionTicketIdsForRun(runId: string): Promise<string[]> {
+  const { data, error } = await supabase
+    .from('question_tickets')
+    .select('id')
+    .eq('run_id', runId)
+    .eq('status', 'open')
+    .gt('expires_at', new Date().toISOString())
+    .order('created_at', { ascending: true });
+  if (error) throw error;
+  return ((data ?? []) as { id: string }[]).map((r) => r.id);
+}
+
+/** Live open question ticket ids for a resting run (`awaiting_input`). */
+export function useRunOpenQuestionTickets(runId: string | null, status: AgentRunStatus | null): string[] {
+  const [ids, setIds] = useState<string[]>([]);
+  const active = !!runId && status === 'awaiting_input';
+  useEffect(() => {
+    if (!active || !runId) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- reset when run leaves awaiting_input
+      setIds([]);
+      return;
+    }
+    let cancelled = false;
+    void fetchOpenQuestionTicketIdsForRun(runId)
+      .then((next) => { if (!cancelled) setIds(next); })
+      .catch(() => { if (!cancelled) setIds([]); });
+    return () => { cancelled = true; };
+  }, [active, runId]);
+  return ids;
 }
 
 /** How many ticket ids one read names: the ids travel in the request's

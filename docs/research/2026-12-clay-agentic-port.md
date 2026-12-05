@@ -95,11 +95,11 @@ Claude（Messages API・Managed Agents・Claude Code・Agent SDK）の Agentic �
 | 7 | [`D9`](2026-12-clay-agentic-port/delegation.md#d9) | delegation | P1 | S | needs_change | 自律の度合いの設定（permission mode）。連鎖を実際に動かす | 済（Wave 3.1a） |
 | 8 | [`D11`](2026-12-clay-agentic-port/delegation.md#d11) | delegation | P2 | S | needs_change | ScheduleWakeup / 一回きりの予定（cron に加えて） | 済（Wave 3.1b） |
 | 9 | [`D12`](2026-12-clay-agentic-port/delegation.md#d12) | delegation | P2 | S | needs_change | Outcomes の max_iterations | 済（Wave 3.1a） |
-| 10 | [`CUX-05`](2026-12-clay-agentic-port/chat-ux.md#cux-05) | chat-ux | P1 | M | needs_change | AskUserQuestion（選択肢つきの質問カード） | 未着手 |
-| 11 | [`CUX-06`](2026-12-clay-agentic-port/chat-ux.md#cux-06) | chat-ux | P1 | M | sound | タスクリスト（TodoWrite）の固定表示 | 未着手 |
-| 12 | [`CUX-08`](2026-12-clay-agentic-port/chat-ux.md#cux-08) | chat-ux | P1 | M | needs_change | サブエージェントへの委任と、その経過を親の会話で見る | 未着手 |
-| 13 | [`CUX-15`](2026-12-clay-agentic-port/chat-ux.md#cux-15) | chat-ux | P2 | M | sound | 裏の仕事が終わった時の通知 | 未着手 |
-| 14 | [`CUX-20`](2026-12-clay-agentic-port/chat-ux.md#cux-20) | chat-ux | P1 | S | sound | 実行の画面でも質問に答えられる・計画が見える（すでにある機能の出し方） | 未着手 |
+| 10 | [`CUX-05`](2026-12-clay-agentic-port/chat-ux.md#cux-05) | chat-ux | P1 | M | needs_change | AskUserQuestion（選択肢つきの質問カード） | 完了 |
+| 11 | [`CUX-06`](2026-12-clay-agentic-port/chat-ux.md#cux-06) | chat-ux | P1 | M | sound | タスクリスト（TodoWrite）の固定表示 | 完了 |
+| 12 | [`CUX-08`](2026-12-clay-agentic-port/chat-ux.md#cux-08) | chat-ux | P1 | M | needs_change | サブエージェントへの委任と、その経過を親の会話で見る | 完了 |
+| 13 | [`CUX-15`](2026-12-clay-agentic-port/chat-ux.md#cux-15) | chat-ux | P2 | M | sound | 裏の仕事が終わった時の通知 | 完了 |
+| 14 | [`CUX-20`](2026-12-clay-agentic-port/chat-ux.md#cux-20) | chat-ux | P1 | S | sound | 実行の画面でも質問に答えられる・計画が見える（すでにある機能の出し方） | 完了 |
 | 15 | [`UND-05`](2026-12-clay-agentic-port/underused.md#und-05) | underused | P1 | S | needs_change | Skills（仕事のやり方の読み込み）とサブエージェントごとのモデル選択 | 未着手 |
 | 16 | [`UND-06`](2026-12-clay-agentic-port/underused.md#und-06) | underused | P1 | M | needs_change | スケジュール実行（scheduled agents）と「今すぐ実行」 | 未着手 |
 | 17 | [`UND-07`](2026-12-clay-agentic-port/underused.md#und-07) | underused | P1 | S | sound | タスクの状況確認（実行の一覧・ログ・待ちの確認） | 未着手 |

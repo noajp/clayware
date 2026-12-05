@@ -1,6 +1,7 @@
 'use client';
 import { useCallback, useEffect, useState } from 'react';
 import { supabase } from '@/lib/supabase';
+import type { AgentRunStatus } from '@/types/database';
 
 // The AI's kept conversations, the signed-in person's own, in one Space:
 // folders, and the conversations in them or loose. Messages are read only
@@ -10,6 +11,21 @@ export interface AiFolder { id: string; name: string; created_at: string }
 /** `is_main`: the person's Main chat in this Space, fixed at the top of the
  *  list and never filed, renamed or deleted. */
 export interface AiSessionSummary { id: string; folder_id: string | null; title: string; updated_at: string; is_main?: boolean }
+
+export type AiSessionIndicator = 'working' | 'waiting' | null;
+
+/** Pure. Derives a sidebar row indicator from a session's open copilot run
+ *  status and whether it has an open question ticket (CUX-15). An idle chat
+ *  run rests in `awaiting_input` with no open ticket and returns null. */
+export function sessionIndicatorOf(
+  runStatus: string | null | undefined,
+  hasOpenQuestion = false,
+): AiSessionIndicator {
+  if (runStatus === 'queued' || runStatus === 'running') return 'working';
+  if (runStatus === 'awaiting_approval' || runStatus === 'awaiting_runs') return 'waiting';
+  if (runStatus === 'awaiting_input' && hasOpenQuestion) return 'waiting';
+  return null;
+}
 
 const SESSION_COLUMNS = 'id,folder_id,title,updated_at,is_main';
 // Before the is_main column reaches the database (20270214090000) the list
@@ -24,10 +40,11 @@ const keepMain = (prev: AiSessionSummary[], row: AiSessionSummary): AiSessionSum
 export function useAiConversations(spaceId: string | null) {
   const [folders, setFolders] = useState<AiFolder[]>([]);
   const [sessions, setSessions] = useState<AiSessionSummary[]>([]);
+  const [sessionStatus, setSessionStatus] = useState<Record<string, 'working' | 'waiting'>>({});
   const [error, setError] = useState<string | null>(null);
 
   const refetch = useCallback(async () => {
-    if (!spaceId) { setFolders([]); setSessions([]); return; }
+    if (!spaceId) { setFolders([]); setSessions([]); setSessionStatus({}); return; }
     const listSessions = (columns: string) => supabase.from('ai_sessions').select(columns)
       .eq('activity_space_id', spaceId).order('updated_at', { ascending: false });
     const [f, first] = await Promise.all([
@@ -38,7 +55,41 @@ export function useAiConversations(spaceId: string | null) {
     if (f.error || s.error) { setError((f.error ?? s.error)!.message); return; }
     setError(null);
     setFolders(f.data ?? []);
-    setSessions((s.data ?? []) as unknown as AiSessionSummary[]);
+    const nextSessions = (s.data ?? []) as unknown as AiSessionSummary[];
+    setSessions(nextSessions);
+    // CUX-15: read open copilot runs + open question tickets for these sessions
+    // so the sidebar can show working / waiting indicators.
+    const ids = nextSessions.map((x) => x.id);
+    if (!ids.length) { setSessionStatus({}); return; }
+    try {
+      const { data: openRuns } = await supabase
+        .from('agent_runs')
+        .select('id, ai_session_id, status')
+        .in('ai_session_id', ids)
+        .in('status', ['queued', 'running', 'awaiting_approval', 'awaiting_runs', 'awaiting_input'] as unknown as AgentRunStatus[]);
+      const rows = (openRuns ?? []) as { id: string; ai_session_id: string | null; status: string }[];
+      const awaitingInputIds = rows.filter((r) => r.status === 'awaiting_input').map((r) => r.id);
+      const openQRunIds = new Set<string>();
+      if (awaitingInputIds.length) {
+        const { data: qRows } = await supabase
+          .from('question_tickets')
+          .select('run_id')
+          .in('run_id', awaitingInputIds)
+          .eq('status', 'open')
+          .gt('expires_at', new Date().toISOString());
+        for (const q of (qRows ?? []) as { run_id: string }[]) openQRunIds.add(q.run_id);
+      }
+      const nextMap: Record<string, 'working' | 'waiting'> = {};
+      for (const r of rows) {
+        if (!r.ai_session_id) continue;
+        const ind = sessionIndicatorOf(r.status, openQRunIds.has(r.id));
+        if (!ind) continue;
+        if (ind === 'waiting' || !nextMap[r.ai_session_id]) nextMap[r.ai_session_id] = ind;
+      }
+      setSessionStatus(nextMap);
+    } catch {
+      // Best-effort sidebar indicators
+    }
   }, [spaceId]);
 
   // eslint-disable-next-line react-hooks/set-state-in-effect -- reads the server when the Space changes
@@ -187,7 +238,7 @@ export function useAiConversations(spaceId: string | null) {
   }, [refetch]);
 
   return {
-    folders, sessions, error,
+    folders, sessions, sessionStatus, error,
     createFolder, renameFolder, deleteFolder,
     loadMessages, saveSession, fileSession, renameSession, moveSession, deleteSession, ensureMain,
   };

@@ -20,10 +20,24 @@ export { approvalSummary } from "../_shared/integrationTools.ts";
 export const INTERNAL_TOOLS: ToolDef[] = [
   {
     name: "record_plan",
-    description: "作業の計画を宣言する。最初に一度呼ぶ。計画が大きく変わったら呼び直してよい。",
+    description: "作業の計画と進み具合を宣言する。最初に一度呼び、進んだら status を更新して呼び直してよい。",
     input_schema: {
       type: "object",
-      properties: { steps: { type: "array", items: { type: "string" }, description: "2〜8 個の手順" } },
+      properties: {
+        steps: {
+          type: "array",
+          description: "2〜8 個の手順（{ title, status } の配列。status は todo / in_progress / done）",
+          items: {
+            type: "object",
+            properties: {
+              title: { type: "string", description: "手順の短い題" },
+              status: { type: "string", enum: ["todo", "in_progress", "done"], description: "進み具合" },
+            },
+            required: ["title"],
+            additionalProperties: false,
+          },
+        },
+      },
       required: ["steps"],
       additionalProperties: false,
     },
