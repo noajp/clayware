@@ -124,6 +124,25 @@ export function claySpeakingStyle(tone: ClayTone): string {
   return `# 話し方\n${voice}\nこの話し方は、この人への返答にだけ使う。Element・コメント・Note など記録に残す文章は、話し方にかかわらず普段の書き言葉で書く。`;
 }
 
+/** The words of a user message that someone said (the person, or the
+ *  harness's correction): null for assistant/system turns, tool results,
+ *  and harness continuation prompts. */
+export function spokenText(m: { role: string; content: unknown }): string | null {
+  if (m.role !== "user") return null;
+  let text: string;
+  if (typeof m.content === "string") {
+    text = m.content;
+  } else if (Array.isArray(m.content)) {
+    const blocks = m.content as { type?: string; text?: string }[];
+    if (blocks.every((b) => b.type === "tool_result")) return null;
+    text = blocks.filter((b) => b.type === "text").map((b) => b.text ?? "").join("\n");
+  } else {
+    return null;
+  }
+  if (text.startsWith(HARNESS_CONTINUE_MARK)) return null;
+  return text;
+}
+
 export interface WriteLedger {
   /** Distinct write tool names that succeeded in the latest turn (in order). */
   succeeded: string[];
