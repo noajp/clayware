@@ -17,8 +17,15 @@ import {
   shouldRetryRunWithBaseline,
   type RunRequestSnapshot,
 } from "../../_shared/runRequest.ts";
+import { isToolParameterJsonError } from "../../_shared/runErrorExplain.ts";
 import { draftDue, partialStringField } from "../draft.ts";
 import { responseUsageMeta } from "./usage.ts";
+
+/** Appended (for the retry call only, never persisted) when the provider
+ *  refused the model's tool call as unparseable JSON: the same work,
+ *  retried at once with short arguments instead of pausing the run. */
+export const TOOL_JSON_RETRY_NUDGE =
+  "（システムからの差し戻し）直前の道具呼び出しは、引数が JSON として解釈できず実行されなかった。同じ作業を、引数を短くしてやり直すこと。完了報告（reportOutcome / finish）の summary と message には長い文章を入れない — 詳細は先にファイルや成果物に書き、引数には要約と参照だけを渡すこと。";
 
 export interface RunStreamDraftHook {
   /** Called periodically with partial text while `save_artifact` or `finish` input streams. */
@@ -47,6 +54,10 @@ export interface CallRunModelArgs {
   onBaselineFallback?: (next: RunRequestSnapshot, reason: string) => Promise<void> | void;
   /** Called if an expired container id was cleared for a retry. */
   onContainerReset?: () => void;
+  /** Called when the provider refused the model's tool call as
+   *  unparseable JSON and the call is retried once with a
+   *  shorten-your-arguments nudge appended. */
+  onToolJsonRetry?: (reason: string) => Promise<void> | void;
   /** Called when context_management.applied_edits cleared older tool results. */
   onAppliedEdits?: (cleared: number) => Promise<void> | void;
   /** Called with the response's container id and message id when present. */
@@ -65,11 +76,11 @@ export async function callRunModel(args: CallRunModelArgs): Promise<{
   let activeContainer = args.containerId;
   const hasAssistantTurn = args.messages.some((m) => m.role === "assistant");
 
-  const invoke = async (snap: RunRequestSnapshot, container?: string) => {
+  const invoke = async (snap: RunRequestSnapshot, container?: string, msgs: Msg[] = args.messages) => {
     const { body } = buildRunRequest(snap, {
       model: args.model,
       toolParams: args.toolParams,
-      messages: args.messages,
+      messages: msgs,
       containerId: container,
       lastMessageId: args.lastMessageId,
       external: args.external,
@@ -124,7 +135,18 @@ export async function callRunModel(args: CallRunModelArgs): Promise<{
     res = await invoke(activeSnapshot, activeContainer);
   } catch (e) {
     const rawErr = errorMessage(e);
-    if (!args.external && activeContainer && /\bcontainer\b/i.test(rawErr)) {
+    if (!args.external && isToolParameterJsonError(rawErr)) {
+      // The model's own tool call did not parse (long free-text
+      // arguments are the usual cause). Pausing here strands finished
+      // work — the B3 proof run completed its research and died on the
+      // completion report's JSON — so retry the same turn once with a
+      // shorten-your-arguments nudge appended for this call only.
+      await args.onToolJsonRetry?.(rawErr.slice(0, 500));
+      res = await invoke(activeSnapshot, activeContainer, [
+        ...args.messages,
+        { role: "user", content: TOOL_JSON_RETRY_NUDGE },
+      ]);
+    } else if (!args.external && activeContainer && /\bcontainer\b/i.test(rawErr)) {
       activeContainer = undefined;
       args.onContainerReset?.();
       res = await invoke(activeSnapshot, undefined);

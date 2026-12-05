@@ -15,7 +15,16 @@
 // run's banner and the Inbox say, not what the record keeps.
 // Pure: run-agent calls it, and the tests pin it.
 
-export type RunErrorCause = "balance" | "key" | "rate_limit" | "overloaded" | "timeout" | "unknown";
+export type RunErrorCause = "balance" | "key" | "rate_limit" | "overloaded" | "timeout" | "tool_json" | "unknown";
+
+/** Pure. The provider refused the model's own tool call because its
+ *  generated argument JSON did not parse. Long free-text arguments
+ *  (a completion report's summary/message) are where this bites; the
+ *  call seam retries once with a shorten-your-arguments nudge, so this
+ *  cause is what a run shows only when that retry also failed. */
+export function isToolParameterJsonError(raw: string): boolean {
+  return /unable to parse tool parameter json/i.test(raw);
+}
 
 export interface RunErrorExplanation {
   cause: RunErrorCause;
@@ -82,6 +91,13 @@ export function explainRunError(raw: string): RunErrorExplanation {
       cause: "timeout",
       title: "応答に時間がかかりすぎたため、一時停止しています",
       body: "一度の処理時間の上限を超えました。続きから再開するか、依頼を小さく分けてお試しください。",
+    };
+  }
+  if (isToolParameterJsonError(raw)) {
+    return {
+      cause: "tool_json",
+      title: "AI の道具呼び出しの形式が崩れたため、一時停止しています",
+      body: "完了報告などの引数が長いと起きやすい形式崩れです。再開すると、引数を短く書き直して自動で一度だけやり直します。それでも直らないときは、依頼を小さく分けてお試しください。",
     };
   }
   const answer = PROVIDER_ANSWER.test(raw) ? raw.trim() : null;
