@@ -82,6 +82,7 @@ import { deleteStagedRow, loadDraft, transitionDraft } from "../_shared/integrat
 import { loadPromotionDraft, transitionPromotionDraft } from "../_shared/promotionDrafts.ts";
 import { settlePromotionRehearsal } from "../_shared/promotionTest.ts";
 import { DEFINITION_TEST_COLUMNS, settleDefinitionTest, type DefinitionTestRow } from "../_shared/definitionTests.ts";
+import { settleEvalRuns } from "../_shared/clayEvalRunner.ts";
 import { collectOutcomes } from "../_shared/outcomeCollector.ts";
 import { aggregateFailureModes } from "../_shared/failureModes.ts";
 import { runDriveEngine } from "../_shared/driveEngine.ts";
@@ -785,6 +786,24 @@ async function tick(env: Env): Promise<Record<string, number>> {
       console.error("automations: could not settle definition test", (row as { id: string }).id, e instanceof Error ? e.message : e);
     }
   }
+  // Clay eval suite (EVO-05 + EVO-10): advance multi-turn eval runs, auto-decide
+  // catalog-only approvals, grade checks + optional LLM judge, teardown & comment.
+  let evalRunsAdvanced = 0, evalRunsSettled = 0;
+  try {
+    const evalRes = await settleEvalRuns(env.admin, {
+      supabaseUrl: env.url,
+      anonKey: env.anonKey,
+      anthropicKey: Deno.env.get("ANTHROPIC_API_KEY") ?? null,
+      sessionFor: async (userId: string) => {
+        const s = await sessionFor(env.admin, env.url, env.anonKey, userId);
+        return s ? { jwt: s.jwt } : null;
+      },
+    }, now);
+    evalRunsAdvanced = evalRes.advanced;
+    evalRunsSettled = evalRes.settled;
+  } catch (e) {
+    console.error("automations: eval settle failed", e instanceof Error ? e.message : e);
+  }
   // Outcome records (B4): every finished run leaves one, pairing the
   // machine's judgement with what the human eventually did. The
   // collector is deterministic and derives everything from sealed
@@ -1050,7 +1069,7 @@ async function tick(env: Env): Promise<Record<string, number>> {
   } catch (e) {
     console.error("automations: intake triggers failed", e instanceof Error ? e.message : e);
   }
-  return { emailsSent, emailsFailed, emailsSkipped, fired, scheduled, resumed, expired, draftsExpired, episodesExpired, promotionsSettled, promotionsExpired, definitionTestsSettled, outcomesInserted, outcomesSignalled, outcomeRollups, drivePicked, driveResumed, driveCapped, driveExhausted, retestsStarted, retestsFailed, failureOccurrences, failureModesTouched, failureModesOpened, failureModesRegressed, calibrationRows, calibrationOpened, calibrationRefreshed, constraintsDrafted, constraintEffectsEvaluated, autonomyRecords, autonomyPromoted, autonomyDemoted, credentialRequestsExpired, credentialStashesExpired, questionTicketsExpired, questionRunsBlocked, workspacesExpired, workspacesRunEnded, devEventsScanned, devEventsSynced, devCiRecorded, amendRunsStarted, devEventsNoted, amendExhausted, logEventsSwept, measurementRunsClosed, logDegradedRuns, heartbeats, heartbeatsDeferred, heartbeatsDisabled, intakeLooks, intakeMails, intakeFetched, intakeFailed };
+  return { emailsSent, emailsFailed, emailsSkipped, fired, scheduled, resumed, expired, draftsExpired, episodesExpired, promotionsSettled, promotionsExpired, definitionTestsSettled, evalRunsAdvanced, evalRunsSettled, outcomesInserted, outcomesSignalled, outcomeRollups, drivePicked, driveResumed, driveCapped, driveExhausted, retestsStarted, retestsFailed, failureOccurrences, failureModesTouched, failureModesOpened, failureModesRegressed, calibrationRows, calibrationOpened, calibrationRefreshed, constraintsDrafted, constraintEffectsEvaluated, autonomyRecords, autonomyPromoted, autonomyDemoted, credentialRequestsExpired, credentialStashesExpired, questionTicketsExpired, questionRunsBlocked, workspacesExpired, workspacesRunEnded, devEventsScanned, devEventsSynced, devCiRecorded, amendRunsStarted, devEventsNoted, amendExhausted, logEventsSwept, measurementRunsClosed, logDegradedRuns, heartbeats, heartbeatsDeferred, heartbeatsDisabled, intakeLooks, intakeMails, intakeFetched, intakeFailed };
 }
 
 /** What the intake triggers run with: this function's clients, acting as each trigger's owner. */

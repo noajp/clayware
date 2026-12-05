@@ -80,15 +80,28 @@ export interface RunEventFailureRow {
   id: string;
   run_id: string;
   activity_space_id: string;
+  kind?: string | null;
+  outcome?: string | null;
   error_class: string | null;
   tool_name: string | null;
   at: string;
 }
 
-/** A run_events failure row. The class is the event's CHECK-bound
- *  error_class vocabulary; the subject is the tool that failed, or
- *  the run itself when the failure was not a tool's. */
-export function occurrenceFromRunEvent(row: RunEventFailureRow): FailureOccurrence {
+/** A run_events failure row (or non-ok tool_result row, EVO-08). The class is
+ *  the event's CHECK-bound error_class vocabulary; the subject is the tool
+ *  that failed, or the run itself when the failure was not a tool's. */
+export function occurrenceFromRunEvent(row: RunEventFailureRow): FailureOccurrence | null {
+  if (row.kind === "tool_result") {
+    if (!row.outcome || row.outcome === "ok") return null;
+    return {
+      spaceId: row.activity_space_id,
+      surface: "run_event",
+      class: row.error_class ?? (row.outcome === "schema_violation" ? "schema_violation" : "tool_error"),
+      subjectKey: row.tool_name ?? "tool",
+      sourceRef: row.run_id,
+      at: row.at,
+    };
+  }
   return {
     spaceId: row.activity_space_id,
     surface: "run_event",
@@ -309,8 +322,8 @@ const SOURCES: SurfaceSource[] = [
     surface: "run_event",
     timeOf: (r: RunEventFailureRow) => r.at,
     fetch: (admin, cursor) => readRows("run_events", admin.from("run_events")
-      .select("id, run_id, activity_space_id, error_class, tool_name, at")
-      .eq("kind", "failure")
+      .select("id, run_id, activity_space_id, kind, outcome, error_class, tool_name, at")
+      .or("kind.eq.failure,and(kind.eq.tool_result,outcome.neq.ok)")
       .gte("at", cursor.lastAt)
       .order("at", { ascending: true }).order("id", { ascending: true })
       .limit(SURFACE_FETCH_LIMIT)),

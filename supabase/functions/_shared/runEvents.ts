@@ -349,15 +349,17 @@ export interface RunRowForEvents {
 }
 
 /** run_started, once per run however many slices drive it: the check
- *  is the record itself, so a continuation never duplicates it. */
+ *  is the record itself, so a continuation never duplicates it.
+ *  Optional `explicitCaseId` stamps a case_id when a run has no element_id
+ *  (e.g. isolated eval runs in EVO-05). */
 export async function recordRunStarted(
-  admin: SupabaseClient, run: RunRowForEvents, entry: string,
+  admin: SupabaseClient, run: RunRowForEvents, entry: string, explicitCaseId?: string | null,
 ): Promise<void> {
   try {
     const { data } = await admin.from("run_events").select("id").eq("run_id", run.id).eq("kind", "run_started").limit(1);
     if ((data ?? []).length) return;
   } catch { /* a missing table is the writer's failure path, below */ }
-  const caseId = await caseIdOfRun(admin, run.element_id ?? null);
+  const caseId = explicitCaseId?.trim() || await caseIdOfRun(admin, run.element_id ?? null);
   await recordRunEvent(admin, {
     runId: run.id, spaceId: run.activity_space_id ?? null, kind: "run_started",
     payload: { entry, mode: run.mode ?? null, ...(caseId ? { case_id: caseId } : {}) },

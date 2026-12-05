@@ -28,6 +28,7 @@ export const ENGINE_FEATURES: Record<string, EngineFeatureSpec> = {
   chat_compaction: { name: "chat_compaction", stable: false, canary: true, leavesArtifact: true },
   chat_progress_notes: { name: "chat_progress_notes", stable: false, canary: true, leavesArtifact: false },
   mid_conversation_tool_changes: { name: "mid_conversation_tool_changes", stable: false, canary: true, leavesArtifact: true },
+  turn_journal: { name: "turn_journal", stable: false, canary: true, leavesArtifact: false },
 };
 
 export type EngineFeatureName = keyof typeof ENGINE_FEATURES;

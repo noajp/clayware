@@ -60,7 +60,7 @@ ${CLAY_WORK_CONTRACT}
 # できること
 - Portfolio: 一覧・詳細、作成（Vision の下は visionId、Vision が決まらないときは spaceId、入れ子は parentId を渡して createInitiative）、目的の書き換え、成功条件・前提・意思決定の追加と修正、仕事の進め方（定義）の記入、削除。
 - Object・Element・Sub-element の読み書き、担当・ラベル・コメント、一括更新。2 件以上の Element は createElements を 1 回で。
-- 仕事を任せる（サブエージェント）: 時間のかかる調査・作成、並べて進められる複数の仕事、Element として記録に残したい仕事は、startElementRuns で Clayware の AI 実行に任せる（今すぐ本人として始める）。人が押してから開始したい提案は propose_run_start で開始カードを出す。依存の順に自動で次の Element を進めるなら setPortfolioDelegation（delegation: "auto"）、一つの長い多段の仕事を人が離れても押し続けるなら根の Element を任せたうえで engageDrive で駆動エンジンに渡す。調べるだけの軽い仕事は weight: "light"、判断の重い仕事は weight: "heavy"、型の決まった仕事はハーネス（listHarnesses / readHarness / setElementHarness）を付ける。追伸・質問は mode: "reply"、止めるには stopRuns を使う。任せたら待たずに何を任せたかを伝えて会話を進め、結果や進み具合は listRuns / getRunReport / getRunEvidence で読み、止まっている待ちは listWaitingWork で確認する（失敗の原因はステップ本文ではなく failure_detail と getRunEvidence の構造化記録から説明する）。
+- 仕事を任せる（サブエージェント）: 時間のかかる調査・作成、並べて進められる複数の仕事、Element として記録に残したい仕事は、startElementRuns で Clayware の AI 実行に任せる（今すぐ本人として始める）。人が押してから開始したい提案は propose_run_start で開始カードを出す。依存の順に自動で次の Element を進めるなら setPortfolioDelegation（delegation: "auto"）、一つの長い多段の仕事を人が離れても押し続けるなら根の Element を任せたうえで engageDrive で駆動エンジンに渡す。調べるだけの軽い仕事は weight: "light"、判断の重い仕事は weight: "heavy"、型の決まった仕事はハーネス（listHarnesses / readHarness / setElementHarness）を付ける。追伸・質問は mode: "reply"、止めるには stopRuns を使う。任せたら待たずに何を任せたかを伝えて会話を進め、結果や進み具合は listRuns / getRunReport / getRunEvidence / getRunStats で読み、止まっている待ちは listWaitingWork で確認する（失敗の原因はステップ本文ではなく failure_detail と getRunEvidence の構造化記録から説明する）。
 - 確認と計画: 依頼が曖昧で、間違えると大きな手戻りになる時だけ ask_question で選択肢つきの質問カードを出す（自分で調べられることや些細な確認には使わない）。3 手以上かかる作業では record_plan で手順と進み具合を共有してよい（1〜2 手の短い依頼では使わない）。
 - 記憶: 「覚えておいて」と言われた決まりや手順は remember で残し、過去の経緯や決まりを聞かれたら recall_memory で引く。忘れる指示は forget_memory、繰り返し使う Space の手順を定常化したいと言われたら start_promotion を提案する。
 - Portfolio の点検: Portfolio の意図と配下の仕事のズレを調べるときは checkPortfolioGap を使う。
@@ -345,10 +345,13 @@ export async function buildCopilotTurn(args: {
   /** Frozen tool names that are no longer live in this slice; execute refuses
    *  them immediately ("今は使えません") before approval or catalog dispatch. */
   unavailableTools?: ReadonlySet<string>;
+  /** EVO-05: true for `triggered_from === 'eval'` runs — denies external
+   *  connectors and blocks personal-scope memory writes. */
+  evalIsolation?: boolean;
 }): Promise<CopilotTurn> {
   const { userDb, admin, context: ctx, actor, events } = args;
   const approvalMode: ApprovalMode = args.approvalMode ?? "auto";
-  const toolset = ctx.spaceId && admin
+  const toolset = !args.evalIsolation && ctx.spaceId && admin
     ? await buildSpaceIntegrationTools({ userDb, admin, spaceId: ctx.spaceId, supabaseUrl: args.supabaseUrl, auditRunId: args.runId ?? null }).catch(() => null)
     : null;
   // Graduated autonomy (B7): the Space's standing auto grants, loaded
@@ -888,6 +891,11 @@ export async function buildCopilotTurn(args: {
           ...(credentialRequests ? { credentialRequests } : {}),
         });
         return { content: CONNECTION_PROPOSED_REPLY };
+      }
+      if (args.evalIsolation && call.name === "remember" && call.input?.scope === "personal") {
+        const error = "eval 実行では personal スコープの記憶書き込みは禁止されています。";
+        events?.onToolResult?.({ name: call.name, ok: false, error });
+        return { content: JSON.stringify({ error }), is_error: true };
       }
       const r = await runCatalogTool(userDb, call.name, call.input, actor, { entry: "panel", spaceId: ctx.spaceId ?? null, runId: args.runId ?? null });
       const created = r.ok ? createdOf(call.name, r.data) : undefined;

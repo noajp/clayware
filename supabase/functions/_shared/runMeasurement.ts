@@ -24,10 +24,11 @@
 
 import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { errorMessage, type BoardActor, type ToolDef, type ToolResult } from "./boardTools.ts";
+import { parseEvalCase } from "./clayEval.ts";
 import { caseIdOfRun, recordRunEvent, recordRunStarted, runEventTallies, summarizeArgs } from "./runEvents.ts";
 import { elementIdOfCase } from "./runEvidence.ts";
 
-export const MEASUREMENT_TOOL_NAMES = new Set(["beginMeasuredRun", "endMeasuredRun"]);
+export const MEASUREMENT_TOOL_NAMES = new Set(["beginMeasuredRun", "endMeasuredRun", "startEvalSuite"]);
 
 export const MEASUREMENT_TOOLS: ToolDef[] = [
   {
@@ -46,6 +47,25 @@ export const MEASUREMENT_TOOLS: ToolDef[] = [
       type: "object",
       properties: { run_id: { type: "string", description: "beginMeasuredRun が返した run_id" } },
       required: ["run_id"],
+    },
+  },
+  {
+    name: "startEvalSuite",
+    description: "TC Object の clay-eval ケースを専用の eval Space（連携なし・personal 記憶遮断）で起動する（EVO-05）。開発 Space と eval Space の両方のオーナーだけが呼べる。各試行の run は element_id なしで並列実行され、tick が進めて採点する。",
+    input_schema: {
+      type: "object",
+      properties: {
+        eval_space_id: { type: "string", description: "試行用の隔離 Space UUID（連携を置かない専用 Space）" },
+        case_ids: {
+          type: "array",
+          items: { type: "string" },
+          description: "起動するテストケース ID 群（例: [\"TC-001\"]）。省略時は clay-eval ラベル付きの全ケース",
+        },
+        reps: { type: "number", description: "ケースごとの繰り返し回数（既定 1、最大 5）" },
+        max_suite_cost_usd: { type: "number", description: "スイート全体の上限費用（USD、必須、上限 25）" },
+      },
+      required: ["eval_space_id", "max_suite_cost_usd"],
+      additionalProperties: false,
     },
   },
 ];
@@ -208,12 +228,134 @@ export async function recordMeasurementBadToken(
   });
 }
 
+export async function startEvalSuite(
+  userDb: SupabaseClient,
+  admin: SupabaseClient,
+  actor: BoardActor,
+  args: Record<string, unknown>,
+): Promise<ToolResult> {
+  const evalSpaceId = typeof args.eval_space_id === "string" ? args.eval_space_id.trim() : "";
+  const maxSuiteCostUsd = typeof args.max_suite_cost_usd === "number" ? args.max_suite_cost_usd : NaN;
+  if (!evalSpaceId) return { ok: false, error: "eval_space_id が必要です" };
+  if (!Number.isFinite(maxSuiteCostUsd) || maxSuiteCostUsd <= 0 || maxSuiteCostUsd > 25) {
+    return { ok: false, error: "max_suite_cost_usd は 0 超〜25 の数値で指定してください" };
+  }
+  if (!(await isSpaceOwner(userDb, evalSpaceId, actor.userId))) {
+    return { ok: false, error: "startEvalSuite を呼べるのは eval Space のオーナーだけです" };
+  }
+  const reps = Math.min(5, Math.max(1, Math.floor(Number(args.reps ?? 1) || 1)));
+  const wantedIds = Array.isArray(args.case_ids)
+    ? args.case_ids.filter((id): id is string => typeof id === "string" && id.trim() !== "")
+    : [];
+
+  const { data: tcObj } = await userDb.from("objects").select("id, activity_space_id").eq("prefix", "TC").limit(1).maybeSingle();
+  const tcObjectId = (tcObj as { id?: string; activity_space_id?: string | null } | null)?.id;
+  const tcSpaceId = (tcObj as { activity_space_id?: string | null } | null)?.activity_space_id ?? null;
+  if (!tcObjectId || !tcSpaceId || !(await isSpaceOwner(userDb, tcSpaceId, actor.userId))) {
+    return { ok: false, error: "TC Object が見つからないか、その Space のオーナー権限がありません" };
+  }
+
+  let elQ = userDb.from("elements")
+    .select("id, display_id, title, description, labels")
+    .eq("object_id", tcObjectId)
+    .limit(100);
+  if (wantedIds.length > 0) {
+    elQ = elQ.in("display_id", wantedIds.map((id) => (id.startsWith("ELE_") ? id : `ELE_${id}`)));
+  } else {
+    elQ = elQ.contains("labels", ["clay-eval"]);
+  }
+  const { data: caseRows, error: caseErr } = await elQ;
+  if (caseErr) return { ok: false, error: errorMessage(caseErr) };
+  const cases = (caseRows ?? []) as { id: string; display_id: string | null; title: string; description: string | null }[];
+  if (!cases.length) return { ok: false, error: "対象の clay-eval ケースが見つかりません" };
+
+  const suiteId = `ev_${crypto.randomUUID().slice(0, 8)}`;
+  const launched: { case_id: string; rep: number; run_id: string; session_id: string; trial_object_id: string }[] = [];
+  const skipped: { case_id: string; error: string }[] = [];
+
+  for (const c of cases) {
+    const caseId = (c.display_id ?? c.id).replace(/^ELE_/, "");
+    const parsed = parseEvalCase(c.description);
+    if (!parsed.ok) {
+      skipped.push({ case_id: caseId, error: parsed.error });
+      continue;
+    }
+    for (let rep = 1; rep <= reps; rep++) {
+      const { data: trialObj, error: objErr } = await userDb.from("objects").insert({
+        activity_space_id: evalSpaceId,
+        name: `【架空】EV ${caseId} r${rep}`,
+      }).select("id").single();
+      if (objErr || !trialObj) {
+        skipped.push({ case_id: `${caseId}#${rep}`, error: objErr ? errorMessage(objErr) : "trial object insert failed" });
+        continue;
+      }
+      const trialObjectId = (trialObj as { id: string }).id;
+      const { data: sess, error: sessErr } = await userDb.from("ai_sessions").insert({
+        activity_space_id: evalSpaceId,
+        title: `EV ${caseId} r${rep}`,
+        messages: [],
+      }).select("id").single();
+      if (sessErr || !sess) {
+        skipped.push({ case_id: `${caseId}#${rep}`, error: sessErr ? errorMessage(sessErr) : "session insert failed" });
+        continue;
+      }
+      const sessionId = (sess as { id: string }).id;
+      // EVO-05: omit element_id so multiple reps of the same case can run in parallel.
+      const { data: run, error: runErr } = await admin.from("agent_runs").insert({
+        activity_space_id: evalSpaceId,
+        ai_session_id: sessionId,
+        element_id: null,
+        mode: "copilot",
+        status: "queued",
+        triggered_by: actor.userId,
+        triggered_from: "eval",
+      }).select("id").single();
+      if (runErr || !run) {
+        skipped.push({ case_id: `${caseId}#${rep}`, error: runErr ? errorMessage(runErr) : "run insert failed" });
+        continue;
+      }
+      const runId = (run as { id: string }).id;
+      await recordRunStarted(admin, { id: runId, activity_space_id: evalSpaceId, element_id: null, mode: "copilot" }, "eval", caseId);
+      await recordRunEvent(admin, {
+        runId,
+        spaceId: evalSpaceId,
+        kind: "measurement_opened",
+        payload: {
+          case_id: caseId,
+          rep,
+          suite_id: suiteId,
+          eval_case_element_id: c.id,
+          case_title: c.title,
+          trial_object_id: trialObjectId,
+          max_suite_cost_usd: maxSuiteCostUsd,
+          spec: parsed.spec,
+          turn_index: 0,
+        },
+      });
+      launched.push({ case_id: caseId, rep, run_id: runId, session_id: sessionId, trial_object_id: trialObjectId });
+    }
+  }
+
+  return {
+    ok: true,
+    data: {
+      suite_id: suiteId,
+      eval_space_id: evalSpaceId,
+      max_suite_cost_usd: maxSuiteCostUsd,
+      launched,
+      skipped,
+    },
+    meta: { rows: launched.length },
+  };
+}
+
 export async function runMeasurementTool(
   userDb: SupabaseClient, admin: SupabaseClient, name: string, args: Record<string, unknown>, actor: BoardActor,
 ): Promise<ToolResult> {
   try {
     if (name === "beginMeasuredRun") return await beginMeasuredRun(userDb, admin, actor, args);
     if (name === "endMeasuredRun") return await endMeasuredRun(userDb, admin, actor, args);
+    if (name === "startEvalSuite") return await startEvalSuite(userDb, admin, actor, args);
     return { ok: false, error: `Unknown tool: ${name}` };
   } catch (e) {
     return { ok: false, error: errorMessage(e) };
