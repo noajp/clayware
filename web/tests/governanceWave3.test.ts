@@ -129,11 +129,14 @@ describe('G2-undo-restore', () => {
     expect(r2.data.undo).toBeUndefined();
   });
 
-  it('exposes listDeletedElements (read) everywhere and restricts restoreElements to panel + external', () => {
+  it('exposes listDeletedElements (read) & restoreElements (write) to panel + external, not element', () => {
     const listTool = catalog.catalogTool('listDeletedElements');
     const restoreTool = catalog.catalogTool('restoreElements');
     expect(listTool?.effect).toBe('read');
     expect(restoreTool?.effect).toBe('write');
+    expect(catalog.decideCall('panel', listTool, {})).toBe('allow');
+    expect(catalog.decideCall('external', listTool, {})).toBe('allow');
+    expect(catalog.decideCall('element', listTool, {})).toBe('deny');
     expect(catalog.decideCall('panel', restoreTool, { deletionIds: [] })).toBe('allow');
     expect(catalog.decideCall('external', restoreTool, { deletionIds: [] })).toBe('allow');
     expect(catalog.decideCall('element', restoreTool, { deletionIds: [] })).toBe('deny');

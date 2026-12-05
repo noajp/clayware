@@ -194,7 +194,7 @@ export const ENTRY_POLICIES: Record<Entry, EntryPolicy> = {
     effects: ["read"],
     writeAreas: ["execution", "files"],
     approveAreas: ["strategy", "harness"],
-    except: ["setPortfolioDelegation", "restoreElements"],
+    except: ["setPortfolioDelegation", "restoreElements", "listDeletedElements"],
     core: [...READ_CORE, "createElement", "updateElement", "addElementComment", "createSubelement", "toggleSubelementComplete",
       "listElementComments", "search", "recall_memory", "readHarness"],
   },
