@@ -748,6 +748,18 @@ export async function restoreElement(deletionId: string): Promise<string> {
   return data as string;
 }
 
+/** Check which element_deletions ids still exist (live read for the Undo card, G2). */
+export async function fetchExistingDeletionIds(deletionIds: readonly string[]): Promise<Set<string>> {
+  const unique = [...new Set(deletionIds.filter(Boolean))];
+  if (!unique.length) return new Set();
+  const { data, error } = await supabase
+    .from('element_deletions')
+    .select('id')
+    .in('id', unique);
+  if (error) throw error;
+  return new Set(((data ?? []) as { id: string }[]).map((r) => r.id));
+}
+
 // Where an Element can move / multi-home to: the Objects of its Object's
 // Space, or — for a personal Element — those of the active Space. Keyed by
 // the primary Object (not the Element) so every Element in an Object shares

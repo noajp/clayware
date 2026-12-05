@@ -10,6 +10,7 @@ import { MarkdownLite } from '@/Function/shared/MarkdownLite';
 import { traceFromRunSteps } from '@/Function/shared/workTrace';
 import { TraceCompletion, TraceHeadline, TraceStepList } from '@/Function/shared/workTraceView';
 import { ApprovalDecisionCard } from '@/Function/shared/ApprovalDecisionCard';
+import { RunAuditTimeline } from '@/Function/shared/RunAuditTimeline';
 import { CredentialRequestCard } from '@/AIP/connectors/CredentialRequestCard';
 import { CreatedEntityCard } from '@/AIP/ai/CreatedEntityCard';
 import { ChatPlan } from '@/AIP/ai/ChatPlan';
@@ -250,6 +251,9 @@ export function AgentRunPanel({ agent, onRunAgain }: { agent: Agent; onRunAgain:
               <CreatedEntityCard entity={entity} />
             </div>
           ))}
+          <div className="mt-2 px-1">
+            <RunAuditTimeline runId={run.id} />
+          </div>
         </div>
       )}
 

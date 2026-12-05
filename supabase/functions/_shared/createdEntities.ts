@@ -101,6 +101,49 @@ export function createdOf(toolName: string, data: unknown): CreatedEntity[] | un
   }
 }
 
+export interface DeletedBatch {
+  /** element_deletions.id rows in parent-first restore order (G2). */
+  deletionIds: string[];
+  count: number;
+  /** True when the deletion came from deleteObject (restored Elements become personal). */
+  asPersonal?: boolean;
+  /** Up to a few deleted Element titles as a snapshot for display. */
+  titles?: string[];
+}
+
+const DELETE_UNDO_TOOLS = new Set([
+  "deleteElement",
+  "deleteSubelement",
+  "deleteObject",
+  "bulkDeleteElements",
+]);
+
+/**
+ * Pure. Extracts the undoable Element deletion batch carried by a delete-family
+ * tool's result (`data.undo`). Returns undefined when the call is not a delete
+ * tool or carried no element_deletions ids (e.g. an empty Object delete or a
+ * deletion with no snapshot rows).
+ */
+export function deletedOf(toolName: string, data: unknown): DeletedBatch | undefined {
+  if (!DELETE_UNDO_TOOLS.has(toolName)) return undefined;
+  const row = rowOf(data);
+  const undo = row ? rowOf(row.undo) : null;
+  if (!undo || !Array.isArray(undo.deletionIds)) return undefined;
+  const deletionIds = undo.deletionIds.filter((id): id is string => typeof id === "string" && id.trim() !== "");
+  if (deletionIds.length === 0) return undefined;
+  const count = typeof undo.count === "number" && undo.count > 0 ? undo.count : deletionIds.length;
+  const asPersonal = undo.asPersonal === true || toolName === "deleteObject";
+  const titles = Array.isArray(undo.titles)
+    ? undo.titles.filter((t): t is string => typeof t === "string" && t.trim() !== "").slice(0, 5)
+    : undefined;
+  return {
+    deletionIds,
+    count,
+    ...(asPersonal ? { asPersonal: true } : {}),
+    ...(titles && titles.length ? { titles } : {}),
+  };
+}
+
 /**
  * Pure. A pull request the coding publish opened, as a card record:
  * the code_changes row the PR was linked into (coding capability

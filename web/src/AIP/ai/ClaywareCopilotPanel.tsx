@@ -164,10 +164,15 @@ export function ClaywareCopilotPanel({ open, onOpenChange, subject = null, varia
     messages,
     streaming,
     stopping,
+    queuedMessage,
+    pendingApproval,
+    activeRunId,
     error,
     stop,
     send,
     cancel,
+    clearQueued,
+    stopAndSend,
     newConversation,
     retry,
     truncate,
@@ -307,11 +312,12 @@ export function ClaywareCopilotPanel({ open, onOpenChange, subject = null, varia
 
   const submit = () => {
     const text = input.trim();
-    if ((!text && files.length === 0) || streaming || noClay) return;
+    if ((!text && files.length === 0) || stopping || noClay) return;
+    if (streaming && !text) return;
     setInput('');
-    const attachments = files;
+    const attachments = streaming ? [] : files;
     if (inputRef.current) { inputRef.current.style.height = ''; inputRef.current.style.overflowY = ''; }
-    setFiles([]);
+    if (!streaming) setFiles([]);
     setFileError(null);
     send(text, { context: contextNow(), attachments });
   };
@@ -366,6 +372,39 @@ export function ClaywareCopilotPanel({ open, onOpenChange, subject = null, varia
           <CopilotFolderPicker />
         </div>
       )}
+      {/* G13: Queued next message chip above the composer while a turn runs. */}
+      {queuedMessage && (
+        <div className="mb-1.5 flex items-center justify-between gap-2 rounded-xl border border-border bg-card px-3 py-1.5 text-[12px]">
+          <div className="flex min-w-0 items-center gap-2">
+            <span className="shrink-0 rounded bg-[var(--surface-muted)] px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
+              {t('Queued')}
+            </span>
+            <span className="truncate text-foreground">{queuedMessage.text}</span>
+          </div>
+          <div className="flex shrink-0 items-center gap-1">
+            {streaming && !stopping && (
+              <Button
+                size="xs"
+                type="button"
+                variant="secondary"
+                onClick={() => { void stopAndSend(queuedMessage.text, { context: contextNow() }); }}
+                title={t('Stop the current turn and send this now (starts a fresh run)')}
+              >
+                {t('Stop and send')}
+              </Button>
+            )}
+            <button
+              type="button"
+              onClick={clearQueued}
+              aria-label={t('Clear queued message')}
+              title={t('Clear queued message')}
+              className="flex size-5 items-center justify-center rounded text-muted-foreground transition-colors hover:bg-[var(--surface-strong)] hover:text-foreground"
+            >
+              <X size={12} />
+            </button>
+          </div>
+        </div>
+      )}
       <div className={`flex flex-col border transition-colors focus-within:border-[var(--accent-default)]/55 ${page ? 'rounded-[17px]' : 'rounded-[16px]'} ${
         dragging
           ? 'border-[var(--accent-default)] bg-[var(--accent-subtle)]'
@@ -397,8 +436,14 @@ export function ClaywareCopilotPanel({ open, onOpenChange, subject = null, varia
           }
         }}
         rows={1}
-        disabled={noClay || streaming}
-        placeholder={streaming ? '…' : t('Ask Clay anything')}
+        disabled={noClay || stopping}
+        placeholder={
+          pendingApproval
+            ? t('Approve on the card, or type here to decline and say what to change')
+            : streaming
+              ? t('Type to queue your next message…')
+              : t('Ask Clay anything')
+        }
         aria-label={t('Message AI')}
         className={`max-h-48 w-full resize-none overflow-hidden bg-transparent px-4 pt-3.5 pb-1.5 text-[14px] leading-[1.55] text-foreground placeholder:text-muted-foreground/60 disabled:opacity-60 ${
           page ? 'min-h-[52px]' : 'min-h-[44px]'
@@ -424,20 +469,32 @@ export function ClaywareCopilotPanel({ open, onOpenChange, subject = null, varia
             </span>
           )}
           {streaming || stopping ? (
-            <Button
-              size="xs"
-              type="button"
-              onClick={cancel}
-              disabled={stopping}
-              title={stopping ? t('Stopping…') : t('Stop')}
-              aria-label={stopping ? t('Stopping…') : t('Stop')}
-              variant="secondary"
-              shape="tab"
-              className="px-2.5"
-            >
-              <Square size={12} />
-              <span>{stopping ? t('Stopping…') : t('Stop')}</span>
-            </Button>
+            <>
+              {streaming && !stopping && input.trim().length > 0 && (
+                <button
+                  type="submit"
+                  title={t('Queue message')}
+                  aria-label={t('Queue message')}
+                  className={`flex ${page ? 'size-8' : 'size-7'} items-center justify-center rounded-full bg-[var(--accent-default)] text-primary-foreground transition-colors hover:bg-[var(--accent-hover)]`}
+                >
+                  <ArrowUp size={page ? 16 : 15} />
+                </button>
+              )}
+              <Button
+                size="xs"
+                type="button"
+                onClick={cancel}
+                disabled={stopping}
+                title={stopping ? t('Stopping…') : t('Stop')}
+                aria-label={stopping ? t('Stopping…') : t('Stop')}
+                variant="secondary"
+                shape="tab"
+                className="px-2.5"
+              >
+                <Square size={12} />
+                <span>{stopping ? t('Stopping…') : t('Stop')}</span>
+              </Button>
+            </>
           ) : (
             <button
               type="submit"
@@ -573,6 +630,7 @@ export function ClaywareCopilotPanel({ open, onOpenChange, subject = null, varia
                     onEdit={!streaming && i === lastUser ? editLast : undefined}
                     canRememberApproval={canRememberApproval}
                     spaceId={getActiveSpaceId()}
+                    runId={i === messages.length - 1 ? activeRunId : null}
                     onContinueConnection={!streaming && m.role === 'assistant' ? (c) => send(t('Please continue "{work}" (connected {names}).', { work: c.waitingFor, names: c.names.join(', ') }), { context: contextNow() }) : undefined}
                     onContinueCredential={!streaming && m.role === 'assistant' ? (c) => send(t('Please continue "{work}" (entered credentials for {label}).', { work: c.waitingFor || t('the pending work'), label: c.label }), { context: contextNow() }) : undefined}
                     onQuestionAnswered={sessionId ? () => { void attach(sessionId); } : undefined}

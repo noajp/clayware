@@ -405,17 +405,25 @@ export function renderRunSummary(r: {
 
 // ── The loop's event sink ─────────────────────────────────────────────
 
+/** How a write-kind tool call cleared the permission gate (G8).
+ *  Reads never carry a gate field in run_events.payload. */
+export type ToolCallGate = "asked" | "policy" | "track-record" | "plan" | "delegation" | "none";
+
 /**
  * The dispatch seam's sink (agentLoop.ts's LoopEventSink): every call
  * the loop hands to a driver's executor is filed as tool_call before
  * it runs and tool_result when it lands, with its duration. The
  * schema the summary is judged against is the caller's to resolve —
  * the catalog's for catalog tools, none for the rest.
+ *
+ * Optional `gateOf` classifies how a write-kind call cleared the gate;
+ * returning null/undefined (e.g. for reads) omits `payload.gate`.
  */
 export function makeRunEventSink(
   admin: SupabaseClient,
   run: RunRowForEvents,
   schemaOf?: (toolName: string) => unknown,
+  gateOf?: (call: ToolCall) => ToolCallGate | null | undefined,
 ): LoopEventSink {
   const started = new Map<string, number>();
   return {
@@ -423,10 +431,11 @@ export function makeRunEventSink(
       started.set(call.id, Date.now());
       const settings = await loadRunLogSettings(admin, run.activity_space_id ?? null);
       const argsSummary = await summarizeArgs(call.input ?? {}, schemaOf?.(call.name), settings.verbosity).catch(() => null);
+      const gate = gateOf?.(call) ?? null;
       await recordRunEvent(admin, {
         runId: run.id, spaceId: run.activity_space_id ?? null, kind: "tool_call",
         toolName: call.name, argsSummary,
-        payload: { call_id: call.id },
+        payload: gate ? { call_id: call.id, gate } : { call_id: call.id },
       });
     },
     async toolResult(call: ToolCall, outcome: { isError: boolean; content?: string }): Promise<void> {

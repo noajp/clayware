@@ -1508,6 +1508,21 @@ const APP_MESSAGES: Record<string, Row> = {
   'Please save these plan steps as Elements: {steps}': ['次の計画の手順を Element として作成してください: {steps}', '다음 계획 단계를 Element로 만들어 주세요: {steps}', 'Veuillez enregistrer ces étapes du plan en tant qu’Elements : {steps}', 'Por favor guarda estos pasos del plan como Elements: {steps}'],
   'Clay replied': ['Clay が答えました', 'Clay가 답변했습니다', 'Clay a répondu', 'Clay respondió'],
   'Expired without an answer — ask again in chat': ['回答がないまま期限が過ぎました — チャットで聞き直してください', '답변 없이 기한이 지났습니다 — 채팅에서 다시 물어보세요', 'Expiré sans réponse — demandez à nouveau dans le chat', 'Expiró sin respuesta — pregunta de nuevo en el chat'],
+  'Execution audit log': ['実行の監査ログ', '실행 감사 로그', 'Journal d’audit d’exécution', 'Registro de auditoría de ejecución'],
+  'No audit records for this run.': ['この実行の監査記録はありません。', '이 실행에 대한 감사 기록이 없습니다.', 'Aucun enregistrement d’audit pour cette exécution.', 'No hay registros de auditoría para esta ejecución.'],
+  'Restored as personal Elements': ['個人 Element として復元しました', '개인 Element로 복원했습니다', 'Restaurés comme Elements personnels', 'Restaurados como Elements personales'],
+  'Restored': ['復元しました', '복원됨', 'Restauré', 'Restaurado'],
+  'Deleted ({n})': ['{n} 件を削除しました', '{n}건 삭제됨', 'Supprimé ({n})', 'Eliminados ({n})'],
+  'Restoring brings these back as personal Elements.': ['元に戻すと個人 Element として復元されます。', '복원하면 개인 Element로 돌아옵니다.', 'La restauration les récupère en tant qu’Elements personnels.', 'Al restaurarlos vuelven como Elements personales.'],
+  'Restoring…': ['復元中…', '복원 중…', 'Restauration…', 'Restaurando…'],
+  'Undo': ['元に戻す', '실행 취소', 'Annuler', 'Deshacer'],
+  'Approve on the card, or type here to decline and say what to change': ['承認はカードから。変更したい点があればここに入力して却下できます', '승인은 카드에서 진행하세요. 변경할 점이 있으면 여기에 입력해 거절할 수 있습니다', 'Approuvez sur la carte, ou saisissez ici pour refuser et préciser quoi changer', 'Aprueba en la tarjeta o escribe aquí para rechazar e indicar qué cambiar'],
+  'Type to queue your next message…': ['次のメッセージを入力して待機列に追加…', '다음 메시지를 입력해 대기열에 추가…', 'Saisissez pour mettre votre prochain message en file d’attente…', 'Escribe para poner tu próximo mensaje en cola…'],
+  'Queued': ['待機中', '대기 중', 'En file d’attente', 'En cola'],
+  'Stop and send': ['止めて送る', '중지하고 보내기', 'Arrêter et envoyer', 'Detener y enviar'],
+  'Stop the current turn and send this now (starts a fresh run)': ['現在の応答を止めて、新しい実行でこのメッセージを送信します', '현재 응답을 중지하고 새 실행으로 이 메시지를 보냅니다', 'Arrêter le tour en cours et envoyer maintenant (démarre une nouvelle exécution)', 'Detener el turno actual y enviar ahora (inicia una nueva ejecución)'],
+  'Queue message': ['待機列に追加', '대기열에 추가', 'Mettre en file d’attente', 'Poner en cola'],
+  'Clear queued message': ['待機中のメッセージを消す', '대기 중인 메시지 지우기', 'Effacer le message en file d’attente', 'Borrar mensaje en cola'],
 };
 
 const column = (index: 0 | 1 | 2 | 3) => Object.fromEntries(Object.entries(APP_MESSAGES).map(([key, row]) => [key, row[index]]));

@@ -27,12 +27,12 @@ import {
 } from "./approvalPolicy.ts";
 import { grantFactFor, loadAutonomyGrantFacts, revokeAutonomyForIncident } from "./autonomy.ts";
 import {
-  buildSpaceIntegrationTools, executeIntegrationTool, integrationApprovalFacts, integrationIndexLines,
-  integrationPromptSection, manifestDenyRefusal, type SpaceIntegrationTools,
+  buildSpaceIntegrationTools, executeIntegrationTool, integrationApprovalFacts, integrationCallIsRead,
+  integrationIndexLines, integrationPromptSection, manifestDenyRefusal, type SpaceIntegrationTools,
 } from "./integrationTools.ts";
 import { CONNECTION_PROPOSED_REPLY, PROPOSE_CONNECTION_TOOL, resolveConnectionProposal } from "./connectProposal.ts";
 import { failedTestPatch } from "./connectorNeeds.ts";
-import { createdOf, type CreatedEntity } from "./createdEntities.ts";
+import { createdOf, deletedOf, type CreatedEntity, type DeletedBatch } from "./createdEntities.ts";
 import { createCredentialRequestsForNames, notifyCredentialRequestOwners } from "./credentialRequests.ts";
 import { CHAT_RECORD_PLAN_TOOL, normalizePlanSteps, type PlanStep } from "./planSteps.ts";
 import { CHAT_ASK_QUESTION_TOOL, ensureQuestionTicket, validateChatTicket } from "./questionTickets.ts";
@@ -183,6 +183,8 @@ export interface CopilotTurnEvents {
      *  Integration tools create things in other systems, not Clayware
      *  entities — they never carry this. */
     created?: CreatedEntity[];
+    /** Undoable Element deletions from a delete-family call (G2). */
+    deleted?: DeletedBatch;
     /** A connection proposal the call made (propose_connection): the driver
      *  records it as a connection_request step and keeps it with the turn's
      *  message, so the panel renders the Connect card. */
@@ -221,6 +223,10 @@ export interface CopilotTurn {
   /** The approval mode this turn's Space runs under ("auto" without one). */
   approvalMode: ApprovalMode;
   kindOf(name: string): ToolKind;
+  /** True when this specific call performs a write/delete (per-call effectOfCall / integrationCallIsRead, G7/G8). */
+  isWriteCall(call: ToolCall): boolean;
+  /** Per-call step type ("write" vs "action") so read-only integration calls are never mislabelled as writes (G8). */
+  stepKindOf(call: ToolCall): "action" | "write";
   needsApproval(call: ToolCall): boolean;
   /** The loop's argument gate over every tool this turn offers
    *  (LoopDeps.argumentsProblem). */
@@ -463,6 +469,26 @@ export async function buildCopilotTurn(args: {
         if (meta && meta.effect === "delete") return "write";
       }
       return "board";
+    },
+    isWriteCall: (call) => {
+      if (call.name === "saveGeneratedFile" || call.name === "remember" || call.name === "propose_connection" || call.name === START_RUNS_TOOL.name || call.name === STOP_RUNS_TOOL.name || call.name === "runAutomationNow") {
+        return true;
+      }
+      const it = toolset?.tools.get(call.name);
+      if (it) return !integrationCallIsRead(it, call);
+      const meta = catalogTool(call.name);
+      if (meta) return effectOfCall(meta, call.input) !== "read";
+      return false;
+    },
+    stepKindOf: (call) => {
+      const it = toolset?.tools.get(call.name);
+      if (it) return integrationCallIsRead(it, call) ? "action" : "write";
+      const meta = catalogTool(call.name);
+      if (meta) return effectOfCall(meta, call.input) === "read" ? "action" : "write";
+      if (call.name === "saveGeneratedFile" || call.name === "remember" || call.name === "propose_connection" || call.name === START_RUNS_TOOL.name || call.name === STOP_RUNS_TOOL.name) {
+        return "write";
+      }
+      return "action";
     },
     needsApproval: (call) => {
       if (unavailable?.has(call.name)) return false;
@@ -865,9 +891,11 @@ export async function buildCopilotTurn(args: {
       }
       const r = await runCatalogTool(userDb, call.name, call.input, actor, { entry: "panel", spaceId: ctx.spaceId ?? null, runId: args.runId ?? null });
       const created = r.ok ? createdOf(call.name, r.data) : undefined;
+      const deleted = r.ok ? deletedOf(call.name, r.data) : undefined;
       events?.onToolResult?.({
         name: call.name, ok: r.ok, rows: r.ok ? r.meta?.rows : undefined, error: r.ok ? undefined : r.error,
         ...(created ? { created } : {}),
+        ...(deleted ? { deleted } : {}),
       });
       return r.ok
         ? { content: fitToolResult(r.data, resultCapFor("panel")), ...(r.images?.length ? { images: r.images } : {}) }

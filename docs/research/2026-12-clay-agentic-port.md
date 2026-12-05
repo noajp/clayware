@@ -107,10 +107,10 @@ Claude（Messages API・Managed Agents・Claude Code・Agent SDK）の Agentic �
 | 19 | [`UND-09`](2026-12-clay-agentic-port/underused.md#und-09) | underused | P1 | S | needs_change | ワークフロー（依存のあるタスクを順に自動で進める） | 完了 |
 | 20 | [`UND-13`](2026-12-clay-agentic-port/underused.md#und-13) | underused | P2 | S | needs_change | メモリ（記憶の読み書き） | 完了 |
 | 21 | [`UND-14`](2026-12-clay-agentic-port/underused.md#und-14) | underused | P2 | S | needs_change | AskUserQuestion（選択肢つきの質問） | 完了 |
-| 22 | [`G2-undo-restore`](2026-12-clay-agentic-port/governance.md#g2-undo-restore) | governance | P1 | M | needs_change | Claude Code の checkpoint / rewind（変更を戻せるから編集は軽く通す、acceptEdits の前提） | 未着手 |
-| 23 | [`G7-unbacked-claim-check`](2026-12-clay-agentic-port/governance.md#g7-unbacked-claim-check) | governance | P1 | S | needs_change | Stop hook（終わる前に条件を確かめ、満たさなければ続けさせる） | 未着手 |
-| 24 | [`G8-permission-audit`](2026-12-clay-agentic-port/governance.md#g8-permission-audit) | governance | P2 | M | needs_change | evaluated_permission / evaluation（各呼び出しがどう判定されたかを記録に残す）と session viewe… | 未着手 |
-| 25 | [`G13-midturn-message`](2026-12-clay-agentic-port/governance.md#g13-midturn-message) | governance | P2 | S | needs_change | 実行中に届いたメッセージの待ち行列（Managed Agents は順に処理、interrupt だけ先頭へ）と、途中の人の入力の渡し方 | 未着手 |
+| 22 | [`G2-undo-restore`](2026-12-clay-agentic-port/governance.md#g2-undo-restore) | governance | P1 | M | needs_change | Claude Code の checkpoint / rewind（変更を戻せるから編集は軽く通す、acceptEdits の前提） | 完了 |
+| 23 | [`G7-unbacked-claim-check`](2026-12-clay-agentic-port/governance.md#g7-unbacked-claim-check) | governance | P1 | S | needs_change | Stop hook（終わる前に条件を確かめ、満たさなければ続けさせる） | 完了 |
+| 24 | [`G8-permission-audit`](2026-12-clay-agentic-port/governance.md#g8-permission-audit) | governance | P2 | M | needs_change | evaluated_permission / evaluation（各呼び出しがどう判定されたかを記録に残す）と session viewe… | 完了 |
+| 25 | [`G13-midturn-message`](2026-12-clay-agentic-port/governance.md#g13-midturn-message) | governance | P2 | S | needs_change | 実行中に届いたメッセージの待ち行列（Managed Agents は順に処理、interrupt だけ先頭へ）と、途中の人の入力の渡し方 | 完了 |
 | 26 | [`EVO-05`](2026-12-clay-agentic-port/evals-observability.md#evo-05) | evals-observability | P1 | L | needs_change | Clay 自身の eval セット（固定の依頼の一覧 + 採点。資料 shared/evals/build-eval.md・eval-aud… | 未着手 |
 | 27 | [`EVO-06`](2026-12-clay-agentic-port/evals-observability.md#evo-06) | evals-observability | P1 | M | needs_change | モデル応答の記録と再生（決定的なループ試験。PRODUCT.md 6.4『同じ記録を再生すると、ハーネスの試験になる』） | 未着手 |
 | 28 | [`EVO-07`](2026-12-clay-agentic-port/evals-observability.md#evo-07) | evals-observability | P1 | M | needs_change | 道具呼び出しの冪等性（途中で落ちたターンをやり直しても書き込みを二重にしない） | 未着手 |

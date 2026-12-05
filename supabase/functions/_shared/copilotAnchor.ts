@@ -16,6 +16,7 @@ import { canonicalCalls, type Msg, type PendingApproval } from "./agentLoop.ts";
 import { approvalSummary, type ApprovalDisplay } from "./integrationTools.ts";
 import { sha256Hex } from "./googleOAuth.ts";
 import { copilotApprovalExpiresAt, type PanelMessage } from "./copilotSession.ts";
+import { recordRunEvent } from "./runEvents.ts";
 
 /** How the Copilot signs its steps, comments and notifications. */
 export const COPILOT_AGENT_NAME = "Clayware Copilot";
@@ -32,7 +33,7 @@ export interface PersistedApproval { actionId: string; inputHash: string; summar
  */
 export async function persistCopilotApproval(args: {
   admin: SupabaseClient;
-  run: { id: string; triggered_by: string | null };
+  run: { id: string; triggered_by: string | null; activity_space_id?: string | null };
   pending: PendingApproval;
   messages: Msg[];
   turns: number;
@@ -83,6 +84,15 @@ export async function persistCopilotApproval(args: {
     integration_id: args.integrationId, expires_at: copilotApprovalExpiresAt(now),
   }).select("id").single();
   if (aErr || !action) throw new Error(`承認依頼を保存できませんでした: ${aErr?.message ?? "unknown"}`);
+  await recordRunEvent(admin, {
+    runId: run.id,
+    spaceId: run.activity_space_id ?? null,
+    kind: "approval_stop",
+    payload: {
+      calls: pending.calls.map((c) => c.name),
+      input_hash: inputHash,
+    },
+  });
   if (run.triggered_by) {
     await admin.from("notifications").insert({
       recipient_id: run.triggered_by, actor_name: COPILOT_AGENT_NAME, kind: "approval_requested",

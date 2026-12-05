@@ -18,6 +18,9 @@ import { ChatChoices } from './ChatChoices';
 import { ChatElementList } from './ChatElementList';
 import { CHART_CARD_CLASS } from './chartColors';
 import { CreatedEntities } from './CreatedEntityCard';
+import { DeletedUndoCard } from './DeletedUndoCard';
+import { flattenDeleted } from './copilotSteps';
+import { RunAuditTimeline } from '@/Function/shared/RunAuditTimeline';
 import { ChatPlan } from './ChatPlan';
 import { ChatRunCards, type ChatRunCardItem } from './ChatRunCard';
 import { QuestionTicketCard } from './QuestionTicketCard';
@@ -34,7 +37,7 @@ const ChatChart = dynamic(() => import('./ChatChart'), { ssr: false, loading: ()
  *  Claude's chat: copy, and on the latest exchange retry (an answer) or edit
  *  (a question); the time shows beside them. */
 export function CopilotMessageView({
-  message, streaming, onRetry, onEdit, onDecideApproval, canRememberApproval, spaceId,
+  message, streaming, onRetry, onEdit, onDecideApproval, canRememberApproval, spaceId, runId,
   onContinueConnection, onContinueCredential, onChartColors, onQuestionAnswered, onSavePlanAsElements, onPickChoice,
 }: {
   message: CopilotMessage;
@@ -53,6 +56,8 @@ export function CopilotMessageView({
   canRememberApproval?: boolean;
   /** The conversation's Space — what a connection proposal's card reads and opens against. */
   spaceId?: string | null;
+  /** The session's run id, for opening the collapsible execution audit log (G8). */
+  runId?: string | null;
   /** Continue the work a connection proposal was waiting on (person-pressed). */
   onContinueConnection?: (proposal: CopilotConnectionProposal) => void;
   /** Continue the work a credential capture was waiting on (person-pressed). */
@@ -94,6 +99,9 @@ export function CopilotMessageView({
         <span>{t('Clay')}</span>
       </div>
       <ToolSteps events={events} live={streaming} answered={!!message.content} />
+      {settled && runId && events.length > 0 && (
+        <RunAuditTimeline runId={runId} ownOnly />
+      )}
       {message.content && (
         <Answer content={message.content} chartColors={message.chartColors} settled={settled}
           writing={streaming && !message.done} onChartColors={settled ? onChartColors : undefined}
@@ -148,6 +156,9 @@ export function CopilotMessageView({
           card blocks, under the answer. Renders from the live events
           while streaming too, so the block grows as creations land. */}
       <CreatedEntities events={events} />
+      {flattenDeleted(events).map((batch) => (
+        <DeletedUndoCard key={batch.deletionIds.join(',')} batch={batch} />
+      ))}
       {settled && message.stopped ? (
         // A stopped turn's place in the record: one quiet caption where
         // the action row would stand — the state, and the turn's time —

@@ -43,6 +43,7 @@ export interface CatalogTool extends ToolDef {
 const DELETES = new Set(["deleteElement", "deleteSubelement", "deleteObject", "bulkDeleteElements", "removeIntent", "deleteInitiative", "removeDependency", "deleteSustainment", "forget_memory"]);
 const READS = new Set([
   "listObjects", "getObject", "listElements", "getElement", "findByText", "getProgress", "getRecentActivity", "listWorkers", "listDependencies",
+  "listDeletedElements",
   "listInitiatives", "getInitiative", "getInitiativeExecution", "listFiles", "searchFiles", "readFile", "listHarnesses", "readHarness",
   "recall_memory",
   ...CONTEXT_TOOLS.map((t) => t.name),
@@ -193,7 +194,7 @@ export const ENTRY_POLICIES: Record<Entry, EntryPolicy> = {
     effects: ["read"],
     writeAreas: ["execution", "files"],
     approveAreas: ["strategy", "harness"],
-    except: ["setPortfolioDelegation"],
+    except: ["setPortfolioDelegation", "restoreElements", "listDeletedElements"],
     core: [...READ_CORE, "createElement", "updateElement", "addElementComment", "createSubelement", "toggleSubelementComplete",
       "listElementComments", "search", "recall_memory", "readHarness"],
   },
