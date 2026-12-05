@@ -1227,6 +1227,8 @@ export type AgentRunStepType =
   // A coding run's publish landing (coding capability PR3): the step
   // carries the opened PR's created record in its detail.
   | 'pull_request'
+  // Web sources cited/retrieved during a run (run-web-policy).
+  | 'sources'
 
 export interface AgentRun {
   id: string

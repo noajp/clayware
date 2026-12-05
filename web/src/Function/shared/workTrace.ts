@@ -80,7 +80,7 @@ export function splitStepTitle(title: string): { label: string; chip: string | n
   return { label: title.slice(0, i), chip: title.slice(i + 2) };
 }
 
-const NOTE_STEP_TYPES = new Set(['thought', 'comment', 'message', 'reply', 'status', 'result', 'plan', 'plan_request', 'approval', 'start_request', 'answer_request']);
+const NOTE_STEP_TYPES = new Set(['thought', 'comment', 'message', 'reply', 'status', 'result', 'plan', 'plan_request', 'approval', 'start_request', 'answer_request', 'sources']);
 
 /** One engine step as one trace row. An error step is its own tone; the
  *  agent's talk and plans are notes; the rest is work. */

@@ -13,10 +13,19 @@ import {
   appliedEditsCount,
   baselineSnapshotOf,
   buildRunRequest,
+  freezeResolvedSkillVersions,
   shouldRetryRunWithBaseline,
   type RunRequestSnapshot,
 } from "../../_shared/runRequest.ts";
+import { draftDue, partialStringField } from "../draft.ts";
 import { responseUsageMeta } from "./usage.ts";
+
+export interface RunStreamDraftHook {
+  /** Called periodically with partial text while `save_artifact` or `finish` input streams. */
+  onUpdate: (toolName: string, partialText: string) => Promise<void> | void;
+  /** Called once when the stream ends, aborts, or errors, so any temporary draft step can be cleaned up. */
+  onClose: () => Promise<void> | void;
+}
 
 export interface CallRunModelArgs {
   client: Anthropic;
@@ -30,6 +39,9 @@ export interface CallRunModelArgs {
   containerId?: string;
   lastMessageId?: string | null;
   includeDiagnostics?: boolean;
+  /** Optional streaming draft hook (run-stream-draft): when set on first-party calls,
+   *  streams tool input_json_delta for save_artifact/finish and emits throttled updates. */
+  streamDraft?: RunStreamDraftHook;
   /** Called if turn-0 400 fell back to the baseline snapshot so the driver
    *  persists the accepted snapshot and logs a status step. */
   onBaselineFallback?: (next: RunRequestSnapshot, reason: string) => Promise<void> | void;
@@ -67,6 +79,41 @@ export async function callRunModel(args: CallRunModelArgs): Promise<{
       // deno-lint-ignore no-explicit-any
       return await args.client.messages.create(body as any, { signal: args.signal });
     }
+    if (args.streamDraft) {
+      // deno-lint-ignore no-explicit-any
+      const stream = args.client.beta.messages.stream(body as any, { signal: args.signal });
+      const activeToolByIndex = new Map<number, { name: string; field: string; json: string }>();
+      let flushedAt = 0;
+      let flushedLength = 0;
+      try {
+        for await (const ev of stream) {
+          // deno-lint-ignore no-explicit-any
+          const e = ev as any;
+          if (e.type === "content_block_start" && e.content_block?.type === "tool_use") {
+            const toolName = String(e.content_block.name ?? "");
+            const field = toolName === "save_artifact" ? "content" : toolName === "finish" ? "message" : null;
+            if (field) activeToolByIndex.set(e.index, { name: toolName, field, json: "" });
+          } else if (e.type === "content_block_delta" && e.delta?.type === "input_json_delta") {
+            const entry = activeToolByIndex.get(e.index);
+            if (entry && typeof e.delta.partial_json === "string") {
+              entry.json += e.delta.partial_json;
+              const extracted = partialStringField(entry.json, entry.field);
+              if (extracted) {
+                const now = Date.now();
+                if (draftDue(flushedAt, flushedLength, now, extracted.length)) {
+                  await args.streamDraft.onUpdate(entry.name, extracted);
+                  flushedAt = now;
+                  flushedLength = extracted.length;
+                }
+              }
+            }
+          }
+        }
+        return await stream.finalMessage();
+      } finally {
+        await args.streamDraft.onClose();
+      }
+    }
     // deno-lint-ignore no-explicit-any
     return await args.client.beta.messages.create(body as any, { signal: args.signal });
   };
@@ -89,6 +136,9 @@ export async function callRunModel(args: CallRunModelArgs): Promise<{
       throw e;
     }
   }
+
+  // run-skills: pin resolved skill versions from response container so subsequent turns keep exact versions.
+  activeSnapshot = freezeResolvedSkillVersions(activeSnapshot, res?.container);
 
   const edits = appliedEditsCount(res);
   if (edits > 0) await args.onAppliedEdits?.(edits);

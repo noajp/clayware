@@ -121,18 +121,18 @@ Claude（Messages API・Managed Agents・Claude Code・Agent SDK）の Agentic �
 
 | 順 | 項目 | 群 | 優先 | 規模 | 判定 | Claude の機能 | 状態 |
 |---|---|---|---|---|---|---|---|
-| 1 | [`run-code-execution`](2026-12-clay-agentic-port/run-call.md#run-code-execution) | run-call | P1 | M | needs_change | Element 実行での code execution（Python と Bash の sandbox）。container を継続のスライ… | 未着手 |
-| 2 | [`run-sandbox-files`](2026-12-clay-agentic-port/run-call.md#run-sandbox-files) | run-call | P1 | M | needs_change | Files API へのアップロードと container_upload ブロック。保存済みの Excel・CSV・PDF・画像をコードで開… | 未着手 |
-| 3 | [`run-file-blocks`](2026-12-clay-agentic-port/run-call.md#run-file-blocks) | run-call | P1 | M | needs_change | Files API の file_id で参照する画像・PDF の入力ブロック（PDF はページを見たまま読める）。履歴を書き換えずに済む。 | 未着手 |
-| 4 | [`run-web-policy`](2026-12-clay-agentic-port/run-call.md#run-web-policy) | run-call | P1 | M | needs_change | web_search / web_fetch の宛先制限（allowed_domains / blocked_domains）と取得量の上限… | 未着手 |
-| 5 | [`run-sources`](2026-12-clay-agentic-port/run-call.md#run-sources) | run-call | P1 | M | needs_change | Web 検索・取得の出典（citations に相当するもの）を、完了報告の主張と表示に結び付ける。 | 未着手 |
-| 6 | [`run-effort-by-weight`](2026-12-clay-agentic-port/run-call.md#run-effort-by-weight) | run-call | P1 | S | needs_change | effort（output_config.effort）を仕事の重さに合わせる。 | 未着手 |
-| 7 | [`run-skills`](2026-12-clay-agentic-port/run-call.md#run-skills) | run-call | P1 | S | needs_change | Messages API の Agent Skills（Anthropic 提供の pptx / xlsx / docx / pdf）。 | 未着手 |
-| 8 | [`run-stream-draft`](2026-12-clay-agentic-port/run-call.md#run-stream-draft) | run-call | P2 | M | needs_change | ストリーミング（途中経過の表示）と、道具の入力の逐次ストリーム（eager_input_streaming）。 | 未着手 |
-| 9 | [`run-advisor`](2026-12-clay-agentic-port/run-call.md#run-advisor) | run-call | P2 | M | needs_change | advisor tool（速いモデルが作業し、上位モデルに要所で相談する）。 | 未着手 |
-| 10 | [`run-compaction`](2026-12-clay-agentic-port/run-call.md#run-compaction) | run-call | P2 | S | needs_change | サーバー側の compaction（古い文脈を要約して続ける）。 | 未着手 |
-| 11 | [`run-fallbacks`](2026-12-clay-agentic-port/run-call.md#run-fallbacks) | run-call | P2 | S | needs_change | サーバー側の fallbacks（安全分類で断られたとき、同じ呼び出しの中で別モデルが続ける）。 | 未着手 |
-| 12 | [`run-task-budget`](2026-12-clay-agentic-port/run-call.md#run-task-budget) | run-call | P2 | S | needs_change | task budget（モデルが自分の残りトークンを見て配分し、切られる前にまとめる）。 | 未着手 |
+| 1 | [`run-code-execution`](2026-12-clay-agentic-port/run-call.md#run-code-execution) | run-call | P1 | M | needs_change | Element 実行での code execution（Python と Bash の sandbox）。container を継続のスライ… | 完了 |
+| 2 | [`run-sandbox-files`](2026-12-clay-agentic-port/run-call.md#run-sandbox-files) | run-call | P1 | M | needs_change | Files API へのアップロードと container_upload ブロック。保存済みの Excel・CSV・PDF・画像をコードで開… | 完了 |
+| 3 | [`run-file-blocks`](2026-12-clay-agentic-port/run-call.md#run-file-blocks) | run-call | P1 | M | needs_change | Files API の file_id で参照する画像・PDF の入力ブロック（PDF はページを見たまま読める）。履歴を書き換えずに済む。 | 完了 |
+| 4 | [`run-web-policy`](2026-12-clay-agentic-port/run-call.md#run-web-policy) | run-call | P1 | M | needs_change | web_search / web_fetch の宛先制限（allowed_domains / blocked_domains）と取得量の上限… | 完了 |
+| 5 | [`run-sources`](2026-12-clay-agentic-port/run-call.md#run-sources) | run-call | P1 | M | needs_change | Web 検索・取得の出典（citations に相当するもの）を、完了報告の主張と表示に結び付ける。 | 完了 |
+| 6 | [`run-effort-by-weight`](2026-12-clay-agentic-port/run-call.md#run-effort-by-weight) | run-call | P1 | S | needs_change | effort（output_config.effort）を仕事の重さに合わせる。 | 完了 |
+| 7 | [`run-skills`](2026-12-clay-agentic-port/run-call.md#run-skills) | run-call | P1 | S | needs_change | Messages API の Agent Skills（Anthropic 提供の pptx / xlsx / docx / pdf）。 | 完了 |
+| 8 | [`run-stream-draft`](2026-12-clay-agentic-port/run-call.md#run-stream-draft) | run-call | P2 | M | needs_change | ストリーミング（途中経過の表示）と、道具の入力の逐次ストリーム（eager_input_streaming）。 | 完了 |
+| 9 | [`run-advisor`](2026-12-clay-agentic-port/run-call.md#run-advisor) | run-call | P2 | M | needs_change | advisor tool（速いモデルが作業し、上位モデルに要所で相談する）。 | 完了 |
+| 10 | [`run-compaction`](2026-12-clay-agentic-port/run-call.md#run-compaction) | run-call | P2 | S | needs_change | サーバー側の compaction（古い文脈を要約して続ける）。 | 完了 |
+| 11 | [`run-fallbacks`](2026-12-clay-agentic-port/run-call.md#run-fallbacks) | run-call | P2 | S | needs_change | サーバー側の fallbacks（安全分類で断られたとき、同じ呼び出しの中で別モデルが続ける）。 | 完了 |
+| 12 | [`run-task-budget`](2026-12-clay-agentic-port/run-call.md#run-task-budget) | run-call | P2 | S | needs_change | task budget（モデルが自分の残りトークンを見て配分し、切られる前にまとめる）。 | 完了 |
 | 13 | [`tools-06-edit-grep-glob`](2026-12-clay-agentic-port/tools.md#tools-06-edit-grep-glob) | tools | P1 | M | needs_change | Claude Code の Edit（一意な文字列の部分置換）/ Grep（中身の検索）/ Glob（一覧）/ Read（範囲読み） | 未着手 |
 | 14 | [`tools-07-parallel-safe-scheduling`](2026-12-clay-agentic-port/tools.md#tools-07-parallel-safe-scheduling) | tools | P1 | S | needs_change | 並列の道具呼び出しと結果の順序（読み取りは並列可、書き込みは順に。結果は 1 つの user メッセージで返す） | 未着手 |
 | 15 | [`tools-08-run-code-execution-and-tables`](2026-12-clay-agentic-port/tools.md#tools-08-run-code-execution-and-tables) | tools | P1 | M | needs_change | code execution（Anthropic 側のサンドボックス）と Files API での生成物の取り出しを、Element run… | 未着手 |

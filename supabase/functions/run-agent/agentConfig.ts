@@ -23,6 +23,13 @@ export const WEIGHT_MODELS: Record<AiWeight, AgentModel> = {
   heavy: "claude-opus-5-5",
 };
 
+/** Effort matched to work weight (run-effort-by-weight). */
+export const WEIGHT_EFFORT: Record<AiWeight, "low" | "medium" | "high"> = {
+  light: "low",
+  standard: "medium",
+  heavy: "high",
+};
+
 export function isAiWeight(v: unknown): v is AiWeight {
   return v === "light" || v === "standard" || v === "heavy";
 }
@@ -51,6 +58,10 @@ export interface ResolvedAgentConfig {
   instructions: string | null;
   /** The weight that picked the model; null when a setting named it. */
   routedBy: AiWeight | null;
+  /** Model effort derived from Element weight (run-effort-by-weight). */
+  effort: "low" | "medium" | "high";
+  /** Whether the Worker enabled advisor consultation (run-advisor). */
+  advisor: boolean;
 }
 
 function record(v: unknown): Record<string, unknown> {
@@ -109,6 +120,7 @@ export function resolveAgentConfig(worker: WorkerConfigRow | null, weight: unkno
     modelLabel = AGENT_MODELS[claude].label;
   }
 
+  const resolvedWeight: AiWeight = isAiWeight(weight) ? weight : "standard";
   return {
     disabledReason,
     agentName,
@@ -119,5 +131,7 @@ export function resolveAgentConfig(worker: WorkerConfigRow | null, weight: unkno
     maxTotalTurns: turns(w.max_turns) ?? DEFAULT_MAX_TOTAL_TURNS,
     instructions: text(w.instructions),
     routedBy,
+    effort: WEIGHT_EFFORT[resolvedWeight],
+    advisor: w.advisor === true,
   };
 }

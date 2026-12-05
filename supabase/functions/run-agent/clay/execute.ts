@@ -7,7 +7,11 @@
 
 import { type FinishPayload, type LoopState, type ToolCall, type ToolKind, type ToolResult, type Verdict, appendDecisionResults, canonicalCalls, isSliceAbort, runLoop } from "../../_shared/agentLoop.ts";
 import { resolveEngineFeatures, resolveSpaceChannel } from "../../_shared/engineFeatures.ts";
-import { createRunRequestSnapshot, type RunRequestSnapshot } from "../../_shared/runRequest.ts";
+import { createRunRequestSnapshot, minCallMsForSnapshot, type RunRequestSnapshot } from "../../_shared/runRequest.ts";
+import { deleteAnthropicFiles, shouldDeleteSandboxFiles } from "../../_shared/anthropicFiles.ts";
+import { saveFile } from "../../_shared/fileTools.ts";
+import { RUN_SAVE_GENERATED_FILE_TOOL, makeGeneratedFileSource } from "../../_shared/generatedFiles.ts";
+import { fallbackStepOf, usedWebFromMessages, webSourcesOf, webStepsWithResults } from "../../_shared/webTools.ts";
 import { callRunModel } from "./modelRequest.ts";
 import { makeUsageRecorder, responseUsageMeta } from "./usage.ts";
 import { type ApprovalFacts, type ApprovalVerdict, approvalVerdict, liftOf, verdictWithAutonomy } from "../../_shared/approvalPolicy.ts";
@@ -60,7 +64,7 @@ import { type VerifyCheck, type VerifyTally, emptyVerifyTally, tallyVerify, veri
 import { closeRunWorkspace, ensureManagedWorkspace, loadLatestWorkspace, loadLiveWorkspace, markWorkspaceReady, recordStandingBinding } from "../../_shared/workspaceLifecycle.ts";
 import { DEFAULT_WORKSPACE_CAPS, type MachineBindingFacts, WORKSPACE_READY_WAIT_MS, machineCallKind, provisionedRunIdOf } from "../../_shared/workspaces.ts";
 import { type WorkerConfigRow, resolveAgentConfig } from "../agentConfig.ts";
-import { INTEGRATION_SEPARATOR, ROUND_TOOL, approvalSummary, baseAgentTools, baseKindOf, integrationPrefix, uniqueToolName, webSteps, webTools } from "../agentTools.ts";
+import { INTEGRATION_SEPARATOR, ROUND_TOOL, approvalSummary, baseAgentTools, baseKindOf, integrationPrefix, uniqueToolName, webTools } from "../agentTools.ts";
 import { artifactFileName, saveArtifactFile } from "../artifactFile.ts";
 import { USER_MONTHLY_BUDGET_USD } from "../budget.ts";
 import { type TaskContext, systemPrompt, taskMessage } from "../context.ts";
@@ -71,7 +75,7 @@ import { type RecordScope, readRecords, saveRecords, strategyOfElement } from ".
 import { MACHINE_TOOLS, RUNNER_ONLINE_MS, RUNNER_TOOLS, type RunnerRow, isMachineTool, isRunnerTool, machineResultText, passwordFieldOf, pickRunner, runnerOperation, runnerResultText, runnerStep, signInResultText } from "../runnerTools.ts";
 import { VERDICT_SCHEMA, VERIFY_SYSTEM, alignVerdictScoring, readVerdict, verifyPrompt } from "../verify.ts";
 import Anthropic from "npm:@anthropic-ai/sdk@0.110.0";
-import { type ExecArgs, MAX_CONTINUATIONS, RUN_CALL_RESERVE_MS, MAX_DEFINED_RUN_COST_USD, MAX_RUN_COST_USD, MAX_TOOLS, MAX_TURNS_PER_SLICE, SLICE_MS, type SavedQuestion, type Transcript, WEIGHT_LABEL, addStep, chainDriveJwt, decidePlan, downIntegration, failRun, finishRun, isGithubRow, loadActiveConstraints, loadBoundMeasures, loadContext, loadDefinition, noteMemoryUse, sha256, stepBase, stepNext, usedIdsOf } from "../index.ts";
+import { type ExecArgs, MAX_CONTINUATIONS, RUN_CALL_RESERVE_MS, MAX_DEFINED_RUN_COST_USD, MAX_RUN_COST_USD, MAX_TOOLS, MAX_TURNS_PER_SLICE, SLICE_MS, type SavedQuestion, type Transcript, WEIGHT_LABEL, addStep, chainDriveJwt, decidePlan, deleteStep, downIntegration, failRun, finishRun, isGithubRow, loadActiveConstraints, loadBoundMeasures, loadContext, loadDefinition, noteMemoryUse, sha256, stepBase, stepNext, updateStep, usedIdsOf } from "../index.ts";
 export async function execute(a: ExecArgs): Promise<void> {
   // Another invocation may have written steps since this isolate last ran.
   stepBase.delete(a.run.id);
@@ -715,8 +719,18 @@ export async function execute(a: ExecArgs): Promise<void> {
   }
 
   // A connection's tools load when the model searches for them, once there are many.
+  const eagerTools = new Set(["save_artifact", "finish"]);
+  const rawBaseTools: RunToolDef[] = baseAgentTools().map((t) =>
+    !external && eagerTools.has(t.name) ? { ...t, eagerInputStreaming: true } : t
+  );
   const liveTools: RunToolDef[] = withDeferral(
-    [...baseAgentTools(), ...(parsed?.metric ? [ROUND_TOOL] : []), ...(runner ? RUNNER_TOOLS : []), ...(machineOffered ? MACHINE_TOOLS : [])],
+    [
+      ...rawBaseTools,
+      ...(!external ? [RUN_SAVE_GENERATED_FILE_TOOL] : []),
+      ...(parsed?.metric ? [ROUND_TOOL] : []),
+      ...(runner ? RUNNER_TOOLS : []),
+      ...(machineOffered ? MACHINE_TOOLS : []),
+    ],
     integrationDefs,
   );
   const tools: RunToolDef[] = run.transcript?.tools?.length ? run.transcript.tools : liveTools;
@@ -730,6 +744,7 @@ export async function execute(a: ExecArgs): Promise<void> {
     // kind, so the loop can hold the turn for the person's answer
     // rather than for an approval.
     if (name === "ask_question") return "question";
+    if (name === "saveGeneratedFile") return "internal";
     const base = baseKindOf(name);
     // A catalog tool whose calls may wait for approval (a Portfolio write) goes
     // through the approval path; needsApproval decides each call.
@@ -1531,6 +1546,34 @@ export async function execute(a: ExecArgs): Promise<void> {
         await addStep(admin, run.id, "artifact", `成果物を保存: ${title}`, `${content.length} 文字${fileNote}`);
         return { content: `成果物「${title}」を保存しました${"error" in file ? "" : `（Artifacts のファイル ${artifactFileName(title, format)}）`}。` };
       }
+      case "saveGeneratedFile": {
+        const file = typeof input.file === "string" ? input.file.trim() : "";
+        const customName = typeof input.name === "string" ? input.name.trim().slice(0, 200) : "";
+        if (!file) return { content: "file が必要です。", is_error: true };
+        if (external) return { content: "この実行では生成ファイルの保存は使えません。", is_error: true };
+        try {
+          const source = makeGeneratedFileSource({ client: modelClient, getMessages: () => state.messages });
+          const fetched = await source.read(file);
+          if ("error" in fetched) return { content: fetched.error, is_error: true };
+          const saveName = customName || fetched.name;
+          // Owner is fixed to this run's Element (never model-supplied target) so
+          // a run cannot write files onto arbitrary Objects/Portfolios/Folders.
+          const saved = await saveFile(
+            userDb,
+            { kind: "element", id: run.element_id },
+            saveName,
+            fetched.mime,
+            fetched.mime,
+            fetched.bytes,
+            "",
+          );
+          if ("error" in saved) return { content: saved.error, is_error: true };
+          await addStep(admin, run.id, "artifact", `生成ファイルを保存: ${saveName}`, `${fetched.bytes.byteLength} bytes (v${saved.version})`);
+          return { content: `ファイル「${saveName}」をこの Element に保存しました（id: ${saved.id}, v${saved.version}）。` };
+        } catch (e) {
+          return { content: errorMessage(e), is_error: true };
+        }
+      }
       case "record_round": {
         if (!parsed?.metric) return { content: "この Element の定義には指標がありません。", is_error: true };
         const { count } = await admin.from("run_iterations").select("id", { count: "exact", head: true }).eq("run_id", run.id);
@@ -1850,6 +1893,7 @@ export async function execute(a: ExecArgs): Promise<void> {
     const sealed = await finishRun(a, run, agentName,
       comp ? { ...finish, compensation: compensationSummaryOf(comp) } : finish,
       undefined, verdict, boundMeasures);
+    await cleanupSandboxFiles("completed");
     if (comp) await postCompensationReport(comp);
     // Memory: a sealed finish is distilled into episodes — the curated
     // layer above this run's sealed record. Best-effort by construction
@@ -1968,6 +2012,9 @@ export async function execute(a: ExecArgs): Promise<void> {
     switch (call.name) {
       case "record_plan": case "log_progress": case "record_round": case "finish": case "save_artifact":
         return await executeCall(call);
+      case "saveGeneratedFile":
+        return await plan(`生成ファイルを保存: ${String(call.input.name ?? call.input.file ?? "")}`, !!call.input.file,
+          !call.input.file ? "file が必要です" : null);
       case "read_records":
         return await live(`表を読む: ${String(call.input.table ?? "")}`);
       case "save_records": {
@@ -2077,6 +2124,10 @@ export async function execute(a: ExecArgs): Promise<void> {
     switch (call.name) {
       case "record_plan": case "log_progress": case "record_round": case "finish": case "save_artifact":
         return await executeCall(call);
+      case "saveGeneratedFile":
+        return await record(`生成ファイルを保存: ${String(call.input.name ?? call.input.file ?? "")}`, {
+          problem: !call.input.file ? "file が必要です" : null,
+        });
       case "read_records": return await executeCall(call);
     }
     if (call.name === "save_records") {
@@ -2292,6 +2343,13 @@ export async function execute(a: ExecArgs): Promise<void> {
   let requestSnapshot: RunRequestSnapshot | undefined = run.transcript?.request;
   let lastMessageId: string | null = run.transcript?.lastMessageId ?? null;
   let containerId: string | undefined = run.transcript?.container;
+  const sandboxFiles: Record<string, string> = { ...(run.transcript?.sandboxFiles ?? {}) };
+  const cleanupSandboxFiles = async (terminalStatus: string) => {
+    if (!shouldDeleteSandboxFiles(terminalStatus) || external) return;
+    const ids = Object.values(sandboxFiles);
+    if (!ids.length) return;
+    await deleteAnthropicFiles(modelClient, ids).catch(() => {});
+  };
 
   const saveTranscript = async (p?: SavedPending) => {
     const persistedMessages = await externalizeTranscriptImages(state.messages, imageStore, imageScope);
@@ -2303,6 +2361,7 @@ export async function execute(a: ExecArgs): Promise<void> {
       ...(lastMessageId ? { lastMessageId } : {}),
       ...(readHarnessId ? { readHarnessId } : {}),
       ...(containerId ? { container: containerId } : {}),
+      ...(Object.keys(sandboxFiles).length ? { sandboxFiles } : {}),
       ...(state.sliceAborts ? { sliceAborts: state.sliceAborts } : {}),
       ...(persistedPending ? { pending: persistedPending } : {}),
       ...(question ? { question } : {}),
@@ -2658,13 +2717,19 @@ export async function execute(a: ExecArgs): Promise<void> {
   const cache = external ? {} : { cache_control: { type: "ephemeral" as const } };
   const index = external ? "" : catalogIndex(tools);
   const toolParams = toolParamsFor(tools, cache, external);
-  const serverTools = [...webTools(model), ...(needsToolSearch(tools) ? [TOOL_SEARCH] : [])];
+  const serverTools = [...webTools(model, parsedAll?.webPolicy), ...(needsToolSearch(tools) ? [TOOL_SEARCH] : [])];
   requestSnapshot = requestSnapshot ?? createRunRequestSnapshot({
     model,
     systemText: [systemPrompt({ name: agentName, instructions }), index].filter(Boolean).join("\n\n"),
     serverTools: external ? [] : serverTools,
-    effort: "medium",
+    effort: config.effort,
     enableContextEditing: !external,
+    enableCodeExecution: !external && !!engineSnapshot.features.run_code_execution,
+    skills: parsedAll?.skills,
+    enableAdvisor: !external && config.advisor,
+    enableCompaction: !external && !!parsedAll?.metric,
+    enableFallbacks: !external,
+    hasWebPolicy: !!parsedAll?.webPolicy,
     maxTokens: external ? 8192 : 16000,
     external,
     envFeatures: Deno.env.get("CLAY_RUN_FEATURES"),
@@ -2723,14 +2788,20 @@ export async function execute(a: ExecArgs): Promise<void> {
   // them into the verdict record.
   let attemptCheck: ClaimCheck | null = null;
   const freshness = freshnessTableOf(parsedAll);
-  const usedReadsOf = (): boolean => state.messages.some((m) => Array.isArray(m.content) && m.content.some((b) => {
-    if (b.type === "server_tool_use") return true; // web search / fetch
+  const usedReadsOf = (): boolean => usedWebFromMessages(state.messages) || state.messages.some((m) => Array.isArray(m.content) && m.content.some((b) => {
     if (b.type !== "tool_use" || !b.name) return false;
     const it = integrationTools.get(b.name);
     return it ? integrationCallIsRead(it, { id: "", name: b.name, input: (b.input ?? {}) as Record<string, unknown> }) : false;
   }));
-  const checkClaimsOf = (finish: FinishPayload): ClaimCheck =>
-    checkFinishClaims(finish.claims ?? [], { usedReads: usedReadsOf(), freshness, now: Date.now() });
+  const checkClaimsOf = (finish: FinishPayload): ClaimCheck => {
+    const { hosts } = webSourcesOf(state.messages);
+    return checkFinishClaims(finish.claims ?? [], {
+      usedReads: usedReadsOf(),
+      freshness,
+      now: Date.now(),
+      retrieved: hosts,
+    });
+  };
   const mechanicalCheck = async (finish: FinishPayload) => {
     attemptCheck = checkClaimsOf(finish);
     returnProvenance = { source: "mechanical", verifyStepIdx: null, artifactIds: [] };
@@ -2775,7 +2846,7 @@ export async function execute(a: ExecArgs): Promise<void> {
           for (const i of d.intents ?? []) if (i.kind === "measure") intents.push(`成功条件: ${i.title}`);
         }
       }
-      const usedWeb = state.messages.some((m) => Array.isArray(m.content) && m.content.some((b) => b.type === "server_tool_use"));
+      const usedWeb = usedWebFromMessages(state.messages);
       // deno-lint-ignore no-explicit-any
       const res: any = await modelClient.messages.create({
         model,
@@ -3530,6 +3601,7 @@ export async function execute(a: ExecArgs): Promise<void> {
       }, 1000);
       try {
         const signal = AbortSignal.any([sliceSignal(), stopController.signal]);
+        let draftStepIdx: number | null = null;
         const { turn, raw: res, snapshot: nextSnap } = await callRunModel({
           client: modelClient,
           model,
@@ -3541,6 +3613,23 @@ export async function execute(a: ExecArgs): Promise<void> {
           containerId,
           lastMessageId,
           includeDiagnostics: !external && !!engineSnapshot.features.cache_diagnostics,
+          streamDraft: external ? undefined : {
+            onUpdate: async (toolName, partialText) => {
+              const title = toolName === "save_artifact" ? "成果物を書いています" : "完了報告を書いています";
+              if (draftStepIdx === null) {
+                draftStepIdx = await addStep(admin, run.id, "draft", title, partialText);
+              } else {
+                await updateStep(admin, run.id, draftStepIdx, title, partialText);
+              }
+            },
+            onClose: async () => {
+              if (draftStepIdx !== null) {
+                const idx = draftStepIdx;
+                draftStepIdx = null;
+                await deleteStep(admin, run.id, idx).catch(() => {});
+              }
+            },
+          },
           onBaselineFallback: async (fallback, reason) => {
             requestSnapshot = fallback;
             await addStep(admin, run.id, "status", "拡張した呼び出しが断られたため、基本の呼び出しで続けます", reason);
@@ -3556,7 +3645,13 @@ export async function execute(a: ExecArgs): Promise<void> {
         });
         requestSnapshot = nextSnap;
         if (!external) {
-          for (const line of webSteps(res.content ?? [])) await addStep(admin, run.id, "action", line);
+          for (const s of webStepsWithResults(res.content ?? [])) {
+            await addStep(admin, run.id, s.type === "error" ? "error" : "action", s.title, s.errorCode ?? null);
+          }
+          const fb = fallbackStepOf(res.content ?? []);
+          if (fb) {
+            await addStep(admin, run.id, "status", fb.title);
+          }
         }
         return turn;
       } catch (e) {
@@ -3767,16 +3862,30 @@ export async function execute(a: ExecArgs): Promise<void> {
       const { data } = await admin.from("agent_runs").select("status").eq("id", run.id).maybeSingle();
       return data?.status === "cancelled";
     },
-  }, { maxTurnsThisCall: MAX_TURNS_PER_SLICE, maxTotalTurns: turnBudget, deadline, minCallMs: RUN_CALL_RESERVE_MS, minVerifyMs: 30_000, maxRevisions: runMaxRevisions });
+  }, {
+    maxTurnsThisCall: MAX_TURNS_PER_SLICE,
+    maxTotalTurns: turnBudget,
+    deadline,
+    minCallMs: minCallMsForSnapshot(requestSnapshot, RUN_CALL_RESERVE_MS),
+    minVerifyMs: 30_000,
+    maxRevisions: runMaxRevisions,
+  });
 
   // ── Outcome ─────────────────────────────────────────────────────────────
   switch (outcome.kind) {
     case "children":
     case "deferred":
       await failRun(admin, run, "このドライバでは子タスク待機・繰越を使えません。");
+      await cleanupSandboxFiles("failed");
       return;
     case "finished": {
       await flushLifted();
+      // run-web-policy: emit one `sources` step summarizing Web URLs retrieved in this run.
+      const { sources: retrievedSources } = webSourcesOf(state.messages);
+      if (retrievedSources.length > 0 && !planRun) {
+        const lines = retrievedSources.slice(0, 30).map((s) => (s.title ? `- ${s.title} (${s.url})` : `- ${s.url}`));
+        await addStep(admin, run.id, "sources", `参照した出典（${retrievedSources.length} 件）`, lines.join("\n"));
+      }
       // Coding PR2: the loop ends in a patch — before the finish
       // seals (whichever settle path it takes below), the change set
       // is captured and the patch lands as the run's artifact, with
@@ -4066,6 +4175,7 @@ export async function execute(a: ExecArgs): Promise<void> {
         }
       }
       await addStep(admin, run.id, "status", "停止しました");
+      await cleanupSandboxFiles("cancelled");
       return;
     }
 
@@ -4088,6 +4198,7 @@ export async function execute(a: ExecArgs): Promise<void> {
         await postCompensationReport(compOutcome.report);
       }
       await failRun(admin, run, refusalMessage);
+      await cleanupSandboxFiles("failed");
       await finalizeFailureSettle({ failureClass: "model_refusal", policy: failurePolicy });
       return;
     }
@@ -4110,6 +4221,7 @@ export async function execute(a: ExecArgs): Promise<void> {
         await postCompensationReport(compOutcome.report);
       }
       await failRun(admin, run, outcome.detail);
+      await cleanupSandboxFiles("failed");
       await finalizeFailureSettle({
         failureClass, policy: failurePolicy,
         giveUp: giveUpFired ? { count: giveUpFired.count } : null,

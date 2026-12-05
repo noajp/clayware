@@ -117,6 +117,10 @@ export interface ClaimFacts {
   freshness: FreshnessTable;
   /** ms since epoch, when the finish is being judged. */
   now: number;
+  /** Lowercase hostnames retrieved during this run (web_search, web_fetch,
+   *  citations, or integration tool_results — run-sources). When provided, any
+   *  URL-sourced claim whose host is not in this set yields a mechanical gap. */
+  retrieved?: ReadonlySet<string>;
 }
 
 export interface ClaimCheck {
@@ -156,6 +160,15 @@ export function checkFinishClaims(claims: readonly FinishClaim[], facts: ClaimFa
       gap(`主張「${shortText(claim.text)}」に出典がありません。Web や連携で調べた事実には、出典（URL や文書名、この実行の記録なら run-record）を付けてください。`);
     }
     if (claim.source === RUN_RECORD_SOURCE) continue;
+    // run-sources: when retrieved host set is supplied, verify any URL source
+    // actually came from a host observed in this run's web/integration results.
+    if (facts.retrieved && claim.source && /^https?:\/\//i.test(claim.source)) {
+      let host: string | null = null;
+      try { host = new URL(claim.source).hostname.toLowerCase(); } catch { host = null; }
+      if (!host || !facts.retrieved.has(host)) {
+        gap(`主張「${shortText(claim.text)}」の出典の URL がこの実行の記録にありません。この実行で実際に検索・取得した URL を出典にするか、確認し直してください。`);
+      }
+    }
     const bound = claim.type ? facts.freshness[freshnessLookupKey(claim.type)] : undefined;
     if (bound == null) continue;
     const typeLabel = claim.type as string;

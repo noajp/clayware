@@ -10,7 +10,7 @@ import type { ToolDef } from "./boardTools.ts";
 import { schemaHint, schemaViolationMessage, validateArgs, type ArgCheck } from "./validateArgs.ts";
 
 /** A tool as a run freezes it: whether it was deferred is part of the prefix. */
-export type RunToolDef = ToolDef & { defer?: boolean };
+export type RunToolDef = ToolDef & { defer?: boolean; eagerInputStreaming?: boolean };
 
 /** Connection tools beyond this many are deferred (the search step costs a
  *  turn, which pays only once there are more than a model needs at a glance). */
@@ -57,7 +57,12 @@ export function needsToolSearch(tools: RunToolDef[]): boolean {
  * the deferred ones. Another provider gets no deferral and no search.
  */
 export function toolParamsFor(tools: RunToolDef[], cache: Record<string, unknown>, external: boolean): Record<string, unknown>[] {
-  const plain = (t: RunToolDef) => ({ name: t.name, description: t.description, input_schema: t.input_schema });
+  const plain = (t: RunToolDef) => ({
+    name: t.name,
+    description: t.description,
+    input_schema: t.input_schema,
+    ...(!external && t.eagerInputStreaming ? { eager_input_streaming: true } : {}),
+  });
   if (external) return tools.map((t, i) => ({ ...plain(t), ...(i === tools.length - 1 ? cache : {}) }));
   const loaded = tools.filter((t) => !t.defer);
   const deferred = tools.filter((t) => t.defer);

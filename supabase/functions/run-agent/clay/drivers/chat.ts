@@ -22,7 +22,7 @@ import {
   loadLandedToolOutcomes, reconcileDanglingTurn,
 } from "../../../_shared/turnJournal.ts";
 import { makeUsageRecorder, responseUsageMeta } from "../usage.ts";
-import { conversationFileIds, streamContainerId } from "../../../_shared/webTools.ts";
+import { conversationFileIds, streamContainerId, webStepsWithResults } from "../../../_shared/webTools.ts";
 import { approvalSummary, webSteps } from "../../agentTools.ts";
 import { approvalDisplayForCall, type ApprovalDisplay } from "../../../_shared/integrationTools.ts";
 import { catalogTool, runCatalogTool } from "../../../_shared/catalog.ts";
@@ -1282,6 +1282,13 @@ export async function chat(a: ExecArgs, said: string): Promise<void> {
       const final = await stream.finalMessage();
       // deno-lint-ignore no-explicit-any
       for (const block of (final.content ?? []) as any[]) if (block?.type === "server_tool_use") await recordServerStep(block);
+      // Record failed web_search / web_fetch tool results as error steps instead of silent action steps.
+      for (const s of webStepsWithResults(final.content ?? [])) {
+        if (s.type === "error") {
+          await addStep(admin, run.id, "error", s.title, s.errorCode ?? null);
+          toolEvents.push({ name: s.title, result: { ok: false, error: s.errorCode ?? "error" } });
+        }
+      }
       // deno-lint-ignore no-explicit-any
       const usedContainer = (final as any).container?.id;
       if (typeof usedContainer === "string") containerId = usedContainer;

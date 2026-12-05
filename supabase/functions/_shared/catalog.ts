@@ -196,7 +196,7 @@ export const ENTRY_POLICIES: Record<Entry, EntryPolicy> = {
     approveAreas: ["strategy", "harness"],
     except: ["setPortfolioDelegation", "restoreElements", "listDeletedElements"],
     core: [...READ_CORE, "createElement", "updateElement", "addElementComment", "createSubelement", "toggleSubelementComplete",
-      "listElementComments", "search", "recall_memory", "readHarness"],
+      "listElementComments", "search", "recall_memory", "readHarness", "createDocument"],
   },
   // An AI outside Clayware (clayware-mcp) working as the person who
   // connected it: the panel's reach, with the outside model as the brain
