@@ -979,6 +979,9 @@ async function converse(a: ExecArgs, said: string): Promise<void> {
           requestSnapshot = fallback;
           await addStep(admin, run.id, "status", "拡張した呼び出しが断られたため、基本の呼び出しで続けます", reason);
         },
+        onToolJsonRetry: async () => {
+          await addStep(admin, run.id, "status", "道具呼び出しの形式が崩れたため、引数を短くして自動でやり直します");
+        },
         onResponseIds: ({ messageId }) => { if (messageId) lastMessageId = messageId; },
       });
       requestSnapshot = nextSnap;

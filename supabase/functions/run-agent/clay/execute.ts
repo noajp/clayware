@@ -3659,6 +3659,9 @@ export async function execute(a: ExecArgs): Promise<void> {
             await addStep(admin, run.id, "status", "拡張した呼び出しが断られたため、基本の呼び出しで続けます", reason);
           },
           onContainerReset: () => { containerId = undefined; },
+          onToolJsonRetry: async () => {
+            await addStep(admin, run.id, "status", "道具呼び出しの形式が崩れたため、引数を短くして自動でやり直します");
+          },
           onAppliedEdits: async (cleared) => {
             await addStep(admin, run.id, "status", `古い道具の結果を ${cleared} 件片付けました`);
           },

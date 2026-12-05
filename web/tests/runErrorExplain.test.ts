@@ -65,6 +65,21 @@ describe('runErrorLine', () => {
   });
 });
 
+describe('tool parameter JSON errors', () => {
+  const PARSE = 'Unable to parse tool parameter JSON from model. Please retry your request or adjust your prompt. Error: SyntaxError: Unexpected token \',\'';
+
+  it('classifies the provider parse refusal as tool_json, without the raw JSON in the line', () => {
+    expect(ex.isToolParameterJsonError(PARSE)).toBe(true);
+    expect(ex.isToolParameterJsonError('400 {"type":"error","error":{"type":"invalid_request_error"}}')).toBe(false);
+    const explained = ex.explainRunError(PARSE);
+    expect(explained.cause).toBe('tool_json');
+    const line = ex.runErrorLine(PARSE);
+    expect(line).not.toContain('SyntaxError');
+    expect(line.startsWith('AI の道具呼び出しの形式が崩れたため、一時停止しています。')).toBe(true);
+    expect(ex.toldOnce('tool_json')).toBe(false);
+  });
+});
+
 describe('toldOnce', () => {
   it('holds for what stops every run, not for what passes', () => {
     expect(ex.toldOnce('balance')).toBe(true);
