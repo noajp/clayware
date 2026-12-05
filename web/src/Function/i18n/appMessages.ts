@@ -767,7 +767,7 @@ const APP_MESSAGES: Record<string, Row> = {
   'Sign-in expired: {names}': ['サインインが切れています：{names}', '로그인이 만료됨: {names}', 'Session expirée : {names}', 'Sesión caducada: {names}'],
   'Continue': ['続ける', '계속하기', 'Continuer', 'Continuar'],
   '{names} is connected': ['{names} は接続されています', '{names}이(가) 연결되어 있습니다', '{names} est connecté', '{names} está conectado'],
-  '{work} is waiting on this connection': ['この接続を待っている仕事：{work}', '이 연결을 기다리는 작업: {work}', 'Travail en attente de cette connexion : {work}', 'Trabajo en espera de esta conexión: {work}'],
+  '{work} is waiting on this connection': ['{work} はこの接続を待っています', '{work}이(가) 이 연결을 기다리고 있습니다', '{work} attend cette connexion', '{work} está esperando esta conexión'],
   'Only a Space owner can connect it.': ['接続できるのは Space のオーナーだけです。', '연결할 수 있는 사람은 Space 소유자뿐입니다.', 'Seul un propriétaire du Space peut le connecter.', 'Solo un propietario del Space puede conectarlo.'],
   'Find and connect it from the MCP Registry in Settings › Customize': ['Settings › Customize の MCP Registry から探して接続できます', 'Settings › Customize의 MCP Registry에서 찾아 연결할 수 있습니다', 'Recherchez-le et connectez-le depuis le MCP Registry dans Settings › Customize', 'Búscalo y conéctalo desde el MCP Registry en Settings › Customize'],
   // Settings on one page (redesign PR2): the page description, the area

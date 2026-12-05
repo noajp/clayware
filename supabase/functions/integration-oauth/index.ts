@@ -59,7 +59,10 @@
 //                                provider that has one (Microsoft).
 //
 // Secrets: APP_ORIGIN (and optionally APP_RETURN_ORIGINS, more origins a
-// sign-in may return to), and per provider the client the registry names:
+// sign-in may return to). APP_ORIGIN must be the app's own domain, never a
+// deployment domain: a *.vercel.app value is canonicalized to the
+// production origin (see configuredAppOrigin) because deployments die.
+// And per provider the client the registry names:
 // GOOGLE_OAUTH_CLIENT_ID / GOOGLE_OAUTH_CLIENT_SECRET, GITHUB_OAUTH_CLIENT_ID
 // / GITHUB_OAUTH_CLIENT_SECRET, MICROSOFT_OAUTH_CLIENT_ID /
 // MICROSOFT_OAUTH_CLIENT_SECRET. A provider without its client, or any
@@ -72,7 +75,7 @@ import { clientFor, readCapped, resolvesToPublic, type IntegrationRow } from "..
 import { customOAuthBinding, customOAuthConfigOf } from "../_shared/customOAuth.ts";
 import {
   NONCE_COOKIE, STATE_TTL_MS, TICKET_TTL_MS,
-  appOrigin, appReturnUrl, returnOrigin, clearNonceCookie, finishDecision, isExpired,
+  appReturnUrl, configuredAppOrigin, returnOrigin, clearNonceCookie, finishDecision, isExpired,
   nonceCookie, randomToken, readCookie, redirectUriFor, s256Challenge, sha256Hex, type AppReturnResult,
 } from "../_shared/googleOAuth.ts";
 import {
@@ -254,8 +257,10 @@ Deno.serve(async (req: Request) => {
   const env: Env = { supabaseUrl, anonKey, serviceKey };
   const clients = Object.fromEntries(OAUTH_PROVIDER_IDS.map((id) => [id, oauthClientFromEnv(OAUTH_PROVIDERS[id], (k) => Deno.env.get(k))])) as Clients;
   // /finish is the only way a sign-in is stored, and it is reached through
-  // the app at APP_ORIGIN — without it nothing can complete.
-  const origin = appOrigin(Deno.env.get("APP_ORIGIN"));
+  // the app at APP_ORIGIN — without it nothing can complete. The configured
+  // value goes through configuredAppOrigin: a leftover deployment domain
+  // (*.vercel.app) would send every return to a deleted deployment.
+  const origin = configuredAppOrigin(Deno.env.get("APP_ORIGIN"));
 
   if (path === "/status" && req.method === "GET") return json(Object.fromEntries(OAUTH_PROVIDER_IDS.map((id) => [id, !!clients[id] && !!origin])));
   if (!["/start", "/go", "/callback", "/finish", "/revoke", "/admin-consent"].includes(path)) return json({ error: "not found" }, 404);

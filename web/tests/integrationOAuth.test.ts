@@ -102,6 +102,32 @@ describe('cookie and return URL', () => {
     expect(oauth.returnOrigin(undefined, null, null)).toBeNull();
   });
 
+  it('never returns to a Vercel deployment domain, however it was configured', () => {
+    // The production incident (2026-11-30): APP_ORIGIN still held the
+    // pre-rename project's deployment domain, the project was deleted, and
+    // every OAuth return landed on Vercel's DEPLOYMENT_NOT_FOUND — the
+    // reconnect died after Google had done everything right.
+    const stale = 'https://alcon-strategyexecutionmanager.vercel.app';
+    expect(oauth.configuredAppOrigin(stale)).toBe('https://clayware.app');
+    expect(oauth.configuredAppOrigin('https://clayware-git-main-noas-projects.vercel.app')).toBe('https://clayware.app');
+    // The app's own domains and local development are taken as configured.
+    expect(oauth.configuredAppOrigin('https://clayware.app')).toBe('https://clayware.app');
+    expect(oauth.configuredAppOrigin('https://clayware.example.com')).toBe('https://clayware.example.com');
+    expect(oauth.configuredAppOrigin('http://localhost:3000')).toBe('http://localhost:3000');
+    // Missing or unusable stays "not configured", never a guess.
+    expect(oauth.configuredAppOrigin(null)).toBeNull();
+    expect(oauth.configuredAppOrigin('not a url')).toBeNull();
+    // The exact production shape: the person is on clayware.app, APP_ORIGIN
+    // is the stale deployment domain — the return goes to the app they are
+    // actually using, and so does any fallback return.
+    expect(oauth.returnOrigin('https://clayware.app', stale, null)).toBe('https://clayware.app');
+    expect(oauth.returnOrigin('https://evil.example', stale, null)).toBe('https://clayware.app');
+    expect(oauth.returnOrigin(undefined, stale, null)).toBe('https://clayware.app');
+    expect(oauth.appReturnUrl(stale, 'error', null)).toBe('https://clayware.app/?integration_oauth=error');
+    expect(oauth.appReturnUrl(stale, 'finish', INTEGRATION, HANDLE))
+      .toBe(`https://clayware.app/?integration_oauth=finish&integration=${INTEGRATION}&handle=${HANDLE}`);
+  });
+
   it('returns only to a bare https app origin, with the completion handle on finish', () => {
     expect(oauth.appReturnUrl('https://clayware.example.com', 'finish', INTEGRATION, HANDLE))
       .toBe(`https://clayware.example.com/?integration_oauth=finish&integration=${INTEGRATION}&handle=${HANDLE}`);
