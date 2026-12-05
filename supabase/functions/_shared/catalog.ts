@@ -15,6 +15,7 @@ import { NOTE_WRITE_TOOLS, NOTE_WRITE_TOOL_NAMES, runNoteTool } from "./noteTool
 import { ORG_TOOL_NAMES, VISION_TOOLS, runOrgTool } from "./orgTools.ts";
 import { AUTOMATION_READ_TOOLS, AUTOMATION_TOOL_NAMES, AUTOMATION_WRITE_TOOLS, runAutomationTool } from "./automationTools.ts";
 import { RUN_EVIDENCE_TOOLS, RUN_EVIDENCE_TOOL_NAMES, runRunEvidenceTool } from "./runEvidence.ts";
+import { WAITING_WORK_TOOLS, WAITING_WORK_TOOL_NAMES, runWaitingWorkTool } from "./heartbeatSignals.ts";
 import { schemaHint, schemaViolationMessage, signatureOf, validateArgs } from "./validateArgs.ts";
 import { bindSpaceInput } from "./spaceScope.ts";
 import { readCharsFor } from "./toolResultFit.ts";
@@ -47,6 +48,7 @@ const READS = new Set([
   ...CONTEXT_TOOLS.map((t) => t.name),
   ...SUSTAINMENT_READ_TOOLS.map((t) => t.name),
   ...RUN_EVIDENCE_TOOLS.map((t) => t.name),
+  ...WAITING_WORK_TOOLS.map((t) => t.name),
   "listConnections", "listConnectionDrafts",
   "listAutomations",
 ]);
@@ -93,6 +95,7 @@ export const CATALOG: CatalogTool[] = [
   // the same shape from every entry — reads, so every entry that may
   // read may ask what a run did and what a case's runs show.
   ...entries(RUN_EVIDENCE_TOOLS as ToolDef[], "execution"),
+  ...entries(WAITING_WORK_TOOLS, "execution"),
   // Schedules (automationTools.ts): reading them is open to every entry;
   // making and changing one is the panel's and an outside agent's reach —
   // a person asked for recurring work there. A run or a Portfolio
@@ -167,7 +170,7 @@ export const ENTRY_POLICIES: Record<Entry, EntryPolicy> = {
     // behind the search.
     core: [...READ_CORE, "createInitiative", "createElements", "updateElement", "writeFile", "createDocument",
       "addElementComment", "listElementComments", "addElementAssignee", "listWorkers", "createObject", "updateObject",
-      "listConnections", "getRecentActivity", "search", "recall_memory", "remember", "readHarness", "getRunReport"],
+      "listConnections", "getRecentActivity", "search", "recall_memory", "remember", "readHarness", "listRuns", "getRunReport"],
   },
   // A conversation settles a Portfolio's intent: it reads anything and writes
   // the Portfolio's record and files. Breaking it down into Objects and
@@ -176,6 +179,7 @@ export const ENTRY_POLICIES: Record<Entry, EntryPolicy> = {
     effects: ["read"],
     writeAreas: ["strategy", "files", "memory", "connection"],
     also: ["removeIntent"],
+    except: ["setPortfolioDelegation"],
     core: [...READ_CORE, "getInitiativeExecution", "updateInitiative", "createInitiative", "addIntent", "updateIntent", "removeIntent", "writeInitiativeDefinition", "readHarness", "recall_memory", "remember"],
   },
   // An Element's run (started by a person or an automation, possibly on
@@ -189,6 +193,7 @@ export const ENTRY_POLICIES: Record<Entry, EntryPolicy> = {
     effects: ["read"],
     writeAreas: ["execution", "files"],
     approveAreas: ["strategy", "harness"],
+    except: ["setPortfolioDelegation"],
     core: [...READ_CORE, "createElement", "updateElement", "addElementComment", "createSubelement", "toggleSubelementComplete",
       "listElementComments", "search", "recall_memory", "readHarness"],
   },
@@ -323,6 +328,7 @@ export async function runCatalogTool(
   try {
     if (name === "campaignMeasure") return await runMeasureTool(db, input);
     if (RUN_EVIDENCE_TOOL_NAMES.has(name)) return await runRunEvidenceTool(db, name, input, actor);
+    if (WAITING_WORK_TOOL_NAMES.has(name)) return await runWaitingWorkTool(db, name, input);
     if (name === "createElements") return await runBatchTool(db, input, actor);
     if (DEPENDENCY_TOOL_NAMES.has(name)) return await runDependencyTool(db, name, input);
     if (CONTEXT_TOOL_NAMES.has(name)) return await runContextTool(db, name, input, actor, spaceId, readCharsFor(under.entry));

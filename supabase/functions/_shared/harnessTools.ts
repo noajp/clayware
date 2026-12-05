@@ -66,6 +66,20 @@ export const HARNESS_WRITE_TOOLS: ToolDef[] = [
       additionalProperties: false,
     },
   },
+  {
+    name: "setElementHarness",
+    description: "Element にハーネス（definitionId。外すときは null）と AI の重さ（aiWeight: light / standard / heavy。既定に戻すときは null）を結び付ける。同じ Space の有効なハーネスだけ指定できる。",
+    input_schema: {
+      type: "object",
+      properties: {
+        elementId: { type: "string", description: "対象 Element の UUID" },
+        definitionId: { type: ["string", "null"], description: "結び付けるハーネスの UUID（外すときは null）" },
+        aiWeight: { type: ["string", "null"], enum: ["light", "standard", "heavy", null], description: "AI の重さ（light / standard / heavy、省略時は変更しない）" },
+      },
+      required: ["elementId"],
+      additionalProperties: false,
+    },
+  },
 ];
 
 const MAX_BODY = 40_000;
@@ -192,6 +206,71 @@ export async function runHarnessTool(db: SupabaseClient, name: string, input: Re
         if (error) throw error;
         if (!data?.length) return { ok: false, error: "このハーネスを書き換える権限がありません" };
         return { ok: true, data: { id, name: (data[0] as { name: string }).name, previousName, notes: check.notes, reading: definitionReading(parseDefinition(body)) } };
+      }
+      case "setElementHarness": {
+        const elementId = String(input.elementId ?? "").trim();
+        if (!UUID.test(elementId)) return { ok: false, error: "elementId は UUID で渡してください" };
+        const hasDef = Object.prototype.hasOwnProperty.call(input, "definitionId");
+        const hasWeight = Object.prototype.hasOwnProperty.call(input, "aiWeight");
+        if (!hasDef && !hasWeight) return { ok: false, error: "definitionId か aiWeight のどちらかを渡してください" };
+
+        const { data: el, error: elErr } = await db
+          .from("elements")
+          .select("id, title, object_id, objects(activity_space_id)")
+          .eq("id", elementId)
+          .maybeSingle();
+        if (elErr) throw elErr;
+        if (!el) return { ok: false, error: "Element が見つからないか、見る権限がありません" };
+        const obj = (el as { objects?: { activity_space_id?: string | null } | { activity_space_id?: string | null }[] | null }).objects;
+        const elSpaceId = (Array.isArray(obj) ? obj[0]?.activity_space_id : obj?.activity_space_id) ?? null;
+
+        const patch: Record<string, unknown> = { updated_at: new Date().toISOString() };
+        let harnessName: string | null = null;
+        if (hasDef) {
+          if (input.definitionId === null) {
+            patch.definition_id = null;
+          } else {
+            const defId = String(input.definitionId ?? "").trim();
+            if (!UUID.test(defId)) return { ok: false, error: "definitionId は UUID または null で渡してください" };
+            const { data: def, error: defErr } = await db
+              .from("definitions")
+              .select("id, name, enabled, activity_space_id")
+              .eq("id", defId)
+              .maybeSingle();
+            if (defErr) throw defErr;
+            if (!def) return { ok: false, error: "ハーネスが見つからないか、見る権限がありません" };
+            const d = def as { id: string; name: string; enabled: boolean; activity_space_id: string | null };
+            if (!d.enabled) return { ok: false, error: `ハーネス「${d.name}」は無効化されています` };
+            if (elSpaceId && d.activity_space_id && d.activity_space_id !== elSpaceId) {
+              return { ok: false, error: "別の Space のハーネスは結び付けられません" };
+            }
+            patch.definition_id = d.id;
+            harnessName = d.name;
+          }
+        }
+        if (hasWeight) {
+          if (input.aiWeight === null) {
+            patch.ai_weight = null;
+          } else if (input.aiWeight === "light" || input.aiWeight === "standard" || input.aiWeight === "heavy") {
+            patch.ai_weight = input.aiWeight;
+          } else {
+            return { ok: false, error: "aiWeight は light / standard / heavy / null のいずれかを渡してください" };
+          }
+        }
+        const { data: updated, error: upErr } = await db
+          .from("elements")
+          .update(patch)
+          .eq("id", elementId)
+          .select("id, title, definition_id, ai_weight");
+        if (upErr) throw upErr;
+        if (!updated?.length) return { ok: false, error: "この Element を書き換える権限がありません" };
+        return {
+          ok: true,
+          data: {
+            ...(updated[0] as Record<string, unknown>),
+            ...(harnessName ? { harnessName } : {}),
+          },
+        };
       }
       default:
         return { ok: false, error: `Unknown tool: ${name}` };

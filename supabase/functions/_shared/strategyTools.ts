@@ -298,6 +298,19 @@ export const STRATEGY_WRITE_TOOLS: ToolDef[] = [
     },
   },
   {
+    name: "setPortfolioDelegation",
+    description: "Portfolio の自律実行（delegation: manual / auto）を切り替える。auto にすると、検証を通過した Element が自動完了し、依存している後続の AI Element を自動で開始する（チャットでは承認カードが必要）。",
+    input_schema: {
+      type: "object",
+      properties: {
+        id: { type: "string", description: "Initiative（Portfolio）UUID" },
+        delegation: { type: "string", enum: ["manual", "auto"], description: "manual（手動確認）または auto（依存順に自動実行）" },
+      },
+      required: ["id", "delegation"],
+      additionalProperties: false,
+    },
+  },
+  {
     name: "createInitiative",
     description: "Initiative（Portfolio）を作る。parentId を渡すと、その中に筋道として子の Initiative（Sub Portfolio）を作る。parentId がなければ spaceId の Space の最上位に作る。",
     input_schema: {
@@ -498,6 +511,35 @@ const NOT_OWNER = "書き込めませんでした。この Initiative を書き�
 export async function runStrategyWriteTool(db: SupabaseClient, name: string, input: Record<string, unknown>): Promise<ToolResult> {
   try {
     switch (name) {
+      case "setPortfolioDelegation": {
+        const id = uuidOf(input.id, "id");
+        if (input.delegation !== "manual" && input.delegation !== "auto") {
+          return { ok: false, error: "delegation は manual か auto を渡してください" };
+        }
+        const { data: stratRow } = await db.from("strategies").select("id, activity_space_id, created_by").eq("id", id).maybeSingle();
+        if (!stratRow) return { ok: false, error: "Initiative が見つかりません" };
+        const s = stratRow as { id: string; activity_space_id: string | null; created_by: string | null };
+        const { data: userRes } = await db.auth.getUser().catch(() => ({ data: { user: null } }));
+        const callerId = userRes?.user?.id ?? null;
+        let canToggle = !!callerId && callerId === s.created_by;
+        if (!canToggle && callerId && s.activity_space_id) {
+          const { data: mem } = await db.from("activity_space_members")
+            .select("role").eq("activity_space_id", s.activity_space_id).eq("user_id", callerId).maybeSingle();
+          const role = (mem as { role?: string } | null)?.role;
+          if (role === "owner" || role === "admin") canToggle = true;
+        }
+        if (!canToggle) {
+          return { ok: false, error: "Portfolio の自律度（delegation）を変更できるのは Space の owner / admin または作成者だけです" };
+        }
+        const { data, error } = await db
+          .from("strategies")
+          .update({ delegation: input.delegation, updated_at: new Date().toISOString() })
+          .eq("id", id)
+          .select("id, name, delegation");
+        if (error) throw error;
+        if (!data?.length) return { ok: false, error: NOT_OWNER };
+        return { ok: true, data: data[0] };
+      }
       case "updateInitiative": {
         const id = uuidOf(input.id, "id");
         const patch: Record<string, unknown> = { updated_at: new Date().toISOString() };

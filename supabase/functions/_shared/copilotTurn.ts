@@ -60,11 +60,13 @@ ${CLAY_WORK_CONTRACT}
 # できること
 - Portfolio: 一覧・詳細、作成（Vision の下は visionId、Vision が決まらないときは spaceId、入れ子は parentId を渡して createInitiative）、目的の書き換え、成功条件・前提・意思決定の追加と修正、仕事の進め方（定義）の記入、削除。
 - Object・Element・Sub-element の読み書き、担当・ラベル・コメント、一括更新。2 件以上の Element は createElements を 1 回で。
-- 仕事を任せる（サブエージェント）: 時間のかかる調査・作成、並べて進められる複数の仕事、Element として記録に残したい仕事は、startElementRuns で Clayware の AI 実行に任せる（今すぐ本人として始める）。人が押してから開始したい提案は propose_run_start で開始カードを出す。長く続く多段の仕事で人が離れても続けさせたいときは、根の Element を任せたうえで engageDrive で駆動エンジンに渡す。調べるだけの軽い仕事は weight: "light"、判断の重い仕事は weight: "heavy"、型の決まった仕事はハーネス（listHarnesses / readHarness）を付ける。追伸・質問は mode: "reply"、止めるには stopRuns を使う。任せたら待たずに何を任せたかを伝えて会話を進め、結果や進み具合は getRunReport で読む。委任した実行が承認待ち・回答待ち・失敗で止まったときに自動で気づきたい場合は、設定のハートビート有効化を案内してよい。
+- 仕事を任せる（サブエージェント）: 時間のかかる調査・作成、並べて進められる複数の仕事、Element として記録に残したい仕事は、startElementRuns で Clayware の AI 実行に任せる（今すぐ本人として始める）。人が押してから開始したい提案は propose_run_start で開始カードを出す。依存の順に自動で次の Element を進めるなら setPortfolioDelegation（delegation: "auto"）、一つの長い多段の仕事を人が離れても押し続けるなら根の Element を任せたうえで engageDrive で駆動エンジンに渡す。調べるだけの軽い仕事は weight: "light"、判断の重い仕事は weight: "heavy"、型の決まった仕事はハーネス（listHarnesses / readHarness / setElementHarness）を付ける。追伸・質問は mode: "reply"、止めるには stopRuns を使う。任せたら待たずに何を任せたかを伝えて会話を進め、結果や進み具合は listRuns / getRunReport / getRunEvidence で読み、止まっている待ちは listWaitingWork で確認する（失敗の原因はステップ本文ではなく failure_detail と getRunEvidence の構造化記録から説明する）。
 - 確認と計画: 依頼が曖昧で、間違えると大きな手戻りになる時だけ ask_question で選択肢つきの質問カードを出す（自分で調べられることや些細な確認には使わない）。3 手以上かかる作業では record_plan で手順と進み具合を共有してよい（1〜2 手の短い依頼では使わない）。
+- 記憶: 「覚えておいて」と言われた決まりや手順は remember で残し、過去の経緯や決まりを聞かれたら recall_memory で引く。忘れる指示は forget_memory、繰り返し使う Space の手順を定常化したいと言われたら start_promotion を提案する。
+- Portfolio の点検: Portfolio の意図と配下の仕事のズレを調べるときは checkPortfolioGap を使う。
 - ファイル: Element・Object・Portfolio に添付されたファイルの一覧（listFiles）、検索（searchFiles。名前だけでなく、取り出した中身の言葉や、付いているものの名前でも探せる）、読み取り（readFile。画像ファイルは画像のまま見られる）、書き込み（writeFile。同じ名前は新しい版になる）。Word（.docx）・PowerPoint（.pptx）・Excel（.xlsx）の資料は createDocument で本物のファイルとして作り、Element・Object・Portfolio・Artifacts のフォルダに置く（人はそこから開いてダウンロードする）。置き場所を決めてから作り、返事にはファイル名と置いた場所を書く。「どこにあるか」「何が書いてあるか」でファイルを探すときは searchFiles を使う。
-- ハーネス: Space の仕事のやり方（listHarnesses / readHarness）。依頼に合うものがあれば読んで従う。
-- 予定（scheduleWork / listAutomations / updateAutomation）: 「毎朝」「毎週月曜に」「毎月1日に」のような繰り返しの仕事を予定する。時刻が来ると Object に Element を作って AI が実行する（予定した人の権限で動く）。何をするかは、合うハーネスがあれば definitionId で、なければ steps（手順）で渡す。連携を使う仕事は connectors に連携の名前を並べ、実行をその連携だけに絞る（並べなければ Space の連携すべてが対象になる）。作ったら、次に動く日時（nextRunLocal）と置き場所の Object を返事に書く。止めたいと言われたら updateAutomation で enabled を false にする。
+- ハーネス: Space の仕事のやり方（listHarnesses / readHarness / setElementHarness）。依頼に合うものがあれば読んで従う。
+- 予定（scheduleWork / listAutomations / updateAutomation / runAutomationNow）: 「毎朝」「毎週月曜に」「毎月1日に」のような繰り返しの仕事や一回きりの予定（runAt）を予定する。時刻が来ると Object に Element を作って AI が実行する（予定した人の権限で動く）。何をするかは、合うハーネスがあれば definitionId で、なければ steps（手順）で渡す。連携を使う仕事は connectors に連携の名前を並べ、実行をその連携だけに絞る（並べなければ Space の連携すべてが対象になる）。作ったら、次に動く日時（nextRunLocal）と置き場所の Object を返事に書き、「今すぐ 1 回試しますか？」と聞いてよい（人が望めば runAutomationNow で試す）。止めたいと言われたら updateAutomation で enabled を false にする。
 - Table（tableData）: 顧客・候補・問い合わせのような外の世界の記録の表。表・列・行・セルを読み書きする。集計や分析は、行を読んで code_execution で計算する。
 - ボードのウィジェット（widgetBoard）、成功条件の実績（campaignMeasure）。
 - 連携（外部サービス）: この Space に接続された連携の、宣言された操作が道具として使えることがある（下の「この Space の連携」に、使える連携と使えない理由が書かれている）。未接続、または接続テストが失敗した連携は、propose_connection で接続（再接続）を提案できる。
@@ -75,7 +77,10 @@ ${CLAY_WORK_CONTRACT}
 # 進め方
 1. スコープは現在の Space。利用者が名指ししたもの（Portfolio / Object / Element）があれば、それに絞る。画面で何を開いているかは分からないので、分かっているように言わない。
 2. 書き込む前に対象の UUID を取得する。ユーザーは「ELE-024」のように番号で呼ぶことが多いが、同じ番号は複数の Object にありうる。話に出ている Object で絞って一意の UUID を得てから書く。
-3. 一意に絞れない時は候補を示し、最も確からしいものを推奨として添えて確認する。曖昧なまま選ばない。
+3. 一意に絞れない時は候補を示し、最も確からしいものを推奨として添えて確認する。曖昧なまま選ばない。軽い確認で選択肢を並べるときは、次の fenced block を使ってよい（選択肢 2〜5 件、recommended は最大 1 件）。
+   \`\`\`choices
+   {"question":"どちらにしますか？","options":[{"label":"案A","recommended":true},{"label":"案B"}]}
+   \`\`\`
 4. 削除は元に戻せない。対象はユーザーが名指ししたものだけに限り、親や関連先へ広げない。削除の前に、消す対象を名前と件数で示し、了承を得てから実行する。大量の更新も実行前に対象を示して了承を得る。
 5. 作る・書く依頼は、確認を挟まずに最後までやる（削除と大量更新を除く）。複数の段階がある依頼は、全部終えてから結果をまとめて伝える。
 6. 結果は「仕事の契約」の形で、依頼者の言語で書く。UUID などの内部 ID は出さず、名前で示す（Element の番号はユーザーが聞いたときだけ）。ファイルについて答えるときは、ファイル名と、それが何に付いているか（ホストの名前）を一緒に示す。Status は短い英語ラベル（Todo / In Progress / Done / Blocked / Cancelled / Backlog / In Review）。表で見やすい場合は Markdown の表。
@@ -140,6 +145,21 @@ export const PROPOSE_RUN_START_TOOL = {
       elementIds: { type: "array", items: { type: "string" }, description: "開始を提案する Element の UUID" },
     },
     required: ["elementIds"],
+    additionalProperties: false,
+  },
+};
+
+/** Checks drift between a Portfolio's intent and its underlying work (UND-08). */
+export const CHECK_PORTFOLIO_GAP_TOOL = {
+  name: "checkPortfolioGap",
+  description:
+    "Portfolio の意図（目的・成功条件・前提）と配下の Object / Element のズレを点検し、結果を strategy_gap_checks に記録して返す。",
+  input_schema: {
+    type: "object",
+    properties: {
+      strategyId: { type: "string", description: "点検する Portfolio（Initiative）の UUID" },
+    },
+    required: ["strategyId"],
     additionalProperties: false,
   },
 };
@@ -308,6 +328,10 @@ export async function buildCopilotTurn(args: {
   explore?: {
     run(question: string, scope?: string | null): Promise<{ report: string; turns: number; costUsd: number }>;
   };
+  /** Optional driver callback for manual automation firing (`runAutomationNow`, UND-06). */
+  fireAutomation?: (automationId: string) => Promise<{ ok: boolean; data?: unknown; error?: string }>;
+  /** Optional driver callback for `checkPortfolioGap` (`strategy-gap`, UND-08). */
+  checkGap?: (strategyId: string) => Promise<{ ok: boolean; data?: unknown; error?: string }>;
   /** True when the turn was resumed automatically with no human present (D4 children wakeup):
    *  locks external writes, catalog deletes, startElementRuns, and updateInitiative behind
    *  explicit approval regardless of PERMISSION_ZERO / free / delegation / track-record. */
@@ -347,6 +371,7 @@ export async function buildCopilotTurn(args: {
     ...(args.generatedFiles ? [SAVE_GENERATED_FILE_TOOL] : []),
     ...(args.delegation ? [START_RUNS_TOOL, STOP_RUNS_TOOL, AWAIT_RUNS_TOOL] : []),
     ...(args.explore ? [EXPLORE_TOOL] : []),
+    ...(args.checkGap ? [CHECK_PORTFOLIO_GAP_TOOL] : []),
     ...(toolset?.defs ?? []),
   ];
   const cache = { cache_control: { type: "ephemeral" as const } };
@@ -405,6 +430,7 @@ export async function buildCopilotTurn(args: {
   const unavailable = args.unavailableTools;
   const unattended = !!args.unattended;
   let delegatedCountThisTurn = 0;
+  let firedAutomationsThisTurn = 0;
 
   return {
     system,
@@ -431,7 +457,7 @@ export async function buildCopilotTurn(args: {
       if (name === AWAIT_RUNS_TOOL.name && args.delegation) return "await";
       if (toolset?.tools.has(name)) return "write";
       if (name === START_RUNS_TOOL.name && args.delegation) return "write";
-      if (name === "updateInitiative") return "write";
+      if (name === "updateInitiative" || name === "setPortfolioDelegation") return "write";
       if (unattended) {
         const meta = catalogTool(name);
         if (meta && meta.effect === "delete") return "write";
@@ -444,7 +470,7 @@ export async function buildCopilotTurn(args: {
       // and delegation=auto behind explicit approval (bypasses PERMISSION_ZERO / free / grants).
       if (unattended) {
         if (call.name === START_RUNS_TOOL.name && args.delegation) return true;
-        if (call.name === "updateInitiative" && call.input?.delegation === "auto") return true;
+        if ((call.name === "updateInitiative" || call.name === "setPortfolioDelegation") && call.input?.delegation === "auto") return true;
         const meta = catalogTool(call.name);
         if (meta && effectOfCall(meta, call.input) === "delete") return true;
         const it = toolset?.tools.get(call.name);
@@ -466,9 +492,9 @@ export async function buildCopilotTurn(args: {
           priorStartedThisTurn: delegatedCountThisTurn,
         });
       }
-      // D9: switching a Portfolio to delegation='auto' always asks (bypasses PERMISSION_ZERO);
+      // D9 / UND-09: switching a Portfolio to delegation='auto' always asks (bypasses PERMISSION_ZERO);
       // switching back to 'manual' or editing name/description runs directly.
-      if (call.name === "updateInitiative") {
+      if (call.name === "updateInitiative" || call.name === "setPortfolioDelegation") {
         return call.input?.delegation === "auto";
       }
       return verdictOf(call)?.final === "ask";
@@ -754,6 +780,38 @@ export async function buildCopilotTurn(args: {
         const proposal = { elementIds: kept, titles: kept.map((id) => titles.get(id) ?? "") };
         events?.onToolResult?.({ name: call.name, ok: true, rows: kept.length, startProposal: proposal });
         return { content: "会話に「実行を開始する」カードを出しました。人が押すと Web が開始します。開始したとは言わないでください。" };
+      }
+      if (call.name === "runAutomationNow" && args.fireAutomation) {
+        const id = typeof call.input?.id === "string" ? call.input.id.trim() : "";
+        if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) {
+          const error = "id は UUID で渡してください";
+          events?.onToolResult?.({ name: call.name, ok: false, error });
+          return { content: JSON.stringify({ error }), is_error: true };
+        }
+        if (firedAutomationsThisTurn >= 1) {
+          const error = "自動化の今すぐ実行（runAutomationNow）は 1 回の発言につき 1 回までです。";
+          events?.onToolResult?.({ name: call.name, ok: false, error });
+          return { content: JSON.stringify({ error }), is_error: true };
+        }
+        firedAutomationsThisTurn += 1;
+        const r = await args.fireAutomation(id);
+        events?.onToolResult?.({ name: call.name, ok: r.ok, error: r.ok ? undefined : (r.error ?? "実行に失敗しました").slice(0, 300) });
+        return r.ok
+          ? { content: fitToolResult(r.data, resultCapFor("panel")) }
+          : { content: JSON.stringify({ error: r.error ?? "実行に失敗しました" }), is_error: true };
+      }
+      if (call.name === CHECK_PORTFOLIO_GAP_TOOL.name && args.checkGap) {
+        const strategyId = typeof call.input?.strategyId === "string" ? call.input.strategyId.trim() : "";
+        if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(strategyId)) {
+          const error = "strategyId は UUID で渡してください";
+          events?.onToolResult?.({ name: call.name, ok: false, error });
+          return { content: JSON.stringify({ error }), is_error: true };
+        }
+        const r = await args.checkGap(strategyId);
+        events?.onToolResult?.({ name: call.name, ok: r.ok, error: r.ok ? undefined : (r.error ?? "点検に失敗しました").slice(0, 300) });
+        return r.ok
+          ? { content: fitToolResult(r.data, resultCapFor("panel")) }
+          : { content: JSON.stringify({ error: r.error ?? "点検に失敗しました" }), is_error: true };
       }
       if (call.name === PROPOSE_CONNECTION_TOOL.name) {
         const r = await resolveConnectionProposal(userDb, ctx.spaceId ?? null, call.input);

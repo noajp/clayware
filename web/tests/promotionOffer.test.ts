@@ -13,6 +13,7 @@ const heartbeat = await import(new URL('../../supabase/functions/_shared/heartbe
 const index = readFileSync(new URL('../../supabase/functions/run-agent/index.ts', import.meta.url), 'utf8');
 const chatDriver = readFileSync(new URL('../../supabase/functions/run-agent/clay/drivers/chat.ts', import.meta.url), 'utf8');
 const heartbeatDriver = readFileSync(new URL('../../supabase/functions/run-agent/clay/drivers/heartbeat.ts', import.meta.url), 'utf8');
+const heartbeatSignalsSrc = readFileSync(new URL('../../supabase/functions/_shared/heartbeatSignals.ts', import.meta.url), 'utf8');
 
 function row(over: Record<string, unknown> = {}): Record<string, unknown> {
   return {
@@ -87,7 +88,8 @@ describe('heartbeat promotion signals', () => {
   it('the kinds exist, labelled, with their own fingerprints', () => {
     expect(heartbeat.HEARTBEAT_KIND_LABEL.promotion_review).toBe('昇格ドラフトの審査待ち');
     expect(heartbeat.HEARTBEAT_KIND_LABEL.promotion_input).toBe('昇格の起草の回答待ち');
-    expect(heartbeatDriver).toContain('kind: "promotion_review"');
-    expect(heartbeatDriver).toContain('kind: "promotion_input"');
+    expect(heartbeatDriver).toContain('readHeartbeatSignals');
+    expect(heartbeatSignalsSrc).toContain('kind: "promotion_review"');
+    expect(heartbeatSignalsSrc).toContain('kind: "promotion_input"');
   });
 });

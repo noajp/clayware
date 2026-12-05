@@ -343,12 +343,12 @@ export function approvalDisplayForCall(tools: Map<string, IntegrationTool>, c: T
         askReason: null,
       };
     }
-    // D9: dedicated approval display for switching a Portfolio to delegation='auto'.
-    if (c.name === "updateInitiative" && c.input?.delegation === "auto") {
+    // D9 / UND-09: dedicated approval display for switching a Portfolio to delegation='auto'.
+    if ((c.name === "updateInitiative" || c.name === "setPortfolioDelegation") && c.input?.delegation === "auto") {
       return {
         id: c.id,
         integration: "Clayware",
-        operation: "updateInitiative (delegation: auto)",
+        operation: `${c.name} (delegation: auto)`,
         destination: "Clayware",
         detail: "Portfolio の自律実行（auto）を有効化",
         effect: "write",
