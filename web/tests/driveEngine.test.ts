@@ -41,6 +41,26 @@ describe('pickDriveCandidates (P-36)', () => {
   });
 });
 
+describe('rootIsStartCandidate (P-36)', () => {
+  const { rootIsStartCandidate } = drive;
+  const base = { rootStatus: 'todo', claimExpiresAt: null, alreadyListed: false, now };
+
+  it('starts a fresh engaged root, in todo or in progress', () => {
+    expect(rootIsStartCandidate(base)).toBe(true);
+    expect(rootIsStartCandidate({ ...base, rootStatus: 'in_progress' })).toBe(true);
+    expect(rootIsStartCandidate({ ...base, claimExpiresAt: '2026-12-03T23:00:00Z' })).toBe(true);
+  });
+
+  it('never starts a settled, leased or already-listed root', () => {
+    expect(rootIsStartCandidate({ ...base, rootStatus: 'review' })).toBe(false);
+    expect(rootIsStartCandidate({ ...base, rootStatus: 'blocked' })).toBe(false);
+    expect(rootIsStartCandidate({ ...base, rootStatus: 'done' })).toBe(false);
+    expect(rootIsStartCandidate({ ...base, rootStatus: null })).toBe(false);
+    expect(rootIsStartCandidate({ ...base, claimExpiresAt: '2026-12-04T01:00:00Z' })).toBe(false);
+    expect(rootIsStartCandidate({ ...base, alreadyListed: true })).toBe(false);
+  });
+});
+
 describe('engagementElementSet (P-36)', () => {
   const { engagementElementSet } = drive;
   it('follows the handoff chain and sub-elements from the root', () => {

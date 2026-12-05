@@ -80,6 +80,26 @@ export function pickDriveCandidates(
   return out;
 }
 
+/** Pure. Whether the engagement's ROOT is itself a start candidate.
+ *  Candidacy originally covered only handoff successors and
+ *  sub-elements, so an engagement placed on a fresh Element kept it
+ *  counted as pending (the engagement stayed alive) yet never started
+ *  it — the work sat in todo forever (found live 2026-12-05, B3
+ *  re-proof). The root starts under the same conditions as a
+ *  successor: open status, no live lease, no open run, and not already
+ *  listed as a successor. */
+export function rootIsStartCandidate(args: {
+  rootStatus: string | null | undefined;
+  claimExpiresAt: string | null | undefined;
+  alreadyListed: boolean;
+  now: Date;
+}): boolean {
+  if (args.alreadyListed) return false;
+  if (args.rootStatus !== "todo" && args.rootStatus !== "in_progress") return false;
+  if (args.claimExpiresAt && Date.parse(args.claimExpiresAt) > args.now.getTime()) return false;
+  return true;
+}
+
 export interface DriveDeps {
   sessionFor: (userId: string) => Promise<{ jwt: string }>;
   startRun: (jwt: string, runId: string, extra?: Record<string, unknown>) => Promise<void>;
@@ -193,8 +213,9 @@ export async function runDriveEngine(
     result.spacesScanned += 1;
 
     // The engagement's element set: root + handoff chain + sub-elements.
-    const { data: rootRow } = await admin.from("elements").select("status").eq("id", eng.root_element_id).maybeSingle();
+    const { data: rootRow } = await admin.from("elements").select("status, claim_expires_at").eq("id", eng.root_element_id).maybeSingle();
     const rootStatus = (rootRow as { status?: string } | null)?.status;
+    const rootClaimExpiresAt = (rootRow as { claim_expires_at?: string | null } | null)?.claim_expires_at ?? null;
     if (rootStatus === "done" || rootStatus === "cancelled" || !rootRow) {
       await admin.from("drive_engagements").update({
         state: "ended", end_reason: rootRow ? "root_terminal" : "root_missing", ended_at: now.toISOString(),
@@ -260,6 +281,29 @@ export async function runDriveEngine(
         successors.push({
           elementId: el.id, activity_space_id: spaceId, status: el.status,
           claim_expires_at: el.claim_expires_at, driveRuns: driveCount ?? 0,
+        });
+      }
+    }
+
+    // The root itself as a start candidate (see rootIsStartCandidate):
+    // an engagement engaged on a fresh Element must start it.
+    if (rootIsStartCandidate({
+      rootStatus,
+      claimExpiresAt: rootClaimExpiresAt,
+      alreadyListed: successorIds.includes(eng.root_element_id),
+      now,
+    })) {
+      const { count: rootOpen } = await admin.from("agent_runs")
+        .select("id", { count: "exact", head: true })
+        .eq("element_id", eng.root_element_id).in("status", OPEN_RUN_STATUSES);
+      if ((rootOpen ?? 0) === 0) {
+        const { count: rootDriveCount } = await admin.from("agent_runs")
+          .select("id", { count: "exact", head: true })
+          .eq("element_id", eng.root_element_id).eq("triggered_from", "drive")
+          .gte("created_at", eng.created_at);
+        successors.push({
+          elementId: eng.root_element_id, activity_space_id: spaceId, status: rootStatus as string,
+          claim_expires_at: rootClaimExpiresAt, driveRuns: rootDriveCount ?? 0,
         });
       }
     }
