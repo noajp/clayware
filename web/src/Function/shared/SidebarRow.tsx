@@ -55,7 +55,8 @@ export function SidebarRow({
   /** Extra props for the row's button — drag listeners, aria overrides. */
   buttonProps?: ComponentProps<'button'>;
   /** Replaces the label with the caller's own control (e.g. a rename input
-   *  or a button wired to a context menu). The icon slot and padding stay. */
+   *  or a button wired to a context menu). The icon slot and padding stay.
+   *  With onClick, it is the content of the row's button instead. */
   children?: ReactNode;
   className?: string;
   ref?: Ref<HTMLDivElement>;
@@ -88,7 +89,10 @@ export function SidebarRow({
         disabled ? 'text-muted-foreground opacity-50' : active ? STATE.active : STATE.idle
       } ${className}`}
     >
-      {children !== undefined ? (
+      {/* Own content with no onClick is the caller's control (a rename input,
+          its own button); with an onClick it sits in the row's button, so the
+          click is never dropped. */}
+      {children !== undefined && !onClick ? (
         <div className="flex h-full min-w-0 flex-1 items-center gap-2 px-2">{body}</div>
       ) : (
         <button
