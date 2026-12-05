@@ -10,7 +10,12 @@ import type { ToolDef } from "./boardTools.ts";
 import { schemaHint, schemaViolationMessage, validateArgs, type ArgCheck } from "./validateArgs.ts";
 
 /** A tool as a run freezes it: whether it was deferred is part of the prefix. */
-export type RunToolDef = ToolDef & { defer?: boolean; eagerInputStreaming?: boolean };
+export type RunToolDef = ToolDef & {
+  defer?: boolean;
+  eagerInputStreaming?: boolean;
+  /** Allowed programmatic callers (tools-11, read-only tools only). */
+  allowedCallers?: readonly string[];
+};
 
 /** Connection tools beyond this many are deferred (the search step costs a
  *  turn, which pays only once there are more than a model needs at a glance). */
@@ -34,15 +39,15 @@ export function withDeferral(always: ToolDef[], deferrable: ToolDef[], limit = D
  * naming no tool here passes: its executor answers it.
  */
 export function toolArgsGate(
-  defs: readonly { name: string; input_schema: unknown }[],
+  defs: readonly { name: string; input_schema: unknown; examples?: readonly Record<string, unknown>[] }[],
   checkOf: (name: string) => ArgCheck = () => "full",
 ): (call: { name: string; input: Record<string, unknown> }) => string | null {
-  const byName = new Map(defs.map((d) => [d.name, d.input_schema]));
+  const byName = new Map(defs.map((d) => [d.name, d]));
   return (call) => {
-    if (!byName.has(call.name)) return null;
-    const schema = byName.get(call.name);
-    const problems = validateArgs(schema, call.input ?? {}, checkOf(call.name));
-    return problems.length ? schemaViolationMessage(call.name, problems, schemaHint(call.name, schema)) : null;
+    const def = byName.get(call.name);
+    if (!def) return null;
+    const problems = validateArgs(def.input_schema, call.input ?? {}, checkOf(call.name));
+    return problems.length ? schemaViolationMessage(call.name, problems, schemaHint(call.name, def.input_schema, def.examples)) : null;
   };
 }
 
@@ -55,13 +60,22 @@ export function needsToolSearch(tools: RunToolDef[]): boolean {
  * Pure. The `tools` entries the request sends: loaded tools first with the
  * cache mark on the last of them (a deferred tool may not carry one), then
  * the deferred ones. Another provider gets no deferral and no search.
+ * When `opts.streaming` is true (tools-14), client tools emit
+ * `eager_input_streaming: true` (never applied to server tools or external providers).
  */
-export function toolParamsFor(tools: RunToolDef[], cache: Record<string, unknown>, external: boolean): Record<string, unknown>[] {
+export function toolParamsFor(
+  tools: RunToolDef[],
+  cache: Record<string, unknown>,
+  external: boolean,
+  opts?: { streaming?: boolean },
+): Record<string, unknown>[] {
+  const streaming = opts?.streaming === true;
   const plain = (t: RunToolDef) => ({
     name: t.name,
     description: t.description,
     input_schema: t.input_schema,
-    ...(!external && t.eagerInputStreaming ? { eager_input_streaming: true } : {}),
+    ...(!external && (streaming || t.eagerInputStreaming) ? { eager_input_streaming: true } : {}),
+    ...(!external && t.allowedCallers?.length ? { allowed_callers: [...t.allowedCallers] } : {}),
   });
   if (external) return tools.map((t, i) => ({ ...plain(t), ...(i === tools.length - 1 ? cache : {}) }));
   const loaded = tools.filter((t) => !t.defer);

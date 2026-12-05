@@ -221,6 +221,18 @@ export function decideCall(entry: Entry, tool: CatalogTool, input: Record<string
   if (p.except?.includes(tool.name)) return "deny";
   if (p.also?.includes(tool.name)) return "allow";
   const effect = effectOfCall(tool, input);
+  // tools-08b: Element runs may create/update Table rows & cells directly,
+  // need approval to create/update table/column schema, and can never delete.
+  if (entry === "element" && tool.name === "tableData") {
+    if (effect === "read") return "allow";
+    if (effect === "write") {
+      const entity = typeof input.entity === "string" ? input.entity : "";
+      if (entity === "row" || entity === "cell") return "allow";
+      if (entity === "table" || entity === "column") return "approve";
+      return "deny";
+    }
+    return "deny";
+  }
   if (p.effects.includes(effect)) return "allow";
   if (effect === "write" && p.writeAreas?.includes(tool.area)) return "allow";
   if (effect === "write" && p.approveAreas?.includes(tool.area)) return "approve";
@@ -237,6 +249,7 @@ export function offeredIn(entry: Entry, tool: CatalogTool): boolean {
 
 /** Pure. True when a call of the tool may have to wait for approval in the entry. */
 export function mayNeedApproval(entry: Entry, name: string): boolean {
+  if (entry === "element" && name === "tableData") return true;
   const tool = BY_NAME.get(name);
   return !!tool && tool.effect !== "read" && (ENTRY_POLICIES[entry].approveAreas?.includes(tool.area) ?? false);
 }

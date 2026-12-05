@@ -1,5 +1,4 @@
 import type { ToolDef } from "../_shared/boardTools.ts";
-import { RECORD_TOOLS } from "./records.ts";
 import { isCatalogTool, toolsFor } from "../_shared/catalog.ts";
 import type { RunToolDef } from "../_shared/toolLoading.ts";
 import type { ToolKind } from "../_shared/agentLoop.ts";
@@ -101,6 +100,16 @@ export const INTERNAL_TOOLS: ToolDef[] = [
       required: ["question", "tried"],
       additionalProperties: false,
     },
+    examples: [
+      {
+        question: "対象地域の優先順位は関東と関西のどちらを先にしますか？",
+        options: [
+          { label: "関東を優先", recommended: true },
+          { label: "関西を優先" },
+        ],
+        tried: "Element の説明・関連 Portfolio・過去のコメントを確認しましたが記載がありませんでした。",
+      },
+    ],
   },
   {
     name: "complete_subelement",
@@ -114,15 +123,16 @@ export const INTERNAL_TOOLS: ToolDef[] = [
   },
   {
     name: "save_artifact",
-    description: "成果物（文書・表・下書き・データなど）を Element に保存する。Space の Artifacts にもファイル（markdown なら .md）として置かれ、Element を見られる人なら誰でも読める。title には版番号や日付を入れない：同じ title で保存し直すと、同じファイルの新しい版になる。任務が成果物を求めるときだけ使う。",
+    description: "成果物（文書・表・下書き・データなど）を Element に保存する。Space の Artifacts にもファイル（markdown なら .md）として置かれ、Element を見られる人なら誰でも読める。title には版番号や日付を入れない：同じ title で保存し直すと、同じファイルの新しい版になる。code_execution で $OUTPUT_DIR に書き出したファイルは file にファイル名を渡して保存できる。任務が成果物を求めるときだけ使う。",
     input_schema: {
       type: "object",
       properties: {
-        title: { type: "string" },
-        content: { type: "string", description: "成果物の本文" },
-        format: { type: "string", enum: ["markdown", "html", "text", "csv", "json"] },
+        title: { type: "string", description: "成果物の題名（版番号や日付を入れない）" },
+        content: { type: "string", description: "成果物の本文（file を指定する場合は省略可）" },
+        file: { type: "string", description: "code_execution で $OUTPUT_DIR に書き出したファイル名（例: chart.png, report.xlsx）" },
+        format: { type: "string", enum: ["markdown", "html", "text", "csv", "json"], description: "本文の形式（既定 markdown）" },
       },
-      required: ["title", "content"],
+      required: ["title"],
       additionalProperties: false,
     },
   },
@@ -168,6 +178,16 @@ export const INTERNAL_TOOLS: ToolDef[] = [
       required: ["outcome", "summary", "message"],
       additionalProperties: false,
     },
+    examples: [
+      {
+        outcome: "completed",
+        summary: "競合 3 社の料金調査を完了し報告書を保存",
+        message: "競合 3 社の公式料金ページを確認し、比較表を成果物「料金比較レポート」に保存しました。",
+        claims: [
+          { text: "A 社スタンダードプランは月額 2,000 円", source: "https://example.com/pricing", retrievedAt: "2026-12-05T00:00:00Z", type: "price" },
+        ],
+      },
+    ],
   },
 ];
 
@@ -188,8 +208,7 @@ export const ROUND_TOOL: ToolDef = {
   },
 };
 
-// Saving and reading the Portfolio's Tables is the run's own work, like saving an artifact.
-const INTERNAL = new Set([...INTERNAL_TOOLS.map((t) => t.name), ROUND_TOOL.name, ...RECORD_TOOLS.map((t) => t.name)]);
+const INTERNAL = new Set([...INTERNAL_TOOLS.map((t) => t.name), ROUND_TOOL.name]);
 
 /** The run's own tools, then the catalog's (its core loaded, the rest found by search). */
 export function baseAgentTools(): RunToolDef[] {

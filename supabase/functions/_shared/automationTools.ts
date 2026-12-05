@@ -86,6 +86,16 @@ export const AUTOMATION_WRITE_TOOLS: ToolDef[] = [
       required: ["spaceId", "name", "objectId"],
       additionalProperties: false,
     },
+    examples: [
+      {
+        spaceId: "00000000-0000-0000-0000-000000000001",
+        name: "週次の売上報告",
+        objectId: "00000000-0000-0000-0000-000000000002",
+        cron: "0 9 * * 1",
+        timezone: "Asia/Tokyo",
+        steps: "- 先週の売上を集計する\n- 結果を報告する",
+      },
+    ],
   },
   {
     name: "updateAutomation",

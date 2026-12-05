@@ -38,13 +38,14 @@ export const NOTE_WRITE_TOOLS: ToolDef[] = [
   },
   {
     name: "writeNote",
-    description: "Note の page の本文を書く。mode: replace（置き換える。既定）か append（後ろに足す）。本人が作った Note だけ。",
+    description: "Note の page の本文を書く。mode: replace（置き換える。既定）か append（後ろに足す）。本人が作った Note だけ。replace のときは readNote で得た contentUpdatedAt を expectedUpdatedAt に渡すと、途中の更新を上書きせずに済む。",
     input_schema: {
       type: "object",
       properties: {
         id: { type: "string", description: "page の UUID" },
         markdown: { type: "string", description: "書き込む本文（Markdown）" },
         mode: { type: "string", enum: ["replace", "append"], description: "replace（置き換え、既定）か append（末尾追記）" },
+        expectedUpdatedAt: { type: "string", description: "readNote の contentUpdatedAt（replace 時に一致しなければ拒否して読み直しを促す）" },
       },
       required: ["id", "markdown"],
       additionalProperties: false,
@@ -166,8 +167,16 @@ export async function runNoteTool(
       if (!note) return { ok: false, error: "Note not found" };
       if ((note as { type: string }).type !== "file") return { ok: false, error: "Only a page has a body" };
       if ((note as { created_by: string }).created_by !== userId) return { ok: false, error: "Only the person who made this Note can write it" };
-      const { data: content, error: rErr } = await db.from("note_contents").select("html").eq("note_id", id).maybeSingle();
+      const { data: content, error: rErr } = await db.from("note_contents").select("html, updated_at").eq("note_id", id).maybeSingle();
       if (rErr) throw rErr;
+      const expectedUpdatedAt = str("expectedUpdatedAt");
+      const currentUpdatedAt = (content as { updated_at?: string | null } | null)?.updated_at ?? null;
+      if (mode === "replace" && expectedUpdatedAt && currentUpdatedAt && currentUpdatedAt !== expectedUpdatedAt) {
+        return {
+          ok: false,
+          error: `Note が読み取り後に更新されています（現在の contentUpdatedAt: ${currentUpdatedAt}）。readNote で読み直してから writeNote を呼んでください。`,
+        };
+      }
       const html = nextNoteHtml((content as { html?: string } | null)?.html ?? "", String(input.markdown ?? ""), mode);
       const { error: wErr } = content
         ? await db.from("note_contents").update({ html, updated_at: new Date().toISOString() }).eq("note_id", id)

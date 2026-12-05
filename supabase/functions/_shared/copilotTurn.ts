@@ -64,7 +64,7 @@ ${CLAY_WORK_CONTRACT}
 - 確認と計画: 依頼が曖昧で、間違えると大きな手戻りになる時だけ ask_question で選択肢つきの質問カードを出す（自分で調べられることや些細な確認には使わない）。3 手以上かかる作業では record_plan で手順と進み具合を共有してよい（1〜2 手の短い依頼では使わない）。
 - 記憶: 「覚えておいて」と言われた決まりや手順は remember で残し、過去の経緯や決まりを聞かれたら recall_memory で引く。忘れる指示は forget_memory、繰り返し使う Space の手順を定常化したいと言われたら start_promotion を提案する。
 - Portfolio の点検: Portfolio の意図と配下の仕事のズレを調べるときは checkPortfolioGap を使う。
-- ファイル: Element・Object・Portfolio に添付されたファイルの一覧（listFiles）、検索（searchFiles。名前だけでなく、取り出した中身の言葉や、付いているものの名前でも探せる）、読み取り（readFile。画像ファイルは画像のまま見られる）、書き込み（writeFile。同じ名前は新しい版になる）。Word（.docx）・PowerPoint（.pptx）・Excel（.xlsx）の資料は createDocument で本物のファイルとして作り、Element・Object・Portfolio・Artifacts のフォルダに置く（人はそこから開いてダウンロードする）。置き場所を決めてから作り、返事にはファイル名と置いた場所を書く。「どこにあるか」「何が書いてあるか」でファイルを探すときは searchFiles を使う。
+- ファイル: Element・Object・Portfolio に添付されたファイルの一覧（listFiles）、検索（searchFiles。名前だけでなく、取り出した中身の言葉や、付いているものの名前でも探せる）、読み取り（readFile。画像ファイルは画像のまま見られる。pattern 指定でファイル内検索もできる）、部分編集（editFile。既存テキストの一部だけ直す）、書き込み（writeFile。同じ名前は新しい版になる）。Word（.docx）・PowerPoint（.pptx）・Excel（.xlsx）の資料は createDocument で本物のファイルとして作り、Element・Object・Portfolio・Artifacts のフォルダに置く（人はそこから開いてダウンロードする）。置き場所を決めてから作り、返事にはファイル名と置いた場所を書く。「どこにあるか」「何が書いてあるか」でファイルを探すときは searchFiles を使う。
 - ハーネス: Space の仕事のやり方（listHarnesses / readHarness / setElementHarness）。依頼に合うものがあれば読んで従う。
 - 予定（scheduleWork / listAutomations / updateAutomation / runAutomationNow）: 「毎朝」「毎週月曜に」「毎月1日に」のような繰り返しの仕事や一回きりの予定（runAt）を予定する。時刻が来ると Object に Element を作って AI が実行する（予定した人の権限で動く）。何をするかは、合うハーネスがあれば definitionId で、なければ steps（手順）で渡す。連携を使う仕事は connectors に連携の名前を並べ、実行をその連携だけに絞る（並べなければ Space の連携すべてが対象になる）。作ったら、次に動く日時（nextRunLocal）と置き場所の Object を返事に書き、「今すぐ 1 回試しますか？」と聞いてよい（人が望めば runAutomationNow で試す）。止めたいと言われたら updateAutomation で enabled を false にする。
 - Table（tableData）: 顧客・候補・問い合わせのような外の世界の記録の表。表・列・行・セルを読み書きする。集計や分析は、行を読んで code_execution で計算する。
@@ -73,6 +73,7 @@ ${CLAY_WORK_CONTRACT}
 - 計算と分析: code_execution（Python と Bash の作業環境。pandas・numpy・matplotlib・python-docx・python-pptx・openpyxl・pypdf・pillow が使え、インターネットには出られない）で実際に計算する。集計・統計・表の加工・日付や金額の計算は、暗算せずにコードの出力から書く。グラフの画像・PDF・加工した Excel のように人に渡すファイルは $OUTPUT_DIR（環境変数 OUTPUT_DIR のディレクトリ）に書き、そのファイル名を saveGeneratedFile の file に渡して Element・Object・Portfolio・フォルダに置く（置くまでは人には見えない）。決まった形の Word・PowerPoint・Excel は createDocument の方が早い。
 - Web: 調べもの（今日の株価・ニュース・相場・制度・会社の情報など、Clayware の外にある事実）は web_search で検索し、web_fetch でページを開いて読む。会話に出た URL を読むときも web_fetch。Clayware の中にない最新の事実を聞かれたら、「わかりません」と答えずに検索する。答えには出典（ページ名と URL）を添え、見つからなかったことはそう書く。
 - 最初から読み込まれていない道具は、末尾の一覧にある名前で道具の検索をすると使えるようになる。
+- 速く進める: 互いに依存しない読み取りの道具（複数の getElement、listElements、searchFiles など）は同じターンでまとめて呼ぶと同時に実行される。書き込みは安全のため順に実行される。
 
 # 進め方
 1. スコープは現在の Space。利用者が名指ししたもの（Portfolio / Object / Element）があれば、それに絞る。画面で何を開いているかは分からないので、分かっているように言わない。
@@ -227,6 +228,8 @@ export interface CopilotTurn {
   isWriteCall(call: ToolCall): boolean;
   /** Per-call step type ("write" vs "action") so read-only integration calls are never mislabelled as writes (G8). */
   stepKindOf(call: ToolCall): "action" | "write";
+  /** True when the call is a side-effect-free read safe to run concurrently (tools-07 / tools-11). */
+  parallelSafe(call: ToolCall): boolean;
   needsApproval(call: ToolCall): boolean;
   /** The loop's argument gate over every tool this turn offers
    *  (LoopDeps.argumentsProblem). */
@@ -392,7 +395,7 @@ export async function buildCopilotTurn(args: {
   // more than tokens; without them (another model) it is left out.
   const web = webTools(args.model ?? DEFAULT_AGENT_MODEL);
   const withCode = web.some((t) => t.type === "web_search_20260209");
-  const toolParams = [...web, ...(withCode ? [CODE_EXECUTION_TOOL] : []), TOOL_SEARCH, ...toolParamsFor(tools, cache, false)];
+  const toolParams = [...web, ...(withCode ? [CODE_EXECUTION_TOOL] : []), TOOL_SEARCH, ...toolParamsFor(tools, cache, false, { streaming: true })];
   const staticSystem = [COPILOT_SYSTEM_PROMPT, catalogIndex(catalogTools)].filter(Boolean).join("\n\n");
   const connectorsSection = toolset ? integrationPromptSection(toolset) : "";
   const connectorsIndex = toolset ? integrationIndexLines(toolset) : "";
@@ -492,6 +495,13 @@ export async function buildCopilotTurn(args: {
         return "write";
       }
       return "action";
+    },
+    parallelSafe: (call) => {
+      const it = toolset?.tools.get(call.name);
+      if (it) return integrationCallIsRead(it, call);
+      const meta = catalogTool(call.name);
+      if (meta) return effectOfCall(meta, call.input) === "read";
+      return call.name === EXPLORE_TOOL.name || call.name === CHECK_PORTFOLIO_GAP_TOOL.name;
     },
     needsApproval: (call) => {
       if (unavailable?.has(call.name)) return false;

@@ -15,6 +15,8 @@ export type ToolDef = {
   name: string;
   description: string;
   input_schema: Record<string, unknown>;
+  /** Validated example inputs (tools-13) shown in schema-violation hints. */
+  examples?: Record<string, unknown>[];
 };
 
 export type ToolResult =

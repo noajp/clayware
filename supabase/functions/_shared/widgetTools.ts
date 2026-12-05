@@ -30,6 +30,11 @@ export const WIDGET_TOOLS = [
       required: ['action', 'entity'],
       additionalProperties: false,
     },
+    examples: [
+      { action: 'list', entity: 'table' },
+      { action: 'create', entity: 'row', tableId: '00000000-0000-0000-0000-000000000001', patch: { order_index: 0 } },
+      { action: 'update', entity: 'cell', rowId: '00000000-0000-0000-0000-000000000002', columnId: '00000000-0000-0000-0000-000000000003', patch: { value: '完了' } },
+    ],
   },
   {
     name: 'widgetBoard',
