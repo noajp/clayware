@@ -100,13 +100,13 @@ Claude（Messages API・Managed Agents・Claude Code・Agent SDK）の Agentic �
 | 12 | [`CUX-08`](2026-12-clay-agentic-port/chat-ux.md#cux-08) | chat-ux | P1 | M | needs_change | サブエージェントへの委任と、その経過を親の会話で見る | 完了 |
 | 13 | [`CUX-15`](2026-12-clay-agentic-port/chat-ux.md#cux-15) | chat-ux | P2 | M | sound | 裏の仕事が終わった時の通知 | 完了 |
 | 14 | [`CUX-20`](2026-12-clay-agentic-port/chat-ux.md#cux-20) | chat-ux | P1 | S | sound | 実行の画面でも質問に答えられる・計画が見える（すでにある機能の出し方） | 完了 |
-| 15 | [`UND-05`](2026-12-clay-agentic-port/underused.md#und-05) | underused | P1 | S | needs_change | Skills（仕事のやり方の読み込み）とサブエージェントごとのモデル選択 | 未着手 |
-| 16 | [`UND-06`](2026-12-clay-agentic-port/underused.md#und-06) | underused | P1 | M | needs_change | スケジュール実行（scheduled agents）と「今すぐ実行」 | 未着手 |
-| 17 | [`UND-07`](2026-12-clay-agentic-port/underused.md#und-07) | underused | P1 | S | sound | タスクの状況確認（実行の一覧・ログ・待ちの確認） | 未着手 |
-| 18 | [`UND-08`](2026-12-clay-agentic-port/underused.md#und-08) | underused | P1 | L | needs_change | 計画づくり（plan mode の計画）とタスクリストへの展開 | 未着手 |
-| 19 | [`UND-09`](2026-12-clay-agentic-port/underused.md#und-09) | underused | P1 | S | needs_change | ワークフロー（依存のあるタスクを順に自動で進める） | 未着手 |
-| 20 | [`UND-13`](2026-12-clay-agentic-port/underused.md#und-13) | underused | P2 | S | needs_change | メモリ（記憶の読み書き） | 未着手 |
-| 21 | [`UND-14`](2026-12-clay-agentic-port/underused.md#und-14) | underused | P2 | S | needs_change | AskUserQuestion（選択肢つきの質問） | 未着手 |
+| 15 | [`UND-05`](2026-12-clay-agentic-port/underused.md#und-05) | underused | P1 | S | needs_change | Skills（仕事のやり方の読み込み）とサブエージェントごとのモデル選択 | 完了 |
+| 16 | [`UND-06`](2026-12-clay-agentic-port/underused.md#und-06) | underused | P1 | M | needs_change | スケジュール実行（scheduled agents）と「今すぐ実行」 | 完了 |
+| 17 | [`UND-07`](2026-12-clay-agentic-port/underused.md#und-07) | underused | P1 | S | sound | タスクの状況確認（実行の一覧・ログ・待ちの確認） | 完了 |
+| 18 | [`UND-08`](2026-12-clay-agentic-port/underused.md#und-08) | underused | P1 | L | needs_change | 計画づくり（plan mode の計画）とタスクリストへの展開 | 完了 |
+| 19 | [`UND-09`](2026-12-clay-agentic-port/underused.md#und-09) | underused | P1 | S | needs_change | ワークフロー（依存のあるタスクを順に自動で進める） | 完了 |
+| 20 | [`UND-13`](2026-12-clay-agentic-port/underused.md#und-13) | underused | P2 | S | needs_change | メモリ（記憶の読み書き） | 完了 |
+| 21 | [`UND-14`](2026-12-clay-agentic-port/underused.md#und-14) | underused | P2 | S | needs_change | AskUserQuestion（選択肢つきの質問） | 完了 |
 | 22 | [`G2-undo-restore`](2026-12-clay-agentic-port/governance.md#g2-undo-restore) | governance | P1 | M | needs_change | Claude Code の checkpoint / rewind（変更を戻せるから編集は軽く通す、acceptEdits の前提） | 未着手 |
 | 23 | [`G7-unbacked-claim-check`](2026-12-clay-agentic-port/governance.md#g7-unbacked-claim-check) | governance | P1 | S | needs_change | Stop hook（終わる前に条件を確かめ、満たさなければ続けさせる） | 未着手 |
 | 24 | [`G8-permission-audit`](2026-12-clay-agentic-port/governance.md#g8-permission-audit) | governance | P2 | M | needs_change | evaluated_permission / evaluation（各呼び出しがどう判定されたかを記録に残す）と session viewe… | 未着手 |

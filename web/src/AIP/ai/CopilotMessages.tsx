@@ -14,6 +14,7 @@ import { toolCardOf, type ToolCardKind } from './copilotToolCards';
 import { ToolCallCard } from '@/Function/shared/ToolCallCard';
 import { ThinkingTrace } from '@/Function/shared/ThinkingTrace';
 import { splitAnswer } from './chartSpec';
+import { ChatChoices } from './ChatChoices';
 import { ChatElementList } from './ChatElementList';
 import { CHART_CARD_CLASS } from './chartColors';
 import { CreatedEntities } from './CreatedEntityCard';
@@ -34,7 +35,7 @@ const ChatChart = dynamic(() => import('./ChatChart'), { ssr: false, loading: ()
  *  (a question); the time shows beside them. */
 export function CopilotMessageView({
   message, streaming, onRetry, onEdit, onDecideApproval, canRememberApproval, spaceId,
-  onContinueConnection, onContinueCredential, onChartColors, onQuestionAnswered, onSavePlanAsElements,
+  onContinueConnection, onContinueCredential, onChartColors, onQuestionAnswered, onSavePlanAsElements, onPickChoice,
 }: {
   message: CopilotMessage;
   streaming: boolean;
@@ -60,6 +61,8 @@ export function CopilotMessageView({
   onQuestionAnswered?: () => void;
   /** Called when the person clicks "Save as Elements" on a settled ChatPlan (CUX-06). */
   onSavePlanAsElements?: (steps: readonly ChatPlanStep[]) => void;
+  /** Called when the person picks an option from a ```choices card (UND-14). */
+  onPickChoice?: (label: string) => void;
 }) {
   const { t } = useI18n();
   const [startedFromProposal, setStartedFromProposal] = useState<ChatRunCardItem[]>([]);
@@ -93,7 +96,8 @@ export function CopilotMessageView({
       <ToolSteps events={events} live={streaming} answered={!!message.content} />
       {message.content && (
         <Answer content={message.content} chartColors={message.chartColors} settled={settled}
-          writing={streaming && !message.done} onChartColors={settled ? onChartColors : undefined} />
+          writing={streaming && !message.done} onChartColors={settled ? onChartColors : undefined}
+          onPickChoice={settled ? onPickChoice : undefined} />
       )}
       {message.approvals?.map((a) => (
         <ApprovalCard key={a.inputHash} approval={a} canRemember={canRememberApproval}
@@ -278,7 +282,7 @@ function CopyButton({ text }: { text: string }) {
  *  Charts are counted as they are met: a chart's ordinal in the message
  *  keys the person's colors on it (chartColors), the same index the
  *  message is rendered by. */
-function Answer({ content, chartColors, settled, writing, onChartColors }: {
+function Answer({ content, chartColors, settled, writing, onChartColors, onPickChoice }: {
   content: string;
   /** The answer is still arriving: a caret stands after its last word. */
   writing?: boolean;
@@ -287,6 +291,8 @@ function Answer({ content, chartColors, settled, writing, onChartColors }: {
   settled?: boolean;
   /** Present on a settled answer the person may recolor. */
   onChartColors?: (chartIndex: number, colors: Record<string, string>) => void;
+  /** Present on a settled answer whose ```choices card can send a reply (UND-14). */
+  onPickChoice?: (label: string) => void;
 }) {
   const parts = useMemo(() => splitAnswer(content), [content]);
   // Each chart part's ordinal among the message's charts (-1 for prose).
@@ -303,7 +309,9 @@ function Answer({ content, chartColors, settled, writing, onChartColors }: {
               onColorsChange={onChartColors ? (next) => onChartColors(ordinals[i], next) : undefined} />
           : p.kind === 'elements'
             ? <ChatElementList key={i} items={p.items} />
-            : <div key={i} className={`h-52 ${CHART_CARD_CLASS} animate-pulse`} />)}
+            : p.kind === 'choices'
+              ? <ChatChoices key={i} spec={p.spec} onPick={onPickChoice} />
+              : <div key={i} className={`h-52 ${CHART_CARD_CLASS} animate-pulse`} />)}
     </div>
   );
 }

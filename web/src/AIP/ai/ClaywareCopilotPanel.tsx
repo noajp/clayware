@@ -577,6 +577,7 @@ export function ClaywareCopilotPanel({ open, onOpenChange, subject = null, varia
                     onContinueCredential={!streaming && m.role === 'assistant' ? (c) => send(t('Please continue "{work}" (entered credentials for {label}).', { work: c.waitingFor || t('the pending work'), label: c.label }), { context: contextNow() }) : undefined}
                     onQuestionAnswered={sessionId ? () => { void attach(sessionId); } : undefined}
                     onSavePlanAsElements={!streaming && m.role === 'assistant' ? (steps) => send(t('Please save these plan steps as Elements: {steps}', { steps: steps.map((s) => s.title).join(', ') }), { context: contextNow() }) : undefined}
+                    onPickChoice={!streaming && !noClay && m.role === 'assistant' && i === messages.length - 1 ? (label) => send(label, { context: contextNow() }) : undefined}
                     onChartColors={m.role === 'assistant' ? (chartIndex, colors) => setChartColors(i, chartIndex, colors) : undefined}
                     onDecideApproval={!streaming && m.role === 'assistant' ? (a, approve, opts) => void decideApproval(a, approve, opts) : undefined} />
                 ))}

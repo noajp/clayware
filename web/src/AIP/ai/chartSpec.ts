@@ -19,10 +19,16 @@ export interface ChartSpec {
   stacked?: boolean;
 }
 
+export interface ChoicesSpec {
+  question?: string;
+  options: { label: string; recommended?: boolean }[];
+}
+
 export type AnswerPart =
   | { kind: 'text'; text: string }
   | { kind: 'chart'; spec: ChartSpec }
   | { kind: 'elements'; items: ElementListItem[] }
+  | { kind: 'choices'; spec: ChoicesSpec }
   | { kind: 'pending' };
 
 /** One Element in an answer's list: what a card shows. The model writes
@@ -100,11 +106,42 @@ export function parseChartSpec(raw: string): ChartSpec | null {
   };
 }
 
-const FENCE = /```(chart|elements)[^\n]*\n([\s\S]*?)```/g;
+/** Pure. Parses a ```choices fenced block (UND-14): requires 2–5 distinct
+ *  non-empty options and at most 1 `recommended: true`. Malformed JSON or
+ *  out-of-range specs return null so the block renders as plain prose. */
+export function parseChoicesSpec(raw: string): ChoicesSpec | null {
+  let v: unknown;
+  try { v = JSON.parse(raw); } catch { return null; }
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return null;
+  const o = v as { question?: unknown; options?: unknown };
+  if (!Array.isArray(o.options) || o.options.length < 2 || o.options.length > 5) return null;
+  const seen = new Set<string>();
+  const options: { label: string; recommended?: boolean }[] = [];
+  let recommendedCount = 0;
+  for (const item of o.options) {
+    const label = typeof item === 'string'
+      ? item.trim()
+      : (item && typeof item === 'object' && typeof (item as { label?: unknown }).label === 'string'
+        ? (item as { label: string }).label.trim()
+        : '');
+    if (!label) return null;
+    const key = label.replace(/\s+/g, ' ').toLowerCase();
+    if (seen.has(key)) return null;
+    seen.add(key);
+    const rec = item !== null && typeof item === 'object' && (item as { recommended?: unknown }).recommended === true;
+    if (rec) recommendedCount += 1;
+    options.push({ label, ...(rec ? { recommended: true } : {}) });
+  }
+  if (recommendedCount > 1) return null;
+  const question = typeof o.question === 'string' && o.question.trim() ? o.question.trim().slice(0, 300) : undefined;
+  return { ...(question ? { question } : {}), options };
+}
 
-/** Splits an answer into prose and charts. A chart block still being
- *  streamed (opened, not yet closed) is `pending`; a block that is not a
- *  valid spec stays in the prose as code. */
+const FENCE = /```(chart|elements|choices)[^\n]*\n([\s\S]*?)```/g;
+
+/** Splits an answer into prose, charts, element lists, and choice cards. A
+ *  fenced block still being streamed (opened, not yet closed) is `pending`; a
+ *  block that is not a valid spec stays in the prose as code. */
 export function splitAnswer(content: string): AnswerPart[] {
   const parts: AnswerPart[] = [];
   let last = 0;
@@ -112,16 +149,21 @@ export function splitAnswer(content: string): AnswerPart[] {
     const before = content.slice(last, m.index);
     const spec = m[1] === 'chart' ? parseChartSpec(m[2]) : null;
     const items = m[1] === 'elements' ? parseElementList(m[2]) : null;
-    if (spec || items) {
+    const choices = m[1] === 'choices' ? parseChoicesSpec(m[2]) : null;
+    if (spec || items || choices) {
       if (before.trim()) parts.push({ kind: 'text', text: before });
-      parts.push(spec ? { kind: 'chart', spec } : { kind: 'elements', items: items! });
+      parts.push(
+        spec ? { kind: 'chart', spec }
+          : items ? { kind: 'elements', items }
+            : { kind: 'choices', spec: choices! },
+      );
     } else {
       parts.push({ kind: 'text', text: before + m[0] });
     }
     last = m.index! + m[0].length;
   }
   const rest = content.slice(last);
-  const opens = [rest.indexOf('```chart'), rest.indexOf('```elements')].filter((i) => i >= 0);
+  const opens = [rest.indexOf('```chart'), rest.indexOf('```elements'), rest.indexOf('```choices')].filter((i) => i >= 0);
   const open = opens.length ? Math.min(...opens) : -1;
   if (open >= 0) {
     if (rest.slice(0, open).trim()) parts.push({ kind: 'text', text: rest.slice(0, open) });

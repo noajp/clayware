@@ -9,6 +9,7 @@ import { questionTicketView } from '@/Function/shared/questionTicketModel';
 import { Button } from '@/ui/button';
 import { Textarea } from '@/ui/textarea';
 import { Checkbox } from '@/ui/checkbox';
+import { ChoiceButtons } from '@/Function/shared/ChoiceButtons';
 
 /**
  * Shared question ticket card (CUX-05 / CUX-20 / B12), rendered in three
@@ -153,20 +154,13 @@ export function QuestionTicketCard({
       {view.status === 'open' && canAnswer && (
         <div className="space-y-3">
           {view.options.length > 0 && (
-            <div className="flex flex-wrap items-start gap-2">
-              {view.options.map((o) => (
-                <Button key={o.label} variant={sending === o.label || o.recommended ? 'primary' : 'secondary'} size={compact ? 'sm' : 'md'} disabled={working}
-                  aria-pressed={sending === o.label}
-                  onClick={() => void answer({ option: o.label })} className="gap-2">
-                  <span>{o.label}</span>
-                  {o.recommended && (
-                    <span className="rounded-[4px] bg-primary-foreground/20 px-1.5 py-0.5 text-[10.5px] font-medium text-primary-foreground">
-                      {t('Recommended')}
-                    </span>
-                  )}
-                </Button>
-              ))}
-            </div>
+            <ChoiceButtons
+              options={view.options}
+              disabled={working}
+              selectedLabel={sending}
+              size={compact ? 'sm' : 'md'}
+              onSelect={(label) => void answer({ option: label })}
+            />
           )}
           <div>
             <label htmlFor={`question-free-${ticket.id}`} className={`${FONT.sm} text-muted-foreground`}>

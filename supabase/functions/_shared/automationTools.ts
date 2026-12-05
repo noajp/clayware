@@ -103,6 +103,18 @@ export const AUTOMATION_WRITE_TOOLS: ToolDef[] = [
       additionalProperties: false,
     },
   },
+  {
+    name: "runAutomationNow",
+    description: "予定した自動化を今すぐ 1 回試しに実行する（持ち主だけ・1 回の発言につき 1 回まで）。実行結果（eventId / runId / elementId）を返す。",
+    input_schema: {
+      type: "object",
+      properties: {
+        id: { type: "string", description: "実行する自動化の UUID（listAutomations）" },
+      },
+      required: ["id"],
+      additionalProperties: false,
+    },
+  },
 ];
 
 export const AUTOMATION_TOOL_NAMES = new Set([...AUTOMATION_READ_TOOLS, ...AUTOMATION_WRITE_TOOLS].map((t) => t.name));
@@ -187,6 +199,55 @@ export function checkedSchedule(cron: unknown, timezone: string, now: Date): { c
   return { cron: expr, next, reads: describeCron(expr) };
 }
 
+/** Pure. Returns a warning string when a Space has no active in-Clayware AI Worker
+ *  capable of running scheduled automations (UND-06). */
+export function aiWorkerWarning(
+  workers: readonly { type?: string | null; status?: string | null; ai_config?: unknown }[],
+): string | null {
+  const hasWorker = workers.some(
+    (w) => w.type === "ai_agent" && w.status === "active"
+      && (w.ai_config as Record<string, unknown> | null)?.runner !== "claude-code",
+  );
+  return hasWorker
+    ? null
+    : "この Space には Clayware 内で動く有効な AI Worker がいないため、時刻が来ても実行が失敗します。設定のチームで AI Worker を追加してください。";
+}
+
+export interface AutomationEventSummary {
+  id: string;
+  automation_id: string;
+  source: string;
+  status: string;
+  element_id: string | null;
+  run_id: string | null;
+  error: string | null;
+  created_at: string;
+}
+
+/** Pure. Groups up to `limitPerAutomation` most recent events per automation id (UND-06). */
+export function groupRecentAutomationEvents(
+  events: readonly AutomationEventSummary[],
+  limitPerAutomation = 3,
+): Map<string, Omit<AutomationEventSummary, "automation_id">[]> {
+  const out = new Map<string, Omit<AutomationEventSummary, "automation_id">[]>();
+  const sorted = [...events].sort((a, b) => b.created_at.localeCompare(a.created_at));
+  for (const ev of sorted) {
+    const list = out.get(ev.automation_id) ?? [];
+    if (list.length >= limitPerAutomation) continue;
+    list.push({
+      id: ev.id,
+      source: ev.source,
+      status: ev.status,
+      element_id: ev.element_id,
+      run_id: ev.run_id,
+      error: ev.error,
+      created_at: ev.created_at,
+    });
+    out.set(ev.automation_id, list);
+  }
+  return out;
+}
+
 const localTime = (d: Date, tz: string) =>
   new Intl.DateTimeFormat("ja-JP", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit", weekday: "short", hour: "2-digit", minute: "2-digit" }).format(d);
 
@@ -203,10 +264,25 @@ export async function runAutomationTool(
       if (!UUID.test(spaceId)) return { ok: false, error: "spaceId は UUID で渡してください" };
       const { data, error } = await db.from("automations").select(COLUMNS).eq("activity_space_id", spaceId).order("created_at");
       if (error) throw error;
-      const rows = ((data ?? []) as { cron: string | null; timezone: string; next_run_at: string | null }[]).map((a) => ({
+      const list = (data ?? []) as { id: string; cron: string | null; timezone: string; next_run_at: string | null }[];
+      const ids = list.map((a) => a.id);
+      let recentByAuto = new Map<string, Omit<AutomationEventSummary, "automation_id">[]>();
+      if (ids.length) {
+        try {
+          const { data: evRows } = await db
+            .from("automation_events")
+            .select("id, automation_id, source, status, element_id, run_id, error, created_at")
+            .in("automation_id", ids)
+            .order("created_at", { ascending: false })
+            .limit(Math.min(ids.length * 5, 100));
+          recentByAuto = groupRecentAutomationEvents((evRows ?? []) as AutomationEventSummary[], 3);
+        } catch { /* best-effort recent events */ }
+      }
+      const rows = list.map((a) => ({
         ...a,
         ...(a.cron ? { reads: (() => { try { return describeCron(a.cron); } catch { return null; } })() } : {}),
         ...(a.next_run_at ? { nextRunLocal: localTime(new Date(a.next_run_at), a.timezone) } : {}),
+        recentEvents: recentByAuto.get(a.id) ?? [],
       }));
       return { ok: true, data: rows, meta: { rows: rows.length } };
     }
@@ -291,14 +367,40 @@ export async function runAutomationTool(
         const { data: rows } = await db.from("integrations").select("name, preset, enabled, auth_type, secret_id, last_test").eq("activity_space_id", spaceId);
         warnings = connectorWarnings(named, (rows ?? []) as ConnectorRow[]);
       }
+      // UND-06: warn when the Space lacks an active in-Clayware AI Worker.
+      let workerWarn: string | null = null;
+      try {
+        const { data: workerRows } = await db
+          .from("workers")
+          .select("type, status, ai_config")
+          .eq("activity_space_id", spaceId)
+          .eq("type", "ai_agent")
+          .eq("status", "active");
+        if (Array.isArray(workerRows)) {
+          workerWarn = aiWorkerWarning(workerRows as { type?: string | null; status?: string | null; ai_config?: unknown }[]);
+        }
+      } catch { /* best-effort worker check */ }
       return {
         ok: true,
         data: {
           ...data, reads, nextRunLocal: localTime(nextRunAt, timezone), runsAs: "予定した人の権限",
           ...(runOnce ? { runOnce: true } : {}),
           ...(warnings.length ? { connectorWarnings: warnings } : {}),
+          ...(workerWarn ? { workerWarning: workerWarn } : {}),
         },
       };
+    }
+
+    if (name === "runAutomationNow") {
+      const id = String(input.id ?? "");
+      if (!UUID.test(id)) return { ok: false, error: "id は UUID で渡してください" };
+      const { data: current, error: readError } = await db.from("automations").select("id, name, owner_id").eq("id", id).maybeSingle();
+      if (readError) throw readError;
+      if (!current) return { ok: false, error: "その自動化が見つからないか、見る権限がありません" };
+      if ((current as { owner_id?: string | null }).owner_id !== userId) {
+        return { ok: false, error: "今すぐ実行できるのは、その自動化を作った本人だけです" };
+      }
+      return { ok: false, error: "この入口からは自動化の即時実行を起動できません（Clay のチャットまたは Automations 画面から実行してください）" };
     }
 
     if (name === "updateAutomation") {
