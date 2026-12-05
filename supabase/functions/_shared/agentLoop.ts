@@ -205,13 +205,6 @@ export interface LoopDeps {
   revisionMessage?(verdict: Verdict, revision: number): Promise<string | null> | string | null;
   /** What the model is told after a turn with neither text nor a tool call. */
   nudge?: string;
-  /**
-   * The shape check of a plain answer, before it may end the run
-   * (clayVoice.ts's reply contract). A non-null answer is the
-   * correction the model is sent instead of finishing; the loop asks
-   * once per call, so a second answer ends the run whatever its shape.
-   */
-  replyCheck?(text: string): string | null | Promise<string | null>;
   /** Whether the model this loop calls takes image blocks in a
    *  tool_result. Anthropic's API does; a Worker's own model endpoint
    *  may not, so a driver says true only for the former. Absent: false
@@ -367,7 +360,6 @@ export function orderResults(calls: ToolCall[], results: ToolResult[]): ToolResu
 export async function runLoop(state: LoopState, deps: LoopDeps, limits: LoopLimits): Promise<LoopOutcome> {
   const clock = limits.now ?? Date.now;
   let turnsThisCall = 0;
-  let replyChecked = false;
   while (true) {
     if (await deps.cancelled()) return { kind: "cancelled" };
     // A give-up (B13) is checked before the budget: the run's failure
@@ -440,19 +432,6 @@ export async function runLoop(state: LoopState, deps: LoopDeps, limits: LoopLimi
       // A plain answer with no tool call is the end of the run: there is no
       // way to force a tool on current models, and the text is the reply.
       const text = textOf(turn.content);
-      // The check never costs the answer: when no further turn could
-      // run in this call (budget, turn limits, the slice's deadline),
-      // the reply stands as it is.
-      const roomForRevision = !deps.budgetExceeded() && state.turns < limits.maxTotalTurns
-        && turnsThisCall < limits.maxTurnsThisCall && clock() < limits.deadline;
-      if (text && deps.replyCheck && !replyChecked && roomForRevision) {
-        replyChecked = true;
-        const correction = await deps.replyCheck(text);
-        if (correction) {
-          state.messages.push({ role: "user", content: correction });
-          continue;
-        }
-      }
       if (text) return { kind: "finished", finish: { outcome: "completed", summary: text.split("\n")[0].slice(0, 200), message: text } };
       if (state.nudges++ >= 2) return { kind: "finished", finish: { outcome: "blocked", summary: "応答がありませんでした", message: "エージェントが応答を返しませんでした。" } };
       state.messages.push({ role: "user", content: deps.nudge ?? "道具を使って作業を進め、終わったら finish を呼んでください。" });

@@ -15,12 +15,6 @@ import {
   buildChatRequest, chatRefusalNote, classifyChatError, extractStreamDiagnostics, type ChatCallState,
 } from "../../../_shared/chatRequest.ts";
 import { resolveEngineFeatures, resolveSpaceChannel } from "../../../_shared/engineFeatures.ts";
-import { evalIsolationPolicy } from "../../../_shared/clayEval.ts";
-import { hashPersistedMessages, type TurnMetaEntry } from "../../../_shared/replay.ts";
-import {
-  buildReconciledUserMessage, hasMutatingCalls, isDanglingToolTurn,
-  loadLandedToolOutcomes, reconcileDanglingTurn,
-} from "../../../_shared/turnJournal.ts";
 import { makeUsageRecorder, responseUsageMeta } from "../usage.ts";
 import { conversationFileIds, streamContainerId } from "../../../_shared/webTools.ts";
 import { approvalSummary, webSteps } from "../../agentTools.ts";
@@ -54,7 +48,7 @@ import {
   COPILOT_AGENT_NAME, persistCopilotApproval, updateCopilotSessionMessages,
 } from "../../../_shared/copilotAnchor.ts";
 import {
-  conversationTone, REVISION_MARK, replyRevisionMessage, replyShapeGaps, revisedSinceLastMessage, spokenText,
+  conversationTone, REVISION_MARK, spokenText,
   turnWriteLedger,
 } from "../../../_shared/clayVoice.ts";
 import {
@@ -191,8 +185,6 @@ export async function chat(a: ExecArgs, said: string): Promise<void> {
   let messageContinuations = isMessage ? 0 : (run.transcript?.messageContinuations ?? 0);
   let announced: ChatAnnounced = retiredPrefix ? {} : (run.transcript?.announced ?? {});
   let deliveredRuns: string[] = retiredPrefix ? [] : [...(run.transcript?.deliveredRuns ?? [])];
-  const turnMeta: TurnMetaEntry[] = retiredPrefix ? [] : [...(run.transcript?.turnMeta ?? [])];
-  const evalIso = evalIsolationPolicy((run as { triggered_from?: string | null }).triggered_from);
   const callState: ChatCallState = retiredPrefix
     ? { requiredBetas: [], disabled: [] }
     : {
@@ -243,7 +235,7 @@ export async function chat(a: ExecArgs, said: string): Promise<void> {
   const mem = !isMessage ? null : await loadMemoryContext(userDb, {
     query: said,
     spaceId: context.spaceId ?? run.activity_space_id, elementId: context.elementId ?? null,
-    includePersonal: !evalIso.blockPersonalMemory,
+    includePersonal: true,
   }, admin).catch(() => null);
   const memTurn = mem
     ? memoryTurnBlock(mem.indexRows, mem.bodies, announced.memoryIndexIds, announced.memoryBodyIds, mem.offerText)
@@ -370,7 +362,6 @@ export async function chat(a: ExecArgs, said: string): Promise<void> {
     } : {}),
     tone: turnTone,
     actor: { agent: COPILOT_AGENT_NAME, userId: user.id },
-    evalIsolation: evalIso.isEval,
     events: {
       onToolResult: (r) => {
         const at = callInputs.findIndex((c) => c.name === r.name);
@@ -492,16 +483,14 @@ export async function chat(a: ExecArgs, said: string): Promise<void> {
     wavesSinceMessage,
     call: callState,
     engine: engineSnapshot,
-    ...(turnMeta.length ? { turnMeta } : {}),
     ...(containerId ? { container: containerId } : {}),
   });
   const saveTranscript = async (
     p: SavedPending | undefined = pending,
     ch: typeof savedChildren = savedChildren,
     q: SavedQuestion | undefined = savedQuestion,
-    allowDanglingToolUse = false,
   ) => {
-    const wf = transcriptWellFormed(state.messages, { allowTrailingToolUse: !!(p || ch || q || allowDanglingToolUse) });
+    const wf = transcriptWellFormed(state.messages, { allowTrailingToolUse: !!(p || ch || q) });
     if (!wf.ok) console.warn("chat: transcript invariant warning:", wf.reason);
     const persisted = await externalizeTranscriptImages(state.messages, imageStore, imageScope);
     const persistedPending = p ? await externalizePendingImages(p, imageStore, imageScope) : undefined;
@@ -1042,29 +1031,6 @@ export async function chat(a: ExecArgs, said: string): Promise<void> {
     return "none";
   };
 
-  // EVO-07: if a previous slice died mid-turn after writing the assistant's
-  // tool_use message (turn_journal enabled), reconcile each dangling call
-  // against integration_call_log + run_events so writes are never duplicated.
-  if (engineSnapshot.features.turn_journal) {
-    const dangling = isDanglingToolTurn(state.messages, !!(pending || savedQuestion || savedChildren));
-    if (dangling.dangling) {
-      const landed = await loadLandedToolOutcomes(admin, run.id, dangling.calls);
-      const plan = reconcileDanglingTurn(dangling.calls, landed, turn.isWriteCall);
-      const executedResults: ToolResult[] = [];
-      for (const c of plan.toExecute) {
-        const res = await loopExecute(c);
-        executedResults.push({
-          type: "tool_result",
-          tool_use_id: c.id,
-          content: res.content,
-          ...(res.is_error ? { is_error: true } : {}),
-        });
-      }
-      state.messages.push(buildReconciledUserMessage(dangling.calls, executedResults, plan.syntheticResults));
-      await saveTranscript();
-    }
-  }
-
   // The reply step the latest model call left, so a reply the shape
   // check sends back leaves no trace on the live display.
   let lastReplyIdx: number | null = null;
@@ -1303,14 +1269,6 @@ export async function chat(a: ExecArgs, said: string): Promise<void> {
         cacheMissReason: streamedCacheMiss,
         inputTransformations: streamedTransforms,
       });
-      // EVO-06: record turnMeta with persisted-messages hash for deterministic replay.
-      const messagesHash = await hashPersistedMessages(messages).catch(() => "");
-      turnMeta.push({
-        turn: state.turns + 1,
-        model: meta.model ?? runModel,
-        stop_reason: final.stop_reason ?? null,
-        messages_hash: messagesHash,
-      });
       // deno-lint-ignore no-explicit-any
       return { content: final.content as any, stop_reason: final.stop_reason, usage: final.usage, meta };
       } finally {
@@ -1321,14 +1279,6 @@ export async function chat(a: ExecArgs, said: string): Promise<void> {
     needsApproval: turn.needsApproval,
     // D7: defer explore to a fresh 110s slice if < 70s remain in the current slice.
     deferToNextSlice: (call) => call.name === EXPLORE_TOOL.name && (deadline - Date.now() < EXPLORE_SLICE_RESERVE_MS),
-    // EVO-07: write-ahead transcript save ONLY on turns containing mutating calls.
-    beforeTools: engineSnapshot.features.turn_journal
-      ? async (calls) => {
-        if (hasMutatingCalls(calls, turn.isWriteCall)) {
-          await saveTranscript(undefined, undefined, undefined, true);
-        }
-      }
-      : undefined,
     execute: loopExecute,
     onUsage: recordUsage,
     onSliceAbort: ({ sliceAborts, gaveUp }) => {
@@ -1340,18 +1290,6 @@ export async function chat(a: ExecArgs, said: string): Promise<void> {
     afterTurn: async () => { await flushLifted(); await saveTranscript(); },
     // The panel calls Anthropic, which takes pictures.
     acceptsImages: true,
-    // The reply contract's mechanical check (clayVoice.ts): a reply that
-    // lays out options with no recommendation goes back once, and its
-    // step is withdrawn so the person sees only the answer that stands.
-    replyCheck: async (text) => {
-      if (revisedSinceLastMessage(state.messages)) return null;
-      const gaps = replyShapeGaps(text);
-      if (gaps.length === 0) return null;
-      if (lastReplyIdx !== null) await deleteStep(admin, run.id, lastReplyIdx);
-      lastReplyIdx = null;
-      await bound("status", "返答の形を直しています", gaps.join("\n"));
-      return replyRevisionMessage(gaps);
-    },
     budgetExceeded: () => budgetStop() !== null,
     cancelled: isCancelled,
   }, { maxTurnsThisCall: MAX_TURNS_PER_SLICE, maxTotalTurns: messageStartTurns + CHAT_TURNS_PER_MESSAGE, deadline, minCallMs: CHAT_CALL_RESERVE_MS });
@@ -1387,24 +1325,22 @@ export async function chat(a: ExecArgs, said: string): Promise<void> {
       const turnSteps = await loadTurnSteps(admin, run.id);
       const turnTools = turnToolCount(turnSteps);
       const currentTurnTitles = turnStepsSinceLastMessage(turnSteps).map((s) => s.title);
-      if (!evalIso.blockPersonalMemory) {
-        await captureMemories({
-          admin, userId: user.id,
-          scope: captureScopeOf(run.activity_space_id), spaceId: run.activity_space_id,
-          material: {
-            finishSummary: outcome.finish.summary, finishMessage: text,
-            stepTitles: currentTurnTitles,
-            verdictGaps: [], integrationNames: [],
-            subjectTitle: null, subjectDescription: null, personSaid: said || null,
-          },
-          call: { client: modelClient, model: DISTILL_MODEL, recordUsage },
-          budgetOk: budgetStop() === null,
-          thresholdOk: landingWorthDistilling(turnTools),
-          sourceRunId: run.id, sourceSessionId: sessionId,
-          links: { elementId: context.elementId ?? null, strategyId: context.strategyId ?? null },
-          noteKept: async (titles) => { await bound("memory", `記憶に残しました: ${titles.join("、")}`); },
-        });
-      }
+      await captureMemories({
+        admin, userId: user.id,
+        scope: captureScopeOf(run.activity_space_id), spaceId: run.activity_space_id,
+        material: {
+          finishSummary: outcome.finish.summary, finishMessage: text,
+          stepTitles: currentTurnTitles,
+          verdictGaps: [], integrationNames: [],
+          subjectTitle: null, subjectDescription: null, personSaid: said || null,
+        },
+        call: { client: modelClient, model: DISTILL_MODEL, recordUsage },
+        budgetOk: budgetStop() === null,
+        thresholdOk: landingWorthDistilling(turnTools),
+        sourceRunId: run.id, sourceSessionId: sessionId,
+        links: { elementId: context.elementId ?? null, strategyId: context.strategyId ?? null },
+        noteKept: async (titles) => { await bound("memory", `記憶に残しました: ${titles.join("、")}`); },
+      });
       await rest("awaiting_input", outcome.finish.summary);
       await notifyDone(outcome.finish.summary);
       // CUX-15: notify starter when a turn spanned >=2 slices or finished unattended
