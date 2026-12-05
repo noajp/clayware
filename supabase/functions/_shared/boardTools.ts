@@ -593,7 +593,116 @@ export const BOARD_TOOLS: ToolDef[] = [
       additionalProperties: false,
     },
   },
+  {
+    name: "listDeletedElements",
+    description: "削除されて履歴（element_deletions）に残っている Element を新しい順に返す。objectId を渡すとその Object から消えたもの、省略すると自分が消した・所有していたもの。",
+    input_schema: {
+      type: "object",
+      properties: {
+        objectId: { type: "string", description: "Object UUID で絞る（任意）" },
+        limit: { type: "number", description: "件数上限（既定 20、最大 50）" },
+      },
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "restoreElements",
+    description: "element_deletions の id（deletionIds）を指定して削除済み Element を元の場所と履歴ごと復元する。Object ごと消えた Element は個人 Element として戻る。権限は restore_element RPC が検査する。",
+    input_schema: {
+      type: "object",
+      properties: {
+        deletionIds: {
+          type: "array",
+          items: { type: "string" },
+          description: "復元する element_deletions.id の配列（1〜50 件）",
+        },
+      },
+      required: ["deletionIds"],
+      additionalProperties: false,
+    },
+  },
 ];
+
+const DELETE_REFUSED_MSG = "削除できませんでした（権限がないか、対象がありません）";
+
+export interface DeletionOrderRow {
+  id: string;
+  element_id: string;
+  title?: string | null;
+  parent_id?: string | null;
+  deleted_at?: string | null;
+}
+
+/**
+ * Pure. Orders element_deletions rows parent-first (rows whose `parent_id` is
+ * null/absent before rows with a `parent_id`, preserving relative order within
+ * each tier) so `restore_element` restores parent Elements before their
+ * sub-elements.
+ */
+export function orderDeletionsParentFirst<T extends { id: string; element_id?: string; parent_id?: string | null }>(
+  rows: readonly T[],
+  parentByElementId?: ReadonlyMap<string, string | null>,
+): T[] {
+  const parents: T[] = [];
+  const children: T[] = [];
+  for (const r of rows) {
+    const pid = r.parent_id !== undefined
+      ? r.parent_id
+      : (r.element_id ? (parentByElementId?.get(r.element_id) ?? null) : null);
+    if (pid) children.push(r);
+    else parents.push(r);
+  }
+  return [...parents, ...children];
+}
+
+export interface UndoDeletionSummary {
+  deletionIds: string[];
+  count: number;
+  asPersonal: boolean;
+  titles?: string[];
+}
+
+async function lookupUndoDeletions(
+  supabase: SupabaseClient,
+  actor: BoardActor,
+  opts: {
+    elementIds: readonly string[];
+    parentByElementId: ReadonlyMap<string, string | null>;
+    asPersonal: boolean;
+  },
+): Promise<UndoDeletionSummary | undefined> {
+  if (!opts.elementIds.length) return undefined;
+  let query = supabase
+    .from("element_deletions")
+    .select("id, element_id, title, deleted_at")
+    .in("element_id", [...opts.elementIds])
+    .order("deleted_at", { ascending: false })
+    .limit(Math.max(50, opts.elementIds.length * 2));
+  if (actor.userId) query = query.eq("deleted_by", actor.userId);
+  const { data, error } = await query;
+  if (error || !Array.isArray(data) || data.length === 0) return undefined;
+  // Keep only the newest deletion row per element_id (in case an Element was
+  // deleted, restored, and deleted again earlier).
+  const latestByElement = new Map<string, { id: string; element_id: string; title: string | null }>();
+  for (const row of data as { id: string; element_id: string; title?: string | null }[]) {
+    if (!latestByElement.has(row.element_id)) {
+      latestByElement.set(row.element_id, {
+        id: row.id,
+        element_id: row.element_id,
+        title: typeof row.title === "string" ? row.title : null,
+      });
+    }
+  }
+  const ordered = orderDeletionsParentFirst([...latestByElement.values()], opts.parentByElementId);
+  if (!ordered.length) return undefined;
+  const titles = ordered.map((r) => r.title).filter((t): t is string => !!t && t.trim() !== "");
+  return {
+    deletionIds: ordered.map((r) => r.id),
+    count: ordered.length,
+    asPersonal: opts.asPersonal,
+    ...(titles.length ? { titles: titles.slice(0, 5) } : {}),
+  };
+}
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -1141,9 +1250,22 @@ export async function runBoardTool(
       case "deleteElement": {
         const id = await resolveElementId(supabase, String(input.id ?? ""));
         if (!id) return { ok: false, error: "Element not found" };
-        const { error } = await supabase.from("elements").delete().eq("id", id);
+        const parentByEl = new Map<string, string | null>([[id, null]]);
+        const { data: children } = await supabase.from("elements").select("id, parent_id").eq("parent_id", id);
+        for (const c of (children ?? []) as { id: string; parent_id: string | null }[]) {
+          parentByEl.set(c.id, c.parent_id ?? id);
+        }
+        const { data: removed, error } = await supabase.from("elements").delete().eq("id", id).select("id");
         if (error) throw error;
-        return { ok: true, data: { id, deleted: true }, meta: { rows: 1 } };
+        if (!Array.isArray(removed) || removed.length === 0) {
+          return { ok: false, refused: true, error: DELETE_REFUSED_MSG };
+        }
+        const undo = await lookupUndoDeletions(supabase, actor, {
+          elementIds: [...parentByEl.keys()],
+          parentByElementId: parentByEl,
+          asPersonal: false,
+        }).catch(() => undefined);
+        return { ok: true, data: { id, deleted: true, ...(undo ? { undo } : {}) }, meta: { rows: removed.length } };
       }
 
       case "moveElement": {
@@ -1279,10 +1401,19 @@ export async function runBoardTool(
       case "deleteSubelement": {
         const id = String(input.id ?? "");
         if (!id) return { ok: false, error: "id is required" };
-        if (!(await visibleSubelementParent(supabase, id))) return { ok: false, error: "Sub-element not found" };
-        const { error } = await supabase.from("elements").delete().eq("id", id).not("parent_id", "is", null);
+        const parentId = await visibleSubelementParent(supabase, id);
+        if (!parentId) return { ok: false, error: "Sub-element not found" };
+        const { data: removed, error } = await supabase.from("elements").delete().eq("id", id).not("parent_id", "is", null).select("id");
         if (error) throw error;
-        return { ok: true, data: { id, deleted: true }, meta: { rows: 1 } };
+        if (!Array.isArray(removed) || removed.length === 0) {
+          return { ok: false, refused: true, error: DELETE_REFUSED_MSG };
+        }
+        const undo = await lookupUndoDeletions(supabase, actor, {
+          elementIds: [id],
+          parentByElementId: new Map([[id, parentId]]),
+          asPersonal: false,
+        }).catch(() => undefined);
+        return { ok: true, data: { id, deleted: true, ...(undo ? { undo } : {}) }, meta: { rows: removed.length } };
       }
 
       // ── Write: Object ─────────────────────────────────────────────────
@@ -1343,9 +1474,22 @@ export async function runBoardTool(
       case "deleteObject": {
         const id = String(input.id ?? "");
         if (!id) return { ok: false, error: "id is required" };
-        const { error } = await supabase.from("objects").delete().eq("id", id);
+        const parentByEl = new Map<string, string | null>();
+        const { data: objectEls } = await supabase.from("elements").select("id, parent_id").eq("object_id", id);
+        for (const e of (objectEls ?? []) as { id: string; parent_id: string | null }[]) {
+          parentByEl.set(e.id, e.parent_id ?? null);
+        }
+        const { data: removed, error } = await supabase.from("objects").delete().eq("id", id).select("id");
         if (error) throw error;
-        return { ok: true, data: { id, deleted: true }, meta: { rows: 1 } };
+        if (!Array.isArray(removed) || removed.length === 0) {
+          return { ok: false, refused: true, error: DELETE_REFUSED_MSG };
+        }
+        const undo = await lookupUndoDeletions(supabase, actor, {
+          elementIds: [...parentByEl.keys()],
+          parentByElementId: parentByEl,
+          asPersonal: true,
+        }).catch(() => undefined);
+        return { ok: true, data: { id, deleted: true, ...(undo ? { undo } : {}) }, meta: { rows: removed.length } };
       }
 
       // ── Write: Assignee / Labels / Comment ────────────────────────────
@@ -1484,9 +1628,35 @@ export async function runBoardTool(
           if (r) resolved.push(r);
         }
         if (resolved.length === 0) return { ok: false, error: "no resolvable Element ids" };
-        const { error } = await supabase.from("elements").delete().in("id", resolved);
+        const parentByEl = new Map<string, string | null>();
+        const { data: preRows } = await supabase.from("elements").select("id, parent_id").in("id", resolved);
+        for (const e of (preRows ?? []) as { id: string; parent_id: string | null }[]) {
+          parentByEl.set(e.id, e.parent_id ?? null);
+        }
+        const { data: childRows } = await supabase.from("elements").select("id, parent_id").in("parent_id", resolved);
+        for (const c of (childRows ?? []) as { id: string; parent_id: string | null }[]) {
+          parentByEl.set(c.id, c.parent_id ?? null);
+        }
+        const { data: removed, error } = await supabase.from("elements").delete().in("id", resolved).select("id");
         if (error) throw error;
-        return { ok: true, data: { deleted: resolved.length, ids: resolved }, meta: { rows: resolved.length } };
+        const deletedIds = Array.isArray(removed) ? (removed as { id: string }[]).map((r) => r.id) : [];
+        if (deletedIds.length === 0) {
+          return { ok: false, refused: true, error: DELETE_REFUSED_MSG };
+        }
+        const undoElementIds = new Set<string>(deletedIds);
+        for (const [cid, pid] of parentByEl.entries()) {
+          if (pid && undoElementIds.has(pid)) undoElementIds.add(cid);
+        }
+        const undo = await lookupUndoDeletions(supabase, actor, {
+          elementIds: [...undoElementIds],
+          parentByElementId: parentByEl,
+          asPersonal: false,
+        }).catch(() => undefined);
+        return {
+          ok: true,
+          data: { requested: resolved.length, deleted: deletedIds.length, ids: deletedIds, ...(undo ? { undo } : {}) },
+          meta: { rows: deletedIds.length },
+        };
       }
 
       case "engageDrive": {
@@ -1526,6 +1696,62 @@ export async function runBoardTool(
         if (error) throw error;
         if (!data) return { ok: false, error: "no active engagement with that id" };
         return { ok: true, data: { engagementId, stopped: true }, meta: { rows: 1 } };
+      }
+
+      case "listDeletedElements": {
+        const objectId = input.objectId ? String(input.objectId).trim() : null;
+        if (objectId && !UUID_RE.test(objectId)) return { ok: false, error: "objectId must be an Object UUID" };
+        const limit = Math.min(Math.max(1, Number(input.limit ?? 20) || 20), 50);
+        let query = supabase
+          .from("element_deletions")
+          .select("id, element_id, object_id, title, display_id, deleted_by_name, deleted_at")
+          .order("deleted_at", { ascending: false })
+          .limit(limit);
+        if (objectId) {
+          query = query.eq("object_id", objectId);
+        } else if (actor.userId) {
+          query = query.or(`deleted_by.eq.${actor.userId},owner_id.eq.${actor.userId}`);
+        }
+        const { data, error } = await query;
+        if (error) throw error;
+        const rows = ((data ?? []) as {
+          id: string; element_id: string; object_id: string | null; title: string;
+          display_id: string | null; deleted_by_name: string | null; deleted_at: string;
+        }[]).map((r) => ({
+          deletionId: r.id,
+          elementId: r.element_id,
+          objectId: r.object_id,
+          title: r.title,
+          displayId: r.display_id,
+          deletedByName: r.deleted_by_name,
+          deletedAt: r.deleted_at,
+        }));
+        return { ok: true, data: { deletions: rows, count: rows.length }, meta: { rows: rows.length } };
+      }
+
+      case "restoreElements": {
+        const rawIds = Array.isArray(input.deletionIds) ? input.deletionIds : [];
+        const deletionIds = [...new Set(rawIds.map((v) => String(v ?? "").trim()).filter((v) => UUID_RE.test(v)))];
+        if (deletionIds.length === 0) return { ok: false, error: "deletionIds must contain at least one element_deletions UUID" };
+        if (deletionIds.length > 50) return { ok: false, error: "deletionIds may contain at most 50 entries" };
+        const restored: { deletionId: string; elementId: string }[] = [];
+        const failed: { deletionId: string; error: string }[] = [];
+        for (const deletionId of deletionIds) {
+          const { data, error } = await supabase.rpc("restore_element", { p_deletion: deletionId });
+          if (error) {
+            failed.push({ deletionId, error: error.message });
+          } else {
+            restored.push({ deletionId, elementId: String(data ?? "") });
+          }
+        }
+        if (restored.length === 0 && failed.length > 0) {
+          return { ok: false, error: `復元できませんでした: ${failed[0].error}` };
+        }
+        return {
+          ok: true,
+          data: { restored, failed, restoredCount: restored.length },
+          meta: { rows: restored.length },
+        };
       }
 
       default:

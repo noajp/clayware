@@ -180,3 +180,93 @@ export function replyRevisionMessage(gaps: string[]): string {
     "規則で決められることなら自分で決めて、できる範囲を今進めてから結果を伝える。人にしか下せない判断が本当に残るなら、一問にして推奨と一行の理由を添える。返答には、この検査について触れない。",
   ].join("\n");
 }
+
+export interface WriteLedger {
+  /** Distinct write tool names that succeeded in the latest turn (in order). */
+  succeeded: string[];
+  /** Distinct write tool names that returned is_error in the latest turn (in order). */
+  failed: string[];
+  /** Write tools that failed and had no succeeding call of the same tool in the turn. */
+  unbackedFailed: string[];
+}
+
+function isHumanTurnStart(m: { role: string; content: unknown }): boolean {
+  if (m.role !== "user") return false;
+  if (typeof m.content === "string") {
+    return !m.content.startsWith(HARNESS_CONTINUE_MARK) && !m.content.startsWith(REVISION_MARK);
+  }
+  if (Array.isArray(m.content)) {
+    const blocks = m.content as { type?: string; text?: string }[];
+    if (blocks.some((b) => b?.type === "tool_result")) return false;
+    const text = blocks.filter((b) => b?.type === "text").map((b) => b.text ?? "").join("\n");
+    if (text.startsWith(HARNESS_CONTINUE_MARK) || text.startsWith(REVISION_MARK)) return false;
+    return true;
+  }
+  return false;
+}
+
+/**
+ * Pure (G7 Stage 1). Builds the write-tool outcome ledger for the current turn
+ * directly from `messages` (spanning slices and approval resumes) starting at
+ * the latest human user message (a user message without `tool_result` blocks).
+ * Only calls where `isWriteTool(name, input)` returns true are counted.
+ */
+export function turnWriteLedger(
+  messages: readonly { role: string; content: unknown }[],
+  isWriteTool: (name: string, input: Record<string, unknown>) => boolean,
+): WriteLedger {
+  let start = 0;
+  for (let i = messages.length - 1; i >= 0; i--) {
+    if (isHumanTurnStart(messages[i])) {
+      start = i;
+      break;
+    }
+  }
+  const writeCallsById = new Map<string, string>();
+  const succeededSet = new Set<string>();
+  const failedSet = new Set<string>();
+  const succeeded: string[] = [];
+  const failed: string[] = [];
+
+  for (let i = start; i < messages.length; i++) {
+    const m = messages[i];
+    if (!Array.isArray(m.content)) continue;
+    if (m.role === "assistant") {
+      for (const block of m.content as Record<string, unknown>[]) {
+        if (block?.type !== "tool_use") continue;
+        const id = typeof block.id === "string" ? block.id : "";
+        const name = typeof block.name === "string" ? block.name : "";
+        const input = block.input && typeof block.input === "object" && !Array.isArray(block.input)
+          ? (block.input as Record<string, unknown>)
+          : {};
+        if (id && name && isWriteTool(name, input)) {
+          writeCallsById.set(id, name);
+        }
+      }
+    } else if (m.role === "user") {
+      for (const block of m.content as Record<string, unknown>[]) {
+        if (block?.type !== "tool_result") continue;
+        const id = typeof block.tool_use_id === "string" ? block.tool_use_id : "";
+        const toolName = writeCallsById.get(id);
+        if (!toolName) continue;
+        if (block.is_error === true) {
+          if (!failedSet.has(toolName)) {
+            failedSet.add(toolName);
+            failed.push(toolName);
+          }
+        } else {
+          if (!succeededSet.has(toolName)) {
+            succeededSet.add(toolName);
+            succeeded.push(toolName);
+          }
+        }
+      }
+    }
+  }
+
+  return {
+    succeeded,
+    failed,
+    unbackedFailed: failed.filter((name) => !succeededSet.has(name)),
+  };
+}

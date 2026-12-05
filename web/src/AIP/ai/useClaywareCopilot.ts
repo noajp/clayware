@@ -1,7 +1,7 @@
 'use client';
 
 import { formatError } from '@/Function/shared/formatError';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { supabase } from '@/lib/supabase';
 import { translate } from '@/Function/i18n/I18nProvider';
 import {
@@ -9,6 +9,10 @@ import {
   fetchOpenCopilotRun, insertCopilotRun, retireCopilotRun, sendCopilotMessage,
   type CopilotRunRef,
 } from './agentData';
+import {
+  findPendingApproval, readQueuedDraft, routeComposerSubmit, shouldDrainQueuedMessage,
+  writeQueuedDraft, type QueuedCopilotMessage,
+} from './copilotQueue';
 import { liveTurnFromSteps } from './copilotSteps';
 import { runStopOf, type RunStop } from './runStop';
 
@@ -45,6 +49,16 @@ export interface CreatedEntity {
   state?: string;
 }
 
+export interface DeletedBatch {
+  /** element_deletions.id rows in parent-first restore order (G2). */
+  deletionIds: string[];
+  count: number;
+  /** True when deleted via deleteObject (restores as personal Elements). */
+  asPersonal?: boolean;
+  /** Up to a few deleted Element titles as display context. */
+  titles?: string[];
+}
+
 export interface ToolEvent {
   name: string;
   input?: Record<string, unknown>;
@@ -54,6 +68,8 @@ export interface ToolEvent {
    *  cards under the answer. Kept inside toolEvents, so the kept
    *  conversation carries it whole with no extra whitelist entry. */
   created?: CreatedEntity[];
+  /** Undoable Element deletions from a delete-family call (G2). */
+  deleted?: DeletedBatch;
 }
 
 /** One call on an approval card, as the function described it: the same
@@ -332,6 +348,10 @@ export function useClaywareCopilot(options: CopilotHookOptions = {}) {
   const [streaming, setStreaming] = useState(false);
   /** True while waiting for a Stop click to settle on the server (CUX-02). */
   const [stopping, setStopping] = useState(false);
+  /** Queued next message entered while a turn is streaming (G13). */
+  const [queuedMessage, setQueuedMessageState] = useState<QueuedCopilotMessage | null>(null);
+  /** Active or most recent run id for this session, for audit inspection (G8). */
+  const [activeRunId, setActiveRunId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   /** Why the latest question went unanswered, until the next send. */
   const [stop, setStop] = useState<RunStop | null>(null);
@@ -342,10 +362,26 @@ export function useClaywareCopilot(options: CopilotHookOptions = {}) {
    *  so two picks in quick succession compose). */
   const messagesRef = useRef<CopilotMessage[]>([]);
   useEffect(() => { messagesRef.current = messages; }, [messages]);
+  const queuedRef = useRef<QueuedCopilotMessage | null>(null);
+  const lastSendOptsRef = useRef<SendOptions>({});
   /** The session this hook made itself, when no provider keeps it. */
   const ownSessionRef = useRef<string | null>(null);
   /** The run the current turn is on, for the stop button. */
   const runIdRef = useRef<string | null>(null);
+  const setRunId = useCallback((id: string | null) => {
+    runIdRef.current = id;
+    setActiveRunId(id);
+  }, []);
+  const sessionIdNow = useCallback(() => optionsRef.current.getSessionId?.() ?? ownSessionRef.current, []);
+  const setQueuedMessage = useCallback((next: QueuedCopilotMessage | null, sid?: string | null) => {
+    queuedRef.current = next;
+    setQueuedMessageState(next);
+    writeQueuedDraft(sid !== undefined ? sid : sessionIdNow(), next);
+  }, [sessionIdNow]);
+  const clearQueued = useCallback(() => {
+    setQueuedMessage(null);
+  }, [setQueuedMessage]);
+  const pendingApproval = useMemo(() => findPendingApproval(messages), [messages]);
   /** Bumped whenever the shown conversation is replaced or cut back:
    *  a follow loop from before the change stops following. */
   const followGenRef = useRef(0);
@@ -367,25 +403,26 @@ export function useClaywareCopilot(options: CopilotHookOptions = {}) {
 
   const reset = useCallback(() => {
     followGenRef.current++;
-    runIdRef.current = null;
+    setRunId(null);
     ownSessionRef.current = null;
+    setQueuedMessage(null, null);
     setMessages([]);
     setError(null);
     setStop(null);
     setStreaming(false);
     setStopping(false);
-  }, []);
+  }, [setRunId, setQueuedMessage]);
 
   /** Shows a kept conversation, to go on from where it stopped. */
   const load = useCallback((kept: CopilotMessage[]) => {
     followGenRef.current++;
-    runIdRef.current = null;
+    setRunId(null);
     setMessages(kept.map((m) => ({ ...m, done: true })));
     setError(null);
     setStop(null);
     setStreaming(false);
     setStopping(false);
-  }, []);
+  }, [setRunId]);
 
   /** Stops following the turn without stopping it — a view going away.
    *  The turn finishes on the server and lands in the kept conversation. */
@@ -394,8 +431,6 @@ export function useClaywareCopilot(options: CopilotHookOptions = {}) {
     setStreaming(false);
     setStopping(false);
   }, []);
-
-  const sessionIdNow = useCallback(() => optionsRef.current.getSessionId?.() ?? ownSessionRef.current, []);
 
   /** The conversation's row for a send: the provider's when it keeps
    *  one, else a row this hook makes — in the send's Space, or personal
@@ -465,6 +500,9 @@ export function useClaywareCopilot(options: CopilotHookOptions = {}) {
     stoppingRef.current = wait;
   }, [sessionIdNow, reloadKept, settleLast]);
 
+  const decideApprovalRef = useRef<((approval: CopilotApproval, approve: boolean, opts?: { note?: string; remember?: string[] }) => Promise<void>) | null>(null);
+  const sendRef = useRef<((text: string, opts?: SendOptions) => Promise<void>) | null>(null);
+
   /** Follows a running or queued run until it rests, updating the live
    *  assistant bubble from its steps and reloading the kept record on rest (CUX-01). */
   const follow = useCallback(async (runId: string, sessionId: string, gen: number) => {
@@ -500,6 +538,7 @@ export function useClaywareCopilot(options: CopilotHookOptions = {}) {
     const reloaded = await reloadKept(sessionId);
     if (!reloaded) settleLast();
     if (sessionIdNow() !== sessionId) return;
+    setRunId(runId);
     const stopped = runStopOf(rest);
     if (stopped) {
       const partial = live;
@@ -508,11 +547,20 @@ export function useClaywareCopilot(options: CopilotHookOptions = {}) {
           ? [...prev, settle({ role: 'assistant', content: partial.content, toolEvents: partial.toolEvents, at: Date.now() })]
           : prev));
       }
-      runIdRef.current = runId;
       setStop(stopped);
     }
-    if (followGenRef.current === gen) setStreaming(false);
-  }, [reloadKept, settleLast, sessionIdNow]);
+    if (followGenRef.current === gen) {
+      setStreaming(false);
+      // G13: drain the 1 queued message automatically ONLY when the run rested cleanly in awaiting_input.
+      const queued = queuedRef.current;
+      if (queued && shouldDrainQueuedMessage(rest?.status)) {
+        setQueuedMessage(null, sessionId);
+        window.setTimeout(() => {
+          void sendRef.current?.(queued.text, lastSendOptsRef.current);
+        }, 0);
+      }
+    }
+  }, [reloadKept, settleLast, sessionIdNow, setRunId, setQueuedMessage]);
 
   /**
    * Cuts the conversation back to `kept` — for an edit or a retry. The
@@ -524,7 +572,7 @@ export function useClaywareCopilot(options: CopilotHookOptions = {}) {
   const cutBack = useCallback(async (kept: CopilotMessage[]) => {
     followGenRef.current++;
     const runId = runIdRef.current;
-    runIdRef.current = null;
+    setRunId(null);
     if (runId) await retireCopilotRun(runId).catch(() => undefined);
     const sessionId = sessionIdNow();
     if (!sessionId) return;
@@ -536,12 +584,31 @@ export function useClaywareCopilot(options: CopilotHookOptions = {}) {
         .eq('id', sessionId)
         .then(() => undefined, () => undefined);
     }
-  }, [sessionIdNow]);
+  }, [sessionIdNow, setRunId]);
 
   const send = useCallback(async (text: string, opts: SendOptions = {}) => {
     const trimmed = text.trim();
     const files = opts.attachments ?? [];
-    if ((!trimmed && files.length === 0) || streaming || stopping) return;
+    const route = routeComposerSubmit({
+      streaming,
+      stopping,
+      pendingApproval: findPendingApproval(messagesRef.current),
+      text: trimmed,
+      hasAttachments: files.length > 0,
+    });
+    if (route.action === 'noop') return;
+    lastSendOptsRef.current = opts;
+    if (route.action === 'queue') {
+      setQueuedMessage({ text: route.text, createdAt: Date.now() });
+      return;
+    }
+    if (route.action === 'decline_approval') {
+      // G13: typing while an approval card is pending declines with note (never auto-approves).
+      setError(null);
+      setMessages((prev) => [...prev, { role: 'user', content: route.note, at: Date.now() }]);
+      await decideApprovalRef.current?.(route.approval, false, { note: route.note });
+      return;
+    }
 
     setError(null);
     setStop(null);
@@ -565,10 +632,20 @@ export function useClaywareCopilot(options: CopilotHookOptions = {}) {
       return;
     }
     if (run.status === 'awaiting_approval') {
+      const card = findPendingApproval(messagesRef.current);
+      if (card && trimmed) {
+        setMessages((prev) => [...prev, { role: 'user', content: trimmed, at: Date.now() }]);
+        await decideApprovalRef.current?.(card, false, { note: trimmed });
+        return;
+      }
       setError(translate('There is an operation waiting for approval. Decide on the approval card to continue.'));
       return;
     }
     if (run.status === 'running') {
+      if (trimmed) {
+        setQueuedMessage({ text: trimmed, createdAt: Date.now() }, sessionId);
+        return;
+      }
       setError(translate('The previous answer is still being written. Wait a moment and send again.'));
       return;
     }
@@ -576,7 +653,7 @@ export function useClaywareCopilot(options: CopilotHookOptions = {}) {
     // one a failed send left behind: posting the message is what it
     // waits for, and the engine's claim settles any race for it.
 
-    runIdRef.current = run.id;
+    setRunId(run.id);
     // Push the user turn + the empty assistant turn the follow fills.
     setMessages((prev) => [
       ...prev,
@@ -610,17 +687,32 @@ export function useClaywareCopilot(options: CopilotHookOptions = {}) {
     // Follow the run: its steps draw the live turn, and when the run rests,
     // the kept conversation — the server's record — is what shows.
     await follow(run.id, sessionId, gen);
-  }, [streaming, stopping, ensureSessionId, follow]);
+  }, [streaming, stopping, ensureSessionId, follow, setRunId, setQueuedMessage]);
+  useEffect(() => { sendRef.current = send; }, [send]);
+
+  /** G13: Stop the active turn (G6) and immediately send the queued message on a fresh run. */
+  const stopAndSend = useCallback(async (overrideText?: string, opts?: SendOptions) => {
+    const text = (overrideText ?? queuedRef.current?.text ?? '').trim();
+    if (!text) return;
+    setQueuedMessage(null);
+    cancel();
+    await stoppingRef.current;
+    await sendRef.current?.(text, opts ?? lastSendOptsRef.current);
+  }, [cancel, setQueuedMessage]);
 
   /** Attaches to an opened conversation's open run: resumes following if it is
    *  actively queued/running in the background (CUX-01), else restores any error
    *  stop banner for the session. */
   const attach = useCallback(async (sessionId: string) => {
     const gen = ++followGenRef.current;
+    // Restore any locally persisted queued draft for this session (G13).
+    const restoredDraft = readQueuedDraft(sessionId);
+    queuedRef.current = restoredDraft;
+    setQueuedMessageState(restoredDraft);
     const run = await fetchOpenCopilotRun(sessionId).catch(() => null);
     if (!run || followGenRef.current !== gen || sessionIdNow() !== sessionId) return;
+    setRunId(run.id);
     if (shouldAttachOpenRun(run)) {
-      runIdRef.current = run.id;
       setError(null);
       setStop(null);
       setStreaming(true);
@@ -634,10 +726,9 @@ export function useClaywareCopilot(options: CopilotHookOptions = {}) {
     }
     const stopped = runStopOf(run);
     if (stopped) {
-      runIdRef.current = run.id;
       setStop(stopped);
     }
-  }, [sessionIdNow, follow]);
+  }, [sessionIdNow, follow, setRunId]);
 
   /** Reads whether an opened conversation's last turn was stopped by an
    *  error, so the reason is there when it is opened again. */
@@ -713,6 +804,7 @@ export function useClaywareCopilot(options: CopilotHookOptions = {}) {
     patch('failed', `\n\n_(${translate('This approval can no longer be run. Ask again in the chat.')})_`,
       [{ name: '', ok: false, content: translate('This approval can no longer be run. Ask again in the chat.') }]);
   }, []);
+  useEffect(() => { decideApprovalRef.current = decideApproval; }, [decideApproval]);
 
   /** The pending chart-color write, coalesced (see setChartColors). */
   const patchTimerRef = useRef<number | null>(null);
@@ -782,5 +874,9 @@ export function useClaywareCopilot(options: CopilotHookOptions = {}) {
     void send(question.content, { ...opts, attachments: (question.attachments ?? []).filter((a) => a.data) });
   }, [messages, streaming, cutBack, send]);
 
-  return { messages, streaming, stopping, error, stop, readStop, attach, send, cancel, detach, reset, load, truncate, retry, decideApproval, setChartColors };
+  return {
+    messages, streaming, stopping, queuedMessage, pendingApproval, activeRunId,
+    error, stop, readStop, attach, send, cancel, clearQueued, stopAndSend,
+    detach, reset, load, truncate, retry, decideApproval, setChartColors,
+  };
 }

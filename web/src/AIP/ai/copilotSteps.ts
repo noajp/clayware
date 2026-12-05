@@ -1,7 +1,7 @@
 import { isStopStep } from './runStop';
 import type {
   ChatPlanStep, ChatQuestionRef, ChatStartProposal, CopilotConnectionProposal,
-  CopilotCredentialAsk, CreatedEntity, ToolEvent,
+  CopilotCredentialAsk, CreatedEntity, DeletedBatch, ToolEvent,
 } from './useClaywareCopilot';
 
 // A Copilot turn in progress, read from its run's steps — the live
@@ -79,6 +79,41 @@ export function flattenCreated(events: readonly ToolEvent[]): CreatedEntity[] {
       seen.add(key);
       out.push(entity);
     }
+  }
+  return out;
+}
+
+/** Pure (G2). Parses a tool step detail's `deleted` undo batch defensively. */
+export function deletedOf(parsed: unknown): DeletedBatch | undefined {
+  if (!parsed || typeof parsed !== 'object') return undefined;
+  const raw = (parsed as { deleted?: unknown }).deleted;
+  if (!raw || typeof raw !== 'object') return undefined;
+  const { deletionIds, count, asPersonal, titles } = raw as Record<string, unknown>;
+  if (!Array.isArray(deletionIds)) return undefined;
+  const ids = deletionIds.filter((id): id is string => typeof id === 'string' && id.trim() !== '');
+  if (!ids.length) return undefined;
+  const cleanTitles = Array.isArray(titles)
+    ? titles.filter((t): t is string => typeof t === 'string' && t.trim() !== '').slice(0, 5)
+    : undefined;
+  return {
+    deletionIds: ids,
+    count: typeof count === 'number' && count > 0 ? count : ids.length,
+    ...(asPersonal === true ? { asPersonal: true } : {}),
+    ...(cleanTitles?.length ? { titles: cleanTitles } : {}),
+  };
+}
+
+/** Pure (G2). Flattens a turn's undoable deletion batches in chronological order, deduped by first deletionId. */
+export function flattenDeleted(events: readonly ToolEvent[]): DeletedBatch[] {
+  const seen = new Set<string>();
+  const out: DeletedBatch[] = [];
+  for (const ev of events) {
+    const d = ev.deleted;
+    if (!d?.deletionIds.length) continue;
+    const key = d.deletionIds.join(',');
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(d);
   }
   return out;
 }
@@ -228,6 +263,7 @@ export function liveTurnFromSteps(steps: readonly CopilotStepRow[]): {
       let rows: number | undefined;
       let error: string | undefined;
       let created: CreatedEntity[] | undefined;
+      let deleted: DeletedBatch | undefined;
       try {
         const parsed = JSON.parse(step.detail ?? '') as { input?: Record<string, unknown>; rows?: number; error?: string };
         if (parsed && typeof parsed === 'object') {
@@ -235,6 +271,7 @@ export function liveTurnFromSteps(steps: readonly CopilotStepRow[]): {
           rows = typeof parsed.rows === 'number' ? parsed.rows : undefined;
           error = typeof parsed.error === 'string' ? parsed.error : undefined;
           created = createdOf(parsed);
+          deleted = deletedOf(parsed);
         }
       } catch {
         // A step whose detail is not the driver's JSON still shows: a
@@ -248,6 +285,7 @@ export function liveTurnFromSteps(steps: readonly CopilotStepRow[]): {
           ? { ok: false, ...(error ? { error } : {}) }
           : { ok: true, ...(rows !== undefined ? { rows } : {}) },
         ...(created ? { created } : {}),
+        ...(deleted ? { deleted } : {}),
       });
     }
   }

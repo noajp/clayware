@@ -21,7 +21,7 @@ import { approvalSummary, webSteps } from "../../agentTools.ts";
 import { approvalDisplayForCall, type ApprovalDisplay } from "../../../_shared/integrationTools.ts";
 import { catalogTool, runCatalogTool } from "../../../_shared/catalog.ts";
 import { runRunEvidenceTool } from "../../../_shared/runEvidence.ts";
-import { makeRunEventSink, recordRunEvent, renderArgsSummary } from "../../../_shared/runEvents.ts";
+import { makeRunEventSink, recordRunEvent, renderArgsSummary, type ToolCallGate } from "../../../_shared/runEvents.ts";
 import { type ConversationContext } from "../../conversation.ts";
 import { missingConnectorNames } from "../../../_shared/connectorNeeds.ts";
 import {
@@ -49,6 +49,7 @@ import {
 } from "../../../_shared/copilotAnchor.ts";
 import {
   conversationTone, REVISION_MARK, replyRevisionMessage, replyShapeGaps, revisedSinceLastMessage, spokenText,
+  turnWriteLedger,
 } from "../../../_shared/clayVoice.ts";
 import {
   copilotApprovalExpiresAt, resumedAssistantMessage, seedMessagesFromPanel, shouldNotifyChatTurn,
@@ -375,6 +376,7 @@ export async function chat(a: ExecArgs, said: string): Promise<void> {
           // whole (the record), and into the step detail capped (the
           // live display) — the panel draws the turn's cards from both.
           ...(r.created?.length ? { created: r.created } : {}),
+          ...(r.deleted?.deletionIds.length ? { deleted: r.deleted } : {}),
         });
         if (r.credentialRequests?.length) {
           // A capture ask is recorded the same way: its own step kind,
@@ -411,13 +413,14 @@ export async function chat(a: ExecArgs, said: string): Promise<void> {
           return;
         }
         stepLater(
-          r.ok ? (turn.kindOf(r.name) === "write" ? "write" : "action") : "error",
+          r.ok ? (call ? turn.stepKindOf({ id: "", ...call }) : (turn.kindOf(r.name) === "write" ? "write" : "action")) : "error",
           r.name,
           toolStepDetail({
             ...(call ? { input: call.input } : {}),
             ...(r.rows !== undefined ? { rows: r.rows } : {}),
             ...(r.error ? { error: r.error } : {}),
             ...(r.created?.length ? { created: r.created } : {}),
+            ...(r.deleted?.deletionIds.length ? { deleted: r.deleted } : {}),
           }),
         );
       },
@@ -558,7 +561,12 @@ export async function chat(a: ExecArgs, said: string): Promise<void> {
     admin, runId: run.id, userId: user.id, addStep: bound,
     saveTranscript, executeApproved: execute,
     cancelled: isCancelled,
-    events: makeRunEventSink(admin, run, (name) => catalogTool(name)?.input_schema),
+    events: makeRunEventSink(
+      admin,
+      run,
+      (name) => catalogTool(name)?.input_schema,
+      (call): ToolCallGate | null => (turn.isWriteCall(call) ? "asked" : null),
+    ),
     // Graduated autonomy (B7): a rejection revokes the rejected
     // commands' earned grants in the same flow that records it, so
     // the next call to the command asks again.
@@ -1001,18 +1009,33 @@ export async function chat(a: ExecArgs, said: string): Promise<void> {
       }
     }
     if (!policyActionId && v?.final === "allow" && turn.liftOf(call) === "delegation") {
-      liftedDisplays.push(approvalDisplayForCall(turn.toolset?.tools ?? new Map(), call));
+      const display = approvalDisplayForCall(turn.toolset?.tools ?? new Map(), call);
+      liftedDisplays.push(display);
+      policyActionId = await recordPolicyApproval(admin, {
+        runId: run.id, elementId: null, call, display, mode: turnMode,
+        integrationId: turn.toolset?.tools.get(call.name)?.integration.id ?? null,
+        source: "delegation",
+      });
     }
     const r = await execute(call);
     if (policyActionId) await settlePolicyApproval(admin, policyActionId, !r.is_error, r.verify);
     return r;
   };
 
+  const writeGateOf = (call: ToolCall): ToolCallGate | null => {
+    if (!turn.isWriteCall(call)) return null;
+    const v = turn.verdictOf(call);
+    if (v && v.base === "ask" && v.lift === "track-record") return "track-record";
+    if (v && v.base === "ask" && turnMode === "free") return "policy";
+    if (v?.final === "allow" && turn.liftOf(call) === "delegation") return "delegation";
+    return "none";
+  };
+
   // The reply step the latest model call left, so a reply the shape
   // check sends back leaves no trace on the live display.
   let lastReplyIdx: number | null = null;
   const outcome = await runLoop(state, {
-    events: makeRunEventSink(admin, run, (name) => catalogTool(name)?.input_schema),
+    events: makeRunEventSink(admin, run, (name) => catalogTool(name)?.input_schema, writeGateOf),
     argumentsProblem: turn.argumentsProblem,
     // One model call, streamed: the answer grows in a draft step (S2) —
     // throttled writes the panel's live display reads — and folds into
@@ -1288,6 +1311,18 @@ export async function chat(a: ExecArgs, said: string): Promise<void> {
   switch (outcome.kind) {
     case "finished": {
       await flushLifted();
+      // G7 Stage 1: record an unbacked-failure event when a write tool failed
+      // in this turn with no succeeding call of the same tool (no raw values).
+      const ledger = turnWriteLedger(state.messages, (name, input) => turn.isWriteCall({ id: "", name, input }));
+      if (ledger.unbackedFailed.length > 0) {
+        await recordRunEvent(admin, {
+          runId: run.id,
+          spaceId: run.activity_space_id ?? null,
+          kind: "failure",
+          errorClass: "tool_error",
+          payload: { unbacked: true, tools: ledger.unbackedFailed },
+        });
+      }
       await saveTranscript();
       const text = outcome.finish.message || outcome.finish.summary;
       await updateCopilotSessionMessages(admin, sessionId, (messages) => [...messages,

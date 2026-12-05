@@ -24,8 +24,9 @@ import type { ApprovalMode } from "./approvalPolicy.ts";
 import type { VerifyCheck } from "./verifyReads.ts";
 
 /** Who lifted the ask this record stands for: the Space's mode
- *  ("policy") or the action's earned track record ("track-record"). */
-export type PolicyApprovalSource = "policy" | "track-record";
+ *  ("policy"), the action's earned track record ("track-record"), or
+ *  an integration's full delegation ("delegation", G8). */
+export type PolicyApprovalSource = "policy" | "track-record" | "delegation";
 
 /** Pure. The row a policy approval is written as. Single-call, always:
  *  a batch a person would have approved together is still one execution

@@ -10,7 +10,7 @@
 // transcript, the audit trail is the run's steps.
 
 import type { Msg, ToolResult } from "./agentLoop.ts";
-import type { CreatedEntity } from "./createdEntities.ts";
+import type { CreatedEntity, DeletedBatch } from "./createdEntities.ts";
 import type { PlanStep } from "./planSteps.ts";
 import { renderArgsSummary } from "./runEvents.ts";
 
@@ -52,6 +52,8 @@ export interface PanelToolEvent {
    *  records — the turn's creations are part of its record, so what a
    *  stopped turn made before the stop stands as cards, not prose. */
   created?: CreatedEntity[];
+  /** Undoable Element deletions from a delete-family call (G2). */
+  deleted?: DeletedBatch;
 }
 
 /** How much of a step's detail the run's step rows hold (addStep's own
@@ -84,6 +86,8 @@ export function toolStepDetail(args: {
   rows?: number;
   error?: string;
   created?: CreatedEntity[];
+  /** Undoable Element deletions from a delete-family call (G2). */
+  deleted?: DeletedBatch;
 }): string {
   const created = args.created?.length ? args.created.slice(0, TOOL_STEP_CREATED_CAP) : undefined;
   const base: Record<string, unknown> = {
@@ -91,6 +95,7 @@ export function toolStepDetail(args: {
     ...(args.created && args.created.length > TOOL_STEP_CREATED_CAP
       ? { createdTotal: args.created.length }
       : {}),
+    ...(args.deleted?.deletionIds.length ? { deleted: args.deleted } : {}),
     ...(args.rows !== undefined ? { rows: args.rows } : {}),
     ...(args.error ? { error: args.error } : {}),
   };
