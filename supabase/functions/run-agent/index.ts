@@ -345,6 +345,9 @@ export type Transcript = {
   /** A chat run's code execution container (Anthropic's sandbox): reused
    *  turn to turn so the files and state Clay made stay where it left them. */
   container?: string;
+  /** Anthropic Files API uploads attached to this run (attachmentId -> file_id),
+   *  deleted only on terminal settle (completed/failed/cancelled), never on pause. */
+  sandboxFiles?: Record<string, string>;
   /** A chat run's cost when its person's current message began, carried
    *  until the next message: the cap judges the message (chatBudget.ts). */
   messageStartCost?: number;

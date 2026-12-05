@@ -113,6 +113,16 @@ export interface CodingDeclaration {
 export interface DefinitionChecks { every: number | null; items: string[] }
 export interface DefinitionOutput { format: OutputFormat; body: string }
 
+/** Web search/fetch destination policy declared in Conditions (run-web-policy). */
+export interface WebPolicyDeclaration {
+  mode: "allow" | "block" | "none";
+  domains: string[];
+}
+
+/** Anthropic-provided Agent Skills allowed in Conditions (run-skills). */
+export const ANTHROPIC_SKILL_IDS = ["pptx", "xlsx", "docx", "pdf"] as const;
+export type AnthropicSkillId = (typeof ANTHROPIC_SKILL_IDS)[number];
+
 // ── Failure handling (B13) ─────────────────────────────────────────
 // What a failure's compensation set does — B9's vocabulary
 // (compensation.ts re-exports this type; it is defined here because
@@ -223,6 +233,12 @@ export interface ParsedDefinition {
    *  requirement — the tree is delivered into the workspace the
    *  machine declaration binds (checkHarness enforces the pairing). */
   coding: CodingDeclaration | null;
+  /** Web search/fetch domain policy declared in Conditions (run-web-policy). */
+  webPolicy: WebPolicyDeclaration | null;
+  /** True when Conditions declared both allowed and blocked Web domains (H010 error). */
+  webPolicyConflict: boolean;
+  /** Anthropic Agent Skills declared in Conditions (run-skills: pptx/xlsx/docx/pdf). */
+  skills: AnthropicSkillId[];
   /** The body's own 制約 section: lessons a person folded into the body
    *  by hand. Activated constraint drafts (planning_constraints) are NOT
    *  parsed from here — they land as a projection at resolution,
@@ -363,9 +379,13 @@ export function parseDefinition(body: string): ParsedDefinition {
   ])];
   const freshness = parseFreshness(sections.conditions);
   const failureParsed = parseFailureRows(sections.failure);
+  const webParsed = parseWebPolicy(sections.conditions);
+  const skills = parseSkills(sections.conditions);
   const exceptions = [...new Set(bullets(sections.exceptions).map((c) => c.split(/[（(:：]/)[0].trim()).filter(Boolean))];
   return {
-    sections, metric, stop, checks, output, connectors, freshness, machine: parseMachine(sections.conditions), coding: parseCoding(sections.conditions), constraints: bullets(sections.constraints),
+    sections, metric, stop, checks, output, connectors, freshness, machine: parseMachine(sections.conditions), coding: parseCoding(sections.conditions),
+    webPolicy: webParsed.policy, webPolicyConflict: webParsed.conflict, skills,
+    constraints: bullets(sections.constraints),
     failure: failureParsed.rows, failureProblems: failureParsed.problems,
     inputs: inputParsed.rows, inputProblems: inputParsed.problems, exceptions,
     exceptionsDeclared: sections.exceptions.trim().length > 0,
@@ -731,6 +751,69 @@ function parseCoding(conditions: string): CodingDeclaration | null {
   return { repositories, testCommand, baseBranch };
 }
 
+// ── Web policy & Anthropic Skills in Conditions (run-web-policy, run-skills) ──
+
+const WEB_ALLOW_HEAD = /^web\s*[:：]\s*(.*)$/i;
+const WEB_BLOCK_HEAD = /^(?:web\s*除外|web\s+block(?:ed)?|web\s+exclude)\s*[:：]\s*(.*)$/i;
+const WEB_NONE_RE = /^(?:なし|無し|不可|禁止|off|none|disabled)$/i;
+const SKILLS_HEAD = /^(?:スキル|skills?)\s*[:：]\s*(.*)$/i;
+const VALID_SKILLS = new Set<string>(ANTHROPIC_SKILL_IDS);
+
+/** Pure. Bare domain name without scheme, port, wildcard, or path. */
+function isWebDomain(token: string): boolean {
+  return /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+$/.test(token);
+}
+
+function parseWebPolicy(conditions: string): { policy: WebPolicyDeclaration | null; conflict: boolean } {
+  let hasAllow = false;
+  let hasBlock = false;
+  let hasNone = false;
+  const allowDomains: string[] = [];
+  const blockDomains: string[] = [];
+  for (const b of bullets(conditions)) {
+    let m: RegExpExecArray | null;
+    if ((m = WEB_BLOCK_HEAD.exec(b))) {
+      hasBlock = true;
+      const val = m[1].replace(/（[^）]*）|\([^)]*\)/g, " ");
+      for (const tok of val.split(/[,、\s]+/).map((t) => t.trim().toLowerCase()).filter(Boolean)) {
+        if (isWebDomain(tok) && !blockDomains.includes(tok)) blockDomains.push(tok);
+      }
+      continue;
+    }
+    if ((m = WEB_ALLOW_HEAD.exec(b))) {
+      const val = m[1].replace(/（[^）]*）|\([^)]*\)/g, " ").trim();
+      if (WEB_NONE_RE.test(val)) {
+        hasNone = true;
+      } else {
+        hasAllow = true;
+        for (const tok of val.split(/[,、\s]+/).map((t) => t.trim().toLowerCase()).filter(Boolean)) {
+          if (isWebDomain(tok) && !allowDomains.includes(tok)) allowDomains.push(tok);
+        }
+      }
+    }
+  }
+  const conflict = (hasAllow && hasBlock) || (hasNone && (hasAllow || hasBlock));
+  if (hasNone) return { policy: { mode: "none", domains: [] }, conflict };
+  if (hasAllow) return { policy: { mode: "allow", domains: allowDomains }, conflict };
+  if (hasBlock) return { policy: { mode: "block", domains: blockDomains }, conflict };
+  return { policy: null, conflict: false };
+}
+
+function parseSkills(conditions: string): AnthropicSkillId[] {
+  const out: AnthropicSkillId[] = [];
+  for (const b of bullets(conditions)) {
+    const m = SKILLS_HEAD.exec(b);
+    if (!m) continue;
+    const val = m[1].replace(/（[^）]*）|\([^)]*\)/g, " ");
+    for (const tok of val.split(/[,、\s]+/).map((t) => t.trim().toLowerCase()).filter(Boolean)) {
+      if (VALID_SKILLS.has(tok) && !out.includes(tok as AnthropicSkillId)) {
+        out.push(tok as AnthropicSkillId);
+      }
+    }
+  }
+  return out;
+}
+
 // ── Checking a harness ───────────────────────────────────────────────────────
 
 export type Severity = "error" | "warning" | "hint";
@@ -834,6 +917,9 @@ export function checkHarness(def: ParsedDefinition, ctx: HarnessContext = {}): D
     if (!def.coding.testCommand) {
       out.push({ code: "H009", severity: "warning", message: "テストコマンドが宣言されていません。「テストが通った」を実行自身の記録で確かめられないため、完了の報告は差し戻されます。", fix: "「# 条件」に「- テストコマンド: npm test」の形で、この変更を確かめるコマンドを書いてください。" });
     }
+  }
+  if (def.webPolicyConflict) {
+    out.push({ code: "H010", severity: "error", message: "Web の許可ドメインと除外ドメイン（または「Web: なし」）が同時に宣言されています。どちらか一方にしてください。", fix: "「# 条件」の「- Web: …」と「- Web 除外: …」のどちらか 1 つだけを残してください。" });
   }
   const rank: Record<Severity, number> = { error: 0, warning: 1, hint: 2 };
   return out.sort((a, b) => rank[a.severity] - rank[b.severity]);

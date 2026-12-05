@@ -17,3 +17,45 @@ export function draftDue(lastFlushAt: number, lastFlushLength: number, now: numb
   if (length <= lastFlushLength) return false;
   return now - lastFlushAt >= DRAFT_FLUSH_MS || length - lastFlushLength >= DRAFT_FLUSH_CHARS;
 }
+
+/**
+ * Pure (run-stream-draft). Incrementally extracts the decoded string value of a
+ * named top-level JSON string field (`content`, `message`, `title`, …) from a
+ * partial `input_json_delta` buffer, handling JSON escapes and incomplete
+ * trailing quotes/escapes safely without throwing.
+ */
+export function partialStringField(partialJson: string, fieldName: string): string | null {
+  if (!partialJson || !fieldName) return null;
+  const keyRe = new RegExp(`"${fieldName.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}"\\s*:\\s*"`);
+  const m = keyRe.exec(partialJson);
+  if (!m) return null;
+  let i = m.index + m[0].length;
+  let out = "";
+  while (i < partialJson.length) {
+    const ch = partialJson[i];
+    if (ch === '"') return out;
+    if (ch === "\\") {
+      if (i + 1 >= partialJson.length) return out;
+      const next = partialJson[i + 1];
+      if (next === "n") { out += "\n"; i += 2; continue; }
+      if (next === "r") { out += "\r"; i += 2; continue; }
+      if (next === "t") { out += "\t"; i += 2; continue; }
+      if (next === '"' || next === "\\" || next === "/") { out += next; i += 2; continue; }
+      if (next === "u") {
+        if (i + 6 > partialJson.length) return out;
+        const hex = partialJson.slice(i + 2, i + 6);
+        if (/^[0-9a-fA-F]{4}$/.test(hex)) {
+          out += String.fromCharCode(parseInt(hex, 16));
+          i += 6;
+          continue;
+        }
+      }
+      out += next;
+      i += 2;
+      continue;
+    }
+    out += ch;
+    i += 1;
+  }
+  return out;
+}

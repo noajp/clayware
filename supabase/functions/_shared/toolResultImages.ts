@@ -16,7 +16,8 @@ export interface ToolImage { mimeType: string; data: string }
 
 export type ToolResultBlock =
   | { type: "text"; text: string }
-  | { type: "image"; source: { type: "base64"; media_type: string; data: string } };
+  | { type: "image"; source: { type: "base64"; media_type: string; data: string } | { type: "file"; file_id: string } }
+  | { type: "document"; source: { type: "file"; file_id: string }; title?: string };
 
 /** Compact transcript reference to an image stored in Clayware Storage. */
 export interface StoredImageRef {
@@ -24,6 +25,15 @@ export interface StoredImageRef {
   media_type: string;
   storage_path: string;
   sha256: string;
+}
+
+/** Attachment-backed image placeholder (run-file-blocks): rehydrated directly
+ *  from the immutable attachment row under the caller's RLS, avoiding Files API
+ *  retention while preserving byte-identical base64 across slices. */
+export interface AttachmentImageRef {
+  type: "clay_attachment_image_ref";
+  attachment_id: string;
+  media_type: string;
 }
 
 /** Injectable storage seam for externalizing and hydrating transcript images. */
@@ -357,15 +367,16 @@ export async function hydratePendingImages<P extends { partial?: object[]; resul
   return { ...p, ...(partial !== undefined ? { partial } : {}), ...(results !== undefined ? { results } : {}) };
 }
 
-/** Pure. One tool_result with each image block replaced by its placeholder; the same object when it has none. */
+/** Pure. One tool_result with each base64 image block replaced by its placeholder;
+ *  file_id-backed image/document blocks (run-file-blocks) are kept untouched. */
 function withoutImages<T extends object>(r: T): T {
   const raw = (r as { content?: unknown }).content;
   if (!Array.isArray(raw)) return r;
-  const inner = raw as { type: string; source?: { media_type?: unknown } }[];
-  if (!inner.some((x) => x.type === "image")) return r;
+  const inner = raw as { type: string; source?: { type?: unknown; media_type?: unknown } }[];
+  if (!inner.some((x) => x.type === "image" && x.source?.type !== "file")) return r;
   return {
     ...r,
-    content: inner.map((x) => x.type === "image"
+    content: inner.map((x) => x.type === "image" && x.source?.type !== "file"
       ? { type: "text", text: IMAGE_PLACEHOLDER(typeof x.source?.media_type === "string" ? x.source.media_type : "image") }
       : x),
   };
@@ -373,16 +384,15 @@ function withoutImages<T extends object>(r: T): T {
 
 /**
  * Pure. Legacy fallback: replaces each base64 image block with a text
- * placeholder when no storage adapter is available. Prefer
- * `externalizeTranscriptImages` + `hydrateTranscriptImages` on live drivers so
- * transcripts remain append-only.
+ * placeholder when no storage adapter is available. File-reference image blocks
+ * (`source.type === "file"`) stay untouched.
  */
 export function stripToolResultImages(messages: Msg[]): Msg[] {
   return messages.map((m) => {
     if (m.role !== "user" || !Array.isArray(m.content)) return m;
     let changed = false;
     const content = m.content.map((b) => {
-      if (b.type === "image") {
+      if (b.type === "image" && (b as { source?: { type?: unknown } }).source?.type !== "file") {
         changed = true;
         const media = (b as { source?: { media_type?: unknown } }).source?.media_type;
         return { type: "text", text: ATTACHED_IMAGE_PLACEHOLDER(typeof media === "string" ? media : "image") };
@@ -394,6 +404,64 @@ export function stripToolResultImages(messages: Msg[]): Msg[] {
     });
     return changed ? { ...m, content } : m;
   });
+}
+
+/**
+ * Pure (run-file-blocks). Rehydrates `clay_attachment_image_ref` blocks back
+ * into exact base64 image blocks using `fetchBytes(attachmentId)` (caller's RLS).
+ * If an attachment was deleted or access was lost, falls back cleanly to
+ * `IMAGE_PLACEHOLDER` and records its id in `missing`.
+ */
+export async function rehydrateAttachmentImages(
+  messages: Msg[],
+  fetchBytes: (attachmentId: string) => Promise<Uint8Array | null>,
+): Promise<{ messages: Msg[]; missing: string[] }> {
+  const missing: string[] = [];
+  const cache = new Map<string, string | null>();
+  const resolveRef = async (ref: AttachmentImageRef) => {
+    if (!cache.has(ref.attachment_id)) {
+      const bytes = await fetchBytes(ref.attachment_id).catch(() => null);
+      cache.set(ref.attachment_id, bytes ? encodeBase64(bytes) : null);
+    }
+    const b64 = cache.get(ref.attachment_id);
+    if (!b64) {
+      if (!missing.includes(ref.attachment_id)) missing.push(ref.attachment_id);
+      return { type: "text", text: IMAGE_PLACEHOLDER(ref.media_type) };
+    }
+    return { type: "image", source: { type: "base64", media_type: ref.media_type, data: b64 } };
+  };
+
+  const out: Msg[] = [];
+  for (const m of messages) {
+    if (m.role !== "user" || !Array.isArray(m.content)) {
+      out.push(m);
+      continue;
+    }
+    let msgChanged = false;
+    const content = await Promise.all(m.content.map(async (b) => {
+      if (b && typeof b === "object" && b.type === "clay_attachment_image_ref") {
+        msgChanged = true;
+        return await resolveRef(b as unknown as AttachmentImageRef);
+      }
+      if (b && typeof b === "object" && b.type === "tool_result" && Array.isArray((b as { content?: unknown }).content)) {
+        const inner = (b as unknown as { content: unknown[] }).content;
+        if (!inner.some((x) => x && typeof x === "object" && (x as { type?: unknown }).type === "clay_attachment_image_ref")) {
+          return b;
+        }
+        msgChanged = true;
+        const nextInner = await Promise.all(inner.map(async (x) => {
+          if (x && typeof x === "object" && (x as { type?: unknown }).type === "clay_attachment_image_ref") {
+            return await resolveRef(x as AttachmentImageRef);
+          }
+          return x;
+        }));
+        return { ...b, content: nextInner };
+      }
+      return b;
+    }));
+    out.push(msgChanged ? { ...m, content } : m);
+  }
+  return { messages: out, missing };
 }
 
 /**

@@ -20,6 +20,23 @@ export const AGENT_MODELS = {
   "claude-opus-5-5": { input: 4, output: 20, cacheRead: 0.2, label: "Claude Opus 5.5" },
 } as const;
 
+/** Server-side fallback target model prices (run-fallbacks). */
+export const FALLBACK_MODEL_PRICES: Record<string, ModelPrice> = {
+  "claude-sonnet-5": { input: 2, output: 10, cacheRead: 0.2 },
+  "claude-opus-5": { input: 4, output: 20, cacheRead: 0.4 },
+  "claude-opus-4-8": { input: 5, output: 25, cacheRead: 0.5 },
+};
+
+/** Pure. Resolves pricing for an active or server-side fallback model name. */
+export function priceOfModel(model: string | null | undefined, fallback: ModelPrice = UNPRICED_MODEL): ModelPrice {
+  if (!model) return fallback;
+  if (isAgentModel(model)) return AGENT_MODELS[model];
+  if (Object.prototype.hasOwnProperty.call(FALLBACK_MODEL_PRICES, model)) {
+    return FALLBACK_MODEL_PRICES[model];
+  }
+  return fallback;
+}
+
 export type AgentModel = keyof typeof AGENT_MODELS;
 
 export const DEFAULT_AGENT_MODEL: AgentModel = "claude-sonnet-5-5";
@@ -102,7 +119,9 @@ export function costAt(p: ModelPrice, usage: ModelUsage): number {
   let usd = 0;
   if (iterations) {
     for (const it of iterations) {
-      const itPrice = it.model && isAgentModel(it.model) ? AGENT_MODELS[it.model] : p;
+      const itPrice = it.model
+        ? priceOfModel(it.model, p)
+        : (it.type === "advisor_message" ? AGENT_MODELS["claude-opus-5-5"] : p);
       usd += singleCallCost(itPrice, it);
     }
   } else {

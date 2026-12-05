@@ -103,6 +103,7 @@ export function normalizeGapText(text: string): string {
  */
 export function claimGapClassOf(gap: string): string | null {
   if (/出典がありません/.test(gap)) return "missing-source";
+  if (/出典の URL がこの実行の記録にありません/.test(gap)) return "unretrieved-source";
   if (/取得時刻がなく、鮮度を確かめられません/.test(gap)) return "freshness-unverifiable";
   if (/取得時刻が未来になっています/.test(gap)) return "freshness-future";
   if (/鮮度の上限/.test(gap) && /超えています/.test(gap)) return "stale-source";
