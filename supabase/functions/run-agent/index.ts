@@ -187,6 +187,7 @@ import { buildCopilotTurn, foldCopilotContext, type CopilotContextLike, type Cop
 import type { ChatAnnounced } from "../_shared/chatContext.ts";
 import type { ChatCallState } from "../_shared/chatRequest.ts";
 import type { EngineFeatureSnapshot } from "../_shared/engineFeatures.ts";
+import type { TurnMetaEntry } from "../_shared/replay.ts";
 import { createRunRequestSnapshot, type RunRequestSnapshot } from "../_shared/runRequest.ts";
 import { callRunModel } from "./clay/modelRequest.ts";
 import { makeUsageRecorder } from "./clay/usage.ts";
@@ -324,6 +325,8 @@ export type Transcript = {
   request?: RunRequestSnapshot;
   /** Per-run feature rollout snapshot (EVO-04: never flipped mid-run). */
   engine?: EngineFeatureSnapshot;
+  /** Per-turn stop_reason, model, and persisted-messages hash for deterministic replay (EVO-06). */
+  turnMeta?: TurnMetaEntry[];
   /** Previous response id for cache diagnostics across slices (run-tail-cache / EVO-09). */
   lastMessageId?: string | null;
   /** The tool definitions frozen at the first slice, so later slices send the same prefix. */

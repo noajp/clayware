@@ -169,6 +169,11 @@ export interface LoopDeps {
   onSliceAbort?(info: { sliceAborts: number; gaveUp: boolean }): Promise<void> | void;
   budgetExceeded(): boolean;
   cancelled(): Promise<boolean>;
+  /** Before executing immediate tools in a turn (EVO-07 turn journal):
+   *  drivers persist the trailing assistant tool_use message ONLY when the
+   *  turn contains mutating (write/delete) calls so a crash mid-turn can be
+   *  reconciled without double writes. */
+  beforeTools?(calls: ToolCall[]): Promise<void>;
   /** After every completed turn (its tool results appended): persist progress. */
   afterTurn?(): Promise<void>;
   /**
@@ -535,6 +540,12 @@ export async function runLoop(state: LoopState, deps: LoopDeps, limits: LoopLimi
       ? valid.filter((c) => !writes.includes(c) && c !== finishCall && !questionCalls.includes(c) && !awaitCalls.includes(c) && deps.deferToNextSlice!(c))
       : [];
     const immediate = valid.filter((c) => !writes.includes(c) && c !== finishCall && !questionCalls.includes(c) && !awaitCalls.includes(c) && !deferredCalls.includes(c));
+
+    // EVO-07: persist the trailing assistant tool_use message before mutating
+    // tools run so a crash mid-turn can be reconciled idempotently on resume.
+    if (immediate.length > 0 && deps.beforeTools) {
+      await deps.beforeTools(immediate);
+    }
 
     // The turn's other tools run at the same time; the model asked for them
     // together, so none waits on another's result.

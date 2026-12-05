@@ -22,8 +22,12 @@
 import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { errorMessage, type BoardActor, type ToolDef, type ToolResult } from "./boardTools.ts";
 import { caseIdOfRun } from "./runEvents.ts";
+import {
+  aggregateRunStats, RUN_STATS_GROUP_BY, type RunStatsEventRow, type RunStatsFailureModeRow,
+  type RunStatsGroupBy, type RunStatsRunRow,
+} from "./runStats.ts";
 
-export const RUN_EVIDENCE_TOOL_NAMES = new Set(["listRuns", "getRunEvidence", "getCaseEvidence", "getRunReport"]);
+export const RUN_EVIDENCE_TOOL_NAMES = new Set(["listRuns", "getRunEvidence", "getCaseEvidence", "getRunReport", "getRunStats"]);
 
 export const RUN_EVIDENCE_TOOLS: ToolDef[] = [
   {
@@ -68,6 +72,23 @@ export const RUN_EVIDENCE_TOOLS: ToolDef[] = [
       type: "object",
       properties: { case_id: { type: "string", description: "テストケース ID（例: TC-001）" } },
       required: ["case_id"],
+    },
+  },
+  {
+    name: "getRunStats",
+    description: "Space 内の実行の集計（道具ごとの回数・失敗率・schema_violation 率・所要時間の中央値と p95、エラー分類の内訳、コスト、キャッシュ命中率、eval 合格率、failure_modes）を返す。Space に紐づく実行だけが対象（個人チャットは含まない）。",
+    input_schema: {
+      type: "object",
+      properties: {
+        since: { type: "string", description: "集計期間の開始時刻（ISO 8601、任意）" },
+        until: { type: "string", description: "集計期間の終了時刻（ISO 8601、任意）" },
+        group_by: {
+          type: "string",
+          enum: ["tool", "mode", "error_class", "day", "model", "case"],
+          description: "集計の軸（既定 tool）",
+        },
+      },
+      additionalProperties: false,
     },
   },
 ];
@@ -226,11 +247,32 @@ async function getCaseEvidence(db: SupabaseClient, args: Record<string, unknown>
   const caseId = typeof args.case_id === "string" ? args.case_id : "";
   if (!caseId) return { ok: false, error: "case_id が必要です" };
   const elementId = await elementIdOfCase(db, caseId);
-  if (!elementId) return { ok: true, data: { case_id: caseId, runs: [], totals: { runs: 0, cost_usd: 0 }, verdicts: [] } };
-  const { data, error } = await db.from("agent_runs").select(RUN_COLUMNS)
-    .eq("element_id", elementId).order("created_at", { ascending: true }).limit(200);
-  if (error) return { ok: false, error: errorMessage(error) };
-  const rows = (data ?? []) as RunRow[];
+
+  // EVO-05: eval runs omit element_id so multiple reps can run in parallel;
+  // they stamp case_id in measurement_opened (and run_started) payloads.
+  const [{ data: elRuns, error: elErr }, { data: openedEvents }] = await Promise.all([
+    elementId
+      ? db.from("agent_runs").select(RUN_COLUMNS).eq("element_id", elementId).order("created_at", { ascending: true }).limit(200)
+      : Promise.resolve({ data: [], error: null }),
+    db.from("run_events").select("run_id").eq("kind", "measurement_opened").eq("payload->>case_id", caseId).limit(200),
+  ]);
+  if (elErr) return { ok: false, error: errorMessage(elErr) };
+
+  const byId = new Map<string, RunRow>();
+  for (const r of (elRuns ?? []) as RunRow[]) byId.set(r.id, r);
+
+  const extraRunIds = [...new Set(
+    ((openedEvents ?? []) as { run_id?: string }[])
+      .map((e) => e.run_id)
+      .filter((id): id is string => typeof id === "string" && id.length > 0 && !byId.has(id)),
+  )];
+  if (extraRunIds.length) {
+    const { data: extraRuns } = await db.from("agent_runs").select(RUN_COLUMNS).in("id", extraRunIds).limit(200);
+    for (const r of (extraRuns ?? []) as RunRow[]) byId.set(r.id, r);
+  }
+
+  const rows = [...byId.values()].sort((a, b) => (a.created_at ?? "").localeCompare(b.created_at ?? ""));
+  if (!rows.length) return { ok: true, data: { case_id: caseId, runs: [], totals: { runs: 0, cost_usd: 0 }, verdicts: [] } };
   const cache = new Map<string, string | null>();
   const runs = await Promise.all(rows.map((r) => headline(db, r, cache)));
   const cost = rows.reduce((sum, r) => sum + (typeof r.cost_usd === "number" ? r.cost_usd : 0), 0);
@@ -245,6 +287,55 @@ async function getCaseEvidence(db: SupabaseClient, args: Record<string, unknown>
   };
 }
 
+const STATS_ROW_CAP = 5_000;
+
+async function getRunStats(db: SupabaseClient, args: Record<string, unknown>): Promise<ToolResult> {
+  const since = typeof args.since === "string" && args.since.trim() ? args.since.trim() : null;
+  const until = typeof args.until === "string" && args.until.trim() ? args.until.trim() : null;
+  const rawGroup = typeof args.group_by === "string" ? args.group_by.trim() : "tool";
+  const groupBy: RunStatsGroupBy = (RUN_STATS_GROUP_BY as readonly string[]).includes(rawGroup)
+    ? (rawGroup as RunStatsGroupBy)
+    : "tool";
+
+  let evQ = db.from("run_events")
+    .select("run_id, at, kind, tool_name, outcome, error_class, duration_ms, payload")
+    .order("at", { ascending: false })
+    .limit(STATS_ROW_CAP + 1);
+  if (since) evQ = evQ.gte("at", since);
+  if (until) evQ = evQ.lte("at", until);
+
+  let runQ = db.from("agent_runs")
+    .select("id, mode, status, cost_usd, created_at")
+    .not("activity_space_id", "is", null)
+    .order("created_at", { ascending: false })
+    .limit(STATS_ROW_CAP + 1);
+  if (since) runQ = runQ.gte("created_at", since);
+  if (until) runQ = runQ.lte("created_at", until);
+
+  const fmQ = db.from("failure_modes")
+    .select("surface, class, subject_key, state, occurrence_count, last_seen_at")
+    .in("state", ["open", "regressed"])
+    .order("occurrence_count", { ascending: false })
+    .limit(30);
+
+  const [evRes, runRes, fmRes] = await Promise.all([evQ, runQ, fmQ]);
+  if (evRes.error) return { ok: false, error: errorMessage(evRes.error) };
+  if (runRes.error) return { ok: false, error: errorMessage(runRes.error) };
+
+  const rawEvents = (evRes.data ?? []) as RunStatsEventRow[];
+  const rawRuns = (runRes.data ?? []) as RunStatsRunRow[];
+  const truncated = rawEvents.length > STATS_ROW_CAP || rawRuns.length > STATS_ROW_CAP;
+  const events = rawEvents.slice(0, STATS_ROW_CAP);
+  const runs = rawRuns.slice(0, STATS_ROW_CAP);
+  const failureModes = (fmRes.error ? [] : (fmRes.data ?? [])) as RunStatsFailureModeRow[];
+
+  return {
+    ok: true,
+    data: aggregateRunStats(events, runs, failureModes, { groupBy, truncated }),
+    meta: { rows: events.length },
+  };
+}
+
 export async function runRunEvidenceTool(
   db: SupabaseClient, name: string, args: Record<string, unknown>, actor: BoardActor,
 ): Promise<ToolResult> {
@@ -253,6 +344,7 @@ export async function runRunEvidenceTool(
     if (name === "getRunEvidence") return await getRunEvidence(db, args, actor);
     if (name === "getCaseEvidence") return await getCaseEvidence(db, args);
     if (name === "getRunReport") return await getRunReport(db, args, actor);
+    if (name === "getRunStats") return await getRunStats(db, args);
     return { ok: false, error: `Unknown tool: ${name}` };
   } catch (e) {
     return { ok: false, error: errorMessage(e) };

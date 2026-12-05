@@ -45,6 +45,7 @@ const TITLES: Record<string, string> = {
   note_pending_capability: "Note a pending capability",
   beginMeasuredRun: "Begin a measured run",
   endMeasuredRun: "End a measured run",
+  startEvalSuite: "Start an eval suite",
 };
 
 function toolTitle(name: string): string {

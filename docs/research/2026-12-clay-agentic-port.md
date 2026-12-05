@@ -111,11 +111,11 @@ Claude（Messages API・Managed Agents・Claude Code・Agent SDK）の Agentic �
 | 23 | [`G7-unbacked-claim-check`](2026-12-clay-agentic-port/governance.md#g7-unbacked-claim-check) | governance | P1 | S | needs_change | Stop hook（終わる前に条件を確かめ、満たさなければ続けさせる） | 完了 |
 | 24 | [`G8-permission-audit`](2026-12-clay-agentic-port/governance.md#g8-permission-audit) | governance | P2 | M | needs_change | evaluated_permission / evaluation（各呼び出しがどう判定されたかを記録に残す）と session viewe… | 完了 |
 | 25 | [`G13-midturn-message`](2026-12-clay-agentic-port/governance.md#g13-midturn-message) | governance | P2 | S | needs_change | 実行中に届いたメッセージの待ち行列（Managed Agents は順に処理、interrupt だけ先頭へ）と、途中の人の入力の渡し方 | 完了 |
-| 26 | [`EVO-05`](2026-12-clay-agentic-port/evals-observability.md#evo-05) | evals-observability | P1 | L | needs_change | Clay 自身の eval セット（固定の依頼の一覧 + 採点。資料 shared/evals/build-eval.md・eval-aud… | 未着手 |
-| 27 | [`EVO-06`](2026-12-clay-agentic-port/evals-observability.md#evo-06) | evals-observability | P1 | M | needs_change | モデル応答の記録と再生（決定的なループ試験。PRODUCT.md 6.4『同じ記録を再生すると、ハーネスの試験になる』） | 未着手 |
-| 28 | [`EVO-07`](2026-12-clay-agentic-port/evals-observability.md#evo-07) | evals-observability | P1 | M | needs_change | 道具呼び出しの冪等性（途中で落ちたターンをやり直しても書き込みを二重にしない） | 未着手 |
-| 29 | [`EVO-08`](2026-12-clay-agentic-port/evals-observability.md#evo-08) | evals-observability | P1 | M | needs_change | 道具エラー率・コスト・キャッシュ命中の計測と表示（Console の使用量・セッションの見え方に当たるもの） | 未着手 |
-| 30 | [`EVO-10`](2026-12-clay-agentic-port/evals-observability.md#evo-10) | evals-observability | P2 | M | needs_change | LLM judge による採点と、その較正（eval-audit の judge の項、Managed Agents Outcomes の … | 未着手 |
+| 26 | [`EVO-05`](2026-12-clay-agentic-port/evals-observability.md#evo-05) | evals-observability | P1 | L | needs_change | Clay 自身の eval セット（固定の依頼の一覧 + 採点。資料 shared/evals/build-eval.md・eval-aud… | 完了 |
+| 27 | [`EVO-06`](2026-12-clay-agentic-port/evals-observability.md#evo-06) | evals-observability | P1 | M | needs_change | モデル応答の記録と再生（決定的なループ試験。PRODUCT.md 6.4『同じ記録を再生すると、ハーネスの試験になる』） | 完了 |
+| 28 | [`EVO-07`](2026-12-clay-agentic-port/evals-observability.md#evo-07) | evals-observability | P1 | M | needs_change | 道具呼び出しの冪等性（途中で落ちたターンをやり直しても書き込みを二重にしない） | 完了 |
+| 29 | [`EVO-08`](2026-12-clay-agentic-port/evals-observability.md#evo-08) | evals-observability | P1 | M | needs_change | 道具エラー率・コスト・キャッシュ命中の計測と表示（Console の使用量・セッションの見え方に当たるもの） | 完了 |
+| 30 | [`EVO-10`](2026-12-clay-agentic-port/evals-observability.md#evo-10) | evals-observability | P2 | M | needs_change | LLM judge による採点と、その較正（eval-audit の judge の項、Managed Agents Outcomes の … | 完了 |
 
 ### 第 4 波 — Anthropic 側の道具を使い切る（実行・会話・画面）
 

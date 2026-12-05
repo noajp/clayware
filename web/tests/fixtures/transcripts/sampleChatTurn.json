@@ -1,0 +1,49 @@
+{
+  "description": "Sanitized fictitious chat turn fixture for EVO-06 deterministic replay",
+  "messages": [
+    {
+      "role": "user",
+      "content": "架空プロジェクトの未完了タスクを確認して教えて"
+    },
+    {
+      "role": "assistant",
+      "content": [
+        {
+          "type": "thinking",
+          "thinking": "Need to list elements in the fictitious project.",
+          "signature": "sig_placeholder_turn_1"
+        },
+        {
+          "type": "tool_use",
+          "id": "toolu_fixture_01",
+          "name": "listElements",
+          "input": { "status": "todo" }
+        }
+      ]
+    },
+    {
+      "role": "user",
+      "content": [
+        {
+          "type": "tool_result",
+          "tool_use_id": "toolu_fixture_01",
+          "content": "{\"elements\":[{\"id\":\"el-1\",\"title\":\"架空タスクA\",\"status\":\"todo\"}]}"
+        }
+      ]
+    },
+    {
+      "role": "assistant",
+      "content": [
+        {
+          "type": "thinking",
+          "thinking": "One todo item found; summarize concisely.",
+          "signature": "sig_placeholder_turn_2"
+        },
+        {
+          "type": "text",
+          "text": "未完了のタスクは 1 件です：架空タスクA（Todo）。"
+        }
+      ]
+    }
+  ]
+}
