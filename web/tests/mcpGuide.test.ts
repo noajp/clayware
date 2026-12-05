@@ -48,6 +48,14 @@ describe('the guide', () => {
     expect(INSTRUCTIONS).toContain('getClaywareGuide');
   });
 
+  it('defines the deep-research pattern (B3): decompose, primary sources, cross-check, sourced report', () => {
+    expect(guide.GUIDE_PRINCIPLES).toContain('## 調査のやり方');
+    expect(guide.GUIDE_PRINCIPLES).toContain('一次ソース');
+    expect(guide.GUIDE_PRINCIPLES).toContain('突き合わせる');
+    expect(guide.GUIDE_PRINCIPLES).toContain('調査報告としてファイルに残す');
+    expect(guide.GUIDE_PRINCIPLES).toContain('確認できたこと・推定・分からなかったこと');
+  });
+
   it('is the first tool listed, and a read', () => {
     const [first] = mcpTools();
     expect(first.name).toBe('getClaywareGuide');
