@@ -990,6 +990,10 @@
             "append"
           ],
           "description": "replace（置き換え、既定）か append（末尾追記）"
+        },
+        "expectedUpdatedAt": {
+          "type": "string",
+          "description": "readNote の contentUpdatedAt（replace 時に一致しなければ拒否して読み直しを促す）"
         }
       }
     },
