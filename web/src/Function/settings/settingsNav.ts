@@ -79,7 +79,7 @@ export const SETTINGS_NAV: SettingsNavSection[] = [
   {
     title: 'Administration',
     items: [
-      { id: 'workspace', label: 'Space', holds: ['Names'], icon: Globe },
+      { id: 'workspace', label: 'Space', holds: ['Names', 'AI usage & logs'], icon: Globe },
       { id: 'members', label: 'Members', icon: Users },
       { id: 'workers', label: 'Workers', holds: ['Team', 'Humans', 'Models'], icon: UserRound },
       { id: 'api', label: 'API', icon: Link2 },

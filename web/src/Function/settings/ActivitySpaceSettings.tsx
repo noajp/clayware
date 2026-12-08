@@ -12,6 +12,7 @@ import { getActiveSpaceId } from '@/Function/space/activeSpaceStore';
 import { countSpaceObjects } from '@/Function/space/data';
 import { SettingsIsland, SettingRow } from './SettingsControls';
 import { HeartbeatSettings } from './HeartbeatSettings';
+import { AiUsageSettings } from './AiUsageSettings';
 import { SpaceNounSettings } from './SpaceNounSettings';
 import { SpaceMemorySettings } from './MemorySettings';
 import { ApprovalModeSection } from '@/AIP/connectors/ApprovalModeSection';
@@ -285,6 +286,8 @@ export function ActivitySpaceSettings() {
       </SettingsIsland>
 
       <SpaceNounSettings spaceId={active.id} nouns={active.nouns} isOwner={isOwner} onSaved={refetch} />
+
+      <AiUsageSettings spaceId={active.id} isOwner={isOwner} />
 
       <HeartbeatSettings spaceId={active.id} isOwner={isOwner} />
 
