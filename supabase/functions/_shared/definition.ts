@@ -277,10 +277,11 @@ export interface ParsedDefinition {
 /** How old a fact of a data type may be, in ms, before a claim to it is stale. */
 export type FreshnessTable = Record<string, number>;
 
-export type SectionKey = "goal" | "conditions" | "metric" | "procedure" | "stop" | "checks" | "output" | "connectors" | "input" | "breakdown" | "assignment" | "constraints" | "failure" | "exceptions";
+export type SectionKey = "goal" | "whenToUse" | "conditions" | "metric" | "procedure" | "stop" | "checks" | "output" | "connectors" | "input" | "breakdown" | "assignment" | "constraints" | "failure" | "exceptions" | "references";
 
 const SECTION_NAMES: [SectionKey, RegExp][] = [
   ["goal", /^(目的|ゴール|goal|purpose)/i],
+  ["whenToUse", /^(使う場面|使いどころ|適用場面|when to use)/i],
   ["conditions", /^(条件|前提|ルール|conditions?|rules)/i],
   ["metric", /^(指標|評価指標|metric|score)/i],
   ["procedure", /^(進め方|手順|ループ|procedure|steps|loop)/i],
@@ -294,6 +295,7 @@ const SECTION_NAMES: [SectionKey, RegExp][] = [
   ["constraints", /^(制約|守ること|constraints?)/i],
   ["failure", /^(失敗|failure|failures|on failure)/i],
   ["exceptions", /^(例外|exceptions?)/i],
+  ["references", /^(参考資料|参考|参照|references?)/i],
 ];
 
 /** Pure. The section a heading names, or null for a heading of the author's own. */
@@ -314,7 +316,7 @@ function num(raw: string): number | null {
 }
 
 export function parseDefinition(body: string): ParsedDefinition {
-  const sections = { goal: "", conditions: "", metric: "", procedure: "", stop: "", checks: "", output: "", connectors: "", input: "", breakdown: "", assignment: "", constraints: "", failure: "", exceptions: "" } as Record<SectionKey, string>;
+  const sections = { goal: "", whenToUse: "", conditions: "", metric: "", procedure: "", stop: "", checks: "", output: "", connectors: "", input: "", breakdown: "", assignment: "", constraints: "", failure: "", exceptions: "", references: "" } as Record<SectionKey, string>;
   let current: SectionKey | null = null;
   let checksHeading = "";
   let inFence = false;

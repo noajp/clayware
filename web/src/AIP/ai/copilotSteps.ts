@@ -232,7 +232,7 @@ export function liveTurnFromSteps(steps: readonly CopilotStepRow[]): {
   const segments: string[] = [];
   let draft = '';
   for (const step of steps.slice(start + 1)) {
-    if (step.type === 'thought') {
+    if (step.type === 'thought' || step.type === 'memory') {
       const note = (step.title || step.detail || '').trim();
       if (note) progress = note;
     } else if (step.type === 'connection_request') {

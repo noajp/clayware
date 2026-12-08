@@ -44,7 +44,7 @@ const DELETES = new Set(["deleteElement", "deleteSubelement", "deleteObject", "b
 const READS = new Set([
   "listObjects", "getObject", "listElements", "getElement", "findByText", "getProgress", "getRecentActivity", "listWorkers", "listDependencies",
   "listDeletedElements",
-  "listInitiatives", "getInitiative", "getInitiativeExecution", "listFiles", "searchFiles", "readFile", "listHarnesses", "readHarness",
+  "listInitiatives", "getInitiative", "getInitiativeExecution", "listFiles", "searchFiles", "readFile", "listHarnesses", "readHarness", "listHarnessTests",
   "recall_memory",
   ...CONTEXT_TOOLS.map((t) => t.name),
   ...SUSTAINMENT_READ_TOOLS.map((t) => t.name),

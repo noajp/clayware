@@ -93,20 +93,80 @@ export async function setPersonalAutoCapture(userId: string, on: boolean): Promi
   if (error) throw error;
 }
 
-/** A person's correction: title, gist and body. A durable memory's
- *  topic follows its title when it has no topic of its own yet — the
- *  one-fact-one-memory index is what would refuse a collision, and
- *  its refusal is the error the screen shows. */
+/** A person's correction (memory-verbs-auto-memory): supersedes the existing
+ *  active row rather than mutating it in place — marks the old row `superseded`
+ *  and inserts a fresh `active` row linking `supersedes_id` back to it. */
 export async function updateMemory(id: string, patch: { title: string; gist: string; body: string }, userId: string): Promise<void> {
-  const { error } = await supabase.from('memories').update({
-    title: patch.title, gist: patch.gist, body: patch.body,
-    edited_by: userId, updated_at: new Date().toISOString(),
-  }).eq('id', id);
-  if (error) throw error;
+  const { data: old, error: readErr } = await supabase
+    .from('memories')
+    .select(ROW_COLS)
+    .eq('id', id)
+    .maybeSingle();
+  if (readErr) throw readErr;
+  const prev = old ? memoryOf(old as Record<string, unknown>) : null;
+  if (!prev) throw new Error('Memory not found');
+  const nowIso = new Date().toISOString();
+  const { error: asideErr } = await supabase
+    .from('memories')
+    .update({ status: 'superseded', updated_at: nowIso })
+    .eq('id', id)
+    .eq('status', 'active');
+  if (asideErr) throw asideErr;
+  const { error: insErr } = await supabase.from('memories').insert({
+    layer: prev.layer,
+    kind: prev.kind,
+    status: 'active',
+    scope: prev.scope,
+    activity_space_id: prev.activity_space_id,
+    user_id: prev.user_id ?? userId,
+    title: patch.title,
+    gist: patch.gist,
+    body: patch.body,
+    topic_key: prev.topic_key,
+    fingerprint: prev.topic_key ? null : fingerprintOf(
+      {
+        topic_key: prev.topic_key,
+        title: patch.title,
+        element_id: prev.element_id,
+        strategy_id: prev.strategy_id,
+        integration_name: prev.integration_name,
+      },
+      prev.scope,
+      prev.activity_space_id,
+      prev.user_id ?? userId,
+    ),
+    element_id: prev.element_id,
+    strategy_id: prev.strategy_id,
+    integration_name: prev.integration_name,
+    origin: prev.origin,
+    created_by: prev.created_by ?? userId,
+    edited_by: userId,
+    pinned: prev.pinned,
+    supersedes_id: id,
+    expires_at: prev.layer === 'episode' ? prev.expires_at : null,
+  });
+  if (insErr) {
+    await supabase.from('memories').update({ status: 'active', updated_at: new Date().toISOString() }).eq('id', id).eq('status', 'superseded');
+    throw insErr;
+  }
 }
 
+/** Forgets a memory (memory-verbs-auto-memory): tombstones as `status='forgotten'`
+ *  and scrubs title/gist/body rather than hard-deleting the audit trail. */
 export async function deleteMemory(id: string): Promise<void> {
-  const { error } = await supabase.from('memories').delete().eq('id', id);
+  const { error } = await supabase
+    .from('memories')
+    .update({
+      status: 'forgotten',
+      title: '（忘却済み）',
+      gist: '',
+      body: '',
+      topic_key: null,
+      fingerprint: null,
+      pinned: false,
+      updated_at: new Date().toISOString(),
+    })
+    .eq('id', id);
   if (error) throw error;
 }
 
