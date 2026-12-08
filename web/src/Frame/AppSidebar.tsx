@@ -294,7 +294,8 @@ export function AppSidebar({
 
           {activeView !== 'sustainment' && section === 'activity' && <>
           {/* Activity: what this person starred, then the Visions with their
-              Portfolios and Objects. */}
+              Portfolios and Objects, under the section's name. */}
+          <p className="mb-1 truncate px-2 text-[14px] font-semibold text-foreground">{t('Activity')}</p>
           <FollowSection kinds={['vision', 'strategy', 'object', 'element']}
             activeId={followPickOpen ? followPick!.id : null} onOpen={(f) => {
             // A Vision has its own row below; that one lights.
