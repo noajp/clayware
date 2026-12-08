@@ -67,7 +67,7 @@ function selected(): Map<string, string[]> {
 describe('agent_runs column grants', () => {
   it('finds the browser reads it checks', () => {
     const reads = selected();
-    expect([...reads.keys()]).toEqual(expect.arrayContaining(['src/AIP/ai/agentData.ts', 'src/hooks/strategyEvaluationData.ts']));
+    expect([...reads.keys()]).toEqual(expect.arrayContaining(['src/AIP/ai/agentData.ts']));
     expect(reads.get('src/AIP/ai/agentData.ts')).toContain('chain_scope');
   });
 

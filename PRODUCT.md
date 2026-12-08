@@ -279,7 +279,7 @@ AI に業務をさせる仕組み。構成要素は次のとおり。
 
 | 項目 | 状態 | 内容 |
 |---|---|---|
-| Portfolio の1ページと成功条件 | あり | 目的・成功条件・Your turn を一つのページに並べる。終わった実行の記録から評価のタブを作る |
+| Portfolio の1ページと成功条件 | あり | 目的・成功条件・Your turn を一つのページに並べる |
 | Vision | 一部 | Vision のページ（名前・説明・アイコン）、その下の Portfolio の一覧と作成（並べ替えと入れ子はサイドバーでドラッグ）。これから：Vision の成功条件とメンバーの画面、非公開の Vision の Portfolio を Space の他の人から隠す。データと API の名前は `strategies` / initiative のまま |
 | メンバーと権限 | 一部 | Portfolio の ⋯ メニューの Members で招待・役割の変更・外すことができ、中の Portfolio と Object に及ぶ（§6.5）。Object の ⋯ メニューの Members で Object ごとにも足せる。データの名前は `strategy_members`。これから：Object の持ち主に届く知らせを、Portfolio から入った owner と admin にも届ける |
 | Activity | 一部 | 一つの区画で、Vision から Object までを木で並べる。Object は Space に置く。これから：どの成功条件に効いたかを Element の完了に残す |
