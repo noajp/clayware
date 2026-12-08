@@ -61,8 +61,19 @@ describe('liveTurnFromSteps', () => {
   it('no steps yet reads as an empty turn', () => {
     expect(liveTurnFromSteps([])).toEqual({
       content: '', toolEvents: [], connections: [], credentials: [],
-      plan: null, questions: [], startRequests: [],
+      plan: null, questions: [], startRequests: [], progress: null,
     });
+  });
+
+  it('extracts latest thought step as progress note without counting it as a tool call (chat-progress-notes)', () => {
+    const live = liveTurnFromSteps([
+      step('message', '質問', '質問'),
+      step('thought', '古いメモ', '古いメモの詳細'),
+      step('action', 'listElements', JSON.stringify({ rows: 3 })),
+      step('thought', '最新の経過メモ', '1行目\n2行目'),
+    ]);
+    expect(live.progress).toBe('最新の経過メモ');
+    expect(live.toolEvents).toHaveLength(1);
   });
 
   it('maps credential_request steps to the turn’s capture asks', () => {

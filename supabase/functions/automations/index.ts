@@ -68,6 +68,8 @@
 // and quoted, in a form a person can read (receivedContent.ts).
 
 import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
+import Anthropic from "npm:@anthropic-ai/sdk@0.110.0";
+import { deleteAnthropicFiles } from "../_shared/anthropicFiles.ts";
 import { nextCronRun } from "../_shared/cron.ts";
 import { inQuietHours, nextHeartbeatAt, quietAdjusted, quietHoursOf } from "../_shared/heartbeatSchedule.ts";
 import { sessionFor } from "../_shared/actAs.ts";
@@ -1069,7 +1071,39 @@ async function tick(env: Env): Promise<Record<string, number>> {
   } catch (e) {
     console.error("automations: intake triggers failed", e instanceof Error ? e.message : e);
   }
-  return { emailsSent, emailsFailed, emailsSkipped, fired, scheduled, resumed, expired, draftsExpired, episodesExpired, promotionsSettled, promotionsExpired, definitionTestsSettled, evalRunsAdvanced, evalRunsSettled, outcomesInserted, outcomesSignalled, outcomeRollups, drivePicked, driveResumed, driveCapped, driveExhausted, retestsStarted, retestsFailed, failureOccurrences, failureModesTouched, failureModesOpened, failureModesRegressed, calibrationRows, calibrationOpened, calibrationRefreshed, constraintsDrafted, constraintEffectsEvaluated, autonomyRecords, autonomyPromoted, autonomyDemoted, credentialRequestsExpired, credentialStashesExpired, questionTicketsExpired, questionRunsBlocked, workspacesExpired, workspacesRunEnded, devEventsScanned, devEventsSynced, devCiRecorded, amendRunsStarted, devEventsNoted, amendExhausted, logEventsSwept, measurementRunsClosed, logDegradedRuns, heartbeats, heartbeatsDeferred, heartbeatsDisabled, intakeLooks, intakeMails, intakeFetched, intakeFailed };
+
+  // chat-media-file-ids: sweep Anthropic Files API PDF uploads on terminal or
+  // aged-out chat runs (best-effort, up to 5 runs per tick).
+  let chatFilesSwept = 0;
+  const anthropicKey = Deno.env.get("ANTHROPIC_API_KEY");
+  if (anthropicKey) {
+    try {
+      const cutoff = new Date(Date.now() - 14 * 24 * 60 * 60 * 1000).toISOString();
+      const { data: rows } = await env.admin
+        .from("agent_runs")
+        .select("id, status, updated_at, transcript")
+        .not("transcript->files", "is", null)
+        .or(`status.in.(completed,failed,cancelled),updated_at.lt.${cutoff}`)
+        .limit(5);
+      if (rows?.length) {
+        const client = new Anthropic({ apiKey: anthropicKey });
+        for (const r of rows as { id: string; transcript?: { files?: unknown } & Record<string, unknown> }[]) {
+          const files = Array.isArray(r.transcript?.files)
+            ? r.transcript!.files.filter((x): x is string => typeof x === "string" && /^file_[A-Za-z0-9]+$/.test(x))
+            : [];
+          if (files.length > 0) {
+            chatFilesSwept += await deleteAnthropicFiles(client, files);
+          }
+          const nextTranscript = { ...(r.transcript ?? {}) };
+          delete nextTranscript.files;
+          await env.admin.from("agent_runs").update({ transcript: nextTranscript }).eq("id", r.id);
+        }
+      }
+    } catch (e) {
+      console.error("automations: chat files sweep failed", e instanceof Error ? e.message : e);
+    }
+  }
+  return { emailsSent, emailsFailed, emailsSkipped, fired, scheduled, resumed, expired, draftsExpired, episodesExpired, promotionsSettled, promotionsExpired, definitionTestsSettled, evalRunsAdvanced, evalRunsSettled, outcomesInserted, outcomesSignalled, outcomeRollups, drivePicked, driveResumed, driveCapped, driveExhausted, retestsStarted, retestsFailed, failureOccurrences, failureModesTouched, failureModesOpened, failureModesRegressed, calibrationRows, calibrationOpened, calibrationRefreshed, constraintsDrafted, constraintEffectsEvaluated, autonomyRecords, autonomyPromoted, autonomyDemoted, credentialRequestsExpired, credentialStashesExpired, questionTicketsExpired, questionRunsBlocked, workspacesExpired, workspacesRunEnded, devEventsScanned, devEventsSynced, devCiRecorded, amendRunsStarted, devEventsNoted, amendExhausted, logEventsSwept, measurementRunsClosed, logDegradedRuns, heartbeats, heartbeatsDeferred, heartbeatsDisabled, intakeLooks, intakeMails, intakeFetched, intakeFailed, chatFilesSwept };
 }
 
 /** What the intake triggers run with: this function's clients, acting as each trigger's owner. */

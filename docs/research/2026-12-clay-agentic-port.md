@@ -141,15 +141,15 @@ Claude（Messages API・Managed Agents・Claude Code・Agent SDK）の Agentic �
 | 18 | [`tools-11-programmatic-tool-calling-reads`](2026-12-clay-agentic-port/tools.md#tools-11-programmatic-tool-calling-reads) | tools | P2 | M | needs_change | programmatic tool calling（コード実行のスクリプトから道具を呼び、中間結果を文脈に入れない） | 完了 |
 | 19 | [`tools-13-tool-examples`](2026-12-clay-agentic-port/tools.md#tools-13-tool-examples) | tools | P2 | S | sound | 道具定義に呼び出し例を付ける（Tool Use Examples） | 完了 |
 | 20 | [`tools-14-eager-input-streaming`](2026-12-clay-agentic-port/tools.md#tools-14-eager-input-streaming) | tools | P2 | S | needs_change | eager_input_streaming（大きな引数を生成しながら流す） | 完了 |
-| 21 | [`chat-thinking-binding`](2026-12-clay-agentic-port/chat-call.md#chat-thinking-binding) | chat-call | P1 | M | needs_change | preserved thinking の検査への対応（thinking-binding-controls、input_transformat… | 未着手 |
-| 22 | [`chat-media-file-ids`](2026-12-clay-agentic-port/chat-call.md#chat-media-file-ids) | chat-call | P1 | M | needs_change | Files API（画像と PDF を file_id で渡す）。履歴の画像を差し替えない | 未着手 |
-| 23 | [`chat-compaction`](2026-12-clay-agentic-port/chat-call.md#chat-compaction) | chat-call | P1 | M | needs_change | サーバー側の compaction（compact-2026-01-12、compact_20260112） | 未着手 |
-| 24 | [`chat-progress-notes`](2026-12-clay-agentic-port/chat-call.md#chat-progress-notes) | chat-call | P1 | M | sound | thinking.display:'updates'（道具の合間の経過メモをチャットの進行中表示に出す） | 未着手 |
-| 25 | [`chat-effort-toggle`](2026-12-clay-agentic-port/chat-call.md#chat-effort-toggle) | chat-call | P2 | M | sound | 発言ごとの effort（mid-conversation-output-config） | 未着手 |
-| 26 | [`chat-model-choice`](2026-12-clay-agentic-port/chat-call.md#chat-model-choice) | chat-call | P2 | M | needs_change | モデルの選択（会話ごと。Element の ai_weight と同じ対応表） | 未着手 |
-| 27 | [`chat-rewind`](2026-12-clay-agentic-port/chat-call.md#chat-rewind) | chat-call | P2 | M | sound | 巻き戻し（編集・やり直しを、履歴の先頭部分をそのまま残す形にする） | 未着手 |
-| 28 | [`chat-context-meter`](2026-12-clay-agentic-port/chat-call.md#chat-context-meter) | chat-call | P2 | S | sound | 文脈の使用量の表示（token counting の代わりに応答の usage を使う） | 未着手 |
-| 29 | [`chat-turn-reminder`](2026-12-clay-agentic-port/chat-call.md#chat-turn-reminder) | chat-call | P2 | S | needs_change | そのターンだけ効く注意書き（clear_at:'next_user_message' の system メッセージ） | 未着手 |
+| 21 | [`chat-thinking-binding`](2026-12-clay-agentic-port/chat-call.md#chat-thinking-binding) | chat-call | P1 | M | needs_change | preserved thinking の検査への対応（thinking-binding-controls、input_transformat… | 完了 |
+| 22 | [`chat-media-file-ids`](2026-12-clay-agentic-port/chat-call.md#chat-media-file-ids) | chat-call | P1 | M | needs_change | Files API（画像と PDF を file_id で渡す）。履歴の画像を差し替えない | 完了 |
+| 23 | [`chat-compaction`](2026-12-clay-agentic-port/chat-call.md#chat-compaction) | chat-call | P1 | M | needs_change | サーバー側の compaction（compact-2026-01-12、compact_20260112） | 完了 |
+| 24 | [`chat-progress-notes`](2026-12-clay-agentic-port/chat-call.md#chat-progress-notes) | chat-call | P1 | M | sound | thinking.display:'updates'（道具の合間の経過メモをチャットの進行中表示に出す） | 完了 |
+| 25 | [`chat-effort-toggle`](2026-12-clay-agentic-port/chat-call.md#chat-effort-toggle) | chat-call | P2 | M | sound | 発言ごとの effort（mid-conversation-output-config） | 完了 |
+| 26 | [`chat-model-choice`](2026-12-clay-agentic-port/chat-call.md#chat-model-choice) | chat-call | P2 | M | needs_change | モデルの選択（会話ごと。Element の ai_weight と同じ対応表） | 完了 |
+| 27 | [`chat-rewind`](2026-12-clay-agentic-port/chat-call.md#chat-rewind) | chat-call | P2 | M | sound | 巻き戻し（編集・やり直しを、履歴の先頭部分をそのまま残す形にする） | 完了 |
+| 28 | [`chat-context-meter`](2026-12-clay-agentic-port/chat-call.md#chat-context-meter) | chat-call | P2 | S | sound | 文脈の使用量の表示（token counting の代わりに応答の usage を使う） | 完了 |
+| 29 | [`chat-turn-reminder`](2026-12-clay-agentic-port/chat-call.md#chat-turn-reminder) | chat-call | P2 | S | needs_change | そのターンだけ効く注意書き（clear_at:'next_user_message' の system メッセージ） | 完了 |
 | 30 | [`CUX-04`](2026-12-clay-agentic-port/chat-ux.md#cux-04) | chat-ux | P1 | L | needs_change | メッセージのキューと steering（応答中に次の指示を送る）、run を保ったままの中断 | 未着手 |
 | 31 | [`CUX-07`](2026-12-clay-agentic-port/chat-ux.md#cux-07) | chat-ux | P1 | M | needs_change | 進捗の表示（thinking の updates、道具とサーバー側道具の経過） | 未着手 |
 | 32 | [`CUX-09`](2026-12-clay-agentic-port/chat-ux.md#cux-09) | chat-ux | P1 | S | sound | 会話の編集・やり直し・fork | 未着手 |

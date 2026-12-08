@@ -20,12 +20,36 @@ export const AGENT_MODELS = {
   "claude-opus-5-5": { input: 4, output: 20, cacheRead: 0.2, label: "Claude Opus 5.5" },
 } as const;
 
-/** Server-side fallback target model prices (run-fallbacks). */
+/** Server-side fallback and additional model prices (run-fallbacks, CUX-10). */
 export const FALLBACK_MODEL_PRICES: Record<string, ModelPrice> = {
   "claude-sonnet-5": { input: 2, output: 10, cacheRead: 0.2 },
   "claude-opus-5": { input: 4, output: 20, cacheRead: 0.4 },
   "claude-opus-4-8": { input: 5, output: 25, cacheRead: 0.5 },
+  "claude-fable-5-2": { input: 8, output: 40, cacheRead: 0.2 },
 };
+
+/** Context window sizes by model (chat-context-meter / CUX-11: all 4 Clay models are 1M). */
+export const MODEL_CONTEXT_WINDOWS: Record<string, number> = {
+  "claude-sonnet-5-5": 1_000_000,
+  "claude-opus-5-5": 1_000_000,
+  "claude-haiku-5-5": 1_000_000,
+  "claude-fable-5-2": 1_000_000,
+};
+
+/** Pure. Context window token limit for a model. */
+export function contextWindowOf(model: string | null | undefined): number {
+  if (model && Object.prototype.hasOwnProperty.call(MODEL_CONTEXT_WINDOWS, model)) {
+    return MODEL_CONTEXT_WINDOWS[model];
+  }
+  return 1_000_000;
+}
+
+/** Pure (chat-progress-notes / CUX-07). True when the model supports `thinking.display: 'updates'`.
+ *  Haiku 5.5 does NOT support updates display (sending it causes 400). */
+export function supportsThinkingUpdates(model: string | null | undefined): boolean {
+  if (!model) return false;
+  return !/haiku/i.test(model);
+}
 
 /** Pure. Resolves pricing for an active or server-side fallback model name. */
 export function priceOfModel(model: string | null | undefined, fallback: ModelPrice = UNPRICED_MODEL): ModelPrice {

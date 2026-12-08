@@ -2,17 +2,20 @@
 // Shared run plumbing (ExecArgs, addStep, execute, …) stays in index.ts; this file imports it from there.
 
 import { type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
-import Anthropic from "npm:@anthropic-ai/sdk@0.110.0";
+import Anthropic, { toFile } from "npm:@anthropic-ai/sdk@0.110.0";
+import { FILES_API_BETA } from "../../../_shared/anthropicFiles.ts";
 import { errorMessage } from "../../../_shared/boardTools.ts";
 import { runStrategyTool } from "../../../_shared/strategyTools.ts";
-import { DEFAULT_AGENT_MODEL, isAgentModel, AGENT_MODELS } from "../../../_shared/aiPricing.ts";
+import { AGENT_MODELS, DEFAULT_AGENT_MODEL, isAgentModel, type AgentModel } from "../../../_shared/aiPricing.ts";
 import {
   appendToolChanges, appendTurnSystemMessage, buildTurnContextDelta, CHAT_TOOLSET_VERSION,
   CONTEXT_SHAPE_VERSION, deserializeMessagesWire, mergeFrozenTools, MID_CONVERSATION_TOOL_CHANGES_BETA,
   serializeMessagesWire, shouldRetireFrozenRun, stripNulText, type ChatAnnounced,
 } from "../../../_shared/chatContext.ts";
 import {
-  buildChatRequest, chatRefusalNote, classifyChatError, extractStreamDiagnostics, type ChatCallState,
+  buildChatRequest, buildEffortChangeMessage, buildTurnReminderMessage, canAppendAfter,
+  CHAT_COMPACT_BETA, CHAT_COMPACT_TRIGGER, chatRefusalNote, classifyChatError,
+  extractStreamDiagnostics, messageShapeFlags, recoverThinkingBinding, type ChatCallState,
 } from "../../../_shared/chatRequest.ts";
 import { resolveEngineFeatures, resolveSpaceChannel } from "../../../_shared/engineFeatures.ts";
 import { evalIsolationPolicy } from "../../../_shared/clayEval.ts";
@@ -58,7 +61,7 @@ import {
   turnWriteLedger,
 } from "../../../_shared/clayVoice.ts";
 import {
-  copilotApprovalExpiresAt, resumedAssistantMessage, seedMessagesFromPanel, shouldNotifyChatTurn,
+  copilotApprovalExpiresAt, cutTranscriptAtPersonMessage, resumedAssistantMessage, seedMessagesFromPanel, shouldNotifyChatTurn,
   stoppedAssistantMessage, toolStepDetail, withApprovalDecision, type PanelMessage, type PanelToolEvent,
 } from "../../../_shared/copilotSession.ts";
 import { serializePlanStepDetail, type PlanStep } from "../../../_shared/planSteps.ts";
@@ -81,7 +84,7 @@ import {
 import {
   EXPLORE_MODEL, EXPLORE_SLICE_RESERVE_MS, EXPLORE_SYSTEM_PROMPT, EXPLORE_TOOL, runExploreSubLoop,
 } from "../../../_shared/subLoop.ts";
-import { requestContent } from "../../../_shared/attachments.ts";
+import { MAX_PDF_BASE64, requestContent } from "../../../_shared/attachments.ts";
 import {
   CHAT_CALL_RESERVE_MS, MAX_CONTINUATIONS, MAX_RUN_COST_USD, MAX_TURNS_PER_SLICE, SLICE_MS, addStep, deleteStep, execute, json, loadActiveConstraints,
   loadSpaceApprovalMode, noteMemoryUse, sha256, startPromotionRunFromTool, stepBase, stepNext, updateStep, usedIdsOf,
@@ -175,6 +178,7 @@ export async function chat(a: ExecArgs, said: string): Promise<void> {
     sliceAborts: run.transcript?.sliceAborts ?? 0,
   };
   let containerId: string | undefined = run.transcript?.container;
+  const uploadedFiles: string[] = retiredPrefix ? [] : [...(run.transcript?.files ?? [])];
   let pending = run.transcript?.pending
     ? await hydratePendingImages(run.transcript.pending as SavedPending, imageStore)
     : undefined;
@@ -186,7 +190,19 @@ export async function chat(a: ExecArgs, said: string): Promise<void> {
   let wavesSinceMessage = isMessage ? 0 : (run.transcript?.wavesSinceMessage ?? 0);
   const hadWork = !!pending || (isChildren && !!savedChildren) || (isAnswer && !!savedQuestion);
   const startCost = chatStartCost(a.body, run);
-  const runModel = isAgentModel(run.model) ? run.model : DEFAULT_AGENT_MODEL;
+  // chat-model-choice: pin the chosen model on the run row at slice 0 (if valid),
+  // and keep run.model fixed for every subsequent slice and price calculation.
+  const requestedModel: AgentModel | null = !run.transcript && isAgentModel(a.body.model) ? a.body.model : null;
+  const runModel: AgentModel = isAgentModel(run.model) ? run.model : (requestedModel ?? DEFAULT_AGENT_MODEL);
+  if (!run.model && runModel) {
+    await admin.from("agent_runs").update({ model: runModel }).eq("id", run.id);
+  }
+  const requestedEffort = a.body.effort === "low" || a.body.effort === "medium" || a.body.effort === "high"
+    ? a.body.effort
+    : undefined;
+  let lastContextTokens = 0;
+  let compactedThisTurn = false;
+  let remindersThisMessage = 0;
   const messageStartTurns = isMessage ? state.turns : (run.transcript?.messageStartTurns ?? state.turns);
   let messageContinuations = isMessage ? 0 : (run.transcript?.messageContinuations ?? 0);
   let announced: ChatAnnounced = retiredPrefix ? {} : (run.transcript?.announced ?? {});
@@ -494,6 +510,7 @@ export async function chat(a: ExecArgs, said: string): Promise<void> {
     engine: engineSnapshot,
     ...(turnMeta.length ? { turnMeta } : {}),
     ...(containerId ? { container: containerId } : {}),
+    ...(uploadedFiles.length ? { files: uploadedFiles } : {}),
   });
   const saveTranscript = async (
     p: SavedPending | undefined = pending,
@@ -731,7 +748,38 @@ export async function chat(a: ExecArgs, said: string): Promise<void> {
       .filter((f) => f.name);
     let userContent: string | Block[];
     try {
-      userContent = requestContent({ role: "user", content: said, attachments: a.body.attachments ?? [] });
+      // chat-media-file-ids: upload PDF attachments to Anthropic Files API so the
+      // transcript keeps a compact file_id reference instead of 10MB+ base64.
+      // Falls back seamlessly to base64 if upload fails or key is absent.
+      const uploadedPdfFileIds: Record<number, string> = {};
+      const rawAttachments = a.body.attachments ?? [];
+      if (a.anthropicKey && !(callState.disabled ?? []).includes("files-api") && rawAttachments.some((f) => f.mediaType === "application/pdf")) {
+        const fileClient = new Anthropic({ apiKey: a.anthropicKey });
+        for (let idx = 0; idx < rawAttachments.length; idx++) {
+          const f = rawAttachments[idx];
+          if (f.mediaType !== "application/pdf" || typeof f.data !== "string" || !f.data || f.data.length > MAX_PDF_BASE64) continue;
+          try {
+            const bin = atob(f.data);
+            const bytes = new Uint8Array(bin.length);
+            for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+            const title = typeof f.name === "string" && f.name.trim() ? f.name.slice(0, 200) : "document.pdf";
+            const uploaded = await fileClient.beta.files.upload({
+              file: await toFile(bytes, title, { type: "application/pdf" }),
+              betas: [FILES_API_BETA],
+            });
+            if (typeof uploaded?.id === "string" && /^file_[A-Za-z0-9]+$/.test(uploaded.id)) {
+              uploadedPdfFileIds[idx] = uploaded.id;
+              uploadedFiles.push(uploaded.id);
+              if (!(callState.requiredBetas ?? []).includes(FILES_API_BETA)) {
+                callState.requiredBetas = [...(callState.requiredBetas ?? []), FILES_API_BETA];
+              }
+            }
+          } catch {
+            // Fall back to base64 document block for this attachment.
+          }
+        }
+      }
+      userContent = requestContent({ role: "user", content: said, attachments: rawAttachments }, uploadedPdfFileIds);
     } catch (e) {
       // The files cannot go to the model: the conversation hears why,
       // with the person's words kept, and the run rests for a retry.
@@ -801,6 +849,35 @@ export async function chat(a: ExecArgs, said: string): Promise<void> {
       }
       savedChildren = undefined;
     } else {
+      // chat-rewind: when rewindTo is given on a clean idle run, trim the
+      // transcript right before that person message to preserve the prefix cache
+      // and thinking blocks; also trim ai_sessions.messages to stay in sync.
+      if (typeof a.body.rewindTo === "number" && !pending && !savedQuestion && !savedChildren) {
+        const cut = cutTranscriptAtPersonMessage(state.messages, a.body.rewindTo);
+        if (cut) {
+          state.messages = cut;
+          announced = {};
+          await updateCopilotSessionMessages(admin, sessionId, (msgs) => {
+            let personSeen = 0;
+            const keep: PanelMessage[] = [];
+            for (const m of msgs) {
+              if (m.role === "user") {
+                if (personSeen === a.body.rewindTo) break;
+                personSeen++;
+              }
+              keep.push(m);
+            }
+            return keep;
+          });
+        }
+      }
+      // chat-effort-toggle: emit empty-content system output_config message
+      // right BEFORE the new user message ONLY when effort changed.
+      const effortMsg = buildEffortChangeMessage(callState.effort, requestedEffort);
+      if (effortMsg && !callState.noSystemMessages && !(callState.disabled ?? []).includes("output_config")) {
+        state.messages.push(effortMsg);
+        callState.effort = requestedEffort;
+      }
       state.messages.push({ role: "user", content: userContent });
     }
     // Append only the dynamic context that changed since the last announcement
@@ -1124,6 +1201,8 @@ export async function chat(a: ExecArgs, said: string): Promise<void> {
           messages: wireMsgs,
           containerId,
           callState,
+          thinkingDisplay: "updates",
+          enableCompaction: true,
         });
         const signal = AbortSignal.any([
           AbortSignal.timeout(Math.max(deadline - Date.now(), 1)),
@@ -1164,11 +1243,30 @@ export async function chat(a: ExecArgs, said: string): Promise<void> {
             errorClass: "provider", payload: { phase: "request_downgrade", feature: "system_role" },
           });
           retried = true;
-        } else if (classified.kind === "thinking_binding" && !callState.thinkingDrop) {
-          callState.thinkingDrop = true;
+        } else if (classified.kind === "thinking_binding") {
+          const wireMsgs = callState.noSystemMessages ? foldSystemToUser(messages) : messages;
+          const shape = messageShapeFlags(wireMsgs);
+          const rec = recoverThinkingBinding(wireMsgs, rawErr, {
+            ...shape,
+            canUseDropBlock: !callState.thinkingDrop && !(callState.disabled ?? []).includes("block_binding"),
+          });
+          if (rec.mode === "drop_block") {
+            callState.thinkingDrop = true;
+          } else {
+            callState.thinkingStrippedFrom = typeof callState.thinkingStrippedFrom === "number"
+              ? Math.min(callState.thinkingStrippedFrom, rec.thinkingStrippedFrom)
+              : rec.thinkingStrippedFrom;
+          }
           void recordRunEvent(admin, {
             runId: run.id, spaceId: run.activity_space_id, kind: "failure",
-            errorClass: "provider", payload: { phase: "thinking_binding_fallback", mode: "drop_block" },
+            errorClass: "provider",
+            payload: {
+              phase: "thinking_binding_fallback",
+              mode: rec.mode,
+              ...(rec.mode === "strip" ? { from_index: rec.thinkingStrippedFrom } : {}),
+              has_system_msgs: shape.hasSystemMsgs,
+              has_same_role_runs: shape.hasSameRoleRuns,
+            },
           });
           retried = true;
         } else if (classified.kind === "feature_rejected" && !(callState.disabled ?? []).includes(classified.feature)) {
@@ -1214,6 +1312,8 @@ export async function chat(a: ExecArgs, said: string): Promise<void> {
       let streamedContainer: string | null = null;
       let streamedCacheMiss: string | null = null;
       let streamedTransforms: { count: number; firstPath?: string | null; reason?: string | null } | null = null;
+      // chat-progress-notes: accumulate thinking.display:'updates' deltas per block index.
+      const thinkingNotes = new Map<number, string>();
       try {
       for await (const ev of events()) {
         if (Date.now() - lastStopCheckAt >= 1000) pollCancel();
@@ -1237,7 +1337,21 @@ export async function chat(a: ExecArgs, said: string): Promise<void> {
           }
           continue;
         }
+        if (e.type === "content_block_delta" && e.delta?.type === "thinking_delta" && typeof e.delta.thinking === "string") {
+          const idx = typeof e.index === "number" ? e.index : -1;
+          if (idx >= 0) thinkingNotes.set(idx, (thinkingNotes.get(idx) ?? "") + e.delta.thinking);
+          continue;
+        }
         if (e.type === "content_block_stop") {
+          const idx = typeof e.index === "number" ? e.index : -1;
+          if (idx >= 0 && thinkingNotes.has(idx)) {
+            const note = stripInterruptedMarker(thinkingNotes.get(idx) ?? "").trim();
+            thinkingNotes.delete(idx);
+            if (note) {
+              const firstLine = note.split("\n").find((l) => l.trim())?.trim().slice(0, 200) ?? note.slice(0, 200);
+              await addStep(admin, run.id, "thought", firstLine, note.slice(0, 2000));
+            }
+          }
           // deno-lint-ignore no-explicit-any
           const block = (stream.currentMessage?.content as any[] | undefined)?.[e.index];
           if (block?.type === "server_tool_use") await recordServerStep(block);
@@ -1287,6 +1401,10 @@ export async function chat(a: ExecArgs, said: string): Promise<void> {
       }
       if (streamedContainer) containerId = streamedContainer;
       const final = await stream.finalMessage();
+      // chat-context-meter: capture latest prompt context size (input + cache read + cache write).
+      lastContextTokens = (final.usage?.input_tokens ?? 0)
+        + (final.usage?.cache_read_input_tokens ?? 0)
+        + (final.usage?.cache_creation_input_tokens ?? 0);
       // deno-lint-ignore no-explicit-any
       for (const block of (final.content ?? []) as any[]) if (block?.type === "server_tool_use") await recordServerStep(block);
       // Record failed web_search / web_fetch tool results as error steps instead of silent action steps.
@@ -1301,6 +1419,20 @@ export async function chat(a: ExecArgs, said: string): Promise<void> {
       if (typeof usedContainer === "string") containerId = usedContainer;
       if (typeof final.id === "string") callState.lastMessageId = final.id;
       const blocks = (final.content ?? []) as unknown as { type: string; text?: string }[];
+      // chat-compaction: record server compaction without re-freezing prefix or inserting
+      // a mid-turn system message right after an assistant compaction block.
+      if (final.stop_reason === "compaction" || blocks.some((b) => b.type === "compaction")) {
+        if (!(callState.requiredBetas ?? []).includes(CHAT_COMPACT_BETA)) {
+          callState.requiredBetas = [...(callState.requiredBetas ?? []), CHAT_COMPACT_BETA];
+        }
+        compactedThisTurn = true;
+        await addStep(admin, run.id, "status", "ここまでの会話を要約しました");
+        void recordRunEvent(admin, {
+          runId: run.id, spaceId: run.activity_space_id, kind: "failure",
+          errorClass: "unknown",
+          payload: { phase: "chat_compaction", stop_reason: final.stop_reason ?? null, context_tokens: lastContextTokens },
+        });
+      }
       const words = stripInterruptedMarker(
         blocks.filter((b) => b.type === "text" && b.text?.trim()).map((b) => b.text!.trim()).join("\n\n"),
       );
@@ -1353,6 +1485,24 @@ export async function chat(a: ExecArgs, said: string): Promise<void> {
       });
     },
     afterTurn: async () => { await flushLifted(); await saveTranscript(); },
+    // chat-turn-reminder: inject a short ephemeral clear_at:'next_turn' system
+    // reminder after tool_result when silent tool calls hit 5 or 3 turns remain
+    // in the per-message budget (max 3 reminders per user message).
+    afterToolResults: ({ messages: loopMsgs, turns, silentToolTurns }) => {
+      if (remindersThisMessage >= 3) return null;
+      if (callState.noSystemMessages || (callState.disabled ?? []).includes("clear_at")) return null;
+      if (!canAppendAfter(loopMsgs, "system")) return null;
+      const remaining = (messageStartTurns + CHAT_TURNS_PER_MESSAGE) - turns;
+      if (remaining === 3) {
+        remindersThisMessage += 1;
+        return buildTurnReminderMessage("1 回の発言のターン上限まで残り 3 回です。ここまでの結果をまとめて返答してください。", true);
+      }
+      if (silentToolTurns > 0 && silentToolTurns % 5 === 0) {
+        remindersThisMessage += 1;
+        return buildTurnReminderMessage("しばらく進捗の報告がありません。今していることを一言伝えてから続けてください。", true);
+      }
+      return null;
+    },
     // The panel calls Anthropic, which takes pictures.
     acceptsImages: true,
     // The reply contract's mechanical check (clayVoice.ts): a reply that
@@ -1394,6 +1544,17 @@ export async function chat(a: ExecArgs, said: string): Promise<void> {
         resumedAssistantMessage({
           text, toolEvents, connections: connectProposals, credentials: credentialAsks,
           plan: latestPlan, startRequests,
+          ...(lastContextTokens > 0
+            ? {
+              usage: {
+                contextTokens: lastContextTokens,
+                compactAt: CHAT_COMPACT_TRIGGER,
+                costUsd: Math.max(0, usage.cost - startCost),
+                ...(compactedThisTurn ? { compacted: true } : {}),
+              },
+            }
+            : {}),
+          ...(requestedEffort ? { effort: requestedEffort } : {}),
         })]);
       // Memory (memory-capture-repair): run distillation synchronously BEFORE
       // rest("awaiting_input") using Haiku 5.5 so recordUsage never races the

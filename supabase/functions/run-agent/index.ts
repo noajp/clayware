@@ -348,6 +348,9 @@ export type Transcript = {
   /** Anthropic Files API uploads attached to this run (attachmentId -> file_id),
    *  deleted only on terminal settle (completed/failed/cancelled), never on pause. */
   sandboxFiles?: Record<string, string>;
+  /** Anthropic Files API file_ids uploaded for chat PDF attachments (chat-media-file-ids),
+   *  cleaned up by the automations tick once the run is retired/ended. */
+  files?: string[];
   /** A chat run's cost when its person's current message began, carried
    *  until the next message: the cap judges the message (chatBudget.ts). */
   messageStartCost?: number;
@@ -478,6 +481,12 @@ Deno.serve(async (req: Request) => {
 
   let body: {
     runId?: string; advance?: string; ping?: boolean; resume?: boolean; continue?: boolean; children?: boolean; token?: string; message?: string;
+    /** Optional per-run model choice on first turn (chat-model-choice / CUX-10). */
+    model?: string;
+    /** Optional per-message effort toggle (chat-effort-toggle). */
+    effort?: "low" | "medium" | "high";
+    /** Optional 0-based person-message index to rewind to before appending message (chat-rewind). */
+    rewindTo?: number;
     decision?: { actionId?: string; approve?: boolean; inputHash?: string; note?: string; remember?: string[] };
     answer?: { ticketId?: string; option?: string; text?: string; keep?: boolean };
     context?: CopilotContextLike; attachments?: Attachment[];
@@ -759,6 +768,8 @@ export interface ExecArgs {
     decision?: { actionId?: string; approve?: boolean; inputHash?: string; note?: string; remember?: string[] };
     /** A chat message's view context and files (the panel's send). */
     context?: CopilotContextLike; attachments?: Attachment[];
+    /** Chat options (Wave 4.3: chat-model-choice, chat-effort-toggle, chat-rewind). */
+    model?: string; effort?: "low" | "medium" | "high"; rewindTo?: number;
   };
   /** A question ticket's answer, validated by serve() before the run
    *  was claimed (the ticket is this run's, still open, and the answer

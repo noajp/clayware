@@ -243,6 +243,10 @@ export interface LoopDeps {
    *  Calls returning false execute sequentially in tool_use order with per-call
    *  deadline checks, and are refused when invoked by a programmatic caller. */
   parallelSafe?(call: ToolCall): boolean;
+  /** Optional turn-reminder hook (chat-turn-reminder): called right after
+   *  appending the turn's tool_result user message so the driver can append a
+   *  `clear_at: "next_user_message"` system reminder without rewriting history. */
+  afterToolResults?(ctx: { messages: Msg[]; turns: number; silentToolTurns: number }): Msg | null | Promise<Msg | null>;
 }
 
 export interface Verdict {
@@ -398,6 +402,7 @@ export function orderResults(calls: ToolCall[], results: ToolResult[]): ToolResu
 export async function runLoop(state: LoopState, deps: LoopDeps, limits: LoopLimits): Promise<LoopOutcome> {
   const clock = limits.now ?? Date.now;
   let turnsThisCall = 0;
+  let silentToolTurns = 0;
   let replyChecked = false;
   while (true) {
     if (await deps.cancelled()) return { kind: "cancelled" };
@@ -457,9 +462,10 @@ export async function runLoop(state: LoopState, deps: LoopDeps, limits: LoopLimi
     }
 
     const calls = toolCalls(turn.content);
-    // A long server-tool turn (web search) paused mid-way: send the
-    // conversation back as it is and the model carries on.
-    if (calls.length === 0 && turn.stop_reason === "pause_turn") {
+    // A long server-tool turn (web search) paused mid-way, or server-side
+    // compaction paused after emitting its compaction block (chat-compaction):
+    // send the conversation back verbatim and let the model carry on.
+    if (calls.length === 0 && (turn.stop_reason === "pause_turn" || turn.stop_reason === "compaction")) {
       await deps.afterTurn?.();
       continue;
     }
@@ -786,7 +792,13 @@ export async function runLoop(state: LoopState, deps: LoopDeps, limits: LoopLimi
       continue;
     }
 
+    if (textOf(turn.content).trim()) silentToolTurns = 0;
+    else silentToolTurns++;
     state.messages.push({ role: "user", content: orderResults(calls, results) });
+    if (deps.afterToolResults) {
+      const reminder = await deps.afterToolResults({ messages: state.messages, turns: state.turns, silentToolTurns });
+      if (reminder) state.messages.push(reminder);
+    }
     await deps.afterTurn?.();
   }
 }

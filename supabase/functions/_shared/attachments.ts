@@ -23,20 +23,35 @@ export const IMAGE_TYPES = new Set(["image/png", "image/jpeg", "image/gif", "ima
  *  a Word, Excel or PowerPoint file. */
 const TEXT_TYPES = new Set(["text/plain", "text/markdown", "text/csv", "text/tab-separated-values", "application/json"]);
 
+/** Pure (chat-media-file-ids). Builds a Files-API-backed PDF document block. */
+export function pdfFileDocumentBlock(fileId: string, title: string): Block {
+  return { type: "document", title, source: { type: "file", file_id: fileId } };
+}
+
 /** A turn's content: its text, or — when files came with it — a document
  *  block per file, then the text. Attachments ride only on a person's
- *  turn; anything else is plain text. */
-export function requestContent(m: { role: string; content: string; attachments?: Attachment[] }): string | Block[] {
+ *  turn; anything else is plain text. When `uploadedPdfFileIds` maps a PDF
+ *  attachment's index to an Anthropic Files API `file_id`, that PDF is emitted
+ *  as a compact file reference instead of carrying 10MB+ base64 in transcript. */
+export function requestContent(
+  m: { role: string; content: string; attachments?: Attachment[] },
+  uploadedPdfFileIds?: Readonly<Record<number, string>>,
+): string | Block[] {
   const files = m.role === "user" && Array.isArray(m.attachments) ? m.attachments : [];
   if (files.length === 0) return m.content;
   if (files.length > MAX_FILES) throw new Error(`at most ${MAX_FILES} files per message`);
-  const blocks: Block[] = files.map((f) => {
+  const blocks: Block[] = files.map((f, idx) => {
     const title = typeof f.name === "string" ? f.name.slice(0, 200) : "file";
-    if (typeof f.data !== "string" || !f.data) throw new Error(`${title}: no contents`);
     if (f.mediaType === "application/pdf") {
+      const fileId = uploadedPdfFileIds?.[idx];
+      if (fileId && /^file_[A-Za-z0-9]+$/.test(fileId)) {
+        return pdfFileDocumentBlock(fileId, title);
+      }
+      if (typeof f.data !== "string" || !f.data) throw new Error(`${title}: no contents`);
       if (f.data.length > MAX_PDF_BASE64) throw new Error(`${title}: PDF too large`);
       return { type: "document", title, source: { type: "base64", media_type: "application/pdf", data: f.data } };
     }
+    if (typeof f.data !== "string" || !f.data) throw new Error(`${title}: no contents`);
     if (typeof f.mediaType === "string" && TEXT_TYPES.has(f.mediaType)) {
       if (f.data.length > MAX_TEXT_CHARS) throw new Error(`${title}: text too long`);
       return { type: "document", title, source: { type: "text", media_type: "text/plain", data: f.data } };
