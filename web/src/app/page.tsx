@@ -84,7 +84,7 @@ function AppShellSkeleton() {
       <div className="max-md:hidden w-[52px] shrink-0" />
       {/* One island: the sidebar, then the main screen */}
       <div className="flex-1 flex overflow-hidden py-1.5 pr-1.5 max-md:pl-1.5">
-        <div className="flex-1 flex overflow-hidden rounded-lg gloss-island bg-card">
+        <div className="flex-1 flex overflow-hidden rounded-lg gloss-island bg-card shadow-none">
           <div className="max-md:hidden w-[260px] shrink-0 flex flex-col gap-4 p-3 border-r border-sidebar-border animate-pulse">
             <div className="h-7 w-32 rounded-md bg-muted/70" />
             <div className="flex flex-col gap-1.5 mt-1">
@@ -854,7 +854,8 @@ function WorkspaceContent({
             ground with a hairline between them; the Copilot,
             when open, is an island of its own on the right. */}
         <div className="flex-1 flex overflow-hidden gap-1.5">
-          <div className="flex-1 flex overflow-hidden bg-card rounded-lg gloss-island">
+          {/* The main island keeps its rim but casts no shadow on the ground. */}
+          <div className="flex-1 flex overflow-hidden bg-card rounded-lg gloss-island shadow-none">
             {/* The sidebar's holder is positioned and its frame is not, so
                 the drawer (absolute) escapes the frame and opens from the
                 island's left edge; the island clips it while it slides in and
