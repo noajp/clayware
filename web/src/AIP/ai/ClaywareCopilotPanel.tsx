@@ -23,6 +23,17 @@ import {
 import { ClayAvatar } from './ClayAvatar';
 import { SidebarReveal } from '@/Function/shared/SidebarReveal';
 import { buildCopilotContext, type ChatPlanStep, type CopilotAttachment, type CopilotContext, type CopilotSubject } from './useClaywareCopilot';
+import {
+  CHAT_EFFORT_OPTIONS, CHAT_MODEL_OPTIONS, readChatSettings, writeChatSettings,
+  type ChatEffortLevel, type ChatModelId, type ChatSettings,
+} from './claySettings';
+import { computeChatMeter } from './chatMeter';
+import {
+  addComposerRef, applyComposerTrigger, decideComposerKey, detectComposerTrigger,
+  type ChatRef, type ComposerTrigger,
+} from './composerTriggers';
+import { useDefinitions } from '@/hooks/definitionData';
+import { useStrategiesInSpace } from '@/hooks/strategyData';
 import { CopilotMessageView, AttachmentChips } from './CopilotMessages';
 import { ChatPlan } from './ChatPlan';
 import { ATTACH_ACCEPT, AttachError, MAX_FILES, MAX_IMAGE_BYTES, MAX_PDF_BYTES, readAttachment } from './copilotFiles';
@@ -146,6 +157,9 @@ export function ClaywareCopilotPanel({ open, onOpenChange, subject = null, varia
   const [hydrated, setHydrated] = useState(false);
   const [input, setInput] = useState('');
   const [files, setFiles] = useState<CopilotAttachment[]>([]);
+  const [refs, setRefs] = useState<ChatRef[]>([]);
+  const [trigger, setTrigger] = useState<ComposerTrigger | null>(null);
+  const [chatSettings, setChatSettings] = useState<ChatSettings>(() => readChatSettings());
   const [fileError, setFileError] = useState<string | null>(null);
   const [dragging, setDragging] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -164,16 +178,18 @@ export function ClaywareCopilotPanel({ open, onOpenChange, subject = null, varia
     messages,
     streaming,
     stopping,
-    queuedMessage,
+    queuedMessages,
     pendingApproval,
     activeRunId,
     error,
     stop,
     send,
     cancel,
-    clearQueued,
+    removeQueued,
     stopAndSend,
+    retireActiveRun,
     newConversation,
+    forkFrom,
     retry,
     truncate,
     decideApproval,
@@ -183,6 +199,9 @@ export function ClaywareCopilotPanel({ open, onOpenChange, subject = null, varia
     sessionId,
     draftFolderId,
   } = useCopilotConversation();
+  const activeSpaceId = useActiveSpaceId();
+  const { data: definitions } = useDefinitions(activeSpaceId);
+  const { data: spaceStrategies } = useStrategiesInSpace();
   const activeSession = sessionId ? library.sessions.find((s) => s.id === sessionId) ?? null : null;
   // The Main chat is called that whatever its first question was.
   const isMainChat = Boolean(activeSession?.is_main);
@@ -190,9 +209,9 @@ export function ClaywareCopilotPanel({ open, onOpenChange, subject = null, varia
   const activeFolderId = activeSession ? activeSession.folder_id : draftFolderId;
   const activeFolder = activeFolderId ? library.folders.find((f) => f.id === activeFolderId) ?? null : null;
   // A standing approval on an approval card is the Space owner's to give.
-  const canRememberApproval = useIsSpaceOwner(useActiveSpaceId()) === true;
+  const canRememberApproval = useIsSpaceOwner(activeSpaceId) === true;
   // A Space whose plan has no Clay: the screen says so instead of letting a message fail.
-  const { plan } = useSpacePlan(useActiveSpaceId());
+  const { plan } = useSpacePlan(activeSpaceId);
   const noClay = !!plan && !planHasClay(plan);
   const listRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
@@ -310,16 +329,73 @@ export function ClaywareCopilotPanel({ open, onOpenChange, subject = null, varia
     if (read.length) setFiles((prev) => [...prev, ...read]);
   };
 
+  const updateModel = (model: ChatModelId) => {
+    if (model === chatSettings.model) return;
+    const next: ChatSettings = { ...chatSettings, model };
+    setChatSettings(next);
+    writeChatSettings(next);
+    void retireActiveRun();
+  };
+
+  const updateEffort = (effort: ChatEffortLevel) => {
+    if (effort === chatSettings.effort) return;
+    const next: ChatSettings = { ...chatSettings, effort };
+    setChatSettings(next);
+    writeChatSettings(next);
+  };
+
   const submit = () => {
     const text = input.trim();
     if ((!text && files.length === 0) || stopping || noClay) return;
     if (streaming && !text) return;
     setInput('');
+    setTrigger(null);
     const attachments = streaming ? [] : files;
+    const pinnedRefs = streaming ? [] : refs;
     if (inputRef.current) { inputRef.current.style.height = ''; inputRef.current.style.overflowY = ''; }
-    if (!streaming) setFiles([]);
+    if (!streaming) { setFiles([]); setRefs([]); }
     setFileError(null);
-    send(text, { context: contextNow(), attachments });
+    send(text, {
+      context: contextNow(),
+      attachments,
+      model: chatSettings.model,
+      effort: chatSettings.effort,
+      ...(pinnedRefs.length ? { refs: pinnedRefs } : {}),
+    });
+  };
+
+  // CUX-11: Latest turn's context & cost meter (hidden when 0 tokens).
+  const latestUsage = [...messages].reverse().find((m) => m.role === 'assistant' && m.usage)?.usage;
+  const chatMeter = computeChatMeter(latestUsage);
+
+  // CUX-12 / CUX-13: Matching candidates for active /harness or @mention trigger.
+  const triggerCandidates: ChatRef[] = (() => {
+    if (!trigger) return [];
+    const q = trigger.query.toLowerCase();
+    if (trigger.kind === 'slash') {
+      return definitions
+        .filter((d) => d.enabled !== false && (!q || d.name.toLowerCase().includes(q)))
+        .slice(0, 6)
+        .map((d) => ({ kind: 'harness' as const, id: d.id, title: d.name }));
+    }
+    return spaceStrategies
+      .filter((s) => !q || s.name.toLowerCase().includes(q))
+      .slice(0, 6)
+      .map((s) => ({ kind: 'strategy' as const, id: s.id, title: s.name }));
+  })();
+
+  const pickTriggerCandidate = (candidate: ChatRef) => {
+    if (!trigger) return;
+    const applied = applyComposerTrigger(input, trigger, '');
+    setInput(applied.text);
+    setRefs((prev) => addComposerRef(prev, candidate));
+    setTrigger(null);
+    window.setTimeout(() => {
+      if (inputRef.current) {
+        inputRef.current.focus();
+        inputRef.current.setSelectionRange(applied.cursor, applied.cursor);
+      }
+    }, 0);
   };
 
   // The capture asks this conversation carries: while one stands,
@@ -372,37 +448,56 @@ export function ClaywareCopilotPanel({ open, onOpenChange, subject = null, varia
           <CopilotFolderPicker />
         </div>
       )}
-      {/* G13: Queued next message chip above the composer while a turn runs. */}
-      {queuedMessage && (
-        <div className="mb-1.5 flex items-center justify-between gap-2 rounded-xl border border-border bg-card px-3 py-1.5 text-[12px]">
-          <div className="flex min-w-0 items-center gap-2">
-            <span className="shrink-0 rounded bg-[var(--surface-muted)] px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
-              {t('Queued')}
-            </span>
-            <span className="truncate text-foreground">{queuedMessage.text}</span>
-          </div>
-          <div className="flex shrink-0 items-center gap-1">
-            {streaming && !stopping && (
-              <Button
-                size="xs"
-                type="button"
-                variant="secondary"
-                onClick={() => { void stopAndSend(queuedMessage.text, { context: contextNow() }); }}
-                title={t('Stop the current turn and send this now (starts a fresh run)')}
-              >
-                {t('Stop and send')}
-              </Button>
-            )}
+      {/* G13 / CUX-04: Queued follow-up messages above the composer while a turn runs (up to 5). */}
+      {queuedMessages.length > 0 && (
+        <div className="mb-1.5 flex flex-col gap-1">
+          {queuedMessages.map((qm, qIdx) => (
+            <div key={`${qm.createdAt}-${qIdx}`} className="flex items-center justify-between gap-2 rounded-xl border border-border bg-card px-3 py-1.5 text-[12px]">
+              <div className="flex min-w-0 items-center gap-2">
+                <span className="shrink-0 rounded bg-[var(--surface-muted)] px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
+                  {t('Queued')}{queuedMessages.length > 1 ? ` ${qIdx + 1}` : ''}
+                </span>
+                <span className="truncate text-foreground">{qm.text}</span>
+              </div>
+              <div className="flex shrink-0 items-center gap-1">
+                {qIdx === 0 && streaming && !stopping && (
+                  <Button
+                    size="xs"
+                    type="button"
+                    variant="secondary"
+                    onClick={() => { void stopAndSend(qm.text, { context: contextNow(), model: chatSettings.model, effort: chatSettings.effort }); }}
+                    title={t('Stop the current turn and send this now (starts a fresh run)')}
+                  >
+                    {t('Stop and send')}
+                  </Button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => removeQueued(qIdx)}
+                  aria-label={t('Clear queued message')}
+                  title={t('Clear queued message')}
+                  className="flex size-5 items-center justify-center rounded text-muted-foreground transition-colors hover:bg-[var(--surface-strong)] hover:text-foreground"
+                >
+                  <X size={12} />
+                </button>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+      {trigger && triggerCandidates.length > 0 && (
+        <div className="mb-1.5 flex flex-col rounded-xl border border-border bg-card p-1 shadow-md">
+          {triggerCandidates.map((cand) => (
             <button
+              key={`${cand.kind}:${cand.id}`}
               type="button"
-              onClick={clearQueued}
-              aria-label={t('Clear queued message')}
-              title={t('Clear queued message')}
-              className="flex size-5 items-center justify-center rounded text-muted-foreground transition-colors hover:bg-[var(--surface-strong)] hover:text-foreground"
+              onClick={() => pickTriggerCandidate(cand)}
+              className="flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-[12px] text-foreground transition-colors hover:bg-[var(--surface-muted)]"
             >
-              <X size={12} />
+              <span className="font-mono text-muted-foreground">{cand.kind === 'harness' ? '/' : '@'}</span>
+              <span className="min-w-0 flex-1 truncate">{cand.title}</span>
             </button>
-          </div>
+          ))}
         </div>
       )}
       <div className={`flex flex-col border transition-colors focus-within:border-[var(--accent-default)]/55 ${page ? 'rounded-[17px]' : 'rounded-[16px]'} ${
@@ -412,16 +507,36 @@ export function ClaywareCopilotPanel({ open, onOpenChange, subject = null, varia
             ? 'border-[var(--border-subtle)] bg-card'
             : 'border-[var(--border-default)] bg-[var(--surface-muted)]/65 focus-within:bg-[var(--surface-raised)] dark:bg-[var(--surface-rail)] dark:focus-within:bg-[var(--surface-rail)]'
       }`}>
-      {files.length > 0 && (
-        <div className="flex px-3.5 pt-3">
-          <AttachmentChips files={files} align="start" onRemove={(i) => setFiles((prev) => prev.filter((_, k) => k !== i))} />
+      {(files.length > 0 || refs.length > 0) && (
+        <div className="flex flex-wrap items-center gap-1 px-3.5 pt-3">
+          {files.length > 0 && (
+            <AttachmentChips files={files} align="start" onRemove={(i) => setFiles((prev) => prev.filter((_, k) => k !== i))} />
+          )}
+          {refs.map((r) => (
+            <span key={`${r.kind}:${r.id}`} className="inline-flex max-w-[200px] items-center gap-1 rounded-md border border-border/60 bg-muted/40 py-0.5 pl-1.5 pr-1 text-[12px] text-foreground">
+              <span className="text-muted-foreground">{r.kind === 'harness' ? '/' : '@'}</span>
+              <span className="truncate">{r.title}</span>
+              <button
+                type="button"
+                onClick={() => setRefs((prev) => prev.filter((x) => !(x.kind === r.kind && x.id === r.id)))}
+                aria-label={t('Remove {name}', { name: r.title })}
+                className="flex size-4 shrink-0 items-center justify-center rounded text-muted-foreground hover:bg-[var(--surface-strong)] hover:text-foreground"
+              >
+                <X size={11} />
+              </button>
+            </span>
+          ))}
         </div>
       )}
       <textarea
         ref={inputRef}
         value={input}
         onChange={(e) => {
-          setInput(e.target.value);
+          const val = e.target.value;
+          setInput(val);
+          const pos = e.target.selectionStart ?? val.length;
+          const nativeEv = e.nativeEvent as InputEvent;
+          setTrigger(detectComposerTrigger(val, pos, nativeEv.isComposing));
           // Grows with what is written, up to the cap.
           e.target.style.height = 'auto';
           e.target.style.height = `${Math.min(e.target.scrollHeight, 192)}px`;
@@ -433,6 +548,32 @@ export function ClaywareCopilotPanel({ open, onOpenChange, subject = null, varia
           if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
             e.preventDefault();
             submit();
+            return;
+          }
+          const action = decideComposerKey(
+            {
+              key: e.key,
+              isComposing: e.nativeEvent.isComposing,
+              shiftKey: e.shiftKey,
+              metaKey: e.metaKey,
+              ctrlKey: e.ctrlKey,
+              altKey: e.altKey,
+            },
+            {
+              streaming,
+              input,
+              selectionStart: e.currentTarget.selectionStart ?? 0,
+            },
+          );
+          if (action === 'stop') {
+            e.preventDefault();
+            cancel();
+          } else if (action === 'recall_last' && lastUser >= 0) {
+            const prevUser = messages[lastUser];
+            if (prevUser?.content) {
+              e.preventDefault();
+              setInput(prevUser.content);
+            }
           }
         }}
         rows={1}
@@ -460,6 +601,29 @@ export function ClaywareCopilotPanel({ open, onOpenChange, subject = null, varia
             <Paperclip size={14} />
           </Button>
           <ClaywareFilePicker disabled={streaming || files.length >= MAX_FILES} onPick={(f) => { setFileError(null); setFiles((prev) => [...prev, f]); }} />
+          {/* CUX-10: Model & effort selectors */}
+          <select
+            aria-label={t('Model')}
+            value={chatSettings.model}
+            disabled={streaming}
+            onChange={(e) => updateModel(e.target.value as ChatModelId)}
+            className="h-6 rounded-md bg-transparent px-1.5 text-[11px] text-muted-foreground transition-colors hover:bg-[var(--surface-strong)] hover:text-foreground disabled:opacity-50"
+          >
+            {CHAT_MODEL_OPTIONS.map((opt) => (
+              <option key={opt.id} value={opt.id}>{opt.label}</option>
+            ))}
+          </select>
+          <select
+            aria-label={t('Effort')}
+            value={chatSettings.effort}
+            disabled={streaming}
+            onChange={(e) => updateEffort(e.target.value as ChatEffortLevel)}
+            className="h-6 rounded-md bg-transparent px-1.5 text-[11px] text-muted-foreground transition-colors hover:bg-[var(--surface-strong)] hover:text-foreground disabled:opacity-50"
+          >
+            {CHAT_EFFORT_OPTIONS.map((opt) => (
+              <option key={opt.id} value={opt.id}>{opt.label}</option>
+            ))}
+          </select>
         </div>
         <div className="flex items-center gap-2">
           {page && !streaming && input.trim().length > 0 && (
@@ -556,6 +720,20 @@ export function ClaywareCopilotPanel({ open, onOpenChange, subject = null, varia
         {/* The controls hold the right edge; the title keeps one gap to them
             even when it runs long (a spacer would add a second). */}
         <div className="ml-auto flex shrink-0 items-center gap-2">
+        {subject?.kind !== 'slides' && chatMeter.visible && (
+          <span
+            title={`${t('Context')}: ${chatMeter.tokensLabel}${chatMeter.costLabel ? ` (${chatMeter.costLabel})` : ''}`}
+            className={`hidden items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] tabular-nums sm:inline-flex ${
+              chatMeter.warning
+                ? 'bg-[var(--status-warning-subtle)] text-[var(--status-warning)]'
+                : 'bg-[var(--surface-muted)] text-muted-foreground'
+            }`}
+          >
+            <span>{chatMeter.tokensLabel}</span>
+            {chatMeter.costLabel && <span>· {chatMeter.costLabel}</span>}
+            {chatMeter.compacted && <span>· {t('Compacted')}</span>}
+          </span>
+        )}
         {subject?.kind !== 'slides' && messages.length > 0 && (
           <Button size="xs" type="button" variant="ghost" onClick={() => newConversation()} title={t('Start a new conversation')}
             aria-label={t('New conversation')} className="max-md:size-7 max-md:px-0">
@@ -626,7 +804,8 @@ export function ClaywareCopilotPanel({ open, onOpenChange, subject = null, varia
               <div role="log" aria-label={t('Conversation')} className={`space-y-6 pb-6 pt-4 ${column}`}>
                 {messages.map((m, i) => (
                   <CopilotMessageView key={i} message={m} streaming={streaming && i === messages.length - 1 && !m.done}
-                    onRetry={!streaming && m.role === 'assistant' && i === messages.length - 1 ? () => retry({ context: contextNow() }) : undefined}
+                    onRetry={!streaming && m.role === 'assistant' && i === messages.length - 1 ? () => retry({ context: contextNow(), model: chatSettings.model, effort: chatSettings.effort }) : undefined}
+                    onFork={!streaming && m.role === 'assistant' && m.done ? () => { void forkFrom(i); } : undefined}
                     onEdit={!streaming && i === lastUser ? editLast : undefined}
                     canRememberApproval={canRememberApproval}
                     spaceId={getActiveSpaceId()}

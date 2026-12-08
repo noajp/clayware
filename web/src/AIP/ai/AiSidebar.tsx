@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, type DragEvent } from 'react';
+import { useEffect, useState, type DragEvent } from 'react';
 import { Folder as FolderIcon, Plus, Search } from '@/ui/icons';
 import { useI18n } from '@/Function/i18n/I18nProvider';
 import { ActionsButton, ActionsContextMenu, type ActionItem } from '@/Function/shared/ActionMenus';
@@ -32,8 +32,22 @@ export function AiSidebar({ onOpen }: { onOpen: () => void }) {
   const pins = usePinned('ai');
   const [searching, setSearching] = useState(false);
   const [query, setQuery] = useState('');
+  const [bodyMatchIds, setBodyMatchIds] = useState<ReadonlySet<string>>(new Set());
   const [draggedSessionId, setDraggedSessionId] = useState<string | null>(null);
   const [dropTarget, setDropTarget] = useState<string | null>(null);
+
+  // CUX-18: full-text search across conversation message bodies via search_ai_sessions RPC.
+  useEffect(() => {
+    const trimmed = query.trim();
+    if (!trimmed) return;
+    let alive = true;
+    const timer = window.setTimeout(() => {
+      void library.searchSessions(trimmed).then((hits) => {
+        if (alive) setBodyMatchIds(new Set(hits.map((h) => h.id)));
+      }).catch(() => {});
+    }, 200);
+    return () => { alive = false; window.clearTimeout(timer); };
+  }, [query, library]);
 
   const startChat = (folderId: string | null = null) => {
     if (folderId) {
@@ -187,9 +201,11 @@ export function AiSidebar({ onOpen }: { onOpen: () => void }) {
     );
   };
 
-  // Search narrows every list below to the conversations whose title has it.
+  // Search narrows every list below to conversations matching title OR message body (CUX-18).
   const q = query.trim().toLowerCase();
-  const shown = q ? sessions.filter((s) => (s.title || '').toLowerCase().includes(q)) : sessions;
+  const shown = q
+    ? sessions.filter((s) => (s.title || '').toLowerCase().includes(q) || bodyMatchIds.has(s.id))
+    : sessions;
   const pinnedSessions = pins.pinned.map((id) => shown.find((s) => s.id === id)).filter((s): s is AiSessionSummary => !!s);
   // The rest by time, newest first: the conversations in no folder.
   const recent = shown.filter((s) => !s.folder_id && !pins.isPinned(s.id))

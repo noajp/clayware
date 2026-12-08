@@ -2,6 +2,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { copilotTitleOf, toKeptMessages, useClaywareCopilot, type CopilotMessage } from './useClaywareCopilot';
+import { forkKeptMessages } from './copilotQueue';
 import { shouldOpenMainOnArrival, type CopilotArrivalTransition } from './copilotArrival';
 import { useAiConversations } from '@/hooks/useAiConversations';
 import { useActiveSpaceId } from '@/Function/space/activeSpaceStore';
@@ -33,6 +34,8 @@ type Conversation = ReturnType<typeof useClaywareCopilot> & {
   openOnArrival: (id: string) => void;
   /** A fresh conversation, kept in this folder once answered (none: loose). */
   newConversation: (folderId?: string | null) => void;
+  /** CUX-09: Fork the current conversation up through message index `upToIndex`. */
+  forkFrom: (upToIndex: number) => Promise<void>;
   /**
    * An arrival at an AI surface (page.tsx reports the visibility
    * transition): opens the Main chat, unless the arrival decision
@@ -207,8 +210,20 @@ export function CopilotProvider({ children }: { children: ReactNode }) {
     }
   }, [streaming, messages, sessionId, fileSession, setDraftFolderId, library.sessions, openOnArrival]);
 
+  const forkFrom = useCallback(async (upToIndex: number) => {
+    const forked = forkKeptMessages(messages, upToIndex);
+    if (!forked.length) return;
+    const title = copilotTitleOf(forked);
+    const id = await saveSession(null, { title, folder_id: folderForNew.current, messages: toKeptMessages(forked) });
+    if (!id) return;
+    detach();
+    adoptSession(id);
+    load(forked);
+    notifySuccess(translate('Forked conversation'), null);
+  }, [messages, saveSession, detach, adoptSession, load]);
+
   return (
-    <CopilotContext.Provider value={{ ...conversation, library, sessionId, draftFolderId, setDraftFolderId, openSession, mainId, openMain, openOnArrival, newConversation, arriveAtAi }}>
+    <CopilotContext.Provider value={{ ...conversation, library, sessionId, draftFolderId, setDraftFolderId, openSession, mainId, openMain, openOnArrival, newConversation, forkFrom, arriveAtAi }}>
       {children}
     </CopilotContext.Provider>
   );

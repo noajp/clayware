@@ -1523,6 +1523,11 @@ const APP_MESSAGES: Record<string, Row> = {
   'Stop the current turn and send this now (starts a fresh run)': ['現在の応答を止めて、新しい実行でこのメッセージを送信します', '현재 응답을 중지하고 새 실행으로 이 메시지를 보냅니다', 'Arrêter le tour en cours et envoyer maintenant (démarre une nouvelle exécution)', 'Detener el turno actual y enviar ahora (inicia una nueva ejecución)'],
   'Queue message': ['待機列に追加', '대기열에 추가', 'Mettre en file d’attente', 'Poner en cola'],
   'Clear queued message': ['待機中のメッセージを消す', '대기 중인 메시지 지우기', 'Effacer le message en file d’attente', 'Borrar mensaje en cola'],
+  'File': ['ファイル', '파일', 'Fichier', 'Archivo'],
+  'Fork': ['分岐', '분기', 'Dupliquer', 'Bifurcar'],
+  'Forked conversation': ['会話を分岐しました', '대화를 분기했습니다', 'Conversation dupliquée', 'Conversación bifurcada'],
+  'Context': ['コンテキスト', '컨텍스트', 'Contexte', 'Contexto'],
+  'Compacted': ['要約済み', '요약됨', 'Compacté', 'Compactado'],
 };
 
 const column = (index: 0 | 1 | 2 | 3) => Object.fromEntries(Object.entries(APP_MESSAGES).map(([key, row]) => [key, row[index]]));

@@ -28,11 +28,13 @@ export type ThinkingStep = {
   detail?: ReactNode;
 };
 
-export function ThinkingTrace({ working, steps = [], seconds: kept, defaultOpen = false, className }: {
+export function ThinkingTrace({ working, steps = [], seconds: kept, progress, defaultOpen = false, className }: {
   working: boolean;
   steps?: ThinkingStep[];
   /** How long it took, where the host knows; otherwise measured here. */
   seconds?: number;
+  /** Optional live progress note from thinking.display:'updates' (CUX-07). */
+  progress?: string | null;
   /** Open from the start, whether or not it is at work. */
   defaultOpen?: boolean;
   className?: string;
@@ -50,7 +52,7 @@ export function ThinkingTrace({ working, steps = [], seconds: kept, defaultOpen 
   if (!working && steps.length === 0) return null;
   const expanded = steps.length > 0 && (manual ?? working);
   const failed = steps.filter((s) => s.status === 'error').length;
-  const workingLine = <WorkingLine working={working} seconds={seconds} />;
+  const workingLine = <WorkingLine working={working} seconds={seconds} progress={progress} />;
   if (steps.length === 0) return <div className={cn('text-[13px] leading-5', className)}>{workingLine}</div>;
 
   return (
@@ -115,7 +117,7 @@ function Step({ step, arriving, open, onToggle }: {
 
 /** Under the steps: Clay and "Thinking…" with light sweeping across it, then
  *  a check and how long it took. The ticking time is not announced. */
-function WorkingLine({ working, seconds }: { working: boolean; seconds: number | null }) {
+function WorkingLine({ working, seconds, progress }: { working: boolean; seconds: number | null; progress?: string | null }) {
   const { t } = useI18n();
   if (!working && seconds == null) return null;
   return (
@@ -123,10 +125,10 @@ function WorkingLine({ working, seconds }: { working: boolean; seconds: number |
       <span aria-hidden="true" className="grid size-4 shrink-0 place-items-center">
         {working ? <Bot size={16} className="cot-beat" /> : <Check size={14} strokeWidth={2.5} className="animate-scale-in" />}
       </span>
-      <span role="status">
-        {working ? <span className="animate-shimmer">{t('Thinking…')}</span> : t('Thought for {n}s', { n: seconds! })}
+      <span role="status" className="min-w-0 truncate">
+        {working ? <span className="animate-shimmer">{progress || t('Thinking…')}</span> : t('Thought for {n}s', { n: seconds! })}
       </span>
-      {working && seconds != null && <span aria-hidden="true" className="text-[12px] tabular-nums">{t('{n}s', { n: seconds })}</span>}
+      {working && seconds != null && <span aria-hidden="true" className="shrink-0 text-[12px] tabular-nums">{t('{n}s', { n: seconds })}</span>}
     </div>
   );
 }

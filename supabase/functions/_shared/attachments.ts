@@ -8,7 +8,7 @@
 import type { Block } from "./agentLoop.ts";
 
 /** A file as it arrives on the wire; every field is checked before use. */
-export interface Attachment { name?: unknown; mediaType?: unknown; data?: unknown }
+export interface Attachment { name?: unknown; mediaType?: unknown; data?: unknown; fileId?: unknown }
 
 // The limits keep one message inside what the model and the function accept.
 export const MAX_FILES = 5;
@@ -43,7 +43,7 @@ export function requestContent(
   const blocks: Block[] = files.map((f, idx) => {
     const title = typeof f.name === "string" ? f.name.slice(0, 200) : "file";
     if (f.mediaType === "application/pdf") {
-      const fileId = uploadedPdfFileIds?.[idx];
+      const fileId = uploadedPdfFileIds?.[idx] ?? (typeof f.fileId === "string" ? f.fileId : undefined);
       if (fileId && /^file_[A-Za-z0-9]+$/.test(fileId)) {
         return pdfFileDocumentBlock(fileId, title);
       }

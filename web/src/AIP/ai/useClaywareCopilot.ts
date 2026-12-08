@@ -10,9 +10,14 @@ import {
   type CopilotRunRef,
 } from './agentData';
 import {
-  findPendingApproval, readQueuedDraft, routeComposerSubmit, shouldDrainQueuedMessage,
-  writeQueuedDraft, type QueuedCopilotMessage,
+  dequeueMessage, enqueueMessage, findPendingApproval, readQueuedList, removeQueuedAt,
+  routeComposerSubmit, shouldDrainQueuedMessage, writeQueuedList,
+  type QueuedCopilotMessage,
 } from './copilotQueue';
+import type { ChatEffortLevel, ChatModelId } from './claySettings';
+import type { ChatTurnUsage } from './chatMeter';
+import type { ChatRef } from './composerTriggers';
+import { latestMessageStepIdx, nextPollDelayMs } from './copilotLiveSync';
 import { liveTurnFromSteps } from './copilotSteps';
 import { runStopOf, type RunStop } from './runStop';
 
@@ -33,7 +38,7 @@ import { runStopOf, type RunStop } from './runStop';
  *  live by id; this is its fallback while that read loads, and its
  *  text if the row has since been deleted. */
 export interface CreatedEntity {
-  kind: 'element' | 'object' | 'strategy' | 'pull_request';
+  kind: 'element' | 'object' | 'strategy' | 'pull_request' | 'file';
   id: string;
   title: string;
   displayId?: string;
@@ -47,6 +52,11 @@ export interface CreatedEntity {
   repo?: string;
   number?: number;
   state?: string;
+  /** A created file's metadata snapshot (CUX-16). */
+  mimeType?: string;
+  sizeBytes?: number;
+  ownerKind?: string;
+  ownerId?: string;
 }
 
 export interface DeletedBatch {
@@ -153,6 +163,8 @@ export interface CopilotAttachment {
   mediaType: 'application/pdf' | 'image/png' | 'image/jpeg' | 'image/gif' | 'image/webp'
     | 'text/plain' | 'text/markdown' | 'text/csv' | 'text/tab-separated-values' | 'application/json';
   data?: string;
+  /** Anthropic Files API file_id persisted on uploaded PDFs (CUX-17). */
+  fileId?: string;
 }
 
 /** A connection the assistant proposed (propose_connection), kept with
@@ -226,6 +238,16 @@ export interface CopilotMessage {
   done?: boolean;
   /** When the turn was sent or began (ms). */
   at?: number;
+  /** Live progress note from thinking.display:'updates' while streaming (CUX-07). */
+  progress?: string | null;
+  /** Context & cost snapshot from the turn's last call (CUX-11 / chat-context-meter). */
+  usage?: ChatTurnUsage;
+  /** Effort level requested for this turn (CUX-10 / chat-effort-toggle). */
+  effort?: ChatEffortLevel;
+  /** Web search / fetch sources consulted during this turn (CUX-14). */
+  sources?: { url: string; host: string; title?: string; pageAge?: string }[];
+  /** Explicit @mention / /harness references attached to a user message (CUX-12 / CUX-13). */
+  refs?: ChatRef[];
 }
 
 export interface CopilotContext {
@@ -265,7 +287,7 @@ export function copilotTitleOf(messages: readonly CopilotMessage[]): string {
 export function toKeptMessages(messages: readonly CopilotMessage[]): CopilotMessage[] {
   return messages.map(({
     role, content, toolEvents, attachments, approvals, connections, credentials,
-    questions, plan, startRequests, waitingRuns, chartColors, stopped,
+    questions, plan, startRequests, waitingRuns, chartColors, stopped, usage, effort, sources, refs,
   }) => ({
     role, content,
     ...(toolEvents?.length ? { toolEvents } : {}),
@@ -276,19 +298,29 @@ export function toKeptMessages(messages: readonly CopilotMessage[]): CopilotMess
     ...(plan?.length ? { plan } : {}),
     ...(startRequests?.length ? { startRequests } : {}),
     ...(waitingRuns?.length ? { waitingRuns } : {}),
+    ...(usage ? { usage } : {}),
+    ...(effort ? { effort } : {}),
+    ...(sources?.length ? { sources } : {}),
+    ...(refs?.length ? { refs } : {}),
     // A stopped turn's mark is part of its record, like its words:
     // without this line the next edit/retry would silently un-stop it.
     ...(stopped ? { stopped: true } : {}),
     // A person's chart colors are theirs like the cut itself: without
     // this line the next edit/retry would silently strip them.
     ...(chartColors && Object.keys(chartColors).length ? { chartColors } : {}),
-    ...(attachments?.length ? { attachments: attachments.map(({ name, mediaType }) => ({ name, mediaType })) } : {}),
+    ...(attachments?.length
+      ? { attachments: attachments.map(({ name, mediaType, fileId }) => ({ name, mediaType, ...(fileId ? { fileId } : {}) })) }
+      : {}),
   }));
 }
 
 interface SendOptions {
   context?: CopilotContext;
   attachments?: CopilotAttachment[];
+  model?: ChatModelId;
+  effort?: ChatEffortLevel;
+  rewindTo?: number;
+  refs?: ChatRef[];
 }
 
 export interface CopilotHookOptions {
@@ -320,7 +352,6 @@ export interface CopilotHookOptions {
   onPatchMessages?: (messages: CopilotMessage[]) => Promise<void>;
 }
 
-const FOLLOW_EVERY_MS = 1500;
 /** Following a turn gives up after this long and settles what it has;
  *  the turn itself goes on server-side either way. */
 const FOLLOW_MAX_POLLS = 600;
@@ -348,8 +379,9 @@ export function useClaywareCopilot(options: CopilotHookOptions = {}) {
   const [streaming, setStreaming] = useState(false);
   /** True while waiting for a Stop click to settle on the server (CUX-02). */
   const [stopping, setStopping] = useState(false);
-  /** Queued next message entered while a turn is streaming (G13). */
-  const [queuedMessage, setQueuedMessageState] = useState<QueuedCopilotMessage | null>(null);
+  /** Queued next messages entered while a turn is streaming (G13 / CUX-04 Stage 1, up to 5). */
+  const [queuedMessages, setQueuedMessagesState] = useState<QueuedCopilotMessage[]>([]);
+  const queuedMessage = queuedMessages[0] ?? null;
   /** Active or most recent run id for this session, for audit inspection (G8). */
   const [activeRunId, setActiveRunId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -362,7 +394,7 @@ export function useClaywareCopilot(options: CopilotHookOptions = {}) {
    *  so two picks in quick succession compose). */
   const messagesRef = useRef<CopilotMessage[]>([]);
   useEffect(() => { messagesRef.current = messages; }, [messages]);
-  const queuedRef = useRef<QueuedCopilotMessage | null>(null);
+  const queuedRef = useRef<QueuedCopilotMessage[]>([]);
   const lastSendOptsRef = useRef<SendOptions>({});
   /** The session this hook made itself, when no provider keeps it. */
   const ownSessionRef = useRef<string | null>(null);
@@ -373,14 +405,28 @@ export function useClaywareCopilot(options: CopilotHookOptions = {}) {
     setActiveRunId(id);
   }, []);
   const sessionIdNow = useCallback(() => optionsRef.current.getSessionId?.() ?? ownSessionRef.current, []);
-  const setQueuedMessage = useCallback((next: QueuedCopilotMessage | null, sid?: string | null) => {
+  const setQueuedList = useCallback((next: QueuedCopilotMessage[], sid?: string | null) => {
     queuedRef.current = next;
-    setQueuedMessageState(next);
-    writeQueuedDraft(sid !== undefined ? sid : sessionIdNow(), next);
+    setQueuedMessagesState(next);
+    writeQueuedList(sid !== undefined ? sid : sessionIdNow(), next);
   }, [sessionIdNow]);
+  const pushQueued = useCallback((text: string, sid?: string | null) => {
+    const next = enqueueMessage(queuedRef.current, text, Date.now());
+    setQueuedList(next, sid);
+  }, [setQueuedList]);
+  const removeQueued = useCallback((index: number) => {
+    setQueuedList(removeQueuedAt(queuedRef.current, index));
+  }, [setQueuedList]);
   const clearQueued = useCallback(() => {
-    setQueuedMessage(null);
-  }, [setQueuedMessage]);
+    setQueuedList([]);
+  }, [setQueuedList]);
+  /** Retires the active run cleanly (e.g. when the user changes model in CUX-10). */
+  const retireActiveRun = useCallback(async () => {
+    const rid = runIdRef.current;
+    if (!rid) return;
+    setRunId(null);
+    await retireCopilotRun(rid).catch(() => undefined);
+  }, [setRunId]);
   const pendingApproval = useMemo(() => findPendingApproval(messages), [messages]);
   /** Bumped whenever the shown conversation is replaced or cut back:
    *  a follow loop from before the change stops following. */
@@ -405,13 +451,13 @@ export function useClaywareCopilot(options: CopilotHookOptions = {}) {
     followGenRef.current++;
     setRunId(null);
     ownSessionRef.current = null;
-    setQueuedMessage(null, null);
+    setQueuedList([], null);
     setMessages([]);
     setError(null);
     setStop(null);
     setStreaming(false);
     setStopping(false);
-  }, [setRunId, setQueuedMessage]);
+  }, [setRunId, setQueuedList]);
 
   /** Shows a kept conversation, to go on from where it stopped. */
   const load = useCallback((kept: CopilotMessage[]) => {
@@ -504,35 +550,74 @@ export function useClaywareCopilot(options: CopilotHookOptions = {}) {
   const sendRef = useRef<((text: string, opts?: SendOptions) => Promise<void>) | null>(null);
 
   /** Follows a running or queued run until it rests, updating the live
-   *  assistant bubble from its steps and reloading the kept record on rest (CUX-01). */
+   *  assistant bubble from its steps and reloading the kept record on rest (CUX-01 / CUX-21).
+   *  Subscribes to Supabase Realtime for instant step/status wakeups and relaxes
+   *  polling to a 5s fallback while Realtime is connected. */
   const follow = useCallback(async (runId: string, sessionId: string, gen: number) => {
     let rest: Awaited<ReturnType<typeof fetchAgentRunState>> = null;
     let live: ReturnType<typeof liveTurnFromSteps> | null = null;
-    for (let i = 0; i < FOLLOW_MAX_POLLS; i++) {
-      await sleep(FOLLOW_EVERY_MS);
-      if (followGenRef.current !== gen) return;
-      const state = await fetchAgentRunState(runId).catch(() => null);
-      if (followGenRef.current !== gen) return;
-      if (state && state.status !== 'running' && state.status !== 'queued') { rest = state; break; }
-      const steps = await fetchAgentRunSteps(runId).catch(() => null);
-      if (followGenRef.current !== gen || !steps) continue;
-      const turn = liveTurnFromSteps(steps);
-      live = turn;
-      setMessages((prev) => {
-        const next = prev.slice();
-        const last = next[next.length - 1];
-        if (last && last.role === 'assistant' && !last.done) {
-          next[next.length - 1] = {
-            ...last, content: turn.content, toolEvents: turn.toolEvents,
-            ...(turn.connections.length ? { connections: turn.connections } : {}),
-            ...(turn.credentials.length ? { credentials: turn.credentials } : {}),
-            ...(turn.plan?.length ? { plan: turn.plan } : {}),
-            ...(turn.questions.length ? { questions: turn.questions } : {}),
-            ...(turn.startRequests.length ? { startRequests: turn.startRequests } : {}),
-          };
-        }
-        return next;
+    let realtimeConnected = false;
+    let wakeResolve: (() => void) | null = null;
+    const wake = () => {
+      const r = wakeResolve;
+      wakeResolve = null;
+      r?.();
+    };
+    const waitSignal = (ms: number) => new Promise<void>((resolve) => {
+      const timer = setTimeout(() => {
+        if (wakeResolve === done) wakeResolve = null;
+        resolve();
+      }, ms);
+      const done = () => {
+        clearTimeout(timer);
+        resolve();
+      };
+      wakeResolve = done;
+    });
+
+    const channel = supabase
+      .channel(`copilot-run-${runId}-${gen}`)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'agent_run_steps', filter: `run_id=eq.${runId}` }, wake)
+      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'agent_runs', filter: `id=eq.${runId}` }, wake)
+      .subscribe((status) => {
+        realtimeConnected = status === 'SUBSCRIBED';
       });
+
+    let msgCursorIdx = 0;
+    try {
+      for (let i = 0; i < FOLLOW_MAX_POLLS; i++) {
+        await waitSignal(nextPollDelayMs(realtimeConnected));
+        if (followGenRef.current !== gen) return;
+        const state = await fetchAgentRunState(runId).catch(() => null);
+        if (followGenRef.current !== gen) return;
+        if (state && state.status !== 'running' && state.status !== 'queued') { rest = state; break; }
+        const steps = await fetchAgentRunSteps(runId, msgCursorIdx).catch(() => null);
+        if (followGenRef.current !== gen || !steps) continue;
+        const latestMsgIdx = latestMessageStepIdx(steps);
+        if (latestMsgIdx > msgCursorIdx) msgCursorIdx = latestMsgIdx;
+        const turn = liveTurnFromSteps(steps);
+        live = turn;
+        setMessages((prev) => {
+          const next = prev.slice();
+          const last = next[next.length - 1];
+          if (last && last.role === 'assistant' && !last.done) {
+            next[next.length - 1] = {
+              ...last,
+              content: turn.content,
+              toolEvents: turn.toolEvents,
+              progress: turn.progress,
+              ...(turn.connections.length ? { connections: turn.connections } : {}),
+              ...(turn.credentials.length ? { credentials: turn.credentials } : {}),
+              ...(turn.plan?.length ? { plan: turn.plan } : {}),
+              ...(turn.questions.length ? { questions: turn.questions } : {}),
+              ...(turn.startRequests.length ? { startRequests: turn.startRequests } : {}),
+            };
+          }
+          return next;
+        });
+      }
+    } finally {
+      void supabase.removeChannel(channel);
     }
     if (followGenRef.current !== gen) return;
     const reloaded = await reloadKept(sessionId);
@@ -551,16 +636,16 @@ export function useClaywareCopilot(options: CopilotHookOptions = {}) {
     }
     if (followGenRef.current === gen) {
       setStreaming(false);
-      // G13: drain the 1 queued message automatically ONLY when the run rested cleanly in awaiting_input.
-      const queued = queuedRef.current;
+      // G13 / CUX-04: drain next queued message automatically ONLY when the run rested cleanly in awaiting_input.
+      const { next: queued, rest: remaining } = dequeueMessage(queuedRef.current);
       if (queued && shouldDrainQueuedMessage(rest?.status)) {
-        setQueuedMessage(null, sessionId);
+        setQueuedList(remaining, sessionId);
         window.setTimeout(() => {
           void sendRef.current?.(queued.text, lastSendOptsRef.current);
         }, 0);
       }
     }
-  }, [reloadKept, settleLast, sessionIdNow, setRunId, setQueuedMessage]);
+  }, [reloadKept, settleLast, sessionIdNow, setRunId, setQueuedList]);
 
   /**
    * Cuts the conversation back to `kept` — for an edit or a retry. The
@@ -599,7 +684,7 @@ export function useClaywareCopilot(options: CopilotHookOptions = {}) {
     if (route.action === 'noop') return;
     lastSendOptsRef.current = opts;
     if (route.action === 'queue') {
-      setQueuedMessage({ text: route.text, createdAt: Date.now() });
+      pushQueued(route.text);
       return;
     }
     if (route.action === 'decline_approval') {
@@ -643,7 +728,7 @@ export function useClaywareCopilot(options: CopilotHookOptions = {}) {
     }
     if (run.status === 'running') {
       if (trimmed) {
-        setQueuedMessage({ text: trimmed, createdAt: Date.now() }, sessionId);
+        pushQueued(trimmed, sessionId);
         return;
       }
       setError(translate('The previous answer is still being written. Wait a moment and send again.'));
@@ -657,7 +742,13 @@ export function useClaywareCopilot(options: CopilotHookOptions = {}) {
     // Push the user turn + the empty assistant turn the follow fills.
     setMessages((prev) => [
       ...prev,
-      { role: 'user', content: trimmed, at: Date.now(), ...(files.length ? { attachments: files } : {}) },
+      {
+        role: 'user',
+        content: trimmed,
+        at: Date.now(),
+        ...(files.length ? { attachments: files } : {}),
+        ...(opts.refs?.length ? { refs: opts.refs } : {}),
+      },
       { role: 'assistant', content: '', toolEvents: [], done: false, at: Date.now() },
     ]);
     setStreaming(true);
@@ -667,7 +758,13 @@ export function useClaywareCopilot(options: CopilotHookOptions = {}) {
       await sendCopilotMessage(run.id, {
         message: trimmed,
         context: opts.context ?? {},
-        attachments: files.filter((f) => f.data).map((f) => ({ name: f.name, mediaType: f.mediaType, data: f.data })),
+        attachments: files
+          .filter((f) => f.data || f.fileId)
+          .map((f) => ({ name: f.name, mediaType: f.mediaType, ...(f.data ? { data: f.data } : {}), ...(f.fileId ? { fileId: f.fileId } : {}) })),
+        ...(opts.model ? { model: opts.model } : {}),
+        ...(opts.effort ? { effort: opts.effort } : {}),
+        ...(typeof opts.rewindTo === 'number' ? { rewindTo: opts.rewindTo } : {}),
+        ...(opts.refs?.length ? { refs: opts.refs } : {}),
       });
     } catch (e) {
       if (followGenRef.current !== gen) return;
@@ -687,28 +784,29 @@ export function useClaywareCopilot(options: CopilotHookOptions = {}) {
     // Follow the run: its steps draw the live turn, and when the run rests,
     // the kept conversation — the server's record — is what shows.
     await follow(run.id, sessionId, gen);
-  }, [streaming, stopping, ensureSessionId, follow, setRunId, setQueuedMessage]);
+  }, [streaming, stopping, ensureSessionId, follow, setRunId, pushQueued]);
   useEffect(() => { sendRef.current = send; }, [send]);
 
-  /** G13: Stop the active turn (G6) and immediately send the queued message on a fresh run. */
+  /** G13 / CUX-04: Stop the active turn (G6) and immediately send the next queued message on a fresh run. */
   const stopAndSend = useCallback(async (overrideText?: string, opts?: SendOptions) => {
-    const text = (overrideText ?? queuedRef.current?.text ?? '').trim();
+    const { next, rest } = dequeueMessage(queuedRef.current);
+    const text = (overrideText ?? next?.text ?? '').trim();
     if (!text) return;
-    setQueuedMessage(null);
+    setQueuedList(overrideText ? queuedRef.current : rest);
     cancel();
     await stoppingRef.current;
     await sendRef.current?.(text, opts ?? lastSendOptsRef.current);
-  }, [cancel, setQueuedMessage]);
+  }, [cancel, setQueuedList]);
 
   /** Attaches to an opened conversation's open run: resumes following if it is
    *  actively queued/running in the background (CUX-01), else restores any error
    *  stop banner for the session. */
   const attach = useCallback(async (sessionId: string) => {
     const gen = ++followGenRef.current;
-    // Restore any locally persisted queued draft for this session (G13).
-    const restoredDraft = readQueuedDraft(sessionId);
-    queuedRef.current = restoredDraft;
-    setQueuedMessageState(restoredDraft);
+    // Restore any locally persisted queued drafts for this session (G13 / CUX-04).
+    const restoredList = readQueuedList(sessionId);
+    queuedRef.current = restoredList;
+    setQueuedMessagesState(restoredList);
     const run = await fetchOpenCopilotRun(sessionId).catch(() => null);
     if (!run || followGenRef.current !== gen || sessionIdNow() !== sessionId) return;
     setRunId(run.id);
@@ -862,7 +960,8 @@ export function useClaywareCopilot(options: CopilotHookOptions = {}) {
     rewriteRef.current = cutBack(kept);
   }, [messages, streaming, cutBack]);
 
-  /** Asks the last question again, in place of its answer. */
+  /** Asks the last question again, in place of its answer. Keeps in-memory data
+   *  or persisted Anthropic Files API fileId references (CUX-17). */
   const retry = useCallback((opts: Omit<SendOptions, 'attachments'> = {}) => {
     if (streaming) return;
     const at = messages.map((m) => m.role).lastIndexOf('user');
@@ -871,12 +970,16 @@ export function useClaywareCopilot(options: CopilotHookOptions = {}) {
     const kept = messages.slice(0, at);
     setMessages(kept);
     rewriteRef.current = cutBack(kept);
-    void send(question.content, { ...opts, attachments: (question.attachments ?? []).filter((a) => a.data) });
+    void send(question.content, {
+      ...opts,
+      attachments: (question.attachments ?? []).filter((a) => a.data || a.fileId),
+      ...(question.refs?.length ? { refs: question.refs } : {}),
+    });
   }, [messages, streaming, cutBack, send]);
 
   return {
-    messages, streaming, stopping, queuedMessage, pendingApproval, activeRunId,
-    error, stop, readStop, attach, send, cancel, clearQueued, stopAndSend,
-    detach, reset, load, truncate, retry, decideApproval, setChartColors,
+    messages, streaming, stopping, queuedMessage, queuedMessages, pendingApproval, activeRunId,
+    error, stop, readStop, attach, send, cancel, clearQueued, removeQueued, stopAndSend,
+    retireActiveRun, detach, reset, load, truncate, retry, decideApproval, setChartColors,
   };
 }

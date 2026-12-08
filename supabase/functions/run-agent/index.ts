@@ -487,6 +487,8 @@ Deno.serve(async (req: Request) => {
     effort?: "low" | "medium" | "high";
     /** Optional 0-based person-message index to rewind to before appending message (chat-rewind). */
     rewindTo?: number;
+    /** Optional explicit @mention / /harness references attached to the message (CUX-12 / CUX-13). */
+    refs?: { kind?: string; id?: string; title?: string }[];
     decision?: { actionId?: string; approve?: boolean; inputHash?: string; note?: string; remember?: string[] };
     answer?: { ticketId?: string; option?: string; text?: string; keep?: boolean };
     context?: CopilotContextLike; attachments?: Attachment[];
@@ -768,8 +770,9 @@ export interface ExecArgs {
     decision?: { actionId?: string; approve?: boolean; inputHash?: string; note?: string; remember?: string[] };
     /** A chat message's view context and files (the panel's send). */
     context?: CopilotContextLike; attachments?: Attachment[];
-    /** Chat options (Wave 4.3: chat-model-choice, chat-effort-toggle, chat-rewind). */
+    /** Chat options (Wave 4.3/4.4: chat-model-choice, chat-effort-toggle, chat-rewind, CUX-12/13 refs). */
     model?: string; effort?: "low" | "medium" | "high"; rewindTo?: number;
+    refs?: { kind?: string; id?: string; title?: string }[];
   };
   /** A question ticket's answer, validated by serve() before the run
    *  was claimed (the ticket is this run's, still open, and the answer

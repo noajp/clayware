@@ -751,8 +751,17 @@ export async function buildCopilotTurn(args: {
           const text = TEXT_LIKE.test(got.mimeType) ? new TextDecoder().decode(got.bytes) : "";
           const r = await saveFile(userDb, owner, name, got.mimeType, got.mimeType, got.bytes, text);
           if ("error" in r) return fail(r.error);
-          events?.onToolResult?.({ name: call.name, ok: true });
-          return { content: JSON.stringify({ id: r.id, name, version: r.version, size: got.bytes.byteLength, mimeType: got.mimeType }) };
+          const payload = {
+            id: r.id,
+            name,
+            version: r.version,
+            size: got.bytes.byteLength,
+            mimeType: got.mimeType,
+            ownerKind: owner.kind,
+            ownerId: owner.id,
+          };
+          events?.onToolResult?.({ name: call.name, ok: true, created: createdOf(call.name, payload) });
+          return { content: JSON.stringify(payload) };
         } catch (e) {
           return fail(`ファイルを取り込めませんでした: ${e instanceof Error ? e.message : String(e)}`.slice(0, 300));
         }

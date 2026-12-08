@@ -151,6 +151,10 @@ export interface PanelMessage {
   usage?: { contextTokens: number; compactAt: number; costUsd: number; compacted?: boolean };
   /** Effort level requested for this turn (chat-effort-toggle). */
   effort?: "low" | "medium" | "high";
+  /** Web search / fetch sources consulted during this turn (CUX-14, capped at 12). */
+  sources?: { url: string; host: string; title?: string; pageAge?: string }[];
+  /** Explicit @mention / /harness references attached to a user turn (CUX-12 / CUX-13). */
+  refs?: { kind: string; id: string; title: string }[];
   [k: string]: unknown;
 }
 
@@ -226,6 +230,7 @@ export function resumedAssistantMessage(args: {
   startRequests?: { elementIds: string[]; titles: string[] }[];
   usage?: { contextTokens: number; compactAt: number; costUsd: number; compacted?: boolean };
   effort?: "low" | "medium" | "high";
+  sources?: { url: string; host: string; title?: string; pageAge?: string }[];
 }): PanelMessage {
   return {
     role: "assistant",
@@ -240,6 +245,7 @@ export function resumedAssistantMessage(args: {
     ...(args.startRequests?.length ? { startRequests: args.startRequests } : {}),
     ...(args.usage ? { usage: args.usage } : {}),
     ...(args.effort ? { effort: args.effort } : {}),
+    ...(args.sources?.length ? { sources: args.sources.slice(0, 12) } : {}),
   };
 }
 

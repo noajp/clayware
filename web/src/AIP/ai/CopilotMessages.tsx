@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import dynamic from 'next/dynamic';
-import { Check, CheckCheck, Code, Copy, FileText, Globe, Pencil, Plus, RotateCcw, Search, Trash2, Wrench, X } from '@/ui/icons';
+import { Check, CheckCheck, Code, Copy, ExternalLink, FileText, GitBranch, Globe, Pencil, Plus, RotateCcw, Search, Trash2, Wrench, X } from '@/ui/icons';
 import { ClayAvatar } from './ClayAvatar';
 import { formatAge } from '@/Function/shared/dateUtils';
 import { useI18n } from '@/Function/i18n/I18nProvider';
@@ -37,13 +37,15 @@ const ChatChart = dynamic(() => import('./ChatChart'), { ssr: false, loading: ()
  *  Claude's chat: copy, and on the latest exchange retry (an answer) or edit
  *  (a question); the time shows beside them. */
 export function CopilotMessageView({
-  message, streaming, onRetry, onEdit, onDecideApproval, canRememberApproval, spaceId, runId,
+  message, streaming, onRetry, onEdit, onFork, onDecideApproval, canRememberApproval, spaceId, runId,
   onContinueConnection, onContinueCredential, onChartColors, onQuestionAnswered, onSavePlanAsElements, onPickChoice,
 }: {
   message: CopilotMessage;
   streaming: boolean;
   /** Present on the latest answer once it is in. */
   onRetry?: () => void;
+  /** CUX-09: Present on settled assistant messages so the person can fork from this point. */
+  onFork?: () => void;
   /** Records the person's chart colors on this answer (chart ordinal
    *  → the chart's whole next override record). Offered to the charts
    *  only once the message is settled. */
@@ -75,6 +77,16 @@ export function CopilotMessageView({
     return (
       <div className="group flex flex-col items-end gap-1 animate-fade-in">
         {message.attachments?.length ? <AttachmentChips files={message.attachments} /> : null}
+        {message.refs?.length ? (
+          <div className="flex max-w-[82%] flex-wrap justify-end gap-1">
+            {message.refs.map((r) => (
+              <span key={`${r.kind}:${r.id}`} className="inline-flex items-center gap-1 rounded-md border border-border/60 bg-muted/40 px-1.5 py-0.5 text-[11px] text-muted-foreground">
+                <span>{r.kind === 'harness' ? '/' : '@'}</span>
+                <span className="max-w-[160px] truncate">{r.title}</span>
+              </span>
+            ))}
+          </div>
+        ) : null}
         {message.content && (
           <div className="max-w-[82%] whitespace-pre-wrap break-words rounded-[16px] rounded-br-[4px] bg-[var(--surface-muted)] px-4 py-2.5 text-[13px] leading-[1.6] text-foreground">
             {message.content}
@@ -98,7 +110,7 @@ export function CopilotMessageView({
         <ClayAvatar size="xs" working={streaming} />
         <span>{t('Clay')}</span>
       </div>
-      <ToolSteps events={events} live={streaming} answered={!!message.content} />
+      <ToolSteps events={events} live={streaming} answered={!!message.content} progress={message.progress} />
       {settled && runId && events.length > 0 && (
         <RunAuditTimeline runId={runId} ownOnly />
       )}
@@ -156,6 +168,24 @@ export function CopilotMessageView({
           card blocks, under the answer. Renders from the live events
           while streaming too, so the block grows as creations land. */}
       <CreatedEntities events={events} />
+      {settled && message.sources && message.sources.length > 0 && (
+        <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+          <span className="text-[11px] font-medium text-muted-foreground">{t('Sources')}:</span>
+          {message.sources.slice(0, 12).map((src) => (
+            <a
+              key={src.url}
+              href={src.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex max-w-[220px] items-center gap-1 rounded-md border border-border/60 bg-muted/30 px-1.5 py-0.5 text-[11px] text-muted-foreground transition-colors hover:border-border hover:text-foreground"
+            >
+              <Globe size={11} className="shrink-0" />
+              <span className="truncate">{src.title || src.host}</span>
+              <ExternalLink size={10} className="shrink-0 opacity-60" />
+            </a>
+          ))}
+        </div>
+      )}
       {flattenDeleted(events).map((batch) => (
         <DeletedUndoCard key={batch.deletionIds.join(',')} batch={batch} />
       ))}
@@ -171,6 +201,7 @@ export function CopilotMessageView({
         <div className={`flex items-center gap-0.5 transition-opacity ${onRetry ? '' : 'opacity-0 group-hover:opacity-100 focus-within:opacity-100'}`}>
           <CopyButton text={message.content} />
           {onRetry && <ActionButton label={t('Retry')} onClick={onRetry}><RotateCcw size={12} /></ActionButton>}
+          {onFork && <ActionButton label={t('Fork')} onClick={onFork}><GitBranch size={12} /></ActionButton>}
           {message.at != null && <span className="pl-1 text-[11px] text-muted-foreground/70">{formatAge(new Date(message.at), true)}</span>}
         </div>
       )}
@@ -353,12 +384,13 @@ export function AttachmentChips({ files, onRemove, align = 'end' }: { files: Cop
  * its title, so the answer is the thing to read. A step opens to its card,
  * with the arguments and what came back.
  */
-function ToolSteps({ events, live, answered }: { events: ToolEvent[]; live: boolean; answered: boolean }) {
+function ToolSteps({ events, live, answered, progress }: { events: ToolEvent[]; live: boolean; answered: boolean; progress?: string | null }) {
   const { t } = useI18n();
   const cards = events.map(toolCardOf);
   return (
     <ThinkingTrace
       working={live && !answered}
+      progress={progress}
       steps={cards.map((c, i) => {
         // A kept turn's call that never answered was stopped, not running.
         const status = live || c.status !== 'running' ? c.status : 'error';

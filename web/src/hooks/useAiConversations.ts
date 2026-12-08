@@ -237,9 +237,25 @@ export function useAiConversations(spaceId: string | null) {
     if (e) { setError(e.message); void refetch(); }
   }, [refetch]);
 
+  /** CUX-18: Full-text search across conversation titles and message bodies. */
+  const searchSessions = useCallback(async (query: string): Promise<{ id: string; title: string; updated_at: string; snippet: string }[]> => {
+    const q = query.trim();
+    if (!q || !spaceId) return [];
+    const { data, error: e } = await (supabase as unknown as {
+      rpc: (fn: string, args: Record<string, unknown>) => Promise<{ data: unknown; error: { message?: string } | null }>;
+    }).rpc('search_ai_sessions', { p_space_id: spaceId, p_query: q, p_limit: 20 });
+    if (e || !Array.isArray(data)) {
+      const lower = q.toLowerCase();
+      return sessions
+        .filter((s) => (s.title || '').toLowerCase().includes(lower))
+        .map((s) => ({ id: s.id, title: s.title, updated_at: s.updated_at, snippet: s.title }));
+    }
+    return data as { id: string; title: string; updated_at: string; snippet: string }[];
+  }, [spaceId, sessions]);
+
   return {
     folders, sessions, sessionStatus, error,
     createFolder, renameFolder, deleteFolder,
-    loadMessages, saveSession, fileSession, renameSession, moveSession, deleteSession, ensureMain,
+    loadMessages, saveSession, fileSession, renameSession, moveSession, deleteSession, ensureMain, searchSessions,
   };
 }

@@ -88,12 +88,16 @@ async function fetchLatestAgentRun(elementId: string): Promise<ParsedAgentRun | 
   return parseAgentRun(data);
 }
 
-export async function fetchAgentRunSteps(runId: string): Promise<AgentRunStep[]> {
-  const { data, error } = await supabase
+export async function fetchAgentRunSteps(runId: string, afterIdx?: number): Promise<AgentRunStep[]> {
+  let q = supabase
     .from('agent_run_steps')
     .select('*')
     .eq('run_id', runId)
     .order('idx', { ascending: true });
+  if (typeof afterIdx === 'number' && afterIdx > 0) {
+    q = q.gte('idx', afterIdx);
+  }
+  const { data, error } = await q;
   if (error) throw error;
   return (data || []) as AgentRunStep[];
 }
@@ -414,12 +418,20 @@ export async function retireCopilotRun(runId: string): Promise<void> {
 export async function sendCopilotMessage(runId: string, opts: {
   message: string;
   context?: object;
-  attachments?: { name: string; mediaType: string; data?: string }[];
+  attachments?: { name: string; mediaType: string; data?: string; fileId?: string }[];
+  model?: string;
+  effort?: 'low' | 'medium' | 'high';
+  rewindTo?: number;
+  refs?: { kind: string; id: string; title: string }[];
 }): Promise<void> {
   await invokeEngine({
     runId, message: opts.message,
     ...(opts.context ? { context: opts.context } : {}),
     ...(opts.attachments?.length ? { attachments: opts.attachments } : {}),
+    ...(opts.model ? { model: opts.model } : {}),
+    ...(opts.effort ? { effort: opts.effort } : {}),
+    ...(typeof opts.rewindTo === 'number' ? { rewindTo: opts.rewindTo } : {}),
+    ...(opts.refs?.length ? { refs: opts.refs } : {}),
   });
 }
 
