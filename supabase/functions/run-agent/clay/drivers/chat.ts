@@ -28,6 +28,7 @@ import { makeUsageRecorder, responseUsageMeta } from "../usage.ts";
 import { conversationFileIds, streamContainerId, webSourcesOf, webStepsWithResults, type WebSourceEntry } from "../../../_shared/webTools.ts";
 import { approvalSummary, webSteps } from "../../agentTools.ts";
 import { approvalDisplayForCall, type ApprovalDisplay } from "../../../_shared/integrationTools.ts";
+import { compensationSetOf, loadWriteCompensations } from "../../../_shared/compensation.ts";
 import { catalogTool, runCatalogTool } from "../../../_shared/catalog.ts";
 import { runRunEvidenceTool } from "../../../_shared/runEvidence.ts";
 import { makeRunEventSink, recordRunEvent, renderArgsSummary, type ToolCallGate } from "../../../_shared/runEvents.ts";
@@ -1809,9 +1810,31 @@ export async function chat(a: ExecArgs, said: string): Promise<void> {
       // stop, and a fresh card in the kept conversation.
       await flushLifted();
       const p = outcome.pending;
+      const approvalDisplays = displaysFor(p.calls);
+      // UND-11: enrich undoRecentWrites approval card with the exact reverse-ordered
+      // pending write_compensations so the person sees every write to be rolled back.
+      if (p.calls.some((c) => c.name === "undoRecentWrites")) {
+        const compRows = await loadWriteCompensations(admin, run.id).catch(() => []);
+        const pendingSet = compensationSetOf(compRows);
+        for (const d of approvalDisplays) {
+          if (d.operation !== "undoRecentWrites") continue;
+          d.fields = [
+            ...d.fields,
+            ...(pendingSet.length
+              ? pendingSet.slice(0, 8).map((row, idx) => ({
+                  label: `取り消し ${idx + 1}`,
+                  value: `${row.command_name} → ${row.undo_command_name}`,
+                }))
+              : [{ label: "対象", value: "未補償の外部書き込みは 0 件です" }]),
+          ];
+          if (pendingSet.length > 8) {
+            d.fields.push({ label: "ほか", value: `残り ${pendingSet.length - 8} 件` });
+          }
+        }
+      }
       const persisted = await persistCopilotApproval({
         admin, run, pending: p, messages: state.messages, turns: state.turns, nudges: state.nudges,
-        displays: displaysFor(p.calls),
+        displays: approvalDisplays,
         integrationId: turn.toolset?.tools.get(p.calls[0].name)?.integration.id ?? null,
         keep: carried(),
         imageStore,

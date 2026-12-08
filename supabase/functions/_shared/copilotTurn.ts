@@ -27,8 +27,9 @@ import {
 } from "./approvalPolicy.ts";
 import { grantFactFor, loadAutonomyGrantFacts, revokeAutonomyForIncident } from "./autonomy.ts";
 import {
-  buildSpaceIntegrationTools, executeIntegrationTool, integrationApprovalFacts, integrationCallIsRead,
-  integrationIndexLines, integrationPromptSection, manifestDenyRefusal, type SpaceIntegrationTools,
+  approvalDisplayForCall, buildSpaceIntegrationTools, executeIntegrationTool, integrationApprovalFacts,
+  integrationCallIsRead, integrationIndexLines, integrationPromptSection, manifestDenyRefusal,
+  type SpaceIntegrationTools,
 } from "./integrationTools.ts";
 import { CONNECTION_PROPOSED_REPLY, PROPOSE_CONNECTION_TOOL, resolveConnectionProposal } from "./connectProposal.ts";
 import { failedTestPatch } from "./connectorNeeds.ts";
@@ -38,7 +39,10 @@ import { classifyCallFailure } from "./failurePolicy.ts";
 import { createCredentialRequestsForNames, notifyCredentialRequestOwners } from "./credentialRequests.ts";
 import { CHAT_RECORD_PLAN_TOOL, normalizePlanSteps, type PlanStep } from "./planSteps.ts";
 import { CHAT_ASK_QUESTION_TOOL, ensureQuestionTicket, validateChatTicket } from "./questionTickets.ts";
-import { recordWriteCompensation } from "./compensation.ts";
+import {
+  compensationReportHasContent, compensationReportText, recordCompensationExecution,
+  recordWriteCompensation, runCompensationPass, type CompensationPassDeps,
+} from "./compensation.ts";
 import { isCredentialRefusal } from "./integrationClient.ts";
 import { recordIntegrationAuthFailure } from "./credentialUseAudit.ts";
 import type { VerifyCheck } from "./verifyReads.ts";
@@ -71,7 +75,7 @@ ${CLAY_WORK_CONTRACT}
 - 予定（scheduleWork / listAutomations / updateAutomation / runAutomationNow）: 「毎朝」「毎週月曜に」「毎月1日に」のような繰り返しの仕事や一回きりの予定（runAt）を予定する。時刻が来ると Object に Element を作って AI が実行する（予定した人の権限で動く）。何をするかは、合うハーネスがあれば definitionId で、なければ steps（手順）で渡す。連携を使う仕事は connectors に連携の名前を並べ、実行をその連携だけに絞る（並べなければ Space の連携すべてが対象になる）。作ったら、次に動く日時（nextRunLocal）と置き場所の Object を返事に書き、「今すぐ 1 回試しますか？」と聞いてよい（人が望めば runAutomationNow で試す）。止めたいと言われたら updateAutomation で enabled を false にする。
 - Table（tableData）: 顧客・候補・問い合わせのような外の世界の記録の表。表・列・行・セルを読み書きする。集計や分析は、行を読んで code_execution で計算する。
 - ボードのウィジェット（widgetBoard）、成功条件の実績（campaignMeasure）。
-- 連携（外部サービス）: この Space に接続された連携の、宣言された操作が道具として使えることがある（下の「この Space の連携」に、使える連携と使えない理由が書かれている）。未接続、または接続テストが失敗した連携は、propose_connection で接続（再接続）を提案できる。
+- 連携（外部サービス）: この Space に接続された連携の、宣言された操作が道具として使えることがある（下の「この Space の連携」に、使える連携と使えない理由が書かれている）。未接続、または接続テストが失敗した連携は、propose_connection で接続（再接続）を提案できる。この会話で行った外部書き込みのうち undo が宣言されている操作（Calendar の予定作成など）を取り消したいと言われたら undoRecentWrites で承認つきの巻き戻しを行う。
 - 計算と分析: code_execution（Python と Bash の作業環境。pandas・numpy・matplotlib・python-docx・python-pptx・openpyxl・pypdf・pillow が使え、インターネットには出られない）で実際に計算する。集計・統計・表の加工・日付や金額の計算は、暗算せずにコードの出力から書く。グラフの画像・PDF・加工した Excel のように人に渡すファイルは $OUTPUT_DIR（環境変数 OUTPUT_DIR のディレクトリ）に書き、そのファイル名を saveGeneratedFile の file に渡して Element・Object・Portfolio・フォルダに置く（置くまでは人には見えない）。決まった形の Word・PowerPoint・Excel は createDocument の方が早い。
 - Web: 調べもの（今日の株価・ニュース・相場・制度・会社の情報など、Clayware の外にある事実）は web_search で検索し、web_fetch でページを開いて読む。会話に出た URL を読むときも web_fetch。Clayware の中にない最新の事実を聞かれたら、「わかりません」と答えずに検索する。答えには出典（ページ名と URL）を添え、見つからなかったことはそう書く。
 - 最初から読み込まれていない道具は、末尾の一覧にある名前で道具の検索をすると使えるようになる。
@@ -163,6 +167,20 @@ export const CHECK_PORTFOLIO_GAP_TOOL = {
       strategyId: { type: "string", description: "点検する Portfolio（Initiative）の UUID" },
     },
     required: ["strategyId"],
+    additionalProperties: false,
+  },
+};
+
+/** Rolls back this conversation run's pending compensable external writes in reverse order (UND-11). */
+export const UNDO_RECENT_WRITES_TOOL = {
+  name: "undoRecentWrites",
+  description:
+    "この会話の実行で記録された外部書き込み（Calendar の予定作成など、マニフェストに undo が宣言されている未補償の操作）を逆順に取り消します。取り消しには人の承認カードが必ず出ます。",
+  input_schema: {
+    type: "object",
+    properties: {
+      reason: { type: "string", description: "取り消す理由（承認カードに表示されます。任意）" },
+    },
     additionalProperties: false,
   },
 };
@@ -386,6 +404,7 @@ export async function buildCopilotTurn(args: {
     ...(args.delegation ? [START_RUNS_TOOL, STOP_RUNS_TOOL, AWAIT_RUNS_TOOL] : []),
     ...(args.explore ? [EXPLORE_TOOL] : []),
     ...(args.checkGap ? [CHECK_PORTFOLIO_GAP_TOOL] : []),
+    ...(ctx.spaceId && admin && args.runId && !args.evalIsolation ? [UNDO_RECENT_WRITES_TOOL] : []),
     ...(toolset?.defs ?? []),
   ];
   const cache = { cache_control: { type: "ephemeral" as const } };
@@ -471,6 +490,7 @@ export async function buildCopilotTurn(args: {
       if (name === AWAIT_RUNS_TOOL.name && args.delegation) return "await";
       if (toolset?.tools.has(name)) return "write";
       if (name === START_RUNS_TOOL.name && args.delegation) return "write";
+      if (name === UNDO_RECENT_WRITES_TOOL.name && ctx.spaceId && admin && args.runId) return "write";
       if (name === "updateInitiative" || name === "setPortfolioDelegation") return "write";
       if (unattended) {
         const meta = catalogTool(name);
@@ -479,7 +499,7 @@ export async function buildCopilotTurn(args: {
       return "board";
     },
     isWriteCall: (call) => {
-      if (call.name === "saveGeneratedFile" || call.name === "remember" || call.name === "propose_connection" || call.name === START_RUNS_TOOL.name || call.name === STOP_RUNS_TOOL.name || call.name === "runAutomationNow") {
+      if (call.name === "saveGeneratedFile" || call.name === "remember" || call.name === "propose_connection" || call.name === START_RUNS_TOOL.name || call.name === STOP_RUNS_TOOL.name || call.name === "runAutomationNow" || call.name === UNDO_RECENT_WRITES_TOOL.name) {
         return true;
       }
       const it = toolset?.tools.get(call.name);
@@ -493,7 +513,7 @@ export async function buildCopilotTurn(args: {
       if (it) return integrationCallIsRead(it, call) ? "action" : "write";
       const meta = catalogTool(call.name);
       if (meta) return effectOfCall(meta, call.input) === "read" ? "action" : "write";
-      if (call.name === "saveGeneratedFile" || call.name === "remember" || call.name === "propose_connection" || call.name === START_RUNS_TOOL.name || call.name === STOP_RUNS_TOOL.name) {
+      if (call.name === "saveGeneratedFile" || call.name === "remember" || call.name === "propose_connection" || call.name === START_RUNS_TOOL.name || call.name === STOP_RUNS_TOOL.name || call.name === UNDO_RECENT_WRITES_TOOL.name) {
         return "write";
       }
       return "action";
@@ -511,6 +531,7 @@ export async function buildCopilotTurn(args: {
       // and delegation=auto behind explicit approval (bypasses PERMISSION_ZERO / free / grants).
       if (unattended) {
         if (call.name === START_RUNS_TOOL.name && args.delegation) return true;
+        if (call.name === UNDO_RECENT_WRITES_TOOL.name) return true;
         if ((call.name === "updateInitiative" || call.name === "setPortfolioDelegation") && call.input?.delegation === "auto") return true;
         const meta = catalogTool(call.name);
         if (meta && effectOfCall(meta, call.input) === "delete") return true;
@@ -537,6 +558,10 @@ export async function buildCopilotTurn(args: {
       // switching back to 'manual' or editing name/description runs directly.
       if (call.name === "updateInitiative" || call.name === "setPortfolioDelegation") {
         return call.input?.delegation === "auto";
+      }
+      // UND-11: rolling back recent external writes always asks for explicit human approval.
+      if (call.name === UNDO_RECENT_WRITES_TOOL.name) {
+        return true;
       }
       return verdictOf(call)?.final === "ask";
     },
@@ -884,6 +909,90 @@ export async function buildCopilotTurn(args: {
         return r.ok
           ? { content: fitToolResult(r.data, resultCapFor("panel")) }
           : { content: JSON.stringify({ error: r.error ?? "実行に失敗しました" }), is_error: true };
+      }
+      if (call.name === UNDO_RECENT_WRITES_TOOL.name) {
+        if (!admin || !ctx.spaceId || !args.runId) {
+          const error = "この会話では書き込みの取り消しを実行できません。";
+          events?.onToolResult?.({ name: call.name, ok: false, error });
+          return { content: JSON.stringify({ error }), is_error: true };
+        }
+        const toolsByIntegration = new Map<string, string>();
+        for (const [toolName, it] of (toolset?.tools ?? new Map()).entries()) {
+          if (it.command?.name) toolsByIntegration.set(`${it.integration.id}:${it.command.name}`, toolName);
+        }
+        const compDeps: CompensationPassDeps = {
+          resolveUndoTool: (integrationId, commandName) => {
+            const toolName = toolsByIntegration.get(`${integrationId}:${commandName}`);
+            return toolName ? { toolName } : null;
+          },
+          verdictOf: (undoCall) => {
+            const v = verdictOf(undoCall);
+            // Manifest deny outranks everything even on an approved rollback;
+            // every non-deny undo was explicitly approved on the undoRecentWrites card.
+            if (v?.final === "deny") return { base: "deny", final: "deny", lift: null };
+            return { base: v?.base ?? "ask", final: "allow", lift: null };
+          },
+          executeUndo: async (undoCall) => {
+            const it = toolset?.tools.get(undoCall.name);
+            if (!it) return { ok: false, errorText: `道具 ${undoCall.name} が見つかりません` };
+            const rowId = undoCall.id.startsWith("undo-") ? undoCall.id.slice("undo-".length) : null;
+            const r = await executeIntegrationTool(it, undoCall);
+            if (!r.replayed) {
+              const failureClass = classifyCallFailure({
+                isError: r.isError,
+                effect: "write",
+                text: r.text,
+                verify: r.verify,
+              });
+              await recordIntegrationCall(admin, {
+                runId: args.runId!,
+                spaceId: ctx.spaceId!,
+                integrationId: it.integration.id,
+                commandName: it.command?.name ?? undoCall.name,
+                isWrite: true,
+                ok: !r.isError,
+                targetKey: it.command ? targetKeyOf(it.command, undoCall.input) : null,
+                failureClass,
+              });
+            }
+            if (rowId) {
+              await recordCompensationExecution(admin, {
+                runId: args.runId!,
+                spaceId: ctx.spaceId!,
+                elementId: null,
+                integrationId: it.integration.id,
+                commandName: it.command?.name ?? undoCall.name,
+                toolUseId: undoCall.id,
+                input: undoCall.input,
+                targetKey: it.command ? targetKeyOf(it.command, undoCall.input) : null,
+                compensatesId: rowId,
+                ok: !r.isError,
+                reason: r.isError ? r.text : null,
+                ...(r.verify ? { verify: r.verify } : {}),
+              }).catch(() => {});
+            }
+            return { ok: !r.isError, ...(r.isError ? { errorText: r.text } : {}) };
+          },
+          displayFor: (undoCall) => approvalDisplayForCall(toolset?.tools ?? new Map(), undoCall),
+        };
+        const outcome = await runCompensationPass(admin, {
+          runId: args.runId,
+          elementId: null,
+          definitionId: null,
+          policySource: { policyFor: () => "auto" },
+          deps: compDeps,
+        });
+        const reportText = compensationReportHasContent(outcome.report)
+          ? compensationReportText(outcome.report)
+          : "この会話で取り消せる外部書き込み（undo 宣言済みの pending 記録）はありません。";
+        const ok = outcome.report.failed.length === 0;
+        events?.onToolResult?.({
+          name: call.name,
+          ok,
+          rows: outcome.report.compensated.length,
+          ...(ok ? {} : { error: `${outcome.report.failed.length} 件の取り消しに失敗しました` }),
+        });
+        return { content: reportText, ...(ok ? {} : { is_error: true }) };
       }
       if (call.name === CHECK_PORTFOLIO_GAP_TOOL.name && args.checkGap) {
         const strategyId = typeof call.input?.strategyId === "string" ? call.input.strategyId.trim() : "";

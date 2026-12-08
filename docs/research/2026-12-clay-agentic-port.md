@@ -180,8 +180,8 @@ Claude（Messages API・Managed Agents・Claude Code・Agent SDK）の Agentic �
 | 57 | [`CM-12`](2026-12-clay-agentic-port/connectors-mcp.md#cm-12) | connectors-mcp | P2 | M | sound | MCP の prompts（サーバが配る手順）をハーネスの入口にする（Claude Code のスラッシュコマンド相当） | 完了 |
 | 58 | [`CM-14`](2026-12-clay-agentic-port/connectors-mcp.md#cm-14) | connectors-mcp | P2 | S | needs_change | MCP クライアントの堅さと、道具一覧の変化の検知（listChanged をポーリングで代替） | 完了 |
 | 59 | [`CM-15`](2026-12-clay-agentic-port/connectors-mcp.md#cm-15) | connectors-mcp | P2 | M | needs_change | 重い作業を外のエージェントに渡す（サブエージェント / サンドボックス相当を、Clayware が何もホストせずに得る） | 完了 |
-| 60 | [`EVO-12`](2026-12-clay-agentic-port/evals-observability.md#evo-12) | evals-observability | P2 | M | needs_change | 使用量と記録の設定を人が見て変えられる（Console の使用量・上限に当たるもの） | 未着手 |
-| 61 | [`UND-11`](2026-12-clay-agentic-port/underused.md#und-11) | underused | P2 | M | needs_change | チェックポイント / 巻き戻し（書き込みの取り消し） | 未着手 |
+| 60 | [`EVO-12`](2026-12-clay-agentic-port/evals-observability.md#evo-12) | evals-observability | P2 | M | needs_change | 使用量と記録の設定を人が見て変えられる（Console の使用量・上限に当たるもの） | 完了 |
+| 61 | [`UND-11`](2026-12-clay-agentic-port/underused.md#und-11) | underused | P2 | M | needs_change | チェックポイント / 巻き戻し（書き込みの取り消し） | 完了 |
 
 「判定」は反証レビューの結果。sound はそのまま、needs_change は詳細の「レビューで直した設計」に従う。
 

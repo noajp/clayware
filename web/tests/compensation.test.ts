@@ -147,6 +147,21 @@ describe('resolveUndoPayload', () => {
     });
     expect(out).toEqual({ input: {}, unresolved: ['issue_number'] });
   });
+
+  it('resolves Google Calendar calendar_create_event -> calendar_delete_event from write input + created event id (UND-11)', async () => {
+    const calMod = await import(new URL('../../supabase/functions/_shared/googleCalendarManifest.ts', import.meta.url).pathname);
+    const calManifest = calMod.GOOGLE_CALENDAR_MANIFEST as Manifest;
+    const createCmd = calManifest.commands.find((c) => c.name === 'calendar_create_event')!;
+    const deleteCmd = calManifest.commands.find((c) => c.name === 'calendar_delete_event')!;
+    expect(createCmd?.undo).toEqual({ command: 'calendar_delete_event', input: { calendarId: 'calendarId', id: 'id' } });
+    const out = resolveUndoPayload({
+      declaration: createCmd.undo!,
+      undoCommand: deleteCmd,
+      writeInput: { calendarId: 'primary', summary: 'Design review' },
+      resultState: { id: 'evt_12345', status: 'confirmed' },
+    });
+    expect(out).toEqual({ input: { calendarId: 'primary', id: 'evt_12345' }, unresolved: [] });
+  });
 });
 
 describe('verifyStatusOf', () => {

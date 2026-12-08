@@ -363,6 +363,26 @@ export function approvalDisplayForCall(tools: Map<string, IntegrationTool>, c: T
         askReason: null,
       };
     }
+    // UND-11: dedicated approval display for rolling back this conversation's recent external writes.
+    if (c.name === "undoRecentWrites") {
+      const reason = typeof c.input?.reason === "string" && c.input.reason.trim()
+        ? c.input.reason.trim().slice(0, 200)
+        : null;
+      return {
+        id: c.id,
+        integration: "Clayware",
+        operation: "undoRecentWrites",
+        destination: "Clayware",
+        detail: "この会話の直近の外部書き込みを逆順に取り消す",
+        effect: "write",
+        critical: null,
+        rememberable: false,
+        title: "直近の外部書き込みを巻き戻す",
+        fields: reason ? [{ label: "理由", value: reason }] : [],
+        preview: "この会話で記録された未補償の外部書き込み（undo 宣言済みの操作）を、実行した逆順に取り消します。",
+        askReason: null,
+      };
+    }
     if (isCatalogTool(c.name)) {
       const tool = catalogTool(c.name);
       // The Element entry's decision, as the run's own facts gather it:
