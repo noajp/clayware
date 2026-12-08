@@ -830,13 +830,16 @@ function WorkspaceContent({
       <div className="relative flex-1 flex overflow-hidden">
         {/* The ModeRail, sunk into the window's ground (the sidebar tone,
             around the island): no frame of its own.
-            On a phone it shows with the drawer, above the scrim. */}
+            On a phone it shows with the drawer; the scrim stops at its edge. */}
         <ModeRail active={railSectionOf(activeTab.activeView)} onSelect={handleRailSelect}
           activeView={activeTab.activeView} sustainmentId={activeTab.navigation.sustainmentId ?? null}
           onOpenSustainment={handleOpenSustainment} onCreateSustainment={handleCreateSustainment}
           onOpenView={handleSidebarViewChange} onSettings={handleOpenSettings}
           className={sidebarCollapsed && sidebarOverlay ? 'relative z-50' : 'max-md:hidden'} />
 
+        <div className="relative flex-1 flex flex-col overflow-hidden py-1.5 pr-1.5 max-md:pl-1.5">
+        {/* The drawer's scrim dims only the screen beside it: the rail and the
+            drawer stay lit, so where you are reads on both. */}
         {sidebarCollapsed && sidebarOverlay && (
           <div
             className="absolute inset-0 z-40 bg-black/45"
@@ -844,8 +847,6 @@ function WorkspaceContent({
             aria-hidden="true"
           />
         )}
-
-        <div className="relative flex-1 flex flex-col overflow-hidden py-1.5 pr-1.5 max-md:pl-1.5">
         {/* No strip above the content: back / forward are the browser's
             arrows (and ⌘[ / ⌘]). The sidebar closes by dragging the island
             over it; each page's title row then offers it back (⌘\\). */}
