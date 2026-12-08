@@ -25,6 +25,9 @@ import type { useAgentRun } from '@/hooks/useSupabase';
 import { useIsSpaceOwner } from '@/AIP/connectors/data';
 import { useActiveSpaceId } from '@/Function/space/activeSpaceStore';
 import { useNow } from '@/Function/shared/useNow';
+import { previewDefinitionTestCapture, saveDefinitionTestCapture } from '@/hooks/definitionTestData';
+import { notifyError, notifySuccess } from '@/Function/shared/toastStore';
+import { formatError } from '@/Function/shared/formatError';
 
 // The agent on an Element (ADR 0027): the run's shared work trace
 // (Function/shared/workTraceView) — its headline, its steps as compact rows,
@@ -111,6 +114,31 @@ export function AgentRunPanel({ agent, onRunAgain }: { agent: Agent; onRunAgain:
   const spaceId = useActiveSpaceId();
   const isOwner = useIsSpaceOwner(spaceId) === true;
   const run = agent.run;
+  const [capturingTest, setCapturingTest] = useState(false);
+  const captureAsTest = async () => {
+    if (!run || capturingTest) return;
+    setCapturingTest(true);
+    try {
+      const preview = await previewDefinitionTestCapture(run.id);
+      if (!preview.ok) {
+        notifyError(t('Save as test'), preview.detail || preview.reason);
+        return;
+      }
+      const saved = await saveDefinitionTestCapture({
+        runId: run.id,
+        name: preview.sourceRunLabel || preview.definitionName,
+      });
+      if (!saved.ok) {
+        notifyError(t('Save as test'), saved.detail || saved.reason);
+        return;
+      }
+      notifySuccess(t('Saved as test'), preview.definitionName);
+    } catch (e) {
+      notifyError(t('Save as test'), formatError(e));
+    } finally {
+      setCapturingTest(false);
+    }
+  };
   const latestPlan = useMemo(() => latestPlanFromSteps(agent.steps), [agent.steps]);
   const openQuestionIds = useRunOpenQuestionTickets(run?.id ?? null, run?.status ?? null);
   // Credential capture asks this run raised (secure-login PR2): their
@@ -196,9 +224,16 @@ export function AgentRunPanel({ agent, onRunAgain }: { agent: Agent; onRunAgain:
             ) : run.status === 'paused' ? (
               agent.isMine ? <Button variant="secondary" size="xs" onClick={() => void agent.resume()}>{t('Resume')}</Button> : null
             ) : finished ? (
-              <Button variant="ghost" size="xs" disabled={agent.starting} onClick={onRunAgain}>
-                {run.mode === 'reply' ? t('Work on the Element') : t('Run again')}
-              </Button>
+              <>
+                {run.status === 'completed' && (
+                  <Button variant="ghost" size="xs" disabled={capturingTest} onClick={() => void captureAsTest()}>
+                    {t('Save as test')}
+                  </Button>
+                )}
+                <Button variant="ghost" size="xs" disabled={agent.starting} onClick={onRunAgain}>
+                  {run.mode === 'reply' ? t('Work on the Element') : t('Run again')}
+                </Button>
+              </>
             ) : null
           } />
           {/* A stopped run's error sits under the header while it can still

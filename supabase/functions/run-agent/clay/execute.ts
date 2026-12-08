@@ -67,6 +67,7 @@ import { type WorkerConfigRow, resolveAgentConfig } from "../agentConfig.ts";
 import { INTEGRATION_SEPARATOR, ROUND_TOOL, approvalSummary, baseAgentTools, baseKindOf, integrationPrefix, uniqueToolName, webTools } from "../agentTools.ts";
 import { artifactFileName, saveArtifactFile } from "../artifactFile.ts";
 import { USER_MONTHLY_BUDGET_USD } from "../budget.ts";
+import { buildInstructionsBlock } from "../../_shared/clayInstructions.ts";
 import { type TaskContext, systemPrompt, taskMessage } from "../context.ts";
 import { type SavedPending, applyDecision, makeRememberApproval, restorePendingApproval } from "../decision.ts";
 import { captureMemories, captureScopeOf, DISTILL_MODEL, loadStepTitles } from "../memoryCapture.ts";
@@ -2330,7 +2331,18 @@ export async function execute(a: ExecArgs): Promise<void> {
         ? `# Space の既定ハーネス「${definition.name}」（この Space 全体の方針。成果物の型とループはこの Element には課されない）\n${effectiveBody.slice(0, 40_000)}`
         : `# Portfolio の定義「${definition.name}」（この Portfolio 全体の方針。依頼した人が定めたもので、従う。成果物の型とループはこの Element には課されない）\n${effectiveBody.slice(0, 40_000)}`
       : null;
-    const opening = defText ? `${task}\n\n${defText}` : task;
+    // clay-instructions: Element runs inject Space-only standing instructions (never personal).
+    let spaceInstBlock: string | null = null;
+    if (run.activity_space_id) {
+      try {
+        const { data: sp } = await userDb.from("activity_spaces").select("clay_instructions").eq("id", run.activity_space_id).maybeSingle();
+        spaceInstBlock = buildInstructionsBlock({
+          spaceInstructions: (sp as { clay_instructions?: string | null } | null)?.clay_instructions ?? null,
+        });
+      } catch { /* pre-migration safe */ }
+    }
+    const baseOpening = defText ? `${task}\n\n${defText}` : task;
+    const opening = spaceInstBlock ? `${baseOpening}\n\n${spaceInstBlock}` : baseOpening;
     const openingText = run.rehearsal ? `${opening}\n\n${REHEARSAL_TASK_NOTICE}`
       : planRun ? `${opening}\n\n${PLAN_TASK_NOTICE}`
       : approvedPlan ? `${opening}\n\n${planApplyNotice(approvedPlan)}`

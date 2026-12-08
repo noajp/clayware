@@ -76,6 +76,7 @@ import { chatBudgetNote, chatBudgetStop, chatStartCost } from "../../chatBudget.
 import { captureMemories, captureScopeOf, DISTILL_MODEL, landingWorthDistilling, loadTurnSteps, turnStepsSinceLastMessage, turnToolCount } from "../../memoryCapture.ts";
 import { loadMemoryContext } from "../../../_shared/memoryDb.ts";
 import { memoryTurnBlock } from "../../../_shared/memoryRetrieve.ts";
+import { buildInstructionsBlock, instructionsFingerprint } from "../../../_shared/clayInstructions.ts";
 import {
   allChildrenSettledOrExpired, AWAIT_MAX_WAVES_PER_MESSAGE, formatDelegationNotice,
   MAX_CONCURRENT_CHILDREN, OPEN_RUN_STATUSES, pickNextBacklogBatch, settledUnreportedRuns,
@@ -212,11 +213,14 @@ export async function chat(a: ExecArgs, said: string): Promise<void> {
   const turnMeta: TurnMetaEntry[] = retiredPrefix ? [] : [...(run.transcript?.turnMeta ?? [])];
   const evalIso = evalIsolationPolicy((run as { triggered_from?: string | null }).triggered_from);
   const callState: ChatCallState = retiredPrefix
-    ? { requiredBetas: [], disabled: [] }
+    ? { requiredBetas: [], disabled: [], prebuiltSkills: true }
     : {
       ...(run.transcript?.call ?? {}),
       requiredBetas: [...(run.transcript?.call?.requiredBetas ?? [])],
       disabled: [...(run.transcript?.call?.disabled ?? [])],
+      // anthropic-prebuilt-skills-in-chat: enable only on fresh slice-0 runs,
+      // leaving in-flight conversations untouched so their prefix never shifts.
+      ...(!run.transcript ? { prebuiltSkills: true } : {}),
     };
 
   // The context this turn runs under: the newest the client sent with
@@ -825,8 +829,27 @@ export async function chat(a: ExecArgs, said: string): Promise<void> {
             const { data } = await userDb.from("files").select("id, name").eq("id", id).maybeSingle();
             if (data?.id) verifiedRefs.push({ kind, id: data.id, title: String(data.name ?? "") });
           } else if (kind === "harness") {
-            const { data } = await userDb.from("ai_definitions").select("id, name, enabled").eq("id", id).maybeSingle();
-            if (data?.id && data.enabled !== false) verifiedRefs.push({ kind, id: data.id, title: String(data.name ?? "") });
+            let hq = userDb.from("definitions").select("id, name, body, enabled, activity_space_id").eq("id", id);
+            if (context.spaceId ?? run.activity_space_id) {
+              hq = hq.eq("activity_space_id", (context.spaceId ?? run.activity_space_id)!);
+            }
+            const { data } = await hq.maybeSingle();
+            if (data?.id && data.enabled !== false) {
+              verifiedRefs.push({ kind, id: data.id, title: String(data.name ?? "") });
+              // harness-slash-invocation: inject enabled Space harness body ONCE per conversation.
+              const already = new Set(announced.harnessAnnounced ?? []);
+              const body = typeof data.body === "string" ? data.body.trim() : "";
+              if (body && !already.has(data.id)) {
+                announced = { ...announced, harnessAnnounced: [...already, data.id] };
+                const hBlock: Block = {
+                  type: "text",
+                  text: `<clay-harness name="${String(data.name ?? "").replace(/"/g, "'")}" id="${data.id}">\n${body.slice(0, 20_000)}\n</clay-harness>`,
+                };
+                userContent = typeof userContent === "string"
+                  ? [{ type: "text", text: userContent }, hBlock]
+                  : [...userContent, hBlock];
+              }
+            }
           }
         } catch { /* ignore unreadable ref */ }
       }
@@ -837,6 +860,32 @@ export async function chat(a: ExecArgs, said: string): Promise<void> {
           ? [{ type: "text", text: userContent }, refBlock]
           : [...userContent, refBlock];
       }
+    }
+    // clay-instructions: load Space + personal standing instructions and inject
+    // <clay-instructions> only on first turn or when changed (keeps frozen prefix intact).
+    try {
+      const targetSpaceId = context.spaceId ?? run.activity_space_id;
+      const [spaceRes, prefRes] = await Promise.all([
+        targetSpaceId
+          ? userDb.from("activity_spaces").select("clay_instructions").eq("id", targetSpaceId).maybeSingle()
+          : Promise.resolve({ data: null }),
+        userDb.from("user_preferences").select("clay_instructions").eq("user_id", user.id).maybeSingle(),
+      ]);
+      const spaceInstructions = (spaceRes.data as { clay_instructions?: string | null } | null)?.clay_instructions ?? null;
+      const personalInstructions = (prefRes.data as { clay_instructions?: string | null } | null)?.clay_instructions ?? null;
+      const fp = instructionsFingerprint({ spaceInstructions, personalInstructions });
+      if (fp && fp !== (announced.instructionsFingerprint ?? "")) {
+        const blockText = buildInstructionsBlock({ spaceInstructions, personalInstructions });
+        if (blockText) {
+          const instBlock: Block = { type: "text", text: blockText };
+          userContent = typeof userContent === "string"
+            ? [{ type: "text", text: userContent }, instBlock]
+            : [...userContent, instBlock];
+          announced = { ...announced, instructionsFingerprint: fp };
+        }
+      }
+    } catch {
+      // Best-effort (handles pre-migration schemas cleanly).
     }
     // Append <clay-memory> as an independent text block inside the user message
     // (never inside role:'system' and never saved to ai_sessions.messages; memory-turn-block-append-only).
@@ -1256,6 +1305,7 @@ export async function chat(a: ExecArgs, said: string): Promise<void> {
           callState,
           thinkingDisplay: "updates",
           enableCompaction: true,
+          prebuiltSkills: !!callState.prebuiltSkills,
         });
         const signal = AbortSignal.any([
           AbortSignal.timeout(Math.max(deadline - Date.now(), 1)),

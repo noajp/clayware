@@ -163,13 +163,13 @@ Claude（Messages API・Managed Agents・Claude Code・Agent SDK）の Agentic �
 | 40 | [`CUX-18`](2026-12-clay-agentic-port/chat-ux.md#cux-18) | chat-ux | P2 | S | sound | 会話の検索（本文まで） | 完了 |
 | 41 | [`CUX-19`](2026-12-clay-agentic-port/chat-ux.md#cux-19) | chat-ux | P2 | S | sound | キーボード操作 | 完了 |
 | 42 | [`CUX-21`](2026-12-clay-agentic-port/chat-ux.md#cux-21) | chat-ux | P2 | M | needs_change | ライブ更新（ポーリングをやめ、変化の合図で読む） | 完了 |
-| 43 | [`clay-instructions`](2026-12-clay-agentic-port/memory-skills.md#clay-instructions) | memory-skills | P1 | M | needs_change | CLAUDE.md(常に読み込む指示。プロジェクト単位と個人単位)と、subagent 定義の system prompt。 | 未着手 |
-| 44 | [`memory-verbs-auto-memory`](2026-12-clay-agentic-port/memory-skills.md#memory-verbs-auto-memory) | memory-skills | P1 | M | needs_change | memory tool の create / str_replace / delete / rename と、Claude Code の a… | 未着手 |
-| 45 | [`memory-search-lexical`](2026-12-clay-agentic-port/memory-skills.md#memory-search-lexical) | memory-skills | P1 | S | needs_change | memory tool の view(/memories を確実に引ける)に当たる、検索の当たりやすさ。 | 未着手 |
-| 46 | [`harness-skill-format-and-import`](2026-12-clay-agentic-port/memory-skills.md#harness-skill-format-and-import) | memory-skills | P1 | M | needs_change | SKILL.md(frontmatter の name / description、本文、同じフォルダの参考資料)と、公開されている Ski… | 未着手 |
-| 47 | [`harness-slash-invocation`](2026-12-clay-agentic-port/memory-skills.md#harness-slash-invocation) | memory-skills | P1 | M | needs_change | Claude Code の /skill-name(人が名前で呼ぶ)。PRODUCT.md §6.2 の 3。 | 未着手 |
-| 48 | [`harness-evals-reachable`](2026-12-clay-agentic-port/memory-skills.md#harness-evals-reachable) | memory-skills | P1 | M | needs_change | skill-creator の evals(Skill を試験例で確かめて直す)。 | 未着手 |
-| 49 | [`anthropic-prebuilt-skills-in-chat`](2026-12-clay-agentic-port/memory-skills.md#anthropic-prebuilt-skills-in-chat) | memory-skills | P2 | M | needs_change | Agent Skills(Anthropic 製の pptx / xlsx / docx / pdf)を Messages API の co… | 未着手 |
+| 43 | [`clay-instructions`](2026-12-clay-agentic-port/memory-skills.md#clay-instructions) | memory-skills | P1 | M | needs_change | CLAUDE.md(常に読み込む指示。プロジェクト単位と個人単位)と、subagent 定義の system prompt。 | 完了 |
+| 44 | [`memory-verbs-auto-memory`](2026-12-clay-agentic-port/memory-skills.md#memory-verbs-auto-memory) | memory-skills | P1 | M | needs_change | memory tool の create / str_replace / delete / rename と、Claude Code の a… | 完了 |
+| 45 | [`memory-search-lexical`](2026-12-clay-agentic-port/memory-skills.md#memory-search-lexical) | memory-skills | P1 | S | needs_change | memory tool の view(/memories を確実に引ける)に当たる、検索の当たりやすさ。 | 完了 |
+| 46 | [`harness-skill-format-and-import`](2026-12-clay-agentic-port/memory-skills.md#harness-skill-format-and-import) | memory-skills | P1 | M | needs_change | SKILL.md(frontmatter の name / description、本文、同じフォルダの参考資料)と、公開されている Ski… | 完了 |
+| 47 | [`harness-slash-invocation`](2026-12-clay-agentic-port/memory-skills.md#harness-slash-invocation) | memory-skills | P1 | M | needs_change | Claude Code の /skill-name(人が名前で呼ぶ)。PRODUCT.md §6.2 の 3。 | 完了 |
+| 48 | [`harness-evals-reachable`](2026-12-clay-agentic-port/memory-skills.md#harness-evals-reachable) | memory-skills | P1 | M | needs_change | skill-creator の evals(Skill を試験例で確かめて直す)。 | 完了 |
+| 49 | [`anthropic-prebuilt-skills-in-chat`](2026-12-clay-agentic-port/memory-skills.md#anthropic-prebuilt-skills-in-chat) | memory-skills | P2 | M | needs_change | Agent Skills(Anthropic 製の pptx / xlsx / docx / pdf)を Messages API の co… | 完了 |
 | 50 | [`CM-05`](2026-12-clay-agentic-port/connectors-mcp.md#cm-05) | connectors-mcp | P1 | S | needs_change | 道具の実行をどの入口でも同じ記録に残す（Claude の hooks / 監査ログ相当。権限と実績が入口で変わらない） | 未着手 |
 | 51 | [`CM-06`](2026-12-clay-agentic-port/connectors-mcp.md#cm-06) | connectors-mcp | P1 | M | needs_change | コネクタの健全性を先に知らせる（Claude の『Reconnect』表示。仕事が失敗する前に切れを知る） | 未着手 |
 | 52 | [`CM-07`](2026-12-clay-agentic-port/connectors-mcp.md#cm-07) | connectors-mcp | P1 | S | needs_change | MCP の道具結果をそのまま受け取る（画像、structuredContent、埋め込みリソース、リソースへのリンク） | 未着手 |

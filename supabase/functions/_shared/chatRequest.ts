@@ -31,6 +31,17 @@ export const MID_OUTPUT_CONFIG_BETA = "mid-conversation-output-config-2026-07-01
 /** Beta for ephemeral system reminders cleared on the next user message (chat-turn-reminder). */
 export const CLEAR_AT_SYSTEM_BETA = "mid-conversation-system-clear-at-2026-08-21";
 
+/** Beta for Anthropic prebuilt Agent Skills inside chat code_execution containers (anthropic-prebuilt-skills-in-chat). */
+export const CODE_EXECUTION_SKILLS_BETA = "skills-2025-10-02";
+
+/** Fixed-version Anthropic prebuilt skills attached to new chat sessions only. */
+export const ANTHROPIC_PREBUILT_SKILLS = [
+  { type: "anthropic", skill_id: "pptx", version: "20251013" },
+  { type: "anthropic", skill_id: "xlsx", version: "20251013" },
+  { type: "anthropic", skill_id: "docx", version: "20251013" },
+  { type: "anthropic", skill_id: "pdf", version: "20251013" },
+] as const;
+
 export type ChatFeatureKey =
   | "diagnostics"
   | "cache_control"
@@ -58,6 +69,9 @@ export interface ChatCallState {
   thinkingStrippedFrom?: number | null;
   /** Last per-turn effort announced via mid-conversation output_config (chat-effort-toggle). */
   effort?: "low" | "medium" | "high";
+  /** True for new chat sessions started with Anthropic prebuilt skills (anthropic-prebuilt-skills-in-chat).
+   *  Leaving this undefined on existing in-flight runs keeps their prefix untouched. */
+  prebuiltSkills?: boolean;
 }
 
 export interface ChatRequestOptions {
@@ -73,6 +87,8 @@ export interface ChatRequestOptions {
   thinkingDisplay?: "updates" | "summarized" | "omitted";
   /** Enable server-side compaction at CHAT_COMPACT_TRIGGER (chat-compaction). */
   enableCompaction?: boolean;
+  /** Attach fixed-version Anthropic prebuilt skills to container on new chat sessions. */
+  prebuiltSkills?: boolean;
   extraBetas?: string[];
 }
 
@@ -90,7 +106,7 @@ export interface BuiltChatRequest {
   context_management?: any;
   diagnostics?: { previous_message_id: string | null };
   betas?: string[];
-  container?: string;
+  container?: string | { id?: string; skills: readonly { type: string; skill_id: string; version: string }[] };
 }
 
 function stripCacheControlFromBlock(block: Block): Block {
@@ -350,11 +366,20 @@ export function buildChatRequest(opts: ChatRequestOptions): BuiltChatRequest {
   if (!disabled.has("diagnostics")) {
     req.diagnostics = { previous_message_id: call.lastMessageId ?? null };
   }
+  if (
+    opts.prebuiltSkills &&
+    !disabled.has(`beta:${CODE_EXECUTION_SKILLS_BETA}`)
+  ) {
+    betaSet.add(CODE_EXECUTION_SKILLS_BETA);
+    req.container = {
+      ...(opts.containerId ? { id: opts.containerId } : {}),
+      skills: ANTHROPIC_PREBUILT_SKILLS,
+    };
+  } else if (opts.containerId) {
+    req.container = opts.containerId;
+  }
   if (betaSet.size > 0) {
     req.betas = [...betaSet];
-  }
-  if (opts.containerId) {
-    req.container = opts.containerId;
   }
   return req;
 }

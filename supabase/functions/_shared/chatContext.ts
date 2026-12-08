@@ -26,6 +26,10 @@ export interface ChatAnnounced {
   memoryIndexIds?: string[];
   memoryBodyIds?: string[];
   removedTools?: string[];
+  /** Fingerprint of Space + personal clay_instructions already injected (clay-instructions). */
+  instructionsFingerprint?: string;
+  /** Harness IDs whose body was already injected via /harness slash invocation (harness-slash-invocation). */
+  harnessAnnounced?: string[];
 }
 
 /** Pure. Splits context hint into location (view/space/entities) and business date

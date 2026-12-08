@@ -44,6 +44,7 @@ const SECTION_ORDER: SectionKey[] = [
  *  reads each of these back to its key — a test pins the round trip). */
 export const SECTION_HEADINGS: Record<SectionKey, string> = {
   goal: '目的',
+  whenToUse: '使う場面',
   conditions: '条件',
   metric: '指標',
   procedure: '進め方',
@@ -57,6 +58,7 @@ export const SECTION_HEADINGS: Record<SectionKey, string> = {
   constraints: '制約',
   failure: '失敗時の扱い',
   exceptions: '例外カタログ',
+  references: '参考資料',
 };
 
 interface LineInfo {

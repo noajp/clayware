@@ -95,6 +95,25 @@ export async function launchDefinitionTestRun(testId: string, body?: string): Pr
   return invokeDefinitionTest<TestLaunch>({ action: 'launch', testId, ...(body !== undefined ? { body } : {}) });
 }
 
+/** Previews what fixture exchanges can be captured from a finished run (harness-evals-reachable). */
+export async function previewDefinitionTestCapture(runId: string): Promise<CapturePreview> {
+  return invokeDefinitionTest<CapturePreview>({ action: 'preview', runId });
+}
+
+/** Saves a finished run as a regression test on its harness (harness-evals-reachable). */
+export async function saveDefinitionTestCapture(args: {
+  runId: string;
+  name: string;
+  marks?: { seq: number; keys: string[] }[];
+}): Promise<CaptureSave> {
+  return invokeDefinitionTest<CaptureSave>({
+    action: 'capture',
+    runId: args.runId,
+    name: args.name,
+    ...(args.marks?.length ? { marks: args.marks } : {}),
+  });
+}
+
 /** Deletion is the row's own RLS line (captured_by or owner) — a
  *  direct delete, refused by the policy for anyone else. */
 export async function deleteDefinitionTest(testId: string): Promise<void> {

@@ -1528,6 +1528,10 @@ const APP_MESSAGES: Record<string, Row> = {
   'Forked conversation': ['会話を分岐しました', '대화를 분기했습니다', 'Conversation dupliquée', 'Conversación bifurcada'],
   'Context': ['コンテキスト', '컨텍스트', 'Contexte', 'Contexto'],
   'Compacted': ['要約済み', '요약됨', 'Compacté', 'Compactado'],
+  'Save as test': ['テストとして保存', '테스트로 저장', 'Enregistrer comme test', 'Guardar como prueba'],
+  'Saved as test': ['テストとして保存しました', '테스트로 저장했습니다', 'Enregistré comme test', 'Guardado como prueba'],
+  'Import SKILL.md': ['SKILL.md を読み込む', 'SKILL.md 가져오기', 'Importer SKILL.md', 'Importar SKILL.md'],
+  'No tests yet. Record one from a finished run or the Audit log.': ['テストはまだありません。完了した実行パネルか監査ログから記録できます。', '아직 테스트가 없습니다. 완료된 실행 패널이나 감사 로그에서 기록할 수 있습니다.', 'Aucun test pour le moment. Enregistrez-en un depuis une exécution terminée ou le journal d’audit.', 'Aún no hay pruebas. Registra una desde una ejecución completada o el registro de auditoría.'],
 };
 
 const column = (index: 0 | 1 | 2 | 3) => Object.fromEntries(Object.entries(APP_MESSAGES).map(([key, row]) => [key, row[index]]));

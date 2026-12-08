@@ -30,6 +30,18 @@ export const HARNESS_TOOLS: ToolDef[] = [
       additionalProperties: false,
     },
   },
+  {
+    name: "listHarnessTests",
+    description: "ハーネスに紐づく定義テスト（definition_tests）の一覧と最新の合否結果を返す。改善前後で回帰がないか確認するときに使う。",
+    input_schema: {
+      type: "object",
+      properties: {
+        definitionId: { type: "string", description: "対象ハーネスの UUID（listHarnesses の id）" },
+      },
+      required: ["definitionId"],
+      additionalProperties: false,
+    },
+  },
 ];
 
 const BODY_HINT = "本文は Markdown。「# 目的」は必須。ほかに「# 進め方」「# 分け方」「# 止める条件」「# 使うコネクタ」「# 成果物の型」「# 点検」などの見出しを使う。";
@@ -47,6 +59,7 @@ export const HARNESS_WRITE_TOOLS: ToolDef[] = [
         spaceId: { type: "string", description: "Space の UUID（listHarnesses の spaceId、getMe の spaces にある activity_space_id）" },
         name: { type: "string", description: "ハーネスの名前" },
         body: { type: "string", description: "本文（Markdown）" },
+        enabled: { type: "boolean", description: "作成直後に有効にするか（既定は true。外部スキルの取り込みや下書き確認では false を渡す）" },
       },
       required: ["spaceId", "name", "body"],
       additionalProperties: false,
@@ -80,6 +93,19 @@ export const HARNESS_WRITE_TOOLS: ToolDef[] = [
       additionalProperties: false,
     },
   },
+  {
+    name: "runHarnessTests",
+    description: "ハーネスに登録された定義テスト（definition_tests）を対象に、テスト実行の候補と直近結果を返す。特定の testId を渡せば 1 件、省略時はそのハーネスのテスト全体を対象にする。",
+    input_schema: {
+      type: "object",
+      properties: {
+        definitionId: { type: "string", description: "対象ハーネスの UUID（listHarnesses の id）" },
+        testId: { type: "string", description: "1 件だけ絞って確認・起動したい場合のテスト UUID（省略時は全テスト）" },
+      },
+      required: ["definitionId"],
+      additionalProperties: false,
+    },
+  },
 ];
 
 const MAX_BODY = 40_000;
@@ -101,10 +127,15 @@ function textArg(v: unknown, label: string, max: number): string {
   return v;
 }
 
-/** Pure. The one line a harness is listed with: its goal's first line. */
+/** Pure. The one line a harness is listed with: its goal's first line,
+ *  augmented with `whenToUse` when authored (harness-skill-format-and-import). */
 export function harnessSummary(body: string): string {
-  const goal = parseDefinition(body).sections.goal.split("\n").map((l) => l.replace(/^[-*]\s*/, "").trim()).find(Boolean);
-  return (goal ?? "").slice(0, 140);
+  const parsed = parseDefinition(body);
+  const firstLine = (s: string) => s.split("\n").map((l) => l.replace(/^[-*]\s*/, "").trim()).find(Boolean) ?? "";
+  const goal = firstLine(parsed.sections.goal);
+  const when = firstLine(parsed.sections.whenToUse);
+  const combined = goal && when ? `${goal}（${when}）` : (goal || when);
+  return combined.slice(0, 140);
 }
 
 export const HARNESS_INDEX_MAX_LINES = 30;
@@ -182,11 +213,13 @@ export async function runHarnessTool(db: SupabaseClient, name: string, input: Re
         const check = harnessSaveCheck(body);
         if (check.errors.length) return { ok: false, error: harnessRefusal(check.errors) };
         const createdBy = actor?.userId ?? (await db.auth.getUser()).data.user?.id ?? null;
+        const enabled = input.enabled === false ? false : true;
         const { data, error } = await db.from("definitions")
-          .insert({ activity_space_id: spaceId, name: harnessName, body, created_by: createdBy })
-          .select("id").single();
+          .insert({ activity_space_id: spaceId, name: harnessName, body, enabled, created_by: createdBy })
+          .select("id, enabled").single();
         if (error) throw error;
-        return { ok: true, data: { id: (data as { id: string }).id, name: harnessName, notes: check.notes, reading: definitionReading(parseDefinition(body)) } };
+        const row = data as { id: string; enabled: boolean };
+        return { ok: true, data: { id: row.id, name: harnessName, enabled: row.enabled, notes: check.notes, reading: definitionReading(parseDefinition(body)) } };
       }
       case "updateHarness": {
         const id = String(input.id ?? "").trim();
@@ -270,6 +303,46 @@ export async function runHarnessTool(db: SupabaseClient, name: string, input: Re
             ...(updated[0] as Record<string, unknown>),
             ...(harnessName ? { harnessName } : {}),
           },
+        };
+      }
+      case "listHarnessTests": {
+        const defId = String(input.definitionId ?? "").trim();
+        if (!UUID.test(defId)) return { ok: false, error: "definitionId は UUID で渡してください" };
+        const { data, error } = await db
+          .from("definition_tests")
+          .select("id, name, source_run_label, source_run_status, tainted, captured_at, last_result, last_run_id, last_run_at")
+          .eq("definition_id", defId)
+          .order("captured_at", { ascending: false })
+          .limit(50);
+        if (error) throw error;
+        const rows = (data ?? []) as Record<string, unknown>[];
+        return { ok: true, data: rows, meta: { rows: rows.length } };
+      }
+      case "runHarnessTests": {
+        const defId = String(input.definitionId ?? "").trim();
+        if (!UUID.test(defId)) return { ok: false, error: "definitionId は UUID で渡してください" };
+        const testId = typeof input.testId === "string" && input.testId.trim() ? input.testId.trim() : null;
+        if (testId && !UUID.test(testId)) return { ok: false, error: "testId は UUID で渡してください" };
+        let q = db
+          .from("definition_tests")
+          .select("id, name, definition_id, last_result, last_run_at")
+          .eq("definition_id", defId)
+          .order("captured_at", { ascending: false })
+          .limit(20);
+        if (testId) q = q.eq("id", testId);
+        const { data, error } = await q;
+        if (error) throw error;
+        const tests = (data ?? []) as { id: string; name: string; last_result: unknown; last_run_at: string | null }[];
+        if (!tests.length) return { ok: false, error: "対象の定義テストが見つかりませんでした" };
+        return {
+          ok: true,
+          data: {
+            definitionId: defId,
+            testIds: tests.map((t) => t.id),
+            tests: tests.map((t) => ({ id: t.id, name: t.name, lastResult: t.last_result, lastRunAt: t.last_run_at })),
+            note: "ハーネス画面のテスト欄または run-agent definitionTest.launch から各テストを実行できます。",
+          },
+          meta: { rows: tests.length },
         };
       }
       default:

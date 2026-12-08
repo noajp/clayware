@@ -33,6 +33,7 @@ import { useCatalog, useConnectorDirectory, type CatalogDefinition } from '@/hoo
 import { useExceptionInstalls } from '@/hooks/exceptionData';
 import { ExceptionCatalogSection } from './ExceptionCatalog';
 import { checkHarness, parseDefinition, type Diagnostic } from './harnessDefinition';
+import { skillToHarness } from '@/Function/shared/skillImport';
 import { catalogRelation, lineDiffCounts } from './installState';
 import { enabledConnectedNames, installReadiness, missingConnectors } from './installFlow';
 import { clearInstallSession, saveInstallSession, takeInstallSession } from './installReturn';
@@ -614,6 +615,18 @@ function HarnessEditor({ spaceId, definition, connected, isOwner, exceptions, on
   const [body, setBody] = useState(definition?.body ?? '');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const skillFileRef = useRef<HTMLInputElement>(null);
+  const importSkillFile = async (file: File) => {
+    try {
+      const text = await file.text();
+      const draft = skillToHarness(text, { fallbackName: file.name.replace(/\.md$/i, '') });
+      setName(draft.name);
+      setBody(draft.body);
+      setError(null);
+    } catch (e) {
+      setError(formatError(e));
+    }
+  };
   const diagnostics = useMemo(() => checkHarness(parseDefinition(body), { connected, exceptions }), [body, connected, exceptions]);
   // Errors block saving (CLAUDE.md: a harness is checked as it is saved);
   // warnings and hints are shown but left to the person's judgment.
@@ -634,7 +647,26 @@ function HarnessEditor({ spaceId, definition, connected, isOwner, exceptions, on
       <DialogContent className="max-w-2xl">
         <DialogHeader><DialogTitle>{definition ? t('Edit harness') : t('New harness')}</DialogTitle></DialogHeader>
         <div className="space-y-3">
-          {definition && <p className="text-[11px] tabular-nums text-muted-foreground">{t('Updated')} {definition.updated_at.slice(0, 10)}</p>}
+          {definition ? (
+            <p className="text-[11px] tabular-nums text-muted-foreground">{t('Updated')} {definition.updated_at.slice(0, 10)}</p>
+          ) : (
+            <div className="flex items-center justify-end">
+              <input
+                ref={skillFileRef}
+                type="file"
+                accept=".md,text/markdown,text/plain"
+                hidden
+                onChange={(e) => {
+                  const f = e.target.files?.[0];
+                  if (f) void importSkillFile(f);
+                  e.target.value = '';
+                }}
+              />
+              <Button type="button" variant="ghost" size="xs" onClick={() => skillFileRef.current?.click()}>
+                {t('Import SKILL.md')}
+              </Button>
+            </div>
+          )}
           <Input value={name} onChange={(e) => setName(e.target.value)} placeholder={t('Name')} className="h-8 text-[13px] md:text-[13px]" />
           <Textarea value={body} onChange={(e) => setBody(e.target.value)} rows={14} spellCheck={false} className="font-mono text-[12px]"
             placeholder={'# 目的\n…\n# 進め方\n1. …\n# 止める条件\n- …\n# 使うコネクタ\n- GitHub\n# 成果物の型\n```md\n# …\n```'} />
@@ -971,7 +1003,7 @@ function DefinitionTestsSection({ spaceId, definitionId, savedBody, editingBody 
         )}
       </div>
       {tests.length === 0 ? (
-        <p className="text-[12px] text-muted-foreground">{t('No tests yet. Record one from a finished run in the Audit log.')}</p>
+        <p className="text-[12px] text-muted-foreground">{t('No tests yet. Record one from a finished run or the Audit log.')}</p>
       ) : (
         <>
           {bodyOverride !== undefined && (
