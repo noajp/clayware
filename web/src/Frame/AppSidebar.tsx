@@ -9,6 +9,7 @@ import { Button, ButtonAppearanceProvider } from '@/ui/button';
 
 import { NavStrategyIcon, NavStrategyModeIcon } from './sidebar/NavIcons';
 import { TeamList } from './sidebar/TeamList';
+import { SidebarTitle } from '@/Function/shared/SidebarRow';
 import { SustainmentList } from './sidebar/SustainmentList';
 import { railSectionOf, type RailSection } from '@/Frame/railSections';
 import { useWorkspaceActions } from '@/Frame/WorkspaceActionsContext';
@@ -134,7 +135,7 @@ export function AppSidebar({
   if (followPick && !followPickOpen) setFollowPick(null);
   // Slides makes nothing until the Space's decks are loaded; the load would replace it.
   const slidesReady = useSlidesReady();
-  // Team makes its units in its own list (owners only), so it has no "+";
+  // Team makes its teams in its own list (owners only), so it has no "+" here;
   // a Sustainment adds its functions on its own page.
   const createLabel = activeView === 'sustainment' || section === 'team' ? undefined
     : ({
@@ -288,14 +289,14 @@ export function AppSidebar({
           )}
 
           {activeView !== 'sustainment' && section === 'team' && (
-            <TeamList navigation={activeView === 'team' || activeView === 'workload' ? navigation : undefined}
+            <TeamList navigation={activeView === 'team' || activeView === 'workload' ? navigation : undefined} actions={sectionActions}
               onOpen={(nav) => { onNavigate(nav); onViewChange('team'); }} />
           )}
 
           {activeView !== 'sustainment' && section === 'activity' && <>
-          {/* Activity: what this person starred, then the Visions with their
-              Portfolios and Objects, under the section's name. */}
-          <p className="mb-1 truncate px-2 text-[14px] font-semibold text-foreground">{t('Activity')}</p>
+          {/* Activity: its title with Discover and "+" beside it, what this
+              person starred, then the Visions with their Portfolios and Objects. */}
+          <SidebarTitle title={t('Activity')} actions={sectionActions} />
           <FollowSection kinds={['vision', 'strategy', 'object', 'element']}
             activeId={followPickOpen ? followPick!.id : null} onOpen={(f) => {
             // A Vision has its own row below; that one lights.
@@ -311,7 +312,7 @@ export function AppSidebar({
             if (onOpenItem) onOpenItem('objects', nav);
             else onOpen('objects', nav);
           }} />
-          <ActivityList open={openItem} actions={sectionActions}
+          <ActivityList open={openItem}
             onOpenVision={(id) => { setFollowPick(null); onOpen('vision', { visionId: id, strategyId: null }); }}
             onOpenPortfolio={(id, visionId) => { setFollowPick(null); onOpen('strategy', { strategyId: id, visionId }); }}
             onOpenObject={(id, from) => {

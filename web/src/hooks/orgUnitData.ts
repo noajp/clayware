@@ -52,7 +52,7 @@ export function useOrgUnitActions() {
       const last = units().filter((u) => u.parent_id === parentId).reduce((m, u) => Math.max(m, u.position), 0);
       const { data, error } = await supabase.from('org_units').insert({ activity_space_id: spaceId, parent_id: parentId, name: name.trim().slice(0, 200), position: last + 1 })
         .select(COLUMNS).single();
-      if (error || !data) throw error ?? new Error(translate('Could not create the unit.'));
+      if (error || !data) throw error ?? new Error(translate('Could not create the team.'));
       return data as OrgUnit;
     },
     onSettled: refresh,
@@ -66,7 +66,7 @@ export function useOrgUnitActions() {
   });
   const remove = useMutation({
     mutationFn: async (id: string) => {
-      if (units().some((u) => u.parent_id === id)) throw new Error(translate('Move or delete the units inside it first.'));
+      if (units().some((u) => u.parent_id === id)) throw new Error(translate('Move or delete the teams inside it first.'));
       const { error } = await supabase.from('org_units').delete().eq('id', id);
       if (error) throw error;
     },

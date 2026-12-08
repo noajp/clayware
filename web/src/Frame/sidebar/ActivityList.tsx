@@ -49,14 +49,14 @@ function dropPlaceAt(clientY: number, rect: DOMRect): InitiativeDropPlace {
 }
 
 /**
- * The Activity sidebar: "Your Activity" (the Space's Visions, each with its
- * Portfolios and the Objects they hold), then the Objects no Portfolio
+ * The Activity sidebar's tree, under its title: the Space's Visions, each with
+ * its Portfolios and the Objects they hold, then the Objects no Portfolio
  * holds and the archived ones. A row's name opens it; its triangle folds
  * what is under it. A Portfolio's row is dragged to reorder it, or onto the
  * middle of another in its Vision to put it inside that one. A Vision's owners
  * and admins rename it from "…", its owners delete it.
  */
-export function ActivityList({ open, onOpenVision, onOpenPortfolio, onOpenObject, onCreateVision, actions }: {
+export function ActivityList({ open, onOpenVision, onOpenPortfolio, onOpenObject, onCreateVision }: {
   /** The thing the open screen shows, to light its row. */
   open: OpenItem;
   onOpenVision: (id: string) => void;
@@ -64,8 +64,6 @@ export function ActivityList({ open, onOpenVision, onOpenPortfolio, onOpenObject
   /** `from`: the Portfolio the row hangs under; null under none. */
   onOpenObject: (id: string, from: { strategyId: string; visionId: string | null } | null) => void;
   onCreateVision: () => void;
-  /** The heading's own buttons. */
-  actions?: ReactNode;
 }) {
   const { t } = useI18n();
   const spaceId = useActiveSpaceId();
@@ -188,7 +186,7 @@ export function ActivityList({ open, onOpenVision, onOpenPortfolio, onOpenObject
   const archived = useArchivedObjects(spaceId).objects;
   return (
     <>
-      <SidebarFold id="activity-tree" label={t('Your Activity')} actions={actions}>
+      <div className="mt-3.5 space-y-0.5">
         {tree.visions.map(({ vision, portfolios: held }) => {
           const key = visionRowKey(vision.id);
           const has = held.length > 0;
@@ -212,7 +210,7 @@ export function ActivityList({ open, onOpenVision, onOpenPortfolio, onOpenObject
         {ready && visions.length === 0 && (
           <SidebarRow size="sm" icon={<Plus size={14} />} label={t('Add a Vision')} onClick={onCreateVision} />
         )}
-      </SidebarFold>
+      </div>
       {tree.rest.length > 0 && (
         <SidebarFold id="activity-rest" label={t(hasPortfolios ? 'Not in a Portfolio' : 'Objects')}>
           {tree.rest.map((o) => objectRow(o, null))}

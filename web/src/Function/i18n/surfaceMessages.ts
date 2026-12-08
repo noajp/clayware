@@ -11,7 +11,6 @@ const SURFACE_MESSAGES: Record<string, Row> = {
   'Unfollow': ['フォローをやめる', '팔로우 취소', 'Ne plus suivre', 'Dejar de seguir'],
   // The rail's names for a Space's three parts stay as they are in every language.
   'Activity': ['Activity', 'Activity', 'Activity', 'Activity'],
-  'Your Activity': ['あなたの Activity', '내 Activity', 'Votre Activity', 'Tu Activity'],
   'Visions': ['Visions', 'Visions', 'Visions', 'Visions'],
   'Arrange Portfolios': ['Portfolio を並べ替える', 'Portfolio 정렬', 'Organiser les Portfolios', 'Ordenar los Portfolios'],
   'Could not load. Reload the page to try again.': ['読み込めませんでした。ページを再読み込みしてください。', '불러오지 못했습니다. 페이지를 새로고침하세요.', 'Chargement impossible. Rechargez la page.', 'No se pudo cargar. Recarga la página.'],

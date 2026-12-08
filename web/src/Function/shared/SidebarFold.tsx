@@ -5,8 +5,8 @@ import { DisclosureTriangle } from '@/Function/shared/DisclosureTriangle';
 
 const read = (key: string, byDefault: boolean) => { try { const kept = window.localStorage.getItem(key); return kept === null ? byDefault : kept !== '0'; } catch { return byDefault; } };
 
-/** A sidebar section that folds under its heading ("Follow ▾", "Your
- *  Activity ▾"): the heading names it and folds it; open by default unless the
+/** A sidebar section that folds under its heading ("Following ▾",
+ *  "Archived ▾"): the heading names it and folds it; open by default unless the
  *  section says otherwise, and each remembers whether it was folded. The heading's right end holds
  *  the section's own buttons ("+" to add to it). */
 export function SidebarFold({ id, label, actions, defaultOpen = true, reveal = false, children }: { id: string; label: string; actions?: ReactNode; defaultOpen?: boolean; /** Opens it while true: what is inside is being named. */ reveal?: boolean; children: ReactNode }) {

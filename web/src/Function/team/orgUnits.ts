@@ -45,3 +45,35 @@ export function unitsOf<T extends UnitNode>(units: readonly T[], members: readon
   const ids = new Set(members.filter((m) => m.worker_id === workerId).map((m) => m.unit_id));
   return units.filter((u) => ids.has(u.id));
 }
+
+/** Where a unit can move: the top level (null) and every unit that is not
+ *  itself or under it, so a move never makes a loop. Its own parent is left
+ *  out, since moving there changes nothing. */
+export function moveTargets<T extends UnitNode>(units: readonly T[], unitId: string): { top: boolean; units: T[] } {
+  const self = units.find((u) => u.id === unitId);
+  const blocked = unitAndBelow(units, unitId);
+  return {
+    top: !!self && self.parent_id !== null,
+    units: units.filter((u) => !blocked.has(u.id) && u.id !== self?.parent_id)
+      .sort((a, b) => a.name.localeCompare(b.name)),
+  };
+}
+
+/** Every unit in one flat list, each followed by the units inside it, so a
+ *  team sits just after the one it is in. A unit on a loop or under a missing
+ *  parent comes last, once. */
+export function unitsInTreeOrder<T extends UnitNode>(units: readonly T[]): T[] {
+  const out: T[] = [];
+  const seen = new Set<string>();
+  const walk = (parentId: string | null) => {
+    for (const u of childUnits(units, parentId)) {
+      if (seen.has(u.id)) continue;
+      seen.add(u.id);
+      out.push(u);
+      walk(u.id);
+    }
+  };
+  walk(null);
+  for (const u of units) if (!seen.has(u.id)) { seen.add(u.id); out.push(u); walk(u.id); }
+  return out;
+}

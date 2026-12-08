@@ -18,7 +18,8 @@ import { UnitPanel, WorkerUnits } from './UnitPanel';
  * load first; a unit chosen in the sidebar narrows the chart to its members
  * (counting the units inside it) with the unit's page under it; a Worker,
  * to them with their profile — their units, capacity, skills, what they are
- * on. The header's path runs People › the units › the Worker.
+ * on. The header's path runs Everyone (or the teams down to the open one)
+ * › the Worker.
  */
 export function PeopleView({ workerId, unitId, onNavigate, onViewChange }: {
   workerId?: string | null;
@@ -35,7 +36,8 @@ export function PeopleView({ workerId, unitId, onNavigate, onViewChange }: {
   const openWorker = (id: string) => onNavigate({ workerId: id, unitId: unit?.id ?? null });
 
   const path: IslandCrumb[] = [
-    { id: 'people', label: t('Team'), onClick: workerId || unit ? () => onNavigate({ workerId: null, unitId: null }) : undefined },
+    // The path starts where the sidebar's row does: Everyone, or the team's own path.
+    ...(unit ? [] : [{ id: 'people', label: t('Everyone'), onClick: workerId ? () => onNavigate({ workerId: null, unitId: null }) : undefined }]),
     ...(unit ? unitPath(units, unit.id).map((u) => ({ id: u.id, label: u.name, onClick: u.id !== unit.id || workerId ? () => openUnit(u.id) : undefined })) : []),
     ...(workerId ? [{ id: 'worker', label: roster.workers.find((w) => w.id === workerId)?.name ?? '' }] : []),
   ];
