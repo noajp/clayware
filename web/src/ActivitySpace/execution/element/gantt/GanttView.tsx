@@ -19,7 +19,7 @@ import { WorkerAvatarStack } from '@/Function/shared/WorkerAvatar';
 import { phaseWindowMs } from '@/Function/shared/phaseWindow';
 import { MilestoneDiamond } from '@/Function/shared/MilestoneDiamond';
 import { ItemIcon } from '@/Function/shared/itemIcon/ItemIcon';
-import { dragRange, linkRoute, roundedPath } from './ganttRange';
+import { dragRange, linkRoute, roundedPath, separateLanes } from './ganttRange';
 import { createPortal } from 'react-dom';
 import { useWidgetActionSlot } from '@/Function/widget/WidgetActionSlot';
 import { DEPENDENCY_KINDS, asDependencyKind, endsOfKind, kindOfEnds, type BarEnd, type DependencyKind } from '@/Function/shared/objectDependencyModel';
@@ -474,36 +474,47 @@ export function GanttView({
     };
   }, [dateRange.start, pxPerDay, dragging, dragDaysDelta]);
 
+  const linkGeometries = (() => {
+    const raw = links.map((link) => {
+      const source = elements.find((el) => el.id === link.from);
+      const target = elements.find((el) => el.id === link.to);
+      const sourcePos = source && getBarPosition(source);
+      const targetPos = target && getBarPosition(target);
+      const sourceTop = layout.tops.get(link.from);
+      const targetTop = layout.tops.get(link.to);
+      if (!sourcePos || !targetPos || sourceTop === undefined || targetTop === undefined) return null;
+      const ends = endsOfKind(link.kind ?? 'fs');
+      const sx = ends.from === 'start' ? sourcePos.left : sourcePos.left + Math.max(sourcePos.width, 20);
+      const tx = ends.to === 'start' ? targetPos.left : targetPos.left + Math.max(targetPos.width, 20);
+      const sy = barTopOf(sourceTop) + BAR_H / 2;
+      const ty = barTopOf(targetTop) + BAR_H / 2;
+      return { link, sx, sy, tx, ty, route: linkRoute(sx, sy, ends.from === 'start' ? -1 : 1, tx, ty, ends.to === 'start' ? 1 : -1, ROW_H, LINK_OUT) };
+    });
+    const drawn = raw.filter((r): r is NonNullable<typeof r> => r !== null);
+    // Lines that would run down the same rows on one vertical take lanes of their own.
+    const routes = separateLanes(drawn.map((r) => r.route), LINK_LANE);
+    const byLink = new Map<GanttLink, { sx: number; sy: number; tx: number; ty: number; markX: number; markY: number; d: string; stroke: string }>();
+    drawn.forEach((r, i) => {
+      const route = routes[i];
+      byLink.set(r.link, {
+        sx: r.sx, sy: r.sy, tx: r.tx, ty: r.ty,
+        markX: route.mark[0],
+        markY: route.mark[1],
+        d: roundedPath(route.points, LINK_RADIUS),
+        // The key blue for an order kept, the key red for one the dates break;
+        // grey where colour says nothing (Elements).
+        stroke: r.link.quiet ? 'color-mix(in oklab, var(--muted-foreground) 75%, transparent)'
+          : r.link.conflict ? 'var(--status-danger)' : 'var(--accent-default)',
+      });
+    });
+    return byLink;
+  })();
   /** A dependency's line, between the ends its kind ties: out of the first
    *  bar's start (leftward) or finish (rightward) in a straight run, rounded
    *  turns, and into the second bar's start (from the left) or finish (from
-   *  the right); when the ends face away it doubles back between the rows.
-   *  The mark sits on the run between the rows. */
-  const linkGeometry = (link: GanttLink) => {
-    const source = elements.find((el) => el.id === link.from);
-    const target = elements.find((el) => el.id === link.to);
-    const sourcePos = source && getBarPosition(source);
-    const targetPos = target && getBarPosition(target);
-    const sourceTop = layout.tops.get(link.from);
-    const targetTop = layout.tops.get(link.to);
-    if (!sourcePos || !targetPos || sourceTop === undefined || targetTop === undefined) return null;
-    const ends = endsOfKind(link.kind ?? 'fs');
-    const sx = ends.from === 'start' ? sourcePos.left : sourcePos.left + Math.max(sourcePos.width, 20);
-    const tx = ends.to === 'start' ? targetPos.left : targetPos.left + Math.max(targetPos.width, 20);
-    const sy = barTopOf(sourceTop) + BAR_H / 2;
-    const ty = barTopOf(targetTop) + BAR_H / 2;
-    const route = linkRoute(sx, sy, ends.from === 'start' ? -1 : 1, tx, ty, ends.to === 'start' ? 1 : -1, ROW_H, LINK_OUT);
-    return {
-      sx, sy, tx, ty,
-      markX: route.mark[0],
-      markY: route.mark[1],
-      d: roundedPath(route.points, LINK_RADIUS),
-      // The key blue for an order kept, the key red for one the dates break;
-      // grey where colour says nothing (Elements).
-      stroke: link.quiet ? 'color-mix(in oklab, var(--muted-foreground) 75%, transparent)'
-        : link.conflict ? 'var(--status-danger)' : 'var(--accent-default)',
-    };
-  };
+   *  the right); when the second bar starts behind the first's end it doubles
+   *  back between the rows. The mark sits on the run between the rows. */
+  const linkGeometry = (link: GanttLink) => linkGeometries.get(link) ?? null;
 
   // Handle drag start
   const handleDragStart = (e: React.MouseEvent, elementId: string, type: 'move' | 'resize-start' | 'resize-end') => {
@@ -1270,10 +1281,11 @@ export function GanttView({
                         </>
                       );
                     })()}
-                    {/* High-contrast Linear Roadmap bar: crisp rim, status accent
-                        leading cap, proportional fill + 2px solid bottom progress bar. */}
+                    {/* High-contrast Linear Roadmap bar: an even rim all round (no
+                        status cap on its left end), proportional fill + 2px solid
+                        bottom progress bar. */}
                     <div
-                      className={`absolute rounded-[6px] cursor-pointer group border bg-[var(--surface-muted)] transition-[border-color,box-shadow] overflow-hidden ${
+                      className={`absolute rounded-[6px] cursor-pointer group border bg-[var(--surface-strong)] transition-[border-color,box-shadow] overflow-hidden ${
                         selectedElement === element.id ? 'border-[var(--accent-default)] ring-1 ring-[var(--accent-default)]/40'
                           : isBlocked ? 'border-[var(--status-danger)]/60' : 'border-[var(--border-default)] hover:border-[var(--border-strong)]'
                       } ${isDraggingThis ? 'border-[var(--accent-default)] shadow-lg' : ''}`}
@@ -1283,9 +1295,8 @@ export function GanttView({
                         width: barWidth,
                         height: BAR_H,
                         top: barTopOf(top),
-                        borderLeftWidth: 3,
-                        borderLeftColor: isDone ? 'var(--status-success)' : barColor,
-                        boxShadow: isDraggingThis ? undefined : '0 1px 2px var(--gantt-bar-shadow)',
+                        // Lifted off the timeline: a step lighter than its ground, with a shadow under it.
+                        boxShadow: isDraggingThis ? undefined : 'var(--shadow-1)',
                       }}
                       onClick={() => { if (!draggedRef.current) activateElement(element); }}
                       onMouseDown={(e) => handleDragStart(e, element.id, 'move')}
@@ -1517,6 +1528,8 @@ const LINK_OUT = 22;
 /** The rounding at a dependency line's turns: enough to soften them, little
  *  enough that the runs between stay straight. */
 const LINK_RADIUS = 14;
+/** How far apart two dependency lines run where they would share a vertical. */
+const LINK_LANE = 8;
 
 /** What each kind of dependency says, in words. */
 const DEPENDENCY_KIND_LABEL: Record<DependencyKind, string> = {

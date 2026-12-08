@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { asDependencyKind, dependencyConflicts, endsOfKind, kindOfEnds, linkWouldLoop } from '@/Function/shared/objectDependencyModel';
-import { linkRoute, roundedPath } from '@/ActivitySpace/execution/element/gantt/ganttRange';
+import { linkRoute, roundedPath, separateLanes } from '@/ActivitySpace/execution/element/gantt/ganttRange';
 
 describe('linkWouldLoop', () => {
   const links = [{ blocker: 'a', blocked: 'b' }, { blocker: 'b', blocked: 'c' }];
@@ -76,6 +76,12 @@ describe('linkRoute', () => {
     expect(r.points[4]).toEqual([80, 50]);
   });
 
+  it('stays on one vertical when the second bar starts just after the first ends', () => {
+    // 10 px apart: too close for both straight runs, but still ahead — no sideways step.
+    const r = linkRoute(100, 10, 1, 110, 50, 1, 40, 20);
+    expect(r.points).toEqual([[100, 10], [105, 10], [105, 50], [110, 50]]);
+  });
+
   it('goes round the outside when both ends are starts or both finishes', () => {
     // start to start: out left, in from the left — the vertical left of both
     expect(linkRoute(100, 10, -1, 200, 50, 1, 40, 20).points[1][0]).toBe(80);
@@ -87,5 +93,32 @@ describe('linkRoute', () => {
     const d = roundedPath([[0, 0], [10, 0], [10, 10], [20, 10]], 4);
     expect(d.startsWith('M 0 0')).toBe(true);
     expect(d.endsWith('L 20 10')).toBe(true);
+  });
+});
+
+describe('separateLanes', () => {
+  it('moves a line off another one that runs down the same rows', () => {
+    const a = linkRoute(100, 10, 1, 300, 90, 1, 40, 20);
+    const b = linkRoute(100, 50, 1, 300, 130, 1, 40, 20);
+    const [la, lb] = separateLanes([a, b], 6);
+    expect(la.points[1][0]).toBe(200);
+    expect(Math.abs(lb.points[1][0] - 200)).toBeGreaterThanOrEqual(6);
+    expect(lb.points[1][0]).toBe(lb.points[2][0]);
+    expect(lb.mark[0]).toBe(lb.points[1][0]);
+  });
+
+  it('leaves lines that pass different rows where they are', () => {
+    const a = linkRoute(100, 10, 1, 300, 50, 1, 40, 20);
+    const b = linkRoute(100, 90, 1, 300, 130, 1, 40, 20);
+    expect(separateLanes([a, b], 6)).toEqual([a, b]);
+  });
+
+  it('never moves a vertical past the corners on either side', () => {
+    // Bars 8 px apart: the only lane between them is the one it has.
+    const a = linkRoute(100, 10, 1, 108, 90, 1, 40, 20);
+    const b = linkRoute(100, 50, 1, 108, 130, 1, 40, 20);
+    const [, lb] = separateLanes([a, b], 6);
+    expect(lb.points[1][0]).toBeGreaterThan(100);
+    expect(lb.points[1][0]).toBeLessThan(108);
   });
 });

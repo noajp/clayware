@@ -3,9 +3,13 @@
 import { Button } from '@/ui/button';
 import { useI18n } from '@/Function/i18n/I18nProvider';
 
-// A page's views as a quiet strip of tabs under its header — the same strip
+// A page's views as a strip of pill tabs under its header — the same strip
 // as an Object's (TabBar), for pages whose tabs are fixed: no
 // reordering, adding or closing.
+
+/** A view that is not the open one: a pill drawn by a fine ring in the
+ *  border colour. The open one is the filled `secondary` pill. */
+export const VIEW_TAB_REST = 'ring-1 ring-inset ring-[var(--border-default)]';
 
 export function ViewTabs<T extends string>({ tabs, active, onSelect, label, actions }: {
   tabs: readonly { id: T; label: string; icon?: React.ComponentType<{ size?: number }> }[];
@@ -24,7 +28,7 @@ export function ViewTabs<T extends string>({ tabs, active, onSelect, label, acti
         const isActive = active === v.id;
         return (
           <Button key={v.id} type="button" shape="tab" role="tab" aria-selected={isActive}
-            variant={isActive ? 'secondary' : 'ghost'} onClick={() => onSelect(v.id)}>
+            variant={isActive ? 'secondary' : 'ghost'} className={isActive ? undefined : VIEW_TAB_REST} onClick={() => onSelect(v.id)}>
             {Icon && <span className={isActive ? 'text-foreground' : 'text-muted-foreground'}><Icon size={14} /></span>}
             {t(v.label)}
           </Button>

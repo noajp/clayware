@@ -186,7 +186,6 @@
      themes on purpose: these sit on top of a bar's own status/accent color,
      which already carries the theme. */
   --gantt-resize-handle-tint: rgba(0, 0, 0, 0.25);
-  --gantt-bar-shadow: rgba(0, 0, 0, 0.08);
   --gantt-today-line: rgba(239, 68, 68, 0.7);
   --timeline-bar-border: rgba(255, 255, 255, 0.08);
   --timeline-bar-fill-bg: rgba(255, 255, 255, 0.06);

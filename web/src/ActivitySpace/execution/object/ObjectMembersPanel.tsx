@@ -1,5 +1,6 @@
 'use client';
 
+import { Dialog, DialogContent, DialogTitle } from '@/ui/dialog';
 import { useState } from 'react';
 import { UserMinus, UserPlus } from '@/ui/icons';
 import { appDialog } from '@/Function/shared/appDialogStore';
@@ -16,9 +17,8 @@ import type { ManagedObject } from '@/Function/shared/objectArchive';
 import { Button } from '@/ui/button';
 import { useManagesObject } from './ArchivedObjects';
 
-// "Who has access to this Object" panel — backs the Object-detail Members
-// tab (rendered when tab_type === 'workers' so we don't need a schema/enum
-// migration to introduce the tab type). Lists who is on it. The people who
+// "Who has access to this Object" — opened from the Object's ⋯ menu
+// (ObjectMembersDialog). Lists who is on it. The people who
 // manage it invite (a member of the Space or anyone else; they join when they
 // accept, ADR 0029), say whether a guest works in it or only looks on, and
 // take people off. Anyone takes themselves off.
@@ -27,7 +27,7 @@ const ROLE_LABEL: Record<string, string> = { owner: 'Owner', admin: 'Admin', mem
 const GUEST_ROLES = { 'Can edit': 'member', 'View only': 'viewer' } as const;
 const guestRole = (role: string): keyof typeof GUEST_ROLES => (role === 'viewer' ? 'View only' : 'Can edit');
 
-export function ObjectMembersPanel({ object }: { object: ManagedObject }) {
+function ObjectMembersPanel({ object }: { object: ManagedObject }) {
   const userId = useCurrentUserId();
   const { t } = useI18n();
   const query = useObjectPeople(object);
@@ -56,13 +56,13 @@ export function ObjectMembersPanel({ object }: { object: ManagedObject }) {
   };
 
   return (
-    <div className="flex-1 overflow-auto bg-card p-6">
-      <div className="max-w-2xl mx-auto">
-        <div className="mb-4 flex items-end justify-between">
+    <div>
+      <div>
+        <div className="mb-4 flex items-end justify-between gap-3 pr-7">
           <div>
-            <h2 className={`${FONT.lg} text-foreground`}>
+            <DialogTitle className={`${FONT.lg} text-foreground`}>
               {t('Members ({n})', { n: people.length })}
-            </h2>
+            </DialogTitle>
             <p className="text-[12px] text-muted-foreground">
               {t('People with access to this Object.')}
             </p>
@@ -143,5 +143,16 @@ export function ObjectMembersPanel({ object }: { object: ManagedObject }) {
         )}
       </div>
     </div>
+  );
+}
+
+/** The Object's people in a dialog, opened from its ⋯ menu. */
+export function ObjectMembersDialog({ object, onClose }: { object: ManagedObject; onClose: () => void }) {
+  return (
+    <Dialog open onOpenChange={(open) => { if (!open) onClose(); }}>
+      <DialogContent aria-describedby={undefined}>
+        <ObjectMembersPanel object={object} />
+      </DialogContent>
+    </Dialog>
   );
 }
