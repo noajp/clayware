@@ -11,6 +11,7 @@ import { MEMORY_TOOLS, runMemoryTool } from "./memoryTools.ts";
 import { CONTEXT_TOOLS, CONTEXT_TOOL_NAMES, runContextTool } from "./contextTools.ts";
 import { SUSTAINMENT_READ_TOOLS, SUSTAINMENT_TOOLS, runSustainmentTool } from "./sustainment/sustainmentTools.ts";
 import { CONNECTION_TOOLS, runConnectionTool } from "./connectionTools.ts";
+import { RUNNER_TOOL_NAMES, RUNNER_TOOLS, runRunnerTool } from "./runnerTools.ts";
 import { NOTE_WRITE_TOOLS, NOTE_WRITE_TOOL_NAMES, runNoteTool } from "./noteTools.ts";
 import { ORG_TOOL_NAMES, VISION_TOOLS, runOrgTool } from "./orgTools.ts";
 import { AUTOMATION_READ_TOOLS, AUTOMATION_TOOL_NAMES, AUTOMATION_WRITE_TOOLS, runAutomationTool } from "./automationTools.ts";
@@ -50,7 +51,8 @@ const READS = new Set([
   ...SUSTAINMENT_READ_TOOLS.map((t) => t.name),
   ...RUN_EVIDENCE_TOOLS.map((t) => t.name),
   ...WAITING_WORK_TOOLS.map((t) => t.name),
-  "listConnections", "listConnectionDrafts",
+  "listConnections", "listConnectionDrafts", "searchConnectorDirectory",
+  "listDelegatedElements",
   "listAutomations",
 ]);
 
@@ -68,6 +70,7 @@ export const CATALOG: CatalogTool[] = [
   ...entries(CONTEXT_TOOLS, "execution"),
   ...entries(BATCH_TOOLS, "execution"),
   ...entries(DEPENDENCY_TOOLS, "execution"),
+  ...entries(RUNNER_TOOLS, "execution"),
   ...entries(FILE_TOOLS, "files"),
   // Writing Notes (noteTools.ts); reading them is a context tool.
   ...entries(NOTE_WRITE_TOOLS, "files"),
@@ -345,6 +348,7 @@ export async function runCatalogTool(
     if (WAITING_WORK_TOOL_NAMES.has(name)) return await runWaitingWorkTool(db, name, input);
     if (name === "createElements") return await runBatchTool(db, input, actor);
     if (DEPENDENCY_TOOL_NAMES.has(name)) return await runDependencyTool(db, name, input);
+    if (RUNNER_TOOL_NAMES.has(name)) return await runRunnerTool(db, name, input, actor, spaceId);
     if (CONTEXT_TOOL_NAMES.has(name)) return await runContextTool(db, name, input, actor, spaceId, readCharsFor(under.entry));
     if (NOTE_WRITE_TOOL_NAMES.has(name)) return await runNoteTool(db, name, input, actor.userId);
     if (ORG_TOOL_NAMES.has(name)) return await runOrgTool(db, name, input, actor.userId);

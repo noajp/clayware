@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { recordConnectionAsk } from "./connectionAsks.ts";
 
 // P-05 / F6 (ATHP-006): the scheduled connection retest. Secret-based
 // mcp/http connections silently rot (tokens revoked, endpoints moved);
@@ -15,10 +16,12 @@ import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
 export interface RetestIntegrationRow {
   id: string;
   activity_space_id: string;
+  name?: string;
   kind: string | null;
   auth_type: string | null;
+  secret_id?: string | null;
   enabled: boolean;
-  last_test: { at?: string; retest_claimed_at?: string } | null;
+  last_test: { at?: string; retest_claimed_at?: string; code?: string; ok?: boolean } | null;
 }
 
 export interface RetestSpaceSetting {
@@ -28,6 +31,9 @@ export interface RetestSpaceSetting {
 }
 
 const CLAIM_STALE_MS = 15 * 60_000;
+/** CM-06: OAuth connections carrying a stored token are re-tested daily so
+ *  expired/revoked grants surface before a job depends on them. */
+export const OAUTH_RETEST_INTERVAL_DAYS = 1;
 
 /** Pure. Which connections are due a retest, oldest test first. */
 export function dueRetests(
@@ -40,13 +46,17 @@ export function dueRetests(
   for (const row of rows) {
     if (!row.enabled) continue;
     if (row.kind !== "mcp" && row.kind !== "http") continue;
-    if (!row.auth_type || row.auth_type === "none" || row.auth_type === "oauth") continue;
+    if (!row.auth_type || row.auth_type === "none") continue;
+    const isOauth = row.auth_type === "oauth";
+    // CM-06: OAuth rows are included ONLY when a secret/token has actually been stored.
+    if (isOauth && !row.secret_id) continue;
     const setting = settings.get(row.activity_space_id);
     if (!setting || !setting.enabled) continue;
     const claimedAt = row.last_test?.retest_claimed_at ? Date.parse(row.last_test.retest_claimed_at) : NaN;
     if (Number.isFinite(claimedAt) && now.getTime() - claimedAt < CLAIM_STALE_MS) continue;
     const at = row.last_test?.at ? Date.parse(row.last_test.at) : NaN;
-    const dueAt = Number.isFinite(at) ? at + setting.intervalDays * 86_400_000 : 0;
+    const intervalDays = isOauth ? Math.min(setting.intervalDays, OAUTH_RETEST_INTERVAL_DAYS) : setting.intervalDays;
+    const dueAt = Number.isFinite(at) ? at + intervalDays * 86_400_000 : 0;
     if (now.getTime() >= dueAt) due.push({ row, at: Number.isFinite(at) ? at : 0 });
   }
   due.sort((a, b) => a.at - b.at);
@@ -94,7 +104,7 @@ export async function runConnectionRetests(
   }
 
   const { data: rows } = await admin.from("integrations")
-    .select("id, activity_space_id, kind, auth_type, enabled, last_test")
+    .select("id, activity_space_id, name, kind, auth_type, secret_id, enabled, last_test")
     .eq("enabled", true).in("kind", ["mcp", "http"]).limit(200);
   const due = dueRetests((rows ?? []) as RetestIntegrationRow[], settings, now, MAX_RETESTS_PER_TICK);
 
@@ -113,6 +123,24 @@ export async function runConnectionRetests(
       const session = await deps.sessionFor(ownerId);
       await deps.callTest(session.jwt, row.id);
       result.started += 1;
+      // CM-06: if the retest just surfaced an expired/refused credential, raise
+      // a Space-level system reauth ask so Settings › Connectors surfaces it early.
+      const { data: after } = await admin.from("integrations")
+        .select("name, preset, last_test").eq("id", row.id).maybeSingle();
+      const afterTest = (after as { last_test?: { ok?: boolean; code?: string } } | null)?.last_test;
+      if (afterTest && afterTest.ok === false && (afterTest.code === "auth_failed" || afterTest.code === "oauth_expired")) {
+        const label = (after as { name?: string } | null)?.name ?? row.name ?? "接続";
+        await recordConnectionAsk(admin, {
+          spaceId: row.activity_space_id,
+          name: label,
+          presetKey: (after as { preset?: string | null } | null)?.preset ?? null,
+          integrationId: row.id,
+          needKind: "reauth",
+          waitingFor: "定期の接続チェックで再認証が必要になりました",
+          entry: "system",
+          requestedBy: null,
+        }).catch(() => {});
+      }
     } catch (e) {
       result.failed += 1;
       console.error("connection retest failed", row.id, e instanceof Error ? e.message : e);

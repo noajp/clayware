@@ -33,6 +33,8 @@ import {
 import { CONNECTION_PROPOSED_REPLY, PROPOSE_CONNECTION_TOOL, resolveConnectionProposal } from "./connectProposal.ts";
 import { failedTestPatch } from "./connectorNeeds.ts";
 import { createdOf, deletedOf, type CreatedEntity, type DeletedBatch } from "./createdEntities.ts";
+import { recordIntegrationCall, targetKeyOf } from "./breakers.ts";
+import { classifyCallFailure } from "./failurePolicy.ts";
 import { createCredentialRequestsForNames, notifyCredentialRequestOwners } from "./credentialRequests.ts";
 import { CHAT_RECORD_PLAN_TOOL, normalizePlanSteps, type PlanStep } from "./planSteps.ts";
 import { CHAT_ASK_QUESTION_TOOL, ensureQuestionTicket, validateChatTicket } from "./questionTickets.ts";
@@ -589,6 +591,27 @@ export async function buildCopilotTurn(args: {
         try {
           const r = await executeIntegrationTool(it, call);
           if (r.isError && !r.replayed) r.text = await signInRefused(r.text);
+          // CM-05: record every chat integration call into integration_call_log
+          // with the same failure classification and targetKey as Element runs.
+          if (admin && ctx.spaceId && args.runId && !r.replayed) {
+            const isWrite = !integrationCallIsRead(it, call);
+            const failureClass = classifyCallFailure({
+              isError: r.isError,
+              effect: isWrite ? "write" : "read",
+              text: r.text,
+              verify: r.verify,
+            });
+            await recordIntegrationCall(admin, {
+              runId: args.runId,
+              spaceId: ctx.spaceId,
+              integrationId: it.integration.id,
+              commandName: it.command?.name ?? it.remote?.name ?? call.name,
+              isWrite,
+              ok: !r.isError,
+              targetKey: it.command ? targetKeyOf(it.command, call.input) : null,
+              failureClass,
+            });
+          }
           // The compensation record (B9): a landed write whose command
           // declares an undo leaves its payload here, at the same seam
           // a work run's executor records — the record attaches to the
@@ -622,7 +645,21 @@ export async function buildCopilotTurn(args: {
             ? { content: fitToolResult({ error: r.text }, panelCap), is_error: true, ...(r.verify ? { verify: r.verify } : {}) }
             : { content: fitToolResultJson(r.text, panelCap), ...(r.verify ? { verify: r.verify } : {}) };
         } catch (e) {
-          const msg = await signInRefused(e instanceof Error ? e.message : String(e));
+          const rawMsg = e instanceof Error ? e.message : String(e);
+          if (admin && ctx.spaceId && args.runId) {
+            const isWrite = !integrationCallIsRead(it, call);
+            await recordIntegrationCall(admin, {
+              runId: args.runId,
+              spaceId: ctx.spaceId,
+              integrationId: it.integration.id,
+              commandName: it.command?.name ?? it.remote?.name ?? call.name,
+              isWrite,
+              ok: false,
+              targetKey: it.command ? targetKeyOf(it.command, call.input) : null,
+              failureClass: classifyCallFailure({ isError: true, effect: isWrite ? "write" : "read", text: rawMsg, thrown: true }),
+            });
+          }
+          const msg = await signInRefused(rawMsg);
           events?.onToolResult?.({ name: call.name, ok: false, error: msg.slice(0, 300) });
           return { content: JSON.stringify({ error: msg }), is_error: true };
         }

@@ -170,16 +170,16 @@ Claude（Messages API・Managed Agents・Claude Code・Agent SDK）の Agentic �
 | 47 | [`harness-slash-invocation`](2026-12-clay-agentic-port/memory-skills.md#harness-slash-invocation) | memory-skills | P1 | M | needs_change | Claude Code の /skill-name(人が名前で呼ぶ)。PRODUCT.md §6.2 の 3。 | 完了 |
 | 48 | [`harness-evals-reachable`](2026-12-clay-agentic-port/memory-skills.md#harness-evals-reachable) | memory-skills | P1 | M | needs_change | skill-creator の evals(Skill を試験例で確かめて直す)。 | 完了 |
 | 49 | [`anthropic-prebuilt-skills-in-chat`](2026-12-clay-agentic-port/memory-skills.md#anthropic-prebuilt-skills-in-chat) | memory-skills | P2 | M | needs_change | Agent Skills(Anthropic 製の pptx / xlsx / docx / pdf)を Messages API の co… | 完了 |
-| 50 | [`CM-05`](2026-12-clay-agentic-port/connectors-mcp.md#cm-05) | connectors-mcp | P1 | S | needs_change | 道具の実行をどの入口でも同じ記録に残す（Claude の hooks / 監査ログ相当。権限と実績が入口で変わらない） | 未着手 |
-| 51 | [`CM-06`](2026-12-clay-agentic-port/connectors-mcp.md#cm-06) | connectors-mcp | P1 | M | needs_change | コネクタの健全性を先に知らせる（Claude の『Reconnect』表示。仕事が失敗する前に切れを知る） | 未着手 |
-| 52 | [`CM-07`](2026-12-clay-agentic-port/connectors-mcp.md#cm-07) | connectors-mcp | P1 | S | needs_change | MCP の道具結果をそのまま受け取る（画像、structuredContent、埋め込みリソース、リソースへのリンク） | 未着手 |
-| 53 | [`CM-08`](2026-12-clay-agentic-port/connectors-mcp.md#cm-08) | connectors-mcp | P1 | S | needs_change | MCP の tool annotations を権限の判断に使う（readOnlyHint / destructiveHint / idem… | 未着手 |
-| 54 | [`CM-09`](2026-12-clay-agentic-port/connectors-mcp.md#cm-09) | connectors-mcp | P1 | M | needs_change | コネクタの提案（Claude の suggest connectors / レジストリ検索） | 未着手 |
-| 55 | [`CM-10`](2026-12-clay-agentic-port/connectors-mcp.md#cm-10) | connectors-mcp | P1 | L | needs_change | MCP サーバの OAuth（Claude のコネクタは URL を入れるだけでサインインに進む） | 未着手 |
-| 56 | [`CM-11`](2026-12-clay-agentic-port/connectors-mcp.md#cm-11) | connectors-mcp | P2 | M | needs_change | MCP の resources（list / read）を読める文脈にする（Claude Code の @ でリソースを指す機能） | 未着手 |
-| 57 | [`CM-12`](2026-12-clay-agentic-port/connectors-mcp.md#cm-12) | connectors-mcp | P2 | M | sound | MCP の prompts（サーバが配る手順）をハーネスの入口にする（Claude Code のスラッシュコマンド相当） | 未着手 |
-| 58 | [`CM-14`](2026-12-clay-agentic-port/connectors-mcp.md#cm-14) | connectors-mcp | P2 | S | needs_change | MCP クライアントの堅さと、道具一覧の変化の検知（listChanged をポーリングで代替） | 未着手 |
-| 59 | [`CM-15`](2026-12-clay-agentic-port/connectors-mcp.md#cm-15) | connectors-mcp | P2 | M | needs_change | 重い作業を外のエージェントに渡す（サブエージェント / サンドボックス相当を、Clayware が何もホストせずに得る） | 未着手 |
+| 50 | [`CM-05`](2026-12-clay-agentic-port/connectors-mcp.md#cm-05) | connectors-mcp | P1 | S | needs_change | 道具の実行をどの入口でも同じ記録に残す（Claude の hooks / 監査ログ相当。権限と実績が入口で変わらない） | 完了 |
+| 51 | [`CM-06`](2026-12-clay-agentic-port/connectors-mcp.md#cm-06) | connectors-mcp | P1 | M | needs_change | コネクタの健全性を先に知らせる（Claude の『Reconnect』表示。仕事が失敗する前に切れを知る） | 完了 |
+| 52 | [`CM-07`](2026-12-clay-agentic-port/connectors-mcp.md#cm-07) | connectors-mcp | P1 | S | needs_change | MCP の道具結果をそのまま受け取る（画像、structuredContent、埋め込みリソース、リソースへのリンク） | 完了 |
+| 53 | [`CM-08`](2026-12-clay-agentic-port/connectors-mcp.md#cm-08) | connectors-mcp | P1 | S | needs_change | MCP の tool annotations を権限の判断に使う（readOnlyHint / destructiveHint / idem… | 完了 |
+| 54 | [`CM-09`](2026-12-clay-agentic-port/connectors-mcp.md#cm-09) | connectors-mcp | P1 | M | needs_change | コネクタの提案（Claude の suggest connectors / レジストリ検索） | 完了 |
+| 55 | [`CM-10`](2026-12-clay-agentic-port/connectors-mcp.md#cm-10) | connectors-mcp | P1 | L | needs_change | MCP サーバの OAuth（Claude のコネクタは URL を入れるだけでサインインに進む） | 完了 |
+| 56 | [`CM-11`](2026-12-clay-agentic-port/connectors-mcp.md#cm-11) | connectors-mcp | P2 | M | needs_change | MCP の resources（list / read）を読める文脈にする（Claude Code の @ でリソースを指す機能） | 完了 |
+| 57 | [`CM-12`](2026-12-clay-agentic-port/connectors-mcp.md#cm-12) | connectors-mcp | P2 | M | sound | MCP の prompts（サーバが配る手順）をハーネスの入口にする（Claude Code のスラッシュコマンド相当） | 完了 |
+| 58 | [`CM-14`](2026-12-clay-agentic-port/connectors-mcp.md#cm-14) | connectors-mcp | P2 | S | needs_change | MCP クライアントの堅さと、道具一覧の変化の検知（listChanged をポーリングで代替） | 完了 |
+| 59 | [`CM-15`](2026-12-clay-agentic-port/connectors-mcp.md#cm-15) | connectors-mcp | P2 | M | needs_change | 重い作業を外のエージェントに渡す（サブエージェント / サンドボックス相当を、Clayware が何もホストせずに得る） | 完了 |
 | 60 | [`EVO-12`](2026-12-clay-agentic-port/evals-observability.md#evo-12) | evals-observability | P2 | M | needs_change | 使用量と記録の設定を人が見て変えられる（Console の使用量・上限に当たるもの） | 未着手 |
 | 61 | [`UND-11`](2026-12-clay-agentic-port/underused.md#und-11) | underused | P2 | M | needs_change | チェックポイント / 巻き戻し（書き込みの取り消し） | 未着手 |
 

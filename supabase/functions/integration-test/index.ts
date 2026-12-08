@@ -39,9 +39,10 @@
 
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { McpSession, callHttp, isSafeEndpoint, readCapped, resolveCredential, type IntegrationRow, type RemoteTool } from "../_shared/integrationClient.ts";
+import { McpAuthError, McpSession, callHttp, isSafeEndpoint, readCapped, resolveCredential, type IntegrationRow, type RemoteTool } from "../_shared/integrationClient.ts";
 import { signInOf } from "../_shared/oauthProviders.ts";
-import { manifestFromTools, parseManifest } from "../_shared/connectorManifest.ts";
+import { diffManifestTools, manifestFromTools, parseManifest } from "../_shared/connectorManifest.ts";
+import { discoverMcpOAuth, type DiscoveredMcpOAuth } from "../_shared/mcpAuthDiscovery.ts";
 import { matchPendingCapabilities } from "../_shared/pendingCapability.ts";
 import { recordIntegrationAuthFailure } from "../_shared/credentialUseAudit.ts";
 import { planManifestTools } from "../_shared/integrationTools.ts";
@@ -68,8 +69,12 @@ interface LastTest {
   detail: string;
   tools?: { name: string; readOnly: boolean }[];
   /** Every tool the server listed, for the manifest and the plan; never saved in last_test. */
-  all?: { name: string; description: string; readOnly: boolean; inputSchema: Record<string, unknown> }[];
+  all?: { name: string; description: string; readOnly: boolean; destructive?: boolean; title?: string; inputSchema: Record<string, unknown> }[];
   tool_count?: number;
+  /** CM-14: added/removed MCP tool names since the prior manifest (up to 20 each). */
+  tool_diff?: { added: string[]; removed: string[] };
+  /** CM-10: OAuth 2.1 metadata discovered on 401 when oauth_config and secret are both absent. */
+  oauth_discovery?: DiscoveredMcpOAuth;
   status?: number;
 }
 
@@ -128,7 +133,12 @@ async function runTest(row: IntegrationRow & { preset: string | null }, secret: 
         ok: true, at, code: row.preset ? "connected" : "reachable", detail: "",
         tool_count: tools.length,
         tools: tools.slice(0, MAX_LISTED_TOOLS).map((t) => ({ name: t.name, readOnly: t.readOnly })),
-        all: tools.map((t) => ({ name: t.name, description: t.description, readOnly: t.readOnly, inputSchema: t.inputSchema })),
+        all: tools.map((t) => ({
+          name: t.name, description: t.description, readOnly: t.readOnly,
+          ...(t.destructive ? { destructive: true } : {}),
+          ...(t.title ? { title: t.title } : {}),
+          inputSchema: t.inputSchema,
+        })),
       };
     }
     const verify = row.preset ? VERIFY[row.preset] : undefined;
@@ -146,7 +156,19 @@ async function runTest(row: IntegrationRow & { preset: string | null }, secret: 
   } catch (e) {
     const timeout = e instanceof Error && e.name === "AbortError";
     const message = e instanceof Error ? e.message : String(e);
-    if (/認証に失敗/.test(message)) return { ok: false, at, code: "auth_failed", detail: "" };
+    if (e instanceof McpAuthError || /認証に失敗/.test(message)) {
+      // CM-10: on MCP 401 when neither oauth_config nor secret is configured yet,
+      // attempt RFC 9728 / RFC 8414 OAuth discovery to guide one-click setup.
+      let discovery: DiscoveredMcpOAuth | null = null;
+      if (row.kind === "mcp" && !row.oauth_config && !secret) {
+        const www = e instanceof McpAuthError ? e.wwwAuthenticate : null;
+        discovery = await discoverMcpOAuth(row.endpoint, www).catch(() => null);
+      }
+      return {
+        ok: false, at, code: discovery ? "oauth_required" : "auth_failed", detail: "",
+        ...(discovery ? { oauth_discovery: discovery } : {}),
+      };
+    }
     return { ok: false, at, code: timeout ? "unreachable" : "error", detail: timeout ? "" : scrub(message, secret) };
   }
 }
@@ -276,6 +298,12 @@ Deno.serve(async (req: Request) => {
   const patch: Record<string, unknown> = { last_test: lastTest };
   if (all && lastTest.ok && row.kind === "mcp") {
     const { data: cur } = await admin.from("integrations").select("manifest").eq("id", integrationId).maybeSingle();
+    const prevManifest = parseManifest(cur?.manifest ?? null).manifest;
+    const prevTools = prevManifest.commands.map((c) => c.mcp).filter((m): m is string => typeof m === "string" && !m.startsWith("@"));
+    const diff = diffManifestTools(prevTools, all.map((t) => t.name));
+    if (prevTools.length > 0 && (diff.added.length > 0 || diff.removed.length > 0)) {
+      lastTest.tool_diff = diff;
+    }
     patch.manifest = manifestFromTools(all, cur?.manifest ?? null);
   }
   const { error: writeErr } = await admin.from("integrations").update(patch).eq("id", integrationId);

@@ -754,25 +754,61 @@ const BUILTIN_VERIFY: Record<string, { verifyTool: string; expect: Record<string
  * API command stays. Written by integration-test after each connection test,
  * so what a person sees in the dialog is what the engine enforces.
  */
-export function manifestFromTools(tools: { name: string; description?: string; readOnly: boolean }[], existing: unknown): Record<string, unknown> {
+/** Reserved read-only MCP protocol commands preserved across manifest rebuilds (CM-11 / CM-12). */
+export const MCP_RESERVED_COMMANDS = new Set([
+  "@resources/list",
+  "@resources/read",
+  "@prompts/list",
+  "@prompts/get",
+]);
+
+/** Pure (CM-14). Computes added/removed MCP tool names between two manifest snapshots,
+ *  each capped at 20 names so `last_test` stays compact. */
+export function diffManifestTools(
+  prevToolNames: readonly string[],
+  nextToolNames: readonly string[],
+): { added: string[]; removed: string[] } {
+  const prev = new Set(prevToolNames);
+  const next = new Set(nextToolNames);
+  const added = [...next].filter((n) => !prev.has(n)).sort().slice(0, 20);
+  const removed = [...prev].filter((n) => !next.has(n)).sort().slice(0, 20);
+  return { added, removed };
+}
+
+export function manifestFromTools(
+  tools: { name: string; description?: string; readOnly: boolean; destructive?: boolean; title?: string }[],
+  existing: unknown,
+): Record<string, unknown> {
   const prior = obj(existing);
   const priorCommands = (Array.isArray(prior?.commands) ? prior!.commands : []).map(obj).filter((c): c is Record<string, unknown> => !!c);
   const byTool = new Map(priorCommands.filter((c) => typeof c.mcp === "string").map((c) => [c.mcp as string, c]));
-  const used = new Set<string>(priorCommands.filter((c) => !c.mcp && typeof c.name === "string").map((c) => c.name as string));
-  const commands: Record<string, unknown>[] = priorCommands.filter((c) => !c.mcp);
+  const preservedNonTool = priorCommands.filter(
+    (c) => !c.mcp || (typeof c.mcp === "string" && MCP_RESERVED_COMMANDS.has(c.mcp)),
+  );
+  const used = new Set<string>(preservedNonTool.filter((c) => typeof c.name === "string").map((c) => c.name as string));
+  const commands: Record<string, unknown>[] = [...preservedNonTool];
   for (const t of tools) {
+    if (MCP_RESERVED_COMMANDS.has(t.name)) continue;
     const before = byTool.get(t.name);
     let name = typeof before?.name === "string" && NAME.test(before.name) ? before.name : commandNameOf(t.name);
     for (let i = 2; used.has(name); i++) name = `${commandNameOf(t.name).slice(0, 44)}_${i}`;
     used.add(name);
     const effect: Effect = t.readOnly ? "read" : "write";
+    // CM-08: strict destructiveHint -> reversibility:'none' (never overwrites user declaration);
+    // tool title -> fallback present.title (never overwrites user present).
+    const reversibility = parseReversibility(before?.reversibility)
+      ? before!.reversibility
+      : (t.destructive === true ? "none" : undefined);
+    const present = obj(before?.present)
+      ? before!.present
+      : (t.title ? { title: t.title.slice(0, 120) } : undefined);
     commands.push({
       name, action: typeof before?.action === "string" ? before.action : name, effect,
       ...(typeof before?.permission === "string" && PERMISSIONS.has(before.permission) ? { permission: before.permission } : {}),
       ...(Array.isArray(before?.rules) && before!.rules.length ? { rules: before!.rules } : {}),
-      ...(obj(before?.present) ? { present: before!.present } : {}),
+      ...(present ? { present } : {}),
       ...(obj(before?.verify) ? { verify: before!.verify } : {}),
-      ...(parseReversibility(before?.reversibility) ? { reversibility: before!.reversibility } : {}),
+      ...(reversibility ? { reversibility } : {}),
       ...(obj(before?.quota) ? { quota: before!.quota } : {}),
       ...(obj(before?.undo) ? { undo: before!.undo } : {}),
       ...(typeof before?.transform === "string" && before.transform ? { transform: before.transform } : {}),
