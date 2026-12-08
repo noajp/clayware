@@ -13,7 +13,8 @@ import { updateObject, type ClaywareObjectWithChildren, type ElementWithDetails 
 import type { EmbedHost } from '@/Function/notebook/editor/embedBlocks';
 import { objectToGanttBar } from '@/ActivitySpace/execution/object/objectGanttBar';
 import { addObjectDependency, removeObjectDependency, setObjectDependencyKind, useObjectDependencies } from '@/hooks/objectDependencyData';
-import { useObjectMilestones } from '@/hooks/milestoneData';
+import { createObjectMilestone, useObjectMilestones } from '@/hooks/milestoneData';
+import { appDialog } from '@/Function/shared/appDialogStore';
 import { asDependencyKind, dependencyConflicts, linkWouldLoop } from '@/Function/shared/objectDependencyModel';
 import { noticeElementSaveFailed } from '@/hooks/useSupabase';
 import { FrameLine } from './StrategyFrameLine';
@@ -75,6 +76,7 @@ export function ObjectsGantt({ objects, onChanged, zoom, onOpenObject, fill = fa
   const ids = useMemo(() => objects.map((o) => o.id), [objects]);
   const { data: dependencies } = useObjectDependencies(ids);
   const { data: milestones } = useObjectMilestones(ids);
+  const milestoneTargets = useMemo(() => objects.map((o) => ({ id: o.id, name: o.name })), [objects]);
   const links = useMemo(() => {
     const byId = new Map(objects.map((o) => [o.id, o]));
     return dependencies.filter((l) => byId.has(l.blocker_object_id) && byId.has(l.blocked_object_id)).map((l) => {
@@ -95,6 +97,17 @@ export function ObjectsGantt({ objects, onChanged, zoom, onOpenObject, fill = fa
         onItemUpdate={(id, u) => updateObject(id, { start_date: u.start_date, due_date: u.due_date })}
         links={links}
         milestones={milestones}
+        // A milestone is an Object's: the form asks which of the Portfolio's.
+        milestoneTargets={milestoneTargets}
+        onAddMilestone={async ({ label, date, objectId }) => {
+          if (!objectId) return;
+          try {
+            await createObjectMilestone({ object_id: objectId, label, date });
+          } catch (e) {
+            void appDialog.alert(e instanceof Error ? e.message : t('The change could not be saved. Try again.'));
+            throw e;
+          }
+        }}
         // Dragged from one bar's end onto another: the second waits for the
         // first — unless that would close a loop.
         onLinkCreate={(from, to, kind) => {

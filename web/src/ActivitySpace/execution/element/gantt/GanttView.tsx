@@ -10,6 +10,7 @@ import { updateElement } from '@/hooks/useSupabase';
 import { CalendarDays, ChevronDown, Plus, ZoomIn, ZoomOut } from '@/ui/icons';
 import { Button } from '@/ui/button';
 import { Input } from '@/ui/input';
+import { Select } from '@/ui/select';
 import { Popover, PopoverContent, PopoverTrigger } from '@/ui/popover';
 import { DateField } from '@/Function/shared/date/DateControl';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger, MenuCheck } from '@/ui/dropdown-menu';
@@ -80,7 +81,10 @@ interface GanttViewProps {
   /** Present when the viewer may remove one, from the mark on its line. */
   onLinkRemove?: (link: GanttLink) => void;
   /** Present when the viewer may add a milestone directly from the timeline toolbar. */
-  onAddMilestone?: (input: { label: string; date: string }) => Promise<void> | void;
+  onAddMilestone?: (input: { label: string; date: string; objectId?: string }) => Promise<void> | void;
+  /** The Objects a new milestone may go to, when the timeline shows more than
+   *  one's work: the form then asks which (`objectId`), the first by default. */
+  milestoneTargets?: readonly { id: string; name: string }[];
 }
 
 export interface GanttLink {
@@ -266,6 +270,7 @@ export function GanttView({
   onLinkRemove: onLinkRemoveProp,
   onLinkKindChange: onLinkKindChangeProp,
   onAddMilestone,
+  milestoneTargets,
 }: GanttViewProps) {
   const ROW_H = ROW_SCALE[rowScale].row;
   const BAR_H = ROW_SCALE[rowScale].bar;
@@ -357,6 +362,7 @@ export function GanttView({
   const [milestoneOpen, setMilestoneOpen] = useState(false);
   const [milestoneLabel, setMilestoneLabel] = useState('');
   const [milestoneDate, setMilestoneDate] = useState<string>(() => fmtDateOnly(new Date()));
+  const [milestoneTarget, setMilestoneTarget] = useState('');
   const [savingMilestone, setSavingMilestone] = useState(false);
   const [collapsedSections, setCollapsedSections] = useState<Set<string>>(new Set());
   const [selectedElement, setSelectedElement] = useState<string | null>(null);
@@ -718,6 +724,7 @@ export function GanttView({
             if (open) {
               setMilestoneLabel('');
               setMilestoneDate(fmtDateOnly(new Date()));
+              setMilestoneTarget((cur) => (milestoneTargets?.some((o) => o.id === cur) ? cur : milestoneTargets?.[0]?.id ?? ''));
             }
           }}>
             <PopoverTrigger asChild>
@@ -732,17 +739,25 @@ export function GanttView({
                 onSubmit={async (e) => {
                   e.preventDefault();
                   const trimmed = milestoneLabel.trim();
-                  if (!trimmed || !milestoneDate || savingMilestone) return;
+                  if (!trimmed || !milestoneDate || savingMilestone || (milestoneTargets && !milestoneTarget)) return;
                   setSavingMilestone(true);
                   try {
-                    await onAddMilestone({ label: trimmed, date: milestoneDate });
+                    await onAddMilestone({ label: trimmed, date: milestoneDate, ...(milestoneTargets ? { objectId: milestoneTarget } : {}) });
                     setMilestoneOpen(false);
+                  } catch (error) {
+                    // Not saved: the form stays open with what was typed.
+                    console.error('Milestone was not added:', error);
                   } finally {
                     setSavingMilestone(false);
                   }
                 }}
               >
                 <div className="text-[12px] font-medium text-foreground">{t('New milestone')}</div>
+                {milestoneTargets && (
+                  <Select value={milestoneTarget} onChange={(e) => setMilestoneTarget(e.target.value)} aria-label={t('Object')} className="w-full">
+                    {milestoneTargets.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
+                  </Select>
+                )}
                 <Input
                   value={milestoneLabel}
                   onChange={(e) => setMilestoneLabel(e.target.value)}
@@ -763,7 +778,7 @@ export function GanttView({
                   <Button type="button" variant="ghost" size="xs" onClick={() => setMilestoneOpen(false)}>
                     {t('Cancel')}
                   </Button>
-                  <Button type="submit" variant="primary" size="xs" disabled={!milestoneLabel.trim() || !milestoneDate || savingMilestone}>
+                  <Button type="submit" variant="primary" size="xs" disabled={!milestoneLabel.trim() || !milestoneDate || savingMilestone || (!!milestoneTargets && !milestoneTarget)}>
                     <Plus size={12} />{t('Add')}
                   </Button>
                 </div>
