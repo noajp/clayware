@@ -9,7 +9,9 @@ import { AccountSettings } from './AccountSettings';
 import { CHART_PALETTES } from '@/Function/shared/chartPalette';
 import { TypeSettings } from './TypeSettings';
 import { StatusSettings } from './StatusSettings';
-import { getCachedChartPalette, setCachedChartPalette, usePreference } from './preferencesStore';
+import { getCachedChartPalette, getCachedMilestoneColor, setCachedChartPalette, setCachedMilestoneColor, usePreference } from './preferencesStore';
+import { MILESTONE_COLORS } from '@/Function/shared/milestoneColor';
+import { MilestoneMark } from '@/Function/shared/MilestoneDiamond';
 import { applyCustomTheme, readCustomTheme } from './customTheme';
 import { CustomThemeRows } from './CustomThemeRows';
 import { OPTIONS as THEME_OPTIONS, FONT_SIZES, FONT_SIZE_KEY, DEFAULT_FONT_KEY, applyFontSize } from './appearanceOptions';
@@ -175,6 +177,8 @@ function PreferencesPanel() {
   };
   const chartPalette = usePreference(getCachedChartPalette);
   const activeChartPalette = CHART_PALETTES.find((p) => p.key === chartPalette) ?? CHART_PALETTES[0];
+  const milestoneColorKey = usePreference(getCachedMilestoneColor);
+  const activeMilestoneColor = MILESTONE_COLORS.find((c) => c.key === milestoneColorKey) ?? MILESTONE_COLORS[0];
   const fontLabel = FONT_SIZES.find((f) => f.key === fontKey)?.label ?? 'Default';
   const setFontByLabel = (label: string) => {
     const f = FONT_SIZES.find((x) => x.label === label);
@@ -298,6 +302,27 @@ function PreferencesPanel() {
               options={CHART_PALETTES.map((p) => p.label)}
               onChange={(label) => { const p = CHART_PALETTES.find((x) => x.label === label); if (p) setCachedChartPalette(p.key); }}
             />
+          </div>
+        </SettingRow>
+        <SettingRow label={t('Milestone color')} desc={t('The color milestones draw in, on timelines and in the Milestones widget. One past its date stays red.')}>
+          {/* Each choice is the milestone itself, drawn as the timelines draw it. */}
+          <div role="radiogroup" aria-label={t('Milestone color')} className="flex flex-wrap items-center gap-1">
+            {MILESTONE_COLORS.map((c) => {
+              const selected = c.key === activeMilestoneColor.key;
+              return (
+                <button
+                  key={c.key}
+                  type="button"
+                  role="radio"
+                  aria-checked={selected}
+                  onClick={() => setCachedMilestoneColor(c.key)}
+                  className={`flex w-14 flex-col items-center gap-1 rounded-md border px-1 pb-1 pt-1.5 transition-colors ${selected ? 'border-[var(--accent-default)] bg-[var(--accent-subtle)]/50' : 'border-transparent hover:bg-[var(--surface-strong)]'}`}
+                >
+                  <MilestoneMark color={c.color} size={22} />
+                  <span className={`w-full truncate text-center text-[11px] ${selected ? 'font-medium text-foreground' : 'text-muted-foreground'}`}>{t(c.label)}</span>
+                </button>
+              );
+            })}
           </div>
         </SettingRow>
       </SettingsIsland>

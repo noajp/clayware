@@ -727,6 +727,9 @@ const APP_MESSAGES: Record<string, Row> = {
   // Chart cards in a Copilot answer: recoloring and download.
   'Download chart': ['グラフをダウンロード', '차트 다운로드', 'Télécharger le graphique', 'Descargar gráfico'],
   'Chart colors': ['グラフの色', '차트 색상', 'Couleurs du graphique', 'Colores del gráfico'],
+  'Milestone color': ['マイルストーンの色', '마일스톤 색상', 'Couleur des jalons', 'Color de los hitos'],
+  'The color milestones draw in, on timelines and in the Milestones widget. One past its date stays red.': ['タイムラインとマイルストーンのウィジェットで、マイルストーンを描く色。期日を過ぎたものは赤のまま。', '타임라인과 마일스톤 위젯에서 마일스톤을 그리는 색상. 기한이 지난 것은 빨간색으로 남습니다.', 'La couleur des jalons sur les chronologies et dans le widget Jalons. Un jalon dépassé reste rouge.', 'El color de los hitos en las líneas de tiempo y en el widget de hitos. Uno vencido sigue en rojo.'],
+  'Gold': ['ゴールド', '골드', 'Or', 'Dorado'],
   'Color for {name}': ['{name} の色', '{name} 색상', 'Couleur pour {name}', 'Color para {name}'],
   'Custom color': ['カスタムカラー', '사용자 지정 색상', 'Couleur personnalisée', 'Color personalizado'],
   'Theme colors': ['テーマの色', '테마 색상', 'Couleurs du thème', 'Colores del tema'],

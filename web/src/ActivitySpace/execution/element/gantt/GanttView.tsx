@@ -19,7 +19,7 @@ import { statusColor, statusLabel, statusTint } from '@/shared/designTokens';
 import { ElementProgressMark, getElementProgress } from '@/Function/shared/ElementProgressMark';
 import { WorkerAvatarStack } from '@/Function/shared/WorkerAvatar';
 import { phaseWindowMs } from '@/Function/shared/phaseWindow';
-import { MilestoneDiamond } from '@/Function/shared/MilestoneDiamond';
+import { MilestoneDiamond, MilestoneMark, useMilestoneColor } from '@/Function/shared/MilestoneDiamond';
 import { ItemIcon } from '@/Function/shared/itemIcon/ItemIcon';
 import { dragRange, linkRoute, roundedPath, separateLanes } from './ganttRange';
 import { createPortal } from 'react-dom';
@@ -363,6 +363,8 @@ export function GanttView({
   const [milestoneLabel, setMilestoneLabel] = useState('');
   const [milestoneDate, setMilestoneDate] = useState<string>(() => fmtDateOnly(new Date()));
   const [milestoneTarget, setMilestoneTarget] = useState('');
+  // Milestones draw in the person's colour (Settings); a late one in red.
+  const milestoneTone = useMilestoneColor();
   const [savingMilestone, setSavingMilestone] = useState(false);
   const [collapsedSections, setCollapsedSections] = useState<Set<string>>(new Set());
   const [selectedElement, setSelectedElement] = useState<string | null>(null);
@@ -1255,7 +1257,7 @@ export function GanttView({
                       const barEnd = barPos.left + barWidth;
                       const barCenterY = barTopOf(top) + BAR_H / 2;
                       const pastDue = !isDone && date < startOfDay(new Date());
-                      const tone = pastDue ? 'var(--status-danger)' : 'var(--accent-default)';
+                      const tone = pastDue ? 'var(--status-danger)' : milestoneTone;
                       const connLeft = left > barEnd ? barEnd : left < barPos.left ? left : null;
                       const connWidth = left > barEnd ? left - barEnd : left < barPos.left ? barPos.left - left : 0;
                       const shortDate = formatDate(date, 'pill', locale);
@@ -1277,16 +1279,11 @@ export function GanttView({
                           {/* Crisp Milestone diamond + readable label & date pill */}
                           <div
                             className="pointer-events-none absolute z-20 flex -translate-x-1/2 flex-col items-center"
-                            style={{ left, top: barCenterY - 6 }}
+                            style={{ left, top: barCenterY - 10 }}
                             title={m.label ? `${m.label} · ${shortDate}` : shortDate}
                           >
-                            <span
-                              className="flex size-3 rotate-45 items-center justify-center rounded-[2px] border-[2px] bg-card shadow-[var(--shadow-card)]"
-                              style={{ borderColor: tone }}
-                            >
-                              <span className="size-1 rounded-full" style={{ backgroundColor: tone }} />
-                            </span>
-                            <span className="mt-2 inline-flex max-w-[140px] items-center gap-1 whitespace-nowrap rounded-md border border-[var(--border-default)] bg-card px-1.5 py-0.5 text-[10.5px] font-medium leading-none text-foreground shadow-[var(--shadow-card)]">
+                            <MilestoneMark color={tone} />
+                            <span className="mt-1 inline-flex max-w-[140px] items-center gap-1 whitespace-nowrap rounded-md border border-[var(--border-default)] bg-card px-1.5 py-0.5 text-[10.5px] font-medium leading-none text-foreground shadow-[var(--shadow-card)]">
                               <span className="truncate">{m.label || t('Milestone')}</span>
                               <span className="shrink-0 tabular-nums text-muted-foreground">{shortDate}</span>
                             </span>
