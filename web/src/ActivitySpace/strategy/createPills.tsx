@@ -5,8 +5,8 @@ import { useI18n } from '@/Function/i18n/I18nProvider';
 import { ItemIcon } from '@/Function/shared/itemIcon/ItemIcon';
 import { QuickCreatePick } from '@/Function/shared/QuickCreatePick';
 import { useActiveSpaceId } from '@/Function/space/activeSpaceStore';
-import { useSpaceRole } from '@/Function/space/data';
 import { canEditInitiative } from '@/Function/strategy/initiativeAccess';
+import { usePortfolioAccess } from './initiative/usePortfolioAccess';
 import { artifactKey, useArtifactChoices } from '@/hooks/artifactLinkData';
 import { useStrategiesInSpace } from '@/hooks/strategyData';
 import { useCurrentUserId } from '@/providers/authContext';
@@ -37,9 +37,10 @@ export function PortfoliosPill({ selected, except, onChange }: {
   const { t } = useI18n();
   const spaceId = useActiveSpaceId();
   const userId = useCurrentUserId();
-  const ownsSpace = useSpaceRole(spaceId) === 'owner';
+  const access = usePortfolioAccess(spaceId);
   const { data: portfolios } = useStrategiesInSpace();
-  const choices = portfolios.filter((p) => !except?.has(p.id) && canEditInitiative(userId, p.created_by, ownsSpace && p.activity_space_id === spaceId));
+  const choices = portfolios.filter((p) => !except?.has(p.id)
+    && (p.activity_space_id === spaceId ? access.canEdit(p) : canEditInitiative(userId, p.created_by)));
   return (
     <QuickCreatePick icon={<NavStrategyIcon size={12} />} label={t('Portfolios')} countLabel={(n) => t('{n} Portfolios', { n })}
       searchLabel={t('Search Portfolios…')} emptyLabel={t('No Portfolios match.')}

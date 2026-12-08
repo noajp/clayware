@@ -239,7 +239,7 @@ describe('the sidebar list tells the shell only when the reader opened', () => {
 describe('an invitation is answered in the reader, and only there does it become a membership', () => {
   function invitation(over: Partial<MembershipInvitation> = {}): MembershipInvitation {
     return {
-      id: 'inv-1', activity_space_id: 'sp-1', object_id: null,
+      id: 'inv-1', activity_space_id: 'sp-1', object_id: null, strategy_id: null,
       invitee_id: USER_ID, invited_by: 'user-2', role: 'member',
       scope_name: 'Acme', inviter_name: 'Ana', status: 'pending',
       created_at: new Date().toISOString(), responded_at: null,

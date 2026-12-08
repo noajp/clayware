@@ -6,6 +6,8 @@ import { useInitiativeScope, type InitiativeScope } from '@/hooks/useInitiativeS
 import { useCurrentUserId } from '@/providers/authContext';
 import { useSpaceRole } from '@/Function/space/data';
 import { canEditInitiative } from '@/Function/strategy/initiativeAccess';
+import { useMyStrategyRoles } from '@/hooks/useMyMemberships';
+import { useMyVisionRoles } from '@/hooks/visionData';
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/lib/supabase';
 import { useI18n } from '@/Function/i18n/I18nProvider';
@@ -58,15 +60,26 @@ export function useInitiativeIntent(initiativeId: string, initiativeName: string
     queryKey: ['strategy-owner', initiativeId],
     enabled: !!initiativeId,
     staleTime: 60_000,
-    queryFn: async (): Promise<{ createdBy: string | null; spaceId: string | null }> => {
-      const { data, error } = await supabase.from('strategies').select('created_by, activity_space_id').eq('id', initiativeId).maybeSingle();
+    queryFn: async (): Promise<{ createdBy: string | null; spaceId: string | null; visionId: string | null }> => {
+      const { data, error } = await supabase.from('strategies').select('created_by, activity_space_id, vision_id').eq('id', initiativeId).maybeSingle();
       if (error) throw error;
-      return { createdBy: (data?.created_by as string | null) ?? null, spaceId: (data?.activity_space_id as string | null) ?? null };
+      return {
+        createdBy: (data?.created_by as string | null) ?? null,
+        spaceId: (data?.activity_space_id as string | null) ?? null,
+        visionId: (data?.vision_id as string | null) ?? null,
+      };
     },
   });
   const ownsItsSpace = useSpaceRole(owner.data?.spaceId ?? null) === 'owner';
+  // Its members (through the Portfolios it is in too) and its Vision's admins edit it as well.
+  const { data: portfolioRoles } = useMyStrategyRoles(userId);
+  const visionRoles = useMyVisionRoles();
+  const reach = {
+    role: portfolioRoles?.get(initiativeId) ?? null,
+    visionRole: owner.data?.visionId ? visionRoles.get(owner.data.visionId) ?? null : null,
+  };
   const resolvedOwner = createdBy === undefined ? owner.data?.createdBy : createdBy;
-  const canEdit = resolvedOwner !== undefined && canEditInitiative(userId, resolvedOwner, ownsItsSpace);
+  const canEdit = resolvedOwner !== undefined && canEditInitiative(userId, resolvedOwner, ownsItsSpace, reach);
   const lockReason = canEdit
     ? null
     : owner.isError

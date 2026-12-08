@@ -9,6 +9,7 @@ export function membershipErrorMessage(error: unknown, fallback: string): string
   const message = e?.message ?? '';
   if (/must keep at least one owner/i.test(message)) {
     if (/\bObject\b/.test(message)) return translate('An Object needs at least one owner. Delete the Object instead, or ask someone who manages it to take it over.');
+    if (/\bPortfolio\b/.test(message)) return translate('A Portfolio needs at least one owner. Make someone else an owner first.');
     return translate('A Space needs at least one owner. Make someone else an owner first.');
   }
   return message || fallback;
