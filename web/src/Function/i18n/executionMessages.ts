@@ -365,6 +365,7 @@ const EXECUTION_MESSAGES: Record<string, Row> = {
   'Line list': ['行リスト', '줄 목록', 'Liste de lignes', 'Lista de líneas'],
   '{field} (required)': ['{field}（必須）', '{field} (필수)', '{field} (obligatoire)', '{field} (obligatorio)'],
   'Due date': ['期限', '마감일', 'Échéance', 'Fecha límite'],
+  'Change due date': ['期限を変更', '마감일 변경', 'Changer l’échéance', 'Cambiar la fecha límite'],
   'Original ID': ['元の ID', '원본 ID', 'ID d’origine', 'ID original'],
   'Original link': ['元のリンク', '원본 링크', 'Lien d’origine', 'Enlace original'],
   'Original ID: {id}': ['元の ID: {id}', '원본 ID: {id}', 'ID d’origine : {id}', 'ID original: {id}'],

@@ -1,5 +1,6 @@
 'use client';
 
+import { DatePopover } from '@/Function/shared/date/DateControl';
 import { parseDateOnly, toDateOnlyString as fmtDateOnly, addDays, daysBetween, startOfDay, DAY_MS } from '@/Function/shared/dateUtils';
 import { DisclosureTriangle } from '@/Function/shared/DisclosureTriangle';
 import React, { useState, useMemo, useRef, useEffect, useCallback, type ReactNode } from 'react';
@@ -1210,10 +1211,22 @@ export function GanttView({
                             </span>
                           )}
                           {dueParsed && (
-                            <span className={`flex shrink-0 items-center gap-1 text-[11px] font-medium tabular-nums ${overdue ? 'text-[var(--status-danger)]' : 'text-muted-foreground'}`}>
-                              <CalendarDays size={10} />
-                              {formatDate(dueParsed, 'pill', locale)}
-                            </span>
+                            // The due date opens the calendar: a new day saves at
+                            // once (a start after it moves back to it).
+                            <DatePopover value={element.due_date ? element.due_date.slice(0, 10) : null} clearable={false}
+                              onChange={(next) => {
+                                if (!next) return;
+                                const start = element.start_date ? element.start_date.slice(0, 10) : null;
+                                void persistDates(element.id, start && start > next ? { start_date: next, due_date: next } : { due_date: next })
+                                  .then(() => onRefresh?.())
+                                  .catch((error) => console.error('Failed to update the due date:', error));
+                              }}>
+                              <button type="button" aria-label={t('Change due date')}
+                                className={`pointer-events-auto flex shrink-0 items-center gap-1 rounded px-1 -mx-1 text-[11px] font-medium tabular-nums transition-colors hover:bg-[var(--surface-strong)] ${overdue ? 'text-[var(--status-danger)]' : 'text-muted-foreground hover:text-foreground'}`}>
+                                <CalendarDays size={10} />
+                                {formatDate(dueParsed, 'pill', locale)}
+                              </button>
+                            </DatePopover>
                           )}
                         </span>
                       </div>
@@ -1341,15 +1354,16 @@ export function GanttView({
                         );
                       })()}
 
-                      {/* Resize handles */}
+                      {/* Resize handles — the bar's two ends, a shade darker at
+                          rest so they read as grips, full on hover. */}
                       <div
-                        className="absolute left-0 top-0 bottom-0 w-2.5 cursor-ew-resize opacity-0 group-hover:opacity-100 rounded-l-md"
+                        className="absolute left-0 top-0 bottom-0 w-2.5 cursor-ew-resize opacity-40 group-hover:opacity-100 rounded-l-md"
                         style={{ backgroundColor: 'var(--gantt-resize-handle-tint)' }}
                         onMouseDown={(e) => { e.stopPropagation(); handleDragStart(e, element.id, 'resize-start'); }}
                         onClick={(e) => e.stopPropagation()}
                       />
                       <div
-                        className="absolute right-0 top-0 bottom-0 w-2.5 cursor-ew-resize opacity-0 group-hover:opacity-100 rounded-r-md"
+                        className="absolute right-0 top-0 bottom-0 w-2.5 cursor-ew-resize opacity-40 group-hover:opacity-100 rounded-r-md"
                         style={{ backgroundColor: 'var(--gantt-resize-handle-tint)' }}
                         onMouseDown={(e) => { e.stopPropagation(); handleDragStart(e, element.id, 'resize-end'); }}
                         onClick={(e) => e.stopPropagation()}
