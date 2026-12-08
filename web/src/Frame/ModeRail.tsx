@@ -54,8 +54,11 @@ export function ModeRail({ active, onSelect, activeView, sustainmentId, onOpenSu
   const clayMood = clayHover && baseClayMood === 'idle' ? 'wave' : baseClayMood;
   const openId = activeView === 'sustainment' ? sustainmentId : null;
   return (
+    // Clipped top to bottom but open to the right, where the labels show on
+    // hover. `clip`, not `hidden`: `hidden` would turn the open side into a
+    // scrollbar under the rail.
     <nav aria-label={t('Places')}
-      className={`app-sidebar relative z-20 flex w-[52px] shrink-0 flex-col items-center gap-1 overflow-x-visible overflow-y-hidden bg-none py-3 ${className}`}>
+      className={`app-sidebar relative z-20 flex w-[52px] shrink-0 flex-col items-center gap-1 overflow-x-visible overflow-y-clip bg-none py-3 ${className}`}>
       {RAIL_SECTIONS.filter((s) => !s.foot).map(({ id, label, icon: Icon }) => {
         const on = active === id;
         const name = t(label);

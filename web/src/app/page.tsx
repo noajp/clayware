@@ -84,7 +84,7 @@ function AppShellSkeleton() {
       <div className="max-md:hidden w-[52px] shrink-0" />
       {/* One island: the sidebar, then the main screen */}
       <div className="flex-1 flex overflow-hidden py-1.5 pr-1.5 max-md:pl-1.5">
-        <div className="flex-1 flex overflow-hidden rounded-lg gloss-island bg-card">
+        <div className="flex-1 flex overflow-hidden rounded-lg gloss-island bg-card shadow-none">
           <div className="max-md:hidden w-[260px] shrink-0 flex flex-col gap-4 p-3 border-r border-sidebar-border animate-pulse">
             <div className="h-7 w-32 rounded-md bg-muted/70" />
             <div className="flex flex-col gap-1.5 mt-1">
@@ -830,13 +830,16 @@ function WorkspaceContent({
       <div className="relative flex-1 flex overflow-hidden">
         {/* The ModeRail, sunk into the window's ground (the sidebar tone,
             around the island): no frame of its own.
-            On a phone it shows with the drawer, above the scrim. */}
+            On a phone it shows with the drawer; the scrim stops at its edge. */}
         <ModeRail active={railSectionOf(activeTab.activeView)} onSelect={handleRailSelect}
           activeView={activeTab.activeView} sustainmentId={activeTab.navigation.sustainmentId ?? null}
           onOpenSustainment={handleOpenSustainment} onCreateSustainment={handleCreateSustainment}
           onOpenView={handleSidebarViewChange} onSettings={handleOpenSettings}
           className={sidebarCollapsed && sidebarOverlay ? 'relative z-50' : 'max-md:hidden'} />
 
+        <div className="relative flex-1 flex flex-col overflow-hidden py-1.5 pr-1.5 max-md:pl-1.5">
+        {/* The drawer's scrim dims only the screen beside it: the rail and the
+            drawer stay lit, so where you are reads on both. */}
         {sidebarCollapsed && sidebarOverlay && (
           <div
             className="absolute inset-0 z-40 bg-black/45"
@@ -844,8 +847,6 @@ function WorkspaceContent({
             aria-hidden="true"
           />
         )}
-
-        <div className="relative flex-1 flex flex-col overflow-hidden py-1.5 pr-1.5 max-md:pl-1.5">
         {/* No strip above the content: back / forward are the browser's
             arrows (and ⌘[ / ⌘]). The sidebar closes by dragging the island
             over it; each page's title row then offers it back (⌘\\). */}
@@ -853,7 +854,8 @@ function WorkspaceContent({
             ground with a hairline between them; the Copilot,
             when open, is an island of its own on the right. */}
         <div className="flex-1 flex overflow-hidden gap-1.5">
-          <div className="flex-1 flex overflow-hidden bg-card rounded-lg gloss-island">
+          {/* The main island keeps its rim but casts no shadow on the ground. */}
+          <div className="flex-1 flex overflow-hidden bg-card rounded-lg gloss-island shadow-none">
             {/* The sidebar's holder is positioned and its frame is not, so
                 the drawer (absolute) escapes the frame and opens from the
                 island's left edge; the island clips it while it slides in and
