@@ -1,23 +1,22 @@
 'use client';
 
-import { useMemo } from 'react';
 import { Button } from '@/ui/button';
 import { useI18n } from '@/Function/i18n/I18nProvider';
 import { MainIsland, type IslandCrumb } from '@/Function/shared/MainIsland';
-import { membersBelow, unitPath } from '@/Function/team/orgUnits';
+import { unitPath } from '@/Function/team/orgUnits';
 import { useOrgUnits } from '@/hooks/orgUnitData';
 import { useTeamRoster } from '@/hooks/useTeamRoster';
 import { ElementDrilldown } from '@/ActivitySpace/execution/element/ElementDrilldown';
 import { ResourceView } from '@/ActivitySpace/people/workload/ResourceView';
 import type { NavigationState } from '@/types/navigation';
 import { PersonProfile } from './TeamView';
-import { UnitPanel, WorkerUnits } from './UnitPanel';
+import { AddTeamMember, UnitPanel, WorkerUnits } from './UnitPanel';
 
 /**
  * People: who holds how much work against the hours they have. Everyone's
- * load first; a unit chosen in the sidebar narrows the chart to its members
- * (counting the units inside it) with the unit's page under it; a Worker,
- * to them with their profile — their units, capacity, skills, what they are
+ * load first; a team chosen in the sidebar opens its page — the teams
+ * inside it and its members, without the load chart; a Worker, their load
+ * with their profile — their units, capacity, skills, what they are
  * on. The header's path runs Everyone (or the teams down to the open one)
  * › the Worker.
  */
@@ -31,7 +30,6 @@ export function PeopleView({ workerId, unitId, onNavigate, onViewChange }: {
   const roster = useTeamRoster();
   const { units, members } = useOrgUnits();
   const unit = unitId ? units.find((u) => u.id === unitId) ?? null : null;
-  const memberIds = useMemo(() => unit && !workerId ? membersBelow(units, members, unit.id) : undefined, [unit, workerId, units, members]);
   const openUnit = (id: string) => onNavigate({ unitId: id, workerId: null });
   const openWorker = (id: string) => onNavigate({ workerId: id, unitId: unit?.id ?? null });
 
@@ -54,19 +52,26 @@ export function PeopleView({ workerId, unitId, onNavigate, onViewChange }: {
         <MainIsland crumbs={path}>
           <p role="status" className="px-6 py-4 text-[13px] text-muted-foreground">{t('Loading team…')}</p>
         </MainIsland>
+      ) : unit && !workerId ? (
+        // A team opens on its members, not on their load.
+        <MainIsland crumbs={path} count={members.filter((m) => m.unit_id === unit.id).length || undefined}
+          actions={<AddTeamMember unitId={unit.id} />}>
+          <div className="min-h-0 flex-1 overflow-auto">
+            <UnitPanel unitId={unit.id} onOpenUnit={openUnit} onOpenWorker={openWorker} />
+          </div>
+        </MainIsland>
       ) : (
         <ResourceView
           title="Team"
           path={path}
           roster={roster.workers}
           workerId={workerId ?? undefined}
-          memberIds={memberIds}
           onClearWorker={() => onNavigate({ workerId: null })}
           onElementClick={element => openElement(element.id)}
           below={workerId ? <>
             <WorkerUnits workerId={workerId} onOpenUnit={openUnit} />
             <PersonProfile workerId={workerId} onOpenElement={openElement} />
-          </> : unit ? <UnitPanel unitId={unit.id} onOpenUnit={openUnit} onOpenWorker={openWorker} /> : undefined}
+          </> : undefined}
         />
       )}
     </ElementDrilldown>
