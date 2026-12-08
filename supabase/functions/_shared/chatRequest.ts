@@ -4,7 +4,7 @@
 // Pure module: run-agent/clay/drivers/chat.ts calls this, and web/tests pins it.
 
 import type { Block, Msg } from "./agentLoop.ts";
-import type { UsageMeta } from "./aiPricing.ts";
+import { supportsThinkingUpdates, type UsageMeta } from "./aiPricing.ts";
 import { hasToolChangeBlocks, MID_CONVERSATION_TOOL_CHANGES_BETA } from "./chatContext.ts";
 
 /** Effort for multi-step chat turns (chat-request-v2). */
@@ -13,8 +13,23 @@ export const CHAT_EFFORT = "medium" as const;
 /** Prompt cache TTL for chat turns (93% of follow-ups arrive within 5m). */
 export const CHAT_CACHE_TTL = "5m" as const;
 
-/** Stage A beta for measuring preserved-thinking prefix mismatches without changing behavior. */
+/** Stage A/B beta for measuring/handling preserved-thinking prefix mismatches. */
 export const THINKING_BINDING_BETA = "thinking-binding-controls-2026-08-01";
+
+/** Beta for streaming progress notes (`thinking.display: 'updates'`, chat-progress-notes). */
+export const THINKING_UPDATES_BETA = "thinking-display-updates-2026-08-18";
+
+/** Beta and threshold for server-side chat compaction (chat-compaction). */
+export const CHAT_COMPACT_BETA = "compact-2026-01-12";
+export const CHAT_COMPACT_TRIGGER = 150_000;
+export const CHAT_COMPACTION_INSTRUCTIONS =
+  "要約には必ず次を残すこと: (1) 依頼の目的とこれまでに決めたこと、(2) 触った Element・Object・Portfolio・Table の名前と UUID、(3) 作成したファイル名と置き場所、(4) まだ Clayware に保存していないサンドボックス内のファイル名、(5) 進行中の承認待ちや人への質問、(6) 現在の Space・業務日付・口調。";
+
+/** Beta for per-turn effort changes without invalidating the prefix cache (chat-effort-toggle). */
+export const MID_OUTPUT_CONFIG_BETA = "mid-conversation-output-config-2026-07-01";
+
+/** Beta for ephemeral system reminders cleared on the next user message (chat-turn-reminder). */
+export const CLEAR_AT_SYSTEM_BETA = "mid-conversation-system-clear-at-2026-08-21";
 
 export type ChatFeatureKey =
   | "diagnostics"
@@ -24,6 +39,7 @@ export type ChatFeatureKey =
   | "thinking_binding"
   | "display"
   | "block_binding"
+  | "compaction"
   | "clear_at"
   | `beta:${string}`;
 
@@ -40,6 +56,8 @@ export interface ChatCallState {
   thinkingDrop?: boolean;
   /** Index from which thinking blocks were stripped during fallback recovery. */
   thinkingStrippedFrom?: number | null;
+  /** Last per-turn effort announced via mid-conversation output_config (chat-effort-toggle). */
+  effort?: "low" | "medium" | "high";
 }
 
 export interface ChatRequestOptions {
@@ -53,6 +71,8 @@ export interface ChatRequestOptions {
   callState?: ChatCallState;
   effort?: "low" | "medium" | "high" | "max";
   thinkingDisplay?: "updates" | "summarized" | "omitted";
+  /** Enable server-side compaction at CHAT_COMPACT_TRIGGER (chat-compaction). */
+  enableCompaction?: boolean;
   extraBetas?: string[];
 }
 
@@ -66,6 +86,8 @@ export interface BuiltChatRequest {
   cache_control?: { type: "ephemeral" };
   thinking?: Record<string, unknown>;
   output_config?: { effort: string };
+  // deno-lint-ignore no-explicit-any
+  context_management?: any;
   diagnostics?: { previous_message_id: string | null };
   betas?: string[];
   container?: string;
@@ -159,13 +181,102 @@ export function countCacheBreakpoints(req: BuiltChatRequest): number {
   return count;
 }
 
+/** Pure (chat-thinking-binding Stage B). Strips thinking/redacted_thinking blocks
+ *  starting from `strippedFrom` onward so manual fallback stays wire-consistent. */
+export function applyThinkingStrip(messages: Msg[], strippedFrom: number | null | undefined): Msg[] {
+  if (strippedFrom === null || strippedFrom === undefined || strippedFrom < 0) return messages;
+  return messages.map((m, idx) => {
+    if (idx < strippedFrom || m.role !== "assistant" || !Array.isArray(m.content)) return m;
+    const filtered = m.content.filter((b) => b?.type !== "thinking" && b?.type !== "redacted_thinking");
+    return filtered.length === m.content.length ? m : { ...m, content: filtered };
+  });
+}
+
+/** Pure (chat-thinking-binding Stage B). Chooses thinking-binding 400 recovery:
+ *  - If drop_block beta is usable -> enables `thinkingDrop: true`
+ *  - Else if messages contain `role: "system"` or consecutive same-role runs -> strips ALL thinking (from 0)
+ *  - Else strips thinking from the named message index in `errorText` onward (default 0). */
+export function recoverThinkingBinding(
+  messages: Msg[],
+  errorText: string,
+  opts: { hasSystemMsgs: boolean; hasSameRoleRuns: boolean; canUseDropBlock: boolean },
+): { mode: "drop_block"; messages: Msg[]; thinkingDrop: true; thinkingStrippedFrom: null }
+  | { mode: "strip"; messages: Msg[]; thinkingDrop: false; thinkingStrippedFrom: number } {
+  if (opts.canUseDropBlock) {
+    return { mode: "drop_block", messages, thinkingDrop: true, thinkingStrippedFrom: null };
+  }
+  if (opts.hasSystemMsgs || opts.hasSameRoleRuns) {
+    return {
+      mode: "strip",
+      messages: applyThinkingStrip(messages, 0),
+      thinkingDrop: false,
+      thinkingStrippedFrom: 0,
+    };
+  }
+  const idxMatch = /messages\[(\d+)\]/i.exec(errorText || "");
+  const from = idxMatch ? Math.max(0, Number(idxMatch[1])) : 0;
+  return {
+    mode: "strip",
+    messages: applyThinkingStrip(messages, from),
+    thinkingDrop: false,
+    thinkingStrippedFrom: from,
+  };
+}
+
+/** Pure. Detects whether messages contain any role:'system' entries or consecutive same-role runs. */
+export function messageShapeFlags(messages: readonly Msg[]): { hasSystemMsgs: boolean; hasSameRoleRuns: boolean } {
+  let hasSystemMsgs = false;
+  let hasSameRoleRuns = false;
+  let prevRole: string | null = null;
+  for (const m of messages) {
+    if (m.role === "system") hasSystemMsgs = true;
+    if (prevRole && prevRole === m.role) hasSameRoleRuns = true;
+    prevRole = m.role;
+  }
+  return { hasSystemMsgs, hasSameRoleRuns };
+}
+
+/** Pure (chat-effort-toggle). Returns an empty-content mid-conversation system
+ *  message carrying `output_config: { effort }` ONLY when effort changed from
+ *  the previous turn's effort, keeping top-level effort frozen for cache hits. */
+export function buildEffortChangeMessage(
+  prevEffort: "low" | "medium" | "high" | undefined,
+  nextEffort: "low" | "medium" | "high" | undefined,
+): Msg | null {
+  if (!nextEffort) return null;
+  const effectivePrev = prevEffort ?? CHAT_EFFORT;
+  if (nextEffort === effectivePrev) return null;
+  return { role: "system", content: [], output_config: { effort: nextEffort } };
+}
+
+/** Pure (chat-turn-reminder). Checks whether appending a message with `nextRole`
+ *  preserves Anthropic's valid role-ordering rules (never append `user` directly
+ *  after a `system` message without an intervening `assistant`; never append
+ *  `system` at index 0). */
+export function canAppendAfter(messages: readonly Msg[], nextRole: Msg["role"]): boolean {
+  if (messages.length === 0) return nextRole === "user";
+  const last = messages[messages.length - 1];
+  if (nextRole === "user" && last.role === "system") return false;
+  if (nextRole === "system" && last.role === "assistant") return false;
+  return true;
+}
+
+/** Pure (chat-turn-reminder). Builds an ephemeral `clear_at: "next_user_message"`
+ *  system reminder message when beta is enabled, else returns null. */
+export function buildTurnReminderMessage(text: string, useClearAt: boolean): Msg | null {
+  const trimmed = text.trim();
+  if (!trimmed || !useClearAt) return null;
+  return { role: "system", clear_at: "next_user_message", content: trimmed };
+}
+
 /** Pure. Builds the Anthropic beta.messages.stream request for Clay's chat driver. */
 export function buildChatRequest(opts: ChatRequestOptions): BuiltChatRequest {
   const call = opts.callState ?? {};
   const disabled = new Set(call.disabled ?? []);
   const cacheDisabled = disabled.has("cache_control");
   const tools = stripToolCacheBreakpoints(opts.tools);
-  const messages = cacheDisabled ? normalizeMessagesForWire(opts.messages) : withReadPoint(opts.messages);
+  const strippedMsgs = applyThinkingStrip(opts.messages, call.thinkingStrippedFrom);
+  const messages = cacheDisabled ? normalizeMessagesForWire(strippedMsgs) : withReadPoint(strippedMsgs);
 
   const betaSet = new Set<string>();
   for (const b of call.requiredBetas ?? []) betaSet.add(b);
@@ -177,6 +288,12 @@ export function buildChatRequest(opts: ChatRequestOptions): BuiltChatRequest {
   }
   if (hasToolChangeBlocks(messages)) {
     betaSet.add(MID_CONVERSATION_TOOL_CHANGES_BETA);
+  }
+  if (messages.some((m) => m.role === "system" && m.output_config) && !disabled.has(`beta:${MID_OUTPUT_CONFIG_BETA}`)) {
+    betaSet.add(MID_OUTPUT_CONFIG_BETA);
+  }
+  if (messages.some((m) => m.role === "system" && m.clear_at) && !disabled.has("clear_at") && !disabled.has(`beta:${CLEAR_AT_SYSTEM_BETA}`)) {
+    betaSet.add(CLEAR_AT_SYSTEM_BETA);
   }
 
   const req: BuiltChatRequest = {
@@ -196,7 +313,15 @@ export function buildChatRequest(opts: ChatRequestOptions): BuiltChatRequest {
   }
   if (!disabled.has("thinking")) {
     const thinking: Record<string, unknown> = { type: "adaptive" };
-    if (opts.thinkingDisplay && !disabled.has("display")) {
+    if (
+      opts.thinkingDisplay === "updates" &&
+      supportsThinkingUpdates(opts.model) &&
+      !disabled.has("display") &&
+      !disabled.has(`beta:${THINKING_UPDATES_BETA}`)
+    ) {
+      thinking.display = "updates";
+      betaSet.add(THINKING_UPDATES_BETA);
+    } else if (opts.thinkingDisplay && opts.thinkingDisplay !== "updates" && !disabled.has("display")) {
       thinking.display = opts.thinkingDisplay;
     }
     if (call.thinkingDrop && !disabled.has("block_binding") && betaSet.has(THINKING_BINDING_BETA)) {
@@ -206,6 +331,21 @@ export function buildChatRequest(opts: ChatRequestOptions): BuiltChatRequest {
   }
   if (!disabled.has("output_config")) {
     req.output_config = { effort: opts.effort ?? CHAT_EFFORT };
+  }
+  if (
+    opts.enableCompaction &&
+    !disabled.has("compaction") &&
+    !disabled.has(`beta:${CHAT_COMPACT_BETA}`)
+  ) {
+    betaSet.add(CHAT_COMPACT_BETA);
+    req.context_management = {
+      edits: [{
+        type: "compact_20260112",
+        trigger: { type: "input_tokens", value: CHAT_COMPACT_TRIGGER },
+        pause_after_compaction: true,
+        instructions: CHAT_COMPACTION_INSTRUCTIONS,
+      }],
+    };
   }
   if (!disabled.has("diagnostics")) {
     req.diagnostics = { previous_message_id: call.lastMessageId ?? null };

@@ -9,7 +9,8 @@
 // ai_sessions.messages, the model's context is the session run's
 // transcript, the audit trail is the run's steps.
 
-import type { Msg, ToolResult } from "./agentLoop.ts";
+import type { Block, Msg, ToolResult } from "./agentLoop.ts";
+import { HARNESS_CONTINUE_MARK, REVISION_MARK } from "./clayVoice.ts";
 import type { CreatedEntity, DeletedBatch } from "./createdEntities.ts";
 import type { PlanStep } from "./planSteps.ts";
 import { renderArgsSummary } from "./runEvents.ts";
@@ -146,6 +147,10 @@ export interface PanelMessage {
   plan?: PlanStep[];
   /** Run-start proposals made via propose_run_start during this turn (CUX-08). */
   startRequests?: { elementIds: string[]; titles: string[] }[];
+  /** Context & cost snapshot from the turn's last model call (chat-context-meter). */
+  usage?: { contextTokens: number; compactAt: number; costUsd: number; compacted?: boolean };
+  /** Effort level requested for this turn (chat-effort-toggle). */
+  effort?: "low" | "medium" | "high";
   [k: string]: unknown;
 }
 
@@ -219,6 +224,8 @@ export function resumedAssistantMessage(args: {
   questions?: { ticketId: string }[];
   plan?: PlanStep[];
   startRequests?: { elementIds: string[]; titles: string[] }[];
+  usage?: { contextTokens: number; compactAt: number; costUsd: number; compacted?: boolean };
+  effort?: "low" | "medium" | "high";
 }): PanelMessage {
   return {
     role: "assistant",
@@ -231,7 +238,58 @@ export function resumedAssistantMessage(args: {
     ...(args.questions?.length ? { questions: args.questions } : {}),
     ...(args.plan?.length ? { plan: args.plan } : {}),
     ...(args.startRequests?.length ? { startRequests: args.startRequests } : {}),
+    ...(args.usage ? { usage: args.usage } : {}),
+    ...(args.effort ? { effort: args.effort } : {}),
   };
+}
+
+function isPersonTranscriptMessage(m: Msg): boolean {
+  if (m.role !== "user") return false;
+  if (typeof m.content === "string") {
+    const t = m.content.trim();
+    if (!t) return false;
+    if (t.startsWith(REVISION_MARK) || t.startsWith(HARNESS_CONTINUE_MARK)) return false;
+    return true;
+  }
+  if (!Array.isArray(m.content) || m.content.length === 0) return false;
+  // Tool-result user turns (even with trailing system text) are not fresh person messages
+  if (m.content.every((b) => b?.type === "tool_result")) return false;
+  if (m.content.some((b) => b?.type === "tool_result")) return false;
+  const firstText = m.content.find((b) => b?.type === "text" && typeof b.text === "string")?.text ?? "";
+  if (firstText.startsWith(REVISION_MARK) || firstText.startsWith(HARNESS_CONTINUE_MARK)) return false;
+  return true;
+}
+
+function hasCompactionBlock(m: Msg): boolean {
+  return m.role === "assistant" && Array.isArray(m.content) &&
+    (m.content as Block[]).some((b) => b?.type === "compaction");
+}
+
+/**
+ * Pure (chat-rewind). Cuts `messages` right BEFORE the `personIndex`-th genuine
+ * person message (0-based), preserving the exact prefix (tool results, thinking
+ * blocks, prompt cache). Returns `null` if `personIndex` is out of bounds or if
+ * a `compaction` block sits at or after the cut point (in which case the caller
+ * falls back to retiring the run and seeding from panel messages).
+ */
+export function cutTranscriptAtPersonMessage(messages: readonly Msg[], personIndex: number): Msg[] | null {
+  if (!Number.isInteger(personIndex) || personIndex < 0) return null;
+  const personPositions: number[] = [];
+  for (let i = 0; i < messages.length; i++) {
+    if (isPersonTranscriptMessage(messages[i])) personPositions.push(i);
+  }
+  if (personIndex >= personPositions.length) return null;
+  let cutIdx = personPositions[personIndex];
+  // If a mid-conversation effort system message was placed right before this
+  // person message, trim it together with the rewound turn.
+  if (cutIdx > 0 && messages[cutIdx - 1].role === "system" && messages[cutIdx - 1].output_config) {
+    cutIdx -= 1;
+  }
+  // Never rewind across a compaction boundary (earlier blocks were already summarized).
+  for (let i = 0; i < messages.length; i++) {
+    if (hasCompactionBlock(messages[i]) && i >= cutIdx) return null;
+  }
+  return messages.slice(0, cutIdx);
 }
 
 /**

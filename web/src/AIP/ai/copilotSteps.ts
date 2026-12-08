@@ -213,6 +213,8 @@ export function liveTurnFromSteps(steps: readonly CopilotStepRow[]): {
   plan: ChatPlanStep[] | null;
   questions: ChatQuestionRef[];
   startRequests: ChatStartProposal[];
+  /** Latest non-empty progress note from thinking updates (`thought` step, chat-progress-notes). */
+  progress: string | null;
 } {
   const start = steps.map((s) => s.type).lastIndexOf('message');
   const toolEvents: ToolEvent[] = [];
@@ -222,10 +224,14 @@ export function liveTurnFromSteps(steps: readonly CopilotStepRow[]): {
   const seenQuestions = new Set<string>();
   const startRequests: ChatStartProposal[] = [];
   let plan: ChatPlanStep[] | null = null;
+  let progress: string | null = null;
   const segments: string[] = [];
   let draft = '';
   for (const step of steps.slice(start + 1)) {
-    if (step.type === 'connection_request') {
+    if (step.type === 'thought') {
+      const note = (step.title || step.detail || '').trim();
+      if (note) progress = note;
+    } else if (step.type === 'connection_request') {
       const proposal = proposalOf(step);
       if (proposal) connections.push(proposal);
     } else if (step.type === 'credential_request') {
@@ -290,5 +296,5 @@ export function liveTurnFromSteps(steps: readonly CopilotStepRow[]): {
     }
   }
   const content = [...segments, ...(draft.trim() ? [draft] : [])].join('\n\n');
-  return { content, toolEvents, connections, credentials, plan, questions, startRequests };
+  return { content, toolEvents, connections, credentials, plan, questions, startRequests, progress };
 }
