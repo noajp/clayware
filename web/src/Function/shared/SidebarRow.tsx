@@ -133,6 +133,17 @@ export function SidebarRowAction({ label, onClick, children, className = '', ...
   );
 }
 
+/** The sidebar's own title ("Activity", "Team"), with the section's buttons
+ *  (search, "+") right beside it. */
+export function SidebarTitle({ title, actions }: { title: ReactNode; actions?: ReactNode }) {
+  return (
+    <div className="mb-1 flex h-7 items-center gap-1 pl-2 pr-1">
+      <h2 className="min-w-0 truncate text-[14px] font-semibold text-foreground">{title}</h2>
+      {actions && <div className="ml-auto flex shrink-0 items-center gap-0.5">{actions}</div>}
+    </div>
+  );
+}
+
 /** The small heading over a sidebar list ("Table", "Locations"). */
 export function SidebarSectionLabel({ children, className = 'mt-5' }: { children: ReactNode; className?: string }) {
   return (

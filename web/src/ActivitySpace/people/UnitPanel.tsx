@@ -41,7 +41,7 @@ export function UnitPanel({ unitId, onOpenUnit, onOpenWorker }: {
       <div>
         <h2 className={`${FONT.lg} flex items-center gap-2 text-foreground`}><Network size={16} className="text-muted-foreground" />{unit.name}</h2>
         <p className={`${FONT.sm} mt-1 text-muted-foreground`}>
-          {t('{n} members, counting the units inside it.', { n: everyone.length })}
+          {t('{n} members, counting the teams inside it.', { n: everyone.length })}
         </p>
       </div>
 
@@ -58,7 +58,7 @@ export function UnitPanel({ unitId, onOpenUnit, onOpenWorker }: {
 
       {children.length > 0 && (
         <section className="space-y-1">
-          <h3 className={`${FONT.sm} font-medium text-foreground`}>{t('Units inside')}</h3>
+          <h3 className={`${FONT.sm} font-medium text-foreground`}>{t('Teams inside')}</h3>
           <div className="-mx-2">
             {children.map((c) => (
               <button key={c.id} type="button" onClick={() => onOpenUnit(c.id)}
@@ -98,7 +98,7 @@ export function UnitPanel({ unitId, onOpenUnit, onOpenWorker }: {
                   {w!.role && <span className="truncate text-[12px] text-muted-foreground">{w!.role}</span>}
                 </button>
                 {canArrange && (
-                  <button type="button" aria-label={t('Remove {name} from the unit', { name: w!.name })} title={t('Remove from the unit')}
+                  <button type="button" aria-label={t('Remove {name} from the team', { name: w!.name })} title={t('Remove from the team')}
                     onClick={() => removeMember.mutate({ unitId: unit.id, workerId: w!.id })}
                     className="flex size-6 items-center justify-center rounded-md text-muted-foreground opacity-0 hover:text-foreground focus-visible:opacity-100 group-hover/member:opacity-100">
                     <X size={14} />
@@ -121,8 +121,8 @@ export function WorkerUnits({ workerId, onOpenUnit }: { workerId: string; onOpen
   if (!units.length) return null;
   return (
     <div className="flex flex-wrap items-center gap-1.5 pl-[30px] pr-6 pt-5">
-      <span className={`${FONT.sm} mr-1 text-muted-foreground`}>{t('Units')}</span>
-      {mine.length === 0 ? <span className={`${FONT.sm} text-muted-foreground`}>{t('Not in a unit')}</span>
+      <span className={`${FONT.sm} mr-1 text-muted-foreground`}>{t('Teams')}</span>
+      {mine.length === 0 ? <span className={`${FONT.sm} text-muted-foreground`}>{t('Not in a team')}</span>
         : mine.map((u) => (
           <button key={u.id} type="button" onClick={() => onOpenUnit(u.id)}
             className="flex h-6 items-center gap-1 rounded-full bg-[var(--surface-strong)] px-2 text-[12px] text-foreground hover:bg-muted">

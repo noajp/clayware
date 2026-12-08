@@ -6,8 +6,8 @@ type Row = [ja: string, ko: string, fr: string, es: string];
 const APP_MESSAGES: Record<string, Row> = {
   'Quick add folder': ['フォルダをすばやく追加', '폴더 빠르게 추가', 'Ajout rapide de dossier', 'Añadir carpeta rápidamente'],
   'Folder name…': ['フォルダ名…', '폴더 이름…', 'Nom du dossier…', 'Nombre de la carpeta…'],
-  'Quick add unit': ['ユニットをすばやく追加', '유닛 빠르게 추가', 'Ajout rapide d’unité', 'Añadir unidad rápidamente'],
-  'Unit name…': ['ユニット名…', '유닛 이름…', 'Nom de l’unité…', 'Nombre de la unidad…'],
+  'Quick add team': ['チームをすばやく追加', '팀 빠르게 추가', 'Ajout rapide d’équipe', 'Añadir equipo rápidamente'],
+  'Team name…': ['チーム名…', '팀 이름…', 'Nom de l’équipe…', 'Nombre del equipo…'],
   'Following': ['Following', '팔로잉', 'Suivis', 'Siguiendo'],
   'Stopping…': ['止めています…', '중지하는 중…', 'Arrêt en cours…', 'Deteniendo…'],
   'Places': ['場所', '위치', 'Emplacements', 'Lugares'],

@@ -1,18 +1,17 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { MoreHorizontal, Network, Plus, Users } from '@/ui/icons';
 import { useI18n } from '@/Function/i18n/I18nProvider';
-import { SidebarRow, SidebarRowAction } from '@/Function/shared/SidebarRow';
-import { SidebarFold } from '@/Function/shared/SidebarFold';
+import { SidebarRow, SidebarRowAction, SidebarTitle } from '@/Function/shared/SidebarRow';
 import { DisclosureTriangle } from '@/Function/shared/DisclosureTriangle';
 import { WorkerAvatar } from '@/Function/shared/WorkerAvatar';
 import { MORE_BUTTON } from '@/Function/shared/ActionMenus';
 import { appDialog } from '@/Function/shared/appDialogStore';
 import { useQuickCreateCard } from '@/Function/shared/QuickCreatePopup';
-import { DropdownMenu, DropdownMenuItem, DropdownMenuTrigger } from '@/ui/dropdown-menu';
+import { DropdownMenu, DropdownMenuItem, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger } from '@/ui/dropdown-menu';
 import { MenuShell, MENU_SEPARATOR } from '@/Function/shared/menu';
-import { childUnits } from '@/Function/team/orgUnits';
+import { moveTargets, unitPath, unitsInTreeOrder } from '@/Function/team/orgUnits';
 import { useActiveSpaceId } from '@/Function/space/activeSpaceStore';
 import { useSpaceRole } from '@/Function/space/data';
 import { useOrgUnitActions, useOrgUnits, type OrgUnit } from '@/hooks/orgUnitData';
@@ -22,130 +21,152 @@ import type { NavigationState } from '@/types/navigation';
 import { MenuIcon } from '@/ui/icons/MenuIcon';
 
 /**
- * The Team place in the sidebar: the organisation as people report in it.
- * Everyone first, then the units, nested, each unfolding onto the units
- * inside it and its members, then whoever is in no unit. A unit is who
- * someone answers to; where they work is an Object, under Activity. The
- * Space's owners make and arrange the units here.
+ * The Team sidebar: its title with search and "+" beside it, Everyone, then
+ * every team side by side. Teams nest, but here they are listed flat, each
+ * just after the team it is in (its path is the row's tooltip). A team opens
+ * its page and unfolds onto its members; pressed again, it folds. Whoever is
+ * in no team is under Everyone. A team is who someone answers to; where they
+ * work is an Object, under Activity. The Space's owners make, nest and move
+ * the teams. (Stored as org units.)
  */
-export function TeamList({ navigation, onOpen }: {
+export function TeamList({ navigation, onOpen, actions }: {
   /** The Team screen's focus, or undefined when Team is not the open screen. */
   navigation: Pick<NavigationState, 'workerId' | 'unitId'> | undefined;
   onOpen: (nav: Pick<NavigationState, 'workerId' | 'unitId'>) => void;
+  /** The sidebar's own buttons beside the title (search); "+" follows them. */
+  actions?: ReactNode;
 }) {
   const { t } = useI18n();
   const roster = useTeamRoster();
   const { units, members } = useOrgUnits();
   const canArrange = useSpaceRole(useActiveSpaceId()) === 'owner';
-  const actions = useOrgUnitActions();
+  const create = useOrgUnitActions().create;
   const workerFocus = navigation ? navigation.workerId ?? null : undefined;
   const unitFocus = navigation ? navigation.unitId ?? null : undefined;
 
   const workers = useMemo(() => new Map<string, Worker>(roster.workers.map((w) => [w.id, w])), [roster.workers]);
   const byName = (ids: Iterable<string>) => [...new Set(ids)].filter((id) => workers.has(id))
     .sort((a, b) => workers.get(a)!.name.localeCompare(workers.get(b)!.name));
-  const inAUnit = useMemo(() => new Set(members.map((m) => m.worker_id)), [members]);
-  const unplaced = byName([...workers.keys()].filter((id) => !inAUnit.has(id)));
+  const flat = useMemo(() => unitsInTreeOrder(units), [units]);
 
-  // A new unit, top-level or inside one: the quick-create card.
-  const unitCard = useQuickCreateCard<string | null>({
-    icon: <Network size={12} />, contextLabel: t('New unit'), ariaLabel: t('Quick add unit'),
-    namePlaceholder: t('Unit name…'), description: false,
+  // A new team, top-level or inside one: the quick-create card.
+  const teamCard = useQuickCreateCard<string | null>({
+    icon: <Network size={12} />, contextLabel: t('New team'), ariaLabel: t('Quick add team'),
+    namePlaceholder: t('Team name…'), description: false,
     onSubmit: async ({ name }, parentId) => {
-      const u = await actions.create.mutateAsync({ name, parentId });
+      const u = await create.mutateAsync({ name, parentId });
       onOpen({ unitId: u.id, workerId: null });
     },
   });
-  const newUnit = (parentId: string | null) => unitCard.open(parentId);
-  const person = (id: string, unitId: string | null) => (
-    <SidebarRow key={`${unitId ?? 'none'}:${id}`} size="sm" active={workerFocus === id && unitFocus === unitId}
+  const newTeam = (parentId: string | null) => teamCard.open(parentId);
+  const person = (id: string, unitId: string) => (
+    <SidebarRow key={`${unitId}:${id}`} size="sm" active={workerFocus === id && unitFocus === unitId}
       icon={<WorkerAvatar worker={workers.get(id)!} size={16} />} label={workers.get(id)!.name}
       onClick={() => onOpen({ workerId: id, unitId })} />
   );
 
   return (
-    <div className="mt-5 pb-4">
-      {unitCard.card}
-      <SidebarRow active={workerFocus === null && unitFocus === null} icon={<Users size={16} />} label={t('Everyone')}
-        meta={workers.size || null} onClick={() => onOpen({ workerId: null, unitId: null })} />
-
-      {(units.length > 0 || canArrange) && (
-        <SidebarFold id="team-units" label={t('Units')} actions={canArrange && (
-          <SidebarRowAction label={t('New unit')} onClick={() => void newUnit(null)}><Plus size={14} /></SidebarRowAction>
-        )}>
-          {childUnits(units, null).map((u) => (
-            <UnitBranch key={u.id} unit={u} units={units} unitFocus={unitFocus} workerFocus={workerFocus} canArrange={canArrange}
-              membersOf={(id) => byName(members.filter((m) => m.unit_id === id).map((m) => m.worker_id))}
-              person={person} onOpen={(id) => onOpen({ unitId: id, workerId: null })} onNew={(id) => void newUnit(id)} />
-          ))}
-          {units.length === 0 && canArrange && (
-            <SidebarRow size="sm" icon={<Plus size={14} />} label={t('Add a unit — a team, a department, a CoE')}
-              onClick={() => void newUnit(null)} />
-          )}
-        </SidebarFold>
-      )}
-
-      {unplaced.length > 0 && (
-        <SidebarFold id="team-people" label={units.length > 0 ? t('Not in a unit') : t('People')}>
-          {unplaced.map((id) => person(id, null))}
-        </SidebarFold>
-      )}
+    <div className="pb-4">
+      {teamCard.card}
+      <SidebarTitle title={t('Team')} actions={<>
+        {actions}
+        {canArrange && (
+          <SidebarRowAction label={t('New team')} onClick={() => void newTeam(null)}><Plus size={14} /></SidebarRowAction>
+        )}
+      </>} />
+      <div className="space-y-0.5">
+        <SidebarRow active={workerFocus === null && unitFocus === null} icon={<Users size={16} />} label={t('Everyone')}
+          meta={workers.size || null} onClick={() => onOpen({ workerId: null, unitId: null })} />
+        {flat.map((u) => (
+          <TeamRow key={u.id} unit={u} units={units} unitFocus={unitFocus} workerFocus={workerFocus} canArrange={canArrange}
+            memberIds={byName(members.filter((m) => m.unit_id === u.id).map((m) => m.worker_id))}
+            person={person} onOpen={(id) => onOpen({ unitId: id, workerId: null })} onNew={(id) => void newTeam(id)} />
+        ))}
+      </div>
     </div>
   );
 }
 
-/** One unit: its row (opens its page; "…" arranges it; the triangle folds),
- *  then the units inside it and its own members. */
-function UnitBranch({ unit, units, unitFocus, workerFocus, canArrange, membersOf, person, onOpen, onNew }: {
-  unit: OrgUnit; units: OrgUnit[]; unitFocus: string | null | undefined; workerFocus: string | null | undefined; canArrange: boolean;
-  membersOf: (unitId: string) => string[];
-  person: (workerId: string, unitId: string | null) => React.ReactNode;
+/** "…" shows when the row is hovered or focused, or its menu is open; always on touch. */
+const ON_ROW_HOVER = 'opacity-0 focus-visible:opacity-100 group-hover/srow:opacity-100 data-[state=open]:opacity-100 pointer-coarse:opacity-100';
+
+/** One team: its row (opens its page and unfolds its members; pressed again,
+ *  folds them; "…" makes a team inside, renames, moves and deletes it), then
+ *  its own members when unfolded. */
+function TeamRow({ unit, units, unitFocus, workerFocus, canArrange, memberIds, person, onOpen, onNew }: {
+  unit: OrgUnit; units: OrgUnit[]; unitFocus: string | null | undefined; workerFocus: string | null | undefined;
+  canArrange: boolean; memberIds: string[];
+  person: (workerId: string, unitId: string) => ReactNode;
   onOpen: (unitId: string) => void; onNew: (parentId: string) => void;
 }) {
   const { t } = useI18n();
-  const [open, setOpen] = useState(true);
+  const holdsFocus = unitFocus === unit.id;
+  const [open, setOpen] = useState(holdsFocus);
+  // Focus moving onto this team (from the main pane) unfolds it.
+  const [heldFocus, setHeldFocus] = useState(holdsFocus);
+  if (holdsFocus !== heldFocus) {
+    setHeldFocus(holdsFocus);
+    if (holdsFocus) setOpen(true);
+  }
   const { update, remove } = useOrgUnitActions();
-  const children = childUnits(units, unit.id);
-  const ids = membersOf(unit.id);
-  const hasInside = children.length > 0 || ids.length > 0;
+  const focused = holdsFocus && workerFocus === null;
+  const hasMembers = memberIds.length > 0;
+  const path = unitPath(units, unit.id).map((u) => u.name).join(' › ');
+  const targets = canArrange ? moveTargets(units, unit.id) : { top: false, units: [] };
+  const moveTo = (parentId: string | null) => update.mutate({ id: unit.id, patch: { parent_id: parentId } });
   return (
     <div>
-      <SidebarRow active={unitFocus === unit.id && workerFocus === null} icon={<Network size={16} />} label={unit.name} title={unit.name}
-        meta={ids.length || null} onClick={() => onOpen(unit.id)}
+      <SidebarRow active={focused} icon={<Network size={16} />} label={unit.name} title={path}
+        meta={memberIds.length || null}
+        buttonProps={hasMembers ? { 'aria-expanded': open } : undefined}
+        onClick={() => {
+          if (focused && open) { setOpen(false); return; }
+          setOpen(true);
+          onOpen(unit.id);
+        }}
         actions={<>
           {canArrange && (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <button type="button" aria-label={t('Unit actions')} title={t('Unit actions')}
-                  className={MORE_BUTTON}><MoreHorizontal size={14} /></button>
+                <button type="button" aria-label={t('Team actions')} title={t('Team actions')}
+                  className={`${MORE_BUTTON} ${ON_ROW_HOVER}`}><MoreHorizontal size={14} /></button>
               </DropdownMenuTrigger>
               <MenuShell as="dropdown" align="start">
-                <DropdownMenuItem onSelect={() => onNew(unit.id)}><MenuIcon name="add" />{t('New unit inside')}</DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => onNew(unit.id)}><MenuIcon name="add" />{t('New team inside')}</DropdownMenuItem>
                 <DropdownMenuItem onSelect={async () => {
-                  const name = (await appDialog.prompt(t('Unit name'), unit.name))?.trim();
+                  const name = (await appDialog.prompt(t('Team name'), unit.name))?.trim();
                   if (name && name !== unit.name) update.mutate({ id: unit.id, patch: { name } });
                 }}><MenuIcon name="rename" />{t('Rename')}</DropdownMenuItem>
+                {(targets.top || targets.units.length > 0) && (
+                  <DropdownMenuSub>
+                    <DropdownMenuSubTrigger><MenuIcon name="move" />{t('Move into')}</DropdownMenuSubTrigger>
+                    <DropdownMenuSubContent className="max-h-[320px] overflow-auto">
+                      {targets.top && <DropdownMenuItem onSelect={() => moveTo(null)}>{t('Top level')}</DropdownMenuItem>}
+                      {targets.units.map((u) => (
+                        <DropdownMenuItem key={u.id} onSelect={() => moveTo(u.id)}>
+                          <Network size={14} className="text-muted-foreground" /><span className="truncate">{u.name}</span>
+                        </DropdownMenuItem>
+                      ))}
+                    </DropdownMenuSubContent>
+                  </DropdownMenuSub>
+                )}
                 <div className={MENU_SEPARATOR} />
                 <DropdownMenuItem onSelect={async () => {
-                  if (!await appDialog.confirm(t('Delete the unit “{name}”? Its members stay in the Space.', { name: unit.name }))) return;
+                  if (!await appDialog.confirm(t('Delete the team “{name}”? Its members stay in the Space.', { name: unit.name }))) return;
                   remove.mutate(unit.id);
                 }}><MenuIcon name="delete" />{t('Delete')}</DropdownMenuItem>
               </MenuShell>
             </DropdownMenu>
           )}
-          {hasInside && (
+          {hasMembers && (
             <SidebarRowAction label={t(open ? 'Collapse {name}' : 'Expand {name}', { name: unit.name })} aria-expanded={open} onClick={() => setOpen((o) => !o)}>
               <DisclosureTriangle open={open} />
             </SidebarRowAction>
           )}
         </>} />
-      {open && hasInside && (
-        <div className="mt-0.5 pl-4">
-          {children.map((c) => (
-            <UnitBranch key={c.id} unit={c} units={units} unitFocus={unitFocus} workerFocus={workerFocus} canArrange={canArrange}
-              membersOf={membersOf} person={person} onOpen={onOpen} onNew={onNew} />
-          ))}
-          {ids.map((id) => person(id, unit.id))}
+      {open && hasMembers && (
+        <div className="mt-0.5 space-y-0.5 pl-4">
+          {memberIds.map((id) => person(id, unit.id))}
         </div>
       )}
     </div>

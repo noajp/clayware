@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { childUnits, membersBelow, unitPath, unitsOf } from '@/Function/team/orgUnits';
+import { childUnits, membersBelow, moveTargets, unitPath, unitsInTreeOrder, unitsOf } from '@/Function/team/orgUnits';
 
 const u = (id: string, parent_id: string | null, position = 0) => ({ id, parent_id, name: id, position });
 // sales › east › east-1, sales › west; coe on its own.
@@ -18,6 +18,21 @@ describe('org units', () => {
   it('reads the path from the top down to a unit', () => {
     expect(unitPath(units, 'east-1').map((x) => x.id)).toEqual(['sales', 'east', 'east-1']);
     expect(unitPath(units, 'missing')).toEqual([]);
+  });
+
+  it('lists every unit flat, each just before the units inside it', () => {
+    expect(unitsInTreeOrder(units).map((x) => x.id)).toEqual(['coe', 'sales', 'west', 'east', 'east-1']);
+    // a loop or a missing parent still lists each unit once
+    expect(unitsInTreeOrder([u('a', 'b'), u('b', 'a'), u('c', 'gone')]).map((x) => x.id)).toEqual(['a', 'b', 'c']);
+  });
+
+  it('moves a unit only where it makes no loop', () => {
+    // east cannot go into itself, east-1 (under it) or sales (already there).
+    expect(moveTargets(units, 'east')).toEqual({ top: true, units: [u('coe', null, 0), u('west', 'sales', 0)] });
+    // a top-level unit offers no "top level" and nothing under it.
+    const sales = moveTargets(units, 'sales');
+    expect(sales.top).toBe(false);
+    expect(sales.units.map((x) => x.id)).toEqual(['coe']);
   });
 
   it('stops on a loop instead of spinning', () => {
