@@ -4096,6 +4096,7 @@ export type Database = {
           role: string
           scope_name: string
           status: string
+          strategy_id: string | null
         }
         Insert: {
           activity_space_id?: string | null
@@ -4109,6 +4110,7 @@ export type Database = {
           role?: string
           scope_name: string
           status?: string
+          strategy_id?: string | null
         }
         Update: {
           activity_space_id?: string | null
@@ -4122,6 +4124,7 @@ export type Database = {
           role?: string
           scope_name?: string
           status?: string
+          strategy_id?: string | null
         }
         Relationships: [
           {
@@ -4136,6 +4139,13 @@ export type Database = {
             columns: ["object_id"]
             isOneToOne: false
             referencedRelation: "objects"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "membership_invitations_strategy_id_fkey"
+            columns: ["strategy_id"]
+            isOneToOne: false
+            referencedRelation: "strategies"
             referencedColumns: ["id"]
           },
         ]
@@ -6000,6 +6010,35 @@ export type Database = {
         Relationships: [
           {
             foreignKeyName: "strategy_gap_checks_strategy_id_fkey"
+            columns: ["strategy_id"]
+            isOneToOne: false
+            referencedRelation: "strategies"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      strategy_members: {
+        Row: {
+          created_at: string
+          role: string
+          strategy_id: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          role?: string
+          strategy_id: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          role?: string
+          strategy_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "strategy_members_strategy_id_fkey"
             columns: ["strategy_id"]
             isOneToOne: false
             referencedRelation: "strategies"
@@ -7890,6 +7929,20 @@ export type Database = {
         Args: { p_patch: Json; p_widget_id: string }
         Returns: Json
       }
+      my_inherited_object_roles: {
+        Args: never
+        Returns: {
+          object_id: string
+          role: string
+        }[]
+      }
+      my_strategy_roles: {
+        Args: never
+        Returns: {
+          role: string
+          strategy_id: string
+        }[]
+      }
       normalize_site_origin: {
         Args: { p_origin: string }
         Returns: string
@@ -8065,6 +8118,10 @@ export type Database = {
       }
       set_object_member_role: {
         Args: { p_object: string; p_role: string; p_user: string }
+        Returns: string
+      }
+      set_strategy_member_role: {
+        Args: { p_role: string; p_strategy: string; p_user: string }
         Returns: string
       }
       set_site_credential: {

@@ -57,7 +57,7 @@ Space の中に三つがある。分け方はハンナ・アーレント『人�
 - **Activity** は、達成したいことから実行までの一つの木。決めることと実行することを別の場所に分けない
 - **Sustainment** は、会社の資源（お金・モノ・人の時間・契約・設備）の状態を正しく保つ、Clayware の中の別のアプリ。会計・CRM・SCM・IT アセット管理・人事・労務など、ERP が扱ってきた領域に当たる。Activity とは結び付けず、人との接点は Inbox だけ。設計は §9 で検討中
 - **Vision**：Space の目指す姿。入れ子にしない。メンバーと権限を持つ
-- **Portfolio**：Vision を勝ち取る筋道。入れ子にでき、Portfolio と Object を持つ。必ずどれか一つの Vision に属する
+- **Portfolio**：Vision を勝ち取る筋道。入れ子にでき、Portfolio と Object を持つ。必ずどれか一つの Vision に属する。メンバーと権限を持ち、メンバーは中の Portfolio と Object にも同じ権限で入る
 - Vision と Portfolio は目的・前提・判断・成功条件を持ち、担当と進捗は持たない
 - **Object**：Element をまとめる持ち場。プロジェクトに近い。複数の Portfolio に入れられ、どの Portfolio にも入れなくてよい。入っていない Object はサイドバーに分けて並べる
 - **Element**：実行の単位。担当・期限・進捗・依存・動詞を持つ
@@ -188,6 +188,13 @@ AI に業務をさせる仕組み。構成要素は次のとおり。
 
 ### 6.5 権限と承認
 
+**誰が見て、誰が変えられるか**
+- Space のメンバーは、その Space の Vision・Portfolio・Object をすべて見て、Element を進められる。Portfolio と Object のメンバーは見える範囲を狭めず、変える人・管理する人を決め、Space の外の人を招く
+- 役割は owner / admin / member / viewer。member 以上が変え、owner と admin が招待・役割の変更・削除をする。viewer は読むだけで、Space の外の人にだけ付ける
+- メンバーの管理は Portfolio で行う。Portfolio のメンバーは、その Portfolio と中に入れ子になった Portfolio、それらに入っている Object に同じ役割で入る。あとから入れた Object にも及び、外した Object からは外れる。Object ごとのメンバーはその上に足せる。二つの道で入っている人は強い方の役割を持つ
+- Portfolio を管理できるのは、その Portfolio（と、それを含む Portfolio）の owner と admin、その Vision の owner と admin、Space の owner。Portfolio を作った人がその owner になる
+- 招待は相手が承諾してから効く。Portfolio と Object には owner が必ず一人いる
+
 **実行の主体**
 - AI Worker を権限の主体にする。人が AI Worker に「どの範囲を委任したか」を記録し、AI Worker はその範囲で動く
 - 委任の段階は四つ：読む・下書き・送る・お金
@@ -274,6 +281,7 @@ AI に業務をさせる仕組み。構成要素は次のとおり。
 |---|---|---|
 | Portfolio の1ページと成功条件 | あり | 目的・成功条件・Your turn を一つのページに並べる。終わった実行の記録から評価のタブを作る |
 | Vision | 一部 | Vision のページ（名前・説明・アイコン）、その下の Portfolio の一覧と作成（並べ替えと入れ子はサイドバーでドラッグ）。これから：Vision の成功条件とメンバーの画面、非公開の Vision の Portfolio を Space の他の人から隠す。データと API の名前は `strategies` / initiative のまま |
+| メンバーと権限 | 一部 | Portfolio の ⋯ メニューの Members で招待・役割の変更・外すことができ、中の Portfolio と Object に及ぶ（§6.5）。Object の ⋯ メニューの Members で Object ごとにも足せる。データの名前は `strategy_members`。これから：Object の持ち主に届く知らせを、Portfolio から入った owner と admin にも届ける |
 | Activity | 一部 | 一つの区画で、Vision から Object までを木で並べる。Object は Space に置く。これから：どの成功条件に効いたかを Element の完了に残す |
 | ハーネスの読み取りと検査 | あり | 見出しの読み取りと `checkHarness`（目的・止める条件・コネクタ・成果物の型）。診断は「コード・深刻度・内容・直し方」の形 |
 | 承認 | あり | 実行する入力のハッシュに束縛する。Space の承認モード（毎回聞く・自動・聞かない）を判定の上に重ねる |

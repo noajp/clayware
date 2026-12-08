@@ -23,15 +23,21 @@ export interface InvitationScopeRef {
   scopeId: string;
 }
 
-/** Which Space or Object an invitation is to. */
-export function invitationScope(invitation: Pick<MembershipInvitation, 'activity_space_id' | 'object_id'>): InvitationScopeRef {
+/** Which Space, Portfolio or Object an invitation is to. */
+export function invitationScope(invitation: Pick<MembershipInvitation, 'activity_space_id' | 'object_id'> & { strategy_id?: string | null }): InvitationScopeRef {
   if (invitation.activity_space_id) return { scope: 'space', scopeId: invitation.activity_space_id };
+  if (invitation.strategy_id) return { scope: 'strategy', scopeId: invitation.strategy_id };
   return { scope: 'object', scopeId: invitation.object_id ?? '' };
 }
 
+/** The column an invitation to each scope names it in. */
+const SCOPE_COLUMN: Record<InvitationScope, 'activity_space_id' | 'strategy_id' | 'object_id'> = {
+  space: 'activity_space_id', strategy: 'strategy_id', object: 'object_id',
+};
+
 /** What an invitation is to, as it is named on screen. Concept names stay in
  *  English in every locale. */
-export const SCOPE_LABEL: Record<InvitationScope, string> = { space: 'Space', object: 'Object' };
+export const SCOPE_LABEL: Record<InvitationScope, string> = { space: 'Space', strategy: 'Portfolio', object: 'Object' };
 
 /** The RPCs' refusals, in the viewer's language. */
 function invitationErrorMessage(error: unknown): string {
@@ -59,13 +65,13 @@ function invalidateInvitations(): void {
 function afterJoining(): void {
   const qc = getQueryClient();
   invalidateWorkersCache();
-  for (const queryKey of [SPACE_IDS_QUERY_KEY, ['spaces'], ['my-space-roles'], ['my-object-roles'], ['explorer'], ['archived-objects'], ['space-settings']]) {
+  for (const queryKey of [SPACE_IDS_QUERY_KEY, ['spaces'], ['my-space-roles'], ['my-object-roles'], ['my-strategy-roles'], ['strategies'], ['explorer'], ['archived-objects'], ['space-settings']]) {
     void qc.invalidateQueries({ queryKey });
   }
 }
 
-/** Invite someone to a Space or an Object: to work in it or, for an Object,
- *  to look on. */
+/** Invite someone to a Space, a Portfolio or an Object: to work in it or,
+ *  for a Portfolio or an Object, to look on. */
 export async function inviteMember(
   scope: InvitationScope, scopeId: string, userId: string, role: InvitationRole = 'member',
 ): Promise<string> {
@@ -160,7 +166,7 @@ async function inviteesOf(rows: readonly PendingRow[]): Promise<PendingInvitee[]
   }));
 }
 
-/** Pending invitations to one Space / Object, for its member list.
+/** Pending invitations to one Space / Portfolio / Object, for its member list.
  *  Visible to the scope's members and the people who manage it. */
 export function useScopeInvitations(scope: InvitationScope, scopeId: string | null | undefined) {
   const query = useQuery({
@@ -170,7 +176,7 @@ export function useScopeInvitations(scope: InvitationScope, scopeId: string | nu
       const { data, error } = await supabase
         .from('membership_invitations')
         .select('id, invitee_id, invited_by, role')
-        .eq(scope === 'space' ? 'activity_space_id' : 'object_id', scopeId!)
+        .eq(SCOPE_COLUMN[scope], scopeId!)
         .eq('status', 'pending')
         .order('created_at');
       if (error) throw error;

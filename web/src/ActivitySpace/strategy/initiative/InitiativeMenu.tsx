@@ -8,13 +8,12 @@ import { MenuShell } from '@/Function/shared/menu';
 import { Popover, PopoverAnchor } from '@/ui/popover';
 import { Command, CommandEmpty, CommandInput, CommandItem, CommandList } from '@/ui/command';
 import { NavStrategyIcon } from '@/Frame/sidebar/NavIcons';
-import { useAuthContext } from '@/providers/AuthProvider';
 import { useActiveSpaceId } from '@/Function/space/activeSpaceStore';
-import { useSpaceRole } from '@/Function/space/data';
-import { canEditInitiative } from '@/Function/strategy/initiativeAccess';
 import { deleteStrategy, moveInitiative, useStrategies } from '@/hooks/strategyData';
 import { buildInitiativeTree, flattenInitiativeTree, inSpace } from './initiativeTree';
 import { MenuCheck } from '@/ui/dropdown-menu';
+import { PortfolioMembersDialog } from './PortfolioMembersDialog';
+import { usePortfolioAccess } from './usePortfolioAccess';
 
 /** The Portfolio a menu acts on — where it sits and who made it. */
 interface InitiativeRef {
@@ -24,21 +23,23 @@ interface InitiativeRef {
   parentIds: string[];
   created_by: string | null;
   activity_space_id?: string | null;
+  vision_id?: string | null;
 }
 
 /**
- * A Portfolio's actions, wherever it is shown: move it to the top or into
- * another Portfolio, and delete it. Only its creator may change it (the
- * strategies policy), so for anyone else there are no actions. Deleting
- * leaves the linked Objects and their Elements alone; a refusal is said, not
- * swallowed.
+ * A Portfolio's actions, wherever it is shown: who is on it, move it to the
+ * top or into another Portfolio, and delete it. Moving is for whoever edits
+ * it and deleting for its creator and who manages it (the strategies
+ * policies). Deleting leaves the linked Objects and their Elements alone; a
+ * refusal is said, not swallowed.
  */
 function useInitiativeActions(initiative: InitiativeRef, opts: { onDelete?: () => void } = {}) {
   const { t } = useI18n();
-  const { user } = useAuthContext();
   const [moving, setMoving] = useState(false);
-  const ownsItsSpace = useSpaceRole(initiative.activity_space_id ?? null) === 'owner';
-  const canEdit = canEditInitiative(user?.id, initiative.created_by, ownsItsSpace);
+  const [membersOpen, setMembersOpen] = useState(false);
+  const access = usePortfolioAccess(initiative.activity_space_id);
+  const canEdit = access.canEdit(initiative);
+  const canDelete = access.canDelete(initiative);
 
   const remove = async () => {
     const ok = await appDialog.confirm(
@@ -49,14 +50,18 @@ function useInitiativeActions(initiative: InitiativeRef, opts: { onDelete?: () =
     catch (e) { await appDialog.alert(e instanceof Error ? e.message : t('Could not delete the Portfolio')); }
   };
 
-  const items: ActionItem[] = canEdit ? [
-    { key: 'move', label: t('Move to…'), icon: 'move', onSelect: () => setMoving(true) },
-    { key: 'delete', label: t('Delete'), icon: 'delete', separatorBefore: true, onSelect: opts.onDelete ?? (() => void remove()) },
-  ] : [];
+  const items: ActionItem[] = [
+    { key: 'members', label: t('Members'), icon: 'members', onSelect: () => setMembersOpen(true) },
+    ...(canEdit ? [{ key: 'move', label: t('Move to…'), icon: 'move', onSelect: () => setMoving(true) } satisfies ActionItem] : []),
+    ...(canDelete ? [{ key: 'delete', label: t('Delete'), icon: 'delete', separatorBefore: true, onSelect: opts.onDelete ?? (() => void remove()) } satisfies ActionItem] : []),
+  ];
 
-  const picker = moving
-    ? <InitiativeMovePicker initiative={initiative} onClose={() => setMoving(false)} />
-    : null;
+  const picker = (
+    <>
+      {moving && <InitiativeMovePicker initiative={initiative} onClose={() => setMoving(false)} />}
+      {membersOpen && <PortfolioMembersDialog portfolio={initiative} onClose={() => setMembersOpen(false)} />}
+    </>
+  );
   return { items, picker };
 }
 

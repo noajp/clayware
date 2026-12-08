@@ -41,7 +41,7 @@ Space の中に Clay・Activity・Sustainment がある。
 | **Activity** | 目的に向かって、あとに残るものを作る | Vision（Space の目指す姿。入れ子にしない）→ Portfolio（それを勝ち取る筋道。際限なく入れ子にでき、Portfolio と Object を持つ）→ Object（Element をまとめる持ち場。プロジェクトに近い。複数の Portfolio に入れられる）→ Element（実行の単位）→ Subelement（内訳）。Phase（期間の区切り）はナビに出さない |
 | **Sustainment** | 会社の資源を正しく保つ。Activity とは結び付けない別のアプリで、人との接点は Inbox だけ | 会社ごとに作る Sustainment（経理・CRM など）と、その中の機能（請求・経費など）、共通の台帳（PRODUCT.md §9 で検討中） |
 
-Vision と Portfolio は目的・前提・意思決定・成功条件を持ち、担当や進捗は持たない。担当・期限・進捗・依存は Object と Element で扱う。Vision はメンバーと権限（owner / admin / member / viewer）を持ち、Portfolio は必ずどれか一つの Vision に属する。Portfolio は今どの段階にあるか（Status）を持つ。Element・Object・Portfolio の Status は同じ 7 段階（Backlog / To Do / In Progress / In Review / Done / Blocked / Cancelled）で、同じマークで描き、Space が段階ごとに独自の Status を足せる。Element は動詞（`judge` `decide` `approve` `answer` は人だけ、ほかは AI もできる）を持つ。Worker は `human | ai_agent`。外の世界のもの（顧客・候補・問い合わせ）は Object ではなく Table の行に置く。
+Vision と Portfolio は目的・前提・意思決定・成功条件を持ち、担当や進捗は持たない。担当・期限・進捗・依存は Object と Element で扱う。Vision と Portfolio はメンバーと権限（owner / admin / member / viewer）を持ち、Portfolio のメンバーは中の Portfolio と Object に同じ権限で入る（メンバーの管理は Portfolio で行い、Object ごとにも足せる）。Portfolio は必ずどれか一つの Vision に属する。Portfolio は今どの段階にあるか（Status）を持つ。Element・Object・Portfolio の Status は同じ 7 段階（Backlog / To Do / In Progress / In Review / Done / Blocked / Cancelled）で、同じマークで描き、Space が段階ごとに独自の Status を足せる。Element は動詞（`judge` `decide` `approve` `answer` は人だけ、ほかは AI もできる）を持つ。Worker は `human | ai_agent`。外の世界のもの（顧客・候補・問い合わせ）は Object ではなく Table の行に置く。
 
 ## コマンド
 

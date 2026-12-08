@@ -204,7 +204,8 @@ export interface ObjectMemberInsert {
 // An invitation to a Space or an Object (exactly one is set). It grants
 // nothing until the invitee accepts it through respond_to_invite; written
 // only by the invite_member / respond_to_invite / cancel_invite RPCs.
-export type InvitationScope = 'space' | 'object'
+/** What an invitation is to; 'strategy' is a Portfolio. */
+export type InvitationScope = 'space' | 'strategy' | 'object'
 export type InvitationStatus = 'pending' | 'accepted' | 'declined' | 'canceled'
 export type InvitationRole = 'member' | 'viewer'
 
@@ -212,11 +213,13 @@ export interface MembershipInvitation {
   id: string
   activity_space_id: string | null
   object_id: string | null
+  /** A Portfolio (strategies) invitation. */
+  strategy_id: string | null
   invitee_id: string
   invited_by: string | null
-  /** 'viewer' only for an Object invitation. */
+  /** 'viewer' only for a Portfolio or Object invitation. */
   role: InvitationRole
-  /** The Space / Object name when the invitation was sent. */
+  /** The Space / Portfolio / Object name when the invitation was sent. */
   scope_name: string
   inviter_name: string | null
   status: InvitationStatus

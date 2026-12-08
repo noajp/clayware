@@ -20,6 +20,7 @@ import { DetailPage, PageHead, PageSection, PAGE_FRAME } from '@/Function/shared
 import { ItemIconButton, useItemLook } from '@/Function/shared/itemIcon/IconPicker';
 import { ItemIcon } from '@/Function/shared/itemIcon/ItemIcon';
 import { InitiativeActionsButton } from './InitiativeMenu';
+import { usePortfolioAccess } from './usePortfolioAccess';
 import { ContentRowAction } from '@/Function/shared/ContentRow';
 import { Button } from '@/ui/button';
 import { QuickCreatePopup } from '@/Function/shared/QuickCreatePopup';
@@ -58,8 +59,6 @@ import { StrategyGapPanel } from './StrategyGapPanel';
 import { InitiativeMission } from './mission/InitiativeMission';
 import { ProgressBelt } from '@/Function/shared/ProgressBelt';
 import { useAuthContext } from '@/providers/AuthProvider';
-import { canEditInitiative } from '@/Function/strategy/initiativeAccess';
-import { useSpaceRole } from '@/Function/space/data';
 import { canEditObject } from '@/ActivitySpace/execution/object/objectAccess';
 import { useMyObjectMemberships } from '@/hooks/useMyMemberships';
 import { useMySpaceIds } from '@/Function/space/mySpaces';
@@ -259,13 +258,14 @@ function StrategyDetailView({
   useEscapeLayer(true, onBack, rootRef);
 
   // Re-sync local edit state when switching to a different Portfolio.
-  // The database answers "may this user write?" with owner-only RLS; the UI
-  // has to give the same answer before the write, or a non-owner sees an
-  // edit take and vanish on reload (ELE_STR-021).
+  // The database answers "may this user write?" through RLS (its creator, its
+  // members and up, who manages it); the UI has to give the same answer
+  // before the write, or an edit takes and vanishes on reload (ELE_STR-021).
   const { user } = useAuthContext();
   const userId = user?.id ?? null;
-  const ownsItsSpace = useSpaceRole(strategy.activity_space_id) === 'owner';
-  const canEdit = canEditInitiative(userId, strategy.created_by, ownsItsSpace);
+  const portfolioAccess = usePortfolioAccess(strategy.activity_space_id);
+  const canEdit = portfolioAccess.canEdit(strategy);
+  const canDelete = portfolioAccess.canDelete(strategy);
   const [look, changeLook] = useItemLook({ icon: strategy.icon, color: strategy.color },
     async (next) => { await updateStrategy(strategy.id, next); onSaved(); });
   // The Object rows write to objects, which answer to Object membership — not
@@ -449,10 +449,10 @@ function StrategyDetailView({
   ]);
   // What the "Add Portfolios" card lists. strategy_children's INSERT policy
   // needs the caller to be able to edit the child as well as the parent, so a
-  // colleague's Portfolio — readable Space-wide — is offered only to an owner
-  // of its Space; one already in here is listed whoever owns it.
+  // colleague's Portfolio — readable Space-wide — is offered only to those
+  // who edit it; one already in here is listed whoever owns it.
   const childCandidates = allStrategies.filter((s) => !ancestorIds.has(s.id) && (savedChildIds.includes(s.id)
-    || (s.activity_space_id === strategy.activity_space_id && canEditInitiative(userId, s.created_by, ownsItsSpace))));
+    || (s.activity_space_id === strategy.activity_space_id && portfolioAccess.canEdit(s))));
 
   const toggleChild = async (childId: string) => {
     if (!canEdit) return;
@@ -523,7 +523,7 @@ function StrategyDetailView({
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const handleDelete = async () => {
-    if (!canEdit || deleting) return;
+    if (!canDelete || deleting) return;
     setDeleting(true);
     setDeleteError(null);
     try {

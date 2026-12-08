@@ -25,7 +25,7 @@ interface ProfileRow {
 }
 
 interface InviteUserDialogProps {
-  to: { scope: 'space' | 'object'; id: string };
+  to: { scope: 'space' | 'strategy' | 'object'; id: string };
   /** Who to list before anything is typed. */
   suggestions?: ProfileRow[];
   /** User IDs already a member — used to grey out / exclude them. */
@@ -104,7 +104,7 @@ export function InviteUserDialog({
       >
         <div className="flex items-center justify-between px-5 py-4 border-b border-border">
           <h3 className="text-[13px] font-semibold text-foreground">
-            {t(to.scope === 'object' ? 'Invite to Object' : 'Invite to Space')}
+            {t(to.scope === 'object' ? 'Invite to Object' : to.scope === 'strategy' ? 'Invite to Portfolio' : 'Invite to Space')}
           </h3>
           <button
             type="button"
@@ -134,7 +134,7 @@ export function InviteUserDialog({
               className="w-full pl-9 pr-3 py-2 bg-background border border-border rounded-md text-[13px] text-foreground placeholder:text-muted-foreground outline-none focus:bg-muted/40 transition-colors"
             />
           </div>
-          {to.scope === 'object' && (
+          {to.scope !== 'space' && (
             <div className="mt-3 flex items-center justify-between gap-3">
               <span className="text-[12px] text-muted-foreground">{t('People from outside this Space')}</span>
               <SelectControl value={role} options={Object.keys(GUEST_ROLES)} onChange={(label) => setRole(label as keyof typeof GUEST_ROLES)} />
