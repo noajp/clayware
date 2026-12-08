@@ -1,6 +1,6 @@
 'use client';
 
-import { Network, X } from '@/ui/icons';
+import { Network, Plus } from '@/ui/icons';
 import { useI18n } from '@/Function/i18n/I18nProvider';
 import { FONT } from '@/shared/designTokens';
 import { WorkerAvatar } from '@/Function/shared/WorkerAvatar';
@@ -9,13 +9,18 @@ import { useActiveSpaceId } from '@/Function/space/activeSpaceStore';
 import { useSpaceRole } from '@/Function/space/data';
 import { useOrgUnitActions, useOrgUnits } from '@/hooks/orgUnitData';
 import { useTeamRoster } from '@/hooks/useTeamRoster';
-import { Select } from '@/ui/select';
+import { Button } from '@/ui/button';
+import { DropdownMenu, DropdownMenuItem, DropdownMenuTrigger, MenuCheck } from '@/ui/dropdown-menu';
+import { MenuShell, MENU_SEPARATOR } from '@/Function/shared/menu';
+import { MenuIcon } from '@/ui/icons/MenuIcon';
+import type { Worker } from '@/types/database';
 
 
 /**
- * A unit's page under its members' load: who leads it, the units inside it,
- * and its members — added from the Space's Workers, removed with ×. Its
- * owners arrange it; everyone else reads it.
+ * A team's page: the teams inside it, then its members as a table — name (and what they do), email, and their role in the
+ * team (lead or member). Its owners add members from the Space's Workers;
+ * the role's menu makes one the lead or takes them out of the team. Everyone
+ * else reads it.
  */
 export function UnitPanel({ unitId, onOpenUnit, onOpenWorker }: {
   unitId: string;
@@ -26,36 +31,19 @@ export function UnitPanel({ unitId, onOpenUnit, onOpenWorker }: {
   const { units, members } = useOrgUnits();
   const { workers } = useTeamRoster();
   const canArrange = useSpaceRole(useActiveSpaceId()) === 'owner';
-  const { update, addMember, removeMember } = useOrgUnitActions();
+  const { update, removeMember } = useOrgUnitActions();
   const unit = units.find((u) => u.id === unitId);
   if (!unit) return null;
-  const direct = members.filter((m) => m.unit_id === unit.id).map((m) => m.worker_id);
-  const everyone = membersBelow(units, members, unit.id);
+  const direct = new Set(members.filter((m) => m.unit_id === unit.id).map((m) => m.worker_id));
   const children = childUnits(units, unit.id);
-  const byId = new Map(workers.map((w) => [w.id, w]));
-  const outside = workers.filter((w) => !direct.includes(w.id)).sort((a, b) => a.name.localeCompare(b.name));
-  const lead = unit.lead_worker_id ? byId.get(unit.lead_worker_id) : undefined;
+  const byName = (a: Worker, b: Worker) => a.name.localeCompare(b.name);
+  // The lead first, then by name.
+  const rows = workers.filter((w) => direct.has(w.id))
+    .sort((a, b) => Number(b.id === unit.lead_worker_id) - Number(a.id === unit.lead_worker_id) || byName(a, b));
+  const setLead = (workerId: string | null) => update.mutate({ id: unit.id, patch: { lead_worker_id: workerId } });
 
   return (
-    <div className="max-w-3xl space-y-6 py-5 pl-[30px] pr-6">
-      <div>
-        <h2 className={`${FONT.lg} flex items-center gap-2 text-foreground`}><Network size={16} className="text-muted-foreground" />{unit.name}</h2>
-        <p className={`${FONT.sm} mt-1 text-muted-foreground`}>
-          {t('{n} members, counting the teams inside it.', { n: everyone.length })}
-        </p>
-      </div>
-
-      <section className="space-y-1.5">
-        <h3 className={`${FONT.sm} font-medium text-foreground`}>{t('Lead')}</h3>
-        {canArrange ? (
-          <Select size="sm" aria-label={t('Lead')} value={unit.lead_worker_id ?? ''}
-            onChange={(e) => update.mutate({ id: unit.id, patch: { lead_worker_id: e.target.value || null } })}>
-            <option value="">{t('No lead')}</option>
-            {[...workers].sort((a, b) => a.name.localeCompare(b.name)).map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}
-          </Select>
-        ) : <p className={`${FONT.sm} text-muted-foreground`}>{lead?.name ?? t('No lead')}</p>}
-      </section>
-
+    <div className="space-y-6 py-3 pl-[30px] pr-6">
       {children.length > 0 && (
         <section className="space-y-1">
           <h3 className={`${FONT.sm} font-medium text-foreground`}>{t('Teams inside')}</h3>
@@ -72,46 +60,97 @@ export function UnitPanel({ unitId, onOpenUnit, onOpenWorker }: {
         </section>
       )}
 
-      <section className="space-y-1">
-        <div className="flex items-center gap-2">
-          <h3 className={`${FONT.sm} font-medium text-foreground`}>{t('Members')}</h3>
-          <span className="text-[12px] tabular-nums text-muted-foreground">{direct.length}</span>
-          <span className="flex-1" />
-          {canArrange && outside.length > 0 && (
-            <Select size="sm" aria-label={t('Add a member')} value=""
-              onChange={(e) => { if (e.target.value) addMember.mutate({ unitId: unit.id, workerId: e.target.value }); }}>
-              <option value="">{t('Add a member…')}</option>
-              {outside.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}
-            </Select>
-          )}
-        </div>
-        {direct.length === 0 ? (
-          <p className={`${FONT.sm} text-muted-foreground`}>{canArrange ? t('No members yet. Add the people and AI agents who belong here.') : t('No members yet.')}</p>
+      <section>
+        {children.length > 0 && (
+          <div className="flex h-8 items-center gap-2">
+            <h3 className={`${FONT.sm} font-medium text-foreground`}>{t('Members')}</h3>
+            <span className="text-[12px] tabular-nums text-muted-foreground">{rows.length}</span>
+          </div>
+        )}
+        {rows.length === 0 ? (
+          <p className={`${FONT.sm} mt-1 text-muted-foreground`}>{canArrange ? t('No members yet. Add the people and AI agents who belong here.') : t('No members yet.')}</p>
         ) : (
-          <div className="-mx-2">
-            {direct.map((id) => byId.get(id)).filter((w) => !!w).sort((a, b) => a!.name.localeCompare(b!.name)).map((w) => (
-              <div key={w!.id} className="group/member flex h-9 items-center gap-2 rounded-md px-2 hover:bg-muted/40">
-                <button type="button" onClick={() => onOpenWorker(w!.id)} className="flex min-w-0 flex-1 items-center gap-2 text-left">
-                  <WorkerAvatar worker={w!} size={20} />
-                  <span className={`${FONT.sm} truncate text-foreground`}>{w!.name}</span>
-                  {w!.id === unit.lead_worker_id && <span className="text-[11px] text-muted-foreground">{t('Lead')}</span>}
-                  {w!.role && <span className="truncate text-[12px] text-muted-foreground">{w!.role}</span>}
-                </button>
-                {canArrange && (
-                  <button type="button" aria-label={t('Remove {name} from the team', { name: w!.name })} title={t('Remove from the team')}
-                    onClick={() => removeMember.mutate({ unitId: unit.id, workerId: w!.id })}
-                    className="flex size-6 items-center justify-center rounded-md text-muted-foreground opacity-0 hover:text-foreground focus-visible:opacity-100 group-hover/member:opacity-100">
-                    <X size={14} />
+          <div role="table" aria-label={t('Members')} className="-mx-2 mt-1">
+            <div role="row" className={`${MEMBER_GRID} h-8 text-[12px] text-muted-foreground`}>
+              <span role="columnheader">{t('Name')}</span>
+              <span role="columnheader">{t('Email')}</span>
+              <span role="columnheader">{t('Role')}</span>
+            </div>
+            {rows.map((w) => {
+              const isLead = w.id === unit.lead_worker_id;
+              const role = isLead ? t('Team lead') : t('Member');
+              const sub = w.type === 'ai_agent' ? t('AI agent') : w.role;
+              return (
+                <div key={w.id} role="row" className={`${MEMBER_GRID} min-h-12 rounded-md py-1.5 hover:bg-muted/40`}>
+                  <button role="cell" type="button" onClick={() => onOpenWorker(w.id)} className="flex min-w-0 items-center gap-3 text-left">
+                    <WorkerAvatar worker={w} size={28} />
+                    <span className="min-w-0">
+                      <span className={`${FONT.sm} block truncate font-medium text-foreground`}>{w.name}</span>
+                      {sub && <span className="block truncate text-[12px] text-muted-foreground">{sub}</span>}
+                    </span>
                   </button>
-                )}
-              </div>
-            ))}
+                  <span role="cell" className={`${FONT.sm} truncate text-muted-foreground`}>{w.email ?? '—'}</span>
+                  <span role="cell" className="min-w-0">
+                    {canArrange ? (
+                      <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                          <button type="button" aria-label={t('Role of {name}: {role}', { name: w.name, role })}
+                            className={`${ROLE_CHIP} ${isLead ? ROLE_LEAD : ROLE_MEMBER} hover:brightness-95`}>{role}</button>
+                        </DropdownMenuTrigger>
+                        <MenuShell as="dropdown" align="start">
+                          <DropdownMenuItem onSelect={() => setLead(w.id)}>{t('Team lead')}{isLead && <MenuCheck />}</DropdownMenuItem>
+                          <DropdownMenuItem onSelect={() => { if (isLead) setLead(null); }}>{t('Member')}{!isLead && <MenuCheck />}</DropdownMenuItem>
+                          <div className={MENU_SEPARATOR} />
+                          <DropdownMenuItem onSelect={() => {
+                            if (isLead) setLead(null);
+                            removeMember.mutate({ unitId: unit.id, workerId: w.id });
+                          }}><MenuIcon name="delete" />{t('Remove from the team')}</DropdownMenuItem>
+                        </MenuShell>
+                      </DropdownMenu>
+                    ) : <span className={`${ROLE_CHIP} ${isLead ? ROLE_LEAD : ROLE_MEMBER}`}>{role}</span>}
+                  </span>
+                </div>
+              );
+            })}
           </div>
         )}
       </section>
     </div>
   );
 }
+
+/** "+ Add a member" for the team page's header: the Space's Workers not in
+ *  the team yet. Only the Space's owners arrange teams. */
+export function AddTeamMember({ unitId }: { unitId: string }) {
+  const { t } = useI18n();
+  const { members } = useOrgUnits();
+  const { workers } = useTeamRoster();
+  const canArrange = useSpaceRole(useActiveSpaceId()) === 'owner';
+  const { addMember } = useOrgUnitActions();
+  const direct = new Set(members.filter((m) => m.unit_id === unitId).map((m) => m.worker_id));
+  const outside = workers.filter((w) => !direct.has(w.id)).sort((a, b) => a.name.localeCompare(b.name));
+  if (!canArrange || outside.length === 0) return null;
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button variant="ghost" size="sm"><Plus size={14} />{t('Add a member')}</Button>
+      </DropdownMenuTrigger>
+      <MenuShell as="dropdown" align="end" className="max-h-[320px] overflow-auto">
+        {outside.map((w) => (
+          <DropdownMenuItem key={w.id} onSelect={() => addMember.mutate({ unitId, workerId: w.id })}>
+            <WorkerAvatar worker={w} size={18} /><span className="truncate">{w.name}</span>
+          </DropdownMenuItem>
+        ))}
+      </MenuShell>
+    </DropdownMenu>
+  );
+}
+
+/** Name takes what is left; email and role keep a readable width. */
+const MEMBER_GRID = 'grid grid-cols-[minmax(0,1fr)_minmax(104px,240px)_minmax(104px,160px)] items-center gap-3 px-2';
+const ROLE_CHIP = 'inline-flex h-6 max-w-full items-center truncate rounded-[6px] px-2 text-[12px] font-medium';
+const ROLE_LEAD = 'bg-[var(--accent-subtle)] text-[var(--accent-default)]';
+const ROLE_MEMBER = 'bg-[var(--surface-strong)] text-muted-foreground';
 
 /** The units a Worker belongs to, for their profile; each opens its unit. */
 export function WorkerUnits({ workerId, onOpenUnit }: { workerId: string; onOpenUnit: (unitId: string) => void }) {
