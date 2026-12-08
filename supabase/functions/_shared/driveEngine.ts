@@ -22,6 +22,7 @@ import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
 export const DRIVE_ATTEMPT_CAP = 3;
 export const DRIVE_CAP_GRACE_MS = 10 * 60_000;
 import { OPEN_RUN_STATUSES } from "./runStatus.ts";
+import { isExternallyDelegatedRunner } from "./runnerTools.ts";
 
 export interface PausedRunRow {
   id: string;
@@ -261,9 +262,12 @@ export async function runDriveEngine(
     const successors: SuccessorRow[] = [];
     if (successorIds.length) {
       const { data: els } = await admin.from("elements")
-        .select("id, status, claim_expires_at")
+        .select("id, status, claim_expires_at, runner")
         .in("id", successorIds).in("status", ["todo", "in_progress"]);
-      for (const el of (els ?? []) as { id: string; status: string; claim_expires_at: string | null }[]) {
+      for (const el of (els ?? []) as { id: string; status: string; claim_expires_at: string | null; runner?: string | null }[]) {
+        // CM-15: Elements delegated to an external runner (e.g. claude-code) are
+        // owned externally — Clayware's in-app drive engine never claims or starts them.
+        if (isExternallyDelegatedRunner(el.runner)) continue;
         if (el.claim_expires_at && Date.parse(el.claim_expires_at) > now.getTime()) continue;
         const { count: openCount } = await admin.from("agent_runs")
           .select("id", { count: "exact", head: true })

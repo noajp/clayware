@@ -2,7 +2,7 @@ import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
 import type { BoardActor, ToolDef, ToolResult } from "./boardTools.ts";
 import { resolveConnectionProposal } from "./connectProposal.ts";
 import { CONNECTOR_PRESET_NAMES, connectorNeeds, foldConnectorName, type ConnectorNeed } from "./connectorNeeds.ts";
-import { buildConnectorPresetRow, connectorPresetForName } from "./connectorPresets.ts";
+import { buildConnectorPresetRow, CONNECTOR_PRESETS, connectorPresetById, connectorPresetForName } from "./connectorPresets.ts";
 import { ensureIntegrationCredentialRequest, type CaptureIntegrationRow } from "./credentialRequests.ts";
 import {
   liveConnectionAsks,
@@ -87,6 +87,7 @@ export const CONNECTION_TOOLS: ToolDef[] = [
           items: { type: "string" },
           description: "接続したいコネクタの公式名または preset id（最大5）",
         },
+        registryId: { type: "string", description: "searchConnectorDirectory で見つけたプリセット / レジストリ id（任意。サーバー側で再検証して公式名に変換する）" },
         waitingFor: { type: "string", description: "その接続を待っている仕事" },
         spaceId: { type: "string", description: "Space（activity_space）UUID。省略時は入口の文脈の Space" },
       },
@@ -121,6 +122,18 @@ export const CONNECTION_TOOLS: ToolDef[] = [
         targetIntegrationId: { type: "string", description: "既存接続の更新下書きにする場合、その接続の UUID（任意）" },
       },
       required: ["name", "purpose"],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "searchConnectorDirectory",
+    description:
+      "Clayware が対応している外部コネクタ（プリセット・ディレクトリ）を名前や用途のキーワードで検索する。未知のサービスに繋ぎたいとき、下書き（startConnectionDraft）を作る前に既存の対応コネクタが無いか確認するために使う。",
+    input_schema: {
+      type: "object",
+      properties: {
+        query: { type: "string", description: "検索するサービス名やキーワード（空または省略時は一覧）" },
+      },
       additionalProperties: false,
     },
   },
@@ -708,6 +721,25 @@ async function startConnectionDraft(
   };
 }
 
+/** Pure (CM-09). Searches built-in connector presets / directory by substring. */
+export function searchConnectorDirectoryMatches(query: string): {
+  id: string; name: string; kind: string; authType: string; description: string;
+}[] {
+  const q = (query ?? "").trim().toLowerCase();
+  const matched = CONNECTOR_PRESETS.filter((p) => {
+    if (!q) return true;
+    const hay = `${p.id} ${p.name} ${p.description ?? ""} ${p.kind} ${p.auth}`.toLowerCase();
+    return hay.includes(q);
+  });
+  return matched.slice(0, 20).map((p) => ({
+    id: p.id,
+    name: p.name,
+    kind: p.kind,
+    authType: p.auth,
+    description: p.description ?? "",
+  }));
+}
+
 export async function runConnectionTool(
   db: SupabaseClient,
   name: string,
@@ -719,8 +751,27 @@ export async function runConnectionTool(
   switch (name) {
     case "listConnections":
       return await listConnections(db, input, ambientSpaceId);
-    case "proposeConnection":
-      return await proposeConnection(db, input, actor, ambientSpaceId, entry);
+    case "searchConnectorDirectory": {
+      const q = typeof input.query === "string" ? input.query : "";
+      const hits = searchConnectorDirectoryMatches(q);
+      return { ok: true, data: { query: q, results: hits }, meta: { rows: hits.length } };
+    }
+    case "proposeConnection": {
+      // CM-09: server-side re-lookup of registryId against presets so unverified
+      // client endpoints are never trusted.
+      const regId = typeof input.registryId === "string" ? input.registryId.trim() : "";
+      let nextInput = input;
+      if (regId) {
+        const hit = connectorPresetById(regId);
+        if (hit) {
+          const existingNames = Array.isArray(input.names) ? input.names.filter((x): x is string => typeof x === "string") : [];
+          if (!existingNames.some((n) => foldConnectorName(n) === foldConnectorName(hit.name))) {
+            nextInput = { ...input, names: [hit.name, ...existingNames].slice(0, 5) };
+          }
+        }
+      }
+      return await proposeConnection(db, nextInput, actor, ambientSpaceId, entry);
+    }
     case "listConnectionDrafts":
       return await listConnectionDrafts(db, input, ambientSpaceId);
     case "startConnectionDraft":

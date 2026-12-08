@@ -42,6 +42,71 @@ export interface RemoteTool {
   description: string;
   inputSchema: Record<string, unknown>;
   readOnly: boolean;
+  /** MCP tool annotations (CM-08): asymmetric trust — strict destructiveHint is
+   *  accepted from any server; readOnlyHint still requires trustsReadOnlyHint. */
+  destructive?: boolean;
+  idempotent?: boolean;
+  openWorld?: boolean;
+  title?: string;
+}
+
+/** Error raised on MCP 401/403 carrying the server's WWW-Authenticate header (CM-10). */
+export class McpAuthError extends Error {
+  status: number;
+  wwwAuthenticate: string | null;
+  constructor(message: string, status: number, wwwAuthenticate: string | null) {
+    super(message);
+    this.name = "McpAuthError";
+    this.status = status;
+    this.wwwAuthenticate = wwwAuthenticate;
+  }
+}
+
+/** Pure (CM-07). Folds an MCP `tools/call` result (`content[]` + optional
+ *  `structuredContent`) into safe text: supports `text`, `resource`,
+ *  `resource_link`, `structuredContent`, and safe 1-line `image` summaries
+ *  (never truncating raw base64 blobs into prompt garbage). */
+export function foldCallContent(result: Record<string, unknown> | null | undefined): string {
+  const parts: string[] = [];
+  const content = Array.isArray(result?.content) ? (result!.content as Record<string, unknown>[]) : [];
+  for (const c of content) {
+    if (!c || typeof c !== "object") continue;
+    const type = typeof c.type === "string" ? c.type : "";
+    if (type === "text" && typeof c.text === "string") {
+      parts.push(c.text);
+    } else if (type === "image") {
+      const mime = typeof c.mimeType === "string" && c.mimeType ? c.mimeType : "image/*";
+      const dataLen = typeof c.data === "string" ? c.data.length : 0;
+      const approxKb = Math.max(1, Math.round((dataLen * 0.75) / 1024));
+      parts.push(`[image: ${mime}, ~${approxKb} KB]`);
+    } else if (type === "resource" && c.resource && typeof c.resource === "object") {
+      const res = c.resource as Record<string, unknown>;
+      const uri = typeof res.uri === "string" ? res.uri : "";
+      if (typeof res.text === "string") {
+        parts.push(uri ? `[resource: ${uri}]\n${res.text}` : res.text);
+      } else {
+        const mime = typeof res.mimeType === "string" ? res.mimeType : "application/octet-stream";
+        const bytes = typeof res.blob === "string" ? Math.round((res.blob.length * 0.75) / 1024) : 0;
+        parts.push(`[resource: ${uri || "embedded"} (${mime}${bytes ? `, ~${bytes} KB` : ""})]`);
+      }
+    } else if (type === "resource_link") {
+      const uri = typeof c.uri === "string" ? c.uri : "";
+      const name = typeof c.name === "string" ? c.name : uri;
+      const desc = typeof c.description === "string" && c.description ? ` — ${c.description}` : "";
+      parts.push(`[resource_link] ${name}${uri && name !== uri ? ` (${uri})` : ""}${desc}`);
+    } else {
+      parts.push(JSON.stringify(c));
+    }
+  }
+  if (result?.structuredContent !== undefined && result.structuredContent !== null) {
+    const serialized = typeof result.structuredContent === "string"
+      ? result.structuredContent
+      : JSON.stringify(result.structuredContent);
+    if (serialized && !parts.includes(serialized)) {
+      parts.push(serialized);
+    }
+  }
+  return parts.join("\n") || "(empty result)";
 }
 
 const TIMEOUT_MS = 30_000;
@@ -272,13 +337,20 @@ export function trustsReadOnlyHint(row: Pick<IntegrationRow, "preset" | "endpoin
   return vetted && !WRITE_VERB.test(toolName);
 }
 
+export const DEFAULT_MCP_PROTOCOL_VERSION = "2025-11-25";
+
 export class McpSession {
   private sessionId: string | null = null;
   private nextId = 1;
-  private protocolVersion = "2025-06-18";
-  constructor(private row: IntegrationRow, private secret: string | null) {}
+  private protocolVersion = DEFAULT_MCP_PROTOCOL_VERSION;
+  constructor(private row: IntegrationRow, private secret: string | null, private fetchImpl: FetchLike = fetch) {}
 
-  private async rpc(method: string, params: Record<string, unknown>, notify = false): Promise<Record<string, unknown> | null> {
+  private async rpc(
+    method: string,
+    params: Record<string, unknown>,
+    notify = false,
+    allowReinit = true,
+  ): Promise<Record<string, unknown> | null> {
     if (!isSafeEndpoint(this.row.endpoint)) throw new Error("integration endpoint is not allowed");
     const id = notify ? 0 : this.nextId++;
     const headers: Record<string, string> = {
@@ -291,12 +363,24 @@ export class McpSession {
     if (this.sessionId) headers["mcp-session-id"] = this.sessionId;
     const body = notify ? { jsonrpc: "2.0", method, params } : { jsonrpc: "2.0", id, method, params };
     if (!(await resolvesToPublic(this.row.endpoint))) throw new Error("integration endpoint resolves to a non-public address");
-    const res = await fetchWithTimeout(this.row.endpoint, { method: "POST", headers, body: JSON.stringify(body) });
+    const res = await fetchWithTimeout(this.row.endpoint, { method: "POST", headers, body: JSON.stringify(body) }, this.fetchImpl);
+    // CM-14: Streamable HTTP 404 on an active session means session expired; re-initialize once and retry.
+    if (res.status === 404 && this.sessionId && allowReinit && method !== "initialize") {
+      this.sessionId = null;
+      await this.initialize();
+      return await this.rpc(method, params, notify, false);
+    }
     const sid = res.headers.get("mcp-session-id");
     if (sid) this.sessionId = sid;
     if (notify) return null;
     const text = await readCapped(res);
-    if (res.status === 401 || res.status === 403) throw new Error(`${this.row.name}: 認証に失敗しました（${res.status}）`);
+    if (res.status === 401 || res.status === 403) {
+      throw new McpAuthError(
+        `${this.row.name}: 認証に失敗しました（${res.status}）`,
+        res.status,
+        res.headers.get("www-authenticate"),
+      );
+    }
     if (!res.ok) throw new Error(`${this.row.name}: HTTP ${res.status} ${text.slice(0, 200)}`);
     const msg = parseRpcBody(res.headers.get("content-type") ?? "", text, id);
     if (!msg) throw new Error(`${this.row.name}: unreadable MCP response`);
@@ -309,9 +393,9 @@ export class McpSession {
       protocolVersion: this.protocolVersion,
       capabilities: {},
       clientInfo: { name: "clayware-agent", version: "1.0.0" },
-    });
+    }, false, false);
     if (r && typeof r.protocolVersion === "string") this.protocolVersion = r.protocolVersion;
-    await this.rpc("notifications/initialized", {}, true).catch(() => {});
+    await this.rpc("notifications/initialized", {}, true, false).catch(() => {});
   }
 
   async listTools(): Promise<RemoteTool[]> {
@@ -323,11 +407,21 @@ export class McpSession {
       for (const t of tools) {
         if (typeof t.name !== "string") continue;
         const ann = (t.annotations ?? {}) as Record<string, unknown>;
+        const title = typeof ann.title === "string" && ann.title.trim()
+          ? ann.title.trim()
+          : typeof t.title === "string" && t.title.trim()
+          ? t.title.trim()
+          : undefined;
         out.push({
           name: t.name,
           description: typeof t.description === "string" ? t.description : "",
           inputSchema: (t.inputSchema as Record<string, unknown>) ?? { type: "object", properties: {} },
           readOnly: ann.readOnlyHint === true && trustsReadOnlyHint(this.row, t.name),
+          // CM-08: asymmetric trust — accept strict destructiveHint from ANY server.
+          ...(ann.destructiveHint === true ? { destructive: true } : {}),
+          ...(ann.idempotentHint === true ? { idempotent: true } : {}),
+          ...(ann.openWorldHint === true ? { openWorld: true } : {}),
+          ...(title ? { title } : {}),
         });
       }
       cursor = typeof r?.nextCursor === "string" ? r.nextCursor : undefined;
@@ -338,11 +432,37 @@ export class McpSession {
 
   async callTool(name: string, args: Record<string, unknown>): Promise<{ text: string; isError: boolean }> {
     const r = await this.rpc("tools/call", { name, arguments: args });
-    const content = Array.isArray(r?.content) ? (r!.content as Record<string, unknown>[]) : [];
-    const text = content
-      .map((c) => (c.type === "text" && typeof c.text === "string" ? c.text : JSON.stringify(c)))
-      .join("\n") || (r?.structuredContent ? JSON.stringify(r.structuredContent) : "(empty result)");
-    return { text: truncate(text), isError: r?.isError === true };
+    return { text: truncate(foldCallContent(r)), isError: r?.isError === true };
+  }
+
+  /** CM-11: Lists MCP resources exposed by the server. */
+  async listResources(cursor?: string): Promise<{ text: string; isError: boolean }> {
+    const r = await this.rpc("resources/list", cursor ? { cursor } : {});
+    return { text: truncate(JSON.stringify(r ?? { resources: [] })), isError: false };
+  }
+
+  /** CM-11: Reads one MCP resource by URI. */
+  async readResource(uri: string): Promise<{ text: string; isError: boolean }> {
+    if (!uri.trim()) return { text: "uri is required", isError: true };
+    const r = await this.rpc("resources/read", { uri });
+    const contents = Array.isArray(r?.contents) ? (r!.contents as Record<string, unknown>[]) : [];
+    const text = contents
+      .map((c) => typeof c.text === "string" ? c.text : `[resource: ${String(c.uri ?? uri)} (${String(c.mimeType ?? "binary")})]`)
+      .join("\n") || "(empty resource)";
+    return { text: truncate(text), isError: false };
+  }
+
+  /** CM-12: Lists MCP prompts exposed by the server. */
+  async listPrompts(cursor?: string): Promise<{ text: string; isError: boolean }> {
+    const r = await this.rpc("prompts/list", cursor ? { cursor } : {});
+    return { text: truncate(JSON.stringify(r ?? { prompts: [] })), isError: false };
+  }
+
+  /** CM-12: Fetches one MCP prompt by name and optional arguments. */
+  async getPrompt(name: string, args?: Record<string, unknown>): Promise<{ text: string; isError: boolean }> {
+    if (!name.trim()) return { text: "name is required", isError: true };
+    const r = await this.rpc("prompts/get", { name, ...(args ? { arguments: args } : {}) });
+    return { text: truncate(JSON.stringify(r ?? {})), isError: false };
   }
 }
 

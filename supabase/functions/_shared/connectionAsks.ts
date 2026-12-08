@@ -36,7 +36,7 @@ import {
 /** An open ask's life: a proposal refreshes it back to a full span. */
 export const CONNECTION_ASK_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 
-export type ConnectionAskEntry = "external" | "panel" | "conversation";
+export type ConnectionAskEntry = "external" | "panel" | "conversation" | "system";
 
 export interface ConnectionAskRow {
   id: string;
@@ -197,6 +197,7 @@ const ENTRY_LABELS: Record<ConnectionAskEntry, string> = {
   external: "外部（MCP）からの提案",
   panel: "Copilot パネルからの提案",
   conversation: "会話からの提案",
+  system: "定期チェックからの検知",
 };
 
 /**

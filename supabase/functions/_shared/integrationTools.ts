@@ -516,10 +516,30 @@ export async function executeIntegrationTool(it: IntegrationTool, call: ToolCall
   // assembly, and never for the approval decision, which reads only the
   // manifest facts gathered from this same tool.
   const binding = await bindingOf(it);
+  const callMcpRemote = async () => {
+    const remoteName = it.remote!.name;
+    const sess = binding.session!;
+    if (remoteName === "@resources/list") {
+      return await sess.listResources(typeof call.input.cursor === "string" ? call.input.cursor : undefined);
+    }
+    if (remoteName === "@resources/read") {
+      return await sess.readResource(typeof call.input.uri === "string" ? call.input.uri : "");
+    }
+    if (remoteName === "@prompts/list") {
+      return await sess.listPrompts(typeof call.input.cursor === "string" ? call.input.cursor : undefined);
+    }
+    if (remoteName === "@prompts/get") {
+      const pArgs = call.input.arguments && typeof call.input.arguments === "object" && !Array.isArray(call.input.arguments)
+        ? (call.input.arguments as Record<string, unknown>)
+        : undefined;
+      return await sess.getPrompt(typeof call.input.name === "string" ? call.input.name : "", pArgs);
+    }
+    return await sess.callTool(remoteName, call.input);
+  };
   const raw = it.drive && it.remote
     ? await runDriveTool(it.remote.name, call.input, binding.secret ?? "")
     : it.remote && binding.session
-      ? await binding.session.callTool(it.remote.name, call.input)
+      ? await callMcpRemote()
       : await callHttp(it.integration, binding.secret, httpInput);
   // Named response shaping (P1T; manifestTransforms.ts): a command
   // that names a transform has its live answer shaped here — after
