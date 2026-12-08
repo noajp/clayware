@@ -25,7 +25,7 @@ import {
   loadLandedToolOutcomes, reconcileDanglingTurn,
 } from "../../../_shared/turnJournal.ts";
 import { makeUsageRecorder, responseUsageMeta } from "../usage.ts";
-import { conversationFileIds, streamContainerId, webStepsWithResults } from "../../../_shared/webTools.ts";
+import { conversationFileIds, streamContainerId, webSourcesOf, webStepsWithResults, type WebSourceEntry } from "../../../_shared/webTools.ts";
 import { approvalSummary, webSteps } from "../../agentTools.ts";
 import { approvalDisplayForCall, type ApprovalDisplay } from "../../../_shared/integrationTools.ts";
 import { catalogTool, runCatalogTool } from "../../../_shared/catalog.ts";
@@ -203,6 +203,8 @@ export async function chat(a: ExecArgs, said: string): Promise<void> {
   let lastContextTokens = 0;
   let compactedThisTurn = false;
   let remindersThisMessage = 0;
+  const turnSources: WebSourceEntry[] = [];
+  const seenSourceUrls = new Set<string>();
   const messageStartTurns = isMessage ? state.turns : (run.transcript?.messageStartTurns ?? state.turns);
   let messageContinuations = isMessage ? 0 : (run.transcript?.messageContinuations ?? 0);
   let announced: ChatAnnounced = retiredPrefix ? {} : (run.transcript?.announced ?? {});
@@ -746,13 +748,13 @@ export async function chat(a: ExecArgs, said: string): Promise<void> {
     const files = (a.body.attachments ?? [])
       .map((f) => ({ name: typeof f.name === "string" ? f.name : "", mediaType: typeof f.mediaType === "string" ? f.mediaType : "" }))
       .filter((f) => f.name);
+    const rawAttachments = a.body.attachments ?? [];
+    const uploadedPdfFileIds: Record<number, string> = {};
     let userContent: string | Block[];
     try {
       // chat-media-file-ids: upload PDF attachments to Anthropic Files API so the
       // transcript keeps a compact file_id reference instead of 10MB+ base64.
       // Falls back seamlessly to base64 if upload fails or key is absent.
-      const uploadedPdfFileIds: Record<number, string> = {};
-      const rawAttachments = a.body.attachments ?? [];
       if (a.anthropicKey && !(callState.disabled ?? []).includes("files-api") && rawAttachments.some((f) => f.mediaType === "application/pdf")) {
         const fileClient = new Anthropic({ apiKey: a.anthropicKey });
         for (let idx = 0; idx < rawAttachments.length; idx++) {
@@ -790,6 +792,51 @@ export async function chat(a: ExecArgs, said: string): Promise<void> {
         resumedAssistantMessage({ text: `添付ファイルを使えませんでした: ${reason}` })]);
       await rest("awaiting_input", "添付ファイルを使えませんでした");
       return;
+    }
+    const keptFiles = rawAttachments
+      .map((f, idx) => {
+        const name = typeof f.name === "string" ? f.name : "";
+        const mediaType = typeof f.mediaType === "string" ? f.mediaType : "";
+        const fid = uploadedPdfFileIds[idx] ?? (typeof f.fileId === "string" && /^file_[A-Za-z0-9]+$/.test(f.fileId) ? f.fileId : undefined);
+        return { name, mediaType, ...(fid ? { fileId: fid } : {}) };
+      })
+      .filter((f) => f.name);
+    // CUX-12 / CUX-13: validate @mention / /harness refs under userDb (RLS!)
+    // so only caller-readable entities enter the prompt and saved history.
+    const verifiedRefs: { kind: string; id: string; title: string }[] = [];
+    if (Array.isArray(a.body.refs) && a.body.refs.length > 0) {
+      const seenRef = new Set<string>();
+      for (const raw of a.body.refs.slice(0, 8)) {
+        const kind = typeof raw?.kind === "string" ? raw.kind : "";
+        const id = typeof raw?.id === "string" ? raw.id.trim() : "";
+        if (!id || seenRef.has(`${kind}:${id}`)) continue;
+        seenRef.add(`${kind}:${id}`);
+        try {
+          if (kind === "element") {
+            const { data } = await userDb.from("elements").select("id, title").eq("id", id).maybeSingle();
+            if (data?.id) verifiedRefs.push({ kind, id: data.id, title: String(data.title ?? "") });
+          } else if (kind === "object") {
+            const { data } = await userDb.from("objects").select("id, name").eq("id", id).maybeSingle();
+            if (data?.id) verifiedRefs.push({ kind, id: data.id, title: String(data.name ?? "") });
+          } else if (kind === "strategy") {
+            const { data } = await userDb.from("strategies").select("id, name").eq("id", id).maybeSingle();
+            if (data?.id) verifiedRefs.push({ kind, id: data.id, title: String(data.name ?? "") });
+          } else if (kind === "file") {
+            const { data } = await userDb.from("files").select("id, name").eq("id", id).maybeSingle();
+            if (data?.id) verifiedRefs.push({ kind, id: data.id, title: String(data.name ?? "") });
+          } else if (kind === "harness") {
+            const { data } = await userDb.from("ai_definitions").select("id, name, enabled").eq("id", id).maybeSingle();
+            if (data?.id && data.enabled !== false) verifiedRefs.push({ kind, id: data.id, title: String(data.name ?? "") });
+          }
+        } catch { /* ignore unreadable ref */ }
+      }
+      if (verifiedRefs.length > 0) {
+        const refLines = verifiedRefs.map((r) => `- ${r.kind}: ${r.title} (id: ${r.id})`).join("\n");
+        const refBlock: Block = { type: "text", text: `<clay-refs>\nユーザーが明示的に参照した対象:\n${refLines}\n</clay-refs>` };
+        userContent = typeof userContent === "string"
+          ? [{ type: "text", text: userContent }, refBlock]
+          : [...userContent, refBlock];
+      }
     }
     // Append <clay-memory> as an independent text block inside the user message
     // (never inside role:'system' and never saved to ai_sessions.messages; memory-turn-block-append-only).
@@ -987,7 +1034,13 @@ export async function chat(a: ExecArgs, said: string): Promise<void> {
       }
     }
     await updateCopilotSessionMessages(admin, sessionId, (messages) => [...messages,
-      { role: "user", content: said, at: Date.now(), ...(files.length ? { attachments: files } : {}) }]);
+      {
+        role: "user",
+        content: said,
+        at: Date.now(),
+        ...(keptFiles.length ? { attachments: keptFiles } : {}),
+        ...(verifiedRefs.length ? { refs: verifiedRefs } : {}),
+      }]);
     await bound("message", (said.split("\n")[0] || files[0]?.name || "（ファイル）").slice(0, 200), said || null);
     await saveTranscript();
   }
@@ -1401,6 +1454,13 @@ export async function chat(a: ExecArgs, said: string): Promise<void> {
       }
       if (streamedContainer) containerId = streamedContainer;
       const final = await stream.finalMessage();
+      // CUX-14: collect web search / fetch sources consulted in this call (deduped, capped at 12).
+      for (const src of webSourcesOf([{ role: "assistant", content: final.content }]).sources) {
+        if (turnSources.length >= 12) break;
+        if (seenSourceUrls.has(src.url)) continue;
+        seenSourceUrls.add(src.url);
+        turnSources.push(src);
+      }
       // chat-context-meter: capture latest prompt context size (input + cache read + cache write).
       lastContextTokens = (final.usage?.input_tokens ?? 0)
         + (final.usage?.cache_read_input_tokens ?? 0)
@@ -1555,6 +1615,7 @@ export async function chat(a: ExecArgs, said: string): Promise<void> {
             }
             : {}),
           ...(requestedEffort ? { effort: requestedEffort } : {}),
+          ...(turnSources.length ? { sources: turnSources } : {}),
         })]);
       // Memory (memory-capture-repair): run distillation synchronously BEFORE
       // rest("awaiting_input") using Haiku 5.5 so recordUsage never races the

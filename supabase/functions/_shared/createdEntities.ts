@@ -13,9 +13,9 @@
 // been deleted — never as the displayed truth over a live row.
 
 export interface CreatedEntity {
-  kind: "element" | "object" | "strategy" | "pull_request";
+  kind: "element" | "object" | "strategy" | "pull_request" | "file";
   id: string;
-  /** The Element's title / the Object's or Portfolio's name, as created. */
+  /** The Element's title / the Object's or Portfolio's name / the File's name, as created. */
   title: string;
   /** An Element's display_id (ELE-NNN), when its result carried one. */
   displayId?: string;
@@ -32,6 +32,11 @@ export interface CreatedEntity {
   repo?: string;
   number?: number;
   state?: string;
+  /** A created file's metadata snapshot (CUX-16). */
+  mimeType?: string;
+  sizeBytes?: number;
+  ownerKind?: string;
+  ownerId?: string;
 }
 
 function rowOf(data: unknown): Record<string, unknown> | null {
@@ -95,6 +100,34 @@ export function createdOf(toolName: string, data: unknown): CreatedEntity[] | un
       const id = row ? text(row.id) : undefined;
       const title = row ? text(row.name) : undefined;
       return id && title ? [{ kind: "strategy", id, title }] : undefined;
+    }
+    case "writeFile":
+    case "createDocument":
+    case "saveGeneratedFile": {
+      const row = rowOf(data);
+      if (!row) return undefined;
+      const id = text(row.id);
+      const title = text(row.name) ?? text(row.filename) ?? text(row.title);
+      if (!id || !title) return undefined;
+      const mimeType = text(row.mimeType) ?? text(row.mime_type);
+      const sizeBytes = typeof row.size === "number" && row.size >= 0
+        ? row.size
+        : typeof row.size_bytes === "number" && row.size_bytes >= 0
+        ? row.size_bytes
+        : typeof row.sizeBytes === "number" && row.sizeBytes >= 0
+        ? row.sizeBytes
+        : undefined;
+      const ownerKind = text(row.ownerKind) ?? text(row.owner_kind);
+      const ownerId = text(row.ownerId) ?? text(row.owner_id);
+      return [{
+        kind: "file",
+        id,
+        title,
+        ...(mimeType ? { mimeType } : {}),
+        ...(sizeBytes !== undefined ? { sizeBytes } : {}),
+        ...(ownerKind ? { ownerKind } : {}),
+        ...(ownerId ? { ownerId } : {}),
+      }];
     }
     default:
       return undefined;

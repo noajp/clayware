@@ -150,19 +150,19 @@ Claude（Messages API・Managed Agents・Claude Code・Agent SDK）の Agentic �
 | 27 | [`chat-rewind`](2026-12-clay-agentic-port/chat-call.md#chat-rewind) | chat-call | P2 | M | sound | 巻き戻し（編集・やり直しを、履歴の先頭部分をそのまま残す形にする） | 完了 |
 | 28 | [`chat-context-meter`](2026-12-clay-agentic-port/chat-call.md#chat-context-meter) | chat-call | P2 | S | sound | 文脈の使用量の表示（token counting の代わりに応答の usage を使う） | 完了 |
 | 29 | [`chat-turn-reminder`](2026-12-clay-agentic-port/chat-call.md#chat-turn-reminder) | chat-call | P2 | S | needs_change | そのターンだけ効く注意書き（clear_at:'next_user_message' の system メッセージ） | 完了 |
-| 30 | [`CUX-04`](2026-12-clay-agentic-port/chat-ux.md#cux-04) | chat-ux | P1 | L | needs_change | メッセージのキューと steering（応答中に次の指示を送る）、run を保ったままの中断 | 未着手 |
-| 31 | [`CUX-07`](2026-12-clay-agentic-port/chat-ux.md#cux-07) | chat-ux | P1 | M | needs_change | 進捗の表示（thinking の updates、道具とサーバー側道具の経過） | 未着手 |
-| 32 | [`CUX-09`](2026-12-clay-agentic-port/chat-ux.md#cux-09) | chat-ux | P1 | S | sound | 会話の編集・やり直し・fork | 未着手 |
-| 33 | [`CUX-10`](2026-12-clay-agentic-port/chat-ux.md#cux-10) | chat-ux | P1 | M | needs_change | モデルと effort の選択 | 未着手 |
-| 34 | [`CUX-11`](2026-12-clay-agentic-port/chat-ux.md#cux-11) | chat-ux | P1 | S | needs_change | コンテキストと費用のメーター | 未着手 |
-| 35 | [`CUX-12`](2026-12-clay-agentic-port/chat-ux.md#cux-12) | chat-ux | P1 | M | needs_change | スラッシュコマンド（Skills を名前で呼ぶ） | 未着手 |
-| 36 | [`CUX-13`](2026-12-clay-agentic-port/chat-ux.md#cux-13) | chat-ux | P1 | M | sound | @ メンションで文脈を固定する | 未着手 |
-| 37 | [`CUX-14`](2026-12-clay-agentic-port/chat-ux.md#cux-14) | chat-ux | P1 | S | sound | Web の出典（citations / sources）の表示 | 未着手 |
-| 38 | [`CUX-16`](2026-12-clay-agentic-port/chat-ux.md#cux-16) | chat-ux | P1 | S | sound | 生成したファイルの表示（成果物カード） | 未着手 |
-| 39 | [`CUX-17`](2026-12-clay-agentic-port/chat-ux.md#cux-17) | chat-ux | P2 | M | needs_change | 添付ファイルの持ち方（会話に残る・やり直しで送り直せる） | 未着手 |
-| 40 | [`CUX-18`](2026-12-clay-agentic-port/chat-ux.md#cux-18) | chat-ux | P2 | S | sound | 会話の検索（本文まで） | 未着手 |
-| 41 | [`CUX-19`](2026-12-clay-agentic-port/chat-ux.md#cux-19) | chat-ux | P2 | S | sound | キーボード操作 | 未着手 |
-| 42 | [`CUX-21`](2026-12-clay-agentic-port/chat-ux.md#cux-21) | chat-ux | P2 | M | needs_change | ライブ更新（ポーリングをやめ、変化の合図で読む） | 未着手 |
+| 30 | [`CUX-04`](2026-12-clay-agentic-port/chat-ux.md#cux-04) | chat-ux | P1 | L | needs_change | メッセージのキューと steering（応答中に次の指示を送る）、run を保ったままの中断 | 完了 |
+| 31 | [`CUX-07`](2026-12-clay-agentic-port/chat-ux.md#cux-07) | chat-ux | P1 | M | needs_change | 進捗の表示（thinking の updates、道具とサーバー側道具の経過） | 完了 |
+| 32 | [`CUX-09`](2026-12-clay-agentic-port/chat-ux.md#cux-09) | chat-ux | P1 | S | sound | 会話の編集・やり直し・fork | 完了 |
+| 33 | [`CUX-10`](2026-12-clay-agentic-port/chat-ux.md#cux-10) | chat-ux | P1 | M | needs_change | モデルと effort の選択 | 完了 |
+| 34 | [`CUX-11`](2026-12-clay-agentic-port/chat-ux.md#cux-11) | chat-ux | P1 | S | needs_change | コンテキストと費用のメーター | 完了 |
+| 35 | [`CUX-12`](2026-12-clay-agentic-port/chat-ux.md#cux-12) | chat-ux | P1 | M | needs_change | スラッシュコマンド（Skills を名前で呼ぶ） | 完了 |
+| 36 | [`CUX-13`](2026-12-clay-agentic-port/chat-ux.md#cux-13) | chat-ux | P1 | M | sound | @ メンションで文脈を固定する | 完了 |
+| 37 | [`CUX-14`](2026-12-clay-agentic-port/chat-ux.md#cux-14) | chat-ux | P1 | S | sound | Web の出典（citations / sources）の表示 | 完了 |
+| 38 | [`CUX-16`](2026-12-clay-agentic-port/chat-ux.md#cux-16) | chat-ux | P1 | S | sound | 生成したファイルの表示（成果物カード） | 完了 |
+| 39 | [`CUX-17`](2026-12-clay-agentic-port/chat-ux.md#cux-17) | chat-ux | P2 | M | needs_change | 添付ファイルの持ち方（会話に残る・やり直しで送り直せる） | 完了 |
+| 40 | [`CUX-18`](2026-12-clay-agentic-port/chat-ux.md#cux-18) | chat-ux | P2 | S | sound | 会話の検索（本文まで） | 完了 |
+| 41 | [`CUX-19`](2026-12-clay-agentic-port/chat-ux.md#cux-19) | chat-ux | P2 | S | sound | キーボード操作 | 完了 |
+| 42 | [`CUX-21`](2026-12-clay-agentic-port/chat-ux.md#cux-21) | chat-ux | P2 | M | needs_change | ライブ更新（ポーリングをやめ、変化の合図で読む） | 完了 |
 | 43 | [`clay-instructions`](2026-12-clay-agentic-port/memory-skills.md#clay-instructions) | memory-skills | P1 | M | needs_change | CLAUDE.md(常に読み込む指示。プロジェクト単位と個人単位)と、subagent 定義の system prompt。 | 未着手 |
 | 44 | [`memory-verbs-auto-memory`](2026-12-clay-agentic-port/memory-skills.md#memory-verbs-auto-memory) | memory-skills | P1 | M | needs_change | memory tool の create / str_replace / delete / rename と、Claude Code の a… | 未着手 |
 | 45 | [`memory-search-lexical`](2026-12-clay-agentic-port/memory-skills.md#memory-search-lexical) | memory-skills | P1 | S | needs_change | memory tool の view(/memories を確実に引ける)に当たる、検索の当たりやすさ。 | 未着手 |

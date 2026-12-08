@@ -47,8 +47,8 @@ export function createdOf(parsed: unknown): CreatedEntity[] | undefined {
   const out: CreatedEntity[] = [];
   for (const entry of raw) {
     if (!entry || typeof entry !== 'object') continue;
-    const { kind, id, title, displayId, status, objectId, url, repo, number, state } = entry as Record<string, unknown>;
-    if (kind !== 'element' && kind !== 'object' && kind !== 'strategy' && kind !== 'pull_request') continue;
+    const { kind, id, title, displayId, status, objectId, url, repo, number, state, mimeType, sizeBytes, ownerKind, ownerId } = entry as Record<string, unknown>;
+    if (kind !== 'element' && kind !== 'object' && kind !== 'strategy' && kind !== 'pull_request' && kind !== 'file') continue;
     if (typeof id !== 'string' || !id || typeof title !== 'string' || !title) continue;
     out.push({
       kind, id, title,
@@ -59,6 +59,10 @@ export function createdOf(parsed: unknown): CreatedEntity[] | undefined {
       ...(typeof repo === 'string' && repo ? { repo } : {}),
       ...(typeof number === 'number' && number > 0 ? { number } : {}),
       ...(typeof state === 'string' && state ? { state } : {}),
+      ...(typeof mimeType === 'string' && mimeType ? { mimeType } : {}),
+      ...(typeof sizeBytes === 'number' && sizeBytes >= 0 ? { sizeBytes } : {}),
+      ...(typeof ownerKind === 'string' && ownerKind ? { ownerKind } : {}),
+      ...(typeof ownerId === 'string' && ownerId ? { ownerId } : {}),
     });
   }
   return out.length ? out : undefined;

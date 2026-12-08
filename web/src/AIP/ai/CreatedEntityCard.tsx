@@ -12,7 +12,7 @@ import { useElementById } from '@/hooks/elementData';
 import { useObjectById } from '@/hooks/useObjectArchive';
 import { useStrategies } from '@/hooks/strategyData';
 import { useCodeChangeById } from '@/hooks/codeChangeData';
-import { ChevronRight, GitMerge, GitPullRequest, GitPullRequestClosed, GitPullRequestDraft } from '@/ui/icons';
+import { ChevronRight, FileText, GitMerge, GitPullRequest, GitPullRequestClosed, GitPullRequestDraft } from '@/ui/icons';
 import type { CodeChange, ElementStatus } from '@/types/database';
 import { CHART_CARD_CLASS } from './chartColors';
 import { flattenCreated } from './copilotSteps';
@@ -190,6 +190,33 @@ function PullRequestCreatedCard({ entity }: { entity: CreatedEntity }) {
   );
 }
 
+/** A file created or saved during a chat turn (CUX-16: writeFile / createDocument / saveGeneratedFile). */
+function FileCreatedCard({ entity }: { entity: CreatedEntity }) {
+  const { t } = useI18n();
+  const sizeLabel = typeof entity.sizeBytes === 'number'
+    ? entity.sizeBytes >= 1024 * 1024
+      ? `${(entity.sizeBytes / (1024 * 1024)).toFixed(1)} MB`
+      : `${Math.max(1, Math.round(entity.sizeBytes / 1024))} KB`
+    : null;
+  return (
+    <CardShell onOpen={() => openInApp('files', { files: { fileId: entity.id } })}>
+      <FileText size={16} className="shrink-0 text-muted-foreground" />
+      <span className="flex min-w-0 flex-1 flex-col">
+        <span className="min-w-0 truncate text-[13px] text-foreground">{entity.title}</span>
+        <span className="mt-0.5 flex items-center gap-1.5 text-[12px] text-muted-foreground">
+          <span>{t('File')}</span>
+          {sizeLabel && (
+            <>
+              <span aria-hidden>·</span>
+              <span className="tabular-nums">{sizeLabel}</span>
+            </>
+          )}
+        </span>
+      </span>
+    </CardShell>
+  );
+}
+
 /** One created entity's card, its body per kind. */
 export function CreatedEntityCard({ entity }: { entity: CreatedEntity }) {
   switch (entity.kind) {
@@ -199,6 +226,8 @@ export function CreatedEntityCard({ entity }: { entity: CreatedEntity }) {
       return <StrategyCreatedCard entity={entity} />;
     case 'pull_request':
       return <PullRequestCreatedCard entity={entity} />;
+    case 'file':
+      return <FileCreatedCard entity={entity} />;
     default:
       return <ElementCreatedCard entity={entity} />;
   }
