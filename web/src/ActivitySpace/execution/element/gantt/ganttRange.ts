@@ -57,7 +57,10 @@ export function linkRoute(sx: number, sy: number, exit: Run, tx: number, ty: num
     const v = exit === 1 ? Math.max(x1, x2) : Math.min(x1, x2);
     return { points: [[sx, sy], [v, sy], [v, ty], [tx, ty]], mark: [v, (sy + ty) / 2] };
   }
-  if ((x2 - x1) * exit >= 0) {
+  // The second bar lies ahead of the first (however closely): one vertical
+  // halfway between them. Doubling back is only for a second bar that starts
+  // behind the first one's end — a close pair otherwise steps sideways.
+  if ((tx - sx) * exit >= 0) {
     const v = (sx + tx) / 2;
     return { points: [[sx, sy], [v, sy], [v, ty], [tx, ty]], mark: [v, (sy + ty) / 2] };
   }
@@ -66,6 +69,48 @@ export function linkRoute(sx: number, sy: number, exit: Run, tx: number, ty: num
     points: [[sx, sy], [x1, sy], [x1, midY], [x2, midY], [x2, ty], [tx, ty]],
     mark: [x2, (midY + ty) / 2],
   };
+}
+
+/**
+ * Pure. Lines laid side by side instead of on top of each other: each
+ * route's inner verticals (not the runs at the bars) that would sit within
+ * `gap` px of another route's vertical over the same rows move to the nearest
+ * free lane, `gap` apart — never past the corners either side, so a line
+ * still turns the way it did. A mark on a moved vertical moves with it.
+ */
+export function separateLanes(routes: readonly LinkRoute[], gap: number): LinkRoute[] {
+  const out: LinkRoute[] = routes.map((r) => ({
+    points: r.points.map(([x, y]) => [x, y] as [number, number]),
+    mark: [r.mark[0], r.mark[1]],
+  }));
+  const placed: { x: number; y1: number; y2: number; route: number }[] = [];
+  const side = (v: number, edge: number) => Math.sign(v - edge);
+  out.forEach((route, r) => {
+    const pts = route.points;
+    for (let i = 1; i + 2 < pts.length; i++) {
+      const x = pts[i][0];
+      if (pts[i + 1][0] !== x) continue;
+      const y1 = Math.min(pts[i][1], pts[i + 1][1]);
+      const y2 = Math.max(pts[i][1], pts[i + 1][1]);
+      const before = pts[i - 1][0];
+      const after = pts[i + 2][0];
+      const keepsTurns = (c: number) => side(c, before) === side(x, before) && side(c, after) === side(x, after);
+      const free = (c: number) => !placed.some((p) => p.route !== r && Math.abs(p.x - c) < gap
+        && Math.min(y2, p.y2) - Math.max(y1, p.y1) > 1);
+      let lane = x;
+      for (let step = 0; step <= 8; step++) {
+        const c = x + (step % 2 === 1 ? 1 : -1) * Math.ceil(step / 2) * gap;
+        if (keepsTurns(c) && free(c)) { lane = c; break; }
+      }
+      if (lane !== x) {
+        pts[i][0] = lane;
+        pts[i + 1][0] = lane;
+        if (route.mark[0] === x && route.mark[1] >= y1 && route.mark[1] <= y2) route.mark[0] = lane;
+      }
+      placed.push({ x: lane, y1, y2, route: r });
+    }
+  });
+  return out;
 }
 
 /** Pure. A route drawn as an SVG path, its turns rounded by up to `radius`. */

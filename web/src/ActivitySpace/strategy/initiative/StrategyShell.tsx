@@ -6,11 +6,11 @@ import { BoardOrientationToggle, useBoardOrientation } from '@/Function/shared/b
 import { useVisions } from '@/hooks/visionData';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { BarChart3, ClipboardList, Columns3, X } from '@/ui/icons';
+import { BarChart3, ClipboardList, Columns3, GanttChart, X } from '@/ui/icons';
 import { NotePicker } from '@/ActivitySpace/artifacts/notebook/NotePicker';
 import { LinkedNoteEmbed } from '@/ActivitySpace/artifacts/notebook/LinkedNoteEmbed';
 import { EmbedHostContext } from '@/Function/notebook/editor/embedBlocks';
-import { useStrategyEmbeds } from './StrategyEmbeds';
+import { ObjectsGantt, useStrategyEmbeds } from './StrategyEmbeds';
 import { UnplacedFrameLines } from './StrategyFrameLine';
 import { PageActionRow } from '@/Function/shared/PageActionRow';
 import { requestNewDeck } from '@/ActivitySpace/artifacts/slides/newDeckRequest';
@@ -103,10 +103,11 @@ const BOARD_ZONES: Zone[] = ['band', 'main', 'rail'];
 
 /** A Portfolio's views: what it is, and how its work — its own and its
  *  descendants' — is going. */
-type StrategyTab = 'overview' | 'chain' | 'evaluation';
+type StrategyTab = 'overview' | 'chain' | 'timeline' | 'evaluation';
 const STRATEGY_TABS: readonly { id: StrategyTab; label: string; icon: React.ComponentType<{ size?: number }> }[] = [
   { id: 'overview', label: 'Overview', icon: ClipboardList },
   { id: 'chain', label: 'Board', icon: Columns3 },
+  { id: 'timeline', label: 'Timeline', icon: GanttChart },
   { id: 'evaluation', label: 'Evaluation', icon: BarChart3 },
 ];
 
@@ -695,6 +696,14 @@ function StrategyDetailView({
             )}
             <InitiativeMission {...missionProps} objects={boardObjects} via={descendantHolders} />
           </div>
+        ) : tab === 'timeline' ? (
+          // Its Objects — its own and those of the Portfolios under it, as
+          // on the Board — as bars over time, their dependencies drawn
+          // between them; the timeline fills the tab, opens by week so each
+          // bar is long enough to read, and scrolls inside.
+          <div className="flex h-full flex-col">
+            <ObjectsGantt objects={boardObjects} onChanged={embedChanged} onOpenObject={onOpenObject} fill zoom="week" />
+          </div>
         ) : tab === 'evaluation' ? (
           // A scrolling report page like the Overview, not a bounded
           // board: the records of finished runs, aggregated by the
@@ -817,16 +826,18 @@ function StrategyDetailView({
                         // min-h locks the row against the Lead avatar's async
                         // image swap (Fallback initial -> loaded photo mounts a
                         // fraction of a px taller and visibly nudged the row).
-                        className={`flex items-center gap-2 px-2 py-1 min-h-[2.375rem] rounded-md hover:bg-muted/40 transition-colors ${onOpenObject ? 'cursor-pointer' : ''}`}
+                        // The row measures itself (@container): as it narrows the
+                        // columns step aside — Type, then Due, then Lead, then
+                        // Progress — so the name always keeps room to be read.
+                        className={`@container flex items-center gap-2 px-2 py-1 min-h-[2.375rem] rounded-md hover:bg-muted/40 transition-colors ${onOpenObject ? 'cursor-pointer' : ''}`}
                       >
                         <ItemIcon icon={obj.icon} color={obj.color} size={16} className="text-muted-foreground" fallback={<ObjectIcon size={16} />} />
                         {onOpenObject
-                          ? <button type="button" onClick={(e) => { e.stopPropagation(); onOpenObject(obj.id); }} className="text-[13px] font-medium text-foreground truncate flex-1 min-w-0 text-left">{obj.name}</button>
-                          : <span className="text-[13px] font-medium text-foreground truncate flex-1 min-w-0">{obj.name}</span>}
+                          ? <button type="button" onClick={(e) => { e.stopPropagation(); onOpenObject(obj.id); }} className="text-[13px] font-medium text-foreground truncate flex-1 min-w-[7.5rem] text-left">{obj.name}</button>
+                          : <span className="text-[13px] font-medium text-foreground truncate flex-1 min-w-[7.5rem]">{obj.name}</span>}
                         {/* The cells already draw read-only when handed no handler;
                             membership decides whether they get one. */}
-                        {/* On a phone the row keeps the name and its progress. */}
-                        {shows('type') && <div className="w-20 shrink-0 max-md:hidden" title={why} onClick={(e) => e.stopPropagation()}>
+                        {shows('type') && <div className="w-20 shrink-0 @max-[620px]:hidden" title={why} onClick={(e) => e.stopPropagation()}>
                           <TypeCell
                             value={obj.type ?? null}
                             types={objectTypes}
@@ -834,13 +845,13 @@ function StrategyDetailView({
                             onAddType={canTypes ? handleAddType : undefined}
                           />
                         </div>}
-                        {shows('due') && <div className="w-24 shrink-0 max-md:hidden" title={why} onClick={(e) => e.stopPropagation()}>
+                        {shows('due') && <div className="w-24 shrink-0 @max-[530px]:hidden" title={why} onClick={(e) => e.stopPropagation()}>
                           <DueDateCell obj={obj} onObjectUpdate={editable ? handleObjectUpdate : undefined} />
                         </div>}
-                        {shows('lead') && <div className="w-28 shrink-0 max-md:hidden" title={why} onClick={(e) => e.stopPropagation()}>
+                        {shows('lead') && <div className="w-28 shrink-0 @max-[420px]:hidden" title={why} onClick={(e) => e.stopPropagation()}>
                           <LeadCell obj={obj} workers={workers} onObjectUpdate={editable ? handleObjectUpdate : undefined} />
                         </div>}
-                        {shows('progress') && <div className="w-24 shrink-0 flex items-center gap-1.5">
+                        {shows('progress') && <div className="w-24 shrink-0 flex items-center gap-1.5 @max-[260px]:hidden">
                           <ProgressBelt value={progress} className="flex-1" />
                           <span className="text-[11px] text-muted-foreground w-7 text-right tabular-nums shrink-0">{progress}%</span>
                         </div>}

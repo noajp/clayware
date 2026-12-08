@@ -39,8 +39,8 @@ const TAB_TITLE: Record<ObjectTabType, string> = {
   summary: 'Dashboard', elements: 'Elements', overview: 'Overview', gantt: 'Timeline', calendar: 'Calendar',
   workers: 'Member', resource: 'Team', note: 'Note', flow: 'Board',
 };
-// Resource and Workers are one view.
-const ALL_TABS: ObjectTabType[] = ['overview', 'elements', 'flow', 'gantt', 'calendar', 'resource', 'workers'];
+// An Object's people are not a tab: they open from its ⋯ menu.
+const ALL_TABS: ObjectTabType[] = ['overview', 'elements', 'flow', 'gantt', 'calendar'];
 // Tabs that show its Elements through the Elements tab's Filter / Display.
 const FILTERED_TABS: ObjectTabType[] = ['elements', 'gantt', 'calendar'];
 // Elements are added on these, never on Overview or Member.
@@ -154,14 +154,14 @@ function ObjectPage({ object, openedFromId, onNavigate, onRefresh, onViewChange,
     setStored(next);
     saveVisibleTabs(`${VISIBLE_TABS_PREFIX}${object.id}`, next);
   };
-  const shown: ObjectTabType[] = [...new Set(stored.map((type): ObjectTabType => (type === 'resource' ? 'workers' : type)))];
+  const shown: ObjectTabType[] = stored;
   const activeType = shown.includes(active) ? active : shown[0];
   const addTab = (type: ObjectTabType) => {
     if (!stored.includes(type)) keepTabs([...stored, type]);
     selectTab(type);
   };
   const removeTab = (type: ObjectTabType) => {
-    const next = stored.filter((s) => s !== type && !(type === 'workers' && s === 'resource'));
+    const next = stored.filter((s) => s !== type);
     const safe: ObjectTabType[] = next.length > 0 ? next : ['elements'];
     if (activeType === type) selectTab(safe[0]);
     keepTabs(safe);

@@ -35,7 +35,6 @@ import { ElementsBoard } from '@/ActivitySpace/execution/chain/ElementsBoard';
 import { SummaryView } from '@/ActivitySpace/execution/object/summary/SummaryView';
 import { OverviewView } from '@/ActivitySpace/execution/object/overview/OverviewView';
 import { GanttView } from '@/ActivitySpace/execution/element/gantt';
-import { ResourceView } from '@/ActivitySpace/people/workload/ResourceView';
 import { useCustomColumns } from '@/Function/property/useCustomColumns';
 import { ElementDetailView } from '@/ActivitySpace/execution/element/ElementDetailView';
 import { QuickAddElementPopup, type NewElementInput, type QuickAddTemplate } from '@/ActivitySpace/execution/element/QuickAddElementPopup';
@@ -43,7 +42,6 @@ import { BulkActionBar } from '@/ActivitySpace/execution/element/BulkActionBar';
 import { pushUndo } from '@/Function/shared/element/bulkUndo';
 import { useSpaceTypes } from '@/hooks/useSpaceTypes';
 import { useI18n } from '@/Function/i18n/I18nProvider';
-import { ObjectMembersPanel } from '@/ActivitySpace/execution/object/ObjectMembersPanel';
 import { ELEMENT_DETAIL_EVENT, clearElementDetail, pendingElementDetail } from '@/Function/shared/element/elementDetailRequest';
 import { ObjectElementsView } from '@/ActivitySpace/execution/object/ObjectElementsView';
 import type { ListSection } from '@/Function/shared/listTable/shared';
@@ -58,8 +56,7 @@ import { createQuickAddElements, toQuickAddTemplates } from '@/Function/shared/e
 // list rather than a blank pane (see showElementsTab below). A known type
 // without a branch here ('note') keeps its current rendering.
 const KNOWN_OBJECT_TAB_TYPES: ReadonlySet<string> = new Set([
-  'summary', 'elements', 'overview', 'gantt', 'calendar', 'workers',
-  'resource', 'note', 'flow',
+  'summary', 'elements', 'overview', 'gantt', 'calendar', 'note', 'flow',
 ]);
 
 export function ObjectDetailView({ object, onNavigate, onRefresh, tabTypeOverride, hideTabBar, hideActionBar, onElementDetailChange, onViewTypeChange, elementsControls, onViewChange }: {
@@ -185,7 +182,6 @@ export function ObjectDetailView({ object, onNavigate, onRefresh, tabTypeOverrid
         const defaults: { type: ObjectTabType; title: string }[] = [
           { type: 'overview', title: 'Overview' },
           { type: 'elements', title: 'All' },
-          { type: 'workers',  title: 'Team' },
         ];
         for (let i = 0; i < defaults.length; i++) {
           await createObjectTab({
@@ -590,23 +586,6 @@ export function ObjectDetailView({ object, onNavigate, onRefresh, tabTypeOverrid
           </div>
         )}
 
-        {/* Members tab (uses tab_type='workers' so no schema/enum migration
-            is needed). The display title is set via the tab record itself —
-            defaults / backfill use 'Members'. */}
-        {/* People: who is on this Object, then their load on it (what was
-            the Resource tab). */}
-        {(activeTab?.tab_type === 'workers' || activeTab?.tab_type === 'resource') && (
-          <div className="flex min-h-0 flex-1 flex-col overflow-y-auto bg-card">
-            <ObjectMembersPanel object={object} />
-            <div className="min-h-[360px] flex-1 border-t border-border/60">
-              <ResourceView
-                scopeOverride={{ objectIds: [object.id] }}
-                onElementClick={element => setDetailElementId(element.id)}
-                hideHeader
-              />
-            </div>
-          </div>
-        )}
 
 
 

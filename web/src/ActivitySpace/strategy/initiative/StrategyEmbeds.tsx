@@ -58,7 +58,16 @@ function ElementList({ elements, onOpen }: { elements: ElementWithDetails[]; onO
   );
 }
 
-function ObjectsGantt({ objects, onChanged, zoom }: { objects: ClaywareObjectWithChildren[]; onChanged: () => void; zoom: ZoomLevel }) {
+/** A Portfolio's Objects as bars on a timeline, their dependencies drawn
+ *  between them — a block in its description, and its Timeline tab, where
+ *  `fill` lets it take the tab's height. A click on a bar opens the Object. */
+export function ObjectsGantt({ objects, onChanged, zoom, onOpenObject, fill = false }: {
+  objects: ClaywareObjectWithChildren[];
+  onChanged: () => void;
+  zoom: ZoomLevel;
+  onOpenObject?: (objectId: string) => void;
+  fill?: boolean;
+}) {
   const { t } = useI18n();
   const bars = useMemo(() => objects.map(objectToGanttBar), [objects]);
   const ids = useMemo(() => objects.map((o) => o.id), [objects]);
@@ -75,10 +84,11 @@ function ObjectsGantt({ objects, onChanged, zoom }: { objects: ClaywareObjectWit
       };
     });
   }, [objects, dependencies]);
-  if (!objects.length) return <p className="rounded-md border border-border/60 px-3 py-2.5 text-[13px] text-muted-foreground">{t('No Objects yet.')}</p>;
+  if (!objects.length) return <p className={fill ? 'px-8 py-6 text-[13px] text-muted-foreground' : 'rounded-md border border-border/60 px-3 py-2.5 text-[13px] text-muted-foreground'}>{t('No Objects yet.')}</p>;
   return (
-    <div className="h-[320px] overflow-hidden rounded-md border border-border/60">
+    <div className={fill ? 'flex min-h-0 flex-1 flex-col overflow-hidden' : 'h-[320px] overflow-hidden rounded-md border border-border/60'}>
       <GanttView defaultZoom={zoom} rowScale="object" elements={bars} leftHeaderLabel="Objects" onRefresh={onChanged}
+        onElementOpen={onOpenObject ? (bar) => onOpenObject(bar.id) : undefined}
         onItemUpdate={(id, u) => updateObject(id, { start_date: u.start_date, due_date: u.due_date })}
         links={links}
         // Dragged from one bar's end onto another: the second waits for the
@@ -115,7 +125,7 @@ export function useStrategyEmbeds({ elements, objects, onOpenObject, onChanged, 
         case FRAME_VIEW: return <FrameLine spec={spec} block={block} />;
         case 'progress': return <Progress elements={elements} />;
         case 'elements': return <ElementList elements={elements} onOpen={openElement} />;
-        case 'gantt': return <ObjectsGantt objects={objects} onChanged={onChanged} zoom={timelineZoom} />;
+        case 'gantt': return <ObjectsGantt objects={objects} onChanged={onChanged} zoom={timelineZoom} onOpenObject={onOpenObject} />;
         default: return <p className="px-3 py-2 text-[12px] text-muted-foreground">{t('This block is not offered here.')}</p>;
       }
     };

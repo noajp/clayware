@@ -3,13 +3,13 @@
 import { DndContext, PointerSensor, KeyboardSensor, useSensor, useSensors, closestCenter } from '@dnd-kit/core';
 import { SortableContext, useSortable, horizontalListSortingStrategy, sortableKeyboardCoordinates, arrayMove } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
+import { VIEW_TAB_REST } from '@/Function/shared/ViewTabs';
 import { constrainTabDrag } from './tabDrag';
-import { Plus, List, Calendar, Users, BarChart3, GanttChart, ClipboardList, FileText, Columns3, X } from '@/ui/icons';
+import { Plus, List, Calendar, Users, BarChart3, GanttChart, ClipboardList, FileText, Columns3 } from '@/ui/icons';
 import { Button, ButtonAppearanceProvider } from '@/ui/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/ui/dropdown-menu';
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuTrigger } from '@/ui/context-menu';
 import { useI18n } from '@/Function/i18n/I18nProvider';
-import { CollapsingTabs } from '@/Function/shared/CollapsingTabs';
 import type { ObjectTab, ObjectTabType } from '@/types/database';
 import { MenuIcon } from '@/ui/icons/MenuIcon';
 
@@ -57,12 +57,12 @@ const OBJECT_TAB_META: Record<ObjectTabType, TabMeta> = {
 };
 
 // Order of the "+" create-tab menu. 'summary' is structural (auto-created,
-// not user-addable); 'elements' is the list; 'resource' is Team ('workers') now;
-// 'note' is omitted because its UX flow
+// not user-addable); 'elements' is the list; people ('workers' / 'resource')
+// open from the Object's ⋯ menu, not a tab; 'note' is omitted because its UX flow
 // (open NotePicker → persist note_id → render embed) isn't wired here yet —
 // the type stays in the union for the Element detail's Note link.
 const CREATE_TAB_ORDER: ObjectTabType[] = [
-  'overview', 'elements', 'flow', 'gantt', 'calendar', 'workers',
+  'overview', 'elements', 'flow', 'gantt', 'calendar',
 ];
 
 export function TabBar({ tabs, activeTabId, onTabSelect, onTabClose, onTabCreate, rightSlot, createOptions, createTitle, onTabReorder, canCloseTab }: TabBarProps) {
@@ -78,13 +78,9 @@ export function TabBar({ tabs, activeTabId, onTabSelect, onTabClose, onTabCreate
 
   return (
     <div className="flex items-center gap-1.5 bg-transparent py-2 pl-[19px] pr-4">
-      {/* Tabs — a quiet strip, folded into one menu when they do not fit */}
-      <CollapsingTabs
-        menuLabel={t('Views')}
-        items={tabs.map((tab) => ({ id: tab.id, label: t(tab.title), icon: (OBJECT_TAB_META[tab.tab_type] ?? OBJECT_TAB_META.elements).Icon }))}
-        activeId={activeTabId ?? tabs[0]?.id ?? ''}
-        onSelect={onTabSelect}
-        strip={(
+      {/* Tabs — every view stays on the strip as its own pill; a strip
+          wider than the bar scrolls sideways rather than folding into a menu. */}
+      <div className="flex min-w-0 flex-1 items-center gap-1.5">
         <DndContext sensors={sensors} modifiers={[constrainTabDrag]} collisionDetection={closestCenter} onDragEnd={({ active, over }) => {
           if (!onTabReorder || !over || active.id === over.id) return;
           const from = tabs.findIndex(t => t.id === active.id);
@@ -93,7 +89,7 @@ export function TabBar({ tabs, activeTabId, onTabSelect, onTabClose, onTabCreate
         }}>
           <SortableContext items={tabs.map(t => t.id)} strategy={horizontalListSortingStrategy}>
             <div className="min-w-0 overflow-x-auto">
-              <div className="flex w-max items-center gap-1">
+              <div className="flex w-max items-center gap-1.5">
               {tabs.map(tab => {
                 const closable = canCloseTab ? canCloseTab(tab) : tab.tab_type !== 'elements';
                 return <SortableViewTab key={tab.id} tab={tab} active={tab.id === activeTabId}
@@ -103,8 +99,7 @@ export function TabBar({ tabs, activeTabId, onTabSelect, onTabClose, onTabCreate
             </div>
           </SortableContext>
         </DndContext>
-        )}
-        trailing={visibleCreateOptions.length === 0 ? undefined : (
+        {visibleCreateOptions.length > 0 && (
         <div className="relative flex items-center flex-shrink-0">
           {/* The shared menu: arrow keys move through it, Escape closes it
               and focus returns to the "+". */}
@@ -131,7 +126,7 @@ export function TabBar({ tabs, activeTabId, onTabSelect, onTabClose, onTabCreate
           </DropdownMenu>
         </div>
         )}
-      />
+      </div>
 
       {rightSlot}
 
@@ -146,9 +141,8 @@ function SortableViewTab({ tab, active, sortable, closable, onSelect, onClose }:
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: tab.id, disabled: !sortable });
   const { t } = useI18n();
   const TabIcon = (OBJECT_TAB_META[tab.tab_type] ?? OBJECT_TAB_META.elements).Icon;
-  // Right-click, or the keyboard's menu key (Shift+F10), opens the tab's menu.
-  // Active closable tabs also carry an inline close affordance so users do not
-  // have to discover right-click to remove a tab.
+  // Right-click, or the keyboard's menu key (Shift+F10), opens the tab's menu
+  // — the one way to delete a tab, so a click near its name never removes it.
   return (
     <ContextMenu>
       <ContextMenuTrigger asChild>
@@ -159,25 +153,10 @@ function SortableViewTab({ tab, active, sortable, closable, onSelect, onClose }:
         >
           <Button type="button" shape="tab" variant={active ? 'secondary' : 'ghost'}
             {...attributes} {...listeners} aria-pressed={active} onClick={onSelect}
-            className={[
-              sortable ? 'touch-none' : '',
-              closable && active ? 'pl-3 pr-7' : '',
-            ].filter(Boolean).join(' ') || undefined}>
+            className={[sortable ? 'touch-none' : '', active ? '' : VIEW_TAB_REST].filter(Boolean).join(' ') || undefined}>
             <span className={active ? 'text-foreground' : 'text-muted-foreground'}><TabIcon size={14} /></span>
             {t(tab.title)}
           </Button>
-          {closable && active && (
-            <button
-              type="button"
-              onPointerDown={(e) => e.stopPropagation()}
-              onClick={(e) => { e.stopPropagation(); onClose(); }}
-              aria-label={t('Delete tab')}
-              title={t('Delete tab')}
-              className="absolute right-2 inline-flex size-4 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-foreground/10 hover:text-foreground"
-            >
-              <X size={12} />
-            </button>
-          )}
         </div>
       </ContextMenuTrigger>
       <ContextMenuContent>

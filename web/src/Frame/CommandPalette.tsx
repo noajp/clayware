@@ -15,7 +15,6 @@ import {
   CommandEmpty,
   CommandGroup,
   CommandItem,
-  CommandSeparator,
   CommandShortcut,
 } from '@/ui/command';
 import { globalSearch, type SearchResult } from '@/hooks/useSupabase';
@@ -207,7 +206,6 @@ export function CommandPalette({ returnTo, onNavigate, onViewChange, onOpenItem,
                 </CommandItem>
               ))}
             </CommandGroup>
-            <CommandSeparator />
           </>
         )}
 
@@ -229,7 +227,6 @@ export function CommandPalette({ returnTo, onNavigate, onViewChange, onOpenItem,
                 );
               })}
             </CommandGroup>
-            <CommandSeparator />
           </>
         )}
 
@@ -273,7 +270,6 @@ export function CommandPalette({ returnTo, onNavigate, onViewChange, onOpenItem,
 
         {grouped.object.length > 0 && (
           <>
-            <CommandSeparator />
             <CommandGroup heading={t('Objects')}>
               {grouped.object.map(r => {
                 const Icon = kindIcon(r.kind);
@@ -302,7 +298,6 @@ export function CommandPalette({ returnTo, onNavigate, onViewChange, onOpenItem,
 
         {grouped.note.length > 0 && (
           <>
-            <CommandSeparator />
             <CommandGroup heading={t('Notes')}>
               {grouped.note.map(r => {
                 const Icon = kindIcon(r.kind);
@@ -323,7 +318,6 @@ export function CommandPalette({ returnTo, onNavigate, onViewChange, onOpenItem,
 
         {grouped.file.length > 0 && (
           <>
-            <CommandSeparator />
             <CommandGroup heading={t('Artifacts')}>
               {grouped.file.map(r => (
                 // A file opens the file itself, in the Files view; the line
@@ -348,7 +342,6 @@ export function CommandPalette({ returnTo, onNavigate, onViewChange, onOpenItem,
           </>
         )}
 
-        <CommandSeparator />
         <CommandGroup heading={t('Navigation')}>
           {canGoBack && onGoBack && (
             <CommandItem
@@ -389,7 +382,7 @@ export function CommandPalette({ returnTo, onNavigate, onViewChange, onOpenItem,
           ))}
         </CommandGroup>
       </CommandList>
-      <div className="flex items-center justify-between border-t border-[var(--border-subtle)] bg-[var(--surface-well)] px-3.5 py-2 text-[11px] text-muted-foreground">
+      <div className="flex items-center justify-between bg-[var(--surface-well)] px-3.5 py-2 text-[11px] text-muted-foreground">
         <div className="flex items-center gap-3">
           <span className="inline-flex items-center gap-1"><kbd className="kbd-key">↑</kbd><kbd className="kbd-key">↓</kbd><span>{t('Navigate')}</span></span>
           <span className="inline-flex items-center gap-1"><kbd className="kbd-key">↵</kbd><span>{t('Open')}</span></span>

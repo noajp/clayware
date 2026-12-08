@@ -12,6 +12,7 @@ import { EntityActionsMenu } from '@/Function/shared/EntityActionsMenu';
 import { DropdownMenuItem } from '@/ui/dropdown-menu';
 import { RenamePrefixDialog } from './RenamePrefixDialog';
 import { DeletedElementsDialog } from './DeletedElementsDialog';
+import { ObjectMembersDialog } from './ObjectMembersPanel';
 import { useI18n } from '@/Function/i18n/I18nProvider';
 import { isArchivedObject } from '@/Function/shared/objectArchive';
 import { archiveObject, restoreObject } from '@/hooks/useObjectArchive';
@@ -20,7 +21,7 @@ import { MenuIcon } from '@/ui/icons/MenuIcon';
 
 /**
  * "⋯" menu for an Object, wired next to the Object name in the hierarchy
- * header: Duplicate, Rename ID prefix, Deleted Elements, Archive, Delete.
+ * header: Members, Duplicate, Rename ID prefix, Deleted Elements, Archive, Delete.
  */
 export function ObjectActionsMenu({
   object,
@@ -40,6 +41,7 @@ export function ObjectActionsMenu({
   const archived = isArchivedObject(object);
   const [renameOpen, setRenameOpen] = useState(false);
   const [deletedOpen, setDeletedOpen] = useState(false);
+  const [membersOpen, setMembersOpen] = useState(false);
   const duplicate = async () => {
     try {
       await createObject({
@@ -94,6 +96,10 @@ export function ObjectActionsMenu({
         onDuplicate={duplicate}
         onDelete={del}
       >
+        <DropdownMenuItem onClick={() => setMembersOpen(true)}>
+          <MenuIcon name="members" />
+          {t('Members')}
+        </DropdownMenuItem>
         <DropdownMenuItem onClick={() => setRenameOpen(true)}>
           <MenuIcon name="prefix" />
           {t('Rename ID prefix')}
@@ -110,6 +116,7 @@ export function ObjectActionsMenu({
         )}
         {extra}
       </EntityActionsMenu>
+      {membersOpen && <ObjectMembersDialog object={object} onClose={() => setMembersOpen(false)} />}
       {deletedOpen && (
         <DeletedElementsDialog
           objectId={object.id}
