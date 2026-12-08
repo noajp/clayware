@@ -13,6 +13,7 @@ import { updateObject, type ClaywareObjectWithChildren, type ElementWithDetails 
 import type { EmbedHost } from '@/Function/notebook/editor/embedBlocks';
 import { objectToGanttBar } from '@/ActivitySpace/execution/object/objectGanttBar';
 import { addObjectDependency, removeObjectDependency, setObjectDependencyKind, useObjectDependencies } from '@/hooks/objectDependencyData';
+import { useObjectMilestones } from '@/hooks/milestoneData';
 import { asDependencyKind, dependencyConflicts, linkWouldLoop } from '@/Function/shared/objectDependencyModel';
 import { noticeElementSaveFailed } from '@/hooks/useSupabase';
 import { FrameLine } from './StrategyFrameLine';
@@ -59,7 +60,8 @@ function ElementList({ elements, onOpen }: { elements: ElementWithDetails[]; onO
 }
 
 /** A Portfolio's Objects as bars on a timeline, their dependencies drawn
- *  between them — a block in its description, and its Timeline tab, where
+ *  between them and their milestones on their bars — a block in its
+ *  description, and its Timeline tab, where
  *  `fill` lets it take the tab's height. A click on a bar opens the Object. */
 export function ObjectsGantt({ objects, onChanged, zoom, onOpenObject, fill = false }: {
   objects: ClaywareObjectWithChildren[];
@@ -72,6 +74,7 @@ export function ObjectsGantt({ objects, onChanged, zoom, onOpenObject, fill = fa
   const bars = useMemo(() => objects.map(objectToGanttBar), [objects]);
   const ids = useMemo(() => objects.map((o) => o.id), [objects]);
   const { data: dependencies } = useObjectDependencies(ids);
+  const { data: milestones } = useObjectMilestones(ids);
   const links = useMemo(() => {
     const byId = new Map(objects.map((o) => [o.id, o]));
     return dependencies.filter((l) => byId.has(l.blocker_object_id) && byId.has(l.blocked_object_id)).map((l) => {
@@ -91,6 +94,7 @@ export function ObjectsGantt({ objects, onChanged, zoom, onOpenObject, fill = fa
         onElementOpen={onOpenObject ? (bar) => onOpenObject(bar.id) : undefined}
         onItemUpdate={(id, u) => updateObject(id, { start_date: u.start_date, due_date: u.due_date })}
         links={links}
+        milestones={milestones}
         // Dragged from one bar's end onto another: the second waits for the
         // first — unless that would close a loop.
         onLinkCreate={(from, to, kind) => {
