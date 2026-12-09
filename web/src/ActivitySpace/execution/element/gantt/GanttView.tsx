@@ -24,7 +24,7 @@ import { ItemIcon } from '@/Function/shared/itemIcon/ItemIcon';
 import { dragRange, linkRoute, roundedPath, separateLanes } from './ganttRange';
 import { useWidgetActionSlot } from '@/Function/widget/WidgetActionSlot';
 import { DEPENDENCY_KINDS, asDependencyKind, endsOfKind, kindOfEnds, type BarEnd, type DependencyKind } from '@/Function/shared/objectDependencyModel';
-import { addElementDependency, removeElementDependency, setElementDependencyKind } from '@/hooks/elementDependencyData';
+import { addElementDependency, removeElementDependency, setElementDependencyKind, useElementDependencies } from '@/hooks/elementDependencyData';
 import { outlook, warmthGradient, warnsAboutTime } from '@/Function/shared/pace';
 import { useI18n } from '@/Function/i18n/I18nProvider';
 import { MenuIcon } from '@/ui/icons/MenuIcon';
@@ -281,18 +281,16 @@ export function GanttView({
   // linked, re-tied and unlinked here; a caller that passes `links` (the
   // Objects' Timeline) owns them instead. Element lines stay grey.
   const ownsElementLinks = rowScale === 'element' && linksProp === undefined;
+  // The lists of Elements carry no edges, so the dependencies are read here.
+  const elementIds = useMemo(() => elements.map((el) => el.id), [elements]);
+  const dependencyEdges = useElementDependencies(elementIds, ownsElementLinks);
   const elementLinks = useMemo<GanttLink[]>(() => {
     if (!ownsElementLinks) return EMPTY_LINKS;
-    const out: GanttLink[] = [];
-    for (const el of elements) {
-      for (const edge of el.edges?.incoming ?? []) {
-        if (edge.edge_type !== 'depends_on') continue;
-        const attributes = (edge.attributes ?? {}) as { kind?: unknown };
-        out.push({ id: edge.id, from: edge.from_element, to: el.id, kind: asDependencyKind(attributes.kind), quiet: true });
-      }
-    }
-    return out;
-  }, [ownsElementLinks, elements]);
+    return dependencyEdges.map((edge) => {
+      const attributes = (edge.attributes ?? {}) as { kind?: unknown };
+      return { id: edge.id, from: edge.from_element, to: edge.to_element, kind: asDependencyKind(attributes.kind), quiet: true };
+    });
+  }, [ownsElementLinks, dependencyEdges]);
   const links = linksProp ?? elementLinks;
   const { onLinkCreate, onLinkRemove, onLinkKindChange } = useMemo(() => {
     if (!ownsElementLinks) {
