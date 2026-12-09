@@ -152,6 +152,12 @@ export function formatDateOnly(
   return parseDateOnly(value)?.toLocaleDateString(locale, options) ?? null;
 }
 
+/** A date-only value as month and day in numbers ("12/23"), in the
+ *  viewer's language; null when missing or malformed. */
+export function formatMonthDay(value: string | null | undefined): string | null {
+  return formatDateOnly(value, viewerDateLocale(), { month: 'numeric', day: 'numeric' });
+}
+
 /** A calendar day (yyyy-MM-dd) in the viewer's language, with its year
  *  ("Apr 12, 1985"): a record's birth date or issue date is read across
  *  years. Null when missing or malformed. */

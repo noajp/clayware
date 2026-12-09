@@ -37,11 +37,13 @@ const ChatChart = dynamic(() => import('./ChatChart'), { ssr: false, loading: ()
  *  Claude's chat: copy, and on the latest exchange retry (an answer) or edit
  *  (a question); the time shows beside them. */
 export function CopilotMessageView({
-  message, streaming, onRetry, onEdit, onFork, onDecideApproval, canRememberApproval, spaceId, runId,
+  message, streaming, compact = false, onRetry, onEdit, onFork, onDecideApproval, canRememberApproval, spaceId, runId,
   onContinueConnection, onContinueCredential, onChartColors, onQuestionAnswered, onSavePlanAsElements, onPickChoice,
 }: {
   message: CopilotMessage;
   streaming: boolean;
+  /** The pop-up: a step smaller text and tighter bubbles than the Agent screen. */
+  compact?: boolean;
   /** Present on the latest answer once it is in. */
   onRetry?: () => void;
   /** CUX-09: Present on settled assistant messages so the person can fork from this point. */
@@ -88,7 +90,7 @@ export function CopilotMessageView({
           </div>
         ) : null}
         {message.content && (
-          <div className="max-w-[82%] whitespace-pre-wrap break-words rounded-[16px] rounded-br-[4px] bg-[var(--surface-muted)] px-4 py-2.5 text-[13px] leading-[1.6] text-foreground">
+          <div className={`max-w-[82%] whitespace-pre-wrap break-words rounded-[16px] rounded-br-[4px] bg-[var(--surface-muted)] leading-[1.6] text-foreground ${compact ? 'px-3 py-1.5 text-[12px]' : 'px-4 py-2.5 text-[13px]'}`}>
             {message.content}
           </div>
         )}
@@ -106,7 +108,7 @@ export function CopilotMessageView({
   const settled = message.done && !streaming;
   return (
     <div className="group space-y-2.5">
-      <div className="flex items-center gap-2 text-[12px] font-medium text-foreground/85">
+      <div className={`flex items-center gap-2 font-medium text-foreground/85 ${compact ? 'text-[11px]' : 'text-[12px]'}`}>
         <ClayAvatar size="xs" working={streaming} />
         <span>{t('Clay')}</span>
       </div>
@@ -115,7 +117,7 @@ export function CopilotMessageView({
         <RunAuditTimeline runId={runId} ownOnly />
       )}
       {message.content && (
-        <Answer content={message.content} chartColors={message.chartColors} settled={settled}
+        <Answer content={message.content} chartColors={message.chartColors} settled={settled} compact={compact}
           writing={streaming && !message.done} onChartColors={settled ? onChartColors : undefined}
           onPickChoice={settled ? onPickChoice : undefined} />
       )}
@@ -324,8 +326,9 @@ function CopyButton({ text }: { text: string }) {
  *  Charts are counted as they are met: a chart's ordinal in the message
  *  keys the person's colors on it (chartColors), the same index the
  *  message is rendered by. */
-function Answer({ content, chartColors, settled, writing, onChartColors, onPickChoice }: {
+function Answer({ content, chartColors, settled, writing, compact, onChartColors, onPickChoice }: {
   content: string;
+  compact?: boolean;
   /** The answer is still arriving: a caret stands after its last word. */
   writing?: boolean;
   chartColors?: Record<number, Record<string, string>>;
@@ -345,7 +348,7 @@ function Answer({ content, chartColors, settled, writing, onChartColors, onPickC
   return (
     <div className="space-y-2">
       {parts.map((p, i) => p.kind === 'text'
-        ? <MarkdownLite key={i} text={p.text} reveal={writing} className={`break-words text-foreground/95 ${writing && i === parts.length - 1 ? 'writing-caret' : ''}`} />
+        ? <MarkdownLite key={i} text={p.text} reveal={writing} className={`break-words text-foreground/95 ${compact ? 'text-[12.5px]' : ''} ${writing && i === parts.length - 1 ? 'writing-caret' : ''}`} />
         : p.kind === 'chart'
           ? <ChatChart key={i} spec={p.spec} colors={chartColors?.[ordinals[i]]} interactive={settled}
               onColorsChange={onChartColors ? (next) => onChartColors(ordinals[i], next) : undefined} />

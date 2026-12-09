@@ -200,6 +200,9 @@ export function applyWorkspaceDelta(qc: QueryClient, ctx: DeltaContext, d: Delta
   if (['elements', 'element_assignees', 'element_objects'].includes(d.table)) {
     invalidateSoon(qc, ['worker-commitments']);
     invalidateSoon(qc, ['element-detail']);
+    // The Elements Clay's answers list: their Status, day and faces follow
+    // a change made on any screen or by anyone.
+    invalidateSoon(qc, ['listed-elements']);
   }
 
   if (['elements', 'element_assignees', 'element_objects', 'element_edges', 'objects',
