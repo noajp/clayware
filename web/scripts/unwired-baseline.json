@@ -32,6 +32,7 @@
     "src/AIP/ai/clayRequestModel.ts#linesOf": "同一ファイルの requestsOfRun が使う純粋な変換（手順→人が読む行）。tests/clayRequestModel.test.ts が直接確かめるために export している",
     "src/AIP/ai/clayRequestModel.ts#requestsOfRun": "同一ファイルの inboxRequests が使う純粋な分割（一つの実行→依頼ごと）。tests/clayRequestModel.test.ts が直接確かめるために export している",
     "src/AIP/ai/clayRequestModel.ts#worthListing": "同一ファイルの inboxRequests が使う純粋な判定（Inbox に並べるか）。tests/clayRequestModel.test.ts が直接確かめるために export している",
-    "src/AIP/ai/clayRequestModel.ts#thingOf": "同一ファイルの lineTitle が使う純粋な判定（道具の名前→何を扱ったか）。tests/clayRequestModel.test.ts の行の見出しが通して確かめる"
+    "src/AIP/ai/clayRequestModel.ts#thingOf": "同一ファイルの lineTitle が使う純粋な判定（道具の名前→何を扱ったか）。tests/clayRequestModel.test.ts の行の見出しが通して確かめる",
+    "src/Function/sync/userStream.ts#mergePings": "ping を種類と操作ごとにまとめる純粋関数。tests/userStreamPings.test.ts から直接確かめるために export している"
   }
 }

@@ -1,6 +1,8 @@
 'use client';
 
 import { supabase } from '@/lib/supabase';
+import { onNotificationPing } from '@/Function/sync/userStream';
+import { selectIn } from '@/hooks/chunkedIn';
 import type { Notification } from '@/types/database';
 import { useCurrentUserId } from '@/providers/authContext';
 import { useCallback, useEffect, useMemo, useSyncExternalStore } from 'react';
@@ -73,8 +75,9 @@ interface InboxStore {
   /** Replaced wholesale on every change: hook instances compare by identity. */
   snapshot: { notifications: Notification[]; loading: boolean };
   listeners: Set<() => void>;
-  channel: ReturnType<typeof supabase.channel> | null;
-  /** How many mounted hooks want the feed. The channel lives while > 0. */
+  /** Stops hearing pings. */
+  channel: (() => void) | null;
+  /** How many mounted hooks want the feed. The listener lives while > 0. */
   refCount: number;
   /** Guards against a slow fetch landing after a newer one (or a recipient change). */
   loadToken: number;
@@ -164,24 +167,37 @@ async function loadInbox() {
   }
 }
 
+// Changes arrive as pings with ids on the user's own channel
+// (Function/sync/userStream.ts); the rows are read here, through row-level
+// security, and folded in like the events they used to be.
+async function takeInboxPing(ids: string[], op: 'I' | 'U' | 'D' | 'all' | undefined) {
+  // More changed than one ping names (a mark-all on hundreds): read it all.
+  if (op === 'all') { void loadInbox(); return; }
+  if (!ids.length) return;
+  if (op === 'D') {
+    for (const id of ids) applyInboxEvent({ eventType: 'DELETE', new: {}, old: { id } });
+    return;
+  }
+  let rows: Notification[];
+  try {
+    rows = (await selectIn(ids, (chunk) => supabase.from('notifications').select('*').in('id', chunk))) as Notification[];
+  } catch {
+    void loadInbox();
+    return;
+  }
+  const found = new Set(rows.map((r) => r.id));
+  for (const row of rows) applyInboxEvent({ eventType: 'UPDATE', new: row, old: {} });
+  for (const id of ids) if (!found.has(id)) applyInboxEvent({ eventType: 'DELETE', new: {}, old: { id } });
+}
+
 function openInboxChannel() {
-  const recipientId = inboxStore.recipientId;
-  if (!recipientId || inboxStore.channel) return;
-  inboxStore.channel = supabase
-    .channel(`notifications:${recipientId}`)
-    .on(
-      'postgres_changes',
-      { event: '*', schema: 'public', table: 'notifications', filter: `recipient_id=eq.${recipientId}` },
-      (payload) => {
-        applyInboxEvent(payload as unknown as Parameters<typeof applyInboxEvent>[0]);
-      },
-    )
-    .subscribe();
+  if (!inboxStore.recipientId || inboxStore.channel) return;
+  inboxStore.channel = onNotificationPing((ids, op) => { void takeInboxPing(ids, op); });
 }
 
 function closeInboxChannel() {
   if (!inboxStore.channel) return;
-  void supabase.removeChannel(inboxStore.channel);
+  inboxStore.channel();
   inboxStore.channel = null;
 }
 

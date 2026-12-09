@@ -4,6 +4,7 @@ import { formatError } from '@/Function/shared/formatError';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { supabase } from '@/lib/supabase';
 import { resyncAfterAgentWork } from '@/Function/sync/resync';
+import { onRunPing, userStreamJoined } from '@/Function/sync/userStream';
 import { translate } from '@/Function/i18n/I18nProvider';
 import {
   decideAgentActionById, fetchAgentActionById, fetchAgentRunState, fetchAgentRunSteps,
@@ -552,12 +553,11 @@ export function useClaywareCopilot(options: CopilotHookOptions = {}) {
 
   /** Follows a running or queued run until it rests, updating the live
    *  assistant bubble from its steps and reloading the kept record on rest (CUX-01 / CUX-21).
-   *  Subscribes to Supabase Realtime for instant step/status wakeups and relaxes
-   *  polling to a 5s fallback while Realtime is connected. */
+   *  Wakes on the run's pings (Function/sync/userStream.ts) and relaxes
+   *  polling to a 5s fallback while the user's channel is joined. */
   const follow = useCallback(async (runId: string, sessionId: string, gen: number) => {
     let rest: Awaited<ReturnType<typeof fetchAgentRunState>> = null;
     let live: ReturnType<typeof liveTurnFromSteps> | null = null;
-    let realtimeConnected = false;
     let wakeResolve: (() => void) | null = null;
     const wake = () => {
       const r = wakeResolve;
@@ -576,18 +576,12 @@ export function useClaywareCopilot(options: CopilotHookOptions = {}) {
       wakeResolve = done;
     });
 
-    const channel = supabase
-      .channel(`copilot-run-${runId}-${gen}`)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'agent_run_steps', filter: `run_id=eq.${runId}` }, wake)
-      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'agent_runs', filter: `id=eq.${runId}` }, wake)
-      .subscribe((status) => {
-        realtimeConnected = status === 'SUBSCRIBED';
-      });
+    const stopListening = onRunPing(runId, wake);
 
     let msgCursorIdx = 0;
     try {
       for (let i = 0; i < FOLLOW_MAX_POLLS; i++) {
-        await waitSignal(nextPollDelayMs(realtimeConnected));
+        await waitSignal(nextPollDelayMs(userStreamJoined()));
         if (followGenRef.current !== gen) return;
         const state = await fetchAgentRunState(runId).catch(() => null);
         if (followGenRef.current !== gen) return;
@@ -618,7 +612,7 @@ export function useClaywareCopilot(options: CopilotHookOptions = {}) {
         });
       }
     } finally {
-      void supabase.removeChannel(channel);
+      stopListening();
       // What Clay wrote may sit in tables the screen does not follow live (a
       // Portfolio, its links, files): the screen reads again — also when the
       // turn was stopped or left part-way.

@@ -9,8 +9,9 @@
 // What is pinned down here is exactly that shape, because nothing else catches
 // it: tsc, design-lint and every rendering test pass on the storming version.
 //
-//   - two mounted hooks share one realtime subscription,
-//   - a realtime event costs zero fetches and is folded into the list,
+//   - two mounted hooks share one realtime listener,
+//   - a ping costs one read of the rows it names, never a refetch of the list,
+//     and those rows are folded into the list,
 //   - an optimistic write through one hook is visible to the other.
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -18,24 +19,31 @@ import { act, cleanup, renderHook } from '@testing-library/react';
 import type { Notification } from '@/types/database';
 
 // ---------------------------------------------------------------------------
-// A supabase double: enough of the query builder for fetchNotifications, and a
-// channel that hands us back the postgres_changes callback so the test can
-// play the server.
+// A supabase double: enough of the query builder for fetchNotifications and
+// for reading the rows a ping names (.in('id', …)), and a ping source standing
+// in for the user's realtime channel so the test can play the server.
 // ---------------------------------------------------------------------------
 let rows: Notification[] = [];
+/** What the server holds now, read when a ping names ids. */
+let current: Notification[] = [];
 const fetchCalls = vi.fn();
-const channelsOpened = vi.fn();
-const channelsRemoved = vi.fn();
-let emit: ((payload: unknown) => void) | null = null;
+const listenersOpened = vi.fn();
+const listenersClosed = vi.fn();
+let emit: ((ids: string[], op?: 'I' | 'U' | 'D') => void) | null = null;
 
 function queryBuilder() {
-  const result = Promise.resolve({ data: rows, error: null });
+  let ids: string[] | null = null;
   const builder: Record<string, unknown> = {
-    then: (...args: unknown[]) => (result.then as (...a: unknown[]) => unknown)(...args),
+    then: (...args: unknown[]) => {
+      const data = ids ? current.filter((n) => ids!.includes(n.id)) : rows;
+      const result = Promise.resolve({ data, error: null });
+      return (result.then as (...a: unknown[]) => unknown)(...args);
+    },
   };
   for (const method of ['select', 'eq', 'order', 'limit']) {
     builder[method] = () => builder;
   }
+  builder.in = (_col: string, list: string[]) => { ids = list; return builder; };
   return builder;
 }
 
@@ -45,19 +53,14 @@ vi.mock('@/lib/supabase', () => ({
       if (table === 'notifications') fetchCalls();
       return queryBuilder();
     },
-    channel: (topic: string) => {
-      channelsOpened(topic);
-      const channel = {
-        on: (_event: string, _filter: unknown, cb: (payload: unknown) => void) => {
-          emit = cb;
-          return channel;
-        },
-        subscribe: () => channel,
-        topic,
-      };
-      return channel;
-    },
-    removeChannel: (channel: { topic: string }) => { channelsRemoved(channel.topic); },
+  },
+}));
+
+vi.mock('@/Function/sync/userStream', () => ({
+  onNotificationPing: (listener: (ids: string[], op?: 'I' | 'U' | 'D') => void) => {
+    listenersOpened();
+    emit = listener;
+    return () => { listenersClosed(); };
   },
 }));
 
@@ -93,15 +96,16 @@ async function loadHook() {
 beforeEach(() => {
   vi.resetModules();
   rows = [];
+  current = [];
   emit = null;
   fetchCalls.mockClear();
-  channelsOpened.mockClear();
-  channelsRemoved.mockClear();
+  listenersOpened.mockClear();
+  listenersClosed.mockClear();
 });
 afterEach(cleanup);
 
 describe('the Inbox feed is held once', () => {
-  it('opens one realtime subscription for two mounted readers', async () => {
+  it('listens once for two mounted readers', async () => {
     const useNotifications = await loadHook();
     rows = [notification()];
 
@@ -109,18 +113,18 @@ describe('the Inbox feed is held once', () => {
     const inbox = renderHook(() => useNotifications('user-1'));
     await act(async () => { await Promise.resolve(); });
 
-    expect(channelsOpened).toHaveBeenCalledTimes(1);
+    expect(listenersOpened).toHaveBeenCalledTimes(1);
     expect(sidebar.result.current.notifications).toHaveLength(1);
     expect(inbox.result.current.notifications).toHaveLength(1);
     expect(inbox.result.current.unreadCount).toBe(1);
 
     // ...and it survives one of them unmounting.
     inbox.unmount();
-    expect(channelsRemoved).not.toHaveBeenCalled();
+    expect(listenersClosed).not.toHaveBeenCalled();
     expect(sidebar.result.current.notifications).toHaveLength(1);
   });
 
-  it('folds a realtime UPDATE into the list instead of refetching it', async () => {
+  it('reads only the rows a ping names, once, and folds them into the list', async () => {
     const useNotifications = await loadHook();
     rows = [notification(), notification({ id: 'n2', title: 'second' })];
 
@@ -131,15 +135,15 @@ describe('the Inbox feed is held once', () => {
     const fetchesAfterLoad = fetchCalls.mock.calls.length;
     expect(inbox.result.current.unreadCount).toBe(2);
 
-    // The server echoing back a "mark all read": one message per row.
+    // The server echoing back a "mark all read": one ping naming both rows.
+    current = [{ ...notification(), is_read: true }, { ...notification({ id: 'n2', title: 'second' }), is_read: true }];
     await act(async () => {
-      emit?.({ eventType: 'UPDATE', new: { ...notification(), is_read: true }, old: { id: 'n1' } });
-      emit?.({ eventType: 'UPDATE', new: { ...notification({ id: 'n2', title: 'second' }), is_read: true }, old: { id: 'n2' } });
+      emit?.(['n1', 'n2'], 'U');
       await new Promise((r) => setTimeout(r, 5));
     });
 
-    // The whole point: the payload was the news. Nothing was asked for again.
-    expect(fetchCalls.mock.calls.length).toBe(fetchesAfterLoad);
+    // The whole point: one read of the two rows, not of the whole list.
+    expect(fetchCalls.mock.calls.length).toBe(fetchesAfterLoad + 1);
     expect(inbox.result.current.unreadCount).toBe(0);
     expect(sidebar.result.current.unreadCount).toBe(0);
     expect(inbox.result.current.notifications).toHaveLength(2);
@@ -151,21 +155,27 @@ describe('the Inbox feed is held once', () => {
     const inbox = renderHook(() => useNotifications('user-1'));
     await act(async () => { await Promise.resolve(); });
 
+    current = [{ ...notification(), is_archived: true }];
     await act(async () => {
-      emit?.({ eventType: 'UPDATE', new: { ...notification(), is_archived: true }, old: { id: 'n1' } });
+      emit?.(['n1'], 'U');
       await new Promise((r) => setTimeout(r, 5));
     });
     expect(inbox.result.current.notifications).toHaveLength(0);
 
+    current = [notification({ id: 'n3', kind: 'status_change', title: 'Wire the Inbox is done', created_at: '2026-08-31T00:00:00.000Z' })];
     await act(async () => {
-      emit?.({
-        eventType: 'INSERT',
-        new: notification({ id: 'n3', kind: 'status_change', title: 'Wire the Inbox is done', created_at: '2026-08-31T00:00:00.000Z' }),
-        old: {},
-      });
+      emit?.(['n3'], 'I');
       await new Promise((r) => setTimeout(r, 5));
     });
     expect(inbox.result.current.notifications.map(n => n.id)).toEqual(['n3']);
+
+    // Named but no longer readable (deleted, or not this viewer's): gone.
+    current = [];
+    await act(async () => {
+      emit?.(['n3'], 'U');
+      await new Promise((r) => setTimeout(r, 5));
+    });
+    expect(inbox.result.current.notifications).toHaveLength(0);
   });
 
   it('shows one reader the optimistic write made by the other', async () => {

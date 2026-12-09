@@ -19,8 +19,8 @@
 // restarts. To measure without it: docker restart supabase_realtime_<project>.
 //
 // --realtime: current (one postgres_changes subscription per table the app
-// follows: LIVE_TABLES in Function/sync/deltaStream.ts, or WORKSPACE_TABLES
-// before there was a LIVE_TABLES), broadcast (one private channel u:<user id>
+// followed: LIVE_TABLES or WORKSPACE_TABLES in Function/sync/deltaStream.ts of
+// --tables-ref), broadcast (one private channel u:<user id>
 // that carries pings with ids, each answered by reading those rows through
 // row-level security, as the client does) or none. --tables-ref <git ref>
 // reads the table list from another commit, to measure a before and an after
@@ -78,7 +78,10 @@ const deltaSource = opt.tablesRef
   ? execFileSync('git', ['show', `${opt.tablesRef}:web/src/Function/sync/deltaStream.ts`], { cwd: web, encoding: 'utf8' })
   : readFileSync(join(web, 'src', 'Function', 'sync', 'deltaStream.ts'), 'utf8');
 const listed = deltaSource.match(/const LIVE_TABLES = \[([\s\S]*?)\] as const/) ?? deltaSource.match(/const WORKSPACE_TABLES = \[([\s\S]*?)\] as const/);
-const FOLLOWED_TABLES = [...listed[1].matchAll(/'([a-z_]+)'/g)].map((m) => m[1]);
+const FOLLOWED_TABLES = listed ? [...listed[1].matchAll(/'([a-z_]+)'/g)].map((m) => m[1]) : [];
+if (opt.realtime === 'current' && !FOLLOWED_TABLES.length) {
+  throw new Error('this deltaStream.ts follows no table by postgres_changes; pass --tables-ref <a commit that did> or --realtime broadcast');
+}
 
 const admin = createClient(API, SERVICE, { auth: { persistSession: false, autoRefreshToken: false } });
 const must = async (p, what) => { const { data, error } = await p; if (error) throw new Error(`${what}: ${error.message}`); return data; };

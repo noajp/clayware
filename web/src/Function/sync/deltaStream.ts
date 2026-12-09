@@ -1,12 +1,6 @@
 'use client';
 
-import { useEffect } from 'react';
 import type { QueryClient } from '@tanstack/react-query';
-import type { RealtimeChannel } from '@supabase/supabase-js';
-import { supabase } from '@/lib/supabase';
-import { getQueryClient } from '@/lib/queryClient';
-import { retainChannel } from '@/hooks/sharedRealtime';
-import { resyncSoon } from '@/Function/sync/resync';
 import { archiveStateChanged } from '@/Function/shared/objectArchive';
 import { isMoveIntoClosed, isMoveIntoDone } from '@/Function/shared/completion';
 import {
@@ -55,13 +49,12 @@ import type {
 // only the primary key (REPLICA IDENTITY DEFAULT) — so removals search the
 // caches for the id instead of trusting `old`.
 //
-// Only LIVE_TABLES are subscribed: the work people watch move (Elements, their
-// assignees, homes and comments, Objects, Portfolio comments). Realtime checks
-// every change against every subscriber's access, so each table followed costs
-// the database on every write; the rest (Properties, reactions, edges,
-// members, boards, Tables, Portfolio structure, intents, files) are read again
-// when the page comes back to the front after a while and when the connection
-// comes back (resync below). applyWorkspaceDelta still knows every table.
+// The changes arrive as pings on the user's own channel (userStream.ts),
+// which reads the named rows and applies them here; tables no ping covers
+// (Properties, reactions, edges, members, boards, Tables, Portfolio
+// structure, intents, files) are read again when the page comes back to the
+// front after a while, when the connection comes back, and after Clay or an
+// agent finishes work (resync.ts). applyWorkspaceDelta still knows every table.
 
 // Every workspace table whose changes applyWorkspaceDelta knows how to apply.
 export type WorkspaceTable =
@@ -77,9 +70,6 @@ export type WorkspaceTable =
   | 'intent_predictions' | 'intent_resources' | 'attachments' | 'folders' | 'org_units'
   | 'org_unit_members';
 
-const LIVE_TABLES = [
-  'elements', 'element_assignees', 'element_objects', 'element_comments', 'objects', 'strategy_comments',
-] as const satisfies readonly WorkspaceTable[];
 export type DeltaType = 'INSERT' | 'UPDATE' | 'DELETE';
 export interface Delta {
   table: WorkspaceTable;
@@ -543,76 +533,4 @@ export function applyWorkspaceDelta(qc: QueryClient, ctx: DeltaContext, d: Delta
       invalidateSoon(qc, ['intent-bindings']);
       return;
   }
-}
-
-// ---------- the channel ----------
-// The builder runs once for the first subscriber (retainChannel), so the
-// signed-in user's id is read from a module slot the hook keeps current.
-let currentUserId: string | null = null;
-
-async function loadWorker(id: string): Promise<Worker | null> {
-  const { data } = await supabase.from('workers').select('*').eq('id', id).maybeSingle();
-  return (data as Worker | null) ?? null;
-}
-
-// One channel per table. Realtime rejects a whole subscription when any of
-// its postgres_changes filters names a table outside the publication, so a
-// single fat channel would go dark for every table the moment one is missing
-// (e.g. before the publication migration lands). Per-table channels are
-// multiplexed over the one socket and fail alone.
-function buildTableChannel(table: WorkspaceTable) {
-  return (channel: RealtimeChannel): RealtimeChannel =>
-    channel.on('postgres_changes', { event: '*', schema: 'public', table }, (payload) => {
-      applyWorkspaceDelta(getQueryClient(), { userId: currentUserId, loadWorker }, {
-        table,
-        type: payload.eventType as DeltaType,
-        new: (payload.new ?? {}) as Record<string, unknown>,
-        old: (payload.old ?? {}) as Record<string, unknown>,
-      });
-    });
-}
-
-// Dev-only handle for inspecting channel state from the browser console.
-if (process.env.NODE_ENV === 'development' && typeof window !== 'undefined') {
-  (window as unknown as { __claywareSupabase?: typeof supabase }).__claywareSupabase = supabase;
-}
-
-// ---------- resync ----------
-// What is not followed live, and whatever was missed while the socket was
-// down, is read again (resync.ts): when a channel joins again after losing its
-// connection, and when the page comes back to the front after
-// RESYNC_AFTER_HIDDEN_MS.
-const RESYNC_AFTER_HIDDEN_MS = 120_000;
-
-const channelStatus = new Map<string, string>();
-function onLiveStatus(topic: string) {
-  return (status: string) => {
-    const before = channelStatus.get(topic);
-    channelStatus.set(topic, status);
-    if (status === 'SUBSCRIBED' && before !== undefined && before !== 'SUBSCRIBED') resyncSoon();
-  };
-}
-
-/** Mount once, at the app root, while signed in. */
-export function useWorkspaceDeltaStream(userId: string | null): void {
-  useEffect(() => { currentUserId = userId; }, [userId]);
-  useEffect(() => {
-    if (!userId) return;
-    const releases = LIVE_TABLES.map((table) => {
-      const topic = `workspace:${table}`;
-      return retainChannel(topic, buildTableChannel(table), { onStatus: onLiveStatus(topic) });
-    });
-    let hiddenAt: number | null = document.visibilityState === 'hidden' ? Date.now() : null;
-    const onVisibility = () => {
-      if (document.visibilityState === 'hidden') { hiddenAt = Date.now(); return; }
-      if (hiddenAt !== null && Date.now() - hiddenAt >= RESYNC_AFTER_HIDDEN_MS) resyncSoon();
-      hiddenAt = null;
-    };
-    document.addEventListener('visibilitychange', onVisibility);
-    return () => {
-      for (const release of releases) release();
-      document.removeEventListener('visibilitychange', onVisibility);
-      channelStatus.clear();
-    };
-  }, [userId]);
 }
