@@ -1,7 +1,8 @@
 'use client';
 
 import { useMemo, useState, type ReactNode } from 'react';
-import { ChevronDown, ChevronRight, Folder, MoreHorizontal, Plus, SlidersHorizontal } from '@/ui/icons';
+import { DisclosureTriangle } from '@/Function/shared/DisclosureTriangle';
+import { Folder, MoreHorizontal, Plus, SlidersHorizontal } from '@/ui/icons';
 import { Popover, PopoverTrigger } from '@/ui/popover';
 import { DirectionToggle, LabeledSelect } from '@/Function/shared/listControls';
 import { WorkerAvatar } from '@/Function/shared/WorkerAvatar';
@@ -142,8 +143,9 @@ export function NotebookShelf({ shelfId, onNavigate }: {
       onClick={() => { if (renaming !== book.id) open(book.id); }}
       onKeyDown={(e) => { if (e.key === 'Enter' && e.target === e.currentTarget) open(book.id); }}
       className={`${SHELF_GRID} group mx-5 min-h-[46px] cursor-pointer rounded-lg py-2 pl-2.5 pr-0 hover:bg-foreground/[0.06] focus-visible:bg-foreground/[0.06]`}>
-      <span role="cell" className="flex min-w-0 items-center gap-2.5">
-        <span className="flex shrink-0 items-center text-muted-foreground" onClick={(e) => e.stopPropagation()}>
+      <span role="cell" className="flex min-w-0 items-center">
+        {/* The mark 30px in, the name 66px in: where the Elements list puts its status and title. */}
+        <span className="flex w-9 shrink-0 items-center text-muted-foreground" onClick={(e) => e.stopPropagation()}>
           <ItemIconButton size={16} canEdit={own} value={{ icon: book.icon ?? null, color: null }} defaultIcon={<NavNoteIcon size={16} />}
             onChange={(next) => void setNodeIcon(book.id, next.icon).catch((err) => console.error('Failed to set notebook icon', err))} />
         </span>
@@ -226,15 +228,19 @@ export function NotebookShelf({ shelfId, onNavigate }: {
               <span role="columnheader">{t('Updated')}</span>
               <span aria-hidden />
             </div>
-            {groups ? groups.map((g) => (
+            {groups ? groups.map((g, gi) => (
               <div key={g.id} role="rowgroup">
+                {/* The band of the Elements list's groups: the fold near the
+                    edge, the folder 30px in under the rows' marks, the name
+                    where the rows' names start. */}
                 <button type="button" aria-expanded={!folded.has(g.id)}
+                  aria-label={`${g.label}: ${folded.has(g.id) ? t('Expand') : t('Collapse')}`}
                   onClick={() => setFolded((cur) => { const next = new Set(cur); if (next.has(g.id)) next.delete(g.id); else next.add(g.id); return next; })}
-                  className="mx-5 mt-2 flex h-9 items-center gap-2 rounded-lg pl-2.5 pr-2 text-left hover:bg-foreground/[0.06]">
-                  {folded.has(g.id) ? <ChevronRight size={14} className="text-muted-foreground" /> : <ChevronDown size={14} className="text-muted-foreground" />}
-                  {g.id === 'none' ? null : <Folder size={14} className="text-muted-foreground" />}
-                  <span className="text-[13px] font-semibold text-foreground">{g.label}</span>
-                  <span className="text-[12px] tabular-nums text-muted-foreground">{g.books.length}</span>
+                  className={`relative mx-1 flex min-h-[2.625rem] w-[calc(100%-0.5rem)] items-center rounded-lg bg-muted/70 pl-[62px] pr-2 text-left transition-colors hover:bg-muted ${gi === 0 ? '' : 'mt-1.5'}`}>
+                  <span className="absolute left-2 flex items-center text-muted-foreground"><DisclosureTriangle open={!folded.has(g.id)} /></span>
+                  <span className="absolute left-6.5 flex items-center text-foreground/70">{g.id === 'none' ? <NavNoteIcon size={16} /> : <Folder size={16} />}</span>
+                  <span className="min-w-0 truncate text-[15px] font-medium text-foreground">{g.label}</span>
+                  <span className="ml-2 text-[15px] font-normal tabular-nums text-muted-foreground/70">{g.books.length}</span>
                 </button>
                 {!folded.has(g.id) && g.books.map(row)}
               </div>
