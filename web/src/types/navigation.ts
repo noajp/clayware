@@ -26,6 +26,9 @@ export interface NavigationState {
   noteId?: string | null;
   /** Note Folder currently focused in the middle pane (a root folder id). */
   noteFolderId?: string | null;
+  /** The person's Note folder whose notebooks Note lists while no notebook
+   *  is open; null lists every notebook. */
+  noteShelfId?: string | null;
   /** Section picked in the sidebar's notebook tree. null = derived from the
    *  open page, else the Folder's first Section. */
   noteSectionId?: string | null;

@@ -284,7 +284,7 @@ export function AppSidebar({
 
           {activeView === 'note' && (
             <NoteList navigation={navigation} actions={sectionActions}
-              onOpenNotebook={(id) => onNavigate({ noteFolderId: id, noteId: null, noteSectionId: null })} />
+              onOpenShelf={(id) => onNavigate({ noteShelfId: id, noteFolderId: null, noteId: null, noteSectionId: null })} />
           )}
 
           {activeView !== 'sustainment' && activeView !== 'note' && section === 'team' && (
