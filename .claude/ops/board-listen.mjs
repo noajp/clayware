@@ -477,7 +477,6 @@ function connect() {
   ws = new WebSocket(WS_URL)
 
   ws.addEventListener('open', () => {
-    backoff = 1000
     // A private channel: Realtime asks the token whether it may join. The
     // service role may; nobody signed in may.
     joinRef = String(++refCounter)
@@ -510,6 +509,10 @@ function connect() {
     const joinReply = msg.event === 'phx_reply' && msg.topic === 'realtime:ops:board' && msg.ref === joinRef
     if (joinReply && msg.payload?.status === 'ok' && !joined) {
       joined = true
+      // Only a join that is accepted resets the wait: a refused one keeps
+      // doubling it, so a listener that may not join does not knock every
+      // two seconds.
+      backoff = 1000
       for (const line of [socketFault.ok(), joinFault.ok()]) if (line) console.log(line)
       noteLease('board-listen', { joinedAt: new Date().toISOString(), state: 'listening', faultSince: null })
     }

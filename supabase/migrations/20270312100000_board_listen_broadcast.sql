@@ -7,8 +7,11 @@
 -- session, was what kept it running when nobody had the app open. Here each
 -- statement that changes one of the five tables it follows sends what it
 -- changed: {table, operation, rows: [{record, old_record}]}, up to 20 rows a
--- message. record is the row as written (null on DELETE); old_record carries
--- the key only, as postgres_changes did.
+-- message. record is the row as it is now (null on DELETE) — not as the
+-- statement left it: a row trigger may change the row again in a statement of
+-- its own (an approval closing its Element), whose message is sent first, and
+-- the outer statement's must not then carry the older state. old_record
+-- carries the key only, as postgres_changes did.
 --
 -- One insert into realtime.messages per statement, guarded once: a message
 -- that cannot be written (no partition for today yet, Realtime's table
@@ -43,15 +46,18 @@ begin
             from (select o.id, (row_number() over () - 1) / 20 as chunk from old_rows o) r
            group by r.chunk;
         else
-          insert into realtime.messages (topic, extension, event, payload, private)
-          select 'ops:board', 'broadcast', 'change',
-                 jsonb_build_object('table', tg_table_name, 'operation', tg_op,
-                   'rows', jsonb_agg(jsonb_build_object(
-                     'record', r.rec,
-                     'old_record', case when tg_op = 'UPDATE' then jsonb_build_object('id', r.rec->'id') end))),
-                 true
-            from (select to_jsonb(n) as rec, (row_number() over () - 1) / 20 as chunk from new_rows n) r
-           group by r.chunk;
+          execute format($q$
+            insert into realtime.messages (topic, extension, event, payload, private)
+            select 'ops:board', 'broadcast', 'change',
+                   jsonb_build_object('table', $1, 'operation', $2,
+                     'rows', jsonb_agg(jsonb_build_object(
+                       'record', r.rec,
+                       'old_record', case when $2 = 'UPDATE' then jsonb_build_object('id', r.rec->'id') end))),
+                   true
+              from (select to_jsonb(t) as rec, (row_number() over () - 1) / 20 as chunk
+                      from public.%I t where t.id in (select n.id from new_rows n)) r
+             group by r.chunk
+          $q$, tg_table_name) using tg_table_name, tg_op;
         end if;
       exception when others then
         raise warning 'ops:board not sent: %', sqlerrm;
