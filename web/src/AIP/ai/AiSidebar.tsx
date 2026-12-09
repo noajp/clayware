@@ -330,7 +330,6 @@ export function AiSidebar({ onOpen }: { onOpen: () => void }) {
             {searching && <PanelSearch value={query} onChange={setQuery} placeholder={t('Search conversations')} />}
             {recent.map(sessionRow)}
             {recent.length === 0 && draggedSessionId !== null && <PanelNote>{t('Move to Recent')}</PanelNote>}
-            {!q && sessions.length === 0 && <PanelNote>{t('No conversations yet')}</PanelNote>}
           </PanelGroup>
         </div>
 
