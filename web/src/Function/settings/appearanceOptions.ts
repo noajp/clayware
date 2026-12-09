@@ -13,11 +13,11 @@ export type ThemeOption = {
 };
 
 export const OPTIONS: ThemeOption[] = [
-  { value: 'system', label: 'System', split: ['#ECECEE', '#0b0b0c'] },
+  { value: 'system', label: 'System', split: ['#F2F2F3', '#111113'] },
   { value: 'white',  label: 'White',  swatch: { bg: '#ffffff', island: '#ffffff' } },
-  { value: 'light',  label: 'Light',  swatch: { bg: '#ECECEE', island: '#ffffff' } },
-  { value: 'dark',   label: 'Dark',   swatch: { bg: '#0b0b0c', island: '#19191b' } },
-  { value: 'black',  label: 'Black',  swatch: { bg: '#080808', island: '#080808' } },
+  { value: 'light',  label: 'Light',  swatch: { bg: '#F2F2F3', island: '#ffffff' } },
+  { value: 'dark',   label: 'Dark',   swatch: { bg: '#111113', island: '#19191b' } },
+  { value: 'black',  label: 'Black',  swatch: { bg: '#0d0d0d', island: '#0d0d0d' } },
   // Your own accent and backdrop; stored as custom-dark or custom-light.
   { value: 'custom', label: 'Custom' },
 ];
