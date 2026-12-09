@@ -233,7 +233,6 @@ const SURFACE_MESSAGES: Record<string, Row> = {
   'Find stalled Elements': ['止まっている Element を探す', '멈춘 Element 찾기', 'Trouver les Elements bloqués', 'Buscar Elements detenidos'],
   'New chat in folder': ['このフォルダで新しいチャット', '이 폴더에서 새 채팅', 'Nouvelle discussion dans le dossier', 'Nuevo chat en la carpeta'],
   'Start a chat…': ['チャットを始める…', '채팅 시작…', 'Démarrer une discussion…', 'Iniciar un chat…'],
-  'No conversations yet': ['まだ会話がありません', '아직 대화가 없습니다', 'Aucune conversation pour le moment', 'Aún no hay conversaciones'],
   'Move to Recent': ['最近へ移動', '최근으로 이동', 'Déplacer vers Récents', 'Mover a Recientes'],
   'Please continue "{work}" (connected {names}).': ['「{work}」を続けてください（{names} を接続しました）。', '"{work}" 작업을 계속 진행해 주세요 ({names} 연결 완료).', 'Veuillez poursuivre « {work} » ({names} connecté).', 'Por favor continúa "{work}" ({names} conectado).'],
   'Please continue "{work}" (entered credentials for {label}).': ['「{work}」を続けてください（{label} の認証情報を入力しました）。', '"{work}" 작업을 계속 진행해 주세요 ({label} 자격 증명 입력 완료).', 'Veuillez poursuivre « {work} » (identifiants saisis pour {label}).', 'Por favor continúa "{work}" (credenciales ingresadas para {label}).'],
