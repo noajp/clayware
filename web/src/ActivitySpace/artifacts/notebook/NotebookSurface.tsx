@@ -26,7 +26,9 @@ import { ItemIcon } from '@/Function/shared/itemIcon/ItemIcon';
 import { NavNoteIcon } from '@/Frame/sidebar/NavIcons';
 import { useWorkspaceActions } from '@/Frame/WorkspaceActionsContext';
 import { Button } from '@/ui/button';
-import { Plus } from '@/ui/icons';
+import { Folder, Plus } from '@/ui/icons';
+import { useNoteFolders } from '@/hooks/noteFoldersData';
+import { NotebookShelf } from './NotebookShelf';
 
 import { PageView } from '@/ActivitySpace/artifacts/notebook/PageView';
 import { ObjectDraftDialog } from '@/ActivitySpace/artifacts/notebook/ObjectDraftDialog';
@@ -51,6 +53,7 @@ export function NotebookSurface({ visible, navigation, onNavigate, onViewChange,
   const { t } = useI18n();
   const { openCreate } = useWorkspaceActions();
   const { nodes, createNode, deleteNode, renameNode, setLinkedObject } = useNotes();
+  const { folders: noteFolders } = useNoteFolders();
   // Note selection lives in navigation state so the Folder sidebar (in
   // AppSidebar), the middle FilesPane, and the PageView here all stay in
   // lock-step without a separate local store.
@@ -209,6 +212,12 @@ export function NotebookSurface({ visible, navigation, onNavigate, onViewChange,
   ];
 
   if (!visible) return null;
+  // No notebook chosen: the notebooks of the sidebar's folder, as a list.
+  if (!navigation.noteFolderId && !navigation.noteId) {
+    return <NotebookShelf shelfId={navigation.noteShelfId ?? null} onNavigate={onNavigate} />;
+  }
+  const openBookFolder = noteFolders.find((f) => f.id === nodes.find((n) => n.id === resolvedFolderId)?.noteFolderId);
+  const toShelf = (shelfId: string | null) => () => onNavigate({ noteShelfId: shelfId, noteFolderId: null, noteSectionId: null, noteId: null });
 
   return (
             !resolvedFolderId ? (
@@ -225,7 +234,8 @@ export function NotebookSurface({ visible, navigation, onNavigate, onViewChange,
             {/* One header across the notebook, like every other page: the
                 path Note > notebook > Section. */}
             <IslandHeader crumbs={[
-              { id: 'note', label: t('Note') },
+              { id: 'note', label: t('Note'), onClick: toShelf(null) },
+              ...(openBookFolder ? [{ id: 'shelf', label: openBookFolder.name || t('Untitled'), icon: <Folder size={14} />, onClick: toShelf(openBookFolder.id) }] : []),
               ...(resolvedFolderId ? [{
                 id: 'book', label: folderDisplayName(nodes, resolvedFolderId),
                 icon: <ItemIcon icon={nodes.find((n) => n.id === resolvedFolderId)?.icon ?? null} color={null} size={14} fallback={<NavNoteIcon size={14} />} />,
