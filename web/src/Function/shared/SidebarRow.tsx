@@ -133,13 +133,17 @@ export function SidebarRowAction({ label, onClick, children, className = '', ...
   );
 }
 
-/** The sidebar's own title ("Activity", "Team"), with the section's buttons
- *  (search, "+") right beside it. */
+/** The sidebar's own title ("Activity", "Team"), drawn as the Inbox's title
+ *  row (PanelHeader): 48px, ruled under, held at the top while the list
+ *  scrolls, the section's buttons (search, "+") at its right. It is the first
+ *  thing in the sidebar's nav, so it reaches over the nav's padding to the
+ *  sidebar's edges; it holds 8px up, over that padding, so its rule meets
+ *  the page title row's. */
 export function SidebarTitle({ title, actions }: { title: ReactNode; actions?: ReactNode }) {
   return (
-    <div className="mb-1 flex h-7 items-center gap-1 pl-2 pr-1">
-      <h2 className="min-w-0 truncate text-[14px] font-semibold text-foreground">{title}</h2>
-      {actions && <div className="ml-auto flex shrink-0 items-center gap-0.5">{actions}</div>}
+    <div className="gloss-bar sticky -top-2 z-10 -mx-2 -mt-2 mb-1.5 flex h-12 shrink-0 items-center gap-1.5 bg-card pl-4 pr-3">
+      <h2 className="min-w-0 truncate text-[15px] font-semibold text-foreground">{title}</h2>
+      {actions && <div className="ml-auto flex shrink-0 items-center gap-1.5">{actions}</div>}
     </div>
   );
 }

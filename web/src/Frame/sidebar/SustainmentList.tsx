@@ -4,7 +4,7 @@ import { useMemo } from 'react';
 import { Box, Home } from '@/ui/icons';
 import { useI18n } from '@/Function/i18n/I18nProvider';
 import { SidebarFold } from '@/Function/shared/SidebarFold';
-import { SidebarRow } from '@/Function/shared/SidebarRow';
+import { SidebarRow, SidebarTitle } from '@/Function/shared/SidebarRow';
 import { ItemIcon } from '@/Function/shared/itemIcon/ItemIcon';
 import { readDefinition } from '@/Function/sustainment/definition';
 import { claimViews } from '@/Function/sustainment/ledger';
@@ -43,8 +43,7 @@ export function SustainmentList({ sustainmentId, functionId, screen, onGo }: {
   const published = functions.filter((f) => f.status === 'published');
   return (
     <>
-      <div className="mt-5" />
-      <p className="mb-1 truncate px-2.5 text-[13px] font-semibold text-foreground" title={sustainment.name}>{sustainment.name}</p>
+      <SidebarTitle title={<span title={sustainment.name}>{sustainment.name}</span>} />
       <SidebarRow active={functionId === null} label={t('Home')} icon={<Home size={16} />} onClick={() => onGo({ functionId: null })} />
       {published.map((f) => (
         <FunctionMenu key={f.id} fn={f} named={published.length > 1} open={functionId === f.id} screen={screen} onGo={onGo} />

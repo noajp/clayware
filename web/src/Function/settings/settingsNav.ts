@@ -15,7 +15,7 @@ import { NavStrategyIcon, NavAutomationIcon } from '@/Frame/sidebar/NavIcons';
 //
 // One nav row is one page: nothing switches inside a page. The person's
 // own settings come first, then one section per thing being set up
-// (Portfolio, Elements, Objects, AI) and the Space's administration last.
+// (Portfolio, Objects, Elements, AI, in the order of the Activity tree) and the Space's administration last.
 // Only pages with something to set are listed. A thing whose settings fit
 // one page is that page alone, under its own name (Portfolio): the row
 // stands by itself, with no section label repeating it.
@@ -53,19 +53,19 @@ export const SETTINGS_NAV: SettingsNavSection[] = [
     ],
   },
   {
+    title: 'Objects',
+    items: [
+      { id: 'objects', label: 'Types', title: 'Object types', icon: ObjectIcon },
+      { id: 'work-statuses', label: 'Statuses', title: 'Object and Portfolio statuses', holds: ['Backlog', 'To Do', 'In Progress', 'In Review', 'Done', 'Blocked', 'Cancelled'], icon: CircleCheck },
+    ],
+  },
+  {
     title: 'Elements',
     items: [
       { id: 'element-types', label: 'Types', title: 'Element types', icon: ElementIcon },
       { id: 'element-statuses', label: 'Statuses', title: 'Element statuses', holds: ['Backlog', 'To Do', 'In Progress', 'In Review', 'Done', 'Blocked', 'Cancelled'], icon: CircleCheck },
       { id: 'element-labels', label: 'Labels', title: 'Element labels', icon: Tag },
       { id: 'element-templates', label: 'Templates', title: 'Element templates', icon: FileText },
-    ],
-  },
-  {
-    title: 'Objects',
-    items: [
-      { id: 'objects', label: 'Types', title: 'Object types', icon: ObjectIcon },
-      { id: 'work-statuses', label: 'Statuses', title: 'Object and Portfolio statuses', holds: ['Backlog', 'To Do', 'In Progress', 'In Review', 'Done', 'Blocked', 'Cancelled'], icon: CircleCheck },
     ],
   },
   {

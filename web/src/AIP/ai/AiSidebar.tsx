@@ -7,7 +7,7 @@ import { ActionsButton, ActionsContextMenu, type ActionItem } from '@/Function/s
 import { appDialog } from '@/Function/shared/appDialogStore';
 import { DisclosureTriangle } from '@/Function/shared/DisclosureTriangle';
 import { SidebarRow, SidebarRowAction } from '@/Function/shared/SidebarRow';
-import { Panel, PanelBody, PanelGroup, PanelGroupButton, PanelNote, PanelSearch, usePinned } from '@/Function/shared/PanelLayout';
+import { Panel, PanelBody, PanelGroup, PanelHeader, PanelGroupButton, PanelNote, PanelSearch, usePinned } from '@/Function/shared/PanelLayout';
 import { useCopilotConversation } from '@/AIP/ai/CopilotProvider';
 import type { AiSessionSummary } from '@/hooks/useAiConversations';
 import { RenameInput } from '@/Function/shared/RenameInput';
@@ -214,9 +214,10 @@ export function AiSidebar({ onOpen }: { onOpen: () => void }) {
 
   return (
     <Panel label={t('Clay')}>
+      <PanelHeader title={t('Clay')} />
       <PanelBody>
-        {/* No title row: the list starts with the Main chat, the one
-            conversation that always stays. */}
+        {/* The list starts with the Main chat, the one conversation that
+            always stays. */}
         <SidebarRow
           active={mainId !== null && sessionId === mainId}
           size="sm"

@@ -116,7 +116,7 @@
   --chart-completed: #5a67d8;
 
   /* ---- Surface — Light (neutral grays: matte white / pure white / gray-white) ---- */
-  --surface-bg:      #EBEBEF;
+  --surface-bg:      #F2F2F3;
   --content-bg:      var(--surface-bg);
   --surface-muted:   #F3F3F6;
   --surface-raised:  #ffffff;
@@ -256,8 +256,10 @@
   /* ---- Surface — Dark (neutral dark-gray ramp) ---- */
   /* Neutral grays (R≈G≈B) — the previous ramp leaned cool/blue. Backdrop/
      sidebar (--surface-bg) and island (--surface-raised) sit a notch darker;
-     the lightness steps are preserved, only the blue cast is removed. */
-  --surface-bg:      #0b0b0c;
+     the lightness steps are preserved, only the blue cast is removed. The
+     backdrop (the rail and the gaps between islands) is lifted a little off
+     black so the rail reads as a place, not a hole. */
+  --surface-bg:      #111113;
   --surface-raised:  #19191b;
   --surface-strong:  #2a2a2d;
   --surface-muted:   #202022;
@@ -355,13 +357,13 @@
    re-toning only the surface ramp; White re-tones the light ramp over :root.
    ============================================ */
 .theme-black {
-  --surface-bg:      #080808;
-  --surface-raised:  #080808;
-  --surface-strong:  #1a1a1a;
-  --surface-muted:   #121212;
-  --surface-overlay: #1c1c1c;
-  --surface-rail:    #141414;
-  --sidebar-accent:  #1a1a1a;
+  --surface-bg:      #0d0d0d;
+  --surface-raised:  #0d0d0d;
+  --surface-strong:  #1f1f1f;
+  --surface-muted:   #171717;
+  --surface-overlay: #212121;
+  --surface-rail:    #191919;
+  --sidebar-accent:  #1f1f1f;
   /* Flat, as White is: cards are the island's black, set apart by their rims. */
   --surface-card:    var(--surface-raised);
 }
