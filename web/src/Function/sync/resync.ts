@@ -13,7 +13,10 @@ import { getQueryClient } from '@/lib/queryClient';
 //
 // resyncAfterAgentWork is for this person's screen after Clay or an agent
 // finished work they were watching: what it wrote (a Portfolio, its links, a
-// file, a dependency) may sit in a table that is not followed live.
+// file, a dependency) may sit in a table that is not followed live. It also
+// answers a ping that says "read again" (what you may read changed, or more
+// changed than one ping names); those can reach a whole Space at once, so
+// they pass `spreadMs` to start at a random moment within it.
 
 const MIN_GAP_MS = 60_000;
 let lastResync = 0;
@@ -32,11 +35,11 @@ export function resyncSoon(): void {
 }
 
 let afterAgent: ReturnType<typeof setTimeout> | null = null;
-export function resyncAfterAgentWork(): void {
+export function resyncAfterAgentWork(spreadMs = 0): void {
   if (afterAgent) clearTimeout(afterAgent);
   afterAgent = setTimeout(() => {
     afterAgent = null;
     lastResync = Date.now();
     void getQueryClient().invalidateQueries();
-  }, 1_500);
+  }, 1_500 + Math.random() * spreadMs);
 }

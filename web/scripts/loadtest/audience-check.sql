@@ -88,7 +88,18 @@ update public.elements set order_index = 99 where id = (select id from ids where
 insert into public.element_comments (element_id, content, author_id) values ((select id from ids where tag='e_x2'), 'hi', pg_temp.u('owner'));
 delete from public.element_objects where element_id = (select id from ids where tag='e_x3') and object_id = (select id from ids where tag='x1');
 delete from public.elements where id = (select id from ids where tag='e_x1');
+-- An Element first in X2, second in X1: the guest sees it only through X1.
+do $$ declare e uuid; begin
+  insert into public.elements (title, object_id) values ('E x2+x1', (select id from ids where tag='x2')) returning id into e;
+  insert into ids values ('e_x2x1', e);
+end $$;
+insert into public.element_objects (element_id, object_id, is_primary) values ((select id from ids where tag='e_x2x1'), (select id from ids where tag='x1'), false);
+delete from public.elements where id = (select id from ids where tag='e_x2x1');
 select (select tag from who where 'u:' || who.id = m.topic) as to_whom, m.payload->>'k' k, m.payload->>'op' op,
        (select string_agg(i.tag, ',') from ids i where m.payload->'ids' ? i.id::text) as about
   from realtime.messages m where m.id not in (select id from sent0) order by m.inserted_at, 1;
+-- A burst: 20 Elements in one statement reach each reader as one ping.
+create temp table sent1 as select id from realtime.messages;
+insert into public.elements (title, object_id) select 'burst ' || g, (select id from ids where tag='x3') from generate_series(1, 20) g;
+select 'burst messages', count(*) as messages, count(distinct topic) as readers from realtime.messages where id not in (select id from sent1);
 rollback;

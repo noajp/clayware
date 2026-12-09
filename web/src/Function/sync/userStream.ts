@@ -70,6 +70,19 @@ function cachedElement(qc: QueryClient, id: string): { objectIds?: string[] } | 
   return null;
 }
 
+/** This viewer's Workers, as My Elements knows them. */
+function myWorkerIds(qc: QueryClient): Set<string> {
+  const ids = new Set<string>();
+  for (const [, data] of qc.getQueriesData<{ workers?: { id: string }[] }>({ queryKey: ['my-elements'] })) {
+    for (const w of data?.workers ?? []) ids.add(w.id);
+  }
+  return ids;
+}
+function inMyElements(qc: QueryClient, id: string): boolean {
+  return qc.getQueriesData<{ elements?: { id: string }[] }>({ queryKey: ['my-elements'] })
+    .some(([, data]) => data?.elements?.some((e) => e.id === id));
+}
+
 function applyElement(qc: QueryClient, row: PingedElement): void {
   const { homeIds, ...rest } = row;
   const objectIds = homeIds.length ? homeIds : row.object_id ? [row.object_id] : [];
@@ -78,8 +91,17 @@ function applyElement(qc: QueryClient, row: PingedElement): void {
   if (!held) applyWorkspaceDelta(qc, ctx(), { table: 'elements', type: 'INSERT', new: full, old: {} });
   // An INSERT lands without assignees; the UPDATE that follows carries them.
   applyWorkspaceDelta(qc, ctx(), { table: 'elements', type: 'UPDATE', new: full, old: {} });
-  // A new or lost home moves the Element between lists: the tree reads again.
-  if (held && (held.objectIds ?? []).join() !== objectIds.join()) void qc.invalidateQueries({ queryKey: ['explorer'] });
+  // A new or lost home moves the Element between lists, and one seen only
+  // through another home than its first cannot be placed by the INSERT: the
+  // tree reads again.
+  const placedElsewhere = !held && row.object_id && !objectIds.includes(row.object_id);
+  if ((held && (held.objectIds ?? []).join() !== objectIds.join()) || placedElsewhere) {
+    void qc.invalidateQueries({ queryKey: ['explorer'] });
+  }
+  // Assigned to me or taken off me: My Elements gains or loses the row.
+  const mine = myWorkerIds(qc);
+  const assignedToMe = row.assignees.some((a) => mine.has(a.worker_id));
+  if (mine.size && assignedToMe !== inMyElements(qc, row.id)) void qc.invalidateQueries({ queryKey: ['my-elements'] });
 }
 
 const remove = (qc: QueryClient, table: 'elements' | 'objects', id: string) =>
@@ -106,7 +128,7 @@ async function applyObjects(qc: QueryClient, ids: string[]): Promise<void> {
   for (const id of ids) if (!found.has(id) && stillCurrent(seen, id)) remove(qc, 'objects', id);
 }
 
-type NotificationListener = (ids: string[], op: Ping['op']) => void;
+type NotificationListener = (ids: string[], op: Ping['op'] | 'all') => void;
 const notificationListeners = new Set<NotificationListener>();
 /** The Inbox hears its pings here: the ids of notifications that changed. */
 export function onNotificationPing(listener: NotificationListener): () => void {
@@ -128,8 +150,12 @@ export function userStreamJoined(): boolean {
   return lastStatus === 'SUBSCRIBED';
 }
 
+// "Read again" may reach a whole Space at once: spread over a few seconds.
+const READ_AGAIN_SPREAD_MS = 4_000;
+
 async function applyPing(qc: QueryClient, p: Ping): Promise<void> {
-  if (p.k === 'me' || p.all) { resyncAfterAgentWork(); return; }
+  if (p.all && p.k === 'nt') { for (const listener of notificationListeners) listener([], 'all'); return; }
+  if (p.k === 'me' || p.all) { resyncAfterAgentWork(READ_AGAIN_SPREAD_MS); return; }
   const ids = p.ids ?? [];
   switch (p.k) {
     case 'el':

@@ -1,4 +1,5 @@
 import { supabase } from '@/lib/supabase';
+import { selectIn } from '@/hooks/chunkedIn';
 import type { ClaywareObject, Element, ElementAssigneeWithWorker } from '@/types/database';
 
 // The rows a ping names (Function/sync/userStream.ts), read through
@@ -16,13 +17,12 @@ export interface PingedElement extends Element {
 
 /** The Elements among `ids` this viewer may read, with their assignees and homes. */
 export async function fetchPingedElements(ids: readonly string[]): Promise<PingedElement[]> {
-  if (!ids.length) return [];
-  const { data, error } = await supabase
+  // In runs of 100: a list of ids rides in the URL, and a long one is refused.
+  const data = await selectIn(ids, (chunk) => supabase
     .from('elements')
     .select(`*, assignees:element_assignees(*, worker:workers(${WORKER_COLUMNS})), homes:element_objects(object_id, order_index)`)
-    .in('id', ids as string[]);
-  if (error) throw error;
-  return ((data ?? []) as Array<Element & {
+    .in('id', chunk));
+  return (data as Array<Element & {
     assignees: ElementAssigneeWithWorker[] | null;
     homes: { object_id: string; order_index: number | null }[] | null;
   }>).map(({ homes, assignees, ...row }) => ({
@@ -36,8 +36,5 @@ export async function fetchPingedElements(ids: readonly string[]): Promise<Pinge
 
 /** The Objects among `ids` this viewer may read. */
 export async function fetchPingedObjects(ids: readonly string[]): Promise<ClaywareObject[]> {
-  if (!ids.length) return [];
-  const { data, error } = await supabase.from('objects').select('*').in('id', ids as string[]);
-  if (error) throw error;
-  return (data ?? []) as ClaywareObject[];
+  return (await selectIn(ids, (chunk) => supabase.from('objects').select('*').in('id', chunk))) as ClaywareObject[];
 }

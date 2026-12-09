@@ -242,8 +242,12 @@ begin
     $body$
   $f$;
 
-  -- Assignees and homes change what an Element shows: its readers read it again.
-  -- A home removed tells its readers who no longer see the Element to read again.
+  -- Assignees, comments and homes change what an Element shows: its readers
+  -- read it again. A home's link is a ping of its own only when it is a
+  -- second home: the first is elements.object_id, which the Element's own
+  -- triggers already cover (and which a trigger writes one Element at a time).
+  -- A second home removed tells its readers who no longer see the Element to
+  -- read again; one removed with its Element (deleted) tells them it is gone.
   execute $f$
     create or replace function alcon_internal.rt_element_parts_changed()
     returns trigger language plpgsql security definer set search_path = '' as $body$
@@ -253,7 +257,21 @@ begin
       v_users uuid[];
       v_lost uuid[];
     begin
-      if tg_op = 'DELETE' then
+      if tg_table_name = 'element_objects' then
+        if tg_op = 'DELETE' then
+          select array_agg(o.element_id), array_agg(r.user_id) into v_ids, v_users
+            from old_rows o
+            join alcon_internal.rt_object_readers(array(select distinct object_id from old_rows where not is_primary)) r
+              on r.id = o.object_id
+           where not o.is_primary and not exists (select 1 from public.elements e where e.id = o.element_id);
+          perform alcon_internal.rt_send('el', 'D', v_ids, v_users);
+          v_elements := array(select distinct o.element_id from old_rows o
+                               where not o.is_primary and exists (select 1 from public.elements e where e.id = o.element_id));
+        else
+          v_elements := array(select distinct element_id from new_rows where not is_primary);
+        end if;
+        if coalesce(cardinality(v_elements), 0) = 0 then return null; end if;
+      elsif tg_op = 'DELETE' then
         v_elements := array(select distinct element_id from old_rows);
       elsif tg_op = 'INSERT' then
         v_elements := array(select distinct element_id from new_rows);
@@ -266,9 +284,9 @@ begin
       if tg_table_name = 'element_objects' and tg_op = 'DELETE' then
         select array_agg(distinct r.user_id) into v_lost
           from old_rows o
-          join alcon_internal.rt_object_readers(array(select distinct object_id from old_rows)) r on r.id = o.object_id
-          join public.elements e on e.id = o.element_id
-         where not alcon_internal.user_can_read_element_as(o.element_id, r.user_id);
+          join alcon_internal.rt_object_readers(array(select distinct object_id from old_rows where not is_primary)) r on r.id = o.object_id
+         where not o.is_primary and o.element_id = any(v_elements)
+           and not alcon_internal.user_can_read_element_as(o.element_id, r.user_id);
         perform alcon_internal.rt_send_me(v_lost);
       end if;
       return null;
@@ -408,6 +426,9 @@ begin
     create or replace function alcon_internal.rt_membership_changed()
     returns trigger language plpgsql security definer set search_path = '' as $body$
     begin
+      -- Written by another trigger (the creator enrolled in what they just
+      -- made): what they made reaches them on its own ping.
+      if pg_trigger_depth() > 1 then return null; end if;
       if tg_op = 'DELETE' then
         perform alcon_internal.rt_send_me(array(select user_id from old_rows));
       elsif tg_op = 'INSERT' then
