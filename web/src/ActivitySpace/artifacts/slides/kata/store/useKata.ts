@@ -10,7 +10,7 @@ import * as D from "@/ActivitySpace/artifacts/slides/kata/model/deck";
 import { DEFAULT_SKILL, type Skill } from "@/ActivitySpace/artifacts/slides/kata/model/skill";
 import { setUiLocale, tx, type Lang } from "@/ActivitySpace/artifacts/slides/kata/i18n";
 import type { Locale } from "@/Function/i18n/locales";
-import { MESSAGES } from "@/Function/i18n/messages";
+import { isDefaultDeckName } from "../model/defaultName";
 import { toggleLook } from "@/ActivitySpace/artifacts/slides/kata/theme/mix";
 
 export type Panel = "chat" | "design" | "logic";
@@ -119,9 +119,6 @@ interface KataState {
 
 /** 既定のファイル名（今の言語）。どちらの言語の既定名も「まだ名付けていない」とみなす */
 const defaultFileName = () => tx("無題の資料", "Untitled deck");
-// A deck still wearing the name it was made with, in whichever language that was.
-const DEFAULT_FILE_NAMES = new Set(["無題の資料", "Untitled deck", ...(["ko", "fr", "es"] as const).map((l) => MESSAGES[l]["Untitled deck"]).filter(Boolean)]);
-const isDefaultFileName = (n: string) => DEFAULT_FILE_NAMES.has(n);
 
 // 保存先がいっぱいでも画面は止めない。保存できなかったことだけを一度知らせる
 let warned = false;
@@ -422,7 +419,7 @@ export const useKata = create<KataState>()(
             const history = r.deck ? { ...s.history, [fileId]: { past: [...(s.history[fileId]?.past ?? []), f.deck].slice(-60), future: [] } } : s.history;
             const chat = [...f.chat, { id: newId("m"), from: "kata" as const, text: r.text, at: Date.now() }];
             // 名前がまだ既定のままなら、組み上がった資料のタイトルを名前にする
-            const name = r.deck && isDefaultFileName(f.name) && r.deck.title ? r.deck.title.slice(0, 24) : f.name;
+            const name = r.deck && isDefaultDeckName(f.name) && r.deck.title ? r.deck.title.slice(0, 24) : f.name;
             return { history, files: s.files.map((x) => (x.id === fileId ? touch(x, { chat, name, ...(r.deck ? { deck: r.deck } : {}) }) : x)) };
           }),
       };

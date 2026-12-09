@@ -74,11 +74,18 @@ export default function RootLayout({
           }}
         />
         {/* Set the document language before paint. The provider uses the same
-            resolution order and translates visible copy after hydration. */}
+            resolution order and translates visible copy after hydration. In a
+            production build the language's translations (public/i18n) start
+            downloading here, alongside the app's JavaScript, and wait on
+            window.__claywareCatalog for Function/i18n/catalog.ts. */}
         <script
           dangerouslySetInnerHTML={{
             __html:
-              "try{var s=['en','ja','ko','fr','es'];var n=function(x){var l=(x||'').trim().toLowerCase().split(/[-_]/)[0];return s.includes(l)?l:null};var v=null;try{v=localStorage.getItem('clayware:locale')}catch(e){}var l=n(v);if(!l){var a=navigator.languages||[navigator.language];for(var i=0;i<a.length&&!l;i++)l=n(a[i])}document.documentElement.lang=l||'en'}catch(e){}",
+              "try{var s=['en','ja','ko','fr','es'];var n=function(x){var l=(x||'').trim().toLowerCase().split(/[-_]/)[0];return s.includes(l)?l:null};var v=null;try{v=localStorage.getItem('clayware:locale')}catch(e){}var l=n(v);if(!l){var a=navigator.languages||[navigator.language];for(var i=0;i<a.length&&!l;i++)l=n(a[i])}document.documentElement.lang=l||'en'" +
+              (process.env.NODE_ENV === "production"
+                ? ";if(l&&l!=='en'){var c={locale:l};c.promise=fetch('/i18n/'+l+'.json').then(function(r){return r.ok?r.json():null}).then(function(m){c.data=m;return m},function(){return null});window.__claywareCatalog=c}"
+                : "") +
+              "}catch(e){}",
           }}
         />
         {/* Apply the Font size (text scale --fs) before first paint. Default is

@@ -5,7 +5,7 @@
   "scripts": {
     "predev": "node scripts/design-fonts.mjs && node scripts/homepage.mjs",
     "dev": "next dev",
-    "prebuild": "node scripts/design-fonts.mjs && node scripts/homepage.mjs",
+    "prebuild": "node scripts/design-fonts.mjs && node scripts/homepage.mjs && node scripts/i18n-catalogs.mjs",
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
