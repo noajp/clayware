@@ -20,6 +20,7 @@ import { useWorkers } from '@/hooks/teamData';
 import type { NavigationState } from '@/types/navigation';
 import { FileImportActions, canImport } from '@/ActivitySpace/execution/element/FileImportActions';
 import { useTrashFile } from './useTrashFile';
+import { ArtifactRowName, ArtifactRowUpdated, artifactRowClass } from './ArtifactRow';
 import { useFolderActions, useFolders, type Folder } from '@/hooks/folderData';
 import { moveFileToFolder } from '@/hooks/attachmentData';
 import { MoveToFolderItems } from '@/Function/shared/folders/FolderList';
@@ -404,15 +405,12 @@ function WhereCell({ icon, name, onOpen }: { icon: React.ReactNode; name: string
 /** A notebook or a deck in the list: opens in its editor. */
 function ItemRow({ icon, name, kind, updated, where, compact, onOpen }: { icon: React.ReactNode; name: string; kind: string; updated: string; where?: React.ReactNode; compact?: boolean; onOpen: () => void }) {
   return (
-    <button type="button" onClick={onOpen} className="flex h-9 w-full items-center gap-3 rounded-md px-[18px] text-left hover:bg-muted/40">
-      <span className="flex min-w-0 flex-1 items-center gap-2">
-        <span className="shrink-0 text-muted-foreground">{icon}</span>
-        <span className="truncate text-[13px] text-foreground">{name}</span>
-      </span>
+    <button type="button" onClick={onOpen} className={artifactRowClass()}>
+      <ArtifactRowName icon={icon}><span className="truncate text-[13px] text-foreground">{name}</span></ArtifactRowName>
       {where !== undefined && <span className="w-40 shrink-0" onClick={(e) => e.stopPropagation()}>{where}</span>}
       {!compact && <span className="hidden w-36 shrink-0 truncate text-[13px] text-muted-foreground md:block">{kind}</span>}
       {!compact && <span className="hidden w-24 shrink-0 lg:block" />}
-      <span className="w-16 shrink-0 text-right text-[12px] tabular-nums text-muted-foreground">{formatAge(updated, true)}</span>
+      <ArtifactRowUpdated at={updated} />
     </button>
   );
 }

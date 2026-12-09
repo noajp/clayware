@@ -15,10 +15,10 @@ import { MenuShell, MENU_SEPARATOR } from '@/Function/shared/menu';
 import { MenuIcon } from '@/ui/icons/MenuIcon';
 import { useI18n } from '@/Function/i18n/I18nProvider';
 import { appDialog } from '@/Function/shared/appDialogStore';
-import { MainIsland } from '@/Function/shared/MainIsland';
+import { IslandColumns, MainIsland } from '@/Function/shared/MainIsland';
+import { ArtifactRowName, ArtifactRowUpdated, artifactRowClass } from '../ArtifactRow';
 import { ItemIconButton } from '@/Function/shared/itemIcon/IconPicker';
 import { RenameInput } from '@/Function/shared/RenameInput';
-import { formatRelative } from '@/Function/shared/dateUtils';
 import { shelveNotebooks } from '@/Function/notebook/noteFolders';
 import { NOTEBOOK_DRAG_TYPE } from '@/Function/notebook/notebookDrag';
 import { useWorkspaceActions } from '@/Frame/WorkspaceActionsContext';
@@ -29,13 +29,6 @@ import { useCurrentUserId } from '@/providers/authContext';
 import type { NoteNode } from '@/types/notes';
 import type { NavigationState } from '@/types/navigation';
 
-const SHELF_GRID = 'grid items-center';
-/** As the Elements list lays its columns: the name takes what is left, and
- *  the columns stand at its right end, each 104px (PITCH) — the last change,
- *  then the page count (a count, so right-aligned) — then the row's "…". */
-const gridColumns = (props: ShelfDisplay['props']) =>
-  ['minmax(0,1fr)', props.updated ? '128px' : null, props.pages ? '104px' : null, '32px'].filter(Boolean).join(' ');
-const CELL = 'px-2 text-[13px] text-muted-foreground';
 
 type ShelfGroup = 'folder' | 'none';
 type ShelfOrder = 'name' | 'updated' | 'pages';
@@ -84,7 +77,6 @@ export function NotebookShelf({ shelfId, onNavigate }: {
     return next;
   });
   const [folded, setFolded] = useState<Set<string>>(() => new Set());
-  const columns = gridColumns(display.props);
   const compact = display.density === 'compact';
 
   // Each notebook's pages.
@@ -152,48 +144,44 @@ export function NotebookShelf({ shelfId, onNavigate }: {
 
   const row = (book: NoteNode): ReactNode => {
     const own = !book.createdBy || book.createdBy === me;
-  const name = book.name || t('Untitled');
-  const fact = facts.get(book.id);
-  return (
-    <div key={book.id} role="row" tabIndex={0}
-      draggable={own && available && renaming !== book.id}
-      onDragStart={(e) => { e.dataTransfer.setData(NOTEBOOK_DRAG_TYPE, book.id); e.dataTransfer.effectAllowed = 'move'; }}
-      onClick={() => { if (renaming !== book.id) open(book.id); }}
-      onKeyDown={(e) => { if (e.key === 'Enter' && e.target === e.currentTarget) open(book.id); }}
-      style={{ gridTemplateColumns: columns }}
-      className={`${SHELF_GRID} group mx-5 cursor-pointer rounded-lg pl-2.5 pr-0 hover:bg-foreground/[0.06] focus-visible:bg-foreground/[0.06] ${compact ? 'min-h-[26px] py-0' : 'min-h-[46px] py-2'}`}>
-      <span role="cell" className="flex min-w-0 items-center pr-3">
-        {/* The mark 30px in, the name 66px in: where the Elements list puts its status and title. */}
-        <span className="flex w-9 shrink-0 items-center text-muted-foreground" onClick={(e) => e.stopPropagation()}>
-          <ItemIconButton size={16} canEdit={own} value={{ icon: book.icon ?? null, color: null }} defaultIcon={<NavNoteIcon size={16} />}
-            onChange={(next) => void setNodeIcon(book.id, next.icon).catch((err) => console.error('Failed to set notebook icon', err))} />
-        </span>
-        {renaming === book.id ? (
-          <RenameInput initial={book.name}
-            onCommit={(v) => { if (v && v !== book.name) void renameNode(book.id, v).catch((err) => console.error('Failed to rename notebook', err)); setRenaming(null); }}
-            onCancel={() => setRenaming(null)}
-            className="min-w-0 flex-1 bg-transparent text-[13px] font-medium text-foreground outline-none" />
-        ) : (
-          <span className="min-w-0 truncate text-[13px] font-medium text-foreground" title={name}>{name}</span>
-        )}
-      </span>
-      {display.props.updated && (
-        <span role="cell" className={`${CELL} flex min-w-0 items-center gap-2`}
-          title={fact?.by ? t('Last saved by {name}', { name: fact.by.name }) : undefined}>
-          {/* The face's place is kept on every row, so the dates line up. */}
-          <span className="flex size-[18px] shrink-0 items-center justify-center">
-            {fact?.by && <WorkerAvatar worker={fact.by} size={compact ? 16 : 18} />}
+    const name = book.name || t('Untitled');
+    const fact = facts.get(book.id);
+    return (
+      <div key={book.id} role="row" tabIndex={0}
+        draggable={own && available && renaming !== book.id}
+        onDragStart={(e) => { e.dataTransfer.setData(NOTEBOOK_DRAG_TYPE, book.id); e.dataTransfer.effectAllowed = 'move'; }}
+        onClick={() => { if (renaming !== book.id) open(book.id); }}
+        onKeyDown={(e) => { if (e.key === 'Enter' && e.target === e.currentTarget) open(book.id); }}
+        className={`${artifactRowClass(compact)} cursor-pointer`}>
+        <ArtifactRowName icon={(
+          <span className="flex" onClick={(e) => e.stopPropagation()}>
+            <ItemIconButton size={16} canEdit={own} value={{ icon: book.icon ?? null, color: null }} defaultIcon={<NavNoteIcon size={16} />}
+              onChange={(next) => void setNodeIcon(book.id, next.icon).catch((err) => console.error('Failed to set notebook icon', err))} />
           </span>
-          <span className="truncate">{fact?.updated ? formatRelative(fact.updated) : '—'}</span>
-        </span>
-      )}
-      {display.props.pages && <span role="cell" className={`${CELL} text-right tabular-nums`}>{fact?.pages ?? 0}</span>}
-      <span role="cell" className="flex justify-center" onClick={(e) => e.stopPropagation()}>
+        )}>
+          {renaming === book.id ? (
+            <RenameInput initial={book.name}
+              onCommit={(v) => { if (v && v !== book.name) void renameNode(book.id, v).catch((err) => console.error('Failed to rename notebook', err)); setRenaming(null); }}
+              onCancel={() => setRenaming(null)}
+              className="min-w-0 flex-1 bg-transparent text-[13px] text-foreground outline-none" />
+          ) : (
+            <span className="truncate text-[13px] text-foreground" title={name}>{name}</span>
+          )}
+        </ArtifactRowName>
+        {display.props.pages && <span className="w-16 shrink-0 text-right text-[12px] tabular-nums text-muted-foreground">{fact?.pages ?? 0}</span>}
+        {display.props.updated && (
+          <span className="flex shrink-0 items-center gap-1.5" title={fact?.by ? t('Last saved by {name}', { name: fact.by.name }) : undefined}>
+            {/* The face's place is kept on every row, so the times line up. */}
+            <span className="flex size-4 items-center justify-center">{fact?.by && <WorkerAvatar worker={fact.by} size={16} />}</span>
+            <ArtifactRowUpdated at={fact?.updated} />
+          </span>
+        )}
+        <span className="flex w-6 shrink-0 justify-center" onClick={(e) => e.stopPropagation()}>
         {own && (
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button variant="ghost" size="icon-xs" aria-label={t('Notebook actions')}
-                className="text-muted-foreground opacity-0 group-hover:opacity-100 focus-visible:opacity-100 data-[state=open]:opacity-100">
+                className="text-muted-foreground opacity-0 group-hover/row:opacity-100 focus-visible:opacity-100 data-[state=open]:opacity-100">
                 <MoreHorizontal size={14} />
               </Button>
             </DropdownMenuTrigger>
@@ -222,10 +210,9 @@ export function NotebookShelf({ shelfId, onNavigate }: {
             </MenuShell>
           </DropdownMenu>
         )}
-      </span>
-    </div>
-  );
-
+        </span>
+      </div>
+    );
   };
 
   return (
@@ -235,34 +222,36 @@ export function NotebookShelf({ shelfId, onNavigate }: {
         ...(folder ? [{ id: 'folder', label: folder.folder.name || t('Untitled'), icon: <Folder size={14} /> }] : []),
       ]}
       count={books.length || undefined}
-      actions={<>
+      actions={<Button variant="ghost" size="sm" onClick={() => openCreate('notebook')}><Plus size={14} />{t('New notebook')}</Button>}>
+      {/* The list's own controls stand under the header's line, as an
+          Object's Filter and Display do. */}
+      <div className="flex shrink-0 items-center justify-end py-2 pl-[19px] pr-4">
         <ShelfDisplayButton display={display} setDisplay={setDisplay} canGroup={!folder} />
-        <Button variant="ghost" size="sm" onClick={() => openCreate('notebook')}><Plus size={14} />{t('New notebook')}</Button>
-      </>}>
-      <div className="min-h-0 flex-1 overflow-auto">
+      </div>
+      <IslandColumns>
+        <span className="min-w-0 flex-1">{t('Name')}</span>
+        {display.props.pages && <span className="w-16 shrink-0 text-right">{t('Pages')}</span>}
+        {display.props.updated && <span className="w-[86px] shrink-0 text-right">{t('Updated')}</span>}
+        <span aria-hidden className="w-6 shrink-0" />
+      </IslandColumns>
+      <div className="min-h-0 flex-1 overflow-y-auto px-3 py-1">
         {books.length === 0 ? (
-          <p className="py-3 pl-[30px] pr-6 text-[13px] text-muted-foreground">
+          <p className="px-[18px] py-6 text-[13px] text-muted-foreground">
             {folder ? t('Drag a notebook here') : t('No notebooks yet.')}
           </p>
         ) : (
-          <div role="table" aria-label={t('Notebooks')} className="pb-3">
-            <div role="row" style={{ gridTemplateColumns: columns }} className={`${SHELF_GRID} sticky top-0 z-10 bg-card py-2.5 pl-[30px] pr-5 text-[13px] text-muted-foreground`}>
-              <span role="columnheader">{t('Name')}</span>
-              {display.props.updated && <span role="columnheader" className="px-2">{t('Updated')}</span>}
-              {display.props.pages && <span role="columnheader" className="px-2 text-right">{t('Pages')}</span>}
-              <span aria-hidden />
-            </div>
+          <div role="table" aria-label={t('Notebooks')}>
             {groups ? groups.map((g, gi) => (
               <div key={g.id} role="rowgroup">
                 {/* The band of the Elements list's groups: the fold near the
                     edge, the folder 30px in under the rows' marks, the name
-                    where the rows' names start. */}
+                    where the rows' names start (54px in). */}
                 <button type="button" aria-expanded={!folded.has(g.id)}
                   aria-label={`${g.label}: ${folded.has(g.id) ? t('Expand') : t('Collapse')}`}
                   onClick={() => setFolded((cur) => { const next = new Set(cur); if (next.has(g.id)) next.delete(g.id); else next.add(g.id); return next; })}
-                  className={`relative mx-1 flex min-h-[2.625rem] w-[calc(100%-0.5rem)] items-center rounded-lg bg-muted/70 pl-[62px] pr-2 text-left transition-colors hover:bg-muted ${gi === 0 ? '' : 'mt-1.5'}`}>
-                  <span className="absolute left-2 flex items-center text-muted-foreground"><DisclosureTriangle open={!folded.has(g.id)} /></span>
-                  <span className="absolute left-6.5 flex items-center text-foreground/70">{g.id === 'none' ? <NavNoteIcon size={16} /> : <Folder size={16} />}</span>
+                  className={`relative flex min-h-[2.625rem] w-full items-center rounded-lg bg-muted/70 pl-[42px] pr-2 text-left transition-colors hover:bg-muted ${gi === 0 ? '' : 'mt-1.5'}`}>
+                  <span className="absolute left-1 flex items-center text-muted-foreground"><DisclosureTriangle open={!folded.has(g.id)} /></span>
+                  <span className="absolute left-[18px] flex items-center text-foreground/70">{g.id === 'none' ? <NavNoteIcon size={16} /> : <Folder size={16} />}</span>
                   <span className="min-w-0 truncate text-[15px] font-medium text-foreground">{g.label}</span>
                   <span className="ml-2 text-[15px] font-normal tabular-nums text-muted-foreground/70">{g.books.length}</span>
                 </button>
