@@ -10,6 +10,9 @@ import { useI18n } from '@/Function/i18n/I18nProvider';
 /** A view that is not the open one: a pill drawn by a fine ring in the
  *  border colour. The open one is the filled `secondary` pill. */
 export const VIEW_TAB_REST = 'ring-1 ring-inset ring-[var(--border-default)]';
+/** A page's tabs take the md step (32px, 13px type): they name the page's
+ *  views, so they stand a step above the toolbar's controls. */
+export const VIEW_TAB_SIZE = 'md' as const;
 
 export function ViewTabs<T extends string>({ tabs, active, onSelect, label, actions }: {
   tabs: readonly { id: T; label: string; icon?: React.ComponentType<{ size?: number }> }[];
@@ -27,7 +30,7 @@ export function ViewTabs<T extends string>({ tabs, active, onSelect, label, acti
         const Icon = v.icon;
         const isActive = active === v.id;
         return (
-          <Button key={v.id} type="button" shape="tab" role="tab" aria-selected={isActive}
+          <Button key={v.id} type="button" shape="tab" size={VIEW_TAB_SIZE} role="tab" aria-selected={isActive}
             variant={isActive ? 'secondary' : 'ghost'} className={isActive ? undefined : VIEW_TAB_REST} onClick={() => onSelect(v.id)}>
             {Icon && <span className={isActive ? 'text-foreground' : 'text-muted-foreground'}><Icon size={14} /></span>}
             {t(v.label)}
