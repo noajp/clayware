@@ -382,6 +382,7 @@ export function applyWorkspaceDelta(qc: QueryClient, ctx: DeltaContext, d: Delta
       if (to) invalidateSoon(qc, ['element', to, 'edges']);
       if (!from && !to) void qc.invalidateQueries({ predicate: (q) => facetIs('edges')(q.queryKey) });
       invalidateSoon(qc, ['element-blockers'], 300);
+      invalidateSoon(qc, ['element-dependencies'], 300);
       return;
     }
 
