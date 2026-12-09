@@ -18,6 +18,8 @@ import { useWorkspaceActions } from '@/Frame/WorkspaceActionsContext';
 import React, { useState, useEffect, useRef } from 'react';
 import { ArrowLeft, Compass, Plus } from '@/ui/icons';
 import { ObjectIcon } from '@/Frame/icons';
+import { ElementIcon } from '@/Function/shared/conceptIcons';
+import { CREATE_ELEMENT_EVENT } from '@/Frame/QuickAddElementLauncher';
 
 import { railModeOf } from '@/Frame/railApps';
 import type { RailMode } from '@/Frame/railApps';
@@ -388,6 +390,13 @@ export function AppSidebar({
                   icon={<ObjectIcon size={16} />}
                   label={t('Object')}
                   onClick={() => { setCreateMenuOpen(false); onCreateNew?.('object'); }}
+                />
+                {/* The same Element form C and ⌘K open; it saves to the Object
+                    in view, else the last one used. */}
+                <CreateMenuItem
+                  icon={<ElementIcon size={16} />}
+                  label={t('Element')}
+                  onClick={() => { setCreateMenuOpen(false); window.dispatchEvent(new CustomEvent(CREATE_ELEMENT_EVENT)); }}
                 />
               </>
             )}
