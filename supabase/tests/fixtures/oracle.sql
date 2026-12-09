@@ -132,7 +132,7 @@ begin
         (v_who, 'invite to ' || o, t.try(v_who, format('select public.invite_member(''object'', %L, %L)', t.id(o), t.id('outsider')))),
         (v_who, 'get_explorer_data of ' || o, t.ask(v_who, format(
           'select string_agg(x, '', '' order by x) from (select t.n((ob->>''id'')::uuid) || ''>'' || coalesce(t.n((el->>''id'')::uuid), '''') || '' '' || coalesce(t.ns(el->''objectIds''), '''') as x
-             from jsonb_array_elements(public.get_explorer_data(null, %L)->''objects'') ob left join lateral jsonb_array_elements(ob->''elements'') el on true) q', t.id(o))));
+             from jsonb_array_elements(public.get_explorer_data(null, %L)::jsonb->''objects'') ob left join lateral jsonb_array_elements(ob->''elements'') el on true) q', t.id(o))));
       foreach s in array array['s1', 's2'] loop
         insert into got values
           (v_who, format('work_import_object_in_space %s %s', o, s), t.ask(v_who, format('select alcon_internal.work_import_object_in_space(%L, %L)::text', t.id(o), t.id(s)))),
@@ -210,7 +210,7 @@ begin
       insert into got values
         (v_who, 'get_explorer_data ' || d, t.ask(v_who, format(
           'select string_agg(x, '', '' order by x) from (select t.n((ob->>''id'')::uuid) || ''>'' || coalesce(t.n((el->>''id'')::uuid), '''') as x
-             from jsonb_array_elements(public.get_explorer_data(%L)->''objects'') ob left join lateral jsonb_array_elements(ob->''elements'') el on true) q', t.id(d)))),
+             from jsonb_array_elements(public.get_explorer_data(%L)::jsonb->''objects'') ob left join lateral jsonb_array_elements(ob->''elements'') el on true) q', t.id(d)))),
         -- The prefix a new Object gets says which Space it was counted in.
         (v_who, 'add Object ' || d, t.try(v_who, format('insert into public.objects (name, domain_id) values (''Open work'', %L)', t.id(d)),
           'select string_agg(prefix, '','' order by prefix) from public.objects where name = ''Open work'' and id <> t.id(''o_open'')')),
@@ -222,8 +222,8 @@ begin
     insert into got values
       (v_who, 'get_explorer_data all', t.ask(v_who,
         'select string_agg(x, '', '' order by x) from (select t.n((ob->>''id'')::uuid) || ''>'' || coalesce(t.n((el->>''id'')::uuid), '''') as x
-           from jsonb_array_elements(public.get_explorer_data()->''objects'') ob left join lateral jsonb_array_elements(ob->''elements'') el on true) q')),
-      (v_who, 'get_explorer_data roots', t.ask(v_who, 'select (public.get_explorer_data()->''rootElements'')::text')),
+           from jsonb_array_elements(public.get_explorer_data()::jsonb->''objects'') ob left join lateral jsonb_array_elements(ob->''elements'') el on true) q')),
+      (v_who, 'get_explorer_data roots', t.ask(v_who, 'select (public.get_explorer_data()::jsonb->''rootElements'')::text')),
       (v_who, 'get_my_elements', t.ask(v_who,
         'select string_agg(t.n((x->>''id'')::uuid) || '' '' || coalesce(t.ns(x->''objectIds''), ''''), '', '' order by t.n((x->>''id'')::uuid)) from jsonb_array_elements(public.get_my_elements()->''elements'') x'));
   end loop;

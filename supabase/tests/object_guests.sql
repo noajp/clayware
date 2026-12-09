@@ -40,7 +40,7 @@ begin
     perform t.equal(t.ask('outsider', format('select count(*)::text from public.objects where id = %L', t.id(o))), '1', 'is shown ' || o);
     perform t.equal(t.ask('outsider', format('select count(*)::text from public.elements where id = %L', t.id(e))), '1', 'is shown its Element: ' || o);
     perform t.equal(t.ask('outsider', format('select (count(*) > 1)::text from public.object_members where object_id = %L', t.id(o))), 'true', 'is shown who is on it: ' || o);
-    perform t.equal(t.ask('outsider', format('select string_agg(t.n((x->>''id'')::uuid), '''') from jsonb_array_elements(public.get_explorer_data(null, %L)->''objects'') x', t.id(o))), o, 'opens it: ' || o);
+    perform t.equal(t.ask('outsider', format('select string_agg(t.n((x->>''id'')::uuid), '''') from jsonb_array_elements(public.get_explorer_data(null, %L)::jsonb->''objects'') x', t.id(o))), o, 'opens it: ' || o);
     perform t.equal(t.try('outsider', format('update public.objects set color = ''x'' where id = %L', t.id(o))), '0', 'does not edit ' || o);
     perform t.equal(t.try('outsider', format('update public.elements set color = ''x'' where id = %L', t.id(e))), '0', 'does not edit its Element: ' || o);
     perform t.equal(t.try('outsider', format('insert into public.elements (title, object_id) values (''New'', %L)', t.id(o))), 'error 42501', 'adds none: ' || o);

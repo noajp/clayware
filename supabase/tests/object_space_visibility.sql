@@ -212,7 +212,7 @@ select t.ok(not exists (
    where t.ask(p.name, pg_temp.explorer('s1')) is distinct from t.ask(p.name, format(
      'select string_agg(x, '' '' order by x) from (
         select t.n((ob->>''id'')::uuid) || ''>'' || coalesce(t.n((el->>''id'')::uuid), '''') as x
-          from jsonb_array_elements(public.get_explorer_data()->''objects'') ob left join lateral jsonb_array_elements(ob->''elements'') el on true
+          from jsonb_array_elements(public.get_explorer_data()::jsonb->''objects'') ob left join lateral jsonb_array_elements(ob->''elements'') el on true
          where ob->>''activity_space_id'' = %L) q', t.id('s1')))), 'it shows what get_explorer_data shows of the Space');
 -- The other overload is not a second get_explorer_data.
 select t.equal((select count(*)::text from pg_proc where proname = 'get_explorer_data'), '1', 'one get_explorer_data');
