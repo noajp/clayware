@@ -6,7 +6,7 @@ import { BoardOrientationToggle, useBoardOrientation } from '@/Function/shared/b
 import { useVisions } from '@/hooks/visionData';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { BarChart3, ClipboardList, Columns3, GanttChart, X } from '@/ui/icons';
+import { ClipboardList, Columns3, GanttChart, X } from '@/ui/icons';
 import { NotePicker } from '@/ActivitySpace/artifacts/notebook/NotePicker';
 import { LinkedNoteEmbed } from '@/ActivitySpace/artifacts/notebook/LinkedNoteEmbed';
 import { EmbedHostContext } from '@/Function/notebook/editor/embedBlocks';
@@ -16,7 +16,7 @@ import { PageActionRow } from '@/Function/shared/PageActionRow';
 import { requestNewDeck } from '@/ActivitySpace/artifacts/slides/newDeckRequest';
 import { openInApp } from '@/Function/shared/appNavigation';
 import { NavStrategyIcon } from '@/Frame/sidebar/NavIcons';
-import { DetailPage, PageHead, PageSection, PAGE_FRAME } from '@/Function/shared/PageHead';
+import { DetailPage, PageHead, PageSection } from '@/Function/shared/PageHead';
 import { ItemIconButton, useItemLook } from '@/Function/shared/itemIcon/IconPicker';
 import { ItemIcon } from '@/Function/shared/itemIcon/ItemIcon';
 import { InitiativeActionsButton } from './InitiativeMenu';
@@ -54,8 +54,6 @@ import { StrategyConversation } from './StrategyConversation';
 import { requestPlan } from './mission/plannerRequest';
 import { useQueryClient } from '@tanstack/react-query';
 import { InitiativeCodeChanges } from '@/ActivitySpace/execution/codeChanges/InitiativeCodeChanges';
-import { StrategyEvaluationPanel } from './StrategyEvaluationPanel';
-import { StrategyGapPanel } from './StrategyGapPanel';
 import { InitiativeMission } from './mission/InitiativeMission';
 import { ProgressBelt } from '@/Function/shared/ProgressBelt';
 import { useAuthContext } from '@/providers/AuthProvider';
@@ -102,12 +100,11 @@ const BOARD_ZONES: Zone[] = ['band', 'main', 'rail'];
 
 /** A Portfolio's views: what it is, and how its work — its own and its
  *  descendants' — is going. */
-type StrategyTab = 'overview' | 'chain' | 'timeline' | 'evaluation';
+type StrategyTab = 'overview' | 'chain' | 'timeline';
 const STRATEGY_TABS: readonly { id: StrategyTab; label: string; icon: React.ComponentType<{ size?: number }> }[] = [
   { id: 'overview', label: 'Overview', icon: ClipboardList },
   { id: 'chain', label: 'Board', icon: Columns3 },
   { id: 'timeline', label: 'Timeline', icon: GanttChart },
-  { id: 'evaluation', label: 'Evaluation', icon: BarChart3 },
 ];
 
 /** Each Portfolio remembers its own open tab, like an Object does — a
@@ -146,9 +143,8 @@ function InitiativeBoard({ surface, defaults, subjectId, host, zones, children }
 // Objects, sub Portfolios, what the work produced, the discussion, and the
 // Properties island), Board (the work of this Portfolio and every Portfolio
 // under it, in columns by where it stands, each card naming the Portfolio it
-// came by, and the Planner's draft in the first), and Evaluation (what the
-// finished runs' records say about the work's quality). The sidebar lists the
-// Portfolios; there is no list screen.
+// came by, and the Planner's draft in the first), and Timeline (its Objects as
+// bars over time). The sidebar lists the Portfolios; there is no list screen.
 // =============================================================
 
 export function StrategyShell({
@@ -703,20 +699,6 @@ function StrategyDetailView({
           // bar is long enough to read, and scrolls inside.
           <div className="flex h-full flex-col">
             <ObjectsGantt objects={boardObjects} onChanged={embedChanged} onOpenObject={onOpenObject} fill zoom="week" />
-          </div>
-        ) : tab === 'evaluation' ? (
-          // A scrolling report page like the Overview, not a bounded
-          // board: the records of finished runs, aggregated by the
-          // Portfolio's element set (StrategyEvaluationPanel).
-          <div className={PAGE_FRAME}>
-            {/* Gap first: whether the work still matches the Portfolio, read
-                from its links and, when asked, by Clay (StrategyGapPanel).
-                The run records' numbers follow. */}
-            <div className="space-y-8">
-              <StrategyGapPanel strategyId={strategy.id} strategyName={strategy.name} strategyUpdatedAt={strategy.updated_at ?? null}
-                objects={boardObjects} ownObjectIds={strategy.objectIds} via={descendantHolders} onOpenObject={onOpenObject} />
-              <StrategyEvaluationPanel objects={missionProps.objects} />
-            </div>
           </div>
         ) : (
         <InitiativeBoard surface="campaign" defaults={INITIATIVE_BOARD} subjectId={strategy.id} host={host} zones={BOARD_ZONES}>

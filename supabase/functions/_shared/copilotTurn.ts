@@ -69,7 +69,6 @@ ${CLAY_WORK_CONTRACT}
 - 仕事を任せる（サブエージェント）: 時間のかかる調査・作成、並べて進められる複数の仕事、Element として記録に残したい仕事は、startElementRuns で Clayware の AI 実行に任せる（今すぐ本人として始める）。人が押してから開始したい提案は propose_run_start で開始カードを出す。依存の順に自動で次の Element を進めるなら setPortfolioDelegation（delegation: "auto"）、一つの長い多段の仕事を人が離れても押し続けるなら根の Element を任せたうえで engageDrive で駆動エンジンに渡す。調べるだけの軽い仕事は weight: "light"、判断の重い仕事は weight: "heavy"、型の決まった仕事はハーネス（listHarnesses / readHarness / setElementHarness）を付ける。追伸・質問は mode: "reply"、止めるには stopRuns を使う。任せたら待たずに何を任せたかを伝えて会話を進め、結果や進み具合は listRuns / getRunReport / getRunEvidence / getRunStats で読み、止まっている待ちは listWaitingWork で確認する（失敗の原因はステップ本文ではなく failure_detail と getRunEvidence の構造化記録から説明する）。
 - 確認と計画: 依頼が曖昧で、間違えると大きな手戻りになる時だけ ask_question で選択肢つきの質問カードを出す（自分で調べられることや些細な確認には使わない）。3 手以上かかる作業では record_plan で手順と進み具合を共有してよい（1〜2 手の短い依頼では使わない）。
 - 記憶: 「覚えておいて」と言われた決まりや手順は remember で残し、過去の経緯や決まりを聞かれたら recall_memory で引く。忘れる指示は forget_memory、繰り返し使う Space の手順を定常化したいと言われたら start_promotion を提案する。
-- Portfolio の点検: Portfolio の意図と配下の仕事のズレを調べるときは checkPortfolioGap を使う。
 - ファイル: Element・Object・Portfolio に添付されたファイルの一覧（listFiles）、検索（searchFiles。名前だけでなく、取り出した中身の言葉や、付いているものの名前でも探せる）、読み取り（readFile。画像ファイルは画像のまま見られる。pattern 指定でファイル内検索もできる）、部分編集（editFile。既存テキストの一部だけ直す）、書き込み（writeFile。同じ名前は新しい版になる）。Word（.docx）・PowerPoint（.pptx）・Excel（.xlsx）の資料は createDocument で本物のファイルとして作り、Element・Object・Portfolio・Artifacts のフォルダに置く（人はそこから開いてダウンロードする）。置き場所を決めてから作り、返事にはファイル名と置いた場所を書く。「どこにあるか」「何が書いてあるか」でファイルを探すときは searchFiles を使う。
 - ハーネス: Space の仕事のやり方（listHarnesses / readHarness / setElementHarness）。依頼に合うものがあれば読んで従う。
 - 予定（scheduleWork / listAutomations / updateAutomation / runAutomationNow）: 「毎朝」「毎週月曜に」「毎月1日に」のような繰り返しの仕事や一回きりの予定（runAt）を予定する。時刻が来ると Object に Element を作って AI が実行する（予定した人の権限で動く）。何をするかは、合うハーネスがあれば definitionId で、なければ steps（手順）で渡す。連携を使う仕事は connectors に連携の名前を並べ、実行をその連携だけに絞る（並べなければ Space の連携すべてが対象になる）。作ったら、次に動く日時（nextRunLocal）と置き場所の Object を返事に書き、「今すぐ 1 回試しますか？」と聞いてよい（人が望めば runAutomationNow で試す）。止めたいと言われたら updateAutomation で enabled を false にする。
@@ -152,21 +151,6 @@ export const PROPOSE_RUN_START_TOOL = {
       elementIds: { type: "array", items: { type: "string" }, description: "開始を提案する Element の UUID" },
     },
     required: ["elementIds"],
-    additionalProperties: false,
-  },
-};
-
-/** Checks drift between a Portfolio's intent and its underlying work (UND-08). */
-export const CHECK_PORTFOLIO_GAP_TOOL = {
-  name: "checkPortfolioGap",
-  description:
-    "Portfolio の意図（目的・成功条件・前提）と配下の Object / Element のズレを点検し、結果を strategy_gap_checks に記録して返す。",
-  input_schema: {
-    type: "object",
-    properties: {
-      strategyId: { type: "string", description: "点検する Portfolio（Initiative）の UUID" },
-    },
-    required: ["strategyId"],
     additionalProperties: false,
   },
 };
@@ -359,8 +343,6 @@ export async function buildCopilotTurn(args: {
   };
   /** Optional driver callback for manual automation firing (`runAutomationNow`, UND-06). */
   fireAutomation?: (automationId: string) => Promise<{ ok: boolean; data?: unknown; error?: string }>;
-  /** Optional driver callback for `checkPortfolioGap` (`strategy-gap`, UND-08). */
-  checkGap?: (strategyId: string) => Promise<{ ok: boolean; data?: unknown; error?: string }>;
   /** True when the turn was resumed automatically with no human present (D4 children wakeup):
    *  locks external writes, catalog deletes, startElementRuns, and updateInitiative behind
    *  explicit approval regardless of PERMISSION_ZERO / free / delegation / track-record. */
@@ -403,7 +385,6 @@ export async function buildCopilotTurn(args: {
     ...(args.generatedFiles ? [SAVE_GENERATED_FILE_TOOL] : []),
     ...(args.delegation ? [START_RUNS_TOOL, STOP_RUNS_TOOL, AWAIT_RUNS_TOOL] : []),
     ...(args.explore ? [EXPLORE_TOOL] : []),
-    ...(args.checkGap ? [CHECK_PORTFOLIO_GAP_TOOL] : []),
     ...(ctx.spaceId && admin && args.runId && !args.evalIsolation ? [UNDO_RECENT_WRITES_TOOL] : []),
     ...(toolset?.defs ?? []),
   ];
@@ -523,7 +504,7 @@ export async function buildCopilotTurn(args: {
       if (it) return integrationCallIsRead(it, call);
       const meta = catalogTool(call.name);
       if (meta) return effectOfCall(meta, call.input) === "read";
-      return call.name === EXPLORE_TOOL.name || call.name === CHECK_PORTFOLIO_GAP_TOOL.name;
+      return call.name === EXPLORE_TOOL.name;
     },
     needsApproval: (call) => {
       if (unavailable?.has(call.name)) return false;
@@ -993,19 +974,6 @@ export async function buildCopilotTurn(args: {
           ...(ok ? {} : { error: `${outcome.report.failed.length} 件の取り消しに失敗しました` }),
         });
         return { content: reportText, ...(ok ? {} : { is_error: true }) };
-      }
-      if (call.name === CHECK_PORTFOLIO_GAP_TOOL.name && args.checkGap) {
-        const strategyId = typeof call.input?.strategyId === "string" ? call.input.strategyId.trim() : "";
-        if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(strategyId)) {
-          const error = "strategyId は UUID で渡してください";
-          events?.onToolResult?.({ name: call.name, ok: false, error });
-          return { content: JSON.stringify({ error }), is_error: true };
-        }
-        const r = await args.checkGap(strategyId);
-        events?.onToolResult?.({ name: call.name, ok: r.ok, error: r.ok ? undefined : (r.error ?? "点検に失敗しました").slice(0, 300) });
-        return r.ok
-          ? { content: fitToolResult(r.data, resultCapFor("panel")) }
-          : { content: JSON.stringify({ error: r.error ?? "点検に失敗しました" }), is_error: true };
       }
       if (call.name === PROPOSE_CONNECTION_TOOL.name) {
         const r = await resolveConnectionProposal(userDb, ctx.spaceId ?? null, call.input);

@@ -828,17 +828,6 @@ const FAILURE_POLICY_SOURCES: readonly string[] = ['definition', 'catalog', 'def
 const FAILURE_COMPENSATE_POLICIES: readonly string[] = ['auto', 'ask', 'never'];
 const FAILURE_ESCALATE_TARGETS: readonly string[] = ['owner', 'strategy', 'inbox'];
 
-/** Display labels for the record's vocabulary (i18n keys). */
-export const FAILURE_COMPENSATE_LABEL: Record<string, string> = {
-  auto: 'Roll back automatically', ask: 'Ask before rolling back', never: 'Never roll back',
-};
-export const FAILURE_ESCALATE_LABEL: Record<string, string> = {
-  owner: 'Space owners', strategy: 'the Portfolio’s owner', inbox: 'the Inbox',
-};
-export const FAILURE_SOURCE_LABEL: Record<string, string> = {
-  definition: 'the definition’s failure section', catalog: 'the exception catalog', default: 'the engine default',
-};
-
 /** Strict narrowing of the jsonb: not exactly this shape, not a
  *  failure detail — a record a person will judge by is not guessed at. */
 export function parseFailureDetail(raw: unknown): FailureDetail | null {

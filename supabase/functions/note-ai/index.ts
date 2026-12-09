@@ -5,7 +5,7 @@
 //   - mode: "edit"      — pinpoint rewrite of a selected range from a quick action or freeform prompt
 //
 // Uses Claude via the Anthropic Messages API, with the answer held to a JSON schema
-// (output_config), as strategy-gap does.
+// (output_config).
 //
 // Every call is charged to the Space's monthly AI budget (the one run-agent
 // keeps): refused once the month is spent, and written to note_ai_usage after.

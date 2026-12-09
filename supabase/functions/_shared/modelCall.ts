@@ -39,7 +39,6 @@ export type StructuredUsageMode =
   | "summarize"
   | "draft_object"
   | "paraphrase"
-  | "strategy_gap"
   | "code_changes"
   | "generate_icon"
   | "generate_widget"

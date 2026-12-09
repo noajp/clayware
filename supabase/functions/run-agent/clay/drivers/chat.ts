@@ -331,31 +331,6 @@ export async function chat(a: ExecArgs, said: string): Promise<void> {
         return { ok: false, error: errorMessage(e) };
       }
     },
-    // UND-08: Portfolio intent-vs-execution gap check via strategy-gap Edge Function.
-    checkGap: async (strategyId) => {
-      try {
-        const remaining = deadline - Date.now() - 5_000;
-        if (remaining < 10_000) {
-          return { ok: false, error: "残り時間が短いため、次のメッセージでもう一度 checkPortfolioGap を呼んでください。" };
-        }
-        const res = await fetch(`${a.supabaseUrl}/functions/v1/strategy-gap`, {
-          method: "POST",
-          headers: { "content-type": "application/json", Authorization: `Bearer ${a.jwt}` },
-          body: JSON.stringify({ strategyId }),
-          signal: AbortSignal.timeout(remaining),
-        });
-        const payload = await res.json().catch(() => null);
-        if (!res.ok) {
-          const errMsg = (payload && typeof payload === "object" && "error" in payload && typeof payload.error === "string")
-            ? payload.error
-            : `strategy-gap ${res.status}`;
-          return { ok: false, error: errMsg };
-        }
-        return { ok: true, data: payload };
-      } catch (e) {
-        return { ok: false, error: errorMessage(e) };
-      }
-    },
     ...(a.anthropicKey ? {
       explore: {
         run: async (question, scope) => {
