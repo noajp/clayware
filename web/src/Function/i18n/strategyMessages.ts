@@ -61,6 +61,8 @@ const STRATEGY_MESSAGES: Record<string, Row> = {
   '{n} Objects': ['{n} 件の Object', 'Object {n}개', '{n} Objects', '{n} Objects'],
   'Remove {name} from this Portfolio': ['{name} をこの Portfolio から外す', '이 Portfolio에서 {name} 제거', 'Retirer {name} de ce Portfolio', 'Quitar {name} de este Portfolio'],
   'No Portfolios match.': ['該当する Portfolio はありません。', '일치하는 Portfolio가 없습니다.', 'Aucun Portfolio ne correspond.', 'Ningún Portfolio coincide.'],
+  'Show the Elements of {name}': ['{name} の Elements を開く', '{name}의 Elements 펼치기', 'Afficher les Elements de {name}', 'Mostrar los Elements de {name}'],
+  'Hide the Elements of {name}': ['{name} の Elements を閉じる', '{name}의 Elements 접기', 'Masquer les Elements de {name}', 'Ocultar los Elements de {name}'],
   'Only members of this Object can change it': ['この Object を変更できるのはメンバーだけです', '이 Object는 구성원만 변경할 수 있습니다', 'Seuls les membres de cet Object peuvent le modifier', 'Solo los miembros de este Object pueden cambiarlo'],
   'Search Objects': ['Object を検索', 'Object 검색', 'Chercher des Objects', 'Buscar Objects'],
   'Quick add Portfolio': ['Portfolio をすばやく追加', 'Portfolio 빠르게 추가', 'Ajout rapide de Portfolio', 'Añadir Portfolio rápidamente'],
