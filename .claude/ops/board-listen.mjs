@@ -2,9 +2,10 @@
 //
 // The board, as an event stream.
 //
-// The database already broadcasts: elements, element_comments, element_assignees,
-// strategy_comments, dev_events and dev_control are all in the supabase_realtime
-// publication. This listener joins that stream and prints one line per change
+// The database broadcasts every change to elements, element_comments,
+// strategy_comments, dev_events and dev_control on the private channel
+// ops:board (supabase/migrations/20270312100000_board_listen_broadcast.sql), as
+// the row. This listener joins that channel and prints one line per change
 // worth waking the loop for. Run it under the Monitor tool and each line becomes
 // a notification, which is what makes moving a card on the board a way of giving
 // an instruction.
@@ -134,12 +135,11 @@ async function rest(path) {
 // The last known state of every Element that is the loop's (isLoopElement).
 //
 // The state cache is not an optimisation, it is the only way to know what
-// actually changed. Postgres replicates updates under REPLICA IDENTITY DEFAULT,
-// which puts nothing but the primary key in `old_record` — so comparing against
-// it reports every field as having changed on every update, and a status edit
-// announces itself as a status change *and* a priority change *and* the element
-// leaving the sprint. Diffing against what we last saw is correct without
-// asking the whole project to carry the extra WAL of REPLICA IDENTITY FULL.
+// actually changed. `old_record` carries nothing but the key (the ops:board
+// trigger sends no more, to keep each message small) — so comparing against
+// it would report every field as having changed on every update, and a status
+// edit would announce itself as a status change *and* a priority change *and*
+// the element leaving the sprint. Diffing against what we last saw is correct.
 const elementState = new Map() // id -> { label, status, priority, phase_id, approval_state }
 
 // approval_state is how a decision reaches the loop: a person answers a
@@ -367,7 +367,7 @@ function formatDevEvent(type, rec) {
   return `${kind} ${truncate(rec.title, 120)}${rec.url ? ` ${rec.url}` : ''}`
 }
 
-// Same REPLICA IDENTITY story as elements: `old_record` carries only the key,
+// As with elements, `old_record` carries only the key,
 // so the previous value has to come from what we last saw. Seeded at startup
 // from the real row — leaving it null would make the first dev_control write of
 // any kind look like a flip, and a write that only touched `note` would then
@@ -394,7 +394,6 @@ const HANDLERS = {
 
 // ── Wire ─────────────────────────────────────────────────────────────────────
 
-const TABLES = Object.keys(HANDLERS)
 let ws
 let heartbeat
 let refCounter = 0
@@ -403,6 +402,8 @@ let backoff = 1000
 // nothing, and that produces exactly the same silence as a board where nobody
 // is working — the ambiguity this whole change exists to remove.
 let joined = false
+// The join's own reply decides; a heartbeat's 'ok' says nothing about it.
+let joinRef = null
 
 // Two failure modes, two reporters. A socket that drops and a join the server
 // refuses are different problems with different fixes — a refused join is
@@ -476,15 +477,16 @@ function connect() {
   ws = new WebSocket(WS_URL)
 
   ws.addEventListener('open', () => {
-    backoff = 1000
+    // A private channel: Realtime asks the token whether it may join. The
+    // service role may; nobody signed in may.
+    joinRef = String(++refCounter)
     ws.send(JSON.stringify({
-      topic: 'realtime:self-build',
+      topic: 'realtime:ops:board',
       event: 'phx_join',
-      ref: String(++refCounter),
+      ref: joinRef,
       payload: {
-        config: {
-          postgres_changes: TABLES.map((table) => ({ event: '*', schema: 'public', table })),
-        },
+        config: { broadcast: { self: false }, private: true },
+        access_token: SERVICE_KEY,
       },
     }))
     // Phoenix drops a socket that stops talking.
@@ -504,13 +506,18 @@ function connect() {
       return
     }
 
-    if (msg.event === 'phx_reply' && msg.payload?.status === 'ok' && !joined) {
+    const joinReply = msg.event === 'phx_reply' && msg.topic === 'realtime:ops:board' && msg.ref === joinRef
+    if (joinReply && msg.payload?.status === 'ok' && !joined) {
       joined = true
+      // Only a join that is accepted resets the wait: a refused one keeps
+      // doubling it, so a listener that may not join does not knock every
+      // two seconds.
+      backoff = 1000
       for (const line of [socketFault.ok(), joinFault.ok()]) if (line) console.log(line)
       noteLease('board-listen', { joinedAt: new Date().toISOString(), state: 'listening', faultSince: null })
     }
 
-    if (msg.event === 'phx_reply' && msg.payload?.status === 'error') {
+    if (joinReply && msg.payload?.status === 'error') {
       // A failed join is silent otherwise — the socket stays open and nothing
       // ever arrives, which is indistinguishable from a quiet board. Said once
       // per episode: a key that has expired refuses every retry, and repeating
@@ -518,19 +525,24 @@ function connect() {
       const line = joinFault.fault(truncate(JSON.stringify(msg.payload.response), 200))
       if (line) console.log(line)
       noteState()
+      // Realtime keeps the socket open after refusing the join; closing it
+      // makes the reconnect (with its backoff) ask again.
+      ws.close()
       return
     }
-    if (msg.event !== 'postgres_changes') return
+    if (msg.event !== 'broadcast' || msg.payload?.event !== 'change') return
 
-    const data = msg.payload?.data
-    if (!data) return
-    const handler = HANDLERS[data.table]
+    // One message per statement: {table, operation, rows: [{record, old_record}]}.
+    const sent = msg.payload?.payload
+    if (!sent?.table || !Array.isArray(sent.rows)) return
+    const handler = HANDLERS[sent.table]
     if (!handler) return
-
-    // On DELETE the new record is empty and the key lives in old_record.
-    const rec = data.record && Object.keys(data.record).length ? data.record : data.old_record
-
-    queue = queue.then(() => report(data, handler, rec)).catch(() => {})
+    for (const row of sent.rows) {
+      const data = { table: sent.table, type: sent.operation, record: row.record ?? {}, old_record: row.old_record ?? {} }
+      // On DELETE the new record is empty and the key lives in old_record.
+      const rec = data.record && Object.keys(data.record).length ? data.record : data.old_record
+      queue = queue.then(() => report(data, handler, rec)).catch(() => {})
+    }
   })
 
   // The close event that follows carries the code, which is the part worth
