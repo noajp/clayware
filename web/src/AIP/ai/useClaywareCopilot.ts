@@ -619,10 +619,11 @@ export function useClaywareCopilot(options: CopilotHookOptions = {}) {
       }
     } finally {
       void supabase.removeChannel(channel);
+      // What Clay wrote may sit in tables the screen does not follow live (a
+      // Portfolio, its links, files): the screen reads again — also when the
+      // turn was stopped or left part-way.
+      resyncAfterAgentWork();
     }
-    // What Clay wrote may sit in tables the screen does not follow live (a
-    // Portfolio, its links, files): the screen reads again.
-    resyncAfterAgentWork();
     if (followGenRef.current !== gen) return;
     const reloaded = await reloadKept(sessionId);
     if (!reloaded) settleLast();
