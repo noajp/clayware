@@ -52,22 +52,32 @@ import type {
 // Realtime delivers only rows the caller may see (RLS), and a DELETE carries
 // only the primary key (REPLICA IDENTITY DEFAULT) — so removals search the
 // caches for the id instead of trusting `old`.
+//
+// Only LIVE_TABLES are subscribed: the work people watch move (Elements, their
+// assignees, homes and comments, Objects, Portfolio comments). Realtime checks
+// every change against every subscriber's access, so each table followed costs
+// the database on every write; the rest (Properties, reactions, edges,
+// members, boards, Tables, Portfolio structure, intents, files) are read again
+// when the page comes back to the front after a while and when the connection
+// comes back (resync below). applyWorkspaceDelta still knows every table.
 
-const WORKSPACE_TABLES = [
-  'elements', 'element_assignees', 'element_objects',
-  'custom_column_values', 'custom_columns', 'custom_column_placements',
-  'element_comments', 'element_reactions', 'element_edges', 'element_activity',
-  'objects', 'workers', 'worker_availability',
-  'object_members', 'activity_space_members', 'strategy_members',
-  'membership_invitations', 'boards', 'board_placements', 'widgets', 'widget_documents', 'tables', 'table_columns', 'table_rows', 'table_cells',
-  'strategies', 'strategy_objects', 'strategy_children', 'strategy_comments',
-  'phases',
-  'intents', 'intent_bindings', 'intent_lineage', 'intent_next_actions',
-  'intent_escalations', 'intent_alignments', 'intent_audits', 'intent_predictions', 'intent_resources',
-  'attachments', 'folders', 'org_units', 'org_unit_members',
-] as const;
+// Every workspace table whose changes applyWorkspaceDelta knows how to apply.
+export type WorkspaceTable =
+  | 'elements' | 'element_assignees' | 'element_objects' | 'custom_column_values'
+  | 'custom_columns' | 'custom_column_placements' | 'element_comments'
+  | 'element_reactions' | 'element_edges' | 'element_activity' | 'objects' | 'workers'
+  | 'worker_availability' | 'object_members' | 'activity_space_members'
+  | 'strategy_members' | 'membership_invitations' | 'boards' | 'board_placements'
+  | 'widgets' | 'widget_documents' | 'tables' | 'table_columns' | 'table_rows'
+  | 'table_cells' | 'strategies' | 'strategy_objects' | 'strategy_children'
+  | 'strategy_comments' | 'phases' | 'intents' | 'intent_bindings' | 'intent_lineage'
+  | 'intent_next_actions' | 'intent_escalations' | 'intent_alignments' | 'intent_audits'
+  | 'intent_predictions' | 'intent_resources' | 'attachments' | 'folders' | 'org_units'
+  | 'org_unit_members';
 
-export type WorkspaceTable = (typeof WORKSPACE_TABLES)[number];
+const LIVE_TABLES = [
+  'elements', 'element_assignees', 'element_objects', 'element_comments', 'objects', 'strategy_comments',
+] as const satisfies readonly WorkspaceTable[];
 export type DeltaType = 'INSERT' | 'UPDATE' | 'DELETE';
 export interface Delta {
   table: WorkspaceTable;
@@ -236,6 +246,12 @@ export function applyWorkspaceDelta(qc: QueryClient, ctx: DeltaContext, d: Delta
         // can't tell from their own rows. (A DELETE-less UPDATE payload
         // carries every column, so which one moved isn't knowable here.)
         invalidateSoon(qc, ['element-blockers'], 300);
+        // element_activity is not followed live: the change it records is
+        // this one, so the open rail and the done / closed windows look again.
+        invalidateSoon(qc, ['elementActivity', id]);
+        const status = (row as { status?: string }).status;
+        if (status === 'done') invalidateSoon(qc, ['elementDoneTimes']);
+        if (status === 'done' || status === 'cancelled') invalidateSoon(qc, ['elementClosedTimes']);
         return;
       }
       if (d.type === 'INSERT') {
@@ -541,12 +557,50 @@ if (process.env.NODE_ENV === 'development' && typeof window !== 'undefined') {
   (window as unknown as { __claywareSupabase?: typeof supabase }).__claywareSupabase = supabase;
 }
 
+// ---------- resync ----------
+// What is not followed live, and whatever was missed while the socket was
+// down, is read again: every query on screen refetches, the rest when next
+// shown. It runs when a channel joins again after losing its connection, and
+// when the page comes back to the front after RESYNC_AFTER_HIDDEN_MS.
+const RESYNC_AFTER_HIDDEN_MS = 120_000;
+let resyncTimer: ReturnType<typeof setTimeout> | null = null;
+function resyncSoon(): void {
+  if (resyncTimer) return;
+  resyncTimer = setTimeout(() => {
+    resyncTimer = null;
+    void getQueryClient().invalidateQueries();
+  }, 300);
+}
+
+const channelStatus = new Map<string, string>();
+function onLiveStatus(topic: string) {
+  return (status: string) => {
+    const before = channelStatus.get(topic);
+    channelStatus.set(topic, status);
+    if (status === 'SUBSCRIBED' && before !== undefined && before !== 'SUBSCRIBED') resyncSoon();
+  };
+}
+
 /** Mount once, at the app root, while signed in. */
 export function useWorkspaceDeltaStream(userId: string | null): void {
   useEffect(() => { currentUserId = userId; }, [userId]);
   useEffect(() => {
     if (!userId) return;
-    const releases = WORKSPACE_TABLES.map((table) => retainChannel(`workspace:${table}`, buildTableChannel(table)));
-    return () => { for (const release of releases) release(); };
+    const releases = LIVE_TABLES.map((table) => {
+      const topic = `workspace:${table}`;
+      return retainChannel(topic, buildTableChannel(table), { onStatus: onLiveStatus(topic) });
+    });
+    let hiddenAt: number | null = document.visibilityState === 'hidden' ? Date.now() : null;
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden') { hiddenAt = Date.now(); return; }
+      if (hiddenAt !== null && Date.now() - hiddenAt >= RESYNC_AFTER_HIDDEN_MS) resyncSoon();
+      hiddenAt = null;
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      for (const release of releases) release();
+      document.removeEventListener('visibilitychange', onVisibility);
+      channelStatus.clear();
+    };
   }, [userId]);
 }

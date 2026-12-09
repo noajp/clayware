@@ -51,7 +51,9 @@ function TableSurface({ activeTableId, onSelectTable, browse, onBrowse }: TableV
   const { t } = useI18n();
   const { data: tables, loading, error: listError, refetch } = useDataTables();
   const activeTable = tables.find((table) => table.id === activeTableId) ?? null;
-  const source = useTableData(activeTableId);
+  // Table rows are not followed live (Function/sync/deltaStream.ts): an open
+  // Table looks again on its own, so rows an agent writes show up.
+  const source = useTableData(activeTableId, { live: true });
   const [newOpen, setNewOpen] = useState(false);
   const [insertColumnOpen, setInsertColumnOpen] = useState(false);
   const [importCsvOpen, setImportCsvOpen] = useState(false);
