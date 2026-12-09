@@ -14,7 +14,7 @@ node .claude/skills/clayware-design/scripts/tokens.mjs --check    # キーの青
 | 役目 | アプリ | 紹介ページ | 使う所 |
 |---|---|---|---|
 | キーの青 | `--accent-default` / `--accent-hover` / `--accent-subtle` | `--color-accent-fill`（面）・`--color-accent`（文字） | 主ボタン、選択、Done、履歴の本線、予定どおりの帯 |
-| 危険 | `--status-danger`（文字は `--status-danger-text`） | `--color-error` | Blocked、遅れ、Urgent、マイルストーン |
+| 危険 | `--status-danger`（文字は `--status-danger-text`） | `--color-error` | Blocked、遅れ、Urgent、マイルストーン（既定。設定で変えられる） |
 | 確認待ち | `--element-status-review`（文字は `-text`） | `--color-seal`（文字は `--color-seal-ink`） | In Review、承認依頼の枝 |
 | 警告 | `--status-warning` | — | High、人だけの動詞 |
 | 成功 | `--status-success` | `--color-success` | 完了の知らせ |

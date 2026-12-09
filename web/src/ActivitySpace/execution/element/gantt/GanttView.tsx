@@ -10,6 +10,7 @@ import { updateElement } from '@/hooks/useSupabase';
 import { CalendarDays, ChevronDown, Plus, ZoomIn, ZoomOut } from '@/ui/icons';
 import { Button } from '@/ui/button';
 import { Input } from '@/ui/input';
+import { Select } from '@/ui/select';
 import { Popover, PopoverContent, PopoverTrigger } from '@/ui/popover';
 import { DateField } from '@/Function/shared/date/DateControl';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger, MenuCheck } from '@/ui/dropdown-menu';
@@ -18,7 +19,7 @@ import { statusColor, statusLabel, statusTint } from '@/shared/designTokens';
 import { ElementProgressMark, getElementProgress } from '@/Function/shared/ElementProgressMark';
 import { WorkerAvatarStack } from '@/Function/shared/WorkerAvatar';
 import { phaseWindowMs } from '@/Function/shared/phaseWindow';
-import { MilestoneDiamond } from '@/Function/shared/MilestoneDiamond';
+import { MilestoneDiamond, MilestoneMark, useMilestoneColor } from '@/Function/shared/MilestoneDiamond';
 import { ItemIcon } from '@/Function/shared/itemIcon/ItemIcon';
 import { dragRange, linkRoute, roundedPath, separateLanes } from './ganttRange';
 import { createPortal } from 'react-dom';
@@ -80,7 +81,10 @@ interface GanttViewProps {
   /** Present when the viewer may remove one, from the mark on its line. */
   onLinkRemove?: (link: GanttLink) => void;
   /** Present when the viewer may add a milestone directly from the timeline toolbar. */
-  onAddMilestone?: (input: { label: string; date: string }) => Promise<void> | void;
+  onAddMilestone?: (input: { label: string; date: string; objectId?: string }) => Promise<void> | void;
+  /** The Objects a new milestone may go to, when the timeline shows more than
+   *  one's work: the form then asks which (`objectId`), the first by default. */
+  milestoneTargets?: readonly { id: string; name: string }[];
 }
 
 export interface GanttLink {
@@ -266,6 +270,7 @@ export function GanttView({
   onLinkRemove: onLinkRemoveProp,
   onLinkKindChange: onLinkKindChangeProp,
   onAddMilestone,
+  milestoneTargets,
 }: GanttViewProps) {
   const ROW_H = ROW_SCALE[rowScale].row;
   const BAR_H = ROW_SCALE[rowScale].bar;
@@ -357,6 +362,9 @@ export function GanttView({
   const [milestoneOpen, setMilestoneOpen] = useState(false);
   const [milestoneLabel, setMilestoneLabel] = useState('');
   const [milestoneDate, setMilestoneDate] = useState<string>(() => fmtDateOnly(new Date()));
+  const [milestoneTarget, setMilestoneTarget] = useState('');
+  // Milestones draw in the person's colour (Settings); a late one in red.
+  const milestoneTone = useMilestoneColor();
   const [savingMilestone, setSavingMilestone] = useState(false);
   const [collapsedSections, setCollapsedSections] = useState<Set<string>>(new Set());
   const [selectedElement, setSelectedElement] = useState<string | null>(null);
@@ -718,6 +726,7 @@ export function GanttView({
             if (open) {
               setMilestoneLabel('');
               setMilestoneDate(fmtDateOnly(new Date()));
+              setMilestoneTarget((cur) => (milestoneTargets?.some((o) => o.id === cur) ? cur : milestoneTargets?.[0]?.id ?? ''));
             }
           }}>
             <PopoverTrigger asChild>
@@ -732,17 +741,25 @@ export function GanttView({
                 onSubmit={async (e) => {
                   e.preventDefault();
                   const trimmed = milestoneLabel.trim();
-                  if (!trimmed || !milestoneDate || savingMilestone) return;
+                  if (!trimmed || !milestoneDate || savingMilestone || (milestoneTargets && !milestoneTarget)) return;
                   setSavingMilestone(true);
                   try {
-                    await onAddMilestone({ label: trimmed, date: milestoneDate });
+                    await onAddMilestone({ label: trimmed, date: milestoneDate, ...(milestoneTargets ? { objectId: milestoneTarget } : {}) });
                     setMilestoneOpen(false);
+                  } catch (error) {
+                    // Not saved: the form stays open with what was typed.
+                    console.error('Milestone was not added:', error);
                   } finally {
                     setSavingMilestone(false);
                   }
                 }}
               >
                 <div className="text-[12px] font-medium text-foreground">{t('New milestone')}</div>
+                {milestoneTargets && (
+                  <Select value={milestoneTarget} onChange={(e) => setMilestoneTarget(e.target.value)} aria-label={t('Object')} className="w-full">
+                    {milestoneTargets.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
+                  </Select>
+                )}
                 <Input
                   value={milestoneLabel}
                   onChange={(e) => setMilestoneLabel(e.target.value)}
@@ -763,7 +780,7 @@ export function GanttView({
                   <Button type="button" variant="ghost" size="xs" onClick={() => setMilestoneOpen(false)}>
                     {t('Cancel')}
                   </Button>
-                  <Button type="submit" variant="primary" size="xs" disabled={!milestoneLabel.trim() || !milestoneDate || savingMilestone}>
+                  <Button type="submit" variant="primary" size="xs" disabled={!milestoneLabel.trim() || !milestoneDate || savingMilestone || (!!milestoneTargets && !milestoneTarget)}>
                     <Plus size={12} />{t('Add')}
                   </Button>
                 </div>
@@ -1240,7 +1257,7 @@ export function GanttView({
                       const barEnd = barPos.left + barWidth;
                       const barCenterY = barTopOf(top) + BAR_H / 2;
                       const pastDue = !isDone && date < startOfDay(new Date());
-                      const tone = pastDue ? 'var(--status-danger)' : 'var(--accent-default)';
+                      const tone = pastDue ? 'var(--status-danger)' : milestoneTone;
                       const connLeft = left > barEnd ? barEnd : left < barPos.left ? left : null;
                       const connWidth = left > barEnd ? left - barEnd : left < barPos.left ? barPos.left - left : 0;
                       const shortDate = formatDate(date, 'pill', locale);
@@ -1262,16 +1279,11 @@ export function GanttView({
                           {/* Crisp Milestone diamond + readable label & date pill */}
                           <div
                             className="pointer-events-none absolute z-20 flex -translate-x-1/2 flex-col items-center"
-                            style={{ left, top: barCenterY - 6 }}
+                            style={{ left, top: barCenterY - 10 }}
                             title={m.label ? `${m.label} · ${shortDate}` : shortDate}
                           >
-                            <span
-                              className="flex size-3 rotate-45 items-center justify-center rounded-[2px] border-[2px] bg-card shadow-[var(--shadow-card)]"
-                              style={{ borderColor: tone }}
-                            >
-                              <span className="size-1 rounded-full" style={{ backgroundColor: tone }} />
-                            </span>
-                            <span className="mt-2 inline-flex max-w-[140px] items-center gap-1 whitespace-nowrap rounded-md border border-[var(--border-default)] bg-card px-1.5 py-0.5 text-[10.5px] font-medium leading-none text-foreground shadow-[var(--shadow-card)]">
+                            <MilestoneMark color={tone} />
+                            <span className="mt-1 inline-flex max-w-[140px] items-center gap-1 whitespace-nowrap rounded-md border border-[var(--border-default)] bg-card px-1.5 py-0.5 text-[10.5px] font-medium leading-none text-foreground shadow-[var(--shadow-card)]">
                               <span className="truncate">{m.label || t('Milestone')}</span>
                               <span className="shrink-0 tabular-nums text-muted-foreground">{shortDate}</span>
                             </span>

@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { DEFAULT_MILESTONE_COLOR } from '@/Function/shared/milestoneColor';
 
 // Synchronous localStorage cache for the handful of `user_preferences` fields
 // that something needs to read *before* the Supabase-backed value has loaded
@@ -176,3 +177,12 @@ export function getCachedChartPalette(): string {
   return localStorage.getItem(CHART_PALETTE_KEY) ?? 'key-red';
 }
 export function setCachedChartPalette(v: string) { write(CHART_PALETTE_KEY, v); }
+
+// Milestones (Settings > Preferences > Milestone color): the colour their
+// diamonds draw in. Kept in this browser, like the chart colours.
+const MILESTONE_COLOR_KEY = 'clayware:pref:milestone-color';
+export function getCachedMilestoneColor(): string {
+  if (typeof window === 'undefined') return DEFAULT_MILESTONE_COLOR;
+  return localStorage.getItem(MILESTONE_COLOR_KEY) ?? DEFAULT_MILESTONE_COLOR;
+}
+export function setCachedMilestoneColor(v: string) { write(MILESTONE_COLOR_KEY, v); }

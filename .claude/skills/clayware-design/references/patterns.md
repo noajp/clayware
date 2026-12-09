@@ -58,7 +58,7 @@ Urgent（赤）/ High（橙）/ Medium / Low（灰の濃淡）/ 未設定。`PRI
 
 ## マイルストーンの菱形 — `MilestoneDiamond.tsx` の `ProgressDiamond`
 
-- 菱形の枠だけ、20px、線 1.8、色はキーの赤 `--status-danger`
+- 菱形の枠だけ、20px、線 1.8。色は既定で赤 `--status-danger`。Settings › Preferences の Milestone color で、人ごとにトークンの色から選べる（`milestoneColor.ts`・`useMilestoneColor`）。期日を過ぎて仕事が残っているものは、選んだ色によらず赤
 - 中は進み具合で時計回りに塗る（`milestoneProgress.ts`）
 
 ## 履歴の線 — `ActivitySpace/execution/element/ActivityFeed.tsx`・`historyLine.ts`
