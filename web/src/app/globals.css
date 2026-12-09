@@ -5,7 +5,7 @@
 
 /* =============================================
    Clayware Design System
-   Accent: Blue (#3d5fae) — single accent
+   Accent: Blue (#3678c0) — single accent
    Danger: Red (#c43939) — what is stopped or lost
    Surfaces: neutral dark-first ramp
    Typography: Inter Variable, 13px base
@@ -16,9 +16,9 @@
   --control-tab-radius: 9999px;
   --control-field-radius: 6px;
   /* ---- Accent (Blue — single accent) ---- */
-  --accent-default: #3d5fae;
-  --accent-hover:   #334f92;
-  --accent-subtle:  rgba(61, 95, 174, 0.15);
+  --accent-default: #3678c0;
+  --accent-hover:   #2e66a3;
+  --accent-subtle:  rgba(54, 120, 192, 0.15);
   --selection-background: var(--accent-default);
   --selection-foreground: var(--primary-foreground);
 
@@ -383,7 +383,7 @@
    ============================================ */
 .theme-custom-dark,
 .theme-custom-light {
-  --accent-default: var(--custom-accent, #3d5fae);
+  --accent-default: var(--custom-accent, #3678c0);
   --accent-hover:   color-mix(in oklab, var(--accent-default), black 15%);
   --accent-subtle:  color-mix(in srgb, var(--accent-default) 15%, transparent);
   --custom-step:    calc(1% + var(--custom-contrast, 30) * 0.1%);

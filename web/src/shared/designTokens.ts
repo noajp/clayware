@@ -1,7 +1,7 @@
 /**
  * Clayware Design Tokens
  *
- * Accent: Blue (#3d5fae) — single accent
+ * Accent: Blue (#3678c0) — single accent
  * Danger: Red (#c43939) — what is stopped or lost
  * Surfaces: neutral light / dark ramp
  * Typography: Inter Variable, 13px base
