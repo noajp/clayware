@@ -29,10 +29,13 @@ import { useCurrentUserId } from '@/providers/authContext';
 import type { NoteNode } from '@/types/notes';
 import type { NavigationState } from '@/types/navigation';
 
-const SHELF_GRID = 'grid items-center gap-3';
-/** Name takes what is left; pages and the last change, when shown, keep a fixed width. */
+const SHELF_GRID = 'grid items-center';
+/** As the Elements list lays its columns: the name takes what is left, and
+ *  the columns stand at its right end, each 104px (PITCH) — the last change,
+ *  then the page count (a count, so right-aligned) — then the row's "…". */
 const gridColumns = (props: ShelfDisplay['props']) =>
-  ['minmax(0,1fr)', props.pages ? '64px' : null, props.updated ? '148px' : null, '28px'].filter(Boolean).join(' ');
+  ['minmax(0,1fr)', props.updated ? '128px' : null, props.pages ? '104px' : null, '32px'].filter(Boolean).join(' ');
+const CELL = 'px-2 text-[13px] text-muted-foreground';
 
 type ShelfGroup = 'folder' | 'none';
 type ShelfOrder = 'name' | 'updated' | 'pages';
@@ -159,7 +162,7 @@ export function NotebookShelf({ shelfId, onNavigate }: {
       onKeyDown={(e) => { if (e.key === 'Enter' && e.target === e.currentTarget) open(book.id); }}
       style={{ gridTemplateColumns: columns }}
       className={`${SHELF_GRID} group mx-5 cursor-pointer rounded-lg pl-2.5 pr-0 hover:bg-foreground/[0.06] focus-visible:bg-foreground/[0.06] ${compact ? 'min-h-[26px] py-0' : 'min-h-[46px] py-2'}`}>
-      <span role="cell" className="flex min-w-0 items-center">
+      <span role="cell" className="flex min-w-0 items-center pr-3">
         {/* The mark 30px in, the name 66px in: where the Elements list puts its status and title. */}
         <span className="flex w-9 shrink-0 items-center text-muted-foreground" onClick={(e) => e.stopPropagation()}>
           <ItemIconButton size={16} canEdit={own} value={{ icon: book.icon ?? null, color: null }} defaultIcon={<NavNoteIcon size={16} />}
@@ -174,15 +177,18 @@ export function NotebookShelf({ shelfId, onNavigate }: {
           <span className="min-w-0 truncate text-[13px] font-medium text-foreground" title={name}>{name}</span>
         )}
       </span>
-      {display.props.pages && <span role="cell" className="text-right text-[13px] tabular-nums text-muted-foreground">{fact?.pages ?? 0}</span>}
       {display.props.updated && (
-        <span role="cell" className="flex min-w-0 items-center gap-2 text-[13px] text-muted-foreground"
+        <span role="cell" className={`${CELL} flex min-w-0 items-center gap-2`}
           title={fact?.by ? t('Last saved by {name}', { name: fact.by.name }) : undefined}>
-          {fact?.by && <WorkerAvatar worker={fact.by} size={compact ? 16 : 18} />}
+          {/* The face's place is kept on every row, so the dates line up. */}
+          <span className="flex size-[18px] shrink-0 items-center justify-center">
+            {fact?.by && <WorkerAvatar worker={fact.by} size={compact ? 16 : 18} />}
+          </span>
           <span className="truncate">{fact?.updated ? formatRelative(fact.updated) : '—'}</span>
         </span>
       )}
-      <span role="cell" className="flex justify-end" onClick={(e) => e.stopPropagation()}>
+      {display.props.pages && <span role="cell" className={`${CELL} text-right tabular-nums`}>{fact?.pages ?? 0}</span>}
+      <span role="cell" className="flex justify-center" onClick={(e) => e.stopPropagation()}>
         {own && (
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
@@ -242,8 +248,8 @@ export function NotebookShelf({ shelfId, onNavigate }: {
           <div role="table" aria-label={t('Notebooks')} className="pb-3">
             <div role="row" style={{ gridTemplateColumns: columns }} className={`${SHELF_GRID} sticky top-0 z-10 bg-card py-2.5 pl-[30px] pr-5 text-[13px] text-muted-foreground`}>
               <span role="columnheader">{t('Name')}</span>
-              {display.props.pages && <span role="columnheader" className="text-right">{t('Pages')}</span>}
-              {display.props.updated && <span role="columnheader">{t('Updated')}</span>}
+              {display.props.updated && <span role="columnheader" className="px-2">{t('Updated')}</span>}
+              {display.props.pages && <span role="columnheader" className="px-2 text-right">{t('Pages')}</span>}
               <span aria-hidden />
             </div>
             {groups ? groups.map((g, gi) => (
