@@ -62,16 +62,18 @@ function rowToNode(r: NoteRow): NoteNode {
 const APP_GUIDE_README_HTML = `<h1>Clayware へようこそ</h1>
 <p>Clayware は、チームの業務アシスタント Clay を起点にした業務基盤です。チームの誰もが Clay に頼み、Clay が計画を立てて作業を進め、判断と承認が要るところだけを人に回します。</p>
 <p>すべてが Space ごとの一つの共有データの上にあり、個人ではなくチームで使います。誰が頼んだ仕事でも、目的・判断・結果は組織の記録として残り、見られる範囲は権限で決まります。</p>
-<h2>Clay と Inbox</h2>
+<h2>レール</h2>
 <ul>
-<li><strong>Clay</strong> — レールの一番上。押すと、どの画面からでも Agent のチャットが開く</li>
-<li><strong>Inbox</strong> — レールの下、設定の上。承認待ちと通知が届く</li>
+<li><strong>Clay</strong> — 押すと、どの画面からでも Agent のチャットが開く</li>
+<li><strong>Inbox</strong> — 承認待ちと通知が届く</li>
+<li><strong>Calendar</strong> — 期限のある Element と予定</li>
+<li>レールのボタンはドラッグで並べ替えられる</li>
 </ul>
 <h2>Space の中の三つ</h2>
 <ul>
 <li><strong>Clay</strong> — 言葉を交わして仕事を頼み、決める</li>
 <li><strong>Activity</strong> — 目的に向かって、あとに残るものを作る。Vision（Space の目指す姿）→ Portfolio（それを勝ち取る筋道。入れ子にできる）→ Object（Element をまとめる持ち場）→ Element（実行の単位）。目的・前提・意思決定・成功条件は Vision と Portfolio に、担当・期限・進捗・依存は Object と Element に置く</li>
-<li><strong>Sustainment</strong> — 経理・CRM など、会社ごとに作る業務アプリ。Activity とは独立していて、人との接点は Inbox だけ。レールの Activity の下に並び、＋で作る。中の機能（請求・経費など）はまだない</li>
+<li><strong>Sustainment</strong> — 経理・CRM など、会社ごとに作る業務アプリ。Activity とは独立していて、人との接点は Inbox だけ。レールに並び、＋で作る。中の機能（請求・経費など）はまだない</li>
 </ul>
 <h2>道具</h2>
 <ul>
@@ -79,7 +81,6 @@ const APP_GUIDE_README_HTML = `<h1>Clayware へようこそ</h1>
 <li><strong>Table</strong> — 顧客・候補・問い合わせなど、任意の分類の表</li>
 <li><strong>Note</strong> — 文章（議事録・メモ）。プロフィールから開く</li>
 <li><strong>My Elements</strong> — 自分が担当する Element。プロフィールから開く</li>
-<li><strong>Calendar</strong> — 期限のある Element と予定。プロフィールから開く</li>
 </ul>
 <p>このノートはいつでも編集・削除できます。</p>`;
 

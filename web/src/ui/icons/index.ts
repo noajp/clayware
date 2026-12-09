@@ -155,6 +155,7 @@ export {
   FlaskConical,
   Diamond,
   Square,
+  SquarePlus,
   Pause,
   Save,
   Image,
@@ -199,4 +200,5 @@ export {
   ZoomIn,
   ZoomOut,
 } from './glyphs';
+export { ClayChat } from './clayChat';
 export type { IconProps } from './glyph';

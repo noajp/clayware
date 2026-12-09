@@ -533,6 +533,11 @@ export const Diamond = glyph('Diamond', {
   solid: <path d="M7.3 2.2a1 1 0 0 1 1.4 0l5.1 5.1a1 1 0 0 1 0 1.4l-5.1 5.1a1 1 0 0 1-1.4 0L2.2 8.7a1 1 0 0 1 0-1.4Z" />,
 });
 export const Square = glyph('Square', { solid: <rect x="3" y="3" width="10" height="10" rx="2" /> });
+// Add, framed: a rounded square around a heavier plus, for an "add" that
+// sits among the things (the rail's new Sustainment).
+export const SquarePlus = glyph('SquarePlus', {
+  line: <><rect x="1.75" y="1.75" width="12.5" height="12.5" rx="3.25" /><path d="M8 5v6M5 8h6" strokeWidth={1.8} /></>,
+});
 export const Pause = glyph('Pause', { solid: <><rect x="4" y="3" width="2.75" height="10" rx="1" /><rect x="9.25" y="3" width="2.75" height="10" rx="1" /></> });
 
 export const Save = glyph('Save', {

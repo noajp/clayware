@@ -498,6 +498,7 @@ function WorkspaceContent({
     // (Inbox, My Elements, Calendar).
     if (section === 'assistant') { if (activeTab.activeView !== 'ai') setActiveView('ai'); return; }
     if (section === 'inbox') { if (activeTab.activeView !== 'inbox') setActiveView('inbox'); return; }
+    if (section === 'calendar') { if (railSectionOf(activeTab.activeView) !== 'calendar') setActiveView('calendar'); return; }
     if (railSectionOf(activeTab.activeView) === section) return;
     if (section === 'activity') {
       // The first time: the first Vision.
