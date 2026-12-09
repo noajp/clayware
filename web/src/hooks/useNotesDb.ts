@@ -27,6 +27,7 @@ interface NoteRow {
   order_index: number;
   linked_object_id: string | null;
   folder_id?: string | null;
+  note_folder_id?: string | null;
   created_by: string;
   created_at: string;
   updated_at: string;
@@ -50,6 +51,7 @@ function rowToNode(r: NoteRow): NoteNode {
     createdBy: r.created_by,
     updatedAt: r.updated_at,
     folderId: r.folder_id ?? null,
+    noteFolderId: r.note_folder_id ?? null,
   };
 }
 
@@ -435,6 +437,14 @@ export function useNotes() {
     if (error) { void reload(); throw error; }
   }, [reload]);
 
+  /** Put a notebook in one of its creator's Note folders, or take it out
+   *  with null. */
+  const setNotebookFolder = useCallback(async (id: string, noteFolderId: string | null) => {
+    updateNodes((prev) => prev.map((n) => (n.id === id ? { ...n, noteFolderId } : n)));
+    const { error } = await supabase.from('notes').update({ note_folder_id: noteFolderId }).eq('id', id);
+    if (error) { void reload(); throw error; }
+  }, [reload, updateNodes]);
+
   // The list every Note screen shows is the open Space's: a notebook placed
   // in another Space's Artifacts stays there (notesInSpace). The shared list
   // above stays whole, so a switch back shows it again at once.
@@ -455,6 +465,7 @@ export function useNotes() {
     moveNodes,
     deleteNode,
     setLinkedObject,
+    setNotebookFolder,
   };
 }
 
