@@ -55,17 +55,21 @@ try{var m=localStorage.getItem('cw-theme');if(m==='dark'||m==='light')document.d
   <div class="container">
     <div class="hero__top">
       <h1 id="hero-title">チームの仕事は、<br>Clayに頼む。</h1>
-      <div class="hero__row">
-        <p class="lead">Clayは、チームで使うAIエージェントです。答えるだけでなく、計画を立てて仕事を最後まで進め、人には判断と承認だけを回します。</p>
-        <div class="actions">
-          <a href="mailto:hello@clayware.app?subject=%E5%B0%8E%E5%85%A5%E3%81%AE%E3%81%94%E7%9B%B8%E8%AB%87" class="btn">相談する</a>
-          <a href="clay.html" class="textlink">Clayにできること</a>
-        </div>
-      </div>
       <figure class="hero__clay">
         <img src="../assets/clay-full.webp" alt="Clayのキャラクター。王冠をかぶった白いおばけ" width="720" height="720">
-        <figcaption>アプリでは、いつも左上にClayがいます。</figcaption>
       </figure>
+      <div class="hero__row">
+        <p class="lead">仕事を最後まで進め、判断だけを人に回すAIエージェント。</p>
+        <form class="signup" data-signup data-locale="ja" data-url="__SUPABASE_URL__" data-key="__SUPABASE_ANON_KEY__" data-msg-invalid="メールアドレスの形を確かめてください。" data-msg-error="送れませんでした。もう一度お試しください。" data-msg-done="受け付けました。招待メールをお送りします。" novalidate>
+          <p class="signup__tag" id="signup-tag"><b>デモ版</b>を先行提供中</p>
+          <label class="visually-hidden" for="signup-email">メールアドレス</label>
+          <div class="signup__row">
+            <input class="signup__input" id="signup-email" name="email" type="email" autocomplete="email" inputmode="email" placeholder="you@company.co.jp" required aria-describedby="signup-tag signup-note">
+            <button type="submit" class="btn btn--small btn--pill">申し込む</button>
+          </div>
+          <p class="signup__note" id="signup-note" aria-live="polite"></p>
+        </form>
+      </div>
     </div>
     <div class="stage">
       <figure class="shot shot--wide">
@@ -166,6 +170,21 @@ try{var m=localStorage.getItem('cw-theme');if(m==='dark'||m==='light')document.d
     tabs.forEach(function(t,i){
       t.addEventListener('click',function(){pick(t)});
       t.addEventListener('keydown',function(e){var d=e.key==='ArrowRight'?1:e.key==='ArrowLeft'?-1:0;if(!d)return;e.preventDefault();var n=tabs[(i+d+tabs.length)%tabs.length];pick(n);n.focus()});
+    });
+  });
+  document.querySelectorAll('[data-signup]').forEach(function(f){
+    var input=f.querySelector('input'),btn=f.querySelector('button'),note=f.querySelector('.signup__note'),busy=false;
+    function say(state,msg){if(state)note.setAttribute('data-state',state);else note.removeAttribute('data-state');note.textContent=msg}
+    input.addEventListener('input',function(){if(input.hasAttribute('aria-invalid')){input.removeAttribute('aria-invalid');say('','')}});
+    f.addEventListener('submit',function(e){
+      e.preventDefault();if(busy)return;
+      var email=input.value.trim();
+      if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)){input.setAttribute('aria-invalid','true');say('error',f.dataset.msgInvalid);input.focus();return}
+      busy=true;btn.setAttribute('aria-disabled','true');
+      fetch(f.dataset.url+'/rest/v1/rpc/request_early_access',{method:'POST',headers:{'Content-Type':'application/json',apikey:f.dataset.key},body:JSON.stringify({p_email:email,p_locale:f.dataset.locale})})
+        .then(function(r){if(!r.ok)throw new Error(String(r.status));f.setAttribute('data-state','done');input.disabled=true;say('done',f.dataset.msgDone)})
+        .catch(function(){say('error',f.dataset.msgError)})
+        .then(function(){busy=false;btn.removeAttribute('aria-disabled')});
     });
   });
 })();
