@@ -98,6 +98,13 @@ export function WorkerAvatar({ worker, size = 20, className, title }: WorkerAvat
   );
 }
 
+/** A stacked avatar's key: the Worker's id when it has one, else its name and
+ *  picture with the place. */
+function avatarKey(w: WorkerAvatarSubject, i: number): string {
+  const id = (w as { id?: unknown }).id;
+  return typeof id === 'string' && id ? id : `${w.name ?? ''}|${w.avatar_url ?? ''}|${i}`;
+}
+
 interface WorkerAvatarStackProps {
   workers: (WorkerAvatarSubject | null | undefined)[];
   /** Max visible avatars before collapsing to a "+N" chip. Default 3. */
@@ -128,7 +135,10 @@ export function WorkerAvatarStack({
         // would otherwise paint over. Reverse the stacking order so the
         // leftmost (read first) avatar stays fully on top; the ones behind
         // it lose only the sliver already spent on the overlap border.
-        <span key={i} className="relative" style={{ zIndex: visible.length - i }}>
+        // Keyed by who it is, not by place: an avatar keeps whether its
+        // picture loaded, so one reused for another Worker (an assignee added
+        // in front) showed neither that picture nor the next one's initial.
+        <span key={avatarKey(w, i)} className="relative" style={{ zIndex: visible.length - i }}>
           <WorkerAvatar
             worker={w}
             size={size}
