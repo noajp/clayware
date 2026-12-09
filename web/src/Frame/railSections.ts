@@ -8,8 +8,10 @@ import { ClayChat } from '@/ui/icons';
 // Clay (its chat mark; opens the Agent's chat), Activity (the Visions, each
 // with its Portfolios and their Objects) and its Sustainments, one button
 // each, drawn by the rail itself. Beside them, Inbox (the notifications),
-// Calendar and Note (the notebooks). The person orders the top of the rail — the places and the
-// Sustainments together — by dragging. At the foot, Team (the organisation's
+// Calendar and Note (the notebooks). Until the person drags them, the top
+// of the rail reads Inbox, Calendar, Clay, Activity, Note, then the
+// Sustainments; the person orders the places and the Sustainments together
+// by dragging. At the foot, Team (the organisation's
 // units and who is in them). Clay, Inbox and Calendar are whole screens with
 // no sidebar; Activity, Note and Team pick what the sidebar lists.
 
@@ -24,10 +26,10 @@ export interface RailSectionMeta {
 }
 
 export const RAIL_SECTIONS: readonly RailSectionMeta[] = [
-  { id: 'assistant', label: 'Clay', icon: ClayChat },
-  { id: 'activity', label: 'Activity', icon: NavActivityIcon },
   { id: 'inbox', label: 'Inbox', icon: NavInboxIcon },
   { id: 'calendar', label: 'Calendar', icon: NavCalendarIcon },
+  { id: 'assistant', label: 'Clay', icon: ClayChat },
+  { id: 'activity', label: 'Activity', icon: NavActivityIcon },
   { id: 'note', label: 'Note', icon: NavNoteIcon },
   { id: 'team', label: 'Team', icon: NavTeamsIcon, foot: true },
 ];

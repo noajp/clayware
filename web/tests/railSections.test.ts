@@ -14,8 +14,8 @@ describe('railSectionOf', () => {
   it('leaves Settings and the tools under none of them', () => {
     expect(['settings', 'sustainment', 'my-elements', 'profile', 'tables', 'files', 'slides', 'nope'].map(railSectionOf)).toEqual(Array(8).fill(null));
   });
-  it('lists Clay, Activity, Inbox, Calendar and Note at the top, Team at the foot', () => {
-    expect(RAIL_SECTIONS.filter((s) => !s.foot).map((s) => s.id)).toEqual(['assistant', 'activity', 'inbox', 'calendar', 'note']);
+  it('lists Inbox, Calendar, Clay, Activity and Note at the top, Team at the foot', () => {
+    expect(RAIL_SECTIONS.filter((s) => !s.foot).map((s) => s.id)).toEqual(['inbox', 'calendar', 'assistant', 'activity', 'note']);
     expect(RAIL_SECTIONS.filter((s) => s.foot).map((s) => s.id)).toEqual(['team']);
   });
 });
