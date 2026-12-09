@@ -667,7 +667,7 @@ export function DirectionToggle({ direction, onChange }: { direction: 'asc' | 'd
 
 /** A display property's on/off pill. On reads as a filled chip, off as its
  *  name alone. */
-function PropertyPill({ active, onClick, disabled, children, title }: {
+export function PropertyPill({ active, onClick, disabled, children, title }: {
   active: boolean; onClick: () => void; disabled?: boolean; children: React.ReactNode; title?: string;
 }) {
   return (

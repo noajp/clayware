@@ -4,13 +4,14 @@ import { useMemo, useState, type ReactNode } from 'react';
 import { DisclosureTriangle } from '@/Function/shared/DisclosureTriangle';
 import { Folder, MoreHorizontal, Plus, SlidersHorizontal } from '@/ui/icons';
 import { Popover, PopoverTrigger } from '@/ui/popover';
-import { DirectionToggle, LabeledSelect } from '@/Function/shared/listControls';
+import { DirectionToggle, LabeledSelect, PropertyPill } from '@/Function/shared/listControls';
+import { Switch } from '@/Function/settings/SettingsControls';
 import { WorkerAvatar } from '@/Function/shared/WorkerAvatar';
 import { useNoteEdits } from '@/hooks/noteEditsData';
 import type { Worker } from '@/types/database';
 import { Button } from '@/ui/button';
 import { DropdownMenu, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger } from '@/ui/dropdown-menu';
-import { MenuShell } from '@/Function/shared/menu';
+import { MenuShell, MENU_SEPARATOR } from '@/Function/shared/menu';
 import { MenuIcon } from '@/ui/icons/MenuIcon';
 import { useI18n } from '@/Function/i18n/I18nProvider';
 import { appDialog } from '@/Function/shared/appDialogStore';
@@ -28,16 +29,28 @@ import { useCurrentUserId } from '@/providers/authContext';
 import type { NoteNode } from '@/types/notes';
 import type { NavigationState } from '@/types/navigation';
 
-/** Name takes what is left; pages and the last change keep a fixed width. */
-const SHELF_GRID = 'grid grid-cols-[minmax(0,1fr)_64px_148px_28px] items-center gap-3';
+const SHELF_GRID = 'grid items-center gap-3';
+/** Name takes what is left; pages and the last change, when shown, keep a fixed width. */
+const gridColumns = (props: ShelfDisplay['props']) =>
+  ['minmax(0,1fr)', props.pages ? '64px' : null, props.updated ? '148px' : null, '28px'].filter(Boolean).join(' ');
 
 type ShelfGroup = 'folder' | 'none';
 type ShelfOrder = 'name' | 'updated' | 'pages';
-interface ShelfDisplay { group: ShelfGroup; order: ShelfOrder; dir: 'asc' | 'desc' }
+interface ShelfDisplay {
+  group: ShelfGroup;
+  order: ShelfOrder;
+  dir: 'asc' | 'desc';
+  density: 'comfortable' | 'compact';
+  /** Which columns show beside the name. */
+  props: { pages: boolean; updated: boolean };
+}
 const DISPLAY_KEY = 'clayware:note-shelf-display';
-const DEFAULT_DISPLAY: ShelfDisplay = { group: 'folder', order: 'name', dir: 'asc' };
+const DEFAULT_DISPLAY: ShelfDisplay = { group: 'folder', order: 'name', dir: 'asc', density: 'comfortable', props: { pages: true, updated: true } };
 const readDisplay = (): ShelfDisplay => {
-  try { return { ...DEFAULT_DISPLAY, ...(JSON.parse(window.localStorage.getItem(DISPLAY_KEY) ?? '{}') as Partial<ShelfDisplay>) }; } catch { return DEFAULT_DISPLAY; }
+  try {
+    const saved = JSON.parse(window.localStorage.getItem(DISPLAY_KEY) ?? '{}') as Partial<ShelfDisplay>;
+    return { ...DEFAULT_DISPLAY, ...saved, props: { ...DEFAULT_DISPLAY.props, ...saved.props } };
+  } catch { return DEFAULT_DISPLAY; }
 };
 
 /**
@@ -68,6 +81,8 @@ export function NotebookShelf({ shelfId, onNavigate }: {
     return next;
   });
   const [folded, setFolded] = useState<Set<string>>(() => new Set());
+  const columns = gridColumns(display.props);
+  const compact = display.density === 'compact';
 
   // Each notebook's pages.
   const pagesOf = useMemo(() => {
@@ -142,7 +157,8 @@ export function NotebookShelf({ shelfId, onNavigate }: {
       onDragStart={(e) => { e.dataTransfer.setData(NOTEBOOK_DRAG_TYPE, book.id); e.dataTransfer.effectAllowed = 'move'; }}
       onClick={() => { if (renaming !== book.id) open(book.id); }}
       onKeyDown={(e) => { if (e.key === 'Enter' && e.target === e.currentTarget) open(book.id); }}
-      className={`${SHELF_GRID} group mx-5 min-h-[46px] cursor-pointer rounded-lg py-2 pl-2.5 pr-0 hover:bg-foreground/[0.06] focus-visible:bg-foreground/[0.06]`}>
+      style={{ gridTemplateColumns: columns }}
+      className={`${SHELF_GRID} group mx-5 cursor-pointer rounded-lg pl-2.5 pr-0 hover:bg-foreground/[0.06] focus-visible:bg-foreground/[0.06] ${compact ? 'min-h-[26px] py-0' : 'min-h-[46px] py-2'}`}>
       <span role="cell" className="flex min-w-0 items-center">
         {/* The mark 30px in, the name 66px in: where the Elements list puts its status and title. */}
         <span className="flex w-9 shrink-0 items-center text-muted-foreground" onClick={(e) => e.stopPropagation()}>
@@ -158,12 +174,14 @@ export function NotebookShelf({ shelfId, onNavigate }: {
           <span className="min-w-0 truncate text-[13px] font-medium text-foreground" title={name}>{name}</span>
         )}
       </span>
-      <span role="cell" className="text-right text-[13px] tabular-nums text-muted-foreground">{fact?.pages ?? 0}</span>
-      <span role="cell" className="flex min-w-0 items-center gap-2 text-[13px] text-muted-foreground"
-        title={fact?.by ? t('Last saved by {name}', { name: fact.by.name }) : undefined}>
-        {fact?.by && <WorkerAvatar worker={fact.by} size={18} />}
-        <span className="truncate">{fact?.updated ? formatRelative(fact.updated) : '—'}</span>
-      </span>
+      {display.props.pages && <span role="cell" className="text-right text-[13px] tabular-nums text-muted-foreground">{fact?.pages ?? 0}</span>}
+      {display.props.updated && (
+        <span role="cell" className="flex min-w-0 items-center gap-2 text-[13px] text-muted-foreground"
+          title={fact?.by ? t('Last saved by {name}', { name: fact.by.name }) : undefined}>
+          {fact?.by && <WorkerAvatar worker={fact.by} size={compact ? 16 : 18} />}
+          <span className="truncate">{fact?.updated ? formatRelative(fact.updated) : '—'}</span>
+        </span>
+      )}
       <span role="cell" className="flex justify-end" onClick={(e) => e.stopPropagation()}>
         {own && (
           <DropdownMenu>
@@ -222,10 +240,10 @@ export function NotebookShelf({ shelfId, onNavigate }: {
           </p>
         ) : (
           <div role="table" aria-label={t('Notebooks')} className="pb-3">
-            <div role="row" className={`${SHELF_GRID} sticky top-0 z-10 bg-card py-2.5 pl-[30px] pr-5 text-[13px] text-muted-foreground`}>
+            <div role="row" style={{ gridTemplateColumns: columns }} className={`${SHELF_GRID} sticky top-0 z-10 bg-card py-2.5 pl-[30px] pr-5 text-[13px] text-muted-foreground`}>
               <span role="columnheader">{t('Name')}</span>
-              <span role="columnheader" className="text-right">{t('Pages')}</span>
-              <span role="columnheader">{t('Updated')}</span>
+              {display.props.pages && <span role="columnheader" className="text-right">{t('Pages')}</span>}
+              {display.props.updated && <span role="columnheader">{t('Updated')}</span>}
               <span aria-hidden />
             </div>
             {groups ? groups.map((g, gi) => (
@@ -280,6 +298,21 @@ function ShelfDisplayButton({ display, setDisplay, canGroup }: {
             leading={<DirectionToggle direction={display.dir} onChange={(dir) => setDisplay({ dir })} />}
             options={[{ id: 'name', label: t('Name') }, { id: 'updated', label: t('Updated') }, { id: 'pages', label: t('Pages') }]}
             onSelect={(order) => setDisplay({ order })} />
+          <div className="flex min-h-7 items-center justify-between gap-3 px-1">
+            <span className="truncate text-[12px] text-muted-foreground">{t('Compact rows')}</span>
+            <Switch label={t('Compact rows')} value={display.density === 'compact'} onChange={(on) => setDisplay({ density: on ? 'compact' : 'comfortable' })} />
+          </div>
+        </div>
+        <div className={MENU_SEPARATOR} />
+        <div className="px-2 pb-1.5 pt-1.5">
+          <div className="pb-1.5 text-[12px] text-muted-foreground">{t('Display properties')}</div>
+          <div className="flex flex-wrap gap-1">
+            {(['pages', 'updated'] as const).map((id) => (
+              <PropertyPill key={id} active={display.props[id]} onClick={() => setDisplay({ props: { ...display.props, [id]: !display.props[id] } })}>
+                {t(id === 'pages' ? 'Pages' : 'Updated')}
+              </PropertyPill>
+            ))}
+          </div>
         </div>
       </MenuShell>
     </Popover>
