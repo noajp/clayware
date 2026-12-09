@@ -14,7 +14,7 @@ import { ElementDependencies } from './ElementDependencies';
 import { CheckInDialog } from './checkIn/CheckInDialog';
 import { PRIORITY, FONT } from '@/shared/designTokens';
 import { useState, useEffect, useMemo, useRef, useCallback, type ReactNode } from 'react';
-import { Calendar, User, Link2, Plus, Tag, Timer, ChevronLeft, Check } from '@/ui/icons';
+import { Calendar, User, Link2, Plus, Tag, ChevronLeft, Check } from '@/ui/icons';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -400,10 +400,6 @@ function ElementDetailBody({
   // element_objects multi-homing). Rows click through to the Object.
   const memberObjects = useElementMemberObjects(element.id, element.object_id);
 
-  // Estimated hours — a standalone planning field in Properties (time
-  // tracking was removed, so there's no actual-vs-estimate comparison).
-  const [estimatedHours, setEstimatedHours] = useState<string>(element.estimated_hours?.toString() || '');
-
   // Lease — who holds this Element right now (el_TRJ-012). Read-only here:
   // the lease is taken and returned through .claude/ops/lease.mjs, never from the UI.
   // The branch is the quotable half, so it copies on click.
@@ -429,8 +425,7 @@ function ElementDetailBody({
     setTitle(element.title);
     setDescription(element.description || '');
     setRestoredDescription(null);
-    setEstimatedHours(element.estimated_hours?.toString() || '');
-  }, [element.id, element.title, element.description, element.estimated_hours]);
+  }, [element.id, element.title, element.description]);
 
   useEffect(() => { fetchAssignableWorkers({ elementId: element.id }).then(setAllWorkers).catch(console.error); }, [element.id]);
   const handleCustomChange = useCallback(async (columnId: string, value: Json) => {
@@ -560,15 +555,6 @@ function ElementDetailBody({
   const handleDateChange = async (field: 'start_date' | 'due_date', value: string) => {
     try {
       await updateElement(element.id, { [field]: value || null });
-      void invalidateElementActivity(element.id);
-      onRefresh?.();
-    } catch (e) { noticeElementSaveFailed(e); }
-  };
-
-  const handleHoursSave = async (field: 'estimated_hours', value: string) => {
-    const numVal = value ? parseFloat(value) : null;
-    try {
-      await updateElement(element.id, { [field]: numVal });
       void invalidateElementActivity(element.id);
       onRefresh?.();
     } catch (e) { noticeElementSaveFailed(e); }
@@ -915,29 +901,10 @@ function ElementDetailBody({
                 />
               )}
 
-              {/* Estimate */}
-              <label className="block w-full cursor-pointer">
-                <RailRow
-                  icon={<Timer className="size-3.5 text-muted-foreground" />}
-                  name={t('Estimate')}
-                  label={estimatedHours ? t('{n}h', { n: estimatedHours }) : t('Set estimate')}
-                  placeholder={!estimatedHours}
-                />
-                <input
-                  type="number"
-                  value={estimatedHours}
-                  onChange={(e) => setEstimatedHours(e.target.value)}
-                  onBlur={() => handleHoursSave('estimated_hours', estimatedHours)}
-                  step="0.5"
-                  min="0"
-                  className="sr-only"
-                />
-              </label>
-
               {/* What this Element waits for and what it unblocks. */}
               <ElementDependencies elementId={element.id} spaceId={coordinationSpaceId ?? null}
                 onOpenElement={onOpenElement} onChanged={onRefresh} openSignal={dependencySignal} />
-              {/* Custom Properties (object-scoped). Assignee, Lease and Estimate
+              {/* Custom Properties (object-scoped). Assignee and Lease
                   are built-in fields and sit with the others above; this
                   heading only appears when the Object defines fields of its own. */}
               {customColumns.length > 0 && (
