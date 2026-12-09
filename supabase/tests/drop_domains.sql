@@ -20,7 +20,7 @@ select t.equal((select string_agg(tgrelid::regclass || '.' || tgname, ', ') from
 -- The reads whose arguments or columns changed.
 create function pg_temp.objects_of(p_who text, p_object text) returns text language sql as $$
   select t.ask(p_who, format('select string_agg(t.n((o->>''id'')::uuid), '', '' order by t.n((o->>''id'')::uuid))
-                                from jsonb_array_elements(public.get_explorer_data(p_object_id => %L)->''objects'') o', t.id(p_object)))
+                                from jsonb_array_elements(public.get_explorer_data(p_object_id => %L)::jsonb->''objects'') o', t.id(p_object)))
 $$;
 select t.equal(pg_temp.objects_of('space_member', 'o_open'), 'o_open', 'an Object of my Space');
 select t.equal(pg_temp.objects_of('guest_object', 'o_open'), 'o_open', 'an Object I am a guest of');
