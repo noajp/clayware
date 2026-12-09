@@ -11,6 +11,7 @@ import { Command, CommandEmpty, CommandInput, CommandItem, CommandList } from '@
 import { MenuShell } from '@/Function/shared/menu';
 import { FONT } from '@/shared/designTokens';
 import { useI18n } from '@/Function/i18n/I18nProvider';
+import type { ElementEdge } from '@/types/database';
 
 export interface ElementDependenciesProps {
   elementId: string;
@@ -29,7 +30,7 @@ export function ElementDependencies(props: ElementDependenciesProps) {
 
 function DependencyEditor({ elementId, spaceId, onOpenElement, onChanged, openSignal = 0 }: ElementDependenciesProps) {
   const { t } = useI18n();
-  const { data, loading, error, refetch } = useNowWork(spaceId);
+  const { data, loading, error, refetch, patchEdges } = useNowWork(spaceId);
   const [open, setOpen] = useState(false);
   // The menu asked for the picker: open it (and say why, if it can't be used).
   const [seenSignal, setSeenSignal] = useState(openSignal);
@@ -50,15 +51,23 @@ function DependencyEditor({ elementId, spaceId, onOpenElement, onChanged, openSi
   const candidates = data.elements.filter((element) => element.id !== elementId && !existingTargets.has(element.id)
     && `${element.title} ${element.display_id ?? ''} ${element.objects?.map((object) => object.name).join(' ') ?? ''}`.toLocaleLowerCase().includes(search.toLocaleLowerCase()));
 
+  // The change shows at once: the edge is drawn (or taken away) before the
+  // save answers, and put back if the save fails. The Space's work is read
+  // again behind it (the save invalidates it), not waited on.
   async function save(upstreamId: string, downstreamId: string, remove = false) {
     if (!spaceId || pending) return;
     setPending(true); setSaveError(null);
+    const same = (edge: ElementEdge) => edge.from_element === upstreamId && edge.to_element === downstreamId;
+    const placeholderId = `pending:${upstreamId}:${downstreamId}`;
+    const before = patchEdges((all) => remove ? all.filter((edge) => !same(edge))
+      : [...all, { id: placeholderId, from_element: upstreamId, to_element: downstreamId, edge_type: 'depends_on', attributes: {}, created_at: null, created_by: null }]);
+    setOpen(false); setSearch('');
     try {
-      await setElementDependency({ spaceId, upstreamId, downstreamId, remove });
-      await refetch();
-      setOpen(false); setSearch('');
-      await onChanged?.();
+      const saved = await setElementDependency({ spaceId, upstreamId, downstreamId, remove });
+      if (saved) patchEdges((all) => all.map((edge) => (edge.id === placeholderId ? saved : edge)));
+      void Promise.resolve(onChanged?.()).catch(() => {});
     } catch (caught) {
+      if (before) patchEdges(() => before);
       setSaveError(caught instanceof Error ? caught.message : t('Unable to update this dependency.'));
     } finally { setPending(false); }
   }

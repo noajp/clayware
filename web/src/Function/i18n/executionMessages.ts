@@ -211,8 +211,6 @@ const EXECUTION_MESSAGES: Record<string, Row> = {
   'Copy {value}': ['{value} をコピー', '{value} 복사', 'Copier {value}', 'Copiar {value}'],
   'Copy branch {branch}': ['ブランチ {branch} をコピー', '브랜치 {branch} 복사', 'Copier la branche {branch}', 'Copiar la rama {branch}'],
   'Branch copied': ['ブランチをコピーしました', '브랜치를 복사했습니다', 'Branche copiée', 'Rama copiada'],
-  'Estimate': ['見積もり', '추정', 'Estimation', 'Estimación'],
-  'Set estimate': ['見積もりを設定', '추정치 설정', 'Définir l’estimation', 'Definir estimación'],
   'Custom fields': ['カスタム項目', '사용자 지정 필드', 'Champs personnalisés', 'Campos personalizados'],
   'Label': ['ラベル', '라벨', 'Label', 'Etiqueta'],
   'No labels': ['ラベルなし', '라벨 없음', 'Aucun label', 'Sin etiquetas'],
