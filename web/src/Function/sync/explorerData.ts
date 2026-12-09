@@ -18,9 +18,16 @@ const EXPLORER_KEY = ['explorer', '__all__'] as const;
 // (objects → elements → assignees+worker) in Postgres, as the viewer may read
 // it; the output shape matches ExplorerData 1:1. A surface of one Space
 // narrows it (hooks/useSpaceExplorer), so every Space switch is instant and
-// one cache takes every delta.
-async function fetchExplorerData(): Promise<ExplorerData> {
-  const { data, error } = await supabase.rpc('get_explorer_data');
+// one cache takes every delta. An assignee's `worker` carries only what the
+// screens read of it (name, avatar, type, user_id, role, status, AI model and
+// config, capacity); a Worker's other columns come from the Worker lists.
+// Elements keep every column: the detail editor and Duplicate read the
+// description from these rows.
+// A refetch superseded by a newer one (a burst of deltas invalidates the key
+// again before the tree arrives) aborts its request, so the browser stops
+// downloading and parsing a tree nobody will read.
+async function fetchExplorerData({ signal }: { signal: AbortSignal }): Promise<ExplorerData> {
+  const { data, error } = await supabase.rpc('get_explorer_data').abortSignal(signal);
   if (error) throw error;
   return normalizeExplorerData(data as ExplorerData | null);
 }

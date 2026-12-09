@@ -78,8 +78,8 @@ export function useArchivedObjects(spaceId: string | null) {
  * archived Objects out, so a link to one is resolved here. Cached under the
  * explorer prefix, so Element edits patch it and Object changes refresh it.
  */
-async function fetchObjectById(objectId: string): Promise<ExplorerData> {
-  const { data, error } = await supabase.rpc('get_explorer_data', { p_object_id: objectId });
+async function fetchObjectById(objectId: string, signal: AbortSignal): Promise<ExplorerData> {
+  const { data, error } = await supabase.rpc('get_explorer_data', { p_object_id: objectId }).abortSignal(signal);
   if (error) throw error;
   return normalizeExplorerData(data as ExplorerData | null);
 }
@@ -89,7 +89,7 @@ export function useObjectById(objectId: string | null) {
   const enabled = Boolean(userId && objectId);
   const query = useQuery({
     queryKey: ['explorer', 'by-id', objectId, userId],
-    queryFn: () => fetchObjectById(objectId!),
+    queryFn: ({ signal }) => fetchObjectById(objectId!, signal),
     enabled,
   });
   return {
