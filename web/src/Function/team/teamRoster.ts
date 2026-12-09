@@ -16,6 +16,9 @@ export interface TeamRosterEntry {
   worker: Worker;
   isMember: boolean;
   membership: string;
+  /** Their seat in the Space ('owner' | 'member'); null for a guest or a
+   *  Worker who is here through an Object or an assignment. */
+  spaceRole: string | null;
   canManage: boolean;
   activeElements: TeamElement[];
   /** Every visible Element assigned to this Worker, open or not — the record
@@ -53,6 +56,7 @@ export function buildTeamRoster(source: TeamRosterSource, userId: string): TeamR
       worker,
       isMember: member,
       membership: spaceMember ? 'Space member' : guest ? 'Guest access' : homeInScope ? 'Object Worker' : 'Assigned Worker',
+      spaceRole: spaceMember ? spaceMembers.get(worker.user_id!) ?? null : null,
       // An assignment from elsewhere is participation, not permission to
       // change that Worker's standing capacity across all of their work.
       canManage: worker.user_id === userId

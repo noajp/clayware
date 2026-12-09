@@ -13,6 +13,7 @@ import { Button } from '@/ui/button';
 import { DropdownMenu, DropdownMenuItem, DropdownMenuTrigger, MenuCheck } from '@/ui/dropdown-menu';
 import { MenuShell, MENU_SEPARATOR } from '@/Function/shared/menu';
 import { MenuIcon } from '@/ui/icons/MenuIcon';
+import type { ReactNode } from 'react';
 import type { Worker } from '@/types/database';
 
 
@@ -70,49 +71,30 @@ export function UnitPanel({ unitId, onOpenUnit, onOpenWorker }: {
         {rows.length === 0 ? (
           <p className={`${FONT.sm} mt-1 text-muted-foreground`}>{canArrange ? t('No members yet. Add the people and AI agents who belong here.') : t('No members yet.')}</p>
         ) : (
-          <div role="table" aria-label={t('Members')} className="-mx-2 mt-1">
-            <div role="row" className={`${MEMBER_GRID} h-8 text-[12px] text-muted-foreground`}>
-              <span role="columnheader">{t('Name')}</span>
-              <span role="columnheader">{t('Email')}</span>
-              <span role="columnheader">{t('Role')}</span>
-            </div>
-            {rows.map((w) => {
-              const isLead = w.id === unit.lead_worker_id;
-              const role = isLead ? t('Team lead') : t('Member');
-              const sub = w.type === 'ai_agent' ? t('AI agent') : w.role;
-              return (
-                <div key={w.id} role="row" className={`${MEMBER_GRID} min-h-12 rounded-md py-1.5 hover:bg-muted/40`}>
-                  <button role="cell" type="button" onClick={() => onOpenWorker(w.id)} className="flex min-w-0 items-center gap-3 text-left">
-                    <WorkerAvatar worker={w} size={28} />
-                    <span className="min-w-0">
-                      <span className={`${FONT.sm} block truncate font-medium text-foreground`}>{w.name}</span>
-                      {sub && <span className="block truncate text-[12px] text-muted-foreground">{sub}</span>}
-                    </span>
-                  </button>
-                  <span role="cell" className={`${FONT.sm} truncate text-muted-foreground`}>{w.email ?? '—'}</span>
-                  <span role="cell" className="min-w-0">
-                    {canArrange ? (
-                      <DropdownMenu>
-                        <DropdownMenuTrigger asChild>
-                          <button type="button" aria-label={t('Role of {name}: {role}', { name: w.name, role })}
-                            className={`${ROLE_CHIP} ${isLead ? ROLE_LEAD : ROLE_MEMBER} hover:brightness-95`}>{role}</button>
-                        </DropdownMenuTrigger>
-                        <MenuShell as="dropdown" align="start">
-                          <DropdownMenuItem onSelect={() => setLead(w.id)}>{t('Team lead')}{isLead && <MenuCheck />}</DropdownMenuItem>
-                          <DropdownMenuItem onSelect={() => { if (isLead) setLead(null); }}>{t('Member')}{!isLead && <MenuCheck />}</DropdownMenuItem>
-                          <div className={MENU_SEPARATOR} />
-                          <DropdownMenuItem onSelect={() => {
-                            if (isLead) setLead(null);
-                            removeMember.mutate({ unitId: unit.id, workerId: w.id });
-                          }}><MenuIcon name="delete" />{t('Remove from the team')}</DropdownMenuItem>
-                        </MenuShell>
-                      </DropdownMenu>
-                    ) : <span className={`${ROLE_CHIP} ${isLead ? ROLE_LEAD : ROLE_MEMBER}`}>{role}</span>}
-                  </span>
-                </div>
-              );
-            })}
-          </div>
+          <MemberTable className="-mx-2 mt-1" onOpenWorker={onOpenWorker} rows={rows.map((w) => {
+            const isLead = w.id === unit.lead_worker_id;
+            const role = isLead ? t('Team lead') : t('Member');
+            return {
+              worker: w,
+              role: canArrange ? (
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <button type="button" aria-label={t('Role of {name}: {role}', { name: w.name, role })}
+                      className={`${ROLE_CHIP} ${isLead ? ROLE_STRONG : ROLE_PLAIN} hover:brightness-95`}>{role}</button>
+                  </DropdownMenuTrigger>
+                  <MenuShell as="dropdown" align="start">
+                    <DropdownMenuItem onSelect={() => setLead(w.id)}>{t('Team lead')}{isLead && <MenuCheck />}</DropdownMenuItem>
+                    <DropdownMenuItem onSelect={() => { if (isLead) setLead(null); }}>{t('Member')}{!isLead && <MenuCheck />}</DropdownMenuItem>
+                    <div className={MENU_SEPARATOR} />
+                    <DropdownMenuItem onSelect={() => {
+                      if (isLead) setLead(null);
+                      removeMember.mutate({ unitId: unit.id, workerId: w.id });
+                    }}><MenuIcon name="delete" />{t('Remove from the team')}</DropdownMenuItem>
+                  </MenuShell>
+                </DropdownMenu>
+              ) : <RoleChip strong={isLead}>{role}</RoleChip>,
+            };
+          })} />
         )}
       </section>
     </div>
@@ -149,8 +131,48 @@ export function AddTeamMember({ unitId }: { unitId: string }) {
 /** Name takes what is left; email and role keep a readable width. */
 const MEMBER_GRID = 'grid grid-cols-[minmax(0,1fr)_minmax(104px,240px)_minmax(104px,160px)] items-center gap-3 px-2';
 const ROLE_CHIP = 'inline-flex h-6 max-w-full items-center truncate rounded-[6px] px-2 text-[12px] font-medium';
-const ROLE_LEAD = 'bg-[var(--accent-subtle)] text-[var(--accent-default)]';
-const ROLE_MEMBER = 'bg-[var(--surface-strong)] text-muted-foreground';
+/** The role that leads (a team's lead, the Space's owner) in the key colour. */
+const ROLE_STRONG = 'bg-[var(--accent-subtle)] text-[var(--accent-default)]';
+const ROLE_PLAIN = 'bg-[var(--surface-strong)] text-muted-foreground';
+
+export function RoleChip({ strong, children }: { strong?: boolean; children: ReactNode }) {
+  return <span className={`${ROLE_CHIP} ${strong ? ROLE_STRONG : ROLE_PLAIN}`}>{children}</span>;
+}
+
+/** People as a table: name (with what they do, or "AI agent"), email, role.
+ *  The name opens the Worker. */
+export function MemberTable({ rows, onOpenWorker, className }: {
+  rows: { worker: Worker; role: ReactNode }[];
+  onOpenWorker: (workerId: string) => void;
+  className?: string;
+}) {
+  const { t } = useI18n();
+  return (
+    <div role="table" aria-label={t('Members')} className={className}>
+      <div role="row" className={`${MEMBER_GRID} h-8 text-[12px] text-muted-foreground`}>
+        <span role="columnheader">{t('Name')}</span>
+        <span role="columnheader">{t('Email')}</span>
+        <span role="columnheader">{t('Role')}</span>
+      </div>
+      {rows.map(({ worker: w, role }) => {
+        const sub = w.type === 'ai_agent' ? t('AI agent') : w.role;
+        return (
+          <div key={w.id} role="row" className={`${MEMBER_GRID} min-h-12 rounded-md py-1.5 hover:bg-muted/40`}>
+            <button role="cell" type="button" onClick={() => onOpenWorker(w.id)} className="flex min-w-0 items-center gap-3 text-left">
+              <WorkerAvatar worker={w} size={28} />
+              <span className="min-w-0">
+                <span className={`${FONT.sm} block truncate font-medium text-foreground`}>{w.name}</span>
+                {sub && <span className="block truncate text-[12px] text-muted-foreground">{sub}</span>}
+              </span>
+            </button>
+            <span role="cell" className={`${FONT.sm} truncate text-muted-foreground`}>{w.email ?? '—'}</span>
+            <span role="cell" className="min-w-0">{role}</span>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
 
 /** The units a Worker belongs to, for their profile; each opens its unit. */
 export function WorkerUnits({ workerId, onOpenUnit }: { workerId: string; onOpenUnit: (unitId: string) => void }) {

@@ -10,8 +10,8 @@ import { ClayChat } from '@/ui/icons';
 // each, drawn by the rail itself. Beside them, Inbox (the notifications) and
 // Calendar. The person orders the top of the rail — the places and the
 // Sustainments together — by dragging. At the foot, Team (the organisation's
-// units and who is in them). Clay and Inbox are whole screens with no
-// sidebar; Activity and Team pick what the sidebar lists.
+// units and who is in them). Clay, Inbox and Calendar are whole screens with
+// no sidebar; Activity and Team pick what the sidebar lists.
 
 export type RailSection = 'assistant' | 'activity' | 'inbox' | 'calendar' | 'team';
 

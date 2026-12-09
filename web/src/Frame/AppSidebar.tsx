@@ -21,8 +21,6 @@ import { ObjectIcon } from '@/Frame/icons';
 
 import { railModeOf } from '@/Frame/railApps';
 import type { RailMode } from '@/Frame/railApps';
-import { CREATE_ELEMENT_EVENT, type CreateElementDetail } from '@/Frame/QuickAddElementLauncher';
-import { useCalendarDay } from '@/ActivitySpace/calendar/calendarStore';
 import { SettingsSidebarPanel } from '@/Function/settings/SettingsSidebarPanel';
 import { createDeckHere, createFolderHere, pickDeckFile } from '@/ActivitySpace/artifacts/slides/SlidesSidebar';
 import { useSlidesReady } from '@/ActivitySpace/artifacts/slides/sync';
@@ -98,7 +96,7 @@ export function AppSidebar({
   const railMode = railModeOf(activeView);
   // The rail's place: the open screen's, else the last one shown.
   const viewSection = railSectionOf(activeView);
-  // Clay and Inbox are whole screens with no sidebar, so only the places
+  // Clay, Inbox and Calendar are whole screens with no sidebar, so only the places
   // that list something are remembered.
   const listingSection = viewSection === 'activity' || viewSection === 'team' ? viewSection : null;
   const [lastSection, setLastSection] = useState<RailSection>(listingSection ?? 'activity');
@@ -123,10 +121,8 @@ export function AppSidebar({
   }, [width]);
 
   // The "+" at the top of the sidebar creates whatever the current mode is
-  // about: a Notebook, a Table, a scheduled Element, or (in Activity) a
-  // Vision, Portfolio or Object from a small menu. Modes with nothing to
-  // create show no "+".
-  const calendarDay = useCalendarDay();
+  // about: a Notebook, a Table, or (in Activity) a Vision, Portfolio or
+  // Object from a small menu. Modes with nothing to create show no "+".
   // One row lights for the open screen: the one it was opened from. A
   // Portfolio or an Object opened from Following lights there, and its row
   // in the tree stays dark; once that screen is left, the pick is forgotten.
@@ -142,7 +138,7 @@ export function AppSidebar({
   const createLabel = activeView === 'sustainment' || section === 'team' ? undefined
     : ({
       notebook: 'Add Notebook', tables: 'Add Table', slides: 'Create new',
-      calendar: 'Add schedule', workspace: 'Create new',
+      workspace: 'Create new',
     } as Partial<Record<RailMode, string>>)[railMode ?? 'workspace'];
   // What the open screen shows, as the tree names it.
   const { data: allStrategies } = useStrategies();
@@ -155,10 +151,6 @@ export function AppSidebar({
   const openCreateMenu = () => {
     if (railMode === 'tables') { openCreate('table'); return; }
     if (railMode === 'notebook') { openCreate('notebook'); return; }
-    if (railMode === 'calendar') {
-      window.dispatchEvent(new CustomEvent<CreateElementDetail>(CREATE_ELEMENT_EVENT, { detail: { dueDate: calendarDay } }));
-      return;
-    }
     const rect = createBtnRef.current?.getBoundingClientRect();
     if (rect) {
       setCreateMenuPos({ top: rect.bottom + 4, left: rect.left });
@@ -242,7 +234,7 @@ export function AppSidebar({
         <Button variant="ghost" size="icon-xs" className="text-muted-foreground hover:text-foreground"
           ref={createBtnRef}
           type="button"
-          aria-haspopup={railMode === 'tables' || railMode === 'notebook' || railMode === 'calendar' ? undefined : 'menu'}
+          aria-haspopup={railMode === 'tables' || railMode === 'notebook' ? undefined : 'menu'}
           aria-expanded={createMenuOpen || undefined}
           onClick={openCreateMenu}
           title={t(createLabel)}

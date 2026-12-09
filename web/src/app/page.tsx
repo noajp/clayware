@@ -142,6 +142,8 @@ const SIDEBAR_PHONE_WIDTH = 768;
 // which monitor has its sidebar closed is a device habit, not an account
 // preference, so it does not go through user_preferences.
 const SIDEBAR_COLLAPSED_KEY = 'clayware:sidebarCollapsed';
+// The screens drawn without the sidebar.
+const SIDEBARLESS_VIEWS = new Set<string>(['ai', 'inbox', 'sustainment-console', 'calendar', 'schedule', 'my-elements']);
 
 function readSidebarCollapsedChoice(): boolean | null {
   if (typeof window === 'undefined') return null;
@@ -490,9 +492,10 @@ function WorkspaceContent({
   // keeps whatever is open in it. Unlike a sidebar row it leaves the phone's
   // drawer open, so the place's list can be chosen from next.
   // Clay (the Agent's chat) and Inbox are whole screens: their own list
-  // stands where the sidebar would.
+  // stands where the sidebar would. Calendar and My Elements list nothing
+  // to pick from, so they take the whole width too.
   // The Sustainment console lists the vessel's parts on its own left.
-  const sidebarless = activeTab.activeView === 'ai' || activeTab.activeView === 'inbox' || activeTab.activeView === 'sustainment-console';
+  const sidebarless = SIDEBARLESS_VIEWS.has(activeTab.activeView);
   const handleRailSelect = (section: RailSection) => {
     // Clay opens the Agent's chat in one press, even from its own place
     // (Inbox, My Elements, Calendar).

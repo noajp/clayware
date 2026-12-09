@@ -11,13 +11,13 @@ import { ResourceView } from '@/ActivitySpace/people/workload/ResourceView';
 import type { NavigationState } from '@/types/navigation';
 import { PersonProfile } from './TeamView';
 import { AddTeamMember, UnitPanel, WorkerUnits } from './UnitPanel';
+import { AddSpaceMember, SpaceMembers } from './SpaceMembers';
 
 /**
- * People: who holds how much work against the hours they have. Everyone's
- * load first; a team chosen in the sidebar opens its page — the teams
- * inside it and its members, without the load chart; a Worker, their load
- * with their profile — their units, capacity, skills, what they are
- * on. The header's path runs Everyone (or the teams down to the open one)
+ * Team: Everyone first — the Space's people and AI agents as a table; a team
+ * chosen in the sidebar opens its page — the teams inside it and its
+ * members; a Worker, their load with their profile — their units, capacity,
+ * skills, what they are on. The header's path runs Everyone (or the teams down to the open one)
  * › the Worker.
  */
 export function PeopleView({ workerId, unitId, onNavigate, onViewChange }: {
@@ -60,18 +60,26 @@ export function PeopleView({ workerId, unitId, onNavigate, onViewChange }: {
             <UnitPanel unitId={unit.id} onOpenUnit={openUnit} onOpenWorker={openWorker} />
           </div>
         </MainIsland>
+      ) : !workerId ? (
+        // Everyone: the Space's people and AI agents as a table.
+        <MainIsland crumbs={path} count={roster.entries.length || undefined}
+          actions={<AddSpaceMember entries={roster.entries} />}>
+          <div className="min-h-0 flex-1 overflow-auto">
+            <SpaceMembers entries={roster.entries} onOpenWorker={openWorker} />
+          </div>
+        </MainIsland>
       ) : (
         <ResourceView
           title="Team"
           path={path}
           roster={roster.workers}
-          workerId={workerId ?? undefined}
+          workerId={workerId}
           onClearWorker={() => onNavigate({ workerId: null })}
           onElementClick={element => openElement(element.id)}
-          below={workerId ? <>
+          below={<>
             <WorkerUnits workerId={workerId} onOpenUnit={openUnit} />
             <PersonProfile workerId={workerId} onOpenElement={openElement} />
-          </> : undefined}
+          </>}
         />
       )}
     </ElementDrilldown>
