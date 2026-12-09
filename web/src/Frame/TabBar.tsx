@@ -3,7 +3,7 @@
 import { DndContext, PointerSensor, KeyboardSensor, useSensor, useSensors, closestCenter } from '@dnd-kit/core';
 import { SortableContext, useSortable, horizontalListSortingStrategy, sortableKeyboardCoordinates, arrayMove } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import { VIEW_TAB_REST } from '@/Function/shared/ViewTabs';
+import { VIEW_TAB_REST, VIEW_TAB_SIZE } from '@/Function/shared/ViewTabs';
 import { constrainTabDrag } from './tabDrag';
 import { Plus, List, Calendar, Users, BarChart3, GanttChart, ClipboardList, FileText, Columns3 } from '@/ui/icons';
 import { Button, ButtonAppearanceProvider } from '@/ui/button';
@@ -106,7 +106,7 @@ export function TabBar({ tabs, activeTabId, onTabSelect, onTabClose, onTabCreate
           <DropdownMenu>
             <ButtonAppearanceProvider appearance="navigation">
               <DropdownMenuTrigger asChild>
-                <Button type="button" size="icon-sm" variant="ghost" aria-label={t('Add tab')} title={t('Add tab')}>
+                <Button type="button" size="icon-md" variant="ghost" aria-label={t('Add tab')} title={t('Add tab')}>
                   <Plus size={14} />
                 </Button>
               </DropdownMenuTrigger>
@@ -151,7 +151,7 @@ function SortableViewTab({ tab, active, sortable, closable, onSelect, onClose }:
           style={{ transform: CSS.Transform.toString(transform), transition }}
           className={`relative inline-flex items-center ${sortable && isDragging ? 'z-10 opacity-70' : ''}`}
         >
-          <Button type="button" shape="tab" variant={active ? 'secondary' : 'ghost'}
+          <Button type="button" shape="tab" size={VIEW_TAB_SIZE} variant={active ? 'secondary' : 'ghost'}
             {...attributes} {...listeners} aria-pressed={active} onClick={onSelect}
             className={[sortable ? 'touch-none' : '', active ? '' : VIEW_TAB_REST].filter(Boolean).join(' ') || undefined}>
             <span className={active ? 'text-foreground' : 'text-muted-foreground'}><TabIcon size={14} /></span>
