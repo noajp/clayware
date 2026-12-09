@@ -1,31 +1,59 @@
 'use client';
 
-import { useState } from 'react';
-import { RAIL_SECTIONS, type RailSection } from '@/Frame/railSections';
+import { useMemo, useSyncExternalStore, type ReactNode } from 'react';
+import { DndContext, KeyboardSensor, PointerSensor, closestCenter, useSensor, useSensors, type Modifier } from '@dnd-kit/core';
+import { SortableContext, arrayMove, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
+import { CSS } from '@dnd-kit/utilities';
+import { RAIL_SECTIONS, orderRailKeys, placeKey, sustainmentKey, type RailSection } from '@/Frame/railSections';
 import { useI18n } from '@/Function/i18n/I18nProvider';
 import { RailAccount } from '@/Frame/RailAccount';
 import { ItemIcon } from '@/Function/shared/itemIcon/ItemIcon';
 import { useSustainments } from '@/hooks/useSustainments';
 import { useNotifications } from '@/hooks/useSupabase';
 import { useAuthContext } from '@/providers/AuthProvider';
-import { ClayAvatar } from '@/AIP/ai/ClayAvatar';
-import { useClayMood, useCopilotStreaming } from '@/AIP/ai/CopilotProvider';
+import { useCopilotStreaming } from '@/AIP/ai/CopilotProvider';
 import { SquarePlus } from '@/ui/icons';
 import type { Sustainment } from '@/types/database';
 
-// The thin column at the far left, the Space's three parts from the top:
-// Clay (its character, anchored at the top like the user's avatar at the
-// bottom), Activity, and the Space's Sustainments, one button each, with
-// "+" to open the Sustainment console.
+// The thin column at the far left. At the top, the places — Clay, Activity,
+// Inbox, Calendar — and the Space's Sustainments, one button each, in the
+// order the person drags them into (kept in this browser), with "+" under
+// them to open the Sustainment console.
 // It is sunk into the window's ground, with no frame of its own, beside the
 // one island that holds the sidebar and the screen; picking a place swaps
 // what the sidebar lists. Icons only; each is named for the screen reader
-// and the tooltip. At its foot, Team, Inbox, Settings and, last, you.
+// and the tooltip. At its foot, Team, Settings and, last, you.
 
 const CELL = 'flex size-10 shrink-0 items-center justify-center rounded-md transition-colors';
 const cellTone = (on: boolean) => (on
   ? 'bg-sidebar-accent text-foreground'
   : 'text-muted-foreground hover:bg-sidebar-accent/50 hover:text-foreground');
+
+// The order is kept in this browser. Read through a store so the server's
+// markup (the default order) and the first client render agree, and so
+// another window's change shows here too.
+const ORDER_KEY = 'clayware.rail-order';
+const orderListeners = new Set<() => void>();
+const subscribeOrder = (fn: () => void) => {
+  orderListeners.add(fn);
+  window.addEventListener('storage', fn);
+  return () => { orderListeners.delete(fn); window.removeEventListener('storage', fn); };
+};
+const readOrderRaw = (): string | null => {
+  try { return window.localStorage.getItem(ORDER_KEY); } catch { return null; }
+};
+const parseOrder = (raw: string | null): string[] | null => {
+  try {
+    const v = JSON.parse(raw ?? 'null') as unknown;
+    return Array.isArray(v) ? v.filter((k): k is string => typeof k === 'string') : null;
+  } catch { return null; }
+};
+const writeOrder = (order: string[]) => {
+  try { window.localStorage.setItem(ORDER_KEY, JSON.stringify(order)); } catch { return; }
+  orderListeners.forEach((l) => l());
+};
+// The rail drags up and down only.
+const alongRail: Modifier = ({ transform }) => ({ ...transform, x: 0 });
 
 export function ModeRail({ active, onSelect, activeView, sustainmentId, onOpenSustainment, onCreateSustainment, onOpenView, onSettings, className = '' }: {
   /** The place the open screen is in; null for one under none of them. */
@@ -49,59 +77,58 @@ export function ModeRail({ active, onSelect, activeView, sustainmentId, onOpenSu
   const { user } = useAuthContext();
   const { unreadCount } = useNotifications(user?.id ?? null);
   const clayWorking = useCopilotStreaming();
-  const baseClayMood = useClayMood();
-  const [clayHover, setClayHover] = useState(false);
-  const clayMood = clayHover && baseClayMood === 'idle' ? 'wave' : baseClayMood;
   const openId = activeView === 'sustainment' ? sustainmentId : null;
+
+  const savedRaw = useSyncExternalStore(subscribeOrder, readOrderRaw, () => null);
+  const saved = useMemo(() => parseOrder(savedRaw), [savedRaw]);
+  const places = RAIL_SECTIONS.filter((s) => !s.foot);
+  const keys = [...places.map((s) => placeKey(s.id)), ...sustainments.map((s) => sustainmentKey(s.id))];
+  const order = orderRailKeys(keys, saved);
+  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
+    // Enter opens the button; Space picks it up to move with the arrows.
+    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates,
+      keyboardCodes: { start: ['Space'], cancel: ['Escape'], end: ['Space', 'Enter'] } }));
+  const move = (from: string, to: string) => {
+    const next = arrayMove(order, order.indexOf(from), order.indexOf(to));
+    // Keys of another Space's Sustainments stay saved for when it is open.
+    const onRail = new Set(order);
+    writeOrder([...next, ...(saved ?? []).filter((k) => !onRail.has(k))]);
+  };
+
+  const renderItem = (key: string): ReactNode => {
+    const place = places.find((s) => placeKey(s.id) === key);
+    if (place) {
+      const { id, label, icon: Icon } = place;
+      const on = active === id;
+      const unread = id === 'inbox' && unreadCount > 0;
+      const name = unread ? `${t(label)} (${unreadCount})` : t(label);
+      return (
+        <RailItem key={key} id={key} name={name} on={on} onClick={() => onSelect(id)}>
+          <Icon size={18} />
+          {unread && <span aria-hidden className="absolute right-2 top-2 size-2 rounded-full bg-primary" />}
+          {id === 'assistant' && clayWorking && (
+            <span aria-hidden className="absolute right-2 top-2 size-2 animate-pulse rounded-full bg-primary" />
+          )}
+        </RailItem>
+      );
+    }
+    const s = sustainments.find((x) => sustainmentKey(x.id) === key);
+    if (!s) return null;
+    return <RailItem key={key} id={key} name={s.name} on={openId === s.id} onClick={() => onOpenSustainment(s.id)}>
+      <SustainmentMark sustainment={s} />
+    </RailItem>;
+  };
+
   return (
-    // Clipped top to bottom but open to the right, where the labels show on
-    // hover. `clip`, not `hidden`: `hidden` would turn the open side into a
-    // scrollbar under the rail.
     <nav aria-label={t('Places')}
-      className={`app-sidebar relative z-20 flex w-[52px] shrink-0 flex-col items-center gap-1 overflow-x-visible overflow-y-clip bg-none py-3 ${className}`}>
-      {RAIL_SECTIONS.filter((s) => !s.foot).map(({ id, label, icon: Icon }) => {
-        const on = active === id;
-        const name = t(label);
-        if (id === 'assistant') {
-          return (
-            <button
-              key={id}
-              type="button"
-              onClick={() => onSelect(id)}
-              onMouseEnter={() => setClayHover(true)}
-              onMouseLeave={() => setClayHover(false)}
-              onFocus={() => setClayHover(true)}
-              onBlur={() => setClayHover(false)}
-              aria-label={name}
-              aria-current={on ? 'page' : undefined}
-              className="group/clay relative flex h-8 w-10 shrink-0 items-center justify-center rounded-md outline-none"
-            >
-              <ClayAvatar
-                size="rail"
-                mood={clayMood}
-                working={clayWorking}
-              />
-              {/* Muse-style compact floating pill label on hover */}
-              <span
-                aria-hidden
-                className="pointer-events-none absolute left-full top-1/2 z-50 ml-2.5 -translate-y-1/2 whitespace-nowrap rounded-full border border-[var(--border-default)] bg-[var(--surface-overlay)] px-2.5 py-1 text-[12px] font-medium text-foreground opacity-0 shadow-[var(--shadow-overlay)] transition-all duration-150 group-hover/clay:translate-x-0 group-hover/clay:opacity-100 -translate-x-1"
-              >
-                {name}
-              </span>
-            </button>
-          );
-        }
-        return (
-          <button key={id} type="button" onClick={() => onSelect(id)}
-            aria-label={name} title={name} aria-current={on ? 'page' : undefined}
-            className={`${CELL} ${cellTone(on)}`}>
-            <Icon size={18} />
-          </button>
-        );
-      })}
-      <div className="flex min-h-0 flex-col items-center gap-1 overflow-y-auto">
-        {sustainments.map((s) => <SustainmentButton key={s.id} sustainment={s} on={openId === s.id}
-          onOpen={() => onOpenSustainment(s.id)} />)}
+      className={`app-sidebar relative z-20 flex w-[52px] shrink-0 flex-col items-center gap-1 overflow-y-clip bg-none py-3 ${className}`}>
+      <div className="flex min-h-0 flex-col items-center gap-1 overflow-y-auto overflow-x-hidden">
+        <DndContext sensors={sensors} modifiers={[alongRail]} collisionDetection={closestCenter}
+          onDragEnd={({ active: a, over }) => { if (over && a.id !== over.id) move(String(a.id), String(over.id)); }}>
+          <SortableContext items={order} strategy={verticalListSortingStrategy}>
+            {order.map(renderItem)}
+          </SortableContext>
+        </DndContext>
         <button type="button" onClick={onCreateSustainment}
           aria-label={t('Create Sustainment')} title={t('Create Sustainment')}
           aria-current={activeView === 'sustainment-console' ? 'page' : undefined}
@@ -113,14 +140,12 @@ export function ModeRail({ active, onSelect, activeView, sustainmentId, onOpenSu
         onOpenProfile={() => onOpenView('profile')} onOpenView={onOpenView} onSettings={onSettings}>
         {RAIL_SECTIONS.filter((s) => s.foot).map(({ id, label, icon: Icon }) => {
           const on = active === id;
-          const unread = id === 'inbox' && unreadCount > 0;
-          const name = unread ? `${t(label)} (${unreadCount})` : t(label);
+          const name = t(label);
           return (
             <button key={id} type="button" onClick={() => onSelect(id)}
               aria-label={name} title={name} aria-current={on ? 'page' : undefined}
               className={`relative ${CELL} ${cellTone(on)}`}>
               <Icon size={18} />
-              {unread && <span aria-hidden className="absolute right-2 top-2 size-2 rounded-full bg-primary" />}
             </button>
           );
         })}
@@ -129,14 +154,24 @@ export function ModeRail({ active, onSelect, activeView, sustainmentId, onOpenSu
   );
 }
 
-function SustainmentButton({ sustainment, on, onOpen }: { sustainment: Sustainment; on: boolean; onOpen: () => void }) {
-  const initial = Array.from(sustainment.name.trim())[0] ?? '';
+/** One button at the top of the rail, picked up and moved by dragging. */
+function RailItem({ id, name, on, onClick, children }: {
+  id: string; name: string; on: boolean; onClick: () => void; children: ReactNode;
+}) {
+  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id });
   return (
-    <button type="button" onClick={onOpen} aria-label={sustainment.name} title={sustainment.name}
-      aria-current={on ? 'page' : undefined} className={`${CELL} ${cellTone(on)}`}>
-      {/* No icon (or one this build cannot draw): the name's first letter. */}
-      <ItemIcon icon={sustainment.icon} size={18}
-        fallback={<span className="text-[13px] font-semibold leading-none">{initial}</span>} />
+    <button ref={setNodeRef} type="button" onClick={onClick} {...attributes} {...listeners}
+      aria-label={name} title={name} aria-current={on ? 'page' : undefined}
+      style={{ transform: CSS.Translate.toString(transform), transition }}
+      className={`relative ${CELL} ${cellTone(on)} ${isDragging ? 'z-10 bg-sidebar-accent shadow-[var(--shadow-overlay)]' : ''}`}>
+      {children}
     </button>
   );
+}
+
+function SustainmentMark({ sustainment }: { sustainment: Sustainment }) {
+  const initial = Array.from(sustainment.name.trim())[0] ?? '';
+  // No icon (or one this build cannot draw): the name's first letter.
+  return <ItemIcon icon={sustainment.icon} size={18}
+    fallback={<span className="text-[13px] font-semibold leading-none">{initial}</span>} />;
 }

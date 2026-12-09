@@ -1,17 +1,19 @@
 'use client';
 
 import type React from 'react';
-import { NavAiIcon, NavActivityIcon, NavInboxIcon, NavTeamsIcon } from '@/Frame/sidebar/NavIcons';
+import { NavActivityIcon, NavCalendarIcon, NavInboxIcon, NavTeamsIcon } from '@/Frame/sidebar/NavIcons';
+import { ClayChat } from '@/ui/icons';
 
 // The ModeRail's places, left of the sidebar. A Space holds three things:
-// Clay (its own mark; opens the Agent's chat), Activity (the Visions, each
+// Clay (its chat mark; opens the Agent's chat), Activity (the Visions, each
 // with its Portfolios and their Objects) and its Sustainments, one button
-// each, drawn by the rail itself. At the foot, what is about people rather
-// than the Space's work: Team (the organisation's units and who is in them)
-// and Inbox. Clay and Inbox are whole screens with no sidebar; Activity and
-// Team pick what the sidebar lists.
+// each, drawn by the rail itself. Beside them, Inbox (the notifications) and
+// Calendar. The person orders the top of the rail — the places and the
+// Sustainments together — by dragging. At the foot, Team (the organisation's
+// units and who is in them). Clay and Inbox are whole screens with no
+// sidebar; Activity and Team pick what the sidebar lists.
 
-export type RailSection = 'assistant' | 'activity' | 'team' | 'inbox';
+export type RailSection = 'assistant' | 'activity' | 'inbox' | 'calendar' | 'team';
 
 export interface RailSectionMeta {
   id: RailSection;
@@ -22,22 +24,39 @@ export interface RailSectionMeta {
 }
 
 export const RAIL_SECTIONS: readonly RailSectionMeta[] = [
-  { id: 'assistant', label: 'Clay', icon: NavAiIcon },
+  { id: 'assistant', label: 'Clay', icon: ClayChat },
   { id: 'activity', label: 'Activity', icon: NavActivityIcon },
+  { id: 'inbox', label: 'Inbox', icon: NavInboxIcon },
+  { id: 'calendar', label: 'Calendar', icon: NavCalendarIcon },
   { id: 'team', label: 'Team', icon: NavTeamsIcon, foot: true },
-  { id: 'inbox', label: 'Inbox', icon: NavInboxIcon, foot: true },
 ];
 
 const SECTION_OF_VIEW: Partial<Record<string, RailSection>> = {
-  ai: 'assistant', inbox: 'inbox',
+  ai: 'assistant', inbox: 'inbox', calendar: 'calendar', schedule: 'calendar',
   vision: 'activity', strategy: 'activity', objects: 'activity', element: 'activity',
   team: 'team', workload: 'team',
 };
 
 /** Pure. The rail place a view belongs to; null for one under none of them
  *  (Settings, a Sustainment, the person's own screens opened from the
- *  profile — My Elements, Calendar — and the tools opened from a page:
- *  Notebook, Table, Artifacts). */
+ *  profile — My Elements — and the tools opened from a page: Notebook,
+ *  Table, Artifacts). */
 export function railSectionOf(view: string): RailSection | null {
   return SECTION_OF_VIEW[view] ?? null;
+}
+
+/** The key a top-of-rail button is ordered by: a place or a Sustainment. */
+export const placeKey = (id: RailSection) => `place:${id}`;
+export const sustainmentKey = (id: string) => `sustainment:${id}`;
+
+/** Pure. The rail's top in the person's order: the saved keys still on the
+ *  rail, as saved, then the ones not yet placed (a new Sustainment, a new
+ *  place), in their own order. A key no longer on the rail is dropped. */
+export function orderRailKeys(keys: readonly string[], saved: readonly string[] | null): string[] {
+  const present = new Set(keys);
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const k of saved ?? []) if (present.has(k) && !seen.has(k)) { seen.add(k); out.push(k); }
+  for (const k of keys) if (!seen.has(k)) out.push(k);
+  return out;
 }
