@@ -1354,17 +1354,15 @@ export function GanttView({
                         );
                       })()}
 
-                      {/* Resize handles — the bar's two ends, a shade darker at
-                          rest so they read as grips, full on hover. */}
+                      {/* Resize handles — the bar's two ends. Uncoloured: the
+                          resize cursor shows them. */}
                       <div
-                        className="absolute left-0 top-0 bottom-0 w-2.5 cursor-ew-resize opacity-40 group-hover:opacity-100 rounded-l-md"
-                        style={{ backgroundColor: 'var(--gantt-resize-handle-tint)' }}
+                        className="absolute left-0 top-0 bottom-0 w-2.5 cursor-ew-resize rounded-l-md"
                         onMouseDown={(e) => { e.stopPropagation(); handleDragStart(e, element.id, 'resize-start'); }}
                         onClick={(e) => e.stopPropagation()}
                       />
                       <div
-                        className="absolute right-0 top-0 bottom-0 w-2.5 cursor-ew-resize opacity-40 group-hover:opacity-100 rounded-r-md"
-                        style={{ backgroundColor: 'var(--gantt-resize-handle-tint)' }}
+                        className="absolute right-0 top-0 bottom-0 w-2.5 cursor-ew-resize rounded-r-md"
                         onMouseDown={(e) => { e.stopPropagation(); handleDragStart(e, element.id, 'resize-end'); }}
                         onClick={(e) => e.stopPropagation()}
                       />
