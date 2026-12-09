@@ -9,12 +9,13 @@ describe('railSectionOf', () => {
     expect(['vision', 'strategy', 'objects', 'element'].map(railSectionOf))
       .toEqual(Array(4).fill('activity'));
     expect(['team', 'workload'].map(railSectionOf)).toEqual(['team', 'team']);
+    expect(railSectionOf('note')).toBe('note');
   });
   it('leaves Settings and the tools under none of them', () => {
-    expect(['settings', 'sustainment', 'my-elements', 'profile', 'note', 'tables', 'files', 'slides', 'nope'].map(railSectionOf)).toEqual(Array(9).fill(null));
+    expect(['settings', 'sustainment', 'my-elements', 'profile', 'tables', 'files', 'slides', 'nope'].map(railSectionOf)).toEqual(Array(8).fill(null));
   });
-  it('lists Clay, Activity, Inbox and Calendar at the top, Team at the foot', () => {
-    expect(RAIL_SECTIONS.filter((s) => !s.foot).map((s) => s.id)).toEqual(['assistant', 'activity', 'inbox', 'calendar']);
+  it('lists Clay, Activity, Inbox, Calendar and Note at the top, Team at the foot', () => {
+    expect(RAIL_SECTIONS.filter((s) => !s.foot).map((s) => s.id)).toEqual(['assistant', 'activity', 'inbox', 'calendar', 'note']);
     expect(RAIL_SECTIONS.filter((s) => s.foot).map((s) => s.id)).toEqual(['team']);
   });
 });
