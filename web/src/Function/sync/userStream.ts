@@ -98,10 +98,11 @@ function applyElement(qc: QueryClient, row: PingedElement): void {
   if ((held && (held.objectIds ?? []).join() !== objectIds.join()) || placedElsewhere) {
     void qc.invalidateQueries({ queryKey: ['explorer'] });
   }
-  // Assigned to me or taken off me: My Elements gains or loses the row.
+  // Assigned to me or taken off me: My Elements gains or loses the row
+  // (it also holds the Elements I own).
   const mine = myWorkerIds(qc);
-  const assignedToMe = row.assignees.some((a) => mine.has(a.worker_id));
-  if (mine.size && assignedToMe !== inMyElements(qc, row.id)) void qc.invalidateQueries({ queryKey: ['my-elements'] });
+  const belongsToMe = row.owner_id === currentUserId || row.assignees.some((a) => mine.has(a.worker_id));
+  if (mine.size && belongsToMe !== inMyElements(qc, row.id)) void qc.invalidateQueries({ queryKey: ['my-elements'] });
 }
 
 const remove = (qc: QueryClient, table: 'elements' | 'objects', id: string) =>

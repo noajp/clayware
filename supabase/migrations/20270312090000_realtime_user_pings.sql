@@ -426,9 +426,10 @@ begin
     create or replace function alcon_internal.rt_membership_changed()
     returns trigger language plpgsql security definer set search_path = '' as $body$
     begin
-      -- Written by another trigger (the creator enrolled in what they just
-      -- made): what they made reaches them on its own ping.
-      if pg_trigger_depth() > 1 then return null; end if;
+      -- Added by another trigger (the creator enrolled in what they just
+      -- made): what they made reaches them on its own ping. A membership
+      -- removed with what it was of (a Portfolio deleted) still tells them.
+      if pg_trigger_depth() > 1 and tg_op = 'INSERT' then return null; end if;
       if tg_op = 'DELETE' then
         perform alcon_internal.rt_send_me(array(select user_id from old_rows));
       elsif tg_op = 'INSERT' then
