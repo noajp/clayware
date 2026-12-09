@@ -1,19 +1,19 @@
 'use client';
 
 import type React from 'react';
-import { NavActivityIcon, NavCalendarIcon, NavInboxIcon, NavTeamsIcon } from '@/Frame/sidebar/NavIcons';
+import { NavActivityIcon, NavCalendarIcon, NavInboxIcon, NavNoteIcon, NavTeamsIcon } from '@/Frame/sidebar/NavIcons';
 import { ClayChat } from '@/ui/icons';
 
 // The ModeRail's places, left of the sidebar. A Space holds three things:
 // Clay (its chat mark; opens the Agent's chat), Activity (the Visions, each
 // with its Portfolios and their Objects) and its Sustainments, one button
-// each, drawn by the rail itself. Beside them, Inbox (the notifications) and
-// Calendar. The person orders the top of the rail — the places and the
+// each, drawn by the rail itself. Beside them, Inbox (the notifications),
+// Calendar and Note (the notebooks). The person orders the top of the rail — the places and the
 // Sustainments together — by dragging. At the foot, Team (the organisation's
 // units and who is in them). Clay, Inbox and Calendar are whole screens with
-// no sidebar; Activity and Team pick what the sidebar lists.
+// no sidebar; Activity, Note and Team pick what the sidebar lists.
 
-export type RailSection = 'assistant' | 'activity' | 'inbox' | 'calendar' | 'team';
+export type RailSection = 'assistant' | 'activity' | 'inbox' | 'calendar' | 'note' | 'team';
 
 export interface RailSectionMeta {
   id: RailSection;
@@ -28,19 +28,20 @@ export const RAIL_SECTIONS: readonly RailSectionMeta[] = [
   { id: 'activity', label: 'Activity', icon: NavActivityIcon },
   { id: 'inbox', label: 'Inbox', icon: NavInboxIcon },
   { id: 'calendar', label: 'Calendar', icon: NavCalendarIcon },
+  { id: 'note', label: 'Note', icon: NavNoteIcon },
   { id: 'team', label: 'Team', icon: NavTeamsIcon, foot: true },
 ];
 
 const SECTION_OF_VIEW: Partial<Record<string, RailSection>> = {
   ai: 'assistant', inbox: 'inbox', calendar: 'calendar', schedule: 'calendar',
   vision: 'activity', strategy: 'activity', objects: 'activity', element: 'activity',
-  team: 'team', workload: 'team',
+  team: 'team', workload: 'team', note: 'note',
 };
 
 /** Pure. The rail place a view belongs to; null for one under none of them
  *  (Settings, a Sustainment, the person's own screens opened from the
- *  profile — My Elements — and the tools opened from a page: Notebook,
- *  Table, Artifacts). */
+ *  profile — My Elements — and the tools opened from a page: Table,
+ *  Artifacts). */
 export function railSectionOf(view: string): RailSection | null {
   return SECTION_OF_VIEW[view] ?? null;
 }
