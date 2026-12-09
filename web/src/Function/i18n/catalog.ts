@@ -67,15 +67,36 @@ async function fetchCatalog(locale: Translated): Promise<Catalog | null> {
   return response.ok ? ((await response.json()) as Catalog) : null;
 }
 
-/** Fetch the language's translations if they are not here yet. A failed fetch
- *  leaves English showing and is tried again on the next call. */
+// After a failed fetch English shows, and the fetch is tried again after these
+// waits (and whenever the browser comes back online), so a dropped request does
+// not leave the whole session in English.
+const RETRY_DELAYS_MS = [2_000, 10_000, 30_000];
+const retries: Partial<Record<Translated, number>> = {};
+
+function retryLater(locale: Translated): void {
+  const attempt = retries[locale] ?? 0;
+  if (attempt >= RETRY_DELAYS_MS.length) return;
+  retries[locale] = attempt + 1;
+  const again = () => {
+    window.removeEventListener('online', again);
+    window.clearTimeout(timer);
+    void loadCatalog(locale);
+  };
+  const timer = window.setTimeout(again, RETRY_DELAYS_MS[attempt]);
+  window.addEventListener('online', again);
+}
+
+/** Fetch the language's translations if they are not here yet. */
 export function loadCatalog(locale: Locale): Promise<void> {
   if (locale === 'en' || getCatalog(locale) || typeof window === 'undefined') return Promise.resolve();
   const pending = loading[locale];
   if (pending) return pending;
   const next = fetchCatalog(locale)
-    .then((catalog) => { if (catalog) adopt(locale, catalog); })
-    .catch(() => { /* English stays until the next try */ })
+    .then((catalog) => {
+      if (!catalog) throw new Error(`no catalog for ${locale}`);
+      adopt(locale, catalog);
+    })
+    .catch(() => { retryLater(locale); })
     .finally(() => { delete loading[locale]; });
   loading[locale] = next;
   return next;

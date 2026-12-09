@@ -46,4 +46,24 @@ describe('catalog', () => {
     expect(getCatalog('ko')).toBe(data);
     expect(getCatalog('fr')).toBeNull();
   });
+
+  it('tries again after a failed fetch instead of staying in English', async () => {
+    vi.useFakeTimers();
+    let calls = 0;
+    vi.doMock('@/Function/i18n/messages', () => {
+      calls += 1;
+      if (calls === 1) throw new Error('offline');
+      return { MESSAGES: { ja: { Cancel: 'キャンセル' } } };
+    });
+    try {
+      const { getCatalog, loadCatalog } = await import('@/Function/i18n/catalog');
+      await loadCatalog('ja');
+      expect(getCatalog('ja')).toBeNull();
+      await vi.advanceTimersByTimeAsync(2_000);
+      await vi.waitFor(() => expect(getCatalog('ja')).toEqual({ Cancel: 'キャンセル' }));
+    } finally {
+      vi.doUnmock('@/Function/i18n/messages');
+      vi.useRealTimers();
+    }
+  });
 });
