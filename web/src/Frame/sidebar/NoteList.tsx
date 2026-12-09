@@ -75,7 +75,7 @@ export function NoteList({ navigation, actions, onOpenNotebook }: {
   };
   const remove = async (folder: NoteFolder, count: number) => {
     const message = count > 0
-      ? t('Delete the folder “{name}”? Its {count} notebooks stay in Note, outside any folder.', { name: folder.name, count })
+      ? t('Delete the folder “{name}”? The notebooks in it stay in Note, outside any folder.', { name: folder.name })
       : t('Delete the folder “{name}”?', { name: folder.name });
     if (!await appDialog.confirm(message)) return;
     try { await deleteFolder(folder.id); } catch (e) { console.error('Failed to delete note folder', e); }
@@ -164,7 +164,8 @@ export function NoteList({ navigation, actions, onOpenNotebook }: {
             <div key={folder.id} {...dropProps(folder.id)} className={dropTone(folder.id)}>
               <SidebarRow icon={<Folder size={16} />}
                 label={folder.name || t('Untitled')} title={folder.name}
-                meta={books.length || undefined}
+                // A plain count, not the blue of something waiting.
+                meta={books.length ? String(books.length) : undefined}
                 onClick={() => toggle(folder.id)}
                 buttonProps={{ 'aria-expanded': open, 'aria-current': undefined }}
                 actions={(
