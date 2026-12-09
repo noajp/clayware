@@ -18,6 +18,7 @@ import { throwOnFailedWrites } from './writeResults';
 import { deleteElementAssignees, insertElementAssignee } from './elementAssigneeWrites';
 import { noteElementClosed, refreshClosedTimes } from './elementActivity';
 import { isClosingMove } from '@/Function/shared/completion';
+import { matchListedTitle, titleCandidates } from '@/Function/shared/listedElements';
 import { supabase } from '@/lib/supabase';
 import { translate } from '@/Function/i18n/I18nProvider';
 import { appDialog } from '@/Function/shared/appDialogStore';
@@ -433,6 +434,39 @@ export function useElementById(elementId: string | null | undefined) {
     element: query.data ?? null,
     settled: !elementId || query.isFetched,
   };
+}
+
+/**
+ * The Elements an answer of Clay's lists, read whole so the chat can change
+ * their Status, due day and assignees in place. A row the answer names by id
+ * is read by it; an older answer names only the title, and the row is the one
+ * Element with that title (or "NUMBER title"), never a guess among several.
+ * A row not found, or one RLS hides, is null and stays read-only.
+ */
+export function useListedElements(items: readonly { id?: string; title: string }[]) {
+  const key = items.map((i) => i.id ?? `title:${i.title}`);
+  const query = useQuery({
+    queryKey: ['listed-elements', key],
+    queryFn: () => loadListedElements(items),
+    staleTime: 30_000,
+  });
+  return { rows: query.data ?? null, refresh: () => { void query.refetch(); } };
+}
+
+async function loadListedElements(items: readonly { id?: string; title: string }[]): Promise<(ElementWithDetails | null)[]> {
+  const ids: (string | null)[] = items.map((i) => i.id ?? null);
+  const unnamed = items.flatMap((i, k) => (i.id ? [] : [k]));
+  if (unnamed.length > 0) {
+    const titles = [...new Set(unnamed.flatMap((k) => titleCandidates(items[k].title)))];
+    const { data, error } = await supabase.from('elements').select('id, title, display_id').in('title', titles).limit(500);
+    if (error) throw error;
+    const rows = (data ?? []) as { id: string; title: string; display_id: string | null }[];
+    for (const k of unnamed) ids[k] = matchListedTitle(items[k].title, rows);
+  }
+  const unique = [...new Set(ids.filter((id): id is string => !!id))];
+  const details = await Promise.all(unique.map((id) => fetchElementWithDetails(id).catch(() => null)));
+  const byId = new Map(unique.map((id, k) => [id, details[k]]));
+  return ids.map((id) => (id ? byId.get(id) ?? null : null));
 }
 
 /** Reads again an Element that useElementById holds (it was changed here). */

@@ -81,7 +81,7 @@ const QUICK_STARTERS = [
  */
 const CLAY_SIZE = {
   page: { empty: 'clamp(112px, 26cqh, 176px)', chat: 'clamp(72px, 14cqh, 120px)' },
-  floating: { empty: 'clamp(64px, 20cqh, 112px)', chat: 'clamp(44px, 10cqh, 64px)' },
+  floating: { empty: 'clamp(48px, 20cqh, 112px)', chat: 'clamp(32px, 10cqh, 56px)' },
 } as const;
 
 /**
@@ -92,8 +92,8 @@ const GLIDE_EASE = 'duration-[380ms] ease-[cubic-bezier(0.645,0.045,0.355,1)]';
 const GLIDE = `transition-[flex-grow,width,height] ${GLIDE_EASE}`;
 
 const FLOAT_KEY = 'clayware.copilot.float';
-const FLOAT_MIN_W = 320;
-const FLOAT_MIN_H = 280;
+const FLOAT_MIN_W = 260;
+const FLOAT_MIN_H = 200;
 
 /** The pop-up's place, measured from the bottom-right corner of the page so
  *  it stays in that corner when the window changes size. */
@@ -531,7 +531,7 @@ export function ClaywareCopilotPanel({ open, onOpenChange, subject = null, varia
           ))}
         </div>
       )}
-      <div className={`flex flex-col border transition-colors focus-within:border-[var(--accent-default)]/55 ${page ? 'rounded-[17px]' : 'rounded-[16px]'} ${
+      <div className={`flex flex-col border transition-colors focus-within:border-[var(--accent-default)]/55 ${page ? 'rounded-[17px]' : 'rounded-[12px]'} ${
         dragging
           ? 'border-[var(--accent-default)] bg-[var(--accent-subtle)]'
           : page
@@ -617,12 +617,25 @@ export function ClaywareCopilotPanel({ open, onOpenChange, subject = null, varia
               : t('Ask Clay anything')
         }
         aria-label={t('Message AI')}
-        className={`max-h-48 w-full resize-none overflow-hidden bg-transparent px-4 pt-3.5 pb-1.5 text-[14px] leading-[1.55] text-foreground placeholder:text-muted-foreground/60 disabled:opacity-60 ${
-          page ? 'min-h-[52px]' : 'min-h-[44px]'
+        className={`max-h-48 w-full resize-none overflow-hidden bg-transparent leading-[1.55] text-foreground placeholder:text-muted-foreground/60 disabled:opacity-60 ${
+          page ? 'min-h-[52px] px-4 pb-1.5 pt-3.5 text-[14px]' : 'min-h-[34px] px-2.5 py-2 text-[12.5px]'
         }`}
         style={{ fontWeight: 400 }}
       />
-      <div className="flex items-center justify-between gap-2 px-2.5 pb-2.5 pt-1">
+      {/* The pop-up's composer is the text alone: Enter sends, a file comes in by
+          paste or drop, and the model is the one last chosen on the Agent screen.
+          While a turn runs it offers Stop (Esc does the same). */}
+      {!page && (streaming || stopping) && (
+        <div className="flex justify-end px-1.5 pb-1.5">
+          <Button size="xs" type="button" onClick={cancel} disabled={stopping} variant="secondary" shape="tab" className="px-2"
+            title={stopping ? t('Stopping…') : t('Stop')} aria-label={stopping ? t('Stopping…') : t('Stop')}>
+            <Square size={11} />
+            <span>{stopping ? t('Stopping…') : t('Stop')}</span>
+          </Button>
+        </div>
+      )}
+      {page && (
+      <div className={`flex items-center justify-between gap-2 px-2.5 pb-2.5 pt-1`}>
         <div className="flex items-center gap-0.5">
           <input ref={fileInputRef} type="file" accept={ATTACH_ACCEPT} multiple hidden
             onChange={(e) => { if (e.target.files) void addFiles(e.target.files); e.target.value = ''; }} />
@@ -707,6 +720,7 @@ export function ClaywareCopilotPanel({ open, onOpenChange, subject = null, varia
           )}
         </div>
       </div>
+      )}
       {fileError && <span role="alert" className="truncate px-4 pb-2.5 text-[12px] text-[var(--status-danger)]" title={fileError}>{fileError}</span>}
       </div>
     </form>
@@ -718,18 +732,17 @@ export function ClaywareCopilotPanel({ open, onOpenChange, subject = null, varia
         <div key={edge} data-edge={edge} onPointerDown={startEdge} className={`absolute z-10 ${EDGE_CLASS[edge]}`} aria-hidden />
       ))}
 
-      {/* Header: the pop-up's is its title bar; the page's shows the folder and
+      {/* Header: the pop-up has no title bar, only a thin strip that moves it,
+          with expand and close in its corner; the page's shows the folder and
           conversation title once a chat is underway. */}
       <div
         onPointerDown={floating ? (e) => { if (!(e.target as HTMLElement).closest('button')) startFloat(e, 'move'); } : undefined}
-        className={`flex h-12 flex-shrink-0 items-center gap-2 bg-card ${
-          floating ? 'gloss-bar cursor-grab pl-3.5 pr-2 active:cursor-grabbing' : 'px-4'
+        className={`flex flex-shrink-0 items-center gap-2 bg-card ${
+          floating ? 'h-7 cursor-grab pl-2 pr-1 active:cursor-grabbing' : 'h-12 px-4'
         }`}
       >
         {page && <SidebarReveal />}
-        {floating ? (
-          <span className="text-[13px] font-semibold text-foreground">{t('Clay')}</span>
-        ) : !isEmpty || isMainChat ? (
+        {floating ? null : !isEmpty || isMainChat ? (
           <div className="flex min-w-0 items-center gap-1.5 text-[13px]">
             {activeFolder && (
               <>
@@ -751,7 +764,7 @@ export function ClaywareCopilotPanel({ open, onOpenChange, subject = null, varia
         {/* The controls hold the right edge; the title keeps one gap to them
             even when it runs long (a spacer would add a second). */}
         <div className="ml-auto flex shrink-0 items-center gap-2">
-        {subject?.kind !== 'slides' && chatMeter.visible && (
+        {page && subject?.kind !== 'slides' && chatMeter.visible && (
           <span
             title={`${t('Context')}: ${chatMeter.tokensLabel}${chatMeter.costLabel ? ` (${chatMeter.costLabel})` : ''}`}
             className={`hidden items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] tabular-nums sm:inline-flex ${
@@ -766,9 +779,9 @@ export function ClaywareCopilotPanel({ open, onOpenChange, subject = null, varia
           </span>
         )}
         {floating && onExpand && (
-          <Button size="icon-sm" type="button" variant="ghost" onClick={onExpand}
+          <Button size="icon-xs" type="button" variant="ghost" onClick={onExpand}
             title={t('Open the Agent screen')} aria-label={t('Open the Agent screen')} className="text-muted-foreground">
-            <Maximize2 size={14} />
+            <Maximize2 size={12} />
           </Button>
         )}
         {page && onMinimize && (
@@ -778,9 +791,9 @@ export function ClaywareCopilotPanel({ open, onOpenChange, subject = null, varia
           </Button>
         )}
         {!page && (
-          <Button size="icon-sm" type="button" variant="ghost" onClick={() => onOpenChange(false)}
+          <Button size="icon-xs" type="button" variant="ghost" onClick={() => onOpenChange(false)}
             title={`${t('Hide Agent')} (⌘L)`} aria-label={t('Hide Agent')} className="text-muted-foreground">
-            <X size={14} />
+            <X size={13} />
           </Button>
         )}
         </div>
@@ -797,7 +810,7 @@ export function ClaywareCopilotPanel({ open, onOpenChange, subject = null, varia
         <div className="flex min-h-0 flex-1 flex-col overflow-y-auto [container-type:size]">
           <div aria-hidden className={GLIDE} style={{ flexGrow: isEmpty ? 1 : 0 }} />
 
-          <div className={`flex flex-none flex-col items-center ${page ? 'px-6' : 'px-3.5'} pt-2`}>
+          <div className={`flex flex-none flex-col items-center ${page ? 'px-6 pt-2' : 'px-3'}`}>
             <div
               onMouseEnter={() => setClayHover(true)}
               onMouseLeave={() => setClayHover(false)}
@@ -808,7 +821,7 @@ export function ClaywareCopilotPanel({ open, onOpenChange, subject = null, varia
             </div>
             <Reveal open={isEmpty} className="w-full">
               <div className="flex flex-col items-center pt-3 text-center">
-                <h2 className={`font-semibold tracking-[-0.02em] text-foreground ${page ? 'text-[21px]' : 'text-[15px]'}`}>
+                <h2 className={`font-semibold tracking-[-0.02em] text-foreground ${page ? 'text-[21px]' : 'text-[14px]'}`}>
                   {t('How can I help?')}
                 </h2>
                 <p className={`mt-1 max-w-md leading-relaxed text-muted-foreground ${page ? 'text-[13px]' : 'text-[12px]'}`}>
@@ -820,13 +833,13 @@ export function ClaywareCopilotPanel({ open, onOpenChange, subject = null, varia
 
           <div
             ref={listRef}
-            className={`${GLIDE} min-h-0 overflow-y-auto text-[13.5px] leading-[1.65] ${page ? 'px-8' : 'px-3.5'}`}
+            className={`${GLIDE} min-h-0 overflow-y-auto ${page ? 'px-8 text-[13.5px] leading-[1.65]' : 'px-3 text-[12.5px] leading-[1.6]'}`}
             style={{ flexGrow: isEmpty ? 0 : 1, flexBasis: 0 }}
           >
             {!isEmpty && (
-              <div role="log" aria-label={t('Conversation')} className={`space-y-6 pb-6 pt-4 ${column}`}>
+              <div role="log" aria-label={t('Conversation')} className={`${page ? 'space-y-6 pb-6 pt-4' : 'space-y-4 pb-4 pt-2'} ${column}`}>
                 {messages.map((m, i) => (
-                  <CopilotMessageView key={i} message={m} streaming={streaming && i === messages.length - 1 && !m.done}
+                  <CopilotMessageView key={i} message={m} compact={floating} streaming={streaming && i === messages.length - 1 && !m.done}
                     onRetry={!streaming && m.role === 'assistant' && i === messages.length - 1 ? () => retry({ context: contextNow(), model: chatSettings.model, effort: chatSettings.effort }) : undefined}
                     onFork={!streaming && m.role === 'assistant' && m.done ? () => { void forkFrom(i); } : undefined}
                     onEdit={!streaming && i === lastUser ? editLast : undefined}
@@ -863,7 +876,7 @@ export function ClaywareCopilotPanel({ open, onOpenChange, subject = null, varia
             )}
           </div>
 
-          <div className={`flex-none pt-3 ${page ? 'bg-gradient-to-t from-card via-card to-transparent px-8 pb-5' : 'px-3.5 pb-3.5'}`}>
+          <div className={`flex-none ${page ? 'bg-gradient-to-t from-card via-card to-transparent px-8 pb-5 pt-3' : 'px-2.5 pb-2.5 pt-2'}`}>
             <div className={column}>
               {livePlan && livePlan.length > 0 && <ChatPlan steps={livePlan} pinned />}
               <CredentialChatHint requestIds={credentialRequestIds} />
@@ -884,7 +897,7 @@ export function ClaywareCopilotPanel({ open, onOpenChange, subject = null, varia
                       type="button"
                       onClick={() => send(t(prompt), { context: contextNow() })}
                       title={t(prompt)}
-                      className="inline-flex h-8 items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--surface-well)] px-3 text-[13px] font-normal text-foreground/85 transition-colors hover:border-[var(--border-default)] hover:bg-[var(--surface-muted)] hover:text-foreground"
+                      className={`inline-flex items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--surface-well)] font-normal ${page ? 'h-8 px-3 text-[13px]' : 'h-7 px-2.5 text-[12px]'} text-foreground/85 transition-colors hover:border-[var(--border-default)] hover:bg-[var(--surface-muted)] hover:text-foreground`}
                     >
                       <StarterIcon size={14} className="shrink-0 text-muted-foreground" />
                       <span>{t(label)}</span>

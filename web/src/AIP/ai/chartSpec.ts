@@ -31,20 +31,23 @@ export type AnswerPart =
   | { kind: 'choices'; spec: ChoicesSpec }
   | { kind: 'pending' };
 
-/** One Element in an answer's list: what a card shows. The model writes
+/** One Element in an answer's list: what a row shows. The model writes
  *
  *   ```elements
- *   [{"title":"…","status":"todo","assignees":["TAKA"]}]
+ *   [{"id":"<uuid>","title":"…","status":"todo","assignees":["TAKA"]}]
  *   ```
  *
- *  and the answer shows cards — the Status mark, the title, who is on it. */
+ *  and the answer shows rows — the Status mark, the title, the due day, who
+ *  is on it. With the id, the row changes the Element in place. */
 export interface ElementListItem {
+  id?: string;
   title: string;
   status: string;
   assignees: string[];
   due?: string;
 }
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const STATUSES = ['backlog', 'todo', 'in_progress', 'review', 'done', 'blocked', 'cancelled'];
 
 /** The list from the block's JSON, or null when it is not one. */
@@ -63,6 +66,7 @@ function parseElementList(raw: string): ElementListItem[] | null {
     const status = word === 'in_review' ? 'review' : STATUSES.includes(word) ? word : 'todo';
     const who = Array.isArray(r.assignees) ? r.assignees : r.assignee != null ? [r.assignee] : [];
     out.push({
+      ...(typeof r.id === 'string' && UUID.test(r.id) ? { id: r.id } : {}),
       title, status,
       assignees: who.filter((x): x is string => typeof x === 'string' && x.trim() !== '').map((x) => x.trim()),
       ...(typeof r.due === 'string' && r.due ? { due: r.due } : {}),

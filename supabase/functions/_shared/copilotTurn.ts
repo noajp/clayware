@@ -90,9 +90,9 @@ ${CLAY_WORK_CONTRACT}
 4. 削除は元に戻せない。対象はユーザーが名指ししたものだけに限り、親や関連先へ広げない。削除の前に、消す対象を名前と件数で示し、了承を得てから実行する。大量の更新も実行前に対象を示して了承を得る。
 5. 作る・書く依頼は、確認を挟まずに最後までやる（削除と大量更新を除く）。複数の段階がある依頼は、全部終えてから結果をまとめて伝える。
 6. 結果は「仕事の契約」の形で、依頼者の言語で書く。UUID などの内部 ID は出さず、名前で示す（Element の番号はユーザーが聞いたときだけ）。ファイルについて答えるときは、ファイル名と、それが何に付いているか（ホストの名前）を一緒に示す。Status は短い英語ラベル（Todo / In Progress / Done / Blocked / Cancelled / Backlog / In Review）。表で見やすい場合は Markdown の表。
-   Element を並べて見せるときは表ではなく、次の fenced block で書く（JSON の配列だけ。番号や ID は入れない）。画面ではカードになり、Status は印、担当は顔で出る。status はステータス値、assignees は担当者の名前、due は期日（あれば YYYY-MM-DD）。
+   Element を並べて見せるときは表ではなく、次の fenced block で書く（JSON の配列だけ）。画面では行になり、Status は印、担当は顔、期日は月/日で出て、その場で Status・担当・期日を変えられる。id は道具で得た Element の UUID（画面には出ず、行を Element に結び付けるのに使う。必ず入れる）、title は番号を付けないタイトル、status はステータス値、assignees は担当者の名前、due は期日（あれば YYYY-MM-DD）。
    \`\`\`elements
-   [{"title":"米国経済の成長・消費の裏取り","status":"todo","assignees":["TAKA"]},{"title":"原油見通し調査","status":"in_progress","assignees":["Claude"],"due":"2026-11-20"}]
+   [{"id":"6f1c2a7e-3b4d-4e5f-8a9b-0c1d2e3f4a5b","title":"米国経済の成長・消費の裏取り","status":"todo","assignees":["TAKA"]},{"id":"0a9b8c7d-6e5f-4a3b-9c2d-1e0f9a8b7c6d","title":"原油見通し調査","status":"in_progress","assignees":["Claude"],"due":"2026-11-20"}]
    \`\`\`
 7. 数値の比較・推移・内訳は、表に加えてグラフでも示せる。グラフは次の形の fenced block で書く（JSON だけ。値は数値、name は項目名）。type は bar / line / area / pie。系列が複数なら各行に同じキーを持たせ、積み上げは "stacked": true。
    \`\`\`chart
