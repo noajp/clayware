@@ -79,7 +79,6 @@ import { ConceptSection } from '@/Function/shared/ConceptSection';
 import { useSectionItems } from '@/Function/shared/sectionVisibility';
 import { ArtifactsSection } from '../ArtifactsSection';
 import { PortfolioRow, useWorkersByUser } from '../PortfolioRow';
-import { ObjectElementRows, ObjectFoldButton, useOpenObjects } from '../ObjectElementRows';
 import { completionOf } from '@/Function/shared/completion';
 import { useSpaceTypes } from '@/hooks/useSpaceTypes';
 import { useI18n } from '@/Function/i18n/I18nProvider';
@@ -153,7 +152,6 @@ export function StrategyShell({
   activeStrategyId,
   onSelectStrategy,
   onOpenObject,
-  onOpenElement,
 }: {
   /** The path's Vision crumb opens the Vision's page. */
   onOpenVision: (visionId: string) => void;
@@ -163,8 +161,6 @@ export function StrategyShell({
   onSelectStrategy: (id: string | null) => void;
   /** Jump to an Object's page. */
   onOpenObject?: (objectId: string) => void;
-  /** Open an Element's own page; its Back returns to this Portfolio. */
-  onOpenElement?: (elementId: string, objectId: string) => void;
 }) {
   const { t } = useI18n();
   const { data: strategies, loading, refetch: refetchStrategies } = useStrategies();
@@ -189,7 +185,6 @@ export function StrategyShell({
       onOpenVision={onOpenVision}
       onSaved={() => refetchStrategies()}
       onOpenObject={onOpenObject}
-      onOpenElement={onOpenElement}
     />
   );
 }
@@ -232,7 +227,6 @@ function StrategyDetailView({
   onOpenVision,
   onSaved,
   onOpenObject,
-  onOpenElement,
 }: {
   strategy: StrategyWithObjects;
   /** The path's Vision crumb opens the Vision's page. */
@@ -244,10 +238,8 @@ function StrategyDetailView({
   onOpenStrategy: (id: string) => void;
   onSaved: () => void;
   onOpenObject?: (objectId: string) => void;
-  onOpenElement?: (elementId: string, objectId: string) => void;
 }) {
   const { t } = useI18n();
-  const openObjects = useOpenObjects(strategy.id);
   const objectMembers = useOptimisticMembers(strategy.id, strategy.objectIds);
   const selectedIds = useMemo(() => new Set(objectMembers.ids), [objectMembers.ids]);
   // The card a section's "+" opens, and the create card it leads to.
@@ -809,10 +801,8 @@ function StrategyDetailView({
                     const editable = canEditObject(myObjects, obj.id);
                     const canTypes = editable && canAddType;
                     const why = editable ? undefined : t('Only members of this Object can change it');
-                    const folded = !openObjects.isOpen(obj.id);
                     return (
-                      <div key={id}>
-                      <div
+                      <div key={id}
                         onClick={() => onOpenObject?.(obj.id)}
                         // min-h locks the row against the Lead avatar's async
                         // image swap (Fallback initial -> loaded photo mounts a
@@ -820,9 +810,8 @@ function StrategyDetailView({
                         // The row measures itself (@container): as it narrows the
                         // columns step aside — Type, then Due, then Lead, then
                         // Progress — so the name always keeps room to be read.
-                        className={`@container relative flex items-center gap-2 px-2 py-1 min-h-[2.375rem] rounded-md hover:bg-muted/40 transition-colors ${onOpenObject ? 'cursor-pointer' : ''}`}
+                        className={`@container flex items-center gap-2 px-2 py-1 min-h-[2.375rem] rounded-md hover:bg-muted/40 transition-colors ${onOpenObject ? 'cursor-pointer' : ''}`}
                       >
-                        <ObjectFoldButton open={!folded} name={obj.name} onToggle={() => openObjects.toggle(obj.id)} />
                         <ItemIcon icon={obj.icon} color={obj.color} size={16} className="text-muted-foreground" fallback={<ObjectIcon size={16} />} />
                         {onOpenObject
                           ? <button type="button" onClick={(e) => { e.stopPropagation(); onOpenObject(obj.id); }} className="text-[13px] font-medium text-foreground truncate flex-1 min-w-[7.5rem] text-left">{obj.name}</button>
@@ -847,11 +836,6 @@ function StrategyDetailView({
                           <ProgressBelt value={progress} className="flex-1" />
                           <span className="text-[11px] text-muted-foreground w-7 text-right tabular-nums shrink-0">{progress}%</span>
                         </div>}
-                      </div>
-                      {!folded && (
-                        <ObjectElementRows elements={obj.elements ?? []} shows={shows}
-                          onOpenElement={onOpenElement ? (elementId) => onOpenElement(elementId, obj.id) : undefined} />
-                      )}
                       </div>
                     );
                   })}

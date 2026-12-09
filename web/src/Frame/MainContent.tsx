@@ -122,13 +122,6 @@ export function MainContent({ activeActivity, navigation, onNavigate, onViewChan
                   onNavigate({ objectId });
                   onViewChange?.('objects');
                 }}
-                onOpenElement={(elementId, objectId) => {
-                  onViewChange?.('element');
-                  onNavigate({
-                    elementId, objectId,
-                    elementReturn: { view: 'strategy', objectId: null, strategyId: navigation.strategyId ?? null, visionId: navigation.visionId ?? null },
-                  });
-                }}
               />
             </div>
           )}
