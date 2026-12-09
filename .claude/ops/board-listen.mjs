@@ -2,9 +2,10 @@
 //
 // The board, as an event stream.
 //
-// The database already broadcasts: elements, element_comments, element_assignees,
-// strategy_comments, dev_events and dev_control are all in the supabase_realtime
-// publication. This listener joins that stream and prints one line per change
+// The database broadcasts every change to elements, element_comments,
+// strategy_comments, dev_events and dev_control on the private channel
+// ops:board (supabase/migrations/20270312100000_board_listen_broadcast.sql), as
+// the row. This listener joins that channel and prints one line per change
 // worth waking the loop for. Run it under the Monitor tool and each line becomes
 // a notification, which is what makes moving a card on the board a way of giving
 // an instruction.
@@ -394,7 +395,6 @@ const HANDLERS = {
 
 // ── Wire ─────────────────────────────────────────────────────────────────────
 
-const TABLES = Object.keys(HANDLERS)
 let ws
 let heartbeat
 let refCounter = 0
@@ -477,14 +477,15 @@ function connect() {
 
   ws.addEventListener('open', () => {
     backoff = 1000
+    // A private channel: Realtime asks the token whether it may join. The
+    // service role may; nobody signed in may.
     ws.send(JSON.stringify({
-      topic: 'realtime:self-build',
+      topic: 'realtime:ops:board',
       event: 'phx_join',
       ref: String(++refCounter),
       payload: {
-        config: {
-          postgres_changes: TABLES.map((table) => ({ event: '*', schema: 'public', table })),
-        },
+        config: { broadcast: { self: false }, private: true },
+        access_token: SERVICE_KEY,
       },
     }))
     // Phoenix drops a socket that stops talking.
@@ -520,10 +521,12 @@ function connect() {
       noteState()
       return
     }
-    if (msg.event !== 'postgres_changes') return
+    if (msg.event !== 'broadcast' || msg.payload?.event !== 'change') return
 
-    const data = msg.payload?.data
-    if (!data) return
+    // realtime.broadcast_changes: {record, old_record, operation, table, schema}.
+    const sent = msg.payload?.payload
+    if (!sent?.table) return
+    const data = { table: sent.table, type: sent.operation, record: sent.record ?? {}, old_record: sent.old_record ?? {} }
     const handler = HANDLERS[data.table]
     if (!handler) return
 
