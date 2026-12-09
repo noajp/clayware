@@ -193,7 +193,9 @@ export async function updateElement(
   // is where a close reaches the lists' "Completed Elements" window: stamped
   // with the optimistic patch (read the old status before it), read back
   // once written.
-  const closing = 'status' in updates && isClosingMove(cachedElementStatus(id), updates.status);
+  const statusBefore = cachedElementStatus(id);
+  const closing = 'status' in updates && isClosingMove(statusBefore, updates.status);
+  const intoDone = 'status' in updates && updates.status === 'done' && statusBefore !== 'done';
   if (closing) noteElementClosed(id, optimisticPatch.updated_at);
   const rollback = applyOptimisticExplorerPatch(data =>
     patchElementInExplorer(data, id, optimisticPatch)
@@ -207,6 +209,9 @@ export async function updateElement(
       .single();
     if (error) throw error;
     if (closing) refreshClosedTimes();
+    // The echo of this write finds the cache already done (the optimistic
+    // patch), so the "done lately" count is read again here.
+    if (intoDone) void getQueryClient().invalidateQueries({ queryKey: ['elementDoneTimes'] });
     return data;
   } catch (err) {
     rollback();
@@ -231,6 +236,11 @@ export async function updateElements(
     if (progress !== undefined) normalized.progress = progress;
   }
   const patch = { ...normalized, updated_at: new Date().toISOString() };
+  // Read before the optimistic patch: whether this closes something, which the
+  // echo can no longer tell.
+  const before = ids.map((id) => cachedElementStatus(id));
+  const closesAny = 'status' in updates && before.some((s) => isClosingMove(s, updates.status));
+  const doneAny = 'status' in updates && updates.status === 'done' && before.some((s) => s !== 'done');
   const rollback = applyOptimisticExplorerPatch(data => ids.reduce((d, id) => patchElementInExplorer(d, id, patch), data));
   try {
     const chunks: string[][] = [];
@@ -238,6 +248,8 @@ export async function updateElements(
     throwOnFailedWrites(await Promise.all(chunks.map(chunk =>
       supabase.from('elements').update(patch).in('id', chunk).select('id')
     )), 'updateElements');
+    if (closesAny) void getQueryClient().invalidateQueries({ queryKey: ['elementClosedTimes'] });
+    if (doneAny) void getQueryClient().invalidateQueries({ queryKey: ['elementDoneTimes'] });
   } catch (err) {
     rollback();
     throw err;

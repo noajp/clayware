@@ -6,7 +6,6 @@ import { getQueryClient } from '@/lib/queryClient';
 import { getCurrentUserId, supabase } from '@/lib/supabase';
 import { useCurrentUserId } from '@/providers/authContext';
 import { createNoteContentStore, EMPTY_NOTE_CONTENT, type SaveHow } from '@/Function/notebook/noteContentStore';
-import { retainChannel } from './sharedRealtime';
 import type {
   NoteNode,
   NoteNodeType,
@@ -32,6 +31,9 @@ interface NoteRow {
   created_at: string;
   updated_at: string;
 }
+
+/** How often an open Note looks for a body saved elsewhere. */
+const NOTE_LOOK_EVERY_MS = 30_000;
 
 interface NoteContentRow {
   note_id: string;
@@ -530,18 +532,30 @@ export function useNoteContent(noteId: string | null) {
     return () => { void store.flush(noteId); };
   }, [noteId, store]);
 
-  // Bodies saved by anyone else arrive live, for as long as the Note is open.
+  // Bodies saved by anyone else (a teammate, an agent) are found by looking,
+  // not by a realtime subscription: the version (updated_at) every 30 seconds
+  // while the page is in front and as soon as it comes back, and the body only
+  // when the version moved. The store ignores a body it already holds.
   useEffect(() => {
-    if (!noteId || !store || !userId) return;
-    return retainChannel(`note-contents:${userId}:${noteId}`, (channel) => channel.on(
-      'postgres_changes',
-      { event: '*', schema: 'public', table: 'note_contents', filter: `note_id=eq.${noteId}` },
-      (payload) => {
-        const row = payload.new as Partial<NoteContentRow> | undefined;
-        if (row && typeof row.html === 'string' && row.updated_at) store.receive(noteId, { html: row.html, stamp: row.updated_at });
-      },
-    ));
-  }, [noteId, store, userId]);
+    if (!noteId || !store) return;
+    let seen: string | null = null;
+    let stopped = false;
+    const look = async () => {
+      if (stopped || document.visibilityState !== 'visible') return;
+      const { data } = await supabase.from('note_contents').select('updated_at').eq('note_id', noteId).maybeSingle();
+      const stamp = (data as Pick<NoteContentRow, 'updated_at'> | null)?.updated_at ?? null;
+      if (stopped || !stamp || stamp === seen) return;
+      const { data: row, error } = await supabase.from('note_contents').select('html, updated_at').eq('note_id', noteId).maybeSingle();
+      const body = row as NoteContentRow | null;
+      if (stopped || error || !body || typeof body.html !== 'string') return; // looked at again next time
+      seen = body.updated_at;
+      store.receive(noteId, { html: body.html, stamp: body.updated_at });
+    };
+    const timer = setInterval(() => { void look(); }, NOTE_LOOK_EVERY_MS);
+    const onShown = () => { void look(); };
+    document.addEventListener('visibilitychange', onShown);
+    return () => { stopped = true; clearInterval(timer); document.removeEventListener('visibilitychange', onShown); };
+  }, [noteId, store]);
 
   const save = useCallback((html: string, how?: SaveHow) => {
     if (noteId && store?.getSnapshot(noteId).ready) store.edit(noteId, html, how);

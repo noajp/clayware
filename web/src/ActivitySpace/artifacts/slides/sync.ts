@@ -316,22 +316,23 @@ function start(spaceId: string): Session {
     setError(null);
   });
 
-  // Changes are filtered to this Space; deletes cannot be (Realtime sends only
-  // the key), so they are matched against the decks and folders known here.
-  const channel = supabase.channel(`slides:${spaceId}`)
-    .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'decks', filter: `activity_space_id=eq.${spaceId}` },
-      (p) => takeDeck(String((p.new as DeckRow).id), (p.new as DeckRow).updated_at))
-    .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'decks', filter: `activity_space_id=eq.${spaceId}` },
-      (p) => takeDeck(String((p.new as DeckRow).id), (p.new as DeckRow).updated_at))
-    .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'decks' },
-      (p) => { const id = (p.old as { id?: string }).id; if (id) dropDeck(id); })
-    .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'deck_folders', filter: `activity_space_id=eq.${spaceId}` }, () => takeFolders())
-    .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'deck_folders', filter: `activity_space_id=eq.${spaceId}` }, () => takeFolders())
-    .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'deck_folders' }, (p) => {
-      const id = (p.old as { id?: string }).id;
-      if (id && synced.folders.some((f) => f.id === id)) takeFolders();
-    })
-    .subscribe();
+  // Others' changes are read by looking, not by a realtime subscription: the
+  // decks' versions (id and updated_at only) once a minute while the page is
+  // in front, and as soon as it comes back to the front. A changed version is
+  // read whole (takeDeck); a deck gone from the list is dropped (dropDeck).
+  const look = () => enqueue(async () => {
+    if (!alive) return;
+    const { data, error } = await supabase.from('decks').select('id, updated_at').eq('activity_space_id', spaceId);
+    if (error || !alive) return;
+    const remote = new Map(((data ?? []) as { id: string; updated_at: string }[]).map((r) => [r.id, r.updated_at]));
+    for (const [id, stamp] of remote) if (!sameStamp(stamp, stamps.get(id))) takeDeck(id, stamp);
+    for (const id of [...stamps.keys()]) if (!remote.has(id)) dropDeck(id);
+    takeFolders();
+  });
+  const LOOK_EVERY_MS = 60_000;
+  const lookIfShown = () => { if (document.visibilityState === 'visible') look(); };
+  const looking = setInterval(lookIfShown, LOOK_EVERY_MS);
+  document.addEventListener('visibilitychange', lookIfShown);
 
   return {
     spaceId,
@@ -343,7 +344,8 @@ function start(spaceId: string): Session {
       timer = null;
       alive = false;
       unsubscribe();
-      void supabase.removeChannel(channel);
+      clearInterval(looking);
+      document.removeEventListener('visibilitychange', lookIfShown);
       if (last) enqueue(() => write(last));
     },
   };
