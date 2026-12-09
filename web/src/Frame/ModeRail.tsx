@@ -10,7 +10,7 @@ import { useNotifications } from '@/hooks/useSupabase';
 import { useAuthContext } from '@/providers/AuthProvider';
 import { ClayAvatar } from '@/AIP/ai/ClayAvatar';
 import { useClayMood, useCopilotStreaming } from '@/AIP/ai/CopilotProvider';
-import { Plus } from '@/ui/icons';
+import { SquarePlus } from '@/ui/icons';
 import type { Sustainment } from '@/types/database';
 
 // The thin column at the far left, the Space's three parts from the top:
@@ -106,7 +106,7 @@ export function ModeRail({ active, onSelect, activeView, sustainmentId, onOpenSu
           aria-label={t('Create Sustainment')} title={t('Create Sustainment')}
           aria-current={activeView === 'sustainment-console' ? 'page' : undefined}
           className={`${CELL} ${cellTone(activeView === 'sustainment-console')}`}>
-          <Plus size={16} />
+          <SquarePlus size={18} />
         </button>
       </div>
       <RailAccount profileOpen={activeView === 'profile'} settingsOpen={activeView === 'settings'}

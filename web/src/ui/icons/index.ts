@@ -155,6 +155,7 @@ export {
   FlaskConical,
   Diamond,
   Square,
+  SquarePlus,
   Pause,
   Save,
   Image,
