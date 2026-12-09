@@ -22,7 +22,6 @@ import { phaseWindowMs } from '@/Function/shared/phaseWindow';
 import { MilestoneDiamond, MilestoneMark, useMilestoneColor } from '@/Function/shared/MilestoneDiamond';
 import { ItemIcon } from '@/Function/shared/itemIcon/ItemIcon';
 import { dragRange, linkRoute, roundedPath, separateLanes } from './ganttRange';
-import { createPortal } from 'react-dom';
 import { useWidgetActionSlot } from '@/Function/widget/WidgetActionSlot';
 import { DEPENDENCY_KINDS, asDependencyKind, endsOfKind, kindOfEnds, type BarEnd, type DependencyKind } from '@/Function/shared/objectDependencyModel';
 import { addElementDependency, removeElementDependency, setElementDependencyKind } from '@/hooks/elementDependencyData';
@@ -275,7 +274,8 @@ export function GanttView({
   const ROW_H = ROW_SCALE[rowScale].row;
   const BAR_H = ROW_SCALE[rowScale].bar;
   const todayKey = fmtDateOnly(new Date());
-  const controlSlot = useWidgetActionSlot();
+  // Present when the Timeline sits under a tab bar (an Object's, a Portfolio's).
+  const tabBarSlot = useWidgetActionSlot();
 
   // Elements bring their own dependencies (their depends_on edges) and are
   // linked, re-tied and unlinked here; a caller that passes `links` (the
@@ -794,14 +794,14 @@ export function GanttView({
 
   return (
     <div className="flex flex-col h-full bg-card">
-      {/* The scale control stands in the tab bar's right end when there is
-          one (the same row as the tabs); otherwise in a strip of its own. */}
-      {controlSlot ? createPortal(scaleControl, controlSlot) : (
-        <div className="sticky top-0 z-30 flex items-center gap-3 border-b border-border bg-card px-4 py-2">
-          {object?.name && <span className="min-w-0 truncate text-[12px] leading-4 text-muted-foreground">{object.name}</span>}
-          <div className="ml-auto">{scaleControl}</div>
-        </div>
-      )}
+      {/* The timeline's own controls (scale, today, milestone) stand in a
+          strip of their own under the tab bar, at its right end beneath
+          Filter and Display, so the tabs keep the tab bar's width. Without a
+          tab bar the strip names the Object too. */}
+      <div className="sticky top-0 z-30 flex items-center gap-3 border-b border-border bg-card px-4 py-1.5">
+        {!tabBarSlot && object?.name && <span className="min-w-0 truncate text-[12px] leading-4 text-muted-foreground">{object.name}</span>}
+        <div className="ml-auto">{scaleControl}</div>
+      </div>
 
       {/* Main content */}
       <div className="flex-1 flex overflow-hidden" ref={containerRef}>
