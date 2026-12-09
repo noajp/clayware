@@ -55,17 +55,21 @@ try{var m=localStorage.getItem('cw-theme');if(m==='dark'||m==='light')document.d
   <div class="container">
     <div class="hero__top">
       <h1 id="hero-title">Your team’s work,<br>handed to Clay.</h1>
-      <div class="hero__row">
-        <p class="lead">Clay is an AI agent your whole team shares. It doesn’t stop at answers: it plans the work, carries it through, and brings people only the decisions.</p>
-        <div class="actions">
-          <a href="mailto:hello@clayware.app?subject=Talking%20about%20Clayware" class="btn">Talk to us</a>
-          <a href="clay.html" class="textlink">What Clay can do</a>
-        </div>
-      </div>
       <figure class="hero__clay">
         <img src="assets/clay-full.webp" alt="Clay’s character: a white ghost wearing a crown" width="720" height="720">
-        <figcaption>In the app, Clay is always at the top left.</figcaption>
       </figure>
+      <div class="hero__row">
+        <p class="lead">An AI agent that finishes the work and brings you only the decisions.</p>
+        <form class="signup" data-signup data-locale="en" data-url="__SUPABASE_URL__" data-key="__SUPABASE_ANON_KEY__" data-msg-invalid="Check the email address." data-msg-error="We couldn’t send that. Try again." data-msg-done="Thanks. We’ll email you an invite." novalidate>
+          <p class="signup__tag" id="signup-tag"><b>Early access</b> demo</p>
+          <label class="visually-hidden" for="signup-email">Email address</label>
+          <div class="signup__row">
+            <input class="signup__input" id="signup-email" name="email" type="email" autocomplete="email" inputmode="email" placeholder="you@company.com" required aria-describedby="signup-tag signup-note">
+            <button type="submit" class="btn btn--small btn--pill">Request access</button>
+          </div>
+          <p class="signup__note" id="signup-note" aria-live="polite"></p>
+        </form>
+      </div>
     </div>
     <div class="stage">
       <figure class="shot shot--wide">
@@ -166,6 +170,21 @@ try{var m=localStorage.getItem('cw-theme');if(m==='dark'||m==='light')document.d
     tabs.forEach(function(t,i){
       t.addEventListener('click',function(){pick(t)});
       t.addEventListener('keydown',function(e){var d=e.key==='ArrowRight'?1:e.key==='ArrowLeft'?-1:0;if(!d)return;e.preventDefault();var n=tabs[(i+d+tabs.length)%tabs.length];pick(n);n.focus()});
+    });
+  });
+  document.querySelectorAll('[data-signup]').forEach(function(f){
+    var input=f.querySelector('input'),btn=f.querySelector('button'),note=f.querySelector('.signup__note'),busy=false;
+    function say(state,msg){if(state)note.setAttribute('data-state',state);else note.removeAttribute('data-state');note.textContent=msg}
+    input.addEventListener('input',function(){if(input.hasAttribute('aria-invalid')){input.removeAttribute('aria-invalid');say('','')}});
+    f.addEventListener('submit',function(e){
+      e.preventDefault();if(busy)return;
+      var email=input.value.trim();
+      if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)){input.setAttribute('aria-invalid','true');say('error',f.dataset.msgInvalid);input.focus();return}
+      busy=true;btn.setAttribute('aria-disabled','true');
+      fetch(f.dataset.url+'/rest/v1/rpc/request_early_access',{method:'POST',headers:{'Content-Type':'application/json',apikey:f.dataset.key},body:JSON.stringify({p_email:email,p_locale:f.dataset.locale})})
+        .then(function(r){if(!r.ok)throw new Error(String(r.status));f.setAttribute('data-state','done');input.disabled=true;say('done',f.dataset.msgDone)})
+        .catch(function(){say('error',f.dataset.msgError)})
+        .then(function(){busy=false;btn.removeAttribute('aria-disabled')});
     });
   });
 })();

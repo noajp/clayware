@@ -5,13 +5,13 @@
   --text-section: clamp(2rem, 2.5vw + 1rem, 3.5rem); --text-title: clamp(1.25rem, 0.75vw + 0.875rem, 1.625rem); --text-lead: clamp(1.125rem, 0.35vw + 1rem, 1.375rem);
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1); --ease-in: cubic-bezier(0.7, 0, 0.84, 0); --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
   --dur-micro: 120ms; --dur-short: 220ms; --dur-long: 420ms;
-  --color-error: oklch(52% 0.19 27); --color-success: oklch(50% 0.12 150);
+  --color-error: oklch(70% 0.16 25); --color-success: oklch(50% 0.12 150);
   --container: 1440px; --gutter: 64px; --gap-columns: 32px; --section-gap-s: 120px; --section-gap: 144px; --section-gap-l: 176px;
   --z-base: 1; --z-raised: 10; --z-dropdown: 100; --z-sticky: 200; --z-sticky-nav: 300; --z-modal: 400; --z-toast: 500; --z-tooltip: 600;
   --color-paper: oklch(13.2% 0.006 265); --color-paper-2: oklch(16.4% 0.008 265); --color-paper-3: oklch(20% 0.01 265);
   --color-ink: oklch(96.5% 0.004 265); --color-ink-2: oklch(82% 0.008 265); --color-muted: oklch(65% 0.012 265);
   --color-rule: oklch(23.5% 0.01 265); --color-rule-strong: oklch(31% 0.012 265);
-  --color-accent: oklch(72% 0.115 265); --color-accent-hover: oklch(79% 0.1 265); --color-accent-fill: oklch(50.1% 0.132 265); --color-accent-fill-hover: oklch(56% 0.135 265); --color-accent-ink: oklch(98.5% 0.003 265); --color-focus: oklch(74% 0.14 265);
+  --color-accent: oklch(74% 0.1 252.8); --color-accent-hover: oklch(81% 0.085 252.8); --color-accent-fill: oklch(56.5% 0.13 252.8); --color-accent-fill-hover: oklch(50.3% 0.114 252.7); --color-accent-ink: oklch(98.5% 0.003 265); --color-focus: oklch(74% 0.12 252.8);
   --color-seal: oklch(88.7% 0.182 95); --color-seal-ink: oklch(88.7% 0.182 95); --color-yen: oklch(64% 0.17 25); --color-capture: oklch(15% 0.006 265); --color-on-capture: oklch(96% 0.004 265);
   --font-display: "Geist", "Noto Sans JP", "Hiragino Sans", ui-sans-serif, system-ui, sans-serif; --font-body: "Geist", "Noto Sans JP", "Hiragino Sans", ui-sans-serif, system-ui, sans-serif; --font-outlier: var(--font-body);
   --radius-card: 10px; --radius-input: 8px; --display-weight: 600; --radius-pill: 999px; --rule-hair: 1px; --shadow-card: none;
@@ -24,6 +24,6 @@
   --color-paper: oklch(99% 0.003 265); --color-paper-2: oklch(96.8% 0.005 265); --color-paper-3: oklch(93.8% 0.008 265);
   --color-ink: oklch(19% 0.02 265); --color-ink-2: oklch(35% 0.018 265); --color-muted: oklch(49% 0.015 265);
   --color-rule: oklch(90.5% 0.008 265); --color-rule-strong: oklch(82% 0.012 265);
-  --color-accent: oklch(50.1% 0.132 265); --color-accent-hover: oklch(44% 0.13 265); --color-accent-fill: oklch(50.1% 0.132 265); --color-accent-fill-hover: oklch(44% 0.13 265); --color-accent-ink: oklch(99% 0.003 265); --color-focus: oklch(50% 0.18 265);
-  --color-seal: oklch(88.7% 0.182 95); --color-seal-ink: oklch(52% 0.11 90); --color-yen: oklch(55.2% 0.176 25);
+  --color-accent: oklch(50.3% 0.114 252.7); --color-accent-hover: oklch(44% 0.1 252.7); --color-accent-fill: oklch(56.5% 0.13 252.8); --color-accent-fill-hover: oklch(50.3% 0.114 252.7); --color-accent-ink: oklch(99% 0.003 265); --color-focus: oklch(50.3% 0.14 252.8);
+  --color-seal: oklch(88.7% 0.182 95); --color-seal-ink: oklch(52% 0.11 90); --color-yen: oklch(55.2% 0.176 25); --color-error: oklch(52% 0.19 27);
 }
