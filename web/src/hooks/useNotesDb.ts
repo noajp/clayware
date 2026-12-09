@@ -545,10 +545,11 @@ export function useNoteContent(noteId: string | null) {
       const { data } = await supabase.from('note_contents').select('updated_at').eq('note_id', noteId).maybeSingle();
       const stamp = (data as Pick<NoteContentRow, 'updated_at'> | null)?.updated_at ?? null;
       if (stopped || !stamp || stamp === seen) return;
-      seen = stamp;
-      const { data: row } = await supabase.from('note_contents').select('html, updated_at').eq('note_id', noteId).maybeSingle();
+      const { data: row, error } = await supabase.from('note_contents').select('html, updated_at').eq('note_id', noteId).maybeSingle();
       const body = row as NoteContentRow | null;
-      if (!stopped && body && typeof body.html === 'string') store.receive(noteId, { html: body.html, stamp: body.updated_at });
+      if (stopped || error || !body || typeof body.html !== 'string') return; // looked at again next time
+      seen = body.updated_at;
+      store.receive(noteId, { html: body.html, stamp: body.updated_at });
     };
     const timer = setInterval(() => { void look(); }, NOTE_LOOK_EVERY_MS);
     const onShown = () => { void look(); };

@@ -6,6 +6,7 @@ import type { RealtimeChannel } from '@supabase/supabase-js';
 import { supabase } from '@/lib/supabase';
 import { getQueryClient } from '@/lib/queryClient';
 import { retainChannel } from '@/hooks/sharedRealtime';
+import { resyncSoon } from '@/Function/sync/resync';
 import { archiveStateChanged } from '@/Function/shared/objectArchive';
 import { isMoveIntoClosed, isMoveIntoDone } from '@/Function/shared/completion';
 import {
@@ -24,6 +25,7 @@ import {
   patchWorkerInList,
   patchObjectInExplorer,
   linkAlreadyShown,
+  elementStatusInExplorer,
 } from '@/Function/sync/explorerPatch';
 import type {
   Element,
@@ -162,6 +164,15 @@ function myWorkerIds(qc: QueryClient): Set<string> {
   }
   return ids;
 }
+/** The Element's status as a cached tree holds it, before a delta patches it. */
+function cachedStatus(qc: QueryClient, id: string): string | null | undefined {
+  for (const [, data] of qc.getQueriesData<ExplorerData>({ queryKey: ['explorer'] })) {
+    if (!data) continue;
+    const status = elementStatusInExplorer(data, id);
+    if (status !== undefined) return status;
+  }
+  return undefined;
+}
 const facetIs = (facet: string) => (key: readonly unknown[]) => key[0] === 'element' && key[2] === facet;
 
 function enrich(row: Element): ElementWithDetails {
@@ -239,6 +250,7 @@ export function applyWorkspaceDelta(qc: QueryClient, ctx: DeltaContext, d: Delta
       invalidateSoon(qc, ['element-children']);
       if (d.type === 'UPDATE') {
         const patch = row as unknown as Partial<Element>;
+        const statusBefore = cachedStatus(qc, id);
         forEachExplorer(qc, (data) => patchElementInExplorer(data, id, patch));
         forEachMyElements(qc, (list) => patchElementInList(list, id, patch));
         // An upstream flipping to done is what unblocks a row, and the
@@ -248,10 +260,14 @@ export function applyWorkspaceDelta(qc: QueryClient, ctx: DeltaContext, d: Delta
         invalidateSoon(qc, ['element-blockers'], 300);
         // element_activity is not followed live: the change it records is
         // this one, so the open rail and the done / closed windows look again.
+        // An agent writes its audit row in a request of its own after the
+        // update, so the rail looks once more a moment later.
         invalidateSoon(qc, ['elementActivity', id]);
+        setTimeout(() => { void qc.invalidateQueries({ queryKey: ['elementActivity', id] }); }, 2_000);
         const status = (row as { status?: string }).status;
-        if (status === 'done') invalidateSoon(qc, ['elementDoneTimes']);
-        if (status === 'done' || status === 'cancelled') invalidateSoon(qc, ['elementClosedTimes']);
+        const closed = (s: string | null | undefined) => s === 'done' || s === 'cancelled';
+        if (status === 'done' && statusBefore !== 'done') invalidateSoon(qc, ['elementDoneTimes']);
+        if (closed(status) && !closed(statusBefore)) invalidateSoon(qc, ['elementClosedTimes']);
         return;
       }
       if (d.type === 'INSERT') {
@@ -304,6 +320,9 @@ export function applyWorkspaceDelta(qc: QueryClient, ctx: DeltaContext, d: Delta
       else void ctx.loadWorker(a.worker_id).then(apply, () => apply(null));
       // Being assigned may add an Element to My Elements that isn't there yet.
       if (myWorkerIds(qc).has(a.worker_id)) invalidateSoon(qc, ['my-elements']);
+      // The assignment is a line in the Element's history (element_activity
+      // is not followed live).
+      invalidateSoon(qc, ['elementActivity', a.element_id]);
       return;
     }
 
@@ -559,18 +578,10 @@ if (process.env.NODE_ENV === 'development' && typeof window !== 'undefined') {
 
 // ---------- resync ----------
 // What is not followed live, and whatever was missed while the socket was
-// down, is read again: every query on screen refetches, the rest when next
-// shown. It runs when a channel joins again after losing its connection, and
-// when the page comes back to the front after RESYNC_AFTER_HIDDEN_MS.
+// down, is read again (resync.ts): when a channel joins again after losing its
+// connection, and when the page comes back to the front after
+// RESYNC_AFTER_HIDDEN_MS.
 const RESYNC_AFTER_HIDDEN_MS = 120_000;
-let resyncTimer: ReturnType<typeof setTimeout> | null = null;
-function resyncSoon(): void {
-  if (resyncTimer) return;
-  resyncTimer = setTimeout(() => {
-    resyncTimer = null;
-    void getQueryClient().invalidateQueries();
-  }, 300);
-}
 
 const channelStatus = new Map<string, string>();
 function onLiveStatus(topic: string) {

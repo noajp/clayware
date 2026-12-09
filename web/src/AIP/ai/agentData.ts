@@ -1,5 +1,6 @@
 'use client';
 import { formatError } from '@/Function/shared/formatError';
+import { resyncAfterAgentWork } from '@/Function/sync/resync';
 import { getCurrentUserId, supabase } from '@/lib/supabase';
 import type { AgentAction, AgentOutput, AgentRun, AgentRunMode, AgentRunStatus, AgentRunStep, QuestionTicket } from '@/types/database';
 import { parseChainScope, parseProposedReadings, parseRunVerdict, type ChainScope, type ProposedReading, type RunVerdict } from '@/Function/audit/auditModel';
@@ -872,6 +873,13 @@ export function useAgentRun(
   }, [run, pending, deciding]);
 
   const isActive = isAgentRunActive(run);
+  // A run that stops working may have written what the screen does not follow
+  // live (files, dependencies, Portfolio links): the screen reads again.
+  const wasActive = useRef(false);
+  useEffect(() => {
+    if (wasActive.current && !isActive) resyncAfterAgentWork();
+    wasActive.current = isActive;
+  }, [isActive]);
   /** Only the run's starter may approve, reject or resume it (ADR 0027); others watch and may stop it. */
   const isMine = !!run && !!me && run.triggered_by === me;
   return { run, steps, pending, outputs, loading, starting, deciding, error, isActive, isMine, start, cancel, resume, decide };
