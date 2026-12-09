@@ -15,7 +15,6 @@ import {
   Maximize2,
   Minimize2,
   Paperclip,
-  Plus,
   RotateCcw,
   Square,
   X,
@@ -188,7 +187,6 @@ export function ClaywareCopilotPanel({ open, onOpenChange, subject = null, varia
     removeQueued,
     stopAndSend,
     retireActiveRun,
-    newConversation,
     forkFrom,
     retry,
     truncate,
@@ -255,7 +253,11 @@ export function ClaywareCopilotPanel({ open, onOpenChange, subject = null, varia
 
   // ── Floating: move by the title bar, size from any edge ────────────────
   // Both work in the page's coordinates (the pop-up's offset parent) and
-  // keep the whole pop-up inside it.
+  // keep the whole pop-up inside it. While the pointer is down the pop-up is
+  // moved on the element itself, once per frame (a move is a transform, a
+  // resize its edges), and the place goes into state only on release: a
+  // render per pointer move redrew the whole conversation and the drag fell
+  // behind the pointer.
   const startFloat = (e: React.PointerEvent, edge: Edge | 'move') => {
     const box = boxRef.current;
     const parent = box?.offsetParent as HTMLElement | null;
@@ -293,15 +295,44 @@ export function ClaywareCopilotPanel({ open, onOpenChange, subject = null, varia
         }
       }
       last = next;
-      setRect(next);
+      if (frame === null) frame = requestAnimationFrame(paint);
     };
+    let frame: number | null = null;
+    const paint = () => {
+      frame = null;
+      if (edge === 'move') {
+        box.style.transform = `translate(${start.right - last.right}px, ${start.bottom - last.bottom}px)`;
+      } else {
+        box.style.right = `${last.right}px`;
+        box.style.bottom = `${last.bottom}px`;
+        box.style.width = `${last.width}px`;
+        box.style.height = `${last.height}px`;
+        // The first size's cap (it only applies before a size is kept).
+        box.style.maxWidth = 'none';
+      }
+    };
+    if (edge === 'move') box.style.willChange = 'transform';
     const onUp = () => {
       window.removeEventListener('pointermove', onMove);
       window.removeEventListener('pointerup', onUp);
+      window.removeEventListener('pointercancel', onUp);
+      if (frame !== null) cancelAnimationFrame(frame);
+      box.style.willChange = '';
+      if (last === start) return;
+      // Hand the place to state in the same frame the transform goes, so the
+      // pop-up does not jump back for a frame.
+      box.style.right = `${last.right}px`;
+      box.style.bottom = `${last.bottom}px`;
+      box.style.width = `${last.width}px`;
+      box.style.height = `${last.height}px`;
+      box.style.transform = '';
+      box.style.maxWidth = '';
+      setRect(last);
       try { localStorage.setItem(FLOAT_KEY, JSON.stringify(last)); } catch { /* ignore */ }
     };
     window.addEventListener('pointermove', onMove);
     window.addEventListener('pointerup', onUp);
+    window.addEventListener('pointercancel', onUp);
   };
 
   const startEdge = (e: React.PointerEvent<HTMLDivElement>) => startFloat(e, e.currentTarget.dataset.edge as Edge);
@@ -733,14 +764,6 @@ export function ClaywareCopilotPanel({ open, onOpenChange, subject = null, varia
             {chatMeter.costLabel && <span>· {chatMeter.costLabel}</span>}
             {chatMeter.compacted && <span>· {t('Compacted')}</span>}
           </span>
-        )}
-        {subject?.kind !== 'slides' && messages.length > 0 && (
-          <Button size="xs" type="button" variant="ghost" onClick={() => newConversation()} title={t('Start a new conversation')}
-            aria-label={t('New conversation')} className="max-md:size-7 max-md:px-0">
-            <Plus size={14} />
-            {/* On a phone the title needs the room: the button keeps its + only. */}
-            <span className="max-md:hidden">{t('New conversation')}</span>
-          </Button>
         )}
         {floating && onExpand && (
           <Button size="icon-sm" type="button" variant="ghost" onClick={onExpand}
