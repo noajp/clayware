@@ -17,7 +17,6 @@ import {
   filesInFolder,
   folderDisplayName,
 } from '@/ActivitySpace/artifacts/notebook/noteTree';
-import { NotebookList } from './NotebookList';
 import { SectionsPane } from './SectionsPane';
 import { IslandHeader } from '@/Function/shared/MainIsland';
 import { ActionsButton, type ActionItem } from '@/Function/shared/ActionMenus';
@@ -25,6 +24,9 @@ import { DOCX_MIME, writeDocx } from '@/Function/office/docxWriter';
 import { downloadBytes } from '@/Function/office/downloadFile';
 import { ItemIcon } from '@/Function/shared/itemIcon/ItemIcon';
 import { NavNoteIcon } from '@/Frame/sidebar/NavIcons';
+import { useWorkspaceActions } from '@/Frame/WorkspaceActionsContext';
+import { Button } from '@/ui/button';
+import { Plus } from '@/ui/icons';
 
 import { PageView } from '@/ActivitySpace/artifacts/notebook/PageView';
 import { ObjectDraftDialog } from '@/ActivitySpace/artifacts/notebook/ObjectDraftDialog';
@@ -47,19 +49,17 @@ interface NotebookSurfaceProps {
 // Keep per-tab notebook state and draft cache across activity switches.
 export function NotebookSurface({ visible, navigation, onNavigate, onViewChange, onRefresh, pendingNewNote, onNewNoteHandled }: NotebookSurfaceProps) {
   const { t } = useI18n();
+  const { openCreate } = useWorkspaceActions();
   const { nodes, createNode, deleteNode, renameNode, setLinkedObject } = useNotes();
   // Note selection lives in navigation state so the Folder sidebar (in
   // AppSidebar), the middle FilesPane, and the PageView here all stay in
   // lock-step without a separate local store.
   const selectedFileId = navigation.noteId ?? null;
   const setSelectedFileId = useCallback((id: string | null) => onNavigate({ noteId: id }), [onNavigate]);
-  // Note landing state — no explicit Folder or File selected yet. The notebook
-  // list lives in the sidebar; this pane shows a placeholder until one's picked.
-  const noteGridMode = !navigation.noteFolderId && !selectedFileId;
-  // OneNote resolution: active Folder (sidebar / grid) → active Section (the
-  // tab strip along the top of this surface) → active File. The Folder wins
-  // from an explicit click, else is derived from the open file, else the
-  // first folder.
+  // OneNote resolution: active notebook (the sidebar) → active Section →
+  // active File. The notebook wins from an explicit click, else is derived
+  // from the open file, else the first: Note opens on a notebook, and the
+  // sidebar is its list.
   const resolvedFolderId = resolveFolderSelection(nodes, navigation.noteFolderId ?? null, selectedFileId);
   const folderSections = useMemo(
     () => sectionsInFolder(nodes, resolvedFolderId),
@@ -211,17 +211,21 @@ export function NotebookSurface({ visible, navigation, onNavigate, onViewChange,
   if (!visible) return null;
 
   return (
-            noteGridMode ? (
-            /* No notebook chosen yet: Note opens on the list of them. */
-            <NotebookList
-              onOpenBook={(folderId) => onNavigate({ noteFolderId: folderId, noteSectionId: null, noteId: null })}
-            />
+            !resolvedFolderId ? (
+            /* No notebook yet: the one way on is to make one. */
+            <div className="flex flex-1 flex-col overflow-hidden bg-card">
+              <IslandHeader crumbs={[{ id: 'note', label: t('Note') }]} />
+              <div className="flex flex-1 flex-col items-center justify-center gap-3 px-8 text-center">
+                <p className="text-[13px] text-muted-foreground">{t('No notebooks yet.')}</p>
+                <Button variant="primary" size="sm" onClick={() => openCreate('notebook')}><Plus size={14} />{t('New notebook')}</Button>
+              </div>
+            </div>
             ) : (
             <div className="relative flex-1 flex flex-col overflow-hidden bg-card">
             {/* One header across the notebook, like every other page: the
-                path Note > notebook > Section. Note leads back to the list. */}
+                path Note > notebook > Section. */}
             <IslandHeader crumbs={[
-              { id: 'note', label: t('Note'), onClick: () => onNavigate({ noteFolderId: null, noteSectionId: null, noteId: null }) },
+              { id: 'note', label: t('Note') },
               ...(resolvedFolderId ? [{
                 id: 'book', label: folderDisplayName(nodes, resolvedFolderId),
                 icon: <ItemIcon icon={nodes.find((n) => n.id === resolvedFolderId)?.icon ?? null} color={null} size={14} fallback={<NavNoteIcon size={14} />} />,

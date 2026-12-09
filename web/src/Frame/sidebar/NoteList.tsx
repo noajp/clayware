@@ -7,7 +7,8 @@ import { MenuIcon } from '@/ui/icons/MenuIcon';
 import { useI18n } from '@/Function/i18n/I18nProvider';
 import { appDialog } from '@/Function/shared/appDialogStore';
 import { SidebarRow, SidebarRowAction, SidebarTitle } from '@/Function/shared/SidebarRow';
-import { ItemIcon } from '@/Function/shared/itemIcon/ItemIcon';
+import { ItemIconButton } from '@/Function/shared/itemIcon/IconPicker';
+import { RenameInput } from '@/Function/shared/RenameInput';
 import { shelveNotebooks, type NoteFolder } from '@/Function/notebook/noteFolders';
 import { resolveFolderSelection } from '@/ActivitySpace/artifacts/notebook/noteTree';
 import { NavNoteIcon } from '@/Frame/sidebar/NavIcons';
@@ -34,17 +35,17 @@ export function NoteList({ navigation, actions, onOpenNotebook }: {
   navigation: NavigationState;
   /** The title's own buttons (the "+" that makes a notebook). */
   actions?: ReactNode;
-  onOpenNotebook: (id: string) => void;
+  /** Open a notebook; null to let Note open its first. */
+  onOpenNotebook: (id: string | null) => void;
 }) {
   const { t } = useI18n();
   const me = useCurrentUserId();
-  const { nodes, setNotebookFolder } = useNotes();
+  const { nodes, setNotebookFolder, renameNode, deleteNode, setNodeIcon } = useNotes();
   const { folders, available, createFolder, renameFolder, deleteFolder } = useNoteFolders();
   const shelf = useMemo(() => shelveNotebooks(nodes, folders), [nodes, folders]);
-  // The notebook the open screen shows; none on Note's list of notebooks.
-  const openBook = navigation.noteFolderId || navigation.noteId
-    ? resolveFolderSelection(nodes, navigation.noteFolderId ?? null, navigation.noteId ?? null)
-    : null;
+  // The notebook the open screen shows: the chosen one, else the open
+  // page's, else the first (Note opens on a notebook, never on a list).
+  const openBook = resolveFolderSelection(nodes, navigation.noteFolderId ?? null, navigation.noteId ?? null);
   // Folders open until folded; each remembers.
   const [folded, setFolded] = useState<Record<string, boolean>>(() => (typeof window === 'undefined' ? {} : readFolded()));
   const toggle = (id: string) => setFolded((prev) => {
@@ -103,20 +104,32 @@ export function NoteList({ navigation, actions, onOpenNotebook }: {
   });
   const dropTone = (target: string) => (dropOn === target ? 'rounded-[6px] bg-[var(--accent-subtle)]' : '');
 
+  const [renaming, setRenaming] = useState<string | null>(null);
+  const removeBook = async (book: NoteNode) => {
+    const sectionIds = nodes.filter((n) => n.parentId === book.id && n.type === 'section').map((n) => n.id);
+    const pages = nodes.filter((n) => n.type === 'file' && (n.parentId === book.id || sectionIds.includes(n.parentId ?? ''))).length;
+    const message = sectionIds.length > 0 || pages > 0
+      ? t('Delete the notebook “{name}” and its {sections} sections and {pages} pages? This cannot be undone.', { name: book.name, sections: sectionIds.length, pages })
+      : t('Delete the notebook “{name}”? This cannot be undone.', { name: book.name });
+    if (!await appDialog.confirm(message)) return;
+    try {
+      await deleteNode(book.id);
+      if (openBook === book.id) onOpenNotebook(null);
+    } catch (e) { console.error('Failed to delete notebook', e); }
+  };
+
+  // A notebook's row: its icon (a click changes it), its name (a click opens
+  // it) and, for one's own, "…" with renaming, the folder and deleting.
   const bookRow = (book: NoteNode, nested: boolean) => {
     const own = !book.createdBy || book.createdBy === me;
+    const name = book.name || t('Untitled');
     return (
       <SidebarRow key={book.id} size={nested ? 'sm' : 'md'} active={openBook === book.id}
         className={nested ? 'pl-5' : ''}
-        icon={<ItemIcon icon={book.icon ?? null} size={16} fallback={<NavNoteIcon size={16} />} />}
-        label={book.name || t('Untitled')} title={book.name}
-        onClick={() => onOpenNotebook(book.id)}
-        buttonProps={own && available ? {
-          draggable: true,
-          onDragStart: (e) => { e.dataTransfer.setData(DRAG_TYPE, book.id); e.dataTransfer.effectAllowed = 'move'; },
-          onDragEnd: () => setDropOn(null),
-        } : undefined}
-        actions={own && available && folders.length > 0 ? (
+        draggable={own && available && renaming !== book.id}
+        onDragStart={(e) => { e.dataTransfer.setData(DRAG_TYPE, book.id); e.dataTransfer.effectAllowed = 'move'; }}
+        onDragEnd={() => setDropOn(null)}
+        actions={own ? (
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <SidebarRowAction label={t('Notebook actions')} onClick={() => {}}
@@ -125,25 +138,47 @@ export function NoteList({ navigation, actions, onOpenNotebook }: {
               </SidebarRowAction>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="start" side="right" onCloseAutoFocus={(e) => e.preventDefault()}>
-              <DropdownMenuSub>
-                <DropdownMenuSubTrigger><Folder size={15} className="text-foreground/75" />{t('Move to folder')}</DropdownMenuSubTrigger>
-                <DropdownMenuSubContent>
-                  {folders.map((f) => (
-                    <DropdownMenuItem key={f.id} disabled={book.noteFolderId === f.id} onSelect={() => move(book.id, f.id)}>
-                      <Folder size={15} className="text-foreground/75" />{f.name || t('Untitled')}
-                    </DropdownMenuItem>
-                  ))}
-                  {book.noteFolderId && (
-                    <>
-                      <DropdownMenuSeparator />
-                      <DropdownMenuItem onSelect={() => move(book.id, null)}>{t('Out of the folder')}</DropdownMenuItem>
-                    </>
-                  )}
-                </DropdownMenuSubContent>
-              </DropdownMenuSub>
+              <DropdownMenuItem onSelect={() => window.setTimeout(() => setRenaming(book.id), 0)}><MenuIcon name="rename" />{t('Rename')}</DropdownMenuItem>
+              {available && folders.length > 0 && (
+                <DropdownMenuSub>
+                  <DropdownMenuSubTrigger><Folder size={15} className="text-foreground/75" />{t('Move to folder')}</DropdownMenuSubTrigger>
+                  <DropdownMenuSubContent>
+                    {folders.map((f) => (
+                      <DropdownMenuItem key={f.id} disabled={book.noteFolderId === f.id} onSelect={() => move(book.id, f.id)}>
+                        <Folder size={15} className="text-foreground/75" />{f.name || t('Untitled')}
+                      </DropdownMenuItem>
+                    ))}
+                    {book.noteFolderId && (
+                      <>
+                        <DropdownMenuSeparator />
+                        <DropdownMenuItem onSelect={() => move(book.id, null)}>{t('Out of the folder')}</DropdownMenuItem>
+                      </>
+                    )}
+                  </DropdownMenuSubContent>
+                </DropdownMenuSub>
+              )}
+              <DropdownMenuSeparator />
+              <DropdownMenuItem onSelect={() => void removeBook(book)}><MenuIcon name="delete" />{t('Delete notebook')}</DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
-        ) : undefined} />
+        ) : undefined}>
+        <span className="flex w-4 shrink-0 scale-125 items-center justify-center text-muted-foreground">
+          <ItemIconButton size={16} canEdit={own} value={{ icon: book.icon ?? null, color: null }} defaultIcon={<NavNoteIcon size={16} />}
+            onChange={(next) => void setNodeIcon(book.id, next.icon).catch((e) => console.error('Failed to set notebook icon', e))} />
+        </span>
+        {renaming === book.id ? (
+          <RenameInput initial={book.name}
+            onCommit={(v) => { if (v && v !== book.name) void renameNode(book.id, v).catch((e) => console.error('Failed to rename notebook', e)); setRenaming(null); }}
+            onCancel={() => setRenaming(null)}
+            className="min-w-0 flex-1 bg-transparent text-foreground outline-none" />
+        ) : (
+          <button type="button" onClick={() => onOpenNotebook(book.id)} title={name}
+            aria-current={openBook === book.id ? 'page' : undefined}
+            className="h-full min-w-0 flex-1 truncate text-left outline-none">
+            {name}
+          </button>
+        )}
+      </SidebarRow>
     );
   };
 
@@ -164,8 +199,6 @@ export function NoteList({ navigation, actions, onOpenNotebook }: {
             <div key={folder.id} {...dropProps(folder.id)} className={dropTone(folder.id)}>
               <SidebarRow icon={<Folder size={16} />}
                 label={folder.name || t('Untitled')} title={folder.name}
-                // A plain count, not the blue of something waiting.
-                meta={books.length ? String(books.length) : undefined}
                 onClick={() => toggle(folder.id)}
                 buttonProps={{ 'aria-expanded': open, 'aria-current': undefined }}
                 actions={(
