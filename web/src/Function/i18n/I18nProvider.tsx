@@ -1,7 +1,7 @@
 'use client';
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useSyncExternalStore } from 'react';
-import { MESSAGES } from './messages';
+import { catalogVersion, getCatalog, loadCatalog, subscribeCatalogs } from './catalog';
 import {
   DEFAULT_LOCALE,
   LOCALE_STORAGE_KEY,
@@ -25,11 +25,20 @@ function readLocale(): Locale {
   return cachedLocale;
 }
 
+// The viewer's translations start loading as soon as the app's code runs, not
+// when the provider first renders.
+if (typeof window !== 'undefined') void loadCatalog(readLocale());
+
+/** The message in the viewer's language, or as written (English) while the
+ *  language's translations are not here yet. */
+function lookup(locale: Locale, message: string): string {
+  return getCatalog(locale)?.[message] ?? message;
+}
+
 /** The viewer's language outside React (data-layer notices); `t` inside it. */
 export function translate(message: string, values?: Record<string, string | number>): string {
   const locale = readLocale();
-  const translated = locale === 'en' ? message : (MESSAGES[locale][message] ?? message);
-  return interpolate(renameNouns(translated, getNounTable(), locale), values);
+  return interpolate(renameNouns(lookup(locale, message), getNounTable(), locale), values);
 }
 
 function subscribe(listener: () => void): () => void {
@@ -71,7 +80,11 @@ const I18nContext = createContext<I18nContextValue>(defaultValue);
 export function I18nProvider({ children }: { children: React.ReactNode }) {
   const locale = useSyncExternalStore(subscribe, readLocale, () => DEFAULT_LOCALE);
 
+  // Re-render when a language's translations arrive.
+  const catalogs = useSyncExternalStore(subscribeCatalogs, catalogVersion, () => 0);
+
   const setLocale = useCallback((nextLocale: Locale) => {
+    void loadCatalog(nextLocale);
     cachedLocale = nextLocale;
     try { window.localStorage.setItem(LOCALE_STORAGE_KEY, nextLocale); } catch { /* ignore */ }
     document.documentElement.lang = nextLocale;
@@ -80,19 +93,21 @@ export function I18nProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     document.documentElement.lang = locale;
+    void loadCatalog(locale);
   }, [locale]);
 
   // The Space's names for Portfolio, Object and Element go into the message
   // text before its values (spaceNouns.ts): a name someone typed stays as typed.
   const nouns = useSyncExternalStore(subscribeNounTable, getNounTable, () => null);
+  // `catalogs` is read so that `t` changes identity when translations arrive.
   const tBuiltIn = useCallback<Translate>((message, values) => {
-    const translated = locale === 'en' ? message : (MESSAGES[locale][message] ?? message);
-    return interpolate(translated, values);
-  }, [locale]);
+    void catalogs;
+    return interpolate(lookup(locale, message), values);
+  }, [locale, catalogs]);
   const t = useCallback<Translate>((message, values) => {
-    const translated = locale === 'en' ? message : (MESSAGES[locale][message] ?? message);
-    return interpolate(renameNouns(translated, nouns, locale), values);
-  }, [locale, nouns]);
+    void catalogs;
+    return interpolate(renameNouns(lookup(locale, message), nouns, locale), values);
+  }, [locale, nouns, catalogs]);
 
   const value = useMemo(() => ({ locale, setLocale, t, tBuiltIn }), [locale, setLocale, t, tBuiltIn]);
   return <I18nContext.Provider value={value}>{children}</I18nContext.Provider>;

@@ -46,3 +46,6 @@ next-env.d.ts
 
 # Homepage — copied from ../website by scripts/homepage.mjs
 /public/homepage/
+
+# Translations, one file per language — written by scripts/i18n-catalogs.mjs
+/public/i18n/
