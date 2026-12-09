@@ -22,6 +22,9 @@ export interface NoteNode {
   /** A notebook's Artifacts folder: whoever sees that folder (the Space's or
    *  an Object's people) sees the notebook. Null keeps it its creator's. */
   folderId?: string | null;
+  /** A notebook's Note folder in its creator's sidebar (noteFolders.ts).
+   *  Only a notebook carries one; null leaves it loose. */
+  noteFolderId?: string | null;
 }
 
 export interface Brief {

@@ -5,6 +5,16 @@ type Row = [ja: string, ko: string, fr: string, es: string];
 
 const DOCUMENTS_MESSAGES: Record<string, Row> = {
   // Notebook
+  // Note's sidebar: folders of notebooks
+  'Folder name': ['フォルダ名', '폴더 이름', 'Nom du dossier', 'Nombre de la carpeta'],
+  'Move to folder': ['フォルダへ移動', '폴더로 이동', 'Déplacer vers un dossier', 'Mover a una carpeta'],
+  'Out of the folder': ['フォルダから出す', '폴더에서 빼기', 'Sortir du dossier', 'Sacar de la carpeta'],
+  'Folder actions': ['フォルダの操作', '폴더 작업', 'Actions du dossier', 'Acciones de la carpeta'],
+  'Drag a notebook here': ['ここへノートブックをドラッグ', '여기로 노트북을 끌어오세요', 'Faites glisser un carnet ici', 'Arrastra un cuaderno aquí'],
+  'The notebook could not be moved. Please try again.': ['ノートブックを移動できませんでした。もう一度お試しください。', '노트북을 옮기지 못했습니다. 다시 시도해 주세요.', 'Le carnet n’a pas pu être déplacé. Veuillez réessayer.', 'No se pudo mover el cuaderno. Inténtalo de nuevo.'],
+  'The folder could not be created. Please try again.': ['フォルダを作成できませんでした。もう一度お試しください。', '폴더를 만들지 못했습니다. 다시 시도해 주세요.', 'Le dossier n’a pas pu être créé. Veuillez réessayer.', 'No se pudo crear la carpeta. Inténtalo de nuevo.'],
+  'Delete the folder “{name}”? The notebooks in it stay in Note, outside any folder.': ['フォルダ「{name}」を削除しますか？中のノートブックは、フォルダの外に残ります。', '폴더 “{name}”을(를) 삭제할까요? 안의 노트북은 폴더 밖에 남습니다.', 'Supprimer le dossier « {name} » ? Ses carnets restent dans Note, hors de tout dossier.', '¿Eliminar la carpeta «{name}»? Sus cuadernos se quedan en Note, fuera de cualquier carpeta.'],
+  'Delete the folder “{name}”?': ['フォルダ「{name}」を削除しますか？', '폴더 “{name}”을(를) 삭제할까요?', 'Supprimer le dossier « {name} » ?', '¿Eliminar la carpeta «{name}»?'],
   'New Notebook': ['新しい Notebook', '새 Notebook', 'Nouveau Notebook', 'Nuevo Notebook'],
   'New Section': ['新しいセクション', '새 섹션', 'Nouvelle section', 'Nueva sección'],
   'Quick add Notebook': ['Notebook をすばやく追加', 'Notebook 빠르게 추가', 'Ajout rapide de Notebook', 'Añadir Notebook rápidamente'],

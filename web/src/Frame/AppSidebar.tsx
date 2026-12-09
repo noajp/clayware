@@ -10,6 +10,7 @@ import { Button, ButtonAppearanceProvider } from '@/ui/button';
 import { NavStrategyIcon, NavStrategyModeIcon } from './sidebar/NavIcons';
 import { TeamList } from './sidebar/TeamList';
 import { SidebarTitle } from '@/Function/shared/SidebarRow';
+import { NoteList } from '@/Frame/sidebar/NoteList';
 import { SustainmentList } from './sidebar/SustainmentList';
 import { railSectionOf, type RailSection } from '@/Frame/railSections';
 import { useWorkspaceActions } from '@/Frame/WorkspaceActionsContext';
@@ -63,8 +64,9 @@ const SIDEBAR_CLOSE_PULL = 72;
 
 // The sidebar lists what the ModeRail's place holds: Activity (what this
 // person follows, then the Visions with their Portfolios and Objects) or
-// Team (the units and who is in them); a Sustainment lists its screens. A
-// screen under none of them (Settings, a tool) keeps the place last chosen.
+// Team (the units and who is in them); a Sustainment lists its screens and
+// Note its folders and notebooks. A screen under none of them (Settings, a
+// tool) keeps the place last chosen.
 
 const SIDEBAR_MIN_WIDTH = 220;
 const SIDEBAR_MAX_WIDTH = 360;
@@ -288,12 +290,17 @@ export function AppSidebar({
               onGo={(place) => onNavigate({ sustainmentFunctionId: place.functionId, sustainmentScreen: place.screen ?? null, sustainmentRecordId: null })} />
           )}
 
-          {activeView !== 'sustainment' && section === 'team' && (
+          {activeView === 'note' && (
+            <NoteList navigation={navigation} actions={sectionActions}
+              onOpenNotebook={(id) => onNavigate({ noteFolderId: id, noteId: null, noteSectionId: null })} />
+          )}
+
+          {activeView !== 'sustainment' && activeView !== 'note' && section === 'team' && (
             <TeamList navigation={activeView === 'team' || activeView === 'workload' ? navigation : undefined} actions={sectionActions}
               onOpen={(nav) => { onNavigate(nav); onViewChange('team'); }} />
           )}
 
-          {activeView !== 'sustainment' && section === 'activity' && <>
+          {activeView !== 'sustainment' && activeView !== 'note' && section === 'activity' && <>
           {/* Activity: its title with Discover and "+" beside it, what this
               person starred, then the Visions with their Portfolios and Objects. */}
           <SidebarTitle title={t('Activity')} actions={sectionActions} />

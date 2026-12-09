@@ -4324,6 +4324,33 @@ export type Database = {
           },
         ]
       }
+      note_folders: {
+        Row: {
+          created_at: string
+          created_by: string
+          id: string
+          name: string
+          order_index: number
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string
+          id?: string
+          name?: string
+          order_index?: number
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string
+          id?: string
+          name?: string
+          order_index?: number
+          updated_at?: string
+        }
+        Relationships: []
+      }
       notes: {
         Row: {
           color: string | null
@@ -4334,6 +4361,7 @@ export type Database = {
           id: string
           linked_object_id: string | null
           name: string
+          note_folder_id: string | null
           order_index: number | null
           parent_id: string | null
           type: string
@@ -4348,6 +4376,7 @@ export type Database = {
           id?: string
           linked_object_id?: string | null
           name?: string
+          note_folder_id?: string | null
           order_index?: number | null
           parent_id?: string | null
           type: string
@@ -4362,6 +4391,7 @@ export type Database = {
           id?: string
           linked_object_id?: string | null
           name?: string
+          note_folder_id?: string | null
           order_index?: number | null
           parent_id?: string | null
           type?: string
@@ -4373,6 +4403,13 @@ export type Database = {
             columns: ["linked_object_id"]
             isOneToOne: false
             referencedRelation: "objects"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "notes_note_folder_id_fkey"
+            columns: ["note_folder_id"]
+            isOneToOne: false
+            referencedRelation: "note_folders"
             referencedColumns: ["id"]
           },
           {
