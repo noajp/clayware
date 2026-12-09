@@ -152,10 +152,15 @@ begin
   $f$;
 
   -- Sends one message per user: the ids (pairs aligned by position) that user
-  -- may read, as {k, op, ids}; past 500 ids, {k, op, all: true}.
+  -- may read, as {k, op, ids}; past 500 ids, {k, op, all: true}. One insert,
+  -- guarded once: a message that cannot be written (no partition for today
+  -- yet, Realtime's table missing) is dropped with a warning and never fails
+  -- the write that caused it.
   execute $f$
     create or replace function alcon_internal.rt_send(p_kind text, p_op text, p_ids uuid[], p_users uuid[])
-    returns void language sql volatile security definer set search_path = '' as $body$
+    returns void language plpgsql volatile security definer set search_path = '' as $body$
+    begin
+      if p_users is null then return; end if;
       insert into realtime.messages (topic, extension, event, payload, private)
       select 'u:' || g.user_id, 'broadcast', 'd',
              case when g.n > 500 then jsonb_build_object('k', p_kind, 'op', p_op, 'all', true)
@@ -164,17 +169,25 @@ begin
         from (select x.user_id, array_agg(distinct x.id) filter (where x.id is not null) as ids, count(distinct x.id) as n
                 from unnest(p_ids, p_users) as x(id, user_id)
                where x.user_id is not null
-               group by x.user_id) g
+               group by x.user_id) g;
+    exception when others then
+      raise warning 'realtime ping not sent: %', sqlerrm;
+    end
     $body$
   $f$;
 
   -- `me`: read again what you may read. No ids.
   execute $f$
     create or replace function alcon_internal.rt_send_me(p_users uuid[])
-    returns void language sql volatile security definer set search_path = '' as $body$
+    returns void language plpgsql volatile security definer set search_path = '' as $body$
+    begin
+      if p_users is null then return; end if;
       insert into realtime.messages (topic, extension, event, payload, private)
       select 'u:' || u, 'broadcast', 'd', jsonb_build_object('k', 'me'), true
-        from (select distinct u from unnest(p_users) as u where u is not null) x
+        from (select distinct u from unnest(p_users) as u where u is not null) x;
+    exception when others then
+      raise warning 'realtime ping not sent: %', sqlerrm;
+    end
     $body$
   $f$;
 
@@ -308,11 +321,15 @@ begin
       select array_agg(r.user_id) into v_users from alcon_internal.rt_object_readers(array[old.id]) r;
       v_elements := array(select e.id from public.elements e where e.object_id = old.id);
       if v_users is not null then
-        insert into realtime.messages (topic, extension, event, payload, private)
-        select 'u:' || u, 'broadcast', 'd',
-               jsonb_build_object('k', 'ob', 'op', 'D', 'ids', jsonb_build_array(old.id), 'els', to_jsonb(v_elements)),
-               true
-          from (select distinct u from unnest(v_users) as u) x;
+        begin
+          insert into realtime.messages (topic, extension, event, payload, private)
+          select 'u:' || u, 'broadcast', 'd',
+                 jsonb_build_object('k', 'ob', 'op', 'D', 'ids', jsonb_build_array(old.id), 'els', to_jsonb(v_elements)),
+                 true
+            from (select distinct u from unnest(v_users) as u) x;
+        exception when others then
+          raise warning 'realtime ping not sent: %', sqlerrm;
+        end;
       end if;
       return old;
     end
