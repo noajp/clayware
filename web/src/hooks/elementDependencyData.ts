@@ -20,7 +20,7 @@ export interface ElementDependencyEdge {
 
 /** Kept current by Function/sync/deltaStream (edges drawn or cut by anyone)
  *  and by the writers below (so the person who drew it sees it at once). */
-export const ELEMENT_DEPENDENCIES_QUERY_PREFIX = ['element-dependencies'] as const;
+const ELEMENT_DEPENDENCIES_QUERY_PREFIX = ['element-dependencies'] as const;
 const NO_EDGES: ElementDependencyEdge[] = [];
 
 const refreshDependencies = () =>
