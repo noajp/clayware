@@ -1,4 +1,4 @@
-export { ListControls } from './ListControls';
+export { DirectionToggle, LabeledSelect, ListControls } from './ListControls';
 export { buildSections } from './group';
 export { applyObjectFilter, orderObjects } from './objectFilter';
 export { useClosedWindow } from './useClosedWindow';

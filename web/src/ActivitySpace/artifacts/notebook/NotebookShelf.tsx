@@ -1,7 +1,12 @@
 'use client';
 
-import { useMemo, useState } from 'react';
-import { Folder, MoreHorizontal, Plus } from '@/ui/icons';
+import { useMemo, useState, type ReactNode } from 'react';
+import { ChevronDown, ChevronRight, Folder, MoreHorizontal, Plus, SlidersHorizontal } from '@/ui/icons';
+import { Popover, PopoverTrigger } from '@/ui/popover';
+import { DirectionToggle, LabeledSelect } from '@/Function/shared/listControls';
+import { WorkerAvatar } from '@/Function/shared/WorkerAvatar';
+import { useNoteEdits } from '@/hooks/noteEditsData';
+import type { Worker } from '@/types/database';
 import { Button } from '@/ui/button';
 import { DropdownMenu, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger } from '@/ui/dropdown-menu';
 import { MenuShell } from '@/Function/shared/menu';
@@ -23,7 +28,16 @@ import type { NoteNode } from '@/types/notes';
 import type { NavigationState } from '@/types/navigation';
 
 /** Name takes what is left; pages and the last change keep a fixed width. */
-const SHELF_GRID = 'grid grid-cols-[minmax(0,1fr)_64px_112px_28px] items-center gap-3';
+const SHELF_GRID = 'grid grid-cols-[minmax(0,1fr)_64px_148px_28px] items-center gap-3';
+
+type ShelfGroup = 'folder' | 'none';
+type ShelfOrder = 'name' | 'updated' | 'pages';
+interface ShelfDisplay { group: ShelfGroup; order: ShelfOrder; dir: 'asc' | 'desc' }
+const DISPLAY_KEY = 'clayware:note-shelf-display';
+const DEFAULT_DISPLAY: ShelfDisplay = { group: 'folder', order: 'name', dir: 'asc' };
+const readDisplay = (): ShelfDisplay => {
+  try { return { ...DEFAULT_DISPLAY, ...(JSON.parse(window.localStorage.getItem(DISPLAY_KEY) ?? '{}') as Partial<ShelfDisplay>) }; } catch { return DEFAULT_DISPLAY; }
+};
 
 /**
  * Note with no notebook open: the notebooks of the folder chosen in the
@@ -46,22 +60,59 @@ export function NotebookShelf({ shelfId, onNavigate }: {
   const books = folder ? folder.books
     : [...shelf.folders.flatMap((f) => f.books), ...shelf.loose].sort((a, b) => a.name.localeCompare(b.name));
   const [renaming, setRenaming] = useState<string | null>(null);
+  const [display, setDisplayState] = useState<ShelfDisplay>(() => (typeof window === 'undefined' ? DEFAULT_DISPLAY : readDisplay()));
+  const setDisplay = (patch: Partial<ShelfDisplay>) => setDisplayState((cur) => {
+    const next = { ...cur, ...patch };
+    try { window.localStorage.setItem(DISPLAY_KEY, JSON.stringify(next)); } catch { /* private window */ }
+    return next;
+  });
+  const [folded, setFolded] = useState<Set<string>>(() => new Set());
 
-  // A notebook's pages, and the latest change to it or to any of them.
-  const facts = useMemo(() => {
+  // Each notebook's pages.
+  const pagesOf = useMemo(() => {
     const sectionOf = new Map(nodes.filter((n) => n.type === 'section').map((n) => [n.id, n.parentId ?? null]));
-    const out = new Map<string, { pages: number; updated: string | undefined }>();
-    const bump = (bookId: string | null | undefined, at: string | undefined, page: boolean) => {
-      if (!bookId) return;
-      const cur = out.get(bookId) ?? { pages: 0, updated: undefined };
-      out.set(bookId, { pages: cur.pages + (page ? 1 : 0), updated: at && (!cur.updated || at > cur.updated) ? at : cur.updated });
-    };
+    const out = new Map<string, NoteNode[]>();
     for (const n of nodes) {
-      if (n.type === 'folder' && !n.parentId) bump(n.id, n.updatedAt, false);
-      else if (n.type === 'file' && n.parentId) bump(sectionOf.has(n.parentId) ? sectionOf.get(n.parentId) : n.parentId, n.updatedAt, true);
+      if (n.type !== 'file' || !n.parentId) continue;
+      const bookId = sectionOf.has(n.parentId) ? sectionOf.get(n.parentId) : n.parentId;
+      if (bookId) out.set(bookId, [...(out.get(bookId) ?? []), n]);
     }
     return out;
   }, [nodes]);
+  const pageIds = useMemo(() => [...pagesOf.values()].flat().map((n) => n.id), [pagesOf]);
+  const { edits, workerOf } = useNoteEdits(pageIds);
+  // A notebook's page count, and its last change: the latest page saved
+  // (and who saved it), else the latest change to its pages' or its own row.
+  const facts = useMemo(() => {
+    const out = new Map<string, { pages: number; updated: string | undefined; by: Worker | null }>();
+    for (const book of nodes) {
+      if (book.type !== 'folder' || book.parentId) continue;
+      const pages = pagesOf.get(book.id) ?? [];
+      let updated = book.updatedAt;
+      let by: Worker | null = null;
+      for (const page of pages) {
+        const edit = edits.get(page.id);
+        const at = edit?.at ?? page.updatedAt;
+        if (at && (!updated || at > updated)) { updated = at; by = edit?.by ? workerOf.get(edit.by) ?? null : null; }
+      }
+      out.set(book.id, { pages: pages.length, updated, by });
+    }
+    return out;
+  }, [nodes, pagesOf, edits, workerOf]);
+  const ordered = (list: NoteNode[]) => {
+    const sign = display.dir === 'asc' ? 1 : -1;
+    const key = (b: NoteNode) => display.order === 'pages' ? facts.get(b.id)?.pages ?? 0
+      : display.order === 'updated' ? facts.get(b.id)?.updated ?? '' : (b.name || '').toLocaleLowerCase();
+    return [...list].sort((a, b) => {
+      const x = key(a), y = key(b);
+      return (x < y ? -1 : x > y ? 1 : 0) * sign || a.name.localeCompare(b.name);
+    });
+  };
+  // Every notebook can be grouped by its folder; one folder's list is flat.
+  const groups: { id: string; label: string; books: NoteNode[] }[] | null = !folder && display.group === 'folder'
+    ? [...shelf.folders.map(({ folder: f, books: bs }) => ({ id: f.id, label: f.name || t('Untitled'), books: ordered(bs) })),
+      { id: 'none', label: t('Not in a folder'), books: ordered(shelf.loose) }].filter((g) => g.books.length > 0)
+    : null;
 
   const move = (bookId: string, folderId: string | null) => {
     void setNotebookFolder(bookId, folderId).catch((e) => {
@@ -80,6 +131,77 @@ export function NotebookShelf({ shelfId, onNavigate }: {
   };
   const open = (id: string) => onNavigate({ noteFolderId: id, noteSectionId: null, noteId: null });
 
+  const row = (book: NoteNode): ReactNode => {
+    const own = !book.createdBy || book.createdBy === me;
+  const name = book.name || t('Untitled');
+  const fact = facts.get(book.id);
+  return (
+    <div key={book.id} role="row" tabIndex={0}
+      draggable={own && available && renaming !== book.id}
+      onDragStart={(e) => { e.dataTransfer.setData(NOTEBOOK_DRAG_TYPE, book.id); e.dataTransfer.effectAllowed = 'move'; }}
+      onClick={() => { if (renaming !== book.id) open(book.id); }}
+      onKeyDown={(e) => { if (e.key === 'Enter' && e.target === e.currentTarget) open(book.id); }}
+      className={`${SHELF_GRID} group mx-5 min-h-[46px] cursor-pointer rounded-lg py-2 pl-2.5 pr-0 hover:bg-foreground/[0.06] focus-visible:bg-foreground/[0.06]`}>
+      <span role="cell" className="flex min-w-0 items-center gap-2.5">
+        <span className="flex shrink-0 items-center text-muted-foreground" onClick={(e) => e.stopPropagation()}>
+          <ItemIconButton size={16} canEdit={own} value={{ icon: book.icon ?? null, color: null }} defaultIcon={<NavNoteIcon size={16} />}
+            onChange={(next) => void setNodeIcon(book.id, next.icon).catch((err) => console.error('Failed to set notebook icon', err))} />
+        </span>
+        {renaming === book.id ? (
+          <RenameInput initial={book.name}
+            onCommit={(v) => { if (v && v !== book.name) void renameNode(book.id, v).catch((err) => console.error('Failed to rename notebook', err)); setRenaming(null); }}
+            onCancel={() => setRenaming(null)}
+            className="min-w-0 flex-1 bg-transparent text-[13px] font-medium text-foreground outline-none" />
+        ) : (
+          <span className="min-w-0 truncate text-[13px] font-medium text-foreground" title={name}>{name}</span>
+        )}
+      </span>
+      <span role="cell" className="text-right text-[13px] tabular-nums text-muted-foreground">{fact?.pages ?? 0}</span>
+      <span role="cell" className="flex min-w-0 items-center gap-2 text-[13px] text-muted-foreground"
+        title={fact?.by ? t('Last saved by {name}', { name: fact.by.name }) : undefined}>
+        {fact?.by && <WorkerAvatar worker={fact.by} size={18} />}
+        <span className="truncate">{fact?.updated ? formatRelative(fact.updated) : '—'}</span>
+      </span>
+      <span role="cell" className="flex justify-end" onClick={(e) => e.stopPropagation()}>
+        {own && (
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="ghost" size="icon-xs" aria-label={t('Notebook actions')}
+                className="text-muted-foreground opacity-0 group-hover:opacity-100 focus-visible:opacity-100 data-[state=open]:opacity-100">
+                <MoreHorizontal size={14} />
+              </Button>
+            </DropdownMenuTrigger>
+            <MenuShell as="dropdown" align="end" onCloseAutoFocus={(e) => e.preventDefault()}>
+              <DropdownMenuItem onSelect={() => window.setTimeout(() => setRenaming(book.id), 0)}><MenuIcon name="rename" />{t('Rename')}</DropdownMenuItem>
+              {available && folders.length > 0 && (
+                <DropdownMenuSub>
+                  <DropdownMenuSubTrigger><Folder size={15} className="text-foreground/75" />{t('Move to folder')}</DropdownMenuSubTrigger>
+                  <DropdownMenuSubContent>
+                    {shelf.folders.map(({ folder: f }) => (
+                      <DropdownMenuItem key={f.id} disabled={book.noteFolderId === f.id} onSelect={() => move(book.id, f.id)}>
+                        <Folder size={15} className="text-foreground/75" />{f.name || t('Untitled')}
+                      </DropdownMenuItem>
+                    ))}
+                    {book.noteFolderId && (
+                      <>
+                        <DropdownMenuSeparator />
+                        <DropdownMenuItem onSelect={() => move(book.id, null)}>{t('Out of the folder')}</DropdownMenuItem>
+                      </>
+                    )}
+                  </DropdownMenuSubContent>
+                </DropdownMenuSub>
+              )}
+              <DropdownMenuSeparator />
+              <DropdownMenuItem onSelect={() => void removeBook(book)}><MenuIcon name="delete" />{t('Delete notebook')}</DropdownMenuItem>
+            </MenuShell>
+          </DropdownMenu>
+        )}
+      </span>
+    </div>
+  );
+
+  };
+
   return (
     <MainIsland
       crumbs={[
@@ -87,7 +209,10 @@ export function NotebookShelf({ shelfId, onNavigate }: {
         ...(folder ? [{ id: 'folder', label: folder.folder.name || t('Untitled'), icon: <Folder size={14} /> }] : []),
       ]}
       count={books.length || undefined}
-      actions={<Button variant="ghost" size="sm" onClick={() => openCreate('notebook')}><Plus size={14} />{t('New notebook')}</Button>}>
+      actions={<>
+        <ShelfDisplayButton display={display} setDisplay={setDisplay} canGroup={!folder} />
+        <Button variant="ghost" size="sm" onClick={() => openCreate('notebook')}><Plus size={14} />{t('New notebook')}</Button>
+      </>}>
       <div className="min-h-0 flex-1 overflow-auto">
         {books.length === 0 ? (
           <p className="py-3 pl-[30px] pr-6 text-[13px] text-muted-foreground">
@@ -95,80 +220,62 @@ export function NotebookShelf({ shelfId, onNavigate }: {
           </p>
         ) : (
           <div role="table" aria-label={t('Notebooks')} className="pb-3">
-            <div role="row" className={`${SHELF_GRID} sticky top-0 z-10 bg-card py-2.5 pl-[30px] pr-4 text-[13px] text-muted-foreground`}>
+            <div role="row" className={`${SHELF_GRID} sticky top-0 z-10 bg-card py-2.5 pl-[30px] pr-5 text-[13px] text-muted-foreground`}>
               <span role="columnheader">{t('Name')}</span>
               <span role="columnheader" className="text-right">{t('Pages')}</span>
               <span role="columnheader">{t('Updated')}</span>
               <span aria-hidden />
             </div>
-            {books.map((book) => {
-              const own = !book.createdBy || book.createdBy === me;
-              const name = book.name || t('Untitled');
-              const fact = facts.get(book.id);
-              return (
-                <div key={book.id} role="row" tabIndex={0}
-                  draggable={own && available && renaming !== book.id}
-                  onDragStart={(e) => { e.dataTransfer.setData(NOTEBOOK_DRAG_TYPE, book.id); e.dataTransfer.effectAllowed = 'move'; }}
-                  onClick={() => { if (renaming !== book.id) open(book.id); }}
-                  onKeyDown={(e) => { if (e.key === 'Enter' && e.target === e.currentTarget) open(book.id); }}
-                  className={`${SHELF_GRID} group mx-5 min-h-[46px] cursor-pointer rounded-lg py-2 pl-2.5 pr-0 hover:bg-foreground/[0.06] focus-visible:bg-foreground/[0.06]`}>
-                  <span role="cell" className="flex min-w-0 items-center gap-2.5">
-                    <span className="flex shrink-0 items-center text-muted-foreground" onClick={(e) => e.stopPropagation()}>
-                      <ItemIconButton size={16} canEdit={own} value={{ icon: book.icon ?? null, color: null }} defaultIcon={<NavNoteIcon size={16} />}
-                        onChange={(next) => void setNodeIcon(book.id, next.icon).catch((err) => console.error('Failed to set notebook icon', err))} />
-                    </span>
-                    {renaming === book.id ? (
-                      <RenameInput initial={book.name}
-                        onCommit={(v) => { if (v && v !== book.name) void renameNode(book.id, v).catch((err) => console.error('Failed to rename notebook', err)); setRenaming(null); }}
-                        onCancel={() => setRenaming(null)}
-                        className="min-w-0 flex-1 bg-transparent text-[13px] font-medium text-foreground outline-none" />
-                    ) : (
-                      <span className="min-w-0 truncate text-[13px] font-medium text-foreground" title={name}>{name}</span>
-                    )}
-                  </span>
-                  <span role="cell" className="text-right text-[13px] tabular-nums text-muted-foreground">{fact?.pages ?? 0}</span>
-                  <span role="cell" className="truncate text-[13px] text-muted-foreground">{fact?.updated ? formatRelative(fact.updated) : '—'}</span>
-                  <span role="cell" className="flex justify-end" onClick={(e) => e.stopPropagation()}>
-                    {own && (
-                      <DropdownMenu>
-                        <DropdownMenuTrigger asChild>
-                          <Button variant="ghost" size="icon-xs" aria-label={t('Notebook actions')}
-                            className="text-muted-foreground opacity-0 group-hover:opacity-100 focus-visible:opacity-100 data-[state=open]:opacity-100">
-                            <MoreHorizontal size={14} />
-                          </Button>
-                        </DropdownMenuTrigger>
-                        <MenuShell as="dropdown" align="end" onCloseAutoFocus={(e) => e.preventDefault()}>
-                          <DropdownMenuItem onSelect={() => window.setTimeout(() => setRenaming(book.id), 0)}><MenuIcon name="rename" />{t('Rename')}</DropdownMenuItem>
-                          {available && folders.length > 0 && (
-                            <DropdownMenuSub>
-                              <DropdownMenuSubTrigger><Folder size={15} className="text-foreground/75" />{t('Move to folder')}</DropdownMenuSubTrigger>
-                              <DropdownMenuSubContent>
-                                {shelf.folders.map(({ folder: f }) => (
-                                  <DropdownMenuItem key={f.id} disabled={book.noteFolderId === f.id} onSelect={() => move(book.id, f.id)}>
-                                    <Folder size={15} className="text-foreground/75" />{f.name || t('Untitled')}
-                                  </DropdownMenuItem>
-                                ))}
-                                {book.noteFolderId && (
-                                  <>
-                                    <DropdownMenuSeparator />
-                                    <DropdownMenuItem onSelect={() => move(book.id, null)}>{t('Out of the folder')}</DropdownMenuItem>
-                                  </>
-                                )}
-                              </DropdownMenuSubContent>
-                            </DropdownMenuSub>
-                          )}
-                          <DropdownMenuSeparator />
-                          <DropdownMenuItem onSelect={() => void removeBook(book)}><MenuIcon name="delete" />{t('Delete notebook')}</DropdownMenuItem>
-                        </MenuShell>
-                      </DropdownMenu>
-                    )}
-                  </span>
-                </div>
-              );
-            })}
+            {groups ? groups.map((g) => (
+              <div key={g.id} role="rowgroup">
+                <button type="button" aria-expanded={!folded.has(g.id)}
+                  onClick={() => setFolded((cur) => { const next = new Set(cur); if (next.has(g.id)) next.delete(g.id); else next.add(g.id); return next; })}
+                  className="mx-5 mt-2 flex h-9 items-center gap-2 rounded-lg pl-2.5 pr-2 text-left hover:bg-foreground/[0.06]">
+                  {folded.has(g.id) ? <ChevronRight size={14} className="text-muted-foreground" /> : <ChevronDown size={14} className="text-muted-foreground" />}
+                  {g.id === 'none' ? null : <Folder size={14} className="text-muted-foreground" />}
+                  <span className="text-[13px] font-semibold text-foreground">{g.label}</span>
+                  <span className="text-[12px] tabular-nums text-muted-foreground">{g.books.length}</span>
+                </button>
+                {!folded.has(g.id) && g.books.map(row)}
+              </div>
+            )) : ordered(books).map(row)}
           </div>
         )}
       </div>
     </MainIsland>
+  );
+}
+
+/** The list's Display: grouping by folder (every notebook only), and the
+ *  order with its direction. Kept per browser. */
+function ShelfDisplayButton({ display, setDisplay, canGroup }: {
+  display: ShelfDisplay;
+  setDisplay: (patch: Partial<ShelfDisplay>) => void;
+  canGroup: boolean;
+}) {
+  const { t } = useI18n();
+  const [open, setOpen] = useState(false);
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <Button type="button" variant="ghost" size="sm" title={t('Display options')} aria-label={t('Display options')}
+          className={open ? 'bg-[var(--surface-strong)] text-foreground' : 'text-muted-foreground hover:text-foreground'}>
+          <SlidersHorizontal size={14} /><span className="hidden sm:inline">{t('Display')}</span>
+        </Button>
+      </PopoverTrigger>
+      <MenuShell align="end" width="wide">
+        <div className="space-y-0.5 px-1 py-1.5">
+          {canGroup && (
+            <LabeledSelect<ShelfGroup> label="Grouping" value={display.group}
+              options={[{ id: 'folder', label: t('Folder') }, { id: 'none', label: t('No grouping') }]}
+              onSelect={(group) => setDisplay({ group })} />
+          )}
+          <LabeledSelect<ShelfOrder> label="Ordering" value={display.order}
+            leading={<DirectionToggle direction={display.dir} onChange={(dir) => setDisplay({ dir })} />}
+            options={[{ id: 'name', label: t('Name') }, { id: 'updated', label: t('Updated') }, { id: 'pages', label: t('Pages') }]}
+            onSelect={(order) => setDisplay({ order })} />
+        </div>
+      </MenuShell>
+    </Popover>
   );
 }

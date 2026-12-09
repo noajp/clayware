@@ -606,7 +606,8 @@ function ClosedWindowSelect({ value, onSelect }: { value: ListClosedWindow; onSe
 // A label + select row (Linear's Display panel): the label quiet on the
 // left, the current choice in a box on the right. `leading` sits just
 // before the box (Ordering's direction arrow).
-function LabeledSelect<T extends string>({
+/** A Display panel's row: its name, and a select box on the right. */
+export function LabeledSelect<T extends string>({
   label, value, options, onSelect, leading,
 }: {
   label: string;
@@ -648,7 +649,7 @@ function LabeledSelect<T extends string>({
 }
 
 /** Ordering's direction, as one arrow button that flips it. */
-function DirectionToggle({ direction, onChange }: { direction: 'asc' | 'desc'; onChange: (d: 'asc' | 'desc') => void }) {
+export function DirectionToggle({ direction, onChange }: { direction: 'asc' | 'desc'; onChange: (d: 'asc' | 'desc') => void }) {
   const { t } = useI18n();
   const Icon = direction === 'asc' ? ArrowUpNarrowWide : ArrowDownWideNarrow;
   return (
