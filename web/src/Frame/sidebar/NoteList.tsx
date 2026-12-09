@@ -7,6 +7,7 @@ import { MenuIcon } from '@/ui/icons/MenuIcon';
 import { useI18n } from '@/Function/i18n/I18nProvider';
 import { appDialog } from '@/Function/shared/appDialogStore';
 import { SidebarRow, SidebarRowAction, SidebarTitle } from '@/Function/shared/SidebarRow';
+import { SidebarFold } from '@/Function/shared/SidebarFold';
 import { ItemIconButton } from '@/Function/shared/itemIcon/IconPicker';
 import { RenameInput } from '@/Function/shared/RenameInput';
 import { shelveNotebooks, type NoteFolder } from '@/Function/notebook/noteFolders';
@@ -18,14 +19,18 @@ import { useCurrentUserId } from '@/providers/authContext';
 import type { NoteNode } from '@/types/notes';
 import type { NavigationState } from '@/types/navigation';
 
-// The sidebar while Note is open: the person's folders, each holding
-// notebooks, then the notebooks in no folder. A folder holds notebooks only,
-// never another folder. A notebook moves into a folder by dragging it there
-// or from its "…" menu; dragged onto the loose list, it leaves its folder.
-// Notebooks others placed in an Artifacts folder are listed loose: the
-// folders are one's own.
+// The sidebar while Note is open: the person's folders, each a band (its
+// name, how many notebooks, the fold) with its notebooks under it, then the
+// notebooks in no folder under one last band. A folder holds notebooks only,
+// never another folder. A notebook moves into a folder by dragging it onto
+// the band or from its "…" menu; dragged onto the last band, it leaves its
+// folder. Notebooks others placed in an Artifacts folder are listed loose:
+// the folders are one's own. With no folders, the notebooks are one plain
+// list.
 
 const DRAG_TYPE = 'application/x-clayware-notebook';
+// Where each folder's fold was kept before the bands; read once as the
+// band's default so a folded folder stays folded.
 const FOLD_KEY = 'clayware:note-folder-open';
 const readFolded = (): Record<string, boolean> => {
   try { return JSON.parse(window.localStorage.getItem(FOLD_KEY) ?? '{}') as Record<string, boolean>; } catch { return {}; }
@@ -46,14 +51,11 @@ export function NoteList({ navigation, actions, onOpenNotebook }: {
   // The notebook the open screen shows: the chosen one, else the open
   // page's, else the first (Note opens on a notebook, never on a list).
   const openBook = resolveFolderSelection(nodes, navigation.noteFolderId ?? null, navigation.noteId ?? null);
-  // Folders open until folded; each remembers.
-  const [folded, setFolded] = useState<Record<string, boolean>>(() => (typeof window === 'undefined' ? {} : readFolded()));
-  const toggle = (id: string) => setFolded((prev) => {
-    const next = { ...prev, [id]: !prev[id] };
-    try { window.localStorage.setItem(FOLD_KEY, JSON.stringify(next)); } catch { /* lasts this visit */ }
-    return next;
-  });
+  const [folded] = useState<Record<string, boolean>>(() => (typeof window === 'undefined' ? {} : readFolded()));
   const [dropOn, setDropOn] = useState<string | null>(null);
+  // A notebook is being dragged: the last band shows even while empty, to be
+  // dropped on.
+  const [dragging, setDragging] = useState(false);
 
   const move = (bookId: string, folderId: string | null) => {
     void setNotebookFolder(bookId, folderId).catch((e) => {
@@ -120,15 +122,14 @@ export function NoteList({ navigation, actions, onOpenNotebook }: {
 
   // A notebook's row: its icon (a click changes it), its name (a click opens
   // it) and, for one's own, "…" with renaming, the folder and deleting.
-  const bookRow = (book: NoteNode, nested: boolean) => {
+  const bookRow = (book: NoteNode) => {
     const own = !book.createdBy || book.createdBy === me;
     const name = book.name || t('Untitled');
     return (
-      <SidebarRow key={book.id} size={nested ? 'sm' : 'md'} active={openBook === book.id}
-        className={nested ? 'pl-5' : ''}
+      <SidebarRow key={book.id} active={openBook === book.id}
         draggable={own && available && renaming !== book.id}
-        onDragStart={(e) => { e.dataTransfer.setData(DRAG_TYPE, book.id); e.dataTransfer.effectAllowed = 'move'; }}
-        onDragEnd={() => setDropOn(null)}
+        onDragStart={(e) => { e.dataTransfer.setData(DRAG_TYPE, book.id); e.dataTransfer.effectAllowed = 'move'; setDragging(true); }}
+        onDragEnd={() => { setDropOn(null); setDragging(false); }}
         actions={own ? (
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
@@ -192,43 +193,45 @@ export function NoteList({ navigation, actions, onOpenNotebook }: {
         )}
         {actions}
       </>} />
-      <div className="space-y-0.5">
-        {shelf.folders.map(({ folder, books }) => {
-          const open = !folded[folder.id];
-          return (
-            <div key={folder.id} {...dropProps(folder.id)} className={dropTone(folder.id)}>
-              <SidebarRow icon={<Folder size={16} />}
-                label={folder.name || t('Untitled')} title={folder.name}
-                onClick={() => toggle(folder.id)}
-                buttonProps={{ 'aria-expanded': open, 'aria-current': undefined }}
-                actions={(
-                  <DropdownMenu>
-                    <DropdownMenuTrigger asChild>
-                      <SidebarRowAction label={t('Folder actions')} onClick={() => {}}
-                        className="opacity-0 group-hover/srow:opacity-100 focus-visible:opacity-100 data-[state=open]:opacity-100">
-                        <MoreHorizontal size={14} />
-                      </SidebarRowAction>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="start" side="right" onCloseAutoFocus={(e) => e.preventDefault()}>
-                      <DropdownMenuItem onSelect={() => void rename(folder)}><MenuIcon name="rename" />{t('Rename')}</DropdownMenuItem>
-                      <DropdownMenuSeparator />
-                      <DropdownMenuItem onSelect={() => void remove(folder, books.length)}><MenuIcon name="delete" />{t('Delete folder')}</DropdownMenuItem>
-                    </DropdownMenuContent>
-                  </DropdownMenu>
-                )} />
-              {open && (books.length > 0
-                ? books.map((b) => bookRow(b, true))
-                : <p className="py-1 pl-9 pr-2 text-[12px] leading-[18px] text-muted-foreground/80">{t('Drag a notebook here')}</p>)}
-            </div>
-          );
-        })}
-        <div {...dropProps(null)} className={`min-h-8 ${dropTone('loose')}`}>
-          {shelf.loose.map((b) => bookRow(b, false))}
-          {shelf.folders.length === 0 && shelf.loose.length === 0 && (
+      {shelf.folders.map(({ folder, books }) => (
+        <SidebarFold key={folder.id} id={`note-folder:${folder.id}`} label={folder.name || t('Untitled')}
+          count={books.length} defaultOpen={!folded[folder.id]}
+          rootProps={dropProps(folder.id)} className={dropTone(folder.id)}
+          actions={(
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <SidebarRowAction label={t('Folder actions')} onClick={() => {}}
+                  className="opacity-0 group-hover/sfold:opacity-100 focus-visible:opacity-100 data-[state=open]:opacity-100">
+                  <MoreHorizontal size={14} />
+                </SidebarRowAction>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="start" side="right" onCloseAutoFocus={(e) => e.preventDefault()}>
+                <DropdownMenuItem onSelect={() => void rename(folder)}><MenuIcon name="rename" />{t('Rename')}</DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem onSelect={() => void remove(folder, books.length)}><MenuIcon name="delete" />{t('Delete folder')}</DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          )}>
+          {books.length > 0
+            ? books.map((b) => bookRow(b))
+            : <p className="px-2.5 py-1 text-[12px] leading-[18px] text-muted-foreground/80">{t('Drag a notebook here')}</p>}
+        </SidebarFold>
+      ))}
+      {shelf.folders.length === 0 ? (
+        <div className="space-y-0.5">
+          {shelf.loose.map((b) => bookRow(b))}
+          {shelf.loose.length === 0 && (
             <p className="px-2.5 py-1 text-[12px] leading-[18px] text-muted-foreground/80">{t('No notebooks yet.')}</p>
           )}
         </div>
-      </div>
+      ) : (shelf.loose.length > 0 || dragging) && (
+        <SidebarFold id="note-folder:none" label={t('Not in a folder')} count={shelf.loose.length}
+          rootProps={dropProps(null)} className={`min-h-8 ${dropTone('loose')}`}>
+          {shelf.loose.length > 0
+            ? shelf.loose.map((b) => bookRow(b))
+            : <p className="px-2.5 py-1 text-[12px] leading-[18px] text-muted-foreground/80">{t('Drag a notebook here')}</p>}
+        </SidebarFold>
+      )}
     </>
   );
 }
