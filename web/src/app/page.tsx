@@ -41,7 +41,7 @@ import { VIEW_REGISTRY } from '@/Frame/viewRegistry';
 import { useSpaceNounsSync } from '@/hooks/spaceNouns';
 import { completeOAuthReturn, readOAuthReturn, stripOAuthReturn, takeOAuthReturnDestination, takeOAuthReturnSettingsPage } from '@/AIP/connectors/oauthReturn';
 import { finishIntegrationOAuth } from '@/AIP/connectors/data';
-import { useWorkspaceDeltaStream } from '@/Function/sync/deltaStream';
+import { useUserStream } from '@/Function/sync/userStream';
 import { useI18n } from '@/Function/i18n/I18nProvider';
 import { SidebarRevealContext } from '@/Function/shared/SidebarReveal';
 import { seedStarterSpace } from '@/Function/space/seedStarterSpace';
@@ -169,7 +169,7 @@ function AppContent() {
   const { t, locale } = useI18n();
   const { user } = useAuthContext();
   // Every server-confirmed change reaches the caches through this one channel.
-  useWorkspaceDeltaStream(user?.id ?? null);
+  useUserStream(user?.id ?? null);
 
   // ── ActivitySpace: the top-level org context (company / enterprise) ──
   const activeSpaceId = useActiveSpaceId();
