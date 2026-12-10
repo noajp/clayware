@@ -1,10 +1,13 @@
 'use client';
 
 import { useMemo } from 'react';
-import { Box, Home } from '@/ui/icons';
+import { Box, Home, MoreHorizontal } from '@/ui/icons';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/ui/dropdown-menu';
+import { MenuIcon } from '@/ui/icons/MenuIcon';
 import { useI18n } from '@/Function/i18n/I18nProvider';
 import { SidebarFold } from '@/Function/shared/SidebarFold';
-import { SidebarRow, SidebarTitle } from '@/Function/shared/SidebarRow';
+import { appDialog } from '@/Function/shared/appDialogStore';
+import { SidebarRow, SidebarRowAction, SidebarTitle } from '@/Function/shared/SidebarRow';
 import { ItemIcon } from '@/Function/shared/itemIcon/ItemIcon';
 import { readDefinition } from '@/Function/sustainment/definition';
 import { claimViews } from '@/Function/sustainment/ledger';
@@ -12,7 +15,7 @@ import { ScreenIcon } from '@/Function/sustainment/ScreenIcon';
 import { screensOf, type Screen } from '@/Function/sustainment/screens';
 import { useSustainmentFunctions } from '@/hooks/useSustainmentFunctions';
 import { useSustainmentRecords } from '@/hooks/useSustainmentRecords';
-import { useSustainments } from '@/hooks/useSustainments';
+import { HAS_RECORDS, NOT_ALLOWED, useSustainments } from '@/hooks/useSustainments';
 import type { SustainmentFunction } from '@/types/database';
 
 type Go = (place: { functionId: string | null; screen?: string | null }) => void;
@@ -25,25 +28,51 @@ const FLAT_SCREENS = 7;
  * The sidebar while a Sustainment is open, the application's own menu: its
  * home, each published function's screens with how many records wait to be
  * confirmed, then the functions' setup, where a draft says so. Functions are
- * added on the Sustainment's home.
+ * added on the Sustainment's home. The title's menu deletes the Sustainment.
  */
-export function SustainmentList({ sustainmentId, functionId, screen, onGo }: {
+export function SustainmentList({ sustainmentId, functionId, screen, onGo, onDeleted }: {
   sustainmentId: string | null;
   /** The open function, or null on the Sustainment's home. */
   functionId: string | null;
   /** Its open screen's key, 'definition', or null for its first. */
   screen: string | null;
   onGo: Go;
+  /** The Sustainment is gone: leave its page. */
+  onDeleted: () => void;
 }) {
   const { t } = useI18n();
-  const { data: sustainments } = useSustainments();
+  const { data: sustainments, deleteSustainment } = useSustainments();
   const sustainment = sustainments.find((s) => s.id === sustainmentId) ?? null;
   const { data: functions, loading } = useSustainmentFunctions(sustainment?.id ?? null);
   if (!sustainment) return null;
   const published = functions.filter((f) => f.status === 'published');
+  const remove = async () => {
+    const message = functions.length > 0
+      ? t('Delete “{name}” and its functions? This can’t be undone.', { name: sustainment.name })
+      : t('Delete “{name}”? This can’t be undone.', { name: sustainment.name });
+    if (!await appDialog.confirm(message)) return;
+    try {
+      await deleteSustainment(sustainment.id);
+      onDeleted();
+    } catch (e) {
+      const reason = e instanceof Error && (e.message === HAS_RECORDS || e.message === NOT_ALLOWED) ? e.message : 'The Sustainment could not be deleted. Please try again.';
+      void appDialog.alert(t(reason));
+    }
+  };
   return (
     <>
-      <SidebarTitle title={<span title={sustainment.name}>{sustainment.name}</span>} />
+      <SidebarTitle title={<span title={sustainment.name}>{sustainment.name}</span>} actions={(
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <SidebarRowAction label={t('Sustainment actions')} onClick={() => {}} className="size-6 justify-center text-muted-foreground hover:text-foreground">
+              <MoreHorizontal size={14} />
+            </SidebarRowAction>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" onCloseAutoFocus={(e) => e.preventDefault()}>
+            <DropdownMenuItem onSelect={() => void remove()}><MenuIcon name="delete" />{t('Delete Sustainment')}</DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      )} />
       <SidebarRow active={functionId === null} label={t('Home')} icon={<Home size={16} />} onClick={() => onGo({ functionId: null })} />
       {published.map((f) => (
         <FunctionMenu key={f.id} fn={f} named={published.length > 1} open={functionId === f.id} screen={screen} onGo={onGo} />

@@ -16,7 +16,7 @@ import { ItemIcon } from '@/Function/shared/itemIcon/ItemIcon';
 import { ItemIconButton, useItemLook } from '@/Function/shared/itemIcon/IconPicker';
 import { IslandHeader } from '@/Function/shared/MainIsland';
 import { DetailPage, PageHead } from '@/Function/shared/PageHead';
-import { ConceptSection } from '@/Function/shared/ConceptSection';
+import { ConceptSection, SECTION_CELL } from '@/Function/shared/ConceptSection';
 import { useSectionItems } from '@/Function/shared/sectionVisibility';
 import { ArtifactsSection } from '../ArtifactsSection';
 import { PortfolioRow, useWorkersByUser } from '../PortfolioRow';
@@ -107,7 +107,7 @@ export function VisionView({ visionId, onOpenPortfolio, onAddPortfolio }: {
         }>
           <ArtifactsSection subject={{ kind: 'vision', id: vision.id }} canAdd={canWork} />
           <ConceptSection page="vision" id="vision-portfolios" title={t('Portfolios')} count={portfolios.length}
-            columns={[{ key: 'progress', label: t('Progress') }, { key: 'owner', label: t('Owner') }]}
+            columns={[{ key: 'owner', label: t('Owner'), cell: SECTION_CELL.person, inset: true }, { key: 'progress', label: t('Progress'), cell: SECTION_CELL.progress }]}
             addLabel={t('Add Portfolio')} onAdd={() => onAddPortfolio(vision.id)} empty={portfolios.length === 0}>
             {(shows) => portfolios.map((s) => (
               <PortfolioRow key={s.id} portfolio={s} objects={objects} shows={shows}
