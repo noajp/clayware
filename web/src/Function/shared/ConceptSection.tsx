@@ -18,6 +18,7 @@ import { MenuIcon } from '@/ui/icons/MenuIcon';
 // Objects. One shape for all of them:
 //
 //   Title ▶ 3                              [display] + …
+//   Name                    Due date   Lead   Progress
 //   rows…            (empty: the heading alone)
 //
 // The title folds the section. "Display" picks which columns the rows show
@@ -26,7 +27,30 @@ import { MenuIcon } from '@/ui/icons/MenuIcon';
 // own "…" (beside its name) lists to show again (sectionVisibility).
 // =============================================================
 
-export interface SectionColumn { key: string; label: string }
+export interface SectionColumn {
+  key: string;
+  label: string;
+  /** The column's width (a SECTION_CELL entry). Given, the column's name
+   *  heads it above the rows, which use the same width. */
+  cell?: string;
+  /** The rows draw this column's value 8px in (a cell's own padding): its
+   *  name starts there too. */
+  inset?: boolean;
+}
+
+/** The widths the rows of these sections share, so a Portfolio's owner sits
+ *  under an Object's lead and every progress bar lines up. As a row narrows
+ *  (each row and the header measure themselves with @container), the columns
+ *  step aside right to left, and the name always keeps room to be read. */
+export const SECTION_CELL = {
+  type: 'w-20 shrink-0 @max-[620px]:hidden',
+  due: 'w-24 shrink-0 @max-[530px]:hidden',
+  person: 'w-28 shrink-0 @max-[420px]:hidden',
+  progress: 'w-24 shrink-0 @max-[260px]:hidden',
+} as const;
+
+/** The name cell every row of these sections starts with, after its icon. */
+export const SECTION_NAME = 'min-w-[7.5rem] flex-1 truncate text-left text-[13px] font-medium text-foreground';
 
 const storageKey = (id: string) => `clayware.section.${id}`;
 
@@ -134,7 +158,20 @@ export function ConceptSection({
       </div>
       {addAnchor}
       {/* Empty, the section is its heading alone: "+" is the way in. */}
-      {open && !empty && <div className="-mx-2">{children((key) => !hidden.has(key))}</div>}
+      {open && !empty && (
+        <div className="-mx-2">
+          {columns.some((c) => c.cell) && (
+            <div className="@container flex h-7 items-center gap-2 px-2 text-[12px] text-muted-foreground">
+              <span className="w-4 shrink-0" />
+              <span className="min-w-[7.5rem] flex-1">{t('Name')}</span>
+              {columns.filter((c) => c.cell && !hidden.has(c.key)).map((c) => (
+                <span key={c.key} className={`${c.cell} truncate ${c.inset ? 'pl-2' : ''}`}>{c.label}</span>
+              ))}
+            </div>
+          )}
+          {children((key) => !hidden.has(key))}
+        </div>
+      )}
     </section>
   );
 }

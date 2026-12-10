@@ -75,7 +75,7 @@ import { DueDateCell, LeadCell, TypeCell } from '@/Function/shared/listTable/cel
 import {
   DropdownMenuItem,
 } from '@/ui/dropdown-menu';
-import { ConceptSection } from '@/Function/shared/ConceptSection';
+import { ConceptSection, SECTION_CELL, SECTION_NAME } from '@/Function/shared/ConceptSection';
 import { useSectionItems } from '@/Function/shared/sectionVisibility';
 import { ArtifactsSection } from '../ArtifactsSection';
 import { PortfolioRow, useWorkersByUser } from '../PortfolioRow';
@@ -774,7 +774,7 @@ function StrategyDetailView({
               <ArtifactsSection subject={{ kind: 'strategy', id: strategy.id }} canAdd={canEdit} />
               {/* The Portfolios inside this one: each row opens its own page. */}
               <ConceptSection page="portfolio" id="portfolio-portfolios" title={t('Portfolios')} count={childStrategies.length}
-                columns={[{ key: 'progress', label: t('Progress') }, { key: 'owner', label: t('Owner') }]}
+                columns={[{ key: 'owner', label: t('Owner'), cell: SECTION_CELL.person, inset: true }, { key: 'progress', label: t('Progress'), cell: SECTION_CELL.progress }]}
                 addLabel={t('Add Portfolios')} onAdd={canEdit ? () => openPanel('portfolios') : undefined}
                 empty={childStrategies.length === 0}>
                 {(shows) => childStrategies.map((child) => (
@@ -790,7 +790,7 @@ function StrategyDetailView({
               </ConceptSection>
               {/* The Objects that carry it; each opens its own page, "+" adds one. */}
               <ConceptSection page="portfolio" id="portfolio-domains-objects" title={t('Objects')} count={selectedIds.size}
-                columns={[{ key: 'type', label: t('Type') }, { key: 'due', label: t('Due date') }, { key: 'lead', label: t('Lead') }, { key: 'progress', label: t('Progress') }]}
+                columns={[{ key: 'type', label: t('Type'), cell: SECTION_CELL.type, inset: true }, { key: 'due', label: t('Due date'), cell: SECTION_CELL.due, inset: true }, { key: 'lead', label: t('Lead'), cell: SECTION_CELL.person, inset: true }, { key: 'progress', label: t('Progress'), cell: SECTION_CELL.progress }]}
                 addLabel={t('Add Objects')} onAdd={canEdit ? () => openPanel('objects') : undefined}
                 empty={selectedIds.size === 0}>
                 {(shows) => <>
@@ -807,18 +807,19 @@ function StrategyDetailView({
                         // min-h locks the row against the Lead avatar's async
                         // image swap (Fallback initial -> loaded photo mounts a
                         // fraction of a px taller and visibly nudged the row).
-                        // The row measures itself (@container): as it narrows the
-                        // columns step aside — Type, then Due, then Lead, then
-                        // Progress — so the name always keeps room to be read.
+                        // Its columns are SECTION_CELL's, shared with the header
+                        // and the Portfolios above, so they line up.
                         className={`@container flex items-center gap-2 px-2 py-1 min-h-[2.375rem] rounded-md hover:bg-muted/40 transition-colors ${onOpenObject ? 'cursor-pointer' : ''}`}
                       >
-                        <ItemIcon icon={obj.icon} color={obj.color} size={16} className="text-muted-foreground" fallback={<ObjectIcon size={16} />} />
+                        <span className="flex w-4 shrink-0 items-center justify-center">
+                          <ItemIcon icon={obj.icon} color={obj.color} size={16} className="text-muted-foreground" fallback={<ObjectIcon size={16} />} />
+                        </span>
                         {onOpenObject
-                          ? <button type="button" onClick={(e) => { e.stopPropagation(); onOpenObject(obj.id); }} className="text-[13px] font-medium text-foreground truncate flex-1 min-w-[7.5rem] text-left">{obj.name}</button>
-                          : <span className="text-[13px] font-medium text-foreground truncate flex-1 min-w-[7.5rem]">{obj.name}</span>}
+                          ? <button type="button" onClick={(e) => { e.stopPropagation(); onOpenObject(obj.id); }} className={SECTION_NAME}>{obj.name}</button>
+                          : <span className={SECTION_NAME}>{obj.name}</span>}
                         {/* The cells already draw read-only when handed no handler;
                             membership decides whether they get one. */}
-                        {shows('type') && <div className="w-20 shrink-0 @max-[620px]:hidden" title={why} onClick={(e) => e.stopPropagation()}>
+                        {shows('type') && <div className={SECTION_CELL.type} title={why} onClick={(e) => e.stopPropagation()}>
                           <TypeCell
                             value={obj.type ?? null}
                             types={objectTypes}
@@ -826,13 +827,13 @@ function StrategyDetailView({
                             onAddType={canTypes ? handleAddType : undefined}
                           />
                         </div>}
-                        {shows('due') && <div className="w-24 shrink-0 @max-[530px]:hidden" title={why} onClick={(e) => e.stopPropagation()}>
+                        {shows('due') && <div className={SECTION_CELL.due} title={why} onClick={(e) => e.stopPropagation()}>
                           <DueDateCell obj={obj} onObjectUpdate={editable ? handleObjectUpdate : undefined} />
                         </div>}
-                        {shows('lead') && <div className="w-28 shrink-0 @max-[420px]:hidden" title={why} onClick={(e) => e.stopPropagation()}>
+                        {shows('lead') && <div className={SECTION_CELL.person} title={why} onClick={(e) => e.stopPropagation()}>
                           <LeadCell obj={obj} workers={workers} onObjectUpdate={editable ? handleObjectUpdate : undefined} />
                         </div>}
-                        {shows('progress') && <div className="w-24 shrink-0 flex items-center gap-1.5 @max-[260px]:hidden">
+                        {shows('progress') && <div className={`${SECTION_CELL.progress} flex items-center gap-1.5`}>
                           <ProgressBelt value={progress} className="flex-1" />
                           <span className="text-[11px] text-muted-foreground w-7 text-right tabular-nums shrink-0">{progress}%</span>
                         </div>}
