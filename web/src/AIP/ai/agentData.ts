@@ -267,15 +267,6 @@ export async function fetchElementStartStates(elementIds: readonly string[]): Pr
   return { elementStatus, runStatuses };
 }
 
-/** A person closed an Element (done or cancelled): under a Portfolio set to go on by itself, the
- *  engine starts the AI Elements it unblocks. Returns how many started; 0
- *  when the Portfolio waits for review, or on any failure. */
-export async function advanceFromElement(elementId: string): Promise<number> {
-  const { data, error } = await supabase.functions.invoke('clay', { body: { advance: elementId } });
-  if (error) return 0;
-  return Array.isArray((data as { started?: unknown })?.started) ? (data as { started: unknown[] }).started.length : 0;
-}
-
 async function cancelAgentRun(runId: string, errorDetail?: string): Promise<void> {
   const { error } = await supabase
     .from('agent_runs')

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { asDependencyKind, dependencyConflicts, endsOfKind, kindOfEnds, linkWouldLoop } from '@/Function/shared/objectDependencyModel';
-import { linkRoute, roundedPath, separateLanes } from '@/ActivitySpace/execution/element/gantt/ganttRange';
+import { linkRoute, roundedPath, separateLanes } from '@/ActivitySpace/execution/object/timeline/ganttRange';
 
 describe('linkWouldLoop', () => {
   const links = [{ blocker: 'a', blocked: 'b' }, { blocker: 'b', blocked: 'c' }];

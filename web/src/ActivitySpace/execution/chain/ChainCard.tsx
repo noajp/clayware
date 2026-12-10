@@ -1,22 +1,17 @@
 'use client';
 
-import { AlertTriangle, Check, Flag, Hand, Pause, Plus } from '@/ui/icons';
+import { AlertTriangle, Check, Flag, Hand, Pause } from '@/ui/icons';
 import { Button } from '@/ui/button';
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/ui/dropdown-menu';
 import { cn } from '@/lib/utils';
-import { ObjectIcon } from '@/Function/shared/conceptIcons';
-import { ItemIcon } from '@/Function/shared/itemIcon/ItemIcon';
 import { useI18n } from '@/Function/i18n/I18nProvider';
 import { ElementCard } from '@/ActivitySpace/execution/element/board/ElementCard';
 import { WaitingChip } from '@/ActivitySpace/execution/element/board/BoardColumn';
 import { traceHeadline, traceStatusWord, VERDICT_FAIL_WORD } from '@/Function/shared/workTrace';
-import { STATUS } from '@/shared/designTokens';
 import type { ElementWithDetails } from '@/types/database';
 import type { RoundSummary } from '@/hooks/definitionData';
-import type { ChainStatus } from './ExecutionChain';
 import type { WaitingReason } from './waiting';
 import {
-  type ActionState, type FleetElement, type FleetObjectRow, type MissionRunRow,
+  type ActionState, type FleetElement, type MissionRunRow,
 } from '@/ActivitySpace/strategy/initiative/mission/missionModel';
 import { STATE_LABEL, stateColor } from '@/ActivitySpace/strategy/initiative/mission/MissionPanels';
 
@@ -164,41 +159,3 @@ export function ChainCard({ element, object, detail, busy = false, reason = null
         onHandOver={onHandOver} />} />
   );
 }
-
-/** A column's "+": the chain spans Objects, so the one question a host
- *  must ask is which Object the new Element belongs to. Only written
- *  Objects are offered. */
-export function AddElementMenu({ status, objects, onAdd }: {
-  status: ChainStatus;
-  objects: FleetObjectRow[];
-  onAdd: (status: ChainStatus, objectId: string) => void;
-}) {
-  const { t } = useI18n();
-  const label = t('Add Element to {column}', { column: t(STATUS[status].label) });
-  // Inside one Object there is nothing to ask: the Element goes there.
-  if (objects.length === 1) {
-    return (
-      <Button variant="ghost" size="icon-xs" type="button" title={label} aria-label={label} onClick={() => onAdd(status, objects[0].id)}>
-        <Plus className="h-3.5 w-3.5" />
-      </Button>
-    );
-  }
-  return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <Button variant="ghost" size="icon-xs" type="button" title={label} aria-label={label}>
-          <Plus className="h-3.5 w-3.5" />
-        </Button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end">
-        {objects.map((o) => (
-          <DropdownMenuItem key={o.id} onClick={() => onAdd(status, o.id)}>
-            <ItemIcon icon={o.icon ?? null} color={o.color ?? null} size={12} fallback={<ObjectIcon size={12} />} />
-            <span className="truncate">{o.name}</span>
-          </DropdownMenuItem>
-        ))}
-      </DropdownMenuContent>
-    </DropdownMenu>
-  );
-}
-
