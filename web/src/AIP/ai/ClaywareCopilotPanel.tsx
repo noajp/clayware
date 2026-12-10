@@ -76,17 +76,18 @@ const QUICK_STARTERS = [
 
 /**
  * Clay's size on the Agent screen, by the stage's height (cqh): minimum, default and
- * maximum in one clamp. Empty, Clay is the subject; in a conversation Clay steps back
- * so the messages get the room, but stays in view the whole time.
+ * maximum in one clamp. Clay greets on the empty screen; once a message is sent Clay
+ * leaves the stage and the conversation takes all of it — each answer carries Clay's
+ * own small mark.
  */
 const CLAY_SIZE = {
-  page: { empty: 'clamp(112px, 26cqh, 176px)', chat: 'clamp(72px, 14cqh, 120px)' },
-  floating: { empty: 'clamp(48px, 20cqh, 112px)', chat: 'clamp(32px, 10cqh, 56px)' },
+  page: { empty: 'clamp(112px, 26cqh, 176px)', chat: '0px' },
+  floating: { empty: 'clamp(48px, 20cqh, 112px)', chat: '0px' },
 } as const;
 
 /**
  * The glide between the empty and the chatting layout: a move within the screen. Under
- * reduced motion the app's global rule makes it instant; Clay still stays on screen.
+ * reduced motion the app's global rule makes it instant.
  */
 const GLIDE_EASE = 'duration-[380ms] ease-[cubic-bezier(0.645,0.045,0.355,1)]';
 const GLIDE = `transition-[flex-grow,width,height] ${GLIDE_EASE}`;
@@ -802,22 +803,21 @@ export function ClaywareCopilotPanel({ open, onOpenChange, subject = null, varia
       {/* One AI panel across the app: on Slides it is the open deck's
           assistant (its conversation and composer), elsewhere Clayware's. */}
       {subject?.kind === 'slides' ? <SlidesAssistant /> : (
-        /* One layout for the whole conversation. Clay stays on screen: empty, the
-           spacers centre Clay and the composer together; once a message is sent the
-           spacers fold and the conversation opens between them, so Clay glides up and
-           the composer down instead of the screen switching. Sizes follow the stage
-           height (container units). */
+        /* One layout for the whole conversation. Empty, the spacers centre Clay and
+           the composer together; once a message is sent the spacers fold, Clay
+           leaves, and the conversation opens above the composer instead of the
+           screen switching. Sizes follow the stage height (container units). */
         <div className="flex min-h-0 flex-1 flex-col overflow-y-auto [container-type:size]">
           <div aria-hidden className={GLIDE} style={{ flexGrow: isEmpty ? 1 : 0 }} />
 
-          <div className={`flex flex-none flex-col items-center ${page ? 'px-6 pt-2' : 'px-3'}`}>
+          <div className={`flex flex-none flex-col items-center ${page && isEmpty ? 'px-6 pt-2' : page ? 'px-6' : 'px-3'}`}>
             <div
               onMouseEnter={() => setClayHover(true)}
               onMouseLeave={() => setClayHover(false)}
               className={GLIDE}
               style={{ width: claySize, height: claySize }}
             >
-              <ClayAvatar size="stage" mood={clayMood} orbitable onTap={triggerClayCheer} />
+              {isEmpty && <ClayAvatar size="stage" mood={clayMood} orbitable onTap={triggerClayCheer} />}
             </div>
             <Reveal open={isEmpty} className="w-full">
               <div className="flex flex-col items-center pt-3 text-center">
