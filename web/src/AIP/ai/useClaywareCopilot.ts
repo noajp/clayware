@@ -20,7 +20,7 @@ import type { ChatEffortLevel, ChatModelId } from './claySettings';
 import type { ChatTurnUsage } from './chatMeter';
 import type { ChatRef } from './composerTriggers';
 import { latestMessageStepIdx, nextPollDelayMs } from './copilotLiveSync';
-import { liveTurnFromSteps } from './copilotSteps';
+import { liveTurnFromSteps, withStoppedTurn } from './copilotSteps';
 import { runStopOf, type RunStop } from './runStop';
 
 // ──────────────────────────────────────────────────────────────────────────
@@ -247,7 +247,7 @@ export interface CopilotMessage {
   /** Effort level requested for this turn (CUX-10 / chat-effort-toggle). */
   effort?: ChatEffortLevel;
   /** Web search / fetch sources consulted during this turn (CUX-14). */
-  sources?: { url: string; host: string; title?: string; pageAge?: string }[];
+  sources?: { url: string; host: string; title?: string; pageAge?: string; cited?: true }[];
   /** Explicit @mention / /harness references attached to a user message (CUX-12 / CUX-13). */
   refs?: ChatRef[];
 }
@@ -525,6 +525,10 @@ export function useClaywareCopilot(options: CopilotHookOptions = {}) {
       return;
     }
     setStopping(true);
+    // The turn as it stands on screen, kept in case the record has not
+    // landed it by the time the wait ends.
+    const shown = messagesRef.current[messagesRef.current.length - 1];
+    const partial = shown?.role === 'assistant' && !shown.done ? shown : null;
     const wait = (async () => {
       await retireCopilotRun(runId).catch(() => undefined);
       const deadline = Date.now() + STOP_WAIT_MS;
@@ -539,7 +543,14 @@ export function useClaywareCopilot(options: CopilotHookOptions = {}) {
       }
       if (followGenRef.current !== gen) return;
       const reloaded = await reloadKept(sessionId);
-      if (!reloaded) settleLast();
+      if (reloaded) setMessages((prev) => withStoppedTurn(prev, partial));
+      else {
+        setMessages((prev) => {
+          const last = prev[prev.length - 1];
+          const head = last?.role === 'assistant' && !last.done ? prev.slice(0, -1) : prev;
+          return withStoppedTurn(head, partial ?? (last?.role === 'assistant' && !last.done ? last : null));
+        });
+      }
       if (followGenRef.current === gen) {
         setStopping(false);
         setStreaming(false);

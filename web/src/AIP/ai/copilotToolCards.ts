@@ -13,6 +13,10 @@ export interface ToolCardModel {
   name: string;
   /** The summary: a translatable verb, and the call's subject when it has one. */
   verb: string | null;
+  /** What kind of record the call touched, read from its name
+   *  (createNote → "Note", listObjects → "Objects"); null when the name
+   *  says nothing more than the verb. */
+  target: string | null;
   subject: string | null;
   kind: ToolCardKind;
   status: 'running' | 'success' | 'error';
@@ -33,6 +37,22 @@ const SERVER_STEPS: { prefix: string; name: string; kind: ToolCardKind; verb: st
 /** The input fields that name what a call is about, in the order tried. */
 const SUBJECT_KEYS = ['title', 'name', 'query', 'q', 'url', 'path', 'search', 'text', 'id', 'elementId', 'strategyId'];
 
+const VERB_PREFIX = /^(?:create|add|insert|start|list|get|find|search|read|query|analyze|update|set|toggle|move|link|unlink|patch|place|delete|remove|bulk(?:Update|Delete)?)(?=[A-Z])/;
+
+/** Pure. The kind of record a board tool works on, from its name: the
+ *  words after the verb (createNote → "Note", bulkDeleteElements →
+ *  "Elements", getElementHistory → "Element History"). An integration's
+ *  tool (gmail_e895__gmail_search) reads as its own command. */
+export function toolTargetOf(name: string): string | null {
+  const own = name.includes('__') ? name.slice(name.lastIndexOf('__') + 2) : null;
+  if (own) return own.replace(/_/g, ' ');
+  let rest = name.replace(VERB_PREFIX, '');
+  if (rest === name) return null;
+  rest = rest.replace(/^(?:Update|Delete)(?=[A-Z])/, '');
+  const words = rest.replace(/([a-z0-9])([A-Z])/g, '$1 $2').trim();
+  return words || null;
+}
+
 function subjectOf(input: Record<string, unknown> | undefined): string | null {
   if (!input) return null;
   for (const key of SUBJECT_KEYS) {
@@ -52,7 +72,7 @@ export function toolCardOf(event: ToolEvent): ToolCardModel {
   if (server) {
     const rest = event.name.slice(server.prefix.length).replace(/^[:：]\s*/, '').trim();
     return {
-      name: server.name, verb: server.verb, subject: rest || null, kind: server.kind, status, result, error,
+      name: server.name, verb: server.verb, target: null, subject: rest || null, kind: server.kind, status, result, error,
       ...(rest ? { args: server.kind === 'fetch' ? { url: rest } : server.kind === 'code' ? { command: rest } : { query: rest } } : {}),
     };
   }
@@ -60,7 +80,21 @@ export function toolCardOf(event: ToolEvent): ToolCardModel {
   const verb = toolVerb(event.name, event.input);
   const kind: ToolCardKind = verb === 'Creating' ? 'create' : verb === 'Updating' ? 'update' : verb === 'Deleting' ? 'delete' : 'read';
   return {
-    name: event.name, verb, subject: subjectOf(event.input), kind, status, result, error,
+    name: event.name, verb, target: toolTargetOf(event.name), subject: subjectOf(event.input), kind, status, result, error,
     ...(event.input && Object.keys(event.input).length ? { args: event.input } : {}),
   };
+}
+
+/** Pure. How many of a turn's calls failed and were not made good by a
+ *  later successful call of the same tool — the failures that still
+ *  stand once the turn is over. A call retried until it worked is not
+ *  one: the answer shows what came of it. */
+export function standingFailures(events: readonly ToolEvent[]): number {
+  let standing = 0;
+  events.forEach((e, i) => {
+    if (!e.result || e.result.ok) return;
+    const madeGood = events.slice(i + 1).some((later) => later.name === e.name && later.result?.ok);
+    if (!madeGood) standing++;
+  });
+  return standing;
 }

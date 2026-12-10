@@ -1,6 +1,7 @@
 // The promotion driver: one-off work becomes a standing harness — moved verbatim from clay/index.ts (ATHP-022 Stage 1).
 // Shared run plumbing (ExecArgs, addStep, execute, …) stays in index.ts; this file imports it from there.
 
+import { replyTextOf } from "../../../_shared/replyText.ts";
 import { type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
 import Anthropic from "npm:@anthropic-ai/sdk@0.110.0";
 import { errorMessage } from "../../../_shared/boardTools.ts";
@@ -506,7 +507,7 @@ export async function promote(a: ExecArgs, said: string): Promise<void> {
       });
       requestSnapshot = nextSnap;
       const blocks = (res.content ?? []) as { type: string; text?: string }[];
-      const words = blocks.filter((b) => b.type === "text" && b.text?.trim()).map((b) => b.text!.trim()).join("\n\n");
+      const words = replyTextOf(blocks);
       if (words && blocks.some((b) => b.type === "tool_use")) await addStep(admin, run.id, "reply", words.split("\n")[0].slice(0, 200), words);
       return turn;
     },

@@ -8,6 +8,7 @@
 
 import type { ModelUsage, UsageMeta } from "./aiPricing.ts";
 import { HARNESS_CONTINUE_MARK } from "./clayVoice.ts";
+import { replyTextOf } from "./replyText.ts";
 import type { CompensationSummary, FinishClaim } from "./finishClaims.ts";
 import { toolResultContent, type ToolImage, type ToolResultBlock } from "./toolResultImages.ts";
 
@@ -387,7 +388,7 @@ export function toolCalls(content: Block[]): ToolCall[] {
 }
 
 function textOf(content: Block[]): string {
-  return content.filter((b) => b.type === "text" && typeof b.text === "string").map((b) => b.text as string).join("\n").trim();
+  return replyTextOf(content);
 }
 
 /**

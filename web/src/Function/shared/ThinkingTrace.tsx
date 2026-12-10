@@ -28,7 +28,7 @@ export type ThinkingStep = {
   detail?: ReactNode;
 };
 
-export function ThinkingTrace({ working, steps = [], seconds: kept, progress, defaultOpen = false, className }: {
+export function ThinkingTrace({ working, steps = [], seconds: kept, progress, defaultOpen = false, failures, footer, className }: {
   working: boolean;
   steps?: ThinkingStep[];
   /** How long it took, where the host knows; otherwise measured here. */
@@ -37,6 +37,11 @@ export function ThinkingTrace({ working, steps = [], seconds: kept, progress, de
   progress?: string | null;
   /** Open from the start, whether or not it is at work. */
   defaultOpen?: boolean;
+  /** The failures the title names, where the host knows better than the
+   *  steps' marks (a failed call retried until it worked no longer stands). */
+  failures?: number;
+  /** Shown under the steps when they are open, e.g. a link to the full record. */
+  footer?: ReactNode;
   className?: string;
 }) {
   const { t } = useI18n();
@@ -51,7 +56,7 @@ export function ThinkingTrace({ working, steps = [], seconds: kept, progress, de
 
   if (!working && steps.length === 0) return null;
   const expanded = steps.length > 0 && (manual ?? working);
-  const failed = steps.filter((s) => s.status === 'error').length;
+  const failed = failures ?? steps.filter((s) => s.status === 'error').length;
   const workingLine = <WorkingLine working={working} seconds={seconds} progress={progress} />;
   if (steps.length === 0) return <div className={cn('text-[13px] leading-5', className)}>{workingLine}</div>;
 
@@ -77,6 +82,7 @@ export function ThinkingTrace({ working, steps = [], seconds: kept, progress, de
             ))}
           </ol>
           <div className="pt-0.5">{workingLine}</div>
+          {footer}
         </div>
       </div>
     </div>

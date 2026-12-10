@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { formatToolDuration, highlightTokens, toolCallText } from '@/Function/shared/toolCallFormat';
-import { toolCardOf } from '@/AIP/ai/copilotToolCards';
+import { standingFailures, toolCardOf, toolTargetOf } from '@/AIP/ai/copilotToolCards';
 
 describe('formatToolDuration', () => {
   it('reads ms, tenths, minutes, hours and days', () => {
@@ -38,7 +38,7 @@ describe('highlightTokens', () => {
 describe('toolCardOf', () => {
   it('reads a board tool call: its verb, subject, status and what came back', () => {
     expect(toolCardOf({ name: 'listElements', input: { query: '期限' }, result: { ok: true, rows: 17 } })).toEqual({
-      name: 'listElements', verb: 'Reading', subject: '期限', kind: 'read', status: 'success',
+      name: 'listElements', verb: 'Reading', target: 'Elements', subject: '期限', kind: 'read', status: 'success',
       args: { query: '期限' }, result: { rows: 17 }, error: undefined,
     });
     expect(toolCardOf({ name: 'createElement', input: { title: 'A' } })).toMatchObject({ kind: 'create', status: 'running', subject: 'A' });
@@ -55,5 +55,41 @@ describe('toolCardOf', () => {
       .toMatchObject({ name: 'web_fetch', kind: 'fetch', args: { url: 'https://example.com' } });
     expect(toolCardOf({ name: '検索結果を絞り込み', result: { ok: true } }))
       .toMatchObject({ name: 'code_execution', kind: 'code', subject: null });
+  });
+});
+
+describe('toolTargetOf', () => {
+  it('names the kind of record a tool works on', () => {
+    expect(toolTargetOf('createNote')).toBe('Note');
+    expect(toolTargetOf('listObjects')).toBe('Objects');
+    expect(toolTargetOf('bulkDeleteElements')).toBe('Elements');
+    expect(toolTargetOf('getElementHistory')).toBe('Element History');
+    expect(toolTargetOf('startElementRuns')).toBe('Element Runs');
+    expect(toolTargetOf('gmail_e895__gmail_search')).toBe('gmail search');
+  });
+
+  it('says nothing for a name that is only a verb or reads otherwise', () => {
+    expect(toolTargetOf('remember')).toBeNull();
+    expect(toolTargetOf('propose_connection')).toBeNull();
+    expect(toolTargetOf('settings')).toBeNull();
+  });
+});
+
+describe('standingFailures', () => {
+  it('does not count a failure a later call of the same tool made good', () => {
+    expect(standingFailures([
+      { name: 'createNote', result: { ok: false, error: 'parentId is required' } },
+      { name: 'listObjects', result: { ok: true, rows: 11 } },
+      { name: 'createNote', result: { ok: true } },
+    ])).toBe(0);
+  });
+
+  it('counts failures that still stand, and not calls still running', () => {
+    expect(standingFailures([
+      { name: 'createNote', result: { ok: true } },
+      { name: 'createNote', result: { ok: false, error: 'denied' } },
+      { name: 'gmail_search', result: { ok: false, error: 'auth' } },
+      { name: 'listObjects' },
+    ])).toBe(2);
   });
 });

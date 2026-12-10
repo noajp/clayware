@@ -54,6 +54,7 @@
 // to its own continuation in memory, and a run that outlives the session
 // pauses until the person opens it again.
 
+import { replyTextOf } from "../_shared/replyText.ts";
 import { applyHeldReadings, applyReadings, constraintOfferForConversation, elementDelegation, loadActiveConstraints, loadBoundMeasures, loadContext, loadDefinition, loadUpstream } from "./engine/contextLoad.ts";
 export { applyReadings, elementDelegation, loadActiveConstraints, loadBoundMeasures, loadContext, loadDefinition } from "./engine/contextLoad.ts";
 import { addStep, deleteStep, failRun, finishRun, nextStepIdx, noteMemoryUse, pauseOnError, stepBase, stepNext, updateStep, usedIdsOf } from "./engine/runLifecycle.ts";
@@ -1001,7 +1002,7 @@ async function converse(a: ExecArgs, said: string): Promise<void> {
       requestSnapshot = nextSnap;
       // Words said on the way, before the tools they lead into, are part of the conversation.
       const blocks = (res.content ?? []) as { type: string; text?: string }[];
-      const words = blocks.filter((b) => b.type === "text" && b.text?.trim()).map((b) => b.text!.trim()).join("\n\n");
+      const words = replyTextOf(blocks);
       if (words && blocks.some((b) => b.type === "tool_use")) await addStep(admin, run.id, "reply", words.split("\n")[0].slice(0, 200), words);
       for (const line of webSteps(res.content ?? [])) await addStep(admin, run.id, "action", line);
       return turn;

@@ -1,7 +1,7 @@
 import { isStopStep } from './runStop';
 import type {
   ChatPlanStep, ChatQuestionRef, ChatStartProposal, CopilotConnectionProposal,
-  CopilotCredentialAsk, CreatedEntity, DeletedBatch, ToolEvent,
+  CopilotCredentialAsk, CopilotMessage, CreatedEntity, DeletedBatch, ToolEvent,
 } from './useClaywareCopilot';
 
 // A Copilot turn in progress, read from its run's steps — the live
@@ -301,4 +301,17 @@ export function liveTurnFromSteps(steps: readonly CopilotStepRow[]): {
   }
   const content = [...segments, ...(draft.trim() ? [draft] : [])].join('\n\n');
   return { content, toolEvents, connections, credentials, plan, questions, startRequests, progress };
+}
+
+/** Pure. The conversation shown after the person stops a turn: the kept
+ *  record, and — when the record does not hold the stopped turn yet (the
+ *  engine lands it after the wait, as a stop in a long code run does) —
+ *  the turn as it stood on screen, marked stopped. Its unfinished steps
+ *  keep no result: a settled turn reads those as stopped. A stop never
+ *  leaves only the question behind. */
+export function withStoppedTurn(kept: readonly CopilotMessage[], partial: CopilotMessage | null | undefined): CopilotMessage[] {
+  const out = kept.slice();
+  if (!partial || partial.role !== 'assistant' || out[out.length - 1]?.role === 'assistant') return out;
+  out.push({ ...partial, done: true, stopped: true, progress: undefined });
+  return out;
 }
