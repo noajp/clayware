@@ -1,0 +1,185 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256" fill="none">
+  <defs>
+    <!-- Pair A gradients -->
+    <linearGradient id="gradA1" x1="145" y1="28" x2="36" y2="142" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#D4A97B"/>
+      <stop offset="16%" stop-color="#F2DFC3"/>
+      <stop offset="44%" stop-color="#E1BC8E"/>
+      <stop offset="68%" stop-color="#C4915C"/>
+      <stop offset="86%" stop-color="#AE7842"/>
+      <stop offset="100%" stop-color="#8A5729"/>
+    </linearGradient>
+    <linearGradient id="gradA2" x1="175" y1="48" x2="66" y2="162" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#D0A374"/>
+      <stop offset="18%" stop-color="#F2DFC1"/>
+      <stop offset="48%" stop-color="#DCB686"/>
+      <stop offset="72%" stop-color="#BD8953"/>
+      <stop offset="88%" stop-color="#A8713B"/>
+      <stop offset="100%" stop-color="#865326"/>
+    </linearGradient>
+    <linearGradient id="gradA2Bevel" x1="160" y1="70" x2="80" y2="168" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#C29160"/>
+      <stop offset="55%" stop-color="#A46F3C"/>
+      <stop offset="100%" stop-color="#76471E"/>
+    </linearGradient>
+    <linearGradient id="gradAShadowBand" x1="45" y1="112" x2="65" y2="158" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#76461E" stop-opacity="0"/>
+      <stop offset="55%" stop-color="#76461E" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#5E3512" stop-opacity="0.42"/>
+    </linearGradient>
+
+    <!-- Pair B gradients -->
+    <linearGradient id="gradB1" x1="22" y1="145" x2="122" y2="205" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#E6C9A2"/>
+      <stop offset="25%" stop-color="#F5E4C8"/>
+      <stop offset="58%" stop-color="#CE9E68"/>
+      <stop offset="85%" stop-color="#AD7740"/>
+      <stop offset="100%" stop-color="#925E2C"/>
+    </linearGradient>
+    <linearGradient id="gradB2" x1="22" y1="192" x2="105" y2="224" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#D9B487"/>
+      <stop offset="30%" stop-color="#F2DFC3"/>
+      <stop offset="68%" stop-color="#CE9E68"/>
+      <stop offset="100%" stop-color="#A06B37"/>
+    </linearGradient>
+    <linearGradient id="gradBShadowLobe" x1="56" y1="216" x2="102" y2="216" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#986332" stop-opacity="0.40"/>
+      <stop offset="100%" stop-color="#804E20" stop-opacity="0.78"/>
+    </linearGradient>
+
+    <!-- Pair C gradients -->
+    <linearGradient id="gradC1" x1="70" y1="242" x2="232" y2="165" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#C49664"/>
+      <stop offset="24%" stop-color="#AE7843"/>
+      <stop offset="52%" stop-color="#CA9B67"/>
+      <stop offset="82%" stop-color="#E8CAA0"/>
+      <stop offset="100%" stop-color="#F2DFC3"/>
+    </linearGradient>
+    <linearGradient id="gradC2" x1="108" y1="262" x2="225" y2="198" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#9B6736"/>
+      <stop offset="28%" stop-color="#B37D47"/>
+      <stop offset="62%" stop-color="#D0A270"/>
+      <stop offset="100%" stop-color="#E8CAA0"/>
+    </linearGradient>
+    <linearGradient id="gradCFacet" x1="250" y1="142" x2="215" y2="232" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#925E2E"/>
+      <stop offset="45%" stop-color="#B37E49"/>
+      <stop offset="100%" stop-color="#C79764"/>
+    </linearGradient>
+
+    <!-- Exact Band Shapes -->
+    <path id="pathB1" d="M 20.0 120.5
+                         C 21.0 132.5, 31.5 144.8, 47.0 153.8
+                         L 130.5 202.0
+                         L 107.5 222.8
+                         L 44.0 186.2
+                         C 26.5 176.2, 20.0 164.0, 20.0 150.0
+                         Z"/>
+    <path id="pathB2" d="M 20.0 171.0
+                         C 21.5 180.0, 29.5 186.2, 40.5 190.0
+                         L 104.5 227.0
+                         L 92.0 226.0
+                         C 76.0 230.0, 52.0 229.5, 38.0 222.0
+                         C 24.5 214.5, 20.0 202.5, 20.0 189.0
+                         Z"/>
+    <path id="pathC1" d="M 54.5 234.5
+                         C 72.0 235.2, 87.0 232.8, 102.0 224.2
+                         L 251.5 138.8
+                         L 229.5 185.5
+                         L 138.0 237.8
+                         C 120.0 248.2, 111.0 253.0, 99.0 252.8
+                         C 84.0 252.4, 71.0 240.0, 54.5 234.5 Z"/>
+    <path id="pathC2" d="M 98.5 257.5
+                         C 111.0 258.5, 122.0 253.5, 136.0 245.5
+                         L 226.5 192.0
+                         L 251.5 189.0
+                         C 251.5 207.5, 239.0 222.5, 209.5 236.2
+                         L 153.0 268.8
+                         C 138.0 276.0, 121.0 274.0, 98.5 257.5 Z"/>
+
+    <!-- Combined C shape including shared right wing -->
+    <path id="pathCAll" d="M 54.5 234.5
+                           C 72.0 235.2, 87.0 232.8, 102.0 224.2
+                           L 251.5 138.8
+                           L 251.5 189.0
+                           C 251.5 207.5, 239.0 222.5, 209.5 236.2
+                           L 153.0 268.8
+                           C 138.0 276.0, 121.0 274.0, 98.5 257.5
+                           C 111.0 258.5, 122.0 253.5, 136.0 245.5
+                           L 226.5 192.0
+                           L 229.5 185.5
+                           L 138.0 237.8
+                           C 120.0 248.2, 111.0 253.0, 99.0 252.8
+                           C 84.0 252.4, 71.0 240.0, 54.5 234.5 Z"/>
+
+    <!-- Masks for clean transparent gaps between overlapping ribbons -->
+    <mask id="maskA" maskUnits="userSpaceOnUse" x="0" y="0" width="272" height="293">
+      <rect x="0" y="0" width="272" height="293" fill="white"/>
+      <use href="#pathB1" fill="black" stroke="black" stroke-width="11.5" stroke-linejoin="round"/>
+    </mask>
+    <mask id="maskB" maskUnits="userSpaceOnUse" x="0" y="0" width="272" height="293">
+      <rect x="0" y="0" width="272" height="293" fill="white"/>
+      <use href="#pathC1" fill="black" stroke="black" stroke-width="11.0" stroke-linejoin="round"/>
+      <use href="#pathC2" fill="black" stroke="black" stroke-width="11.0" stroke-linejoin="round"/>
+    </mask>
+
+    <clipPath id="clipB1"><use href="#pathB1"/></clipPath>
+    <clipPath id="clipB2"><use href="#pathB2"/></clipPath>
+    <clipPath id="clipCAll"><use href="#pathCAll"/></clipPath>
+  </defs>
+
+  <g transform="translate(5.825, -3.625) scale(0.9)">
+    <!-- PAIR A (Back) -->
+    <g mask="url(#maskA)">
+      <path d="M 135.5 20.0
+               L 163.8 36.3
+               L 88.0 80.1
+               C 66.0 92.8, 49.5 103.5, 49.5 122.0
+               L 49.5 156.0
+               L 23.5 141.0
+               L 23.5 103.0
+               C 23.5 85.0, 42.0 74.0, 72.0 56.7
+               Z"
+            fill="url(#gradA1)"/>
+      <path d="M 169.8 39.8
+               L 198.5 56.4
+               L 114.0 105.2
+               C 95.0 116.2, 83.5 123.0, 83.5 138.0
+               L 83.5 174.0
+               L 55.0 158.0
+               L 55.0 124.0
+               C 55.0 107.0, 68.0 98.6, 90.0 85.9
+               Z"
+            fill="url(#gradA2)"/>
+      <path d="M 198.5 56.4
+               L 114.0 105.2
+               C 95.0 116.2, 83.5 123.0, 83.5 138.0
+               L 83.5 174.0
+               L 80.5 172.2
+               L 80.5 138.0
+               C 80.5 121.5, 92.0 114.5, 112.0 103.0
+               L 195.5 54.6 Z"
+            fill="url(#gradA2Bevel)" opacity="0.55"/>
+      <path d="M 23.5 108 L 83.5 142 L 83.5 174 L 23.5 141 Z" fill="url(#gradAShadowBand)"/>
+    </g>
+
+    <!-- PAIR B (Middle) -->
+    <g mask="url(#maskB)">
+      <g clip-path="url(#clipB1)">
+        <use href="#pathB1" fill="url(#gradB1)"/>
+        <path d="M 85 175 C 90 192, 82 208, 70 218 L 135 225 L 135 175 Z" fill="url(#gradBShadowLobe)" opacity="0.38"/>
+      </g>
+      <g clip-path="url(#clipB2)">
+        <use href="#pathB2" fill="url(#gradB2)"/>
+        <path d="M 88 202 C 78 214, 62 224, 46 227 L 106 232 L 110 205 Z" fill="url(#gradBShadowLobe)" opacity="0.62"/>
+      </g>
+    </g>
+
+    <!-- PAIR C (Front) -->
+    <g clip-path="url(#clipCAll)">
+      <path d="M 50 225 L 252 135 L 252 192 L 105 262 L 50 245 Z" fill="url(#gradC1)"/>
+      <path d="M 90 250 L 252 185 L 252 240 L 130 280 L 90 265 Z" fill="url(#gradC2)"/>
+      <path d="M 251.5 138.8 L 255 138.8 L 255 240 L 204 240 L 206.5 234.5 Z" fill="url(#gradCFacet)"/>
+    </g>
+  </g>
+</svg>
