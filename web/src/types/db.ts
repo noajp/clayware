@@ -359,6 +359,7 @@ interface RowChecks {
   intent_escalations: Compatible<TableRow<'intent_escalations'>, H.IntentEscalation>
   intent_next_actions: Compatible<TableRow<'intent_next_actions'>, H.IntentNextAction>
   object_milestones: Compatible<TableRow<'object_milestones'>, H.ObjectMilestone>
+  object_sections: Compatible<TableRow<'object_sections'>, H.ObjectSection>
   agent_runs: Compatible<TableRow<'agent_runs'>, H.AgentRun>
   agent_run_steps: Compatible<TableRow<'agent_run_steps'>, H.AgentRunStep>
   integrations: Compatible<TableRow<'integrations'>, H.Integration>

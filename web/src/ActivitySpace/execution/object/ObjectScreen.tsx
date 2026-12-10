@@ -2,8 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Button } from '@/ui/button';
-import { Plus } from '@/ui/icons';
+import { Rows3 } from '@/ui/icons';
 import { TabBar } from '@/Frame/TabBar';
 import { ObjectIcon } from '@/Frame/icons';
 import { useI18n } from '@/Function/i18n/I18nProvider';
@@ -14,6 +13,9 @@ import { openInApp } from '@/Function/shared/appNavigation';
 import { isArchivedObject } from '@/Function/shared/objectArchive';
 import { SectionMenuItems } from '@/Function/shared/sectionVisibility';
 import { ViewOnlyBadge } from '@/Function/shared/ViewOnlyBadge';
+import { AddMenu } from '@/Function/shared/AddMenu';
+import { ElementProgressMark } from '@/Function/shared/ElementProgressMark';
+import { useObjectSections } from '@/hooks/objectSectionData';
 import { WidgetActionSlotProvider, WidgetActionSlotTarget } from '@/Function/widget';
 import { ObjectDetailView } from '@/ActivitySpace/execution/object/ObjectDetailView';
 import { ObjectActionsMenu } from '@/ActivitySpace/execution/object/ObjectActionsMenu';
@@ -185,15 +187,19 @@ function ObjectPage({ object, openedFromId, onNavigate, onRefresh, onViewChange,
   useEffect(() => { saveState('object-elements', controls); }, [controls]);
 
   const viewOnly = isViewOnly(object, { objectRoles, spaceRoles });
-  // The create button owns an empty Elements tab, so its bar hides; the tabs stay.
-  const empty = activeType === 'elements' && (object.elements ?? []).length === 0;
+  // The create button owns an empty Elements tab — one with neither Elements
+  // nor sections — so its bar hides; the tabs stay.
+  const { data: sectionData } = useObjectSections(object.id);
+  const empty = activeType === 'elements' && (object.elements ?? []).length === 0 && sectionData.sections.length === 0;
   const headerActions = (
     <div className="ml-auto flex items-center gap-2">
       {viewOnly ? <ViewOnlyBadge /> : WORK_TABS.includes(activeType) && !empty && (
-        <Button variant="primary" size="sm" type="button"
-          onClick={() => window.dispatchEvent(new CustomEvent('clayware:quick-add-element'))}>
-          <Plus size={14} />{t('New Element')}
-        </Button>
+        <AddMenu items={[
+          { id: 'element', label: t('Element'), icon: <ElementProgressMark status="todo" size={14} />,
+            onSelect: () => window.dispatchEvent(new CustomEvent('clayware:quick-add-element')) },
+          { id: 'section', label: t('Section'), icon: <Rows3 size={14} />,
+            onSelect: () => window.dispatchEvent(new CustomEvent('clayware:quick-add-section')) },
+        ]} />
       )}
     </div>
   );
@@ -239,8 +245,8 @@ function ObjectPage({ object, openedFromId, onNavigate, onRefresh, onViewChange,
                     // — keeps the toolbar Sort menu in sync with the column arrow.
                     sortColumnsStorageKey={`object:${object.id}`}
                     sortColumnsCustom={objectFields}
-                    // Inside one Object, grouping by Object is redundant.
-                    hideObjectGrouping
+                    // Inside one Object, its container grouping is its sections.
+                    sectionGrouping
                     showClosedWindow
                   />
                 )}

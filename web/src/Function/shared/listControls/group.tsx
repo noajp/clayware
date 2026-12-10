@@ -184,7 +184,7 @@ export function buildSections(
       const out: ListSection[] = [];
       for (const sec of objectSections) {
         const els = applyFilter(sec.elements ?? [], controls.filter, opts);
-        if (els.length === 0) continue;
+        if (els.length === 0 && !sec.keepWhenEmpty) continue;
         out.push({ ...sec, elements: orderElements(els, controls.display) });
       }
       return out;

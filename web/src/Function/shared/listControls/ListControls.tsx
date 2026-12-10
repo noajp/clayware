@@ -109,6 +109,9 @@ interface ListControlsProps {
    *  Elements tab, where grouping by Object is redundant — you're already
    *  scoped to one). */
   hideObjectGrouping?: boolean;
+  /** Inside one Object, the container grouping is its sections: the
+   *  "Objects" option is offered as "Sections" instead of being hidden. */
+  sectionGrouping?: boolean;
   /** Offer the "Completed Elements" window — on Element lists (buildSections
    *  applies it to List, Board, Calendar and Gantt alike), not Object lists. */
   showClosedWindow?: boolean;
@@ -181,12 +184,14 @@ export function ListControls({
   sortColumnsCustom,
   onAddColumn,
   hideObjectGrouping,
+  sectionGrouping,
   showClosedWindow,
 }: ListControlsProps) {
   const groupOptions = useMemo(() => {
     const opts = buildGroupOptions(groupNoneLabel);
+    if (sectionGrouping) return opts.map((o) => (o.id === 'object' ? { ...o, label: 'Sections' } : o));
     return hideObjectGrouping ? opts.filter((o) => o.id !== 'object') : opts;
-  }, [groupNoneLabel, hideObjectGrouping]);
+  }, [groupNoneLabel, hideObjectGrouping, sectionGrouping]);
   const [filterOpen, setFilterOpen] = useState(false);
   const [displayOpen, setDisplayOpen] = useState(false);
   const filterActive = hasActiveFilter(state.filter);

@@ -666,6 +666,8 @@ export interface ElementObject {
   object_id: string;
   order_index: number | null;
   is_primary: boolean | null;
+  /** The Object's section this Element is filed under in that Object. */
+  section_id: string | null;
   created_at: string | null;
 }
 
@@ -2576,6 +2578,19 @@ export interface ObjectMilestoneInsert {
 export interface ObjectMilestoneUpdate {
   date?: string
   label?: string | null
+}
+
+/** A named, ordered band an Object's Elements are filed under (Asana's
+ *  section). Which section an Element sits in lives on its element_objects
+ *  link to the Object. */
+export interface ObjectSection {
+  id: string
+  object_id: string
+  name: string
+  order_index: number
+  created_by: string | null
+  created_at: string
+  updated_at: string
 }
 
 // =====================================================

@@ -5,6 +5,22 @@
 type Row = [ja: string, ko: string, fr: string, es: string];
 
 const EXECUTION_MESSAGES: Record<string, Row> = {
+  // Object sections (Asana's sections) — Elements list
+  'Section': ['セクション', '섹션', 'Section', 'Sección'],
+  'Untitled section': ['無題のセクション', '제목 없는 섹션', 'Section sans titre', 'Sección sin título'],
+  'Rename section': ['セクション名を変更', '섹션 이름 변경', 'Renommer la section', 'Cambiar nombre de la sección'],
+  'Delete section': ['セクションを削除', '섹션 삭제', 'Supprimer la section', 'Eliminar sección'],
+  'Section actions': ['セクションの操作', '섹션 작업', 'Actions de la section', 'Acciones de la sección'],
+  'Section actions for {name}': ['{name} の操作', '{name} 작업', 'Actions pour {name}', 'Acciones de {name}'],
+  'Delete the section “{name}”?': ['セクション「{name}」を削除しますか？', '섹션 “{name}”을(를) 삭제할까요?', 'Supprimer la section « {name} » ?', '¿Eliminar la sección “{name}”?'],
+  'Delete the section “{name}”? Its {count} Elements move to “{target}”.': ['セクション「{name}」を削除しますか？ 中の {count} 件の Element は「{target}」に移ります。', '섹션 “{name}”을(를) 삭제할까요? 안의 Element {count}개는 “{target}”(으)로 이동합니다.', 'Supprimer la section « {name} » ? Ses {count} Elements passent dans « {target} ».', '¿Eliminar la sección “{name}”? Sus {count} Elements pasan a “{target}”.'],
+  'Delete the section “{name}”? Its {count} Elements stay in this Object.': ['セクション「{name}」を削除しますか？ 中の {count} 件の Element はこの Object に残ります。', '섹션 “{name}”을(를) 삭제할까요? 안의 Element {count}개는 이 Object에 남습니다.', 'Supprimer la section « {name} » ? Ses {count} Elements restent dans cet Object.', '¿Eliminar la sección “{name}”? Sus {count} Elements se quedan en este Object.'],
+  'Could not add the section.': ['セクションを追加できませんでした。', '섹션을 추가하지 못했습니다.', 'Impossible d’ajouter la section.', 'No se pudo añadir la sección.'],
+  'Could not rename the section.': ['セクション名を変更できませんでした。', '섹션 이름을 변경하지 못했습니다.', 'Impossible de renommer la section.', 'No se pudo cambiar el nombre de la sección.'],
+  'Could not delete the section.': ['セクションを削除できませんでした。', '섹션을 삭제하지 못했습니다.', 'Impossible de supprimer la section.', 'No se pudo eliminar la sección.'],
+  'Could not move the section.': ['セクションを移動できませんでした。', '섹션을 이동하지 못했습니다.', 'Impossible de déplacer la section.', 'No se pudo mover la sección.'],
+  'Could not move the Element to the section.': ['Element をセクションへ移動できませんでした。', 'Element를 섹션으로 이동하지 못했습니다.', 'Impossible de déplacer l’Element dans la section.', 'No se pudo mover el Element a la sección.'],
+  'You do not have permission to change the sections of this Object.': ['この Object のセクションを変更する権限がありません。', '이 Object의 섹션을 변경할 권한이 없습니다.', 'Vous n’avez pas l’autorisation de modifier les sections de cet Object.', 'No tienes permiso para cambiar las secciones de este Object.'],
   // Element detail — body
   'This Element is unavailable.': ['この Element は利用できません。', '이 Element를 사용할 수 없습니다.', 'Cet Element n’est pas disponible.', 'Este Element no está disponible.'],
   'Opening Element…': ['Element を開いています…', 'Element 여는 중…', 'Ouverture de l’Element…', 'Abriendo el Element…'],

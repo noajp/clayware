@@ -37,6 +37,9 @@ export interface GanttSection {
   name: string | null;
   icon?: ReactNode;
   elements?: ElementWithDetails[];
+  /** Set on an Object's section bands (ListSection.objectSectionId): a
+   *  section is not an Object, so its band carries no Object mark. */
+  objectSectionId?: string | null;
 }
 
 interface GanttViewProps {
@@ -418,7 +421,8 @@ export function GanttView({
     if (sections) {
       return sections
         .filter((s) => (s.elements?.length ?? 0) > 0)
-        .map((s) => ({ key: s.id, name: s.name || null, icon: s.icon, elements: s.elements ?? [] }));
+        // An Object's section is not an Object: its band carries no Object mark.
+        .map((s) => ({ key: s.id, name: s.name || null, icon: s.icon, plain: s.objectSectionId !== undefined, elements: s.elements ?? [] }));
     }
     const sectionMap = new Map<string | null, ElementWithDetails[]>();
     elements.forEach((el) => {
@@ -430,6 +434,7 @@ export function GanttView({
       key: name ?? '__no_section__',
       name,
       icon: undefined as ReactNode,
+      plain: false,
       elements: els,
     }));
   }, [sections, elements, objectNameMap]);
@@ -824,7 +829,7 @@ export function GanttView({
               if (b && b.scrollTop !== e.currentTarget.scrollTop) b.scrollTop = e.currentTarget.scrollTop;
             }}
           >
-            {elementsBySection.map(({ key, name, icon, elements: sectionElements }) => {
+            {elementsBySection.map(({ key, name, icon, plain, elements: sectionElements }) => {
               const isCollapsed = collapsedSections.has(key);
 
               return (
@@ -836,9 +841,11 @@ export function GanttView({
                       className="w-full flex items-center gap-1.5 px-2.5 h-8 text-left bg-foreground/[0.025] hover:bg-muted/40 transition-colors group"
                       title={isCollapsed ? t('Expand') : t('Collapse')}
                     >
-                      <span className="w-3.5 h-3.5 flex items-center justify-center text-muted-foreground shrink-0">
-                        {icon ?? <ObjectIcon size={12} />}
-                      </span>
+                      {(icon || !plain) && (
+                        <span className="w-3.5 h-3.5 flex items-center justify-center text-muted-foreground shrink-0">
+                          {icon ?? <ObjectIcon size={12} />}
+                        </span>
+                      )}
                       <span className="text-[12px] font-medium text-foreground truncate flex-1">{name}</span>
                       <span className="w-3.5 h-3.5 flex items-center justify-center text-muted-foreground/70 group-hover:text-foreground transition-colors">
                         <DisclosureTriangle open={!isCollapsed} />

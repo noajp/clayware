@@ -25,7 +25,17 @@ import {
   createObjectMilestone,
   createObjectTab,
   deleteObjectTab,
+  reorderElements,
 } from '@/hooks/useSupabase';
+import {
+  useObjectSections,
+  createObjectSection,
+  renameObjectSection,
+  deleteObjectSection,
+  reorderObjectSections,
+  moveElementsToSection,
+} from '@/hooks/objectSectionData';
+import { partitionBySection, stepSection } from '@/Function/shared/listControls/sectionPartition';
 import type { ObjectTabType } from '@/types/database';
 import type { NavigationState } from '@/types/navigation';
 import { TabBar } from '@/Frame/TabBar';
@@ -44,10 +54,11 @@ import { useSpaceTypes } from '@/hooks/useSpaceTypes';
 import { useI18n } from '@/Function/i18n/I18nProvider';
 import { ELEMENT_DETAIL_EVENT, clearElementDetail, pendingElementDetail } from '@/Function/shared/element/elementDetailRequest';
 import { ObjectElementsView } from '@/ActivitySpace/execution/object/ObjectElementsView';
-import type { ListSection } from '@/Function/shared/listTable/shared';
+import type { ListSection, ListSectionEditor } from '@/Function/shared/listTable/shared';
 import { useElementSelection } from '@/ActivitySpace/execution/element/useElementSelection';
 import { useFilteredElements } from '@/ActivitySpace/execution/element/useFilteredElements';
 import { sectionGroupValues, type ListControlsState, type SectionGroup } from '@/Function/shared/listControls';
+import { effectiveGroupBy } from '@/Function/shared/listControls/autoGroup';
 import { createQuickAddElements, toQuickAddTemplates } from '@/Function/shared/element/quickAdd';
 
 // Every tab type the union knows. A stored tab whose type sits outside
@@ -90,6 +101,10 @@ export function ObjectDetailView({ object, onNavigate, onRefresh, tabTypeOverrid
 }) {
   const { t } = useI18n();
   const explorerData = useExplorerData();
+  const failed = (e: unknown, fallback: string) => {
+    console.error(fallback, e);
+    void appDialog.alert(e instanceof Error && e.message ? e.message : fallback);
+  };
 
   // The Space's Element types — option list for the Elements tab's `type` column.
   const { elementTypes, addElementType, removeElementType } = useSpaceTypes(object.activity_space_id);
@@ -272,27 +287,52 @@ export function ObjectDetailView({ object, onNavigate, onRefresh, tabTypeOverrid
   // It seeds the popup's pills so a "+" pressed inside "In progress" opens on
   // "In progress" — the cursor already answered which one.
   const [quickAddGroup, setQuickAddGroup] = useState<SectionGroup | undefined>(undefined);
-  const openQuickAddElement = React.useCallback(() => {
-    if (activeTab?.tab_type !== 'elements') {
-      if (tabTypeOverride && onViewTypeChange) {
-        onViewTypeChange('elements');
-      } else {
-        const elementsTab = tabs.find((t) => t.tab_type === 'elements');
-        if (elementsTab) setActiveTabId(elementsTab.id);
-      }
+  // The Object section the popup was opened from ("+" on a section's band):
+  // what it creates is filed there. null = no section.
+  const [quickAddSectionId, setQuickAddSectionId] = useState<string | null>(null);
+  const switchToElementsTab = React.useCallback(() => {
+    if (activeTab?.tab_type === 'elements') return;
+    if (tabTypeOverride && onViewTypeChange) {
+      onViewTypeChange('elements');
+    } else {
+      const elementsTab = tabs.find((t) => t.tab_type === 'elements');
+      if (elementsTab) setActiveTabId(elementsTab.id);
     }
-    setQuickAddGroup(undefined);
-    setQuickAddOpen(true);
   }, [activeTab?.tab_type, onViewTypeChange, tabTypeOverride, tabs]);
+  const openQuickAddElement = React.useCallback(() => {
+    switchToElementsTab();
+    setQuickAddGroup(undefined);
+    setQuickAddSectionId(null);
+    setQuickAddOpen(true);
+  }, [switchToElementsTab]);
+
+  // "+ Add" → Section: the name field under the last section opens (a new
+  // `addSectionSignal` remounts it open). When the list is grouped by
+  // something else, the sections are not on screen, so the name is asked for.
+  const [addSectionSignal, setAddSectionSignal] = useState(0);
+  const rootRef = useRef<HTMLDivElement | null>(null);
+  const sectionsShown = !elementsControls
+    || effectiveGroupBy(elementsControls.filter, elementsControls.display.groupBy) === 'object';
+  const openAddSection = React.useCallback(async () => {
+    switchToElementsTab();
+    if (sectionsShown) { setAddSectionSignal((n) => n + 1); return; }
+    const name = (await appDialog.prompt(t('Section name'), ''))?.trim();
+    if (name) await createObjectSection(object.id, name).catch((e) => failed(e, t('Could not add the section.')));
+  }, [switchToElementsTab, sectionsShown, object.id, t]);
 
   useEffect(() => {
     if (hideActionBar) return;
     const onQuickAdd = () => openQuickAddElement();
+    // A screen kept alive behind the visible one hears the request too; only
+    // the one on screen answers it.
+    const onAddSection = () => { if (rootRef.current?.getClientRects().length) void openAddSection(); };
     window.addEventListener('clayware:quick-add-element', onQuickAdd);
+    window.addEventListener('clayware:quick-add-section', onAddSection);
     return () => {
       window.removeEventListener('clayware:quick-add-element', onQuickAdd);
+      window.removeEventListener('clayware:quick-add-section', onAddSection);
     };
-  }, [hideActionBar, openQuickAddElement]);
+  }, [hideActionBar, openQuickAddElement, openAddSection]);
 
   // Bulk-select rows (checkbox / Shift-range / Cmd-click) — shared hook so
   // the behaviour matches My Elements.
@@ -303,6 +343,7 @@ export function ObjectDetailView({ object, onNavigate, onRefresh, tabTypeOverrid
   // (status / assignee / label / …) rather than asking again.
   const openQuickAddForSection = (section?: ListSection) => {
     setQuickAddGroup(section?.group);
+    setQuickAddSectionId(section?.objectSectionId ?? null);
     setQuickAddOpen(true);
   };
 
@@ -423,7 +464,44 @@ export function ObjectDetailView({ object, onNavigate, onRefresh, tabTypeOverrid
   const allElements = object.elements || [];
   // Calendar / Gantt narrow by the same Filter / Display as the
   // Elements tab, so switching tabs keeps what the user filtered to.
-  const { sections: filteredSections, elements: filteredElements } = useFilteredElements(allElements, undefined, elementsControls);
+  // The Object's sections (Asana's sections): the bands the list and the
+  // Gantt show when the Display groups by Sections.
+  const { data: sectionData } = useObjectSections(object.id);
+  const sectionBands = useMemo(
+    () => partitionBySection(object.elements ?? [], sectionData.sections, sectionData.sectionOf, {
+      untitled: t('Untitled section'),
+    }),
+    [object.elements, sectionData, t],
+  );
+  const { sections: filteredSections, elements: filteredElements } = useFilteredElements(allElements, sectionBands, elementsControls);
+  const sectionEditor: ListSectionEditor = {
+    onAdd: (name) => createObjectSection(object.id, name).then(() => undefined, (e) => failed(e, t('Could not add the section.'))),
+    onRename: (id, name) => renameObjectSection({ id, object_id: object.id }, name).catch((e) => failed(e, t('Could not rename the section.'))),
+    onDelete: async (id, name, count) => {
+      // Its Elements move to the first of the other sections (the database
+      // does the move); with none left they stay in the Object, unsectioned.
+      const next = sectionData.sections.find((s) => s.id !== id);
+      const message = count === 0
+        ? t('Delete the section “{name}”?', { name })
+        : next
+          ? t('Delete the section “{name}”? Its {count} Elements move to “{target}”.', { name, count, target: next.name })
+          : t('Delete the section “{name}”? Its {count} Elements stay in this Object.', { name, count });
+      if (!await appDialog.confirm(message)) return;
+      await deleteObjectSection({ id, object_id: object.id }).catch((e) => failed(e, t('Could not delete the section.')));
+    },
+    onStep: async (id, dir) => {
+      const next = stepSection(sectionData.sections.map((s) => s.id), id, dir);
+      if (next) await reorderObjectSections(object.id, next).catch((e) => failed(e, t('Could not move the section.')));
+    },
+    onMoveElement: async (elementId, sectionId, orderedIds) => {
+      try {
+        await moveElementsToSection(object.id, [elementId], sectionId);
+        await reorderElements(orderedIds.map((id, i) => ({ id, order_index: i + 1 })));
+      } catch (e) {
+        failed(e, t('Could not move the Element to the section.'));
+      }
+    },
+  };
 
 
   // (Inline add helpers removed alongside section grouping. Element / Object
@@ -468,7 +546,7 @@ export function ObjectDetailView({ object, onNavigate, onRefresh, tabTypeOverrid
   }
 
   return (
-    <div className="flex-1 flex flex-col overflow-hidden">
+    <div ref={rootRef} className="flex-1 flex flex-col overflow-hidden">
       {/* Tab Bar + Content */}
       <div className="flex-1 flex flex-col overflow-hidden">
           {/* Tab Bar — hidden when the page's shell drives the tabs. */}
@@ -522,6 +600,10 @@ export function ObjectDetailView({ object, onNavigate, onRefresh, tabTypeOverrid
             }}
             onAddEmpty={() => openQuickAddForSection()}
             onAddElement={openQuickAddForSection}
+            objectSections={sectionBands}
+            sectionEditor={sectionEditor}
+            hasSections={sectionData.sections.length > 0}
+            addSectionSignal={addSectionSignal}
           />
         )}
 
@@ -611,7 +693,14 @@ export function ObjectDetailView({ object, onNavigate, onRefresh, tabTypeOverrid
         defaultLabels={quickAddDefaults.labels}
         onSubmit={async (inputs: NewElementInput[]) => {
           try {
-            return await createQuickAddElements(inputs, { fallbackObjectId: object.id, userId: null });
+            const result = await createQuickAddElements(inputs, { fallbackObjectId: object.id, userId: null });
+            // Opened from a section's "+": file what landed in this Object there.
+            const intoSection = result.created.filter((c) => c.objectId === object.id).map((c) => c.id);
+            if (quickAddSectionId && intoSection.length > 0) {
+              await moveElementsToSection(object.id, intoSection, quickAddSectionId)
+                .catch((e) => failed(e, t('Could not move the Element to the section.')));
+            }
+            return result;
           } finally {
             await onRefresh?.();
           }
