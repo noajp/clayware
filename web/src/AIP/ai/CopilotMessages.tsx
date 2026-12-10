@@ -91,7 +91,7 @@ export function CopilotMessageView({
           </div>
         ) : null}
         {message.content && (
-          <div className={`max-w-[82%] whitespace-pre-wrap break-words rounded-[16px] rounded-br-[4px] bg-[var(--surface-muted)] leading-[1.6] text-foreground ${compact ? 'px-3 py-1.5 text-[12px]' : 'px-4 py-2.5 text-[13px]'}`}>
+          <div className={`max-w-[82%] whitespace-pre-wrap break-words rounded-[16px] rounded-br-[4px] bg-[var(--surface-muted)] text-foreground ${compact ? 'px-3 py-1.5 text-[12px] leading-[1.6]' : 'px-4 py-2.5 text-[15px] leading-[1.7] font-[450]'}`}>
             {message.content}
           </div>
         )}
@@ -380,7 +380,7 @@ function Answer({ content, chartColors, settled, writing, compact, onChartColors
   return (
     <div className="space-y-2">
       {parts.map((p, i) => p.kind === 'text'
-        ? <MarkdownLite key={i} text={p.text} reveal={writing} className={`break-words text-foreground/95 ${compact ? 'text-[12.5px]' : ''} ${writing && i === parts.length - 1 ? 'writing-caret' : ''}`} />
+        ? <MarkdownLite key={i} text={p.text} reveal={writing} size={compact ? 'ui' : 'reading'} className={`break-words ${compact ? 'text-[12.5px]' : ''} ${writing && i === parts.length - 1 ? 'writing-caret' : ''}`} />
         : p.kind === 'chart'
           ? <ChatChart key={i} spec={p.spec} colors={chartColors?.[ordinals[i]]} interactive={settled}
               onColorsChange={onChartColors ? (next) => onChartColors(ordinals[i], next) : undefined} />

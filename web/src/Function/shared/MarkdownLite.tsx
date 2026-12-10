@@ -12,6 +12,30 @@ import { MermaidDiagram } from './MermaidDiagram';
  *  it lands (the `.word-in` rule). Off for settled text, which renders plain. */
 const RevealContext = createContext(false);
 
+/** How the text is set. `ui` sits among other UI at 13px (comments, reports
+ *  in a panel). `reading` is for prose read top to bottom — Clay's answers:
+ *  15px, a wider line, room between blocks, and headings a step above the
+ *  body. Its weight is 450 so Japanese takes Hiragino W4: at the body's 400
+ *  it takes W3, whose thin strokes read grey beside Inter on a light page. */
+export type MarkdownSize = 'ui' | 'reading';
+
+const SETS = {
+  ui: {
+    root: 'space-y-2 text-[13px] leading-relaxed',
+    h: ['text-[15px]', 'text-[13px]', 'text-[13px]'],
+    hGap: 'mt-3',
+    list: 'space-y-0.5',
+  },
+  reading: {
+    root: 'space-y-3 text-[15px] leading-[1.7] font-[450]',
+    h: ['text-[18px] leading-[1.45]', 'text-[16px] leading-[1.5]', 'text-[15px] leading-[1.5]'],
+    hGap: 'mt-5',
+    list: 'space-y-1',
+  },
+} as const;
+
+const SizeContext = createContext<MarkdownSize>('ui');
+
 /** Words and the gaps between them, in order. Languages written without
  *  spaces are split by the platform's word segmenter. */
 function wordsOf(text: string): string[] {
@@ -47,6 +71,7 @@ function InlineNodes({ nodes }: { nodes: Inline[] }) {
 }
 
 function ListNode({ b }: { b: ListBlock }) {
+  const gap = SETS[useContext(SizeContext)].list;
   const items = b.items.map((it, i) => (
     <li key={i}>
       {b.task && <span aria-hidden className="mr-1.5 font-mono text-muted-foreground">{it.checked ? '☑' : '☐'}</span>}
@@ -54,15 +79,16 @@ function ListNode({ b }: { b: ListBlock }) {
       {it.sub && <ListNode b={it.sub} />}
     </li>
   ));
-  if (b.task) return <ul className="list-none pl-1 space-y-0.5">{items}</ul>;
-  return b.t === 'ol' ? <ol className="list-decimal pl-5 space-y-0.5">{items}</ol> : <ul className="list-disc pl-5 space-y-0.5">{items}</ul>;
+  if (b.task) return <ul className={`list-none pl-1 ${gap}`}>{items}</ul>;
+  return b.t === 'ol' ? <ol className={`list-decimal pl-5 ${gap}`}>{items}</ol> : <ul className={`list-disc pl-5 ${gap}`}>{items}</ul>;
 }
 
 function BlockNode({ b }: { b: Block }) {
+  const set = SETS[useContext(SizeContext)];
   switch (b.t) {
     case 'h': {
-      const cls = b.level === 1 ? 'text-[15px] font-semibold' : b.level === 2 ? 'text-[13px] font-semibold' : 'text-[13px] font-semibold';
-      return <div className={`${cls} text-foreground mt-3 first:mt-0`}><InlineNodes nodes={b.c} /></div>;
+      const size = set.h[b.level - 1];
+      return <div className={`${size} font-semibold text-foreground ${set.hGap} first:mt-0`}><InlineNodes nodes={b.c} /></div>;
     }
     case 'p': return <p className="whitespace-pre-wrap"><InlineNodes nodes={b.c} /></p>;
     case 'ul': case 'ol': return <ListNode b={b} />;
@@ -89,18 +115,21 @@ function BlockNode({ b }: { b: Block }) {
   }
 }
 
-export function MarkdownLite({ text, className, reveal = false }: {
+export function MarkdownLite({ text, className, reveal = false, size = 'ui' }: {
   text: string;
   className?: string;
   /** The text is still arriving: new words resolve out of blur. */
   reveal?: boolean;
+  size?: MarkdownSize;
 }) {
   const blocks = useMemo(() => parseMarkdown(text), [text]);
   return (
-    <RevealContext.Provider value={reveal}>
-      <div className={cn('space-y-2 text-[13px] leading-relaxed text-foreground', className)}>
-        {blocks.map((b, i) => <BlockNode key={i} b={b} />)}
-      </div>
-    </RevealContext.Provider>
+    <SizeContext.Provider value={size}>
+      <RevealContext.Provider value={reveal}>
+        <div className={cn(SETS[size].root, 'text-foreground', className)}>
+          {blocks.map((b, i) => <BlockNode key={i} b={b} />)}
+        </div>
+      </RevealContext.Provider>
+    </SizeContext.Provider>
   );
 }
