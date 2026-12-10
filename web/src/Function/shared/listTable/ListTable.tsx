@@ -18,7 +18,7 @@ import { getElementProgress } from '@/Function/shared/ElementProgressMark';
 import { useListColumns, sortElements, NAME_COL_KEY, type ColumnId, type DataColumn, type ColumnEntity } from '@/Function/shared/listTable/useListColumns';
 import { refreshAwaitingAnswers, useAwaitingAnswerElementIds } from '@/hooks/awaitingAnswerData';
 import { useQuestionNotificationCount, useUnreadCommentElementIds } from '@/hooks/notificationData';
-import { EMPTY_CUSTOM_COLUMNS, EMPTY_ELEMENT_TYPES, EMPTY_WORKERS, EMPTY_ELEMENT_IDS, type ElementUpdate, type ListSection, HEADER_DRAG_PREFIX, OBJECT_DRAG_PREFIX, ROW_ROUND_BASE, STICKY_TINT_HOVER, LEAD_CELL, LEAD_CELL_HOVER, signalsTrackWidth } from './shared';
+import { EMPTY_CUSTOM_COLUMNS, EMPTY_ELEMENT_TYPES, EMPTY_WORKERS, EMPTY_ELEMENT_IDS, type ElementUpdate, type ListSection, type ListSectionEditor, HEADER_DRAG_PREFIX, OBJECT_DRAG_PREFIX, SECTION_DROP_PREFIX, DROP_LINE_CLASS, dropLineVar, ROW_ROUND_BASE, STICKY_TINT_HOVER, LEAD_CELL, LEAD_CELL_HOVER, signalsTrackWidth } from './shared';
 import { FIRST_ROWS, WINDOW_FROM, splitRange, widenRange, windowRange, type RowRange } from './rowWindow';
 import { clampWidth, NAME_SPEC, tableLayout } from './columnWidths';
 
@@ -44,7 +44,8 @@ function naturalWidth(content: HTMLElement): number {
 }
 
 import { ElementRow } from './ElementRow';
-import { reorderWithinSections } from './rowReorder';
+import { moveAcrossSections, reorderWithinSections } from './rowReorder';
+import { AddSectionRow, DroppableBandRow, SectionMenu, SectionNameInput } from './SectionParts';
 import { ObjectRow } from './ObjectRow';
 import { ColumnHeader, ResizeHandle, FieldsMenu } from './ColumnHeaderMenu';
 import { useI18n } from '@/Function/i18n/I18nProvider';
@@ -116,6 +117,12 @@ interface ListTableProps {
   onAddElement?: (section?: ListSection) => void;
   /** Hide the section header row entirely (still groups items underneath). */
   hideSectionHeaders?: boolean;
+  /** Set when the bands are an Object's sections (ListSection.objectSectionId):
+   *  their names edit in place, each has a "⋯" menu, Elements drag between
+   *  them, and an "Add section" row closes the list. */
+  sectionEditor?: ListSectionEditor;
+  /** Bumped to open the "Add section" name field from outside the table. */
+  addSectionSignal?: number;
   /** localStorage key for the element column visibility set. Distinct keys
    *  let My Elements and per-Object views remember their own column choice. */
   colStorageKey?: string;
@@ -197,6 +204,8 @@ export function ListTable({
   onAddObject,
   onAddElement,
   hideSectionHeaders = false,
+  sectionEditor,
+  addSectionSignal = 0,
   colStorageKey,
   customColumns = EMPTY_CUSTOM_COLUMNS,
   extraColumns,
@@ -222,6 +231,8 @@ export function ListTable({
   const { t } = useI18n();
   const dndId = useId();
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
+  // The section whose name is being edited in its band.
+  const [renamingSectionId, setRenamingSectionId] = useState<string | null>(null);
   // The id column takes the width of the widest id drawn, so the status mark
   // and title start at one x down the whole list (9rem cap = the chip's
   // own max-w-36).
@@ -447,6 +458,12 @@ export function ListTable({
     const o = String(over.id);
     if (a === o) { setDropTarget(null); return; }
     const isObj = a.startsWith(OBJECT_DRAG_PREFIX);
+    // A section's header: the Element would land first in that section.
+    if (o.startsWith(SECTION_DROP_PREFIX)) {
+      if (isObj) { setDropTarget(null); return; }
+      setDropTarget((prev) => (prev && prev.id === o) ? prev : { id: o, edge: 'after' });
+      return;
+    }
     // Active and over must be the same row kind (object vs element).
     if (isObj !== o.startsWith(OBJECT_DRAG_PREFIX)) { setDropTarget(null); return; }
     // Edge is decided geometrically: compare the dragged row's current
@@ -473,6 +490,7 @@ export function ListTable({
   const handleDragEnd = (e: DragEndEvent) => {
     const { active, over } = e;
     const drop = colDrop;
+    const rowDrop = dropTarget;
     setDraggingColId(null);
     setColDrop(null);
     setActiveRow(null);
@@ -511,8 +529,26 @@ export function ListTable({
     // sorts by). Element ids are raw UUIDs (no prefix).
     if (!activeId.startsWith(HEADER_DRAG_PREFIX) && !overId.startsWith(HEADER_DRAG_PREFIX) &&
         !activeId.startsWith(OBJECT_DRAG_PREFIX) && !overId.startsWith(OBJECT_DRAG_PREFIX)) {
-      const updates = reorderWithinSections(sortedSections.map((sec) => sec.elements ?? []), activeId, overId);
-      if (updates) reorderElements(updates).catch(err => console.error('Failed to reorder Elements:', err));
+      const bands = sortedSections.map((sec) => sec.elements ?? []);
+      // Into another section: dropped on its header (lands first) or on one
+      // of its rows (lands where the line was drawn).
+      const moveInto = (move: { band: number; orderedIds: string[] } | null) => {
+        const target = move ? sortedSections[move.band] : undefined;
+        if (!move || !sectionEditor || !target || typeof target.objectSectionId !== 'string') return;
+        Promise.resolve(sectionEditor.onMoveElement(activeId, target.objectSectionId, move.orderedIds))
+          .catch(err => console.error('Failed to move the Element to the section:', err));
+      };
+      if (overId.startsWith(SECTION_DROP_PREFIX)) {
+        const band = sortedSections.findIndex((sec) => sec.id === overId.slice(SECTION_DROP_PREFIX.length));
+        moveInto(moveAcrossSections(bands, activeId, { band }));
+        return;
+      }
+      const updates = reorderWithinSections(bands, activeId, overId);
+      if (updates) {
+        reorderElements(updates).catch(err => console.error('Failed to reorder Elements:', err));
+        return;
+      }
+      if (sectionEditor) moveInto(moveAcrossSections(bands, activeId, overId, rowDrop?.id === overId ? rowDrop.edge : 'after'));
     }
   };
 
@@ -916,10 +952,21 @@ export function ListTable({
                 <td colSpan={spanAll} className="!p-0" style={{ height: rows * rowHeight }} />
               </tr>
             );
+            // An Object's section, when the host lets the list edit them.
+            const sectionId = sectionEditor ? section.objectSectionId : undefined;
+            const editable = typeof sectionId === 'string';
+            const namedBands = editable ? sortedSections.filter((sec) => typeof sec.objectSectionId === 'string') : [];
+            const namedIndex = editable ? namedBands.findIndex((sec) => sec.id === section.id) : -1;
+            const bandDropId = editable ? SECTION_DROP_PREFIX + section.id : null;
+            const bandDropEdge = bandDropId && dropTarget?.id === bandDropId ? 'after' : undefined;
             return (
               <Fragment key={section.id}>
                 {!hideSectionHeaders && (
-                  <tr className="group">
+                  <DroppableBandRow
+                    id={bandDropId}
+                    className={`group ${DROP_LINE_CLASS}`}
+                    style={bandDropEdge ? ({ '--drop-line': dropLineVar(bandDropEdge) } as React.CSSProperties) : undefined}
+                  >
                     {/* Section band — pinned to the left edge so the section
                         name stays readable during horizontal scroll. The
                         leading cell (left:0) holds the chevron near the edge
@@ -950,10 +997,23 @@ export function ListTable({
                             and a cell that wide cannot stick — so the name
                             and count stick inside it instead, at the x the
                             row titles stay at. */}
-                        <span className="sticky left-[66px] flex min-w-0 items-center">
+                        <span className={`sticky left-[66px] flex min-w-0 items-center ${editable && renamingSectionId === sectionId ? 'z-10' : ''}`}>
+                          {editable && renamingSectionId === sectionId ? (
+                            <SectionNameInput
+                              initial={section.name}
+                              placeholder={t('Section name')}
+                              onDone={(name) => {
+                                setRenamingSectionId(null);
+                                if (name && name !== section.name) {
+                                  Promise.resolve(sectionEditor!.onRename(sectionId, name)).catch(err => console.error('Failed to rename the section:', err));
+                                }
+                              }}
+                            />
+                          ) : (
                           <span className="text-[15px] font-medium text-foreground min-w-0 truncate">
                             {section.name}
                           </span>
+                          )}
                           <span className="text-muted-foreground/70 font-normal tabular-nums text-[15px] ml-2">
                             {itemCount}
                           </span>
@@ -977,9 +1037,23 @@ export function ListTable({
                             <Plus size={14} />
                           </button>
                         )}
+                        {editable && (
+                          <SectionMenu
+                            name={section.name}
+                            canMoveUp={namedIndex > 0}
+                            canMoveDown={namedIndex >= 0 && namedIndex < namedBands.length - 1}
+                            onRename={() => setRenamingSectionId(sectionId)}
+                            onStep={(dir) => {
+                              Promise.resolve(sectionEditor!.onStep(sectionId, dir)).catch(err => console.error('Failed to move the section:', err));
+                            }}
+                            onDelete={() => {
+                              Promise.resolve(sectionEditor!.onDelete(sectionId, section.name, itemCount)).catch(err => console.error('Failed to delete the section:', err));
+                            }}
+                          />
+                        )}
                       </div>
                     </td>
-                  </tr>
+                  </DroppableBandRow>
                 )}
                 {!isCollapsed && windowed && spacer(range[0], true)}
                 {!isCollapsed && (
@@ -1080,6 +1154,17 @@ export function ListTable({
               </Fragment>
             );
           })}
+          {sectionEditor && (
+            <AddSectionRow
+              // A new signal remounts the row with its name field open.
+              key={`add-section-${addSectionSignal}`}
+              startEditing={addSectionSignal > 0}
+              colSpan={totalDataColumns + (hasTrailingCol ? 1 : 0)}
+              onAdd={(name) => {
+                Promise.resolve(sectionEditor.onAdd(name)).catch(err => console.error('Failed to add the section:', err));
+              }}
+            />
+          )}
         </tbody>
       </table>
     </div>

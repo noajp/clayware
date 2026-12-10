@@ -289,6 +289,7 @@ AI に業務をさせる仕組み。構成要素は次のとおり。
 | コネクタ | あり | MCP・HTTP、Vault。OAuth はプロバイダの登録表（`oauthProviders.ts`）で一つの流れにし、Google Drive・Gmail（検索・閲覧・送信・ラベル）・GitHub・Microsoft 365（サインインと組織の管理者の承認。Graph の操作はこれから）を載せる。ほかの OAuth 2.0 のサービスは、接続ごとの設定（認可・トークンの URL、scope、owner が登録した client。`customOAuth.ts`）で同じ流れに乗せ、AI の起草もその設定を書ける。MCP サーバーの認可情報の自動検出と client の自動登録はこれから。操作ごとに読み書き・取り消せる範囲・取り消しの操作・読み戻しを宣言する |
 | 自動化 | あり | schedule・webhook でハーネスを起動し、作った人の権限で実行・再開する。Settings で入力・仕事・出力の三つの区画として編集する |
 | ボード | あり | Portfolio は Object を、Object は Element を状態の列に並べる。判断待ちは Inbox の先頭に並ぶ。列は固定で、ハーネスからは作らない |
+| Object のセクション | 一部 | Object の Element を名前つきの区切りに分ける（Asana のセクション）。Object は「セクション」を一つ持って始まり、Element は必ずどれかに入る（指定がなければ先頭）。どのセクションに入るかは Object との結び付き（`element_objects.section_id`）に持つので、複数の Object に入る Element は Object ごとに置き場所を持つ。一覧と Gantt で区切って出し、ページの「+ Add」から足し、帯の「⋯」で名前の変更・並べ替え・削除（中の Element は先頭のセクションへ移る）、ドラッグで Element を移す。これから：ボードをセクションの列で並べる、AI の道具（MCP）からセクションを読み書きする |
 | 担当の決め方 | あり | Planner が Space の Worker から、ハーネスの規則で人の Element の担当を選ぶ |
 | 業務のハーネス | あり | 問い合わせの受付と振り分け、朝のまとめ、クレームの分析と改善提案、営業のフォロー |
 | Planner の出力検査 | あり | 依存の循環と、存在しない参照をサーバー側で取り除く |

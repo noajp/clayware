@@ -61,6 +61,13 @@ export interface ListSection {
    *  paths read it so a row created here inherits the value that put every
    *  other row in the band. Absent for Object bands and un-grouped lists. */
   group?: SectionGroup;
+  /** Set when the band is one of an Object's sections (Asana's sections):
+   *  the section's id, or null for an Object with no sections (one unnamed
+   *  band). Absent for every other kind of band. */
+  objectSectionId?: string | null;
+  /** Keep the band on screen when the filter leaves it empty — a section is
+   *  a place to drop and add into even with nothing in it. */
+  keepWhenEmpty?: boolean;
 }
 
 // The column layout (visibility / order / width) lives in `useListColumns`.
@@ -75,6 +82,25 @@ export interface ListSection {
 export const HEADER_DRAG_PREFIX = 'col:';
 
 export const OBJECT_DRAG_PREFIX = 'obj:';
+
+// Droppable id of a section band's header row, so an Element can be dropped
+// onto a section — the only way into an empty one.
+export const SECTION_DROP_PREFIX = 'sec:';
+
+/** What a list whose bands are an Object's sections can do with them. The
+ *  host owns the writes; the table only says what the user asked for. */
+export interface ListSectionEditor {
+  onAdd: (name: string) => void | Promise<void>;
+  onRename: (sectionId: string, name: string) => void | Promise<void>;
+  /** `count` is how many Elements the band holds, for the confirmation. */
+  onDelete: (sectionId: string, name: string, count: number) => void | Promise<void>;
+  /** Move the section one place up (-1) or down (+1). */
+  onStep: (sectionId: string, dir: -1 | 1) => void | Promise<void>;
+  /** An Element dropped into another section's band: file it there, and
+   *  save that band's order (every row's id, top to bottom, the moved one
+   *  in place). */
+  onMoveElement: (elementId: string, sectionId: string, orderedIds: string[]) => void | Promise<void>;
+}
 
 // Blue insertion line drawn on a row that's the current drop target. An
 // inset box-shadow (not a border) so it doesn't shift layout, applied to

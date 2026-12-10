@@ -2862,6 +2862,7 @@ export type Database = {
           is_primary: boolean | null
           object_id: string
           order_index: number | null
+          section_id: string | null
         }
         Insert: {
           created_at?: string | null
@@ -2870,6 +2871,7 @@ export type Database = {
           is_primary?: boolean | null
           object_id: string
           order_index?: number | null
+          section_id?: string | null
         }
         Update: {
           created_at?: string | null
@@ -2878,6 +2880,7 @@ export type Database = {
           is_primary?: boolean | null
           object_id?: string
           order_index?: number | null
+          section_id?: string | null
         }
         Relationships: [
           {
@@ -2892,6 +2895,13 @@ export type Database = {
             columns: ["object_id"]
             isOneToOne: false
             referencedRelation: "objects"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "element_objects_section_id_fkey"
+            columns: ["section_id"]
+            isOneToOne: false
+            referencedRelation: "object_sections"
             referencedColumns: ["id"]
           },
         ]
@@ -4817,6 +4827,44 @@ export type Database = {
         Relationships: [
           {
             foreignKeyName: "object_milestones_object_id_fkey"
+            columns: ["object_id"]
+            isOneToOne: false
+            referencedRelation: "objects"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      object_sections: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          id: string
+          name: string
+          object_id: string
+          order_index: number
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          name?: string
+          object_id: string
+          order_index?: number
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          name?: string
+          object_id?: string
+          order_index?: number
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "object_sections_object_id_fkey"
             columns: ["object_id"]
             isOneToOne: false
             referencedRelation: "objects"

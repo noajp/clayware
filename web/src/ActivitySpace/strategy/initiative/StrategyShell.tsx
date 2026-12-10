@@ -23,6 +23,7 @@ import { InitiativeActionsButton } from './InitiativeMenu';
 import { usePortfolioAccess } from './usePortfolioAccess';
 import { ContentRowAction } from '@/Function/shared/ContentRow';
 import { Button } from '@/ui/button';
+import { AddMenu } from '@/Function/shared/AddMenu';
 import { QuickCreatePopup } from '@/Function/shared/QuickCreatePopup';
 import { useEscapeLayer } from '@/Function/shared/keyboard';
 import { ConfirmDialog } from '@/Function/shared/ConfirmDialog';
@@ -650,13 +651,12 @@ function StrategyDetailView({
                 {deleteError ?? t('{error} — change reverted', { error: saveError ?? '' })}
               </span>
             )}
-            <Button
-              size="xs"
-              variant={talking ? 'primary' : 'secondary'}
-              onClick={() => setTalking((v) => !v)}
-            >
-              {t('Talk it through')}
-            </Button>
+            {canEdit && (
+              <AddMenu items={[
+                { id: 'portfolio', label: t('Portfolio'), icon: <NavStrategyIcon size={14} />, onSelect: () => openPanel('portfolios') },
+                { id: 'object', label: t('Object'), icon: <ObjectIcon size={14} />, onSelect: () => openPanel('objects') },
+              ]} />
+            )}
           </>
         } />
 

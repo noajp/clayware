@@ -7,7 +7,7 @@ import type { Json } from '@/types/database';
 import type { ListControlsState } from '@/Function/shared/listControls';
 import { ElementsList } from '@/ActivitySpace/execution/element/ElementsList';
 import { ListTable } from '@/Function/shared/listTable/ListTable';
-import type { ListSection } from '@/Function/shared/listTable/shared';
+import type { ListSection, ListSectionEditor } from '@/Function/shared/listTable/shared';
 import { EmptyState } from '@/Function/shared/EmptyState';
 
 // ObjectElementsView — the body of an Object detail's "Elements" tab.
@@ -49,6 +49,16 @@ export interface ObjectElementsViewProps {
    *  along so the popup can open on whatever its band classifies by (status,
    *  assignee, label …). When omitted, no "+" appears. */
   onAddElement?: (section?: ListSection) => void;
+  /** This Object's Elements split into its sections (Asana's sections).
+   *  Shown when the Display groups by Sections. */
+  objectSections?: ListSection[];
+  /** Add / rename / move / delete sections and move Elements between them. */
+  sectionEditor?: ListSectionEditor;
+  /** True when the Object has sections: the list shows (so they can be
+   *  filled) even before any Element exists. */
+  hasSections?: boolean;
+  /** Bumped to open the "Add section" name field ("+ Add" → Section). */
+  addSectionSignal?: number;
 }
 
 export function ObjectElementsView({
@@ -70,6 +80,10 @@ export function ObjectElementsView({
   onRemoveType,
   onAddEmpty,
   onAddElement,
+  objectSections,
+  sectionEditor,
+  hasSections = false,
+  addSectionSignal,
 }: ObjectElementsViewProps) {
   const handleElementUpdate = async (
     elementId: string,
@@ -85,7 +99,7 @@ export function ObjectElementsView({
 
   return (
     <div className="flex-1 flex flex-col overflow-hidden bg-card">
-      {elements.length === 0 ? (
+      {elements.length === 0 && !(controls && hasSections) ? (
         <ElementsEmptyState onAdd={onAddEmpty} />
       ) : (
         <div className="flex-1 min-h-0">
@@ -95,6 +109,9 @@ export function ObjectElementsView({
             <ElementsList
               elements={elements}
               controls={controls}
+              objectSections={objectSections}
+              sectionEditor={sectionEditor}
+              addSectionSignal={addSectionSignal}
               onSelectObject={onSelectObject}
               onSelectElement={onSelectElement}
               onRefresh={onRefresh}

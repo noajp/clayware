@@ -4,7 +4,7 @@ import { useMemo } from 'react';
 import type { ElementWithDetails, Worker, CustomColumnWithValues } from '@/hooks/useSupabase';
 import { updateElement, useElementBlockers } from '@/hooks/useSupabase';
 import { ListTable } from '@/Function/shared/listTable/ListTable';
-import type { ListSection } from '@/Function/shared/listTable/shared';
+import type { ListSection, ListSectionEditor } from '@/Function/shared/listTable/shared';
 import type { ColumnId, DataColumn } from '@/Function/shared/listTable/useListColumns';
 import type { ElementUpdate, Json } from '@/types/database';
 import {
@@ -59,6 +59,10 @@ export interface ElementsListProps {
   onRemoveType?: (name: string) => void | Promise<void>;
   /** Header "+" handler for a section. When omitted, no "+" appears. */
   onAddElement?: (section?: ListSection) => void;
+  /** Set when `objectSections` are an Object's sections the user may edit. */
+  sectionEditor?: ListSectionEditor;
+  /** Bumped to open the "Add section" name field. */
+  addSectionSignal?: number;
   /** Optional rich-list features used by the Object detail surface.
    *  When the host doesn't need them (e.g. My Elements), they stay undefined. */
   customColumns?: CustomColumnWithValues[];
@@ -86,6 +90,8 @@ export function ElementsList({
   onAddType,
   onRemoveType,
   onAddElement,
+  sectionEditor,
+  addSectionSignal,
   customColumns,
   onCustomColumnValueChange,
   onAddColumn,
@@ -154,6 +160,9 @@ export function ElementsList({
       onRemoveType={onRemoveType}
       hideSectionHeaders={hideSectionHeaders}
       onAddElement={onAddElement}
+      // Sections are edited only where the list shows them as sections.
+      sectionEditor={sections.some((sec) => sec.objectSectionId !== undefined) ? sectionEditor : undefined}
+      addSectionSignal={addSectionSignal}
       customColumns={customColumns}
       onCustomColumnValueChange={onCustomColumnValueChange}
       onAddColumn={onAddColumn}
