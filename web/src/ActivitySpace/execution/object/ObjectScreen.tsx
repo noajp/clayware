@@ -36,17 +36,17 @@ import type { NavigationState } from '@/types/navigation';
 // shown, under the keys it has always had.
 const ACTIVE_TAB_PREFIX = 'domain:objectActiveTabType:';
 const VISIBLE_TABS_PREFIX = 'domain:objectVisibleTabs:';
-const DEFAULT_TABS: ObjectTabType[] = ['overview', 'elements', 'flow'];
+const DEFAULT_TABS: ObjectTabType[] = ['overview', 'elements'];
 const TAB_TITLE: Record<ObjectTabType, string> = {
-  summary: 'Dashboard', elements: 'Elements', overview: 'Overview', gantt: 'Timeline', calendar: 'Calendar',
-  workers: 'Member', resource: 'Team', note: 'Note', flow: 'Board',
+  summary: 'Dashboard', elements: 'Elements', overview: 'Overview',
+  workers: 'Member', resource: 'Team', note: 'Note',
 };
 // An Object's people are not a tab: they open from its ⋯ menu.
-const ALL_TABS: ObjectTabType[] = ['overview', 'elements', 'flow', 'gantt', 'calendar'];
+const ALL_TABS: ObjectTabType[] = ['overview', 'elements'];
 // Tabs that show its Elements through the Elements tab's Filter / Display.
-const FILTERED_TABS: ObjectTabType[] = ['elements', 'gantt', 'calendar'];
+const FILTERED_TABS: ObjectTabType[] = ['elements'];
 // Elements are added on these, never on Overview or Member.
-const WORK_TABS: ObjectTabType[] = ['elements', 'flow', 'gantt', 'calendar'];
+const WORK_TABS: ObjectTabType[] = ['elements'];
 
 function loadVisibleTabs(key: string, fallback: ObjectTabType[]): ObjectTabType[] {
   if (typeof window === 'undefined') return fallback;
@@ -59,25 +59,6 @@ function loadVisibleTabs(key: string, fallback: ObjectTabType[]): ObjectTabType[
     return valid.length > 0 ? Array.from(new Set(valid)) : fallback;
   } catch {
     return fallback;
-  }
-}
-
-/** An Object's tabs saved before Objects had a Board gain it once, after
- *  Elements; closed after that, it stays closed. */
-const BOARD_ADDED_PREFIX = 'domain:objectBoardAdded:';
-function withObjectBoardOnce(objectId: string, types: ObjectTabType[]): ObjectTabType[] {
-  if (typeof window === 'undefined') return types;
-  try {
-    const flag = `${BOARD_ADDED_PREFIX}${objectId}`;
-    if (window.localStorage.getItem(flag)) return types;
-    window.localStorage.setItem(flag, '1');
-    if (types.includes('flow')) return types;
-    const at = types.indexOf('elements');
-    const next = at < 0 ? [...types, 'flow' as ObjectTabType] : [...types.slice(0, at + 1), 'flow' as ObjectTabType, ...types.slice(at + 1)];
-    saveVisibleTabs(`${VISIBLE_TABS_PREFIX}${objectId}`, next);
-    return next;
-  } catch {
-    return types;
   }
 }
 
@@ -147,7 +128,7 @@ function ObjectPage({ object, openedFromId, onNavigate, onRefresh, onViewChange,
     return saved && ALL_TABS.includes(saved as ObjectTabType) ? (saved as ObjectTabType) : 'overview';
   });
   const [stored, setStored] = useState<ObjectTabType[]>(() =>
-    withObjectBoardOnce(object.id, loadVisibleTabs(`${VISIBLE_TABS_PREFIX}${object.id}`, DEFAULT_TABS)));
+    loadVisibleTabs(`${VISIBLE_TABS_PREFIX}${object.id}`, DEFAULT_TABS));
   const selectTab = (type: ObjectTabType) => {
     setActive(type);
     window.localStorage.setItem(`${ACTIVE_TAB_PREFIX}${object.id}`, type);

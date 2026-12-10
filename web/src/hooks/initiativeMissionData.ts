@@ -114,27 +114,6 @@ export function useInitiativeMission(initiativeId: string, elementIds: string[],
   };
 }
 
-const EMPTY_CHAIN_ROWS: { runs: MissionRun[]; edges: MissionEdge[] } = { runs: [], edges: [] };
-
-/** The runs and dependency edges of any set of Elements, with no Portfolio
- *  around them — what an Object's Execution Chain reads. Re-read every 5s
- *  while any run is working. */
-export function useElementChainRows(elementIds: string[]) {
-  const key = ['element-chain-rows', [...elementIds].sort().join(',')];
-  const query = useQuery({
-    queryKey: key,
-    queryFn: () => fetchRunsAndEdges(elementIds),
-    staleTime: 5_000,
-    refetchInterval: (q) => ((q.state.data as { runs: MissionRun[] } | undefined)?.runs.some((r) => OPEN.includes(r.status)) ? 5_000 : false),
-  });
-  const qc = useQueryClient();
-  return {
-    data: query.data ?? EMPTY_CHAIN_ROWS,
-    loading: query.isPending,
-    refetch: () => qc.invalidateQueries({ queryKey: ['element-chain-rows'] }),
-  };
-}
-
 // ── The Planner ─────────────────────────────────────────────────────────────
 
 /** What the Planner answered: a draft, or questions to answer first, and how it read the Portfolio's files. */

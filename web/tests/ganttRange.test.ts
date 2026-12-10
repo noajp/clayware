@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dragRange } from '@/ActivitySpace/execution/element/gantt/ganttRange';
+import { dragRange } from '@/ActivitySpace/execution/object/timeline/ganttRange';
 
 const d = (day: number) => new Date(2026, 10, day);
 const ymd = (x: Date | null) => (x ? `${x.getMonth() + 1}/${x.getDate()}` : null);

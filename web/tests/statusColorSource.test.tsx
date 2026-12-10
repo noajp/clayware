@@ -75,7 +75,7 @@ function varsIn(value: string): string[] {
 const CONVERGED = [
   'Function/shared/ElementProgressMark.tsx',
   'Function/shared/PriorityMark.tsx',
-  'ActivitySpace/execution/element/gantt/GanttView.tsx',
+  'ActivitySpace/execution/object/timeline/GanttView.tsx',
   'ActivitySpace/calendar/CalendarView.tsx',
   'Function/widget/widgets/KpiCardsWidget.tsx',
   'hooks/useDashboardData.ts',

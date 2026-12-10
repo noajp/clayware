@@ -25,9 +25,9 @@ import { FRAME_VIEW, draftFrameSpec } from './frameLineModel';
 // come, its Elements, and its Objects on a Gantt. Each reads the Portfolio's
 // own rows, so a block written once stays current.
 
-import type { ZoomLevel } from '@/ActivitySpace/execution/element/gantt';
+import type { ZoomLevel } from '@/ActivitySpace/execution/object/timeline';
 
-const GanttView = dynamic(() => import('@/ActivitySpace/execution/element/gantt').then((m) => m.GanttView), { ssr: false });
+const GanttView = dynamic(() => import('@/ActivitySpace/execution/object/timeline').then((m) => m.GanttView), { ssr: false });
 
 function Progress({ elements }: { elements: ElementWithDetails[] }) {
   const { t } = useI18n();
@@ -92,7 +92,7 @@ export function ObjectsGantt({ objects, onChanged, zoom, onOpenObject, fill = fa
   if (!objects.length) return <p className={fill ? 'px-8 py-6 text-[13px] text-muted-foreground' : 'rounded-md border border-border/60 px-3 py-2.5 text-[13px] text-muted-foreground'}>{t('No Objects yet.')}</p>;
   return (
     <div className={fill ? 'flex min-h-0 flex-1 flex-col overflow-hidden' : 'h-[320px] overflow-hidden rounded-md border border-border/60'}>
-      <GanttView defaultZoom={zoom} rowScale="object" elements={bars} leftHeaderLabel="Objects" onRefresh={onChanged}
+      <GanttView defaultZoom={zoom} elements={bars} onRefresh={onChanged}
         onElementOpen={onOpenObject ? (bar) => onOpenObject(bar.id) : undefined}
         onItemUpdate={(id, u) => updateObject(id, { start_date: u.start_date, due_date: u.due_date })}
         links={links}

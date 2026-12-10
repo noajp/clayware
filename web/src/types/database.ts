@@ -702,12 +702,9 @@ export type ObjectTabType =
   | 'summary'
   | 'elements'
   | 'overview'
-  | 'gantt'
-  | 'calendar'
   | 'workers'
   | 'resource'
   | 'note'
-  | 'flow'
 
 export interface ObjectTab {
   id: string

@@ -20,9 +20,6 @@ import {
   useObjectTabs,
   reorderObjectTabs,
   useElementTemplates,
-  usePhases,
-  useObjectMilestones,
-  createObjectMilestone,
   createObjectTab,
   deleteObjectTab,
   reorderElements,
@@ -40,11 +37,8 @@ import type { ObjectTabType } from '@/types/database';
 import type { NavigationState } from '@/types/navigation';
 import { TabBar } from '@/Frame/TabBar';
 import { bulkSetAssignee } from '@/hooks/bulkAssign';
-import { CalendarView } from '@/ActivitySpace/calendar/CalendarView';
-import { ElementsBoard } from '@/ActivitySpace/execution/chain/ElementsBoard';
 import { SummaryView } from '@/ActivitySpace/execution/object/summary/SummaryView';
 import { OverviewView } from '@/ActivitySpace/execution/object/overview/OverviewView';
-import { GanttView } from '@/ActivitySpace/execution/element/gantt';
 import { useCustomColumns } from '@/Function/property/useCustomColumns';
 import { ElementDetailView } from '@/ActivitySpace/execution/element/ElementDetailView';
 import { QuickAddElementPopup, type NewElementInput, type QuickAddTemplate } from '@/ActivitySpace/execution/element/QuickAddElementPopup';
@@ -56,7 +50,6 @@ import { ELEMENT_DETAIL_EVENT, clearElementDetail, pendingElementDetail } from '
 import { ObjectElementsView } from '@/ActivitySpace/execution/object/ObjectElementsView';
 import type { ListSection, ListSectionEditor } from '@/Function/shared/listTable/shared';
 import { useElementSelection } from '@/ActivitySpace/execution/element/useElementSelection';
-import { useFilteredElements } from '@/ActivitySpace/execution/element/useFilteredElements';
 import { sectionGroupValues, type ListControlsState, type SectionGroup } from '@/Function/shared/listControls';
 import { effectiveGroupBy } from '@/Function/shared/listControls/autoGroup';
 import { createQuickAddElements, toQuickAddTemplates } from '@/Function/shared/element/quickAdd';
@@ -67,7 +60,7 @@ import { createQuickAddElements, toQuickAddTemplates } from '@/Function/shared/e
 // list rather than a blank pane (see showElementsTab below). A known type
 // without a branch here ('note') keeps its current rendering.
 const KNOWN_OBJECT_TAB_TYPES: ReadonlySet<string> = new Set([
-  'summary', 'elements', 'overview', 'gantt', 'calendar', 'note', 'flow',
+  'summary', 'elements', 'overview', 'note',
 ]);
 
 export function ObjectDetailView({ object, onNavigate, onRefresh, tabTypeOverride, hideTabBar, hideActionBar, onElementDetailChange, onViewTypeChange, elementsControls, onViewChange }: {
@@ -112,8 +105,6 @@ export function ObjectDetailView({ object, onNavigate, onRefresh, tabTypeOverrid
   // Saved Element shapes for QuickAdd's Template pill (Settings > Elements >
   // Templates). Empty when the Space has none — the popup hides the pill.
   const { templates: elementTemplates } = useElementTemplates(object.activity_space_id);
-  const { data: phases } = usePhases(object.activity_space_id ?? null);
-  const { data: objectMilestones } = useObjectMilestones([object.id]);
   // Workers for the QuickAdd popup's Assignee pill — those this Object's work
   // can go to.
   const [popupWorkers, setPopupWorkers] = useState<Worker[]>([]);
@@ -462,10 +453,8 @@ export function ObjectDetailView({ object, onNavigate, onRefresh, tabTypeOverrid
 
   // Single-sheet model: every element on the Object shows up in the list.
   const allElements = object.elements || [];
-  // Calendar / Gantt narrow by the same Filter / Display as the
-  // Elements tab, so switching tabs keeps what the user filtered to.
-  // The Object's sections (Asana's sections): the bands the list and the
-  // Gantt show when the Display groups by Sections.
+  // The Object's sections (Asana's sections): the bands the list shows
+  // when the Display groups by Sections.
   const { data: sectionData } = useObjectSections(object.id);
   const sectionBands = useMemo(
     () => partitionBySection(object.elements ?? [], sectionData.sections, sectionData.sectionOf, {
@@ -473,7 +462,6 @@ export function ObjectDetailView({ object, onNavigate, onRefresh, tabTypeOverrid
     }),
     [object.elements, sectionData, t],
   );
-  const { sections: filteredSections, elements: filteredElements } = useFilteredElements(allElements, sectionBands, elementsControls);
   const sectionEditor: ListSectionEditor = {
     onAdd: (name) => createObjectSection(object.id, name).then(() => undefined, (e) => failed(e, t('Could not add the section.'))),
     onRename: (id, name) => renameObjectSection({ id, object_id: object.id }, name).catch((e) => failed(e, t('Could not rename the section.'))),
@@ -626,50 +614,6 @@ export function ObjectDetailView({ object, onNavigate, onRefresh, tabTypeOverrid
             <SummaryView elements={allElements} object={object} />
           </div>
         )}
-
-        {/* Gantt Tab Content — this Object's Elements, banded the way the
-            Elements tab's Display groups them (status / assignee / …). We
-            deliberately do NOT pass `object`: every Element already belongs
-            to this Object, so its name as a band header would only be noise;
-            the ungrouped default is one unnamed band, which renders flat. */}
-        {activeTab?.tab_type === 'gantt' && (
-          <div className="flex-1 overflow-hidden bg-card">
-            <GanttView
-              elements={filteredElements}
-              sections={filteredSections}
-              onRefresh={onRefresh}
-              phases={phases}
-              milestones={objectMilestones}
-              onAddMilestone={async ({ label, date }) => {
-                await createObjectMilestone({ object_id: object.id, label, date });
-              }}
-              onElementOpen={(el) => setDetailElementId(el.id)}
-            />
-          </div>
-        )}
-
-        {/* Board: this Object's Elements in their Status columns. */}
-        {activeTab?.tab_type === 'flow' && (
-          <div className="flex-1 overflow-hidden bg-card">
-            <ElementsBoard elements={filteredElements} objects={[object]} canEdit nameObjects={false}
-              onRefresh={onRefresh} onOpenElement={(id) => setDetailElementId(id)} />
-          </div>
-        )}
-
-        {/* Calendar Tab Content */}
-        {activeTab?.tab_type === 'calendar' && (
-          <div className="flex-1 overflow-hidden bg-card">
-            <CalendarView
-              defaultMode="month"
-              elements={filteredElements}
-              onRefresh={onRefresh}
-              onElementClick={(el) => setDetailElementId(el.id)}
-            />
-          </div>
-        )}
-
-
-
 
       </div>
 
