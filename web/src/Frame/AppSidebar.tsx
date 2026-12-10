@@ -281,7 +281,8 @@ export function AppSidebar({
           {activeView === 'sustainment' && (
             <SustainmentList sustainmentId={navigation.sustainmentId ?? null}
               functionId={navigation.sustainmentFunctionId ?? null} screen={navigation.sustainmentScreen ?? null}
-              onGo={(place) => onNavigate({ sustainmentFunctionId: place.functionId, sustainmentScreen: place.screen ?? null, sustainmentRecordId: null })} />
+              onGo={(place) => onNavigate({ sustainmentFunctionId: place.functionId, sustainmentScreen: place.screen ?? null, sustainmentRecordId: null })}
+              onDeleted={() => onViewChange('inbox')} />
           )}
 
           {activeView === 'note' && (

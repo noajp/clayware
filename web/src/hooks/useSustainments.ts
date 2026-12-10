@@ -19,6 +19,10 @@ export function isMissingTable(error: { code?: string; message?: string } | null
 /** What a refused change says. The page translates it. */
 export const NOT_ALLOWED = 'Only the person who made this, or an owner of the Space, can change it.';
 
+/** What deleting a Sustainment with records says: the ledger keeps every
+ *  record, so its foreign keys refuse the delete. The page translates it. */
+export const HAS_RECORDS = 'This Sustainment has records, so it can’t be deleted. Records are kept for the history.';
+
 /** Row-level security refuses a change by matching no row, without an
  *  error. A change that touched none is a refusal, and is reported as one
  *  rather than passing for a save. */
@@ -133,6 +137,23 @@ export function useSustainments() {
     onSettled: () => qc.invalidateQueries({ queryKey: ['sustainments'] }),
   });
 
+  const remove = useMutation({
+    // The sidebar says why a delete was refused.
+    meta: { silent: true },
+    mutationFn: async (id: string) => {
+      const { data: rows, error } = await supabase.from('sustainments').delete().eq('id', id).select('id');
+      if (error) throw error.code === '23503' ? new Error(HAS_RECORDS) : error;
+      assertChanged(rows);
+    },
+    onSuccess: (_done, id) => {
+      qc.setQueryData<Sustainment[]>(key, (rows) => rows?.filter((r) => r.id !== id));
+    },
+    onSettled: () => {
+      qc.invalidateQueries({ queryKey: ['sustainments'] });
+      qc.invalidateQueries({ queryKey: ['sustainment-functions'] });
+    },
+  });
+
   return {
     data,
     loading: enabled && query.isPending,
@@ -140,5 +161,6 @@ export function useSustainments() {
     createSustainment: create.mutateAsync,
     creating: create.isPending,
     updateSustainment: update.mutateAsync,
+    deleteSustainment: remove.mutateAsync,
   };
 }

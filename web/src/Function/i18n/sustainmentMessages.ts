@@ -468,6 +468,11 @@ const SUSTAINMENT_MESSAGES: Record<string, Row> = {
   'Enter the time too.': ['時刻も入れてください。', '시각도 입력하세요.', 'Saisissez aussi l’heure.', 'Escribe también la hora.'],
   'Enter the whole mail address, such as name@example.com.': ['メールアドレスを name@example.com のように最後まで入れてください。', 'name@example.com처럼 메일 주소 전체를 입력하세요.', 'Saisissez l’adresse complète, comme name@example.com.', 'Escribe el correo completo, como name@example.com.'],
   'Fill this in: the record is listed by it.': ['入れてください。一覧にこの名前で並びます。', '입력하세요. 목록에 이 이름으로 표시됩니다.', 'Remplissez ce champ : l’enregistrement est listé sous ce nom.', 'Complétalo: el registro se lista con este nombre.'],
+  'Sustainment actions': ['Sustainment の操作', 'Sustainment 작업', 'Actions du Sustainment', 'Acciones del Sustainment'],
+  'Delete Sustainment': ['Sustainment を削除', 'Sustainment 삭제', 'Supprimer le Sustainment', 'Eliminar el Sustainment'],
+  'Delete “{name}” and its functions? This can’t be undone.': ['「{name}」と中の機能をすべて削除しますか？元に戻せません。', '“{name}”과(와) 그 안의 기능을 모두 삭제할까요? 되돌릴 수 없습니다.', 'Supprimer « {name} » et toutes ses fonctions ? Cette action est irréversible.', '¿Eliminar «{name}» y todas sus funciones? No se puede deshacer.'],
+  'This Sustainment has records, so it can’t be deleted. Records are kept for the history.': ['この Sustainment には記録があるため削除できません。記録は履歴として残します。', '이 Sustainment에는 기록이 있어 삭제할 수 없습니다. 기록은 이력으로 남습니다.', 'Ce Sustainment contient des enregistrements : il ne peut pas être supprimé. Les enregistrements sont conservés pour l’historique.', 'Este Sustainment tiene registros, así que no se puede eliminar. Los registros se conservan como historial.'],
+  'The Sustainment could not be deleted. Please try again.': ['Sustainment を削除できませんでした。もう一度お試しください。', 'Sustainment를 삭제하지 못했습니다. 다시 시도해 주세요.', 'Le Sustainment n’a pas pu être supprimé. Veuillez réessayer.', 'No se pudo eliminar el Sustainment. Inténtalo de nuevo.'],
 };
 
 const column = (index: 0 | 1 | 2 | 3) => Object.fromEntries(Object.entries(SUSTAINMENT_MESSAGES).map(([key, row]) => [key, row[index]]));
