@@ -15,7 +15,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/ui/popover';
 import { DateField } from '@/Function/shared/date/DateControl';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger, MenuCheck } from '@/ui/dropdown-menu';
 import { ObjectIcon } from '@/Frame/icons';
-import { statusColor, statusLabel, statusTint } from '@/shared/designTokens';
+import { statusColor } from '@/shared/designTokens';
 import { ElementProgressMark, getElementProgress } from '@/Function/shared/ElementProgressMark';
 import { WorkerAvatarStack } from '@/Function/shared/WorkerAvatar';
 import { phaseWindowMs } from '@/Function/shared/phaseWindow';
@@ -28,7 +28,6 @@ import { addElementDependency, removeElementDependency, setElementDependencyKind
 import { outlook, warmthGradient, warnsAboutTime } from '@/Function/shared/pace';
 import { useI18n } from '@/Function/i18n/I18nProvider';
 import { MenuIcon } from '@/ui/icons/MenuIcon';
-import { POPUP_SURFACE } from '@/ui/menu-styles';
 
 /** Pre-grouped band (e.g. a list's per-Object
  *  sections). When provided it wins over the legacy `object`-tree grouping. */
@@ -47,9 +46,6 @@ interface GanttViewProps {
   object?: ClaywareObjectWithChildren;
   sections?: GanttSection[];
   onRefresh?: () => void;
-  /** Left-pane header label. Defaults to "Elements" — caller passes
-   *  "Objects" when feeding Object-shaped bars. */
-  leftHeaderLabel?: string;
   /** Persistence override for drag-to-move / drag-to-resize / drag-to-schedule.
    *  Default = updateElement (Element bars). A Gantt of Objects
    *  passes updateObject here so dragging an Object bar writes
@@ -68,8 +64,9 @@ interface GanttViewProps {
   /** The scale it opens at: Elements by day, an Object's by week, a
    *  Portfolio under another by month, a top Portfolio by quarter. */
   defaultZoom?: ZoomLevel;
-  /** What a row stands for. 'object' rows are roomier with a thicker bar
-   *  and carry no Status mark (an Object has no Status of its own). */
+  /** What a row stands for. Both lay out alike — the name on a line of its
+   *  own, the bar under it — an Element's row slimmer, an Object's roomier
+   *  with its milestones under the bar and its own icon for the Status mark. */
   rowScale?: keyof typeof ROW_SCALE;
   /** Dependencies between rows, by row id: `to` waits for `from`. Drawn as a
    *  curve from the end of one bar to the start of the other, in the danger
@@ -240,11 +237,18 @@ function buildHeaderUnits(start: Date, totalDays: number, zoom: ZoomLevel, local
 // An Object row is laid out as Linear lays out a project: its name on a
 // line of its own, a quiet bar under it, and its milestones' names under
 // the bar — so the row is tall and the bar is slim.
+// An Element's row is the same, slimmer and with nothing under its bar.
 const EMPTY_LINKS: GanttLink[] = [];
-const ROW_SCALE = { element: { row: 36, bar: 24 }, object: { row: 88, bar: 30 } } as const;
-const OBJECT_TITLE_TOP = 8;   // px from the row's top to the name line
-const OBJECT_BAR_TOP = 32;    // px from the row's top to the bar
+const ROW_SCALE = {
+  element: { row: 60, bar: 20, barTop: 30 },
+  object: { row: 88, bar: 30, barTop: 32 },
+} as const;
+const ROW_TITLE_TOP = 8;      // px from the row's top to the name line
+const UNDATED_ROW_H = 32;     // an undated Element's row: its name line alone
 const SECTION_HEADER_H = 32;
+// Bars are a quiet grey whatever their Status — the mark on the name line
+// says the Status; the bar's fill says only how much is done.
+const BAR_HUE = statusColor('todo');
 const SECTION_GAP = 8;
 const HEADER_TIER1_H = 20;
 const HEADER_TIER2_H = 28;
@@ -260,7 +264,6 @@ export function GanttView({
   object,
   sections,
   onRefresh,
-  leftHeaderLabel = 'Elements',
   onItemUpdate,
   onElementOpen,
   phases = EMPTY_PHASES,
@@ -276,6 +279,7 @@ export function GanttView({
 }: GanttViewProps) {
   const ROW_H = ROW_SCALE[rowScale].row;
   const BAR_H = ROW_SCALE[rowScale].bar;
+  const BAR_TOP = ROW_SCALE[rowScale].barTop;
   const todayKey = fmtDateOnly(new Date());
   // Present when the Timeline sits under a tab bar (an Object's, a Portfolio's).
   const tabBarSlot = useWidgetActionSlot();
@@ -313,31 +317,39 @@ export function GanttView({
   }, [ownsElementLinks, onLinkCreateProp, onLinkRemoveProp, onLinkKindChangeProp, elementLinks, onRefresh]);
   const objectRows = rowScale === 'object';
   // Drawing a dependency: from a bar's end handle to wherever the pointer is,
-  // in the timeline's own coordinates; released over another bar, it links.
+  // in the timeline's own coordinates. Over any part of another dated row it
+  // snaps to that row's bar — its nearer end — and released there, it links.
   const canvasRef = useRef<HTMLDivElement | null>(null);
+  // The row under the pointer: its bar shows its dependency handles. Set from
+  // anywhere on the row (its lane, name, bar or handles), so reaching for a
+  // handle never hides it.
   const [hoveredBar, setHoveredBar] = useState<string | null>(null);
-  const [linking, setLinking] = useState<{ from: string; fromEnd: BarEnd; x: number; y: number } | null>(null);
+  const [linking, setLinking] = useState<{ from: string; fromEnd: BarEnd; x: number; y: number; to: string | null; toEnd: BarEnd } | null>(null);
   const linkCreateRef = useRef(onLinkCreate);
   useEffect(() => { linkCreateRef.current = onLinkCreate; }, [onLinkCreate]);
   const linkingFrom = linking?.from ?? null;
   const linkingEnd = linking?.fromEnd ?? 'finish';
   useEffect(() => {
     if (!linkingFrom) return;
-    const point = (e: MouseEvent) => {
-      const rect = canvasRef.current?.getBoundingClientRect();
-      return rect ? { x: e.clientX - rect.left, y: e.clientY - rect.top } : null;
+    const at = (e: MouseEvent) => {
+      const canvas = canvasRef.current;
+      const rect = canvas?.getBoundingClientRect();
+      if (!canvas || !rect) return null;
+      const point = { x: e.clientX - rect.left, y: e.clientY - rect.top };
+      const row = document.elementFromPoint(e.clientX, e.clientY)?.closest<HTMLElement>('[data-row-id]');
+      const to = row?.getAttribute('data-row-id') ?? null;
+      const bar = to && to !== linkingFrom
+        ? canvas.querySelector<HTMLElement>(`[data-bar-id="${CSS.escape(to)}"]`)
+        : null;
+      if (!bar || !to) return { ...point, to: null, toEnd: 'start' as BarEnd };
+      const b = bar.getBoundingClientRect();
+      const toEnd: BarEnd = e.clientX < b.left + b.width / 2 ? 'start' : 'finish';
+      return { x: (toEnd === 'start' ? b.left : b.right) - rect.left, y: b.top + b.height / 2 - rect.top, to, toEnd };
     };
-    const move = (e: MouseEvent) => { const p = point(e); if (p) setLinking({ from: linkingFrom, fromEnd: linkingEnd, ...p }); };
+    const move = (e: MouseEvent) => { const p = at(e); if (p) setLinking({ from: linkingFrom, fromEnd: linkingEnd, ...p }); };
     const up = (e: MouseEvent) => {
-      // Dropped on a bar: its nearer end — the left half its start, the right
-      // half its finish — is the end the line ties to.
-      const bar = document.elementFromPoint(e.clientX, e.clientY)?.closest<HTMLElement>('[data-bar-id]');
-      const target = bar?.getAttribute('data-bar-id');
-      if (bar && target && target !== linkingFrom) {
-        const rect = bar.getBoundingClientRect();
-        const toEnd: BarEnd = e.clientX < rect.left + rect.width / 2 ? 'start' : 'finish';
-        linkCreateRef.current?.(linkingFrom, target, kindOfEnds(linkingEnd, toEnd));
-      }
+      const p = at(e);
+      if (p?.to) linkCreateRef.current?.(linkingFrom, p.to, kindOfEnds(linkingEnd, p.toEnd));
       setLinking(null);
     };
     window.addEventListener('mousemove', move);
@@ -346,7 +358,7 @@ export function GanttView({
   }, [linkingFrom, linkingEnd]);
 
   /** Where a row's bar starts, from the row's top. */
-  const barTopOf = (rowTop: number) => rowTop + (objectRows ? OBJECT_BAR_TOP : (ROW_H - BAR_H) / 2);
+  const barTopOf = (rowTop: number) => rowTop + BAR_TOP;
   // Bars persist their dates through this callback. Defaults to updateElement
   // for the Element Gantt; a Gantt of Objects overrides it with
   // updateObject so dragging an Object bar writes objects.start_date /
@@ -385,10 +397,8 @@ export function GanttView({
   // Drag-to-schedule an undated row: anchor day + current day while dragging
   // across its empty lane. laneLeft is the lane's viewport x at mousedown.
   const [creating, setCreating] = useState<{ elementId: string; anchorDay: number; currentDay: number; laneLeft: number } | null>(null);
-  const [tooltip, setTooltip] = useState<{ x: number; y: number; element: ElementWithDetails } | null>(null);
   const timelineRef = useRef<HTMLDivElement>(null);
   const bodyScrollRef = useRef<HTMLDivElement>(null);
-  const leftListRef = useRef<HTMLDivElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
 
   const pxPerDay = PX_PER_DAY[zoom] * zoomScale;
@@ -440,6 +450,9 @@ export function GanttView({
   }, [sections, elements, objectNameMap]);
 
   // Compute vertical layout: precompute top-offsets per element id
+  // An undated Element has no bar under its name: its row is only the name line.
+  const rowHeightOf = useCallback((el: ElementWithDetails) =>
+    (rowScale === 'element' && !el.start_date && !el.due_date ? UNDATED_ROW_H : ROW_H), [rowScale, ROW_H]);
   const layout = useMemo(() => {
     const tops = new Map<string, number>();
     const sectionTops = new Map<string, number>(); // section key → top
@@ -453,13 +466,13 @@ export function GanttView({
       if (!isCollapsed) {
         sectionElements.forEach(el => {
           tops.set(el.id, y);
-          y += ROW_H;
+          y += rowHeightOf(el);
         });
       }
       y += SECTION_GAP;
     });
     return { tops, sectionTops, totalHeight: y };
-  }, [elementsBySection, collapsedSections, ROW_H]);
+  }, [elementsBySection, collapsedSections, rowHeightOf]);
 
   // Calculate position for an Element bar (with drag offset applied)
   const getBarPosition = useCallback((element: ElementWithDetails): { left: number; width: number } | null => {
@@ -671,14 +684,26 @@ export function GanttView({
   };
 
 
-  /** Compact "Jun 8 – Jun 19" range text for the left row (— when undated). */
-  const rowDateLabel = (el: ElementWithDetails): string | null => {
-    const s = parseDateOnly(el.start_date, null);
-    const d = parseDateOnly(el.due_date, null);
-    if (!s && !d) return null;
-    if (s && d && daysBetween(s, d) !== 0) return `${formatDate(s, 'pill', locale)} – ${formatDate(d, 'pill', locale)}`;
-    return formatDate((d ?? s)!, 'pill', locale);
-  };
+  /** A row's mark: an Object's own icon, an Element's Status mark. */
+  const rowMark = (element: ElementWithDetails, size: number) => (
+    <span className="flex shrink-0 text-muted-foreground">
+      {objectRows
+        ? <ItemIcon icon={element.icon ?? null} color={element.color ?? null} size={size} fallback={<ObjectIcon size={size} />} />
+        : <ElementProgressMark status={element.status} progress={getElementProgress(element)} size={size} />}
+    </span>
+  );
+  const titleText = objectRows ? 'text-[13px] font-semibold' : 'text-[12px] font-medium';
+  /** A row's mark and name; the name opens it, from the keyboard too. */
+  const rowTitle = (element: ElementWithDetails, className: string) => (
+    <>
+      {rowMark(element, 14)}
+      <button type="button" title={element.title} className={`pointer-events-auto min-w-0 truncate rounded-sm text-left outline-none hover:underline focus-visible:ring-2 focus-visible:ring-[var(--accent-default)] ${className}`}
+        onMouseDown={(e) => e.stopPropagation()}
+        onClick={() => activateElement(element)}>
+        {element.title}
+      </button>
+    </>
+  );
 
   // Out, the scale, in, and back to today — one quiet group.
   const scaleControl = (
@@ -808,94 +833,6 @@ export function GanttView({
 
       {/* Main content */}
       <div className="flex-1 flex overflow-hidden" ref={containerRef}>
-        {/* Left panel — Element list. Object rows carry their names on the
-            timeline itself, so they have no list beside it. */}
-        <div className={`w-64 min-w-64 border-r border-border/60 flex-col bg-card ${objectRows ? 'hidden' : 'flex'}`}>
-          {/* Header */}
-          <div className="flex items-center px-3 border-b border-border/60" style={{ height: HEADER_TIER1_H + HEADER_TIER2_H }}>
-            <span className="text-[11px] font-semibold text-muted-foreground">{t(leftHeaderLabel)}</span>
-          </div>
-
-          {/* Element list — vertical scroll kept in lock-step with the
-              timeline body so rows and bars never drift apart. */}
-          <div
-            ref={leftListRef}
-            // Scrollable but with no visible scrollbar — the timeline body's
-            // scrollbar is the single control; this list is synced to it.
-            className="flex-1 overflow-y-auto [&::-webkit-scrollbar]:hidden"
-            style={{ scrollbarWidth: 'none' }}
-            onScroll={(e) => {
-              const b = bodyScrollRef.current;
-              if (b && b.scrollTop !== e.currentTarget.scrollTop) b.scrollTop = e.currentTarget.scrollTop;
-            }}
-          >
-            {elementsBySection.map(({ key, name, icon, plain, elements: sectionElements }) => {
-              const isCollapsed = collapsedSections.has(key);
-
-              return (
-                <div key={key}>
-                  {/* Section header */}
-                  {name && (
-                    <button
-                      onClick={() => toggleSection(key)}
-                      className="w-full flex items-center gap-1.5 px-2.5 h-8 text-left bg-foreground/[0.025] hover:bg-muted/40 transition-colors group"
-                      title={isCollapsed ? t('Expand') : t('Collapse')}
-                    >
-                      {(icon || !plain) && (
-                        <span className="w-3.5 h-3.5 flex items-center justify-center text-muted-foreground shrink-0">
-                          {icon ?? <ObjectIcon size={12} />}
-                        </span>
-                      )}
-                      <span className="text-[12px] font-medium text-foreground truncate flex-1">{name}</span>
-                      <span className="w-3.5 h-3.5 flex items-center justify-center text-muted-foreground/70 group-hover:text-foreground transition-colors">
-                        <DisclosureTriangle open={!isCollapsed} />
-                      </span>
-                    </button>
-                  )}
-
-                  {/* Elements */}
-                  {!isCollapsed && sectionElements.map((element) => {
-                    const isDone = element.status === 'done';
-                    const dateLabel = rowDateLabel(element);
-                    return (
-                      <div
-                        key={element.id}
-                        role="button"
-                        tabIndex={0}
-                        onClick={() => activateElement(element)}
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); activateElement(element); }
-                        }}
-                        className={`flex items-center gap-2 px-3 cursor-pointer transition-colors outline-none focus-visible:bg-muted/30 ${
-                          selectedElement === element.id ? 'bg-primary/10' : 'hover:bg-muted/40'
-                        }`}
-                        style={{ height: ROW_H }}
-                      >
-                        {/* The same status mark as the list row, so a change
-                            in either reads the same here. */}
-                        {!objectRows && (
-                          <span className="shrink-0 flex items-center">
-                            <ElementProgressMark status={element.status} progress={getElementProgress(element)} size={14} />
-                          </span>
-                        )}
-                        <span className={`${objectRows ? 'text-[13px] font-medium' : 'text-[12px] leading-4'} truncate flex-1 ${isDone ? 'text-muted-foreground' : 'text-foreground'}`}>
-                          {element.title}
-                        </span>
-                        <span className="text-[10px] text-muted-foreground/70 tabular-nums shrink-0">
-                          {dateLabel ?? '—'}
-                        </span>
-                      </div>
-                    );
-                  })}
-                  {/* Always reserve SECTION_GAP so the left rows line up with
-                      the bars on the right (layout adds it unconditionally). */}
-                  <div style={{ height: SECTION_GAP }} />
-                </div>
-              );
-            })}
-          </div>
-        </div>
-
         {/* Right panel - Timeline */}
         <div className="flex-1 overflow-hidden flex flex-col">
           {/* Timeline header — tier 1: month/year context band, tier 2: units */}
@@ -973,10 +910,6 @@ export function GanttView({
               const el = e.currentTarget;
               // Horizontal: keep the two-tier header aligned with the bars.
               if (timelineRef.current) timelineRef.current.scrollLeft = el.scrollLeft;
-              // Vertical: keep the left Element list in lock-step (set only on
-              // change so the two onScroll handlers don't ping-pong).
-              const l = leftListRef.current;
-              if (l && l.scrollTop !== el.scrollTop) l.scrollTop = el.scrollTop;
             }}
           >
             <div
@@ -986,6 +919,11 @@ export function GanttView({
               // weekend tints and today-line span the full height — not just
               // down to the last row.
               style={{ width: timelineWidth, minHeight: `max(${Math.max(layout.totalHeight, 100)}px, 100%)` }}
+              onMouseOver={(e) => {
+                const row = (e.target as HTMLElement).closest<HTMLElement>('[data-row-id]')?.getAttribute('data-row-id') ?? null;
+                setHoveredBar((cur) => (cur === row ? cur : row));
+              }}
+              onMouseLeave={() => setHoveredBar(null)}
             >
               {/* Grid background — unit boundaries + weekend tint (day zoom) */}
               <div className="absolute inset-0 flex">
@@ -1029,47 +967,63 @@ export function GanttView({
                 );
               })}
 
-              {/* Section row tints */}
-              {elementsBySection.map(({ key, name }) => {
+              {/* Section rows: a tint across the timeline, and the
+                  section's name at the pane's left edge, which folds it. */}
+              {elementsBySection.map(({ key, name, icon, plain, elements: sectionElements }) => {
                 if (!name) return null;
                 const top = layout.sectionTops.get(key);
                 if (top === undefined) return null;
+                const isCollapsed = collapsedSections.has(key);
+                const span = sectionSpan(sectionElements);
                 return (
                   <div
                     key={`tint-${key}`}
-                    className="absolute left-0 right-0 bg-foreground/[0.025] pointer-events-none"
+                    className="pointer-events-none absolute left-0 flex items-center bg-foreground/[0.025]"
                     style={{ top, height: SECTION_HEADER_H, width: timelineWidth }}
-                  />
+                  >
+                    <button
+                      type="button"
+                      onClick={() => toggleSection(key)}
+                      aria-expanded={!isCollapsed}
+                      title={isCollapsed ? t('Expand') : t('Collapse')}
+                      className="group pointer-events-auto sticky left-2 z-[6] flex max-w-[320px] items-center gap-1.5 rounded-md bg-card px-1.5 py-0.5 text-left transition-colors hover:bg-[var(--surface-strong)]"
+                    >
+                      <span className="flex size-3.5 shrink-0 items-center justify-center text-muted-foreground/70 transition-colors group-hover:text-foreground">
+                        <DisclosureTriangle open={!isCollapsed} />
+                      </span>
+                      {(icon || !plain) && (
+                        <span className="flex size-3.5 shrink-0 items-center justify-center text-muted-foreground">
+                          {icon ?? <ObjectIcon size={12} />}
+                        </span>
+                      )}
+                      <span className="truncate text-[12px] font-medium text-foreground">{name}</span>
+                      {span && (
+                        <span className="shrink-0 whitespace-nowrap text-[11px] tabular-nums text-muted-foreground">
+                          {formatDate(span.first, 'pill', locale)} – {formatDate(span.last, 'pill', locale)}
+                        </span>
+                      )}
+                    </button>
+                  </div>
                 );
               })}
 
               {/* A group's whole span: from its first start to its last due,
-                  drawn as a bracket on the group's own row, with the dates
-                  beside it — the Object's schedule read off its Elements. */}
+                  drawn as a bracket on the group's own row — the Object's
+                  schedule read off its Elements. Its dates stand beside the
+                  group's name. */}
               {elementsBySection.map(({ key, name, elements: sectionElements }) => {
                 if (!name) return null;
                 const top = layout.sectionTops.get(key);
-                if (top === undefined) return null;
-                let first: Date | null = null;
-                let last: Date | null = null;
-                for (const el of sectionElements) {
-                  const a = parseDateOnly(el.start_date, null) ?? parseDateOnly(el.due_date, null);
-                  const b = parseDateOnly(el.due_date, null) ?? parseDateOnly(el.start_date, null);
-                  if (a && (!first || a < first)) first = a;
-                  if (b && (!last || b > last)) last = b;
-                }
-                if (!first || !last) return null;
-                const left = daysBetween(dateRange.start, first) * pxPerDay;
-                const width = Math.max((daysBetween(first, last) + 1) * pxPerDay, 12);
-                const color = 'color-mix(in oklab, var(--accent-default) 75%, transparent)';
+                const span = sectionSpan(sectionElements);
+                if (top === undefined || !span) return null;
+                const left = daysBetween(dateRange.start, span.first) * pxPerDay;
+                const width = Math.max((daysBetween(span.first, span.last) + 1) * pxPerDay, 12);
+                const color = 'color-mix(in oklab, var(--muted-foreground) 55%, transparent)';
                 return (
-                  <div key={`span-${key}`} className="pointer-events-none absolute z-[5]" style={{ left, width, top: top + 7 }}>
-                    <div className="h-[5px] rounded-[1px]" style={{ backgroundColor: color }} />
-                    <span className="absolute left-0 top-[5px] h-[6px] w-[6px]" style={{ backgroundColor: color, clipPath: 'polygon(0 0, 100% 0, 0 100%)' }} />
-                    <span className="absolute right-0 top-[5px] h-[6px] w-[6px]" style={{ backgroundColor: color, clipPath: 'polygon(0 0, 100% 0, 100% 100%)' }} />
-                    <span className="absolute left-1/2 top-[8px] -translate-x-1/2 whitespace-nowrap text-[10px] tabular-nums text-muted-foreground">
-                      {formatDate(first, 'pill', locale)} – {formatDate(last, 'pill', locale)}
-                    </span>
+                  <div key={`span-${key}`} className="pointer-events-none absolute z-[5]" style={{ left, width, top: top + 13 }}>
+                    <div className="h-[4px] rounded-[1px]" style={{ backgroundColor: color }} />
+                    <span className="absolute left-0 top-[4px] h-[5px] w-[5px]" style={{ backgroundColor: color, clipPath: 'polygon(0 0, 100% 0, 0 100%)' }} />
+                    <span className="absolute right-0 top-[4px] h-[5px] w-[5px]" style={{ backgroundColor: color, clipPath: 'polygon(0 0, 100% 0, 100% 100%)' }} />
                   </div>
                 );
               })}
@@ -1123,16 +1077,17 @@ export function GanttView({
 
                   const barPos = getBarPosition(element);
 
-                  // Undated row — full-width invisible lane; sweeping it
-                  // schedules the element (preview bar while dragging).
+                  // Undated row — it names itself where its bar would be. An
+                  // Element's whole row is a lane: sweeping it schedules the
+                  // Element (a preview bar while dragging).
                   if (!barPos) {
                     // An undated Object only names itself: its dates are set on
                     // the Object, not swept onto the timeline.
                     if (objectRows) {
                       return (
-                        <div key={element.id} className="pointer-events-none absolute" style={{ left: 0, width: timelineWidth, top: top + OBJECT_TITLE_TOP }}>
+                        <div key={element.id} data-row-id={element.id} className="pointer-events-none absolute" style={{ left: 0, width: timelineWidth, top: top + ROW_TITLE_TOP }}>
                           <span className="sticky left-3 inline-flex max-w-[320px] items-center gap-1.5 text-[13px] font-medium text-muted-foreground">
-                            <span className="flex shrink-0"><ItemIcon icon={element.icon ?? null} color={element.color ?? null} size={14} fallback={<ObjectIcon size={14} />} /></span>
+                            {rowMark(element, 14)}
                             <span className="truncate">{element.title}</span>
                             <span className="shrink-0 text-[11px] font-normal text-muted-foreground/70">{t('No dates')}</span>
                           </span>
@@ -1145,9 +1100,9 @@ export function GanttView({
                     return (
                       <div key={element.id}>
                         <div
-                          className="group/lane absolute cursor-crosshair hover:bg-muted/25 transition-colors"
-                          style={{ left: 0, width: timelineWidth, top, height: ROW_H }}
-                          title={t('Drag to schedule')}
+                          data-row-id={element.id}
+                          className="group/lane absolute cursor-crosshair transition-colors hover:bg-muted/25"
+                          style={{ left: 0, width: timelineWidth, top, height: UNDATED_ROW_H }}
                           onMouseDown={(e) => {
                             e.preventDefault();
                             const rect = e.currentTarget.getBoundingClientRect();
@@ -1155,22 +1110,24 @@ export function GanttView({
                             setCreating({ elementId: element.id, anchorDay: day, currentDay: day, laneLeft: rect.left });
                           }}
                         >
-                          {!isCreatingThis && (
-                            <span className="sticky left-3 inline-flex h-full items-center text-[11px] text-muted-foreground opacity-0 transition-opacity group-hover/lane:opacity-100 pointer-events-none select-none">
-                              {t('Drag to schedule')}
-                            </span>
-                          )}
+                          <span className="sticky left-3 inline-flex h-full max-w-[420px] items-center gap-1.5 select-none">
+                            {rowTitle(element, `${titleText} text-muted-foreground`)}
+                            <span className="shrink-0 text-[11px] text-muted-foreground/70">{t('No dates')}</span>
+                            {!isCreatingThis && (
+                              <span className="pointer-events-none shrink-0 text-[11px] text-muted-foreground opacity-0 transition-opacity group-hover/lane:opacity-100">
+                                · {t('Drag to schedule')}
+                              </span>
+                            )}
+                          </span>
                         </div>
                         {isCreatingThis && (
                           <div
-                            className="absolute rounded-md border-2 border-dashed pointer-events-none z-10"
+                            className="pointer-events-none absolute z-10 rounded-[6px] border-2 border-dashed border-[var(--border-strong)] bg-[var(--surface-strong)]"
                             style={{
                               height: BAR_H,
                               left: previewFrom * pxPerDay,
                               width: Math.max((previewTo - previewFrom + 1) * pxPerDay, 8),
                               top: barTopOf(top),
-                              borderColor: statusColor(element.status),
-                              backgroundColor: statusTint(element.status),
                             }}
                           />
                         )}
@@ -1178,18 +1135,15 @@ export function GanttView({
                     );
                   }
 
-                  const barColor = statusColor(element.status);
                   const isDraggingThis = dragging?.elementId === element.id;
                   const isDone = element.status === 'done';
                   const isBlocked = element.status === 'blocked';
-                  const showLabel = barPos.width > 50;
-                  const showDueDate = barPos.width > 100 && element.due_date;
                   const barWidth = Math.max(barPos.width, 20);
                   const progress = getElementProgress(element);
                   // An Object's unfinished work takes on colour as the schedule
                   // really runs: clear at its start, a pale blue or red from there
                   // to today by whether it keeps pace, red from its first
-                  // milestone on. Elements are not painted.
+                  // milestone on. Elements are not painted: their bars stay plain.
                   const startIdx = Math.round(barPos.left / pxPerDay);
                   const firstMilestone = objectRows
                     ? milestones.filter((m) => m.object_id === element.id).map((m) => m.date).sort()[0]
@@ -1208,7 +1162,10 @@ export function GanttView({
 
                   return (
                     <React.Fragment key={element.id}>
-                    {objectRows && (() => {
+                    {/* The row itself: hovering anywhere on it shows the bar's
+                        dependency handles, and a line dropped on it ties to its bar. */}
+                    <div data-row-id={element.id} className="absolute" style={{ left: 0, width: timelineWidth, top, height: ROW_H }} />
+                    {(() => {
                       const dueParsed = element.due_date ? parseDateOnly(element.due_date, null) : null;
                       const overdue = !isDone && !!dueParsed && dueParsed < startOfDay(new Date());
                       const pct = Math.round(isDone ? 100 : progress);
@@ -1216,18 +1173,14 @@ export function GanttView({
                       // The name rides above its bar and stays in view while
                       // any of the bar is: the wrapper spans the bar, the
                       // name sticks to the pane's left edge inside it.
-                      <div className="pointer-events-none absolute" style={{ left: barPos.left, width: Math.max(barWidth, 280), top: top + OBJECT_TITLE_TOP }}>
-                        <span className="sticky left-3 inline-flex max-w-full items-center gap-1.5 text-[13px] font-semibold text-foreground">
-                          <span className="flex shrink-0 text-muted-foreground"><ItemIcon icon={element.icon ?? null} color={element.color ?? null} size={14} fallback={<ObjectIcon size={14} />} /></span>
-                          <span className="truncate">{element.title}</span>
+                      <div data-row-id={element.id} className="pointer-events-none absolute" style={{ left: barPos.left, width: Math.max(barWidth, 360), top: top + ROW_TITLE_TOP }}>
+                        <span className="sticky left-3 inline-flex max-w-full items-center gap-1.5">
+                          {rowTitle(element, `${titleText} ${isDone ? 'text-muted-foreground' : 'text-foreground'}`)}
                           {assignedWorkers.length > 0 && <WorkerAvatarStack workers={assignedWorkers} max={2} size={16} itemClassName="border-card" />}
                           {pct > 0 && (
                             <span
                               className="inline-flex h-[18px] shrink-0 items-center rounded-md px-1.5 text-[10.5px] font-semibold tabular-nums"
-                              style={{
-                                color: isDone ? 'var(--status-success)' : barColor,
-                                backgroundColor: `color-mix(in oklab, ${isDone ? 'var(--status-success)' : barColor} 15%, transparent)`,
-                              }}
+                              style={{ color: BAR_HUE, backgroundColor: `color-mix(in oklab, ${BAR_HUE} 15%, transparent)` }}
                             >
                               {pct}%
                             </span>
@@ -1316,10 +1269,11 @@ export function GanttView({
                         bottom progress bar. */}
                     <div
                       className={`absolute rounded-[6px] cursor-pointer group border bg-[var(--surface-strong)] transition-[border-color,box-shadow] overflow-hidden ${
-                        selectedElement === element.id ? 'border-[var(--accent-default)] ring-1 ring-[var(--accent-default)]/40'
+                        selectedElement === element.id || linking?.to === element.id ? 'border-[var(--accent-default)] ring-1 ring-[var(--accent-default)]/40'
                           : isBlocked ? 'border-[var(--status-danger)]/60' : 'border-[var(--border-default)] hover:border-[var(--border-strong)]'
                       } ${isDraggingThis ? 'border-[var(--accent-default)] shadow-lg' : ''}`}
                       data-bar-id={element.id}
+                      data-row-id={element.id}
                       style={{
                         left: barPos.left,
                         width: barWidth,
@@ -1330,18 +1284,6 @@ export function GanttView({
                       }}
                       onClick={() => { if (!draggedRef.current) activateElement(element); }}
                       onMouseDown={(e) => handleDragStart(e, element.id, 'move')}
-                      onMouseEnter={(e) => {
-                        setHoveredBar(element.id);
-                        if (!dragging) {
-                          setTooltip({ x: e.clientX, y: e.clientY, element });
-                        }
-                      }}
-                      onMouseMove={(e) => {
-                        if (!dragging && tooltip) {
-                          setTooltip({ x: e.clientX, y: e.clientY, element });
-                        }
-                      }}
-                      onMouseLeave={() => { setTooltip(null); setHoveredBar((cur) => (cur === element.id ? null : cur)); }}
                     >
                       {warmth && (
                         <div className="pointer-events-none absolute inset-0 rounded-[inherit]" style={{ backgroundImage: warmth }} />
@@ -1350,7 +1292,7 @@ export function GanttView({
                           (also fills cleanly at 100% done so 18% vs 100% pops instantly). */}
                       {(progress > 0 || isDone) && !warmth && (() => {
                         const fillPct = Math.min(100, isDone ? 100 : progress);
-                        const fillHue = isDone ? 'var(--status-success)' : barColor;
+                        const fillHue = BAR_HUE;
                         return (
                           <>
                             <div
@@ -1384,56 +1326,25 @@ export function GanttView({
                         onClick={(e) => e.stopPropagation()}
                       />
 
-                      {/* Inner label + optional due date */}
-                      {showLabel && !objectRows && (
-                        <div className="absolute inset-0 flex items-center justify-between px-2 overflow-hidden gap-2 pointer-events-none">
-                          <span className="flex min-w-0 items-center gap-1.5">
-                            <ElementProgressMark status={element.status} progress={progress} size={12} />
-                            <span className={`text-[11.5px] font-medium truncate ${isDone ? 'text-muted-foreground' : 'text-foreground'}`}>
-                              {element.title}
-                            </span>
-                          </span>
-                          {showDueDate && element.due_date && (
-                            <span className="flex flex-shrink-0 items-center gap-1 text-[10px] tabular-nums text-muted-foreground">
-                              <CalendarDays size={10} className="shrink-0" />
-                              {formatDate(parseDateOnly(element.due_date, null)!, 'pill', locale)}
-                            </span>
-                          )}
-                        </div>
-                      )}
                     </div>
 
                     {onLinkCreate && !dragging && (['start', 'finish'] as const).map((end) => (
                       // A dependency handle at each end: drag one onto another
-                      // bar's start or finish to tie those two ends.
-                      <button key={end} type="button" title={t('Drag to add dependency')} aria-label={t('Drag to add dependency')}
-                        // Only while its bar is under the pointer: at rest the
-                        // handles would sit on the very lines they draw.
-                        className={`absolute z-20 size-3 cursor-crosshair rounded-full border-2 border-[var(--accent-default)] bg-card transition-[opacity,transform,background-color] hover:scale-125 hover:bg-[var(--accent-default)] hover:opacity-100 ${hoveredBar === element.id ? 'opacity-90' : 'opacity-0'}`}
-                        style={{ left: end === 'start' ? barPos.left - 20 : barPos.left + barWidth + 8, top: barTopOf(top) + (BAR_H - 12) / 2 }}
+                      // row to tie this end to that bar's nearer end. A 20px
+                      // target around a 10px dot, shown while the pointer is
+                      // anywhere on the row — at rest they would sit on the
+                      // very lines they draw.
+                      <button key={end} type="button" data-row-id={element.id} title={t('Drag to add dependency')} aria-label={t('Drag to add dependency')}
+                        className={`group/handle absolute z-20 flex size-5 cursor-crosshair items-center justify-center transition-opacity ${hoveredBar === element.id || linking?.from === element.id ? 'opacity-100' : 'opacity-0 focus-visible:opacity-100'}`}
+                        style={{ left: end === 'start' ? barPos.left - 22 : barPos.left + barWidth + 2, top: barTopOf(top) + (BAR_H - 20) / 2 }}
                         onMouseDown={(e) => {
                           e.preventDefault(); e.stopPropagation();
                           const rect = canvasRef.current?.getBoundingClientRect();
-                          if (rect) setLinking({ from: element.id, fromEnd: end, x: e.clientX - rect.left, y: e.clientY - rect.top });
-                        }} />
+                          if (rect) setLinking({ from: element.id, fromEnd: end, x: e.clientX - rect.left, y: e.clientY - rect.top, to: null, toEnd: 'start' });
+                        }}>
+                        <span className="size-2.5 rounded-full border-2 border-[var(--accent-default)] bg-card transition-[transform,background-color] group-hover/handle:scale-125 group-hover/handle:bg-[var(--accent-default)]" />
+                      </button>
                     ))}
-                    {/* Assignee avatars — sibling of the bar, not a child:
-                        the bar has overflow-hidden (for the progress fill's
-                        clip) and this deliberately overlaps its right edge,
-                        so it has to sit outside that boundary. */}
-                    {assignedWorkers.length > 0 && !objectRows && (
-                      <div
-                        className="absolute flex items-center pointer-events-none"
-                        style={{ left: barPos.left + barWidth - 4, top: top + (ROW_H - 18) / 2 }}
-                      >
-                        <WorkerAvatarStack
-                          workers={assignedWorkers}
-                          max={2}
-                          size={18}
-                          itemClassName="border-card"
-                        />
-                      </div>
-                    )}
                     </React.Fragment>
                   );
                 });
@@ -1460,7 +1371,8 @@ export function GanttView({
                   const fromStart = linking.fromEnd === 'start';
                   const sx = fromStart ? pos.left : pos.left + Math.max(pos.width, 20);
                   const sy = barTopOf(top) + BAR_H / 2;
-                  const route = linkRoute(sx, sy, fromStart ? -1 : 1, linking.x, linking.y, 1, ROW_H, LINK_OUT);
+                  // Over a bar it has snapped to that bar's end, and comes in from its side.
+                  const route = linkRoute(sx, sy, fromStart ? -1 : 1, linking.x, linking.y, linking.to && linking.toEnd === 'finish' ? -1 : 1, ROW_H, LINK_OUT);
                   return <path d={roundedPath(route.points, LINK_RADIUS)}
                     fill="none" stroke="var(--accent-default)" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" strokeDasharray="3 3" />;
                 })()}
@@ -1520,33 +1432,22 @@ export function GanttView({
         </div>
       </div>
 
-      {/* Tooltip */}
-      {tooltip && !dragging && (
-        <div
-          className={`${POPUP_SURFACE} pointer-events-none fixed px-3 py-2`}
-          style={{ left: tooltip.x + 12, top: tooltip.y - 10, maxWidth: 260 }}
-        >
-          <div className="text-[12px] leading-4 font-semibold truncate mb-1">{tooltip.element.title}</div>
-          <div className="flex items-center gap-2 text-[11px] text-muted-foreground">
-            <span
-              className="inline-block w-2 h-2 rounded-full"
-              style={{ backgroundColor: statusColor(tooltip.element.status) }}
-            />
-            <span>{t(statusLabel(tooltip.element.status))}</span>
-          </div>
-          <div className="text-[11px] text-muted-foreground mt-1">
-            {tooltip.element.start_date
-              ? formatDate(parseDateOnly(tooltip.element.start_date, null)!, 'full', locale)
-              : t('(no start)')}
-            {' → '}
-            {tooltip.element.due_date
-              ? formatDate(parseDateOnly(tooltip.element.due_date, null)!, 'full', locale)
-              : t('(no due date)')}
-          </div>
-        </div>
-      )}
     </div>
   );
+}
+
+/** Pure. A group's whole span, from its first start to its last due; null
+ *  when none of its Elements has a date. */
+function sectionSpan(elements: ElementWithDetails[]): { first: Date; last: Date } | null {
+  let first: Date | null = null;
+  let last: Date | null = null;
+  for (const el of elements) {
+    const a = parseDateOnly(el.start_date, null) ?? parseDateOnly(el.due_date, null);
+    const b = parseDateOnly(el.due_date, null) ?? parseDateOnly(el.start_date, null);
+    if (a && (!first || a < first)) first = a;
+    if (b && (!last || b > last)) last = b;
+  }
+  return first && last ? { first, last } : null;
 }
 
 /** A dependency drawn as an elbow with rounded corners: out of the source's
