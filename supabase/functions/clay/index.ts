@@ -54,6 +54,7 @@
 // to its own continuation in memory, and a run that outlives the session
 // pauses until the person opens it again.
 
+import { quietFor } from "../_shared/runQuiet.ts";
 import { replyTextOf } from "../_shared/replyText.ts";
 import { applyHeldReadings, applyReadings, constraintOfferForConversation, elementDelegation, loadActiveConstraints, loadBoundMeasures, loadContext, loadDefinition, loadUpstream } from "./engine/contextLoad.ts";
 export { applyReadings, elementDelegation, loadActiveConstraints, loadBoundMeasures, loadContext, loadDefinition } from "./engine/contextLoad.ts";
@@ -419,6 +420,8 @@ export type Run = {
   plan_mode: boolean;
   transcript: Transcript | null; step_count: number; model: string | null;
   input_tokens: number; output_tokens: number; cost_usd: number; activity_space_id: string | null; created_at: string;
+  /** The row's last change, kept by the agent_runs_touch trigger. */
+  updated_at?: string | null;
   continuation_count: number; continuation_token: string | null;
   /** The approval mode this run started under, snapshotted by serve(); null until first driven. */
   approval_mode: string | null;
@@ -689,10 +692,13 @@ Deno.serve(async (req: Request) => {
   else if (entry === "resume") {
     if (run.status === "running") {
       // A stuck run (the platform cut a slice off) may be resumed by its starter.
+      // Silent by its steps AND its row (lastSignOfLife): a message's
+      // claim makes a conversation running before its turn writes a step.
       const { data: last } = await admin.from("agent_run_steps").select("created_at").eq("run_id", runId).order("idx", { ascending: false }).limit(1).maybeSingle();
-      const quietFor = Date.now() - new Date(last?.created_at ?? 0).getTime();
-      if (quietFor < STALE_MS) return json({ error: "実行中です。" }, 409);
+      if (!quietFor(Date.now(), last?.created_at, run.updated_at, STALE_MS)) return json({ error: "実行中です。" }, 409);
       claim = claim.eq("status", "running").eq("step_count", run.step_count);
+      // Nothing may have touched the row since it was read as silent.
+      if (run.updated_at) claim = claim.eq("updated_at", run.updated_at);
     } else claim = claim.eq("status", claimFor("resume").from[0]);
   } else claim = admin.from("agent_runs").update({ status: "running", error: null, started_at: new Date().toISOString() }).eq("id", runId).eq("status", claimFor("start").from[0]);
   const { data: claimed } = await claim.select("id").maybeSingle();

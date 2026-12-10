@@ -67,6 +67,7 @@
 // The input of a webhook goes into the Element as data, marked as such
 // and quoted, in a form a person can read (receivedContent.ts).
 
+import { quietFor } from "../_shared/runQuiet.ts";
 import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
 import Anthropic from "npm:@anthropic-ai/sdk@0.110.0";
 import { deleteAnthropicFiles } from "../_shared/anthropicFiles.ts";
@@ -648,14 +649,17 @@ async function tick(env: Env): Promise<Record<string, number>> {
   // refuse a run that is in fact still working. So this never drives a run
   // twice; the armed token, when there is one, continues the slice instead.
   const staleBefore = new Date(now.getTime() - RUNNING_STALE_MS).toISOString();
-  const { data: stuck } = await env.admin.from("agent_runs").select("id, triggered_by, started_at, continuation_token")
-    .eq("status", "running").lt("started_at", staleBefore).limit(10);
+  // Silence counts from the row's last change too (lastSignOfLife): a
+  // conversation a message has just claimed is running before its new
+  // turn writes a step, and must not be taken for a cut-off one.
+  const { data: stuck } = await env.admin.from("agent_runs").select("id, triggered_by, started_at, updated_at, continuation_token")
+    .eq("status", "running").lt("started_at", staleBefore).lt("updated_at", staleBefore).limit(10);
   for (const r of stuck ?? []) {
     if (!r.triggered_by) continue;
     try {
       const { data: last } = await env.admin.from("agent_run_steps").select("created_at")
         .eq("run_id", r.id).order("idx", { ascending: false }).limit(1).maybeSingle();
-      if (now.getTime() - new Date(last?.created_at ?? r.started_at).getTime() < RUNNING_STALE_MS) continue;
+      if (!quietFor(now.getTime(), last?.created_at, r.updated_at, RUNNING_STALE_MS, r.started_at)) continue;
       const owner = await sessionFor(env.admin, env.url, env.anonKey, r.triggered_by);
       await startRun(env, owner.jwt, r.id, r.continuation_token ? { continue: true, token: r.continuation_token } : { resume: true });
       resumed += 1;
