@@ -1,185 +1,149 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256" fill="none">
   <defs>
-    <!-- Pair A gradients -->
-    <linearGradient id="gradA1" x1="145" y1="28" x2="36" y2="142" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#D4A97B"/>
-      <stop offset="16%" stop-color="#F2DFC3"/>
-      <stop offset="44%" stop-color="#E1BC8E"/>
-      <stop offset="68%" stop-color="#C4915C"/>
-      <stop offset="86%" stop-color="#AE7842"/>
-      <stop offset="100%" stop-color="#8A5729"/>
+    <linearGradient id="gRecess" x1="80" y1="150" x2="145" y2="195" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#542F15"/>
+      <stop offset="55%" stop-color="#603819"/>
+      <stop offset="100%" stop-color="#3E200B"/>
     </linearGradient>
-    <linearGradient id="gradA2" x1="175" y1="48" x2="66" y2="162" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#D0A374"/>
-      <stop offset="18%" stop-color="#F2DFC1"/>
-      <stop offset="48%" stop-color="#DCB686"/>
-      <stop offset="72%" stop-color="#BD8953"/>
-      <stop offset="88%" stop-color="#A8713B"/>
-      <stop offset="100%" stop-color="#865326"/>
+    <linearGradient id="gL1BackWall" x1="30" y1="62" x2="165" y2="42" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#C99B5A"/>
+      <stop offset="32%" stop-color="#8F5E2F"/>
+      <stop offset="100%" stop-color="#482910"/>
     </linearGradient>
-    <linearGradient id="gradA2Bevel" x1="160" y1="70" x2="80" y2="168" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#C29160"/>
-      <stop offset="55%" stop-color="#A46F3C"/>
-      <stop offset="100%" stop-color="#76471E"/>
+    <linearGradient id="gL1RimAll" x1="20" y1="65" x2="170" y2="25" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#F7E5B8"/>
+      <stop offset="48%" stop-color="#DEB270"/>
+      <stop offset="100%" stop-color="#A6753C"/>
     </linearGradient>
-    <linearGradient id="gradAShadowBand" x1="45" y1="112" x2="65" y2="158" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#76461E" stop-opacity="0"/>
-      <stop offset="55%" stop-color="#76461E" stop-opacity="0.22"/>
-      <stop offset="100%" stop-color="#5E3512" stop-opacity="0.42"/>
+    <linearGradient id="gR1InnerWall" x1="100" y1="80" x2="290" y2="70" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#6B421D"/>
+      <stop offset="38%" stop-color="#AB7940"/>
+      <stop offset="75%" stop-color="#8C5D2D"/>
+      <stop offset="100%" stop-color="#583415"/>
     </linearGradient>
-
-    <!-- Pair B gradients -->
-    <linearGradient id="gradB1" x1="22" y1="145" x2="122" y2="205" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#E6C9A2"/>
-      <stop offset="25%" stop-color="#F5E4C8"/>
-      <stop offset="58%" stop-color="#CE9E68"/>
-      <stop offset="85%" stop-color="#AD7740"/>
-      <stop offset="100%" stop-color="#925E2C"/>
+    <linearGradient id="gR1RimAll" x1="298" y1="64" x2="86" y2="226" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#D6AA6B"/>
+      <stop offset="24%" stop-color="#E8C98D"/>
+      <stop offset="42%" stop-color="#FFF9E3"/>
+      <stop offset="58%" stop-color="#E7C689"/>
+      <stop offset="82%" stop-color="#BA8B4E"/>
+      <stop offset="100%" stop-color="#926330"/>
     </linearGradient>
-    <linearGradient id="gradB2" x1="22" y1="192" x2="105" y2="224" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#D9B487"/>
-      <stop offset="30%" stop-color="#F2DFC3"/>
-      <stop offset="68%" stop-color="#CE9E68"/>
-      <stop offset="100%" stop-color="#A06B37"/>
+    <linearGradient id="gInner2" x1="88" y1="120" x2="275" y2="95" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#522F13"/>
+      <stop offset="45%" stop-color="#946433"/>
+      <stop offset="82%" stop-color="#764A21"/>
+      <stop offset="100%" stop-color="#4A2B10"/>
     </linearGradient>
-    <linearGradient id="gradBShadowLobe" x1="56" y1="216" x2="102" y2="216" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#986332" stop-opacity="0.40"/>
-      <stop offset="100%" stop-color="#804E20" stop-opacity="0.78"/>
+    <linearGradient id="gInner3" x1="115" y1="150" x2="258" y2="128" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#40230D"/>
+      <stop offset="55%" stop-color="#7C4F26"/>
+      <stop offset="100%" stop-color="#4F2D12"/>
     </linearGradient>
-
-    <!-- Pair C gradients -->
-    <linearGradient id="gradC1" x1="70" y1="242" x2="232" y2="165" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#C49664"/>
-      <stop offset="24%" stop-color="#AE7843"/>
-      <stop offset="52%" stop-color="#CA9B67"/>
-      <stop offset="82%" stop-color="#E8CAA0"/>
-      <stop offset="100%" stop-color="#F2DFC3"/>
+    <linearGradient id="gL1Front" x1="20" y1="88" x2="150" y2="138" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#BC8D4E"/>
+      <stop offset="18%" stop-color="#EAD09A"/>
+      <stop offset="38%" stop-color="#FBEBC2"/>
+      <stop offset="68%" stop-color="#C99B5A"/>
+      <stop offset="100%" stop-color="#9B6C34"/>
     </linearGradient>
-    <linearGradient id="gradC2" x1="108" y1="262" x2="225" y2="198" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#9B6736"/>
-      <stop offset="28%" stop-color="#B37D47"/>
-      <stop offset="62%" stop-color="#D0A270"/>
-      <stop offset="100%" stop-color="#E8CAA0"/>
+    <linearGradient id="gL2Front" x1="26" y1="128" x2="104" y2="165" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#A6763C"/>
+      <stop offset="28%" stop-color="#DEB97C"/>
+      <stop offset="58%" stop-color="#E4C386"/>
+      <stop offset="100%" stop-color="#AD7D42"/>
     </linearGradient>
-    <linearGradient id="gradCFacet" x1="250" y1="142" x2="215" y2="232" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#925E2E"/>
-      <stop offset="45%" stop-color="#B37E49"/>
-      <stop offset="100%" stop-color="#C79764"/>
+    <linearGradient id="gL3Front" x1="46" y1="185" x2="78" y2="215" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#92632E"/>
+      <stop offset="45%" stop-color="#CCA061"/>
+      <stop offset="85%" stop-color="#B68649"/>
+      <stop offset="100%" stop-color="#74471E"/>
     </linearGradient>
-
-    <!-- Exact Band Shapes -->
-    <path id="pathB1" d="M 20.0 120.5
-                         C 21.0 132.5, 31.5 144.8, 47.0 153.8
-                         L 130.5 202.0
-                         L 107.5 222.8
-                         L 44.0 186.2
-                         C 26.5 176.2, 20.0 164.0, 20.0 150.0
-                         Z"/>
-    <path id="pathB2" d="M 20.0 171.0
-                         C 21.5 180.0, 29.5 186.2, 40.5 190.0
-                         L 104.5 227.0
-                         L 92.0 226.0
-                         C 76.0 230.0, 52.0 229.5, 38.0 222.0
-                         C 24.5 214.5, 20.0 202.5, 20.0 189.0
-                         Z"/>
-    <path id="pathC1" d="M 54.5 234.5
-                         C 72.0 235.2, 87.0 232.8, 102.0 224.2
-                         L 251.5 138.8
-                         L 229.5 185.5
-                         L 138.0 237.8
-                         C 120.0 248.2, 111.0 253.0, 99.0 252.8
-                         C 84.0 252.4, 71.0 240.0, 54.5 234.5 Z"/>
-    <path id="pathC2" d="M 98.5 257.5
-                         C 111.0 258.5, 122.0 253.5, 136.0 245.5
-                         L 226.5 192.0
-                         L 251.5 189.0
-                         C 251.5 207.5, 239.0 222.5, 209.5 236.2
-                         L 153.0 268.8
-                         C 138.0 276.0, 121.0 274.0, 98.5 257.5 Z"/>
-
-    <!-- Combined C shape including shared right wing -->
-    <path id="pathCAll" d="M 54.5 234.5
-                           C 72.0 235.2, 87.0 232.8, 102.0 224.2
-                           L 251.5 138.8
-                           L 251.5 189.0
-                           C 251.5 207.5, 239.0 222.5, 209.5 236.2
-                           L 153.0 268.8
-                           C 138.0 276.0, 121.0 274.0, 98.5 257.5
-                           C 111.0 258.5, 122.0 253.5, 136.0 245.5
-                           L 226.5 192.0
-                           L 229.5 185.5
-                           L 138.0 237.8
-                           C 120.0 248.2, 111.0 253.0, 99.0 252.8
-                           C 84.0 252.4, 71.0 240.0, 54.5 234.5 Z"/>
-
-    <!-- Masks for clean transparent gaps between overlapping ribbons -->
-    <mask id="maskA" maskUnits="userSpaceOnUse" x="0" y="0" width="272" height="293">
-      <rect x="0" y="0" width="272" height="293" fill="white"/>
-      <use href="#pathB1" fill="black" stroke="black" stroke-width="11.5" stroke-linejoin="round"/>
+    <linearGradient id="gR1Front" x1="298" y1="78" x2="96" y2="245" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#8A5B2C"/>
+      <stop offset="18%" stop-color="#B58648"/>
+      <stop offset="42%" stop-color="#D4AC6A"/>
+      <stop offset="58%" stop-color="#C09151"/>
+      <stop offset="80%" stop-color="#9B6B33"/>
+      <stop offset="100%" stop-color="#764A20"/>
+    </linearGradient>
+    <radialGradient id="gR1Glint" cx="198" cy="116" r="24" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFDF5" stop-opacity="0.95"/>
+      <stop offset="45%" stop-color="#FFEBB8" stop-opacity="0.35"/>
+      <stop offset="100%" stop-color="#FFEBB8" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="gR2Front" x1="290" y1="138" x2="132" y2="256" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#85572A"/>
+      <stop offset="24%" stop-color="#B8884A"/>
+      <stop offset="50%" stop-color="#D4A767"/>
+      <stop offset="76%" stop-color="#AA783D"/>
+      <stop offset="100%" stop-color="#784B21"/>
+    </linearGradient>
+    <linearGradient id="gR3Front" x1="270" y1="192" x2="170" y2="258" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#75481F"/>
+      <stop offset="30%" stop-color="#A6753B"/>
+      <stop offset="62%" stop-color="#BA8A4D"/>
+      <stop offset="100%" stop-color="#70441C"/>
+    </linearGradient>
+    <path id="pathL1Front" d="M 20.0 65.0 C 21.0 66.8, 20.7 71.5, 26.0 76.0 C 31.3 80.5, 42.7 87.0, 52.0 92.0 C 61.3 97.0, 71.0 101.3, 82.0 106.0 C 93.0 110.7, 106.0 116.0, 118.0 120.0 C 130.0 124.0, 148.0 128.3, 154.0 130.0 L 140.0 141.0 C 136.3 142.8, 125.5 150.7, 118.0 152.0 C 110.5 153.3, 103.0 150.8, 95.0 149.0 C 87.0 147.2, 78.3 145.2, 70.0 141.0 C 61.7 136.8, 52.5 130.2, 45.0 124.0 C 37.5 117.8, 29.2 109.3, 25.0 104.0 C 20.8 98.7, 20.8 94.0, 20.0 92.0 Z"/>
+    <path id="pathL2Front" d="M 26.0 114.0 C 28.3 116.3, 34.3 123.0, 40.0 128.0 C 45.7 133.0, 53.0 139.7, 60.0 144.0 C 67.0 148.3, 74.7 151.2, 82.0 154.0 C 89.3 156.8, 100.3 159.8, 104.0 161.0 L 84.0 184.0 C 80.8 183.3, 71.5 182.8, 65.0 180.0 C 58.5 177.2, 50.8 172.0, 45.0 167.0 C 39.2 162.0, 33.2 154.8, 30.0 150.0 C 26.8 145.2, 26.7 140.0, 26.0 138.0 Z"/>
+    <path id="pathL3Front" d="M 46.0 174.0 C 48.7 176.5, 56.3 185.0, 62.0 189.0 C 67.7 193.0, 77.0 196.5, 80.0 198.0 L 79.0 226.0 C 76.3 224.0, 68.0 218.5, 63.0 214.0 C 58.0 209.5, 51.8 203.3, 49.0 199.0 C 46.2 194.7, 46.5 189.8, 46.0 188.0 Z"/>
+    <path id="pathR1Front" d="M 85 224 C 86.8 219.3, 91.5 204.2, 96.0 196.0 C 100.5 187.8, 105.5 182.0, 112.0 175.0 C 118.5 168.0, 126.2 160.8, 135.0 154.0 C 143.8 147.2, 154.5 140.3, 165.0 134.0 C 175.5 127.7, 186.3 121.5, 198.0 116.0 C 209.7 110.5, 222.7 106.0, 235.0 101.0 C 247.3 96.0, 262.7 90.3, 272.0 86.0 C 281.3 81.7, 286.3 78.7, 291.0 75.0 C 295.7 71.3, 298.5 65.8, 300.0 64.0 L 300 92 C 298.2 95.7, 293.3 108.2, 289.0 114.0 C 284.7 119.8, 280.2 123.0, 274.0 127.0 C 267.8 131.0, 260.2 134.3, 252.0 138.0 C 243.8 141.7, 234.5 145.0, 225.0 149.0 C 215.5 153.0, 205.0 157.3, 195.0 162.0 C 185.0 166.7, 174.2 171.5, 165.0 177.0 C 155.8 182.5, 147.3 188.5, 140.0 195.0 C 132.7 201.5, 125.5 208.8, 121.0 216.0 C 116.5 223.2, 114.7 232.3, 113.0 238.0 C 111.3 243.7, 111.3 248.0, 111.0 250.0 C 102 246, 91 238, 85 224 Z"/>
+    <path id="pathR2Front" d="M 123 249 C 123.8 245.5, 125.2 234.2, 128.0 228.0 C 130.8 221.8, 135.3 217.0, 140.0 212.0 C 144.7 207.0, 150.0 202.5, 156.0 198.0 C 162.0 193.5, 169.0 189.2, 176.0 185.0 C 183.0 180.8, 190.3 176.8, 198.0 173.0 C 205.7 169.2, 213.7 166.2, 222.0 162.0 C 230.3 157.8, 239.7 152.8, 248.0 148.0 C 256.3 143.2, 264.8 138.3, 272.0 133.0 C 279.2 127.7, 287.8 118.8, 291.0 116.0 L 291 145 C 289.8 147.7, 287.5 156.0, 284.0 161.0 C 280.5 166.0, 274.8 171.2, 270.0 175.0 C 265.2 178.8, 260.8 181.0, 255.0 184.0 C 249.2 187.0, 241.7 190.2, 235.0 193.0 C 228.3 195.8, 221.7 197.8, 215.0 201.0 C 208.3 204.2, 201.7 207.8, 195.0 212.0 C 188.3 216.2, 180.5 221.2, 175.0 226.0 C 169.5 230.8, 165.7 235.3, 162.0 241.0 C 158.3 246.7, 154.5 256.8, 153.0 260.0 C 139 258, 128 254, 123 249 Z"/>
+    <path id="pathR3Front" d="M 167 260 C 168.3 257.3, 171.5 248.8, 175.0 244.0 C 178.5 239.2, 183.0 235.0, 188.0 231.0 C 193.0 227.0, 198.8 223.5, 205.0 220.0 C 211.2 216.5, 218.3 213.7, 225.0 210.0 C 231.7 206.3, 238.7 202.0, 245.0 198.0 C 251.3 194.0, 258.3 189.7, 263.0 186.0 C 267.7 182.3, 271.3 177.7, 273.0 176.0 L 273 186 C 271.8 189.0, 269.0 199.0, 266.0 204.0 C 263.0 209.0, 259.3 211.3, 255.0 216.0 C 250.7 220.7, 245.0 227.3, 240.0 232.0 C 235.0 236.7, 230.0 240.7, 225.0 244.0 C 220.0 247.3, 215.5 249.8, 210.0 252.0 C 204.5 254.2, 197.8 255.7, 192.0 257.0 C 186.2 258.3, 179.2 259.5, 175.0 260.0 C 170.8 260.5, 168.3 260.0, 167.0 260.0 Z"/>
+    <clipPath id="clipL1Front"><use href="#pathL1Front"/></clipPath>
+    <clipPath id="clipL2Front"><use href="#pathL2Front"/></clipPath>
+    <clipPath id="clipL3Front"><use href="#pathL3Front"/></clipPath>
+    <clipPath id="clipR1Front"><use href="#pathR1Front"/></clipPath>
+    <clipPath id="clipR2Front"><use href="#pathR2Front"/></clipPath>
+    <clipPath id="clipR3Front"><use href="#pathR3Front"/></clipPath>
+    <mask id="maskRecess" maskUnits="userSpaceOnUse" x="0" y="0" width="321" height="283">
+      <rect x="0" y="0" width="321" height="283" fill="white"/>
+      <use href="#pathR1Front" fill="black" stroke="black" stroke-width="5" stroke-linejoin="round"/>
     </mask>
-    <mask id="maskB" maskUnits="userSpaceOnUse" x="0" y="0" width="272" height="293">
-      <rect x="0" y="0" width="272" height="293" fill="white"/>
-      <use href="#pathC1" fill="black" stroke="black" stroke-width="11.0" stroke-linejoin="round"/>
-      <use href="#pathC2" fill="black" stroke="black" stroke-width="11.0" stroke-linejoin="round"/>
-    </mask>
+    </defs>
 
-    <clipPath id="clipB1"><use href="#pathB1"/></clipPath>
-    <clipPath id="clipB2"><use href="#pathB2"/></clipPath>
-    <clipPath id="clipCAll"><use href="#pathCAll"/></clipPath>
-  </defs>
+  <g transform="translate(0, 15.2) scale(0.8)">
+  <g mask="url(#maskRecess)">
+    <path d="M 60 144 L 146 130 L 142 154 L 96 184 L 60 165 Z" fill="url(#gRecess)"/>
+    <path d="M 65 180 L 116 170 L 96 206 L 78 214 L 65 204 Z" fill="url(#gRecess)"/>
+    <path d="M 254 114 L 288 100 L 286 134 L 248 146 Z" fill="url(#gRecess)"/>
+    <path d="M 244 172 L 270 162 L 265 188 L 238 198 Z" fill="url(#gRecess)"/>
+  </g>
 
-  <g transform="translate(5.825, -3.625) scale(0.9)">
-    <!-- PAIR A (Back) -->
-    <g mask="url(#maskA)">
-      <path d="M 135.5 20.0
-               L 163.8 36.3
-               L 88.0 80.1
-               C 66.0 92.8, 49.5 103.5, 49.5 122.0
-               L 49.5 156.0
-               L 23.5 141.0
-               L 23.5 103.0
-               C 23.5 85.0, 42.0 74.0, 72.0 56.7
-               Z"
-            fill="url(#gradA1)"/>
-      <path d="M 169.8 39.8
-               L 198.5 56.4
-               L 114.0 105.2
-               C 95.0 116.2, 83.5 123.0, 83.5 138.0
-               L 83.5 174.0
-               L 55.0 158.0
-               L 55.0 124.0
-               C 55.0 107.0, 68.0 98.6, 90.0 85.9
-               Z"
-            fill="url(#gradA2)"/>
-      <path d="M 198.5 56.4
-               L 114.0 105.2
-               C 95.0 116.2, 83.5 123.0, 83.5 138.0
-               L 83.5 174.0
-               L 80.5 172.2
-               L 80.5 138.0
-               C 80.5 121.5, 92.0 114.5, 112.0 103.0
-               L 195.5 54.6 Z"
-            fill="url(#gradA2Bevel)" opacity="0.55"/>
-      <path d="M 23.5 108 L 83.5 142 L 83.5 174 L 23.5 141 Z" fill="url(#gradAShadowBand)"/>
-    </g>
+  <path d="M 194.0 21.0 C 186.7 20.8, 164.0 19.7, 150.0 20.0 C 136.0 20.3, 123.0 21.5, 110.0 23.0 C 97.0 24.5, 83.7 26.0, 72.0 29.0 C 60.3 32.0, 48.3 36.8, 40.0 41.0 C 31.7 45.2, 25.3 50.0, 22.0 54.0 C 18.7 58.0, 20.3 63.2, 20.0 65.0 L 20.0 92.0 C 23.3 90.3, 31.7 86.3, 40.0 82.0 C 48.3 77.7, 59.2 71.0, 70.0 66.0 C 80.8 61.0, 93.3 56.7, 105.0 52.0 C 116.7 47.3, 129.2 42.0, 140.0 38.0 C 150.8 34.0, 161.0 30.8, 170.0 28.0 C 179.0 25.2, 190.0 22.2, 194.0 21.0 Z" fill="url(#gL1BackWall)"/>
+  <path d="M 122.0 146.0 C 127.5 143.0, 144.5 132.7, 155.0 128.0 C 165.5 123.3, 174.2 120.3, 185.0 118.0 C 195.8 115.7, 208.3 113.8, 220.0 114.0 C 231.7 114.2, 249.2 118.2, 255.0 119.0 L 248.0 146.0 C 240.8 145.3, 219.3 141.7, 205.0 142.0 C 190.7 142.3, 174.5 145.3, 162.0 148.0 C 149.5 150.7, 135.3 156.3, 130.0 158.0 Z" fill="url(#gInner3)"/>
+  <path d="M 84.0 124.0 C 89.2 121.0, 104.0 110.8, 115.0 106.0 C 126.0 101.2, 138.3 98.2, 150.0 95.0 C 161.7 91.8, 173.3 88.8, 185.0 87.0 C 196.7 85.2, 209.2 84.0, 220.0 84.0 C 230.8 84.0, 240.7 85.2, 250.0 87.0 C 259.3 88.8, 271.7 93.7, 276.0 95.0 L 268.0 118.0 C 262.5 116.7, 247.2 111.3, 235.0 110.0 C 222.8 108.7, 208.3 108.7, 195.0 110.0 C 181.7 111.3, 167.8 114.0, 155.0 118.0 C 142.2 122.0, 124.2 131.3, 118.0 134.0 Z" fill="url(#gInner2)"/>
+  <path d="M 54.0 98.0 C 59.2 95.2, 74.0 86.8, 85.0 81.0 C 96.0 75.2, 108.3 68.3, 120.0 63.0 C 131.7 57.7, 143.3 53.0, 155.0 49.0 C 166.7 45.0, 178.3 41.5, 190.0 39.0 C 201.7 36.5, 213.3 34.5, 225.0 34.0 C 236.7 33.5, 249.5 34.0, 260.0 36.0 C 270.5 38.0, 281.3 41.3, 288.0 46.0 C 294.7 50.7, 298.0 61.0, 300.0 64.0 L 298.0 92.0 C 293.3 90.0, 279.7 83.0, 270.0 80.0 C 260.3 77.0, 250.8 75.0, 240.0 74.0 C 229.2 73.0, 217.5 72.3, 205.0 74.0 C 192.5 75.7, 178.3 79.3, 165.0 84.0 C 151.7 88.7, 138.8 95.7, 125.0 102.0 C 111.2 108.3, 89.2 118.7, 82.0 122.0 Z" fill="url(#gR1InnerWall)"/>
 
-    <!-- PAIR B (Middle) -->
-    <g mask="url(#maskB)">
-      <g clip-path="url(#clipB1)">
-        <use href="#pathB1" fill="url(#gradB1)"/>
-        <path d="M 85 175 C 90 192, 82 208, 70 218 L 135 225 L 135 175 Z" fill="url(#gradBShadowLobe)" opacity="0.38"/>
-      </g>
-      <g clip-path="url(#clipB2)">
-        <use href="#pathB2" fill="url(#gradB2)"/>
-        <path d="M 88 202 C 78 214, 62 224, 46 227 L 106 232 L 110 205 Z" fill="url(#gradBShadowLobe)" opacity="0.62"/>
-      </g>
-    </g>
+  <path d="M 194.0 21.0 C 186.7 20.8, 164.0 19.7, 150.0 20.0 C 136.0 20.3, 123.0 21.5, 110.0 23.0 C 97.0 24.5, 83.7 26.0, 72.0 29.0 C 60.3 32.0, 48.3 36.8, 40.0 41.0 C 31.7 45.2, 25.3 50.0, 22.0 54.0 C 18.7 58.0, 20.3 63.2, 20.0 65.0 L 20.0 74.0 L 34.0 78.0 C 33.5 68.0, 32.5 60.0, 34.0 57.0 C 36.5 53.3, 40.7 48.0, 48.0 44.0 C 55.3 40.0, 66.8 36.0, 78.0 33.0 C 89.2 30.0, 102.2 27.8, 115.0 26.0 C 127.8 24.2, 141.8 22.8, 155.0 22.0 C 168.2 21.2, 187.5 21.2, 194.0 21.0 Z" fill="url(#gL1RimAll)"/>
+  <use href="#pathL1Front" fill="url(#gL1Front)"/>
+  <g clip-path="url(#clipL1Front)"><path d="M 20.0 65.0 C 21.0 66.8, 20.7 71.5, 26.0 76.0 C 31.3 80.5, 42.7 87.0, 52.0 92.0 C 61.3 97.0, 71.0 101.3, 82.0 106.0 C 93.0 110.7, 106.0 116.0, 118.0 120.0 C 130.0 124.0, 148.0 128.3, 154.0 130.0 L 154.0 130.0 C 148.3 129.2, 131.7 127.8, 120.0 125.0 C 108.3 122.2, 95.3 117.5, 84.0 113.0 C 72.7 108.5, 61.0 103.2, 52.0 98.0 C 43.0 92.8, 35.3 86.8, 30.0 82.0 C 24.7 77.2, 21.7 71.2, 20.0 69.0 Z" fill="url(#gL1RimAll)" opacity="0.65"/></g>
 
-    <!-- PAIR C (Front) -->
-    <g clip-path="url(#clipCAll)">
-      <path d="M 50 225 L 252 135 L 252 192 L 105 262 L 50 245 Z" fill="url(#gradC1)"/>
-      <path d="M 90 250 L 252 185 L 252 240 L 130 280 L 90 265 Z" fill="url(#gradC2)"/>
-      <path d="M 251.5 138.8 L 255 138.8 L 255 240 L 204 240 L 206.5 234.5 Z" fill="url(#gradCFacet)"/>
-    </g>
+  <use href="#pathL2Front" fill="url(#gL2Front)"/>
+  <g clip-path="url(#clipL2Front)">
+    <path d="M 26.0 114.0 C 28.3 116.3, 34.3 123.0, 40.0 128.0 C 45.7 133.0, 53.0 139.7, 60.0 144.0 C 67.0 148.3, 74.7 151.2, 82.0 154.0 C 89.3 156.8, 100.3 159.8, 104.0 161.0 L 104.0 166.5 C 100.3 165.3, 89.3 162.3, 82.0 159.5 C 74.7 156.7, 67.0 153.8, 60.0 149.5 C 53.0 145.2, 45.7 138.5, 40.0 133.5 C 34.3 128.5, 28.3 121.8, 26.0 119.5 Z" fill="#764920" opacity="0.78"/>
+  </g>
+
+  <use href="#pathL3Front" fill="url(#gL3Front)"/>
+  <g clip-path="url(#clipL3Front)">
+    <path d="M 46.0 174.0 C 48.7 176.5, 56.3 185.0, 62.0 189.0 C 67.7 193.0, 77.0 196.5, 80.0 198.0 L 80.0 203.0 C 77.0 201.5, 67.7 198.0, 62.0 194.0 C 56.3 190.0, 48.7 181.5, 46.0 179.0 Z" fill="#6B411B" opacity="0.78"/>
+  </g>
+
+  <use href="#pathR1Front" fill="url(#gR1Front)"/>
+  <path d="M 54.0 98.0 C 59.2 95.2, 74.0 86.8, 85.0 81.0 C 96.0 75.2, 108.3 68.3, 120.0 63.0 C 131.7 57.7, 143.3 53.0, 155.0 49.0 C 166.7 45.0, 178.3 41.5, 190.0 39.0 C 201.7 36.5, 213.3 34.5, 225.0 34.0 C 236.7 33.5, 249.5 34.0, 260.0 36.0 C 270.5 38.0, 281.3 41.3, 288.0 46.0 C 294.7 50.7, 299.5 59.2, 300.0 64.0 C 300.5 68.8, 295.7 71.3, 291.0 75.0 C 286.3 78.7, 281.3 81.7, 272.0 86.0 C 262.7 90.3, 247.3 96.0, 235.0 101.0 C 222.7 106.0, 209.7 110.5, 198.0 116.0 C 186.3 121.5, 175.5 127.7, 165.0 134.0 C 154.5 140.3, 143.8 147.2, 135.0 154.0 C 126.2 160.8, 118.5 168.0, 112.0 175.0 C 105.5 182.0, 100.5 187.8, 96.0 196.0 C 91.5 204.2, 86.8 219.3, 85.0 224.0 L 85.0 230.0 C 86.8 225.3, 91.5 210.2, 96.0 202.0 C 100.5 193.8, 105.5 188.0, 112.0 181.0 C 118.5 174.0, 126.2 166.8, 135.0 160.0 C 143.8 153.2, 154.5 146.3, 165.0 140.0 C 175.5 133.7, 186.3 127.5, 198.0 122.0 C 209.7 116.5, 222.7 112.2, 235.0 107.0 C 247.3 101.8, 263.5 96.7, 272.0 91.0 C 280.5 85.3, 283.5 78.2, 286.0 73.0 C 288.5 67.8, 288.7 64.0, 287.0 60.0 C 285.3 56.0, 281.3 51.8, 276.0 49.0 C 270.7 46.2, 263.5 44.3, 255.0 43.0 C 246.5 41.7, 235.8 40.8, 225.0 41.0 C 214.2 41.2, 201.7 42.0, 190.0 44.0 C 178.3 46.0, 166.7 49.0, 155.0 53.0 C 143.3 57.0, 131.7 62.5, 120.0 68.0 C 108.3 73.5, 94.7 80.5, 85.0 86.0 C 75.3 91.5, 65.8 98.5, 62.0 101.0 Z" fill="url(#gR1RimAll)"/>
+  <g clip-path="url(#clipR1Front)">
+    <circle cx="198" cy="116" r="24" fill="url(#gR1Glint)"/>
+  </g>
+
+  <use href="#pathR2Front" fill="url(#gR2Front)"/>
+  <g clip-path="url(#clipR2Front)">
+    <path d="M 123.0 249.0 C 123.8 245.5, 125.2 234.2, 128.0 228.0 C 130.8 221.8, 135.3 217.0, 140.0 212.0 C 144.7 207.0, 150.0 202.5, 156.0 198.0 C 162.0 193.5, 169.0 189.2, 176.0 185.0 C 183.0 180.8, 190.3 176.8, 198.0 173.0 C 205.7 169.2, 213.7 166.2, 222.0 162.0 C 230.3 157.8, 239.7 152.8, 248.0 148.0 C 256.3 143.2, 264.8 138.3, 272.0 133.0 C 279.2 127.7, 287.8 118.8, 291.0 116.0 L 291.0 122.0 C 287.8 124.8, 279.2 133.7, 272.0 139.0 C 264.8 144.3, 256.3 149.2, 248.0 154.0 C 239.7 158.8, 230.3 163.8, 222.0 168.0 C 213.7 172.2, 205.7 175.2, 198.0 179.0 C 190.3 182.8, 183.0 186.8, 176.0 191.0 C 169.0 195.2, 162.0 199.5, 156.0 204.0 C 150.0 208.5, 144.7 213.0, 140.0 218.0 C 135.3 223.0, 130.8 227.8, 128.0 234.0 C 125.2 240.2, 123.8 251.5, 123.0 255.0 Z" fill="#70451E" opacity="0.72"/>
+  </g>
+
+  <use href="#pathR3Front" fill="url(#gR3Front)"/>
+  <g clip-path="url(#clipR3Front)">
+    <path d="M 167.0 260.0 C 168.3 257.3, 171.5 248.8, 175.0 244.0 C 178.5 239.2, 183.0 235.0, 188.0 231.0 C 193.0 227.0, 198.8 223.5, 205.0 220.0 C 211.2 216.5, 218.3 213.7, 225.0 210.0 C 231.7 206.3, 238.7 202.0, 245.0 198.0 C 251.3 194.0, 258.3 189.7, 263.0 186.0 C 267.7 182.3, 271.3 177.7, 273.0 176.0 L 273.0 181.0 C 271.3 182.7, 267.7 187.3, 263.0 191.0 C 258.3 194.7, 251.3 199.0, 245.0 203.0 C 238.7 207.0, 231.7 211.3, 225.0 215.0 C 218.3 218.7, 211.2 221.5, 205.0 225.0 C 198.8 228.5, 193.0 232.0, 188.0 236.0 C 183.0 240.0, 178.5 244.2, 175.0 249.0 C 171.5 253.8, 168.3 262.3, 167.0 265.0 Z" fill="#683F1A" opacity="0.72"/>
+  </g>
   </g>
 </svg>
