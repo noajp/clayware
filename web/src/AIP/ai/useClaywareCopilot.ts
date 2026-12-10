@@ -247,7 +247,7 @@ export interface CopilotMessage {
   /** Effort level requested for this turn (CUX-10 / chat-effort-toggle). */
   effort?: ChatEffortLevel;
   /** Web search / fetch sources consulted during this turn (CUX-14). */
-  sources?: { url: string; host: string; title?: string; pageAge?: string }[];
+  sources?: { url: string; host: string; title?: string; pageAge?: string; cited?: true }[];
   /** Explicit @mention / /harness references attached to a user message (CUX-12 / CUX-13). */
   refs?: ChatRef[];
 }

@@ -142,6 +142,9 @@ export interface WebSourceEntry {
   host: string;
   title?: string;
   pageAge?: string;
+  /** The answer cited the page, or the page was opened and read — not
+   *  only listed in search results. */
+  cited?: true;
 }
 
 function hostOfUrl(raw: string): string | null {
@@ -171,18 +174,25 @@ export function webSourcesOf(
   const seenUrls = new Set<string>();
   const hosts = new Set<string>();
 
-  const addSource = (url: string, title?: string, pageAge?: string) => {
+  const addSource = (url: string, title?: string, pageAge?: string, cited = false) => {
     const clean = url.replace(/[.,;!?]+$/, "");
     const host = hostOfUrl(clean);
     if (!host) return;
     hosts.add(host);
-    if (seenUrls.has(clean)) return;
+    if (seenUrls.has(clean)) {
+      if (cited) {
+        const seen = sources.find((s) => s.url === clean);
+        if (seen) seen.cited = true;
+      }
+      return;
+    }
     seenUrls.add(clean);
     sources.push({
       url: clean,
       host,
       ...(title && title.trim() ? { title: title.trim() } : {}),
       ...(pageAge && pageAge.trim() ? { pageAge: pageAge.trim() } : {}),
+      ...(cited ? { cited: true as const } : {}),
     });
   };
 
@@ -209,12 +219,12 @@ export function webSourcesOf(
           const url = typeof c.url === "string" ? c.url : null;
           const doc = c.content && typeof c.content === "object" ? (c.content as Record<string, unknown>) : null;
           const title = typeof doc?.title === "string" ? doc.title : (typeof c.title === "string" ? c.title : undefined);
-          if (url) addSource(url, title);
+          if (url) addSource(url, title, undefined, true);
         }
       } else if (type === "text" && Array.isArray(raw.citations)) {
         for (const cite of raw.citations as Record<string, unknown>[]) {
           if (cite && typeof cite === "object" && typeof cite.url === "string") {
-            addSource(cite.url, typeof cite.title === "string" ? cite.title : undefined);
+            addSource(cite.url, typeof cite.title === "string" ? cite.title : undefined, undefined, true);
           }
         }
       } else if (type === "tool_result") {
@@ -239,6 +249,13 @@ export function webSourcesOf(
   }
 
   return { sources, hosts };
+}
+
+/** Pure. The sources an answer shows under it: the pages it cited or
+ *  read first, then the rest of what the searches returned, each group
+ *  in the order met; at most `cap`. */
+export function answerSources(sources: readonly WebSourceEntry[], cap = 12): WebSourceEntry[] {
+  return [...sources.filter((s) => s.cited), ...sources.filter((s) => !s.cited)].slice(0, cap);
 }
 
 /** Pure (run-fallbacks). Detects a server-side fallback content block and returns step info. */

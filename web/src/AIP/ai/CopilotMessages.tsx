@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import dynamic from 'next/dynamic';
-import { Check, CheckCheck, Code, Copy, ExternalLink, FileText, GitBranch, Globe, Pencil, Plus, RotateCcw, Search, Trash2, Wrench, X } from '@/ui/icons';
+import { Check, CheckCheck, Code, Copy, FileText, GitBranch, Globe, Pencil, Plus, RotateCcw, Search, Trash2, Wrench, X } from '@/ui/icons';
 import { ClayAvatar } from './ClayAvatar';
 import { formatAge } from '@/Function/shared/dateUtils';
 import { useI18n } from '@/Function/i18n/I18nProvider';
@@ -14,6 +14,7 @@ import { toolCardOf, type ToolCardKind } from './copilotToolCards';
 import { ToolCallCard } from '@/Function/shared/ToolCallCard';
 import { ThinkingTrace } from '@/Function/shared/ThinkingTrace';
 import { splitAnswer } from './chartSpec';
+import { withoutSourceList } from './answerText';
 import { ChatChoices } from './ChatChoices';
 import { ChatElementList } from './ChatElementList';
 import { CHART_CARD_CLASS } from './chartColors';
@@ -117,7 +118,7 @@ export function CopilotMessageView({
         <RunAuditTimeline runId={runId} ownOnly />
       )}
       {message.content && (
-        <Answer content={message.content} chartColors={message.chartColors} settled={settled} compact={compact}
+        <Answer content={settled && message.sources?.length ? withoutSourceList(message.content) : message.content} chartColors={message.chartColors} settled={settled} compact={compact}
           writing={streaming && !message.done} onChartColors={settled ? onChartColors : undefined}
           onPickChoice={settled ? onPickChoice : undefined} />
       )}
@@ -170,24 +171,7 @@ export function CopilotMessageView({
           card blocks, under the answer. Renders from the live events
           while streaming too, so the block grows as creations land. */}
       <CreatedEntities events={events} />
-      {settled && message.sources && message.sources.length > 0 && (
-        <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
-          <span className="text-[11px] font-medium text-muted-foreground">{t('Sources')}:</span>
-          {message.sources.slice(0, 12).map((src) => (
-            <a
-              key={src.url}
-              href={src.url}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex max-w-[220px] items-center gap-1 rounded-md border border-border/60 bg-muted/30 px-1.5 py-0.5 text-[11px] text-muted-foreground transition-colors hover:border-border hover:text-foreground"
-            >
-              <Globe size={11} className="shrink-0" />
-              <span className="truncate">{src.title || src.host}</span>
-              <ExternalLink size={10} className="shrink-0 opacity-60" />
-            </a>
-          ))}
-        </div>
-      )}
+      {settled && message.sources && message.sources.length > 0 && <AnswerSources sources={message.sources} />}
       {flattenDeleted(events).map((batch) => (
         <DeletedUndoCard key={batch.deletionIds.join(',')} batch={batch} />
       ))}
@@ -206,6 +190,54 @@ export function CopilotMessageView({
           {onFork && <ActionButton label={t('Fork')} onClick={onFork}><GitBranch size={12} /></ActionButton>}
           {message.at != null && <span className="pl-1 text-[11px] text-muted-foreground/70">{formatAge(new Date(message.at), true)}</span>}
         </div>
+      )}
+    </div>
+  );
+}
+
+/** How many source chips show before the rest fold behind "+N more". */
+const SOURCES_SHOWN = 4;
+
+/**
+ * The web pages the answer drew on, in one quiet row under it: the
+ * pages it cited or read first, then the rest of what its searches
+ * returned. Each chip names the site; the page's title is its tooltip.
+ */
+function AnswerSources({ sources }: { sources: NonNullable<CopilotMessage['sources']> }) {
+  const { t } = useI18n();
+  const [open, setOpen] = useState(false);
+  const ordered = useMemo(() => [...sources.filter((s) => s.cited), ...sources.filter((s) => !s.cited)], [sources]);
+  const shown = open ? ordered : ordered.slice(0, SOURCES_SHOWN);
+  const rest = ordered.length - shown.length;
+  return (
+    <div className="flex flex-wrap items-center gap-1.5">
+      <span className="text-[11px] text-muted-foreground">{t('Sources')}</span>
+      {shown.map((src) => {
+        const site = src.host.replace(/^www\./, '');
+        return (
+          <a
+            key={src.url}
+            href={src.url}
+            target="_blank"
+            rel="noopener noreferrer"
+            title={src.title ? `${src.title}\n${src.url}` : src.url}
+            aria-label={src.title ? `${src.title} (${site})` : site}
+            className="inline-flex max-w-[180px] items-center gap-1 rounded-full border border-border/60 px-2 py-0.5 text-[11px] text-muted-foreground transition-colors hover:border-border hover:bg-muted/40 hover:text-foreground"
+          >
+            <Globe size={11} className="shrink-0" />
+            <span className="truncate">{site}</span>
+          </a>
+        );
+      })}
+      {(rest > 0 || open) && ordered.length > SOURCES_SHOWN && (
+        <button
+          type="button"
+          aria-expanded={open}
+          onClick={() => setOpen((v) => !v)}
+          className="rounded-full px-1.5 py-0.5 text-[11px] text-muted-foreground transition-colors hover:bg-muted/40 hover:text-foreground"
+        >
+          {open ? t('Show less') : t('+{n} more', { n: rest })}
+        </button>
       )}
     </div>
   );

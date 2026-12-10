@@ -1,6 +1,7 @@
 // Clay's chat driver: a Copilot conversation on its session's run — moved verbatim from clay/index.ts (ATHP-022 Stage 1).
 // Shared run plumbing (ExecArgs, addStep, execute, …) stays in index.ts; this file imports it from there.
 
+import { replyTextOf } from "../../../_shared/replyText.ts";
 import { type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
 import Anthropic, { toFile } from "npm:@anthropic-ai/sdk@0.110.0";
 import { FILES_API_BETA } from "../../../_shared/anthropicFiles.ts";
@@ -25,7 +26,7 @@ import {
   loadLandedToolOutcomes, reconcileDanglingTurn,
 } from "../../../_shared/turnJournal.ts";
 import { makeUsageRecorder, responseUsageMeta } from "../usage.ts";
-import { conversationFileIds, streamContainerId, webSourcesOf, webStepsWithResults, type WebSourceEntry } from "../../../_shared/webTools.ts";
+import { answerSources, conversationFileIds, streamContainerId, webSourcesOf, webStepsWithResults, type WebSourceEntry } from "../../../_shared/webTools.ts";
 import { approvalSummary, webSteps } from "../../agentTools.ts";
 import { approvalDisplayForCall, type ApprovalDisplay } from "../../../_shared/integrationTools.ts";
 import { compensationSetOf, loadWriteCompensations } from "../../../_shared/compensation.ts";
@@ -1121,8 +1122,7 @@ export async function chat(a: ExecArgs, said: string): Promise<void> {
         continue;
       }
       if (m.role !== "assistant" || !Array.isArray(m.content)) continue;
-      const text = (m.content as { type: string; text?: string }[])
-        .filter((b) => b.type === "text" && b.text?.trim()).map((b) => b.text!.trim()).join("\n\n");
+      const text = replyTextOf(m.content as { type: string; text?: string }[]);
       if (text) return text;
     }
     return "";
@@ -1393,6 +1393,11 @@ export async function chat(a: ExecArgs, said: string): Promise<void> {
       let streamedTransforms: { count: number; firstPath?: string | null; reason?: string | null } | null = null;
       // chat-progress-notes: accumulate thinking.display:'updates' deltas per block index.
       const thinkingNotes = new Map<number, string>();
+      // The kind of the block that last opened: text that follows another
+      // kind (a search, a tool call) starts a new paragraph on the draft,
+      // as replyTextOf joins the kept message; text right after text — a
+      // citation's edge — runs on.
+      let lastBlockType: string | null = null;
       try {
       for await (const ev of events()) {
         if (Date.now() - lastStopCheckAt >= 1000) pollCancel();
@@ -1409,6 +1414,11 @@ export async function chat(a: ExecArgs, said: string): Promise<void> {
         // panel's tool cards read back (copilotToolCards.ts) — and as a
         // tool event of the kept message, so the trace says what was
         // looked up while the answer is still being written.
+        if (e.type === "content_block_start") {
+          const type = String(e.content_block?.type ?? "");
+          if (type === "text" && lastBlockType !== null && lastBlockType !== "text" && shown.trim()) shown += "\n\n";
+          lastBlockType = type;
+        }
         if (e.type === "content_block_start" && e.content_block?.type === "tool_use" && !shown && draftIdx === null) {
           const toolName = String(e.content_block.name ?? "");
           if (toolName) {
@@ -1480,12 +1490,18 @@ export async function chat(a: ExecArgs, said: string): Promise<void> {
       }
       if (streamedContainer) containerId = streamedContainer;
       const final = await stream.finalMessage();
-      // CUX-14: collect web search / fetch sources consulted in this call (deduped, capped at 12).
+      // CUX-14: collect web search / fetch sources consulted in this call
+      // (deduped; a page cited later keeps its mark). answerSources picks
+      // the ones the answer shows when the turn is saved.
       for (const src of webSourcesOf([{ role: "assistant", content: final.content }]).sources) {
-        if (turnSources.length >= 12) break;
-        if (seenSourceUrls.has(src.url)) continue;
+        if (seenSourceUrls.has(src.url)) {
+          const seen = src.cited ? turnSources.find((s) => s.url === src.url) : undefined;
+          if (seen) seen.cited = true;
+          continue;
+        }
+        if (turnSources.length >= 60) continue;
         seenSourceUrls.add(src.url);
-        turnSources.push(src);
+        turnSources.push({ ...src });
       }
       // chat-context-meter: capture latest prompt context size (input + cache read + cache write).
       lastContextTokens = (final.usage?.input_tokens ?? 0)
@@ -1520,7 +1536,7 @@ export async function chat(a: ExecArgs, said: string): Promise<void> {
         });
       }
       const words = stripInterruptedMarker(
-        blocks.filter((b) => b.type === "text" && b.text?.trim()).map((b) => b.text!.trim()).join("\n\n"),
+        replyTextOf(blocks),
       );
       if (draftIdx !== null) {
         if (words && final.stop_reason !== "refusal") {
@@ -1641,7 +1657,7 @@ export async function chat(a: ExecArgs, said: string): Promise<void> {
             }
             : {}),
           ...(requestedEffort ? { effort: requestedEffort } : {}),
-          ...(turnSources.length ? { sources: turnSources } : {}),
+          ...(turnSources.length ? { sources: answerSources(turnSources) } : {}),
         })]);
       // Memory (memory-capture-repair): run distillation synchronously BEFORE
       // rest("awaiting_input") using Haiku 5.5 so recordUsage never races the
