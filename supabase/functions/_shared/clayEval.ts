@@ -3,10 +3,10 @@
 //
 // Pure functions for parsing ```clay-eval blocks from TC Elements, grading
 // run_events + DB read snapshots, enforcing eval safety isolation, and
-// calibrating / scoring LLM judge verdicts reusing run-agent/verify.ts.
+// calibrating / scoring LLM judge verdicts reusing clay/verify.ts.
 
 import type { VerdictCheck } from "./runVerdict.ts";
-import { alignVerdictScoring } from "../run-agent/verify.ts";
+import { alignVerdictScoring } from "../clay/verify.ts";
 
 export interface EvalSeedCall {
   tool: string;

@@ -1,5 +1,5 @@
 // The gate a finish's proposed measure readings must pass before one of
-// them may move a Portfolio's declared success measure. Pure: run-agent
+// them may move a Portfolio's declared success measure. Pure: clay
 // supplies the finish's proposals, the measures the run's Element actually
 // serves, and the run's verdict; this file decides what each proposal is
 // and whether any of them may land.

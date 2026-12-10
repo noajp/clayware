@@ -11,27 +11,27 @@
 - 拒否のあとモデルは一度も道具の検索に行っていない。拒否文は「スキーマに合わせて直して」と言うがスキーマを返さない。自力で直せたのは addElementComment 12/19、gmail_search 1/7。
   - 根拠: _shared/validateArgs.ts:108-110（schemaViolationMessage はスキーマを含まない）。本番集計: 「必須です / is required / が必要です」の error step 31 件のうち、直後 4 step 以内に「道具を探す」があるもの 0 件。
 - validateArgs が掛かるのは catalog の道具だけ。連携の道具（MCP / HTTP / Drive）、run の内部道具（finish・ask_question など）、chat の propose_connection・saveGeneratedFile は宣言したスキーマで検査されない。連携は必須引数だけを実行器が見て「q が必要です」と答え、余計なキー（query）は名指しされない。
-  - 根拠: _shared/catalog.ts:296-303（検査は runCatalogTool の中だけ）、_shared/copilotTurn.ts:364-366（連携は executeIntegrationTool へ直行）、_shared/integrationTools.ts:413-437、_shared/connectorManifest.ts:627、run-agent/index.ts:2250-2262（内部道具は検査なしで実行）。
+  - 根拠: _shared/catalog.ts:296-303（検査は runCatalogTool の中だけ）、_shared/copilotTurn.ts:364-366（連携は executeIntegrationTool へ直行）、_shared/integrationTools.ts:413-437、_shared/connectorManifest.ts:627、clay/index.ts:2250-2262（内部道具は検査なしで実行）。
 - chat は連携の道具を数に関係なく全部 deferred にする。Element run は 10 個以下なら最初から読み込む（withDeferral）。同じ連携でも入口で読み込み方が違う。
-  - 根拠: _shared/integrationTools.ts:687,737（defer: true 固定）、_shared/toolLoading.ts:16-25（DEFER_AFTER=10, withDeferral）、run-agent/index.ts:1488-1491。
+  - 根拠: _shared/integrationTools.ts:687,737（defer: true 固定）、_shared/toolLoading.ts:16-25（DEFER_AFTER=10, withDeferral）、clay/index.ts:1488-1491。
 - 本番で多く呼ばれる道具が panel の core に入っていない: addElementComment 57 回（うち error 21）、listConnections 18 回（17 会話）、updateObject 12、addElementAssignee 11、listConnectionDrafts 9、listSustainments 8。core にあるのは読み取り 11 個と createInitiative・createElements・updateElement・writeFile・createDocument。
   - 根拠: _shared/catalog.ts:157,163。本番 agent_run_steps を道具名で集計（getElement 67, addElementComment 57, 道具を探す 36, updateElement 28, code_execution 25 …）。
 - 道具の結果の長さの扱いが入口でばらばらで、JSON を途中で切る。chat は 100,000 文字、Element run と Portfolio の会話は 20,000 文字で JSON.stringify(...).slice()。readFile の 1 ページは 60,000 文字で nextOffset は text の後ろにあるため、run では本文が 1/3 で切れ nextOffset も消える。
-  - 根拠: _shared/copilotTurn.ts:488, :397、run-agent/index.ts:2400, :4978、_shared/fileTools.ts:15（READ_CHARS）, :235-239（pageOf）, readFile の返り値は { id, name, ...page }（fileTools.ts の readFile 分岐末尾）。
+  - 根拠: _shared/copilotTurn.ts:488, :397、clay/index.ts:2400, :4978、_shared/fileTools.ts:15（READ_CHARS）, :235-239（pageOf）, readFile の返り値は { id, name, ...page }（fileTools.ts の readFile 分岐末尾）。
 - listElements などのページングは meta.nextOffset / total で返るが、モデルに渡るのは r.data だけなので、モデルは続きがあることを知れない（説明文は「meta.nextOffset を offset に渡す」と言っている）。
-  - 根拠: _shared/boardTools.ts:181, :885（meta に nextOffset）、_shared/copilotTurn.ts:487-488 と run-agent/index.ts:2400（JSON.stringify(r.data) だけ）。
+  - 根拠: _shared/boardTools.ts:181, :885（meta に nextOffset）、_shared/copilotTurn.ts:487-488 と clay/index.ts:2400（JSON.stringify(r.data) だけ）。
 - 1 ターンの道具は、承認・質問・finish 以外すべて同時に実行される。書き込み（同名の writeFile、writeNote の append）や、状態を持つ pc_*（ブラウザ）・vm_* も同時に走る。結果は tool_use の順に 1 つの user メッセージへ並べ直している（ここは正しい）。
   - 根拠: _shared/agentLoop.ts:374-387（Promise.all）, :266-269（orderResults）。版の採番は読んでから書く（_shared/fileTools.ts:372-398 saveFile）ので同時実行で版が分岐しうる。
 - ファイルと Note の道具は「全文の読み書き」だけ。writeFile は全文を新しい版として置く、writeNote は replace か append、searchFiles は 1 ファイルにつき抜粋 1 つ。部分置換（Edit）とファイル内検索（Grep）は無い。listFiles の名前検索は Space で絞らず RLS だけ、ページングも無い。
   - 根拠: _shared/fileTools.ts:37-129（listFiles / searchFiles / readFile / createDocument / writeFile）, :473-489（listFiles の query 経路）、_shared/noteTools.ts:39-52, :160-178、_shared/contextTools.ts:79-115, :281-296（readNote は全文・ページングなし、contentUpdatedAt を返す）。
 - chat と Element run で持っている能力が違う。chat だけ: code_execution、saveGeneratedFile、propose_connection（カード）、削除・Table/ボードの書き込み・remember・Sustainment の書き込み・scheduleWork（catalog の 31 個）、ストリーミング。run だけ: record_plan、log_progress、ask_question（質問チケットで休止）、complete_subelement、save_artifact、finish（claims と検証）、record_round、pc_*、vm_*、context editing、effort。どちらにも無い: Element の実行を始める道具、Clayware のファイルをサンドボックスに載せる道。
-  - 根拠: chat: _shared/copilotTurn.ts:268-279, :103-117。run: run-agent/agentTools.ts:20-158,181-183、run-agent/runnerTools.ts:18-97、run-agent/index.ts:1488-1491, :3382（server tools は web と tool search だけ）, :4243-4268。catalog の差分は toolsFor('panel') と toolsFor('element') を比べた（element だけの catalog 道具は 0 個）。container_upload はエンジンのどこにも無い（grep）。
+  - 根拠: chat: _shared/copilotTurn.ts:268-279, :103-117。run: clay/agentTools.ts:20-158,181-183、clay/runnerTools.ts:18-97、clay/index.ts:1488-1491, :3382（server tools は web と tool search だけ）, :4243-4268。catalog の差分は toolsFor('panel') と toolsFor('element') を比べた（element だけの catalog 道具は 0 個）。container_upload はエンジンのどこにも無い（grep）。
 - chat では catalog の削除（deleteElement・bulkDeleteElements・deleteObject・deleteInitiative・deleteSustainment・removeIntent・removeDependency・deleteSubelement、tableData / widgetBoard の delete）が承認カードなしで即実行される。止めているのはプロンプトの 1 行だけ。
   - 根拠: _shared/catalog.ts:41（DELETES）, :161-164（panel は effects に delete）, _shared/copilotTurn.ts:326-327（catalog の道具は kind "board"、needsApproval は連携だけ）, :66（プロンプトの規則 4）。
 - Element run は道具の一覧を transcript に凍結するが、chat は毎スライス作り直す（連携の増減や索引の変化がそのまま tools と system の接頭辞を書き換える）。画像つきの tool_result は保存時にプレースホルダへ書き換えられ、次のスライスでは別の内容として送られる。
-  - 根拠: run-agent/index.ts:1492（run）, :4839, :5260。chat: run-agent/index.ts:6826（buildCopilotTurn を毎回）, :6905-6910（transcript に tools なし）。画像: _shared/toolResultImages.ts:81-95、run-agent/index.ts:6908。
+  - 根拠: clay/index.ts:1492（run）, :4839, :5260。chat: clay/index.ts:6826（buildCopilotTurn を毎回）, :6905-6910（transcript に tools なし）。画像: _shared/toolResultImages.ts:81-95、clay/index.ts:6908。
 - strict・input_examples・eager_input_streaming・allowed_callers・tool_addition はどこでも使っていない。道具をワイヤ形式にする関数は name / description / input_schema の 3 項目しか送らない。CATALOG 103 個のうち 85 個は strict の条件（全オブジェクトに additionalProperties:false、数値・配列の制約なし）を満たし、残りは入れ子のオブジェクト 38 か所に additionalProperties:false が無い・minimum 8・maximum 4 など。プロパティ 395 個中 101 個に description が無い。
-  - 根拠: _shared/toolLoading.ts:37-46（plain）。run-agent/index.ts を strict|eager_input|allowed_callers|input_examples|tool_reference で grep して 0 件。スキーマの集計は catalog.ts を deno で読み込んで数えた。
+  - 根拠: _shared/toolLoading.ts:37-46（plain）。clay/index.ts を strict|eager_input|allowed_callers|input_examples|tool_reference で grep して 0 件。スキーマの集計は catalog.ts を deno で読み込んで数えた。
 
 ## 作ったのに使われていないもの
 
@@ -42,22 +42,22 @@
   - 根拠: _shared/validateArgs.ts 全体、_shared/runEvents.ts:434-439（outcome を schema_violation として記録）。使われるのは runCatalogTool の中だけ（catalog.ts:302）。
   - 直し方: tools-01 で検査を runLoop の dispatch 前（全道具共通）に移し、schema_violation の件数と「次の呼び出しが通った率」を受け入れ指標にする。
 - **withDeferral / DEFER_AFTER（少ない道具は最初から読み込む）** — chat 用の組み立て（buildSpaceIntegrationTools）が defer を直書きしている。
-  - 根拠: _shared/toolLoading.ts:16-25。使うのは run-agent/index.ts:1488 だけ。chat の連携道具は _shared/integrationTools.ts:687,737 で必ず defer。
+  - 根拠: _shared/toolLoading.ts:16-25。使うのは clay/index.ts:1488 だけ。chat の連携道具は _shared/integrationTools.ts:687,737 で必ず defer。
   - 直し方: tools-02: buildSpaceIntegrationTools は defer を付けず、buildCopilotTurn が withDeferral を通す。
 - **ページング（nextOffset / total）** — meta はモデルに渡らず（copilotTurn.ts:488、index.ts:2400）、readFile の nextOffset は run の 20,000 文字切りで消える。
   - 根拠: listElements・listElementComments・getElementHistory・tableData・readFile が nextOffset を返す（_shared/boardTools.ts:885、_shared/contextTools.ts:199,216、_shared/fileTools.ts:235-239）。
   - 直し方: tools-03: fitToolResult で nextOffset / total を必ず本文に入れ、ページの大きさを入口の上限から決める。
 - **save_records / read_records（run が見つけた対象を表に残す）** — コミット dda2d192 で道具だけ外し、プロンプトと実行器が残った。その後 tableData が catalog に戻ったが element は読み取りだけ（catalog.ts:181-186）。結果、run は表に 1 行も書けないのに、プロンプトは書けと言う。
-  - 根拠: 定義 run-agent/records.ts:20-49、実行器 run-agent/index.ts:2362-2378、run の system prompt が使えと指示（run-agent/context.ts:65,69,150-151）。しかし道具の一覧には入らない（run-agent/agentTools.ts:181-183。名前の集合 :178 にだけ残る）。loadContext には tables として常に null を渡す（index.ts:2982）。
+  - 根拠: 定義 clay/records.ts:20-49、実行器 clay/index.ts:2362-2378、run の system prompt が使えと指示（clay/context.ts:65,69,150-151）。しかし道具の一覧には入らない（clay/agentTools.ts:181-183。名前の集合 :178 にだけ残る）。loadContext には tables として常に null を渡す（index.ts:2982）。
   - 直し方: tools-08: element の writeAreas に table を足して tableData の作成・更新を許し（削除は effect で拒否のまま）、save_records の文言・実行器・名前の集合を消す。
 - **catalog の呼び出しに出す承認カード（approvalDisplayForCall の catalog 分岐、catalogOperation、effectOfCall）** — panel の方針が削除を allow にしており、chat の kindOf は catalog の道具を必ず "board" にする（copilotTurn.ts:326）。
-  - 根拠: _shared/integrationTools.ts:302-317、_shared/catalog.ts:124-132, :233-238。使うのは element 入口だけ（mayNeedApproval('element', …)、run-agent/index.ts:1507 付近）。本番の agent_actions は 1 行、実行済み 0。
+  - 根拠: _shared/integrationTools.ts:302-317、_shared/catalog.ts:124-132, :233-238。使うのは element 入口だけ（mayNeedApproval('element', …)、clay/index.ts:1507 付近）。本番の agent_actions は 1 行、実行済み 0。
   - 直し方: tools-04: panel の削除を approve にして、既存のカード・入力ハッシュ・agent_actions に通す。
 - **道具一覧の凍結（transcript.tools）** — chat は buildCopilotTurn が毎回 live を作る設計のまま。
-  - 根拠: run-agent/index.ts:1492, :3032（run）, :4839（会話）, :5260（起草）。chat の transcript には無い（:6905-6910）。
+  - 根拠: clay/index.ts:1492, :3032（run）, :4839（会話）, :5260（起草）。chat の transcript には無い（:6905-6910）。
   - 直し方: tools-05: chat も tools と静的 system を transcript に凍結し、増減は tool_addition / tool_removal の追記で伝える。
 - **code_execution と saveGeneratedFile** — chat にしか無い。データは「行を読んで code_execution で計算」（copilotTurn.ts:55）なので、行はいったんモデルの文脈を通り、モデルがコードに書き写す。ファイルをサンドボックスに載せる口（container_upload）が無い。
-  - 根拠: _shared/webTools.ts:45、_shared/copilotTurn.ts:103-117, :277-279、run-agent/index.ts:6727-6751（generatedFileSource）。本番で 25 回 / 7 会話。
+  - 根拠: _shared/webTools.ts:45、_shared/copilotTurn.ts:103-117, :277-279、clay/index.ts:6727-6751（generatedFileSource）。本番で 25 回 / 7 会話。
   - 直し方: tools-08（run にも付ける）、tools-09（ファイルと表をサンドボックスへ載せる）、tools-11（読み取りの道具をコードから呼ぶ）。
 - **ファイルの版の鎖（attachments.previous_id）** — 全文の書き直しにしか使っていない。部分編集の土台（前の版が残る = 元に戻せる、最新版かどうかで古い読みを検出できる）になるのに道具が無い。
   - 根拠: _shared/fileTools.ts:240-244（latestOnly）, :372-398（saveFile は同名を次の版にする）。
@@ -66,10 +66,10 @@
   - 根拠: _shared/connectProposal.ts:17-31、_shared/connectionTools.ts:78-94。panel には両方が出る（copilotTurn.ts:268-269）。本番で 4 回と 3 回。
   - 直し方: tools-02: panel の except に proposeConnection を足す。
 - **record_plan / log_progress の step 表示** — run の内部道具として定義され、chat の組み立てに入っていない。
-  - 根拠: run-agent/agentTools.ts:21-40、run-agent/index.ts:2253-2260（type 'plan' / 'thought' の step）。chat の表示は action / write / error の step だけを道具として読む（web/src/AIP/ai/copilotSteps.ts:19）。
+  - 根拠: clay/agentTools.ts:21-40、clay/index.ts:2253-2260（type 'plan' / 'thought' の step）。chat の表示は action / write / error の step だけを道具として読む（web/src/AIP/ai/copilotSteps.ts:19）。
   - 直し方: tools-10: 能力の表を 1 つにして chat にも record_plan / log_progress を出し、同じ step を chat の進行表示に使う（表示はタスク表示のドメインと合わせる）。
 - **並列実行の指示** — chat のプロンプトに書かれていない。エンジン側は読み書きを区別せず全部同時。
-  - 根拠: run の system prompt は「互いに依存しない道具は同じターンでまとめて呼ぶ。同時に実行される」と書く（run-agent/context.ts:72）。chat の COPILOT_SYSTEM_PROMPT には無い（_shared/copilotTurn.ts:36-89）。本番 chat の getElement は 67 回 / 15 会話。
+  - 根拠: run の system prompt は「互いに依存しない道具は同じターンでまとめて呼ぶ。同時に実行される」と書く（clay/context.ts:72）。chat の COPILOT_SYSTEM_PROMPT には無い（_shared/copilotTurn.ts:36-89）。本番 chat の getElement は 67 回 / 15 会話。
   - 直し方: tools-07: 読み取りは同時・書き込みは順に、を runLoop に入れ、chat のプロンプトに 1 行足す。
 
 ## 項目
@@ -87,7 +87,7 @@
 
 #### レビューの指摘
 
-- 方向は正しい（catalog の検査は _shared/catalog.ts:302-303、拒否文は _shared/validateArgs.ts:108-110 でスキーマを返さない、を確認）。ただし内部道具まで一律に厳格検査すると退行する。finish は normalizeClaims、ask_question は validateAskInput で意図的に寛容に受けており、run-agent/agentTools.ts の多くのスキーマが additionalProperties:false なので、今は通っている余計なキー付きの finish が拒否されうる
+- 方向は正しい（catalog の検査は _shared/catalog.ts:302-303、拒否文は _shared/validateArgs.ts:108-110 でスキーマを返さない、を確認）。ただし内部道具まで一律に厳格検査すると退行する。finish は normalizeClaims、ask_question は validateAskInput で意図的に寛容に受けており、clay/agentTools.ts の多くのスキーマが additionalProperties:false なので、今は通っている余計なキー付きの finish が拒否されうる
 - runLoop で承認判定より前に弾くなら、breakerHold（_shared/agentLoop.ts:357-364）よりも前に置き、弾いた呼び出しにも events.toolCall / toolResult を出すこと。出さないと run_events の schema_violation が記録されず、受け入れ指標が測れない
 - 拒否文にスキーマ JSON を最大 4,000 文字入れるより安く確実な道がある: tool_result の content に、拒否した deferred 道具の tool_reference を入れて本物の定義を読み込ませる（同梱文書 preserved-thinking-migration.md:88 は「tool result が名指しした defer_loading の道具」を想定している。ブロックの正確な形は 要確認）
 - 連携の MCP スキーマは additionalProperties:false を持たないことが多いので、gmail_search {query} では余計なキーは名指しされない。拒否はせず「query という引数はありません（使える引数: q, …）」の注記だけ付ける
@@ -97,11 +97,11 @@
 (1) runLoop に deps.schemaOf(name) を足し、tool_use を受けた直後・承認の判定より前に、全道具（catalog・連携・内部道具・chat の専用道具）を同じ validateArgs に掛ける。違反した呼び出しは実行も承認待ちにもせず、その場でエラー結果にする。runCatalogTool の中の検査は残す（MCP 入口用）。(2) validateArgs.ts に純関数 schemaHint(def) を足す: 署名 1 行（addElementComment(elementId, body)）、各引数の型・enum・説明、input_schema の JSON（4,000 文字まで。超える createSustainmentFunction などは必須引数と第 1 階層だけ）、examples があれば 1 件。(3) schemaViolationMessage が hint を付け、「この道具の定義はまだ読み込まれていません。下の定義どおりに呼び直してください」と書く。SCHEMA_VIOLATION_PREFIX は変えない。(4) 連携の MCP スキーマは、required と additionalProperties:false の違反だけ拒否し、型の違いは通す（サーバ側の実装と食い違う定義があるため）。(5) 知らない道具名（"Unknown tool."）には近い名前を 3 つ返す。
 
 - **流用する資産**: validateArgs / schemaViolationMessage / SCHEMA_VIOLATION_PREFIX、run_events の schema_violation 分類（runEvents.ts:434-439）、凍結済みの道具定義（RunToolDef.input_schema）
-- **変えるファイル**: `supabase/functions/_shared/validateArgs.ts`, `supabase/functions/_shared/agentLoop.ts`, `supabase/functions/_shared/copilotTurn.ts`, `supabase/functions/_shared/connectorManifest.ts`, `supabase/functions/run-agent/index.ts`, `web/tests/validateArgs.test.ts`, `web/tests/agentEngine.test.ts`
+- **変えるファイル**: `supabase/functions/_shared/validateArgs.ts`, `supabase/functions/_shared/agentLoop.ts`, `supabase/functions/_shared/copilotTurn.ts`, `supabase/functions/_shared/connectorManifest.ts`, `supabase/functions/clay/index.ts`, `web/tests/validateArgs.test.ts`, `web/tests/agentEngine.test.ts`
 - **migration**: 不要
 - **API**: なし。tool_result の content（文字列）と is_error: true だけ。どのプロバイダでも効く。
 - **リスク**: 拒否文が 1 回 1〜4K 文字に伸びる。MCP の定義が実サーバより厳しいと新しい拒否が出る（上の (4) で抑える）。
-- **検証**: vitest: 全 CATALOG で schemaHint が上限内・例外なし。{id, content} で addElementComment を呼んだ拒否文に elementId・body と型が入る。違反した write 種の呼び出しが承認待ちに入らない（偽 deps）。deno check run-agent/index.ts。本番: run_events の tool_result outcome='schema_violation' のあと、同じ run・同じ道具の次の呼び出しが ok になる率（今は addElementComment 12/19、gmail_search 1/7）と、agent_run_steps type='error' の「必須です / が必要です」の件数。
+- **検証**: vitest: 全 CATALOG で schemaHint が上限内・例外なし。{id, content} で addElementComment を呼んだ拒否文に elementId・body と型が入る。違反した write 種の呼び出しが承認待ちに入らない（偽 deps）。deno check clay/index.ts。本番: run_events の tool_result outcome='schema_violation' のあと、同じ run・同じ道具の次の呼び出しが ok になる率（今は addElementComment 12/19、gmail_search 1/7）と、agent_run_steps type='error' の「必須です / が必要です」の件数。
 
 <a id="tools-02-core-and-signature-index"></a>
 ### tools-02-core-and-signature-index
@@ -119,7 +119,7 @@
 - (c) chat の連携道具に withDeferral を通して 10 個以下を最初から読み込む案は、chat が道具を凍結していない今は危険。定義が非 deferred になると、接続・切断・manifest の更新のたびに tools の接頭辞が変わる。キャッシュが外れ、preserved thinking では tool_set_changed / tool_schema_changed になる（causes.md:39-40。新しいアカウントでは 400）。今の「全部 deferred」は、defer_loading の道具が比較の外にある（causes.md:25）ので安全側になっている
 - 個数が古い。今の HEAD 5e6697e2 では CATALOG 106、panel 106（core 16 / deferred 90）、element 74（15/59）、panel だけの道具 32 個（deno で toolsFor を数えた）
 - 索引を署名つきにすると system が変わる。chat は system を毎回組み立てているので、デプロイの瞬間に進行中のすべての会話で、前の thinking の束縛が外れる。この影響はリスク欄に書かれていない
-- 検証の「1 メッセージあたりのモデル呼び出し回数」はよいが、キャッシュの読み取り量は今の記録では測れない（run_events の usage は input を合計して記録するだけ: run-agent/clay/drivers/chat.ts:439）
+- 検証の「1 メッセージあたりのモデル呼び出し回数」はよいが、キャッシュの読み取り量は今の記録では測れない（run_events の usage は input を合計して記録するだけ: clay/engine/drivers/chat.ts:439）
 
 #### 元の設計
 
@@ -147,7 +147,7 @@
 
 - 現状の認識が一部誤っている。nextOffset/total が meta にしか無いのは listElements だけ（_shared/boardTools.ts:942）。listElementComments・getElementHistory（_shared/contextTools.ts:199,216）と tableData（_shared/widgetTools.ts:166,170,230）は data にも入れているので、モデルは続きがあることを知れる
 - 連携の結果は、すでに上流で 20,000 文字に切られ「…(N chars truncated)」が付く（_shared/integrationClient.ts:48,174、_shared/googleDrive.ts:23,285）。「切ったら末尾に注記を付ける」は新しい仕事ではない。chat の 100,000 文字切り（_shared/copilotTurn.ts:397）は連携には効いていない
-- 引用した index.ts の行（2400, 4978）は今の HEAD には無い。Element run は run-agent/clay/execute.ts:1603、Portfolio の会話は run-agent/index.ts:867
+- 引用した index.ts の行（2400, 4978）は今の HEAD には無い。Element run は clay/engine/execute.ts:1603、Portfolio の会話は clay/index.ts:867
 - panel の上限 100,000 文字は大きすぎる。chat には context editing が無く、1 回の結果が 1 メッセージの最大 24 ターンのあいだ毎回送り直される
 
 #### 元の設計
@@ -155,7 +155,7 @@
 新しい純関数 fitToolResult(data, meta, cap)（_shared/toolResultFit.ts）: (1) meta.nextOffset / total があれば必ず本文に入れる（配列は {items, nextOffset, total}）。(2) 上限を超える配列は末尾の要素を落として {items, returned, nextOffset, truncated:true}。(3) それ以外は {truncated:true, totalChars, head} にして、必ず読める JSON を返す。上限は入口ごとの 1 つの表（panel 100,000 / conversation 40,000 / element 40,000）。FileToolContext に readChars を足し、readFile の 1 ページ = min(60,000, 上限−2,000)。readNote にも offset / nextOffset（pageOf を使う）。copilotTurn.ts:488、index.ts:2400・4978 の slice を置き換える。連携の結果は切ったとき末尾に「N 文字で切りました」を付ける。
 
 - **流用する資産**: pageOf / READ_CHARS、ToolResult.meta（nextOffset・total）、listElements・listElementComments・tableData の既存ページング
-- **変えるファイル**: `supabase/functions/_shared/toolResultFit.ts`, `supabase/functions/_shared/fileTools.ts`, `supabase/functions/_shared/contextTools.ts`, `supabase/functions/_shared/copilotTurn.ts`, `supabase/functions/run-agent/index.ts`, `web/tests/toolResultFit.test.ts`
+- **変えるファイル**: `supabase/functions/_shared/toolResultFit.ts`, `supabase/functions/_shared/fileTools.ts`, `supabase/functions/_shared/contextTools.ts`, `supabase/functions/_shared/copilotTurn.ts`, `supabase/functions/clay/index.ts`, `web/tests/toolResultFit.test.ts`
 - **migration**: 不要
 - **API**: なし
 - **リスク**: listElements の答えが配列から {items, …} に変わる（説明文も合わせる）。run の上限を 20K→40K に上げるので 1 回の結果が最大 2 倍（古い結果の消去 clear_tool_uses 150K は既にある）。
@@ -174,7 +174,7 @@ EntryPolicy に approveEffects を足す（panel は ['delete']）。decideCall 
 
 #### レビューの指摘
 
-- Space の承認モードとの関係が抜けている。chat は turnMode（run-agent/clay/drivers/chat.ts:146-149）を使い、Element run の catalog の承認は catalogDecision → approvalVerdict → applyMode を通る（_shared/approvalPolicy.ts:113-114, 141-146）。'free' では ask が allow に変わる。設計の「needsApproval = decideCall(...)==='approve'」はこの合成を迂回するので、chat の削除と run の Portfolio 書き込みで、モードの効き方が食い違う
+- Space の承認モードとの関係が抜けている。chat は turnMode（clay/engine/drivers/chat.ts:146-149）を使い、Element run の catalog の承認は catalogDecision → approvalVerdict → applyMode を通る（_shared/approvalPolicy.ts:113-114, 141-146）。'free' では ask が allow に変わる。設計の「needsApproval = decideCall(...)==='approve'」はこの合成を迂回するので、chat の削除と run の Portfolio 書き込みで、モードの効き方が食い違う
 - 承認後の実行経路に approved が無い。chat の executeApproved は execute（chat.ts:319 付近 → turn.execute(call)）で approved を渡さないので、runCatalogTool(entry:'panel') が 'approve' を承認なしとして拒否する（_shared/catalog.ts:290）。設計はこれを書いているが、decision.ts:105 の executeApproved(call) の型と、chat の execute ラッパーの両方を変える必要がある
 - approvalDisplayForCall の catalog 分岐は decideCall('element', …) を直書きしている（_shared/integrationTools.ts:302-317）ので、panel の削除の askReason が誤る（設計の「entry を引数に」で直る）
 - mayNeedApproval は approveAreas だけを見る（catalog.ts:226-229）。approveEffects を足すならここも変える。tableData・widgetBoard の delete は入力で決まる（effectOfCall）ので、kindOf は道具名だけでは決められない（名前で 'write' にし、needsApproval で呼び出しごとに判定する）
@@ -184,7 +184,7 @@ EntryPolicy に approveEffects を足す（panel は ['delete']）。decideCall 
 EntryPolicy に approveEffects を足し、panel は ["delete"]。decideCall が削除を approve にする（tableData / widgetBoard の delete も effectOfCall で同じ）。bulkUpdateElements は 10 件以上で approve。copilotTurn: mayNeedApproval('panel', name) の道具は kind "write"、needsApproval は decideCall(...)==='approve'、execute(call, approved) で runCatalogTool に approved を渡す（承認後の実行経路で true）。カードは approvalDisplayForCall の catalog 分岐（entry を引数に）と catalogOperation をそのまま使う。プロンプトの規則 4 は「削除は承認カードが出る。文章で確認を取り直さない」に直す。外の AI（external）は今のまま。
 
 - **流用する資産**: decideCall / effectOfCall / mayNeedApproval / catalogOperation、approvalDisplayForCall の catalog 分岐、agent_actions と chat の承認カード、canonicalCalls（入力ハッシュ）
-- **変えるファイル**: `supabase/functions/_shared/catalog.ts`, `supabase/functions/_shared/copilotTurn.ts`, `supabase/functions/_shared/integrationTools.ts`, `supabase/functions/run-agent/index.ts`, `web/tests/aipCatalog.test.ts`
+- **変えるファイル**: `supabase/functions/_shared/catalog.ts`, `supabase/functions/_shared/copilotTurn.ts`, `supabase/functions/_shared/integrationTools.ts`, `supabase/functions/clay/index.ts`, `web/tests/aipCatalog.test.ts`
 - **migration**: 不要（agent_actions は integration_id が空の catalog 承認を Element run で既に受けている）
 - **API**: なし
 - **リスク**: 承認のドメインと重なる。そちらに同じ項目があればそちらを正とする。削除が 1 手増える。
@@ -216,7 +216,7 @@ EntryPolicy に approveEffects を足し、panel は ["delete"]。decideCall が
 (1) chat の transcript に tools（RunToolDef[]）と静的 system の文字列を保存し、以後のスライスは保存したものを送る（Element run と同じ）。buildCopilotTurn は実行器の対応表だけ毎回作る。(2) 人のメッセージが来たとき、今つながっている連携の道具と凍結済みを名前で比べる。増えた道具は tools の末尾に defer: true で足し、人のメッセージの直後に role:"system" の tool_addition を追記する。消えた連携は定義を残して tool_removal を追記し、実行器は「この連携は外されました」と答える。(3) 引数違反で拒否した deferred の道具は、tool_result の user メッセージの直後に tool_addition を追記して定義を読み込ませる（runLoop に afterResults(calls, results) を足す）。(4) Msg.role に "system" を足し、追記したメッセージは保存して毎回同じ内容で送る。他プロバイダには送らない。
 
 - **流用する資産**: run.transcript.tools の凍結、toolParamsFor（defer_loading）、saveTranscript、buildSpaceIntegrationTools（差分の元）、propose_connection からの接続完了
-- **変えるファイル**: `supabase/functions/_shared/agentLoop.ts`, `supabase/functions/_shared/copilotTurn.ts`, `supabase/functions/_shared/toolLoading.ts`, `supabase/functions/run-agent/index.ts`, `web/tests/agentEngine.test.ts`
+- **変えるファイル**: `supabase/functions/_shared/agentLoop.ts`, `supabase/functions/_shared/copilotTurn.ts`, `supabase/functions/_shared/toolLoading.ts`, `supabase/functions/clay/index.ts`, `web/tests/agentEngine.test.ts`
 - **migration**: 不要（agent_runs.transcript は jsonb）
 - **API**: client.beta.messages.stream({ …, betas:["mid-conversation-tool-changes-2026-07-01"] })。messages に {role:"system", content:[{type:"tool_addition", tool:{type:"tool_reference", name:"…"}}]} / {type:"tool_removal", tool:{type:"tool_reference", name:"…"}}。追加は user メッセージの直後、removal は assistant の直前か末尾。server tool の結果で終わる assistant（pause_turn）の直後に置くと 400。定義そのものを差し替えるときだけ inline-tools-2026-09-15 の {type:"tool_definition", definition}。Claude Sonnet 5.5 は対応（Sonnet 5 は非対応）。道具の検索と同じリクエストで、検索できる道具を tool_addition で表に出す組み合わせは同梱文書に明記なし → 要確認。SDK 0.110.0 の型に無いので any で渡す。
 - **リスク**: ベータ。置き場所を誤ると 400。凍結するとプロンプトや道具の更新が進行中の会話に届かないので、描き直す境界（新しい会話、圧縮の直後）を決める必要がある（文脈のドメインと合わせる）。
@@ -272,7 +272,7 @@ deps.parallelSafe(call) が true の呼び出し（catalog の effectOfCall==='r
 runLoop の即時実行（agentLoop.ts:376）を二段にする。deps.parallelSafe(call) が true の呼び出し（catalog の effectOfCall==='read'、連携の読み取り）は同時に、それ以外（書き込み、log_progress、save_artifact、pc_*、vm_*）は tool_use の順に 1 つずつ実行する。parallelSafe を渡さないドライバは今のまま。結果は従来どおり orderResults で tool_use 順に 1 メッセージ。COPILOT_SYSTEM_PROMPT に run と同じ 1 行（独立した読み取りは同じターンでまとめて呼ぶ）を足す。
 
 - **流用する資産**: runLoop / orderResults、effectOfCall、integrationCallIsRead、run の system prompt の並列の指示（context.ts:72）
-- **変えるファイル**: `supabase/functions/_shared/agentLoop.ts`, `supabase/functions/_shared/copilotTurn.ts`, `supabase/functions/run-agent/index.ts`, `web/tests/agentEngine.test.ts`
+- **変えるファイル**: `supabase/functions/_shared/agentLoop.ts`, `supabase/functions/_shared/copilotTurn.ts`, `supabase/functions/clay/index.ts`, `web/tests/agentEngine.test.ts`
 - **migration**: 不要
 - **API**: なし。tool_choice の disable_parallel_tool_use は使わない（並列は残す）。
 - **リスク**: 書き込みの多いターンが遅くなる（createElements のような一括の道具で吸収）。110 秒のスライスをまたぐと途中で切れるので、1 件ずつ結果を確定させる。
@@ -292,7 +292,7 @@ tools-08a（P0 / S）: run のプロンプトから save_records / read_records 
 
 #### レビューの指摘
 
-- 2 つの別の項目が混ざっている。表の部分は「今壊れている」: run のプロンプトは save_records を使えと言う（run-agent/context.ts:65,69,150-151）のに、道具の一覧に無い（baseAgentTools = INTERNAL_TOOLS + toolsFor: agentTools.ts:181-183）。実行器だけが残っている（run-agent/clay/execute.ts:1567-1580）。プロンプトの修正は P0 / S に分けるべき
+- 2 つの別の項目が混ざっている。表の部分は「今壊れている」: run のプロンプトは save_records を使えと言う（clay/context.ts:65,69,150-151）のに、道具の一覧に無い（baseAgentTools = INTERNAL_TOOLS + toolsFor: agentTools.ts:181-183）。実行器だけが残っている（clay/engine/execute.ts:1567-1580）。プロンプトの修正は P0 / S に分けるべき
 - element の writeAreas に table を足すと、表と列の作成まで許すことになる。これは dda2d192（「AI no longer makes or opens Tables」）と catalog.ts:177-181 のコメントを覆す方針の変更で、持ち主の判断が要る。最小限なら、行とセルの作成・更新だけを allow にし、表と列の作成は approve にする
 - saveRecords にはキーでの upsert と、表を使って完了した Element を見直しに戻す働き（recordStore.ts の notified）がある。tableData に置き換えると、この働きが失われることが書かれていない
 - コード実行を _20260209 の web と並べると、実行環境が 2 つになりモデルが迷う（tool-use-concepts.md「Including it alongside _20260209 web tools creates a second execution environment that can confuse the model」）。chat では並べた実績があるが、run の品質への影響を測る指標が要る
@@ -304,7 +304,7 @@ tools-08a（P0 / S）: run のプロンプトから save_records / read_records 
 (1) run の server tools（index.ts:3382）に、web が _20260209 のモデルのとき CODE_EXECUTION_TOOL を足す。container の id を transcript に持ち回り、失効したら作り直す（chat の index.ts:6774, 7174-7196 と同じ処理を共有関数に）。(2) 生成物: save_artifact に file（$OUTPUT_DIR のファイル名）を受ける形を足し、content か file のどちらかで保存。取り出しは generatedFileSource / conversationFileIds をそのまま使う（_shared/generatedFiles.ts に出す）。置き場所は run の Element に固定。(3) Table: element の writeAreas に table を足し、tableData の作成・更新を許す（削除は effect で拒否のまま）。save_records / read_records のプロンプト文（context.ts:65,69,150-151）、実行器（index.ts:2362-2378 ほか）、名前の集合（agentTools.ts:178）を消し、プロンプトは tableData を指す。(4) 試走と計画モードでもコード実行は許す（外に出られず、Clayware を書けない）。
 
 - **流用する資産**: CODE_EXECUTION_TOOL、webTools / webSteps（コード実行の step 行は既にある）、generatedFileSource / conversationFileIds、chat の container 持ち回り、save_artifact、catalog の tableData
-- **変えるファイル**: `supabase/functions/run-agent/index.ts`, `supabase/functions/run-agent/agentTools.ts`, `supabase/functions/run-agent/context.ts`, `supabase/functions/run-agent/records.ts`, `supabase/functions/_shared/catalog.ts`, `supabase/functions/_shared/generatedFiles.ts`, `supabase/functions/_shared/copilotTurn.ts`, `web/tests/aipCatalog.test.ts`, `web/tests/agentEngine.test.ts`
+- **変えるファイル**: `supabase/functions/clay/index.ts`, `supabase/functions/clay/agentTools.ts`, `supabase/functions/clay/context.ts`, `supabase/functions/clay/records.ts`, `supabase/functions/_shared/catalog.ts`, `supabase/functions/_shared/generatedFiles.ts`, `supabase/functions/_shared/copilotTurn.ts`, `web/tests/aipCatalog.test.ts`, `web/tests/agentEngine.test.ts`
 - **migration**: 不要
 - **API**: tools に {type:"code_execution_20260521", name:"code_execution"}（web_search_20260209 / web_fetch_20260209 と同じリクエストなら追加料金なし）。container: "<前の応答の container.id>"。生成物は client.beta.files.retrieveMetadata(id) / client.beta.files.download(id)。pause_turn は既存の処理。context_management はそのまま。
 - **リスク**: サンドボックスはネットに出られない（Clayware のデータは tools-09 / tools-11 で渡す）。container の失効。run が表と列を作れるようになる。web の動的フィルタと別の実行環境が並ぶ点は chat で実績あり。
@@ -333,7 +333,7 @@ loadFileIntoSandbox {id} と loadTableIntoSandbox {tableId} は案のまま（�
 新しい道具 loadFileIntoSandbox {id}（code execution がある入口だけ。saveGeneratedFile の逆向き）: 本人の JWT で attachments を読み（RLS がそのまま効く）、バイトを Files API に上げ、container_upload のブロックを tool_result と同じ user メッセージの末尾に置く。transcript.sandboxFiles に {attachmentId, fileId} を残し、同じファイルは上げ直さない。会話を閉じるときに files.delete。上限 30MB、CSV・Excel・JSON・テキスト・画像。Table は loadTableIntoSandbox {tableId} で行を CSV にして同じ道筋。file_id を道具の引数には取らない。Space の設定で切れるようにする（既定は入）。
 
 - **流用する資産**: readFile の読み取り経路（storage + RLS）、generatedFileSource の Files API クライアント、transcript.container、saveGeneratedFile（戻り道）、tableData の読み取り
-- **変えるファイル**: `supabase/functions/_shared/generatedFiles.ts`, `supabase/functions/_shared/agentLoop.ts`, `supabase/functions/_shared/copilotTurn.ts`, `supabase/functions/run-agent/index.ts`, `web/tests/agentEngine.test.ts`
+- **変えるファイル**: `supabase/functions/_shared/generatedFiles.ts`, `supabase/functions/_shared/agentLoop.ts`, `supabase/functions/_shared/copilotTurn.ts`, `supabase/functions/clay/index.ts`, `web/tests/agentEngine.test.ts`
 - **migration**: 不要（設定の列を足すなら activity_spaces に 1 列。to_regclass ガード付き）
 - **API**: client.beta.files.upload({ file }, { betas:["files-api-2025-04-14"] })、user メッセージに {type:"container_upload", file_id:"file_…"}、tools に code_execution_20260521。container_upload を tool_result と同じ user メッセージに置けるか、別メッセージが要るかは同梱文書に記載なし → 要確認。
 - **リスク**: 会社のファイルが Anthropic の Files に置かれ、消すまで残る。鍵は Space をまたいで共有なので、transcript に記録した id だけを扱う。
@@ -362,7 +362,7 @@ loadFileIntoSandbox {id} と loadTableIntoSandbox {tableId} は案のまま（�
 catalog 以外の能力（web、道具の検索、コード実行、生成物の保存、サンドボックスへの読み込み、計画、進捗、質問、成果物、finish、周回、ブラウザ、仮想マシン、接続カード）を 1 つの表 ENTRY_CAPABILITIES（_shared/capabilities.ts）に書き、buildCopilotTurn と execute ドライバの両方が assembleTools(entry, facts) から道具を取る。入口で違ってよい理由を表に書く: finish / record_round / save_artifact は Element の完了と検証に結び付くので run だけ。pc_* / vm_* は任意の資産なので run だけ・あるときだけ。remember は人の言葉が要るので chat と会話だけ。共有するもの: code execution と生成物（tools-08）、record_plan と log_progress を chat にも出す（step の type は run と同じ 'plan' / 'thought'。chat の進行表示が読む）。ask_question の chat での形と、chat から Element の実行を始める道具は、それぞれ質問・サブエージェントのドメインで決め、ここでは表に欄だけ用意する。
 
 - **流用する資産**: ENTRY_POLICIES（catalog 側の同じ考え方）、INTERNAL_TOOLS の record_plan / log_progress と実行器、agent_run_steps の type 'plan' / 'thought'、AgentRunPanel の計画表示
-- **変えるファイル**: `supabase/functions/_shared/capabilities.ts`, `supabase/functions/_shared/copilotTurn.ts`, `supabase/functions/run-agent/agentTools.ts`, `supabase/functions/run-agent/index.ts`, `web/src/AIP/ai/copilotSteps.ts`, `web/src/AIP/ai/CopilotMessages.tsx`, `web/tests/aipCatalog.test.ts`
+- **変えるファイル**: `supabase/functions/_shared/capabilities.ts`, `supabase/functions/_shared/copilotTurn.ts`, `supabase/functions/clay/agentTools.ts`, `supabase/functions/clay/index.ts`, `web/src/AIP/ai/copilotSteps.ts`, `web/src/AIP/ai/CopilotMessages.tsx`, `web/tests/aipCatalog.test.ts`
 - **migration**: 不要
 - **API**: なし（組み立ての一本化）
 - **リスク**: chat の道具が 2 つ増える。短い依頼でも計画を書くと遅くなるので、説明に「3 手以上かかる依頼のときだけ」と書く。画面の変更は clayware-design スキルに従う。
@@ -391,7 +391,7 @@ catalog 以外の能力（web、道具の検索、コード実行、生成物の
 コードから呼べるのは読み取りだけ: catalog の effect が read の道具（listElements、getElement、search、readFile、listFiles、grepFile、read 系の Sustainment、tableData の list / get）に allowed_callers を付ける。ToolCall に caller を足し（toolCalls() が今は捨てている）、実行器は caller がコードで effectOfCall が read でない呼び出しを「コードからは呼べません。直接呼んでください」と拒否する。承認・質問の休止には決して入れない（サンドボックスが待ち時間で切れる）。strict を付けた道具は対象にしない。step は 1 スクリプトにつき 1 行にまとめる（「コードから listElements ×12」）。RLS は今のまま（本人の JWT で実行）。
 
 - **流用する資産**: CODE_EXECUTION_TOOL、catalog の READS / effectOfCall、runLoop の即時実行と orderResults、tools-03 のページング
-- **変えるファイル**: `supabase/functions/_shared/agentLoop.ts`, `supabase/functions/_shared/toolLoading.ts`, `supabase/functions/_shared/catalog.ts`, `supabase/functions/_shared/copilotTurn.ts`, `supabase/functions/run-agent/index.ts`, `web/tests/agentEngine.test.ts`
+- **変えるファイル**: `supabase/functions/_shared/agentLoop.ts`, `supabase/functions/_shared/toolLoading.ts`, `supabase/functions/_shared/catalog.ts`, `supabase/functions/_shared/copilotTurn.ts`, `supabase/functions/clay/index.ts`, `web/tests/agentEngine.test.ts`
 - **migration**: 不要
 - **API**: コード実行は code_execution_20260120 以降が必要（model-migration.md。Clay は _20260521）。道具側の allowed_callers の値、tool_use に付く caller の形、strict や disable_parallel_tool_use との非互換、結果を返すメッセージの制約、待ち時間の上限は同梱文書に無い → すべて要確認（platform.claude.com の programmatic-tool-calling のページ）。Foundry の Azure ホストは非対応。
 - **リスク**: 文書で確かめる項目が多い。110 秒のスライスの切れ目で、答えていない呼び出しを残さないこと（今のループは 1 ターン分をすべて実行してから切れるので守れる）。deferred の道具をコードから呼べるかは不明。
@@ -420,7 +420,7 @@ catalog 以外の能力（web、道具の検索、コード実行、生成物の
 RunToolDef に strict を足し、toolParamsFor がワイヤに出す。対象は少数の「形が崩れると仕事が止まる」道具だけ: run の finish / ask_question / record_plan、chat の propose_connection / saveGeneratedFile。純関数 strictWireSchema(schema) が、送る用の写しから minItems・maxItems・minimum・maximum を外し、全オブジェクトに additionalProperties:false があることを確かめる（無ければ strict を付けない）。外した制約は validateArgs とエンジン側の検査（validateAskInput など）で見る。道具は run ごとに凍結されるので、新しい run から効く。
 
 - **流用する資産**: toolParamsFor、validateArgs、validateAskInput / normalizeClaims、transcript.tools の凍結
-- **変えるファイル**: `supabase/functions/_shared/toolLoading.ts`, `supabase/functions/run-agent/agentTools.ts`, `supabase/functions/_shared/connectProposal.ts`, `supabase/functions/_shared/copilotTurn.ts`, `web/tests/agentEngine.test.ts`
+- **変えるファイル**: `supabase/functions/_shared/toolLoading.ts`, `supabase/functions/clay/agentTools.ts`, `supabase/functions/_shared/connectProposal.ts`, `supabase/functions/_shared/copilotTurn.ts`, `web/tests/agentEngine.test.ts`
 - **migration**: 不要
 - **API**: 道具に strict: true。スキーマは全オブジェクトに additionalProperties:false。使えないもの: 再帰、minimum / maximum / multipleOf、minLength / maxLength、複雑な配列制約。Claude Sonnet 5.5 は対応。初回はスキーマのコンパイルで遅く、24 時間キャッシュ。1 リクエストあたりの strict 道具の数や任意引数の上限、Web 検索の引用との相性、deferred の道具に効くかは同梱文書に無い → 要確認。他プロバイダには付けない。
 - **リスク**: 上限に当たると 400。programmatic tool calling の対象にはできない見込み（要確認）。引数欠けの主因（スキーマを見ずに呼ぶ）は直さないので、効果は内部道具に限られる。
@@ -472,7 +472,7 @@ chat の自前の道具に eager_input_streaming:true を付ける（toolParamsF
 chat はストリーミングなので、自前の道具（catalog・連携・専用道具）に eager_input_streaming: true を付ける。Element run は非ストリーミングなので付けない。chat のストリーム処理（index.ts:7198-7222）は今 text_delta だけ見ているので、tool_use の content_block_start で「writeFile を準備しています」の step を出し、input_json_delta のたびに文字数を間引いて更新する（draft と同じ間引き）。検査は tools-01 が全道具に掛かっていること、max_tokens で切れた呼び出しを実行しないこと（agentLoop.ts:329-348 に既にある）、refusal で止めること（:291）が前提。SDK が組み立てられない JSON を投げたら、ストリームの消費全体を囲んで 1 回だけ出し直す。
 
 - **流用する資産**: draft step と draftDue の間引き、runLoop の max_tokens / refusal の処理、validateArgs
-- **変えるファイル**: `supabase/functions/_shared/toolLoading.ts`, `supabase/functions/run-agent/index.ts`, `web/src/AIP/ai/copilotSteps.ts`, `web/tests/agentEngine.test.ts`
+- **変えるファイル**: `supabase/functions/_shared/toolLoading.ts`, `supabase/functions/clay/index.ts`, `web/src/AIP/ai/copilotSteps.ts`, `web/tests/agentEngine.test.ts`
 - **migration**: 不要
 - **API**: 自前の道具に eager_input_streaming: true。server tool（web_search、code_execution、tool search）には付けない。非ストリーミングでは無視される。@anthropic-ai/sdk 0.110.0 の型には無いのでそのままのオブジェクトで渡す（betaZodTool の対応は 0.136.0 以降）。
 - **リスク**: API 側の検査と補正が無くなるので、壊れた JSON が欠けたオブジェクトとして届くことがある（tools-01 の検査で止める）。他プロバイダや中継には付けない。
@@ -501,7 +501,7 @@ Files API は使わない。base64 のバイトを Clayware の storage（また
 readFile が画像を返すとき、base64 を tool_result に入れて保存時にプレースホルダへ書き換える今の形（toolResultImages.ts:81-95）をやめる。画像を一度 Files API に上げ、tool_result の画像ブロックを file_id の参照にする。transcript にはその参照がそのまま残り、次のスライスも同じ内容を送る。上げた id は tools-09 と同じ sandboxFiles の記録に入れて、会話を閉じるときに消す。古い結果を減らすのは server 側の context editing に任せる。
 
 - **流用する資産**: readFile の画像の読み取り、toolResultContent、generatedFileSource の Files API クライアント、Element run の clear_tool_uses
-- **変えるファイル**: `supabase/functions/_shared/toolResultImages.ts`, `supabase/functions/_shared/agentLoop.ts`, `supabase/functions/_shared/generatedFiles.ts`, `supabase/functions/run-agent/index.ts`, `web/tests/agentEngine.test.ts`
+- **変えるファイル**: `supabase/functions/_shared/toolResultImages.ts`, `supabase/functions/_shared/agentLoop.ts`, `supabase/functions/_shared/generatedFiles.ts`, `supabase/functions/clay/index.ts`, `web/tests/agentEngine.test.ts`
 - **migration**: 不要
 - **API**: client.beta.files.upload（betas:["files-api-2025-04-14"]）、画像ブロックの source を {type:"file", file_id}。同梱文書の例は document ブロックだけで、tool_result の中の画像を file_id で参照できるかは記載なし → 要確認。
 - **リスク**: 画像が Anthropic の Files に残る。file_id の画像もトークンは同じだけ掛かる（減らすには取り込み時に縮める必要があり、Edge Function では難しい）。
@@ -509,8 +509,8 @@ readFile が画像を返すとき、base64 を tool_result に入れて保存時
 
 ## レビューが見つけた誤り
 
-- 誤: run-agent/index.ts の行番号（1488-1491, 1492, 2250-2262, 2362-2378, 2400, 2982, 3032, 3382, 4243-4268, 4839, 4978, 5260, 6727-6751, 6774, 6826, 6905-6910, 7174-7196, 7198-7222）を根拠にしている
-  - 正: 今の HEAD 5e6697e2（2026-12-04 18:35 に origin/main を fast-forward で取り込んだ）では index.ts は 1345 行しかない。Element run は run-agent/clay/execute.ts（withDeferral :691、tools の凍結 :695、kindOf と mayNeedApproval :709、save_records の実行器 :1567-1580、catalog の結果の 20,000 文字切り :1603、loadContext(..., null) :2185、serverTools :2585、モデル呼び出しと context_management :3446-3470）。chat は run-agent/clay/drivers/chat.ts（Files の取り出し :88,:109、transcript の保存 :265-268、stream :532-541、usage の記録 :431-439）。Portfolio の会話は run-agent/index.ts:859-867, :897（git reflog: 5e6697e2 HEAD@{2026-12-04 18:35:44} merge origin/main: Fast-forward。wc -l run-agent/index.ts = 1345。grep で messages.stream は clay/drivers/chat.ts:532、beta.messages.create は clay/execute.ts:3446）
+- 誤: clay/index.ts の行番号（1488-1491, 1492, 2250-2262, 2362-2378, 2400, 2982, 3032, 3382, 4243-4268, 4839, 4978, 5260, 6727-6751, 6774, 6826, 6905-6910, 7174-7196, 7198-7222）を根拠にしている
+  - 正: 今の HEAD 5e6697e2（2026-12-04 18:35 に origin/main を fast-forward で取り込んだ）では index.ts は 1345 行しかない。Element run は clay/engine/execute.ts（withDeferral :691、tools の凍結 :695、kindOf と mayNeedApproval :709、save_records の実行器 :1567-1580、catalog の結果の 20,000 文字切り :1603、loadContext(..., null) :2185、serverTools :2585、モデル呼び出しと context_management :3446-3470）。chat は clay/engine/drivers/chat.ts（Files の取り出し :88,:109、transcript の保存 :265-268、stream :532-541、usage の記録 :431-439）。Portfolio の会話は clay/index.ts:859-867, :897（git reflog: 5e6697e2 HEAD@{2026-12-04 18:35:44} merge origin/main: Fast-forward。wc -l clay/index.ts = 1345。grep で messages.stream は clay/drivers/chat.ts:532、beta.messages.create は clay/execute.ts:3446）
 - 誤: listElements などのページングは meta.nextOffset / total で返るが、モデルに渡るのは r.data だけなので、モデルは続きがあることを知れない（listElementComments・getElementHistory・tableData も同じ扱い）
   - 正: meta にしか無いのは listElements だけ。listElementComments と getElementHistory は data に nextOffset と total を入れていて、tableData も data に {items, nextOffset, total} を返す。readFile も data に入れているが、JSON で text の後ろに来るので 20,000 文字切りで消える（_shared/boardTools.ts:942（listElements は meta だけ）、_shared/contextTools.ts:199,216、_shared/widgetTools.ts:166,170,230、_shared/fileTools.ts:486）
 - 誤: tools-03: 連携の結果は、切ったときに末尾へ「N 文字で切りました」を付ける（新しい仕事として）
@@ -518,15 +518,15 @@ readFile が画像を返すとき、base64 を tool_result に入れて保存時
 - 誤: CATALOG は 103 個。panel は 16 個を読み込み 87 個が deferred。element は 72 個中 57 個が deferred。panel だけの道具は 31 個
   - 正: 今の HEAD では CATALOG 106、panel 106（読み込み 16 / deferred 90）、element 74（15 / 59）、conversation 59（19 / 40）、panel だけの道具 32（deno で _shared/catalog.ts の toolsFor を数えた（リポジトリは無変更。スクリプトは （一時スクリプト）））
 - 誤: 検証: 同じ会話の連続リクエストで cache_read_input_tokens が落ちないことを run_events の usage で確かめる（tools-05、tools-15、tools-02 の副作用）
-  - 正: run_events の usage は、input_tokens・cache_creation・cache_read を合計した input だけを記録していて、cache_read を別に見ることはできない。先に usage_delta へ cache_read と cache_creation を分けて記録する必要がある（run-agent/clay/drivers/chat.ts:439、run-agent/index.ts:880、run-agent/clay/drivers/draft.ts:362）
+  - 正: run_events の usage は、input_tokens・cache_creation・cache_read を合計した input だけを記録していて、cache_read を別に見ることはできない。先に usage_delta へ cache_read と cache_creation を分けて記録する必要がある（clay/engine/drivers/chat.ts:439、clay/index.ts:880、clay/engine/drivers/draft.ts:362）
 - 誤: tools-12: strict と Web 検索の引用との相性は同梱文書に無い（要確認）
   - 正: 同梱文書は structured outputs（strict tool use を含む）を「Incompatible with: Citations (returns 400 error)」と書いている。chat も run も毎回 web_search_20260209 を付けている（tool-use-concepts.md の Structured Outputs › Important Notes。copilotTurn.ts:277-279、clay/execute.ts:2585）
 - 誤: tools-15: 履歴を書き換えない画像の扱いは Files API の file_id で参照すること
   - 正: 文書の推奨は、取り込み時に縮め、作った道具の tool_result の中に置き、server 側の context editing に消させること。file_id は「バイトが揺れるものだけ」。さらに今のコードは、tool_result の画像だけでなく、人が添付した画像も placeholder に変えている（preserved-thinking-migration/causes.md:51（media_stripped 行）、_shared/toolResultImages.ts:85-91）
 - 誤: tools-09 / tools-15: Files API は betas:["files-api-2025-04-14"] で呼ぶ
-  - 正: 同梱文書は Files API を out of beta としている。このリポジトリも betas を付けずに client.beta.files.retrieveMetadata / download を呼んでいる（SDK 0.110.0 での扱いは 要確認）（typescript/claude-api/files-api.md:5、run-agent/clay/drivers/chat.ts:88,109）
+  - 正: 同梱文書は Files API を out of beta としている。このリポジトリも betas を付けずに client.beta.files.retrieveMetadata / download を呼んでいる（SDK 0.110.0 での扱いは 要確認）（typescript/claude-api/files-api.md:5、clay/engine/drivers/chat.ts:88,109）
 - 誤: tools-04: needsApproval は decideCall(...)==='approve' で決めれば、Element run と同じ承認になる
-  - 正: Element run の catalog の承認は、catalogDecision を approvalVerdict に通し、Space の承認モードで合成している（'free' では ask が allow になる）。chat も turnMode を持つ。decideCall を直接見ると、モードの扱いが入口で食い違う（_shared/approvalPolicy.ts:113-114, 141-146、run-agent/clay/drivers/chat.ts:146-149）
+  - 正: Element run の catalog の承認は、catalogDecision を approvalVerdict に通し、Space の承認モードで合成している（'free' では ask が allow になる）。chat も turnMode を持つ。decideCall を直接見ると、モードの扱いが入口で食い違う（_shared/approvalPolicy.ts:113-114, 141-146、clay/engine/drivers/chat.ts:146-149）
 
 ## レビューが足した、設計に無かったもの
 

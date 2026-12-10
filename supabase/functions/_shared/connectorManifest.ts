@@ -4,7 +4,7 @@
 // a command becomes a request under the integration's base URL. With a
 // manifest only declared commands reach the agent; aliases resolve to the
 // canonical action so a permission cannot be slipped under another name.
-// Pure: run-agent and the tests read a manifest the same way.
+// Pure: clay and the tests read a manifest the same way.
 //
 //   {
 //     "version": 1,

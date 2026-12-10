@@ -4,28 +4,28 @@
 
 ## 現状（設計時の調査）
 
-- 前提: 以下の相対パスはすべて .claude/worktrees/minor-fixes-58b357 起点。チャットの 1 ターンは「session と open run を確保 → run-agent に message を POST → 1.5 秒ごとに run の状態と全 step を読んで描く → 休んだら ai_sessions.messages を読み直す」。表示の正本は ai_sessions.messages、モデルの文脈は run.transcript、途中経過は agent_run_steps。
-  - 根拠: web/src/AIP/ai/useClaywareCopilot.ts:419-538（send と follow ループ）, :275-278（FOLLOW_EVERY_MS=1500 / FOLLOW_MAX_POLLS=600）; supabase/functions/run-agent/index.ts:6696-6719（3 つの役割の説明）
+- 前提: 以下の相対パスはすべて .claude/worktrees/minor-fixes-58b357 起点。チャットの 1 ターンは「session と open run を確保 → clay に message を POST → 1.5 秒ごとに run の状態と全 step を読んで描く → 休んだら ai_sessions.messages を読み直す」。表示の正本は ai_sessions.messages、モデルの文脈は run.transcript、途中経過は agent_run_steps。
+  - 根拠: web/src/AIP/ai/useClaywareCopilot.ts:419-538（send と follow ループ）, :275-278（FOLLOW_EVERY_MS=1500 / FOLLOW_MAX_POLLS=600）; supabase/functions/clay/index.ts:6696-6719（3 つの役割の説明）
 - 応答中は新しいメッセージを 3 か所で拒否している（入力欄の無効化・フックの拒否・エンジンの 409）。キューも割り込みも無い。
-  - 根拠: web/src/AIP/ai/ClaywareCopilotPanel.tsx:393-394（disabled={noClay || streaming}）; web/src/AIP/ai/useClaywareCopilot.ts:448-451（'The previous answer is still being written…'）; supabase/functions/run-agent/index.ts:599（409 応答中です）
+  - 根拠: web/src/AIP/ai/ClaywareCopilotPanel.tsx:393-394（disabled={noClay || streaming}）; web/src/AIP/ai/useClaywareCopilot.ts:448-451（'The previous answer is still being written…'）; supabase/functions/clay/index.ts:599（409 応答中です）
 - Stop は run を cancelled にするだけ。エンジンが cancelled を見るのはループの先頭だけなので、進行中のモデル呼び出しは最後まで走り、その応答に入っていた道具（作成・更新・削除、承認不要の連携書き込み）は実行されてから止まる。止めた後の次の送信は新しい run になり、文脈は保存済み会話の言葉だけから作り直す（道具の結果と thinking は失われる）。
-  - 根拠: web/src/AIP/ai/useClaywareCopilot.ts:345-351（cancel→retireCopilotRun）; web/src/AIP/ai/agentData.ts:376-383; supabase/functions/_shared/agentLoop.ts:275（cancelled はループ先頭のみ）, :285-289（callModel の後は検査なしで続行）; supabase/functions/run-agent/index.ts:7287-7290, :7351-7364（cancelled の後始末）, :7007-7012 と _shared/copilotSession.ts:209-224（言葉だけの seed）
+  - 根拠: web/src/AIP/ai/useClaywareCopilot.ts:345-351（cancel→retireCopilotRun）; web/src/AIP/ai/agentData.ts:376-383; supabase/functions/_shared/agentLoop.ts:275（cancelled はループ先頭のみ）, :285-289（callModel の後は検査なしで続行）; supabase/functions/clay/index.ts:7287-7290, :7351-7364（cancelled の後始末）, :7007-7012 と _shared/copilotSession.ts:209-224（言葉だけの seed）
 - 会話を開き直しても、裏で走っているターンには付き直さない。openSession は保存済みを読んで readStop（エラー停止の理由だけ）を呼ぶ。走行中なら入力はできるが送ると「まだ書いています」で拒否される。detach は公開されているが誰も呼んでいない。
   - 根拠: web/src/AIP/ai/CopilotProvider.tsx:120-128; web/src/AIP/ai/useClaywareCopilot.ts:542-549（readStop）, :355-358 と :688（detach。grep で呼び出し元なし）
 - 編集は最後の質問だけ、再試行は最後の回答だけ。切り戻しは run を引退させて保存済み会話を書き換える（truncate 自体は任意の位置に対応）。fork は無い。
   - 根拠: web/src/AIP/ai/ClaywareCopilotPanel.tsx:555-556（onRetry / onEdit の条件）, :321-330（editLast）; web/src/AIP/ai/useClaywareCopilot.ts:402-417（cutBack）, :669-686（truncate / retry）
 - ライブ表示が読む step は message / reply / draft / action / write / error / connection_request / credential_request / pull_request だけ。thought と plan は無視される。チャットのドライバは text_delta だけを draft に流し、thinking は受け取っていない（thinking パラメータ自体を送っていない）。サーバー側道具（Web 検索など）は日本語の表示行で step に残し、クライアントが接頭辞で読み戻す。
-  - 根拠: web/src/AIP/ai/copilotSteps.ts:19, :102-160; supabase/functions/run-agent/index.ts:7174-7183（stream の引数）, :7239（text_delta 以外は continue）, :7210-7218（recordServerStep）; web/src/AIP/ai/copilotToolCards.ts:24-31
+  - 根拠: web/src/AIP/ai/copilotSteps.ts:19, :102-160; supabase/functions/clay/index.ts:7174-7183（stream の引数）, :7239（text_delta 以外は continue）, :7210-7218（recordServerStep）; web/src/AIP/ai/copilotToolCards.ts:24-31
 - 回答は Markdown ＋ fenced block（```chart → ChatChart、```elements → ChatElementList）。回答の下に ApprovalCard（共有の ApprovalDecisionCard）・接続提案・資格情報・作成物カード（CreatedEntities。行を id で生読みし Status が動く）が並ぶ。道具の経過は ThinkingTrace ＋ ToolCallCard。
   - 根拠: web/src/AIP/ai/chartSpec.ts:103-139; web/src/AIP/ai/CopilotMessages.tsx:81-101, :236-264, :292-318; web/src/AIP/ai/ChatElementList.tsx:17-39; web/src/AIP/ai/CreatedEntityCard.tsx:21-40
 - Element 実行側の record_plan は 'plan' step を 1 行書くだけで、画面では trace のメモ行として出る（固定表示も進み具合も無い）。ask_question のチケットに答える場所は Inbox だけで、Element の AgentRunPanel には質問カードが無い（承認・資格情報・PR のカードだけ）。
-  - 根拠: supabase/functions/run-agent/index.ts:2253-2255; web/src/Function/shared/workTrace.ts:83; web/src/ActivitySpace/execution/element/agent/AgentRunPanel.tsx:187-222; QuestionTicketInboxCard の利用は web/src/ActivitySpace/home/InboxView.tsx:152 と ClayRequestView.tsx:78 のみ
+  - 根拠: supabase/functions/clay/index.ts:2253-2255; web/src/Function/shared/workTrace.ts:83; web/src/ActivitySpace/execution/element/agent/AgentRunPanel.tsx:187-222; QuestionTicketInboxCard の利用は web/src/ActivitySpace/home/InboxView.tsx:152 と ClayRequestView.tsx:78 のみ
 - Portfolio の会話には、人が押して実行する提案カードがすでにある（実行開始 StartRunsCard、待っている実行への答え AnswerCard、計画の一覧 PlanCard）。チャットにあるのは propose_connection だけで、Element の実行を始める入口が無い。
-  - 根拠: web/src/ActivitySpace/strategy/initiative/StrategyConversation.tsx:309-392, :420-449, :458-507; supabase/functions/run-agent/index.ts:4896-4907（start_request）, :4954-4967（answer_request）; supabase/functions/run-agent/conversation.ts:32, :75; supabase/functions/_shared/copilotTurn.ts:265-269
+  - 根拠: web/src/ActivitySpace/strategy/initiative/StrategyConversation.tsx:309-392, :420-449, :458-507; supabase/functions/clay/index.ts:4896-4907（start_request）, :4954-4967（answer_request）; supabase/functions/clay/conversation.ts:32, :75; supabase/functions/_shared/copilotTurn.ts:265-269
 - チャットでは連携の道具だけが write（承認の対象）で、Clayware 自身の道具は削除も一括更新もすべて board（承認なしで即実行）。削除の確認はプロンプトの文だけが頼り。承認カード側には catalog 由来の理由がすでにある。
   - 根拠: supabase/functions/_shared/copilotTurn.ts:326-327; supabase/functions/_shared/catalog.ts:161-164（panel: effects に delete、approveAreas なし）; copilotTurn.ts:66（プロンプトの削除ルール）; supabase/functions/_shared/approvalPolicy.ts:169, :181; web/src/Function/shared/approvalCardModel.ts:17
 - チャットのモデル呼び出しは effort も thinking も betas も送らない（Sonnet 5.5 の API 既定 effort は high）。ほかのドライバは effort を明示している。費用は常に既定モデルの単価で計算する。
-  - 根拠: supabase/functions/run-agent/index.ts:7174-7183; :4255（Element 実行 medium）, :5017 / :5460 / :6002 / :6643（low）; :7075（costOf(DEFAULT_AGENT_MODEL)）; 参照: claude-api/shared/model-migration.md「Claude Sonnet 5.5 … the Claude API default is high」
+  - 根拠: supabase/functions/clay/index.ts:7174-7183; :4255（Element 実行 medium）, :5017 / :5460 / :6002 / :6643（low）; :7075（costOf(DEFAULT_AGENT_MODEL)）; 参照: claude-api/shared/model-migration.md「Claude Sonnet 5.5 … the Claude API default is high」
 - モデルと effort を選ぶ部品はすでにある（ClayControls ＋ claySettings、ブラウザに保存）。使っているのは生成ウィジェットとアイコン生成だけで、チャットは使っていない。
   - 根拠: web/src/Function/shared/ClayControls.tsx:10-41; web/src/Function/shared/claySettings.ts:9-25; web/src/Function/widget/widgets/GeneratedAppWidget.tsx:100; web/src/hooks/iconGeneration.ts:14; supabase/functions/generate-icon/index.ts:69
 - 添付は 5 件まで（PDF と画像は base64、テキスト類は文字、Office は取り出した文字）。保存済み会話には名前しか残らない。Clayware 内のファイルを文字として渡すピッカーもある。応答中はどちらも無効。
@@ -35,15 +35,15 @@
 - 会話の履歴はフォルダ・ピン・改名・移動・削除・Main chat まである。検索は題名の部分一致だけ。実行中や判断待ちの印は一覧に出ない。
   - 根拠: web/src/AIP/ai/AiSidebar.tsx:174-179, :127-135; web/src/hooks/useAiConversations.ts:24-193; web/src/AIP/ai/copilotArrival.ts:39-48
 - クライアントが送る文脈は Space と業務日付だけ。サーバーは elementId / objectId / strategyId を受け取って文脈ブロックと記憶の絞り込みに使えるが、送る側が無い。
-  - 根拠: web/src/AIP/ai/useClaywareCopilot.ts:190-209; supabase/functions/_shared/copilotTurn.ts:121-124, :205-215; supabase/functions/run-agent/index.ts:6817-6820
+  - 根拠: web/src/AIP/ai/useClaywareCopilot.ts:190-209; supabase/functions/_shared/copilotTurn.ts:121-124, :205-215; supabase/functions/clay/index.ts:6817-6820
 - ターンが終わった通知は、承認の続きが終わったときだけ。Inbox には「Clay への依頼」の読み物があり、run に付いた承認と質問チケットを「あなた待ち」として出せる（質問チケットは run_id で読むので、チャットの run が出せばそのまま載る）。レールは応答中を表示する。
-  - 根拠: supabase/functions/run-agent/index.ts:7044-7050; web/src/ActivitySpace/home/ClayRequestView.tsx:66-80; web/src/hooks/clayRequestData.ts:44; web/src/Frame/ModeRail.tsx:51-52
+  - 根拠: supabase/functions/clay/index.ts:7044-7050; web/src/ActivitySpace/home/ClayRequestView.tsx:66-80; web/src/hooks/clayRequestData.ts:44; web/src/Frame/ModeRail.tsx:51-52
 - キーボードは ⌘L（開閉）・Esc（ポップアップを閉じる）・Enter 送信 / Shift+Enter 改行・⌘K（パレット）。応答を止めるキー、直前の質問を呼び戻すキー、/ や @ の候補は無い。@ の検出ロジック自体はコメント欄用にある。
   - 根拠: web/src/AIP/ai/ClaywareCopilotPanel.tsx:203-216, :387-391; web/src/Frame/CommandPalette.tsx:107; web/src/Function/shared/mentions.ts:27-41; web/src/Function/shared/CommentThread.tsx:213-270
 - i18n は英語の原文をキーにする。React 内は useI18n の t()、外は translate()。訳は Function/i18n/*Messages.ts に [ja, ko, fr, es] で置き、t()/translate() に渡したリテラルが 4 言語すべてに無いとテストが落ちる。エンジンが書く step や停止理由は日本語の固定文で、クライアントが接頭辞で読み戻して訳す。
   - 根拠: web/src/Function/i18n/I18nProvider.tsx:29-33; web/src/Function/i18n/appMessages.ts:461, :474; web/tests/i18nCoverage.test.ts:21-37; web/src/AIP/ai/runStop.ts:16-45
 - チャットの run だけ、道具の定義を run に凍結していない（毎スライス組み直す）。ほかのドライバは transcript.tools を最初のスライスで凍結する。チャットに道具を足す移植は、既存の会話の接頭辞（tools / system）を変えることになる。
-  - 根拠: supabase/functions/run-agent/index.ts:6826（buildCopilotTurn を毎回）, :6906-6915（saveTranscript に tools なし）と :1328-1330, :1492, :4839, :5260, :5719（他ドライバの凍結）
+  - 根拠: supabase/functions/clay/index.ts:6826（buildCopilotTurn を毎回）, :6906-6915（saveTranscript に tools なし）と :1328-1330, :1492, :4839, :5260, :5719（他ドライバの凍結）
 - agent_runs / agent_run_steps / agent_actions は Realtime の publication に入っているが、購読している画面は無く、チャットは 1.5 秒ごとに run の全 step を読み直している（Main chat は 1 つの run に全ターンがたまる）。
   - 根拠: supabase/migrations/20261003090000_agent_engine_v2.sql:230-232; web/src/AIP/ai/agentData.ts:90-97; web/src/AIP/ai/useClaywareCopilot.ts:493-499; web/src/hooks/ 内に agent_runs / agent_run_steps の postgres_changes 購読なし（grep）
 
@@ -95,7 +95,7 @@ chat.ts で次をする。(1) 最初のスライスで transcript.tools と tran
 
 #### レビューの指摘
 
-- 変更先が古い。レビュー中に worktree が origin/main（5e6697e2）へ fast-forward され、チャットのドライバは supabase/functions/run-agent/clay/drivers/chat.ts に移っている（stream 呼び出し chat.ts:532-541、saveTranscript chat.ts:264-270、buildCopilotTurn chat.ts:184）。index.ts は 1345 行になった（e84b16da / e05ebb68）
+- 変更先が古い。レビュー中に worktree が origin/main（5e6697e2）へ fast-forward され、チャットのドライバは supabase/functions/clay/engine/drivers/chat.ts に移っている（stream 呼び出し chat.ts:532-541、saveTranscript chat.ts:264-270、buildCopilotTurn chat.ts:184）。index.ts は 1345 行になった（e84b16da / e05ebb68）
 - messages の末尾にキャッシュの区切りが無い問題を扱っていない。区切りは system[0] だけ（copilotTurn.ts:270,281-285）。tools と system を凍結しても、会話の末尾は毎回読み直しで課金される。本番の 1.1〜1.4 ドル/M はこれと合う
 - 履歴の書き換えがもう一つある。saveTranscript の stripToolResultImages が、人の添付画像を保存時にプレースホルダの文字に置き換えている（toolResultImages.ts:86-92、chat.ts:266）。モデルが見た履歴と次のスライスで送る履歴が違うので、それより後の thinking ブロックは無効になる。Fable 5.2 ではすべてのアカウントで 400 になる（models.md:78）
 - 「未対応モデルは 400 を捕まえる」逃げ道は要らない。CLAY_MODELS の 4 つ（opus-5-5 / fable-5-2 / sonnet-5-5 / haiku-5-5）はすべて mid-conversation system message に対応している（platform-availability.md:51）
@@ -107,7 +107,7 @@ chat.ts で次をする。(1) 最初のスライスで transcript.tools と tran
 チャットの run も他のドライバと同じく、最初のスライスで道具の定義と system の固定部分を transcript に凍結する。新しい道具（record_plan / ask_question / 開始の提案など）は新しい run から効く。Main chat のように長く続く run は、休んでいる時に凍結した版が古ければ引退させ、次の送信で新しい run を作る（文脈は今と同じく保存済み会話から seed）。毎ターン変わる文脈ブロック（口調・記憶・日付）は system から外し、その回の user メッセージの後ろに付ける。エンジン側の検討と重なるなら、そちらを正とする。
 
 - **流用する資産**: 他ドライバの凍結（transcript.tools）、seedMessagesFromPanel、cutBack と同じ run の引退
-- **変えるファイル**: `supabase/functions/run-agent/index.ts`, `supabase/functions/_shared/copilotTurn.ts`, `web/tests/chatDispatch.test.ts`
+- **変えるファイル**: `supabase/functions/clay/index.ts`, `supabase/functions/_shared/copilotTurn.ts`, `web/tests/chatDispatch.test.ts`
 - **migration**: 不要（transcript jsonb に tools / system / toolsetVersion を足すだけ）
 - **API**: 新規なし。毎ターンの文脈は {role:"system", content:"…"} を messages の末尾（user の直後）に置く（Sonnet 5.5 / Opus 5.5 / Haiku 5.5 はベータ不要。未対応モデルは 400 を捕まえて user ターンのテキストに落とす）
 - **リスク**: 凍結後は接続の増減がその会話に反映されない（他ドライバと同じく「無くなった道具はエラーで答える」）。版が変わった直後の 1 通目は言葉だけの文脈になる。
@@ -160,7 +160,7 @@ chat.ts で次をする。(1) 最初のスライスで transcript.tools と tran
 3 点を直す。(1) モデル呼び出し中は 2 秒ごとに run の状態を見て、止められていたらストリームを中断する。(2) runLoop は callModel の直後、道具を実行する前にも cancelled を見る。止められていたら各 tool_use に「利用者が止めたため実行していません」の is_error 結果を付けて終わる（追記のみ）。(3) クライアントは Stop を押した後、サーバーの「停止しました」が保存済み会話に載るまで「止めています…」とし、次の送信を待たせる（最長 10 秒。今は古い run の停止メッセージが新しい質問の後ろに載る競合がある）。止めた時点までの言葉は draft を reply に確定して残す。
 
 - **流用する資産**: 既存の cancelled 経路（stoppedAssistantMessage、'Stopped' の表示）、stream に渡している signal、draft step
-- **変えるファイル**: `supabase/functions/_shared/agentLoop.ts`, `supabase/functions/run-agent/index.ts`, `web/src/AIP/ai/useClaywareCopilot.ts`, `web/src/AIP/ai/ClaywareCopilotPanel.tsx`, `web/tests/agentEngine.test.ts`
+- **変えるファイル**: `supabase/functions/_shared/agentLoop.ts`, `supabase/functions/clay/index.ts`, `web/src/AIP/ai/useClaywareCopilot.ts`, `web/src/AIP/ai/ClaywareCopilotPanel.tsx`, `web/tests/agentEngine.test.ts`
 - **migration**: 不要
 - **API**: 新規なし。messages.stream の第 2 引数 signal を AbortSignal.any([AbortSignal.timeout(…), stop.signal]) にする。中断した呼び出しの usage の取り方（message_start の usage で入力分だけ記録できるか）は要確認。
 - **リスク**: 中断した呼び出しの出力トークンが費用に計上されない可能性。Element 実行のループも同じ runLoop を通るので、cancelled の追加検査が既存の停止テストに影響しないか確認が要る。
@@ -189,7 +189,7 @@ chat.ts で次をする。(1) 最初のスライスで transcript.tools と tran
 チャットで Clayware 自身の削除（deleteElement / bulkDeleteElements / deleteObject / deleteInitiative / deleteSubelement など effect が delete の呼び出し）と一括更新を、連携の書き込みと同じ承認カードに回す。panel の方針に「delete は承認」を足し、copilotTurn の kindOf / needsApproval がそれを読む。カードには対象の名前と件数を出す（実行前に行を読んで表示用の fields を作る）。承認は入力のハッシュに結び付き、Inbox にも出る既存の仕組みそのまま。プロンプトの「了承を得てから」は「承認カードで確かめる」に変え、二重に聞かないようにする。
 
 - **流用する資産**: ApprovalDecisionCard（askReason 'catalog' は実装済み）、persistCopilotApproval、decideCall / mayNeedApproval、CopilotApprovalInboxCard
-- **変えるファイル**: `supabase/functions/_shared/catalog.ts`, `supabase/functions/_shared/copilotTurn.ts`, `supabase/functions/_shared/integrationTools.ts`, `supabase/functions/run-agent/index.ts`, `web/tests/copilotContract.test.ts`
+- **変えるファイル**: `supabase/functions/_shared/catalog.ts`, `supabase/functions/_shared/copilotTurn.ts`, `supabase/functions/_shared/integrationTools.ts`, `supabase/functions/clay/index.ts`, `web/tests/copilotContract.test.ts`
 - **migration**: 不要
 - **API**: なし
 - **リスク**: 削除のたびにカードが出るので、片付けの依頼が 1 手増える（まとめて 1 枚のカードにする）。プロンプトの変更は system の変更なので CUX-00 と同時に出す。
@@ -219,7 +219,7 @@ chat.ts で次をする。(1) 最初のスライスで transcript.tools と tran
 応答中も入力と送信を受け付ける。エンジンは running の chat run への message を 409 にせず、キューに積んで 202 を返す。キューは次の境界で取り込む: (a) 道具の結果を返す user メッセージを作る時、tool_result の後ろに人の言葉を text ブロックで足す（履歴は追記のみ）。(b) 回答が終わった時にキューが残っていれば、回答を保存してから次の user メッセージとして続ける。保存済み会話では、取り込み時点でそれまでの assistant 分を 1 件として閉じ、人のメッセージを足す。画面は未取り込みの分を「待機中」の吹き出しで見せ、取り消せる。「今すぐ送る」は中断で、停止の合図を立てて run を awaiting_input で休ませ（cancelled にしない）、transcript を保ったまま次の言葉を末尾の user メッセージに足す。キューは文字だけ（添付は応答後）、5 件まで。
 
 - **流用する資産**: runLoop の境界（afterTurn の直前）、chat() の message 入口、ai_sessions.messages への追記（updateCopilotSessionMessages）、'message' step、ユーザー吹き出しと AttachmentChips の見た目
-- **変えるファイル**: `supabase/functions/_shared/agentLoop.ts`, `supabase/functions/run-agent/index.ts`, `supabase/functions/run-agent/dispatch.ts`, `web/src/AIP/ai/useClaywareCopilot.ts`, `web/src/AIP/ai/agentData.ts`, `web/src/AIP/ai/ClaywareCopilotPanel.tsx`, `web/src/AIP/ai/CopilotMessages.tsx`, `web/src/AIP/ai/copilotSteps.ts`, `supabase/migrations/NEW_chat_message_queue.sql`
+- **変えるファイル**: `supabase/functions/_shared/agentLoop.ts`, `supabase/functions/clay/index.ts`, `supabase/functions/clay/dispatch.ts`, `web/src/AIP/ai/useClaywareCopilot.ts`, `web/src/AIP/ai/agentData.ts`, `web/src/AIP/ai/ClaywareCopilotPanel.tsx`, `web/src/AIP/ai/CopilotMessages.tsx`, `web/src/AIP/ai/copilotSteps.ts`, `supabase/migrations/NEW_chat_message_queue.sql`
 - **migration**: 要（to_regclass ガード付き）。agent_runs に queued_messages jsonb not null default '[]' と stop_requested_at timestamptz。authenticated に select (queued_messages, stop_requested_at) と update (stop_requested_at) を grant（agentRunsColumnGrants.test.ts が検査）。RPC を 3 つ: enqueue_chat_message(run_id, message)（開始者本人かつ status='running' の時だけ追記）、take_chat_messages(run_id)（service role。空にして中身を返す）、rest_chat_run(run_id, status, summary)（キューが空の時だけ休ませる。空でなければ 0 行で返し、ドライバが続ける）。
 - **API**: 新規パラメータなし。形だけ決まっている: 途中の人の言葉は {role:"user", content:[…tool_result, {type:"text", text:<人の言葉>}]}（最後の tool_result の後ろ）。ハーネスの知らせ（「前の応答は利用者が止めました」）は人の言葉と同じブロックに入れず、続く {role:"system", content:"…"} に置く。roles は交互でなければ 400 なので、中断後の言葉は末尾の user メッセージに足す。
 - **リスク**: 取り込みと休止の競合（RPC で原子的にする）。Sonnet 5.5 は tool_result の中や直後の system に置いた人の言葉を注入と疑うので、置き場所を守る。保存済み会話を途中で閉じるので、ライブ表示は 'message' step が増えたら保存済みを読み直す必要がある。
@@ -249,7 +249,7 @@ migration（to_regclass ガード付き）で次をする。question_tickets_sel
 チャットの道具に ask_question を足す（kind は question。Element 実行と同じチケットの形: question / options 2〜5 件 / recommended 1 件 / context.decision。tried と standing_topic はチャットでは求めない）。呼ばれたら question_tickets に run_id=チャットの run、element_id=null で起票し、ターンは awaiting_input で休む。保存済みメッセージに questions:[{ticketId}] を持たせ、回答の下に質問カードを出す。カードは QuestionTicketInboxCard の中身（選択肢ボタン・おすすめの印・自由記述）を AIP/ai/QuestionTicketCard に切り出して Inbox とチャットで共用する。ボタンは既存の answerQuestionTicket → エンジンの answer 入口（chat も許可）で、答えは ask_question の tool_result としてそのまま届く。カードを使わず普通に打ったメッセージは、開いている質問への自由回答として扱う（tool_result に「下のメッセージで回答」と入れ、言葉は後ろの text ブロック）。席を外しても Inbox の「Clay への依頼」に同じ質問が出る。Space の無い個人の会話では道具を出さない。
 
 - **流用する資産**: question_tickets、ensureQuestionTicket / validateTicketAnswer / markQuestionAnswered、runLoop の question 休止、useQuestionTicket / answerQuestionTicket、ClayRequestView の「あなた待ち」、通知 kind 'question'
-- **変えるファイル**: `supabase/functions/_shared/copilotTurn.ts`, `supabase/functions/_shared/questionTickets.ts`, `supabase/functions/_shared/copilotSession.ts`, `supabase/functions/run-agent/dispatch.ts`, `supabase/functions/run-agent/index.ts`, `web/src/AIP/ai/QuestionTicketCard.tsx`, `web/src/ActivitySpace/home/QuestionTicketInboxCard.tsx`, `web/src/AIP/ai/CopilotMessages.tsx`, `web/src/AIP/ai/useClaywareCopilot.ts`, `web/src/AIP/ai/copilotSteps.ts`
+- **変えるファイル**: `supabase/functions/_shared/copilotTurn.ts`, `supabase/functions/_shared/questionTickets.ts`, `supabase/functions/_shared/copilotSession.ts`, `supabase/functions/clay/dispatch.ts`, `supabase/functions/clay/index.ts`, `web/src/AIP/ai/QuestionTicketCard.tsx`, `web/src/ActivitySpace/home/QuestionTicketInboxCard.tsx`, `web/src/AIP/ai/CopilotMessages.tsx`, `web/src/AIP/ai/useClaywareCopilot.ts`, `web/src/AIP/ai/copilotSteps.ts`
 - **migration**: 不要（question_tickets.element_id は null 可、run_id で結ぶ。通知 kind 'question' もある）
 - **API**: 新規なし（クライアント側の道具を 1 つ足すだけ。tool_choice は使わない）
 - **リスク**: 期限切れ（7 日）の後始末は run を completed にするので、チャットでは次の送信が新しい run になる（カードは期限切れと出す。文言はチャット用に分ける）。聞きすぎを防ぐため、プロンプトで「曖昧で、間違えると手戻りが大きい時だけ」と書く。道具の追加なので CUX-00 が前提。
@@ -273,7 +273,7 @@ migration（to_regclass ガード付き）で次をする。question_tickets_sel
 2 層にする。(1) そのターン限りの計画: チャットに record_plan を足す（steps:[{title, status: todo|in_progress|done}]。呼ぶたびに全体を渡し、最新が正）。ドライバは Element 実行と同じ 'plan' step を書き、保存済みメッセージに plan を持たせる。画面は応答中は入力欄のすぐ上（CredentialChatHint の位置）に固定し、終わったら回答の下のカード群に置く。行は PlanCard と同じ並び（ElementProgressMark ＋ 題、済みは薄く、見出しに 済/全）。(2) 残す仕事: 会話をまたぐ仕事は Clay が Element と Sub-element を作り、作成物カード（行を生読みするので Status が動く）がタスクリストになる。計画カードの「Element として残す」は人が押すと次のメッセージを送るだけ（接続カードの Continue と同じ作り）。Element 実行側の record_plan にも同じ status を足し、AgentRunPanel の上に同じ部品を出す。
 
 - **流用する資産**: INTERNAL_TOOLS の record_plan、'plan' step、PlanCard の行の作り、ElementProgressMark、CreatedEntities、createSubelement / toggleSubelementComplete
-- **変えるファイル**: `supabase/functions/run-agent/agentTools.ts`, `supabase/functions/_shared/copilotTurn.ts`, `supabase/functions/_shared/copilotSession.ts`, `supabase/functions/run-agent/index.ts`, `web/src/AIP/ai/ChatPlan.tsx`, `web/src/AIP/ai/copilotSteps.ts`, `web/src/AIP/ai/CopilotMessages.tsx`, `web/src/AIP/ai/ClaywareCopilotPanel.tsx`, `web/src/AIP/ai/useClaywareCopilot.ts`, `web/src/ActivitySpace/execution/element/agent/AgentRunPanel.tsx`
+- **変えるファイル**: `supabase/functions/clay/agentTools.ts`, `supabase/functions/_shared/copilotTurn.ts`, `supabase/functions/_shared/copilotSession.ts`, `supabase/functions/clay/index.ts`, `web/src/AIP/ai/ChatPlan.tsx`, `web/src/AIP/ai/copilotSteps.ts`, `web/src/AIP/ai/CopilotMessages.tsx`, `web/src/AIP/ai/ClaywareCopilotPanel.tsx`, `web/src/AIP/ai/useClaywareCopilot.ts`, `web/src/ActivitySpace/execution/element/agent/AgentRunPanel.tsx`
 - **migration**: 不要
 - **API**: なし
 - **リスク**: 短い依頼でも計画を書くと 1 ターン余計にかかる（プロンプトで「3 手以上の時だけ」）。見た目は clayware-design スキルに従い、新しい印は作らない。道具の追加は CUX-00 が前提。
@@ -304,7 +304,7 @@ chat.ts の呼び出しを client.beta.messages.stream({ …, thinking:{type:'ad
 チャットのモデル呼び出しに thinking の表示を頼み、道具の合間の進捗メモを受け取る。ストリームの thinking_delta をためて、ブロックが閉じたら 'thought' step（題は 1 行目、詳細は全文）に書く。ブロック自体は今までどおり変えずに transcript へ戻す。クライアントは 'thought' を trace のメモ行として道具の行と同じ並びに出す（道具の前に来る順のまま）。保存済みメッセージの toolEvents にも note として残し、ターンの所要時間を tookMs で持たせて「Thought for Ns」を保存後も出す。Element 実行は非ストリームなので、応答の thinking ブロックの文字を同じ 'thought' step に書く（AgentRunPanel はすでにメモ行として描く）。
 
 - **流用する資産**: ThinkingTrace（steps / seconds）、'thought' step と workTrace の note、draft の間引き（draftDue）、recordServerStep
-- **変えるファイル**: `supabase/functions/run-agent/index.ts`, `supabase/functions/_shared/copilotSession.ts`, `web/src/AIP/ai/copilotSteps.ts`, `web/src/AIP/ai/copilotToolCards.ts`, `web/src/AIP/ai/CopilotMessages.tsx`, `web/src/AIP/ai/useClaywareCopilot.ts`
+- **変えるファイル**: `supabase/functions/clay/index.ts`, `supabase/functions/_shared/copilotSession.ts`, `web/src/AIP/ai/copilotSteps.ts`, `web/src/AIP/ai/copilotToolCards.ts`, `web/src/AIP/ai/CopilotMessages.tsx`, `web/src/AIP/ai/useClaywareCopilot.ts`
 - **migration**: 不要
 - **API**: thinking: { type: "adaptive", display: "updates" } と beta ヘッダ thinking-display-updates-2026-08-18（client.beta.messages.stream の betas）。ベータを使わないなら display: "summarized"（推論の要約も混ざる）。ストリームは content_block_delta の delta.type === "thinking_delta"。display を会話の途中で変えた時に既存の thinking ブロックが無効になるかは要確認なので、新しい run からだけ有効にする。
 - **リスク**: step の書き込みが増える（メモは閉じた時に 1 回だけ書く）。メモの文面は表示用で、指示としては扱わない。
@@ -333,7 +333,7 @@ StartRunsCard（propose_run_start、conversation.ts:32）を AIP/ai に移して
 チャットに Portfolio 会話と同じ「開始の提案」を足す（START_TOOL。elementIds を受け、題を控えた start_request step を書く）。回答の下に StartRunsCard が出て、人が押すと既存の startElementRun が本人の権限で始める（Clay 自身は始めない。押す時に Status・open run・未接続のコネクタを確かめ直す）。始まった Element ごとに実行カードを並べる: useAgentRun(elementId) の headline・末尾 3 行の step・完了と検証の結果、待っていれば承認カードか質問カード、「Element を開く」。部品は AgentRunPanel と同じ workTraceView。StartRunsCard は ActivitySpace から AIP/ai に移し、Portfolio 会話もそこから使う。子の実行が終わった知らせは、CUX-04 のキューにハーネスの知らせとして積み、次に人が話した時に Clay が読む（人のいない所で勝手に次のターンは始めない）。
 
 - **流用する資産**: START_TOOL と start_request step、StartRunsCard、startElementRun、useAgentRun、traceFromRunSteps、TraceHeadline / TraceStepList / TraceCompletion、ApprovalDecisionCard、ConnectRequestCard
-- **変えるファイル**: `supabase/functions/run-agent/conversation.ts`, `supabase/functions/_shared/copilotTurn.ts`, `supabase/functions/run-agent/index.ts`, `web/src/AIP/ai/StartRunsCard.tsx`, `web/src/AIP/ai/ChatRunCard.tsx`, `web/src/ActivitySpace/strategy/initiative/StrategyConversation.tsx`, `web/src/AIP/ai/CopilotMessages.tsx`, `web/src/AIP/ai/copilotSteps.ts`, `web/src/AIP/ai/agentData.ts`
+- **変えるファイル**: `supabase/functions/clay/conversation.ts`, `supabase/functions/_shared/copilotTurn.ts`, `supabase/functions/clay/index.ts`, `web/src/AIP/ai/StartRunsCard.tsx`, `web/src/AIP/ai/ChatRunCard.tsx`, `web/src/ActivitySpace/strategy/initiative/StrategyConversation.tsx`, `web/src/AIP/ai/CopilotMessages.tsx`, `web/src/AIP/ai/copilotSteps.ts`, `web/src/AIP/ai/agentData.ts`
 - **migration**: 不要（triggered_from に 'chat' を足すだけ。制約は無い）
 - **API**: なし
 - **リスク**: 実行カードが多いと会話が長くなる（3 件を超えたら畳む）。useAgentRun は Element ごとにポーリングするので、終わった実行は止める。鎖の範囲（chain scope）をチャット起点で発行するかはエンジン側の設計に従う。
@@ -386,7 +386,7 @@ fork は ai_sessions の行の複写: 選んだメッセージまでを保存形
 入力欄の下段（クリップの並び）に既存の ClayControls を置く。送信時に model と effort を message と一緒に送り、エンジンは許可リスト（AGENT_MODELS にあるもの）で検査して run に凍結する（agent_runs.model に記録、effort は transcript に）。会話の途中でモデルを変えたら、クライアントが run を引退させて次の送信で新しい run を作る（キャッシュも thinking もモデルに結び付くため。1 行で知らせる）。effort は run の最初に決め、途中の変更は次の run から。費用は run のモデルの単価で計算する。既定は medium を明示する。
 
 - **流用する資産**: ClayControls / claySettings（そのまま）、agent_runs.model 列、isAgentModel、cutBack（run の引退）、webTools(model)
-- **変えるファイル**: `web/src/AIP/ai/ClaywareCopilotPanel.tsx`, `web/src/AIP/ai/agentData.ts`, `web/src/AIP/ai/useClaywareCopilot.ts`, `web/src/Function/shared/claySettings.ts`, `supabase/functions/run-agent/index.ts`, `supabase/functions/_shared/aiPricing.ts`
+- **変えるファイル**: `web/src/AIP/ai/ClaywareCopilotPanel.tsx`, `web/src/AIP/ai/agentData.ts`, `web/src/AIP/ai/useClaywareCopilot.ts`, `web/src/Function/shared/claySettings.ts`, `supabase/functions/clay/index.ts`, `supabase/functions/_shared/aiPricing.ts`
 - **migration**: 不要（model 列は既存）
 - **API**: model: 選んだ id。output_config: { effort: "low" | "medium" | "high" }（トップレベル。変えるとキャッシュが切れるので run で固定）。会話の途中で effort だけ変えたい場合は beta mid-conversation-output-config-2026-07-01 の {role:"system", content:[], output_config:{effort}} を新しい入力の user ターンの直後に置く（任意の第 2 段）。
 - **リスク**: CLAY_MODELS の claude-fable-5-2 は aiPricing に単価が無い（チャットの選択肢からは外すか、単価を確かめて足す。要確認）。Haiku 5.5 では Web 検索の絞り込みと code_execution が付かない（copilotTurn.ts:277-279）ので、できることが減る。
@@ -415,7 +415,7 @@ CUX-10 の単価修正と usage payload の分割（CUX-00 と共通）を前提
 Agent 画面のヘッダ右に小さな表示（文脈の使用率と、この会話の費用）を置き、押すと内訳が開く: 直近の呼び出しの入力トークン ÷ モデルの窓（Sonnet 5.5 は 1M）、この会話の累計費用、このメッセージの費用と 1 通あたりの上限（5 ドル）。使用率が高い時だけ「新しい会話を始める」を出す。数字はすでに記録されているものを読むだけ: agent_runs の cost_usd / input_tokens / output_tokens（ブラウザに grant 済み）と、run_events の最新の usage（Space のメンバーは読める）。Space の無い個人の会話は費用だけ出す。
 
 - **流用する資産**: fetchAgentRunState、run_events の usage 行、TraceHeadline の費用表示の書式
-- **変えるファイル**: `web/src/AIP/ai/agentData.ts`, `web/src/AIP/ai/chatMeter.ts`, `web/src/AIP/ai/useClaywareCopilot.ts`, `web/src/AIP/ai/ClaywareCopilotPanel.tsx`, `supabase/functions/run-agent/index.ts`
+- **変えるファイル**: `web/src/AIP/ai/agentData.ts`, `web/src/AIP/ai/chatMeter.ts`, `web/src/AIP/ai/useClaywareCopilot.ts`, `web/src/AIP/ai/ClaywareCopilotPanel.tsx`, `supabase/functions/clay/index.ts`
 - **migration**: 不要
 - **API**: なし（count_tokens は呼ばない。応答の usage をそのまま使う）。キャッシュの当たり具合も出すなら、usage イベントの payload に cache_read と cache_creation を分けて入れる（エンジンの 1 行）。
 - **リスク**: モデルごとの窓の大きさを表に持つ必要がある（Haiku 5.5 の値は要確認）。数字を常時出すと画面がうるさいので、既定は小さく、内訳は開いた時だけ。
@@ -442,7 +442,7 @@ Agent 画面のヘッダ右に小さな表示（文脈の使用率と、この�
 入力欄の行頭で / を打つと候補が開く: その Space の有効なハーネス（useDefinitions）と、少数の組み込み（/new 新しい会話、/fork）。ハーネスを選ぶと入力欄の上にチップが付き（添付チップと同じ列）、送信時に harnessId を送る。エンジンは本人の権限で定義を読み（読めなければ断る）、その回の user メッセージに「ハーネス: 名前」と本文の text ブロックを足す（新しいメッセージの一部なので追記のみ）。保存済みメッセージにはハーネスの名前と id を残し、吹き出しにチップで出す。候補の操作（矢印・Enter・Esc）はコメント欄の @ 候補と同じ作り。
 
 - **流用する資産**: useDefinitions、definitions の RLS、AttachmentChips の列、CommentThread の候補リストの作り、Popover / MenuShell
-- **変えるファイル**: `web/src/AIP/ai/composerTriggers.ts`, `web/src/AIP/ai/ComposerSuggest.tsx`, `web/src/AIP/ai/ClaywareCopilotPanel.tsx`, `web/src/AIP/ai/agentData.ts`, `web/src/AIP/ai/useClaywareCopilot.ts`, `web/src/AIP/ai/CopilotMessages.tsx`, `supabase/functions/run-agent/index.ts`
+- **変えるファイル**: `web/src/AIP/ai/composerTriggers.ts`, `web/src/AIP/ai/ComposerSuggest.tsx`, `web/src/AIP/ai/ClaywareCopilotPanel.tsx`, `web/src/AIP/ai/agentData.ts`, `web/src/AIP/ai/useClaywareCopilot.ts`, `web/src/AIP/ai/CopilotMessages.tsx`, `supabase/functions/clay/index.ts`
 - **migration**: 不要
 - **API**: なし（ハーネス本文は user メッセージの追加 text ブロック）
 - **リスク**: 長いハーネス本文が毎回の入力に載る（その回の 1 度だけ。以後は履歴としてキャッシュに乗る）。ハーネスが求めるコネクタが未接続なら、既存の propose_connection に流れる。日本語入力中の / を誤検出しないよう、変換中は候補を開かない。
@@ -466,7 +466,7 @@ Agent 画面のヘッダ右に小さな表示（文脈の使用率と、この�
 入力欄で @ を打つと Element・Object・Portfolio・Note・ファイルの候補が開く（⌘K と同じ globalSearch）。選ぶと入力欄の上にチップが付き、送信時に refs:[{kind, id, title}] を送る。エンジンは各 ref を本人の権限で読めるか確かめ（読めないものは落とす）、その回の user メッセージに「利用者が指定した参照」と名前・種類・UUID の text ブロックを足す。中身は入れない（Clay が getElement などで読む）ので、番号の取り違えや「見つからない」が減る。最初の Element を context.elementId に入れ、記憶の絞り込みにも効かせる。ファイルは今のピッカーと同じく文字で添付する。保存済みメッセージに refs を残し、吹き出しのチップから開ける。画面を開いているだけでは何も送らない（Agent の会話は画面に結び付けない決まりのまま）。
 
 - **流用する資産**: detectMentionQuery / mentionMatchRank、globalSearch、EntityChip、openInApp、copilotContextHint、loadMemoryContext の elementId
-- **変えるファイル**: `web/src/AIP/ai/composerTriggers.ts`, `web/src/AIP/ai/ComposerSuggest.tsx`, `web/src/AIP/ai/ClaywareCopilotPanel.tsx`, `web/src/AIP/ai/useClaywareCopilot.ts`, `web/src/AIP/ai/CopilotMessages.tsx`, `supabase/functions/run-agent/index.ts`
+- **変えるファイル**: `web/src/AIP/ai/composerTriggers.ts`, `web/src/AIP/ai/ComposerSuggest.tsx`, `web/src/AIP/ai/ClaywareCopilotPanel.tsx`, `web/src/AIP/ai/useClaywareCopilot.ts`, `web/src/AIP/ai/CopilotMessages.tsx`, `supabase/functions/clay/index.ts`
 - **migration**: 不要
 - **API**: なし
 - **リスク**: コメント欄の @ は人の名前、こちらは記録なので、同じ記号で意味が違う（候補の見出しで種類を示す）。toKeptMessages の許可リストに refs を足し忘れると、切り戻しで消える。
@@ -488,7 +488,7 @@ Agent 画面のヘッダ右に小さな表示（文脈の使用率と、この�
 チャットのドライバは、応答の中の Web 検索結果と、文章に付いた引用から URL と題を集め、保存済みメッセージに sources:[{url, title}]（重複を除き 12 件まで）を残す。Web 検索の step の詳細にも上位の結果を入れ、道具カードを開くと見えるようにする。回答の下に「出典」の列（題のリンクと外部リンクの印。質問カードのリンク一覧と同じ作り）を出す。暗号化された検索結果のブロックは今までどおり変えずに transcript へ戻す。
 
 - **流用する資産**: recordServerStep、ToolCallCard の result、QuestionTicketInboxCard のリンク一覧の作り、ExternalLink
-- **変えるファイル**: `supabase/functions/_shared/webTools.ts`, `supabase/functions/_shared/copilotSession.ts`, `supabase/functions/run-agent/index.ts`, `web/src/AIP/ai/CopilotMessages.tsx`, `web/src/AIP/ai/useClaywareCopilot.ts`, `web/src/AIP/ai/copilotToolCards.ts`
+- **変えるファイル**: `supabase/functions/_shared/webTools.ts`, `supabase/functions/_shared/copilotSession.ts`, `supabase/functions/clay/index.ts`, `web/src/AIP/ai/CopilotMessages.tsx`, `web/src/AIP/ai/useClaywareCopilot.ts`, `web/src/AIP/ai/copilotToolCards.ts`
 - **migration**: 不要
 - **API**: リクエストは今のまま（web_search_20260209 / web_fetch_20260209）。応答側のブロックの形（検索結果ブロックの url / title、text ブロックの citations の項目名）は参照文書に載っていないので要確認。実物の応答 1 件を transcript から確かめてから抽出関数を書く。
 - **リスク**: 絞り込み付きの検索では結果がコードの中で処理され、引用が付かない回答がある（その時は検索した語と開いたページの URL だけを出典にする）。
@@ -511,7 +511,7 @@ Agent 画面のヘッダ右に小さな表示（文脈の使用率と、この�
 3 段で知らせる。(1) アプリ内: AI の画面が出ていない時にターンが終わったら、既存のトーストで「Clay が答えました」と会話の題を出し、押すと Agent を開く。(2) 会話の一覧: Space の session の open run を読み、実行中と「あなた待ち」（承認・質問）の印を行に出す。(3) 席を外していた時: ターンが 2 スライス以上かかった、または承認・質問で止まった場合に、agent_run_id 付きの通知を 1 件入れる。Inbox ではすでにある「Clay への依頼」の読み物が開き、そこから会話へ飛べる。
 
 - **流用する資産**: notifySuccess（Toaster）、useCopilotStreaming、notifications.agent_run_id、ClayRequestView と openOnArrival、PanelLayout の行
-- **変えるファイル**: `web/src/AIP/ai/CopilotProvider.tsx`, `web/src/hooks/useAiConversations.ts`, `web/src/AIP/ai/AiSidebar.tsx`, `web/src/ActivitySpace/home/InboxView.tsx`, `supabase/functions/run-agent/index.ts`
+- **変えるファイル**: `web/src/AIP/ai/CopilotProvider.tsx`, `web/src/hooks/useAiConversations.ts`, `web/src/AIP/ai/AiSidebar.tsx`, `web/src/ActivitySpace/home/InboxView.tsx`, `supabase/functions/clay/index.ts`
 - **migration**: 不要（通知は既存の kind 'status_change' と agent_run_id 列を使う）
 - **API**: なし
 - **リスク**: 通知が多いと Inbox が埋まる（条件を長いターンと待ちに絞る。設定のミュートは既存の kind 単位）。一覧の印のために open run を読む問い合わせが 1 つ増える。
@@ -562,7 +562,7 @@ Agent 画面のヘッダ右に小さな表示（文脈の使用率と、この�
 チャットに渡したファイルを Clayware のファイルとして会話のフォルダ（Artifacts の中の、その会話用の置き場）に置き、保存済みメッセージには名前とファイル id を残す。やり直しや fork の時は id から読み直して送り直せる。モデルへは今の base64 のままでもよいが、PDF は Files API に 1 度上げて file_id で参照すると、毎スライス transcript に大きな base64 を持ち回らずに済む。応答中でも次のメッセージ用にファイルを選べるようにする（送るのは応答後）。
 
 - **流用する資産**: saveFile / fileOwnerOf、ClaywareFilePicker と attachmentText、AttachmentChips、requestContent（_shared/attachments.ts）
-- **変えるファイル**: `supabase/functions/_shared/attachments.ts`, `supabase/functions/run-agent/index.ts`, `web/src/AIP/ai/copilotFiles.ts`, `web/src/AIP/ai/useClaywareCopilot.ts`, `web/src/AIP/ai/ClaywareCopilotPanel.tsx`
+- **変えるファイル**: `supabase/functions/_shared/attachments.ts`, `supabase/functions/clay/index.ts`, `web/src/AIP/ai/copilotFiles.ts`, `web/src/AIP/ai/useClaywareCopilot.ts`, `web/src/AIP/ai/ClaywareCopilotPanel.tsx`
 - **migration**: 不要（既存のファイルの表とフォルダを使う）
 - **API**: client.beta.files.upload({ file, betas: ["files-api-2025-04-14"] }) で上げ、{ type: "document", source: { type: "file", file_id } } で参照（messages 側も同じ betas）。SDK 0.110.0 で client.files（ベータ無し）の形が使えるかは要確認。Office ファイルを code_execution の作業環境へそのまま渡す方法は参照文書に無いので要確認（当面は今の文字の取り出しのまま）。
 - **リスク**: Files API は組織で 100 GB まで、鍵は全 Space 共通なので、id を他の会話から参照できないよう run ごとに控える（conversationFileIds と同じ考え方）。消し忘れを防ぐため、会話の削除時に上げたファイルも消す。
@@ -666,8 +666,8 @@ Element の AgentRunPanel に、CUX-05 で切り出した質問カードを出�
 
 ## レビューが見つけた誤り
 
-- 誤: チャットのドライバは run-agent/index.ts の ~L6700-7560 にある（モデル呼び出し ~L7174、text_delta ~L7239、cancelled 処理 ~L7287 など）。すべての移植の変更先は run-agent/index.ts
-  - 正: レビュー中に worktree が origin/main 5e6697e2 へ fast-forward された。ドライバは分割されている: チャットは run-agent/clay/drivers/chat.ts（stream 呼び出し :532-541、text_delta の絞り込み :597、cancelled :645-647、costOf(DEFAULT_AGENT_MODEL) :433/:439、saveTranscript :264-270）、Element 実行は clay/execute.ts（record_plan :1456）。index.ts は 1345 行で、409 は index.ts:603（git reflog: 'HEAD@{0}: merge origin/main: Fast-forward'。git log b63f2f53..HEAD に e84b16da（Stage 3、index.ts 1,924→1,345 行）と e05ebb68（clay/ 分割）がある。wc -l run-agent/index.ts = 1345）
+- 誤: チャットのドライバは clay/index.ts の ~L6700-7560 にある（モデル呼び出し ~L7174、text_delta ~L7239、cancelled 処理 ~L7287 など）。すべての移植の変更先は clay/index.ts
+  - 正: レビュー中に worktree が origin/main 5e6697e2 へ fast-forward された。ドライバは分割されている: チャットは clay/engine/drivers/chat.ts（stream 呼び出し :532-541、text_delta の絞り込み :597、cancelled :645-647、costOf(DEFAULT_AGENT_MODEL) :433/:439、saveTranscript :264-270）、Element 実行は clay/execute.ts（record_plan :1456）。index.ts は 1345 行で、409 は index.ts:603（git reflog: 'HEAD@{0}: merge origin/main: Fast-forward'。git log b63f2f53..HEAD に e84b16da（Stage 3、index.ts 1,924→1,345 行）と e05ebb68（clay/ 分割）がある。wc -l clay/index.ts = 1345）
 - 誤: チャットでは連携の道具だけが write（承認の対象）で、その書き込みは承認カードに回る。CUX-03 は panel の方針に delete 承認を足せば効く
   - 正: P-32 の PERMISSION_ZERO=true により、approvalVerdict はいつも 'allow' を返す。連携の書き込みも含め、今は何も承認に回らない。オーナーの 2026-12-03 の決定による実験で、DB 側の拒否も外されている（supabase/functions/_shared/approvalPolicy.ts:91-98, 113-116; supabase/migrations/20270221090000_permission_zero.sql:1-27; _shared/claywareGuide.ts:147-152）
 - 誤: Clay はチャットから Element の AI 実行を始められない（人のクリック・automations・webhook・依存の鎖だけが始める）
@@ -685,9 +685,9 @@ Element の AgentRunPanel に、CUX-05 で切り出した質問カードを出�
 - 誤: CUX-10: 既定は effort medium を明示する（チャット）
   - 正: 文書は Sonnet 5.5 のチャットを low から始めるよう勧めている。medium 以上では挨拶にも thinking が入り、最初の文字が出るまで遅くなる（claude-api/shared/model-migration.md の Claude Sonnet 5.5 Migration Checklist『start at medium for agentic coding, low for chat』と『From medium up, the model thinks briefly before almost every reply』）
 - 誤: CUX-17: 添付は transcript に base64 で持ち回っている（画像も PDF も）
-  - 正: PDF は持ち回っている。画像は保存時にプレースホルダの文字へ置き換えられている。これは過去のメッセージの書き換えで、prompt cache と preserved thinking を壊す（supabase/functions/_shared/toolResultImages.ts:81-100; supabase/functions/run-agent/clay/drivers/chat.ts:264-270）
+  - 正: PDF は持ち回っている。画像は保存時にプレースホルダの文字へ置き換えられている。これは過去のメッセージの書き換えで、prompt cache と preserved thinking を壊す（supabase/functions/_shared/toolResultImages.ts:81-100; supabase/functions/clay/engine/drivers/chat.ts:264-270）
 - 誤: CUX-17: Files API には betas:['files-api-2025-04-14'] が要る
-  - 正: Files API はベータを終えている。既存のコードは betas なしで client.beta.files.download(id) を呼んでいる（claude-api/typescript/claude-api/files-api.md:5; supabase/functions/run-agent/clay/drivers/chat.ts:109）
+  - 正: Files API はベータを終えている。既存のコードは betas なしで client.beta.files.download(id) を呼んでいる（claude-api/typescript/claude-api/files-api.md:5; supabase/functions/clay/engine/drivers/chat.ts:109）
 - 誤: aiPricing の単価で、そのまま費用メーター（CUX-11）を出せる
   - 正: Sonnet 5.5 の cacheRead は 0.2 になっているが、正しくは 0.10。Haiku 5.5 は 100K を超えると 0.5 / 2.5 の段階料金だが、一律の値になっている（supabase/functions/_shared/aiPricing.ts:6-8; claude-api/shared/models.md:89, 91）
 

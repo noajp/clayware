@@ -3,10 +3,10 @@ import { shouldAttachOpenRun } from '@/AIP/ai/useClaywareCopilot';
 
 // The Copilot session's shared pieces: the kept conversation's shapes
 // (copilotSession.ts, pure) and the decision path Clay's chat driver
-// shares with the Element paths (run-agent/decision.ts, exercised
+// shares with the Element paths (clay/decision.ts, exercised
 // against a fake service-role client).
 const session = await import(new URL('../../supabase/functions/_shared/copilotSession.ts', import.meta.url).pathname);
-const decision = await import(new URL('../../supabase/functions/run-agent/decision.ts', import.meta.url).pathname);
+const decision = await import(new URL('../../supabase/functions/clay/decision.ts', import.meta.url).pathname);
 const anchorMod = await import(new URL('../../supabase/functions/_shared/copilotAnchor.ts', import.meta.url).pathname);
 const turnMod = await import(new URL('../../supabase/functions/_shared/copilotTurn.ts', import.meta.url).pathname);
 

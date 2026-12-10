@@ -1,4 +1,4 @@
-// run-agent/index.ts から逐語で切り出した共通配管（Stage 3）。
+// clay/index.ts から逐語で切り出した共通配管（Stage 3）。
 // 振る舞いは移行前と同一。index.ts はここから再輸出し、既存の import 元は無変更。
 
 import { type ActiveConstraintFact, constraintOfferCandidate, constraintOfferText } from "../../_shared/constraintDrafts.ts";

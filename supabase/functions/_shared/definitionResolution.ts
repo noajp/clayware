@@ -1,5 +1,5 @@
 // Which definition a slot resolves to, shared by every server consumer
-// (run-agent, plan-initiative, automations) so they cannot drift: a
+// (clay, plan-initiative, automations) so they cannot drift: a
 // disabled definition behaves as if its slot were empty. Hierarchical
 // slots fall through to the next candidate; a slot that is the whole
 // contract (an automation's binding) is checked with usableDefinition and

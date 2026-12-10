@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
-// Clay's dispatch table (run-agent/dispatch.ts), the seeding of a chat
+// Clay's dispatch table (clay/dispatch.ts), the seeding of a chat
 // transcript from the kept conversation (copilotSession.ts), the context
 // fold (copilotTurn.ts) and the attachment blocks (_shared/attachments.ts)
 // — the pure pieces of the chat driver, pinned before the driver itself
 // is trusted with the panel's turns.
-const dispatch = await import(new URL('../../supabase/functions/run-agent/dispatch.ts', import.meta.url).pathname);
+const dispatch = await import(new URL('../../supabase/functions/clay/dispatch.ts', import.meta.url).pathname);
 const session = await import(new URL('../../supabase/functions/_shared/copilotSession.ts', import.meta.url).pathname);
 const turnMod = await import(new URL('../../supabase/functions/_shared/copilotTurn.ts', import.meta.url).pathname);
 const attachments = await import(new URL('../../supabase/functions/_shared/attachments.ts', import.meta.url).pathname);

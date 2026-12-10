@@ -357,7 +357,7 @@ describe('the chain claim — construction and matching (carriage, never truth)'
 });
 
 // ── The drivers' wiring, pinned on source (fixtures 9, 12, 13) ──────
-// run-agent and automations are Deno code Vitest cannot execute; the
+// clay and automations are Deno code Vitest cannot execute; the
 // repo's convention (promotionOffer.test.ts) asserts the wiring on
 // source while the pure rules above carry the behaviour. What is
 // pinned: the three mint sites and their shapes, the cap's refusal
@@ -365,7 +365,7 @@ describe('the chain claim — construction and matching (carriage, never truth)'
 // re-mint — the lifecycle a scoped run actually lives.
 describe('the mint and the carriage — driver wiring (source pins)', () => {
   const read = (rel: string) => require('node:fs').readFileSync(new URL(rel, import.meta.url), 'utf8') as string;
-  const runAgent = read('../../supabase/functions/run-agent/index.ts') + read('../../supabase/functions/run-agent/clay/execute.ts') + read('../../supabase/functions/run-agent/clay/runLifecycle.ts') + read('../../supabase/functions/run-agent/clay/contextLoad.ts');
+  const runAgent = read('../../supabase/functions/clay/index.ts') + read('../../supabase/functions/clay/engine/execute.ts') + read('../../supabase/functions/clay/engine/runLifecycle.ts') + read('../../supabase/functions/clay/engine/contextLoad.ts');
   const automations = read('../../supabase/functions/automations/index.ts');
 
   it('advanceFrom mints from the parent row, the child definition and the Space rows — and drives under a chain token', () => {
@@ -431,13 +431,13 @@ describe('the mint and the carriage — driver wiring (source pins)', () => {
 
 // ── Enforcement wiring (fixtures 10, 11) ─────────────────────────────
 // The gate's composition is behaviour-tested in approvalPolicy's
-// matrix; what remains is that run-agent actually composes the fact
+// matrix; what remains is that clay actually composes the fact
 // at the one point, delivers the fence's wording first, checks the
 // plan twice, and leaves compensation unfenced — pinned on source,
 // as with the mint above.
 describe('enforcement — driver wiring (source pins)', () => {
   const read = (rel: string) => require('node:fs').readFileSync(new URL(rel, import.meta.url), 'utf8') as string;
-  const runAgent = read('../../supabase/functions/run-agent/index.ts') + read('../../supabase/functions/run-agent/clay/execute.ts') + read('../../supabase/functions/run-agent/clay/runLifecycle.ts') + read('../../supabase/functions/run-agent/clay/contextLoad.ts');
+  const runAgent = read('../../supabase/functions/clay/index.ts') + read('../../supabase/functions/clay/engine/execute.ts') + read('../../supabase/functions/clay/engine/runLifecycle.ts') + read('../../supabase/functions/clay/engine/contextLoad.ts');
   const planMode = read('../../supabase/functions/_shared/planMode.ts');
 
   it('factsForCall composes the chain fact from the ROW scope for every integration call', () => {

@@ -1,7 +1,7 @@
 // clayware-copilot — the tool-free JSON surface.
 //
 // What remains of the panel's old backend after the engine unification:
-// chat runs on run-agent (Clay's chat driver, on the session's run),
+// chat runs on clay (Clay's chat driver, on the session's run),
 // and this function keeps only the stateless surface that never
 // belonged on a run — mode "json", for callers that send untrusted
 // text (a pasted customer email) and want a structured answer only.
@@ -73,7 +73,7 @@ Deno.serve(async (req: Request) => {
   }
   if (body.mode === "probe") return jsonResponse({ modes: ["json"] });
   if (body.mode !== "json") {
-    return jsonResponse({ error: "this function answers tool-free JSON only (mode \"json\"); chat runs on run-agent" }, 400);
+    return jsonResponse({ error: "this function answers tool-free JSON only (mode \"json\"); chat runs on clay" }, 400);
   }
   if (!Array.isArray(body.messages) || body.messages.length === 0) return jsonResponse({ error: "messages required" }, 400);
 

@@ -22,7 +22,7 @@
 // fail-closed parse, transcript extraction, the scrub application,
 // expected derivation, the replay transport, the verdict) and, below
 // them, the DB shells (capture / launch / settle) the drivers call.
-// The driver glue in run-agent stays thin on purpose (§10): every
+// The driver glue in clay stays thin on purpose (§10): every
 // decision here is importable and unit-tested from the web suite.
 
 import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
@@ -1177,7 +1177,7 @@ return { ok: true, runId, elementId};
 * this run's finish writes nothing again. The run's own verdict
 * record is not touched — a test run's result lives here, the way
 * a rehearsal's lives in its report. Callers: the automations tick
-* and the run-agent catch-up when a person drives a test action. */
+* and the clay catch-up when a person drives a test action. */
 export async function settleDefinitionTest(
 admin: SupabaseClient,
 test: DefinitionTestRow,

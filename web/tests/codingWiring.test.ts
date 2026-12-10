@@ -2,19 +2,19 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
 // The coding loop's wiring (coding capability PR2): what the pure
-// tests cannot judge — that run-agent actually delivers the tree
+// tests cannot judge — that clay actually delivers the tree
 // before the loop, judges the finish against the run's own records,
 // and ends the loop in a patch artifact; that the loop's mechanical
 // check may answer asynchronously now; and that tree delivery
 // travels the one credential path (github.ts' token plumbing) with
 // no credential ever entering the box. Pinned on source, the repo's
 // convention for Edge I/O (workspaceWiring.test.ts is the model).
-const runAgent = readFileSync(new URL('../../supabase/functions/run-agent/index.ts', import.meta.url), 'utf8')
-  + readFileSync(new URL('../../supabase/functions/run-agent/clay/execute.ts', import.meta.url), 'utf8');
+const runAgent = readFileSync(new URL('../../supabase/functions/clay/index.ts', import.meta.url), 'utf8')
+  + readFileSync(new URL('../../supabase/functions/clay/engine/execute.ts', import.meta.url), 'utf8');
 const agentLoop = readFileSync(new URL('../../supabase/functions/_shared/agentLoop.ts', import.meta.url), 'utf8');
 const delivery = readFileSync(new URL('../../supabase/functions/_shared/codingDelivery.ts', import.meta.url), 'utf8');
 
-describe('run-agent wires the coding loop', () => {
+describe('clay wires the coding loop', () => {
   it('delivers the tree through codingDelivery before the loop, once per run', () => {
     expect(runAgent).toContain('deliverTreeToWorkspace');
     expect(runAgent).toContain('resolveCodingTarget(codingDecl, texts)');

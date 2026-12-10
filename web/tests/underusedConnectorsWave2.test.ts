@@ -186,9 +186,9 @@ describe('UND-12 + UND-04: shared budget & structured modelCall', () => {
 });
 
 describe('UND-10: deploy smoke test & queued drive retry', () => {
-  it('smoke-tests run-agent, automations, clayware-mcp, and clayware-api and leaves failed drive starts queued', () => {
+  it('smoke-tests clay, automations, clayware-mcp, and clayware-api and leaves failed drive starts queued', () => {
     const deployYml = readFileSync(new URL('../../.github/workflows/deploy-functions.yml', import.meta.url), 'utf8');
-    expect(deployYml).toContain('run-agent');
+    expect(deployYml).toContain('clay');
     expect(deployYml).toContain('key_configured');
     expect(deployYml).toContain('automations');
     expect(deployYml).toContain('clayware-mcp');

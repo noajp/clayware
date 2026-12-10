@@ -6,7 +6,7 @@
 // decision turns on the answer, links to artifacts and records),
 // and what it tried first. The run then rests in awaiting_input and
 // the ticket stands in the person's Inbox; the answer resumes the
-// run through the `answer` entry (run-agent/dispatch.ts) and is
+// run through the `answer` entry (clay/dispatch.ts) and is
 // appended to the paused turn as the ask_question call's tool
 // result — the person's words, verbatim: the agent never invents
 // the answer, and nothing in this module phrases one.

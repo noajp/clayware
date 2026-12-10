@@ -5,7 +5,7 @@ import { toKeptMessages, type CopilotMessage } from '../src/AIP/ai/useClaywareCo
 import { filterStartableElementIds } from '../src/AIP/ai/StartRunsCard';
 import { sessionIndicatorOf } from '../src/hooks/useAiConversations';
 
-const dispatch = await import(new URL('../../supabase/functions/run-agent/dispatch.ts', import.meta.url).pathname);
+const dispatch = await import(new URL('../../supabase/functions/clay/dispatch.ts', import.meta.url).pathname);
 const qt = await import(new URL('../../supabase/functions/_shared/questionTickets.ts', import.meta.url).pathname);
 const planStepsMod = await import(new URL('../../supabase/functions/_shared/planSteps.ts', import.meta.url).pathname);
 const copilotSession = await import(new URL('../../supabase/functions/_shared/copilotSession.ts', import.meta.url).pathname);

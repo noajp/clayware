@@ -9,7 +9,7 @@ Clayware を Clayware で開発するための規約。普段のセッション�
 
 - 開発の仕事は、開発の Space（`dev_control.activity_space_id`）の Object にある Element として管理する。外部の TODO リストを作らない
 - ユーザーの判断が要るものは、Object「Decisions — 判断」に Element として作る
-- アプリ内の AI（`clayware-copilot` / `run-agent` など）はこの開発では使わない。API の費用がかかるため
+- アプリ内の AI（`clayware-copilot` / `clay` など）はこの開発では使わない。API の費用がかかるため
 - ID（Worker・Space・Object）はこのファイルに書かず、毎回 DB から引く
 
 ## 流れ

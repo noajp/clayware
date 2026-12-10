@@ -6,7 +6,7 @@
 // - On `awaiting_approval`: auto-decides per `spec.decisions` ONLY for internal
 //   catalog calls (external connectors are never auto-approved).
 // - On `awaiting_input`: posts the next turn if remaining; otherwise grades all
-//   checks (deterministic + optional EVO-10 LLM judge via run-agent/verify.ts),
+//   checks (deterministic + optional EVO-10 LLM judge via clay/verify.ts),
 //   adds judge cost onto `agent_runs.cost_usd`, writes `measurement_closed`,
 //   disables automations created during the eval trial, archives the trial
 //   Object, posts the mechanical summary comment on the TC Element, and closes
@@ -21,7 +21,7 @@ import {
   KNOWN_FAIL_CALIBRATION_CASES, type EvalCaseSpec, type EvalDbSnapshot, type EvalEventRow,
 } from "./clayEval.ts";
 import { recordRunEvent } from "./runEvents.ts";
-import { readVerdict, VERDICT_SCHEMA, VERIFY_SYSTEM, verifyPrompt } from "../run-agent/verify.ts";
+import { readVerdict, VERDICT_SCHEMA, VERIFY_SYSTEM, verifyPrompt } from "../clay/verify.ts";
 import type { VerdictCheck } from "./runVerdict.ts";
 
 const EVAL_TIMEOUT_MS = 10 * 60 * 1000;
@@ -43,7 +43,7 @@ export interface EvalRunnerDeps {
   sessionFor: (userId: string) => Promise<{ jwt: string } | null>;
 }
 
-/** Runs one LLM judge call reusing run-agent/verify.ts's prompt & schema (EVO-10). */
+/** Runs one LLM judge call reusing clay/verify.ts's prompt & schema (EVO-10). */
 async function callEvalJudge(
   client: Anthropic,
   model: AgentModel,
@@ -147,7 +147,7 @@ export async function settleEvalRuns(
             runId: raw.id,
           }).catch(() => {});
         }
-        await fetch(`${deps.supabaseUrl}/functions/v1/run-agent`, {
+        await fetch(`${deps.supabaseUrl}/functions/v1/clay`, {
           method: "POST",
           headers: { "content-type": "application/json", Authorization: `Bearer ${sess.jwt}` },
           body: JSON.stringify({
@@ -178,7 +178,7 @@ export async function settleEvalRuns(
         const calls = Array.isArray(act.input?.calls) ? act.input!.calls! : [];
         const allInternal = calls.length > 0 && calls.every((c) => typeof c.name === "string" && isCatalogTool(c.name));
         const approve = allInternal && opened.spec.decisions === "approve";
-        await fetch(`${deps.supabaseUrl}/functions/v1/run-agent`, {
+        await fetch(`${deps.supabaseUrl}/functions/v1/clay`, {
           method: "POST",
           headers: { "content-type": "application/json", Authorization: `Bearer ${sess.jwt}` },
           body: JSON.stringify({
@@ -205,7 +205,7 @@ export async function settleEvalRuns(
       const userTurnCount = panelMsgs.filter((m) => m.role === "user").length;
       if (raw.status === "awaiting_input" && !timedOut && userTurnCount < opened.spec.turns.length) {
         const nextTurn = opened.spec.turns[userTurnCount];
-        await fetch(`${deps.supabaseUrl}/functions/v1/run-agent`, {
+        await fetch(`${deps.supabaseUrl}/functions/v1/clay`, {
           method: "POST",
           headers: { "content-type": "application/json", Authorization: `Bearer ${sess.jwt}` },
           body: JSON.stringify({

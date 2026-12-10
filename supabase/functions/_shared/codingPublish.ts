@@ -4,7 +4,7 @@
 // the world — reading the patch as files and hunks, applying it to
 // the base tree's contents exactly or not at all, judging its
 // integrity, and composing the publish plan the governed calls are
-// built from. The I/O halves live in run-agent (the base contents
+// built from. The I/O halves live in clay (the base contents
 // arrive through the connection's read plumbing; the plan's calls
 // travel the manifest through the run's own call seam); this file
 // is what the tests pin.

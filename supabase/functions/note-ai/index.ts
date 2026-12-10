@@ -7,7 +7,7 @@
 // Uses Claude via the Anthropic Messages API, with the answer held to a JSON schema
 // (output_config).
 //
-// Every call is charged to the Space's monthly AI budget (the one run-agent
+// Every call is charged to the Space's monthly AI budget (the one clay
 // keeps): refused once the month is spent, and written to note_ai_usage after.
 
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";

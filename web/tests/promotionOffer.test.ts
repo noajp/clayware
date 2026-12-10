@@ -10,9 +10,9 @@ const promotion = await import(new URL('../../supabase/functions/_shared/promoti
 const memoryTools = await import(new URL('../../supabase/functions/_shared/memoryTools.ts', import.meta.url).pathname);
 const memoryDb = readFileSync(new URL('../../supabase/functions/_shared/memoryDb.ts', import.meta.url), 'utf8');
 const heartbeat = await import(new URL('../../supabase/functions/_shared/heartbeatSnapshot.ts', import.meta.url).pathname);
-const index = readFileSync(new URL('../../supabase/functions/run-agent/index.ts', import.meta.url), 'utf8');
-const chatDriver = readFileSync(new URL('../../supabase/functions/run-agent/clay/drivers/chat.ts', import.meta.url), 'utf8');
-const heartbeatDriver = readFileSync(new URL('../../supabase/functions/run-agent/clay/drivers/heartbeat.ts', import.meta.url), 'utf8');
+const index = readFileSync(new URL('../../supabase/functions/clay/index.ts', import.meta.url), 'utf8');
+const chatDriver = readFileSync(new URL('../../supabase/functions/clay/engine/drivers/chat.ts', import.meta.url), 'utf8');
+const heartbeatDriver = readFileSync(new URL('../../supabase/functions/clay/engine/drivers/heartbeat.ts', import.meta.url), 'utf8');
 const heartbeatSignalsSrc = readFileSync(new URL('../../supabase/functions/_shared/heartbeatSignals.ts', import.meta.url), 'utf8');
 
 function row(over: Record<string, unknown> = {}): Record<string, unknown> {

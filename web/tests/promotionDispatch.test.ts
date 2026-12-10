@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 // promotion draft is driven by `promote`, a person's words may be
 // posted to it (the answers shape the package), and no other subject's
 // routing changes.
-const dispatch = await import(new URL('../../supabase/functions/run-agent/dispatch.ts', import.meta.url).pathname);
+const dispatch = await import(new URL('../../supabase/functions/clay/dispatch.ts', import.meta.url).pathname);
 
 const subject = (over: Record<string, unknown> = {}) => ({
   element_id: null, strategy_id: null, ai_session_id: null, mode: 'execute', ...over,

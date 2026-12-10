@@ -5,7 +5,7 @@ import type { CallerNotice, CallerNotifier } from "./agentReportTools.ts";
 // connected it. The comment and status triggers leave the actor out of their
 // recipients, and a caller's JWT cannot insert notifications (only the
 // SECURITY DEFINER triggers and the service role write them), so — as
-// run-agent does for the person who started a run — the service role writes
+// clay does for the person who started a run — the service role writes
 // it. The recipient is fixed to the authenticated caller here; nothing the
 // caller sends can address anyone else.
 

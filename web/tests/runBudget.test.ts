@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
-// The one budget formula every Clay driver judges by (run-agent/
+// The one budget formula every Clay driver judges by (clay/
 // budget.ts), exercised against a fake service-role client: the Space's
 // budget for a Space run, the person's own for a personal one, and the
 // month's spend counted in the same scope, the run itself aside.
-const budgetMod = await import(new URL('../../supabase/functions/run-agent/budget.ts', import.meta.url).pathname);
+const budgetMod = await import(new URL('../../supabase/functions/clay/budget.ts', import.meta.url).pathname);
 
 type Call = [string, ...unknown[]];
 

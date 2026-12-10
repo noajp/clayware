@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 // completion report), the seam retries the same turn once with a
 // shorten-your-arguments nudge appended for that call only, instead of
 // pausing the run. Any other error keeps propagating untouched.
-const mr = await import(new URL('../../supabase/functions/run-agent/clay/modelRequest.ts', import.meta.url).pathname);
+const mr = await import(new URL('../../supabase/functions/clay/engine/modelRequest.ts', import.meta.url).pathname);
 const runReq = await import(new URL('../../supabase/functions/_shared/runRequest.ts', import.meta.url).pathname);
 
 const PARSE_ERROR = 'Unable to parse tool parameter JSON from model. Please retry your request or adjust your prompt. Error: SyntaxError: Unexpected token \',\'';

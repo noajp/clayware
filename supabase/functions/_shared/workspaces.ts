@@ -6,7 +6,7 @@
 // core: caps, egress policy, cost, the classification's invariants
 // and the provider's request shapes. The provider client is
 // spritesProvider.ts; the database orchestration is
-// workspaceLifecycle.ts; run-agent only wires them.
+// workspaceLifecycle.ts; clay only wires them.
 //
 // The principles (sandbox brief, coding design §5–§7):
 // - Execution exists only as tools bound to a definition. A run

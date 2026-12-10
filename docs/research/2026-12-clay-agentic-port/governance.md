@@ -11,32 +11,32 @@
 - 削除の歯止めはプロンプトの一文だけ。しかも「削除は元に戻せない」と書いてあるが、Element の削除は DB がスナップショットを取り restore_element で同じ id のまま戻せる。
   - 根拠: _shared/copilotTurn.ts:66（進め方 4）; supabase/migrations/20261025200000_element_audit_and_restore.sql（element_deletions テーブル、snapshot_element_before_delete トリガ、restore_element RPC）; web/src/hooks/elementData.ts:736-749（fetchElementDeletions / restoreElement）; 本番 element_deletions 862 行
 - チャットの承認の配管（承認待ちで休む → agent_actions に入力ハッシュ付きで保存 → Inbox 通知 → カードで決定 → 7 日で失効）は完成しているが、本番で一度も最後まで通っていない。
-  - 根拠: _shared/copilotAnchor.ts:29-70（persistCopilotApproval）; run-agent/index.ts:7328-7345（approval outcome）, :539-548（決定時のハッシュ照合）; _shared/copilotSession.ts:20-25（TTL）; web/src/AIP/ai/CopilotMessages.tsx:159-202（ApprovalCard）; 本番: agent_actions 1 行（person/pending）、copilot の step type approval 0 件、run_events に approval_stop 0 件
+  - 根拠: _shared/copilotAnchor.ts:29-70（persistCopilotApproval）; clay/index.ts:7328-7345（approval outcome）, :539-548（決定時のハッシュ照合）; _shared/copilotSession.ts:20-25（TTL）; web/src/AIP/ai/CopilotMessages.tsx:159-202（ApprovalCard）; 本番: agent_actions 1 行（person/pending）、copilot の step type approval 0 件、run_events に approval_stop 0 件
 - Element の実行では、カタログの Portfolio / ハーネスへの書き込みだけが承認に回る（approveAreas）。削除は deny。承認カードの表示は entry "element" を決め打ちしている。
-  - 根拠: _shared/catalog.ts:181-186, :201-210（decideCall）, :221-224（mayNeedApproval）; run-agent/index.ts:1506（board → write に昇格）, :1563-1568（factsForCall）; _shared/integrationTools.ts:306-311（decideCall("element", …) 固定）
+  - 根拠: _shared/catalog.ts:181-186, :201-210（decideCall）, :221-224（mayNeedApproval）; clay/index.ts:1506（board → write に昇格）, :1563-1568（factsForCall）; _shared/integrationTools.ts:306-311（decideCall("element", …) 固定）
 - 連携のコマンドには allow / ask / deny と引数条件のルール（先に合ったものが勝つ）があり、承認カードの「Don't ask again」でルールが足される。Clayware 自身の道具にはこの層がない。本番のルールは 0 件。
-  - 根拠: _shared/connectorManifest.ts:438-453（ruleMatches / decide）, :468-480（ruleFromCalls）, :485（withRule）; run-agent/decision.ts:222-255（makeRememberApproval は manifest コマンド専用）; web/src/AIP/connectors/CommandPermissions.tsx:22-31; 本番: integrations 8 件すべて rules=0
+  - 根拠: _shared/connectorManifest.ts:438-453（ruleMatches / decide）, :468-480（ruleFromCalls）, :485（withRule）; clay/decision.ts:222-255（makeRememberApproval は manifest コマンド専用）; web/src/AIP/connectors/CommandPermissions.tsx:22-31; 本番: integrations 8 件すべて rules=0
 - Space の承認モードは owner だけが RPC で変え、変更履歴が残る。本番は 7 Space すべて auto、変更 0 回。ask モードでもチャットのカタログ書き込みは聞かれない（verdict が null のため）。
   - 根拠: supabase/migrations/20261127090000_space_approval_modes.sql（set_space_approval_mode、space_approval_mode_changes）; web/src/Function/settings/ActivitySpaceSettings.tsx:293; web/src/AIP/connectors/approvalModeModel.ts:18-22; _shared/copilotTurn.ts:294-296
 - 計画モード（B8）は Element 実行専用。計画の実行は読み取りだけ本物で書き込みは引数ごと記録、計画全体を 1 つの承認（ハッシュ）にし、承認後は別の適用実行が「引数が一致する未消費の項目」だけ聞かずに通す。UI もあるが本番 0 回（Element 実行自体が 4 回・0 トークン）。チャットからは使えない。
-  - 根拠: _shared/planMode.ts:86-94, :135-141（matchPlanCall）, :270-303（recordPlanApproval）; run-agent/index.ts:2797-2913（planGate）, :2932-2934, :4283-4285, :4490-4504（計画の承認単位）; web/src/ActivitySpace/execution/element/agent/DelegateToAiForm.tsx:109-111, ExecutePlanDialog.tsx:118; 本番 agent_runs plan_mode=true 0 件
+  - 根拠: _shared/planMode.ts:86-94, :135-141（matchPlanCall）, :270-303（recordPlanApproval）; clay/index.ts:2797-2913（planGate）, :2932-2934, :4283-4285, :4490-4504（計画の承認単位）; web/src/ActivitySpace/execution/element/agent/DelegateToAiForm.tsx:109-111, ExecutePlanDialog.tsx:118; 本番 agent_runs plan_mode=true 0 件
 - サーキットブレーカー（B11）と呼び出し記録 integration_call_log は Element 実行の経路にしかない。チャットのループは breakerHold を渡さず、チャットの executor は記録を書かない。
-  - 根拠: run-agent/index.ts:1781-1787（recordIntegrationCall の唯一の呼び出し）, :3565-3585（breakerHold）, :7267-7269（チャットの runLoop は kindOf / needsApproval / execute だけ）; _shared/copilotTurn.ts:364-398; 本番 integration_call_log 0 行、breaker_trips 0 行
+  - 根拠: clay/index.ts:1781-1787（recordIntegrationCall の唯一の呼び出し）, :3565-3585（breakerHold）, :7267-7269（チャットの runLoop は kindOf / needsApproval / execute だけ）; _shared/copilotTurn.ts:364-398; 本番 integration_call_log 0 行、breaker_trips 0 行
 - 停止（cancel）はループの先頭でしか見ない。モデル呼び出しの最中に止めても、そのターンでモデルが出した道具の呼び出しは実行されてから止まる。ストリームも打ち切らない。
-  - 根拠: _shared/agentLoop.ts:275（cancelled はループ先頭のみ）, :285-289, :376-387（即時実行）; run-agent/index.ts:7175-7184（signal は slice の timeout だけ）, :7289-7292; web/src/AIP/ai/useClaywareCopilot.ts:342-350（「stops at its next turn boundary」）
+  - 根拠: _shared/agentLoop.ts:275（cancelled はループ先頭のみ）, :285-289, :376-387（即時実行）; clay/index.ts:7175-7184（signal は slice の timeout だけ）, :7289-7292; web/src/AIP/ai/useClaywareCopilot.ts:342-350（「stops at its next turn boundary」）
 - 機械ログ run_events（道具の呼び出し・結果・時間・エラー分類、引数は要約だけ）は書かれているが、判定（allow / ask / deny とその理由）は載らず、Web に読む画面がない。チャットの承認停止は approval_stop を書かない。
   - 根拠: _shared/runEvents.ts:26-30（kinds）, :413-441（sink の payload は call_id だけ）; _shared/copilotAnchor.ts:29-70（recordRunEvent なし）; web/src に run_events / getRunEvidence の参照 0 件（grep）; 本番 run_events 2387 行
 - 外から来た内容の扱いは二箇所だけ。Webhook の受信内容は全行引用にして「データとして扱う」と付ける。チャットのプロンプトは添付・ファイル・Web だけを資料と呼び、連携の読み取り結果（メール本文など）は素のまま返る。全委任の連携では、そうした読み取りの直後の書き込みも聞かずに走る。
   - 根拠: _shared/receivedContent.ts:46-47, :122; _shared/copilotTurn.ts:89, :397（r.text をそのまま）; _shared/approvalPolicy.ts:123, :128（full_delegation → allow）; 本番: mcp 連携 2 件が full_delegation
 - 承認カードの「編集」はメモ付きの却下だけ（モデルが作り直す）。承認時のメモは step に残るだけでモデルに届かない。
-  - 根拠: web/src/Function/shared/ApprovalDecisionCard.tsx:17-18（「the note that is the edit path」）; run-agent/decision.ts:153-158（承認: addStep のみ）, :167-170（却下: tool_result に理由）
+  - 根拠: web/src/Function/shared/ApprovalDecisionCard.tsx:17-18（「the note that is the edit path」）; clay/decision.ts:153-158（承認: addStep のみ）, :167-170（却下: tool_result に理由）
 - チャットの「やったと言えるのは道具の結果で確かめられたものだけ」はプロンプトだけで、返答の機械チェック（replyCheck）は選択肢と推奨の形しか見ない。
-  - 根拠: _shared/copilotTurn.ts:44 付近（概念の節の「作った・保存した・送ったと言えるのは…」）; run-agent/index.ts:7279-7287（replyShapeGaps のみ）
+  - 根拠: _shared/copilotTurn.ts:44 付近（概念の節の「作った・保存した・送ったと言えるのは…」）; clay/index.ts:7279-7287（replyShapeGaps のみ）
 
 ## 作ったのに使われていないもの
 
 - **チャットの承認カード一式（agent_actions・Inbox 通知・失効・決定の続き）** — カードに届くのは連携の書き込みだけ（copilotTurn.ts:326-327）。本番の連携は接続テスト合格が 1 件で、聞かれる書き込みがほぼ起きない。一方、実際に起きている破壊的な操作（カタログの削除）は門の外
-  - 根拠: _shared/copilotAnchor.ts:29-70, run-agent/index.ts:7328-7345。本番 agent_actions 1 行（pending のまま）、executed 0。チャットで deleteSustainment 1 回・bulkUpdateElements 2 回がカードなしで実行
+  - 根拠: _shared/copilotAnchor.ts:29-70, clay/index.ts:7328-7345。本番 agent_actions 1 行（pending のまま）、executed 0。チャットで deleteSustainment 1 回・bulkUpdateElements 2 回がカードなしで実行
   - 直し方: port G1。カタログの削除・大量更新を同じカードに通す
 - **Element の削除スナップショットと復元（element_deletions / restore_element）** — Clay には復元の道具がなく、プロンプトは「元に戻せない」と教えている（copilotTurn.ts:66）。チャットで消した直後に戻す導線がない
   - 根拠: migrations/20261025200000_element_audit_and_restore.sql、web/src/hooks/elementData.ts:746、DeletedElementsDialog は MyElementsView.tsx:341 と Object 画面だけ。本番 862 行
@@ -60,7 +60,7 @@
   - 根拠: copilotTurn.ts:367-381（「no pass ever fires for these rows」）。本番 write_compensations 0 行
   - 直し方: 今は足さない（excluded 参照）。G2 の「元に戻す」カードが Clayware 内の書き込みについて同じ役を果たす。連携の undo はコネクタ側の宣言が出てから、同じカード（compensation の pending）をチャットの cancelled / 却下後に出す
 - **step の種別 "write"** — kindOf は名前単位なので、連携の読み取り（gmail_search など）も write と記録される。Inbox と監査が「書き込み」を数え違える
-  - 根拠: run-agent/index.ts:6871（turn.kindOf(r.name) === "write" で決める）。本番 copilot の write step 50 件に対し承認・ポリシー承認の記録 0 件
+  - 根拠: clay/index.ts:6871（turn.kindOf(r.name) === "write" で決める）。本番 copilot の write step 50 件に対し承認・ポリシー承認の記録 0 件
   - 直し方: G8 に含める。呼び出しごとの integrationCallIsRead / effectOfCall で決める
 
 ## 項目
@@ -90,12 +90,12 @@
 - 承認カードの前に引数検査が走らない。runCatalogTool は decideCall → 承認の有無 → bindSpaceInput → validateArgs の順（_shared/catalog.ts:283-300）なので、引数不足や存在しない id の削除が「カード → 承認 → 失敗」になる。本番のエラー 33/61 が引数不足なので、そのままカードの雑音になる。
 - 削除の道具は消えた行数を見ない。deleteElement / deleteSubelement / deleteObject / bulkDeleteElements は .delete() の error だけを見て deleted:true を返す（boardTools.ts:1072-1074, 1211-1213, 1274-1276, 1395-1397）。RLS で 0 行でも成功になり、承認して「削除しました」と出るのに消えていない、が起きる。
 - kindOf は名前単位。mayNeedApproval を ACTION_TOOLS まで広げると、tableData の list も kind "write" になり、index.ts:6871 の step 種別（turn.kindOf(r.name) === "write"）が読み取りを write と記録する。設計はこの修正を G8（P2）に回しているが、G1 が自分で作る誤記録なので G1 に含める。
-- displaysFor は同期（run-agent/index.ts:6902）。catalogImpact は DB を読むので非同期になり、呼び出し元 3 箇所（:6929 の restorePendingApproval、:7322 の approval 分岐、:7130 のポリシー承認）が全部変わる。設計は 1 箇所しか挙げていない。
+- displaysFor は同期（clay/index.ts:6902）。catalogImpact は DB を読むので非同期になり、呼び出し元 3 箇所（:6929 の restorePendingApproval、:7322 の approval 分岐、:7130 のポリシー承認）が全部変わる。設計は 1 箇所しか挙げていない。
 - 影響の表示は承認時点の値で、ハッシュが縛るのは id だけ。チャットの承認は 7 日有効（copilotSession.ts:20）なので、承認時に Object の配下が増えていても通る。
-- 承認待ちの間、入力欄の発言は拒否される（web/src/AIP/ai/useClaywareCopilot.ts:444-445、run-agent/dispatch.ts:103 の message は awaiting_approval から claim できない）。設計は「既存の挙動」とだけ書くが、G1 で削除のたびにカードが出るようになると、人が「やっぱりやめて」と打って弾かれる場面が日常になる。
+- 承認待ちの間、入力欄の発言は拒否される（web/src/AIP/ai/useClaywareCopilot.ts:444-445、clay/dispatch.ts:103 の message は awaiting_approval から claim できない）。設計は「既存の挙動」とだけ書くが、G1 で削除のたびにカードが出るようになると、人が「やっぱりやめて」と打って弾かれる場面が日常になる。
 - external 入口を「変えない」としているが、本番の破壊的呼び出しはほぼ MCP 経由（mode='measure' の 23 run で deleteElement 32 / deleteObject 13 / deleteSubelement 3 / bulkDeleteElements 1 / bulkUpdateElements 8。チャットは deleteSustainment 1 と、会話を消した copilot run の bulkUpdateElements 4）。G1 だけでは実際の削除の大半が門の外に残る。
 - panel で後に効き続ける書き込み（scheduleWork 3 回・updateAutomation 3 回・updateHarness 1 回が本番でカードなしに実行）を対象にしていない。Element 入口は strategy / harness の書き込みを承認に回している（catalog.ts:181-186）のに、チャットは素通り。
-- 配線が run-agent/index.ts（8231 行、単体テスト不能）に散る。executeApproved（:6963）が今は loopExecute と同じ execute を使っているので、approved:true の渡し忘れは web/tests では捕まらず、本番で「承認したのに『承認を受けてから実行されます』で失敗」になる。
+- 配線が clay/index.ts（8231 行、単体テスト不能）に散る。executeApproved（:6963）が今は loopExecute と同じ execute を使っているので、approved:true の渡し忘れは web/tests では捕まらず、本番で「承認したのに『承認を受けてから実行されます』で失敗」になる。
 - 「システムプロンプトの文言を変えると保存済みの会話の prefix が変わる。新しい会話から効かせる」は、実装できる仕組みが無い（プロンプトの版を会話に固定する場所が無い）うえ、今も system の 2 つ目のブロックが毎メッセージ変わっている（copilotTurn.ts:287）。G1 固有のリスクではない。
 
 #### 元の設計
@@ -108,11 +108,11 @@
 5) プロンプト :66 を「対象を確かめたらそのまま呼ぶ。実行前に承認カードが出る。文章で重ねて了承を求めない」に直す（二重確認を避ける）。
 
 - **流用する資産**: agent_actions（入力ハッシュ）、persistCopilotApproval、ApprovalDecisionCard、Inbox の approval_requested 通知、7 日の失効、recordPolicyApproval（free）、runCatalogTool の approve 判定、AskReason "catalog" / "critical"
-- **変えるファイル**: `supabase/functions/_shared/catalog.ts`, `supabase/functions/_shared/copilotTurn.ts`, `supabase/functions/_shared/integrationTools.ts`, `supabase/functions/_shared/catalogImpact.ts（新規）`, `supabase/functions/run-agent/index.ts`, `web/tests/aipCatalog.test.ts`, `web/tests/copilotContract.test.ts`
+- **変えるファイル**: `supabase/functions/_shared/catalog.ts`, `supabase/functions/_shared/copilotTurn.ts`, `supabase/functions/_shared/integrationTools.ts`, `supabase/functions/_shared/catalogImpact.ts（新規）`, `supabase/functions/clay/index.ts`, `web/tests/aipCatalog.test.ts`, `web/tests/copilotContract.test.ts`
 - **migration**: 不要（agent_actions.element_id は 20261123090000_copilot_anchor_runs.sql:98 で nullable、decision_source policy は既存）
 - **API**: なし（エンジン内の変更。Messages API の呼び出しは変えない）
 - **リスク**: system プロンプトの文言を変えると保存済みの会話の prefix が変わる（Sonnet 5.5 の preserved thinking。強制アカウントでは 400）。文言の変更は新しい会話から効かせるか、既存の会話には role:"system" のメッセージで足す。承認待ちの間その会話は次の発言を受けない（既存の挙動）。aipCatalog.test.ts:80-81 は「panel は全部 allow」を固定しているので書き換える。
-- **検証**: web/tests: destructiveOf / decideCall("panel") / mayNeedApproval の表、偽の callModel で runLoop が deleteElement を approval で止めること、approved なしの runCatalogTool が断ること、free で allow になること。deno check run-agent/index.ts。本番: select tool, status, decision_source, count(*) from agent_actions where tool in ('deleteElement','bulkDeleteElements','deleteObject','deleteInitiative','deleteSustainment','batch') group by 1,2,3、copilot の step type='approval' が出ること、削除の action step が承認なしで出ないこと。
+- **検証**: web/tests: destructiveOf / decideCall("panel") / mayNeedApproval の表、偽の callModel で runLoop が deleteElement を approval で止めること、approved なしの runCatalogTool が断ること、free で allow になること。deno check clay/index.ts。本番: select tool, status, decision_source, count(*) from agent_actions where tool in ('deleteElement','bulkDeleteElements','deleteObject','deleteInitiative','deleteSustainment','batch') group by 1,2,3、copilot の step type='approval' が出ること、削除の action step が承認なしで出ないこと。
 
 <a id="g2-undo-restore"></a>
 ### G2-undo-restore
@@ -148,7 +148,7 @@ Element の削除を Clay が戻せるようにする。
 4) G1 の承認カードには「あとで戻せます」を出す。Object / Portfolio / Sustainment / Table の削除は戻せないので critical のまま。
 
 - **流用する資産**: element_deletions、snapshot_element_before_delete トリガ、restore_element RPC、hooks/elementData.ts の fetchElementDeletions / restoreElement、CreatedEntityCard の描き方
-- **変えるファイル**: `supabase/functions/_shared/boardTools.ts`, `supabase/functions/_shared/catalog.ts`, `supabase/functions/_shared/createdEntities.ts`, `supabase/functions/_shared/copilotTurn.ts`, `supabase/functions/run-agent/index.ts`, `web/src/AIP/ai/CopilotMessages.tsx`, `web/src/AIP/ai/CreatedEntityCard.tsx`, `web/src/AIP/ai/useClaywareCopilot.ts`
+- **変えるファイル**: `supabase/functions/_shared/boardTools.ts`, `supabase/functions/_shared/catalog.ts`, `supabase/functions/_shared/createdEntities.ts`, `supabase/functions/_shared/copilotTurn.ts`, `supabase/functions/clay/index.ts`, `web/src/AIP/ai/CopilotMessages.tsx`, `web/src/AIP/ai/CreatedEntityCard.tsx`, `web/src/AIP/ai/useClaywareCopilot.ts`
 - **migration**: 不要（snapshot 列は読めないが、deleted_at / deleted_by / element_id は authenticated に select 許可済み）
 - **API**: なし
 - **リスク**: 道具を足すとチャットの tools 配列が変わる（保存済み会話の prefix。G1 と同じ注意）。同じトランザクションで別の削除が混ざると deletedAt だけでは広く戻しすぎるので、deleted_by と element_id の集合でも絞る。Object ごと消えた Element は restore_element の仕様で「持ち主の個人 Element」として戻る。
@@ -186,7 +186,7 @@ Element の削除を Clay が戻せるようにする。
 - 画面: Space 設定の ApprovalModeSection の下に「Clay 自身の操作」を置き、CommandPermissions の行（Allowed / Asks first / Not allowed と条件）を再利用。対象は削除・大量更新・上書き系（clayware-mcp/tools.ts:27-31 の OVERWRITES と DELETES）に絞る。
 
 - **流用する資産**: connectorManifest.ts の ruleMatches / ruleFromCalls、CommandPermissions.tsx、ApprovalModeSection の置き場所、set_space_approval_mode の RPC + 履歴の型、makeRememberApproval、AskReason "rule" / "command"
-- **変えるファイル**: `supabase/migrations/（新規）space_tool_rules.sql`, `supabase/functions/_shared/toolRules.ts（新規）`, `supabase/functions/_shared/catalog.ts`, `supabase/functions/_shared/copilotTurn.ts`, `supabase/functions/run-agent/index.ts`, `supabase/functions/run-agent/decision.ts`, `web/src/AIP/connectors/CommandPermissions.tsx`, `web/src/AIP/connectors/ToolRulesSection.tsx（新規）`, `web/src/Function/settings/ActivitySpaceSettings.tsx`, `web/src/hooks/（新規）toolRulesData.ts`, `web/tests/toolRules.test.ts`
+- **変えるファイル**: `supabase/migrations/（新規）space_tool_rules.sql`, `supabase/functions/_shared/toolRules.ts（新規）`, `supabase/functions/_shared/catalog.ts`, `supabase/functions/_shared/copilotTurn.ts`, `supabase/functions/clay/index.ts`, `supabase/functions/clay/decision.ts`, `web/src/AIP/connectors/CommandPermissions.tsx`, `web/src/AIP/connectors/ToolRulesSection.tsx（新規）`, `web/src/Function/settings/ActivitySpaceSettings.tsx`, `web/src/hooks/（新規）toolRulesData.ts`, `web/tests/toolRules.test.ts`
 - **migration**: 必要。activity_spaces に列を足すので to_regclass('public.activity_spaces') ガード必須。列 + 履歴テーブル（RLS: メンバーが読む、書くのは RPC だけ）+ security definer の RPC（is_activity_space_owner）
 - **API**: なし
 - **リスク**: ルールを system プロンプトに書かないこと（会話の途中で変わると prefix が変わる）。効き目は門だけで出し、断った理由は tool_result で伝える。画面の道具一覧は Web 側に写しを持つので、CATALOG と一致することをテストで固定する。
@@ -211,7 +211,7 @@ Element の削除を Clay が戻せるようにする。
 - first_destination の説明が違う。この規則は criticalClassOf(command) === "send" のコマンドだけ（_shared/breakers.ts:181）で、「初めて書く宛先のたびに止まる」ではない。send は auto モードでは元から必ず聞く（approvalPolicy.ts:119）ので、チャットで新しく効くのは free モードのときだけ。
 - error_rate は run 単位（breakers.ts:281-285 は run_id で直近 20 件）。チャットの run は会話が続く限り同じなので、会話の序盤の失敗が後の書き込みを止める。しかも本番のチャットの失敗は引数不足が中心（33/61）。copilotTurn.execute の直後で無条件に記録すると、モデルの引数ミスが「連携が壊れている」証拠として数えられる。
 - G1 のあと kind "write" にはカタログの道具も入る。agentLoop は write kind の全呼び出しに breakerHold を呼ぶ（agentLoop.ts:359-364）ので、共有関数は連携の manifest コマンド以外で必ず null を返す必要がある。設計に書かれていない。
-- チャットの approval 分岐は outcome.breaker を捨てている（run-agent/index.ts:7318-7335）。PanelApproval に理由を載せる場所が無く（_shared/copilotSession.ts の PanelApproval）、チャットのカード（CopilotMessages.tsx:159-202）も出さない。「カードの要約に理由を出す」には型と画面の変更が要る（files に無い）。
+- チャットの approval 分岐は outcome.breaker を捨てている（clay/index.ts:7318-7335）。PanelApproval に理由を載せる場所が無く（_shared/copilotSession.ts の PanelApproval）、チャットのカード（CopilotMessages.tsx:159-202）も出さない。「カードの要約に理由を出す」には型と画面の変更が要る（files に無い）。
 - 優先度。本番で接続テストに通っている連携は 1 件、integration_call_log は 0 行。暴走を止める対象がまだ無い。ただし記録（1 行）は G12 の「初めての宛先」判定の前提になるので、記録だけ先に入れる価値はある。
 
 #### 元の設計
@@ -222,7 +222,7 @@ Element の削除を Clay が戻せるようにする。
 3) trip したら既存の approval outcome の枝で breaker_trips を 1 行書き、カードの要約に理由を出す（承認で続行、却下で止まる。Element 実行と同じ扱い）。
 
 - **流用する資産**: breakers.ts（BREAKER_POLICY、evaluateBreakers、loadBreakerCounts、recordIntegrationCall、breaker_trips）、agentLoop の breakerHold、チャットの承認カード
-- **変えるファイル**: `supabase/functions/_shared/breakers.ts`, `supabase/functions/_shared/copilotTurn.ts`, `supabase/functions/run-agent/index.ts`, `web/tests/breakers.test.ts`
+- **変えるファイル**: `supabase/functions/_shared/breakers.ts`, `supabase/functions/_shared/copilotTurn.ts`, `supabase/functions/clay/index.ts`, `web/tests/breakers.test.ts`
 - **migration**: 不要（integration_call_log / breaker_trips は 20261208090000_breakers.sql に既存）
 - **API**: なし
 - **リスク**: first_destination の規則は、チャットで初めて書く宛先のたびに止まる。人が目の前にいるチャットではカードが一枚増えるだけだが、多いようなら panel では write_rate と error_rate だけにする。記録の失敗は握りつぶす既存の方針を保つ。
@@ -247,7 +247,7 @@ P2 に下げ、最小形にする。
 
 - 「カードは既存の isPlan 表示」はチャットでは成り立たない。チャットの ApprovalCard は AgentAction を自前で組み、tool を常に '' にする（web/src/AIP/ai/CopilotMessages.tsx:180）。display も approval.calls と 1 対 1（同 :182-183）で、呼び出しは propose_plan の 1 件なので covers の各行を並べられない。CopilotApproval の形（tool と、calls から独立した display の列）と PanelApproval の両方を変える必要がある。
 - isPlan の文言は Element の計画実行のもの（「エージェントは何も書かずに仕事を通した」「却下すると計画が終わる」: ApprovalDecisionCard.tsx:104-108, 173）。チャットの設計は却下で Clay が計画を直すので、文言が逆になる。
-- transcript.approvedPlan / planMode は保存されない。チャットの saveTranscript は transcript を messages / turns / nudges / carried() / pending から毎回作り直す（run-agent/index.ts:6905-6914）。persistCopilotApproval も keep に渡したものしか残さない（_shared/copilotAnchor.ts:49-51）。carried() に足さないと、次の slice で計画の承認も consumed の印も消える。
+- transcript.approvedPlan / planMode は保存されない。チャットの saveTranscript は transcript を messages / turns / nudges / carried() / pending から毎回作り直す（clay/index.ts:6905-6914）。persistCopilotApproval も keep に渡したものしか残さない（_shared/copilotAnchor.ts:49-51）。carried() に足さないと、次の slice で計画の承認も consumed の印も消える。
 - covers はモデルが引数を二度書く前提（計画に一度、実行で一度）。読み込んでいない遅延道具の引数を計画に書くことになり、本番の失敗の型（遅延道具の必須引数の欠け）がそのまま出る。提案時に covers[].input を各道具の schema で検査していない。
 - 「複数の削除を 1 枚に」は既にある。同じターンで出た要承認の呼び出しは 1 つの pending にまとまり、tool は "batch"（agentLoop.ts:366-372、copilotAnchor.ts:58）。bulkDeleteElements なら 1 呼び出し。propose_plan が効くのは、ターンをまたぐ・前の結果に依存する書き込みだけで、それは covers に書けない（設計自身が認めている）。自発的に propose_plan を出させる部分は価値が薄い。
 - role:"system" を入れるには Msg の role（agentLoop.ts:14 は user | assistant）を広げ、messages を読む全箇所（clayVoice.ts:86 の revisedSinceLastMessage、index.ts の lastWords、stripToolResultImages、記憶の抽出）を見直す必要がある。API の制約（user の直後、末尾か assistant の前、text のみ、Sonnet 5.5 はヘッダなしで可）は資料どおりだが、「先に計画」は人が自分で入れたトグルなので、人の発言の text に印を足すだけで足り、型を変えずに済む。
@@ -265,7 +265,7 @@ P2 に下げ、最小形にする。
 - トグルなしでも、複数の削除・大量更新・外部への書き込みを含む依頼では Clay が自分から propose_plan を出す（カードが N 枚ではなく 1 枚になる）。
 
 - **流用する資産**: planMode.ts（planCallKey、matchPlanCall、RunPlan、recordPlanApproval / settlePlanApproval）、agent_actions の decision_source "plan"、ApprovalDecisionCard の計画表示、persistCopilotApproval、Element 実行の claimPlanCover の考え方
-- **変えるファイル**: `supabase/functions/_shared/copilotTurn.ts`, `supabase/functions/_shared/planMode.ts`, `supabase/functions/_shared/copilotAnchor.ts`, `supabase/functions/_shared/agentLoop.ts`, `supabase/functions/run-agent/index.ts`, `web/src/AIP/ai/ClaywareCopilotPanel.tsx`, `web/src/AIP/ai/useClaywareCopilot.ts`, `web/src/AIP/ai/CopilotMessages.tsx`, `web/tests/planMode.test.ts`
+- **変えるファイル**: `supabase/functions/_shared/copilotTurn.ts`, `supabase/functions/_shared/planMode.ts`, `supabase/functions/_shared/copilotAnchor.ts`, `supabase/functions/_shared/agentLoop.ts`, `supabase/functions/clay/index.ts`, `web/src/AIP/ai/ClaywareCopilotPanel.tsx`, `web/src/AIP/ai/useClaywareCopilot.ts`, `web/src/AIP/ai/CopilotMessages.tsx`, `web/tests/planMode.test.ts`
 - **migration**: 不要（20261207090000_plan_mode.sql が decision_source 'plan' を許可済み）
 - **API**: messages に {"role":"system","content":"…"} を追記（beta ヘッダなし。Sonnet 5.5 は対応。user メッセージの直後で、末尾か assistant の前に置く。text のみ。非対応モデルは 400 → user ターンの text ブロックに落とす）。SDK 0.110.0 の型が role "system" を通すかは要確認（今も messages は any にキャストしている: index.ts:7183）
 - **リスク**: agentLoop の Msg の role に "system" を足す必要がある。system メッセージを tool_result の直後に毎回置くと Sonnet 5.5 が注入を疑うので、モードの切り替え時だけにする。前の手順で作られる id に依存する呼び出しは covers に書けず、その場で聞かれる（B8 と同じ限界。置換の仕組みは作らない）。propose_plan の追加は tools の変更（G1 と同じ注意）。
@@ -289,8 +289,8 @@ P2 に下げ、最小形にする。
 
 #### レビューの指摘
 
-- 「下書きを書く間隔（draftDue）で status を読む」では止まらない場面が多い。draftDue の判定は text_delta のときしか通らない（run-agent/index.ts:7232 の continue の後ろ）。思考中、道具の引数を出している間、web_search / code_execution がサーバー側で動いている間は一度も読まれない。削除の呼び出しを組み立てている最中こそ止めたい場面。
-- 承認済みのバッチの実行は停止を見ない。applyDecision のループは deadline だけを見る（run-agent/decision.ts:188-201）。5 件の書き込みを承認した直後に止めても全部走る。
+- 「下書きを書く間隔（draftDue）で status を読む」では止まらない場面が多い。draftDue の判定は text_delta のときしか通らない（clay/index.ts:7232 の continue の後ろ）。思考中、道具の引数を出している間、web_search / code_execution がサーバー側で動いている間は一度も読まれない。削除の呼び出しを組み立てている最中こそ止めたい場面。
+- 承認済みのバッチの実行は停止を見ない。applyDecision のループは deadline だけを見る（clay/decision.ts:188-201）。5 件の書き込みを承認した直後に止めても全部走る。
 - aborted のとき、ループは callModel の後で turns++・onUsage・messages.push を済ませている（agentLoop.ts:281-284）。「何も足さない」には push の前に分岐が要る。usage を渡さないと onUsage が落ちるので、空の usage を許す必要もある。
 - 止めたあとの画面の文字。cancelled の分岐は lastWords()（messages の最後の assistant の text）を使う（index.ts:7361）。aborted では messages に何も無いので、途中まで出た文字（shown）を別に運ぶ経路が要る（設計は一言だけ）。
 - Element 実行は 1) だけで足りる、は正しいが、非ストリームの呼び出しは最長で slice（110 秒）いっぱい続く。止めてから反応が無い時間が長い。同じ controller を使えば切れる。
@@ -305,7 +305,7 @@ P2 に下げ、最小形にする。
 4) Element 実行は非ストリームなので 1) だけで足りる。
 
 - **流用する資産**: agent_runs.status = cancelled（retireCopilotRun）、stoppedAssistantMessage、draft step の書き込み間隔、cancelled outcome の枝（index.ts:7352-7365）
-- **変えるファイル**: `supabase/functions/_shared/agentLoop.ts`, `supabase/functions/run-agent/index.ts`, `web/tests/agentEngine.test.ts`
+- **変えるファイル**: `supabase/functions/_shared/agentLoop.ts`, `supabase/functions/clay/index.ts`, `web/tests/agentEngine.test.ts`
 - **migration**: 不要
 - **API**: messages.stream の第 2 引数 signal に AbortSignal.any([slice の timeout, 停止用 controller.signal]) を渡す（Deno の AbortSignal.any。SDK の stream.abort() でも可、0.110.0 での名前は要確認）
 - **リスク**: 打ち切った呼び出しの usage は取れないので、その分の費用が記録から漏れる（message_start の input 分だけでも足す）。status を読む回数が増える（下書きの間隔に合わせるので秒に 1 回程度）。
@@ -327,7 +327,7 @@ P2。2 段にする。
 
 #### レビューの指摘
 
-- 「このターンで成功した書き込み」を toolEvents で数えると誤検知する。toolEvents は chat() の呼び出しごとに空から始まる（run-agent/index.ts:6800）。継続の slice（yield → 自分への POST）や承認のあとの再開では、前の slice の書き込みが入っていない。長い仕事ほど「書き込み 0 件」に見える。
+- 「このターンで成功した書き込み」を toolEvents で数えると誤検知する。toolEvents は chat() の呼び出しごとに空から始まる（clay/index.ts:6800）。継続の slice（yield → 自分への POST）や承認のあとの再開では、前の slice の書き込みが入っていない。長い仕事ほど「書き込み 0 件」に見える。
 - 書き込みの定義が狭い。catalog の effect と integrationCallIsRead だけでは、saveGeneratedFile・propose_connection・code_execution で作ったファイル・remember が抜ける。「保存しました」「記憶しました」が差し戻される。
 - 文型が日本語だけ。返答は依頼者の言語で書く決まり（copilotTurn.ts の進め方 6）なので、英語の "Created…" は素通りする。逆に「先ほど作成しました」「〜と Element に書かれています」のような言い直し・引用は当たる。
 - 差し戻しは 1 メッセージに 1 回（revisedSinceLastMessage: index.ts:7278）。形のチェック（replyShapeGaps）が先に使うと、このチェックは走らない。逆も同じで、どちらを優先するか決めていない。
@@ -339,7 +339,7 @@ P2。2 段にする。
 チャットの返答チェック（replyCheck）に、機械で見られる一項目を足す。返答が完了を言っている（作成 / 保存 / 送信 / 登録 / 更新 / 削除 / 予定 + しました）のに、このターンで成功した書き込みの道具が 0 件なら、一度だけ差し戻す（「道具の結果で確かめられない完了の報告があります。実行するか、していないと書き直してください」）。clayVoice.ts に純関数 unbackedClaimGaps(text, successfulWrites) を置き、index.ts:7279-7287 で replyShapeGaps と合わせる。書き込みかどうかは catalog の effect と integrationCallIsRead で決める。ループは replyCheck を一回しか聞かないので、二度目はそのまま通る。
 
 - **流用する資産**: LoopDeps.replyCheck、clayVoice.ts の replyShapeGaps / replyRevisionMessage、toolEvents、差し戻しの step 表示（「返答の形を直しています」）
-- **変えるファイル**: `supabase/functions/_shared/clayVoice.ts`, `supabase/functions/run-agent/index.ts`, `web/tests/clayVoice.test.ts`
+- **変えるファイル**: `supabase/functions/_shared/clayVoice.ts`, `supabase/functions/clay/index.ts`, `web/tests/clayVoice.test.ts`
 - **migration**: 不要
 - **API**: なし
 - **リスク**: 誤検知（前のターンの成果を言い直しただけ、など）。条件を「このターンの成功した書き込みが 0 件」かつ「一人称の完了形」に絞り、差し戻しは一回だけにする。差し戻しは user メッセージの追記で、既存の形チェックと同じ扱い。
@@ -362,7 +362,7 @@ P2。2 段にする。
 #### レビューの指摘
 
 - 既にある部品を見落としている。web/src/Function/audit/auditModel.ts:1043 の agentRunEvents は、agent_run_steps と agent_actions（decision_source の policy / track-record / plan を言い分ける）を一本の時系列にする関数で、テストもある（web/tests/auditModel.test.ts:243）が、web/src のどこからも呼ばれていない。聞かれずに走った書き込みは recordPolicyApproval / recordPlanApproval が既に agent_actions に 1 行ずつ残す。run_events に判定を二重に載せる前に、これを画面につなげば「何が聞かれずに走ったか」は出る。
-- 抜けているのは全委任の持ち上げだけ。チャットの全委任は step（「確認なしで実行（全委任）」: run-agent/index.ts:7111-7118）にしか残らず、agent_actions に行が無い。ここを埋めれば判定の記録は agent_actions で閉じる。
+- 抜けているのは全委任の持ち上げだけ。チャットの全委任は step（「確認なしで実行（全委任）」: clay/index.ts:7111-7118）にしか残らず、agent_actions に行が無い。ここを埋めれば判定の記録は agent_actions で閉じる。
 - sink に verdictOf を渡しても、承認で止まった呼び出しは止まった時点では toolCall が来ない（agentLoop.ts:376 は immediate だけ）。走るのは applyDecision の中（decision.ts:196）で、そのときの判定は「人が承認した」。設計の payload の形（verdict / lift / mode）にこの場合が無い。
 - 読み取りにも verdict: allow を全件載せると、run_events（本番 2486 行の大半が道具の呼び出し）が全部太る。書き込み kind だけでよい。
 - run_events の RLS は Space のメンバー全員（migrations/20270208100000_run_events.sql:98-100）。チャットは個人の会話なので、道具カードから run_events を開く hook は、他人の run の id を渡せば他人のチャットの道具名と引数の要約も読める（今も getRunEvidence で読めるので新しい穴ではないが、チャットの画面に出すなら自分の run に限る条件を hook に入れる）。
@@ -375,7 +375,7 @@ P2。2 段にする。
 2) 画面: 新しい view は作らない。Element の実行パネル（execution/element/agent）とチャットの道具カードの詳細に「実行の記録」を開き、run_events を時系列で出す（道具、時間、結果、エラー分類、判定と理由）。聞かれずに走った書き込み（lift あり）には印を付ける。読むのは hooks の新しい runEventsData.ts（RLS の run_events_select がそのまま効く）。
 
 - **流用する資産**: run_events（P-22）、summarizeArgs、agent_run_steps、approvalPolicy の askReasonOf / liftOf、既存の実行パネル
-- **変えるファイル**: `supabase/functions/_shared/runEvents.ts`, `supabase/functions/_shared/copilotAnchor.ts`, `supabase/functions/run-agent/index.ts`, `web/src/hooks/runEventsData.ts（新規）`, `web/src/ActivitySpace/execution/element/agent/（記録の欄）`, `web/src/AIP/ai/CopilotMessages.tsx`, `web/tests/runEvents.test.ts`
+- **変えるファイル**: `supabase/functions/_shared/runEvents.ts`, `supabase/functions/_shared/copilotAnchor.ts`, `supabase/functions/clay/index.ts`, `web/src/hooks/runEventsData.ts（新規）`, `web/src/ActivitySpace/execution/element/agent/（記録の欄）`, `web/src/AIP/ai/CopilotMessages.tsx`, `web/tests/runEvents.test.ts`
 - **migration**: 不要（payload jsonb に載せる。kind は既存の tool_call / approval_stop）
 - **API**: なし
 - **リスク**: payload に引数の値やモデルの文章を入れない（runEvents.ts の決まり）。画面の文言と印は clayware-design スキルに従う。
@@ -397,7 +397,7 @@ P2。2 段にする。
 
 #### レビューの指摘
 
-- 二つの別の変更が一つになっている。(a) 承認時のメモがモデルに届かない（run-agent/decision.ts:153-158 は addStep だけ）は実害のある穴で S。(b) 引数を直して承認、は M で、今の本番では直せる対象がほぼ無い（接続テストに通っている連携が 1 件、カタログの削除は id しか引数が無い）。
+- 二つの別の変更が一つになっている。(a) 承認時のメモがモデルに届かない（clay/decision.ts:153-158 は addStep だけ）は実害のある穴で S。(b) 引数を直して承認、は M で、今の本番では直せる対象がほぼ無い（接続テストに通っている連携が 1 件、カタログの削除は id しか引数が無い）。
 - (b) で直した呼び出しは breaker を通っていない。承認済みの呼び出しは executeApproved で直接走る（decision.ts:196）。宛先を直した結果が「初めての宛先」でも止まらない。人が自分で打った値なので同意とみなせるが、write_rate は見るべき。
 - verify の読み戻しと補償の記録は call.input を使う（copilotTurn.ts:375-381 の writeInput: call.input）。直した入力で実行するなら、ここにも直した入力を渡さないと、補償が元の引数で作られる。設計に無い。
 - Inbox など他の面は agent_actions.input（元の引数）を出す。result.edited を出す場所（approvalCardModel.ts の approvalRows）が files にあるが、何をどう出すかが無い。
@@ -412,7 +412,7 @@ P2。2 段にする。
 - 直せる項目は display.editable（表示している単純な値の項目）に限る。計画（tool:"plan"）と補償の束は直せない。
 
 - **流用する資産**: agent_actions（input / input_hash / result）、applyDecision、ApprovalDecisionCard の項目表示とメモ欄、validateArgs、verdictWithAutonomy
-- **変えるファイル**: `supabase/functions/run-agent/decision.ts`, `supabase/functions/run-agent/index.ts`, `supabase/functions/_shared/agentLoop.ts`, `supabase/functions/_shared/integrationTools.ts`, `web/src/Function/shared/ApprovalDecisionCard.tsx`, `web/src/Function/shared/approvalCardModel.ts`, `web/src/AIP/ai/useClaywareCopilot.ts`, `web/tests/approvalDecision.test.ts`
+- **変えるファイル**: `supabase/functions/clay/decision.ts`, `supabase/functions/clay/index.ts`, `supabase/functions/_shared/agentLoop.ts`, `supabase/functions/_shared/integrationTools.ts`, `web/src/Function/shared/ApprovalDecisionCard.tsx`, `web/src/Function/shared/approvalCardModel.ts`, `web/src/AIP/ai/useClaywareCopilot.ts`, `web/tests/approvalDecision.test.ts`
 - **migration**: 不要（result jsonb に載せる）
 - **API**: なし（user メッセージの content は tool_result 群 + text ブロック。人のことばを tool_result の中に入れない）
 - **リスク**: 直した結果が別のルールや critical に当たる場合の扱い（やり直した判定が ask ならそのまま承認済みとして実行、deny なら拒否）。記憶（Don't ask again）は直した後の値で作る。
@@ -436,7 +436,7 @@ P2 のまま、次の形なら通る。
 #### レビューの指摘
 
 - 対応表の「acceptEdits ≒ Clayware 内の戻せる書き込みは聞かない（G1 + G2 で成立）」は成立しない。G1 の destructiveOf は戻せる削除（deleteElement など）も approve にする。聞かなくなるのは G3 の allow ルールを入れたときだけ。
-- transcript.sessionMode は保存されない（G5 と同じ。saveTranscript は carried() の項目しか残さない: run-agent/index.ts:6905-6914）。
+- transcript.sessionMode は保存されない（G5 と同じ。saveTranscript は carried() の項目しか残さない: clay/index.ts:6905-6914）。
 - 「ask（毎回聞く）」の中身が画面の言葉と合わない。applyMode の ask は「allow になった外部への書き込みを ask に上げる」だけ（approvalPolicy.ts:140-145）で、チャットのカタログ書き込みは verdictOf が null のまま（G1 でも通常の書き込みは null）。会話を「毎回聞く」にしても Element の作成・更新は聞かれない。Space の設定の文言（'This Space asks every time.'）と同じ誤解を会話単位で増やす。
 - 効く対象が今ほぼ無い（接続テストに通っている連携 1 件、本番の Space は全部 auto で変更 0 回）。
 
@@ -446,7 +446,7 @@ P2 のまま、次の形なら通る。
 足すのは会話ごとの「厳しくする」だけ: 人は自分の会話を ask（毎回聞く）にできる。Space より緩くはできない。body.sessionMode を transcript.sessionMode に置き、chat() の turnMode（index.ts:6788-6792）を stricter(Space のモード, sessionMode)（ask > auto > free）にする。run の approval_mode 列にはその結果が入る。画面はチャットのヘッダのメニューに一項目。
 
 - **流用する資産**: approvalModeOf / applyMode、agent_runs.approval_mode（実行ごとのスナップショット）、displaysUnderMode（ask では記憶を出さない）
-- **変えるファイル**: `supabase/functions/_shared/approvalPolicy.ts`, `supabase/functions/run-agent/index.ts`, `web/src/AIP/ai/ClaywareCopilotPanel.tsx`, `web/src/AIP/ai/useClaywareCopilot.ts`, `web/tests/approvalPolicy.test.ts`
+- **変えるファイル**: `supabase/functions/_shared/approvalPolicy.ts`, `supabase/functions/clay/index.ts`, `web/src/AIP/ai/ClaywareCopilotPanel.tsx`, `web/src/AIP/ai/useClaywareCopilot.ts`, `web/tests/approvalPolicy.test.ts`
 - **migration**: 不要
 - **API**: なし
 - **リスク**: 緩める方向を足さないこと（個人が Space の決まりを越えない）。モードを system プロンプトに書かない。
@@ -463,7 +463,7 @@ P2 のまま、次の形なら通る。
 #### レビューで直した設計
 
 今は作らず、Element 実行が本番で流れてから次の順で。
-1) まず既存の scope を全実行に効かせる（M）: 人が始めた実行でも、ハーネスが「使うコネクタ」を宣言していれば、factsForCall（run-agent/index.ts:1563-1590）で deriveScopeFromDefinition の結果を chain 事実として合成する。agent_runs.chain_scope は insert 専用なので行には書かず、slice ごとに定義と連携の行から計算する（計算の入力が毎回同じなら結果も同じ）。関数の引数の形は要確認。これで chain-scoped の経路が本番で初めて通る。
+1) まず既存の scope を全実行に効かせる（M）: 人が始めた実行でも、ハーネスが「使うコネクタ」を宣言していれば、factsForCall（clay/index.ts:1563-1590）で deriveScopeFromDefinition の結果を chain 事実として合成する。agent_runs.chain_scope は insert 専用なので行には書かず、slice ごとに定義と連携の行から計算する（計算の入力が毎回同じなら結果も同じ）。関数の引数の形は要確認。これで chain-scoped の経路が本番で初めて通る。
 2) カタログ道具の締め（S、要望が出たら）: ハーネスの「# 条件」の中に「使わない道具: updateElement, writeFile」の 1 行だけを足す（新しい節や ask の指定は作らない）。definition.ts と harnessDefinition.ts の両方で読み、checkHarness が道具名の実在を検査する。factsForCall のカタログ枝で、挙がった名前は catalogDecision を deny にする。
 連携のコマンド単位の ask / deny はハーネスに書かせず、manifest の一箇所に残す。
 検証（鍵なし）: 合成が締める方向だけであること（scope 外は deny、scope 内は元の判定のまま）の表、節の parse と検査。本番: run_events の error_class='denied_by_policy' と、その run の定義。
@@ -472,7 +472,7 @@ P2 のまま、次の形なら通る。
 
 - 観測できない。Element 実行は本番 4 回・0 トークン。設計も認めているとおり、入れても効いたかどうか分からない。
 - 連携のコマンドの許可が 3 箇所になる。manifest の permission と rules（CommandPermissions）、chain scope の許可リスト、そしてハーネスの「- Gmail.send_message: 確認」。同じ判定を言う場所が増えると、どれが効いたかを人が追えない。
-- 既にある「使うコネクタ」→ chain scope の導出（_shared/chainScope.ts:216 deriveScopeFromDefinition、:249 rootChainScope）は、子の実行と automations の実行にしか使われない（scope を書くのは automations/index.ts:340 と run-agent/index.ts:7884, 8092）。人が始めた実行には scope が無く、ハーネスが宣言した連携は上限になっていない。Skill の allowed-tools に当たるのはこちらで、新しい節より先に埋めるべき穴。
+- 既にある「使うコネクタ」→ chain scope の導出（_shared/chainScope.ts:216 deriveScopeFromDefinition、:249 rootChainScope）は、子の実行と automations の実行にしか使われない（scope を書くのは automations/index.ts:340 と clay/index.ts:7884, 8092）。人が始めた実行には scope が無く、ハーネスが宣言した連携は上限になっていない。Skill の allowed-tools に当たるのはこちらで、新しい節より先に埋めるべき穴。
 - Element 入口はカタログの削除を既に断り、strategy / harness の書き込みを承認に回す（catalog.ts:181-186）。ハーネスで追加に締められるのは execution / files の書き込みだけで、需要が見えない。
 - web/tests/harnessDefinition.test.ts は存在しない（定義のテストは definition.test.ts、claimFlowDefinition.test.ts など）。definition.ts と Web の写しが同じであることを固定するテストがどれかは要確認。
 - G3 への依存は不要（締めるだけの合成に Space のルールは要らない）。
@@ -482,7 +482,7 @@ P2 のまま、次の形なら通る。
 ハーネスに「# 権限 / Permissions」の節を足す。行は「- deleteElement: 不可」「- updateInitiative: 確認」「- Gmail.send_message: 確認」。definition.ts が読み、checkHarness が道具名・コマンド名の実在を保存時に検査する（Web 側の写し harnessDefinition.ts も同じに）。Element 実行の factsForCall（index.ts:1563-1590）で、entry policy と manifest の後に「締めるだけ」で合成する（allow → ask / deny。緩める指定は無視して検査で警告）。chain scope の許可リストと同じく上限であって許可ではない。チャットはハーネスに結び付かないので対象外。
 
 - **流用する資産**: definitions（ハーネス）、definition.ts / checkHarness、使うコネクタの節と chainScope の導出、approvalPolicy の catalogDecision / manifest の事実
-- **変えるファイル**: `supabase/functions/_shared/definition.ts`, `web/src/AIP/harness/harnessDefinition.ts`, `supabase/functions/run-agent/index.ts`, `web/src/AIP/harness/DefinitionFlow.tsx`, `web/tests/harnessDefinition.test.ts`
+- **変えるファイル**: `supabase/functions/_shared/definition.ts`, `web/src/AIP/harness/harnessDefinition.ts`, `supabase/functions/clay/index.ts`, `web/src/AIP/harness/DefinitionFlow.tsx`, `web/tests/harnessDefinition.test.ts`
 - **migration**: 不要（本文の Markdown に書く）
 - **API**: なし
 - **リスク**: definition.ts と Web の写しは一字一句同じでなければならない（テストが固定）。Element 実行が本番で動いていない間は効果を観測できない。
@@ -523,7 +523,7 @@ P2 のまま、次の形なら通る。
 - プロンプトの資料の一文（copilotTurn.ts:89）に「連携の結果・メール本文・Table や Note の中身」を足す（新しい会話から）。
 
 - **流用する資産**: approvalPolicy の合成、liftOf、integrationCallIsRead、承認カードの askReason 表示、receivedContent の「データとして扱う」の考え方
-- **変えるファイル**: `supabase/functions/_shared/taint.ts（新規）`, `supabase/functions/_shared/approvalPolicy.ts`, `supabase/functions/_shared/copilotTurn.ts`, `supabase/functions/run-agent/index.ts`, `web/src/Function/shared/approvalCardModel.ts`, `web/tests/taint.test.ts`, `web/tests/approvalPolicy.test.ts`
+- **変えるファイル**: `supabase/functions/_shared/taint.ts（新規）`, `supabase/functions/_shared/approvalPolicy.ts`, `supabase/functions/_shared/copilotTurn.ts`, `supabase/functions/clay/index.ts`, `web/src/Function/shared/approvalCardModel.ts`, `web/tests/taint.test.ts`, `web/tests/approvalPolicy.test.ts`
 - **migration**: 不要
 - **API**: なし
 - **リスク**: 全委任の「聞かずに走る」が、読み取りを挟むと聞くようになる（メールを読んで起票する、のような普通の流れでカードが増える）。まず記録だけ（G8 の payload に untrusted を載せる）で頻度を見てから ask に上げる段取りがよい。
@@ -548,7 +548,7 @@ P2 のまま、次の形なら通る。
 #### レビューの指摘
 
 - 入力欄は応答中は無効になっている（web/src/AIP/ai/ClaywareCopilotPanel.tsx:393 の disabled={noClay || streaming}）。「待機中として置く」には入力欄を開ける変更が要り、送信ボタンと停止ボタンの出し分けも変わる。files にはあるが、何を変えるかが無い。
-- 承認待ちの扱いが逆。設計は「承認待ちの間は送らず、カードが先」とするが、G1 のあとはこの場面が一番多い。打った文は却下の理由として渡すのが、既にある道（却下 + note → tool_result に理由: run-agent/decision.ts:167-170）を使う自然な形で、Claude Code の「No, and tell Claude what to do differently」と Managed Agents の deny_message に当たる。
+- 承認待ちの扱いが逆。設計は「承認待ちの間は送らず、カードが先」とするが、G1 のあとはこの場面が一番多い。打った文は却下の理由として渡すのが、既にある道（却下 + note → tool_result に理由: clay/decision.ts:167-170）を使う自然な形で、Claude Code の「No, and tell Claude what to do differently」と Managed Agents の deny_message に当たる。
 - 「止めて送る」は、止めると run が retire され、次の発言は新しい run で、保存した会話（ai_sessions.messages）から文脈を作り直す（agentData.ts:373-382、useClaywareCopilot.ts の cutBack の説明）。API の履歴（thinking、道具の結果の全文）は引き継がれない。待って送るのとは結果が違うので、ボタンの文言で分かるようにする。
 - 検証の「409 が減ること（Edge Function のログ）」は弱い。今は入力欄が無効なので 409 はそもそも出ていないはず。
 - サーバー側で差し込む版の形（tool_result の後ろの text ブロック。tool_result の中や直後の system メッセージには入れない）は資料どおりで正しい。後回しでよい。
@@ -575,17 +575,17 @@ P2 のまま、次の形なら通る。
 - 誤: 計画のカードは既存の isPlan 表示（ApprovalDecisionCard.tsx:65）。display は covers の各行を並べる
   - 正: チャットのカードは AgentAction を自前で組み、tool を常に '' にするので isPlan は立たない。display は approval.calls と 1 対 1 で作られるため、呼び出しが propose_plan の 1 件なら行も 1 つ。isPlan の文言も Element の計画実行用（却下で計画が終わる）で、チャットの設計（却下で直す）と合わない。（web/src/AIP/ai/CopilotMessages.tsx:176-184（tool: ''、display: approval.calls.map(...)）、web/src/Function/shared/ApprovalDecisionCard.tsx:60-65, 104-108, 173）
 - 誤: 下書きを書く間隔（draftDue）で run の status を読み、cancelled ならストリームを切る
-  - 正: draftDue の判定に届くのは text_delta のイベントだけ。content_block_stop は server_tool_use の記録をして continue、それ以外のイベントも continue で飛ばす。思考中・道具の引数の出力中・サーバー道具の実行中は一度も通らない。（supabase/functions/run-agent/index.ts:7224-7238（if (e.type !== "content_block_delta" || e.delta?.type !== "text_delta" …) continue; の後ろに draftDue））
+  - 正: draftDue の判定に届くのは text_delta のイベントだけ。content_block_stop は server_tool_use の記録をして continue、それ以外のイベントも continue で飛ばす。思考中・道具の引数の出力中・サーバー道具の実行中は一度も通らない。（supabase/functions/clay/index.ts:7224-7238（if (e.type !== "content_block_delta" || e.delta?.type !== "text_delta" …) continue; の後ろに draftDue））
 - 誤: transcript.approvedPlan / transcript.planMode / transcript.sessionMode に置く（G5・G10）
-  - 正: チャットの saveTranscript は transcript を毎回作り直し、残すのは messages / turns / nudges / revisions / carried()（context、messageStartCost、container）/ pending だけ。承認で止まるときも keep に渡した carried() しか残らない。carried() に足さない項目は次の保存で消える。（supabase/functions/run-agent/index.ts:6905-6914、_shared/copilotAnchor.ts:49-51）
+  - 正: チャットの saveTranscript は transcript を毎回作り直し、残すのは messages / turns / nudges / revisions / carried()（context、messageStartCost、container）/ pending だけ。承認で止まるときも keep に渡した carried() しか残らない。carried() に足さない項目は次の保存で消える。（supabase/functions/clay/index.ts:6905-6914、_shared/copilotAnchor.ts:49-51）
 - 誤: first_destination の規則は、チャットで初めて書く宛先のたびに止まる
   - 正: この規則が見るのは criticalClassOf(command) === "send" のコマンドだけ。send は auto / ask モードでは元から必ず聞くので、チャットで新しく止まるのは free モードのときだけ。（supabase/functions/_shared/breakers.ts:177-187、_shared/approvalPolicy.ts:119（m.critical → ask））
 - 誤: G12: 通した理由が全委任・記憶したルール・実績のいずれかなら ask に上げる（reuses に liftOf）。本番の mcp 連携 2 件が全委任
   - 正: liftOf が "delegation" を返すのは manifest コマンドで permission が ask のときだけ。manifest の無い道具（typed MCP）は approvalVerdict の最後の行で全委任により allow になるが liftOf は null。記憶したルールの allow も liftOf では拾えない。liftOf を鍵にすると、挙げた本番の例がそのまま漏れる。（supabase/functions/_shared/approvalPolicy.ts:204-211（liftOf）、:113-128（approvalVerdict。:128 が manifest なしの全委任））
 - 誤: system プロンプトの文言や tools を変えると保存済み会話の prefix が変わる。文言の変更は新しい会話から効かせるか、既存の会話には role:"system" で足す（G1・G2・G5・G12 のリスク）
-  - 正: チャットの system は今も毎メッセージ変わっている（2 つ目のブロックが画面の文脈・口調・記憶で、キャッシュなし）。tools も slice ごとに Space の連携から組み直す。プロンプトの版を会話に固定する仕組みは無く、定数を変えれば全会話に同時に効く。これらの port が新しく持ち込むリスクではなく、既にある状態。効く対策は別（missing の H）。（supabase/functions/_shared/copilotTurn.ts:281-288（system の 2 ブロック目）、run-agent/index.ts:7176-7183（thinking も betas も無い呼び出し）。資料: shared/model-migration.md「Migrating to Claude Sonnet 5.5」Breaking change 3（system・tools・それ以前の messages が同一であることの検査））
+  - 正: チャットの system は今も毎メッセージ変わっている（2 つ目のブロックが画面の文脈・口調・記憶で、キャッシュなし）。tools も slice ごとに Space の連携から組み直す。プロンプトの版を会話に固定する仕組みは無く、定数を変えれば全会話に同時に効く。これらの port が新しく持ち込むリスクではなく、既にある状態。効く対策は別（missing の H）。（supabase/functions/_shared/copilotTurn.ts:281-288（system の 2 ブロック目）、clay/index.ts:7176-7183（thinking も betas も無い呼び出し）。資料: shared/model-migration.md「Migrating to Claude Sonnet 5.5」Breaking change 3（system・tools・それ以前の messages が同一であることの検査））
 - 誤: G7: このターンで成功した書き込みの道具が 0 件かどうかを toolEvents で数える
-  - 正: toolEvents は chat() の呼び出し（slice）ごとに空の配列から始まる。継続の slice や承認後の再開では、それ以前の書き込みが入っていない。（supabase/functions/run-agent/index.ts:6800（const toolEvents: PanelToolEvent[] = []）、:7340-7342（yield で次の slice へ））
+  - 正: toolEvents は chat() の呼び出し（slice）ごとに空の配列から始まる。継続の slice や承認後の再開では、それ以前の書き込みが入っていない。（supabase/functions/clay/index.ts:6800（const toolEvents: PanelToolEvent[] = []）、:7340-7342（yield で次の slice へ））
 - 誤: 対応表: acceptEdits ≒ auto のうち「Clayware 内の戻せる書き込みは聞かない」部分（G1 + G2 で成立）
   - 正: G1 の destructiveOf は戻せる削除（deleteElement / bulkDeleteElements / deleteSubelement）も approve にするので、G1 + G2 では聞かれる。聞かなくなるのは G3 の allow を入れた場合だけ。設計の中で食い違っている。（設計 G1 の 1)（effect が delete → class "delete"、approveDestructive かつ非 null → approve）と G10 の対応表）
 - 誤: 対象は clayware-mcp/tools.ts:27-31 の OVERWRITES と DELETES。テストは web/tests/harnessDefinition.test.ts
@@ -595,7 +595,7 @@ P2 のまま、次の形なら通る。
 
 ## レビューが足した、設計に無かったもの
 
-- **A. 承認待ちの間に打った発言を「却下 + 指示」として扱う（Claude Code の「No, and tell Claude what to do differently」、Managed Agents の deny_message）** — 今は拒否される（web/src/AIP/ai/useClaywareCopilot.ts:444-445、run-agent/dispatch.ts:103）。G1 で削除のたびにカードが出ると、人は入力欄に「やっぱり 3 件だけにして」と打つ。却下 + note の道は既にあり、理由は tool_result でモデルに届く（run-agent/decision.ts:162-170）。画面の数行で、承認の体験が会話として成立する。
+- **A. 承認待ちの間に打った発言を「却下 + 指示」として扱う（Claude Code の「No, and tell Claude what to do differently」、Managed Agents の deny_message）** — 今は拒否される（web/src/AIP/ai/useClaywareCopilot.ts:444-445、clay/dispatch.ts:103）。G1 で削除のたびにカードが出ると、人は入力欄に「やっぱり 3 件だけにして」と打つ。却下 + note の道は既にあり、理由は tool_result でモデルに届く（clay/decision.ts:162-170）。画面の数行で、承認の体験が会話として成立する。
   - 案: useClaywareCopilot.send で run.status === 'awaiting_approval' のとき、開いているカードに decideApproval(approval, false, {note: 発言}) を送る。会話には人の発言として残す。肯定の言葉（はい / OK）を承認にはしない（承認はハッシュに結び付いたカードのクリックだけ）。placeholder で明示。G1 と同時に出す（P0、S）。検証: copilotArrival.test.ts の状態遷移、本番の agent_actions（status='rejected'、decision_note 非 null）。
 - **B. external（clayware-mcp）入口の破壊的操作の門と、復元の道具** — 本番の削除はここで起きている（mode='measure' の 23 run で deleteObject 13、deleteElement 32 など）。この入口は「クライアントが確認する」前提（_shared/catalog.ts:187-197）で、サーバー側は destructiveHint の注釈だけ（clayware-mcp/tools.ts:62）。相手のクライアントが自動承認の設定なら何も挟まらない。Claude の permission rule の deny / ask に当たるものがこの入口に無い。
   - 案: 1) G2 の listDeletedElements / restoreElements を external にも出す（CATALOG に入れれば出る）。2) 戻せない削除（destructiveOf の restore が "none" / "elements"）は、external では agent_actions を使った二段にする: 呼び出しの入力ハッシュ（canonicalCalls）で、本人が承認済みで未消費の agent_actions を探す。無ければ pending の行と Inbox の通知を作り、「Clayware の Inbox で承認してからもう一度呼んでください」を is_error で返す。あれば executed にして実行。run のループが無くても、ハッシュ結び付きの承認がそのまま使える。期限は copilotApprovalExpiresAt。migration 不要（element_id は nullable）。検証: 純関数（ハッシュの一致・消費は一度だけ）のテスト、本番の agent_actions。P1、M。
@@ -610,9 +610,9 @@ P2 のまま、次の形なら通る。
 - **G. 使われていない部品: agentRunEvents（実行の step と承認を一本の時系列にする）** — web/src/Function/audit/auditModel.ts:1043 にあり、テストもある（web/tests/auditModel.test.ts:243）が、web/src のどこからも呼ばれていない。decision_source の policy / track-record / plan を言い分ける文言まで入っている。G8 が作ろうとしている「何が聞かれずに走ったか」の表示は、これを画面につなぐだけで大半が出る。
   - 案: G8 の corrected_design のとおり。hooks に agent_run_steps と agent_actions を読む関数を足し、AgentRunPanel.tsx とチャットの道具カードの詳細から開く。unwired-lint の対象から外れる。
 - **H. 履歴の編集検査への備え（thinking.block_binding）— このドメインの port の前提** — G1・G2・G5・G12 はどれも tools かシステムプロンプトを変える。Sonnet 5.5 は system・tools・それ以前の messages が同一かを検査し、2026-08-31 以降に作られたアカウントでは編集後に thinking ブロックを返すと 400 になる。Clayware は今も毎メッセージ system を変え（copilotTurn.ts:287）、連携を足すと tools も変わる。今のアカウントで 400 が出ていないのは検査が強制されていないからで、新しい組織の鍵に替えた日に全会話が壊れる。
-  - 案: チャットの呼び出し（run-agent/index.ts:7176-7183）を beta 付きにして、betas: ["thinking-binding-controls-2026-08-01"]、thinking: {type:"adaptive", block_binding:{prefix_mismatch_behavior:"drop_block"}} を送る（資料: shared/preserved-thinking-migration.md:127、shared/model-migration.md の Sonnet 5.5 Breaking change 3。block_binding は adaptive でだけ使える）。SDK 0.110.0 の beta.messages.stream での渡し方は要確認。あわせて 2 つ目の system ブロック（文脈・口調・記憶）を messages 側へ移すのは別ドメイン（キャッシュ）の仕事だが、入れば drop も減る。infra は anthropic-hosted。検証: 鍵なしでは deno check まで。本番では応答の input_transformations（drop の件数）を run_events の usage の payload に数だけ残して見る。P1、S。
+  - 案: チャットの呼び出し（clay/index.ts:7176-7183）を beta 付きにして、betas: ["thinking-binding-controls-2026-08-01"]、thinking: {type:"adaptive", block_binding:{prefix_mismatch_behavior:"drop_block"}} を送る（資料: shared/preserved-thinking-migration.md:127、shared/model-migration.md の Sonnet 5.5 Breaking change 3。block_binding は adaptive でだけ使える）。SDK 0.110.0 の beta.messages.stream での渡し方は要確認。あわせて 2 つ目の system ブロック（文脈・口調・記憶）を messages 側へ移すのは別ドメイン（キャッシュ）の仕事だが、入れば drop も減る。infra は anthropic-hosted。検証: 鍵なしでは deno check まで。本番では応答の input_transformations（drop の件数）を run_events の usage の payload に数だけ残して見る。P1、S。
 - **I. 承認カードに出す Clayware 内の対象が UUID のまま** — カタログの呼び出しの display は fallbackFields(c.input)（_shared/integrationTools.ts:317）で、引数をそのまま並べる。deleteElement なら id の UUID が 1 行出るだけ。Element 実行の承認（Portfolio / ハーネスの書き込み）は今もこの表示で、人は何を承認するのか分からない。設計の catalogImpact は panel の削除だけを対象にしているが、同じ問題が既にある入口に残る。
-  - 案: catalogImpact.ts を入口に依らない形（catalogDisplayFor(db, call)）にして、Element 実行の approvalDisplayFor（run-agent/index.ts:1531-1539）からも使う。対象の名前・種類・変わる項目（updateInitiative なら変わる欄の名前）を fields に出す。検証: 偽の db で名前が出ること、読めないときは id にフォールバックすること。P1、S（G1 の catalogImpact と同じ作業）。
+  - 案: catalogImpact.ts を入口に依らない形（catalogDisplayFor(db, call)）にして、Element 実行の approvalDisplayFor（clay/index.ts:1531-1539）からも使う。対象の名前・種類・変わる項目（updateInitiative なら変わる欄の名前）を fields に出す。検証: 偽の db で名前が出ること、読めないときは id にフォールバックすること。P1、S（G1 の catalogImpact と同じ作業）。
 
 ## この群が対象外にしたもの
 

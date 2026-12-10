@@ -1,4 +1,4 @@
-// run-agent — Clay, Clayware's one agent engine (ADR 0027).
+// clay — Clay, Clayware's one agent engine (ADR 0027).
 //
 // Executes an Element's task on behalf of the person who started it: plans,
 // works through the board and the Space's integrations, stops for that
@@ -54,10 +54,10 @@
 // to its own continuation in memory, and a run that outlives the session
 // pauses until the person opens it again.
 
-import { applyHeldReadings, applyReadings, constraintOfferForConversation, elementDelegation, loadActiveConstraints, loadBoundMeasures, loadContext, loadDefinition, loadUpstream } from "./clay/contextLoad.ts";
-export { applyReadings, elementDelegation, loadActiveConstraints, loadBoundMeasures, loadContext, loadDefinition } from "./clay/contextLoad.ts";
-import { addStep, deleteStep, failRun, finishRun, nextStepIdx, noteMemoryUse, pauseOnError, stepBase, stepNext, updateStep, usedIdsOf } from "./clay/runLifecycle.ts";
-export { addStep, deleteStep, failRun, finishRun, noteMemoryUse, stepBase, stepNext, updateStep, usedIdsOf } from "./clay/runLifecycle.ts";
+import { applyHeldReadings, applyReadings, constraintOfferForConversation, elementDelegation, loadActiveConstraints, loadBoundMeasures, loadContext, loadDefinition, loadUpstream } from "./engine/contextLoad.ts";
+export { applyReadings, elementDelegation, loadActiveConstraints, loadBoundMeasures, loadContext, loadDefinition } from "./engine/contextLoad.ts";
+import { addStep, deleteStep, failRun, finishRun, nextStepIdx, noteMemoryUse, pauseOnError, stepBase, stepNext, updateStep, usedIdsOf } from "./engine/runLifecycle.ts";
+export { addStep, deleteStep, failRun, finishRun, noteMemoryUse, stepBase, stepNext, updateStep, usedIdsOf } from "./engine/runLifecycle.ts";
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { clayAllowed, PLAN_REFUSAL, PLAN_REFUSAL_JA } from "../_shared/plan.ts";
 import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
@@ -189,8 +189,8 @@ import type { ChatCallState } from "../_shared/chatRequest.ts";
 import type { EngineFeatureSnapshot } from "../_shared/engineFeatures.ts";
 import type { TurnMetaEntry } from "../_shared/replay.ts";
 import { createRunRequestSnapshot, type RunRequestSnapshot } from "../_shared/runRequest.ts";
-import { callRunModel } from "./clay/modelRequest.ts";
-import { makeUsageRecorder } from "./clay/usage.ts";
+import { callRunModel } from "./engine/modelRequest.ts";
+import { makeUsageRecorder } from "./engine/usage.ts";
 import { COPILOT_AGENT_NAME, persistCopilotApproval, updateCopilotSessionMessages } from "../_shared/copilotAnchor.ts";
 import {
   parseClayTone, REVISION_MARK, replyRevisionMessage, replyShapeGaps, revisedSinceLastMessage, spokenText,
@@ -430,7 +430,7 @@ export type Run = {
 
 // IntegrationTool and ApprovalDisplay live in _shared/integrationTools.ts,
 // with the manifest→tool planning, the approval facts and the executor every
-// caller shares (run-agent and clayware-copilot alike).
+// caller shares (clay and clayware-copilot alike).
 
 /** An integration this run cannot use, told to the agent with the reason. */
 export function downIntegration(name: string, reason: string): TaskContext["integrations"][number] {
@@ -465,7 +465,7 @@ export async function chainDriveJwt(userId: string, scope: ChainScope, runId: st
   try {
     return await mintChainJwt({ userId, scope, runId });
   } catch (e) {
-    console.error("run-agent: chain JWT mint failed; driving with the person's session — the run's row still enforces its scope", errorMessage(e));
+    console.error("clay: chain JWT mint failed; driving with the person's session — the run's row still enforces its scope", errorMessage(e));
     return fallback;
   }
 }
@@ -527,7 +527,7 @@ Deno.serve(async (req: Request) => {
     // a cancelled Element's numbers never land. It must not fail the close.
     if (el.status === "done") {
       await applyHeldReadings({ admin, userDb, user: { id: user.id } }, el.id)
-        .catch((e) => console.error("run-agent: held readings failed", errorMessage(e)));
+        .catch((e) => console.error("clay: held readings failed", errorMessage(e)));
     }
     // Cancelled settles a prerequisite as much as done does.
     if (!["done", "cancelled"].includes(el.status ?? "") || (await elementDelegation(userDb, el.id)) !== "auto") return json({ started: [] });
@@ -544,7 +544,7 @@ Deno.serve(async (req: Request) => {
     if (!user) return json({ error: "session expired or invalid" }, 401);
     const dt = body.definitionTest;
     const startRun = async (id: string) => {
-      await fetch(`${supabaseUrl}/functions/v1/run-agent`, {
+      await fetch(`${supabaseUrl}/functions/v1/clay`, {
         method: "POST",
         headers: { "content-type": "application/json", Authorization: `Bearer ${jwt}` },
         body: JSON.stringify({ runId: id }),
@@ -725,7 +725,7 @@ Deno.serve(async (req: Request) => {
   const args: ExecArgs = { req, run, user: { id: user.id, email: user.email ?? null }, jwt, admin, userDb, anthropicKey: anthropicKey ?? null, body, supabaseUrl, approvalMode, answer: validatedAnswer };
   const work = (driver === "converse" ? converse(args, said) : driver === "chat" ? chat(args, said) : driver === "draft" ? draft(args, said) : driver === "promote" ? promote(args, said) : driver === "heartbeat" ? heartbeat(args) : execute(args))
     .catch(async (e) => {
-      console.error("run-agent error", e);
+      console.error("clay error", e);
       await pauseOnError(admin, run, e instanceof Error && e.stack ? `${errorMessage(e)}\n${e.stack.slice(0, 1500)}` : errorMessage(e));
     });
   // Answer now; the run continues in the background.
@@ -750,7 +750,7 @@ export function isGithubRow(row: IntegrationRow): boolean {
 export function startPromotionRunFromTool(a: ExecArgs, data: unknown): void {
   const runId = (data as { promotionRunId?: unknown } | null)?.promotionRunId;
   if (typeof runId !== "string" || !runId) return;
-  void fetch(`${a.supabaseUrl}/functions/v1/run-agent`, {
+  void fetch(`${a.supabaseUrl}/functions/v1/clay`, {
     method: "POST",
     headers: { "content-type": "application/json", Authorization: `Bearer ${a.jwt}` },
     body: JSON.stringify({ runId }),
@@ -1067,7 +1067,7 @@ async function converse(a: ExecArgs, said: string): Promise<void> {
       const { data: armed } = await admin.from("agent_runs").update({ continuation_token: token, continuation_count: run.continuation_count + 1 })
         .eq("id", run.id).eq("status", "running").select("id").maybeSingle();
       if (!armed) return;
-      await fetch(`${a.supabaseUrl}/functions/v1/run-agent`, {
+      await fetch(`${a.supabaseUrl}/functions/v1/clay`, {
         method: "POST",
         headers: { "content-type": "application/json", Authorization: `Bearer ${a.jwt}` },
         body: JSON.stringify({ runId: run.id, continue: true, token }),
@@ -1100,13 +1100,13 @@ async function converse(a: ExecArgs, said: string): Promise<void> {
 
 // ── Drivers (extracted 2026-12-03, ATHP-022 Stage 1) ──
 // The draft / promote / heartbeat / chat drivers live in
-// ./clay/drivers/ and import the shared plumbing from this file.
-import { draft } from "./clay/drivers/draft.ts";
-import { promote } from "./clay/drivers/promote.ts";
-import { heartbeat } from "./clay/drivers/heartbeat.ts";
-import { chat, conversationStepDetail, loadConversationContext } from "./clay/drivers/chat.ts";
-import { execute } from "./clay/execute.ts";
-// ドライバ群（clay/drivers/）は index.ts 経由で execute を引くため再輸出する。
+// ./engine/drivers/ and import the shared plumbing from this file.
+import { draft } from "./engine/drivers/draft.ts";
+import { promote } from "./engine/drivers/promote.ts";
+import { heartbeat } from "./engine/drivers/heartbeat.ts";
+import { chat, conversationStepDetail, loadConversationContext } from "./engine/drivers/chat.ts";
+import { execute } from "./engine/execute.ts";
+// ドライバ群（engine/drivers/）は index.ts 経由で execute を引くため再輸出する。
 export { execute };
 
 
@@ -1191,7 +1191,7 @@ export async function decidePlan(a: ExecArgs): Promise<void> {
     // A database whose chain_scope column has not landed yet (the
     // production catch-up is still behind): the apply run starts
     // unscoped — pre-B10 behaviour — rather than not starting at all.
-    console.error("run-agent: apply run scope insert failed; starting unscoped", inserted.error?.message);
+    console.error("clay: apply run scope insert failed; starting unscoped", inserted.error?.message);
     applyScope = null;
     inserted = await userDb.from("agent_runs").insert({
       element_id: run.element_id, worker_id: run.worker_id,
@@ -1229,7 +1229,7 @@ export async function decidePlan(a: ExecArgs): Promise<void> {
   // Drive the apply run as the approver (advanceFrom's pattern) —
   // under a fresh chain token when the plan run was scoped (B10).
   const driveJwt = applyScope ? await chainDriveJwt(user.id, applyScope, applyRunId, a.jwt) : a.jwt;
-  await fetch(`${a.supabaseUrl}/functions/v1/run-agent`, {
+  await fetch(`${a.supabaseUrl}/functions/v1/clay`, {
     method: "POST",
     headers: { "content-type": "application/json", Authorization: `Bearer ${driveJwt}` },
     body: JSON.stringify({ runId: applyRunId }),
@@ -1400,7 +1400,7 @@ export async function advanceFrom(
       // A database whose chain_scope column has not landed yet (the
       // production catch-up is still behind): the child starts
       // unscoped — pre-B10 behaviour — rather than not starting.
-      console.error("run-agent: chain scope insert failed; starting unscoped", inserted.error?.message);
+      console.error("clay: chain scope insert failed; starting unscoped", inserted.error?.message);
       scope = null;
       inserted = await userDb.from("agent_runs").insert({
         element_id: id, triggered_from: "board", triggered_by: user.id, status: "queued", mode: "execute",
@@ -1409,7 +1409,7 @@ export async function advanceFrom(
     const { data: next, error } = inserted;
     if (error || !next) continue; // another start won the race
     const driveJwt = scope ? await chainDriveJwt(user.id, scope, next.id, a.jwt) : a.jwt;
-    const res = await fetch(`${a.supabaseUrl}/functions/v1/run-agent`, {
+    const res = await fetch(`${a.supabaseUrl}/functions/v1/clay`, {
       method: "POST",
       headers: { "content-type": "application/json", Authorization: `Bearer ${driveJwt}` },
       body: JSON.stringify({ runId: next.id }),

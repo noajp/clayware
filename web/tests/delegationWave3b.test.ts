@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 const agentLoop = await import(new URL('../../supabase/functions/_shared/agentLoop.ts', import.meta.url).pathname);
-const dispatch = await import(new URL('../../supabase/functions/run-agent/dispatch.ts', import.meta.url).pathname);
+const dispatch = await import(new URL('../../supabase/functions/clay/dispatch.ts', import.meta.url).pathname);
 const delegation = await import(new URL('../../supabase/functions/_shared/delegationTools.ts', import.meta.url).pathname);
 const subLoop = await import(new URL('../../supabase/functions/_shared/subLoop.ts', import.meta.url).pathname);
 const spaceWorkers = await import(new URL('../../supabase/functions/_shared/spaceWorkers.ts', import.meta.url).pathname);

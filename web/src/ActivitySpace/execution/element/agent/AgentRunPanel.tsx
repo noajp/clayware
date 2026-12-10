@@ -103,7 +103,7 @@ function OutputItem({ output }: { output: AgentOutput }) {
 }
 
 /** A running run whose Workpad has been silent this long is stuck (its
- *  invocation died mid-turn): run-agent accepts a resume for it (its
+ *  invocation died mid-turn): clay accepts a resume for it (its
  *  STALE_MS), so the panel offers one next to Stop. */
 const STALE_RUNNING_MS = 10 * 60 * 1000;
 

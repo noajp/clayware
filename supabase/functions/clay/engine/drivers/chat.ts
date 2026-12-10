@@ -1,4 +1,4 @@
-// Clay's chat driver: a Copilot conversation on its session's run — moved verbatim from run-agent/index.ts (ATHP-022 Stage 1).
+// Clay's chat driver: a Copilot conversation on its session's run — moved verbatim from clay/index.ts (ATHP-022 Stage 1).
 // Shared run plumbing (ExecArgs, addStep, execute, …) stays in index.ts; this file imports it from there.
 
 import { type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
@@ -288,7 +288,7 @@ export async function chat(a: ExecArgs, said: string): Promise<void> {
     parentRunId: run.id,
     actorName: COPILOT_AGENT_NAME,
     startEngine: async (runId) => {
-      const res = await fetch(`${a.supabaseUrl}/functions/v1/run-agent`, {
+      const res = await fetch(`${a.supabaseUrl}/functions/v1/clay`, {
         method: "POST",
         headers: { "content-type": "application/json", Authorization: `Bearer ${a.jwt}` },
         body: JSON.stringify({ runId }),
@@ -523,7 +523,7 @@ export async function chat(a: ExecArgs, said: string): Promise<void> {
     const { data: armed } = await admin.from("agent_runs").update({ continuation_token: token, continuation_count: run.continuation_count + 1 })
       .eq("id", run.id).eq("status", "running").select("id").maybeSingle();
     if (!armed) return;
-    await fetch(`${a.supabaseUrl}/functions/v1/run-agent`, {
+    await fetch(`${a.supabaseUrl}/functions/v1/clay`, {
       method: "POST",
       headers: { "content-type": "application/json", Authorization: `Bearer ${a.jwt}` },
       body: JSON.stringify({ runId: run.id, continue: true, token }),

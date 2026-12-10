@@ -17,7 +17,7 @@
 //   - the failure classes a rehearsal can end in (§4.6).
 //
 // Nothing here touches the database or the network; the store lives in
-// promotionDrafts.ts, the driver in run-agent, the rehearsal substrate
+// promotionDrafts.ts, the driver in clay, the rehearsal substrate
 // in rehearsal.ts.
 
 import { canonicalJson } from "./integrationPlans.ts";

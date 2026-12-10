@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 const qt = await import(new URL('../../supabase/functions/_shared/questionTickets.ts', import.meta.url).pathname);
 const loop = await import(new URL('../../supabase/functions/_shared/agentLoop.ts', import.meta.url).pathname);
-const dispatch = await import(new URL('../../supabase/functions/run-agent/dispatch.ts', import.meta.url).pathname);
+const dispatch = await import(new URL('../../supabase/functions/clay/dispatch.ts', import.meta.url).pathname);
 import { questionTicketView } from '@/Function/shared/questionTicketModel';
 
 // Async question tickets (back-half B12): the ticket's shape is

@@ -21,7 +21,7 @@ import { appendRecords, brokenText, claimExtras, MOVED, readCell, readPublished,
 //     Artifacts id), and its sha256 is the row key, so the same file sent
 //     twice is read once and never paid for twice.
 //
-// It is not run-agent and not an automation (they presume an Element): one
+// It is not clay and not an automation (they presume an Element): one
 // call, one model request, one claim. The call is refused when the Space's
 // monthly AI budget is spent, and what it spent is added to it.
 

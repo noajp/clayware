@@ -4,7 +4,7 @@
 // the mechanical half of verification (the asymmetry the design buys
 // accuracy with): code checks the claims' shape, their sources and their
 // freshness BEFORE the verifier model is asked anything, and a failure
-// here is a revision the model never gets to judge away. Pure — run-agent
+// here is a revision the model never gets to judge away. Pure — clay
 // supplies the finish and the run's facts; the web mirror of the sealed
 // record lives in web/src/Function/audit/auditModel.ts, pinned by tests.
 

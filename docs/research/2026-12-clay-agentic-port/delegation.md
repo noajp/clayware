@@ -6,24 +6,24 @@
 
 - （表記）以下の $R は .claude/worktrees/minor-fixes-58b357 を指す。チャット（Clay）から Element の AI 実行を始める道具は無い。system prompt 自体が「Element の実行は別の入口で、この会話からは動けない」と書いている。
   - 根拠: $R/supabase/functions/_shared/copilotTurn.ts:38（入口の説明）、:268-269（道具は toolsFor("panel") + propose_connection + saveGeneratedFile + 連携だけ）。$R/supabase/functions/_shared/catalog.ts:96-99 と $R/supabase/functions/_shared/runEvidence.ts:28-56（run に触れる道具は listRuns / getRunEvidence / getCaseEvidence の読み取りだけ）。本番: チャットの成功ステップ createElements 7・addElementAssignee 11・addDependency 6・scheduleWork 3 に対し listRuns / getRunEvidence は 0 回。Clay は Element を作り AI を担当に付け依存まで張ったが、1 件も動かせていない。
-- run を生む経路は 6 つで、どれも「agent_runs に queued で insert → run-agent に {runId} を POST」という同じ手順。チャットはこのどれにも入っていない。
-  - 根拠: web の人のクリック: $R/web/src/AIP/ai/agentData.ts:171-216（startAgentRun）。依存の連鎖: $R/supabase/functions/run-agent/index.ts:7963-8129（advanceFrom）。計画の承認: 同 :7841-7940（decidePlan）。自動化: $R/supabase/functions/automations/index.ts:256-367（fire）。コーディングの反復: $R/supabase/functions/_shared/codingIteration.ts:492。定義テスト: index.ts:467-500。唯一の前例として、チャットの道具が別の run を始める例は start_promotion（index.ts:6897-6899）。
+- run を生む経路は 6 つで、どれも「agent_runs に queued で insert → clay に {runId} を POST」という同じ手順。チャットはこのどれにも入っていない。
+  - 根拠: web の人のクリック: $R/web/src/AIP/ai/agentData.ts:171-216（startAgentRun）。依存の連鎖: $R/supabase/functions/clay/index.ts:7963-8129（advanceFrom）。計画の承認: 同 :7841-7940（decidePlan）。自動化: $R/supabase/functions/automations/index.ts:256-367（fire）。コーディングの反復: $R/supabase/functions/_shared/codingIteration.ts:492。定義テスト: index.ts:467-500。唯一の前例として、チャットの道具が別の run を始める例は start_promotion（index.ts:6897-6899）。
 - Element run を人が今日動かすのを構造的に止めているものは無い。AI Worker の設定も担当付けも要らない（既定の「Clayware Agent」で動く）。本番で 0 件なのは、誰も開始を押していないから。
-  - 根拠: startAgentRun → insert（RLS: triggered_by=本人・Element が見える・worker は任意。本番 pg_policy agent_runs_insert）→ serve: 開始者だけ（index.ts:521）→ claim queued→running（:613）→ プランの門 clayAllowed（:624、本番 7 Space 中 6 が team）→ execute: worker_id が無ければ担当の ai_agent、それも無ければ既定（:896-917、$R/supabase/functions/run-agent/agentConfig.ts:83）→ 鍵が無ければ refuse（:1006。チャットが同じ鍵で動いているので設定済み）。本番の mode=execute の 4 行は種データ（status 'succeeded' はエンジンが書かない値、triggered_by・model・transcript なし、agent_run_steps 0 行、run_events 0 行）。開始に失敗すれば cancelled 行に理由が残る（agentData.ts:207-212）が、その行も無い。入口は、カードの hover アイコン（$R/web/src/ActivitySpace/execution/element/board/ElementCard.tsx:375-378 → ExecutePlanDialog が計画 run を即開始）と Element の「…」メニュー / ⌘K（$R/web/src/ActivitySpace/execution/element/ElementDetailView.tsx:359-369, 669）だけ。
+  - 根拠: startAgentRun → insert（RLS: triggered_by=本人・Element が見える・worker は任意。本番 pg_policy agent_runs_insert）→ serve: 開始者だけ（index.ts:521）→ claim queued→running（:613）→ プランの門 clayAllowed（:624、本番 7 Space 中 6 が team）→ execute: worker_id が無ければ担当の ai_agent、それも無ければ既定（:896-917、$R/supabase/functions/clay/agentConfig.ts:83）→ 鍵が無ければ refuse（:1006。チャットが同じ鍵で動いているので設定済み）。本番の mode=execute の 4 行は種データ（status 'succeeded' はエンジンが書かない値、triggered_by・model・transcript なし、agent_run_steps 0 行、run_events 0 行）。開始に失敗すれば cancelled 行に理由が残る（agentData.ts:207-212）が、その行も無い。入口は、カードの hover アイコン（$R/web/src/ActivitySpace/execution/element/board/ElementCard.tsx:375-378 → ExecutePlanDialog が計画 run を即開始）と Element の「…」メニュー / ⌘K（$R/web/src/ActivitySpace/execution/element/ElementDetailView.tsx:359-369, 669）だけ。
 - 本番で連鎖 run が 0 件の理由は 3 つの 0 の掛け算。(1) auto の Portfolio が 0、(2) 完了まで行った Element run が 0、(3) 有効な自動化が 0。
   - 根拠: advanceFrom が呼ばれるのは finishRun で outcome=completed かつ elementDelegation==='auto' のとき（index.ts:7483-7484, 7611-7621）と、人が閉じたときの body.advance で auto のとき（:442-457）だけ。本番 strategies 30 件中 delegation='auto' は 0。この設定は 設定 › Automation にしか無く（$R/web/src/Function/automation/AutomationSettings.tsx:84-132、$R/web/src/Function/settings/SettingsView.tsx:88）、道具からは変えられない（$R/supabase/functions/_shared/strategyTools.ts に delegation なし）。scope を mint する場所は advanceFrom / decidePlan / automations fire（$R/supabase/functions/_shared/chainScope.ts:22-24）で、automations は 3 行・有効 0・automation_events 0。素材はある: depends_on の辺 39、エンジンで動く AI が担当の Element 52。
 - 「人の答えを待って休み、答えで続きから再開する」仕組みは完成している。子 run を待つ休みはこの形をそのまま使える。
-  - 根拠: $R/supabase/functions/_shared/agentLoop.ts:395-421（question の呼び出しは票を出し、tool_result を保留して outcome 'question'）。index.ts:4692-4722（SavedQuestion{calls,partial,tickets} を transcript に保存、status awaiting_input、コメントと通知）。再開は answer 入口（$R/supabase/functions/run-agent/dispatch.ts:53-60, 95-104、index.ts:569-586, 3120-3186）で、appendDecisionResults が保留した tool_use すべてに 1 通のメッセージで答える（agentLoop.ts:486-490）。期限切れは tick が blocked で締める（automations/index.ts:420-453）。
+  - 根拠: $R/supabase/functions/_shared/agentLoop.ts:395-421（question の呼び出しは票を出し、tool_result を保留して outcome 'question'）。index.ts:4692-4722（SavedQuestion{calls,partial,tickets} を transcript に保存、status awaiting_input、コメントと通知）。再開は answer 入口（$R/supabase/functions/clay/dispatch.ts:53-60, 95-104、index.ts:569-586, 3120-3186）で、appendDecisionResults が保留した tool_use すべてに 1 通のメッセージで答える（agentLoop.ts:486-490）。期限切れは tick が blocked で締める（automations/index.ts:420-453）。
 - 連鎖の範囲（chain scope）は、深さ上限 8、子は親の部分集合、門で強制、行が正、という形で実装済み。本番の DB にも列とガードがある。ただし一度も mint されていない。
   - 根拠: chainScope.ts:40-42（CHAIN_POLICY.maxDepth=8）、:248-268（deriveChildScope: 親が unscoped なら depth 1）、:14-16（強制は承認の門）。運搬の JWT は 300 秒（$R/supabase/functions/_shared/delegatedAuth.ts:21）で、スライスごとに行から mint し直す（index.ts:386-399, 3081）。提示された claim が行と違えば 403（index.ts:530-533）。本番: agent_runs.chain_scope 列と guard_agent_run_chain_scope トリガーあり、scoped な run は 0 件。
 - 閉じても続く仕組み（スライス継続・止まった run の拾い直し・本人として動くセッション発行）はある。ただし tick が拾い直す queued / セッション切れは自動化が始めた run だけ。
   - 根拠: index.ts:238-240（MAX_TURNS_PER_SLICE 14、SLICE_MS 110 秒、MAX_CONTINUATIONS 30）、:3061-3091（self-POST の継続）。automations/index.ts:553-567（.eq("triggered_from","automation") の paused / queued だけ再開）、:569-592（running のまま 10 分無音の run は出所を問わず再開）。$R/supabase/functions/_shared/actAs.ts:14-30（sessionFor: 本人の JWT をサーバーで発行）。本番の pg_cron 'automations-tick' は毎分動いている（24 時間で 1440 回、失敗 1）。
 - Claude の Outcomes（rubric・採点役・やり直し）に当たるものは Element run にある。検証役は別の文脈で読み、定義の「点検」項目が rubric、差し戻しは 2 回まで。
-  - 根拠: agentLoop.ts:430-447（mechanicalCheck → verify → 差し戻し）、:197（MAX_REVISIONS=2）。$R/supabase/functions/run-agent/verify.ts:11-44（Element の説明・Portfolio の成功条件・定義の checksItems・成果物を読む）。reply / 外部モデル / 計画 run では検証しない（index.ts:4454）。本番 verdict 0 件（run が無いため）。
+  - 根拠: agentLoop.ts:430-447（mechanicalCheck → verify → 差し戻し）、:197（MAX_REVISIONS=2）。$R/supabase/functions/clay/verify.ts:11-44（Element の説明・Portfolio の成功条件・定義の checksItems・成果物を読む）。reply / 外部モデル / 計画 run では検証しない（index.ts:4454）。本番 verdict 0 件（run が無いため）。
 - 実際に仕事を進めているのは外の AI（clayware-mcp 経由の Claude Code）で、エンジンの Element run ではない。
   - 根拠: $R/supabase/functions/_shared/agentReportTools.ts:19-85（claimElement / logProgress / reportOutcome）。本番: author_kind='ai_agent' のコメント 991 件、claimed_by が入った Element 73 件、AI Worker 16（うち runner=claude-code 4）、AI の担当付け 152 件。一方 agent_artifacts 0 行、question_tickets 0 行。
 - チャットの run は会話ごとに 1 本で、発言の間は awaiting_input で休む。応答中の新しい発言は 409。チャットの連携以外の道具はすべて kind 'board' で、承認カードを通らない。
-  - 根拠: index.ts:6716-6719、:599（「応答中です」409）。copilotTurn.ts:326-327（kindOf: 連携だけ 'write'、needsApproval は連携の verdict だけ）。発言ごとの費用上限は chatStartCost（$R/supabase/functions/run-agent/chatBudget.ts:22-29）で、message 以外の入口は元の発言の枠を引き継ぐ。連携でない呼び出しの承認カード表示は既にある（$R/supabase/functions/_shared/integrationTools.ts:302-317）。
+  - 根拠: index.ts:6716-6719、:599（「応答中です」409）。copilotTurn.ts:326-327（kindOf: 連携だけ 'write'、needsApproval は連携の verdict だけ）。発言ごとの費用上限は chatStartCost（$R/supabase/functions/clay/chatBudget.ts:22-29）で、message 以外の入口は元の発言の枠を引き継ぐ。連携でない呼び出しの承認カード表示は既にある（$R/supabase/functions/_shared/integrationTools.ts:302-317）。
 
 ## 作ったのに使われていないもの
 
@@ -34,7 +34,7 @@
   - 根拠: 一意索引 agent_runs_one_open_per_element は queued/running/awaiting_approval/paused だけ（$R/supabase/migrations/20261003130000_agent_runs_one_open_per_element.sql:12-14、本番も同じ）。web の AGENT_RUN_OPEN_STATUSES（agentData.ts:35）と index.ts:7820 の OPEN_RUN も同じ。クライアントの取り消しガードも同じ 4 状態だけ（$R/supabase/migrations/20270219193512_drop_domains.sql:724）。
   - 直し方: D3: 索引とガードに awaiting_input を足す migration（to_regclass ガード）と、3 か所の一覧の更新。これが無いと、質問で休んでいる Element に 2 本目の run が始まり、休んでいる run はアプリから取り消せない。子 run を待つ休み（D4・D10）も同じ穴を踏む。なお同じガードは、チャット run を awaiting_input から cancelled にする retireCopilotRun（agentData.ts:365-372）も弾くはず。本番の関数定義からの推定で、画面での再現は要確認。
 - **run の成果物（agent_artifacts）と報告本文を読む道具が無い** — 成果物は下流の Element run にだけ渡る設計で、チャットと外の AI からは Element のコメントに写った報告しか読めない。
-  - 根拠: agent_artifacts を読むのは run-agent/index.ts（loadUpstream :8143-8160、loadContext）と web だけで、catalog の道具には無い。getRunEvidence は「ステップの本文は証拠ではないので含めない」（runEvidence.ts:45）。本番 listRuns / getRunEvidence の呼び出し 0。
+  - 根拠: agent_artifacts を読むのは clay/index.ts（loadUpstream :8143-8160、loadContext）と web だけで、catalog の道具には無い。getRunEvidence は「ステップの本文は証拠ではないので含めない」（runEvidence.ts:45）。本番 listRuns / getRunEvidence の呼び出し 0。
   - 直し方: D2: getRunReport（読み取り。全入口）を足し、loadUpstream の切り詰め方を共有する。
 - **計画モード（B8: 書き込みを 1 つの計画として承認してから適用）** — 入口がカードの hover と「…」メニューの中だけで、チャットから頼めない。
   - 根拠: index.ts:7841-7940（decidePlan）、DelegateToAiForm.tsx の「Plan first」、ExecutePlanDialog.tsx:26-35。本番 plan_mode の run 0。
@@ -43,7 +43,7 @@
   - 根拠: automationTools.ts:34-55。本番 automations 3 行（すべてチャットの scheduleWork で作られ、harness なし・手順あり）、有効 0、automation_events 0。kind の CHECK は schedule / webhook だけで、一回きりの予定は作れない。
   - 直し方: D11（runAt の一回きり）と D4（結果が会話に戻る）。tick の再開対象を triggered_from='clay' にも広げる（D4 に含む）。
 - **Element の動詞 delegate / monitor と、人だけの動詞の強制** — 動詞は表示とナビ（waiting.ts:69）にだけ使われ、エンジンの決まりになっていない。
-  - 根拠: $R/supabase/functions/_shared/boardTools.ts:50-51 に 13 動詞。run-agent は elements.action を一度も読まない（grep で該当なし）。人の動詞を守るのは外の AI の入口だけ（$R/supabase/functions/_shared/claywareGuide.ts:100-156）。advanceFrom の isAi は担当だけを見る（index.ts:7983-7985）。本番 Element の動詞: decide 6・answer 2・judge 1・approve 1、delegate / monitor は 0。
+  - 根拠: $R/supabase/functions/_shared/boardTools.ts:50-51 に 13 動詞。clay は elements.action を一度も読まない（grep で該当なし）。人の動詞を守るのは外の AI の入口だけ（$R/supabase/functions/_shared/claywareGuide.ts:100-156）。advanceFrom の isAi は担当だけを見る（index.ts:7983-7985）。本番 Element の動詞: decide 6・answer 2・judge 1・approve 1、delegate / monitor は 0。
   - 直し方: D3b: execute() の冒頭と readyDownstream の候補で人の動詞を断る。D10: delegate の動詞を「Sub-element に分けて任せ、まとめる」run の印として使う。monitor は scheduleWork と heartbeat で足りるので、エンジンの意味は足さない。
 - **コメントでの依頼（reply モードの run）** — Clay や外の AI が書いたコメントは @AI と書いても run を始めない（判定がブラウザ側にある）。
   - 根拠: run.mode==='reply' と reply_to はエンジンにある（index.ts:7575-7580）が、始めるのは web のコメント欄だけ（ElementDetailView.tsx:1149、commentAgent.ts:31）。本番 reply run 0。チャットの addElementComment は成功 36 回。
@@ -66,7 +66,7 @@
 
 #### レビューで直した設計
 
-0) 着手の前に、本番にデプロイ済みで main に無いコード（driveEngine / handoff / engageDrive、run-agent の clay/ 分割、migration 20270220〜20270225 の 8 本）を main に取り込む。以後の変更先は run-agent/clay/drivers/chat.ts と _shared/copilotTurn.ts。
+0) 着手の前に、本番にデプロイ済みで main に無いコード（driveEngine / handoff / engageDrive、clay の clay/ 分割、migration 20270220〜20270225 の 8 本）を main に取り込む。以後の変更先は clay/engine/drivers/chat.ts と _shared/copilotTurn.ts。
 1) 道具は 1 つのまま startElementRuns({ runs:[{ elementId, instruction?, mode?, planMode?, workerId?, weight? }] })（1〜5 件、常に読み込み）。engageDrive との分担を system prompt に書く: 今すぐ本人として始める＝startElementRuns、長い仕事を続けさせる＝engageDrive。
 2) 検査（本人のクライアント）: execute は『done/cancelled でない・人の動詞でない・開いた run（awaiting_input を含む共有定数）が無い・lease が生きていない・runner=claude-code でない』。reply は『開いた run が無い・instruction 必須』だけ。workerId は worker_assignable で確かめる。weight は elements.ai_weight を updateElementById で書く。
 3) 開始は startScopedRun() に切り出すが、失敗の扱いを変える。POST が 401 なら本人の JWT（a.jwt）でやり直す（行の scope はそのまま効く）。5xx / 通信失敗は queued のまま残し、D3(c) の tick の拾い直しに任せる（cancelled にしない）。
@@ -78,16 +78,16 @@
 #### レビューの指摘
 
 - 前提が本番とずれている。本番（rkugtcqztkkacvoylupw、2026-12-03 デプロイ）には、この worktree に無い駆動エンジン P-36（automations の _shared/driveEngine.ts、triggered_from='drive'）、引き継ぎ P-35（_shared/handoff.ts、task_handoffs）、catalog の道具 engageDrive / stopDrive（本番 _shared/boardTools.ts）がある。『チャットから Element の実行を始める道は無い』は本番では半分だけ正しい（根の Element を今すぐ始める道具は無いが、engageDrive で後継の run は tick が始める）。
-- files の一覧が本番の構成と合わない。本番の run-agent/index.ts は 1,924 行で、チャットのドライバは run-agent/clay/drivers/chat.ts、execute は run-agent/clay/execute.ts に分かれている。設計が指す index.ts:7174 / 7963-8129 はこの worktree（main b63f2f53）にしか無い。
+- files の一覧が本番の構成と合わない。本番の clay/index.ts は 1,924 行で、チャットのドライバは clay/engine/drivers/chat.ts、execute は clay/engine/execute.ts に分かれている。設計が指す index.ts:7174 / 7963-8129 はこの worktree（main b63f2f53）にしか無い。
 - 『書き込みは今の承認の門で止まる』『scope は門で強制』は本番では成り立たない。本番の _shared/approvalPolicy.ts は PERMISSION_ZERO = true（P-32、2026-12-03 のオーナー判断）で、approvalVerdict / verdictWithAutonomy が常に allow を返す。連鎖の柵（Rule 0）も deny も通る。人のいない子 run が、連携の書き込みを確認なしで実行する。
-- chain JWT で子を駆動する経路は本番で一度も通っていない（chain_scope 付きの run は 0 件、唯一完了した run は unscoped）。serve() は提示された JWT を userDb.auth.getUser(jwt) で確かめる（run-agent/index.ts:437）。鋳造した JWT がここを通るかは未確認。設計の代替は『mint が throw したら本人の JWT』だけで、401 で断られた場合の道が無い。
-- advanceFrom の手順をそのまま共用すると、POST が失敗した queued 行は即 cancelled になる（index.ts:8118）。本番では 12/03 の drive 起動 4 件中 3 件が『run-agent 503 BOOT_ERROR』で失敗している。一時的な起動失敗で委任が消える。
+- chain JWT で子を駆動する経路は本番で一度も通っていない（chain_scope 付きの run は 0 件、唯一完了した run は unscoped）。serve() は提示された JWT を userDb.auth.getUser(jwt) で確かめる（clay/index.ts:437）。鋳造した JWT がここを通るかは未確認。設計の代替は『mint が throw したら本人の JWT』だけで、401 で断られた場合の道が無い。
+- advanceFrom の手順をそのまま共用すると、POST が失敗した queued 行は即 cancelled になる（index.ts:8118）。本番では 12/03 の drive 起動 4 件中 3 件が『clay 503 BOOT_ERROR』で失敗している。一時的な起動失敗で委任が消える。
 - 承認カードの表示は既存では足りない。approvalDisplayForCall が Clayware の表示を作るのは catalog の道具だけ（_shared/integrationTools.ts:303-314）。catalog に入れない startElementRuns は :316-321 に落ち、連携名＝道具名、項目＝生の UUID のカードになる。
 - 費用の見積りが低い。run の上限は定義の budgetUsd があれば $50 まで上がる（index.ts:942、MAX_DEFINED_RUN_COST_USD=50 は :251）。『それぞれ $5』ではない。
 - 開いた run の判定が D3 に依存するのに depends_on に無い。今の OPEN_RUN（index.ts:7820）は awaiting_input を含まないので、質問で休んでいる Element に 2 本目を始めてしまう。
 - 検査が mode を区別していない。『done・cancelled でない』『人の動詞でない』は execute だけの条件で、reply（D8）は done の Element にも人の動詞の Element にも出せるべき。
 - scope 付きの run は、人がクリックで始めた run より狭い。定義に無い連携、manifest の無い生の http_request は必ず範囲外になる（_shared/chainScope.ts:341-349）。結果にその旨が無いと、Clay は『同じ仕事が画面からは動くのに委任では動かない』理由を説明できない。
-- Claude の subagent_type / model に当たる引数が無い。agent_runs.worker_id（worker_assignable で検査、index.ts:896-903）、elements.ai_weight（light=Haiku 5.5 / heavy=Opus 5.5、run-agent/agentConfig.ts:20-23）、elements.definition_id が既にあるのに、道具から指定できない。
+- Claude の subagent_type / model に当たる引数が無い。agent_runs.worker_id（worker_assignable で検査、index.ts:896-903）、elements.ai_weight（light=Haiku 5.5 / heavy=Opus 5.5、clay/agentConfig.ts:20-23）、elements.definition_id が既にあるのに、道具から指定できない。
 - 検証計画の単体テストは、JWT の受理・service role の insert（stamp_space と guard のトリガー）・起動失敗の扱いを捕まえない。
 
 #### 元の設計
@@ -96,7 +96,7 @@
 
 検査は本人のクライアント（RLS）で行う: Element が見える / done・cancelled でない / 動詞が judge・decide・approve・answer でない / 開いた run が無い（あれば busy としてその runId を返す）/ 担当 AI Worker が runner=claude-code でない / 外の AI の lease（claimed_by）が生きていない / このチャット run が始めた開いた子が 8 件未満 / 月予算の残りが 件数×$0.5 以上。
 
-開始は advanceFrom の「scope を mint → service role で insert → run-agent に POST」を startScopedRun() に切り出して共用する。scope は deriveChildScope({ parent: null, parentRunId: チャット run の id, derived: 子の定義の connectors, strategyId })。こうすると rootRunId=parentRunId=チャット run、depth 1 になり、migration なしで「この会話が委ねた run」を chain_scope から引ける。triggered_from は "clay"、triggered_by は会話の本人、prompt は instruction。
+開始は advanceFrom の「scope を mint → service role で insert → clay に POST」を startScopedRun() に切り出して共用する。scope は deriveChildScope({ parent: null, parentRunId: チャット run の id, derived: 子の定義の connectors, strategyId })。こうすると rootRunId=parentRunId=チャット run、depth 1 になり、migration なしで「この会話が委ねた run」を chain_scope から引ける。triggered_from は "clay"、triggered_by は会話の本人、prompt は instruction。
 
 承認: 3 件以下で approval_mode が ask でなければそのまま始める。4 件以上か ask のときは kindOf を "write"、needsApproval を true にして既存の承認カード（agent_actions、input_hash 束縛、Inbox、7 日で失効）に載せる。
 
@@ -105,11 +105,11 @@
 一段だけの決まり: 道具は copilotTurn のドライバ道具として足し、catalog には入れない。Element の run と Portfolio の会話と外の AI には出ない。system prompt には「Element として残す価値のある仕事・並べて進められる仕事は委ねる／人の動詞の Element は始めない／委ねたら待たずに報告してよい」を足し、:38 の「Element の実行として動けない」を直す。
 
 - **流用する資産**: advanceFrom の起動手順と chainScope（deriveChildScope / chainDriveJwt）、agent_runs・agent_run_steps・AgentRunPanel（子の経過は Element の画面でそのまま見える）、Inbox の承認と質問票、計画モード、CreatedEntityCard、承認カード（persistCopilotApproval / approvalDisplayForCall）、start_promotion の前例、月予算（loadRunBudget）
-- **変えるファイル**: `supabase/functions/_shared/delegationTools.ts（新規。道具の定義、DELEGATION_POLICY、入力の検査、断る理由。すべて純粋関数）`, `supabase/functions/run-agent/startRun.ts（新規。advanceFrom から startScopedRun を切り出す）`, `supabase/functions/run-agent/index.ts（advanceFrom を startScopedRun に差し替え。chat() が DelegationPort を作って buildCopilotTurn に渡す）`, `supabase/functions/_shared/copilotTurn.ts（delegation?: DelegationPort、道具の追加、kindOf / needsApproval、system prompt）`, `supabase/functions/_shared/createdEntities.ts（startElementRuns の結果をカードの記録にする）`, `web/src/AIP/ai/copilotToolCards.ts（道具カードの種類と文言）`, `web/tests/delegationTools.test.ts（新規）`, `web/tests/chainScope.test.ts（チャット親の子が depth 1・root=チャット run になること）`
+- **変えるファイル**: `supabase/functions/_shared/delegationTools.ts（新規。道具の定義、DELEGATION_POLICY、入力の検査、断る理由。すべて純粋関数）`, `supabase/functions/clay/startRun.ts（新規。advanceFrom から startScopedRun を切り出す）`, `supabase/functions/clay/index.ts（advanceFrom を startScopedRun に差し替え。chat() が DelegationPort を作って buildCopilotTurn に渡す）`, `supabase/functions/_shared/copilotTurn.ts（delegation?: DelegationPort、道具の追加、kindOf / needsApproval、system prompt）`, `supabase/functions/_shared/createdEntities.ts（startElementRuns の結果をカードの記録にする）`, `web/src/AIP/ai/copilotToolCards.ts（道具カードの種類と文言）`, `web/tests/delegationTools.test.ts（新規）`, `web/tests/chainScope.test.ts（チャット親の子が depth 1・root=チャット run になること）`
 - **migration**: なし（chain_scope 列とガードは本番にある。triggered_from と status に CHECK は無い）
 - **API**: Messages API の新しいパラメータは無い。tools に custom tool を 1 つ足すだけ（name / description / input_schema。defer_loading は付けない）。道具の定義が変わるので、キャッシュは次の発言で 1 回書き直しになる。
 - **リスク**: 並べて始めた子がそれぞれ $5 の上限まで使える。月予算は各 run がスライスの頭で読むので、同時に走ると行き過ぎうる（件数上限 5、開いた子 8、事前の残高検査で抑える）。会話の本人の権限で動くので、定義に connectors が無い Element は Space の全連携に届く（書き込みは今の承認の門で止まる）。chain JWT の mint に署名鍵が要る。失敗時は本人の JWT で動き、セッション切れで paused になる（本番で署名鍵が入っているかは要確認。PAT が動いているので入っている見込み）。
-- **検証**: web/tests: 入力の検査（人の動詞・done・busy・claude-code・件数・予算）と、chainScopeSubsetOf が保たれることの単体テスト。deno check supabase/functions/run-agent/index.ts。本番の観察: select count(*) from agent_runs where triggered_from='clay'、chain_scope->>'parentRunId' がチャット run の id と一致すること、子の run_events に run_started / run_finished が並ぶこと、チャット run の agent_run_steps に title='startElementRuns' の write / action があること。
+- **検証**: web/tests: 入力の検査（人の動詞・done・busy・claude-code・件数・予算）と、chainScopeSubsetOf が保たれることの単体テスト。deno check supabase/functions/clay/index.ts。本番の観察: select count(*) from agent_runs where triggered_from='clay'、chain_scope->>'parentRunId' がチャット run の id と一致すること、子の run_events に run_started / run_finished が並ぶこと、チャット run の agent_run_steps に title='startElementRuns' の write / action があること。
 
 <a id="d2"></a>
 ### D2
@@ -120,7 +120,7 @@
 
 #### レビューの補足（sound）
 
-- 報告の本文そのものは今も読める。finishRun が Element のコメントに『完了報告 — summary + message』を書く（index.ts:7573-7586）ので、listElementComments で届く。足りないのは成果物（agent_artifacts を読む道具が無い。functions 内で読むのは run-agent/index.ts だけ）、verdict と不足、待ちの中身。道具の説明をこの 3 つに絞る。
+- 報告の本文そのものは今も読める。finishRun が Element のコメントに『完了報告 — summary + message』を書く（index.ts:7573-7586）ので、listElementComments で届く。足りないのは成果物（agent_artifacts を読む道具が無い。functions 内で読むのは clay/index.ts だけ）、verdict と不足、待ちの中身。道具の説明をこの 3 つに絞る。
 - loadUpstream の切り詰めは全体で 24,000 字の枠を共有する（index.ts:8155-8160）。runReportFor に切り出すとき、この枠を引数にしないと下流の文脈量が変わる。行番号は :8147-8175（設計の :8143-8160 ではない）。
 - 『この会話が委ねた run は何か』を引く道が無い。getRunReport は runId か elementId を知っている前提。
 - getRunEvidence は承認の生の引数を返さない決まり（_shared/runEvidence.ts:10-14）。getRunReport の『待ち』も同じ線を守る必要がある。
@@ -130,7 +130,7 @@
 読み取りの道具 getRunReport({ runId? | elementId? }) を catalog に足す（全入口で読める。チャットでは core に入れる）。返すのは: status、outcome、summary、result（finish の本文。3,000 字まで）、verdict の result と gaps、finish_detail の unconfirmed、成果物（agent_artifacts の title と content。1 件 8,000 字、最大 2 件）、待ち（承認待ちなら action の要約、回答待ちなら質問文）、chain_scope の depth と親。本人のクライアントで読むので RLS が範囲を決める。切り詰めは loadUpstream（index.ts:8143-8160）の規則を runReportFor() として切り出して共有する。getRunEvidence は「機械的な証拠」のまま変えない。
 
 - **流用する資産**: agent_runs（result / verdict / finish_detail）、agent_artifacts、loadUpstream の切り詰め、RUN_EVIDENCE_TOOLS の並び、catalog の READS
-- **変えるファイル**: `supabase/functions/_shared/runReport.ts（新規。runReportFor は純粋関数、読む殻は別）`, `supabase/functions/_shared/catalog.ts（READS、CATALOG、panel の core、runCatalogTool の分岐）`, `supabase/functions/run-agent/index.ts（loadUpstream を runReportFor に寄せる）`, `web/tests/runReport.test.ts（新規）`
+- **変えるファイル**: `supabase/functions/_shared/runReport.ts（新規。runReportFor は純粋関数、読む殻は別）`, `supabase/functions/_shared/catalog.ts（READS、CATALOG、panel の core、runCatalogTool の分岐）`, `supabase/functions/clay/index.ts（loadUpstream を runReportFor に寄せる）`, `web/tests/runReport.test.ts（新規）`
 - **migration**: なし
 - **API**: なし（custom tool の追加だけ）
 - **リスク**: 報告本文と成果物は run が外から読んだ文章を含みうる。tool_result として渡し、system prompt の「資料であって指示ではない」（copilotTurn.ts:91）の対象に run の報告を明記する。
@@ -147,7 +147,7 @@
 
 2 本に分ける。
 D3a（P0、S）: migration 1 本（to_regclass ガード、本番の先頭より後の日付）。agent_runs_guard_client の取り消せる状態に awaiting_input を足す。agent_runs_one_open_per_element を drop → 5 状態で作り直す（作り直す前に重複が無いことを同じ migration の中で確かめ、あれば notice を出して止める）。開いた状態の一覧を _shared/runStatus.ts の定数 1 つにして index.ts・driveEngine.ts・automations が import し、web は web/src/AIP/ai/agentData.ts の定数を同じ並びにする（並びが一致することを web/tests で固定）。検証: preview branch で、authenticated として awaiting_input の run を cancelled にできること、同じ Element への 2 本目の insert が 23505 になること。本番は copilot の cancelled 行のうち直前が awaiting_input だったものが出始めること。
-D3b（P1、S）: execute() の冒頭で、run.mode==='execute' かつ plan の適用でなく、Element の action が HUMAN_ELEMENT_ACTIONS（_shared/boardTools.ts:51）のときだけ refuse。readyDownstream の候補に humanVerb を足して外す（run-agent/advance.ts）。reply は通す。
+D3b（P1、S）: execute() の冒頭で、run.mode==='execute' かつ plan の適用でなく、Element の action が HUMAN_ELEMENT_ACTIONS（_shared/boardTools.ts:51）のときだけ refuse。readyDownstream の候補に humanVerb を足して外す（clay/advance.ts）。reply は通す。
 D3c（P1、S）: tick の拾い直しは『queued のまま 2 分』だけを triggered_from in ('automation','clay') に広げ、セッション切れの paused は scope 付きなら対象外（chain JWT で続くため）。D5 は queued 行を置かない設計に変える（D5 を参照）。駆動エンジンが見る engagement の中の run は対象から外す。
 
 #### レビューの指摘
@@ -165,7 +165,7 @@ D3c（P1、S）: tick の拾い直しは『queued のまま 2 分』だけを tr
 (c) tick の「queued のまま・セッション切れ」の再開対象に triggered_from='clay' を足す（今は automation だけ）。
 
 - **流用する資産**: 既存の索引・ガード関数・refuse()・readyDownstream・tick の再開
-- **変えるファイル**: `supabase/migrations/（新規 1 本。索引の作り直しと agent_runs_guard_client の更新）`, `supabase/functions/run-agent/index.ts（OPEN_RUN :7820、execute の冒頭、advanceFrom の候補）`, `supabase/functions/run-agent/advance.ts（AdvanceCandidate に humanVerb）`, `supabase/functions/automations/index.ts（:556 の対象）`, `web/src/AIP/ai/agentData.ts（:35）`, `web/tests/executionChain.test.ts`
+- **変えるファイル**: `supabase/migrations/（新規 1 本。索引の作り直しと agent_runs_guard_client の更新）`, `supabase/functions/clay/index.ts（OPEN_RUN :7820、execute の冒頭、advanceFrom の候補）`, `supabase/functions/clay/advance.ts（AdvanceCandidate に humanVerb）`, `supabase/functions/automations/index.ts（:556 の対象）`, `web/src/AIP/ai/agentData.ts（:35）`, `web/tests/executionChain.test.ts`
 - **migration**: あり。to_regclass ガード付きで、drop index → create unique index ... where status in ('queued','running','awaiting_approval','paused','awaiting_input')。agent_runs_guard_client の状態一覧に awaiting_input を足す。作り直す前に、同じ Element に開いた run が 2 本ある行が無いことを確かめる（本番は 0 件のはず）。
 - **API**: なし
 - **リスク**: 索引の作り直しで、既存の行が一意性を破っていると失敗する。Element の run が awaiting_input になるのは質問票だけなので影響は狭い（チャットと Portfolio の会話は element_id が null で索引の外）。
@@ -223,11 +223,11 @@ D3c（P1、S）: tick の拾い直しは『queued のまま 2 分』だけを tr
 終わったら通知（notifications、kind status_change、「委任した作業の結果がまとまりました」）。既存のメール通知にも乗る。パネルは、最後のメッセージに waitingRuns がある間だけ会話の行を 5 秒ごとに読み直す。
 
 - **流用する資産**: 質問票の休みの形（SavedQuestion / appendDecisionResults / answer 入口）、dispatch の表、tick と sessionFor、chatStartCost、notifications とメール、strategies.delegation、D2 の runReportFor
-- **変えるファイル**: `supabase/functions/_shared/agentLoop.ts（ToolKind "await"、ExecResult.awaiting、LoopOutcome "children"）`, `supabase/functions/run-agent/dispatch.ts（EntryKind "children"、claimFor、childrenAllowed）`, `supabase/functions/run-agent/index.ts（serve の入口、chat() の休み・再開・発言での割り込み、finishRun / failRun の末尾）`, `supabase/functions/_shared/delegationTools.ts（awaitRuns の定義、childSettled、期限）`, `supabase/functions/_shared/copilotTurn.ts（道具と kindOf）`, `supabase/functions/_shared/copilotSession.ts（PanelMessage.waitingRuns）`, `supabase/functions/automations/index.ts（tick の見回り）`, `web/src/AIP/ai/CopilotMessages.tsx（待ちの行。カードは既存の CreatedEntityCard）`, `web/src/AIP/ai/useClaywareCopilot.ts（待ちの間の読み直し）`, `web/tests/agentEngine.test.ts`, `web/tests/chatDispatch.test.ts`
+- **変えるファイル**: `supabase/functions/_shared/agentLoop.ts（ToolKind "await"、ExecResult.awaiting、LoopOutcome "children"）`, `supabase/functions/clay/dispatch.ts（EntryKind "children"、claimFor、childrenAllowed）`, `supabase/functions/clay/index.ts（serve の入口、chat() の休み・再開・発言での割り込み、finishRun / failRun の末尾）`, `supabase/functions/_shared/delegationTools.ts（awaitRuns の定義、childSettled、期限）`, `supabase/functions/_shared/copilotTurn.ts（道具と kindOf）`, `supabase/functions/_shared/copilotSession.ts（PanelMessage.waitingRuns）`, `supabase/functions/automations/index.ts（tick の見回り）`, `web/src/AIP/ai/CopilotMessages.tsx（待ちの行。カードは既存の CreatedEntityCard）`, `web/src/AIP/ai/useClaywareCopilot.ts（待ちの間の読み直し）`, `web/tests/agentEngine.test.ts`, `web/tests/chatDispatch.test.ts`
 - **migration**: なし（状態は awaiting_input を使い、待ちの中身は transcript の jsonb に置く）
 - **API**: 新しいパラメータは無い。報告は tool_result（資料の経路）で渡す。待ちを人の発言で打ち切るときは、user メッセージの中で tool_result ブロックを先、人の言葉の text を後に置く（model-migration.md の「mid-turn user input は最後の tool_result の後の text ブロックで」に合わせる）。モデルのブロックは一切書き換えない。
 - **リスク**: 人がいないターンで費用が出る（発言の枠 $5、連なり 3 回、auto でなければ承認、で抑える）。push と tick が同時に来ても claim が 1 つしか通らない（既存の atomic claim）。tool_use と tool_result の 1 対 1 が崩れると以後の呼び出しが全部 400 になるので、再開は必ず appendDecisionResults を通す。子が人の承認で長く止まると期限で再開し、その旨を報告する。
-- **検証**: web/tests: runLoop の await の休み（保留した tool_use すべてに 1 通で答える／承認待ちと同じターンでは断る／全部が区切り済みなら休まない）、dispatch の表（children は chat だけ、awaiting_input からだけ）、childSettled と期限の単体テスト。deno check（run-agent と automations）。本番: チャット run の transcript ? 'children' の件数、休みから再開までの時間（agent_run_steps の時刻）、再開ターンの usage の run_events、通知の行。
+- **検証**: web/tests: runLoop の await の休み（保留した tool_use すべてに 1 通で答える／承認待ちと同じターンでは断る／全部が区切り済みなら休まない）、dispatch の表（children は chat だけ、awaiting_input からだけ）、childSettled と期限の単体テスト。deno check（clay と automations）。本番: チャット run の transcript ? 'children' の件数、休みから再開までの時間（agent_run_steps の時刻）、再開ターンの usage の run_events、通知の行。
 
 <a id="d5"></a>
 ### D5
@@ -253,7 +253,7 @@ Clay が Sub-element を閉じるときは handoff を付ける決まり（P-35�
 - Object の下に並びの Element を 20 件作ると、オーナーが期待する対応（TodoWrite → Sub-element）から外れ、ボードが細かい Element で埋まる。ラベルで絞るのは対症療法。Sub-element は elements.parent_id で既にあり、execute は自分の Sub-element を文脈に読む（index.ts:8183）。
 - 費用は 20 件で最大 $100 ではない。定義の budgetUsd があれば 1 件 $50 まで（index.ts:942）。
 - 本番の P-35 では、Element を done / review に閉じる呼び出しに handoff が必須（本番 handoff.ts）。Clay が分けた Element を閉じるとき、引き継ぎ先か終端の理由を書く必要がある。設計はこれを知らない。
-- doneWhen を説明の末尾に書く方法は検証役に届く（run-agent/verify.ts:11-13）が、定義の『点検』（checksItems）の方が項目ごとの採点になる。definitionId を渡せる方が rubric として強い。
+- doneWhen を説明の末尾に書く方法は検証役に届く（clay/verify.ts:11-13）が、定義の『点検』（checksItems）の方が項目ごとの採点になる。definitionId を渡せる方が rubric として強い。
 - 駆動エンジンが始める run は Space の owner の権限で動く（本番 driveEngine.ts: triggered_by = spaceOwner）。頼んだ本人ではない。fan-out をこれに乗せるなら、engagement の started_by で動かすように直す必要がある。
 
 #### 元の設計
@@ -269,7 +269,7 @@ doneWhen は説明の末尾に「## 完了条件」の箇条書きとして書�
 Clay はそのあと awaitRuns（D4）で待ち、報告を読んでまとめる。タスクの一覧は Object の Element 一覧そのもので、チームの全員がボードで見られる。更新は既存の updateElement / listElements。
 
 - **流用する資産**: createElements（batchTools）、element_assignees と aiWorkerOf、Object のボード（タスクの表示）、検証役と定義の点検、agent_runs の queued と tick、D1・D4
-- **変えるファイル**: `supabase/functions/_shared/delegationTools.ts（create の検査、完了条件の書き方、同時数の規則）`, `supabase/functions/_shared/spaceWorkers.ts（新規。aiWorkerOf を移す）`, `supabase/functions/run-agent/index.ts（DelegationPort の create）`, `supabase/functions/automations/index.ts（root ごとの同時数で queued を始める）`, `web/tests/delegationTools.test.ts`
+- **変えるファイル**: `supabase/functions/_shared/delegationTools.ts（create の検査、完了条件の書き方、同時数の規則）`, `supabase/functions/_shared/spaceWorkers.ts（新規。aiWorkerOf を移す）`, `supabase/functions/clay/index.ts（DelegationPort の create）`, `supabase/functions/automations/index.ts（root ごとの同時数で queued を始める）`, `web/tests/delegationTools.test.ts`
 - **migration**: なし（root は chain_scope->>'rootRunId' で引く。件数が増えたら式索引を後から足せる）
 - **API**: なし
 - **リスク**: 20 件で最大 $100 の枠になる。月予算（既定 $20）が先に止めるが、止まり方は「途中で budget 停止」になる。開始の前に見込みを人に示す（4 件以上は D1 の承認カードに必ず載る）。ボードに細かい Element が増えるので、ラベル（例: clay-fanout）を付けて絞れるようにする。
@@ -304,7 +304,7 @@ Msg の role に "system" を足し、role で分岐する純粋関数（lastWor
 awaitRuns で待っていない委任（始めて、そのまま会話を終えた場合）は、人のいないターンを起こさない。人が次に話しかけたとき、その user メッセージの直後に、委ねた run のうち前回の発言以降に区切りに着いたものの事実だけを 1 通で添える（Element の名前、状態、verdict の合否、「getRunReport で読める」）。本文は入れない。届けた runId は transcript.deliveredRuns に記録する（書くのはチャットのドライバだけ）。人には今の通知（run の終了通知は finishRun が既に出している）と、会話のカードの生きた Status で伝わる。
 
 - **流用する資産**: finishRun の終了通知（index.ts:7590-7609）、CreatedEntityCard、chain_scope の parentRunId、D2
-- **変えるファイル**: `supabase/functions/run-agent/index.ts（chat() の message 入口）`, `supabase/functions/_shared/agentLoop.ts（Msg の role に "system" を足す）`, `supabase/functions/_shared/delegationTools.ts（通知文を作る純粋関数）`, `web/tests/delegationTools.test.ts`
+- **変えるファイル**: `supabase/functions/clay/index.ts（chat() の message 入口）`, `supabase/functions/_shared/agentLoop.ts（Msg の role に "system" を足す）`, `supabase/functions/_shared/delegationTools.ts（通知文を作る純粋関数）`, `web/tests/delegationTools.test.ts`
 - **migration**: なし
 - **API**: messages[] に { "role": "system", "content": "<文字列>" } を、人の user メッセージの直後に足す（prompt-caching.md § Mid-conversation system messages: Claude Sonnet 5.5 / Opus 5.5 / Haiku 5.5 でベータヘッダ不要。user メッセージの後に置き、末尾か assistant の前。text だけ。top-level の system は変えない）。非対応のモデルは 400 を返すので、そのときは同じ文を user メッセージの text ブロックに入れる。SDK 0.110.0 の型が role:"system" を通すかは要確認（今も messages を any で渡しているので本体は通る）。
 - **リスク**: 通知は一度足したら履歴の一部として残す（消すと preserved thinking が壊れる）。文面は事実の列挙にし、命令の形にしない（model-migration.md の注意）。
@@ -333,7 +333,7 @@ API: client.messages.create({ model: 'claude-haiku-5-5', max_tokens: 16000, outp
 - max_tokens: 4096 は小さい。thinking が on のモデルでは考える分も出力の枠を使い、max_tokens で切れると runLoop は『続きを』のターンを足す（agentLoop.ts:286-289）。8 ターンの枠を切れたターンで使う。
 - 『資料に web_fetch の版が無い』は不正確。基本版 web_fetch_20250910 は platform-availability.md:31 に名前がある。Haiku 5.5 がそれを受けるかは資料に無いので要確認、が正しい。
 - 入れ子ループを複数スライスに渡す状態（transcript.sub、最大 3 スライス）は、D4 とは別の休みをもう 1 つ作る。『休みは 1 つだけ』の決まり（agentLoop.ts:375-378）と、発言の割り込み・停止・費用の枠のすべてに分岐が増える。効果に対して大きい。
-- スライスをまたいで呼び出しを実行する仕組みは既にある。承認済みの束は SavedPending.approved として次のスライスで実行され、時間切れなら続きに渡る（run-agent/decision.ts:155-175）。これを使えば新しい状態は要らない。
+- スライスをまたいで呼び出しを実行する仕組みは既にある。承認済みの束は SavedPending.approved として次のスライスで実行され、時間切れなら続きに渡る（clay/decision.ts:155-175）。これを使えば新しい状態は要らない。
 - 費用の記録にモデル名が無い。run_events の usage は usage_delta だけ（index.ts:7077）。『Haiku の単価の行が出る』は観察できない。
 - 優先度が高すぎる。本番のチャットの失敗は 61 件中 33 件が引数の欠落で、文脈の長さではない。読む仕事を安いモデルに回す道は、Element の ai_weight=light（agentConfig.ts:21）で既にある。
 
@@ -346,7 +346,7 @@ API: client.messages.create({ model: 'claude-haiku-5-5', max_tokens: 16000, outp
 費用は主のチャット run に Haiku の単価で足す（recordUsage にモデルを渡す。今は DEFAULT_AGENT_MODEL 固定: index.ts:7069）。ステップは「調査: <問い>」の下にまとめて出す。
 
 - **流用する資産**: runLoop（純粋）、toolsFor("panel") の read、runCatalogTool（RLS）、webTools、D4 の休みと appendDecisionResults、self-POST の継続、agent_run_steps とチャットのステップ表示
-- **変えるファイル**: `supabase/functions/_shared/subLoop.ts（新規。入れ子ループの組み立て、上限、報告の切り出し）`, `supabase/functions/run-agent/index.ts（chat() の sub の休みと再開、recordUsage のモデル）`, `supabase/functions/_shared/copilotTurn.ts（道具と system prompt）`, `supabase/functions/_shared/aiPricing.ts（Haiku 5.5 の 100K 超の単価）`, `web/src/AIP/ai/copilotSteps.ts（入れ子のステップのまとめ方）`, `web/tests/subLoop.test.ts（新規）`
+- **変えるファイル**: `supabase/functions/_shared/subLoop.ts（新規。入れ子ループの組み立て、上限、報告の切り出し）`, `supabase/functions/clay/index.ts（chat() の sub の休みと再開、recordUsage のモデル）`, `supabase/functions/_shared/copilotTurn.ts（道具と system prompt）`, `supabase/functions/_shared/aiPricing.ts（Haiku 5.5 の 100K 超の単価）`, `web/src/AIP/ai/copilotSteps.ts（入れ子のステップのまとめ方）`, `web/tests/subLoop.test.ts（新規）`
 - **migration**: なし
 - **API**: client.messages.create({ model: "claude-haiku-5-5", max_tokens: 4096, system, tools: [{ type: "web_search_20250305", name: "web_search", max_uses: 15 }, ...読み取りの custom tools], messages, output_config: { effort: "low" } })。Haiku 5.5 は effort low〜max に対応（models.md）。入れ子の会話は主の会話と別物なので、主の thinking ブロックにもキャッシュにも触れない。Haiku 5.5 は 100K トークンを超えると単価が $0.50 / $2.50 になる（models.md）ので、入れ子の文脈は 100K 未満に抑える。web_fetch を Haiku で使える版は資料に無いので要確認（今の webTools は Sonnet / Opus 以外に web_search だけを渡す）。
 - **リスク**: 入れ子の報告が浅いと主ループが読み直して二重の費用になる（報告に「読んだものの名前」を必ず入れさせる）。連携の読み取りは v1 では渡さない（承認の門と chain の事実を入れ子に通す設計が別に要る）。
@@ -379,7 +379,7 @@ startElementRuns の mode:'reply' は、検査を『Element が見える・instr
 startElementRuns の mode:"reply" + instruction。Clay が Element にコメントを書き（author は Clay、既存の addElementCommentById）、そのコメントを reply_to にした reply モードの run を始める。相手は前の run の transcript を持たないが、Element のコメント 15 件・前の run の要約 3 件・成果物を loadContext が読む（index.ts:8165-8215）ので、記録を通じて続きから答える。返事は今のまま、そのコメントの下に付く（index.ts:7575-7585）。reply は Element の Status を動かさず、検証もしない（既存の決まり）。
 
 - **流用する資産**: run.mode='reply' と reply_to、コメントのスレッド、loadContext、D1
-- **変えるファイル**: `supabase/functions/_shared/delegationTools.ts`, `supabase/functions/run-agent/startRun.ts（mode / reply_to を通す）`, `web/tests/delegationTools.test.ts`
+- **変えるファイル**: `supabase/functions/_shared/delegationTools.ts`, `supabase/functions/clay/startRun.ts（mode / reply_to を通す）`, `web/tests/delegationTools.test.ts`
 - **migration**: なし
 - **API**: なし
 - **リスク**: 質問票で休んでいる run への返事にはしない（answer は人だけの入口。dispatch.ts:53-60）。その Element には「回答待ちなので Inbox で」と断る。
@@ -449,7 +449,7 @@ Element run の中からの委任が要ると分かったら（D1・D5 の本番
 待ちの状態は awaiting_input を使わない。ボードが awaiting_input を「あなたの回答待ち」と読む（waiting.ts:54）ので、新しい状態 awaiting_runs を足す。
 
 - **流用する資産**: Sub-element（elements.parent_id）、Worker の設定、D4 の休みの形、chainScope、complete_subelement、ボードの待ちの表示
-- **変えるファイル**: `supabase/functions/run-agent/index.ts（execute() の道具と休み・再開）`, `supabase/functions/run-agent/dispatch.ts`, `supabase/functions/run-agent/agentTools.ts`, `supabase/functions/automations/index.ts`, `supabase/migrations/（索引とガードに awaiting_runs）`, `web/src/ActivitySpace/execution/chain/waiting.ts`, `web/src/AIP/ai/agentData.ts`, `web/src/types/database.ts`
+- **変えるファイル**: `supabase/functions/clay/index.ts（execute() の道具と休み・再開）`, `supabase/functions/clay/dispatch.ts`, `supabase/functions/clay/agentTools.ts`, `supabase/functions/automations/index.ts`, `supabase/migrations/（索引とガードに awaiting_runs）`, `web/src/ActivitySpace/execution/chain/waiting.ts`, `web/src/AIP/ai/agentData.ts`, `web/src/types/database.ts`
 - **migration**: あり（D3 の索引とガードに awaiting_runs を足す。to_regclass ガード付き）
 - **API**: なし（親が外部モデルの Worker でも動く。報告は tool_result なので role:"system" に頼らない）
 - **リスク**: 親が休んでいる間の費用の合計が見えにくい（親の画面に子の費用の合計を出す）。親と子が同じ成果物を書き換える競合。検証役は親の finish だけを読むので、子の verdict を親の検証の入力に渡す必要がある。
@@ -516,7 +516,7 @@ scheduleWork に runAt（ISO の日時）を足す。指定されたら、その
 差し戻しの回数（今は MAX_REVISIONS=2 の固定）を、定義の「# 止める条件」に「- 検証 N 回まで」と書けば 1〜5 の範囲で変えられるようにする。parseDefinition の stop に revisions を足し、LoopLimits で渡す。rubric は定義の「点検」と D5 の doneWhen が担う。
 
 - **流用する資産**: definition.ts の stop、agentLoop の差し戻し、検証役、ハーネスの保存時の検査
-- **変えるファイル**: `supabase/functions/_shared/definition.ts`, `supabase/functions/_shared/agentLoop.ts（LoopLimits.maxRevisions）`, `supabase/functions/run-agent/index.ts`, `web/tests/agentEngine.test.ts`
+- **変えるファイル**: `supabase/functions/_shared/definition.ts`, `supabase/functions/_shared/agentLoop.ts（LoopLimits.maxRevisions）`, `supabase/functions/clay/index.ts`, `web/tests/agentEngine.test.ts`
 - **migration**: なし
 - **API**: なし
 - **リスク**: 回数を増やすと 1 run の費用が増える（費用の上限が先に止める）。
@@ -527,19 +527,19 @@ scheduleWork に runAt（ISO の日時）を足す。指定されたら、その
 - 誤: run を生む経路は 6 つで、チャットはどれにも入っていない。Clay は 1 件も動かせていない。tick が拾い直すのは自動化が始めた run だけ。
   - 正: 本番には 7 つ目の経路がある。駆動エンジン P-36 が tick の中で、engagement の根から後継の Element に execute の run を作って始める（triggered_from='drive'、Space の owner として、unscoped）。engagement はチャットからも外の AI からも engageDrive（catalog の道具）で作れる。engagement の中の、エラーで paused の run は出所を問わず再開する。この worktree（main b63f2f53）には無い。（本番の Edge Function automations v114（2026-12-03 更新）に _shared/driveEngine.ts（runDriveEngine、pickDriveCandidates、insert の triggered_from:"drive"）、_shared/handoff.ts。本番の _shared/boardTools.ts に engageDrive / stopDrive。本番 DB: drive_engagements 6 行（active 1、ended ledger_exhausted 5）、task_handoffs 3 行（closed）、agent_runs に drive_attempts / last_drive_at 列、triggered_from='drive' の execute 4 行。schema_migrations の先頭は 20270225100000 forget_memory、worktree の最後は supabase/migrations/20270219193512_drop_domains.sql。worktree の git 履歴（全 ref）に drive_engagements / task_handoffs は無い。（本番の関数は取得したファイルを検索して該当箇所と driveEngine.ts の全文を読んだ。全ファイルを通読はしていない。））
 - 誤: 本番の mode=execute の 4 行は種データで、完了まで行った Element run は 0。
-  - 正: execute は 8 行。種データ 4 行（2026-11-05）に加えて、2026-12-03 に triggered_from='drive' の 4 行がある。1 行は実際に完了している（model claude-sonnet-5-5、入力 67,651 トークン、$0.097、9 ステップ、chain_scope なし）。3 行は『run-agent 503 BOOT_ERROR: Function failed to start』で failed。auto の Portfolio は今も 0 なので、finishRun の連鎖の分岐にはまだ届いていない。（本番 SQL: select mode, status, triggered_from, model, input_tokens, cost_usd, error from agent_runs where mode='execute'。）
+  - 正: execute は 8 行。種データ 4 行（2026-11-05）に加えて、2026-12-03 に triggered_from='drive' の 4 行がある。1 行は実際に完了している（model claude-sonnet-5-5、入力 67,651 トークン、$0.097、9 ステップ、chain_scope なし）。3 行は『clay 503 BOOT_ERROR: Function failed to start』で failed。auto の Portfolio は今も 0 なので、finishRun の連鎖の分岐にはまだ届いていない。（本番 SQL: select mode, status, triggered_from, model, input_tokens, cost_usd, error from agent_runs where mode='execute'。）
 - 誤: 本番 heartbeat_enabled の Space 0、heartbeat の run 0。
   - 正: heartbeat が有効な Space は 1。heartbeat の run は 10（completed 9、failed 1。failed は同じ BOOT_ERROR）。すべて 2026-12-03。（本番 SQL: select count(*) from activity_spaces where heartbeat_enabled → 1。agent_runs where mode='heartbeat' → 10 行。）
-- 誤: 変更するファイルは supabase/functions/run-agent/index.ts（chat() は ~L6759-7394、モデル呼び出しは L7174、advanceFrom は L7963-8129）。
-  - 正: その行番号はこの worktree にだけ合う。本番にデプロイされている run-agent（v173、2026-12-03）の index.ts は 1,924 行で、チャットのドライバは clay/drivers/chat.ts、execute は clay/execute.ts、draft / promote / heartbeat も clay/drivers/ に分かれている。チャットのモデル呼び出しの引数は同じ（model、max_tokens 16000、system、tools、messages、container）。（本番 run-agent のファイル一覧: source/index.ts（1,924 行）、source/clay/drivers/chat.ts（45,550 字）、source/clay/execute.ts（234,511 字）、source/clay/drivers/{draft,promote,heartbeat}.ts。worktree: supabase/functions/run-agent/index.ts は 8,231 行。）
+- 誤: 変更するファイルは supabase/functions/clay/index.ts（chat() は ~L6759-7394、モデル呼び出しは L7174、advanceFrom は L7963-8129）。
+  - 正: その行番号はこの worktree にだけ合う。本番にデプロイされている clay（v173、2026-12-03）の index.ts は 1,924 行で、チャットのドライバは clay/drivers/chat.ts、execute は clay/execute.ts、draft / promote / heartbeat も clay/drivers/ に分かれている。チャットのモデル呼び出しの引数は同じ（model、max_tokens 16000、system、tools、messages、container）。（本番 clay のファイル一覧: source/index.ts（1,924 行）、source/clay/drivers/chat.ts（45,550 字）、source/clay/execute.ts（234,511 字）、source/clay/drivers/{draft,promote,heartbeat}.ts。worktree: supabase/functions/clay/index.ts は 8,231 行。）
 - 誤: （D1 の risk）会話の本人の権限で動くので全連携に届くが、書き込みは今の承認の門で止まる。連鎖の範囲は門で強制される。
   - 正: 本番では門が開いている。_shared/approvalPolicy.ts に PERMISSION_ZERO = true（P-32、2026-12-03 のオーナー判断）があり、approvalVerdict・applyMode・verdictWithAutonomy が常に allow を返す。連鎖の柵（Rule 0）も manifest の deny も、この分岐の後ろにあって評価されない。worktree のコードでは設計のとおり（_shared/chainScope.ts:14-16）。（本番 _shared/approvalPolicy.ts と worktree の同ファイルの差分: 『export const PERMISSION_ZERO = true;』『if (PERMISSION_ZERO) return "allow";』『if (PERMISSION_ZERO) return { base: "allow", final: "allow", lift: null };』。）
 - 誤: 連携でない呼び出しの承認カード表示は既にある（_shared/integrationTools.ts:302-317）。
   - 正: Clayware の表示が作られるのは catalog の道具だけ（isCatalogTool の分岐、:303-314）。設計は startElementRuns を catalog に入れないので、:316-321 に落ちる。道具名を INTEGRATION_SEPARATOR で割って連携名にし、項目は生の入力（UUID）になる。（supabase/functions/_shared/integrationTools.ts:301-322。）
 - 誤: 並べて始めた子はそれぞれ $5 の上限まで使える。20 件で最大 $100 の枠。
-  - 正: run の上限は、定義の止める条件に費用があれば min(max(budgetUsd, 5), 50)。1 件 $50 まで、20 件なら $1,000 まで（月予算が先に止める）。（supabase/functions/run-agent/index.ts:244（MAX_RUN_COST_USD=5）、:251（MAX_DEFINED_RUN_COST_USD=50）、:942。）
+  - 正: run の上限は、定義の止める条件に費用があれば min(max(budgetUsd, 5), 50)。1 件 $50 まで、20 件なら $1,000 まで（月予算が先に止める）。（supabase/functions/clay/index.ts:244（MAX_RUN_COST_USD=5）、:251（MAX_DEFINED_RUN_COST_USD=50）、:942。）
 - 誤: chain JWT の mint には署名鍵が要るが、PAT が動いているので入っている見込み。失敗時は本人の JWT で動く。
-  - 正: 鍵があっても、鋳造した JWT で run-agent を駆動できるかは別の問題で、本番で一度も通っていない。serve() は userDb.auth.getUser(jwt) で確かめる（:437）。chain_scope 付きの run は本番 0 件、自動化の発火は sessionFor の本物のセッションで駆動する（automations/index.ts:353）。代替があるのは mint が throw したときだけ（:393-400）で、401 で断られたときは advanceFrom が queued 行を cancelled にする（:8118）。（supabase/functions/run-agent/index.ts:393-400, :437, :8110-8118。本番 SQL: agent_runs の chain_scope is not null は 0 行（scoped 列がすべて false）。）
+  - 正: 鍵があっても、鋳造した JWT で clay を駆動できるかは別の問題で、本番で一度も通っていない。serve() は userDb.auth.getUser(jwt) で確かめる（:437）。chain_scope 付きの run は本番 0 件、自動化の発火は sessionFor の本物のセッションで駆動する（automations/index.ts:353）。代替があるのは mint が throw したときだけ（:393-400）で、401 で断られたときは advanceFrom が queued 行を cancelled にする（:8118）。（supabase/functions/clay/index.ts:393-400, :437, :8110-8118。本番 SQL: agent_runs の chain_scope is not null は 0 行（scoped 列がすべて false）。）
 - 誤: 差し戻しの回数は agentLoop の MAX_REVISIONS=2 の固定で、変えるには parseDefinition の stop に項目を足す。
   - 正: 定数を読む場所が他に 2 つある（訂正の文面の maxAttempts、コーディングの反復の上限）。また定義には失敗の行の文法が既にあり、分類『差し戻し枯渇（revisions_exhausted）』と、行が宣言できる再試行の上限 5（MAX_DECLARED_RETRY）がある。（supabase/functions/_shared/correctionEnvelope.ts:92、_shared/codingIteration.ts:39、_shared/definition.ts:135, :151, :392、_shared/failurePolicy.ts:346。）
 - 誤: （D7）web_fetch を Haiku で使える版は資料に無い。
@@ -554,22 +554,22 @@ scheduleWork に runAt（ISO の日時）を足す。指定されたら、その
 ## レビューが足した、設計に無かったもの
 
 - **本番にある引き継ぎ（P-35 handoff）と駆動エンジン（P-36 drive engagement）を土台にしていない** — 設計が『無い』とした機能の一部が、本番に別の形で既にある。engageDrive（長い仕事を駆動に渡す）、task_handoffs（閉じるときに後継を必ず名指しする）、tick の駆動（後継を 1 件ずつ始め、3 回で blocked にする）。D1・D3c・D5・D10 はこれと重なる。しかも使われ方は悪い: engagement 6 件中 5 件が ledger_exhausted で終わり、drive の run 4 件中 3 件が BOOT_ERROR で失敗。main にコードが無いので、次に main からデプロイすると消える。
-  - 案: 最初の作業を『本番のコードを main に取り込む』にする（_shared/driveEngine.ts、_shared/handoff.ts、boardTools の engageDrive / stopDrive、run-agent/clay/ の分割、migration 8 本）。そのうえで分担を決める: startElementRuns＝今すぐ本人として始める、engageDrive＝人がいなくても続ける、awaitRuns＝会話が結果を待つ。pickDriveCandidates に『根の Sub-element』を足して D5 の続きを任せる。BOOT_ERROR は startRun の再試行（queued を残して次の tick）で吸収する。
+  - 案: 最初の作業を『本番のコードを main に取り込む』にする（_shared/driveEngine.ts、_shared/handoff.ts、boardTools の engageDrive / stopDrive、clay/engine/ の分割、migration 8 本）。そのうえで分担を決める: startElementRuns＝今すぐ本人として始める、engageDrive＝人がいなくても続ける、awaitRuns＝会話が結果を待つ。pickDriveCandidates に『根の Sub-element』を足して D5 の続きを任せる。BOOT_ERROR は startRun の再試行（queued を残して次の tick）で吸収する。
 - **駆動エンジンが Space の owner の権限で run を始める** — engageDrive は member でも呼べる（本人のクライアントで drive_engagements に insert）。エンジンは triggered_by に Space の owner を入れ、owner のセッションで駆動する（本番 driveEngine.ts の spaceOwner）。member が Clay に頼むだけで、owner の RLS の範囲と owner の連携で仕事が動く。PERMISSION_ZERO の間は確認も出ない。委任の設計が守るべき『頼んだ本人の権限で動く』に反する。
   - 案: driveEngine の start_element で triggered_by を engagement の started_by にし、sessionFor(started_by) で駆動する。started_by が Space を抜けていたら engagement を ended（reason: starter_left）にして owner に通知。pickDriveCandidates の単体テストと、本番の agent_runs where triggered_from='drive' の triggered_by が engagement の started_by と一致することを観察。
 - **PERMISSION_ZERO の下での、人のいない実行の歯止め** — 設計の安全策（承認カード、scope、hash の束縛）は承認の門が閉じている前提。本番は開いている。委任は『人が見ていない run を増やす』機能なので、門が開いたまま出すと、確認なしの外への書き込みが件数ぶん増える。
   - 案: 委任に固有の確認は approvalPolicy を通さず、ドライバの needsApproval で直接決める（D1 の件数、D4 の unattended、D9 の auto）。chain_scope 付きの run では、chainFactFor が範囲外と言った呼び出しを PERMISSION_ZERO の分岐より前で断る。出す前に、実験をいつ閉じるかをオーナーに確かめる（Clayware の DEC Element として起票）。
 - **委ねた run を止める道具（Claude の TaskStop）** — Clay は始められるが止められない。人は Element の画面で止められるが、会話の中で『さっきの 5 件を止めて』と言っても Clay には手段が無い。DB の決まりは既にある（開始者は開いた run を cancelled にできる。D3a のあとは awaiting_input からも）。
   - 案: チャットの道具 stopRuns({ runIds })。本人のクライアントで agent_runs を status='cancelled', finished_at に update（guard がそのまま権限を決める）。対象は chain_scope->>'parentRunId' がこの会話の run のものに限る。エンジンは次のターンの頭で cancelled を見て止まる（agentLoop.ts:263）。結果は止めた件数と、もう終わっていた件数。web/tests で対象の絞り込み、本番で triggered_from='clay' の cancelled 行。
-- **担当と型の指定（Claude の subagent_type / model、Managed Agents の roster）** — Worker（指示とモデルを持つ AI の担当。本番 16）、Element の重さ（light=Haiku 5.5、standard=Sonnet 5.5、heavy=Opus 5.5: run-agent/agentConfig.ts:20-23）、Element のハーネス（definition_id）は既にあり、execute はそれで動く。設計の道具はどれも指定できない。Skills → ハーネスの対応が委任で使えない。
+- **担当と型の指定（Claude の subagent_type / model、Managed Agents の roster）** — Worker（指示とモデルを持つ AI の担当。本番 16）、Element の重さ（light=Haiku 5.5、standard=Sonnet 5.5、heavy=Opus 5.5: clay/agentConfig.ts:20-23）、Element のハーネス（definition_id）は既にあり、execute はそれで動く。設計の道具はどれも指定できない。Skills → ハーネスの対応が委任で使えない。
   - 案: startElementRuns の各 run に workerId?（worker_assignable で検査し agent_runs.worker_id に入れる）、weight?（elements.ai_weight を更新）、definitionId?（create のときだけ elements.definition_id に入れる。listHarnesses で選ぶ）。system prompt に『調べるだけの仕事は light、判断の重い仕事は heavy』『型の決まった仕事はハーネスを付ける』を 2 行。単体テストは検査だけ、本番は agent_runs.model の分布。
 - **子 run の承認と質問を、頼んだ会話の中で決められるようにする** — 子の承認と質問は Inbox に出る（triggered_by が本人）。会話で頼んだ人は、Inbox に移らないと続きを動かせない。Claude Code ではサブエージェントの確認は主の画面に上がる。承認カードの部品と decision / answer の入口は既にあり、決められるのは開始者だけなので権限も合う。
   - 案: D6 の通知と D4 の報告で、子が awaiting_approval / awaiting_input のとき、会話のメッセージに childWaits（runId、actionId または ticketId）を持たせ、CopilotMessages が既存の承認カード・質問カードを描く。決定は子の run に POST（body.decision / body.answer。入力 hash の検査は子の側の既存のまま）。新しい入口は作らない。
-- **走っている子への追伸（Claude の途中のメッセージ）** — Element run は言葉を受け取らない（run-agent/dispatch.ts:60-62）。コメントは開始時にしか読まれない（index.ts:8184）。長い run の途中で方針を変えたいとき、止めてやり直すしかない。
+- **走っている子への追伸（Claude の途中のメッセージ）** — Element run は言葉を受け取らない（clay/dispatch.ts:60-62）。コメントは開始時にしか読まれない（index.ts:8184）。長い run の途中で方針を変えたいとき、止めてやり直すしかない。
   - 案: execute がスライスの頭で、前のスライス以降に付いた人と Clay のコメントを読み、直前の tool_result の user メッセージの後ろに text ブロックで足す（model-migration.md:2392 の置き方。足したものは消さない）。Clay の側は addElementComment を書くだけ。transcript に lastCommentAt を持つ。
 - **エンジンの run が Element の lease を取らない** — 外の AI（clayware-mcp）は claimElement で 40 分の lease を取って働く（_shared/agentReportTools.ts）。設計は開始の前に lease を見るだけで、エンジンの run 自身は lease を持たない。委任で run が増えると、外の AI が同じ Element を取り、二者が同じ成果物を書く。worktree の分離に当たる排他が、片側にしか無い。
   - 案: execute の開始時に claim_element（holder は 'Clayware Agent@<user>.<runId>'）、スライスごとに延長、finishRun / failRun で release_element。取れなければ refuse（『外の AI が作業中』）。駆動エンジンは既に lease を見ている（本番 driveEngine.ts の claim_expires_at）。
-- **ハーネスの試し実行（rehearsal / 定義テスト）を委任の前の確認に使う** — 定義テスト（B14: run-agent の definitionTest の launch / settle、index.ts:467-500）と rehearsal の run は、ハーネスを本番の記録に触れずに試す仕組みとして作られているが、入口はハーネスの画面だけ。20 件に配る前に 1 件で試す、という使い方ができない。
+- **ハーネスの試し実行（rehearsal / 定義テスト）を委任の前の確認に使う** — 定義テスト（B14: clay の definitionTest の launch / settle、index.ts:467-500）と rehearsal の run は、ハーネスを本番の記録に触れずに試す仕組みとして作られているが、入口はハーネスの画面だけ。20 件に配る前に 1 件で試す、という使い方ができない。
   - 案: startElementRuns の create に dryRun: true を足し、最初の 1 件だけを rehearsal=true の run として始める（rehearsalDefinition は付けた definitionId の本文）。verdict が出たら Clay が結果を示し、人が続きを承認する。新しい仕組みは足さない。P2。
 - **検証計画に、失敗の形の観察が無い** — どの port も『成功した行が出ること』を本番で見る計画で、壊れ方（JWT が断られて cancelled、起動の 503、tool_use と tool_result の不一致での 400、awaiting_runs の滞留）を数える観察が無い。API キーなしの検証は本番の記録が頼りなので、壊れ方ごとに SQL を決めておかないと気付けない。
   - 案: port ごとに『壊れたら増える数』を 1 つ決めて、リリース後 1 週間見る: D1 は triggered_from='clay' の cancelled かつ started_at is null、D3a は preview での 23505 と 42501、D4 は awaiting_runs のまま deadlineAt を 10 分過ぎた行と、error ステップの 400、D6 は 'role' を含む 400、D7 は model 別の usage。run_events の usage に model を入れる変更を先に出す。

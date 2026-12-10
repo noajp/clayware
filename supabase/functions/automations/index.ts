@@ -62,7 +62,7 @@
 //                                      the owner who enabled the heartbeat
 //
 // Firing makes one Element in the automation's Object, with its harness and
-// the Space's AI Worker, starts an AI run on it as the owner (run-agent, the
+// the Space's AI Worker, starts an AI run on it as the owner (clay, the
 // same engine a click uses), and records the firing in automation_events.
 // The input of a webhook goes into the Element as data, marked as such
 // and quoted, in a form a person can read (receivedContent.ts).
@@ -120,10 +120,10 @@ const HEARTBEATS_PER_TICK = 5;
 // tick has passed; what is left waits for the next tick.
 const INTAKE_TICK_MS = 60_000;
 const QUEUED_STUCK_MS = 2 * 60_000;
-// run-agent's STALE_MS, mirrored: a run that has written no step for this
+// clay's STALE_MS, mirrored: a run that has written no step for this
 // long is stuck, and its starter may resume it.
 const RUNNING_STALE_MS = 10 * 60_000;
-// run-agent's words for a run paused because its session ran out.
+// clay's words for a run paused because its session ran out.
 const SESSION_PAUSED = "セッションの期限が切れた";
 
 interface Automation {
@@ -238,12 +238,12 @@ function stamp(at: Date, timeZone: string): string {
 // aiWorkerOf is shared via _shared/spaceWorkers.ts (D5).
 
 async function startRun(env: Env, jwt: string, runId: string, extra: Record<string, unknown> = {}): Promise<void> {
-  const res = await fetch(`${env.url}/functions/v1/run-agent`, {
+  const res = await fetch(`${env.url}/functions/v1/clay`, {
     method: "POST",
     headers: { Authorization: `Bearer ${jwt}`, apikey: env.anonKey, "content-type": "application/json" },
     body: JSON.stringify({ runId, ...extra }),
   });
-  if (!res.ok && res.status !== 409) throw new Error(`run-agent ${res.status}: ${(await res.text()).slice(0, 300)}`);
+  if (!res.ok && res.status !== 409) throw new Error(`clay ${res.status}: ${(await res.text()).slice(0, 300)}`);
 }
 
 async function fire(env: Env, a: Automation, source: "schedule" | "webhook" | "manual", payload: unknown): Promise<{ eventId: string; elementId?: string; runId?: string; error?: string }> {
@@ -643,7 +643,7 @@ async function tick(env: Env): Promise<Record<string, number>> {
   // kills it before the engine can pause, so the row stays 'running' with
   // nobody driving it, and the one-open-run rule holds its Element for good.
   // A run is picked up only once it has written no step for RUNNING_STALE_MS
-  // (its started_at, while it has no step yet) — the same silence run-agent
+  // (its started_at, while it has no step yet) — the same silence clay
   // waits for before a starter's resume, whose claim and step_count guard
   // refuse a run that is in fact still working. So this never drives a run
   // twice; the armed token, when there is one, continues the slice instead.
@@ -771,7 +771,7 @@ async function tick(env: Env): Promise<Record<string, number>> {
   // the run, one notification to the launcher. The settle is
   // idempotent (last_run_at stands at or after the run's finish),
   // so candidates are simply the tests whose latest run may have
-  // finished since the last settle; the run-agent catch-up settles
+  // finished since the last settle; the clay catch-up settles
   // the same rows when a person drives a test action first.
   let definitionTestsSettled = 0;
   const { data: testCandidates } = await env.admin.from("definition_tests")
@@ -937,7 +937,7 @@ async function tick(env: Env): Promise<Record<string, number>> {
   // Governed workspaces (coding PR1): the reaper destroys sandboxes
   // whose wall clock ran out and closes the bindings of runs that
   // already ended — run end destroys its own workspace where it can
-  // (run-agent), and this is the backstop for every path it cannot
+  // (clay), and this is the backstop for every path it cannot
   // reach (a run stopped mid-slice, a deleted run, a destroy that
   // failed and left the record live for exactly this retry).
   let workspacesExpired = 0, workspacesRunEnded = 0;

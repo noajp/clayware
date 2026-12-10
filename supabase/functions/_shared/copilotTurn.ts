@@ -1,4 +1,4 @@
-// One Copilot turn's assembly, for Clay's chat driver in run-agent —
+// One Copilot turn's assembly, for Clay's chat driver in clay —
 // the one place a panel turn is driven. The system prompt, the context
 // block, the toolset — Clayware's own tools from the one catalog under the
 // panel's policy, plus the current Space's connected integrations from

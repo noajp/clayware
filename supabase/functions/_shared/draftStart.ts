@@ -12,12 +12,12 @@ import {
 // own from the panel or a conversation, or an outside one over MCP —
 // can start a draft the person then reviews in the same surfaces.
 // The drafting itself, the testing and the activation are untouched:
-// the driver (run-agent) works the record this writes, and
+// the driver (clay) works the record this writes, and
 // activation stays the owner's RPC, never a tool.
 //
 // Everything runs on the caller's client, exactly as the web's does:
 // RLS decides who may write a draft (a Space member, born
-// 'drafting') and a run (its starter), and the run-agent invoke goes
+// 'drafting') and a run (its starter), and the clay invoke goes
 // out with the caller's own JWT — the shape supabase.functions.invoke
 // gives the web. The automations/heartbeat precedent (a fetch with a
 // JWT the server holds for someone else) is for fires nobody is
@@ -199,8 +199,8 @@ export async function startIntegrationDraft(
   // Set the run going, the web's startDraftRun: a bare { runId } —
   // the run's opening carries the request context. A failure here
   // leaves a queued run a person can still start from the draft's
-  // screen (its message send invokes run-agent the same way).
-  const { error: invokeErr } = await db.functions.invoke("run-agent", { body: { runId } });
+  // screen (its message send invokes clay the same way).
+  const { error: invokeErr } = await db.functions.invoke("clay", { body: { runId } });
   if (invokeErr) {
     return {
       kind: "created", draft, runId, runStarted: false,

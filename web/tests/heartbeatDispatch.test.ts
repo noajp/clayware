@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
-// The heartbeat's place in Clay's dispatch table (run-agent/dispatch.ts):
+// The heartbeat's place in Clay's dispatch table (clay/dispatch.ts):
 // the run with no subject column, whose subject is its Space. These pins
 // hold what the design fixes — a subject always outranks the mode, a
 // heartbeat takes no words and no decisions, and the only claim a fresh
 // wake makes is start's.
-const dispatch = await import(new URL('../../supabase/functions/run-agent/dispatch.ts', import.meta.url).pathname);
+const dispatch = await import(new URL('../../supabase/functions/clay/dispatch.ts', import.meta.url).pathname);
 
 const subject = (over: Record<string, unknown> = {}) => ({
   element_id: null, strategy_id: null, ai_session_id: null, mode: 'execute', ...over,

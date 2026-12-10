@@ -3,8 +3,8 @@ import { describe, expect, it } from 'vitest';
 const catalog = await import(new URL('../../supabase/functions/_shared/catalog.ts', import.meta.url).pathname);
 const files = await import(new URL('../../supabase/functions/_shared/fileTools.ts', import.meta.url).pathname);
 const harness = await import(new URL('../../supabase/functions/_shared/harnessTools.ts', import.meta.url).pathname);
-const conversation = await import(new URL('../../supabase/functions/run-agent/conversation.ts', import.meta.url).pathname);
-const agentTools = await import(new URL('../../supabase/functions/run-agent/agentTools.ts', import.meta.url).pathname);
+const conversation = await import(new URL('../../supabase/functions/clay/conversation.ts', import.meta.url).pathname);
+const agentTools = await import(new URL('../../supabase/functions/clay/agentTools.ts', import.meta.url).pathname);
 
 type T = { name: string; defer?: boolean; effect: string; area: string };
 const names = (tools: T[]) => tools.map((t) => t.name);

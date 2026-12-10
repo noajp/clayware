@@ -3,7 +3,7 @@ import { conversationItems, workTally } from '@/ActivitySpace/strategy/initiativ
 
 const OPENING_SEPARATOR = '\n---\n';
 const strategyTools = await import(new URL('../../supabase/functions/_shared/strategyTools.ts', import.meta.url).pathname);
-const conversation = await import(new URL('../../supabase/functions/run-agent/conversation.ts', import.meta.url).pathname);
+const conversation = await import(new URL('../../supabase/functions/clay/conversation.ts', import.meta.url).pathname);
 const def = await import(new URL('../../supabase/functions/_shared/definition.ts', import.meta.url).pathname);
 
 describe('intentPatch', () => {

@@ -13,7 +13,7 @@
 // writing and fail a drifted call closed with the diff shown.
 //
 // This module holds the plan record shape and the pure/anchored pieces of the
-// protocol. The run driver (run-agent) owns the gates and the lifecycle; the
+// protocol. The run driver (clay) owns the gates and the lifecycle; the
 // pieces here are unit-tested from the web suite like the rest of _shared.
 
 import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";

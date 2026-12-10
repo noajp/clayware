@@ -1,7 +1,7 @@
 // Which model an AI agent Worker runs on: Anthropic (Clayware's own key), or a
 // model connection of its Space (Settings › AI, kind 'model') with
-// the model named in ai_model. run-agent reads the same fields
-// (supabase/functions/run-agent/agentConfig.ts): ai_config.provider is the
+// the model named in ai_model. clay reads the same fields
+// (supabase/functions/clay/agentConfig.ts): ai_config.provider is the
 // connection's id, ai_config.price_input / price_output its price in USD per
 // million tokens. A connection without a price is charged at Claude Sonnet's
 // price, so the Space's budget errs on stopping early.
@@ -11,7 +11,7 @@
 
 import type { Json } from '@/types/database';
 
-/** Where an AI agent's work runs: on Clayware's AI 基盤 (run-agent), or in Claude
+/** Where an AI agent's work runs: on Clayware's AI 基盤 (clay), or in Claude
  *  Code on a developer's machine, started by the dev loop's dispatcher. */
 export type AgentRunner = 'clayware' | 'claude-code';
 const CLAUDE_CODE_RUNNER = 'claude-code';

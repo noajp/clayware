@@ -6,7 +6,7 @@
 // hand-written definition safely is the same machinery, and nothing
 // here knows about drafts.
 //
-// The executor's side lives in run-agent's execute(): when a run
+// The executor's side lives in clay's execute(): when a run
 // carries the rehearsal mark, reads run live and are recorded here,
 // writes are assembly-validated and recorded as plans, and the run's
 // own bookkeeping tools keep working. The report rides the run's

@@ -93,7 +93,7 @@ PMBOK の「プロジェクト」は、Clayware の Initiative（意図）と Ob
 
 | 領域 | 評価 | Clayware で表現できているもの | 足りないもの |
 |---|---|---|---|
-| ガバナンス | ◎ | Initiative の意図、decision（判断者、日時、諦めたもの、見直し日、`superseded_by`）、`intent_lineage`（判断の改訂履歴）、`domain_approaches`（仮説、前提、見直し条件、改訂、`approach_reviews` での継続・変更・中止）、Element の承認と承認履歴、Space・Domain・Object の境界 RLS、AI の権限（run-agent は review で止まる、MCP は許可リスト方式）、Phase の締め | 変更要求（CR）を起票・審査・承認するワークフロー、PM 計画書を一枚にまとめたビュー。品質保証の計画 |
+| ガバナンス | ◎ | Initiative の意図、decision（判断者、日時、諦めたもの、見直し日、`superseded_by`）、`intent_lineage`（判断の改訂履歴）、`domain_approaches`（仮説、前提、見直し条件、改訂、`approach_reviews` での継続・変更・中止）、Element の承認と承認履歴、Space・Domain・Object の境界 RLS、AI の権限（clay は review で止まる、MCP は許可リスト方式）、Phase の締め | 変更要求（CR）を起票・審査・承認するワークフロー、PM 計画書を一枚にまとめたビュー。品質保証の計画 |
 | スコープ | ○ | Object（成果物）→ Element（作業）の階層、Element の受け入れ条件（`direction.acceptance`）、review ステータス、`element_templates`、Note からの Object 案生成（draft-object） | 要求事項とそのトレーサビリティ（要求 → Element → 検証）、WBS 辞書としての一覧、スコープのベースライン |
 | スケジュール | ○ | 開始日と期日、`element_edges`（depends_on など）、`object_milestones`、Gantt、Timeline、Phase、PhaseBurnup、Decision Lab による完了日の試算、持ち越し回数 | ベースライン（計画値のスナップショット）、クリティカルパス、計画と実績の差異 |
 | 財務 | △ | `estimated_hours` / `actual_hours`、Key numbers の予算超過表示（工数ベース）、Property の `budget` 型、SCM の費用試算、CRM の確度加重予測 | 費用の予算と実績の台帳、単価、EVM（PV / EV / AC、CPI / SPI）、S 曲線 |
@@ -146,7 +146,7 @@ PMBOK の「プロジェクト」は、Clayware の Initiative（意図）と Ob
 ### 第8版の 40 プロセスで、運用ループとして既にあるもの
 
 - **Initiate Project or Phase**：Initiative の作成と Phase の開始。
-- **Manage Project Execution**：Element の実行、check-in、run-agent。
+- **Manage Project Execution**：Element の実行、check-in、clay。
 - **Manage Project Knowledge**：Notebook、Brief。
 - **Monitor and Control Project Performance**：Situation、Risk & Load、Now のアテンション区分。
 - **Assess and Implement Changes**：decision の改訂、approach の見直し。

@@ -3,10 +3,10 @@ import { describe, expect, it } from 'vitest';
 const retrieve = await import(new URL('../../supabase/functions/_shared/memoryRetrieve.ts', import.meta.url).pathname);
 const memDb = await import(new URL('../../supabase/functions/_shared/memoryDb.ts', import.meta.url).pathname);
 const catalog = await import(new URL('../../supabase/functions/_shared/catalog.ts', import.meta.url).pathname);
-const capture = await import(new URL('../../supabase/functions/run-agent/memoryCapture.ts', import.meta.url).pathname);
+const capture = await import(new URL('../../supabase/functions/clay/memoryCapture.ts', import.meta.url).pathname);
 const harness = await import(new URL('../../supabase/functions/_shared/harnessTools.ts', import.meta.url).pathname);
 const defRes = await import(new URL('../../supabase/functions/_shared/definitionResolution.ts', import.meta.url).pathname);
-const taskCtx = await import(new URL('../../supabase/functions/run-agent/context.ts', import.meta.url).pathname);
+const taskCtx = await import(new URL('../../supabase/functions/clay/context.ts', import.meta.url).pathname);
 const turnMod = await import(new URL('../../supabase/functions/_shared/copilotTurn.ts', import.meta.url).pathname);
 
 const row = (id: string, over: Record<string, unknown> = {}) => ({

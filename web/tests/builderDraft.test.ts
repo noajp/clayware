@@ -148,7 +148,7 @@ describe('createBuilderDraft', () => {
     expect((draftInsert?.row.binding as typeof BINDING).trigger?.cron).toBe('0 9 * * 1-5');
     const runInsert = h.inserts.find((i) => i.table === 'agent_runs');
     expect(runInsert?.row).toMatchObject({ promotion_draft_id: made.id, mode: 'promote', triggered_from: 'automation_builder' });
-    expect(h.invokes).toEqual([{ name: 'run-agent', body: { runId: 'run-1' } }]);
+    expect(h.invokes).toEqual([{ name: 'clay', body: { runId: 'run-1' } }]);
   });
 
   it('an update draft targets the definition and carries no trigger', async () => {

@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
-// The draft step's throttle (run-agent/draft.ts): the rhythm at which a
+// The draft step's throttle (clay/draft.ts): the rhythm at which a
 // streaming chat answer is written to its draft step for the panel's
 // live display — often enough to follow, never per token.
-const draft = await import(new URL('../../supabase/functions/run-agent/draft.ts', import.meta.url).pathname);
+const draft = await import(new URL('../../supabase/functions/clay/draft.ts', import.meta.url).pathname);
 
 describe('draftDue', () => {
   it('the first words are due at once', () => {

@@ -1,7 +1,7 @@
 // Chat model request assembly, prompt caching breakpoints, diagnostics,
 // and targeted 400 error classification (chat-request-v2 + thinking-binding Stage A).
 //
-// Pure module: run-agent/clay/drivers/chat.ts calls this, and web/tests pins it.
+// Pure module: clay/engine/drivers/chat.ts calls this, and web/tests pins it.
 
 import type { Block, Msg } from "./agentLoop.ts";
 import { supportsThinkingUpdates, type UsageMeta } from "./aiPricing.ts";

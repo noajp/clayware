@@ -7,8 +7,8 @@ const capabilitiesPath = new URL('../../supabase/functions/_shared/capabilities.
 const generatedFilesPath = new URL('../../supabase/functions/_shared/generatedFiles.ts', import.meta.url).pathname;
 const toolLoadingPath = new URL('../../supabase/functions/_shared/toolLoading.ts', import.meta.url).pathname;
 const validateArgsPath = new URL('../../supabase/functions/_shared/validateArgs.ts', import.meta.url).pathname;
-const agentToolsPath = new URL('../../supabase/functions/run-agent/agentTools.ts', import.meta.url).pathname;
-const contextPath = new URL('../../supabase/functions/run-agent/context.ts', import.meta.url).pathname;
+const agentToolsPath = new URL('../../supabase/functions/clay/agentTools.ts', import.meta.url).pathname;
+const contextPath = new URL('../../supabase/functions/clay/context.ts', import.meta.url).pathname;
 const webToolsPath = new URL('../../supabase/functions/_shared/webTools.ts', import.meta.url).pathname;
 
 describe('Wave 4 Batch 4.2 — tools (8 items)', () => {

@@ -5,7 +5,7 @@
 // manifest (connectorManifest.ts); this module is the record and
 // the pass:
 //
-//   record — at the one execution seam (run-agent's callIntegration;
+//   record — at the one execution seam (clay's callIntegration;
 //     the Copilot turn's executor), a write that settles ok and
 //     declares an undo leaves its payload in write_compensations,
 //     resolved from the actual arguments and the result's state at

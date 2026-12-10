@@ -7,7 +7,7 @@
 // implied, the evidence lived in a different record, and nothing said
 // the correction may not wander into adjacent work.
 //
-// Pure throughout: run-agent assembles envelopes from the verdict and
+// Pure throughout: clay assembles envelopes from the verdict and
 // the run row at revision time, seals them onto the verdict record
 // (runVerdict.ts carries them, optional within v2), and the dispatch
 // and heartbeat rules below judge standing records — never a model's

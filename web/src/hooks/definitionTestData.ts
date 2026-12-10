@@ -76,7 +76,7 @@ export type TestLaunch = { ok: true; runId: string; elementId: string } | { ok: 
 /** One engine round-trip for a definitionTest action; the engine's
  *  own message surfaces on failure (agentData's invoke discipline). */
 async function invokeDefinitionTest<T>(payload: Record<string, unknown>): Promise<T> {
-  const { data, error } = await supabase.functions.invoke('run-agent', { body: { definitionTest: payload } });
+  const { data, error } = await supabase.functions.invoke('clay', { body: { definitionTest: payload } });
   if (error) {
     const ctx = (error as { context?: Response }).context;
     let message = error.message;

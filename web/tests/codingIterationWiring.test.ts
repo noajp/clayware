@@ -9,9 +9,9 @@ import { describe, expect, it } from 'vitest';
 // through the PR3 path as an added commit on the same branch (never
 // a second publisher), and that a rested amend settles under its
 // own words. Pinned on source, the repo's convention for Edge I/O.
-const runAgent = readFileSync(new URL('../../supabase/functions/run-agent/index.ts', import.meta.url), 'utf8')
-  + readFileSync(new URL('../../supabase/functions/run-agent/clay/execute.ts', import.meta.url), 'utf8');
-const decision = readFileSync(new URL('../../supabase/functions/run-agent/decision.ts', import.meta.url), 'utf8');
+const runAgent = readFileSync(new URL('../../supabase/functions/clay/index.ts', import.meta.url), 'utf8')
+  + readFileSync(new URL('../../supabase/functions/clay/engine/execute.ts', import.meta.url), 'utf8');
+const decision = readFileSync(new URL('../../supabase/functions/clay/decision.ts', import.meta.url), 'utf8');
 const automations = readFileSync(new URL('../../supabase/functions/automations/index.ts', import.meta.url), 'utf8');
 const iteration = readFileSync(new URL('../../supabase/functions/_shared/codingIteration.ts', import.meta.url), 'utf8');
 const delivery = readFileSync(new URL('../../supabase/functions/_shared/codingDelivery.ts', import.meta.url), 'utf8');

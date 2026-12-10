@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
-// The promoter's surface (run-agent/promoter.ts): its three tools, the
+// The promoter's surface (clay/promoter.ts): its three tools, the
 // system prompt's load-bearing rules, and the opening's composition —
 // the material arrives as data, the binding's choices are the Space's
 // Objects, and the person's words close the message.
-const promoter = await import(new URL('../../supabase/functions/run-agent/promoter.ts', import.meta.url).pathname);
+const promoter = await import(new URL('../../supabase/functions/clay/promoter.ts', import.meta.url).pathname);
 
 describe('promotionTools', () => {
   it('offers exactly propose / ask / finish, all internal', () => {

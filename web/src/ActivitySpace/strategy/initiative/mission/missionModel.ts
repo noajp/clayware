@@ -24,7 +24,7 @@ export interface MissionElementRow {
   display_id: string | null;
   object_id: string | null;
   labels?: readonly string[] | null;
-  /** An assignee runs in Claude Code: the dev loop's dispatcher starts it, not run-agent. */
+  /** An assignee runs in Claude Code: the dev loop's dispatcher starts it, not clay. */
   claudeCode?: boolean;
   /** A session holds an unexpired lease on it (Function/shared/element/lease.ts). */
   leased?: boolean;

@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest';
 // over records, never over a model's text.
 const env = await import(new URL('../../supabase/functions/_shared/correctionEnvelope.ts', import.meta.url).pathname);
 const loop = await import(new URL('../../supabase/functions/_shared/agentLoop.ts', import.meta.url).pathname);
-const advance = await import(new URL('../../supabase/functions/run-agent/advance.ts', import.meta.url).pathname);
+const advance = await import(new URL('../../supabase/functions/clay/advance.ts', import.meta.url).pathname);
 
 type Envelope = ReturnType<typeof env.correctionEnvelopeOf>;
 

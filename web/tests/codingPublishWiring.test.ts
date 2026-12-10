@@ -2,30 +2,30 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
 // The publish's wiring (coding capability PR3): what the pure tests
-// cannot judge — that run-agent actually composes the patch into
+// cannot judge — that clay actually composes the patch into
 // governed calls on the GitHub connection and judges them with the
 // run's own machinery, that the publish rests as one batch carrying
 // its finish, that a decision on the batch seals that finish, and
 // that the PR lands as a created entity on both surfaces. Pinned on
 // source, the repo's convention for Edge I/O (codingWiring.test.ts
 // is the model).
-const runAgent = readFileSync(new URL('../../supabase/functions/run-agent/index.ts', import.meta.url), 'utf8')
-  + readFileSync(new URL('../../supabase/functions/run-agent/clay/execute.ts', import.meta.url), 'utf8');
-const decision = readFileSync(new URL('../../supabase/functions/run-agent/decision.ts', import.meta.url), 'utf8');
+const runAgent = readFileSync(new URL('../../supabase/functions/clay/index.ts', import.meta.url), 'utf8')
+  + readFileSync(new URL('../../supabase/functions/clay/engine/execute.ts', import.meta.url), 'utf8');
+const decision = readFileSync(new URL('../../supabase/functions/clay/decision.ts', import.meta.url), 'utf8');
 const createdEntities = readFileSync(new URL('../../supabase/functions/_shared/createdEntities.ts', import.meta.url), 'utf8');
 const delivery = readFileSync(new URL('../../supabase/functions/_shared/codingDelivery.ts', import.meta.url), 'utf8');
 const card = readFileSync(new URL('../src/AIP/ai/CreatedEntityCard.tsx', import.meta.url), 'utf8');
 const steps = readFileSync(new URL('../src/AIP/ai/copilotSteps.ts', import.meta.url), 'utf8');
 const panel = readFileSync(new URL('../src/ActivitySpace/execution/element/agent/AgentRunPanel.tsx', import.meta.url), 'utf8');
 
-// The publish function's own region of run-agent, so the pins judge
+// The publish function's own region of clay, so the pins judge
 // the publish's composition, not some other call site of the same
 // helpers.
 const pubStart = runAgent.indexOf('const publishCodingChange');
 const pubEnd = runAgent.indexOf('if (codingDecl && machine && !run.rehearsal && !planRun)', pubStart);
 const pub = runAgent.slice(pubStart, pubEnd);
 
-describe('run-agent composes the publish as governed calls', () => {
+describe('clay composes the publish as governed calls', () => {
   it('finds the publish region', () => {
     expect(pubStart).toBeGreaterThan(-1);
     expect(pubEnd).toBeGreaterThan(pubStart);
