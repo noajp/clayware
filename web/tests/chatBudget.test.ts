@@ -1,13 +1,13 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
-// What a chat message may spend (run-agent/chatBudget.ts): a conversation
+// What a chat message may spend (clay/chatBudget.ts): a conversation
 // keeps one run for life, so the per-run cap judges the person's current
 // message, while the month's budget judges the whole conversation.
-const chatBudget = await import(new URL('../../supabase/functions/run-agent/chatBudget.ts', import.meta.url).pathname);
-const budgetMod = await import(new URL('../../supabase/functions/run-agent/budget.ts', import.meta.url).pathname);
+const chatBudget = await import(new URL('../../supabase/functions/clay/chatBudget.ts', import.meta.url).pathname);
+const budgetMod = await import(new URL('../../supabase/functions/clay/budget.ts', import.meta.url).pathname);
 const anchorMod = await import(new URL('../../supabase/functions/_shared/copilotAnchor.ts', import.meta.url).pathname);
-const chatSource = readFileSync(new URL('../../supabase/functions/run-agent/clay/drivers/chat.ts', import.meta.url), 'utf8');
+const chatSource = readFileSync(new URL('../../supabase/functions/clay/engine/drivers/chat.ts', import.meta.url), 'utf8');
 const chatDriver = chatSource.slice(chatSource.indexOf('async function chat(a: ExecArgs'));
 
 const at = (over: Record<string, number>) => chatBudget.chatBudgetStop({

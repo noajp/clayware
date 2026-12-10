@@ -7,8 +7,8 @@ import { describe, expect, it } from 'vitest';
 // everywhere: memory enters the uncached part — never the cached
 // system prompt.
 const retrieve = await import(new URL('../../supabase/functions/_shared/memoryRetrieve.ts', import.meta.url).pathname);
-const contextMod = await import(new URL('../../supabase/functions/run-agent/context.ts', import.meta.url).pathname);
-const conversation = await import(new URL('../../supabase/functions/run-agent/conversation.ts', import.meta.url).pathname);
+const contextMod = await import(new URL('../../supabase/functions/clay/context.ts', import.meta.url).pathname);
+const conversation = await import(new URL('../../supabase/functions/clay/conversation.ts', import.meta.url).pathname);
 const turnMod = await import(new URL('../../supabase/functions/_shared/copilotTurn.ts', import.meta.url).pathname);
 
 const row = (over: Record<string, unknown>) => ({

@@ -12,7 +12,7 @@ import { translate } from '@/Function/i18n/I18nProvider';
 // so the mark cannot drift between the picker, the chip and the roster.
 //
 // AI agents and robots are deliberately outside the predicate. They never
-// receive Inbox notifications and are driven by other means (`run-agent`), so
+// receive Inbox notifications and are driven by other means (`clay`), so
 // marking them "unreachable" would be a lie of the opposite kind.
 
 export interface ReachSubject {

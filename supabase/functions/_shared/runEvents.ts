@@ -220,7 +220,7 @@ export interface RunEventInput {
 }
 
 // Sequence numbers are read from the table once per run per invocation
-// and counted here after — the step writer's discipline (run-agent's
+// and counted here after — the step writer's discipline (clay's
 // stepBase/stepNext), because a turn's tools run at the same time and
 // each event must not cost a read before its write.
 const seqBase = new Map<string, Promise<number>>();

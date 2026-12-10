@@ -211,7 +211,7 @@ export interface LoopDeps {
   verify?(finish: FinishPayload): Promise<Verdict | null>;
   /**
    * What a sent-back finish tells the agent, when the driver can say
-   * more than the gaps: run-agent's execute driver renders the
+   * more than the gaps: clay's execute driver renders the
    * correction envelope (correctionEnvelope.ts) — the unit, the
    * verdict, the evidence the check read, and the scope the
    * correction is bounded to — and keeps it for the run's record.
@@ -253,7 +253,7 @@ export interface Verdict {
   pass: boolean;
   gaps: string[];
   /**
-   * The v3 scoring the verifier gave in the same answer (run-agent/
+   * The v3 scoring the verifier gave in the same answer (clay/
    * verify.ts reads it; _shared/runVerdict.ts defines the sealed
    * shapes): one result per Checks item as the answer named it —
    * alignment to the declared items is the driver's, at its seam —

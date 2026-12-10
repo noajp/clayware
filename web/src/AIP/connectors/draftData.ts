@@ -154,13 +154,13 @@ async function functionError(error: Error): Promise<Error> {
 /** Sends words to a draft's run (an answer, or "fix this"); the run's
  *  starter is the only one the engine accepts them from. */
 export async function sendDraftMessage(runId: string, message: string): Promise<void> {
-  const { error } = await supabase.functions.invoke('run-agent', { body: { runId, message } });
+  const { error } = await supabase.functions.invoke('clay', { body: { runId, message } });
   if (error) throw await functionError(error);
 }
 
 /** Starts a run without words (its opening carries the request context). */
 async function startDraftRun(runId: string): Promise<void> {
-  const { error } = await supabase.functions.invoke('run-agent', { body: { runId } });
+  const { error } = await supabase.functions.invoke('clay', { body: { runId } });
   if (error) throw await functionError(error);
 }
 

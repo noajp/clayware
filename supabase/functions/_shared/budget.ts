@@ -1,5 +1,5 @@
 // Shared monthly AI budget calculation (UND-12): one place for
-// run-agent, note-ai, and every structured AI Edge Function so all
+// clay, note-ai, and every structured AI Edge Function so all
 // surfaces count against the same Space (or personal) monthly cap.
 
 import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
@@ -15,7 +15,7 @@ export function budgetMonthStart(now = new Date()): Date {
 export interface MonthlyBudgetScope {
   spaceId: string | null;
   userId: string;
-  /** Optional run id to exclude (run-agent adds the live run's own spend). */
+  /** Optional run id to exclude (clay adds the live run's own spend). */
   excludeRunId?: string | null;
   now?: Date;
 }

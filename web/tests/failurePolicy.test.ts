@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 // defaults FIELD BY FIELD, and the settle derives its one class from
 // the path plus the run's own records. The pure half is pinned here;
 // the driver's wiring (retry inside the call seam, give-up at the
-// loop head, the settle's records) is pinned by the run-agent
+// loop head, the settle's records) is pinned by the clay
 // fixtures in later pieces' suites and by the migration contract.
 
 const fp = await import(

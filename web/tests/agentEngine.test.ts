@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest';
 
 const loop = await import(new URL('../../supabase/functions/_shared/agentLoop.ts', import.meta.url).pathname);
-const tools = await import(new URL('../../supabase/functions/run-agent/agentTools.ts', import.meta.url).pathname);
-const ctx = await import(new URL('../../supabase/functions/run-agent/context.ts', import.meta.url).pathname);
+const tools = await import(new URL('../../supabase/functions/clay/agentTools.ts', import.meta.url).pathname);
+const ctx = await import(new URL('../../supabase/functions/clay/context.ts', import.meta.url).pathname);
 const pricing = await import(new URL('../../supabase/functions/_shared/aiPricing.ts', import.meta.url).pathname);
-const verify = await import(new URL('../../supabase/functions/run-agent/verify.ts', import.meta.url).pathname);
-const advance = await import(new URL('../../supabase/functions/run-agent/advance.ts', import.meta.url).pathname);
-const runner = await import(new URL('../../supabase/functions/run-agent/runnerTools.ts', import.meta.url).pathname);
-const artifactFile = await import(new URL('../../supabase/functions/run-agent/artifactFile.ts', import.meta.url).pathname);
+const verify = await import(new URL('../../supabase/functions/clay/verify.ts', import.meta.url).pathname);
+const advance = await import(new URL('../../supabase/functions/clay/advance.ts', import.meta.url).pathname);
+const runner = await import(new URL('../../supabase/functions/clay/runnerTools.ts', import.meta.url).pathname);
+const artifactFile = await import(new URL('../../supabase/functions/clay/artifactFile.ts', import.meta.url).pathname);
 const client = await import(new URL('../../supabase/functions/_shared/integrationClient.ts', import.meta.url).pathname);
 
 const { runLoop, appendDecisionResults, canonicalCalls, orderResults } = loop;

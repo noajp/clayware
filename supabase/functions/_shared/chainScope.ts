@@ -20,7 +20,7 @@
 // derivation from a definition, the parent∩derived intersection the
 // monotonic-subset property is stated over, and the per-call fact
 // the drivers compose. Minting (who may write a scope, and where)
-// lives with the three server paths that create runs: run-agent's
+// lives with the three server paths that create runs: clay's
 // advanceFrom / decidePlan and automations' fire.
 
 import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";

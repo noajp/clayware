@@ -5,7 +5,7 @@ import { AGENT_RUN_OPEN_STATUSES } from '@/AIP/ai/agentData';
 import { STATUS_ORDER } from '@/shared/designTokens';
 
 const runStatus = await import(new URL('../../supabase/functions/_shared/runStatus.ts', import.meta.url).pathname);
-const advance = await import(new URL('../../supabase/functions/run-agent/advance.ts', import.meta.url).pathname);
+const advance = await import(new URL('../../supabase/functions/clay/advance.ts', import.meta.url).pathname);
 const boardTools = await import(new URL('../../supabase/functions/_shared/boardTools.ts', import.meta.url).pathname);
 
 describe('emptyChain', () => {

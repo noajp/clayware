@@ -1,7 +1,7 @@
 // What every agent caller shares about a Space's integrations, apart from
 // the caller's own bookkeeping: how a connection's manifest becomes tools
 // (names, descriptions, schemas), how one call is judged for approval, how
-// it is shown on an approval card, and how it runs. run-agent adds its run
+// it is shown on an approval card, and how it runs. clay adds its run
 // machinery around these (steps, transcripts, continuations, PR linking);
 // clayware-copilot calls the same pieces directly, so a manifest means the
 // same thing at both entries and there is no second manifest→tool code.
@@ -710,7 +710,7 @@ const MAX_INTEGRATION_TOOLS = 120;
  * resolveCredential refreshes serves every profile, Drive's typed surface
  * aside), or a row with a valid OAuth config of its own (customOAuth.ts).
  * Any other OAuth row has no way to authenticate, so both
- * assemblies (a run's, in run-agent, and the chat's, below) close it
+ * assemblies (a run's, in clay, and the chat's, below) close it
  * rather than offer tools that could only fail. Non-OAuth rows pass.
  */
 export function oauthRowOpens(

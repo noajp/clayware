@@ -3,7 +3,7 @@
 // which repository this run may touch, the commands that deliver its
 // tree and capture its change set, what counts as test evidence, and
 // what the finish gate says about a coding finish. The I/O halves
-// live in codingDelivery.ts (tree delivery) and run-agent (the gate's
+// live in codingDelivery.ts (tree delivery) and clay (the gate's
 // record reads, the patch's save); this file is what the tests pin.
 //
 // The principles (coding design §4.2, §6, §8):

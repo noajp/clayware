@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 // The capture seam's pure decisions and the catalog's memory offering.
 // The drivers themselves run on Deno; what can be decided without a
 // database is decided here, and pinned.
-const capture = await import(new URL('../../supabase/functions/run-agent/memoryCapture.ts', import.meta.url).pathname);
+const capture = await import(new URL('../../supabase/functions/clay/memoryCapture.ts', import.meta.url).pathname);
 const catalog = await import(new URL('../../supabase/functions/_shared/catalog.ts', import.meta.url).pathname);
 
 type T = { name: string; effect: string; area: string };

@@ -1,4 +1,4 @@
-// run-agent/index.ts から逐語で切り出した共通配管（Stage 3）。
+// clay/index.ts から逐語で切り出した共通配管（Stage 3）。
 // 振る舞いは移行前と同一。index.ts はここから再輸出し、既存の import 元は無変更。
 
 import { type FinishPayload } from "../../_shared/agentLoop.ts";
@@ -163,7 +163,7 @@ export async function noteMemoryUse(
     if (recorded.length > 0) await step("memory", `記憶を参照しました（${recorded.length} 件）`);
     if (promoted.length > 0) await step("memory", `よく使う記憶を durable に昇格しました: ${(promotedTitles.length ? promotedTitles : promoted).join("、")}`);
   } catch (e) {
-    console.error("run-agent: memory use recording failed", e instanceof Error ? e.message : e);
+    console.error("clay: memory use recording failed", e instanceof Error ? e.message : e);
   }
 }
 
@@ -325,7 +325,7 @@ export async function finishRun(a: ExecArgs, run: Run, agentName: string, finish
       if (started.length) await addStep(admin, run.id, "status", `次の作業を ${started.length} 件開始しました`, startedLines.length ? startedLines.join("\n") : null);
       if (skipped.length) await addStep(admin, run.id, "status", `合格済みの ${skipped.length} 件は再実行しませんでした`, "前回の実行で合格（または受け入れ済み）で、Element と定義が変わっていないためです。");
     } catch (e) {
-      console.error("run-agent: advance failed", errorMessage(e));
+      console.error("clay: advance failed", errorMessage(e));
     }
   }
   return true;

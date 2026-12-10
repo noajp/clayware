@@ -4,7 +4,7 @@
 // improves, the hard stops, how often to check, the output's shape, the
 // connectors it uses, how a Portfolio is broken down, who takes the work) and leaves the rest as
 // text the agent follows, and checks a harness before it is used
-// (checkHarness). Pure, so run-agent, the Planner, the editor and the tests
+// (checkHarness). Pure, so clay, the Planner, the editor and the tests
 // read a harness the same way. The editor's copy,
 // web/src/AIP/harness/harnessDefinition.ts, is this file byte for
 // byte (a test keeps them equal): change this one and copy it over.

@@ -139,7 +139,7 @@ export function missingConnectorNames(
  * definition's connectors section names — by the name the Space
  * gave the row, its preset's id, or its preset's display name,
  * folded the one way connector names fold (foldConnectorName). THE
- * matching rule, shared on purpose (#7): run-agent's assembly
+ * matching rule, shared on purpose (#7): clay's assembly
  * offers by it and B10's scope derivation (chainScope.ts) derives
  * by it, so what is offered and what a chain may touch are computed
  * from the same names and cannot drift apart.

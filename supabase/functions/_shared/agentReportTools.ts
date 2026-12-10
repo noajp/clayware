@@ -8,7 +8,7 @@ import { beginHandoff, completeHandoff, HANDOFF_PROPERTY, parseHandoff } from ".
 // How an agent outside the app (Claude Code over MCP, a script over REST)
 // reports on an Element it works: take it (the lease), say how it is going,
 // and close with an outcome — done, partly done, or blocked on a person.
-// The in-app run-agent reports the same things through its own tools; these
+// The in-app clay reports the same things through its own tools; these
 // write to what a person already reads: the lease on the row, comments on
 // the Element, its status, and the Activity rail.
 //
@@ -173,7 +173,7 @@ export function progressComment(title: string, detail?: string, steps?: string[]
   return parts.join("\n\n");
 }
 
-/** Pure. The comment an outcome leaves — the same wording run-agent uses. */
+/** Pure. The comment an outcome leaves — the same wording clay uses. */
 export function outcomeComment(outcome: Outcome, summary: string, message: string): string {
   const label = outcome === "blocked" ? "対応が必要です" : outcome === "completed" ? "完了報告" : "途中報告";
   return `**${label}** — ${summary}\n\n${message || summary}`;

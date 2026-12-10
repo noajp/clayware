@@ -86,7 +86,7 @@ root 直下は `PRODUCT.md`（製品の設計と、次に作るもの）、`vess
 ## Supabase
 
 - Project ID: `rkugtcqztkkacvoylupw`。閲覧範囲は RLS で制御する
-- AI は Edge Functions 経由（`run-agent` `plan-initiative` `clayware-copilot` など）
+- AI は Edge Functions 経由（`clay` `plan-initiative` `clayware-copilot` など）
 - **既存テーブルに触る migration は `to_regclass` ガード必須**（PR の preview branch は空 DB に流すため。書式は clayware スキル）
 
 ## リポジトリ直下を「旧版」として消さない

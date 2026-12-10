@@ -180,7 +180,7 @@ export async function captureMemories(args: CaptureArgs): Promise<number> {
     }
     return written;
   } catch (e) {
-    console.error("run-agent: memory capture failed", e instanceof Error ? e.message : e);
+    console.error("clay: memory capture failed", e instanceof Error ? e.message : e);
     return 0;
   }
 }

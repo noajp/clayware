@@ -13,7 +13,7 @@
 //
 // The raw message always stays on the run's step: this is what the
 // run's banner and the Inbox say, not what the record keeps.
-// Pure: run-agent calls it, and the tests pin it.
+// Pure: clay calls it, and the tests pin it.
 
 export type RunErrorCause = "balance" | "key" | "rate_limit" | "overloaded" | "timeout" | "tool_json" | "unknown";
 

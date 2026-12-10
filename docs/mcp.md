@@ -109,7 +109,7 @@ claude mcp add --transport http clayware "https://clayware.app/mcp?client=Claude
 env -u SUPABASE_ACCESS_TOKEN supabase functions deploy clayware-mcp --project-ref rkugtcqztkkacvoylupw --no-verify-jwt --use-api
 ```
 
-`--no-verify-jwt` を付けるのは、トークンがない場合や、期限切れ・取り消し済みの場合に、関数自身が MCP の形式に沿った 401（保護リソースのメタデータを指す `WWW-Authenticate` 付き）を返し、メタデータをトークンなしで配るため。トークンの検証は関数の中で行う。`_shared/externalTools.ts`・`_shared/boardTools.ts` を変更したら `clayware-api` も、`_shared/catalog.ts` とそこから使う道具を変更したら `run-agent` も再デプロイする。
+`--no-verify-jwt` を付けるのは、トークンがない場合や、期限切れ・取り消し済みの場合に、関数自身が MCP の形式に沿った 401（保護リソースのメタデータを指す `WWW-Authenticate` 付き）を返し、メタデータをトークンなしで配るため。トークンの検証は関数の中で行う。`_shared/externalTools.ts`・`_shared/boardTools.ts` を変更したら `clayware-api` も、`_shared/catalog.ts` とそこから使う道具を変更したら `clay` も再デプロイする。
 
 PAT と OAuth を受け付けるには、Edge Function のシークレット `CLAYWARE_JWT_SIGNING_KEY` に、プロジェクトの JWT シークレット（Legacy JWT secret）を入れる。ない場合、PAT と OAuth のトークンは 500「server not configured」で断られ、セッションの JWT だけが通る。OAuth にはさらに次を行う。
 
@@ -123,7 +123,7 @@ PAT と OAuth を受け付けるには、Edge Function のシークレット `CL
 
 ## 逆向き：Clayware のエージェントが外部サービスを使う
 
-この文書は外部の AI が Clayware を操作する入口を扱う。Clayware のエージェント（run-agent）が Linear・Asana・任意の MCP / API を道具として使う接続は、Settings › Connectors で Space の owner が設定する。資格情報は Vault に置かれ、外部への書き込みは既定で毎回承認を待つ。エージェントは Clayware 自身を指す連携を使わず、Clayware の PAT は連携の資格情報として保存できない（エージェントは開始した人の権限で、盤面の道具をすでに持っている）。
+この文書は外部の AI が Clayware を操作する入口を扱う。Clayware のエージェント（clay）が Linear・Asana・任意の MCP / API を道具として使う接続は、Settings › Connectors で Space の owner が設定する。資格情報は Vault に置かれ、外部への書き込みは既定で毎回承認を待つ。エージェントは Clayware 自身を指す連携を使わず、Clayware の PAT は連携の資格情報として保存できない（エージェントは開始した人の権限で、盤面の道具をすでに持っている）。
 
 ### Google Drive（OAuth）
 
@@ -172,7 +172,7 @@ Clayware が登録した相手（Google・GitHub・Microsoft）のほかに、OA
 ```bash
 env -u SUPABASE_ACCESS_TOKEN supabase functions deploy integration-oauth --project-ref rkugtcqztkkacvoylupw --no-verify-jwt --use-api
 env -u SUPABASE_ACCESS_TOKEN supabase functions deploy integration-test --project-ref rkugtcqztkkacvoylupw --use-api
-env -u SUPABASE_ACCESS_TOKEN supabase functions deploy run-agent --project-ref rkugtcqztkkacvoylupw --use-api
+env -u SUPABASE_ACCESS_TOKEN supabase functions deploy clay --project-ref rkugtcqztkkacvoylupw --use-api
 env -u SUPABASE_ACCESS_TOKEN supabase functions deploy code-changes --project-ref rkugtcqztkkacvoylupw --use-api
 ```
 

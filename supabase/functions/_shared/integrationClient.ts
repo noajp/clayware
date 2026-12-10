@@ -6,7 +6,7 @@
 //         from vetted presets (trustsReadOnlyHint).
 //   http  a REST API under one base URL. The agent gets one http_request tool
 //         confined to that base; GET / HEAD are reads, the rest are writes.
-// The third, model, is an AI model provider: run-agent talks to it as the
+// The third, model, is an AI model provider: clay talks to it as the
 // model itself and never offers it as a tool.
 //
 // The secret is passed in by the caller (read from Vault with the service

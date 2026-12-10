@@ -365,7 +365,7 @@ export function normalizeDirection(raw: unknown): ElementDirection | null {
 
 // Element - 最小作業単位
 // object_id は nullable — 個人所有の Element (owner_id) は Object を持たないことがある。
-/** How heavy an Element's work is for an AI (supabase/functions/run-agent/agentConfig.ts). */
+/** How heavy an Element's work is for an AI (supabase/functions/clay/agentConfig.ts). */
 export type AiWeight = 'light' | 'standard' | 'heavy'
 
 export function isAiWeight(v: unknown): v is AiWeight {
@@ -1302,7 +1302,7 @@ export interface AgentRunStep {
 
 // A pull request that carries out an Element (code_changes), with the AI's
 // check against the intent and the team's verdicts and line comments. Rows in
-// code_changes are written by the code-changes / run-agent Edge Functions;
+// code_changes are written by the code-changes / clay Edge Functions;
 // a person may unlink one. The diff itself is read from GitHub on demand.
 export type CodeChangeState = 'open' | 'draft' | 'merged' | 'closed'
 
@@ -1396,7 +1396,7 @@ export interface Integration {
   last_test: Json | null
   /** The account an OAuth connection signed in as (an email, or GitHub's login). Written only by integration-oauth. */
   external_account: string | null
-  /** The commands agents may use, enforced by run-agent (supabase/functions/_shared/connectorManifest.ts). */
+  /** The commands agents may use, enforced by clay (supabase/functions/_shared/connectorManifest.ts). */
   manifest: Json | null
   /** How to use the connection, for agents. Not enforced. */
   guide: string | null

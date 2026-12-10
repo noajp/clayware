@@ -1,7 +1,7 @@
 // Memory's shape and its discipline, as pure logic: what a memory is,
 // how a candidate is keyed and fingerprinted, when a new durable
 // replaces an old one, and how uses promote an episode. The engines
-// (run-agent's capture and retrieval, the automations sweep) and the
+// (clay's capture and retrieval, the automations sweep) and the
 // web settings share these decisions through this one module — the
 // twin in web/src/Function/settings/memoryModel.ts is pinned to it by
 // tests, so the judgement can never drift between the writer and the

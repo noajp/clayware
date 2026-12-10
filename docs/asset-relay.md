@@ -31,7 +31,7 @@
 `manifest.capabilities` に `"browser"` を持つ資産は、ブラウザを貸す実行役として扱われる（`sdk/node/runner/clayware-runner.mjs`）。
 
 - 使えるのは、その資産を承諾した人が始めた AI の実行だけ。直近 2 分以内に `/calls/next` を呼んでいる実行役が「つながっている」とみなされる
-- run-agent は `pc_open` / `pc_read` / `pc_click` / `pc_type` / `pc_back` を道具として持ち、呼ばれると `asset_calls` に仕事を書いて、答えを最長 60 秒待つ
+- clay は `pc_open` / `pc_read` / `pc_click` / `pc_type` / `pc_back` を道具として持ち、呼ばれると `asset_calls` に仕事を書いて、答えを最長 60 秒待つ
 - 実行役は外へ取りに行くだけで、外から接続されない。既定は読み取りのみ（フォームを送る画面遷移は止める）
 - 90 秒以上取りに来られなかった仕事は `expired` になる
 
@@ -41,7 +41,7 @@
 |---|---|
 | `assets` | 名前・種類・状態（`unclaimed` / `active` / `revoked`）・`manifest`（自己申告）・`observed`（受け口が見たもの）・トークンのハッシュと先頭・承諾した人と日時・最終確認・出来事の件数。メンバーは読める（ハッシュを除く） |
 | `asset_events` | `kind` / `summary` / `payload` / `occurred_at`。メンバーは読める |
-| `asset_calls` | 資産に頼んだ仕事：`tool` / `input` / `status`（`pending` / `claimed` / `done` / `failed` / `expired`）/ `result` / `error`、どの実行（`run_id`）からか。メンバーは読める。書くのは run-agent と受け口だけ |
+| `asset_calls` | 資産に頼んだ仕事：`tool` / `input` / `status`（`pending` / `claimed` / `done` / `failed` / `expired`）/ `result` / `error`、どの実行（`run_id`）からか。メンバーは読める。書くのは clay と受け口だけ |
 | `announce_asset` / `resolve_asset_token` / `touch_asset` / `record_asset_events` | service role だけが呼ぶ。関数が使う |
 | `accept_asset` / `revoke_asset` | Space のオーナーが呼ぶ |
 

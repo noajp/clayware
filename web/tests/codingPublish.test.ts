@@ -8,7 +8,7 @@ import { describe, expect, it } from 'vitest';
 // composition of the one publish plan, and the critical law for a
 // repository outside the definition's declared set. The I/O halves
 // (base reads through the connection, the governed calls in
-// run-agent) are pinned on source in codingPublishWiring.test.ts.
+// clay) are pinned on source in codingPublishWiring.test.ts.
 const cp = await import(new URL('../../supabase/functions/_shared/codingPublish.ts', import.meta.url).pathname);
 
 type ChangeSet = {

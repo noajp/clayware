@@ -1,5 +1,5 @@
 // A run's verdict: the verifier's judgement of the finish that stood, as a
-// sealed record on the run instead of a line of step text. Pure: run-agent
+// sealed record on the run instead of a line of step text. Pure: clay
 // supplies what the verifier did; this file decides what the record says
 // and reads records back. The agent's own finish is a claim (the run's
 // summary/result); only the verifier's record is a judgement, and the agent

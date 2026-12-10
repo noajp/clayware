@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { agentModelDraft, agentModelPatch, needsModelKey, runsInClaudeCode, type AgentModelDraft } from '@/Function/team/agentModel';
 
-const cfg = await import(new URL('../../supabase/functions/run-agent/agentConfig.ts', import.meta.url).pathname);
+const cfg = await import(new URL('../../supabase/functions/clay/agentConfig.ts', import.meta.url).pathname);
 
 const anthropic: AgentModelDraft = { runner: 'clayware', providerId: null, model: '', priceInput: '', priceOutput: '' };
 

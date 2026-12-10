@@ -340,7 +340,7 @@ export async function runHarnessTool(db: SupabaseClient, name: string, input: Re
             definitionId: defId,
             testIds: tests.map((t) => t.id),
             tests: tests.map((t) => ({ id: t.id, name: t.name, lastResult: t.last_result, lastRunAt: t.last_run_at })),
-            note: "ハーネス画面のテスト欄または run-agent definitionTest.launch から各テストを実行できます。",
+            note: "ハーネス画面のテスト欄または clay definitionTest.launch から各テストを実行できます。",
           },
           meta: { rows: tests.length },
         };

@@ -25,7 +25,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 // ============================================
 // Agent Runs — an AI carrying out an Element's task (ADR 0027)
 // ============================================
-// The run-agent Edge Function works the task with the person's permissions,
+// The clay Edge Function works the task with the person's permissions,
 // stops for their approval before external writes (agent_actions), saves
 // deliverables when the task calls for them (agent_artifacts) and ends with a
 // report comment. agent_run_steps is the live "Workpad"; the hook below polls
@@ -45,7 +45,7 @@ export function isAgentRunOpen(run: AgentRun | null | undefined): boolean {
   return !!run && AGENT_RUN_OPEN_STATUSES.includes(run.status);
 }
 
-// run-agent's SESSION_PAUSE, word for word: the one pause that resumes on
+// clay's SESSION_PAUSE, word for word: the one pause that resumes on
 // its own when the run's person opens the Element.
 const SESSION_PAUSE = 'セッションの期限が切れたため一時停止しました。Element を開くと続きから再開します。';
 
@@ -128,7 +128,7 @@ async function fetchAgentOutputs(elementId: string): Promise<AgentOutput[]> {
 
 /** Ask the engine to act on a run. The user's session goes with the call. */
 async function invokeEngine(body: Record<string, unknown>): Promise<void> {
-  const { error } = await supabase.functions.invoke('run-agent', { body });
+  const { error } = await supabase.functions.invoke('clay', { body });
   if (error) {
     // supabase-js wraps non-2xx answers; surface the engine's own message.
     const ctx = (error as { context?: Response }).context;
@@ -271,7 +271,7 @@ export async function fetchElementStartStates(elementIds: readonly string[]): Pr
  *  engine starts the AI Elements it unblocks. Returns how many started; 0
  *  when the Portfolio waits for review, or on any failure. */
 export async function advanceFromElement(elementId: string): Promise<number> {
-  const { data, error } = await supabase.functions.invoke('run-agent', { body: { advance: elementId } });
+  const { data, error } = await supabase.functions.invoke('clay', { body: { advance: elementId } });
   if (error) return 0;
   return Array.isArray((data as { started?: unknown })?.started) ? (data as { started: unknown[] }).started.length : 0;
 }
@@ -679,7 +679,7 @@ export async function pingAgentRuntime(): Promise<{
   key_configured: boolean;
   model_default?: string;
 }> {
-  const { data, error } = await supabase.functions.invoke('run-agent', {
+  const { data, error } = await supabase.functions.invoke('clay', {
     body: { ping: true },
   });
   if (error) throw error;

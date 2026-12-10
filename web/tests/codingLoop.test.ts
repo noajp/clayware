@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 // declared repository set, the delivery and capture commands and
 // their result readings, test evidence from the run's own shell
 // records, and the finish gate's rules. The I/O halves
-// (codingDelivery.ts, run-agent's wiring) are pinned on source in
+// (codingDelivery.ts, clay's wiring) are pinned on source in
 // codingWiring.test.ts; what is pure enough to judge is judged here.
 const cl = await import(new URL('../../supabase/functions/_shared/codingLoop.ts', import.meta.url).pathname);
 

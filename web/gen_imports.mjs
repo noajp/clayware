@@ -2,7 +2,7 @@ import ts from 'typescript';
 import { readFileSync, writeFileSync } from 'fs';
 import { dirname, join } from 'path';
 
-const RA = '/home/hatch/workspace/dev/athenya-refactor-wt/supabase/functions/run-agent';
+const RA = '/home/hatch/workspace/dev/athenya-refactor-wt/supabase/functions/clay';
 function parse(path) {
   return ts.createSourceFile(path, readFileSync(path, 'utf8'), ts.ScriptTarget.Latest, true);
 }

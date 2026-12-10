@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-const r = await import(new URL('../../supabase/functions/run-agent/records.ts', import.meta.url).pathname);
+const r = await import(new URL('../../supabase/functions/clay/records.ts', import.meta.url).pathname);
 
 const cols = [{ id: 'c1', name: 'URL', type: 'text' }, { id: 'c2', name: '家賃', type: 'number' }];
 const rows = [

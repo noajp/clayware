@@ -291,7 +291,7 @@ export interface DelegationDeps {
   parentRunId?: string | null;
   /** Actor name for reply comments (default "Clay"). */
   actorName?: string;
-  /** Hands a queued run to the engine (POST run-agent). Returns HTTP status or boolean. */
+  /** Hands a queued run to the engine (POST clay). Returns HTTP status or boolean. */
   startEngine(runId: string): Promise<boolean | { ok: boolean; status?: number }>;
 }
 

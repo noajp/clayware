@@ -5,31 +5,31 @@
 ## 現状（設計時の調査）
 
 - Element 実行のモデル呼び出しは非ストリーミングの beta.messages.create 一本。effort は重さに関係なく medium 固定、betas は context-management-2025-06-27 だけ、context_management は clear_tool_uses_20250919（trigger 150k / keep 6 / web と tool search を除外）。code execution・container・fallbacks・task_budget・compaction・advisor は無い。
-  - 根拠: supabase/functions/run-agent/index.ts:4243-4268（リポジトリ直下は .claude/worktrees/minor-fixes-58b357）
+  - 根拠: supabase/functions/clay/index.ts:4243-4268（リポジトリ直下は .claude/worktrees/minor-fixes-58b357）
 - 実行では会話の末尾にキャッシュの印が無い。cache_control が付くのは system の 1 ブロックと、読み込み済み道具の最後の 1 つだけで、messages はそのまま渡る。ターンごとに経過の全文が未キャッシュの入力として課金される。
-  - 根拠: supabase/functions/run-agent/index.ts:3378-3381, 4252；supabase/functions/_shared/toolLoading.ts:37-45
+  - 根拠: supabase/functions/clay/index.ts:3378-3381, 4252；supabase/functions/_shared/toolLoading.ts:37-45
 - スライスをまたいで凍結されるのは道具の定義（transcript.tools）だけ。system の文面（systemPrompt＋catalogIndex＋Worker の指示）とサーバー道具の並び（webTools＋TOOL_SEARCH）はスライスごとにコードから作り直される。デプロイや Worker の指示変更が走行中の実行の prefix を変えうる。
-  - 根拠: supabase/functions/run-agent/index.ts:1328-1330, 1492（凍結）と 3380-3382（毎回再構築）、3032（保存は tools のみ）
+  - 根拠: supabase/functions/clay/index.ts:1328-1330, 1492（凍結）と 3380-3382（毎回再構築）、3032（保存は tools のみ）
 - モデル呼び出しはスライスの残り時間で打ち切られる（AbortSignal）。ループが譲るのは締切を過ぎたときだけなので、残り数秒でも呼び出しを始める。打ち切りは例外になり pauseOnError で一時停止になる。本番の agent_runs.error に「エラーで一時停止しました: Request was aborted.」がある。
-  - 根拠: supabase/functions/run-agent/index.ts:239, 2945-2950, 646, 709-716；supabase/functions/_shared/agentLoop.ts:285-287；本番 SQL（agent_runs.error の distinct）
+  - 根拠: supabase/functions/clay/index.ts:239, 2945-2950, 646, 709-716；supabase/functions/_shared/agentLoop.ts:285-287；本番 SQL（agent_runs.error の distinct）
 - 実行の成果物は文字だけ。save_artifact の format は markdown/html/text/csv/json、agent_artifacts.format にも同じ 5 種の CHECK 制約がある。createDocument と writeFile は element 入口で許されているが core に無く（遅延読み込み）、実行の system prompt は一度も触れない。
-  - 根拠: supabase/functions/run-agent/agentTools.ts:102-113；supabase/functions/_shared/catalog.ts:181-186；supabase/functions/run-agent/context.ts:57-84；本番 pg_constraint（agent_artifacts の CHECK）
+  - 根拠: supabase/functions/clay/agentTools.ts:102-113；supabase/functions/_shared/catalog.ts:181-186；supabase/functions/clay/context.ts:57-84；本番 pg_constraint（agent_artifacts の CHECK）
 - 実行の最初のメッセージに Element の添付ファイルは載らない。loadContext が読むのは agent_artifacts の title だけ。readFile は画像なら base64、テキストなら本文、PDF/Office は attachment_texts の抽出済み文字だけを返し、文字の無い PDF は読めない。
-  - 根拠: supabase/functions/run-agent/index.ts:8181-8189, 8214；supabase/functions/_shared/fileTools.ts:438-489
+  - 根拠: supabase/functions/clay/index.ts:8181-8189, 8214；supabase/functions/_shared/fileTools.ts:438-489
 - 道具の結果に入った画像は、経過を保存するときに文字のプレースホルダへ置き換えられる。次のスライス／次の発言はその書き換わった履歴を送る（履歴の編集）。実行・チャットの両方。
-  - 根拠: supabase/functions/_shared/toolResultImages.ts:9-13, 62-80；supabase/functions/run-agent/index.ts:3032, 6908；本番: プレースホルダ入りの transcript 2 件（どちらもその直後に会話が止まっており、編集後の再送はまだ起きていない）
+  - 根拠: supabase/functions/_shared/toolResultImages.ts:9-13, 62-80；supabase/functions/clay/index.ts:3032, 6908；本番: プレースホルダ入りの transcript 2 件（どちらもその直後に会話が止まっており、編集後の再送はまだ起きていない）
 - チャットの code execution は container を引き継げていない。driver は messages.stream（非 beta）の finalMessage().container.id を読むが、SDK 0.110.0 の非 beta MessageStream は message_delta の container を取り込まない（Beta 版だけが取り込む）。本番では bash_code_execution を使った会話が 3 件あるのに transcript.container を持つ run は 0 件。
-  - 根拠: supabase/functions/run-agent/index.ts:7174-7183, 7252-7253, 6905；~/Library/Caches/deno/npm/registry.npmjs.org/@anthropic-ai/sdk/0.110.0/lib/MessageStream.js:448-460（container 無し）と lib/BetaMessageStream.js:463；本番 SQL（runs_with_container=0）
+  - 根拠: supabase/functions/clay/index.ts:7174-7183, 7252-7253, 6905；~/Library/Caches/deno/npm/registry.npmjs.org/@anthropic-ai/sdk/0.110.0/lib/MessageStream.js:448-460（container 無し）と lib/BetaMessageStream.js:463；本番 SQL（runs_with_container=0）
 - 出典（citations）はどこでも読まれていない。本番の assistant の text ブロック 153 個に citations は 0（web_search は 9 回）。検索結果そのもの（web_search_tool_result.content[] の url / title / page_age）は transcript に残っている。finish の claims の出典は、モデルが書いた文字列の有無と鮮度だけを検査する。
   - 根拠: grep（supabase/functions と web/src に citations の参照なし）；本番 SQL（text_block_keys=text,type、web_search_result_item_keys=encrypted_content,page_age,title,type,url）；supabase/functions/_shared/finishClaims.ts:147-177
 - 「世界を読んだか」の判定は server_tool_use ブロックがあれば真。実行に code execution を足すと、計算しただけの実行でも全 claim に出典が要求される。verifier への usedWeb も同じ判定。
-  - 根拠: supabase/functions/run-agent/index.ts:3446-3451, 3498
+  - 根拠: supabase/functions/clay/index.ts:3446-3451, 3498
 - webSteps は server_tool_use だけを見て 1 行にする。結果ブロックの成否は見ない。本番では web_fetch 2 回が 2 回とも invalid_tool_input、web_search も 9 回中 1 回がエラーだが、step は成功した操作と同じ action として残る。
-  - 根拠: supabase/functions/_shared/webTools.ts:20-38；supabase/functions/run-agent/index.ts:4269；本番 SQL（web_fetch_errors, web_search_object_errors）
+  - 根拠: supabase/functions/_shared/webTools.ts:20-38；supabase/functions/clay/index.ts:4269；本番 SQL（web_fetch_errors, web_search_object_errors）
 - 費用の計算は Sonnet 5.5 の cache read を $0.2/M としている（同梱ドキュメントは $0.10）。usage は input に cache_creation と cache_read を合算して保存するので、キャッシュの当たり具合は記録から読めない。usage.iterations（advisor / compaction / fallback の内訳）も読まない。
-  - 根拠: supabase/functions/_shared/aiPricing.ts:6, 44-52；supabase/functions/run-agent/index.ts:3384-3394；claude-api/shared/model-migration.md:2103
+  - 根拠: supabase/functions/_shared/aiPricing.ts:6, 44-52；supabase/functions/clay/index.ts:3384-3394；claude-api/shared/model-migration.md:2103
 - 重さによるモデルの振り分け（light=Haiku 5.5 / standard=Sonnet 5.5 / heavy=Opus 5.5）は実装済みだが、本番の elements.ai_weight は 480 件すべて null。書き込むのは定義パネルの 1 か所だけ。
-  - 根拠: supabase/functions/run-agent/agentConfig.ts:20-24, 103-104；web/src/hooks/definitionData.ts:123；本番 SQL（element_weights=(null):480）
+  - 根拠: supabase/functions/clay/agentConfig.ts:20-24, 103-104；web/src/hooks/definitionData.ts:123；本番 SQL（element_weights=(null):480）
 - ハーネスの宣言にあるのはワークスペースの egress（送信先のホスト）で、Web 検索・取得の宛先は制限できない。web 道具は max_uses だけを付けて渡している。
   - 根拠: supabase/functions/_shared/definition.ts:632-677；supabase/functions/_shared/webTools.ts:10-17
 - transcript は jsonb、step の type に CHECK 制約は無い。transcript へのキー追加と新しい step 種別に migration は要らない。run_events.payload も jsonb。
@@ -89,7 +89,7 @@ pure モジュール _shared/runRequest.ts を作り、buildRunRequest(snapshot,
 
 #### レビューの指摘
 
-- 引用した場所がもう存在しない。レビュー中に worktree の HEAD が 5e6697e2（Stage 3 リファクタ、e84b16da）に進み、run-agent/index.ts は 1345 行になった。execute は clay/execute.ts に移っている。モデル呼び出しは clay/execute.ts:3446-3471、system と serverTools は 2583-2585、saveTranscript は 2233-2262、tools の凍結は 695、Transcript 型は index.ts:292 付近。files の一覧は全部書き直しが要る
+- 引用した場所がもう存在しない。レビュー中に worktree の HEAD が 5e6697e2（Stage 3 リファクタ、e84b16da）に進み、clay/index.ts は 1345 行になった。execute は clay/execute.ts に移っている。モデル呼び出しは clay/execute.ts:3446-3471、system と serverTools は 2583-2585、saveTranscript は 2233-2262、tools の凍結は 695、Transcript 型は index.ts:292 付近。files の一覧は全部書き直しが要る
 - 同じ形の beta.messages.create がほかに 4 か所ある（index.ts:897 の Portfolio 会話、clay/drivers/draft.ts:376、promote.ts:491、heartbeat.ts:591）。runRequest.ts を execute 専用にすると、凍結の規律がほかの driver に効かない
 - 400 で退避する仕組みが広すぎる。turn>0 で外せるものに task_budget を入れているが、output_config の変更が prefix・キャッシュにどう効くかは同梱ドキュメントに無い（要確認）。preserved thinking の 400（Invalid signature … bound to a different conversation）も invalid_request_error なので、機能を外しても直らないのに再送してしまう
 - RunFeatures で抽象化するより、最初のスライスで実際に送ったリクエストの形を凍結する方が単純で確実（system、server tools、betas、output_config、context_management）
@@ -97,10 +97,10 @@ pure モジュール _shared/runRequest.ts を作り、buildRunRequest(snapshot,
 
 #### 元の設計
 
-新規の pure モジュール run-agent/runRequest.ts を作る。(1) RunFeatures = { v:1, effort, tailCache, code, skills[], web: {searchType, fetchType, allowed[], blocked[], maxContentTokens}|null, advisor, fallbacks, compaction, taskBudget, stream }。(2) resolveRunFeatures({model, weight, definition, worker, env, external, rehearsal, planRun}) が最初のスライスで一度だけ決める。(3) buildRunRequest(features, {model, system, toolParams, toolSearch, messages, container}) が { body, betas } を返す。(4) BASELINE_FEATURES はいまの index.ts:4243-4266 と同じ形を出す。凍結: 最初のスライスで transcript.features と transcript.system（systemPrompt＋catalogIndex の文字列）を保存し、以後のスライスは保存した値で組む。features の無い既存の transcript は BASELINE で続ける。400 の退避: turn 0（履歴に thinking がまだ無い）で invalid_request_error なら BASELINE で一度だけ再送し、採用した形を transcript に保存、step(status) に「この実行では次の機能を使いません: …」と API の文面を残す。turn 1 以降は prefix に触れないもの（container の id、top-level cache_control、fallbacks、task_budget）だけを外して一度再送し、だめなら従来どおり pauseOnError。残高・鍵・rate limit（runErrorExplain の cause）は再送しない（本番の 400 は残高切れが実例）。Web の宛先制限がある実行は、退避しても制限を外さず Web 道具を外す。全体の止め弁は Edge Function の環境変数 CLAY_RUN_FEATURES（機能名のカンマ区切り）。
+新規の pure モジュール clay/runRequest.ts を作る。(1) RunFeatures = { v:1, effort, tailCache, code, skills[], web: {searchType, fetchType, allowed[], blocked[], maxContentTokens}|null, advisor, fallbacks, compaction, taskBudget, stream }。(2) resolveRunFeatures({model, weight, definition, worker, env, external, rehearsal, planRun}) が最初のスライスで一度だけ決める。(3) buildRunRequest(features, {model, system, toolParams, toolSearch, messages, container}) が { body, betas } を返す。(4) BASELINE_FEATURES はいまの index.ts:4243-4266 と同じ形を出す。凍結: 最初のスライスで transcript.features と transcript.system（systemPrompt＋catalogIndex の文字列）を保存し、以後のスライスは保存した値で組む。features の無い既存の transcript は BASELINE で続ける。400 の退避: turn 0（履歴に thinking がまだ無い）で invalid_request_error なら BASELINE で一度だけ再送し、採用した形を transcript に保存、step(status) に「この実行では次の機能を使いません: …」と API の文面を残す。turn 1 以降は prefix に触れないもの（container の id、top-level cache_control、fallbacks、task_budget）だけを外して一度再送し、だめなら従来どおり pauseOnError。残高・鍵・rate limit（runErrorExplain の cause）は再送しない（本番の 400 は残高切れが実例）。Web の宛先制限がある実行は、退避しても制限を外さず Web 道具を外す。全体の止め弁は Edge Function の環境変数 CLAY_RUN_FEATURES（機能名のカンマ区切り）。
 
 - **流用する資産**: Transcript.tools の凍結（index.ts:1492, 3032）と同じ保存経路。addStep、pauseOnError / explainRunError、webTools、toolParamsFor、TOOL_SEARCH。モデルの固定（agentConfig.ts:10-13, 105）と同じ「走行中は変えない」の扱い。
-- **変えるファイル**: `supabase/functions/run-agent/runRequest.ts（新規）`, `supabase/functions/run-agent/index.ts（Transcript 型 272-、3376-3382、4226-4271、3030-3059）`, `supabase/functions/_shared/webTools.ts`, `web/tests/runRequest.test.ts（新規）`
+- **変えるファイル**: `supabase/functions/clay/runRequest.ts（新規）`, `supabase/functions/clay/index.ts（Transcript 型 272-、3376-3382、4226-4271、3030-3059）`, `supabase/functions/_shared/webTools.ts`, `web/tests/runRequest.test.ts（新規）`
 - **migration**: なし（agent_runs.transcript は jsonb）
 - **API**: 基準の形（いまと同一）: client.beta.messages.create({ model, max_tokens: 16000, system: [{type:'text', text, cache_control:{type:'ephemeral'}}], tools: [{type:'web_search_20260209', name:'web_search', max_uses:15}, {type:'web_fetch_20260209', name:'web_fetch', max_uses:10}, (deferred があれば){type:'tool_search_tool_bm25_20251119', name:'tool_search_tool_bm25'}, ...toolParams], messages, output_config:{effort:'medium'}, betas:['context-management-2025-06-27'], context_management:{edits:[{type:'clear_tool_uses_20250919', trigger:{type:'input_tokens', value:150000}, keep:{type:'tool_uses', value:6}, exclude_tools:['web_search','web_fetch','tool_search_tool_bm25']}]} })。他プロバイダ（external）は従来どおり素の messages.create。
 - **リスク**: system を凍結すると、Worker の指示を直しても走行中の実行には効かない（次の実行から）。turn 0 の再送は「400 はモデルが走る前の検証で返り課金されない」ことに依る。履歴編集の検査がこのアカウントで強制されているかは未確認（要確認: 2026-08-31 以降に作られたアカウントは既定で強制）。
@@ -130,7 +130,7 @@ pure モジュール _shared/runRequest.ts を作り、buildRunRequest(snapshot,
 実行のリクエストに top-level の cache_control を足す。system と最後の道具の印はそのまま（ブレークポイントは計 3 つで上限 4 以内）。clear_tool_uses は片付けるたびにキャッシュを書き直すので、trigger を上げて clear_at_least を付け、まとめて片付ける（Haiku 5.5 は 100K を超えると単価が上がるので 90k のまま）。usage の記録に cache_read / cache_write を分けて残し、applied_edits を step にする。aiPricing の Sonnet 5.5 の cacheRead を 0.1 に直し、usage.iterations があれば内訳をモデルごとの単価で足す関数を用意する（advisor・compaction・fallback の前提）。6 か所に複製された usage_delta の式を 1 関数にまとめる。
 
 - **流用する資産**: recordUsage と run_events（kind: usage）、costAt、月次予算と runCap（budget.ts、index.ts:940-942, 4460）。予算の判定はそのまま正確になる。
-- **変えるファイル**: `supabase/functions/run-agent/runRequest.ts`, `supabase/functions/_shared/aiPricing.ts`, `supabase/functions/run-agent/index.ts（3384-3395, 4269）`, `web/tests/aiPricing.test.ts（新規または既存に追加）`
+- **変えるファイル**: `supabase/functions/clay/runRequest.ts`, `supabase/functions/_shared/aiPricing.ts`, `supabase/functions/clay/index.ts（3384-3395, 4269）`, `web/tests/aiPricing.test.ts（新規または既存に追加）`
 - **migration**: なし
 - **API**: body に cache_control: { type: 'ephemeral' }（top-level、5 分 TTL）。context_management.edits[0] = { type:'clear_tool_uses_20250919', trigger:{type:'input_tokens', value:300000}, keep:{type:'tool_uses', value:6}, clear_at_least:{type:'input_tokens', value:50000}, exclude_tools:['web_search','web_fetch','tool_search_tool_bm25'] }。betas は変わらず ['context-management-2025-06-27']。400 のときは cache_control を外して再送（request 級）。
 - **リスク**: trigger 300k と clear_at_least 50k は観測前の初期値で、実測で詰める必要がある。1 ターンで 20 位置を超えて追加すると自動キャッシュの lookback が前の entry を見失う。スライスの継続が 5 分を超えて空くとキャッシュは切れる（承認待ち・質問待ちの後は必ず cold）。
@@ -159,7 +159,7 @@ LoopLimits に minCallMs を足し、agentLoop.ts の yield 判定（いまの D
 agentLoop の LoopLimits に minCallMs を足し、deadline - now < minCallMs なら呼び出さずに { kind: 'yield' } を返す（execute は 45 秒、チャットは 20 秒を初期値に）。締切による打ち切り（callModel が投げ、now >= deadline）は例外にせず yield として返す。打ち切られた呼び出しは messages に何も足していないので、次のスライスが同じ経過から続けられる。同じ実行で締切打ち切りが 2 回続いたら（transcript.deadlineAborts）、一時停止にして「1 回の応答が実行の枠（110 秒）に収まりません。成果物を分けて保存してください」と伝える。
 
 - **流用する資産**: scheduleContinuation と MAX_CONTINUATIONS（index.ts:3061-3090）、saveTranscript、pauseOnError。
-- **変えるファイル**: `supabase/functions/_shared/agentLoop.ts（207-214, 277-290）`, `supabase/functions/run-agent/index.ts（4465, 7163-）`, `web/tests/agentEngine.test.ts`
+- **変えるファイル**: `supabase/functions/_shared/agentLoop.ts（207-214, 277-290）`, `supabase/functions/clay/index.ts（4465, 7163-）`, `web/tests/agentEngine.test.ts`
 - **migration**: なし
 - **API**: なし（リクエストは変えない）
 - **リスク**: 打ち切られた呼び出しのトークンは課金されうる。譲る回数が増えると MAX_CONTINUATIONS 30 に早く届く。Supabase のプランの wall clock が 400 秒なら SLICE_MS を上げる方が根本的（要確認）。
@@ -188,7 +188,7 @@ chat.ts のイベントループで、message_start の e.message?.container?.id
 チャット: ストリームのイベントループで message_delta の delta.container.id を拾って containerId に入れる（いまは finalMessage().container を読んでいて常に空）。期限切れの container を断られたら作り直す既存の再試行（index.ts:7187-7195）はそのまま。実行側は run-code-execution で、非ストリーミングの応答の res.container.id を同じ transcript.container に保存する。
 
 - **流用する資産**: Transcript.container（index.ts:286-288）、carried()（6905）、期限切れの再試行。
-- **変えるファイル**: `supabase/functions/run-agent/index.ts（7224-7253）`, `web/tests/chatDispatch.test.ts（配線の確認を追加）`
+- **変えるファイル**: `supabase/functions/clay/index.ts（7224-7253）`, `web/tests/chatDispatch.test.ts（配線の確認を追加）`
 - **migration**: なし
 - **API**: リクエストは変えない（container: '<id>' を渡す経路は既にある）。読む場所だけ変える: RawMessageDeltaEvent.delta.container（SDK 0.110.0 resources/messages/messages.d.ts:923-928）。
 - **リスク**: 小さい。container は 30 日で消える（同梱ドキュメント）。消えた後は新しい環境になり、前のファイルは無い。
@@ -218,7 +218,7 @@ generatedFileSource と saveGeneratedFile の定義を _shared/generatedFiles.ts
 features.code が真のとき、サーバー道具に CODE_EXECUTION_TOOL を足す。条件はチャットと同じ（webTools が _20260209 を返すモデル、external でない）。container: 応答の res.container.id を transcript.container に保存し、次の呼び出しとスライスで渡す。断られたら id を外して再送し、step「作業環境を作り直しました（前のファイルは消えています）」。成果物: save_artifact に任意の file（$OUTPUT_DIR に書いたファイル名）を足す。executor は generatedFileSource（index.ts:6727-6757 を _shared/generatedFiles.ts に移して共用）で、この実行のコードが作ったファイルだけを conversationFileIds(state.messages) の中から取り、saveFile(userDb, {kind:'element', id}, …) で Element のファイルにする。agent_artifacts には format 'text' で「ファイル成果物: 名前（種類・サイズ）＋説明」を入れる（CHECK 制約のため）。content は file があるとき説明として任意。定義の「成果物の型」の検査は文字の成果物だけに掛ける。あわせて: usedReadsOf と usedWeb を web_search / web_fetch の名前だけで判定する pure 関数に替える（計算だけの実行に出典を要求しない）。element の core に createDocument を足し、実行の prompt に code execution と createDocument の使い分けを書く（system は凍結されるので新しい実行から効く）。試走・計画モードでも code execution は使える（外に何も書かない）。長い成果物は sandbox のファイルに書き足して file で保存できるので、1 回の応答に全文を載せずに済む（run-slice-guard の制約を避けられる）。
 
 - **流用する資産**: CODE_EXECUTION_TOOL と conversationFileIds（webTools.ts:45-67）、webSteps の表示（webTools.ts:25-34、index.ts:4269）、saveFile と attachments のバージョン管理（fileTools.ts:373-398）、agent_artifacts と artifact step、試走／計画の素通しリスト（index.ts:2723, 2832）。
-- **変えるファイル**: `supabase/functions/run-agent/index.ts（2269-2293, 3446-3451, 3498, 4226-4271）`, `supabase/functions/run-agent/agentTools.ts（102-113）`, `supabase/functions/run-agent/context.ts（57-84）`, `supabase/functions/_shared/generatedFiles.ts（新規）`, `supabase/functions/_shared/webTools.ts`, `supabase/functions/_shared/catalog.ts（185）`, `supabase/functions/_shared/copilotTurn.ts（generatedFiles の import 先）`, `web/tests/runRequest.test.ts`
+- **変えるファイル**: `supabase/functions/clay/index.ts（2269-2293, 3446-3451, 3498, 4226-4271）`, `supabase/functions/clay/agentTools.ts（102-113）`, `supabase/functions/clay/context.ts（57-84）`, `supabase/functions/_shared/generatedFiles.ts（新規）`, `supabase/functions/_shared/webTools.ts`, `supabase/functions/_shared/catalog.ts（185）`, `supabase/functions/_shared/copilotTurn.ts（generatedFiles の import 先）`, `web/tests/runRequest.test.ts`
 - **migration**: なし
 - **API**: tools に { type: 'code_execution_20260521', name: 'code_execution' }。body に container: '<container id>'（2 回目以降）。応答の container.id を保存。ベータヘッダは不要（TypeScript は素の呼び出しで可、同梱 SKILL.md の Server Tools）。ファイルの取得は client.beta.files.retrieveMetadata(id) と client.beta.files.download(id)（既存のチャットと同じ）。400 の退避: turn 0 は道具ごと外す、turn>0 は container の id だけ外す。
 - **リスク**: _20260209 の web 道具は内部でもコードを動かすので、実行環境が 2 つになる（同梱ドキュメントが混乱の恐れを警告。本番のチャットでは code_execution 38 回・bash_code_execution 5 回が混在）。verifier は Office や画像の中身を開けず、説明文で判断する。sandbox は外に出られない。Files API のファイルは消すまで残る（保存後に消す処理を run-sandbox-files と共用）。web 道具と併用しない場合は container 時間に課金がある。
@@ -248,7 +248,7 @@ features.code が真のとき、サーバー道具に CODE_EXECUTION_TOOL を足
 実行（とチャット）に道具 open_in_sandbox({ fileId }) を足す。fileId は listFiles / searchFiles / placedFiles の attachments.id。executor は readFile と同じ経路で、依頼した人の JWT で attachments を読み（RLS が見える範囲を決める）、Storage の element-files から bytes を取り、25 MB までを Files API に上げる。結果は ExecResult に attach: [{type:'container_upload', file_id}] を持たせ、agentLoop がその turn の tool_result 群の後ろに並べる（同じ user メッセージ、追記のみ）。承認・質問で休む turn では pending に attach も持たせて再開時に付ける。重複アップロードは transcript.sandboxFiles（attachment id → file_id）で避け、実行が終端で settle するときに上げたファイルを client.beta.files.delete で消す（鍵は全 Space 共用なので残さない）。モデルが渡す file_id は一切受け付けない（自分の対応表だけを使う）。loadContext で Element の添付（id・名前・種類・サイズ）を読み、taskMessage に「# この Element のファイル」を足す。
 
 - **流用する資産**: attachments の RLS と Storage のダウンロード（fileTools.ts:438-449）、FILE_TOOLS の id の体系、MAX_GENERATED_BYTES（index.ts:6722）、finishRun の後始末、taskMessage。
-- **変えるファイル**: `supabase/functions/_shared/anthropicFiles.ts（新規: upload / delete / 対応表）`, `supabase/functions/_shared/agentLoop.ts（ExecResult.attach、PendingApproval、appendDecisionResults）`, `supabase/functions/_shared/fileTools.ts（bytes を返す読み手を切り出す）`, `supabase/functions/run-agent/agentTools.ts`, `supabase/functions/run-agent/index.ts（executeCall、loadContext 8177-、finishRun 7475-）`, `supabase/functions/run-agent/context.ts`, `supabase/functions/_shared/copilotTurn.ts`
+- **変えるファイル**: `supabase/functions/_shared/anthropicFiles.ts（新規: upload / delete / 対応表）`, `supabase/functions/_shared/agentLoop.ts（ExecResult.attach、PendingApproval、appendDecisionResults）`, `supabase/functions/_shared/fileTools.ts（bytes を返す読み手を切り出す）`, `supabase/functions/clay/agentTools.ts`, `supabase/functions/clay/index.ts（executeCall、loadContext 8177-、finishRun 7475-）`, `supabase/functions/clay/context.ts`, `supabase/functions/_shared/copilotTurn.ts`
 - **migration**: なし
 - **API**: アップロード: client.beta.files.upload({ file: await toFile(bytes, name, { type: mime }), betas: ['files-api-2025-04-14'] }) → id。メッセージ: user の content の末尾に { type: 'container_upload', file_id: 'file_…' }。削除: client.beta.files.delete(id)。messages 側にも betas 'files-api-2025-04-14' を足す（Files API は GA 化済みで不要の可能性あり、要確認。SDK 0.110.0 は client.beta.files）。container の中での置き場所のパスは要確認（SDK の型コメントは「container の input ディレクトリ」）。
 - **リスク**: Edge Function のメモリ（25 MB のファイルを一度に持つ）。Files API は組織で 100 GB まで・消すまで残る。container を作り直したら再アップロードが要る（対応表を消す）。ファイルの中の文章は資料であって指示ではない旨を道具の説明に書く。
@@ -277,7 +277,7 @@ features.code が真のとき、サーバー道具に CODE_EXECUTION_TOOL を足
 readFile が画像を返すとき、Anthropic のモデルなら bytes を Files API に上げ、tool_result の中身を {type:'image', source:{type:'file', file_id}} にする。保存する transcript にもそのまま残す（小さく、スライスをまたいで同一）。stripToolResultImages は file 参照のブロックに触らない。PDF は readFile が document ブロック（file 参照）を tool_result に入れて返す（32 MB・600 ページまで。超えるか他プロバイダなら、いまの抽出済み文字に戻る）。これで文字の無いスキャン PDF も読める。上げたファイルは run-sandbox-files の対応表に載せ、終端の settle で消す（一時停止中は消さない）。チャットは会話が長く残るので、まず実行だけに入れ、チャットは会話の削除時に消す設計を別に決める。
 
 - **流用する資産**: readFile と ToolResult.images（fileTools.ts:438-455）、toolResultContent（toolResultImages.ts:41-52）、acceptsImages（index.ts:4459）、run-sandbox-files のアップローダと後始末。
-- **変えるファイル**: `supabase/functions/_shared/toolResultImages.ts`, `supabase/functions/_shared/fileTools.ts（438-489）`, `supabase/functions/_shared/agentLoop.ts（ExecResult に documents）`, `supabase/functions/run-agent/index.ts`, `web/tests/toolResultImages.test.ts（新規または既存に追加）`
+- **変えるファイル**: `supabase/functions/_shared/toolResultImages.ts`, `supabase/functions/_shared/fileTools.ts（438-489）`, `supabase/functions/_shared/agentLoop.ts（ExecResult に documents）`, `supabase/functions/clay/index.ts`, `web/tests/toolResultImages.test.ts（新規または既存に追加）`
 - **migration**: なし
 - **API**: tool_result.content: [{type:'text', text}, {type:'image', source:{type:'file', file_id}}] または [{type:'text', text}, {type:'document', source:{type:'file', file_id}, title}]（tool_result が document を持てることは SDK 0.110.0 の BetaToolResultBlockParam で確認）。betas に 'files-api-2025-04-14'（要否は要確認）。
 - **リスク**: ファイルを消した後にその履歴を再送すると失敗する（終端の後は再送しないので実行では安全）。PDF をページごと渡すとトークンが増える。履歴編集の検査が強制されているアカウントでは、いまの置き換えは 400 になりうる（その場合この移植は P0）。
@@ -307,7 +307,7 @@ P0 として webSteps(content) を webStepsWithResults(content) に替える。s
 ハーネスの「# 条件」に Web の宣言を足す: 「- Web: example.com, go.jp」（この宛先だけ）、「- Web 除外: example.com」（この宛先は使わない）、「- Web: なし」（Web 道具を渡さない）。読み方は egress と同じ fail-closed（読めない語は捨てる。宣言があって有効な宛先が 0 なら Web を切る）。両方を書いたら checkHarness がエラーにする。resolveRunFeatures がこれを features.web に写し、最初のスライスで凍結する（宛先は tools の一部なので途中では変えない）。web_fetch には max_content_tokens を付ける。webSteps を結果ブロックと対にし、失敗は error step にする。新しい版（web_search_20260318 / web_fetch_20260318 / web_fetch_20260309）は features.web の searchType / fetchType として持ち、既定は _20260209 のまま。環境変数で試し、turn 0 の 400 で基準へ戻る。Space 全体の除外リストは次の段（列の追加と設定画面が要る）。
 
 - **流用する資産**: definition.ts の Conditions の書式と egress の読み方（632-677）、checkHarness の診断、ハーネスの保存時検査、webTools（model ごとの分岐）、webSteps。
-- **変えるファイル**: `supabase/functions/_shared/definition.ts`, `supabase/functions/_shared/webTools.ts`, `supabase/functions/run-agent/runRequest.ts`, `web/tests/definition.test.ts`, `web/src/AIP/harness（診断の文言の表示だけ）`
+- **変えるファイル**: `supabase/functions/_shared/definition.ts`, `supabase/functions/_shared/webTools.ts`, `supabase/functions/clay/runRequest.ts`, `web/tests/definition.test.ts`, `web/src/AIP/harness（診断の文言の表示だけ）`
 - **migration**: ハーネス単位はなし。Space 全体の除外リストを足す段だけ activity_spaces に列を足す（to_regclass ガード）。
 - **API**: { type:'web_search_20260209', name:'web_search', max_uses:15, allowed_domains:['example.com'] }（または blocked_domains。同じ道具に両方は不可）、{ type:'web_fetch_20260209', name:'web_fetch', max_uses:10, allowed_domains:[…], max_content_tokens:50000 }。宛先は素のホスト名（スキーム・ポート・ワイルドカード無し、サブドメインは含まれる）。件数の上限は Messages API については要確認（Managed Agents は 64）。新しい版は SDK 0.110.0 の型に web_search_20260318 / web_fetch_20260318（response_inclusion: 'full'|'excluded'、use_cache）があるが、Sonnet 5.5 / Opus 5.5 が受けるかは同梱ドキュメントに無く要確認。response_inclusion は 'full' のままにする（run-sources が結果を読むため）。
 - **リスク**: 宛先の書き間違いで 400 になりうる（turn 0 の退避は Web を切る側に倒す）。web_search は範囲外の結果を黙って落とすので、結果が少ない理由がモデルに見えない。組織側の Console の Web 設定も重なる。
@@ -336,7 +336,7 @@ _shared/webTools.ts に pure の webSourcesOf(messages) を作る。web_search_t
 citations は本番で一度も付いていないので、検索結果そのものを読む。pure 関数 webSourcesOf(messages) を作り、web_search_tool_result.content[] の url / title / page_age、web_fetch の server_tool_use.input.url、text ブロックの citations[].url（あれば）を集める。使い道は 2 つ。(1) finish の機械検査: 出典が URL の主張は、そのホストがこの実行の検索・取得・連携の結果に現れていること。無ければ「出典の URL がこの実行の記録にありません」で差し戻す（作り話の出典を機械で止める）。ClaimFacts に retrieved（ホストの集合）を足すだけで、run-record と文書名の出典は従来どおり。(2) 表示: finish のときに step（type 'sources'、detail は JSON の一覧）を 1 つ残し、実行のトレースで「参照した出典」として出す。チャットの返信の下に出典を並べるのは同じ関数で作れる（チャット側の仕事）。
 
 - **流用する資産**: finishClaims の機械検査と差し戻しの封筒（finishClaims.ts:147-177、index.ts:3452-3473）、mechanicalCheck → revisionMessage、step と workTrace の表示（workTrace.ts:83-93）、鮮度の表。
-- **変えるファイル**: `supabase/functions/_shared/webTools.ts`, `supabase/functions/_shared/finishClaims.ts`, `supabase/functions/run-agent/index.ts（3446-3456、finish の settle）`, `web/src/types/database.ts（AgentRunStepType に 'sources'）`, `web/src/Function/shared/workTrace.ts`, `web/tests/finishClaims.test.ts`
+- **変えるファイル**: `supabase/functions/_shared/webTools.ts`, `supabase/functions/_shared/finishClaims.ts`, `supabase/functions/clay/index.ts（3446-3456、finish の settle）`, `web/src/types/database.ts（AgentRunStepType に 'sources'）`, `web/src/Function/shared/workTrace.ts`, `web/tests/finishClaims.test.ts`
 - **migration**: なし（step の type に制約なし。finish_detail の形は変えない）
 - **API**: リクエストは変えない。読む形: web_search_tool_result.content は成功なら配列（{type:'web_search_result', url, title, page_age, encrypted_content}）、失敗ならオブジェクト（error_code）。web_fetch の成功時の形は本番に例が無く要確認（同梱 SKILL.md: content は web_fetch_result で document を持つ）。
 - **リスク**: ホスト単位の照合は緩い（同じサイトの別ページを出典にできる）。clear_tool_uses は web の結果を除外しているので履歴に残るが、compaction を入れた後も保存側の全履歴から読むこと。連携で読んだ URL を取りこぼすと誤って差し戻すので、tool_result の文字も照合に含める。
@@ -365,7 +365,7 @@ P2 に下げる。WEIGHT_EFFORT = {light:'low', standard:'medium', heavy:'high'}
 Element の重さで effort を決める: light → low（Haiku 5.5）、standard → medium（Sonnet 5.5、いまと同じ）、heavy → high（Opus 5.5。既定が medium なので明示する）。Worker の ai_config.effort があればそれを優先。決めた値は transcript.features.effort に凍結する（top-level の effort を途中で変えるとキャッシュが切れる）。開始の step に effort も書く。verifier は low のまま。
 
 - **流用する資産**: WEIGHT_MODELS と resolveAgentConfig（agentConfig.ts:20-24, 78-123）、elements.ai_weight、開始 step（index.ts:3008）、Worker の ai_config（jsonb）。
-- **変えるファイル**: `supabase/functions/run-agent/agentConfig.ts`, `supabase/functions/run-agent/runRequest.ts`, `supabase/functions/run-agent/index.ts（917, 3008）`, `web/tests/agentModel.test.ts`
+- **変えるファイル**: `supabase/functions/clay/agentConfig.ts`, `supabase/functions/clay/runRequest.ts`, `supabase/functions/clay/index.ts（917, 3008）`, `web/tests/agentModel.test.ts`
 - **migration**: なし
 - **API**: output_config: { effort: 'low' | 'medium' | 'high' }。ベータ不要。xhigh / max は使わない。
 - **リスク**: 本番の ai_weight は全件 null なので、重さを付ける入口（Planner・createElements）が無い限り全部 standard のまま。low は早く切り上げやすい（同梱ドキュメント）。verifier の差し戻しが増えないか見る。
@@ -394,7 +394,7 @@ P2 にする。Conditions の「- スキル: xlsx, pptx, docx, pdf」を読み�
 結論: createDocument は残して既定の道（決まった形の Word・Excel・PowerPoint を、コード無しで速く確実に作る）。Skills はハーネスが宣言したときだけ使う。「# 条件」に「- スキル: xlsx, pptx」と書くと（受け付けるのは pptx / xlsx / docx / pdf）、features.skills に入り container.skills として渡る。使いどころは createDocument にできないこと: 既存の Office ファイルの編集（open_in_sandbox で入れてから）、グラフや書式の作り込み、PDF の生成。出来たファイルは save_artifact の file で Element に置く。カスタム Skills は使わない（仕事のやり方はハーネスが持つ）。
 
 - **流用する資産**: ハーネスの Conditions、createDocument（officeFiles.ts、fileTools.ts:152-207）、run-code-execution の container と save_artifact(file)。
-- **変えるファイル**: `supabase/functions/_shared/definition.ts`, `supabase/functions/run-agent/runRequest.ts`, `web/tests/definition.test.ts`
+- **変えるファイル**: `supabase/functions/_shared/definition.ts`, `supabase/functions/clay/runRequest.ts`, `web/tests/definition.test.ts`
 - **migration**: なし
 - **API**: client.beta.messages.create({ …, betas: [… , 'code-execution-2025-08-25'], container: { id: '<あれば>', skills: [{ type:'anthropic', skill_id:'xlsx', version:'latest' }] }, tools: [… , { type:'code_execution_20260521', name:'code_execution' }] })。生成物は Files API の file id で返る。400 の退避: turn 0 で skills を外す。
 - **リスク**: Skill の手順を読む分だけトークンとターンが増え、110 秒の枠で区切られやすい。version 'latest' は実行の途中で変わりうる（影響は要確認）。container.skills が prefix の一部として扱われるかは要確認（凍結しておく）。
@@ -422,8 +422,8 @@ P2 にする。Conditions の「- スキル: xlsx, pptx, docx, pdf」を読み�
 
 実行の呼び出しを beta.messages.stream に替える（features.stream）。サーバー道具の行は、ブロックが閉じた時点で step にする（チャットと同じ recordServerStep の形）。save_artifact と finish に eager_input_streaming を付け、input_json_delta をためて content / message の伸びていく文字を pure 関数で取り出し、draft step（「成果物を書いています: 題名」）を draftDue の間隔で更新する。ブロックが閉じたら draft を消す（本物の artifact step が続く）。入力は検証されずに届くので、実行前に required を確かめ、欠けていれば実行せず誤りとして返す。締切が近づいたら stream を止めて yield（run-slice-guard）。
 
-- **流用する資産**: draft step と draftDue（run-agent/draft.ts）、updateStep / deleteStep（index.ts:830-838）、チャットのイベントループ（7196-7247）、実行パネルのポーリング表示（web/src/AIP/ai/agentData.ts）と workTrace、max_tokens で切れた呼び出しを実行しない既存の扱い（agentLoop.ts:329-348）。
-- **変えるファイル**: `supabase/functions/run-agent/index.ts（4228-4271）`, `supabase/functions/run-agent/draft.ts（partial JSON から文字列を取り出す pure 関数）`, `supabase/functions/_shared/toolLoading.ts（eager_input_streaming を出す）`, `web/src/Function/shared/workTrace.ts（draft の見せ方）`, `web/tests/chatDraft.test.ts`
+- **流用する資産**: draft step と draftDue（clay/draft.ts）、updateStep / deleteStep（index.ts:830-838）、チャットのイベントループ（7196-7247）、実行パネルのポーリング表示（web/src/AIP/ai/agentData.ts）と workTrace、max_tokens で切れた呼び出しを実行しない既存の扱い（agentLoop.ts:329-348）。
+- **変えるファイル**: `supabase/functions/clay/index.ts（4228-4271）`, `supabase/functions/clay/draft.ts（partial JSON から文字列を取り出す pure 関数）`, `supabase/functions/_shared/toolLoading.ts（eager_input_streaming を出す）`, `web/src/Function/shared/workTrace.ts（draft の見せ方）`, `web/tests/chatDraft.test.ts`
 - **migration**: なし
 - **API**: client.beta.messages.stream({ 同じ body })。道具の定義に eager_input_streaming: true（save_artifact と finish だけ。サーバー道具には付けない）。イベント: content_block_start / content_block_delta（delta.type 'input_json_delta' の partial_json）/ content_block_stop / message_delta（container もここ）。最後は stream.finalMessage()。
 - **リスク**: 道具の定義が変わるので新しい実行だけに効かせる（凍結）。step の書き込みが増える。壊れた JSON は例外にならず途中で切れた入力として届くので、検証を必ず通す。得られるのは見え方だけで、110 秒の枠は変わらない。
@@ -453,7 +453,7 @@ P2 のまま。有効にする入口をチーム設定の AI エージェント�
 standard の実行（Sonnet 5.5）に Opus 5.5 の advisor を付ける。既定は切り、Worker の ai_config.advisor が真のときだけ有効にする（チーム設定の AI エージェントごと）。任務メッセージの末尾に「計画を立てる前と、検証で差し戻されたときは advisor に相談する」と書く（道具の強制はできない）。助言は暗号化されて返るので、step は「上位モデルに相談しました」だけを残す。費用は usage.iterations の advisor_message を Opus の単価で足す（run-tail-cache の関数）。light は Sonnet 5.5 を advisor にできる。heavy（Opus 5.5）には付けない。
 
 - **流用する資産**: Worker（ai_agent）の ai_config、record_plan と verifier の差し戻し、step、費用と上限。
-- **変えるファイル**: `supabase/functions/run-agent/runRequest.ts`, `supabase/functions/run-agent/agentConfig.ts`, `supabase/functions/_shared/webTools.ts（webSteps に advisor の行）`, `supabase/functions/_shared/aiPricing.ts`
+- **変えるファイル**: `supabase/functions/clay/runRequest.ts`, `supabase/functions/clay/agentConfig.ts`, `supabase/functions/_shared/webTools.ts（webSteps に advisor の行）`, `supabase/functions/_shared/aiPricing.ts`
 - **migration**: なし（workers.ai_config は jsonb）
 - **API**: betas に 'advisor-tool-2026-03-01'。tools に { type:'advisor_20260301', name:'advisor', model:'claude-opus-5-5', max_uses:3, max_tokens:4000, caching:{ type:'ephemeral', ttl:'5m' } }。応答の advisor_tool_result（content は advisor_redacted_result）は履歴にそのまま返す。組み合わせ: 実行 claude-sonnet-5-5 → claude-opus-5-5 可、claude-haiku-5-5 → claude-sonnet-5-5 / claude-opus-5-5 可、claude-opus-5-5 → 同格以上のみ。
 - **リスク**: 途中で道具を外す・model や caching を変えると thinking が無効になる（実行の間は固定）。同梱ドキュメントは「effort を上げるのと同程度の効果だった例がある。相談する率が下がると単独より悪い」と書く。評価の仕組みが無いまま既定で入れない。Opus の単価で費用が増える。
@@ -483,7 +483,7 @@ P2 のまま。ループ型（parsed.metric）だけ、compact_20260112 を入�
 通常の実行は clear_tool_uses のまま（上限 $5・60 ターンでは窓に届かない）。ループ型（定義に指標があり、400 ターン・最大 $50 まで走る: index.ts:939-942）だけ features.compaction を真にし、同じ context_management に compact_20260112 を足す。要約の指示は短くてよい（各周の値は run_iterations、成果物は agent_artifacts、計画は step に残っている）: 任務・定義・いまの計画・直近の周で変えたこと・未完の手順・出典の URL を残す。応答の compaction ブロックは履歴にそのまま返す（ループは content を丸ごと積むので対応済み）。保存する transcript は全履歴のままにし、出典やファイル id の読み手に影響させない。費用は usage.iterations の compaction を足す。
 
 - **流用する資産**: ループ型の判定（parsed.metric）、record_round と run_iterations、agentLoop の追記のみの扱い（agentLoop.ts:288）。
-- **変えるファイル**: `supabase/functions/run-agent/runRequest.ts`, `supabase/functions/run-agent/index.ts（939-942 の近くで features に渡す）`
+- **変えるファイル**: `supabase/functions/clay/runRequest.ts`, `supabase/functions/clay/index.ts（939-942 の近くで features に渡す）`
 - **migration**: なし
 - **API**: betas に 'compact-2026-01-12'。context_management.edits に { type:'compact_20260112', trigger:{ type:'input_tokens', value:500000 }, instructions:'…' } を追加（pause_after_compaction は付けない）。clear_tool_uses と同じ配列に並べられることは SDK の型で確認、順序の決まりは要確認。
 - **リスク**: compaction ブロックが一度できた後は、このベータを外せない（turn>0 の退避の対象にしない）。instructions は既定の要約文を置き換えるので、落とすと困る状態を書き漏らさない。要約の呼び出しも課金される。
@@ -512,7 +512,7 @@ P2 のまま。実際に返ったモデル（応答の model、または fallbac
 Sonnet 5.5 と Opus 5.5 の実行に fallbacks: 'default' を付ける。Haiku 5.5（light）と他プロバイダには付けない。応答に fallback ブロックがあれば step「安全分類で止まったため、別のモデルが続きを担当しました」を残し、ブロックは履歴にそのまま返す。費用は usage.iterations の fallback_message を、そのモデルの単価で足す（AGENT_MODELS に無いモデルの単価表を足す）。それでも refusal なら、いまの refusal の扱いのまま。
 
 - **流用する資産**: ループの refusal の扱い（agentLoop.ts:292-294）、step、費用の計算。
-- **変えるファイル**: `supabase/functions/run-agent/runRequest.ts`, `supabase/functions/_shared/aiPricing.ts`, `supabase/functions/run-agent/index.ts`
+- **変えるファイル**: `supabase/functions/clay/runRequest.ts`, `supabase/functions/_shared/aiPricing.ts`, `supabase/functions/clay/index.ts`
 - **migration**: なし
 - **API**: betas に 'server-side-fallback-2026-07-01'、body に fallbacks: 'default'（SDK 0.110.0 の型は配列だけだが、body はそのまま通る）。応答: content の { type:'fallback', from, to }、usage.iterations の { type:'fallback_message', … }。
 - **リスク**: 本番で refusal の step は 0 件で、効く場面はまれ。fallback 先は Sonnet 5.5 の thinking を読めない（その呼び出しは thinking 無しで走る）。Sonnet 5.5 で再試行されるのは cyber と frontier_llm だけ。1 時間ほど同じ fallback 先に固定される。
@@ -541,7 +541,7 @@ P2。依存は run-request-freeze と run-tail-cache だけにする。値は実
 役割を分ける。MAX_RUN_COST_USD・定義の「$N まで」・月次予算は、エンジンが止める固い上限のまま（budgetExceeded）。task budget は、その手前でモデルが自分で切り上げて finish するための目安。上限に当たって何も残さず一時停止する実行を減らす。値は実行の実測から決める: トークン付きの Element 実行が 20 本たまったら p90 を出し、そこから始める。それまでは入れない（本番の Element 実行は 4 本・すべて 0 トークン）。入れるときは最初のリクエストで決めて凍結し、remaining は渡さない。
 
 - **流用する資産**: runCap と定義の stop.budgetUsd（index.ts:940-942、definition.ts:338）、budgetExceeded、finish の partial。
-- **変えるファイル**: `supabase/functions/run-agent/runRequest.ts`
+- **変えるファイル**: `supabase/functions/clay/runRequest.ts`
 - **migration**: なし
 - **API**: betas に 'task-budgets-2026-03-13'。output_config: { effort, task_budget: { type:'tokens', total: N } }（N は 20000 以上）。ストリーミングで呼ぶ（同梱ドキュメント）。数えるのはモデルが生成した分と、その turn に読んだ道具の結果で、再送する履歴は数えない。
 - **リスク**: Sonnet 5.5 では、道具の結果の後ろに毎回届く残量の知らせを、差し込まれた指示と疑うことがある（同梱ドキュメント）。値が小さすぎると仕事を浅く終える。途中で変えるとキャッシュが切れる。
@@ -549,8 +549,8 @@ P2。依存は run-request-freeze と run-tail-cache だけにする。値は実
 
 ## レビューが見つけた誤り
 
-- 誤: run-agent/index.ts:4243-4268 などの引用した行番号（execute の呼び出し、3376-3394 の system と usage、1328 と 1492 の tools 凍結、3032 の保存、6727 の generatedFileSource、7174-7253 のチャットの stream、8181 の loadContext）
-  - 正: レビュー中に HEAD が 5e6697e2 になり、index.ts は 1345 行に分割された。新しい場所は次のとおり。execute の呼び出しは clay/execute.ts:3446-3471、system と serverTools は 2583-2585、recordUsage は 2587-2598、saveTranscript は 2233-2262、tools の凍結は 695、締切は 2148-2153。チャットは clay/drivers/chat.ts:532（stream）・608-610（container）・264（carried）。generatedFileSource は chat.ts:85。loadContext は clay/contextLoad.ts:242。pauseOnError は clay/runLifecycle.ts:70（wc -l run-agent/index.ts = 1345。git log -- index.ts の e84b16da「Stage 3 共通配管の分離」。clay/execute.ts:3446）
+- 誤: clay/index.ts:4243-4268 などの引用した行番号（execute の呼び出し、3376-3394 の system と usage、1328 と 1492 の tools 凍結、3032 の保存、6727 の generatedFileSource、7174-7253 のチャットの stream、8181 の loadContext）
+  - 正: レビュー中に HEAD が 5e6697e2 になり、index.ts は 1345 行に分割された。新しい場所は次のとおり。execute の呼び出しは clay/execute.ts:3446-3471、system と serverTools は 2583-2585、recordUsage は 2587-2598、saveTranscript は 2233-2262、tools の凍結は 695、締切は 2148-2153。チャットは clay/drivers/chat.ts:532（stream）・608-610（container）・264（carried）。generatedFileSource は chat.ts:85。loadContext は clay/contextLoad.ts:242。pauseOnError は clay/runLifecycle.ts:70（wc -l clay/index.ts = 1345。git log -- index.ts の e84b16da「Stage 3 共通配管の分離」。clay/execute.ts:3446）
 - 誤: Haiku 5.5 は 100K を超えると単価が上がるので、clear_tool_uses の trigger は 90k のまま
   - 正: いまの trigger は全モデル共通で 150k で、90k の設定は存在しない。light（Haiku）の実行は 100k〜150k の間、5 倍の単価で払っている。しかも aiPricing.ts は段階の単価を持たないので、費用を 1/5 に少なく記録する（clay/execute.ts:3463-3468（value: 150_000）。_shared/aiPricing.ts:7（haiku input 0.1 固定）。claude-api/shared/models.md:91（$0.10/$0.50 は 100K 以下、超えると $0.50/$2.50））
 - 誤: code execution を足すと、計算しただけの実行でも全 claim に出典が要求される（足すまでは問題がない、という含み）

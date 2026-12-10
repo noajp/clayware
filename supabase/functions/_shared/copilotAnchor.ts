@@ -1,5 +1,5 @@
 // A Copilot session's run bookkeeping, shared by the two writers that
-// touch it: Clay's chat driver in run-agent, which persists the
+// touch it: Clay's chat driver in clay, which persists the
 // approval a turn stops for and appends what turns say to the kept
 // conversation, and the automations tick, which lapses undecided
 // Copilot approvals and answers their paused turns. All writes here

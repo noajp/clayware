@@ -1,4 +1,4 @@
-// Unified request builder and prefix freeze for all non-chat run-agent drivers
+// Unified request builder and prefix freeze for all non-chat clay drivers
 // (run-request-freeze, run-tail-cache, run-code-execution, run-skills,
 //  run-advisor, run-compaction, run-fallbacks, run-task-budget, run-effort-by-weight).
 //

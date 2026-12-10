@@ -100,7 +100,7 @@ export interface OutcomeInsert {
   signal_by: null;
 }
 
-/** The run's driver, mirroring run-agent/dispatch.ts driverForRun —
+/** The run's driver, mirroring clay/dispatch.ts driverForRun —
  *  the same subject dispatch, so an outcome names the driver the engine
  *  itself would name. */
 export function driverKindOf(run: Pick<OutcomeRunRow, "element_id" | "strategy_id" | "integration_draft_id" | "promotion_draft_id" | "ai_session_id" | "mode">): string {

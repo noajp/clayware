@@ -1,7 +1,7 @@
 import type { CriticalClass, Permission } from "./connectorManifest.ts";
 
 // Whether one call waits for a person's approval, as a pure decision over
-// the facts run-agent already has. The whole policy lives here so the
+// the facts clay already has. The whole policy lives here so the
 // order cannot drift between call sites. The decision is a verdict
 // first — allow, ask, or deny — and a Space's approval mode is then
 // applied on top of it. needsApprovalFor, the question every host asked

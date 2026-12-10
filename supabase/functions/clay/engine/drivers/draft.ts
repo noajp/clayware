@@ -1,4 +1,4 @@
-// Clay's draft driver: a connection drafted from its official spec — moved verbatim from run-agent/index.ts (ATHP-022 Stage 1).
+// Clay's draft driver: a connection drafted from its official spec — moved verbatim from clay/index.ts (ATHP-022 Stage 1).
 // Shared run plumbing (ExecArgs, addStep, execute, …) stays in index.ts; this file imports it from there.
 
 import Anthropic from "npm:@anthropic-ai/sdk@0.110.0";
@@ -446,7 +446,7 @@ export async function draft(a: ExecArgs, said: string): Promise<void> {
       const { data: armed } = await admin.from("agent_runs").update({ continuation_token: token, continuation_count: run.continuation_count + 1 })
         .eq("id", run.id).eq("status", "running").select("id").maybeSingle();
       if (!armed) return;
-      await fetch(`${a.supabaseUrl}/functions/v1/run-agent`, {
+      await fetch(`${a.supabaseUrl}/functions/v1/clay`, {
         method: "POST",
         headers: { "content-type": "application/json", Authorization: `Bearer ${a.jwt}` },
         body: JSON.stringify({ runId: run.id, continue: true, token }),

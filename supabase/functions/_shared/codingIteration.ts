@@ -124,7 +124,7 @@ export function ciStateOf(event: { kind: string; url?: string | null }): { state
 /**
  * The brief a follow-up run is born with, riding its transcript the
  * way an approved plan rides an apply run's: written by the router
- * before the drive, read back by run-agent at delivery and publish
+ * before the drive, read back by clay at delivery and publish
  * time, and re-spread by its transcript saves so a continuation
  * slice keeps it. It names the PR, the branch and the head SHA the
  * tree is delivered at — the run's patch is computed against that
@@ -506,7 +506,7 @@ async function routeOne(
         await comment(`**追随実行を作成できませんでした** — ${inserted.error?.message ?? "unknown"}`);
         return;
       }
-      await fetch(`${env.url}/functions/v1/run-agent`, {
+      await fetch(`${env.url}/functions/v1/clay`, {
         method: "POST",
         headers: { Authorization: `Bearer ${session.jwt}`, apikey: env.anonKey, "content-type": "application/json" },
         body: JSON.stringify({ runId }),

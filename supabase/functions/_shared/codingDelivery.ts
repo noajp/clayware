@@ -15,7 +15,7 @@
 //     under a run-scoped path, and reaches the box only as a signed
 //     URL with the snapshot's lifetime. The object is deleted the
 //     moment the unpack settles, whichever way it settles;
-//   - the box work itself is the caller's `runShell` — run-agent's
+//   - the box work itself is the caller's `runShell` — clay's
 //     asset_calls queue to the run's bound machine. This module
 //     never learns how a call reaches a runner.
 //

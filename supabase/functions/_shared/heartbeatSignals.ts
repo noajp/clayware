@@ -1,5 +1,5 @@
 // Shared Space waiting-work signal reader (UND-07):
-// Extracted from run-agent/clay/drivers/heartbeat.ts so both the heartbeat wake
+// Extracted from clay/engine/drivers/heartbeat.ts so both the heartbeat wake
 // and the catalog's read-only `listWaitingWork` tool read the exact same waits
 // under the caller's RLS.
 

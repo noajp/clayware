@@ -28,7 +28,7 @@ import { commandLabel } from './commandLabel';
 // A command can also carry conditions on its arguments ("repo is Clayware →
 // allowed", "to is *@example.com → allowed, otherwise not allowed"): the
 // first that matches decides, under any delegation. Approving with "Don’t ask
-// again" adds one. The engine enforces exactly this (run-agent,
+// again" adds one. The engine enforces exactly this (clay,
 // _shared/connectorManifest.ts).
 
 type Permission = 'allow' | 'ask' | 'deny';

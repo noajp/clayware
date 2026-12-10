@@ -96,7 +96,7 @@ describe('report wording and status', () => {
     expect(progressComment('原因が分かった', ' 根拠 ')).toBe('**進捗** — 原因が分かった\n\n根拠');
   });
 
-  it('labels an outcome the way run-agent does', () => {
+  it('labels an outcome the way clay does', () => {
     expect(outcomeComment('blocked', '権限が要る', '本番キーが必要')).toBe('**対応が必要です** — 権限が要る\n\n本番キーが必要');
     expect(outcomeComment('completed', '済み', '')).toBe('**完了報告** — 済み\n\n済み');
     expect(outcomeComment('partial', '半分', 'x')).toMatch(/^\*\*途中報告\*\*/);

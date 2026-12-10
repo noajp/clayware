@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { copilotTitleOf, type CopilotMessage } from '@/AIP/ai/useClaywareCopilot';
 
 // The Copilot panel's display contract, pinned before the engine
-// unification moves the turns onto run-agent (Clay): the title a kept
+// unification moves the turns onto clay (Clay): the title a kept
 // conversation is filed under, and the ai_sessions.messages shapes the
 // panel renders — the server appends in exactly these shapes, so what is
 // pinned here is what both sides must keep meaning.

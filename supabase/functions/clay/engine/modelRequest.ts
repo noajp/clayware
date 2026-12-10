@@ -1,4 +1,4 @@
-// One model-call seam for every non-chat driver in run-agent
+// One model-call seam for every non-chat driver in clay
 // (run-request-freeze + run-tail-cache + EVO-03).
 //
 // Builds the request from the run's frozen RunRequestSnapshot, retries once

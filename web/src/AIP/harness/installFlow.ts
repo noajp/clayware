@@ -80,7 +80,7 @@ export function missingConnectors(
 }
 
 /** The definition a piece of work follows, resolved the way the engine
- *  resolves it for a run (run-agent's loadDefinition): the first candidate
+ *  resolves it for a run (clay's loadDefinition): the first candidate
  *  slot that names an enabled definition wins — for an Element run, its
  *  own definition, then its Portfolio's. A disabled definition is skipped
  *  as if its slot were empty. Null when no slot names a usable one. */

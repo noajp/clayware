@@ -59,7 +59,7 @@ export function planPopupState(
 
 // ── The sealed plan's calls ─────────────────────────────────────────────
 // A sealed plan action (tool 'plan') carries its calls and the displays
-// the approval machinery built for each at plan time (run-agent's
+// the approval machinery built for each at plan time (clay's
 // planDisplay): the verify expectation as a labeled "読み戻し確認" field,
 // a policy denial as a "ポリシー" field, an assembly problem as a
 // "組み立て" field. Those three are the call's own verdicts, not ordinary

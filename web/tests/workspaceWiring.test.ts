@@ -2,20 +2,20 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
 // Wiring pins for governed workspaces (coding capability PR1).
-// run-agent and the automations function cannot be imported by
+// clay and the automations function cannot be imported by
 // Vitest (Deno entry points), so — as with the Chain scope pins —
 // the load-bearing seams are pinned on source: the machine tools
 // exist only behind a definition, their calls are priced from the
 // binding's invariants, run end destroys the workspace, the tick
 // reaps, and the runner can boot machine-only without a browser.
 const runAgent = readFileSync(
-  new URL('../../supabase/functions/run-agent/index.ts', import.meta.url).pathname, 'utf8',
+  new URL('../../supabase/functions/clay/index.ts', import.meta.url).pathname, 'utf8',
 ) + readFileSync(
-  new URL('../../supabase/functions/run-agent/clay/execute.ts', import.meta.url).pathname, 'utf8',
+  new URL('../../supabase/functions/clay/engine/execute.ts', import.meta.url).pathname, 'utf8',
 ) + readFileSync(
-  new URL('../../supabase/functions/run-agent/clay/runLifecycle.ts', import.meta.url).pathname, 'utf8',
+  new URL('../../supabase/functions/clay/engine/runLifecycle.ts', import.meta.url).pathname, 'utf8',
 ) + readFileSync(
-  new URL('../../supabase/functions/run-agent/clay/contextLoad.ts', import.meta.url).pathname, 'utf8',
+  new URL('../../supabase/functions/clay/engine/contextLoad.ts', import.meta.url).pathname, 'utf8',
 );
 const automations = readFileSync(
   new URL('../../supabase/functions/automations/index.ts', import.meta.url).pathname, 'utf8',
@@ -24,7 +24,7 @@ const runner = readFileSync(
   new URL('../../sdk/node/runner/clayware-runner.mjs', import.meta.url).pathname, 'utf8',
 );
 
-describe('run-agent: the machine is definition-gated (design §4.3)', () => {
+describe('clay: the machine is definition-gated (design §4.3)', () => {
   it('resolution reads the requirement from the run\'s definition, either scope', () => {
     expect(runAgent).toContain('parsedAll?.machine ?? null');
   });
@@ -53,7 +53,7 @@ describe('run-agent: the machine is definition-gated (design §4.3)', () => {
   });
 });
 
-describe('run-agent: classification and caps', () => {
+describe('clay: classification and caps', () => {
   it('machine calls are priced from the binding\'s invariants', () => {
     expect(runAgent).toContain('machineCallKind(machineFacts, machineReq)');
   });

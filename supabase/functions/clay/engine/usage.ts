@@ -1,4 +1,4 @@
-// One usage recorder for every driver in run-agent (EVO-02).
+// One usage recorder for every driver in clay (EVO-02).
 //
 // Updates agent_runs.{input_tokens, output_tokens, cost_usd} and appends
 // the structured `usage` event to run_events with the token split

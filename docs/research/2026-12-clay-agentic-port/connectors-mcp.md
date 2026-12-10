@@ -7,11 +7,11 @@
 - Clay 自前の MCP クライアントは initialize / tools/list / tools/call だけ。capabilities は空で、resources・prompts・elicitation・listChanged・サーバ発リクエストは扱わない。プロトコル版は 2025-06-18 固定で送り、セッションは束縛ごとに毎回 initialize する。
   - 根拠: supabase/functions/_shared/integrationClient.ts:275-347（rpc / initialize の capabilities: {} は :310、listTools :317-337、callTool :339-346、protocolVersion :278）。supabase/functions 配下に elicitation / resources/ / prompts/ / mcp_servers の実装は grep で 0 件（clayware-mcp サーバ側を除く）。
 - tools/call の結果は text 以外の content（image・resource・resource_link）を JSON.stringify して 20,000 字で切る。画像は base64 文字列としてモデルに渡り、途中で切れる。structuredContent は content が空のときだけ使う。
-  - 根拠: integrationClient.ts:339-346（map で c.type==="text" 以外は JSON.stringify(c)、truncate は :173-175、MAX_RESULT_CHARS :48）。一方で画像を tool_result に載せる仕組みは既にある: _shared/toolResultImages.ts:16-52、copilotTurn.ts:328 と run-agent/index.ts:2250 の execute 戻り値は images を受ける。
+  - 根拠: integrationClient.ts:339-346（map で c.type==="text" 以外は JSON.stringify(c)、truncate は :173-175、MAX_RESULT_CHARS :48）。一方で画像を tool_result に載せる仕組みは既にある: _shared/toolResultImages.ts:16-52、copilotTurn.ts:328 と clay/index.ts:2250 の execute 戻り値は images を受ける。
 - MCP の tool annotations は readOnlyHint だけ読み、しかも vetted な 2 プリセット（GitHub・Linear の固定 endpoint）でしか信じない。destructiveHint / idempotentHint / openWorldHint / title は捨てている。Clay 自身の MCP サーバはこれらを全部出している。
   - 根拠: integrationClient.ts:238-241（VETTED_MCP）、:269-273（trustsReadOnlyHint）、:325-331（readOnly だけ取り込む）。出す側: clayware-mcp/tools.ts:53-67。criticalClass は名前のトークンからの導出のみで、manifest に明示フィールドが無い: connectorManifest.ts:651-661, 706-710。
 - 本番の接続 8 行のうち last_test.ok=true は 1 行だけで、その 1 行も使えない。内訳: connected 1（GitHub MCP・OAuth。manifest が null なのでチャットでも run でも閉じられる）、oauth_required 1、oauth_expired 2（Gmail・Drive）、auth_failed 2（Gmail は 401、Drive はサインイン切れの拒否）、未テスト 2（うち 1 行は 12-03 作成の Gmail で secret 無し、1 行は無効の ai-drafted）。credential_uses は used 34 件がすべて 11-09 の週、以後は test_failed だけ（計 35 件）。
-  - 根拠: 本番 SQL（integrations を kind/preset/last_test->>'code'/manifest の有無/secret_id の有無で集計、credential_uses を event×週で集計）。manifest 無しの MCP を閉じるコード: integrationTools.ts:704-709、run-agent/index.ts:1104-1108。
+  - 根拠: 本番 SQL（integrations を kind/preset/last_test->>'code'/manifest の有無/secret_id の有無で集計、credential_uses を event×週で集計）。manifest 無しの MCP を閉じるコード: integrationTools.ts:704-709、clay/index.ts:1104-1108。
 - OAuth サインインの完了（/finish）は last_test を connected と書くだけで、tools/list も manifest 作成もしない。接続テストは詳細ダイアログの手動ボタンからしか走らない。だから GitHub（MCP）はサインイン直後『接続済み』と表示されるのに道具が 1 つも出ない。
   - 根拠: integration-oauth/index.ts:467-472（last_test の書き込みのみ）。manifest を作るのは integration-test/index.ts:274-280 だけ。web 側の呼び出しは web/src/AIP/connectors/IntegrationDetailDialog.tsx:349 と data.ts:239-248 のみ。サインイン戻りは web/src/app/page.tsx:605-617 で Settings を開くだけ。
 - secret の無い OAuth 行（last_test が null）は『接続済み』として扱われる。connectorNeeds は last_test が無い行を reauth と見なさず、チャットの組み立ても usable に載せる。呼んだ時点で初めてサインイン切れの拒否になる。
@@ -21,11 +21,11 @@
 - 遅延読み込みのコネクタ道具は、索引に『名前: 説明の 1 文目』しか出ない。モデルは schema を読まずに引数名を推測して呼び、gmail_search を q ではなく query で呼んで『q が必要です』になった（7 件・7 会話）。拒否文は足りない名前だけを返し、受け付ける引数も、渡された未知の引数も言わない。
   - 根拠: integrationTools.ts:824-832（integrationIndexLines）、catalog.ts:241-244（summaryOf）、connectorManifest.ts:625-627（required 検査と文言）、gmailManifest.ts:46-57（q が必須）。本番 SQL: agent_run_steps の gmail_search エラーを分類（missing_required_arg 7、http_401 7、signed_out 3、http_403 1、成功 4）。
 - チャットは毎メッセージ、生きている接続行から system（連携の節＋道具索引）と tools（連携の定義）を作り直す。接続が増える・切れる・lastCheckFailed が付くと、会話の途中でキャッシュ済みの system と tools が変わる。Element run は初回スライスで道具を凍結しているが、チャットにはそれが無い。
-  - 根拠: run-agent/index.ts:6826（buildCopilotTurn を毎回呼ぶ）、copilotTurn.ts:254-256（toolset を毎回組む）、:279-286（integrationPromptSection と index を cache_control 付きの system に入れる）、integrationTools.ts:813（lastCheckFailed の文言が system に入る）。run 側の凍結: run-agent/index.ts:278, 1328-1330。ドキュメント: preserved-thinking-migration/causes.md:39-41（tool_set_changed / system_and_tools_changed『a connector landing on request 2』）。
+  - 根拠: clay/index.ts:6826（buildCopilotTurn を毎回呼ぶ）、copilotTurn.ts:254-256（toolset を毎回組む）、:279-286（integrationPromptSection と index を cache_control 付きの system に入れる）、integrationTools.ts:813（lastCheckFailed の文言が system に入る）。run 側の凍結: clay/index.ts:278, 1328-1330。ドキュメント: preserved-thinking-migration/causes.md:39-41（tool_set_changed / system_and_tools_changed『a connector landing on request 2』）。
 - チャットの連携呼び出しは integration_call_log に残らない（本番 0 行）。ブレーカー・quota・自律の実績はこの表を読むので、チャットで何回呼んでも実績にならない。さらにチャットは連携の読み取りも step の type を write と記録する。接続の使い方（integrations.guide）は run の文脈には入るがチャットでは select するだけで使わない。
-  - 根拠: recordIntegrationCall の呼び出しは run-agent/index.ts:1782 の 1 か所だけ（定義は _shared/breakers.ts:229）。step の種別: run-agent/index.ts:6871 と copilotTurn.ts:326（kindOf は連携なら常に write）。本番: get_file_contents・gmail_read など読み取り 40 件超が type=write。guide: run-agent/context.ts:112 で使用、integrationTools.ts:667-669 は select のみ。
+  - 根拠: recordIntegrationCall の呼び出しは clay/index.ts:1782 の 1 か所だけ（定義は _shared/breakers.ts:229）。step の種別: clay/index.ts:6871 と copilotTurn.ts:326（kindOf は連携なら常に write）。本番: get_file_contents・gmail_read など読み取り 40 件超が type=write。guide: clay/context.ts:112 で使用、integrationTools.ts:667-669 は select のみ。
 - コネクタ一覧（公開 MCP Registry）は Settings の Discover と起草の照合でしか使われず、Clay 自身は検索できない。起草が Registry に当たると『Registry 経由の接続を使ってください』という文で閉じるだけで、接続行もカードも作らない。Registry から取れる認証は none / bearer / header だけで、OAuth の MCP サーバは接続できない。
-  - 根拠: connector-directory/index.ts:1-52、_shared/connectorDirectory.ts:47-71（auth の判定）、run-agent/index.ts:5130-5150（registryHitFor）、:5184-5185（rerouted の文）。本番: integration_drafts 8 件中 rerouted 7、有効化 0。web は Registry の項目からダイアログを開ける: web/src/AIP/connectors/ConnectDialogHost.tsx:30。
+  - 根拠: connector-directory/index.ts:1-52、_shared/connectorDirectory.ts:47-71（auth の判定）、clay/index.ts:5130-5150（registryHitFor）、:5184-5185（rerouted の文）。本番: integration_drafts 8 件中 rerouted 7、有効化 0。web は Registry の項目からダイアログを開ける: web/src/AIP/connectors/ConnectDialogHost.tsx:30。
 - MCP サーバ向けの OAuth は半分ある。接続ごとの OAuth 設定（authorize_url・token_url・client_id、PKCE、Vault の client secret）と共通のサインイン経路はあるが、MCP の認可メタデータの発見（401 の WWW-Authenticate → protected resource metadata → authorization server metadata → 動的クライアント登録）が無い。Clay 自身の MCP サーバはその発見に必要なものを全部返している。本番で oauth_config を持つ行は 0。
   - 根拠: _shared/customOAuth.ts:1-16（『後の発見が自動で埋める』とコメントにあるが実装無し）、integrationClient.ts:299（401 は WWW-Authenticate を読まずに例外）、サーバ側: clayware-mcp/oauth.ts:5-12, 52-56、clayware-mcp/index.ts:52-56。本番 SQL: oauth_config is not null が 0/8。
 - clayware-mcp は tools・resources（clayware://element|object|strategy|note|file）・prompts（work-on-element / review-object / my-work）を実装済み。外部呼び出し 314 件はすべて mode='measure' の run（154 本、テストケース 3 件、開始者 1 人、11-29〜12-01、平均 88 秒、83 本は呼び出し 0）で、テストケースの測定であって実務の委任ではない。多い順に createElement 93、updateElement 43、createObject 40、deleteElement 32、logProgress 22、getCaseEvidence 13、deleteObject 13、bulkUpdateElements 8。claimElement は 5、reportOutcome は 2。
@@ -38,13 +38,13 @@
 ## 作ったのに使われていないもの
 
 - **OAuth サインイン後の MCP 接続（GitHub）** — manifest は接続テストでしか作られず、テストは詳細ダイアログの手動ボタンだけ（IntegrationDetailDialog.tsx:349）。サインイン直後に『接続済み』と出るので、人はテストを押す理由が無い。
-  - 根拠: integration-oauth/index.ts:467-472 は last_test だけ書く。本番に『connected・secret あり・manifest null』の GitHub 行が 1 行あり、integrationTools.ts:704-709 と run-agent/index.ts:1104-1108 で閉じられる。
+  - 根拠: integration-oauth/index.ts:467-472 は last_test だけ書く。本番に『connected・secret あり・manifest null』の GitHub 行が 1 行あり、integrationTools.ts:704-709 と clay/index.ts:1104-1108 で閉じられる。
   - 直し方: CM-02: /finish の中で接続テストと同じ処理（tools/list → manifestFromTools → 計画の保存）を走らせる。
 - **接続の頼み（connection_asks）と接続カード** — サインインは全画面遷移で、戻り先が Settings 固定（page.tsx:611-616、oauthReturn.ts:57）。チャットの『続ける』まで戻る導線が無い。オーナー以外は接続できない（ConnectRequestCard.tsx:114）。
   - 根拠: 本番 13 件、接続に至ったもの 0（expired 10 / pending 2 / dismissed 1）。connectionAsks.ts:9-35、ConnectRequestCard.tsx:41-46。
   - 直し方: CM-03: 始めた画面（Agent 画面の会話）へ戻す。戻ったらカードが接続済みを示し『続ける』を出す。
 - **コネクタの起草（integration_drafts・drafter）** — 既存の経路（プリセット・Registry・接続済み）に当たると文章で閉じるだけで、次の一手（行の作成、カード）が出ない。
-  - 根拠: 本番 8 件中 7 件が rerouted、有効化 0。run-agent/index.ts:5176-5187。
+  - 根拠: 本番 8 件中 7 件が rerouted、有効化 0。clay/index.ts:5176-5187。
   - 直し方: CM-09: Registry に当たったら、その項目から接続カードを出す（行はオーナーがダイアログで作る）。
 - **コネクタ一覧（公開 MCP Registry の検索）** — 人が Settings › Discover を開いたときしか使えない。Clay は『何がつなげるか』を知らないので、プリセット名しか提案できない。
   - 根拠: connector-directory/index.ts、web/src/hooks/customizeData.ts:51-64、web/src/AIP/harness/RegistrySection.tsx。Clay の道具には無い（connectionTools.ts:66-110 は listConnections / proposeConnection / listConnectionDrafts / startConnectionDraft のみ）。
@@ -53,10 +53,10 @@
   - 根拠: 本番 0/8 行。customOAuth.ts:1-16、integration-oauth/index.ts:9-12。
   - 直し方: CM-10: MCP の認可メタデータの発見と動的クライアント登録で oauth_config を自動で埋める。
 - **ブレーカー・quota・自律の実績（integration_call_log、autonomy grants）** — 記録が Element run の実行経路にしか無く、Element run は本番でモデルを呼んだものがほぼ無い。実際に連携を呼んでいるのはチャット。
-  - 根拠: integration_call_log は本番 0 行。書き手は run-agent/index.ts:1782 のみ。チャットの連携呼び出しは 70 件超あるのに記録されない。
+  - 根拠: integration_call_log は本番 0 行。書き手は clay/index.ts:1782 のみ。チャットの連携呼び出しは 70 件超あるのに記録されない。
   - 直し方: CM-05: チャットの実行経路（copilotTurn.ts の execute）でも recordIntegrationCall を呼ぶ。
 - **接続の使い方メモ（integrations.guide）** — チャット用の組み立てを足したとき、guide を節に入れる行が書かれなかった。
-  - 根拠: run の文脈には入る（run-agent/context.ts:112）。チャットは select するだけ（integrationTools.ts:667-669）で、integrationPromptSection（:808-820）に出ない。
+  - 根拠: run の文脈には入る（clay/context.ts:112）。チャットは select するだけ（integrationTools.ts:667-669）で、integrationPromptSection（:808-820）に出ない。
   - 直し方: CM-05: チャットの連携の節に guide の先頭 500 字を入れる（CM-04 の凍結枠の中）。
 - **tool_result の画像（toolResultImages.ts）** — MCP クライアントの callTool が text しか返さない型のまま。
   - 根拠: readFile の画像は tool_result に画像ブロックで渡る（toolResultImages.ts:40-52）。MCP の image content は JSON 文字列にされる（integrationClient.ts:341-345）。
@@ -65,7 +65,7 @@
   - 根拠: AgentModelDialog.tsx:62-69、ChainCard.tsx:118、.claude/ops/dispatch.mjs:14-16（dev Space 限定）。本番の claimElement は測定 run の 5 件だけ。
   - 直し方: CM-15: clayware-mcp に受け渡しの一覧・質問・成果物の道具を足し、拾うのは利用者自身の Claude Code / claude.ai に任せる（任意の経路。必須にしない）。
 - **接続テストの権限と文言の食い違い（last_test の上書き）** — 同じ記録を 2 つの経路が別の規則で書いている。ダイアログは auth_failed を『認証情報を直す』と読むので、サインインし直せば済む行が違う案内になる。
-  - 根拠: チャットは oauth_expired などを auth_failed で潰さない（copilotTurn.ts:352-358）。run 側の 3 か所は無条件で auth_failed に上書きする（run-agent/index.ts:1229, 1276, 1855）。
+  - 根拠: チャットは oauth_expired などを auth_failed で潰さない（copilotTurn.ts:352-358）。run 側の 3 か所は無条件で auth_failed に上書きする（clay/index.ts:1229, 1276, 1855）。
   - 直し方: CM-03: 上書きの条件を 1 つの関数にまとめ、run 側もそれを通す。
 
 ## 項目
@@ -79,7 +79,7 @@
 
 #### レビューで直した設計
 
-(1) 純関数 argumentRefusal(schema, input) を _shared/connectorManifest.ts に置く: required の不足と、additionalProperties===false のときの未知の名前を返す。(2) integrationTools.ts の executeIntegrationTool の冒頭（bind() より前）で、HTTP コマンドには commandSchema(c)、MCP には remote.inputSchema を渡して呼ぶ。拒否文は『q が必要です。query は受け付けません。この道具の引数: {schema JSON 2,000 字まで}』。(3) 索引の各行に signatureOf（必須に *、6 個まで）を足すのは残す（キャッシュ済み system が大きくなるのは許容）。(4) strict: true と使用例は要確認のまま採らない。検証: web/tests/connectorManifest.test.ts に query→q と MCP schema の場合を足す。deno check supabase/functions/run-agent/index.ts。本番: 連携道具の error step で『が必要です』を含むもの、および同じ会話でその次の呼び出しが成功した割合を見る。
+(1) 純関数 argumentRefusal(schema, input) を _shared/connectorManifest.ts に置く: required の不足と、additionalProperties===false のときの未知の名前を返す。(2) integrationTools.ts の executeIntegrationTool の冒頭（bind() より前）で、HTTP コマンドには commandSchema(c)、MCP には remote.inputSchema を渡して呼ぶ。拒否文は『q が必要です。query は受け付けません。この道具の引数: {schema JSON 2,000 字まで}』。(3) 索引の各行に signatureOf（必須に *、6 個まで）を足すのは残す（キャッシュ済み system が大きくなるのは許容）。(4) strict: true と使用例は要確認のまま採らない。検証: web/tests/connectorManifest.test.ts に query→q と MCP schema の場合を足す。deno check supabase/functions/clay/index.ts。本番: 連携道具の error step で『が必要です』を含むもの、および同じ会話でその次の呼び出しが成功した割合を見る。
 
 #### レビューの指摘
 
@@ -87,7 +87,7 @@
 - MCP の道具には実行前の引数検査が一つも無い（planManifestTools は remote.inputSchema をそのまま渡すだけ: integrationTools.ts:534-564）。argumentRefusal を MCP にも掛けるなら、inputSchema の required と additionalProperties を読む小さな検査器が要る。設計の『additionalProperties を許すなら未知の引数では断らない』は正しい
 - needsApproval の中で refusal を判定する案だが、P-32 で PERMISSION_ZERO=true（_shared/approvalPolicy.ts:99）なので、今は承認カード自体が出ない。検査は execute の冒頭（Vault を読む前、lazyBinding の前）に置けば十分で、needsApproval を触る必要は無い
 - docs は『実行前に schema で検証し、失敗は is_error の tool_result で返して再試行させる』を勧めている（shared/tool-use-concepts.md:71-80）。エラー文に受け付ける引数の一覧だけでなく、その道具の input_schema 全体（JSON、2,000 字まで）を入れると、tool search を通らずに呼んだ場合でも 1 回で直る。索引に引数を足すだけより確実
-- run-agent/index.ts は main で分割された（5e6697e2。run-agent/clay/execute.ts と clay/drivers/chat.ts）。files に挙げたパスのうち run-agent 側は古い
+- clay/index.ts は main で分割された（5e6697e2。clay/engine/execute.ts と clay/drivers/chat.ts）。files に挙げたパスのうち clay 側は古い
 - 検証の『が必要です』を含む error step の数え方は妥当。ただし本番 SQL の数字はこのレビューでは確かめられなかった（Supabase MCP が未認可）
 
 #### 元の設計
@@ -99,7 +99,7 @@
 - **migration**: なし
 - **API**: 変更なし（既存の defer_loading: true と tool_search_tool_bm25_20251119 のまま）。道具定義に使用例を付ける機能（tool-use-concepts.md:376-382）と strict: true は、パラメータ名と defer_loading との併用可否が同梱ドキュメントに無いので要確認。採るなら manifest の HTTP コマンドだけ。
 - **リスク**: 索引の文字列が変わるので、進行中の会話では system が変わる（今も毎回作り直しているので悪化はしない。CM-04 の後は新しい会話から効く）。MCP サーバの schema が additionalProperties を許す場合は未知の引数で断らず、必須の不足だけ断る。
-- **検証**: web/tests で signatureOf と argumentRefusal の単体テスト（query→q の例を含む）。deno check supabase/functions/run-agent/index.ts。本番: agent_run_steps で type='error' かつ detail に『が必要です』を含む連携道具の行が、リリース後の会話で 0 に近づくこと。出た場合も同じ会話の次の呼び出しが成功していること。
+- **検証**: web/tests で signatureOf と argumentRefusal の単体テスト（query→q の例を含む）。deno check supabase/functions/clay/index.ts。本番: agent_run_steps で type='error' かつ detail に『が必要です』を含む連携道具の行が、リリース後の会話で 0 に近づくこと。出た場合も同じ会話の次の呼び出しが成功していること。
 
 <a id="cm-02"></a>
 ### CM-02
@@ -147,7 +147,7 @@ integration-test の本体（runTest / runOAuthTest、manifestFromTools、計画
 
 - (1) は正しい: lastTestNeedsReauth は null を false と読む（connectorNeeds.ts:43-47）。web の双子も同じ（web/src/AIP/harness/installFlow.ts:38-42）
 - もっと単純な形がある。web には既に signInUnfinished（auth_type='oauth' かつ secret_id IS NULL。web/src/AIP/connectors/catalog.ts:714-720）がある。サーバの connectorNeeds とチャットの lastCheckOf が同じ条件を読めば、プリセット行の last_test を書き換える必要も、データ補正の migration も要らない。/revoke で token が消えた行もこれで拾える。どちらも select に secret_id を足すだけ
-- (3) の行番号は main ではもう古い。auth_failed の無条件上書きは今 run-agent/clay/execute.ts:432, 479, 1058, 1420 の 4 か所。設計の 3 か所は run-agent/index.ts の旧行番号
+- (3) の行番号は main ではもう古い。auth_failed の無条件上書きは今 clay/engine/execute.ts:432, 479, 1058, 1420 の 4 か所。設計の 3 か所は clay/index.ts の旧行番号
 - オーナーへの案内の前提が崩れている: P-32 でメンバーも行を作れるようになったが、カードのボタンはオーナーにしか出ない（ConnectRequestCard.tsx:114-128）。/start もオーナーに限る
 - 戻り先: oauthReturn.ts:55-57 の RETURN_PAGES を広げる案は妥当。ただし page.tsx:611-616 は常に setActiveView('settings') にしている。会話へ戻すには、そこを分けたうえで Agent 画面の session を開く API が要る（要確認）
 
@@ -156,7 +156,7 @@ integration-test の本体（runTest / runOAuthTest、manifestFromTools、計画
 (1) OAuth のプリセット行は last_test={ok:false, code:'oauth_required'} を持って生まれる（サーバの buildConnectorPresetRow と web の行ビルダーの両方）。既存の lastTestNeedsReauth がそのまま reauth と読むので、select も判定も変えない。(2) サインインを始めた場所を覚える。接続カードが Agent 画面の会話から始めたときは {view:'ai', sessionId} を sessionStorage に置き、戻ったら /finish の後にその会話を開く。カードは生きた接続から『接続済み』を読み、『続ける』を出す（既存の onContinue）。(3) last_test を失敗で書く条件を純関数 failedTestPatch(current, code) にまとめ、oauth_expired / oauth_required / oauth_scope_missing を auth_failed で潰さない規則を run 側 3 か所にも適用する。
 
 - **流用する資産**: connectorNeeds（connectorNeeds.ts:43-87）、ConnectRequestCard の onContinue（:41-46）、oauthReturn.ts の戻り先の仕組み（:55-70）、copilotTurn.ts:352-358 の上書き規則。オーナー以外への案内は connection_asks の通知（connectionAsks.ts:213-258）が既にある。
-- **変えるファイル**: `supabase/functions/_shared/connectorPresets.ts（ConnectorInsertRow に last_test）`, `web/src/AIP/connectors/catalog.ts（行ビルダーの双子）`, `web/src/AIP/connectors/oauthReturn.ts（戻り先に会話を足す）`, `web/src/app/page.tsx（:605-617）`, `web/src/AIP/connectors/ConnectRequestCard.tsx`, `supabase/functions/_shared/connectorNeeds.ts（failedTestPatch）`, `supabase/functions/run-agent/index.ts（:1229, :1276, :1855）`, `supabase/functions/_shared/copilotTurn.ts（:352-358 を同じ関数に）`, `web/tests/connectorNeeds.test.ts`
+- **変えるファイル**: `supabase/functions/_shared/connectorPresets.ts（ConnectorInsertRow に last_test）`, `web/src/AIP/connectors/catalog.ts（行ビルダーの双子）`, `web/src/AIP/connectors/oauthReturn.ts（戻り先に会話を足す）`, `web/src/app/page.tsx（:605-617）`, `web/src/AIP/connectors/ConnectRequestCard.tsx`, `supabase/functions/_shared/connectorNeeds.ts（failedTestPatch）`, `supabase/functions/clay/index.ts（:1229, :1276, :1855）`, `supabase/functions/_shared/copilotTurn.ts（:352-358 を同じ関数に）`, `web/tests/connectorNeeds.test.ts`
 - **migration**: あり（データの補正のみ）。to_regclass('public.integrations') ガード付きで、auth_type='oauth' かつ secret_id is null かつ last_test is null の行に oauth_required を入れる。スキーマ変更なし。
 - **API**: なし
 - **リスク**: 戻り先を sessionStorage に置くので、別タブで戻ると従来どおり Settings が開く（害は無い）。会話に戻しても自動では再開しない（『続ける』は人の操作のまま。古い頼みで勝手に動かさないという今の方針を保つ）。
@@ -176,19 +176,19 @@ integration-test の本体（runTest / runOAuthTest、manifestFromTools、計画
 
 #### レビューの指摘
 
-- 前提は正しい: チャットは毎メッセージ buildCopilotTurn を呼ぶ（run-agent/clay/drivers/chat.ts:184）。連携の節と索引は cache_control 付きの system に入る（copilotTurn.ts:279-286）。チャットの transcript は tools を保存していない（chat.ts:265-268）。run は transcript.tools を再生している（clay/execute.ts:695）
+- 前提は正しい: チャットは毎メッセージ buildCopilotTurn を呼ぶ（clay/engine/drivers/chat.ts:184）。連携の節と索引は cache_control 付きの system に入る（copilotTurn.ts:279-286）。チャットの transcript は tools を保存していない（chat.ts:265-268）。run は transcript.tools を再生している（clay/execute.ts:695）
 - docs との照合: 参照されていない defer_loading の道具を末尾に足すのは比較の対象外（preserved-thinking-migration.md:88, 197-199。causes.md:39）。『足した道具は tool_addition で知らせる』が推奨の形。inline-tools-2026-09-15 なら定義ごと差し替えられる（tool-use-concepts.md:300-330）
 - system の第 2 ブロックは毎ターン変わる（copilotTurn.ts:286: 文脈・口調・記憶）。このため、ここだけを凍結しても preserved thinking の利点は 0 で、キャッシュも tools と system 第 1 ブロックまでしか効かない。設計は認めているが、優先度と検証がこれに見合っていない
 - 検証の誤り: run_events kind='usage' の payload は input に cache_read と cache_creation を足し込んだ 1 つの数しか持たず、cache_read_input_tokens を別に残していない（chat.ts:431, 439）。設計の観測方法では確かめられない
 - 変化の知らせを user 発言の先頭に text として入れる案は、追記だけなので規則に合う。ただし UI が user メッセージの本文を描くなら、本人の言葉と混ざらないように step 側で分ける必要がある
-- 既存の Transcript.tools（run-agent/index.ts:282）をそのまま使えば、新しい形を作らずに済む
+- 既存の Transcript.tools（clay/index.ts:282）をそのまま使えば、新しい形を作らずに済む
 
 #### 元の設計
 
 チャットの会話ごとに『連携の枠』を初回ターンで凍結し、会話の記録（agent_runs.transcript の状態）に保存する: 連携の道具定義の配列、連携の節の文、道具索引の文。以後のターンは保存した枠を system と tools にそのまま送る。実行と承認は今どおり生きた toolset を名前で引く（行が消えた道具は『今は使えません』のエラーを返す。run の規則と同じ）。変化は純関数 diffConnectionFrame(frozen, live) で求め、(a) 増えた道具は tools の末尾に defer_loading: true で足して枠にも追記、(b) 知らせは新しいユーザー発言の content の先頭に text ブロックで『［接続の変化］GitHub がつながりました。道具: …(引数)』『Gmail のサインインが切れました』と入れる。lastCheckFailed の文言は system から外し、この知らせに移す。
 
-- **流用する資産**: Element run の凍結（run-agent/index.ts:278 の SavedState.tools、:1328-1330）、toolParamsFor（toolLoading.ts:37-46）、integrationPromptSection / integrationIndexLines の文面。
-- **変えるファイル**: `supabase/functions/_shared/copilotTurn.ts（:254-286。凍結した枠を引数で受ける）`, `supabase/functions/_shared/integrationTools.ts（diffConnectionFrame、connectionDeltaText。:813 の文言を移す）`, `supabase/functions/run-agent/index.ts（チャットドライバ :6826 付近で枠の保存と再生）`, `web/tests/copilotIntegrations.test.ts`, `web/tests/integrationPlanAssembly.test.ts`
+- **流用する資産**: Element run の凍結（clay/index.ts:278 の SavedState.tools、:1328-1330）、toolParamsFor（toolLoading.ts:37-46）、integrationPromptSection / integrationIndexLines の文面。
+- **変えるファイル**: `supabase/functions/_shared/copilotTurn.ts（:254-286。凍結した枠を引数で受ける）`, `supabase/functions/_shared/integrationTools.ts（diffConnectionFrame、connectionDeltaText。:813 の文言を移す）`, `supabase/functions/clay/index.ts（チャットドライバ :6826 付近で枠の保存と再生）`, `web/tests/copilotIntegrations.test.ts`, `web/tests/integrationPlanAssembly.test.ts`
 - **migration**: なし（transcript の jsonb に入れる）
 - **API**: 後から足す道具は tools の末尾に defer_loading: true（未参照の遅延道具の追記は比較対象の外: preserved-thinking-migration.md:197）。任意で beta mid-conversation-tool-changes-2026-07-01 を使い、追記した {role:'system', content:[{type:'tool_addition', tool:{type:'tool_reference', name}}]} で明示できる（Sonnet 5.5 は対象: tool-use-concepts.md:284）。ただし今の client.messages.stream を beta 呼び出しに変える必要があり、既存の streaming・container との併用は要確認。まずは text ブロックの知らせだけで始める（tool search は遅延道具を見つけられる）。
 - **リスク**: system の第 2 ブロック（毎ターン変わる文脈）は別ドメインの課題で、これだけでは system 全体は固定にならない。枠が古くなる（道具の説明が変わっても会話中は旧文面）。manifest の許可が変わった場合は実行時の decide が効くので安全側。transcript が道具定義の分だけ大きくなる（GitHub 46 コマンドで数十 KB）。
@@ -207,7 +207,7 @@ integration-test の本体（runTest / runOAuthTest、manifestFromTools、計画
 
 #### レビューの指摘
 
-- recordIntegrationCall の書き手は run だけ（今は run-agent/clay/execute.ts:985）。チャットの step の種別は kindOf が連携なら常に write を返すので write になる（copilotTurn.ts:326、chat.ts:229）。guide はチャットで select されるだけで使われない（integrationTools.ts:667-669。run は context.ts:112）。ここまでは正しい
+- recordIntegrationCall の書き手は run だけ（今は clay/engine/execute.ts:985）。チャットの step の種別は kindOf が連携なら常に write を返すので write になる（copilotTurn.ts:326、chat.ts:229）。guide はチャットで select されるだけで使われない（integrationTools.ts:667-669。run は context.ts:112）。ここまでは正しい
 - 誤り: 『自律の実績はこの表を読む』。autonomy の評価は run_outcomes を読む（_shared/autonomy.ts:594）。integration_call_log を読むのはブレーカー（breakers.ts:261-290）、失敗分類（failurePolicy.ts:377）、補償の報告（compensation.ts:375）
 - 誤り: 『ブレーカーがチャットの呼び出しも数えるので、チャットで保留が出る』。チャットにはブレーカーの関門がそもそも無い（breakerHold は clay/execute.ts:2768-2790 だけ。chat.ts と copilotTurn.ts には breaker の参照が無い）。記録を足して起きるのは、run 側の Space 全体の同一宛先カウントと、初めての宛先の判定（priorSuccessfulWritesToTarget）がチャットの書き込みを数え始めることだけ。チャットで承認された書き込みが、run で初めての宛先への同意として扱われることになる。これは意味の変更で、決めておく必要がある
 - P-32 で承認がすべて allow になった今、run に残る機械的な止め具はブレーカーだけ。実際の連携トラフィックはほぼチャットにあるのに、そのチャットには止め具が無い。記録だけを足しても安全にはならない
@@ -219,7 +219,7 @@ integration-test の本体（runTest / runOAuthTest、manifestFromTools、計画
 チャットの execute（copilotTurn.ts）で、連携の呼び出しのたびに recordIntegrationCall を呼ぶ（run と同じ列: run_id は会話の run、command_name、is_write、ok、target_key、failure_class）。target_key と failure_class の求め方は run の実行経路（index.ts:1782 付近）の関数を _shared に出して共有する。step の種別は integrationCallIsRead で決め、読み取りは action、書き込みだけ write にする（CopilotTurn に isReadCall を足す）。連携の節に guide の先頭 500 字を『使い方』として入れる。
 
 - **流用する資産**: recordIntegrationCall（_shared/breakers.ts:229-250）、integrationCallIsRead（integrationTools.ts:280-284）、context.ts:112 の guide の書式。
-- **変えるファイル**: `supabase/functions/_shared/copilotTurn.ts（:326-375）`, `supabase/functions/run-agent/index.ts（:1782 付近の target_key 計算を共有化、:6871 の種別）`, `supabase/functions/_shared/integrationTools.ts（integrationPromptSection に guide）`, `web/tests/copilotIntegrations.test.ts`
+- **変えるファイル**: `supabase/functions/_shared/copilotTurn.ts（:326-375）`, `supabase/functions/clay/index.ts（:1782 付近の target_key 計算を共有化、:6871 の種別）`, `supabase/functions/_shared/integrationTools.ts（integrationPromptSection に guide）`, `web/tests/copilotIntegrations.test.ts`
 - **migration**: なし
 - **API**: なし
 - **リスク**: ブレーカーがチャットの呼び出しも数えるようになるので、同じ宛先への書き込みが多い会話で保留が出る（設計どおりだが、初めて起きる）。記録の失敗で呼び出しを失敗させない（既存の best effort のまま）。
@@ -269,7 +269,7 @@ foldCallContent の text 側（resource・resource_link・structuredContent・�
 #### レビューの指摘
 
 - callTool が text 以外の content を JSON.stringify して 20,000 字で切るのは事実（integrationClient.ts:339-346, 48, 173-175）
-- 重大: 再利用しようとしている toolResultImages の保存の仕方が、追記だけの transcript という規則に反している。stripToolResultImages は、保存のときに tool_result の画像をプレースホルダの文に置き換える（toolResultImages.ts:9-12, 81-100。chat.ts:266、run-agent/index.ts:764）。次のリクエストは、モデルが見たときと違う tool_result を送ることになる。これは causes.md:51 の media_stripped そのもので、その後の thinking ブロックがすべて無効になる（強制のアカウントでは 400）。MCP の画像をこの経路に乗せれば、この違反が増える
+- 重大: 再利用しようとしている toolResultImages の保存の仕方が、追記だけの transcript という規則に反している。stripToolResultImages は、保存のときに tool_result の画像をプレースホルダの文に置き換える（toolResultImages.ts:9-12, 81-100。chat.ts:266、clay/index.ts:764）。次のリクエストは、モデルが見たときと違う tool_result を送ることになる。これは causes.md:51 の media_stripped そのもので、その後の thinking ブロックがすべて無効になる（強制のアカウントでは 400）。MCP の画像をこの経路に乗せれば、この違反が増える
 - docs が勧めているのは、取り込むときに縮小し、画像は生成した道具の tool_result に入れて、server 側の context editing で消せるようにする形（causes.md:51）。チャットは context editing を使っていない（chat.ts:532-540）
 - structuredContent と text の優先は MCP 仕様の確認が要る（要確認のまま）
 
@@ -277,8 +277,8 @@ foldCallContent の text 側（resource・resource_link・structuredContent・�
 
 callTool の戻り値を {text, isError, images?} にする。純関数 foldCallContent(result) で content を畳む: text はそのまま、image は ToolImage（PNG/JPEG/GIF/WebP、最大 4 枚、1 枚 1.5MB まで。超えたら『画像 n 枚は渡せませんでした』）、resource（埋め込み）は text なら uri の見出し付きで本文に、blob が画像なら画像に、resource_link は `[リソース] uri（名前、種類）` の 1 行、音声などは『渡せない種類』の 1 行。structuredContent は content に text が無いときだけ JSON で本文にする。20,000 字の上限は text にだけ掛ける。executeIntegrationTool は images を返し、チャットと run の execute がそのまま tool_result に載せる。transform・verify・呼び出しログは text だけを見る。
 
-- **流用する資産**: toolResultImages.ts（toolResultContent :40-52、保存時に画像を外す stripToolResultImages）、execute の戻り値の images（copilotTurn.ts:328、run-agent/index.ts:2250）。
-- **変えるファイル**: `supabase/functions/_shared/integrationClient.ts（:339-346、foldCallContent）`, `supabase/functions/_shared/integrationTools.ts（executeIntegrationTool の戻り値）`, `supabase/functions/_shared/copilotTurn.ts`, `supabase/functions/run-agent/index.ts（run の executeCall）`, `web/tests/mcpCallResult.test.ts（新規）`
+- **流用する資産**: toolResultImages.ts（toolResultContent :40-52、保存時に画像を外す stripToolResultImages）、execute の戻り値の images（copilotTurn.ts:328、clay/index.ts:2250）。
+- **変えるファイル**: `supabase/functions/_shared/integrationClient.ts（:339-346、foldCallContent）`, `supabase/functions/_shared/integrationTools.ts（executeIntegrationTool の戻り値）`, `supabase/functions/_shared/copilotTurn.ts`, `supabase/functions/clay/index.ts（run の executeCall）`, `web/tests/mcpCallResult.test.ts（新規）`
 - **migration**: なし
 - **API**: tool_result の content を [{type:'text'}, {type:'image', source:{type:'base64', media_type, data}}] の形で送る（既に readFile で使っている形）。
 - **リスク**: 画像は入力トークンを食う（枚数と大きさの上限で抑える）。Worker が別プロバイダのモデルのときは画像を渡さない（既存の acceptsImages の分岐）。structuredContent と text の両方があるときにどちらを正とするかは MCP 仕様の確認が要る（要確認。text を採る）。
@@ -328,7 +328,7 @@ searchConnectorDirectory（読み取り、遅延）を足す。propose_connectio
 
 #### レビューの指摘
 
-- 起草が Registry に当たると文で閉じるのは事実（今の場所は run-agent/clay/drivers/draft.ts:52-71, 108-109。failure_class='registry_hit'）。openedForRegistryEntry もある（ConnectDialogHost.tsx:30-35）
+- 起草が Registry に当たると文で閉じるのは事実（今の場所は clay/engine/drivers/draft.ts:52-71, 108-109。failure_class='registry_hit'）。openedForRegistryEntry もある（ConnectDialogHost.tsx:30-35）
 - 誤り: 『行を作るのは今どおりオーナー』。P-32 で integrations の insert・update・delete の RLS はメンバーまで広がった（migrations/20270221090000_permission_zero.sql:86-98）。proposeConnection のオーナー検査も消えた
 - Registry の auth は none / bearer / header だけ（connectorDirectory.ts:16-20）。ホストされた MCP の多く（OAuth のもの）は auth:'none' と出て、テストで 401 になる。CM-10 が無ければ、提案しても大半は接続できない。depends_on に CM-10 が要る
 - id での引き直し: Registry の /v0/servers に名前で 1 件を引く口があるかは同梱ドキュメントに無い（要確認）。registryHitFor と同じく search して title で照合する形なら確実
@@ -337,8 +337,8 @@ searchConnectorDirectory（読み取り、遅延）を足す。propose_connectio
 
 読み取りの道具 searchConnectorDirectory {query} をカタログに足す（area: connection、遅延）。公開 Registry を検索し、最大 10 件を {id, title, description, auth, host} で返す。propose_connection と proposeConnection は registryId を受ける。サーバは id で Registry を引き直して項目を確かめ（モデルが渡した endpoint は使わない）、頼みに registry の項目を載せる。接続カードは既存の openedForRegistryEntry でダイアログを項目入りで開く。行を作るのは今どおりオーナー。起草の照合が Registry に当たったときは、文で閉じる代わりに同じカードを出す。Registry 由来の行は approve_each で生まれ、readOnlyHint は信じないので書き込みは全部聞く。
 
-- **流用する資産**: connectorDirectory.ts の entriesOf、connector-directory 関数、resolveConnectionProposal（connectProposal.ts:48-70）、connection_asks、ConnectDialogHost.openedForRegistryEntry（:30）、registryHitFor（run-agent/index.ts:5130-5150）。
-- **変えるファイル**: `supabase/functions/_shared/connectionTools.ts（searchConnectorDirectory、proposeConnection の registryId）`, `supabase/functions/_shared/connectProposal.ts`, `supabase/functions/_shared/catalog.ts（道具と ENTRY_POLICIES の登録）`, `supabase/functions/run-agent/index.ts（:5184-5185）`, `web/src/AIP/connectors/ConnectRequestCard.tsx`, `web/src/AIP/harness/installFlow.ts（ConnectorNeed に registry）`, `web/tests/connectorDirectory.test.ts`, `web/tests/aipCatalog.test.ts`
+- **流用する資産**: connectorDirectory.ts の entriesOf、connector-directory 関数、resolveConnectionProposal（connectProposal.ts:48-70）、connection_asks、ConnectDialogHost.openedForRegistryEntry（:30）、registryHitFor（clay/index.ts:5130-5150）。
+- **変えるファイル**: `supabase/functions/_shared/connectionTools.ts（searchConnectorDirectory、proposeConnection の registryId）`, `supabase/functions/_shared/connectProposal.ts`, `supabase/functions/_shared/catalog.ts（道具と ENTRY_POLICIES の登録）`, `supabase/functions/clay/index.ts（:5184-5185）`, `web/src/AIP/connectors/ConnectRequestCard.tsx`, `web/src/AIP/harness/installFlow.ts（ConnectorNeed に registry）`, `web/tests/connectorDirectory.test.ts`, `web/tests/aipCatalog.test.ts`
 - **migration**: connection_asks に registry の項目を持たせるなら jsonb 列を 1 つ足す（to_regclass ガード）。step の detail に載せるだけなら不要。
 - **API**: なし（道具が 1 つ増えるだけ。遅延なのでキャッシュ済みの先頭は変わらない）
 - **リスク**: Registry の説明文は第三者の文章。道具の結果としてだけ渡し、system には入れない。Registry に載っているだけでは安全ではないので、endpoint の検査（https・公開アドレス）と『テストまで閉じる』規則は変えない。Registry が落ちているときは検索が空を返す。
@@ -478,7 +478,7 @@ capabilities に prompts があれば予約コマンド list_prompts（'@prompts
 
 (1) セッション切れ（mcp-session-id 付きの要求に 404）のとき 1 回だけ initialize し直して再送する。(2) initialize で最新版（2025-11-25）を名乗り、サーバの答えに合わせる（合わせる処理は既にある）。(3) 計画を取り直すとき（15 分の TTL 切れ）に、サーバの道具と manifest の差を数える: manifest に無い新しい道具 n 件、無くなった道具 m 件。integration_tool_plans に drift として保存する。Settings の接続行と listConnections が『新しい操作が n 件。接続テストで取り込めます』と示す。自動では manifest に足さない（manifest が名指ししない道具は出さない、という今の安全側の規則を保つ）。
 
-- **流用する資産**: 計画のキャッシュ（_shared/integrationPlans.ts:39, 93-106）、取り直しの 2 か所（integrationTools.ts:762-783、run-agent/index.ts:1202-1218）、connectorsAttention.ts（Settings の注意表示）、listConnections（connectionTools.ts:66）。
+- **流用する資産**: 計画のキャッシュ（_shared/integrationPlans.ts:39, 93-106）、取り直しの 2 か所（integrationTools.ts:762-783、clay/index.ts:1202-1218）、connectorsAttention.ts（Settings の注意表示）、listConnections（connectionTools.ts:66）。
 - **変えるファイル**: `supabase/functions/_shared/integrationClient.ts（:281-305）`, `supabase/functions/_shared/integrationPlans.ts（saveToolPlan に drift）`, `supabase/functions/_shared/integrationTools.ts`, `supabase/functions/_shared/connectionTools.ts`, `web/src/AIP/connectors/connectorsAttention.ts`, `web/src/AIP/connectors/ConnectedRow.tsx`, `web/tests/integrationToolPlans.test.ts`, `web/tests/connectorsAttention.test.ts`
 - **migration**: integration_tool_plans に drift jsonb 列を足す（to_regclass ガード）
 - **API**: なし
@@ -516,12 +516,12 @@ capabilities に prompts があれば予約コマンド list_prompts（'@prompts
 
 ## レビューが見つけた誤り
 
-- 誤: run-agent/index.ts の行番号（1104-1108, 1229, 1276, 1855, 1782, 1328-1330, 5130-5185, 6826, 6871）
-  - 正: main は 5e6697e2 まで進んだ（このレビュー中に worktree へ fast-forward された）。run-agent/index.ts は 1,345 行になり、本体は clay/execute.ts（4,014 行）と clay/drivers/{chat,draft,heartbeat,promote}.ts に分かれた。files に挙げた run-agent/index.ts は、ほとんどが別のファイルに移っている（git log b63f2f53..HEAD（e05ebb68、e84b16da）。recordIntegrationCall は clay/execute.ts:985。auth_failed の上書きは clay/execute.ts:432, 479, 1058, 1420。registryHitFor は clay/drivers/draft.ts:52。chat の buildCopilotTurn は clay/drivers/chat.ts:184、step の種別は :229、モデル呼び出しは :532）
+- 誤: clay/index.ts の行番号（1104-1108, 1229, 1276, 1855, 1782, 1328-1330, 5130-5185, 6826, 6871）
+  - 正: main は 5e6697e2 まで進んだ（このレビュー中に worktree へ fast-forward された）。clay/index.ts は 1,345 行になり、本体は clay/execute.ts（4,014 行）と clay/drivers/{chat,draft,heartbeat,promote}.ts に分かれた。files に挙げた clay/index.ts は、ほとんどが別のファイルに移っている（git log b63f2f53..HEAD（e05ebb68、e84b16da）。recordIntegrationCall は clay/execute.ts:985。auth_failed の上書きは clay/execute.ts:432, 479, 1058, 1420。registryHitFor は clay/drivers/draft.ts:52。chat の buildCopilotTurn は clay/drivers/chat.ts:184、step の種別は :229、モデル呼び出しは :532）
 - 誤: ブレーカー・quota・自律の実績は integration_call_log を読む（CM-05）
   - 正: ブレーカー（同一宛先・初めての宛先・エラー率）と失敗分類と補償の報告は、この表を読む。自律（autonomy）の実績は run_outcomes を読む（_shared/autonomy.ts:594。_shared/breakers.ts:261-290。_shared/failurePolicy.ts:377。_shared/compensation.ts:375）
 - 誤: 記録を足すと、チャットでもブレーカーの保留が出る（CM-05 の risk）
-  - 正: チャットにはブレーカーの関門が無い。保留は run だけで起きる。記録を足すと、run の判定がチャットの書き込みを数え始める（breakerHold は run-agent/clay/execute.ts:2768-2790 だけ。clay/drivers/chat.ts と _shared/copilotTurn.ts に breaker の参照は無い）
+  - 正: チャットにはブレーカーの関門が無い。保留は run だけで起きる。記録を足すと、run の判定がチャットの書き込みを数え始める（breakerHold は clay/engine/execute.ts:2768-2790 だけ。clay/drivers/chat.ts と _shared/copilotTurn.ts に breaker の参照は無い）
 - 誤: GitHub（MCP）はサインイン直後に『接続済み』と表示されるので、人はテストを押す理由が無い
   - 正: Settings では、toolsUndeclared（manifest が無い MCP 行で test が通ったもの）と signInUnfinished（secret の無い OAuth 行）が action-needed になり、『Test the connection again to make its tools usable』と出る。『接続済み』と誤って出るのは、チャットの接続カードとサーバ側の connectorNeeds だけ（web/src/AIP/connectors/catalog.ts:694-720, 732。ConnectedRow.tsx:45。connectorsAttention.ts:99）
 - 誤: 接続の行を作るのはオーナー（CM-03・CM-09）
@@ -531,7 +531,7 @@ capabilities に prompts があれば予約コマンド list_prompts（'@prompts
 - 誤: 新しく現れたサーバの道具は manifest に自動では足されない。人がテストを押すまで使えない（CM-14・除外の項）
   - 正: manifestFromTools は、テストのたびにサーバの全道具を足す。P-05 の再テストは、secret を使う mcp・http 行に対して integration-test を自動で走らせる（connectorManifest.ts:757-799。integration-test/index.ts:276-280。_shared/connectionRetest.ts:31-53, 77-121。automations/index.ts の tick（runConnectionRetests））
 - 誤: チャットの usage の cache_read_input_tokens で、キャッシュが落ちないことを確かめられる（CM-04）
-  - 正: run_events の usage は input・output・cost だけを持つ。input には cache_read と cache_creation が足し込まれていて、分けて残していない（run-agent/clay/drivers/chat.ts:431, 439）
+  - 正: run_events の usage は input・output・cost だけを持つ。input には cache_read と cache_creation が足し込まれていて、分けて残していない（clay/engine/drivers/chat.ts:431, 439）
 - 誤: toolResultImages を再利用すれば MCP の画像を安全に渡せる（CM-07）
   - 正: 今の画像の経路は、保存のときに画像をプレースホルダの文に置き換える。これは追記だけの transcript という規則（media_stripped）に反する（_shared/toolResultImages.ts:9-12, 81-100。chat.ts:266。claude-api/shared/preserved-thinking-migration/causes.md:51）
 - 誤: web/tests/mcpOAuth.test.ts を新しく作る（CM-10）
@@ -540,7 +540,7 @@ capabilities に prompts があれば予約コマンド list_prompts（'@prompts
 ## レビューが足した、設計に無かったもの
 
 - **保存した transcript で画像を落としている問題（追記だけの規則への違反）** — readFile の画像と、人が添付した画像は、保存のときにプレースホルダに置き換わる。次のターンから送る履歴が変わり、preserved thinking が無効になる（強制のアカウントでは 400）。キャッシュも作り直しになる。CM-07 はこれを広げてしまう
-  - 案: stripToolResultImages の呼び出しをやめる（run-agent/index.ts:764、clay/drivers/chat.ts:266、copilotAnchor.ts:50）。画像は取り込むときに縮小し、上限を掛けたうえで transcript に残す。チャットにも clear_tool_uses_20250919 を入れ、古い画像を server 側で消す。web/tests に、保存した messages と送った messages が一致することのテストを足す
+  - 案: stripToolResultImages の呼び出しをやめる（clay/index.ts:764、clay/drivers/chat.ts:266、copilotAnchor.ts:50）。画像は取り込むときに縮小し、上限を掛けたうえで transcript に残す。チャットにも clear_tool_uses_20250919 を入れ、古い画像を server 側で消す。web/tests に、保存した messages と送った messages が一致することのテストを足す
 - **チャットにブレーカーが無い（P-32 の下で残る唯一の止め具）** — 承認がすべて allow になった今、run に残る機械的な止め具はブレーカーだけ。実際の連携の呼び出しはほぼチャットで起きているのに、そのチャットには無い
   - 案: CM-05 に含める。copilotTurn の execute の前で loadBreakerCounts と evaluateBreakers を評価し、当たったら承認待ちとして休ませる。breaker_trips に記録する
 - **MAX_INTEGRATION_TOOLS=120 で、道具が黙って捨てられる** — 連携の道具が 120 を超えると break するだけで、down にも usable の件数にも出ない（integrationTools.ts:600, 685-686, 748-749）。GitHub の 46 コマンドに Gmail・Calendar・Drive を足すと届き得る。モデルにも人にも理由が見えない

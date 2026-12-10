@@ -1,4 +1,4 @@
-// The draft record's store: what the drafting driver (run-agent) and
+// The draft record's store: what the drafting driver (clay) and
 // the draft test (integration-draft-test) share when they read and move
 // an integration_drafts row. Every status change goes through the pure
 // state machine in connectorDraft.ts, so an illegal move is refused

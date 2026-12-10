@@ -1,4 +1,4 @@
-// Clay's heartbeat driver: a Space's wake — moved verbatim from run-agent/index.ts (ATHP-022 Stage 1).
+// Clay's heartbeat driver: a Space's wake — moved verbatim from clay/index.ts (ATHP-022 Stage 1).
 // Shared run plumbing (ExecArgs, addStep, execute, …) stays in index.ts; this file imports it from there.
 
 import { type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";

@@ -5,7 +5,7 @@ import { parseGithubSecret } from "./githubOAuth.ts";
 // Space's GitHub integration (the fine-grained token stored in Vault for the
 // GitHub MCP preset works on the REST API too): reading them, and carrying
 // reviews, line comments and merges made in Clayware back. Used by the
-// code-changes Edge Function and by run-agent when an agent opens a PR.
+// code-changes Edge Function and by clay when an agent opens a PR.
 //
 // The token goes only into the outgoing Authorization header; it is never
 // returned, logged or stored anywhere else.

@@ -21,7 +21,7 @@
 //                           so the audit never confuses the two.
 //   closeWorkspace          destroy + finalise (cost estimated,
 //                           reason recorded). Run end closes from
-//                           run-agent; the automations tick reaps
+//                           clay; the automations tick reaps
 //                           what run end could not reach.
 //
 // Failure posture: provisioning problems are outcomes, not throws —

@@ -8,7 +8,7 @@ import type { AgentRunStatus } from '@/types/database';
 
 // =============================================================
 // A conversation on a Portfolio: a run of the agent engine whose subject is
-// the Portfolio (run-agent's conversation mode). Each person has their own;
+// the Portfolio (clay's conversation mode). Each person has their own;
 // the latest one they started is the one shown. A message is sent to the
 // engine, which answers and waits for the next. The page reads the
 // conversation from the run's steps: the transcript stays on the server.
@@ -45,7 +45,7 @@ async function fetchConversation(strategyId: string): Promise<{ run: Conversatio
 
 /** Asks the engine to take the person's message; its own error message on failure. */
 async function sendToEngine(runId: string, message: string): Promise<void> {
-  const { error } = await supabase.functions.invoke('run-agent', { body: { runId, message } });
+  const { error } = await supabase.functions.invoke('clay', { body: { runId, message } });
   if (!error) return;
   const ctx = (error as { context?: Response }).context;
   let text = error.message;

@@ -11,19 +11,19 @@
 - 記憶の道具は recall_memory / remember / start_promotion / note_pending_capability の4つ(一つの catalog の area "memory")。remember は常に本人の personal に durable で書く(Space には書けない)。recall は今の Space と本人の personal を検索する。Element の実行は remember を使えない(学びは finish の蒸留で episode になる)。
   - 根拠: _shared/memoryTools.ts:28-97,127-156,249-255 / _shared/catalog.ts:72-76,181-186
 - 注入の場所は入口で違う。Element の実行と Portfolio の会話は最初の user メッセージに1回(append-only)。チャットは chat() が呼ばれるたび(人のメッセージ・承認の決定・slice の継続のすべて)に読み直し、top-level system の2つ目のブロックに入れる。継続では said が空なので検索が走らず、同じターンの途中で本文が system から消える。
-  - 根拠: run-agent/context.ts:164 / run-agent/index.ts:8225-8229, 4850-4856, 558, 6817-6821, 6834 / _shared/copilotTurn.ts:287 / _shared/memoryDb.ts:73-75
+  - 根拠: clay/context.ts:164 / clay/index.ts:8225-8229, 4850-4856, 558, 6817-6821, 6834 / _shared/copilotTurn.ts:287 / _shared/memoryDb.ts:73-75
 - 自動の取り込みは2か所。Element の封じられた finish と、チャットで道具を2回以上使って着地したターン。蒸留は実行と同じモデルで max_tokens 2000・effort low・json_schema、材料は step の題名と finish の文だけ(道具の入出力は入れない)。候補は秘密の検査と命令形の除外を通る。
-  - 根拠: run-agent/index.ts:2617-2634, 7309-7325 / run-agent/memoryCapture.ts:30-41,56-70 / _shared/memoryDistill.ts:57-79,82-93,104-148 / _shared/memoryScrub.ts:17-38
+  - 根拠: clay/index.ts:2617-2634, 7309-7325 / clay/memoryCapture.ts:30-41,56-70 / _shared/memoryDistill.ts:57-79,82-93,104-148 / _shared/memoryScrub.ts:17-38
 - 本番の記憶は8行。active な durable 4(personal 2・space 2、すべて人が書いたもの)、episode 2(どちらも 12/3 の execute 実行1件の finish から)、superseded 1、forgotten 1。memory_uses は3行ですべて copilot。チャットの着地から生まれた episode は0件で、最初の記憶ができた 11/11 以降に「道具2回以上で返事まで行ったターン」は58あった。promotion_drafts は0。
   - 根拠: 本番 rkugtcqztkkacvoylupw への集計 SQL(memories を layer/status/scope/origin で集計、source_run_id の mode、agent_run_steps を message 区切りで数えた)。copilot の memory step は「記憶を参照しました」3件のみ、「記憶に残しました」は execute の1件のみ
 - 人が記憶を見て直す画面は Settings の Space と Account にある(一覧・検索・編集・ピン・昇格・削除・Space への共有・自動取り込みの切替・「定常化」の入口)。編集は行をその場で上書き、削除は行の削除で、版は残らない。会話からの置き換えは supersede で履歴が残る。
   - 根拠: web/src/Function/settings/MemorySettings.tsx:48-290 / ActivitySpaceSettings.tsx:291 / AccountSettings.tsx:95 / web/src/hooks/memoryData.ts:100-111 / _shared/memoryTools.ts:210-234
 - CLAUDE.md 相当の「常に読み込む指示」は Space 単位にも人単位にも無い。あるのは口調(user_preferences.clay_tone)と AI Worker の ai_config.instructions だけで、後者は読むコードはあるが書く画面が無い。本番の AI Worker 16 のうち instructions があるものは0。
-  - 根拠: 本番の activity_spaces / user_preferences / profiles の列一覧に指示の列なし / run-agent/index.ts:6824-6825 / _shared/clayVoice.ts:50-55 / run-agent/agentConfig.ts:120 / run-agent/context.ts:84 / web/src/Function/team/agentModel.ts:65(model 以外のキーは残すだけ) / web/src/Function/settings/AgentModelDialog.tsx:37
+  - 根拠: 本番の activity_spaces / user_preferences / profiles の列一覧に指示の列なし / clay/index.ts:6824-6825 / _shared/clayVoice.ts:50-55 / clay/agentConfig.ts:120 / clay/context.ts:84 / web/src/Function/team/agentModel.ts:65(model 以外のキーは残すだけ) / web/src/Function/settings/AgentModelDialog.tsx:37
 - ハーネスは definitions の行(見出しで読む Markdown、40,000字まで)。道具は listHarnesses(名前と「目的」の1行目)/ readHarness / createHarness / updateHarness で、保存時に checkHarness を通す。画面には公式カタログからの追加、既定の指定、Try、試験、検証役の較正、学んだ制約がそろっている。
   - 根拠: _shared/definition.ts:12-52,264 / _shared/harnessTools.ts:12-68,70,89-93,130-162 / web/src/AIP/harness/HarnessesPanel.tsx:297-482,668-710,732-860,916-1021 / web/src/Function/settings/SettingsView.tsx:86
 - ハーネスの選ばれ方は「枠への結び付け」だけ。Element の実行は Element の definition_id → その Portfolio の definition_id の順で、Space の既定は見ない(既定を見るのは Portfolio の会話と Planner)。PRODUCT.md §6.2 の「1行の説明からモデルが選ぶ」は、チャットでモデルが listHarnesses を呼んだときにだけ起きる。panel の core に listHarnesses はあるが readHarness は無く、Element の実行の core からは listHarnesses も外してある。
-  - 根拠: run-agent/index.ts:7749-7775(Element), 7421-7434(会話) / plan-initiative/index.ts:290-301 / PRODUCT.md:160-164 / _shared/copilotTurn.ts:53 / _shared/catalog.ts:157,163,172,185
+  - 根拠: clay/index.ts:7749-7775(Element), 7421-7434(会話) / plan-initiative/index.ts:290-301 / PRODUCT.md:160-164 / _shared/copilotTurn.ts:53 / _shared/catalog.ts:157,163,172,185
 - 本番でハーネスは一度も実行に結び付いていない。definitions 7行(公式6・自作1)、Space の既定 0/7、Portfolio に付いたもの0、Element に付いたもの0、automations に付いたもの0。copilot 79 実行で listHarnesses 10回・readHarness 3回・updateHarness 1回。definition_tests 0、verifier_calibration 0、見直し候補 0、constraint_drafts 0、rehearsal の実行 0、run_outcomes 50行のうち definition_id つき 0。
   - 根拠: 本番への集計 SQL(definitions, activity_spaces.default_definition_id, strategies/elements/automations.definition_id, agent_run_steps の題名, definition_tests ほか)
 - SKILL.md の取り込みは Canvas 用にだけある。GitHub のリポジトリ・ファイル・貼り付けから SKILL.md と同じフォルダの .md を 30,000字まで束ね、canvas_skills に入れて generate-widget-app のプロンプトに足す。本番の canvas_skills は0行。
@@ -34,13 +34,13 @@
 ## 作ったのに使われていないもの
 
 - **チャットの記憶の注入** — キャッシュは tools→system→messages の前方一致なので、system が変わると後ろの messages は一切キャッシュに乗らない。Sonnet 5.5 の thinking ブロックは system・tools・それまでの messages に束縛され、system の描き直しは system_rerendered として以後の thinking を無効にする(強制アカウントでは 400)。
-  - 根拠: run-agent/index.ts:6817-6821,6834 と _shared/copilotTurn.ts:287。記憶は top-level system の2つ目のブロックに入り、chat() の呼び出しごとに描き直す。継続の slice では said が空(index.ts:558)で検索が走らず(_shared/memoryDb.ts:73-75)、同じターンの途中で system が変わる。
+  - 根拠: clay/index.ts:6817-6821,6834 と _shared/copilotTurn.ts:287。記憶は top-level system の2つ目のブロックに入り、chat() の呼び出しごとに描き直す。継続の slice では said が空(index.ts:558)で検索が走らず(_shared/memoryDb.ts:73-75)、同じターンの途中で system が変わる。
   - 直し方: port memory-turn-block-append-only。人のメッセージのときだけ読み、user メッセージ末尾の text ブロックとして transcript に残す。system からは外す。
 - **remember で覚えたことが Space の会話の索引に出ない** — チャットはほぼ必ず Space の文脈で開くので、人が「覚えておいて」と頼んだ事実は索引に載らず、検索に当たったときしか戻らない。Space の durable な procedure も会話からは生まれないので、定常化(start_promotion は Space の durable procedure だけが対象: memoryTools.ts:314-319)の候補が出ない。本番の promotion_drafts は0。
   - 根拠: remember は常に personal に書く(_shared/memoryTools.ts:249-255)。Space の中で読む索引は activity_space_id = spaceId の durable だけ(_shared/memoryDb.ts:66-70)で、personal は入らない。
   - 直し方: port memory-tools-core-scope。索引を「その Space の durable + 本人の personal」にし、remember に scope(space/personal)を足す。RLS の memories_insert は Space のメンバーの書き込みを既に許している。
 - **チャットの自動取り込み(着地の蒸留)** — 原因は記録からは特定できない。候補: (1) Sonnet 5.5 は thinking を切れず、max_tokens 2000(memoryCapture.ts:60)に thinking が含まれて JSON が途中で切れ、readDistilledCandidates が空を返す(memoryDistill.ts:125-129)。(2) 材料の step 題名が「実行の最初の60件」で、今回のターンのものではない(memoryCapture.ts:37-41)。チャットの step 題名は道具名だけ(index.ts:6870-6872)。(3) 道具の回数が slice ごとに0に戻る(index.ts:6884)。
-  - 根拠: 条件を満たしたターン 58 に対し、チャット由来の episode は0行(source_session_id がある行なし、copilot の「記憶に残しました」step なし)。蒸留の結果はどこにも記録されない(run-agent/memoryCapture.ts:92-110 は失敗を console.error だけ)。
+  - 根拠: 条件を満たしたターン 58 に対し、チャット由来の episode は0行(source_session_id がある行なし、copilot の「記憶に残しました」step なし)。蒸留の結果はどこにも記録されない(clay/memoryCapture.ts:92-110 は失敗を console.error だけ)。
   - 直し方: port memory-capture-repair。蒸留を Haiku 5.5・thinking なし・max_tokens 4000 にし、候補数と stop_reason を run event に残す。材料を今回のターンの step に直す。
 - **recall_memory / remember が panel で遅延読み込み** — 遅延の道具は道具の検索を先にしないと引数の形が見えない。本番の error step 61件中33件が、検索なしで呼んだ遅延の道具の必須引数の欠け(lead の集計)。
   - 根拠: panel の core に記憶の道具は無い(_shared/catalog.ts:163)。記憶の節は「recall_memory で本文を読めます」と案内する(_shared/memoryRetrieve.ts:128)。本番で remember は2回呼ばれて1回 error。
@@ -49,16 +49,16 @@
   - 根拠: search_memories は word_similarity が 0.3 以上の行だけを通す(supabase/migrations/20261230090000_memory_search_within.sql:50-58)。本番で測ると、本文にそのまま含まれる3文字の日本語の語で 0.25、長い依頼文に対する title+gist で 0.136(title だけなら 0.5)、言い換え(同義語)は 0。
   - 直し方: port memory-search-lexical。部分一致・題名だけの一致・語ごとの一致率を rank に足す(SQL 関数の置き換えだけ)。
 - **記憶の使用を記録する step の題名** — 単純な書き間違い。
-  - 根拠: run-agent/index.ts:806 は `記憶を参照しました（${recorded} 件）` で、recorded は id の配列。本番の step 題名は件数ではなく id の先頭が出ている。空配列でも真なので0件でも書く。807 も昇格した記憶の id を並べる。
+  - 根拠: clay/index.ts:806 は `記憶を参照しました（${recorded} 件）` で、recorded は id の配列。本番の step 題名は件数ではなく id の先頭が出ている。空配列でも真なので0件でも書く。807 も昇格した記憶の id を並べる。
   - 直し方: recorded.length を出し、0件なら書かない。昇格は題名で書く(memory-tools-core-scope に含める)。
 - **ハーネスの発見と選択(Element の実行)** — 人が Portfolio か Element に手で付けない限り、実行はハーネスなしで動く。Element の画面にはハーネスを選ぶ場所が無い(setElementDefinition の呼び手は Planner と Try だけ: web/src/hooks/initiativeMissionData.ts:267, web/src/AIP/harness/TryDefinition.tsx:39)。
-  - 根拠: 結び付けは Element→Portfolio の枠だけで Space の既定は効かない(run-agent/index.ts:7749-7775)。element の core から listHarnesses を外してあり、開始メッセージに一覧も無い(_shared/catalog.ts:185, run-agent/context.ts:91-166)。本番の結び付けは0件。
+  - 根拠: 結び付けは Element→Portfolio の枠だけで Space の既定は効かない(clay/index.ts:7749-7775)。element の core から listHarnesses を外してあり、開始メッセージに一覧も無い(_shared/catalog.ts:185, clay/context.ts:91-166)。本番の結び付けは0件。
   - 直し方: port harness-index-in-context と harness-slash-invocation。説明の索引を開始メッセージに置き、readHarness を core にし、Space の既定を解決の最後に足す。
 - **ハーネスの試験(definition_tests)** — 試験を作る手段が製品のどこにも無いので、再生・較正・見直し候補・制約の起草まで後ろの仕組みがすべて空のまま。
-  - 根拠: 切り出しの入口 capturePreview / captureSave はサーバーにだけある(run-agent/index.ts:474-486)。web・catalog・clayware-mcp に呼び手が無い(リポジトリ全体で capturePreview は index.ts だけ)。画面は「Audit log の終わった実行から記録する」と案内する(web/src/AIP/harness/HarnessesPanel.tsx:974)が、その画面は無い。本番 definition_tests は0行。
+  - 根拠: 切り出しの入口 capturePreview / captureSave はサーバーにだけある(clay/index.ts:474-486)。web・catalog・clayware-mcp に呼び手が無い(リポジトリ全体で capturePreview は index.ts だけ)。画面は「Audit log の終わった実行から記録する」と案内する(web/src/AIP/harness/HarnessesPanel.tsx:974)が、その画面は無い。本番 definition_tests は0行。
   - 直し方: port harness-evals-reachable。実行パネルに「試験例にする」を置き、チャットから試験を回す道具を足す。
 - **AI Worker の指示(ai_config.instructions)** — 書く画面が無い。
-  - 根拠: エンジンは読んで system に入れる(run-agent/agentConfig.ts:120, run-agent/context.ts:84)。設定のダイアログは model だけを編集し、instructions は残すだけ(web/src/Function/team/agentModel.ts:65)。本番 16 Worker 中 0件。
+  - 根拠: エンジンは読んで system に入れる(clay/agentConfig.ts:120, clay/context.ts:84)。設定のダイアログは model だけを編集し、instructions は残すだけ(web/src/Function/team/agentModel.ts:65)。本番 16 Worker 中 0件。
   - 直し方: port clay-instructions。AgentModelDialog に指示の欄を足す(Claude Code の subagent 定義の system prompt に当たる)。
 - **記憶の版と取り消し** — 会話からの置き換えだけが履歴を残し、画面からの直しは残さない。forget は並行する作業が本番に先に入れたものと見られる(要確認)。
   - 根拠: 設定画面の編集は上書き、削除は物理削除(web/src/hooks/memoryData.ts:100-111)。本番の memories.status の CHECK には 'forgotten' があり migration 20270225100000_forget_memory が当たっているが、この worktree のコードと migration には無い。
@@ -67,7 +67,7 @@
   - 根拠: チャットの表示は reply・道具・接続などの step だけを拾い、type "memory" は拾わない(web/src/AIP/ai/copilotSteps.ts:103-151)。
   - 直し方: memory-verbs-auto-memory で1行の表示を足す。
 - **context editing が記憶とハーネスの本文を消しうる** — recall_memory や readHarness で読んだ本文が長い実行の途中で消え、従うべきやり方を失う。
-  - 根拠: Element の実行は入力 150k トークンで古い道具の結果を消し、除外は web と道具の検索だけ(run-agent/index.ts:4261-4266)。
+  - 根拠: Element の実行は入力 150k トークンで古い道具の結果を消し、除外は web と道具の検索だけ(clay/index.ts:4261-4266)。
   - 直し方: exclude_tools に recall_memory と readHarness を足す(memory-tools-core-scope / harness-index-in-context)。
 - **SKILL.md の取り込み** — 取り込み先が Canvas の描き方の手引きだけ。
   - 根拠: GitHub から SKILL.md と参考の .md を読む実装は Canvas 用にある(web/src/Function/widget/generated/skills.ts:100-147)。ハーネスには使えず、本番の canvas_skills も0行。
@@ -88,7 +88,7 @@
 
 #### レビューの指摘
 
-- 前提: 以下の path は  からの相対。worktree はこの設計を書いた後に進んでいる（HEAD 5e6697e2、run-agent/index.ts は 1,345 行）。チャットの driver は run-agent/clay/drivers/chat.ts に移った（loadMemoryContext は :175、stream は :532）。設計に書かれた index.ts の行番号はすべて古い
+- 前提: 以下の path は  からの相対。worktree はこの設計を書いた後に進んでいる（HEAD 5e6697e2、clay/index.ts は 1,345 行）。チャットの driver は clay/engine/drivers/chat.ts に移った（loadMemoryContext は :175、stream は :532）。設計に書かれた index.ts の行番号はすべて古い
 - 記憶だけを外しても system は固まらない。2つ目の system ブロックには copilotContextHint(ctx) と claySpeakingStyle(tone) も入っていて（_shared/copilotTurn.ts:281-288）、ビューの文脈は画面ごとに変わる。このため、キャッシュの改善も preserved thinking の system_rerendered の解消も、この port だけでは起きない。設計はこれを risk に書いただけで、手当てしていない
 - 検証の「memory_uses がメッセージごとに付く」は成り立たない。memory_uses には unique (memory_id, run_id) がある（supabase/migrations/20261129090000_memories.sql:153）。チャットは1会話で1 run を使い続ける（78 run に対して 127 メッセージ）ので、同じ記憶の2回目以降は記録されない（_shared/memoryDb.ts:128-130）
 - 検証の「error step に thinking 署名の不一致が出ないこと」は、強制されていないアカウントでは何も捉えない。不一致は記録されるだけで error にならない（preserved-thinking-migration.md:145 の input_transformations）
@@ -99,7 +99,7 @@
 1) チャットの system の2つ目のブロックから記憶を外す(copilotTurn.ts:287 の args.memories)。2) 人のメッセージが来たとき(isMessage)だけ loadMemoryContext を呼び、結果を user メッセージ末尾の text ブロックとして足して transcript に保存する(index.ts:7031 の push)。継続・承認の決定の slice では読み直さない。3) 索引は会話の最初のメッセージで全体を出し、以後は transcript.memoryAnnounced(出した id)との差分だけを「索引に増えたもの」として足す。置き換えられた id は1行で知らせる。4) 記憶は記録(データ)なので role:"system" には上げず user ターンの text に置く。表示用の ai_sessions.messages には入れない。5) 使用の記録は今と同じく本文が入った id だけ。Element の実行と Portfolio の会話は今のまま(開始メッセージに1回)。
 
 - **流用する資産**: loadMemoryContext / durableIndexLines / pickBodies / memorySection、transcript の保存、noteMemoryUse と memory_uses、設定画面
-- **変えるファイル**: `supabase/functions/_shared/memoryRetrieve.ts`, `supabase/functions/_shared/copilotTurn.ts`, `supabase/functions/run-agent/index.ts`, `web/tests/memoryRetrieve.test.ts`, `web/tests/copilotContext.test.ts`
+- **変えるファイル**: `supabase/functions/_shared/memoryRetrieve.ts`, `supabase/functions/_shared/copilotTurn.ts`, `supabase/functions/clay/index.ts`, `web/tests/memoryRetrieve.test.ts`, `web/tests/copilotContext.test.ts`
 - **migration**: なし(Transcript 型に memoryAnnounced?: string[] を足すだけ。index.ts:272)
 - **API**: 新しいパラメータなし。system を会話の間バイト単位で不変にする(描画順は tools → system → messages)。messages 末尾の cache_control: {type:"ephemeral"} を別ドメインが置く前提を作る。
 - **リスク**: 同じ system ブロックに現在のビュー・口調・日付もある(copilotTurn.ts:287)。それらも同時に動かさないと system は変わり続ける。deploy 時に進行中の会話の system が1回だけ変わる(強制アカウントでは thinking の不一致で 400 になりうる。会話は短い: 79 実行中 67 が 20 メッセージ未満)。途中で増えた durable を差分で出し忘れても recall で届く。
@@ -121,7 +121,7 @@
 - remember が personal にだけ書くのは意図した設計で、穴ではない。_shared/memoryTools.ts の remember 実行部のコメントに、Space の記憶は Space の仕事（取り込み・答えられた standing question）か、本文を見せたうえで設定画面から共有したものからだけ生まれる、と書いてある。設計はこの線を、承認なしの scope:"space" で越える
 - Web や連携先から読んだ文章を Clay が remember(scope:space) で durable にすると、Space 全員の Clay の索引に毎回載る。今は personal なので被害は本人に限られている。RLS の memories_insert は is_activity_space_member だけを見る（memories.sql:168-172）。viewer でも書けるかは要確認
 - 索引に personal を足す変更を loadMemoryContext（_shared/memoryDb.ts:61-70）に入れると、Element の実行と Portfolio の会話も同じ関数を通るので、本人の personal 記憶が Space で共有される run の記録に入る。search_memories は既に scope='personal' を通している（20270219193512_drop_domains.sql:1135-1141）。本文については、この漏れは今も起きている
-- noteMemoryUse は run-agent/clay/runLifecycle.ts:163 に移った。recorded は string[] で（memoryDb.ts:121-146）、題名に id が出る不具合は本当にある
+- noteMemoryUse は clay/engine/runLifecycle.ts:163 に移った。recorded は string[] で（memoryDb.ts:121-146）、題名に id が出る不具合は本当にある
 - forget_memory が既にある（memoryTools.ts の FORGET_TOOL、MEMORY_TOOLS は5つ）。DELETES に入っていないので effect は write になり（_shared/catalog.ts:41,53-55）、Portfolio の会話（writeAreas に memory）からも呼べ、取り消しできない消去が承認なしで走る
 - 道具の定義から defer_loading を外すのは tool_schema_changed に当たりうる（causes.md:38）。チャットは道具を呼び出しのたびに組み直す（copilotTurn.ts:268-276）ので、進行中の会話すべてに効く
 
@@ -130,7 +130,7 @@
 1) recall_memory と remember を panel / conversation の core に、recall_memory を element の core に入れる(catalog.ts:163,172,185)。2) 索引の読み込みを「その Space の durable または本人の personal」にする(memoryDb.ts:66-70)。personal の行には（個人）の印。3) remember に scope: "space" | "personal"(既定 personal)を足し、runMemoryTool が ambient の spaceId を remember に渡す(memoryTools.ts:117-118,237-258)。説明文に「チームの決まり・連携の癖は space、本人の好みは personal、迷ったら personal。保存先を返事に書く」。4) index.ts:806 を recorded.length に直し、0件なら書かない。807 は題名で書く。5) Element の実行の context editing の exclude_tools に recall_memory を足す(index.ts:4265)。AI なしでも設定画面から同じ行を読み書きできる。
 
 - **流用する資産**: catalog の ENTRY_POLICIES、writeDurableMemory、RLS の memories_insert(メンバーは origin person で Space に書ける)、設定画面の Space/Account の Memory
-- **変えるファイル**: `supabase/functions/_shared/catalog.ts`, `supabase/functions/_shared/memoryTools.ts`, `supabase/functions/_shared/memoryDb.ts`, `supabase/functions/_shared/memoryRetrieve.ts`, `supabase/functions/run-agent/index.ts`, `web/tests/aipCatalog.test.ts`, `web/tests/memoryWriter.test.ts`, `web/tests/memoryRetrieval.test.ts`
+- **変えるファイル**: `supabase/functions/_shared/catalog.ts`, `supabase/functions/_shared/memoryTools.ts`, `supabase/functions/_shared/memoryDb.ts`, `supabase/functions/_shared/memoryRetrieve.ts`, `supabase/functions/clay/index.ts`, `web/tests/aipCatalog.test.ts`, `web/tests/memoryWriter.test.ts`, `web/tests/memoryRetrieval.test.ts`
 - **migration**: なし
 - **API**: 道具の定義から defer_loading を外す(recall_memory, remember)。context_management.edits[0].exclude_tools に "recall_memory" を追加。
 - **リスク**: 道具の定義が変わるので、進行中のチャットの prefix が1回変わる。Space の記憶を会話から誰でも書けるようになる(RLS は既に許している)。Space に書いた事実は全員の Clay に効くので、説明文と返事での明示で受ける。
@@ -149,7 +149,7 @@
 
 #### レビューの指摘
 
-- 原因の推定 (1)（thinking で JSON が切れる・スキーマ）には反証がある。Element の実行の finish も同じ distillOnce・同じ DISTILL_SCHEMA（maxItems:2 を含む）・Sonnet 5.5 を通り（run-agent/clay/execute.ts:1822、memoryCapture.ts:56-70）、12/3 に episode を2件作っている。チャットにだけ当てはまる原因の方が強い
+- 原因の推定 (1)（thinking で JSON が切れる・スキーマ）には反証がある。Element の実行の finish も同じ distillOnce・同じ DISTILL_SCHEMA（maxItems:2 を含む）・Sonnet 5.5 を通り（clay/engine/execute.ts:1822、memoryCapture.ts:56-70）、12/3 に episode を2件作っている。チャットにだけ当てはまる原因の方が強い
 - toolCallsThisTurn は client 側で実行した道具だけを数える（clay/drivers/chat.ts:242-245）。web_search / web_fetch / code_execution / tool_search はサーバーの道具で execute を通らない。一方、webSteps は step を書く（chat.ts:572）。「道具2回以上のターン 58」は step から数えているので多めに出ている可能性が高く、基準の数え方がコードの判定と合っていない
 - capture は rest("awaiting_input") と notifyDone の後に走る（chat.ts:661-668）。人の次のメッセージで別の chat() が同じ run を動かすので、recordUsage の読み・足し・書き（chat.ts:429-439）が競合して費用が失われうる。waitUntil の壁時計の中で打ち切られる可能性もある
 - recordUsage は costOf(DEFAULT_AGENT_MODEL, u) に固定されている（chat.ts:433）。Haiku に変えても Sonnet の単価で数える。「Haiku の単価で recordUsage」には model を引数に取る変更が要る
@@ -161,7 +161,7 @@
 1) distillOnce を claude-haiku-5-5 固定・thinking なし・max_tokens 4000 にする(今は実行のモデルで max_tokens 2000: memoryCapture.ts:58-63)。費用は Haiku の単価で recordUsage。2) DISTILL_SCHEMA の maxItems: 2 を外す(構造化出力は配列の複雑な制約に非対応。件数は readDistilledCandidates が既に2件に切る: memoryDistill.ts:131)。3) 候補数と stop_reason を返し、usage の run event の payload に {purpose:"memory_distill", candidates, stop_reason} を足す(runEvents.ts:217,283 の payload は jsonb)。4) チャットの材料を「最後の message step より後の step」にする(今は実行の最初の60件: memoryCapture.ts:37-41)。題名が道具名だけなので catalogOperation(catalog.ts:234-238)の1行を使う。5) 道具の回数は step から数える(今は slice ごとに0に戻る: index.ts:6884)。
 
 - **流用する資産**: captureMemories / writeDistilledEpisodes / scrubCandidate、agent_run_steps、agent_run_events、aiPricing の Haiku の単価
-- **変えるファイル**: `supabase/functions/run-agent/memoryCapture.ts`, `supabase/functions/_shared/memoryDistill.ts`, `supabase/functions/run-agent/index.ts`, `web/tests/memoryCapture.test.ts`, `web/tests/memoryDistill.test.ts`
+- **変えるファイル**: `supabase/functions/clay/memoryCapture.ts`, `supabase/functions/_shared/memoryDistill.ts`, `supabase/functions/clay/index.ts`, `web/tests/memoryCapture.test.ts`, `web/tests/memoryDistill.test.ts`
 - **migration**: なし
 - **API**: client.messages.create({ model: "claude-haiku-5-5", max_tokens: 4000, thinking: {type: "disabled"}, system, messages, output_config: { effort: "low", format: { type: "json_schema", schema } } })。Haiku 5.5 は effort high 以下で thinking を切れる(models.md:91)。Sonnet 5.5 のままにするなら thinking: {type:"between_tools"}(models.md:89)。
 - **リスク**: 0件の原因は未特定なので、記録を足してから原因を確かめる順になる。Haiku の蒸留の質は Sonnet より落ちうるが、episode は索引に載らず90日で消える層なので雑音の影響は限られる。
@@ -181,7 +181,7 @@
 
 #### レビューの指摘
 
-- Element の解決は run-agent/clay/contextLoad.ts:139-166 に移った。Element の定義 → Portfolio の定義の順で、Space の既定は見ない（主張は正しい。行番号は古い）
+- Element の解決は clay/engine/contextLoad.ts:139-166 に移った。Element の定義 → Portfolio の定義の順で、Space の既定は見ない（主張は正しい。行番号は古い）
 - Space の既定を Element の実行に足すとき、どう扱うかが書かれていない。今は scope が "element"（契約: 成果物の型・ループ・点検）か "strategy"（方針）の二つしかない（contextLoad.ts:165）。既定は Portfolio の会話・Planner 向けに選ばれる（chat.ts:775-792、plan-initiative/index.ts:290-301）ので、契約として課すと自動化の実行が型違いで止まりうる
 - モデルが選んだハーネスが run_outcomes に乗らない件を risk で済ませている。outcomeCollector は args.definition から definition_id を入れる（_shared/outcomeCollector.ts:172）ので、記録の口は既にある
 - チャット側は listHarnesses が既に panel の core にあり（catalog.ts:158 READ_CORE）、プロンプトも案内している（copilotTurn.ts:53）。会話の最初に索引を差し込むより、readHarness を core に足すだけで足りる。memory-turn-block に依存させる理由が弱い
@@ -191,7 +191,7 @@
 1) 純関数 harnessIndexLines(defs, spaceDefaultId) を harnessTools.ts に置く。1行は「名前 — 目的の1行 [id]（既定）」、最大30行・800トークン(harnessSummary: harnessTools.ts:90-93 を使う)。2) Element の実行で定義が結び付いていないとき(index.ts:7749-7775 が null)、開始メッセージに「この Space のハーネス。合うものがあれば readHarness で読んで従う。無ければ使わない」を足す。readHarness と listHarnesses を element の core に(catalog.ts:185)。読んだハーネスは方針として従い、成果物の型とループは課さない(Portfolio の定義と同じ扱い: index.ts:2996-2999)。3) Space の既定を Element の実行の解決の最後に足す(Element → Portfolio → Space の既定。会話と Planner は既にそうしている: index.ts:7421-7434)。4) チャットは会話の最初のメッセージのブロックに同じ索引を置く(transcript.harnessAnnounced、append-only)。readHarness を panel の core に(catalog.ts:163)。5) 名前で指定されたもの(Element / 自動化の definition_id)が常に勝つ。6) exclude_tools に readHarness。
 
 - **流用する資産**: definitions、listHarnesses / readHarness、harnessSummary、resolveDefinition、Space の既定(default_definition_id)、ハーネスの画面
-- **変えるファイル**: `supabase/functions/_shared/harnessTools.ts`, `supabase/functions/_shared/catalog.ts`, `supabase/functions/run-agent/context.ts`, `supabase/functions/run-agent/index.ts`, `web/tests/harnessWriteTools.test.ts`, `web/tests/definitionResolution.test.ts`, `web/tests/aipCatalog.test.ts`
+- **変えるファイル**: `supabase/functions/_shared/harnessTools.ts`, `supabase/functions/_shared/catalog.ts`, `supabase/functions/clay/context.ts`, `supabase/functions/clay/index.ts`, `web/tests/harnessWriteTools.test.ts`, `web/tests/definitionResolution.test.ts`, `web/tests/aipCatalog.test.ts`
 - **migration**: なし
 - **API**: 道具の定義から defer_loading を外す(readHarness: panel と element、listHarnesses: element)。context_management.edits[0].exclude_tools に "readHarness" を追加。
 - **リスク**: 合わないハーネスを読んで従うことがある(方針扱いなので型やループは課されない)。開始メッセージが最大800トークン増える。Space の既定が Element の実行に効き始めるのは挙動の変更(本番は既定0件なので今は影響なし)。モデルが選んだハーネスは run_outcomes の definition_id に入らない(リンクから解決するため)ので較正には乗らない。
@@ -214,14 +214,14 @@
 - activity_spaces の更新ポリシー（activity_spaces_update と is_delegated_request: migrations/20261029120000_activity_space_scope.sql）と列ごとの grant の形を確かめていない（要確認）。owner だけが書けることを保証する手段が書かれていない
 - チャットで「静的な system の後ろに固定ブロック」を置く案は、今そのブロックがビューの文脈で毎回変わる（copilotTurn.ts:287）ので、memory-turn-block の手当てが済むまで成り立たない。causes.md:38 は「会話ごとの事実は最初のターンに入れ、変更は role:"system" を足す」を勧めている
 - role:"system" の途中挿入の位置の規則は正しく書けている（prompt-caching.md:81: user の後、最後か assistant の前、text のみ）。Sonnet 5.5 は beta なしで使える（prompt-caching.md:67）
-- AI Worker の instructions は Element の実行の system に入る（run-agent/context.ts:84）。チャットは AI Worker を通らないので、Worker の指示はチャットに効かない。設定画面ではこれを明示する必要がある
+- AI Worker の instructions は Element の実行の system に入る（clay/context.ts:84）。チャットは AI Worker を通らないので、Worker の指示はチャットに効かない。設定画面ではこれを明示する必要がある
 
 #### 元の設計
 
 1) Space の指示: activity_spaces.clay_instructions(4,000字、owner が書く)。Settings の Space の Memory の上に欄。2) 人の指示: user_preferences.clay_instructions(2,000字)。Preferences の Clay の口調(SettingsView.tsx:229-231)の下。3) AI Worker の指示: 既にある ai_config.instructions に AgentModelDialog で欄を足す(agentModel.ts の draft に加える)。4) 読み込み: チャットは会話の開始時に1回描いて transcript に固定し、静的な system の後ろのブロックとして毎回同じバイトで送る。途中で変わったら、次の人のメッセージの後に role:"system" のメッセージで差分を足す。Element の実行と Portfolio の会話は開始メッセージに Space の指示を1回(人の指示はチームの記録を変えないので入れない。clay_tone と同じ線: clayVoice.ts:47-55)。5) 保存時に scrubText で秘密を止める。6) 指示は人が書く決まりで従う、記憶は記録で従わない、と見出しで分ける。Clay は指示を自分で書き換えず、提案までにする。
 
 - **流用する資産**: user_preferences の読み込み(index.ts:6824)、設定画面の Space / Preferences、AgentModelDialog、memoryScrub の scrubText、列ごとの grant の書式(20261129090000_memories.sql:239-248)
-- **変えるファイル**: `supabase/migrations/`, `supabase/functions/_shared/copilotTurn.ts`, `supabase/functions/run-agent/index.ts`, `supabase/functions/run-agent/context.ts`, `supabase/functions/run-agent/conversation.ts`, `web/src/Function/settings/ActivitySpaceSettings.tsx`, `web/src/Function/settings/SettingsView.tsx`, `web/src/Function/settings/useUserPreferences.ts`, `web/src/Function/settings/AgentModelDialog.tsx`, `web/src/Function/team/agentModel.ts`
+- **変えるファイル**: `supabase/migrations/`, `supabase/functions/_shared/copilotTurn.ts`, `supabase/functions/clay/index.ts`, `supabase/functions/clay/context.ts`, `supabase/functions/clay/conversation.ts`, `web/src/Function/settings/ActivitySpaceSettings.tsx`, `web/src/Function/settings/SettingsView.tsx`, `web/src/Function/settings/useUserPreferences.ts`, `web/src/Function/settings/AgentModelDialog.tsx`, `web/src/Function/team/agentModel.ts`
 - **migration**: あり。activity_spaces.clay_instructions と user_preferences.clay_instructions を足す(to_regclass ガード、長さの check、列ごとの grant)。Space の列を owner だけが書けるかは activity_spaces の既存の policy を確かめる(要確認)。Worker の指示は列を足さない。
 - **API**: system: [{type:"text", text: 静的な部分, cache_control:{type:"ephemeral"}}, {type:"text", text: 会話開始時に固定した指示}]。途中の変更は messages に {role:"system", content:"…"} を足す(Sonnet 5.5 / Opus 5.5 / Haiku 5.5 は beta なし。user メッセージの直後に置く。非対応モデルは 400 なので user ターンの text に落とす)。
 - **リスク**: 指示で承認や権限は越えられない(エンジンが守る)が、過大な文言で Clay の振る舞いがぶれる。途中の変更が効くのは次のメッセージから。Sonnet 5.5 は道具の結果の直後の system メッセージを信用しないことがある(causes.md:102)ので、必ず人のメッセージの直後に置く。
@@ -250,7 +250,7 @@
 1) remember に basis: "asked" | "noticed" を足す。asked は今と同じ durable(人の言葉)。noticed は Clay が自分で気づいたことで、episode(未審査・90日・3回使用で昇格)として書く。道具は検査済みの候補を pendingEpisode で返し、driver が service role で writeDistilledEpisodes に通す(recall の usedIds、start_promotion の promotionRunId と同じ受け渡し: index.ts:6885-6899)。Element の実行にも noticed だけ出す。2) update_memory(id, title?, gist?, body?): 新しい行を書いて古い行を superseded にする(memoryTools.ts:210-234 の手順)。設定画面の durable の編集(memoryData.ts:100-106)も同じ関数に寄せ、「Show history」(MemorySettings.tsx:139)に版が出る。3) forget_memory(id): 本番にある forgotten の扱いに合わせる。削除と同じく、名前を示して了承を得てから。4) チャットに type "memory" の step を1行で出す(「覚えました: 題名」「記憶を参照しました」)。
 
 - **流用する資産**: memories、writeDurableMemory、writeDistilledEpisodes、scrubCandidate と命令形の除外、supersedes_id の連鎖、設定画面の履歴、promotionDue
-- **変えるファイル**: `supabase/functions/_shared/memoryTools.ts`, `supabase/functions/_shared/memoryDistill.ts`, `supabase/functions/_shared/catalog.ts`, `supabase/functions/run-agent/index.ts`, `web/src/hooks/memoryData.ts`, `web/src/Function/settings/MemorySettings.tsx`, `web/src/AIP/ai/copilotSteps.ts`, `web/src/AIP/ai/CopilotMessages.tsx`, `web/tests/memoryWriter.test.ts`
+- **変えるファイル**: `supabase/functions/_shared/memoryTools.ts`, `supabase/functions/_shared/memoryDistill.ts`, `supabase/functions/_shared/catalog.ts`, `supabase/functions/clay/index.ts`, `web/src/hooks/memoryData.ts`, `web/src/Function/settings/MemorySettings.tsx`, `web/src/AIP/ai/copilotSteps.ts`, `web/src/AIP/ai/CopilotMessages.tsx`, `web/tests/memoryWriter.test.ts`
 - **migration**: なし(本番の status の CHECK には forgotten が既にある。migration 20270225100000_forget_memory はこの worktree に無いので、main に入った形を確かめてから合わせる: 要確認)
 - **API**: なし(自前の client tool の定義だけ)。memory_20250818 は使わない。
 - **リスク**: 外から読んだ文章を Clay が noticed で残す経路になる。episode 止まり・秘密の検査・命令形の除外・「記憶は記録」の見出しで受けるが、使用3回で自動昇格する(memoryStore.ts:73)ので、Web や連携を読んだターンの noticed は自動昇格させない印が要る(本文先頭の由来行で持つ)。雑音が増える。
@@ -333,7 +333,7 @@ search_memories の rank を「既存の2つ・部分一致(search_text に quer
 1) Agent 画面の入力欄で / を打つと Space の有効なハーネスの一覧が出る。選ぶとメッセージに印が付き、送信の body に harnessId が乗る。2) driver はその user メッセージの末尾に「この依頼はハーネス『X』に従う」と本文を text ブロックで足す(記憶のブロックと同じ場所、append-only)。step に「ハーネス『X』を指定」。3) 同じ選択を Element の「AI に任せる」(DelegateToAiForm)に足し、elements.definition_id を書く(setElementDefinition は今 Planner と Try からしか呼ばれない)。汎用のチャットは Agent 画面だけのまま。
 
 - **流用する資産**: useDefinitions、definitionPrompt、setElementDefinition(web/src/hooks/definitionData.ts:127-130)、チャットの body、Element の definition_id による解決
-- **変えるファイル**: `web/src/AIP/ai/ClaywareCopilotPanel.tsx`, `web/src/AIP/ai/useClaywareCopilot.ts`, `web/src/ActivitySpace/execution/element/agent/DelegateToAiForm.tsx`, `supabase/functions/run-agent/index.ts`
+- **変えるファイル**: `web/src/AIP/ai/ClaywareCopilotPanel.tsx`, `web/src/AIP/ai/useClaywareCopilot.ts`, `web/src/ActivitySpace/execution/element/agent/DelegateToAiForm.tsx`, `supabase/functions/clay/index.ts`
 - **migration**: なし
 - **API**: なし(user メッセージの content に text ブロックを1つ足すだけ)
 - **リスク**: 画面の作業なので clayware-design スキルの手順を通す。無効化されたハーネスの id が送られたときは断る(readHarness と同じ: harnessTools.ts:126)。
@@ -353,7 +353,7 @@ search_memories の rank を「既存の2つ・部分一致(search_text に quer
 
 #### レビューの指摘
 
-- 「reuses: previewDefinitionTestCapture / saveDefinitionTestCapture」は web に無い。web/src/hooks/definitionTestData.ts には型 CapturePreview / CaptureSave（:54-72）と launchDefinitionTestRun / deleteDefinitionTest しか export されていない。サーバー側の入口は run-agent/index.ts:478-481
+- 「reuses: previewDefinitionTestCapture / saveDefinitionTestCapture」は web に無い。web/src/hooks/definitionTestData.ts には型 CapturePreview / CaptureSave（:54-72）と launchDefinitionTestRun / deleteDefinitionTest しか export されていない。サーバー側の入口は clay/index.ts:478-481
 - runHarnessTests をチャットから呼ぶと、試験の実行（rehearsal の Element run）が複数始まり、費用が発生する。read と write の分け方だけでは足りない
 - 本番の Element run は4件で、すべて 0 トークン。切り出す元の記録がほぼ無いので、P1 の価値はまだ出ない
 
@@ -418,7 +418,7 @@ search_memories の rank を「既存の2つ・部分一致(search_text に quer
 チャットは既に code_execution と container の使い回しを持つ(copilotTurn.ts:277-279、index.ts:7174-7183)。container に skills を足し、できたファイルは今の saveGeneratedFile(copilotTurn.ts:103-117)で Clayware のファイルにする。自前の createDocument は Element の実行と AI なしの経路に残す。
 
 - **流用する資産**: チャットの code_execution、transcript.container、saveGeneratedFile と Files API からの取得(index.ts:6727-6757)、ファイルの置き場
-- **変えるファイル**: `supabase/functions/_shared/copilotTurn.ts`, `supabase/functions/_shared/webTools.ts`, `supabase/functions/run-agent/index.ts`
+- **変えるファイル**: `supabase/functions/_shared/copilotTurn.ts`, `supabase/functions/_shared/webTools.ts`, `supabase/functions/clay/index.ts`
 - **migration**: なし
 - **API**: client.beta.messages.stream({ betas: ["code-execution-2025-08-25"], container: { skills: [{ type: "anthropic", skill_id: "pptx", version: "latest" }] }, tools: [{ type: "code_execution_20260521", name: "code_execution" }, …] })。既存の container の id と skills を同じ container で渡す形は同梱資料に無い(要確認)。skills を会話の途中で足すことが preserved thinking とキャッシュにどう効くかも要確認(message threads では container の skills は固定の項目: message-threads.md:28)。
 - **リスク**: 要確認が2点あり、API キーなしでは確かめられない。version "latest" は挙動が変わるので固定の版にする。
@@ -428,10 +428,10 @@ search_memories の rank を「既存の2つ・部分一致(search_text に quer
 
 - 誤: forget の処理と migration 20270225100000_forget_memory はこの worktree に無い（要確認）。記憶の道具は4つ
   - 正: worktree にある。記憶の道具は forget_memory を含めて5つ（supabase/migrations/20270225100000_forget_memory.sql、supabase/functions/_shared/memoryTools.ts の FORGET_TOOL と MEMORY_TOOLS=[RECALL, REMEMBER, START_PROMOTION, NOTE_PENDING_CAPABILITY, FORGET]、web/tests/memoryForget.test.ts）
-- 誤: run-agent/index.ts の行番号（6817-6834、7309-7325、4261-4266、7749-7775、806-807 など）
-  - 正: worktree が進んで（HEAD 5e6697e2）index.ts は1,345行になり、driver は分割された。チャットは run-agent/clay/drivers/chat.ts（記憶 :175、道具の回数 :242、stream :532、capture :661-680）、Element の実行は clay/execute.ts（context_management :3460-3469、capture :1822）、noteMemoryUse は clay/runLifecycle.ts:163、ハーネスの解決は clay/contextLoad.ts:139-166（wc -l run-agent/index.ts = 1345、git log e84b16da（Stage 3 の分離））
+- 誤: clay/index.ts の行番号（6817-6834、7309-7325、4261-4266、7749-7775、806-807 など）
+  - 正: worktree が進んで（HEAD 5e6697e2）index.ts は1,345行になり、driver は分割された。チャットは clay/engine/drivers/chat.ts（記憶 :175、道具の回数 :242、stream :532、capture :661-680）、Element の実行は clay/execute.ts（context_management :3460-3469、capture :1822）、noteMemoryUse は clay/runLifecycle.ts:163、ハーネスの解決は clay/contextLoad.ts:139-166（wc -l clay/index.ts = 1345、git log e84b16da（Stage 3 の分離））
 - 誤: チャットの蒸留が0件なのは、thinking で max_tokens 2000 が埋まり JSON が切れるため（候補 1）
-  - 正: Element の finish は同じ distillOnce・同じスキーマ・Sonnet 5.5 で episode を2件作っているので、それだけでは説明できない。チャットにだけ当てはまる原因がある。toolCallsThisTurn は server の道具を数えない、capture が rest の後に走る、材料が実行の最初の60件、の3つ（run-agent/memoryCapture.ts:56-70、clay/execute.ts:1822、clay/drivers/chat.ts:242-245,572,661-668）
+  - 正: Element の finish は同じ distillOnce・同じスキーマ・Sonnet 5.5 で episode を2件作っているので、それだけでは説明できない。チャットにだけ当てはまる原因がある。toolCallsThisTurn は server の道具を数えない、capture が rest の後に走る、材料が実行の最初の60件、の3つ（clay/memoryCapture.ts:56-70、clay/execute.ts:1822、clay/drivers/chat.ts:242-245,572,661-668）
 - 誤: search_memories の定義は 20261230090000_memory_search_within.sql:50-58 にあり、同じ署名で置き換えられる
   - 正: 最新の定義は drop_domains で drop して作り直したもので、domain_id を外した戻りの型になっている（supabase/migrations/20270219193512_drop_domains.sql:1117-1141）
 - 誤: remember が Space に書けないのは穴である
@@ -441,7 +441,7 @@ search_memories の rank を「既存の2つ・部分一致(search_text に quer
 - 誤: 検証: memory_uses がメッセージごとに付くことを本番で見る
   - 正: memory_uses は (memory_id, run_id) で一意。チャットは1会話1 run なので、同じ記憶はメッセージをまたいで1回しか記録されない（supabase/migrations/20261129090000_memories.sql:153、supabase/functions/_shared/memoryDb.ts:128-130）
 - 誤: Haiku で蒸留すれば、費用は Haiku の単価で recordUsage に乗る
-  - 正: チャットの recordUsage は DEFAULT_AGENT_MODEL の単価に固定されているので、model を引数に取る変更が要る（supabase/functions/run-agent/clay/drivers/chat.ts:429-439）
+  - 正: チャットの recordUsage は DEFAULT_AGENT_MODEL の単価に固定されているので、model を引数に取る変更が要る（supabase/functions/clay/engine/drivers/chat.ts:429-439）
 
 ## レビューが足した、設計に無かったもの
 
@@ -453,7 +453,7 @@ search_memories の rank を「既存の2つ・部分一致(search_text に quer
   - 案: captureMemories がどの道でも RunEvent（kind "usage" か新しい "memory_capture"）に理由・候補数・stop_reason を書く。memory-capture-repair に含める
 - **外の Claude Code に、ハーネスを slash command として出す** — clayware-mcp は MCP の prompts（Claude Code の /clayware:...）を持つが、固定の3つだけ（clayware-mcp/prompts.ts:19-62）。Space のハーネスを外のエージェントの Skill として使う一番安い入口が空いている
   - 案: prompts.ts に follow-harness（引数 harness: 名前か id）を足す。本文は listHarnesses → readHarness で読んで従う、と案内するだけにし、境界は今の道具のまま。needs:"readHarness"。S・P2
-- **答えられた standing question から Space の記憶が生まれる経路** — ask_question の answer topic（run-agent/agentTools.ts:63）と questionTickets.standingAnswerMemory が、Space の durable を人の答えから作る正規の経路。ただ、ask_question は Element の実行にしか無く、本番の question tickets は0。Space の記憶が育たない主因の一つ
+- **答えられた standing question から Space の記憶が生まれる経路** — ask_question の answer topic（clay/agentTools.ts:63）と questionTickets.standingAnswerMemory が、Space の durable を人の答えから作る正規の経路。ただ、ask_question は Element の実行にしか無く、本番の question tickets は0。Space の記憶が育たない主因の一つ
   - 案: 他ドメイン（AskUserQuestion の移植）で、チャットに ask_question 相当を足すとき、topic を付けた答えが Space の記憶になる経路を一緒に通す。記憶の側は今のコードのままで足りる
 - **preserved thinking の検証の手段** — 記憶・指示・道具の core の変更はどれも prefix を動かす。強制されていないアカウントでは不一致が 400 にならず記録されるだけなので、error step を見ても分からない
   - 案: チャットと実行の model 呼び出しで input_transformations を usage の run event の payload に残す（thinking-binding-controls-2026-08-01 の beta が要る。要確認）。キャッシュのドメインと共有

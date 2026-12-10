@@ -149,12 +149,12 @@ jobs:
 
       # デプロイ後の疎通確認（UND-10）:
       # - clayware-api: GET / が 200（ゲートウェイ JWT 検査が残っていると 401）
-      # - run-agent: SUPABASE_ANON_KEY があれば POST {ping:true} が 200 & key_configured:true、無ければ OPTIONS 非 5xx
+      # - clay: SUPABASE_ANON_KEY があれば POST {ping:true} が 200 & key_configured:true、無ければ OPTIONS 非 5xx
       # - automations / clayware-mcp: OPTIONS 非 5xx
       - name: Smoke test
         if: >-
           contains(format(' {0} ', steps.pick.outputs.names), ' clayware-api ') ||
-          contains(format(' {0} ', steps.pick.outputs.names), ' run-agent ') ||
+          contains(format(' {0} ', steps.pick.outputs.names), ' clay ') ||
           contains(format(' {0} ', steps.pick.outputs.names), ' automations ') ||
           contains(format(' {0} ', steps.pick.outputs.names), ' clayware-mcp ')
         env:
@@ -170,22 +170,22 @@ jobs:
               exit 1
             fi
           fi
-          if [[ "$DEPLOYED" == *" run-agent "* ]]; then
+          if [[ "$DEPLOYED" == *" clay "* ]]; then
             if [ -n "${SUPABASE_ANON_KEY:-}" ]; then
-              resp=$(curl -s -w '\n%{http_code}' -X POST "$base/run-agent" \
+              resp=$(curl -s -w '\n%{http_code}' -X POST "$base/clay" \
                 -H "Authorization: Bearer $SUPABASE_ANON_KEY" \
                 -H "Content-Type: application/json" \
                 -d '{"ping":true}')
               code=$(echo "$resp" | tail -n1)
               body=$(echo "$resp" | sed '$d')
               if [ "$code" != "200" ] || ! echo "$body" | grep -q '"key_configured":true'; then
-                echo "::error::run-agent ping failed (status=$code, body=$body)"
+                echo "::error::clay ping failed (status=$code, body=$body)"
                 exit 1
               fi
             else
-              code=$(curl -s -o /dev/null -w '%{http_code}' -X OPTIONS "$base/run-agent")
+              code=$(curl -s -o /dev/null -w '%{http_code}' -X OPTIONS "$base/clay")
               if [ "$code" -ge 500 ] || [ "$code" = "000" ]; then
-                echo "::error::run-agent の OPTIONS が $code を返しました"
+                echo "::error::clay の OPTIONS が $code を返しました"
                 exit 1
               fi
             fi

@@ -63,11 +63,11 @@ describe('runRequest (run-request-freeze + run-tail-cache)', () => {
   it('wires all 5 non-chat drivers through callRunModel with no inline beta.messages.create literals left', () => {
     const root = resolve(process.cwd(), '..');
     const files = [
-      'supabase/functions/run-agent/index.ts',
-      'supabase/functions/run-agent/clay/execute.ts',
-      'supabase/functions/run-agent/clay/drivers/draft.ts',
-      'supabase/functions/run-agent/clay/drivers/promote.ts',
-      'supabase/functions/run-agent/clay/drivers/heartbeat.ts',
+      'supabase/functions/clay/index.ts',
+      'supabase/functions/clay/engine/execute.ts',
+      'supabase/functions/clay/engine/drivers/draft.ts',
+      'supabase/functions/clay/engine/drivers/promote.ts',
+      'supabase/functions/clay/engine/drivers/heartbeat.ts',
     ];
     for (const rel of files) {
       const src = readFileSync(resolve(root, rel), 'utf8');

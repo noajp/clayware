@@ -1,6 +1,6 @@
 // Clay layer (ATHP-022 Stage 2): the execute driver — the shared
 // turn-loop body for Element runs (execute / reply modes), moved
-// verbatim out of run-agent/index.ts. Shared declarations stay in
+// verbatim out of clay/index.ts. Shared declarations stay in
 // index.ts and are imported back (the codebase's established
 // declaration-only circular import: this module's top level is
 // declarations only, and every import is used inside function bodies).
@@ -705,7 +705,7 @@ export async function execute(a: ExecArgs): Promise<void> {
     } catch (e) {
       // A workspace problem never breaks the run: it goes on
       // without the machine, and the record (or its absence) says why.
-      console.error("run-agent: workspace resolution failed", errorMessage(e));
+      console.error("clay: workspace resolution failed", errorMessage(e));
       machine = null;
       machineFacts = null;
     }
@@ -2444,7 +2444,7 @@ export async function execute(a: ExecArgs): Promise<void> {
     // carriage that brought this one here, so the hand-off re-mints
     // rather than forwarding a dying claim.
     const driveJwt = runScope ? await chainDriveJwt(user.id, runScope, run.id, a.jwt) : a.jwt;
-    await fetch(`${a.supabaseUrl}/functions/v1/run-agent`, {
+    await fetch(`${a.supabaseUrl}/functions/v1/clay`, {
       method: "POST",
       headers: { "content-type": "application/json", Authorization: `Bearer ${driveJwt}` },
       body: JSON.stringify({ runId: run.id, continue: true, token }),
@@ -2673,7 +2673,7 @@ export async function execute(a: ExecArgs): Promise<void> {
         await upsertCodeChange(admin, run.element_id, ref, pull, { linkedBy: user.id, via: "agent", runId: run.id });
         refreshed = true;
       } catch (e) {
-        console.error("run-agent: amend read-back failed", errorMessage(e));
+        console.error("clay: amend read-back failed", errorMessage(e));
       }
     }
     await addStep(admin, run.id, "pull_request", `PR を更新しました: ${brief.repo}#${brief.number}`,
@@ -2915,7 +2915,7 @@ export async function execute(a: ExecArgs): Promise<void> {
       // run-slice-guard: let slice-deadline aborts propagate so agentLoop
       // defers verification to the next slice instead of skipping it.
       if (isSliceAbort(e, deadline, Date.now())) throw e;
-      console.error("run-agent: verify failed", errorMessage(e));
+      console.error("clay: verify failed", errorMessage(e));
       return null;
     }
   };
@@ -3609,7 +3609,7 @@ export async function execute(a: ExecArgs): Promise<void> {
     } catch (e) {
       // A delivery problem never breaks the run: it goes on without a
       // tree, and the finish gate refuses its "completed" in the open.
-      console.error("run-agent: coding delivery failed", errorMessage(e));
+      console.error("clay: coding delivery failed", errorMessage(e));
     }
   }
 
@@ -3944,7 +3944,7 @@ export async function execute(a: ExecArgs): Promise<void> {
       let codingChangeSet: ChangeSet | null = null;
       if (codingSession?.delivered && codingDecl && !planRun && !run.rehearsal) {
         codingChangeSet = await produceCodingPatch().catch((e) => {
-          console.error("run-agent: patch production failed", errorMessage(e));
+          console.error("clay: patch production failed", errorMessage(e));
           return null;
         });
       }
@@ -4066,7 +4066,7 @@ export async function execute(a: ExecArgs): Promise<void> {
           ? publishCodingAmend({ finish: outcome.finish, verdict, changeSet: codingChangeSet })
           : publishCodingChange({ finish: outcome.finish, verdict, changeSet: codingChangeSet }))
           .catch((e) => {
-            console.error("run-agent: publish failed", errorMessage(e));
+            console.error("clay: publish failed", errorMessage(e));
             return null;
           });
         if (pub?.kind === "rested") return;
