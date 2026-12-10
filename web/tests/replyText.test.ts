@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { replyTextOf } from '../../supabase/functions/_shared/replyText';
 import { answerSources, webSourcesOf } from '../../supabase/functions/_shared/webTools';
-import { withoutSourceList } from '../src/AIP/ai/answerText';
+import { joinCitedLines, withoutSourceList } from '../src/AIP/ai/answerText';
 
 // The assistant message of a web-search answer, as the transcript keeps
 // it: the text arrives cut at each citation's edge — mid-sentence after
@@ -105,5 +105,23 @@ describe('withoutSourceList', () => {
     const mixed = `${body}\n\n出典:\n- https://a.example\n補足です。`;
     expect(withoutSourceList(mixed)).toBe(mixed);
     expect(withoutSourceList('出典:\n- https://a.example')).toBe('出典:\n- https://a.example');
+  });
+});
+
+describe('joinCitedLines', () => {
+  // The curry answer as it was saved: its text pieces joined with "\n".
+  const saved = '吉祥寺のカレーなら、次の 3 軒が定番です。\n\n'
+    + '- **まめ蔵**（欧風カレー）は、\n食べログで 1 位、評価 3.74 です\n。\n行列のできる超人気店です\n。ビーフがおすすめです。\n'
+    + '- **シフク食堂**は、\n「相がけカレー」が人気です\n。\n\n初めてなら、まめ蔵が無難です。';
+
+  it('runs a saved cited answer back into its sentences and list items', () => {
+    expect(joinCitedLines(saved)).toBe(replyTextOf([{ type: 'text', text: '吉祥寺のカレーなら、次の 3 軒が定番です。\n\n'
+      + '- **まめ蔵**（欧風カレー）は、食べログで 1 位、評価 3.74 です。行列のできる超人気店です。ビーフがおすすめです。\n'
+      + '- **シフク食堂**は、「相がけカレー」が人気です。\n\n初めてなら、まめ蔵が無難です。' }]));
+  });
+
+  it('leaves list items, headings, tables and code as their own lines', () => {
+    const text = '## 結果\n| 数 | 個数 |\n|---|---|\n| 1 | 1 |\n\n```\nprint(1)\nprint(2)\n```\n- a\n- b\n1. c\n> 引用';
+    expect(joinCitedLines(text)).toBe(text);
   });
 });

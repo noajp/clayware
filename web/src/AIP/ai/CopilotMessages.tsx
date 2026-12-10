@@ -1,8 +1,8 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import dynamic from 'next/dynamic';
-import { Check, CheckCheck, Code, Copy, FileText, GitBranch, Globe, Pencil, Plus, RotateCcw, Search, Trash2, Wrench, X } from '@/ui/icons';
+import { Check, CheckCheck, Code, Copy, FileText, GitBranch, Globe, Pencil, Plus, RotateCcw, Search, Square, Trash2, Wrench, X } from '@/ui/icons';
 import { ClayAvatar } from './ClayAvatar';
 import { formatAge } from '@/Function/shared/dateUtils';
 import { useI18n } from '@/Function/i18n/I18nProvider';
@@ -10,11 +10,11 @@ import { MarkdownLite } from '@/Function/shared/MarkdownLite';
 import { ApprovalDecisionCard } from '@/Function/shared/ApprovalDecisionCard';
 import type { AgentAction } from '@/types/database';
 import type { ChatPlanStep, CopilotApproval, CopilotAttachment, CopilotConnectionProposal, CopilotCredentialAsk, CopilotMessage, ToolEvent } from './useClaywareCopilot';
-import { toolCardOf, type ToolCardKind } from './copilotToolCards';
+import { standingFailures, toolCardOf, type ToolCardKind } from './copilotToolCards';
 import { ToolCallCard } from '@/Function/shared/ToolCallCard';
 import { ThinkingTrace } from '@/Function/shared/ThinkingTrace';
 import { splitAnswer } from './chartSpec';
-import { withoutSourceList } from './answerText';
+import { joinCitedLines, withoutSourceList } from './answerText';
 import { ChatChoices } from './ChatChoices';
 import { ChatElementList } from './ChatElementList';
 import { CHART_CARD_CLASS } from './chartColors';
@@ -113,12 +113,10 @@ export function CopilotMessageView({
         <ClayAvatar size="xs" working={streaming} />
         <span>{t('Clay')}</span>
       </div>
-      <ToolSteps events={events} live={streaming} answered={!!message.content} progress={message.progress} />
-      {settled && runId && events.length > 0 && (
-        <RunAuditTimeline runId={runId} ownOnly />
-      )}
+      <ToolSteps events={events} live={streaming} answered={!!message.content} progress={message.progress} stopped={!!message.stopped}
+        footer={settled && runId ? <RunAuditTimeline runId={runId} ownOnly /> : undefined} />
       {message.content && (
-        <Answer content={settled && message.sources?.length ? withoutSourceList(message.content) : message.content} chartColors={message.chartColors} settled={settled} compact={compact}
+        <Answer content={settled && message.sources?.length ? joinCitedLines(withoutSourceList(message.content)) : message.content} chartColors={message.chartColors} settled={settled} compact={compact}
           writing={streaming && !message.done} onChartColors={settled ? onChartColors : undefined}
           onPickChoice={settled ? onPickChoice : undefined} />
       )}
@@ -179,7 +177,9 @@ export function CopilotMessageView({
         // A stopped turn's place in the record: one quiet caption where
         // the action row would stand — the state, and the turn's time —
         // never a sentence put in the assistant's mouth.
-        <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground/70">
+        <div className="flex items-center gap-1.5 text-[12px] text-muted-foreground">
+          {/* The Stop button's own square, so the mark reads as the act. */}
+          <Square size={9} aria-hidden="true" className="shrink-0 fill-current" />
           <span>{t('Stopped')}</span>
           {message.at != null && <span>{formatAge(new Date(message.at), true)}</span>}
         </div>
@@ -419,26 +419,34 @@ export function AttachmentChips({ files, onRemove, align = 'end' }: { files: Cop
  * its title, so the answer is the thing to read. A step opens to its card,
  * with the arguments and what came back.
  */
-function ToolSteps({ events, live, answered, progress }: { events: ToolEvent[]; live: boolean; answered: boolean; progress?: string | null }) {
+function ToolSteps({ events, live, answered, progress, stopped, footer }: {
+  events: ToolEvent[]; live: boolean; answered: boolean; progress?: string | null;
+  /** The person stopped the turn: a step it cut off is not a failure. */
+  stopped?: boolean;
+  /** Under the opened steps: the run's full audit log. */
+  footer?: ReactNode;
+}) {
   const { t } = useI18n();
   const cards = events.map(toolCardOf);
   return (
     <ThinkingTrace
       working={live && !answered}
       progress={progress}
+      failures={live ? undefined : stopped ? 0 : standingFailures(events)}
+      footer={footer}
       steps={cards.map((c, i) => {
         // A kept turn's call that never answered was stopped, not running.
         const status = live || c.status !== 'running' ? c.status : 'error';
         return {
           key: String(i),
           primary: c.verb ? t(c.verb) : c.name,
-          secondary: c.subject,
+          secondary: [c.target, c.subject].filter(Boolean).join(' · ') || null,
           icon: <ToolKindIcon kind={c.kind} />,
           count: typeof c.result?.rows === 'number' ? t('{n} rows', { n: c.result.rows }) : undefined,
           status,
           detail: (
             <ToolCallCard name={c.name} icon={<ToolKindIcon kind={c.kind} />}
-              summary={<ToolSummary verb={c.verb} subject={c.subject} />}
+              summary={<ToolSummary verb={c.verb} subject={[c.target, c.subject].filter(Boolean).join(' · ') || null} />}
               status={status} error={!live && c.status === 'running' ? t('Stopped') : c.error}
               args={c.args} result={c.result} defaultOpen openOnError={false} />
           ),

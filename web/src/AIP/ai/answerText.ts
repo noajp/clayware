@@ -24,3 +24,27 @@ export function withoutSourceList(content: string): string {
   if (cut === 0 || paragraphs.length <= cut) return content;
   return paragraphs.slice(0, -cut).join('\n\n').trimEnd();
 }
+
+const BLOCK_START = /^\s*(?:[-*+・•]\s|\d+[.)]\s|#{1,6}\s|>|\||```|~~~)/;
+
+/** Pure. A cited answer saved before its text pieces were joined: each
+ *  citation's edge became a line break, leaving "。" on a line of its own
+ *  and list items cut after "は、". Within a paragraph a line that does
+ *  not start a block of its own (a list item, heading, quote, table row
+ *  or code fence) runs on from the line before, with nothing added —
+ *  Markdown's own reading of a soft line break, without the space CJK
+ *  text does not use. Code and tables are left as they are. */
+export function joinCitedLines(content: string): string {
+  const out: string[] = [];
+  let fenced = false;
+  for (const line of content.split('\n')) {
+    const fence = /^\s*(?:```|~~~)/.test(line);
+    const prev = out[out.length - 1];
+    const runsOn = !fenced && !fence && prev !== undefined && prev.trim() !== '' && line.trim() !== ''
+      && !BLOCK_START.test(line) && !/^\s*\|/.test(prev) && !/^\s*(?:#{1,6}\s|```|~~~)/.test(prev);
+    if (runsOn) out[out.length - 1] = prev + line.trimStart();
+    else out.push(line);
+    if (fence) fenced = !fenced;
+  }
+  return out.join('\n');
+}
