@@ -329,7 +329,8 @@ export async function startElementRuns(deps: DelegationDeps, requests: StartRequ
       }
       const { data: el } = await deps.db
         .from("elements")
-        .select("id, title, display_id, status, action, object_id, activity_space_id, definition_id, claimed_by, claim_expires_at")
+        // elements has no Space column: the Space is the home Object's.
+        .select("id, title, display_id, status, action, object_id, definition_id, claimed_by, claim_expires_at, home:objects!elements_object_id_fkey(activity_space_id)")
         .eq("id", id)
         .maybeSingle();
       const element = el as {
@@ -339,7 +340,7 @@ export async function startElementRuns(deps: DelegationDeps, requests: StartRequ
         status: string | null;
         action?: string | null;
         object_id?: string | null;
-        activity_space_id?: string | null;
+        home?: { activity_space_id?: string | null } | null;
         definition_id?: string | null;
         claimed_by?: string | null;
         claim_expires_at?: string | null;
@@ -348,6 +349,7 @@ export async function startElementRuns(deps: DelegationDeps, requests: StartRequ
         out.refused.push({ elementId: req.elementId, reason: "Element が見つかりません" });
         continue;
       }
+      const elementSpaceId = element.home?.activity_space_id ?? null;
 
       const mode = req.mode ?? "execute";
 
@@ -465,7 +467,7 @@ export async function startElementRuns(deps: DelegationDeps, requests: StartRequ
       let scope: ChainScope | null = null;
       let strategyId: string | null = null;
       if (deps.admin && deps.parentRunId) {
-        const spaceId = element.activity_space_id ?? null;
+        const spaceId = elementSpaceId;
         strategyId = element.object_id ? await strategyIdForObject(deps.admin, element.object_id).catch(() => null) : null;
         // D1 review #5: under PERMISSION_ZERO, only allow connectors explicitly named in the definition;
         // if none are declared, fence integrations to empty.
@@ -491,7 +493,7 @@ export async function startElementRuns(deps: DelegationDeps, requests: StartRequ
         status: "queued",
         mode,
         prompt: req.instruction ?? null,
-        ...(element.activity_space_id ? { activity_space_id: element.activity_space_id } : {}),
+        ...(elementSpaceId ? { activity_space_id: elementSpaceId } : {}),
         ...(req.planMode ? { plan_mode: true } : {}),
         ...(workerId ? { worker_id: workerId } : {}),
         ...(replyToCommentId ? { reply_to: replyToCommentId } : {}),
@@ -836,10 +838,10 @@ export async function startFanoutWorkflow(
     }
     const { data: parentRow } = await deps.db
       .from("elements")
-      .select("id, object_id, activity_space_id")
+      .select("id, object_id, home:objects!elements_object_id_fkey(activity_space_id)")
       .eq("id", parentId)
       .maybeSingle();
-    const p = parentRow as { id: string; object_id: string | null; activity_space_id: string | null } | null;
+    const p = parentRow as { id: string; object_id: string | null; home?: { activity_space_id?: string | null } | null } | null;
     if (!p) {
       return {
         outcome: { started: [], busy: [], refused: [{ elementId: create.parentElementId, reason: "親 Element が見つかりません" }] },
@@ -849,7 +851,7 @@ export async function startFanoutWorkflow(
       };
     }
     objectId = p.object_id ?? objectId;
-    spaceId = p.activity_space_id;
+    spaceId = p.home?.activity_space_id ?? null;
   } else if (objectId) {
     const { data: objRow } = await deps.db
       .from("objects")
@@ -873,7 +875,6 @@ export async function startFanoutWorkflow(
         status: "todo",
         ...(parentId ? { parent_id: parentId } : {}),
         ...(objectId ? { object_id: objectId } : {}),
-        ...(spaceId ? { activity_space_id: spaceId } : {}),
         ...(item.definitionId ? { definition_id: item.definitionId } : {}),
         ...(item.weight ? { ai_weight: item.weight } : {}),
         ...(item.action ? { action: item.action } : {}),

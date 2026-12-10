@@ -336,8 +336,9 @@ export async function runAutomationTool(
       const targetElementId = typeof input.elementId === "string" && input.elementId.trim() ? input.elementId.trim() : null;
       if (targetElementId) {
         if (!UUID.test(targetElementId)) return { ok: false, error: "elementId は UUID で渡してください" };
-        const { data: el } = await db.from("elements").select("id, activity_space_id").eq("id", targetElementId).maybeSingle();
-        if (!el || (el as { activity_space_id?: string | null }).activity_space_id !== spaceId) {
+        // elements has no Space column: the Space is the home Object's.
+        const { data: el } = await db.from("elements").select("id, home:objects!elements_object_id_fkey(activity_space_id)").eq("id", targetElementId).maybeSingle();
+        if (!el || (el as { home?: { activity_space_id?: string | null } | null }).home?.activity_space_id !== spaceId) {
           return { ok: false, error: "elementId はこの Space の Element にしてください" };
         }
       }
