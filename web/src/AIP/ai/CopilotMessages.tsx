@@ -3,7 +3,6 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import dynamic from 'next/dynamic';
 import { Check, CheckCheck, Code, Copy, FileText, GitBranch, Globe, Pencil, Plus, RotateCcw, Search, Square, Trash2, Wrench, X } from '@/ui/icons';
-import { ClayAvatar } from './ClayAvatar';
 import { formatAge } from '@/Function/shared/dateUtils';
 import { useI18n } from '@/Function/i18n/I18nProvider';
 import { MarkdownLite } from '@/Function/shared/MarkdownLite';
@@ -109,10 +108,7 @@ export function CopilotMessageView({
   const settled = message.done && !streaming;
   return (
     <div className="group space-y-2.5">
-      <div className={`flex items-center gap-2 font-medium text-foreground/85 ${compact ? 'text-[11px]' : 'text-[12px]'}`}>
-        <ClayAvatar size="xs" working={streaming} />
-        <span>{t('Clay')}</span>
-      </div>
+      <div className={`font-medium text-foreground/85 ${compact ? 'text-[11px]' : 'text-[12px]'}`}>{t('Clay')}</div>
       <ToolSteps events={events} live={streaming} answered={!!message.content} progress={message.progress} stopped={!!message.stopped}
         footer={settled && runId ? <RunAuditTimeline runId={runId} ownOnly /> : undefined} />
       {message.content && (
