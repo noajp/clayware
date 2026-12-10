@@ -266,7 +266,6 @@ const SHARED_MESSAGES: Record<string, Row> = {
 
   // Dialogs, menus and quick create
   'Notice': ['お知らせ', '알림', 'Information', 'Aviso'],
-  'Enter value': ['値を入力', '값 입력', 'Saisir une valeur', 'Introduce un valor'],
   'Confirm action': ['操作の確認', '작업 확인', 'Confirmer l’action', 'Confirmar acción'],
   'Confirm': ['確認', '확인', 'Confirmer', 'Confirmar'],
   'OK': ['OK', '확인', 'OK', 'Aceptar'],
