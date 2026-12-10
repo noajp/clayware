@@ -334,14 +334,14 @@ export async function fetchAgentActionById(actionId: string): Promise<AgentActio
 }
 
 /** A run's status, for following a decision's resume to its rest. */
-export async function fetchAgentRunState(runId: string): Promise<{ status: AgentRunStatus; error: string | null } | null> {
+export async function fetchAgentRunState(runId: string): Promise<{ status: AgentRunStatus; error: string | null; stepCount: number } | null> {
   const { data, error } = await supabase
     .from('agent_runs')
-    .select('status, error')
+    .select('status, error, step_count')
     .eq('id', runId)
     .maybeSingle();
   if (error) throw error;
-  return data ? { status: data.status as AgentRunStatus, error: data.error } : null;
+  return data ? { status: data.status as AgentRunStatus, error: data.error, stepCount: typeof data.step_count === 'number' ? data.step_count : 0 } : null;
 }
 
 /** Decide a Copilot approval through the engine, by id and shown hash. */
@@ -366,10 +366,11 @@ export async function decideAgentActionById(opts: {
 // ── Copilot chat runs ─────────────────────────────────────────────────────
 // A Copilot conversation runs on its session's one open run (Clay's
 // chat driver): the panel ensures the run, posts the message to it, and
-// follows it. A chat run rests at 'awaiting_input' between messages —
-// its own open set, wider than an Element run's.
+// follows it. A chat run rests at 'awaiting_input' between messages, and
+// at 'awaiting_runs' while it waits on the runs it delegated — its own
+// open set, wider than an Element run's.
 
-const COPILOT_RUN_OPEN_STATUSES: AgentRunStatus[] = ['queued', 'running', 'awaiting_approval', 'paused', 'awaiting_input'];
+const COPILOT_RUN_OPEN_STATUSES: AgentRunStatus[] = ['queued', 'running', 'awaiting_approval', 'awaiting_runs', 'paused', 'awaiting_input'];
 
 export interface CopilotRunRef { id: string; status: AgentRunStatus; error?: string | null }
 

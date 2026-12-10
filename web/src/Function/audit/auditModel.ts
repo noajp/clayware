@@ -952,6 +952,7 @@ export function agentRunOutcome(run: Pick<AgentRunRecord, 'status' | 'verdict' |
     case 'running': return 'running';
     case 'awaiting_input':
     case 'awaiting_approval':
+    case 'awaiting_runs':
     case 'paused': return 'waiting';
     case 'awaiting_review': return 'review';
     case 'completed':

@@ -19,7 +19,7 @@ import {
 import type { ChatEffortLevel, ChatModelId } from './claySettings';
 import type { ChatTurnUsage } from './chatMeter';
 import type { ChatRef } from './composerTriggers';
-import { latestMessageStepIdx, nextPollDelayMs } from './copilotLiveSync';
+import { AWAITING_RUNS_POLL_MS, AWAITING_RUNS_WATCH_MAX_MS, awaitingRunsNext, latestMessageStepIdx, nextPollDelayMs } from './copilotLiveSync';
 import { liveTurnFromSteps, withStoppedTurn } from './copilotSteps';
 import { runStopOf, type RunStop } from './runStop';
 
@@ -561,12 +561,13 @@ export function useClaywareCopilot(options: CopilotHookOptions = {}) {
 
   const decideApprovalRef = useRef<((approval: CopilotApproval, approve: boolean, opts?: { note?: string; remember?: string[] }) => Promise<void>) | null>(null);
   const sendRef = useRef<((text: string, opts?: SendOptions) => Promise<void>) | null>(null);
+  const watchAwaitingRef = useRef<((runId: string, sessionId: string, gen: number) => Promise<void>) | null>(null);
 
   /** Follows a running or queued run until it rests, updating the live
    *  assistant bubble from its steps and reloading the kept record on rest (CUX-01 / CUX-21).
    *  Wakes on the run's pings (Function/sync/userStream.ts) and relaxes
    *  polling to a 5s fallback while the user's channel is joined. */
-  const follow = useCallback(async (runId: string, sessionId: string, gen: number) => {
+  const follow = useCallback(async (runId: string, sessionId: string, gen: number, fromIdx = 0) => {
     let rest: Awaited<ReturnType<typeof fetchAgentRunState>> = null;
     let live: ReturnType<typeof liveTurnFromSteps> | null = null;
     let wakeResolve: (() => void) | null = null;
@@ -589,7 +590,9 @@ export function useClaywareCopilot(options: CopilotHookOptions = {}) {
 
     const stopListening = onRunPing(runId, wake);
 
-    let msgCursorIdx = 0;
+    // A woken turn has no message step of its own: its steps start after
+    // the ones the turn before it wrote, so the bubble draws only them.
+    let msgCursorIdx = fromIdx;
     try {
       for (let i = 0; i < FOLLOW_MAX_POLLS; i++) {
         await waitSignal(nextPollDelayMs(userStreamJoined()));
@@ -634,6 +637,13 @@ export function useClaywareCopilot(options: CopilotHookOptions = {}) {
     if (!reloaded) settleLast();
     if (sessionIdNow() !== sessionId) return;
     setRunId(runId);
+    // A turn that rested waiting on its delegated runs goes on without the
+    // person: the tick wakes it when they settle, and the screen keeps
+    // watching so Clay's report shows without reopening the conversation.
+    // Re-reading the kept conversation (load) moved the follow generation
+    // on, so the watch takes the current one: a later send, stop or switch
+    // moves it again and ends the watch.
+    if (rest?.status === 'awaiting_runs') void watchAwaitingRef.current?.(runId, sessionId, followGenRef.current);
     const stopped = runStopOf(rest);
     if (stopped) {
       const partial = live;
@@ -656,6 +666,51 @@ export function useClaywareCopilot(options: CopilotHookOptions = {}) {
       }
     }
   }, [reloadKept, settleLast, sessionIdNow, setRunId, setQueuedList]);
+
+  /** Watches a conversation resting in `awaiting_runs` until the tick wakes
+   *  it, then follows the woken turn like any other — or, if the turn ran
+   *  between two looks, reads the kept conversation. Ends when the person
+   *  sends, stops or opens another conversation (the follow generation). */
+  const watchAwaitingRuns = useCallback(async (runId: string, sessionId: string, gen: number) => {
+    let wakeResolve: (() => void) | null = null;
+    const stopListening = onRunPing(runId, () => {
+      const r = wakeResolve;
+      wakeResolve = null;
+      r?.();
+    });
+    const until = Date.now() + AWAITING_RUNS_WATCH_MAX_MS;
+    let next: ReturnType<typeof awaitingRunsNext> = 'keep';
+    let restedAt = 0;
+    try {
+      while (Date.now() < until) {
+        if (followGenRef.current !== gen || sessionIdNow() !== sessionId) return;
+        const state = await fetchAgentRunState(runId).catch(() => null);
+        if (followGenRef.current !== gen || sessionIdNow() !== sessionId) return;
+        next = awaitingRunsNext(state?.status);
+        if (next !== 'keep') break;
+        if (state) restedAt = state.stepCount;
+        await new Promise<void>((resolve) => {
+          const timer = setTimeout(() => { wakeResolve = null; resolve(); }, AWAITING_RUNS_POLL_MS);
+          wakeResolve = () => { clearTimeout(timer); resolve(); };
+        });
+      }
+    } finally {
+      stopListening();
+    }
+    if (next === 'follow') {
+      setStop(null);
+      setStreaming(true);
+      setMessages((prev) => {
+        const last = prev[prev.length - 1];
+        if (last && last.role === 'assistant' && !last.done) return prev;
+        return [...prev, { role: 'assistant', content: '', toolEvents: [], done: false, at: Date.now() }];
+      });
+      await follow(runId, sessionId, gen, restedAt);
+    } else if (next === 'reload') {
+      await reloadKept(sessionId);
+    }
+  }, [follow, reloadKept, sessionIdNow]);
+  useEffect(() => { watchAwaitingRef.current = watchAwaitingRuns; }, [watchAwaitingRuns]);
 
   /**
    * Cuts the conversation back to `kept` — for an edit or a retry. The
@@ -832,11 +887,15 @@ export function useClaywareCopilot(options: CopilotHookOptions = {}) {
       await follow(run.id, sessionId, gen);
       return;
     }
+    if (run.status === 'awaiting_runs') {
+      void watchAwaitingRuns(run.id, sessionId, gen);
+      return;
+    }
     const stopped = runStopOf(run);
     if (stopped) {
       setStop(stopped);
     }
-  }, [sessionIdNow, follow, setRunId]);
+  }, [sessionIdNow, follow, setRunId, watchAwaitingRuns]);
 
   /** Reads whether an opened conversation's last turn was stopped by an
    *  error, so the reason is there when it is opened again. */

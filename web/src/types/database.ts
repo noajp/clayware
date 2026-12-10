@@ -1191,6 +1191,7 @@ export type AgentRunStatus =
   | 'running'
   | 'awaiting_input'
   | 'awaiting_approval'
+  | 'awaiting_runs'
   | 'paused'
   | 'awaiting_review'
   | 'completed'

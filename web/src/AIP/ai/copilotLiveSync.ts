@@ -23,3 +23,19 @@ export function latestMessageStepIdx(
   }
   return 0;
 }
+
+/** While a conversation waits on the runs it delegated (`awaiting_runs`),
+ *  the screen keeps watching it this often; a ping wakes it sooner. */
+export const AWAITING_RUNS_POLL_MS = 10_000;
+/** The longest a delegation wait may last (the engine's AWAIT_MAX_TIMEOUT_MIN). */
+export const AWAITING_RUNS_WATCH_MAX_MS = 6 * 60 * 60_000;
+
+/** Pure. What the screen does next for a conversation resting in
+ *  `awaiting_runs`, from the run's status as it reads now: keep watching
+ *  while it still waits (or the read failed), follow the turn when the
+ *  tick has woken it, or read the kept conversation once it is at rest. */
+export function awaitingRunsNext(status: string | null | undefined): 'keep' | 'follow' | 'reload' {
+  if (!status || status === 'awaiting_runs') return 'keep';
+  if (status === 'queued' || status === 'running') return 'follow';
+  return 'reload';
+}

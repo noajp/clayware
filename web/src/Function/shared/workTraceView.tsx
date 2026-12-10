@@ -21,6 +21,7 @@ const STATUS_TONE: Record<AgentRunStatus, string> = {
   running: 'text-[var(--accent-default)]',
   awaiting_input: 'text-foreground',
   awaiting_approval: 'text-[var(--accent-default)]',
+  awaiting_runs: 'text-muted-foreground',
   paused: 'text-muted-foreground',
   awaiting_review: 'text-foreground',
   completed: 'text-foreground',
