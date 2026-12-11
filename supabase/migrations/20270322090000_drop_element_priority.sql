@@ -1,6 +1,8 @@
 -- Elements have no priority: drop the column from Elements and from Element
--- templates. The history trigger stops comparing it first — once the column
--- is gone, a trigger that still read new.priority would fail every update.
+-- templates. The history function stops comparing it and its trigger is
+-- recreated without priority first: the old AFTER UPDATE OF priority
+-- trigger depends on the column, so Postgres refuses the drop while it
+-- exists, and a function that still read new.priority would fail updates.
 -- Earlier "Priority → …" history rows stay as they are; the app does not
 -- show them. The insert policy on element_activity keeps 'priority' among
 -- the kinds a client may not write, so none can be forged.
@@ -53,6 +55,13 @@ begin
           return new;
         end
       $fn$
+    $sql$;
+    execute 'drop trigger if exists elements_record_changes on public.elements';
+    execute $sql$
+      create trigger elements_record_changes
+        after update of title, description, due_date, start_date, estimated_hours, object_id
+        on public.elements
+        for each row execute function public.record_element_changes()
     $sql$;
   end if;
 
