@@ -9,7 +9,7 @@ export const RAIL_STROKE = 2.25;
 // Clay: a speech bubble, a wide oval with a small tail curling out at its
 // lower left — talking to Clay. The rail's entry to Clay.
 const ChatBubble = createLucideIcon('ClayChat', [
-  ['path', { d: 'M9.54 18.1A9.5 7.25 0 1 0 4.72 15.76C4.55 17.55 3.95 19.2 2.9 20.5C5.2 20.55 7.55 19.65 9.54 18.1Z', key: 'bubble' }],
+  ['path', { d: 'M7.31 17.84A10 7.75 0 1 0 3.81 15.45C3.75 16.9 3.4 18.2 2.75 19.2C4.4 19.25 5.95 18.75 7.31 17.84Z', key: 'bubble' }],
 ]);
 // Activity: a ticked box with round corners — the work that gets done.
 const CheckBox = createLucideIcon('ActivityCheck', [
