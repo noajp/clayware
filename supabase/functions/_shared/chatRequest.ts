@@ -10,8 +10,19 @@ import { hasToolChangeBlocks, MID_CONVERSATION_TOOL_CHANGES_BETA } from "./chatC
 /** Effort for multi-step chat turns (chat-request-v2). */
 export const CHAT_EFFORT = "medium" as const;
 
-/** Prompt cache TTL for chat turns (93% of follow-ups arrive within 5m). */
+/** Prompt cache TTL for the conversation history: the breakpoints on the
+ *  messages and the top-level automatic one (most follow-ups arrive within
+ *  5m, and a 1h write costs 2x input against 1.25x). */
 export const CHAT_CACHE_TTL = "5m" as const;
+
+/** Prompt cache TTL for the frozen prefix (tools + system). Conversations of
+ *  the same toolset share it byte for byte, so one 1h write serves every turn
+ *  and every conversation within the hour, a turn that comes back after 5m
+ *  included. The 1h breakpoint comes first in the prefix, before the 5m ones,
+ *  as the API requires. */
+export const CHAT_PREFIX_CACHE_TTL = "1h" as const;
+
+type SystemCacheControl = { type: "ephemeral"; ttl?: typeof CHAT_PREFIX_CACHE_TTL };
 
 /** Stage A/B beta for measuring/handling preserved-thinking prefix mismatches. */
 export const THINKING_BINDING_BETA = "thinking-binding-controls-2026-08-01";
@@ -45,6 +56,7 @@ export const ANTHROPIC_PREBUILT_SKILLS = [
 export type ChatFeatureKey =
   | "diagnostics"
   | "cache_control"
+  | "cache_ttl"
   | "output_config"
   | "thinking"
   | "thinking_binding"
@@ -95,7 +107,7 @@ export interface ChatRequestOptions {
 export interface BuiltChatRequest {
   model: string;
   max_tokens: number;
-  system: { type: "text"; text: string; cache_control?: { type: "ephemeral" } }[];
+  system: { type: "text"; text: string; cache_control?: SystemCacheControl }[];
   // deno-lint-ignore no-explicit-any
   tools: any[];
   messages: Msg[];
@@ -318,7 +330,13 @@ export function buildChatRequest(opts: ChatRequestOptions): BuiltChatRequest {
     system: [
       cacheDisabled
         ? { type: "text", text: opts.systemText }
-        : { type: "text", text: opts.systemText, cache_control: { type: "ephemeral" } },
+        : {
+          type: "text",
+          text: opts.systemText,
+          cache_control: disabled.has("cache_ttl")
+            ? { type: "ephemeral" }
+            : { type: "ephemeral", ttl: CHAT_PREFIX_CACHE_TTL },
+        },
     ],
     tools,
     messages,
@@ -397,6 +415,7 @@ const FEATURE_FIELD_PATTERNS: [string, RegExp][] = [
   ["display", /\bthinking\.display\b|display.*updates|Invalid.*display/i],
   ["clear_at", /\bclear_at\b/i],
   ["output_config", /\boutput_config\b|\beffort\b/i],
+  ["cache_ttl", /\bttl\b/i],
   ["cache_control", /\bcache_control\b/i],
   ["thinking", /\bthinking\b.*(?:adaptive|not supported|Extra inputs)/i],
 ];

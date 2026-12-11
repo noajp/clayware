@@ -40,6 +40,36 @@ describe('chatRequest (chat-request-v2 + Stage A)', () => {
     expect(req.betas).toContain(reqMod.THINKING_BINDING_BETA);
   });
 
+  it('keeps the shared prefix (tools + system) for 1h and the history for 5m', () => {
+    const req = reqMod.buildChatRequest({
+      model: 'claude-sonnet-5-5',
+      systemText: 'static prompt',
+      tools: [{ name: 't1', input_schema: { type: 'object' } }],
+      messages: sampleMessages,
+    });
+    // A turn that comes back after 5m still reads the prefix shared by every conversation.
+    expect(req.system[0].cache_control).toEqual({ type: 'ephemeral', ttl: '1h' });
+    // The history breakpoints stay on the default 5m, and come after the 1h one as the API requires.
+    expect(req.messages[1].content[0].cache_control).toEqual({ type: 'ephemeral' });
+    expect(req.cache_control).toEqual({ type: 'ephemeral' });
+  });
+
+  it('drops only the ttl when the API rejects it, keeping the prefix breakpoint', () => {
+    expect(reqMod.classifyChatError('400 {"type":"invalid_request_error","message":"system.0.cache_control.ttl: Extra inputs are not permitted"}')).toEqual({
+      kind: 'feature_rejected',
+      feature: 'cache_ttl',
+    });
+    const req = reqMod.buildChatRequest({
+      model: 'claude-sonnet-5-5',
+      systemText: 'static prompt',
+      tools: [],
+      messages: sampleMessages,
+      callState: { disabled: ['cache_ttl'] },
+    });
+    expect(req.system[0].cache_control).toEqual({ type: 'ephemeral' });
+    expect(req.cache_control).toEqual({ type: 'ephemeral' });
+  });
+
   it('disables only the specific 400-rejected feature while keeping requiredBetas', () => {
     const req = reqMod.buildChatRequest({
       model: 'claude-sonnet-5-5',
