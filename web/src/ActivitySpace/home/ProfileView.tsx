@@ -7,7 +7,6 @@ import { AddMenu } from '@/Function/shared/AddMenu';
 import { ElementProgressMark } from '@/Function/shared/ElementProgressMark';
 import { useAuthContext } from '@/providers/AuthProvider';
 import { WorkerAvatar } from '@/Function/shared/WorkerAvatar';
-import { NavCalendarIcon } from '@/Frame/sidebar/NavIcons';
 import { MyElementsView } from '@/ActivitySpace/home/MyElementsView';
 import { ProfileOverview } from '@/ActivitySpace/home/ProfileOverview';
 import { IslandHeader } from '@/Function/shared/MainIsland';
@@ -15,7 +14,6 @@ import { ViewTabs } from '@/Function/shared/ViewTabs';
 import { DetailPage } from '@/Function/shared/PageHead';
 import { useActivitySpaces, useSpaceRole } from '@/Function/space/data';
 import { useNowMinute } from '@/Function/shared/useNow';
-import { MyCalendarView } from '@/ActivitySpace/home/MyCalendarView';
 import { useSelfWorker } from '@/hooks/teamData';
 import { useNotes } from '@/hooks/useNotesDb';
 import { useActiveSpaceId } from '@/Function/space/activeSpaceStore';
@@ -32,8 +30,7 @@ interface Props {
 // My profile is the person's own page, read like a contact card: the
 // avatar and name, who they are in this Space, a line of facts (their local
 // time, handle, email) and their bio; under it, tabs — an Overview of what
-// matters about their work now, their Notes, their Elements and their
-// Calendar. The tab rides on the screen's navigation, so a reload, ⌘K and
+// matters about their work now, their Notes and their Elements. The tab rides on the screen's navigation, so a reload, ⌘K and
 // the avatar menu land on the one asked for.
 export function ProfileView({ tab: openTab, onNavigate, onViewChange }: Props) {
   const { t } = useI18n();
@@ -73,7 +70,6 @@ export function ProfileView({ tab: openTab, onNavigate, onViewChange }: Props) {
     { id: 'overview', label: 'Overview', icon: ClipboardList },
     { id: 'notes', label: 'Note', icon: FileText },
     { id: 'elements', label: 'Elements', icon: List },
-    { id: 'calendar', label: 'Calendar', icon: NavCalendarIcon },
   ];
 
   return (
@@ -138,9 +134,6 @@ export function ProfileView({ tab: openTab, onNavigate, onViewChange }: Props) {
               </li>
             ))}
           </ul>}
-      </div>
-      <div className={tab === 'calendar' ? 'flex min-h-0 flex-1 flex-col overflow-hidden' : 'hidden'}>
-        {tab === 'calendar' && <MyCalendarView onNavigate={onNavigate} onViewChange={onViewChange} />}
       </div>
     </div>
   );

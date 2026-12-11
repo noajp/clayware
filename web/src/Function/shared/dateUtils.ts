@@ -139,10 +139,6 @@ export function daysBetween(a: Date, b: Date): number {
   return Math.round((b.getTime() - a.getTime()) / DAY_MS);
 }
 
-export function isSameDay(a: Date, b: Date): boolean {
-  return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
-}
-
 /** A date-only column in the given locale ("Jul 14" by default); null when missing or malformed. */
 export function formatDateOnly(
   value: string | null | undefined,

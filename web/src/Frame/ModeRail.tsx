@@ -12,11 +12,11 @@ import { useSustainments } from '@/hooks/useSustainments';
 import { useNotifications } from '@/hooks/useSupabase';
 import { useAuthContext } from '@/providers/AuthProvider';
 import { useCopilotStreaming } from '@/AIP/ai/CopilotProvider';
-import { SquarePlus } from '@/ui/icons';
+import { RailPlus } from '@/ui/icons';
 import type { Sustainment } from '@/types/database';
 
 // The thin column at the far left. At the top, the places — Clay, Activity,
-// Inbox, Calendar — and the Space's Sustainments, one button each, in the
+// Inbox — and the Space's Sustainments, one button each, in the
 // order the person drags them into (kept in this browser), with "+" under
 // them to open the Sustainment console.
 // It is sunk into the window's ground, with no frame of its own, beside the
@@ -24,6 +24,9 @@ import type { Sustainment } from '@/types/database';
 // what the sidebar lists. Icons only; each is named for the screen reader
 // and the tooltip. At its foot, Team, Settings and, last, you.
 
+// The marks are drawn a size up from the sidebar's, so the rail reads at a
+// glance.
+const ICON = 20;
 const CELL = 'flex size-10 shrink-0 items-center justify-center rounded-md transition-colors';
 const cellTone = (on: boolean) => (on
   ? 'bg-sidebar-accent text-foreground'
@@ -104,7 +107,7 @@ export function ModeRail({ active, onSelect, activeView, sustainmentId, onOpenSu
       const name = unread ? `${t(label)} (${unreadCount})` : t(label);
       return (
         <RailItem key={key} id={key} name={name} on={on} onClick={() => onSelect(id)}>
-          <Icon size={18} />
+          <Icon size={ICON} />
           {unread && <span aria-hidden className="absolute right-2 top-2 size-2 rounded-full bg-primary" />}
           {id === 'assistant' && clayWorking && (
             <span aria-hidden className="absolute right-2 top-2 size-2 animate-pulse rounded-full bg-primary" />
@@ -133,7 +136,7 @@ export function ModeRail({ active, onSelect, activeView, sustainmentId, onOpenSu
           aria-label={t('Create Sustainment')} title={t('Create Sustainment')}
           aria-current={activeView === 'sustainment-console' ? 'page' : undefined}
           className={`${CELL} ${cellTone(activeView === 'sustainment-console')}`}>
-          <SquarePlus size={18} />
+          <RailPlus size={ICON} />
         </button>
       </div>
       <RailAccount profileOpen={activeView === 'profile'} settingsOpen={activeView === 'settings'}
@@ -145,7 +148,7 @@ export function ModeRail({ active, onSelect, activeView, sustainmentId, onOpenSu
             <button key={id} type="button" onClick={() => onSelect(id)}
               aria-label={name} title={name} aria-current={on ? 'page' : undefined}
               className={`relative ${CELL} ${cellTone(on)}`}>
-              <Icon size={18} />
+              <Icon size={ICON} />
             </button>
           );
         })}
@@ -172,6 +175,6 @@ function RailItem({ id, name, on, onClick, children }: {
 function SustainmentMark({ sustainment }: { sustainment: Sustainment }) {
   const initial = Array.from(sustainment.name.trim())[0] ?? '';
   // No icon (or one this build cannot draw): the name's first letter.
-  return <ItemIcon icon={sustainment.icon} size={18}
+  return <ItemIcon icon={sustainment.icon} size={ICON}
     fallback={<span className="text-[13px] font-semibold leading-none">{initial}</span>} />;
 }

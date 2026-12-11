@@ -202,5 +202,5 @@ export {
   ZoomIn,
   ZoomOut,
 } from './glyphs';
-export { ClayChat } from './clayChat';
+export { ClayChat, ActivityCheck, RailPlus } from './railMarks';
 export type { IconProps } from './glyph';

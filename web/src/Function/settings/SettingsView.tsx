@@ -204,7 +204,7 @@ function PreferencesPanel() {
           label={t('Opening view')}
           desc={t('Select which view to open when launching Clayware')}
           value={preferences.home_view}
-          options={['My Elements', 'Inbox', 'Calendar']}
+          options={['My Elements', 'Inbox']}
           onChange={(v) => savePreference('home_view', v as UserPreferences['home_view'])}
         />
         <SegmentedRow

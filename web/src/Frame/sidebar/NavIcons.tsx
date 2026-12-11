@@ -5,7 +5,6 @@ import {
   Grid2x2,
   Settings,
   Bell,
-  Calendar,
   BookOpen,
   ChartNoAxesColumn,
   GuidingStar,
@@ -13,7 +12,7 @@ import {
   Users,
   AiGraph,
   Zap,
-  Stone,
+  ActivityCheck,
   Tiers,
 } from '@/ui/icons';
 import { ObjectIcon, ElementIcon, FilesIcon } from '@/Function/shared/conceptIcons';
@@ -31,14 +30,13 @@ export const NavObjectsIcon = ObjectIcon;
 export const NavSettingsIcon = ({ size = 20 }: { size?: number }) => <Settings size={size} strokeWidth={2} />;
 export const NavMyTasksIcon = ElementIcon;
 export const NavInboxIcon = ({ size = 20 }: { size?: number }) => <Bell size={size} strokeWidth={2} />;
-export const NavCalendarIcon = ({ size = 20 }: { size?: number }) => <Calendar size={size} strokeWidth={2} />;
 export const NavNoteIcon = ({ size = 20 }: { size?: number }) => <BookOpen size={size} strokeWidth={2} />;
 // A Sustainment's mark: layers in line, narrowing downward.
 export const NavSustainmentIcon = ({ size = 16, className }: { size?: number; className?: string }) => (
   <Tiers size={size} strokeWidth={2} className={className} />
 );
-// Activity — the work, from the Visions down to the Elements.
-export const NavActivityIcon = ({ size = 20 }: { size?: number }) => <Stone size={size} />;
+// Activity — the work, from the Visions down to the Elements: a ticked box.
+export const NavActivityIcon = ({ size = 20 }: { size?: number }) => <ActivityCheck size={size} />;
 // A Portfolio's mark: the guiding star — what it aims for.
 export const NavStrategyIcon = ({ size = 20, className }: { size?: number; className?: string }) => (
   <GuidingStar size={size} className={className} />

@@ -2,7 +2,6 @@ import type React from 'react';
 import {
   NavAiIcon,
   NavInboxIcon,
-  NavCalendarIcon,
   NavMyTasksIcon,
   NavObjectsIcon,
   NavStrategyIcon,
@@ -26,8 +25,6 @@ import {
 
 export type ViewId =
   | 'inbox'
-  | 'calendar'
-  | 'schedule'
   | 'element'
   | 'objects'
   | 'strategy'
@@ -54,8 +51,6 @@ export interface ViewMeta {
 
 export const VIEW_REGISTRY: Record<ViewId, ViewMeta> = {
   inbox:         { label: 'Inbox',       icon: NavInboxIcon },
-  calendar:      { label: 'Calendar',    icon: NavCalendarIcon },
-  schedule:      { label: 'Calendar',    icon: NavCalendarIcon },
   element:       { label: 'Elements',    icon: NavMyTasksIcon },
   objects:      { label: 'Objects',     icon: NavObjectsIcon },
   strategy:      { label: 'Portfolio',   icon: NavStrategyIcon },

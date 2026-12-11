@@ -143,7 +143,7 @@ const SIDEBAR_PHONE_WIDTH = 768;
 // preference, so it does not go through user_preferences.
 const SIDEBAR_COLLAPSED_KEY = 'clayware:sidebarCollapsed';
 // The screens drawn without the sidebar.
-const SIDEBARLESS_VIEWS = new Set<string>(['ai', 'inbox', 'sustainment-console', 'calendar', 'schedule', 'profile']);
+const SIDEBARLESS_VIEWS = new Set<string>(['ai', 'inbox', 'sustainment-console', 'profile']);
 
 function readSidebarCollapsedChoice(): boolean | null {
   if (typeof window === 'undefined') return null;
@@ -498,17 +498,15 @@ function WorkspaceContent({
   // keeps whatever is open in it. Unlike a sidebar row it leaves the phone's
   // drawer open, so the place's list can be chosen from next.
   // Clay (the Agent's chat) and Inbox are whole screens: their own list
-  // stands where the sidebar would. Calendar and My profile list nothing
-  // to pick from, so they take the whole width too.
+  // stands where the sidebar would. My profile lists nothing to pick
+  // from, so it takes the whole width too.
   // The Sustainment console lists the vessel's parts on its own left.
   const sidebarless = SIDEBARLESS_VIEWS.has(activeTab.activeView);
   const handleRailSelect = (section: RailSection) => {
     // Clay opens the Agent's chat in one press, even from its own place
-    // (Inbox, My profile, Calendar).
+    // (Inbox, My profile).
     if (section === 'assistant') { if (activeTab.activeView !== 'ai') setActiveView('ai'); return; }
     if (section === 'inbox') { if (activeTab.activeView !== 'inbox') setActiveView('inbox'); return; }
-    if (section === 'calendar') { if (railSectionOf(activeTab.activeView) !== 'calendar') setActiveView('calendar'); return; }
-    if (section === 'note') { if (activeTab.activeView !== 'note') setActiveView('note'); return; }
     if (railSectionOf(activeTab.activeView) === section) return;
     if (section === 'activity') {
       // The first time: the first Vision.

@@ -12,7 +12,7 @@ import { ProfileMenu } from '@/Frame/sidebar/ProfileMenu';
 // Settings, and under it, last, who
 // you are — your face, with a dot for whether this window is connected. The
 // face opens the account card (ProfileMenu): its header opens My profile —
-// the page whose tabs hold the person's Notes, Elements and Calendar — and
+// the page whose tabs hold the person's Notes and Elements — and
 // under it, Settings and signing out. Online
 // and offline are the browser's own reading of the network, so what it says
 // is true of this window.

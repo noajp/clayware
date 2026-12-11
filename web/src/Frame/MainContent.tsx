@@ -27,7 +27,6 @@ const ObjectScreen = dynamic(() => import('@/ActivitySpace/execution/object/Obje
 const TableView = dynamic(() => import('@/ActivitySpace/table').then(m => m.TableView), { ssr: false, loading: viewLoading });
 const FilesView = dynamic(() => import('@/ActivitySpace/artifacts').then(m => m.FilesView), { ssr: false, loading: viewLoading });
 const SlidesView = dynamic(() => import('@/ActivitySpace/artifacts/slides').then(m => m.SlidesView), { ssr: false, loading: viewLoading });
-const MyCalendarView = dynamic(() => import('@/ActivitySpace/home/MyCalendarView').then(m => m.MyCalendarView), { ssr: false, loading: viewLoading });
 const ProfileView = dynamic(() => import('@/ActivitySpace/home/ProfileView').then(m => m.ProfileView), { ssr: false, loading: viewLoading });
 const SustainmentConsole = dynamic(() => import('@/ActivitySpace/sustainment/console/SustainmentConsole').then(m => m.SustainmentConsole), { ssr: false, loading: viewLoading });
 const SustainmentView = dynamic(() => import('@/ActivitySpace/sustainment/SustainmentView').then(m => m.SustainmentView), { ssr: false, loading: viewLoading });
@@ -77,12 +76,6 @@ export function MainContent({ activeActivity, navigation, onNavigate, onViewChan
           {activeActivity === 'inbox' && (
             <div className="flex-1 overflow-hidden bg-card">
               <InboxView onNavigate={onNavigate} onViewChange={onViewChange} />
-            </div>
-          )}
-
-          {(activeActivity === 'calendar' || activeActivity === 'schedule') && (
-            <div className="flex-1 flex flex-col overflow-hidden bg-card">
-              <MyCalendarView initialScope={activeActivity === 'schedule' ? 'space' : 'mine'} onNavigate={onNavigate} onViewChange={onViewChange} />
             </div>
           )}
 
