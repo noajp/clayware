@@ -6322,6 +6322,8 @@ export type Database = {
       sustainments: {
         Row: {
           activity_space_id: string
+          app_building: boolean
+          app_error: string | null
           app_request: string | null
           app_revision: number
           app_source: Json | null
@@ -6337,6 +6339,8 @@ export type Database = {
         }
         Insert: {
           activity_space_id: string
+          app_building?: boolean
+          app_error?: string | null
           app_request?: string | null
           app_revision?: number
           app_source?: Json | null
@@ -6352,6 +6356,8 @@ export type Database = {
         }
         Update: {
           activity_space_id?: string
+          app_building?: boolean
+          app_error?: string | null
           app_request?: string | null
           app_revision?: number
           app_source?: Json | null

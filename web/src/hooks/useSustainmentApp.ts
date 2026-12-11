@@ -7,9 +7,11 @@ import { parseAppSource, parseAppState, statePatch, type AppSource, type AppStat
 import type { Json } from '@/types/supabase';
 
 export interface SustainmentApp {
-  source: AppSource;
+  source: AppSource | null;
   state: AppState;
   revision: number;
+  building: boolean;
+  buildError: string | null;
 }
 
 /**
@@ -25,16 +27,19 @@ export function useSustainmentApp(sustainmentId: string | null) {
   const query = useQuery({
     queryKey: key,
     enabled: Boolean(sustainmentId),
-    refetchInterval: 20_000,
+    // While the builder writes, look often; once it is an app, now and then.
+    refetchInterval: (q) => (q.state.data?.building ? 3_000 : 20_000),
     queryFn: async (): Promise<SustainmentApp | null> => {
       const { data, error } = await supabase.from('sustainments')
-        .select('app_source, app_state, app_revision').eq('id', sustainmentId!).maybeSingle();
+        .select('app_source, app_state, app_revision, app_building, app_error').eq('id', sustainmentId!).maybeSingle();
       if (error) throw error;
-      if (!data?.app_source) return null;
+      if (!data) return null;
       return {
-        source: parseAppSource(data.app_source),
+        source: data.app_source ? parseAppSource(data.app_source) : null,
         state: parseAppState(data.app_state ?? {}),
         revision: data.app_revision,
+        building: data.app_building ?? false,
+        buildError: data.app_error ?? null,
       };
     },
   });

@@ -28,7 +28,7 @@ export interface SustainmentAppSource {
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-export const APP_COLUMNS = "id, activity_space_id, name, app_request, app_source, app_state, app_revision";
+export const APP_COLUMNS = "id, activity_space_id, name, app_request, app_source, app_state, app_revision, app_building, app_error";
 
 /** Pure. The builder's answer as an app, or why it is not one. The same
  *  bounds the page enforces when it runs the app (generated/model.ts). */
@@ -168,6 +168,34 @@ export async function recordAppUsage(db: SupabaseClient, spaceId: string, costUs
   if (error) console.error("[sustainment-app] usage not recorded", error.message);
 }
 
+/** The build itself, behind the response. A gateway will not wait for a
+ *  good app (the MCP proxy cuts at 30 seconds; a deep CRM takes longer), so
+ *  the row lands first saying it is being built and this finishes it: the
+ *  source and the next revision on success, the reason on failure. The
+ *  revision it started from is checked on the way in, so a build that was
+ *  overtaken does not overwrite the newer app. */
+export function startAppBuild(
+  db: SupabaseClient,
+  job: { id: string; spaceId: string; name: string; request: string; existing?: SustainmentAppSource | null; revision: number },
+  deps: AppBuilderDeps = defaultDeps(),
+): void {
+  const work = (async () => {
+    try {
+      const { source, costUsd } = await buildSustainmentApp(job.request, job.name, job.existing, deps);
+      await recordAppUsage(db, job.spaceId, costUsd);
+      await db.from("sustainments")
+        .update({ app_source: source, app_revision: job.revision + 1, app_building: false, app_error: null, updated_at: new Date().toISOString() })
+        .eq("id", job.id).eq("app_revision", job.revision);
+    } catch (e) {
+      await db.from("sustainments")
+        .update({ app_building: false, app_error: errorMessage(e).slice(0, 500), updated_at: new Date().toISOString() })
+        .eq("id", job.id).eq("app_revision", job.revision);
+    }
+  })();
+  const rt = (globalThis as { EdgeRuntime?: { waitUntil?: (p: Promise<unknown>) => void } }).EdgeRuntime;
+  if (rt?.waitUntil) rt.waitUntil(work); else void work;
+}
+
 export const APP_READ_TOOLS: ToolDef[] = [
   {
     name: "getSustainmentApp",
@@ -224,6 +252,8 @@ interface AppRow {
   app_source: SustainmentAppSource | null;
   app_state: Record<string, unknown>;
   app_revision: number;
+  app_building?: boolean;
+  app_error?: string | null;
 }
 
 export async function runAppTool(
@@ -240,6 +270,8 @@ export async function runAppTool(
     const row = data as AppRow | null;
     if (!row) return { ok: false, error: "その Sustainment は見つかりません" };
     if (!row.app_source) {
+      if (row.app_building) return { ok: true, data: { id: row.id, name: row.name, request: row.app_request, building: true } };
+      if (row.app_error) return { ok: true, data: { id: row.id, name: row.name, request: row.app_request, building: false, error: row.app_error } };
       return { ok: false, error: "この Sustainment は自由アプリではありません（定義書の機能でできています）。listSustainments の functions を見てください" };
     }
     if (name === "getSustainmentApp") {
@@ -248,6 +280,7 @@ export async function runAppTool(
         ok: true,
         data: {
           id: row.id, name: row.name, request: row.app_request, revision: row.app_revision,
+          building: row.app_building ?? false, ...(row.app_error ? { error: row.app_error } : {}),
           ...rest, state: row.app_state ?? {},
           ...(input.includeSource === true ? { source: { html, css, js } } : {}),
         },
@@ -258,14 +291,13 @@ export async function runAppTool(
       if (!request) throw new Error("request を渡してください");
       if (request.length > 8_000) throw new Error("request は 8000 文字までです");
       await assertAppBudget(db, row.activity_space_id);
-      const { source, costUsd } = await buildSustainmentApp(request, row.name, row.app_source, deps);
-      await recordAppUsage(db, row.activity_space_id, costUsd);
       const { data: rows, error: writeError } = await db.from("sustainments")
-        .update({ app_source: source, app_revision: row.app_revision + 1, updated_at: new Date().toISOString() })
-        .eq("id", id).eq("app_revision", row.app_revision).select("id, app_revision");
+        .update({ app_building: true, app_error: null, updated_at: new Date().toISOString() })
+        .eq("id", id).eq("app_revision", row.app_revision).select("id");
       if (writeError) throw writeError;
       if (!rows?.length) return { ok: false, error: "作っている間にこのアプリが変わったか、変える権限がありません（作った人か Space の owner だけが変えられます）。読み直してからもう一度どうぞ" };
-      return { ok: true, data: { id, name: row.name, revision: row.app_revision + 1, dataGuide: source.dataGuide } };
+      startAppBuild(db, { id, spaceId: row.activity_space_id, name: row.name, request, existing: row.app_source, revision: row.app_revision }, deps);
+      return { ok: true, data: { id, name: row.name, building: true, note: "作り直しています。出来たら画面がそのまま切り替わります" } };
     }
     // updateSustainmentAppData
     const set = input.set ?? {};

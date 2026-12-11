@@ -5,7 +5,7 @@ import {
   type DefinitionGap, type DefinitionSection, type FunctionDefinition, type FunctionStatus,
 } from "./sustainmentDefinition.ts";
 import { DESIGN_TOOLS, DESIGN_TOOL_NAMES, runDesignTool } from "./sustainmentDesign.ts";
-import { APP_READ_TOOLS, APP_TOOL_NAMES, APP_WRITE_TOOLS, assertAppBudget, buildSustainmentApp, recordAppUsage, runAppTool } from "./sustainmentApp.ts";
+import { APP_READ_TOOLS, APP_TOOL_NAMES, APP_WRITE_TOOLS, assertAppBudget, runAppTool, startAppBuild } from "./sustainmentApp.ts";
 import { LEDGER_READ_TOOLS, LEDGER_TOOL_NAMES, LEDGER_WRITE_TOOLS, runLedgerTool } from "./sustainmentLedger.ts";
 import { SCHEMA_VIOLATION_PREFIX } from "../runEvents.ts";
 import { READING_TOOLS, READING_TOOL_NAMES, runReadingTool } from "./sustainmentReading.ts";
@@ -90,7 +90,7 @@ export const SUSTAINMENT_READ_TOOLS: ToolDef[] = [
 export const SUSTAINMENT_WRITE_TOOLS: ToolDef[] = [
   {
     name: "createSustainment",
-    description: "Space に Sustainment（会社ごとの業務アプリ）を、依頼からそのまま作る。request に本人が欲しいアプリを本人の言葉で渡すと、専用のビルダーがその仕事のためのアプリを一から書き、データも保存できる形でそのまま使えるようになる。定義書・型・画面を先に設計しない。getSustainmentDesignGuide も createSustainmentFunction も、この経路では使わない。本人が言ったことに、会話から分かる文脈（誰が使うか、今どうやっているか、決まっている区分や数字）があれば request に含める。言われていない機能を足さない。生成には少し時間がかかる。アプリを作るときは spaceId・name・request を揃えて一度で呼ぶ。",
+    description: "Space に Sustainment（会社ごとの業務アプリ）を、依頼からそのまま作る。request に本人が欲しいアプリを本人の言葉で渡すと、専用のビルダーがその仕事のためのアプリを一から書き、データも保存できる形でそのまま使えるようになる。定義書・型・画面を先に設計しない。getSustainmentDesignGuide も createSustainmentFunction も、この経路では使わない。本人が言ったことに、会話から分かる文脈（誰が使うか、今どうやっているか、決まっている区分や数字）があれば request に含める。言われていない機能を足さない。依頼を受けたらすぐ返り、生成は裏で進む（building: true）。本人には作っていることを伝え、出来たかは getSustainmentApp で確かめられる。アプリを作るときは spaceId・name・request を揃えて一度で呼ぶ。",
     input_schema: {
       type: "object",
       properties: {
@@ -452,9 +452,9 @@ const SUSTAINMENT_NOT_FOUND = "Sustainment が見つかりません（not found�
 
 type SustainmentRow = {
   id: string; activity_space_id: string; name: string; icon: string | null; description: string | null;
-  order_index: number | null; created_by: string | null; created_at: string; updated_at: string; app_revision?: number;
+  order_index: number | null; created_by: string | null; created_at: string; updated_at: string; app_revision?: number; app_building?: boolean;
 };
-const SUSTAINMENT_COLUMNS = "id, activity_space_id, name, icon, description, order_index, created_by, created_at, updated_at, app_revision";
+const SUSTAINMENT_COLUMNS = "id, activity_space_id, name, icon, description, order_index, created_by, created_at, updated_at, app_revision, app_building";
 
 /** What a write that lost a race says: the row changed after it was read. */
 export const CHANGED_MEANWHILE = "読んだあとに、この機能が変わりました。getSustainmentFunction で読み直してから、もう一度書いてください。";
@@ -542,7 +542,7 @@ export async function runSustainmentTool(db: SupabaseClient, name: string, input
         }
         const list = rows.map((r) => {
           const own = functions.get(r.id) ?? [];
-          return { ...r, app: (r.app_revision ?? 0) > 0, function_count: own.length, published_count: own.filter((f) => f.status === "published").length, functions: own };
+          return { ...r, app: (r.app_revision ?? 0) > 0 || r.app_building === true, function_count: own.length, published_count: own.filter((f) => f.status === "published").length, functions: own };
         });
         return { ok: true, data: list, meta: { rows: list.length } };
       }
@@ -565,19 +565,20 @@ export async function runSustainmentTool(db: SupabaseClient, name: string, input
         if (typeof input.request === "string" && input.request.trim()) {
           const request = textArg(input.request, "request", 8_000);
           await assertAppBudget(db, spaceId);
-          const { source, costUsd } = await buildSustainmentApp(request, sustainmentName);
-          await recordAppUsage(db, spaceId, costUsd);
+          // The row first, the build behind the response: no gateway's
+          // patience decides whether an app can be made.
           const { data, error } = await db.rpc("create_sustainment_app", {
             p_space_id: spaceId,
             p_name: sustainmentName,
             p_icon: typeof input.icon === "string" ? input.icon : null,
             p_description: typeof input.description === "string" ? input.description : null,
             p_request: request,
-            p_source: source,
+            p_source: null,
           });
           if (error) throw error;
           const row = data as Record<string, unknown>;
-          return { ok: true, data: { id: row.id, name: row.name, app: true, revision: row.app_revision, dataGuide: source.dataGuide }, meta: { rows: 1 } };
+          startAppBuild(db, { id: String(row.id), spaceId, name: sustainmentName, request, revision: 0 });
+          return { ok: true, data: { id: row.id, name: row.name, app: true, building: true, note: "作っています。出来たら画面にそのまま現れます" }, meta: { rows: 1 } };
         }
         const { data, error } = await db.rpc("create_sustainment", {
           p_space_id: spaceId,

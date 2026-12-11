@@ -59,7 +59,7 @@ export function nextSustainmentOrder(rows: readonly Pick<Sustainment, 'order_ind
  *  sustainments table yet has none, rather than an error. */
 async function fetchSustainments(spaceId: string, signal?: AbortSignal): Promise<Sustainment[]> {
   // Never the app's code or data: those are read when the app opens.
-  let query = supabase.from('sustainments').select('id, activity_space_id, name, icon, description, order_index, created_by, created_at, updated_at, app_revision')
+  let query = supabase.from('sustainments').select('id, activity_space_id, name, icon, description, order_index, created_by, created_at, updated_at, app_revision, app_building')
     .eq('activity_space_id', spaceId)
     .order('order_index', { ascending: true, nullsFirst: false })
     .order('created_at', { ascending: true });

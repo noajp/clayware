@@ -48,7 +48,7 @@ export function SustainmentList({ sustainmentId, functionId, screen, onGo, onDel
   const published = functions.filter((f) => f.status === 'published');
   // One app built from a request has no functions and no setup: its own
   // navigation is inside it, and changes are asked of Clay.
-  const freeApp = (sustainment.app_revision ?? 0) > 0;
+  const freeApp = (sustainment.app_revision ?? 0) > 0 || sustainment.app_building;
   const remove = async () => {
     const message = functions.length > 0
       ? t('Delete “{name}” and its functions? This can’t be undone.', { name: sustainment.name })

@@ -17,6 +17,11 @@ export function FreeApp({ sustainment }: { sustainment: Sustainment }) {
   if (error || !app) {
     return <p className="px-8 py-8 text-[14px] text-muted-foreground">{t('Could not load this Sustainment. Try again.')}</p>;
   }
+  if (!app.source) {
+    return <p className="px-8 py-8 text-[14px] text-muted-foreground">
+      {app.buildError ?? t('Building this app… it will appear here when it is ready.')}
+    </p>;
+  }
   return (
     <div className="px-4 py-3 max-md:px-2">
       <AppRuntime key={app.revision} source={app.source} state={app.state}
