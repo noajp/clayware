@@ -24,7 +24,6 @@ function parseElementTemplate(row: Record<string, unknown>): ElementTemplate {
     name: row.name as string,
     type: (row.type as string | null) ?? null,
     status: (row.status as ElementTemplate['status']) ?? null,
-    priority: (row.priority as ElementTemplate['priority']) ?? null,
     labels: toStringArray(row.labels),
     assignee_worker_ids: toStringArray(row.assignee_worker_ids),
     description: (row.description as string | null) ?? null,

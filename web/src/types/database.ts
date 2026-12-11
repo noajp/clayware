@@ -22,7 +22,7 @@ export interface RiskThresholds {
 // A saved Element shape (Settings > Elements > Templates, el_QLT-029),
 // of the Space.
 // QuickAddElementPopup applies one by seeding its existing pill state
-// (type/status/priority/labels/assignees/description); estimated_hours has
+// (type/status/labels/assignees/description); estimated_hours has
 // no pill and is applied directly to the created Element(s) instead.
 export interface ElementTemplate {
   id: string
@@ -30,7 +30,6 @@ export interface ElementTemplate {
   name: string
   type: string | null
   status: ElementStatus | null
-  priority: ElementPriority | null
   labels: string[]
   assignee_worker_ids: string[]
   description: string | null
@@ -45,7 +44,6 @@ export interface ElementTemplateInsert {
   name: string
   type?: string | null
   status?: ElementStatus | null
-  priority?: ElementPriority | null
   labels?: string[]
   assignee_worker_ids?: string[]
   description?: string | null
@@ -57,7 +55,6 @@ export interface ElementTemplateUpdate {
   name?: string
   type?: string | null
   status?: ElementStatus | null
-  priority?: ElementPriority | null
   labels?: string[]
   assignee_worker_ids?: string[]
   description?: string | null
@@ -297,10 +294,9 @@ export interface ClaywareObjectUpdate {
 
 export type ApprovalState = 'pending' | 'approved' | 'changes_requested' | 'rejected'
 
-// Element status / priority unions — imported by call sites that need to
+// Element status union — imported by call sites that need to
 // validate user input or drop the `as any` casts on cross-row reads.
 export type ElementStatus = 'backlog' | 'todo' | 'in_progress' | 'review' | 'done' | 'blocked' | 'cancelled'
-export type ElementPriority = 'low' | 'medium' | 'high' | 'urgent'
 
 // Element Direction — 「この Element をどうしていくか」を一級フィールド化した
 // jsonb (elements.direction)。acceptance は宣言文で、チェック状態は持たない —
@@ -393,7 +389,6 @@ export interface Element {
   status: 'backlog' | 'todo' | 'in_progress' | 'review' | 'done' | 'blocked' | 'cancelled' | null
   /** The status within the stage (`status`) the Space added (work_statuses, scope 'element'); null for the stage's own. Write it with its stage (elementStatusWrite). */
   status_id?: string | null
-  priority: 'low' | 'medium' | 'high' | 'urgent' | null
   start_date: string | null  // ガントチャート用の開始日
   start_time: string | null  // 'HH:MM:SS' format (TIME column)
   due_date: string | null
@@ -434,7 +429,6 @@ export interface ElementInsert {
   labels?: string[]
   owner_id?: string | null
   status?: 'backlog' | 'todo' | 'in_progress' | 'review' | 'done' | 'blocked' | 'cancelled' | null
-  priority?: 'low' | 'medium' | 'high' | 'urgent' | null
   start_date?: string | null
   start_time?: string | null
   due_date?: string | null
@@ -464,7 +458,6 @@ export interface ElementUpdate {
   owner_id?: string | null
   status?: 'backlog' | 'todo' | 'in_progress' | 'review' | 'done' | 'blocked' | 'cancelled' | null
   status_id?: string | null
-  priority?: 'low' | 'medium' | 'high' | 'urgent' | null
   start_date?: string | null
   start_time?: string | null
   due_date?: string | null

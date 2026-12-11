@@ -7,7 +7,7 @@ function element(id: string, extra: Partial<ElementWithDetails> = {}): ElementWi
   return {
     id, title: `${id} delivery`, display_id: `ELE_${id}`, object_id: 'object',
     description: null, type: null, labels: [], owner_id: null, seq_number: null,
-    status: 'todo', priority: 'medium', start_date: null, start_time: null,
+    status: 'todo', start_date: null, start_time: null,
     due_date: '2026-09-07', due_time: null, color: null, estimated_hours: 8,
     actual_hours: null, progress: null, direction: null, order_index: null,
     is_approval: false, approval_state: null, note_id: null, phase_id: null,

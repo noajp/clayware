@@ -74,13 +74,13 @@ export function elementFor(kind, { title, description, hold = false }) {
   if (!t) throw new Error('a title is required')
   if (kind === 'decision') {
     return {
-      title: t, description, status: 'todo', priority: 'high',
+      title: t, description, status: 'todo',
       labels: ['decision'], is_approval: true, approval_state: 'pending',
     }
   }
-  if (kind === 'console') return { title: t, description, status: 'todo', priority: 'medium', labels: ['console'] }
+  if (kind === 'console') return { title: t, description, status: 'todo', labels: ['console'] }
   return {
-    title: t, description, status: 'todo', priority: 'high',
+    title: t, description, status: 'todo',
     labels: hold ? ['vessel'] : ['vessel', 'dispatch'],
   }
 }
@@ -118,14 +118,14 @@ export function moveFor(move, labels) {
 
 /**
  * An Element and its comments as text, oldest comment first. Pure.
- * @param {{ display_id: string|null, title: string, status: string, priority: string|null, labels: string[]|null,
+ * @param {{ display_id: string|null, title: string, status: string, labels: string[]|null,
  *   description: string|null }} el
  * @param {Array<{ created_at: string, author_name: string|null, content: string }>} comments
  */
 export function showText(el, comments) {
   const head = [
     `# ${el.display_id ?? ''} ${el.title}`.trim(),
-    `status: ${el.status} / priority: ${el.priority ?? '-'} / labels: ${(el.labels ?? []).join(', ') || '-'}`,
+    `status: ${el.status} / labels: ${(el.labels ?? []).join(', ') || '-'}`,
     '',
     el.description?.trim() || '(no description)',
   ]
@@ -223,7 +223,7 @@ async function cmdOpen(db) {
 async function cmdShow(db, ref) {
   const { objectId } = await context(db)
   const [el] = await db.get(`elements?object_id=eq.${objectId}&display_id=eq.${encodeURIComponent(ref)}`
-    + '&select=id,display_id,title,status,priority,labels,description')
+    + '&select=id,display_id,title,status,labels,description')
   if (!el) throw new Error(`not found in '${VESSEL_OBJECT}': ${ref}`)
   const comments = await db.get(`element_comments?element_id=eq.${el.id}&select=created_at,author_name,content&order=created_at.asc`)
   console.log(showText(el, comments))

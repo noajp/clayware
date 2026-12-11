@@ -16,14 +16,13 @@ Clayware を Clayware で開発するための規約。普段のセッション�
 
 ```sql
 select id from workers where type = 'ai_agent' and name = 'Claude';
-select e.display_id, e.title, e.status, e.priority, o.prefix
+select e.display_id, e.title, e.status, o.prefix
 from elements e join objects o on o.id = e.object_id
 join element_assignees ea on ea.element_id = e.id
 where ea.worker_id = (select id from workers where type = 'ai_agent' and name = 'Claude')
   and e.status in ('todo', 'in_progress', 'review')
   and (e.claimed_by is null or e.claim_expires_at < now())
-order by (e.phase_id is not null) desc,
-  case e.priority when 'urgent' then 0 when 'high' then 1 when 'medium' then 2 else 3 end;
+order by (e.phase_id is not null) desc, e.due_date nulls last, e.created_at;
 ```
 
 1. **取る** — `node .claude/ops/lease.mjs claim <display_id> --branch claude/<prefix>-<slug> --note "方針1行"`。`HELD` が返ったら他のセッションが作業中なので触らない。`start_date` / `due_date` が空なら入れる

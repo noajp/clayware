@@ -2902,7 +2902,6 @@ export type Database = {
           labels: Json
           name: string
           order_index: number
-          priority: string | null
           status: string | null
           type: string | null
           updated_at: string
@@ -2917,7 +2916,6 @@ export type Database = {
           labels?: Json
           name: string
           order_index?: number
-          priority?: string | null
           status?: string | null
           type?: string | null
           updated_at?: string
@@ -2932,7 +2930,6 @@ export type Database = {
           labels?: Json
           name?: string
           order_index?: number
-          priority?: string | null
           status?: string | null
           type?: string | null
           updated_at?: string
@@ -2976,7 +2973,6 @@ export type Database = {
           owner_id: string | null
           parent_id: string | null
           phase_id: string | null
-          priority: string | null
           progress: number | null
           seq_number: number | null
           start_date: string | null
@@ -3015,7 +3011,6 @@ export type Database = {
           owner_id?: string | null
           parent_id?: string | null
           phase_id?: string | null
-          priority?: string | null
           progress?: number | null
           seq_number?: number | null
           start_date?: string | null
@@ -3054,7 +3049,6 @@ export type Database = {
           owner_id?: string | null
           parent_id?: string | null
           phase_id?: string | null
-          priority?: string | null
           progress?: number | null
           seq_number?: number | null
           start_date?: string | null

@@ -24,7 +24,6 @@ export function objectToGanttBar(o: ClaywareObjectWithChildren): ElementWithDeta
     display_id: o.display_id ?? null,
     seq_number: null,
     status: 'todo',
-    priority: null,
     start_date: o.start_date,
     start_time: null,
     due_date: o.due_date,

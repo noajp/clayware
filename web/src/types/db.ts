@@ -20,7 +20,7 @@ import type * as H from './database'
 import type {
   AgentActionStatus, AgentRunMode, AgentRunStatus, AgentRunStepType, ApprovalState,
   AssetKind, AssetStatus, CodeChangeState, CommentAuthorKind, CustomColumnOptions, CustomColumnType,
-  DataTableColumnType, DataTableStatus, RiskThresholds, EdgeType, ElementDirection, ElementPriority, ElementStatus,
+  DataTableColumnType, DataTableStatus, RiskThresholds, EdgeType, ElementDirection, ElementStatus,
   IntentAlignmentKind, IntentAlignmentSeverity, IntentBindingTarget, IntentEscalationStatus,
   IntentEscalationTrigger, IntentKind, IntentLineageKind, IntentNextActionStatus, IntentPredictionRole,
   IntentRelationship, IntentStatus, IntentVerdict, InvitationRole, InvitationStatus, MeasureDirection,
@@ -64,13 +64,11 @@ interface ColumnOverrides {
     // CHECK (labels is null or jsonb_typeof(labels) = 'array')
     labels: string[] | null
     status: ElementStatus
-    priority: ElementPriority
     direction: ElementDirection | null
     approval_state: ApprovalState
   }
   element_templates: {
     status: ElementStatus
-    priority: ElementPriority
     labels: string[]
     assignee_worker_ids: string[]
   }
