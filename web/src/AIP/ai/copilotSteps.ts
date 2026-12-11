@@ -19,6 +19,13 @@ import type {
 
 export interface CopilotStepRow { type: string; title: string; detail: string | null }
 
+/** A turn in progress, in the order it happened: a run of tool calls
+ *  (`from`..`to`, indices into its tool events), or a stretch of Clay's
+ *  words. The last words block is the growing draft (`writing`). */
+export type TurnBlock =
+  | { kind: 'tools'; from: number; to: number }
+  | { kind: 'words'; text: string; writing?: boolean };
+
 const TOOL_STEP_TYPES = new Set(['action', 'write', 'error']);
 
 /** Pure. A connection_request step's ask, defensively parsed — a step
@@ -219,6 +226,8 @@ export function liveTurnFromSteps(steps: readonly CopilotStepRow[]): {
   startRequests: ChatStartProposal[];
   /** Latest non-empty progress note from thinking updates (`thought` step, chat-progress-notes). */
   progress: string | null;
+  /** The words and the tool calls in the order they came. */
+  timeline: TurnBlock[];
 } {
   const start = steps.map((s) => s.type).lastIndexOf('message');
   const toolEvents: ToolEvent[] = [];
@@ -231,6 +240,13 @@ export function liveTurnFromSteps(steps: readonly CopilotStepRow[]): {
   let progress: string | null = null;
   const segments: string[] = [];
   let draft = '';
+  const timeline: TurnBlock[] = [];
+  const noteTool = () => {
+    const at = toolEvents.length - 1;
+    const last = timeline[timeline.length - 1];
+    if (last?.kind === 'tools') last.to = at + 1;
+    else timeline.push({ kind: 'tools', from: at, to: at + 1 });
+  };
   for (const step of steps.slice(start + 1)) {
     if (step.type === 'thought' || step.type === 'memory') {
       const note = (step.title || step.detail || '').trim();
@@ -262,10 +278,10 @@ export function liveTurnFromSteps(steps: readonly CopilotStepRow[]): {
       try {
         created = createdOf(JSON.parse(step.detail ?? ''));
       } catch { /* a detail that is not the record's JSON is just a row */ }
-      if (created) toolEvents.push({ name: step.title, result: { ok: true }, created });
+      if (created) { toolEvents.push({ name: step.title, result: { ok: true }, created }); noteTool(); }
     } else if (step.type === 'reply') {
       const text = (step.detail ?? step.title).trim();
-      if (text) segments.push(text);
+      if (text) { segments.push(text); timeline.push({ kind: 'words', text }); }
     } else if (step.type === 'draft') {
       draft = step.detail ?? '';
     } else if (TOOL_STEP_TYPES.has(step.type) && !isStopStep(step)) {
@@ -297,10 +313,12 @@ export function liveTurnFromSteps(steps: readonly CopilotStepRow[]): {
         ...(created ? { created } : {}),
         ...(deleted ? { deleted } : {}),
       });
+      noteTool();
     }
   }
+  if (draft.trim()) timeline.push({ kind: 'words', text: draft, writing: true });
   const content = [...segments, ...(draft.trim() ? [draft] : [])].join('\n\n');
-  return { content, toolEvents, connections, credentials, plan, questions, startRequests, progress };
+  return { content, toolEvents, connections, credentials, plan, questions, startRequests, progress, timeline };
 }
 
 /** Pure. The conversation shown after the person stops a turn: the kept

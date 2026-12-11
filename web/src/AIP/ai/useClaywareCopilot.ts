@@ -7,7 +7,7 @@ import { resyncAfterAgentWork } from '@/Function/sync/resync';
 import { onRunPing, userStreamJoined } from '@/Function/sync/userStream';
 import { translate } from '@/Function/i18n/I18nProvider';
 import {
-  decideAgentActionById, fetchAgentActionById, fetchAgentRunState, fetchAgentRunSteps,
+  decideAgentActionById, fetchAgentActionById, fetchAgentRunState, fetchAgentRunSteps, fetchLatestMessageStepIdx,
   fetchOpenCopilotRun, insertCopilotRun, retireCopilotRun, sendCopilotMessage,
   type CopilotRunRef,
 } from './agentData';
@@ -20,7 +20,7 @@ import type { ChatEffortLevel, ChatModelId } from './claySettings';
 import type { ChatTurnUsage } from './chatMeter';
 import type { ChatRef } from './composerTriggers';
 import { AWAITING_RUNS_POLL_MS, AWAITING_RUNS_WATCH_MAX_MS, awaitingRunsNext, latestMessageStepIdx, nextPollDelayMs } from './copilotLiveSync';
-import { liveTurnFromSteps, withStoppedTurn } from './copilotSteps';
+import { liveTurnFromSteps, withStoppedTurn, type TurnBlock } from './copilotSteps';
 import { runStopOf, type RunStop } from './runStop';
 
 // ──────────────────────────────────────────────────────────────────────────
@@ -242,6 +242,9 @@ export interface CopilotMessage {
   at?: number;
   /** Live progress note from thinking.display:'updates' while streaming (CUX-07). */
   progress?: string | null;
+  /** While the turn runs: its words and tool calls in the order they came,
+   *  so the view can show what Clay said between its calls. Not kept. */
+  timeline?: TurnBlock[];
   /** Context & cost snapshot from the turn's last call (CUX-11 / chat-context-meter). */
   usage?: ChatTurnUsage;
   /** Effort level requested for this turn (CUX-10 / chat-effort-toggle). */
@@ -567,7 +570,7 @@ export function useClaywareCopilot(options: CopilotHookOptions = {}) {
    *  assistant bubble from its steps and reloading the kept record on rest (CUX-01 / CUX-21).
    *  Wakes on the run's pings (Function/sync/userStream.ts) and relaxes
    *  polling to a 5s fallback while the user's channel is joined. */
-  const follow = useCallback(async (runId: string, sessionId: string, gen: number, fromIdx = 0) => {
+  const follow = useCallback(async (runId: string, sessionId: string, gen: number, fromIdx = 0, priorMessageIdx: number | null = null) => {
     let rest: Awaited<ReturnType<typeof fetchAgentRunState>> = null;
     let live: ReturnType<typeof liveTurnFromSteps> | null = null;
     let wakeResolve: (() => void) | null = null;
@@ -603,6 +606,10 @@ export function useClaywareCopilot(options: CopilotHookOptions = {}) {
         const steps = await fetchAgentRunSteps(runId, msgCursorIdx).catch(() => null);
         if (followGenRef.current !== gen || !steps) continue;
         const latestMsgIdx = latestMessageStepIdx(steps);
+        // Just after a send the run still holds only the turn before it:
+        // its words are not this turn's, so nothing is drawn until the new
+        // turn's own message step is written.
+        if (priorMessageIdx !== null && latestMsgIdx <= priorMessageIdx) continue;
         if (latestMsgIdx > msgCursorIdx) msgCursorIdx = latestMsgIdx;
         const turn = liveTurnFromSteps(steps);
         live = turn;
@@ -615,6 +622,7 @@ export function useClaywareCopilot(options: CopilotHookOptions = {}) {
               content: turn.content,
               toolEvents: turn.toolEvents,
               progress: turn.progress,
+              timeline: turn.timeline,
               ...(turn.connections.length ? { connections: turn.connections } : {}),
               ...(turn.credentials.length ? { credentials: turn.credentials } : {}),
               ...(turn.plan?.length ? { plan: turn.plan } : {}),
@@ -818,6 +826,8 @@ export function useClaywareCopilot(options: CopilotHookOptions = {}) {
     ]);
     setStreaming(true);
     const gen = ++followGenRef.current;
+    // Where the turn before this one ends: the live view starts after it.
+    const priorMessageIdx = await fetchLatestMessageStepIdx(run.id).catch(() => null);
 
     try {
       await sendCopilotMessage(run.id, {
@@ -848,7 +858,7 @@ export function useClaywareCopilot(options: CopilotHookOptions = {}) {
 
     // Follow the run: its steps draw the live turn, and when the run rests,
     // the kept conversation — the server's record — is what shows.
-    await follow(run.id, sessionId, gen);
+    await follow(run.id, sessionId, gen, 0, priorMessageIdx);
   }, [streaming, stopping, ensureSessionId, follow, setRunId, pushQueued]);
   useEffect(() => { sendRef.current = send; }, [send]);
 

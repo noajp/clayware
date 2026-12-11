@@ -9,6 +9,26 @@ import { toKeptMessages, type CopilotMessage, type ToolEvent } from '@/AIP/ai/us
 const step = (type: string, title: string, detail: string | null = null): CopilotStepRow => ({ type, title, detail });
 
 describe('liveTurnFromSteps', () => {
+  it('keeps the words and the calls in the order they came', () => {
+    const live = liveTurnFromSteps([
+      step('message', 'Look into it'),
+      step('reply', 'I will search first.'),
+      step('action', 'web_search', JSON.stringify({ input: { query: 'a' }, rows: 3 })),
+      step('action', 'fetch', JSON.stringify({ input: { url: 'b' } })),
+      step('reply', 'Now I will write it up.'),
+      step('write', 'createElement', JSON.stringify({ input: { title: 'c' } })),
+      step('draft', '', 'Here is'),
+    ]);
+    expect(live.timeline).toEqual([
+      { kind: 'words', text: 'I will search first.' },
+      { kind: 'tools', from: 0, to: 2 },
+      { kind: 'words', text: 'Now I will write it up.' },
+      { kind: 'tools', from: 2, to: 3 },
+      { kind: 'words', text: 'Here is', writing: true },
+    ]);
+    expect(live.toolEvents.map((e) => e.name)).toEqual(['web_search', 'fetch', 'createElement']);
+  });
+
   it('reads only the turn after the latest message', () => {
     const live = liveTurnFromSteps([
       step('message', '前の質問', '前の質問'),
@@ -61,7 +81,7 @@ describe('liveTurnFromSteps', () => {
   it('no steps yet reads as an empty turn', () => {
     expect(liveTurnFromSteps([])).toEqual({
       content: '', toolEvents: [], connections: [], credentials: [],
-      plan: null, questions: [], startRequests: [], progress: null,
+      plan: null, questions: [], startRequests: [], progress: null, timeline: [],
     });
   });
 
