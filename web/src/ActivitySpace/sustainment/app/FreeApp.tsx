@@ -1,0 +1,27 @@
+'use client';
+
+import { useState } from 'react';
+import { useI18n } from '@/Function/i18n/I18nProvider';
+import { AppRuntime } from '@/Function/widget/generated/AppRuntime';
+import { useSustainmentApp } from '@/hooks/useSustainmentApp';
+import type { Sustainment } from '@/types/database';
+
+/** A Sustainment built as a free-standing app from a request: the app
+ *  itself, sandboxed, with the state the whole Space shares. Rebuilding it
+ *  is a conversation with Clay (updateSustainmentApp), not a settings page. */
+export function FreeApp({ sustainment }: { sustainment: Sustainment }) {
+  const { t } = useI18n();
+  const { app, loading, error, saveState } = useSustainmentApp(sustainment.id);
+  const [, setReady] = useState(false);
+  if (loading) return <p className="px-8 py-8 text-[14px] text-muted-foreground">{t('Loading…')}</p>;
+  if (error || !app) {
+    return <p className="px-8 py-8 text-[14px] text-muted-foreground">{t('Could not load this Sustainment. Try again.')}</p>;
+  }
+  return (
+    <div className="px-4 py-3 max-md:px-2">
+      <AppRuntime key={app.revision} source={app.source} state={app.state}
+        objectId={sustainment.id} objectName={sustainment.name}
+        preview={false} readOnly={false} onSave={saveState} onReady={setReady} />
+    </div>
+  );
+}

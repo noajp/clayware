@@ -58,7 +58,8 @@ export function nextSustainmentOrder(rows: readonly Pick<Sustainment, 'order_ind
 /** A Space's Sustainments, in their order. A Space whose database has no
  *  sustainments table yet has none, rather than an error. */
 async function fetchSustainments(spaceId: string, signal?: AbortSignal): Promise<Sustainment[]> {
-  let query = supabase.from('sustainments').select('*')
+  // Never the app's code or data: those are read when the app opens.
+  let query = supabase.from('sustainments').select('id, activity_space_id, name, icon, description, order_index, created_by, created_at, updated_at, app_revision')
     .eq('activity_space_id', spaceId)
     .order('order_index', { ascending: true, nullsFirst: false })
     .order('created_at', { ascending: true });
@@ -66,6 +67,13 @@ async function fetchSustainments(spaceId: string, signal?: AbortSignal): Promise
   const { data, error } = await query;
   if (error) {
     if (isMissingTable(error)) return [];
+    // The page can land before the free-app migration: the shelf still lists.
+    if (error.code === '42703' || error.code === 'PGRST204') {
+      const before = await supabase.from('sustainments').select('*').eq('activity_space_id', spaceId)
+        .order('order_index', { ascending: true, nullsFirst: false }).order('created_at', { ascending: true });
+      if (before.error) throw before.error;
+      return (before.data ?? []) as Sustainment[];
+    }
     throw error;
   }
   return (data ?? []) as Sustainment[];

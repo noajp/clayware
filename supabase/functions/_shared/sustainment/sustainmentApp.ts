@@ -1,0 +1,284 @@
+import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { errorMessage, type ToolDef, type ToolResult } from "../boardTools.ts";
+import { askJson } from "../modelCall.ts";
+
+// A Sustainment as a free-standing app: the person says what they want, a
+// builder with no other context writes one small web app for exactly that,
+// and the app runs sandboxed with one shared JSON state. There is no
+// definition document, no type system and no house idea of what a business
+// app is in this path — the request is the specification, and the builder
+// sees the request, the runtime API, and nothing else. The definition
+// kernel (functions, ledger, norms) stays for the apps built on it; this
+// is the way a new app comes into being.
+//
+// The app's code never receives credentials and has no network: the page
+// runs it in the same sandboxed frame as a generated canvas
+// (web/src/Function/widget/generated), and its only capability is saving
+// its own state, merged top-level key by key so two people working at once
+// both keep their change.
+
+export interface SustainmentAppSource {
+  title: string;
+  html: string;
+  css: string;
+  js: string;
+  /** How the app lays out its saved state, in the builder's words, so Clay
+   *  can read and write the app's data later without reading its code. */
+  dataGuide: string;
+}
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+export const APP_COLUMNS = "id, activity_space_id, name, app_request, app_source, app_state, app_revision";
+
+/** Pure. The builder's answer as an app, or why it is not one. The same
+ *  bounds the page enforces when it runs the app (generated/model.ts). */
+export function parseSustainmentApp(value: unknown): SustainmentAppSource {
+  if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error("the app is not an object");
+  const v = value as Record<string, unknown>;
+  for (const key of ["title", "html", "css", "js", "dataGuide"]) {
+    if (typeof v[key] !== "string") throw new Error(`the app has no ${key}`);
+  }
+  const app = v as unknown as SustainmentAppSource;
+  if (!app.title.trim() || !app.html.trim() || !app.js.trim()) throw new Error("the app is empty");
+  if (app.title.length > 100 || new TextEncoder().encode(JSON.stringify(app)).length > 120_000) {
+    throw new Error("the app is too large");
+  }
+  // HTML is presentation only; executable code belongs to js, styles to css.
+  if (/<\s*(script|iframe|frame|object|embed|base|meta|link)\b|\bon\w+\s*=|javascript\s*:/i.test(app.html)) {
+    throw new Error("the html carries scripts, frames, links or inline handlers");
+  }
+  if (/\b(fetch|XMLHttpRequest|WebSocket|localStorage|sessionStorage)\b|document\.cookie|\beval\s*\(|document\.write/.test(app.js)) {
+    throw new Error("the js reaches for the network, storage or eval, which the runtime does not have");
+  }
+  // Compiled, never run: code that does not parse is sent back to the
+  // builder here rather than failing in front of the person.
+  try {
+    new Function(`return async () => {\n${app.js}\n}`);
+  } catch (e) {
+    throw new Error(`the js does not parse: ${e instanceof Error ? e.message : String(e)}`);
+  }
+  return { title: app.title, html: app.html, css: app.css, js: app.js, dataGuide: app.dataGuide };
+}
+
+// The whole of what the builder knows. Deliberately flat: what to build is
+// the request's to say, and this says only the runtime it runs in and what
+// a finished small app looks like.
+export const APP_BUILDER_SYSTEM = `You build one small, complete web app from one request. Build exactly the app the request describes, for the people it names, in their language — not a generic system, not a platform, not a template with their words poured in. If the request is brief, make the obvious good version of that app: the few screens its daily use needs, the fields those screens need, nothing for completeness' sake.
+
+Design it from the work, not from the data. The first thing on screen is what the person came to see or do today. Navigation, if any, is the app's own few places in the words of the request. Every number shown is one somebody acts on. Empty states say how to begin. Forms ask only what the work needs, with sensible defaults, and adding a record is quick. Search, filter, sort and totals where the list will actually grow. Charts only where a chart answers a real question, drawn yourself as inline SVG.
+
+Make it look like a finished product, not a wireframe: a clear type hierarchy, generous spacing, quiet surfaces with one accent, aligned numbers, hover and focus states, responsive down to a phone. Use the host's CSS variables --background, --foreground, --muted, --muted-foreground, --primary, --primary-foreground, --border, --control-action-radius, --control-tab-radius, --control-field-radius for the neutral UI so it sits well in light and dark; a restrained accent of your own is fine. The host already shows the app's name above it, so do not repeat a large title. The host sizes the frame to your content's height: no vh units, no height:100% on html or body, no fixed-position overlays that assume a viewport (a panel that opens in the flow, or position:absolute inside a positioned container, is fine).
+
+Runtime. Vanilla HTML fragment, CSS and JavaScript. No frameworks, libraries, network, links, images from URLs, localStorage or cookies. Scripts only in js; no inline event handlers, import/export, eval or navigation. Your js runs inside an async function after the DOM exists. Use DOM APIs and addEventListener, and textContent for anything a person typed.
+
+Data. clayware.state is the app's saved JSON object, shared by everyone who uses the app, empty at first. await clayware.save(next) saves it and throws on failure; show save errors. Only the top-level keys you changed are sent, so keep each record under its own top-level key (for example "invoice:<id>": {...}) and settings under theirs, never one big array two people would overwrite. Ids: Date.now().toString(36) plus a random suffix. clayware.onChange(fn) is called with the new state when someone else saves; re-render without discarding what this person is typing in a focused field. Never erase saved data on startup, never invent records or figures — an app starts empty unless the request gives it real starting content. clayware.context.objectName is the app's name. Money and quantities are numbers in state, formatted for display; dates are yyyy-mm-dd strings.
+
+dataGuide: a short plain description of how you laid out the state — each top-level key pattern, the fields of each record and what they mean, the values a status can take — so another agent can read and add records correctly without reading your code.
+
+When you are given an existing app and a change, return the whole app with the change made, keeping its state layout compatible with what is already saved unless the change requires otherwise, and say so in dataGuide.`;
+
+const APP_SCHEMA = {
+  type: "object",
+  properties: {
+    title: { type: "string" },
+    html: { type: "string" },
+    css: { type: "string" },
+    js: { type: "string" },
+    dataGuide: { type: "string" },
+  },
+} as const;
+
+export interface AppBuilderDeps {
+  apiKey: string | null;
+  fetchImpl?: typeof fetch;
+}
+
+function defaultDeps(): AppBuilderDeps {
+  const env = (globalThis as { Deno?: { env: { get(k: string): string | undefined } } }).Deno?.env;
+  return { apiKey: env?.get("ANTHROPIC_API_KEY") ?? null };
+}
+
+/**
+ * One app from one request. A first answer that does not run — unparseable
+ * code, a script in the html — goes back to the builder once with what was
+ * wrong; a second failure is reported, and nothing is saved.
+ */
+export const APP_BUILDER_MODEL = "claude-sonnet-5-5" as const;
+
+export async function buildSustainmentApp(
+  request: string,
+  name: string,
+  existing?: SustainmentAppSource | null,
+  deps: AppBuilderDeps = defaultDeps(),
+): Promise<{ source: SustainmentAppSource; costUsd: number }> {
+  if (!deps.apiKey) throw new Error("このサーバーではアプリの生成が設定されていません（ANTHROPIC_API_KEY）");
+  let problem = "";
+  let costUsd = 0;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const { data, costUsd: spent } = await askJson<Record<string, unknown>>({
+      apiKey: deps.apiKey,
+      model: APP_BUILDER_MODEL,
+      system: APP_BUILDER_SYSTEM,
+      user: JSON.stringify({
+        appName: name,
+        request,
+        ...(existing ? { existingApp: existing } : {}),
+        ...(problem ? { previousAttemptFailed: problem } : {}),
+      }),
+      schema: APP_SCHEMA as unknown as Record<string, unknown>,
+      maxTokens: 24_000,
+      // Inside one chat slice: a builder that outlives the turn that asked
+      // for it delivers nothing.
+      effort: "medium",
+      timeoutMs: 100_000,
+      fetchImpl: deps.fetchImpl,
+    });
+    costUsd += spent;
+    try {
+      return { source: parseSustainmentApp(data), costUsd };
+    } catch (e) {
+      problem = e instanceof Error ? e.message : String(e);
+    }
+  }
+  throw new Error(`生成したアプリが動きませんでした（${problem}）。もう一度頼んでみてください`);
+}
+
+/** The builder spends the Space's monthly AI budget, asked before the
+ *  model and recorded after, as the file reading does. A Space whose
+ *  budget functions are not there yet builds uncounted rather than not. */
+export async function assertAppBudget(db: SupabaseClient, spaceId: string): Promise<void> {
+  const { data, error } = await db.rpc("sustainment_ai_budget", { p_space_id: spaceId });
+  if (error) {
+    if ((error as { code?: string }).code === "42501") {
+      throw new Error("アプリを作れるのは、この Space のメンバー（viewer を除く）だけです");
+    }
+    return;
+  }
+  const b = data as { budget_usd: number | string; spent_usd: number | string } | null;
+  if (b && Number(b.spent_usd) >= Number(b.budget_usd)) {
+    throw new Error("この Space の今月の AI の予算を使い切っているため、作りません。Space の owner が設定で予算を上げられます");
+  }
+}
+
+export async function recordAppUsage(db: SupabaseClient, spaceId: string, costUsd: number): Promise<void> {
+  if (!(costUsd > 0)) return;
+  const { error } = await db.rpc("record_sustainment_app_ai_usage", {
+    p_space_id: spaceId, p_model: APP_BUILDER_MODEL, p_cost_usd: costUsd,
+  });
+  if (error) console.error("[sustainment-app] usage not recorded", error.message);
+}
+
+export const APP_READ_TOOLS: ToolDef[] = [
+  {
+    name: "getSustainmentApp",
+    description: "自由アプリとして作られた Sustainment の、元の依頼（request）・データの置き方の説明（dataGuide）・今のデータ（state）・版（revision）を返す。アプリの中身について答えるとき、データを足す前に読む。includeSource: true でコード（html・css・js）も返す。",
+    input_schema: {
+      type: "object",
+      properties: {
+        id: { type: "string", description: "Sustainment の UUID（listSustainments の id）" },
+        includeSource: { type: "boolean", description: "コードも返すなら true" },
+      },
+      required: ["id"],
+      additionalProperties: false,
+    },
+  },
+];
+
+export const APP_WRITE_TOOLS: ToolDef[] = [
+  {
+    name: "updateSustainmentApp",
+    description: "自由アプリとして作られた Sustainment を、頼まれた変更で作り直す。今のアプリと変更の依頼をビルダーに渡し、保存されたデータはそのまま残る。画面や機能を変えるときはこれを使う（定義書の道具は使わない）。",
+    input_schema: {
+      type: "object",
+      properties: {
+        id: { type: "string", description: "Sustainment の UUID" },
+        request: { type: "string", description: "何をどう変えるか。本人の言葉をそのまま、文脈が要る分だけ補って" },
+      },
+      required: ["id", "request"],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "updateSustainmentAppData",
+    description: "自由アプリのデータを書き換える。先に getSustainmentApp で dataGuide と今の state を読み、その置き方どおりに、変えるトップレベルのキーだけを set に、消すキーを unset に渡す（ほかのキーはそのまま残る）。会話で頼まれた記録の追加・修正はこれで行う。",
+    input_schema: {
+      type: "object",
+      properties: {
+        id: { type: "string", description: "Sustainment の UUID" },
+        set: { type: "object", description: "置くキー → 値（dataGuide の形で）" },
+        unset: { type: "array", items: { type: "string" }, description: "消すキー" },
+      },
+      required: ["id"],
+      additionalProperties: false,
+    },
+  },
+];
+
+export const APP_TOOL_NAMES = new Set([...APP_READ_TOOLS, ...APP_WRITE_TOOLS].map((t) => t.name));
+
+interface AppRow {
+  id: string;
+  activity_space_id: string;
+  name: string;
+  app_request: string | null;
+  app_source: SustainmentAppSource | null;
+  app_state: Record<string, unknown>;
+  app_revision: number;
+}
+
+export async function runAppTool(
+  db: SupabaseClient,
+  name: string,
+  input: Record<string, unknown>,
+  deps: AppBuilderDeps = defaultDeps(),
+): Promise<ToolResult> {
+  try {
+    const id = typeof input.id === "string" ? input.id.trim() : "";
+    if (!UUID.test(id)) throw new Error("id は UUID で渡してください");
+    const { data, error } = await db.from("sustainments").select(APP_COLUMNS).eq("id", id).maybeSingle();
+    if (error) throw error;
+    const row = data as AppRow | null;
+    if (!row) return { ok: false, error: "その Sustainment は見つかりません" };
+    if (!row.app_source) {
+      return { ok: false, error: "この Sustainment は自由アプリではありません（定義書の機能でできています）。listSustainments の functions を見てください" };
+    }
+    if (name === "getSustainmentApp") {
+      const { html, css, js, ...rest } = row.app_source;
+      return {
+        ok: true,
+        data: {
+          id: row.id, name: row.name, request: row.app_request, revision: row.app_revision,
+          ...rest, state: row.app_state ?? {},
+          ...(input.includeSource === true ? { source: { html, css, js } } : {}),
+        },
+      };
+    }
+    if (name === "updateSustainmentApp") {
+      const request = typeof input.request === "string" ? input.request.trim() : "";
+      if (!request) throw new Error("request を渡してください");
+      if (request.length > 8_000) throw new Error("request は 8000 文字までです");
+      await assertAppBudget(db, row.activity_space_id);
+      const { source, costUsd } = await buildSustainmentApp(request, row.name, row.app_source, deps);
+      await recordAppUsage(db, row.activity_space_id, costUsd);
+      const { data: rows, error: writeError } = await db.from("sustainments")
+        .update({ app_source: source, app_revision: row.app_revision + 1, updated_at: new Date().toISOString() })
+        .eq("id", id).eq("app_revision", row.app_revision).select("id, app_revision");
+      if (writeError) throw writeError;
+      if (!rows?.length) return { ok: false, error: "作っている間にこのアプリが変わったか、変える権限がありません（作った人か Space の owner だけが変えられます）。読み直してからもう一度どうぞ" };
+      return { ok: true, data: { id, name: row.name, revision: row.app_revision + 1, dataGuide: source.dataGuide } };
+    }
+    // updateSustainmentAppData
+    const set = input.set ?? {};
+    const unset = input.unset ?? [];
+    if (!set || typeof set !== "object" || Array.isArray(set)) throw new Error("set はオブジェクトで渡してください");
+    if (!Array.isArray(unset) || unset.some((k) => typeof k !== "string")) throw new Error("unset は文字列の配列で渡してください");
+    if (!Object.keys(set).length && !unset.length) return { ok: false, error: "set か unset のどちらかを渡してください" };
+    const { data: state, error: mergeError } = await db.rpc("merge_sustainment_app_state", {
+      p_sustainment_id: id, p_set: set, p_unset: unset,
+    });
+    if (mergeError) throw mergeError;
+    return { ok: true, data: { id, state } };
+  } catch (e) {
+    return { ok: false, error: errorMessage(e) };
+  }
+}

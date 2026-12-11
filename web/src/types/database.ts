@@ -2046,6 +2046,9 @@ export interface Sustainment {
   created_by: string | null
   created_at: string
   updated_at: string
+  /** Above zero when this Sustainment is a free-standing app built from a
+   *  request; the source and state are read on their own, not with the list. */
+  app_revision?: number
 }
 
 /** One function of a Sustainment (billing, expenses, deals …): its

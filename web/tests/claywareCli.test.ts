@@ -239,7 +239,7 @@ describe('running a command line', () => {
     const stdout = sink();
     const stderr = sink();
     const fetchImpl = async () => { throw new Error('no network expected'); };
-    let code = await run(['create-sustainment', '--space-id', UUID, '--name', 'x', '--dry-run'], { env: {}, io, fetchImpl, stdout, stderr });
+    let code = await run(['create-sustainment', '--space-id', UUID, '--name', 'x', '--request', 'x', '--dry-run'], { env: {}, io, fetchImpl, stdout, stderr });
     expect(code).toBe(EXIT.ok);
     expect(JSON.parse(stdout.text)).toMatchObject({ method: 'POST', url: '$CLAYWARE_API/sustainments' });
 
@@ -310,7 +310,7 @@ describe('the sim profile', () => {
 
   it('fills in the Space on a write that requires it', async () => {
     const { calls, fetchImpl } = capture();
-    const code = await run(['create-sustainment', '--name', 'x', '--profile', 'sim'], { env: {}, io, fetchImpl, stdout: sink(), stderr: sink() });
+    const code = await run(['create-sustainment', '--name', 'x', '--request', 'x', '--profile', 'sim'], { env: {}, io, fetchImpl, stdout: sink(), stderr: sink() });
     expect(code).toBe(EXIT.ok);
     expect(JSON.parse(String(calls[0].init.body)).spaceId).toBe(SIM);
   });
@@ -319,7 +319,7 @@ describe('the sim profile', () => {
     const fetchImpl = async () => { throw new Error('no network expected'); };
     for (const argv of [
       ['list-sustainments', '--space-id', UUID, '--profile', 'sim'],
-      ['create-sustainment', '--profile', 'sim', '--json', JSON.stringify({ spaceId: UUID, name: 'x' })],
+      ['create-sustainment', '--profile', 'sim', '--json', JSON.stringify({ spaceId: UUID, name: 'x', request: 'x' })],
     ]) {
       const stderr = sink();
       expect(await run(argv, { env: {}, io, fetchImpl, stdout: sink(), stderr })).toBe(EXIT.usage);
