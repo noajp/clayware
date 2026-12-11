@@ -65,9 +65,8 @@ export function ModePanel({ activeView, onNavigate, onViewChange, phone = false,
   }
   return (
     <ButtonAppearanceProvider appearance="navigation">
-      {/* The Inbox list is read, not just picked from: its subjects need the
-          room to show a line, so it is wider than the other panels. */}
-      <aside className={`island-sidebar flex ${mode === 'inbox' ? 'w-[320px] max-w-[40%]' : 'w-[var(--sidebar-width)]'} shrink-0 flex-col overflow-hidden border-r border-[var(--gloss-rim)] bg-card`}>{body}</aside>
+      {/* Every panel, the Inbox's included, is as wide as the sidebar. */}
+      <aside className="island-sidebar flex w-[var(--sidebar-width)] shrink-0 flex-col overflow-hidden border-r border-[var(--gloss-rim)] bg-card">{body}</aside>
     </ButtonAppearanceProvider>
   );
 }
