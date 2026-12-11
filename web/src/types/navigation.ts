@@ -9,6 +9,9 @@ export interface ElementReturn {
   visionId?: string | null;
 }
 
+/** The My profile page's tabs. */
+export type ProfileTab = 'overview' | 'notes' | 'elements' | 'calendar';
+
 export interface NavigationState {
   /** The Files App's page and open file within this window tab. */
   files?: FilesRoute;
@@ -61,4 +64,6 @@ export interface NavigationState {
   strategyCreate?: boolean | null;
   documentId?: string | null;
   canvasId?: string | null;
+  /** The tab the My profile page shows. null = its Overview. */
+  profileTab?: ProfileTab | null;
 }

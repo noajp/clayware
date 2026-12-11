@@ -17,7 +17,7 @@ import type { CopilotSubject } from '@/AIP/ai/useClaywareCopilot';
 import { CopilotProvider, useCopilotConversation } from '@/AIP/ai/CopilotProvider';
 import type { AppTab } from '@/Frame/appTab';
 import { forwardAfterNavigation, recordNavigation, routeKeyOf, stepBack, stepForward, type HistoryStep } from '@/Frame/historyState';
-import { shownView } from '@/Frame/shownView';
+import { retiredScreen, shownView } from '@/Frame/shownView';
 import { isItemScreen, newTab, openScreen } from '@/Frame/tabState';
 import { navigationAfterSpaceChange, navigationForView } from '@/Frame/navigationState';
 import type { NavigationState } from '@/types/navigation';
@@ -143,7 +143,7 @@ const SIDEBAR_PHONE_WIDTH = 768;
 // preference, so it does not go through user_preferences.
 const SIDEBAR_COLLAPSED_KEY = 'clayware:sidebarCollapsed';
 // The screens drawn without the sidebar.
-const SIDEBARLESS_VIEWS = new Set<string>(['ai', 'inbox', 'sustainment-console', 'calendar', 'schedule', 'my-elements']);
+const SIDEBARLESS_VIEWS = new Set<string>(['ai', 'inbox', 'sustainment-console', 'calendar', 'schedule', 'profile']);
 
 function readSidebarCollapsedChoice(): boolean | null {
   if (typeof window === 'undefined') return null;
@@ -317,9 +317,15 @@ function WorkspaceContent({
 
   // A screen that came to rest naming nothing is the Vision's page from here
   // on, so leaving it is remembered as leaving that.
-  if (tabs.some((tab) => shownView(tab.activeView, tab.navigation) !== tab.activeView)) {
-    setTabs(tabs.map((tab) => ({ ...tab, activeView: shownView(tab.activeView, tab.navigation) })));
-  }
+  // A view the shell no longer has (the opening-view setting's My Elements)
+  // lands where it lives now.
+  const settled = (tab: AppTab): AppTab => {
+    const retired = retiredScreen(tab.activeView);
+    const base = retired ? { ...tab, activeView: retired.view, navigation: { ...tab.navigation, ...retired.navigation } } : tab;
+    const view = shownView(base.activeView, base.navigation);
+    return view === base.activeView ? base : { ...base, activeView: view };
+  };
+  if (tabs.some((tab) => settled(tab) !== tab)) setTabs(tabs.map(settled));
   const storedTab = tabs.find(t => t.id === activeTabId) ?? tabs[0];
   const activeTab = storedTab;
 
@@ -492,13 +498,13 @@ function WorkspaceContent({
   // keeps whatever is open in it. Unlike a sidebar row it leaves the phone's
   // drawer open, so the place's list can be chosen from next.
   // Clay (the Agent's chat) and Inbox are whole screens: their own list
-  // stands where the sidebar would. Calendar and My Elements list nothing
+  // stands where the sidebar would. Calendar and My profile list nothing
   // to pick from, so they take the whole width too.
   // The Sustainment console lists the vessel's parts on its own left.
   const sidebarless = SIDEBARLESS_VIEWS.has(activeTab.activeView);
   const handleRailSelect = (section: RailSection) => {
     // Clay opens the Agent's chat in one press, even from its own place
-    // (Inbox, My Elements, Calendar).
+    // (Inbox, My profile, Calendar).
     if (section === 'assistant') { if (activeTab.activeView !== 'ai') setActiveView('ai'); return; }
     if (section === 'inbox') { if (activeTab.activeView !== 'inbox') setActiveView('inbox'); return; }
     if (section === 'calendar') { if (railSectionOf(activeTab.activeView) !== 'calendar') setActiveView('calendar'); return; }
@@ -798,7 +804,7 @@ function WorkspaceContent({
 
   // Views that read nothing from the Space's Objects paint without waiting
   // for them — and without being blocked when they fail.
-  const standsAlone = ['inbox', 'profile', 'my-elements'].includes(activeTab.activeView);
+  const standsAlone = ['inbox', 'profile'].includes(activeTab.activeView);
   if (loading && !standsAlone) {
     return <AppShellSkeleton />;
   }

@@ -137,7 +137,7 @@ export function ModeRail({ active, onSelect, activeView, sustainmentId, onOpenSu
         </button>
       </div>
       <RailAccount profileOpen={activeView === 'profile'} settingsOpen={activeView === 'settings'}
-        onOpenProfile={() => onOpenView('profile')} onOpenView={onOpenView} onSettings={onSettings}>
+        onOpenProfile={() => onOpenView('profile')} onSettings={onSettings}>
         {RAIL_SECTIONS.filter((s) => s.foot).map(({ id, label, icon: Icon }) => {
           const on = active === id;
           const name = t(label);

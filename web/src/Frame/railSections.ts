@@ -42,7 +42,7 @@ const SECTION_OF_VIEW: Partial<Record<string, RailSection>> = {
 
 /** Pure. The rail place a view belongs to; null for one under none of them
  *  (Settings, a Sustainment, the person's own screens opened from the
- *  profile — My Elements — and the tools opened from a page: Table,
+ *  avatar — My profile — and the tools opened from a page: Table,
  *  Artifacts). */
 export function railSectionOf(view: string): RailSection | null {
   return SECTION_OF_VIEW[view] ?? null;

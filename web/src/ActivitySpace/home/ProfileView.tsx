@@ -2,6 +2,7 @@
 
 import { formatDateTime } from '@/Function/shared/dateUtils';
 import { useMemo, useState } from 'react';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { FileText, Pencil } from '@/ui/icons';
 import { Button } from '@/ui/button';
 import { useAuthContext } from '@/providers/AuthProvider';
@@ -17,29 +18,39 @@ import { useActivitySpaces, useSpaceRole } from '@/Function/space/data';
 import { useNowMinute } from '@/Function/shared/useNow';
 import { MyCalendarView } from '@/ActivitySpace/home/MyCalendarView';
 import { useSelfWorker } from '@/hooks/teamData';
+import { fetchMyElements } from '@/hooks/myElementsData';
 import { useNotes } from '@/hooks/useNotesDb';
 import { useActiveSpaceId } from '@/Function/space/activeSpaceStore';
 import { useI18n } from '@/Function/i18n/I18nProvider';
-import type { NavigationState } from '@/types/navigation';
+import type { NavigationState, ProfileTab } from '@/types/navigation';
 
 interface Props {
+  /** The tab shown; null opens the Overview. */
+  tab?: ProfileTab | null;
   onNavigate: (nav: Partial<NavigationState>) => void;
   onViewChange?: (view: string) => void;
   onOpenSettings: () => void;
 }
 
-type ProfileTab = 'overview' | 'elements' | 'notes' | 'calendar';
-
-// The Profile page is the person's own page, read like a contact card: the
+// My profile is the person's own page, read like a contact card: the
 // avatar and name, who they are in this Space, a line of facts (their local
 // time, handle, email) and their bio; under it, tabs — an Overview of what
-// matters about their work now, their Elements, their Notes and their
-// Calendar.
-export function ProfileView({ onNavigate, onViewChange, onOpenSettings }: Props) {
+// matters about their work now, their Notes, their Elements and their
+// Calendar. The tab rides on the screen's navigation, so a reload, ⌘K and
+// the avatar menu land on the one asked for.
+export function ProfileView({ tab: openTab, onNavigate, onViewChange, onOpenSettings }: Props) {
   const { t } = useI18n();
   const { user, profile } = useAuthContext();
   const spaceId = useActiveSpaceId();
-  const [tab, setTab] = useState<ProfileTab>('overview');
+  const tab: ProfileTab = openTab ?? 'overview';
+  const setTab = (id: ProfileTab) => onNavigate({ profileTab: id === 'overview' ? null : id });
+  // The same cache as the Elements tab, for the count on its tab.
+  const mine = useQuery({
+    queryKey: ['my-elements', user?.id ?? null] as const,
+    queryFn: () => fetchMyElements(user!.id),
+    enabled: !!user?.id,
+    placeholderData: keepPreviousData,
+  });
   // My Elements' filter, display and add stand in the tab row.
   const [controlsSlot, setControlsSlot] = useState<HTMLDivElement | null>(null);
   const spaces = useActivitySpaces().data;
@@ -64,17 +75,17 @@ export function ProfileView({ onNavigate, onViewChange, onOpenSettings }: Props)
     onNavigate({ noteFolderId: node?.id ?? null, noteSectionId: null, noteId: id });
   };
 
-  const tabs: { id: ProfileTab; label: string; icon: React.ComponentType<{ size?: number }> }[] = [
+  const tabs: { id: ProfileTab; label: string; icon: React.ComponentType<{ size?: number }>; count?: number }[] = [
     { id: 'overview', label: 'Overview', icon: NavHomeIcon },
-    { id: 'elements', label: 'Elements', icon: ElementIcon },
-    { id: 'notes', label: 'Note', icon: FileText },
+    { id: 'notes', label: 'Note', icon: FileText, count: notesLoading ? undefined : myNotes.length },
+    { id: 'elements', label: 'Elements', icon: ElementIcon, count: mine.data?.elements.length },
     { id: 'calendar', label: 'Calendar', icon: NavCalendarIcon },
   ];
 
   return (
     <div className="flex h-full min-h-0 flex-col bg-card">
       <IslandHeader
-        crumbs={[{ id: 'profile', label: t('Profile') }]}
+        crumbs={[{ id: 'profile', label: t('My profile') }]}
         actions={
           <Button variant="secondary" size="xs" onClick={onOpenSettings}>
             <Pencil size={12} />

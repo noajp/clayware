@@ -12,3 +12,11 @@ export function shownView(view: string, navigation: Partial<NavigationState>): s
     default: return view;
   }
 }
+
+/** Pure. A view the shell no longer has, read as the screen that holds it
+ *  now, for a stored screen, the opening-view setting or a stray link: My
+ *  Elements is the Elements tab of My profile. Null for a view in use. */
+export function retiredScreen(view: string): { view: string; navigation: Partial<NavigationState> } | null {
+  if (view === 'my-elements') return { view: 'profile', navigation: { profileTab: 'elements' } };
+  return null;
+}

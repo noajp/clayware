@@ -289,8 +289,8 @@ export function MyElementsView({ onRefresh, onNavigate, onViewChange, embedded =
         onRefresh={fetchMine}
         onNavigateRoot={() => {
           setDetailId(null);
-          onViewChange?.('my-elements');
-          onNavigate?.({ objectId: null });
+          onViewChange?.('profile');
+          onNavigate?.({ objectId: null, profileTab: 'elements' });
         }}
         onNavigateObject={() => {
           // Personal Elements have no Object — no-op.

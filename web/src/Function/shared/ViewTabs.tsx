@@ -15,7 +15,8 @@ export const VIEW_TAB_REST = 'ring-1 ring-inset ring-[var(--border-default)]';
 export const VIEW_TAB_SIZE = 'md' as const;
 
 export function ViewTabs<T extends string>({ tabs, active, onSelect, label, actions }: {
-  tabs: readonly { id: T; label: string; icon?: React.ComponentType<{ size?: number }> }[];
+  /** `count`: how many things the view lists, drawn after its name. */
+  tabs: readonly { id: T; label: string; icon?: React.ComponentType<{ size?: number }>; count?: number }[];
   active: T;
   onSelect: (id: T) => void;
   /** What the tabs choose between, for assistive tech. */
@@ -25,19 +26,26 @@ export function ViewTabs<T extends string>({ tabs, active, onSelect, label, acti
 }) {
   const { t } = useI18n();
   return (
-    <div role="tablist" aria-label={label} className="flex shrink-0 items-center gap-1.5 bg-transparent py-2 pl-[19px] pr-4">
+    // On a narrow window the strip scrolls sideways rather than cutting a
+    // view off; each tab keeps its width.
+    <div role="tablist" aria-label={label} className="no-scrollbar flex shrink-0 items-center gap-1.5 overflow-x-auto bg-transparent py-2 pl-[19px] pr-4">
       {tabs.map((v) => {
         const Icon = v.icon;
         const isActive = active === v.id;
         return (
           <Button key={v.id} type="button" shape="tab" size={VIEW_TAB_SIZE} role="tab" aria-selected={isActive}
-            variant={isActive ? 'secondary' : 'ghost'} className={isActive ? undefined : VIEW_TAB_REST} onClick={() => onSelect(v.id)}>
+            variant={isActive ? 'secondary' : 'ghost'} className={`shrink-0 ${isActive ? '' : VIEW_TAB_REST}`} onClick={() => onSelect(v.id)}>
             {Icon && <span className={isActive ? 'text-foreground' : 'text-muted-foreground'}><Icon size={14} /></span>}
             {t(v.label)}
+            {v.count !== undefined && (
+              <span className="inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-md bg-[var(--surface-muted)] px-1.5 text-[11px] font-medium tabular-nums text-muted-foreground">
+                {v.count}
+              </span>
+            )}
           </Button>
         );
       })}
-      {actions && <div className="ml-auto flex items-center">{actions}</div>}
+      {actions && <div className="ml-auto flex shrink-0 items-center">{actions}</div>}
     </div>
   );
 }

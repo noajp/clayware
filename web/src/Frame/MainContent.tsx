@@ -23,7 +23,6 @@ const VisionView = dynamic(() => import('@/ActivitySpace/strategy/vision/VisionV
 const PeopleView = dynamic(() => import('@/ActivitySpace/people/PeopleView').then(m => m.PeopleView), { ssr: false, loading: viewLoading });
 const NotebookSurface = dynamic(() => import('@/ActivitySpace/artifacts/notebook/NotebookSurface').then(m => m.NotebookSurface), { ssr: false, loading: viewLoading });
 const ElementScreen = dynamic(() => import('@/ActivitySpace/execution/element/ElementScreen').then(m => m.ElementScreen), { ssr: false, loading: viewLoading });
-const MyElementsView = dynamic(() => import('@/ActivitySpace/home/MyElementsView').then(m => m.MyElementsView), { ssr: false, loading: viewLoading });
 const ObjectScreen = dynamic(() => import('@/ActivitySpace/execution/object/ObjectScreen').then(m => m.ObjectScreen), { ssr: false, loading: viewLoading });
 const TableView = dynamic(() => import('@/ActivitySpace/table').then(m => m.TableView), { ssr: false, loading: viewLoading });
 const FilesView = dynamic(() => import('@/ActivitySpace/artifacts').then(m => m.FilesView), { ssr: false, loading: viewLoading });
@@ -151,16 +150,6 @@ export function MainContent({ activeActivity, navigation, onNavigate, onViewChan
             </div>
           )}
 
-          {activeActivity === 'my-elements' && (
-            <div className="flex-1 flex flex-col overflow-hidden bg-card">
-              <MyElementsView
-                onRefresh={onRefresh}
-                onNavigate={onNavigate}
-                onViewChange={onViewChange}
-              />
-            </div>
-          )}
-
           {activeActivity === 'objects' && navigation.objectId && (
             <ObjectScreen
               navigation={navigation}
@@ -204,7 +193,7 @@ export function MainContent({ activeActivity, navigation, onNavigate, onViewChan
           {/* The AI on a screen of its own — the same conversation as the pop-up. */}
           {activeActivity === 'ai' && <ClaywareCopilotPanel variant="page" open onOpenChange={() => {}} subject={aiSubject} onMinimize={onMinimizeAi} />}
 
-          {activeActivity === 'profile' && <ProfileView onOpenSettings={onOpenSettings} onNavigate={onNavigate} onViewChange={onViewChange} />}
+          {activeActivity === 'profile' && <ProfileView tab={navigation.profileTab ?? null} onOpenSettings={onOpenSettings} onNavigate={onNavigate} onViewChange={onViewChange} />}
 
           {/* Over whatever is open: the "+" and a Vision's page both ask for it. */}
           {navigation.strategyCreate && (

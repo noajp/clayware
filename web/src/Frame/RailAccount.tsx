@@ -6,14 +6,14 @@ import { WorkerAvatar } from '@/Function/shared/WorkerAvatar';
 import { useI18n } from '@/Function/i18n/I18nProvider';
 import { LogOut, Settings } from '@/ui/icons';
 import { Popover, PopoverContent, PopoverTrigger } from '@/ui/popover';
-import { NavCalendarIcon, NavMyTasksIcon, NavNoteIcon } from '@/Frame/sidebar/NavIcons';
 import { ProfileMenu } from '@/Frame/sidebar/ProfileMenu';
 
 // The foot of the ModeRail: what the rail hands in (Inbox), the gear to
 // Settings, and under it, last, who
 // you are — your face, with a dot for whether this window is connected. The
-// face opens the account card (ProfileMenu): the Profile from its header,
-// then Note, My Elements and Calendar, then Settings and signing out. Online
+// face opens the account card (ProfileMenu): its header opens My profile —
+// the page whose tabs hold the person's Notes, Elements and Calendar — and
+// under it, Settings and signing out. Online
 // and offline are the browser's own reading of the network, so what it says
 // is true of this window.
 
@@ -23,14 +23,12 @@ const subscribe = (fn: () => void) => {
   return () => { window.removeEventListener('online', fn); window.removeEventListener('offline', fn); };
 };
 
-export function RailAccount({ profileOpen, settingsOpen, onOpenProfile, onOpenView, onSettings, children }: {
+export function RailAccount({ profileOpen, settingsOpen, onOpenProfile, onSettings, children }: {
   /** The Profile is the open screen. */
   profileOpen: boolean;
   /** Settings is the open screen. */
   settingsOpen: boolean;
   onOpenProfile: () => void;
-  /** Open one of the person's own screens (Note, My Elements, Calendar). */
-  onOpenView: (view: string) => void;
   onSettings: () => void;
   /** Buttons drawn above the gear. */
   children?: ReactNode;
@@ -63,17 +61,14 @@ export function RailAccount({ profileOpen, settingsOpen, onOpenProfile, onOpenVi
             </span>
           </button>
         </PopoverTrigger>
-        <PopoverContent aria-label={t('Profile')} side="right" align="end" sideOffset={8} className="w-auto border-0 bg-transparent p-0 shadow-none">
+        <PopoverContent aria-label={t('My profile')} side="right" align="end" sideOffset={8} className="w-auto border-0 bg-transparent p-0 shadow-none">
           <ProfileMenu
             name={name ?? ''}
             email={user?.email ?? ''}
             avatar={<WorkerAvatar worker={me} size={32} />}
             onOpenProfile={() => { setMenuOpen(false); onOpenProfile(); }}
             items={[
-              { id: 'note', label: t('Note'), icon: <NavNoteIcon size={16} />, onSelect: () => { setMenuOpen(false); onOpenView('note'); } },
-              { id: 'my-elements', label: t('My Elements'), icon: <NavMyTasksIcon size={16} />, onSelect: () => { setMenuOpen(false); onOpenView('my-elements'); } },
-              { id: 'calendar', label: t('Calendar'), icon: <NavCalendarIcon size={16} />, onSelect: () => { setMenuOpen(false); onOpenView('calendar'); } },
-              { id: 'settings', label: t('Settings'), icon: <Settings size={16} />, separated: true, onSelect: () => { setMenuOpen(false); onSettings(); } },
+              { id: 'settings', label: t('Settings'), icon: <Settings size={16} />, onSelect: () => { setMenuOpen(false); onSettings(); } },
               { id: 'sign-out', label: t('Sign out'), icon: <LogOut size={16} />, onSelect: () => { setMenuOpen(false); void signOut(); } },
             ]}
           />

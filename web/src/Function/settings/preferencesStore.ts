@@ -58,6 +58,8 @@ const EMOTICONS_KEY = 'clayware:pref:convert-emoticons';
 // A stored value with no view behind it any more (the retired 'Now')
 // opens the Inbox.
 const HOME_VIEW_TO_VIEW_ID: Record<HomeView, string> = {
+  // My Elements is the Elements tab of My profile; the shell reads this
+  // retired id as that tab (Frame/shownView.ts).
   'My Elements': 'my-elements',
   Inbox: 'inbox',
   Calendar: 'calendar',
