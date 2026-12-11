@@ -41,7 +41,6 @@ interface MainContentProps {
   onViewChange?: (view: string) => void;
   /** Open a screen and what it shows in this tab, as one step of its history. */
   onOpenHere?: (view: string, nav?: Partial<NavigationState>) => void;
-  onOpenSettings: () => void;
   onRefresh?: () => void;
   pendingNewNote?: number;
   onNewNoteHandled?: () => void;
@@ -52,7 +51,7 @@ interface MainContentProps {
   aiSubject?: CopilotSubject;
 }
 
-export function MainContent({ activeActivity, navigation, onNavigate, onViewChange, onOpenHere, onOpenSettings, onRefresh, pendingNewNote, onNewNoteHandled, onMinimizeAi, aiSubject }: MainContentProps) {
+export function MainContent({ activeActivity, navigation, onNavigate, onViewChange, onOpenHere, onRefresh, pendingNewNote, onNewNoteHandled, onMinimizeAi, aiSubject }: MainContentProps) {
   const notebookVisible = activeActivity === 'note';
   // The notebook stays mounted once opened (it keeps its editor state while
   // hidden), but it is not loaded until the user first opens it.
@@ -193,7 +192,7 @@ export function MainContent({ activeActivity, navigation, onNavigate, onViewChan
           {/* The AI on a screen of its own — the same conversation as the pop-up. */}
           {activeActivity === 'ai' && <ClaywareCopilotPanel variant="page" open onOpenChange={() => {}} subject={aiSubject} onMinimize={onMinimizeAi} />}
 
-          {activeActivity === 'profile' && <ProfileView tab={navigation.profileTab ?? null} onOpenSettings={onOpenSettings} onNavigate={onNavigate} onViewChange={onViewChange} />}
+          {activeActivity === 'profile' && <ProfileView tab={navigation.profileTab ?? null} onNavigate={onNavigate} onViewChange={onViewChange} />}
 
           {/* Over whatever is open: the "+" and a Vision's page both ask for it. */}
           {navigation.strategyCreate && (
