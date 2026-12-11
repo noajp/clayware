@@ -86,6 +86,8 @@ export const OBJECT_DRAG_PREFIX = 'obj:';
 // Droppable id of a section band's header row, so an Element can be dropped
 // onto a section — the only way into an empty one.
 export const SECTION_DROP_PREFIX = 'sec:';
+// Sortable id of a section band, picked up to move the whole section.
+export const SECTION_DRAG_PREFIX = 'secdrag:';
 
 /** What a list whose bands are an Object's sections can do with them. The
  *  host owns the writes; the table only says what the user asked for. */
@@ -94,8 +96,9 @@ export interface ListSectionEditor {
   onRename: (sectionId: string, name: string) => void | Promise<void>;
   /** `count` is how many Elements the band holds, for the confirmation. */
   onDelete: (sectionId: string, name: string, count: number) => void | Promise<void>;
-  /** Move the section one place up (-1) or down (+1). */
-  onStep: (sectionId: string, dir: -1 | 1) => void | Promise<void>;
+  /** Save the sections' order (every section's id, top to bottom), after
+   *  one was dragged to a new place. */
+  onReorder: (orderedIds: string[]) => void | Promise<void>;
   /** An Element dropped into another section's band: file it there, and
    *  save that band's order (every row's id, top to bottom, the moved one
    *  in place). */

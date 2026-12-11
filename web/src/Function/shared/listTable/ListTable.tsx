@@ -18,7 +18,7 @@ import { getElementProgress } from '@/Function/shared/ElementProgressMark';
 import { useListColumns, sortElements, NAME_COL_KEY, type ColumnId, type DataColumn, type ColumnEntity } from '@/Function/shared/listTable/useListColumns';
 import { refreshAwaitingAnswers, useAwaitingAnswerElementIds } from '@/hooks/awaitingAnswerData';
 import { useQuestionNotificationCount, useUnreadCommentElementIds } from '@/hooks/notificationData';
-import { EMPTY_CUSTOM_COLUMNS, EMPTY_ELEMENT_TYPES, EMPTY_WORKERS, EMPTY_ELEMENT_IDS, type ElementUpdate, type ListSection, type ListSectionEditor, HEADER_DRAG_PREFIX, OBJECT_DRAG_PREFIX, SECTION_DROP_PREFIX, DROP_LINE_CLASS, dropLineVar, ROW_ROUND_BASE, STICKY_TINT_HOVER, LEAD_CELL, LEAD_CELL_HOVER, signalsTrackWidth } from './shared';
+import { EMPTY_CUSTOM_COLUMNS, EMPTY_ELEMENT_TYPES, EMPTY_WORKERS, EMPTY_ELEMENT_IDS, type ElementUpdate, type ListSection, type ListSectionEditor, HEADER_DRAG_PREFIX, OBJECT_DRAG_PREFIX, SECTION_DROP_PREFIX, SECTION_DRAG_PREFIX, DROP_LINE_CLASS, dropLineVar, ROW_ROUND_BASE, STICKY_TINT_HOVER, LEAD_CELL, LEAD_CELL_HOVER, signalsTrackWidth } from './shared';
 import { FIRST_ROWS, WINDOW_FROM, splitRange, widenRange, windowRange, type RowRange } from './rowWindow';
 import { clampWidth, NAME_SPEC, tableLayout } from './columnWidths';
 
@@ -45,7 +45,11 @@ function naturalWidth(content: HTMLElement): number {
 
 import { ElementRow } from './ElementRow';
 import { moveAcrossSections, reorderWithinSections } from './rowReorder';
-import { AddSectionRow, DroppableBandRow, SectionMenu, SectionNameInput } from './SectionParts';
+import { AddSectionRow, DroppableBandRow, SectionNameInput } from './SectionParts';
+import { moveSection } from '@/Function/shared/listControls/sectionPartition';
+import { Button } from '@/ui/button';
+import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuSeparator, ContextMenuTrigger } from '@/ui/context-menu';
+import { MenuIcon } from '@/ui/icons/MenuIcon';
 import { ObjectRow } from './ObjectRow';
 import { ColumnHeader, ResizeHandle, FieldsMenu } from './ColumnHeaderMenu';
 import { useI18n } from '@/Function/i18n/I18nProvider';
@@ -197,6 +201,11 @@ interface ListTableProps {
  * optional Element rows (priority/status/due in extra columns), and inline
  * "Add" footers.
  */
+// A section band's two halves (the fold mark's cell and the name's) light
+// together, edge to edge, whether the band is pointed at or one of its
+// controls has keyboard focus — the tint is the band's, not one button's.
+const BAND_TINT = 'bg-muted/70 group-hover/band:bg-muted group-has-[:focus-visible]/band:bg-muted';
+
 export function ListTable({
   sections,
   onSelectObject,
@@ -320,6 +329,8 @@ export function ListTable({
   // follows the pointer (one GPU-composited element), and a blue insertion
   // line drawn on the row the drop would land against.
   const [activeRow, setActiveRow] = useState<{ kind: 'element' | 'object'; id: string } | null>(null);
+  // A section band being dragged to a new place (its band id).
+  const [activeSection, setActiveSection] = useState<string | null>(null);
   const [dropTarget, setDropTarget] = useState<{ id: string; edge: 'before' | 'after' } | null>(null);
   // Live pointer Y during a drag (fed by the collision detector). The
   // drop-line edge is decided by where the CURSOR sits relative to the
@@ -426,10 +437,42 @@ export function ListTable({
   // genuine click. All three sortable contexts (header, object rows,
   // element rows) share this DndContext; the handler routes by id prefix.
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 3 } }));
+  // The bands that are an Object's sections, in the order drawn: the ones a
+  // section drag moves among.
+  const namedSectionBands = () => (sectionEditor ? sortedSections.filter((sec) => typeof sec.objectSectionId === 'string') : []);
+  // The band a drag is over: its header, or one of its rows.
+  const sectionOfDropId = (overId: string): string | null => {
+    if (overId.startsWith(SECTION_DRAG_PREFIX)) return overId.slice(SECTION_DRAG_PREFIX.length);
+    if (overId.startsWith(SECTION_DROP_PREFIX)) return overId.slice(SECTION_DROP_PREFIX.length);
+    const objectId = overId.startsWith(OBJECT_DRAG_PREFIX) ? overId.slice(OBJECT_DRAG_PREFIX.length) : null;
+    const sec = sortedSections.find((s) => objectId
+      ? (s.objects ?? []).some((o) => o.id === objectId)
+      : (s.elements ?? []).some((e) => e.id === overId));
+    return sec?.id ?? null;
+  };
+  // Where the line shows while a section is dragged: above the band it
+  // would take the place of when moving up; under that section's last row
+  // (or its band, when folded or empty) when moving down.
+  const sectionDropLine = (moving: string, overId: string | null): { id: string; edge: 'before' | 'after' } | null => {
+    const onto = overId ? sectionOfDropId(overId) : null;
+    const bands = namedSectionBands();
+    const from = bands.findIndex((b) => b.id === moving);
+    const to = bands.findIndex((b) => b.id === onto);
+    if (from === -1 || to === -1 || from === to) return null;
+    const target = bands[to];
+    if (to < from) return { id: SECTION_DROP_PREFIX + target.id, edge: 'before' };
+    const els = target.elements ?? [];
+    const objs = target.objects ?? [];
+    if (!collapsed.has(target.id) && els.length > 0) return { id: els[els.length - 1].id, edge: 'after' };
+    if (!collapsed.has(target.id) && objs.length > 0) return { id: OBJECT_DRAG_PREFIX + objs[objs.length - 1].id, edge: 'after' };
+    return { id: SECTION_DROP_PREFIX + target.id, edge: 'after' };
+  };
   const handleDragStart = (e: DragStartEvent) => {
     const id = String(e.active.id);
     if (id.startsWith(HEADER_DRAG_PREFIX)) {
       setDraggingColId(id.slice(HEADER_DRAG_PREFIX.length));
+    } else if (id.startsWith(SECTION_DRAG_PREFIX)) {
+      setActiveSection(id.slice(SECTION_DRAG_PREFIX.length));
     } else if (id.startsWith(OBJECT_DRAG_PREFIX)) {
       setActiveRow({ kind: 'object', id: id.slice(OBJECT_DRAG_PREFIX.length) });
     } else {
@@ -452,6 +495,10 @@ export function ListTable({
       const id = o.slice(HEADER_DRAG_PREFIX.length);
       const edge = pointerXRef.current < over.rect.left + over.rect.width / 2 ? 'before' : 'after';
       setColDrop((prev) => (prev && prev.id === id && prev.edge === edge) ? prev : { id, edge });
+      return;
+    }
+    if (a.startsWith(SECTION_DRAG_PREFIX)) {
+      setDropTarget(sectionDropLine(a.slice(SECTION_DRAG_PREFIX.length), over ? String(over.id) : null));
       return;
     }
     if (!over) { setDropTarget(null); return; }
@@ -482,6 +529,7 @@ export function ListTable({
     setDropTarget((prev) => (prev && prev.id === o && prev.edge === edge) ? prev : { id: o, edge });
   };
   const handleDragCancel = () => {
+    setActiveSection(null);
     setDraggingColId(null);
     setColDrop(null);
     setActiveRow(null);
@@ -494,8 +542,21 @@ export function ListTable({
     setDraggingColId(null);
     setColDrop(null);
     setActiveRow(null);
+    setActiveSection(null);
     setDropTarget(null);
     const activeId = String(active.id);
+    // A section dragged onto another takes its place.
+    if (activeId.startsWith(SECTION_DRAG_PREFIX)) {
+      const moving = activeId.slice(SECTION_DRAG_PREFIX.length);
+      const onto = over ? sectionOfDropId(String(over.id)) : null;
+      const bands = namedSectionBands();
+      const from = bands.find((b) => b.id === moving);
+      const to = onto ? bands.find((b) => b.id === onto) : undefined;
+      if (!sectionEditor || !from || !to) return;
+      const next = moveSection(bands.map((b) => b.objectSectionId as string), from.objectSectionId as string, to.objectSectionId as string);
+      if (next) Promise.resolve(sectionEditor.onReorder(next)).catch(err => console.error('Failed to move the section:', err));
+      return;
+    }
     // Column reorder: land on the side of the header the line was drawn on.
     // The new place is named by the visible column it now precedes (null =
     // last), so hidden columns keep their own places in the saved order.
@@ -934,6 +995,7 @@ export function ListTable({
           </tr>
         </thead>
         <tbody onKeyDown={onGridKeyDown}>
+          <SortableContext items={namedSectionBands().map((sec) => SECTION_DRAG_PREFIX + sec.id)} strategy={verticalListSortingStrategy}>
           {sortedSections.map((section, sectionIndex) => {
             const isCollapsed = collapsed.has(section.id);
             // Already sorted by `sortedSections` (the single display-order
@@ -955,16 +1017,18 @@ export function ListTable({
             // An Object's section, when the host lets the list edit them.
             const sectionId = sectionEditor ? section.objectSectionId : undefined;
             const editable = typeof sectionId === 'string';
-            const namedBands = editable ? sortedSections.filter((sec) => typeof sec.objectSectionId === 'string') : [];
-            const namedIndex = editable ? namedBands.findIndex((sec) => sec.id === section.id) : -1;
             const bandDropId = editable ? SECTION_DROP_PREFIX + section.id : null;
-            const bandDropEdge = bandDropId && dropTarget?.id === bandDropId ? 'after' : undefined;
+            const bandDropEdge = bandDropId && dropTarget?.id === bandDropId ? dropTarget.edge : undefined;
+            const renaming = editable && renamingSectionId === sectionId;
             return (
               <Fragment key={section.id}>
                 {!hideSectionHeaders && (
+                  <ContextMenu>
+                  <ContextMenuTrigger asChild disabled={!editable}>
                   <DroppableBandRow
                     id={bandDropId}
-                    className={`group ${DROP_LINE_CLASS}`}
+                    dragId={editable && !renaming ? SECTION_DRAG_PREFIX + section.id : null}
+                    className={`group/band focus-visible:shadow-none ${DROP_LINE_CLASS}`}
                     style={bandDropEdge ? ({ '--drop-line': dropLineVar(bandDropEdge) } as React.CSSProperties) : undefined}
                   >
                     {/* Section band — pinned to the left edge so the section
@@ -981,7 +1045,7 @@ export function ListTable({
                       <button
                         type="button"
                         onClick={(e) => { e.stopPropagation(); toggle(section.id); }}
-                        className="relative w-full min-h-[2.625rem] flex items-center bg-muted/70 group-hover:bg-muted rounded-l-lg text-muted-foreground hover:text-foreground transition-colors"
+                        className={`relative w-full min-h-[2.625rem] flex items-center rounded-l-lg text-muted-foreground hover:text-foreground transition-colors focus-visible:shadow-none ${BAND_TINT}`}
                         aria-label={isCollapsed ? t('Expand') : t('Collapse')}
                       >
                         <span className="absolute left-2 flex items-center"><DisclosureTriangle open={!isCollapsed} /></span>
@@ -992,13 +1056,18 @@ export function ListTable({
                       {/* The band toggles from anywhere on it (the button laid
                           over it), and its "+" is a control of its own above
                           that button — not a control inside another. */}
-                      <div className="relative w-full min-h-[2.625rem] flex items-center min-w-0 pl-3.5 pr-1 py-1.5 bg-muted/70 group-hover:bg-muted rounded-r-lg transition-colors text-left">
+                      <div className={`relative w-full min-h-[2.625rem] flex items-center min-w-0 pl-3.5 pr-0 py-1.5 rounded-r-lg transition-colors text-left ${BAND_TINT}`}>
                         {/* The band spans the whole table, wider than the pane,
                             and a cell that wide cannot stick — so the name
                             and count stick inside it instead, at the x the
                             row titles stay at. */}
-                        <span className={`sticky left-[66px] flex min-w-0 items-center ${editable && renamingSectionId === sectionId ? 'z-10' : ''}`}>
-                          {editable && renamingSectionId === sectionId ? (
+                        {/* The name is a size up from the rows' titles, so its
+                            first letter sits half a pixel further in: drawn
+                            half a pixel to the left (sticky edge included), it
+                            starts on the titles' line. A click on it renames
+                            the section in place. */}
+                        <span className={`sticky left-[65.5px] -ml-[0.5px] flex min-w-0 items-center ${editable ? 'z-10' : ''}`}>
+                          {renaming ? (
                             <SectionNameInput
                               initial={section.name}
                               placeholder={t('Section name')}
@@ -1010,11 +1079,17 @@ export function ListTable({
                               }}
                             />
                           ) : (
-                          <span className="text-[15px] font-medium text-foreground min-w-0 truncate">
+                          <span
+                            className={`text-[15px] font-medium text-foreground min-w-0 truncate ${editable ? 'cursor-text' : ''}`}
+                            onClick={editable ? (e) => { e.stopPropagation(); setRenamingSectionId(sectionId); } : undefined}
+                          >
                             {section.name}
                           </span>
                           )}
-                          <span className="text-muted-foreground/70 font-normal tabular-nums text-[15px] ml-2">
+                          {/* Above the band's fold button with the name, so it
+                              folds the band itself, as the rest of the band does. */}
+                          <span className="text-muted-foreground/70 font-normal tabular-nums text-[15px] ml-2"
+                            onClick={editable ? () => toggle(section.id) : undefined}>
                             {itemCount}
                           </span>
                         </span>
@@ -1024,36 +1099,35 @@ export function ListTable({
                           onClick={() => toggle(section.id)}
                           aria-expanded={!isCollapsed}
                           aria-label={`${section.name}: ${isCollapsed ? t('Expand') : t('Collapse')}`}
-                          className="absolute inset-0 rounded-r-lg"
+                          className="absolute inset-0 rounded-r-lg focus-visible:shadow-none"
                         />
+                        {/* The same "+" as the header's (Fields), at the same
+                            place: the trailing column's right edge. */}
                         {onAddElement && (
-                          <button
-                            type="button"
+                          <Button
+                            type="button" variant="ghost" size="icon-sm"
                             onClick={(e) => { e.stopPropagation(); onAddElement(section); }}
-                            className="relative z-10 inline-flex items-center justify-center w-6 h-6 rounded-md text-muted-foreground hover:text-foreground hover:bg-[var(--surface-strong)] transition-colors"
+                            className="relative z-10 text-muted-foreground hover:text-foreground"
                             title={t('Add Element to {name}', { name: section.name })}
                             aria-label={t('Add Element to {name}', { name: section.name })}
                           >
                             <Plus size={14} />
-                          </button>
-                        )}
-                        {editable && (
-                          <SectionMenu
-                            name={section.name}
-                            canMoveUp={namedIndex > 0}
-                            canMoveDown={namedIndex >= 0 && namedIndex < namedBands.length - 1}
-                            onRename={() => setRenamingSectionId(sectionId)}
-                            onStep={(dir) => {
-                              Promise.resolve(sectionEditor!.onStep(sectionId, dir)).catch(err => console.error('Failed to move the section:', err));
-                            }}
-                            onDelete={() => {
-                              Promise.resolve(sectionEditor!.onDelete(sectionId, section.name, itemCount)).catch(err => console.error('Failed to delete the section:', err));
-                            }}
-                          />
+                          </Button>
                         )}
                       </div>
                     </td>
                   </DroppableBandRow>
+                  </ContextMenuTrigger>
+                  {editable && (
+                    <ContextMenuContent>
+                      <ContextMenuItem onSelect={() => setTimeout(() => setRenamingSectionId(sectionId), 0)}><MenuIcon name="rename" />{t('Rename section')}</ContextMenuItem>
+                      <ContextMenuSeparator />
+                      <ContextMenuItem onSelect={() => {
+                        Promise.resolve(sectionEditor!.onDelete(sectionId, section.name, itemCount)).catch(err => console.error('Failed to delete the section:', err));
+                      }}><MenuIcon name="delete" />{t('Delete section')}</ContextMenuItem>
+                    </ContextMenuContent>
+                  )}
+                  </ContextMenu>
                 )}
                 {!isCollapsed && windowed && spacer(range[0], true)}
                 {!isCollapsed && (
@@ -1154,6 +1228,7 @@ export function ListTable({
               </Fragment>
             );
           })}
+          </SortableContext>
           {sectionEditor && (
             <AddSectionRow
               // A new signal remounts the row with its name field open.
@@ -1173,7 +1248,11 @@ export function ListTable({
         stays still and only this card moves. Rendered only for row drags;
         column drags keep their in-place feedback. */}
     <DragOverlay dropAnimation={null}>
-      {activeRowData ? <DragCard data={activeRowData} /> : draggingColId ? (
+      {activeRowData ? <DragCard data={activeRowData} /> : activeSection ? (
+        <div className="inline-flex h-8 items-center rounded-lg bg-popover/95 px-3 text-[14px] font-medium text-foreground shadow-2xl ring-1 ring-border backdrop-blur-md cursor-grabbing">
+          {sortedSections.find((sec) => sec.id === activeSection)?.name}
+        </div>
+      ) : draggingColId ? (
         <div className="inline-flex h-7 items-center rounded-md border border-[var(--border-default)] bg-[var(--surface-overlay)] px-2.5 text-[13px] text-foreground shadow-lg">
           {fieldDisplayLabel(t, cols.allColumns.find((c) => c.id === draggingColId) ?? { id: draggingColId, label: draggingColId })}
         </div>

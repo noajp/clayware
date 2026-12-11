@@ -213,7 +213,7 @@ export function FieldsMenu({
   const triggerRef = useRef<HTMLButtonElement | null>(null);
   return <Popover open={open} onOpenChange={setOpen}>
     <PopoverTrigger asChild>
-      <Button ref={triggerRef} type="button" variant="ghost" size="icon-sm" aria-label={t('Fields')} title={t('Fields')}>{onCreate ? <Plus size={14} /> : <FieldSwitches size={14} />}</Button>
+      <Button ref={triggerRef} type="button" variant="ghost" size="icon-sm" className="text-muted-foreground hover:text-foreground" aria-label={t('Fields')} title={t('Fields')}>{onCreate ? <Plus size={14} /> : <FieldSwitches size={14} />}</Button>
     </PopoverTrigger>
     <MenuShell align="end" width="wide">
       <FieldVisibility columns={allColumns} isVisible={isVisible} onToggle={onToggle}

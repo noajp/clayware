@@ -32,7 +32,7 @@ import {
   reorderObjectSections,
   moveElementsToSection,
 } from '@/hooks/objectSectionData';
-import { partitionBySection, stepSection } from '@/Function/shared/listControls/sectionPartition';
+import { partitionBySection } from '@/Function/shared/listControls/sectionPartition';
 import type { ObjectTabType } from '@/types/database';
 import type { NavigationState } from '@/types/navigation';
 import { TabBar } from '@/Frame/TabBar';
@@ -477,10 +477,7 @@ export function ObjectDetailView({ object, onNavigate, onRefresh, tabTypeOverrid
       if (!await appDialog.confirm(message)) return;
       await deleteObjectSection({ id, object_id: object.id }).catch((e) => failed(e, t('Could not delete the section.')));
     },
-    onStep: async (id, dir) => {
-      const next = stepSection(sectionData.sections.map((s) => s.id), id, dir);
-      if (next) await reorderObjectSections(object.id, next).catch((e) => failed(e, t('Could not move the section.')));
-    },
+    onReorder: (orderedIds) => reorderObjectSections(object.id, orderedIds).catch((e) => failed(e, t('Could not move the section.'))),
     onMoveElement: async (elementId, sectionId, orderedIds) => {
       try {
         await moveElementsToSection(object.id, [elementId], sectionId);

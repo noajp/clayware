@@ -4,7 +4,6 @@ import { useEffect, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Rows3 } from '@/ui/icons';
 import { TabBar } from '@/Frame/TabBar';
-import { ObjectIcon } from '@/Frame/icons';
 import { useI18n } from '@/Function/i18n/I18nProvider';
 import { useExplorerData } from '@/Function/shared/ExplorerDataContext';
 import { IslandHeader } from '@/Function/shared/MainIsland';
@@ -194,7 +193,7 @@ function ObjectPage({ object, openedFromId, onNavigate, onRefresh, onViewChange,
             holds it. View names are tabs, not hierarchy. */}
         {!elementOpen && (
           <IslandHeader
-            crumbs={[...path, { id: 'object', label: object.name, icon: <ObjectIcon size={12} /> }]}
+            crumbs={[...path, { id: 'object', label: object.name }]}
             menu={<ObjectActionsMenu object={object} onRefresh={onRefresh} onDeleted={() => onNavigate({ objectId: null })}
               extra={<SectionMenuItems page="object" sections={[{ id: 'object-artifacts', label: t('Artifacts') }]} />} />}
             follow={{ kind: 'object', id: object.id }}

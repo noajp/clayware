@@ -2,7 +2,7 @@
 
 import { formatDateTime } from '@/Function/shared/dateUtils';
 import { useMemo, useState } from 'react';
-import { ClipboardList, FileText, List } from '@/ui/icons';
+import { FileText } from '@/ui/icons';
 import { AddMenu } from '@/Function/shared/AddMenu';
 import { ElementProgressMark } from '@/Function/shared/ElementProgressMark';
 import { useAuthContext } from '@/providers/AuthProvider';
@@ -64,12 +64,11 @@ export function ProfileView({ tab: openTab, onNavigate, onViewChange }: Props) {
     onNavigate({ noteFolderId: node?.id ?? null, noteSectionId: null, noteId: id });
   };
 
-  // The same tabs as an Object's (TabBar): its icons for Overview, the
-  // Elements list and a Note.
-  const tabs: { id: ProfileTab; label: string; icon: React.ComponentType<{ size?: number }> }[] = [
-    { id: 'overview', label: 'Overview', icon: ClipboardList },
-    { id: 'notes', label: 'Note', icon: FileText },
-    { id: 'elements', label: 'Elements', icon: List },
+  // The same tabs as an Object's (TabBar), by name.
+  const tabs: { id: ProfileTab; label: string }[] = [
+    { id: 'overview', label: 'Overview' },
+    { id: 'notes', label: 'Note' },
+    { id: 'elements', label: 'Elements' },
   ];
 
   return (
