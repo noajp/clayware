@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState, type DragEvent } from 'react';
-import { Folder as FolderIcon, Plus, Search } from '@/ui/icons';
+import { FolderClosed, FolderOpen, Plus, Search } from '@/ui/icons';
 import { useI18n } from '@/Function/i18n/I18nProvider';
 import { ActionsButton, ActionsContextMenu, type ActionItem } from '@/Function/shared/ActionMenus';
 import { appDialog } from '@/Function/shared/appDialogStore';
@@ -270,7 +270,7 @@ export function AiSidebar({ onOpen }: { onOpen: () => void }) {
                 <ActionsContextMenu items={actions}>
                   <SidebarRow
                     size="sm"
-                    icon={<FolderIcon size={14} />}
+                    icon={isOpen ? <FolderOpen size={14} /> : <FolderClosed size={14} />}
                     className={containsActive && !isOpen ? 'text-foreground' : undefined}
                     actions={<>
                       <ActionsButton onRow align="end" items={actions} label={t('More options')} />
