@@ -1289,7 +1289,7 @@
       "tool": "createSustainment",
       "method": "POST",
       "path": "/sustainments",
-      "summary": "Create a Sustainment",
+      "summary": "Create a Sustainment: a builder writes the app the request describes",
       "area": "sustainment",
       "required": [
         "spaceId",
@@ -1302,7 +1302,11 @@
         },
         "name": {
           "type": "string",
-          "description": "名前（例：経理）"
+          "description": "アプリの名前（例：経費）"
+        },
+        "request": {
+          "type": "string",
+          "description": "欲しいアプリの依頼。本人の言葉をそのまま、会話で分かった文脈を添えて"
         },
         "icon": {
           "type": "string",
@@ -1311,13 +1315,77 @@
         "description": {
           "type": "string",
           "description": "何のためのものか（1〜2 文、省略可）"
+        }
+      }
+    },
+    {
+      "tool": "getSustainmentApp",
+      "method": "GET",
+      "path": "/sustainments/{id}/app",
+      "idArg": "id",
+      "summary": "A free-standing app's request, how its data is laid out, and its data",
+      "area": "sustainment",
+      "required": [
+        "id"
+      ],
+      "params": {
+        "id": {
+          "type": "string",
+          "description": "Sustainment の UUID（listSustainments の id）"
         },
-        "functions": {
+        "includeSource": {
+          "type": "boolean",
+          "description": "コードも返すなら true"
+        }
+      }
+    },
+    {
+      "tool": "updateSustainmentApp",
+      "method": "POST",
+      "path": "/sustainments/{id}/app",
+      "idArg": "id",
+      "summary": "Rebuild a free-standing app with a change; its data stays",
+      "area": "sustainment",
+      "required": [
+        "id",
+        "request"
+      ],
+      "params": {
+        "id": {
+          "type": "string",
+          "description": "Sustainment の UUID"
+        },
+        "request": {
+          "type": "string",
+          "description": "何をどう変えるか。本人の言葉をそのまま、文脈が要る分だけ補って"
+        }
+      }
+    },
+    {
+      "tool": "updateSustainmentAppData",
+      "method": "PATCH",
+      "path": "/sustainments/{id}/app/data",
+      "idArg": "id",
+      "summary": "Set and remove top-level keys of a free-standing app's data",
+      "area": "sustainment",
+      "required": [
+        "id"
+      ],
+      "params": {
+        "id": {
+          "type": "string",
+          "description": "Sustainment の UUID"
+        },
+        "set": {
+          "type": "object",
+          "description": "置くキー → 値（dataGuide の形で）"
+        },
+        "unset": {
           "type": "array",
           "items": {
-            "type": "object"
+            "type": "string"
           },
-          "description": "初期 functions（任意）。name が無ければ template_key が名前になる"
+          "description": "消すキー"
         }
       }
     },

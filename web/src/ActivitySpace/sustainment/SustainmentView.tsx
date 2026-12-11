@@ -16,6 +16,7 @@ import { EMPTY_LIST, listed, ScreenActions, ScreenPage, type ListState } from '.
 import { RecordForm } from './app/RecordForm';
 import { RecordPage } from './app/RecordPage';
 import { SustainmentHome } from './app/SustainmentHome';
+import { FreeApp } from './app/FreeApp';
 import { useFunctionApp, type AppView } from './app/useFunctionApp';
 import { ViewPage } from './app/ViewPage';
 import { FunctionPage } from './FunctionPage';
@@ -63,6 +64,15 @@ export function SustainmentView({ sustainmentId, functionId, screen, recordId, o
   }
 
   const fn = functionId ? functions.data.find((f) => f.id === functionId) ?? null : null;
+  // Built from a request as one app: the app is the whole page.
+  if ((sustainment.app_revision ?? 0) > 0) {
+    const icon = (size: number) => <ItemIcon icon={sustainment.icon} size={size} fallback={<Initial sustainment={sustainment} size={size} />} />;
+    return (
+      <MainIsland crumbs={[{ id: sustainment.id, label: sustainment.name, icon: icon(14) }]}>
+        <div className="flex-1 overflow-auto"><FreeApp sustainment={sustainment} /></div>
+      </MainIsland>
+    );
+  }
   const icon = (size: number) => <ItemIcon icon={sustainment.icon} size={size} fallback={<Initial sustainment={sustainment} size={size} />} />;
   const home: IslandCrumb = { id: sustainment.id, label: sustainment.name, icon: icon(14) };
 

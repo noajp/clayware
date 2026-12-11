@@ -5,6 +5,7 @@ import {
   type DefinitionGap, type DefinitionSection, type FunctionDefinition, type FunctionStatus,
 } from "./sustainmentDefinition.ts";
 import { DESIGN_TOOLS, DESIGN_TOOL_NAMES, runDesignTool } from "./sustainmentDesign.ts";
+import { APP_READ_TOOLS, APP_TOOL_NAMES, APP_WRITE_TOOLS, assertAppBudget, buildSustainmentApp, recordAppUsage, runAppTool } from "./sustainmentApp.ts";
 import { LEDGER_READ_TOOLS, LEDGER_TOOL_NAMES, LEDGER_WRITE_TOOLS, runLedgerTool } from "./sustainmentLedger.ts";
 import { SCHEMA_VIOLATION_PREFIX } from "../runEvents.ts";
 import { READING_TOOLS, READING_TOOL_NAMES, runReadingTool } from "./sustainmentReading.ts";
@@ -63,7 +64,7 @@ const sectionsSchema = {
 export const SUSTAINMENT_READ_TOOLS: ToolDef[] = [
   {
     name: "listSustainments",
-    description: "Space の Sustainment（会社ごとに作る業務アプリ。経理・CRM など）を order_index 順に返す。各 Sustainment に、機能（請求・経費など）の id・名前・状態（draft / published）の一覧 functions と、総数 function_count・公開済みの数 published_count を付ける。",
+    description: "Space の Sustainment（会社ごとに作る業務アプリ。経理・CRM など）を order_index 順に返す。app: true のものは自由アプリ（getSustainmentApp で中身とデータを読む）。定義書でできたものには、機能（請求・経費など）の id・名前・状態（draft / published）の一覧 functions と、総数 function_count・公開済みの数 published_count を付ける。",
     input_schema: {
       type: "object",
       properties: { spaceId: { type: "string", description: "Space の UUID（getMe の spaces にある activity_space_id）" } },
@@ -81,6 +82,7 @@ export const SUSTAINMENT_READ_TOOLS: ToolDef[] = [
       additionalProperties: false,
     },
   },
+  ...APP_READ_TOOLS,
   ...DESIGN_TOOLS,
   ...LEDGER_READ_TOOLS,
 ];
@@ -88,29 +90,15 @@ export const SUSTAINMENT_READ_TOOLS: ToolDef[] = [
 export const SUSTAINMENT_WRITE_TOOLS: ToolDef[] = [
   {
     name: "createSustainment",
-    description: "Space に Sustainment（会社ごとの業務アプリ）を作る。order_index はサーバ側で末尾に採番され、初期 functions は本体と原子的に下書き（draft）で作られる。機能は後から createSustainmentFunction でも足せる。spaceId と name は必須 — 空で呼ぶと schema_violation で返るので、両方を揃えてから一度で呼ぶ。",
+    description: "Space に Sustainment（会社ごとの業務アプリ）を、依頼からそのまま作る。request に本人が欲しいアプリを本人の言葉で渡すと、専用のビルダーがその仕事のためのアプリを一から書き、データも保存できる形でそのまま使えるようになる。定義書・型・画面を先に設計しない。getSustainmentDesignGuide も createSustainmentFunction も、この経路では使わない。本人が言ったことに、会話から分かる文脈（誰が使うか、今どうやっているか、決まっている区分や数字）があれば request に含める。言われていない機能を足さない。生成には少し時間がかかる。アプリを作るときは spaceId・name・request を揃えて一度で呼ぶ。",
     input_schema: {
       type: "object",
       properties: {
         spaceId: { type: "string", description: "Space の UUID（getMe の spaces にある activity_space_id）" },
-        name: { type: "string", description: "名前（例：経理）" },
+        name: { type: "string", description: "アプリの名前（例：経費）" },
+        request: { type: "string", description: "欲しいアプリの依頼。本人の言葉をそのまま、会話で分かった文脈を添えて" },
         icon: { type: "string", description: "'glyph:<Name>' / 'lucide:<kebab-name>' / 絵文字（省略可）" },
         description: { type: "string", description: "何のためのものか（1〜2 文、省略可）" },
-        functions: {
-          type: "array",
-          description: "初期 functions（任意）。name が無ければ template_key が名前になる",
-          items: {
-            type: "object",
-            properties: {
-              name: { type: "string" },
-              icon: { type: "string" },
-              template_key: { type: "string", description: "業務テンプレートのキー" },
-              differences: { type: "string", description: "テンプレートとの差分" },
-              definition: { type: "object", description: `定義書（契約 ${DEFINITION_CONTRACT}：intent・sections・types・norms・intakes・approvals・matches・allocations・views・closings・subjects・screens）。省略時は空` },
-            },
-            additionalProperties: false,
-          },
-        },
       },
       required: ["spaceId", "name"],
       additionalProperties: false,
@@ -201,6 +189,7 @@ export const SUSTAINMENT_WRITE_TOOLS: ToolDef[] = [
       additionalProperties: false,
     },
   },
+  ...APP_WRITE_TOOLS,
   ...LEDGER_WRITE_TOOLS,
   ...READING_TOOLS,
   ...TRIGGER_TOOLS,
@@ -463,9 +452,9 @@ const SUSTAINMENT_NOT_FOUND = "Sustainment が見つかりません（not found�
 
 type SustainmentRow = {
   id: string; activity_space_id: string; name: string; icon: string | null; description: string | null;
-  order_index: number | null; created_by: string | null; created_at: string; updated_at: string;
+  order_index: number | null; created_by: string | null; created_at: string; updated_at: string; app_revision?: number;
 };
-const SUSTAINMENT_COLUMNS = "id, activity_space_id, name, icon, description, order_index, created_by, created_at, updated_at";
+const SUSTAINMENT_COLUMNS = "id, activity_space_id, name, icon, description, order_index, created_by, created_at, updated_at, app_revision";
 
 /** What a write that lost a race says: the row changed after it was read. */
 export const CHANGED_MEANWHILE = "読んだあとに、この機能が変わりました。getSustainmentFunction で読み直してから、もう一度書いてください。";
@@ -522,6 +511,7 @@ export async function runSustainmentTool(db: SupabaseClient, name: string, input
   // The ledger of a published function: its records, taken in, stated,
   // confirmed, reversed and corrected (sustainmentLedger.ts).
   if (DESIGN_TOOL_NAMES.has(name)) return runDesignTool();
+  if (APP_TOOL_NAMES.has(name)) return await runAppTool(db, name, input);
   if (LEDGER_TOOL_NAMES.has(name)) return await runLedgerTool(db, name, input, actor);
   // A file that arrived, read by the Sustainment's own AI into one claim
   // (sustainmentReading.ts).
@@ -552,7 +542,7 @@ export async function runSustainmentTool(db: SupabaseClient, name: string, input
         }
         const list = rows.map((r) => {
           const own = functions.get(r.id) ?? [];
-          return { ...r, function_count: own.length, published_count: own.filter((f) => f.status === "published").length, functions: own };
+          return { ...r, app: (r.app_revision ?? 0) > 0, function_count: own.length, published_count: own.filter((f) => f.status === "published").length, functions: own };
         });
         return { ok: true, data: list, meta: { rows: list.length } };
       }
@@ -566,6 +556,29 @@ export async function runSustainmentTool(db: SupabaseClient, name: string, input
       case "createSustainment": {
         const spaceId = uuidArg(input.spaceId, "spaceId");
         const sustainmentName = textArg(input.name, "name", 200);
+        // The way a new app comes into being: the request goes to a builder
+        // that sees nothing else, and what it writes is the app. The
+        // definition path below stays for callers that still bring their
+        // own functions; it is no longer offered in the tool's schema.
+        // request stays optional in the schema only so the vessel
+        // simulations can still make an empty shell for a definition.
+        if (typeof input.request === "string" && input.request.trim()) {
+          const request = textArg(input.request, "request", 8_000);
+          await assertAppBudget(db, spaceId);
+          const { source, costUsd } = await buildSustainmentApp(request, sustainmentName);
+          await recordAppUsage(db, spaceId, costUsd);
+          const { data, error } = await db.rpc("create_sustainment_app", {
+            p_space_id: spaceId,
+            p_name: sustainmentName,
+            p_icon: typeof input.icon === "string" ? input.icon : null,
+            p_description: typeof input.description === "string" ? input.description : null,
+            p_request: request,
+            p_source: source,
+          });
+          if (error) throw error;
+          const row = data as Record<string, unknown>;
+          return { ok: true, data: { id: row.id, name: row.name, app: true, revision: row.app_revision, dataGuide: source.dataGuide }, meta: { rows: 1 } };
+        }
         const { data, error } = await db.rpc("create_sustainment", {
           p_space_id: spaceId,
           p_name: sustainmentName,

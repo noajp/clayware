@@ -6322,6 +6322,10 @@ export type Database = {
       sustainments: {
         Row: {
           activity_space_id: string
+          app_request: string | null
+          app_revision: number
+          app_source: Json | null
+          app_state: Json
           created_at: string
           created_by: string | null
           description: string | null
@@ -6333,6 +6337,10 @@ export type Database = {
         }
         Insert: {
           activity_space_id: string
+          app_request?: string | null
+          app_revision?: number
+          app_source?: Json | null
+          app_state?: Json
           created_at?: string
           created_by?: string | null
           description?: string | null
@@ -6344,6 +6352,10 @@ export type Database = {
         }
         Update: {
           activity_space_id?: string
+          app_request?: string | null
+          app_revision?: number
+          app_source?: Json | null
+          app_state?: Json
           created_at?: string
           created_by?: string | null
           description?: string | null
@@ -7856,6 +7868,10 @@ export type Database = {
           p_set: Json
           p_space_id: string
         }
+        Returns: Json
+      }
+      merge_sustainment_app_state: {
+        Args: { p_set?: Json; p_sustainment_id: string; p_unset?: string[] }
         Returns: Json
       }
       merge_widget_document: {

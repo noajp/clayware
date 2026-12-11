@@ -46,6 +46,9 @@ export function SustainmentList({ sustainmentId, functionId, screen, onGo, onDel
   const { data: functions, loading } = useSustainmentFunctions(sustainment?.id ?? null);
   if (!sustainment) return null;
   const published = functions.filter((f) => f.status === 'published');
+  // One app built from a request has no functions and no setup: its own
+  // navigation is inside it, and changes are asked of Clay.
+  const freeApp = (sustainment.app_revision ?? 0) > 0;
   const remove = async () => {
     const message = functions.length > 0
       ? t('Delete “{name}” and its functions? This can’t be undone.', { name: sustainment.name })
@@ -74,10 +77,10 @@ export function SustainmentList({ sustainmentId, functionId, screen, onGo, onDel
         </DropdownMenu>
       )} />
       <SidebarRow active={functionId === null} label={t('Home')} icon={<Home size={16} />} onClick={() => onGo({ functionId: null })} />
-      {published.map((f) => (
+      {!freeApp && published.map((f) => (
         <FunctionMenu key={f.id} fn={f} named={published.length > 1} open={functionId === f.id} screen={screen} onGo={onGo} />
       ))}
-      <SidebarFold key={loading ? 'loading' : 'read'} id={`sustainment-setup:${sustainment.id}`} label={t('Setup')} defaultOpen={published.length === 0}>
+      {!freeApp && <SidebarFold key={loading ? 'loading' : 'read'} id={`sustainment-setup:${sustainment.id}`} label={t('Setup')} defaultOpen={published.length === 0}>
         {functions.length === 0
           ? <p className="px-2.5 text-[12px] leading-[18px] text-muted-foreground/80">{t('No functions yet')}</p>
           : functions.map((f) => (
@@ -85,7 +88,7 @@ export function SustainmentList({ sustainmentId, functionId, screen, onGo, onDel
               icon={<ItemIcon icon={f.icon} size={16} fallback={<Box size={16} />} />} meta={f.status === 'draft' ? t('Draft') : undefined}
               onClick={() => onGo({ functionId: f.id, screen: 'definition' })} />
           ))}
-      </SidebarFold>
+      </SidebarFold>}
     </>
   );
 }
