@@ -19,7 +19,7 @@ import { ChatElementList } from './ChatElementList';
 import { CHART_CARD_CLASS } from './chartColors';
 import { CreatedEntities } from './CreatedEntityCard';
 import { DeletedUndoCard } from './DeletedUndoCard';
-import { flattenDeleted } from './copilotSteps';
+import { flattenDeleted, type TurnBlock } from './copilotSteps';
 import { RunAuditTimeline } from '@/Function/shared/RunAuditTimeline';
 import { ChatPlan } from './ChatPlan';
 import { ChatRunCards, type ChatRunCardItem } from './ChatRunCard';
@@ -74,6 +74,7 @@ export function CopilotMessageView({
   onPickChoice?: (label: string) => void;
 }) {
   const { t } = useI18n();
+  const quick = useQuickTurn(streaming, !!message.content, (message.toolEvents?.length ?? 0) > 0);
   const [startedFromProposal, setStartedFromProposal] = useState<ChatRunCardItem[]>([]);
   if (message.role === 'user') {
     return (
@@ -106,16 +107,25 @@ export function CopilotMessageView({
   }
   const events = message.toolEvents ?? [];
   const settled = message.done && !streaming;
+  // While Clay works, its words and its calls show in the order they came;
+  // the work itself shows only once the turn has run past a few seconds.
+  const timeline = streaming ? message.timeline : undefined;
   return (
     <div className="group space-y-2.5">
       <div className={`font-medium text-foreground/85 ${compact ? 'text-[11px]' : 'text-[12px]'}`}>{t('Clay')}</div>
-      <ToolSteps events={events} live={streaming} answered={!!message.content} progress={message.progress} stopped={!!message.stopped}
-        footer={settled && runId ? <RunAuditTimeline runId={runId} ownOnly /> : undefined} />
+      {timeline ? (
+        <LiveTurn timeline={timeline} events={events} shown={quick.shown} progress={message.progress} compact={compact} />
+      ) : <>
+      {(streaming ? quick.shown : !quick.quick) && (
+        <ToolSteps events={events} live={streaming} answered={!!message.content} progress={message.progress} stopped={!!message.stopped}
+          footer={settled && runId ? <RunAuditTimeline runId={runId} ownOnly /> : undefined} />
+      )}
       {message.content && (
         <Answer content={settled && message.sources?.length ? joinCitedLines(withoutSourceList(message.content)) : message.content} chartColors={message.chartColors} settled={settled} compact={compact}
           writing={streaming && !message.done} onChartColors={settled ? onChartColors : undefined}
           onPickChoice={settled ? onPickChoice : undefined} />
       )}
+      </>}
       {message.approvals?.map((a) => (
         <ApprovalCard key={a.inputHash} approval={a} canRemember={canRememberApproval}
           onDecide={onDecideApproval ? (approve, opts) => onDecideApproval(a, approve, opts) : undefined} />
@@ -406,6 +416,57 @@ export function AttachmentChips({ files, onRemove, align = 'end' }: { files: Cop
         </span>
       ))}
     </div>
+  );
+}
+
+/** How long a turn runs before its work shows: an answer that comes in
+ *  this soon shows alone, with no steps and no "Thinking…" before it. */
+const QUICK_TURN_MS = 3000;
+
+/** Whether a turn's work is shown yet, and whether a turn that ran here
+ *  stayed quick to the end (then only its answer shows, now and after).
+ *  The work shows once the turn is a few seconds old — unless words came
+ *  in before that with no call made, which is a quick answer: then the work
+ *  shows only if a call comes after all. */
+function useQuickTurn(live: boolean, answered: boolean, called: boolean): { shown: boolean; quick: boolean } {
+  const [elapsed, setElapsed] = useState(!live);
+  const [everLive, setEverLive] = useState(live);
+  const [answeredEarly, setAnsweredEarly] = useState(false);
+  const [shownEver, setShownEver] = useState(!live);
+  if (live && !everLive) setEverLive(true);
+  if (live && !elapsed && answered && !called && !answeredEarly) setAnsweredEarly(true);
+  const shown = elapsed && (!answeredEarly || called);
+  if (shown && !shownEver) setShownEver(true);
+  useEffect(() => {
+    if (!live || elapsed) return;
+    const timer = window.setTimeout(() => setElapsed(true), QUICK_TURN_MS);
+    return () => window.clearTimeout(timer);
+  }, [live, elapsed]);
+  return { shown, quick: everLive && !live && !shownEver };
+}
+
+/**
+ * A turn while Clay works, in the order it happened: what Clay says, then
+ * the calls it makes, then what it says next. A batch of calls already done
+ * folds to its title ("Used 2 tools ›"); the latest batch, while nothing has
+ * been said after it, shows its steps and the working time. Words after a
+ * batch stand alone: they may be the answer, and a turn goes on resting for
+ * a while after its answer. Until the turn is a few seconds old (`shown`)
+ * only the words show.
+ */
+function LiveTurn({ timeline, events, shown, progress, compact }: {
+  timeline: TurnBlock[]; events: ToolEvent[]; shown: boolean; progress?: string | null; compact: boolean;
+}) {
+  return (
+    <>
+      {timeline.map((block, i) => block.kind === 'tools'
+        ? (shown ? (
+          <ToolSteps key={`tools-${block.from}`} events={events.slice(block.from, block.to)} live
+            answered={i !== timeline.length - 1} progress={i === timeline.length - 1 ? progress : null} />
+        ) : null)
+        : <Answer key={`words-${i}`} content={block.text} settled={false} compact={compact} writing={!!block.writing} />)}
+      {shown && timeline.length === 0 && <ThinkingTrace working progress={progress} />}
+    </>
   );
 }
 

@@ -89,6 +89,22 @@ async function fetchLatestAgentRun(elementId: string): Promise<ParsedAgentRun | 
   return parseAgentRun(data);
 }
 
+/** The idx of a run's latest 'message' step (a person's turn), or null
+ *  when it has none: taken before a send, so the live view waits for the
+ *  new turn's own steps instead of drawing the turn before it. */
+export async function fetchLatestMessageStepIdx(runId: string): Promise<number | null> {
+  const { data, error } = await supabase
+    .from('agent_run_steps')
+    .select('idx')
+    .eq('run_id', runId)
+    .eq('type', 'message')
+    .order('idx', { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  if (error) throw error;
+  return typeof data?.idx === 'number' ? data.idx : null;
+}
+
 export async function fetchAgentRunSteps(runId: string, afterIdx?: number): Promise<AgentRunStep[]> {
   let q = supabase
     .from('agent_run_steps')
