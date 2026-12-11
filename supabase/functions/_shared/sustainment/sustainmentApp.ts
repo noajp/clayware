@@ -129,7 +129,10 @@ export async function buildSustainmentApp(
       maxTokens: 16_000,
       // The build runs behind the response, but the worker itself lives
       // 150 seconds on this plan: high effort on a deep CRM timed out at
-      // 100 in production and delivered an error instead of an app.
+      // 100 in production and delivered an error instead of an app. (That
+      // fix's deploy died on an unrelated migration and the next deploy
+      // only shipped its own diff, so this line is also what gets the
+      // builder deployed at all.)
       effort: "medium",
       timeoutMs: 135_000,
       fetchImpl: deps.fetchImpl,
