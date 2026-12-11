@@ -33,6 +33,11 @@ describe('a Sustainment built from a request alone', () => {
     // The runtime reads save() as the whole state; a builder told only
     // "changed keys are sent" saved patches and erased the rest (live CRM).
     expect(app.APP_BUILDER_SYSTEM).toContain('save() takes the WHOLE next state, never a patch');
+    // Guardrails, not a design system: the roles of the host's variables and
+    // the ways an app breaks, with layout and taste left to the builder.
+    for (const rule of ['never a surface variable', 'no hard-coded white', 'Nothing may overflow', 'never emoji']) {
+      expect(app.APP_BUILDER_SYSTEM).toContain(rule);
+    }
   });
 
   it('refuses code that does not run in the runtime', () => {
