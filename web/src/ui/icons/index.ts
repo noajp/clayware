@@ -52,6 +52,8 @@ export {
   Folder,
   FolderPlus,
   FolderInput,
+  FolderClosed,
+  FolderOpen,
   Inbox,
   Archive,
   Lock,

@@ -240,6 +240,16 @@ export const FolderPlus = glyph('FolderPlus', {
 export const FolderInput = glyph('FolderInput', {
   line: <><path d={FOLDER_OUTLINE} /><path d="M6.1 8.85h3.7M8.45 7.5l1.4 1.35-1.4 1.35" strokeWidth={1.3} /></>,
 });
+// A folder in a list that opens and closes is drawn as lines, so the open
+// one can tip its front forward and show it is open: closed, the front is
+// the outline with a line under the tab; open, the front leans out from the
+// back.
+export const FolderClosed = glyph('FolderClosed', {
+  line: <path d="M3.5 3.25h2.6c.33 0 .64.13.87.36l.96.96c.23.23.54.36.87.36h3.7c.69 0 1.25.56 1.25 1.25v5.32c0 .69-.56 1.25-1.25 1.25h-9c-.69 0-1.25-.56-1.25-1.25V4.5c0-.69.56-1.25 1.25-1.25ZM2.25 7.05h11.5" />,
+});
+export const FolderOpen = glyph('FolderOpen', {
+  line: <path d="M3.5 12.75c-.69 0-1.25-.56-1.25-1.25V4.5c0-.69.56-1.25 1.25-1.25h2.6c.33 0 .64.13.87.36l.96.96c.23.23.54.36.87.36h2.7c.69 0 1.25.56 1.25 1.25v1.17M3.5 12.75l1.6-4.6c.17-.48.62-.8 1.13-.8h7.52c.52 0 .88.51.71 1l-1.3 3.6c-.17.48-.62.8-1.13.8H3.5Z" />,
+});
 
 export const Inbox = glyph('Inbox', {
   solid: <path d="M4.4 2.75h7.2c.6 0 1.13.4 1.3.98l1.35 4.6c.03.1.05.2.05.3v3.37a1.25 1.25 0 0 1-1.25 1.25H2.95a1.25 1.25 0 0 1-1.25-1.25V8.63c0-.1.02-.2.05-.3l1.35-4.6c.17-.58.7-.98 1.3-.98Z" />,
