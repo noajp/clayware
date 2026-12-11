@@ -16,7 +16,7 @@ import { ObjectIcon } from '@/Frame/icons';
 import { statusColor } from '@/shared/designTokens';
 import { getElementProgress } from '@/Function/shared/ElementProgressMark';
 import { WorkerAvatarStack } from '@/Function/shared/WorkerAvatar';
-import { MilestoneMark, useMilestoneColor } from '@/Function/shared/MilestoneDiamond';
+import { ProgressDiamond, useMilestoneColor } from '@/Function/shared/MilestoneDiamond';
 import { ItemIcon } from '@/Function/shared/itemIcon/ItemIcon';
 import { dragRange, fittingZoom, linkRoute, PX_PER_DAY, roundedPath, separateLanes, spreadMarks, timelineRange, type ZoomLevel } from './ganttRange';
 import { DEPENDENCY_KINDS, endsOfKind, kindOfEnds, type BarEnd, type DependencyKind } from '@/Function/shared/objectDependencyModel';
@@ -35,6 +35,9 @@ interface GanttViewProps {
   /** object_milestones rows, drawn under their Object's bar. Read-only here —
    *  the Object Overview's Milestones widget owns rename/move/delete. */
   milestones?: ObjectMilestone[];
+  /** How far each milestone has come (milestoneProgress.ts), filling its
+   *  diamond as in the Milestones widget. Omit and it is an empty outline. */
+  milestoneProgressOf?: (milestone: ObjectMilestone) => number;
   /** Opens an Object from its name or bar. A drag on the bar never opens it.
    *  Omit and a click only selects the row. */
   onElementOpen?: (element: ElementWithDetails) => void;
@@ -205,6 +208,7 @@ export function GanttView({
   onItemUpdate,
   onElementOpen,
   milestones = EMPTY_MILESTONES,
+  milestoneProgressOf,
   defaultZoom = 'week',
   links = EMPTY_LINKS,
   onLinkCreate,
@@ -874,7 +878,8 @@ export function GanttView({
                       if (left < 0 || left > timelineWidth) return null;
                       const barEnd = barPos.left + barWidth;
                       const barCenterY = barTopOf(top) + BAR_H / 2;
-                      const pastDue = !isDone && date < startOfDay(new Date());
+                      const progress = isDone ? 1 : milestoneProgressOf?.(m) ?? 0;
+                      const pastDue = progress < 1 && date < startOfDay(new Date());
                       const tone = pastDue ? 'var(--status-danger)' : milestoneTone;
                       const connLeft = left > barEnd ? barEnd : left < barPos.left ? left : null;
                       const connWidth = left > barEnd ? left - barEnd : left < barPos.left ? barPos.left - left : 0;
@@ -900,7 +905,7 @@ export function GanttView({
                             style={{ left, top: barCenterY - 10 }}
                             title={m.label ? `${m.label} · ${shortDate}` : shortDate}
                           >
-                            <MilestoneMark color={tone} />
+                            <ProgressDiamond progress={progress} late={pastDue} />
                             <span className="mt-1 inline-flex max-w-[140px] items-center gap-1 whitespace-nowrap rounded-md border border-[var(--border-default)] bg-card px-1.5 py-0.5 text-[10.5px] font-medium leading-none text-foreground shadow-[var(--shadow-card)]">
                               <span className="truncate">{m.label || t('Milestone')}</span>
                               <span className="shrink-0 tabular-nums text-muted-foreground">{shortDate}</span>

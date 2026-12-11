@@ -11,7 +11,7 @@ import { TypeSettings } from './TypeSettings';
 import { StatusSettings } from './StatusSettings';
 import { getCachedChartPalette, getCachedMilestoneColor, setCachedChartPalette, setCachedMilestoneColor, usePreference } from './preferencesStore';
 import { MILESTONE_COLORS } from '@/Function/shared/milestoneColor';
-import { MilestoneMark } from '@/Function/shared/MilestoneDiamond';
+import { ProgressDiamond } from '@/Function/shared/MilestoneDiamond';
 import { applyCustomTheme, readCustomTheme } from './customTheme';
 import { CustomThemeRows } from './CustomThemeRows';
 import { OPTIONS as THEME_OPTIONS, FONT_SIZES, FONT_SIZE_KEY, DEFAULT_FONT_KEY, applyFontSize } from './appearanceOptions';
@@ -305,7 +305,8 @@ function PreferencesPanel() {
           </div>
         </SettingRow>
         <SettingRow label={t('Milestone color')} desc={t('The color milestones draw in, on timelines and in the Milestones widget. One past its date stays red.')}>
-          {/* Each choice is the milestone itself, drawn as the timelines draw it. */}
+          {/* Each choice is the milestone itself, half done, as the timelines
+              and the Milestones widget draw it. */}
           <div role="radiogroup" aria-label={t('Milestone color')} className="flex flex-wrap items-center gap-1">
             {MILESTONE_COLORS.map((c) => {
               const selected = c.key === activeMilestoneColor.key;
@@ -318,7 +319,7 @@ function PreferencesPanel() {
                   onClick={() => setCachedMilestoneColor(c.key)}
                   className={`flex w-14 flex-col items-center gap-1 rounded-md border px-1 pb-1 pt-1.5 transition-colors ${selected ? 'border-[var(--accent-default)] bg-[var(--accent-subtle)]/50' : 'border-transparent hover:bg-[var(--surface-strong)]'}`}
                 >
-                  <MilestoneMark color={c.color} size={22} />
+                  <ProgressDiamond color={c.color} progress={0.5} size={22} />
                   <span className={`w-full truncate text-center text-[11px] ${selected ? 'font-medium text-foreground' : 'text-muted-foreground'}`}>{t(c.label)}</span>
                 </button>
               );

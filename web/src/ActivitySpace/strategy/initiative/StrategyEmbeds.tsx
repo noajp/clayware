@@ -18,6 +18,7 @@ import { appDialog } from '@/Function/shared/appDialogStore';
 import { asDependencyKind, dependencyConflicts, linkWouldLoop } from '@/Function/shared/objectDependencyModel';
 import { noticeElementSaveFailed } from '@/hooks/useSupabase';
 import { FrameLine } from './StrategyFrameLine';
+import { milestoneProgress } from '@/Function/shared/milestoneProgress';
 import { FRAME_VIEW, draftFrameSpec } from './frameLineModel';
 
 // The blocks a Portfolio's description can hold: the lines of its frame (a
@@ -77,6 +78,8 @@ export function ObjectsGantt({ objects, onChanged, zoom, onOpenObject, fill = fa
   const { data: dependencies } = useObjectDependencies(ids);
   const { data: milestones } = useObjectMilestones(ids);
   const milestoneTargets = useMemo(() => objects.map((o) => ({ id: o.id, name: o.name })), [objects]);
+  // The Objects' Elements fill their milestones' diamonds, as in the widget.
+  const work = useMemo(() => objects.flatMap((o) => o.elements ?? []), [objects]);
   const links = useMemo(() => {
     const byId = new Map(objects.map((o) => [o.id, o]));
     return dependencies.filter((l) => byId.has(l.blocker_object_id) && byId.has(l.blocked_object_id)).map((l) => {
@@ -97,6 +100,7 @@ export function ObjectsGantt({ objects, onChanged, zoom, onOpenObject, fill = fa
         onItemUpdate={(id, u) => updateObject(id, { start_date: u.start_date, due_date: u.due_date })}
         links={links}
         milestones={milestones}
+        milestoneProgressOf={(m) => milestoneProgress(m, work)}
         // A milestone is an Object's: the form asks which of the Portfolio's.
         milestoneTargets={milestoneTargets}
         onAddMilestone={async ({ label, date, objectId }) => {
