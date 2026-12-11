@@ -6,6 +6,7 @@ import {
   NavObjectsIcon,
   NavStrategyIcon,
   NavStrategyModeIcon,
+  NavVisionIcon,
   NavNoteIcon,
   NavSettingsIcon,
   NavTableIcon, NavSlidesIcon, NavFilesIcon,
@@ -29,6 +30,10 @@ export type ViewId =
   | 'objects'
   | 'strategy'
   | 'vision'
+  | 'vision-list'
+  | 'portfolio-list'
+  | 'object-list'
+  | 'element-list'
   | 'workload'
   | 'note'
   | 'tables'
@@ -55,6 +60,10 @@ export const VIEW_REGISTRY: Record<ViewId, ViewMeta> = {
   objects:      { label: 'Objects',     icon: NavObjectsIcon },
   strategy:      { label: 'Portfolio',   icon: NavStrategyIcon },
   vision:        { label: 'Vision',      icon: NavStrategyModeIcon },
+  'vision-list':    { label: 'Visions',     icon: NavVisionIcon },
+  'portfolio-list': { label: 'Portfolios',  icon: NavStrategyIcon },
+  'object-list':    { label: 'Objects',     icon: NavObjectsIcon },
+  'element-list':   { label: 'Elements',    icon: NavMyTasksIcon },
   workload:      { label: 'Workload',    icon: NavWorkloadIcon },
   note:          { label: 'Notebook',    icon: NavNoteIcon },
   tables:        { label: 'Table',       icon: NavTableIcon },

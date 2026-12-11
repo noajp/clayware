@@ -27,6 +27,10 @@ const ObjectScreen = dynamic(() => import('@/ActivitySpace/execution/object/Obje
 const TableView = dynamic(() => import('@/ActivitySpace/table').then(m => m.TableView), { ssr: false, loading: viewLoading });
 const FilesView = dynamic(() => import('@/ActivitySpace/artifacts').then(m => m.FilesView), { ssr: false, loading: viewLoading });
 const SlidesView = dynamic(() => import('@/ActivitySpace/artifacts/slides').then(m => m.SlidesView), { ssr: false, loading: viewLoading });
+const VisionListView = dynamic(() => import('@/ActivitySpace/strategy/lists/ActivityListViews').then(m => m.VisionListView), { ssr: false, loading: viewLoading });
+const PortfolioListView = dynamic(() => import('@/ActivitySpace/strategy/lists/ActivityListViews').then(m => m.PortfolioListView), { ssr: false, loading: viewLoading });
+const ObjectListView = dynamic(() => import('@/ActivitySpace/strategy/lists/ActivityListViews').then(m => m.ObjectListView), { ssr: false, loading: viewLoading });
+const ElementListView = dynamic(() => import('@/ActivitySpace/strategy/lists/ActivityListViews').then(m => m.ElementListView), { ssr: false, loading: viewLoading });
 const ProfileView = dynamic(() => import('@/ActivitySpace/home/ProfileView').then(m => m.ProfileView), { ssr: false, loading: viewLoading });
 const SustainmentConsole = dynamic(() => import('@/ActivitySpace/sustainment/console/SustainmentConsole').then(m => m.SustainmentConsole), { ssr: false, loading: viewLoading });
 const SustainmentView = dynamic(() => import('@/ActivitySpace/sustainment/SustainmentView').then(m => m.SustainmentView), { ssr: false, loading: viewLoading });
@@ -52,6 +56,10 @@ interface MainContentProps {
 
 export function MainContent({ activeActivity, navigation, onNavigate, onViewChange, onOpenHere, onRefresh, pendingNewNote, onNewNoteHandled, onMinimizeAi, aiSubject }: MainContentProps) {
   const notebookVisible = activeActivity === 'note';
+  const openHere = (view: string, nav: Partial<NavigationState>) => {
+    if (onOpenHere) onOpenHere(view, nav);
+    else { onNavigate(nav); onViewChange?.(view); }
+  };
   // The notebook stays mounted once opened (it keeps its editor state while
   // hidden), but it is not loaded until the user first opens it.
   const [notebookOpened, setNotebookOpened] = useState(notebookVisible);
@@ -94,6 +102,13 @@ export function MainContent({ activeActivity, navigation, onNavigate, onViewChan
               onSelectSustainment={(id) => onNavigate({ sustainmentId: id, sustainmentFunctionId: null, sustainmentScreen: null, sustainmentRecordId: null, sustainmentAddFunction: false })}
               onOpenFunction={(sid, fid) => { onNavigate({ sustainmentId: sid, sustainmentFunctionId: fid, sustainmentScreen: 'definition', sustainmentRecordId: null, sustainmentAddFunction: false }); onViewChange?.('sustainment'); }} />
           )}
+
+          {/* Your Activity: the Space's Visions, Portfolios, Objects and
+              Elements as lists; a row opens its page here. */}
+          {activeActivity === 'vision-list' && <div className="flex-1 overflow-hidden bg-card"><VisionListView onOpen={openHere} /></div>}
+          {activeActivity === 'portfolio-list' && <div className="flex-1 overflow-hidden bg-card"><PortfolioListView onOpen={openHere} /></div>}
+          {activeActivity === 'object-list' && <div className="flex-1 overflow-hidden bg-card"><ObjectListView onOpen={openHere} /></div>}
+          {activeActivity === 'element-list' && <div className="flex-1 flex flex-col overflow-hidden bg-card"><ElementListView onOpen={openHere} /></div>}
 
           {activeActivity === 'vision' && (
             <div className="flex-1 overflow-hidden bg-card">
