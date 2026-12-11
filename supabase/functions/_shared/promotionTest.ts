@@ -157,7 +157,7 @@ export async function launchPromotionRehearsal(args: {
     "（昇格ドラフトの試走です。この Element は試走の記録として板に残ります。読み取りは実際に行われますが、書き込みは計画として記録され、実行されません。）",
   ].filter(Boolean).join("\n\n");
   const { data: el, error: elError } = await userDb.from("elements")
-    .insert({ title, description, object_id: object.id, status: "todo", priority: "medium", labels: ["rehearsal"], definition_id: null })
+    .insert({ title, description, object_id: object.id, status: "todo", labels: ["rehearsal"], definition_id: null })
     .select("id").single();
   if (elError || !el) return { error: `試走の Element を作れませんでした: ${elError?.message ?? "unknown"}` };
   const elementId = (el as { id: string }).id;

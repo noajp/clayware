@@ -35,7 +35,6 @@ function created(id: string, values: ReturnType<typeof sectionGroupValues>): Ele
   return element({
     id,
     status: values.status ?? null,
-    priority: values.priority ?? null,
     type: values.type ?? null,
     labels: values.labels ?? [],
     due_date: values.due_date ?? null,
@@ -47,12 +46,12 @@ function created(id: string, values: ReturnType<typeof sectionGroupValues>): Ele
 }
 
 const SEED: ElementWithDetails[] = [
-  element({ id: 'a', status: 'in_progress', priority: 'high', type: 'Bug', labels: ['infra'], due_date: '2026-08-27', assignees: [{ id: 'x', element_id: 'a', worker_id: 'w1', role: 'assignee', assigned_at: null, worker: undefined }] }),
+  element({ id: 'a', status: 'in_progress', type: 'Bug', labels: ['infra'], due_date: '2026-08-27', assignees: [{ id: 'x', element_id: 'a', worker_id: 'w1', role: 'assignee', assigned_at: null, worker: undefined }] }),
   element({ id: 'b' }),
 ];
 
 describe('sectionGroupValues round-trips through grouping', () => {
-  const FIELDS: ListGroupBy[] = ['status', 'priority', 'type', 'label', 'assignee', 'date_week', 'date_month'];
+  const FIELDS: ListGroupBy[] = ['status', 'type', 'label', 'assignee', 'date_week', 'date_month'];
 
   for (const field of FIELDS) {
     it(`puts a new Element back in the ${field} section it was created from`, () => {
@@ -82,7 +81,6 @@ describe('sectionGroupValues', () => {
 
   it('clears the field for a "no value" bucket instead of setting one', () => {
     expect(sectionGroupValues({ field: 'status', value: null }).status).toBeNull();
-    expect(sectionGroupValues({ field: 'priority', value: null }).priority).toBeNull();
     expect(sectionGroupValues({ field: 'type', value: null }).type).toBeNull();
     expect(sectionGroupValues({ field: 'date_week', value: null }).due_date).toBeNull();
     expect(sectionGroupValues({ field: 'date_month', value: null }).due_date).toBeNull();

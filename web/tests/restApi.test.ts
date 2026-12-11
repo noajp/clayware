@@ -130,10 +130,19 @@ describe('planRequest', () => {
       .toMatchObject({ ok: false, error: { status: 422, message: 'Unknown field "progress"' } });
     expect(plan('POST', '/elements', { body: { objectId: UUID, title: 'x', labels: 'a' } }))
       .toMatchObject({ ok: false, error: { status: 422 } });
-    expect(plan('POST', '/elements', { body: { objectId: UUID, title: 'x', priority: 'p0' } }))
-      .toMatchObject({ ok: false, error: { status: 422 } });
     expect(plan('POST', '/elements', { body: { objectId: UUID, title: null } }))
       .toMatchObject({ ok: false, error: { status: 422, message: '"title" is required' } });
+  });
+
+  it('drops a priority an older caller still sends instead of refusing it', () => {
+    expect(plan('POST', '/elements', { body: { objectId: UUID, title: 'x', priority: 'high' } }))
+      .toEqual({ ok: true, call: { tool: 'createElement', args: { objectId: UUID, title: 'x' }, successStatus: 201 } });
+    expect(plan('PATCH', `/elements/${UUID}`, { body: { priority: 'low', title: 'y' } }))
+      .toMatchObject({ ok: true, call: { tool: 'updateElement', args: { id: UUID, title: 'y' } } });
+    expect(plan('GET', '/elements', { query: 'status=todo&priority=urgent' }))
+      .toMatchObject({ ok: true, call: { tool: 'listElements', args: { status: 'todo' } } });
+    const listed = plan('GET', '/elements', { query: 'priority=urgent' }) as { ok: true; call: { args: Record<string, unknown> } };
+    expect(listed.call.args).not.toHaveProperty('priority');
   });
 
   it('answers 400 for a body that is not a JSON object', () => {

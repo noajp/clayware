@@ -9,9 +9,8 @@ import { fromSavedLayout, isSort, toSavedLayout, type ListLayout as Snapshot } f
 import type { Json } from '@/types/database';
 import type { CustomColumnWithValues } from '@/hooks/useSupabase';
 import { ELEMENT_DEFAULT_VISIBLE, OBJECT_DEFAULT_VISIBLE } from '@/Function/shared/listConfig';
-import { priorityWeight } from '@/Function/shared/listControls/types';
 import { STATUS_ORDER } from '@/shared/designTokens';
-import type { ElementCommentActivity, ElementPriority, ElementStatus } from '@/types/database';
+import type { ElementCommentActivity, ElementStatus } from '@/types/database';
 
 export type ColumnEntity = 'element' | 'object';
 
@@ -509,7 +508,6 @@ export type ElementLike = {
   due_date?: string | null;
   assignees?: { worker?: { name?: string | null } | null }[] | null;
   custom_column_values?: Record<string, { value: unknown } | undefined> | null;
-  priority?: string | null;
   status?: string | null;
   title?: string | null;
   created_at?: string | null;
@@ -555,12 +553,6 @@ function keyOf(el: ElementLike, sort: ColumnSort, customColumns: CustomColumnWit
   if (sort.id === 'assignee') {
     const first = el.assignees?.[0]?.worker?.name;
     return first ?? null;
-  }
-  if (sort.id === 'priority') {
-    // Business order, not alphabetical: urgent > high > medium > low. Reuses
-    // the same weight the Display > Ordering "Priority" option and the
-    // priority group buckets already sort by (listControls/types.ts).
-    return priorityWeight(el.priority as ElementPriority | null | undefined) || null;
   }
   if (sort.id === 'status') {
     return statusWeight(el.status as ElementStatus | null | undefined);

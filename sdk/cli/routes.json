@@ -61,16 +61,6 @@
           ],
           "description": "ステータスで絞る"
         },
-        "priority": {
-          "type": "string",
-          "enum": [
-            "urgent",
-            "high",
-            "medium",
-            "low"
-          ],
-          "description": "優先度で絞る"
-        },
         "dueWithinDays": {
           "type": "number",
           "description": "今日から N 日以内に due のものに絞る"
@@ -140,16 +130,6 @@
             "cancelled"
           ],
           "description": "初期ステータス（既定 backlog）"
-        },
-        "priority": {
-          "type": "string",
-          "enum": [
-            "urgent",
-            "high",
-            "medium",
-            "low"
-          ],
-          "description": "優先度"
         },
         "type": {
           "type": "string",
@@ -257,16 +237,6 @@
             "cancelled"
           ],
           "description": "新しいステータス"
-        },
-        "priority": {
-          "type": "string",
-          "enum": [
-            "urgent",
-            "high",
-            "medium",
-            "low"
-          ],
-          "description": "新しい優先度"
         },
         "type": {
           "type": "string",

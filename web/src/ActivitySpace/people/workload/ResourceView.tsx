@@ -1419,7 +1419,7 @@ function ElementSubRow({
         />
         <span className="text-[12px] text-foreground truncate flex-1">{element.title}</span>
         <span className="text-[11px] text-muted-foreground tabular-nums flex-shrink-0"
-          title={element.estimated_hours == null ? t('Approximate hours based on priority; set an estimate in the Element.') : t('Estimated hours')}>
+          title={element.estimated_hours == null ? t('Approximate hours; set an estimate in the Element.') : t('Estimated hours')}>
           {element.estimated_hours == null ? '~' : ''}{hours}h
         </span>
       </span>

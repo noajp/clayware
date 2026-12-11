@@ -21,7 +21,7 @@ function worker(id = 'w', extra: Partial<Worker> = {}): Worker {
 function element(id: string, extra: Partial<ElementWithDetails> = {}): ElementWithDetails {
   return {
     id, title: id, object_id: 'object', description: null, type: null, labels: [],
-    owner_id: null, display_id: null, seq_number: null, status: 'todo', priority: 'medium',
+    owner_id: null, display_id: null, seq_number: null, status: 'todo', priority: null,
     start_date: null, start_time: null, due_date: TODAY, due_time: null, color: null,
     estimated_hours: 8, actual_hours: null, progress: null, direction: null, order_index: null,
     is_approval: false, approval_state: null, note_id: null, phase_id: null,
@@ -48,23 +48,23 @@ function input(elements: ElementWithDetails[], extra: Partial<DecisionLabInput> 
 }
 
 describe('Decision Lab shared capacity', () => {
-  it('reserves one shared day once, with priority then due date then id as tie breakers', () => {
+  it('reserves one shared day once, with due date then id as tie breakers', () => {
     const schedule = simulateDecisionLab(input([
-      element('low', { priority: 'low' }),
-      element('urgent', { priority: 'urgent', due_date: '2026-09-30' }),
+      element('c'),
+      element('end', { due_date: '2026-09-30' }),
       element('b'), element('a'),
       element('later', { due_date: '2026-09-08' }),
     ]));
-    expect(schedule.byId.urgent.finish).toBe('2026-09-07');
-    expect(schedule.byId.a.finish).toBe('2026-09-08');
-    expect(schedule.byId.b.finish).toBe('2026-09-09');
+    expect(schedule.byId.a.finish).toBe('2026-09-07');
+    expect(schedule.byId.b.finish).toBe('2026-09-08');
+    expect(schedule.byId.c.finish).toBe('2026-09-09');
     expect(schedule.byId.later.finish).toBe('2026-09-10');
-    expect(schedule.byId.low.finish).toBe('2026-09-11');
+    expect(schedule.byId.end.finish).toBe('2026-09-11');
   });
 
   it('uses a day’s remaining hours and does not let unreleased work reserve them', () => {
     const schedule = simulateDecisionLab(input([
-      element('future', { priority: 'urgent', start_date: '2026-09-09' }),
+      element('future', { start_date: '2026-09-09' }),
       element('a', { estimated_hours: 4 }), element('b', { estimated_hours: 12 }),
     ]));
     expect(schedule.byId.a.finish).toBe(TODAY);
@@ -168,7 +168,7 @@ describe('Decision Lab uncertainty and dependencies', () => {
     const schedule = simulateDecisionLab(input([
       element('done', { status: 'done', estimated_hours: null }),
       element('cancelled', { status: 'cancelled' }),
-      element('backlog', { status: 'backlog', priority: 'urgent' }), element('a'),
+      element('backlog', { status: 'backlog' }), element('a'),
     ]));
     expect(schedule.byId.a.finish).toBe(TODAY);
     expect(schedule.excludedBacklogCount).toBe(1);
@@ -177,7 +177,7 @@ describe('Decision Lab uncertainty and dependencies', () => {
 
   it('starts dependents the next day, with done upstream satisfied and cancelled upstream unknown', () => {
     const schedule = simulateDecisionLab(input([
-      element('a', { estimated_hours: 1 }), element('b', { estimated_hours: 1, priority: 'urgent' }),
+      element('a', { estimated_hours: 1 }), element('b', { estimated_hours: 1 }),
       element('done', { status: 'done' }), element('c', { estimated_hours: 1 }),
       element('cancelled', { status: 'cancelled' }), element('d'),
     ], { edges: [edge('a', 'b'), edge('done', 'c'), edge('cancelled', 'd')] }));
@@ -258,8 +258,8 @@ describe('Decision Lab uncertainty and dependencies', () => {
 describe('Decision Lab experiment comparison', () => {
   it('promotes the focus dependency chain and exposes delayed outside work', () => {
     const args = input([
-      element('outside', { priority: 'urgent' }), element('upstream', { priority: 'low' }),
-      element('focus', { priority: 'low', due_date: '2026-09-08' }),
+      element('outside'), element('upstream'),
+      element('focus', { due_date: '2026-09-08' }),
     ], { edges: [edge('upstream', 'focus')], scopeElementIds: ['focus'] });
     const comparison = compareDecisionLab(args, { focusElementId: 'focus' });
     expect(comparison.baseline.byId.focus.finish).toBe('2026-09-09');
@@ -270,8 +270,8 @@ describe('Decision Lab experiment comparison', () => {
 
   it('stops promoting prerequisites at an already completed predecessor', () => {
     const args = input([
-      element('outside', { priority: 'urgent' }), element('ancestor', { priority: 'low' }),
-      element('done', { status: 'done' }), element('focus', { priority: 'low' }),
+      element('outside'), element('ancestor', { due_date: '2026-09-30' }),
+      element('done', { status: 'done' }), element('focus'),
     ], { edges: [edge('ancestor', 'done'), edge('done', 'focus')], scopeElementIds: ['focus'] });
     const comparison = compareDecisionLab(args, { focusElementId: 'focus' });
     expect(comparison.scenario.byId.focus.finish).toBe(TODAY);
@@ -281,7 +281,7 @@ describe('Decision Lab experiment comparison', () => {
 
   it('shows the cost of reassignment to another Worker’s existing commitments', () => {
     const args = input([
-      element('focus', { priority: 'urgent', estimated_hours: 16 }),
+      element('focus', { estimated_hours: 16 }),
       element('outside', { assignees: [{ id: 'other-as', element_id: 'outside', worker_id: 'x', role: 'assignee', assigned_at: null }] }),
     ], { scopeElementIds: ['focus'], workers: [worker('w', { capacity_hours_per_day: 4 }), worker('x')] });
     const comparison = compareDecisionLab(args, { reassignElementId: 'focus', workerId: 'x' });

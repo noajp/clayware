@@ -8,7 +8,7 @@
 // rule as dragging a row between groups: the target group's property wins.
 
 import { NO_VALUE } from '@/Function/shared/dimensions';
-import type { ElementPriority, ElementStatus } from '@/types/database';
+import type { ElementStatus } from '@/types/database';
 import type { ListGroupBy } from './types';
 
 /** Bucket id for the band holding everything the grouping field is empty on —
@@ -38,7 +38,6 @@ export interface SectionGroup {
  *  means the bucket is the "no value" one and the field must be cleared. */
 export interface SectionGroupValues {
   status?: ElementStatus | null;
-  priority?: ElementPriority | null;
   type?: string | null;
   due_date?: string | null;
   labels?: string[];
@@ -54,8 +53,6 @@ export function sectionGroupValues(group: SectionGroup | undefined): SectionGrou
   switch (group.field) {
     case 'status':
       return { status: value as ElementStatus | null, assigneeWorkerIds: [] };
-    case 'priority':
-      return { priority: value as ElementPriority | null, assigneeWorkerIds: [] };
     case 'type':
       return { type: value, assigneeWorkerIds: [] };
     case 'label':

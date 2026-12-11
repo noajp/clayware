@@ -2,14 +2,12 @@
 
 import React, { useEffect, useMemo, useState } from 'react';
 import type { ElementWithDetails, Worker } from '@/hooks/useSupabase';
-import type { ElementPriority } from '@/types/database';
 import { updateElement, useAssignableWorkers, addElementAssignee, removeElementAssignee, noticeAssignmentFailed } from '@/hooks/useSupabase';
 import { withCurrentWorkers } from '@/Function/shared/assignableWorkers';
-import { PriorityMark } from '@/Function/shared/PriorityMark';
 import { WorkerAvatarStack } from '@/Function/shared/WorkerAvatar';
 import { workerTriggerLabel } from '@/Function/shared/workerReach';
 import { AssigneeMenuContent } from '@/Function/shared/AssigneeMenu';
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger, MenuCheck } from '@/ui/dropdown-menu';
+import { DropdownMenu, DropdownMenuTrigger } from '@/ui/dropdown-menu';
 import { Calendar, User } from '@/ui/icons';
 import { Popover, PopoverContent, PopoverTrigger } from '@/ui/popover';
 import { Calendar as CalendarPicker } from '@/ui/calendar';
@@ -20,25 +18,22 @@ import { CardAgentControl } from '../agent';
 import { ActivitySignal } from '@/Function/shared/element/ActivitySignal';
 import { isCancelKey, isCommitEnter, isSubmitChord } from '@/Function/shared/keyboard';
 import { useI18n } from '@/Function/i18n/I18nProvider';
-import { PRIORITY, PRIORITY_ORDER } from '@/shared/designTokens';
 import { ActionTag } from '@/Function/shared/elementAction';
 import { isElementAction } from '@/Function/shared/elementActionKinds';
 import { ItemIcon } from '@/Function/shared/itemIcon/ItemIcon';
 import { ObjectIcon } from '@/Function/shared/conceptIcons';
 import { NavStrategyIcon } from '@/Frame/sidebar/NavIcons';
 import { BOARD_CARD, CardDescription, Chip } from './BoardColumn';
-import { MenuIcon } from '@/ui/icons/MenuIcon';
 
 // The Element card: every Execution Chain draws the same one.
-// Top to bottom: the headline — the title on one line, and the priority
-// mark at the right; the Object it belongs to as a chip under the title,
+// Top to bottom: the headline — the title on one line; the Object it belongs to as a chip under the title,
 // when the host names it; the chips — the verb it asks for,
 // what the Status cannot say (waiting on a person, an AI run), and its days
 // past due when it is overdue; then, under a rule, the assignee and AI
 // control at the left and the due date and comments at the right — one date
 // only: when the work last moved is the Activity signal's tooltip, not a
 // second date on the card.
-// Title, due date, priority and assignee are edited on the card; the card
+// Title, due date and assignee are edited on the card; the card
 // drags with the Element's id ('text/id'), and the host decides what a drop
 // means.
 
@@ -98,7 +93,6 @@ export function ElementCard({ element, onRefresh, onOpen, badge, object, extra, 
 
   const assignee = element.assignees?.[0]?.worker;
   const dueDate = parseDateOnly(element.due_date, null);
-  const priority = element.priority;
   // Days past due for open work (0 when not due, not dated, or closed).
   const overdueDays = element.status === 'done' || element.status === 'cancelled' ? 0 : daysOverdue(element.due_date);
 
@@ -136,10 +130,6 @@ export function ElementCard({ element, onRefresh, onOpen, badge, object, extra, 
   const saveDate = async (d: Date | undefined) => {
     try { await updateElement(element.id, { due_date: d ? toDateOnlyString(d) : null }); onRefresh?.(); }
     catch (e) { console.error('Failed to set due date', e); }
-  };
-  const savePriority = async (p: ElementPriority | null) => {
-    try { await updateElement(element.id, { priority: p }); onRefresh?.(); }
-    catch (e) { console.error('Failed to set priority', e); }
   };
   const addAssignee = async (workerId: string) => {
     const w = workers.find((x) => x.id === workerId);
@@ -188,8 +178,7 @@ export function ElementCard({ element, onRefresh, onOpen, badge, object, extra, 
       className={`group/card relative cursor-grab overflow-hidden active:cursor-grabbing ${BOARD_CARD}`}
     >
       <div className="p-3">
-        {/* The headline: the title on one line, and the priority at the
-            row's right end. No Status on the card — the column it stands
+        {/* The headline: the title on one line. No Status on the card — the column it stands
             in says where the work stands. */}
         <div className="flex items-start gap-2">
           <div className="min-w-0 flex-1">
@@ -224,37 +213,6 @@ export function ElementCard({ element, onRefresh, onOpen, badge, object, extra, 
                   {element.title}
                 </button>
               )}
-              {/* The priority: the mark alone, always on the card — the slot
-                  never appears or vanishes, and unset reads as the muted
-                  mark. The menu keeps the words. */}
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <button type="button" onPointerDown={stop} onClick={stop}
-                    title={priority ? t(PRIORITY[priority]?.label ?? priority) : t('Priority')}
-                    aria-label={priority ? t(PRIORITY[priority]?.label ?? priority) : t('Priority')}
-                    className="inline-flex shrink-0 items-center justify-center rounded-md p-0.5 transition-colors hover:bg-[var(--surface-strong)]">
-                    <PriorityMark priority={priority} />
-                  </button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" onPointerDown={stop}>
-                  {PRIORITY_ORDER.map((p) => (
-                    <DropdownMenuItem key={p} onClick={() => savePriority(p)}>
-                      <PriorityMark priority={p} />
-                      <span className="flex-1">{t(PRIORITY[p as keyof typeof PRIORITY]?.label ?? p)}</span>
-                      {priority === p && <MenuCheck />}
-                    </DropdownMenuItem>
-                  ))}
-                  {priority && (
-                    <>
-                      <DropdownMenuSeparator />
-                      <DropdownMenuItem onClick={() => savePriority(null)}>
-                        <MenuIcon name="clear" />
-                        {t('Clear')}
-                      </DropdownMenuItem>
-                    </>
-                  )}
-                </DropdownMenuContent>
-              </DropdownMenu>
             </div>
             <CardDescription html={element.description} />
             {/* Where it belongs: a chip in the Label chips' own form —

@@ -7,7 +7,7 @@
 // and never invalidates the cache. Pure: index.ts and the tests share it.
 
 import type { ToolDef } from "./boardTools.ts";
-import { schemaHint, schemaViolationMessage, validateArgs, type ArgCheck } from "./validateArgs.ts";
+import { schemaHint, schemaViolationMessage, validateArgs, withoutRetiredArgs, type ArgCheck } from "./validateArgs.ts";
 
 /** A tool as a run freezes it: whether it was deferred is part of the prefix. */
 export type RunToolDef = ToolDef & {
@@ -46,7 +46,7 @@ export function toolArgsGate(
   return (call) => {
     const def = byName.get(call.name);
     if (!def) return null;
-    const problems = validateArgs(def.input_schema, call.input ?? {}, checkOf(call.name));
+    const problems = validateArgs(def.input_schema, withoutRetiredArgs(call.name, call.input ?? {}), checkOf(call.name));
     return problems.length ? schemaViolationMessage(call.name, problems, schemaHint(call.name, def.input_schema, def.examples)) : null;
   };
 }

@@ -49,10 +49,9 @@ export async function createElement(element: {
   description?: string | null;
   type?: string | null;        // One of the Space's Element types (TASK / Feature / Fix / …)
   labels?: string[];           // 自由文字列ラベル。省略時は空配列
-  // status / priority: omit for the column default, pass null to leave the
-  // Element explicitly unset (an add row under "No status" / "No priority").
+  // status: omit for the column default, pass null to leave the Element
+  // explicitly unset (an add row under "No status").
   status?: 'backlog' | 'todo' | 'in_progress' | 'review' | 'done' | 'blocked' | 'cancelled' | null;
-  priority?: 'low' | 'medium' | 'high' | 'urgent' | null;
   start_date?: string | null;
   start_time?: string | null;
   due_date?: string | null;
@@ -84,7 +83,6 @@ export async function createElement(element: {
     type: element.type ?? null,
     labels: element.labels ?? [],
     status: element.status ?? 'todo',
-    priority: element.priority ?? 'medium',
     start_date: element.start_date || null,
     start_time: element.start_time || null,
     due_date: element.due_date || null,
@@ -109,6 +107,8 @@ export async function createElement(element: {
       display_id: null, seq_number: null,
       color: null, actual_hours: null, progress: null, direction: null,
       is_approval: false, approval_state: null, note_id: null, phase_id: null,
+      // The column stays in the table, unused: the app no longer has Priority.
+      priority: null,
       carried_over_count: 0,
       claimed_by: null, claim_expires_at: null, branch: null,
       created_at: nowIso, updated_at: nowIso,
@@ -259,7 +259,7 @@ export async function updateElements(
 /** Puts one field of many Elements back to what each had (a bulk edit's
  *  undo): one batched write per distinct earlier value. */
 export async function restoreElementsField(
-  field: 'status' | 'priority' | 'due_date',
+  field: 'status' | 'due_date',
   previous: ReadonlyMap<string, unknown>,
 ): Promise<void> {
   const byValue = new Map<string, { value: unknown; ids: string[] }>();

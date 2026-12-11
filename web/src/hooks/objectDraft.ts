@@ -2,12 +2,9 @@ import { supabase } from '@/lib/supabase';
 import { getActiveSpaceId } from '@/Function/space/activeSpaceStore';
 import type { Brief } from '@/types/notes';
 
-export type ObjectDraftElementPriority = 'low' | 'medium' | 'high' | 'urgent';
-
 export interface ObjectDraftElement {
   title: string;
   description?: string;
-  priority?: ObjectDraftElementPriority;
 }
 
 export interface ObjectDraft {
@@ -34,17 +31,16 @@ export async function draftObjectFromBrief(brief: Brief): Promise<ObjectDraft> {
     name?: string;
     description?: string;
     color?: string | null;
-    elements?: Array<{ title?: string; description?: string | null; priority?: string | null }>;
+    elements?: Array<{ title?: string; description?: string | null }>;
     error?: string;
   };
   if (result.error) throw new Error(result.error);
 
   const elements: ObjectDraftElement[] = (result.elements ?? [])
-    .filter((e): e is { title: string; description?: string | null; priority?: string | null } => !!e?.title)
+    .filter((e): e is { title: string; description?: string | null } => !!e?.title)
     .map((e) => ({
       title: e.title,
       description: e.description ?? undefined,
-      priority: toPriority(e.priority ?? undefined),
     }));
 
   // Fallback: when the AI draft returns 0 elements but the Brief
@@ -84,8 +80,3 @@ export async function draftObjectFromBrief(brief: Brief): Promise<ObjectDraft> {
   };
 }
 
-function toPriority(raw?: string): ObjectDraftElementPriority | undefined {
-  if (!raw) return undefined;
-  if (raw === 'low' || raw === 'medium' || raw === 'high' || raw === 'urgent') return raw;
-  return undefined;
-}

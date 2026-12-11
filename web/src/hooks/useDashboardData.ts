@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { isBefore, addDays, startOfDay } from 'date-fns';
-import { STATUS, PRIORITY, STATUS_ORDER, PRIORITY_ORDER, priorityColor, statusColor } from '@/shared/designTokens';
+import { STATUS, STATUS_ORDER, statusColor } from '@/shared/designTokens';
 import type { ElementWithDetails } from '@/types/database';
 import { completionOf } from '@/Function/shared/completion';
 import { parseDateOnly } from '@/Function/shared/dateUtils';
@@ -12,12 +12,6 @@ interface StatusCount {
   color: string;
 }
 
-interface PriorityCount {
-  priority: string;
-  label: string;
-  count: number;
-  color: string;
-}
 
 interface ChartDatum {
   name: string;
@@ -31,7 +25,6 @@ export interface DashboardData {
   completionRate: number;
 
   statusCounts: StatusCount[];
-  priorityCounts: PriorityCount[];
 
   totalEstimated: number;
   totalActual: number;
@@ -40,7 +33,6 @@ export interface DashboardData {
   upcomingElements: ElementWithDetails[];
 
   statusChartData: ChartDatum[];
-  priorityChartData: ChartDatum[];
 }
 
 export function useDashboardData(elements: ElementWithDetails[]): DashboardData {
@@ -67,20 +59,6 @@ export function useDashboardData(elements: ElementWithDetails[]): DashboardData 
     const completedCount = statusMap.get('done') ?? 0;
     // The same denominator every progress bar uses — cancelled work is not pending.
     const completionRate = completionOf(elements).pct;
-
-    // --- Priority counts ---
-    const priorityMap = new Map<string, number>();
-    for (const el of elements) {
-      const key = el.priority ?? 'medium';
-      priorityMap.set(key, (priorityMap.get(key) ?? 0) + 1);
-    }
-
-    const priorityCounts: PriorityCount[] = PRIORITY_ORDER.map((key) => ({
-      priority: key,
-      label: PRIORITY[key].label,
-      count: priorityMap.get(key) ?? 0,
-      color: priorityColor(key),
-    }));
 
     // --- Hours ---
     let totalEstimated = 0;
@@ -122,22 +100,16 @@ export function useDashboardData(elements: ElementWithDetails[]): DashboardData 
       .filter((s) => s.count > 0)
       .map((s) => ({ name: s.label, value: s.count, fill: s.color }));
 
-    const priorityChartData: ChartDatum[] = priorityCounts
-      .filter((p) => p.count > 0)
-      .map((p) => ({ name: p.label, value: p.count, fill: p.color }));
-
     return {
       total,
       completedCount,
       completionRate,
       statusCounts,
-      priorityCounts,
       totalEstimated,
       totalActual,
       overdueElements,
       upcomingElements,
       statusChartData,
-      priorityChartData,
     };
   }, [elements]);
 }

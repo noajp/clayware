@@ -6,7 +6,7 @@
 // An action's row is its icon and its name (ui/icons/MenuIcon: one icon to an
 // action, the same in every menu), with no colour of its own: what deletes is
 // set apart by the rule above it, and asks before it acts. A row that picks a
-// value carries that value's mark instead (a Status, a priority, a person, a
+// value carries that value's mark instead (a Status, a person, a
 // colour), and a check at its end while it is the one picked.
 
 /** The surface alone, for what is not a list of rows: a toolbar, a small form.

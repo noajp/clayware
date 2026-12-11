@@ -10,7 +10,7 @@
 //   name: string;
 //   description: string;
 //   color?: string | null;
-//   elements: { title: string; description?: string | null; priority?: string | null }[];
+//   elements: { title: string; description?: string | null }[];
 // }
 
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
@@ -42,7 +42,6 @@ Clayware の概念モデル:
    - Commit の action_items が存在するなら、それぞれを Element として提案する
    - title は action_items の title をベースに簡潔化
    - description に owner や due の自然文を入れて良い (例: "担当: Noa / 期限: 1週間以内")
-   - priority: 文脈から自然に判定 (低優先=low, 通常=medium, 高=high, 急ぎ=urgent)。迷ったら medium
    - action_items が空なら elements は空配列で良い
 
 重要:
@@ -57,11 +56,9 @@ interface RequestBody {
   action_items?: Array<{ title?: string; owner?: string | null; due?: string | null }>;
 }
 
-type Priority = 'low' | 'medium' | 'high' | 'urgent';
 interface ElementDraft {
   title: string;
   description: string | null;
-  priority: Priority | null;
 }
 interface DraftOutput {
   name: string;
@@ -87,12 +84,8 @@ const tool = {
           properties: {
             title: { type: "string" },
             description: { type: ["string", "null"] },
-            priority: {
-              type: ["string", "null"],
-              enum: ["low", "medium", "high", "urgent", null],
-            },
           },
-          required: ["title", "description", "priority"],
+          required: ["title", "description"],
         },
       },
     },
@@ -184,7 +177,6 @@ Deno.serve(async (req: Request) => {
       elements: (output.elements ?? []).map((e) => ({
         title: e.title,
         description: e.description ?? null,
-        priority: e.priority ?? null,
       })),
     });
   } catch (err) {

@@ -54,8 +54,8 @@ const SlidesAssistant = dynamic(() => import('@/ActivitySpace/artifacts/slides/S
 const QUICK_STARTERS = [
   {
     icon: ListChecks,
-    label: 'Review priorities',
-    prompt: 'Summarize my highest-priority and overdue Elements right now.',
+    label: 'Review what is due',
+    prompt: 'Summarize my overdue Elements and the ones due this week.',
   },
   {
     icon: Compass,

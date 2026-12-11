@@ -127,6 +127,42 @@ export function validateArgs(schema: unknown, args: Record<string, unknown>, che
   return problems;
 }
 
+/** Arguments a tool no longer takes, by tool. Element priority is not part
+ *  of the board: the column stays, but no tool reads or writes it. A caller
+ *  that still sends one (an older API client, a saved plan) has it dropped
+ *  before the closed schema would refuse it. createElements carries it per
+ *  item, so its items are cleaned the same way. */
+const RETIRED_ARGS: Readonly<Record<string, readonly string[]>> = {
+  listElements: ["priority"],
+  createElement: ["priority"],
+  updateElement: ["priority"],
+  bulkUpdateElements: ["priority"],
+};
+const RETIRED_ITEM_ARGS: Readonly<Record<string, { list: string; keys: readonly string[] }>> = {
+  createElements: { list: "elements", keys: ["priority"] },
+};
+
+function omit(obj: Record<string, unknown>, keys: readonly string[]): Record<string, unknown> {
+  if (!keys.some((k) => k in obj)) return obj;
+  const out = { ...obj };
+  for (const k of keys) delete out[k];
+  return out;
+}
+
+/** Pure. `input` without the arguments `name` no longer takes — the same
+ *  object when it carries none. */
+export function withoutRetiredArgs(name: string, input: Record<string, unknown>): Record<string, unknown> {
+  if (!input || typeof input !== "object") return input;
+  let out = Object.hasOwn(RETIRED_ARGS, name) ? omit(input, RETIRED_ARGS[name]) : input;
+  const nested = Object.hasOwn(RETIRED_ITEM_ARGS, name) ? RETIRED_ITEM_ARGS[name] : null;
+  const items = nested ? out[nested.list] : null;
+  if (nested && Array.isArray(items)) {
+    const cleaned = items.map((item) => (item && typeof item === "object" && !Array.isArray(item) ? omit(item as Record<string, unknown>, nested.keys) : item));
+    if (cleaned.some((item, i) => item !== items[i])) out = { ...out, [nested.list]: cleaned };
+  }
+  return out;
+}
+
 /** Pure. A tool's call shape in one line — `name(required, optional?)` —
  *  for an index that lists a tool without loading its definition, so a
  *  model that calls it from the index alone still names its arguments. */

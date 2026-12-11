@@ -12,12 +12,11 @@ import { useActiveSpaceId } from '@/Function/space/activeSpaceStore';
 import { Button } from '@/ui/button';
 import { ElementDependencies } from './ElementDependencies';
 import { CheckInDialog } from './checkIn/CheckInDialog';
-import { PRIORITY, FONT } from '@/shared/designTokens';
+import { FONT } from '@/shared/designTokens';
 import { useState, useEffect, useMemo, useRef, useCallback, type ReactNode } from 'react';
 import { Calendar, User, Link2, Plus, Tag, ChevronLeft, Check } from '@/ui/icons';
 import {
   DropdownMenu,
-  DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
   MenuCheck,
@@ -83,7 +82,6 @@ import {
 /** The Element rail is the only zone its board renders. */
 const ELEMENT_ZONES: Zone[] = ['rail'];
 import { RailRow } from '@/Function/shared/RailRow';
-import { PriorityMark } from '@/Function/shared/PriorityMark';
 import { ObjectIcon } from '@/Frame/icons';
 import { DetailPage, PageSection, PageTitleField } from '@/Function/shared/PageHead';
 import { ArtifactsSection } from '@/ActivitySpace/strategy/ArtifactsSection';
@@ -173,16 +171,6 @@ function ElementDetailRoute(props: ElementDetailViewProps) {
     onOpenElement={props.onOpenElement ?? (id => setTrail(current => [...current, id]))}
     onRefresh={() => { if (relatedId) void related.refetch(); props.onRefresh?.(); }} />;
 }
-
-// ============================================
-// Status & Priority options
-// ============================================
-const priorityOptions = [
-  { priority: 'urgent', label: PRIORITY.urgent.label, color: 'text-orange-400' },
-  { priority: 'high', label: PRIORITY.high.label, color: 'text-amber-400' },
-  { priority: 'medium', label: PRIORITY.medium.label, color: 'text-muted-foreground' },
-  { priority: 'low', label: PRIORITY.low.label, color: 'text-muted-foreground/70' },
-];
 
 // ============================================
 // Types for local-only features (until DB tables exist)
@@ -381,7 +369,7 @@ function ElementDetailBody({
   }, [agent.isActive, onRefresh]);
 
   // Activity log — element_activity rows plus a synthetic "created" line.
-  // Changes to the Element itself (status, title, description, priority,
+  // Changes to the Element itself (status, title, description,
   // dates, estimate, people, moves) are written by database triggers; log()
   // below records only what the database cannot see (sub-elements, reactions,
   // Notes).
@@ -418,7 +406,6 @@ function ElementDetailBody({
   // Active left tab
 
   const statusName = useElementStatusName();
-  const currentPriority = priorityOptions.find(p => p.priority === element.priority) || priorityOptions[2];
 
   // Sync with prop changes
   useEffect(() => {
@@ -540,14 +527,6 @@ function ElementDetailBody({
       // news. The RPC tells the assignees, bound to the status row just
       // written (done / blocked come from the notify_element_status trigger).
       if (newStatus !== element.status) await notifyAboutElement(element.id, 'status_change');
-      onRefresh?.();
-    } catch (e) { noticeElementSaveFailed(e); }
-  };
-
-  const handlePriorityChange = async (newPriority: string) => {
-    try {
-      await updateElement(element.id, { priority: newPriority as 'medium' });
-      void invalidateElementActivity(element.id);
       onRefresh?.();
     } catch (e) { noticeElementSaveFailed(e); }
   };
@@ -752,31 +731,6 @@ function ElementDetailBody({
                   </button>
                 } />
 
-              {/* Priority */}
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <button className="w-full">
-                    <RailRow
-                      icon={<PriorityMark priority={element.priority} />}
-                      name={t('Priority')}
-                      label={element.priority ? t(currentPriority.label) : t('Set priority')}
-                      placeholder={!element.priority}
-                      dense
-                    />
-                  </button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="start">
-                  {priorityOptions.map(opt => (
-                    <DropdownMenuItem key={opt.priority} onClick={() => handlePriorityChange(opt.priority)}>
-                      <span className="flex w-5 items-center justify-center">
-                        <PriorityMark priority={opt.priority} />
-                      </span>
-                      {t(opt.label)}
-                    </DropdownMenuItem>
-                  ))}
-                </DropdownMenuContent>
-              </DropdownMenu>
-
               {/* Due date */}
               <Popover>
                 <PopoverTrigger asChild>
@@ -961,16 +915,10 @@ function ElementDetailBody({
             </div>
             <ApprovalRequestBanner element={element} onRefresh={onRefresh} />
             {layout === 'reader' && <div className="mb-5 flex flex-wrap items-center gap-2">
-              {/* Status and Priority as chips, in the Label chips' own form. */}
+              {/* Status as a chip, in the Label chips' own form. */}
               <StatusPicker element={element} onChanged={handleStatusChange} trigger={
                 <button type="button" className={TITLE_CHIP}><ElementStatusMark status={element.status} statusId={element.status_id} progress={getElementProgress(element, customColumns)} size={12} />{statusName(element)}</button>
               } />
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild><button type="button" className={TITLE_CHIP}><span className="flex shrink-0 scale-[0.8]"><PriorityMark priority={element.priority} /></span>{t(currentPriority.label)}</button></DropdownMenuTrigger>
-                <DropdownMenuContent align="start">
-                  {priorityOptions.map(opt => <DropdownMenuItem key={opt.priority} onClick={() => handlePriorityChange(opt.priority)}><PriorityMark priority={opt.priority} />{t(opt.label)}</DropdownMenuItem>)}
-                </DropdownMenuContent>
-              </DropdownMenu>
             </div>}
             {/* Read and edited in one place: the Markdown is shown formatted and
                 typed into as it is shown, so a click never swaps it for its

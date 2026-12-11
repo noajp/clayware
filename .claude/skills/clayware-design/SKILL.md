@@ -24,7 +24,7 @@ Clayware の画面を作るときの決まり。値の正本はコードにあ�
 - キーカラーは青 `--accent-default` 一つ。紹介ページの `--color-accent-fill` は同じ青を oklch で書いたもの。二つがずれていないかは `node .claude/skills/clayware-design/scripts/tokens.mjs --check` で見る
 - 赤 `--status-danger` は「止まっている・遅れる・危ない」にだけ使う。マイルストーンの菱形も既定は赤（人が設定で変えられる。`milestoneColor.ts`）
 - 黄 `--element-status-review` は「人の確認待ち（In Review・承認依頼）」。ライトでは文字に `--element-status-review-text` を使う（黄のままでは読めない）
-- 警告の橙 `--status-warning` は High 優先度と、人だけがする動詞（Judge / Decide / Approve / Answer）
+- 警告の橙 `--status-warning` は人だけがする動詞（Judge / Decide / Approve / Answer）。Element に優先度は持たない
 - ラベルの色は意味を持たない。ラベルの Yellow は In Review と同じ値、ラベルの Red は危険の赤に近い。状態は色だけでなく**印の形**で伝え、ラベルを状態の代わりに読ませない
 - 生の色は書かない（`design-lint` が止める）。例外はラベルや予定の色のように、ユーザーが選ぶ見本の表だけ
 

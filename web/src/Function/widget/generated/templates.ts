@@ -37,7 +37,7 @@ function legend(rows){const box=el('div','legend');rows.forEach((r,i)=>{const ro
 
 const LEGEND_CSS = '.legend{display:grid;gap:4px;font-size:12px;min-width:140px}.lg{display:flex;align-items:center;gap:6px;color:var(--muted-foreground)}.lg b{margin-left:auto;color:var(--foreground);font-weight:600}.dot{width:8px;height:8px;border-radius:2px;flex-shrink:0}';
 
-/** Where the Object stands: counts, Status and priority, what is due next. */
+/** Where the Object stands: counts, Status, what is due next. */
 const dashboardApp: AppSource = {
   title: 'Dashboard', usesObjectData: true,
   html: '<div class="bar"><span id="stamp" role="status"></span><span class="grow"></span><button id="refresh" type="button">↻</button></div><div id="root"></div>',
@@ -57,12 +57,11 @@ async function load(){
    const meter=el('div','meter');const fill=el('i');fill.style.width=Math.round(100*done.length/all.length)+'%';meter.append(fill);
    const cols=el('div','cols');
    const a=el('div');a.append(el('h3','',L('By Status','ステータス別')));const st=tally(all,e=>e.status);const split=el('div','split');split.append(donut(st,132),legend(st));a.append(split);
-   const b=el('div');b.append(el('h3','',L('By priority','優先度別')),bars(tally(all,e=>e.priority),360));
    const c=el('div');c.append(el('h3','',L('Due next','次の期限')));
    const next=open.filter(e=>e.due_date).sort((x,y)=>x.due_date.localeCompare(y.due_date)).slice(0,6);
    if(!next.length)c.append(el('p','empty',L('Nothing has a due date.','期限のあるものはありません。')));
    for(const e of next){const row=el('div','due');row.append(el('span','',e.title),el('span',e.due_date<t?'late':'',e.due_date.slice(5).replace('-','/')));c.append(row);}
-   cols.append(a,b,c);root.append(kpis,meter,cols);
+   cols.append(a,c);root.append(kpis,meter,cols);
   }
   stamp.textContent=new Date(data.fetchedAt).toLocaleString();
  }catch(e){root.replaceChildren(el('p','empty',String(e.message||e)));stamp.textContent='';}
@@ -78,7 +77,7 @@ const chartApp: AppSource = {
   css: BASE_CSS + LEGEND_CSS + '.split{display:flex;align-items:center;gap:24px;flex-wrap:wrap}',
   js: SHARED_JS + String.raw`const root=document.getElementById('root');const stamp=document.getElementById('stamp');const refresh=document.getElementById('refresh');
 const by=document.getElementById('by');const shape=document.getElementById('shape');
-const AXES=[['status',L('Status','ステータス')],['priority',L('Priority','優先度')],['phase',L('Phase','Phase')],['due',L('Due month','期限の月')]];
+const AXES=[['status',L('Status','ステータス')],['phase',L('Phase','Phase')],['due',L('Due month','期限の月')]];
 const SHAPES=[['bar',L('Bars','棒')],['donut',L('Donut','ドーナツ')],['line',L('Line','折れ線')]];
 for(const [v,l] of AXES){const o=el('option','',l);o.value=v;by.append(o);}
 for(const [v,l] of SHAPES){const o=el('option','',l);o.value=v;shape.append(o);}
@@ -95,7 +94,7 @@ function lineChart(rows,width){
 function draw(){
  if(!data)return;root.replaceChildren();
  const phases=new Map(data.phases.map(p=>[p.id,p.name]));
- const key={status:e=>e.status,priority:e=>e.priority,phase:e=>phases.get(e.phase_id),due:e=>e.due_date?e.due_date.slice(0,7):''}[by.value];
+ const key={status:e=>e.status,phase:e=>phases.get(e.phase_id),due:e=>e.due_date?e.due_date.slice(0,7):''}[by.value];
  let rows=tally(data.elements,key);
  if(by.value==='due')rows=rows.sort((a,b)=>String(a[0]).localeCompare(String(b[0])));
  if(!rows.length){root.append(el('p','empty',L('This Object has no Elements yet.','この Object にはまだ Element がありません。')));return;}

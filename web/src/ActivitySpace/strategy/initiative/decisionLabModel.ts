@@ -88,13 +88,12 @@ export interface DecisionLabComparison {
 }
 
 const EPSILON = 1e-8;
-const PRIORITY: Record<string, number> = { urgent: 0, high: 1, medium: 2, low: 3 };
 const EXCLUDED = new Set<DecisionLabReason>(['closed', 'backlog']);
 
 /**
  * A deterministic, conditional capacity forecast, not an optimal schedule or a
  * probability of delivery. Each day allocates available hours to ready work in
- * priority / due-date / id order. Focus promotes its unfinished prerequisites.
+ * due-date / id order. Focus promotes its unfinished prerequisites.
  *
  * As in Workload, every assignee carries the full effort. Multiple assignees
  * work together, so the smallest available capacity limits that day's work.
@@ -196,7 +195,6 @@ export function simulateDecisionLab(
 
   const ordered = elements.slice().sort((a, b) =>
     Number(focused.has(b.id)) - Number(focused.has(a.id))
-    || (PRIORITY[a.priority ?? 'medium'] ?? 2) - (PRIORITY[b.priority ?? 'medium'] ?? 2)
     || compareText(a.due_date ?? '9999-12-31', b.due_date ?? '9999-12-31')
     || compareText(a.id, b.id));
 
@@ -251,7 +249,7 @@ export function simulateDecisionLab(
       'AI agents and robots work every day. Standing capacity uses Workload defaults (human/robot 8h, AI agent 16h) unless a Worker specifies hours; inactive Workers have zero capacity.',
       'Remaining effort is estimated hours × (1 − progress / 100); unset progress means 0%. Actual hours are not subtracted.',
       'Every assignee carries the full remaining effort and works together, limited by the smallest available capacity. Availability spans include both boundary dates.',
-      'Ready work shares daily capacity in priority, due date, then id order. Focus also promotes prerequisites; dependencies start the day after their predecessor finishes.',
+      'Ready work shares daily capacity in due date, then id order. Focus also promotes prerequisites; dependencies start the day after their predecessor finishes.',
       'Closed and backlog Elements are excluded. Unknown or blocked work reserves no invented hours; other dates assume that excluded uncertainty does not consume capacity.',
       'Hidden work, future changes, and dependencies absent from the supplied data are outside this forecast. Known edges to unavailable predecessors remain unknown.',
     ],
@@ -292,7 +290,7 @@ export function decisionLabFingerprint(input: DecisionLabInput): string {
   return fingerprint([
     'decision-lab-v1', input.today, input.workweek ?? 'weekdays', boundedHorizon(input.horizonDays),
     [...new Set(input.scopeElementIds)].sort(),
-    uniqueElements(input.elements).map((element) => [element.id, element.title, element.status, element.priority,
+    uniqueElements(input.elements).map((element) => [element.id, element.title, element.status,
       element.start_date, element.due_date, element.estimated_hours, element.progress,
       [...new Set((element.assignees ?? []).map((assignee) => assignee.worker_id))].sort()]),
     sort(input.workers.map((worker) => [worker.id, worker.type, worker.status, worker.capacity_hours_per_day])),

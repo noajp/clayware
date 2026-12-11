@@ -20,7 +20,6 @@ export const CANVAS_STARTS: readonly CanvasStart[] = [
   { id: 'whiteboard', kind: 'app', label: 'Whiteboard', template: 'whiteboard' },
   { id: 'summary', kind: 'app', label: 'Summary', template: 'summary' },
   { id: 'chart-status', kind: 'chart', label: 'By status', template: 'chart', state: { chartBy: 'status', chartShape: 'donut' } },
-  { id: 'chart-priority', kind: 'chart', label: 'By priority', template: 'chart', state: { chartBy: 'priority', chartShape: 'bar' } },
   { id: 'chart-phase', kind: 'chart', label: 'By Phase', template: 'chart', state: { chartBy: 'phase', chartShape: 'bar' } },
   { id: 'chart-due', kind: 'chart', label: 'By due month', template: 'chart', state: { chartBy: 'due', chartShape: 'line' } },
 ];

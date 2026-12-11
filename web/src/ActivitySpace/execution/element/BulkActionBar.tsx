@@ -1,11 +1,11 @@
 'use client';
 
-import { STATUS_OPTIONS, PRIORITY_OPTIONS } from '@/shared/designTokens';
+import { STATUS_OPTIONS } from '@/shared/designTokens';
 import { useEffect, useRef, useState } from 'react';
 import { Trash2, Copy, CornerUpRight, Link2, X, CalendarIcon, CircleDashed, UserRound } from '@/ui/icons';
 import { useEscapeLayer } from '@/Function/shared/keyboard';
 import type { ClaywareObjectWithChildren } from '@/hooks/useSupabase';
-import type { ElementStatus, ElementPriority } from '@/types/database';
+import type { ElementStatus } from '@/types/database';
 import { ObjectIcon } from '@/Frame/icons';
 import { Button } from '@/ui/button';
 import { Tooltip, TooltipTrigger, TooltipContent } from '@/ui/tooltip';
@@ -16,7 +16,6 @@ import { Popover, PopoverTrigger, PopoverContent } from '@/ui/popover';
 import { Calendar } from '@/ui/calendar';
 import { getCachedWeekStartsOn, usePreference } from '@/Function/settings/preferencesStore';
 import { ElementProgressMark } from '@/Function/shared/ElementProgressMark';
-import { PriorityMark } from '@/Function/shared/PriorityMark';
 import { toDateOnlyString } from '@/Function/shared/dateUtils';
 import { useI18n } from '@/Function/i18n/I18nProvider';
 
@@ -38,7 +37,6 @@ interface BulkActionBarProps {
   /** Bulk field edits. Each is optional — only the actions a host wires up
    *  show in the bar. */
   onSetStatus?: (status: ElementStatus) => void | Promise<void>;
-  onSetPriority?: (priority: ElementPriority | null) => void | Promise<void>;
   onSetDueDate?: (date: string | null) => void | Promise<void>;
   /** Hand the selection to one person: they become each Element's assignee.
    *  Resolves to how many Elements could not be handed over. */
@@ -109,7 +107,6 @@ export function BulkActionBar({
   onMove,
   onAddToObject,
   onSetStatus,
-  onSetPriority,
   onSetDueDate,
   onSetAssignee,
   assigneeOptions = [],
@@ -188,9 +185,9 @@ export function BulkActionBar({
             {t(count === 1 ? '{n} Element selected' : '{n} Elements selected', { n: count })}
           </span>
 
-          {/* Bulk field edits (status / priority / due date) — Asana's
+          {/* Bulk field edits (status / due date) — Asana's
               "edit fields" cluster. Each only renders when the host wires it. */}
-          {(onSetStatus || onSetPriority || onSetDueDate || onSetAssignee) && (
+          {(onSetStatus || onSetDueDate || onSetAssignee) && (
             <span className="w-px h-4 bg-border/60 mx-1" />
           )}
 
@@ -225,40 +222,6 @@ export function BulkActionBar({
             </DropdownMenu>
           )}
 
-          {onSetPriority && (
-            <DropdownMenu>
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <DropdownMenuTrigger asChild>
-                    <button
-                      type="button"
-                      disabled={busy}
-                      aria-label={t('Set priority')}
-                      className="flex items-center justify-center size-7 rounded-md text-foreground/80 hover:text-foreground hover:bg-[var(--surface-strong)] transition-colors disabled:opacity-40"
-                    >
-                      <PriorityMark priority="high" />
-                    </button>
-                  </DropdownMenuTrigger>
-                </TooltipTrigger>
-                <TooltipContent sideOffset={6}>{t('Set priority')}</TooltipContent>
-              </Tooltip>
-              <DropdownMenuContent align="start" side="top" sideOffset={8}>
-                {PRIORITY_OPTIONS.map((o) => (
-                  <DropdownMenuItem
-                    key={o.value}
-                    onSelect={() => onSetPriority(o.value)}
-                  >
-                    <span className="flex w-5 items-center justify-center"><PriorityMark priority={o.value} /></span>
-                    <span>{t(o.label)}</span>
-                  </DropdownMenuItem>
-                ))}
-                <DropdownMenuItem onSelect={() => onSetPriority(null)}>
-                  <span className="flex w-5 items-center justify-center"><PriorityMark priority={null} /></span>
-                  <span className="text-muted-foreground">{t('No priority')}</span>
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
-          )}
 
           {onSetDueDate && (
             <Popover>

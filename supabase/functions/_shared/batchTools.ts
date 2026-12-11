@@ -10,7 +10,7 @@ import { basisErrorText, bindBasis, type BasisRefusal } from "./elementBasis.ts"
 // the rows of the same statement processed before it).
 
 const MAX_ROWS = 50;
-const FIELDS = ["description", "status", "priority", "type", "start_date", "due_date"] as const;
+const FIELDS = ["description", "status", "type", "start_date", "due_date"] as const;
 
 export const BATCH_TOOLS: ToolDef[] = [{
   name: "createElements",
@@ -31,7 +31,6 @@ export const BATCH_TOOLS: ToolDef[] = [{
             title: { type: "string" },
             description: { type: "string" },
             status: { type: "string", enum: ["backlog", "todo", "in_progress", "review", "done", "blocked", "cancelled"] },
-            priority: { type: "string", enum: ["urgent", "high", "medium", "low"] },
             type: { type: "string" },
             start_date: { type: "string", description: "ISO 8601 YYYY-MM-DD。Timeline の帯の始まり" },
             due_date: { type: "string", description: "ISO 8601 YYYY-MM-DD" },
@@ -53,7 +52,7 @@ export const BATCH_TOOLS: ToolDef[] = [{
     {
       objectId: "00000000-0000-0000-0000-000000000001",
       elements: [
-        { key: "research", title: "市場調査", status: "todo", priority: "high" },
+        { key: "research", title: "市場調査", status: "todo" },
         { key: "report", title: "報告書を作成", status: "todo", dependsOn: ["research"] },
       ],
     },
@@ -169,7 +168,7 @@ export async function runBatchTool(db: SupabaseClient, input: Record<string, unk
   const { data, error } = await db
     .from("elements")
     .insert(rows)
-    .select("id, display_id, title, status, priority");
+    .select("id, display_id, title, status");
   if (error) return { ok: false, error: error.message };
   const created = data ?? [];
 

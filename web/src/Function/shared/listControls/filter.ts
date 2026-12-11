@@ -1,7 +1,7 @@
 // Pure filter: ElementWithDetails[] → ElementWithDetails[].
 //
 // Every branch is OR within a single field (e.g. status in ['todo','done'])
-// and AND across fields (status matches AND priority matches AND …). An
+// and AND across fields (status matches AND type matches AND …). An
 // undefined / empty field is a no-op (no constraint).
 
 import type { ElementWithDetails } from '@/hooks/useSupabase';
@@ -55,7 +55,6 @@ export function applyFilter(
   return elements.filter((e) => {
     if (closedWindow && !isWithinClosedWindow(e, closedWindow)) return false;
     if (!includes(filter.status,   e.status))   return false;
-    if (!includes(filter.priority, e.priority)) return false;
     if (!includes(filter.types,    e.type))     return false;
     if (!intersects(filter.labels, e.labels))   return false;
 

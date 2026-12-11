@@ -376,7 +376,6 @@ function tryStartEarlier(board: Board, element: SimElement, today: string): Plan
 /** Later dates, same length. Breaks the date, so it is offered last. A date
  *  the Element did not have is not invented. */
 function tryPostpone(board: Board, element: SimElement): PlanDates | null {
-  if (element.priority === 'urgent') return null;
   const span = elementSpan(element);
   if (!span) return null;
   const original = datesOf(element);
@@ -496,8 +495,7 @@ export function planRebalance(input: PlanInput): Plan {
           return { el, c };
         })
         .filter((x) => x.c > EPS)
-        .sort((a, b) => PRIORITY_RANK[a.el.priority ?? 'medium'] - PRIORITY_RANK[b.el.priority ?? 'medium']
-          || b.c - a.c || (a.el.id < b.el.id ? -1 : 1))
+        .sort((a, b) => b.c - a.c || (a.el.id < b.el.id ? -1 : 1))
         .map((x) => x.el);
       // Cheapest fix first across every candidate, not per candidate: a
       // hand-over of the third Element keeps every date, and must win over
@@ -526,8 +524,7 @@ export function planRebalance(input: PlanInput): Plan {
       const span = elementSpan(el);
       return span !== null && span.end >= today && span.start <= horizonEnd;
     })
-    .sort((a, b) => PRIORITY_RANK[b.priority ?? 'medium'] - PRIORITY_RANK[a.priority ?? 'medium']
-      || (a.due_date ?? '').localeCompare(b.due_date ?? '') || (a.id < b.id ? -1 : 1));
+    .sort((a, b) => (a.due_date ?? '').localeCompare(b.due_date ?? '') || (a.id < b.id ? -1 : 1));
   let assigned = 0;
   for (const el of unassigned) {
     if (assigned >= MAX_ASSIGN_PROPOSALS) break;
@@ -545,8 +542,6 @@ export function planRebalance(input: PlanInput): Plan {
   const overAfter = round([...board.workers.keys()].reduce((s, w) => s + overHours(board, w), 0));
   return { proposals, overBefore, overAfter };
 }
-
-const PRIORITY_RANK: Record<string, number> = { low: 0, medium: 1, high: 2, urgent: 3 };
 
 // =============================================================
 // Order between proposals

@@ -41,12 +41,11 @@ import {
 import { DueDateFilter } from '@/Function/shared/date';
 import { Button } from '@/ui/button';
 import { MenuIcon, type MenuIconName } from '@/ui/icons/MenuIcon';
-import { CONTROL, PRIORITY_ORDER, STATUS_ORDER } from '@/shared/designTokens';
+import { CONTROL, STATUS_ORDER } from '@/shared/designTokens';
 import type { Worker } from '@/types/database';
 import {
   DEFAULT_FILTER,
   hasActiveFilter,
-  labelForPriority,
   labelForStatus,
   type ListClosedWindow,
   type ListControlsState,
@@ -58,7 +57,6 @@ import {
 import { useI18n } from '@/Function/i18n/I18nProvider';
 import { useClosedWindow } from './useClosedWindow';
 import { ElementProgressMark } from '@/Function/shared/ElementProgressMark';
-import { PriorityMark } from '@/Function/shared/PriorityMark';
 import { fieldDisplayLabel } from '@/Function/property/fieldModel';
 import type { CustomColumnWithValues } from '@/hooks/useSupabase';
 import { useListColumns, type ColumnId } from '@/Function/shared/listTable/useListColumns';
@@ -119,7 +117,6 @@ interface ListControlsProps {
 
 const ORDER_OPTIONS: { id: ListOrderBy; label: string }[] = [
   { id: 'manual',   label: 'Manual' },
-  { id: 'priority', label: 'Priority' },
   { id: 'due',      label: 'Due date' },
   { id: 'created',  label: 'Created' },
   { id: 'updated',  label: 'Updated' },
@@ -127,7 +124,7 @@ const ORDER_OPTIONS: { id: ListOrderBy; label: string }[] = [
 ];
 
 // Sort axes are independent of which columns the user has chosen to display
-// (Type / Due date / Assignee are the only real "columns"; Priority, Status,
+// (Type / Due date / Assignee are the only real "columns"; Status,
 // Title, and Created live inline on every row already). This fixed catalogue
 // is the Ordering menu's candidate list; `cc:`-prefixed custom Properties are
 // appended alongside it for whichever ones the user currently shows as
@@ -136,7 +133,6 @@ const SORTABLE_ELEMENT_FIELDS: { id: ColumnId; label: string }[] = [
   { id: 'title',     label: 'Title' },
   { id: 'type',      label: 'Type' },
   { id: 'status',    label: 'Status' },
-  { id: 'priority',  label: 'Priority' },
   { id: 'due_date',  label: 'Due date' },
   { id: 'created_at', label: 'Created' },
   { id: 'updated_at', label: 'Updated' },
@@ -156,7 +152,6 @@ const GROUP_OPTIONS_BASE: { id: ListGroupBy; label: string }[] = [
   { id: 'none',       label: 'No grouping' },
   { id: 'object',     label: 'Objects' },
   { id: 'status',     label: 'Status' },
-  { id: 'priority',   label: 'Priority' },
   { id: 'assignee',   label: 'Assignee' },
   { id: 'type',       label: 'Type' },
   { id: 'label',      label: 'Label' },
@@ -334,24 +329,6 @@ function FilterPanel({
                 const next = new Set(filter.status ?? []);
                 if (checked) next.delete(s); else next.add(s);
                 setFilter({ status: next.size > 0 ? Array.from(next) : undefined });
-              }}
-            />
-          );
-        })}
-      </Submenu>
-
-      <Submenu icon="priority" label="Priority" count={filter.priority?.length ?? 0}>
-        {PRIORITY_ORDER.map((p) => {
-          const checked = (filter.priority ?? []).includes(p);
-          return (
-            <MenuCheckRow
-              key={p}
-              icon={<PriorityMark priority={p} />} label={t(labelForPriority(p))}
-              checked={checked}
-              onClick={() => {
-                const next = new Set(filter.priority ?? []);
-                if (checked) next.delete(p); else next.add(p);
-                setFilter({ priority: next.size > 0 ? Array.from(next) : undefined });
               }}
             />
           );
@@ -768,7 +745,7 @@ const EMPTY_CUSTOM: CustomColumnWithValues[] = [];
 // ordering remains visible until the user changes it; a new choice clears
 // that fallback so there is only one active ordering source.
 const ORDER_COLUMN: Record<ListOrderBy, string | null> = {
-  manual: null, priority: 'priority', due: 'due_date', created: 'created_at', updated: 'updated_at', title: 'title',
+  manual: null, due: 'due_date', created: 'created_at', updated: 'updated_at', title: 'title',
 };
 function OrderingControl({ storageKey, customColumns, display, setDisplay }: {
   storageKey: string;
@@ -779,7 +756,7 @@ function OrderingControl({ storageKey, customColumns, display, setDisplay }: {
   const { t } = useI18n();
   const cols = useListColumns(storageKey, customColumns);
   const legacyId = ORDER_COLUMN[display.orderBy];
-  const legacyDirection = display.orderBy === 'priority' ? (display.orderDir === 'asc' ? 'desc' : 'asc') : display.orderDir;
+  const legacyDirection = display.orderDir;
   const active = cols.sort ?? (legacyId ? { id: legacyId, direction: legacyDirection } : null);
   const candidates = [
     ...SORTABLE_ELEMENT_FIELDS.map(field => ({ ...field, label: fieldDisplayLabel(t, field) })),

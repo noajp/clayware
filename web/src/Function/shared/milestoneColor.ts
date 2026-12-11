@@ -1,6 +1,7 @@
 // The colour milestone diamonds draw in (Settings › Preferences › Milestone
 // color): red unless the person picks another. Only the theme's tokens; orange
-// is left out because it already means High priority. A milestone past its
+// is left out because it already means the work only a person does (Judge,
+// Decide, Approve, Answer). A milestone past its
 // date with its work unfinished stays red whatever is picked.
 
 export type MilestoneColorKey = 'red' | 'key' | 'purple' | 'teal' | 'green' | 'gold';

@@ -35,22 +35,10 @@ export const STATUS = {
   cancelled:   { label: 'Cancelled',   color: 'text-[var(--element-status-cancelled)]',   textColor: 'text-[var(--element-status-cancelled)]',   bg: 'bg-[var(--element-status-cancelled-subtle)]',   dot: 'bg-[var(--element-status-cancelled)]',   icon: 'Ban' },
 } as const;
 
-// ============================================
-// Priority
-// ============================================
-export const PRIORITY = {
-  urgent: { label: 'Urgent', color: 'text-[var(--priority-urgent)]', badgeBg: 'bg-[var(--status-danger-subtle)]  text-[var(--priority-urgent)]', weight: 4 },
-  high:   { label: 'High',   color: 'text-[var(--priority-high)]',   badgeBg: 'bg-[var(--status-warning-subtle)] text-[var(--priority-high)]', weight: 3 },
-  medium: { label: 'Medium', color: 'text-[var(--priority-medium)]', badgeBg: 'bg-[var(--surface-raised)]         text-[var(--priority-medium)]', weight: 2 },
-  low:    { label: 'Low',    color: 'text-[var(--priority-low)]',    badgeBg: 'bg-[var(--surface-raised)]         text-[var(--priority-low)]', weight: 1 },
-} as const;
-
-// Element status and priority display order; priorities run highest to lowest.
+// Element status display order.
 export const STATUS_ORDER = ['backlog', 'todo', 'in_progress', 'review', 'done', 'blocked', 'cancelled'] as const satisfies readonly (keyof typeof STATUS)[];
-export const PRIORITY_ORDER = ['urgent', 'high', 'medium', 'low'] as const satisfies readonly (keyof typeof PRIORITY)[];
 // Picker rows in display order; labels are untranslated (callers pass them through t()).
 export const STATUS_OPTIONS: { value: (typeof STATUS_ORDER)[number]; label: string }[] = STATUS_ORDER.map((value) => ({ value, label: STATUS[value].label }));
-export const PRIORITY_OPTIONS: { value: (typeof PRIORITY_ORDER)[number]; label: string }[] = PRIORITY_ORDER.map((value) => ({ value, label: PRIORITY[value].label }));
 
 // ============================================
 // Typography scale
@@ -110,7 +98,7 @@ export type ControlSize = keyof typeof CONTROL.height;
 // ============================================
 // Semantic colors (for inline style / recharts)
 //
-// The same table as STATUS / PRIORITY, expressed as bare `var(--*)` strings for
+// The same table as STATUS, expressed as bare `var(--*)` strings for
 // the places that cannot take a class: recharts `fill`, SVG attributes, inline
 // `style`. These are var() references, NOT hex — never string-concatenate an
 // alpha suffix onto one (`${color}33` is invalid CSS and paints nothing). Reach
@@ -135,12 +123,6 @@ export const SEMANTIC_COLORS = {
     blocked:     'var(--element-status-blocked-subtle)',
     cancelled:   'var(--element-status-cancelled-subtle)',
   },
-  priority: {
-    urgent: 'var(--priority-urgent)',
-    high:   'var(--priority-high)',
-    medium: 'var(--priority-medium)',
-    low:    'var(--priority-low)',
-  },
   accent:  'var(--accent-default)',
   success: 'var(--status-success)',
   warning: 'var(--status-warning)',
@@ -149,7 +131,6 @@ export const SEMANTIC_COLORS = {
 } as const;
 
 export type StatusKey = keyof typeof STATUS;
-export type PriorityKey = keyof typeof PRIORITY;
 
 /**
  * Inline-style colour for an Element status. Accepts the loose `string | null`
@@ -163,11 +144,6 @@ export function statusColor(status?: string | null): string {
 /** Translucent ground for the same status — the correct way to get a tint. */
 export function statusTint(status?: string | null): string {
   return SEMANTIC_COLORS.statusSubtle[status as StatusKey] ?? SEMANTIC_COLORS.statusSubtle.todo;
-}
-
-/** Inline-style colour for a priority; falls back to `medium`. */
-export function priorityColor(priority?: string | null): string {
-  return SEMANTIC_COLORS.priority[priority as PriorityKey] ?? SEMANTIC_COLORS.priority.medium;
 }
 
 /** Human label for a status key, without importing the whole STATUS table. */

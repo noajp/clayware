@@ -225,8 +225,8 @@ const SURFACE_MESSAGES: Record<string, Row> = {
   // ── Agent / Copilot ───────────────────────────────────────────
   'How can I help?': ['何をお手伝いしましょうか？', '무엇을 도와드릴까요?', 'Comment puis-je vous aider ?', '¿En qué puedo ayudarte?'],
   'Ask about your Elements, Portfolios, or schedule — or delegate work directly.': ['Element・Portfolio・予定の確認から、作業の依頼まで何でも話しかけてください。', 'Element, Portfolio, 일정에 대해 묻거나 작업을 바로 맡겨 보세요.', 'Posez des questions sur vos Elements, Portfolios ou votre agenda, ou déléguez directement.', 'Pregunta sobre tus Elements, Portfolios o agenda, o delega trabajo directamente.'],
-  'Review priorities': ['優先度を確認', '우선순위 확인', 'Voir les priorités', 'Revisar prioridades'],
-  'Summarize my highest-priority and overdue Elements right now.': ['今すぐ対応すべき高優先度および期限切れの Element をまとめてください。', '지금 가장 우선순위가 높고 기한이 지난 Element를 요약해 주세요.', 'Résumez mes Elements les plus prioritaires et en retard maintenant.', 'Resume mis Elements más prioritarios y vencidos ahora mismo.'],
+  'Review what is due': ['期限を確認', '마감 확인', 'Voir les échéances', 'Revisar vencimientos'],
+  'Summarize my overdue Elements and the ones due this week.': ['期限切れの Element と、今週が期限の Element をまとめてください。', '기한이 지난 Element와 이번 주가 마감인 Element를 요약해 주세요.', 'Résumez mes Elements en retard et ceux qui arrivent à échéance cette semaine.', 'Resume mis Elements vencidos y los que vencen esta semana.'],
   'Check Portfolio progress': ['Portfolio の進捗を確認', 'Portfolio 진행 상황 확인', 'Vérifier les Portfolios', 'Revisar el progreso de Portfolio'],
   'Summarize current progress and blockers across our Portfolios.': ['進行中の Portfolio 全体の進捗とブロッカーをまとめてください。', '진행 중인 Portfolio 전체의 현황과 방해 요소를 요약해 주세요.', 'Résumez l’avancement actuel et les blocages de nos Portfolios.', 'Resume el progreso actual y los bloqueos de nuestras Portfolios.'],
   'Plan today': ['今日の計画を立てる', '오늘 일정 계획', 'Planifier la journée', 'Planificar hoy'],

@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { parseDateOnly, toDateOnlyString, fromDateOnlyString, shiftDateOnly, dayNumberOf, dayNumberIfDate, dayIndexOf, dateOnlyFromDayIndex, isOverdue, daysUntil, daysOverdue } from '@/Function/shared/dateUtils';
-import { STATUS, PRIORITY, STATUS_ORDER, PRIORITY_ORDER } from '@/shared/designTokens';
-import { labelForStatus, labelForPriority, priorityWeight } from '@/Function/shared/listControls/types';
+import { STATUS, STATUS_ORDER } from '@/shared/designTokens';
+import { labelForStatus } from '@/Function/shared/listControls/types';
 
 describe('date-only editor values', () => {
   it.each(['2026-03-08', '2026-11-01', '2024-02-29', '2026-12-31'])(
@@ -32,22 +32,16 @@ describe('date-only editor values', () => {
 });
 
 describe('Element vocabulary order and sorting weight', () => {
-  it('includes every status and priority once so pickers cannot lose a value', () => {
+  it('includes every status once so pickers cannot lose a value', () => {
     expect([...STATUS_ORDER].sort()).toEqual(Object.keys(STATUS).sort());
-    expect([...PRIORITY_ORDER].sort()).toEqual(Object.keys(PRIORITY).sort());
   });
 
-  it('retains lifecycle order and urgent-first priority options', () => {
+  it('retains lifecycle order', () => {
     expect(STATUS_ORDER).toEqual(['backlog', 'todo', 'in_progress', 'review', 'done', 'blocked', 'cancelled']);
-    expect(PRIORITY_ORDER).toEqual(['urgent', 'high', 'medium', 'low']);
-    expect(PRIORITY_ORDER.map(priorityWeight)).toEqual([4, 3, 2, 1]);
-    expect(priorityWeight(null)).toBe(0);
-    expect(priorityWeight(undefined)).toBe(0);
   });
 
   it('makes list grouping labels agree with the canonical picker vocabulary', () => {
     expect(STATUS_ORDER.map(labelForStatus)).toEqual(['Backlog', 'To Do', 'In Progress', 'In Review', 'Done', 'Blocked', 'Cancelled']);
-    expect(PRIORITY_ORDER.map(labelForPriority)).toEqual(['Urgent', 'High', 'Medium', 'Low']);
   });
 });
 

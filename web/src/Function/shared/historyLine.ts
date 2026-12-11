@@ -16,7 +16,7 @@ function isSmallEdit(kind: string): boolean {
 }
 
 /** Fields whose newest value replaces the ones set just before it. */
-const REPLACED_KINDS = new Set(['renamed', 'description', 'priority', 'due', 'estimate']);
+const REPLACED_KINDS = new Set(['renamed', 'description', 'due', 'estimate']);
 
 /** Pure. A run of details, newest first, without the values the same field
  *  held for a moment before it was set again (people are added one by one,

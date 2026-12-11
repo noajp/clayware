@@ -4,7 +4,7 @@ import { QUICK_CREATE } from '@/shared/designTokens';
 import { quickCreatePillClass as pillClass } from '@/Function/shared/QuickCreatePopup';
 import { QuickCreateField, QuickCreateFrame } from '@/Function/shared/QuickCreateFrame';
 
-import { STATUS_OPTIONS, PRIORITY_OPTIONS } from '@/shared/designTokens';
+import { STATUS_OPTIONS } from '@/shared/designTokens';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { isCommitEnter, isSubmitChord, useEscapeLayer } from '@/Function/shared/keyboard';
 import { ChevronDown, LayoutTemplate, Tag as TagIcon, User as UserIcon } from '@/ui/icons';
@@ -14,15 +14,13 @@ import { requestElementDetail } from '@/Function/shared/element/elementDetailReq
 import type { QuickAddResult } from '@/Function/shared/element/quickAdd';
 import { ElementIcon, ObjectIcon as BoxIcon } from '@/Function/shared/conceptIcons';
 import { ElementProgressMark } from '@/Function/shared/ElementProgressMark';
-import { PriorityMark } from '@/Function/shared/PriorityMark';
-import { PriorityPicker } from '@/Function/shared/PriorityPicker';
 import { TypeMark, useTypeIcons } from '@/Function/shared/elementTypeIcon';
 import { labelColor, useLabelColors } from '@/Function/shared/labelColor';
 import { ReachHint, WorkerAvatar } from '@/Function/shared/WorkerAvatar';
 import { workerTriggerLabel } from '@/Function/shared/workerReach';
 import { NavMyTasksIcon } from '@/Frame/sidebar/NavIcons';
 import { useI18n } from '@/Function/i18n/I18nProvider';
-import type { ElementPriority, ElementStatus } from '@/types/database';
+import type { ElementStatus } from '@/types/database';
 import {
   DropdownMenu,
   DropdownMenuTrigger,
@@ -40,14 +38,13 @@ import { MenuIcon } from '@/ui/icons/MenuIcon';
 const PERSONAL_SCOPE_ID = '__personal__';
 
 // One submit payload entry — produced for every non-empty title line.
-// Shared fields (description / status / priority / assignees / object /
+// Shared fields (description / status / assignees / object /
 // labels) come from the popup's pill row and apply to every entry.
 export interface NewElementInput {
   title: string;
   description?: string | null;
   type?: string | null;
   status?: ElementStatus | null;
-  priority?: ElementPriority | null;
   assigneeWorkerIds?: string[];
   objectId?: string | null;
   labels?: string[];
@@ -68,7 +65,6 @@ export interface QuickAddTemplate {
   name: string;
   type: string | null;
   status: ElementStatus | null;
-  priority: ElementPriority | null;
   labels: string[];
   assigneeWorkerIds: string[];
   description: string | null;
@@ -112,7 +108,6 @@ interface QuickAddElementPopupProps {
    *  unset. */
   defaultType?: string | null;
   defaultStatus?: ElementStatus | null;
-  defaultPriority?: ElementPriority | null;
   defaultAssigneeWorkerIds?: string[];
   defaultLabels?: string[];
   /** Seed the title textarea on open (e.g. a chat message being converted
@@ -132,7 +127,7 @@ interface QuickAddElementPopupProps {
 /**
  * The create card for one or many Elements with rich defaults. Title textarea accepts multi-line
  * paste — each non-empty line becomes its own Element, all of them sharing
- * the description + Status / Priority / Assignee / Object / Labels chosen in
+ * the description + Status / Assignee / Object / Labels chosen in
  * the pill row.
  *
  * Enter submits, Shift+Enter inserts a newline, Esc closes.
@@ -152,7 +147,6 @@ export function QuickAddElementPopup({
   defaultObjectId = null,
   defaultType = null,
   defaultStatus = null,
-  defaultPriority = null,
   defaultAssigneeWorkerIds,
   defaultLabels,
   initialText = '',
@@ -165,7 +159,6 @@ export function QuickAddElementPopup({
   const [description, setDescription] = useState('');
   const [type, setType] = useState<string | null>(defaultType);
   const [status, setStatus] = useState<ElementStatus | null>(defaultStatus);
-  const [priority, setPriority] = useState<ElementPriority | null>(defaultPriority);
   const [assigneeIds, setAssigneeIds] = useState<Set<string>>(() => new Set(defaultAssigneeWorkerIds));
   const [objectId, setObjectId] = useState<string | null>(defaultObjectId);
   const [labels, setLabels] = useState<Set<string>>(() => new Set(defaultLabels));
@@ -177,7 +170,7 @@ export function QuickAddElementPopup({
   // Single-menu open state — opening any pill closes the others (Linear's
   // exclusive popover behaviour). Without this, Radix can keep adjacent
   // dropdowns open at the same time inside the same popup container.
-  type MenuId = 'type' | 'status' | 'priority' | 'assignee' | 'object' | 'labels' | 'template';
+  type MenuId = 'type' | 'status' | 'assignee' | 'object' | 'labels' | 'template';
   const [openMenu, setOpenMenu] = useState<MenuId | null>(null);
   const menuProps = (id: MenuId) => ({
     open: openMenu === id,
@@ -211,7 +204,6 @@ export function QuickAddElementPopup({
     setFailed(false);
     setType(defaultType);
     setStatus(defaultStatus);
-    setPriority(defaultPriority);
     setAssigneeIds(new Set(defaultAssigneeWorkerIds));
     setObjectId(defaultObjectId);
     setLabels(new Set(defaultLabels));
@@ -248,17 +240,16 @@ export function QuickAddElementPopup({
   // you only wanted one — create and close, no reach for Escape.
   // Picking a Template only fills in the fields it actually defines — it
   // never clears one the user already set. A blank field on the template
-  // (e.g. one that only cares about Type + Priority) and "the user hasn't
+  // (e.g. one that only cares about Type + Status) and "the user hasn't
   // touched Labels yet" are indistinguishable from the template's own data,
   // so a full reset would silently wipe labels/assignees/description the
   // user picked before reaching for the Template pill (e.g. typing three
   // titles, hand-picking two labels, then applying a template just to grab
-  // its Priority). Applying the same template twice is idempotent either way.
+  // its Status). Applying the same template twice is idempotent either way.
   const applyTemplate = (t: QuickAddTemplate) => {
     setTemplateId(t.id);
     if (t.type !== null) setType(t.type);
     if (t.status !== null) setStatus(t.status);
-    if (t.priority !== null) setPriority(t.priority);
     if (t.assigneeWorkerIds.length > 0) setAssigneeIds(new Set(t.assigneeWorkerIds));
     if (t.labels.length > 0) setLabels(new Set(t.labels));
     if (t.description) setDescription(t.description);
@@ -316,7 +307,6 @@ export function QuickAddElementPopup({
         description: description.trim() || null,
         type,
         status,
-        priority,
         assigneeWorkerIds: pickedIds,
         objectId: isPersonal ? null : objectId,
         labels: Array.from(labels),
@@ -355,7 +345,6 @@ export function QuickAddElementPopup({
   };
 
   const statusOpt = STATUS_OPTIONS.find((s) => s.value === status);
-  const priorityOpt = PRIORITY_OPTIONS.find((p) => p.value === priority);
   // The chip names where the next create lands. With a Save to pill, that is
   // the pill's pick — the label the caller opened on would go stale the
   // moment the person re-points it.
@@ -389,7 +378,7 @@ export function QuickAddElementPopup({
             if (isSubmitChord(e)) { e.preventDefault(); void handleSubmit(true); }
           }} />
 
-        {/* Pill row — Template / Type / Status / Priority / Assignee / Save to / Labels */}
+        {/* Pill row — Template / Type / Status / Assignee / Save to / Labels */}
         <div className={QUICK_CREATE.properties}>
           {/* Template — a saved shape (Settings > Elements > Templates).
               Picking one resets every pill it defines to match; the pill
@@ -475,20 +464,6 @@ export function QuickAddElementPopup({
             </DropdownMenuContent>
           </DropdownMenu>
 
-          {/* Priority — the shared PriorityPicker: identical menu (incl. a
-              "No priority" row) to the list cell and every other surface. */}
-          <PriorityPicker
-            {...menuProps('priority')}
-            value={priority}
-            onChange={(p) => setPriority(p as ElementPriority | null)}
-            trigger={
-              <button type="button" className={pillClass(!!priorityOpt)}>
-                <PriorityMark priority={priority} />
-                <span>{priorityOpt ? t(priorityOpt.label) : t('Priority')}</span>
-                <ChevronDown size={10} className="opacity-60" />
-              </button>
-            }
-          />
 
           {/* Assignee (multi-select) — hidden when no workers available. */}
           {workers.length > 0 && (

@@ -30,7 +30,6 @@ const el = (over: Partial<LoadElement> & { id: string }): LoadElement => ({
   start_date: null,
   due_date: null,
   estimated_hours: null,
-  priority: null,
   status: null,
   ...over,
 });
@@ -70,20 +69,15 @@ describe('countsOnDay — a closed Element stops costing today, not yesterday', 
 
 describe('elementHours', () => {
   it('uses the estimate when there is one', () => {
-    expect(elementHours(el({ id: 'a', estimated_hours: 12, priority: 'low' }))).toBe(12);
+    expect(elementHours(el({ id: 'a', estimated_hours: 12 }))).toBe(12);
   });
 
-  it('falls back to the priority guess', () => {
-    expect(elementHours(el({ id: 'a', priority: 'urgent' }))).toBe(8);
-  });
-
-  it('falls back again when the priority is unset or unknown', () => {
-    expect(elementHours(el({ id: 'a' }))).toBe(2);
-    expect(elementHours(el({ id: 'a', priority: 'someday' }))).toBe(DEFAULT_ELEMENT_HOURS);
+  it('takes an unestimated Element to cost the default hours', () => {
+    expect(elementHours(el({ id: 'a' }))).toBe(DEFAULT_ELEMENT_HOURS);
   });
 
   it('keeps a zero estimate rather than guessing over it', () => {
-    expect(elementHours(el({ id: 'a', estimated_hours: 0, priority: 'urgent' }))).toBe(0);
+    expect(elementHours(el({ id: 'a', estimated_hours: 0 }))).toBe(0);
   });
 });
 
