@@ -55,7 +55,10 @@ export function ColumnHeader({
       ref={setNodeRef}
       data-col-id={column.id}
       {...attributes}
-      {...listeners}
+      // The drag listens in the capture phase: the name button below
+      // prevents the press's default (so the menu opens on click, not on
+      // press), and dnd-kit ignores a press whose default was prevented.
+      onPointerDownCapture={(e) => listeners?.onPointerDown?.(e)}
       className={`table-cell group/col relative px-1 py-1.5 text-left text-[13px] font-normal text-muted-foreground bg-card whitespace-nowrap select-none transition-opacity ${isDragging ? 'opacity-40' : ''}`}
     >
       <DropdownMenu open={open} onOpenChange={setOpen}>

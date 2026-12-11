@@ -1,7 +1,12 @@
 'use client';
 
 import { useRef, useState } from 'react';
-import { ArrowDown, ArrowUp, Plus, Trash2 } from '@/ui/icons';
+import { DndContext, KeyboardSensor, PointerSensor, closestCenter, useSensor, useSensors, type DragEndEvent, type Modifier, type UniqueIdentifier } from '@dnd-kit/core';
+import { SortableContext, arrayMove, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
+import { CSS } from '@dnd-kit/utilities';
+import { ChevronDown, GripVertical, Plus, Trash2 } from '@/ui/icons';
+import { DropdownMenu, DropdownMenuItem, DropdownMenuTrigger, MenuCheck } from '@/ui/dropdown-menu';
+import { MenuShell } from '@/Function/shared/menu';
 import { Button } from '@/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/ui/dialog';
 import { InlineField, InlineInput, InlineSelect, InlineTextarea } from '@/Function/shared/InlineField';
@@ -34,10 +39,23 @@ export function ObjectFieldDialog({ column, onClose, onSave, onDelete, onDuplica
   const choices = draft.options.options ?? [];
   const patchOptions = (options: Partial<FieldDraft['options']>) => setDraft((prev) => ({ ...prev, options: { ...prev.options, ...options } }));
   const updateChoice = (index: number, patch: Partial<SelectOption>) => patchOptions({ options: choices.map((o, i) => i === index ? { ...o, ...patch } : o) });
-  const move = (index: number, delta: number) => {
-    const next = [...choices];
-    [next[index], next[index + delta]] = [next[index + delta], next[index]];
-    patchOptions({ options: next });
+  // Options move by their handle: drag it, or press Space on it, move with
+  // the arrow keys and press Space again.
+  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 3 } }),
+    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }));
+  // While an option is being moved, Escape puts it back instead of closing the dialog.
+  const dragging = useRef(false);
+  const positionOf = (id: UniqueIdentifier) => choices.findIndex((o) => o.value === id) + 1;
+  const nameOf = (id: UniqueIdentifier) => {
+    const choice = choices.find((o) => o.value === id);
+    return (choice && optionLabel(choice).trim()) || t('Option {n}', { n: positionOf(id) });
+  };
+  const reorder = ({ active, over }: DragEndEvent) => {
+    dragging.current = false;
+    if (!over || active.id === over.id) return;
+    const from = choices.findIndex((o) => o.value === active.id);
+    const to = choices.findIndex((o) => o.value === over.id);
+    if (from !== -1 && to !== -1) patchOptions({ options: arrayMove(choices, from, to) });
   };
   const run = async (action: () => Promise<void>) => {
     if (pending.current) return;
@@ -53,7 +71,7 @@ export function ObjectFieldDialog({ column, onClose, onSave, onDelete, onDuplica
   };
   return (
     <Dialog open onOpenChange={(open) => { if (!open && !pending.current) onClose(); }}>
-      <DialogContent className="sm:max-w-lg" showCloseButton={!busy}>
+      <DialogContent className="sm:max-w-lg" showCloseButton={!busy} onEscapeKeyDown={(e) => { if (dragging.current) e.preventDefault(); }}>
         <DialogHeader>
           <DialogTitle>{deleting ? t('Delete field') : column ? t('Edit field') : t('Add field')}</DialogTitle>
           <DialogDescription>{deleting ? t('This deletes the field and its saved values. Hide the column instead to keep its data.') : t('Custom fields belong to this Object. Tags stay with the Element across views.')}</DialogDescription>
@@ -75,15 +93,24 @@ export function ObjectFieldDialog({ column, onClose, onSave, onDelete, onDuplica
               {column && <p className="text-[12px] leading-4 text-muted-foreground">{t('The type is fixed to preserve existing values.')}</p>}
               {CHOICE_TYPES.includes(draft.type) && <div className="space-y-2">
                 <p className="text-[12px] font-medium text-[var(--text-tertiary)]">{t('Options')}</p>
-                {choices.map((choice, index) => <div key={choice.value} className="flex items-center gap-1.5">
-                  <select aria-label={t('Color for option {n}', { n: index + 1 })} className="h-8 w-8 shrink-0 rounded-[var(--control-field-radius)] bg-[var(--surface-muted)] border border-[var(--border-subtle)] text-[13px]" style={{ color: choice.color }} value={choice.color ?? FIELD_COLORS[0]} onChange={(e) => updateChoice(index, { color: e.target.value })}>
-                    {FIELD_COLORS.map((color, i) => <option key={color} value={color}>{`● ${t(COLOR_NAMES[i])}`}</option>)}
-                  </select>
-                  <InlineInput aria-label={t('Option {n}', { n: index + 1 })} value={optionLabel(choice)} onChange={(e) => updateChoice(index, { label: e.target.value })} />
-                  <Button type="button" variant="ghost" size="icon-xs" aria-label={t('Move option {n} up', { n: index + 1 })} disabled={index === 0} onClick={() => move(index, -1)}><ArrowUp size={12} /></Button>
-                  <Button type="button" variant="ghost" size="icon-xs" aria-label={t('Move option {n} down', { n: index + 1 })} disabled={index === choices.length - 1} onClick={() => move(index, 1)}><ArrowDown size={12} /></Button>
-                  <Button type="button" variant="ghost" size="xs" onClick={() => updateChoice(index, { archived: !choice.archived })}>{choice.archived ? t('Restore') : t('Retire')}</Button>
-                </div>)}
+                <DndContext sensors={sensors} collisionDetection={closestCenter} modifiers={[alongColumn]}
+                  accessibility={{
+                    screenReaderInstructions: { draggable: t('To move an option, press Space, move it with the arrow keys, then press Space again. Escape cancels.') },
+                    announcements: {
+                      onDragStart: ({ active }) => t('Picked up {name}.', { name: nameOf(active.id) }),
+                      onDragOver: ({ active, over }) => over ? t('{name} is at position {n} of {total}.', { name: nameOf(active.id), n: positionOf(over.id), total: choices.length }) : undefined,
+                      onDragEnd: ({ active, over }) => over ? t('{name} dropped at position {n} of {total}.', { name: nameOf(active.id), n: positionOf(over.id), total: choices.length }) : undefined,
+                      onDragCancel: ({ active }) => t('Move cancelled. {name} is back where it was.', { name: nameOf(active.id) }),
+                    },
+                  }}
+                  onDragStart={() => { dragging.current = true; }} onDragEnd={reorder} onDragCancel={() => { dragging.current = false; }}>
+                  <SortableContext items={choices.map((o) => o.value)} strategy={verticalListSortingStrategy}>
+                    <div className="space-y-1.5">
+                      {choices.map((choice, index) => <OptionRow key={choice.value} choice={choice} index={index}
+                        onChange={(patch) => updateChoice(index, patch)} />)}
+                    </div>
+                  </SortableContext>
+                </DndContext>
                 <Button type="button" variant="secondary" size="sm" onClick={() => patchOptions({ options: [...choices, { value: crypto.randomUUID(), label: '', color: FIELD_COLORS[0] }] })}><Plus size={14} />{t('Add option')}</Button>
                 <p className="text-[12px] text-muted-foreground">{t('Retired options remain on existing Elements but cannot be newly selected.')}</p>
               </div>}
@@ -109,6 +136,58 @@ export function ObjectFieldDialog({ column, onClose, onSave, onDelete, onDuplica
         </form>
       </DialogContent>
     </Dialog>
+  );
+}
+
+const alongColumn: Modifier = ({ transform }) => ({ ...transform, x: 0 });
+
+/** One option of a choice field: its handle, colour, name and Retire. */
+function OptionRow({ choice, index, onChange }: {
+  choice: SelectOption;
+  index: number;
+  onChange: (patch: Partial<SelectOption>) => void;
+}) {
+  const { t } = useI18n();
+  const { setNodeRef, setActivatorNodeRef, attributes, listeners, transform, transition, isDragging } = useSortable({ id: choice.value });
+  return (
+    <div ref={setNodeRef} style={{ transform: CSS.Translate.toString(transform), transition }}
+      className={`relative flex items-center gap-1.5 rounded-[var(--control-field-radius)] ${isDragging ? 'z-10 bg-[var(--surface-dialog)] shadow-[var(--shadow-overlay)]' : ''}`}>
+      <button ref={setActivatorNodeRef} type="button" {...attributes} {...listeners}
+        aria-label={t('Reorder option {n}', { n: index + 1 })} title={t('Drag to reorder')}
+        className="flex h-8 w-5 shrink-0 touch-none cursor-grab items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-[var(--surface-strong)] hover:text-foreground focus-visible:bg-[var(--surface-strong)] active:cursor-grabbing disabled:pointer-events-none">
+        <GripVertical size={14} />
+      </button>
+      <ColorPicker color={choice.color} label={t('Color for option {n}', { n: index + 1 })} onPick={(color) => onChange({ color })} />
+      <InlineInput aria-label={t('Option {n}', { n: index + 1 })} value={optionLabel(choice)} onChange={(e) => onChange({ label: e.target.value })} />
+      <Button type="button" variant="ghost" size="xs" onClick={() => onChange({ archived: !choice.archived })}>{choice.archived ? t('Restore') : t('Retire')}</Button>
+    </div>
+  );
+}
+
+/** An option's colour: its swatch, opening the colours as a menu of
+ *  swatches with their names, the chosen one checked. */
+function ColorPicker({ color, label, onPick }: { color?: string; label: string; onPick: (color: string) => void }) {
+  const { t } = useI18n();
+  const current = color ?? FIELD_COLORS[0];
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <button type="button" aria-label={label} title={label}
+          className="flex h-8 w-11 shrink-0 items-center justify-center gap-1 rounded-[var(--control-field-radius)] border border-[var(--border-subtle)] bg-[var(--surface-muted)] transition-colors hover:bg-[var(--surface-strong)] focus-visible:bg-[var(--surface-strong)] data-[state=open]:bg-[var(--surface-strong)]">
+          <span className="size-3 shrink-0 rounded-full" style={{ backgroundColor: current }} />
+          <ChevronDown size={12} className="shrink-0 text-muted-foreground" />
+        </button>
+      </DropdownMenuTrigger>
+      <MenuShell as="dropdown" align="start">
+        {FIELD_COLORS.map((swatch, i) => (
+          <DropdownMenuItem key={swatch} onSelect={() => onPick(swatch)}>
+            <span className="size-2.5 shrink-0 rounded-full" style={{ backgroundColor: swatch }} />
+            <span className="flex-1">{t(COLOR_NAMES[i])}</span>
+            {swatch === current && <MenuCheck />}
+          </DropdownMenuItem>
+        ))}
+      </MenuShell>
+    </DropdownMenu>
   );
 }
 
