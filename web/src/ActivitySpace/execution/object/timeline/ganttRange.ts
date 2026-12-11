@@ -1,4 +1,82 @@
-import { addDays, daysBetween } from '@/Function/shared/dateUtils';
+import { addDays, daysBetween, startOfDay } from '@/Function/shared/dateUtils';
+
+export type ZoomLevel = 'day' | 'week' | 'month' | 'quarter';
+
+/** One shared horizontal scale: pixels per day at each zoom. Headers, grid,
+ *  bars, the today-line and drag math all derive from it. */
+export const PX_PER_DAY: Record<ZoomLevel, number> = { day: 40, week: 12, month: 4.5, quarter: 2 };
+
+/** Room kept before the first date and after the last, in days: about one
+ *  header unit, so a bar never sits against the pane's edge. */
+const RANGE_PAD: Record<ZoomLevel, number> = { day: 3, week: 7, month: 21, quarter: 45 };
+
+/** The span shown when nothing is dated: a little before today, more after. */
+const EMPTY_HORIZON: Record<ZoomLevel, { back: number; ahead: number }> = {
+  day: { back: 7, ahead: 30 },
+  week: { back: 14, ahead: 90 },
+  month: { back: 30, ahead: 180 },
+  quarter: { back: 90, ahead: 365 },
+};
+
+/** Pure. The first day of the header unit `date` falls in: the Monday of its
+ *  week, the 1st of its month, the 1st of its quarter. */
+export function unitStart(date: Date, zoom: ZoomLevel): Date {
+  const d = startOfDay(date);
+  if (zoom === 'day') return d;
+  if (zoom === 'week') return addDays(d, -((d.getDay() + 6) % 7));
+  if (zoom === 'month') return new Date(d.getFullYear(), d.getMonth(), 1);
+  return new Date(d.getFullYear(), Math.floor(d.getMonth() / 3) * 3, 1);
+}
+
+/** Pure. The first day after the header unit `date` falls in. */
+function unitEnd(date: Date, zoom: ZoomLevel): Date {
+  const start = unitStart(date, zoom);
+  if (zoom === 'day') return addDays(start, 1);
+  if (zoom === 'week') return addDays(start, 7);
+  if (zoom === 'month') return new Date(start.getFullYear(), start.getMonth() + 1, 1);
+  return new Date(start.getFullYear(), start.getMonth() + 3, 1);
+}
+
+/**
+ * Pure. The days a timeline shows: from a little before the earliest of the
+ * dates and today to a little after the latest, on whole header units (so no
+ * cut-off "Q" at the left edge), and on to the pane's right edge when that is
+ * all shorter than the pane. Nothing dated: a short span around today.
+ */
+export function timelineRange(dates: readonly Date[], today: Date, zoom: ZoomLevel, pxPerDay: number, paneWidth: number): { start: Date; end: Date } {
+  const day = startOfDay(today);
+  let first = day;
+  let last = day;
+  for (const d of dates) {
+    if (d < first) first = d;
+    if (d > last) last = d;
+  }
+  const pad = RANGE_PAD[zoom];
+  const from = dates.length ? addDays(first, -pad) : addDays(day, -EMPTY_HORIZON[zoom].back);
+  const to = dates.length ? addDays(last, pad) : addDays(day, EMPTY_HORIZON[zoom].ahead);
+  const start = unitStart(from, zoom);
+  let end = unitEnd(to, zoom);
+  const fill = Math.ceil(paneWidth / pxPerDay);
+  if (daysBetween(start, end) < fill) end = unitEnd(addDays(start, fill), zoom);
+  return { start, end };
+}
+
+/** The narrowest pane a fit is measured against: a narrower one (a phone)
+ *  scrolls sideways at a scale its bars stay readable at. */
+const MIN_FIT_WIDTH = 960;
+
+/**
+ * Pure. The scale a timeline opens at: the finest of week, month and quarter
+ * at which every dated row fits in the pane (`spanDays` from the first date to
+ * the last), padded as `timelineRange` pads it. Quarter when none does.
+ */
+export function fittingZoom(spanDays: number, paneWidth: number): ZoomLevel {
+  const room = Math.max(paneWidth, MIN_FIT_WIDTH);
+  for (const zoom of ['week', 'month', 'quarter'] as const) {
+    if ((spanDays + 1 + 2 * RANGE_PAD[zoom]) * PX_PER_DAY[zoom] <= room) return zoom;
+  }
+  return 'quarter';
+}
 
 // What a drag on a Gantt bar does to its dates. A bar may have only a due
 // date or only a start (it is drawn one day long); pulling either edge of it
@@ -127,4 +205,37 @@ export function roundedPath(points: readonly [number, number][], radius: number)
   }
   const [ex, ey] = points[points.length - 1];
   return `${d} L ${ex} ${ey}`;
+}
+
+/**
+ * Pure. Each line's mark moved along its own vertical run until it sits at
+ * least `gap` px from every mark placed before it, so two marks never stack
+ * on one another. A mark stays inside its run, `gap / 2` from either end;
+ * when its run has no free place it stays where it was.
+ */
+export function spreadMarks(routes: readonly LinkRoute[], gap: number): LinkRoute[] {
+  const placed: [number, number][] = [];
+  return routes.map((route) => {
+    const [mx, my] = route.mark;
+    const pts = route.points;
+    let y1 = my;
+    let y2 = my;
+    for (let i = 0; i + 1 < pts.length; i++) {
+      const [ax, ay] = pts[i];
+      const [bx, by] = pts[i + 1];
+      if (ax === mx && bx === mx && my >= Math.min(ay, by) && my <= Math.max(ay, by)) {
+        y1 = Math.min(ay, by) + gap / 2;
+        y2 = Math.max(ay, by) - gap / 2;
+        break;
+      }
+    }
+    const clear = (y: number) => placed.every(([px, py]) => Math.abs(px - mx) >= gap || Math.abs(py - y) >= gap);
+    let y = my;
+    for (let step = 0; step <= 16; step++) {
+      const c = my + (step % 2 === 1 ? 1 : -1) * Math.ceil(step / 2) * (gap / 2);
+      if ((step === 0 || (c >= y1 && c <= y2)) && clear(c)) { y = c; break; }
+    }
+    placed.push([mx, y]);
+    return { points: route.points, mark: [mx, y] };
+  });
 }
