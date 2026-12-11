@@ -63,6 +63,7 @@ const TRACE_STATUS_WORD: Record<AgentRunStatus, string> = {
   running: 'Working',
   awaiting_input: 'Waiting for you',
   awaiting_approval: 'Awaiting approval',
+  awaiting_runs: 'Waiting on delegated runs',
   paused: 'Paused',
   awaiting_review: 'Awaiting review',
   completed: 'Completed',
