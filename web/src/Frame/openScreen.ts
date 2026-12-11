@@ -1,4 +1,5 @@
 import type { NavigationState } from '@/types/navigation';
+import { retiredScreen } from '@/Frame/shownView';
 
 // The screen a browser tab has open — its view, where it is inside that view,
 // where Settings goes back to, and the Settings page — kept for this tab
@@ -25,8 +26,11 @@ const str = (v: unknown) => (typeof v === 'string' && v ? v : null);
  *  carried into the next load. */
 export function openScreenFrom(raw: unknown, isView: (view: string) => boolean): OpenScreen | null {
   const x = obj(raw);
-  const view = str(x?.view);
-  const nav = obj(x?.navigation);
+  // A view the shell no longer has opens where it lives now.
+  const retired = retiredScreen(str(x?.view) ?? '');
+  const view = retired?.view ?? str(x?.view);
+  const stored = obj(x?.navigation);
+  const nav = stored && retired ? { ...stored, ...retired.navigation } : stored;
   if (!x || !view || !isView(view) || !nav) return null;
   const { strategyCreate: _once, sustainmentAddFunction: _add, ...navigation } = nav;
   void _once;

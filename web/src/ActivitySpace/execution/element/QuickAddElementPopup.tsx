@@ -295,7 +295,7 @@ export function QuickAddElementPopup({
             openInApp('objects', { objectId: placeObjectId });
             if (one) requestElementDetail(one.id);
           } else {
-            openInApp('my-elements');
+            openInApp('profile', { profileTab: 'elements' });
             if (one) requestElementDetail(one.id);
           }
           onClose();

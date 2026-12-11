@@ -190,6 +190,7 @@ const SURFACE_MESSAGES: Record<string, Row> = {
   // ── Index pages ───────────────────────────────────────────────
 
   // ── Profile ───────────────────────────────────────────────────
+  'My profile': ['My profile', 'My profile', 'Mon profil', 'Mi perfil'],
   'Profile sections': ['プロフィールの項目', '프로필 항목', 'Sections du profil', 'Secciones del perfil'],
   'Deleted Elements': ['削除した Element', '삭제된 Element', 'Elements supprimés', 'Elements eliminados'],
   'Add personal Element': ['個人の Element を追加', '개인 Element 추가', 'Ajouter un Element personnel', 'Añadir un Element personal'],

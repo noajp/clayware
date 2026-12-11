@@ -28,7 +28,6 @@ export type ViewId =
   | 'inbox'
   | 'calendar'
   | 'schedule'
-  | 'my-elements'
   | 'element'
   | 'objects'
   | 'strategy'
@@ -57,7 +56,6 @@ export const VIEW_REGISTRY: Record<ViewId, ViewMeta> = {
   inbox:         { label: 'Inbox',       icon: NavInboxIcon },
   calendar:      { label: 'Calendar',    icon: NavCalendarIcon },
   schedule:      { label: 'Calendar',    icon: NavCalendarIcon },
-  'my-elements': { label: 'My Elements', icon: NavMyTasksIcon },
   element:       { label: 'Elements',    icon: NavMyTasksIcon },
   objects:      { label: 'Objects',     icon: NavObjectsIcon },
   strategy:      { label: 'Portfolio',   icon: NavStrategyIcon },
@@ -69,7 +67,7 @@ export const VIEW_REGISTRY: Record<ViewId, ViewMeta> = {
   slides:        { label: 'Slides',      icon: NavSlidesIcon },
   team:          { label: 'Team',        icon: NavTeamsIcon },
   settings:      { label: 'Settings',    icon: NavSettingsIcon },
-  profile:       { label: 'Profile', icon: NavTeamsIcon },
+  profile:       { label: 'My profile', icon: NavTeamsIcon },
   account:       { label: 'Account' },
   sustainment:   { label: 'Sustainment', icon: NavSustainmentIcon },
   'sustainment-console': { label: 'Sustainment console', icon: NavSustainmentIcon },

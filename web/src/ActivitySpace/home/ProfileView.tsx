@@ -2,12 +2,12 @@
 
 import { formatDateTime } from '@/Function/shared/dateUtils';
 import { useMemo, useState } from 'react';
-import { FileText, Pencil } from '@/ui/icons';
-import { Button } from '@/ui/button';
+import { ClipboardList, FileText, List } from '@/ui/icons';
+import { AddMenu } from '@/Function/shared/AddMenu';
+import { ElementProgressMark } from '@/Function/shared/ElementProgressMark';
 import { useAuthContext } from '@/providers/AuthProvider';
 import { WorkerAvatar } from '@/Function/shared/WorkerAvatar';
-import { ElementIcon } from '@/Function/shared/conceptIcons';
-import { NavCalendarIcon, NavHomeIcon } from '@/Frame/sidebar/NavIcons';
+import { NavCalendarIcon } from '@/Frame/sidebar/NavIcons';
 import { MyElementsView } from '@/ActivitySpace/home/MyElementsView';
 import { ProfileOverview } from '@/ActivitySpace/home/ProfileOverview';
 import { IslandHeader } from '@/Function/shared/MainIsland';
@@ -20,28 +20,31 @@ import { useSelfWorker } from '@/hooks/teamData';
 import { useNotes } from '@/hooks/useNotesDb';
 import { useActiveSpaceId } from '@/Function/space/activeSpaceStore';
 import { useI18n } from '@/Function/i18n/I18nProvider';
-import type { NavigationState } from '@/types/navigation';
+import type { NavigationState, ProfileTab } from '@/types/navigation';
 
 interface Props {
+  /** The tab shown; null opens the Overview. */
+  tab?: ProfileTab | null;
   onNavigate: (nav: Partial<NavigationState>) => void;
   onViewChange?: (view: string) => void;
-  onOpenSettings: () => void;
 }
 
-type ProfileTab = 'overview' | 'elements' | 'notes' | 'calendar';
-
-// The Profile page is the person's own page, read like a contact card: the
+// My profile is the person's own page, read like a contact card: the
 // avatar and name, who they are in this Space, a line of facts (their local
 // time, handle, email) and their bio; under it, tabs — an Overview of what
-// matters about their work now, their Elements, their Notes and their
-// Calendar.
-export function ProfileView({ onNavigate, onViewChange, onOpenSettings }: Props) {
+// matters about their work now, their Notes, their Elements and their
+// Calendar. The tab rides on the screen's navigation, so a reload, ⌘K and
+// the avatar menu land on the one asked for.
+export function ProfileView({ tab: openTab, onNavigate, onViewChange }: Props) {
   const { t } = useI18n();
   const { user, profile } = useAuthContext();
   const spaceId = useActiveSpaceId();
-  const [tab, setTab] = useState<ProfileTab>('overview');
-  // My Elements' filter, display and add stand in the tab row.
+  const tab: ProfileTab = openTab ?? 'overview';
+  const setTab = (id: ProfileTab) => onNavigate({ profileTab: id === 'overview' ? null : id });
+  // My Elements' filter and display stand in the tab row.
   const [controlsSlot, setControlsSlot] = useState<HTMLDivElement | null>(null);
+  // Each "+ Add › Element" asks the Elements tab for its quick add.
+  const [addRequest, setAddRequest] = useState(0);
   const spaces = useActivitySpaces().data;
   const spaceName = spaces.find((sp) => sp.id === spaceId)?.name ?? null;
   const role = useSpaceRole(spaceId);
@@ -64,22 +67,26 @@ export function ProfileView({ onNavigate, onViewChange, onOpenSettings }: Props)
     onNavigate({ noteFolderId: node?.id ?? null, noteSectionId: null, noteId: id });
   };
 
+  // The same tabs as an Object's (TabBar): its icons for Overview, the
+  // Elements list and a Note.
   const tabs: { id: ProfileTab; label: string; icon: React.ComponentType<{ size?: number }> }[] = [
-    { id: 'overview', label: 'Overview', icon: NavHomeIcon },
-    { id: 'elements', label: 'Elements', icon: ElementIcon },
+    { id: 'overview', label: 'Overview', icon: ClipboardList },
     { id: 'notes', label: 'Note', icon: FileText },
+    { id: 'elements', label: 'Elements', icon: List },
     { id: 'calendar', label: 'Calendar', icon: NavCalendarIcon },
   ];
 
   return (
     <div className="flex h-full min-h-0 flex-col bg-card">
       <IslandHeader
-        crumbs={[{ id: 'profile', label: t('Profile') }]}
+        crumbs={[{ id: 'profile', label: t('My profile') }]}
         actions={
-          <Button variant="secondary" size="xs" onClick={onOpenSettings}>
-            <Pencil size={12} />
-            {t('Edit profile')}
-          </Button>
+          // "+ Add" as on an Object's page: a new Element of one's own,
+          // shown on the Elements tab.
+          <AddMenu items={[
+            { id: 'element', label: t('Element'), icon: <ElementProgressMark status="todo" size={14} />,
+              onSelect: () => { setTab('elements'); setAddRequest((n) => n + 1); } },
+          ]} />
         }
       />
       {/* The views sit right under the title row, as on an Object; the
@@ -116,7 +123,7 @@ export function ProfileView({ onNavigate, onViewChange, onOpenSettings }: Props)
           list), so its wrapper has to be a bounded flex column or the list
           is clipped instead of scrolling. */}
       <div className={tab === 'elements' ? 'flex min-h-0 flex-1 flex-col overflow-hidden' : 'hidden'}>
-        <MyElementsView embedded controlsSlot={controlsSlot} onNavigate={onNavigate} onViewChange={onViewChange} />
+        <MyElementsView embedded controlsSlot={controlsSlot} addRequest={addRequest} onNavigate={onNavigate} onViewChange={onViewChange} />
       </div>
       <div className={tab === 'notes' ? 'min-h-0 flex-1 overflow-y-auto py-4 pl-[30px] pr-8' : 'hidden'}>
         {notesLoading ? <p role="status" className="text-[13px] text-muted-foreground">{t('Loading…')}</p>

@@ -2,7 +2,6 @@
 
 import {
   GalleryHorizontal,
-  House,
   Grid2x2,
   Settings,
   Bell,
@@ -26,7 +25,6 @@ import { ObjectIcon, ElementIcon, FilesIcon } from '@/Function/shared/conceptIco
 // The Execution units (Object / Element) don't redeclare their glyph
 // here — they re-export the canonical concept icons from conceptIcons.tsx so
 // the concept↔icon pairing lives in exactly one place.
-export const NavHomeIcon = ({ size = 20 }: { size?: number }) => <House size={size} strokeWidth={2} />;
 export const NavTableIcon = ({ size = 20 }: { size?: number }) => <Grid2x2 size={size} strokeWidth={2} />;
 export const NavSlidesIcon = ({ size = 20 }: { size?: number }) => <GalleryHorizontal size={size} strokeWidth={2} />;
 export const NavObjectsIcon = ObjectIcon;

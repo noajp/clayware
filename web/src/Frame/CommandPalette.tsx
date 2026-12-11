@@ -62,7 +62,7 @@ interface NavCommand {
   nav?: Partial<NavigationState>;
 }
 const NAV_COMMANDS: NavCommand[] = [
-  { id: 'my-elements',  label: 'My Elements',        icon: ListTodo, view: 'my-elements' },
+  { id: 'my-elements',  label: 'My Elements',        icon: ListTodo, view: 'profile', nav: { profileTab: 'elements' } },
   { id: 'calendar', label: 'Open Calendar', icon: MODE_META.calendar.icon, view: 'calendar' },
   { id: 'inbox',        label: 'Open Inbox',         icon: Inbox,    view: 'inbox' },
   { id: 'vision',       label: 'Visions',            icon: NavStrategyModeIcon, view: 'vision' },

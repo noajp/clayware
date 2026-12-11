@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { openScreenFrom } from '@/Frame/openScreen';
 
-const isView = (v: string) => ['inbox', 'strategy', 'settings', 'tables'].includes(v);
+const isView = (v: string) => ['inbox', 'strategy', 'settings', 'tables', 'profile'].includes(v);
 
 describe('the open screen a reload comes back to', () => {
   it('reads back the view, where it was, and the Settings page', () => {
@@ -25,6 +25,12 @@ describe('the open screen a reload comes back to', () => {
     expect(openScreenFrom({ view: 'inbox' }, isView)).toBeNull();
     expect(openScreenFrom('inbox', isView)).toBeNull();
     expect(openScreenFrom(null, isView)).toBeNull();
+  });
+
+  it('opens a stored My Elements as the Elements tab of My profile', () => {
+    const s = openScreenFrom({ view: 'my-elements', navigation: { objectId: null } }, isView);
+    expect(s?.view).toBe('profile');
+    expect(s?.navigation).toEqual({ objectId: null, profileTab: 'elements' });
   });
 
   it('forgets a Back target that is not a view', () => {

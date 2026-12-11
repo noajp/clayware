@@ -51,6 +51,9 @@ interface MyElementsViewProps {
   /** Embedded: where its list controls go (the host's tab row), in place
    *  of a header row of its own. */
   controlsSlot?: HTMLElement | null;
+  /** Embedded: the host's "+ Add" asking for a new Element. Each new value
+   *  opens the quick add once. */
+  addRequest?: number;
   onRefresh?: () => void;
   onNavigate?: (nav: Partial<NavigationState>) => void;
   onViewChange?: (view: string) => void;
@@ -79,7 +82,7 @@ const MY_DEFAULT_VISIBLE: ColumnId[] = [...ELEMENT_DEFAULT_VISIBLE, 'objects'];
 const EMPTY_ELEMENTS: ElementWithDetails[] = [];
 const EMPTY_WORKERS: Worker[] = [];
 
-export function MyElementsView({ onRefresh, onNavigate, onViewChange, embedded = false, controlsSlot = null }: MyElementsViewProps) {
+export function MyElementsView({ onRefresh, onNavigate, onViewChange, embedded = false, controlsSlot = null, addRequest = 0 }: MyElementsViewProps) {
   const { user } = useAuthContext();
   const userId = user?.id ?? null;
 
@@ -124,6 +127,13 @@ export function MyElementsView({ onRefresh, onNavigate, onViewChange, embedded =
   }, []);
   const { t } = useI18n();
   const [quickAddOpen, setQuickAddOpen] = useState(false);
+  // The host's "+ Add" opens the quick add (read as it renders, not in an
+  // effect).
+  const [seenAddRequest, setSeenAddRequest] = useState(addRequest);
+  if (addRequest !== seenAddRequest) {
+    setSeenAddRequest(addRequest);
+    setQuickAddOpen(true);
+  }
   const [deletedOpen, setDeletedOpen] = useState(false);
   const [controls, setControls] = useState<ListControlsState>(() => loadState('my-elements'));
   useEffect(() => { saveState('my-elements', controls); }, [controls]);
@@ -289,8 +299,8 @@ export function MyElementsView({ onRefresh, onNavigate, onViewChange, embedded =
         onRefresh={fetchMine}
         onNavigateRoot={() => {
           setDetailId(null);
-          onViewChange?.('my-elements');
-          onNavigate?.({ objectId: null });
+          onViewChange?.('profile');
+          onNavigate?.({ objectId: null, profileTab: 'elements' });
         }}
         onNavigateObject={() => {
           // Personal Elements have no Object — no-op.
@@ -317,11 +327,7 @@ export function MyElementsView({ onRefresh, onNavigate, onViewChange, embedded =
           sortColumnsStorageKey="my-elements"
           showClosedWindow
         />
-        <span aria-hidden className="mx-1 h-4 w-px shrink-0 bg-[var(--border-subtle)]" />
-        <Button variant="primary" size="sm" onClick={() => setQuickAddOpen(true)} title={t('Add personal Element')}>
-          <Plus size={14} />
-          <span className="hidden sm:inline">{t('New Element')}</span>
-        </Button>
+        {/* Adding is the host's "+ Add" in its title row, as on an Object. */}
         {userId && (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>

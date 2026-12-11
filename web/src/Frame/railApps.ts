@@ -27,7 +27,7 @@ export interface ModeMeta {
 }
 
 export const MODE_META: Record<RailMode, ModeMeta> = {
-  personal:  { label: 'Profile',   icon: NavPersonalIcon, defaultView: 'profile', views: ['my-elements', 'profile'] },
+  personal:  { label: 'My profile', icon: NavPersonalIcon, defaultView: 'profile', views: ['profile'] },
   inbox:     { label: 'Inbox',     icon: NavInboxIcon, defaultView: 'inbox', views: ['inbox'] },
   // Activity: the Visions, their Portfolios, the Objects and the Elements.
   workspace: { label: 'Activity', icon: NavActivityIcon, defaultView: 'vision',

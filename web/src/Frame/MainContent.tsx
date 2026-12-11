@@ -23,7 +23,6 @@ const VisionView = dynamic(() => import('@/ActivitySpace/strategy/vision/VisionV
 const PeopleView = dynamic(() => import('@/ActivitySpace/people/PeopleView').then(m => m.PeopleView), { ssr: false, loading: viewLoading });
 const NotebookSurface = dynamic(() => import('@/ActivitySpace/artifacts/notebook/NotebookSurface').then(m => m.NotebookSurface), { ssr: false, loading: viewLoading });
 const ElementScreen = dynamic(() => import('@/ActivitySpace/execution/element/ElementScreen').then(m => m.ElementScreen), { ssr: false, loading: viewLoading });
-const MyElementsView = dynamic(() => import('@/ActivitySpace/home/MyElementsView').then(m => m.MyElementsView), { ssr: false, loading: viewLoading });
 const ObjectScreen = dynamic(() => import('@/ActivitySpace/execution/object/ObjectScreen').then(m => m.ObjectScreen), { ssr: false, loading: viewLoading });
 const TableView = dynamic(() => import('@/ActivitySpace/table').then(m => m.TableView), { ssr: false, loading: viewLoading });
 const FilesView = dynamic(() => import('@/ActivitySpace/artifacts').then(m => m.FilesView), { ssr: false, loading: viewLoading });
@@ -42,7 +41,6 @@ interface MainContentProps {
   onViewChange?: (view: string) => void;
   /** Open a screen and what it shows in this tab, as one step of its history. */
   onOpenHere?: (view: string, nav?: Partial<NavigationState>) => void;
-  onOpenSettings: () => void;
   onRefresh?: () => void;
   pendingNewNote?: number;
   onNewNoteHandled?: () => void;
@@ -53,7 +51,7 @@ interface MainContentProps {
   aiSubject?: CopilotSubject;
 }
 
-export function MainContent({ activeActivity, navigation, onNavigate, onViewChange, onOpenHere, onOpenSettings, onRefresh, pendingNewNote, onNewNoteHandled, onMinimizeAi, aiSubject }: MainContentProps) {
+export function MainContent({ activeActivity, navigation, onNavigate, onViewChange, onOpenHere, onRefresh, pendingNewNote, onNewNoteHandled, onMinimizeAi, aiSubject }: MainContentProps) {
   const notebookVisible = activeActivity === 'note';
   // The notebook stays mounted once opened (it keeps its editor state while
   // hidden), but it is not loaded until the user first opens it.
@@ -151,16 +149,6 @@ export function MainContent({ activeActivity, navigation, onNavigate, onViewChan
             </div>
           )}
 
-          {activeActivity === 'my-elements' && (
-            <div className="flex-1 flex flex-col overflow-hidden bg-card">
-              <MyElementsView
-                onRefresh={onRefresh}
-                onNavigate={onNavigate}
-                onViewChange={onViewChange}
-              />
-            </div>
-          )}
-
           {activeActivity === 'objects' && navigation.objectId && (
             <ObjectScreen
               navigation={navigation}
@@ -204,7 +192,7 @@ export function MainContent({ activeActivity, navigation, onNavigate, onViewChan
           {/* The AI on a screen of its own — the same conversation as the pop-up. */}
           {activeActivity === 'ai' && <ClaywareCopilotPanel variant="page" open onOpenChange={() => {}} subject={aiSubject} onMinimize={onMinimizeAi} />}
 
-          {activeActivity === 'profile' && <ProfileView onOpenSettings={onOpenSettings} onNavigate={onNavigate} onViewChange={onViewChange} />}
+          {activeActivity === 'profile' && <ProfileView tab={navigation.profileTab ?? null} onNavigate={onNavigate} onViewChange={onViewChange} />}
 
           {/* Over whatever is open: the "+" and a Vision's page both ask for it. */}
           {navigation.strategyCreate && (
