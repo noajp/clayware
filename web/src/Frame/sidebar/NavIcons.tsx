@@ -8,6 +8,7 @@ import {
   BookOpen,
   ChartNoAxesColumn,
   GuidingStar,
+  Folder,
   CompassRose,
   Users,
   AiGraph,
@@ -37,9 +38,9 @@ export const NavSustainmentIcon = ({ size = 16, className }: { size?: number; cl
 );
 // Activity — the work, from the Visions down to the Elements: a ticked box.
 export const NavActivityIcon = ({ size = 20 }: { size?: number }) => <ActivityCheck size={size} />;
-// A Portfolio's mark: the guiding star — what it aims for.
+// A Portfolio's mark: a folder — it holds Portfolios and Objects.
 export const NavStrategyIcon = ({ size = 20, className }: { size?: number; className?: string }) => (
-  <GuidingStar size={size} className={className} />
+  <Folder size={size} className={className} />
 );
 export const NavWorkloadIcon = ({ size = 20 }: { size?: number }) => <ChartNoAxesColumn size={size} strokeWidth={2} />;
 export const NavTeamsIcon = ({ size = 20 }: { size?: number }) => <Users size={size} />;
