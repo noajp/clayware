@@ -20,7 +20,7 @@ const EMPTY_HORIZON: Record<ZoomLevel, { back: number; ahead: number }> = {
 
 /** Pure. The first day of the header unit `date` falls in: the Monday of its
  *  week, the 1st of its month, the 1st of its quarter. */
-export function unitStart(date: Date, zoom: ZoomLevel): Date {
+function unitStart(date: Date, zoom: ZoomLevel): Date {
   const d = startOfDay(date);
   if (zoom === 'day') return d;
   if (zoom === 'week') return addDays(d, -((d.getDay() + 6) % 7));
