@@ -42,22 +42,34 @@ export function aiProviderOf(worker: { type?: string | null; ai_model?: string |
 
 // Each provider's own logo, from svgl (svgl.app), kept in public/ai-logos so
 // an avatar never waits on another site. A logo drawn for one theme has its
-// other-theme version beside it.
-const LOGOS: Record<AiProvider, { light: string; dark?: string }> = {
-  claude: { light: '/ai-logos/claude.svg' },
-  openai: { light: '/ai-logos/openai.svg', dark: '/ai-logos/openai-dark.svg' },
-  gemini: { light: '/ai-logos/gemini.svg' },
-  deepseek: { light: '/ai-logos/deepseek.svg' },
-  grok: { light: '/ai-logos/grok.svg', dark: '/ai-logos/grok-dark.svg' },
-  mistral: { light: '/ai-logos/mistral.svg' },
+// other-theme version beside it. Each file's viewBox is cropped to the logo
+// itself, so the logo fills the box it is drawn in.
+//
+// `share` is how much of a round avatar the logo spans, chosen so every logo
+// looks as big as a person's photo beside it: round logos reach almost to the
+// edge, thin points (Claude, Gemini) a little further, and a solid square
+// (Mistral) stays smaller so its corners clear the circle.
+const LOGOS: Record<AiProvider, { light: string; dark?: string; share: number }> = {
+  claude: { light: '/ai-logos/claude.svg', share: 0.96 },
+  openai: { light: '/ai-logos/openai.svg', dark: '/ai-logos/openai-dark.svg', share: 0.86 },
+  gemini: { light: '/ai-logos/gemini.svg', share: 0.94 },
+  deepseek: { light: '/ai-logos/deepseek.svg', share: 0.94 },
+  grok: { light: '/ai-logos/grok.svg', dark: '/ai-logos/grok-dark.svg', share: 0.88 },
+  mistral: { light: '/ai-logos/mistral.svg', share: 0.68 },
 };
 
-/** A provider's logo, in the version for the current theme. */
+/** A provider's logo, in the version for the current theme, centred in a
+ *  round avatar `size` across and drawn at its share of it. */
 export function AiMark({ provider, size = 16 }: { provider: AiProvider; size?: number }) {
-  const { light, dark } = LOGOS[provider];
+  const { light, dark, share } = LOGOS[provider];
+  const drawn = Math.round(size * share);
   const img = (src: string, className?: string) => (
     // eslint-disable-next-line @next/next/no-img-element -- a small static logo; next/image adds nothing here
-    <img src={src} alt="" width={size} height={size} draggable={false} className={`object-contain ${className ?? ''}`} style={{ width: size, height: size }} />
+    <img src={src} alt="" width={drawn} height={drawn} draggable={false} className={`object-contain ${className ?? ''}`} style={{ width: drawn, height: drawn }} />
   );
-  return dark ? <>{img(light, 'dark:hidden')}{img(dark, 'hidden dark:block')}</> : img(light);
+  return (
+    <span className="flex shrink-0 items-center justify-center" style={{ width: size, height: size }}>
+      {dark ? <>{img(light, 'dark:hidden')}{img(dark, 'hidden dark:block')}</> : img(light)}
+    </span>
+  );
 }
