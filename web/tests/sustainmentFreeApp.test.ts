@@ -30,6 +30,9 @@ describe('a Sustainment built from a request alone', () => {
       expect(app.APP_BUILDER_SYSTEM).not.toContain(word);
     }
     expect(app.APP_BUILDER_SYSTEM).toContain('Build exactly the app the request describes');
+    // The runtime reads save() as the whole state; a builder told only
+    // "changed keys are sent" saved patches and erased the rest (live CRM).
+    expect(app.APP_BUILDER_SYSTEM).toContain('save() takes the WHOLE next state, never a patch');
   });
 
   it('refuses code that does not run in the runtime', () => {
