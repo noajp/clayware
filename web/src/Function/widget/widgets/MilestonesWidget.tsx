@@ -130,11 +130,12 @@ export function MilestoneList({ ids, names, objectId, editable, adding, onAdding
           <div className="text-[12px] text-muted-foreground pb-1">{month}</div>
           {items.map((m) => {
             const days = daysUntil(m.date);
+            const progress = milestoneProgress(m, elements);
             const label = m.label?.trim() || t('Untitled');
             return (
               <div key={m.id} className="group py-1.5">
                 <div className="flex items-center gap-2">
-                  <ProgressDiamond progress={milestoneProgress(m, elements)} />
+                  <ProgressDiamond progress={progress} late={days < 0 && progress < 1} />
                   {renaming === m.id ? (
                     <Input
                       autoFocus

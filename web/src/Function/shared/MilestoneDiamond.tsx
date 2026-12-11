@@ -10,35 +10,22 @@ export function useMilestoneColor(): string {
   return milestoneColor(usePreference(getCachedMilestoneColor));
 }
 
-// Diamond milestone marker — a single-date ◇ on a timeline. Originated in
-// StrategyTimelineView (Object-band Portfolio Timeline); pulled out here so
-// the Execution-layer Gantt can draw the same object_milestones rows without
-// re-implementing the shape.
-
 /**
- * A milestone on a timeline: a diamond a little taller than it is wide,
- * outlined in `color`, and a smaller solid one in its middle with a clear gap
- * between them, at the size the Detail screens' milestones take
- * (ProgressDiamond, 20px).
+ * A milestone's mark, the one every surface draws (the Milestones widget,
+ * the timelines, the Settings choices): a diamond outlined in the milestone
+ * colour (red unless the person changed it), filled clockwise from the top
+ * as its work is done (`progress` 0..1) — an empty outline before anything
+ * is done, solid when all of it is. `late` (past its date with work left)
+ * draws it red whatever colour is picked; `color` draws it in another
+ * colour (a Settings choice). Inside the outline is the card, so it reads
+ * the same over a timeline's bars as on a page.
  */
-export function MilestoneMark({ color, size = 20, className }: { color: string; size?: number; className?: string }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 16 16" className={cn('shrink-0 drop-shadow-sm', className)} aria-hidden>
-      <path d="M8 1 L13.4 8 L8 15 L2.6 8 Z" strokeLinejoin="round" style={{ fill: 'var(--card)', stroke: color, strokeWidth: 1.6 }} />
-      <path d="M8 4.9 L10.4 8 L8 11.1 L5.6 8 Z" strokeLinejoin="round" style={{ fill: color }} />
-    </svg>
-  );
-}
-
-/**
- * A milestone's mark: a diamond outlined in the milestone colour (red unless
- * the person changed it), filled clockwise
- * from the top as its work is done (`progress` 0..1) — an empty outline
- * before anything is done, solid when all of it is.
- */
-export function ProgressDiamond({ progress = 0, size = 20, className }: { progress?: number; size?: number; className?: string }) {
+export function ProgressDiamond({ progress = 0, size = 20, className, color: override, late = false }: {
+  progress?: number; size?: number; className?: string; color?: string; late?: boolean;
+}) {
   const clip = useId();
-  const color = useMilestoneColor();
+  const picked = useMilestoneColor();
+  const color = late ? 'var(--status-danger)' : override ?? picked;
   const p = Math.max(0, Math.min(1, progress));
   // A rhombus taller than it is wide, inside a 16-unit box.
   const shape = 'M8 0.9 L12.6 8 L8 15.1 L3.4 8 Z';
@@ -51,6 +38,7 @@ export function ProgressDiamond({ progress = 0, size = 20, className }: { progre
   return (
     <svg width={size} height={size} viewBox="0 0 16 16" className={cn('shrink-0', className)} aria-hidden>
       <defs><clipPath id={clip}><path d={shape} /></clipPath></defs>
+      <path d={shape} style={{ fill: 'var(--card)' }} />
       {p > 0 && (p >= 1
         ? <path d={shape} style={{ fill: color }} />
         : <path d={wedge ?? ''} clipPath={`url(#${clip})`} style={{ fill: color }} />)}
