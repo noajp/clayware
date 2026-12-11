@@ -2,13 +2,11 @@
 
 import { formatDateTime } from '@/Function/shared/dateUtils';
 import { useMemo, useState } from 'react';
-import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { FileText, Pencil } from '@/ui/icons';
+import { ClipboardList, FileText, List, Pencil } from '@/ui/icons';
 import { Button } from '@/ui/button';
 import { useAuthContext } from '@/providers/AuthProvider';
 import { WorkerAvatar } from '@/Function/shared/WorkerAvatar';
-import { ElementIcon } from '@/Function/shared/conceptIcons';
-import { NavCalendarIcon, NavHomeIcon } from '@/Frame/sidebar/NavIcons';
+import { NavCalendarIcon } from '@/Frame/sidebar/NavIcons';
 import { MyElementsView } from '@/ActivitySpace/home/MyElementsView';
 import { ProfileOverview } from '@/ActivitySpace/home/ProfileOverview';
 import { IslandHeader } from '@/Function/shared/MainIsland';
@@ -18,7 +16,6 @@ import { useActivitySpaces, useSpaceRole } from '@/Function/space/data';
 import { useNowMinute } from '@/Function/shared/useNow';
 import { MyCalendarView } from '@/ActivitySpace/home/MyCalendarView';
 import { useSelfWorker } from '@/hooks/teamData';
-import { fetchMyElements } from '@/hooks/myElementsData';
 import { useNotes } from '@/hooks/useNotesDb';
 import { useActiveSpaceId } from '@/Function/space/activeSpaceStore';
 import { useI18n } from '@/Function/i18n/I18nProvider';
@@ -44,13 +41,6 @@ export function ProfileView({ tab: openTab, onNavigate, onViewChange, onOpenSett
   const spaceId = useActiveSpaceId();
   const tab: ProfileTab = openTab ?? 'overview';
   const setTab = (id: ProfileTab) => onNavigate({ profileTab: id === 'overview' ? null : id });
-  // The same cache as the Elements tab, for the count on its tab.
-  const mine = useQuery({
-    queryKey: ['my-elements', user?.id ?? null] as const,
-    queryFn: () => fetchMyElements(user!.id),
-    enabled: !!user?.id,
-    placeholderData: keepPreviousData,
-  });
   // My Elements' filter, display and add stand in the tab row.
   const [controlsSlot, setControlsSlot] = useState<HTMLDivElement | null>(null);
   const spaces = useActivitySpaces().data;
@@ -75,10 +65,12 @@ export function ProfileView({ tab: openTab, onNavigate, onViewChange, onOpenSett
     onNavigate({ noteFolderId: node?.id ?? null, noteSectionId: null, noteId: id });
   };
 
-  const tabs: { id: ProfileTab; label: string; icon: React.ComponentType<{ size?: number }>; count?: number }[] = [
-    { id: 'overview', label: 'Overview', icon: NavHomeIcon },
-    { id: 'notes', label: 'Note', icon: FileText, count: notesLoading ? undefined : myNotes.length },
-    { id: 'elements', label: 'Elements', icon: ElementIcon, count: mine.data?.elements.length },
+  // The same tabs as an Object's (TabBar): its icons for Overview, the
+  // Elements list and a Note.
+  const tabs: { id: ProfileTab; label: string; icon: React.ComponentType<{ size?: number }> }[] = [
+    { id: 'overview', label: 'Overview', icon: ClipboardList },
+    { id: 'notes', label: 'Note', icon: FileText },
+    { id: 'elements', label: 'Elements', icon: List },
     { id: 'calendar', label: 'Calendar', icon: NavCalendarIcon },
   ];
 

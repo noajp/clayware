@@ -15,8 +15,7 @@ export const VIEW_TAB_REST = 'ring-1 ring-inset ring-[var(--border-default)]';
 export const VIEW_TAB_SIZE = 'md' as const;
 
 export function ViewTabs<T extends string>({ tabs, active, onSelect, label, actions }: {
-  /** `count`: how many things the view lists, drawn after its name. */
-  tabs: readonly { id: T; label: string; icon?: React.ComponentType<{ size?: number }>; count?: number }[];
+  tabs: readonly { id: T; label: string; icon?: React.ComponentType<{ size?: number }> }[];
   active: T;
   onSelect: (id: T) => void;
   /** What the tabs choose between, for assistive tech. */
@@ -37,11 +36,6 @@ export function ViewTabs<T extends string>({ tabs, active, onSelect, label, acti
             variant={isActive ? 'secondary' : 'ghost'} className={`shrink-0 ${isActive ? '' : VIEW_TAB_REST}`} onClick={() => onSelect(v.id)}>
             {Icon && <span className={isActive ? 'text-foreground' : 'text-muted-foreground'}><Icon size={14} /></span>}
             {t(v.label)}
-            {v.count !== undefined && (
-              <span className="inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-md bg-[var(--surface-muted)] px-1.5 text-[11px] font-medium tabular-nums text-muted-foreground">
-                {v.count}
-              </span>
-            )}
           </Button>
         );
       })}
