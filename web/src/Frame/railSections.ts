@@ -9,8 +9,8 @@ import { ClayChat } from '@/ui/icons';
 // with its Portfolios and their Objects) and its Sustainments, one button
 // each, drawn by the rail itself. Beside them, Inbox (the notifications).
 // Until the person drags them, the top of the rail reads Inbox, Clay,
-// Activity, then the Sustainments; the person orders the places and the
-// Sustainments together by dragging. At the foot, Team (the organisation's
+// Activity, a line, then the Sustainments; the person orders the places
+// and the Sustainments by dragging, each on its own side of the line. At the foot, Team (the organisation's
 // units and who is in them). Clay and Inbox are whole screens with no
 // sidebar; Activity and Team pick what the sidebar lists. The person's
 // Notes and Elements are tabs of My profile, opened from the avatar.

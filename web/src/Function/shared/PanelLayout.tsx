@@ -42,8 +42,10 @@ export function PanelBody({ children }: { children: ReactNode }) {
 /** A group in the body, headed as a sidebar's sections are: its name (a fold
  *  toggle), its own buttons at the right ("+" to add to it), and, on hover,
  *  its "…". */
-export function PanelGroup({ title, open, onToggle, menu, actions, children }: {
+export function PanelGroup({ title, count, open, onToggle, menu, actions, children }: {
   title: string;
+  /** How many it holds, beside the name. */
+  count?: number;
   open: boolean;
   onToggle: () => void;
   /** The group's "…" items. */
@@ -58,6 +60,7 @@ export function PanelGroup({ title, open, onToggle, menu, actions, children }: {
         <button type="button" onClick={onToggle} aria-expanded={open}
           className="flex h-6 min-w-0 items-center gap-1.5 rounded-md px-2 text-[12px] font-medium text-muted-foreground transition-colors hover:text-foreground">
           <span className="truncate">{title}</span>
+          {count ? <span className="tabular-nums">{count}</span> : null}
           <DisclosureTriangle open={open} />
         </button>
         <div className="ml-auto flex shrink-0 items-center gap-0.5">

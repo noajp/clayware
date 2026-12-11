@@ -1,7 +1,7 @@
 'use client';
 
 import { inboxRowText, readableBody } from './inboxRow';
-import { Panel, PanelBody, PanelHeader } from '@/Function/shared/PanelLayout';
+import { Panel, PanelBody, PanelGroup, PanelHeader } from '@/Function/shared/PanelLayout';
 import { cn } from '@/lib/utils';
 
 import { useMemo, useState } from 'react';
@@ -34,6 +34,10 @@ interface InboxListProps {
 const RENDER_PAGE_SIZE = 100;
 /** Requests to Clay shown before "Show more": the list stays mostly notifications. */
 const REQUESTS_SHOWN = 5;
+// The list's groups, headed and folded as every sidebar's sections are.
+const REQUESTS = 'requests';
+const WAITING = 'waiting';
+const NOTIFICATIONS = 'notifications';
 
 const REQUEST_STATE: Record<ClayRequest['state'], string> = {
   working: 'Working on it…', waiting: 'Waiting on you', done: 'Done', failed: 'Didn’t finish',
@@ -73,6 +77,12 @@ export function InboxList({ onNavigate, onViewChange, onOpen }: InboxListProps) 
   const { user } = useAuthContext();
   const { requests } = useClayRequests(user?.id ?? null);
   const [requestsShown, setRequestsShown] = useState(REQUESTS_SHOWN);
+  const [closed, setClosed] = useState<ReadonlySet<string>>(new Set());
+  const toggle = (id: string) => setClosed(prev => {
+    const next = new Set(prev);
+    if (next.has(id)) next.delete(id); else next.add(id);
+    return next;
+  });
   const rowActions = {
     onSelect: (n: Notification) => { if (inbox.select(n)) onOpen?.(); },
     onToggleRead: inbox.toggleRead, onArchive: inbox.archive,
@@ -90,36 +100,32 @@ export function InboxList({ onNavigate, onViewChange, onOpen }: InboxListProps) 
         : waiting.length === 0 && rows.length === 0 && requests.length === 0 ? <p className="px-2 py-8 text-center text-[12px] text-muted-foreground">{t(inbox.unreadOnly ? "You're all caught up!" : 'No notifications yet.')}</p>
         : <>
           {requests.length > 0 && (
-            <>
-              <h3 className="mt-2 flex items-center gap-1.5 px-2 text-[11px] font-medium text-muted-foreground">
-                {t('Requests to Clay')}<span className="tabular-nums">{requests.length}</span>
-              </h3>
-              <ul className="mt-1 space-y-0.5">
+            <PanelGroup title={t('Requests to Clay')} count={requests.length} open={!closed.has(REQUESTS)} onToggle={() => toggle(REQUESTS)}>
+              <ul className="space-y-0.5">
                 {requests.slice(0, requestsShown).map(r => (
                   <RequestRow key={r.key} request={r} selected={inbox.requestKey === r.key} locale={locale}
                     onSelect={() => { selectInboxRequest(r.key); onOpen?.(); }} />
                 ))}
               </ul>
               {requests.length > requestsShown && <div className="flex justify-center py-1"><Button variant="ghost" size="xs" onClick={() => setRequestsShown(n => n + REQUESTS_SHOWN)}>{t('Show more')}</Button></div>}
-            </>
+            </PanelGroup>
           )}
           {waiting.length > 0 && (
-            <>
-              <h3 className="mt-2 flex items-center gap-1.5 px-2 text-[11px] font-medium text-[var(--status-info)]">
-                {t('Waiting on you')}<span className="tabular-nums">{waiting.length}</span>
-              </h3>
-              <ul className="mt-1 space-y-0.5">
+            <PanelGroup title={t('Waiting on you')} count={waiting.length} open={!closed.has(WAITING)} onToggle={() => toggle(WAITING)}>
+              <ul className="space-y-0.5">
                 {waiting.map(n => <InboxRow key={n.id} notification={n} selected={inbox.selectedId === n.id} locale={locale} actionRequired {...rowActions} />)}
               </ul>
-              {rows.length > 0 && <h3 className="mt-3 px-2 text-[11px] font-medium text-muted-foreground">{t('Everything else')}</h3>}
-            </>
+            </PanelGroup>
           )}
-          {waiting.length === 0 && requests.length > 0 && rows.length > 0 && <h3 className="mt-3 px-2 text-[11px] font-medium text-muted-foreground">{t('Notifications')}</h3>}
-          <ul className="mt-1 space-y-0.5">
-            {rows.map(n => <InboxRow key={n.id} notification={n} selected={inbox.selectedId === n.id} locale={locale} {...rowActions} />)}
-          </ul>
+          {rows.length > 0 && (
+            <PanelGroup title={t('Notifications')} open={!closed.has(NOTIFICATIONS)} onToggle={() => toggle(NOTIFICATIONS)}>
+              <ul className="space-y-0.5">
+                {rows.map(n => <InboxRow key={n.id} notification={n} selected={inbox.selectedId === n.id} locale={locale} {...rowActions} />)}
+              </ul>
+              {visible.length > renderLimit && <div className="flex justify-center py-2"><Button variant="ghost" size="xs" onClick={() => setRenderLimit(limit => limit + RENDER_PAGE_SIZE)}>{t('Show more')}</Button></div>}
+            </PanelGroup>
+          )}
         </>}
-      {visible.length > renderLimit && <div className="flex justify-center py-2"><Button variant="ghost" size="xs" onClick={() => setRenderLimit(limit => limit + RENDER_PAGE_SIZE)}>{t('Show more')}</Button></div>}
       </PanelBody>
     </Panel>
   );

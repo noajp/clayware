@@ -6,6 +6,7 @@ import { WorkerAvatar } from '@/Function/shared/WorkerAvatar';
 import { useI18n } from '@/Function/i18n/I18nProvider';
 import { LogOut, Settings } from '@/ui/icons';
 import { Popover, PopoverContent, PopoverTrigger } from '@/ui/popover';
+import { RailTip } from '@/Frame/RailTip';
 import { ProfileMenu } from '@/Frame/sidebar/ProfileMenu';
 
 // The foot of the ModeRail: what the rail hands in (Inbox), the gear to
@@ -45,11 +46,13 @@ export function RailAccount({ profileOpen, settingsOpen, onOpenProfile, onSettin
   return (
     <div className="mt-auto flex flex-col items-center gap-1">
       {children}
-      <button type="button" onClick={onSettings} title={t('Settings')} aria-label={t('Settings')}
-        aria-current={settingsOpen ? 'page' : undefined}
-        className={`${cell} ${settingsOpen ? 'bg-sidebar-accent text-foreground' : 'text-muted-foreground hover:bg-sidebar-accent/50 hover:text-foreground'}`}>
-        <Settings size={18} />
-      </button>
+      <RailTip label={t('Settings')}>
+        <button type="button" onClick={onSettings} aria-label={t('Settings')}
+          aria-current={settingsOpen ? 'page' : undefined}
+          className={`${cell} ${settingsOpen ? 'bg-sidebar-accent text-foreground' : 'text-muted-foreground hover:bg-sidebar-accent/50 hover:text-foreground'}`}>
+          <Settings size={20} />
+        </button>
+      </RailTip>
       <Popover open={menuOpen} onOpenChange={setMenuOpen}>
         <PopoverTrigger asChild>
           <button type="button" aria-haspopup="menu" aria-current={profileOpen ? 'page' : undefined} title={label} aria-label={label}
