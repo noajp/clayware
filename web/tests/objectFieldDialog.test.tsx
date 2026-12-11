@@ -28,8 +28,12 @@ describe('Object field editor', () => {
     fireEvent.change(screen.getByLabelText('Option 1'), { target: { value: 'Ready' } });
     fireEvent.click(screen.getByRole('button', { name: 'Add option' }));
     fireEvent.change(screen.getByLabelText('Option 2'), { target: { value: 'Shipped' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Move option 2 up' }));
-    expect((screen.getByLabelText('Option 1') as HTMLInputElement).value).toBe('Shipped');
+    const handle = screen.getByRole('button', { name: 'Reorder option 2' });
+    fireEvent.click(handle);
+    fireEvent.keyDown(handle, { key: ' ', code: 'Space' });
+    fireEvent.keyDown(handle, { key: 'Enter', code: 'Enter' });
+    expect((screen.getByLabelText('Option 1') as HTMLInputElement).value).toBe('Ready');
+    expect(screen.getByRole('dialog')).toBeTruthy();
     expect(save).not.toHaveBeenCalled();
   });
   it('requires the field name before destructive deletion', async () => {
