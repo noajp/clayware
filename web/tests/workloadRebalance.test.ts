@@ -27,7 +27,7 @@ const el = (over: Partial<PlanElement> & { holders?: string[] }): PlanElement =>
   const id = over.id ?? `e${++seq}`;
   const { holders = [], ...rest } = over;
   return {
-    id, title: id, start_date: null, due_date: null, estimated_hours: 8, priority: 'medium', status: 'todo',
+    id, title: id, start_date: null, due_date: null, estimated_hours: 8, status: 'todo',
     object_id: 'obj', assignees: holders.map((w) => ({ id: `${id}:${w}`, worker_id: w })), ...rest,
   };
 };
@@ -47,7 +47,7 @@ describe('planRebalance — overload', () => {
       spans: {},
       elements: [
         el({ id: 'x', start_date: TODAY, due_date: TODAY, estimated_hours: 8, holders: ['a'] }),
-        el({ id: 'y', start_date: TODAY, due_date: TODAY, estimated_hours: 6, holders: ['a'], priority: 'low' }),
+        el({ id: 'y', start_date: TODAY, due_date: TODAY, estimated_hours: 6, holders: ['a'] }),
       ],
     });
     expect(plan.overBefore).toBe(6);
@@ -56,10 +56,10 @@ describe('planRebalance — overload', () => {
     const p = plan.proposals[0];
     expect(p.kind).toBe('reassign');
     if (p.kind !== 'reassign') return;
-    // Low-priority work moves first; the urgent-looking one stays with its owner.
-    expect(p.elementId).toBe('y');
+    // The Element that puts the most hours on the over day moves first.
+    expect(p.elementId).toBe('x');
     expect(p.toWorkerId).toBe('b');
-    expect(p.assigneeId).toBe('y:a');
+    expect(p.assigneeId).toBe('x:a');
     expect(p.overBefore).toBe(6);
     expect(p.overAfter).toBe(0);
   });
@@ -71,7 +71,7 @@ describe('planRebalance — overload', () => {
       spans: {},
       elements: [
         el({ id: 'x', start_date: '2026-10-07', due_date: '2026-10-07', estimated_hours: 4, holders: ['a'] }),
-        el({ id: 'y', start_date: '2026-10-07', due_date: '2026-10-07', estimated_hours: 8, holders: ['a'], priority: 'low' }),
+        el({ id: 'y', start_date: '2026-10-07', due_date: '2026-10-07', estimated_hours: 8, holders: ['a'] }),
       ],
     });
     expect(plan.overAfter).toBe(0);
@@ -89,7 +89,7 @@ describe('planRebalance — overload', () => {
       workers: [worker('a')],
       spans: {},
       elements: [
-        el({ id: 'x', start_date: TODAY, due_date: TODAY, estimated_hours: 8, holders: ['a'], priority: 'urgent' }),
+        el({ id: 'x', start_date: TODAY, due_date: TODAY, estimated_hours: 8, holders: ['a'] }),
         el({ id: 'y', start_date: TODAY, due_date: TODAY, estimated_hours: 4, holders: ['a'] }),
       ],
     });
@@ -97,22 +97,9 @@ describe('planRebalance — overload', () => {
     expect(p.kind).toBe('reschedule');
     if (p.kind !== 'reschedule') return;
     expect(p.mode).toBe('postpone');
-    expect(p.elementId).toBe('y');
+    expect(p.elementId).toBe('x');
     expect(p.to).toEqual({ start: '2026-10-06', due: '2026-10-06' });
     expect(plan.overAfter).toBe(0);
-  });
-
-  it('never postpones urgent work', () => {
-    const plan = planRebalance({
-      today: TODAY,
-      workers: [worker('a')],
-      spans: {},
-      elements: [
-        el({ id: 'x', start_date: TODAY, due_date: TODAY, estimated_hours: 12, holders: ['a'], priority: 'urgent' }),
-      ],
-    });
-    expect(plan.proposals).toEqual([]);
-    expect(plan.overAfter).toBe(4);
   });
 
   it('never targets a robot, an inactive Worker, or someone away on those days', () => {
@@ -121,7 +108,7 @@ describe('planRebalance — overload', () => {
       workers: [worker('a'), worker('bot', { type: 'robot' }), worker('gone', { status: 'inactive' }), worker('away')],
       spans: { away: [{ start_date: TODAY, end_date: TODAY, capacity_hours_per_day: 0 }] },
       elements: [
-        el({ id: 'x', start_date: TODAY, due_date: TODAY, estimated_hours: 8, holders: ['a'], priority: 'urgent' }),
+        el({ id: 'x', start_date: TODAY, due_date: TODAY, estimated_hours: 8, holders: ['a'] }),
         el({ id: 'y', start_date: TODAY, due_date: TODAY, estimated_hours: 4, holders: ['a'] }),
       ],
     });
@@ -136,7 +123,7 @@ describe('planRebalance — overload', () => {
       workers: [worker('a'), worker('b')],
       spans: {},
       elements: [
-        el({ id: 'x', start_date: TODAY, due_date: TODAY, estimated_hours: 8, holders: ['a'], priority: 'urgent' }),
+        el({ id: 'x', start_date: TODAY, due_date: TODAY, estimated_hours: 8, holders: ['a'] }),
         el({ id: 'y', start_date: TODAY, due_date: TODAY, estimated_hours: 6, holders: ['a'] }),
         el({ id: 'z', start_date: TODAY, due_date: TODAY, estimated_hours: 6, holders: ['a'] }),
       ],
@@ -164,8 +151,8 @@ describe('planRebalance — overload', () => {
       workers: [worker('a'), worker('b'), worker('c')],
       spans: {},
       elements: [
-        el({ id: 'x', start_date: TODAY, due_date: TODAY, estimated_hours: 8, holders: ['a'], priority: 'urgent' }),
-        el({ id: 'y', start_date: TODAY, due_date: TODAY, estimated_hours: 4, holders: ['a'], object_id: 'ship' }),
+        el({ id: 'x', start_date: TODAY, due_date: TODAY, estimated_hours: 4, holders: ['a'] }),
+        el({ id: 'y', start_date: TODAY, due_date: TODAY, estimated_hours: 8, holders: ['a'], object_id: 'ship' }),
         el({ id: 'known', start_date: '2026-10-20', due_date: '2026-10-20', estimated_hours: 1, holders: ['c'], object_id: 'ship' }),
       ],
     });
@@ -185,7 +172,7 @@ describe('planRebalance — working days', () => {
       workers: [worker('a')],
       spans: {},
       elements: [
-        el({ id: 'x', start_date: '2026-10-09', due_date: '2026-10-09', estimated_hours: 8, holders: ['a'], priority: 'urgent' }),
+        el({ id: 'x', start_date: '2026-10-09', due_date: '2026-10-09', estimated_hours: 8, holders: ['a'] }),
         el({ id: 'y', start_date: '2026-10-09', due_date: '2026-10-09', estimated_hours: 4, holders: ['a'] }),
       ],
     });
@@ -314,7 +301,7 @@ describe('planRebalance — review fixes', () => {
       spans: {},
       elements: [
         el({ id: 'far', start_date: '2026-11-12', due_date: '2026-11-12', estimated_hours: 12, holders: ['a'] }),
-        el({ id: 'near', start_date: '2026-10-07', due_date: '2026-10-07', estimated_hours: 12, holders: ['a'], priority: 'urgent' }),
+        el({ id: 'near', start_date: '2026-10-07', due_date: '2026-10-07', estimated_hours: 12, holders: ['a'] }),
       ],
     });
     const far = plan.proposals.find((p) => p.elementId === 'far');
@@ -330,7 +317,7 @@ describe('planRebalance — review fixes', () => {
       workers: [worker('a'), worker('b')],
       spans: {},
       elements: [
-        el({ id: 'x', start_date: TODAY, due_date: TODAY, estimated_hours: 8, holders: ['a'], priority: 'urgent' }),
+        el({ id: 'x', start_date: TODAY, due_date: TODAY, estimated_hours: 8, holders: ['a'] }),
         el({ id: 'y', start_date: TODAY, due_date: TODAY, estimated_hours: 4, holders: ['a'] }),
       ],
     };
@@ -364,8 +351,8 @@ describe('planRebalance — review fixes', () => {
       workers: [worker('a')],
       spans: {},
       elements: [
-        el({ id: 'x', start_date: TODAY, due_date: TODAY, estimated_hours: 8, holders: ['a'], priority: 'urgent' }),
-        el({ id: 'y', start_date: TODAY, due_date: null, estimated_hours: 4, holders: ['a'] }),
+        el({ id: 'x', start_date: TODAY, due_date: TODAY, estimated_hours: 4, holders: ['a'] }),
+        el({ id: 'y', start_date: TODAY, due_date: null, estimated_hours: 8, holders: ['a'] }),
       ],
     });
     const y = plan.proposals.find((p) => p.elementId === 'y');
@@ -394,7 +381,7 @@ describe('planRebalance — review fixes', () => {
       today: TODAY,
       workers: [worker('a'), worker('b')],
       spans: {},
-      elements: [{ ...el({ id: 'x', start_date: TODAY, due_date: TODAY, estimated_hours: 12, priority: 'urgent' }), assignees: [{ id: 'x:a', worker_id: 'a', role: 'reviewer' }] }],
+      elements: [{ ...el({ id: 'x', start_date: TODAY, due_date: TODAY, estimated_hours: 12 }), assignees: [{ id: 'x:a', worker_id: 'a', role: 'reviewer' }] }],
     });
     expect(plan.proposals.filter((p) => p.kind === 'reassign')).toEqual([]);
   });
@@ -423,7 +410,7 @@ describe('planRebalance — fourth review', () => {
         el({ id: 'u', start_date: '2026-11-12', due_date: '2026-11-12', estimated_hours: 6, holders: ['a'] }),
         el({ id: 'x', start_date: '2026-11-12', due_date: '2026-11-12', estimated_hours: 6, holders: ['a'] }),
         el({ id: 'y', start_date: '2026-11-12', due_date: '2026-11-12', estimated_hours: 6, holders: ['a'] }),
-        el({ id: 'bwork', start_date: '2026-11-12', due_date: '2026-11-12', estimated_hours: 2, holders: ['b'], priority: 'urgent', status: 'in_progress' }),
+        el({ id: 'bwork', start_date: '2026-11-12', due_date: '2026-11-12', estimated_hours: 2, holders: ['b'], status: 'in_progress' }),
       ],
     });
     expect(plan.proposals.some((p) => p.kind === 'reschedule' && p.mode === 'postpone')).toBe(false);
@@ -436,8 +423,8 @@ describe('planRebalance — fourth review', () => {
       workers: [worker('a'), worker('b')],
       spans: {},
       elements: [
-        el({ id: 'doing', start_date: TODAY, due_date: TODAY, estimated_hours: 6, holders: ['a'], status: 'in_progress', priority: 'low' }),
-        el({ id: 'todo', start_date: TODAY, due_date: TODAY, estimated_hours: 6, holders: ['a'], priority: 'high' }),
+        el({ id: 'doing', start_date: TODAY, due_date: TODAY, estimated_hours: 6, holders: ['a'], status: 'in_progress' }),
+        el({ id: 'todo', start_date: TODAY, due_date: TODAY, estimated_hours: 6, holders: ['a'] }),
       ],
     });
     expect(plan.proposals[0]?.elementId).toBe('todo');
@@ -471,7 +458,7 @@ describe('planRebalance — second review', () => {
       elements: [
         el({ id: 's', start_date: '2026-10-09', due_date: '2026-10-09', estimated_hours: 8, holders: ['a', 'b'] }),
         el({ id: 'a2', start_date: '2026-10-09', due_date: '2026-10-09', estimated_hours: 4, holders: ['a'] }),
-        el({ id: 'b1', start_date: '2026-10-08', due_date: '2026-10-08', estimated_hours: 10, holders: ['b'], priority: 'urgent' }),
+        el({ id: 'b1', start_date: '2026-10-08', due_date: '2026-10-08', estimated_hours: 10, holders: ['b'] }),
       ],
     });
     expect(plan.proposals.some((p) => p.kind === 'reschedule' && p.mode === 'postpone')).toBe(false);

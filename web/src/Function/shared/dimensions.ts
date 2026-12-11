@@ -4,7 +4,7 @@
 // A list groups by status. A bar chart breaks down by status. A flow's first
 // column IS status. These are one operation asked three times, and until now
 // only the list could do it — the charts each had their own axis welded in, so
-// "count by priority" and "count by status" were two widgets and "count by
+// "count by status" and "count by type" were two widgets and "count by
 // label" was not possible at all.
 //
 // So the mapping lives here, once, pure. `group.tsx` reads it for the list's
@@ -22,7 +22,7 @@
 // =============================================================
 
 import type { ElementWithDetails } from '@/types/database';
-import { PRIORITY, SEMANTIC_COLORS, STATUS, statusLabel } from '@/shared/designTokens';
+import { SEMANTIC_COLORS, STATUS, statusLabel } from '@/shared/designTokens';
 import { holderLabel } from '@/Function/shared/element/lease';
 import { translate } from '@/Function/i18n/I18nProvider';
 
@@ -36,7 +36,6 @@ import { translate } from '@/Function/i18n/I18nProvider';
  */
 export type Dimension =
   | 'status'
-  | 'priority'
   | 'assignee'
   | 'type'
   | 'label'
@@ -56,7 +55,6 @@ export type Dimension =
 
 export const DIMENSIONS: Dimension[] = [
   'status',
-  'priority',
   'assignee',
   'object',
   'campaign',
@@ -69,7 +67,6 @@ export const DIMENSIONS: Dimension[] = [
 
 export const DIMENSION_LABEL: Record<Dimension, string> = {
   status: 'Status',
-  priority: 'Priority',
   assignee: 'Assignee',
   object: 'Object',
   campaign: 'Portfolio',
@@ -85,7 +82,6 @@ export const NO_VALUE = '__none__';
 
 const EMPTY_LABEL: Record<Dimension, string> = {
   status: 'No status',
-  priority: 'No priority',
   assignee: 'Unassigned',
   object: 'No Object',
   campaign: 'No Portfolio',
@@ -113,7 +109,7 @@ export interface DimensionBucket {
   id: string;
   label: string;
   /** A `var(--*)` string when the dimension has a meaning-carrying palette
-   *  (status, priority) — null when its values are user data and a colour
+   *  (status) — null when its values are user data and a colour
    *  would be decoration. */
   color: string | null;
 }
@@ -149,15 +145,6 @@ export function bucketsOf(
         id: key,
         label: translate(statusLabel(key)),
         color: SEMANTIC_COLORS.status[key as keyof typeof SEMANTIC_COLORS.status] ?? null,
-      }];
-    }
-    case 'priority': {
-      const key = element.priority;
-      if (!key || !(key in PRIORITY)) return empty(dimension);
-      return [{
-        id: key,
-        label: translate(PRIORITY[key as keyof typeof PRIORITY].label),
-        color: SEMANTIC_COLORS.priority[key as keyof typeof SEMANTIC_COLORS.priority] ?? null,
       }];
     }
     case 'assignee': {
@@ -218,7 +205,7 @@ export interface Tallied extends DimensionBucket {
 /**
  * Count Elements per bucket, largest first, with the no-value bucket last.
  * Not exported: every caller wants `tallyInNaturalOrder`, which is this plus
- * the running order that `status` and `priority` carry.
+ * the running order that `status` carries.
  *
  * The total of the returned values can exceed the number of Elements, and
  * that is not a defect: on a multi-valued dimension an Element genuinely sits
@@ -251,13 +238,12 @@ function tallyBy(
 }
 
 /**
- * `status` and `priority` have a fixed running order that means something —
- * a backlog-to-done axis and an urgent-to-low one — and sorting those by size
- * would scramble a sequence the reader already knows.
+ * `status` has a fixed running order that means something — a
+ * backlog-to-done axis — and sorting it by size would scramble a sequence
+ * the reader already knows.
  */
 const FIXED_ORDER: Partial<Record<Dimension, string[]>> = {
   status: Object.keys(STATUS),
-  priority: Object.keys(PRIORITY),
 };
 
 /** `tallyBy`, with the dimensions that have a natural sequence kept in it. */

@@ -223,7 +223,6 @@ export function MyElementsView({ onRefresh, onNavigate, onViewChange, embedded =
           object_id: null,
           description: src.description ?? null,
           status: src.status ?? undefined,
-          priority: src.priority ?? undefined,
           due_date: src.due_date ?? null,
         });
         if (dup?.id) created.push(dup.id);
@@ -252,7 +251,7 @@ export function MyElementsView({ onRefresh, onNavigate, onViewChange, embedded =
     return failed.length;
   }, [selectedRowIds, selectOnly, fetchMine, onRefresh]);
   const bulkSetField = useCallback(async (
-    field: 'status' | 'priority' | 'due_date',
+    field: 'status' | 'due_date',
     value: unknown,
     label: string,
   ) => {
@@ -436,7 +435,6 @@ export function MyElementsView({ onRefresh, onNavigate, onViewChange, embedded =
         onDelete={bulkDelete}
         onDuplicate={bulkDuplicate}
         onSetStatus={(s) => bulkSetField('status', s, `Set status of ${selectedRowIds.size} Elements`)}
-        onSetPriority={(p) => bulkSetField('priority', p, `Set priority of ${selectedRowIds.size} Elements`)}
         onSetDueDate={(d) => bulkSetField('due_date', d, `Set due date of ${selectedRowIds.size} Elements`)}
         onSetAssignee={(workerId) => bulkAssign(workerId)}
         assigneeOptions={assigneeOptions}

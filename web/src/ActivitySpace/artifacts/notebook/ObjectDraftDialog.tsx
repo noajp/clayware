@@ -30,7 +30,6 @@ interface ElementItem extends ObjectDraftElement {
   include: boolean;
 }
 
-const PRIORITY_LABEL: Record<string, string> = { urgent: 'Urgent', high: 'High', low: 'Low' };
 
 export function ObjectDraftDialog({ brief, initialDraft, onDraftReady, onClose, onCreate }: ObjectDraftDialogProps) {
   const { t } = useI18n();
@@ -205,11 +204,6 @@ export function ObjectDraftDialog({ brief, initialDraft, onDraftReady, onClose, 
                           {el.description && (
                             <div className="text-[11px] text-muted-foreground mt-0.5 leading-[1.45] break-words">
                               {el.description}
-                            </div>
-                          )}
-                          {el.priority && el.priority !== 'medium' && (
-                            <div className="text-[11px] text-muted-foreground mt-0.5 tabular-nums">
-                              {t('Priority: {priority}', { priority: t(PRIORITY_LABEL[el.priority] ?? el.priority) })}
                             </div>
                           )}
                         </div>

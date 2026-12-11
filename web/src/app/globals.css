@@ -93,16 +93,6 @@
      does not. */
   --element-status-blocked-text: color-mix(in oklab, var(--element-status-blocked) 75%, #000000);
 
-  /* ---- Priority ramp ----
-     Priority is shape-coded in the row (PriorityMark stacks 1/2/3 chevrons);
-     these are for the surfaces that must code it by color instead — the
-     donut slices and legend dots. Urgent borrows the one danger red rather
-     than introducing a second. */
-  --priority-urgent: var(--status-danger);
-  --priority-high:   var(--status-warning);
-  --priority-medium: color-mix(in oklab, var(--muted-foreground) 85%, transparent);
-  --priority-low:    color-mix(in oklab, var(--muted-foreground) 70%, transparent);
-
   /* ---- Chart series (two-tone progress charts — e.g. Phase burn-up) ----
      Linear pairs a warm "Started" with a cool "Completed" (yellow/violet).
      Ours is a crimson-to-indigo pair of its own — not the status-danger red

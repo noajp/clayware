@@ -14,7 +14,7 @@
 |---|---|---|---|
 | GET | `/objects` | Object（アーカイブ済みは除く。説明を含む） | `spaceId` |
 | GET | `/objects/{id}` | Object の詳細（説明・期間・Lead・結び付いた Portfolio・Element のステータス別件数） | — |
-| GET | `/elements` | Element の一覧（既定 50 件、最大 200） | `spaceId` `objectId` `status` `priority` `dueWithinDays` `overdueOnly` `limit` |
+| GET | `/elements` | Element の一覧（既定 50 件、最大 200） | `spaceId` `objectId` `status` `dueWithinDays` `overdueOnly` `limit` |
 | GET | `/elements/{id}` | Element の詳細（Sub-element・ラベル・担当・直近のコメント） | — |
 | GET | `/search` | タイトル・説明の部分一致 | `query`（必須） `spaceId` `limit` |
 | GET | `/progress` | ステータスの内訳・完了率・遅延 | `spaceId` か `objectId` |
@@ -24,8 +24,8 @@
 | GET | `/initiatives/{id}` | Portfolio の意図と、実行する Object | — |
 | GET | `/sustainments` | Space の Sustainment と、その機能の id・名前・状態 | `spaceId`（必須） |
 | GET | `/sustainment-functions/{id}` | 機能の定義書（`sustainment/v0`）と、公開の前に書き足すこと（`publishGaps`） | — |
-| POST | `/elements` | Element を作る（201） | `objectId` `title`（必須） `description` `status` `priority` `type` `due_date` `labels` `assigneeWorkerIds` `basisIntentIds` |
-| PATCH | `/elements/{id}` | Element を更新する | `title` `description` `status` `priority` `type` `due_date`（`null` で解除） `estimated_hours` `progress`（0〜100） `labels` |
+| POST | `/elements` | Element を作る（201） | `objectId` `title`（必須） `description` `status` `type` `due_date` `labels` `assigneeWorkerIds` `basisIntentIds` |
+| PATCH | `/elements/{id}` | Element を更新する | `title` `description` `status` `type` `due_date`（`null` で解除） `estimated_hours` `progress`（0〜100） `labels` |
 | POST | `/elements/{id}/comments` | コメントする（201） | `body`（必須） |
 | POST | `/elements/{id}/assignees` | Worker を担当にする | `workerId`（必須） |
 | PUT | `/elements/{id}/labels` | ラベルを置き換える | `labels`（必須） |
@@ -58,7 +58,7 @@
 | POST | `/notes` | Notebook・Section・page を作る（201）。page は Object や Element の Note にできる | `kind` `name`（必須） `parentId` `objectId` `elementId` `markdown` |
 | PATCH | `/notes/{id}` | 自分が作った page を書く | `markdown`（必須） `mode`（`replace / append`） |
 
-`{id}` は Element なら UUID か display_id（`ELE_PLT-006` など）、Object・Portfolio・Sub-element は UUID。GET の入力はクエリ文字列、それ以外は JSON の本文で渡す。`null` を渡せるのは `due_date`・`estimated_hours`・`description`・`progress`（消す）だけ。ステータスは `backlog / todo / in_progress / review / done / blocked / cancelled`、優先度は `urgent / high / medium / low`、日付は `YYYY-MM-DD`。
+`{id}` は Element なら UUID か display_id（`ELE_PLT-006` など）、Object・Portfolio・Sub-element は UUID。GET の入力はクエリ文字列、それ以外は JSON の本文で渡す。`null` を渡せるのは `due_date`・`estimated_hours`・`description`・`progress`（消す）だけ。ステータスは `backlog / todo / in_progress / review / done / blocked / cancelled`、日付は `YYYY-MM-DD`。
 
 Sub-element は、親の Element（`parent_id`）を持つ普通の Element で、親と同じ Object に入る。`/elements/{id}` の `subElements` に並び、それ自体も Element として読み書きできる。
 

@@ -46,15 +46,12 @@ import { cleanup, render } from '@testing-library/react';
 
 import {
   STATUS,
-  PRIORITY,
   SEMANTIC_COLORS,
   statusColor,
   statusTint,
-  priorityColor,
   statusLabel,
 } from '@/shared/designTokens';
 import { ElementProgressMark } from '@/Function/shared/ElementProgressMark';
-import { PriorityMark } from '@/Function/shared/PriorityMark';
 
 afterEach(cleanup);
 
@@ -64,7 +61,6 @@ const src = (rel: string) => readFileSync(resolve(process.cwd(), 'src', rel), 'u
 const GLOBALS = src('app/globals.css');
 
 const STATUS_KEYS = Object.keys(STATUS) as (keyof typeof STATUS)[];
-const PRIORITY_KEYS = Object.keys(PRIORITY) as (keyof typeof PRIORITY)[];
 
 /** Every `var(--x)` name mentioned in a class string or an inline value. */
 function varsIn(value: string): string[] {
@@ -74,7 +70,6 @@ function varsIn(value: string): string[] {
 /** Files that converged onto the shared tables in this Element. */
 const CONVERGED = [
   'Function/shared/ElementProgressMark.tsx',
-  'Function/shared/PriorityMark.tsx',
   'ActivitySpace/execution/object/timeline/GanttView.tsx',
   'Function/widget/widgets/KpiCardsWidget.tsx',
   'hooks/useDashboardData.ts',
@@ -105,41 +100,18 @@ describe('the shared marks draw the token, not a palette of their own', () => {
       cleanup();
     }
   });
-
-  it('tints the urgent priority mark with PRIORITY.urgent.color', () => {
-    const { container } = render(<PriorityMark priority="urgent" />);
-    const classes = container.querySelector('svg')!.getAttribute('class') ?? '';
-    expect(classes.split(/\s+/)).toContain(PRIORITY.urgent.color);
-    expect(classes).not.toMatch(/#[0-9a-f]{3,8}/i);
-  });
-
-  it('leaves low / medium / high shape-coded, not colour-coded', () => {
-    // The chevron count carries the level in a row; only the chart codes these
-    // by colour. Asserted so a later sweep does not "helpfully" tint them.
-    for (const p of ['low', 'medium', 'high']) {
-      const { container } = render(<PriorityMark priority={p} />);
-      expect(container.querySelectorAll('svg')).toHaveLength(
-        { low: 1, medium: 2, high: 3 }[p]!,
-      );
-      cleanup();
-    }
-  });
 });
 
 // ------------------------------------------------------------------- tokens
 
 describe('the tables describe what globals.css actually ships', () => {
-  it('defines every var the STATUS / PRIORITY / SEMANTIC tables reference', () => {
+  it('defines every var the STATUS / SEMANTIC tables reference', () => {
     const referenced = new Set<string>();
     for (const key of STATUS_KEYS) {
       const meta = STATUS[key];
       varsIn(`${meta.color} ${meta.bg} ${meta.dot}`).forEach((v) => referenced.add(v));
     }
-    for (const key of PRIORITY_KEYS) {
-      const meta = PRIORITY[key];
-      varsIn(`${meta.color} ${meta.badgeBg}`).forEach((v) => referenced.add(v));
-    }
-    for (const group of [SEMANTIC_COLORS.status, SEMANTIC_COLORS.statusSubtle, SEMANTIC_COLORS.priority]) {
+    for (const group of [SEMANTIC_COLORS.status, SEMANTIC_COLORS.statusSubtle]) {
       Object.values(group).forEach((v) => varsIn(v).forEach((x) => referenced.add(x)));
     }
 
@@ -149,14 +121,14 @@ describe('the tables describe what globals.css actually ships', () => {
     expect(missing).toEqual([]);
   });
 
-  it('lets no @theme block shadow an --element-status-* / --priority-* token', () => {
+  it('lets no @theme block shadow an --element-status-* token', () => {
     // The radius scale's failure mode, guarded on the colour side: `@theme
     // inline` re-declares `--radius-sm/md/lg/xl` after :root sets them "per
     // design spec", so the spec block never reaches the page. Tailwind maps
     // `--color-<x>` onto the `<x>` utility namespace, so a `--color-element-…`
     // entry would do the same to these.
     for (const block of GLOBALS.matchAll(/@theme[^{]*\{([\s\S]*?)\n\}/g)) {
-      expect(block[1]).not.toMatch(/--color-(element-status|priority)-/);
+      expect(block[1]).not.toMatch(/--color-element-status-/);
     }
   });
 
@@ -165,9 +137,6 @@ describe('the tables describe what globals.css actually ships', () => {
       expect(varsIn(STATUS[key].color)).toEqual(varsIn(SEMANTIC_COLORS.status[key]));
       expect(varsIn(STATUS[key].dot)).toEqual(varsIn(SEMANTIC_COLORS.status[key]));
     }
-    for (const key of PRIORITY_KEYS) {
-      expect(varsIn(PRIORITY[key].color)).toEqual(varsIn(SEMANTIC_COLORS.priority[key]));
-    }
   });
 
   it('hands inline-style callers a var(), never a bare hex', () => {
@@ -175,14 +144,10 @@ describe('the tables describe what globals.css actually ships', () => {
       expect(statusColor(key)).toMatch(/^var\(--element-status-[a-z-]+\)$/);
       expect(statusTint(key)).toMatch(/^var\(--element-status-[a-z-]+-subtle\)$/);
     }
-    for (const key of PRIORITY_KEYS) {
-      expect(priorityColor(key)).toMatch(/^var\(--priority-[a-z]+\)$/);
-    }
     // Unknown / null falls back inside the table, so no call site needs its own
     // `?? '#A3A3A3'` — which is where three of the five palettes came from.
     expect(statusColor(null)).toBe(SEMANTIC_COLORS.status.todo);
     expect(statusColor('nonsense')).toBe(SEMANTIC_COLORS.status.todo);
-    expect(priorityColor(undefined)).toBe(SEMANTIC_COLORS.priority.medium);
     expect(statusLabel('in_progress')).toBe(STATUS.in_progress.label);
   });
 });
@@ -190,7 +155,7 @@ describe('the tables describe what globals.css actually ships', () => {
 // ------------------------------------------------------------------- source
 
 describe('no surface keeps a status palette of its own', () => {
-  it('holds no hex on any line that names a status or priority key', () => {
+  it('holds no hex on any line that names a status key', () => {
     const KEY = /\b(backlog|todo|in_progress|review|done|blocked|cancelled|urgent|high|medium|low)\b/;
     const offenders: string[] = [];
     for (const rel of CONVERGED) {

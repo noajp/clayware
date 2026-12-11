@@ -8,7 +8,7 @@
 // collects lands the same way whichever surface opened it.
 
 import { assignWorkersToElement, createElement, noticeSkippedAssignees } from '@/hooks/useSupabase';
-import type { ElementPriority, ElementStatus, ElementTemplate } from '@/types/database';
+import type { ElementStatus, ElementTemplate } from '@/types/database';
 import { appDialog } from '@/Function/shared/appDialogStore';
 import { translate } from '@/Function/i18n/I18nProvider';
 import { partitionAssignable } from '@/Function/shared/assignableWorkers';
@@ -19,7 +19,6 @@ export interface QuickAddInput {
   description?: string | null;
   type?: string | null;
   status?: ElementStatus | null;
-  priority?: ElementPriority | null;
   assigneeWorkerIds?: string[];
   /** undefined = the surface's own target; null = no Object. */
   objectId?: string | null;
@@ -82,7 +81,6 @@ export async function createQuickAddElements(inputs: readonly QuickAddInput[], c
         type: input.type ?? null,
         labels: input.labels ?? [],
         status: input.status ?? undefined,
-        priority: input.priority ?? undefined,
         estimated_hours: input.estimatedHours ?? null,
         due_date: ctx.dueDate ?? undefined,
       });
@@ -113,7 +111,6 @@ export function toQuickAddTemplates(templates: readonly ElementTemplate[], assig
     name: t.name,
     type: t.type,
     status: t.status,
-    priority: t.priority,
     labels: t.labels,
     assigneeWorkerIds: partitionAssignable(t.assignee_worker_ids, assignable).assignable,
     description: t.description,

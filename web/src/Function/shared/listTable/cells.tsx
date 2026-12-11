@@ -28,8 +28,6 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/ui/popover';
 import { Calendar } from '@/ui/calendar';
 import { getCachedWeekStartsOn, usePreference } from '@/Function/settings/preferencesStore';
 import { CustomColumnCell, CellText, EmptyCellMark, CELL_TRIGGER_BASE, CELL_TRIGGER_EMPTY, CELL_POPOVER_RADIUS } from '@/Function/property/CustomColumnCell';
-import { PriorityMark } from '@/Function/shared/PriorityMark';
-import { PriorityPicker } from '@/Function/shared/PriorityPicker';
 import { StatusPicker } from '@/Function/shared/StatusPicker';
 import { useElementStatusName } from '@/Function/shared/ElementStatusMark';
 import { type DataColumn } from '@/Function/shared/listTable/useListColumns';
@@ -38,10 +36,8 @@ import { completionOf } from '@/Function/shared/completion';
 import { useI18n } from '@/Function/i18n/I18nProvider';
 import { fieldDisplayLabel } from '@/Function/property/fieldModel';
 import { EntityChip, TagBadge } from '@/Function/shared/EntityChip';
-import { PRIORITY } from '@/shared/designTokens';
 import { MenuIcon } from '@/ui/icons/MenuIcon';
 
-const PRIORITY_LABELS: Record<string, string> = Object.fromEntries(Object.entries(PRIORITY).map(([key, value]) => [key, value.label]));
 
 // Shared bottom strip for cell-editor popovers (Type / Due date): full-bleed
 // divider, optional status label on the left, an 11px Clear on the right.
@@ -465,9 +461,6 @@ export function ElementCell({
   if (column.id === 'labels') {
     return <td className="table-cell px-2 py-1"><div className="flex gap-1 overflow-hidden">{(el.labels ?? []).map((label) => <LabelChip key={label} label={label} />)}</div></td>;
   }
-  if (column.id === 'priority') {
-    return <td className="table-cell px-2 py-1" onClick={(e) => e.stopPropagation()}><PriorityCell element={el} onElementUpdate={canUpdate ? onElementUpdate : undefined} /></td>;
-  }
   if (column.id === 'status') {
     return <td className="table-cell px-2 py-1" onClick={(e) => e.stopPropagation()}>{canUpdate ? <StatusPicker element={el} onChanged={() => { void onRefresh?.(); }} trigger={<Button variant="ghost" size="xs">{statusName(el)}</Button>} /> : statusName(el)}</td>;
   }
@@ -843,36 +836,6 @@ export function LeadCell({
         )}
       </MenuShell>
     </DropdownMenu>
-  );
-}
-
-// Priority cell — the Element's priority shown as a chevron mark, editable
-// inline via a dropdown when onElementUpdate is wired.
-function PriorityCell({
-  element, onElementUpdate,
-}: {
-  element: ElementWithDetails;
-  onElementUpdate?: (elementId: string, updates: ElementUpdate) => void | Promise<void>;
-}) {
-  const { t } = useI18n();
-  const current = element.priority ?? null;
-  const trigger = (
-    <button
-      type="button"
-      disabled={!onElementUpdate}
-      title={current ? t('Priority: {value}', { value: t(PRIORITY_LABELS[current] ?? current) }) : t('Set priority')}
-      className="flex items-center justify-center rounded-md px-0.5 py-0.5 transition-colors hover:bg-muted/40"
-    >
-      <PriorityMark priority={current} />
-    </button>
-  );
-  if (!onElementUpdate) return trigger;
-  return (
-    <PriorityPicker
-      value={current}
-      onChange={(p) => onElementUpdate(element.id, { priority: p as ElementWithDetails['priority'] })}
-      trigger={trigger}
-    />
   );
 }
 

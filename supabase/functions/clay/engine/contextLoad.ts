@@ -258,7 +258,7 @@ export async function loadUpstream(userDb: SupabaseClient, ids: string[]): Promi
 
 export async function loadContext(userDb: SupabaseClient, run: Run, integrations: TaskContext["integrations"], tables: string[] | null, boundMeasures: readonly BoundMeasureInfo[] = []): Promise<TaskContext> {
   const { data: el } = await userDb.from("elements")
-    .select("id, display_id, title, description, status, priority, due_date, labels, object_id").eq("id", run.element_id).single();
+    .select("id, display_id, title, description, status, due_date, labels, object_id").eq("id", run.element_id).single();
   if (!el) throw new Error("対象の Element が見つかりません。");
   const [subs, comments, runs, artifacts, obj, links, edges] = await Promise.all([
     userDb.from("elements").select("id, title, status").eq("parent_id", run.element_id).order("order_index").order("seq_number"),
@@ -283,7 +283,7 @@ export async function loadContext(userDb: SupabaseClient, run: Run, integrations
     prompt: run.prompt,
     element: {
       id: el.id, display_id: el.display_id, title: el.title, description: el.description, status: el.status,
-      priority: el.priority, due_date: el.due_date, labels: Array.isArray(el.labels) ? el.labels : [],
+      due_date: el.due_date, labels: Array.isArray(el.labels) ? el.labels : [],
     },
     objectName: (obj.data as { name?: string } | null)?.name ?? null,
     subElements: (subs.data ?? []).map((s: { id: string; title: string; status: string | null }) => ({ id: s.id, title: s.title, done: s.status === "done" })),

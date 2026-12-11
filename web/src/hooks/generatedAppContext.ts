@@ -7,7 +7,7 @@ export interface AppContextSnapshot {
   version: 1;
   fetchedAt: string;
   object: Pick<ClaywareObject, 'id' | 'name' | 'description' | 'start_date' | 'due_date'>;
-  elements: Pick<Element, 'id' | 'display_id' | 'title' | 'description' | 'status' | 'priority' | 'progress' | 'start_date' | 'due_date' | 'phase_id' | 'is_approval' | 'approval_state'>[];
+  elements: Pick<Element, 'id' | 'display_id' | 'title' | 'description' | 'status' | 'progress' | 'start_date' | 'due_date' | 'phase_id' | 'is_approval' | 'approval_state'>[];
   initiatives: Pick<Strategy, 'id' | 'name' | 'description' | 'status'>[];
   intents: Pick<Intent, 'id' | 'strategy_id' | 'parent_intent_id' | 'kind' | 'title' | 'subtitle' | 'status' | 'target_value' | 'actual_value' | 'unit' | 'direction' | 'measured_at' | 'horizon' | 'superseded_by_intent_id'>[];
   bindings: Pick<IntentBinding, 'intent_id' | 'target_type' | 'target_id' | 'relationship_type'>[];
@@ -32,7 +32,7 @@ export async function readGeneratedAppContext(objectId: string, expectedUserId: 
     readAllPages<{ strategy_id: string }>('Portfolio links', (from, to) => supabase.from('strategy_objects').select('strategy_id', { count: 'exact' }).eq('object_id', objectId).order('strategy_id').range(from, to), r => r.strategy_id),
   ]);
   const elements = await readAllIn<AppContextSnapshot['elements'][number]>('Elements', [...primary.map(r => r.id), ...homes.map(r => r.element_id)],
-    (ids, from, to) => supabase.from('elements').select('id,display_id,title,description,status,priority,progress,start_date,due_date,phase_id,is_approval,approval_state', { count: 'exact' }).in('id', ids).order('id').range(from, to), r => r.id);
+    (ids, from, to) => supabase.from('elements').select('id,display_id,title,description,status,progress,start_date,due_date,phase_id,is_approval,approval_state', { count: 'exact' }).in('id', ids).order('id').range(from, to), r => r.id);
   const bindings = await readAllIn<Pick<IntentBinding, 'id' | 'intent_id' | 'target_type' | 'target_id' | 'relationship_type'>>('Intent bindings', [objectId, ...elements.map(e => e.id)],
     (ids, from, to) => supabase.from('intent_bindings').select('id,intent_id,target_type,target_id,relationship_type', { count: 'exact' }).in('target_id', ids).in('target_type', ['object', 'element']).order('id').range(from, to), r => r.id);
   const directIntents = await readAllIn<AppContextSnapshot['intents'][number]>('Bound intents', bindings.map(b => b.intent_id),
@@ -70,7 +70,7 @@ export interface SpaceContextSnapshot {
   /** Always empty: canvases already written read it. */
   domains: never[];
   objects: { id: string; name: string; description: string | null; type: string | null; start_date: string | null; due_date: string | null; lead_id: string | null }[];
-  elements: { id: string; display_id: string | null; title: string; status: string | null; priority: string | null; progress: number | null; start_date: string | null; due_date: string | null; object_id: string | null; type: string | null; labels: unknown; is_approval: boolean | null; phase_id: string | null; estimated_hours: number | null; actual_hours: number | null; created_at: string | null; updated_at: string | null }[];
+  elements: { id: string; display_id: string | null; title: string; status: string | null; progress: number | null; start_date: string | null; due_date: string | null; object_id: string | null; type: string | null; labels: unknown; is_approval: boolean | null; phase_id: string | null; estimated_hours: number | null; actual_hours: number | null; created_at: string | null; updated_at: string | null }[];
   assignees: { element_id: string; worker_id: string }[];
   workers: { id: string; name: string; type: string | null; role: string | null }[];
   strategies: { id: string; name: string; description: string | null; status: string | null }[];
@@ -101,7 +101,7 @@ export async function readSpaceContext(spaceId: string, expectedUserId: string):
   const strategyIds = strategies.map(s => s.id);
   const [elements, strategyObjects, intents, dependencies] = await Promise.all([
     readAllIn<SpaceContextSnapshot['elements'][number]>('Elements', objectIds,
-      (ids, from, to) => supabase.from('elements').select('id,display_id,title,status,priority,progress,start_date,due_date,object_id,type,labels,is_approval,phase_id,estimated_hours,actual_hours,created_at,updated_at', { count: 'exact' }).in('object_id', ids).order('id').range(from, to), r => r.id),
+      (ids, from, to) => supabase.from('elements').select('id,display_id,title,status,progress,start_date,due_date,object_id,type,labels,is_approval,phase_id,estimated_hours,actual_hours,created_at,updated_at', { count: 'exact' }).in('object_id', ids).order('id').range(from, to), r => r.id),
     readAllIn<SpaceContextSnapshot['strategyObjects'][number] & { id: string }>('Portfolio links', strategyIds,
       (ids, from, to) => supabase.from('strategy_objects').select('id,strategy_id,object_id', { count: 'exact' }).in('strategy_id', ids).order('id').range(from, to), r => r.id),
     readAllIn<SpaceContextSnapshot['intents'][number]>('Intents', strategyIds,

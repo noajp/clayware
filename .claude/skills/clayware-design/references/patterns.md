@@ -9,10 +9,6 @@
 - 並びは `designTokens.ts` の `STATUS_ORDER`。Blocked は Cancelled の前
 - 進み具合：Done にすると 100%、Done から戻すと 75%（DB のトリガー `elements_reopened_progress` が守る）。選ぶメニューの見本は今の値を出し、Done は 100% と読む（`statusProgress.ts`）
 
-## 優先度
-
-Urgent（赤）/ High（橙）/ Medium / Low（灰の濃淡）/ 未設定。`PRIORITY_ORDER` の順。
-
 ## Status — `workStatus.ts`・`StatusLook.tsx`・`StatusMenu.tsx`・`WorkStatusPicker.tsx`・`StatusPicker.tsx`・`ElementStatusMark.tsx`・`settings/StatusSettings.tsx`
 
 - Object と Portfolio も Element と同じ 7 段階・同じマーク・同じピッカー（StatusMenu）（設定 › Objects › Statuses）。Element は設定 › Elements › Statuses。どちらも Space が段階ごとに Status を足せる（足した Status は別々）
@@ -31,7 +27,7 @@ Urgent（赤）/ High（橙）/ Medium / Low（灰の濃淡）/ 未設定。`PRI
 
 - 面・幅・行・区切り線は `menu-styles.ts` だけから取る。`dropdown-menu`・`context-menu`・`MenuShell` がこれで描く。手書きのポップアップも `MENU_SURFACE` と `MENU_ROW` を使う
 - 動作の行は「細い線のアイコン＋名前」。一つの動作に一つのアイコン（`MenuIcon`）で、どのメニューでも同じ。削除も色を変えず、上の区切り線で分ける
-- 値を選ぶ行は、アイコンの代わりに値の印（状態・優先度・人・色）を出し、選んでいる行の末尾にチェックを付ける
+- 値を選ぶ行は、アイコンの代わりに値の印（状態・人・色）を出し、選んでいる行の末尾にチェックを付ける
 - 「…」は `ActionsButton`、右クリックは `ActionsContextMenu`。見出しの右端の「＋」は `SectionButton` / `PanelGroupButton`（どれも `MORE_BUTTON` の形）
 
 ## ボタン・入力・見出し

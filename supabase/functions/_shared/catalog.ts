@@ -17,7 +17,7 @@ import { ORG_TOOL_NAMES, VISION_TOOLS, runOrgTool } from "./orgTools.ts";
 import { AUTOMATION_READ_TOOLS, AUTOMATION_TOOL_NAMES, AUTOMATION_WRITE_TOOLS, runAutomationTool } from "./automationTools.ts";
 import { RUN_EVIDENCE_TOOLS, RUN_EVIDENCE_TOOL_NAMES, runRunEvidenceTool } from "./runEvidence.ts";
 import { WAITING_WORK_TOOLS, WAITING_WORK_TOOL_NAMES, runWaitingWorkTool } from "./heartbeatSignals.ts";
-import { schemaHint, schemaViolationMessage, signatureOf, validateArgs } from "./validateArgs.ts";
+import { schemaHint, schemaViolationMessage, signatureOf, validateArgs, withoutRetiredArgs } from "./validateArgs.ts";
 import { bindSpaceInput } from "./spaceScope.ts";
 import { readCharsFor } from "./toolResultFit.ts";
 import type { RunToolDef } from "./toolLoading.ts";
@@ -330,7 +330,7 @@ export async function runCatalogTool(
   const props = (tool.input_schema as { properties?: Record<string, unknown> }).properties ?? {};
   const bound = bindSpaceInput(input, { takesSpaceId: "spaceId" in props, read: tool.effect === "read", spaceId });
   if (!bound.ok) return { ok: false, error: bound.error };
-  input = bound.input;
+  input = withoutRetiredArgs(name, bound.input);
   // The declared schema is checked here, at the one executor every
   // entry shares, after the policy decision and the Space binding —
   // a call whose arguments break the tool's own schema never reaches

@@ -69,7 +69,7 @@ export async function runRunnerTool(
       const limit = typeof input.limit === "number" && input.limit > 0 ? Math.min(Math.floor(input.limit), 100) : 25;
       let q = db
         .from("elements")
-        .select("id, title, display_id, status, priority, runner, object_id, updated_at, objects(activity_space_id, name)")
+        .select("id, title, display_id, status, runner, object_id, updated_at, objects(activity_space_id, name)")
         .eq("runner", runner)
         .in("status", ["todo", "in_progress", "in_review"])
         .order("updated_at", { ascending: false })

@@ -17,7 +17,6 @@ export interface TaskContext {
     title: string;
     description: string | null;
     status: string | null;
-    priority: string | null;
     due_date: string | null;
     labels: string[];
   };
@@ -127,7 +126,7 @@ export function taskMessage(ctx: TaskContext): string {
 - タイトル: ${el.title}
 - 説明: ${el.description?.trim() || "(なし)"}
 - 所属 Object: ${ctx.objectName ?? "(なし)"}
-- ステータス: ${el.status ?? "todo"} / 優先度: ${el.priority ?? "medium"}${el.due_date ? ` / 期限: ${el.due_date}` : ""}${el.labels.length ? ` / ラベル: ${el.labels.join(", ")}` : ""}
+- ステータス: ${el.status ?? "todo"}${el.due_date ? ` / 期限: ${el.due_date}` : ""}${el.labels.length ? ` / ラベル: ${el.labels.join(", ")}` : ""}
 
 # サブ要素
 ${bullet(subs)}

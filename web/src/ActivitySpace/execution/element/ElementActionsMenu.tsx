@@ -93,7 +93,6 @@ export function ElementActionsMenu({
         object_id: element.object_id,
         description: element.description ?? null,
         status: element.status ?? undefined,
-        priority: element.priority ?? undefined,
         start_date: element.start_date ?? null,
         due_date: element.due_date ?? null,
         estimated_hours: element.estimated_hours ?? null,

@@ -322,7 +322,7 @@ async function fire(env: Env, a: Automation, source: "schedule" | "webhook" | "m
       targetElId = a.target_element_id;
     } else {
       const { data: el, error: elError } = await owner.db.from("elements")
-        .insert({ title, description, object_id: obj.id, status: "todo", priority: "medium", labels: ["automation"], definition_id: def?.id ?? null })
+        .insert({ title, description, object_id: obj.id, status: "todo", labels: ["automation"], definition_id: def?.id ?? null })
         .select("id").single();
       if (elError || !el) return await fail(`Element を作れませんでした: ${elError?.message ?? "unknown"}`);
       const { error: asError } = await owner.db.from("element_assignees").insert({ element_id: el.id, worker_id: workerId, role: "assignee" });

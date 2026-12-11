@@ -181,7 +181,7 @@ describe('harness-index-in-context', () => {
 
     const msg = taskCtx.taskMessage({
       mode: 'execute', prompt: null,
-      element: { id: 'e1', display_id: 'ELE-1', title: 'Test', description: null, status: 'todo', priority: null, due_date: null, labels: [] },
+      element: { id: 'e1', display_id: 'ELE-1', title: 'Test', description: null, status: 'todo', due_date: null, labels: [] },
       objectName: null, subElements: [], initiatives: [], comments: [], previousRuns: [], artifacts: [], upstream: [], integrations: [], tables: null,
       harnessIndex: index,
       today: '2026-12-04',

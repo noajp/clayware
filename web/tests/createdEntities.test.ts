@@ -12,7 +12,7 @@ const { toolStepDetail, TOOL_STEP_CREATED_CAP, TOOL_STEP_DETAIL_LIMIT } = sessio
 describe('createdOf', () => {
   it('reads a created Element row (createElement)', () => {
     expect(createdOf('createElement', {
-      id: 'e1', display_id: 'ELE_OBJ-001', seq_number: 1, title: '調査する', status: 'todo', priority: 'medium', object_id: 'o1',
+      id: 'e1', display_id: 'ELE_OBJ-001', seq_number: 1, title: '調査する', status: 'todo', object_id: 'o1',
     })).toEqual([
       { kind: 'element', id: 'e1', title: '調査する', displayId: 'ELE_OBJ-001', status: 'todo', objectId: 'o1' },
     ]);
@@ -29,8 +29,8 @@ describe('createdOf', () => {
   it('maps a batch result’s created rows (createElements)', () => {
     expect(createdOf('createElements', {
       created: [
-        { id: 'e1', display_id: 'ELE_OBJ-001', title: 'A', status: 'todo', priority: 'high' },
-        { id: 'e2', display_id: 'ELE_OBJ-002', title: 'B', status: 'done', priority: null },
+        { id: 'e1', display_id: 'ELE_OBJ-001', title: 'A', status: 'todo' },
+        { id: 'e2', display_id: 'ELE_OBJ-002', title: 'B', status: 'done' },
       ],
     })).toEqual([
       { kind: 'element', id: 'e1', title: 'A', displayId: 'ELE_OBJ-001', status: 'todo' },

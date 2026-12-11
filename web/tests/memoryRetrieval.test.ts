@@ -20,7 +20,7 @@ const section = retrieve.memorySection([row({})], [row({})]).text;
 
 const baseTask = {
   mode: 'execute', prompt: null,
-  element: { id: 'e', display_id: 'ELE_M-1', title: '請求書を送る', description: null, status: 'todo', priority: null, due_date: null, labels: [] },
+  element: { id: 'e', display_id: 'ELE_M-1', title: '請求書を送る', description: null, status: 'todo', due_date: null, labels: [] },
   objectName: null, subElements: [], initiatives: [], comments: [], previousRuns: [], artifacts: [], upstream: [], integrations: [], tables: null, today: '2026-11-08',
 };
 

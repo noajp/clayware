@@ -16,8 +16,7 @@ import { WorkerAvatar } from '@/Function/shared/WorkerAvatar';
 import { ElementProgressMark, getElementProgress } from '@/Function/shared/ElementProgressMark';
 import { ElementStatusMark, useElementStatusName } from '@/Function/shared/ElementStatusMark';
 import { ContextMenu, ContextMenuTrigger, ContextMenuContent, ContextMenuItem, ContextMenuSeparator, ContextMenuSub, ContextMenuSubTrigger, ContextMenuSubContent } from '@/ui/context-menu';
-import { PriorityMark } from '@/Function/shared/PriorityMark';
-import { PRIORITY_OPTIONS, STATUS_OPTIONS } from '@/shared/designTokens';
+import { STATUS_OPTIONS } from '@/shared/designTokens';
 import { UnreadDot } from '@/Function/shared/element/ActivitySignal';
 import { MessageIcon } from '@/Function/shared/conceptIcons';
 import { useUnreadCommentElementIds } from '@/hooks/notificationData';
@@ -180,9 +179,9 @@ export const ElementRow = memo(function ElementRow({
         onSelectElement(el.id);
       }}
     >
-      {/* Status leads the row, where the eye lands — no checkbox, priority
-          or id: Shift- or ⌘-click selects (the bulk bar appears), and
-          priority and the id live in the Element's own page. */}
+      {/* Status leads the row, where the eye lands — no checkbox or id:
+          Shift- or ⌘-click selects (the bulk bar appears), and the id lives
+          in the Element's own page. */}
       <td className={`sticky left-0 z-10 bg-card w-13 pl-7.5 pr-1.5 py-2 ${LEAD_CELL} ${isSelected ? LEAD_CELL_SELECTED : LEAD_CELL_HOVER}`}>
         <span className="flex items-center" onClick={(e) => e.stopPropagation()}>
           {canUpdate ? (
@@ -312,24 +311,6 @@ export const ElementRow = memo(function ElementRow({
                 <ElementProgressMark status={o.value} size={14} />
                 <span className="flex-1">{t(o.label)}</span>
                 {el.status === o.value && <MenuCheck />}
-              </ContextMenuItem>
-            ))}
-          </ContextMenuSubContent>
-        </ContextMenuSub>
-        <ContextMenuSub {...subProps('priority')}>
-          <ContextMenuSubTrigger onPointerEnter={() => setOpenSub('priority')}>
-            <MenuIcon name="priority" />
-            {t('Priority')}
-          </ContextMenuSubTrigger>
-          <ContextMenuSubContent>
-            {PRIORITY_OPTIONS.map((o) => (
-              <ContextMenuItem
-                key={o.value}
-                onClick={() => onElementUpdate(el.id, { priority: o.value as ElementWithDetails['priority'] })}
-              >
-                <PriorityMark priority={o.value} />
-                <span className="flex-1">{t(o.label)}</span>
-                {(el.priority ?? 'medium') === o.value && <MenuCheck />}
               </ContextMenuItem>
             ))}
           </ContextMenuSubContent>

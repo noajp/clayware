@@ -81,7 +81,6 @@ const BUILTIN: Record<string, WidthSpec> = {
   labels: CHIPS,
   type: CHOICE,
   status: CHOICE,
-  priority: CHOICE,
   progress: BAR,
   activity: SIGNAL,
   elements: COUNT,

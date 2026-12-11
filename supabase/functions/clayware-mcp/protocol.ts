@@ -24,7 +24,7 @@ export const INSTRUCTIONS = [
   "探すときは search（Element・Object・Portfolio・Note を横断）、一覧は listElements（担当 \"me\"・ラベル・親・更新日時で絞り、nextOffset で続きを読む）。自分が誰かは getMe。",
   "読むときは getElement / getObject / getInitiative / readNote。本文に置かれたファイル（画像を含む）は placedFiles に並び、readFile で中身や画像そのものを読める。コメント全件は listElementComments、経緯は getElementHistory。答えの url はアプリでその記録を開く。",
   "書き込む前に対象の UUID を確かめる。ELE_PLT-003 のような display_id も受け付けるが、曖昧なら候補をユーザーに示す。",
-  "ステータス: backlog / todo / in_progress / review / done / blocked / cancelled。優先度: urgent / high / medium / low。日付は YYYY-MM-DD。",
+  "ステータス: backlog / todo / in_progress / review / done / blocked / cancelled。日付は YYYY-MM-DD。",
   "Element を進めるときは claimElement で着手を宣言し（断られたらその Element は進めない）、節目ごとに logProgress、最後に reportOutcome（completed / partial / blocked）で締める。session には作業ごとの名前を渡し、同じ値を使い続ける。",
   "書き込みは接続元の AI 名で記録される。削除・一括変更・上書きは、何が変わるかをユーザーに示して了解を得てから行う。断られたときは理由を読み、示された置き場所ややり方に直す。",
 ].join("\n");

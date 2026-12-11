@@ -160,7 +160,7 @@ interface ListTableProps {
    *  set, clicking "+" triggers this instead of the built-in toggle menu. */
   onEditColumn?: (column: CustomColumnWithValues) => void;
   onAddColumn?: (anchor?: DOMRect) => void;
-  /** Inline-edit Element fields (status / priority / due_date) directly
+  /** Inline-edit Element fields (status / due_date) directly
    *  from list cells. When omitted the cells render read-only. */
   onElementUpdate?: (elementId: string, updates: ElementUpdate) => void | Promise<void>;
   /** Refresh the list after a change that isn't a plain field edit — e.g.
@@ -198,7 +198,7 @@ interface ListTableProps {
  * hierarchy level. The markup is shared so every list looks
  * identical — column header, optional section
  * header (bold name + count + collapse chevron), Object rows (grip + name),
- * optional Element rows (priority/status/due in extra columns), and inline
+ * optional Element rows (status/due in extra columns), and inline
  * "Add" footers.
  */
 // A section band's two halves (the fold mark's cell and the name's) light

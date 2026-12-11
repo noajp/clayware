@@ -25,7 +25,7 @@ const BreakdownDonut = dynamic(
 // =============================================================
 // Breakdown — how many, by whatever you choose.
 //
-// This was two widgets: a status bar chart and a priority donut. They ran the
+// This was two widgets: a status bar chart and a type donut. They ran the
 // same count against a different column and differed only in the shape they
 // drew, so the axis was a property of the placement pretending to be a
 // property of the widget — and "by label" or "by assignee", which the data
@@ -64,11 +64,11 @@ export function BreakdownWidget({ host, params, setParams }: WidgetProps) {
     return { objectNames, initiativesByObject };
   }, [explorer.objects, strategies]);
 
-  // Status and priority names, and the "No …" bucket, are the product's own
+  // Status names, and the "No …" bucket, are the product's own
   // words and follow the viewer's language; every other label is user data.
   const rows = useMemo(
     () => tallyInNaturalOrder(host.elements, dimension, ctx).map((row) =>
-      row.id === NO_VALUE || dimension === 'status' || dimension === 'priority'
+      row.id === NO_VALUE || dimension === 'status'
         ? { ...row, label: t(row.label) }
         : row),
     [host.elements, dimension, ctx, t],

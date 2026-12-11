@@ -22,7 +22,6 @@ import { errorMessage, type BoardActor } from "./boardTools.ts";
 export interface HandoffCreate {
   title: string;
   description?: string;
-  priority?: string;
   action?: string;
   labels?: string[];
 }
@@ -42,7 +41,7 @@ export const HANDOFF_PROPERTY = {
     "プログラム全体の本当の終端だけは next:null と terminalReason（終端の理由）で宣言できる。",
   properties: {
     next: {
-      description: "後継: {elementId} か {create:{title, description?, priority?, action?, labels?}}。終端のときだけ null",
+      description: "後継: {elementId} か {create:{title, description?, action?, labels?}}。終端のときだけ null",
     },
     startOrder: { type: "string", description: "後継への開始命令（next があるとき必須）" },
     context: { type: "string", description: "後継への伝達事項（next があるとき必須）" },
@@ -86,7 +85,6 @@ export function parseHandoff(raw: unknown): { ok: true; handoff: Handoff } | { o
     if (!title) return { ok: false, error: "handoff.next.create.title is required to create the successor." };
     const spec: HandoffCreate = { title };
     if (str(create.description)) spec.description = str(create.description);
-    if (str(create.priority)) spec.priority = str(create.priority);
     if (str(create.action)) spec.action = str(create.action);
     if (Array.isArray(create.labels)) spec.labels = (create.labels as unknown[]).map(str).filter(Boolean);
     return { ok: true, handoff: { next: { create: spec }, startOrder, context } };
@@ -149,7 +147,6 @@ export async function beginHandoff(
         status: "todo",
       };
       if (spec.description) payload.description = spec.description;
-      if (spec.priority) payload.priority = spec.priority;
       if (spec.action) payload.action = spec.action;
       if (spec.labels?.length) payload.labels = spec.labels;
       const { data, error } = await supabase

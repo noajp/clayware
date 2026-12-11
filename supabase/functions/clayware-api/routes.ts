@@ -1,5 +1,6 @@
 import type { ToolDef, ToolResult } from "../_shared/boardTools.ts";
 import { sanitizeName } from "../_shared/callerName.ts";
+import { withoutRetiredArgs } from "../_shared/validateArgs.ts";
 import {
   EXTERNAL_READ_TOOLS, EXTERNAL_WRITE_TOOLS, externalToolDefs, isReadTool, type ExternalTool,
 } from "../_shared/externalTools.ts";
@@ -316,6 +317,7 @@ export function planRequest(input: {
     args[route.idArg] = id;
   }
 
+  args = withoutRetiredArgs(route.tool, args);
   const invalid = validateArgs(args, schema);
   if (invalid) return { ok: false, error: invalid };
   return { ok: true, call: { tool: route.tool, args, successStatus: route.creates ? 201 : 200 } };

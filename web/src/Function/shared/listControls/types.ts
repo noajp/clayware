@@ -2,14 +2,12 @@
 // Elements, an Object's Elements). Persisted per-view in
 // localStorage under `list-controls:<scope>`.
 
-import { STATUS, PRIORITY } from '@/shared/designTokens';
-import type { ElementPriority, ElementStatus } from '@/types/database';
+import { STATUS } from '@/shared/designTokens';
+import type { ElementStatus } from '@/types/database';
 
 export interface ListFilter {
   /** Status values to include. undefined = no constraint. */
   status?: ElementStatus[];
-  /** Priority values to include. undefined = no constraint. */
-  priority?: ElementPriority[];
   /** Element `type` values to include (the Space's types). */
   types?: string[];
   /** Label strings to include — match if the Element has ANY of these. */
@@ -36,7 +34,6 @@ export type ListGroupBy =
   | 'none'
   | 'object'
   | 'status'
-  | 'priority'
   | 'assignee'
   | 'type'
   | 'label'
@@ -45,7 +42,6 @@ export type ListGroupBy =
 
 export type ListOrderBy =
   | 'manual'
-  | 'priority'
   | 'due'
   | 'created'
   | 'updated'
@@ -58,7 +54,7 @@ export interface ListDisplay {
   groupBy: ListGroupBy;
   orderBy: ListOrderBy;
   /** Direction for `orderBy`. 'asc' reads naturally for due / title /
-   *  created / updated; 'desc' makes priority list Urgent → Low. */
+   *  created / updated. */
   orderDir: 'asc' | 'desc';
   /** Which closed Elements show — all, those closed in the past day / week /
    *  month, or none. Unset reads as 'all'. */
@@ -77,7 +73,6 @@ export interface ListControlsState {
 
 export const DEFAULT_FILTER: ListFilter = {
   status: undefined,
-  priority: undefined,
   types: undefined,
   labels: undefined,
   assigneeWorkerIds: undefined,
@@ -104,9 +99,6 @@ export const DEFAULT_STATE: ListControlsState = {
 };
 
 export const labelForStatus = (s: ElementStatus): string => STATUS[s]?.label;
-export const labelForPriority = (p: ElementPriority): string => PRIORITY[p]?.label;
-
-export const priorityWeight = (p: ElementPriority | null | undefined): number => p ? PRIORITY[p]?.weight : 0;
 
 // Bumped when the meaning of stored fields changes. v2 reinterprets the old
 // `groupBy:'none'` (which used to render Object sections) — a one-time
@@ -125,10 +117,13 @@ export function loadState(scope: string): ListControlsState {
     if ((parsed._v ?? 0) < STATE_VERSION && display.groupBy === 'none') {
       display.groupBy = 'object';
     }
-    return {
-      filter:  { ...DEFAULT_FILTER,  ...(parsed.filter ?? {}) },
-      display,
-    };
+    // Priority is gone: a view saved grouped, sorted or filtered by it reads
+    // as the default grouping, the manual order and no such filter.
+    if ((display.groupBy as string) === 'priority') display.groupBy = DEFAULT_DISPLAY.groupBy;
+    if ((display.orderBy as string) === 'priority') { display.orderBy = 'manual'; display.orderDir = 'asc'; }
+    const { priority: _priority, ...filter } = { ...DEFAULT_FILTER, ...(parsed.filter ?? {}) } as ListFilter & { priority?: unknown };
+    void _priority;
+    return { filter, display };
   } catch {
     return DEFAULT_STATE;
   }
@@ -148,7 +143,6 @@ export function saveState(scope: string, state: ListControlsState): void {
 export function hasActiveFilter(f: ListFilter): boolean {
   return Boolean(
     (f.status?.length ?? 0)  ||
-    (f.priority?.length ?? 0) ||
     (f.types?.length ?? 0)    ||
     (f.labels?.length ?? 0)   ||
     (f.assigneeWorkerIds?.length ?? 0) ||

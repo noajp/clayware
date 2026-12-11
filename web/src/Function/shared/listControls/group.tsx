@@ -5,26 +5,23 @@
 // 'none' grouping yields a single anonymous bucket.
 
 import { Calendar as CalendarIcon, Tag as TagIcon, User as UserIcon } from '@/ui/icons';
-import type { ElementPriority, ElementStatus } from '@/types/database';
+import type { ElementStatus } from '@/types/database';
 import type { ElementWithDetails } from '@/hooks/useSupabase';
 import type { ListSection } from '@/Function/shared/listTable/shared';
 import { ElementProgressMark } from '@/Function/shared/ElementProgressMark';
-import { PriorityMark } from '@/Function/shared/PriorityMark';
 import { ElementTypeIcon } from '@/Frame/icons';
 import {
   type ListDisplay,
   type ListGroupBy,
   type ListControlsState,
-  priorityWeight,
 } from './types';
 import { bucketsOf } from '@/Function/shared/dimensions';
 import { applyFilter } from './filter';
 import { effectiveGroupBy } from './autoGroup';
 import { NO_VALUE_BUCKET, type SectionGroup, type SectionGroupField } from './sectionGroup';
-import { PRIORITY_ORDER, STATUS_ORDER } from '@/shared/designTokens';
+import { STATUS_ORDER } from '@/shared/designTokens';
 
 const STATUS_RANK: readonly string[] = STATUS_ORDER;
-const PRIORITY_RANK: readonly string[] = PRIORITY_ORDER;
 
 type Bucket = { id: string; name: string; icon?: React.ReactNode; elements: ElementWithDetails[] };
 
@@ -35,8 +32,6 @@ function iconForGroup(groupBy: ListGroupBy, bucketId: string): React.ReactNode |
   switch (groupBy) {
     case 'status':
       return <ElementProgressMark status={bucketId as ElementStatus} size={14} />;
-    case 'priority':
-      return <PriorityMark priority={bucketId as ElementPriority} />;
     case 'assignee':
       return <UserIcon size={14} />;
     case 'type':
@@ -84,7 +79,6 @@ function bucketize(elements: ElementWithDetails[], groupBy: ListGroupBy): Bucket
     if (a.id === NO_VALUE_BUCKET) return 1;
     if (b.id === NO_VALUE_BUCKET) return -1;
     if (groupBy === 'status') return STATUS_RANK.indexOf(a.id) - STATUS_RANK.indexOf(b.id);
-    if (groupBy === 'priority') return PRIORITY_RANK.indexOf(a.id) - PRIORITY_RANK.indexOf(b.id);
     return a.name.localeCompare(b.name);
   });
   return buckets;
@@ -95,11 +89,6 @@ function compareElements(a: ElementWithDetails, b: ElementWithDetails, display: 
   switch (display.orderBy) {
     case 'manual':
       return dir * ((a.order_index ?? 0) - (b.order_index ?? 0));
-    case 'priority': {
-      // Priority defaults to descending feel (Urgent first), so we flip the
-      // direction here: 'asc' → low→urgent, 'desc' → urgent→low.
-      return -dir * (priorityWeight(a.priority) - priorityWeight(b.priority));
-    }
     case 'due': {
       const av = a.due_date ?? '';
       const bv = b.due_date ?? '';

@@ -197,7 +197,6 @@ export const BOARD_TOOLS: ToolDef[] = [
           enum: ["backlog", "todo", "in_progress", "review", "done", "blocked", "cancelled"],
           description: "ステータスで絞る",
         },
-        priority: { type: "string", enum: ["urgent", "high", "medium", "low"], description: "優先度で絞る" },
         dueWithinDays: { type: "number", description: "今日から N 日以内に due のものに絞る" },
         overdueOnly: { type: "boolean", description: "true なら未完で due 過ぎたものだけ" },
         assigneeWorkerId: { type: "string", description: "この Worker が担当の Element だけ。\"me\" で接続している本人" },
@@ -248,7 +247,7 @@ export const BOARD_TOOLS: ToolDef[] = [
   },
   {
     name: "getRecentActivity",
-    description: "最新の Element 更新（status / priority / title / due の変化）を返す。",
+    description: "最新の Element 更新（status / title / due の変化）を返す。",
     input_schema: {
       type: "object",
       properties: {
@@ -284,7 +283,6 @@ export const BOARD_TOOLS: ToolDef[] = [
         title: { type: "string", description: "Element タイトル（必須）" },
         description: { type: "string", description: "Element の詳細説明（Markdown 可）" },
         status: { type: "string", enum: ["backlog", "todo", "in_progress", "review", "done", "blocked", "cancelled"], description: "初期ステータス（既定 backlog）" },
-        priority: { type: "string", enum: ["urgent", "high", "medium", "low"], description: "優先度" },
         type: { type: "string", description: "Element type 名（この Space に既存のもの推奨）" },
         start_date: { type: "string", description: "ISO 8601 YYYY-MM-DD。Timeline の帯の始まり" },
         due_date: { type: "string", description: "ISO 8601 YYYY-MM-DD" },
@@ -307,7 +305,6 @@ export const BOARD_TOOLS: ToolDef[] = [
         title: { type: "string", description: "新しいタイトル" },
         description: { type: "string", description: "新しい説明（Markdown 可）" },
         status: { type: "string", enum: ["backlog", "todo", "in_progress", "review", "done", "blocked", "cancelled"], description: "新しいステータス" },
-        priority: { type: "string", enum: ["urgent", "high", "medium", "low"], description: "新しい優先度" },
         type: { type: "string", description: "Element type 名" },
         start_date: { type: "string", description: "ISO 8601 YYYY-MM-DD。Timeline の帯の始まり。null で解除" },
         due_date: { type: "string", description: "ISO 8601 YYYY-MM-DD。null で解除" },
@@ -525,13 +522,12 @@ export const BOARD_TOOLS: ToolDef[] = [
   // ── Write: Bulk ─────────────────────────────────────────────────────────
   {
     name: "bulkUpdateElements",
-    description: "複数 Element を同じ patch で一括更新（status / priority / type / start_date / due_date / labels）。status を done / cancelled（終端）へ移すときは handoff（後継への引き継ぎ）が必須で、各 Element に同じ引き継ぎが記録される。",
+    description: "複数 Element を同じ patch で一括更新（status / type / start_date / due_date / labels）。status を done / cancelled（終端）へ移すときは handoff（後継への引き継ぎ）が必須で、各 Element に同じ引き継ぎが記録される。",
     input_schema: {
       type: "object",
       properties: {
         ids: { type: "array", items: { type: "string" }, description: "Element id 配列 (UUID / ELE-NNN 混在可)" },
         status: { type: "string", enum: ["backlog", "todo", "in_progress", "review", "done", "blocked", "cancelled"], description: "一括設定するステータス" },
-        priority: { type: "string", enum: ["urgent", "high", "medium", "low"], description: "一括設定する優先度" },
         type: { type: "string", description: "一括設定する Element type 名" },
         start_date: { type: "string", description: "一括設定する開始日（ISO 8601 YYYY-MM-DD）" },
         due_date: { type: "string", description: "一括設定する期限日（ISO 8601 YYYY-MM-DD）" },
@@ -910,7 +906,7 @@ export async function updateElementById(
   actor: BoardActor,
 ): Promise<ToolResult> {
   const patch: Record<string, unknown> = {};
-  for (const k of ["title", "description", "status", "priority", "type", "start_date", "due_date", "due_time", "estimated_hours"]) {
+  for (const k of ["title", "description", "status", "type", "start_date", "due_date", "due_time", "estimated_hours"]) {
     if (input[k] !== undefined) patch[k] = input[k];
   }
   const dateError = dateFieldsError(patch, ["start_date", "due_date"]) ?? spanError(patch.start_date, patch.due_date);
@@ -932,7 +928,7 @@ export async function updateElementById(
   const normalized = normalizeStatusPatch(patch);
   const { data, error } = await supabase
     .from("elements").update({ ...normalized, updated_at: new Date().toISOString() }).eq("id", id)
-    .select("id, display_id, title, status, priority, progress").single();
+    .select("id, display_id, title, status, progress").single();
   if (error) throw error;
   await audit(supabase, actor, id, describePatch(patch));
   return { ok: true, data, meta: { rows: 1 } };
@@ -1070,7 +1066,7 @@ export async function runBoardTool(
         const offset = Number.isFinite(Number(input.offset)) && Number(input.offset) > 0 ? Math.floor(Number(input.offset)) : 0;
         let q = supabase
           .from("elements")
-          .select(spaceSelect("element", "id, display_id, seq_number, title, status, priority, type, labels, due_date, object_id, parent_id, order_index, updated_at", spaceId), { count: "exact" })
+          .select(spaceSelect("element", "id, display_id, seq_number, title, status, type, labels, due_date, object_id, parent_id, order_index, updated_at", spaceId), { count: "exact" })
           .order("order_index", { ascending: true, nullsFirst: false })
           .order("seq_number", { ascending: true })
           .range(offset, offset + limit - 1);
@@ -1097,7 +1093,6 @@ export async function runBoardTool(
         }
         if (input.objectId) q = q.eq("object_id", input.objectId as string);
         if (input.status) q = q.eq("status", input.status as string);
-        if (input.priority) q = q.eq("priority", input.priority as string);
         if (input.dueWithinDays != null) {
           const today = new Date(); today.setUTCHours(0,0,0,0);
           const end = new Date(today); end.setUTCDate(end.getUTCDate() + Number(input.dueWithinDays));
@@ -1122,7 +1117,7 @@ export async function runBoardTool(
         if (!elementId) return { ok: false, error: "Element not found" };
         const { data: el, error } = await supabase
           .from("elements")
-          .select("id, display_id, seq_number, title, description, status, priority, type, labels, due_date, due_time, estimated_hours, progress, object_id, created_at, updated_at")
+          .select("id, display_id, seq_number, title, description, status, type, labels, due_date, due_time, estimated_hours, progress, object_id, created_at, updated_at")
           .eq("id", elementId).maybeSingle();
         if (error) throw error;
         if (!el) return { ok: false, error: "Element not found" };
@@ -1163,7 +1158,7 @@ export async function runBoardTool(
         const pattern = quoteFilterValue(`%${query.replace(/[\\%_]/g, m => "\\" + m)}%`);
         let q = supabase
           .from("elements")
-          .select(spaceSelect("element", "id, display_id, seq_number, title, status, priority, object_id, updated_at", spaceId))
+          .select(spaceSelect("element", "id, display_id, seq_number, title, status, object_id, updated_at", spaceId))
           .or(`title.ilike.${pattern},description.ilike.${pattern},display_id.ilike.${pattern}`)
           .order("updated_at", { ascending: false })
           .limit(limit);
@@ -1199,7 +1194,7 @@ export async function runBoardTool(
         const limit = Math.min(Math.max(Number(input.limit ?? 20), 1), 50);
         let q = supabase
           .from("elements")
-          .select(spaceSelect("element", "id, display_id, title, status, priority, updated_at, object_id", spaceId))
+          .select(spaceSelect("element", "id, display_id, title, status, updated_at, object_id", spaceId))
           .order("updated_at", { ascending: false })
           .limit(limit);
         q = inSpace(q, "element", spaceId);
@@ -1241,7 +1236,7 @@ export async function runBoardTool(
         if (!objectId) return { ok: false, error: "objectId is required" };
         if (!title) return { ok: false, error: "title is required" };
         const payload: Record<string, unknown> = { object_id: objectId, title };
-        for (const k of ["description", "status", "priority", "type", "start_date", "due_date"]) {
+        for (const k of ["description", "status", "type", "start_date", "due_date"]) {
           if (input[k] !== undefined) payload[k] = input[k];
         }
         const dateError = dateFieldsError(payload, ["start_date", "due_date"]) ?? spanError(payload.start_date, payload.due_date);
@@ -1256,7 +1251,7 @@ export async function runBoardTool(
         const { data, error } = await supabase
           .from("elements")
           .insert(normalized)
-          .select("id, display_id, seq_number, title, status, priority, object_id")
+          .select("id, display_id, seq_number, title, status, object_id")
           .single();
         if (error) throw error;
         // The primary junction row is the trigger's job (sync_element_primary_object):
@@ -1613,7 +1608,7 @@ export async function runBoardTool(
         const idsRaw = Array.isArray(input.ids) ? input.ids as string[] : [];
         if (idsRaw.length === 0) return { ok: false, error: "ids required" };
         const patch: Record<string, unknown> = {};
-        for (const k of ["status", "priority", "type", "start_date", "due_date"]) {
+        for (const k of ["status", "type", "start_date", "due_date"]) {
           if (input[k] !== undefined) patch[k] = input[k];
         }
         const dateError = dateFieldsError(patch, ["start_date", "due_date"]) ?? spanError(patch.start_date, patch.due_date);
@@ -1642,7 +1637,7 @@ export async function runBoardTool(
             }
             const { data, error } = await supabase
               .from("elements").update(normalized).eq("id", rid)
-              .select("id, display_id, status, priority");
+              .select("id, display_id, status");
             if (error) throw error;
             for (const row of data ?? []) await audit(supabase, actor, row.id, describePatch(patch));
             closedRows.push(...(data ?? []));
@@ -1652,7 +1647,7 @@ export async function runBoardTool(
         }
         const { data, error } = await supabase
           .from("elements").update(normalized).in("id", resolved)
-          .select("id, display_id, status, priority");
+          .select("id, display_id, status");
         if (error) throw error;
         for (const row of data ?? []) await audit(supabase, actor, row.id, describePatch(patch));
         return { ok: true, data: { updated: data?.length ?? 0, patch: normalized, items: data ?? [] }, meta: { rows: data?.length ?? 0 } };

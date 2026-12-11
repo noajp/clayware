@@ -35,7 +35,7 @@ const WORKLOAD_MESSAGES: Record<string, Row> = {
   'and {n} more': ['ほか {n} 件', '외 {n}건', 'et {n} de plus', 'y {n} más'],
   '{n} unscheduled': ['日付未定 {n} 件', '일정 미정 {n}건', '{n} sans date', '{n} sin fecha'],
   'Open {title}': ['{title} を開く', '{title} 열기', 'Ouvrir {title}', 'Abrir {title}'],
-  'Approximate hours based on priority; set an estimate in the Element.': ['優先度からの概算です。Element に見積もりを入れてください。', '우선순위에 따른 대략치입니다. Element에 예상 시간을 입력하세요.', 'Heures approximatives selon la priorité ; saisissez une estimation dans l’Element.', 'Horas aproximadas según la prioridad; añade una estimación en el Element.'],
+  'Approximate hours; set an estimate in the Element.': ['概算です。Element に見積もりを入れてください。', '대략치입니다. Element에 예상 시간을 입력하세요.', 'Heures approximatives ; saisissez une estimation dans l’Element.', 'Horas aproximadas; añade una estimación en el Element.'],
   'Estimated hours': ['見積もり時間', '예상 시간', 'Heures estimées', 'Horas estimadas'],
   'Unscheduled': ['日付未定', '일정 미정', 'Sans date', 'Sin fecha'],
   'No Elements in this window': ['この期間に Element はありません', '이 기간에 Element가 없습니다', 'Aucun Element sur cette période', 'No hay Elements en este periodo'],

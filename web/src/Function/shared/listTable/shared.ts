@@ -38,7 +38,7 @@ export const EMPTY_WORKERS: Worker[] = [];
 
 export const EMPTY_ELEMENT_IDS: string[] = [];
 
-export type ElementUpdate = Partial<Pick<ElementWithDetails, 'status' | 'priority' | 'start_date' | 'due_date' | 'title' | 'type'>>;
+export type ElementUpdate = Partial<Pick<ElementWithDetails, 'status' | 'start_date' | 'due_date' | 'title' | 'type'>>;
 
 export function formatDateShort(value: string, locale?: string): string {
   const d = parseDateOnly(value);
@@ -71,8 +71,8 @@ export interface ListSection {
 }
 
 // The column layout (visibility / order / width) lives in `useListColumns`.
-// Status & priority show inline in the row — the status mark and the
-// priority chevrons — so they aren't columns. Type, Due date, Assignee, and
+// Status shows inline in the row — the status mark — so it isn't a
+// column. Type, Due date, Assignee, and
 // every user-defined Property are columns the user can reorder, resize, and
 // (where toggleable) show/hide.
 
@@ -167,7 +167,7 @@ export function selectionSquareClassToLast(selPrev?: boolean, selNext?: boolean)
   return s;
 }
 
-// Element rows still scroll horizontally, so their sticky cells (priority +
+// Element rows still scroll horizontally, so their sticky cells (status +
 // Name) must keep an OPAQUE background-color to mask columns sliding under.
 // The row tint therefore can't just swap their background-color to a
 // translucent blue — instead these paint the translucent tint as a

@@ -363,7 +363,6 @@ export function ObjectDetailView({ object, onNavigate, onRefresh, tabTypeOverrid
           object_id: object.id,
           description: src.description ?? null,
           status: src.status ?? undefined,
-          priority: src.priority ?? undefined,
           start_date: src.start_date ?? null,
           due_date: src.due_date ?? null,
           estimated_hours: src.estimated_hours ?? null,
@@ -426,8 +425,8 @@ export function ObjectDetailView({ object, onNavigate, onRefresh, tabTypeOverrid
     return failed.length;
   };
   const bulkSetField = async (
-    field: 'status' | 'priority' | 'due_date',
-    value: ElementWithDetails['status'] | ElementWithDetails['priority'] | string | null,
+    field: 'status' | 'due_date',
+    value: ElementWithDetails['status'] | string | null,
     label: string,
   ) => {
     const els = object.elements ?? [];
@@ -629,7 +628,6 @@ export function ObjectDetailView({ object, onNavigate, onRefresh, tabTypeOverrid
         defaultObjectId={object.id}
         defaultType={quickAddDefaults.type}
         defaultStatus={quickAddDefaults.status}
-        defaultPriority={quickAddDefaults.priority}
         defaultAssigneeWorkerIds={quickAddDefaults.assigneeWorkerIds}
         defaultLabels={quickAddDefaults.labels}
         onSubmit={async (inputs: NewElementInput[]) => {
@@ -657,7 +655,6 @@ export function ObjectDetailView({ object, onNavigate, onRefresh, tabTypeOverrid
         onMove={bulkMove}
         onAddToObject={bulkAddToObject}
         onSetStatus={(s) => bulkSetField('status', s, `Set status of ${selectedRowIds.size} Elements`)}
-        onSetPriority={(p) => bulkSetField('priority', p, `Set priority of ${selectedRowIds.size} Elements`)}
         onSetDueDate={(d) => bulkSetField('due_date', d, `Set due date of ${selectedRowIds.size} Elements`)}
         onSetAssignee={(workerId) => bulkAssign(workerId)}
         assigneeOptions={assigneeOptions}

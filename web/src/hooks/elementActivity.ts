@@ -3,7 +3,7 @@
 // The Activity rail's data: what happened to an Element, when, by whom.
 //
 // Backed by `element_activity`. Changes to the Element itself — status,
-// title, description, priority, dates, estimate, people, moves, deletion and
+// title, description, dates, estimate, people, moves, deletion and
 // restore — are written by database triggers, so a change made by an agent,
 // by SQL or by another client shows up here too, and none can be forged. The
 // UI appends only what the database cannot see: direction, sub-element notes,
@@ -23,7 +23,6 @@ export type ActivityKind =
   | 'description'
   | 'direction'
   | 'status'
-  | 'priority'
   | 'assigned'
   | 'unassigned'
   | 'due'
@@ -57,7 +56,9 @@ async function fetchActivity(elementId: string): Promise<ActivityEntry[]> {
     .order('created_at', { ascending: false })
     .limit(LIMIT);
   if (error) throw error;
-  return (data ?? []) as ActivityEntry[];
+  // Priority is no longer part of an Element: changes to it recorded before
+  // it went do not show in the history.
+  return ((data ?? []) as ActivityEntry[]).filter((entry) => entry.kind !== 'priority');
 }
 
 export function useElementActivityLog(elementId: string) {

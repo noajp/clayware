@@ -8,8 +8,8 @@ import { MoreHorizontal, Plus, Tag } from '@/ui/icons';
 import { createElementTemplate, updateElementTemplate, deleteElementTemplate } from '@/hooks/useSupabase';
 import { useSpaceElementTemplates } from '@/hooks/templateData';
 import { useSpaceSettings } from '@/hooks/spaceSettingsData';
-import type { ElementTemplate, ElementStatus, ElementPriority } from '@/types/database';
-import { PRIORITY_OPTIONS, STATUS_ORDER } from '@/shared/designTokens';
+import type { ElementTemplate, ElementStatus } from '@/types/database';
+import { STATUS_ORDER } from '@/shared/designTokens';
 import { labelColor, paletteHex, useLabelColors } from '@/Function/shared/labelColor';
 import { Button, ButtonAppearanceProvider } from '@/ui/button';
 import { DropdownMenu, DropdownMenuItem, DropdownMenuTrigger } from '@/ui/dropdown-menu';
@@ -59,7 +59,7 @@ export function ElementTemplateSettings() {
               <SettingRow
                 key={tpl.id}
                 label={tpl.name}
-                desc={[tpl.type, tpl.status ? t(statusLabel(tpl.status)) : null, tpl.priority ? t(PRIORITY_OPTIONS.find((p) => p.value === tpl.priority)?.label ?? tpl.priority) : null].filter(Boolean).join(' · ') || undefined}
+                desc={[tpl.type, tpl.status ? t(statusLabel(tpl.status)) : null].filter(Boolean).join(' · ') || undefined}
               >
                 {canEdit && (
                   <DropdownMenu>
@@ -111,7 +111,6 @@ interface TemplateForm {
   name: string;
   type: string;
   status: ElementStatus | '';
-  priority: ElementPriority | '';
   labels: Set<string>;
   description: string;
   estimatedHours: string;
@@ -122,7 +121,6 @@ function formOf(t: ElementTemplate | null): TemplateForm {
     name: t?.name ?? '',
     type: t?.type ?? '',
     status: t?.status ?? '',
-    priority: t?.priority ?? '',
     labels: new Set(t?.labels ?? []),
     description: t?.description ?? '',
     estimatedHours: t?.estimated_hours != null ? String(t.estimated_hours) : '',
@@ -176,7 +174,6 @@ function TemplateDialog({
       name,
       type: form.type || null,
       status: form.status || null,
-      priority: form.priority || null,
       labels: Array.from(form.labels),
       description: form.description.trim() || null,
       estimated_hours,
@@ -226,15 +223,6 @@ function TemplateDialog({
               >
                 <option value="">—</option>
                 {STATUS_ORDER.map((s) => <option key={s} value={s}>{t(statusLabel(s))}</option>)}
-              </InlineSelect>
-            </InlineField>
-            <InlineField label={t('Priority')}>
-              <InlineSelect
-                value={form.priority}
-                onChange={(e) => setForm((f) => ({ ...f, priority: e.target.value as ElementPriority | '' }))}
-              >
-                <option value="">—</option>
-                {PRIORITY_OPTIONS.map((p) => <option key={p.value} value={p.value}>{t(p.label)}</option>)}
               </InlineSelect>
             </InlineField>
           </div>

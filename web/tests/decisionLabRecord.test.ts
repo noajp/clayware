@@ -26,7 +26,7 @@ const worker: Worker = {
 
 function plan(): DecisionLabInput {
   return {
-    elements: [element('outside', { priority: 'urgent' }), element('launch', { priority: 'low' }), element('unknown', { estimated_hours: null })],
+    elements: [element('outside'), element('launch', { due_date: '2026-09-08' }), element('unknown', { estimated_hours: null })],
     workers: [worker], availability: [], edges: [], scopeElementIds: ['launch', 'unknown'], today: '2026-09-07',
   };
 }

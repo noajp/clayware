@@ -9,6 +9,7 @@ import { describe, expect, it } from 'vitest';
 const mod = await import(new URL('../../supabase/functions/_shared/validateArgs.ts', import.meta.url).pathname) as unknown as {
   validateArgs: (schema: unknown, args: Record<string, unknown>) => string[];
   schemaViolationMessage: (toolName: string, problems: string[]) => string;
+  withoutRetiredArgs: (name: string, input: Record<string, unknown>) => Record<string, unknown>;
 };
 const events = await import(new URL('../../supabase/functions/_shared/runEvents.ts', import.meta.url).pathname) as unknown as {
   SCHEMA_VIOLATION_PREFIX: string;
@@ -77,5 +78,21 @@ describe('validateArgs', () => {
     const msg = mod.schemaViolationMessage('updateElement', ['title: 必須です']);
     expect(msg.startsWith(events.SCHEMA_VIOLATION_PREFIX)).toBe(true);
     expect(msg).toContain('title');
+  });
+});
+
+describe('withoutRetiredArgs', () => {
+  it('drops the Element priority an older caller still sends, and nothing else', () => {
+    expect(mod.withoutRetiredArgs('updateElement', { id: 'e', priority: 'high', title: 't' })).toEqual({ id: 'e', title: 't' });
+    expect(mod.withoutRetiredArgs('listElements', { priority: 'low', status: 'todo' })).toEqual({ status: 'todo' });
+    expect(mod.withoutRetiredArgs('createElements', { objectId: 'o', elements: [{ title: 'A', priority: 'high' }, { title: 'B' }] }))
+      .toEqual({ objectId: 'o', elements: [{ title: 'A' }, { title: 'B' }] });
+  });
+
+  it('leaves other tools and clean calls as they are', () => {
+    const clean = { id: 'e', title: 't' };
+    expect(mod.withoutRetiredArgs('updateElement', clean)).toBe(clean);
+    const other = { priority: 'high' };
+    expect(mod.withoutRetiredArgs('someConnectorTool', other)).toBe(other);
   });
 });

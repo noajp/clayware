@@ -153,7 +153,7 @@ const en: StarterContent = {
       description: 'Put day-to-day work on the board.',
       elements: [
         { title: 'Create an Object and add Elements', description: 'An Object is linked to Portfolios. Objects do not nest, but one can be in several Portfolios.' },
-        { title: 'Set an assignee, due date and priority on an Element', description: 'Assignees, due dates, progress and dependencies belong to Objects and Elements.' },
+        { title: 'Set an assignee and due date on an Element', description: 'Assignees, due dates, progress and dependencies belong to Objects and Elements.' },
         { title: 'Define a Property', description: 'Each Object can define its own fields (Properties), and Elements hold the values.' },
         { title: 'Switch the view', description: 'The same Elements can be shown in views other than the list.' },
       ],

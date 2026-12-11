@@ -30,7 +30,6 @@ export type LoadElement = {
   start_date: string | null;
   due_date: string | null;
   estimated_hours: number | null;
-  priority: string | null;
   status: string | null;
 };
 
@@ -52,20 +51,10 @@ export function countsOnDay(element: Pick<LoadElement, 'status'>, day: string, t
 }
 
 /**
- * What an unestimated Element is taken to cost, read off its priority.
- *
- * A guess, and a poor one — but the alternative is treating unestimated work as
- * weightless, which makes a Worker holding twenty unestimated Elements read as
- * idle.
+ * What an unestimated Element is taken to cost. A guess — but the
+ * alternative is treating unestimated work as weightless, which makes a
+ * Worker holding twenty unestimated Elements read as idle.
  */
-const HOURS_BY_PRIORITY: Record<string, number> = {
-  urgent: 8,
-  high: 4,
-  medium: 2,
-  low: 1,
-};
-
-/** Hours for an Element with neither an estimate nor a recognised priority. */
 export const DEFAULT_ELEMENT_HOURS = 2;
 
 /**
@@ -81,7 +70,7 @@ export const MAX_SPAN_DAYS = 3660;
 /** Total hours the Element is taken to cost. */
 export function elementHours(element: LoadElement): number {
   if (element.estimated_hours != null) return element.estimated_hours;
-  return HOURS_BY_PRIORITY[element.priority ?? 'medium'] ?? DEFAULT_ELEMENT_HOURS;
+  return DEFAULT_ELEMENT_HOURS;
 }
 
 /**

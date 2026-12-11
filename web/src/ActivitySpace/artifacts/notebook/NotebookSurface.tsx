@@ -189,7 +189,7 @@ export function NotebookSurface({ visible, navigation, onNavigate, onViewChange,
     const created = await createObjectRow({ name: input.name, description: input.description, color: input.color });
     for (const el of input.elements) {
       try {
-        await createElementRow({ title: el.title, object_id: created.id, description: el.description, priority: el.priority ?? 'medium' });
+        await createElementRow({ title: el.title, object_id: created.id, description: el.description });
       } catch (err) { console.error('Failed to create Element', el.title, err); }
     }
     onRefresh?.();
