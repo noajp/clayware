@@ -3,7 +3,7 @@ import { canRefreshWorktree, implementPrompt, pickDispatchable, promptFileFor, s
 
 const now = Date.parse('2026-11-07T10:00:00Z');
 const row = (over: Record<string, unknown> = {}) => ({
-  id: 'e1', display_id: 'ELE_FN-001', status: 'todo', priority: 'medium', labels: ['dispatch'],
+  id: 'e1', display_id: 'ELE_FN-001', status: 'todo', labels: ['dispatch'],
   claimed_by: null, claim_expires_at: null, phase_id: null, created_at: '2026-11-01T00:00:00Z',
   runners: ['claude-code'], ...over,
 });
@@ -34,16 +34,15 @@ describe('pickDispatchable', () => {
     expect(pickDispatchable(rows, { running: new Set(), slots: 0, now })).toEqual([]);
   });
 
-  it('takes sprint work first, then priority, then the oldest', () => {
+  it('takes sprint work first, then the oldest', () => {
     const rows = [
-      row({ id: 'old-low', priority: 'low', created_at: '2026-10-01T00:00:00Z' }),
-      row({ id: 'urgent', priority: 'urgent' }),
-      row({ id: 'sprint', phase_id: 'p1', priority: 'low' }),
-      row({ id: 'old-medium', created_at: '2026-10-01T00:00:00Z' }),
-      row({ id: 'new-medium', created_at: '2026-11-05T00:00:00Z' }),
+      row({ id: 'newest', created_at: '2026-11-05T00:00:00Z' }),
+      row({ id: 'sprint', phase_id: 'p1', created_at: '2026-11-06T00:00:00Z' }),
+      row({ id: 'oldest', created_at: '2026-10-01T00:00:00Z' }),
+      row({ id: 'middle' }),
     ];
     expect(pickDispatchable(rows, { running: new Set(), slots: 5, now }).map((r) => r.id))
-      .toEqual(['sprint', 'urgent', 'old-medium', 'new-medium', 'old-low']);
+      .toEqual(['sprint', 'oldest', 'middle', 'newest']);
   });
 });
 
@@ -62,8 +61,8 @@ describe('implementPrompt', () => {
 });
 
 describe('the vessel loop', () => {
-  const sim = (over: Record<string, unknown> = {}) => row({ id: 'sim', labels: ['dispatch', 'simulate'], priority: 'low', ...over });
-  const gap = (over: Record<string, unknown> = {}) => row({ id: 'gap', labels: ['dispatch', 'vessel'], priority: 'high', ...over });
+  const sim = (over: Record<string, unknown> = {}) => row({ id: 'sim', labels: ['dispatch', 'simulate'], ...over });
+  const gap = (over: Record<string, unknown> = {}) => row({ id: 'gap', labels: ['dispatch', 'vessel'], ...over });
   const pick = (rows: ReturnType<typeof row>[], running = new Set<string>()) =>
     pickDispatchable(rows, { running, slots: 5, now }).map((r) => r.id);
 
@@ -134,7 +133,7 @@ describe('the vessel loop', () => {
   it('runs one Element of the chain at a time, and holds only the scenario for open gaps', () => {
     const build = row({ id: 'build', labels: ['dispatch', 'build'] });
     const review = row({ id: 'rev', labels: ['dispatch', 'sim-review'] });
-    expect(pick([build, gap()])).toEqual(['gap', 'build']);
+    expect(pick([build, gap()]).sort()).toEqual(['build', 'gap']);
     expect(pick([build, review])).toEqual(['build']);
     expect(pick([sim(), build], new Set(['build']))).toEqual([]);
   });

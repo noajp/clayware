@@ -85,10 +85,9 @@ export const ALLOWED_TOOLS = [
 // ── Pure ─────────────────────────────────────────────────────────────────────
 
 /**
- * The Elements to start now, in order: sprint work first, then by priority,
- * then oldest. Pure.
+ * The Elements to start now, in order: sprint work first, then oldest. Pure.
  *
- * @param {Array<{ id: string, display_id: string|null, status: string|null, priority: string|null, labels: string[]|null,
+ * @param {Array<{ id: string, display_id: string|null, status: string|null, labels: string[]|null,
  *   claimed_by: string|null, claim_expires_at: string|null, phase_id: string|null, created_at: string|null,
  *   runners: string[], waitsOn?: (string|null|{ id: string, status: string|null })[] }>} rows  Elements in the dev
  *   Space, each with the runners of its assignees and the Elements it waits on (their status, or id and status)
@@ -96,7 +95,6 @@ export const ALLOWED_TOOLS = [
  */
 export function pickDispatchable(rows, { running, slots, now }) {
   if (slots <= 0) return []
-  const rank = { urgent: 0, high: 1, medium: 2, low: 3 }
   const has = (r, label) => (r.labels ?? []).includes(label)
   const open = (r) => r.status === 'todo' || r.status === 'in_progress'
   const handed = rows.filter((r) => has(r, DISPATCH_LABEL) && open(r) && r.runners.includes(RUNNER))
@@ -119,7 +117,6 @@ export function pickDispatchable(rows, { running, slots, now }) {
     .filter((r) => (r.waitsOn ?? []).every((w) => handedOver(statusOf(w))))
     .sort((a, b) =>
       (a.phase_id ? 0 : 1) - (b.phase_id ? 0 : 1)
-      || (rank[a.priority ?? 'medium'] ?? 2) - (rank[b.priority ?? 'medium'] ?? 2)
       || String(a.created_at ?? '').localeCompare(String(b.created_at ?? '')))
   for (const r of ordered) {
     if (picked.length >= slots) break
@@ -253,7 +250,7 @@ async function control(db) {
 
 async function candidates(db, space) {
   const rows = await db.get(
-    'elements?select=id,display_id,title,status,priority,labels,claimed_by,claim_expires_at,phase_id,created_at,'
+    'elements?select=id,display_id,title,status,labels,claimed_by,claim_expires_at,phase_id,created_at,'
     + 'objects!elements_object_id_fkey!inner(activity_space_id),element_assignees(role,workers(ai_config)),'
     + 'waits:element_edges!element_edges_to_element_fkey(edge_type,blocker:elements!element_edges_from_element_fkey(id,status))'
     + `&objects.activity_space_id=eq.${space}&labels=cs.${encodeURIComponent(JSON.stringify([DISPATCH_LABEL]))}&status=in.(todo,in_progress)`,

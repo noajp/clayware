@@ -144,7 +144,7 @@ async function activity() {
   const space = await devSpaceId(URL_BASE, KEY)
   const [elements, comments, events, control] = await Promise.all([
     readAll(rest, `elements?updated_at=gte.${since}&object.activity_space_id=eq.${space}`
-      + `&select=id,display_id,title,status,priority,updated_at,created_at,${SCOPE_COLUMNS}`),
+      + `&select=id,display_id,title,status,updated_at,created_at,${SCOPE_COLUMNS}`),
     readAll(rest, `element_comments?created_at=gte.${since}&element.object.activity_space_id=eq.${space}`
       + `&select=id,content,created_at,element:elements!inner(${SCOPE_COLUMNS})`),
     rest(`dev_events?created_at=gte.${since}&select=kind,ref,title,created_at&order=created_at.desc`),

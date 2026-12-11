@@ -107,8 +107,6 @@ export async function createElement(element: {
       display_id: null, seq_number: null,
       color: null, actual_hours: null, progress: null, direction: null,
       is_approval: false, approval_state: null, note_id: null, phase_id: null,
-      // The column stays in the table, unused: the app no longer has Priority.
-      priority: null,
       carried_over_count: 0,
       claimed_by: null, claim_expires_at: null, branch: null,
       created_at: nowIso, updated_at: nowIso,

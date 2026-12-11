@@ -138,22 +138,21 @@ async function rest(path) {
 // actually changed. `old_record` carries nothing but the key (the ops:board
 // trigger sends no more, to keep each message small) — so comparing against
 // it would report every field as having changed on every update, and a status
-// edit would announce itself as a status change *and* a priority change *and*
-// the element leaving the sprint. Diffing against what we last saw is correct.
-const elementState = new Map() // id -> { label, status, priority, phase_id, approval_state }
+// edit would announce itself as a status change *and* the element leaving
+// the sprint. Diffing against what we last saw is correct.
+const elementState = new Map() // id -> { label, status, phase_id, approval_state }
 
 // approval_state is how a decision reaches the loop: a person answers a
 // Decisions Element through the approval workflow, the element_approvals
 // trigger copies the verdict onto the row, and that column moving is the
 // event (ADR 0015). Without it here, a judgment the loop is waiting for
 // arrives on the board and never on the stream.
-const TRACKED = ['status', 'priority', 'phase_id', 'approval_state']
+const TRACKED = ['status', 'phase_id', 'approval_state']
 
 function snapshot(row) {
   return {
     label: `${row.display_id} ${truncate(row.title, 60)}`,
     status: row.status,
-    priority: row.priority,
     phase_id: row.phase_id ?? null,
     approval_state: row.approval_state ?? null,
   }
@@ -164,7 +163,7 @@ function snapshot(row) {
 // change would vanish instead of being reported.
 async function seedElements() {
   const rows = await readAll(rest, `elements?object.activity_space_id=eq.${DEV_SPACE}`
-    + `&select=id,display_id,title,status,priority,phase_id,approval_state,${SCOPE_COLUMNS}`)
+    + `&select=id,display_id,title,status,phase_id,approval_state,${SCOPE_COLUMNS}`)
   for (const e of rows) {
     if (!isLoopElement(e, DEV_SPACE)) continue
     elementState.set(e.id, snapshot(e))
@@ -283,7 +282,7 @@ function formatElement(type, rec) {
   // A new Element told of a moment late (SETTLE_MS) may have moved on since.
   if (type !== 'INSERT' || !prev) elementState.set(rec.id, next)
 
-  if (type === 'INSERT') return `FILED     ${next.label} [${rec.status}/${rec.priority}]`
+  if (type === 'INSERT') return `FILED     ${next.label} [${rec.status}]`
 
   // An element we have never seen updating is a gap in our own cache, not news
   // about the board. Now that it is cached the next change reports properly.
@@ -302,7 +301,7 @@ function formatElement(type, rec) {
         lines.push(`DECISION  ${next.label} ${prev.approval_state ?? 'none'} → ${next.approval_state}`)
       }
     } else {
-      lines.push(`${field === 'status' ? 'STATUS   ' : 'PRIORITY '} ${next.label} ${prev[field]} → ${next[field]}`)
+      lines.push(`STATUS    ${next.label} ${prev[field]} → ${next[field]}`)
     }
   }
   return lines.length ? lines.join('\n') : null

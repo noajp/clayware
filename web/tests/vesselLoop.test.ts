@@ -5,7 +5,7 @@ import { elementFor, moveFor, openLine, showText, gapObjectId } from '../../.cla
 describe('elementFor', () => {
   it('hands a gap to the runner ahead of the next simulation', () => {
     const gap = elementFor('gap', { title: ' 型に関係を持てない ', description: 'x' });
-    expect(gap).toMatchObject({ title: '型に関係を持てない', status: 'todo', priority: 'high', labels: ['vessel', 'dispatch'] });
+    expect(gap).toMatchObject({ title: '型に関係を持てない', status: 'todo', labels: ['vessel', 'dispatch'] });
     expect(() => elementFor('sim' as never, { title: 'S002', description: '' })).toThrow(/unknown kind/);
   });
 
@@ -62,7 +62,7 @@ describe('moveFor', () => {
 });
 
 describe('showText', () => {
-  const el = { display_id: 'ELE_VES-001', title: '器の原則', status: 'todo', priority: 'high', labels: ['vessel', 'dispatch'], description: '## 観察\n本文' };
+  const el = { display_id: 'ELE_VES-001', title: '器の原則', status: 'todo', labels: ['vessel', 'dispatch'], description: '## 観察\n本文' };
 
   it('gives a session everything it was handed: state, description, comments in order', () => {
     const text = showText(el, [
