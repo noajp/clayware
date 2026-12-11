@@ -126,11 +126,12 @@ export async function buildSustainmentApp(
         ...(problem ? { previousAttemptFailed: problem } : {}),
       }),
       schema: APP_SCHEMA as unknown as Record<string, unknown>,
-      maxTokens: 24_000,
-      // Inside one chat slice: a builder that outlives the turn that asked
-      // for it delivers nothing.
-      effort: "high",
-      timeoutMs: 100_000,
+      maxTokens: 16_000,
+      // The build runs behind the response, but the worker itself lives
+      // 150 seconds on this plan: high effort on a deep CRM timed out at
+      // 100 in production and delivered an error instead of an app.
+      effort: "medium",
+      timeoutMs: 135_000,
       fetchImpl: deps.fetchImpl,
     });
     costUsd += spent;
