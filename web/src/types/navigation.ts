@@ -10,7 +10,7 @@ export interface ElementReturn {
 }
 
 /** The My profile page's tabs. */
-export type ProfileTab = 'overview' | 'notes' | 'elements' | 'calendar';
+export type ProfileTab = 'overview' | 'notes' | 'elements';
 
 export interface NavigationState {
   /** The Files App's page and open file within this window tab. */

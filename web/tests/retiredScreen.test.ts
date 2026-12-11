@@ -7,6 +7,12 @@ describe('a view the shell no longer has', () => {
     expect(retiredScreen('my-elements')).toEqual({ view: 'profile', navigation: { profileTab: 'elements' } });
   });
 
+  it('opens My profile for the retired Calendar', () => {
+    for (const view of ['calendar', 'schedule']) {
+      expect(retiredScreen(view)).toEqual({ view: 'profile', navigation: { profileTab: null } });
+    }
+  });
+
   it('leaves every view the shell has alone', () => {
     for (const view of Object.keys(VIEW_REGISTRY)) expect(retiredScreen(view)).toBeNull();
   });

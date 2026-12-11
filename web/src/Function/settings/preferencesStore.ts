@@ -44,7 +44,7 @@ export function usePreference<T>(read: () => T): T {
   return value;
 }
 
-export type HomeView = 'My Elements' | 'Inbox' | 'Calendar';
+export type HomeView = 'My Elements' | 'Inbox';
 export type SendCommentShortcut = '⌘+Enter' | 'Enter';
 export type FirstDayOfWeek = 'Monday' | 'Sunday' | 'Saturday';
 export type DisplayNames = 'Full name' | 'Short name' | 'Username';
@@ -62,7 +62,6 @@ const HOME_VIEW_TO_VIEW_ID: Record<HomeView, string> = {
   // retired id as that tab (Frame/shownView.ts).
   'My Elements': 'my-elements',
   Inbox: 'inbox',
-  Calendar: 'calendar',
 };
 
 export function getCachedHomeViewId(): string {

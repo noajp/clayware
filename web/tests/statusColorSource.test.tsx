@@ -76,7 +76,6 @@ const CONVERGED = [
   'Function/shared/ElementProgressMark.tsx',
   'Function/shared/PriorityMark.tsx',
   'ActivitySpace/execution/object/timeline/GanttView.tsx',
-  'ActivitySpace/calendar/CalendarView.tsx',
   'Function/widget/widgets/KpiCardsWidget.tsx',
   'hooks/useDashboardData.ts',
 ];
@@ -220,16 +219,5 @@ describe('no surface keeps a status palette of its own', () => {
     for (const rel of CONVERGED) {
       expect(src(rel)).not.toMatch(/\}[0-9a-fA-F]{2}`/);
     }
-  });
-
-  it('leaves the user-chosen event palette alone', () => {
-    // COLOR_PALETTE (ActivitySpace/calendar/calendarColorPalette.ts) is a
-    // picker of ten colours a user assigns to an Element by hand. It is not
-    // a status ramp and must not be converged into one — `element.color`
-    // deliberately overrides the status hue.
-    const palette = src('ActivitySpace/calendar/calendarColorPalette.ts');
-    expect(palette).toMatch(/export const COLOR_PALETTE = \[/);
-    const calendar = src('ActivitySpace/calendar/CalendarView.tsx');
-    expect(calendar).toMatch(/if \(element\.color\) \{\n\s*const p = pastelFromHex\(element\.color\)/);
   });
 });

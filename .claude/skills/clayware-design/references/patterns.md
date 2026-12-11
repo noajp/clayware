@@ -72,7 +72,7 @@ Urgent（赤）/ High（橙）/ Medium / Low（灰の濃淡）/ 未設定。`PRI
 
 ## Clay と動詞
 
-- Clay は印を持たず名前の文字だけ。例外はレールの入口で、吹き出しに王冠と目を足したアイコン（`ui/icons/clayChat.tsx` の `ClayChat`）を使う。モデル名を出さない。性能は Most capable / Advanced / Standard / Fast（`claySettings.ts`・`ClayControls.tsx`）
+- Clay は印を持たず名前の文字だけ。例外はレールの入口で、丸い吹き出しのアイコン（`ui/icons/railMarks.tsx` の `ClayChat`）を使う。モデル名を出さない。性能は Most capable / Advanced / Standard / Fast（`claySettings.ts`・`ClayControls.tsx`）
 - 人だけの動詞 Judge / Decide / Approve / Answer は警告の橙。ほかの 9 動詞は AI もできる
 
 ## 面と島

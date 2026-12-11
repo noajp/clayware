@@ -9,7 +9,6 @@ import {
   NavFilesIcon,
   NavTeamsIcon,
   NavActivityIcon,
-  NavCalendarIcon,
   NavSlidesIcon,
   NavAiIcon,
 } from '@/Frame/sidebar/NavIcons';
@@ -17,7 +16,7 @@ import type { ViewId } from '@/Frame/viewRegistry';
 
 // The app's top-level modes: what the open screen is a screen of. The rail's
 // places are railSections.ts. Notebook and Slides open from Artifacts.
-export type RailMode = 'personal' | 'inbox' | 'workspace' | 'notebook' | 'tables' | 'files' | 'slides' | 'team' | 'calendar' | 'ai';
+export type RailMode = 'personal' | 'inbox' | 'workspace' | 'notebook' | 'tables' | 'files' | 'slides' | 'team' | 'ai';
 
 export interface ModeMeta {
   label: string;
@@ -38,7 +37,6 @@ export const MODE_META: Record<RailMode, ModeMeta> = {
   slides:    { label: 'Slides',    icon: NavSlidesIcon, defaultView: 'slides', views: ['slides'] },
   // Team holds its load too ('workload' still opens it).
   team:      { label: 'Team',      icon: NavTeamsIcon, defaultView: 'team', views: ['team', 'workload'] },
-  calendar:  { label: 'Calendar',  icon: NavCalendarIcon, defaultView: 'calendar', views: ['calendar', 'schedule'] },
   ai:        { label: 'Agent',     icon: NavAiIcon, defaultView: 'ai', views: ['ai'] },
 };
 

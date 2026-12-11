@@ -63,7 +63,6 @@ interface NavCommand {
 }
 const NAV_COMMANDS: NavCommand[] = [
   { id: 'my-elements',  label: 'My Elements',        icon: ListTodo, view: 'profile', nav: { profileTab: 'elements' } },
-  { id: 'calendar', label: 'Open Calendar', icon: MODE_META.calendar.icon, view: 'calendar' },
   { id: 'inbox',        label: 'Open Inbox',         icon: Inbox,    view: 'inbox' },
   { id: 'vision',       label: 'Visions',            icon: NavStrategyModeIcon, view: 'vision' },
   ...TOOL_MODES.map(mode => ({

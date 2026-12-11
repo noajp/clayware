@@ -75,7 +75,7 @@ export function useUserPreferences() {
           if (row[k] !== undefined && row[k] !== null) (next as unknown as Record<string, unknown>)[k] = row[k];
         }
         // The retired 'Now' landing reads as the Inbox.
-        if (!['My Elements', 'Inbox', 'Calendar'].includes(next.home_view)) next.home_view = 'Inbox';
+        if (!['My Elements', 'Inbox'].includes(next.home_view)) next.home_view = 'Inbox';
         setPreferences(next);
         (Object.keys(next) as (keyof UserPreferences)[]).forEach((k) => mirrorFieldToCache(k, next[k]));
       }

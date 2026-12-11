@@ -1,21 +1,21 @@
 'use client';
 
 import type React from 'react';
-import { NavActivityIcon, NavCalendarIcon, NavInboxIcon, NavNoteIcon, NavTeamsIcon } from '@/Frame/sidebar/NavIcons';
+import { NavActivityIcon, NavInboxIcon, NavTeamsIcon } from '@/Frame/sidebar/NavIcons';
 import { ClayChat } from '@/ui/icons';
 
 // The ModeRail's places, left of the sidebar. A Space holds three things:
-// Clay (its chat mark; opens the Agent's chat), Activity (the Visions, each
+// Clay (a chat bubble; opens the Agent's chat), Activity (the Visions, each
 // with its Portfolios and their Objects) and its Sustainments, one button
-// each, drawn by the rail itself. Beside them, Inbox (the notifications),
-// Calendar and Note (the notebooks). Until the person drags them, the top
-// of the rail reads Inbox, Calendar, Clay, Activity, Note, then the
-// Sustainments; the person orders the places and the Sustainments together
-// by dragging. At the foot, Team (the organisation's
-// units and who is in them). Clay, Inbox and Calendar are whole screens with
-// no sidebar; Activity, Note and Team pick what the sidebar lists.
+// each, drawn by the rail itself. Beside them, Inbox (the notifications).
+// Until the person drags them, the top of the rail reads Inbox, Clay,
+// Activity, then the Sustainments; the person orders the places and the
+// Sustainments together by dragging. At the foot, Team (the organisation's
+// units and who is in them). Clay and Inbox are whole screens with no
+// sidebar; Activity and Team pick what the sidebar lists. The person's
+// Notes and Elements are tabs of My profile, opened from the avatar.
 
-export type RailSection = 'assistant' | 'activity' | 'inbox' | 'calendar' | 'note' | 'team';
+export type RailSection = 'assistant' | 'activity' | 'inbox' | 'team';
 
 export interface RailSectionMeta {
   id: RailSection;
@@ -27,23 +27,21 @@ export interface RailSectionMeta {
 
 export const RAIL_SECTIONS: readonly RailSectionMeta[] = [
   { id: 'inbox', label: 'Inbox', icon: NavInboxIcon },
-  { id: 'calendar', label: 'Calendar', icon: NavCalendarIcon },
   { id: 'assistant', label: 'Clay', icon: ClayChat },
   { id: 'activity', label: 'Activity', icon: NavActivityIcon },
-  { id: 'note', label: 'Note', icon: NavNoteIcon },
   { id: 'team', label: 'Team', icon: NavTeamsIcon, foot: true },
 ];
 
 const SECTION_OF_VIEW: Partial<Record<string, RailSection>> = {
-  ai: 'assistant', inbox: 'inbox', calendar: 'calendar', schedule: 'calendar',
+  ai: 'assistant', inbox: 'inbox',
   vision: 'activity', strategy: 'activity', objects: 'activity', element: 'activity',
-  team: 'team', workload: 'team', note: 'note',
+  team: 'team', workload: 'team',
 };
 
 /** Pure. The rail place a view belongs to; null for one under none of them
  *  (Settings, a Sustainment, the person's own screens opened from the
- *  avatar — My profile — and the tools opened from a page: Table,
- *  Artifacts). */
+ *  avatar — My profile and the Notebook it opens — and the tools opened
+ *  from a page: Table, Artifacts). */
 export function railSectionOf(view: string): RailSection | null {
   return SECTION_OF_VIEW[view] ?? null;
 }

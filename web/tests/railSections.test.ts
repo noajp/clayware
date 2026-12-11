@@ -5,17 +5,15 @@ describe('railSectionOf', () => {
   it('puts each screen under its place on the rail', () => {
     expect(railSectionOf('ai')).toBe('assistant');
     expect(railSectionOf('inbox')).toBe('inbox');
-    expect(['calendar', 'schedule'].map(railSectionOf)).toEqual(['calendar', 'calendar']);
     expect(['vision', 'strategy', 'objects', 'element'].map(railSectionOf))
       .toEqual(Array(4).fill('activity'));
     expect(['team', 'workload'].map(railSectionOf)).toEqual(['team', 'team']);
-    expect(railSectionOf('note')).toBe('note');
   });
   it('leaves Settings and the tools under none of them', () => {
-    expect(['settings', 'sustainment', 'my-elements', 'profile', 'tables', 'files', 'slides', 'nope'].map(railSectionOf)).toEqual(Array(8).fill(null));
+    expect(['settings', 'sustainment', 'my-elements', 'profile', 'note', 'calendar', 'tables', 'files', 'slides', 'nope'].map(railSectionOf)).toEqual(Array(10).fill(null));
   });
-  it('lists Inbox, Calendar, Clay, Activity and Note at the top, Team at the foot', () => {
-    expect(RAIL_SECTIONS.filter((s) => !s.foot).map((s) => s.id)).toEqual(['inbox', 'calendar', 'assistant', 'activity', 'note']);
+  it('lists Inbox, Clay and Activity at the top, Team at the foot', () => {
+    expect(RAIL_SECTIONS.filter((s) => !s.foot).map((s) => s.id)).toEqual(['inbox', 'assistant', 'activity']);
     expect(RAIL_SECTIONS.filter((s) => s.foot).map((s) => s.id)).toEqual(['team']);
   });
 });
