@@ -2049,6 +2049,8 @@ export interface Sustainment {
   /** Above zero when this Sustainment is a free-standing app built from a
    *  request; the source and state are read on their own, not with the list. */
   app_revision?: number
+  /** The builder is still writing it (or rewriting it). */
+  app_building?: boolean
 }
 
 /** One function of a Sustainment (billing, expenses, deals …): its

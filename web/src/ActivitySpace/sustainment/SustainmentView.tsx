@@ -65,7 +65,7 @@ export function SustainmentView({ sustainmentId, functionId, screen, recordId, o
 
   const fn = functionId ? functions.data.find((f) => f.id === functionId) ?? null : null;
   // Built from a request as one app: the app is the whole page.
-  if ((sustainment.app_revision ?? 0) > 0) {
+  if ((sustainment.app_revision ?? 0) > 0 || sustainment.app_building) {
     const icon = (size: number) => <ItemIcon icon={sustainment.icon} size={size} fallback={<Initial sustainment={sustainment} size={size} />} />;
     return (
       <MainIsland crumbs={[{ id: sustainment.id, label: sustainment.name, icon: icon(14) }]}>
