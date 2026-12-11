@@ -38,8 +38,10 @@ export const DroppableBandRow = forwardRef<HTMLTableRowElement, {
 });
 
 /** A name as a text field, in place of the name it edits (a section's,
- *  an Element's): Enter or leaving it saves, Escape keeps the old name. An
- *  empty name is not saved. `className` sets its size and width. */
+ *  an Element's), with no frame: the words stay where they were and the
+ *  caret shows it is being edited. Enter or leaving it saves, Escape keeps
+ *  the old name. An empty name is not saved. `className` sets its size and
+ *  width. */
 export function SectionNameInput({ initial, placeholder, onDone, className = 'w-64 text-[15px]' }: {
   initial: string;
   placeholder: string;
@@ -67,7 +69,7 @@ export function SectionNameInput({ initial, placeholder, onDone, className = 'w-
         if (e.key === 'Escape') { e.preventDefault(); finish(false); }
       }}
       onBlur={() => finish(true)}
-      className={`relative z-10 min-w-0 max-w-full rounded-md bg-card px-1.5 py-0.5 -ml-1.5 font-medium text-foreground outline-none placeholder:text-muted-foreground/70 ${className}`}
+      className={`relative z-10 min-w-0 max-w-full bg-transparent p-0 font-medium text-foreground outline-none placeholder:text-muted-foreground/70 ${className}`}
     />
   );
 }
