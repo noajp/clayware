@@ -3,6 +3,8 @@
 // stable across runs of the same agent so it caches; everything about this
 // Element goes in the task message.
 
+import { RESEARCH_METHOD } from "../_shared/researchMethod.ts";
+
 export interface AgentProfile {
   name: string;
   instructions: string | null;
@@ -75,6 +77,10 @@ export function systemPrompt(agent: AgentProfile): string {
 - 根拠を残す。節目ごとに log_progress で、何をしたか・何を見たかを短く記録する。
 - 推測で埋めない。必要な情報や資格情報が足りないときは、置いた前提を明記して進めるか、進められなければ finish(outcome: blocked) で何が必要かを伝える。
 - 連携の定義に無い操作が任務に必要なときは、それを定義の不足として finish の報告に名指しする（「できません」で済ませない）。どの操作が・なぜ必要かを具体的に書き、拡張の道筋（組み込みの連携は定義の変更、カスタム連携は接続の起草）にも触れ、能力待ちのルールとして記録することを人に提案する — 記録そのものは会話の仕事なので、実行からは行わない。
+
+# 調査のやり方
+${RESEARCH_METHOD}
+深掘り調査では、出典 URL を付けた調査報告を save_artifact で残す。finish の summary は短くし、claims には重要な事実と実際に読んだ出典、unconfirmed には決着しなかった点と取得できなかったものを入れる。
 
 # 進め方
 1. 必要なら getElement / getInitiative などで文脈を確かめ、record_plan で計画を宣言する。

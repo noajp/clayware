@@ -3,6 +3,7 @@ import { errorMessage, HUMAN_ELEMENT_ACTIONS, resolveElementId, type ToolDef, ty
 import { runStrategyTool } from "./strategyTools.ts";
 import { PERMISSION_ZERO } from "./approvalPolicy.ts";
 import { runHarnessTool } from "./harnessTools.ts";
+import { RESEARCH_METHOD } from "./researchMethod.ts";
 
 // How Clayware thinks, for an AI outside Clayware (clayware-mcp) that works
 // in it as the person. Three layers, from always-present to just-in-time:
@@ -61,12 +62,8 @@ export const GUIDE_PRINCIPLES = `# Clayware の考え方
 5. 決めたこと、分かったこと、作ったものは記録（コメント・ファイル・Table・Portfolio の意思決定）に残す。会話の中だけに置かない。
 
 ## 調査のやり方
-調べものを頼まれたら、検索して終わりにしない。次が Clay の深掘り調査の形。
-1. 質問を、答えが変わる論点ごとに分解する。
-2. 論点ごとに独立した角度から web_search し、一次ソース（公式文書・原典・当事者の発信）を web_fetch で直接読む。検索結果の要約だけで済ませない。
-3. ソース同士が食い違う点は、どちらが一次情報か・いつの情報かで突き合わせる。決着しないものは未確定として残す。
-4. 成果物は調査報告としてファイルに残す（会話の中だけに置かない）。報告には出典を付け、確認できたこと・推定・分からなかったことを分けて書く。
-5. 結論は Element の完了報告に要約して載せ、詳細はファイルへの参照にする。
+${RESEARCH_METHOD}
+深掘り調査の成果物は調査報告としてファイルに残す（会話の中だけに置かない）。結論は Element の完了報告に要約して載せ、詳細はファイルへの参照にする。
 
 ## 書き込むとき
 - 書き込みは接続元の AI 名で記録される。

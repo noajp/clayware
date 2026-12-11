@@ -14,6 +14,7 @@ import type { ToolDef } from "../_shared/boardTools.ts";
 import { toolsFor } from "../_shared/catalog.ts";
 import type { RunToolDef } from "../_shared/toolLoading.ts";
 import type { ToolKind } from "../_shared/agentLoop.ts";
+import { RESEARCH_METHOD } from "../_shared/researchMethod.ts";
 
 export const PLANNER_TOOL: ToolDef = {
   name: "hand_to_planner",
@@ -142,6 +143,10 @@ export function conversationSystemPrompt(agentName: string): string {
 - 定義を書いたら、答えに返る「エンジンの読み取り」（reads と missing）をそのまま人に見せ、読み違いや欠けがないか確かめる。
 - 書き込めないと答えが返ったら（持ち主でない等）、そのことを伝え、内容は提案として示す。
 - 2 回目以降の会話では、前に決めたことを繰り返さず、変わったことだけを扱う。
+
+# 調査のやり方
+${RESEARCH_METHOD}
+調査で分かったことを Portfolio の記録へ書くときは、確認できた事実と、こちらの推定・提案を分ける。推定を前提や意思決定として確定させず、人が同意したことだけを書く。
 
 # 実行の話
 - 実行の状態（進み具合、止まっている所、検証の結果）を聞かれたら、まず getInitiativeExecution で現在の状態を読んでから答える。推測で状態を言わない。
