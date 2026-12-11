@@ -131,7 +131,7 @@ export function ModeRail({ active, onSelect, activeView, sustainmentId, onOpenSu
 
   return (
     <nav aria-label={t('Places')}
-      className={`app-sidebar relative z-20 flex w-[52px] shrink-0 flex-col items-center gap-1 overflow-y-clip bg-none py-3 ${className}`}>
+      className={`app-sidebar relative z-20 flex w-[48px] shrink-0 flex-col items-center gap-1 overflow-y-clip bg-none py-3 ${className}`}>
       <div className="flex min-h-0 flex-col items-center gap-1 overflow-y-auto overflow-x-hidden">
         <DndContext sensors={sensors} modifiers={[alongRail]} collisionDetection={closestCenter}
           onDragEnd={({ active: a, over }) => { if (over && a.id !== over.id) move(String(a.id), String(over.id)); }}>

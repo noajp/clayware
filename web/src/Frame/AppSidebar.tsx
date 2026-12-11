@@ -7,11 +7,12 @@ import { useStrategies } from '@/hooks/strategyData';
 import { requestElementDetail, requestObjectPage } from '@/Function/shared/element/elementDetailRequest';
 import { Button, ButtonAppearanceProvider } from '@/ui/button';
 
-import { NavStrategyIcon, NavStrategyModeIcon } from './sidebar/NavIcons';
+import { NavStrategyIcon, NavVisionIcon } from './sidebar/NavIcons';
 import { TeamList } from './sidebar/TeamList';
 import { SidebarTitle } from '@/Function/shared/SidebarRow';
 import { NoteList } from '@/Frame/sidebar/NoteList';
 import { SustainmentList } from './sidebar/SustainmentList';
+import { SIDEBAR_MIN_WIDTH, clampSidebarWidth, onSidebarWidth, readSidebarWidth, saveSidebarWidth } from '@/Frame/sidebarWidth';
 import { railSectionOf, type RailSection } from '@/Frame/railSections';
 import { useWorkspaceActions } from '@/Frame/WorkspaceActionsContext';
 
@@ -68,9 +69,6 @@ const SIDEBAR_CLOSE_PULL = 72;
 // Note its folders and notebooks. A screen under none of them (Settings, a
 // tool) keeps the place last chosen.
 
-const SIDEBAR_MIN_WIDTH = 220;
-const SIDEBAR_MAX_WIDTH = 360;
-const SIDEBAR_WIDTH_KEY = 'clayware:sidebarWidth';
 
 
 
@@ -104,22 +102,17 @@ export function AppSidebar({
   const [lastSection, setLastSection] = useState<RailSection>(listingSection ?? 'activity');
   if (listingSection && listingSection !== lastSection) setLastSection(listingSection);
   const section = listingSection ?? lastSection;
-  const [width, setWidth] = useState<number>(() => {
-    if (typeof window === 'undefined') return SIDEBAR_MIN_WIDTH;
-    const saved = Number(window.localStorage.getItem(SIDEBAR_WIDTH_KEY));
-    return Number.isFinite(saved) && saved >= SIDEBAR_MIN_WIDTH && saved <= SIDEBAR_MAX_WIDTH
-      ? saved
-      : SIDEBAR_MIN_WIDTH;
-  });
+  const [width, setWidth] = useState<number>(readSidebarWidth);
+  // A width set by dragging the Inbox's or Clay's panel is this one too.
+  useEffect(() => onSidebarWidth(setWidth), []);
   const [resizing, setResizing] = useState(false);
   const sidebarRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
-    window.localStorage.setItem(SIDEBAR_WIDTH_KEY, String(width));
     // The panel inside the main island (Inbox's list, the AI's chats)
     // takes the sidebar's width from this.
-    document.documentElement.style.setProperty('--sidebar-width', `${width}px`);
+    saveSidebarWidth(width, false);
   }, [width]);
 
   // The "+" at the top of the sidebar creates whatever the current mode is
@@ -196,7 +189,7 @@ export function AppSidebar({
     const onMove = (ev: PointerEvent) => {
       const raw = startW + (ev.clientX - startX);
       closing = !!onToggleSidebar && raw < SIDEBAR_MIN_WIDTH - SIDEBAR_CLOSE_PULL;
-      next = Math.min(SIDEBAR_MAX_WIDTH, Math.max(SIDEBAR_MIN_WIDTH, raw));
+      next = clampSidebarWidth(raw);
       const el = sidebarRef.current;
       if (el) {
         el.style.width = `${next}px`;
@@ -378,7 +371,7 @@ export function AppSidebar({
             ) : (
               <>
                 <CreateMenuItem
-                  icon={<NavStrategyModeIcon size={16} />}
+                  icon={<NavVisionIcon size={16} />}
                   label={t('Vision')}
                   onClick={() => { setCreateMenuOpen(false); openCreate('vision'); }}
                 />

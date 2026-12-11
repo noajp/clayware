@@ -8,6 +8,8 @@ import { InboxList } from '@/ActivitySpace/home/InboxList';
 import { useInbox } from '@/ActivitySpace/home/useInbox';
 import type { NavigationState } from '@/types/navigation';
 import { ButtonAppearanceProvider } from '@/ui/button';
+import { useI18n } from '@/Function/i18n/I18nProvider';
+import { startSidebarDrag } from '@/Frame/sidebarWidth';
 
 // A tool's own list — the inbox, the calendar, the notebooks — as a column inside the main pane, left of what it opens. The
 // app's sidebar stays the Workspace on every screen; this column is the tool's.
@@ -25,6 +27,7 @@ export function ModePanel({ activeView, onNavigate, onViewChange, phone = false,
   drawerOpen?: boolean;
   onCloseDrawer?: () => void;
 }) {
+  const { t } = useI18n();
   const mode = railModeOf(activeView);
 
   let body: React.ReactNode = null;
@@ -65,9 +68,16 @@ export function ModePanel({ activeView, onNavigate, onViewChange, phone = false,
   }
   return (
     <ButtonAppearanceProvider appearance="navigation">
-      {/* The Inbox list is read, not just picked from: its subjects need the
-          room to show a line, so it is wider than the other panels. */}
-      <aside className={`island-sidebar flex ${mode === 'inbox' ? 'w-[320px] max-w-[40%]' : 'w-[var(--sidebar-width)]'} shrink-0 flex-col overflow-hidden border-r border-[var(--gloss-rim)] bg-card`}>{body}</aside>
+      {/* Every panel, the Inbox's included, is as wide as the sidebar, and
+          its edge drags that one width, as the sidebar's own edge does. */}
+      <aside className="island-sidebar relative flex w-[var(--sidebar-width)] shrink-0 flex-col overflow-hidden border-r border-[var(--gloss-rim)] bg-card">
+        {body}
+        <div
+          onPointerDown={(e) => startSidebarDrag(e, e.currentTarget.parentElement?.getBoundingClientRect().width ?? 0)}
+          className="absolute top-0 right-0 z-10 h-full w-1 cursor-col-resize hover:bg-border/40 active:bg-border/60"
+          title={t('Drag to resize')}
+        />
+      </aside>
     </ButtonAppearanceProvider>
   );
 }
