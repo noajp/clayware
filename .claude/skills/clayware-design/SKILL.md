@@ -35,7 +35,7 @@ Clayware の画面を作るときの決まり。値の正本はコードにあ�
 - **状態の印** — Element の 7 状態は形で見分ける（点線の輪＝Backlog、輪＝Todo、輪＋扇＝In Progress、半分点線＋矢印＝In Review、塗りのチェック＝Done、輪＋棒＝Blocked、輪＋×＝Cancelled）。並び順は Backlog → Todo → In Progress → In Review → Done → Blocked → Cancelled（`STATUS_ORDER`）
 - **進み具合** — Done は 100%。Done から戻すと 75%。メニューの見本は今の値を出す
 - **Object と Portfolio の Status** — Element と同じ 7 段階・同じマーク・同じピッカー（StatusMenu）に、Space が独自の Status を足せる。アイコンは既定から変えられる
-- **Clay** — レールの Clay の入口は、横長の楕円に左下の小さな尾が付いた吹き出しの線のアイコン（`ClayChat`）で示し、その横に Space のロゴを並べない。レールの線のアイコン（Clay の吹き出し、Activity の丸角四角のチェック、Sustainment を作る＋）は `ui/icons/railMarks.tsx` にあり、Lucide よりわずかに太い線（2.1）で描く。サイドバーの Vision は、Vision のページで選んだアイコンにかかわらず、いつも地平線の上の星（`NavVisionIcon`）で示す。Clay のキャラクター（王冠の幽霊。`ClayAvatar` が `public/clay/clay.glb` を 3D で描く）は会話の中とログイン画面で使う。AI を示すアイコン（AI に委ねる、AI のコメント、AI の Worker など）は、ロボットではなくドット絵の Clay（`Bot` アイコンが `public/clay/pixel-16.svg` / `pixel-24.svg` を出す。色は Clay 自身の色のまま）。モデル名（Claude など）を横に出さない。性能は Most capable / Advanced / Standard / Fast と書く
+- **Clay** — レールの Clay の入口は、横長の楕円に左下の小さな尾が付いた吹き出しの線のアイコン（`ClayChat`）で示し、その横に Space のロゴを並べない。レールの線のアイコン（Clay の吹き出し、Activity の丸角四角のチェック、Sustainment を作る＋）は `ui/icons/railMarks.tsx` にあり、Lucide より少し細い線（1.8）で描く。サイドバーの Vision は、Vision のページで選んだアイコンにかかわらず、いつも地平線の上の星（`NavVisionIcon`）で示す。Clay のキャラクター（王冠の幽霊。`ClayAvatar` が `public/clay/clay.glb` を 3D で描く）は会話の中とログイン画面で使う。AI を示すアイコン（AI に委ねる、AI のコメント、AI の Worker など）は、ロボットではなくドット絵の Clay（`Bot` アイコンが `public/clay/pixel-16.svg` / `pixel-24.svg` を出す。色は Clay 自身の色のまま）。モデル名（Claude など）を横に出さない。性能は Most capable / Advanced / Standard / Fast と書く
 - **一覧の表**・**進み具合の帯**・**マイルストーンの菱形**・**履歴の線** — 形と寸法は [references/patterns.md](references/patterns.md)
 
 ### Sustainment の業務アプリ
