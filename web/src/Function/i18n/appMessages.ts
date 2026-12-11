@@ -9,6 +9,7 @@ const APP_MESSAGES: Record<string, Row> = {
   'Quick add team': ['チームをすばやく追加', '팀 빠르게 추가', 'Ajout rapide d’équipe', 'Añadir equipo rápidamente'],
   'Team name…': ['チーム名…', '팀 이름…', 'Nom de l’équipe…', 'Nombre del equipo…'],
   'Following': ['Following', '팔로잉', 'Suivis', 'Siguiendo'],
+  'Your Activity': ['Your Activity', '내 Activity', 'Votre Activity', 'Tu Activity'],
   'Stopping…': ['止めています…', '중지하는 중…', 'Arrêt en cours…', 'Deteniendo…'],
   'Places': ['場所', '위치', 'Emplacements', 'Lugares'],
   'Create Sustainment': ['Sustainment を作成', 'Sustainment 만들기', 'Créer un Sustainment', 'Crear Sustainment'],

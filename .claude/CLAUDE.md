@@ -74,7 +74,7 @@ root 直下は `PRODUCT.md`（製品の設計と、次に作るもの）、`vess
 
 1. 変更後は必ず `npx tsc --noEmit` と `npm test`
 2. 依存は `ActivitySpace/` → `Function/` `AIP/` `hooks/` の一方向。`Function/` `AIP/` `hooks/` から `ActivitySpace/` を import しない（`Function/widget/widgets/` だけ例外）。画面は `supabase` を直接使わず `hooks/` を通す（`artifacts/slides` だけ例外）。ESLint が検査する
-3. **画面はサイドバーから開けるものだけ**。一覧のためだけの画面は作らない。**新 view**：`Frame/viewRegistry.ts`（label/icon の単一情報源）→ `Frame/MainContent` の分岐 → `Frame/railApps.ts` の `MODE_META`
+3. **画面はサイドバーから開けるものだけ**。Activity の一覧（Vision・Portfolio・Objects・Elements）はサイドバーの「Your Activity」から開く。**新 view**：`Frame/viewRegistry.ts`（label/icon の単一情報源）→ `Frame/MainContent` の分岐 → `Frame/railApps.ts` の `MODE_META`
 4. **新 Widget**：本体を `Function/widget/widgets/`、定義を `registry.tsx` に1つ、既定配置は `defaults.ts`。枠は `WidgetFrame`、ヘッダは `useWidgetMeta` / `WidgetHeaderAction`。共有の中身は `useWidgetDocument`、本人だけの下書きは `useWidgetViewerState`
 5. グラフの集計軸は `Function/shared/dimensions.ts` の `Dimension` から選ばせ、`WidgetInstance.params` に保存する
 6. 業界固有のデータや分析結果をコンポーネントに直書きしない。分類は Table、文章は Note、仕事のやり方はハーネスに置く

@@ -9,7 +9,8 @@ import { Button, ButtonAppearanceProvider } from '@/ui/button';
 
 import { NavStrategyIcon, NavVisionIcon } from './sidebar/NavIcons';
 import { TeamList } from './sidebar/TeamList';
-import { SidebarTitle } from '@/Function/shared/SidebarRow';
+import { SidebarRow, SidebarTitle } from '@/Function/shared/SidebarRow';
+import { SidebarFold } from '@/Function/shared/SidebarFold';
 import { NoteList } from '@/Frame/sidebar/NoteList';
 import { SustainmentList } from './sidebar/SustainmentList';
 import { SIDEBAR_MIN_WIDTH, clampSidebarWidth, onSidebarWidth, readSidebarWidth, saveSidebarWidth } from '@/Frame/sidebarWidth';
@@ -72,6 +73,15 @@ const SIDEBAR_CLOSE_PULL = 72;
 
 
 
+
+// "Your Activity" in the Activity sidebar: a list screen for each layer of
+// the work, the Vision's mark down to the Element's.
+const YOUR_ACTIVITY = [
+  { view: 'vision-list', label: 'Vision', Icon: NavVisionIcon },
+  { view: 'portfolio-list', label: 'Portfolio', Icon: NavStrategyIcon },
+  { view: 'object-list', label: 'Objects', Icon: ObjectIcon },
+  { view: 'element-list', label: 'Elements', Icon: ElementIcon },
+] as const;
 
 export function AppSidebar({
   navigation,
@@ -292,6 +302,17 @@ export function AppSidebar({
           {/* Activity: its title with Discover and "+" beside it, what this
               person starred, then the Visions with their Portfolios and Objects. */}
           <SidebarTitle title={t('Activity')} actions={sectionActions} />
+          {/* Your Activity: the Space's Visions, Portfolios, Objects and
+              Elements, each as a list of its own. */}
+          <SidebarFold id="your-activity" label={t('Your Activity')}>
+            <div className="space-y-px">
+              {YOUR_ACTIVITY.map(({ view, label, Icon }) => (
+                <SidebarRow key={view} label={t(label)} title={t(label)} icon={<Icon size={16} />}
+                  active={activeView === view}
+                  onClick={() => { setFollowPick(null); onOpen(view, {}); }} />
+              ))}
+            </div>
+          </SidebarFold>
           <FollowSection kinds={['vision', 'strategy', 'object', 'element']}
             activeId={followPickOpen ? followPick!.id : null} onOpen={(f) => {
             // A Vision has its own row below; that one lights.

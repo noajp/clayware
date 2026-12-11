@@ -117,7 +117,7 @@ export function ActivityList({ open, onOpenVision, onOpenPortfolio, onOpenObject
   const objectRow = (o: ClaywareObjectWithChildren, under: Branch | null) => {
     const key = objectRowKey(under?.key ?? null, o.id);
     return (
-      <SidebarRow key={key} size="sm" active={litKey === key} icon={<ItemIcon icon={o.icon} size={16} fallback={<ObjectIcon size={16} />} />}
+      <SidebarRow key={key} size="sm" active={litKey === key} icon={<ObjectIcon size={16} />}
         label={o.name} title={o.name} onClick={() => pick(key, () => onOpenObject(o.id,
           under ? { strategyId: under.portfolio.id, visionId: under.portfolio.vision_id ?? null } : null))} />
     );

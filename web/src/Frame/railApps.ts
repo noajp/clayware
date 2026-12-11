@@ -30,7 +30,7 @@ export const MODE_META: Record<RailMode, ModeMeta> = {
   inbox:     { label: 'Inbox',     icon: NavInboxIcon, defaultView: 'inbox', views: ['inbox'] },
   // Activity: the Visions, their Portfolios, the Objects and the Elements.
   workspace: { label: 'Activity', icon: NavActivityIcon, defaultView: 'vision',
-    views: ['vision', 'strategy', 'objects', 'element'] },
+    views: ['vision', 'strategy', 'objects', 'element', 'vision-list', 'portfolio-list', 'object-list', 'element-list'] },
   notebook:  { label: 'Notebook',  icon: NavNoteIcon, defaultView: 'note', views: ['note'] },
   tables:    { label: 'Table',     icon: NavTableIcon, defaultView: 'tables', views: ['tables'] },
   files:     { label: 'Artifacts', icon: NavFilesIcon, defaultView: 'files', views: ['files'] },
