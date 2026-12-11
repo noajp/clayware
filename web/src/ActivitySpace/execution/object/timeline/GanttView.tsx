@@ -18,7 +18,7 @@ import { getElementProgress } from '@/Function/shared/ElementProgressMark';
 import { WorkerAvatarStack } from '@/Function/shared/WorkerAvatar';
 import { MilestoneMark, useMilestoneColor } from '@/Function/shared/MilestoneDiamond';
 import { ItemIcon } from '@/Function/shared/itemIcon/ItemIcon';
-import { dragRange, linkRoute, roundedPath, separateLanes } from './ganttRange';
+import { dragRange, fittingZoom, linkRoute, PX_PER_DAY, roundedPath, separateLanes, spreadMarks, timelineRange, type ZoomLevel } from './ganttRange';
 import { DEPENDENCY_KINDS, endsOfKind, kindOfEnds, type BarEnd, type DependencyKind } from '@/Function/shared/objectDependencyModel';
 import { outlook, warmthGradient, warnsAboutTime } from '@/Function/shared/pace';
 import { useI18n } from '@/Function/i18n/I18nProvider';
@@ -38,8 +38,8 @@ interface GanttViewProps {
   /** Opens an Object from its name or bar. A drag on the bar never opens it.
    *  Omit and a click only selects the row. */
   onElementOpen?: (element: ElementWithDetails) => void;
-  /** The scale it opens at: a Portfolio under another by month, a top
-   *  Portfolio by quarter, its Timeline tab by week. */
+  /** The scale it opens at while no row is dated. With dated rows it opens
+   *  at the finest of week, month and quarter that shows them all in the pane. */
   defaultZoom?: ZoomLevel;
   /** Dependencies between rows, by row id: `to` waits for `from`. Drawn as a
    *  curve from the end of one bar to the start of the other, in the danger
@@ -69,14 +69,9 @@ export interface GanttLink {
   conflict?: boolean;
 }
 
-export type ZoomLevel = 'day' | 'week' | 'month' | 'quarter';
+export type { ZoomLevel };
 
-// One shared horizontal scale: pixels per day. Headers, grid, bars, the
-// today-line and drag math all derive from this so every zoom level stays
-// aligned (the old per-zoom "column = 1 unit" header drifted off the bars).
 const ZOOM_LABEL: Record<ZoomLevel, string> = { day: 'Day', week: 'Week', month: 'Month', quarter: 'Quarter' };
-
-const PX_PER_DAY: Record<ZoomLevel, number> = { day: 40, week: 12, month: 4.5, quarter: 2 };
 
 // Stable empty-array defaults, so an omitted prop doesn't hand the memos a
 // fresh reference (and a re-render) every render.
@@ -91,44 +86,24 @@ function formatDate(date: Date, format: 'short' | 'full' | 'pill', locale: strin
   return date.toLocaleDateString(locale, { month: 'short', day: 'numeric' });
 }
 
-// Visible horizon per zoom — the range is data-driven but never narrower
-// than today−back … today+ahead, so coarse zooms (month / quarter) always
-// show future runway instead of collapsing to the few dated elements.
-const RANGE_HORIZON: Record<ZoomLevel, { back: number; ahead: number; pad: number }> = {
-  day: { back: 7, ahead: 30, pad: 7 },
-  week: { back: 28, ahead: 120, pad: 14 },
-  month: { back: 90, ahead: 365, pad: 30 },
-  quarter: { back: 180, ahead: 730, pad: 90 },
-};
-
-function getDateRange(elements: ElementWithDetails[], zoom: ZoomLevel): { start: Date; end: Date } {
-  const today = startOfDay(new Date());
-  const horizon = RANGE_HORIZON[zoom];
-  let minDate = today;
-  let maxDate = today;
-
-  elements.forEach((el) => {
+/** The dates the rows carry, for the range they need. */
+function rowDates(elements: ElementWithDetails[]): Date[] {
+  const out: Date[] = [];
+  for (const el of elements) {
     for (const raw of [el.start_date, el.due_date]) {
       const d = parseDateOnly(raw, null);
-      if (!d) continue;
-      if (d < minDate) minDate = d;
-      if (d > maxDate) maxDate = d;
+      if (d) out.push(d);
     }
-  });
-
-  const start = addDays(minDate, -horizon.pad);
-  const end = addDays(maxDate, horizon.pad);
-  const floorStart = addDays(today, -horizon.back);
-  const ceilEnd = addDays(today, horizon.ahead);
-  return {
-    start: start < floorStart ? start : floorStart,
-    end: end > ceilEnd ? end : ceilEnd,
-  };
+  }
+  return out;
 }
+
+/** How wide a header label is, near enough to keep it clear of today's pill. */
+const labelWidth = (text: string, px: number) => text.length * px * 0.62 + 8;
 
 // ---- two-tier timeline header ----
 
-interface HeaderSpan { label: string; days: number }
+interface HeaderSpan { label: string; short: string; days: number }
 interface HeaderUnit {
   label: string;
   sub?: string;
@@ -146,15 +121,18 @@ function buildHeaderSpans(start: Date, totalDays: number, zoom: ZoomLevel, local
     const date = addDays(start, cursor);
     let next: Date;
     let label: string;
+    let short: string;
     if (zoom === 'day' || zoom === 'week') {
       next = new Date(date.getFullYear(), date.getMonth() + 1, 1);
       label = date.toLocaleDateString(locale, { month: 'long', year: 'numeric' });
+      short = date.toLocaleDateString(locale, { month: 'short' });
     } else {
       next = new Date(date.getFullYear() + 1, 0, 1);
       label = String(date.getFullYear());
+      short = label;
     }
     const days = Math.min(daysBetween(date, next), totalDays - cursor);
-    spans.push({ label, days });
+    spans.push({ label, short, days });
     cursor += days;
   }
   return spans;
@@ -313,8 +291,34 @@ export function GanttView({
   const zoomBy = (factor: number) =>
     setZoomScale((s) => Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, s * factor)));
 
-  // Calculate date range
-  const dateRange = useMemo(() => getDateRange(elements, zoom), [elements, zoom]);
+  // The pane's width: the range reaches at least to its right edge, and the
+  // scale it opens at is the one that fits the rows in it.
+  const [paneWidth, setPaneWidth] = useState(0);
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el) return;
+    const observer = new ResizeObserver(() => setPaneWidth(el.clientWidth));
+    observer.observe(el);
+    setPaneWidth(el.clientWidth);
+    return () => observer.disconnect();
+  }, []);
+  const dates = useMemo(() => rowDates(elements), [elements]);
+  // Once, when the pane and the first dated rows are known: the finest scale
+  // that shows every dated row. A scale the person picks afterwards stays.
+  const fittedRef = useRef(false);
+  useEffect(() => {
+    if (fittedRef.current || paneWidth <= 0 || dates.length === 0) return;
+    fittedRef.current = true;
+    const first = Math.min(...dates.map((d) => d.getTime()));
+    const last = Math.max(...dates.map((d) => d.getTime()));
+    setZoom(fittingZoom(daysBetween(new Date(first), new Date(last)), paneWidth));
+    setZoomScale(1);
+  }, [paneWidth, dates]);
+
+  const dateRange = useMemo(
+    () => timelineRange(dates, new Date(), zoom, pxPerDay, paneWidth),
+    [dates, zoom, pxPerDay, paneWidth],
+  );
   const totalDays = daysBetween(dateRange.start, dateRange.end);
   const timelineWidth = totalDays * pxPerDay;
 
@@ -377,7 +381,7 @@ export function GanttView({
     });
     const drawn = raw.filter((r): r is NonNullable<typeof r> => r !== null);
     // Lines that would run down the same rows on one vertical take lanes of their own.
-    const routes = separateLanes(drawn.map((r) => r.route), LINK_LANE);
+    const routes = spreadMarks(separateLanes(drawn.map((r) => r.route), LINK_LANE), LINK_MARK_GAP);
     const byLink = new Map<GanttLink, { sx: number; sy: number; tx: number; ty: number; markX: number; markY: number; d: string; stroke: string }>();
     drawn.forEach((r, i) => {
       const route = routes[i];
@@ -488,6 +492,15 @@ export function GanttView({
   useEffect(() => {
     scrollToToday(false);
   }, [scrollToToday]);
+
+  // Today's pill in the header's date row (the day zoom marks the day cell instead).
+  const todayPill = (() => {
+    if (zoom === 'day') return null;
+    const left = daysBetween(dateRange.start, startOfDay(new Date())) * pxPerDay + pxPerDay / 2;
+    if (left <= 0 || left >= timelineWidth) return null;
+    const label = formatDate(new Date(), 'pill', locale);
+    return { left, label, width: labelWidth(label, 10) + 4 };
+  })();
 
   /** A row's mark: the Object's own icon. */
   const rowMark = (element: ElementWithDetails, size: number) => (
@@ -642,17 +655,13 @@ export function GanttView({
             style={{ scrollbarWidth: 'none', height: HEADER_TIER1_H + HEADER_TIER2_H }}
           >
             <div className="relative" style={{ width: timelineWidth }}>
-              {zoom !== 'day' && (() => {
-                const left = daysBetween(dateRange.start, startOfDay(new Date())) * pxPerDay + pxPerDay / 2;
-                if (left <= 0 || left >= timelineWidth) return null;
+              {todayPill && (
                 // Today, named in the date row itself — where the line below points.
-                return (
-                  <span className="absolute z-10 -translate-x-1/2 whitespace-nowrap rounded-md bg-[var(--accent-default)] px-1.5 text-[10px] font-semibold leading-[18px] text-white"
-                    style={{ left, top: HEADER_TIER1_H + (HEADER_TIER2_H - 18) / 2 }}>
-                    {formatDate(new Date(), 'pill', locale)}
-                  </span>
-                );
-              })()}
+                <span className="absolute z-10 -translate-x-1/2 whitespace-nowrap rounded-md bg-[var(--accent-default)] px-1.5 text-[10px] font-semibold leading-[18px] text-white"
+                  style={{ left: todayPill.left, top: HEADER_TIER1_H + (HEADER_TIER2_H - 18) / 2 }}>
+                  {todayPill.label}
+                </span>
+              )}
               <div className="flex" style={{ height: HEADER_TIER1_H }}>
                 {headerSpans.map((span, idx) => (
                   <div
@@ -660,9 +669,16 @@ export function GanttView({
                     className="flex-shrink-0 flex items-center border-l border-border/40 first:border-l-0 overflow-hidden"
                     style={{ width: span.days * pxPerDay }}
                   >
-                    <span className="sticky left-0 px-2 text-[10px] font-semibold text-muted-foreground whitespace-nowrap">
-                      {span.label}
-                    </span>
+                    {/* A span too narrow for its name takes the short one, or none — never a cut-off word. */}
+                    {(() => {
+                      const w = span.days * pxPerDay - 16;
+                      const text = labelWidth(span.label, 10) <= w ? span.label : labelWidth(span.short, 10) <= w ? span.short : null;
+                      return text && (
+                        <span className="sticky left-0 px-2 text-[10px] font-semibold text-muted-foreground whitespace-nowrap">
+                          {text}
+                        </span>
+                      );
+                    })()}
                   </div>
                 ))}
               </div>
@@ -689,7 +705,10 @@ export function GanttView({
                         )}
                       </>
                     ) : (
-                      <span className="text-[11px] font-medium text-muted-foreground whitespace-nowrap px-1 truncate max-w-full">
+                      // A label today's pill would cover gives way to it.
+                      <span className={`text-[11px] font-medium text-muted-foreground whitespace-nowrap px-1 truncate max-w-full ${
+                        todayPill && Math.abs((unit.startDay + unit.days / 2) * pxPerDay - todayPill.left) < (labelWidth(unit.label, 11) + todayPill.width) / 2 + 4 ? 'invisible' : ''
+                      }`}>
                         {unit.label}
                       </span>
                     )}
@@ -766,8 +785,8 @@ export function GanttView({
                   // the Object, not swept onto the timeline.
                   if (!barPos) {
                     return (
-                      <div key={element.id} data-row-id={element.id} className="pointer-events-none absolute" style={{ left: 0, width: timelineWidth, top: top + ROW_TITLE_TOP }}>
-                        <span className="sticky left-3 inline-flex max-w-[320px] items-center gap-1.5 text-[13px] font-medium text-muted-foreground">
+                      <div key={element.id} data-row-id={element.id} className="pointer-events-none absolute z-[15]" style={{ left: 0, width: timelineWidth, top: top + ROW_TITLE_TOP }}>
+                        <span className="sticky left-3 -mx-1 inline-flex max-w-[320px] items-center gap-1.5 rounded-md bg-card px-1 text-[13px] font-medium text-muted-foreground">
                           {rowMark(element, 14)}
                           <span className="truncate">{element.title}</span>
                           <span className="shrink-0 text-[11px] font-normal text-muted-foreground/70">{t('No dates')}</span>
@@ -812,8 +831,10 @@ export function GanttView({
                       // The name rides above its bar and stays in view while
                       // any of the bar is: the wrapper spans the bar, the
                       // name sticks to the pane's left edge inside it.
-                      <div data-row-id={element.id} className="pointer-events-none absolute" style={{ left: barPos.left, width: Math.max(barWidth, 360), top: top + ROW_TITLE_TOP }}>
-                        <span className="sticky left-3 inline-flex max-w-full items-center gap-1.5">
+                      // It stands over the dependency lines and the today line,
+                      // on the card's own ground, so a line passes behind it.
+                      <div data-row-id={element.id} className="pointer-events-none absolute z-[15]" style={{ left: barPos.left, width: Math.max(barWidth, 360), top: top + ROW_TITLE_TOP }}>
+                        <span className="sticky left-3 -mx-1 inline-flex max-w-full items-center gap-1.5 rounded-md bg-card px-1">
                           {rowTitle(element, 'text-[13px] font-semibold text-foreground')}
                           {assignedWorkers.length > 0 && <WorkerAvatarStack workers={assignedWorkers} max={2} size={16} itemClassName="border-card" />}
                           {pct > 0 && (
@@ -1084,6 +1105,8 @@ const LINK_OUT = 22;
 const LINK_RADIUS = 14;
 /** How far apart two dependency lines run where they would share a vertical. */
 const LINK_LANE = 8;
+/** How far apart two dependency marks (14px circles) sit at the least. */
+const LINK_MARK_GAP = 18;
 
 /** What each kind of dependency says, in words. */
 const DEPENDENCY_KIND_LABEL: Record<DependencyKind, string> = {
