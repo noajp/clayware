@@ -36,7 +36,7 @@ Urgent（赤）/ High（橙）/ Medium / Low（灰の濃淡）/ 未設定。`PRI
 
 ## ボタン・入力・見出し
 
-- 言葉のあるボタンとタブは錠剤形、アイコンだけのボタンは角丸の四角（`ui/button.tsx`）。選ぶ欄は `ui/select`、チェック欄は `ui/checkbox`
+- 言葉のあるボタンとタブは錠剤形、アイコンだけのボタンは角丸の四角（`ui/button.tsx`）。タブは名前だけで、アイコンを付けない。選ぶ欄は `ui/select`、チェック欄は `ui/checkbox`
 - 文字は 11 / 12 / 13 / 15 / 18 以上、アイコンは 12 / 14 / 16、角丸は 4 / 6 / 8 / 10 の段から選ぶ
 - サイドバーの見出しは `SidebarFold`、画面の中の一覧は `PanelGroup`、ページの節は `PageSection` / `ConceptSection` を使い、手で組まない
 - 人と AI の顔は `WorkerAvatar` だけで描く

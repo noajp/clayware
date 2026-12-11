@@ -45,13 +45,15 @@ export function partitionBySection(
   }));
 }
 
-/** The section ids in their new order after moving one a step up (-1) or
- *  down (+1). Null when it is already at that end. */
-export function stepSection(orderedIds: readonly string[], id: string, dir: -1 | 1): string[] | null {
+/** The section ids in their new order after one is dragged onto another:
+ *  it takes that one's place, and the ones between shift by one. Null when
+ *  either is not in the list or they are the same. */
+export function moveSection(orderedIds: readonly string[], id: string, ontoId: string): string[] | null {
   const from = orderedIds.indexOf(id);
-  const to = from + dir;
-  if (from === -1 || to < 0 || to >= orderedIds.length) return null;
+  const to = orderedIds.indexOf(ontoId);
+  if (from === -1 || to === -1 || from === to) return null;
   const next = [...orderedIds];
-  [next[from], next[to]] = [next[to], next[from]];
+  next.splice(from, 1);
+  next.splice(to, 0, id);
   return next;
 }

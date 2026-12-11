@@ -1,37 +1,50 @@
 'use client';
 
 // The parts a list grows when its bands are an Object's sections (Asana's
-// sections): the band's name edited in place, its "⋯" menu, the new
-// section's name field under the last band, and the band header as a drop
-// target.
+// sections): the band's name edited in place, the new section's name field
+// under the last band, and the band header as a drop target and as the
+// handle that moves the whole section.
 
-import { useId, useState, type CSSProperties, type ReactNode } from 'react';
+import { forwardRef, useId, useState, type ComponentPropsWithoutRef, type CSSProperties, type ReactNode } from 'react';
 import { useDroppable } from '@dnd-kit/core';
-import { MoreHorizontal, Plus } from '@/ui/icons';
-import { MenuIcon } from '@/ui/icons/MenuIcon';
-import { MORE_BUTTON } from '@/Function/shared/ActionMenus';
-
-// At rest a section's band is drawn exactly like an Object's band; its "⋯"
-// shows on hover, on focus, or while its menu is open.
-const MORE_ON_BAND = `${MORE_BUTTON} opacity-0 focus-visible:opacity-100 group-hover:opacity-100 data-[state=open]:opacity-100 pointer-coarse:opacity-100`;
-import { DropdownMenu, DropdownMenuItem, DropdownMenuTrigger } from '@/ui/dropdown-menu';
-import { MenuShell, MENU_SEPARATOR } from '@/Function/shared/menu';
+import { useSortable } from '@dnd-kit/sortable';
+import { Plus } from '@/ui/icons';
 import { useI18n } from '@/Function/i18n/I18nProvider';
 
-/** A section band's header row, registered as a drop target when `id` is
- *  set. */
-export function DroppableBandRow({ id, children, className, style }: { id: string | null; children: ReactNode; className?: string; style?: CSSProperties }) {
+/** A section band's header row: a drop target for Elements when `id` is
+ *  set, and, when `dragId` is set, picked up by dragging to move the whole
+ *  section. Takes a context menu's trigger props (asChild). */
+export const DroppableBandRow = forwardRef<HTMLTableRowElement, {
+  id: string | null;
+  dragId?: string | null;
+  children: ReactNode;
+  className?: string;
+  style?: CSSProperties;
+} & Omit<ComponentPropsWithoutRef<'tr'>, 'id'>>(function DroppableBandRow({ id, dragId = null, children, className, style, ...rest }, ref) {
   const fallbackId = useId();
-  const { setNodeRef } = useDroppable({ id: id ?? fallbackId, disabled: !id });
-  return <tr ref={id ? setNodeRef : undefined} className={className} style={style}>{children}</tr>;
-}
+  const { setNodeRef: setDropRef } = useDroppable({ id: id ?? fallbackId, disabled: !id });
+  const { setNodeRef: setDragRef, attributes, listeners, isDragging } = useSortable({ id: dragId ?? `${fallbackId}-drag`, disabled: !dragId });
+  const setRef = (node: HTMLTableRowElement | null) => {
+    if (id) setDropRef(node);
+    if (dragId) setDragRef(node);
+    if (typeof ref === 'function') ref(node); else if (ref) ref.current = node;
+  };
+  return (
+    <tr ref={setRef} {...rest} {...(dragId ? { ...attributes, ...listeners, role: undefined } : {})}
+      className={className} style={{ ...style, opacity: isDragging ? 0.4 : style?.opacity }}>
+      {children}
+    </tr>
+  );
+});
 
-/** A section's name as a text field: Enter or leaving it saves, Escape
- *  keeps the old name. An empty name is not saved. */
-export function SectionNameInput({ initial, placeholder, onDone }: {
+/** A name as a text field, in place of the name it edits (a section's,
+ *  an Element's): Enter or leaving it saves, Escape keeps the old name. An
+ *  empty name is not saved. `className` sets its size and width. */
+export function SectionNameInput({ initial, placeholder, onDone, className = 'w-64 text-[15px]' }: {
   initial: string;
   placeholder: string;
   onDone: (name: string | null) => void;
+  className?: string;
 }) {
   const [value, setValue] = useState(initial);
   const finish = (save: boolean) => {
@@ -47,47 +60,15 @@ export function SectionNameInput({ initial, placeholder, onDone }: {
       onChange={(e) => setValue(e.target.value)}
       onFocus={(e) => e.currentTarget.select()}
       onClick={(e) => e.stopPropagation()}
+      onPointerDown={(e) => e.stopPropagation()}
       onKeyDown={(e) => {
         e.stopPropagation();
         if (e.key === 'Enter' && !e.nativeEvent.isComposing) { e.preventDefault(); finish(true); }
         if (e.key === 'Escape') { e.preventDefault(); finish(false); }
       }}
       onBlur={() => finish(true)}
-      className="relative z-10 min-w-0 w-64 max-w-full rounded-md bg-card px-1.5 py-0.5 -ml-1.5 text-[15px] font-medium text-foreground outline-none placeholder:text-muted-foreground/70"
+      className={`relative z-10 min-w-0 max-w-full rounded-md bg-card px-1.5 py-0.5 -ml-1.5 font-medium text-foreground outline-none placeholder:text-muted-foreground/70 ${className}`}
     />
-  );
-}
-
-/** The "⋯" on a section's band: rename, move, delete. */
-export function SectionMenu({ name, canMoveUp, canMoveDown, onRename, onStep, onDelete }: {
-  name: string;
-  canMoveUp: boolean;
-  canMoveDown: boolean;
-  onRename: () => void;
-  onStep: (dir: -1 | 1) => void;
-  onDelete: () => void;
-}) {
-  const { t } = useI18n();
-  return (
-    <DropdownMenu>
-      <DropdownMenuTrigger
-        onClick={(e) => e.stopPropagation()}
-        aria-label={t('Section actions for {name}', { name })}
-        title={t('Section actions')}
-        className={`${MORE_ON_BAND} relative z-10`}
-      >
-        <MoreHorizontal size={14} />
-      </DropdownMenuTrigger>
-      {/* Focus stays in the name field Rename opens, instead of coming
-          back to "⋯" and closing it. */}
-      <MenuShell as="dropdown" align="end" onCloseAutoFocus={(e) => e.preventDefault()}>
-        <DropdownMenuItem onSelect={() => setTimeout(onRename, 0)}><MenuIcon name="rename" />{t('Rename section')}</DropdownMenuItem>
-        <DropdownMenuItem disabled={!canMoveUp} onSelect={() => onStep(-1)}><MenuIcon name="up" />{t('Move up')}</DropdownMenuItem>
-        <DropdownMenuItem disabled={!canMoveDown} onSelect={() => onStep(1)}><MenuIcon name="down" />{t('Move down')}</DropdownMenuItem>
-        <div className={MENU_SEPARATOR} />
-        <DropdownMenuItem onSelect={onDelete}><MenuIcon name="delete" />{t('Delete section')}</DropdownMenuItem>
-      </MenuShell>
-    </DropdownMenu>
   );
 }
 

@@ -4,7 +4,7 @@ import { buildSections } from '@/Function/shared/listControls/group';
 import { DEFAULT_STATE, type ListControlsState } from '@/Function/shared/listControls/types';
 import {
   partitionBySection,
-  stepSection,
+  moveSection,
 } from '@/Function/shared/listControls/sectionPartition';
 import { moveAcrossSections } from '@/Function/shared/listTable/rowReorder';
 
@@ -81,12 +81,16 @@ describe('buildSections with section bands', () => {
   });
 });
 
-describe('stepSection', () => {
-  it('swaps a section with its neighbour, and refuses past either end', () => {
-    expect(stepSection(['a', 'b', 'c'], 'b', -1)).toEqual(['b', 'a', 'c']);
-    expect(stepSection(['a', 'b', 'c'], 'b', 1)).toEqual(['a', 'c', 'b']);
-    expect(stepSection(['a', 'b'], 'a', -1)).toBeNull();
-    expect(stepSection(['a', 'b'], 'b', 1)).toBeNull();
+describe('moveSection', () => {
+  it('puts a dragged section in the place of the one it lands on', () => {
+    expect(moveSection(['a', 'b', 'c', 'd'], 'd', 'b')).toEqual(['a', 'd', 'b', 'c']);
+    expect(moveSection(['a', 'b', 'c', 'd'], 'a', 'c')).toEqual(['b', 'c', 'a', 'd']);
+    expect(moveSection(['a', 'b'], 'a', 'b')).toEqual(['b', 'a']);
+  });
+  it('does nothing for the same section or one not in the list', () => {
+    expect(moveSection(['a', 'b'], 'a', 'a')).toBeNull();
+    expect(moveSection(['a', 'b'], 'x', 'a')).toBeNull();
+    expect(moveSection(['a', 'b'], 'a', 'x')).toBeNull();
   });
 });
 

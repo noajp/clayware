@@ -96,6 +96,7 @@ const APP_MESSAGES: Record<string, Row> = {
   'Pages': ['ページ', '페이지', 'Pages', 'Páginas'],
   'No notebooks yet.': ['ノートブックはまだありません。', '아직 노트북이 없습니다.', 'Pas encore de carnet.', 'Aún no hay cuadernos.'],
   'Section name': ['セクション名', '섹션 이름', 'Nom de la section', 'Nombre de la sección'],
+  'Element name': ['Element 名', 'Element 이름', 'Nom de l’Element', 'Nombre del Element'],
   'Section 1': ['セクション 1', '섹션 1', 'Section 1', 'Sección 1'],
   'Color': ['色', '색상', 'Couleur', 'Color'],
   'Code block': ['コードブロック', '코드 블록', 'Bloc de code', 'Bloque de código'],

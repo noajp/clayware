@@ -26,6 +26,7 @@ import { StatusPicker } from '@/Function/shared/StatusPicker';
 import { type DataColumn } from '@/Function/shared/listTable/useListColumns';
 import { type ElementUpdate, DROP_LINE_CLASS, DROP_LINE_SQUARE, dropLineVar, ROW_ROUND_BASE, selectionSquareClass, STICKY_TINT_SELECTED, STICKY_TINT_HOVER, LEAD_CELL, LEAD_CELL_HOVER, LEAD_CELL_SELECTED, rowLabels } from './shared';
 import { ElementCell, LabelChip } from './cells';
+import { SectionNameInput } from './SectionParts';
 import { toDateOnlyString } from '@/Function/shared/dateUtils';
 import { useI18n } from '@/Function/i18n/I18nProvider';
 import { isOverdue } from '@/Function/shared/dateUtils';
@@ -121,6 +122,9 @@ export const ElementRow = memo(function ElementRow({
   // key per level — top level here, the More-properties panel's nested
   // selects below. Entering any trigger claims it; entering a plain item
   // (Delete, a flat property row) clears its level.
+  // The title is renamed where it stands: a click on its words opens the
+  // field; the rest of the row still opens the Element.
+  const [renaming, setRenaming] = useState(false);
   const [openSub, setOpenSubState] = useState<string | null>(null);
   const [openPropSub, setOpenPropSub] = useState<string | null>(null);
   const setOpenSub = (key: string | null) => {
@@ -206,7 +210,23 @@ export const ElementRow = memo(function ElementRow({
       <td className="sticky left-13 z-10 bg-card pl-3.5 pr-0 py-2 min-w-0 max-w-0">
         <div className="list-row-inner flex items-center min-w-0 min-h-[1.875rem]">
           {el.icon && <ItemIcon icon={el.icon} color={el.color} size={14} className="mr-1.5" />}
-          <span className="list-row-title text-[13px] font-medium truncate flex-1 min-w-0 text-foreground">{el.title}</span>
+          {renaming ? (
+            <SectionNameInput initial={el.title} placeholder={t('Element name')} className="w-full text-[13px]"
+              onDone={(name) => {
+                setRenaming(false);
+                if (name && name !== el.title) void onElementUpdate(el.id, { title: name });
+              }} />
+          ) : (
+            <span
+              className={`list-row-title text-[13px] font-medium truncate min-w-0 text-foreground ${canUpdate ? 'cursor-text' : ''}`}
+              onClick={canUpdate ? (e) => {
+                if (e.shiftKey || e.metaKey || e.ctrlKey) return;
+                e.stopPropagation();
+                setRenaming(true);
+              } : undefined}
+            >{el.title}</span>
+          )}
+          <span className="flex-1" />
         </div>
       </td>
       {/* Signals: who holds it, comments, what it waits on, labels. One

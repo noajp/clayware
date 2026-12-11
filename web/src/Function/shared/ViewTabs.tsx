@@ -15,7 +15,8 @@ export const VIEW_TAB_REST = 'ring-1 ring-inset ring-[var(--border-default)]';
 export const VIEW_TAB_SIZE = 'md' as const;
 
 export function ViewTabs<T extends string>({ tabs, active, onSelect, label, actions }: {
-  tabs: readonly { id: T; label: string; icon?: React.ComponentType<{ size?: number }> }[];
+  /** The views, by name only: a tab carries no icon. */
+  tabs: readonly { id: T; label: string }[];
   active: T;
   onSelect: (id: T) => void;
   /** What the tabs choose between, for assistive tech. */
@@ -29,12 +30,10 @@ export function ViewTabs<T extends string>({ tabs, active, onSelect, label, acti
     // view off; each tab keeps its width.
     <div role="tablist" aria-label={label} className="no-scrollbar flex shrink-0 items-center gap-1.5 overflow-x-auto bg-transparent py-2 pl-[19px] pr-4">
       {tabs.map((v) => {
-        const Icon = v.icon;
         const isActive = active === v.id;
         return (
           <Button key={v.id} type="button" shape="tab" size={VIEW_TAB_SIZE} role="tab" aria-selected={isActive}
             variant={isActive ? 'secondary' : 'ghost'} className={`shrink-0 ${isActive ? '' : VIEW_TAB_REST}`} onClick={() => onSelect(v.id)}>
-            {Icon && <span className={isActive ? 'text-foreground' : 'text-muted-foreground'}><Icon size={14} /></span>}
             {t(v.label)}
           </Button>
         );

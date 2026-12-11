@@ -137,7 +137,6 @@ function SortableViewTab({ tab, active, sortable, closable, onSelect, onClose }:
 }) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: tab.id, disabled: !sortable });
   const { t } = useI18n();
-  const TabIcon = (OBJECT_TAB_META[tab.tab_type] ?? OBJECT_TAB_META.elements).Icon;
   // Right-click, or the keyboard's menu key (Shift+F10), opens the tab's menu
   // — the one way to delete a tab, so a click near its name never removes it.
   return (
@@ -151,7 +150,6 @@ function SortableViewTab({ tab, active, sortable, closable, onSelect, onClose }:
           <Button type="button" shape="tab" size={VIEW_TAB_SIZE} variant={active ? 'secondary' : 'ghost'}
             {...attributes} {...listeners} aria-pressed={active} onClick={onSelect}
             className={[sortable ? 'touch-none' : '', active ? '' : VIEW_TAB_REST].filter(Boolean).join(' ') || undefined}>
-            <span className={active ? 'text-foreground' : 'text-muted-foreground'}><TabIcon size={14} /></span>
             {t(tab.title)}
           </Button>
         </div>

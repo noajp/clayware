@@ -6,7 +6,7 @@ import { BoardOrientationToggle, useBoardOrientation } from '@/Function/shared/b
 import { useVisions } from '@/hooks/visionData';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ClipboardList, Columns3, GanttChart, X } from '@/ui/icons';
+import { X } from '@/ui/icons';
 import { NotePicker } from '@/ActivitySpace/artifacts/notebook/NotePicker';
 import { LinkedNoteEmbed } from '@/ActivitySpace/artifacts/notebook/LinkedNoteEmbed';
 import { EmbedHostContext } from '@/Function/notebook/editor/embedBlocks';
@@ -102,10 +102,10 @@ const BOARD_ZONES: Zone[] = ['band', 'main', 'rail'];
 /** A Portfolio's views: what it is, and how its work — its own and its
  *  descendants' — is going. */
 type StrategyTab = 'overview' | 'chain' | 'timeline';
-const STRATEGY_TABS: readonly { id: StrategyTab; label: string; icon: React.ComponentType<{ size?: number }> }[] = [
-  { id: 'overview', label: 'Overview', icon: ClipboardList },
-  { id: 'chain', label: 'Board', icon: Columns3 },
-  { id: 'timeline', label: 'Timeline', icon: GanttChart },
+const STRATEGY_TABS: readonly { id: StrategyTab; label: string }[] = [
+  { id: 'overview', label: 'Overview' },
+  { id: 'chain', label: 'Board' },
+  { id: 'timeline', label: 'Timeline' },
 ];
 
 /** Each Portfolio remembers its own open tab, like an Object does — a
