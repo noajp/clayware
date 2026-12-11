@@ -112,7 +112,7 @@ Discover にある業務のハーネスを使う。
 
 ## 5. 操作画面
 
-- **レール**：上から Inbox、Clay（横長の楕円の吹き出し。押すとどこからでも Agent のチャットが開く）、Activity（丸角四角のチェック）、その Space の Sustainment、＋（Create Sustainment）。足元に Team、設定、アカウント。Clay と Inbox はサイドバーを持たない。自分の Note と Element はプロフィールのタブで開く。カレンダーの画面は持たない
+- **レール**：上から Inbox、Clay（横長の楕円の吹き出し。押すとどこからでも Agent のチャットが開く）、Activity（丸角四角のチェック）、仕切りの線、その Space の Sustainment、＋（Create Sustainment）。足元に Team、設定、アカウント。Clay と Inbox はサイドバーを持たない。自分の Note と Element はプロフィールのタブで開く。カレンダーの画面は持たない
 - **Activity のサイドバー**：フォローしているもの、Vision → Portfolio → Object の木、どの Portfolio にも入っていない Object を並べる。Object のパンくずは Vision と Portfolio を名指す
 - **流れのボード**：Element が状態の列（案 → 判断待ち → 実行中 → 評価待ち → 完了）を左から右へ移る。人だけの動詞を持つ未完了の Element、承認待ち・回答待ちの実行は、判断待ちの列に入る。列はハーネスから作り、人が追加・削除できる
 - **Vision のページ**：目指す姿と、その下の Portfolio を並べる

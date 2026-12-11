@@ -13,6 +13,7 @@ import { useNotifications } from '@/hooks/useSupabase';
 import { useAuthContext } from '@/providers/AuthProvider';
 import { useCopilotStreaming } from '@/AIP/ai/CopilotProvider';
 import { RailPlus } from '@/ui/icons';
+import { RailTip } from '@/Frame/RailTip';
 import type { Sustainment } from '@/types/database';
 
 // The thin column at the far left. At the top, the places — Clay, Activity,
@@ -22,7 +23,9 @@ import type { Sustainment } from '@/types/database';
 // It is sunk into the window's ground, with no frame of its own, beside the
 // one island that holds the sidebar and the screen; picking a place swaps
 // what the sidebar lists. Icons only; each is named for the screen reader
-// and the tooltip. At its foot, Team, Settings and, last, you.
+// and by the label that shows beside it on hover or focus (RailTip). A line
+// parts the places from the Sustainments; each half keeps the order the
+// person drags it into. At its foot, Team, Settings and, last, you.
 
 // The marks are drawn a size up from the sidebar's, so the rail reads at a
 // glance.
@@ -91,7 +94,11 @@ export function ModeRail({ active, onSelect, activeView, sustainmentId, onOpenSu
     // Enter opens the button; Space picks it up to move with the arrows.
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates,
       keyboardCodes: { start: ['Space'], cancel: ['Escape'], end: ['Space', 'Enter'] } }));
+  const placeOrder = order.filter((k) => k.startsWith('place:'));
+  const sustainmentOrder = order.filter((k) => k.startsWith('sustainment:'));
   const move = (from: string, to: string) => {
+    // A button moves within its own half of the rail.
+    if (from.split(':')[0] !== to.split(':')[0]) return;
     const next = arrayMove(order, order.indexOf(from), order.indexOf(to));
     // Keys of another Space's Sustainments stay saved for when it is open.
     const onRail = new Set(order);
@@ -128,16 +135,22 @@ export function ModeRail({ active, onSelect, activeView, sustainmentId, onOpenSu
       <div className="flex min-h-0 flex-col items-center gap-1 overflow-y-auto overflow-x-hidden">
         <DndContext sensors={sensors} modifiers={[alongRail]} collisionDetection={closestCenter}
           onDragEnd={({ active: a, over }) => { if (over && a.id !== over.id) move(String(a.id), String(over.id)); }}>
-          <SortableContext items={order} strategy={verticalListSortingStrategy}>
-            {order.map(renderItem)}
+          <SortableContext items={placeOrder} strategy={verticalListSortingStrategy}>
+            {placeOrder.map(renderItem)}
+          </SortableContext>
+          <div aria-hidden className="my-1.5 h-px w-6 shrink-0 bg-[var(--border-default)]" />
+          <SortableContext items={sustainmentOrder} strategy={verticalListSortingStrategy}>
+            {sustainmentOrder.map(renderItem)}
           </SortableContext>
         </DndContext>
-        <button type="button" onClick={onCreateSustainment}
-          aria-label={t('Create Sustainment')} title={t('Create Sustainment')}
-          aria-current={activeView === 'sustainment-console' ? 'page' : undefined}
-          className={`${CELL} ${cellTone(activeView === 'sustainment-console')}`}>
-          <RailPlus size={ICON} />
-        </button>
+        <RailTip label={t('Create Sustainment')}>
+          <button type="button" onClick={onCreateSustainment}
+            aria-label={t('Create Sustainment')}
+            aria-current={activeView === 'sustainment-console' ? 'page' : undefined}
+            className={`${CELL} ${cellTone(activeView === 'sustainment-console')}`}>
+            <RailPlus size={ICON} />
+          </button>
+        </RailTip>
       </div>
       <RailAccount profileOpen={activeView === 'profile'} settingsOpen={activeView === 'settings'}
         onOpenProfile={() => onOpenView('profile')} onSettings={onSettings}>
@@ -145,11 +158,13 @@ export function ModeRail({ active, onSelect, activeView, sustainmentId, onOpenSu
           const on = active === id;
           const name = t(label);
           return (
-            <button key={id} type="button" onClick={() => onSelect(id)}
-              aria-label={name} title={name} aria-current={on ? 'page' : undefined}
-              className={`relative ${CELL} ${cellTone(on)}`}>
-              <Icon size={ICON} />
-            </button>
+            <RailTip key={id} label={name}>
+              <button type="button" onClick={() => onSelect(id)}
+                aria-label={name} aria-current={on ? 'page' : undefined}
+                className={`relative ${CELL} ${cellTone(on)}`}>
+                <Icon size={ICON} />
+              </button>
+            </RailTip>
           );
         })}
       </RailAccount>
@@ -163,12 +178,14 @@ function RailItem({ id, name, on, onClick, children }: {
 }) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id });
   return (
-    <button ref={setNodeRef} type="button" onClick={onClick} {...attributes} {...listeners}
-      aria-label={name} title={name} aria-current={on ? 'page' : undefined}
-      style={{ transform: CSS.Translate.toString(transform), transition }}
-      className={`relative ${CELL} ${cellTone(on)} ${isDragging ? 'z-10 bg-sidebar-accent shadow-[var(--shadow-overlay)]' : ''}`}>
-      {children}
-    </button>
+    <RailTip label={name}>
+      <button ref={setNodeRef} type="button" onClick={onClick} {...attributes} {...listeners}
+        aria-label={name} aria-current={on ? 'page' : undefined}
+        style={{ transform: CSS.Translate.toString(transform), transition }}
+        className={`relative ${CELL} ${cellTone(on)} ${isDragging ? 'z-10 bg-sidebar-accent shadow-[var(--shadow-overlay)]' : ''}`}>
+        {children}
+      </button>
+    </RailTip>
   );
 }
 
