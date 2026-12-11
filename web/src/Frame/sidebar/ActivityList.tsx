@@ -3,7 +3,7 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import type React from 'react';
 import { Plus } from '@/ui/icons';
-import { NavStrategyIcon, NavStrategyModeIcon } from '@/Frame/sidebar/NavIcons';
+import { NavStrategyIcon, NavVisionIcon } from '@/Frame/sidebar/NavIcons';
 import { ObjectIcon } from '@/Function/shared/conceptIcons';
 import { useI18n } from '@/Function/i18n/I18nProvider';
 import { DisclosureTriangle } from '@/Function/shared/DisclosureTriangle';
@@ -193,7 +193,7 @@ export function ActivityList({ open, onOpenVision, onOpenPortfolio, onOpenObject
           const expanded = has && isOpen(key, true);
           return (
             <div key={key}>
-              <SidebarRow active={litKey === key} icon={<ItemIcon icon={vision.icon} fallback={<NavStrategyModeIcon size={16} />} />}
+              <SidebarRow active={litKey === key} icon={<NavVisionIcon size={16} />}
                 label={vision.name} title={vision.name} onClick={() => pick(key, () => onOpenVision(vision.id))}
                 actions={<>
                   <VisionMenu vision={vision} role={roles.get(vision.id)} />

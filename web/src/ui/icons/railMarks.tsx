@@ -2,9 +2,9 @@ import { createLucideIcon, type LucideProps } from 'lucide-react';
 
 // The rail's line marks, drawn as Lucide icons (24 grid, round ends) so they
 // sit with Lucide's lines and take a stroke weight. On the rail they are
-// drawn a little heavier than Lucide's 2 (RAIL_STROKE), to stand as firmly
-// as the solid marks beside them.
-export const RAIL_STROKE = 2.25;
+// drawn a hair heavier than Lucide's 2 (RAIL_STROKE), to stand beside the
+// solid marks without looking heavy.
+export const RAIL_STROKE = 2.1;
 
 // Clay: a speech bubble, a wide oval with a small tail curling out at its
 // lower left — talking to Clay. The rail's entry to Clay.

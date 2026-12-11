@@ -47,6 +47,9 @@ export const NavTeamsIcon = ({ size = 20 }: { size?: number }) => <Users size={s
 export const NavAutomationIcon = ({ size = 20 }: { size?: number }) => <Zap size={size} strokeWidth={2} />;
 // The Workspace mode's mark (command palette, mode metadata).
 export const NavStrategyModeIcon = ({ size = 20 }: { size?: number }) => <CompassRose size={size} />;
+// A Vision in the sidebar: always the guiding star over the horizon, whatever
+// icon the Vision's own page shows, so the sidebar reads the same everywhere.
+export const NavVisionIcon = ({ size = 16 }: { size?: number }) => <GuidingStar size={size} />;
 
 export const NavFilesIcon = FilesIcon;
 // AI — the conversation, as a pop-up or a screen of its own.

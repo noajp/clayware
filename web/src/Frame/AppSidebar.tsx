@@ -7,7 +7,7 @@ import { useStrategies } from '@/hooks/strategyData';
 import { requestElementDetail, requestObjectPage } from '@/Function/shared/element/elementDetailRequest';
 import { Button, ButtonAppearanceProvider } from '@/ui/button';
 
-import { NavStrategyIcon, NavStrategyModeIcon } from './sidebar/NavIcons';
+import { NavStrategyIcon, NavVisionIcon } from './sidebar/NavIcons';
 import { TeamList } from './sidebar/TeamList';
 import { SidebarTitle } from '@/Function/shared/SidebarRow';
 import { NoteList } from '@/Frame/sidebar/NoteList';
@@ -378,7 +378,7 @@ export function AppSidebar({
             ) : (
               <>
                 <CreateMenuItem
-                  icon={<NavStrategyModeIcon size={16} />}
+                  icon={<NavVisionIcon size={16} />}
                   label={t('Vision')}
                   onClick={() => { setCreateMenuOpen(false); openCreate('vision'); }}
                 />
