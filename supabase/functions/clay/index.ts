@@ -64,7 +64,7 @@ import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { clayAllowed, PLAN_REFUSAL, PLAN_REFUSAL_JA } from "../_shared/plan.ts";
 import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
 import Anthropic from "npm:@anthropic-ai/sdk@0.110.0";
-import { isHumanElementAction, resolveElementIdTraced, runBoardTool, updateElementById, errorMessage, type BoardActor, type ToolDef } from "../_shared/boardTools.ts";
+import { isHumanElementAction, resolveElementIdTraced, runBoardTool, scopeElementIdsToSpace, updateElementById, errorMessage, type BoardActor, type ToolDef } from "../_shared/boardTools.ts";
 import { OPEN_RUN_STATUSES } from "../_shared/runStatus.ts";
 import { runStrategyTool } from "../_shared/strategyTools.ts";
 import { AGENT_MODELS, DEFAULT_AGENT_MODEL, costAt, costOf, type ModelUsage, usageDelta } from "../_shared/aiPricing.ts";
@@ -600,6 +600,10 @@ Deno.serve(async (req: Request) => {
   if (!visibleRun) return json({ error: "run not found" }, 404);
   const { data: runRow } = await admin.from("agent_runs").select("*").eq("id", runId).single();
   const run = runRow as Run;
+  // Display ids are numbered per Space: lookups through this run's client
+  // look in the run's Space first (a child run's Element is ELE_OBJ-005 in
+  // its Space and possibly in others the person sees).
+  scopeElementIdsToSpace(userDb, run.activity_space_id);
   // The agent acts as the person who started it; only they may drive it.
   if (run.triggered_by !== user.id) return json({ error: "この実行を動かせるのは、実行を始めた人だけです。" }, 403);
 

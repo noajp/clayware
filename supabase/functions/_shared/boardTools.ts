@@ -746,8 +746,42 @@ export async function assigneeWorkerIds(supabase: SupabaseClient, ref: string, a
   return ((data ?? []) as { id: string }[]).map((w) => w.id);
 }
 
-export async function resolveElementId(supabase: SupabaseClient, idArg: string): Promise<string | null> {
-  return (await resolveElementIdTraced(supabase, idArg)).id;
+// Display ids are numbered per Space, so the same spelling (ELE_OBJ-005)
+// names an Element in each Space the caller can see, and an unscoped
+// lookup finds two and gives up. A client that acts for one Space — the
+// clay engine's per-run client, for the run's Space — is scoped once
+// (scopeElementIdsToSpace), and every lookup through it looks in that
+// Space first. The registry is keyed by the client object, which each
+// request makes for itself, so one run's Space never reaches another's.
+const elementIdSpace = new WeakMap<object, string>();
+
+/** Looks display ids up in this Space first, for every resolution through `client`. */
+export function scopeElementIdsToSpace(client: SupabaseClient, spaceId: string | null | undefined): void {
+  if (spaceId) elementIdSpace.set(client, spaceId);
+  else elementIdSpace.delete(client);
+}
+
+/** The Space a client's lookups are scoped to, if any. */
+export function elementIdSpaceOf(client: SupabaseClient): string | null {
+  return elementIdSpace.get(client) ?? null;
+}
+
+/** One Element out of what a lookup found: the scoped lookup's single hit
+ *  wins, two or more there is ambiguous (null), and nothing there falls
+ *  back to the unscoped rule — exactly one visible match, or null. An
+ *  Element with no Object (a personal one) is only ever found unscoped. */
+export async function pickElementHit(
+  scoped: readonly string[] | null,
+  unscoped: () => Promise<readonly string[]>,
+): Promise<string | null> {
+  if (scoped && scoped.length === 1) return scoped[0];
+  if (scoped && scoped.length > 1) return null;
+  const all = await unscoped();
+  return all.length === 1 ? all[0] : null;
+}
+
+export async function resolveElementId(supabase: SupabaseClient, idArg: string, spaceId?: string | null): Promise<string | null> {
+  return (await resolveElementIdTraced(supabase, idArg, spaceId)).id;
 }
 
 /** The stage a resolution reached: the last lookup it ran. A failure's
@@ -764,7 +798,7 @@ export interface TracedResolution {
 }
 
 /** resolveElementId, reporting the stage it reached either way. */
-export async function resolveElementIdTraced(supabase: SupabaseClient, idArg: string): Promise<TracedResolution> {
+export async function resolveElementIdTraced(supabase: SupabaseClient, idArg: string, spaceId?: string | null): Promise<TracedResolution> {
   const v = String(idArg ?? "").trim();
   if (!v) return { id: null, stage: "empty" };
   // A UUID is checked too: some child tables (element_comments) are wider
@@ -774,17 +808,40 @@ export async function resolveElementIdTraced(supabase: SupabaseClient, idArg: st
     return { id: (data?.id as string | undefined) ?? null, stage: "uuid" };
   }
 
-  const { data: hits } = await supabase
-    .from("elements").select("id").in("display_id", displayIdCandidates(v)).limit(2);
-  if (hits?.length === 1) return { id: hits[0].id as string, stage: "display" };
-  if ((hits?.length ?? 0) > 1) return { id: null, stage: "display" };
+  const space = spaceId ?? elementIdSpaceOf(supabase);
+  const idsOf = (rows: unknown) => ((rows ?? []) as { id: string }[]).map((r) => r.id);
+  // elements has no Space column: the Space is the home Object's.
+  // deno-lint-ignore no-explicit-any
+  const inSpace = async (match: (q: any) => any): Promise<string[] | null> => {
+    if (!space) return null;
+    const { data } = await match(supabase.from("elements")
+      .select("id, home:objects!elements_object_id_fkey!inner(activity_space_id)")
+      .eq("home.activity_space_id", space)).limit(2);
+    return idsOf(data);
+  };
+  // deno-lint-ignore no-explicit-any
+  const anywhere = async (match: (q: any) => any): Promise<string[]> => {
+    const { data } = await match(supabase.from("elements").select("id")).limit(2);
+    return idsOf(data);
+  };
+
+  // deno-lint-ignore no-explicit-any
+  const byDisplay = (q: any) => q.in("display_id", displayIdCandidates(v));
+  const scopedDisplay = await inSpace(byDisplay);
+  if (scopedDisplay && scopedDisplay.length > 0) {
+    return { id: await pickElementHit(scopedDisplay, () => Promise.resolve([])), stage: "display" };
+  }
+  const anyDisplay = await anywhere(byDisplay);
+  if (anyDisplay.length === 1) return { id: anyDisplay[0], stage: "display" };
+  if (anyDisplay.length > 1) return { id: null, stage: "display" };
 
   const seqMatch = v.replace(/^(ELE_|el_|ELE-)/i, "").match(/^(\d{1,4})$/);
   if (seqMatch) {
     const seqStr = seqMatch[1].padStart(3, "0");
-    const { data } = await supabase
-      .from("elements").select("id").ilike("display_id", `%-${seqStr}`).limit(2);
-    return { id: data?.length === 1 ? data[0].id as string : null, stage: "sequence" };
+    // deno-lint-ignore no-explicit-any
+    const bySequence = (q: any) => q.ilike("display_id", `%-${seqStr}`);
+    const id = await pickElementHit(await inSpace(bySequence), () => anywhere(bySequence));
+    return { id, stage: "sequence" };
   }
   return { id: null, stage: "display" };
 }
