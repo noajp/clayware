@@ -1332,6 +1332,28 @@
       }
     },
     {
+      "tool": "restoreSustainmentApp",
+      "method": "POST",
+      "path": "/sustainments/{id}/app/restore",
+      "idArg": "id",
+      "summary": "Restore a free-standing app to a kept version; its data stays",
+      "area": "sustainment",
+      "required": [
+        "id",
+        "revision"
+      ],
+      "params": {
+        "id": {
+          "type": "string",
+          "description": "Sustainment の UUID"
+        },
+        "revision": {
+          "type": "number",
+          "description": "戻したい版番号"
+        }
+      }
+    },
+    {
       "tool": "updateSustainmentAppData",
       "method": "PATCH",
       "path": "/sustainments/{id}/app/data",

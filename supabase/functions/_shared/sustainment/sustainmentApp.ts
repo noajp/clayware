@@ -187,9 +187,10 @@ export function startAppBuild(
     try {
       const { source, costUsd } = await buildSustainmentApp(job.request, job.name, job.existing, deps);
       await recordAppUsage(db, job.spaceId, costUsd);
-      await db.from("sustainments")
+      const { data: landed } = await db.from("sustainments")
         .update({ app_source: source, app_revision: job.revision + 1, app_building: false, app_error: null, updated_at: new Date().toISOString() })
-        .eq("id", job.id).eq("app_revision", job.revision);
+        .eq("id", job.id).eq("app_revision", job.revision).select("id");
+      if (landed?.length) await keepVersion(db, job.id, job.revision + 1, job.request, source);
     } catch (e) {
       await db.from("sustainments")
         .update({ app_building: false, app_error: errorMessage(e).slice(0, 500), updated_at: new Date().toISOString() })
@@ -198,6 +199,14 @@ export function startAppBuild(
   })();
   const rt = (globalThis as { EdgeRuntime?: { waitUntil?: (p: Promise<unknown>) => void } }).EdgeRuntime;
   if (rt?.waitUntil) rt.waitUntil(work); else void work;
+}
+
+/** History is best-effort beside the app itself: a database without the
+ *  versions table yet still builds. */
+async function keepVersion(db: SupabaseClient, id: string, revision: number, request: string, source: SustainmentAppSource): Promise<void> {
+  const { error } = await db.from("sustainment_app_versions")
+    .insert({ sustainment_id: id, revision, request, source });
+  if (error) console.error("[sustainment-app] version not kept", error.message);
 }
 
 export const APP_READ_TOOLS: ToolDef[] = [
@@ -227,6 +236,19 @@ export const APP_WRITE_TOOLS: ToolDef[] = [
         request: { type: "string", description: "何をどう変えるか。本人の言葉をそのまま、文脈が要る分だけ補って" },
       },
       required: ["id", "request"],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "restoreSustainmentApp",
+    description: "自由アプリを前の版に戻す。getSustainmentApp の versions から版番号を選ぶ。戻るのはコードだけで、保存されたデータはそのまま。履歴は消えず、復元自体が新しい版になるので、また戻すこともできる。版は番号ではなく何が変わったかで本人に話す。",
+    input_schema: {
+      type: "object",
+      properties: {
+        id: { type: "string", description: "Sustainment の UUID" },
+        revision: { type: "number", description: "戻したい版番号" },
+      },
+      required: ["id", "revision"],
       additionalProperties: false,
     },
   },
@@ -280,12 +302,15 @@ export async function runAppTool(
     }
     if (name === "getSustainmentApp") {
       const { html, css, js, ...rest } = row.app_source;
+      const { data: versions } = await db.from("sustainment_app_versions")
+        .select("revision, request, created_at").eq("sustainment_id", id)
+        .order("revision", { ascending: false }).limit(50);
       return {
         ok: true,
         data: {
           id: row.id, name: row.name, request: row.app_request, revision: row.app_revision,
           building: row.app_building ?? false, ...(row.app_error ? { error: row.app_error } : {}),
-          ...rest, state: row.app_state ?? {},
+          ...rest, state: row.app_state ?? {}, versions: versions ?? [],
           ...(input.includeSource === true ? { source: { html, css, js } } : {}),
         },
       };
@@ -302,6 +327,23 @@ export async function runAppTool(
       if (!rows?.length) return { ok: false, error: "作っている間にこのアプリが変わったか、変える権限がありません（作った人か Space の owner だけが変えられます）。読み直してからもう一度どうぞ" };
       startAppBuild(db, { id, spaceId: row.activity_space_id, name: row.name, request, existing: row.app_source, revision: row.app_revision }, deps);
       return { ok: true, data: { id, name: row.name, building: true, note: "作り直しています。出来たら画面がそのまま切り替わります" } };
+    }
+    if (name === "restoreSustainmentApp") {
+      const revision = Number(input.revision);
+      if (!Number.isInteger(revision) || revision < 1) throw new Error("revision は版番号で渡してください");
+      if (row.app_building) return { ok: false, error: "いま作っているところです。出来てから戻してください" };
+      const { data: version, error: readError } = await db.from("sustainment_app_versions")
+        .select("revision, request, source").eq("sustainment_id", id).eq("revision", revision).maybeSingle();
+      if (readError) throw readError;
+      if (!version) return { ok: false, error: "その版はありません。getSustainmentApp の versions を見てください" };
+      const next = row.app_revision + 1;
+      const { data: rows, error: writeError } = await db.from("sustainments")
+        .update({ app_source: version.source, app_revision: next, app_error: null, updated_at: new Date().toISOString() })
+        .eq("id", id).eq("app_revision", row.app_revision).select("id");
+      if (writeError) throw writeError;
+      if (!rows?.length) return { ok: false, error: "このアプリが変わったか、変える権限がありません（作った人か Space の owner だけが変えられます）" };
+      await keepVersion(db, id, next, `v${revision} に復元（${version.request ?? ""}）`, version.source as SustainmentAppSource);
+      return { ok: true, data: { id, name: row.name, revision: next, restored: revision, note: "コードだけ戻しました。データはそのままです" } };
     }
     // updateSustainmentAppData
     const set = input.set ?? {};
