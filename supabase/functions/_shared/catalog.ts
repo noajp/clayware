@@ -17,6 +17,7 @@ import { ORG_TOOL_NAMES, VISION_TOOLS, runOrgTool } from "./orgTools.ts";
 import { AUTOMATION_READ_TOOLS, AUTOMATION_TOOL_NAMES, AUTOMATION_WRITE_TOOLS, runAutomationTool } from "./automationTools.ts";
 import { RUN_EVIDENCE_TOOLS, RUN_EVIDENCE_TOOL_NAMES, runRunEvidenceTool } from "./runEvidence.ts";
 import { WAITING_WORK_TOOLS, WAITING_WORK_TOOL_NAMES, runWaitingWorkTool } from "./heartbeatSignals.ts";
+import { SOCIAL_SEARCH_TOOLS, SOCIAL_SEARCH_TOOL_NAMES, runSocialSearch } from "./socialSearch.ts";
 import { schemaHint, schemaViolationMessage, signatureOf, validateArgs, withoutRetiredArgs } from "./validateArgs.ts";
 import { bindSpaceInput } from "./spaceScope.ts";
 import { readCharsFor } from "./toolResultFit.ts";
@@ -54,6 +55,7 @@ const READS = new Set([
   "listConnections", "listConnectionDrafts", "searchConnectorDirectory",
   "listDelegatedElements",
   "listAutomations",
+  ...SOCIAL_SEARCH_TOOLS.map((t) => t.name),
 ]);
 
 function entries(defs: ToolDef[], area: ToolArea): CatalogTool[] {
@@ -100,6 +102,11 @@ export const CATALOG: CatalogTool[] = [
   // read may ask what a run did and what a case's runs show.
   ...entries(RUN_EVIDENCE_TOOLS as ToolDef[], "execution"),
   ...entries(WAITING_WORK_TOOLS, "execution"),
+  // Firsthand voices (socialSearch.ts): public posts read where they live.
+  // A read of the outside world, open to every entry that may read; an
+  // Element run whose definition restricts the web drops it with the web
+  // tools (execute.ts).
+  ...entries(SOCIAL_SEARCH_TOOLS, "execution"),
   // Schedules (automationTools.ts): reading them is open to every entry;
   // making and changing one is the panel's and an outside agent's reach —
   // a person asked for recurring work there. A run or a Portfolio
@@ -346,6 +353,7 @@ export async function runCatalogTool(
     if (name === "campaignMeasure") return await runMeasureTool(db, input);
     if (RUN_EVIDENCE_TOOL_NAMES.has(name)) return await runRunEvidenceTool(db, name, input, actor);
     if (WAITING_WORK_TOOL_NAMES.has(name)) return await runWaitingWorkTool(db, name, input);
+    if (SOCIAL_SEARCH_TOOL_NAMES.has(name)) return await runSocialSearch(input);
     if (name === "createElements") return await runBatchTool(db, input, actor);
     if (DEPENDENCY_TOOL_NAMES.has(name)) return await runDependencyTool(db, name, input);
     if (RUNNER_TOOL_NAMES.has(name)) return await runRunnerTool(db, name, input, actor, spaceId);

@@ -721,9 +721,12 @@ export async function execute(a: ExecArgs): Promise<void> {
 
   // A connection's tools load when the model searches for them, once there are many.
   const eagerTools = new Set(["save_artifact", "finish"]);
-  const rawBaseTools: RunToolDef[] = baseAgentTools().map((t) =>
-    !external && eagerTools.has(t.name) ? { ...t, eagerInputStreaming: true } : t
-  );
+  const rawBaseTools: RunToolDef[] = baseAgentTools()
+    // A definition that restricts the web restricts every outside read:
+    // socialSearch fetches public APIs directly, so it leaves with the
+    // web tools rather than walking around the policy.
+    .filter((t) => !(parsedAll?.webPolicy && t.name === "socialSearch"))
+    .map((t) => !external && eagerTools.has(t.name) ? { ...t, eagerInputStreaming: true } : t);
   const liveTools: RunToolDef[] = withDeferral(
     [
       ...rawBaseTools,
