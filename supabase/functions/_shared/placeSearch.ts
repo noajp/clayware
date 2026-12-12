@@ -14,6 +14,32 @@ import type { ToolDef, ToolResult } from "./boardTools.ts";
 
 export const PHOTON_URL = "https://photon.komoot.io/api/";
 export const OVERPASS_URL = "https://overpass-api.de/api/interpreter";
+export const OVERPASS_FALLBACK_URL = "https://overpass.kumi.systems/api/interpreter";
+
+/** One Overpass query. The main instance's front end refuses some request
+ *  shapes and datacentre addresses (406, and empty-looking answers in
+ *  production on 2026-12-12, while the same query returned 15 cafes in
+ *  Turbo), so an error or an empty answer is asked once more of the kumi
+ *  instance, which invites any project. */
+async function overpass(fetchImpl: typeof fetch, ql: string): Promise<Record<string, unknown>> {
+  let last: Record<string, unknown> = {};
+  let failure = "";
+  for (const url of [OVERPASS_URL, OVERPASS_FALLBACK_URL]) {
+    try {
+      const res = await fetchImpl(url, {
+        method: "POST",
+        headers: { "content-type": "application/x-www-form-urlencoded", accept: "application/json", "user-agent": UA },
+        body: `data=${encodeURIComponent(ql)}`,
+        signal: AbortSignal.timeout(40_000),
+      });
+      if (!res.ok) { failure = `Overpass HTTP ${res.status}`; continue; }
+      last = await res.json() as Record<string, unknown>;
+      if (rows(last.elements).length) return last;
+    } catch (e) { failure = e instanceof Error ? e.message : String(e); }
+  }
+  if (!Object.keys(last).length && failure) throw new Error(failure);
+  return last;
+}
 
 /** What Clay may ask Overpass for, as OSM tag filters. A closed list, so a
  *  model phrase never becomes query language. */
@@ -63,7 +89,7 @@ export const PLACE_SEARCH_TOOLS: ToolDef[] = [
 
 export const PLACE_SEARCH_TOOL_NAMES = new Set(PLACE_SEARCH_TOOLS.map((t) => t.name));
 
-const UA = "Clayware/1.0 (https://clayware.app)";
+const UA = "Clayware/1.0 (+https://clayware.app)";
 
 function str(v: unknown): string {
   return typeof v === "string" ? v : "";
@@ -101,14 +127,7 @@ export interface Geocoded {
 async function geocodeByName(fetchImpl: typeof fetch, q: string, limit: number): Promise<Geocoded[]> {
   const name = q.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
   const ql = `[out:json][timeout:25];(nwr["name"="${name}"];nwr["name:ja"="${name}"];nwr["name:en"="${name}"];);out center ${limit};`;
-  const res = await fetchImpl(OVERPASS_URL, {
-    method: "POST",
-    headers: { "content-type": "application/x-www-form-urlencoded", "user-agent": UA },
-    body: new URLSearchParams({ data: ql }),
-    signal: AbortSignal.timeout(40_000),
-  });
-  if (!res.ok) throw new Error(`Overpass HTTP ${res.status}`);
-  const data = await res.json() as Record<string, unknown>;
+  const data = await overpass(fetchImpl, ql);
   return rows(data.elements).flatMap((e) => {
     const tags = (e.tags ?? {}) as Record<string, unknown>;
     const c = (e.center ?? {}) as Record<string, unknown>;
@@ -216,14 +235,7 @@ async function around(
   const filters = PLACE_KINDS[kind];
   const body = filters.map((f) => `nwr${f}(around:${radius},${center.lat},${center.lon});`).join("");
   const ql = `[out:json][timeout:25];(${body});out center ${limit * 3};`;
-  const res = await fetchImpl(OVERPASS_URL, {
-    method: "POST",
-    headers: { "content-type": "application/x-www-form-urlencoded", "user-agent": UA },
-    body: new URLSearchParams({ data: ql }),
-    signal: AbortSignal.timeout(40_000),
-  });
-  if (!res.ok) throw new Error(`Overpass HTTP ${res.status}`);
-  const data = await res.json() as Record<string, unknown>;
+  const data = await overpass(fetchImpl, ql);
   if (str(data.remark) && !rows(data.elements).length) throw new Error(`Overpass: ${str(data.remark)}`);
   return rows(data.elements).flatMap((e) => {
     const tags = (e.tags ?? {}) as Record<string, unknown>;

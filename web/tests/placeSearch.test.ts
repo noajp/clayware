@@ -15,8 +15,8 @@ const OVERPASS = { elements: [
 ] };
 
 function fakeFetch(seen: string[] = []) {
-  return async (url: string, init?: { body?: URLSearchParams }) => {
-    seen.push(url + ' ' + (init?.body?.get('data') ?? ''));
+  return async (url: string, init?: { body?: string }) => {
+    seen.push(url + ' ' + decodeURIComponent((init?.body ?? '').replace(/^data=/, '')));
     const body = url.includes('photon') ? PHOTON : OVERPASS;
     return { ok: true, status: 200, json: async () => body };
   };
