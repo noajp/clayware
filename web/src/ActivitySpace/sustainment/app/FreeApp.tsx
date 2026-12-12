@@ -22,7 +22,7 @@ export function FreeApp({ sustainment }: { sustainment: Sustainment }) {
   }
   if (!app.source) {
     return <p className="px-8 py-8 text-[14px] text-muted-foreground">
-      {app.buildError ?? t('Building this app… it will appear here when it is ready.')}
+      {app.buildError ?? (app.buildStuck ? t('Building this app stopped. Ask Clay to build it again.') : t('Building this app… it will appear here when it is ready.'))}
     </p>;
   }
   return (
