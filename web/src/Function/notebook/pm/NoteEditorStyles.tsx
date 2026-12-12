@@ -81,9 +81,9 @@ export function NoteEditorStyles() {
           margin: 0.85rem 0 0.25rem;
         }
         .note-editor p { margin: 0.25rem 0; min-height: 1em; }
-        .note-compact h1 { font-size: 1.15rem; margin: 0.9rem 0 0.3rem; }
-        .note-compact h2 { font-size: 1rem; margin: 0.8rem 0 0.25rem; }
-        .note-compact h3 { font-size: 0.95rem; margin: 0.7rem 0 0.2rem; }
+        .note-compact h1 { font-size: 1.25em; margin: 0.9rem 0 0.3rem; }
+        .note-compact h2 { font-size: 1.12em; margin: 0.8rem 0 0.25rem; }
+        .note-compact h3 { font-size: 1.04em; margin: 0.7rem 0 0.2rem; }
         .note-compact > :first-child { margin-top: 0; }
         .note-editor blockquote {
           border-left: 3px solid var(--border);
