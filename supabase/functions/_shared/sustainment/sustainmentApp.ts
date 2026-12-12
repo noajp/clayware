@@ -30,7 +30,7 @@ export interface SustainmentAppSource {
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-export const APP_COLUMNS = "id, activity_space_id, name, app_request, app_source, app_state, app_revision, app_building, app_error, app_writers";
+export const APP_COLUMNS = "id, activity_space_id, name, app_request, app_source, app_state, app_revision, app_building, app_error, app_writers, updated_at";
 
 /** Pure. The builder's answer as an app, or why it is not one. The same
  *  bounds the page enforces when it runs the app (generated/model.ts). */
@@ -73,7 +73,7 @@ Make it look like a finished product somebody would pay for, not a wireframe: a 
 
 Runtime. Vanilla HTML fragment, CSS and JavaScript. No frameworks, libraries, network, links, images from URLs, localStorage or cookies. Scripts only in js; no inline event handlers, import/export, eval or navigation. Your js runs inside an async function after the DOM exists. Use DOM APIs and addEventListener, and textContent for anything a person typed.
 
-Shape. Choose the smallest shape the work needs, and say it in "layout" (for example "tabs: pipeline, companies, activity"). Single screen, no navigation, when there is one thing to see and one kind of record. Tabs when the same work has a few views, or two to four related things; tabs in the work's words, detail by opening a row. The app's own sidebar inside the page only when there are five or more things, a hierarchy is the work itself (a wiki's page tree, documents, departments), or finding and opening is the main act. When in doubt choose the smaller shape; never give a two-tab app a sidebar.
+Shape. Choose the smallest shape the work needs, and always say it in "layout" — layout is required, never omit it — (for example "tabs: pipeline, companies, activity"). Single screen, no navigation, when there is one thing to see and one kind of record. Tabs when the same work has a few views, or two to four related things; tabs in the work's words, detail by opening a row. The app's own sidebar inside the page only when there are five or more things, a hierarchy is the work itself (a wiki's page tree, documents, departments), or finding and opening is the main act. When in doubt choose the smaller shape; never give a two-tab app a sidebar.
 
 Data. clayware.state is the app's saved JSON object, shared by everyone who uses the app, empty at first. await clayware.save(next) saves it and throws on failure; show save errors. save() takes the WHOLE next state, never a patch: to add or change one record, await clayware.save({ ...clayware.state, [key]: record }); to delete one, save a copy of clayware.state with that key removed (never set a key to null). Passing only the changed key would erase everything else. The host then sends only the top-level keys that changed, so keep each record under its own top-level key (for example "invoice:<id>": {...}) and settings under theirs, never one big array two people would overwrite. Ids: Date.now().toString(36) plus a random suffix. clayware.onChange(fn) is called with the new state when someone else saves; re-render without discarding what this person is typing in a focused field. Never erase saved data on startup, never invent records or figures — an app starts empty unless the request gives it real starting content. clayware.context.objectName is the app's name. clayware.context.viewer is who is looking ({id, name, role}, or null): use it for "mine", for who submitted or approved a record (store the viewer id and name on the record, never ask a person to pick their own name from a list), and to show an approver's controls only to the people they belong to. It is display identity; the server records the real actor separately. Money and quantities are numbers in state, formatted for display; dates are yyyy-mm-dd strings.
 
@@ -233,7 +233,7 @@ export const APP_READ_TOOLS: ToolDef[] = [
 export const APP_WRITE_TOOLS: ToolDef[] = [
   {
     name: "updateSustainmentApp",
-    description: "自由アプリとして作られた Sustainment を、頼まれた変更で作り直す。今のアプリと変更の依頼をビルダーに渡し、保存されたデータはそのまま残る。画面や機能を変えるときはこれを使う（定義書の道具は使わない）。",
+    description: "自由アプリとして作られた Sustainment を、頼まれた変更で作り直す。今のアプリと変更の依頼をビルダーに渡し、保存されたデータはそのまま残る。画面や機能を変えるときはこれを使う（定義書の道具は使わない）。作る途中で失敗・停止したアプリも、元の依頼を渡せばこれで作り直せる。",
     input_schema: {
       type: "object",
       properties: {
@@ -299,6 +299,7 @@ interface AppRow {
   app_building?: boolean;
   app_error?: string | null;
   app_writers?: string;
+  updated_at?: string;
 }
 
 export async function runAppTool(
@@ -314,8 +315,29 @@ export async function runAppTool(
     if (error) throw error;
     const row = data as AppRow | null;
     if (!row) return { ok: false, error: "その Sustainment は見つかりません" };
+    // A build lives at most the worker's life (150s) plus its repair. Past
+    // four minutes the worker died without a word: say so instead of
+    // building forever, so the same request can simply be tried again.
+    if (row.app_building && row.updated_at && Date.now() - Date.parse(row.updated_at) > 240_000) {
+      row.app_building = false;
+      row.app_error = "作る途中で止まってしまいました。もう一度同じ依頼で作り直せます";
+      await db.from("sustainments").update({ app_building: false, app_error: row.app_error }).eq("id", id);
+    }
     if (!row.app_source) {
       if (row.app_building) return { ok: true, data: { id: row.id, name: row.name, request: row.app_request, building: true } };
+      if (name === "updateSustainmentApp" && (row.app_error || row.app_request)) {
+        const request = (typeof input.request === "string" && input.request.trim()) || row.app_request || "";
+        if (!request) throw new Error("request を渡してください");
+        if (request.length > 8_000) throw new Error("request は 8000 文字までです");
+        await assertAppBudget(db, row.activity_space_id);
+        const { data: rows, error: writeError } = await db.from("sustainments")
+          .update({ app_building: true, app_error: null, updated_at: new Date().toISOString() })
+          .eq("id", id).eq("app_revision", row.app_revision).select("id");
+        if (writeError) throw writeError;
+        if (!rows?.length) return { ok: false, error: "このアプリが変わったか、変える権限がありません（作った人か Space の owner だけが変えられます）。読み直してからもう一度どうぞ" };
+        startAppBuild(db, { id, spaceId: row.activity_space_id, name: row.name, request, existing: null, revision: row.app_revision }, deps);
+        return { ok: true, data: { id, name: row.name, building: true, note: "もう一度作っています" } };
+      }
       if (row.app_error) return { ok: true, data: { id: row.id, name: row.name, request: row.app_request, building: false, error: row.app_error } };
       return { ok: false, error: "この Sustainment は自由アプリではありません（定義書の機能でできています）。listSustainments の functions を見てください" };
     }

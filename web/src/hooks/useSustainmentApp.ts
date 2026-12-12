@@ -13,6 +13,7 @@ export interface SustainmentApp {
   revision: number;
   building: boolean;
   buildError: string | null;
+  buildStuck: boolean;
 }
 
 /**
@@ -32,15 +33,21 @@ export function useSustainmentApp(sustainmentId: string | null) {
     refetchInterval: (q) => (q.state.data?.building ? 3_000 : 20_000),
     queryFn: async (): Promise<SustainmentApp | null> => {
       const { data, error } = await supabase.from('sustainments')
-        .select('app_source, app_state, app_revision, app_building, app_error').eq('id', sustainmentId!).maybeSingle();
+        .select('app_source, app_state, app_revision, app_building, app_error, updated_at').eq('id', sustainmentId!).maybeSingle();
       if (error) throw error;
       if (!data) return null;
+      // The worker lives 150 seconds. A build older than four minutes
+      // died without a word; the page says so rather than building
+      // forever (the server records the same verdict on its next read).
+      const buildStuck = Boolean(data.app_building)
+        && Date.now() - Date.parse(data.updated_at) > 240_000;
       return {
         source: data.app_source ? parseAppSource(data.app_source) : null,
         state: parseAppState(data.app_state ?? {}),
         revision: data.app_revision,
-        building: data.app_building ?? false,
+        building: Boolean(data.app_building) && !buildStuck,
         buildError: data.app_error ?? null,
+        buildStuck,
       };
     },
   });

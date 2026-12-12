@@ -93,4 +93,24 @@ describe('a Sustainment built from a request alone', () => {
     });
     expect(written.data.state).toEqual({ 'expense:1': { amount: 500 }, 'expense:2': { amount: 900 } });
   });
+  it('calls a build older than the worker stopped, not building forever', async () => {
+    const row = {
+      id: '184df4d7-b91f-4c7c-9b6d-cc5130ae7346', activity_space_id: '2c9f3b7b-7557-451b-92b0-9a4e7f396c27',
+      name: '経費', app_request: '経費を記録したい', app_source: null, app_state: {},
+      app_revision: 0, app_building: true, app_error: null,
+      updated_at: new Date(Date.now() - 300_000).toISOString(),
+    };
+    let cleared: Record<string, unknown> | null = null;
+    const db = { from: () => {
+      const q = {
+        select: () => q, eq: () => q, maybeSingle: async () => ({ data: row, error: null }),
+        update: (v: Record<string, unknown>) => { cleared = v; return q; },
+      };
+      return q;
+    } };
+    const read = await app.runAppTool(db, 'getSustainmentApp', { id: row.id });
+    expect(read.data.building).toBe(false);
+    expect(read.data.error).toContain('止まって');
+    expect(cleared).toMatchObject({ app_building: false });
+  });
 });
