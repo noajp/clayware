@@ -123,11 +123,58 @@ async function geocodeByName(fetchImpl: typeof fetch, q: string, limit: number):
   });
 }
 
+async function geocodeWikidata(fetchImpl: typeof fetch, q: string, limit: number): Promise<Geocoded[]> {
+  const api = "https://www.wikidata.org/w/api.php";
+  const headers = { accept: "application/json", "user-agent": UA };
+  const search = new URLSearchParams({
+    action: "wbsearchentities", search: q, language: "ja", uselang: "ja",
+    format: "json", limit: String(Math.min(10, limit)),
+  });
+  const res = await fetchImpl(`${api}?${search}`, { headers, signal: AbortSignal.timeout(15_000) });
+  if (!res.ok) throw new Error(`Wikidata HTTP ${res.status}`);
+  const hits = rows((await res.json() as Record<string, unknown>).search);
+  const ids = hits.map((h) => str(h.id)).filter(Boolean);
+  if (!ids.length) return [];
+  const get = new URLSearchParams({
+    action: "wbgetentities", ids: ids.join("|"), props: "claims|labels|descriptions",
+    languages: "ja|en", format: "json",
+  });
+  const res2 = await fetchImpl(`${api}?${get}`, { headers, signal: AbortSignal.timeout(15_000) });
+  if (!res2.ok) throw new Error(`Wikidata HTTP ${res2.status}`);
+  const entities = ((await res2.json() as Record<string, unknown>).entities ?? {}) as Record<string, Record<string, unknown>>;
+  return ids.flatMap((id) => {
+    const e = entities[id];
+    if (!e) return [];
+    const claims = (e.claims ?? {}) as Record<string, unknown>;
+    const coord = (rows(claims.P625)[0]?.mainsnak as Record<string, unknown> | undefined)
+      ?.datavalue as Record<string, unknown> | undefined;
+    const value = (coord?.value ?? {}) as Record<string, unknown>;
+    const lat = num(value.latitude);
+    const lon = num(value.longitude);
+    if (lat === undefined || lon === undefined) return [];
+    const pick = (o: unknown) => {
+      const m = (o ?? {}) as Record<string, Record<string, unknown>>;
+      return str(m.ja?.value) || str(m.en?.value);
+    };
+    return [{
+      name: pick(e.labels) || q, address: pick(e.descriptions), lat, lon,
+      kind: "wikidata", osmUrl: `https://www.wikidata.org/wiki/${id}`,
+    }];
+  });
+}
+
 async function geocode(fetchImpl: typeof fetch, q: string, limit: number): Promise<Geocoded[]> {
   try {
     const found = await geocodePhoton(fetchImpl, q, limit);
     if (found.length) return found;
-  } catch { /* fall through to the exact-name search */ }
+  } catch { /* fall through */ }
+  // Wikidata holds coordinates (P625) for stations, facilities and towns,
+  // keyless and without the datacentre refusal. The exact-name Overpass
+  // search stays last: a planet-wide name scan can time out into emptiness.
+  try {
+    const wiki = await geocodeWikidata(fetchImpl, q, limit);
+    if (wiki.length) return wiki;
+  } catch { /* fall through */ }
   return await geocodeByName(fetchImpl, q, limit);
 }
 
@@ -177,6 +224,7 @@ async function around(
   });
   if (!res.ok) throw new Error(`Overpass HTTP ${res.status}`);
   const data = await res.json() as Record<string, unknown>;
+  if (str(data.remark) && !rows(data.elements).length) throw new Error(`Overpass: ${str(data.remark)}`);
   return rows(data.elements).flatMap((e) => {
     const tags = (e.tags ?? {}) as Record<string, unknown>;
     const c = (e.center ?? {}) as Record<string, unknown>;

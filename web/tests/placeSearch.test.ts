@@ -54,4 +54,16 @@ describe('B6 place search', () => {
     expect(out.ok).toBe(true);
     expect((out.data as { places: Record<string, unknown>[] }).places[0]).toMatchObject({ name: '吉祥寺駅', kind: 'railway=station' });
   });
+  it('uses Wikidata coordinates when Photon refuses', async () => {
+    const f = async (url: string) => {
+      if (url.includes('photon')) return { ok: false, status: 403, json: async () => ({}) };
+      if (url.includes('wbsearchentities')) return { ok: true, status: 200, json: async () => ({ search: [{ id: 'Q1' }] }) };
+      return { ok: true, status: 200, json: async () => ({ entities: { Q1: {
+        labels: { ja: { value: '吉祥寺駅' } }, descriptions: { ja: { value: '武蔵野市の駅' } },
+        claims: { P625: [{ mainsnak: { datavalue: { value: { latitude: 35.7032, longitude: 139.5797 } } } }] },
+      } } }) };
+    };
+    const out = await runPlaceSearch({ query: '吉祥寺駅' }, f);
+    expect((out.data as { places: Record<string, unknown>[] }).places[0]).toMatchObject({ name: '吉祥寺駅', lat: 35.7032 });
+  });
 });
