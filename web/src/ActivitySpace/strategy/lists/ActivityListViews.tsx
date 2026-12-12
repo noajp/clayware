@@ -167,8 +167,8 @@ export function PortfolioListView({ visionId, onOpen }: { visionId: string | nul
       <ListHeader vision={vision} title={t('Portfolio')} onOpen={onOpen} />
       {!loading && portfolios.length === 0 ? (
         <EmptyState art="initiative" title="No Portfolios yet"
-          description="A Portfolio is a way to reach a Vision. Add one from its Vision's page."
-          cta={vision ? 'Add Portfolio' : undefined} onCta={vision ? () => onOpen('vision', { visionId: vision.id, strategyCreate: true }) : undefined} />
+          description="A Portfolio is a way to reach a Vision."
+          cta={vision ? 'Add Portfolio' : undefined} onCta={vision ? () => onOpen('portfolio-list', { visionId: vision.id, strategyCreate: true }) : undefined} />
       ) : (
         <div className="flex-1 overflow-auto">
           <table className="w-full table-fixed bg-card border-separate border-spacing-0 text-[14px]">

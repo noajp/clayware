@@ -1,6 +1,5 @@
 'use client';
 
-import { useMemo } from 'react';
 import { ActionsButton } from '@/Function/shared/ActionMenus';
 import { useVisionActions } from './visionActions';
 import { DropdownMenuItem } from '@/ui/dropdown-menu';
@@ -16,27 +15,19 @@ import { ItemIcon } from '@/Function/shared/itemIcon/ItemIcon';
 import { ItemIconButton, useItemLook } from '@/Function/shared/itemIcon/IconPicker';
 import { IslandHeader } from '@/Function/shared/MainIsland';
 import { DetailPage, PageHead } from '@/Function/shared/PageHead';
-import { ConceptSection, SECTION_CELL } from '@/Function/shared/ConceptSection';
 import { useSectionItems } from '@/Function/shared/sectionVisibility';
 import { ArtifactsSection } from '../ArtifactsSection';
-import { PortfolioRow, useWorkersByUser } from '../PortfolioRow';
-import { useObjects } from '@/hooks/useSupabase';
 import { appDialog } from '@/Function/shared/appDialogStore';
 import { formatError } from '@/Function/shared/formatError';
 import { EmptyState } from '@/Function/shared/EmptyState';
-import { useStrategiesInSpace } from '@/hooks/strategyData';
-import { siblingOrder } from '../initiative/initiativeTree';
 import { updateVision, useMyVisionRoles, useVisions } from '@/hooks/visionData';
 import { MenuIcon } from '@/ui/icons/MenuIcon';
 
-/** A Vision's own page: its name and what it
- *  aims for, then the Portfolios it holds (the top ones; each opens its own
- *  page, where the nested ones are). */
-export function VisionView({ visionId, onOpenPortfolio, onAddPortfolio }: {
+/** A Vision's own page: its name and what it aims for, and its Artifacts.
+ *  Its Portfolios are listed under its name in the sidebar. */
+export function VisionView({ visionId }: {
   /** null = the Space's first Vision. */
   visionId: string | null;
-  onOpenPortfolio: (strategyId: string, visionId: string) => void;
-  onAddPortfolio: (visionId: string) => void;
 }) {
   const { t } = useI18n();
   const { openCreate } = useWorkspaceActions();
@@ -46,12 +37,8 @@ export function VisionView({ visionId, onOpenPortfolio, onAddPortfolio }: {
   const role = vision ? roles.get(vision.id) : undefined;
   const canEdit = role === 'owner' || role === 'admin';
   const canWork = canEdit || role === 'member';
-  const { data: explorer } = useObjects();
-  const objects = explorer.objects;
-  const byUser = useWorkersByUser();
   const sectionItems = useSectionItems('vision', [
     { id: 'vision-artifacts', label: t('Artifacts') },
-    { id: 'vision-portfolios', label: t('Portfolios') },
   ]);
   const actions = [...useVisionActions(vision, role), ...sectionItems];
   const userId = useAuthContext().user?.id ?? null;
@@ -66,10 +53,6 @@ export function VisionView({ visionId, onOpenPortfolio, onAddPortfolio }: {
     { icon: vision?.icon ?? null, color: vision?.color ?? null },
     (next) => (vision ? updateVision(vision.id, next) : Promise.resolve()),
   );
-  const { data: strategies } = useStrategiesInSpace();
-  const portfolios = useMemo(() => strategies
-    .filter((s) => s.vision_id === vision?.id && s.parentIds.every((p) => !strategies.some((o) => o.id === p && o.vision_id === vision?.id)))
-    .sort(siblingOrder), [strategies, vision?.id]);
 
   if (!vision) {
     return loading ? null : (
@@ -106,15 +89,6 @@ export function VisionView({ visionId, onOpenPortfolio, onAddPortfolio }: {
             } />
         }>
           <ArtifactsSection subject={{ kind: 'vision', id: vision.id }} canAdd={canWork} />
-          <ConceptSection page="vision" id="vision-portfolios" title={t('Portfolios')} count={portfolios.length}
-            columns={[{ key: 'owner', label: t('Owner'), cell: SECTION_CELL.person, inset: true }, { key: 'progress', label: t('Progress'), cell: SECTION_CELL.progress }]}
-            addLabel={t('Add Portfolio')} onAdd={() => onAddPortfolio(vision.id)} empty={portfolios.length === 0}>
-            {(shows) => portfolios.map((s) => (
-              <PortfolioRow key={s.id} portfolio={s} objects={objects} shows={shows}
-                owner={s.created_by ? byUser.get(s.created_by) : undefined}
-                onOpen={() => onOpenPortfolio(s.id, vision.id)} />
-            ))}
-          </ConceptSection>
         </DetailPage>
       </div>
     </div>

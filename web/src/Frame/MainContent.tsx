@@ -110,9 +110,7 @@ export function MainContent({ activeActivity, navigation, onNavigate, onViewChan
 
           {activeActivity === 'vision' && (
             <div className="flex-1 overflow-hidden bg-card">
-              <VisionView visionId={navigation.visionId ?? null}
-                onOpenPortfolio={(id, visionId) => { if (onOpenHere) onOpenHere('strategy', { strategyId: id, visionId }); else { onNavigate({ strategyId: id, visionId }); onViewChange?.('strategy'); } }}
-                onAddPortfolio={(visionId) => onNavigate({ visionId, strategyCreate: true })} />
+              <VisionView visionId={navigation.visionId ?? null} />
             </div>
           )}
 
