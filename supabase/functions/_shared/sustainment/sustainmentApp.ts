@@ -25,6 +25,8 @@ export interface SustainmentAppSource {
   /** How the app lays out its saved state, in the builder's words, so Clay
    *  can read and write the app's data later without reading its code. */
   dataGuide: string;
+  /** single | tabs | sidebar, and the screens, in the builder's words. */
+  layout?: string;
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -71,7 +73,9 @@ Make it look like a finished product somebody would pay for, not a wireframe: a 
 
 Runtime. Vanilla HTML fragment, CSS and JavaScript. No frameworks, libraries, network, links, images from URLs, localStorage or cookies. Scripts only in js; no inline event handlers, import/export, eval or navigation. Your js runs inside an async function after the DOM exists. Use DOM APIs and addEventListener, and textContent for anything a person typed.
 
-Data. clayware.state is the app's saved JSON object, shared by everyone who uses the app, empty at first. await clayware.save(next) saves it and throws on failure; show save errors. save() takes the WHOLE next state, never a patch: to add or change one record, await clayware.save({ ...clayware.state, [key]: record }); to delete one, save a copy of clayware.state with that key removed (never set a key to null). Passing only the changed key would erase everything else. The host then sends only the top-level keys that changed, so keep each record under its own top-level key (for example "invoice:<id>": {...}) and settings under theirs, never one big array two people would overwrite. Ids: Date.now().toString(36) plus a random suffix. clayware.onChange(fn) is called with the new state when someone else saves; re-render without discarding what this person is typing in a focused field. Never erase saved data on startup, never invent records or figures — an app starts empty unless the request gives it real starting content. clayware.context.objectName is the app's name. Money and quantities are numbers in state, formatted for display; dates are yyyy-mm-dd strings.
+Shape. Choose the smallest shape the work needs, and say it in "layout" (for example "tabs: pipeline, companies, activity"). Single screen, no navigation, when there is one thing to see and one kind of record. Tabs when the same work has a few views, or two to four related things; tabs in the work's words, detail by opening a row. The app's own sidebar inside the page only when there are five or more things, a hierarchy is the work itself (a wiki's page tree, documents, departments), or finding and opening is the main act. When in doubt choose the smaller shape; never give a two-tab app a sidebar.
+
+Data. clayware.state is the app's saved JSON object, shared by everyone who uses the app, empty at first. await clayware.save(next) saves it and throws on failure; show save errors. save() takes the WHOLE next state, never a patch: to add or change one record, await clayware.save({ ...clayware.state, [key]: record }); to delete one, save a copy of clayware.state with that key removed (never set a key to null). Passing only the changed key would erase everything else. The host then sends only the top-level keys that changed, so keep each record under its own top-level key (for example "invoice:<id>": {...}) and settings under theirs, never one big array two people would overwrite. Ids: Date.now().toString(36) plus a random suffix. clayware.onChange(fn) is called with the new state when someone else saves; re-render without discarding what this person is typing in a focused field. Never erase saved data on startup, never invent records or figures — an app starts empty unless the request gives it real starting content. clayware.context.objectName is the app's name. clayware.context.viewer is who is looking ({id, name, role}, or null): use it for "mine", for who submitted or approved a record (store the viewer id and name on the record, never ask a person to pick their own name from a list), and to show an approver's controls only to the people they belong to. It is display identity; the server records the real actor separately. Money and quantities are numbers in state, formatted for display; dates are yyyy-mm-dd strings.
 
 dataGuide: a short plain description of how you laid out the state — each top-level key pattern, the fields of each record and what they mean, the values a status can take — so another agent can read and add records correctly without reading your code.
 
@@ -85,6 +89,7 @@ const APP_SCHEMA = {
     css: { type: "string" },
     js: { type: "string" },
     dataGuide: { type: "string" },
+    layout: { type: "string" },
   },
 } as const;
 

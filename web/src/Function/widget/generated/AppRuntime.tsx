@@ -8,7 +8,8 @@ import { parseAppState, stableJson, type AppSource, type AppState } from './mode
 const MIN_FRAME_HEIGHT = 120;
 const MAX_FRAME_HEIGHT = 2400;
 
-export function AppRuntime({ source, state, objectId, objectName, preview, readOnly, onSave, onReady, onReadContext, onReadSpace, libraryCode }: {
+export function AppRuntime({ source, state, objectId, objectName, preview, readOnly, onSave, onReady, onReadContext, onReadSpace, libraryCode, viewer }: {
+  viewer?: { id: string; name: string; role: string } | null;
   source: AppSource; state: AppState; objectId: string; objectName: string; preview: boolean; readOnly: boolean;
   onReadContext?: () => Promise<unknown>;
   /** The code of the app's libraries, in order (fetched by the host: the frame has no network). */
@@ -22,7 +23,7 @@ export function AppRuntime({ source, state, objectId, objectName, preview, readO
   const channelId = useId();
   const [document] = useState(() => {
     const channel = channelId;
-    return { channel, html: appDocument(source, state, { objectId, objectName }, channel, {}, libraryCode) };
+    return { channel, html: appDocument(source, state, { objectId, objectName, viewer: viewer ?? null }, channel, {}, libraryCode) };
   });
   const sendTheme = useCallback((type: 'start' | 'theme') => {
     const styles = getComputedStyle(window.document.documentElement);

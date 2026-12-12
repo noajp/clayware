@@ -3,6 +3,7 @@
 import { useCallback, useRef } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/lib/supabase';
+import { useCurrentUserId } from '@/providers/authContext';
 import { parseAppSource, parseAppState, statePatch, type AppSource, type AppState } from '@/Function/widget/generated/model';
 import type { Json } from '@/types/supabase';
 
@@ -80,6 +81,23 @@ export function useSustainmentAppHistory(sustainmentId: string, revision: number
         id: h.id, kind: h.kind === 'code' ? 'created' : 'data', detail: h.detail,
         author: h.actor_name ?? '', createdAt: new Date(h.created_at),
       }));
+    },
+  });
+}
+
+/** Who is looking: the same person the server records in History, handed
+ *  to the app so "my requests" and an approver's button are real. */
+export function useSustainmentViewer(spaceId: string) {
+  const userId = useCurrentUserId();
+  return useQuery({
+    queryKey: ['sustainment-viewer', spaceId, userId],
+    enabled: Boolean(userId),
+    queryFn: async () => {
+      const [{ data: profile }, { data: member }] = await Promise.all([
+        supabase.from('profiles').select('display_name').eq('id', userId!).maybeSingle(),
+        supabase.from('activity_space_members').select('role').eq('activity_space_id', spaceId).eq('user_id', userId!).maybeSingle(),
+      ]);
+      return { id: userId!, name: profile?.display_name ?? '', role: member?.role ?? 'member' };
     },
   });
 }
