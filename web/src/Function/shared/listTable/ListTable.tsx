@@ -169,7 +169,7 @@ interface ListTableProps {
   onRefresh?: () => void | Promise<void>;
   /** Inline-edit Object fields (type / due_date / lead) directly from list
    *  cells. When omitted, those Object cells render read-only. */
-  onObjectUpdate?: (objectId: string, updates: { type?: string | null; due_date?: string | null; lead_id?: string | null }) => void | Promise<void>;
+  onObjectUpdate?: (objectId: string, updates: { name?: string; type?: string | null; due_date?: string | null; lead_id?: string | null }) => void | Promise<void>;
   /** Assignable Workers for the Object Lead cell picker (resolve lead_id →
    *  name + the dropdown options). Pass a stable array reference. */
   objectWorkers?: Worker[];

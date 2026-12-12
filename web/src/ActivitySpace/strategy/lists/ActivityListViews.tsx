@@ -3,186 +3,239 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useI18n } from '@/Function/i18n/I18nProvider';
 import { IslandHeader } from '@/Function/shared/MainIsland';
-import { DetailPage } from '@/Function/shared/PageHead';
-import { ConceptSection, SECTION_CELL, SECTION_NAME } from '@/Function/shared/ConceptSection';
 import { ProgressBelt } from '@/Function/shared/ProgressBelt';
 import { EmptyState } from '@/Function/shared/EmptyState';
 import { completionOf } from '@/Function/shared/completion';
-import { DueDateCell, LeadCell } from '@/Function/shared/listTable/cells';
+import { ItemIcon } from '@/Function/shared/itemIcon/ItemIcon';
+import { WorkerAvatar } from '@/Function/shared/WorkerAvatar';
+import { appDialog } from '@/Function/shared/appDialogStore';
+import { formatError } from '@/Function/shared/formatError';
+import { ListTable } from '@/Function/shared/listTable/ListTable';
+import { SectionNameInput } from '@/Function/shared/listTable/SectionParts';
+import { LEAD_CELL, LEAD_CELL_HOVER, ROW_ROUND_TO_LAST, type ListSection } from '@/Function/shared/listTable/shared';
+import { CELL_TRIGGER_BASE } from '@/Function/property/CustomColumnCell';
 import { ListControls, loadState, saveState, DEFAULT_STATE, type ListControlsState } from '@/Function/shared/listControls';
 import { NavStrategyIcon, NavVisionIcon } from '@/Frame/sidebar/NavIcons';
-import { ElementIcon, ObjectIcon } from '@/Function/shared/conceptIcons';
-import { useWorkspaceActions } from '@/Frame/WorkspaceActionsContext';
-import { useActiveSpaceId } from '@/Function/space/activeSpaceStore';
-import { useMySpaceIds } from '@/Function/space/mySpaces';
-import { objectInSpace } from '@/Function/space/objectInSpace';
+import { ObjectIcon } from '@/Function/shared/conceptIcons';
 import { ElementsList } from '@/ActivitySpace/execution/element/ElementsList';
 import { useVisions } from '@/hooks/visionData';
-import { useStrategiesInSpace } from '@/hooks/strategyData';
+import { updateStrategy, useStrategiesInSpace } from '@/hooks/strategyData';
+import { updateObject } from '@/hooks/objectData';
 import { useObjects } from '@/hooks/useSupabase';
 import { useWorkers } from '@/hooks/teamData';
 import { useSpaceTypes } from '@/hooks/useSpaceTypes';
-import { siblingOrder } from '../initiative/initiativeTree';
-import { PortfolioRow, useWorkersByUser } from '../PortfolioRow';
+import { buildInitiativeTree, type InitiativeNode } from '../initiative/initiativeTree';
+import { useWorkersByUser } from '../PortfolioRow';
 import type { NavigationState } from '@/types/navigation';
-import type { ListSection } from '@/Function/shared/listTable/shared';
+import type { StrategyWithObjects } from '@/types/database';
 
-// The Space's Activity as four lists, opened from "Your Activity" in the
-// sidebar: every Vision, every Portfolio (under its Vision), every Object,
-// and every Element in the Space's Objects. A row opens the thing's own page.
+// A Vision's work as lists, opened from under its name in the sidebar: its
+// Portfolios (nested as they hold one another), the Objects they hold, and
+// those Objects' Elements. Each is drawn as the Element list is — the same
+// header, row, title, icon and column widths — and a row opens its page.
 
 /** Opens a screen in this tab, as one step of its history. */
 type Open = (view: string, nav: Partial<NavigationState>) => void;
 
-function ListPage({ title, icon, count, actions, children }: {
-  title: string; icon: React.ReactNode; count?: number; actions?: React.ReactNode; children: React.ReactNode;
+/** The header every list here shares: the Vision (it opens the Vision's
+ *  page), then the list's name. */
+function ListHeader({ vision, title, actions, onOpen }: {
+  vision: { id: string; name: string } | null; title: string; actions?: React.ReactNode; onOpen: Open;
 }) {
   return (
+    <IslandHeader actions={actions} crumbs={[
+      ...(vision ? [{ id: vision.id, label: vision.name, icon: <NavVisionIcon size={14} />, onClick: () => onOpen('vision', { visionId: vision.id, strategyId: null }) }] : []),
+      { id: 'list', label: title },
+    ]} />
+  );
+}
+
+/** The Vision the list is of (the Space's first when none is named), its
+ *  Portfolios, and the Objects any of them holds — whichever Space the
+ *  Object is of, as the sidebar lists them. */
+function useVisionScope(visionId: string | null) {
+  const { data: visions, loading: visionsLoading } = useVisions();
+  const { data: allPortfolios, loading: portfoliosLoading, refetch: refetchPortfolios } = useStrategiesInSpace();
+  const { data: explorer, loading: objectsLoading, refetch: refetchObjects } = useObjects();
+  const vision = visions.find((v) => v.id === visionId) ?? visions[0] ?? null;
+  const portfolios = useMemo(() => allPortfolios.filter((p) => vision && p.vision_id === vision.id), [allPortfolios, vision]);
+  const objects = useMemo(() => {
+    const held = new Set(portfolios.flatMap((p) => p.objectIds));
+    return explorer.objects.filter((o) => held.has(o.id)).sort((a, b) => a.name.localeCompare(b.name));
+  }, [portfolios, explorer.objects]);
+  return {
+    vision, portfolios, objects, allObjects: explorer.objects, refetchObjects, refetchPortfolios,
+    loading: visionsLoading || portfoliosLoading || objectsLoading,
+  };
+}
+
+// The Portfolio table's tracks: the mark's column (the Element list's 52px),
+// Name taking the rest, then Owner and Progress at the Element list's column
+// widths, and the trailing column the Element list keeps for its fields
+// button.
+const LEAD_W = 52;
+const OWNER_W = 104;
+const PROGRESS_W = 160;
+const TRAILING_W = 40;
+/** How far a Portfolio inside another steps in. */
+const NEST_STEP = 22;
+/** The mark: where it sits in the lead cell (the Element list's 30px) and its size. */
+const MARK_X = 30;
+const MARK = 18;
+
+/** A Vision's Portfolios as their tree, in the Element list's look: the
+ *  mark and the name on one line (renamed with a click on its words), the
+ *  Portfolios inside one step in on a guide line, then Owner and Progress.
+ *  A row opens the Portfolio's page. */
+export function PortfolioListView({ visionId, onOpen }: { visionId: string | null; onOpen: Open }) {
+  const { t } = useI18n();
+  const { vision, portfolios, allObjects, refetchPortfolios, loading } = useVisionScope(visionId);
+  const byUser = useWorkersByUser();
+  const tree = useMemo(() => buildInitiativeTree(portfolios), [portfolios]);
+  const [renaming, setRenaming] = useState<string | null>(null);
+  const rename = async (id: string, name: string) => {
+    try { await updateStrategy(id, { name }); }
+    catch (e) { void appDialog.alert(formatError(e)); }
+    finally { await refetchPortfolios?.(); }
+  };
+  const open = (id: string) => onOpen('strategy', { strategyId: id, visionId: vision?.id ?? null });
+
+  const rows: React.ReactNode[] = [];
+  const walk = (nodes: InitiativeNode<StrategyWithObjects>[]) => {
+    for (const node of nodes) {
+      const p = node.initiative;
+      const ids = new Set(p.objectIds);
+      const pct = completionOf(allObjects.filter((o) => ids.has(o.id)).flatMap((o) => o.elements ?? [])).pct;
+      const owner = p.created_by ? byUser.get(p.created_by) : undefined;
+      const indent = node.depth * NEST_STEP;
+      // At the top the mark sits in the lead cell, where the Element list's
+      // does (30px in); inside another it steps right with the name, past the
+      // lead cell, so it is drawn in the name's cell. The guide line runs down
+      // the middle of the parent's mark, in whichever cell that falls.
+      const iconX = MARK_X + indent;
+      const lineX = MARK_X + MARK / 2 + indent - NEST_STEP;
+      const mark = <ItemIcon icon={p.icon} color={p.color} size={MARK} fallback={<NavStrategyIcon size={MARK} />} />;
+      const line = (left: number) => <span aria-hidden className="pointer-events-none absolute inset-y-0 w-px bg-[var(--border-subtle)]" style={{ left }} />;
+      rows.push(
+        <tr key={node.key} data-row onClick={() => open(p.id)}
+          className={`group cursor-pointer select-none leading-[1.4] ${ROW_ROUND_TO_LAST} [&:hover>td:not(:first-child)]:bg-foreground/[0.06]`}>
+          <td className={`sticky left-0 z-10 bg-card w-13 pl-7.5 pr-1.5 py-2 ${LEAD_CELL} ${LEAD_CELL_HOVER}`}>
+            {node.depth > 0 && lineX < LEAD_W && line(lineX)}
+            {node.depth === 0 && <div className="flex items-center text-muted-foreground/70">{mark}</div>}
+          </td>
+          <td className="sticky left-13 z-10 bg-card pl-3.5 pr-0.5 py-2 min-w-0 max-w-0">
+            {node.depth > 0 && lineX >= LEAD_W && line(lineX - LEAD_W)}
+            {node.depth > 0 && (
+              <span className="absolute top-1/2 flex -translate-y-1/2 items-center text-muted-foreground/70" style={{ left: iconX - LEAD_W }}>{mark}</span>
+            )}
+            <div className="list-row-inner flex items-center min-w-0 min-h-[1.875rem]" style={{ marginLeft: indent }}>
+              {renaming === p.id ? (
+                <SectionNameInput initial={p.name} placeholder={t('Portfolio name')} className="w-full text-[13px]"
+                  onDone={(name) => { setRenaming(null); if (name && name !== p.name) void rename(p.id, name); }} />
+              ) : (
+                <span className="list-row-title text-[13px] font-medium text-foreground truncate min-w-0 cursor-text"
+                  onClick={(e) => {
+                    if (e.shiftKey || e.metaKey || e.ctrlKey) return;
+                    e.stopPropagation();
+                    setRenaming(p.id);
+                  }}>{p.name}</span>
+              )}
+              <span className="flex-1" />
+            </div>
+          </td>
+          <td className="table-cell px-1.5 py-1 max-w-0 overflow-hidden">
+            <span className={`${CELL_TRIGGER_BASE} gap-1.5`}>
+              {owner && <><WorkerAvatar worker={owner} size={18} /><span className="truncate">{owner.name}</span></>}
+            </span>
+          </td>
+          <td className="table-cell pl-3 pr-1.5 py-2 max-w-0 overflow-hidden">
+            <div className="flex items-center gap-2">
+              <ProgressBelt value={pct} className="flex-1" />
+              <span className="text-[12px] text-muted-foreground w-9 text-right tabular-nums shrink-0">{pct}%</span>
+            </div>
+          </td>
+          <td className="table-cell w-8 px-1 py-2" />
+        </tr>,
+      );
+      walk(node.children);
+    }
+  };
+  walk(tree);
+
+  return (
     <div className="flex h-full flex-col bg-card">
-      <IslandHeader crumbs={[{ id: 'list', label: title, icon }]} count={count} actions={actions} />
-      <div className="flex-1 overflow-auto">
-        <DetailPage head={null}>{children}</DetailPage>
-      </div>
+      <ListHeader vision={vision} title={t('Portfolio')} onOpen={onOpen} />
+      {!loading && portfolios.length === 0 ? (
+        <EmptyState art="initiative" title="No Portfolios yet"
+          description="A Portfolio is a way to reach a Vision. Add one from its Vision's page."
+          cta={vision ? 'Add Portfolio' : undefined} onCta={vision ? () => onOpen('vision', { visionId: vision.id, strategyCreate: true }) : undefined} />
+      ) : (
+        <div className="flex-1 overflow-auto">
+          <table className="w-full table-fixed bg-card border-separate border-spacing-0 text-[14px]">
+            <colgroup>
+              <col style={{ width: LEAD_W }} />
+              <col />
+              <col style={{ width: OWNER_W }} />
+              <col style={{ width: PROGRESS_W }} />
+              <col style={{ width: TRAILING_W }} />
+            </colgroup>
+            <thead className="sticky top-0 z-20 bg-card">
+              <tr>
+                <th colSpan={2} className="pl-7.5 pr-3 py-2.5 text-left text-[13px] font-normal text-muted-foreground bg-card">{t('Name')}</th>
+                <th className="px-1 py-1.5 text-left text-[13px] font-normal text-muted-foreground bg-card whitespace-nowrap"><span className="px-1.5">{t('Owner')}</span></th>
+                <th className="px-1 py-1.5 text-left text-[13px] font-normal text-muted-foreground bg-card whitespace-nowrap"><span className="px-2">{t('Progress')}</span></th>
+                <th className="bg-card" />
+              </tr>
+            </thead>
+            <tbody>{rows}</tbody>
+          </table>
+        </div>
+      )}
     </div>
   );
 }
 
-/** The Objects the active Space can see. */
-function useSpaceObjects() {
-  const spaceId = useActiveSpaceId();
-  const mySpaceIds = useMySpaceIds();
-  const { data: explorer, loading } = useObjects();
-  const objects = useMemo(() => explorer.objects.filter((o) => objectInSpace(o, spaceId, mySpaceIds)),
-    [explorer.objects, spaceId, mySpaceIds]);
-  return { objects, loading };
-}
-
-/** Every Vision in the Space: its name, how many Portfolios it holds, and
- *  how far the work under them is done. */
-export function VisionListView({ onOpen }: { onOpen: Open }) {
+/** The Objects a Vision's Portfolios hold, in the list table the Element
+ *  list uses (its Object rows): Type, Due date, Lead and Progress, edited in
+ *  place, and the name renamed with a click on its words. A row opens the
+ *  Object. */
+export function ObjectListView({ visionId, onOpen }: { visionId: string | null; onOpen: Open }) {
   const { t } = useI18n();
-  const { openCreate } = useWorkspaceActions();
-  const { data: visions, loading } = useVisions();
-  const { data: portfolios } = useStrategiesInSpace();
-  const { objects } = useSpaceObjects();
-  return (
-    <ListPage title={t('Visions')} icon={<NavVisionIcon size={14} />} count={visions.length}>
-      {!loading && visions.length === 0 ? (
-        <EmptyState art="initiative" title="Create your first Vision"
-          description="A Vision is what the Space aims to become. Its Portfolios are the ways to get there."
-          cta="Create Vision" onCta={() => openCreate('vision')} />
-      ) : (
-        <ConceptSection page="activity-list" id="list-visions" title={t('Visions')} count={visions.length}
-          columns={[{ key: 'portfolios', label: t('Portfolios'), cell: SECTION_CELL.due, inset: true }, { key: 'progress', label: t('Progress'), cell: SECTION_CELL.progress }]}
-          addLabel={t('Create Vision')} onAdd={() => openCreate('vision')} empty={visions.length === 0}>
-          {(shows) => visions.map((v) => {
-            const held = portfolios.filter((p) => p.vision_id === v.id);
-            const ids = new Set(held.flatMap((p) => p.objectIds));
-            const pct = completionOf(objects.filter((o) => ids.has(o.id)).flatMap((o) => o.elements ?? [])).pct;
-            return (
-              <div key={v.id} onClick={() => onOpen('vision', { visionId: v.id, strategyId: null })}
-                className="@container flex min-h-[2.375rem] cursor-pointer items-center gap-2 rounded-md px-2 py-1 transition-colors hover:bg-muted/40 has-[:focus-visible]:bg-muted/40">
-                <span className="flex w-4 shrink-0 items-center justify-center text-muted-foreground"><NavVisionIcon size={16} /></span>
-                <button type="button" onClick={(e) => { e.stopPropagation(); onOpen('vision', { visionId: v.id, strategyId: null }); }}
-                  className={`${SECTION_NAME} outline-none`}>{v.name}</button>
-                {shows('portfolios') && <span className={`${SECTION_CELL.due} px-2 text-[13px] tabular-nums text-muted-foreground`}>{held.length}</span>}
-                {shows('progress') && (
-                  <span className={`${SECTION_CELL.progress} flex items-center gap-1.5`}>
-                    <ProgressBelt value={pct} className="flex-1" />
-                    <span className="w-7 shrink-0 text-right text-[11px] tabular-nums text-muted-foreground">{pct}%</span>
-                  </span>
-                )}
-              </div>
-            );
-          })}
-        </ConceptSection>
-      )}
-    </ListPage>
-  );
-}
-
-/** Every Portfolio in the Space, under the Vision it belongs to. */
-export function PortfolioListView({ onOpen }: { onOpen: Open }) {
-  const { t } = useI18n();
-  const { data: visions } = useVisions();
-  const { data: portfolios, loading } = useStrategiesInSpace();
-  const { objects } = useSpaceObjects();
-  const byUser = useWorkersByUser();
-  const groups = useMemo(() => visions.map((v) => ({
-    vision: v,
-    portfolios: portfolios.filter((p) => p.vision_id === v.id).sort(siblingOrder),
-  })).filter((g) => g.portfolios.length > 0), [visions, portfolios]);
-  return (
-    <ListPage title={t('Portfolios')} icon={<NavStrategyIcon size={14} />} count={portfolios.length}>
-      {!loading && portfolios.length === 0 ? (
-        <EmptyState art="initiative" title="No Portfolios yet"
-          description="A Portfolio is a way to reach a Vision. Add one from its Vision's page." />
-      ) : groups.map(({ vision, portfolios: held }) => (
-        <ConceptSection key={vision.id} page="activity-list" id="list-portfolios" title={vision.name} count={held.length}
-          columns={[{ key: 'owner', label: t('Owner'), cell: SECTION_CELL.person, inset: true }, { key: 'progress', label: t('Progress'), cell: SECTION_CELL.progress }]}
-          addLabel={t('Add Portfolio')} onAdd={() => onOpen('vision', { visionId: vision.id, strategyCreate: true })} empty={false}>
-          {(shows) => held.map((p) => (
-            <PortfolioRow key={p.id} portfolio={p} objects={objects} shows={shows}
-              owner={p.created_by ? byUser.get(p.created_by) : undefined}
-              onOpen={() => onOpen('strategy', { strategyId: p.id, visionId: vision.id })} />
-          ))}
-        </ConceptSection>
-      ))}
-    </ListPage>
-  );
-}
-
-/** Every Object in the Space: its lead, its due date and how far its
- *  Elements are done. */
-export function ObjectListView({ onOpen }: { onOpen: Open }) {
-  const { t } = useI18n();
-  const { openCreate } = useWorkspaceActions();
-  const { objects, loading } = useSpaceObjects();
+  const { vision, objects, refetchObjects, loading } = useVisionScope(visionId);
   const { data: workers } = useWorkers();
-  const sorted = useMemo(() => objects.slice().sort((a, b) => a.name.localeCompare(b.name)), [objects]);
+  const { objectTypes } = useSpaceTypes();
+  const sections = useMemo<ListSection[]>(() => [{ id: 'objects', name: '', objects, elements: [] }], [objects]);
+  const update = async (id: string, updates: { name?: string; type?: string | null; due_date?: string | null; lead_id?: string | null }) => {
+    try { await updateObject(id, updates); }
+    catch (e) { void appDialog.alert(formatError(e)); }
+    finally { await refetchObjects(); }
+  };
   return (
-    <ListPage title={t('Objects')} icon={<ObjectIcon size={14} />} count={objects.length}>
+    <div className="flex h-full flex-col bg-card">
+      <ListHeader vision={vision} title={t('Objects')} onOpen={onOpen} />
       {!loading && objects.length === 0 ? (
         <EmptyState art="initiative" title="No Objects yet"
-          description="An Object holds the Elements of one piece of work." cta="Create Object" onCta={() => openCreate('object')} />
+          description="An Object holds the Elements of one piece of work. Add one from a Portfolio's page." />
       ) : (
-        <ConceptSection page="activity-list" id="list-objects" title={t('Objects')} count={objects.length}
-          columns={[{ key: 'due', label: t('Due date'), cell: SECTION_CELL.due, inset: true }, { key: 'lead', label: t('Lead'), cell: SECTION_CELL.person, inset: true }, { key: 'progress', label: t('Progress'), cell: SECTION_CELL.progress }]}
-          addLabel={t('Create Object')} onAdd={() => openCreate('object')} empty={objects.length === 0}>
-          {(shows) => sorted.map((o) => {
-            const pct = completionOf(o.elements ?? []).pct;
-            return (
-              <div key={o.id} onClick={() => onOpen('objects', { objectId: o.id })}
-                className="@container flex min-h-[2.375rem] cursor-pointer items-center gap-2 rounded-md px-2 py-1 transition-colors hover:bg-muted/40 has-[:focus-visible]:bg-muted/40">
-                <span className="flex w-4 shrink-0 items-center justify-center text-muted-foreground"><ObjectIcon size={16} /></span>
-                <button type="button" onClick={(e) => { e.stopPropagation(); onOpen('objects', { objectId: o.id }); }}
-                  className={`${SECTION_NAME} outline-none`}>{o.name}</button>
-                {shows('due') && <div className={SECTION_CELL.due} onClick={(e) => e.stopPropagation()}><DueDateCell obj={o} /></div>}
-                {shows('lead') && <div className={SECTION_CELL.person} onClick={(e) => e.stopPropagation()}><LeadCell obj={o} workers={workers} /></div>}
-                {shows('progress') && (
-                  <span className={`${SECTION_CELL.progress} flex items-center gap-1.5`}>
-                    <ProgressBelt value={pct} className="flex-1" />
-                    <span className="w-7 shrink-0 text-right text-[11px] tabular-nums text-muted-foreground">{pct}%</span>
-                  </span>
-                )}
-              </div>
-            );
-          })}
-        </ConceptSection>
+        <div className="flex-1 overflow-auto">
+          <ListTable sections={sections} hideSectionHeaders entity="object" colStorageKey="activity-objects"
+            elementTypes={objectTypes} objectWorkers={workers}
+            onSelectObject={(id) => onOpen('objects', { objectId: id })}
+            onObjectUpdate={update} />
+        </div>
       )}
-    </ListPage>
+    </div>
   );
 }
 
 const ELEMENT_LIST_SCOPE = 'activity-elements';
 
-/** Every Element in the Space's Objects, in the list every Element list
+/** The Elements of a Vision's Objects, in the list every Element list
  *  uses — filtered, grouped (by Object at first) and sorted from the
  *  header's controls. A row opens the Element. */
-export function ElementListView({ onOpen }: { onOpen: Open }) {
+export function ElementListView({ visionId, onOpen }: { visionId: string | null; onOpen: Open }) {
   const { t } = useI18n();
-  const { objects, loading } = useSpaceObjects();
-  const { refetch } = useObjects();
+  const { vision, objects, refetchObjects, loading } = useVisionScope(visionId);
   const { elementTypes } = useSpaceTypes();
   const [controls, setControls] = useState<ListControlsState>(() => loadState(ELEMENT_LIST_SCOPE));
   useEffect(() => { saveState(ELEMENT_LIST_SCOPE, controls); }, [controls]);
@@ -190,11 +243,10 @@ export function ElementListView({ onOpen }: { onOpen: Open }) {
   // Grouped by Object (the list's first grouping), one band per Object.
   const objectSections = useMemo<ListSection[]>(() => objects
     .filter((o) => (o.elements ?? []).length > 0)
-    .slice().sort((a, b) => a.name.localeCompare(b.name))
     .map((o) => ({ id: o.id, name: o.name, icon: <ObjectIcon size={16} />, objects: [], elements: o.elements ?? [] })), [objects]);
   return (
     <div className="flex h-full flex-col bg-card">
-      <IslandHeader crumbs={[{ id: 'list', label: t('Elements'), icon: <ElementIcon size={14} /> }]} count={elements.length}
+      <ListHeader vision={vision} title={t('Elements')} onOpen={onOpen}
         actions={<ListControls state={controls} onChange={setControls} typeOptions={elementTypes}
           onReset={() => setControls(DEFAULT_STATE)} sortColumnsStorageKey={ELEMENT_LIST_SCOPE} showClosedWindow />} />
       {!loading && elements.length === 0 ? (
@@ -205,7 +257,7 @@ export function ElementListView({ onOpen }: { onOpen: Open }) {
             colStorageKey={ELEMENT_LIST_SCOPE}
             onSelectElement={(id) => onOpen('element', { elementId: id })}
             onSelectObject={(id) => onOpen('objects', { objectId: id })}
-            onRefresh={async () => { await refetch(); }} />
+            onRefresh={async () => { await refetchObjects(); }} />
         </div>
       )}
     </div>

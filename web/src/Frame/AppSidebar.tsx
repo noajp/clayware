@@ -1,16 +1,14 @@
 'use client';
 
 import { FollowSection } from '@/Frame/sidebar/FollowSection';
-import { ActivityList } from '@/Frame/sidebar/ActivityList';
-import type { OpenItem } from '@/Frame/sidebar/activityTree';
+import { ActivityList, ArchivedObjects } from '@/Frame/sidebar/ActivityList';
 import { useStrategies } from '@/hooks/strategyData';
 import { requestElementDetail, requestObjectPage } from '@/Function/shared/element/elementDetailRequest';
 import { Button, ButtonAppearanceProvider } from '@/ui/button';
 
 import { NavStrategyIcon, NavVisionIcon } from './sidebar/NavIcons';
 import { TeamList } from './sidebar/TeamList';
-import { SidebarRow, SidebarTitle } from '@/Function/shared/SidebarRow';
-import { SidebarFold } from '@/Function/shared/SidebarFold';
+import { SidebarTitle } from '@/Function/shared/SidebarRow';
 import { NoteList } from '@/Frame/sidebar/NoteList';
 import { SustainmentList } from './sidebar/SustainmentList';
 import { SIDEBAR_MIN_WIDTH, clampSidebarWidth, onSidebarWidth, readSidebarWidth, saveSidebarWidth } from '@/Frame/sidebarWidth';
@@ -74,15 +72,6 @@ const SIDEBAR_CLOSE_PULL = 72;
 
 
 
-// "Your Activity" in the Activity sidebar: a list screen for each layer of
-// the work, the Vision's mark down to the Element's.
-const YOUR_ACTIVITY = [
-  { view: 'vision-list', label: 'Vision', Icon: NavVisionIcon },
-  { view: 'portfolio-list', label: 'Portfolio', Icon: NavStrategyIcon },
-  { view: 'object-list', label: 'Objects', Icon: ObjectIcon },
-  { view: 'element-list', label: 'Elements', Icon: ElementIcon },
-] as const;
-
 export function AppSidebar({
   navigation,
   onNavigate,
@@ -145,14 +134,7 @@ export function AppSidebar({
       notebook: 'Add Notebook', tables: 'Add Table', slides: 'Create new',
       workspace: 'Create new',
     } as Partial<Record<RailMode, string>>)[railMode ?? 'workspace'];
-  // What the open screen shows, as the tree names it.
   const { data: allStrategies } = useStrategies();
-  const openItem: OpenItem = followPickOpen ? null
-    : activeView === 'strategy' && navigation.strategyId ? { kind: 'portfolio', id: navigation.strategyId }
-    // With no Vision chosen, its screen shows the Space's first.
-    : activeView === 'vision' ? { kind: 'vision', id: navigation.visionId ?? null }
-    : activeView === 'objects' && navigation.objectId ? { kind: 'object', id: navigation.objectId, portfolioId: navigation.strategyId ?? null }
-    : null;
   const openCreateMenu = () => {
     if (railMode === 'tables') { openCreate('table'); return; }
     if (railMode === 'notebook') { openCreate('notebook'); return; }
@@ -299,20 +281,15 @@ export function AppSidebar({
           )}
 
           {activeView !== 'sustainment' && activeView !== 'note' && section === 'activity' && <>
-          {/* Activity: its title with Discover and "+" beside it, what this
-              person starred, then the Visions with their Portfolios and Objects. */}
+          {/* Activity: its title with Discover and "+" beside it, the Visions
+              with their lists, then what this person starred. */}
           <SidebarTitle title={t('Activity')} actions={sectionActions} />
-          {/* Your Activity: the Space's Visions, Portfolios, Objects and
-              Elements, each as a list of its own. */}
-          <SidebarFold id="your-activity" label={t('Your Activity')}>
-            <div className="space-y-px">
-              {YOUR_ACTIVITY.map(({ view, label, Icon }) => (
-                <SidebarRow key={view} label={t(label)} title={t(label)} icon={<Icon size={16} />}
-                  active={activeView === view}
-                  onClick={() => { setFollowPick(null); onOpen(view, {}); }} />
-              ))}
-            </div>
-          </SidebarFold>
+          {/* Your Activity: each Vision by name, with its Portfolio, Objects
+              and Elements lists under it. */}
+          <ActivityList activeView={followPickOpen ? '' : activeView} visionId={navigation.visionId ?? null}
+            onOpenVision={(id) => { setFollowPick(null); onOpen('vision', { visionId: id, strategyId: null }); }}
+            onOpenList={(view, visionId) => { setFollowPick(null); onOpen(view, { visionId }); }}
+            onCreateVision={() => openCreate('vision')} />
           <FollowSection kinds={['vision', 'strategy', 'object', 'element']}
             activeId={followPickOpen ? followPick!.id : null} onOpen={(f) => {
             // A Vision has its own row below; that one lights.
@@ -328,16 +305,8 @@ export function AppSidebar({
             if (onOpenItem) onOpenItem('objects', nav);
             else onOpen('objects', nav);
           }} />
-          <ActivityList open={openItem}
-            onOpenVision={(id) => { setFollowPick(null); onOpen('vision', { visionId: id, strategyId: null }); }}
-            onOpenPortfolio={(id, visionId) => { setFollowPick(null); onOpen('strategy', { strategyId: id, visionId }); }}
-            onOpenObject={(id, from) => {
-              setFollowPick(null);
-              requestObjectPage();
-              // The Portfolio it hangs under goes along, so its path names the same.
-              onOpen('objects', { objectId: id, strategyId: from?.strategyId ?? null, ...(from ? { visionId: from.visionId } : {}) });
-            }}
-            onCreateVision={() => openCreate('vision')} />
+          <ArchivedObjects openObjectId={activeView === 'objects' ? navigation.objectId ?? null : null}
+            onOpenObject={(id) => { setFollowPick(null); requestObjectPage(); onOpen('objects', { objectId: id, strategyId: null }); }} />
           </>}
 
           </>
