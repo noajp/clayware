@@ -72,6 +72,7 @@ export const ROUTES: readonly Route[] = [
   { method: "GET", path: "/sustainments/{id}/app", tool: "getSustainmentApp", idArg: "id", idIsUuid: true, summary: "A free-standing app's request, how its data is laid out, and its data" },
   { method: "POST", path: "/sustainments/{id}/app", tool: "updateSustainmentApp", idArg: "id", idIsUuid: true, summary: "Rebuild a free-standing app with a change; its data stays" },
   { method: "POST", path: "/sustainments/{id}/app/restore", tool: "restoreSustainmentApp", idArg: "id", idIsUuid: true, summary: "Restore a free-standing app to a kept version; its data stays" },
+  { method: "POST", path: "/sustainments/{id}/app/writers", tool: "setSustainmentAppWriters", idArg: "id", idIsUuid: true, summary: "Decide who may write a free-standing app data" },
   { method: "PATCH", path: "/sustainments/{id}/app/data", tool: "updateSustainmentAppData", idArg: "id", idIsUuid: true, summary: "Set and remove top-level keys of a free-standing app's data" },
   { method: "POST", path: "/sustainments/{id}/functions", tool: "createSustainmentFunction", idArg: "sustainmentId", idIsUuid: true, creates: true, summary: "Add a function to a Sustainment, as a draft with its definition document" },
   { method: "GET", path: "/sustainment-functions/{id}", tool: "getSustainmentFunction", idArg: "id", idIsUuid: true, summary: "One function with its definition document and what publishing still needs" },

@@ -28,7 +28,7 @@ export interface SustainmentAppSource {
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-export const APP_COLUMNS = "id, activity_space_id, name, app_request, app_source, app_state, app_revision, app_building, app_error";
+export const APP_COLUMNS = "id, activity_space_id, name, app_request, app_source, app_state, app_revision, app_building, app_error, app_writers";
 
 /** Pure. The builder's answer as an app, or why it is not one. The same
  *  bounds the page enforces when it runs the app (generated/model.ts). */
@@ -253,6 +253,19 @@ export const APP_WRITE_TOOLS: ToolDef[] = [
     },
   },
   {
+    name: "setSustainmentAppWriters",
+    description: "自由アプリのデータを書ける人を決める。members は Space のメンバー全員（viewer を除く）、owners は作った人と Space の owner だけ。お金のようなアプリを絞るときに使う。変更は誰が何を変えたか履歴に残る。",
+    input_schema: {
+      type: "object",
+      properties: {
+        id: { type: "string", description: "Sustainment の UUID" },
+        writers: { type: "string", enum: ["members", "owners"] },
+      },
+      required: ["id", "writers"],
+      additionalProperties: false,
+    },
+  },
+  {
     name: "updateSustainmentAppData",
     description: "自由アプリのデータを書き換える。先に getSustainmentApp で dataGuide と今の state を読み、その置き方どおりに、変えるトップレベルのキーだけを set に、消すキーを unset に渡す（ほかのキーはそのまま残る）。会話で頼まれた記録の追加・修正はこれで行う。",
     input_schema: {
@@ -280,6 +293,7 @@ interface AppRow {
   app_revision: number;
   app_building?: boolean;
   app_error?: string | null;
+  app_writers?: string;
 }
 
 export async function runAppTool(
@@ -302,6 +316,9 @@ export async function runAppTool(
     }
     if (name === "getSustainmentApp") {
       const { html, css, js, ...rest } = row.app_source;
+      const { data: history } = await db.from("sustainment_app_history")
+        .select("kind, actor_name, detail, changes, created_at").eq("sustainment_id", id)
+        .order("created_at", { ascending: false }).limit(30);
       const { data: versions } = await db.from("sustainment_app_versions")
         .select("revision, request, created_at").eq("sustainment_id", id)
         .order("revision", { ascending: false }).limit(50);
@@ -310,7 +327,7 @@ export async function runAppTool(
         data: {
           id: row.id, name: row.name, request: row.app_request, revision: row.app_revision,
           building: row.app_building ?? false, ...(row.app_error ? { error: row.app_error } : {}),
-          ...rest, state: row.app_state ?? {}, versions: versions ?? [],
+          ...rest, state: row.app_state ?? {}, versions: versions ?? [], writers: row.app_writers ?? 'members', history: history ?? [],
           ...(input.includeSource === true ? { source: { html, css, js } } : {}),
         },
       };
@@ -344,6 +361,14 @@ export async function runAppTool(
       if (!rows?.length) return { ok: false, error: "このアプリが変わったか、変える権限がありません（作った人か Space の owner だけが変えられます）" };
       await keepVersion(db, id, next, `v${revision} に復元（${version.request ?? ""}）`, version.source as SustainmentAppSource);
       return { ok: true, data: { id, name: row.name, revision: next, restored: revision, note: "コードだけ戻しました。データはそのままです" } };
+    }
+    if (name === "setSustainmentAppWriters") {
+      if (input.writers !== "members" && input.writers !== "owners") throw new Error("writers は members か owners で渡してください");
+      const { data: rows, error: writeError } = await db.from("sustainments")
+        .update({ app_writers: input.writers, updated_at: new Date().toISOString() }).eq("id", id).select("id");
+      if (writeError) throw writeError;
+      if (!rows?.length) return { ok: false, error: "変える権限がありません（作った人か Space の owner だけ）" };
+      return { ok: true, data: { id, writers: input.writers } };
     }
     // updateSustainmentAppData
     const set = input.set ?? {};

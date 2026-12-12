@@ -66,3 +66,20 @@ export function useSustainmentApp(sustainmentId: string | null) {
 
   return { app: query.data ?? null, loading: query.isPending && Boolean(sustainmentId), error: query.error, saveState };
 }
+
+/** The server's record of who changed the app or its data. The screen
+ *  cannot write it; triggers do, the way an Element's History is kept. */
+export function useSustainmentAppHistory(sustainmentId: string, revision: number | undefined, state: unknown) {
+  return useQuery({
+    queryKey: ['sustainment-app-history', sustainmentId, revision, JSON.stringify(state ?? {})],
+    queryFn: async () => {
+      const { data } = await supabase.from('sustainment_app_history')
+        .select('id, kind, actor_name, detail, created_at').eq('sustainment_id', sustainmentId)
+        .order('created_at', { ascending: false }).limit(50);
+      return (data ?? []).map((h) => ({
+        id: h.id, kind: h.kind === 'code' ? 'created' : 'data', detail: h.detail,
+        author: h.actor_name ?? '', createdAt: new Date(h.created_at),
+      }));
+    },
+  });
+}

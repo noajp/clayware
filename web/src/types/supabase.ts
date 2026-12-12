@@ -6313,6 +6313,39 @@ export type Database = {
           },
         ]
       }
+      sustainment_app_history: {
+        Row: {
+          actor: string | null
+          actor_name: string | null
+          changes: Json
+          created_at: string
+          detail: string
+          id: string
+          kind: string
+          sustainment_id: string
+        }
+        Insert: {
+          actor?: string | null
+          actor_name?: string | null
+          changes?: Json
+          created_at?: string
+          detail?: string
+          id?: string
+          kind: string
+          sustainment_id: string
+        }
+        Update: {
+          actor?: string | null
+          actor_name?: string | null
+          changes?: Json
+          created_at?: string
+          detail?: string
+          id?: string
+          kind?: string
+          sustainment_id?: string
+        }
+        Relationships: []
+      }
       sustainments: {
         Row: {
           activity_space_id: string
@@ -6322,6 +6355,7 @@ export type Database = {
           app_revision: number
           app_source: Json | null
           app_state: Json
+          app_writers: string
           created_at: string
           created_by: string | null
           description: string | null
@@ -6339,6 +6373,7 @@ export type Database = {
           app_revision?: number
           app_source?: Json | null
           app_state?: Json
+          app_writers?: string
           created_at?: string
           created_by?: string | null
           description?: string | null
@@ -6356,6 +6391,7 @@ export type Database = {
           app_revision?: number
           app_source?: Json | null
           app_state?: Json
+          app_writers?: string
           created_at?: string
           created_by?: string | null
           description?: string | null
