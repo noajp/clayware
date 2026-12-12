@@ -31,7 +31,7 @@ function iconForGroup(groupBy: ListGroupBy, bucketId: string): React.ReactNode |
   if (bucketId === NO_VALUE_BUCKET) return undefined;
   switch (groupBy) {
     case 'status':
-      return <ElementProgressMark status={bucketId as ElementStatus} size={14} />;
+      return <ElementProgressMark status={bucketId as ElementStatus} size={16} />;
     case 'assignee':
       return <UserIcon size={14} />;
     case 'type':
