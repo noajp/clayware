@@ -1,13 +1,15 @@
 'use client';
 
 import { ItemIcon } from '@/Function/shared/itemIcon/ItemIcon';
-import { memo } from 'react';
+import { memo, useState } from 'react';
 import type { ClaywareObjectWithChildren, Worker } from '@/hooks/useSupabase';
 import { useSortable } from '@dnd-kit/sortable';
 import { ObjectIcon } from '@/Frame/icons';
 import { type DataColumn } from '@/Function/shared/listTable/useListColumns';
 import { OBJECT_DRAG_PREFIX, DROP_LINE_CLASS, DROP_LINE_SQUARE, dropLineVar, ROW_ROUND_BASE, ROW_ROUND_TO_LAST, LEAD_CELL, LEAD_CELL_HOVER, LEAD_CELL_SELECTED, selectionSquareClass, selectionSquareClassToLast } from './shared';
 import { ObjectCell } from './cells';
+import { SectionNameInput } from './SectionParts';
+import { useI18n } from '@/Function/i18n/I18nProvider';
 
 // Object row — sortable + selectable, mirrors ElementRow at the structural
 // level. The checkbox affordance, hover/selected bg, and sticky-left
@@ -28,7 +30,7 @@ interface ObjectRowProps {
   selNext?: boolean;
   onSelectObject: (id: string) => void;
   onRowSelect: (id: string, mode: 'single' | 'range' | 'replace') => void;
-  onObjectUpdate?: (objectId: string, updates: { type?: string | null; due_date?: string | null; lead_id?: string | null }) => void | Promise<void>;
+  onObjectUpdate?: (objectId: string, updates: { name?: string; type?: string | null; due_date?: string | null; lead_id?: string | null }) => void | Promise<void>;
   objectWorkers: Worker[];
   /** The row's place among all the list's rows, when only some are drawn. */
   ariaRowIndex?: number;
@@ -39,6 +41,10 @@ export const ObjectRow = memo(function ObjectRow({
   elementTypes, canRowSelect, onAddType, onRemoveType, dropEdge, selPrev, selNext, onSelectObject, onRowSelect,
   onObjectUpdate, objectWorkers, ariaRowIndex,
 }: ObjectRowProps) {
+  const { t } = useI18n();
+  // The name is renamed where it stands, as an Element's title is: a click
+  // on its words opens the field; the rest of the row opens the Object.
+  const [renaming, setRenaming] = useState(false);
   const dragId = OBJECT_DRAG_PREFIX + obj.id;
   // No sortable transform — rows stay static; the DragOverlay card and blue
   // drop line carry the feedback (see ElementRow for the rationale).
@@ -103,14 +109,28 @@ export const ObjectRow = memo(function ObjectRow({
       {/* No checkbox: Shift- or ⌘-click selects (the bulk bar appears). */}
       <td className={`sticky left-0 z-10 bg-card w-13 pl-7.5 pr-1.5 py-2 ${LEAD_CELL} ${isSelected ? LEAD_CELL_SELECTED : LEAD_CELL_HOVER}`}>
         <div className="flex items-center text-muted-foreground/70">
-          <ItemIcon icon={obj.icon} color={obj.color} fallback={<ObjectIcon size={16} />} />
+          <ItemIcon icon={obj.icon} color={obj.color} size={18} fallback={<ObjectIcon size={18} />} />
         </div>
       </td>
       <td className="md:sticky md:left-13 z-10 bg-card pl-3.5 pr-0.5 py-2 min-w-0 max-w-0">
         <div className="list-row-inner flex items-center min-w-0 min-h-[1.875rem]">
-          <span className="list-row-title text-[15px] font-medium text-foreground truncate flex-1 min-w-0">
-            {obj.name}
-          </span>
+          {renaming && onObjectUpdate ? (
+            <SectionNameInput initial={obj.name} placeholder={t('Object name')} className="w-full text-[13px]"
+              onDone={(name) => {
+                setRenaming(false);
+                if (name && name !== obj.name) void onObjectUpdate(obj.id, { name });
+              }} />
+          ) : (
+            <span
+              className={`list-row-title text-[13px] font-medium text-foreground truncate min-w-0 ${onObjectUpdate ? 'cursor-text' : ''}`}
+              onClick={onObjectUpdate ? (e) => {
+                if (e.shiftKey || e.metaKey || e.ctrlKey) return;
+                e.stopPropagation();
+                setRenaming(true);
+              } : undefined}
+            >{obj.name}</span>
+          )}
+          <span className="flex-1" />
         </div>
       </td>
       {/* The Element rows' signals cell — an Object carries none. */}

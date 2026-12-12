@@ -27,7 +27,6 @@ const ObjectScreen = dynamic(() => import('@/ActivitySpace/execution/object/Obje
 const TableView = dynamic(() => import('@/ActivitySpace/table').then(m => m.TableView), { ssr: false, loading: viewLoading });
 const FilesView = dynamic(() => import('@/ActivitySpace/artifacts').then(m => m.FilesView), { ssr: false, loading: viewLoading });
 const SlidesView = dynamic(() => import('@/ActivitySpace/artifacts/slides').then(m => m.SlidesView), { ssr: false, loading: viewLoading });
-const VisionListView = dynamic(() => import('@/ActivitySpace/strategy/lists/ActivityListViews').then(m => m.VisionListView), { ssr: false, loading: viewLoading });
 const PortfolioListView = dynamic(() => import('@/ActivitySpace/strategy/lists/ActivityListViews').then(m => m.PortfolioListView), { ssr: false, loading: viewLoading });
 const ObjectListView = dynamic(() => import('@/ActivitySpace/strategy/lists/ActivityListViews').then(m => m.ObjectListView), { ssr: false, loading: viewLoading });
 const ElementListView = dynamic(() => import('@/ActivitySpace/strategy/lists/ActivityListViews').then(m => m.ElementListView), { ssr: false, loading: viewLoading });
@@ -103,12 +102,11 @@ export function MainContent({ activeActivity, navigation, onNavigate, onViewChan
               onOpenFunction={(sid, fid) => { onNavigate({ sustainmentId: sid, sustainmentFunctionId: fid, sustainmentScreen: 'definition', sustainmentRecordId: null, sustainmentAddFunction: false }); onViewChange?.('sustainment'); }} />
           )}
 
-          {/* Your Activity: the Space's Visions, Portfolios, Objects and
-              Elements as lists; a row opens its page here. */}
-          {activeActivity === 'vision-list' && <div className="flex-1 overflow-hidden bg-card"><VisionListView onOpen={openHere} /></div>}
-          {activeActivity === 'portfolio-list' && <div className="flex-1 overflow-hidden bg-card"><PortfolioListView onOpen={openHere} /></div>}
-          {activeActivity === 'object-list' && <div className="flex-1 overflow-hidden bg-card"><ObjectListView onOpen={openHere} /></div>}
-          {activeActivity === 'element-list' && <div className="flex-1 flex flex-col overflow-hidden bg-card"><ElementListView onOpen={openHere} /></div>}
+          {/* A Vision's Portfolios, Objects and Elements as lists (under its
+              name in the sidebar); a row opens its page here. */}
+          {activeActivity === 'portfolio-list' && <div className="flex-1 overflow-hidden bg-card"><PortfolioListView visionId={navigation.visionId ?? null} onOpen={openHere} /></div>}
+          {activeActivity === 'object-list' && <div className="flex-1 overflow-hidden bg-card"><ObjectListView visionId={navigation.visionId ?? null} onOpen={openHere} /></div>}
+          {activeActivity === 'element-list' && <div className="flex-1 flex flex-col overflow-hidden bg-card"><ElementListView visionId={navigation.visionId ?? null} onOpen={openHere} /></div>}
 
           {activeActivity === 'vision' && (
             <div className="flex-1 overflow-hidden bg-card">

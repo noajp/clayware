@@ -40,7 +40,7 @@ vi.mock('@/ActivitySpace/artifacts/slides/sync', () => ({
 // The surfaces below the fixed block are not what is being tested.
 vi.mock('@/Frame/sidebar/FollowSection', () => ({ FollowSection: () => null }));
 vi.mock('@/Frame/sidebar/TeamList', () => ({ TeamList: () => null }));
-vi.mock('@/Frame/sidebar/ActivityList', () => ({ ActivityList: () => null }));
+vi.mock('@/Frame/sidebar/ActivityList', () => ({ ActivityList: () => null, ArchivedObjects: () => null }));
 vi.mock('@/hooks/strategyData', () => ({ useStrategies: () => ({ data: [] }) }));
 vi.mock('@/Function/settings/SettingsSidebarPanel', () => ({ SettingsSidebarPanel: () => null }));
 vi.mock('@/Function/shared/element/elementDetailRequest', () => ({
