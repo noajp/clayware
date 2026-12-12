@@ -259,7 +259,7 @@ export const APP_WRITE_TOOLS: ToolDef[] = [
       type: "object",
       properties: {
         id: { type: "string", description: "Sustainment の UUID" },
-        writers: { type: "string", enum: ["members", "owners"] },
+        writers: { type: "string", enum: ["members", "owners"], description: "members は全員（viewer を除く）、owners は作った人と owner だけ" },
       },
       required: ["id", "writers"],
       additionalProperties: false,
