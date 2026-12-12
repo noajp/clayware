@@ -725,7 +725,7 @@ export async function execute(a: ExecArgs): Promise<void> {
     // A definition that restricts the web restricts every outside read:
     // socialSearch and imageSearch fetch public APIs directly, so they leave with the
     // web tools rather than walking around the policy.
-    .filter((t) => !(parsedAll?.webPolicy && (t.name === "socialSearch" || t.name === "imageSearch")))
+    .filter((t) => !(parsedAll?.webPolicy && (t.name === "socialSearch" || t.name === "imageSearch" || t.name === "placeSearch")))
     .map((t) => !external && eagerTools.has(t.name) ? { ...t, eagerInputStreaming: true } : t);
   const liveTools: RunToolDef[] = withDeferral(
     [
