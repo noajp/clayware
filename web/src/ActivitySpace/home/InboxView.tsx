@@ -16,7 +16,7 @@ import { SustainmentReviewInboxCard } from './SustainmentReviewInboxCard';
 import { useInvitation } from '@/Function/membership/invitations';
 import { Button } from '@/ui/button';
 import type { NavigationState } from '@/types/navigation';
-import { refreshInbox, selectInboxNotification, useInbox, useNotificationElement } from './useInbox';
+import { refreshInbox, selectInboxNotification, useInbox, useNotificationElement, usePrefetchNotificationElements } from './useInbox';
 import { questionTicketIdsOf, splitInbox } from '@/Function/shared/inboxModel';
 import { useOpenQuestionTickets } from '@/AIP/ai/agentData';
 import { useAuthContext } from '@/providers/AuthProvider';
@@ -47,6 +47,7 @@ export function InboxView({ onNavigate, onViewChange }: InboxViewProps) {
     () => (openTickets ? splitInbox(notifications, openTickets).waiting.filter(n => n.id !== selected?.id) : null),
     [notifications, openTickets, selected?.id],
   );
+  usePrefetchNotificationElements(notifications);
   const elementId = selected?.element_id;
   const { detail, refresh } = useNotificationElement(elementId, revision);
 

@@ -352,47 +352,53 @@ export async function deleteElements(ids: readonly string[]): Promise<void> {
  * when the row is gone or RLS hides it — a notification can outlive its
  * subject, and the caller has to say so rather than render an empty shell.
  */
-export async function fetchElementWithDetails(elementId: string): Promise<ElementWithDetails | null> {
-  const { data: row, error } = await supabase
-    .from('elements')
-    .select('*')
-    .eq('id', elementId)
-    .maybeSingle();
-  if (error) throw error;
-  if (!row) return null;
-  const element = row as Element;
+// One read for an Element with who is on it and the Objects it lives in:
+// the assignees with their Workers, the multi-home junction and the primary
+// Object (named by its foreign key: elements reach objects both ways).
+const ELEMENT_DETAILS_SELECT = '*, assignees:element_assignees(*, worker:workers(*)), '
+  + 'homes:element_objects(object_id, object:objects(id, name)), '
+  + 'primary_object:objects!elements_object_id_fkey(id, name)';
 
-  const [{ data: assigneeRows }, { data: homes }] = await Promise.all([
-    supabase.from('element_assignees').select('*').eq('element_id', elementId),
-    supabase.from('element_objects').select('object_id').eq('element_id', elementId),
-  ]);
+type ElementDetailsRow = Element & {
+  assignees: (ElementAssignee & { worker: Worker | null })[] | null;
+  homes: { object_id: string; object: { id: string; name: string } | null }[] | null;
+  primary_object: { id: string; name: string } | null;
+};
 
-  const assignees = (assigneeRows || []) as ElementAssignee[];
-  let workers: Worker[] = [];
-  const workerIds = Array.from(new Set(assignees.map(a => a.worker_id)));
-  if (workerIds.length > 0) {
-    const { data: workerRows } = await supabase.from('workers').select('*').in('id', workerIds);
-    workers = (workerRows || []) as Worker[];
-  }
-
-  // Home Objects: the multi-home junction ∪ the primary FK, resolved to names.
+function toElementWithDetails(row: ElementDetailsRow): ElementWithDetails {
+  const { assignees, homes, primary_object, ...element } = row;
+  // Home Objects: the multi-home junction ∪ the primary FK. One RLS hides
+  // keeps its id but has no name to show.
   const objectIds = Array.from(new Set([
     ...(element.object_id ? [element.object_id] : []),
-    ...((homes || []) as { object_id: string }[]).map(h => h.object_id),
+    ...(homes ?? []).map(h => h.object_id),
   ]));
-  let objects: { id: string; name: string }[] = [];
-  if (objectIds.length > 0) {
-    const { data: objectRows } = await supabase.from('objects').select('id, name').in('id', objectIds);
-    objects = ((objectRows || []) as { id: string; name: string }[]);
-  }
-
+  const named = new Map<string, { id: string; name: string }>();
+  if (primary_object) named.set(primary_object.id, primary_object);
+  for (const h of homes ?? []) if (h.object) named.set(h.object.id, h.object);
   return {
     ...element,
-    assignees: assignees.map(a => ({ ...a, worker: workers.find(w => w.id === a.worker_id) })),
+    assignees: (assignees ?? []).map(a => ({ ...a, worker: a.worker ?? undefined })),
     objectIds,
     isMultiHomed: objectIds.length > 1,
-    objects,
+    objects: objectIds.flatMap(id => named.get(id) ?? []),
   } as ElementWithDetails;
+}
+
+export async function fetchElementWithDetails(elementId: string): Promise<ElementWithDetails | null> {
+  const { data, error } = await supabase.from('elements').select(ELEMENT_DETAILS_SELECT).eq('id', elementId).maybeSingle();
+  if (error) throw error;
+  return data ? toElementWithDetails(data as unknown as ElementDetailsRow) : null;
+}
+
+/** Several Elements with their details in one read (ones RLS hides or that
+ *  are gone are simply missing). */
+export async function fetchElementsWithDetails(elementIds: readonly string[]): Promise<ElementWithDetails[]> {
+  const ids = [...new Set(elementIds)];
+  if (ids.length === 0) return [];
+  const { data, error } = await supabase.from('elements').select(ELEMENT_DETAILS_SELECT).in('id', ids);
+  if (error) throw error;
+  return ((data ?? []) as unknown as ElementDetailsRow[]).map(toElementWithDetails);
 }
 
 // ============================================
