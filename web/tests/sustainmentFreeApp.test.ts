@@ -20,7 +20,7 @@ describe('a Sustainment built from a request alone', () => {
     const create = tools.SUSTAINMENT_TOOLS.find((t: { name: string }) => t.name === 'createSustainment');
     expect(create.input_schema.properties.request).toBeTruthy();
     expect(Object.keys(create.input_schema.properties)).not.toContain('functions');
-    for (const name of ['getSustainmentApp', 'updateSustainmentApp', 'updateSustainmentAppData']) {
+    for (const name of ['getSustainmentApp', 'updateSustainmentApp', 'updateSustainmentAppData', 'restoreSustainmentApp']) {
       expect(tools.SUSTAINMENT_TOOL_NAMES.has(name)).toBe(true);
     }
   });
@@ -73,7 +73,7 @@ describe('a Sustainment built from a request alone', () => {
     };
     const db = {
       from: () => {
-        const q = { select: () => q, eq: () => q, maybeSingle: async () => ({ data: row, error: null }) };
+        const q = { select: () => q, eq: () => q, order: () => q, limit: async () => ({ data: [{ revision: 1, request: row.app_request, created_at: '2026-12-12' }], error: null }), maybeSingle: async () => ({ data: row, error: null }) };
         return q;
       },
       rpc: async (fn: string, a: { p_set: Record<string, unknown>; p_unset: string[] }) => {
@@ -87,6 +87,7 @@ describe('a Sustainment built from a request alone', () => {
     expect(read.ok).toBe(true);
     expect(read.data.dataGuide).toBe(GOOD.dataGuide);
     expect(read.data.source).toBeUndefined();
+    expect(read.data.versions).toHaveLength(1);
     const written = await app.runAppTool(db, 'updateSustainmentAppData', {
       id: row.id, set: { 'expense:2': { amount: 900 } },
     });

@@ -73,6 +73,7 @@ export const EXTERNAL_WRITE_TOOLS = [
   "createSustainment",
   "updateSustainmentApp",
   "updateSustainmentAppData",
+  "restoreSustainmentApp",
   "createSustainmentFunction",
   "updateSustainmentFunction",
   "setSustainmentFunctionStatus",
