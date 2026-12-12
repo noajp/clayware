@@ -46,4 +46,12 @@ describe('B6 place search', () => {
     expect(out.ok).toBe(false);
     expect(distanceMeters(35.7032, 139.5797, 35.7042, 139.5797)).toBe(111);
   });
+  it('falls back to an exact-name Overpass search when Photon refuses', async () => {
+    const fetch403 = async (url: string) => url.includes('photon')
+      ? { ok: false, status: 403, json: async () => ({}) }
+      : { ok: true, status: 200, json: async () => ({ elements: [{ type: 'node', id: 9, lat: 35.7032, lon: 139.5797, tags: { name: '吉祥寺駅', railway: 'station' } }] }) };
+    const out = await runPlaceSearch({ query: '吉祥寺駅' }, fetch403);
+    expect(out.ok).toBe(true);
+    expect((out.data as { places: Record<string, unknown>[] }).places[0]).toMatchObject({ name: '吉祥寺駅', kind: 'railway=station' });
+  });
 });
