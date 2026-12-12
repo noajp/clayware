@@ -31,6 +31,10 @@ async function overpass(fetchImpl: typeof fetch, ql: string): Promise<Record<str
     [OVERPASS_URL, "application/x-www-form-urlencoded", `data=${encodeURIComponent(ql)}`],
     [OVERPASS_FALLBACK_URL, "application/x-www-form-urlencoded", `data=${encodeURIComponent(ql)}`],
     [OVERPASS_FALLBACK_URL, "text/plain", ql],
+    // The main instance sometimes answers 200 with no elements for a
+    // query it answered a minute earlier (measured 2026-12-12); one more
+    // ask at the end is cheaper than an empty answer.
+    [OVERPASS_URL, "application/x-www-form-urlencoded", `data=${encodeURIComponent(ql)}`],
   ];
   for (const [url, type, body] of tries) {
     try {
