@@ -1374,7 +1374,8 @@
           "enum": [
             "members",
             "owners"
-          ]
+          ],
+          "description": "members は全員（viewer を除く）、owners は作った人と owner だけ"
         }
       }
     },
