@@ -94,7 +94,44 @@ export interface Geocoded {
   osmUrl: string;
 }
 
+/** Photon refuses some datacentre addresses outright (HTTP 403 from the
+ *  production region, 2026-12-12). Overpass can still find an exact name,
+ *  which covers stations and named facilities — the usual centre of a
+ *  nearby search. Partial names and addresses need Photon. */
+async function geocodeByName(fetchImpl: typeof fetch, q: string, limit: number): Promise<Geocoded[]> {
+  const name = q.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
+  const ql = `[out:json][timeout:25];(nwr["name"="${name}"];nwr["name:ja"="${name}"];nwr["name:en"="${name}"];);out center ${limit};`;
+  const res = await fetchImpl(OVERPASS_URL, {
+    method: "POST",
+    headers: { "content-type": "application/x-www-form-urlencoded", "user-agent": UA },
+    body: new URLSearchParams({ data: ql }),
+    signal: AbortSignal.timeout(40_000),
+  });
+  if (!res.ok) throw new Error(`Overpass HTTP ${res.status}`);
+  const data = await res.json() as Record<string, unknown>;
+  return rows(data.elements).flatMap((e) => {
+    const tags = (e.tags ?? {}) as Record<string, unknown>;
+    const c = (e.center ?? {}) as Record<string, unknown>;
+    const lat = num(e.lat) ?? num(c.lat);
+    const lon = num(e.lon) ?? num(c.lon);
+    if (lat === undefined || lon === undefined) return [];
+    const address = [tags["addr:postcode"], tags["addr:province"], tags["addr:city"], tags["addr:suburb"], tags["addr:street"], tags["addr:housenumber"]]
+      .map(str).filter(Boolean).join(" ");
+    const kind = ["railway", "amenity", "shop", "tourism", "leisure", "place", "building"]
+      .filter((k) => str(tags[k])).map((k) => `${k}=${str(tags[k])}`)[0] ?? "";
+    return [{ name: str(tags.name) || q, address, lat, lon, kind, osmUrl: `https://www.openstreetmap.org/${str(e.type)}/${e.id}` }];
+  });
+}
+
 async function geocode(fetchImpl: typeof fetch, q: string, limit: number): Promise<Geocoded[]> {
+  try {
+    const found = await geocodePhoton(fetchImpl, q, limit);
+    if (found.length) return found;
+  } catch { /* fall through to the exact-name search */ }
+  return await geocodeByName(fetchImpl, q, limit);
+}
+
+async function geocodePhoton(fetchImpl: typeof fetch, q: string, limit: number): Promise<Geocoded[]> {
   const p = new URLSearchParams({ q, limit: String(limit) });
   const res = await fetchImpl(`${PHOTON_URL}?${p}`, {
     headers: { accept: "application/json", "user-agent": UA },
