@@ -1354,6 +1354,32 @@
       }
     },
     {
+      "tool": "setSustainmentAppWriters",
+      "method": "POST",
+      "path": "/sustainments/{id}/app/writers",
+      "idArg": "id",
+      "summary": "Decide who may write a free-standing app data",
+      "area": "sustainment",
+      "required": [
+        "id",
+        "writers"
+      ],
+      "params": {
+        "id": {
+          "type": "string",
+          "description": "Sustainment の UUID"
+        },
+        "writers": {
+          "type": "string",
+          "enum": [
+            "members",
+            "owners"
+          ],
+          "description": "members は全員（viewer を除く）、owners は作った人と owner だけ"
+        }
+      }
+    },
+    {
       "tool": "updateSustainmentAppData",
       "method": "PATCH",
       "path": "/sustainments/{id}/app/data",
