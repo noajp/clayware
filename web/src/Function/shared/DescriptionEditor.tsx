@@ -51,7 +51,7 @@ export function DescriptionEditor({ value, onSave, onChange, placeholder, readOn
   };
 
   if (readOnly) {
-    if (!value.trim()) return emptyText ? <p className="text-[13px] leading-relaxed text-muted-foreground">{emptyText}</p> : null;
+    if (!value.trim()) return emptyText ? <p className="text-[15px] leading-relaxed text-muted-foreground">{emptyText}</p> : null;
     return <NoteEditor key={rev} compact editable={false} initialHtml={html} />;
   }
   return (

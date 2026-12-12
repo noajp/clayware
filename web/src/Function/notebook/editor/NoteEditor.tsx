@@ -708,7 +708,7 @@ export const NoteEditor = forwardRef<NoteEditorHandle, NoteEditorProps>(function
         state,
         editable: canEdit,
         attributes: (s) => ({
-          class: `note-editor no-focus-ring outline-none leading-[1.65] text-foreground ${compact ? 'note-compact min-h-[36px] text-[13px]' : 'min-h-[300px] text-[15px]'}`,
+          class: `note-editor no-focus-ring outline-none leading-[1.65] text-foreground ${compact ? 'note-compact min-h-[36px] text-[15px]' : 'min-h-[300px] text-[15px]'}`,
           'data-empty': isEmptyDoc(s.doc) ? 'true' : 'false',
           'data-placeholder': placeholderRef.current,
           spellcheck: 'false',
