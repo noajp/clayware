@@ -723,9 +723,9 @@ export async function execute(a: ExecArgs): Promise<void> {
   const eagerTools = new Set(["save_artifact", "finish"]);
   const rawBaseTools: RunToolDef[] = baseAgentTools()
     // A definition that restricts the web restricts every outside read:
-    // socialSearch fetches public APIs directly, so it leaves with the
+    // socialSearch and imageSearch fetch public APIs directly, so they leave with the
     // web tools rather than walking around the policy.
-    .filter((t) => !(parsedAll?.webPolicy && t.name === "socialSearch"))
+    .filter((t) => !(parsedAll?.webPolicy && (t.name === "socialSearch" || t.name === "imageSearch")))
     .map((t) => !external && eagerTools.has(t.name) ? { ...t, eagerInputStreaming: true } : t);
   const liveTools: RunToolDef[] = withDeferral(
     [
