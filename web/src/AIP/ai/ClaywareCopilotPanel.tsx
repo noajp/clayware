@@ -621,7 +621,7 @@ export function ClaywareCopilotPanel({ open, onOpenChange, subject = null, varia
         className={`max-h-48 w-full resize-none overflow-hidden bg-transparent leading-[1.55] text-foreground placeholder:text-muted-foreground/60 disabled:opacity-60 ${
           page ? 'min-h-[52px] px-4 pb-1.5 pt-3.5 text-[14px]' : 'min-h-[34px] px-2.5 py-2 text-[12.5px]'
         }`}
-        style={{ fontWeight: 400 }}
+        style={{ fontWeight: 'var(--font-weight-normal)' }}
       />
       {/* The pop-up's composer is the text alone: Enter sends, a file comes in by
           paste or drop, and the model is the one last chosen on the Agent screen.

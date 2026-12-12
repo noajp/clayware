@@ -261,7 +261,7 @@ export function CommentComposer({
           aria-label={t('Comment')}
           rows={1}
           className="max-h-40 min-h-[24px] flex-1 resize-none overflow-hidden bg-transparent px-1.5 py-1 text-[13px] leading-[1.5] text-foreground outline-none placeholder:text-muted-foreground/70 no-focus-ring"
-          style={{ fontWeight: 400 }}
+          style={{ fontWeight: 'var(--font-weight-normal)' }}
           onKeyDown={(e) => {
             onKeyDown?.(e);
             if (e.defaultPrevented || e.nativeEvent.isComposing) return; // mid-IME

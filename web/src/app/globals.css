@@ -249,13 +249,13 @@
      the lightness steps are preserved, only the blue cast is removed. The
      backdrop (the rail and the gaps between islands) is lifted a little off
      black so the rail reads as a place, not a hole. */
-  --surface-bg:      #111113;
-  --surface-raised:  #19191b;
-  --surface-strong:  #2a2a2d;
-  --surface-muted:   #202022;
-  --surface-overlay: #2a2a2c; /* menus and popovers: a light notch above the island, not a dark hole */
+  --surface-bg:      #19191b;
+  --surface-raised:  #1e1e20;
+  --surface-strong:  #2f2f32;
+  --surface-muted:   #252527;
+  --surface-overlay: #2f2f31; /* menus and popovers: a light notch above the island, not a dark hole */
   /* Right-rail cards lift a notch off the main island. */
-  --surface-rail:    #222224;
+  --surface-rail:    #272729;
   --surface-card:    var(--surface-rail);
 
   /* ---- Syntax — Dark ---- */
@@ -332,7 +332,7 @@
   /* Sidebar row highlight goes DARKER than sidebar bg (lch 19) — settles
      toward black rather than lifting up. Active uses full opacity; hover
      classes blend at /50 for a barely-there "you're hovering" hint. */
-  --sidebar-accent:           #252528;
+  --sidebar-accent:           #2a2a2d;
   --sidebar-accent-foreground: var(--text-primary);
   --sidebar-border:           var(--border-subtle);
   --sidebar-ring:             var(--accent-hover);
@@ -347,13 +347,13 @@
    re-toning only the surface ramp; White re-tones the light ramp over :root.
    ============================================ */
 .theme-black {
-  --surface-bg:      #0d0d0d;
-  --surface-raised:  #0d0d0d;
-  --surface-strong:  #1f1f1f;
-  --surface-muted:   #171717;
-  --surface-overlay: #212121;
-  --surface-rail:    #191919;
-  --sidebar-accent:  #1f1f1f;
+  --surface-bg:      #19191b;
+  --surface-raised:  #19191b;
+  --surface-strong:  #2b2b2e;
+  --surface-muted:   #232325;
+  --surface-overlay: #2d2d30;
+  --surface-rail:    #252527;
+  --sidebar-accent:  #2b2b2e;
   /* Flat, as White is: cards are the island's black, set apart by their rims. */
   --surface-card:    var(--surface-raised);
 }
@@ -462,6 +462,9 @@
    medium / semibold / bold utilities across the app remap here.
    ============================================ */
 @theme {
+  /* Body text sits at 450, a touch above Inter's regular, so Latin reads as
+     firmly as it does in Linear at the same size. */
+  --font-weight-normal: 450;
   --font-weight-medium: 510;
   --font-weight-semibold: 590;
   --font-weight-bold: 620;
@@ -483,7 +486,7 @@
    Inter has no Japanese glyphs, so they fall to the system font, whose
    next face up from regular is a visibly bolder one: at the UI's medium
    (510) and semibold (590) a Japanese word read a step heavier than the
-   Latin beside it. "Clayware JP" holds only Japanese (unicode-range) and maps
+   Latin beside it. The body weight (450) stays in the W3 band. "Clayware JP" holds only Japanese (unicode-range) and maps
    each weight band to the Hiragino face that matches Inter's look, with
    the common Japanese fonts of other systems after it. Japanese glyphs fill
    most of the em box (a kanji stands 0.90em and a kana 0.82em against
@@ -493,14 +496,14 @@
 @font-face {
   font-family: "Clayware JP";
   src: local("HiraginoSans-W3"), local("Hiragino Sans W3"), local("YuGothic-Regular"), local("Yu Gothic UI"), local("NotoSansJP-Regular"), local("Meiryo");
-  font-weight: 100 449;
+  font-weight: 100 479;
   unicode-range: U+3000-303F, U+3040-30FF, U+31F0-31FF, U+3400-4DBF, U+4E00-9FFF, U+F900-FAFF, U+FF00-FFEF;
   size-adjust: 95%;
 }
 @font-face {
   font-family: "Clayware JP";
   src: local("HiraginoSans-W4"), local("Hiragino Sans W4"), local("YuGothic-Medium"), local("Yu Gothic UI Semibold"), local("NotoSansJP-Medium"), local("Meiryo");
-  font-weight: 450 569;
+  font-weight: 480 569;
   unicode-range: U+3000-303F, U+3040-30FF, U+31F0-31FF, U+3400-4DBF, U+4E00-9FFF, U+F900-FAFF, U+FF00-FFEF;
   size-adjust: 95%;
 }
@@ -533,10 +536,10 @@ body {
   font-size: 13px;          /* keep UI density; spec base 16px applies to long-form text */
   line-height: 1.45;
   /* Regular by default. Weight is kept for what leads — titles, the selected
-     row, a button label — so it means something where it appears. Japanese
-     falls back to Hiragino, whose next face up is a visibly bolder one, so a
-     heavier body weight turns every Japanese line semi-bold. */
-  font-weight: 400;
+     row, a button label — so it means something where it appears. 450, not
+     400: Inter at 400 reads thin on a dark surface. Japanese keeps its W3
+     face at this weight (the "Clayware JP" bands above). */
+  font-weight: var(--font-weight-normal);
   letter-spacing: 0;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
@@ -545,7 +548,7 @@ body {
 }
 
 input, textarea, [contenteditable], [contenteditable] * {
-  font-weight: 400;
+  font-weight: var(--font-weight-normal);
 }
 
 /* Creation titles retain the shared bold heading weight while editing. */
