@@ -8,7 +8,7 @@ const json = (value: unknown) => JSON.stringify(value).replace(/</g, '\\u003c');
 // no child frames allowed there is no fresh window to fetch them back from.
 const NO_WEBRTC = `(()=>{for(const k of ['RTCPeerConnection','webkitRTCPeerConnection','RTCDataChannel','RTCSessionDescription','RTCIceCandidate','RTCRtpSender','RTCRtpReceiver','RTCRtpTransceiver']){try{Object.defineProperty(window,k,{value:undefined,writable:false,configurable:false});}catch{}}})();`;
 
-export function appDocument(source: AppSource, state: AppState, context: { objectId: string; objectName: string }, channel: string, theme: Record<string, string>, libraryCode: string[] = []) {
+export function appDocument(source: AppSource, state: AppState, context: { objectId: string; objectName: string; viewer?: { id: string; name: string; role: string } | null }, channel: string, theme: Record<string, string>, libraryCode: string[] = []) {
   const app = parseAppSource(source);
   const bootstrap = `
 const channel=${json(channel)};
