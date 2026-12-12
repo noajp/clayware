@@ -18,7 +18,7 @@ function fakeFetch(seen: string[] = []) {
   return async (url: string, init?: { body?: string }) => {
     seen.push(url + ' ' + decodeURIComponent((init?.body ?? '').replace(/^data=/, '')));
     const body = url.includes('photon') ? PHOTON : OVERPASS;
-    return { ok: true, status: 200, json: async () => body };
+    return { ok: true, status: 200, json: async () => body, text: async () => JSON.stringify(body) };
   };
 }
 
@@ -49,7 +49,7 @@ describe('B6 place search', () => {
   it('falls back to an exact-name Overpass search when Photon refuses', async () => {
     const fetch403 = async (url: string) => url.includes('photon')
       ? { ok: false, status: 403, json: async () => ({}) }
-      : { ok: true, status: 200, json: async () => ({ elements: [{ type: 'node', id: 9, lat: 35.7032, lon: 139.5797, tags: { name: '吉祥寺駅', railway: 'station' } }] }) };
+      : { ok: true, status: 200, text: async () => JSON.stringify({ elements: [{ type: 'node', id: 9, lat: 35.7032, lon: 139.5797, tags: { name: '吉祥寺駅', railway: 'station' } }] }), json: async () => ({ elements: [{ type: 'node', id: 9, lat: 35.7032, lon: 139.5797, tags: { name: '吉祥寺駅', railway: 'station' } }] }) };
     const out = await runPlaceSearch({ query: '吉祥寺駅' }, fetch403);
     expect(out.ok).toBe(true);
     expect((out.data as { places: Record<string, unknown>[] }).places[0]).toMatchObject({ name: '吉祥寺駅', kind: 'railway=station' });

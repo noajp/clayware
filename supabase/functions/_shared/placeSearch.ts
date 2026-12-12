@@ -21,23 +21,38 @@ export const OVERPASS_FALLBACK_URL = "https://overpass.kumi.systems/api/interpre
  *  production on 2026-12-12, while the same query returned 15 cafes in
  *  Turbo), so an error or an empty answer is asked once more of the kumi
  *  instance, which invites any project. */
+const overpassAttempts: string[] = [];
+
 async function overpass(fetchImpl: typeof fetch, ql: string): Promise<Record<string, unknown>> {
   let last: Record<string, unknown> = {};
   let failure = "";
-  for (const url of [OVERPASS_URL, OVERPASS_FALLBACK_URL]) {
+  overpassAttempts.length = 0;
+  const tries: [string, string, string][] = [
+    [OVERPASS_URL, "application/x-www-form-urlencoded", `data=${encodeURIComponent(ql)}`],
+    [OVERPASS_FALLBACK_URL, "application/x-www-form-urlencoded", `data=${encodeURIComponent(ql)}`],
+    [OVERPASS_FALLBACK_URL, "text/plain", ql],
+  ];
+  for (const [url, type, body] of tries) {
     try {
       const res = await fetchImpl(url, {
         method: "POST",
-        headers: { "content-type": "application/x-www-form-urlencoded", accept: "application/json", "user-agent": UA },
-        body: `data=${encodeURIComponent(ql)}`,
+        headers: { "content-type": type, accept: "application/json", "user-agent": UA },
+        body,
         signal: AbortSignal.timeout(40_000),
       });
+      const text = await res.text();
+      let data: Record<string, unknown> = {};
+      try { data = JSON.parse(text) as Record<string, unknown>; } catch { /* an HTML refusal */ }
+      overpassAttempts.push(`${new URL(url).host} ${res.status} elements=${rows(data.elements).length}${str(data.remark) ? ` remark=${str(data.remark)}` : ""}${Object.keys(data).length ? "" : ` body=${text.slice(0, 120).replace(/\s+/g, " ")}`}`);
       if (!res.ok) { failure = `Overpass HTTP ${res.status}`; continue; }
-      last = await res.json() as Record<string, unknown>;
+      last = data;
       if (rows(last.elements).length) return last;
-    } catch (e) { failure = e instanceof Error ? e.message : String(e); }
+    } catch (e) {
+      failure = e instanceof Error ? e.message : String(e);
+      overpassAttempts.push(`${new URL(url).host} error ${failure}`);
+    }
   }
-  if (!Object.keys(last).length && failure) throw new Error(failure);
+  if (!Object.keys(last).length && failure) throw new Error(`${failure} (${overpassAttempts.join("; ")})`);
   return last;
 }
 
@@ -273,12 +288,12 @@ export async function runPlaceSearch(
       if (!center) return { ok: false, error: `「${near}」の場所が分かりませんでした` };
       const radius = Math.min(5000, Math.max(100, Math.floor(num(input.radiusMeters) ?? 800)));
       const places = await around(fetchImpl, center, kind, radius, limit);
-      return { ok: true, data: { center, kind, radiusMeters: radius, places, attribution: "© OpenStreetMap contributors" } };
+      return { ok: true, data: { center, kind, radiusMeters: radius, places, ...(places.length ? {} : { note: `周辺検索の応答: ${overpassAttempts.join("; ")}` }), attribution: "© OpenStreetMap contributors" } };
     }
     const query = str(input.query).trim() || near;
     if (!query) return { ok: false, error: "query か near+kind が要ります" };
     const places = await geocode(fetchImpl, query, limit);
-    return { ok: true, data: { query, places, attribution: "© OpenStreetMap contributors" } };
+    return { ok: true, data: { query, places, ...(places.length ? {} : { note: `周辺検索の応答: ${overpassAttempts.join("; ")}` }), attribution: "© OpenStreetMap contributors" } };
   } catch (e) {
     return { ok: false, error: e instanceof Error ? e.message : String(e) };
   }
