@@ -10,6 +10,7 @@
 //   - the row was an <li onClick>: no role, no tabIndex, no key handler, so
 //     the entire feed was unreachable without a mouse.
 
+import { getQueryClient } from '@/lib/queryClient';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useSyncExternalStore, type ReactNode } from 'react';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
@@ -49,6 +50,8 @@ vi.mock('@/hooks/useSupabase', () => ({
   markAllNotificationsRead: vi.fn().mockResolvedValue(undefined),
   archiveNotification: vi.fn().mockResolvedValue(undefined),
   fetchElementWithDetails: (...a: unknown[]) => fetchElementWithDetails(...a),
+  // Reading ahead finds nothing: each test's open is its own read.
+  fetchElementsWithDetails: vi.fn().mockResolvedValue([]),
   // Stands in for the shared store: the sidebar list and the reader both
   // read one feed and drive it through the setter, exactly as the real hook does.
   useNotifications: () => {
@@ -116,6 +119,8 @@ function InboxView(props: { onViewChange?: (view: string) => void; onNavigate?: 
 }
 
 beforeEach(() => {
+  // An Element read in one test is not held into the next.
+  getQueryClient().clear();
   feed = [notification()];
   selectInboxNotification(null);
   markNotificationRead.mockClear();

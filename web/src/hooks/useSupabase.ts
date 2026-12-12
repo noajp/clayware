@@ -54,6 +54,7 @@ export {
   deleteElements,
   fetchElementApprovals,
   fetchElementWithDetails,
+  fetchElementsWithDetails,
   getElementEdges,
   removeElementAssignee,
   removeElementFromObject,
