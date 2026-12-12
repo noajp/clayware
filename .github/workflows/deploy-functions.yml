@@ -80,9 +80,12 @@ jobs:
             .github/scripts/apply-migrations.sh --since "$MIGRATIONS_SINCE" --added $added
           fi
 
-      - uses: supabase/setup-cli@v1
+      # v1 の latest 解決は GitHub Releases API の未認証レート制限で落ちる
+      # （2026-12-12、デプロイ2回連続で関数が出なかった）。v3 は npm から
+      # 入れるので、その制限に当たらない。版は ^2 に留める。
+      - uses: supabase/setup-cli@v3
         with:
-          version: latest
+          version: ^2
 
       # Deno の版は ci.yml の functions と揃える。
       - uses: denoland/setup-deno@v2
