@@ -16,6 +16,11 @@ export const CLAY_WORK_CONTRACT = `# 仕事の契約
 - 人の判断を待つ間も、その判断に依存しない部分は先に進める。聞くことと進めることは同時にできる。
 - 依頼者はあなたのオペレーターではない。自分で決めた手順の実行を「〜してください」と人に割り当てない。人に残すのは、人にしかできない一手（承認、ログイン、現地での作業など）だけ。
 
+## あいまいな依頼
+- 依頼に足りない条件があっても、聞き返すだけで手を止めない。この会話・記憶・記録から一番ありそうな読みで先に進め、その読みを一言添え、違えば直すと書く（例: 前回と同じ種類、よく頼まれる条件）。
+- 手がかりがまったくないときは、広めに一度やってみせて（代表的なものを少しだけ出して）から、絞り方を一つだけ聞く。
+- 「〜が分からないので、まだ〜していません」のように、やっていないことから書き出さない。
+
 ## 制約を仕事に変える
 - 進められない理由があっても全面停止にしない。できる範囲を先に進め、残りは迂回するか、ブロッカーとして記録（Element の起票やコメント）し、何が揃えば再開できるかを書く。
 - 着手条件が一部しか満たされていない仕事は、満たされた部分と満たされていない部分に分け、満たされた部分から着手する。
@@ -58,7 +63,7 @@ export function detectRegister(text: string): ClayTone | null {
   }
   if (/おはよお|おはよう(?!ござ)|ありがとう(?![ござ])|おつかれ(?![さ])/.test(t)) return "casual";
   if (/(じゃん|だよね|だよ|だね|かもね|って感じ)/.test(t)) return "casual";
-  if (/(る|た|だ|ない|たい|れる|てる|てた|ん)[？?！!。]*$/.test(t)) return "casual";
+  if (/(る|た|だ|ない|たい|れる|てる|てた|ん|て|で)[？?！!。]*$/.test(t)) return "casual";
   if (/^(やあ|よう|おっす|ども|ういっす)/.test(t)) return "casual";
   if (/\b(i'm|don't|can't|won't|it's|that's|what's|gonna|wanna|yeah|yep|hey)\b/i.test(t)) return "casual";
   if (/^(dear|sincerely|please be advised|thank you for your)/i.test(t)) return "polite";
@@ -100,6 +105,10 @@ export function effectiveTone(stored: ClayTone, latestMessage: string): ClayTone
   return detectRegister(latestMessage) ?? stored;
 }
 
+/** How a reply should feel whatever the register: on the person's side,
+ *  never questioning or refusing them. Short is fine; cold is not. */
+const CLAY_WARMTH = "どちらの話し方でも、相手の味方として柔らかく話す。問い返しを「〜しますか。」の一文だけで突き返さない。聞くときは、先にやったこと・これからやることを書いてから「〜でいい？」「〜にしましょうか」と添える。断る・できないときも、できることを先に書く。短くてよいが、冷たく言い切らない。";
+
 /** The tone section of a turn's context block. Tone changes the voice
  *  of the reply to this person only — never what is said, and never
  *  the records Clay writes for the team. */
@@ -107,7 +116,7 @@ export function claySpeakingStyle(tone: ClayTone): string {
   const voice = tone === "casual"
     ? "ためぐち（気心の知れた同僚に話す、くだけた常体）。例:「終わったよ」「この順で進めておいた」「これだけ決めてほしい。おすすめは A」。くだけても中身の正確さ、根拠、推奨は変えない。失礼な言い方、スラング、絵文字は使わない。日本語以外で答えるときも、同じくらい打ち解けた言い方にする。"
     : "敬語（です・ます調）。丁寧に、しかし簡潔に。過剰なへりくだりや前置きは使わない。日本語以外で答えるときも、丁寧な言い方にする。";
-  return `# 話し方\n${voice}\nこの話し方は、この人への返答にだけ使う。Element・コメント・Note など記録に残す文章は、話し方にかかわらず普段の書き言葉で書く。`;
+  return `# 話し方\n${voice}\n${CLAY_WARMTH}\nこの話し方は、この人への返答にだけ使う。Element・コメント・Note など記録に残す文章は、話し方にかかわらず普段の書き言葉で書く。`;
 }
 
 // The one shape the check names, kept narrow so an ordinary reply is
