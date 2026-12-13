@@ -739,7 +739,9 @@ button, a, input, select, textarea {
 /* Clay's mark at work (ui/icons/ClayMark): one 8s loop — the frame spins a
    full turn, the eyes look left and right, the face divides into two
    hexagons and then four, they come back together into one, and it blinks.
-   Every part turns or moves about the hexagon's centre. */
+   Every part turns or moves about the hexagon's centre. It plays under
+   reduced motion too: the person who owns the product chose to keep Clay's
+   mark alive, and it is small and stops when the work does. */
 .clay-mark g, .clay-mark path { transform-box: view-box; transform-origin: 12px 12px; }
 .clay-mark-cell { opacity: 0; }
 @keyframes clay-spin  { 0% { rotate: 0deg; } 14%, 100% { rotate: 360deg; } }
@@ -760,7 +762,6 @@ button, a, input, select, textarea {
 .clay-mark-working .clay-mark-cell-2 { animation: clay-cell-2 8s cubic-bezier(0.34, 1.3, 0.64, 1) infinite; }
 .clay-mark-working .clay-mark-cell-3 { animation: clay-cell-3 8s cubic-bezier(0.34, 1.3, 0.64, 1) infinite; }
 .clay-mark-working .clay-mark-cell-4 { animation: clay-cell-4 8s cubic-bezier(0.34, 1.3, 0.64, 1) infinite; }
-@media (prefers-reduced-motion: reduce) { .clay-mark-working * { animation: none !important; } }
 
 /* A word of an answer still arriving: it resolves out of blur as it lands. */
 @keyframes word-in { from { opacity: 0; filter: blur(6px); } to { opacity: 1; filter: blur(0); } }
