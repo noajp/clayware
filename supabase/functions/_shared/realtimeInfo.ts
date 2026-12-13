@@ -2,12 +2,14 @@
 // each figure belongs to kept attached. Datetime is the server clock in a
 // named IANA zone; Japanese weather is the Japan Meteorological Agency's
 // published forecast (Public Data License 1.0, source and editing stated);
-// news is the GDELT Project's DOC 2.0 article index (commercial use with
-// citation, one request at a time and no retry on a rate limit); currency
+// currency
 // is the ECB's daily euro reference fixing, for information only and never
 // dressed up as a tradable intraday quote.
 //
-// Exchange stock quotes are deliberately not built in from a keyless feed:
+// News and exchange stock quotes are deliberately not built in from a
+// keyless feed. GDELT DOC 2.0 returned HTTP 429 from production on
+// 2026-12-13, so Clayware does not keep asking it; news is read through
+// web_search and the articles themselves (researchMethod.ts).
 // the free tiers found on 2026-12-13 were personal/non-commercial or did
 // not grant business display rights. Clay reads those through web_search
 // and must state the source, timestamp, and delay it actually saw.
@@ -15,23 +17,19 @@
 import type { ToolDef, ToolResult } from "./boardTools.ts";
 
 export const JMA_AREA_URL = "https://www.jma.go.jp/bosai/common/const/area.json";
-export const GDELT_DOC_URL = "https://api.gdeltproject.org/api/v2/doc/doc";
 export const ECB_DAILY_URL = "https://www.ecb.europa.eu/stats/eurofxref/eurofxref-daily.xml";
 
 export const REALTIME_INFO_TOOLS: ToolDef[] = [
   {
     name: "realtimeInfo",
     description:
-      "今に結び付いた事実を一次の公開ソースで引く。kind=datetime は IANA 時間帯での現在日時、weather は気象庁の日本の天気予報（都道府県・地域・市町村名、発表時刻つき）、news は GDELT の直近ニュース記事索引（検索語、GDELT が見た時刻つき。本文一致なので見出し一致とは限らない）、fx は ECB の日次ユーロ参照レートから見た通貨ペア（固定日つき。取引価格や場中価格ではない）。株価・指数の気配は権利のある鍵なしフィードが無いので web_search で読み、出典・時刻・遅延を明記する。",
+      "今に結び付いた事実を一次の公開ソースで引く。kind=datetime は IANA 時間帯での現在日時、weather は気象庁の日本の天気予報（都道府県・地域・市町村名、発表時刻つき）、fx は ECB の日次ユーロ参照レートから見た通貨ペア（固定日つき。取引価格や場中価格ではない）。ニュースと株価・指数は権利のある安定した鍵なしフィードが無いので web_search で探し、記事や取引所・指数の公式ページを直接読んで、出典・発表時刻や日付・遅延を明記する。",
     input_schema: {
       type: "object",
       properties: {
-        kind: { type: "string", enum: ["datetime", "weather", "news", "fx"], description: "引く情報の種類" },
+        kind: { type: "string", enum: ["datetime", "weather", "fx"], description: "引く情報の種類" },
         timezone: { type: "string", description: "datetime の IANA 時間帯（既定 Asia/Tokyo）" },
         place: { type: "string", description: "weather の日本の都道府県・地域・市町村名（例: 東京都、武蔵野市）" },
-        query: { type: "string", description: "news の検索語。会社名などは引用符で囲むと句として探す" },
-        hours: { type: "integer", minimum: 1, maximum: 2160, description: "news を直近この時間に絞る（既定 24）" },
-        limit: { type: "integer", minimum: 1, maximum: 25, description: "news の最大件数（既定 10）" },
         from: { type: "string", description: "fx の元の通貨コード（既定 USD）" },
         to: { type: "string", description: "fx の先の通貨コード（既定 JPY）" },
       },
@@ -41,7 +39,6 @@ export const REALTIME_INFO_TOOLS: ToolDef[] = [
     examples: [
       { kind: "datetime", timezone: "Asia/Tokyo" },
       { kind: "weather", place: "武蔵野市" },
-      { kind: "news", query: "\"artificial intelligence\" Japan", hours: 24, limit: 8 },
       { kind: "fx", from: "USD", to: "JPY" },
     ],
   },
@@ -228,53 +225,6 @@ async function weather(fetchImpl: typeof fetch, input: Record<string, unknown>):
   };
 }
 
-function gdeltDate(v: string): string {
-  const m = v.match(/^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})Z$/);
-  return m ? `${m[1]}-${m[2]}-${m[3]}T${m[4]}:${m[5]}:${m[6]}Z` : v;
-}
-
-async function news(fetchImpl: typeof fetch, input: Record<string, unknown>): Promise<ToolResult> {
-  const query = str(input.query).trim().slice(0, 300);
-  if (!query) return { ok: false, error: "news には検索語 query が要ります" };
-  const hours = Math.min(2160, Math.max(1, Math.floor(num(input.hours) ?? 24)));
-  const limit = Math.min(25, Math.max(1, Math.floor(num(input.limit) ?? 10)));
-  const p = new URLSearchParams({
-    query,
-    mode: "ArtList",
-    format: "json",
-    maxrecords: String(limit),
-    timespan: `${hours}h`,
-    sort: "DateDesc",
-  });
-  // GDELT asks for at most one request every five seconds. This tool makes
-  // one request and never retries a refusal into a second one.
-  const text = await getText(fetchImpl, `${GDELT_DOC_URL}?${p}`);
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(text);
-  } catch {
-    throw new Error(`GDELT がJSONを返しませんでした: ${text.trim().slice(0, 200)}`);
-  }
-  return {
-    ok: true,
-    data: {
-      kind: "news",
-      query,
-      hours,
-      articles: rows(record(parsed).articles).map((a) => ({
-        title: str(a.title),
-        url: str(a.url),
-        domain: str(a.domain),
-        seenAt: gdeltDate(str(a.seendate)),
-        language: str(a.language),
-        sourceCountry: str(a.sourcecountry),
-      })),
-      source: "The GDELT Project (https://www.gdeltproject.org/)",
-      note: "seenAt はGDELTが記事を見た時刻で、発表時刻そのものではありません。本文一致のため見出しに検索語が無い記事も混ざります。重要な記事はURL先を直接読んでください。",
-    },
-  };
-}
-
 async function fx(fetchImpl: typeof fetch, input: Record<string, unknown>): Promise<ToolResult> {
   const from = (str(input.from).trim() || "USD").toUpperCase();
   const to = (str(input.to).trim() || "JPY").toUpperCase();
@@ -321,9 +271,8 @@ export async function runRealtimeInfo(
     switch (str(input.kind)) {
       case "datetime": return datetime(input, now);
       case "weather": return await weather(fetchImpl, input);
-      case "news": return await news(fetchImpl, input);
       case "fx": return await fx(fetchImpl, input);
-      default: return { ok: false, error: "kind は datetime / weather / news / fx のどれかです" };
+      default: return { ok: false, error: "kind は datetime / weather / fx のどれかです" };
     }
   } catch (e) {
     return { ok: false, error: e instanceof Error ? e.message : String(e) };
