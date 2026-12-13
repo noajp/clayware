@@ -24,7 +24,7 @@ export default function SharedApp({ params }: { params: Promise<{ token: string 
   return (
     <main className="mx-auto max-w-4xl px-4 py-6">
       <AppRuntime source={app.source} state={{}} objectId="shared" objectName={app.name}
-        viewer={null} preview={false} readOnly onSave={async () => ({})} onReady={() => {}} />
+        viewer={null} preview={false} readOnly hideStatus onSave={async () => ({})} onReady={() => {}} />
     </main>
   );
 }

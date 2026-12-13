@@ -1,6 +1,6 @@
 'use client';
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
-import { appDocument } from './runtime';
+import { appDocument, documentTheme } from './runtime';
 import { parseAppState, stableJson, type AppSource, type AppState } from './model';
 
 // The frame takes its content's height, within these bounds; past the upper
@@ -8,7 +8,9 @@ import { parseAppState, stableJson, type AppSource, type AppState } from './mode
 const MIN_FRAME_HEIGHT = 120;
 const MAX_FRAME_HEIGHT = 2400;
 
-export function AppRuntime({ source, state, objectId, objectName, preview, readOnly, onSave, onReady, onReadContext, onReadSpace, libraryCode, viewer, onRuntimeError, screen }: {
+export function AppRuntime({ source, state, objectId, objectName, preview, readOnly, onSave, onReady, onReadContext, onReadSpace, libraryCode, viewer, onRuntimeError, screen, hideStatus = false }: {
+  /** A page standing alone shows its content, not the host save line. */
+  hideStatus?: boolean;
   screen?: string | null;
   onRuntimeError?: (message: string) => void;
   viewer?: { id: string; name: string; role: string } | null;
@@ -28,14 +30,7 @@ export function AppRuntime({ source, state, objectId, objectName, preview, readO
     return { channel, html: appDocument(source, state, { objectId, objectName, viewer: viewer ?? null, screen: screen ?? null }, channel, {}, libraryCode) };
   });
   const sendTheme = useCallback((type: 'start' | 'theme') => {
-    const styles = getComputedStyle(window.document.documentElement);
-    const theme: Record<string, string> = {};
-    // Include referenced tokens too: custom property values can contain var().
-    for (let index = 0; index < styles.length; index++) {
-      const name = styles.item(index);
-      if (name.startsWith('--')) theme[name] = styles.getPropertyValue(name);
-    }
-    frame.current?.contentWindow?.postMessage({ channel: document.channel, type, theme }, '*');
+    frame.current?.contentWindow?.postMessage({ channel: document.channel, type, theme: documentTheme() }, '*');
   }, [document.channel]);
   useEffect(() => {
     const observer = new MutationObserver(() => sendTheme('theme'));
@@ -139,7 +134,7 @@ export function AppRuntime({ source, state, objectId, objectName, preview, readO
   }, [document, preview, source.usesObjectData, source.usesSpaceData, sendTheme, pushState, pushIfMoved]);
   return <div className="space-y-2">
     <iframe ref={frame} title={`${preview ? 'Preview: ' : ''}${source.title}`} srcDoc={document.html} onLoad={() => sendTheme('start')} sandbox="allow-scripts" referrerPolicy="no-referrer" style={{ height }} className="w-full rounded-md border-0 bg-background" />
-    <p role="status" className="text-[12px] leading-4 text-muted-foreground">{status}</p>
+    {!hideStatus && <p role="status" className="text-[12px] leading-4 text-muted-foreground">{status}</p>}
     {error && <p role="alert" className="text-[13px] leading-5 text-destructive">{error}</p>}
   </div>;
 }

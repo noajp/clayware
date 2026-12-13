@@ -58,7 +58,7 @@ export function parseAppScreens(value: unknown): AppScreen[] {
 
 /** Pure. The builder's answer as an app, or why it is not one. The same
  *  bounds the page enforces when it runs the app (generated/model.ts). */
-export function parseSustainmentApp(value: unknown): SustainmentAppSource {
+export function parseSustainmentApp(value: unknown, kind: string = "app"): SustainmentAppSource {
   if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error("the app is not an object");
   const v = value as Record<string, unknown>;
   for (const key of ["title", "html", "css", "js", "dataGuide", "layout", "actionsJson", "screensJson"]) {
@@ -90,6 +90,9 @@ export function parseSustainmentApp(value: unknown): SustainmentAppSource {
   try { screens = parseAppScreens(JSON.parse(String(v.screensJson))); }
   catch (e) { throw new Error(`screensJson is not declared screens: ${e instanceof Error ? e.message : String(e)}`); }
   if (screens.length && !/clayware\.(screen|onScreen|context\.screen)/.test(app.js)) throw new Error("screens are declared but the js never reads clayware.screen or clayware.onScreen");
+  if (kind === "static" && (actions.length || screens.length || /\b(?:clayware|alcon)\s*(?:\.\s*(?:save|readContext|readSpace)\b|\[\s*["'](?:save|readContext|readSpace)["']\s*\])/.test(app.js))) {
+    throw new Error("a static page has no actions, host screens, saved state or host data reads");
+  }
   return { title: app.title, html: app.html, css: app.css, js: app.js, dataGuide: app.dataGuide, layout: app.layout, actions, screens };
 }
 
@@ -161,7 +164,7 @@ export async function buildSustainmentApp(
       model: APP_BUILDER_MODEL,
       system: kind === "static" ? APP_BUILDER_SYSTEM + `
 
-This one is static: its content is fixed at build time and nobody's input is ever saved. Everything it shows lives in the code itself. Never call clayware.save, declare no actions ([]), and dataGuide says the content is in the code. Interactivity that needs no memory (filtering, sorting, a calculator, switching views) is welcome; forms that pretend to keep something are not.` : APP_BUILDER_SYSTEM,
+This one is static: its content is fixed at build time and nobody's input is ever saved. Everything it shows lives in the code itself. Never call clayware.save, declare no actions ([]), and dataGuide says the content is in the code. Interactivity that needs no memory (filtering, sorting, a calculator, switching views) is welcome; forms that pretend to keep something are not. This overrides the host-frame shape above: declare no screens ([]), because the page may be opened by a public link or as one HTML file with no Clayware sidebar. Draw any in-page navigation it needs itself, and include the heading the page needs to stand alone.` : APP_BUILDER_SYSTEM,
       user: JSON.stringify({
         appName: name,
         request,
@@ -182,7 +185,7 @@ This one is static: its content is fixed at build time and nobody's input is eve
     });
     costUsd += spent;
     try {
-      return { source: parseSustainmentApp(data), costUsd };
+      return { source: parseSustainmentApp(data, kind), costUsd };
     } catch (e) {
       problem = e instanceof Error ? e.message : String(e);
     }
@@ -428,6 +431,7 @@ export async function runAppTool(
       return { ok: true, data: { id, name: row.name, revision: row.app_revision, actions: row.app_source.actions ?? [] } };
     }
     if (name === "invokeSustainmentAppAction") {
+      if (row.app_kind === "static") return { ok: false, error: "static には保存されるデータもアクションもありません" };
       const action = (row.app_source.actions ?? []).find((a) => a.name === input.action);
       if (!action) return { ok: false, error: "そのアクションはありません。listSustainmentAppActions を見てください" };
       const given = input.input ?? {};
@@ -535,6 +539,7 @@ export async function runAppTool(
       return { ok: true, data: { id, writers: input.writers } };
     }
     // updateSustainmentAppData
+    if (row.app_kind === "static") return { ok: false, error: "static には保存されるデータがありません" };
     const set = input.set ?? {};
     const unset = input.unset ?? [];
     if (!set || typeof set !== "object" || Array.isArray(set)) throw new Error("set はオブジェクトで渡してください");

@@ -1,5 +1,20 @@
 import { type AppSource, type AppState, parseAppSource } from './model';
 const json = (value: unknown) => JSON.stringify(value).replace(/</g, '\\u003c');
+const escapeText = (value: string) => value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+/** The host document's design variables, at the values showing now. The
+ *  frame and a one-file export take the same reading, so neither carries
+ *  a second copy of the palette. */
+export function documentTheme(): Record<string, string> {
+  const styles = getComputedStyle(window.document.documentElement);
+  const theme: Record<string, string> = {};
+  // Include referenced tokens too: custom property values can contain var().
+  for (let index = 0; index < styles.length; index++) {
+    const name = styles.item(index);
+    if (name.startsWith('--')) theme[name] = styles.getPropertyValue(name);
+  }
+  return theme;
+}
 // connect-src stops fetch and WebSocket, but a peer connection's ICE traffic
 // (STUN / TURN) is outside it, so an app could still send data out over
 // WebRTC. CSP's `webrtc 'block'` is not in every browser, so the constructors
@@ -127,7 +142,7 @@ send('boot');`;
   // Sandboxed opaque origin, no credentials, external resources or child frames.
   // The host authorizes scoped Object reads; iframe code never receives credentials.
   const variables = Object.entries(theme).map(([key, value]) => `${key}:${value.replace(/[<>;{}]/g, '')}`).join(';');
-  return `<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; font-src 'none'; media-src 'none'; frame-src 'none'; worker-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; webrtc 'block'"><meta name="viewport" content="width=device-width,initial-scale=1"><style>:root{${variables}}*{box-sizing:border-box}body{margin:0;padding:16px;font:14px system-ui;color:var(--foreground);background:var(--background)}input,button,select,textarea{font:inherit}button{cursor:pointer;color:inherit}input,textarea,select{max-width:100%}:focus-visible{outline:none;background:var(--muted)}${app.css.replace(/</g, '\\3c ')}
+  return `<!doctype html><html><head><meta charset="utf-8"><title>${escapeText(app.title)}</title><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; font-src 'none'; media-src 'none'; frame-src 'none'; worker-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; webrtc 'block'"><meta name="viewport" content="width=device-width,initial-scale=1"><style>:root{${variables}}*{box-sizing:border-box}body{margin:0;padding:16px;font:14px system-ui;color:var(--foreground);background:var(--background)}input,button,select,textarea{font:inherit}button{cursor:pointer;color:inherit}input,textarea,select{max-width:100%}:focus-visible{outline:none;background:var(--muted)}${app.css.replace(/</g, '\\3c ')}
 /* Host control geometry applies to saved apps as well as new generations. */
 ::selection{background:var(--selection-background,var(--accent-default));color:var(--selection-foreground,var(--primary-foreground))}
 button,[role=tab]{box-sizing:border-box!important;border:1px solid var(--border)!important;border-radius:var(--control-action-radius,6px)!important;min-height:28px;padding:4px 10px;line-height:1.4;font-size:12px;font-weight:500}
@@ -137,4 +152,14 @@ button:hover,[role=tab]:hover{border-color:var(--border-strong,var(--border))!im
 button:disabled{opacity:.5;cursor:default}
 button:focus-visible,[role=tab]:focus-visible{background:var(--muted);border-color:var(--border-strong,var(--border))!important}
 </style></head><body>${app.html}${libraryCode.map(code => `<script>${NO_WEBRTC}\n${code.replace(/<\/script/gi, '<\\/script').replace(/<!--/g, '<\\!--')}\n</script>`).join('')}<script>${(NO_WEBRTC + bootstrap).replace(/<\/script/gi, '<\\/script')}</script></body></html>`;
+}
+
+/** One static page as one HTML file. It is the same sandboxed document,
+ *  with the host variables frozen at their current values and a start
+ *  message from itself instead of a parent frame. There is no state or
+ *  network to carry: the document's CSP still allows neither. */
+export function standaloneAppDocument(source: AppSource, name: string, theme: Record<string, string>) {
+  const channel = 'standalone';
+  const document = appDocument(source, {}, { objectId: 'standalone', objectName: name, viewer: null, screen: null }, channel, theme);
+  return document.replace('</body>', `<script>window.postMessage({channel:${json(channel)},type:'start',theme:{}},'*');</script></body>`);
 }

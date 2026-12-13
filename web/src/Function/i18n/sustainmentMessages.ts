@@ -381,6 +381,7 @@ const SUSTAINMENT_MESSAGES: Record<string, Row> = {
   'Could not write the file.': ['ファイルを書き出せませんでした。', '파일을 내보내지 못했습니다.', 'Impossible d’écrire le fichier.', 'No se pudo escribir el archivo.'],
   'Create {type}': ['{type}を作成', '{type} 만들기', 'Créer : {type}', 'Crear {type}'],
   'Currency of {field}': ['{field}の通貨', '{field}의 통화', 'Devise de {field}', 'Moneda de {field}'],
+  'Download as HTML': ['HTML でダウンロード', 'HTML로 다운로드', 'Télécharger en HTML', 'Descargar como HTML'],
   'Download as CSV': ['CSV でダウンロード', 'CSV로 다운로드', 'Télécharger en CSV', 'Descargar como CSV'],
   'Edit {type}': ['{type}を編集', '{type} 편집', 'Modifier : {type}', 'Editar {type}'],
   'Fill in what this report is for.': ['上の欄に、何のレポートかを入れてください。', '위 칸에 무엇에 대한 보고서인지 입력하세요.', 'Indiquez ci-dessus l’objet de ce rapport.', 'Indica arriba de qué es este informe.'],

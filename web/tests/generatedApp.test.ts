@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { parseAppSource, parseAppState, sourceDigest, stableJson, statePatch } from '../src/Function/widget/generated/model';
-import { appDocument } from '../src/Function/widget/generated/runtime';
+import { appDocument, standaloneAppDocument } from '../src/Function/widget/generated/runtime';
 const source = { title: 'Estimate', html: '<label>Seats<input id="seats" type="number"></label><output id="total"></output>', css: 'body { color: var(--foreground) }', js: 'document.querySelector("#total").textContent = 42;' };
 describe('generated application boundary', () => {
   it('keeps the browser and Edge Function source validators identical', () => {
@@ -33,6 +33,13 @@ describe('generated application boundary', () => {
   it('does not let CSS close the style element and inject HTML', () => {
     const document = appDocument({ ...source, css: '</style><script>evil()</script>' }, {}, { objectId: 'id', objectName: '' }, 'channel', {});
     expect((document.match(/<script>/g) ?? []).length).toBe(1);
+  });
+  it('exports one static page with the theme frozen and no host to wait for', () => {
+    const document = standaloneAppDocument({ ...source, title: '料金 <案内>' }, '料金', { '--background': '#123456', '--foreground': '#abcdef' });
+    expect(document).toContain('<title>料金 &lt;案内&gt;</title>');
+    expect(document).toContain('--background:#123456');
+    expect(document).toContain("window.postMessage({channel:\"standalone\",type:'start'");
+    expect(document).toContain("connect-src 'none'");
   });
   it('rejects unsupported data and limits UTF-8 size', () => {
     for (const value of [null, [], 'text', { text: 'あ'.repeat(60000) }]) expect(() => parseAppState(value)).toThrow();
