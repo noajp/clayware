@@ -5,7 +5,7 @@ import { SidebarFold } from '@/Function/shared/SidebarFold';
 import { SidebarRow } from '@/Function/shared/SidebarRow';
 import { ElementProgressMark } from '@/Function/shared/ElementProgressMark';
 import { ObjectIcon } from '@/Frame/icons';
-import { NavStrategyIcon, NavVisionIcon } from '@/Frame/sidebar/NavIcons';
+import { NAV_FOLDER_SCALE, NavStrategyIcon, NavVisionIcon } from '@/Frame/sidebar/NavIcons';
 import { useFollows, type FollowKind, type Followed } from '@/hooks/followData';
 import type { ElementWithDetails } from '@/hooks/useSupabase';
 
@@ -28,10 +28,12 @@ export function FollowSection({ kinds, activeId, onOpen }: {
         {shown.map((f) => (
           <SidebarRow key={`${f.kind}:${f.id}`} label={f.label} title={f.label}
             active={f.id === activeId}
+            // The Status mark fills its box where the line icons leave a
+            // margin, so it is set a step smaller to be drawn as large.
             icon={f.kind === 'vision' ? <NavVisionIcon size={16} />
-              : f.kind === 'strategy' ? <NavStrategyIcon size={16} />
+              : f.kind === 'strategy' ? <NavStrategyIcon size={16} className={NAV_FOLDER_SCALE} />
               : f.kind === 'object' ? <ObjectIcon size={16} />
-              : <ElementProgressMark status={f.status as ElementWithDetails['status']} size={16} />}
+              : <ElementProgressMark status={f.status as ElementWithDetails['status']} size={14} />}
             onClick={() => onOpen(f)} />
         ))}
       </div>
