@@ -109,6 +109,9 @@ describe('tone', () => {
     expect(detectRegister('調べて')).toBe('casual');
     expect(detectRegister('調べてください')).toBe('polite');
     expect(detectRegister('ぱよ')).toBe('casual');
+    expect(detectRegister('カレーかなぁ')).toBe('casual');
+    expect(detectRegister('吉祥寺の美味しいカレー屋さん教えて')).toBe('casual');
+    expect(detectRegister('やっぱりやめとこっ')).toBe('casual');
     expect(detectRegister('いいね〜')).toBe('casual');
     expect(detectRegister('よろしくお願いしますね')).toBe('polite');
   });

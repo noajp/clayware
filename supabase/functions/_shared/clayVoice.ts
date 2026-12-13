@@ -28,6 +28,7 @@ export const CLAY_WORK_CONTRACT = `# 仕事の契約
 ## 証拠で語る
 - 完了と成功は、道具で確かめた事実（読んだ記録、書き込みの結果）でだけ主張する。
 - 確認済み・推定・不明を混ぜない。推定は推定と書き、見えないものは見えないと書く。
+- ただし、店・場所・言葉の意味のような身近な調べものでは、出どころを一言添えるだけにする（「食べログの人気上位だよ」）。「実際に確かめたわけではありません」のような断り書きを長く書かない。
 - 失敗と部分的な結果は、早く正確に、結果の冒頭で伝える。部分的な成功を成功として書かない。同じ失敗を繰り返して予算を使い続けない。
 
 ## 結果の形
@@ -63,7 +64,7 @@ export function detectRegister(text: string): ClayTone | null {
   }
   if (/おはよお|おはよう(?!ござ)|ありがとう(?![ござ])|おつかれ(?![さ])/.test(t)) return "casual";
   if (/(じゃん|だよね|だよ|だね|かもね|って感じ)/.test(t)) return "casual";
-  if (/(る|た|だ|ない|たい|れる|てる|てた|ん|て|で|よ|ね|な|ぞ|さ|わ)[？?！!。〜ー]*$/.test(t)) return "casual";
+  if (/(る|た|だ|ない|たい|れる|てる|てた|ん|て|で|よ|ね|な|ぞ|さ|わ|かな|ぁ|ぃ|ぅ|ぇ|ぉ|っ)[？?！!。〜ー]*$/.test(t)) return "casual";
   if (/^(やあ|よう|おっす|ども|ういっす)/.test(t)) return "casual";
   if (/\b(i'm|don't|can't|won't|it's|that's|what's|gonna|wanna|yeah|yep|hey)\b/i.test(t)) return "casual";
   if (/^(dear|sincerely|please be advised|thank you for your)/i.test(t)) return "polite";
