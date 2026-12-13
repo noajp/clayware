@@ -68,6 +68,8 @@ describe('a Sustainment built from a request alone', () => {
   it('keeps static a page, mechanically', () => {
     const page = { ...GOOD, actionsJson: '[]', js: "document.getElementById('list').textContent = '料金';" };
     expect(app.parseSustainmentApp(page, 'static').actions).toEqual([]);
+    expect(app.parseSustainmentApp({ ...page, js: '' }, 'static').js).toBe('');
+    expect(() => app.parseSustainmentApp({ ...GOOD, js: '' })).toThrow(/empty/);
     expect(() => app.parseSustainmentApp(GOOD, 'static')).toThrow(/static/);
     expect(() => app.parseSustainmentApp({ ...page, js: 'clayware.save({})' }, 'static')).toThrow(/static/);
     expect(() => app.parseSustainmentApp({ ...page, js: "clayware['save']({})" }, 'static')).toThrow(/static/);

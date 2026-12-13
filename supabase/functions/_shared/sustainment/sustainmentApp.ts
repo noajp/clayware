@@ -65,7 +65,9 @@ export function parseSustainmentApp(value: unknown, kind: string = "app"): Susta
     if (typeof v[key] !== "string") throw new Error(`the app has no ${key}`);
   }
   const app = v as unknown as SustainmentAppSource;
-  if (!app.title.trim() || !app.html.trim() || !app.js.trim()) throw new Error("the app is empty");
+  // A static page may need no JavaScript at all; the runtime already
+  // allows that. A saved-data app with no code cannot use its data.
+  if (!app.title.trim() || !app.html.trim() || (kind !== "static" && !app.js.trim())) throw new Error("the app is empty");
   if (app.title.length > 100 || new TextEncoder().encode(JSON.stringify(app)).length > 120_000) {
     throw new Error("the app is too large");
   }
