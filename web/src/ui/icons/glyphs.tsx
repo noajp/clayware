@@ -228,15 +228,22 @@ const FOLDER_SHAPE = (
   </>
 );
 export const Folder = glyph('Folder', { solid: FOLDER_SHAPE });
-// Adding a folder and moving into one are things you do, so they are drawn
-// as lines — the same weight as the plus and the magnifier they sit beside
-// in a menu or a list of actions, where a solid block among lines looks out
-// of step even when it is centred. The outline is the folder; what is done
-// to it sits inside, a little finer.
-const FOLDER_OUTLINE = 'M3.1 5v6.15a1.25 1.25 0 0 0 1.25 1.25h7.3a1.25 1.25 0 0 0 1.25-1.25V6.5a1.25 1.25 0 0 0-1.25-1.25H8.6a1 1 0 0 1-.72-.31l-.74-.83a1 1 0 0 0-.74-.36H4.35A1.25 1.25 0 0 0 3.1 5Z';
+// Making a folder and leaving things out of one are offered beside the
+// folders themselves (a folder picker lists the folders, then "New folder"
+// and "No folder"), so they are the same solid folder with the act cut into
+// its front: a plus, a cross. One shape, one size down the whole menu.
 export const FolderPlus = glyph('FolderPlus', {
-  line: <><path d={FOLDER_OUTLINE} /><path d="M8 7.4v2.9M6.55 8.85h2.9" strokeWidth={1.3} /></>,
+  solid: FOLDER_SHAPE,
+  cut: <path d="M8 8.6v2.9M6.55 10.05h2.9" strokeWidth={1.2} />,
 });
+export const FolderX = glyph('FolderX', {
+  solid: FOLDER_SHAPE,
+  cut: <path d="M6.9 8.95l2.2 2.2M9.1 8.95l-2.2 2.2" strokeWidth={1.2} />,
+});
+// Moving into a folder is something you do to another thing, so it is drawn
+// as lines — the same weight as the arrows it sits beside. The outline is the
+// folder; the arrow sits inside, a little finer.
+const FOLDER_OUTLINE = 'M3.1 5v6.15a1.25 1.25 0 0 0 1.25 1.25h7.3a1.25 1.25 0 0 0 1.25-1.25V6.5a1.25 1.25 0 0 0-1.25-1.25H8.6a1 1 0 0 1-.72-.31l-.74-.83a1 1 0 0 0-.74-.36H4.35A1.25 1.25 0 0 0 3.1 5Z';
 export const FolderInput = glyph('FolderInput', {
   line: <><path d={FOLDER_OUTLINE} /><path d="M6.1 8.85h3.7M8.45 7.5l1.4 1.35-1.4 1.35" strokeWidth={1.3} /></>,
 });

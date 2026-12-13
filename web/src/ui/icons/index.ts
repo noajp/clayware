@@ -51,6 +51,7 @@ export {
   Bot,
   Folder,
   FolderPlus,
+  FolderX,
   FolderInput,
   FolderClosed,
   FolderOpen,
